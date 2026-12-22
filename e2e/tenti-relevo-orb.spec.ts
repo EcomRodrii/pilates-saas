@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { montarHome } from './hoy-home-mock';
-import { montar, ir } from './panel-sembrado';
+import { montar, ir, AUTOPILOT_EN_PAUSA } from './panel-sembrado';
 import { HUELLA_DEL_MOTOR, recolectarScripts } from './recolector-scripts';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@ import { HUELLA_DEL_MOTOR, recolectarScripts } from './recolector-scripts';
 //   · cada icono pinta su canvas dentro de su caja, y en reposo no hay ninguna
 //     animación CSS sin fin (respirar es de 'pensando');
 //   · en Automatizaciones, NINGUNO (fundador, 6-oct-2026: «En Automatizaciones
-//     quita a Tenti»): vuelve la baldosa del Zap.
+//     quita a Tenti»): vuelve la baldosa del Zap. Autopilot, encima, sí lo lleva.
 // El rendimiento, que no suena y tocarlo: e2e/tenti-vivo.spec.ts.
 // Los dos sitios donde piensa (un botón de IA y «Analizar») tienen su prueba
 // junto a su andamiaje: preparar-clase-ia.spec.ts y migracion-mapeo-de-planes.
@@ -64,7 +64,7 @@ const BANDEJA_CON_MARCHA = {
 };
 
 test.describe('Resumen: Tenti en los tres sitios donde estaba el Orb', () => {
-  test('la propietaria lo ve en el enlace de automatizaciones, en la tira del día y en lo que Tentare está haciendo', async ({ page }) => {
+  test('el propietario lo ve en el enlace de automatizaciones, en la tira del día y en lo que Tentare está haciendo', async ({ page }) => {
     const scripts = recolectarScripts(page);
     await montarHome(page, { estadoEstudio: BANDEJA_CON_MARCHA });
 
@@ -121,16 +121,17 @@ function logPendiente() {
   };
 }
 
-const briefing = (page: Page) => page.locator('div.rounded-2xl.bg-primary', { has: page.getByRole('heading', { level: 1 }) });
+const automatizaciones = (page: Page) => page.locator('[data-tour="automatizaciones-vista"]');
+const briefing = (page: Page) => page.locator('div.rounded-2xl.bg-primary', { has: page.getByRole('heading', { level: 2 }) });
 
 test.describe('Automatizaciones, sin Tenti: la baldosa del Zap de siempre', () => {
   // Fundador, 6-oct-2026: «En Automatizaciones quita a Tenti». Ni el canvas del
   // resumen del día, ni el icono de «Sistema autónomo», ni el de «Esto ya lo
-  // hace Tentare». Los textos del resumen, los mismos.
+  // hace Tentare». Los textos del resumen, los mismos. Comparte pestaña con
+  // Autopilot (21-dic-2026), que sí lo lleva: se mira solo su parte.
   test('ningún Tenti, el Zap en el resumen, y el resumen solo afirma lo que cuenta', async ({ page }) => {
-    const scripts = recolectarScripts(page);
     await montar(page);
-    await ir(page, 'automatizaciones');
+    await ir(page, 'rendimiento?tab=autopilot');
 
     // Lo que cuenta son las automatizaciones que esperan tu visto bueno, no
     // «nada pendiente» en general (ese era el texto, y no era verdad).
@@ -141,10 +142,8 @@ test.describe('Automatizaciones, sin Tenti: la baldosa del Zap de siempre', () =
 
     await page.getByRole('button', { name: 'Reglas', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Esto ya lo hace Tentare, sin que configures nada' })).toBeVisible();
-    await expect(tenti(page)).toHaveCount(0);
-    await expect(page.locator('canvas[data-tenti]')).toHaveCount(0);
-    // Y sin Tenti en la pantalla, su motor no viaja.
-    expect(await scripts.contiene(HUELLA_DEL_MOTOR)).toBe(false);
+    await expect(automatizaciones(page).locator('[data-tenti-icono]')).toHaveCount(0);
+    await expect(automatizaciones(page).locator('canvas[data-tenti]')).toHaveCount(0);
   });
 
   test('con algo esperando, el texto lo dice, sin Tenti', async ({ page }) => {
@@ -152,14 +151,14 @@ test.describe('Automatizaciones, sin Tenti: la baldosa del Zap de siempre', () =
     // DESPUÉS del arnés: la última ruta registrada gana.
     let lecturas = 0;
     await page.route('**/rest/v1/automation_logs**', (r) => { lecturas++; return json(r, [logPendiente()]); });
-    await ir(page, 'automatizaciones');
+    await ir(page, 'rendimiento?tab=autopilot');
 
     await expect(page.getByText(/1 caso que requiere tu atención/)).toBeVisible({ timeout: 60_000 });
     expect(lecturas).toBeGreaterThan(0);
     await expect(page.getByText(/^Ninguna automatización espera tu visto bueno/)).toHaveCount(0);
     await expect(briefing(page).locator('svg.lucide-zap')).toHaveCount(1);
-    await expect(tenti(page)).toHaveCount(0);
-    await expect(page.locator('canvas[data-tenti]')).toHaveCount(0);
+    await expect(automatizaciones(page).locator('[data-tenti-icono]')).toHaveCount(0);
+    await expect(automatizaciones(page).locator('canvas[data-tenti]')).toHaveCount(0);
   });
 });
 
@@ -175,36 +174,59 @@ test('Importar clientes: el enlace a la migración automática lleva a Tenti, y 
   await expect(page.getByText('✨')).toHaveCount(0);
 });
 
-test('Centro de Control: el Piloto automático lleva a Tenti, quieto con el interruptor apagado y encendido', async ({ page }) => {
+test('Rendimiento: Autopilot lleva a Tenti, quieto en pausa y activo, y encenderlo pide confirmación', async ({ page }) => {
   const scripts = recolectarScripts(page);
   await montar(page);
-  // El guardado del interruptor: devuelve lo que recibe, como el servidor
-  // cuando acepta. DESPUÉS del arnés, que contesta al GET.
-  let guardados = 0;
+  // El guardado, como el servidor: la pantalla manda SOLO lo que cambió
+  // (`cambiosDeConfig`), el servidor lo fusiona con lo guardado y devuelve la
+  // config completa. DESPUÉS del arnés, que contesta al GET con esta misma
+  // config de partida (panel-sembrado.ts).
+  let guardada: Record<string, unknown> = { ...AUTOPILOT_EN_PAUSA };
+  const cuerpos: unknown[] = [];
   await page.route((u) => u.pathname === '/api/decisiones/autonomia', (r) => {
     if (r.request().method() !== 'PUT') return r.fallback();
-    guardados++;
-    return json(r, { config: r.request().postDataJSON() });
+    const cambio = r.request().postDataJSON() as Record<string, unknown>;
+    cuerpos.push(cambio);
+    guardada = { ...guardada, ...cambio };
+    return json(r, { config: guardada });
   });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=autopilot');
 
-  await page.getByRole('button', { name: 'Ver todo el detalle' }).click({ timeout: 60_000 });
-  const piloto = page.locator('div.rounded-3xl', { has: page.getByRole('heading', { name: 'Piloto automático' }) });
-  await expect(piloto).toBeVisible();
-  await expect(piloto.locator('[data-tenti-icono]')).toHaveCount(1);
-  // Dos en la pantalla: el del veredicto del día (decisión del fundador,
-  // 5-oct) y este. Las filas no llevan cara.
-  await expect(tenti(page)).toHaveCount(2);
+  const autopilot = page.getByRole('region', { name: 'Estado de Autopilot' });
+  await expect(autopilot.getByText('En pausa')).toBeVisible({ timeout: 60_000 });
+  // El único de la pestaña: Automatizaciones, debajo, no lo lleva.
+  await expect(autopilot.locator('[data-tenti-icono]')).toHaveCount(1);
+  await expect(tenti(page)).toHaveCount(1);
   await todosVivosYDecorativos(page);
 
-  const interruptor = page.getByRole('switch', { name: 'Activar piloto automático' });
-  await expect(interruptor).toHaveAttribute('aria-checked', 'false');
-  await interruptor.click();
-  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
-  expect(guardados).toBeGreaterThan(0);
-  // Encendido, Tenti sigue igual: si el piloto va o no lo dice el interruptor.
-  await expect(piloto.locator('[data-tenti-icono]')).toHaveAttribute('data-estado', 'reposo');
-  await expect(piloto.locator('canvas[data-tenti]')).toHaveAttribute('data-estado', 'reposo');
+  // Desde que se enciende escribe a clientes sin preguntar: se confirma, y cancelar no guarda nada.
+  const dialogo = page.getByRole('dialog', { name: '¿Activar Autopilot?' });
+  await autopilot.getByRole('button', { name: 'Activar Autopilot' }).click();
+  await dialogo.getByRole('button', { name: 'Volver' }).click();
+  await expect(dialogo).toHaveCount(0);
+  expect(cuerpos).toEqual([]);
+
+  await autopilot.getByRole('button', { name: 'Activar Autopilot' }).click();
+  await dialogo.getByRole('button', { name: 'Activar', exact: true }).click();
+  await expect(autopilot.getByText('Activo', { exact: true })).toBeVisible();
+  await expect(autopilot.getByRole('button', { name: 'Pausar Autopilot' })).toBeVisible();
+  // Solo el interruptor: una pestaña desfasada no reenvía lo que no tocó.
+  expect(cuerpos).toEqual([{ activa: true }]);
+  // Encendido, Tenti sigue igual: si va o no lo dice la etiqueta.
+  await expect(autopilot.locator('[data-tenti-icono]')).toHaveAttribute('data-estado', 'reposo');
+  await expect(autopilot.locator('canvas[data-tenti]')).toHaveAttribute('data-estado', 'reposo');
+
+  // La pausa es inmediata, y guardar después un cambio que estaba a medias NO lo vuelve a encender.
+  const dias = page.getByLabel('Días entre mensajes a un mismo cliente');
+  await dias.fill('');
+  await dias.pressSequentially('14');
+  await expect(dias).toHaveValue('14');
+  await autopilot.getByRole('button', { name: 'Pausar Autopilot' }).click();
+  await expect(autopilot.getByText('En pausa')).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled();
+  await expect(autopilot.getByText('En pausa')).toBeVisible();
+  expect(cuerpos).toEqual([{ activa: true }, { activa: false }, { diasEntreMensajes: 14 }]);
   expect(await scripts.contiene(HUELLA_DEL_MOTOR)).toBe(true);
 });
 

@@ -7,6 +7,7 @@ import { elegirMetodoCobro } from '@/lib/billing/metodo-cobro';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
 import { clasificarErrorCobro } from '@/lib/billing/clasificar-error-cobro';
 import { puedeIntentarCobro, type CuotaParaCobrar, type MotivoSinCobro, type ReciboParaCobrar, type ViaCobro } from '@/lib/billing/cobro-permitido';
+import { PREFIJO_RECIBO_PENALIZACION } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { tipoPlanEmbebido } from '@/lib/billing/renovacion-adoptable';
 import { MINUTOS_COBRO_MOSTRADOR_ABANDONADO } from '@/lib/billing/pago-online-al-cobrar-a-mano';
 import { cerrarCobroOffSession, registrarIntentoCobro } from '@/lib/billing/confirmar-cobro';
@@ -56,6 +57,8 @@ export async function cobrarReciboOffSession(params: {
   studioId: string;
   /** AUTOMATICO = el cobro diario (dunning). Por defecto STAFF: alguien lo pide, o lo aprobó. */
   via?: ViaCobro;
+  /** Aprobar a mano una penalización: un recibo marcado «sin reintentos» (clase cancelada) no se cobra, ni a mano. */
+  rechazarSinReintentos?: boolean;
 }): Promise<ResultadoCobro> {
   // A-10 + Dunning (0041): la Idempotency-Key de Stripe se ancla al recibo Y al
   // número de intento (intentos_reintento). Anclarla SOLO al recibo evitaba el
@@ -128,6 +131,10 @@ export async function cobrarReciboOffSession(params: {
       ? { estado: sus.estado as string, tipoPlan: tipoPlanEmbebido(sus.planes_tarifa), fechaFin: (sus.fecha_fin as string | null) ?? null }
       : null;
   }
+  // Un recibo de PENALIZACIÓN marcado «sin reintentos» (su clase se canceló) no se cobra por NINGUNA vía de cobro: ni el cobro online
+  // de Cobros, ni el cargo manual, ni la aprobación. Lo revisa una persona autorizada. La marca de una cuota cancelada (recibos que no son
+  // de penalización) sigue permitiendo el cobro a mano, como siempre.
+  const rechazarSinReintentos = params.rechazarSinReintentos === true || params.reciboId.startsWith(PREFIJO_RECIBO_PENALIZACION);
   const permiso = puedeIntentarCobro(
     {
       estado: recibo.estado as string,
@@ -137,6 +144,8 @@ export async function cobrarReciboOffSession(params: {
     },
     cuota,
     params.via ?? 'STAFF',
+    undefined,
+    { rechazarSinReintentos: rechazarSinReintentos },
   );
   if (!permiso.ok) return resultadoSinPermiso(permiso.motivo);
   const intentosLeidos = (recibo.intentos_reintento as number | null) ?? null;
@@ -144,16 +153,16 @@ export async function cobrarReciboOffSession(params: {
   // con el filtro por studio_id, una socia de otro tenant llega aquí como null y
   // decir "no tiene método de pago" sería engañoso.
   if (socioError || !socio) {
-    return { ok: false, error: 'Socia no encontrada', errorCode: 'NO_ENCONTRADO' };
+    return { ok: false, error: 'Cliente no encontrado', errorCode: 'NO_ENCONTRADO' };
   }
   if (!socio.stripe_customer_id) {
-    return { ok: false, error: 'La socia no tiene método de pago guardado', errorCode: 'SIN_TARJETA' };
+    return { ok: false, error: 'El cliente no tiene método de pago guardado', errorCode: 'SIN_TARJETA' };
   }
   // Elige método: SEPA domiciliado (si la socia lo tiene listo y preferido) o
   // tarjeta guardada. Si no hay ninguno, no se puede cobrar sola.
   const metodo = elegirMetodoCobro(socio);
   if (!metodo.ok) {
-    return { ok: false, error: 'La socia no tiene tarjeta ni mandato SEPA guardado', errorCode: 'SIN_TARJETA' };
+    return { ok: false, error: 'El cliente no tiene tarjeta ni mandato SEPA guardado', errorCode: 'SIN_TARJETA' };
   }
   if (studioError || !studio?.stripe_account_id) {
     return { ok: false, error: 'El estudio no tiene Stripe conectado', errorCode: 'SIN_STRIPE_CONECTADO' };
@@ -236,6 +245,7 @@ export async function cobrarReciboOffSession(params: {
   const reserva = await reservarCobroOffSession(admin, {
     studioId: params.studioId, reciboId: params.reciboId, clave: idempotencyKey, via,
     intentos: intentosLeidos, ahoraISO: new Date().toISOString(), checkoutLeido,
+    rechazarSinReintentos: rechazarSinReintentos,
   });
   if (reserva.tipo === 'ERROR') {
     // No se llegó a Stripe: no se ha cobrado nada y el siguiente intento lo repite.
@@ -251,6 +261,7 @@ export async function cobrarReciboOffSession(params: {
     if (errFila) return { ok: false, error: MENSAJE_RESERVA_SIN_CONFIRMAR, errorCode: 'ERROR_TRANSITORIO' };
     const perdida = clasificarReservaPerdida((fila as FilaReciboReserva | null) ?? null, {
       clave: idempotencyKey, via, cuota, ahora: new Date(), checkoutLeido,
+      rechazarSinReintentos: rechazarSinReintentos,
     });
     switch (perdida.tipo) {
       case 'NO_ENCONTRADO':
@@ -386,8 +397,8 @@ export async function cobrarReciboOffSession(params: {
     return {
       ok: false, status: paymentIntent.status, errorCode: 'FALLO_COBRO',
       error: esSepa
-        ? `El adeudo SEPA no se pudo iniciar (estado: ${paymentIntent.status}). Revisa el mandato de la socia.`
-        : 'El banco pidió autenticación adicional (3DS) que no se puede completar sin la socia presente. Pídele que pague desde un enlace de cobro normal.',
+        ? `El adeudo SEPA no se pudo iniciar (estado: ${paymentIntent.status}). Revisa el mandato del cliente.`
+        : 'El banco pidió autenticación adicional (3DS) que no se puede completar sin el cliente presente. Pídele que pague desde un enlace de cobro normal.',
     };
   } catch (err) {
     // El mensaje de Stripe/JS es para el log, nunca para la socia ni para quien

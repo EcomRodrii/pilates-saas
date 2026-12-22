@@ -32,6 +32,8 @@ import { CalendarDays, Megaphone, Star, Target, Trophy, Users } from 'lucide-rea
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { Baldosa, PantallaVacia, TONOS, type Tono } from '@/components/dashboard/vivo';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Button } from '@/components/ui/button';
+import { ComunidadNueva } from '@/components/comunidad/comunidad-nueva';
 import { Toast, useToast } from '@/components/ui/toast';
 import { retirarComentarioComunidad } from '@/lib/api-client';
 import {
@@ -62,9 +64,15 @@ const ICONO_LOGRO: Record<string, { Icono: React.ElementType; tono: Tono }> = {
   '⭐': { Icono: Star, tono: 'indigo' },
 };
 
-export function ComunidadFeed() {
+const EJEMPLOS_VACIO = [
+  { accion: 'Un aviso', cuando: 'como «el lunes 3 la sala abre a las 8».' },
+  { accion: 'Una foto', cuando: 'de la sala nueva o del último taller.' },
+  { accion: 'Un evento', cuando: 'como el taller del sábado, con su fecha.' },
+];
+
+export function ComunidadFeed({ cabecera = false }: { cabecera?: boolean }) {
   const {
-    postsComunidad: posts, addPost, toggleLikePost, updatePost, deletePost, likedPostIds,
+    postsComunidad: posts, addPost, toggleLikePost, updatePost, deletePost, ocultarFueraPost, likedPostIds,
     socios, suscripciones, recibos, sesiones, reservas, tiposClase, dataLoaded, studio,
   } = useStudio();
   const { user } = useAuth();
@@ -243,6 +251,74 @@ export function ComunidadFeed() {
 
   const aPintar = sortedPosts.slice(0, visibles);
 
+  const avisos = (
+    <>
+    <ConfirmDialog
+      open={borrarId !== null}
+      onOpenChange={v => { if (!v) setBorrarId(null); }}
+      titulo="¿Borrar esta publicación?"
+      descripcion="Desaparece del tablón y del portal de tus clientes. No se puede deshacer."
+      textoConfirmar="Borrar"
+      destructivo
+      onConfirm={() => { if (borrarId) deletePost(borrarId); setBorrarId(null); }}
+    />
+    {toastMsg && <Toast message={toastMsg} variant={toastVariant} onDismiss={dismissToast} />}
+    </>
+  );
+
+  if (panelNuevo) {
+    return (
+      <>
+        <ComunidadNueva
+          cabecera={cabecera}
+          posts={sortedPosts}
+          cargado={dataLoaded}
+          nombreEstudio={studio?.nombre ?? 'Tu estudio'}
+          iniciales={inicialesEstudio}
+          logo={studio?.logoUrl}
+          slug={studio?.slug}
+          recuento={recuentoAudiencia}
+          comentariosDe={(post) => commentsMap[post.id]?.length || (post.comentariosCount ?? 0)}
+          liked={likedPostIds}
+          puedeTocar={(post) => puedeModerar || post.autorId === authUserId}
+          imagenUrl={imagenUrl}
+          subiendoImagen={subiendoImagen}
+          errorImagen={errorImagen}
+          onElegirImagen={file => void handleElegirImagen(file)}
+          onQuitarImagen={() => { setImagenUrl(null); setErrorImagen(null); }}
+          onPublicar={handlePublicar}
+          onEditar={updatePost}
+          onFijar={post => updatePost(post.id, post.texto, { fijado: !post.fijado })}
+          onBorrar={setBorrarId}
+          onDejarFuera={id => void ocultarFueraPost(id).then(ok => { if (ok) showToast('Ya no se ve fuera. Sigue en la app de tus clientes.'); else showToastError('No se ha podido quitar de fuera. Inténtalo otra vez.'); })}
+          onLike={toggleLikePost}
+          hilo={post => (
+            <HiloComentarios
+              postId={post.id}
+              comments={commentsMap[post.id] ?? []}
+              inicialesEstudio={inicialesEstudio}
+              logoEstudio={studio?.logoUrl}
+              onAddComment={handleAddComment}
+              onRetirar={puedeModerar ? (comentarioId, retirar) => void handleRetirar(post.id, comentarioId, retirar) : undefined}
+            />
+          )}
+          vacio={escribir => (
+            <PantallaVacia
+              imagen="mensajeria"
+              tono="magenta"
+              Icono={Megaphone}
+              titulo="Tu tablón está en silencio"
+              texto="Lo que publiques aquí lo verán tus clientes en su portal, sin tener que abrir el correo."
+              ejemplos={EJEMPLOS_VACIO}
+              accion={{ label: 'Escribir la primera', onClick: escribir }}
+            />
+          )}
+        />
+        {avisos}
+      </>
+    );
+  }
+
   return (
     <>
     <div className="flex flex-col gap-5 lg:flex-row">
@@ -271,29 +347,7 @@ export function ComunidadFeed() {
           </div>
         )}
 
-        {dataLoaded && sortedPosts.length === 0 && panelNuevo && (
-          <PantallaVacia
-            imagen="mensajeria"
-            tono="magenta"
-            Icono={Megaphone}
-            titulo="Tu tablón está en silencio"
-            texto="Lo que publiques aquí lo verán tus clientes en su portal, sin tener que abrir el correo."
-            ejemplos={[
-              { accion: 'Un aviso', cuando: 'como «el lunes 3 la sala abre a las 8».' },
-              { accion: 'Una foto', cuando: 'de la sala nueva o del último taller.' },
-              { accion: 'Un evento', cuando: 'como el taller del sábado, con su fecha.' },
-            ]}
-            accion={{
-              label: 'Escribir la primera',
-              onClick: () => {
-                compositorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                compositorRef.current?.querySelector('textarea')?.focus();
-              },
-            }}
-          />
-        )}
-
-        {dataLoaded && sortedPosts.length === 0 && !panelNuevo && (
+        {dataLoaded && sortedPosts.length === 0 && (
           <FeedVacio
             onEmpezar={() => {
               compositorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -429,16 +483,7 @@ export function ComunidadFeed() {
         </TarjetaLateral>
       </div>
     </div>
-    <ConfirmDialog
-      open={borrarId !== null}
-      onOpenChange={v => { if (!v) setBorrarId(null); }}
-      titulo="¿Borrar esta publicación?"
-      descripcion="Desaparece del tablón y del portal de tus clientes. No se puede deshacer."
-      textoConfirmar="Borrar"
-      destructivo
-      onConfirm={() => { if (borrarId) deletePost(borrarId); setBorrarId(null); }}
-    />
-    {toastMsg && <Toast message={toastMsg} variant={toastVariant} onDismiss={dismissToast} />}
+    {avisos}
     </>
   );
 }
@@ -488,6 +533,7 @@ function HiloComentarios({
   onRetirar?: (comentarioId: string, retirar: boolean) => void;
 }) {
   const [draft, setDraft] = useState('');
+  const panelNuevo = usePanelNuevo();
 
   function enviar() {
     const limpio = draft.trim();
@@ -541,6 +587,7 @@ function HiloComentarios({
           rows={1}
           className="flex-1 resize-none rounded-xl border border-border bg-card px-3.5 py-2.5 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-brand/60"
         />
+        {panelNuevo ? <Button size="sm" disabled={!draft.trim()} onClick={enviar}>Comentar</Button> : (
         <button
           type="button"
           onClick={enviar}
@@ -555,6 +602,7 @@ function HiloComentarios({
         >
           Comentar
         </button>
+        )}
       </div>
     </div>
   );

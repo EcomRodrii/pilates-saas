@@ -7,6 +7,7 @@ import type { Rol } from '@/lib/types';
 import { enviarEmailInvitacionEquipo } from '@/lib/emails/invitacion-equipo-server';
 import { emitirInvitacion } from '@/lib/sustituciones/enlaces';
 import * as Sentry from '@sentry/nextjs';
+import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import { ErrorAccion } from '@/lib/actions/errores';
 
 /**
@@ -33,7 +34,8 @@ export async function equipoInvitarAction(input: Record<string, unknown>) {
 
   const { data: instructor } = await admin
     .from('instructores')
-    .select('id, nombre, email, rol, auth_user_id')
+    // `*`: `acceso_bloqueado` no existe hasta aplicar la migración de Usuarios y permisos.
+    .select('*')
     .eq('id', instructorId)
     .eq('studio_id', sesion.studioId)
     .maybeSingle();
@@ -48,7 +50,11 @@ export async function equipoInvitarAction(input: Record<string, unknown>) {
   if (sesion.rol !== 'PROPIETARIO'
       && (!rolesQuePuedeAsignar(sesion.rol).includes(instructor.rol as never)
         || !puedeActivarAccesoDelRol(sesion.rol, instructor.rol as Rol))) {
-    throw new ErrorAccion('No puedes invitar a esta persona. Pídeselo a la propietaria.', 403);
+    throw new ErrorAccion('No puedes invitar a esta persona. Pídeselo al propietario.', 403);
+  }
+
+  if (instructor.acceso_bloqueado === true) {
+    throw new ErrorAccion('A esa persona se le quitó el acceso. Devuélveselo en Usuarios y permisos antes de invitarla.', 409);
   }
 
   if (!instructor.email) {
@@ -94,6 +100,12 @@ export async function equipoInvitarAction(input: Record<string, unknown>) {
   if (!envio.ok) {
     throw new ErrorAccion('No hemos podido enviar el correo de invitación. Vuelve a intentarlo en unos minutos.', 502);
   }
+
+  await registrarAuditoriaServidor(admin, {
+    sesion, tabla: 'instructores', filaId: instructor.id as string, operacion: 'UPDATE',
+    antes: { invitacion: null }, despues: { invitacion: 'enviada' },
+    contexto: { accion: 'USUARIO_INVITADO', nombre: instructor.nombre },
+  });
 
   return { ok: true, email: instructor.email };
 }

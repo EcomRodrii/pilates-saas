@@ -101,7 +101,7 @@ export const CATEGORIAS: CategoriaPlan[] = [
     id: 'reservas',
     titulo: 'Reservas',
     filas: [
-      { nombre: 'Reservas online para tus alumnas', detalle: 'Desde el móvil, sin llamarte ni escribirte.', valor: TODOS },
+      { nombre: 'Reservas online para tus clientes', detalle: 'Desde el móvil, sin llamarte ni escribirte.', valor: TODOS },
       { nombre: 'Widget de reservas en tu web', detalle: 'Se incrusta en tu página actual; no hace falta cambiarla.', valor: TODOS },
       { nombre: 'Lista de espera automática', detalle: 'Cuando alguien cancela, la plaza se ofrece sola a la siguiente.', valor: TODOS },
       { nombre: 'Reglas de reserva por tipo de clase', detalle: 'Antelación, plan obligatorio, aprobación manual y mínimo de asistentes.', valor: TODOS },
@@ -123,33 +123,33 @@ export const CATEGORIAS: CategoriaPlan[] = [
   },
   {
     id: 'alumnas',
-    titulo: 'Alumnas',
+    titulo: 'Clientes',
     filas: [
       {
         id: FILA_TOPE_ALUMNAS,
-        nombre: 'Alumnas activas',
-        detalle: 'Sin tope en ningún plan: lo gratis se mide por reservas, no por alumnas.',
+        nombre: 'Clientes activos',
+        detalle: 'Sin tope en ningún plan: lo gratis se mide por reservas, no por clientes.',
         valor: (p, e = PLAN_ENTITLEMENTS[p]) => {
           const max = e.maxSocios;
           return txt(max === Infinity ? 'Sin límite' : `Hasta ${max}`);
         },
       },
-      { nombre: 'Ficha de alumna e historial', valor: TODOS },
+      { nombre: 'Ficha de cliente e historial', valor: TODOS },
       { nombre: 'Ficha de salud y notas de progreso', detalle: 'Con permisos aparte: recepción no ve el detalle clínico.', valor: TODOS },
       { nombre: 'Notas de sesión y preparación de clase con IA', detalle: 'Un borrador de la nota de sesión y un resumen de las limitaciones de quien viene a clase.', valor: porFeature('ia') },
       { nombre: 'Campos personalizados y etiquetas', valor: TODOS },
       { nombre: 'Cuestionario de salud y consentimientos', valor: TODOS },
-      { nombre: 'Importar tus alumnas desde otra plataforma', valor: TODOS },
+      { nombre: 'Importar tus clientes desde otra plataforma', valor: TODOS },
     ],
   },
   {
     id: 'equipo',
     titulo: 'Equipo',
     filas: [
-      { nombre: 'Instructoras, recepción y gerencia', detalle: 'Cada rol ve lo suyo: la gerencia no entra en la caja y recepción no ve el detalle clínico.', valor: TODOS },
-      { nombre: 'App para tu equipo', detalle: 'Su agenda, pasar lista, su disponibilidad, sus ausencias y los mensajes con sus alumnas, desde el móvil y con tu marca.', valor: TODOS },
+      { nombre: 'Instructores, recepción y gerencia', detalle: 'Cada rol ve lo suyo: la gerencia no entra en la caja y recepción no ve el detalle clínico.', valor: TODOS },
+      { nombre: 'App para tu equipo', detalle: 'Su agenda, pasar lista, su disponibilidad, sus ausencias y los mensajes con sus clientes, desde el móvil y con tu marca.', valor: TODOS },
       { nombre: 'Tarifa por hora y liquidación', valor: TODOS },
-      { nombre: 'Una instructora en varias sedes', detalle: 'Con horario, tarifa y permisos distintos en cada una.', valor: porFeature('multiCentro') },
+      { nombre: 'Un instructor en varias sedes', detalle: 'Con horario, tarifa y permisos distintos en cada una.', valor: porFeature('multiCentro') },
     ],
   },
   {
@@ -217,7 +217,7 @@ export const CATEGORIAS: CategoriaPlan[] = [
     filas: [
       { nombre: 'Recordatorios de clase', detalle: 'De serie: aviso al móvil y por email, o por WhatsApp si lo tienes conectado.', valor: TODOS },
       { nombre: 'Avisos de bono a punto de acabarse', valor: TODOS },
-      { nombre: 'Aviso de alumna que lleva tiempo sin venir', valor: TODOS },
+      { nombre: 'Aviso de cliente que lleva tiempo sin venir', valor: TODOS },
       { nombre: 'Automatizaciones con tus reglas', detalle: 'Ausencias, pagos pendientes, altas nuevas…: tú pones los umbrales y el mensaje.', valor: TODOS },
     ],
   },
@@ -226,8 +226,8 @@ export const CATEGORIAS: CategoriaPlan[] = [
     titulo: 'Decisiones',
     filas: [
       { nombre: 'Informes de ocupación e ingresos', valor: TODOS },
-      { nombre: 'Centro de Control', detalle: 'Un solo aviso al día, y solo cuando de verdad merece interrumpirte.', valor: porFeature('decisiones') },
-      { nombre: 'Piloto automático', detalle: 'Ejecuta solo lo que ya has aprobado muchas veces.', valor: porFeature('decisiones') },
+      { nombre: 'Oportunidades de Rendimiento', detalle: 'Las de cada día, clases por llenar y clientes en riesgo. El resumen, las campañas y las automatizaciones van en todos los planes.', valor: porFeature('decisiones') },
+      { nombre: 'Autopilot (piloto automático)', detalle: 'Hace solo lo que tú le permites, con tus límites.', valor: porFeature('decisiones') },
       { nombre: 'Riesgo de fuga y de impago', valor: porFeature('decisiones') },
       // Hoy, lo que Estudio tiene de más frente a Founding Studio de pago (15-oct-2026);
       // la app propia del estudio se añade aquí cuando se pueda pedir de verdad.
@@ -238,18 +238,18 @@ export const CATEGORIAS: CategoriaPlan[] = [
     id: 'marketing',
     titulo: 'Fidelización',
     filas: [
-      { nombre: 'Retos, logros y rachas', detalle: 'Para que la alumna vuelva sin que se lo tengas que recordar.', valor: porFeature('gamificacion') },
+      { nombre: 'Retos, logros y rachas', detalle: 'Para que el cliente vuelva sin que se lo tengas que recordar.', valor: porFeature('gamificacion') },
     ],
   },
   {
     id: 'app',
-    titulo: 'App de tus alumnas',
+    titulo: 'App de tus clientes',
     filas: [
-      { nombre: 'Portal de la alumna', detalle: 'Reserva, bonos, facturas y pase de acceso, desde el móvil.', valor: TODOS },
+      { nombre: 'Portal del cliente', detalle: 'Reserva, bonos, facturas y pase de acceso, desde el móvil.', valor: TODOS },
       { nombre: 'Se instala en la pantalla de inicio', valor: TODOS },
       { nombre: 'Ocultar tu página mientras la preparas', detalle: 'Enseña un aviso en vez de tus clases, y con una clave dejas entrar solo a quien tú quieras.', valor: TODOS },
       { nombre: 'Tu dirección propia', detalle: 'tentare.app/portal/tu-estudio', valor: TODOS },
-      { nombre: 'App con tu marca', detalle: 'Tus colores, tu logo y tus pantallas: lo que ve la alumna es tu estudio.', valor: porFeature('marca') },
+      { nombre: 'App con tu marca', detalle: 'Tus colores, tu logo y tus pantallas: lo que ve el cliente es tu estudio.', valor: porFeature('marca') },
     ],
   },
   {
@@ -277,7 +277,7 @@ export const CATEGORIAS: CategoriaPlan[] = [
 export const PARA_QUIEN: Record<Plan, { gancho: string; para: string }> = {
   BASE: {
     gancho: 'Para empezar',
-    para: 'Un estudio con una sala y una o dos instructoras.',
+    para: 'Un estudio con una sala y una o dos instructores.',
   },
   ESTUDIO: {
     // Decía «El más elegido» y lo pintaba como insignia en /suscripcion y en el
@@ -327,9 +327,9 @@ export function novedadesFrenteAlAnterior(
  */
 export function resumenCorto(plan: Plan, anterior: Plan | null): string[] {
   const max = PLAN_ENTITLEMENTS[plan].maxSocios;
-  const tope = max === Infinity ? 'Alumnas ilimitadas' : `Hasta ${max} alumnas activas`;
+  const tope = max === Infinity ? 'Clientes ilimitados' : `Hasta ${max} clientes activos`;
   if (!anterior) {
-    return [tope, 'Reservas, agenda y salas', 'Cobros, bonos y facturación', 'App para tus alumnas'];
+    return [tope, 'Reservas, agenda y salas', 'Cobros, bonos y facturación', 'App para tus clientes'];
   }
   // Se omite el tope: ya es el primer punto. Sin esto, el plan Estudio decía
   // «Alumnas ilimitadas» y justo debajo «Alumnas activas: sin límite» — la

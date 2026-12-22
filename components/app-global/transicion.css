@@ -1,0 +1,48 @@
+/* Deslizamiento entre pantallas (ver TransicionApp). La curva y la duración, las de una navegación de iOS. */
+.app-pantalla { background: var(--background); }
+/* La barra de abajo no viaja con la pantalla. */
+.gl-barra { view-transition-name: app-barra; }
+::view-transition-group(app-barra) { z-index: 3; animation: none; }
+::view-transition-old(app-barra) { display: none; }
+::view-transition-new(app-barra) { animation: none; }
+
+::view-transition-group(.app-adelante), ::view-transition-group(.app-atras) { animation: none; overflow: clip; }
+::view-transition-old(.app-adelante), ::view-transition-new(.app-adelante),
+::view-transition-old(.app-atras), ::view-transition-new(.app-atras) {
+  height: auto; mix-blend-mode: normal; animation-duration: 350ms; animation-timing-function: cubic-bezier(.32, .72, 0, 1); animation-fill-mode: both;
+}
+::view-transition-new(.app-adelante) { animation-name: app-entra-derecha; box-shadow: -12px 0 32px rgba(20, 16, 50, .12); }
+::view-transition-old(.app-adelante) { animation-name: app-sale-atras; }
+::view-transition-new(.app-atras) { animation-name: app-vuelve; }
+::view-transition-old(.app-atras) { animation-name: app-sale-derecha; z-index: 2; box-shadow: -12px 0 32px rgba(20, 16, 50, .12); }
+@keyframes app-entra-derecha { from { transform: translateX(100%); } }
+@keyframes app-sale-atras { to { transform: translateX(-28%); filter: brightness(.92); } }
+@keyframes app-vuelve { from { transform: translateX(-28%); filter: brightness(.92); } }
+@keyframes app-sale-derecha { to { transform: translateX(100%); } }
+
+/* Pulsar una fila la marca, como en la referencia. */
+.gl .gl-fila:active, .student-app[data-capa='nueva'] .fila-toque:active { background-color: color-mix(in srgb, currentColor 7%, transparent); }
+
+/* Carga: bloques grises con un brillo que los recorre. */
+.gl .gl-esqueleto { display: flex; flex-direction: column; gap: 14px; }
+.gl .gl-esqueleto i { display: block; height: 92px; border-radius: 16px; background: linear-gradient(90deg, var(--muted) 30%, var(--card) 50%, var(--muted) 70%); background-size: 220% 100%; animation: app-brillo 1.2s linear infinite; }
+.gl .gl-esqueleto i:first-of-type { height: 24px; width: 45%; border-radius: 8px; }
+@keyframes app-brillo { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .gl .gl-esqueleto i { animation: none; }
+}
+
+/* Entre secciones de un estudio su cabecera se queda quieta y solo se desliza lo de debajo, como en la referencia. */
+
+.student-app[data-capa='nueva'] .cabecera-estudio { view-transition-name: app-cabecera; }
+::view-transition-group(app-cabecera) { z-index: 3; }
+
+/* Respuesta al tocar: inmediata y discreta (120 ms). `:where` para no pisar lo que ya tenga cada pieza. */
+:where(.gl, .student-app[data-capa='nueva']) :where(a, button) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:where(.gl, .student-app[data-capa='nueva']) :where(a, button):active:not(:disabled) { opacity: .65; transition: opacity .12s ease; }
+/* Lo que llega tras la carga aparece, no salta. `backwards`: al acabar no deja capa propia que tape hojas. */
+.gl main > :where(:not(.gl-barra, .gl-esqueleto, .gl-cab, h1)) { animation: app-aparece .22s ease-out backwards; }
+@keyframes app-aparece { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gl main > * { animation: none !important; } }

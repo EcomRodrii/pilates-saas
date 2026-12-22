@@ -33,7 +33,7 @@ const rechazadaA: Recomendacion = {
   resueltoEn: diasAntes(3), resueltoPor: 'u',
 };
 
-test('A-17: cooldown antes de colisión → la socia conserva la alternativa viable', () => {
+test('A-17: cooldown antes de colisión → el cliente conserva la alternativa viable', () => {
   const candidatas = [A, B];
   const resueltas90d = [rechazadaA];
 

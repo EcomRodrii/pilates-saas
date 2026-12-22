@@ -112,7 +112,7 @@ export interface DecisionesResponse {
   porEspecialista: PorEspecialistaAPI[];
   actividad: ActividadAPI[];
   /** Cuántas recomendaciones resolvió solo el piloto automático hoy — cabecera
-   * del Centro de Control. Opcional: los e2e que mockean esta respuesta sin
+   * de Rendimiento. Opcional: los e2e que mockean esta respuesta sin
    * este campo (previos a la reorganización) no deben romperse. */
   nAutonomasHoy?: number;
   /** Las que el piloto intentó hoy y no salieron (FALLIDA): se dicen aparte. */
@@ -232,6 +232,22 @@ async function leerEstado(id: string): Promise<EstadoRecomendacionAPI | null> {
   }
 }
 
+/**
+ * GET /api/decisiones/[id]/deuda, al pulsar «WhatsApp» en un recordatorio de
+ * deuda: lo que debe ahora (0 si ya pagó). `null` si no hay una respuesta con
+ * forma (red, 4xx/5xx): entonces no se le redacta ninguna deuda.
+ */
+export async function leerDeudaVigente(id: string): Promise<number | null> {
+  try {
+    const res = await fetch(`/api/decisiones/${encodeURIComponent(id)}/deuda`, { headers: { ...(await authHeader()) }, cache: 'no-store' });
+    if (!res.ok) return null;
+    const cuerpo = await res.json().catch(() => null);
+    return cuerpo && typeof cuerpo.deudaVigente === 'number' ? cuerpo.deudaVigente : null;
+  } catch {
+    return null;
+  }
+}
+
 export type AccionRecomendacion = 'aprobar' | 'rechazar' | 'posponer' | 'gestionada';
 export type ResultadoAccion = { ok: true } | { ok: false; error: string };
 
@@ -270,7 +286,7 @@ export function useDecisiones({ seguirCobros = false, seguirAnalisis = false }: 
   // efecto se repite (otra acción cambia `data`, o el doble montaje del modo
   // estricto).
   const seguidosDesde = useRef(new Map<string, number>());
-  // «Analizar ahora» (solo el Centro de Control, `seguirAnalisis`).
+  // «Analizar ahora» (solo Rendimiento, `seguirAnalisis`).
   const [analisis, setAnalisis] = useState<EstadoAnalisis>('quieto');
   // Desde cuándo se pregunta: el tope no vuelve a empezar al recargar.
   const analisisDesde = useRef<number | null>(null);
@@ -287,7 +303,7 @@ export function useDecisiones({ seguirCobros = false, seguirAnalisis = false }: 
       // ⚠️ Un 200 no garantiza la FORMA. `data` se lee en seis sitios de la
       // pantalla como `data.prioridades.length` y `[...data.prioridades]`, y
       // un `{}` es un objeto verdadero: pasa el `data ?` y revienta en el
-      // `.length`, tirando el Centro de Control ENTERO al límite de error —
+      // `.length`, tirando Rendimiento ENTERO al límite de error —
       // «Algo ha ido mal» donde debería haber una pantalla degradada.
       //
       // Es el mismo fallo que ya se cerró en /dashboard, y aquí es peor: esta

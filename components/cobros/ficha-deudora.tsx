@@ -75,10 +75,15 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
     const saltados = aCobrar.filter(r => anulados.has(r.id));
     if (resumen.cobrados === 0 && resumen.yaEstaban > 0 && saltados.length === 0) { avisos.ok('Ya estaba cobrado.'); return; }
-    const texto = aCobrar.length === 1 && resumen.cobrados === 1
+    // El texto corto solo si no quedó nada por decir: la factura sin sellar, el plan
+    // sin entregar («renuévalo a mano») o la renovación completándose sola («no la
+    // renueves a mano») se dicen también con un único recibo.
+    const algoQueDecir = resumen.sinFactura > 0 || resumen.sinRenovar > 0 || resumen.renovacionEnCurso > 0;
+    const texto = aCobrar.length === 1 && resumen.cobrados === 1 && !algoQueDecir
       ? `Cobro registrado: ${formatEuro(totalACobrar)} de ${nombre}.`
       : `${textoLoteCobrado(resumen, saltados)} · ${nombre}.`;
-    if (resumen.cobrados === 0) avisos.error(texto); else avisos.ok(texto);
+    // Un plan sin entregar pide actuar: en rojo. La renovación en curso es un aviso: en verde.
+    if (resumen.cobrados === 0 || resumen.sinRenovar > 0) avisos.error(texto); else avisos.ok(texto);
   }
 
   return (

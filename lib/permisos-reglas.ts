@@ -24,6 +24,10 @@ import type { Rol } from './types';
 
 // Recepción: todo lo operativo, nada de configuración del negocio,
 // marketing, automatizaciones, informes o gestión del equipo.
+// '/rendimiento': recepción no; la gerencia sí, con el Resumen y las campañas. Lo que
+// dentro es solo de la propietaria se sigue preguntando con las dos claves de
+// permiso de siempre, '/centro-de-control' (recomendaciones y Autopilot) y
+// '/automatizaciones': ya no son pantallas (redirigen), pero la regla es la misma.
 // '/centro-de-control' (Decision OS, MVP): solo PROPIETARIO — la apertura
 // parcial a RECEPCION se decidirá post-MVP (DECISION-OS-ANALISIS.md §8).
 // '/asistente' («Pregúntale a Tentare»): propietaria y gerencia (fundador,
@@ -32,7 +36,7 @@ import type { Rol } from './types';
 // '/festivos' (módulo del panel nuevo, 14-oct-2026): lo que se decide ahí es
 // abrir o cerrar un día, y cerrar es de la propietaria y la gerencia
 // (`puedeGestionarSede`, el mismo permiso que sus rutas y la RLS de la tabla).
-const BLOQUEADO_RECEPCION = ['/equipo', '/marketing', '/contenido', '/automatizaciones', '/informes', '/configuracion', '/centro-de-control', '/notificaciones', '/asistente', '/festivos', '/apps'];
+const BLOQUEADO_RECEPCION = ['/equipo', '/marketing', '/contenido', '/automatizaciones', '/informes', '/configuracion', '/centro-de-control', '/rendimiento', '/notificaciones', '/asistente', '/festivos', '/apps', '/ondemand'];
 
 // Manager: lleva una sede. Todo lo operativo de recepción MÁS el equipo, y
 // MENOS el dinero — incluida la pantalla de cobros, que recepción sí ve porque
@@ -57,6 +61,12 @@ const BLOQUEADO_MANAGER = [
   // El alta del envío a la AEAT (poder IZ860): la otorga la obligada tributaria
   // y su API es solo de propietaria (app/api/verifactu/estudio).
   '/configuracion/verifactu',
+  // Tentare Payments: dinero, como /cobros (y `puedeVerFinanzas` en su API).
+  '/configuracion/payments',
+  // Los textos que aceptan los clientes: de la propietaria.
+  '/configuracion/politicas',
+  // Controles de protección de datos y acuerdo de encargo: de la propietaria (sus APIs lo exigen).
+  '/configuracion/proteccion-datos',
   // El Notification Center enseña el TÍTULO Y EL CUERPO de todo lo enviado por
   // el estudio, y ahí van los avisos de `pagos` con importe (pago fallido,
   // disputa, penalización). Dejarlo abierto al manager sería una puerta lateral
@@ -163,6 +173,18 @@ export function puedeVerDatosPrivadosSocia(rol: Rol): boolean {
 // base de datos va a rechazar. La cerradura está en la RLS (0112).
 export function puedeMoverDinero(rol: Rol): boolean {
   return rol === 'PROPIETARIO' || rol === 'RECEPCION';
+}
+
+// Dar un plan SIN COBRO (cortesía) y eximir la matrícula del primer plan
+// (decisión del fundador, 19-dic-2026): la dirección siempre; recepción solo si
+// el estudio se lo concede (`studios.recepcion_da_cortesias`, por defecto no).
+// La gerencia no: no mueve dinero (0112), y regalar un plan es dinero que no
+// entra. La cerradura es la ruta de servidor (`/api/suscripciones/asignar`), que
+// lee el ajuste del estudio, no el de la pantalla.
+export function puedeDarCortesia(rol: Rol, recepcionDaCortesias = false): boolean {
+  if (rol === 'PROPIETARIO') return true;
+  if (rol === 'RECEPCION') return recepcionDaCortesias === true;
+  return false;
 }
 
 // VER la facturación (la pestaña Pagos de una ficha, el gasto total). Es otra
@@ -388,6 +410,20 @@ export function puedeActivarAccesoDelRol(rolActor: Rol, rolFicha: Rol): boolean 
   return !puedeMoverDinero(rolFicha) || puedeMoverDinero(rolActor);
 }
 
+// ¿Puede guardar este cambio en una ficha que ya tiene cuenta? Activan acceso tanto cambiar el rol como
+// reactivar una baja: la cuenta se conservó y vuelve a entrar. Espejo del mismo trigger.
+export function puedeGuardarAccesoDeFicha(
+  rolActor: Rol,
+  ficha: { rol: Rol; activo: boolean | null; tieneCuenta: boolean },
+  cambio: { rol?: unknown; activo?: unknown },
+): boolean {
+  if (!ficha.tieneCuenta) return true;
+  const rol = (cambio.rol ?? ficha.rol) as Rol;
+  const reactiva = ficha.activo === false && cambio.activo !== undefined && cambio.activo !== false;
+  if (rol === ficha.rol && !reactiva) return true;
+  return puedeActivarAccesoDelRol(rolActor, rol);
+}
+
 // VER la retribución (tarifa, base, horas de contrato, liquidación) de una ficha
 // del equipo. Espejo de la RLS de `instructor_tarifas`/`liquidaciones_instructoras`:
 // `*_gestion` (`puede_gestionar_ficha_instructor`, migr 20260908184657) más la
@@ -542,9 +578,9 @@ export function nombreAppPorRol(rol: Rol): 'Tentare' | 'Tentare Manager' {
 // MANAGER (crash real al abrir "Mi perfil" con ese rol) y con el mismo rol
 // llamado "Gerencia" en un sitio y "Responsable de sede" en otro.
 export const ETIQUETA_ROL: Record<Rol, { label: string; bg: string; text: string }> = {
-  PROPIETARIO: { label: 'Propietaria', bg: '#F1F2EA', text: '#343825' },
+  PROPIETARIO: { label: 'Propietario', bg: '#F1F2EA', text: '#343825' },
   MANAGER: { label: 'Responsable de sede', bg: '#EFF3FF', text: '#2E3A5C' },
-  INSTRUCTOR: { label: 'Instructora', bg: '#FFF2F7', text: '#5A6142' },
+  INSTRUCTOR: { label: 'Instructor', bg: '#FFF2F7', text: '#5A6142' },
   RECEPCION: { label: 'Recepción', bg: '#EAF6FF', text: '#3F5A7A' },
 };
 
@@ -558,5 +594,7 @@ export function puedeVer(rol: Rol, path: string): boolean {
   // Ni una: su sitio es la app del estudio (ver arriba).
   if (rol === 'INSTRUCTOR') return false;
   if (rol === 'MANAGER') return !BLOQUEADO_MANAGER.some(p => coincide(path, p));
+  // La única de Configuración que ve: ya consultaba Tentare Payments cuando vivía en Cobros.
+  if (path === '/configuracion/payments') return true;
   return !BLOQUEADO_RECEPCION.some(p => coincide(path, p));
 }

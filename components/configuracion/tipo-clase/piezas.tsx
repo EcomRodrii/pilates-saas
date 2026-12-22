@@ -228,7 +228,7 @@ export function CampoSoloLectura({ label, valor }: { label: string; valor: strin
     <Campo label={label}>
       <div className="rounded-[10px] bg-[var(--pn-superficie-2,var(--muted))] px-3 py-2">
         <p className="text-[13px] leading-5 text-foreground">{valor}</p>
-        <p className={cn(ayudaCls, 'mt-0.5')}>Lo decide la propietaria.</p>
+        <p className={cn(ayudaCls, 'mt-0.5')}>Lo decide el propietario.</p>
       </div>
     </Campo>
   );

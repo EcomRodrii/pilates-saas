@@ -112,7 +112,7 @@ export default function RecursosPage() {
             <PildoraBusqueda>Guías para gestionar un estudio de Pilates</PildoraBusqueda>
             Cómo llenar, cobrar y<br className="rec-br" /> automatizar tu estudio.
           </h1>
-          <p style={{ fontSize: 'clamp(17px,1.5vw,20px)', lineHeight: 1.55, color: 'var(--w-texto-2)', maxWidth: 600, margin: '0 0 30px' }}>Guías prácticas para propietarias de estudios de pilates: ocupación, precios, sustituciones, retención y la parte administrativa que nadie te contó. Sin humo.</p>
+          <p style={{ fontSize: 'clamp(17px,1.5vw,20px)', lineHeight: 1.55, color: 'var(--w-texto-2)', maxWidth: 600, margin: '0 0 30px' }}>Guías prácticas para propietarios de estudios de pilates: ocupación, precios, sustituciones, retención y la parte administrativa que nadie te contó. Sin humo.</p>
           <div style={{ position: 'relative', maxWidth: 460 }}>
             <span style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)', color: 'var(--w-texto-3)' }}>
               <Search size={18} />

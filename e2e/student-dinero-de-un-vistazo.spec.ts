@@ -56,8 +56,8 @@ test('la tienda dice lo que sale cada clase, para poder comparar bonos', async (
 
   const bono8 = page.locator('article').filter({ hasText: 'Bono 8 sesiones' });
   const bono4 = page.locator('article').filter({ hasText: 'Bono 4 sesiones' });
-  await expect(bono8.getByTestId('precio-por-clase')).toHaveText('12 €/clase');
-  await expect(bono4.getByTestId('precio-por-clase')).toHaveText('14 €/clase');
+  await expect(bono8.getByTestId('precio-por-clase')).toHaveText('12 €/clase · ahorras un 25 %');
+  await expect(bono4.getByTestId('precio-por-clase')).toHaveText('14 €/clase · ahorras un 12 %');
 });
 
 test('una suscripción ilimitada NO enseña precio por clase: dependería de cuántas vaya', async ({ page }) => {

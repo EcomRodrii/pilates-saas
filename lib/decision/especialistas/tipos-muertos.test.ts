@@ -82,7 +82,7 @@ function conAsistencias(socioId: string, sesId: string, cuantas: number): Reserv
   return Array.from({ length: cuantas }, (_, i) => asistida(socioId, sesId, diasAntes(1 + i * 7)));
 }
 
-test('REVISAR_PRECIO: plan MENSUAL barato y muy usado por 3+ socias → REVISAR_PRECIO', () => {
+test('REVISAR_PRECIO: plan MENSUAL barato y muy usado por 3+ clientes → REVISAR_PRECIO', () => {
   const sesiones = [sesion('seA', 'T', diasAntes(1)), sesion('seB', 'T', diasAntes(1))];
   const baratas = ['a1', 'a2', 'a3'];
   const caras = ['b1', 'b2', 'b3'];
@@ -104,7 +104,7 @@ test('REVISAR_PRECIO: plan MENSUAL barato y muy usado por 3+ socias → REVISAR_
   assert.equal(rev!.riesgo, 'OPORTUNIDAD');
 });
 
-test('REVISAR_PRECIO: con menos de 3 socias en el plan no dispara', () => {
+test('REVISAR_PRECIO: con menos de 3 clientes en el plan no dispara', () => {
   const sesiones = [sesion('seA', 'T', diasAntes(1)), sesion('seB', 'T', diasAntes(1))];
   const reservas = [
     ...['a1', 'a2'].flatMap(id => conAsistencias(id, 'seA', 8)),

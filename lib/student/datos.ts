@@ -42,6 +42,17 @@ export async function getClases(slug: string, fecha?: string): Promise<Clase[]> 
 }
 
 /**
+ * Como `getClases`, más las clases ya terminadas de SUS reservas: para «Mis clases» y el detalle de
+ * una reserva (donde se valora). El horario sigue con `getClases`: lo pasado no se reserva.
+ */
+export async function getClasesConLasMias(slug: string): Promise<Clase[]> {
+  const d = await catalogo(slug);
+  if (!d) return [];
+  const pasadas = d.socia?.sesionesPasadas ?? [];
+  return proyectarClases(pasadas.length ? { ...d, sesiones: [...(d.sesiones ?? []), ...pasadas] } : d);
+}
+
+/**
  * Como `getClases`, pero con el aforo recién leído de `/api/public/aforo`
  * (ligero, sin PII): para el horario y la hoja de clase, donde las plazas se
  * miran de verdad. El payload pesado sigue viniendo de la caché de 60 s.
@@ -98,6 +109,13 @@ export async function getPagos(slug: string): Promise<Pago[]> {
 }
 
 /** Sus plazas fijas (todas) y recuperaciones (F2). Del mismo payload. */
+/** Sus recuperaciones sin gastar y sin caducar (la misma regla que `evaluar_reserva`). Del mismo payload: 0 peticiones. */
+export async function getRecuperacionesVivas(slug: string): Promise<number> {
+  const d = await catalogo(slug);
+  const hoy = hoyISO();
+  return (d?.socia?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
+}
+
 export async function getPlazaFija(slug: string): Promise<{
   plazas: PlazaFijaVista[]; recuperaciones: RecuperacionesVista; calendario: CalendarioClaseFija;
   /** Tiene una cuota vigente (la clase fija va con cuota, no con bono): decide qué se le cuenta sin clase fija. */

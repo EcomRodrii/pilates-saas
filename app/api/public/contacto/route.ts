@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
   if (!estudio) return NextResponse.json({ error: 'Estudio no encontrado' }, { status: 404 });
   const studioId = estudio.row.id as string;
 
-  const cerrada = await paginaCerradaParaPeticion(req, studioId);
+  const cerrada = await paginaCerradaParaPeticion(req, studioId, { aunEnPausa: true });
   if (cerrada) return cerrada;
   const bloqueo = await bloqueoPorSuspension(studioId);
   if (bloqueo) return bloqueo;

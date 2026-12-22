@@ -6,6 +6,7 @@ import { supabase } from '@/lib/db/supabase';
 import { unaVez } from '@/lib/una-vez';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import type { Factura } from '@/lib/types';
+import type { MovimientoBonoVista } from '@/lib/student/movimientos-bono';
 import type { CambioClaseSerie } from '@/lib/avisos-serie';
 import type { ThemeConfig, ThemeDraft } from '@/lib/theme-schema';
 import type { ErrorContraste } from '@/lib/theme-runtime';
@@ -14,6 +15,7 @@ import type { ErrorEstiloWeb } from '@/lib/reservar/estilo-web';
 import type { LayoutConfig, LayoutDraft } from '@/lib/layout-schema';
 import { resolverBloques, type BloqueHome, type PantallaId, conFijos, PANTALLA_IDS } from '@/lib/portal-home-bloques';
 import { mensajeSeguro, mensajeHttp, type ResultadoEscritura } from '@/lib/errores';
+import { VERSION_CONTRATO_SIMULAR, type Simulacion } from '@/lib/membresias/simulacion';
 import { hoyEnEstudio } from '@/lib/utils';
 import { leerAvisoCobro, type CobroAprobado } from '@/lib/billing/resultado-cobro';
 import {
@@ -147,7 +149,7 @@ export type ResultadoAplicarEstiloWeb =
 
 const MENSAJES_ESTILO_WEB = {
   cambiado: 'El estilo de tus widgets acaba de cambiar desde otra pestaña. Recarga la página para ver el de ahora.',
-  permiso: 'Solo la propietaria puede cambiar el estilo de tus widgets.',
+  permiso: 'Solo el propietario puede cambiar el estilo de tus widgets.',
   sesion: 'Tu sesión ha caducado. Vuelve a entrar para aplicar los cambios.',
   aplicar: 'No se ha aplicado. Tu web sigue como estaba. Vuelve a intentarlo.',
   deshacer: 'No se ha podido deshacer. Tu web sigue con el estilo que aplicaste.',
@@ -626,7 +628,7 @@ export async function setAvisarAlumnas(avisar: boolean): Promise<{ ok: true } | 
 // Toggle de "pedir confirmación a socias de riesgo de plantón" (migración 0059).
 //
 // ⚠️ Devuelve `sinPlan` aparte del mensaje. El endpoint responde 403 tanto si no
-// eres propietaria como si tu plan no incluye el Centro de Control, y desde que
+// eres propietaria como si tu plan no incluye Rendimiento, y desde que
 // este ajuste se ve en Configuración junto al resto de reglas de reserva hay que
 // distinguirlo: un interruptor apagado y mudo se lee como «esto está roto», no
 // como «esto es de otro plan».
@@ -914,6 +916,163 @@ export async function cambiarCuotaConDiferencia(params: {
   } catch {
     return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar el cambio. Mira la ficha antes de repetirlo: puede haberse hecho.' };
   }
+}
+
+// «Cambiar plan» de una cuota a otra manteniendo la fecha de renovación: el periodo
+// pagado no se cobra otra vez y el precio nuevo llega al renovar. Todo o nada en la
+// base de datos y sin duplicar al repetir. NUNCA lanza.
+export type ResultadoCambioAlRenovar =
+  | { ok: true; suscripcionId: string; fechaRenovacion: string | null; yaHecho: boolean }
+  | { ok: false; error: string; codigo?: string };
+
+export async function cambiarCuotaAlRenovar(params: {
+  socioId: string; suscripcionActualId: string; planNuevoId: string;
+  /** La fecha que enseñó la simulación: si el servidor ya calcula otra, 409 `SIMULACION_CAMBIADA` sin tocar nada. */
+  fechaRenovacionEsperada?: string;
+  /** El precio del plan nuevo que enseñó la simulación: si ya es otro, también 409 `SIMULACION_CAMBIADA`. */
+  precioNuevoEsperado?: number;
+}): Promise<ResultadoCambioAlRenovar> {
+  try {
+    const res = await fetch('/api/suscripciones/cambiar-al-renovar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)), codigo: typeof data.codigo === 'string' ? data.codigo : undefined };
+    }
+    return {
+      ok: true, suscripcionId: String(data.suscripcionId ?? ''),
+      fechaRenovacion: typeof data.fechaRenovacion === 'string' ? data.fechaRenovacion : null, yaHecho: Boolean(data.yaHecho),
+    };
+  } catch {
+    return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar el cambio. Mira la ficha antes de repetirlo: puede haberse hecho.' };
+  }
+}
+
+// Cortesía (plan sin cobro) y exención de matrícula: quién puede, el motivo y la
+// auditoría los decide el servidor (lib/billing/cortesia-servidor.ts). NUNCA lanzan.
+/** Un recibo tal como lo devuelve `/api/suscripciones/asignar`. */
+export interface ReciboAsignado { id: string; suscripcionId: string | null; concepto: string; importe: number; fechaVencimiento: string }
+
+export type ResultadoAsignarPlanServidor =
+  | { ok: true; yaHecho: boolean; reciboCuota: ReciboAsignado | null; reciboMatricula: ReciboAsignado | null; matriculaEximida: boolean }
+  | { ok: false; error: string; codigo?: string };
+
+export interface PeticionAsignarPlan {
+  socioId: string;
+  planId: string;
+  modo: 'NORMAL' | 'CORTESIA' | 'EXIMIR';
+  motivo?: string;
+  suscripcion: { id: string; fechaInicio: string; fechaFin: string | null; sesionesRestantes: number | null };
+  reciboCuota: { id: string; concepto: string; importe: number; fechaVencimiento: string } | null;
+  matriculaReciboId: string;
+  cancelar: string[];
+}
+
+async function postAsignarPlan(params: PeticionAsignarPlan): Promise<ResultadoAsignarPlanServidor> {
+  try {
+    const res = await fetch('/api/suscripciones/asignar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)), codigo: typeof data.codigo === 'string' ? data.codigo : undefined };
+    }
+    return {
+      ok: true, yaHecho: Boolean(data.yaHecho),
+      reciboCuota: (data.reciboCuota ?? null) as ReciboAsignado | null,
+      reciboMatricula: (data.reciboMatricula ?? null) as ReciboAsignado | null,
+      matriculaEximida: data.matriculaEximida === true,
+    };
+  } catch {
+    return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar el alta. Mira la ficha antes de repetirla.' };
+  }
+}
+
+/** Lo que costaría (o costó) reactivar una suscripción: lo decide la base. */
+export type ResultadoReactivacion =
+  | { ok: true; confirmado: boolean; caso: 'PERIODO_PAGADO' | 'RECIBO_PENDIENTE' | 'NUEVO_CICLO' | 'CORTESIA'; frase: string; importe: number;
+      reciboId: string | null; fechaFin: string | null; sesionesRestantes: number | null; recibo: ReciboAsignado | null }
+  | { ok: false; error: string; codigo?: string };
+
+/**
+ * Reactivar una suscripción cancelada por el servidor. Sin `confirmacion` solo
+ * consulta (no escribe nada); con él, la reactiva si el importe sigue siendo ese.
+ * No se reintenta solo: una respuesta perdida se comprueba releyendo la ficha. Nunca lanza.
+ */
+export async function reactivarSuscripcionServidor(suscripcionId: string, confirmacion?: { importe: number; caso: string }): Promise<ResultadoReactivacion> {
+  try {
+    const confirmar = confirmacion !== undefined;
+    const res = await fetch('/api/suscripciones/reactivar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ suscripcionId, confirmar, ...(confirmacion ? { importeEsperado: confirmacion.importe, casoEsperado: confirmacion.caso } : {}) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)), codigo: typeof data.codigo === 'string' ? data.codigo : undefined };
+    }
+    return {
+      ok: true, confirmado: data.confirmado === true, caso: data.caso, frase: String(data.frase ?? ''), importe: Number(data.importe ?? 0),
+      reciboId: data.reciboId ?? null, fechaFin: data.fechaFin ?? null,
+      sesionesRestantes: data.sesionesRestantes == null ? null : Number(data.sesionesRestantes),
+      recibo: (data.recibo ?? null) as ReciboAsignado | null,
+    };
+  } catch {
+    return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar la reactivación. Mira la ficha antes de repetirla.' };
+  }
+}
+
+/** Una página del libro del saldo de una membresía (Membresías → detalle). */
+export interface PaginaMovimientosMembresia {
+  movimientos: MovimientoBonoVista[];
+  hayMas: boolean;
+  /** `false`: el saldo guardado no coincide con la suma del libro (lo marca la conciliación del servidor). */
+  cuadra: boolean;
+  /** `false`: el libro empieza con un saldo de apertura (la membresía es anterior al libro). */
+  historialCompleto: boolean;
+  desde: string | null;
+}
+
+/** El libro del saldo de UNA membresía, para el equipo con permiso de finanzas. Solo lee. Nunca lanza. */
+export async function leerMovimientosMembresia(
+  suscripcionId: string, antes?: { creadoEn: string; id: string } | null,
+): Promise<{ ok: true; pagina: PaginaMovimientosMembresia } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/membresias/movimientos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ suscripcionId, limite: 10, ...(antes ? { antes } : {}) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)) };
+    return {
+      ok: true,
+      pagina: {
+        movimientos: Array.isArray(data.movimientos) ? data.movimientos as MovimientoBonoVista[] : [],
+        hayMas: data.hayMas === true, cuadra: data.cuadra !== false, historialCompleto: data.historialCompleto !== false,
+        desde: typeof data.desde === 'string' ? data.desde : null,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'No se ha podido leer el saldo. Prueba otra vez.' };
+  }
+}
+
+/**
+ * Asigna un plan en el servidor, TODO O NADA (suscripción, recibos, matrícula, baja del
+ * anterior y auditoría). Los ids los pone la pantalla: repetir la MISMA petición no
+ * duplica nada y devuelve lo hecho. Si la respuesta se pierde, se repite una vez.
+ * Nunca lanza.
+ */
+export async function asignarPlanServidor(params: PeticionAsignarPlan): Promise<ResultadoAsignarPlanServidor> {
+  const r = await postAsignarPlan(params);
+  if (!r.ok && r.codigo === CODIGO_RESPUESTA_PERDIDA) return postAsignarPlan(params);
+  return r;
 }
 
 /** `errorCode` de un cobro/devolución cuya respuesta no llegó: el servidor puede haberlo hecho. La pantalla relee el estado. */
@@ -1639,20 +1798,23 @@ export interface ResultadoImport {
   conRenovacion?: number;
   errores: { fila: number; email: string; motivo: string }[];
   error?: string;
+  /** `CONFIRMA_MAYORES_DE_EDAD`: el estudio pide confirmar que son mayores de edad (nada se importó). */
+  codigo?: string;
 }
 
 // Envía las filas ya validadas al servidor, que re-valida, deduplica contra la
 // BD del estudio e inserta en lote. El studio_id lo pone el servidor (JWT).
-export async function importarSocias(rows: FilaSocia[], batchId?: string): Promise<ResultadoImport> {
+export async function importarSocias(rows: FilaSocia[], batchId?: string, confirmaMayoresDeEdad?: boolean): Promise<ResultadoImport> {
   try {
     const res = await fetch('/api/socios/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ rows, batchId }),
+      body: JSON.stringify({ rows, batchId, confirmaMayoresDeEdad }),
     });
     const data = await res.json();
     if (!res.ok) {
       return {
+        codigo: typeof data.codigo === 'string' ? data.codigo : undefined,
         total: 0,
         importadas: data.importadas ?? 0,
         duplicadas: data.duplicadas ?? 0,
@@ -2270,43 +2432,6 @@ export async function encolarEnvioCampana(campanaId: string): Promise<ResultadoE
     return { ok: true };
   } catch {
     return { ok: false, error: 'No se pudo encolar el envío' };
-  }
-}
-
-// Pide al servidor una URL de subida directa de Cloudflare Stream. Devuelve el
-// uid del futuro vídeo + la URL, o un error tipado (status 503 = Stream no
-// configurado, para que la UI degrade a "solo metadatos" con un aviso claro).
-export async function pedirSubidaVideo(nombre: string): Promise<
-  | { ok: true; uid: string; uploadURL: string }
-  | { ok: false; status: number; error: string }
-> {
-  try {
-    const res = await fetch('/api/ondemand/upload-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ nombre }),
-    });
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({}));
-      return { ok: false, status: res.status, error: mensajeSeguro((j as { error?: string }).error, mensajeHttp(res.status)) };
-    }
-    const j = (await res.json()) as { uid: string; uploadURL: string };
-    return { ok: true, uid: j.uid, uploadURL: j.uploadURL };
-  } catch {
-    return { ok: false, status: 0, error: 'Error de red al preparar la subida' };
-  }
-}
-
-// Sube el fichero de vídeo directo a Cloudflare Stream (la uploadURL de un solo
-// uso). El navegador no toca el token de Stream. Devuelve true si Cloudflare aceptó.
-export async function subirVideoAStream(uploadURL: string, file: File): Promise<boolean> {
-  try {
-    const form = new FormData();
-    form.append('file', file);
-    const res = await fetch(uploadURL, { method: 'POST', body: form });
-    return res.ok;
-  } catch {
-    return false;
   }
 }
 
@@ -4180,7 +4305,7 @@ export type ResultadoModeracion = { ok: true } | { error: string; status: number
 
 export interface DenunciaPorRevisar {
   id: string;
-  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON';
+  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON' | 'AMIGAS';
   motivo: 'DENUNCIA' | 'BLOQUEO';
   destino: 'ESTUDIO' | 'TENTARE';
   creadaEn: string;
@@ -4231,4 +4356,60 @@ export function retirarComentarioComunidad(id: string, retirar: boolean): Promis
 
 export function cerrarConversacionPanel(id: string, cerrar: boolean): Promise<ResultadoModeracion> {
   return postModeracion(`/api/mensajeria/conversaciones/${encodeURIComponent(id)}/cerrar`, { cerrar });
+}
+
+/**
+ * Recepción: qué fechas se reservarían al dar una clase fija a este cliente, cuáles no y por qué (solo lee; el servidor aplica las
+ * mismas reglas que al guardar). Nunca lanza.
+ */
+export async function previsualizarClaseFijaStaff(
+  socioId: string, sesionId: string, plazaId?: string,
+): Promise<{ ok: true; plan: import('@/lib/plazas-fijas-previsualizacion').PlanClaseFija; grupo: { ocupadas: number; tope: number | null } } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/plazas-fijas/previsualizar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ socioId, sesionId, ...(plazaId ? { plazaId } : {}) }),
+    });
+    const d = await res.json().catch(() => null) as { plan?: import('@/lib/plazas-fijas-previsualizacion').PlanClaseFija; grupo?: { ocupadas: number; tope: number | null }; error?: string } | null;
+    if (!res.ok || !d?.plan) return { ok: false, error: d?.error ?? 'No se han podido calcular las fechas.' };
+    return { ok: true, plan: d.plan, grupo: d.grupo ?? { ocupadas: 0, tope: null } };
+  } catch {
+    return { ok: false, error: 'Sin conexión: no se han podido calcular las fechas.' };
+  }
+}
+
+// ── Simular (§4 del contrato motor ↔ panel): solo lee; lo que se ve es lo que se confirma ──
+
+export type ResultadoSimular = { ok: true; simulacion: Simulacion } | { ok: false; error: string };
+
+async function pedirSimulacion(url: string, cuerpo: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<ResultadoSimular> {
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(cuerpo),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.version_contrato !== VERSION_CONTRATO_SIMULAR) {
+      return { ok: false, error: mensajeSeguro(data?.error, mensajeHttp(res.status)) };
+    }
+    return { ok: true, simulacion: data as Simulacion };
+  } catch {
+    return { ok: false, error: 'Sin conexión: no se ha podido calcular. Vuelve a intentarlo.' };
+  }
+}
+
+/** Cambio de cuota: `ahora` = cobrando la diferencia; `al_renovar` = manteniendo la fecha de renovación. */
+export function simularCambioDeCuota(p: { socioId: string; suscripcionActualId: string; planNuevoId: string; cuando: 'ahora' | 'al_renovar' }) {
+  const url = p.cuando === 'ahora' ? '/api/suscripciones/cambiar-con-diferencia' : '/api/suscripciones/cambiar-al-renovar';
+  return pedirSimulacion(url, { simular: true, socioId: p.socioId, suscripcionActualId: p.suscripcionActualId, planNuevoId: p.planNuevoId });
+}
+
+/** Pausa nueva (POST) o la abierta (PATCH): qué reservas se cancelan y qué no se sabe hasta confirmar. */
+export function simularPausa(
+  socioId: string,
+  datos: { desde: string; vuelveEl: string | null; cuotaMensual: number | null; cobroAutomatico: boolean },
+  modificar: boolean,
+) {
+  return pedirSimulacion(`/api/socios/${encodeURIComponent(socioId)}/pausa`, { ...datos, simular: true }, modificar ? 'PATCH' : 'POST');
 }

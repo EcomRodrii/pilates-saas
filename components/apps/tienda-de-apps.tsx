@@ -28,7 +28,7 @@ import { planQueFalta, complementoQueFalta, type ModuloTuTentare } from '@/lib/t
 import { APPS_DE_TIENDA, disponible, textoPrecio, type AppDeTienda } from '@/lib/apps/catalogo';
 import { useTusModulos } from '@/components/configuracion/tu-tentare/use-tus-modulos';
 import { PageHeader } from '@/components/ui/page-header';
-import { TONO_DE_SECCION, ICONO_PROPIO } from '@/components/dashboard/icono-seccion';
+import { TONO_DE_SECCION } from '@/components/dashboard/icono-seccion';
 import type { TipoIntegracion } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { IconoApp, type TonoApp } from './icono-app';
@@ -165,7 +165,7 @@ export function TiendaDeApps() {
       if (complementoActivo(a)) return <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">Incluido en tu plan</span>;
       return esPropietaria
         ? <Link href={a.href} className={BOTON}>Activar</Link>
-        : <span className="text-[13px] text-muted-foreground">Lo activa la propietaria</span>;
+        : <span className="text-[13px] text-muted-foreground">Lo activa el propietario</span>;
     }
     if (a.origen === 'funcion') return <Link href={a.href} className={BOTON}>Abrir<ArrowRight size={13} aria-hidden /></Link>;
     return <Link href={a.href} className={BOTON}>{integracionConectada(a) ? 'Gestionar' : 'Conectar'}<ArrowRight size={13} aria-hidden /></Link>;
@@ -189,7 +189,7 @@ export function TiendaDeApps() {
 
   function tarjetaModulo(m: ModuloTuTentare) {
     const tono = (TONO_DE_SECCION[m.href] ?? 'azul') as TonoApp;
-    const Icono = ICONO_PROPIO[m.href] ?? m.icon;
+    const Icono = m.icon;
     const activo = moduloActivo(m);
     const plan = planQueFalta(m, studio);
     const complemento = complementoQueFalta(m, studio);
@@ -285,7 +285,7 @@ export function TiendaDeApps() {
           </p>
         )}
         {!esPropietaria && (
-          <p className="px-1 text-[13px] text-muted-foreground">Activar un complemento o conectar una herramienta es cosa de la propietaria del estudio. Tú puedes verlo todo.</p>
+          <p className="px-1 text-[13px] text-muted-foreground">Activar un complemento o conectar una herramienta es cosa del propietario del estudio. Tú puedes verlo todo.</p>
         )}
       </div>
 

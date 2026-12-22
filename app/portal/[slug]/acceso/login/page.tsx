@@ -1,6 +1,9 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { consultarAppDeEstudio } from '@/lib/app-nativa/consulta-app';
+import { esAppNativa } from '@/lib/nativo/puente';
 import { usePortalHref, useEstudio } from '@/components/student/contexto';
 import { PuertaDeEntrada } from '@/components/student/acceso/PuertaDeEntrada';
 
@@ -23,6 +26,18 @@ export default function LoginPage() {
   const params = useSearchParams();
   const { estudio } = useEstudio();
   const href = usePortalHref();
+  const r = useRouter();
+
+  // En la app «Tentare» no hay entrada por estudio (fundador, 20-dic-2026): se entra con la cuenta de Tentare.
+  // La web del estudio y su app propia siguen aquí.
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      if (!esAppNativa() || (await consultarAppDeEstudio()) !== null) return;
+      if (vivo) r.replace(`/app?estudio=${encodeURIComponent(estudio.slug)}&desde=acceso`);
+    })();
+    return () => { vivo = false; };
+  }, [estudio.slug, r]);
 
   // `?next=` conserva a dónde iba la alumna antes de que le pidieran entrar.
   // Se valida que sea una ruta de ESTE estudio: sin eso, un `?next=` externo
@@ -35,7 +50,7 @@ export default function LoginPage() {
   return (
     <PuertaDeEntrada
       titulo={`Entra en ${estudio.nombre}`}
-      subtitulo="Te mandamos un código a tu correo. Si es tu primera vez, te damos de alta con él."
+      subtitulo="Tu espacio te espera. Te enviamos un código al correo; si es tu primera vez, también sirve para crear tu cuenta."
       destino={destino}
     />
   );

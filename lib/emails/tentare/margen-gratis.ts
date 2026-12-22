@@ -28,7 +28,7 @@ export function correoMargenGratis(p: {
 }): { asunto: string; preheader: string; html: string } {
   const estudio = p.estudioNombre.trim() || 'Tu estudio';
   const fecha = fechaDeCierre(p.cierraEl);
-  const planDePago = `Founding Studio de pago: ${PLAN_INFO.BASE.precioMes} €/mes, sin tope de reservas. Con ese plan, el Centro de Control, las sustituciones automáticas y la redacción con IA van aparte, como complementos.`;
+  const planDePago = `Founding Studio de pago: ${PLAN_INFO.BASE.precioMes} €/mes, sin tope de reservas. Con ese plan, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte, como complementos.`;
 
   const c = p.tipo === 'inicio'
     ? {
@@ -37,7 +37,7 @@ export function correoMargenGratis(p: {
         parrafos: [
           `${estudio} ha pasado de ${LIMITE_RESERVAS_MES} reservas en los últimos 30 días, el límite de Founding Studio gratis.`,
           `Hasta el ${fecha} todo sigue igual. Ese día el panel se cierra hasta que te pases a ${planDePago}`,
-          `La app de tus clientas sigue funcionando. Si vuelves a ${LIMITE_RESERVAS_MES} o menos, entra en el panel antes de ese día para que lo contemos de nuevo y el plazo se quite.`,
+          `La app de tus clientes sigue funcionando. Si vuelves a ${LIMITE_RESERVAS_MES} o menos, entra en el panel antes de ese día para que lo contemos de nuevo y el plazo se quite.`,
         ],
       }
     : {
@@ -46,7 +46,7 @@ export function correoMargenGratis(p: {
         parrafos: [
           `En la última cuenta, ${estudio} seguía por encima de ${LIMITE_RESERVAS_MES} reservas en 30 días.`,
           `El ${fecha} se cierra el panel si no te has pasado a ${planDePago}`,
-          `No se borra nada y la app de tus clientas sigue funcionando. Si ya has bajado a ${LIMITE_RESERVAS_MES} o menos, entra en el panel antes de ese día para que lo contemos de nuevo.`,
+          `No se borra nada y la app de tus clientes sigue funcionando. Si ya has bajado a ${LIMITE_RESERVAS_MES} o menos, entra en el panel antes de ese día para que lo contemos de nuevo.`,
         ],
       };
 
@@ -56,7 +56,7 @@ export function correoMargenGratis(p: {
     titular: c.titular,
     parrafos: c.parrafos,
     boton: { href: p.urlPlan, texto: 'Ver mi plan' },
-    motivo: `Te escribimos porque eres la propietaria de ${estudio} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${estudio} en Tentare.`,
   });
   return { asunto: c.asunto, preheader, html };
 }

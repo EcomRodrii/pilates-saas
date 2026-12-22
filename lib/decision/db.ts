@@ -16,12 +16,13 @@ import type {
 import type { NuevoHechoMemoria } from './memoria.ts';
 import type { ResultadoEjecucion } from './resultado-ejecucion.ts';
 import type { CandidataPriorizada } from './prioridad.ts';
-import { type AutonomiaConfig, AUTONOMIA_CONFIG_DEFAULT, sanitizarConfig } from './autonomia.ts';
+import { type AutonomiaConfig, type FilaAutonomia, AUTONOMIA_CONFIG_DEFAULT, filaAConfig, guardarConfigTolerante } from './autonomia.ts';
+import { CAMPANA_AUTOPILOT } from '@/lib/crecimiento/campanas';
 import { FLAG_REDACCION_IA, redaccionIaActiva } from './redaccion-ia.ts';
 
 // Decision OS escribe con el cliente service-role (salta RLS). Con el cliente
 // anon, RLS bloqueaba silenciosamente todos los INSERT/UPSERT de estas tablas
-// y las lecturas volvían vacías → el Centro de Control quedaba en "modo
+// y las lecturas volvían vacías → Rendimiento quedaba en "modo
 // aprendizaje" pese a haber datos. Se resuelve una vez por llamada (cacheado).
 function db() {
   return requireSupabaseAdmin();
@@ -163,7 +164,7 @@ export async function dbFinalizarDecisionSession(id: string, patch: {
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface RowRecomendaciones {
-  id: string; studio_id: string; decision_session_id: string; algorithm_version: string;
+  id: string; studio_id: string; decision_session_id: string | null; algorithm_version: string;
   especialista: string; tipo: string; dedupe_key: string; titulo: string; motivo: string;
   datos_usados: Record<string, unknown>; riesgo: string; impacto: Record<string, unknown> | null;
   confianza: Record<string, unknown>; score: number; prioridad: string; nivel_autonomia: number;
@@ -405,6 +406,32 @@ export async function dbListPendientes(studioId: string): Promise<Recomendacion[
   return (data ?? []).map(r => mapRecomendacion(r as RowRecomendaciones));
 }
 
+/**
+ * Cuándo salió —o pudo salir— por última vez el mensaje de cada una de estas recomendaciones.
+ * Una FALLIDA `interrumpida` o `incierto` cuenta: el proceso cayó sin saber si el proveedor lo
+ * había aceptado, y pasados los días entre mensajes saldría otra vez por la misma ausencia. Es
+ * la regla de `aprobar_recomendacion_autonoma`. Una FALLIDA que seguro no salió (sin email) no.
+ * Lanza si no se puede leer: sin saberlo, Autopilot no escribe.
+ */
+export async function dbUltimaEjecucionPorClave(studioId: string, claves: readonly string[]): Promise<Map<string, string>> {
+  const ultimas = new Map<string, string>();
+  // De 50 en 50: van en la URL, y cien claves de hasta 75 caracteres rozan los 8 KB del proxy.
+  const LOTE = 50;
+  for (let i = 0; i < claves.length; i += LOTE) {
+    const { data, error } = await db()
+      .from('recomendaciones')
+      .select('dedupe_key, resuelto_en')
+      .eq('studio_id', studioId)
+      .or('estado.eq.EJECUTADA,and(estado.eq.FALLIDA,or(resultado->>interrumpida.eq.true,resultado->>incierto.eq.true))')
+      .not('resuelto_en', 'is', null)
+      .in('dedupe_key', claves.slice(i, i + LOTE))
+      .order('resuelto_en', { ascending: false });
+    if (error) throw new Error(`dbUltimaEjecucionPorClave: ${error.message}`);
+    for (const f of data ?? []) if (!ultimas.has(f.dedupe_key)) ultimas.set(f.dedupe_key, f.resuelto_en as string);
+  }
+  return ultimas;
+}
+
 export async function dbListResueltas90d(studioId: string, now: Date): Promise<Recomendacion[]> {
   const desde = new Date(now.getTime() - 90 * 86400000).toISOString();
   const { data, error } = await db()
@@ -436,7 +463,7 @@ export async function dbGetRecomendacion(id: string, studioId?: string): Promise
 
 /**
  * Solo el estado y lo que pasó al ejecutarla, para que la pantalla pregunte
- * cómo terminó un cobro sin pedir otra vez el Centro de Control entero
+ * cómo terminó un cobro sin pedir otra vez Rendimiento entero
  * (GET /api/decisiones/[id]/estado). Acotada al estudio en la propia consulta:
  * la de otro estudio no existe. `undefined` si la consulta falla, `null` si no
  * hay ninguna.
@@ -470,7 +497,7 @@ function mapOutcome(row: RowOutcomes): Outcome {
   };
 }
 
-// Registro de actividad para el flujo del Centro de Control: al aprobar/rechazar
+// Registro de actividad para el flujo de Rendimiento: al aprobar/rechazar
 // una recomendación el propietario no veía NADA (ni una línea) — ahora queda
 // traza en el feed "Actividad" ("todo tenga conexión"). Enlace al Centro.
 //
@@ -483,7 +510,7 @@ export async function dbLogActividadReciente(a: {
 }): Promise<void> {
   const { error } = await db().from('actividad_reciente').insert({
     id: uid(), studio_id: a.studioId, tipo: a.tipo, texto: a.texto,
-    socio_id: a.socioId ?? null, enlace: '/centro-de-control', creado_en: new Date().toISOString(), actor_nombre: null,
+    socio_id: a.socioId ?? null, enlace: '/rendimiento?tab=oportunidades', creado_en: new Date().toISOString(), actor_nombre: null,
     origen: a.origen,
   });
   if (error) reportError('[dbLogActividadReciente]', error);
@@ -650,7 +677,7 @@ export async function dbGetResumenDiario(studioId: string, fecha: string): Promi
   return data ? mapResumenDiario(data as RowResumenDiario) : null;
 }
 
-// El Centro de Control mostraba el resumen SOLO si existía uno con la fecha de
+// Rendimiento mostraba el resumen SOLO si existía uno con la fecha de
 // HOY: hasta que corría el análisis del día (una vez, a las 14:30 UTC), el
 // panel caía a "Aún estoy conociendo tu estudio" aunque hubiera un
 // briefing reciente perfectamente válido. Se toma el más reciente dentro de una
@@ -713,6 +740,10 @@ export async function dbRedaccionIaActiva(studioId: string): Promise<boolean> {
   const { data, error } = await db().from('decision_feature_flags').select('flag, activo')
     .eq('studio_id', studioId).eq('flag', FLAG_REDACCION_IA);
   if (error) { reportError('[dbRedaccionIaActiva]', error); return false; }
+  // Opt-in del estudio (lib/politica-datos.ts): sin IA con datos de sus clientas. Falla cerrado.
+  const { data: pol, error: errPol } = await db().from('studios').select('politica_ia_desactivada').eq('id', studioId).maybeSingle();
+  if (errPol) { reportError('[dbRedaccionIaActiva:politica]', errPol); return false; }
+  if (pol?.politica_ia_desactivada === true) return false;
   return redaccionIaActiva((data ?? []) as { flag: string; activo: boolean }[]);
 }
 
@@ -958,37 +989,64 @@ export async function dbCalcularImpactoRealPorTipo(
 // decision_autonomia_config (0047) — piloto automático
 // ═══════════════════════════════════════════════════════════════════════════
 
-interface RowAutonomiaConfig {
-  studio_id: string; activa: boolean; tipos_permitidos: string[]; max_diario: number;
-  actualizado_en: string | null; actualizado_por: string | null;
-}
-
 // Config del piloto automático del estudio; saneada (nunca devuelve tipos fuera
-// de la allowlist). Si no hay fila → apagado por defecto.
-export async function dbGetAutonomiaConfig(studioId: string): Promise<AutonomiaConfig> {
+// de la allowlist). Si no hay fila → apagado por defecto. Con o sin la migración
+// de los modos (filaAConfig, lib/decision/autonomia.ts).
+async function leerAutonomiaConfig(studioId: string): Promise<AutonomiaConfig | null> {
   const { data, error } = await db().from('decision_autonomia_config').select('*').eq('studio_id', studioId).maybeSingle();
-  if (error) { reportError('[dbGetAutonomiaConfig]', error); return AUTONOMIA_CONFIG_DEFAULT; }
-  if (!data) return AUTONOMIA_CONFIG_DEFAULT;
-  const row = data as RowAutonomiaConfig;
-  return sanitizarConfig({
-    activa: row.activa,
-    tiposPermitidos: row.tipos_permitidos as AutonomiaConfig['tiposPermitidos'],
-    maxDiario: row.max_diario,
-  });
+  if (error) { reportError('[dbGetAutonomiaConfig]', error); return null; }
+  return data ? filaAConfig(data as FilaAutonomia) : AUTONOMIA_CONFIG_DEFAULT;
 }
 
-export async function dbSetAutonomiaConfig(studioId: string, config: AutonomiaConfig, actualizadoPor: string): Promise<AutonomiaConfig> {
-  const c = sanitizarConfig(config);
-  const { error } = await db().from('decision_autonomia_config').upsert({
-    studio_id: studioId, activa: c.activa, tipos_permitidos: c.tiposPermitidos, max_diario: c.maxDiario,
-    actualizado_en: new Date().toISOString(), actualizado_por: actualizadoPor,
-  }, { onConflict: 'studio_id' });
-  if (error) reportError('[dbSetAutonomiaConfig]', error);
-  return c;
+export async function dbGetAutonomiaConfig(studioId: string): Promise<AutonomiaConfig> {
+  return (await leerAutonomiaConfig(studioId)) ?? AUTONOMIA_CONFIG_DEFAULT;
+}
+
+/** Cada cuántos días, como mucho, se le escribe a una clienta. LANZA si no se puede leer: el valor de serie puede ser menor que el que eligió el estudio. */
+export async function dbDiasEntreMensajes(studioId: string): Promise<number> {
+  const config = await leerAutonomiaConfig(studioId);
+  if (!config) throw new Error('No se ha podido leer cada cuánto se escribe a una clienta');
+  return config.diasEntreMensajes;
+}
+
+/** La config guardada, o `null` si no se ha podido guardar (la API responde 500: nunca un 200 con algo que no quedó). */
+export async function dbSetAutonomiaConfig(studioId: string, config: AutonomiaConfig, actualizadoPor: string): Promise<AutonomiaConfig | null> {
+  const guardada = await guardarConfigTolerante({
+    escribir: async (fila) => {
+      const { error } = await db().from('decision_autonomia_config').upsert({
+        studio_id: studioId, ...fila, actualizado_en: new Date().toISOString(), actualizado_por: actualizadoPor,
+      }, { onConflict: 'studio_id' });
+      return { error };
+    },
+    leer: () => leerAutonomiaConfig(studioId),
+  }, config);
+  if (!guardada) reportError('[dbSetAutonomiaConfig]', new Error('No se ha podido guardar la config de Autopilot'));
+  return guardada;
+}
+
+/**
+ * La campaña con la que se mide Autopilot (Crecimiento F2/F3): si no existe, se
+ * crea; si existe (la creó ella con ese nombre, o ya estaba), no se toca.
+ */
+export async function dbAsegurarCampanaAutopilot(studioId: string): Promise<void> {
+  const { error } = await db().from('campanas_enlace').upsert(
+    { studio_id: studioId, ...CAMPANA_AUTOPILOT },
+    { onConflict: 'studio_id,etiqueta', ignoreDuplicates: true },
+  );
+  // Sin la campaña, Autopilot funciona igual: solo no se mide en Campañas.
+  if (error) reportError('[dbAsegurarCampanaAutopilot]', error);
+}
+
+/** ¿Sigue existiendo la campaña de Autopilot? Sin ella, los correos no llevan su etiqueta. */
+export async function dbHayCampanaAutopilot(studioId: string): Promise<boolean> {
+  const { data, error } = await db().from('campanas_enlace').select('id')
+    .eq('studio_id', studioId).eq('etiqueta', CAMPANA_AUTOPILOT.etiqueta).maybeSingle();
+  if (error) { reportError('[dbHayCampanaAutopilot]', error); return false; }
+  return !!data;
 }
 
 // Lo que el piloto automático cerró HOY con este estado, en el día de Madrid:
-// es lo que el Centro de Control le cuenta a la propietaria («Tentare ha
+// es lo que Rendimiento le cuenta a la propietaria («Tentare ha
 // resuelto N…», «N no salió…»). Por `resuelto_por = 'AUTONOMIA'`, que no cambia
 // al cerrarse.
 async function contarAutonomasHoyEn(studioId: string, now: Date, estado: 'EJECUTADA' | 'FALLIDA'): Promise<number> {
@@ -1046,12 +1104,15 @@ export async function dbCountCupoAutonomasHoy(studioId: string, now: Date): Prom
  * ninguna puede colarse por encima del tope real.
  */
 export async function dbAprobarAutonoma(
-  id: string, studioId: string, maxDiario: number,
-): Promise<{ ok: boolean; motivo?: 'TOPE' | 'YA_RESUELTA' }> {
+  id: string, studioId: string, maxDiario: number, diasEntreMensajes: number,
+): Promise<{ ok: boolean; motivo?: 'TOPE' | 'FRECUENCIA' | 'YA_RESUELTA' }> {
+  // Autopilot (migr 20261219105210): la sobrecarga de 4 parámetros comprueba
+  // también, bajo el mismo lock, que a esa clienta no se le haya escrito en los
+  // últimos `diasEntreMensajes` días.
   const { data, error } = await db().rpc('aprobar_recomendacion_autonoma', {
-    p_id: id, p_studio_id: studioId, p_max_diario: maxDiario,
+    p_id: id, p_studio_id: studioId, p_max_diario: maxDiario, p_dias_entre_mensajes: diasEntreMensajes,
   });
   if (error) { reportError('[dbAprobarAutonoma]', error); return { ok: false }; }
   if (data === 'APROBADA') return { ok: true };
-  return { ok: false, motivo: data as 'TOPE' | 'YA_RESUELTA' };
+  return { ok: false, motivo: data as 'TOPE' | 'FRECUENCIA' | 'YA_RESUELTA' };
 }

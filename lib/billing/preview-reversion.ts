@@ -92,6 +92,10 @@ export function calcularReversion(p: {
     avisos.push('La suscripción está congelada: no se le va a cambiar el estado, solo el saldo.');
   }
 
+  // Nunca se vuelve a PAUSADA: cobrar en pausa ya no la deshace, así que si hoy no está en pausa es
+  // que se reanudó aparte, y pausarla aquí la dejaría sin ninguna congelación que la cierre.
+  const estadoARestaurar = pausada || s.estadoAntes === 'PAUSADA' ? null : s.estadoAntes;
+
   if (s.tipo === 'BONO') {
     // La rama de bono NO toca `fecha_fin`, así que solo se compara el saldo.
     if (actual.sesionesRestantes === null || s.sesionesDespues === null) return NO('SIN_ENTREGA');
@@ -113,7 +117,7 @@ export function calcularReversion(p: {
       // consumido por el medio.
       sesionesRestantes: Math.max(0, actual.sesionesRestantes - delta),
     };
-    if (!pausada && s.estadoAntes) objetivo.estado = s.estadoAntes;
+    if (estadoARestaurar) objetivo.estado = estadoARestaurar;
     return { posible: true, objetivo, consumidasDesde: consumidas, avisos };
   }
 
@@ -122,7 +126,7 @@ export function calcularReversion(p: {
     // entrega, la movió otra cosa y restar un mes sería adivinar.
     if (actual.fechaFin !== s.fechaFinDespues) return NO('ESTADO_CAMBIADO');
     const objetivo: ObjetivoReversion = { fechaFin: s.fechaFinAntes };
-    if (!pausada && s.estadoAntes) objetivo.estado = s.estadoAntes;
+    if (estadoARestaurar) objetivo.estado = estadoARestaurar;
     if (s.fechaFinAntes && s.fechaFinAntes < hoyISO()) {
       avisos.push('Se quedará sin plan activo: la fecha anterior ya ha pasado.');
     }

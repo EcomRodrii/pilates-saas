@@ -71,14 +71,14 @@ test('ida y vuelta: lo guardado vuelve idéntico al formulario', () => {
     // Pasar lista (migr 20260909210000): tri-estado como el resto, NULL hereda.
     requiereCheckinQr: false,
     penalizacionImporteEur: 12.5, especialidadNetwork: 'reformer', esOnline: true,
-    aforoPorDefecto: 8, descripcion: 'Con máquina', objetivos: ['reformer'],
+    aforoPorDefecto: 8, maxPlazasFijas: 2, descripcion: 'Con máquina', objetivos: ['reformer'],
     // Niveles: booleano plano, no tri-estado — no hereda del estudio.
     requiereAutorizacion: true,
   });
   const c = formACampos(claseToForm(t));
   assert.deepEqual(c, {
     nombre: t.nombre, color: t.color, duracionMinutos: 50, nivel: 'TODOS',
-    objetivos: ['reformer'], descripcion: 'Con máquina', aforoPorDefecto: 8,
+    objetivos: ['reformer'], descripcion: 'Con máquina', aforoPorDefecto: 8, maxPlazasFijas: 2,
     ventanaCancelacionHoras: 24, reservaExigirPlan: false, reservaVentanaMinimaMinutos: 120,
     reservaAntelacionMaximaDias: 14, permiteListaEspera: true, requiereAprobacion: false,
     listaEsperaPlazoAceptacionMinutos: 30, minimoAsistentesPorClase: 3,
@@ -197,7 +197,7 @@ test('en la ficha de la clase, un aforo heredado no dice nada en vez de mentir',
 // basta un redondeo, o que otra pestaña las haya cambiado, para que salte. Lo
 // que se fija aquí es que NO VIAJAN.
 
-test('la propietaria manda las tres reglas de dinero, al crear y al editar', () => {
+test('el propietario manda las tres reglas de dinero, al crear y al editar', () => {
   const f = form({ penalizacionImporteEur: '5', ventanaCancelacionHoras: '3', reservaExigirPlan: 'no' });
   const nueva = camposParaGuardar(f, { modo: 'nueva', reglasDeDinero: true });
   assert.equal(nueva.penalizacionImporteEur, 5);

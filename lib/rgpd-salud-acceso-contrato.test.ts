@@ -82,7 +82,7 @@ const POLITICAS: [tabla: string, politica: string][] = [
   ['notas_progreso', 'salud_notas_progreso_delete'],
 ];
 
-test('las políticas de salud: estudio + consentimiento + (propietaria o instructora con su cliente)', () => {
+test('las políticas de salud: estudio + consentimiento + (propietario o instructor con su cliente)', () => {
   for (const [tabla, politica] of POLITICAS) {
     const bloque = SALUD.match(new RegExp(String.raw`create policy ${politica} on public\.${tabla}\b[\s\S]*?;`, 'i'))?.[0];
     assert.ok(bloque, `falta ${politica} en ${tabla}`);
@@ -93,7 +93,7 @@ test('las políticas de salud: estudio + consentimiento + (propietaria o instruc
     const esperadas = /_update$/.test(politica) ? 2 : 1; // USING y WITH CHECK
     assert.equal(usos, esperadas, `${politica}: instructora_atiende_socia en USING/WITH CHECK`);
     assert.equal(consent, esperadas, `${politica}: tiene_consentimiento_salud en USING/WITH CHECK`);
-    assert.equal(propietaria, esperadas, `${politica}: rama de la propietaria`);
+    assert.equal(propietaria, esperadas, `${politica}: rama del propietario`);
     assert.match(bloque!, /studio_id = current_studio_id\(\)/);
     // La forma vieja (cualquier instructora del estudio) no puede sobrevivir.
     assert.doesNotMatch(bloque!, /in \('PROPIETARIO', 'INSTRUCTOR'\)/);
@@ -102,7 +102,7 @@ test('las políticas de salud: estudio + consentimiento + (propietaria o instruc
   assert.match(SALUD, /drop policy if exists salud_notas_progreso on public\.notas_progreso;/);
 });
 
-test('ninguna migración posterior vuelve a abrir la salud a toda instructora del estudio', () => {
+test('ninguna migración posterior vuelve a abrir la salud a todo instructor del estudio', () => {
   const todas = migraciones();
   const i = todas.findIndex(m => m.nombre.endsWith('_salud_solo_alumnas_de_la_instructora.sql'));
   for (const { nombre, sql } of todas.slice(i + 1)) {
@@ -115,7 +115,7 @@ test('ninguna migración posterior vuelve a abrir la salud a toda instructora de
   }
 });
 
-test('semaforo_salud_estudio: la guardia de rol falla cerrada con NULL y filtra a la instructora', () => {
+test('semaforo_salud_estudio: la guardia de rol falla cerrada con NULL y filtra al instructor', () => {
   const def = SALUD.match(/create or replace function public\.semaforo_salud_estudio[\s\S]*?\$function\$;/i)?.[0];
   assert.ok(def, 'falta semaforo_salud_estudio');
   assert.match(def!, /v_rol is null or v_rol not in/);
@@ -136,7 +136,7 @@ test('las rutas de servidor que sirven salud comprueban rol clínico, estudio y 
   assert.match(helper, /\.is\('borrado_en', null\)/);
 });
 
-test('app de la instructora: la salud de un cliente sale con su regla, su consentimiento y la lectura apuntada antes', () => {
+test('app del instructor: la salud de un cliente sale con su regla, su consentimiento y la lectura apuntada antes', () => {
   const servidor = leer('lib/portal-instructora/alumnas-servidor.ts');
   const inicio = servidor.indexOf('export async function saludDeAlumna');
   assert.ok(inicio >= 0, 'falta saludDeAlumna');
@@ -178,7 +178,7 @@ test('consentimiento_salud_cambiar: solo service_role, bloquea la fila y apunta 
   assert.doesNotMatch(def!, /consentimiento_salud_texto = null/);
 });
 
-test('consentimientos_salud_eventos: sin escritura desde el cliente, lectura solo propietaria', () => {
+test('consentimientos_salud_eventos: sin escritura desde el cliente, lectura solo propietario', () => {
   assert.match(CONSENTIMIENTO, /revoke all on table public\.consentimientos_salud_eventos from authenticated;/);
   assert.match(CONSENTIMIENTO, /revoke all on table public\.consentimientos_salud_eventos from anon;/);
   assert.match(CONSENTIMIENTO, /grant select on table public\.consentimientos_salud_eventos to authenticated;/);
@@ -213,7 +213,16 @@ test('socios: authenticated pierde el grant de TABLA y ninguna columna de consen
 //  · resena_pedida_en (20261122004106): cuándo se le enseñó el enlace de reseñas. La
 //    escribe solo `reclamar_pedido_resena` (SECURITY DEFINER, solo service_role); si
 //    el navegador pudiera tocarla, un cliente-staff podría reabrir la petición.
-const SOCIOS_SOLO_SERVIDOR = new Set<string>(['excluir_de_perfilado', 'cumple_mm_dd', 'resena_pedida_en']);
+//  · amigas_ven_mis_clases, app_vista_en y app_conexion_oculta (20261209000435): lo que
+//    la alumna enseña a sus amigas y cuándo abrió la app. Solo las toca su propia ruta
+//    (service_role); el equipo del estudio no tiene por qué verlo.
+//  · ranking_desde (20261214200000): si se apuntó al ranking; solo su propia ruta, para que nadie la apunte.
+//  · amigas_suspendidas_en (reportar_amiga): la pone solo `resolver_denuncia`; con
+//    escritura desde el navegador, alguien del equipo podría deshacer lo que decidió Tentare.
+const SOCIOS_SOLO_SERVIDOR = new Set<string>([
+  'excluir_de_perfilado', 'cumple_mm_dd', 'resena_pedida_en', 'amigas_ven_mis_clases', 'app_vista_en', 'app_conexion_oculta',
+  'amigas_suspendidas_en', 'ranking_desde',
+]);
 
 test('una columna NUEVA de socios necesita su grant por columna (o ser solo de servidor)', () => {
   const todas = migraciones();

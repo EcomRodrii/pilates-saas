@@ -12,7 +12,6 @@ import {
 import { filaDePortada } from '@/lib/widgets/fila-portada';
 import { conVistaPrevia } from '@/lib/widgets/integracion';
 import { hrefCanal } from '@/lib/canales-estudio';
-import { Interruptor } from '@/components/ui/interruptor';
 import { BotonCopiar, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
 import { useConstructorWidgets } from '@/components/widgets/usar-constructor';
 import { usePublicarEnMiWeb } from '@/components/widgets/v2/usar-publicar-en-mi-web';
@@ -42,7 +41,6 @@ interface Comun {
   showToast: (m: string) => void;
   datos: Omit<DatosMiWeb, 'widgets'>;
   acciones: Record<Exclude<IdPasoMiWeb, 'network'>, AccionPasoWeb>;
-  network: { on: boolean | null; onCambiar: (v: boolean) => Promise<string | null> };
 }
 
 /** Con dirección, lee los widgets (lo mismo que la portada de «Tus widgets»); sin ella, no hay widgets. */
@@ -65,7 +63,7 @@ function MiWebConWidgets(props: Comun & { slug: string }) {
   return <VistaMiWeb {...props} widgets={widgets} pendiente={barra.texto} veResultados={s.veResultados} />;
 }
 
-function VistaMiWeb({ datos: base, acciones, network, showToast, slug, widgets, pendiente, veResultados }: Comun & {
+function VistaMiWeb({ datos: base, acciones, showToast, slug, widgets, pendiente, veResultados }: Comun & {
   slug: string | null;
   widgets: DatosMiWeb['widgets'];
   /** Lo que hay sin publicar en su web («Sin publicar en tu web: el estilo»). `null`: nada. */
@@ -107,7 +105,7 @@ function VistaMiWeb({ datos: base, acciones, network, showToast, slug, widgets, 
 
             <div className="flex flex-col gap-2.5 border-t border-border pt-3">
               <p className="text-[13px] font-semibold text-foreground">Qué está publicado ahora</p>
-              <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <Publicado titulo="Tu página de reservas" tono={datos.pagina ? (datos.pagina.oculta ? 'aviso' : 'ok') : 'neutro'}>
                   {pasos.find(p => p.id === 'quien-la-ve')!.estado}
                 </Publicado>
@@ -119,9 +117,6 @@ function VistaMiWeb({ datos: base, acciones, network, showToast, slug, widgets, 
                     </>
                   ) : widgets && widgets.nombres.length > 0 ? 'Al día: no hay nada sin publicar' : 'Aún no has puesto nada'}
                 </Publicado>
-                <Publicado titulo="Tentare Network" tono={network.on ? 'ok' : 'neutro'}>
-                  {network.on === null ? 'Mirando…' : network.on ? 'Apareces' : 'No apareces'}
-                </Publicado>
               </div>
               <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 <Check size={14} className="text-success" aria-hidden />Todo lo demás se aplica al guardar: no hay nada más pendiente.
@@ -130,13 +125,10 @@ function VistaMiWeb({ datos: base, acciones, network, showToast, slug, widgets, 
           </section>
 
           <ol className="flex flex-col gap-2.5" aria-label="Pasos de tu web">
-            {pasos.map(p => (
+            {/* El buscador de la app no es de la web: se cambia en «Mi app» (BuscadorEnLaApp). */}
+            {pasos.map(p => p.id !== 'network' && (
               <FilaPaso key={p.id} paso={p}>
-                {p.id === 'network' ? (
-                  <InterruptorNetwork {...network} />
-                ) : (
-                  <BotonPaso accion={acciones[p.id]} />
-                )}
+                <BotonPaso accion={acciones[p.id]} />
               </FilaPaso>
             ))}
           </ol>
@@ -190,8 +182,7 @@ function Publicado({ titulo, tono, children, ...resto }: {
 function FilaPaso({ paso, children }: { paso: PasoMiWeb; children: React.ReactNode }) {
   return (
     <li
-      // Network no tiene cajón: su ancla de siempre (`#network`, `hrefDeTarjeta`) lleva a su paso.
-      id={paso.id === 'network' ? 'network' : `paso-${paso.id}`}
+      id={`paso-${paso.id}`}
       data-paso={paso.id}
       data-hecho={paso.hecho ? '' : undefined}
       className="flex scroll-mt-32 gap-4 rounded-2xl border border-border bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5"
@@ -244,37 +235,6 @@ function BotonPaso({ accion }: { accion: AccionPasoWeb }) {
     <button type="button" aria-haspopup="dialog" onClick={accion.abrir} className={BOTON}>{accion.texto}<ChevronRight size={15} aria-hidden /></button>
   ) : (
     <Link href={accion.href} className={BOTON}>{accion.texto}<ChevronRight size={15} aria-hidden /></Link>
-  );
-}
-
-/** El interruptor de Network: se guarda al tocarlo, como en la fila de antes, y solo con la fila confirmada. */
-function InterruptorNetwork({ on, onCambiar }: Comun['network']) {
-  const [pedido, setPedido] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  async function cambiar(v: boolean) {
-    if (pedido !== null || on === null) return;
-    setPedido(v);
-    setError(null);
-    try {
-      const fallo = await onCambiar(v);
-      if (fallo) setError(fallo);
-    } catch {
-      setError('No hemos podido hablar con el servidor');
-    } finally {
-      setPedido(null);
-    }
-  }
-  return (
-    <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
-      <Interruptor
-        on={pedido ?? on ?? false}
-        onChange={v => { void cambiar(v); }}
-        ariaLabel="Aparecer en Tentare Network"
-        disabled={on === null}
-        ocupado={pedido !== null}
-      />
-      {error && <span role="alert" className="max-w-[16rem] text-[12px] font-medium text-destructive">{error}</span>}
-    </div>
   );
 }
 

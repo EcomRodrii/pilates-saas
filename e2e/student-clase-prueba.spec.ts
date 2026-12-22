@@ -76,7 +76,6 @@ async function montar(page: Page, o: {
 async function abrirPago(page: Page) {
   await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
-  await page.locator('[role="dialog"]').last().getByRole('button', { name: /^Ver cómo venir · desde/ }).click();
   await expect(page.getByTestId('pagar-clase-elegir')).toBeVisible({ timeout: 30_000 });
 }
 
@@ -102,7 +101,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
   test('tienda: si el servidor dice que no (ya ha venido), no aparece nada', async ({ page }) => {
     const c = await montar(page, { prueba: { body: { disponible: false } } });
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: /^Comprar · / }).first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Comprar por / }).first()).toBeVisible({ timeout: 45_000 });
     await expect.poll(() => c.prueba, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
     await expect(page.getByTestId('tu-primera-clase')).toHaveCount(0);
   });
@@ -110,7 +109,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
   test('tienda: un estudio sin clase de prueba no pregunta nada', async ({ page }) => {
     const c = await montar(page, { conPrueba: false });
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: /^Comprar · / }).first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Comprar por / }).first()).toBeVisible({ timeout: 45_000 });
     expect(c.prueba).toBe(0);
     await expect(page.getByTestId('tu-primera-clase')).toHaveCount(0);
   });
@@ -134,7 +133,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
     await page.getByRole('button', { name: 'Reservar gratis' }).click();
     await expect(page.getByTestId('aviso-prueba')).toHaveText('La clase de prueba no sirve para esta clase.', { timeout: 20_000 });
     expect(c.reservas.length, 'no llegó a intentarlo: el test no prueba nada').toBeGreaterThan(0);
-    await expect(page.getByRole('button', { name: 'Continuar · 15 €' })).toBeVisible();
+    await expect(page.locator('.reserva__precio')).toHaveText('15 €');
     await expect(page.getByTestId('reserva-pagada-confirmada')).toHaveCount(0);
   });
 
@@ -153,19 +152,20 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
       checkout: { status: 409, body: { codigo: 'prueba-en-curso', error: 'Ya tienes tu clase de prueba a medio pagar en otra clase. No te hemos cobrado nada.' } },
     });
     await abrirPago(page);
-    await page.getByRole('button', { name: 'Continuar · 16 €' }).click();
+    await expect(page.locator('.reserva__precio')).toHaveText('16 €');
+    await page.getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
     await expect(page.getByTestId('aviso-prueba')).toContainText('Ya tienes tu clase de prueba a medio pagar', { timeout: 20_000 });
     expect(c.checkout.length).toBeGreaterThan(0);
     expect(c.checkout[0]).toMatchObject({ planId: 'plan-prueba', sesionId: SESION_ID });
     expect(await confirmLlamadas(page)).toBe(0);
-    await expect(page.getByRole('button', { name: 'Continuar · 15 €' })).toBeVisible();
+    await expect(page.locator('.reserva__precio')).toHaveText('15 €');
   });
 
   test('control: de pago y válida, se cobra (confirm = 1) y «Reservada» cuando el servidor lo dice', async ({ page }) => {
     const c = await montar(page, { opciones: { body: { pagosOnline: true, plaza: { ok: true }, precioEspecial: false, opciones: [op(16), OP_SUELTA] } } });
     await abrirPago(page);
-    await page.getByRole('button', { name: 'Continuar · 16 €' }).click();
-    await page.getByRole('button', { name: 'Pagar 16 € y reservar' }).click({ timeout: 30_000 });
+    await expect(page.locator('.reserva__precio')).toHaveText('16 €');
+    await page.getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
     await page.clock.fastForward(9_000);
     await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
     expect(await confirmLlamadas(page)).toBe(1);

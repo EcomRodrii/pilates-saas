@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   const { data: instructora } = await admin
     .from('instructores').select('id, nombre')
     .eq('id', instructorId).eq('studio_id', sesion.studioId).maybeSingle();
-  if (!instructora) return NextResponse.json({ error: 'Instructora no encontrada' }, { status: 404 });
+  if (!instructora) return NextResponse.json({ error: 'Instructor no encontrado' }, { status: 404 });
 
   // Reutiliza el enlace vigente si sigue siendo válido (firma + scope + no
   // caducado). Reabrir este menú para volver a copiar el enlace NO debe romper

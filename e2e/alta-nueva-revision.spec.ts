@@ -132,10 +132,12 @@ test.describe('paso 5: la app del cliente se toca y no escribe', () => {
     const app = page.frameLocator('[aria-label="Así lo verá tu cliente"] iframe[name="tentare-solo-mirar"]');
 
     // Inicio, como una recién llegada; y las pestañas abren su pantalla, no «Entra».
-    await expect(app.getByRole('heading', { name: 'Hola' })).toBeVisible({ timeout: 30_000 });
-    await app.getByRole('link', { name: 'Actividad' }).click();
-    await expect(app.getByText('No tienes clases próximas')).toBeVisible({ timeout: 30_000 });
-    await app.getByRole('link', { name: 'Perfil' }).click();
+    await expect(app.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches)$/ })).toBeVisible({ timeout: 30_000 });
+    await app.getByRole('link', { name: 'Actividad', exact: true }).click();
+    await expect(app.getByText('Tu próximo Me Time te espera')).toBeVisible({ timeout: 30_000 });
+    // Sin barra abajo: se vuelve a Inicio y de ahí al Perfil.
+    await app.getByRole('button', { name: 'Volver' }).click();
+    await app.getByRole('link', { name: 'Perfil', exact: true }).click();
     await expect(app.getByText('Tu perfil')).toBeVisible({ timeout: 30_000 });
     await expect(app.getByRole('heading', { name: /^Entra en/ })).toHaveCount(0);
     expect(red.catalogo, 'la app lee su catálogo (POST de lectura)').toBeGreaterThan(0);

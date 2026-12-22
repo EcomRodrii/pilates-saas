@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
       if (grupo.length === 0) continue;
       const conEmail = grupo
         .filter((r): r is typeof r & { email: string } => !!r.email)
-        .map(r => ({ email: r.email, nombre: r.nombre ?? 'Socia' }));
+        .map(r => ({ email: r.email, nombre: r.nombre ?? 'Cliente' }));
       sinEmail += grupo.length - conEmail.length;
       const envio = await enviarEmailesCambioClase(staff.studioId, conEmail, {
         claseNombre: clase.clase, fecha: clase.fecha, hora: clase.hora,

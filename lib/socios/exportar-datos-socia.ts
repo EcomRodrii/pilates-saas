@@ -55,6 +55,8 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   // de terceros. Se excluye hasta decidir con la asesoría qué debe salir en una solicitud de derechos.
   tarjetas_regalo: { excluida: 'datos de la compra y del regalo (terceros); pendiente de decidir con la asesoría legal cómo entra en un acceso a datos' },
   mandatos_sepa: { seccion: 'pagos' },
+  // ROOM 58 (decisión de Marcos, 18-dic-2026): el historial de mandatos entra en el derecho de acceso (art. 15 RGPD). Sin `registrado_por` (cuenta de quien lo anotó: dato de otra persona).
+  mandatos_sepa_historial: { seccion: 'pagos' },
   codigos_descuento_consumos: { seccion: 'pagos' },
   citas: { seccion: 'citas' },
   plazas_fijas: { seccion: 'plazasFijas' },
@@ -78,8 +80,12 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   // estudio no se lleva en un archivo quién denunció qué.
   denuncias: { seccion: 'otros' },
   valoraciones: { seccion: 'valoraciones' },
+  valoraciones_solicitudes: { excluida: 'Registro técnico de a quién se pidió valorar (ids, estado y fechas); la valoración en sí sale en «valoraciones».' },
   preferencias_socio: { seccion: 'preferencias' },
   favoritos_clase: { seccion: 'preferencias' },
+  // Clases online: lo que vio y guardó, y a qué colecciones se la autorizó.
+  ondemand_progreso: { seccion: 'otros' },
+  ondemand_autorizadas: { seccion: 'otros' },
   documentos_socio: { seccion: 'documentos' },
   condiciones_salud: { seccion: 'salud' },
   respuestas_cuestionario_salud: { seccion: 'salud' },
@@ -104,6 +110,7 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   socios_qr_acceso: { excluida: 'Solo la huella del código de su QR de acceso, que no se puede leer ni contiene nada suyo; su QR lo ve siempre en su app.' },
   consentimientos_salud_eventos: { seccion: 'consentimientos' },
   aceptaciones_contrato_eventos: { seccion: 'consentimientos' },
+  firmas_acuerdos: { seccion: 'consentimientos' },
   consentimientos_marketing_eventos: { seccion: 'consentimientos' },
   memoria_socio: { seccion: 'otros' },
   recomendaciones: { seccion: 'otros' },
@@ -111,12 +118,19 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   tareas: { excluida: 'Tareas de trabajo del personal del estudio. Se entregan a petición, igual que las anotaciones internas.' },
   lecturas_ficha_salud: { excluida: 'Registro de quién del equipo abrió la ficha de salud: son datos de esas personas (nombre y rol). Se informa a petición.' },
   actividad_reciente: { excluida: 'Feed interno del panel redactado para el personal; repite hechos que ya salen en reservas y pagos.' },
-  automation_logs: { excluida: 'Registro técnico de las automatizaciones del estudio; lo que llegó a la socia consta en otros.comunicacionesRecibidas.' },
+  automation_logs: { excluida: 'Registro técnico de las automatizaciones del estudio; lo que llegó al cliente consta en otros.comunicacionesRecibidas.' },
+  whatsapp_identidades: { excluida: 'Solo el enlace técnico entre su ficha y su contacto de WhatsApp (teléfono o identificador de Meta), que ya es dato suyo en la ficha; no guarda mensajes.' },
+  whatsapp_enlaces_pago: { excluida: 'Enlace de pago temporal (hash del token, clase, importe y caducidad); lo que pagó sale en recibos y lo que reservó, en reservas.' },
   pagos_clase: { excluida: 'Registro interno de cada pago de una clase (estado, importes y cuándo se comprobó la plaza); lo que pagó sale en recibos, y lo que le dio, en reservas y suscripciones.' },
+  compras_plan_abiertas: { excluida: 'Ancla técnica de una compra de plan sin clase (importe, estado e id del cobro) para no cobrarla dos veces; lo que pagó sale en recibos, y lo que le dio, en suscripciones.' },
   movimientos_derecho: { excluida: 'Libro interno de auditoría de su saldo de sesiones (incluye la cuenta del equipo que hizo cada ajuste, que son datos de esas personas); el resultado, con sus sesiones restantes, reservas y recuperaciones, sale en sus secciones.' },
   auditoria_estudio: { excluida: 'Libro interno de auditoría de los cambios de dinero hechos por el equipo (son datos de esas personas); los importes y recibos de ella salen en su sección de pagos.' },
-  campana_envios: { excluida: 'Registro técnico de a quién se envió cada campaña (estado y id del envío); lo que llegó a la socia consta en otros.comunicacionesRecibidas.' },
+  campana_envios: { excluida: 'Registro técnico de a quién se envió cada campaña (estado y id del envío); lo que llegó al cliente consta en otros.comunicacionesRecibidas.' },
   notification: { excluida: 'Copia de los avisos que ya recibió en su app; los hechos que los originan salen en sus secciones.' },
+  // Sus reservas de alta en la compra online (migr. 20261220203152): tarifa, estado, fechas y la cuota que dio. Sin
+  // `clave`, `intento` ni `stripe_ref`: referencias técnicas del cobro (como el PaymentIntent, que tampoco sale en recibos).
+  tarifa_altas_plazas: { seccion: 'otros' },
+  tarifa_espera: { excluida: 'Su sitio en la lista de espera de una cuota: solo la tarifa, el estado y fechas; no contiene nada aportado por ella.' },
   avisos_hueco: { excluida: 'Registro técnico de avisos de plaza libre; no contiene nada aportado por ella.' },
   intentos_reserva_fallidos: { excluida: 'Registro técnico de errores al reservar; no contiene nada aportado por ella.' },
   supresiones: { excluida: 'Registro de que sus datos se suprimieron (art. 17): solo existe cuando la ficha ya está anonimizada y no queda nada suyo que entregar.' },
@@ -216,7 +230,7 @@ const COLUMNAS_SOCIA = [
   'aceptacion_fecha', 'aceptacion_origen', 'aceptacion_firma', 'aceptacion_version',
   'consentimiento_salud_fecha', 'consentimiento_salud_revocado_en', 'consentimiento_salud_texto',
   'consentimiento_marketing_en', 'consentimiento_marketing_texto',
-  'visible_en_clase', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
+  'visible_en_clase', 'amigas_ven_mis_clases', 'ranking_desde', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
 ].join(', ');
 
 export interface OpcionesExportacion {
@@ -268,14 +282,17 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
   const mensajesSoloDelMostrador = o.puerta !== 'alumna' && o.puerta.estudio !== 'PROPIETARIO';
 
   const [
-    reservas, reservasEventos, suscripciones, recibos, pagosHistoricos, ventas, devoluciones, penalizaciones, mandatos, codigos,
+    reservas, reservasEventos, suscripciones, recibos, pagosHistoricos, ventas, devoluciones, penalizaciones, mandatos, historialMandatos, codigos,
     citas, plazasFijas, peticionesPlazaFija, recuperaciones,
     saldo, movimientos, canjes, recompensas, logros, progresoLogros, retos, progresoRetos, participacionesRetos,
     participaciones, valoraciones, preferenciasClase, favoritos, documentos,
-    comunicaciones, excepciones, autorizadas, eventos, solicitudes, consentimientosSalud, aceptacionesContrato, consentimientosMarketing, memoria, recomendaciones,
+    comunicaciones, excepciones, autorizadas, eventos, solicitudes, consentimientosSalud, aceptacionesContrato, firmasAcuerdos, consentimientosMarketing, memoria, recomendaciones,
     accesos, bajas, pausas, consultasSuyas, avisos, camposPersonalizados, comentariosTablon, denuncias,
     meGusta, bloqueosTablon, normasAceptadas,
+    videosVistos, coleccionesAbiertas,
+    invitacionesEnviadas, invitacionesRecibidas, objetivosPersonales, perfilGlobal,
     valoracionesIniciales, valoracionesInicialesSalud, condiciones, respuestasCuestionario, respuestasSesion, notasProgreso,
+    reservasDeAlta,
   ] = await Promise.all([
     tabla('reservas', 'id, sesion_id, estado, posicion_espera, check_in_en, creado_en, cancelada_tardia, valoracion_experiencia'),
     tabla('reservas_eventos', 'id, reserva_id, ocurrido_en, operacion, actor_tipo, actor_rol, origen, antes, despues', 'id'),
@@ -286,7 +303,9 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     tabla('devoluciones', 'id, recibo_id, importe_cobrado, importe_devuelto, estado, detectada_en, resuelta_en'),
     tabla('penalizaciones', 'id, reserva_id, tipo, importe, estado, detectada_en, procesada_en'),
     // El IBAN va cifrado (2-oct-2026): sale enmascarado desde sus 4 últimos dígitos.
-    tabla('mandatos_sepa', 'id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en'),
+    tabla('mandatos_sepa', 'id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en, evidencia_tipo, evidencia_referencia, registrado_en'),
+    // Autorizaciones, modificaciones, revocaciones y evidencia, con su referencia y los 4 últimos dígitos del IBAN.
+    tabla('mandatos_sepa_historial', 'id, mandato_id, evento, ref_mandato, fecha_firma, iban_ultimos4, estado, evidencia_tipo, evidencia_referencia, registrado_en, en', 'id'),
     // Sin `studio_id` en la tabla: se acota por la socia (ids globales únicos).
     // Un consumo es de un recibo (online) o de una venta de la Caja (16-oct-2026).
     leer(db, 'codigos_descuento_consumos', 'recibo_id, venta_pos_id, consumido_en', [['eq', 'socio_id', socioId]], 'consumido_en'),
@@ -321,6 +340,10 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     // Historial de su aceptación del contrato (migr 20260914015133). Sin `ip_hmac`,
     // `user_agent`, `introducida_por` ni `actor_uid`: son prueba técnica o datos del personal.
     tabla('aceptaciones_contrato_eventos', 'id, en, origen, texto_hash, texto_cliente_coincide', 'en'),
+    // Sus firmas de acuerdos al reservar (migr 20261215120000). Con `plantilla_id` (qué documento) y `origen`
+    // (app o recepción; migr 20261219170000 y 20261219171500). Sin `ip_hmac` ni `user_agent`: prueba técnica,
+    // ni `registrada_por`: es la cuenta del personal.
+    tabla('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, plantilla_id, origen, trazo', 'firmado_en'),
     // Historial de su consentimiento de marketing (migr 20260922004313). Sin
     // `ip_hmac` ni `user_agent`: prueba técnica, no algo que necesite ver de sí misma.
     tabla('consentimientos_marketing_eventos', 'id, accion, en, origen, texto', 'en'),
@@ -352,23 +375,38 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     esLaAlumna && authUserId
       ? leer(db, 'normas_comunidad_aceptaciones', 'version, aceptada_en', [['eq', 'auth_user_id', authUserId]], 'aceptada_en')
       : sinFilas,
+    tabla('ondemand_progreso', 'video_id, segundos, visto, favorito, actualizado_en', 'video_id'),
+    tabla('ondemand_autorizadas', 'coleccion_id, creado_en', 'coleccion_id'),
+    // Sus objetivos son de la cuenta: solo en su propia descarga.
+    esLaAlumna && authUserId
+      ? leer(db, 'objetivos_personales', 'hueco, periodo, meta, pausado_en, creado_en, quitado_en', [['eq', 'auth_user_id', authUserId]], 'hueco')
+      : sinFilas,
+    esLaAlumna && authUserId
+      ? leer(db, 'perfil_global', 'color, marco, titulo, visible_estudios, actualizado_en', [['eq', 'auth_user_id', authUserId]], 'actualizado_en')
+      : sinFilas,
+    // Invitaciones a clase, sin la identidad de la otra persona.
+    leer(db, 'invitaciones_clase', 'id, sesion_id, declinada_en, creado_en', [['eq', 'studio_id', studioId], ['eq', 'de_socio_id', socioId]], 'id'),
+    leer(db, 'invitaciones_clase', 'id, sesion_id, declinada_en, creado_en', [['eq', 'studio_id', studioId], ['eq', 'para_socio_id', socioId]], 'id'),
     conSalud ? tabla('valoraciones_iniciales', 'id, estado, objetivos, objetivo_principal, experiencia, nivel, actividad_habitual, frecuencia, expectativas, creado_en, actualizado_en, completada_en') : sinFilas,
     conSalud ? tabla('valoraciones_iniciales_salud', 'valoracion_id, tiene_molestias, zonas, detalle, estado_cuerpo, creado_en', 'valoracion_id') : sinFilas,
     conSalud ? tabla('condiciones_salud', 'id, categoria, etiqueta, zona, restricciones, severidad, estado, inicio, fin, revisar_en, notas, creado_en, actualizado_en') : sinFilas,
     conSalud ? tabla('respuestas_cuestionario_salud', 'id, pregunta_id, respuesta, creado_en, actualizado_en') : sinFilas,
     conSalud ? tabla('respuestas_sesion', 'id, sesion_id, respuesta, nota, creado_en') : sinFilas,
     conSalud ? tabla('notas_progreso', 'id, instructor_id, sesion_id, progreso, alertas, plan_proxima_sesion, ejercicios_casa, texto_libre, creada_en') : sinFilas,
+    tabla('tarifa_altas_plazas', 'id, plan_id, estado, suscripcion_id, expira_en, periodo_desde, periodo_hasta, created_at, updated_at', 'created_at'),
   ]);
 
   // ── Segunda ola: lo que da nombre a los ids ──
   const idsSesion = [...reservas, ...valoraciones, ...respuestasSesion, ...notasProgreso].map(f => f.sesion_id);
-  const [sesiones, planes, facturas, mensajes, preguntas, textosContrato] = await Promise.all([
+  const [sesiones, planes, facturas, lineasBanco, mensajes, preguntas, textosContrato] = await Promise.all([
     leerPorIds(db, 'sesiones', 'id, tipo_clase_id, sala_id, instructor_id, inicio, fin, cancelada', studioId, 'id', idsSesion),
-    leerPorIds(db, 'planes_tarifa', 'id, nombre', studioId, 'id', suscripciones.map(f => f.plan_id)),
+    leerPorIds(db, 'planes_tarifa', 'id, nombre', studioId, 'id', [...suscripciones, ...reservasDeAlta].map(f => f.plan_id)),
     Promise.all([
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'recibo_id', recibos.map(f => f.id)),
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'venta_pos_id', ventas.map(f => f.id)),
     ]).then(([a, b]) => [...porId([...a, ...b]).values()]),
+    // Devoluciones y rechazos que el banco comunicó sobre sus recibos (conciliación bancaria).
+    leerPorIds(db, 'banco_lineas', 'clave, recibo_id, tipo, resultado, motivo, importe_centimos, fecha_banco, creada_en', studioId, 'recibo_id', recibos.map(f => f.id)),
     // Solo lo que ELLA escribió: los mensajes del personal son de otras personas.
     // Desde el panel, sin la propietaria, solo los del hilo con el estudio.
     authUserId
@@ -389,6 +427,11 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       [...sesiones, ...citas, ...valoraciones, ...notasProgreso, ...preferenciasClase].map(f => f.instructor_id ?? f.instructor_favorito_id)),
   ]);
 
+  const [videos, colecciones] = await Promise.all([
+    leerPorIds(db, 'videos_on_demand', 'id, titulo', studioId, 'id', videosVistos.map(f => f.video_id)),
+    leerPorIds(db, 'ondemand_colecciones', 'id, titulo', studioId, 'id', coleccionesAbiertas.map(f => f.coleccion_id)),
+  ]);
+  const mVideo = porId(videos), mColeccion = porId(colecciones);
   const mSesion = porId(sesiones), mTipo = porId(tipos), mSala = porId(salas), mInstr = porId(instructoras);
   const mPlan = porId(planes), mPregunta = porId(preguntas), mCampo = porId(camposPersonalizados);
   const nombre = (m: Map<string, Fila>, id: unknown) => (id == null ? null : str(m.get(String(id))?.nombre));
@@ -465,7 +508,9 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
         })),
         devoluciones: devoluciones.map(d => ({ importeCobrado: num(d.importe_cobrado), importeDevuelto: num(d.importe_devuelto), estado: str(d.estado), detectadaEn: str(d.detectada_en), resueltaEn: str(d.resuelta_en) })),
         penalizaciones: penalizaciones.map(p => ({ tipo: str(p.tipo), importe: num(p.importe), estado: str(p.estado), detectadaEn: str(p.detectada_en), procesadaEn: str(p.procesada_en) })),
-        mandatosSepa: mandatos.map(m => ({ iban: m.iban_ultimos4 ? `···· ${String(m.iban_ultimos4)}` : null, referencia: str(m.ref_mandato), firmadoEl: str(m.fecha_firma), estado: str(m.estado) })),
+        mandatosSepa: mandatos.map(m => ({ iban: m.iban_ultimos4 ? `···· ${String(m.iban_ultimos4)}` : null, referencia: str(m.ref_mandato), firmadoEl: str(m.fecha_firma), estado: str(m.estado), evidencia: str(m.evidencia_tipo), evidenciaReferencia: str(m.evidencia_referencia), evidenciaRegistradaEn: str(m.registrado_en) })),
+        historialMandatosSepa: historialMandatos.map(h => ({ mandato: str(h.mandato_id), evento: str(h.evento), referencia: str(h.ref_mandato), firmadoEl: str(h.fecha_firma), iban: h.iban_ultimos4 ? `···· ${String(h.iban_ultimos4)}` : null, estado: str(h.estado), evidencia: str(h.evidencia_tipo), evidenciaReferencia: str(h.evidencia_referencia), fecha: str(h.en) })),
+        operacionesBancarias: lineasBanco.map(l => ({ recibo: str(l.recibo_id), tipo: str(l.tipo), resultado: str(l.resultado), motivo: str(l.motivo), importe: typeof l.importe_centimos === 'number' ? l.importe_centimos / 100 : null, fecha: str(l.fecha_banco) })),
         codigosDescuentoUsados: codigos.map(c => ({ usadoEn: str(c.consumido_en) })),
       },
       citas: porFecha(citas, 'inicio').map(c => ({
@@ -516,6 +561,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
         marketing: s.consentimiento_marketing_en
           ? { fecha: str(s.consentimiento_marketing_en), textoAceptado: str(s.consentimiento_marketing_texto) }
           : null,
+        firmasAcuerdos: porFecha(firmasAcuerdos, 'firmado_en'),
         historialMarketing: porFecha(consentimientosMarketing, 'en').map(e => ({
           accion: str(e.accion), fecha: str(e.en), via: str(e.origen), textoAceptado: str(e.texto),
         })),
@@ -523,6 +569,8 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       preferencias: {
         noUsarParaRecomendacionesAutomaticas: s.excluir_de_perfilado === true,
         visibleParaOtrasAlumnasEnClase: s.visible_en_clase === true,
+        amigasVenMisClases: s.amigas_ven_mis_clases === true,
+        enElRankingDesde: str(s.ranking_desde),
         objetivoClasesMes: num(s.objetivo_clases_mes),
         clases: preferenciasClase[0]
           ? {
@@ -582,9 +630,22 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
           motivo: str(p.motivo_sistema), motivoDelEstudio: str(p.motivo_rechazo),
           pedidaEn: str(p.creada_en), resueltaEn: str(p.resuelta_en),
         })),
+        // Sus reservas de alta en la compra online: qué tarifa, en qué quedó y qué cuota dio (si dio).
+        reservasDeAltaOnline: reservasDeAlta.map(z => ({
+          plan: nombre(mPlan, z.plan_id), estado: str(z.estado), cuota: str(z.suscripcion_id),
+          reservadaEn: str(z.created_at), caducaEn: str(z.expira_en), periodoDesde: str(z.periodo_desde), periodoHasta: str(z.periodo_hasta),
+          actualizadaEn: str(z.updated_at),
+        })),
         // Sus bajas: por qué y, si volvió, cuándo.
         bajas: bajas.map(b => ({ motivo: str(b.motivo), fecha: str(b.baja_en), volvio: str(b.alta_en) })),
         pausas: pausas.map(p => ({ desde: str(p.desde), vuelve: str(p.vuelve_el), cuotaMensual: p.cuota_mensual == null ? null : Number(p.cuota_mensual), estado: str(p.estado), terminada: str(p.finalizada_el) })),
+        clasesOnline: {
+          videos: videosVistos.map(v => ({
+            video: str(mVideo.get(String(v.video_id))?.titulo), minuto: Math.floor(Number(v.segundos ?? 0) / 60),
+            visto: bool(v.visto), guardado: bool(v.favorito), ultimaVez: str(v.actualizado_en),
+          })),
+          coleccionesAutorizadas: coleccionesAbiertas.map(c => ({ coleccion: str(mColeccion.get(String(c.coleccion_id))?.titulo), desde: str(c.creado_en) })),
+        },
         // Lo que preguntó al estudio antes de ser clienta.
         consultas: consultasSuyas.map(c => ({ canal: str(c.canal), mensaje: str(c.mensaje), estado: str(c.estado), fecha: str(c.creada_en) })),
         // Su historial de accesos: cada lectura de su QR y lo que decidió el estudio.
@@ -612,6 +673,14 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
           ],
           normasDeLaComunidadAceptadas: normasAceptadas.map(n => ({ version: str(n.version), fecha: str(n.aceptada_en) })),
         } : {}),
+        ...(esLaAlumna ? {
+          perfilGlobal: perfilGlobal.map(p => ({ color: str(p.color), marco: str(p.marco), titulo: str(p.titulo), visibleParaMisEstudios: bool(p.visible_estudios), actualizadoEn: str(p.actualizado_en) })),
+          objetivosPersonales: objetivosPersonales.map(o => ({ periodo: str(o.periodo), meta: num(o.meta), enPausaDesde: str(o.pausado_en), creadoEn: str(o.creado_en), quitadoEn: str(o.quitado_en) })),
+        } : {}),
+        invitacionesAClase: [
+          ...invitacionesEnviadas.map(i => ({ sentido: 'enviada', fecha: str(i.creado_en), declinada: str(i.declinada_en) })),
+          ...invitacionesRecibidas.map(i => ({ sentido: 'recibida', fecha: str(i.creado_en), declinada: str(i.declinada_en) })),
+        ],
         perfilado: {
           hechos: memoria.map(m => ({ clave: str(m.clave), origen: str(m.origen), evidencia: str(m.evidencia), activo: bool(m.activa), fecha: str(m.creado_en), caduca: str(m.expira_en) })),
           recomendaciones: recomendaciones.map(r => ({ tipo: str(r.tipo), titulo: str(r.titulo), motivo: str(r.motivo), estado: str(r.estado), fecha: str(r.creado_en) })),

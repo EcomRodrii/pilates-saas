@@ -43,7 +43,7 @@ export function whatsappEmbeddedSignupConfigurado(): boolean {
 }
 
 type ResultadoConexion =
-  | { ok: true; verifiedName: string | null; displayPhoneNumber: string | null }
+  | { ok: true; verifiedName: string | null; displayPhoneNumber: string | null; conectado: boolean; aviso: string | null; coexistencia: 'si' | 'no' | 'desconocida' }
   | { ok: false; error: string };
 
 // Datos informativos que Meta manda por `postMessage` durante el popup — NO
@@ -163,7 +163,7 @@ export function useWhatsappEmbeddedSignup() {
                 body: JSON.stringify({ code, ...datos }),
               });
               const data = (await res.json().catch(() => null)) as
-                | { ok: true; verifiedName: string | null; displayPhoneNumber: string | null }
+                | { ok: true; verifiedName: string | null; displayPhoneNumber: string | null; connected?: boolean; aviso?: string | null; coexistencia?: 'si' | 'no' | 'desconocida' }
                 | { ok: false; error: string }
                 | null;
               if (!res.ok || !data || !data.ok) {
@@ -171,7 +171,10 @@ export function useWhatsappEmbeddedSignup() {
                 resolve({ ok: false, error });
                 return;
               }
-              resolve({ ok: true, verifiedName: data.verifiedName, displayPhoneNumber: data.displayPhoneNumber });
+              resolve({
+                ok: true, verifiedName: data.verifiedName, displayPhoneNumber: data.displayPhoneNumber,
+                conectado: data.connected === true, aviso: data.aviso ?? null, coexistencia: data.coexistencia ?? 'desconocida',
+              });
             } catch {
               resolve({ ok: false, error: 'No hemos podido conectar tu WhatsApp. Vuelve a intentarlo.' });
             } finally {

@@ -30,6 +30,8 @@ export interface StudioConfig {
   pideDatosExtra?: boolean;
   /** El estudio usa el control de acceso con QR: la alumna ve su QR en Perfil. */
   qrAcceso?: boolean;
+  /** El estudio muestra «On Demand» en la app: decide solo si hay pestaña. Ausente = no. */
+  ondemandActivo?: boolean;
   /** Opening OS: fecha de apertura si la apertura suave está puesta. Solo etiqueta; decide el servidor. */
   aperturaSuaveHasta?: string | null;
   /** Cómo llama el estudio a sus créditos. `null` = el nombre por defecto. */
@@ -46,6 +48,8 @@ export interface StudioConfig {
   tituloAcceso: string | null;
   /** Normas del centro, una por línea. `null`/ausente = la app no pinta la sección. */
   normasTexto?: string | null;
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   /** «Tu progreso esta semana» en Inicio. Ausente = sale (lo de siempre). */
   muestraProgreso?: boolean;
   /** La app pide valorar la última clase (Inicio y reserva). Ausente = se pide. */
@@ -107,6 +111,8 @@ export interface Clase {
   penalizacionTardiaEur?: number | null;
   /** Hasta cuántas horas antes del inicio se cobraría (`horasDeCobroTardio`); `null` = nunca. */
   penalizacionTardiaHoras?: number | null;
+  /** Minutos para aceptar la plaza liberada de su lista de espera; 0/ausente = entra sola. */
+  plazoEsperaMin?: number;
   /**
    * Cuándo se abre la reserva de esta clase (ISO), con los días del tipo o del
    * estudio y la hora fija del estudio; `null`/ausente = sin límite. Es el
@@ -186,8 +192,8 @@ export interface Clase {
    */
   exigePlan?: boolean | null;
   /**
-   * Banner ancho de la cabecera. Hereda: tipo de clase → sala → portada del estudio → la por defecto de su familia
-   * (`imagenDeClase`). Este comentario decía «sala → tipo → estudio»: el orden real es el de `proyectarClases`.
+   * Banner ancho de la cabecera. Hereda: tipo de clase → sala → la por defecto de su familia
+   * (`imagenDeClase`). Nunca la portada del estudio.
    */
   fotoUrl: string;
   /**
@@ -223,6 +229,8 @@ export type EstadoReserva = 'confirmada' | 'cancelada' | 'asistida' | 'no-asisti
 export interface Reserva {
   id: string; claseId: string; alumnaId: string; estado: EstadoReserva;
   creadaEn: string;
+  /** Cancelada fuera de plazo que sigue contando para el tope de su cuota. */
+  gastaClase?: boolean;
   /** El bono que la pagó (`reservas.bono_suscripcion_id`); `null`/ausente = no se sabe (ver la nota de abajo). */
   bonoId?: string | null;
   /**
@@ -233,6 +241,8 @@ export interface Reserva {
    * las anteriores al rastreo. Nunca se deduce: si no está, no se sabe.
    */
   posicionEspera?: number;
+  /** `no-asistida` que cerró el sistema sin pasar lista: «Sin comprobar», no «No asistió» (`lib/asistencia/sin-comprobar.ts`). */
+  sinComprobar?: boolean;
   /**
    * P-5 (auditoría 23ª pasada): si no es `undefined` y `estado === 'en-espera'`,
    * hay una oferta de plaza viva hasta esta hora ISO — hay que aceptarla o se
@@ -263,6 +273,8 @@ export interface Bono {
   tiposClaseIds?: string[];
   /** Clases por semana que permite su plan (una cuota «2 clases/semana»). `null`/ausente = sin tope. */
   limiteSemanal?: number | null;
+  /** Cuota con sesiones por actividad (`planes_tarifa.reparto_sesiones`). `null`/ausente = cuota normal. */
+  reparto?: { id: string; sesiones: number; tipos: string[] }[] | null;
   /** Clases por MES NATURAL que permite su cuota mensual. `null`/ausente = sin máximo al mes. */
   limiteMensual?: number | null;
   /**

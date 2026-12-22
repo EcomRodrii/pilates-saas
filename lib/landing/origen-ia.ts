@@ -28,12 +28,14 @@ const POR_HOST: ReadonlyArray<readonly [RegExp, MotorIA]> = [
   [/(^|\.)(copilot\.microsoft\.com|copilot\.cloud\.microsoft)$/, 'copilot'],
 ];
 
+// Aceptar nombres y dominios concretos, no fragmentos dentro de una campaña ajena.
+// Sigue siendo una señal de atribución declarada; no demuestra una cita de IA.
 const POR_UTM: ReadonlyArray<readonly [RegExp, MotorIA]> = [
-  [/chatgpt|openai/, 'chatgpt'],
-  [/perplexity/, 'perplexity'],
-  [/gemini/, 'gemini'],
-  [/claude/, 'claude'],
-  [/copilot/, 'copilot'],
+  [/^(?:chatgpt(?:\.com)?|openai(?:\.com)?|chat\.openai\.com)$/, 'chatgpt'],
+  [/^(?:perplexity|perplexity\.ai)$/, 'perplexity'],
+  [/^(?:gemini|gemini\.google\.com)$/, 'gemini'],
+  [/^(?:claude|claude\.ai)$/, 'claude'],
+  [/^(?:copilot|copilot\.com|copilot\.microsoft\.com|copilot\.cloud\.microsoft)$/, 'copilot'],
 ];
 
 export function motorDeIA(referrer: string | null | undefined, utmSource?: string | null): MotorIA | null {

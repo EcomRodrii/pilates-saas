@@ -23,7 +23,7 @@
 import { hexToHsl, hslToHex, colorLegibleSobre } from '../color-utils.ts';
 import { hexARgb } from '../wcag-contrast.ts';
 import { ratioContraste } from '../wcag-contrast.ts';
-import { acentoCssText, acentoDeEstudio, type AcentoStudent } from './tema.ts';
+import { acentoCssText, acentoDeEstudio, type AcentoStudent, acentoElegidoDecl, haElegidoColor } from './tema.ts';
 
 // ── Estilos ──────────────────────────────────────────────────────────────────
 
@@ -165,8 +165,8 @@ export const TIPOGRAFIAS: readonly Tipografia[] = [
 
 /** `suave`: el tono de su marca dentro de la gama apagada del kit (lo de siempre). `fiel`: su color tal cual. */
 export type IntensidadMarca = 'suave' | 'fiel';
-/** `tinta`: botón principal oscuro, como el kit. `marca`: en el color del estudio. */
-export type ColorBoton = 'tinta' | 'marca';
+/** `tinta`: botón principal oscuro, como el kit. `marca`: en el color del estudio. `propio`: en `botonColor`. */
+export type ColorBoton = 'tinta' | 'marca' | 'propio';
 /** Qué parte de la foto de portada se ve. `null` = la de siempre en cada pantalla. */
 export type EncuadrePortada = 'arriba' | 'centro' | 'abajo' | null;
 
@@ -176,7 +176,14 @@ export interface AparienciaApp {
   marca: IntensidadMarca;
   boton: ColorBoton;
   encuadre: EncuadrePortada;
+  /** Solo en la app: color de los detalles (enlaces, sección activa) distinto del de la marca. Sin él, el de siempre. */
+  acento?: string;
+  /** El color de los botones cuando `boton` es `propio`. */
+  botonColor?: string;
 }
+
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+const colorDe = (crudo: unknown) => (typeof crudo === 'string' && COLOR.test(crudo) ? crudo : undefined);
 
 /** El aspecto de hoy. ⚠️ Cambiar un valor aquí cambia la app de todos los estudios que no han elegido nada. */
 export const APARIENCIA_POR_DEFECTO: AparienciaApp = {
@@ -194,11 +201,15 @@ function valorDe<T extends string>(crudo: unknown, validos: readonly T[], porDef
 export function resolverApariencia(crudo: unknown): AparienciaApp {
   const o = crudo && typeof crudo === 'object' ? (crudo as Record<string, unknown>) : {};
   const d = APARIENCIA_POR_DEFECTO;
+  const acento = colorDe(o.acento);
+  const botonColor = colorDe(o.botonColor);
   return {
+    ...(acento ? { acento } : {}),
+    ...(botonColor ? { botonColor } : {}),
     estilo: valorDe(o.estilo, ESTILOS.map(e => e.id), d.estilo),
     tipografia: valorDe(o.tipografia, TIPOGRAFIAS.map(t => t.id), d.tipografia),
     marca: valorDe(o.marca, ['suave', 'fiel'] as const, d.marca),
-    boton: valorDe(o.boton, ['tinta', 'marca'] as const, d.boton),
+    boton: valorDe(o.boton, ['tinta', 'marca', 'propio'] as const, d.boton),
     encuadre: typeof o.encuadre === 'string' && (ENCUADRES as readonly string[]).includes(o.encuadre)
       ? (o.encuadre as EncuadrePortada) : null,
   };
@@ -210,6 +221,18 @@ export const tipografiaPorId = (id: TipografiaId): Tipografia => TIPOGRAFIAS.fin
 // ── El color de marca «fiel» ────────────────────────────────────────────────
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+/** Las piezas que la capa nueva pinta con colores fijos claros (`student-tokens.css`), para un estilo oscuro. */
+const NOCHE = ['texto', 'texto-suave', 'fondo', 'superficie', 'superficie-2', 'borde', 'velo', 'peligro', 'peligro-fondo', 'exito', 'exito-fondo', 'apagado'] as const;
+
+function nocheDecl(e: Estilo): string[] {
+  const valores: Record<(typeof NOCHE)[number], string> = {
+    texto: e.foreground, 'texto-suave': e.mutedForeground, fondo: e.background, superficie: e.card, 'superficie-2': e.muted,
+    borde: e.border, velo: velo(e.card), peligro: '#ff9db0', 'peligro-fondo': '#3b1e26', exito: '#8fd6a0', 'exito-fondo': '#1d3324',
+    apagado: '.65',
+  };
+  return NOCHE.map((n) => `--noche-${n}:${valores[n]}`);
+}
 
 /** El fondo de un estilo, translúcido, para las barras que flotan sobre el contenido. */
 // Casi opaco y SIN desenfoque detrás (20-oct-2026): el `backdrop-filter` de la barra y la cabecera se recalculaba en cada
@@ -280,9 +303,20 @@ function acentoClaroSobreOscuro(colorPrimario: string | null | undefined, e: Est
 
 /** El acento que se verá, sea cual sea la intensidad. Lo usa también el editor para pintar muestras. */
 export function acentoDe(colorPrimario: string | null | undefined, a: AparienciaApp): AcentoStudent {
+  if (a.acento) return colorCorregido(a.acento, a);
   const e = estiloPorId(a.estilo);
   if (e.oscuro) return acentoClaroSobreOscuro(colorPrimario, e, a.marca);
   return a.marca === 'fiel' ? acentoFiel(colorPrimario, e.background) : acentoDeEstudio(colorPrimario);
+}
+
+/**
+ * Un color elegido a mano (acento o botones): tal cual, y solo se le cambia la luz lo justo para que se lea.
+ * En «Crema» se mide contra el gris del diseño nuevo, que es algo más oscuro que el crema: vale para los dos.
+ */
+export function colorCorregido(color: string, a: AparienciaApp): AcentoStudent {
+  const e = estiloPorId(a.estilo);
+  if (e.oscuro) return acentoClaroSobreOscuro(color, e, 'fiel');
+  return acentoFiel(color, e.id === 'crema' ? '#F4F4F6' : e.background);
 }
 
 // ── El CSS ───────────────────────────────────────────────────────────────────
@@ -306,11 +340,12 @@ export function acentoDe(colorPrimario: string | null | undefined, a: Apariencia
  */
 export function temaAppCssText(
   colorPrimario: string | null | undefined, crudo: unknown, selector = '.student-app',
-  { completo = false }: { completo?: boolean } = {},
+  { completo = false, aplicarEleccion = true }: { completo?: boolean; aplicarEleccion?: boolean } = {},
 ): string {
   const a = resolverApariencia(crudo);
-  if (!completo && a.marca === 'suave' && a.estilo === 'crema' && a.tipografia === 'moderna' && a.boton === 'tinta' && !a.encuadre) {
-    return selector === '.student-app' ? acentoCssText(colorPrimario) : acentoCssText(colorPrimario).replace('.student-app{', `${selector}{`);
+  if (!completo && a.marca === 'suave' && a.estilo === 'crema' && a.tipografia === 'moderna' && a.boton === 'tinta' && !a.encuadre && !a.acento) {
+    const css = acentoCssText(colorPrimario, aplicarEleccion);
+    return selector === '.student-app' ? css : css.replace('.student-app{', `${selector}{`);
   }
   const acento = acentoDe(colorPrimario, a);
   const decl: string[] = [
@@ -336,8 +371,10 @@ export function temaAppCssText(
       `--radius-hero:${e.radios.hero}px`, `--radius-sheet:${e.radios.sheet}px`, `--radius-pill:${e.radios.pill}px`,
     );
   }
-  if (a.boton === 'marca') {
-    decl.push(`--primary:${acento.accent}`, `--primary-foreground:${acento.accentForeground}`);
+  const boton = a.boton === 'marca' ? acentoDe(colorPrimario, { ...a, acento: undefined })
+    : a.boton === 'propio' && a.botonColor ? colorCorregido(a.botonColor, a) : null;
+  if (boton) {
+    decl.push(`--primary:${boton.accent}`, `--primary-foreground:${boton.accentForeground}`);
   } else if (completo || e.id !== 'crema') {
     decl.push(`--primary:${e.tinta}`, `--primary-foreground:${e.tintaForeground}`);
   }
@@ -352,6 +389,33 @@ export function temaAppCssText(
   // vista previa se ANULA el publicado con `initial`, que hace caer al de serie.
   if (a.encuadre) decl.push(`--portada-y:${Y_ENCUADRE[a.encuadre]}`);
   else if (completo) decl.push('--portada-y:initial');
+  if (aplicarEleccion) {
+    // Lo elegido, repetido como `--studio-*`: la capa nueva fija sus propios colores y letra, y solo cede ante estos.
+    // En la vista previa (`completo`) lo no elegido se anula con `initial`, para no heredar lo publicado.
+    const elegido = new Map<string, string>();
+    const apunta = (lineas: string[]) => { for (const l of lineas) { const i = l.indexOf(':'); elegido.set(l.slice(0, i), l.slice(i + 1)); } };
+    if (haElegidoColor(colorPrimario) || a.acento) apunta(acentoElegidoDecl(acento));
+    if (boton) apunta([`--studio-primary:${boton.accent}`, `--studio-primary-foreground:${boton.accentForeground}`]);
+    if (e.id !== 'crema') {
+      apunta(['velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground', 'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet']
+        .flatMap((n) => decl.filter((l) => l.startsWith(`--${n}:`)).map((l) => `--studio-${l.slice(2)}`)));
+      if (!boton) apunta([`--studio-primary:${e.tinta}`, `--studio-primary-foreground:${e.tintaForeground}`]);
+    }
+    if (t.id !== 'moderna') {
+      apunta([`--studio-font-sans:${t.texto}`, `--studio-font-heading:${t.titulos}`, `--studio-heading-weight:${t.pesoTitulo}`, `--studio-heading-tracking:${t.trackingTitulo}`]);
+    }
+    // La capa nueva pinta algunas piezas con grises y blancos propios de la versión clara. En un estilo oscuro cada una
+    // lee su `--noche-*`; en los claros no existen y queda exactamente el valor de antes.
+    if (e.oscuro) apunta(nocheDecl(e));
+    const anulables = completo
+      ? ['accent', 'accent-foreground', 'ring', 'accent-soft', 'accent-soft-foreground', 'primary', 'primary-foreground', 'primary-pulsado',
+        'primary-apagado', 'progreso-pendiente', 'velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground',
+        'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet', 'font-sans', 'font-heading', 'heading-weight', 'heading-tracking']
+        .filter((n) => !elegido.has(`--studio-${n}`)).map((n) => `--studio-${n}:initial`)
+        .concat(e.oscuro ? [] : NOCHE.map((n) => `--noche-${n}:initial`))
+      : [];
+    decl.push(...[...elegido].map(([k, v]) => `${k}:${v}`), ...anulables);
+  }
   // ⚠️ El `body` es de la hoja del PANEL, no de la app, así que se queda con su
   // crema: al rebotar el scroll en el móvil (y en el hueco bajo la barra del
   // navegador) asomaba una franja blanca debajo de una app oscura. Y

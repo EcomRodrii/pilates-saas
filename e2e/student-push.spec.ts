@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, STUDIO_ID, sembrarSociaLista } from './socia-lista';
+import { SLUG, STUDIO_ID, sembrarSociaCompleta } from './socia-completa';
 
 // Avisos push en ESTE dispositivo (Preferencias).
 //
@@ -60,7 +60,7 @@ interface Peticion { method: string; auth: string | undefined; body: Record<stri
 
 /** Mocks de lectura de la pantalla + captura de lo que va a /subscribe. */
 async function montarPreferencias(page: Page, respuestaSubscribe = 200) {
-  await sembrarSociaLista(page);
+  await sembrarSociaCompleta(page);
   const peticiones: Peticion[] = [];
   const consultas: string[] = [];
   const registrada = { valor: true };
@@ -282,3 +282,26 @@ test.describe('Student PWA · renovar la suscripción al abrir', () => {
     expect(peticiones).toHaveLength(0);
   });
 });
+
+for (const falla of [false, true]) {
+  test(`recuperar la bandeja es una elección explícita y conserva el push (${falla ? 'fallo' : 'guardado'})`, async ({ page }) => {
+    await fingirNavegador(page, 'granted', { suscrita: true });
+    await montarPreferencias(page);
+    const cambios: Record<string, unknown>[] = [];
+    await page.route('**/api/notifications/preferences', (r) => {
+      if (r.request().method() === 'GET') return r.fulfill({ json: { prefs: { reservas: { inapp: false, push: false } } } });
+      cambios.push(r.request().postDataJSON());
+      return r.fulfill({ status: falla ? 500 : 200, json: falla ? { error: 'Error' } : { ok: true } });
+    });
+    await page.goto(PREFS);
+    await page.getByText('Avisos dentro de la app', { exact: true }).click();
+    const control = page.getByRole('switch', { name: 'Reservas y listas de espera', exact: true });
+    await expect(control).toHaveAttribute('aria-checked', 'false');
+    expect(cambios).toHaveLength(0);
+    await control.click();
+    await expect.poll(() => cambios.length).toBe(1);
+    expect(cambios[0]).toEqual({ studioId: STUDIO_ID, category: 'reservas', inapp: true });
+    await expect(control).toHaveAttribute('aria-checked', falla ? 'false' : 'true');
+    if (falla) await expect(page.getByText('No hemos podido guardar ese cambio.')).toBeVisible();
+  });
+}

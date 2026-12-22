@@ -62,8 +62,9 @@ function textoFin(t: TarjetaHorario, hoy: string): { texto: string; aviso: boole
 
 function Tarjeta({ t, p }: { t: TarjetaHorario; p: VistaHorarioProps }) {
   const nombre = nombreSerie(t, p.nombreTipo, p.nombreSala);
-  const activas = t.plazasFijas.filter(x => !x.enPausa);
-  const enPausa = t.plazasFijas.length - activas.length;
+  const activas = t.plazasFijas.filter(x => !x.enPausa && !x.sinCuota);
+  const sinCuota = t.plazasFijas.filter(x => x.sinCuota).length;
+  const enPausa = t.plazasFijas.filter(x => x.enPausa).length;
   const fin = textoFin(t, p.hoy);
   const instructora = p.nombreInstructora(t.instructorId);
   const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId));
@@ -81,7 +82,7 @@ function Tarjeta({ t, p }: { t: TarjetaHorario; p: VistaHorarioProps }) {
             <span className="min-w-0 line-clamp-2 break-words" title={p.nombreTipo(t.tipoClaseId) ?? 'Clase'}>{p.nombreTipo(t.tipoClaseId) ?? 'Clase'}</span>
           </p>
           <p className="text-xs text-muted-foreground truncate">
-            {p.nombreSala(t.salaId) ?? 'Sala'} · {instructora ?? 'Sin instructora'} · aforo {t.aforo}
+            {p.nombreSala(t.salaId) ?? 'Sala'} · {instructora ?? 'Sin instructor'} · aforo {t.aforo}
           </p>
         </div>
         <button type="button" onClick={() => p.onVerClase(t)} aria-label={`Ver la próxima clase de ${nombre}`} title="Ver la próxima clase"
@@ -99,7 +100,7 @@ function Tarjeta({ t, p }: { t: TarjetaHorario; p: VistaHorarioProps }) {
           ))}
         </div>
         <p className="mt-1.5 text-xs text-foreground">
-          {activas.length}/{t.aforo} con clase fija{enPausa > 0 ? ` · ${enPausa} en pausa` : ''}
+          {activas.length}/{t.aforo} con clase fija{enPausa > 0 ? ` · ${enPausa} en pausa` : ''}{sinCuota > 0 ? ` · ${sinCuota} sin cuota` : ''}
         </p>
         {nombres.length > 0 && (
           <p className="text-xs text-muted-foreground truncate">
@@ -286,8 +287,9 @@ function PuntosAforo({ aforo, fijas, enPausa }: { aforo: number; fijas: number; 
 
 function TarjetaNueva({ t, p, color }: { t: TarjetaHorario; p: VistaHorarioProps; color: string }) {
   const nombre = nombreSerie(t, p.nombreTipo, p.nombreSala);
-  const activas = t.plazasFijas.filter(x => !x.enPausa);
-  const enPausa = t.plazasFijas.length - activas.length;
+  const activas = t.plazasFijas.filter(x => !x.enPausa && !x.sinCuota);
+  const sinCuota = t.plazasFijas.filter(x => x.sinCuota).length;
+  const enPausa = t.plazasFijas.filter(x => x.enPausa).length;
   const fin = textoFin(t, p.hoy);
   const instructora = p.nombreInstructora(t.instructorId);
   const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId));
@@ -305,7 +307,7 @@ function TarjetaNueva({ t, p, color }: { t: TarjetaHorario; p: VistaHorarioProps
           </p>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-muted-foreground">
             <span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{p.nombreSala(t.salaId) ?? 'Sala'}</span>
-            <span className="inline-flex items-center gap-1"><UserRound size={12} aria-hidden />{instructora ?? 'Sin instructora'}</span>
+            <span className="inline-flex items-center gap-1"><UserRound size={12} aria-hidden />{instructora ?? 'Sin instructor'}</span>
             <span className="inline-flex items-center gap-1"><Users size={12} aria-hidden />aforo {t.aforo}</span>
           </p>
         </div>
@@ -318,7 +320,7 @@ function TarjetaNueva({ t, p, color }: { t: TarjetaHorario; p: VistaHorarioProps
       <div className="rounded-xl bg-muted/50 px-3 py-2.5">
         <PuntosAforo aforo={t.aforo} fijas={activas.length} enPausa={enPausa} />
         <p className="mt-2 text-[12.5px] font-semibold text-foreground">
-          {activas.length}/{t.aforo} con clase fija{enPausa > 0 ? ` · ${enPausa} en pausa` : ''}
+          {activas.length}/{t.aforo} con clase fija{enPausa > 0 ? ` · ${enPausa} en pausa` : ''}{sinCuota > 0 ? ` · ${sinCuota} sin cuota` : ''}
         </p>
         {nombres.length > 0 && (
           <p className="mt-0.5 truncate text-[12px] text-muted-foreground">

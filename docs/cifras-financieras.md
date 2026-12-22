@@ -54,6 +54,7 @@ Ninguna cifra va a coincidir con el banco sin restar esas comisiones.
 | Pendiente de cobro | Ficha de la clienta (cabecera) | suma de `importeAdeudado` (por cobrar + impagado), como «Pendiente cobro» de Cobros; debajo, cuántos pagos fallidos lleva |
 | Cobros pendientes | Centro de Control (bandeja) | `POR_COBRAR` (se resuelve cobrando) |
 | Cobros sin cobrar | Bandeja única («decidir») | `IMPAGADO` |
+| Ingresos de campañas | Rendimiento › Resumen | `ingresosDeCampanas` (`lib/crecimiento/resumen.ts`): `importeIngresado` por **día de cobro** en los últimos 7, 30 o 90 días, solo de clientas con origen `camp-…` y solo lo que pagan en sus primeros 30 días. La tabla de Campañas usa la misma ventana pero suma por clienta desde que se creó la campaña: los totales no tienen por qué coincidir |
 
 ## Pagos históricos importados: se enseñan aparte, no suman (10-oct-2026)
 

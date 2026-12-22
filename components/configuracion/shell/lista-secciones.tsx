@@ -1,10 +1,10 @@
 'use client';
 
-import type { MouseEvent } from 'react';
+import { Fragment, type MouseEvent } from 'react';
 import Link from 'next/link';
 import {
   Bell, Building2, Calendar, CalendarCheck, CircleUser, CreditCard, Download, Globe, Mail, Palette, PanelLeft, Plug,
-  Receipt, Settings, Trophy, UserCog, UserPlus, type LucideIcon,
+  Receipt, ScrollText, Settings, ShieldCheck, Trophy, UserCog, UserPlus, UsersRound, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { hrefDeSeccion } from '@/lib/configuracion/destino';
@@ -13,7 +13,34 @@ import {
 } from '@/lib/configuracion/secciones';
 import { useMiWebNueva, usePanelNuevo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { gruposConMiWeb, nombreCortoDe, grupoEsLaSeccion } from '@/lib/configuracion/mi-web-nueva';
+import { usePathname } from 'next/navigation';
+import { useStudio } from '@/lib/studio-context';
+import { paymentsActivo } from '@/lib/payments/estudios';
 import { esClicNormal } from './contexto';
+
+// El menú del marco a sangre: con el aspecto del de Shopify, pero por grupos y con nombres que dicen qué hay
+// dentro (17-dic-2026, fundador: «hay cosas mezcladas y es un poco lío»).
+type EntradaMenu = { id: SeccionId | FilaExternaId | 'pagos'; nombre: string };
+const MENU: readonly { titulo: string; filas: readonly EntradaMenu[] }[] = [
+  { titulo: 'Tu estudio', filas: [
+    { id: 'estudio', nombre: 'Mi estudio' }, { id: 'clases', nombre: 'Clases y citas' }, { id: 'equipo', nombre: 'Equipo' }, { id: 'usuarios', nombre: 'Usuarios y permisos' },
+  ] },
+  { titulo: 'Reservas y cobros', filas: [
+    { id: 'reservas', nombre: 'Reservas' }, { id: 'cobros', nombre: 'Cobros y facturas' }, { id: 'pagos', nombre: 'Tentare Payments' }, { id: 'politicas', nombre: 'Políticas' },
+  ] },
+  { titulo: 'Tus clientes', filas: [
+    { id: 'altas', nombre: 'Altas y fichas' }, { id: 'comunicacion', nombre: 'Mensajes y avisos' }, { id: 'motivacion', nombre: 'Comunidad y retos' },
+  ] },
+  { titulo: 'Tu app y tu web', filas: [
+    { id: 'marca', nombre: 'Marca' }, { id: 'web', nombre: 'App y web' },
+  ] },
+  { titulo: 'Conectar y proteger', filas: [
+    { id: 'conexiones', nombre: 'Integraciones' }, { id: 'datos', nombre: 'Datos y seguridad' }, { id: 'proteccion-datos', nombre: 'Protección de datos y acuerdo' },
+  ] },
+  { titulo: 'Tu cuenta', filas: [
+    { id: 'plan', nombre: 'Plan de Tentare' }, { id: 'avisos', nombre: 'Mis avisos' }, { id: 'panel', nombre: 'Mi panel' }, { id: 'mi-cuenta', nombre: 'Mi cuenta' },
+  ] },
+];
 
 // La columna de secciones, a partir de 768 px: el inicio de Configuración y
 // cada sección a un clic, estés donde estés. En el móvil no se pinta: allí el
@@ -44,6 +71,9 @@ export const ICONOS_SECCION: Record<SeccionId, LucideIcon> = {
 };
 
 export const ICONOS_EXTERNAS: Record<FilaExternaId, LucideIcon> = {
+  usuarios: UsersRound,
+  politicas: ScrollText,
+  'proteccion-datos': ShieldCheck,
   'mi-cuenta': CircleUser,
 };
 
@@ -96,6 +126,57 @@ export function ListaSecciones({
   const sangre = useShellNuevo();
   // Las medidas de la fila (30 px, píldora de vidrio, 13 px/450) las pone `#host-menu-configuracion` en globals.css, medidas sobre el real.
   const filaNueva = sangre ? (actual: boolean) => cn(filaNuevaPorDefecto(actual), 'border-0 text-[13px] leading-5') : filaNuevaPorDefecto;
+  const ruta = usePathname();
+  const { studio } = useStudio();
+
+  if (panelNuevo && sangre) {
+    const enlace = (href: string, nombre: string, Icono: LucideIcon, actual: boolean, onClick?: (e: MouseEvent) => void, id?: string) => (
+      <li key={href}>
+        <Link id={id} href={href} aria-current={actual ? 'page' : undefined} onClick={onClick} className={filaNueva(actual)}>
+          <Icono size={16} className={icono(actual)} aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{nombre}</span>
+        </Link>
+      </li>
+    );
+    return (
+      <nav aria-label="Secciones de Configuración">
+        {MENU.map(grupo => {
+          const filas = grupo.filas.map(({ id, nombre }) => {
+            // Como en la referencia: «Roles» y «Seguridad» cuelgan de «Usuarios» cuando estás dentro.
+            if (id === 'usuarios') {
+              if (!externas.includes(id)) return null;
+              const dentro = ruta.startsWith('/configuracion/usuarios');
+              const sub = [['roles', 'Roles'], ['seguridad', 'Seguridad']].map(([s, n]) => ({ href: `/configuracion/usuarios/${s}`, n }));
+              const enSub = sub.find(s => ruta.startsWith(s.href));
+              return (
+                <Fragment key={id}>
+                  {enlace(FILAS_EXTERNAS[id].href, nombre, ICONOS_EXTERNAS[id], dentro && !enSub)}
+                  {dentro && sub.map(s => (
+                    <li key={s.href}>
+                      <Link href={s.href} aria-current={enSub?.href === s.href ? 'page' : undefined} className={cn(filaNueva(enSub?.href === s.href), 'pl-[2.375rem]')}>{s.n}</Link>
+                    </li>
+                  ))}
+                </Fragment>
+              );
+            }
+            if (id === 'pagos') return externas.includes('politicas') && paymentsActivo(studio?.id)
+              ? enlace('/configuracion/payments', nombre, Wallet, ruta === '/configuracion/payments') : null;
+            if (id === 'politicas' || id === 'proteccion-datos' || id === 'mi-cuenta') return externas.includes(id)
+              ? enlace(FILAS_EXTERNAS[id].href, nombre, ICONOS_EXTERNAS[id], ruta === FILAS_EXTERNAS[id].href) : null;
+            const sec = secciones.find(x => x.id === id);
+            return sec ? enlace(hrefDeSeccion(id), miWebNueva && (id === 'web' || id === 'marca') ? nombreCortoDe(id, NOMBRE_CORTO[id], miWebNueva) : nombre, ICONOS_SECCION[id], activa === id, elegir(id), `rail-seccion-${id}`) : null;
+          }).filter(Boolean);
+          if (filas.length === 0) return null;
+          return (
+            <div key={grupo.titulo}>
+              <p className="px-3 pb-1 pt-4 text-[12px] font-medium text-white/50">{grupo.titulo}</p>
+              <ul aria-label={grupo.titulo}>{filas}</ul>
+            </div>
+          );
+        })}
+      </nav>
+    );
+  }
 
   // Panel nuevo: las secciones por grupos, cada uno con su título (como las
   // pestañas de Preferencias de Bonsai), en vez de quince filas seguidas.

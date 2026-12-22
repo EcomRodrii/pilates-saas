@@ -4,6 +4,7 @@ import { verificarUsuarioSupabase, verificarSesionStaff } from '@/lib/auth-serve
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { errorInterno } from '@/lib/errores-servidor';
+import { sesionDelToken } from '@/lib/auth/dispositivo-confianza-reglas';
 import { endpointApns, endpointWebPushValido } from '@/lib/notifications/apns-endpoint';
 import { BUNDLE_TENTARE } from '@/lib/app-nativa/app-estudio';
 import { estudioDeLaApp } from '@/lib/app-nativa/app-de-cadena';
@@ -16,6 +17,9 @@ import { estudioDeLaApp } from '@/lib/app-nativa/app-de-cadena';
 export const dynamic = 'force-dynamic';
 
 const SUSCRIPCION_ABANDONADA_MS = 7 * 24 * 60 * 60 * 1000;
+
+// El mismo Bearer que la puerta acaba de validar; de él solo sale qué sesión es.
+const sesionDe = (req: NextRequest) => sesionDelToken(req.headers.get('authorization')?.replace(/^Bearer /, '') ?? '');
 
 export async function POST(req: NextRequest) {
   const user = await verificarUsuarioSupabase(req);
@@ -76,7 +80,7 @@ export async function POST(req: NextRequest) {
     if (!app) return NextResponse.json({ error: 'Esa app no es de este estudio' }, { status: 403 });
   }
 
-  const { error } = await admin.from('push_subscription').upsert({
+  const fila = {
     id: `push-${randomUUID()}`,
     studio_id: b.studioId,
     user_id: user.userId,
@@ -86,7 +90,11 @@ export async function POST(req: NextRequest) {
     user_agent: b.userAgent ?? null,
     failure_count: 0,
     last_used_at: new Date().toISOString(),
-  }, { onConflict: 'endpoint' });
+  };
+  const sesionId = sesionDe(req);
+  let { error } = await admin.from('push_subscription').upsert({ ...fila, id: fila.id, sesion_id: sesionId }, { onConflict: 'endpoint' });
+  // Sin la columna (código desplegado antes que la migración) los avisos se guardan igual.
+  if (error?.code === 'PGRST204') ({ error } = await admin.from('push_subscription').upsert({ ...fila, id: fila.id }, { onConflict: 'endpoint' }));
   if (error) return errorInterno('notifications/subscribe:post', error, 'No se ha podido guardar la suscripción. Inténtalo de nuevo.');
 
   // Las suscripciones viejas del MISMO dispositivo (misma cuenta, estudio y
@@ -120,6 +128,9 @@ export async function GET(req: NextRequest) {
   const { data, error } = await admin.from('push_subscription')
     .select('id, created_at').eq('user_id', user.userId).eq('endpoint', endpoint).maybeSingle();
   if (error) return errorInterno('notifications/subscribe:get', error, 'No se ha podido comprobar la suscripción.');
+  // El panel solo pregunta (no vuelve a registrar): aquí se anota de qué sesión es. Best-effort.
+  const sesionId = sesionDe(req);
+  if (data && sesionId) await admin.from('push_subscription').update({ sesion_id: sesionId }).eq('id', data.id as string);
   return NextResponse.json({ registrada: !!data, desde: (data?.created_at as string | undefined) ?? null });
 }
 
@@ -131,6 +142,7 @@ export async function DELETE(req: NextRequest) {
 
   const b = (await req.json().catch(() => null)) as { endpoint?: string } | null;
   if (!b?.endpoint) return NextResponse.json({ error: 'falta endpoint' }, { status: 400 });
-  await admin.from('push_subscription').delete().eq('endpoint', b.endpoint).eq('user_id', user.userId);
+  const { error } = await admin.from('push_subscription').delete().eq('endpoint', b.endpoint).eq('user_id', user.userId);
+  if (error) return errorInterno('notifications/subscribe:delete', error, 'No se ha podido desactivar este dispositivo.');
   return NextResponse.json({ ok: true });
 }

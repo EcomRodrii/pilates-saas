@@ -117,7 +117,7 @@ test.describe('Student PWA · Avisos', () => {
     await expect(page.getByTestId('aviso-resuelto')).toHaveText('Plaza confirmada.', { timeout: 30_000 });
     expect(cuerpos).toHaveLength(1);
     expect(cuerpos[0]).toMatchObject({ studioId: STUDIO_ID, reservaId: 'res-espera' });
-    expect(Object.keys(cuerpos[0]), 'la socia la saca el servidor de su sesión').not.toContain('socioId');
+    expect(Object.keys(cuerpos[0]), 'el cliente la saca el servidor de su sesión').not.toContain('socioId');
     // Ya ha vuelto a leer sus reservas (ahora CONFIRMADA, sin oferta) y el resultado sigue ahí.
     await expect.poll(() => servidor.lecturas, { timeout: 30_000 }).toBeGreaterThan(antes);
     await page.waitForTimeout(500);
@@ -237,7 +237,7 @@ test.describe('App de iOS · botón «Aceptar la plaza» del aviso', () => {
 
     // Mis clases abierta: lo que tiene en pantalla (y en el catálogo, que vive 60 s) es la reserva en espera SIN oferta.
     await page.goto(`${base}/mis-reservas`);
-    await expect(page.getByRole('heading', { name: 'Actividad' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'My Journey' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Lista de espera · 1ª')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /Aceptar/ })).toHaveCount(0);
     const lecturasConLaCopia = servidor.lecturas;

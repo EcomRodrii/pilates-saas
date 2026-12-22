@@ -4,9 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, Banknote, Check, CircleDollarSign, Clock, Copy, Gift, Landmark, Mail, Plus, ScanLine, Search, Settings2, Smartphone, X,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { authHeader } from '@/lib/api-client';
 import { puedeMoverDinero, useRol } from '@/lib/permisos';
-import { hoyEnEstudio } from '@/lib/utils';
+import { cn, hoyEnEstudio } from '@/lib/utils';
+import { Bloque, Insignia, Lateral as Lateral2, PaginaEdicion, TiraMetricas, Vacio, botonPrimario, botonSecundario, tarjetaPn, useGuardaSalida } from '@/components/membresias/polaris';
 import {
   EMAIL_VALIDO, NOMBRE_ESTADO_REGALO, diasParaCaducar, formatearEuros, type AjustesRegalo, type EstadoRegalo,
 } from '@/lib/regalo/reglas';
@@ -15,7 +18,6 @@ import { NO_SE_HAN_PODIDO_CARGAR, leerDatosPanelRegalo, type DatosPanelRegalo } 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Interruptor } from '@/components/ui/interruptor';
 import { Toast } from '@/components/ui/toast';
 
@@ -56,9 +58,9 @@ function leerImporte(texto: string): number {
   return Math.round(Number(t.replace(',', '.')) * 100) / 100;
 }
 
-// Pestaña «Tarjeta regalo» de Paquetes. Nada optimista: cada acción espera la respuesta del
+// Pestaña «Tarjeta regalo» de Membresías. Nada optimista: cada acción espera la respuesta del
 // servidor y vuelve a leer la lista. El saldo que se enseña es el del libro, no uno calculado aquí.
-export function PanelRegalo() {
+export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => void } = {}) {
   const rol = useRol();
   const mueveDinero = puedeMoverDinero(rol);
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -74,7 +76,7 @@ export function PanelRegalo() {
 
   const cargar = useCallback(async () => {
     const r = await llamar('/api/regalo', 'GET');
-    // La forma se comprueba antes de pintar: un 200 con otra forma tumbaba Paquetes entera
+    // La forma se comprueba antes de pintar: un 200 con otra forma tumbaba Membresías entera
     // (lib/regalo/panel-datos.ts). Un 500, sin red o una forma rara: lo mismo, «no se han podido
     // cargar» y «Reintentar»; si ya había una lista, se queda la de antes.
     const leidos = r.ok ? leerDatosPanelRegalo(r.json) : null;
@@ -87,6 +89,12 @@ export function PanelRegalo() {
   const abrir = (h: Hoja) => { clave.current += 1; setHoja({ ...h, clave: clave.current }); setAbierta(true); };
   const cerrar = () => setAbierta(false);
   const avisar = async (m: string) => { setAvisoError(false); setAviso(m); await cargar(); };
+  // La venta se pinta a página entera: la pantalla que envuelve quita su cabecera mientras dure.
+  const vendiendo = hoja?.t === 'vender' && abierta;
+  useEffect(() => {
+    onVendiendo?.(vendiendo);
+    return () => onVendiendo?.(false);
+  }, [vendiendo, onVendiendo]);
 
   const hoy = hoyEnEstudio();
   const tarjetas = datos?.tarjetas;
@@ -136,68 +144,66 @@ export function PanelRegalo() {
   const sinTarjetas = datos.tarjetas.length === 0;
   const sumaPorCaducar = porCaducar.reduce((s, t) => s + t.saldo, 0);
 
+  // La venta ocupa la página entera (la lista vuelve al salir, con su filtro).
+  if (hoja?.t === 'vender' && abierta) {
+    return (
+      <div data-testid="panel-regalo">
+        {aviso && <Toast message={aviso} variant={avisoError ? 'error' : 'exito'} onDismiss={() => setAviso(null)} />}
+        <FormVender key={hoja.clave} ajustes={a} onCerrar={cerrar} onVendida={avisar} />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-5" data-testid="panel-regalo">
+    <div className="space-y-4" data-testid="panel-regalo">
       {aviso && <Toast message={aviso} variant={avisoError ? 'error' : 'exito'} onDismiss={() => setAviso(null)} />}
       {error && <p role="alert" className="text-sm font-semibold text-destructive">{error}</p>}
 
-      {/* Resumen. El saldo pendiente es un PASIVO (dinero cobrado por algo que aún no se ha prestado). */}
-      <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr]">
-        <section className="bg-card rounded-2xl border border-border p-5" aria-labelledby="rg-pasivo">
-          <p id="rg-pasivo" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Saldo pendiente de usar</p>
-          <p className="text-3xl font-extrabold mt-1 tabular-nums text-foreground" data-testid="pasivo-vivo">{formatearEuros(datos.pasivoVivo)}</p>
-          <p className="text-[13px] text-muted-foreground mt-2 leading-relaxed">
-            Dinero cobrado por clases que aún no has dado: <b className="text-foreground">no es ingreso</b> hasta que se gasta y no sale en Cobros ni en Informes. Cómo declararlo lo decide tu gestoría.
-          </p>
-        </section>
-        <section className="bg-card rounded-2xl border border-border p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tarjetas activas</p>
-          <p className="text-3xl font-extrabold mt-1 tabular-nums text-foreground">{cuentas.ACTIVA}</p>
-          <p className="text-[13px] text-muted-foreground mt-2">de {cuentas.TODAS} {cuentas.TODAS === 1 ? 'vendida' : 'vendidas'}</p>
-        </section>
-        <section className="bg-card rounded-2xl border border-border p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Caducan en {AVISO_CADUCIDAD_DIAS} días</p>
-          <p className="text-3xl font-extrabold mt-1 tabular-nums text-foreground">{porCaducar.length}</p>
-          <p className="text-[13px] text-muted-foreground mt-2">
-            {porCaducar.length === 0 ? 'Ninguna por ahora' : `${formatearEuros(sumaPorCaducar)} que aún no se han gastado`}
-          </p>
-        </section>
-      </div>
-
       {/* Acciones: lo que hace recepción a diario, a un toque. */}
       <div className="flex flex-wrap items-center gap-2">
-        {mueveDinero && (
-          <>
-            <Button size="lg" onClick={() => abrir({ t: 'codigo' })}><ScanLine aria-hidden /> Cobrar con un código</Button>
-            <Button size="lg" variant="outline" onClick={() => abrir({ t: 'vender' })} data-testid="abrir-venta-mostrador"><Plus aria-hidden /> Vender en el mostrador</Button>
-          </>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          <Badge variant={a.activo ? 'success' : 'outline'} className="h-6 px-2.5 text-[12px]">
-            {a.activo ? 'Venta online activada' : 'Venta online desactivada'}
-          </Badge>
-          <Button size="lg" variant="outline" onClick={() => abrir({ t: 'ajustes' })}><Settings2 aria-hidden /> Ajustes de la tarjeta</Button>
+        <Insignia tono={a.activo ? 'exito' : 'neutro'}>{a.activo ? 'Venta online activada' : 'Venta online desactivada'}</Insignia>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button type="button" className={botonSecundario} onClick={() => abrir({ t: 'ajustes' })}><Settings2 size={14} aria-hidden /> Ajustes de la tarjeta</button>
+          {mueveDinero && (
+            <>
+              <button type="button" className={botonSecundario} onClick={() => abrir({ t: 'codigo' })}><ScanLine size={14} aria-hidden /> Cobrar con un código</button>
+              <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'vender' })} data-testid="abrir-venta-mostrador"><Plus size={14} aria-hidden /> Vender en el mostrador</button>
+            </>
+          )}
         </div>
       </div>
 
+      {/* El saldo pendiente es un PASIVO (dinero cobrado por algo que aún no se ha prestado). */}
+      <div className={cn(tarjetaPn, 'p-2')}>
+        <TiraMetricas metricas={[
+          {
+            etiqueta: 'Saldo pendiente de usar', testid: 'pasivo-vivo', valor: formatearEuros(datos.pasivoVivo),
+            pie: <>Dinero cobrado por clases que aún no has dado: <b className="text-foreground">no es ingreso</b> hasta que se gasta y no sale en Cobros ni en Informes. Cómo declararlo lo decide tu gestoría.</>,
+          },
+          { etiqueta: 'Tarjetas activas', valor: cuentas.ACTIVA, pie: `de ${cuentas.TODAS} ${cuentas.TODAS === 1 ? 'vendida' : 'vendidas'}` },
+          { etiqueta: `Caducan en ${AVISO_CADUCIDAD_DIAS} días`, valor: porCaducar.length, pie: porCaducar.length === 0 ? 'Ninguna por ahora' : `${formatearEuros(sumaPorCaducar)} que aún no se han gastado` },
+        ]} />
+      </div>
+
       {sinTarjetas ? (
-        <EmptyState
-          icono={Gift}
+        <Vacio
+          Icono={Gift}
           titulo="Aún no se ha vendido ninguna tarjeta regalo"
-          descripcion={a.activo
+          texto={a.activo
             ? 'Tus clientes ya pueden regalarlas desde tu página de reservas. También puedes vender una en el mostrador cuando alguien pague en persona.'
             : 'Actívalas para vender saldo en euros que se regala por correo y se gasta en varias veces. Mientras tanto, puedes venderlas en el mostrador.'}
-          cta={!a.activo && datos.puedeEditarAjustes
-            ? { label: 'Activar tarjetas regalo', onClick: () => abrir({ t: 'ajustes' }), icono: Gift }
-            : mueveDinero ? { label: 'Vender la primera', onClick: () => abrir({ t: 'vender' }), icono: Plus } : undefined}
-        />
+        >
+          {!a.activo && datos.puedeEditarAjustes
+            ? <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'ajustes' })}><Gift size={14} aria-hidden /> Activar tarjetas regalo</button>
+            : mueveDinero ? <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'vender' })}><Plus size={14} aria-hidden /> Vender la primera</button> : null}
+        </Vacio>
       ) : (
-        <section className="bg-card rounded-2xl border border-border overflow-hidden" aria-label="Tarjetas vendidas">
+        <section className={cn(tarjetaPn, 'overflow-hidden')} aria-label="Tarjetas vendidas">
           <div className="flex flex-col gap-3 p-4 border-b border-border md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
               {(['TODAS', 'ACTIVA', 'AGOTADA', 'CADUCADA', 'ANULADA'] as Filtro[]).map(f => (
                 <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(f)}
-                  className={`${chip} ${filtro === f ? 'bg-foreground text-background border-foreground' : 'bg-background text-foreground border-border hover:bg-muted'}`}>
+                  className={cn(chip, filtro === f ? 'border-transparent bg-muted text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
                   {f === 'TODAS' ? 'Todas' : f === 'ACTIVA' ? 'Activas' : f === 'AGOTADA' ? 'Gastadas' : f === 'CADUCADA' ? 'Caducadas' : 'Anuladas'}
                   <span className="tabular-nums opacity-70">{cuentas[f]}</span>
                 </button>
@@ -280,11 +286,6 @@ export function PanelRegalo() {
       {hoja?.t === 'codigo' && (
         <Lateral abierta={abierta} onCerrar={cerrar} titulo="Cobrar con un código" sub="Escribe el código del correo del cliente.">
           <BuscarCodigo key={hoja.clave} onCerrar={cerrar} onElegida={(t) => abrir({ t: 'gastar', tarjeta: t })} />
-        </Lateral>
-      )}
-      {hoja?.t === 'vender' && (
-        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Vender en el mostrador" sub="Para una tarjeta que ya has cobrado fuera de Tentare.">
-          <FormVender key={hoja.clave} ajustes={a} onCerrar={cerrar} onVendida={avisar} />
         </Lateral>
       )}
       {hoja?.t === 'ajustes' && (
@@ -576,11 +577,20 @@ function FormVender({ ajustes, onCerrar, onVendida }: { ajustes: AjustesRegalo; 
   const ver = (k: keyof typeof e) => (intentado ? e[k] : null);
   const set = (k: keyof typeof f) => (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: ev.target.value });
 
-  async function vender(ev: React.FormEvent) {
-    ev.preventDefault();
+  // El código solo se enseña ahora: con la tarjeta recién creada en pantalla, salir pregunta antes.
+  const router = useRouter();
+  // Sin tarjeta creada no retiene nada ni cierra: de lo escrito en el formulario responde `PaginaEdicion`.
+  const [destino, setDestino] = useGuardaSalida(Boolean(hecha), false, () => {});
+  // El primer campo con error, a la vista: en móvil «Para quién» queda muy abajo.
+  function irAlPrimerError() {
+    const id = e.importe ? 'rg-v-importe' : e.para ? 'rg-v-para' : e.emailD ? 'rg-v-para-mail' : e.de ? 'rg-v-de' : 'rg-v-de-mail';
+    document.getElementById(id)?.focus();
+  }
+
+  async function vender() {
     if (enviando) return;
     setIntentado(true);
-    if (hayErrores) return;
+    if (hayErrores) { irAlPrimerError(); return; }
     setEnviando(true); setError(null);
     const r = await llamar('/api/regalo', 'POST', { accion: 'vender', ...f, importeEur: importe });
     setEnviando(false);
@@ -596,113 +606,123 @@ function FormVender({ ajustes, onCerrar, onVendida }: { ajustes: AjustesRegalo; 
 
   if (hecha) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col" data-testid="venta-mostrador">
-        <div className={CUERPO}>
-          <div className="flex items-center gap-2.5 text-foreground">
-            <span className="size-8 rounded-full bg-t-success-bg text-t-success dark:bg-success/20 dark:text-success inline-flex items-center justify-center"><Check size={18} aria-hidden /></span>
-            <p className="font-bold">Tarjeta creada: {formatearEuros(importe)} para {f.destinatarioNombre.trim()}</p>
-          </div>
-          <div className="rounded-2xl border border-border bg-muted/50 p-5 text-center">
-            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Código de la tarjeta</p>
-            <p className="mt-2 font-mono text-[22px] font-extrabold tracking-wider text-foreground break-all select-all" data-testid="codigo-nuevo">{hecha.codigo}</p>
-            <Button type="button" variant="outline" className="mt-3" onClick={() => void copiar(hecha.codigo)}><Copy aria-hidden /> Copiar código</Button>
-            <p role="status" className="text-[12.5px] mt-2 min-h-5 text-muted-foreground">
-              {copiado === 'si' && 'Código copiado.'}{copiado === 'no' && 'No se ha podido copiar: selecciónalo y cópialo a mano.'}
-            </p>
-          </div>
-          <p className="text-[13.5px] text-foreground leading-relaxed">
-            {f.destinatarioEmail.trim()
-              ? hecha.correoEnviado
-                ? <>Hemos enviado el regalo a <b>{f.destinatarioEmail.trim()}</b>.</>
-                : <>No hemos podido enviar el correo a <b>{f.destinatarioEmail.trim()}</b>. Puedes reenviarlo desde la lista.</>
-              : <>No has indicado email: dale el código en mano o apúntalo.</>}
-            {' '}El código solo se enseña ahora.
+      <div className={cn(tarjetaPn, 'mx-auto max-w-[656px] space-y-4 p-5')} data-testid="venta-mostrador">
+        <div className="flex items-center gap-2.5 text-foreground">
+          <span className="inline-flex size-8 items-center justify-center rounded-full bg-muted"><Check size={18} aria-hidden /></span>
+          <p className="text-[14px] font-semibold">Tarjeta creada: {formatearEuros(importe)} para {f.destinatarioNombre.trim()}</p>
+        </div>
+        <div className="rounded-[var(--pn-radio-control,0.75rem)] border border-border bg-muted p-5 text-center">
+          <p className="text-[12px] font-medium text-muted-foreground">Código de la tarjeta</p>
+          <p className="mt-2 break-all font-mono text-[22px] font-bold tracking-wider text-foreground select-all" data-testid="codigo-nuevo">{hecha.codigo}</p>
+          <button type="button" className={cn(botonSecundario, 'mt-3')} onClick={() => void copiar(hecha.codigo)}><Copy size={14} aria-hidden /> Copiar código</button>
+          <p role="status" className="mt-2 min-h-5 text-[12px] text-muted-foreground">
+            {copiado === 'si' && 'Código copiado.'}{copiado === 'no' && 'No se ha podido copiar: selecciónalo y cópialo a mano.'}
           </p>
         </div>
-        <div className={PIE}>
-          <Button type="button" variant="outline" size="lg" onClick={() => { setHecha(null); setCopiado(null); setIntentado(false); setF({ ...f, importeEur: '', destinatarioNombre: '', destinatarioEmail: '', mensaje: '' }); }}>Vender otra</Button>
-          <Button type="button" variant="brand" size="lg" className="flex-1" onClick={onCerrar}>Hecho</Button>
+        <p className="text-[13px] leading-relaxed text-foreground">
+          {f.destinatarioEmail.trim()
+            ? hecha.correoEnviado
+              ? <>Hemos enviado el regalo a <b>{f.destinatarioEmail.trim()}</b>.</>
+              : <>No hemos podido enviar el correo a <b>{f.destinatarioEmail.trim()}</b>. Puedes reenviarlo desde la lista.</>
+            : <>No has indicado email: dale el código en mano o apúntalo.</>}
+          {' '}El código solo se enseña ahora.
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={botonSecundario} onClick={() => { setHecha(null); setCopiado(null); setIntentado(false); setF({ ...f, importeEur: '', destinatarioNombre: '', destinatarioEmail: '', mensaje: '' }); }}>Vender otra</button>
+          <button type="button" className={botonPrimario} onClick={onCerrar}>Hecho</button>
         </div>
+        <ConfirmDialog
+          open={destino !== null} onOpenChange={o => { if (!o) setDestino(null); }}
+          titulo="¿Salir de la tarjeta?" descripcion="El código no se vuelve a enseñar. Cópialo antes de salir."
+          textoConfirmar="Salir" textoCancelar="Quedarme" destructivo
+          onConfirm={() => { const d = destino; setDestino(null); onCerrar(); if (d) router.push(d); }}
+        />
       </div>
     );
   }
 
+  const sucio = Object.entries(f).some(([k, v]) => k !== 'metodo' && v !== '') || f.metodo !== 'EFECTIVO';
+
   return (
-    <form onSubmit={vender} className="flex min-h-0 flex-1 flex-col" noValidate data-testid="venta-mostrador">
-      <div className={CUERPO}>
-        <section aria-labelledby="rg-v-1" className="space-y-3">
-          <h3 id="rg-v-1" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Importe y cobro</h3>
-          <div>
-            <label htmlFor="rg-v-importe" className={etiqueta}>Importe (€)</label>
-            <input id="rg-v-importe" className={`${campo} text-lg font-bold tabular-nums`} inputMode="numeric" autoComplete="off" autoFocus
-              value={f.importeEur} onChange={ev => setF({ ...f, importeEur: ev.target.value.replace(/\D/g, '').slice(0, 4) })}
-              aria-invalid={!!ver('importe') || undefined} aria-describedby={ver('importe') ? 'rg-v-importe-e' : undefined} />
-            <div className="flex flex-wrap gap-2 mt-2.5">
-              {ajustes.importesEur.map(v => (
-                <button key={v} type="button" aria-pressed={f.importeEur === String(v)} onClick={() => setF({ ...f, importeEur: String(v) })}
-                  className={`${chip} tabular-nums ${f.importeEur === String(v) ? 'bg-foreground text-background border-foreground' : 'bg-background border-border hover:bg-muted'}`}>{formatearEuros(v)}</button>
-              ))}
+    <PaginaEdicion
+      etiqueta="Vender en el mostrador"
+      testid="venta-mostrador"
+      seccion="Tarjeta regalo"
+      miga="Vender en el mostrador"
+      sucio={sucio}
+      guardando={enviando}
+      textoGuardar={f.importeEur && !e.importe ? `Crear tarjeta de ${formatearEuros(importe)}` : 'Crear tarjeta'}
+      onGuardar={() => void vender()}
+      onSalir={onCerrar}
+      enviarConIntro
+      pie={error && <div className="mx-auto max-w-[951px]"><ErrorLinea id="rg-v-srv">{error}</ErrorLinea></div>}
+      lateral={<>
+        <Lateral2 titulo="Para quién">
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="rg-v-para" className={etiqueta}>Nombre</label>
+              <input id="rg-v-para" className={campo} value={f.destinatarioNombre} onChange={set('destinatarioNombre')} autoComplete="off"
+                aria-invalid={!!ver('para') || undefined} aria-describedby={ver('para') ? 'rg-v-para-e' : undefined} />
+              {ver('para') && <ErrorLinea id="rg-v-para-e">{ver('para')}</ErrorLinea>}
             </div>
-            {ver('importe') && <ErrorLinea id="rg-v-importe-e">{ver('importe')}</ErrorLinea>}
-          </div>
-          <fieldset>
-            <legend className={etiqueta}>Cobrada con</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {METODOS.map(({ v, n, Icono }) => (
-                <button key={v} type="button" aria-pressed={f.metodo === v} onClick={() => setF({ ...f, metodo: v })}
-                  className={`flex items-center gap-2 h-11 px-3 rounded-xl border text-[13.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${f.metodo === v ? 'border-foreground bg-foreground text-background' : 'border-border bg-background text-foreground hover:bg-muted'}`}>
-                  <Icono size={16} aria-hidden /> {n}
-                </button>
-              ))}
+            <div>
+              <label htmlFor="rg-v-para-mail" className={etiqueta}>Email (opcional)</label>
+              <input id="rg-v-para-mail" type="email" className={campo} value={f.destinatarioEmail} onChange={set('destinatarioEmail')} autoComplete="off"
+                aria-invalid={!!ver('emailD') || undefined} aria-describedby={ver('emailD') ? 'rg-v-para-mail-e' : 'rg-v-para-mail-h'} />
+              {ver('emailD') ? <ErrorLinea id="rg-v-para-mail-e">{ver('emailD')}</ErrorLinea> : <p id="rg-v-para-mail-h" className="mt-1.5 text-[12px] text-muted-foreground">Con email, se le envía el regalo ahora. Sin él, le das el código en mano.</p>}
             </div>
-          </fieldset>
-        </section>
-
-        <section aria-labelledby="rg-v-2" className="space-y-3">
-          <h3 id="rg-v-2" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Para quién</h3>
-          <div>
-            <label htmlFor="rg-v-para" className={etiqueta}>Nombre</label>
-            <input id="rg-v-para" className={campo} value={f.destinatarioNombre} onChange={set('destinatarioNombre')} autoComplete="off"
-              aria-invalid={!!ver('para') || undefined} aria-describedby={ver('para') ? 'rg-v-para-e' : undefined} />
-            {ver('para') && <ErrorLinea id="rg-v-para-e">{ver('para')}</ErrorLinea>}
           </div>
-          <div>
-            <label htmlFor="rg-v-para-mail" className={etiqueta}>Email (opcional)</label>
-            <input id="rg-v-para-mail" type="email" className={campo} value={f.destinatarioEmail} onChange={set('destinatarioEmail')} autoComplete="off"
-              aria-invalid={!!ver('emailD') || undefined} aria-describedby={ver('emailD') ? 'rg-v-para-mail-e' : 'rg-v-para-mail-h'} />
-            {ver('emailD') ? <ErrorLinea id="rg-v-para-mail-e">{ver('emailD')}</ErrorLinea> : <p id="rg-v-para-mail-h" className="text-[12px] text-muted-foreground mt-1.5">Con email, se le envía el regalo ahora. Sin él, le das el código en mano.</p>}
+        </Lateral2>
+        <Lateral2 titulo="De parte de">
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="rg-v-de" className={etiqueta}>Nombre</label>
+              <input id="rg-v-de" className={campo} value={f.compradorNombre} onChange={set('compradorNombre')} autoComplete="off"
+                aria-invalid={!!ver('de') || undefined} aria-describedby={ver('de') ? 'rg-v-de-e' : undefined} />
+              {ver('de') && <ErrorLinea id="rg-v-de-e">{ver('de')}</ErrorLinea>}
+            </div>
+            <div>
+              <label htmlFor="rg-v-de-mail" className={etiqueta}>Email (opcional)</label>
+              <input id="rg-v-de-mail" type="email" className={campo} value={f.compradorEmail} onChange={set('compradorEmail')} autoComplete="off"
+                aria-invalid={!!ver('emailC') || undefined} aria-describedby={ver('emailC') ? 'rg-v-de-mail-e' : undefined} />
+              {ver('emailC') && <ErrorLinea id="rg-v-de-mail-e">{ver('emailC')}</ErrorLinea>}
+            </div>
           </div>
-          <div>
-            <label htmlFor="rg-v-msg" className={etiqueta}>Mensaje (opcional)</label>
-            <textarea id="rg-v-msg" className={`${campo} h-auto min-h-20 py-2.5 resize-y`} rows={2} maxLength={400} value={f.mensaje} onChange={set('mensaje')} />
+        </Lateral2>
+      </>}
+    >
+      <h1 className="text-[20px] font-semibold text-foreground">Vender en el mostrador</h1>
+      <Bloque titulo="Información de la tarjeta de regalo" pie="Registra una tarjeta que ya has cobrado fuera (esta versión no pasa por la Caja). Queda anotado quién la creó y cómo se cobró. El código lo genera Tentare.">
+        <div>
+          <label htmlFor="rg-v-importe" className={etiqueta}>Importe (€)</label>
+          <input id="rg-v-importe" className={cn(campo, 'tabular-nums')} inputMode="numeric" autoComplete="off" autoFocus
+            value={f.importeEur} onChange={ev => setF({ ...f, importeEur: ev.target.value.replace(/\D/g, '').slice(0, 4) })}
+            aria-invalid={!!ver('importe') || undefined} aria-describedby={ver('importe') ? 'rg-v-importe-e' : undefined} />
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {ajustes.importesEur.map(v => (
+              <button key={v} type="button" aria-pressed={f.importeEur === String(v)} onClick={() => setF({ ...f, importeEur: String(v) })}
+                className={cn(chip, 'tabular-nums', f.importeEur === String(v) ? 'border-foreground bg-muted' : 'border-border bg-card hover:bg-muted')}>{formatearEuros(v)}</button>
+            ))}
           </div>
-        </section>
-
-        <section aria-labelledby="rg-v-3" className="space-y-3">
-          <h3 id="rg-v-3" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">De parte de</h3>
-          <div>
-            <label htmlFor="rg-v-de" className={etiqueta}>Nombre</label>
-            <input id="rg-v-de" className={campo} value={f.compradorNombre} onChange={set('compradorNombre')} autoComplete="off"
-              aria-invalid={!!ver('de') || undefined} aria-describedby={ver('de') ? 'rg-v-de-e' : undefined} />
-            {ver('de') && <ErrorLinea id="rg-v-de-e">{ver('de')}</ErrorLinea>}
+          {ver('importe') && <ErrorLinea id="rg-v-importe-e">{ver('importe')}</ErrorLinea>}
+        </div>
+        <fieldset>
+          <legend className={etiqueta}>Cobrada con</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {METODOS.map(({ v, n, Icono }) => (
+              <button key={v} type="button" aria-pressed={f.metodo === v} onClick={() => setF({ ...f, metodo: v })}
+                className={cn('flex h-11 items-center gap-2 rounded-[var(--pn-radio-control,0.75rem)] border px-3 text-[13px] font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9', f.metodo === v ? 'border-foreground bg-muted' : 'border-border hover:bg-muted')}>
+                <Icono size={15} aria-hidden /> {n}
+              </button>
+            ))}
           </div>
-          <div>
-            <label htmlFor="rg-v-de-mail" className={etiqueta}>Email (opcional)</label>
-            <input id="rg-v-de-mail" type="email" className={campo} value={f.compradorEmail} onChange={set('compradorEmail')} autoComplete="off"
-              aria-invalid={!!ver('emailC') || undefined} aria-describedby={ver('emailC') ? 'rg-v-de-mail-e' : undefined} />
-            {ver('emailC') && <ErrorLinea id="rg-v-de-mail-e">{ver('emailC')}</ErrorLinea>}
-          </div>
-        </section>
-        <p className="text-[12px] text-muted-foreground">Registra una tarjeta que ya has cobrado fuera (esta versión no pasa por la Caja). Queda anotado quién la creó y cómo se cobró.</p>
-        {error && <ErrorLinea id="rg-v-srv">{error}</ErrorLinea>}
-      </div>
-      <div className={PIE}>
-        <Button type="button" variant="outline" size="lg" onClick={onCerrar}>Cancelar</Button>
-        <Button type="submit" variant="brand" size="lg" className="flex-1" disabled={enviando}>
-          {enviando ? 'Creando…' : f.importeEur && !e.importe ? `Crear tarjeta de ${formatearEuros(importe)}` : 'Crear tarjeta'}
-        </Button>
-      </div>
-    </form>
+        </fieldset>
+        <div>
+          <label htmlFor="rg-v-msg" className={etiqueta}>Mensaje (opcional)</label>
+          <textarea id="rg-v-msg" className={cn(campo, 'h-auto min-h-20 resize-y py-2')} rows={2} maxLength={400} value={f.mensaje} onChange={set('mensaje')} />
+        </div>
+      </Bloque>
+    </PaginaEdicion>
   );
 }
 
@@ -774,7 +794,7 @@ function FormAjustes({ datos, onCerrar, onGuardado }: { datos: Datos; onCerrar: 
           <label htmlFor="rg-a-terminos" className={etiqueta}>Condiciones que verá quien compra (opcional)</label>
           <textarea id="rg-a-terminos" className={`${campo} h-auto min-h-24 py-2.5 resize-y`} rows={3} maxLength={4000} value={terminos} disabled={!editable} onChange={ev => setTerminos(ev.target.value)} />
         </div>
-        {!editable && <p className="text-[13px] text-muted-foreground">Solo la propietaria cambia estos ajustes.</p>}
+        {!editable && <p className="text-[13px] text-muted-foreground">Solo el propietario cambia estos ajustes.</p>}
         {error && <ErrorLinea id="rg-a-srv">{error}</ErrorLinea>}
       </div>
       <div className={PIE}>

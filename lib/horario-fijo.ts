@@ -20,6 +20,9 @@ export interface PlazaEnTarjeta {
   socioId: string;
   /** PAUSADA o con una pausa con fechas en curso. */
   enPausa: boolean;
+  /** Plaza activa pero la clienta no tiene cuota vigente que cubra la clase: su sitio ya se liberó
+   *  (política «avisar y liberar») y no cuenta como ocupado hasta que renueve. Solo si se pasó `tieneCuota`. */
+  sinCuota: boolean;
 }
 
 export interface TarjetaHorario {
@@ -60,6 +63,8 @@ export function construirHorario(
   series: SerieHorario[],
   plazas: PlazaFija[],
   ahoraMs: number,
+  /** ¿Tiene la clienta una cuota vigente que cubra ese tipo de clase? Sin él no se distingue a nadie. */
+  tieneCuota?: (socioId: string, tipoClaseId: string) => boolean,
 ): HorarioFijo {
   const hoy = hoyEnEstudio(new Date(ahoraMs));
   const flags = new Map(series.map(s => [s.id, s]));
@@ -93,7 +98,10 @@ export function construirHorario(
         && pf.diaSemana === dow
         && normalizarHoraInicio(pf.horaInicio) === horaSS
         && (!pf.tipoClaseId || pf.tipoClaseId === ultima.tipoClaseId))
-      .map(pf => ({ id: pf.id, socioId: pf.socioId, enPausa: pf.estado === 'PAUSADA' || estadoPausa(pf, hoy) === 'en_curso' }));
+      .map(pf => {
+        const enPausa = pf.estado === 'PAUSADA' || estadoPausa(pf, hoy) === 'en_curso';
+        return { id: pf.id, socioId: pf.socioId, enPausa, sinCuota: !enPausa && !!tieneCuota && !tieneCuota(pf.socioId, ultima.tipoClaseId) };
+      });
 
     tarjetas.push({
       serieId: ultima.serieId as string,
@@ -127,10 +135,37 @@ export function construirHorario(
   return { dias, huerfanas: plazasFijasSinSesion(plazas, sesiones as Sesion[], ahoraMs) };
 }
 
+export interface CadaCuanto { semanas: number; mensual: boolean }
+
+/**
+ * Cada cuánto se repite, leído de las clases: manda el hueco MÁS CORTO entre dos
+ * del mismo día de la semana (así un festivo no la convierte en quincenal).
+ * Huecos de 4 y alguno de 5 semanas = mensual («el segundo martes»).
+ */
+export function semanasEntreClases(inicios: string[]): CadaCuanto {
+  const porDia = new Map<number, number[]>();
+  for (const i of inicios) {
+    const dow = franjaLocalDe(i).dow;
+    porDia.set(dow, [...(porDia.get(dow) ?? []), Date.parse(i)]);
+  }
+  const huecos = [...porDia.values()].flatMap(t => {
+    t.sort((a, b) => a - b);
+    return t.slice(1).map((x, i) => Math.round((x - t[i]) / (7 * 86_400_000))).filter(n => n > 0);
+  });
+  const semanas = huecos.length ? Math.min(...huecos) : 1;
+  return { semanas, mensual: semanas === 4 && huecos.includes(5) };
+}
+
 /** «Se repite cada lunes hasta el 05/10/2026» (sin «hasta» si aún no se sabe). */
-export function textoRepeticion(inicioISO: string, serieId: string, horario: HorarioFijo | null): string {
+export function textoRepeticion(
+  inicioISO: string, serieId: string, horario: HorarioFijo | null, inicios: string[] = [],
+): string {
   const dow = franjaLocalDe(inicioISO).dow;
-  const base = `Se repite cada ${nombreDiaSemana(dow)}`;
+  const dia = nombreDiaSemana(dow);
+  const { semanas, mensual } = semanasEntreClases(inicios.filter(i => franjaLocalDe(i).dow === dow));
+  const base = mensual ? `Se repite una vez al mes, en ${dia}`
+    : semanas === 1 ? `Se repite cada ${dia}`
+    : `Se repite cada ${semanas} semanas, en ${dia}`;
   const tarjeta = horario?.dias.flatMap(d => d.tarjetas).find(t => t.serieId === serieId && t.diaSemana === dow);
   return tarjeta ? `${base} hasta el ${fechaDMY(tarjeta.ultimaFecha)}` : base;
 }

@@ -291,15 +291,19 @@ async function procesarUna(admin: SupabaseClient, pen: { id: string; studio_id: 
       const { data, error } = await admin.from('recibos').update({ proximo_reintento: new Date().toISOString() })
         .eq('id', reciboId).eq('studio_id', pen.studio_id)
         .eq('estado', 'PENDIENTE').is('proximo_reintento', null)
-        .select('id');
+        // Un recibo marcado «sin reintentos» (clase cancelada con la penalización ya enlazada) no se arma ni se cobra.
+        .or('tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS')
+        .select('id, proximo_reintento');
       if (error) console.error('[penalizaciones] no se pudo programar el reintento del recibo', reciboId, error.message);
-      return { error: !!error, tocadas: data?.length ?? 0 };
+      // El disparador de la base puede anular el reintento al escribirlo (recibo marcado «sin reintentos» justo ahora): solo cuenta
+      // como armado lo que vuelve armado.
+      return { error: !!error, tocadas: (data ?? []).filter(f => !!(f as { proximo_reintento: string | null }).proximo_reintento).length };
     },
     leerArmadoRecibo: async () => {
-      const { data, error } = await admin.from('recibos').select('estado, proximo_reintento')
+      const { data, error } = await admin.from('recibos').select('estado, proximo_reintento, tras_cancelar_cuota')
         .eq('id', reciboId).eq('studio_id', pen.studio_id).maybeSingle();
       if (error) return { ok: false };
-      return { ok: true, estado: (data?.estado as string | undefined) ?? null, armado: !!data?.proximo_reintento };
+      return { ok: true, estado: (data?.estado as string | undefined) ?? null, armado: !!data?.proximo_reintento, sinReintentos: data?.tras_cancelar_cuota === 'SIN_REINTENTOS' };
     },
     devolverPenalizacion: async (e) => {
       const { data, error } = await admin.from('penalizaciones')
@@ -308,7 +312,9 @@ async function procesarUna(admin: SupabaseClient, pen: { id: string; studio_id: 
       if (error) console.error('[penalizaciones] no se pudo devolver la penalización a DETECTADA', pen.id, error.message);
       return { error: !!error, tocadas: data?.length ?? 0 };
     },
-    cobrar: () => cobrarReciboOffSession({ reciboId, socioId: pen.socio_id, studioId: pen.studio_id }),
+    // Vía AUTOMATICO: exige el recibo armado y sin la marca «sin reintentos», así que un recibo que se marca entre armarlo y cobrarlo
+    // (clase cancelada justo ahora) no se cobra. La vía de personal ignora esa marca.
+    cobrar: () => cobrarReciboOffSession({ reciboId, socioId: pen.socio_id, studioId: pen.studio_id, via: 'AUTOMATICO' }),
     leerRecibo: async () => {
       const { data, error } = await admin.from('recibos').select('estado')
         .eq('id', reciboId).eq('studio_id', pen.studio_id).maybeSingle();

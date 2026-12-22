@@ -56,7 +56,7 @@ test('el webhook de Connect sale ANTES de procesar nada si el evento es de un pa
   assert.ok(guardia > 0 && guardia < primerTipo, 'la salida de ia_pack va antes del primer manejador');
 });
 
-test('el webhook SaaS mira el pack ANTES de la rama de suscripción y de la de «pago de socia»', () => {
+test('el webhook SaaS mira el pack ANTES de la rama de suscripción y de la de «pago de cliente»', () => {
   const src = leer('app/api/billing/webhook/route.ts');
   const pack = src.indexOf('esDePack(event.data.object as Stripe.Checkout.Session)');
   assert.ok(pack > 0, 'falta la rama del pack');
@@ -67,12 +67,12 @@ test('el webhook SaaS mira el pack ANTES de la rama de suscripción y de la de �
   assert.match(src, /charge\.dispute\.created/, 'las disputas SEPA nacen perdidas');
 });
 
-test('la compra es solo de la propietaria, en la ruta (la UI no es el límite)', () => {
+test('la compra es solo del propietario, en la ruta (la UI no es el límite)', () => {
   const src = leer('app/api/asistente/packs/route.ts');
   const i = src.indexOf('puedeComprarPacks(sesion.rol)');
   assert.ok(i > 0 && i < src.indexOf('crearCheckoutPack('));
   assert.match(leer('app/api/asistente/packs/estado/route.ts'), /puedeComprarPacks\(sesion\.rol\)/);
-  assert.match(leer('lib/asistente/servidor.ts'), /\.\.\.\(puedeComprar \? \{ packs \} : \{\}\)/, 'el detalle de los packs (dinero) solo a la propietaria');
+  assert.match(leer('lib/asistente/servidor.ts'), /\.\.\.\(puedeComprar \? \{ packs \} : \{\}\)/, 'el detalle de los packs (dinero) solo al propietario');
 });
 
 test('las rutas del pack pasan el estudio de la SESIÓN, y packs-servidor acota cada consulta a él', () => {

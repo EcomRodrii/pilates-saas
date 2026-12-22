@@ -1,8 +1,10 @@
 'use client';
 
+import { tarifaALaVista } from '@/lib/student/tienda';
+import { usePedirAvisos } from '@/components/app-global/usePedirAvisos';
 import { nombreCreditos } from '@/lib/creditos-nombre';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { StudentShell } from '@/components/student/shell/StudentShell';
@@ -15,7 +17,7 @@ import { getFavoritos } from '@/lib/student/favoritos';
 import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
 import { catalogo } from '@/lib/student/catalogo';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
-import { etiquetaDia, horaFin, hoyISO } from '@/lib/student/formato';
+import { hoyISO } from '@/lib/student/formato';
 import { textoPagoCorto } from '@/lib/student/como-se-paga';
 import { sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
 import { clavePublicableStripe } from '@/lib/student/comprar';
@@ -24,12 +26,13 @@ import {
   antetituloClase, consultaMapa, textoCancelacion, textoCreditosAlAsistir, textoCuando, textoDonde, textoPlazas,
 } from '@/lib/student/ficha-clase-textos';
 import { urlComoLlegar } from '@/lib/student/enlaces-clase';
+import { MapaFicha } from '@/components/student/domain/MapaFicha';
 import { useHojaReserva } from '@/lib/student/use-hoja-reserva';
-import { AvailabilityBadge, EnCursoBadge, TerminadaBadge } from '@/components/student/ui/Badge';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { estaEnCurso, yaTermino } from '@/lib/student/estado-clase';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
 import { Button } from '@/components/student/ui/Button';
+import { euros } from '@/lib/student/formato';
 import { ErrorState, OfflineState, Skeleton } from '@/components/student/ui/States';
 import { FilaDato } from '@/components/student/ui/FilaDato';
 import { Icono } from '@/components/student/ui/Icono';
@@ -48,8 +51,9 @@ import { OpcionesDeClaseLista } from '@/components/student/domain/OpcionesDeClas
 import { HojaPagarYReservar } from '@/components/student/domain/HojaPagarYReservar';
 import { configLegalDe } from '@/lib/legal-textos';
 import { CompartirClase, InvitarAClaseFila } from '@/components/student/domain/CompartirClase';
+import { QuienVa } from '@/components/student/domain/QuienVa';
 import { formasDeGanar, premioPorInvitar } from '@/lib/student/gamificacion';
-import { cuandoSeAbre, etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
+import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
 
 // Ficha de clase + hoja de reserva (§A.7). Es la pantalla donde la máquina de
@@ -72,6 +76,8 @@ import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
 //     confirmación que nadie ha confirmado (§K.8 del handoff pide quitarlo).
 //   · ⚠️ Antes de la barra fija no puede haber ningún BOTÓN con «reservar» en su nombre: es el que buscan las guardas.
 export default function FichaClasePage() {
+  // En la app, el permiso de avisos de iOS antes de su primera reserva (también si llega por un enlace). Solo pregunta una vez.
+  usePedirAvisos();
   const { claseId } = useParams<{ claseId: string }>();
   const router = useRouter();
   const href = usePortalHref();
@@ -81,11 +87,18 @@ export default function FichaClasePage() {
   // acaba de pulsar la alumna (y se revierte si el servidor dice que no).
   const [favoritaLocal, setFavoritaLocal] = useState<boolean | null>(null);
   const [verInstructora, setVerInstructora] = useState(false);
-  // P06 · Fase A: la hoja de pagar y reservar ESTA clase (con el sitio que eligió en la hoja de reserva).
-  const [pagar, setPagar] = useState<{ spotId: string | null } | null>(null);
-  // `?reservar=1`: la vuelta desde la tienda tras comprar el bono PARA esta clase (solo cuando el servidor ya confirmó
-  // la compra, HojaCompra). Abre la hoja; reservar sigue siendo un toque suyo.
-  const reservarAlVolver = useSearchParams().get('reservar') === '1';
+  const params = useSearchParams();
+  // Al llegar a la ficha:
+  //  · `?reservar=1`: abre la «Reserva» (el atajo del horario).
+  //  · `?reservar=auto`: la vuelta desde la tienda tras comprar el bono PARA esta clase (solo cuando el servidor ya
+  //    confirmó la compra, HojaCompra): la reserva se hace sola con ese bono, como «Reserva automática» de la referencia.
+  //  · `?pagar=1`: sin nada con qué venir, directamente a pagar y reservar (desde el horario, tras decirle el servidor que
+  //    necesita un plan). Si resulta que ya tiene con qué venir, la propia pantalla lo dice (`ya-cubierta`) sin cobrar.
+  // Se lee al montar: luego se quita de la URL y no debe cambiar lo que ya está abierto.
+  const [alLlegar] = useState(() => (params.get('reservar') === 'auto' ? 'auto' : params.get('reservar') === '1' ? 'abrir' : params.get('pagar') === '1' ? 'pagar' : null));
+  const reservarAlVolver = alLlegar === 'abrir' || alLlegar === 'auto';
+  // P06 · Fase A: la pantalla de pagar y reservar ESTA clase (con el sitio que eligió en la hoja de reserva, si lo hay).
+  const [pagar, setPagar] = useState<{ spotId: string | null } | null>(() => (alLlegar === 'pagar' ? { spotId: null } : null));
 
   const cargar = useCallback(async () => {
     // `getClases` sale del MISMO payload que `getClase`: la ficha de la
@@ -154,6 +167,39 @@ export default function FichaClasePage() {
   const aviso = clase ? avisoCancelacion(clase, estudio.politicaCancelacionHoras) : null;
   const favorita = favoritaLocal ?? (clase ? (data?.favoritos.has(clase.tipoClaseId) ?? false) : false);
 
+  const hoy = hoyISO();
+  // Sin nada que la cubra: cuál de los cuatro casos es (P01). Con la misma regla de «exigir plan» que el servidor.
+  // Sin plan, una recuperación paga la clase si hay plaza (`evaluar_reserva`, migr 20261020134420): ni «paga» ni
+  // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
+  const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
+  const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
+  const sinBono = !!clase && !bono && !pagaRecuperacion
+    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
+    : null;
+  // Sin nada con qué venir y pagable aquí: directamente la «Reserva» de pagar (plaza → cobro → reserva), también con la
+  // clase llena (bono + lista de espera). Con sitio que elegir en la sala, o sin ficha en el estudio todavía, primero la
+  // hoja de siempre (elige el sitio / crea la ficha) y de ahí a pagar.
+  const huecos = clase ? huecosDeClase(data?.spots, data?.aforoReservas, clase.salaId, clase.id) : null;
+  const directoAPagar = sinBono?.caso.caso === 'PAGA_AQUI' && !huecos && !!data?.socioId;
+  // Lo que pide la URL al llegar (`alLlegar`), UNA sola vez y con los datos ya cargados. Se quita de la URL al hacerlo:
+  // recargar no lo repite (y el servidor rechazaría igual una segunda reserva de la misma clase).
+  const llegadaHecha = useRef(false);
+  useEffect(() => {
+    if (llegadaHecha.current || !alLlegar || !data?.clase) return;
+    llegadaHecha.current = true;
+    const c = data.clase;
+    router.replace(href(`/reservar/${c.id}`), { scroll: false });
+    // «Reserva automática»: el bono recién comprado PARA esta clase la cubre, así que se reserva sin otro toque. Si se ha
+    // llenado mientras compraba, a su lista de espera. El servidor decide, como en cualquier reserva.
+    if (alLlegar === 'auto' && bono && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
+      void hoja.confirmar(c.id, null, disp === 'completa' ? 'espera' : 'reservar');
+    }
+    // El atajo del horario (`?reservar=1`) va a la MISMA pantalla que el botón de aquí: sin nada con qué venir, a pagar.
+    if (alLlegar === 'abrir' && directoAPagar && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
+      queueMicrotask(() => { hoja.cerrar(); setPagar({ spotId: null }); });
+    }
+  }, [alLlegar, data?.clase, bono, disp, yaNoSeReserva, directoAPagar, hoja, router, href]);
+
   if (estado === 'loading') {
     return (
       <StudentShell headerTransparente sinCabecera>
@@ -188,17 +234,7 @@ export default function FichaClasePage() {
     );
   }
 
-  const huecos = huecosDeClase(data?.spots, data?.aforoReservas, clase.salaId, clase.id);
-  const hoy = hoyISO();
   const notaInst = inst ? partesNota(inst.rating, inst.valoraciones) : null;
-  // Sin nada que la cubra: cuál de los cuatro casos es (P01). Con la misma regla de «exigir plan» que el servidor.
-  // Sin plan, una recuperación paga la clase si hay plaza (`evaluar_reserva`, migr 20261020134420): ni «paga» ni
-  // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
-  const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
-  const pagaRecuperacion = !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
-  const sinBono = !bono && !pagaRecuperacion
-    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
-    : null;
   const vienes = comoVienes({
     clase, bonos: data?.bonos ?? [], disp, reservas: data?.reservas ?? [], yaNoSeReserva,
     planesTarifa: data?.planesTarifa, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
@@ -217,10 +253,68 @@ export default function FichaClasePage() {
   const noGastaSesion = vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
     || (!!bono && !Number.isFinite(bono.creditosTotales));
   const donde = textoDonde(estudio, clase.sala);
+  const abrirReserva = () => { if (directoAPagar) { hoja.cerrar(); setPagar({ spotId: null }); } else hoja.abrir(); };
   // «Cómo llegar» abre Mapas con la MISMA búsqueda que la tarjeta de Inicio (`consultaMapa`). Sin dirección no se pinta.
   const comoLlegar = () => window.open(urlComoLlegar(consultaMapa(estudio.direccion, estudio.ciudad), estudio.nombre, navigator.userAgent), '_blank', 'noopener');
   const suave = etiquetaAperturaSuave(clase.inicio, estudio.aperturaSuaveHasta);
   const premio = premioPorInvitar(data?.formasDeGanar ?? [], nombreCreditos(estudio.creditosNombre));
+
+  // Lo que dice y hace la ficha además de presentar la clase: igual en los dos diseños.
+  const comoVienesCaja = (
+          <ComoVienes vista={vienes} claseId={clase.id}>
+            {/* Con bono, «Reservar las próximas» va DENTRO de la tarjeta del bono: una tarjeta, no tres menciones. */}
+            {autoEnElBono && autoReservable(true)}
+          </ComoVienes>
+  );
+  const extras = (
+    <>
+          {/* Apertura suave: solo avisa. Una fundadora o invitada sí puede
+              reservarla; eso lo decide el servidor (crearReservaPublica). */}
+          {suave && <p style={{ fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--foreground)', margin: 0 }}>{suave}</p>}
+
+          {/* Lo que ya dice «Cómo vienes» no se repite (`pagoCortoSobra`). Sin plan exigido y sin nada que cobrar
+              (`RESERVA_SIN_PAGAR`) tampoco: «Solo con bono» mentiría. */}
+          {!pagoCortoSobra(vienes) && sinBono?.caso.caso !== 'RESERVA_SIN_PAGAR' && (
+            <p data-testid="pago-corto" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--muted-foreground)' }}>
+              {textoPagoCorto(clase, bono)}
+            </p>
+          )}
+          
+          {/* Las 2-3 formas de venir pagando aquí, con su precio (bloque de dinero, P01/P02). Solo si se puede pagar. */}
+          {sinBono?.caso.caso === 'PAGA_AQUI' && !yaNoSeReserva && (
+            <OpcionesDeClaseLista opciones={sinBono.opciones.opciones} />
+          )}
+
+          <div className="card" style={{ padding: '2px 16px' }}>
+            
+            {/* En vivo con el aforo. Con la clase empezada o terminada, solo el aforo (RES-11). */}
+            <FilaDato icono="personas" fila="plazas">{textoPlazas(clase.capacidad, clase.plazasLibres, empezada)}</FilaDato>
+            {aviso && <FilaDato icono="reloj" fila="cancelacion">{textoCancelacion(aviso, { gastaSesion: !noGastaSesion })}</FilaDato>}
+            {/* Lo que da venir a ESTA clase, solo si el estudio premia la asistencia. Se gana al registrar la asistencia,
+                no al reservar. */}
+            {clase.creditosAlAsistir != null && (
+              <FilaDato icono="estrella" fila="creditos">{textoCreditosAlAsistir(clase.creditosAlAsistir, nombreCreditos(estudio.creditosNombre))}</FilaDato>
+            )}
+          </div>
+          {data?.socioId && !empezada && <QuienVa sesionId={clase.id} />}
+          {/* El interruptor «Clase fija»: no se mueve al tocarlo, abre lo que toque y sigue lo que conteste el servidor. Se carga aparte: no frena la reserva. */}
+          {!autoEnElBono && autoReservable(false)}
+
+          {/* Invitar a una amiga a ESTA clase, con lo que gana: solo si el estudio premia invitar y la clase no ha
+              empezado (el enlace la ofrecería con «Reservar mi plaza» y el servidor la rechazaría). */}
+          {premio && !empezada && <InvitarAClaseFila clase={clase} socioId={data?.socioId ?? null} premio={premio} />}
+
+          {/* Una duda sobre la clase: al estudio, por la bandeja de siempre (la misma de Perfil → «Escribir al estudio»). */}
+          <Link href={href('/mensajes')} className="card card--tap" data-testid="escribe-al-estudio" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px' }}>
+            <span aria-hidden style={{ display: 'flex', color: 'var(--accent)' }}><Icono nombre="mensaje" tamano={20} /></span>
+            <span className="t-small" style={{ flex: 1, minWidth: 0 }}>¿Dudas sobre esta clase? <b>Escribe al estudio</b></span>
+            <span aria-hidden className="t-faint" style={{ display: 'flex' }}><Icono nombre="chevron-derecha" tamano={18} /></span>
+          </Link>
+
+          {!online && <OfflineState cuerpo="Puedes ver la clase, pero reservar necesita conexión." />}
+    </>
+  );
+  const planes = (data?.planesTarifa ?? []).filter(tarifaALaVista);
 
   return (
     // La foto sube hasta arriba (`headerTransparente`) y SIN la barra del
@@ -245,137 +339,64 @@ export default function FichaClasePage() {
           El margen de abajo deja leer y tocar lo último por encima de la barra fija de «Reservar». */}
       {/* Montado sobre la foto con las esquinas redondas (maqueta de oct-2026): la ficha se lee como una hoja que sube
           sobre la clase, no como una página que empieza debajo de una imagen. */}
-      <div className="px grid-lg-2 hoja-sobre-foto" style={{ ['--lg2-gap' as string]: '14px', paddingTop: 20, paddingBottom: 150, alignItems: 'start' }}>
-        <div data-bloque="a" style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-          {/* Copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): el nombre, la fila de hora · sala · plazas,
-              la instructora, la descripción y las etiquetas. Lo que la maqueta no enseña y tiene función (cómo vienes,
-              dónde, la cancelación, la clase fija, invitar, escribir al estudio) va justo debajo. */}
+      <div className="ficha">
+          <div data-bloque="a">
+          <p className="ficha__antetitulo">Clase | Presencial</p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {/* El LOGO de la clase, junto al título: lo que la identifica. Sin logo propio no se pinta nada. */}
             {clase.logoUrl && (
-              <span
-                aria-hidden
-                data-testid="logo-clase"
-                style={{ display: 'block', flexShrink: 0, width: 32, height: 32, borderRadius: 9, background: `url(${clase.logoUrl}) center/cover`, border: '1px solid var(--border)' }}
-              />
+              <span aria-hidden data-testid="logo-clase" style={{ flexShrink: 0, width: 32, height: 32, borderRadius: 9, background: `url(${clase.logoUrl}) center/cover`, border: '1px solid var(--border)' }} />
             )}
-            <h1
-              className="t-h1"
-              style={{ margin: 0, fontFamily: 'var(--font-heading)', fontWeight: 'var(--heading-weight)', letterSpacing: '-.03em', lineHeight: 1.05, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-            >
-              {clase.nombre}
-            </h1>
+            <h1 className="ficha__titulo">{clase.nombre}</h1>
           </div>
-
-          {/* Hora · sala · plazas. La maqueta pone solo la duración; aquí va también el día y la hora, sin los cuales la
-              ficha no dice cuándo es. */}
-          <div className="fila-meta-ficha" data-testid="meta-ficha">
-            <span><Icono nombre="reloj" tamano={18} />{clase.fecha === hoy ? '' : `${etiquetaDia(clase.fecha, hoy)} `}{clase.hora} · {clase.duracionMin} min</span>
-            {clase.sala && <span><Icono nombre="ubicacion" tamano={18} />{clase.sala}</span>}
-            {yaNoSeReserva
-              ? (enCurso ? <EnCursoBadge terminaA={horaFin(clase.hora, clase.duracionMin)} /> : <TerminadaBadge />)
-              // Sin reloj todavía (hidratación) no se dice «hoy» ni «mañana»: la fecha sola.
-              : aunNoAbre
-                ? <span data-se-abre="" style={{ fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--muted-foreground)' }}>{ahoraMs === null ? etiquetaSeAbre(aunNoAbre) : `La reserva se abre ${cuandoSeAbre(new Date(aunNoAbre), new Date(ahoraMs))}`}</span>
-                : <AvailabilityBadge estado={disp} plazas={clase.plazasLibres} />}
-          </div>
-
-          {inst && (
-            <button type="button" onClick={() => setVerInstructora(true)} className="tap fila-instructora" data-testid="fila-instructora">
-              {/* `CaraInstructora`: la URL de la foto la teclea el staff y va dentro de un `url()` de CSS; ahí se valida. */}
-              <CaraInstructora i={inst} lado={48} />
-              <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <span style={{ display: 'block', fontSize: 'var(--t-body)', fontWeight: 800 }}>{inst.nombre}</span>
-                <span className="t-meta" style={{ display: 'block' }}>
-                  Instructora
-                  {/* Su nota con el número de votos al lado: un «5,0» a secas con dos votos diría «perfecta». */}
-                  {notaInst && <> · <span data-testid="nota-instructora" style={{ whiteSpace: 'nowrap' }}>{notaInst.valor} <Icono nombre="estrella" tamano={12} fill="var(--warning)" stroke="var(--warning)" style={{ display: 'inline-block', verticalAlign: '-1px' }} /> {notaInst.votos}</span></>}
-                </span>
-              </span>
-              <Icono nombre="chevron-derecha" tamano={18} />
-            </button>
+          <ul className="ficha__datos" data-testid="meta-ficha">
+            <li data-fila="cuando"><Icono nombre="calendario" tamano={20} />{textoCuando(clase, hoy)}</li>
+            <li><Icono nombre="reloj" tamano={20} />Duración: {clase.duracionMin} min</li>
+            <li data-fila="donde">
+              <Icono nombre="ubicacion" tamano={20} />
+              <span>{donde.linea}{donde.sub && <small>{donde.sub}</small>}</span>
+              {donde.sub && <button type="button" className="ficha__como" onClick={comoLlegar}>Cómo llegar</button>}
+            </li>
+          </ul>
+          {comoVienesCaja}
+          {donde.sub && (
+            <MapaFicha estudio={estudio} alTocar={comoLlegar} />
           )}
-
-          {/* Solo la descripción que escribió el estudio. Sin ella no se pinta nada: antes se INVENTABA una con normas que
-              ese estudio quizá no tiene. */}
-          {clase.descripcion?.trim() && (
-            <section aria-labelledby="ficha-descripcion-t" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <h2 id="ficha-descripcion-t" className="t-h2" style={{ margin: 0 }}>Descripción</h2>
-              <p style={{ margin: 0, fontSize: 'var(--t-small)', lineHeight: 1.6, color: 'var(--muted-foreground)' }}>
-                {clase.descripcion}
-              </p>
+          {inst && (
+            <section>
+              <h2>Instructor</h2>
+              <button type="button" className="ficha__fila" data-testid="fila-instructora" onClick={() => setVerInstructora(true)}>
+                <CaraInstructora i={inst} lado={32} />
+                {/* La nota solo se publica con 5 alumnas distintas (`agregadoPublicable`, para que la instructora
+                    no sepa quién puntuó qué); hasta entonces el sitio no se queda vacío. */}
+                <span>{inst.nombre}{notaInst
+                  ? <small data-testid="nota-instructora"> ★ {notaInst.valor} {notaInst.votos}</small>
+                  : <small data-testid="nota-instructora-pendiente"> · Aún sin valoraciones</small>}</span>
+              </button>
             </section>
           )}
-          {/* Las etiquetas (decisión del fundador, 19-oct-2026): el nivel y los objetivos que el estudio ya marca en el
-              tipo de clase, de la lista fija. Nada de etiquetas libres. */}
-          <ul aria-label="Nivel y objetivos" data-testid="etiquetas-clase" className="fila-etiquetas">
-            <li className="etiqueta">{antetituloClase(clase.nivel)}</li>
-            {(clase.objetivos ?? []).map((o) => <li key={o} className="etiqueta">{etiquetaObjetivo(o)}</li>)}
-          </ul>
-
-        </div>
-
-        <div data-bloque="b" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-          {/* Apertura suave: solo avisa. Una fundadora o invitada sí puede
-              reservarla; eso lo decide el servidor (crearReservaPublica). */}
-          {suave && <p style={{ fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--foreground)', margin: 0 }}>{suave}</p>}
-
-          {/* Lo que ya dice «Cómo vienes» no se repite (`pagoCortoSobra`). Sin plan exigido y sin nada que cobrar
-              (`RESERVA_SIN_PAGAR`) tampoco: «Solo con bono» mentiría. */}
-          {!pagoCortoSobra(vienes) && sinBono?.caso.caso !== 'RESERVA_SIN_PAGAR' && (
-            <p data-testid="pago-corto" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--muted-foreground)' }}>
-              {textoPagoCorto(clase, bono)}
-            </p>
+          <section>
+            <h2>Estudio</h2>
+            <Link href={href('')} className="ficha__fila"><span className="ficha__logo" aria-hidden>{estudio.nombre.slice(0, 1)}</span><span>{estudio.nombre}</span></Link>
+          </section>
+          {planes.length > 0 && (
+            <section>
+              <div className="ficha__cabeza"><h2>Bonos y cuotas</h2><Link href={`${href('/comprar')}?para=${encodeURIComponent(clase.id)}`}>Ver todo</Link></div>
+              <ul className="ficha__chips">
+                {planes.slice(0, 5).map((p) => <li key={p.id}>{p.nombre} <small>{euros(p.precio)}</small></li>)}
+              </ul>
+            </section>
           )}
-          <ComoVienes vista={vienes} claseId={clase.id}>
-            {/* Con bono, «Reservar las próximas» va DENTRO de la tarjeta del bono: una tarjeta, no tres menciones. */}
-            {autoEnElBono && autoReservable(true)}
-          </ComoVienes>
-          {/* Las 2-3 formas de venir pagando aquí, con su precio (bloque de dinero, P01/P02). Solo si se puede pagar. */}
-          {sinBono?.caso.caso === 'PAGA_AQUI' && !yaNoSeReserva && (
-            <OpcionesDeClaseLista opciones={sinBono.opciones.opciones} />
-          )}
-
-          <div className="card" style={{ padding: '2px 16px' }}>
-            <FilaDato icono="calendario" fila="cuando">{textoCuando(clase, hoy)}</FilaDato>
-            <FilaDato
-              icono="ubicacion"
-              fila="donde"
-              sub={donde.sub}
-              accion={donde.sub ? (
-                <button type="button" className="tap" onClick={comoLlegar} style={{ border: 'none', background: 'none', padding: 0, fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 2, cursor: 'pointer' }}>
-                  Cómo llegar <Icono nombre="chevron-derecha" tamano={16} />
-                </button>
-              ) : undefined}
-            >
-              {donde.linea}
-            </FilaDato>
-            {/* En vivo con el aforo. Con la clase empezada o terminada, solo el aforo (RES-11). */}
-            <FilaDato icono="personas" fila="plazas">{textoPlazas(clase.capacidad, clase.plazasLibres, empezada)}</FilaDato>
-            {aviso && <FilaDato icono="reloj" fila="cancelacion">{textoCancelacion(aviso, { gastaSesion: !noGastaSesion })}</FilaDato>}
-            {/* Lo que da venir a ESTA clase, solo si el estudio premia la asistencia. Se gana al registrar la asistencia,
-                no al reservar. */}
-            {clase.creditosAlAsistir != null && (
-              <FilaDato icono="estrella" fila="creditos">{textoCreditosAlAsistir(clase.creditosAlAsistir, nombreCreditos(estudio.creditosNombre))}</FilaDato>
-            )}
+          {clase.descripcion?.trim() && <section><h2>Descripción</h2><p>{clase.descripcion}</p></section>}
+          <section>
+            <h2>Etiquetas</h2>
+            <ul aria-label="Nivel y objetivos" data-testid="etiquetas-clase" className="ficha__chips">
+              <li>{antetituloClase(clase.nivel)}</li>
+              {(clase.objetivos ?? []).map((o) => <li key={o}>{etiquetaObjetivo(o)}</li>)}
+            </ul>
+          </section>
           </div>
-          {/* El interruptor «Clase fija»: no se mueve al tocarlo, abre lo que toque y sigue lo que conteste el servidor. Se carga aparte: no frena la reserva. */}
-          {!autoEnElBono && autoReservable(false)}
-
-          {/* Invitar a una amiga a ESTA clase, con lo que gana: solo si el estudio premia invitar y la clase no ha
-              empezado (el enlace la ofrecería con «Reservar mi plaza» y el servidor la rechazaría). */}
-          {premio && !empezada && <InvitarAClaseFila clase={clase} socioId={data?.socioId ?? null} premio={premio} />}
-
-          {/* Una duda sobre la clase: al estudio, por la bandeja de siempre (la misma de Perfil → «Escribir al estudio»). */}
-          <Link href={href('/mensajes')} className="card card--tap" data-testid="escribe-al-estudio" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px' }}>
-            <span aria-hidden style={{ display: 'flex', color: 'var(--accent)' }}><Icono nombre="mensaje" tamano={20} /></span>
-            <span className="t-small" style={{ flex: 1, minWidth: 0 }}>¿Dudas sobre esta clase? <b>Escribe al estudio</b></span>
-            <span aria-hidden className="t-faint" style={{ display: 'flex' }}><Icono nombre="chevron-derecha" tamano={18} /></span>
-          </Link>
-
-          {!online && <OfflineState cuerpo="Puedes ver la clase, pero reservar necesita conexión." />}
+          <div className="ficha__extras" data-bloque="b">{extras}</div>
         </div>
-      </div>
 
       {/* CTA persistente sobre la nav */}
       <div
@@ -401,19 +422,23 @@ export default function FichaClasePage() {
           <BookingButton
             estado={disp}
             online={online}
-            onReservar={hoja.abrir}
-            onEspera={hoja.abrir}
+            onReservar={abrirReserva}
+            onEspera={abrirReserva}
             onCancelar={() => router.push(href('/mis-reservas'))}
           />
         )}
       </div>
 
-      <InstructoraSheet
-        instructora={inst ?? null} clases={data?.clases ?? []} reservas={data?.reservas ?? []} soportaEspera={estudio.soportaListaEspera} href={href}
-        open={verInstructora} onClose={() => setVerInstructora(false)}
-      />
+      {/* Solo montada abierta: cerrada no deja un diálogo vacío en el DOM detrás de la hoja de reserva (que es la última). */}
+      {verInstructora && (
+        <InstructoraSheet
+          instructora={inst ?? null} clases={data?.clases ?? []} reservas={data?.reservas ?? []} soportaEspera={estudio.soportaListaEspera} href={href}
+          open={verInstructora} onClose={() => setVerInstructora(false)}
+        />
+      )}
 
-      <HojaReserva
+      {/* Sin pasar ni un fotograma por la hoja cuando se va directa a pagar. */}
+      {!directoAPagar && <HojaReserva
         hoja={hoja}
         clase={clase}
         instructora={inst}
@@ -426,14 +451,20 @@ export default function FichaClasePage() {
         contexto="ficha"
         sinBono={sinBono?.caso ?? null}
         pagaRecuperacion={pagaRecuperacion}
+        onFicha={refrescar}
         onVerOpciones={(spotId) => { hoja.cerrar(); setPagar({ spotId }); }}
-      />
+      />}
 
       {pagar && (
         <HojaPagarYReservar
+          slug={estudio.slug}
           studioId={estudio.id}
           socioId={data?.socioId ?? null}
-          clase={{ id: clase.id, nombre: clase.nombre, fecha: clase.fecha, hora: clase.hora }}
+          clase={{
+            id: clase.id, nombre: clase.nombre, fecha: clase.fecha, hora: clase.hora, duracionMin: clase.duracionMin,
+            instructora: inst?.nombre ?? null, lugar: donde.sub ?? donde.linea, foto: clase.fotoUrl ?? null,
+            plazoEsperaMin: clase.plazoEsperaMin,
+          }}
           spotId={pagar.spotId}
           planes={data?.planesTarifa ?? []}
           stripeAccountId={data?.stripeAccountId ?? null}

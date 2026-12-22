@@ -20,11 +20,23 @@ const RESERVAS: ReservaInforme[] = [
 const DESDE = new Date('2026-10-01T00:00:00Z');
 const HASTA = new Date('2026-10-31T23:59:59Z');
 
-test('cuenta por plataforma solo lo del periodo, sin las socias ni las clases canceladas', () => {
+test('cuenta por plataforma solo lo del periodo, sin los clientes ni las clases canceladas', () => {
   assert.deepEqual(resumenPorPlataforma(RESERVAS, SESIONES, DESDE, HASTA), [
     { plataforma: 'CLASSPASS', vinieron: 1, noVinieron: 1, pendientes: 0, canceladas: 1 },
     { plataforma: 'URBAN_SPORTS_CLUB', vinieron: 1, noVinieron: 0, pendientes: 0, canceladas: 0 },
   ]);
+});
+
+test('asistencia segura: el no-show que cerró el sistema va a «sin pasar lista», no a «no vinieron»', () => {
+  const reservas: ReservaInforme[] = [
+    { id: 'p', sesionId: 's1', estado: 'NO_ASISTIO', asistenciaOrigen: 'PERSONA', origen: 'CLASSPASS', nombreExterno: 'Eva' },
+    { id: 's', sesionId: 's2', estado: 'NO_ASISTIO', asistenciaOrigen: 'SISTEMA', origen: 'CLASSPASS', nombreExterno: 'Lía' },
+  ];
+  assert.deepEqual(resumenPorPlataforma(reservas, SESIONES, DESDE, HASTA), [
+    { plataforma: 'CLASSPASS', vinieron: 0, noVinieron: 1, pendientes: 1, canceladas: 0 },
+  ]);
+  const filas = filasCsvPorOrigen(reservas, SESIONES, DESDE, HASTA, () => 'Mat', iso => iso.slice(0, 10));
+  assert.deepEqual(filas.map(f => f.estado), ['No vino', 'Sin comprobar']);
 });
 
 test('sin reservas de plataformas no hay filas', () => {

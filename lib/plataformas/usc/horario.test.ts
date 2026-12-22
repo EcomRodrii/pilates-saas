@@ -150,10 +150,10 @@ test('primero se cancela, lo último se crea (si la pasada se corta, no queda na
   assert.deepEqual(ops.map(o => o.tipo), ['cancelar', 'crear']);
 });
 
-test('el nombre de la instructora se parte como lo pide USC', () => {
+test('el nombre del instructor se parte como lo pide USC', () => {
   assert.deepEqual(nombreTrainerUsc('Ana'), { firstName: 'Ana' });
   assert.deepEqual(nombreTrainerUsc('  Ana  María López '), { firstName: 'Ana', lastName: 'María López' });
-  assert.deepEqual(nombreTrainerUsc('   '), { firstName: 'Instructora' });
+  assert.deepEqual(nombreTrainerUsc('   '), { firstName: 'Instructor' });
 });
 
 test('un estudio va por API solo con providerId y locationId válidos; si no, sigue en manual', async () => {

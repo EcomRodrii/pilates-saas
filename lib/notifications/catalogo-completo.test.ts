@@ -42,11 +42,11 @@ test('todo evento tiene plantilla para CADA rol al que se le manda', () => {
 // recuperar») y en ningún log.
 test('recuperacion.otorgada: los huecos de la plantilla coinciden con lo que envía el barrido', () => {
   const p = plantillaDe(EVENTOS.RECUPERACION_OTORGADA, 'SOCIA');
-  assert.ok(p, 'sin plantilla para SOCIA');
+  assert.ok(p, 'sin plantilla para CLIENTE');
 
   const huecos = [...`${p.title} ${p.body}`.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
-  const barrido = readFileSync(join(import.meta.dirname, '..', 'recuperaciones', 'otorgar-semanales.ts'), 'utf8');
+  const barrido = readFileSync(join(import.meta.dirname, '..', 'recuperaciones', 'avisar-concedidas.ts'), 'utf8');
   const bloque = barrido.slice(barrido.indexOf('EVENTOS.RECUPERACION_OTORGADA'));
   for (const hueco of huecos) {
     assert.match(bloque, new RegExp(`\\b${hueco}\\b`),
@@ -64,7 +64,7 @@ test('recuperacion.otorgada: se pinta entero con datos de verdad', () => {
   assert.equal(p.deepLink?.(datos), '/portal/pilates-boutique/reservar');
 });
 
-test('recuperacion.otorgada va solo por PUSH y a la socia del evento', () => {
+test('recuperacion.otorgada va solo por PUSH y al cliente del evento', () => {
   const r = REGLAS[EVENTOS.RECUPERACION_OTORGADA];
   assert.deepEqual(r.canales, ['PUSH'], 'un email más por una buena noticia diluye el resto');
   assert.equal(r.audiencia, 'socia-del-evento');

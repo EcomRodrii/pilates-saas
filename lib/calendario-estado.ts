@@ -71,7 +71,7 @@ export const PINTA: Record<EstadoSesion, PintaEstado> = {
   PROGRAMADA: { label: 'Programada', ...TONO.neutral },
   FINALIZADA: { label: 'Finalizada', ...TONO.apagado },
   SIN_PASAR_LISTA: { label: 'Falta pasar lista', ...TONO.aviso },
-  SIN_INSTRUCTORA: { label: 'Sin instructora', ...TONO.aviso },
+  SIN_INSTRUCTORA: { label: 'Sin instructor', ...TONO.aviso },
   INCIDENCIA: { label: 'Incidencia', ...TONO.peligro },
   CONFLICTO: { label: 'Conflicto de sala', ...TONO.peligro },
   CANCELADA: { label: 'Cancelada', ...TONO.apagado },

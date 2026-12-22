@@ -61,6 +61,18 @@ export function bundleIdDeLaApp(): Promise<string | null> {
   return bundleIdCache;
 }
 
+/** Versión y compilación de la app instalada (Asistencia, para soporte); `null` en la web o si no se puede leer. */
+export async function versionDeLaApp(): Promise<{ version: string; build: string } | null> {
+  if (!esAppNativa()) return null;
+  try {
+    const { App } = await import('@capacitor/app');
+    const info = await App.getInfo();
+    return info.version ? { version: info.version, build: info.build } : null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Pantalla de carga ────────────────────────────────────────────────────
 
 /**
@@ -223,6 +235,32 @@ export async function estiloBarraDeEstado(tinta: TintaBarra): Promise<void> {
 
 // ─── Avisos push (APNs) ───────────────────────────────────────────────────
 
+/** Deja rastro en Sentry de lo que hace la parte nativa. Nunca rompe lo que lo llama. */
+async function telemetria(mensaje: string, datos: Record<string, unknown> = {}): Promise<void> {
+  try {
+    const { capturarMensaje } = await import('../sentry-cliente.ts');
+    capturarMensaje(mensaje, 'info', { tags: { area: 'ios-nativo' }, extra: datos });
+  } catch { /* sin Sentry no pasa nada */ }
+}
+
+/** Se avisa en la ventana al concederse el permiso, para registrar el iPhone en ese momento. */
+export const AVISOS_CONCEDIDOS = 'tentare:avisos-concedidos';
+
+/** Saca el aviso de iOS «¿Permitir notificaciones?» si aún no se le ha preguntado. El registro lo hace `RegistroSW`. */
+export async function pedirPermisoPushNativo(): Promise<void> {
+  if (!esAppNativa()) return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    const { receive } = await PushNotifications.checkPermissions();
+    if (receive !== 'prompt' && receive !== 'prompt-with-rationale') return;
+    const r = await PushNotifications.requestPermissions();
+    void telemetria('avisos: diálogo de permiso contestado', { resultado: r.receive });
+    if (r.receive === 'granted') window.dispatchEvent(new Event(AVISOS_CONCEDIDOS));
+  } catch (e) {
+    void telemetria('avisos: no se ha podido pedir el permiso', { error: String(e) });
+  }
+}
+
 /**
  * Pide permiso para avisos, registra el aparato en APNs y devuelve su token.
  *
@@ -232,37 +270,53 @@ export async function estiloBarraDeEstado(tinta: TintaBarra): Promise<void> {
  */
 export async function registrarPushNativo(): Promise<{ token: string } | { error: string }> {
   if (!esAppNativa()) return { error: 'solo-en-la-app' };
-  const { PushNotifications } = await import('@capacitor/push-notifications');
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
 
-  let permiso = await PushNotifications.checkPermissions();
-  if (permiso.receive === 'prompt' || permiso.receive === 'prompt-with-rationale') {
-    permiso = await PushNotifications.requestPermissions();
+    let permiso = await PushNotifications.checkPermissions();
+    if (permiso.receive === 'prompt' || permiso.receive === 'prompt-with-rationale') {
+      permiso = await PushNotifications.requestPermissions();
+    }
+    if (permiso.receive !== 'granted') return { error: 'permiso-denegado' };
+
+    return await new Promise<{ token: string } | { error: string }>((resolve) => {
+      const asas: Promise<PluginListenerHandle>[] = [];
+      let hecho = false;
+      const terminar = (r: { token: string } | { error: string }) => {
+        if (hecho) return;
+        hecho = true;
+        clearTimeout(reloj);
+        for (const a of asas) void a.then((h) => h.remove()).catch(() => {});
+        resolve(r);
+      };
+      // Si iOS no llega a contestar (sin red hasta APNs, por ejemplo), mejor un
+      // error claro que una promesa colgada.
+      const reloj = setTimeout(() => terminar({ error: 'sin-respuesta-de-apns' }), ESPERA_PUSH_MS);
+      asas.push(PushNotifications.addListener('registration', (t) => terminar({ token: t.value })));
+      asas.push(PushNotifications.addListener('registrationError', (e) => terminar({ error: e.error || 'error-de-registro' })));
+      // Los oyentes, ANTES de registrar: si no, un token rápido se pierde.
+      void Promise.all(asas)
+        .then(() => PushNotifications.register())
+        .catch((e: unknown) => terminar({ error: e instanceof Error ? e.message : 'error-de-registro' }));
+    });
+  } catch {
+    return { error: 'no-se-ha-podido-pedir-permiso' };
   }
-  if (permiso.receive !== 'granted') return { error: 'permiso-denegado' };
-
-  return new Promise((resolve) => {
-    const asas: Promise<PluginListenerHandle>[] = [];
-    let hecho = false;
-    const terminar = (r: { token: string } | { error: string }) => {
-      if (hecho) return;
-      hecho = true;
-      clearTimeout(reloj);
-      for (const a of asas) void a.then((h) => h.remove()).catch(() => {});
-      resolve(r);
-    };
-    // Si iOS no llega a contestar (sin red hasta APNs, por ejemplo), mejor un
-    // error claro que una promesa colgada.
-    const reloj = setTimeout(() => terminar({ error: 'sin-respuesta-de-apns' }), ESPERA_PUSH_MS);
-    asas.push(PushNotifications.addListener('registration', (t) => terminar({ token: t.value })));
-    asas.push(PushNotifications.addListener('registrationError', (e) => terminar({ error: e.error || 'error-de-registro' })));
-    // Los oyentes, ANTES de registrar: si no, un token rápido se pierde.
-    void Promise.all(asas)
-      .then(() => PushNotifications.register())
-      .catch((e: unknown) => terminar({ error: e instanceof Error ? e.message : 'error-de-registro' }));
-  });
 }
 
 /** El permiso de avisos de la app, SIN pedirlo: para pintar el estado. */
+/**
+ * Este aparato deja de recibir push, sin depender de la red ni del servidor (solo afecta a este
+ * iPhone). El siguiente `registrarPushNativo` lo vuelve a apuntar. Nunca lanza.
+ */
+export async function quitarPushNativo(): Promise<void> {
+  if (!esAppNativa()) return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    await PushNotifications.unregister();
+  } catch { /* cerrar sesión no puede depender de esto */ }
+}
+
 export async function permisoPushNativo(): Promise<'granted' | 'denied' | 'default'> {
   if (!esAppNativa()) return 'default';
   try {
@@ -642,4 +696,30 @@ export async function apagarBloqueoAlSalir(): Promise<void> {
       new Promise<void>((resolver) => setTimeout(resolver, ESPERA_WIDGET_MS)),
     ]);
   } catch { /* sin plugin: no hay bloqueo que apagar */ }
+}
+
+// ─── Valorar la app en el App Store ───────────────────────────────────────
+//
+// El diálogo es el de iOS (`ValoracionPlugin` → StoreKit). La web solo dice qué momentos
+// se cumplen; cuándo toca de verdad (una vez por momento, 120 días entre peticiones) lo
+// decide el iPhone, y Apple decide si lo enseña.
+
+export type MomentoValoracion = 'primera-clase' | 'primer-objetivo' | 'semanas';
+
+interface PluginValoracion {
+  pedir(o: { momentos: MomentoValoracion[] }): Promise<{ pedida: boolean; motivo?: string }>;
+}
+const conValoracion = pluginPropio<PluginValoracion>('Valoracion');
+
+/** No hace nada en la web ni en un build anterior al plugin. */
+export async function pedirValoracionAppStore(momentos: MomentoValoracion[]): Promise<void> {
+  if (!esAppNativa() || momentos.length === 0) return;
+  try {
+    const r = await conValoracion((p) => p.pedir({ momentos }));
+    // «Solicitada» no es «vista»: StoreKit no dice si ha enseñado el diálogo.
+    if (r.pedida) void telemetria('valoracion: solicitada a StoreKit (no confirma que se haya visto)', { momentos });
+  } catch (e) {
+    // Lo normal aquí es un build anterior al plugin: la versión instalada no puede enseñar el diálogo.
+    void telemetria('valoracion: el build instalado no la admite', { error: String(e) });
+  }
 }

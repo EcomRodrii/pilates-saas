@@ -147,7 +147,9 @@ export function lineaDeTiempoReserva(r: ReglasReserva, inicio: Date): PasoReserv
 
   // 6 · El día de la clase.
   const importe = cifra(r.penalizacionImporteEur);
-  const noViene = importe > 0 && r.penalizacionAplicaNoShow ? ` Si no viene, se le cobran ${euros(importe)}${r.penalizacionCobroAutomatico ? '' : ' si lo apruebas'}.` : '';
+  // Asistencia segura: el cobro sin que nadie pase lista solo existe en clases donde se pasa lista.
+  const siNoViene = r.penalizarNoShowAutomatico && r.requiereCheckinQr ? 'Si no viene' : 'Si marcas que no vino';
+  const noViene = importe > 0 && r.penalizacionAplicaNoShow ? ` ${siNoViene}, se le cobran ${euros(importe)}${r.penalizacionCobroAutomatico ? '' : ' si lo apruebas'}.` : '';
   pasos.push({
     id: 'dia', cuando: instante(inicio), que: 'El día de la clase',
     detalle: `${r.requiereCheckinQr ? 'Cuenta como asistida si la marcas al pasar lista.' : 'Sin pasar lista: cuenta como asistida al terminar.'}${noViene}`,
@@ -206,7 +208,7 @@ function juevesALas18(ahora: Date): Date {
 
 /**
  * «Mensual 2×/semana · Bono 10 sin límite»: lo que decide cuántas clases a la
- * semana puede hacer cada alumna, que vive en cada plan (Paquetes). Solo planes
+ * semana puede hacer cada alumna, que vive en cada plan (Membresías). Solo planes
  * activos; `null` si no hay ninguno.
  */
 export function resumenClasesPorSemana(

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BadgeAppStore } from '@/components/web/BadgeAppStore';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { LEGAL } from '@/lib/legal-info';
@@ -79,6 +80,7 @@ export function PieWeb() {
               Software para estudios de Pilates y yoga. Reservas, app con tu marca, bonos y cobros, con precio
               público y sin permanencia.
             </p>
+            <p style={{ margin: '0 0 16px' }}><BadgeAppStore alto={40} /></p>
             <ul className="w-pie-contacto">
               <li><a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a></li>
               <li><a href={enlaceWa} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>

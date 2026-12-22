@@ -5,7 +5,7 @@ import { camaraQueEnsena, QR_E2E } from './camara-falsa';
 // La instructora escanea el QR de una alumna desde «Pasar lista» (control de
 // acceso con QR, 28-sep). De punta a punta en el navegador: la cámara (simulada)
 // enseña un QR real, el lector lo lee, el servidor (mockeado) contesta con la
-// reserva de verdad, y la fila de la lista pasa a «Ha venido».
+// reserva de verdad, y la fila de la lista queda marcada.
 //
 // ⚠️ Cada camino lleva contador de peticiones: «no marcó» también sería verdad si
 // la pantalla no hubiera llegado a mandar nada (.claude/tentare-os.md).
@@ -42,7 +42,7 @@ async function montar(page: Page, escaneo: (cuerpo: Record<string, unknown>) => 
   const contador = { escanear: [] as Record<string, unknown>[], decidir: [] as Record<string, unknown>[] };
   await camaraQueEnsena(page, QR_E2E);
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) => json(route, { clases: [], bajas: [] }));
   await page.route('**/api/portal/instructora/lista', (route) => json(route, {
@@ -66,15 +66,17 @@ async function montar(page: Page, escaneo: (cuerpo: Record<string, unknown>) => 
 }
 
 const fila = (page: Page, nombre: string) => page.getByTestId('alumna-en-lista').filter({ hasText: nombre });
+/** Marcada o no, por el botón de la fila (la lista ya no escribe «Por marcar» / «Ha venido» en cada una). */
+const marcada = (page: Page, nombre: string) => fila(page, nombre).getByRole('button');
 const cerrarEscaner = (page: Page) => page.getByRole('dialog', { name: 'Escanear QR' }).getByRole('button', { name: 'Cerrar' }).click();
 
-test.describe('La instructora escanea el QR desde «Pasar lista»', () => {
+test.describe('El instructor escanea el QR desde «Pasar lista»', () => {
   test.describe.configure({ timeout: 120_000 });
 
-  test('🟢 lee el QR, manda SU clase y la fila pasa a «Ha venido» con lo que confirma el servidor', async ({ page }) => {
+  test('🟢 lee el QR, manda SU clase y la fila queda marcada con lo que confirma el servidor', async ({ page }) => {
     const contador = await montar(page, () => ({ status: 200, body: respuesta({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', asistenciaMarcada: true, estadoReserva: 'ASISTIDA' }) }));
     await page.goto(`/portal/${SLUG}/equipo/clase/ses-ana/lista`);
-    await expect(fila(page, 'Aina P.')).toContainText('Por marcar', { timeout: 30_000 });
+    await expect(marcada(page, 'Aina P.')).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
 
     await page.getByRole('button', { name: 'Escanear QR' }).click();
     await page.getByRole('button', { name: 'Encender la cámara' }).click();
@@ -87,8 +89,8 @@ test.describe('La instructora escanea el QR desde «Pasar lista»', () => {
     expect(contador.escanear[0]).toMatchObject({ slug: SLUG, sesionId: 'ses-ana', accion: 'escanear', lectura: QR_E2E });
 
     await cerrarEscaner(page);
-    await expect(fila(page, 'Aina P.')).toContainText('Ha venido');
-    await expect(fila(page, 'Laura M.')).toContainText('Por marcar');
+    await expect(marcada(page, 'Aina P.')).toHaveAttribute('aria-pressed', 'true');
+    await expect(marcada(page, 'Laura M.')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('🔴 sin reserva: lo dice y la lista no cambia', async ({ page }) => {
@@ -103,7 +105,7 @@ test.describe('La instructora escanea el QR desde «Pasar lista»', () => {
     expect(contador.escanear.length).toBeGreaterThan(0);
 
     await cerrarEscaner(page);
-    await expect(fila(page, 'Aina P.')).toContainText('Por marcar');
+    await expect(marcada(page, 'Aina P.')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('🟠 estado a revisar: sin datos de dinero; «Dejar pasar» decide en el servidor y marca', async ({ page }) => {
@@ -123,7 +125,7 @@ test.describe('La instructora escanea el QR desde «Pasar lista»', () => {
     expect(contador.decidir[0]).toMatchObject({ accion: 'decidir', escaneoId: 7, decision: 'DEJAR_PASAR', sesionId: 'ses-ana' });
 
     await cerrarEscaner(page);
-    await expect(fila(page, 'Aina P.')).toContainText('Ha venido');
+    await expect(marcada(page, 'Aina P.')).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('si el servidor falla, lo explica, no marca a nadie (y lo intentó de verdad)', async ({ page }) => {
@@ -137,6 +139,6 @@ test.describe('La instructora escanea el QR desde «Pasar lista»', () => {
     await expect(page.getByTestId('resultado-acceso')).toHaveCount(0);
 
     await cerrarEscaner(page);
-    await expect(fila(page, 'Aina P.')).toContainText('Por marcar');
+    await expect(marcada(page, 'Aina P.')).toHaveAttribute('aria-pressed', 'false');
   });
 });

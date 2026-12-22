@@ -71,9 +71,9 @@ function noHaPasado(inicio: string, ahora: Date) {
 }
 
 async function instructoraActiva(admin: Admin, sesion: SesionConfirmar, id: string) {
-  const { data, error } = await admin.from('instructores').select('id, activo').eq('studio_id', sesion.studioId).eq('id', id).maybeSingle();
+  const { data, error } = await admin.from('instructores').select('id, activo, da_clases').eq('studio_id', sesion.studioId).eq('id', id).maybeSingle();
   if (error) throw error;
-  if (!data || data.activo !== true) throw new Cambio('Esa persona ya no está activa en el equipo.');
+  if (!data || data.activo !== true || data.da_clases === false) throw new Cambio('Esa persona ya no está activa en el equipo.');
 }
 
 async function crearClase(admin: Admin, sesion: SesionConfirmar, id: string, p: PayloadClase, ahora: Date): Promise<Hecho> {
@@ -94,7 +94,7 @@ async function crearClase(admin: Admin, sesion: SesionConfirmar, id: string, p: 
   if (cierreDeFecha(fecha, cierres)) throw new Cambio('El estudio está cerrado ese día.');
   if (p.instructorId) {
     await instructoraActiva(admin, sesion, p.instructorId);
-    if ((await bloqueosDe(admin, sesion, p.instructorId, fecha)).some(b => bloqueada(b, p.inicio, p.fin))) throw new Cambio('Esa instructora ya no está disponible ese día.');
+    if ((await bloqueosDe(admin, sesion, p.instructorId, fecha)).some(b => bloqueada(b, p.inicio, p.fin))) throw new Cambio('Ese instructor ya no está disponible ese día.');
   }
   const { error } = await admin.from('sesiones').insert({
     id: sid, studio_id: sesion.studioId, tipo_clase_id: p.tipoClaseId, sala_id: p.salaId, instructor_id: p.instructorId,
@@ -164,14 +164,14 @@ async function crearCita(admin: Admin, sesion: SesionConfirmar, id: string, p: P
   if (!socia.data) throw new Cambio('Ese cliente ya no está en el estudio.');
   await instructoraActiva(admin, sesion, p.instructorId);
   if (cierreDeFecha(fecha, await cierresDelEstudio(admin, sesion))) throw new Cambio('El estudio está cerrado ese día.');
-  if ((await bloqueosDe(admin, sesion, p.instructorId, fecha)).some(b => bloqueada(b, p.inicio, p.fin))) throw new Cambio('Esa instructora ya no está disponible ese día.');
+  if ((await bloqueosDe(admin, sesion, p.instructorId, fecha)).some(b => bloqueada(b, p.inicio, p.fin))) throw new Cambio('Ese instructor ya no está disponible ese día.');
   // La misma RPC atómica de la reserva de citas: serializa por instructora y rechaza solapes. Sin precio ni cobro.
   const { data, error } = await admin.rpc('reservar_cita', {
     p_id: cid, p_studio_id: sesion.studioId, p_socio_id: p.socioId, p_instructor_id: p.instructorId, p_servicio_id: null,
     p_tipo: p.tipo, p_inicio: p.inicio, p_fin: p.fin, p_precio: null, p_notas: null,
   });
   if (error) { if (error.code === '23505') return hecho; throw error; }
-  if ((Array.isArray(data) ? data[0] : data) === 'CONFLICTO') throw new Cambio('Esa instructora ya tiene algo a esa hora: alguien se te ha adelantado.');
+  if ((Array.isArray(data) ? data[0] : data) === 'CONFLICTO') throw new Cambio('Ese instructor ya tiene algo a esa hora: alguien se te ha adelantado.');
   return hecho;
 }
 

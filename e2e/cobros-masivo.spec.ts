@@ -178,7 +178,7 @@ test.describe('Cobrar varias a la vez', () => {
     expect(c.escriturasDirectas).toBe(0);
   });
 
-  test('con una socia de dos suscripciones, «Marcar todas» y «Desmarcar todas» siguen funcionando', async ({ page }) => {
+  test('con un cliente de dos suscripciones, «Marcar todas» y «Desmarcar todas» siguen funcionando', async ({ page }) => {
     await montarCobros(page, SUSCRIPCIONES_DOBLES);
     // Dos clientas, no tres: Ana no sale dos veces por tener dos suscripciones.
     await seleccionarTodas(page, 2);

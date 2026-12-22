@@ -1,7 +1,7 @@
 // Herramientas generales: el resumen del estudio y la bandeja de «qué revisar
 // hoy». La bandeja es la MISMA que la home (`contarConteosEstudio` +
 // `construirEstadoEstudio`), con su gate por rol: lo que este rol no puede ver
-// ni se cuenta. El veredicto del día solo para quien ve el Centro de Control.
+// ni se cuenta. El veredicto del día solo para quien ve Rendimiento.
 
 import { contarConteosEstudio } from '@/lib/estado-estudio-servidor';
 import { construirEstadoEstudio } from '@/lib/estado-estudio';
@@ -65,7 +65,7 @@ export async function queRevisarHoy(_input: unknown, ctx: ContextoHerramienta): 
     bloques: [{
       tipo: 'revisar',
       lineas: lineas.map(l => ({ id: l.id, n: l.n, texto: l.texto, href: l.href, bandeja: l.bandeja })),
-      veredicto: veredicto ? { titulo: veredicto.titulo, href: '/centro-de-control' } : null,
+      veredicto: veredicto ? { titulo: veredicto.titulo, href: '/rendimiento?tab=oportunidades' } : null,
     }],
   };
 }

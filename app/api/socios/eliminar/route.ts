@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeBorrarDatosClienta(sesion.rol)) {
-    return NextResponse.json({ error: 'Solo la propietaria del estudio puede borrar los datos de un cliente.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario del estudio puede borrar los datos de un cliente.' }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => null)) as { socioId?: unknown } | null;
@@ -77,8 +77,8 @@ export async function POST(req: NextRequest) {
     .eq('id', socioId)
     .eq('studio_id', sesion.studioId)
     .maybeSingle();
-  if (errLeer) return NextResponse.json({ error: 'No se pudo leer la socia' }, { status: 500 });
-  if (!socia) return NextResponse.json({ error: 'Socia no encontrada' }, { status: 404 });
+  if (errLeer) return NextResponse.json({ error: 'No se pudo leer el cliente' }, { status: 500 });
+  if (!socia) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
 
   // Ya suprimida: reaplicar es idempotente (y completa bajas anteriores a la
   // función); lo único pendiente pueden ser terceros que fallaron.
@@ -146,6 +146,8 @@ export async function POST(req: NextRequest) {
   // 3) La foto, del almacenamiento y no solo de la columna (bucket público).
   const { error: errFoto } = await admin.storage.from('avatars').remove([socioId]);
   if (errFoto) console.error('[socios:eliminar] no se pudo borrar el avatar', errFoto);
+  const { error: errFotoPrivada } = await admin.storage.from('avatars-privadas').remove([socioId]);
+  if (errFotoPrivada) console.error('[socios:eliminar] no se pudo borrar la foto privada', errFotoPrivada);
 
   // 4) La supresión en sí, en una transacción.
   const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_socio', {
@@ -153,7 +155,7 @@ export async function POST(req: NextRequest) {
   });
   if (errRpc) {
     console.error('[socios/eliminar] anonimizar_socio falló', errRpc);
-    return NextResponse.json({ error: 'No se pudo completar la supresión de la socia' }, { status: 500 });
+    return NextResponse.json({ error: 'No se pudo completar la supresión del cliente' }, { status: 500 });
   }
   // Su rastro del plan gratis (HMAC de su correo y su móvil) se va con ella.
   await borrarRastroDeAlumna(admin, sesion.studioId, socioId);

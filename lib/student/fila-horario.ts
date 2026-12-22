@@ -50,14 +50,20 @@ export interface CondicionesFila {
   recienReservada: boolean;
   /** La cuota que la paga ya llenó su tope de esa semana (`topeSemanalLleno`): el servidor la rechazaría o le gastaría una recuperación. */
   topeLleno: boolean;
+  /** Recuperaciones suyas sin gastar y sin caducar: con la semana llena, el servidor deja reservar usando una. */
+  recuperaciones?: number;
 }
 
-/** ¿Se ofrece «Reservar» en la fila? Solo con plaza y con TODO en verde; cualquier duda, a la ficha. */
-export function accionDeFila(c: CondicionesFila): 'reservar' | 'ninguna' {
+/**
+ * ¿Se ofrece «Reservar» en la fila? Solo con plaza y con TODO en verde; cualquier duda, a la ficha. Con la semana llena:
+ * `recuperacion` si tiene una (reserva desde la fila, diciéndole que la usa) y `semana-llena` si no (se le dice por qué).
+ */
+export function accionDeFila(c: CondicionesFila): 'reservar' | 'recuperacion' | 'semana-llena' | 'ninguna' {
   if (c.disp !== 'disponible' && c.disp !== 'pocas') return 'ninguna';
   if (!c.sinPagar || c.temporal !== 'plazas') return 'ninguna';
   if (c.cerrada || c.salaConSitios || c.requiereAprobacion || c.requiereAutorizacion || c.aperturaSuave) return 'ninguna';
-  if (!c.online || !c.relojListo || c.recienReservada || c.topeLleno) return 'ninguna';
+  if (!c.online || !c.relojListo || c.recienReservada) return 'ninguna';
+  if (c.topeLleno) return (c.recuperaciones ?? 0) > 0 ? 'recuperacion' : 'semana-llena';
   return 'reservar';
 }
 
@@ -76,7 +82,7 @@ const USAN_LA_SEMANA: ReadonlySet<string> = new Set(['confirmada', 'asistida', '
 export function topeSemanalLleno(
   clase: Pick<Clase, 'fecha' | 'tipoClaseId'>,
   bono: Pick<Bono, 'tipoPlan' | 'limiteSemanal' | 'limitePorTipo' | 'tiposClaseIds'> | null,
-  reservas: readonly Pick<Reserva, 'claseId' | 'estado'>[],
+  reservas: readonly Pick<Reserva, 'claseId' | 'estado' | 'gastaClase'>[],
   clases: readonly Pick<Clase, 'id' | 'fecha' | 'tipoClaseId'>[],
   hoy: string,
 ): boolean {
@@ -91,8 +97,14 @@ export function topeSemanalLleno(
   const cubre = (tipo: string | null | undefined) => tipos.length === 0 || !tipo || tipos.includes(tipo);
   let total = 0;
   let delTipo = 0;
+  const vivas = new Set(reservas.filter((r) => USAN_LA_SEMANA.has(r.estado)).map((r) => r.claseId));
+  const tardias = new Set<string>();
   for (const r of reservas) {
-    if (!USAN_LA_SEMANA.has(r.estado)) continue;
+    if (!USAN_LA_SEMANA.has(r.estado)) {
+      // La cancelada fuera de plazo que gasta clase: una por clase, y no si volvió a apuntarse.
+      if (r.estado !== 'cancelada' || !r.gastaClase || vivas.has(r.claseId) || tardias.has(r.claseId)) continue;
+      tardias.add(r.claseId);
+    }
     const c = porId.get(r.claseId);
     if (!c) {
       // No sabemos su clase: ante la duda, de esta semana si la que se mira es la de hoy, y de su tipo.

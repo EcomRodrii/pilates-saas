@@ -11,11 +11,12 @@ import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { cuandoEstudio, fechaLargaEstudio, horaEstudio, hoyEnEstudio, instanteEnEstudio, masDias } from '@/lib/utils';
 import type { Sesion } from '@/lib/types';
 import { Cabecera } from './piezas';
+import { paraAsignar } from '@/lib/equipo';
 
 export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string | null; fechaInicial: string | null }) {
   const { sesiones, tiposClase, instructores, salas, reservas, addSesion, addSesionesSerie, updateSesion, cancelarSesionesConAviso } = useStudio();
   const sesion = sesionId ? sesiones.find((s) => s.id === sesionId) ?? null : null;
-  const activas = instructores.filter((i) => i.activo !== false);
+  const activas = paraAsignar(instructores, sesion?.instructorId);
   const [f, setF] = useState(() => ({
     tipo: sesion?.tipoClaseId ?? tiposClase[0]?.id ?? '',
     instructora: sesion?.instructorId ?? activas[0]?.id ?? '',
@@ -48,7 +49,7 @@ export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string |
   const guardar = async () => {
     setError(''); setHecho('');
     const base = campos(f.fecha);
-    if (!f.tipo || !f.sala || !f.instructora) { setError('Elige clase, instructora y sala.'); return; }
+    if (!f.tipo || !f.sala || !f.instructora) { setError('Elige clase, instructor y sala.'); return; }
     if (!base) { setError('Revisa el día y la hora.'); return; }
     if (!Number.isInteger(base.aforoMaximo) || base.aforoMaximo < 1) { setError('Las plazas tienen que ser 1 o más.'); return; }
     if (sesionYaEmpezada(base.inicio)) { setError('Esa hora ya ha pasado.'); return; }
@@ -108,7 +109,7 @@ export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string |
     return (
       <main className="dsc-hoja">
         <Cabecera titulo="Añadir clase" volver={volver} />
-        <p className="dsc-sub">Para crear clases necesitas al menos un tipo de clase, una sala y una instructora.</p>
+        <p className="dsc-sub">Para crear clases necesitas al menos un tipo de clase, una sala y un instructor.</p>
       </main>
     );
   }
@@ -125,7 +126,7 @@ export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string |
             <label>Día<input type="date" value={f.fecha} min={hoyEnEstudio()} onChange={poner('fecha')} /></label>
             <label>Hora<input type="time" value={f.hora} onChange={poner('hora')} /></label>
           </div>
-          <label>Instructora<select value={f.instructora} onChange={poner('instructora')}>{activas.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}</select></label>
+          <label>Instructor<select value={f.instructora} onChange={poner('instructora')}>{activas.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}</select></label>
           <div className="ges-dos">
             <label>Sala<select value={f.sala} onChange={poner('sala')}>{salas.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
             <label>Plazas<input type="number" inputMode="numeric" min={1} value={f.plazas} onChange={poner('plazas')} /></label>

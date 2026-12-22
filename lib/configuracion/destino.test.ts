@@ -160,7 +160,7 @@ test('tabla: cada enlace llega a su sección y a su tarjeta', () => {
     ['/configuracion?tab=salud', { tab: 'altas', ancla: 'cuestionario-de-salud' }],
     ['/configuracion?tab=cuestionario', { tab: 'altas', ancla: 'cuestionario-de-salud' }],
     // Las anclas de hoy mandan, venga el `tab=` que venga.
-    ['/configuracion?tab=estudio&sub=reservas#ajuste-avisar-alumnas', { tab: 'reservas', ancla: 'ajuste-avisar-alumnas' }],
+    ['/configuracion?tab=estudio&sub=reservas#ajuste-avisar-alumnas', { tab: 'comunicacion', ancla: 'ajuste-avisar-alumnas' }],
     ['/configuracion?tab=cobros#datos-fiscales', { tab: 'cobros', ancla: 'datos-fiscales' }],
     ['/configuracion?tab=estudio#datos-fiscales', { tab: 'cobros', ancla: 'datos-fiscales' }],
     // Las dos que vivían dentro de las reglas de reserva, ya en su sección: sus
@@ -268,7 +268,7 @@ test('las pantallas sueltas de antes llevan a su sección, y sus páginas rediri
   }
 });
 
-test('la propietaria ve las quince secciones; la gerencia, dos y solo con sus tarjetas; recepción e instructora, ninguna', () => {
+test('el propietario ve las quince secciones; la gerencia, dos y solo con sus tarjetas; recepción e instructor, ninguna', () => {
   assert.equal(seccionesVisibles('PROPIETARIO').length, 15);
   assert.deepEqual(seccionesVisibles('RECEPCION'), []);
   assert.deepEqual(seccionesVisibles('INSTRUCTOR'), []);

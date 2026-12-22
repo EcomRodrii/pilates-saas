@@ -39,6 +39,15 @@ test.describe('Botón de ayuda', () => {
     await expect(page.getByRole('dialog', { name: 'Ayuda de Tentare' })).toHaveCount(0);
   });
 
+  test('la reseña pública sale igual para todos, sin premio, con los dos enlaces', async ({ page }) => {
+    await montar(page);
+    const panel = await abrir(page);
+    const resena = panel.getByRole('region', { name: 'Publicar una reseña de Tentare' });
+    await expect(resena).toContainText('sea buena o mala. No damos nada a cambio.');
+    await expect(resena.getByRole('link', { name: 'Capterra' })).toHaveAttribute('href', /reviews\.capterra\.com/);
+    await expect(resena.getByRole('link', { name: 'GetApp' })).toHaveAttribute('href', /reviews\.getapp\.com/);
+  });
+
   test('un mensaje llega a las dos vías, y si fallan las dos no dice «Enviado» y conserva lo escrito', async ({ page }) => {
     await montar(page);
     await page.route('**/rest/v1/changelog_versiones**', r => json(r, VERSIONES));
@@ -68,7 +77,7 @@ test.describe('Botón de ayuda', () => {
     await expect(panel.getByText('Enviado. Gracias.')).toBeVisible();
   });
 
-  test('la propietaria ve los mensajes de su estudio', async ({ page }) => {
+  test('el propietario ve los mensajes de su estudio', async ({ page }) => {
     await montar(page);
     await page.route('**/rest/v1/changelog_versiones**', r => json(r, VERSIONES));
     await page.route('**/rest/v1/soporte_solicitudes**', r => json(r, [

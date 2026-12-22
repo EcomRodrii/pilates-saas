@@ -102,7 +102,7 @@ test('cambiar el scope del payload a mano no cuela (la firma no cuadra)', () => 
   assert.equal(verificarTokenInstructora(`${otro}.${sig}`, 'reportar_baja', AHORA), null);
 });
 
-test('suplantar a otra instructora reusando la firma → null', () => {
+test('suplantar a otro instructor reusando la firma → null', () => {
   const t = firmarTokenInstructora('ins-1', 'studio-1', 'reportar_baja', null, AHORA);
   const sig = t.split('.')[1];
   const otro = Buffer.from(JSON.stringify({

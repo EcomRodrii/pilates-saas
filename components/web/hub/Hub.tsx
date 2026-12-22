@@ -27,11 +27,12 @@ export function Etiqueta({ icono, children, oscuro }: { icono: ReactNode; childr
 
 /** Botón pastilla de la home: texto + círculo con flecha. */
 export function Boton({ href, children, tipo = 'verde' }: { href: string; children: ReactNode; tipo?: 'claro' | 'verde' }) {
+  const Enlace = /^\/(crear-estudio|login)(?:[/?#]|$)/.test(href) ? 'a' : Link;
   return (
-    <Link href={href} className={`lf-boton lf-boton--${tipo}`}>
+    <Enlace href={href} className={`lf-boton lf-boton--${tipo}`}>
       <span>{children}</span>
       <span className="lf-boton-flecha" aria-hidden="true"><ArrowUpRight size={18} strokeWidth={1.8} /></span>
-    </Link>
+    </Enlace>
   );
 }
 

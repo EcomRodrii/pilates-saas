@@ -7,7 +7,7 @@ const conv = (id: string, tipo: string) => ({
   id, tipo, creado_en: '2026-09-01T10:00:00Z', ultimo_mensaje_en: '2026-09-14T10:00:00Z',
 });
 
-test('un hilo instructora–cliente en el que no participo es de solo lectura; el mío y el mostrador, no', () => {
+test('un hilo instructor–cliente en el que no participo es de solo lectura; el mío y el mostrador, no', () => {
   const r = resumirConversaciones(
     [conv('ajeno', 'ALUMNA_INSTRUCTORA'), conv('mio', 'ALUMNA_INSTRUCTORA'), conv('mostrador', 'ALUMNA_MOSTRADOR')],
     [],
@@ -58,7 +58,7 @@ test('desde el cliente: sin_leer con su marca, \'-infinity\' incluido; su propio
   assert.deepEqual(r.map((c) => [c.id, c.sin_leer]), [['estudio', false], ['laura', true], ['mia', false]]);
 });
 
-test('desde la instructora: el hilo que nunca abrió sale sin leer; el que solo tiene un mensaje suyo, no', () => {
+test('desde el instructor: el hilo que nunca abrió sale sin leer; el que solo tiene un mensaje suyo, no', () => {
   const lecturas: FilaLectura[] = [
     { conversacion_id: 'laura', auth_user_id: 'laura', leido_hasta: '-infinity' },
     { conversacion_id: 'laura', auth_user_id: 'socia', leido_hasta: '2026-09-14T10:00:00+00:00' },

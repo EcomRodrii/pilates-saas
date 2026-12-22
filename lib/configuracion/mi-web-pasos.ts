@@ -7,7 +7,7 @@
 //   · si ha terminado (`hecho`, `estado`, y el progreso de arriba).
 //
 // Cuentan para el progreso los pasos 1 a 3 (imprescindible y recomendados). Ocultar la página y
-// Network son opcionales: apagados está bien. Nada se inventa: cada estado sale de un dato que la
+// el buscador son opcionales: apagados está bien. Nada se inventa: cada estado sale de un dato que la
 // página de reservas o los widgets usan de verdad, y lo que no se ha podido leer se dice así.
 //
 // Puro, sin `@/`: se prueba con `node --test`.
@@ -28,8 +28,10 @@ export interface DatosMiWeb {
   widgets: { nombres: readonly string[]; aviso: string | null } | null;
   /** `null`: no se ha podido leer (o aún no). */
   pagina: { oculta: boolean; tieneClave: boolean } | null;
-  /** `null`: aún no se sabe. */
+  /** Quiere salir en el buscador de la app. `null`: aún no se sabe. */
   network: boolean | null;
+  /** Lo que le falta para salir aunque quiera (`faltaParaSalir`). */
+  faltaParaSalir?: readonly string[];
 }
 
 export interface LineaCuando { que: string; cuando: string }
@@ -84,9 +86,19 @@ function estadoPagina(p: DatosMiWeb['pagina']): { estado: string; tono: TonoEsta
   return { estado: p.tieneClave ? 'Oculta: solo entra quien tenga la clave' : 'Oculta: no entra nadie', tono: 'falta' };
 }
 
+/** Si de verdad sale en el buscador, no solo si el interruptor está encendido. */
+export function estadoBuscador(d: Pick<DatosMiWeb, 'network' | 'faltaParaSalir' | 'pagina'>): { estado: string; tono: TonoEstadoWeb } {
+  if (d.network === null) return { estado: 'Mirando si sales…', tono: 'nada' };
+  if (!d.network) return { estado: 'No sales', tono: 'nada' };
+  if (d.pagina?.oculta) return { estado: 'No sales mientras tu página esté oculta', tono: 'falta' };
+  if (d.faltaParaSalir?.length) return { estado: `Aún no sales: te falta ${unirNombres(d.faltaParaSalir)}`, tono: 'falta' };
+  return { estado: 'Sales en el buscador', tono: 'hecho' };
+}
+
 export function pasosMiWeb(d: DatosMiWeb): PasoMiWeb[] {
   const w = estadoWidgets(d.widgets);
   const pagina = estadoPagina(d.pagina);
+  const buscador = estadoBuscador(d);
   return [
     {
       id: 'direccion', orden: 1, titulo: 'Tu dirección y tus enlaces', peso: 'imprescindible',
@@ -101,7 +113,7 @@ export function pasosMiWeb(d: DatosMiWeb): PasoMiWeb[] {
     {
       id: 'presentacion', orden: 2, titulo: 'Cómo te presentas', peso: 'recomendado',
       porque: 'Dos o tres frases para quien aún no te conoce: qué tipo de estudio eres y para quién. Sin ellas, «El estudio» sale sin presentación.',
-      donde: '«El estudio» en tu página de reservas y tu ficha en Tentare Network',
+      donde: '«El estudio» en tu página de reservas y tu ficha en el buscador de la app',
       cuando: 'Al momento, al guardar',
       estado: d.descripcion ? 'Ya te presentas' : 'Falta: aún no te has presentado',
       tono: d.descripcion ? 'hecho' : 'falta',
@@ -124,17 +136,16 @@ export function pasosMiWeb(d: DatosMiWeb): PasoMiWeb[] {
       ...pagina,
       // Visible es lo normal: no hay nada que hacer.
       hecho: d.pagina ? !d.pagina.oculta : false,
-      nota: 'Al ocultarla, Google deja de enseñarla y en Tentare Network sigues saliendo, pero tu enlace lleva al aviso. Si cambias la clave, quien ya había entrado se queda fuera.',
+      nota: 'Al ocultarla, Google deja de enseñarla y sales del buscador de la app. Si cambias la clave, quien ya había entrado se queda fuera.',
     },
     {
-      id: 'network', orden: 5, titulo: 'Aparecer en Tentare Network', peso: 'opcional',
-      porque: 'Tu estudio sale en el buscador de estudios de Tentare, delante de gente que aún no te conoce. Apagado de serie.',
-      donde: 'El buscador de estudios de Tentare',
+      id: 'network', orden: 5, titulo: 'Salir en el buscador de la app', peso: 'opcional',
+      porque: 'Quien abre la app Tentare sin estudio puede encontrarte, ver tus horarios y reservar. Encendido de serie.',
+      donde: 'El buscador de la app Tentare',
       cuando: 'Al tocar el interruptor',
-      estado: d.network === null ? 'Mirando si apareces…' : d.network ? 'Apareces' : 'No apareces',
-      tono: d.network ? 'hecho' : 'nada',
-      hecho: d.network === true,
-      nota: 'Aunque ocultes tu página, seguirás saliendo en Tentare Network.',
+      ...buscador,
+      hecho: buscador.tono === 'hecho',
+      nota: 'Para salir hacen falta la dirección, alguien en el equipo y clases programadas. Con la página oculta no sales.',
     },
   ];
 }

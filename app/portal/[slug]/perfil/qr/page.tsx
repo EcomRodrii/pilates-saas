@@ -50,14 +50,14 @@ export default function QrAccesoPage() {
           <div className="card card--pad-lg">
             <p className="t-card-title">Tu estudio no usa el acceso con QR</p>
             <p className="t-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>
-              Al llegar, di tu nombre en recepción o a tu instructora.
+              Al llegar, di tu nombre en recepción o a tu instructor.
             </p>
           </div>
         ) : (
           <>
             <section
               aria-label="Tu QR de acceso"
-              className="a-pop"
+              className="a-pop tarjeta-qr"
               style={{
                 background: 'var(--accent-deep)', color: 'var(--accent-deep-foreground)',
                 borderRadius: 'var(--radius-hero)', padding: '22px 18px 20px', textAlign: 'center', boxShadow: 'var(--shadow-hero)',

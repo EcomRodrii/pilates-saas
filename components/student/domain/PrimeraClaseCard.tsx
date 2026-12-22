@@ -28,12 +28,12 @@ export function PrimeraClaseCard({ estudio, genero, clasesConPlaza, soloConBono,
       data-testid="primera-clase"
       style={{ ['--gap' as string]: 'var(--s-2)', borderRadius: 'var(--radius-hero)' }}
     >
-      <p className="t-label" style={{ margin: 0 }}>Tu primera clase</p>
+      <p className="t-label" style={{ margin: 0 }}>First Move · Tu primera clase</p>
       <h2 className="t-title" style={{ margin: 0 }}>Bienvenid{trato(genero).fin} a {estudio}</h2>
       <p className="t-body t-dim" style={{ margin: 0 }} data-testid="primera-clase-cifra">
         {clasesConPlaza > 0
           ? `En los próximos 7 días hay ${clasesConPlaza} ${clasesConPlaza === 1 ? 'clase' : 'clases'} con plaza.`
-          : 'Mira el horario y elige tu primera clase.'}
+          : 'Tu ritual empieza con una clase. Encuentra la tuya en el horario.'}
       </p>
       {soloConBono && (
         <p className="t-meta" style={{ margin: 0 }}>Para reservarlas hace falta un bono o una cuota.</p>

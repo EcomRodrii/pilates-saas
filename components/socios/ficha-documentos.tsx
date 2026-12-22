@@ -288,7 +288,7 @@ export function FichaDocumentos({ socioId, onToast }: { socioId: string; onToast
         open={aBorrar !== null}
         onOpenChange={o => { if (!o) setABorrar(null); }}
         titulo={aBorrar ? `¿Borrar "${aBorrar.titulo}"?` : ''}
-        descripcion="La socia dejará de poder verlo o descargarlo en su portal."
+        descripcion="El cliente dejará de poder verlo o descargarlo en su portal."
         textoConfirmar={borrando ? 'Borrando…' : 'Borrar'}
         destructivo
         onConfirm={() => void confirmarBorrado()}

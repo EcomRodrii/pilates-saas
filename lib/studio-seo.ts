@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/nextjs';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { huellaClave } from '@/lib/publico/acceso-pagina';
 import { getThemePublicado } from '@/lib/theme-data';
+import { aparienciaAplicada } from '@/lib/theme-publicar-campos';
 import { colorMarcaDelEstudio } from '@/lib/emails/color-marca';
 import { WIDGET_WEB_NEUTRO } from '@/lib/reservar/estilo-web-tipos';
 
@@ -17,7 +18,7 @@ const COLUMNAS_ESTABLES =
 const COLUMNAS_JOVENES =
   'creditos_nombre, lema, frase_heroe, frase_manuscrita, subtitulo_heroe, titulo_acceso, imagen_bienvenida_url, '
   + 'plaza_fija_solicitar_desde_app, plaza_fija_pausa_desde_app, apertura_suave, fecha_apertura, preguntas_alta_activas, '
-  + 'control_acceso_qr, plaza_fija_aprobacion, normas_texto, app_muestra_progreso, app_pide_valoracion';
+  + 'control_acceso_qr, ondemand_activo, plaza_fija_aprobacion, normas_texto, aviso_legal, politica_devoluciones, app_muestra_progreso, app_pide_valoracion';
 
 /** La fila tal y como la lee esta función: las jóvenes pueden no venir. */
 interface FilaStudio {
@@ -34,8 +35,11 @@ interface FilaStudio {
   apertura_suave?: boolean | null; fecha_apertura?: string | null;
   preguntas_alta_activas?: boolean | null;
   control_acceso_qr?: boolean | null;
+  ondemand_activo?: boolean | null;
   plaza_fija_aprobacion?: string | null;
   normas_texto?: string | null;
+  aviso_legal?: string | null;
+  politica_devoluciones?: string | null;
   app_muestra_progreso?: boolean | null;
   app_pide_valoracion?: boolean | null;
 }
@@ -66,6 +70,9 @@ export interface StudioSeo {
   /** Lo que el estudio eligió en «Apariencia de tu app», crudo del tema publicado.
    *  Se valida al leerlo (`resolverApariencia`): aquí puede venir cualquier cosa. */
   aparienciaApp: unknown;
+  /** ¿Se pinta en la app nueva lo elegido en «Apariencia»? Solo si el estudio lo publicó con esta versión (`appAlumnaServidor`).
+   *  Ausente = sí (siembras de prueba). */
+  aparienciaAplicada?: boolean;
   /** El estilo de sus widgets dentro de su web (Fase B del constructor), crudo
    *  del tema publicado. Mismo trato que `aparienciaApp`: se valida al leerlo
    *  (`leerWidgetWeb`, lib/reservar/estilo-web-tipos.ts). `null` = nada elegido. */
@@ -119,6 +126,7 @@ export interface StudioSeo {
   /** Control de acceso con QR (migr 20260927235435): si la alumna ve su QR en la app.
    *  Solo decide si se enseña; la puerta es `/api/public/qr-acceso`. */
   controlAccesoQr: boolean;
+  ondemandActivo: boolean;
   /** Fecha de apertura si el estudio tiene la apertura suave puesta; null si no. */
   aperturaSuaveHasta: string | null;
   /** Cómo llama el estudio a su moneda de fidelización. `null` = la del producto. */
@@ -141,6 +149,8 @@ export interface StudioSeo {
   tituloAcceso: string | null;
   /** Normas del centro, una por línea (`studios.normas_texto`). `null` = no las ha escrito: la app no pinta la sección. */
   normasTexto: string | null;
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   /** «Tu progreso esta semana» en Inicio (migr 20261201232050). Sin la columna, «no sé» es «sale» (lo de antes). */
   appMuestraProgreso: boolean;
   /** La app pide valorar la última clase (migr 20261201232050). Sin la columna, «no sé» es «se pide» (lo de antes). */
@@ -191,7 +201,9 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     // `global-error` (e2e/student-error-al-cargar-estudio.spec.ts).
     if (slug === 'tentare-no-disponible') return { estudio: null, causa: 'no-disponible' };
     return { estudio: {
-      id: 'studio-test', nombre: 'Tentare', ciudad: 'Málaga', direccion: 'Calle Test 1',
+      // `tentare-soporte`: el estudio autorizado al diagnóstico de Apple Pay (`lib/student/diagnostico-wallet.ts`);
+      // se quita con esa excepción.
+      id: slug === 'tentare-soporte' ? 'studio-1' : 'studio-test', nombre: 'Tentare', ciudad: 'Málaga', direccion: 'Calle Test 1',
       // Configurable por el mismo motivo que `E2E_LOGO_URL` y
       // `E2E_PAGINA_OCULTA` de más abajo: el acento del estudio se inyecta en
       // SERVIDOR (`app/portal/[slug]/layout.tsx` → `acentoCssText`), así que
@@ -205,8 +217,10 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       // de la alumna en el SERVIDOR y `page.route` no llega hasta ahí. Sin
       // esto todas las specs corren con la apariencia por defecto y el camino
       // nuevo no lo mira nadie (e2e/reservar-tema-de-la-app.spec.ts).
+      // Un estudio que publicó su tema ANTES del corte: tiene Carbón elegido pero su app no cambia (e2e/apariencia-heredada.spec.ts).
+      aparienciaAplicada: slug !== 'tentare-heredado',
       aparienciaApp: process.env.E2E_APARIENCIA_APP ? JSON.parse(process.env.E2E_APARIENCIA_APP)
-        : slug === 'tentare-carbon' ? { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }
+        : slug === 'tentare-carbon' || slug === 'tentare-heredado' ? { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }
         : null,
       // La misma palanca por SLUG para el estilo de sus widgets en su web:
       // también se resuelve en el servidor (el layout lo pasa por el
@@ -245,6 +259,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       preguntasAltaActivas: slug === 'tentare-preguntas',
       // Encendido, como en producción (de serie).
       controlAccesoQr: true,
+      ondemandActivo: false,
       aperturaSuaveHasta: null,
       creditosNombre: process.env.E2E_CREDITOS_NOMBRE ?? null,
       // ⚠️ Puestos POR DEFECTO, al revés que el logo. Se deciden en el SERVIDOR
@@ -361,6 +376,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     direccion: data.direccion ?? '',
     colorPrimario: colorMarcaDelEstudio(temaPublicado.primary, null, data.color_primario) ?? '#1A1A1A',
     aparienciaApp: temaPublicado.appAlumna ?? null,
+    aparienciaAplicada: aparienciaAplicada(temaPublicado),
     widgetWeb: temaPublicado.widgetWeb ?? null,
     logoUrl: data.logo_url ?? null,
     faviconUrl: temaPublicado.faviconUrl ?? null,
@@ -388,6 +404,8 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     // Sin la columna todavía, «no sé» es «no se enseña»: la app no pinta un QR
     // que el servidor todavía no sabe emitir.
     controlAccesoQr: (data.control_acceso_qr as boolean | null) === true,
+    // Solo decide si la app enseña la pestaña «On Demand»; los vídeos los reparte `/api/public/ondemand`.
+    ondemandActivo: (data.ondemand_activo as boolean | null) === true,
     // Apertura suave (Opening OS): la fecha solo viaja si el interruptor está
     // puesto, para etiquetar sus clases. Quién reserva lo decide el servidor.
     aperturaSuaveHasta: data.apertura_suave === true ? ((data.fecha_apertura as string | null) ?? null) : null,
@@ -398,6 +416,8 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     subtituloHeroe: (data.subtitulo_heroe as string | null) ?? null,
     tituloAcceso: (data.titulo_acceso as string | null) ?? null,
     normasTexto: (data.normas_texto as string | null) ?? null,
+    avisoLegal: (data.aviso_legal as string | null) ?? null,
+    politicaDevoluciones: (data.politica_devoluciones as string | null) ?? null,
     appMuestraProgreso: data.app_muestra_progreso !== false,
     appPideValoracion: data.app_pide_valoracion !== false,
     imagenBienvenidaUrl: (data.imagen_bienvenida_url as string | null) ?? null,

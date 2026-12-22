@@ -406,7 +406,7 @@ export function estudiosAMirar(pago: readonly EntradaEstudioDePago[], gratis: re
     if (e.fase !== 'CERCA' && e.fase !== 'MARGEN' && e.fase !== 'CERRADO') continue;
     const grupo = e.estudiosDelGrupo > 1 ? ` · sumando sus ${e.estudiosDelGrupo} estudios` : '';
     const uso = e.uso
-      ? `${e.uso.reservas30Dias} de ${LIMITE_RESERVAS_MES} reservas · ${e.uso.alumnasActivas} alumnas${grupo}`
+      ? `${e.uso.reservas30Dias} de ${LIMITE_RESERVAS_MES} reservas · ${e.uso.alumnasActivas} clientes${grupo}`
       : 'Sin medir todavía';
     filas.push({
       id: g.id, nombre: g.nombre, plan: 'Founding Studio gratis', uso,

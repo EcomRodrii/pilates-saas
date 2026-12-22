@@ -17,21 +17,21 @@ test('una sola marca, la más importante: sin cubrir gana a floja y a la lista d
   const m = marcaDeClase(clase({ estado: 'SIN_INSTRUCTORA', floja: true, enEspera: 2, ausencia: { tipo: 'VACACIONES' } }), AHORA);
   assert.equal(m.aviso?.tipo, 'sin-cubrir');
   assert.equal(m.aviso?.texto, 'Sin cubrir');
-  assert.equal(m.aviso?.detalle, 'Sin instructora · de vacaciones');
+  assert.equal(m.aviso?.detalle, 'Sin instructor · de vacaciones');
   assert.equal(m.extra, null);
 });
 
-test('sin instructora dice en qué punto está la sustitución', () => {
+test('sin instructor dice en qué punto está la sustitución', () => {
   assert.equal(marcaDeClase(clase({ estado: 'SIN_INSTRUCTORA', sustitucionEstado: 'contactando' }), AHORA).aviso?.texto, 'Buscando sustituta');
   assert.equal(marcaDeClase(clase({ estado: 'SIN_INSTRUCTORA', sustitucionEstado: 'pendiente_aprobacion' }), AHORA).aviso?.texto, 'Espera tu visto bueno');
   assert.equal(marcaDeClase(clase({ estado: 'SIN_INSTRUCTORA', sustitucionEstado: 'agotada' }), AHORA).aviso?.texto, 'Nadie ha aceptado');
   assert.equal(
     marcaDeClase(clase({ estado: 'SIN_INSTRUCTORA', instructoraInactiva: true }), AHORA).aviso?.detalle,
-    'Sin instructora · ya no está en el equipo',
+    'Sin instructor · ya no está en el equipo',
   );
 });
 
-test('una clase que ya pasó sin instructora no pide nada', () => {
+test('una clase que ya pasó sin instructor no pide nada', () => {
   const pasada = clase({ estado: 'SIN_INSTRUCTORA', inicio: '2026-10-01T06:00:00.000Z', fin: '2026-10-01T06:50:00.000Z', asistidas: 4 });
   assert.equal(marcaDeClase(pasada, AHORA).aviso?.texto, '4 vinieron');
 });
@@ -53,6 +53,12 @@ test('terminada: cuántas vinieron, o que no vino nadie', () => {
   assert.equal(marcaDeClase(clase({ ...base, asistidas: 5 }), AHORA).aviso?.texto, '5 vinieron');
   assert.equal(marcaDeClase(clase({ ...base, asistidas: 1 }), AHORA).aviso?.texto, '1 vino');
   assert.equal(marcaDeClase(clase({ ...base, asistidas: 0, noVinieron: 2 }), AHORA).aviso?.texto, 'No vino nadie');
+  // Asistencia segura: si nadie pasó lista y la cerró el sistema, no se sabe quién vino.
+  const sinLista = marcaDeClase(clase({ ...base, asistidas: 0, noVinieron: 0, sinComprobar: 3 }), AHORA).aviso;
+  assert.equal(sinLista?.texto, 'Sin comprobar: nadie pasó lista');
+  assert.equal(sinLista?.corto, 'Sin comprobar');
+  assert.equal(marcaDeClase(clase({ ...base, asistidas: 0, noVinieron: 1, sinComprobar: 3 }), AHORA).aviso?.texto, 'Sin comprobar: lista sin terminar');
+  assert.equal(marcaDeClase(clase({ ...base, asistidas: 2, sinComprobar: 3 }), AHORA).aviso?.texto, '2 vinieron');
   assert.deepEqual(marcaDeClase(clase({ ...base, confirmadas: 0 }), AHORA), { aviso: null, extra: null });
 });
 

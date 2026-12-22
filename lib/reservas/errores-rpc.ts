@@ -28,7 +28,7 @@ export const MENSAJE_RESERVA_RPC: Record<string, string> = {
   LIMITE_SEMANAL_ACTIVIDAD: 'Ha alcanzado el máximo semanal de esa actividad. Puede que aún le queden clases de otra.',
   // Máximo de clases al mes de la cuota mensual (migr 20261204231502): ninguna recuperación lo paga.
   LIMITE_MENSUAL: 'Ha alcanzado el máximo de clases por mes de su cuota.',
-  MAX_POR_DIA: 'La alumna ya ha alcanzado el máximo de clases por día de este estudio.',
+  MAX_POR_DIA: 'El cliente ya ha alcanzado el máximo de clases por día de este estudio.',
   NECESITA_AUTORIZACION: 'Esta clase es solo para clientes autorizados. Autorízala en su ficha y vuelve a apuntarla.',
   RESERVA_BLOQUEADA_IMPAGO: 'Tiene un recibo sin cobrar. Márcalo como cobrado desde Cobros y vuelve a apuntarla.',
   // RES-4: Verificación de entitlement ahora atómica dentro del lock.
@@ -41,6 +41,7 @@ export const MENSAJE_RESERVA_RPC: Record<string, string> = {
   SPOT_NO_DISPONIBLE: 'Ese sitio no está disponible.',
   SPOT_NO_PERTENECE_A_LA_SALA: 'Ese sitio no es de esta sala.',
   SESION_NO_ENCONTRADA: 'Esa clase ya no existe. Recarga el calendario.',
+  SESION_CANCELADA: 'Esa clase se ha cancelado. Recarga el calendario.',
   // Los tres de abajo son fallos de programa o de sesión, no del mostrador: no
   // se le cuenta el detalle interno, pero tampoco se le enseña el código.
   NO_AUTORIZADO: 'No tienes permiso para apuntar a nadie en esta clase.',

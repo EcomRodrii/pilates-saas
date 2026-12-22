@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nombreDeApple, nombreGuardado } from './nombre-apple.ts';
+import { nombreDeApple, nombreGuardado , nombreDeCuenta } from './nombre-apple.ts';
 
 test('nombreDeApple junta pila y apellidos', () => {
   assert.equal(nombreDeApple({ pila: 'Marcos', apellidos: 'Roca Rodríguez' }), 'Marcos Roca Rodríguez');
@@ -26,4 +26,12 @@ test('nombreGuardado solo acepta un texto con contenido', () => {
   assert.equal(nombreGuardado('   '), null);
   assert.equal(nombreGuardado(undefined), null);
   assert.equal(nombreGuardado(42), null);
+});
+
+test('el nombre de la cuenta: el suyo antes que el de Google, y nada inventado', () => {
+  assert.equal(nombreDeCuenta({ nombre: ' Ada Ficticia ', full_name: 'Otro Nombre' }), 'Ada Ficticia');
+  assert.equal(nombreDeCuenta({ full_name: 'Bea Prueba' }), 'Bea Prueba');
+  assert.equal(nombreDeCuenta({ name: 'Cleo' }), 'Cleo');
+  assert.equal(nombreDeCuenta({ nombre: '  ' }), null);
+  assert.equal(nombreDeCuenta(undefined), null);
 });

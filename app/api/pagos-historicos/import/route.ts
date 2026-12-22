@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
     const socioId = socioPorEmail.get((f.email ?? '').toLowerCase().trim());
     if (!socioId) {
       sinSocia++;
-      errores.push({ fila: i + 1, motivo: `No hay ninguna socia con el email ${f.email}` });
+      errores.push({ fila: i + 1, motivo: `No hay ningún cliente con el email ${f.email}` });
       return;
     }
     // Revalidación en servidor. Era el único de los ocho que se fiaba del
@@ -153,7 +153,7 @@ export async function POST(req: NextRequest) {
       }
       return errorInterno('pagos-historicos:import', error,
         `Se han importado ${importadas} pagos y el proceso se ha detenido ahí. `
-        + 'Comprueba que las socias del archivo existan ya en tu cuenta, y vuelve a subirlo: '
+        + 'Comprueba que los clientes del archivo existan ya en tu cuenta, y vuelve a subirlo: '
         + 'los que ya están importados se detectan y no se duplican.',
         500, { importadas, duplicadas });
     }

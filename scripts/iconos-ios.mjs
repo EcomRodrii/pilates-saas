@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pngRgb } from './lib/png-rgb.mjs';
+import { encuadre } from '../components/marca/dibujo.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KIT = process.argv[2] ?? path.join(REPO, 'docs/marca');
@@ -30,7 +31,7 @@ const ASSETS = path.join(REPO, 'ios/App/App/Assets.xcassets');
 const LADO_ICONO = 1024;
 const LADO_SPLASH = 2732;
 const ANCHO_ISOTIPO_SPLASH = 400;
-const CAJA_ISOTIPO = '7 11 106 98'; // la de regenerar-marca.mjs y logo-tentare.tsx
+const CAJA_ISOTIPO = encuadre('isotipo').join(' ');
 
 const leer = (rel) => fs.readFileSync(path.join(KIT, rel), 'utf8');
 
@@ -86,11 +87,10 @@ function escribe(rel, png) {
   hechos.push(`${rel.padEnd(42)} ${(png.length / 1024).toFixed(0)} KB`);
 }
 
-// Icono: la placa de color del kit, a sangre (sin `rx`).
-const icono = encuadra(leer('icono-app/tentare-icono-color.svg'), '0 0 120 120')
-  .replace(/(<rect\b[^>]*?)\s+rx="[^"]*"/, '$1');
+// Icono: la placa blanca del kit, a sangre (sin `rx`).
+const icono = leer('icono-app/tentare-icono-claro.svg').replace(/(<rect\b[^>]*?)\s+rx="[^"]*"/, '$1');
 escribe('AppIcon.appiconset/AppIcon-1024.png', pngRgb(
-  await pinta({ svg: icono, lado: LADO_ICONO, fondo: '#4C9CB0', caja: { x: 0, y: 0, ancho: LADO_ICONO, alto: LADO_ICONO } }),
+  await pinta({ svg: icono, lado: LADO_ICONO, fondo: '#FFFFFF', caja: { x: 0, y: 0, ancho: LADO_ICONO, alto: LADO_ICONO } }),
   LADO_ICONO, LADO_ICONO,
 ));
 
@@ -104,8 +104,8 @@ const centro = {
   alto: altoIsotipo,
 };
 for (const [fichero, origen, fondo] of [
-  ['Splash.imageset/splash.png', 'isotipo/tentare-isotipo-degradado.svg', '#F8FAFC'],
-  ['Splash.imageset/splash-oscuro.png', 'isotipo/tentare-isotipo-negativo.svg', '#111827'],
+  ['Splash.imageset/splash.png', 'isotipo/tentare-isotipo-degradado.svg', '#FFFFFF'],
+  ['Splash.imageset/splash-oscuro.png', 'isotipo/tentare-isotipo-negativo.svg', '#0F0F23'],
 ]) {
   escribe(fichero, pngRgb(
     await pinta({ svg: encuadra(leer(origen), CAJA_ISOTIPO), lado: LADO_SPLASH, fondo, caja: centro }),

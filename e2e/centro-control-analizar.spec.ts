@@ -35,6 +35,8 @@ interface Escenario {
   sondeo: boolean[];
   /** Respuesta de POST /analizar. */
   analizar?: { status: number; body: unknown };
+  /** Aún no hay análisis de hoy. */
+  sinAnalizar?: boolean;
 }
 
 async function centro(page: Page, e: Escenario) {
@@ -46,7 +48,7 @@ async function centro(page: Page, e: Escenario) {
     cuenta.cargas++;
     return json(r, {
       resumen: { saludo: 'Buenas tardes', mientrasDormias: [], nDecisiones: 0, tiempoEstimadoMin: 0, impactoTotal: null, generadoEn: new Date().toISOString() },
-      veredicto: { tipo: 'SILENCIO', recomendacion: null, fraseConfianza: null, semanaTranquila: false },
+      veredicto: { tipo: e.sinAnalizar ? 'SIN_ANALIZAR' : 'SILENCIO', recomendacion: null, fraseConfianza: null, semanaTranquila: false },
       seguimiento: [], prioridades: [], masSituaciones: [], porEspecialista: [], actividad: [],
       nAutonomasHoy: 0, nAutonomasFallidasHoy: 0, analisisEnCurso: enCurso,
     });
@@ -76,7 +78,7 @@ const boton = (page: Page, nombre: string) => page.getByRole('button', { name: n
 
 test('con un análisis en marcha al entrar, sin pulsar nada: pregunta, y al terminar recarga', async ({ page }) => {
   const cuenta = await centro(page, { enCursoAlCargar: [true, false], sondeo: [true, false] });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   await expect(boton(page, 'Analizando…')).toBeDisabled({ timeout: 30_000 });
   expect(cuenta.analizar).toBe(0);
@@ -91,7 +93,7 @@ test('con un análisis en marcha al entrar, sin pulsar nada: pregunta, y al term
 
 test('si se agota el tope sin terminar, dice que está tardando (y no que ha terminado)', async ({ page }) => {
   const cuenta = await centro(page, { enCursoAlCargar: [true], sondeo: [true] });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   await expect(boton(page, 'Analizando…')).toBeVisible({ timeout: 30_000 });
   const cargas = cuenta.cargas;
@@ -104,7 +106,7 @@ test('si se agota el tope sin terminar, dice que está tardando (y no que ha ter
 
 test('«Analizar ahora»: el botón dice «Analizando…» mientras dura, y al terminar recarga', async ({ page }) => {
   const cuenta = await centro(page, { enCursoAlCargar: [false], sondeo: [true, false] });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   await boton(page, 'Analizar ahora').click({ timeout: 30_000 });
   await expect(boton(page, 'Analizando…')).toBeDisabled();
@@ -115,12 +117,27 @@ test('«Analizar ahora»: el botón dice «Analizando…» mientras dura, y al t
   await expect(boton(page, 'Analizar ahora')).toBeEnabled();
 });
 
+test('en el Resumen, el texto que manda pulsar «Analizar ahora» tiene el botón al lado, y funciona', async ({ page }) => {
+  const cuenta = await centro(page, { enCursoAlCargar: [false], sondeo: [true, false], sinAnalizar: true });
+  await ir(page, 'rendimiento');
+
+  await expect(page.getByText(/pulsa «Analizar ahora»/)).toBeVisible({ timeout: 30_000 });
+  await boton(page, 'Analizar ahora').click();
+  await expect(boton(page, 'Analizando…')).toBeDisabled();
+  expect(cuenta.analizar).toBe(1);
+
+  // En Oportunidades ya está en la cabecera: uno, no dos.
+  await page.getByRole('tab', { name: /^Oportunidades/ }).click();
+  await expect(page.getByText(/pulsa «Analizar ahora»/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Analiza(r ahora|ndo…)$/ })).toHaveCount(1);
+});
+
 test('429 sin ninguno en marcha: «acabo de analizar», y no se queda preguntando', async ({ page }) => {
   const cuenta = await centro(page, {
     enCursoAlCargar: [false], sondeo: [false],
     analizar: { status: 429, body: { error: ACABO, enCurso: false } },
   });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   await boton(page, 'Analizar ahora').click({ timeout: 30_000 });
   await expect(page.getByText(ACABO)).toBeVisible();
@@ -138,7 +155,7 @@ test('429 con uno en marcha: «ya hay uno en marcha», y se sigue ese', async ({
     enCursoAlCargar: [false], sondeo: [true, true, false],
     analizar: { status: 429, body: { error: YA_EN_MARCHA, enCurso: true } },
   });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   await boton(page, 'Analizar ahora').click({ timeout: 30_000 });
   await expect(page.getByText(YA_EN_MARCHA)).toBeVisible();
@@ -155,7 +172,7 @@ test('si el análisis no se puede poner en marcha (502), lo dice y no pregunta p
     enCursoAlCargar: [false], sondeo: [true],
     analizar: { status: 502, body: { error: NO_SE_PUDO } },
   });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   await boton(page, 'Analizar ahora').click({ timeout: 30_000 });
   await expect(page.getByText(NO_SE_PUDO)).toBeVisible();

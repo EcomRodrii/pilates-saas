@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Tentare se lleva una comisión de lo que cobro?',
-    a: 'No. El dinero va de tu alumna a tu cuenta de Stripe directamente; Tentare no se interpone ni añade comisión propia. Lo único que pagas aparte es la comisión de Stripe, que es suya y la ves en su panel.',
+    a: 'No. El dinero va de tu cliente a tu cuenta de Stripe directamente; Tentare no se interpone ni añade comisión propia. Lo único que pagas aparte es la comisión de Stripe, que es suya y la ves en su panel.',
   },
   {
     q: '¿Necesito una cuenta de Stripe?',
@@ -30,12 +30,12 @@ const FAQ = [
     a: 'Sí, total o parcial. La devolución se pide desde el panel y se confirma cuando el proveedor la ejecuta de verdad, no cuando se pulsa el botón: el recibo no cambia de estado hasta que hay confirmación.',
   },
   {
-    q: '¿Qué pasa si una alumna cambia de tarjeta?',
-    a: 'Sus datos de tarjeta los guarda Stripe, no Tentare, y ella los actualiza desde su portal. Además, si su tarjeta caduca antes del próximo cobro, el Centro de Control te lo avisa a ti, para que se lo pidas.',
+    q: '¿Qué pasa si un cliente cambia de tarjeta?',
+    a: 'Sus datos de tarjeta los guarda Stripe, no Tentare, y ella los actualiza desde su portal. Además, si su tarjeta caduca antes del próximo cobro, Rendimiento te lo avisa a ti, para que se lo pidas.',
   },
   {
     q: '¿Y si alguien paga en efectivo o por Bizum?',
-    a: 'El efectivo se registra como cobro de mostrador, para que el histórico refleje todo lo que entra y no solo lo que pasa por pasarela; su factura no sale sola, la generas desde el recibo si la clienta la pide. Bizum pasa por Stripe y vale para bonos y pagos sueltos: las cuotas mensuales se cobran solo con tarjeta o domiciliación.',
+    a: 'El efectivo se registra como cobro de mostrador, para que el histórico refleje todo lo que entra y no solo lo que pasa por pasarela; su factura no sale sola, la generas desde el recibo si el cliente la pide. Bizum pasa por Stripe y vale para bonos y pagos sueltos: las cuotas mensuales se cobran solo con tarjeta o domiciliación.',
   },
 ];
 
@@ -62,9 +62,9 @@ export default function CobrosPage() {
 
       <Seccion id="reintentos" titulo="Qué pasa exactamente cuando falla un cobro">
         <p>
-          Un pago fallido no significa que la socia no quiera pagar. Significa, casi siempre, que la tarjeta caducó, que el
+          Un pago fallido no significa que el cliente no quiera pagar. Significa, casi siempre, que la tarjeta caducó, que el
           banco bloqueó un cargo recurrente o que no había saldo ese día. Tratar los tres casos como un impago es la forma
-          más rápida de perder una clienta que iba a seguir.
+          más rápida de perder un cliente que iba a seguir.
         </p>
         <CadenciaDeReintentos />
         <p>
@@ -74,7 +74,7 @@ export default function CobrosPage() {
         <p>
           Hay un detalle que evita un fallo silencioso: si un recibo se crea con un vencimiento ya pasado —por ejemplo al
           renovar una suscripción caducada—, la cadencia se ancla a hoy y no al vencimiento antiguo. Sin eso, los tres
-          intentos se dispararían casi seguidos en un día y la socia recibiría el «primer aviso» y el «impago definitivo»
+          intentos se dispararían casi seguidos en un día y el cliente recibiría el «primer aviso» y el «impago definitivo»
           casi a la vez.
         </p>
       </Seccion>
@@ -82,12 +82,12 @@ export default function CobrosPage() {
       <Seccion id="antes" titulo="Adelantarse al fallo: la tarjeta que va a caducar">
         <p>
           Reintentar bien está bien. Que no haga falta reintentar está mejor. El sistema guarda la fecha de caducidad de la
-          tarjeta de cada socia y la revisa por goteo, aprovechando el mismo proceso que ya repasa los cobros pendientes.
+          tarjeta de cada cliente y la revisa por goteo, aprovechando el mismo proceso que ya repasa los cobros pendientes.
         </p>
         <Rejilla
           items={[
             { titulo: 'Se detecta antes', body: 'Una tarjeta que caduca en septiembre vale hasta el último día de septiembre — ni un día menos, ni un mes de más.' },
-            { titulo: 'Te avisa a ti', body: 'El Centro de Control te lo cuenta antes del cobro, para que le pidas a la socia que la actualice desde su portal.' },
+            { titulo: 'Te avisa a ti', body: 'Rendimiento te lo cuenta antes del cobro, para que le pidas al cliente que la actualice desde su portal.' },
           ]}
         />
       </Seccion>
@@ -105,9 +105,17 @@ export default function CobrosPage() {
         </p>
         <Limite titulo="La remesa es un fichero, no una pasarela">
           Generarla no cobra el dinero: lo presenta tu banco, con tus plazos y tus devoluciones. Necesitas tu identificador
-          de acreedor SEPA y los mandatos firmados de tus socias. Tentare produce el fichero y guarda los mandatos; el
+          de acreedor SEPA y los mandatos firmados de tus clientes. Tentare produce el fichero y guarda los mandatos; el
           circuito bancario sigue siendo tuyo.
         </Limite>
+      </Seccion>
+
+      <Seccion id="mes-a-mes" titulo="Mes a mes: quién ha pagado y quién no">
+        <p>
+          En Cobros, la vista <strong>«Mes a mes»</strong> enseña quién tiene pagada la cuota de cada mes y quién la tiene
+          pendiente, también cuando cobras en efectivo, por Bizum o por transferencia.{' '}
+          <Link href="/ayuda/pagos/la-pantalla-de-cobros">La pantalla de cobros, explicada</Link>.
+        </p>
       </Seccion>
 
       <Seccion id="casos" titulo="Tres situaciones que se resuelven solas">
@@ -117,10 +125,10 @@ export default function CobrosPage() {
             <Link href="/funcionalidades/facturacion">factura sellada</Link>. Nadie manda un recordatorio.
           </CasoDeUso>
           <CasoDeUso hora="Día 1" titulo="Una tarjeta rechaza el cargo">
-            La socia recibe un aviso amable con el enlace para actualizarla. Dos días después se reintenta.
+            El cliente recibe un aviso amable con el enlace para actualizarla. Dos días después se reintenta.
           </CasoDeUso>
           <CasoDeUso hora="Día 3" titulo="El segundo intento entra">
-            Cobrado. La socia no ha vuelto a saber nada y tú no has tocado nada. Es el caso más común, y es el que justifica
+            Cobrado. El cliente no ha vuelto a saber nada y tú no has tocado nada. Es el caso más común, y es el que justifica
             no avisar en cada intento.
           </CasoDeUso>
         </div>

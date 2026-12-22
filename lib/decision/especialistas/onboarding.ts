@@ -118,7 +118,7 @@ function reglaO2(socio: SnapshotEstudio['socios'][number], idx: IndicesSenal, no
 
 export const onboarding: Especialista = {
   id: 'ONBOARDING',
-  pregunta: '¿Está encaminada una socia nueva en sus primeros 30 días?',
+  pregunta: '¿Está encaminada un cliente nuevo en sus primeros 30 días?',
   detectar(s: SnapshotEstudio, _m: MemoriaEstudio, now: Date): Candidata[] {
     const idx = construirIndices(s);
     const estados = estadosDelSnapshot(s, now);

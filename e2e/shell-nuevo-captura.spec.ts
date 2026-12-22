@@ -63,7 +63,7 @@ test('a sangre — 1440 oscuro', async ({ page }) => {
   await page.screenshot({ path: 'test-results/shell-sangre-1440-oscuro.png' });
 });
 
-test('a sangre — clientas y configuración', async ({ page }) => {
+test('a sangre — clientes y configuración', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const ruta of ['clientas', 'configuracion']) {
@@ -220,7 +220,7 @@ test('a sangre — tablet (768): el mismo menú a sangre que en escritorio (Shop
   await page.screenshot({ path: 'test-results/shell-sangre-tablet-768.png' });
 });
 
-test('a sangre — tablet (1024): clientas sin desbordes', async ({ page }) => {
+test('a sangre — tablet (1024): clientes sin desbordes', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 1024, height: 768 });
   await ir(page, 'clientas');
@@ -273,6 +273,7 @@ test('a sangre — el compositor de Inicio abre la columna con la pregunta envia
   await ir(page, 'dashboard?vista=resumen');
   await listo(page);
   const compositor = page.locator('[data-compositor-inicio]');
+  await page.getByText('Más detalle del estudio', { exact: true }).click();
   await expect(compositor).toBeVisible({ timeout: 120_000 });
   await page.screenshot({ path: 'test-results/shell-sangre-compositor-inicio.png' });
   await compositor.getByLabel('Pregúntale a Tentare').fill('¿Cuántos clientes activos tengo?');
@@ -285,7 +286,7 @@ test('a sangre — el compositor de Inicio abre la columna con la pregunta envia
 });
 
 // Barrido de módulos con el marco a sangre: ninguna pantalla rompe y se deja una captura de cada una.
-for (const ruta of ['calendario', 'cobros', 'equipo', 'productos', 'informes', 'citas', 'mensajeria', 'centro-de-control', 'automatizaciones', 'cierre']) {
+for (const ruta of ['calendario', 'cobros', 'equipo', 'productos', 'informes', 'citas', 'mensajeria', 'rendimiento', 'rendimiento?tab=oportunidades', 'rendimiento?tab=autopilot', 'cierre']) {
   test(`a sangre — módulo ${ruta}`, async ({ page }) => {
     const errores: string[] = [];
     page.on('pageerror', (e) => errores.push(e.message));
@@ -295,7 +296,7 @@ for (const ruta of ['calendario', 'cobros', 'equipo', 'productos', 'informes', '
     await listo(page);
     await expect(page.getByText('Algo ha ido mal')).toHaveCount(0);
     expect(errores, errores.join('\n')).toEqual([]);
-    await page.screenshot({ path: `test-results/shell-modulo-${ruta}.png` });
+    await page.screenshot({ path: `test-results/shell-modulo-${ruta.replace(/\W+/g, '-')}.png` });
   });
 }
 
@@ -332,7 +333,7 @@ for (const ancho of [768, 900, 1024, 1180]) {
   });
 }
 
-test('a sangre — el menú despliega las vistas de un módulo en línea (Paquetes) y navega entre ellas', async ({ page }) => {
+test('a sangre — el menú despliega las vistas de un módulo en línea (Membresías) y navega entre ellas', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await ir(page, 'productos');
@@ -340,13 +341,13 @@ test('a sangre — el menú despliega las vistas de un módulo en línea (Paquet
   const acordeon = page.locator('[data-acordeon="/productos"]');
   await expect(acordeon).toBeVisible({ timeout: 120_000 });
   const lista = acordeon.locator('[data-sublista]');
-  await expect(lista, 'al entrar en Paquetes se abre solo').toHaveAttribute('data-abierta', '');
+  await expect(lista, 'al entrar en Membresías se abre solo').toHaveAttribute('data-abierta', '');
   // La vista de serie es la propia fila del módulo (como en Shopify): no se repite debajo.
-  await expect(lista.getByRole('link', { name: 'Tarifas' })).toHaveCount(0);
-  await expect(acordeon.getByRole('link', { name: 'Paquetes', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(lista.getByRole('link', { name: 'Catálogo' })).toHaveCount(0);
+  await expect(acordeon.getByRole('link', { name: 'Membresías', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: 'test-results/shell-menu-desplegado.png' });
   // Sin flechita: no hay botón que la cierre; solo está abierto el módulo en el que estás.
-  await expect(acordeon.getByRole('button', { name: /Cerrar Paquetes|Abrir Paquetes/ })).toHaveCount(0);
+  await expect(acordeon.getByRole('button', { name: /Cerrar Membresías|Abrir Membresías/ })).toHaveCount(0);
   // Pulsar otra vista: la URL la sigue y el menú marca la nueva sin recargar la página.
   const regalo = lista.getByRole('link', { name: 'Tarjeta regalo' });
   if (await regalo.count()) {
@@ -471,9 +472,9 @@ for (const encendido of [true, false]) {
     await preparar(page, true);
     await page.route('**/rest/v1/studios**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...STUDIO_ROW, avisar_alumnas: encendido }) }));
     await page.setViewportSize({ width: 1440, height: 900 });
-    await ir(page, 'configuracion?tab=reservas');
+    await ir(page, 'configuracion?tab=comunicacion');
     await listo(page);
-    const interruptor = page.locator('[data-config-raiz] button[role="switch"]').first();
+    const interruptor = page.locator('#ajuste-avisar-alumnas button[role="switch"]');
     await expect(interruptor).toHaveAttribute('aria-checked', String(encendido), { timeout: 120_000 });
     await interruptor.scrollIntoViewIfNeeded();
     // La transición de la bola dura 200 ms: se mide cuando ya ha llegado.
@@ -563,10 +564,17 @@ test('a sangre — móvil como app: barra flotante y menú a pantalla completa c
   expect((pildora?.y ?? 0) + (pildora?.height ?? 0), 'y flota sobre el borde de abajo').toBeLessThan(874 - 16);
   await expect(page.locator('[data-movil-cabecera]')).toBeVisible();
   await page.screenshot({ path: 'test-results/shell-movil-app-inicio.png' });
+  await expect(barra.getByRole('link', { name: 'Escanear QR' }), 'el escáner, donde estaba la lupa').toHaveAttribute('href', '/calendario/pase');
   await barra.getByRole('button', { name: 'Abrir el menú' }).click();
   await expect(page.locator('[data-movil-lista]')).toBeVisible();
-  await page.getByRole('button', { name: /^Paquetes/ }).click();
-  await expect(page.getByRole('link', { name: 'Tarjeta regalo' }).or(page.getByRole('link', { name: 'Tarifas' })).first()).toBeVisible();
+  // Buscar no se pierde: pasa a ser la primera fila del menú.
+  await page.locator('[data-movil-lista]').getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Buscar' })).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Buscar' })).toHaveCount(0);
+  await barra.getByRole('button', { name: 'Abrir el menú' }).click();
+  await page.getByRole('button', { name: /^Membresías/ }).click();
+  await expect(page.getByRole('link', { name: 'Tarjeta regalo' }).or(page.getByRole('link', { name: 'Catálogo' })).first()).toBeVisible();
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/shell-movil-app-menu.png' });
 });
@@ -582,7 +590,7 @@ test('a sangre — móvil como app: pantallas de lista y configuración', async 
   }
 });
 
-test('a sangre — móvil como app: calendario y clientas', async ({ page }) => {
+test('a sangre — móvil como app: calendario y clientes', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 402, height: 874 });
   for (const ruta of ['calendario', 'clientas']) {

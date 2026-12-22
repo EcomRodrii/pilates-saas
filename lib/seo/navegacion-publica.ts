@@ -80,23 +80,28 @@ export const MENU_PRODUCTO: GrupoMenu[] = [
     enlaces: [
       { href: '/funcionalidades/bonos-y-membresias', label: 'Bonos y cuotas' },
       { href: '/funcionalidades/cobros-recurrentes', label: 'Cobros automáticos' },
+      { href: '/funcionalidades/tpv-y-caja', label: 'TPV y caja' },
       { href: '/funcionalidades/facturacion', label: 'Facturación' },
+      { href: '/funcionalidades/cierre-de-ano', label: 'Cierre de año' },
     ],
   },
   {
-    titulo: 'Alumnas y app',
+    titulo: 'Clientes y app',
     enlaces: [
       { href: '/funcionalidades/app-para-alumnas', label: 'App con tu marca' },
-      { href: '/funcionalidades/ficha-de-clienta', label: 'Ficha de alumna' },
+      { href: '/funcionalidades/ficha-de-clienta', label: 'Ficha de cliente' },
       { href: '/funcionalidades/control-de-asistencia', label: 'Control de asistencia' },
+      { href: '/funcionalidades/clase-de-prueba', label: 'Clase de prueba' },
+      { href: '/funcionalidades/citas', label: 'Citas' },
       { href: '/funcionalidades/automatizaciones-y-avisos', label: 'Automatizaciones y avisos' },
     ],
   },
   {
     titulo: 'Equipo y sustituciones',
     enlaces: [
-      { href: '/funcionalidades/gestion-de-instructoras', label: 'Gestión de instructoras' },
+      { href: '/funcionalidades/gestion-de-instructoras', label: 'Gestión de instructores' },
       { href: '/funcionalidades/sustituciones', label: 'Sustituciones' },
+      { href: '/funcionalidades/control-horario', label: 'Control horario' },
     ],
   },
   {
@@ -146,7 +151,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/funcionalidades/bonos-y-membresias', label: 'Bonos y cuotas' },
       { href: '/funcionalidades/cobros-recurrentes', label: 'Cobros automáticos' },
       { href: '/funcionalidades/app-para-alumnas', label: 'App con tu marca' },
-      { href: '/funcionalidades/gestion-de-instructoras', label: 'Instructoras' },
+      { href: '/funcionalidades/gestion-de-instructoras', label: 'Instructores' },
       { href: '/funcionalidades/sustituciones', label: 'Sustituciones' },
       { href: '/funcionalidades/informes-y-rentabilidad', label: 'Informes' },
       { href: '/funcionalidades', label: 'Todas las funcionalidades' },
@@ -163,6 +168,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/funcionalidades/multi-centro', label: 'Varias sedes' },
       { href: '/soluciones/cambiar-de-software', label: 'Cambiar de software' },
       { href: '/soluciones', label: 'Todas las soluciones' },
+      { href: '/estudios', label: 'Estudios donde reservar' },
     ],
   },
   {
@@ -192,6 +198,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
   {
     titulo: 'Empresa',
     enlaces: [
+      { href: '/desarrolladores', label: 'API y desarrolladores' },
       { href: '/sobre-tentare', label: 'Sobre Tentare' },
       { href: '/blog', label: 'Blog del fundador' },
       { href: '/seguridad', label: 'Seguridad y datos' },

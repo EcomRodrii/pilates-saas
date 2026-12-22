@@ -57,6 +57,10 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
       if (sinRenovar > 0) {
         avisos.error(`${sinRenovar} ${sinRenovar === 1 ? 'cobro registrado' : 'cobros registrados'}, pero sin poder renovar el plan: renuévalo a mano desde la ficha del cliente.`);
       }
+      const renovandose = desenlaces.filter(d => d.resultado === 'aplicada' && d.renovacionPendiente).length;
+      if (renovandose > 0) {
+        avisos.ok(`${renovandose} ${renovandose === 1 ? 'renovación se completará sola' : 'renovaciones se completarán solas'}: no hace falta renovar a mano.`);
+      }
       const anuladas = desenlaces.filter(d => d.resultado === 'penalizacion_anulada').length;
       setResultado({ guardados, yaEstaban, fallidos, sinConfirmar, anuladas });
     } catch {

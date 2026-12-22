@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   // La persona debe existir y ser de ESTE estudio (autoridad: la sesión, nunca el cuerpo).
   const { data: ficha, error: errLeer } = await admin
     .from('instructores')
-    .select('id, rol, activo, auth_user_id, foto_url')
+    .select('id, nombre, rol, activo, auth_user_id, foto_url')
     .eq('id', instructorId)
     .eq('studio_id', sesion.studioId)
     .maybeSingle();

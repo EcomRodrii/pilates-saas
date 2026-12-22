@@ -132,6 +132,8 @@ export function clasificarReservaPerdida(
     clave: string; via: ViaCobro; cuota: { estado: string } | null; ahora: Date;
     /** El pago online que se leyó (y se cerró) justo antes de reservar; ver `CondicionesReserva.checkoutLeido`. */
     checkoutLeido?: string | null;
+    /** Ver `CondicionesReserva.rechazarSinReintentos`. */
+    rechazarSinReintentos?: boolean;
   },
 ): ReservaPerdida {
   if (!fila) return { tipo: 'NO_ENCONTRADO' };
@@ -139,7 +141,7 @@ export function clasificarReservaPerdida(
     estado: fila.estado,
     proximoReintento: fila.proximo_reintento,
     trasCancelarCuota: (fila.tras_cancelar_cuota as MarcaTrasCancelarCuota | null) ?? null,
-  }, p.cuota, p.via);
+  }, p.cuota, p.via, undefined, { rechazarSinReintentos: p.rechazarSinReintentos === true });
   if (!permiso.ok) return { tipo: 'SIN_PERMISO', motivo: permiso.motivo };
   // Un recibo al que se le está devolviendo el dinero no se cobra: su cierre lo rechazaría.
   if (fila.reembolso_stripe_id || fila.reembolso_solicitado_en) return { tipo: 'SIN_PERMISO', motivo: 'NO_PENDIENTE' };
@@ -194,6 +196,11 @@ export interface CondicionesReserva {
   reciboId: string;
   clave: string;
   via: ViaCobro;
+  /**
+   * A mano (STAFF), una penalización de una clase cancelada: el UPDATE exige que el recibo NO esté marcado «sin reintentos»,
+   * así que una marca que llega entre la lectura y la reserva tampoco se cobra.
+   */
+  rechazarSinReintentos?: boolean;
   /** El `intentos_reintento` leído, del que sale la clave. */
   intentos: number | null;
   ahoraISO: string;
@@ -236,7 +243,7 @@ export async function reservarCobroOffSession(admin: SupabaseClient, c: Condicio
       .is('checkout_session_id', null);
   } else {
     q = q.in('estado', ['PENDIENTE', 'FALLIDO'])
-      .or('tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.ANULADO');
+      .or(c.rechazarSinReintentos ? 'tras_cancelar_cuota.is.null,tras_cancelar_cuota.eq.REINTENTAR' : 'tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.ANULADO');
     if (c.checkoutLeido !== undefined) q = exigirCheckoutLeido(q, c.checkoutLeido);
   }
   const { data, error } = await q.select('id, cobro_off_session_desde');

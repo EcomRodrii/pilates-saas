@@ -199,7 +199,7 @@ export function TabHorarioCitas({ showToast }: { showToast: (m: string) => void 
         {/* Decía "en Configuración → Estudio", donde no hay ninguna instructora:
             el equipo se gestiona en su propia pantalla. Un cartel que manda al
             sitio equivocado es peor que no poner cartel. */}
-        No hay instructoras activas. Añádelas en{' '}
+        No hay instructores activos. Añádelas en{' '}
         <Link href="/equipo" className="font-semibold text-brand-medio hover:underline underline-offset-2">Equipo</Link>
         {' '}y luego vuelve aquí para definir su horario de citas.
       </div>
@@ -211,7 +211,7 @@ export function TabHorarioCitas({ showToast }: { showToast: (m: string) => void 
   return (
     <div className="space-y-4 max-w-4xl">
       <p className="text-[13px] text-muted-foreground">
-        Define las franjas en las que cada instructora acepta citas. Los huecos reservables se calculan sobre estas franjas (restando clases y citas ya ocupadas).
+        Define las franjas en las que cada profesional acepta citas. Los huecos reservables se calculan sobre estas franjas (restando clases y citas ya ocupadas).
       </p>
 
       {/* Selector de instructora */}

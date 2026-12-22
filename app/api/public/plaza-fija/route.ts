@@ -3,10 +3,12 @@ import {
   cancelarPeticionPlazaFijaAlumna, dejarPlazaFijaAlumna, socioAutenticado, solicitarPausaPlazaFijaAlumna, solicitarPlazaFijaAlumna,
 } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { verificarUsuarioSupabase } from '@/lib/auth-server';
+import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { bloqueoPorFirmaEnTanda } from '@/lib/db/firma-acuerdos-admin';
+import { previsualizarClaseFija } from '@/lib/db/plazas-fijas-previsualizacion';
 
 // La aprobación automática de una clase fija puede reservar el motor de varias
 // franjas dentro de esta misma petición (hasta MAX_FRANJAS): el límite por
@@ -52,22 +54,36 @@ export async function POST(req: NextRequest) {
     if (limitePeticiones) return limitePeticiones;
   }
 
-  const user = await verificarUsuarioSupabase(req);
-  if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  // Los mismos controles de siempre (sesión válida, segundo paso cumplido, socia de ESTE estudio), todos con 401; lo único
+  // nuevo es el `codigo`, para que la app sepa si renovar la sesión sirve (`sin-sesion`) o no (`segundo-paso`, `no-es-socia`:
+  // otra cuenta u otro estudio, que renovar no arregla y no se reintenta).
+  const sesion = await usuarioSupabaseConPaso(req);
+  if (!sesion) return NextResponse.json({ error: 'No autorizado', codigo: 'sin-sesion' }, { status: 401 });
+  if (sesion.paso === 'doble_factor') return NextResponse.json({ error: 'No autorizado', codigo: 'segundo-paso' }, { status: 401 });
+  const user = sesion.usuario;
   const socioId = await socioAutenticado(user.userId, body.studioId);
-  if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!socioId) return NextResponse.json({ error: 'No autorizado', codigo: 'no-es-socia' }, { status: 401 });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
   const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
   try {
+    if (body.accion === 'previsualizar') {
+      // Solo LEE: qué fechas se reservarían, cuáles no y por qué, antes de pedir la clase fija. No reserva ni cobra nada.
+      const sesionId = texto(body.sesionId);
+      if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
+      const r = await previsualizarClaseFija(admin, { studioId: body.studioId, socioId, sesionId, quien: 'ALUMNA' });
+      return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.error }, { status: r.status });
+    }
     if (body.accion === 'solicitar_plaza') {
       // Una plaza fija son reservas cada semana: con la página oculta, desde fuera no.
       const cerrada = await paginaCerradaParaPeticion(req, body.studioId);
       if (cerrada) return cerrada;
       const sesionId = texto(body.sesionId);
       if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
+      const sinFirma = await bloqueoPorFirmaEnTanda(body.studioId, socioId, sesionId);
+      if (sinFirma) return sinFirma;
       // `duracionMeses` es opcional (sin ella, sin fecha de fin) y el servidor la valida contra las duraciones cerradas:
       // la fecha de fin la pone él, nunca el body.
       const r = await solicitarPlazaFijaAlumna(admin, { studioId: body.studioId, socioId, sesionId, duracionMeses: body.duracionMeses });

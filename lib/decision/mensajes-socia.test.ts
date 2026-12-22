@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mensajeParaSocia, enlaceWhatsApp, telefonoE164 } from './mensajes-socia.ts';
 
-test('mensajeParaSocia: RECUPERAR_SOCIA usa el nombre y el estudio, tono para la SOCIA', () => {
+test('mensajeParaSocia: RECUPERAR_SOCIA usa el nombre y el estudio, tono para el CLIENTE', () => {
   const m = mensajeParaSocia('RECUPERAR_SOCIA', { nombre: 'Marta' }, 'Pilates Boutique');
   assert.ok(m);
   assert.match(m!.cuerpo, /Marta/);
@@ -45,7 +45,7 @@ test('telefonoE164: normaliza a E.164 (móvil ES → +34, respeta intl y 00)', (
   assert.equal(telefonoE164('sin numero'), null);
 });
 
-test('mensajeParaSocia: CONGELAR_MEMBRESIA propone la pausa a la socia', () => {
+test('mensajeParaSocia: CONGELAR_MEMBRESIA propone la pausa al cliente', () => {
   const m = mensajeParaSocia('CONGELAR_MEMBRESIA', { nombre: 'Lucía' }, 'Pilates Boutique');
   assert.ok(m);
   assert.match(m!.cuerpo, /Lucía/);
@@ -55,7 +55,7 @@ test('mensajeParaSocia: CONGELAR_MEMBRESIA propone la pausa a la socia', () => {
 // ENVIAR_REACTIVACION es el tipo con más autonomía (2) + acción ENVIAR_EMAIL:
 // el primero que el piloto automático manda solo. Sin este caso devolvía null y
 // el ejecutor acababa mandando a la socia el texto del PROPIETARIO.
-test('mensajeParaSocia: ENVIAR_REACTIVACION habla a la socia, no del propietario', () => {
+test('mensajeParaSocia: ENVIAR_REACTIVACION habla al cliente, no del propietario', () => {
   const m = mensajeParaSocia('ENVIAR_REACTIVACION', { nombre: 'Marta', descuentoPct: 15 }, 'Pilates Boutique');
   assert.ok(m, 'debe existir mensaje para ENVIAR_REACTIVACION');
   assert.match(m!.asunto, /Marta/);

@@ -12,7 +12,7 @@ export default function Contenido() {
       </AyudaAntesDeEmpezar>
 
       <p>
-        Cada línea trae la fecha, a quién iba (propietaria, instructora o socia), de qué era el aviso y por dónde
+        Cada línea trae la fecha, a quién iba (propietario, instructor o cliente), de qué era el aviso y por dónde
         salió —en la app, push o email—.
         Un mismo aviso puede ir por varios canales y que uno funcione y otro no: por eso el resultado se ve{' '}
         <strong>por canal</strong>, no como un «enviado» global que no distingue.

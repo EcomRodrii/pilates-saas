@@ -170,7 +170,7 @@ test.describe('Inicio · festivos, gerencia', () => {
     const tarjeta = page.getByTestId('festivos-por-decidir');
     await expect(tarjeta.getByText(FRASE)).toBeVisible({ timeout: 60_000 });
     await expect(tarjeta.getByRole('link', { name: 'corrígela' })).toHaveCount(0);
-    await expect(tarjeta.getByText(/puede corregirla la propietaria/)).toBeVisible();
+    await expect(tarjeta.getByText(/puede corregirla el propietario/)).toBeVisible();
     expect(festivos).toBeGreaterThan(0);
   });
 });

@@ -39,7 +39,7 @@ export function ValorarClase({ studioId, sesionId, instructora }: { studioId: st
     const r = await enviarValoracion(studioId, sesionId, puntuacion, comentario);
     setEnviando(false);
     if (!r.ok) { toast(r.error, { variant: 'error' }); return; }
-    toast(r.actualizada ? 'Valoración actualizada. ¡Gracias!' : '¡Gracias por tu valoración!');
+    toast(r.actualizada ? 'Tu valoración está actualizada. Gracias por compartirla.' : 'Gracias por compartir tu experiencia.');
     setExtras({ premio: r.premio, enlaceResenas: r.enlaceResenas });
     setEditando(false);
     setPuntuacion(0);

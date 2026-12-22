@@ -231,17 +231,17 @@ test.describe('Un cambio que los clientes no ven no las avisa', () => {
     expect(c.avisos, 'un cambio de aforo no avisa a nadie').toHaveLength(0);
   });
 
-  test('cambiar la instructora avisa, y el aviso dice instructora, no «cambio de horario»', async ({ page }) => {
+  test('cambiar el instructor avisa, y el aviso dice instructor, no «cambio de horario»', async ({ page }) => {
     const c = await montar(page);
     await abrirEdicion(page);
-    await page.getByRole('dialog', { name: 'Editar clase' }).getByRole('combobox', { name: 'Instructora' }).selectOption('ins-2');
+    await page.getByRole('dialog', { name: 'Editar clase' }).getByRole('combobox', { name: 'Instructor' }).selectOption('ins-2');
     await page.getByRole('button', { name: 'Guardar esta y las siguientes' }).click();
 
     const dialogo = page.getByTestId('dialogo-impacto-serie');
-    await expect(dialogo).toContainText('Instructora:');
+    await expect(dialogo).toContainText('Instructor:');
     await expect(dialogo).toContainText('Marta Sanz');
     await expect(dialogo).toContainText('Lucía Prieto');
-    await expect(dialogo).toContainText('6 reservas confirmadas cambian de instructora.');
+    await expect(dialogo).toContainText('6 reservas confirmadas cambian de instructor.');
     await dialogo.getByTestId('confirmar-serie').click();
 
     await expect.poll(() => c.avisos.length, { timeout: 30_000 }).toBe(1);

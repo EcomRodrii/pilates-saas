@@ -1,5 +1,6 @@
 'use client';
 
+import { abiertaSinFicha } from '@/lib/student/sin-ficha';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
@@ -7,6 +8,8 @@ import { useSesionStudent } from '@/lib/student/sesion';
 import { debeElegirComoEntrar, hayInvitacionParaEstaSesion, useSesionInstructora } from '@/lib/student/sesion-instructora';
 import { alFaltarPreguntas, getPreguntasAlta, type EstadoPreguntasAltaRemoto } from '@/lib/student/preguntas-alta';
 import { PreguntasAlta } from '@/components/student/PreguntasAlta';
+import { FirmaAcuerdos } from '@/components/student/FirmaAcuerdos';
+import { alFaltarFirma } from '@/lib/student/firma-acuerdos';
 import { enVistaPreviaDelPanel, useEnMarcoSoloMirar, useEnVistaPreviaDelPanel } from '@/lib/student/vista-previa-panel';
 import { enMarcoSoloMirar } from '@/lib/student/solo-mirar';
 
@@ -55,17 +58,22 @@ const sinPreguntasPendientes = new Set<string>();
  * Perfil…) y ve lo que vería una recién llegada, sin que nada se escriba.
  */
 export function GuardiaSesion({ children, vistaPrevia = false }: { children: ReactNode; vistaPrevia?: boolean }) {
-  const { esperando, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
+  const { esperando, sinConexion, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
+  // Reservar devolvió «falta la firma de acuerdos»: se abre la firma encima y, al firmar, vuelve a lo que hacía.
+  const [firma, setFirma] = useState<{ sesionId: string | null } | null>(null);
+  useEffect(() => alFaltarFirma((sesionId) => setFirma({ sesionId })), []);
   if (esperando) {
     return (
       <div className="shell" aria-busy="true">
         <div className="page px" style={{ paddingTop: 'calc(72px + var(--safe-top))' }}>
+          {sinConexion && <p role="status" style={{ marginBottom: 12, textAlign: 'center' }}>Sin conexión. Entrarás en cuanto vuelva.</p>}
           <EsqueletoTarjetas />
         </div>
       </div>
     );
   }
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
+  if (firma) return <FirmaAcuerdos sesionId={firma.sesionId} onCerrar={() => setFirma(null)} />;
   return <>{children}</>;
 }
 
@@ -92,7 +100,7 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
   const path = usePathname();
   const { slug, estudio } = useEstudio();
   const href = usePortalHref();
-  const { socia, autenticado, isLoading, segundoPaso, sinFicha: fichaNoExiste } = useSesionStudent(slug);
+  const { socia, autenticado, isLoading, segundoPaso, sinFicha: fichaNoExiste, sinConexion } = useSesionStudent(slug);
   const sinFicha = !isLoading && autenticado && !socia && !segundoPaso;
   const enMarco = useEnVistaPreviaDelPanel();
   const soloMirar = useEnMarcoSoloMirar();
@@ -113,7 +121,9 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
   // Con sesión de otro estudio (la cuenta es una) y sin ficha en este: no se la
   // deja entrar como si fuera alumna. `/acceso/verificar` le pide la firma y la
   // da de alta. En la vista previa del panel no: es la dueña mirando su app.
-  const faltaAlta = fichaNoExiste && !socia && preguntarEleccion && elegir === false;
+  // App nueva: mirar no pide el alta (`abiertaSinFicha`); se crea la ficha al reservar.
+  const miraSinFicha = abiertaSinFicha(path, href());
+  const faltaAlta = fichaNoExiste && !socia && preguntarEleccion && elegir === false && !miraSinFicha;
   useEffect(() => {
     if (!faltaAlta || enVistaPreviaDelPanel() || enMarcoSoloMirar()) return;
     try { sessionStorage.setItem(`st_next_${slug}`, path); } catch { /* sin almacén, va al inicio */ }
@@ -196,5 +206,5 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
     if (nuevo.pendientes.length === 0) sinPreguntasPendientes.add(base);
     setPreguntas({ clave, estado: nuevo });
   };
-  return { esperando: !!esperando, conPreguntas, completarPreguntas };
+  return { sinConexion, esperando: !!esperando, conPreguntas, completarPreguntas };
 }

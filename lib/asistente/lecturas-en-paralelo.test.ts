@@ -30,7 +30,7 @@ function conLatencia(tablas: Record<string, Record<string, unknown>[]>, ms = 15)
   return { admin, consultas, orden, pico: () => pico };
 }
 
-test('cargarClientasServidor: las clases del estudio se leen a la vez que socias, planes y reservas (una ronda, no dos)', async () => {
+test('cargarClientasServidor: las clases del estudio se leen a la vez que clientes, planes y reservas (una ronda, no dos)', async () => {
   const { admin, orden, pico } = conLatencia({
     socios: [{ id: 'so-1', studio_id: ST, activo: true, fecha_alta: '2026-01-01', lead_stage: null, borrado_en: null }],
     suscripciones: [], planes_tarifa: [], reservas: [{ id: 'r-1', studio_id: ST, socio_id: 'so-1', sesion_id: 'se-1', estado: 'ASISTIDA' }],

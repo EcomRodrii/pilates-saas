@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 const VENTAJAS = [
   'Tus clientes reservan y cancelan solas desde el móvil',
   'Los bonos se descuentan solos y las cuotas se cobran con la tarjeta guardada',
-  'Si falla una instructora, Tentare busca sustituta por ti',
+  'Si falla un instructor, Tentare busca sustituta por ti',
 ];
 
 export default function EmpiezaPage() {

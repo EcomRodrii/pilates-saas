@@ -1,3 +1,4 @@
+import { escaparLike } from '../escapar-like.ts';
 // ─────────────────────────────────────────────────────────────────────────────
 // Notification Engine — emisores de dominio (server-only).
 //
@@ -135,7 +136,7 @@ export async function emitirReservaCancelada(
   try {
     const ctx = await ctxSesion(admin, p.studioId, p.sesionId);
     const motivoTexto = p.motivo === 'rechazada'
-      ? ' La propietaria no ha podido confirmarla.'
+      ? ' El propietario no ha podido confirmarla.'
       : p.motivo === 'expirada'
         ? ' No se aprobó a tiempo: la clase ya ha empezado.'
         : p.motivo === 'oferta_caducada'
@@ -698,7 +699,7 @@ export async function emitirClaseCreadaPorInstructor(
     ]);
     await publish({
       type: EVENTOS.CLASE_CREADA_POR_INSTRUCTOR, studioId: p.studioId,
-      data: { ...ctx, instructora: (instructora?.nombre as string | null) ?? 'Una instructora' },
+      data: { ...ctx, instructora: (instructora?.nombre as string | null) ?? 'Un instructor' },
       resource: { type: 'sesion', id: p.sesionId },
       dedupKey: `clase-creada-instructor:${p.sesionId}`,
     });
@@ -710,7 +711,7 @@ export async function emitirClaseCreadaPorInstructor(
 // Clase cancelada: a cada socia apuntada. Lo usa la cancelación desde el
 // calendario (vía ruta), además del flujo de sustituciones (avisarAlumnas).
 export async function emitirClaseCancelada(
-  admin: SupabaseClient, p: { studioId: string; sesionId: string },
+  admin: SupabaseClient, p: { studioId: string; sesionId: string; conAsistencias?: boolean },
 ): Promise<void> {
   try {
     const ctx = await ctxSesion(admin, p.studioId, p.sesionId);
@@ -718,7 +719,8 @@ export async function emitirClaseCancelada(
       // ctx entero (incluye sesionId): la audiencia 'socias-de-la-sesion' lo lee
       // de data. Sin él no resolvía a nadie y el aviso se perdía en silencio.
       type: EVENTOS.CLASE_CANCELADA, studioId: p.studioId,
-      data: { ...ctx },
+      // `conAsistencias`: solo la cancelación que CORRIGE las asistencias ya registradas avisa también a esas clientas.
+      data: { ...ctx, ...(p.conAsistencias ? { conAsistencias: true } : {}) },
       resource: { type: 'sesion', id: p.sesionId },
       dedupKey: `clase-cancelada:${p.sesionId}`,
     });
@@ -906,7 +908,7 @@ export async function emitirInstructoraBaja(
       type: EVENTOS.INSTRUCTORA_BAJA, studioId: p.studioId,
       data: {
         ...ctx,
-        instructora: (instr?.nombre as string | null) ?? 'Una instructora',
+        instructora: (instr?.nombre as string | null) ?? 'Un instructor',
       },
       resource: { type: 'sustitucion', id: p.sustitucionId },
       dedupKey: `instructora-baja:${p.sustitucionId}`,
@@ -961,7 +963,7 @@ export async function emitirSustitucionRechazada(
     const { data: instr } = await admin.from('instructores').select('nombre').eq('id', p.instructorId).maybeSingle();
     await publish({
       type: EVENTOS.SUSTITUCION_RECHAZADA, studioId: p.studioId,
-      data: { ...ctx, instructora: (instr?.nombre as string | null) ?? 'Una instructora', siguiente: p.siguiente },
+      data: { ...ctx, instructora: (instr?.nombre as string | null) ?? 'Un instructor', siguiente: p.siguiente },
       resource: { type: 'sustitucion', id: p.sustitucionId },
       dedupKey: `sustitucion-rechazada:${p.sustitucionId}:${p.instructorId}`,
     });
@@ -1583,7 +1585,7 @@ export async function emitirValorarClase(
     const creadas = await publish({
       type: EVENTOS.VALORAR_CLASE,
       studioId: p.studioId,
-      data: { ...ctx, socioId: p.socioId, reservaId: p.reservaId, instructora: p.instructora || 'tu instructora' },
+      data: { ...ctx, socioId: p.socioId, reservaId: p.reservaId, instructora: p.instructora || 'tu instructor' },
       resource: { type: 'sesion', id: p.sesionId },
       dedupKey: `valorar:${p.sesionId}:${p.socioId}`,
     });
@@ -1773,9 +1775,9 @@ export async function emitirDenunciaNueva(
 ): Promise<void> {
   if (p.recipients.length === 0) return;
   try {
-    const que = p.motivo === 'BLOQUEO'
-      ? (p.ambito === 'TABLON' ? 'Un cliente ha bloqueado a otra en el tablón.' : 'Han bloqueado a alguien en un chat con su instructora.')
-      : (p.ambito === 'TABLON' ? 'Han denunciado un comentario del tablón.' : 'Han denunciado un mensaje del chat con una instructora.');
+    const que = p.ambito === 'AMIGAS' ? 'Han reportado a una persona en Amigas.' : p.motivo === 'BLOQUEO'
+      ? (p.ambito === 'TABLON' ? 'Un cliente ha bloqueado a otro en el tablón.' : 'Han bloqueado a alguien en un chat con su instructor.')
+      : (p.ambito === 'TABLON' ? 'Han denunciado un comentario del tablón.' : 'Han denunciado un mensaje del chat con un instructor.');
     await publish({
       type: EVENTOS.DENUNCIA_NUEVA, studioId: p.studioId,
       data: { denunciaId: p.denunciaId, ambito: p.ambito, queDenuncia: que, authUserIds: p.recipients.map(r => r.userId) },
@@ -1832,5 +1834,73 @@ export async function emitirContenidoRetirado(
     });
   } catch (e) {
     console.error('[notifications] emitirContenidoRetirado:', e instanceof Error ? e.message : e);
+  }
+}
+
+// ── Amigas (app de la alumna) ────────────────────────────────────────────────
+// Solo el nombre de pila de quien lo provoca: es lo único que la otra necesita.
+async function quienYDonde(admin: SupabaseClient, studioId: string, deSocioId: string) {
+  const [{ data: socia }, { data: studio }] = await Promise.all([
+    admin.from('socios').select('nombre').eq('id', deSocioId).eq('studio_id', studioId).maybeSingle(),
+    admin.from('studios').select('slug').eq('id', studioId).maybeSingle(),
+  ]);
+  return { quien: (socia?.nombre as string | null)?.trim() || 'Una compañera', slug: (studio?.slug as string | null) ?? '' };
+}
+
+export async function emitirAmigaResponde(
+  admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; sesionId: string; seApunta: boolean },
+): Promise<void> {
+  try {
+    const [d, clase] = await Promise.all([quienYDonde(admin, p.studioId, p.deSocioId), ctxSesion(admin, p.studioId, p.sesionId)]);
+    await publish({
+      type: EVENTOS.AMIGA_RESPONDE, studioId: p.studioId,
+      data: { ...clase, socioId: p.paraSocioId, sesionId: p.sesionId, respuesta: p.seApunta ? 'se apunta' : 'no puede', ...d },
+      resource: { type: 'socio', id: p.paraSocioId },
+      dedupKey: `amiga-responde:${p.deSocioId}:${p.paraSocioId}:${p.sesionId}:${p.seApunta ? 'si' : 'no'}`,
+    });
+  } catch (e) {
+    console.error('[notifications] emitirAmigaResponde:', e instanceof Error ? e.message : e);
+  }
+}
+
+export async function emitirAmigaSolicitud(
+  admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; solicitudId: string },
+): Promise<void> {
+  try {
+    const d = await quienYDonde(admin, p.studioId, p.deSocioId);
+    await publish({
+      type: EVENTOS.AMIGA_SOLICITUD, studioId: p.studioId,
+      data: { socioId: p.paraSocioId, ...d },
+      resource: { type: 'socio', id: p.paraSocioId },
+      // Por pareja y día: quitar y volver a pedir no manda un aviso cada vez.
+      dedupKey: `amiga-solicitud:${p.deSocioId}:${p.paraSocioId}:${hoyEnEstudio()}`,
+    });
+  } catch (e) {
+    console.error('[notifications] emitirAmigaSolicitud:', e instanceof Error ? e.message : e);
+  }
+}
+
+export async function emitirAmigaAvisa(
+  admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; sesionId: string },
+): Promise<boolean> {
+  try {
+    const [d, clase] = await Promise.all([quienYDonde(admin, p.studioId, p.deSocioId), ctxSesion(admin, p.studioId, p.sesionId)]);
+    const creadas = await publish({
+      type: EVENTOS.AMIGA_AVISA_CLASE, studioId: p.studioId,
+      data: { ...clase, socioId: p.paraSocioId, sesionId: p.sesionId, ...d },
+      resource: { type: 'socio', id: p.paraSocioId },
+      dedupKey: `amiga-avisa:${p.deSocioId}:${p.paraSocioId}:${p.sesionId}`,
+    });
+    if (creadas.length > 0) return true;
+    // publish también devuelve [] ante fallo. Solo confirmar el reintento si
+    // la invitación idempotente ya existe de verdad.
+    const { data: previa, error } = await admin.from('notification').select('id')
+      .eq('studio_id', p.studioId).eq('recipient_socio_id', p.paraSocioId).eq('recipient_role', 'SOCIA')
+      .like('dedup_key', `${escaparLike(`amiga-avisa:${p.deSocioId}:${p.paraSocioId}:${p.sesionId}:`)}%`)
+      .limit(1).maybeSingle();
+    return !error && !!previa;
+  } catch (e) {
+    console.error('[notifications] emitirAmigaAvisa:', e instanceof Error ? e.message : e);
+    return false;
   }
 }

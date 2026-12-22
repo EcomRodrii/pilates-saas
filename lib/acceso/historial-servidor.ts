@@ -29,7 +29,7 @@ export interface FilaHistorial {
 }
 
 const ROL_LEGIBLE: Record<string, string> = {
-  PROPIETARIO: 'Propietaria', MANAGER: 'Gerencia', RECEPCION: 'Recepción', INSTRUCTOR: 'Instructora',
+  PROPIETARIO: 'Propietario', MANAGER: 'Gerencia', RECEPCION: 'Recepción', INSTRUCTOR: 'Instructor',
 };
 
 /** Tope por consulta: un día de un estudio grande cabe de sobra; la ficha pide menos. */

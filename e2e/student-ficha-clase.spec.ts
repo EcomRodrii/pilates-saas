@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SLUG, SESION_ID, sembrarSociaCompleta, type OpcionesSocia } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // La ficha de una clase (P10 + P02, 5-oct-2026): la foto entera y el título DEBAJO, «Cómo vienes» con sus datos, las
 // filas con icono, «Cómo llegar» y «Escribe al estudio». Todo afirmado dentro de su testid o `data-fila`. Desde el
@@ -31,6 +34,8 @@ async function abrir(page: Page, o: OpcionesSocia = {}) {
  */
 const RUTAS_DE_LA_FICHA = new Set([
   '/api/notifications', '/api/public/aforo', '/api/public/clases-fijas', '/api/public/session', '/api/public/studio-data',
+  // «Quién va» y el latido de amigas (dic-2026).
+  '/api/public/social/amigas', '/api/public/social/clase/ses-10',
 ]);
 
 test.describe('Student PWA · ficha de una clase', () => {
@@ -67,9 +72,16 @@ test.describe('Student PWA · ficha de una clase', () => {
     expect(pedidas.filter((r) => !RUTAS_DE_LA_FICHA.has(r)), 'la ficha pide algo que no pedía').toEqual([]);
   });
 
+  test('la portada del estudio no se le pone a una clase sin foto propia', async ({ page }) => {
+    await abrir(page, { ajustar: (f) => { (f.studio as Record<string, unknown>).imagenBienvenidaUrl = '/banner-del-estudio.webp'; } });
+    const foto = page.getByTestId('ficha-heroe').locator('img');
+    await expect(foto).toHaveAttribute('src', /por-defecto/);
+    expect(await foto.getAttribute('src')).not.toContain('banner-del-estudio');
+  });
+
   test('una sola fila de controles sobre la foto: volver, favorita y compartir, sin la barra del estudio', async ({ page }) => {
     // Decisión del fundador (6-oct-2026): antes eran dos filas de botones flotando sobre la misma foto (estudio,
-    // campana y avatar; debajo, volver, favorita y compartir). Inicio y Perfil siguen a un toque en la barra de abajo.
+    // campana y avatar; debajo, volver, favorita y compartir). El diseño nuevo no tiene barra abajo: se sale con «Volver».
     await abrir(page);
     const heroe = (await page.getByTestId('ficha-heroe').boundingBox())!;
     await expect(page.locator('header[data-vt-ancla="cabecera"]')).toHaveCount(0);
@@ -91,9 +103,7 @@ test.describe('Student PWA · ficha de una clase', () => {
     }
     expect(Math.max(...ys) - Math.min(...ys), 'los tres controles van en UNA fila').toBeLessThanOrEqual(2);
 
-    const nav = page.getByRole('navigation', { name: 'Principal' });
-    await expect(nav.getByRole('link', { name: /Inicio/ })).toBeVisible();
-    await expect(nav.getByRole('link', { name: /Perfil/ })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
   });
 
   test('cuota con tope: «Incluida en tu cuota» y su tope, sin contador de sesiones', async ({ page }) => {
@@ -111,8 +121,11 @@ test.describe('Student PWA · ficha de una clase', () => {
     // A quien viene con su cuota no se le habla de sesiones devueltas.
     await expect(page.locator('[data-fila="cancelacion"]')).not.toContainText('sesión');
     await page.getByRole('button', { name: /^Reservar clase$/ }).click();
-    await expect(page.getByText('Incluida en tu cuota. No pagas nada hoy.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Confirmar 10:00 con tu cuota' })).toBeVisible();
+    const hoja = page.getByRole('dialog', { name: 'Reservar clase' });
+    await expect(hoja.getByText('Incluida en tu cuota')).toHaveCount(1);
+    await expect(hoja.getByLabel('A pagar hoy: 0 €')).toBeVisible();
+    // Sin la hora escrita: la clase se pinta en el huso del dispositivo (en CI, UTC).
+    await expect(hoja.getByRole('button', { name: /^Confirmar \d{2}:\d{2} con tu cuota$/ })).toBeVisible();
     await expect(page.getByText(/Te quedan/)).toHaveCount(0);
   });
 

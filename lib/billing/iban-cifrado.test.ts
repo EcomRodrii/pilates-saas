@@ -28,3 +28,17 @@ test('últimos 4 y clave del entorno', () => {
   assert.equal(clavesIbanDelEntorno({ SEPA_CLAVE_CIFRADO: clave.toString('base64') }).actual?.equals(clave), true);
   assert.equal(clavesIbanDelEntorno({ SEPA_CLAVE_CIFRADO: 'x' }).malformada, true);
 });
+
+test('rotación: con la clave nueva se recifra lo cifrado con la anterior; lo que ya está al día o no se descifra no se toca', async () => {
+  const { recifrarIban } = await import('./iban-cifrado.ts');
+  const vieja = randomBytes(32), nueva = randomBytes(32);
+  const guardado = cifrarIban(IBAN, 'studio-a', 'mnd-1', { actual: vieja, anterior: null, malformada: false })!;
+  const rotando = { actual: nueva, anterior: vieja, malformada: false };
+  const r = recifrarIban(guardado, 'studio-a', 'mnd-1', rotando)!;
+  assert.ok(r && r !== guardado);
+  assert.equal(descifrarIban(r, 'studio-a', 'mnd-1', { actual: nueva, anterior: null, malformada: false }), ibanLimpio(IBAN));
+  assert.equal(recifrarIban(r, 'studio-a', 'mnd-1', rotando), null, 'ya está con la clave actual');
+  assert.equal(recifrarIban(guardado, 'studio-a', 'mnd-1', { actual: nueva, anterior: null, malformada: false }), null, 'sin la anterior no se descifra');
+  assert.equal(recifrarIban(guardado, 'studio-a', 'mnd-2', rotando), null, 'otro mandato: no vale');
+  assert.equal(recifrarIban(IBAN, 'studio-a', 'mnd-1', rotando), null, 'un IBAN en claro no se da por bueno');
+});

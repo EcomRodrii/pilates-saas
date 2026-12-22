@@ -10,7 +10,7 @@
 
 export const BUNDLE_MANAGER = 'app.tentare.manager';
 export const MARCA_UA_MANAGER = 'TentareManager';
-export const URL_ARRANQUE_MANAGER = 'https://admin.tentare.app/dashboard';
+export const URL_ARRANQUE_MANAGER = 'https://admin.tentare.app/manager';
 export const RUTA_NO_EN_LA_APP = '/en-la-app';
 
 export function esAppManager(userAgent: string | null | undefined): boolean {
@@ -38,7 +38,7 @@ export function decisionEnAppManager(ruta: string, metodo: string): DecisionMana
     return { tipo: 'ir', ruta: RUTA_NO_EN_LA_APP };
   }
   // `/app` es la entrada de la app de las alumnas: aquí llega el «Reintentar» de «Sin conexión».
-  if (ruta === '/' || ruta === '/app') return { tipo: 'ir', ruta: '/dashboard' };
+  if (ruta === '/' || ruta === '/app') return { tipo: 'ir', ruta: '/manager' };
   if (bajo(ruta, '/crear-estudio')) return { tipo: 'ir', ruta: '/login' };
   return null;
 }

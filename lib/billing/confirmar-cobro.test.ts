@@ -87,7 +87,7 @@ function fakeAdmin(opts: {
 }
 
 /** Efectos de mentira: apuntan en qué orden se llamaron. */
-function efectos(opts: { selladoFalla?: boolean; desactivada?: boolean; renovacion?: 'fallo' | 'lanza' } = {}) {
+function efectos(opts: { selladoFalla?: boolean; desactivada?: boolean; renovacion?: 'fallo' | 'lanza' | 'pendiente' } = {}) {
   const orden: string[] = [];
   const creditos: Fila[] = [];
   const caja: Fila[] = [];
@@ -95,6 +95,7 @@ function efectos(opts: { selladoFalla?: boolean; desactivada?: boolean; renovaci
     renovar: async () => {
       orden.push('renovacion');
       if (opts.renovacion === 'lanza') throw new Error('RPC caída');
+      if (opts.renovacion === 'pendiente') return { aplicada: false, tipo: 'MENSUAL', antes: null, despues: null, pendiente: true };
       return opts.renovacion === 'fallo' ? { aplicada: false, tipo: 'BONO', antes: null, despues: null, fallo: true } : undefined;
     },
     sellar: async () => {
@@ -173,6 +174,14 @@ test('la renovación no se pudo entregar: el cobro sigue y el resultado lo dice 
   }
 });
 
+test('entrega pendiente: NO es «renuévalo a mano» (duplicaría con el conciliador), es renovacionPendiente', async () => {
+  const { admin } = fakeAdmin({ trasCas: { ...GANA, es_renovacion: true } });
+  const { deps } = efectos({ renovacion: 'pendiente' });
+  const r = await confirmarCobro(admin, BASE, deps);
+  assert.equal(r.ok && 'renovacionFallida' in r, false);
+  assert.equal(r.ok && r.renovacionPendiente, true);
+});
+
 test('la renovación entregada no lleva `renovacionFallida`', async () => {
   const { admin } = fakeAdmin({ trasCas: GANA });
   const { deps } = efectos();
@@ -220,7 +229,7 @@ test('a mano sobre un recibo que ya cobró un «marcar cobrado»: repara el apun
   assert.equal(caja.length, 1);
 });
 
-test('a mano sobre un recibo que la socia ya pagó online: NO se escribe en la caja', async () => {
+test('a mano sobre un recibo que el cliente ya pagó online: NO se escribe en la caja', async () => {
   for (const conciliadoPor of ['webhook', 'conciliador', null]) {
     const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: 'pi_online', conciliado_por: conciliadoPor } });
     const { orden, caja, deps } = efectos();

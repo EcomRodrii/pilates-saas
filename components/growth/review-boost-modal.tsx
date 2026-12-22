@@ -30,38 +30,36 @@
 // marcado el servidor (borra el pospuesto): sin eso, tras una reaparición el
 // modal volvía en cada carga — ver lib/growth/review-boost-respondido.ts.
 //
-// La recompensa (20% primer mes) se concede por dar feedback interno honesto
-// 4-5★, NUNCA por el clic en Capterra/GetApp — ver tentare-os.md, cumplimiento
-// de sus normas de reseñas incentivadas. El enlace externo es una invitación
-// aparte, sin condicionar.
+// ⚠️ Es una opinión PRIVADA y todas las notas siguen el MISMO camino: sin premio
+// y sin enlaces a Capterra/GetApp. Hasta el 22-dic-2026 las dos cosas salían
+// solo con 4-5★ (filtrar reseñas por satisfacción, que sus normas y las de
+// Google prohíben). La reseña pública va aparte, igual para todos:
+// components/ayuda/resena-publica.tsx. Decisión en tentare-os.md.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
-import { Star, PartyPopper } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useCore } from '@/lib/core-context';
 import { authHeader } from '@/lib/api-client';
 import { capturarEvento } from '@/lib/posthog-cliente';
 import { cambiosAlMostrar, reviewBoostToca } from '@/lib/growth/review-boost';
-import { REVIEW_BOOST_PLATAFORMAS } from '@/lib/growth/review-boost-plataformas';
 import type { Studio } from '@/lib/types';
 
-type Pantalla = 'rating' | 'negativo' | 'positivo' | 'yaRespondido';
+type Pantalla = 'opinion' | 'gracias' | 'yaRespondido';
 
 /** `updateStudio` devuelve `ResultadoEscritura`; el contexto lo tipa como `unknown`. */
 function escrituraOk(r: unknown): boolean {
   return typeof r === 'object' && r !== null && (r as { ok?: unknown }).ok === true;
 }
 
-/** `recompensa`: si de verdad tiene el 20% (con un 409 puede no tenerlo). */
-type ResultadoFeedback = { ok: true; recompensa: boolean } | { ok: false };
+type ResultadoFeedback = 'guardado' | 'yaRespondido' | 'error';
 
 async function enviarFeedback(rating: number, comentario?: string): Promise<ResultadoFeedback> {
   // Auditoría 22-ago: sin try/catch, un fallo de red (offline, CORS) lanzaba
   // desde el llamante y dejaba el modal con las estrellas y el botón
-  // `disabled` para siempre, sin mensaje. Aquí se normaliza a `false` y quien
+  // `disabled` para siempre, sin mensaje. Aquí se normaliza a 'error' y quien
   // llama decide qué enseñar.
   try {
     const res = await fetch('/api/growth/review-boost/feedback', {
@@ -75,17 +73,10 @@ async function enviarFeedback(rating: number, comentario?: string): Promise<Resu
     // el modal en rojo para siempre —el reintento siempre da 409— y, al no
     // marcar `respondidoRef`, lo reprogramaba para reaparecer a los 14 días y
     // volver a fallar. Encontrado revisando este mismo fix.
-    //
-    // Pero 409 NO significa «tiene recompensa»: también llega a quien ya había
-    // valorado con 3★ (sin recompensa). El servidor dice cuál es el caso.
-    if (res.ok) return { ok: true, recompensa: rating >= 4 };
-    if (res.status === 409) {
-      const cuerpo = await res.json().catch(() => null) as { recompensa?: unknown } | null;
-      return { ok: true, recompensa: cuerpo?.recompensa === true };
-    }
-    return { ok: false };
+    if (res.ok) return 'guardado';
+    return res.status === 409 ? 'yaRespondido' : 'error';
   } catch {
-    return { ok: false };
+    return 'error';
   }
 }
 
@@ -95,15 +86,13 @@ export function ReviewBoostModal({ studio, rol, vistaPrevia = false }: { studio:
   // CoreContext (mismo motivo que la visita guiada, components/tour/visita-guiada.tsx).
   const { updateStudio } = useCore();
   const [open, setOpen] = useState(false);
-  const [pantalla, setPantalla] = useState<Pantalla>('rating');
+  const [pantalla, setPantalla] = useState<Pantalla>('opinion');
   const [rating, setRating] = useState(0);
   const [comentario, setComentario] = useState('');
   const [enviando, setEnviando] = useState(false);
   // Auditoría 22-ago: el resultado de `enviarFeedback` no lo leía NADIE. Con un
-  // 401/409/500 el modal pasaba igual a la pantalla del 20% y marcaba
-  // `respondidoRef`, así que el feedback se perdía sin remedio (la fila tiene
-  // unique(studio_id): no hay segundo intento) y se prometía un descuento que
-  // el checkout nunca iba a encontrar en `review_boost_recompensas`.
+  // 401/500 el modal daba las gracias igual y marcaba `respondidoRef`, así que
+  // la opinión se perdía sin que nadie se enterara.
   const [error, setError] = useState(false);
   // Feedback ya enviado al servidor en ESTA sesión del modal — al cerrar,
   // distingue "respondió" (solo marca visto) de "cerró sin responder" (marca
@@ -152,132 +141,67 @@ export function ReviewBoostModal({ studio, rol, vistaPrevia = false }: { studio:
     if (sinResponder && !respondidoRef.current && visto && !visto.guardado) void updateStudio(visto.cambios);
   }
 
-  async function elegirEstrellas(n: number) {
-    setRating(n);
-    if (vistaPrevia) { setPantalla(n >= 4 ? 'positivo' : 'negativo'); return; }
-    if (n >= 4) {
-      setEnviando(true);
-      setError(false);
-      const r = await enviarFeedback(n);
-      setEnviando(false);
-      if (!r.ok) { setError(true); return; }
-      respondidoRef.current = true;
-      setPantalla(r.recompensa ? 'positivo' : 'yaRespondido');
-    } else {
-      setPantalla('negativo');
-    }
-  }
-
-  async function enviarComentarioNegativo() {
-    if (vistaPrevia) { cerrar(false); return; }
+  async function enviar() {
+    if (rating === 0) return;
+    if (vistaPrevia) { setPantalla('gracias'); return; }
     setEnviando(true);
     setError(false);
-    const r = await enviarFeedback(rating, comentario);
+    const r = await enviarFeedback(rating, comentario.trim() || undefined);
     setEnviando(false);
-    if (!r.ok) { setError(true); return; }
+    if (r === 'error') { setError(true); return; }
     respondidoRef.current = true;
-    cerrar(false);
+    setPantalla(r === 'guardado' ? 'gracias' : 'yaRespondido');
   }
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) cerrar(true); }}>
       <DialogContent className="max-w-[26rem]">
-        {pantalla === 'rating' && (
+        {pantalla === 'opinion' && (
           <>
             <DialogHeader>
               <DialogTitle>¿Qué te está pareciendo Tentare?</DialogTitle>
               <DialogDescription>
-                Tu opinión nos ayuda a mejorar Tentare y a que otros estudios puedan descubrirlo.
+                Tu opinión nos llega solo a nosotros, no se publica. Cuéntanos lo bueno y lo que falla.
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center justify-center gap-1.5 py-2" role="radiogroup" aria-label="Valoración de 1 a 5 estrellas">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
-                  key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} estrellas`}
+                  key={n} type="button" role="radio" aria-checked={rating === n} aria-label={n === 1 ? '1 estrella' : `${n} estrellas`}
                   disabled={enviando}
-                  onClick={() => void elegirEstrellas(n)}
+                  onClick={() => setRating(n)}
                   className="flex size-11 items-center justify-center rounded-full transition-transform hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
                 >
                   <Star className={rating >= n ? 'size-7 fill-amber-400 text-amber-400' : 'size-7 text-muted-foreground'} />
                 </button>
               ))}
             </div>
-            {error && (
-              <p role="alert" className="text-center text-[12.5px] text-destructive">
-                No hemos podido guardar tu valoración. Inténtalo de nuevo en un momento.
-              </p>
-            )}
-          </>
-        )}
-
-        {pantalla === 'negativo' && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Queremos hacerlo mejor</DialogTitle>
-              <DialogDescription>Cuéntanos qué podemos mejorar y lo revisaremos.</DialogDescription>
-            </DialogHeader>
             <textarea
               value={comentario} onChange={(e) => setComentario(e.target.value)}
+              aria-label="Comentario"
               placeholder="Lo que quieras contarnos (opcional)"
               rows={4} maxLength={2000}
               className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[13px] text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             />
             {error && (
               <p role="alert" className="text-[12.5px] text-destructive">
-                No hemos podido enviar tu comentario. Inténtalo de nuevo en un momento.
+                No hemos podido guardar tu opinión. Inténtalo de nuevo en un momento.
               </p>
             )}
             <div className="flex justify-end">
-              <Button onClick={() => void enviarComentarioNegativo()} disabled={enviando}>
-                Enviar
-              </Button>
+              <Button onClick={() => void enviar()} disabled={enviando || rating === 0}>Enviar</Button>
             </div>
           </>
         )}
 
-        {pantalla === 'yaRespondido' && (
+        {pantalla !== 'opinion' && (
           <>
             <DialogHeader>
-              <DialogTitle>Ya nos habías dado tu opinión</DialogTitle>
-              <DialogDescription>Gracias de nuevo. No volveremos a preguntártelo.</DialogDescription>
-            </DialogHeader>
-            <div className="flex justify-end">
-              <Button variant="ghost" onClick={() => cerrar(false)}>Cerrar</Button>
-            </div>
-          </>
-        )}
-
-        {pantalla === 'positivo' && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Nos alegra mucho saberlo ❤️</DialogTitle>
+              <DialogTitle>{pantalla === 'gracias' ? 'Gracias por tu opinión' : 'Ya nos habías dado tu opinión'}</DialogTitle>
               <DialogDescription>
-                🎁 Como agradecimiento por compartir tu experiencia, te ofrecemos un 20% de descuento en tu primer
-                mes de pago, el día que des el paso a un plan. Se aplicará solo, sin ningún código que teclear.
+                {pantalla === 'gracias' ? 'Ya la tenemos. No volveremos a preguntártelo.' : 'Gracias de nuevo. No volveremos a preguntártelo.'}
               </DialogDescription>
             </DialogHeader>
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2.5 text-[12.5px] text-emerald-700 dark:text-emerald-400">
-              <PartyPopper className="size-4 shrink-0" aria-hidden />
-              20% de descuento reservado en tu cuenta.
-            </div>
-            <p className="text-[12.5px] text-muted-foreground">
-              Si tienes un minuto, nos ayudaría muchísimo que compartieras tu experiencia con otros estudios:
-            </p>
-            <div className="flex flex-col gap-2">
-              {/* bg-white/text-neutral fijos a propósito, no tokens de tema: son
-                  logos de marca ajena sobre fondo transparente con tinta oscura
-                  — en modo oscuro un fondo del panel los dejaría ilegibles. */}
-              {REVIEW_BOOST_PLATAFORMAS.map((p) => (
-                <a
-                  key={p.id} href={p.url} target="_blank" rel="noopener noreferrer"
-                  onClick={() => capturarEvento('review_boost_platform_clicked', { plataforma: p.id })}
-                  className="flex items-center justify-center gap-2.5 rounded-xl border border-border bg-white px-3.5 py-2.5 hover:bg-muted"
-                >
-                  <Image src={p.logo} alt={p.nombre} width={92} height={26} className="h-[22px] w-auto" />
-                  <span className="text-[13px] font-semibold text-neutral-700">Reseñar en {p.nombre}</span>
-                </a>
-              ))}
-            </div>
             <div className="flex justify-end">
               <Button variant="ghost" onClick={() => cerrar(false)}>Cerrar</Button>
             </div>

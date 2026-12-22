@@ -35,7 +35,7 @@ export const LEGAL = {
   // Fecha de última revisión del contenido legal (no la de render).
   // ⚠️ Si cambia, cambia también `VERSION_TEXTOS_LEGALES` (abajo): es lo que se
   // guarda como aceptado en cada alta. Lo vigila lib/legal-info.test.ts.
-  actualizado: '6 de octubre de 2026',
+  actualizado: '19 de diciembre de 2026',
 
   // ── Identificación del titular (LSSI-CE art. 10) ────────────────────────────
   // Persona física (autónomo). Sin datos registrales (ver cabecera).
@@ -60,7 +60,7 @@ export const LEGAL = {
 // el texto legal es una decisión, y la versión aceptada tiene que cambiar con
 // ella, no por un retoque de redacción de la fecha. Si las dos dejan de decir el
 // mismo día, lib/legal-info.test.ts falla.
-export const VERSION_TEXTOS_LEGALES = '2026-10-06';
+export const VERSION_TEXTOS_LEGALES = '2026-12-19';
 
 // Encargados/subencargados del tratamiento realmente usados por el producto
 // (RGPD art. 28). Se listan en la Política de Privacidad. Mantener en sync con
@@ -108,4 +108,23 @@ export function canonicalizarOrigen(origen: string): string {
     if (u.protocol === 'https:' && u.hostname === apex) return canonico.origin;
   } catch { /* origen raro: se devuelve tal cual */ }
   return origen;
+}
+
+/**
+ * El origen de los enlaces que SALEN del panel (los que se copian, se comparten
+ * o se pegan en la web del estudio). El panel vive en `admin.`, que también
+ * sirve las páginas públicas, así que `window.location.origin` daba al estudio
+ * un enlace de «admin» para sus clientas. Lo ya pegado con `admin.` sigue
+ * funcionando. Fuera de Tentare (local, previews) se queda como está.
+ *
+ * Solo para enlaces: las vistas previas dentro del panel siguen en su propio
+ * origen (iframe y `postMessage` del mismo sitio).
+ */
+export function origenPublico(origen: string): string {
+  const apex = new URL(URL_CANONICA).hostname.replace(/^www\./, '');
+  try {
+    const u = new URL(origen);
+    if (u.protocol === 'https:' && u.hostname === `admin.${apex}`) return URL_CANONICA;
+  } catch { /* origen raro o vacío: se devuelve tal cual */ }
+  return canonicalizarOrigen(origen);
 }

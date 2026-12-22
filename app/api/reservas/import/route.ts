@@ -8,9 +8,9 @@ import type { FilaReserva } from '@/lib/csv';
 import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { catalogo } from '@/lib/migracion/catalogo';
-import { aforoNecesario, resumirSobreAforo, type SesionAforo } from '@/lib/migracion/reservas-aforo';
+import { aforoNecesario, averiasQueSolapan, resumirSobreAforo, type SesionAforo } from '@/lib/migracion/reservas-aforo';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { esColumnaInexistente } from '@/lib/reservas/consumo-bono-reserva';
+import { conReintentoPorInterbloqueo, esColumnaInexistente } from '@/lib/reservas/consumo-bono-reserva';
 import { MAX_ERRORES_DEVUELTOS } from '@/lib/migracion/incidencias';
 
 // Una importación con miles de filas hace varios lotes secuenciales de INSERT;
@@ -88,12 +88,14 @@ export async function POST(req: NextRequest) {
   const studioId = sesionStaff.studioId;
 
   // ── Catálogo para emparejar ────────────────────────────────────────────────
-  const [{ data: socios, error: eS }, { data: tipos, error: eT }, { data: sesiones, error: eSes }] = await Promise.all([
+  const [{ data: socios, error: eS }, { data: tipos, error: eT }, { data: sesiones, error: eSes }, { data: averiasFilas, error: eAv }] = await Promise.all([
     catalogo<{ id: string; email: string | null }>((d, h) => admin.from('socios').select('id, email').eq('studio_id', studioId).is('borrado_en', null).order('id').range(d, h)),
     catalogo<{ id: string; nombre: string }>((d, h) => admin.from('tipos_clase').select('id, nombre').eq('studio_id', studioId).order('id').range(d, h)),
-    catalogo<{ id: string; tipo_clase_id: string | null; inicio: string; aforo_maximo: number | null }>((d, h) => admin.from('sesiones').select('id, tipo_clase_id, inicio, aforo_maximo').eq('studio_id', studioId).order('id').range(d, h)),
+    catalogo<{ id: string; tipo_clase_id: string | null; inicio: string; fin: string; sala_id: string | null; aforo_maximo: number | null; cancelada: boolean | null }>((d, h) => admin.from('sesiones').select('id, tipo_clase_id, inicio, fin, sala_id, aforo_maximo, cancelada').eq('studio_id', studioId).order('id').range(d, h)),
+    // Máquinas averiadas: restan plazas a las clases FUTURAS que solapan (`aforo_efectivo`), igual que al reservar.
+    catalogo<{ sala_id: string; desde: string; hasta: string | null }>((d, h) => admin.from('bloqueos_maquina').select('sala_id, desde, hasta').eq('studio_id', studioId).order('id').range(d, h)),
   ]);
-  if (eS || eT || eSes) return NextResponse.json({ error: 'No se pudo leer la base de datos' }, { status: 500 });
+  if (eS || eT || eSes || eAv) return NextResponse.json({ error: 'No se pudo leer la base de datos' }, { status: 500 });
 
   const socioPorEmail = new Map<string, string>();
   for (const s of socios ?? []) if (s.email) socioPorEmail.set(s.email.toLowerCase().trim(), s.id);
@@ -102,7 +104,9 @@ export async function POST(req: NextRequest) {
   for (const t of tipos ?? []) tipoIdPorNombre.set(norm(t.nombre), t.id);
 
   // Índice de sesiones por (tipo de clase, instante de inicio).
-  const sesionPorClave = new Map<string, { id: string; aforo: number }>();
+  const sesionPorClave = new Map<string, { id: string; aforo: number; inicioMs: number; cancelada: boolean }>();
+  const ahoraMs = Date.now();
+  const bloqueos = (averiasFilas ?? []).map(b => ({ salaId: b.sala_id, desdeMs: Date.parse(b.desde), hastaMs: b.hasta ? Date.parse(b.hasta) : null }));
   // Y por id, para el aviso de sobreaforo (antes un `find` sobre todo el catálogo
   // por cada clase tocada: O(n·m) con miles de clases).
   const nombreTipo = new Map((tipos ?? []).map(t => [t.id, t.nombre]));
@@ -110,8 +114,15 @@ export async function POST(req: NextRequest) {
   for (const s of sesiones ?? []) {
     const inicioISO = new Date(s.inicio as string).toISOString();
     const clave = `${s.tipo_clase_id}|${inicioISO}`;
-    sesionPorClave.set(clave, { id: s.id, aforo: s.aforo_maximo ?? 0 });
-    sesionPorId.set(s.id, { aforo: s.aforo_maximo ?? 0, inicioMs: Date.parse(inicioISO), nombre: nombreTipo.get(s.tipo_clase_id ?? '') ?? 'Clase' });
+    const inicioMs = Date.parse(inicioISO);
+    // Dos clases con el mismo tipo y hora (una cancelada y otra creada después): gana la que NO está cancelada.
+    const previa = sesionPorClave.get(clave);
+    if (!(previa && !previa.cancelada && s.cancelada === true)) {
+      sesionPorClave.set(clave, { id: s.id, aforo: s.aforo_maximo ?? 0, inicioMs, cancelada: s.cancelada === true });
+    }
+    // Solo las clases por venir descuentan averías; las pasadas son historial y se comparan con el aforo nominal.
+    const averias = inicioMs > ahoraMs ? averiasQueSolapan({ salaId: s.sala_id, inicioMs, finMs: Date.parse(s.fin) }, bloqueos) : 0;
+    sesionPorId.set(s.id, { aforo: s.aforo_maximo ?? 0, inicioMs, nombre: nombreTipo.get(s.tipo_clase_id ?? '') ?? 'Clase', averias });
   }
 
   // Reservas activas ya existentes: el índice único uq_reserva_activa_socio_sesion
@@ -154,7 +165,7 @@ export async function POST(req: NextRequest) {
     const socioId = socioPorEmail.get((f.email ?? '').toLowerCase().trim());
     if (!socioId) {
       sinSocia++;
-      errores.push({ fila: i + 1, motivo: `No hay ninguna socia con el email ${f.email}` });
+      errores.push({ fila: i + 1, motivo: `No hay ningún cliente con el email ${f.email}` });
       return;
     }
     const tipoId = tipoIdPorNombre.get(norm(f.clase ?? ''));
@@ -172,6 +183,13 @@ export async function POST(req: NextRequest) {
     if (!sesion) {
       sinSesion++;
       errores.push({ fila: i + 1, motivo: `No hay ninguna clase de "${f.clase}" el ${f.fecha} a las ${f.horaInicio}` });
+      return;
+    }
+
+    // Una clase futura cancelada no admite reservas activas (el historial de una cancelada sí se conserva).
+    if (sesion.cancelada && sesion.inicioMs > ahoraMs && ESTADOS_ACTIVOS_DEL_INDICE.includes(f.estado)) {
+      sinSesion++;
+      errores.push({ fila: i + 1, motivo: `La clase "${f.clase}" del ${f.fecha} a las ${f.horaInicio} está cancelada` });
       return;
     }
 
@@ -198,7 +216,8 @@ export async function POST(req: NextRequest) {
   const fmtCuando = (ms: number) => new Intl.DateTimeFormat('es-ES', {
     weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ,
   }).format(new Date(ms));
-  const tocadas = new Set(pendientes.map(p => p.sesionId));
+  // Solo cuentan las clases a las que el archivo añade plazas ocupadas (un lote de faltas o bajas no amplía nada).
+  const tocadas = new Set(pendientes.filter(p => OCUPA_PLAZA.includes(p.estado)).map(p => p.sesionId));
   const ocupadasTras = new Map(ocupadas);
   for (const p of pendientes) {
     if (OCUPA_PLAZA.includes(p.estado)) ocupadasTras.set(p.sesionId, (ocupadasTras.get(p.sesionId) ?? 0) + 1);
@@ -215,18 +234,28 @@ export async function POST(req: NextRequest) {
       detalleSobreAforo: sobre.detalle,
     }, { status: 409 });
   }
-  let aforoAmpliado = 0;
-  for (const a of ampliaciones) {
-    const { error: errAforo } = await admin.from('sesiones')
-      .update({ aforo_maximo: a.nuevoAforo }).eq('id', a.sesionId).eq('studio_id', studioId);
-    if (errAforo) {
-      return errorInterno('reservas:import:aforo', errAforo,
-        `No se ha podido ampliar el aforo de una clase (${aforoAmpliado} ampliadas) y no se ha importado ninguna reserva. Vuelve a intentarlo.`);
-    }
-    aforoAmpliado++;
-  }
-
   // ── Inserción por lotes ────────────────────────────────────────────────────
+  // Cada lote lo decide `importar_reservas_lote` (migr 20261222131000) EN UNA TRANSACCIÓN, bajo el cerrojo de clase de
+  // `reservar_plaza`: el aforo se revalida con los datos de ahora (no con los del principio de la importación) y solo
+  // se amplía lo que quien importa confirmó. Si una clase cambió (otra sala, menos aforo) y el lote ya no cabe sin esa
+  // confirmación, no se escribe nada del lote y se pide confirmar otra vez. `spot_id` siempre null: no hay mapa que heredar.
+  // Sin la migración aplicada la función no existe y se sigue por el camino anterior, como siempre.
+  // Por clase: el aforo que se vio y al que se confirmó subir. La función rechaza si el aforo ha bajado o hace falta más.
+  const ampliables = Object.fromEntries(ampliaciones.map(a => [a.sesionId, { desde: sesionPorId.get(a.sesionId)?.aforo ?? 0, a: a.nuevoAforo }]));
+  let usarLegado = false;
+  let aforoAmpliado = 0;
+  const ampliarLegado = async (): Promise<NextResponse | null> => {
+    for (const a of ampliaciones) {
+      const { error: errAforo } = await admin.from('sesiones')
+        .update({ aforo_maximo: a.nuevoAforo }).eq('id', a.sesionId).eq('studio_id', studioId);
+      if (errAforo) {
+        return errorInterno('reservas:import:aforo', errAforo,
+          `No se ha podido ampliar el aforo de una clase (${aforoAmpliado} ampliadas) y no se ha importado ninguna reserva. Vuelve a intentarlo.`);
+      }
+      aforoAmpliado++;
+    }
+    return null;
+  };
   let importadas = 0;
   const idsCreados: string[] = [];
   for (let i = 0; i < pendientes.length; i += LOTE) {
@@ -236,13 +265,48 @@ export async function POST(req: NextRequest) {
       check_in_en: p.estado === 'ASISTIDA' ? new Date().toISOString() : null,
       creado_en: new Date().toISOString(),
     }));
-    // Una reserva importada no la cobra este sistema (su saldo ya viene hecho de
-    // la otra plataforma): nace NO rastreada, o un reintento de aprobar o de
-    // aceptar una oferta podría cobrarle la sesión. Sin la migración aplicada la
-    // columna no existe y se inserta sin ella, como siempre.
-    let { error } = await admin.from('reservas').insert(lote.map(fila => ({ ...fila, bono_consumo_rastreado: false })));
-    if (error && esColumnaInexistente(error)) {
-      ({ error } = await admin.from('reservas').insert(lote));
+    let error: { code?: string | null; message?: string } | null = null;
+    if (!usarLegado) {
+      // Un interbloqueo (40P01) lo revierte todo: repetir el lote una vez es seguro (los ids son fijos).
+      const filasLote = lote.map(({ id, sesion_id, socio_id, estado, check_in_en, creado_en }) => ({ id, sesion_id, socio_id, estado, check_in_en, creado_en }));
+      const r = await conReintentoPorInterbloqueo(() => admin.rpc('importar_reservas_lote', {
+        p_studio_id: studioId, p_filas: filasLote, p_ampliaciones: ampliables,
+      }));
+      error = r.error;
+      if (!error) {
+        const fila = (r.data as Array<{ aforo_ampliado: number }> | null)?.[0];
+        // Una clase repartida entre dos lotes se ampliaría dos veces: no se cuenta dos veces.
+        aforoAmpliado = Math.min(aforoAmpliado + (fila?.aforo_ampliado ?? 0), ampliaciones.length);
+      } else if (error.code === 'PGRST202' || (error.code === '42883' && /importar_reservas_lote/.test(error.message ?? ''))) {
+        usarLegado = true; // función aún sin crear en esta base
+        error = null;
+      } else if (/AFORO_CAMBIO|SESION_CANCELADA|SOCIO_NO_ENCONTRADO|SESION_NO_ENCONTRADA/.test(error.message ?? '')) {
+        if (batchId && idsCreados.length > 0) {
+          await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
+        }
+        // Error llano (sin `necesitaConfirmacion`): la pantalla de confirmar aforo espera cifras de clases que aquí no hay.
+        // Vale también para una clase cancelada o un cliente borrado mientras se importaba.
+        return NextResponse.json({
+          error: 'Algo ha cambiado mientras se importaba (el aforo o la sala de una clase, una clase cancelada o un cliente borrado) y ya no se pueden escribir todas las reservas. '
+            + `Se han importado ${importadas} y el resto está sin escribir: vuelve a subir el archivo (las ya importadas no se duplican) y confirma el aforo.`,
+          aforoCambiado: true,
+          importadas,
+        }, { status: 409 });
+      }
+    }
+    if (usarLegado) {
+      if (importadas === 0 && aforoAmpliado === 0) {
+        const fallo = await ampliarLegado();
+        if (fallo) return fallo;
+      }
+      // Una reserva importada no la cobra este sistema (su saldo ya viene hecho de
+      // la otra plataforma): nace NO rastreada, o un reintento de aprobar o de
+      // aceptar una oferta podría cobrarle la sesión. Sin la migración aplicada la
+      // columna no existe y se inserta sin ella, como siempre.
+      ({ error } = await admin.from('reservas').insert(lote.map(fila => ({ ...fila, bono_consumo_rastreado: false }))));
+      if (error && esColumnaInexistente(error)) {
+        ({ error } = await admin.from('reservas').insert(lote));
+      }
     }
     if (error) {
       if (batchId && idsCreados.length > 0) {
@@ -250,7 +314,7 @@ export async function POST(req: NextRequest) {
       }
       return errorInterno('reservas:import', error,
         `Se han importado ${importadas} reservas y el proceso se ha detenido ahí. `
-        + 'Comprueba que las socias y las clases del archivo existan ya en tu cuenta, y vuelve a subirlo.',
+        + 'Comprueba que los clientes y las clases del archivo existan ya en tu cuenta, y vuelve a subirlo.',
         500, { importadas });
     }
     idsCreados.push(...lote.map(l => l.id));

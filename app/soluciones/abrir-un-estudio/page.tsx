@@ -70,7 +70,7 @@ const FAQ = [
   },
   {
     q: '¿Puedo cobrar online desde el primer día?',
-    a: 'Sí, en cuanto conectas tu cuenta de Stripe: las alumnas pagan con tarjeta, el dinero va a tu cuenta y Tentare no se queda comisión sobre lo que cobras.',
+    a: 'Sí, en cuanto conectas tu cuenta de Stripe: los clientes pagan con tarjeta, el dinero va a tu cuenta y Tentare no se queda comisión sobre lo que cobras.',
   },
   {
     q: '¿Tentare me ayuda con los trámites de apertura?',
@@ -115,7 +115,7 @@ export default function AbrirUnEstudioPage() {
           { cifra: '1 sesión', texto: 'Para tener tu horario, tus bonos y tu app listos' },
         ]}
       >
-        Uno que esté listo antes que el local: un horario que tus alumnas puedan reservar desde el móvil, bonos y
+        Uno que esté listo antes que el local: un horario que tus clientes puedan reservar desde el móvil, bonos y
         cuotas que se cobren solos y una app con el nombre de tu estudio. Tentare lo monta en tu primera sesión, es
         gratis mientras el estudio es pequeño y crece contigo cuando ya no lo es.
       </ResumenSolucion>
@@ -124,7 +124,7 @@ export default function AbrirUnEstudioPage() {
         titulo="Las semanas en que abres"
         items={[
           { hora: 'Antes de abrir', titulo: 'Publicas tu horario', texto: 'Creas tus clases, tus salas y tus bonos, y compartes el enlace de tu página de reservas en Instagram o en WhatsApp.' },
-          { hora: 'La semana de apertura', titulo: 'Las primeras reservas llegan solas', texto: 'Tus primeras alumnas reservan desde el móvil y, si una clase se llena, entran en la lista de espera.' },
+          { hora: 'La semana de apertura', titulo: 'Las primeras reservas llegan solas', texto: 'Tus primeras clientes reservan desde el móvil y, si una clase se llena, entran en la lista de espera.' },
           { hora: 'El primer mes', titulo: 'Los bonos y las cuotas se cobran solos', texto: <>Con la tarjeta guardada y, si un cobro falla, se reintenta; por domiciliación, con la remesa SEPA que presentas en tu banco. Tú das las clases. Más en <Link href="/funcionalidades/cobros-recurrentes">cobros recurrentes</Link>.</> },
         ]}
       />
@@ -132,7 +132,7 @@ export default function AbrirUnEstudioPage() {
       <FilaProducto
         eyebrow="Tu horario"
         titulo="Tu horario, listo en tu primera sesión"
-        pieza={{ descripcion: 'Ejemplo del día en el calendario de Tentare: tres clases con su ocupación y una llena con dos alumnas en lista de espera.', contenido: <AgendaDia /> }}
+        pieza={{ descripcion: 'Ejemplo del día en el calendario de Tentare: tres clases con su ocupación y una llena con dos clientes en lista de espera.', contenido: <AgendaDia /> }}
         puntos={[
           'Clases semanales que programas una vez',
           'Aforo por sala y lista de espera automática',
@@ -146,16 +146,16 @@ export default function AbrirUnEstudioPage() {
       <FilaProducto
         invertida
         eyebrow="Tu app"
-        titulo="Tu estudio, en el móvil de tus primeras alumnas"
-        pieza={{ descripcion: 'La app de una alumna con la marca de su estudio, en un iPhone: su próxima clase, accesos a reservar y a su plan y su progreso de la semana.', contenido: <AppAlumna />, movil: true }}
+        titulo="Tu estudio, en el móvil de tus primeras clientes"
+        pieza={{ descripcion: 'La app de un cliente con la marca de su estudio, en un iPhone: su próxima clase, el botón para escribir al estudio y accesos a su actividad, su bono y su perfil.', contenido: <AppAlumna />, movil: true }}
         puntos={[
           'Con tu nombre, tu icono y tus colores',
           'En todos los planes, también en el gratuito',
           'Sin pasar por ninguna tienda de aplicaciones',
         ]}
-        enlace={{ href: '/funcionalidades/app-para-alumnas', texto: 'La app de tus alumnas' }}
+        enlace={{ href: '/funcionalidades/app-para-alumnas', texto: 'La app de tus clientes' }}
       >
-        <p>Tus alumnas la añaden a la pantalla de inicio desde el navegador. Desde ahí reservan, cancelan, compran su bono y ven sus próximas clases.</p>
+        <p>Tus clientes la añaden a la pantalla de inicio desde el navegador. Desde ahí reservan, cancelan, compran su bono y ven sus próximas clases.</p>
       </FilaProducto>
 
       <FilaProducto

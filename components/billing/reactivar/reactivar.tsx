@@ -18,8 +18,8 @@ import estilos from './reactivar.module.css';
  * Precios y condiciones son los de Tentare: nada de ofertas que no existen.
  */
 const TEXTOS = {
-  BASE: ['Sin límite de alumnas ni de reservas.', 'Sigue justo donde lo dejaste.'],
-  ESTUDIO: ['Centro de Control, sustituciones e IA incluidos.', 'Sigue justo donde lo dejaste.'],
+  BASE: ['Sin límite de clientes ni de reservas.', 'Sigue justo donde lo dejaste.'],
+  ESTUDIO: ['Oportunidades y Autopilot de Rendimiento, sustituciones e IA incluidos.', 'Sigue justo donde lo dejaste.'],
 } as const;
 
 export function Reactivar({ estudio }: { estudio: string }) {

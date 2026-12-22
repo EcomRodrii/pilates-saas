@@ -126,6 +126,12 @@ const consecuencia = (page: Page) => page.getByRole('dialog').locator('[data-con
 
 async function abrirReservas(page: Page) {
   await page.goto('/configuracion?tab=estudio&sub=reservas');
+  await expect(valorFila(page, 'cancelar-y-recuperar')).toBeVisible({ timeout: 30_000 });
+}
+
+// El aviso a los clientes vive en «Mensajes y avisos».
+async function abrirAvisos(page: Page) {
+  await page.goto('/configuracion?tab=comunicacion');
   await expect(avisosEnConfiguracion(page)).toBeVisible({ timeout: 30_000 });
 }
 
@@ -136,7 +142,6 @@ test('las filas dicen lo que el estudio tiene guardado, y cada cajón lo que va 
   await expect(valorFila(page, 'cancelar-y-recuperar')).toHaveText('Hasta 24 h antes · después pierde la sesión');
   await expect(valorFila(page, 'si-se-cancela-una-clase')).toHaveText('Devuelve la sesión · sin mínimo');
   await expect(valorFila(page, 'lista-de-espera')).toHaveText('Oferta de 15 min');
-  await expect(avisosEnConfiguracion(page)).toHaveAttribute('aria-checked', 'true');
 
   await page.locator('#cancelar-y-recuperar').click();
   await expect(consecuencia(page)).toHaveText('Si cancela con menos de 24 h, no recupera la sesión.');
@@ -164,10 +169,11 @@ test('con otros valores guardados, otras filas', async ({ page }) => {
   await expect(valorFila(page, 'cancelar-y-recuperar')).toHaveText('Cancela hasta el último momento');
   await expect(valorFila(page, 'si-se-cancela-una-clase')).toHaveText('No devuelve la sesión · sin mínimo');
   await expect(valorFila(page, 'lista-de-espera')).toHaveText('Sin lista de espera');
-  await expect(avisosEnConfiguracion(page)).toHaveAttribute('aria-checked', 'false');
   // Sin plazo no hay «cancelar tarde» del que hablar.
   await page.locator('#cancelar-y-recuperar').click();
   await expect(consecuencia(page)).toHaveText('Recupera la sesión cancele cuando cancele: no hay plazo de cancelación.');
+  await abrirAvisos(page);
+  await expect(avisosEnConfiguracion(page)).toHaveAttribute('aria-checked', 'false');
 });
 
 for (const fallo of [400, 500, 'red'] as const) {
@@ -215,7 +221,7 @@ test('«Guardar» sale bien: la fila cambia', async ({ page }) => {
 for (const fallo of [400, 500, 'red'] as const) {
   test(`el aviso a los clientes falla (${fallo}): el interruptor vuelve a lo guardado y dice por qué`, async ({ page }) => {
     const { patchesAvisar, patchesStudio } = await montar(page, { falloAvisar: fallo });
-    await abrirReservas(page);
+    await abrirAvisos(page);
 
     const toggle = avisosEnConfiguracion(page);
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
@@ -234,7 +240,7 @@ for (const fallo of [400, 500, 'red'] as const) {
 
 test('el aviso a los clientes: doble toque = una escritura, y se queda en lo guardado de verdad', async ({ page }) => {
   const { patchesAvisar, patchesStudio } = await montar(page, { retrasoAvisarMs: 1500 });
-  await abrirReservas(page);
+  await abrirAvisos(page);
 
   const toggle = avisosEnConfiguracion(page);
   await expect(toggle).toBeEnabled();
@@ -251,14 +257,14 @@ test('el aviso a los clientes: doble toque = una escritura, y se queda en lo gua
   expect(patchesStudio).toHaveLength(0);
 });
 
-test('Sustituciones, propietaria: el mismo ajuste y el enlace a Configuración', async ({ page }) => {
+test('Sustituciones, propietario: el mismo ajuste y el enlace a Configuración', async ({ page }) => {
   const { patchesAvisar } = await montar(page);
   await page.goto('/sustituciones');
 
   const toggle = interruptorAvisar(page);
   await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
   const enlace = page.getByRole('link', { name: 'Qué más pasa cuando una clase cambia' });
-  await expect(enlace).toHaveAttribute('href', '/configuracion?tab=reservas#ajuste-avisar-alumnas');
+  await expect(enlace).toHaveAttribute('href', '/configuracion?tab=comunicacion#ajuste-avisar-alumnas');
 
   await enlace.click();
   await expect(avisosEnConfiguracion(page)).toBeFocused({ timeout: 30_000 });
@@ -299,7 +305,7 @@ test('Sustituciones, recepción: lo que pasa y quién lo decide, sin interruptor
   await page.goto('/sustituciones');
 
   await expect(page.getByText(
-    'Tentare avisa a sus clientes por email y en su app cuando se cubre, se mueve o se cancela una clase. Lo decide la propietaria o la gerencia.',
+    'Tentare avisa a sus clientes por email y en su app cuando se cubre, se mueve o se cancela una clase. Lo decide el propietario o la gerencia.',
   )).toBeVisible({ timeout: 30_000 });
   await expect(interruptorAvisar(page)).toHaveCount(0);
   // El marco del panel tiene su propio enlace de cuenta a /configuracion; lo que

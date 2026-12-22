@@ -10,7 +10,7 @@ const diasAntes = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOStr
 const diasDespues = (n: number) => new Date(NOW.getTime() + n * 86400000).toISOString();
 
 const socio = (p: Partial<Socio> & Pick<Socio, 'id'>): Socio =>
-  ({ studioId: 'e1', nombre: 'Socia', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(100), activo: true, ...p });
+  ({ studioId: 'e1', nombre: 'Cliente', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(100), activo: true, ...p });
 
 // El plan de las suscripciones de prueba: una cuota mensual (da derecho a reservar mientras está vigente).
 const PLANES = [{ id: 'p', studioId: 'e1', nombre: 'Mensual', descripcion: null, precio: 50, tipo: 'MENSUAL', sesiones: null, activo: true } as PlanTarifa];
@@ -57,7 +57,7 @@ test('OR: basta con que se cumpla una condición', () => {
   assert.equal(evaluarSegmento(def, s, ctx([s])), true);
 });
 
-test('dias_desde_ultima_visita: socia que nunca ha venido no cumple una condición numérica (sin dato ≠ infinito)', () => {
+test('dias_desde_ultima_visita: cliente que nunca ha venido no cumple una condición numérica (sin dato ≠ infinito)', () => {
   const s = socio({ id: 's1' });
   const def: DefinicionSegmento = { operador: 'AND', condiciones: [{ campo: 'dias_desde_ultima_visita', comparador: 'mayor_que', valor: 30 }] };
   assert.equal(evaluarSegmento(def, s, ctx([s], [], [])), false);
@@ -66,10 +66,14 @@ test('dias_desde_ultima_visita: socia que nunca ha venido no cumple una condici�
 test('dias_desde_ultima_visita: se calcula desde la última reserva ASISTIDA', () => {
   const s = socio({ id: 's1' });
   const reservas: Reserva[] = [
-    { id: 'r1', studioId: 'e1', sesionId: 'se1', socioId: 's1', estado: 'ASISTIDA', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, creadoEn: diasAntes(45) },
+    { id: 'r1', studioId: 'e1', sesionId: 'se1', socioId: 's1', estado: 'ASISTIDA', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, creadoEn: diasAntes(100) },
   ];
+  // La fecha es la de la clase: la reserva se hizo hace 100 días en los dos casos.
+  const clase = (hace: number): Sesion => (
+    { id: 'se1', studioId: 'e1', tipoClaseId: 't1', salaId: 'sa1', instructorId: 'i1', inicio: diasAntes(hace), fin: diasAntes(hace), aforoMaximo: 10, cancelada: false, notas: null, precioPuntual: null });
   const def: DefinicionSegmento = { operador: 'AND', condiciones: [{ campo: 'dias_desde_ultima_visita', comparador: 'mayor_que', valor: 30 }] };
-  assert.equal(evaluarSegmento(def, s, ctx([s], [], reservas)), true);
+  assert.equal(evaluarSegmento(def, s, ctx([s], [], reservas, [clase(45)])), true);
+  assert.equal(evaluarSegmento(def, s, ctx([s], [], reservas, [clase(2)])), false);
 });
 
 test('tiene_reserva_futura: solo cuenta una sesión no cancelada con inicio en el futuro', () => {

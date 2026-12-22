@@ -57,7 +57,7 @@ test('el tope acota lo que se PINTA, no lo que se cuenta', () => {
 
 // ── "lo hace Tentare" sale del mismo dueño que el botón (efecto-aprobar.ts) ──
 
-test('«la hago yo con un toque» solo donde el botón del Centro de Control no dice «Hecho»', () => {
+test('«la hago yo con un toque» solo donde el botón de Rendimiento no dice «Hecho»', () => {
   const r = resumirAcciones([
     rec({ titulo: 'email', tipo: 'ENVIAR_REACTIVACION', accion: { tipo: 'ENVIAR_EMAIL' } }),
     rec({ titulo: 'mensaje', accion: { tipo: 'CONTACTO_MANUAL' } }),

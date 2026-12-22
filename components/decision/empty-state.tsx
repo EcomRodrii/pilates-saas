@@ -1,7 +1,5 @@
 'use client';
 
-import { Card, CardContent } from '@/components/ui/card';
-
 // Modo aprendizaje (Bible doc 5 §20, Núcleo §9): pantalla mientras NO existe
 // todavía ningún `resumen_diario` persistido para este estudio — el gate real
 // es "¿ha corrido ya el primer análisis?", no "¿cuántas semanas de historial
@@ -13,8 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 // con qué hacer mientras tanto.
 export function EmptyState() {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 px-4 pb-10 pt-4 text-center">
         <p className="font-heading text-[17px] font-semibold text-foreground">
           Aún estoy conociendo tu estudio
         </p>
@@ -28,7 +25,6 @@ export function EmptyState() {
           <span>✓ Añadir clientes</span>
           <span>✓ Registrar pagos</span>
         </div>
-      </CardContent>
-    </Card>
+    </div>
   );
 }

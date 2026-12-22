@@ -30,12 +30,12 @@ const FAQ = [
     a: 'Lo marcas fuera de servicio con las fechas que sepas —o sin fecha de fin si aún no sabes cuándo vuelve— y la capacidad de todas las clases que solapan ese periodo baja sola. No hay que editar clase por clase.',
   },
   {
-    q: '¿Las alumnas eligen puesto?',
+    q: '¿Los clientes eligen puesto?',
     a: 'La sala puede tener su mapa de puestos con posición y tipo, así que una reserva puede quedar asociada a un reformer concreto. Si prefieres no gestionarlo a ese nivel, trabajas solo con el aforo de la sala.',
   },
   {
     q: '¿Puedo reprogramar una clase arrastrándola?',
-    a: 'Sí. El calendario permite mover clases y ajustar horarios directamente, y desde ahí mismo se dispara lo que corresponda: avisar a las alumnas reservadas si el cambio les afecta.',
+    a: 'Sí. El calendario permite mover clases y ajustar horarios directamente, y desde ahí mismo se dispara lo que corresponda: avisar a los clientes reservados si el cambio les afecta.',
   },
 ];
 
@@ -47,7 +47,7 @@ export default function CalendarioPage() {
       h1={<>Tu semana cuadrada, puesto a puesto.</>}
       intro={<>Series recurrentes, varias salas a la vez y capacidad contada por máquina — no un número de aforo que hay que corregir a mano cada vez que algo se rompe.</>}
       chips={['Series recurrentes', 'Multi-sala', 'Capacidad por reformer']}
-      pieza={{ descripcion: 'Ejemplo del día en el calendario de Tentare: tres clases con su ocupación y una llena con dos alumnas en lista de espera.', contenido: <AgendaDia /> }}
+      pieza={{ descripcion: 'Ejemplo del día en el calendario de Tentare: tres clases con su ocupación y una llena con dos clientes en lista de espera.', contenido: <AgendaDia /> }}
     >
       <Seccion id="problema" titulo="El aforo de un estudio de Pilates no es un número">
         <Entradilla>
@@ -87,7 +87,7 @@ export default function CalendarioPage() {
           filas={[
             ['Una clase concreta de la semana que viene', 'Solo esa sesión — la serie sigue igual'],
             ['El horario a partir de septiembre', 'Esa sesión y todas las siguientes'],
-            ['La instructora de todo el trimestre', 'Esa sesión y las siguientes, en una operación'],
+            ['El instructor de todo el trimestre', 'Esa sesión y las siguientes, en una operación'],
             ['Una clase que ya pasó', 'Nada: el histórico no se reescribe'],
           ]}
         />
@@ -104,8 +104,8 @@ export default function CalendarioPage() {
           items={[
             { titulo: 'Vista lista, semana o día', body: 'La misma agenda desde tres ángulos, según si estás cuadrando el trimestre o mirando qué hay esta tarde.' },
             { titulo: 'Arrastrar para reprogramar', body: 'Mover una clase de hora o de sala sin abrir un formulario.' },
-            { titulo: 'Filtros por tipo, instructora y sala', body: 'Para responder «¿qué da Marta esta semana?» sin leer la rejilla entera.' },
-            { titulo: 'Incidencias por clase', body: 'Una nota abierta en una sesión concreta —la calefacción, una alumna que avisó— que se resuelve y se cierra.' },
+            { titulo: 'Filtros por tipo, instructor y sala', body: 'Para responder «¿qué da Marta esta semana?» sin leer la rejilla entera.' },
+            { titulo: 'Incidencias por clase', body: 'Una nota abierta en una sesión concreta —la calefacción, un cliente que avisó— que se resuelve y se cierra.' },
             { titulo: 'Aviso de solape de sala', body: 'Dos clases no pueden ocupar la misma sala a la vez sin que te enteres al crearlas.' },
             { titulo: 'Pase de acceso por QR', body: 'Para marcar la asistencia de quien entra, sin lista en papel.' },
           ]}
@@ -118,7 +118,7 @@ export default function CalendarioPage() {
         </p>
         <ul style={{ fontSize: 17, lineHeight: 1.66, color: '#3A3A34', paddingLeft: 22, margin: '0 0 17px' }}>
           <li style={{ marginBottom: 8 }}>
-            La capacidad real es la que ven las alumnas al{' '}
+            La capacidad real es la que ven los clientes al{' '}
             <Link href="/funcionalidades/reservas-online">reservar</Link>, y la que decide cuándo entra la{' '}
             <Link href="/funcionalidades/lista-de-espera">lista de espera</Link>.
           </li>
@@ -130,8 +130,8 @@ export default function CalendarioPage() {
           <li>Las clases pasadas son el historial con el que se sabe quién ha dado antes cada tipo de clase.</li>
         </ul>
         <Limite titulo="Lo que no hace">
-          No hay pantalla de kiosko en tablet para que la alumna fiche al entrar: la asistencia se marca desde el calendario
-          o con el pase por QR. Y las series se crean desde el panel, no desde la app de la instructora.
+          No hay pantalla de kiosko en tablet para que el cliente fiche al entrar: la asistencia se marca desde el calendario
+          o con el pase por QR. Y las series se crean desde el panel, no desde la app del instructor.
         </Limite>
       </Seccion>
 

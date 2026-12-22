@@ -36,7 +36,7 @@ test('la frase del fundador va literal, con la tilde de «Tú»', () => {
   assert.equal(FRASE_FOUNDING, 'Tú eres la prioridad. Si tu estudio crece, crecemos contigo.');
 });
 
-test('Founding Studio gratis incluye todo menos varias sedes, sin tope de alumnas', () => {
+test('Founding Studio gratis incluye todo menos varias sedes, sin tope de clientes', () => {
   // `appPropia` (#2716) es la app del estudio en la App Store: solo Estudio y
   // Cadena, y todavía no existe, así que la web no la vende y «todo menos varias
   // sedes» sigue siendo verdad. El día que se venda, este test falla a propósito:
@@ -112,7 +112,7 @@ test('la web no promete la prueba de 7 días ni Founding Studio a 29 €', () =>
   assert.deepEqual(fallos, []);
 });
 
-test('el texto central de la web ya no habla de alumnas como límite', () => {
+test('el texto central de la web ya no habla de clientes como límite', () => {
   // 13-nov-2026: el plan gratis mide solo reservas. Las páginas comerciales con la cifra
   // escrita a mano (comparativas, soluciones, funcionalidades, recursos, home) las decide
   // el fundador: se listan en el PR, no se reescriben solas.

@@ -48,6 +48,8 @@ const eslintConfig = defineConfig([
     // página de «Sin conexión» y los `cordova*.js` vacíos de Capacitor. Es
     // salida generada, igual que `.next/**`.
     "ios/**",
+    // Supabase local runtime output (including generated edge-runtime bundles).
+    "supabase/.temp/**",
   ]),
   {
     // Los scripts de `scripts/*.mjs` son el ÚNICO código del repo que nadie

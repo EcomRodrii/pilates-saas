@@ -23,10 +23,14 @@ export default function Contenido() {
 
       <h2 style={{ ...h2, marginTop: 4 }}>Crear la clase de cada semana</h2>
       <p>
-        En el <strong>Calendario</strong>, botón <strong>«Crear clase»</strong> → <strong>«Clase semanal»</strong> (la
-        otra opción, «Clase», es para un día concreto). Se abre «Nueva clase semanal»: eliges el tipo de clase, la instructora, la sala, la hora y la duración, marcas los{' '}
-        <strong>días de la semana</strong> y pones fecha de inicio y de fin. Antes de confirmar te dice cuántas
-        clases se van a crear, y te avisa si alguna se solapa con la sala o con la instructora.
+        En el <strong>Calendario</strong>, botón <strong>«Crear clase»</strong>. Primero eliges{' '}
+        <strong>«Cada semana»</strong> (la otra opción, «Una sola vez», es para un día concreto) y con qué tipo de
+        clase empiezas, o «Crear desde cero» si aún no lo tienes: le pones nombre y duración ahí mismo. Luego, en una
+        sola página, la fecha de la primera clase y la hora, marcas los{' '}
+        <strong>días de la semana</strong> y hasta cuándo (con un toque: 4 semanas, 3 meses, 6 meses o 1 año, o una
+        fecha exacta), y luego la sala y el instructor. Ves las fechas que se van a crear; si alguna choca con otra
+        clase de esa sala o de ese instructor, o cae en un cierre del centro, sale tachada, se salta y te dice por
+        qué. Debajo ves cómo la reservan tus clientes y las notas, y con «Crear clases» se crean todas.
       </p>
       <p>
         En las vistas de Día y Semana, las clases de una serie llevan el icono ↻ («Se repite cada semana»), y al
@@ -37,7 +41,7 @@ export default function Contenido() {
       <p>
         Es la tercera vista del calendario, junto a Día y Semana, y está hecha para mirar el horario como
         horario y no como agenda: <strong>una columna por día y una tarjeta por serie</strong>, con su hora, su sala,
-        su instructora, el aforo y hasta cuándo va.
+        su instructor, el aforo y hasta cuándo va.
       </p>
       <p>
         Cada tarjeta dice también cuántas <Link href="/ayuda/bonos/plazas-fijas" style={enlace}>clases fijas</Link>{' '}
@@ -71,12 +75,12 @@ export default function Contenido() {
       <p>
         Dices cuántas <strong>semanas más</strong> —de 1 a 104— y te responde con el número de clases que se crean y
         hasta qué fecha. La serie se alarga con <strong>la misma configuración</strong>: horario, sala, tipo de clase,
-        instructora, aforo y las notas de su última clase. Lo que ya está en el calendario no se toca.
+        instructor, aforo y las notas de su última clase. Lo que ya está en el calendario no se toca.
       </p>
       <p>Y te dice antes de confirmar lo que no va a salir redondo:</p>
       <ul style={lista}>
         <li>Las fechas que <strong>no</strong> se crean, con su motivo: la sala está ocupada a esa hora, ya hay una clase igual, o el centro está cerrado ese día.</li>
-        <li>Las clases que quedarían <strong>sin instructora</strong>, porque la de siempre ya tiene otra clase a esa hora o porque ya no está en el equipo.</li>
+        <li>Las clases que quedarían <strong>sin instructor</strong>, porque la de siempre ya tiene otra clase a esa hora o porque ya no está en el equipo.</li>
         <li>Que las <strong>clases fijas de ese hueco siguen</strong>: a esos clientes se les reserva cada semana como hasta ahora, sin que tengas que hacer nada.</li>
       </ul>
 
@@ -113,10 +117,10 @@ export default function Contenido() {
         <li>El botón dice <strong>cuántas clases se crean</strong> con lo que tienes marcado.</li>
       </ul>
       <p>
-        Cada clase sale igual que al renovar: su sala, su instructora, su aforo, y las <strong>clases fijas</strong>{' '}
+        Cada clase sale igual que al renovar: su sala, su instructor, su aforo, y las <strong>clases fijas</strong>{' '}
         de ese hueco siguen. Las fechas con la sala ocupada, con una clase igual o con el centro cerrado no se crean.
-        Las <strong>clases sueltas no se copian</strong>, y el diálogo te dice cuántas hay. Pueden hacerlo la
-        propietaria, la gerencia y recepción.
+        Las <strong>clases sueltas no se copian</strong>, y el diálogo te dice cuántas hay. Pueden hacerlo el
+        propietario, la gerencia y recepción.
       </p>
 
       <AyudaResultado>

@@ -76,6 +76,11 @@ const ACEPTADAS = {
   // uno (grants de reservar_numero_factura, índice único de socios excluyendo
   // borrado_en, default de reserva_exigir_plan, tiene_consentimiento_salud).
   sinAplicar: [
+    // Verificado en producción el 2026-11-29: public.dar_plaza_fija_con_cupo
+    // ya cuenta socias únicas y conserva EXECUTE solo para service_role. La
+    // migración 20261128140000 aporta ese efecto, pero el catálogo remoto lo
+    // registra con otro nombre; no ejecutar `migration repair` para maquillarlo.
+    'plaza_fija_aforo_por_clienta',
     // Verificado en producción el 2026-11-28: existen las tres columnas en
     // public.studios y authenticated conserva UPDATE sobre ellas. La deriva es
     // solo del registro de migraciones; no falta el efecto de estas dos DDL.
@@ -87,10 +92,10 @@ const ACEPTADAS = {
     'res1_reservar_plaza_respeta_limite_y_solape',
     'studios_gestoria_email',
     // Verificado en producción el 2026-12-03: la función `dar_plaza_fija_con_cupo` ya cuenta personas únicas (sin
-    // EXECUTE para anon ni authenticated), y `studios.pedir_valoracion_por_email` existe (boolean not null default
-    // true, con UPDATE para authenticated). Falta solo su nombre en el registro.
+    // EXECUTE para anon ni authenticated). Falta solo su nombre en el registro.
+    // (`studios_pedir_valoracion_por_email` salió de esta lista: la reconciliación forward-only ya está en el
+    // catálogo remoto y el check la da por reconciliada.)
     'plaza_fija_aforo_por_clienta',
-    'studios_pedir_valoracion_por_email',
   ],
 }
 
@@ -232,6 +237,23 @@ function autocomprobacion() {
   deep(arreglada.arregladas, ['vieja_sin_aplicar'])
   deep(arreglada.nuevasSinFichero, [])
 
+  // La deriva real no queda silenciada hasta que el catálogo remoto registra
+  // la migración forward-only que repone el DDL que faltaba.
+  // Con base propia y vacía: la lista ACEPTADAS real ya acepta este nombre, y
+  // usarla aquí hacía que la prueba dependiera de la deriva aceptada de hoy.
+  const sinBase = { sinAplicar: [], sinFichero: [] }
+  const antesDeReconciliar = veredicto(
+    ['studios_pedir_valoracion_por_email', 'reconciliar_preferencia_email_valoracion'], [], sinBase,
+  )
+  deep(antesDeReconciliar.nuevasSinAplicar, ['reconciliar_preferencia_email_valoracion', 'studios_pedir_valoracion_por_email'])
+  const efectoRepuesto = veredicto(
+    ['studios_pedir_valoracion_por_email', 'reconciliar_preferencia_email_valoracion'],
+    ['reconciliar_preferencia_email_valoracion'],
+    sinBase,
+  )
+  deep(efectoRepuesto.nuevasSinAplicar, [])
+  deep(efectoRepuesto.reconciliadas, ['studios_pedir_valoracion_por_email'])
+
   console.log('autocomprobación OK')
 }
 
@@ -246,10 +268,20 @@ export function diferencia(repo, prod) {
 
 const nuevas = (encontradas, aceptadas) => encontradas.filter((n) => !aceptadas.includes(n))
 
+// El nombre histórico solo queda reconciliado cuando el catálogo remoto confirma
+// la migración forward-only que restaura su efecto. Mientras tanto el check sigue rojo.
+const RECONCILIACIONES = {
+  studios_pedir_valoracion_por_email: 'reconciliar_preferencia_email_valoracion',
+}
+
 // Toda la decisión, sin red ni proceso: es lo único con lógica, así que es lo
 // único que hay que poder probar.
 export function veredicto(repo, prod, aceptadas = ACEPTADAS, enPRs = []) {
   const { sinAplicar, sinFichero } = diferencia(repo, prod)
+  const reconciliadas = Object.entries(RECONCILIACIONES)
+    .filter(([historica, forward]) => sinAplicar.includes(historica) && prod.includes(forward))
+    .map(([historica]) => historica)
+  const pendientesTrasReconciliar = sinAplicar.filter((n) => !reconciliadas.includes(n))
   // Aplicada, sin fichero en main, pero SU FICHERO VIENE EN UN PR ABIERTO: eso
   // no es deriva, es el flujo normal a mitad de camino. Se informa y no se
   // falla. Solo aplica en este sentido: una migración mergeada y sin aplicar
@@ -257,23 +289,24 @@ export function veredicto(repo, prod, aceptadas = ACEPTADAS, enPRs = []) {
   // estar desplegado contra un esquema que no existe.
   const enVuelo = nuevas(sinFichero, aceptadas.sinFichero).filter((n) => enPRs.includes(n))
   return {
-    nuevasSinAplicar: nuevas(sinAplicar, aceptadas.sinAplicar),
+    nuevasSinAplicar: nuevas(pendientesTrasReconciliar, aceptadas.sinAplicar),
     nuevasSinFichero: nuevas(sinFichero, aceptadas.sinFichero).filter((n) => !enPRs.includes(n)),
     enVuelo,
     heredadas: sinAplicar.length + sinFichero.length,
     // Una aceptada que ya no aparece es una divergencia ARREGLADA. Se avisa sin
     // fallar: que a nadie le toque pelearse con el check por hacer lo correcto.
     arregladas: [
-      ...aceptadas.sinAplicar.filter((n) => !sinAplicar.includes(n)),
+      ...aceptadas.sinAplicar.filter((n) => !pendientesTrasReconciliar.includes(n)),
       ...aceptadas.sinFichero.filter((n) => !sinFichero.includes(n)),
     ],
+    reconciliadas,
   }
 }
 
 async function main() {
   if (process.argv.includes('--autocomprobacion')) return autocomprobacion()
 
-  const { nuevasSinAplicar, nuevasSinFichero, heredadas, arregladas, enVuelo } = veredicto(
+  const { nuevasSinAplicar, nuevasSinFichero, heredadas, arregladas, enVuelo, reconciliadas } = veredicto(
     nombresEnRepo(),
     nombresEnProduccion(),
     ACEPTADAS,
@@ -288,6 +321,10 @@ async function main() {
 
   if (arregladas.length) {
     console.log(`Arregladas desde el último baseline (bórralas de ACEPTADAS):\n  ${arregladas.join('\n  ')}\n`)
+  }
+
+  if (reconciliadas.length) {
+    console.log(`Efecto histórico confirmado por migración forward-only:\n  ${reconciliadas.join('\n  ')}\n`)
   }
 
   if (!nuevasSinAplicar.length && !nuevasSinFichero.length) {

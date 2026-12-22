@@ -1,4 +1,6 @@
 import { registerHooks } from 'node:module';
+import { existsSync, statSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // Hook de resolución solo para `node --test`: sustituye 'server-only' por un
 // módulo vacío — nunca toca la resolución de `react` ni de nada más.
@@ -31,6 +33,29 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === 'server-only') {
       return { url: ESPECIFICADOR_VIRTUAL, shortCircuit: true };
+    }
+    // Alias `@/` de tsconfig, SOLO para `node --test`: permite importar una ruta de app/api y llamarla con una
+    // petición real contra el Supabase local. Prueba `.ts`, `.tsx` y `/index.ts`; si no existe, sigue lo normal.
+    if (specifier.startsWith('@/')) {
+      const base = fileURLToPath(new URL(`../${specifier.slice(2)}`, import.meta.url));
+      for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+        if (existsSync(c) && statSync(c).isFile()) return nextResolve(pathToFileURL(c).href, context);
+      }
+    }
+    // `next/server`, `next/headers`… son CJS sin extensión: Node ESM exige `.js`. Solo para `node --test`.
+    if (/^next\/[a-z-]+$/.test(specifier)) {
+      try { return nextResolve(specifier, context); } catch { return nextResolve(`${specifier}.js`, context); }
+    }
+    // Relativos sin extensión (`./tipos-clase-tope`): Next/TS los resuelven, Node ESM no. Solo para `node --test`
+    // y solo si lo normal falla, para no cambiar nada de lo que ya resolvía.
+    if (/^\.\.?\//.test(specifier) && context.parentURL?.startsWith('file:') && !/\.[cm]?[jt]sx?$|\.json$/.test(specifier)) {
+      try { return nextResolve(specifier, context); } catch (e) {
+        const base = fileURLToPath(new URL(specifier, context.parentURL));
+        for (const c of [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+          if (existsSync(c) && statSync(c).isFile()) return nextResolve(pathToFileURL(c).href, context);
+        }
+        throw e;
+      }
     }
     return nextResolve(specifier, context);
   },

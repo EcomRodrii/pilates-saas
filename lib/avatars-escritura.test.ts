@@ -19,7 +19,7 @@ test('clasificación: el orden de ramas importa (favicon-borrador antes que favi
 
 const base = { esDelEstudio: true, esPropia: false };
 
-test('A25: una INSTRUCTORA ya no escribe marca, foto de propietaria, de compañera ni de socia', () => {
+test('A25: un INSTRUCTOR ya no escribe marca, foto de propietario, de compañera ni de cliente', () => {
   for (const nombre of ['logo-est-1', 'favicon-borrador-est-1', 'bienvenida-est-1', 'portal-est-1-hero', 'admin-est-1', 'clase-tc-1', 'claselogo-tc-1', 'banner-b', 'producto-p']) {
     assert.equal(puedeEscribirRutaAvatar({ ...base, nombre, rol: 'INSTRUCTOR' }), false, nombre);
   }
@@ -27,7 +27,7 @@ test('A25: una INSTRUCTORA ya no escribe marca, foto de propietaria, de compañe
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'soc-1', rol: 'INSTRUCTOR' }), false);
 });
 
-test('la instructora SIGUE pudiendo cambiar su propia foto (tab-perfil de /mi-perfil)', () => {
+test('el instructor SIGUE pudiendo cambiar su propia foto (/mi-perfil)', () => {
   assert.equal(puedeEscribirRutaAvatar({ ...base, esPropia: true, nombre: 'instructor-yo', rol: 'INSTRUCTOR' }), true);
 });
 
@@ -40,7 +40,7 @@ test('marca (logo, favicon de borrador, portada): solo PROPIETARIO', () => {
   }
 });
 
-test('favicon publicado: nadie desde el navegador, ni la propietaria (lo copia el servidor)', () => {
+test('favicon publicado: nadie desde el navegador, ni el propietario (lo copia el servidor)', () => {
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION', 'INSTRUCTOR'] as Rol[]) {
     assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'favicon-est-1', rol }), false, rol);
   }
@@ -54,7 +54,7 @@ test('portal y banner (Inicio del portal, Contenido): PROPIETARIO y MANAGER sí,
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'banner-b', rol: 'RECEPCION' }), false);
 });
 
-test('admin-<studio> es la foto de la propietaria: solo PROPIETARIO', () => {
+test('admin-<studio> es la foto del propietario: solo PROPIETARIO', () => {
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'admin-est-1', rol: 'PROPIETARIO' }), true);
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'admin-est-1', rol: 'MANAGER' }), false);
 });
@@ -64,13 +64,13 @@ test('producto-: quien mueve dinero (PROPIETARIO, RECEPCION), igual que la RLS d
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'producto-p', rol: 'MANAGER' }), false);
 });
 
-test('instructor-: el manager solo sobre fichas INSTRUCTOR/RECEPCION; la propietaria sobre todas', () => {
+test('instructor-: el manager solo sobre fichas INSTRUCTOR/RECEPCION; el propietario sobre todas', () => {
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'instructor-x', rol: 'MANAGER', rolFichaInstructora: 'INSTRUCTOR' }), true);
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'instructor-x', rol: 'MANAGER', rolFichaInstructora: 'MANAGER' }), false);
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'instructor-x', rol: 'PROPIETARIO', rolFichaInstructora: 'MANAGER' }), true);
 });
 
-test('socia: ella misma (sin rol de staff) o quien gestiona clientes', () => {
+test('cliente: ella misma (sin rol de staff) o quien gestiona clientes', () => {
   assert.equal(puedeEscribirRutaAvatar({ esDelEstudio: false, esPropia: true, nombre: 'soc-1', rol: null }), true);
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'soc-1', rol: 'RECEPCION' }), true);
 });
@@ -81,7 +81,7 @@ test('otro estudio: nunca, con ningún rol', () => {
   }
 });
 
-test('network-: solo la dueña del perfil, ni la propietaria', () => {
+test('network-: solo la dueña del perfil, ni el propietario', () => {
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'network-red-1', rol: 'PROPIETARIO' }), false);
   assert.equal(puedeEscribirRutaAvatar({ esDelEstudio: false, esPropia: true, nombre: 'network-red-1', rol: null }), true);
 });
@@ -168,7 +168,7 @@ test('contrato: el orden de ramas del SQL es el mismo que el del clasificador TS
   }
 });
 
-test('portada-correo: la foto de un correo la pone solo la propietaria', () => {
+test('portada-correo: la foto de un correo la pone solo el propietario', () => {
   // Mismo criterio que la RLS de `plantillas_email` y que
   // /api/plantillas-email/preview, que responde 403 a cualquier otro rol.
   assert.equal(clasificarRutaAvatar('portada-correo-est-1-reserva'), 'portada-correo');

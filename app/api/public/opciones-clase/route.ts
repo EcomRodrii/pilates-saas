@@ -6,7 +6,7 @@ import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
-import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { comprobarModoStripe, comprobarParDeClaves } from '@/lib/billing/modo-stripe';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { opcionDePrueba, opcionesDeClase } from '@/lib/reservar/opciones-de-clase';
@@ -14,6 +14,8 @@ import { pruebaCubreTipo, pruebaParaSocia } from '@/lib/billing/clase-prueba';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { errorInterno } from '@/lib/errores-servidor';
+import { primeraVezConPlan } from '@/lib/billing/matricula-online';
+import { hoyEnEstudio } from '@/lib/utils';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las opciones para venir a UNA clase, dichas por el SERVIDOR (P06 · Fase A,
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
     const key = process.env.STRIPE_SECRET_KEY;
     const [{ data: studio }, bloqueoSuscripcion] = await Promise.all([
       admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle(),
-      bloqueoPorSuscripcion(studioId),
+      bloqueoCobroAClienta(studioId),
     ]);
     const pagosOnline = !!key && !key.startsWith('sk_test_XXXX') && comprobarModoStripe().puedeCobrar && comprobarParDeClaves().ok
       && !!studio?.stripe_account_id && !bloqueoSuscripcion;
@@ -94,7 +96,7 @@ export async function POST(req: NextRequest) {
     const { data: planRows } = await admin.from('planes_tarifa').select('*').eq('studio_id', studioId);
     const planes = await hidratarTiposDePlanes(admin as never, studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa));
     const { opciones, precioEspecial } = opcionesDeClase({
-      planes, tipoClaseId, precioPuntualSesion: (ses.precio_puntual as number | null) ?? null,
+      planes, tipoClaseId, precioPuntualSesion: (ses.precio_puntual as number | null) ?? null, conCuotas: true,
     });
 
     // P07: la clase de prueba, PRIMERA, solo si el servidor la considera nueva (`pruebaParaSocia`, el mismo dueño que
@@ -104,12 +106,38 @@ export async function POST(req: NextRequest) {
     const opcionPrueba = prueba && pruebaCubreTipo(prueba, tipoClaseId) && (prueba.gratis || pagosOnline)
       ? [opcionDePrueba(prueba)] : [];
 
+    // Llena, pero con lista de espera: se le ofrecen los BONOS que cubren la clase. Los compra como en la tienda (sin la
+    // clase: no se retiene plaza que no hay) y con él se apunta a la cola. Ni la suelta ni la prueba: sería cobrar una
+    // clase que quizá no llega a hacer.
+    const paraLaEspera = !plaza.ok && plaza.codigo === 'llena-con-espera' && pagosOnline && !precioEspecial
+      ? opciones.filter((o) => o.tipo === 'bono' && !o.noPagable) : [];
+    // Una cuota que ya tiene viva no se le ofrece: el cobro la rechazaría (`cuota-ya-activa`).
+    let cuotasVivas = new Set<string>();
+    if (opciones.some((o) => o.tipo === 'cuota')) {
+      const { data: vivas, error } = await admin.from('suscripciones').select('plan_id, fecha_fin')
+        .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ['ACTIVA', 'PAUSADA']);
+      if (error) throw error;
+      const hoy = hoyEnEstudio();
+      cuotasVivas = new Set((vivas ?? []).filter((s) => !s.fecha_fin || (s.fecha_fin as string) >= hoy).map((s) => s.plan_id as string));
+    }
+    const vendibles = plaza.ok ? (pagosOnline ? opciones.filter((o) => !(o.tipo === 'cuota' && cuotasVivas.has(o.planId))) : []) : paraLaEspera;
+
+    // La matrícula PREVISTA de cada plan, si es su primera vez con uno (la misma regla que el cobro, que la decide al
+    // crearlo). Solo lectura: no reserva ninguna plaza de la promoción.
+    const conMatricula = vendibles.some((o) => Number(planes.find((p) => p.id === o.planId)?.matricula ?? 0) > 0)
+      && await primeraVezConPlan(admin, studioId, socioId, null);
+    const conSuMatricula = (o: typeof opciones[number]) => {
+      const m = conMatricula ? Number(planes.find((p) => p.id === o.planId)?.matricula ?? 0) : 0;
+      return m > 0 ? { ...o, matricula: Math.round(m * 100) / 100 } : o;
+    };
+
     return json({
       pagosOnline,
       ...(plaza.ok ? { plaza: { ok: true } } : { rechazo: { codigo: plaza.codigo, error: plaza.error, ...(plaza.posicionEspera != null ? { posicionEspera: plaza.posicionEspera } : {}) } }),
+      ...(paraLaEspera.length ? { espera: { posicionEspera: plaza.ok ? null : (plaza.posicionEspera ?? null), opciones: paraLaEspera.map(conSuMatricula) } } : {}),
       precioEspecial,
-      // Sin plaza para ella, no se le ofrece pagar nada.
-      opciones: plaza.ok ? [...opcionPrueba, ...(pagosOnline ? opciones : [])] : [],
+      // Sin plaza para ella, no se le ofrece pagar nada por la clase.
+      opciones: plaza.ok ? [...opcionPrueba, ...vendibles.map(conSuMatricula)] : [],
     });
   } catch (err) {
     return errorInterno('public/opciones-clase:POST', err, 'No hemos podido comprobar la clase. Inténtalo en un momento.');

@@ -32,6 +32,8 @@ export interface EstudioStudent extends StudioConfig {
   colorPrimario: string;
   /** Estilo, tipografía, botón y encuadre que eligió el estudio (lib/student/apariencia.ts). */
   apariencia: AparienciaApp;
+  /** ¿Se pinta lo elegido en «Apariencia»? Ausente = sí. Ver `aparienciaAplicada`. */
+  aparienciaAplicada?: boolean;
   /** Gate de página oculta, que el layout tiene que respetar igual que /reservar.
    *  La huella de la clave NO va aquí: este objeto llega al cliente
    *  (`StudentProvider`), y el layout la lee de `getStudioSeo` en servidor. */
@@ -112,6 +114,7 @@ export async function cargarEstudio(slug: string): Promise<EstudioStudent | null
     pideDatosExtra: s.preguntasAltaActivas,
     // Solo decide si se enseña la sección; el QR lo da `/api/public/qr-acceso`.
     qrAcceso: s.controlAccesoQr,
+    ondemandActivo: s.ondemandActivo === true,
     aperturaSuaveHasta: s.aperturaSuaveHasta,
     // Se pasa CRUDO (puede ser null): el respaldo lo pone `nombreCreditos`
     // en el momento de pintar, para que panel y portal usen la misma palabra.
@@ -123,11 +126,14 @@ export async function cargarEstudio(slug: string): Promise<EstudioStudent | null
     subtituloHeroe: s.subtituloHeroe,
     tituloAcceso: s.tituloAcceso,
     normasTexto: s.normasTexto,
+    avisoLegal: s.avisoLegal ?? null,
+    politicaDevoluciones: s.politicaDevoluciones ?? null,
     muestraProgreso: s.appMuestraProgreso,
     pideValoracion: s.appPideValoracion,
     tema: {},
     colorPrimario: s.colorPrimario,
     apariencia: resolverApariencia(s.aparienciaApp),
+    aparienciaAplicada: s.aparienciaAplicada !== false,
     paginaOculta: s.paginaOculta,
   };
 }

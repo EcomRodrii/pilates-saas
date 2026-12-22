@@ -71,7 +71,7 @@ async function mockBackend(page: Page) {
   await page.route('**/api/public/studio-data', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(studioDataFixture()) }));
   await page.route('**/api/public/session', route =>
-    route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'No hay ninguna socia con este email en el estudio' }) }));
+    route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'No hay ningún cliente con este email en el estudio' }) }));
   await page.route('**/api/theme**', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }) }));
 }

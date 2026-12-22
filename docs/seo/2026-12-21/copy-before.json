@@ -1,0 +1,70 @@
+[
+  {
+    "url": "https://www.tentare.app/",
+    "capturedAt": "2026-12-21T00:30:17.776982+00:00",
+    "status": 200,
+    "canonical": [
+      "https://www.tentare.app"
+    ],
+    "phrases": {
+      "Reservas sin complicaciones": true,
+      "Clases a tu ritmo": true,
+      "Cobros seguros": true,
+      "Más tiempo para lo que de verdad importa.": true
+    },
+    "method": "Server HTML text, script/style/noscript excluded; only selected public product phrases retained."
+  },
+  {
+    "url": "https://www.tentare.app/funcionalidades",
+    "capturedAt": "2026-12-21T00:30:18.124537+00:00",
+    "status": 200,
+    "canonical": [
+      "https://www.tentare.app/funcionalidades"
+    ],
+    "phrases": {
+      "17 funciones en cinco áreas": true,
+      "Y lo que todavía no hacemos": true
+    },
+    "method": "Server HTML text, script/style/noscript excluded; only selected public product phrases retained."
+  },
+  {
+    "url": "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+    "capturedAt": "2026-12-21T00:30:18.382212+00:00",
+    "status": 200,
+    "canonical": [
+      "https://www.tentare.app/funcionalidades/bonos-y-membresias"
+    ],
+    "phrases": {
+      "Cuatro formas de cobrar": true,
+      "se le genera una recuperación": true,
+      "La plaza fija: el modelo que casi nadie modela": true
+    },
+    "method": "Server HTML text, script/style/noscript excluded; only selected public product phrases retained."
+  },
+  {
+    "url": "https://www.tentare.app/funcionalidades/plazas-fijas",
+    "capturedAt": "2026-12-21T00:30:18.697864+00:00",
+    "status": 200,
+    "canonical": [
+      "https://www.tentare.app/funcionalidades/plazas-fijas"
+    ],
+    "phrases": {
+      "Solo si lo activas.": true,
+      "Seis semanas por delante, siempre": true,
+      "De serie, las plazas fijas se dan en recepción.": true
+    },
+    "method": "Server HTML text, script/style/noscript excluded; only selected public product phrases retained."
+  },
+  {
+    "url": "https://www.tentare.app/sobre-tentare",
+    "capturedAt": "2026-12-21T00:30:18.971603+00:00",
+    "status": 200,
+    "canonical": [
+      "https://www.tentare.app/sobre-tentare"
+    ],
+    "phrases": {
+      "Tentare es un software de gestión para estudios de Pilates y yoga en España.": true
+    },
+    "method": "Server HTML text, script/style/noscript excluded; only selected public product phrases retained."
+  }
+]

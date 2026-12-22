@@ -123,7 +123,7 @@ test('(12) apertura suave: las clases de antes del día de apertura no son para 
   assert.deepEqual(evaluar(datos({ estudio: { aperturaSuave: true, fechaApertura: null } })), { estado: 'SI' });
 });
 
-test('(13) una clase sin instructora cuenta: el gate solo la mira para el rol INSTRUCTOR', () => {
+test('(13) una clase sin instructor cuenta: el gate solo la mira para el rol INSTRUCTOR', () => {
   // `evaluarListo` sí la exige, y por eso no se reutiliza tal cual.
   const listo = evaluarListo({
     sesiones: [{ inicio: MANANA, cancelada: false, tipoClaseId: 'tc-1', instructorId: null, aforoMaximo: 8 }],
@@ -282,7 +282,7 @@ test('con la página oculta no reserva nadie de fuera, aunque todo lo demás est
     { estado: 'NO', motivo: 'PAGINA_OCULTA', conClave: false }, 'va antes que todo: no es de una clase');
   // Y el aviso no dice que está abierta, ni el párrafo tampoco.
   const conClave = leerRespuestaPuedeReservar(JSON.parse(JSON.stringify({ estado: 'NO', motivo: 'PAGINA_OCULTA', conClave: true })));
-  assert.match(avisoListo(conClave, null) ?? '', /^Tu página está oculta: .* solo podrá reservar quien entre con tu clave\. Para abrirla, ve a Configuración > Mi app y mi web > Ocultar tu página\.$/);
+  assert.match(avisoListo(conClave, null) ?? '', /^Tu página está oculta: .* solo podrá reservar quien entre con tu clave\. Para abrirla, ve a Configuración > Mi web > «Quién ve tu página»\.$/);
   assert.match(avisoListo({ estado: 'NO', motivo: 'PAGINA_OCULTA', conClave: false }, null) ?? '', /sin clave: .* desde fuera no puede reservar nadie/);
   assert.match(avisoListo({ estado: 'NO', motivo: 'PAGINA_OCULTA' }, null) ?? '', /^Tu página está oculta: /);
   assert.equal(finalDelParrafo(conClave, null), null);

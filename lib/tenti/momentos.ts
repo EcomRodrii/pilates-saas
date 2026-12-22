@@ -64,7 +64,7 @@ export const SIGNIFICADO: {
     },
     esperaTuOk: {
       es: 'Algo no avanza hasta que digas sí. La cifra es siempre la de la bandeja única.',
-      nunca: 'El Centro de Control: sus sugerencias no bloquean nada, y el Contrato promete no interrumpir.',
+      nunca: 'Las oportunidades de Rendimiento: sus sugerencias no bloquean nada, y el Contrato promete no interrumpir.',
     },
     pregunta: {
       es: 'Tentare te pregunta algo y puedes no contestar: nada se para si no lo haces (el mensaje del día, la apertura).',
@@ -167,7 +167,7 @@ export function estadoDeLaMigracion({ resultados, deshecho }: {
 export const HECHO_BREVE_MS = 1500;
 
 /**
- * El Tenti del veredicto del día (Centro de Control), en lugar del anillo que
+ * El Tenti del veredicto del día (Rendimiento), en lugar del anillo que
  * había (decisión del fundador, 5-oct). El primero que se cumpla:
  *   0. el mensaje de hoy, vivo y sin aplazar, cobra al aprobarlo → `null`:
  *      nunca una cara junto a «Cobrar ahora» (se lee como manipulación), ni
@@ -304,7 +304,7 @@ function encontrado(resumen: { problemas: number }, clases: readonly ClaseParaFr
   const conHueco = clases.filter(c => !c.finalizada && c.estado !== 'CANCELADA' && c.huecos > 0).length;
   const partes: string[] = [];
   if (conHueco > 0) partes.push(`${conHueco} clase${conHueco === 1 ? '' : 's'} con hueco que puedes llenar`);
-  if (sinInstructora > 0) partes.push(`${sinInstructora} clase${sinInstructora === 1 ? '' : 's'} sin instructora`);
+  if (sinInstructora > 0) partes.push(`${sinInstructora} clase${sinInstructora === 1 ? '' : 's'} sin instructor`);
   const otros = resumen.problemas - sinInstructora;
   if (otros > 0) partes.push(`${otros} clase${otros === 1 ? '' : 's'} con algo que resolver`);
   if (partes.length === 0) return { texto: null, soloHuecos: false };
@@ -363,7 +363,7 @@ export interface SitioDeTenti {
 
 /**
  * Cada sitio de Tenti con lo que puede enseñar y por qué. Lo que no está aquí
- * no sale en el panel. El veredicto del Centro de Control llega en su propio
+ * no sale en el panel. El veredicto de Rendimiento llega en su propio
  * PR, y 'buscando' con el asistente.
  */
 export const MAPA: Record<string, SitioDeTenti> = {
@@ -390,7 +390,7 @@ export const MAPA: Record<string, SitioDeTenti> = {
     motivo: 'Tentare lee los archivos (pensando), mete las filas solo (trabajando) y el acta dice si salió',
   },
   'components/decision/veredicto-del-dia.tsx': {
-    sitio: 'Centro de Control › el veredicto del día, en lugar del anillo',
+    sitio: 'Rendimiento › el veredicto del día, en lugar del anillo',
     funcion: 'estadoDelVeredicto', literales: [],
     estados: ['reposo', 'pensando', 'hecho', 'pregunta', 'error'], emociones: [],
     motivo: 'analizando, recién terminado o respondido, el mensaje que te pregunta (nunca si aprobar cobra) y lo que el piloto no pudo hacer',

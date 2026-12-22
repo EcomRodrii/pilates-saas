@@ -54,7 +54,7 @@ export function enlaceInvitacion(origen: string, slug: string, socioId: string):
 
 /** La frase de la invitación, sin el enlace (la hoja de compartir lo lleva aparte). */
 export function fraseInvitacion(estudio: string): string {
-  return `Te invito a probar ${estudio}. Entra desde aquí y nos vemos en clase:`;
+  return `Los buenos momentos se comparten. Te invito a ${estudio}; entra desde aquí y nos vemos en clase:`;
 }
 
 /** El texto que se comparte con el enlace. */

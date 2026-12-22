@@ -1,6 +1,6 @@
 'use client';
 
-import { FileSignature, HeartPulse, ListChecks, ListPlus, ShoppingBag, Sparkles, Tag } from 'lucide-react';
+import { FileSignature, HeartPulse, ListChecks, ListPlus, PenLine, ShoppingBag, Sparkles, Tag } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { hayPenalizacionConfigurada } from '@/lib/configuracion/penalizacion-activa';
 import {
@@ -9,6 +9,7 @@ import {
 import type { TarjetaId } from '@/lib/configuracion/secciones';
 import { FormContratoYPrivacidad } from '@/components/configuracion/tab-estudio-legal';
 import { FormCompraPublica } from '@/components/configuracion/tarjeta-compra-publica';
+import { FormFirmaAcuerdos } from '@/components/configuracion/tarjeta-firma-acuerdos';
 import { TabCamposPersonalizados } from '@/components/configuracion/tab-campos-personalizados';
 import { TabCuestionarioSalud } from '@/components/configuracion/tab-cuestionario-salud';
 import { TabEtiquetas } from '@/components/configuracion/tab-etiquetas';
@@ -28,8 +29,8 @@ import { FilaAjuste, FilaInterruptor, GrupoFilas } from '@/components/configurac
 // entero (el constructor de widgets, la rejilla de tipos de clase). Cada
 // pregunta se guarda con su propio botón, y cerrar con una a medias pregunta.
 
-type CajonId = Extract<TarjetaId, 'contrato-y-privacidad' | 'compra-desde-tu-enlace' | 'datos-extra-de-la-ficha' | 'cuestionario-de-salud' | 'etiquetas'>;
-const CAJONES = ['contrato-y-privacidad', 'compra-desde-tu-enlace', 'datos-extra-de-la-ficha', 'cuestionario-de-salud', 'etiquetas'] as const satisfies readonly CajonId[];
+type CajonId = Extract<TarjetaId, 'contrato-y-privacidad' | 'compra-desde-tu-enlace' | 'firma-de-acuerdos' | 'datos-extra-de-la-ficha' | 'cuestionario-de-salud' | 'etiquetas'>;
+const CAJONES = ['contrato-y-privacidad', 'compra-desde-tu-enlace', 'firma-de-acuerdos', 'datos-extra-de-la-ficha', 'cuestionario-de-salud', 'etiquetas'] as const satisfies readonly CajonId[];
 
 export function SeccionAltas({ showToast }: { showToast: (m: string) => void }) {
   const {
@@ -75,8 +76,19 @@ export function SeccionAltas({ showToast }: { showToast: (m: string) => void }) 
 
   return (
     <>
-      <GrupoFilas titulo="Lo que acepta">
+      {/* Qué se muestra y se acepta (contrato y privacidad) y qué exige firma (una vez o por reserva), juntos.
+          Cada fila sigue abriendo SU formulario: agrupar la pantalla no mezcla textos, registros ni firmas. */}
+      <GrupoFilas titulo="Documentos y consentimientos">
         <FilaAjuste id="contrato-y-privacidad" icono={FileSignature} valor={contrato.valor} estado={contrato.estado} onAbrir={abrir} />
+        <FilaAjuste
+          id="firma-de-acuerdos"
+          icono={PenLine}
+          valor={cargado ? (cargado.firmaAcuerdosActiva ? (cargado.firmaAcuerdosModo === 'cada_vez' ? 'Firma en cada reserva' : 'Firma una sola vez') : 'Sin firma') : null}
+          onAbrir={abrir}
+        />
+      </GrupoFilas>
+
+      <GrupoFilas titulo="Alta desde tu enlace">
         <FilaAjuste id="compra-desde-tu-enlace" icono={ShoppingBag} valor={cargado ? resumenCompraPublica(cargado.compraPublicaModo) : null} onAbrir={abrir} />
       </GrupoFilas>
 
@@ -111,6 +123,9 @@ export function SeccionAltas({ showToast }: { showToast: (m: string) => void }) 
       </CajonAjuste>
       <CajonAjuste id="compra-desde-tu-enlace" abierto={cajon === 'compra-desde-tu-enlace'} onCerrar={cerrar}>
         <FormCompraPublica {...props} />
+      </CajonAjuste>
+      <CajonAjuste id="firma-de-acuerdos" abierto={cajon === 'firma-de-acuerdos'} onCerrar={cerrar}>
+        <FormFirmaAcuerdos {...props} />
       </CajonAjuste>
       <CajonAjuste id="datos-extra-de-la-ficha" abierto={cajon === 'datos-extra-de-la-ficha'} onCerrar={cerrar}>
         <TabCamposPersonalizados showToast={showToast} />

@@ -26,7 +26,7 @@ import { test, expect } from '@playwright/test';
 
 import { montarHome, json } from './hoy-home-mock';
 
-test('el día se lee de arriba abajo: hora, instructora, ocupación y estado', async ({ page }) => {
+test('el día se lee de arriba abajo: hora, instructor, ocupación y estado', async ({ page }) => {
   await montarHome(page);
 
   const agenda = page.getByRole('region', { name: 'Hoy en el estudio' });
@@ -49,11 +49,11 @@ test('el día se lee de arriba abajo: hora, instructora, ocupación y estado', a
   await expect(agenda.getByText(/4 clases · 25 clientes · 3 huecos/)).toBeVisible();
 });
 
-test('una clase sin instructora se distingue y lleva a buscar sustituta', async ({ page }) => {
+test('una clase sin instructor se distingue y lleva a buscar sustituta', async ({ page }) => {
   await montarHome(page);
   const agenda = page.getByRole('region', { name: 'Hoy en el estudio' });
 
-  await expect(agenda.getByText('Sin instructora').first()).toBeVisible();
+  await expect(agenda.getByText('Sin instructor').first()).toBeVisible();
   const buscar = agenda.getByRole('link', { name: 'Buscar sustituta' });
   await expect(buscar).toBeVisible();
   // Lleva a la ficha de la clase, que es donde vive esa acción — no se duplica.
@@ -83,9 +83,9 @@ test('«Rellenar hueco» enseña a quién ofrecérselo antes de mandar nada', as
 
   // Y enseña a QUIÉN, con la razón de cada una: las dos que tienen bono en
   // vigor y ya vinieron a esta misma clase. Nadie más.
-  await expect(panel.getByText('Socia7 Prueba')).toBeVisible();
-  await expect(panel.getByText('Socia8 Prueba')).toBeVisible();
-  await expect(panel.getByText('Socia0 Prueba')).toHaveCount(0);
+  await expect(panel.getByText('Cliente7 Prueba')).toBeVisible();
+  await expect(panel.getByText('Cliente8 Prueba')).toBeVisible();
+  await expect(panel.getByText('Cliente0 Prueba')).toHaveCount(0);
   await expect(panel.getByText('Ya ha venido antes').first()).toBeVisible();
 
   // Lo importante: abrir el panel no manda ningún mensaje. El aviso sale solo
@@ -93,7 +93,7 @@ test('«Rellenar hueco» enseña a quién ofrecérselo antes de mandar nada', as
   expect(avisos).toBe(0);
   const enviar = panel.getByRole('button', { name: /Avisar a/ });
   await expect(enviar).toBeDisabled();
-  await panel.getByRole('checkbox', { name: /Socia7/ }).check();
+  await panel.getByRole('checkbox', { name: /Cliente7/ }).check();
   await expect(enviar).toBeEnabled();
 });
 
@@ -153,7 +153,7 @@ test('avisar dice cuántas se quedaron fuera del tope, no solo cuántas salieron
   expect(seleccionadasEnviadas).toBe(12);
 });
 
-test('avisar a una socia exenta no se queda en un «0 enviados» mudo', async ({ page }) => {
+test('avisar a un cliente exenta no se queda en un «0 enviados» mudo', async ({ page }) => {
   let intentos = 0;
   await montarHome(page);
   await page.route('**/api/marketing/hueco/avisar', route => {
@@ -170,7 +170,7 @@ test('avisar a una socia exenta no se queda en un «0 enviados» mudo', async ({
   const panel = page.getByRole('dialog', { name: /Rellenar hueco en Pilates Máquina/ });
   // La exenta sigue saliendo en la lista: el panel no filtra por
   // `socio_excepciones`. Por eso hace falta explicarlo DESPUÉS, al contestar.
-  await panel.getByRole('checkbox', { name: /Socia7/ }).check();
+  await panel.getByRole('checkbox', { name: /Cliente7/ }).check();
   await panel.getByRole('button', { name: /Avisar a 1 seleccionada/ }).click();
 
   // Con cero enviados el cajón NO se cierra: el motivo se queda a la vista,

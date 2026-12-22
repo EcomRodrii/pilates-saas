@@ -6,6 +6,7 @@ import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import { useRouter } from 'next/navigation';
 import { useStudio } from '@/lib/studio-context';
+import { usePoliticaAlta } from '@/lib/student/usar-exige-mayor-edad';
 import { useRol, puedeVer, puedeVerFinanzas, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeVerDatosPrivadosSocia } from '@/lib/permisos';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
@@ -14,7 +15,7 @@ import { textoLegalCompleto, textoConsentimientoMarketing } from '@/lib/legal-te
 import { sellarAceptacionMostrador } from '@/lib/aceptacion-contrato-cliente';
 import { tieneConsentimientoMarketingAlgunaVez } from '@/lib/marketing/consentimiento';
 import { ERROR_GENERICO } from '@/lib/errores';
-import { calcularEstadoSuscripcion, textoCaducidad } from '@/lib/suscripcion-estado';
+import { calcularEstadoSuscripcion, textoCaducidadDe } from '@/lib/suscripcion-estado';
 import { saldoBonosPorSocia } from '@/lib/clientas/saldo-bonos';
 import type { Socio, NivelSemaforo, Suscripcion, PlanTarifa, MetodoCobro } from '@/lib/types';
 import { MarcoFormulario } from '@/components/configuracion/tipo-clase/marco';
@@ -76,6 +77,9 @@ import { AvisoSinCorreo } from '@/components/clientas/aviso-sin-correo';
 import { BotonMarcarPagado } from '@/components/clientas/boton-marcar-pagado';
 import { FichasPorUnir } from '@/components/clientas/fichas-por-unir';
 import { resumenSinCorreo } from '@/lib/clientas/sin-correo';
+import { opcionesParaPoner } from '@/lib/etiquetas/etiquetas';
+import { NuevoCliente } from '@/components/clientas/nuevo-cliente';
+import { puedeVerNotasInternas } from '@/lib/permisos';
 
 // La ficha de la clienta solo se pinta al abrir una (panel al lado de la lista, pantallas
 // anchas): ~65 KB gz que no hacen falta para ver la lista. `ssr: false` porque el panel solo
@@ -249,7 +253,10 @@ export default function Socios() {
     // exactamente lo que se va a guardar, no una versión parecida.
     studio, registrarConsentimientoMarketing,
     plazasFijas, dataLoaded, datosIncompletos,
+    addNota, updateSocio: actualizarSocia, etiquetas: catalogoEtiquetas, crearEtiqueta,
   } = useStudio();
+  // Estudio sin menores: el alta manual pide confirmar «18 años o más» (sí/no público; decide también la BD).
+  const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const rol = useRol();
   // Panel nuevo (interruptor `panelNuevo`, 14-oct-2026): cifras de color arriba,
   // pestañas y estados en píldora, la gráfica de altas y un vacío que enseña.
@@ -376,6 +383,11 @@ export default function Socios() {
   // Multi-step "nueva clienta" contract flow
   const [firma, setFirma] = useState('');
   const [aceptado, setAceptado] = useState(false);
+  // Estudio sin menores: el equipo confirma que la persona tiene 18 años o más (declaración, no verificación; no se guarda).
+  const [edadConfirmada, setEdadConfirmada] = useState(false);
+  // Panel nuevo: la nota y las etiquetas se escriben antes de guardar y se le ponen al id que devuelve el alta.
+  const [notaAlta, setNotaAlta] = useState('');
+  const [etiquetasAlta, setEtiquetasAlta] = useState<string[]>([]);
   // El alta escribe en la BD y puede fallar: hasta ahora se cerraba el diálogo
   // igualmente y la clienta salía en la lista sin existir de verdad.
   const [guardando, setGuardando] = useState(false);
@@ -569,7 +581,7 @@ export default function Socios() {
   // (lib/suscripcion-estado.ts), sin reimplementar la cuenta de días aquí.
   function textoCaducidadFila(sus: Suscripcion | undefined, plan: PlanTarifa | null): string | null {
     if (!sus || !plan) return null;
-    return textoCaducidad(calcularEstadoSuscripcion(sus, plan));
+    return textoCaducidadDe(calcularEstadoSuscripcion(sus, plan), sus);
   }
   function colorCaducidadFila(sus: Suscripcion | undefined, plan: PlanTarifa | null): string {
     if (!sus || !plan) return 'var(--muted-foreground)';
@@ -874,6 +886,9 @@ export default function Socios() {
     setConsultaEnAlta(null);
     setFirma('');
     setAceptado(false);
+    setEdadConfirmada(false);
+    setNotaAlta('');
+    setEtiquetasAlta([]);
     setErrorGuardar(null);
   }
 
@@ -885,7 +900,26 @@ export default function Socios() {
     if (plan?.tipo === 'MENSUAL' && !yaTiene) {
       setUltimaOferta({ nombre, plan: plan.nombre });
       setOfrecerPlazaFija({ socioId, nombre, plan: plan.nombre });
+      return true;
     }
+    return false;
+  }
+
+  /** Su nota y sus etiquetas, ya con la ficha creada. Lo que falle se devuelve como aviso: el alta no se repite. */
+  async function vincularNotaYEtiquetas(socioId: string): Promise<string[]> {
+    const fallos: string[] = [];
+    if (notaAlta.trim()) {
+      const r = await addNota(socioId, notaAlta);
+      if (!r.ok) fallos.push(`Su nota no se ha guardado (${r.error}). La ficha ya existe: añádesela desde ella, sin volver a darle de alta.`);
+    }
+    if (etiquetasAlta.length > 0) {
+      const conocidas = new Set(opcionesParaPoner(catalogoEtiquetas, socios, []).map(e => e.nombre));
+      // Si no entra en el catálogo, se le pone igual (sin color propio).
+      for (const e of etiquetasAlta) if (!conocidas.has(e)) await crearEtiqueta(e, 'azul');
+      const r = await actualizarSocia(socioId, { tags: etiquetasAlta });
+      if (!r.ok) fallos.push(`Sus etiquetas no se han guardado (${r.error}). La ficha ya existe: pónselas desde ella, sin volver a darle de alta.`);
+    }
+    return fallos;
   }
 
   async function handleCrear() {
@@ -901,6 +935,7 @@ export default function Socios() {
   async function crearAlta() {
     setGuardando(true);
     setErrorGuardar(null);
+    if (exigeMayorDeEdad && !edadConfirmada) { setGuardando(false); setErrorGuardar('Este estudio no admite menores: confirma que la persona tiene 18 años o más.'); return; }
     const versionTexto = textoLegalCompleto(studioConfig);
     const permitidos = cambiosSociaPermitidos({
       nombre: form.nombre.trim(),
@@ -932,7 +967,7 @@ export default function Socios() {
     // quita a quien no puede verlo. En un alta, ausente y `null` terminan igual
     // —la columna queda NULL, que el trigger de cierre admite en un INSERT—, así
     // que se repone a `null` para cumplir el contrato del tipo.
-    const res = await addSocio({ ...permitidos, nif: permitidos.nif ?? null });
+    const res = await addSocio({ ...permitidos, nif: permitidos.nif ?? null, ...(exigeMayorDeEdad ? { edadDeclaradaEquipo: edadConfirmada } : {}) });
     // Si la BD la rechaza, el diálogo se queda abierto con los datos puestos:
     // antes se cerraba igual y la clienta aparecía en la lista sin existir.
     if (!res.ok) { setGuardando(false); setErrorGuardar(res.error); return; }
@@ -946,6 +981,7 @@ export default function Socios() {
     // factura, la firma, la consulta) se junta y se dice UNA vez, en la lista: antes cada aviso
     // pisaba al anterior y los del contexto eran un toast de 6 s fácil de perder.
     const avisos: string[] = [...(res.avisos ?? [])];
+    if (panelNuevo && res.id) avisos.push(...await vincularNotaYEtiquetas(res.id));
     if (firma.trim() && res.id) {
       const sello = await sellarAceptacionMostrador(res.id, firma.trim(), versionTexto);
       if (!sello.ok) avisos.push(`La firma no ha quedado registrada: ${sello.error}`);
@@ -967,8 +1003,10 @@ export default function Socios() {
     // La bienvenida la manda addSocio (lib/studio-context.tsx) — así cubre
     // también las altas que no pasan por esta pantalla (import CSV, alta
     // pública). Mandarla aquí también duplicaba el email.
-    if (res.id && form.planId) ofrecerPlazaFijaSiCuota(res.id, form.planId, form.nombre.trim());
+    const seOfreceGrupo = !!res.id && !!form.planId && ofrecerPlazaFijaSiCuota(res.id, form.planId, form.nombre.trim());
     resetModal();
+    // Panel nuevo: se acaba en su ficha, salvo que haya algo que leer o que preguntar en la lista.
+    if (panelNuevo && res.id && avisos.length === 0 && !seOfreceGrupo) router.push(`/clientas/${res.id}`);
   }
 
   async function handleEditar() {
@@ -1029,6 +1067,7 @@ export default function Socios() {
     });
     setFirma('');
     setAceptado(false);
+    setEdadConfirmada(false);
     setEditandoId(s.id);
     setShowForm('editar');
   }
@@ -1258,7 +1297,8 @@ export default function Socios() {
   const planesFiltrables = planesTarifa.filter(
     (p) => p.activo || [...planesVivosPorSocio.values()].some((set) => set.has(p.id)),
   );
-  const panelAbierto = ancho && vista === 'clientas' && abierta !== null && socios.some((s) => s.id === abierta);
+  // En el panel nuevo la ficha es página completa: sin lista al lado.
+  const panelAbierto = !panelNuevo && ancho && vista === 'clientas' && abierta !== null && socios.some((s) => s.id === abierta);
   const nInteresadas = (conteos?.DE_PRUEBA ?? 0) + (conteos?.INTERESADA ?? 0) + consultasNuevas.length;
   const hoyTxt = hoyISO ?? '';
 
@@ -1327,7 +1367,7 @@ export default function Socios() {
     // ⌘/Ctrl/Mayús-clic: lo hace el propio enlace (pestaña o ventana nueva).
     if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) return;
     e?.preventDefault();
-    if (ancho) { setAbierta(id); return; }
+    if (ancho && !panelNuevo) { setAbierta(id); return; }
     router.push(`/clientas/${id}`);
   }
 
@@ -1374,6 +1414,39 @@ export default function Socios() {
     const ps = planYSaldo(s.id);
     return { s, i, estado, aviso, atendido: atendido(s.id), ps, seguimiento: seguimientosHoy?.get(s.id)?.[0] ?? null };
   };
+
+  if (panelNuevo && showForm === 'nueva') {
+    return (
+      <NuevoCliente
+        datos={form}
+        onCambiar={(cambios) => setForm((f) => ({ ...f, ...cambios }))}
+        firma={firma}
+        onFirma={setFirma}
+        aceptado={aceptado}
+        onAceptado={setAceptado}
+        exigeMayorDeEdad={exigeMayorDeEdad}
+        altaMinima={altaMinima}
+        edadConfirmada={edadConfirmada}
+        onEdadConfirmada={setEdadConfirmada}
+        nota={notaAlta}
+        onNota={setNotaAlta}
+        etiquetas={etiquetasAlta}
+        onEtiquetas={setEtiquetasAlta}
+        etiquetasDelEstudio={opcionesParaPoner(catalogoEtiquetas, socios, []).map(e => e.nombre)}
+        planes={planesTarifa}
+        studio={studio}
+        textoLegal={textoLegalCompleto(studioConfig)}
+        campos={camposPersonalizados}
+        veDatosPrivados={veDatosPrivados}
+        mueveDinero={mueveDinero}
+        verNotas={puedeVerNotasInternas(rol)}
+        guardando={guardando}
+        error={errorGuardar}
+        onCancelar={resetModal}
+        onCrear={() => void handleCrear()}
+      />
+    );
+  }
 
   return (
     <div data-tour="clientas-lista" className="space-y-4 min-h-screen pb-24" style={{ backgroundColor: 'var(--background)' }}>
@@ -2162,7 +2235,7 @@ export default function Socios() {
         errorGuardar={errorGuardar}
         atajo={showForm === 'nueva' ? 'crear' : 'guardar'}
         onAtajo={() => {
-          if (guardando || !form.nombre || !form.apellidos || (showForm === 'nueva' && !aceptado)) return;
+          if (guardando || !form.nombre || (!altaMinima && !form.apellidos) || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))) return;
           void (showForm === 'nueva' ? handleCrear() : handleEditar());
         }}
         aside={
@@ -2193,7 +2266,7 @@ export default function Socios() {
             <button
               type="button"
               onClick={showForm === 'nueva' ? handleCrear : handleEditar}
-              disabled={guardando || !form.nombre || !form.apellidos || (showForm === 'nueva' && !aceptado)}
+              disabled={guardando || !form.nombre || (!altaMinima && !form.apellidos) || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))}
               className={cn(botonPrincipal, 'sm:flex-none')}
             >
               {guardando && <Loader2 size={14} className="animate-spin" />}
@@ -2228,7 +2301,7 @@ export default function Socios() {
                     onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))}
                   />
                 </FF>
-                <FF label="Apellidos" required>
+                <FF label="Apellidos" required={!altaMinima}>
                   <input
                     className={campoCls}
                     placeholder="Martínez García"
@@ -2422,6 +2495,15 @@ export default function Socios() {
                 </span>
               </label>
 
+              {exigeMayorDeEdad && (
+                <label className="flex items-start gap-2.5 p-3 rounded-lg border border-border bg-card cursor-pointer">
+                  <input type="checkbox" checked={edadConfirmada} onChange={(e) => setEdadConfirmada(e.target.checked)} className="mt-0.5 accent-success" />
+                  <span className="text-[12px] text-foreground leading-snug">
+                    Confirmo que esta persona tiene 18 años o más. El estudio no admite menores; es una confirmación del equipo, no se verifica ningún documento.
+                  </span>
+                </label>
+              )}
+
               {/* Firma. Es OPCIONAL a propósito: si la clienta no está delante,
                   obligar a firmar aquí significaba que el estudio tecleara su
                   nombre por ella — y quedaba registrado como si hubiera firmado
@@ -2479,9 +2561,9 @@ export default function Socios() {
           {/* "Siguiente" se queda deshabilitado en silencio si falta algún
               obligatorio (#865) — este aviso dice cuál, en vez de dejar que
               el botón "no haga nada" sin explicación. */}
-          {showForm === 'nueva' && (!form.nombre || !form.apellidos || !aceptado) && (
+          {showForm === 'nueva' && (!form.nombre || (!altaMinima && !form.apellidos) || !aceptado || (exigeMayorDeEdad && !edadConfirmada)) && (
             <p className="px-1 text-[12px] leading-4 text-muted-foreground">
-              Falta {[!form.nombre && 'Nombre', !form.apellidos && 'Apellidos', !aceptado && 'aceptar la política y las condiciones'].filter(Boolean).join(', ')} para crearla.
+              Falta {[!form.nombre && 'Nombre', (!altaMinima && !form.apellidos) && 'Apellidos', !aceptado && 'aceptar la política y las condiciones', exigeMayorDeEdad && !edadConfirmada && 'confirmar que tiene 18 años o más'].filter(Boolean).join(', ')} para crearla.
             </p>
           )}
       </MarcoFormulario>
@@ -2490,7 +2572,7 @@ export default function Socios() {
       <Dialog open={ofrecerPlazaFija !== null} onOpenChange={(open) => { if (!open) setOfrecerPlazaFija(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">¿Le das una clase fija?</DialogTitle>
+            <DialogTitle className="text-lg font-semibold text-foreground">{panelNuevo ? '¿Asignar a un grupo?' : '¿Le das una clase fija?'}</DialogTitle>
           </DialogHeader>
           {ultimaOferta && (
             <p className="text-sm text-muted-foreground mt-1">
@@ -2503,7 +2585,7 @@ export default function Socios() {
               onClick={() => { setPlazaFijaPara(ofrecerPlazaFija?.socioId ?? null); setOfrecerPlazaFija(null); }}
               className="w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-foreground"
             >
-              Elegir sus clases
+              {panelNuevo ? 'Asignar a un grupo' : 'Elegir sus clases'}
             </button>
             <button
               onClick={() => setOfrecerPlazaFija(null)}

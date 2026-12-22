@@ -27,7 +27,7 @@ async function abrirConfirmacion(page: Page): Promise<Locator> {
   // Después de `montar`: Playwright da prioridad a la ruta registrada más tarde.
   await page.route('**/rest/v1/automation_rules**', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([REGLA]) }));
-  await ir(page, 'automatizaciones');
+  await ir(page, 'rendimiento?tab=autopilot');
   await page.getByRole('button', { name: 'Reglas', exact: true }).click();
   await page.getByRole('switch', { name: /Activar la automatización Recuperar/ }).click();
   const dialogo = page.getByRole('dialog').filter({ hasText: 'Esto va a escribir a tus clientes' });
@@ -94,7 +94,7 @@ test('en oscuro, la ayuda de pantalla (popover) también es oscura', async ({ pa
   await montar(page);
   await enOscuro(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await ir(page, 'automatizaciones');
+  await ir(page, 'rendimiento?tab=autopilot');
   await page.locator('[data-slot="ayuda-pantalla-trigger"]').first().click();
   const ayuda = page.locator('[data-slot="ayuda-pantalla"]');
   await expect(ayuda).toBeVisible();

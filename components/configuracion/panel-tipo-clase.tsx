@@ -358,6 +358,24 @@ export function PanelTipoClase({
                   </p>
                 </Campo>
 
+                <Campo
+                  label="Clientes con clase fija"
+                  ayuda="Cuántos clientes pueden tener este horario como clase fija (se reservan solos cada semana). Ni recepción ni la app lo superan. Si lo dejas vacío, no hay tope propio."
+                >
+                  <Paso
+                    value={form.maxPlazasFijas}
+                    onChange={v => setForm(f => ({ ...f, maxPlazasFijas: v }))}
+                    etiqueta="Máximo con clase fija"
+                    inicio={2}
+                    vacio="Sin tope propio"
+                  />
+                  <p className={cn(ayudaCls, 'mt-1.5')}>
+                    {plazasSiPropias(form.maxPlazasFijas)
+                      ? `Como mucho ${plazasSiPropias(form.maxPlazasFijas)} con clase fija; el resto de plazas queda para reservas sueltas.`
+                      : 'Sin tope propio: manda el aforo de cada clase.'}
+                  </p>
+                </Campo>
+
                 <Campo label="Color" ayuda="Para distinguirla de un vistazo en la agenda.">
                   <div className="flex flex-wrap items-center gap-2">
                     {PALETA_CLASES.map(c => {
@@ -874,7 +892,7 @@ export function PanelTipoClase({
                         ? 'Cada sesión tendrá su propio enlace de Zoom, generado automáticamente.'
                         : reglasDeDinero
                           ? 'Necesitas conectar tu cuenta de Zoom en Configuración → Integraciones.'
-                          : 'La cuenta de Zoom la conecta la propietaria en Configuración → Integraciones.'}
+                          : 'La cuenta de Zoom la conecta la cuenta titular en Configuración → Integraciones.'}
                     </p>
                   </div>
                   <div className="shrink-0 pt-0.5">
@@ -890,8 +908,8 @@ export function PanelTipoClase({
 
               {/* NIVEL 4 — instructoras / Network */}
               <SeccionPlegable
-                titulo="Instructoras y sustituciones"
-                ayuda="Solo entra en juego cuando te falta instructora para esta clase y quieres que Tentare te sugiera a alguien de fuera de tu equipo."
+                titulo="Equipo y sustituciones"
+                ayuda="Solo entra en juego cuando te falta instructor para esta clase y quieres que Tentare te sugiera a alguien de fuera de tu equipo."
                 fichas={[{
                   texto: form.especialidadNetwork
                     ? `Busca ${ESPECIALIDAD_LABEL[form.especialidadNetwork]} en Network`
@@ -900,7 +918,7 @@ export function PanelTipoClase({
                 }]}
               >
                 <Campo
-                  label="¿Qué especialidad es, para Tentare Network?"
+                  label="¿Qué especialidad es, para el buscador de Tentare?"
                   ayuda="Sin elegir ninguna, esta clase no sugiere a nadie de fuera de tu equipo."
                 >
                   <select
@@ -909,7 +927,7 @@ export function PanelTipoClase({
                     onChange={e =>
                       setForm(f => ({ ...f, especialidadNetwork: e.target.value as ClaseForm['especialidadNetwork'] }))
                     }
-                    aria-label="Especialidad en Tentare Network"
+                    aria-label="Especialidad en el buscador de Tentare"
                   >
                     <option value="">Sin mapear (no sugiere Network)</option>
                     {ESPECIALIDADES_NETWORK.map(e => (
@@ -927,7 +945,7 @@ export function PanelTipoClase({
                 <Sparkles size={13} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <p className={ayudaCls}>
                   Qué bonos y planes sirven para esta clase se decide en{' '}
-                  <span className="font-medium text-foreground">Paquetes</span>, desde cada plan. Un bono
+                  <span className="font-medium text-foreground">Membresías</span>, desde cada plan. Un bono
                   sin clases marcadas vale para todas.
                 </p>
               </div>

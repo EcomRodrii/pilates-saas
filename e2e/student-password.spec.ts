@@ -18,6 +18,9 @@ async function montar(page: Page, respuesta?: { status: number; body: string }) 
     body: JSON.stringify({ socioId: 'socio-e2e-1', nombre: 'Ana Test', email: 'socia-e2e@test.com' }),
   }));
   await page.route(/js\.stripe\.com/, (r) => r.abort());
+  // La app comprueba la actual con un inicio de sesión aparte.
+  await page.route('**/auth/v1/token**', (r) => r.fulfill({ json: { access_token: 'sesion-de-comprobar', refresh_token: 'x', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: { id: 'auth-e2e', email: 'socia-e2e@test.com' } } }));
+  await page.route('**/auth/v1/logout**', (r) => r.fulfill({ status: 204 }));
   // `updateUser` de gotrue: PUT a /auth/v1/user.
   await page.route('**/auth/v1/user**', (r) => r.fulfill(
     respuesta ?? { status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'auth-e2e' }) },
@@ -79,7 +82,8 @@ test.describe('Student PWA · cambiar la contraseña', () => {
 
   test('si el servidor dice que la actual no vale, se dice EN SU CAMPO', async ({ page }) => {
     // Culpar a la nueva mandaría a cambiar el campo que está bien.
-    await montar(page, { status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Invalid current password' }) } as never);
+    await montar(page);
+    await page.route('**/auth/v1/token**', (r) => r.fulfill({ status: 400, json: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } }));
     await abrir(page);
     await page.getByLabel('Contraseña actual').fill('meLaInvento');
     await page.getByLabel('Nueva contraseña').fill('unaBuena123');
@@ -88,10 +92,25 @@ test.describe('Student PWA · cambiar la contraseña', () => {
     await expect(page.getByText('La contraseña actual no es correcta.')).toBeVisible({ timeout: 30_000 });
   });
 
-  test('la salida a «he olvidado la contraseña» está a la vista', async ({ page }) => {
-    // Quien llega aquí sin acordarse de la actual se quedaría atascada.
-    await montar(page);
-    await abrir(page);
-    await expect(page.getByText(/He olvidado mi contraseña/i)).toBeVisible();
-  });
+  // Quien llega aquí sin acordarse de la actual pide el enlace ahí mismo (antes se le mandaba a salir y buscar un
+  // botón en la entrada, que en la app no estaba).
+  for (const status of [200, 500]) {
+    test(`«He olvidado mi contraseña» manda el enlace desde aquí (servidor ${status})`, async ({ page }) => {
+      await montar(page);
+      let intentos = 0;
+      await page.route('**/auth/v1/recover**', (r) => {
+        intentos++;
+        return r.fulfill({ status, contentType: 'application/json', body: status === 200 ? '{}' : JSON.stringify({ message: 'boom' }) });
+      });
+      await abrir(page);
+      await page.getByRole('button', { name: 'He olvidado mi contraseña' }).click();
+      await expect.poll(() => intentos, { timeout: 30_000 }).toBeGreaterThan(0);
+      const enviado = page.getByRole('status').filter({ hasText: 'Te hemos enviado un enlace' });
+      if (status === 200) await expect(enviado).toBeVisible();
+      else {
+        await expect(page.getByRole('alert').filter({ hasText: /enlace|inténtalo/i })).toBeVisible();
+        await expect(enviado).toHaveCount(0);
+      }
+    });
+  }
 });

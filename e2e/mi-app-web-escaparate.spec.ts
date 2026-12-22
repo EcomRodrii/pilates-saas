@@ -1,9 +1,9 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { montar, ir, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, enOscuro, STUDIO_ROW } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Mi app» y «Mi web» con la forma de la «Tienda online» de Shopify (`miWebShopify`, 27-nov-2026): los mismos
-// asuntos que la guiada, cada uno con su sitio, y que Network no se dé por puesto si el servidor dice que no.
+// asuntos que la guiada, cada uno con su sitio, y que el buscador no se dé por puesto si el servidor dice que no.
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.use({ timezoneId: 'Europe/Madrid' });
@@ -34,7 +34,7 @@ test('Mi app: la app en grande, sus pantallas y los siete asuntos con su sitio',
   await expect(p.locator('#paso-reservar')).toBeVisible();
   await expect(p.locator('#paso-ficha-clase')).toBeVisible();
   await expect(p.getByRole('link', { name: 'Editar app' })).toHaveAttribute('href', '/configuracion/apariencia?paso=entrada');
-  await expect(p.getByRole('link', { name: 'Abrir mi app' })).toHaveAttribute('href', `/portal/${STUDIO_ROW.slug}`);
+  await expect(p.getByRole('link', { name: 'Vista previa' })).toHaveAttribute('href', `/portal/${STUDIO_ROW.slug}`);
   // El menú dice lo mismo que los textos.
   await expect(page.getByRole('navigation', { name: 'Secciones de Configuración' }).getByRole('link', { name: 'Mi app', exact: true })).toBeVisible();
 });
@@ -51,7 +51,7 @@ test('Mi web: dirección, widgets, quién te encuentra y presentación; un «no�
   const p = page.getByTestId('mi-web-escaparate');
   await expect(p).toBeVisible({ timeout: 90_000 });
   await expect(p.getByRole('heading', { name: 'Explora más widgets' })).toBeVisible();
-  for (const id of ['#paso-direccion', '#paso-widgets', '#paso-quien-la-ve', '#network', '#paso-presentacion']) {
+  for (const id of ['#paso-direccion', '#paso-widgets', '#paso-quien-la-ve', '#paso-presentacion']) {
     await expect(p.locator(id)).toBeVisible();
   }
 
@@ -59,12 +59,31 @@ test('Mi web: dirección, widgets, quién te encuentra y presentación; un «no�
   await expect(page.getByRole('dialog').getByLabel('Cómo te presentas')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  const interruptor = p.getByRole('switch', { name: 'Aparecer en Tentare Network' });
+  // El buscador es de la app: en «Mi web» no está.
+  await expect(p.getByRole('switch', { name: 'Salir en el buscador de la app' })).toHaveCount(0);
+
+  await abrir(page, 'configuracion?tab=marca');
+  await page.route('**/rest/v1/studios**', async (r) => {
+    if (r.request().method() !== 'PATCH') return r.fallback();
+    intentos++;
+    await json(r, { message: 'no' }, 500);
+  });
+  const buscador = page.getByTestId('buscador-en-la-app');
+  const interruptor = buscador.getByRole('switch', { name: 'Salir en el buscador de la app' });
+  await expect(interruptor).toBeEnabled({ timeout: 90_000 });
   const antes = await interruptor.getAttribute('aria-checked');
   await interruptor.click();
-  await expect(p.getByRole('alert')).toBeVisible();
+  await expect(buscador.getByRole('alert')).toBeVisible();
   expect(intentos).toBeGreaterThan(0);
   await expect(interruptor).toHaveAttribute('aria-checked', antes!);
+});
+
+test('en oscuro, las miniaturas claras de «Mi app» conservan la tinta oscura', async ({ page }) => {
+  await enOscuro(page);
+  await abrir(page, 'configuracion?tab=marca');
+  const clase = page.getByTestId('mi-app-escaparate').getByText('Pilates Suelo', { exact: true }).first();
+  await expect(clase).toBeAttached({ timeout: 90_000 });
+  await expect(clase).toHaveCSS('color', 'rgb(16, 16, 16)');
 });
 
 test('en el móvil no hay desplazamiento horizontal', async ({ page }) => {

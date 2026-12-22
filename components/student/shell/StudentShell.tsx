@@ -1,18 +1,23 @@
 'use client';
 
+import { BarraGlobal } from '@/components/app-global/Marco';
 import { useNoLeidas } from '@/lib/student/no-leidas';
 import { useEstudio } from '@/components/student/contexto';
 
-import { ViewTransition, type CSSProperties, type ReactNode } from 'react';
+import { ViewTransition, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useAppNativa } from '@/lib/nativo/use-app-nativa';
+import { bundleIdDeLaApp } from '@/lib/nativo/puente';
+import { tipoDeApp } from '@/lib/app-nativa/app-estudio';
 import { CLASES_ENTRADA, CLASES_SALIDA } from '@/lib/student/transiciones';
 import { EsqueletoTarjetas, GuardiaSesion, useGuardiaSesion } from '@/components/student/GuardiaSesion';
 import { PreguntasAlta } from '@/components/student/PreguntasAlta';
 import { ScriptEnLinea } from '@/components/student/ui/ScriptEnLinea';
 import { GuardiaInstructora } from '@/components/student/GuardiaInstructora';
 import { StudioHeader } from './StudioHeader';
-import { CabeceraEstudio, PESTANAS_ESTUDIO } from './CabeceraEstudio';
+import { CabeceraEstudio } from './CabeceraEstudio';
+import { pestanasDelEstudio } from '@/lib/student/pestanas-estudio';
 import { usePathname } from 'next/navigation';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
+import { useLatido } from '@/lib/student/use-latido';
 import { usePortalHref } from '@/components/student/contexto';
 import { BottomNavigation } from './BottomNavigation';
 import { OfflineBanner } from './OfflineBanner';
@@ -126,12 +131,30 @@ interface PropsMarco {
 // manda a entrar igual que siempre.
 const MARCAR_SIN_SESION = `(function(){try{var m=document.currentScript&&document.currentScript.parentElement;if(!m||window.self!==window.top)return;var k='sb-portal-auth';if(window.localStorage.getItem(k)||window.sessionStorage.getItem(k))return;m.setAttribute('data-sin-sesion','');}catch(e){}})();`;
 
-/** Con el diseño nuevo no hay barra abajo, y en las cuatro secciones la cabecera es la del estudio. */
+/** La alumna no lleva barra abajo, y en las cuatro secciones la cabecera es la del estudio. La instructora conserva la suya. */
 function useMarcoNuevo(modo: 'alumna' | 'instructora') {
-  const nueva = useCapaNueva() && modo === 'alumna';
+  const nueva = modo === 'alumna';
   const path = usePathname();
   const href = usePortalHref();
-  return { nueva, pestana: nueva && PESTANAS_ESTUDIO.some((p) => href(p.ruta) === path) };
+  const { estudio } = useEstudio();
+  return { nueva, pestana: nueva && (href('/comprar') === path || href('/regalo') === path || pestanasDelEstudio(estudio.ondemandActivo === true).some((p) => href(p.ruta) === path)) };
+}
+
+/**
+ * La barra de la cuenta de Tentare (`/app/*`) es de la web y de la app «Tentare». La app de UN estudio nunca sale de su
+ * estudio (`SoloAppTentare` devuelve a la entrada), así que allí esos botones no llevarían a ningún sitio. En la app, hasta
+ * saber cuál es, no se pinta.
+ */
+function useConCuentaTentare(): boolean {
+  const nativa = useAppNativa();
+  const [generica, setGenerica] = useState(false);
+  useEffect(() => {
+    if (!nativa) return;
+    let vivo = true;
+    void bundleIdDeLaApp().then((b) => { if (vivo) setGenerica(tipoDeApp(b) === 'general'); });
+    return () => { vivo = false; };
+  }, [nativa]);
+  return !nativa || generica;
 }
 
 /**
@@ -150,13 +173,13 @@ function useMarcoNuevo(modo: 'alumna' | 'instructora') {
  * irse. Quien no tiene sesión en el dispositivo NO la ve: el script de arriba.
  * Las preguntas del alta siguen ocupando la pantalla entera.
  */
-function ShellConHeroe({ heroe, children, noLeidas, badgeReservas, headerTransparente, conLema, sinNav, vistaPrevia, sinCabecera }: PropsMarco & { heroe: ReactNode }) {
+function ShellConHeroe({ heroe, children, noLeidas, headerTransparente, conLema, sinNav, vistaPrevia, sinCabecera }: PropsMarco & { heroe: ReactNode }) {
   const { estudio } = useEstudio();
   const sinLeer = useNoLeidas(estudio.id);
   // Scroll de la pestaña y animaciones de entrada solo la primera vez (ver el hook).
   const revisita = useMemoriaDePestana(estudio.slug);
   const { esperando, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
-  const { nueva } = useMarcoNuevo('alumna');
+  useLatido(estudio.id, !vistaPrevia && !esperando);
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
   const estiloPage: CSSProperties = {};
   // Sin la barra del estudio, su hueco sobra: la pantalla pone su propia cabecera con la zona segura (Reservar, Mi plan).
@@ -175,8 +198,7 @@ function ShellConHeroe({ heroe, children, noLeidas, badgeReservas, headerTranspa
           {esperando ? <div className="px esqueleto-inicio"><EsqueletoTarjetas /></div> : children}
         </main>
       </PantallaConTransicion>
-      {!sinNav && !esperando && !nueva && <BottomNavigation badgeReservas={badgeReservas} modo="alumna" />}
-      <div id="student-portal-host" />
+            <div id="student-portal-host" />
     </div>
   );
 }
@@ -188,22 +210,31 @@ function ShellConGuardia({ children, noLeidas, badgeReservas, headerTransparente
   const { estudio } = useEstudio();
   const sinLeer = useNoLeidas(estudio.id);
   const revisita = useMemoriaDePestana(estudio.slug);
+  useLatido(estudio.id, modo === 'alumna' && !vistaPrevia);
   const estiloPage: CSSProperties = {};
   // Sin la barra del estudio, su hueco sobra: la pantalla pone su propia cabecera con la zona segura (Reservar, Mi plan).
   // Con él quedaba una franja en blanco de ~100 px arriba (fundador, 20-oct-2026, captura de Reservar en el iPhone).
   const { nueva, pestana } = useMarcoNuevo(modo);
+  // Diseño nuevo: una pantalla interior no repite la cabecera del estudio; su barra es la de `PageHeader`.
+  const interior = nueva && !pestana && !sinCabecera;
   if (headerTransparente || sinCabecera || pestana) estiloPage.paddingTop = 0;
   if (sinNav) estiloPage.paddingBottom = 'var(--safe-bottom)';
+  // Las pantallas «de la cuenta» llevan las cuatro pestañas de Tentare, como la referencia.
+  const path = usePathname();
+  const href = usePortalHref();
+  const conCuentaTentare = useConCuentaTentare();
+  const deCuenta = conCuentaTentare && nueva && !pestana && ['/bonos', '/perfil/pago', '/amigas'].some((r) => href(r) === path);
   const contenido = (
-    <div className="shell" data-revisita={revisita ? '' : undefined} data-sin-barra={nueva ? '' : undefined} data-pestana={pestana ? '' : undefined}>
+    <div className="shell" data-revisita={revisita ? '' : undefined} data-sin-barra={nueva ? '' : undefined} data-pestana={pestana ? '' : undefined} data-interior={interior ? '' : undefined}>
       {pestana ? <CabeceraEstudio noLeidas={noLeidas || sinLeer} />
-        : !sinCabecera && <StudioHeader noLeidas={noLeidas || sinLeer} transparente={headerTransparente} conLema={conLema} />}
+        : !sinCabecera && !interior && <StudioHeader noLeidas={noLeidas || sinLeer} transparente={headerTransparente} conLema={conLema} />}
       <PantallaConTransicion>
         <main className="page" style={Object.keys(estiloPage).length ? estiloPage : undefined}>
-          <OfflineBanner sinCabecera={sinCabecera || pestana} />
+          <OfflineBanner sinCabecera={sinCabecera || pestana || interior} />
           {children}
         </main>
       </PantallaConTransicion>
+      {deCuenta && <BarraGlobal activa="cuenta" />}
       {!sinNav && !nueva && <BottomNavigation badgeReservas={badgeReservas} modo={modo} />}
       {/* Anfitrión de las hojas (`Sheet`). Existe por dos motivos a la vez, y
           hacen falta LOS DOS:

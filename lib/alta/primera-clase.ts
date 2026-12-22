@@ -240,7 +240,7 @@ export function infoPrecio(f: Pick<FormPrimeraClase, 'precio' | 'venta' | 'grati
   return { estado: 'ok', texto: TEXTO_PRECIO.ok, bloquea: false };
 }
 
-/** El nombre de la tarifa, como los de Paquetes. */
+/** El nombre de la tarifa, como los de Membresías. */
 export function nombreTarifa(venta: Venta, clasesBono: number | null): string {
   if (venta === 'bono') return `Bono ${clasesBono ?? ''} clases`.replace(/\s+/g, ' ');
   return venta === 'cuota' ? 'Cuota mensual' : 'Clase suelta';
@@ -446,7 +446,7 @@ export function resumenPrimeraClase(f: FormPrimeraClase, nombrePropio: string, y
       ? `Tu sala «${sala}», con ${f.plazas} plazas en esta clase`
       : `La sala «${sala}», con ${f.plazas} plazas`,
     f.quien === 'yo'
-      ? (ya?.fichaPropia ? `Tu ficha de instructora (${quien}), que ya tienes` : `Tu ficha de instructora (${quien})`)
+      ? (ya?.fichaPropia ? `Tu ficha de instructor (${quien}), que ya tienes` : `Tu ficha de instructor (${quien})`)
       : (ya?.instructoras.has(clave(quien)) ? `La ficha de ${quien}, que ya tienes` : `La ficha de ${quien}`),
     `La clase del ${cuandoCorto(f)}`,
     precio.estado === 'gratis'
@@ -492,8 +492,8 @@ const ERRORES_RPC: Readonly<Record<string, { texto: string; campo?: CampoPrimera
   AFORO_INVALIDO: { texto: `Entre 1 y ${MAX_PLAZAS} plazas.`, campo: 'plazas' },
   SIN_PRECIO: { texto: TEXTO_PRECIO.falta, campo: 'precio' },
   BONO_INVALIDO: { texto: 'Escribe cuántas clases trae el bono, por ejemplo 10.', campo: 'bonoClases' },
-  INSTRUCTORA_INVALIDA: { texto: 'Falta tu nombre para tu ficha de instructora. Escríbelo en «Quién la da» y vuelve a publicar.' },
-  INSTRUCTORA_DE_BAJA: { texto: 'Esa ficha de instructora está dada de baja en Equipo. Elige a otra persona o recupérala en Equipo.' },
+  INSTRUCTORA_INVALIDA: { texto: 'Falta tu nombre para tu ficha de instructor. Escríbelo en «Quién la da» y vuelve a publicar.' },
+  INSTRUCTORA_DE_BAJA: { texto: 'Esa ficha de instructor está dado de baja en Equipo. Elige a otra persona o recupérala en Equipo.' },
 };
 
 /**

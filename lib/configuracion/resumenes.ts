@@ -62,8 +62,8 @@ export interface ResumenSeccion {
 export type EstudioResumible = Partial<Pick<Studio,
   | 'nombre' | 'nif' | 'ivaPorDefecto' | 'stripeAccountId' | 'horarioSemana'
   | 'cancelacionVentanaHoras' | 'permiteListaEspera' | 'listaEsperaPlazoAceptacionMinutos'
-  | 'reservaExigirPlan' | 'logoUrl' | 'visibleEnNetwork' | 'instructorasCreanClases'
-  | 'compraPublicaModo' | 'valoracionInicialActiva' | 'preguntasAltaActivas' | 'gmailEmail'
+  | 'reservaExigirPlan' | 'logoUrl' | 'visibleEnApp' | 'instructorasCreanClases'
+  | 'compraPublicaModo' | 'valoracionInicialActiva' | 'preguntasAltaActivas' | 'firmaAcuerdosActiva' | 'firmaAcuerdosModo' | 'gmailEmail'
   | 'googleCalendarEmail' | 'zoomEmail' | 'klaviyoAccountName' | 'modoFacturacion'
 >>;
 
@@ -330,6 +330,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
         resumenCompraPublica(s.compraPublicaModo),
         // Solo encendido: «sin preguntas en su app» sería ruido en la mayoría.
         s.preguntasAltaActivas === true ? 'preguntas en su app' : null,
+        s.firmaAcuerdosActiva === true ? 'firma al reservar' : null,
         s.valoracionInicialActiva === true ? 'valoración inicial activa'
           : s.valoracionInicialActiva === false ? 'sin valoración inicial' : null,
       ]);
@@ -340,7 +341,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
 
     case 'equipo':
       if (s.instructorasCreanClases === undefined) return null;
-      return s.instructorasCreanClases ? 'Las instructoras crean sus clases' : 'Las instructoras no crean clases';
+      return s.instructorasCreanClases ? 'Los profesionales crean sus clases' : 'Los instructores no crean clases';
 
     case 'marca':
       return unir([
@@ -350,7 +351,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
 
     case 'web':
       return unir([
-        s.visibleEnNetwork === undefined ? null : s.visibleEnNetwork ? 'en Tentare Network' : 'fuera de Tentare Network',
+        s.visibleEnApp === undefined ? null : s.visibleEnApp ? 'en el buscador de la app' : 'fuera del buscador de la app',
       ]);
 
     case 'panel':
@@ -868,7 +869,7 @@ export function resumenCuestionarioSalud(preguntas: readonly { activo: boolean }
   return n === 0 ? 'Sin preguntas' : contar(n, 'pregunta', 'preguntas');
 }
 
-/** Los planes a la venta, para la fila que lleva a Paquetes. `null` = sin cargar. */
+/** Los planes a la venta, para la fila que lleva a Membresías. `null` = sin cargar. */
 export function resumenPlanesActivos(planes: readonly { activo: boolean }[] | null): string | null {
   if (!planes) return null;
   const n = planes.filter(p => p.activo).length;
@@ -1332,11 +1333,11 @@ export function resumenEquipo(personas: readonly { rol: string; activo: boolean 
   const recepcion = cuantas('RECEPCION');
   const responsables = cuantas('MANAGER');
   const partes = [
-    instructoras > 0 ? contar(instructoras, 'instructora', 'instructoras') : null,
+    instructoras > 0 ? contar(instructoras, 'instructor', 'instructores') : null,
     recepcion > 0 ? `${recepcion} en recepción` : null,
     responsables > 0 ? contar(responsables, 'responsable de sede', 'responsables de sede') : null,
   ].filter((p): p is string => !!p);
-  if (partes.length === 0) return 'Sin instructoras ni recepción todavía';
+  if (partes.length === 0) return 'Sin instructores ni recepción todavía';
   const todo = partes.join(' · ');
   if (todo.length <= MAX_RESUMEN) return todo;
   return `${contar(instructoras + recepcion + responsables, 'persona', 'personas')} · ${partes[0]}`;
@@ -1354,11 +1355,11 @@ export function resumenTarifas(
   tarifas: readonly { instructorId: string; tarifaHora: number | null }[] | null,
 ): string | null {
   if (!instructoras || !tarifas) return null;
-  if (instructoras.length === 0) return 'Sin instructoras todavía';
+  if (instructoras.length === 0) return 'Sin instructores todavía';
   const conTarifa = new Set(tarifas.filter(t => t.tarifaHora != null).map(t => t.instructorId));
   const con = instructoras.filter(i => conTarifa.has(i.id)).length;
-  if (con === 0) return 'Ninguna instructora con tarifa por hora';
-  return `${con} de ${contar(instructoras.length, 'instructora', 'instructoras')} con tarifa por hora`;
+  if (con === 0) return 'Ningún instructor con tarifa por hora';
+  return `${con} de ${contar(instructoras.length, 'instructor', 'instructores')} con tarifa por hora`;
 }
 
 const MODO_SUSTITUCIONES: Record<string, { nombre: string; valor: string }> = {

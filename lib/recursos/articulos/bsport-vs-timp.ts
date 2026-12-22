@@ -19,7 +19,7 @@ const articulo: Articulo = {
     'bsport o timp para un estudio de pilates',
   ],
   respuesta:
-    'bsport vs TIMP: los dos cubren reservas, bonos, cobros y app para tus alumnas. bsport está hecho para estudios boutique: no publica precios y reserva la app con tu marca y las sustituciones automáticas a sus planes altos. TIMP sirve a muchos negocios de clases y citas: de 50 a 170 € al mes por centro, 3 meses mínimos en la mayoría de planes y 15 días de prueba. Como alternativa con precio publicado, Tentare es gratis hasta 150 reservas al mes, sin permanencia, y la app con tu marca va en todos los planes.',
+    'bsport vs TIMP: los dos cubren reservas, bonos, cobros y app para tus clientes. bsport está hecho para estudios boutique: no publica precios y reserva la app con tu marca y las sustituciones automáticas a sus planes altos. TIMP sirve a muchos negocios de clases y citas: de 50 a 170 € al mes por centro, 3 meses mínimos en la mayoría de planes y 15 días de prueba. Como alternativa con precio publicado, Tentare es gratis hasta 150 reservas al mes, sin permanencia, y la app con tu marca va en todos los planes.',
   entradilla:
     'Si estás evaluando bsport para tu estudio de pilates y te han hablado de TIMP, aquí tienes bsport vs TIMP lado a lado, con lo que consta hoy en la web de cada uno, para quién encaja cada uno y qué preguntar en la demo. Lo escribe Tentare, que no es ninguno de los dos.',
   secciones: [
@@ -35,7 +35,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'En un estudio boutique de pilates, la diferencia se nota en cuatro cosas: si sabes el precio antes de hablar con ventas, cuánto te atas, qué app instalan tus alumnas y qué pasa con la clase cuando falla una instructora.',
+            'En un estudio boutique de pilates, la diferencia se nota en cuatro cosas: si sabes el precio antes de hablar con ventas, cuánto te atas, qué app instalan tus clientes y qué pasa con la clase cuando falla un instructor.',
         },
         {
           t: 'nota',
@@ -75,7 +75,7 @@ const articulo: Articulo = {
               '15 días gratis y sin compromiso, más un panel de prueba',
             ],
             [
-              'App para tus alumnas',
+              'App para tus clientes',
               'Con el nombre del estudio en App Store y Google Play, desde el plan Engage',
               'App de TIMP y, en los cuatro planes, una app progresiva con tu logo, nombre y colores',
             ],
@@ -90,7 +90,7 @@ const articulo: Articulo = {
               'Verifactu y TicketBAI con su módulo de facturación electrónica',
             ],
             ['Lista de espera', 'Automática', 'Desde el plan Basic: aviso a todas a la vez o por orden, con plazo'],
-            ['Sustituciones de instructoras', 'Automáticas en el plan Elevate', 'No consta; se cambia a mano el profesional de la sesión'],
+            ['Sustituciones de instructores', 'Automáticas en el plan Elevate', 'No consta; se cambia a mano el profesional de la sesión'],
             ['Migración', 'Equipo de migración propio', 'Equipo que traslada tu base de datos y los bonos pendientes'],
             [
               'Idioma y soporte',
@@ -119,7 +119,7 @@ const articulo: Articulo = {
             {
               titulo: 'Saber lo que vas a pagar',
               texto:
-                'En TIMP el plan depende de cuántas profesionales trabajan en el centro: por ejemplo, con cuatro instructoras ya no te vale Basic y pasas a Pro, 130 € al mes. En bsport la cifra llega en la demo; su web asegura que no obliga a subir de plan ni oculta gastos.',
+                'En TIMP el plan depende de cuántas profesionales trabajan en el centro: por ejemplo, con cuatro instructores ya no te vale Basic y pasas a Pro, 130 € al mes. En bsport la cifra llega en la demo; su web asegura que no obliga a subir de plan ni oculta gastos.',
             },
             {
               titulo: 'Cuánto te atas',
@@ -127,19 +127,19 @@ const articulo: Articulo = {
                 'TIMP pide 3 meses mínimos en la mayoría de planes y 15 días de preaviso antes del siguiente cobro. En bsport, la duración del contrato no consta: pídela por escrito.',
             },
             {
-              titulo: 'La app de tus alumnas',
+              titulo: 'La app de tus clientes',
               texto:
                 'bsport publica tu app con el nombre del estudio en App Store y Google Play desde Engage. TIMP incluye en todos sus planes una app progresiva con tu logo y ofrece aparte una app en las tiendas. En los dos casos, la de tienda exige una cuenta de desarrollador de Apple a nombre de tu empresa: 99 dólares al año, según la ayuda de bsport; 99 €, según la de TIMP.',
             },
             {
               titulo: 'Reformer: elegir máquina',
               texto:
-                'bsport dice que la alumna puede reservar «su reformer o esterilla favorita», con la función «Elige tu estudio» del plan Elevate. TIMP usa «recursos», como una sala o una máquina, para limitar el aforo, pero no consta que la alumna elija máquina.',
+                'bsport dice que el cliente puede reservar «su reformer o esterilla favorita», con la función «Elige tu estudio» del plan Elevate. TIMP usa «recursos», como una sala o una máquina, para limitar el aforo, pero no consta que el cliente elija máquina.',
             },
             {
-              titulo: 'La clase sin instructora',
+              titulo: 'La clase sin instructor',
               texto:
-                'bsport anuncia sustitución automática en Elevate: la herramienta «sigue buscando hasta encontrar un sustituto»; su centro de ayuda la trata como un complemento que activa el gestor de cuenta. En TIMP cambias tú el profesional de la sesión. Con cualquiera, ten un protocolo: [cómo cubrir la baja de una instructora](/recursos/cubrir-baja-instructora).',
+                'bsport anuncia sustitución automática en Elevate: la herramienta «sigue buscando hasta encontrar un sustituto»; su centro de ayuda la trata como un complemento que activa el gestor de cuenta. En TIMP cambias tú el profesional de la sesión. Con cualquiera, ten un protocolo: [cómo cubrir la baja de un instructor](/recursos/cubrir-baja-instructora).',
             },
             {
               titulo: 'Facturas y Veri*Factu',
@@ -162,9 +162,9 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            'Das reformer y quieres que la alumna elija su máquina al reservar.',
+            'Das reformer y quieres que el cliente elija su máquina al reservar.',
             'Quieres una app nativa con el nombre de tu estudio en las tiendas.',
-            'Tienes varias instructoras y quieres que la sustituta se busque sola.',
+            'Tienes varios instructores y quieres que la sustituta se busque sola.',
             'Vas a abrir: da acceso gratuito a los estudios nuevos durante la puesta en marcha.',
             'Prefieres un gestor de cuenta que te acompañe, aunque el precio llegue en la demo.',
           ],
@@ -210,14 +210,14 @@ const articulo: Articulo = {
             '¿Los precios llevan IVA y qué módulos extra necesitaría?',
             '¿Mi plan tiene los 3 meses mínimos?',
             '¿La facturación electrónica tiene coste aparte?',
-            'Si una instructora falla, ¿cómo encuentro sustituta y aviso a las alumnas?',
-            '¿Pueden mis alumnas elegir reformer al reservar?',
+            'Si un instructor falla, ¿cómo encuentro sustituta y aviso a los clientes?',
+            '¿Pueden mis clientes elegir reformer al reservar?',
           ],
         },
         {
           t: 'p',
           texto:
-            'Y a los dos: qué se migra (alumnas, bonos vivos, historial), qué pasa con las tarjetas guardadas y cómo te llevas tus datos si te vas. Más en [cómo cambiar de programa sin perder datos](/soluciones/cambiar-de-software).',
+            'Y a los dos: qué se migra (clientes, bonos vivos, historial), qué pasa con las tarjetas guardadas y cómo te llevas tus datos si te vas. Más en [cómo cambiar de programa sin perder datos](/soluciones/cambiar-de-software).',
         },
       ],
     },
@@ -233,7 +233,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Tentare es un software de gestión para estudios de pilates y yoga en España, con precio público (Founding Studio gratis hasta 150 reservas al mes (si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido), sin permanencia y sin pedir tarjeta. Tus alumnas reservan y cancelan solas desde el móvil e instalan la app del estudio en su pantalla de inicio, con su nombre, su icono, su logo y sus colores, en todos los planes. Las sustituciones de instructoras son asistidas en todos los planes, y autónomas en el plan gratis, Estudio y Cadena o con un complemento de 12 €/mes. Lo que aún no tiene: el envío automático de facturas a la AEAT está en desarrollo y la app no está en las tiendas. Si vienes de bsport o de TIMP, el importador trae tus datos con acta y botón de deshacer; las tarjetas guardadas no se migran.',
+            'Tentare es un software de gestión para estudios de pilates y yoga en España, con precio público (Founding Studio gratis hasta 150 reservas al mes (si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido), sin permanencia y sin pedir tarjeta. Tus clientes reservan y cancelan solas desde el móvil e instalan la app del estudio en su pantalla de inicio, con su nombre, su icono, su logo y sus colores, en todos los planes; en iPhone está además la app de Tentare en App Store. Las sustituciones de instructores son asistidas en todos los planes, y autónomas en el plan gratis, Estudio y Cadena o con un complemento de 12 €/mes. Lo que aún no tiene: el envío automático de facturas a la AEAT está en desarrollo y la app no está en las tiendas. Si vienes de bsport o de TIMP, el importador trae tus datos con acta y botón de deshacer; las tarjetas guardadas no se migran.',
         },
         {
           t: 'p',
@@ -250,7 +250,7 @@ const articulo: Articulo = {
     },
     {
       q: '¿bsport o TIMP para un estudio de pilates boutique?',
-      a: 'Si das reformer y quieres que la alumna elija máquina, sustituciones automáticas o una app en las tiendas con tu nombre, bsport lo anuncia en su web. Si prefieres precio público y probarlo antes de pagar, TIMP te lo pone más fácil. Pide a los dos la cifra final con IVA.',
+      a: 'Si das reformer y quieres que el cliente elija máquina, sustituciones automáticas o una app en las tiendas con tu nombre, bsport lo anuncia en su web. Si prefieres precio público y probarlo antes de pagar, TIMP te lo pone más fácil. Pide a los dos la cifra final con IVA.',
     },
     {
       q: '¿Cuál es más barato, bsport o TIMP?',

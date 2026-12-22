@@ -155,7 +155,7 @@ function fixture(sociaExtra: Fila = {}): Record<string, Fila[]> {
 
 const TABLAS_SALUD = ['condiciones_salud', 'respuestas_cuestionario_salud', 'respuestas_sesion', 'valoraciones_iniciales', 'valoraciones_iniciales_salud', 'notas_progreso'];
 
-test('forma: JSON versionado con todas las secciones, y solo lo de ESTA socia en ESTE estudio', async () => {
+test('forma: JSON versionado con todas las secciones, y solo lo de ESTE cliente en ESTE estudio', async () => {
   const { db } = bdFalsa(fixture());
   const r = await exportarDatosSocia(db, { studioId: 'st1', socioId: 's1', incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora: AHORA });
   assert.ok(r);
@@ -167,11 +167,11 @@ test('forma: JSON versionado con todas las secciones, y solo lo de ESTA socia en
   assert.deepEqual(r.socia.camposPersonalizados, [{ campo: 'Horario preferido', valor: 'Mañanas' }]);
 
   const reservas = r.secciones.reservas as Fila[];
-  assert.equal(reservas.length, 1, 'ni la reserva de otra socia ni la suya en otro estudio');
+  assert.equal(reservas.length, 1, 'ni la reserva de otro cliente ni la suya en otro estudio');
   assert.equal(reservas[0].clase, 'Reformer');
   assert.equal(reservas[0].instructora, 'Laura');
   const historial = r.secciones.historialReservas as Fila[];
-  assert.equal(historial.length, 2, 'incluye historial de reservas eliminadas, solo en este estudio y para esta socia');
+  assert.equal(historial.length, 2, 'incluye historial de reservas eliminadas, solo en este estudio y para este cliente');
   assert.deepEqual(historial[0], {
     reservaId: 'r1', fecha: '2026-08-30T10:00:00Z', operacion: 'UPDATE', actor: 'STAFF', rol: 'RECEPCION', via: 'PANEL',
     antes: { estado: 'ESPERA' }, despues: { estado: 'CONFIRMADA' },
@@ -207,15 +207,15 @@ test('historial del contrato (art. 15): fecha, vía, si coincidía y el texto; n
   }
 });
 
-test('alcance: cada lectura de una tabla con socio_id va filtrada por la socia, y por el estudio si la tabla lo tiene', async () => {
+test('alcance: cada lectura de una tabla con socio_id va filtrada por el cliente, y por el estudio si la tabla lo tiene', async () => {
   const { db, llamadas } = bdFalsa(fixture());
   await exportarDatosSocia(db, { studioId: 'st1', socioId: 's1', incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora: AHORA });
   // `normas_comunidad_aceptaciones` va por su cuenta: las normas valen para todos sus estudios.
-  const sinEstudio = new Set(['codigos_descuento_consumos', 'conversacion_participantes', 'post_evento_asistentes', 'normas_comunidad_aceptaciones']);
+  const sinEstudio = new Set(['codigos_descuento_consumos', 'conversacion_participantes', 'post_evento_asistentes', 'normas_comunidad_aceptaciones', 'objetivos_personales', 'perfil_global']);
   for (const l of llamadas) {
     const tiene = (op: string, c: string, v?: unknown) => l.filtros.some(f => f[0] === op && f[1] === c && (v === undefined || f[2] === v));
     if (l.tabla in COBERTURA_TABLAS) {
-      assert.ok(tiene('eq', 'socio_id', 's1'), `${l.tabla} sin filtro de socia`);
+      assert.ok(tiene('eq', 'socio_id', 's1'), `${l.tabla} sin filtro de cliente`);
     }
     if (!sinEstudio.has(l.tabla)) {
       assert.ok(tiene('eq', 'studio_id', 'st1') || (l.tabla === 'studios' && tiene('eq', 'id', 'st1')), `${l.tabla} sin filtro de estudio`);
@@ -260,7 +260,7 @@ test('salud en el panel: además exige el consentimiento vigente, igual que la R
   assert.notEqual(vigente?.secciones.salud, null);
 });
 
-test('una socia de otro estudio no existe para esta exportación', async () => {
+test('un cliente de otro estudio no existe para esta exportación', async () => {
   const r = await exportarDatosSocia(bdFalsa(fixture()).db,
     { studioId: 'st2', socioId: 's1', incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora: AHORA });
   assert.equal(r, null);
@@ -351,7 +351,7 @@ test('denuncias: solo salen en su propia descarga, con lo que contó y sin cuent
   assert.ok(!llamadas.some((l) => l.tabla === 'denuncias'));
 });
 
-test('tablón: sus comentarios por su ficha, también los retirados (son suyos), y nada de otra socia', async () => {
+test('tablón: sus comentarios por su ficha, también los retirados (son suyos), y nada de otro cliente', async () => {
   const { db, llamadas } = bdFalsa(fixtureModeracion());
   for (const puerta of ['alumna', { estudio: 'RECEPCION' }] as const) {
     const r = await exportarDatosSocia(db,
@@ -373,7 +373,7 @@ test('mensajes desde el panel: recepción solo se lleva los del hilo con el estu
   assert.ok(!JSON.stringify(r).includes('Laura, ¿me cambias el ejercicio?'));
 });
 
-test('mensajes: la propietaria y el propio cliente se llevan también los de su instructora', async () => {
+test('mensajes: el propietario y el propio cliente se llevan también los de su instructor', async () => {
   for (const puerta of ['alumna', { estudio: 'PROPIETARIO' }] as const) {
     const r = await exportarDatosSocia(bdFalsa(fixtureModeracion()).db,
       { studioId: 'st1', socioId: 's1', incluirSalud: false, saludSoloConConsentimiento: true, puerta, ahora: AHORA });
@@ -403,4 +403,23 @@ test('tablón y moderación: sus «me gusta», a quién bloqueó (sin quién era
   const o = panel!.secciones.otros as Record<string, unknown>;
   assert.ok(!('bloqueos' in o) && !('normasDeLaComunidadAceptadas' in o));
   assert.ok(!llamadas.some((l) => l.tabla === 'socio_companeras' || l.tabla === 'normas_comunidad_aceptaciones'));
+});
+
+test('firmas de acuerdos: incluye qué documento y por dónde se firmó, sin IP, user-agent ni la cuenta del equipo', async () => {
+  const base = fixture();
+  base.firmas_acuerdos = [
+    { id: 'fa1', studio_id: 'st1', socio_id: 's1', firmado_en: '2026-09-01T09:00:00Z', texto_hash: 'a'.repeat(64), sesion_id: null, plantilla_id: 'pl1', origen: 'recepcion',
+      trazo: 'M0 0', registrada_por: 'staff-uid-firma', ip_hmac: 'd'.repeat(64), user_agent: 'UA-firma-recepcion' },
+    { id: 'fa2', studio_id: 'st1', socio_id: 's2', firmado_en: '2026-09-01T09:00:00Z', texto_hash: 'b'.repeat(64), sesion_id: null, plantilla_id: null, origen: 'app', trazo: 'M1 1' },
+  ];
+  const { db } = bdFalsa(base);
+  const r = await exportarDatosSocia(db, { studioId: 'st1', socioId: 's1', incluirSalud: false, saludSoloConConsentimiento: true, puerta: 'alumna', ahora: AHORA });
+  const firmas = (r!.secciones.consentimientos as Record<string, Fila[]>).firmasAcuerdos;
+  assert.equal(firmas.length, 1, 'solo las suyas');
+  assert.equal(firmas[0].plantilla_id, 'pl1');
+  assert.equal(firmas[0].origen, 'recepcion');
+  const json = JSON.stringify(r);
+  for (const prohibido of ['staff-uid-firma', 'UA-firma-recepcion', 'd'.repeat(64), 'registrada_por', 'ip_hmac', 'user_agent']) {
+    assert.ok(!json.includes(prohibido), `no debe filtrar ${prohibido}`);
+  }
 });

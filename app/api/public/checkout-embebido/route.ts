@@ -1,4 +1,7 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -13,11 +16,14 @@ import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { claveDePagoDeClase, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
+import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
+import { anclarCobroDeCompra, cerrarCompraSinCobro, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
 import { anclarCobroDePago, anotarMatriculaDePago, cerrarPagoDeClaseAbierto, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
+import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import {
@@ -41,15 +47,17 @@ import { rechazoCompraPrueba } from '@/lib/billing/clase-prueba';
 import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
 import { primeraVezConPlan, reservarMatricula, liberarCupoMatricula, liberarCupoMatriculaUnaVez, esRespuestaRepetida } from '@/lib/billing/matricula-online';
 import {
-  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, MENSAJE_ETAPA_AGOTADA,
-  recuperarPlazasCaducadas, reservarPlazaEtapa, type PlazaReservada,
+  asignarRefPlaza, claveStripe, esCupoAltasLleno, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado,
+  recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa, type PlazaReservada,
+  esCuotaYaActiva, MENSAJE_CUOTA_YA_ACTIVA, recuperarReservasDeCuotaDeSocia,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import type { RowCodigosDescuento } from '@/lib/db-types';
-import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
+import { avisosDeEsperaActivos } from '@/lib/cuotas/espera';
 
 // Fase 3 del "Booking Experience Engine" — checkout embebido dentro del widget
 // (Modo B): sustituye `stripe.checkout.sessions.create()` (redirect de página
@@ -212,6 +220,8 @@ export async function POST(req: NextRequest) {
     codigoPostal?: string | null;
     /** ISO `yyyy-mm-dd`. */
     fechaNacimiento?: string | null;
+    /** Declaración «tengo 18 años o más» (sí/no; no se guarda). Ver comprobarEdadAlta. */
+    mayorDeEdad?: boolean;
     // El client_secret del cobro que ESTA pantalla creó antes (volver atrás y
     // continuar). Si sigue pagable y es de esta persona, estudio y clase, se
     // cancela antes de crear el nuevo: un cobro por pantalla. Ver lib/billing/pago-anterior.ts.
@@ -242,7 +252,7 @@ export async function POST(req: NextRequest) {
   // terminal/cobrar y reembolsos, que aquí faltaba (y en su gemela
   // /api/stripe/checkout). Sin él, un estudio con la suscripción a Tentare
   // caducada seguía cobrando a sus socias por el widget embebido.
-  const bloqueo = await bloqueoPorSuscripcion(body.studioId);
+  const bloqueo = await bloqueoCobroAClienta(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 
   // El email se valida AQUÍ, antes de que llegue a ningún sitio: sin socioId,
@@ -254,6 +264,21 @@ export async function POST(req: NextRequest) {
   const EMAIL_RE = /^[^\s@%_]+@[^\s@%_]+\.[^\s@%_]+$/;
   if (body.socioEmail != null && !EMAIL_RE.test(body.socioEmail.trim())) {
     return conCorsWidget(req, NextResponse.json({ error: 'Email no válido' }, { status: 400 }));
+  }
+  // Opt-in del estudio (lib/politica-datos.ts): sin alta ni cobro si la fecha indica < 18. Antes de cobrar;
+  // la BD lo repite con un trigger en `socios`. No es verificación de identidad: solo la fecha declarada.
+  // Con exigencia de declaración: «MENOR» se rechaza aquí, antes de cualquier cobro. «EDAD_NO_DECLARADA» solo
+  // vale para ficha NUEVA (la que crea el webhook tras pagar): quien compra con su sesión ya tiene ficha y no
+  // vuelve a declarar. Esa segunda comprobación va en cuanto se sabe si hay `socioId`, también antes de cobrar.
+  const politicaAlta = await leerPoliticaEstudio(body.studioId);
+  const edadAlta = comprobarEdadAlta(politicaAlta, { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+  const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => conCorsWidget(req, NextResponse.json(r === 'MENOR'
+    ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 }));
+  if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
+  // Opt-in: con la autorización del tutor exigida, este flujo NO puede recoger esa declaración: un menor identificado por
+  // su fecha no compra ni se da de alta aquí; lo da de alta el estudio (importación). Antes de cualquier cobro.
+  if (!decidirAltaDeMenor(politicaAlta, body.fechaNacimiento, null, new Date()).ok) {
+    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_AUTORIZACION_NO_DISPONIBLE, codigo: 'AUTORIZACION_TUTOR_REQUERIDA' }, { status: 422 }));
   }
   // Normalizado UNA vez (sin espacios, en minúsculas) y el MISMO en la clave de
   // idempotencia y en los parámetros del cobro y del Customer (5-oct-2026). La clave
@@ -333,6 +358,13 @@ export async function POST(req: NextRequest) {
     // Sin ficha (invitada) no hay a quién preguntar: se le pedirán al entrar.
     const sinPreguntas = await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar');
     if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
+  }
+  // Ficha nueva (invitada) sin declaración de edad en un estudio que la exige: no se cobra.
+  if (!socioId && edadAlta === 'EDAD_NO_DECLARADA') return respuestaEdad('EDAD_NO_DECLARADA');
+  // Pagar Y reservar: la firma de acuerdos se comprueba ANTES de cobrar, nunca después.
+  if (body.sesionId) {
+    const sinFirma = await bloqueoPorFirmaAcuerdos(body.studioId, socioId ?? null, body.sesionId);
+    if (sinFirma) return conCorsWidget(req, sinFirma);
   }
   // Comprar un plan sin ficha: decide el estudio (0110). En EXIGIR_REGISTRO no
   // se cobra a quien no se ha registrado — sin ficha no hay contrato aceptado,
@@ -574,6 +606,45 @@ export async function POST(req: NextRequest) {
   // Stripe es el id de la fila. Sin la tabla todavía (código antes que la migración), como antes.
   let pagoClase: FilaPagoClase | null = null;
   let pagoClaseRecreado = false;
+  // El MISMO cobro, todavía pagable (el de `pagos_clase` o el de `compras_plan_abiertas`): su
+  // client_secret, con lo que el formulario haya cambiado (teléfono, nombre…) escrito antes de devolverlo.
+  const responderCobroReutilizado = async (r: {
+    pi: Stripe.PaymentIntent; importeCentimos: number; matriculaCentimos: number; cupoMatricula: boolean;
+    extra?: Record<string, unknown>; paso: string; ancla: Record<string, string>;
+  }) => {
+    const volatil = metadataVolatilEmbebida({
+      studioId: body.studioId!, planId: body.planId!, planNombre: plan.nombre, terminosHash: sello?.hash ?? null,
+      cupoMatriculaReservado: r.cupoMatricula, plazaEtapaId: null, socioId, socioEmail,
+      socioNombre: body.socioNombre ?? null, socioTelefono, origenLead: body.origenLead ?? null, sesionId: body.sesionId ?? null,
+      widgetSesion: sesionWidgetValida(body.widgetSesion), spotId: body.spotId ?? null, codigoDescuentoId,
+      matriculaCentimos: r.matriculaCentimos, genero: body.genero ?? null, comoConociste: body.comoConociste ?? null,
+      codigoPostal: body.codigoPostal ?? null, fechaNacimiento: body.fechaNacimiento ?? null,
+      amountCentimos: r.pi.amount, usoFuturo, customerId: null, fee: undefined,
+    });
+    if (Object.keys(volatil).length > 0) {
+      await stripe.paymentIntents.update(r.pi.id, { metadata: volatil }, { stripeAccount }).catch((errDatos: unknown) => {
+        Sentry.captureException(errDatos instanceof Error ? errDatos : new Error('actualizar datos del cobro reutilizado'), {
+          level: 'warning', tags: { modulo: 'checkout-embebido', paso: r.paso }, extra: { studioId: body.studioId, ...r.ancla },
+        });
+      });
+    }
+    const sesionTarjetasReutilizada = await sesionDeTarjetas(req, stripe, stripeAccount, {
+      socioId, customerId: typeof r.pi.customer === 'string' ? r.pi.customer : (r.pi.customer?.id ?? null),
+      usoFuturo, studioId: body.studioId!,
+    });
+    return conCorsWidget(req, NextResponse.json({
+      clientSecret: r.pi.client_secret,
+      ...(sesionTarjetasReutilizada ? { customerSessionClientSecret: sesionTarjetasReutilizada } : {}),
+      importe: r.importeCentimos / 100,
+      descuento: descuentoAplicado,
+      codigoAplicado: codigoDescuentoId !== null,
+      ...(motivoCodigo ? { motivoCodigo } : {}),
+      matricula: r.matriculaCentimos / 100,
+      // Lo que de verdad se cobra (cuota + matrícula, un solo cargo): el importe del cobro de Stripe.
+      total: r.pi.amount / 100,
+      ...(r.extra ?? {}),
+    }));
+  };
   if (body.sesionId) {
     const prep = await prepararPagoDeClase(admin, stripe, stripeAccount, {
       studioId: body.studioId, socioId, email: socioEmail, sesionId: body.sesionId,
@@ -588,52 +659,57 @@ export async function POST(req: NextRequest) {
       return conCorsWidget(req, NextResponse.json({ error: prep.error, codigo: prep.codigo, ...(prep.pi ? { pi: prep.pi } : {}) }, { status: prep.status }));
     }
     if (prep.tipo === 'reutilizar') {
-      // El mismo cobro, todavía pagable: su client_secret, con lo que el formulario haya
-      // cambiado (teléfono, nombre…) escrito antes de devolverlo.
-      const volatil = metadataVolatilEmbebida({
-        studioId: body.studioId, planId: body.planId, planNombre: plan.nombre, terminosHash: sello?.hash ?? null,
-        cupoMatriculaReservado: prep.fila.cupo_matricula, plazaEtapaId: null, socioId, socioEmail,
-        socioNombre: body.socioNombre ?? null, socioTelefono, origenLead: body.origenLead ?? null, sesionId: body.sesionId,
-        widgetSesion: sesionWidgetValida(body.widgetSesion), spotId: body.spotId ?? null, codigoDescuentoId,
-        matriculaCentimos: prep.fila.matricula_centimos, genero: body.genero ?? null, comoConociste: body.comoConociste ?? null,
-        codigoPostal: body.codigoPostal ?? null, fechaNacimiento: body.fechaNacimiento ?? null,
-        amountCentimos: prep.pi.amount, usoFuturo, customerId: null, fee: undefined,
-      });
       await renovarEntregaDePago(admin, prep.fila.id, plazaComprobadaEn ?? new Date());
-      if (Object.keys(volatil).length > 0) {
-        await stripe.paymentIntents.update(prep.pi.id, { metadata: volatil }, { stripeAccount }).catch((errDatos: unknown) => {
-          Sentry.captureException(errDatos instanceof Error ? errDatos : new Error('actualizar datos del cobro reutilizado'), {
-            level: 'warning', tags: { modulo: 'checkout-embebido', paso: 'reutilizar' }, extra: { studioId: body.studioId, pagoClaseId: prep.fila.id },
-          });
-        });
-      }
-      const sesionTarjetasReutilizada = await sesionDeTarjetas(req, stripe, stripeAccount, {
-        socioId, customerId: typeof prep.pi.customer === 'string' ? prep.pi.customer : (prep.pi.customer?.id ?? null),
-        usoFuturo, studioId: body.studioId,
+      return responderCobroReutilizado({
+        pi: prep.pi, importeCentimos: prep.fila.importe_centimos, matriculaCentimos: prep.fila.matricula_centimos,
+        cupoMatricula: prep.fila.cupo_matricula, extra: { pagoClaseId: prep.fila.id }, paso: 'reutilizar', ancla: { pagoClaseId: prep.fila.id },
       });
-      return conCorsWidget(req, NextResponse.json({
-        clientSecret: prep.pi.client_secret,
-        ...(sesionTarjetasReutilizada ? { customerSessionClientSecret: sesionTarjetasReutilizada } : {}),
-        importe: prep.fila.importe_centimos / 100,
-        descuento: descuentoAplicado,
-        codigoAplicado: codigoDescuentoId !== null,
-        ...(motivoCodigo ? { motivoCodigo } : {}),
-        matricula: prep.fila.matricula_centimos / 100,
-        // Lo que de verdad se cobra (cuota + matrícula, un solo cargo): el importe del cobro de Stripe.
-        total: prep.pi.amount / 100,
-        pagoClaseId: prep.fila.id,
-      }));
     }
     if (prep.tipo === 'crear' || prep.tipo === 'recrear') {
       pagoClase = prep.fila;
       pagoClaseRecreado = prep.tipo === 'recrear';
     }
   }
+  // ── Una sola compra VIVA por persona y plan, SIN clase (19-dic-2026) ─────────
+  // Sin `sesionId` la clave llevaba el minuto: el mismo bono desde dos dispositivos, o reabierto
+  // en otro minuto, eran dos cobros pagables. Ahora el dueño es su fila de `compras_plan_abiertas`
+  // (lib/billing/compra-plan-abierta.ts): el reintento reutiliza ESE cobro, y en cuanto el anterior
+  // está entregado, cancelado o devuelto se abre otro (comprar otro bono sigue funcionando). Sin
+  // identidad (`guest`) colisionarían personas distintas: como antes. Sin la tabla, como antes.
+  // ⚠️ Solo con socia identificada (`socioId`, que sale del token, nunca del body). A una invitada
+  // se la reconoce solo por el email que escribe: reutilizar su cobro abierto entregaría su
+  // client_secret, y dejaría reescribir sus datos, a cualquiera que sepa ese email (revisión de
+  // dinero, 19-dic). La invitada sigue con la clave por minuto, como antes.
+  let compraPlan: FilaCompraPlan | null = null;
+  if (!body.sesionId && socioId) {
+    const prepCompra = await prepararCompraDePlan(admin, stripe, stripeAccount, {
+      studioId: body.studioId, socioId, email: socioEmail,
+      contenido: { planId: body.planId, codigoDescuentoId, importeCentimos: Math.round(importe * 100), terminosHash: sello?.hash ?? null },
+    });
+    if (prepCompra.tipo === 'rechazo') {
+      return conCorsWidget(req, NextResponse.json({ error: prepCompra.error, codigo: prepCompra.codigo }, { status: prepCompra.status }));
+    }
+    if (prepCompra.tipo === 'reutilizar') {
+      // La matrícula va en el mismo cargo: lo que el cobro lleva por encima del precio de la compra.
+      const matriculaReutilizada = Math.max(0, prepCompra.pi.amount - prepCompra.fila.importe_centimos);
+      return responderCobroReutilizado({
+        pi: prepCompra.pi, importeCentimos: prepCompra.fila.importe_centimos, matriculaCentimos: matriculaReutilizada,
+        cupoMatricula: prepCompra.pi.metadata?.cupoMatriculaReservado === '1', paso: 'reutilizar-compra', ancla: { compraId: prepCompra.fila.id },
+      });
+    }
+    if (prepCompra.tipo === 'crear') compraPlan = prepCompra.fila;
+  }
+  // Si esta compra no llega a tener cobro anclado, su fila se cierra (solo si sigue sin cobro).
+  const cerrarCompraPlanSinCobro = async (): Promise<void> => {
+    if (compraPlan) await cerrarCompraSinCobro(admin, compraPlan.id);
+  };
   // Si este pago no llega a tener cobro, su fila se cierra: el siguiente intento abre otra limpia.
   // Solo si sigue SIN cobro anclado: una fila con cobro (de otra pestaña) no se toca.
   // Al cerrar un pago RECREADO, su plaza de matrícula gratis (la que reservó la petición que lo
   // empezó) vuelve: ya no hay pago al que pertenezca.
   const cerrarPagoClaseSinCobro = async (soltarMatricula = true): Promise<void> => {
+    // La compra sin clase (excluyente con `pagoClase`) se cierra en los mismos puntos.
+    await cerrarCompraPlanSinCobro();
     if (!pagoClase) return;
     const { data, error } = await admin.from('pagos_clase')
       .update({ estado: 'CANCELADO', actualizado_en: new Date().toISOString() })
@@ -760,7 +836,8 @@ export async function POST(req: NextRequest) {
   // segundo reintento legítimo del mismo intento.
   // Con fila de `pagos_clase`, la clave es su id (P06): un reintento del mismo pago, el mismo
   // cobro; un pago nuevo (tras cancelar el anterior), otra fila y otra clave.
-  const idemKey = pagoClase ? claveDePagoDeClase(pagoClase.id) : claveCheckoutEmbebido({
+  // Con fila de `compras_plan_abiertas` (compra sin clase), lo mismo: la clave es su id, no el minuto.
+  const idemKey = pagoClase ? claveDePagoDeClase(pagoClase.id) : compraPlan ? claveDeCompraPlan(compraPlan.id) : claveCheckoutEmbebido({
     studioId: body.studioId, planId: body.planId, socioId,
     socioEmail, sesionId: body.sesionId ?? null,
     codigoDescuentoId,
@@ -775,12 +852,20 @@ export async function POST(req: NextRequest) {
   let plaza: PlazaReservada | null = null;
   try {
     await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, stripeAccount);
-    plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, idemKey);
+    await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, stripeAccount);
+    if (socioId) await recuperarReservasDeCuotaDeSocia(admin, body.studioId, socioId);
+    plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, idemKey, new Date(), { socioId });
   } catch (err) {
     if (cupoMatriculaReservado && !pagoClaseRecreado) await soltarMatriculaPropia(cupoMatriculaReservado);
     await cerrarPagoClaseSinCobro();
+    if (esCuotaYaActiva(err)) {
+      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_CUOTA_YA_ACTIVA, codigo: 'cuota-ya-activa' }, { status: 409 }));
+    }
     if (esEtapaAgotada(err)) {
-      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_ETAPA_AGOTADA }, { status: 409 }));
+      // `codigo` deja a la pantalla ofrecer «Avisarme cuando haya plaza» (solo si es la cuota completa).
+      return conCorsWidget(req, NextResponse.json(
+        { error: mensajeDeAgotado(err), ...(esCupoAltasLleno(err) ? { codigo: 'CUPO_ALTAS_LLENO', espera: avisosDeEsperaActivos() } : {}) }, { status: 409 },
+      ));
     }
     return conCorsWidget(req, errorInterno('public/checkout-embebido:plaza', err, 'No se pudo iniciar el cobro. Inténtalo de nuevo.'));
   }
@@ -1064,6 +1149,8 @@ export async function POST(req: NextRequest) {
       // gratis la reservó esta petición para sí: vuelve. (La fila de `pagos_clase` se deja:
       // su cobro es el que está a medias, y el barrido del conciliador la resuelve.)
       await devolverMatriculaPropia();
+      // La compra sin clase queda ligada al cobro que ya está pagado: la siguiente petición lo ve (y no abre otro).
+      if (compraPlan && final.tipo === 'pagado') await anclarCobroDeCompra(admin, compraPlan.id, final.pi.id);
       if (final.tipo === 'pagado') return respuestaYaPagado(req, admin, final.pi, body.studioId, !!body.sesionId);
       return conCorsWidget(req, final.tipo === 'en-curso'
         ? NextResponse.json({ error: MENSAJE_PAGO_A_MEDIAS, codigo: CODIGO_PAGO_EN_CURSO }, { status: 409 })
@@ -1110,6 +1197,24 @@ export async function POST(req: NextRequest) {
           }
         } catch (errCancelar) {
           console.error('[checkout-embebido] no se pudo cancelar el cobro sin fila', paymentIntent.id, errCancelar);
+        }
+      } else {
+        await devolverMatriculaPropia();
+      }
+      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_PAGO_A_MEDIAS, codigo: CODIGO_PAGO_EN_CURSO }, { status: 409 }));
+    }
+
+    // Lo mismo con la compra sin clase: el cobro se ancla a SU fila, o su client_secret no se da.
+    if (compraPlan && !(await anclarCobroDeCompra(admin, compraPlan.id, paymentIntent.id))) {
+      if (creadoAqui) {
+        try {
+          const c = await stripe.paymentIntents.cancel(paymentIntent.id, undefined, { stripeAccount, idempotencyKey: `compra-plan-sin-fila-${paymentIntent.id}` });
+          if (c.status === 'canceled') {
+            if (plaza) await liberarPlazaPorRef(admin, paymentIntent.id);
+            await devolverMatriculaDe(paymentIntent.id);
+          }
+        } catch (errCancelar) {
+          console.error('[checkout-embebido] no se pudo cancelar el cobro sin fila de compra', paymentIntent.id, errCancelar);
         }
       } else {
         await devolverMatriculaPropia();

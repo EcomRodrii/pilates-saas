@@ -20,6 +20,7 @@ import { normalizarNombreDeGoogle } from '@/lib/auth/normalizar-nombre-google';
 import { capturarAlLlegar } from '@/lib/posthog-cliente';
 import { MINIMO_PASSWORD } from '@/lib/student/password-regla';
 import { confiarAntesDeEntrar } from '@/lib/auth/doble-factor-cliente';
+import { esRutaDeManager } from '@/lib/gestion/rutas';
 
 export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean; apple?: boolean }) {
   const uid = useId();
@@ -341,6 +342,10 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       const seguro = destino === '/interno' || destino?.startsWith('/interno/')
         || destino === '/oauth/authorize' || destino?.startsWith('/oauth/authorize?');
       if (seguro) { window.location.href = destino!; return; }
+      // Y Tentare Manager, que manda aquí sin sesión y espera volver a su pantalla (lista cerrada en `esRutaDeManager`).
+      // Esa vuelta va más abajo: después de recordar el dispositivo (si no, Manager pediría otra vez el código) y de
+      // cerrar la sesión de una cuenta de otro producto.
+      const aManager = esRutaDeManager(destino) ? destino : null;
 
       // Antes esto era un `/dashboard` fijo, sin mirar si la cuenta tiene
       // estudio de verdad — una cuenta de Tentare Network (sin studio_id) se
@@ -375,6 +380,8 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         setCuentaDeNetwork(true);
         return;
       }
+      // Manager decide con su propia sesión qué enseña (o «esta cuenta no tiene acceso»): no se manda a crear un estudio.
+      if (aManager) { window.location.href = aManager; return; }
       // Sin estudio, sin equipo y sin perfil de Network (p. ej. entró con Google
       // sin haber creado nunca el suyo): antes seguía a /dashboard y allí
       // «Esta cuenta no tiene ningún estudio» con un solo enlace, a Network. Lo

@@ -91,7 +91,7 @@ test.describe('Apps e integraciones', () => {
     const tarjeta = (id: string) => page.locator(`[data-testid="tarjeta-app"][data-app="${id}"]`);
     await expect(tarjeta('complemento-sustituciones').getByTestId('precio-app')).toHaveText('12 €/mes');
     await expect(tarjeta('complemento-ia').getByTestId('precio-app')).toHaveText('16 €/mes');
-    // Centro de Control ya está en su plan (addons: ['decisiones']): activo, sin botón de activar.
+    // Rendimiento ya está en su plan (addons: ['decisiones']): activo, sin botón de activar.
     await expect(tarjeta('complemento-decisiones').getByText('Activo').first()).toBeVisible();
     await expect(tarjeta('complemento-sustituciones').getByRole('link', { name: 'Activar' })).toBeVisible();
 
@@ -164,7 +164,7 @@ test.describe('Apps e integraciones', () => {
   test('gerencia: ve la tienda, las integraciones y la API, pero nada que configurar', async ({ page }) => {
     await abrir(page, 'apps/integraciones?pestana=stripe', { rol: 'MANAGER' });
     await expect(page.getByTestId('solo-estado')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId('solo-estado')).toContainText('cosa de la propietaria');
+    await expect(page.getByTestId('solo-estado')).toContainText('cosa del propietario');
     await page.goto('/apps/api', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('claves-solo-propietaria')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('endpoint').first()).toBeVisible();

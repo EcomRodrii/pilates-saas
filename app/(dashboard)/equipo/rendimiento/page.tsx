@@ -48,7 +48,7 @@ export default function RendimientoInstructorasPage() {
   if (!puedeGestionarEquipo(rol)) {
     return (
       <div className="space-y-5">
-        <PageHeader title="Rendimiento" back={{ href: '/equipo', label: 'Volver a Equipo' }} />
+        <PageHeader title="Rendimiento del equipo" back={{ href: '/equipo', label: 'Volver a Equipo' }} />
         <p className="text-sm text-muted-foreground">No tienes permiso para ver esta pantalla.</p>
       </div>
     );
@@ -57,7 +57,7 @@ export default function RendimientoInstructorasPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Rendimiento de instructoras"
+        title="Rendimiento del equipo"
         description="Retención, conversión de primerizas y red social — últimos 90 días. No cambia nada de la liquidación, solo mide."
         back={{ href: '/equipo', label: 'Volver a Equipo' }}
       />
@@ -68,11 +68,11 @@ export default function RendimientoInstructorasPage() {
         <EmptyState
           icono={TrendingUp}
           titulo="No hemos podido cargar el rendimiento"
-          descripcion="Es un problema nuestro, no que te falten instructoras. Vuelve a intentarlo."
+          descripcion="Es un problema nuestro, no que te falten instructores. Vuelve a intentarlo."
           cta={{ label: 'Reintentar', onClick: () => { setCargando(true); setIntento(n => n + 1); } }}
         />
       ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Todavía no hay instructoras de alta.</p>
+        <p className="text-sm text-muted-foreground">Todavía no hay instructores de alta.</p>
       ) : (
         <div className="space-y-4">
           {items.map(i => (

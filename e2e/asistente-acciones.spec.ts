@@ -27,7 +27,7 @@ for (const tipo of TIPOS) {
     await expect(tarjeta).toContainText(p.titulo);
     for (const [etiqueta] of p.lineas) await expect(tarjeta).toContainText(etiqueta);
     // Las marcas se pintan con el nombre que llegó aparte; el texto de la respuesta, igual.
-    await expect(tarjeta).not.toContainText(/\[(EQUIPO|ALUMNA)_\d\]/);
+    await expect(tarjeta).not.toContainText(/\[(EQUIPO|SOCIA)_\d\]/);
     if (tipo === 'CREAR_CLASE' || tipo === 'CREAR_CITA') await expect(tarjeta).toContainText('Marta Ruiz');
     if (p.efecto) await expect(tarjeta).toContainText('se avisa a todos los clientes');
     expect(n.acc.confirmar, 'proponer no confirma nada').toBe(0);
@@ -142,7 +142,7 @@ test('Cambiar algo: cancela la propuesta y deja el cursor en el campo del chat',
 
 test('recepción no tiene el asistente: ni barra ni propuestas', async ({ page }) => {
   const n = await conAcciones(page, { rol: 'RECEPCION' });
-  await page.goto('/centro-de-control');
+  await page.goto('/rendimiento?tab=oportunidades');
   await page.waitForTimeout(1500);
   await expect(page.getByTestId('barra-preguntar')).toHaveCount(0);
   expect(n.preguntas).toBe(0);

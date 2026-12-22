@@ -784,7 +784,7 @@ Comprobado en el simulador (iPhone 17) compilando con `server.url` apuntando a u
 ## Tentare Manager (la app del panel)
 
 Segunda app (`app.tentare.manager`, nombre bajo el icono «Manager») con la misma carcasa, abriendo
-`https://admin.tentare.app/dashboard`. La web la reconoce por `TentareManager` en el User-Agent
+`https://admin.tentare.app/manager`. La web la reconoce por `TentareManager` en el User-Agent
 (`lib/app-manager/reglas.ts`). No lleva compras, precios ni alta (Apple no lo permite): el servidor
 contesta 403 a las rutas de compra, `/suscripcion`, `/precios` y la reactivación van a `/en-la-app`, y los
 botones se esconden. ⚠️ Una pantalla de compra NUEVA tiene que entrar en esas reglas.

@@ -160,7 +160,7 @@ test('⚠️ SumUp «caducado»: sin nadie delante no se suelta antes que su bar
 
 // ── Roles: las tres puertas del mostrador que acaban en `cobrarReciboOffSession` ──
 
-test('mover dinero: propietaria y recepción sí; gerencia e instructora no', () => {
+test('mover dinero: propietario y recepción sí; gerencia e instructor no', () => {
   assert.equal(puedeMoverDinero('PROPIETARIO'), true);
   assert.equal(puedeMoverDinero('RECEPCION'), true);
   assert.equal(puedeMoverDinero('MANAGER'), false);

@@ -9,9 +9,9 @@ import { asistenteEncendido, leerSaldo } from '@/lib/asistente/servidor';
 // pasa. Del estudio de la sesión, nunca de un parámetro.
 //
 // `?solo=disponible` → `{ disponible }`, sin tocar el libro: es lo que pregunta
-// el panel para decidir si pinta las puertas (la barra del Centro de Control,
+// el panel para decidir si pinta las puertas (la barra de Rendimiento,
 // la fila de ⌘K, ⌘J). Una vez por sesión del navegador, y 200 también cuando
-// está apagado: un 404 en cada carga del Centro de Control ensuciaría la
+// está apagado: un 404 en cada carga de Rendimiento ensuciaría la
 // consola de todo estudio que aún no lo tiene encendido.
 export async function GET(req: NextRequest) {
   const soloDisponible = req.nextUrl.searchParams.get('solo') === 'disponible';

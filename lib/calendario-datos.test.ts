@@ -125,7 +125,7 @@ const completar = (rol: 'PROPIETARIO' | 'MANAGER' | 'RECEPCION') => completarSes
   { rol, bloqueos: BLOQUEO, ausencias: VACACIONES, instructorasInactivas: new Set(['ana']), flojas: new Map([['s2', FLOJA]]) },
 );
 
-test('completarSesiones: la ausencia y la instructora dada de baja llegan a su clase', () => {
+test('completarSesiones: la ausencia y el instructor dado de baja llegan a su clase', () => {
   const [s1, s2] = completar('PROPIETARIO');
   assert.deepEqual(s1.ausencia, { tipo: 'BAJA_MEDICA', desde: '2026-07-10', hasta: '2026-07-20' });
   assert.equal(s1.instructoraInactiva, false);
@@ -141,7 +141,7 @@ test('completarSesiones: el tipo de ausencia (puede hablar de salud) solo lo ve 
   assert.equal(recepcion?.desde, '2026-07-10');
 });
 
-test('completarSesiones: «floja» sale del Centro de Control y solo la ve quien lo ve', () => {
+test('completarSesiones: «floja» sale de Rendimiento y solo la ve quien lo ve', () => {
   assert.deepEqual(completar('PROPIETARIO')[1].floja, FLOJA);
   assert.equal(completar('RECEPCION')[1].floja, null);
   assert.equal(completar('PROPIETARIO')[0].floja, null);

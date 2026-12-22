@@ -1,17 +1,18 @@
 import type { Articulo } from './tipos.ts';
+import { GRATIS_RESERVAS_MES } from '../../landing/founding-gratis.ts';
 
 const articulo: Articulo = {
   slug: 'software-pilates-gratis',
   titulo: 'Software de pilates gratis: qué puedes montar sin pagar y qué pierdes',
-  tituloSeo: 'Software de pilates gratis: qué sirve y límites',
+  tituloSeo: 'Software de Pilates gratis: límites, reservas y prueba',
   descripcion:
-    'Google, WhatsApp, Excel y planes a 0 €: qué puedes montar gratis en tu estudio de pilates, qué pierdes por el camino y cuándo compensa empezar a pagar.',
+    'Compara los límites del software de Pilates gratis. Comprueba el umbral de reservas de Tentare y prepara una prueba de bonos, cuotas y cobros antes de elegir.',
   resumen:
     'Lo que de verdad puedes usar sin pagar en un estudio de pilates, con los límites que publica cada herramienta, el coste oculto de hacerlo a mano y cuándo compensa pagar.',
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-09-25',
-  actualizado: '2026-12-07',
+  actualizado: '2026-12-21',
   consultaPrincipal: 'software de pilates gratis',
   consultas: [
     'programa de gestión de pilates gratis',
@@ -19,9 +20,9 @@ const articulo: Articulo = {
     'sistema de reservas online gratuito',
   ],
   respuesta:
-    'Sí hay software de pilates gratis, pero con límites. Con una cuenta de Google personal puedes publicar una página de reservas, WhatsApp Business es gratuita y hay planes a 0 € pensados para centros, como Bonsai Seed (hasta 100 reservas grupales al mes y un 3 % extra por cobro) o Flowstark Free (cobros, hasta 50 clientes); Tentare, que escribe esta guía, es gratis hasta 150 reservas al mes. Sirven para arrancar con pocas alumnas; con bonos, cuotas y varias instructoras, el trabajo a mano crece rápido.',
+    `Sí hay software de Pilates gratis. Compara qué limita cada plan: reservas, clientes, sedes o funciones, y separa la suscripción del coste de procesar pagos. Tentare, que escribe esta guía, es gratis hasta ${GRATIS_RESERVAS_MES} reservas de los últimos 30 días; se suma el uso de los estudios gratis del mismo titular. Para comparar programas con y sin plan gratuito, consulta nuestra guía de elección.`,
   entradilla:
-    'Cuando abres un estudio, cada euro cuenta y pagar un programa antes de tener alumnas da vértigo. Esto es lo que de verdad puedes montar con software de pilates gratis y herramientas sin coste, con los límites que publica cada una, y las señales de que ha llegado el momento de pagar.',
+    'Cuando abres un estudio, cada euro cuenta y pagar un programa antes de tener clientes da vértigo. Esto es lo que de verdad puedes montar con software de pilates gratis y herramientas sin coste, con los límites que publica cada una, y las señales de que ha llegado el momento de pagar.',
   secciones: [
     {
       id: 'que-puedes-montar-gratis',
@@ -43,7 +44,7 @@ const articulo: Articulo = {
             ['SimplyBook.me, plan Free', '0 €: hasta 50 reservas al mes, un proveedor y widget de reservas', 'Con clases de grupo, 50 reservas al mes se acaban pronto'],
             ['Bonsai, plan Seed', '0 € para siempre: hasta 100 reservas grupales al mes, pensado para yoga y pilates', 'Un 3 % extra en cada cobro por su pasarela de pago'],
             ['Flowstark, plan Free', '0 €: hasta 50 clientes, 30 servicios y 30 suscripciones', 'Es una herramienta de cobros: en su web no consta que gestione reservas'],
-            ['Tentare, plan Founding Studio', 'Gratis hasta 150 reservas al mes: todas sus funciones menos varias sedes, con la app con tu marca', 'Si pasas de ahí, 29 €/mes con IVA, sin tope de alumnas ni de reservas; el Centro de Control, las sustituciones automáticas y la redacción con IA, aparte'],
+            ['Tentare, plan Founding Studio', 'Gratis hasta 150 reservas al mes: todas sus funciones menos varias sedes, con la app con tu marca', 'Si pasas de ahí, 29 €/mes con IVA, sin tope de clientes ni de reservas; las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA, aparte'],
             ['Aplicación de facturación de la AEAT', 'Gratuita: emite facturas y envía los registros a Hacienda con VERI*FACTU', 'Va aparte de reservas y cobros, y está pensada para un volumen reducido de facturas'],
           ],
           nota:
@@ -54,6 +55,15 @@ const articulo: Articulo = {
           texto:
             'Con una combinación sensata —una página de reservas, WhatsApp Business para las dudas y la [plantilla de control de asistencia](/recursos/plantilla-control-de-asistencia-pilates) para los bonos— un estudio pequeño puede funcionar sin pagar suscripción. Un aviso sobre Google: según su ayuda, la página de reservas es siempre pública y enseña el nombre y la foto de la cuenta, así que mejor créala con una cuenta del estudio y no con la tuya personal. Si prefieres tener reservas, bonos y cobros en un mismo sitio, nuestro [software para Pilates](/) es gratis hasta 150 reservas al mes.',
         },
+      ],
+    },
+    {
+      id: 'comprobar-plan-gratis',
+      titulo: 'Comprueba el límite gratuito con tus reservas, no con tus clientes',
+      bloques: [
+        { t: 'p', texto: 'En Tentare cuentan las reservas de clases de los últimos 30 días, por fecha de la clase: las confirmadas y las asistencias o ausencias cuentan; las canceladas, la lista de espera y las pendientes de aprobar quedan fuera. Las clases fijas sí cuentan. El límite no se reinicia al cambiar de mes. Usa el dato de tu panel para orientarte.' },
+        { t: 'p', texto: 'Esta herramienta y su guión se añadieron el 21 de diciembre de 2026; no cambian las fechas de revisión de las tarifas de terceros de la tabla. Para comparar todos los programas, utiliza [la guía de mejor software para estudios de Pilates](/recursos/mejor-software-para-estudios-de-pilates#guion-de-prueba). Aquí puedes comprobar el umbral y preparar una prueba práctica del plan que estés valorando.' },
+        { t: 'herramienta', id: 'limite-gratis' },
       ],
     },
     {
@@ -99,12 +109,12 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Si buscas una app con el nombre de tu estudio en el móvil de tus alumnas, no la vas a encontrar en los planes gratuitos de terceros que hemos revisado: en Bonsai, la app personalizable aparece a partir del plan Starter, y en SimplyBook.me la app de cliente con tu marca no está entre las opciones del plan Free. El de Tentare, que escribe esta guía, sí la incluye, gratis hasta 150 reservas al mes.',
+            'Si buscas una app con el nombre de tu estudio en el móvil de tus clientes, no la vas a encontrar en los planes gratuitos de terceros que hemos revisado: en Bonsai, la app personalizable aparece a partir del plan Starter, y en SimplyBook.me la app de cliente con tu marca no está entre las opciones del plan Free. El de Tentare, que escribe esta guía, sí la incluye, gratis hasta 150 reservas al mes.',
         },
         {
           t: 'p',
           texto:
-            'Lo que sí es gratis es la página de reservas: la de Google, la de Square Citas o la de tu plan gratuito se abre con un enlace desde cualquier móvil, y tus alumnas pueden guardarla en la pantalla de inicio. Para empezar, basta. Si quieres ponerla en tu web, tienes los pasos para WordPress, Wix y Squarespace en [cómo poner las reservas en tu web](/recursos/widget-vs-iframe-reservas-pilates).',
+            'Lo que sí es gratis es la página de reservas: la de Google, la de Square Citas o la de tu plan gratuito se abre con un enlace desde cualquier móvil, y tus clientes pueden guardarla en la pantalla de inicio. Para empezar, basta. Si quieres ponerla en tu web, tienes los pasos para WordPress, Wix y Squarespace en [cómo poner las reservas en tu web](/recursos/widget-vs-iframe-reservas-pilates).',
         },
       ],
     },
@@ -120,7 +130,7 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Bonos con caducidad que se controlan solos.** Una hoja calcula las sesiones que quedan, pero nadie avisa a la alumna de que su bono caduca el viernes. Si aún los estás diseñando, mira [cómo plantear los bonos de pilates](/recursos/bonos-de-pilates).',
+            '**Bonos con caducidad que se controlan solos.** Una hoja calcula las sesiones que quedan, pero nadie avisa al cliente de que su bono caduca el viernes. Si aún los estás diseñando, mira [cómo plantear los bonos de pilates](/recursos/bonos-de-pilates).',
             '**Lista de espera.** Cuando alguien cancela, eres tú quien escribe a la siguiente, si te enteras a tiempo.',
             '**Cobros recurrentes.** Sin cobro automático de cuotas, cada mes persigues transferencias y apuntas quién ha pagado. La agenda de Google, por ejemplo, solo deja cobrar la cita con una suscripción de pago.',
             '**Facturación conectada.** La aplicación de la AEAT emite la factura, pero no sabe qué vendiste ni a quién: lo copias tú.',
@@ -153,12 +163,12 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Súmale los errores: dos alumnas en la misma plaza porque una reservó por WhatsApp y otra por el formulario, un bono que se descuenta dos veces o ninguna, una cancelación tarde que cobras a una y perdonas a otra. Cada uno cuesta poco dinero y bastante confianza.',
+            'Súmale los errores: dos clientes en la misma plaza porque una reservó por WhatsApp y otra por el formulario, un bono que se descuenta dos veces o ninguna, una cancelación tarde que cobras a una y perdonas a otra. Cada uno cuesta poco dinero y bastante confianza.',
         },
         {
           t: 'p',
           texto:
-            'Y los datos: una hoja con los teléfonos y correos de tus alumnas es un tratamiento de datos personales. La AEPD ofrece Facilita RGPD, una herramienta gratuita para negocios que tratan datos de escaso riesgo; no sirve si guardas datos de salud, así que no los metas en la hoja.',
+            'Y los datos: una hoja con los teléfonos y correos de tus clientes es un tratamiento de datos personales. La AEPD ofrece Facilita RGPD, una herramienta gratuita para negocios que tratan datos de escaso riesgo; no sirve si guardas datos de salud, así que no los metas en la hoja.',
         },
       ],
     },
@@ -171,7 +181,7 @@ const articulo: Articulo = {
           items: [
             'Vendes cuotas mensuales y cada mes persigues pagos.',
             'La lista de espera vive en tu WhatsApp y se te escapan plazas.',
-            'Hay más de una persona reservando o dando clase: la hoja se desordena y las bajas de instructoras las cubres a base de llamadas.',
+            'Hay más de una persona reservando o dando clase: la hoja se desordena y las bajas de instructores las cubres a base de llamadas.',
             'Tienes que emitir facturas: el programa con el que factures tendrá que cumplir el reglamento de sistemas de facturación antes del 1 de enero de 2027 si tu estudio es una sociedad, y antes del 1 de julio de 2027 si eres autónoma.',
             'Pasas más horas cuadrando que dando clase.',
           ],
@@ -196,7 +206,7 @@ const articulo: Articulo = {
     },
     {
       q: '¿Qué app para reservar clases gratis puedo usar?',
-      a: 'Para tus alumnas sirve cualquier página de reservas que se abra en el móvil: la agenda de citas de Google, la de Square Citas o la de un plan gratuito como el de SimplyBook.me o Bonsai. Una app con el nombre y el icono de tu estudio no aparece en los planes gratuitos de terceros que hemos revisado; en Tentare va incluida, gratis hasta 150 reservas al mes.',
+      a: 'Para tus clientes sirve cualquier página de reservas que se abra en el móvil: la agenda de citas de Google, la de Square Citas o la de un plan gratuito como el de SimplyBook.me o Bonsai. Una app con el nombre y el icono de tu estudio no aparece en los planes gratuitos de terceros que hemos revisado; en Tentare va incluida, gratis hasta 150 reservas al mes.',
     },
     {
       q: '¿Puedo tener un sistema de reservas online gratuito en mi web?',
@@ -208,7 +218,7 @@ const articulo: Articulo = {
     },
     {
       q: '¿Pierdo mis datos si luego paso a un software de pago?',
-      a: 'No, si los tienes ordenados: una fila por alumna con nombre, teléfono, correo, bono, sesiones y caducidad. Antes de cambiar, pregunta al programa nuevo si importa hojas de cálculo, en qué formato y si puedes revisar la importación antes de darla por buena.',
+      a: 'No, si los tienes ordenados: una fila por cliente con nombre, teléfono, correo, bono, sesiones y caducidad. Antes de cambiar, pregunta al programa nuevo si importa hojas de cálculo, en qué formato y si puedes revisar la importación antes de darla por buena.',
     },
   ],
   fuentes: [

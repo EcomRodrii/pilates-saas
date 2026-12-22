@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
   }
 
   const datos = await cargarClases(admin, claim.instructorId, claim.studioId);
-  if (!datos) return NextResponse.json({ error: 'Instructora no encontrada' }, { status: 404 });
+  if (!datos) return NextResponse.json({ error: 'Instructor no encontrado' }, { status: 404 });
 
   return NextResponse.json(datos);
 }
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
   const { data: instructora } = await admin
     .from('instructores').select('id')
     .eq('id', claim.instructorId).eq('studio_id', claim.studioId).maybeSingle();
-  if (!instructora) return NextResponse.json({ error: 'Instructora no encontrada' }, { status: 404 });
+  if (!instructora) return NextResponse.json({ error: 'Instructor no encontrado' }, { status: 404 });
 
   // Mismo motor que el panel. `soloSiInstructorEs` es la guardia clave: la clase
   // tiene que ser suya, no vale mandar el id de la clase de otra compañera.

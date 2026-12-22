@@ -12,29 +12,25 @@ import { useSpeechToText } from '@/lib/hooks/use-speech-to-text';
 import { enPilotoVoz } from '@/lib/piloto-ficha-viva';
 import { estructurarNotaIA } from '@/lib/ai/instructor-note-client';
 import { resumenSocio } from '@/lib/socio-resumen';
-import { saldoSesionesBono, nombrePeriodo, mesesDeCiclo } from '@/lib/bono-logic';
-import type { PlanTarifa } from '@/lib/types';
-import { diferenciaCambioPlan, prorrateoDeAlta, type DiferenciaCambioPlan } from '@/lib/billing/prorrateo';
+import { saldoSesionesBono, nombrePeriodo } from '@/lib/bono-logic';
 import { ETIQUETA_GENERO, GENEROS, etiquetaFija, generoDe, mayuscula, trato, type Genero } from '@/lib/genero';
 import { textoRetiro } from '@/lib/socios/consentimiento-retirado';
 import { anularClaseSueltaPorCuota, borrarContacto, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
-import { atajosDeRenovacion, puedeCambiarFechaRenovacion } from '@/lib/cobros/fecha-renovacion-reglas';
 import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeMoverDinero, puedeVerFinanzas, puedeGestionarClientas, puedeVerDatosPrivadosSocia, puedeVerAuditoriaFinanciera, puedeGestionarCalendario, puedeBorrarDatosClienta, puedeVerNotasInternas } from '@/lib/permisos';
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
 import { AccesosDeLaClienta } from '@/components/acceso/accesos-de-la-clienta';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
-import { asignarVentaAClienta, esError, ventasPorAsignarDePlan, type VentaPorAsignar } from '@/lib/pos/cliente';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { FichaSalud } from '@/components/socios/ficha-salud';
 import { FichaPlazaFija } from '@/components/socios/ficha-plaza-fija';
-import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
-import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { FichaRecuperaciones } from '@/components/socios/ficha-recuperaciones';
 import { FichaClasesAutorizadas } from '@/components/socios/ficha-clases-autorizadas';
 import { FichaExcepciones } from '@/components/socios/ficha-excepciones';
 import { FichaMandatoSepa } from '@/components/socios/ficha-mandato-sepa';
 import { FichaDocumentos } from '@/components/socios/ficha-documentos';
+import { FichaAcuerdos } from '@/components/socios/ficha-acuerdos';
+import { NivelGlobal } from '@/components/clientas/nivel-global';
 import { DerechosRgpdFicha } from '@/components/socios/derechos-rgpd-ficha';
 import { BotonBajaRecuperacion } from '@/components/socios/boton-baja-recuperacion';
 import { BotonDevolverRecibo } from '@/components/socios/boton-devolver-recibo';
@@ -42,17 +38,13 @@ import { BotonCobrarConMetodo } from '@/components/cobros/dialogo-metodo-cobro';
 import { DialogoNuevoCobro } from '@/components/cobros/dialogo-nuevo-cobro';
 import { useAccionesRecibo } from '@/components/cobros/use-acciones-recibo';
 import { puedeEliminarRecibo } from '@/lib/recibos-eliminar';
-import { MENSAJE_YA_ESTABA, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
+import { MENSAJE_YA_ESTABA, motivoDeCobroRegistrado, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { BotonRectificarFactura } from '@/components/socios/boton-rectificar-factura';
 import { estadoReembolso } from '@/lib/billing/estado-reembolso';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
-import { ERROR_GENERICO } from '@/lib/errores';
-import { calcularEstadoSuscripcion, textoCaducidad } from '@/lib/suscripcion-estado';
+import { calcularEstadoSuscripcion, textoCaducidadDe } from '@/lib/suscripcion-estado';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
-import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
-import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
-import { dbRecibosPendientesDeCuota } from '@/lib/supabase-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
@@ -61,11 +53,11 @@ import {
   ArrowLeft, Phone, Mail, CreditCard, Calendar, Pencil, Trash2,
   AlertTriangle, Plus, Tag, Pause, Play, X, Clock, Megaphone,
   Send, CheckCircle2, Filter, ShieldCheck, FileSignature,
-  Bot, Loader2, Mic, RefreshCw, XCircle, CalendarClock, UserCheck, UserX,
+  Bot, Loader2, Mic, RefreshCw, CalendarClock, UserCheck, UserX,
   CircleDollarSign, CalendarCheck, CalendarPlus, HeartPulse, Gift, Smartphone, Image as ImageIcon,
   MessageCircle, ChevronRight, UserRound, Users, Sparkles, Coins, ListChecks, MessagesSquare, Check, Pin, Bell, type LucideIcon,
 } from 'lucide-react';
-import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio, masDias } from '@/lib/utils';
+import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { clasesSueltasQueCubreSuCuota, type SueltaQueCubreLaCuota } from '@/lib/reservas/clase-suelta';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { cumpleMesDia } from '@/lib/socios/datos-privados';
@@ -82,7 +74,8 @@ import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { contactoTrasElAviso, ETIQUETA_CANAL, ETIQUETA_RESULTADO, type CanalContacto, type ContactoApuntado, type ResultadoContacto } from '@/lib/clientas/contactos';
 import { DialogoApuntarContacto, PreguntaTrasContacto } from '@/components/clientas/ficha/apuntar-contacto';
 import { DialogoDobleFactor } from '@/components/clientas/ficha/dialogo-doble-factor';
-import { DialogoPausa, EstadoPausa, usePausas } from '@/components/clientas/ficha/pausa-membresia';
+import { EstadoPausa } from '@/components/clientas/ficha/pausa-membresia';
+import { useGestionMembresia } from '@/components/membresias/gestion-membresia';
 import { NotasDelEquipo } from '@/components/clientas/ficha/notas-equipo';
 import { DialogoRecordar, TarjetaSeguimiento } from '@/components/clientas/ficha/seguimiento';
 import { useSeguimientosDe } from '@/lib/clientas/use-seguimientos';
@@ -96,14 +89,16 @@ import {
   type AlertaCabecera, type CeldaCabecera,
 } from '@/components/clientas/ficha/piezas-ficha';
 import type { AccionMenu } from '@/components/ui/menu-acciones';
+import { ActividadFicha, BarraFicha, FranjaFicha, LateralFicha, PlanYProximaClase } from '@/components/clientas/ficha/ficha-nueva';
+import { LIENZO_CLIENTE, botonChip } from '@/components/clientas/cliente-estilo';
 import { ReservarClase } from '@/components/clientas/ficha/reservar-clase';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
 import { FichaValoracion, FichaValoracionSalud } from '@/components/socios/valoracion-inicial-ficha';
 import { repartirHistorial } from '@/lib/valoracion-inicial';
-import { textoPlazaFijaSinCuota } from '@/lib/plazas-fijas-sin-cuota';
 import { Colores } from '@/components/etiquetas/etiquetas-ui';
+import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -125,7 +120,11 @@ const BADGE_RESERVA: Record<string, { bg: string; text: string; label: string }>
   LISTA_ESPERA: { bg: 'color-mix(in srgb, var(--warning) 12%, var(--card))', text: 'var(--warning)', label: 'En espera' },
   CANCELADA:    { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: 'Cancelada' },
   NO_ASISTIO:   { bg: '#FFF1F2', text: 'var(--destructive)', label: 'No asistió' },
+  // Asistencia segura: NO_ASISTIO que cerró el sistema sin que nadie pasara lista. No es una falta.
+  SIN_COMPROBAR: { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: ETIQUETA_SIN_COMPROBAR },
 };
+const badgeReserva = (r: { estado: string; asistenciaOrigen?: string | null }) =>
+  BADGE_RESERVA[esSinComprobar(r.estado, r.asistenciaOrigen) ? 'SIN_COMPROBAR' : r.estado] ?? BADGE_RESERVA.CANCELADA;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -241,10 +240,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     socios, suscripciones, planesTarifa, recibos, reservas, sesiones, plazasFijas,
     tiposClase, salas, instructores, notasInternas, valoracionesSocias,
     cargarFichaClienta,
-    updateSocio, deleteSocio, volverADarDeAlta, assignPlan, marcarCobrado, cobrarTodosPendientes,
-    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion,
-    programarBajaSuscripcion,
-    cambiarFechaRenovacion,
+    updateSocio, deleteSocio, volverADarDeAlta, marcarCobrado, cobrarTodosPendientes,
+    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta,
     notasProgreso, addNotaProgreso,
     condicionesSalud, camposPersonalizados,
     facturas,
@@ -304,8 +301,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // ── UI state ───────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<Tab>('resumen');
   const [showEdit, setShowEdit] = useState(false);
-  const [showChangePlan, setShowChangePlan] = useState(false);
-  const [editandoPausa, setEditandoPausa] = useState(false);
   const [showAddRecibo, setShowAddRecibo] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [verDobleFactor, setVerDobleFactor] = useState(false);
@@ -334,30 +329,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const setToastError = (mensaje: string) => setToastEstado({ mensaje, variant: 'error' });
   // «Eliminar el recibo» (el mismo diálogo y las mismas reglas que el ⋯ de Cobros): un cobro anotado por error se quita desde aquí.
   const accionesRecibo = useAccionesRecibo({ ok: setToast, error: setToastError });
-  const [cambiandoPlan, setCambiandoPlan] = useState(false);
-  // «Cambiar la fecha de renovación» de la cuota: la fecha escrita y lo que contestó el servidor.
-  const [fechaRenovacion, setFechaRenovacion] = useState<{ valor: string; error: string | null; enCurso: boolean } | null>(null);
-  // Cerrojo síncrono: dos clics en el mismo tick pasan el `useState` (se lee antes de repintar).
-  const cambiandoPlanRef = useRef(false);
-  // Cambio a una cuota más cara a mitad de ciclo: la confirmación con la diferencia
-  // proporcional (la calcula `diferenciaCambioPlan`; el servidor la RECALCULA al confirmar).
-  const [cambioDiferencia, setCambioDiferencia] = useState<{ planId: string; nombrePlan: string; precioNuevo: number; dif: DiferenciaCambioPlan } | null>(null);
   // La clase suelta que ya cubre su cuota, a punto de anularse (con su confirmación).
   const [sueltaAAnular, setSueltaAAnular] = useState<SueltaQueCubreLaCuota | null>(null);
   const [anulandoSuelta, setAnulandoSuelta] = useState(false);
-  // El plan que se iba a dar de alta y las ventas del TPV que ya lo cobraron sin
-  // clienta. `null` = no hay nada que avisar.
-  const [ventaPorAsignar, setVentaPorAsignar] = useState<{ planId: string; nombrePlan: string; ventas: VentaPorAsignar[]; cobrarDiferencia?: { importe: number } } | null>(null);
-  // Tras asignar una cuota: el nombre del plan mientras se pregunta si le da
-  // plaza fija, y el diálogo de plaza fija si dice que sí.
-  const [ofrecerPlazaFija, setOfrecerPlazaFija] = useState<string | null>(null);
-  // El nombre del plan se guarda aparte: al cerrar, `ofrecerPlazaFija` pasa a null
-  // antes de que acabe la animación y la ventana decía ««» ya está asignado» un
-  // instante (visto en producción).
-  const [planOfrecido, setPlanOfrecido] = useState('');
-  const [dialogoPlazaFija, setDialogoPlazaFija] = useState(false);
-  const [asignandoVenta, setAsignandoVenta] = useState(false);
-  const [reactivando, setReactivando] = useState(false);
   const [reactivandoBuzon, setReactivandoBuzon] = useState(false);
   // I-8: `emailsRebotados` vive en el contexto y se carga UNA vez por sesión
   // (`cargarUnaVez`, studio-context.tsx) — no hay una vía barata de forzar un
@@ -365,13 +339,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // Optimista y local a esta ficha: en cuanto Resend confirma la reactivación,
   // se oculta el aviso aquí mismo sin esperar a la próxima carga completa.
   const [buzonesReactivados, setBuzonesReactivados] = useState<Set<string>>(new Set());
-  // Qué pregunta el diálogo se decide AL ABRIRLO: si se recalculara al pintar,
-  // al cancelar la suscripción cambiaría de texto y de botones mientras se
-  // cierra (visto en producción: «Cancelar ahora» enseñaba un instante una
-  // segunda confirmación que ya no hacía nada).
-  const [confirmarCancelarSus, setConfirmarCancelarSus] = useState<'elegir' | 'confirmar' | null>(null);
-  // Los recibos pendientes de esa cuota, leídos al abrir la ventana (ver `abrirCancelarSus`).
-  const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   // ── AI instructor notes ────────────────────────────────────────────────────
@@ -580,7 +547,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       .filter((x): x is { nombre: string; restantes: number | null } => x !== null);
   }, [suscripciones, planesTarifa, tiposClase, id, resumen.suscripcion]);
 
-  const pausas = usePausas(id, puedeGestionarClientas(rol));
+  // Asignar, cambiar, pausar, reactivar y dar de baja: los mismos flujos que «Membresías → Contratadas».
+  const membresia = useGestionMembresia({
+    socioId: id,
+    suscripcion: resumen.suscripcion,
+    avisos: { ok: setToast, error: setToastError },
+    onDiferenciaPendiente: () => setActiveTab('pagos'),
+  });
+  const pausas = membresia.pausas;
 
   // ── Estado, aviso, pestaña con URL, historia ─────────────────────────────────
   const router = useRouter();
@@ -590,6 +564,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [filtroHistoria, setFiltroHistoria] = useState<'TODO' | GrupoHistoria>('TODO');
   const [historiaVisibles, setHistoriaVisibles] = useState(30);
   const [showReservar, setShowReservar] = useState(false);
+  // Panel nuevo: la ventana con todas sus notas (editar, fijar, borrar), desde el lápiz de «Notas».
+  const [verNotasEquipo, setVerNotasEquipo] = useState(false);
   const [enviandoAcceso, setEnviandoAcceso] = useState(false);
   // «Apuntar un contacto»: abierto con un canal ya marcado (o ninguno).
   const [apuntando, setApuntando] = useState<{ canal: CanalContacto | null } | null>(null);
@@ -624,7 +600,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   if (!socio) {
     return (
       <div className="text-center py-20">
-        <p className="font-medium text-muted-foreground">Cliente no encontrada.</p>
+        <p className="font-medium text-muted-foreground">Cliente no encontrado.</p>
         <Link href="/clientas" className="text-sm mt-3 inline-block font-semibold text-brand-secondary">
           ← Volver a clientes
         </Link>
@@ -757,158 +733,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     }
   }
 
-  // La plaza fija va con la cuota (con bono se reserva clase a clase), así que el
-  // momento de darla es justo al asignar la cuota: es cuando se sabe a qué clase
-  // viene. Solo se pregunta; con un bono, o si ya tiene plaza fija, nada.
-  function ofrecerPlazaFijaSiCuota(planId: string, nombrePlan: string) {
-    const esCuota = planesTarifa.find(p => p.id === planId)?.tipo === 'MENSUAL';
-    const yaTiene = plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA');
-    if (esCuota && !yaTiene) {
-      setPlanOfrecido(nombrePlan);
-      setOfrecerPlazaFija(nombrePlan);
-    }
-  }
-
-  // Cambiar el plan es cobrar. El toast «Plan "X" asignado» saltaba antes de que
-  // el servidor hubiera contestado —y saltaba igual cuando contestaba que no—,
-  // así que una instructora sin permiso veía el mismo mensaje de éxito que la
-  // dueña y el plan reaparecía al recargar. Ahora el aviso dice lo que ha pasado.
-  // Solo ASIGNA. Quitar el plan ya no pasa por aquí: `assignPlan(id, null)`
-  // protege a propósito los bonos con saldo, así que como «cancelar» mentía.
-  // El tipo (sin `| null`) es lo que impide que vuelva a colarse.
-  // La diferencia proporcional que se podría cobrar al pasar a `p` desde la cuota
-  // activa, o null si no procede (no es cuota→cuota, no es más cara, ciclo vencido…).
-  function diferenciaAlCambiarA(p: PlanTarifa): DiferenciaCambioPlan | null {
-    if (studio?.cobroProporcionalAltaActivo !== true || !puedeCobrar || !suscripcion || suscripcion.estado !== 'ACTIVA' || plan?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL') return null;
-    const d = diferenciaCambioPlan({
-      precioActual: plan.precio, precioNuevo: p.precio, fechaFin: suscripcion.fechaFin ?? null,
-      mesesCicloActual: mesesDeCiclo(plan), mesesCicloNuevo: mesesDeCiclo(p), hoyISO: hoyEnEstudio(),
-    });
-    return d.aplica ? d : null;
-  }
-
-  function elegirPlan(p: PlanTarifa) {
-    const dif = diferenciaAlCambiarA(p);
-    if (dif) { setCambioDiferencia({ planId: p.id, nombrePlan: p.nombre, precioNuevo: p.precio, dif }); return; }
-    void cambiarPlan(p.id, p.nombre);
-  }
-
-  async function cambiarPlan(planId: string, nombrePlan: string, opciones: { aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number } } = {}) {
-    if (cambiandoPlan || cambiandoPlanRef.current) return;
-    cambiandoPlanRef.current = true;
-    setCambiandoPlan(true);
-    setCambioDiferencia(null);
-    try {
-      // ⚠️ Antes de cobrar el plan: ¿está ya cobrado en el TPV sin clienta? El
-      // 10-sep se vendió una cuota así y, un minuto después, se dio de alta el
-      // mismo plan aquí: dos recibos por un solo pago. Si la consulta falla se
-      // sigue como siempre — el aviso ayuda, no bloquea el alta.
-      if (!opciones.aunqueEsteCobradoEnTPV) {
-        const r = await ventasPorAsignarDePlan(planId);
-        // `Array.isArray`: una respuesta con otra forma no puede tumbar el alta.
-        if (!esError(r) && Array.isArray(r.ventas) && r.ventas.length > 0) {
-          setShowChangePlan(false);
-          setVentaPorAsignar({ planId, nombrePlan, ventas: r.ventas, cobrarDiferencia: opciones.cobrarDiferencia });
-          return;
-        }
-      }
-      // Cobrando la diferencia: lo hace el servidor (todo o nada, importe recalculado) y
-      // deja el recibo PENDIENTE en Pagos, donde se cobra con los métodos de siempre.
-      if (opciones.cobrarDiferencia && suscripcion) {
-        const r = await assignPlan(id, planId, {
-          cobrarDiferencia: { suscripcionActualId: suscripcion.id, importeConfirmado: opciones.cobrarDiferencia.importe },
-        });
-        setShowChangePlan(false);
-        setVentaPorAsignar(null);
-        setActiveTab('pagos');
-        setToast(`Plan "${nombrePlan}" asignado · diferencia de ${formatEuro(r.importeCuota)} pendiente: cóbrala aquí en Pagos`);
-        return;
-      }
-      const asignado = await assignPlan(id, planId);
-      setShowChangePlan(false);
-      setVentaPorAsignar(null);
-      setToast(asignado.avisoCuota ? `Plan "${nombrePlan}" asignado. ${asignado.avisoCuota}` : `Plan "${nombrePlan}" asignado`);
-      ofrecerPlazaFijaSiCuota(planId, nombrePlan);
-    } catch (e) {
-      setToastError(e instanceof Error ? e.message : ERROR_GENERICO);
-    } finally {
-      cambiandoPlanRef.current = false;
-      setCambiandoPlan(false);
-    }
-  }
-
-  // Asigna a esta clienta una venta del TPV cobrada sin ella: el servidor
-  // entrega el plan (`entregarVentaPOS`) sin volver a cobrarlo.
-  async function asignarVentaDelTPV(venta: VentaPorAsignar) {
-    if (asignandoVenta || !puedeCobrar) return;
-    setAsignandoVenta(true);
-    try {
-      const r = await asignarVentaAClienta(venta.id, id);
-      if (esError(r)) { setToastError(r.error); return; }
-      const entregado = ventaPorAsignar;
-      setVentaPorAsignar(null);
-      setToast(`Venta nº ${venta.numero} asignada: plan entregado sin cobrarlo otra vez`);
-      await refrescarTrasVentaPOS();
-      if (entregado) ofrecerPlazaFijaSiCuota(entregado.planId, entregado.nombrePlan);
-    } finally {
-      setAsignandoVenta(false);
-    }
-  }
-
-  // ⚠️ Este botón llamaba a `assignPlan(id, null)` («quítale el plan»), que no
-  // es lo mismo que cancelar la suscripción que se está mirando: con un bono
-  // con sesiones sin gastar no hacía NADA y aun así decía «Plan retirado»
-  // (7 de las 27 socias con tarjeta, medido en producción). Ver
-  // `cancelarSuscripcion` en studio-context.
-  function abrirCancelarSus() {
-    if (!suscripcion) return;
-    // Sus recibos pendientes, leídos al abrir: la ventana dice qué pasará con
-    // ellos según la política del estudio (`textoCobrosAlCancelar`).
-    setPendientesCuota([]);
-    void dbRecibosPendientesDeCuota(suscripcion.id).then(setPendientesCuota);
-    setConfirmarCancelarSus(
-      puedeProgramarBaja(suscripcion, plan, localDate(now)) && !suscripcion.bajaAlVencer ? 'elegir' : 'confirmar',
-    );
-  }
-
-  async function handleCancelarSuscripcion() {
-    if (!suscripcion || cambiandoPlan) return;
-    setCambiandoPlan(true);
-    try {
-      const res = await cancelarSuscripcion(suscripcion.id);
-      if (res.ok) setToast('Suscripción cancelada'); else setToastError(res.error);
-      if (res.ok) setConfirmarCancelarSus(null);
-    } finally {
-      setCambiandoPlan(false);
-    }
-  }
-
-  async function handleCambiarFechaRenovacion() {
-    if (!suscripcion || !fechaRenovacion || fechaRenovacion.enCurso) return;
-    setFechaRenovacion({ ...fechaRenovacion, enCurso: true, error: null });
-    const res = await cambiarFechaRenovacion(suscripcion.id, fechaRenovacion.valor);
-    if (!res.ok) { setFechaRenovacion(f => (f ? { ...f, enCurso: false, error: res.error } : f)); return; }
-    setFechaRenovacion(null);
-    setToast(`La cuota se renueva el ${fecha(masDias(fechaRenovacion.valor, 1))}.`);
-  }
-
-  // Baja a fin de periodo (evaluación del 13-sep): sigue activa hasta la fecha
-  // de renovación y no se le vuelve a cobrar. `programar = false` la quita.
-  async function handleProgramarBaja(programar: boolean) {
-    if (!suscripcion || cambiandoPlan) return;
-    setCambiandoPlan(true);
-    try {
-      const res = await programarBajaSuscripcion(suscripcion.id, programar);
-      if (!res.ok) { setToastError(res.error); return; }
-      setToast(programar
-        ? `Se dará de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`
-        : 'Baja programada quitada: seguirá renovando');
-      setConfirmarCancelarSus(null);
-    } finally {
-      setCambiandoPlan(false);
-    }
-  }
-
   async function handleAiNote() {
     if (!aiNoteText.trim()) return;
     // Mismo gate que la RLS de `notas_progreso` y que la ruta de IA: sin
@@ -990,7 +814,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // "Caduca en N días"/"Próxima renovación en N días" — mismo cálculo puro
   // reutilizado por la tabla de Clientas y por el portal de la socia.
   const estadoSus = calcularEstadoSuscripcion(suscripcion ?? null, plan ?? null);
-  const textoCaducidadSus = textoCaducidad(estadoSus);
+  const textoCaducidadSus = textoCaducidadDe(estadoSus, suscripcion);
   const colorCaducidadSus =
     estadoSus.kind === 'bono' ? (estadoSus.caducado ? 'var(--destructive)' : estadoSus.urgente ? 'var(--warning)' : 'var(--muted-foreground)') :
     estadoSus.kind === 'recurrente' ? (estadoSus.urgente ? 'var(--warning)' : 'var(--muted-foreground)') :
@@ -1047,7 +871,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       .filter(i => i.activo !== false && !!i.authUserId && (i.rol === 'PROPIETARIO' || i.rol === 'MANAGER' || i.rol === 'RECEPCION'))
       .map(i => ({ uid: i.authUserId as string, nombre: i.nombre })),
     ...(studio?.ownerAuthUserId && !instructores.some(i => i.authUserId === studio.ownerAuthUserId)
-      ? [{ uid: studio.ownerAuthUserId, nombre: 'La propietaria' }] : []),
+      ? [{ uid: studio.ownerAuthUserId, nombre: 'El propietario' }] : []),
   ];
   // Lo fijado sube a la cabecera: es lo primero que se lee antes de atenderla.
   const notasFijadas = puedeVerNotasInternas(rol)
@@ -1202,7 +1026,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     ...(gestionaClientas && socio.email ? [{ texto: enviandoAcceso ? 'Enviando el acceso…' : 'Enviarle el acceso a la app', icono: Smartphone, onClick: () => void enviarAccesoApp() }] : []),
     // Para cuando ha perdido la app de códigos y el correo (lib/auth/quitar-doble-factor-reglas.ts).
     ...(gestionaClientas && socio.email ? [{ texto: 'Verificación en dos pasos', icono: ShieldCheck, onClick: () => setVerDobleFactor(true) }] : []),
-    ...(puedeCobrar ? [{ texto: plan ? 'Cambiar su plan' : 'Asignarle un plan', icono: CircleDollarSign, onClick: () => setShowChangePlan(true) }] : []),
+    ...(puedeCobrar ? [{ texto: plan ? 'Cambiar su plan' : 'Asignarle un plan', icono: CircleDollarSign, onClick: () => membresia.abrirAsignar() }] : []),
     ...(puedeCobrar ? [{ texto: 'Anotar un cobro', icono: Plus, onClick: () => setShowAddRecibo(true) }] : []),
     { texto: 'Cambiar su foto', icono: ImageIcon, onClick: () => setShowAvatarPicker(v => !v) },
     ...(gestionaClientas
@@ -1245,7 +1069,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     reservas: misReservas.map(r => {
       const ses = sesionById.get(r.sesionId);
       return {
-        id: r.id, estado: r.estado, inicio: ses?.inicio ?? null,
+        id: r.id, estado: r.estado, asistenciaOrigen: r.asistenciaOrigen ?? null, inicio: ses?.inicio ?? null,
         claseCancelada: ses?.cancelada ?? false,
         tipoClase: ses ? tiposClase.find(tc => tc.id === ses.tipoClaseId)?.nombre ?? null : null,
         instructora: ses ? instructores.find(x => x.id === ses.instructorId)?.nombre ?? null : null,
@@ -1315,17 +1139,235 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     }
   }
 
+  // ── Panel nuevo ──────────────────────────────────────────────────────────────
+  // Sin pestañas a la vista: Reservas, Pagos, Salud, Documentos y Datos y permisos se abren desde «Más acciones»
+  // (las mismas, con los mismos permisos: salen de `pestanas`).
+  const seccionNueva = panelNuevo && activeTab !== 'resumen' && activeTab !== 'historia'
+    ? pestanas.find(p => p.id === activeTab)?.nombre ?? null
+    : null;
+  const enResumenNuevo = panelNuevo && (activeTab === 'resumen' || activeTab === 'historia');
+  const iconoDePestana: Partial<Record<Tab, LucideIcon>> = { reservas: CalendarCheck, pagos: CreditCard, salud: HeartPulse, documentos: FileSignature, datos: ShieldCheck };
+  const menuNuevo: AccionMenu[] = [
+    ...(reservaPermitida && socio.activo !== false ? [{ texto: 'Reservar una clase', icono: CalendarPlus, onClick: () => setShowReservar(true) }] : []),
+    ...pestanas
+      .filter(p => p.id !== 'resumen' && p.id !== 'historia')
+      .map(p => ({ texto: p.nombre, icono: iconoDePestana[p.id] ?? ChevronRight, onClick: () => setActiveTab(p.id) })),
+    ...menu.map((a, i) => (i === 0 ? { ...a, separar: true } : a)),
+  ];
+  const celdasNuevas: CeldaCabecera[] = celdas.map(c => (
+    c.etiqueta === 'Última clase' ? { ...c, etiqueta: 'Última asistencia' }
+      : c.etiqueta === 'Este mes' ? { ...c, etiqueta: 'Clases este mes' }
+        : c
+  ));
+  const DIA_DE_GRUPO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const gruposSuyos = plazasFijas
+    .filter(p => p.socioId === id && p.estado !== 'BAJA' && (!p.vigenciaHasta || p.vigenciaHasta >= hoyTxt))
+    .sort((a, b) => (a.diaSemana || 7) - (b.diaSemana || 7) || a.horaInicio.localeCompare(b.horaInicio))
+    .map(p => {
+      const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
+      return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
+    });
+  const planNuevo = plan && suscripcion ? {
+    nombre: `${plan.nombre}${suscripcion.estado === 'CANCELADA' ? ' · cancelado' : suscripcion.estado === 'PAUSADA' ? ' · pausado' : ''}`,
+    lineas: [
+      <>{[lineaPlan, verFinanzas ? (suscripcion.esCortesia ? 'Cortesía · sin cobro' : `${formatEuro(plan.precio)}${plan.tipo === 'MENSUAL' ? `/${nombrePeriodo(plan)}` : ''}`) : null].filter(Boolean).join(' · ')}{usoSemana !== null && ` · esta semana, ${usoSemana.n} de ${usoSemana.tope}`}</>,
+      ...(sesionesTotales !== null && sesionesRestantes !== null ? [sesionesRestantes === 0 ? 'Bono agotado' : `Quedan ${sesionesRestantes} de ${sesionesTotales} ${sesionesTotales === 1 ? 'sesión' : 'sesiones'}`] : []),
+      ...(textoCaducidadSus && suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && (estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente)
+        ? [<span key="cad" className="font-medium" style={{ color: colorCaducidadSus }}>{textoCaducidadSus}</span>] : []),
+      ...(suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin
+        ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
+          <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={membresia.abrirFechaRenovacion} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
+        )}</span>] : []),
+    ],
+  } : null;
+  const accionesPlanNuevo = (
+    <>
+      {!planNuevo && membresia.puede.asignar && <button type="button" className={botonChip} onClick={membresia.abrirAsignar}>Asignar plan</button>}
+      {planNuevo && membresia.puede.cambiar && <button type="button" className={botonChip} onClick={membresia.abrirAsignar}>Cambiar plan</button>}
+      {planNuevo && membresia.puede.pausar && (
+        <button type="button" className={botonChip} disabled={membresia.puede.pausarApagado} title={membresia.puede.pausarAyuda} onClick={membresia.abrirPausa}>Pausar</button>
+      )}
+      {planNuevo && membresia.puede.reanudar && (
+        <button type="button" className={botonChip} onClick={() => void membresia.reanudar()}>Reanudar</button>
+      )}
+      {planNuevo && membresia.puede.reactivar && (
+        <button type="button" className={botonChip} disabled={membresia.reactivando}
+          onClick={() => void membresia.reactivar()}>{membresia.reactivando ? 'Calculando…' : 'Reactivar'}</button>
+      )}
+      {planNuevo && membresia.puede.darDeBaja && (
+        <button type="button" className={botonChip} disabled={membresia.ocupado} onClick={membresia.abrirBaja}>{membresia.ocupado ? 'Cancelando…' : 'Cancelar suscripción'}</button>
+      )}
+      {proximasReservas.length === 0
+        ? <Link href="/calendario" className={botonChip}>Ver calendario</Link>
+        : reservaPermitida && socio.activo !== false && <button type="button" className={botonChip} onClick={() => setShowReservar(true)}>Reservar otra</button>}
+    </>
+  );
+  const eventosActividad = compactarHistoria(eventosHistoria, { agruparClases: true, meses: false, hoyISO: hoyTxt });
+  const inicialesMias = (yo?.nombre ?? user?.email ?? 'Tú').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  const resumenNuevo = (
+    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
+    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
+      <div className="min-w-0 space-y-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
+            <NivelGlobal socioId={socio.id} />
+            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+            {plazaFijaViva && (
+              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
+                {etiquetaFija(socio.genero)}
+              </span>
+            )}
+          </div>
+          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
+        </div>
+        {alertas.length > 0 && (
+          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
+            {alertas.map((a, i) => (
+              <li key={i} className="text-[13px] md:text-[12px]">
+                {a.onClick
+                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
+                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <PlanYProximaClase
+          plan={planNuevo}
+          acciones={accionesPlanNuevo}
+          proximas={proximasReservas.slice(0, 3).map(r => {
+            const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
+            return {
+              id: r.id,
+              clase: getReservaInfo(r).label,
+              cuando: inicio ? cuandoClase(inicio, hoyTxt) : '',
+              enEspera: r.estado === 'LISTA_ESPERA',
+              extra: r.estado === 'CONFIRMADA' ? <BotonBajaRecuperacion reserva={r} socio={socio} /> : null,
+            };
+          })}
+        >
+          {suscripcion?.bajaAlVencer && suscripcion.estado === 'ACTIVA' && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] md:text-[12px]">
+              {suscripcion.esCortesia
+                ? <>Cortesía hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se renueva ni se cobra</>
+                : <>Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota</>}
+              {/* Una cortesía no se «deshace» en una cuota de pago (la base lo impide): se asigna un plan. */}
+              {puedeCobrar && !suscripcion.esCortesia && (
+                <button type="button" onClick={() => void membresia.quitarBajaProgramada()} disabled={membresia.ocupado} className="zona-tactil font-semibold underline underline-offset-2 disabled:opacity-50">Deshacer</button>
+              )}
+            </p>
+          )}
+          <EstadoPausa
+            socioId={id}
+            pausas={pausas}
+            puedeEditar={puedeCobrar}
+            onEditar={() => membresia.abrirPausa()}
+            onCambio={() => refrescarTrasPausa(id)}
+            onAviso={setToast}
+          />
+        </PlanYProximaClase>
+        {gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
+          <TarjetaSeguimiento
+            seguimientos={seguimientos}
+            error={errorSeguimientos}
+            hoyISO={hoyTxt}
+            uid={user?.id ?? null}
+            equipo={equipoSeguimientos}
+            puedeBorrarTodo={rol === 'PROPIETARIO'}
+            ella={t.ella}
+            lo={t.lo}
+            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
+            onCambio={() => void recargarSeguimientos()}
+            onToast={setToast}
+          />
+        )}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+        <LateralFicha
+          onCopiado={setToast}
+          contacto={{
+            email: socio.email || null,
+            telefono: socio.telefono ? telefonoLegible(socio.telefono) : null,
+            waHref,
+            telHref: telefonoLimpio ? `tel:${telefonoLimpio}` : null,
+            onWhatsApp: () => setContactoEnCurso('WHATSAPP'),
+            onLlamar: () => setContactoEnCurso('LLAMADA'),
+            lineas: [
+              socio.fechaAlta ? `Cliente desde el ${fecha(socio.fechaAlta)}` : null,
+              socio.aceptacionContrato ? 'Condiciones aceptadas' : 'Todavía no ha aceptado las condiciones',
+              cumpleanos ? `Cumpleaños: ${cumpleanos}` : null,
+              comoLlego,
+              pruebaSuya ? `Su prueba: ${fecha(pruebaSuya.fechaInicio)}${compraTrasPrueba ? '' : ' · todavía no ha comprado'}` : null,
+              creditos && creditos.saldo > 0 ? `${creditos.saldo} créditos para gastar` : null,
+            ].filter((x): x is string => !!x),
+            menu: gestionaClientas ? [
+              { texto: 'Editar sus datos', icono: Pencil, onClick: openEdit },
+              ...(socio.email ? [
+                { texto: 'Escribirle un correo', icono: Mail, onClick: () => setShowSendMessage(true) },
+                { texto: enviandoAcceso ? 'Enviando el acceso…' : 'Enviarle el acceso a la app', icono: Smartphone, onClick: () => void enviarAccesoApp() },
+              ] : []),
+              { texto: 'Cambiar su foto', icono: ImageIcon, onClick: () => setShowAvatarPicker(v => !v) },
+            ] : [],
+          }}
+          grupos={gruposSuyos}
+          onGrupos={() => setActiveTab('reservas')}
+          facturacion={veDatosPrivados ? { nif: socio.nif ?? null, onEditar: gestionaClientas ? openEdit : null } : null}
+          etiquetas={tags.map(nombre => ({ nombre }))}
+          onAnadirEtiqueta={gestionaClientas ? () => setShowAddTag(true) : null}
+          onQuitarEtiqueta={gestionaClientas ? (nombre => { void removeTagSocio(id, nombre).then(res => { if (!res.ok) setToastError(res.error); }); }) : null}
+          notas={puedeVerNotasInternas(rol) ? {
+            lista: misNotas.filter(n => n.tipo !== 'SISTEMA' && notaVisiblePara(n, rol, user?.id ?? null)).map(n => ({ id: n.id, texto: n.texto })),
+            onEditar: () => setVerNotasEquipo(true),
+          } : null}
+          extra={camposPersonalizados.filter(c => c.activo).sort((a, b) => a.orden - b.orden).flatMap(c => {
+            const v = socio.camposExtra?.[c.id];
+            if (v == null || v === '') return [];
+            return [{ etiqueta: c.etiqueta, valor: c.tipo === 'booleano' ? (v ? 'Sí' : 'No') : String(v) }];
+          })}
+        />
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+        <ActividadFicha
+          socioId={id}
+          iniciales={inicialesMias}
+          rol={rol}
+          puedeNotas={puedeVerNotasInternas(rol)}
+          onContacto={gestionaClientas ? () => setApuntando({ canal: null }) : null}
+          items={eventosActividad.slice(0, historiaVisibles)}
+          hoyISO={hoyTxt}
+          quedan={eventosActividad.slice(historiaVisibles).filter(i => i.tipo === 'EVENTO').length}
+          onVerMas={() => setHistoriaVisibles(v => v + 30)}
+          onToast={setToast}
+          accion={e => {
+            if (e.tipo !== 'CONTACTO') return null;
+            const c = contactosSuyos.find(x => `con-${x.id}` === e.id);
+            if (!c || !puedeBorrarContacto(c)) return null;
+            return (
+              <button type="button" disabled={borrandoContacto === c.id} onClick={() => setContactoABorrar(c.id)} className="zona-tactil shrink-0 text-[12px] text-[var(--cl-gris)] hover:text-destructive disabled:opacity-50 md:text-[11px]">
+                {borrandoContacto === c.id ? 'Borrando…' : 'Borrar'}
+              </button>
+            );
+          }}
+        />
+      </div>
+    </div>
+  );
+
   return (
-    <div data-tour="ficha-clienta" className={cn(modo === 'pagina' && 'min-h-dvh pb-24')} style={modo === 'pagina' ? { backgroundColor: 'var(--background)' } : undefined}>
-      <div className={cn('space-y-4', modo === 'pagina' && 'mx-auto max-w-6xl')}>
-        {modo === 'pagina' && (
+    <div data-tour="ficha-clienta" data-testid={panelNuevo ? 'ficha-cliente' : undefined} className={cn(modo === 'pagina' && 'min-h-dvh pb-24', panelNuevo && LIENZO_CLIENTE)} style={modo === 'pagina' ? { backgroundColor: 'var(--background)' } : undefined}>
+      <div className={cn('space-y-4', modo === 'pagina' && (panelNuevo ? 'mx-auto max-w-[951px]' : 'mx-auto max-w-6xl'))}>
+        {panelNuevo && (
+          <BarraFicha nombre={nombreCompleto} seccion={seccionNueva} menu={menuNuevo} conVolver={modo === 'pagina'} onVolver={volverALista} onResumen={() => setActiveTab('resumen')} />
+        )}
+        {modo === 'pagina' && !panelNuevo && (
           <Link href="/clientas" onClick={volverALista} className="zona-tactil inline-flex min-h-10 items-center gap-1.5 rounded-lg pr-2 text-[13.5px] font-semibold text-muted-foreground hover:text-foreground">
             <ArrowLeft size={16} aria-hidden />
             Clientes
           </Link>
         )}
 
-        <CabeceraFicha
+        {!panelNuevo && <CabeceraFicha
           estrecha={estrecha}
           avatar={
             <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -1335,6 +1377,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           nombre={nombreCompleto}
           pastillas={
             <>
+              <NivelGlobal socioId={socio.id} />
               {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} grande />}
               {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
               {plazaFijaViva && (
@@ -1370,7 +1413,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           menu={menu}
           celdas={celdas}
           alertas={alertas}
-        />
+        />}
+
+        {panelNuevo && puedeVerNotasInternas(rol) && (
+          <Dialog open={verNotasEquipo} onOpenChange={setVerNotasEquipo}>
+            <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
+              <DialogHeader><DialogTitle className="sr-only">Notas</DialogTitle></DialogHeader>
+              <NotasDelEquipo socioId={id} notas={misNotas} rol={rol} autoras={autoras} hoyISO={hoyTxt} ella={t.ella} onToast={setToast} />
+            </DialogContent>
+          </Dialog>
+        )}
 
         {contactoEnCurso && gestionaClientas && (
           <PreguntaTrasContacto
@@ -1423,11 +1475,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           </div>
         )}
 
-        {aviso && (
+        {aviso && !seccionNueva && (
           <PorQueTeAviso
             aviso={aviso}
             atendido={avisoAtendido && ultimoContactoSuyo
-              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} El Centro de Control lo retira solo en su próxima revisión.</>
+              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
               : null}
             contexto={
               <>
@@ -1437,13 +1489,12 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
                     : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
                 {aviso.origen === 'CENTRO_DE_CONTROL' && (
-                  // Directo a SU situación, con el detalle abierto: el Centro sin más
-                  // la dejaba plegada entre todas las demás.
+                  // Directo a SU situación, no a la lista entera.
                   <Link
-                    href={aviso.recomendacionId ? `/centro-de-control?rec=${encodeURIComponent(aviso.recomendacionId)}` : '/centro-de-control?detalle=1'}
+                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
                     className="font-semibold text-foreground underline-offset-2 hover:underline"
                   >
-                    Ver en el Centro de Control
+                    Ver en Rendimiento
                   </Link>
                 )}
               </>
@@ -1470,7 +1521,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         )}
 
         {/* Pestañas: con su URL en la página (?pestana=pagos), para volver a la misma. */}
-        <div
+        {!panelNuevo && <div
           role="tablist"
           aria-label="Secciones de la ficha"
           // Panel nuevo: en píldora, como las pestañas del resto del panel.
@@ -1497,10 +1548,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               {p.nombre}
             </button>
           ))}
-        </div>
+        </div>}
 
         <ReanimarAlCambiar clave={activeTab} animClassName="tab-content-in">
-          {activeTab === 'resumen' && (
+          {enResumenNuevo && resumenNuevo}
+          {activeTab === 'resumen' && !panelNuevo && (
             <div className={cn('grid items-start gap-4', !estrecha && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
               <div className="min-w-0 space-y-4">
                 {/* La valoración va PRIMERO: lo que la define es qué busca y de
@@ -1516,48 +1568,22 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   icono={<CircleDollarSign size={16} />}
                   accion={plan && suscripcion ? (
                     <div className="flex flex-wrap justify-end gap-1.5">
-                      {/* Congelar, reanudar y cancelar escriben en `suscripciones`, y
-                          estaban fuera de `verFinanzas`: una instructora las veía y
-                          podía cancelarle el plan a una clienta. */}
-                      {puedeCobrar && suscripcion.estado === 'ACTIVA' && pausas.datos && !pausas.abierta && (
-                        <BotonTarjeta
-                          icono={Pause}
-                          // La política de congelación del estudio (Configuración → Cobros y facturas): la hace cumplir la base de
-                          // datos; aquí solo se explica por qué no se puede, o hasta cuánto alarga.
-                          disabled={studio?.congelacionPermitida === false}
-                          title={studio?.congelacionPermitida === false
-                            ? 'Tu estudio tiene apagada la congelación de cuotas y bonos (Configuración → Cobros y facturas).'
-                            : studio?.congelacionMaxDias ? `Cada congelación alarga su plan como máximo ${studio.congelacionMaxDias} días.` : undefined}
-                          onClick={() => setEditandoPausa(true)}
-                        >
+                      {/* Los permisos y la política de congelación los decide `useGestionMembresia`
+                          (los mismos que en Membresías → Contratadas). */}
+                      {membresia.puede.pausar && (
+                        <BotonTarjeta icono={Pause} disabled={membresia.puede.pausarApagado} title={membresia.puede.pausarAyuda} onClick={membresia.abrirPausa}>
                           Pausar
                         </BotonTarjeta>
                       )}
-                      {/* Solo un plan congelado suelto: el de una pausa de membresía se reanuda terminando la pausa. */}
-                      {puedeCobrar && suscripcion.estado === 'PAUSADA' && pausas.abierta?.estado !== 'ACTIVA' && (
-                        <BotonTarjeta icono={Play} onClick={async () => { const res = await reanudarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}>Reanudar</BotonTarjeta>
+                      {membresia.puede.reanudar && (
+                        <BotonTarjeta icono={Play} onClick={() => void membresia.reanudar()}>Reanudar</BotonTarjeta>
                       )}
-                      {/* Hallazgo B (auditoría dunning 2026-08-10): reactiva ESTA misma
-                          suscripción (mismo id, con su histórico) — distinto de
-                          «Asignar plan», que crea una fila nueva desde cero. */}
-                      {puedeCobrar && suscripcion.estado === 'CANCELADA' && (
-                        <BotonTarjeta
-                          icono={Play}
-                          disabled={reactivando}
-                          onClick={async () => {
-                            setReactivando(true);
-                            try {
-                              const res = await reactivarSuscripcion(suscripcion.id);
-                              if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
-                            } finally {
-                              setReactivando(false);
-                            }
-                          }}
-                        >
-                          {reactivando ? 'Reactivando…' : 'Reactivar'}
+                      {membresia.puede.reactivar && (
+                        <BotonTarjeta icono={Play} disabled={membresia.reactivando} onClick={() => void membresia.reactivar()}>
+                          {membresia.reactivando ? 'Calculando…' : 'Reactivar'}
                         </BotonTarjeta>
                       )}
-                      {verFinanzas && <BotonTarjeta onClick={() => setShowChangePlan(true)}>Cambiar plan</BotonTarjeta>}
+                      {membresia.puede.cambiar && <BotonTarjeta onClick={membresia.abrirAsignar}>Cambiar plan</BotonTarjeta>}
                     </div>
                   ) : undefined}
                 >
@@ -1583,10 +1609,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           {suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin && (
                             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-muted-foreground">
                               <span className="inline-flex items-center gap-1"><RefreshCw size={12} aria-hidden /> Cubierta hasta el {fecha(suscripcion.fechaFin)}</span>
-                              {puedeCobrar && puedeCambiarFechaRenovacion({ estado: suscripcion.estado, fechaFin: suscripcion.fechaFin, stripeSubscriptionId: suscripcion.stripeSubscriptionId ?? null }, plan.tipo).ok && (
+                              {membresia.puede.cambiarFecha && (
                                 <button
                                   type="button" data-testid="cambiar-fecha-renovacion"
-                                  onClick={() => setFechaRenovacion({ valor: suscripcion.fechaFin!.slice(0, 10), error: null, enCurso: false })}
+                                  onClick={membresia.abrirFechaRenovacion}
                                   className="font-semibold text-foreground underline underline-offset-2"
                                 >
                                   Cambiar fecha
@@ -1595,7 +1621,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                             </p>
                           )}
                         </div>
-                        {verFinanzas && (
+                        {verFinanzas && suscripcion.esCortesia && (
+                          <p className="shrink-0 text-right text-[12.5px] font-medium text-muted-foreground">Cortesía · sin cobro</p>
+                        )}
+                        {verFinanzas && !suscripcion.esCortesia && (
                           <p className="shrink-0 text-right">
                             <span className="text-[22px] font-semibold tabular-nums text-foreground">{formatEuro(plan.precio).replace(',00', '')}</span>
                             <span className="text-[12.5px] text-muted-foreground">{plan.tipo === 'MENSUAL' ? `/${nombrePeriodo(plan)}` : ''}</span>
@@ -1618,7 +1647,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           {/* El aviso lo ve todo el mundo (a la instructora le sirve para saber
                               por qué no puede reservarle); el botón, solo quien cobra. */}
                           {sesionesRestantes <= 2 && puedeCobrar && (
-                            <button type="button" onClick={() => setShowChangePlan(true)} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
+                            <button type="button" onClick={() => membresia.abrirAsignar()} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
                               {sesionesRestantes === 0 ? 'Renovar el bono' : 'Ofrecerle renovar'}
                             </button>
                           )}
@@ -1631,24 +1660,27 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-warning/10 px-3 py-2 text-[12.5px] font-medium text-warning">
                           <span className="inline-flex items-center gap-1">
                             <Calendar size={12} aria-hidden />
-                            Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota
+                            {suscripcion.esCortesia
+                              ? <>Cortesía hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se renueva ni se cobra</>
+                              : <>Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota</>}
                           </span>
-                          {puedeCobrar && (
-                            <button type="button" onClick={() => handleProgramarBaja(false)} disabled={cambiandoPlan} className="font-semibold text-foreground underline underline-offset-2 disabled:opacity-50">
+                          {/* Una cortesía no se «deshace» en una cuota de pago (la base lo impide): se asigna un plan. */}
+                          {puedeCobrar && !suscripcion.esCortesia && (
+                            <button type="button" onClick={() => void membresia.quitarBajaProgramada()} disabled={membresia.ocupado} className="font-semibold text-foreground underline underline-offset-2 disabled:opacity-50">
                               Deshacer
                             </button>
                           )}
                         </p>
                       )}
 
-                      {puedeCobrar && suscripcion.estado !== 'CANCELADA' && (
+                      {membresia.puede.darDeBaja && (
                         <button
                           type="button"
-                          onClick={() => abrirCancelarSus()}
-                          disabled={cambiandoPlan}
+                          onClick={membresia.abrirBaja}
+                          disabled={membresia.ocupado}
                           className="zona-tactil mt-3 text-[12.5px] font-medium text-muted-foreground underline-offset-2 hover:text-destructive hover:underline disabled:opacity-40"
                         >
-                          {cambiandoPlan ? 'Cancelando…' : 'Cancelar suscripción'}
+                          {membresia.ocupado ? 'Cancelando…' : 'Cancelar suscripción'}
                         </button>
                       )}
                     </>
@@ -1656,7 +1688,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     <div className="flex flex-wrap items-center justify-between gap-3 py-1">
                       <p className="text-[13.5px] text-muted-foreground">No tiene ningún plan ahora mismo.</p>
                       {puedeCobrar && (
-                        <button type="button" onClick={() => setShowChangePlan(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:brightness-95">
+                        <button type="button" onClick={() => membresia.abrirAsignar()} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:brightness-95">
                           <Plus size={15} aria-hidden /> Asignar plan
                         </button>
                       )}
@@ -1666,7 +1698,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     socioId={id}
                     pausas={pausas}
                     puedeEditar={puedeCobrar}
-                    onEditar={() => setEditandoPausa(true)}
+                    onEditar={() => membresia.abrirPausa()}
                     onCambio={() => refrescarTrasPausa(id)}
                     onAviso={setToast}
                   />
@@ -1686,7 +1718,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     <ul className="space-y-2">
                       {proximasReservas.map(r => {
                         const info = getReservaInfo(r);
-                        const badge = BADGE_RESERVA[r.estado] ?? BADGE_RESERVA.CANCELADA;
+                        const badge = badgeReserva(r);
                         const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
                         return (
                           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-muted/60 px-3.5 py-3">
@@ -1847,7 +1879,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             </div>
           )}
 
-          {activeTab === 'historia' && (
+          {activeTab === 'historia' && !panelNuevo && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {gruposHistoria.map(g => (
@@ -1913,6 +1945,28 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               {/* ═══ TAB: RESERVAS ══════════════════════════════════════════ */}
               {activeTab === 'reservas' && (
                 <div className="space-y-4">
+                  {/* Panel nuevo: su valoración y su asistencia viven aquí, con sus clases. */}
+                  {panelNuevo && valoracionHecha && <FichaValoracion historial={historialValoracion} />}
+                  {panelNuevo && (
+                    <TarjetaFicha
+                      titulo="Asistencia últimos meses"
+                      icono={<CalendarClock size={16} />}
+                      accion={<Pildoras opciones={[{ valor: 6, label: '6 meses' }, { valor: 12, label: '1 año' }]} valor={mesesAsistencia} onCambio={setMesesAsistencia} />}
+                    >
+                      <GraficaArea
+                        titulo="Clases a las que vino cada mes"
+                        alto={180}
+                        enteros
+                        puntos={asistenciaPorMes(asistenciasSuyas, now, mesesAsistencia).map(m => ({
+                          eje: MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1].slice(0, 3),
+                          nombre: `${MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1]} de ${m.clave.slice(0, 4)}`,
+                          valor: m.valor,
+                        }))}
+                        formato={n => `${n} ${n === 1 ? 'clase' : 'clases'}`}
+                        vacio="Cada clase a la que venga, cuando se pase lista, sumará aquí."
+                      />
+                    </TarjetaFicha>
+                  )}
                   {/* Plaza fija (F2 · B2.2), recuperaciones (F2 · B2.3) y niveles: todo lo
                       que decide qué clases tiene y puede reservar, junto a sus reservas. */}
                   <FichaPlazaFija socioId={id} onToast={setToast} />
@@ -1920,7 +1974,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {studio && <FichaClasesAutorizadas socioId={id} studioId={studio.id} onToast={setToast} />}
                   <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5">
                   {/* Filter row */}
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex flex-wrap items-center gap-2 mb-4">
                     <Filter size={14} className="text-muted-foreground" />
                     {(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => (
                       <button
@@ -1946,21 +2000,21 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Clase</th>
-                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructora</th>
+                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructor</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Sala</th>
-                              <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
+                              <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-muted">
                             {filteredReservas.slice(0, reservasPage).map(r => {
                               const info = getReservaInfo(r);
-                              const badge = BADGE_RESERVA[r.estado] ?? BADGE_RESERVA.CANCELADA;
+                              const badge = badgeReserva(r);
                               return (
                                 <tr key={r.id} className="hover:bg-muted transition-colors">
                                   <td className="px-4 py-3 text-xs font-medium text-muted-foreground whitespace-nowrap">
@@ -1972,10 +2026,13 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                       <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: info.color }} />
                                       <span className="font-semibold text-foreground">{info.label}</span>
                                     </div>
+                                    <span className="sm:hidden mt-1.5 inline-block text-xs font-bold px-2.5 py-1 rounded-full" style={{ backgroundColor: badge.bg, color: badge.text }}>
+                                      {badge.label}
+                                    </span>
                                   </td>
                                   <td className="px-4 py-3 text-muted-foreground hidden md:table-cell">{info.instructor}</td>
                                   <td className="px-4 py-3 text-muted-foreground hidden lg:table-cell">{info.sala}</td>
-                                  <td className="px-4 py-3 text-right">
+                                  <td className="hidden sm:table-cell px-4 py-3 text-right">
                                     <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ backgroundColor: badge.bg, color: badge.text }}>
                                       {badge.label}
                                     </span>
@@ -2160,7 +2217,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <BotonCobrarConMetodo
                           detalle={<>{pendientes.length} {pendientes.length === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(pendientes.reduce((t, r) => t + r.importe, 0))}</span></>}
                           onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
-                            (res.ok ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
+                            // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+                            (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
                           })}
                           className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition-colors"
                           style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
@@ -2177,31 +2235,20 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
-                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
+                              <th className="hidden sm:table-cell text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Concepto</th>
                               <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Importe</th>
-                              <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
+                              <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                               <th className="px-4 py-3" />
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-muted">
-                            {misRecibos.map(r => (
-                              <tr key={r.id} className="hover:bg-muted transition-colors">
-                                <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                                  {fecha(r.fechaVencimiento)}
-                                </td>
-                                <td className="px-4 py-3 font-semibold text-foreground max-w-[200px] truncate">
-                                  {r.concepto}
-                                </td>
-                                <td className="px-4 py-3 text-right font-extrabold text-foreground tabular-nums">
-                                  {formatEuro(r.importe)}
-                                </td>
-                                <td className="px-4 py-3 text-right">
-                                  {(() => {
+                            {misRecibos.map(r => {
+                              const etiquetaEstado = (() => {
                                     // Una devolución en vuelo manda sobre el estado del recibo:
                                     // mientras Stripe no confirma, el recibo sigue diciendo
                                     // "Cobrado" y eso es justo lo que confundía.
@@ -2235,14 +2282,32 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                         {LABEL_RECIBO[r.estado]}
                                       </span>
                                     );
-                                  })()}
+                                  })();
+                              return (
+                              <tr key={r.id} className="hover:bg-muted transition-colors">
+                                <td className="hidden sm:table-cell px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                                  {fecha(r.fechaVencimiento)}
+                                </td>
+                                <td className="px-4 py-3 font-semibold text-foreground sm:max-w-[200px] sm:truncate">
+                                  {r.concepto}
+                                  <span className="sm:hidden mt-1 flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-medium text-muted-foreground">{fecha(r.fechaVencimiento)}</span>
+                                    {etiquetaEstado}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right font-extrabold text-foreground tabular-nums whitespace-nowrap">
+                                  {formatEuro(r.importe)}
+                                </td>
+                                <td className="hidden sm:table-cell px-4 py-3 text-right">
+                                  {etiquetaEstado}
                                 </td>
                                 <td className="px-4 py-3 text-right">
                                   {r.estado === 'PENDIENTE' && (
                                     <BotonCobrarConMetodo
                                       detalle={<>{r.concepto} — <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
                                       onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
-                                        (res.ok ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
+                                        // La renovación completándose sola es un aviso, no un fallo: en verde.
+                                        (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
                                       })}
                                       className="text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
                                       style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
@@ -2298,7 +2363,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                   })()}
                                 </td>
                               </tr>
-                            ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -2347,7 +2413,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">
                         Pagos históricos (importados)
                       </p>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
@@ -2395,7 +2461,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
               {/* ═══ TAB: DOCUMENTOS ════════════════════════════════════════ */}
               {activeTab === 'documentos' && gestionaClientas && (
-                <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                <div className="space-y-4">
+                  <FichaAcuerdos socioId={id} />
+                  <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                </div>
               )}
 
 
@@ -2529,18 +2598,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         onHecho={texto => { setRecordando(null); void recargarSeguimientos(); setToast(texto); }}
       />
 
-      {editandoPausa && (
-        <DialogoPausa
-          socioId={socio.id}
-          nombre={socio.nombre}
-          pausas={pausas}
-          reservasFuturas={proximasReservas.flatMap(r => { const ses = sesionById.get(r.sesionId); return ses ? [hoyEnEstudio(new Date(ses.inicio))] : []; })}
-          maxDias={studio?.congelacionMaxDias ?? null}
-          onCerrar={() => setEditandoPausa(false)}
-          onCambio={() => refrescarTrasPausa(socio.id)}
-          onAviso={setToast}
-        />
-      )}
       <DialogoDobleFactor
         socioId={socio.id}
         nombre={socio.nombre}
@@ -2773,278 +2830,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </DialogContent>
       </Dialog>
 
-      {/* Tras asignar una cuota: ¿viene siempre a la misma clase? */}
-      <Dialog open={ofrecerPlazaFija !== null} onOpenChange={open => { if (!open) setOfrecerPlazaFija(null); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">¿Le das una clase fija?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground mt-1">
-            «{planOfrecido}» ya está asignado. Si {socio.nombre} viene cada semana a las mismas clases, elígelas
-            (una o varias): se le reservan solas, sin apuntarla a mano.
-          </p>
-          <div className="flex flex-col gap-2 pt-2">
-            <button
-              onClick={() => { setOfrecerPlazaFija(null); setDialogoPlazaFija(true); }}
-              className="w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-foreground"
-            >
-              Elegir sus clases
-            </button>
-            <button
-              onClick={() => setOfrecerPlazaFija(null)}
-              className="w-full rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
-              Ahora no
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {dialogoPlazaFija && (
-        <DialogoPlazaFija
-          socioId={id}
-          onClose={() => setDialogoPlazaFija(false)}
-          onGuardada={(guardadas, movida) => {
-            setDialogoPlazaFija(false);
-            setToast(textoClasesFijasGuardadas(guardadas, movida));
-          }}
-        />
-      )}
-
-      {/* Change plan */}
-      <Dialog open={showChangePlan && verFinanzas} onOpenChange={open => !open && setShowChangePlan(false)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">{plan ? 'Cambiar plan' : 'Asignar plan'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2 mt-3">
-            {/* «Sin plan» arrastraba el mismo fallo que el botón de la tarjeta:
-                era `assignPlan(id, null)`, que con un bono con saldo no quitaba
-                nada y aun así decía «Plan retirado». Ahora lleva a la misma
-                confirmación —y al mismo camino real— que «Cancelar
-                suscripción», así que las dos vías hacen lo mismo o no existen:
-                sin nada que cancelar, este botón no tiene sentido y no se
-                pinta. */}
-            {suscripcion && suscripcion.estado !== 'CANCELADA' && (
-              <button
-                onClick={() => { setShowChangePlan(false); abrirCancelarSus(); }}
-                disabled={cambiandoPlan}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-semibold text-left transition-colors hover:bg-muted disabled:opacity-40"
-                style={{ borderColor: 'var(--border)', color: 'var(--muted-foreground)' }}
-              >
-                <span>Sin plan</span>
-              </button>
-            )}
-            {/* ⚠️ Sin tarifas a la venta el diálogo salía con el título y nada
-                debajo: el asistente deja las tarifas en borrador (inactivas y a
-                0 €) y aquí solo se listan las activas (evaluación del 13-sep).
-                Se dice por qué está vacío y dónde se arregla. */}
-            {planesTarifa.filter(p => p.activo).length === 0 && (
-              <div className="rounded-xl border border-dashed border-border px-4 py-3 text-sm">
-                <p className="font-semibold text-foreground">No tienes tarifas a la venta</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {planesTarifa.length > 0
-                    ? `Tienes ${planesTarifa.length} en borrador: ponles precio y actívalas en Paquetes y podrás asignarlas desde aquí.`
-                    : 'Crea un bono o una cuota en Paquetes y podrás asignarlo desde aquí.'}
-                </p>
-                <Link href="/productos" className="mt-2 inline-block text-xs font-semibold text-brand-medio hover:underline">
-                  Ir a Paquetes
-                </Link>
-              </div>
-            )}
-            {planesTarifa.filter(p => p.activo).map(p => (
-              <button
-                key={p.id}
-                onClick={() => elegirPlan(p)}
-                disabled={cambiandoPlan}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-semibold text-left transition-colors hover:bg-brand/10 disabled:opacity-40"
-                style={{
-                  borderColor: suscripcion?.planId === p.id ? 'color-mix(in srgb, var(--info) 12%, var(--card))' : 'var(--border)',
-                  backgroundColor: suscripcion?.planId === p.id ? 'color-mix(in srgb, var(--brand) 10%, var(--card))' : 'white',
-                }}
-              >
-                <div>
-                  <p className="font-bold text-foreground">{p.nombre}</p>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {p.precio} € {p.tipo === 'MENSUAL' ? `/ ${nombrePeriodo(p)}` : p.sesiones ? `· ${p.sesiones} sesiones` : ''}
-                  </p>
-                  {/* Se cobra al asignar el plan si es el primero que contrata
-                      aquí, así que se dice ANTES de pulsar, no después en el
-                      recibo. */}
-                  {(p.matricula ?? 0) > 0 && (
-                    <p className="text-xs font-medium text-muted-foreground">
-                      + {p.matricula} € de matrícula si es su primer plan
-                    </p>
-                  )}
-                  {/* Cobro proporcional al alta: la alumna paga hoy SOLO los días que
-                      quedan del mes. Se dice ANTES de pulsar (y queda en el recibo). Solo
-                      un alta de cuota: si sustituye a una cuota activa es un cambio. */}
-                  {(() => {
-                    if (studio?.cobroProporcionalAltaActivo !== true) return null;
-                    if (suscripcion?.estado === 'ACTIVA' && plan?.tipo === 'MENSUAL') return null;
-                    const pr = prorrateoDeAlta(p, hoyEnEstudio(), studio?.cobroProporcionalDiasMinimos);
-                    if (!pr || pr.mesCompleto) return null;
-                    return (
-                      <p className="text-xs font-medium text-muted-foreground">
-                        {pr.frase}
-                      </p>
-                    );
-                  })()}
-                </div>
-                {suscripcion?.planId === p.id && (
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: '#FFF2F7', color: 'var(--brand)' }}>Actual</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Cambiar la fecha de renovación de la cuota (lib/cobros/fecha-renovacion-reglas.ts). `fecha_fin` es el último día cubierto: la
-          renovación es el día siguiente, y eso se dice con las dos fechas a la vista para que nadie se equivoque de un día. */}
-      <Dialog open={fechaRenovacion !== null && verFinanzas} onOpenChange={open => { if (!open && !fechaRenovacion?.enCurso) setFechaRenovacion(null); }}>
-        <DialogContent className="max-w-sm" data-testid="dialogo-fecha-renovacion">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">Cambiar la fecha de renovación</DialogTitle>
-          </DialogHeader>
-          {fechaRenovacion && suscripcion && (
-            <form className="mt-2 space-y-3" noValidate onSubmit={e => { e.preventDefault(); void handleCambiarFechaRenovacion(); }}>
-              <p className="text-sm text-muted-foreground">
-                Hoy su cuota está cubierta hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : '—'} y se renueva al día siguiente.
-                Elige el <strong className="font-semibold text-foreground">último día cubierto</strong>: para que se renueve el día 1, elige el último día del mes anterior.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {atajosDeRenovacion(hoyEnEstudio()).map(a => (
-                  <button
-                    key={a.fecha} type="button" disabled={fechaRenovacion.enCurso}
-                    onClick={() => setFechaRenovacion(f => (f ? { ...f, valor: a.fecha, error: null } : f))}
-                    className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-                  >
-                    {a.etiqueta} · {fecha(a.fecha)}
-                  </button>
-                ))}
-              </div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Último día cubierto
-                <input
-                  type="date" data-testid="fecha-renovacion-nueva" min={hoyEnEstudio()} value={fechaRenovacion.valor} disabled={fechaRenovacion.enCurso}
-                  onChange={e => setFechaRenovacion(f => (f ? { ...f, valor: e.target.value, error: null } : f))}
-                  className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-base font-semibold normal-case tracking-normal text-foreground"
-                />
-              </label>
-              {fechaRenovacion.valor && (
-                <p className="text-sm text-foreground">Se le generará el cobro el <strong className="font-semibold">{fecha(masDias(fechaRenovacion.valor, 1))}</strong>.</p>
-              )}
-              {fechaRenovacion.error && <p role="alert" data-testid="error-fecha-renovacion" className="text-[13px] text-destructive">{fechaRenovacion.error}</p>}
-              <div className="flex gap-3">
-                <button type="button" onClick={() => setFechaRenovacion(null)} disabled={fechaRenovacion.enCurso} className="flex-1 rounded-xl border border-border py-2.5 text-sm font-bold text-muted-foreground hover:bg-background disabled:opacity-50">Cancelar</button>
-                <button type="submit" data-testid="guardar-fecha-renovacion" disabled={fechaRenovacion.enCurso || !fechaRenovacion.valor} className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-bold text-brand-foreground hover:brightness-95 disabled:opacity-50">
-                  {fechaRenovacion.enCurso ? 'Guardando…' : 'Guardar fecha'}
-                </button>
-              </div>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Cambio a una cuota más cara a mitad de ciclo: cobrar la diferencia proporcional.
-          El importe de aquí es solo la vista previa: el servidor lo recalcula y, si ha
-          cambiado (p. ej. pasó la medianoche), pide confirmar el nuevo. */}
-      <Dialog open={cambioDiferencia !== null && verFinanzas} onOpenChange={open => { if (!open && !cambiandoPlan) setCambioDiferencia(null); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">Cambiar a «{cambioDiferencia?.nombrePlan}»</DialogTitle>
-          </DialogHeader>
-          {cambioDiferencia && plan && (
-            <div className="space-y-3 mt-2">
-              <p className="text-sm text-muted-foreground">
-                Ahora tiene «{plan.nombre}» ({formatEuro(plan.precio)}) y su ciclo acaba el {suscripcion?.fechaFin ? new Date(`${suscripcion.fechaFin}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '—'}.
-                El plan nuevo cuesta {formatEuro(cambioDiferencia.precioNuevo)}.
-              </p>
-              <button
-                onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { cobrarDiferencia: { importe: cambioDiferencia.dif.importe } })}
-                disabled={cambiandoPlan}
-                className="w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40"
-              >
-                Cambiar y cobrar {formatEuro(cambioDiferencia.dif.importe)} de diferencia
-                <span className="mt-1 block text-xs font-normal opacity-90">
-                  {cambioDiferencia.dif.texto} = {formatEuro(cambioDiferencia.dif.importe)}. Mantiene la misma fecha de renovación; el siguiente cobro es el del plan nuevo entero.
-                </span>
-              </button>
-              <button
-                onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan)}
-                disabled={cambiandoPlan}
-                className="w-full rounded-xl border border-border px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
-              >
-                Cambiar sin cobrar la diferencia
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  Como siempre: empieza una cuota nueva hoy y se anota el precio entero del plan nuevo ({formatEuro(cambioDiferencia.precioNuevo)}).
-                </span>
-              </button>
-              <p className="text-xs text-muted-foreground">La diferencia queda pendiente en Pagos y se cobra desde ahí (tarjeta guardada, efectivo…). Bajar a un plan más barato no cobra ni devuelve nada.</p>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Aviso anti-duplicado: el plan que se va a dar de alta ya está cobrado en
-          el TPV sin clienta. Ver `cambiarPlan`. */}
-      <Dialog
-        open={ventaPorAsignar !== null && verFinanzas}
-        onOpenChange={open => { if (!open && !asignandoVenta && !cambiandoPlan) setVentaPorAsignar(null); }}
-      >
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">Este plan ya está cobrado en el TPV</DialogTitle>
-          </DialogHeader>
-          {ventaPorAsignar && (
-            <div className="space-y-3 mt-2">
-              <p className="text-sm text-muted-foreground">
-                «{ventaPorAsignar.nombrePlan}» se cobró en el mostrador sin cliente y está por asignar.
-                Si es de {socio.nombre}, asígnale esa venta: se le entrega el plan sin cobrarlo otra vez.
-              </p>
-              <ul className="space-y-2">
-                {ventaPorAsignar.ventas.map(v => (
-                  <li key={v.id} className="rounded-xl border border-border px-3 py-2.5">
-                    <p className="text-sm font-semibold text-foreground">Venta nº {v.numero} · {formatEuro(v.total)}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(v.realizadaEn).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
-                    </p>
-                    {puedeCobrar && (
-                      <button
-                        onClick={() => void asignarVentaDelTPV(v)}
-                        disabled={asignandoVenta || cambiandoPlan}
-                        className="mt-2 w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-40"
-                      >
-                        {asignandoVenta ? 'Asignando…' : `Asignar la venta nº ${v.numero} a ${socio.nombre}`}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {!puedeCobrar && (
-                <p className="text-xs text-muted-foreground">Asignarla puede hacerlo quien lleve la caja, desde Caja → Ventas.</p>
-              )}
-              <div className="flex flex-col gap-2 pt-1">
-                <button
-                  onClick={() => void cambiarPlan(ventaPorAsignar.planId, ventaPorAsignar.nombrePlan, { aunqueEsteCobradoEnTPV: true, cobrarDiferencia: ventaPorAsignar.cobrarDiferencia })}
-                  disabled={cambiandoPlan || asignandoVenta}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
-                >
-                  Dar de alta igualmente (se cobra otra vez)
-                </button>
-                <button
-                  onClick={() => setVentaPorAsignar(null)}
-                  disabled={cambiandoPlan || asignandoVenta}
-                  className="w-full rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
-                >
-                  Volver
-                </button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {membresia.dialogos}
 
       {accionesRecibo.dialogos}
 
@@ -3093,74 +2879,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             >
               {enviandoMsg ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}Enviar email
             </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Confirmar cancelación de la suscripción.
-          Cancelar un bono con sesiones sin gastar TIRA algo que la clienta ya
-          ha pagado, así que se dice cuántas quedan antes de pulsar — es la
-          diferencia entre una decisión y un susto. Con una cuota mensual no hay
-          saldo que perder y el texto no lo inventa. */}
-      <Dialog open={!!confirmarCancelarSus && !!suscripcion} onOpenChange={open => !open && setConfirmarCancelarSus(null)}>
-        <DialogContent className="max-w-sm">
-          <div className="flex flex-col items-center text-center gap-4 py-2">
-            <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-destructive/10">
-              <XCircle size={24} className="text-destructive" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-foreground mb-1">Cancelar la suscripción</h3>
-              {suscripcion && confirmarCancelarSus === 'elegir' ? (
-                // Una cuota con fecha de renovación: lo normal es dejarla
-                // terminar el periodo que ya ha pagado (evaluación del 13-sep).
-                <p className="text-sm text-muted-foreground">
-                  Lo habitual es darla de baja <strong className="text-foreground">al final del periodo</strong>: {socio.nombre} sigue
-                  reservando hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}.{' '}
-                  {textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'al-final')}{' '}
-                  Si la cancelas ahora, deja de poder reservar desde hoy
-                  {pendientesCuota.length > 0
-                    ? `: ${textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'ahora').replace('No se generarán cobros nuevos de esta cuota. ', '')}`
-                    : '.'}
-                  {plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA') && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : null)}</>
-                  )}
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {plan?.nombre ? `«${plan.nombre}» dejará` : 'La suscripción dejará'} de estar activa: {socio.nombre} no podrá reservar con ella.{' '}
-                  {textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'ahora')}
-                  {(suscripcion?.sesionesRestantes ?? 0) > 0 && (
-                    <> Le quedan <strong className="text-destructive">{suscripcion!.sesionesRestantes} {suscripcion!.sesionesRestantes === 1 ? 'sesión' : 'sesiones'} sin usar</strong> que ya ha pagado, y las pierde.</>
-                  )}
-                  {plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA') && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'ahora')}</>
-                  )}
-                  {' '}Puedes volver a activarla después desde esta misma tarjeta.
-                </p>
-              )}
-            </div>
-            {suscripcion && confirmarCancelarSus === 'elegir' ? (
-              <div className="flex flex-col gap-2 w-full">
-                <button onClick={() => handleProgramarBaja(true)} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
-                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
-                </button>
-                <button onClick={handleCancelarSuscripcion} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 transition-colors">
-                  Cancelar ahora
-                </button>
-                <button onClick={() => setConfirmarCancelarSus(null)} className="w-full py-2 rounded-xl text-sm font-bold text-muted-foreground hover:bg-muted">
-                  Volver
-                </button>
-              </div>
-            ) : (
-            <div className="flex gap-3 w-full">
-              <button onClick={() => setConfirmarCancelarSus(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border border-border text-muted-foreground hover:bg-muted">
-                Volver
-              </button>
-              <button onClick={handleCancelarSuscripcion} disabled={cambiandoPlan} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 disabled:opacity-50 transition-colors">
-                {cambiandoPlan ? 'Cancelando…' : 'Cancelar suscripción'}
-              </button>
-            </div>
-            )}
           </div>
         </DialogContent>
       </Dialog>

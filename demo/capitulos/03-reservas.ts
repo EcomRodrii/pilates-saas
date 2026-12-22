@@ -128,6 +128,6 @@ export const reservas: Capitulo = {
     await g.mientras('Por último, avisos a los clientes. Si por una baja una clase cambia de instructora, se mueve o se cancela, Tentare avisa a sus clientes por email y en su app. Este interruptor se guarda al tocarlo, sin botón de guardar.', async () => {
       await g.clic(interruptor(page, 'Avisos a los clientes'));
     });
-    await g.dice('Quedan dos filas más en esta pantalla que llevan a otros sitios: las clases por semana, que se ponen en cada plan desde Paquetes, y los recordatorios, que se cambian en Avisos en el móvil, en el capítulo de comunicación.');
+    await g.dice('Quedan dos filas más en esta pantalla que llevan a otros sitios: las clases por semana, que se ponen en cada plan desde Membresías, y los recordatorios, que se cambian en Avisos en el móvil, en el capítulo de comunicación.');
   },
 };

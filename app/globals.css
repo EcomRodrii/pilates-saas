@@ -173,7 +173,7 @@
   --info: #3F5A7A;
   --info-foreground: #ffffff;
   /* Promovido desde Configuración (e2e/configuracion-contraste.spec.ts, medido
-     ahí primero: tarjeta contra fondo 1,16:1 → 1,45:1). Con Centro de Control
+     ahí primero: tarjeta contra fondo 1,16:1 → 1,45:1). Con Rendimiento
      como segunda pantalla midiendo el mismo problema, se sube al panel entero
      en vez de repetir el ámbito .config-tactil pantalla por pantalla — ver
      comentario que quedaba junto a esa regla, ahora retirada. */
@@ -456,21 +456,12 @@
    invertido sino uno más claro — decisión de contraste del kit. Sin esto, las
    hojas (#222A33) desaparecen sobre --background: #16161A. */
 .marca-auto {
-  --marca-solido: #222A33;
-  --marca-disco: var(--marca-disco-producto, #B4537E);
-  --marca-a: #4C9CB0;
-  --marca-b: #B4537E;
-  --marca-producto: #5C6779;
+  --marca-solido: #060815;
+  --marca-producto: #5C5966;
 }
 .dark .marca-auto {
   --marca-solido: #FFFFFF;
-  /* A una tinta el disco pierde su color: ahí el producto se distingue por su
-     nombre, no por el disco (regla 4 del kit). Por eso se ignora
-     --marca-disco-producto en vez de heredarlo. */
-  --marca-disco: #FFFFFF;
-  --marca-a: #8FD0DF;
-  --marca-b: #E9A7C2;
-  --marca-producto: #A9B4C0;
+  --marca-producto: #B9B6C2;
 }
 
 /* ── La marca dentro del panel (Brand System, fases 2, 4 y 5) ──────────────
@@ -1289,6 +1280,16 @@ body:has(.config-tactil) .panel-wa-fab .animate-wa-fab-ring { display: none; }
   .pantalla-reserva-detalles { grid-area: detalles; }
 }
 
+/* Composición de Momence: una sola tarjeta de clase a la izquierda y quién la da encima de las dos columnas. */
+.pantalla-reserva-anfitriona { display: flex; align-items: center; gap: 12px; max-width: 1040px; margin-inline: auto; padding-top: 16px; }
+@container (min-width: 760px) {
+  .pantalla-reserva-anfitriona { padding-inline: 28px; }
+  .pantalla-momence .pantalla-reserva-grid { grid-template-rows: auto; grid-template-areas: "heroe tarjeta"; }
+}
+
+/* Como en Momence, el botón va al final de su caja, sin pegarse al fondo (con la clase arriba, tapaba el formulario). */
+.pantalla-momence .pantalla-reserva-cta-pegada { position: static !important; }
+
 /* La raíz de /reservar (app/reservar/[slug]/page.tsx). Recorta lo que se
    salga, pero con `clip` y no con `hidden`: `hidden` la convierte en un
    contenedor de scroll, y entonces todo `position: sticky` de dentro se pega a
@@ -1420,47 +1421,36 @@ body:has([data-barra-seleccion]) .panel-wa-fab { display: none; }
 }
 
 /* ── Motion de marca ───────────────────────────────────────────────────────
-   Tres de las diez del kit (docs/marca/animaciones/tentare-motion.css); las
-   otras siete siguen ahí sin enganchar. Se activan con la prop `animacion` de
-   <LogoTentare>, que pone la clase de estado en el <svg>.
-
-   Ninguna gira: girar el isotipo rompe el degradado a 135° y la lectura de la
-   «t». El isotipo se mueve por piezas.
+   Se activan con la prop `animacion` de <LogoTentare>, que pone la clase de
+   estado en el <svg>. El símbolo se mueve por piezas, nunca gira.
 
    Van ANTES del bloque de prefers-reduced-motion de abajo, que las anula con
-   !important — que es justo lo que se quiere: sin movimiento, cada pieza se
-   queda en su sitio y la marca nunca deja de verse. */
-.t-logo * {
-  /* transform-origin relativo a cada pieza, no al lienzo del SVG: sin esto
-     cualquier escala se descoloca. */
+   !important: sin movimiento, cada pieza se queda en su sitio. */
+.t-logo :is(.t-pieza, .t-brillo) {
+  /* Relativo a cada pieza, no al lienzo. Solo en ellas: un transform-origin en
+     el resto del dibujo descolocaría la palabra. */
   transform-box: fill-box;
   transform-origin: 50% 50%;
 }
 
-/* Construcción — el logo se monta solo al abrir el panel. */
-.t-construccion .t-hoja-i { animation: t-cons-hoja-i .5s var(--pn-ease-out-expo) both; }
-.t-construccion .t-hoja-d { animation: t-cons-hoja-d .5s var(--pn-ease-out-expo) .07s both; }
-.t-construccion .t-tallo  { animation: t-cons-tallo .55s var(--pn-ease-out-expo) .2s both; transform-origin: 50% 100%; }
-.t-construccion .t-disco  { animation: t-cons-disco .45s var(--pn-ease-out-expo) .45s both; transform-origin: 0% 50%; }
+/* Construcción — el logo se monta solo: bandas de izquierda a derecha. */
+.t-construccion .t-pieza { animation: t-cons .5s var(--pn-ease-out-expo) both; }
+.t-construccion .t-hueco1 { animation-delay: .07s; }
+.t-construccion .t-banda2 { animation-delay: .16s; }
+.t-construccion .t-hueco2 { animation-delay: .23s; }
+.t-construccion .t-banda3 { animation-delay: .32s; }
+@keyframes t-cons { from { opacity: 0; transform: translateY(40px) scale(.9); } to { opacity: 1; transform: none; } }
 
-@keyframes t-cons-hoja-i { from { opacity: 0; transform: translate(-16px,-12px) rotate(-8deg); } to { opacity: 1; transform: none; } }
-@keyframes t-cons-hoja-d { from { opacity: 0; transform: translate(16px,-12px) rotate(8deg); } to { opacity: 1; transform: none; } }
-@keyframes t-cons-tallo  { from { opacity: 0; transform: scaleY(.06); } to { opacity: 1; transform: none; } }
-@keyframes t-cons-disco  { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: none; } }
+/* Cargando — espera larga. Una ola por las tres bandas. */
+.t-cargando .t-pieza { animation: t-carga 1.4s ease-in-out infinite; }
+.t-cargando :is(.t-hueco1, .t-banda2) { animation-delay: .18s; }
+.t-cargando :is(.t-hueco2, .t-banda3) { animation-delay: .36s; }
+@keyframes t-carga { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
 
-/* Cargando — espera larga. Respira, no gira. */
-.t-cargando .t-disco { animation: t-carga-disco 1.4s ease-in-out infinite; transform-origin: 0% 50%; }
-.t-cargando .t-tallo { animation: t-carga-tallo 1.4s ease-in-out infinite; }
-
-@keyframes t-carga-disco { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .5; } }
-@keyframes t-carga-tallo { 0%,100% { opacity: 1; } 50% { opacity: .62; } }
-
-/* Barrido de luz — hover en el logo de la cabecera. El <rect> y su recorte
-   solo existen cuando se pide `animacion="barrido"`, así que este selector no
-   alcanza a ningún otro logo de la app. */
+/* Barrido de luz — hover en el logo de la cabecera. El <rect> solo existe
+   cuando se pide `animacion="barrido"`. */
 .t-barrido:hover .t-brillo { animation: t-brillo .9s ease-in-out both; }
-
-@keyframes t-brillo { 0% { transform: translateX(-90px); } 100% { transform: translateX(90px); } }
+@keyframes t-brillo { from { transform: translateX(0); } to { transform: translateX(450%); } }
 
 /* Rediseño del Calendario, punto 10 — respeta prefers-reduced-motion. Global
    a propósito (no solo el módulo de calendario): ninguna otra pantalla lo
@@ -1995,7 +1985,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   }
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell]) > [role='tab'] {
     height: 28px; min-height: 28px; padding-inline: 10px; border-radius: 8px !important; font-size: 13px; font-weight: 500;
-    background: transparent; box-shadow: none !important; color: #4a4a4a;
+    background: transparent; box-shadow: none !important; color: var(--pn-texto-2, var(--muted-foreground));
     transition: background-color 0.15s var(--pn-ease), color 0.15s var(--pn-ease);
   }
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell]) > [role='tab']:hover { background: #f7f7f7; color: #101010; }
@@ -2038,8 +2028,8 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
     position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .panel-app[data-shell-nuevo] [data-config-grupos] { grid-template-columns: minmax(0, 1fr) !important; gap: 24px; }
-  .panel-app[data-shell-nuevo] [data-config-icono] { width: 20px !important; height: 20px !important; border-radius: 0 !important; background: transparent !important; color: #101010 !important; }
-  .panel-app[data-shell-nuevo] [data-config-icono] svg { width: 16px; height: 16px; color: #303030 !important; }
+  .panel-app[data-shell-nuevo] [data-config-icono] { width: 20px !important; height: 20px !important; border-radius: 0 !important; background: transparent !important; color: var(--pn-texto, var(--foreground)) !important; }
+  .panel-app[data-shell-nuevo] [data-config-icono] svg { width: 16px; height: 16px; color: var(--pn-texto-icono, var(--foreground)) !important; }
   .panel-app[data-shell-nuevo] [data-config-raiz] h2 { letter-spacing: -0.01em; }
   /* La vista general como los ajustes de Shopify: el título de cada bloque va fuera y la tarjeta son sus filas. */
   .panel-app[data-shell-nuevo] [data-config-raiz] section[aria-labelledby^='inicio-'] { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
@@ -2419,7 +2409,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 
   /* La acción principal con «+» (Nueva, Crear…) es el redondo «+» de la derecha, como en Shopify. El texto sigue ahí para quien lo lee en voz alta. */
   .panel-app[data-shell-nuevo] [data-slot='page-header-actions'] [data-vivo-boton][data-mas] {
-    width: 48px; height: 48px; padding: 0; border-radius: 9999px; font-size: 0; gap: 0; justify-content: center;
+    width: 48px; height: 48px; padding: 0; border-radius: 9999px; font-size: 0 !important; gap: 0; justify-content: center;
     background: #fff !important; color: #101010 !important; border: 0; box-shadow: 0 0 0 1px #0000000a, 0 8px 24px -8px #0000002e, 0 2px 6px #0000000d;
   }
   .panel-app[data-shell-nuevo] [data-slot='page-header-actions'] [data-vivo-boton][data-mas] svg { width: 26px; height: 26px; }
@@ -2466,12 +2456,12 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
     background: #fff !important; background-image: none !important; border: 1px solid #e9e9e9 !important; border-radius: 24px !important;
     box-shadow: 0 1px 2px #0000000a, 0 10px 28px -14px #00000026 !important;
   }
-  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] :is(.bg-card, .bg-t-card):is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-t-card):not(:has(input, select, textarea)):not(button):not(a):not(input):not(select):not(textarea) { padding: 20px; }
+  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] :is(.bg-card, .bg-t-card):is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-t-card):not(.tarjeta-propia):not(:has(input, select, textarea)):not(button):not(a):not(input):not(select):not(textarea) { padding: 20px; }
   /* Tokens fríos: el beige del escritorio (bordes, campos, chips) pasa a grises de la app de Shopify. */
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] {
     --border: #ececec; --input: #ececec; --muted: #f4f4f4; --secondary: #f4f4f4; --accent: #f4f4f4;
   }
-  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] :is(a, button, div, label)[class*='rounded-'][class*='border']:not([class*='border-brand']):not([class*='border-primary']):not([class*='border-dashed']) {
+  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] :is(a, button, div, label)[class*='rounded-'][class*='border']:not([class*='border-brand']):not([class*='border-primary']):not([class*='border-dashed']):where(:not([role='switch'])) {
     border-color: #efefef !important; background-image: none !important; box-shadow: none !important;
   }
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] :is(input[type='text'], input[type='search'], input:not([type]), textarea) { background-color: #f4f4f4 !important; border-color: transparent !important; }
@@ -2491,8 +2481,10 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span:last-child > span:first-child { font-size: 17px; }
   .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span:last-child > span:last-child { font-size: 14px; }
 
-  /* Botones de las cards: píldora gris (secundario) y píldora negra (principal), de 54 de alto. */
-  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] button[class*='rounded-full'][class*='border']:not([data-vivo-boton]) { background: #ececec !important; border-color: transparent !important; }
+  /* Botones de las cards: píldora gris (secundario) y píldora negra (principal), de 54 de alto.
+     Un interruptor también es un botón redondo con borde: sin excluirlo, encendido y apagado salían del mismo gris.
+     El filtro elegido del Registro de acciones, igual: quedaba en blanco sobre gris claro. */
+  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] button[class*='rounded-full'][class*='border']:not([data-vivo-boton]):where(:not([role='switch'], [data-filtro-elegido])) { background: #ececec !important; border-color: transparent !important; }
 
   /* Equipo como Shopify: buscador en píldora gris, chips de filtro en una sola fila que se desliza, y fichas con panel gris interior. */
   .panel-app[data-shell-nuevo] [data-equipo-filtros] { position: static !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 8px !important; padding: 0 !important; margin: 0 !important; background: transparent !important; backdrop-filter: none !important; scrollbar-width: none; flex-direction: row; align-items: center; }
@@ -2613,7 +2605,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
     border-color: rgba(0, 0, 0, 0.2);
   }
   .cajon-modal textarea { border-radius: 8px; font-size: 13px; line-height: 20px; border-color: rgba(0, 0, 0, 0.2); }
-  .cajon-modal label { font-size: 13px; line-height: 20px; font-weight: 500; color: #101010; }
+  .cajon-modal label { font-size: 13px; line-height: 20px; font-weight: 500; color: var(--pn-texto, var(--foreground)); }
 }
 
 /* Botones de Configuración como los de Shopify (`SHELL_NUEVO`): la acción principal es tinta en píldora de 28 px
@@ -2628,6 +2620,12 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-config-raiz] :is(button, a).bg-brand:hover,
   .cajon-modal :is(button, a).bg-brand:hover,
   [data-accion-herramienta] :is(button, a):hover { background-color: color-mix(in srgb, var(--primary) 90%, transparent); filter: none; }
+  /* Desactivado se tiene que notar (como `APAGADO` en components/configuracion/estilos.tsx): sin esto la
+     píldora de tinta de arriba pisaba `disabled:bg-muted` y un «Guardar» sin cambios parecía pulsable. */
+  .panel-app[data-shell-nuevo] [data-config-raiz] button.bg-brand:disabled,
+  .cajon-modal button.bg-brand:disabled {
+    background-color: var(--muted); color: var(--muted-foreground); border-color: var(--border); cursor: not-allowed;
+  }
   /* El hover de una fila: un gris casi blanco, sin cambiar nada más. */
   .panel-app[data-shell-nuevo] [data-config-raiz] [data-tarjeta-ajuste] > li > :is(a, button):hover { background-color: color-mix(in srgb, var(--foreground) 3%, transparent); }
 }
@@ -2659,7 +2657,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   }
   .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'],
   .cajon-modal button[role='switch'][aria-checked='true'] { background-color: #101010 !important; }
-  .dark .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'],
+  .panel-app.dark[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'],
   .dark .cajon-modal button[role='switch'][aria-checked='true'] { background-color: var(--foreground) !important; }
   /* La bola: blanca con una sombra fina (así se ve también sobre una pista clara), y centrada. ⚠️ Con el interruptor encendido la pista
      es el color de la TINTA, que en oscuro es claro: la bola lleva entonces el color de la tarjeta, no blanco, o desaparecería (23-nov-2026:
@@ -2670,7 +2668,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .cajon-modal button[role='switch'] > span { width: 12px !important; height: 12px !important; background-color: #fff !important; box-shadow: 0 0 0 .5px #0000001f, 0 1px 2px #00000033; translate: 2px 0 !important; }
   .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'] > span,
   .cajon-modal button[role='switch'][aria-checked='true'] > span { translate: 18px 0 !important; }
-  .dark .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'] > span,
+  .panel-app.dark[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'] > span,
   .dark .cajon-modal button[role='switch'][aria-checked='true'] > span { background-color: var(--card) !important; }
 }
 

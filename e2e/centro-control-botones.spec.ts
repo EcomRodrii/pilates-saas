@@ -2,7 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Los botones del Centro de Control dicen lo que hacen.
+// Los botones de Rendimiento dicen lo que hacen.
 //
 // El veredicto del día tenía un «Hecho» para todo que, según la recomendación,
 // cobraba la tarjeta de una socia o le mandaba un mensaje: quien lo pulsaba creía
@@ -108,8 +108,8 @@ const COBRADO = { estado: 'EJECUTADA', resultado: { detalle: 'Cobrado: 89 €.',
 const RECHAZADO = {
   estado: 'FALLIDA',
   resultado: {
-    detalle: 'No se ha podido cobrar. La socia no tiene método de pago guardado.',
-    cobro: resumenCobro({ noCobrados: 1, motivosNoCobrados: ['La socia no tiene método de pago guardado'] }),
+    detalle: 'No se ha podido cobrar. El cliente no tiene método de pago guardado.',
+    cobro: resumenCobro({ noCobrados: 1, motivosNoCobrados: ['El cliente no tiene método de pago guardado'] }),
   },
 };
 // Stripe cobró y el recibo no quedó cobrado (`aviso: 'COBRADO_SIN_PERSISTIR'`):
@@ -137,7 +137,7 @@ const SIN_CONFIRMAR = {
 const SIGUE_EN_MARCHA = { estado: 'APROBADA', resultado: null };
 
 /**
- * El Centro de Control con `veredicto` como mensaje del día y `filas` como
+ * Rendimiento con `veredicto` como mensaje del día y `filas` como
  * filas. Todo va en `prioridades` (siempre filas completas, sin la partición
  * por fecha de «Más situaciones»); la del veredicto la quita la página.
  */
@@ -199,14 +199,13 @@ const veredictoDe = (page: Page, titulo: string) =>
 
 const fila = (page: Page, id: string) => page.locator(`[data-recomendacion="${id}"]`);
 
-async function abrirDetalle(page: Page) {
-  await page.getByRole('button', { name: 'Ver todo el detalle' }).click();
+async function verLista(page: Page) {
   await expect(fila(page, 'rec-marcar')).toBeVisible({ timeout: 30_000 });
 }
 
 test('cada botón principal dice lo que hace, en el veredicto y en las filas', async ({ page }) => {
   await centro(page, MENSAJE);
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   const v = veredictoDe(page, MENSAJE.titulo);
   await expect(v).toBeVisible({ timeout: 30_000 });
@@ -217,7 +216,7 @@ test('cada botón principal dice lo que hace, en el veredicto y en las filas', a
   // El «Hecho» genérico ya no está: aprobar esta le manda un mensaje a Bea.
   await expect(v.getByRole('button', { name: 'Hecho', exact: true })).toHaveCount(0);
 
-  await abrirDetalle(page);
+  await verLista(page);
   await expect(fila(page, 'rec-cobro').getByRole('button', { name: 'Cobrar ahora' })).toBeVisible();
   await expect(fila(page, 'rec-email').getByRole('button', { name: 'Enviar email' })).toBeVisible();
   await expect(fila(page, 'rec-marcar').getByRole('button', { name: 'Hecho', exact: true })).toBeVisible();
@@ -235,8 +234,8 @@ test('cada botón principal dice lo que hace, en el veredicto y en las filas', a
 
 test('una oferta a quien no ha aceptado recibirlas: «Hecho», sin «Ya la he contactado», y la tarjeta dice por qué', async ({ page }) => {
   await centro(page, MENSAJE, [MARCAR, SIN_CANAL, SIN_PERMISO]);
-  await ir(page, 'centro-de-control');
-  await abrirDetalle(page);
+  await ir(page, 'rendimiento?tab=oportunidades');
+  await verLista(page);
 
   const f = fila(page, 'rec-sin-permiso');
   await expect(f.getByRole('button', { name: 'Hecho', exact: true })).toBeVisible();
@@ -251,8 +250,8 @@ test('una oferta a quien no ha aceptado recibirlas: «Hecho», sin «Ya la he co
 
 test('una oferta a quien no ha aceptado recibirlas: su WhatsApp manual se abre SIN la oferta escrita', async ({ page }) => {
   await centro(page, MENSAJE, [MARCAR, SIN_PERMISO_CON_TEL, CON_PERMISO_CON_TEL]);
-  await ir(page, 'centro-de-control');
-  await abrirDetalle(page);
+  await ir(page, 'rendimiento?tab=oportunidades');
+  await verLista(page);
   const sinPermiso = fila(page, 'rec-sin-permiso-tel').locator('a[href^="https://wa.me/"]');
   await expect(sinPermiso).toHaveAttribute('href', 'https://wa.me/34600111222');
   // Con permiso, como siempre: el mensaje va escrito.
@@ -263,7 +262,7 @@ test('«Ya la he contactado» la marca por /gestionada y NUNCA pasa por /aprobar
   await centro(page, MENSAJE);
   const aprobaciones = await contar(page, 'aprobar');
   const gestionadas = await contar(page, 'gestionada', (r) => json(r, { estado: 'EJECUTADA' }));
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   const v = veredictoDe(page, MENSAJE.titulo);
   await v.getByRole('button', { name: 'Ya la he contactado' }).click();
@@ -272,7 +271,7 @@ test('«Ya la he contactado» la marca por /gestionada y NUNCA pasa por /aprobar
   await expect(page.getByRole('button', { name: 'Enviarle el mensaje' })).toHaveCount(0);
 
   // Igual desde una fila.
-  await abrirDetalle(page);
+  await verLista(page);
   await fila(page, 'rec-email').getByRole('button', { name: 'Ya la he contactado' }).click();
   await expect.poll(() => gestionadas.rutas.length).toBe(2);
   await expect(fila(page, 'rec-email')).toHaveCount(0);
@@ -285,7 +284,7 @@ test('«Ya la he contactado» con un no del servidor: la tarjeta sigue y se dice
   const NO = 'Ya no estaba pendiente: se ha resuelto por otra vía. Recarga la página para ver cómo ha quedado.';
   await centro(page, MENSAJE);
   const gestionadas = await contar(page, 'gestionada', (r) => json(r, { error: NO }, 409));
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   const v = veredictoDe(page, MENSAJE.titulo);
   await v.getByRole('button', { name: 'Ya la he contactado' }).click();
@@ -300,7 +299,7 @@ test.describe('cobrar no es optimista', () => {
     let soltar!: () => void;
     const retenida = new Promise<void>((r) => { soltar = r; });
     const aprobaciones = await contar(page, 'aprobar', async (r) => { await retenida; await json(r, { estado: 'APROBADA' }); });
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
 
     const v = veredictoDe(page, COBRO.titulo);
     await v.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -327,7 +326,7 @@ test.describe('cobrar no es optimista', () => {
   test('en el veredicto, con un 500: la tarjeta sigue, sale el error del servidor y nada queda marcado', async ({ page }) => {
     await centro(page, COBRO);
     const aprobaciones = await contar(page, 'aprobar', (r) => json(r, { error: ERROR_SERVIDOR }, 500));
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
 
     const v = veredictoDe(page, COBRO.titulo);
     await v.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -340,7 +339,7 @@ test.describe('cobrar no es optimista', () => {
   test('en el veredicto, con la red caída: la tarjeta sigue y se dice que no hubo conexión', async ({ page }) => {
     await centro(page, COBRO);
     const aprobaciones = await contar(page, 'aprobar', (r) => r.abort('internetdisconnected'));
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
 
     const v = veredictoDe(page, COBRO.titulo);
     await v.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -355,8 +354,8 @@ test.describe('cobrar no es optimista', () => {
     let soltar!: () => void;
     const retenida = new Promise<void>((r) => { soltar = r; });
     const aprobaciones = await contar(page, 'aprobar', async (r) => { await retenida; await json(r, { estado: 'APROBADA' }); });
-    await ir(page, 'centro-de-control');
-    await abrirDetalle(page);
+    await ir(page, 'rendimiento?tab=oportunidades');
+    await verLista(page);
 
     const f = fila(page, 'rec-cobro');
     await f.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -376,8 +375,8 @@ test.describe('cobrar no es optimista', () => {
   test('en una fila, con un 500: la fila sigue con su botón y sale el error', async ({ page }) => {
     await centro(page, MENSAJE);
     const aprobaciones = await contar(page, 'aprobar', (r) => json(r, { error: ERROR_SERVIDOR }, 500));
-    await ir(page, 'centro-de-control');
-    await abrirDetalle(page);
+    await ir(page, 'rendimiento?tab=oportunidades');
+    await verLista(page);
 
     const f = fila(page, 'rec-cobro');
     await f.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -397,7 +396,7 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     await centro(page, COBRO);
     const aprobaciones = await contar(page, 'aprobar', (r) => json(r, { estado: 'APROBADA' }));
     const preguntas = await contarEstado(page, 'rec-cobro', [SIGUE_EN_MARCHA, COBRADO]);
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
 
     const v = veredictoDe(page, COBRO.titulo);
     await v.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -421,13 +420,13 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     expect(preguntas.length).toBe(2);
   });
 
-  test('en una fila, si la tarjeta de la socia se rechaza, lo dice con el motivo — y nada de «cobrado»', async ({ page }) => {
+  test('en una fila, si la tarjeta del cliente se rechaza, lo dice con el motivo — y nada de «cobrado»', async ({ page }) => {
     await page.clock.install();
     await centro(page, MENSAJE);
     const aprobaciones = await contar(page, 'aprobar', (r) => json(r, { estado: 'APROBADA' }));
     const preguntas = await contarEstado(page, 'rec-cobro', [RECHAZADO]);
-    await ir(page, 'centro-de-control');
-    await abrirDetalle(page);
+    await ir(page, 'rendimiento?tab=oportunidades');
+    await verLista(page);
 
     const f = fila(page, 'rec-cobro');
     await f.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -435,7 +434,7 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     expect(aprobaciones.rutas.length).toBeGreaterThan(0);
 
     await adelantarHasta(page, () => preguntas.length >= 1);
-    const rechazo = f.getByRole('status').filter({ hasText: 'No se ha podido cobrar. La socia no tiene método de pago guardado.' });
+    const rechazo = f.getByRole('status').filter({ hasText: 'No se ha podido cobrar. El cliente no tiene método de pago guardado.' });
     await expect(rechazo).toBeVisible();
     await expect(rechazo).toHaveAttribute('data-tono', 'fallo');
     // Ni «Lo ves en Cobros»: un rechazo no deja nada allí.
@@ -449,8 +448,8 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     await centro(page, MENSAJE);
     const aprobaciones = await contar(page, 'aprobar', (r) => json(r, { estado: 'APROBADA' }));
     const preguntas = await contarEstado(page, 'rec-cobro', [SIN_PERSISTIR]);
-    await ir(page, 'centro-de-control');
-    await abrirDetalle(page);
+    await ir(page, 'rendimiento?tab=oportunidades');
+    await verLista(page);
 
     const f = fila(page, 'rec-cobro');
     await f.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -473,7 +472,7 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     await centro(page, COBRO);
     const aprobaciones = await contar(page, 'aprobar', (r) => json(r, { estado: 'APROBADA' }));
     const preguntas = await contarEstado(page, 'rec-cobro', [SIN_CONFIRMAR]);
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
 
     const v = veredictoDe(page, COBRO.titulo);
     await v.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -494,7 +493,7 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     await centro(page, { ...COBRO, estado: 'APROBADA' }, [EMAIL, MENSAJE, MARCAR]);
     const aprobaciones = await contar(page, 'aprobar');
     const preguntas = await contarEstado(page, 'rec-cobro', [COBRADO]);
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
 
     const v = veredictoDe(page, COBRO.titulo);
     await expect(v.getByRole('status').filter({ hasText: EN_MARCHA })).toBeVisible({ timeout: 30_000 });
@@ -510,7 +509,7 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     await centro(page, COBRO);
     await contar(page, 'aprobar', (r) => json(r, { estado: 'APROBADA' }));
     const preguntas = await contarEstado(page, 'rec-cobro', [SIGUE_EN_MARCHA]);
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
 
     const v = veredictoDe(page, COBRO.titulo);
     await v.getByRole('button', { name: 'Cobrar ahora' }).click();
@@ -527,5 +526,100 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     await page.clock.fastForward('00:30');
     await page.waitForTimeout(500);
     expect(preguntas.length).toBe(hechas);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El WhatsApp manual de un recordatorio de DEUDA redacta con lo que debe AL
+// PULSAR (GET /api/decisiones/<id>/deuda), no con lo que vino al cargar el panel.
+//
+// Datos ficticios: la recomendación dice 95 € (lo que debía al generarse) y
+// /deuda contesta lo que debe en el momento del clic. `wa.me` se intercepta en
+// el contexto —la pestaña nueva también pasa por ahí—: se apunta a dónde iba y
+// se contesta con una página vacía. Nunca sale nada a WhatsApp.
+// ─────────────────────────────────────────────────────────────────────────────
+
+test.describe('WhatsApp de una deuda: se comprueba al pulsar', () => {
+  // Laura (soc-2, teléfono 600333444 en el panel sembrado) debía 95 € al generarse.
+  const DEUDA = rec({
+    id: 'rec-deuda', especialista: 'INGRESOS', tipo: 'COBRAR_PENDIENTE', efecto: 'ENVIAR_MENSAJE',
+    titulo: 'Laura tiene 95€ pendientes de pago',
+    accion: { tipo: 'CONTACTO_MANUAL', canal: 'WHATSAPP', textoSugerido: '' }, socioId: 'soc-2',
+    datosUsados: { nombre: 'Laura', nRecibos: 1, total: 95, diasMaxVencido: 20 },
+  });
+  const CHAT_SIN_TEXTO = 'https://wa.me/34600333444';
+
+  /** Monta el panel con la deuda y contesta /deuda con `responder`; devuelve las preguntas y los destinos de wa.me. */
+  async function conDeuda(page: Page, responder: (r: Route) => Promise<void> | void) {
+    await centro(page, MENSAJE, [MARCAR, DEUDA]);
+    const preguntas: string[] = [];
+    await page.route((u) => u.pathname === '/api/decisiones/rec-deuda/deuda', async (r) => {
+      preguntas.push(r.request().method());
+      await responder(r);
+    });
+    const destinos: string[] = [];
+    await page.context().route(/^https:\/\/wa\.me\//, (r) => {
+      destinos.push(r.request().url());
+      return r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>wa.me interceptado</title>' });
+    });
+    await ir(page, 'rendimiento?tab=oportunidades');
+    await verLista(page);
+    const boton = fila(page, 'rec-deuda').locator('a[href^="https://wa.me/"]');
+    // El enlace de partida no lleva texto: ni con clic central ni «abrir en pestaña nueva» sale una cifra vieja.
+    await expect(boton).toHaveAttribute('href', CHAT_SIN_TEXTO);
+    return { preguntas, destinos, boton };
+  }
+
+  /** Pulsa «WhatsApp» y espera a que la pestaña nueva llegue a wa.me. */
+  async function pulsar(page: Page, boton: ReturnType<Page['locator']>, destinos: string[]) {
+    const [pestana] = await Promise.all([page.waitForEvent('popup'), boton.click()]);
+    await expect.poll(() => destinos.length, { timeout: 15_000 }).toBe(1);
+    await expect(pestana).toHaveURL(/^https:\/\/wa\.me\//);
+    return { pestana, destino: new URL(destinos[0]) };
+  }
+
+  test('sigue debiendo: la pestaña va al chat con el importe comprobado al pulsar', async ({ page }) => {
+    const { preguntas, destinos, boton } = await conDeuda(page, (r) => json(r, { deudaVigente: 95 }));
+    expect(preguntas).toEqual([]);
+    const { destino } = await pulsar(page, boton, destinos);
+    expect(preguntas).toEqual(['GET']);
+    expect(destino.pathname).toBe('/34600333444');
+    expect(destino.searchParams.get('text')).toContain('pago pendiente de 95€');
+  });
+
+  test('pagó una parte desde que cargó el panel: lo que queda, nunca los 95 €', async ({ page }) => {
+    const { preguntas, destinos, boton } = await conDeuda(page, (r) => json(r, { deudaVigente: 49.5 }));
+    const { destino } = await pulsar(page, boton, destinos);
+    expect(preguntas).toEqual(['GET']);
+    const texto = destino.searchParams.get('text') ?? '';
+    expect(texto).toContain('pago pendiente de 49.5€');
+    expect(texto).not.toContain('95€');
+  });
+
+  test('pagó desde que cargó el panel: la pestaña va al chat SIN texto', async ({ page }) => {
+    const { preguntas, destinos, boton } = await conDeuda(page, (r) => json(r, { deudaVigente: 0 }));
+    const { pestana } = await pulsar(page, boton, destinos);
+    expect(preguntas).toEqual(['GET']);
+    expect(destinos).toEqual([CHAT_SIN_TEXTO]);
+    await expect(pestana).toHaveURL(CHAT_SIN_TEXTO);
+  });
+
+  test('no se puede comprobar (500): la pestaña va al chat SIN texto', async ({ page }) => {
+    const { preguntas, destinos, boton } = await conDeuda(page, (r) => json(r, { error: 'No se ha podido leer.' }, 500));
+    await pulsar(page, boton, destinos);
+    expect(preguntas).toEqual(['GET']);
+    expect(destinos).toEqual([CHAT_SIN_TEXTO]);
+  });
+
+  test('el navegador bloquea la pestaña: queda el enlace del botón, sin importe', async ({ page }) => {
+    // Un bloqueador de ventanas: `window.open` devuelve null.
+    await page.addInitScript(() => { window.open = () => null; });
+    const { preguntas, destinos, boton } = await conDeuda(page, (r) => json(r, { deudaVigente: 95 }));
+    // El clic no se intercepta: sigue el enlace del propio botón, que va sin texto.
+    const { pestana } = await pulsar(page, boton, destinos);
+    expect(destinos).toEqual([CHAT_SIN_TEXTO]);
+    await expect(pestana).toHaveURL(CHAT_SIN_TEXTO);
+    expect(preguntas).toEqual([]);
+    await expect(boton).toHaveAttribute('href', CHAT_SIN_TEXTO);
   });
 });

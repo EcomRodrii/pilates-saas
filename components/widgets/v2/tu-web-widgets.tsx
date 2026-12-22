@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowUpRight, EyeOff, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
@@ -62,14 +63,19 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
   const s = useConstructorWidgets({ slug, showToast, textos: 'v2' });
   const barra = usePublicarEnMiWeb(s);
   const [vista, setVista] = useState<Vista>('widgets');
-  // «Cómo le va a tu página» de «Mi web» guiada llega con `&vista=resultados`: se entra ya ahí. Se lee
-  // una vez al montar y sin `useSearchParams` (que, sin un <Suspense> encima, cambia cómo se monta la
-  // pantalla en el build de producción). Cambiar de píldora no toca la URL.
+  const router = useRouter();
+  // «Cómo le va a tu página» de «Mi web» guiada llega con `&vista=resultados`: se entra ya ahí. Se lee una
+  // vez al montar y sin `useSearchParams` (que, sin un <Suspense> encima, cambia cómo se monta la pantalla
+  // en el build de producción). Cambiar de píldora no toca la URL.
+  // Campañas y Autopilot vivían aquí con `&vista=…`; ahora son de Rendimiento, y esos enlaces llevan allí.
   useEffect(() => {
-    if (!s.veResultados || new URLSearchParams(window.location.search).get('vista') !== 'resultados') return;
+    if (!s.veResultados) return;
+    const pedida = new URLSearchParams(window.location.search).get('vista');
+    if (pedida === 'campanas' || pedida === 'autopilot') { router.replace(`/rendimiento?tab=${pedida}`); return; }
+    if (pedida !== 'resultados') return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- La URL solo se lee en el navegador, tras montar: en render daría otra cosa que el servidor.
     setVista('crecimiento');
-  }, [s.veResultados]);
+  }, [s.veResultados, router]);
   const [enfoque, setEnfoque] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>({ tipo: 'portada' });
   const [verDominios, setVerDominios] = useState(false);
@@ -133,7 +139,10 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
             {modo.tipo === 'portada' ? (
               <>
                 <Pildoras
-                  opciones={[{ valor: 'widgets' as Vista, label: 'Tus widgets' }, { valor: 'crecimiento' as Vista, label: 'Cómo le va a tu página' }]}
+                  opciones={[
+                    { valor: 'widgets' as Vista, label: 'Tus widgets' },
+                    { valor: 'crecimiento' as Vista, label: 'Cómo le va a tu página' },
+                  ]}
                   etiqueta="Qué ver"
                   valor={vista}
                   onCambio={v => { setVista(v); setEnfoque(null); }}
@@ -150,7 +159,15 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
                     onVerResultados={verResultados}
                   />
                 ) : (
-                  <TabCrecimientoWeb showToast={showToast} enfoque={enfoque} />
+                  <>
+                    <TabCrecimientoWeb showToast={showToast} enfoque={enfoque} />
+                    {s.veResultados && (
+                      <p className="text-[13px] text-muted-foreground">
+                        Las campañas, con su enlace y su QR, están ahora en{' '}
+                        <Link href="/rendimiento?tab=campanas" className={cn('font-medium text-foreground underline underline-offset-2 hover:no-underline', FOCO)}>Rendimiento</Link>.
+                      </p>
+                    )}
+                  </>
                 )}
               </>
             ) : (

@@ -28,7 +28,7 @@ const FILA = {
   owner_auth_user_id: 'auth-e2e-duena', email: 'cloe@example.com', moneda: 'EUR',
   plan: 'ESTUDIO', subscription_status: 'active', nif: 'B12345674', iva_por_defecto: 21,
   zoom_email: 'estudio@example.com', google_calendar_email: null, klaviyo_account_name: null,
-  visible_en_network: false, creditos_nombre: null, creditos_caducan_meses: null, racha_clases_semana: null,
+  visible_en_network: false, visible_en_app: false, creditos_nombre: null, creditos_caducan_meses: null, racha_clases_semana: null,
 };
 
 const integracion = (tipo: string, extra: Record<string, unknown>) => ({
@@ -152,7 +152,7 @@ for (const vista of VISTAS) {
       await expect(page.locator('li:has(> #direccion-y-enlaces) [data-resumen]')).toHaveText(/\/portal\/pilates-centro$/, { timeout: 30_000 });
       await expect(page.getByRole('button', { name: 'Copiar el enlace de tu app' })).toBeVisible();
       await expect(valor(page, 'pagina-publica')).toHaveText('Visible para todo el mundo');
-      await expect(page.getByRole('switch', { name: 'Aparecer en Tentare Network' })).toHaveAttribute('aria-checked', 'false');
+      await expect(page.getByRole('switch', { name: 'Salir en el buscador de la app' })).toHaveAttribute('aria-checked', 'false');
       await expect(page.locator('#fila-herramienta-contenido-de-tu-app')).toBeVisible();
       await expect(page.locator('#fila-herramienta-widgets')).toBeVisible();
       expect(await desborde(page), 'Mi app y mi web se sale de lado').toBeLessThanOrEqual(0);
@@ -190,9 +190,9 @@ for (const vista of VISTAS) {
 test.describe('Guardar de verdad', () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
-  test('Network se guarda al tocarlo y, si el servidor dice que no, vuelve atrás con solo su columna', async ({ page }) => {
+  test('Network se guarda al tocarlo y, si el servidor dice que no, vuelve atrás con solo sus columnas', async ({ page }) => {
     const { patches } = await abrir(page, 'configuracion?tab=web', { fallo: 500 });
-    const interruptor = page.getByRole('switch', { name: 'Aparecer en Tentare Network' });
+    const interruptor = page.getByRole('switch', { name: 'Salir en el buscador de la app' });
     await expect(interruptor).toHaveAttribute('aria-checked', 'false', { timeout: 30_000 });
     await expect(interruptor).toBeEnabled();
 
@@ -200,7 +200,7 @@ test.describe('Guardar de verdad', () => {
     await expect(page.locator('#network').getByRole('alert')).toHaveText(/^No se ha guardado: .+\.$/, { timeout: 10_000 });
     // «No mintió» también sería verdad si nunca se hubiera intentado.
     expect(patches.length, 'intentos de escribir').toBeGreaterThan(0);
-    expect(patches[0]).toEqual({ visible_en_network: true });
+    expect(patches[0]).toEqual({ visible_en_app: true, visible_en_network: true });
     await expect(interruptor).toHaveAttribute('aria-checked', 'false');
   });
 

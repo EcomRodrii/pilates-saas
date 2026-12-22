@@ -53,25 +53,26 @@ async function montar(page: Page, ruta: string) {
 }
 
 test.describe('Carteles que llevan a donde dicen', () => {
-  test('Citas manda a Equipo, que es donde están las instructoras', async ({ page }) => {
+  test('Citas manda a Equipo, que es donde están los instructores', async ({ page }) => {
     await montar(page, '/configuracion?tab=horario-citas');
 
-    await expect(page.getByText(/No hay instructoras activas/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/No hay instructores activos/)).toBeVisible({ timeout: 30_000 });
 
     // Ya no manda a Configuración → Estudio, donde no hay ninguna.
-    await expect(page.getByText(/Añade instructoras en Configuración/)).toHaveCount(0);
+    await expect(page.getByText(/Añade instructores en Configuración/)).toHaveCount(0);
 
     // Y el enlace del CARTEL lleva de verdad a /equipo. Se busca dentro del
     // propio aviso: "Equipo" también existe en el menú lateral.
-    const aviso = page.locator('div').filter({ hasText: /^No hay instructoras activas/ }).last();
+    const aviso = page.locator('div').filter({ hasText: /^No hay instructores activos/ }).last();
     const enlace = aviso.getByRole('link', { name: 'Equipo' });
     await expect(enlace).toHaveAttribute('href', '/equipo');
   });
 
-  test('Mi perfil ya deja a la propietaria poner su nombre, no solo un cartel honesto', async ({ page }) => {
+  test('Mi perfil ya deja al propietario poner su nombre, no solo un cartel honesto', async ({ page }) => {
     await montar(page, '/configuracion?tab=perfil');
 
-    await expect(page.getByText('Nombre', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Gestionar' }).click({ timeout: 30_000 });
+    await expect(page.getByText('Nombre', { exact: true })).toBeVisible();
     await expect(page.getByText('Apellidos', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible();
 
@@ -79,7 +80,7 @@ test.describe('Carteles que llevan a donde dicen', () => {
     // todavía en blanco (`next dev` compila la ruta bajo demanda) un
     // toHaveCount(0) pasa al instante aunque el cartel siguiera ahí.
     // La promesa falsa nunca vuelve…
-    await expect(page.getByText(/Tu nombre y datos de contacto de propietaria se gestionan/)).toHaveCount(0);
+    await expect(page.getByText(/Tu nombre y datos de contacto de propietario se gestionan/)).toHaveCount(0);
     // …y el cartel "aún no se puede" (Fase 1 del perfil de la propietaria) ya
     // quedó obsoleto: ahora hay un formulario real.
     await expect(page.getByText(/Todavía no puedes poner tu nombre aquí/)).toHaveCount(0);

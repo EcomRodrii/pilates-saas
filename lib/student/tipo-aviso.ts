@@ -43,6 +43,7 @@ const POR_EVENTO: Record<string, TipoAviso> = {
   // Buenas noticias de verdad.
   'reserva.plaza_liberada': 'plaza-liberada',
   'reserva.oferta_lista_espera': 'plaza-liberada',
+  'cuota.espera_plaza': 'plaza-liberada',
   'reserva.confirmada': 'plaza-liberada',
   'recuperacion.otorgada': 'plaza-liberada',
 
@@ -88,6 +89,9 @@ const POR_EVENTO: Record<string, TipoAviso> = {
   // puede resolver ella misma (ampliarla), no una avería — no es 'bono'
   // porque no es su bono el que caduca, es su sitio fijo.
   'clase_fija.termina_pronto': 'estudio',
+  'amiga.solicitud': 'estudio',
+  'amiga.avisa_clase': 'estudio',
+  'amiga.responde': 'estudio',
 };
 
 /** Los eventos nombrados aquí. Lo usa el guardia de `tipo-aviso.test.ts`. */

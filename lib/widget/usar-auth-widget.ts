@@ -197,7 +197,7 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
   // socia todavía — mismos tres campos que crearAltaWalkIn en
   // app/reservar/[slug]/page.tsx, mismo endpoint (/api/public/socio, ya
   // CORS-aware desde PR #1090). No pasa por gotrue: no lleva captcha.
-  const registrar = useCallback(async (studioId: string, nombre: string, telefono: string, aceptacion: AceptacionWidget, marketing = false) => {
+  const registrar = useCallback(async (studioId: string, nombre: string, telefono: string, aceptacion: AceptacionWidget, marketing = false, mayorDeEdad = false) => {
     return postPublicoWidget(`${baseUrl}/api/public/socio`, {
       accion: 'registrar',
       studioId,
@@ -209,6 +209,8 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
       origenLead: null,
       // Casilla de novedades, aparte y desmarcada: solo viaja el «sí».
       ...(marketing ? { marketing: true } : {}),
+      // Estudio sin menores: solo viaja el «sí» a «tengo 18 años o más» (no se guarda).
+      ...(mayorDeEdad ? { mayorDeEdad: true } : {}),
     }, { studioId });
   }, [baseUrl]);
 

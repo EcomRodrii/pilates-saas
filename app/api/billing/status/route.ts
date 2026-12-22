@@ -149,7 +149,7 @@ export async function GET(req: NextRequest) {
     // Ya cerrado en la base: cerrado, digan lo que digan las cifras.
     if (subscriptionStatus === ESTADO_GRATIS_CERRADO && estado.fase !== 'CERRADO') estado = { ...estado, fase: 'CERRADO', diasRestantes: 0 };
     // Acabado el margen: se escribe 'gratis_cerrado' para que TODO el servidor
-    // (IA, Centro de Control, API pública…) lo vea, no solo esta pantalla.
+    // (IA, Rendimiento, API pública…) lo vea, no solo esta pantalla.
     if (estado.fase === 'CERRADO' && subscriptionStatus === ESTADO_GRATIS && (await cerrarPlanGratis(admin, sesion.studioId))) {
       subscriptionStatus = ESTADO_GRATIS_CERRADO;
     }

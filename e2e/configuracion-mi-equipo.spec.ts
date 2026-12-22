@@ -60,8 +60,8 @@ async function abrir(page: Page, ruta: string, opts: {
 
 // El id va en el enlace de la fila, o en la fila si lleva su acción (la app).
 const valor = (page: Page, id: string) => page.locator(`[id="${id}"] [data-resumen]`);
-const crearClases = (page: Page) => page.getByRole('switch', { name: 'Las instructoras crean sus clases' });
-const copiar = (page: Page) => page.getByRole('button', { name: 'Copiar el enlace de la app de tus instructoras' });
+const crearClases = (page: Page) => page.getByRole('switch', { name: 'Los profesionales crean sus clases' });
+const copiar = (page: Page) => page.getByRole('button', { name: 'Copiar el enlace de la app de tus instructores' });
 const barra = (page: Page) => page.getByRole('region', { name: 'Cambios sin guardar' });
 const desborde = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
@@ -84,17 +84,17 @@ for (const vista of VISTAS) {
       await expect(valor(page, 'fila-sustituciones')).toHaveText('Asistido: tú apruebas con un toque');
       await expect(page.locator('#fila-sustituciones')).toHaveAttribute('href', '/sustituciones');
       await expect(valor(page, 'fila-a-avisar-alumnas')).toHaveText('Les avisa por email y en su app');
-      await expect(page.locator('#fila-a-avisar-alumnas')).toHaveAttribute('href', '/configuracion?tab=reservas#ajuste-avisar-alumnas');
+      await expect(page.locator('#fila-a-avisar-alumnas')).toHaveAttribute('href', '/configuracion?tab=comunicacion#ajuste-avisar-alumnas');
 
       expect(lecturasTarifas.length, 'se piden las tarifas').toBeGreaterThan(0);
-      await expect(valor(page, 'fila-liquidaciones')).toHaveText('1 de 1 instructora con tarifa por hora');
+      await expect(valor(page, 'fila-liquidaciones')).toHaveText('1 de 1 instructor con tarifa por hora');
       await expect(page.locator('#fila-liquidaciones')).toHaveAttribute('href', '/equipo/liquidaciones');
-      await expect(valor(page, 'fila-equipo')).toHaveText('1 instructora · 1 en recepción');
+      await expect(valor(page, 'fila-equipo')).toHaveText('1 instructor · 1 en recepción');
       await expect(page.locator('#fila-equipo')).toHaveAttribute('href', '/equipo');
 
       const roles = page.locator('[data-fila-informativa]');
       await expect(roles).toHaveCount(4);
-      await expect(roles.nth(0)).toContainText('Propietaria');
+      await expect(roles.nth(0)).toContainText('Propietario');
       await expect(roles.nth(1)).toContainText('Responsable de sede');
       await expect(roles.nth(1)).toContainText('en Configuración su horario, sus salas y sus clases');
       await expect(roles.nth(2)).toContainText('Recepción');
@@ -117,7 +117,7 @@ test.describe('Crear clases se guarda al tocarlo', () => {
     await expect(crearClases(page)).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
 
     await crearClases(page).click();
-    await expect(page.getByText('Tus instructoras ya no crean clases')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Tus instructores ya no crean clases')).toBeVisible({ timeout: 15_000 });
     expect(patches).toEqual([{ instructoras_crean_clases: false }]);
     await expect(crearClases(page)).toHaveAttribute('aria-checked', 'false');
     await expect(barra(page)).toHaveCount(0);
@@ -134,7 +134,7 @@ test.describe('Crear clases se guarda al tocarlo', () => {
       expect(patches.every(p => Object.keys(p).join() === 'instructoras_crean_clases'), 'solo su columna').toBe(true);
       await expect(page.locator('#ajuste-instructoras-crean-clases [role="alert"]')).toContainText('No se ha guardado', { timeout: 15_000 });
       await expect(crearClases(page)).toHaveAttribute('aria-checked', 'true');
-      await expect(page.getByText('Tus instructoras ya no crean clases')).toHaveCount(0);
+      await expect(page.getByText('Tus instructores ya no crean clases')).toHaveCount(0);
     });
   }
 });
@@ -144,12 +144,12 @@ test.describe('Lo que se lee de otras pantallas', () => {
 
   test('si las tarifas no se pueden leer, la fila no dice «ninguna»: dice qué hay allí', async ({ page }) => {
     const { lecturasTarifas } = await abrir(page, 'configuracion?tab=equipo', { falloTarifas: true });
-    await expect(valor(page, 'fila-equipo')).toHaveText('1 instructora · 1 en recepción', { timeout: 30_000 });
+    await expect(valor(page, 'fila-equipo')).toHaveText('1 instructor · 1 en recepción', { timeout: 30_000 });
     await expect.poll(() => lecturasTarifas.length, { timeout: 15_000 }).toBeGreaterThan(0);
     // La respuesta ya ha llegado y no ha cambiado nada.
     await page.waitForTimeout(500);
     await expect(valor(page, 'fila-liquidaciones')).toHaveAttribute('data-resumen', 'descripcion');
-    await expect(valor(page, 'fila-liquidaciones')).toHaveText('Lo que cobra cada instructora y lo que le debes cada mes');
+    await expect(valor(page, 'fila-liquidaciones')).toHaveText('Lo que cobra cada profesional y lo que le debes cada mes');
   });
 
   // Founding Studio incluye el modo autónomo desde el 15-oct-2026 (todo menos varias

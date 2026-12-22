@@ -38,6 +38,21 @@ async function comoApp(page: Page, bundleId: string) {
   }, bundleId);
 }
 
+/**
+ * Sin ficha en el estudio se entra a mirar (la ficha se crea al reservar): el Inicio se pinta, y el alta
+ * la pide la primera pantalla que sí la necesita.
+ */
+async function entraAMirarYElAltaSePide(page: Page, slug: string) {
+  // El servidor dice que en este estudio no hay ficha (y que tampoco es instructora): es lo que hace pedir el alta.
+  await page.route('**/api/public/session**', (r) => r.fulfill(json({ error: 'x' }, 404)));
+  await page.route('**/api/portal/instructora/sesion', (r) => r.fulfill(json({}, 404)));
+  await expect(page).toHaveURL(new RegExp(`/portal/${slug}$`), { timeout: 60_000 });
+  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Algo se ha roto')).toHaveCount(0);
+  await page.goto(`/portal/${slug}/perfil`);
+  await expect(page).toHaveURL(new RegExp(`/portal/${slug}/acceso/registro`), { timeout: 60_000 });
+}
+
 async function conSesion(page: Page) {
   await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill(json(USUARIO)));
   await page.addInitScript(([token, usuario]) => {
@@ -93,10 +108,10 @@ test('con sesión, el cliente del estudio entra directa en él, sin lista', asyn
   await expect(page).toHaveURL(/\/portal\/luz-pilates(\/|$|\?)/, { timeout: 60_000 });
   // Preguntó de verdad por sus estudios, y la lista nunca se enseñó.
   expect(misEstudios).toBeGreaterThan(0);
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toHaveCount(0);
 });
 
-test('con sesión pero sin ser cliente de ese estudio: a darse de alta en él', async ({ page }) => {
+test('con sesión pero sin ser cliente de ese estudio: entra a mirar en él y el alta es en él', async ({ page }) => {
   await comoApp(page, 'app.tentare.luz');
   await conSesion(page);
   await appDeEstudio(page, () => ({ status: 200, body: APP_LUZ }));
@@ -107,7 +122,7 @@ test('con sesión pero sin ser cliente de ese estudio: a darse de alta en él', 
   });
 
   await page.goto('/app');
-  await expect(page).toHaveURL(/\/portal\/luz-pilates\/acceso\/registro/, { timeout: 60_000 });
+  await entraAMirarYElAltaSePide(page, 'luz-pilates');
   expect(misEstudios).toBeGreaterThan(0);
 });
 
@@ -120,7 +135,8 @@ test('un bundle de estudio SIN fila activa dice «no disponible» y NUNCA cae a 
   expect(n.pedidas).toBeGreaterThan(0);
   // Ni el buscador de estudios ni el logo de Tentare: la app lleva el nombre de un estudio.
   await expect(page.getByRole('button', { name: 'Buscar mi estudio' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toHaveCount(0);
+  await expect(page.getByTestId('bienvenida')).toHaveCount(0);
   await expect(page.locator('svg.t-logo')).toHaveCount(0);
   // Volver a comprobarlo pregunta otra vez de verdad.
   const antes = n.pedidas;
@@ -135,7 +151,8 @@ test('si no se puede comprobar la app del estudio, lo dice y NO cae al selector 
   await page.goto('/app');
   await expect(page.getByRole('alert').filter({ hasText: 'No hemos podido abrir la app' })).toBeVisible({ timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(0);
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toHaveCount(0);
+  await expect(page.getByTestId('bienvenida')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
   // Sin saber de qué app es, no se ofrece cambiar de cuenta: llevaría a la entrada genérica.
   await expect(page.getByRole('button', { name: 'Entrar con otra cuenta' })).toHaveCount(0);
@@ -146,10 +163,12 @@ test('la app «Tentare» y la web no preguntan por ningún estudio', async ({ pa
   const n = await appDeEstudio(page, () => ({ status: 200, body: APP_LUZ }));
 
   await page.goto('/app');
-  await page.getByRole('button', { name: 'Iniciar sesión' }).click({ timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Buscar mi estudio' })).toBeVisible();
-  await expect(page.locator('svg.t-logo')).toBeVisible();
+  // La entrada de «Tentare»: su marca, la puerta a otros estudios sin cuenta y el inicio de sesión.
+  await expect(page.getByTestId('bienvenida')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'tentare', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver estudios sin cuenta' })).toHaveAttribute('href', '/app/buscar');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   expect(n.pedidas).toBe(0);
 });
 
@@ -198,7 +217,7 @@ test('cadena: sin sede todavía, elige entre las de la cadena (nunca otros estud
   await expect(lista).not.toContainText('Otro');
   await expect(page.getByRole('button', { name: /Buscar mi estudio|Añadir otro estudio/ })).toHaveCount(0);
   await lista.locator('[data-sede="luz-sur"]').click();
-  await expect(page).toHaveURL(/\/portal\/luz-sur\/acceso\/registro/, { timeout: 60_000 });
+  await entraAMirarYElAltaSePide(page, 'luz-sur');
 });
 
 test('cadena: «Cambiar de sede» enseña la lista aunque solo sea de una', async ({ page }) => {

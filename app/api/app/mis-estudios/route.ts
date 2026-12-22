@@ -10,6 +10,8 @@ import {
   estudiosComoAlumna, estudiosDeLaCuenta, nombreDePila, type FilaEstudioCuenta,
 } from '@/lib/app-nativa/mis-estudios';
 import { proximasDe, type ReservaConSesion } from '@/lib/app-nativa/capa-global';
+import { novedadesDe } from '@/lib/descubrir/servidor';
+import { bandejaDeLaCuenta } from '@/lib/mensajeria/bandeja-global';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,10 +42,10 @@ export async function GET(req: NextRequest) {
 
   try {
     const [suyas, porEmail, equipo] = await Promise.all([
-      admin.from('socios').select('id, studio_id, nombre').eq('auth_user_id', userId).is('borrado_en', null),
+      admin.from('socios').select('id, studio_id, nombre').eq('auth_user_id', userId).is('borrado_en', null).order('studio_id'),
       admin.from('socios').select('studio_id, nombre')
-        .ilike('email', escaparLike(email.trim())).is('auth_user_id', null).is('borrado_en', null),
-      admin.from('instructores').select('studio_id, nombre').eq('auth_user_id', userId).neq('activo', false),
+        .ilike('email', escaparLike(email.trim())).is('auth_user_id', null).is('borrado_en', null).order('studio_id'),
+      admin.from('instructores').select('studio_id, nombre').eq('auth_user_id', userId).neq('activo', false).order('studio_id'),
     ]);
     if (suyas.error) throw suyas.error;
     if (porEmail.error) throw porEmail.error;
@@ -51,6 +53,7 @@ export async function GET(req: NextRequest) {
     const comoAlumna = estudiosComoAlumna(suyas.data ?? [], porEmail.data ?? []);
     const comoInstructora = new Set((equipo.data ?? []).map((f) => f.studio_id as string));
     const ids = [...new Set([...comoAlumna, ...comoInstructora])];
+    // Respaldo para una cuenta sin nombre propio (el cliente prefiere el de la cuenta). Orden fijo: que no cambie solo.
     const nombre = nombreDePila([...(suyas.data ?? []), ...(equipo.data ?? []), ...(porEmail.data ?? [])].map((f) => f.nombre as string | null));
     // `?capa=1` (el camino nuevo de la app) añade lo que administra y sus próximas clases: todo de su cuenta.
     const capaGlobal = req.nextUrl.searchParams.get('capa') === '1';
@@ -84,10 +87,30 @@ export async function GET(req: NextRequest) {
     }));
     // Solo las de las fichas que ya son suyas: una ficha unida por el email aún no enseña nada aquí.
     const proximas = await proximasClases(admin, (suyas.data ?? []).map((f) => f.id as string), new Map(studios.map((f) => [f.id, f.slug ?? ''])));
-    return NextResponse.json({ estudios, nombre, propias, proximas }, { headers: SIN_CACHE });
+    // De los estudios a los que va y de los que sigue. Seguir no le da nada al estudio.
+    const seguidos = await admin.from('estudios_seguidos').select('studio_id').eq('auth_user_id', userId).limit(200);
+    // Miembro de verdad: su ficha ya enlazada o su equipo (una ficha unida solo por el email aún no).
+    const miembroDe = [...new Set([...(suyas.data ?? []).map((f) => f.studio_id as string), ...comoInstructora])];
+    const novedades = await novedadesDe([...new Set([...ids, ...(seguidos.data ?? []).map((f) => f.studio_id as string)])], 20, miembroDe);
+    const completadas = await clasesCompletadas(admin, (suyas.data ?? []).map((f) => f.id as string));
+    // Solo para la Bandeja (`&mensajes=1`), y solo de las fichas que ya son suyas. Si falla, la
+    // Bandeja se queda en la lista de estudios sin previsualización.
+    const mensajes = req.nextUrl.searchParams.get('mensajes') === '1'
+      ? await bandejaDeLaCuenta(admin, userId, (suyas.data ?? []) as { id: string; studio_id: string }[], new Map(studios.map((f) => [f.id, f.slug])))
+        .catch((e) => { console.error('app/mis-estudios:GET:mensajes', e); return []; })
+      : undefined;
+    return NextResponse.json({ estudios, nombre, propias, proximas, novedades, completadas, mensajes }, { headers: SIN_CACHE });
   } catch (err) {
     return errorInterno('app/mis-estudios:GET', err, 'No se han podido cargar tus estudios.');
   }
+}
+
+/** Cuántas clases ha asistido: solo un número, y solo de las fichas que ya son suyas. */
+async function clasesCompletadas(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, socioIds: string[]) {
+  if (socioIds.length === 0) return 0;
+  const r = await admin.from('reservas').select('id', { count: 'exact', head: true }).in('socio_id', socioIds).eq('estado', 'ASISTIDA');
+  if (r.error) throw r.error;
+  return r.count ?? 0;
 }
 
 async function proximasClases(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, socioIds: string[], slugs: Map<string, string>) {

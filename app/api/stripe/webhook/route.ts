@@ -1,3 +1,4 @@
+import { eventoSandbox } from '@/lib/payments/sandbox';
 import { NextRequest, NextResponse, after } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -34,7 +35,10 @@ import { verificarFirmaStripe } from '@/lib/billing/verificar-firma-stripe';
 import { eventoDePack } from '@/lib/asistente/packs-stripe';
 import { esSesionDeRegalo } from '@/lib/regalo/sesion';
 import { activarRegaloDesdeSesion, anularRegaloPorPago } from '@/lib/regalo/stripe';
-import { secretoValido } from '@/lib/salud/secreto';
+import {
+  supabaseCronStripeConnectAutorizado,
+  vercelCronStripeConnectAutorizado,
+} from '@/lib/stripe/reproceso-autenticacion';
 import {
   MAX_REINTENTOS_AUTOMATICOS_WEBHOOK,
   reprocesarWebhooksConnect,
@@ -91,6 +95,49 @@ async function ejecutarReprocesoWebhooksConnect(stripe: Stripe, admin: AdminClie
     ),
   };
   return reprocesarWebhooksConnect(dependencias);
+}
+
+async function atenderReprocesoConnect(authorization: string | null, desdeVercelCron: boolean) {
+  const secret = desdeVercelCron ? process.env.CRON_SECRET : process.env.SUPABASE_CRON_SECRET;
+  if (!secret) {
+    const variable = desdeVercelCron ? 'CRON_SECRET' : 'SUPABASE_CRON_SECRET';
+    Sentry.captureMessage(`[stripe webhook] falta ${variable} para el reproceso`, {
+      level: 'error', tags: { area: 'cobros', tipo: 'reproceso-webhook-config' },
+    });
+    return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
+  }
+
+  const autorizado = desdeVercelCron
+    ? vercelCronStripeConnectAutorizado(authorization, secret)
+    : supabaseCronStripeConnectAutorizado(authorization, secret);
+  if (!autorizado) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  }
+
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key || key.startsWith('sk_test_XXXX')) {
+    return NextResponse.json({ error: 'Stripe no configurado' }, { status: 503 });
+  }
+  const admin = getSupabaseAdmin();
+  if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
+
+  try {
+    const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
+    const resumen = await ejecutarReprocesoWebhooksConnect(stripe, admin);
+    console.info('[stripe webhook] reproceso Connect', JSON.stringify(resumen));
+    if (resumen.fallidos > 0) {
+      Sentry.captureMessage('[stripe webhook] reproceso Connect terminó con eventos fallidos', {
+        level: 'error',
+        tags: { area: 'cobros', tipo: 'reproceso-webhook-fallido' },
+        extra: { ...resumen },
+        fingerprint: ['stripe-connect-reproceso-fallido'],
+      });
+    }
+    return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen });
+  } catch (error) {
+    Sentry.captureException(error, { tags: { area: 'cobros', tipo: 'reproceso-webhook-connect' } });
+    return NextResponse.json({ error: 'No se pudieron reprocesar los eventos' }, { status: 500 });
+  }
 }
 
 
@@ -270,6 +317,12 @@ async function liberarCupoMatriculaDelWebhook(
 }
 
 export async function POST(req: NextRequest) {
+  // Compatibilidad con el disparador interno anterior, autenticado con el
+  // secreto de Supabase. Vercel Cron usa GET y valida ambos secretos.
+  if (req.headers.get('x-tentare-tarea') === 'stripe-reproceso') {
+    return atenderReprocesoConnect(req.headers.get('authorization'), false);
+  }
+
   const key = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   // Los eventos de las cuentas conectadas (Stripe Connect) llegan a este mismo
@@ -282,26 +335,6 @@ export async function POST(req: NextRequest) {
   }
 
   const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
-
-  // El mismo endpoint actúa como trabajador interno de reproceso. Solo entra
-  // por esta rama con la cabecera de tarea y el secreto de cron; los eventos
-  // públicos de Stripe siguen exigiendo firma y recorriendo el mismo handler.
-  if (req.headers.get('x-tentare-tarea') === 'stripe-reproceso') {
-    const cronSecret = process.env.SUPABASE_CRON_SECRET;
-    if (!cronSecret) return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
-    if (!secretoValido(req.headers.get('authorization'), cronSecret)) {
-      return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-    }
-    const admin = getSupabaseAdmin();
-    if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
-    try {
-      const resumen = await ejecutarReprocesoWebhooksConnect(stripe, admin);
-      return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen });
-    } catch (error) {
-      Sentry.captureException(error, { tags: { area: 'cobros', tipo: 'reproceso-webhook-connect' } });
-      return NextResponse.json({ error: 'No se pudieron reprocesar los eventos' }, { status: 500 });
-    }
-  }
 
   const body = await req.text();
   const sig = req.headers.get('stripe-signature') ?? '';
@@ -325,7 +358,7 @@ export async function POST(req: NextRequest) {
     Sentry.captureMessage(
       sinSecreto
         ? '[stripe webhook] sin secreto de firma configurado — se rechazan todos los eventos de pago'
-        : '[stripe webhook connect] firma inválida — un pago de una socia puede quedarse sin registrar',
+        : '[stripe webhook connect] firma inválida — un pago de un cliente puede quedarse sin registrar',
       {
         level: 'error',
         tags: { area: 'cobros', tipo: sinSecreto ? 'secreto-no-configurado' : 'firma-no-verifica' },
@@ -341,6 +374,8 @@ export async function POST(req: NextRequest) {
       : NextResponse.json({ error: 'Webhook signature inválida' }, { status: 400 });
   }
   const event: Stripe.Event = firma.evento;
+  // Solo eventos de prueba firmados. Nunca entran en recibos, reservas o avisos.
+  if (eventoSandbox(event)) return NextResponse.json({ received: true });
 
   // ⚠️ Auditoría 2026-09-24 (PAY-7): este endpoint acepta DOS secretos (índice 0 =
   // plataforma, 1 = Connect) y hasta ahora no miraba cuál había verificado. Un
@@ -828,7 +863,14 @@ async function procesarEvento(
           // 'sin-socia' no se arregla reintentando (no hay email al que entregar):
           // se responde 200 para no encolar reintentos eternos, pero queda en
           // Sentry como cobro pendiente de resolver a mano.
-          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado') {
+          // Cuota duplicada: lo cobrado quedó en un recibo «REVISAR»; se sella en el cobro para que un reembolso
+          // o una disputa hechos en Stripe lo encuentren (mismo motivo que el sellado de abajo).
+          if (entrega.motivo === 'cuota-duplicada' && typeof session.payment_intent === 'string') {
+            await stripe.paymentIntents.update(session.payment_intent, { metadata: { reciboId: entrega.reciboId, origen: 'plan_web', studioId } },
+              event.account ? { stripeAccount: event.account } : undefined)
+              .catch(err => Sentry.captureMessage('[stripe webhook] cuota duplicada sin metadata en el PaymentIntent', { level: 'warning', extra: { sessionId: session.id, detalle: String(err) } }));
+          }
+          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
             return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
           }
           return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });
@@ -891,6 +933,7 @@ async function procesarEvento(
             via: 'checkout', referencia: { sessionId: session.id },
             // Lo que este pago entregó: así se sabe si la plaza la pagó él (P06).
             suscripcionEntregadaId: entrega.suscripcionId,
+            whatsappPagoId: session.metadata?.whatsappPagoId ?? null,
           });
         }
 
@@ -938,8 +981,8 @@ async function procesarEvento(
             // compra sin lo que viene detrás (reservar la plaza pagada, gastar el
             // código, el recibo) por un fallo al guardar el MÉTODO, lo único
             // secundario de la rama. Queda en Sentry y se sigue.
-            console.error('[stripe webhook] no se pudo guardar la tarjeta de la socia', socioDestino, res.motivo);
-            Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta de la socia', {
+            console.error('[stripe webhook] no se pudo guardar la tarjeta del cliente', socioDestino, res.motivo);
+            Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta del cliente', {
               level: 'error', tags: { area: 'cobros' }, extra: { socioId: socioDestino, studioId, sessionId: session.id, detalle: res.motivo },
             });
           }
@@ -1178,7 +1221,13 @@ async function procesarEvento(
         // 'sin-socia'/'plan-no-encontrado' no se arreglan reintentando: se
         // responde 200 para no encolar reintentos eternos, y queda en Sentry
         // como cobro pendiente de resolver a mano — mismo criterio que arriba.
-        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado') {
+        if (entrega.motivo === 'cuota-duplicada') {
+          // Igual que en Modo A: el recibo «REVISAR», sellado en el cobro para reembolsos y disputas.
+          await stripe.paymentIntents.update(pi.id, { metadata: { ...pi.metadata, reciboId: entrega.reciboId } },
+            event.account ? { stripeAccount: event.account } : undefined)
+            .catch(err => Sentry.captureMessage('[stripe webhook] checkout embebido: cuota duplicada sin reciboId', { level: 'warning', extra: { paymentIntentId: pi.id, detalle: String(err) } }));
+        }
+        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
           return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
         }
         return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });
@@ -1284,8 +1333,8 @@ async function procesarEvento(
           // compra sin lo que viene detrás (reservar la plaza pagada, gastar el
           // código, el recibo) por un fallo al guardar el MÉTODO, lo único
           // secundario de la rama. Queda en Sentry y se sigue.
-          console.error('[stripe webhook] no se pudo guardar la tarjeta de la socia (checkout embebido)', entrega.socioId, res.motivo);
-          Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta de la socia (checkout embebido)', {
+          console.error('[stripe webhook] no se pudo guardar la tarjeta del cliente (checkout embebido)', entrega.socioId, res.motivo);
+          Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta del cliente (checkout embebido)', {
             level: 'error', tags: { area: 'cobros' }, extra: { socioId: entrega.socioId, studioId, paymentIntentId: pi.id, detalle: res.motivo },
           });
         }
@@ -2218,4 +2267,9 @@ async function procesarEvento(
   // (`lib/inngest/conciliar-cobros.ts`), no Stripe.
   await marcarProcesado();
   return NextResponse.json({ received: true });
+}
+
+/** Vercel Cron solo invoca esta ruta GET en deployments de producción. */
+export async function GET(req: NextRequest) {
+  return atenderReprocesoConnect(req.headers.get('authorization'), true);
 }

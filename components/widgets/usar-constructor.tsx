@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { authHeader } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { LEGAL } from '@/lib/legal-info';
+import { LEGAL, origenPublico } from '@/lib/legal-info';
 import { widgetPorId, esDisponible, type MetodoIntegracion, type WidgetDisponible, WIDGETS } from '@/lib/widgets/catalogo';
 import {
   CONFIG_POR_DEFECTO, anchoPopupDe, anchoPorDefecto, esLaMismaCopia, etiquetaEfectiva, fusionarWidgetBuilder, leerConfigs, leerCopiados, nuevaCopia,
@@ -41,6 +41,7 @@ import { BotonEnTuWeb, type Contenido, type FormaPrevia } from './vista-previa';
 import { PreviewNativa } from './preview-nativa';
 import { estaArchivado, tiposActivos, tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 import type { MostrarToast } from '@/components/ui/toast';
+import { queImparten } from '@/lib/equipo';
 
 // El estado y las reglas del constructor de widgets, sin su pantalla (16-oct-2026).
 //
@@ -100,7 +101,10 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   const textos = TEXTOS[opciones.textos ?? 'v1'];
   const v2 = opciones.textos === 'v2';
   const { sesiones, tiposClase, salas, instructores, planesTarifa, citasServicios, studio, updateStudio, reflejarStudioGuardado } = useStudio();
-  const origen = typeof window !== 'undefined' ? window.location.origin : ORIGEN_POR_DEFECTO;
+  // Dos orígenes a propósito: el código que se copia lleva el de la web (nunca el
+  // de `admin.`); las vistas previas cargan en el del panel, donde está.
+  const origenPanel = typeof window !== 'undefined' ? window.location.origin : ORIGEN_POR_DEFECTO;
+  const origen = origenPublico(origenPanel);
   const rol = useRol();
   const estiloWeb = useEstiloWeb();
   // Lo publicado de cada widget por id. Solo lo lee y lo aplica la propietaria.
@@ -191,7 +195,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   // Un tipo, una instructora o una sala borrados después de guardarse no se
   // cuelan en el código: un filtro por un id que ya no existe dejaría el
   // horario vacío sin que nadie entienda por qué.
-  const instructorasActivas = useMemo(() => instructores.filter(i => i.activo), [instructores]);
+  const instructorasActivas = useMemo(() => queImparten(instructores), [instructores]);
   const vigentes = useMemo<Vigentes>(() => ({
     tipos: new Set(tiposClase.map(t => t.id)),
     instructoras: new Set(instructorasActivas.map(i => i.id)),
@@ -491,14 +495,15 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
     ? 'Elige la clase y aquí verás cómo queda.'
     : null;
   const paginaCompleta = metodo === 'boton' || metodo === 'enlace';
-  const urlReal = paginaCompleta ? urlPagina(entrada) : urlEmbebido(entrada, metodo);
+  const entradaAqui: EntradaIntegracion = { ...entrada, origen: origenPanel };
+  const urlReal = paginaCompleta ? urlPagina(entradaAqui) : urlEmbebido(entradaAqui, metodo);
   // El estilo de sus widgets que está probando, solo mientras no lo aplica:
   // aplicado, la previa ya lo recibe del servidor como cualquier web.
   const borradorWeb = estiloWeb.pendiente ? estiloWeb.borrador : undefined;
   const urlConBorrador = conVistaPrevia(urlReal, borradorWeb ? { borradorWeb } : undefined);
   // La ventana de verdad la abre /widget-popup.js con `ventana=1` (ahí el
   // estilo no se funde): la previa carga exactamente la misma URL que ella.
-  const urlPrevia = metodo === 'popup' ? urlPopupPermitida(urlConBorrador, origen) ?? urlConBorrador : urlConBorrador;
+  const urlPrevia = metodo === 'popup' ? urlPopupPermitida(urlConBorrador, origenPanel) ?? urlConBorrador : urlConBorrador;
   // Un color a medio elegir recargaría la vista previa a cada paso: se espera
   // a que se deje de tocar. El código sí cambia al momento.
   const [srcPrevia, setSrcPrevia] = useState(urlPrevia);
@@ -535,7 +540,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
           />
         ),
       }
-      : { tipo: 'iframe', src: srcPrevia, titulo: w.nombre, origen, slug, altoInicial: paginaCompleta ? 900 : w.alto };
+      : { tipo: 'iframe', src: srcPrevia, titulo: w.nombre, origen: origenPanel, slug, altoInicial: paginaCompleta ? 900 : w.alto };
   }
   // Sin marco y sin letra elegida (ni en el estilo de sus widgets ni en un diseño propio), la letra es la
   // de su web: la vista previa lo dice, porque aquí su web es un dibujo.
@@ -553,7 +558,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
       : null;
   // El botón de la previa, con el estilo que está PROBANDO (el código lleva lo publicado).
   const entradaPrevia: EntradaIntegracion = {
-    ...entrada,
+    ...entradaAqui,
     botonVivo: estiloWeb.base ? botonDeLaVentana(borradorWeb ?? estiloWeb.publicado, estiloWeb.base) : entrada.botonVivo,
   };
   const forma: FormaPrevia = metodo === 'popup' || metodo === 'boton'
@@ -631,7 +636,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   }
 
   return {
-    studio, rol, origen, slug, showToast, estiloWeb, publicacion,
+    studio, rol, origen, origenPanel, slug, showToast, estiloWeb, publicacion,
     activoId, setActivoId, w, configs, copiados, web, config, publicada, configEfectiva, entrada,
     guardado, cambiar, guardarWeb, plataforma, colorEstudio, receta, metodo, elegirMetodo,
     veResultados, resultadosMes, paginaOculta, sinAplicar, creando, prepararCodigo, aplicando, aplicarPieza, aplicarContenido,
@@ -666,7 +671,7 @@ function avisosDeDatos(id: string, d: { pruebas: number; pruebaDePago: boolean; 
   if ((id === 'planes' || id === 'bonos') && !d.stripe) a.push({ texto: 'Para vender online necesitas los cobros con tarjeta conectados.', enlace: ir('/configuracion?tab=conexiones#integracion-stripe', 'Conectarlos') });
   if (id === 'planes' && d.planes === 0) a.push({ texto: 'No tienes planes a la venta: el widget saldría vacío.', enlace: ir('/productos', 'Crear un plan') });
   if (id === 'bonos' && d.bonos === 0) a.push({ texto: 'No tienes bonos a la venta: el widget saldría vacío.', enlace: ir('/productos', 'Crear un bono') });
-  if (id === 'prueba' && d.pruebas === 0) a.push({ texto: 'No tienes ninguna clase de prueba activa: tu web diría «Ahora no hay clase de prueba». Marca una tarifa como clase de prueba en Paquetes.', enlace: ir('/productos', 'Ir a Paquetes') });
+  if (id === 'prueba' && d.pruebas === 0) a.push({ texto: 'No tienes ninguna clase de prueba activa: tu web diría «Ahora no hay clase de prueba». Marca una tarifa como clase de prueba en Membresías.', enlace: ir('/productos', 'Ir a Membresías') });
   if (id === 'prueba' && d.pruebaDePago && !d.stripe) a.push({ texto: 'Tu clase de prueba es de pago y no tienes los cobros con tarjeta conectados.', enlace: ir('/configuracion?tab=conexiones#integracion-stripe', 'Conectarlos') });
   if (id === 'citas' && d.citas === 0) a.push({ texto: 'Ningún servicio de cita se puede reservar online todavía: el widget saldría vacío.', enlace: ir('/configuracion?tab=clases', 'Revisar servicios') });
   return a;

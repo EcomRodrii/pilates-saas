@@ -20,11 +20,11 @@ export const metadata: Metadata = {
 
 const FAQ = [
   {
-    q: '¿Y si ninguna instructora puede cubrirla?',
-    a: 'El sistema te avisa en cuanto se agotan las candidatas, con las opciones sobre la mesa: volver a buscar, reprogramar la clase o cancelarla avisando a las alumnas. Lo que nunca pasa es que te enteres al llegar al estudio.',
+    q: '¿Y si ningún instructor puede cubrirla?',
+    a: 'El sistema te avisa en cuanto se agotan las candidatas, con las opciones sobre la mesa: volver a buscar, reprogramar la clase o cancelarla avisando a los clientes. Lo que nunca pasa es que te enteres al llegar al estudio.',
   },
   {
-    q: '¿La instructora tiene que instalar una app para avisar de su baja?',
+    q: '¿El instructor tiene que instalar una app para avisar de su baja?',
     a: 'No. Avisa desde la app del estudio, con la misma cuenta con la que ve su agenda, o desde un enlace firmado en el móvil, sin instalar nada ni crear cuenta. Es deliberado: cuanto menos cueste avisar, antes te enteras, y el margen para cubrir la clase es justo lo que estás comprando.',
   },
   {
@@ -33,15 +33,15 @@ const FAQ = [
   },
   {
     q: '¿Cómo sabe el sistema quién puede dar cada clase?',
-    a: 'De la disponibilidad semanal que das de alta una vez por instructora, más sus vacaciones y bajas, más las clases que ya tiene asignadas. No hay que enseñarle nada aparte: son los mismos datos con los que cuadras el horario.',
+    a: 'De la disponibilidad semanal que das de alta una vez por instructor, más sus vacaciones y bajas, más las clases que ya tiene asignadas. No hay que enseñarle nada aparte: son los mismos datos con los que cuadras el horario.',
   },
   {
     q: '¿Y si una candidata no tiene email?',
     a: 'La salta y pasa a la siguiente, y la ficha queda marcada en el panel para que lo completes. El motor no se queda esperando una respuesta que no puede llegar.',
   },
   {
-    q: '¿Las alumnas se enteran de que cambia la instructora?',
-    a: 'Sí: el aviso a las alumnas viene encendido para todo el estudio (se cambia en Configuración). En cuanto la sustitución se confirma, les llega por email y en su app. Es el paso que más caro se paga cuando falla, y por eso no depende de que alguien se acuerde de escribirlo.',
+    q: '¿Los clientes se enteran de que cambia el instructor?',
+    a: 'Sí: el aviso a los clientes viene encendido para todo el estudio (se cambia en Configuración). En cuanto la sustitución se confirma, les llega por email y en su app. Es el paso que más caro se paga cuando falla, y por eso no depende de que alguien se acuerde de escribirlo.',
   },
 ];
 
@@ -49,25 +49,25 @@ export default function SustitucionesPage() {
   return (
     <FeatureShell
       path={PATH}
-      busqueda="Sustituciones automáticas de instructoras de Pilates"
+      busqueda="Sustituciones automáticas de instructores de Pilates"
       h1={<>Tentare busca quién cubre la baja.</>}
-      intro={<>Una instructora avisa de que no puede dar su clase. Antes de que llegues a leer el mensaje, el sistema ya sabe quién puede cubrirla y te la propone. Con tu visto bueno —o solo, si lo dejas en autónomo— le escribe y le insiste.</>}
+      intro={<>Un instructor avisa de que no puede dar su clase. Antes de que llegues a leer el mensaje, el sistema ya sabe quién puede cubrirla y te la propone. Con tu visto bueno —o solo, si lo dejas en autónomo— le escribe y le insiste.</>}
       chips={['Candidatas por disponibilidad real', 'Escalado automático', 'Cuatro niveles de autonomía']}
       foto={{ src: '/disciplinas/pilates.jpg', alt: 'Sala de reformers de un estudio de Pilates', encuadre: 'center 42%' }}
-      pieza={{ descripcion: 'Ejemplo de una sustitución en Tentare: la clase sin instructora, las candidatas por orden y en qué punto está el contacto.', contenido: <PanelSustitucion completo /> }}
+      pieza={{ descripcion: 'Ejemplo de una sustitución en Tentare: la clase sin instructor, las candidatas por orden y en qué punto está el contacto.', contenido: <PanelSustitucion completo /> }}
     >
       <Seccion id="problema" titulo="El problema no es la baja. Es todo lo que cuelga de ella">
         <Entradilla>
-          Son las 22:47 y suena el móvil: una instructora no puede dar su clase de mañana. Lo que viene después no son cinco minutos.
+          Son las 22:47 y suena el móvil: un instructor no puede dar su clase de mañana. Lo que viene después no son cinco minutos.
         </Entradilla>
         <p>
           Hay que saber <strong>quién puede dar esa clase concreta</strong> —no vale cualquiera: tiene que saber llevar un
           reformer, o un prenatal, y estar libre a esa hora—, escribir a una, esperar, escribir a otra, cuadrar el
           calendario, registrar las horas de quien acabe cubriendo para que la nómina salga bien, y avisar a ocho o diez
-          alumnas antes de que se presenten a una clase que ha cambiado.
+          clientes antes de que se presenten a una clase que ha cambiado.
         </p>
         <p>
-          Cada uno de esos pasos depende de ti, y casi siempre a la peor hora. El último —avisar a las alumnas— es el que
+          Cada uno de esos pasos depende de ti, y casi siempre a la peor hora. El último —avisar a los clientes— es el que
           más caro se paga si se olvida, y es justo el que se olvida cuando ya has resuelto lo difícil.
         </p>
         <p>
@@ -100,7 +100,7 @@ export default function SustitucionesPage() {
         <EscaladoEnElTiempo />
         <p>
           El recordatorio cambia de canal a propósito. El primer aviso va por email, con un enlace para aceptar o rechazar
-          de un toque; el recordatorio va además por WhatsApp si tu estudio lo tiene conectado y la instructora tiene
+          de un toque; el recordatorio va además por WhatsApp si tu estudio lo tiene conectado y el instructor tiene
           teléfono en su ficha. Es la diferencia entre un aviso que se ve a la mañana siguiente y uno que se ve ahora.
         </p>
       </Seccion>
@@ -114,7 +114,7 @@ export default function SustitucionesPage() {
         <p>
           Todo estudio arranca en <strong>asistido</strong>, el modo por defecto —el sistema hace el trabajo pesado y tú das
           el visto bueno—, y puede subir a autónomo cuando lleva unas semanas acertando. El modo
-          Vacaciones existe porque el peor momento para una baja es justo cuando la propietaria no está.
+          Vacaciones existe porque el peor momento para una baja es justo cuando el propietario no está.
         </p>
       </Seccion>
 
@@ -124,8 +124,8 @@ export default function SustitucionesPage() {
         </p>
         <ul style={{ fontSize: 17, lineHeight: 1.66, color: '#3A3A34', paddingLeft: 22, margin: '0 0 17px' }}>
           <li style={{ marginBottom: 8 }}>
-            La <strong>disponibilidad semanal</strong> de cada instructora — en qué franjas puede trabajar. Se gestiona en{' '}
-            <Link href="/funcionalidades/gestion-de-instructoras">gestión de instructoras</Link>, y la propia instructora
+            La <strong>disponibilidad semanal</strong> de cada instructor — en qué franjas puede trabajar. Se gestiona en{' '}
+            <Link href="/funcionalidades/gestion-de-instructoras">gestión de instructores</Link>, y el propio instructor
             puede mantenerla al día desde su móvil.
           </li>
           <li style={{ marginBottom: 8 }}>
@@ -137,7 +137,7 @@ export default function SustitucionesPage() {
           </li>
         </ul>
         <Limite titulo="Confirmar una ausencia no reorganiza tus clases ya programadas">
-          Si una instructora marca dos semanas de vacaciones, eso entra en el cálculo de <em>futuras</em> candidatas, pero no
+          Si un instructor marca dos semanas de vacaciones, eso entra en el cálculo de <em>futuras</em> candidatas, pero no
           dispara sustituciones automáticas sobre las clases que ya tenía asignadas en esas fechas. Es una decisión
           deliberada: reasignar media agenda sin que nadie lo pida da más sustos que alegrías. Lo que sí hace el sistema es
           avisarte de que hay clases sin quien las dé.
@@ -158,9 +158,9 @@ export default function SustitucionesPage() {
             Un reformer avanzado que solo han dado dos personas. La elegibilidad lo refleja: quien no lo ha impartido nunca
             baja mucho en el orden, así que no se avisa primero a quien no debería cubrirlo.
           </CasoDeUso>
-          <CasoDeUso hora="Agosto" titulo="La propietaria está fuera">
+          <CasoDeUso hora="Agosto" titulo="El propietario está fuera">
             En modo Vacaciones el ciclo entero ocurre sin ella: candidatas, contacto, confirmación, calendario, horas y
-            aviso a las alumnas. Lo lee cuando vuelve.
+            aviso a los clientes. Lo lee cuando vuelve.
           </CasoDeUso>
         </div>
       </Seccion>
@@ -169,7 +169,7 @@ export default function SustitucionesPage() {
         <FeatureFaq items={FAQ} />
         <p style={{ marginTop: 26 }}>
           Si lo que buscas es cómo montar este proceso en tu estudio —con o sin Tentare—, la guía{' '}
-          <Link href="/recursos/cubrir-baja-instructora">cómo cubrir una baja de instructora sin hacer una llamada</Link>{' '}
+          <Link href="/recursos/cubrir-baja-instructora">cómo cubrir una baja de instructor sin hacer una llamada</Link>{' '}
           lo desmonta paso a paso.
         </p>
       </Seccion>

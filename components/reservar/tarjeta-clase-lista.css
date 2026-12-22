@@ -1,0 +1,29 @@
+/* Lista de clases de /reservar. Consulta de contenedor y no de ventana: el widget incrustado puede ser estrecho en una pantalla ancha. */
+.tarjeta-lista { container-type: inline-size; border: 1px solid; border-radius: var(--reservar-radio-tarjeta, 16px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tarjeta-lista p, .tarjeta-lista h3, .tarjeta-lista ul { margin: 0; padding: 0; }
+.tarjeta-lista__rejilla { display: grid; padding: 16px; column-gap: 16px; grid-template-columns: 80px minmax(0, 1fr); grid-template-areas: 'foto titulo' 'cuerpo cuerpo' 'accion accion'; }
+.tarjeta-lista__foto { grid-area: foto; width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
+.tarjeta-lista__titulo { grid-area: titulo; align-self: start; }
+.tarjeta-lista__rotulo { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--apagado); }
+.tarjeta-lista h3 { font-size: 22px; font-weight: 600; line-height: 1.2; margin-top: 4px; }
+.tarjeta-lista__cuerpo { grid-area: cuerpo; display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linea); min-width: 0; }
+.tarjeta-lista__instructora { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.tarjeta-lista__instructora img, .tarjeta-lista__instructora span { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.tarjeta-lista__instructora span { display: grid; place-items: center; font-size: 10px; font-weight: 700; border: 1px solid var(--linea); }
+.tarjeta-lista__descripcion { font-size: 13px; line-height: 1.25rem; color: var(--apagado); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.tarjeta-lista__descripcion.es-entera { display: block; }
+.tarjeta-lista__mas { align-self: flex-start; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: inherit; cursor: pointer; }
+.tarjeta-lista__datos { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--apagado); }
+.tarjeta-lista__datos li { display: flex; align-items: center; gap: 10px; }
+.tarjeta-lista__datos svg { width: 15px; height: 15px; flex: none; }
+.tarjeta-lista__accion { grid-area: accion; display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linea); }
+.tarjeta-lista__precio { font-size: 15px; font-weight: 700; }
+.tarjeta-lista__boton { min-width: 120px; min-height: 40px; padding: 10px 16px; border: 1px solid var(--portal-brand); border-radius: var(--reservar-radio-boton, 8px); background: var(--portal-brand); color: var(--portal-brand-foreground); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tarjeta-lista__boton.es-suave { background: transparent; color: var(--portal-brand-texto, var(--portal-brand)); }
+
+@container (min-width: 560px) {
+  .tarjeta-lista__rejilla { padding: 24px; column-gap: 16px; grid-template-columns: 96px minmax(0, 1fr) 160px; grid-template-rows: auto 1fr; grid-template-areas: 'foto titulo accion' 'foto cuerpo accion'; }
+  .tarjeta-lista__foto { width: 96px; height: 96px; }
+  .tarjeta-lista__cuerpo { margin-top: 8px; padding-top: 0; border-top: 0; }
+  .tarjeta-lista__accion { flex-direction: column; align-items: flex-end; justify-content: flex-end; margin-top: 0; padding-top: 0; border-top: 0; border-left: 1px solid var(--linea); padding-left: 16px; }
+}

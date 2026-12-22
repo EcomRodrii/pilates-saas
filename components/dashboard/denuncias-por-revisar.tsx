@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Flag } from 'lucide-react';
 import { decidirDenuncia, listarDenunciasPorRevisar, type DenunciaPorRevisar } from '@/lib/api-client';
 import { ANCLA_DECIDIR, invalidarEstadoEstudio, useAnclaDeAviso } from '@/lib/estado-estudio-cliente';
-import { etiquetaAmbito, horasHastaTentare } from '@/lib/moderacion/denuncias';
+import { etiquetaAccion, etiquetaAmbito, horasHastaTentare } from '@/lib/moderacion/denuncias';
 import { Button } from '@/components/ui/button';
 import type { MostrarToast } from '@/components/ui/toast';
 
@@ -20,12 +20,6 @@ import type { MostrarToast } from '@/components/ui/toast';
 // sí mismo (lo comprueba la base de datos).
 //
 // Se monta para quien revisa algún ámbito (el servidor filtra por rol).
-
-const ETIQUETA_ACCION: Record<DenunciaPorRevisar['acciones'][number], string> = {
-  MANTENER: 'Mantener',
-  OCULTAR: 'Retirar',
-  CERRAR_CONVERSACION: 'Cerrar conversación',
-};
 
 const AVISO_ACCION: Record<DenunciaPorRevisar['acciones'][number], string> = {
   MANTENER: 'Mantenido. Le avisamos de que lo has revisado.',
@@ -69,7 +63,9 @@ export function DenunciasPorRevisar({ onToast }: { onToast: MostrarToast }) {
     // Las demás denuncias del mismo contenido se resuelven a la vez: se relee la lista.
     void listarDenunciasPorRevisar().then((lista) => { if (lista) setItems(lista); });
     quitar(d.id);
-    onToast(AVISO_ACCION[accion]);
+    onToast(accion === 'OCULTAR' && d.ambito === 'AMIGAS'
+      ? 'Hecho. Esa persona ya no puede usar Amigas. Avisamos a quien la reportó.'
+      : AVISO_ACCION[accion]);
   }
 
   if (!items?.length) return null;
@@ -118,7 +114,7 @@ export function DenunciasPorRevisar({ onToast }: { onToast: MostrarToast }) {
                 {d.acciones.map((a) => (
                   <Button key={a} size="sm" variant={a === 'MANTENER' ? 'outline' : 'default'} disabled={enviando !== null}
                     onClick={() => void decidir(d, a)}>
-                    {enviando === d.id && a !== 'MANTENER' ? 'Guardando…' : ETIQUETA_ACCION[a]}
+                    {enviando === d.id && a !== 'MANTENER' ? 'Guardando…' : etiquetaAccion(a, d.ambito)}
                   </Button>
                 ))}
               </div>

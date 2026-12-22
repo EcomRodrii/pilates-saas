@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Coins, Sparkles } from 'lucide-react';
+import { Coins, Sparkles, Users } from 'lucide-react';
+import { useAmigasDelEstudio } from '@/components/configuracion/use-amigas-estudio';
 import { useStudio } from '@/lib/studio-context';
 import { supabase } from '@/lib/db/supabase';
 import { REWARD_TRIGGERS } from '@/lib/engines/reward-engine';
@@ -25,7 +26,7 @@ import { EditorNiveles } from '@/components/configuracion/niveles/editor-niveles
 import { TabRetos } from '@/components/configuracion/tab-retos';
 import { CajonAjuste, useCajonAbierto } from '@/components/configuracion/shell/cajon-ajuste';
 import { EstadoAjuste } from '@/components/configuracion/shell/estado-ajuste';
-import { FilaAjuste, GrupoFilas } from '@/components/configuracion/shell/fila-ajuste';
+import { FilaAjuste, FilaInterruptor, GrupoFilas } from '@/components/configuracion/shell/fila-ajuste';
 import { FilaHerramienta } from '@/components/configuracion/shell/fila-herramienta';
 
 // Motivación, en UNA pantalla (20-oct-2026; el fundador: «muy muy muy mal
@@ -47,6 +48,7 @@ export function SeccionMotivacion({ showToast }: { showToast: (m: string) => voi
     studio, dataLoaded, cargarGamificacion, gamificacionCargada, rewardRules, rewardRedemptions,
   } = useStudio();
   const { cajon, abrir, cerrar } = useCajonAbierto(CAJONES);
+  const { amigas, cambiarAmigas } = useAmigasDelEstudio();
   // Niveles con ritmo (P3.8), tras `GAMIFICACION_NIVELES_RITMO`. Solo la
   // propietaria: la ruta que guarda (y que impide que nadie baje) es suya.
   const rol = useRol();
@@ -122,6 +124,11 @@ export function SeccionMotivacion({ showToast }: { showToast: (m: string) => voi
           {conPlan(nivelesConRitmo ? <EditorNiveles showToast={showToast} /> : <TabNiveles showToast={showToast} />)}
         </Paso>
         <Paso n={5} titulo="Retos con fecha">{conPlan(<TabRetos showToast={showToast} />)}</Paso>
+
+        {/* Fuera del candado del plan: tener amigas no depende de la gamificación. */}
+        <GrupoFilas titulo="Entre ellas">
+          <FilaInterruptor id="amigas-en-la-app" icono={Users} on={amigas} onCambiar={cambiarAmigas} />
+        </GrupoFilas>
 
         {/* Sin canjes pendientes, la pantalla de canjes (el historial y
             «Cancelar») sigue a mano, al final. */}

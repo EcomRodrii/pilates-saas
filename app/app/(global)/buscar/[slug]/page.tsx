@@ -9,9 +9,13 @@ import { ChevronLeft, MapPin } from 'lucide-react';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
 import { fondo } from '@/components/app-global/foto';
+import { Novedades } from '@/components/app-global/Novedades';
+import { BotonCompartirEstudio, BotonSeguir } from '@/components/app-global/Seguir';
 import { imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { monogramaDeEstudio } from '@/lib/monograma-estudio';
-import type { ClaseFicha, FichaEstudio } from '@/lib/descubrir/modelo';
+import { textoSeguidores, type ClaseFicha, type FichaEstudio } from '@/lib/descubrir/modelo';
+import { useSeguir } from '@/lib/student/use-seguir';
+import { AvisoAlSeguir } from '@/components/app-global/AceptarYGuardar';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
@@ -47,6 +51,7 @@ export default function FichaDeBuscar() {
   // Quien llega con un enlace directo no tiene a dónde «volver».
   const volver = () => (window.history.length > 1 ? r.back() : r.push('/app/buscar'));
   const ficha = datos && typeof datos === 'object' ? datos : null;
+  const seguir = useSeguir(slug, ficha?.estudio.seguidores, { alta: true });
   const dias = new Map<string, ClaseFicha[]>();
   for (const c of ficha?.clases ?? []) dias.set(diaEnEstudio(c.inicio), [...(dias.get(diaEnEstudio(c.inicio)) ?? []), c]);
   const estado = datos === null ? 'cargando' : datos === 'error' ? 'error' : 'listo';
@@ -55,7 +60,7 @@ export default function FichaDeBuscar() {
   const direccion = [e?.direccion, e?.ciudad].filter(Boolean).join(' · ');
 
   return (
-    <Marco activa="buscar" estado={estado} conFoto={Boolean(ficha)} reintentar={() => { setDatos(null); void cargar(); }}>
+    <Marco activa="inicio" estado={estado} conFoto={Boolean(ficha)} reintentar={() => { setDatos(null); void cargar(); }}>
       {!ficha && <button type="button" className="gl-atras" onClick={volver}><ChevronLeft size={18} aria-hidden /> Atrás</button>}
       {datos === 'no' && <p className="gl-nota">Este estudio no está disponible en la app.</p>}
       {e && (
@@ -66,13 +71,19 @@ export default function FichaDeBuscar() {
           <div className="gl-quien">
             <AvatarEstudio icono={e.icono ?? ''} nombre={e.nombre} color={e.color} lado={72} radio={36} />
             <h1>{e.nombre}</h1>
+            {seguir.seguidores !== null && <small className="gl-seguidores">{textoSeguidores(seguir.seguidores)}</small>}
             {direccion && (
               <a href={`https://maps.apple.com/?q=${encodeURIComponent(`${e.nombre}, ${direccion}`)}`} target="_blank" rel="noreferrer">
                 <MapPin size={14} aria-hidden /> {direccion}
               </a>
             )}
             {e.descripcion && <p>{e.descripcion}</p>}
-            <Link href={`/app?estudio=${encodeURIComponent(slug)}`} className="gl-contorno">Ya voy a este estudio</Link>
+            <div className="gl-acciones">
+              <BotonSeguir s={seguir} className="gl-contorno" />
+              <Link href={`/app?estudio=${encodeURIComponent(slug)}`} className="gl-contorno">Ya voy a este estudio</Link>
+              <BotonCompartirEstudio slug={slug} nombre={e.nombre} className="gl-contorno" />
+            </div>
+            {seguir.estado === false && <AvisoAlSeguir estudio={{ slug, nombre: e.nombre }} />}
           </div>
 
           {!dia && (
@@ -107,6 +118,7 @@ export default function FichaDeBuscar() {
               </ul>
             </>
           )}
+          <Novedades novedades={ficha?.novedades ?? []} enSuFicha />
         </>
       )}
     </Marco>

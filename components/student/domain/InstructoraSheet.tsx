@@ -22,7 +22,7 @@ export function InstructoraSheet({ instructora, clases, reservas, soportaEspera,
   const proximas = i ? proximasClasesDe(clases, i.id, hoyISO(), horaAhora()) : [];
   const nota = i ? notaTexto(i.rating, i.valoraciones) : null;
   return (
-    <Sheet open={open && !!i} onClose={onClose} label={i ? `Instructora ${i.nombre}` : 'Instructora'}>
+    <Sheet open={open && !!i} onClose={onClose} label={i ? `Instructor ${i.nombre}` : 'Instructor'}>
       {i && (
         <div data-testid="instructora-sheet" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -31,7 +31,7 @@ export function InstructoraSheet({ instructora, clases, reservas, soportaEspera,
               <p style={{ margin: 0, fontSize: 'var(--t-h2)', fontFamily: 'var(--font-heading)', fontWeight: 'var(--heading-weight)', letterSpacing: '-.02em' }}>{i.nombre}</p>
               {nota
                 ? <p className="t-meta" style={{ margin: '2px 0 0' }}><Icono nombre="estrella" tamano={12} fill="var(--warning)" stroke="var(--warning)" style={{ verticalAlign: '-1px' }} /> {nota}</p>
-                : <p className="t-meta" style={{ margin: '2px 0 0' }}>Instructora del estudio</p>}
+                : <p className="t-meta" style={{ margin: '2px 0 0' }}>Instructor del estudio</p>}
             </div>
           </div>
 
@@ -52,7 +52,7 @@ export function InstructoraSheet({ instructora, clases, reservas, soportaEspera,
                     </span>
                     {/* El mismo badge que el horario para la misma clase: «Última plaza»,
                         «Reservada ✓», lista de espera… — no una segunda versión. */}
-                    <AvailabilityBadge estado={disponibilidad(c, reservas, soportaEspera)} plazas={c.plazasLibres} />
+                    <AvailabilityBadge estado={disponibilidad(c, reservas, soportaEspera)} plazas={c.plazasLibres} total={c.capacidad} />
                   </Link>
                 ))}
               </div>

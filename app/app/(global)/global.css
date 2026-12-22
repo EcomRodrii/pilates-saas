@@ -1,11 +1,11 @@
 /* Capa global: blanco, fotos grandes y listas. Sin cajas con borde, sombras ni degradados (fundador, 8-dic-2026).
    Todo cuelga de `.gl` para ganar a las reglas base de `.student-app`. */
 .gl {
-  --g-ink: #0c0b1d; --g-gris: #66647e; --g-linea: #ecebf0; --g-marca: #5b4de0;
-  min-height: 100dvh; background: #fff; color: var(--g-ink);
-  font-family: 'Schibsted Grotesk', system-ui, sans-serif; font-size: 15px; line-height: 1.4; font-synthesis-weight: none;
+  --g-ink: var(--foreground); --g-gris: var(--muted-foreground); --g-linea: var(--border); --g-marca: var(--primary);
+  min-height: 100dvh; background: var(--background); color: var(--g-ink);
+  font-family: var(--font-sans); font-size: 15px; line-height: 1.4; font-synthesis-weight: none;
 }
-.gl main { max-width: 480px; margin: 0 auto; padding: calc(max(env(safe-area-inset-top), 14px) + 18px) 20px calc(max(env(safe-area-inset-bottom), 14px) + 80px); }
+.gl main { max-width: 480px; margin: 0 auto; padding: calc(max(env(safe-area-inset-top), 14px) + 18px) 20px calc(max(env(safe-area-inset-bottom), 14px) + 96px); }
 .gl h1, .gl h2, .gl p, .gl ul { margin: 0; padding: 0; }
 .gl ul { list-style: none; }
 .gl h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 20px; color: var(--g-ink); }
@@ -34,25 +34,29 @@
 .gl .gl-pie > span:not([data-avatar-estudio]):not(.gl-pildora) { flex: 1; min-width: 0; }
 .gl .gl-pie b { font-size: 17px; }
 .gl .gl-horas { display: flex; gap: 8px; overflow-x: auto; padding-top: 12px; scrollbar-width: none; }
-.gl .gl-horas a { flex: none; min-height: 36px; display: flex; align-items: center; padding: 0 14px; border-radius: 99px; background: #f4f4f2; font-size: 13px; font-weight: 600; }
+.gl .gl-horas a { flex: none; min-height: 36px; display: flex; align-items: center; padding: 0 14px; border-radius: 99px; background: var(--card); font-size: 13px; font-weight: 600; }
 .gl .gl-pildora { flex: none; padding: 8px 14px; border-radius: 99px; background: var(--g-marca); color: #fff; font-style: normal; font-weight: 600; font-size: 13px; }
 
-.gl .gl-campo { display: flex; align-items: center; gap: 10px; height: 48px; border-radius: 99px; background: #f4f4f2; padding: 0 16px; margin-bottom: 12px; color: var(--g-gris); }
+.gl .gl-campo { display: flex; align-items: center; gap: 10px; height: 48px; border-radius: 99px; background: var(--card); padding: 0 16px; margin-bottom: 12px; color: var(--g-gris); }
 .gl .gl-campo input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; font: inherit; font-size: 16px; color: var(--g-ink); -webkit-appearance: none; outline: none; }
 .gl .gl-campo:focus-within { outline: 2px solid var(--g-ink); }
 
 .gl main.gl-confoto { padding-top: 0; }
 .gl .gl-cubierta { height: 250px; margin: 0 -20px; background: #f0f0ee center / cover; position: relative; }
 .gl .gl-cubierta button { position: absolute; left: 14px; top: max(env(safe-area-inset-top), 14px); width: 44px; height: 44px; border: 1px solid rgba(0,0,0,.12); border-radius: 50%; background: rgba(255,255,255,.94); color: var(--g-ink); display: flex; align-items: center; justify-content: center; padding: 0; }
-.gl .gl-quien { position: relative; margin: -22px -20px 0; padding: 0 20px; border-radius: 22px 22px 0 0; background: #fff; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.gl .gl-quien { position: relative; margin: -22px -20px 0; padding: 0 20px; border-radius: 22px 22px 0 0; background: var(--background); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .gl .gl-quien > [data-avatar-estudio] { margin-top: -36px; border: 3px solid #fff; box-sizing: content-box; }
 .gl .gl-quien h1 { font-size: 26px; margin: 4px 0 0; }
 .gl .gl-quien a { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--g-gris); }
 .gl .gl-quien p { color: var(--g-gris); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.gl .gl-quien a.gl-contorno { min-height: 40px; padding: 0 16px; margin-top: 4px; border: 1px solid #dcdcd8; border-radius: 99px; color: var(--g-ink); font-weight: 600; }
+.gl .gl-seguidores { font-size: 13px; font-weight: 600; color: var(--g-gris); margin-top: -4px; }
+.gl .gl-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.gl .gl-quien .gl-contorno { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid #dcdcd8; border-radius: 99px; background: none; color: var(--g-ink); font: inherit; font-size: 13px; font-weight: 600; }
+.gl .gl-quien button.gl-contorno[aria-pressed='true'] { background: var(--g-ink); border-color: var(--g-ink); color: #fff; }
+
 
 .gl .gl-dias { display: flex; gap: 8px; overflow-x: auto; margin: 22px -20px 6px; padding: 2px 20px; scrollbar-width: none; }
-.gl .gl-dias button { flex: none; width: 52px; height: 62px; border: 0; border-radius: 16px; background: #f4f4f2; color: var(--g-ink); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
+.gl .gl-dias button { flex: none; width: 52px; height: 62px; border: 0; border-radius: 16px; background: var(--card); color: var(--g-ink); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
 .gl .gl-dias span { font-size: 12px; text-transform: capitalize; color: var(--g-gris); }
 .gl .gl-dias b { font-size: 18px; }
 .gl .gl-dias button[aria-pressed='true'] { background: var(--g-marca); color: #fff; }
@@ -69,9 +73,6 @@
 .gl .gl-boton { height: 48px; border: 0; border-radius: 10px; background: var(--g-marca); color: #fff; font: inherit; font-weight: 600; }
 .gl .gl-boton:disabled { opacity: .4; }
 
-.gl .gl-barra { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--g-linea); padding: 8px 0 max(env(safe-area-inset-bottom), 10px); }
-.gl .gl-barra a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; font-size: 11px; color: #8a9098; }
-.gl .gl-barra a[aria-current='page'] { color: var(--g-marca); }
 
 /* «¿Tienes un código de tu estudio?» */
 .gl main.gl-codigo { padding-bottom: max(env(safe-area-inset-bottom), 24px); }
@@ -92,3 +93,405 @@
 .gl .gl-mapa { height: 260px; border-radius: 18px; overflow: hidden; background: #f0f0ee; }
 .gl .gl-cerca { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.18); font: inherit; font-size: 13px; font-weight: 600; color: var(--g-ink); }
 .gl .gl-cerca[aria-pressed='true'] { color: var(--g-marca); }
+
+.gl .gl-fila small { display: block; color: var(--g-gris); }
+.gl a.gl-fila { color: inherit; text-decoration: none; }
+.gl .gl-conv-cab, .gl .gl-conv-pie { display: flex; align-items: baseline; gap: 8px; }
+.gl .gl-conv-cab b { flex: 1; min-width: 0; }
+.gl .gl-conv-cab time { flex: none; font-size: 12px; color: var(--g-gris); }
+.gl .gl-conv-pie small { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl .gl-conv[data-sin-leer] small { color: inherit; font-weight: 600; }
+.gl .gl-punto { flex: none; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.gl .gl-unirme { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; }
+.gl .gl-dato { display: block; margin-bottom: 12px; font-weight: 600; }
+.gl .gl-codigo form .gl-dato input { display: block; height: 48px; margin-top: 6px; border-radius: 10px; padding: 0 14px; text-align: left; font-size: 16px; font-weight: 400; letter-spacing: normal; text-transform: none; }
+.gl .gl-codigo h1 + .gl-fila { margin-top: 12px; }
+
+/* Pestañas y vacíos como la referencia: mismos tokens que la app del estudio. */
+.gl .gl-vacio { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 24px 16px 16px; border-radius: var(--radius-card, 16px); background: var(--card); text-align: center; }
+.gl .gl-vacio a.gl-boton { margin-top: 10px; }
+.gl .gl-ficha { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: var(--radius-card, 16px); background: var(--card); }
+.gl .gl-ficha-quien { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px solid var(--g-linea); }
+.gl .gl-ficha-quien i { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: var(--accent-soft); color: var(--accent-soft-foreground); font-style: normal; font-weight: 600; }
+.gl .gl-grupo { padding: 0 16px; border-radius: var(--radius-card, 16px); background: var(--card); }
+.gl .gl-grupo .gl-fila:last-child { border-bottom: 0; }
+.gl .gl-salir { width: 100%; min-height: 44px; margin: 24px 0 8px; border: 0; border-radius: 8px; background: var(--muted); color: var(--g-ink); font: inherit; font-weight: 600; }
+.gl .gl-ubicacion { margin-bottom: 16px; }
+.gl .gl-elegible { position: relative; }
+.gl .gl-elegible .gl-fila { padding-right: 56px; }
+.gl .gl-marcar { position: absolute; right: 0; top: 8px; z-index: 1; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 99px; background: rgba(255,255,255,.85); color: var(--g-marca); }
+.gl .gl-continuar { position: sticky; bottom: calc(var(--h-tabbar, 83px) + 12px); display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.gl .gl-continuar a.gl-boton { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.gl .gl-contados { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 99px; background: var(--card); box-shadow: 0 1px 6px rgba(20,16,50,.12); font-size: 13px; font-weight: 600; }
+
+/* Calcado del vídeo: Inicio, Feed y Cuenta. */
+.gl h1.gl-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+.gl .gl-cabeza { display: flex; justify-content: space-between; align-items: baseline; }
+.gl .gl-cabeza a { font-size: 15px; color: var(--accent); text-decoration: none; }
+.gl .gl-anfitriones { background: var(--card); margin: 0 -16px; padding: 0 16px 12px; }
+.gl .gl-logos { display: flex; gap: 14px; overflow-x: auto; }
+.gl .gl-logos a { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 72px; flex-shrink: 0; color: inherit; text-decoration: none; font-size: 11px; }
+.gl .gl-logos span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl ul li.gl-caja, .gl div.gl-caja { border-radius: 16px; background: var(--card); padding: 0 16px; margin-bottom: 10px; list-style: none; }
+.gl li.gl-caja .gl-fila { border-bottom: 0; }
+.gl div.gl-sinreservas { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 16px; text-align: center; font-size: 14px; }
+.gl .gl-sinreservas i { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; background: var(--card); box-shadow: 0 4px 18px rgba(0,0,0,.1); color: var(--accent); }
+.gl .gl-sinreservas p { margin: 0; }
+.gl .gl-sinreservas a.gl-boton { width: auto; padding: 0 20px; }
+.gl:has([data-novedad]) { background: var(--card); }
+.gl .gl-ficha > small { display: flex; align-items: center; gap: 8px; }
+.gl .gl-ficha > small svg, .gl .gl-grupo .gl-fila > svg:first-child { color: var(--accent); flex-shrink: 0; }
+.gl .gl-grupo .gl-fila > span { flex: 1; }
+.gl .gl-salir { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.gl h2 { font-size: 18px; font-weight: 600; color: var(--g-ink); }
+.gl:has([data-novedad]) h1 { font-size: 18px; font-weight: 500; }
+
+.gl .gl-completadas { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 16px; border-radius: 16px; background: linear-gradient(90deg, var(--accent-soft), color-mix(in srgb, var(--accent) 28%, var(--card))); font-size: 14px; }
+.gl .gl-completadas span { flex: 1; }
+.gl .gl-completadas svg { color: var(--accent); }
+.gl .gl-completadas b { display: flex; align-items: center; justify-content: center; min-width: 46px; height: 46px; border-radius: 999px; background: var(--accent); color: #fff; }
+.gl .gl-sinreservas small { color: var(--muted-foreground); }
+.gl .gl-legales { margin: 8px 0; text-align: center; font-size: 12px; color: var(--muted-foreground); }
+.gl .gl-legales a { color: inherit; }
+.gl .gl-buscar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 4px 0 8px; padding: 0 14px; border: 1px solid var(--g-linea); border-radius: 12px; background: var(--card); color: var(--g-gris); }
+.gl .gl-buscar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--foreground, inherit); font: inherit; }
+.gl [data-conversacion] b { font-weight: 400; }
+.gl [data-conversacion] small { color: var(--foreground, inherit); font-size: 13px; }
+.gl .gl-datos { display: flex; flex-direction: column; gap: 4px; }
+.gl .gl-ficha-datos { margin-top: 28px; }
+.gl .gl-foto { position: relative; align-self: center; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; margin: 8px 0; border: 0; border-radius: 50%; background: var(--g-linea) center/cover; color: var(--g-gris); }
+.gl .gl-foto:disabled { opacity: .6; }
+.gl .gl-foto svg[data-con-foto] { position: absolute; right: 0; bottom: 0; box-sizing: content-box; padding: 6px; border-radius: 50%; background: var(--card); }
+.gl .gl-datos .gl-dato { font-size: 13px; font-weight: 500; }
+.gl .gl-datos .gl-dato input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--g-linea); border-radius: 10px; background: var(--card); font: inherit; font-size: 16px; font-weight: 400; color: inherit; }
+.gl .gl-datos .gl-dato input:disabled { color: var(--g-gris); background: transparent; }
+.gl .gl-datos .gl-boton { margin-top: 12px; }
+.gl .gl-datos .gl-boton:disabled { opacity: .45; }
+
+/* Elegir estudios, como la referencia: título centrado, tarjetas con borde, marcador a la derecha. */
+.gl:has(.gl-elegible) h1 { text-align: center; font-size: 20px; font-weight: 500; }
+.gl:has(.gl-elegible) .gl-campo { border-radius: 12px; background: var(--muted); }
+.gl:has(.gl-elegible) .gl-campo svg { color: var(--accent); }
+.gl li.gl-elegible { margin-bottom: 10px; padding: 0 12px; border: 1px solid var(--g-linea); border-radius: 14px; background: var(--card); list-style: none; }
+.gl .gl-elegible .gl-fila { border-bottom: 0; padding-right: 48px; }
+.gl .gl-elegible .gl-fila small { font-size: 12px; }
+.gl .gl-elegible .gl-marcar { top: 50%; right: 4px; transform: translateY(-50%); background: none; }
+
+/* Permiso de ubicación como la referencia: ilustración, título, explicación y dos botones. */
+.gl .gl-ubicacion { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 8px 0 20px; padding: 20px 16px; border-radius: var(--radius-card, 16px); background: var(--card); text-align: center; }
+.gl .gl-ubicacion h2 { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.gl .gl-ubicacion p { margin: 0; font-size: 14px; line-height: 1.5; }
+.gl .gl-ubicacion__mapa { align-self: center; display: flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.gl button.gl-boton.gl-claro { background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); }
+
+/* Buscar estudios: las filas entran escalonadas, responden al dedo y el guardado se nota. */
+.gl li.gl-elegible { transition: border-color .25s ease, box-shadow .25s ease, transform .15s ease; box-shadow: 0 1px 3px rgba(20,16,50,.04); }
+.gl li.gl-elegible:active { transform: scale(.985); }
+.gl li.gl-elegible[data-guardado] { border-color: var(--g-marca); box-shadow: 0 4px 16px rgba(20,16,50,.08); }
+.gl .gl-marcar svg { transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
+.gl .gl-marcar[aria-pressed='true'] svg { transform: scale(1.18); }
+.gl ul > li.gl-elegible:nth-child(-n+12) { animation: gl-entra .4s ease both; }
+.gl ul > li.gl-elegible:nth-child(2) { animation-delay: .04s; }
+.gl ul > li.gl-elegible:nth-child(3) { animation-delay: .08s; }
+.gl ul > li.gl-elegible:nth-child(4) { animation-delay: .12s; }
+.gl ul > li.gl-elegible:nth-child(5) { animation-delay: .16s; }
+.gl ul > li.gl-elegible:nth-child(n+6):nth-child(-n+12) { animation-delay: .2s; }
+.gl ul > li.gl-elegible:nth-child(n+13) { content-visibility: auto; contain-intrinsic-size: auto 80px; }
+.gl .gl-contados { animation: gl-salta .35s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes gl-entra { from { opacity: 0; translate: 0 10px; } }
+@keyframes gl-salta { from { opacity: 0; scale: .7; } }
+.gl .gl-velo { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; background: rgba(15,12,30,.38); animation: gl-velo .2s ease both; }
+.gl .gl-hoja { width: 100%; max-height: 82dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--card); animation: gl-hoja .32s cubic-bezier(.2,.9,.3,1) both; }
+.gl .gl-hoja h2 { margin: 0; font-size: 19px; }
+.gl .gl-hoja p { margin: 0; }
+.gl .gl-hoja details { border: 1px solid var(--g-linea); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+.gl .gl-hoja summary { font-weight: 600; }
+.gl .gl-hoja details div { margin-top: 10px; max-height: 32dvh; overflow-y: auto; white-space: pre-wrap; font-size: 13px; line-height: 1.5; }
+.gl .gl-hoja .gl-boton:disabled { opacity: .5; }
+@keyframes gl-velo { from { opacity: 0; } }
+@keyframes gl-hoja { from { translate: 0 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .gl li.gl-elegible, .gl .gl-marcar svg, .gl .gl-contados, .gl .gl-velo, .gl .gl-hoja { animation: none !important; transition: none !important; }
+}
+
+.gl .gl-acepto { margin: 16px 4px 0; font-size: 12px; line-height: 1.5; text-align: center; color: var(--muted-foreground); }
+.gl .gl-acepto button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; }
+.gl .gl-continuar .gl-boton { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.gl .gl-continuar .gl-acepto + .gl-continuar, .gl .gl-acepto + .gl-continuar { margin-top: 8px; }
+.gl .gl-acepto + .gl-fallo { margin: 8px 4px 0; text-align: center; font-size: 13px; }
+
+/* Elegir estudios, como la referencia del fundador (16-dic-2026): pantalla blanca sin barra de pestañas,
+   tarjetas con borde fino y el pie fijo con los logos elegidos y «Continuar». */
+.gl main:has(.gl-continuar) { min-height: 100dvh; background: #fff; padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+.gl main:has(.gl-continuar) .gl-barra { display: none; }
+.gl main:has(.gl-continuar) h1 { margin: 64px 0 22px; text-align: center; font-size: 20px; font-weight: 500; letter-spacing: -.005em; }
+.gl .gl-atras-redondo { position: absolute; left: 14px; top: calc(8px + env(safe-area-inset-top)); z-index: 6; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 99px; background: #fff; color: #111; box-shadow: 0 2px 14px rgba(20,16,50,.1); }
+.gl:has(.gl-continuar) .gl-campo { min-height: 46px; margin-bottom: 10px; border: 0; border-radius: 10px; background: #f0f0f3; box-shadow: none; }
+.gl li.gl-elegible { margin-bottom: 10px; padding: 0 14px; border: 1px solid #e8e8ee; border-radius: 16px; background: #fff; box-shadow: none; }
+.gl li.gl-elegible[data-guardado] { border-color: #e8e8ee; background: #fff; box-shadow: none; }
+.gl .gl-elegible .gl-fila { min-height: 86px; gap: 14px; padding: 12px 44px 12px 0; border: 0; }
+.gl .gl-elegible .gl-fila b { font-size: 15.5px; font-weight: 500; }
+.gl .gl-elegible .gl-fila small { margin-top: 4px; font-size: 12px; color: #4b4a57; }
+/* Toda la tarjeta marca el estudio, no solo el icono. */
+.gl .gl-elegible .gl-marcar { inset: 0; width: auto; height: auto; top: 0; right: 0; transform: none; justify-content: flex-end; padding-right: 18px; border-radius: 16px; background: none; color: #4f4c60; }
+.gl .gl-marcar[aria-pressed='true'] svg { transform: scale(1.06); }
+.gl .gl-pie-elegir { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); background: #fff; }
+.gl .gl-pie-elegir .gl-continuar { position: static; margin: 0; gap: 12px; }
+.gl .gl-pie-elegir .gl-continuar .gl-boton { height: 52px; border-radius: 10px; box-shadow: none; }
+.gl .gl-pie-elegir .gl-acepto { margin: 0 4px 10px; font-size: 11px; }
+.gl .gl-pie-elegir .gl-fallo { margin: 0 4px 10px; text-align: center; font-size: 13px; }
+.gl .gl-elegidos { position: relative; display: flex; align-items: center; flex-shrink: 0; border-radius: 99px; box-shadow: 0 2px 12px rgba(20,16,50,.14); }
+.gl .gl-elegidos b { display: flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; margin-left: -12px; border-radius: 99px; background: #fff; box-shadow: 0 2px 12px rgba(20,16,50,.14); font-size: 12px; font-weight: 500; position: relative; }
+.gl .gl-elegidos:has(b) { box-shadow: none; }
+/* Permiso de ubicación y «Conectando»: pantalla entera. */
+.gl .gl-ubicacion { position: fixed; inset: 0; z-index: 20; margin: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 40px 18px calc(150px + env(safe-area-inset-bottom)); background: #fff; border-radius: 0; box-shadow: none; }
+.gl .gl-ubicacion .gl-boton { position: absolute; left: 18px; right: 18px; width: auto; height: 52px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+.gl .gl-ubicacion .gl-boton.gl-claro { bottom: calc(16px + env(safe-area-inset-bottom)); }
+/* Por encima de la barra de abajo (z 40): mientras trabaja, nada más se toca. */
+.gl .gl-conectando { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: calc(110px + env(safe-area-inset-top)); background: #fff; text-align: center; animation: gl-velo .25s ease both; }
+.gl .gl-conectando h2 { margin: 6px 0 0; font-size: 20px; font-weight: 500; }
+.gl .gl-conectando p { margin: 0; font-size: 15px; color: #3f3e4a; }
+.gl .gl-aro circle, .gl .gl-aro path { transition: stroke .35s ease, stroke-dasharray .35s ease; }
+.gl .gl-aro__fondo { stroke: color-mix(in srgb, var(--g-marca) 35%, #fff); }
+.gl .gl-aro__arco { stroke: var(--g-marca); stroke-dasharray: 25 75; transform-origin: center; animation: gl-giro .9s linear infinite; }
+.gl .gl-aro__tic { stroke: #1f7a3f; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
+.gl .gl-aro[data-hecho] circle { stroke: #1f7a3f; }
+.gl .gl-aro[data-hecho] .gl-aro__arco { stroke-dasharray: 100 0; }
+.gl .gl-aro[data-hecho] .gl-aro__tic { animation: gl-tic .5s .35s ease-out forwards; }
+@keyframes gl-tic { 1% { opacity: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes gl-giro { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .gl .gl-conectando, .gl .gl-aro__arco { animation: none; } .gl .gl-aro[data-hecho] .gl-aro__tic { animation: none; opacity: 1; stroke-dashoffset: 0; } }
+
+/* El último paso de crear la cuenta y su bienvenida, a pantalla entera como la referencia. */
+.gl main.gl-alta { min-height: 100dvh; background: #fff; padding: calc(max(env(safe-area-inset-top), 14px) + 40px) 18px calc(100px + env(safe-area-inset-bottom)); }
+.gl .gl-alta__progreso { display: flex; gap: 6px; }
+.gl .gl-alta__progreso i { flex: 1; height: 3px; border-radius: 99px; background: var(--g-marca); }
+.gl .gl-alta h1 { margin: 26px 0 0; text-align: center; font-size: 20px; font-weight: 500; line-height: 1.35; letter-spacing: 0; }
+.gl .gl-alta__sub { margin: 14px 0 0; text-align: center; font-size: 14px; color: #4b4a57; }
+.gl .gl-alta form { display: flex; flex-direction: column; gap: 14px; margin-top: 24px; }
+.gl .gl-alta label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 500; }
+.gl .gl-alta input { width: 100%; height: 50px; padding: 0 15px; border: 1px solid #e6e5ee; border-radius: 12px; background: #fff; font: inherit; font-size: 16px; font-weight: 400; color: inherit; outline: none; }
+.gl .gl-alta input:focus { border-color: var(--g-marca); }
+.gl .gl-alta__pie { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 18px calc(16px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #f0f0f3; }
+.gl .gl-alta__pie .gl-boton { width: 100%; height: 52px; border-radius: 10px; }
+.gl .gl-alta__estado { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 50px; text-align: center; }
+.gl .gl-alta__estado h1 { margin: 6px 0 0; }
+.gl .gl-alta__estado p { margin: 0; font-size: 15px; color: #3f3e4a; }
+/* Un solo botón principal en toda la app: el mismo que `.btn` de la app del estudio (44 px, radio 8, 600). */
+.gl .gl-boton, .gl .gl-alta__pie .gl-boton, .gl .gl-pie-elegir .gl-continuar .gl-boton, .gl .gl-ubicacion .gl-boton { height: 44px; min-height: 44px; border-radius: 8px; font-size: 16px; font-weight: 600; box-shadow: none; }
+.gl .gl-ubicacion .gl-boton:not(.gl-claro) { bottom: calc(70px + env(safe-area-inset-bottom)); }
+
+/* Medidas del vídeo de referencia (17-dic-2026), a 402×874 pt con las zonas seguras del iPhone 16 Pro. */
+.gl main[data-pantalla='bandeja'] h1, .gl main[data-pantalla='feed'] h1 { margin: 2px 0 5px; font-size: 18px; font-weight: 500; letter-spacing: 0; }
+.gl main[data-pantalla='bandeja'] .gl-buscar { margin: 0 0 6px; border-radius: 8px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar svg { color: var(--accent); }
+.gl main[data-pantalla='bandeja'] .gl-fila { min-height: 64px; padding: 10px 0; }
+.gl .gl-grupo .gl-fila { min-height: 45px; padding: 0; }
+.gl .gl-ficha { gap: 8px; }
+.gl .gl-logos { gap: 15px; }
+.gl .gl-logos a { width: 66px; font-size: 12px; }
+
+/* Pantallas de segundo nivel y Feed, como la referencia. */
+.gl main[data-sub] { padding-top: calc(max(env(safe-area-inset-top), 14px) + 14.5px); }
+.gl .gl-cab { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 18px; }
+.gl .gl-cab h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: 0; }
+.gl .gl-cab a { position: absolute; left: -4px; top: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, .08); color: var(--g-ink); }
+.gl main[data-sub] .gl-datos .gl-dato { font-size: 14px; }
+.gl main[data-sub] .gl-datos .gl-dato input { height: 44px; border-radius: 8px; }
+.gl main[data-sub] .gl-datos .gl-boton { position: sticky; bottom: calc(max(env(safe-area-inset-bottom), 10px) + 62px); }
+.gl .gl-logos--feed { margin: 14px -20px 0; padding: 0 20px; }
+.gl main[data-pantalla='feed'] h2 { margin: 24px 0 10px; font-size: 18px; font-weight: 500; }
+
+/* Hoja «Selecciona un estudio» (selector de negocio de la referencia). */
+.gl .gl-cabeza button { font: inherit; font-size: 15px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
+.gl-hoja-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; }
+.gl-hoja { width: 100%; max-height: 88dvh; overflow: auto; background: #fff; border-radius: 20px 20px 0 0; padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px); animation: gl-hoja-sube .25s ease-out; }
+@keyframes gl-hoja-sube { from { transform: translateY(100%); } to { transform: none; } }
+.gl-hoja__asa { display: block; width: 40px; height: 4px; border-radius: 2px; background: #d4d4d8; margin: 0 auto 8px; }
+.gl-hoja__cab { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; }
+.gl-hoja__cab h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.gl-hoja__x { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #f4f4f5; display: grid; place-items: center; cursor: pointer; }
+.gl-hoja__lista { list-style: none; margin: 8px 0 0; padding: 0; }
+.gl-hoja__lista a { display: flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; text-decoration: none; font-size: 16px; border-bottom: 1px solid #f0f0f2; }
+.gl-hoja__mas { display: block; text-align: center; padding: 14px 0 4px; color: var(--accent); text-decoration: none; font-size: 15px; }
+
+/* «Negocios anfitriones»: el bloque blanco sube hasta el borde superior (zona segura incluida) y ocupa todo el ancho,
+   sin la franja gris por encima ni a los lados que tenía. */
+.gl main[data-pantalla='inicio'] .gl-anfitriones {
+  --arriba: calc(max(env(safe-area-inset-top), 14px) + 18px);
+  margin: calc(-1 * var(--arriba)) -20px 0; padding: var(--arriba) 20px 12px;
+}
+
+/* Hoja «Selecciona un estudio» como en la referencia: cristal, flotante, alta y con la lista en una tarjeta blanca. */
+.gl [data-testid='hoja-estudios'] .gl-hoja {
+  max-width: 480px; min-height: 84dvh; max-height: 90dvh; margin: 0 auto 8px; width: calc(100% - 16px); gap: 0;
+  padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 36px; border: 1px solid rgba(255,255,255,.8);
+  background: rgba(246,246,248,.78); -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow: 0 10px 40px rgba(20,16,50,.18);
+}
+.gl [data-testid='hoja-estudios'] .gl-hoja__lista { margin-top: 24px; padding: 0 14px; border-radius: 12px; background: #fff; }
+.gl [data-testid='hoja-estudios'] .gl-hoja__lista li:last-child a { border-bottom: 0; }
+.gl [data-testid='hoja-estudios'] .gl-hoja__mas { margin-top: auto; }
+@media (prefers-reduced-transparency: reduce) { .gl [data-testid='hoja-estudios'] .gl-hoja { background: #f6f6f8; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Referencia: Bandeja y Feed son pantallas blancas enteras (sin franja gris arriba) y la barra inactiva se lee oscura. */
+.gl:has(main[data-pantalla='bandeja']), .gl:has(main[data-pantalla='feed']) { background: #fff; }
+
+.gl .gl-editar-foto { align-self: center; min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #e6e5ea; color: inherit; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+
+/* «Información personal» como la referencia: foto y «Editar foto» arriba, y los campos seguidos. */
+.gl .gl-fotos { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+.gl .gl-foto-ficha { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gl .gl-foto-ficha .gl-foto { width: 64px; height: 64px; margin: 0 0 6px; }
+.gl .gl-foto-ficha .gl-foto svg[data-con-foto] { display: none; }
+.gl .gl-foto-ficha__estudio { font-size: 12px; color: var(--g-gris); }
+.gl .gl-preguntas { margin-bottom: 24px; }
+.gl .gl-preguntas details { border-bottom: 1px solid var(--g-linea); }
+.gl .gl-preguntas summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; list-style: none; cursor: pointer; font-weight: 500; }
+.gl .gl-preguntas summary::-webkit-details-marker { display: none; }
+.gl .gl-preguntas summary svg { flex-shrink: 0; }
+.gl .gl-preguntas details[open] summary svg { transform: rotate(180deg); }
+.gl .gl-preguntas p { margin: 0 0 14px; font-size: 14px; color: var(--g-gris); }
+.gl a.gl-boton { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.gl .gl-version { margin: 0 0 20px; padding: 14px 16px; border-radius: 14px; background: var(--card); }
+.gl .gl-version h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; color: var(--g-ink); }
+.gl .gl-version p { margin: 0; font-size: 14px; color: var(--g-gris); }
+.gl .gl-version__fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gl .gl-version__fila button { flex: none; width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; background: none; color: var(--g-gris); }
+
+/* Medidas sobre las capturas de la referencia (18-dic-2026): títulos en peso medio, ajustes en filas sueltas. */
+.gl main[data-pantalla='inicio'] h2 { font-weight: 500; }
+.gl main[data-pantalla='inicio'] { padding-top: calc(max(env(safe-area-inset-top), 14px) + 9px); }
+.gl main[data-pantalla='inicio'] .gl-anfitriones { --arriba: calc(max(env(safe-area-inset-top), 14px) + 9px); padding-bottom: 8px; }
+.gl main[data-pantalla='inicio'] .gl-cabeza h2 { margin: 0 0 10px; }
+.gl main[data-pantalla='inicio'] .gl-logos a { font-size: 11px; }
+.gl div.gl-sinreservas { gap: 12px; padding: 36px 16px; }
+.gl .gl-completadas + div.gl-sinreservas { margin-top: 16px; padding: 24px 16px; gap: 10px; }
+.gl .gl-completadas { min-height: 71px; margin-bottom: 0; }
+
+.gl .gl-ajustes h2 { margin: 28px 0 0; font-size: 20px; }
+.gl .gl-ajustes:first-of-type h2 { margin-top: 12px; }
+.gl .gl-ajustes > p { margin: 18px 0 0; font-size: 14px; line-height: 20px; color: var(--g-gris); }
+.gl .gl-ajustes h2 + .gl-ajuste { margin-top: 16px; }
+.gl .gl-ajustes p + .gl-ajuste { margin-top: 22px; }
+.gl .gl-ajuste { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 16px; margin-top: 8px; border-radius: 8px; background: var(--card); font-size: 16px; }
+.gl .gl-ajuste span { flex: 1; min-width: 0; }
+.gl .gl-ajuste em { font-style: normal; color: var(--g-gris); font-size: 14px; }
+.gl .gl-ajuste svg { flex: none; color: var(--g-gris); }
+
+.gl .gl-intro { margin-top: 14px; font-size: 16px; line-height: 22px; }
+.gl main[data-sub] .gl-intro ~ h2 { margin: 22px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--g-linea); font-size: 20px; }
+.gl .gl-preguntas { margin-bottom: 20px; }
+.gl .gl-preguntas details { border-bottom: 0; }
+.gl .gl-preguntas details:last-child { border-bottom: 1px solid var(--g-linea); padding-bottom: 8px; }
+.gl .gl-preguntas summary { min-height: 0; padding: 16px 0 12px; font-size: 16px; font-weight: 400; }
+.gl .gl-preguntas summary svg { color: var(--g-gris); }
+.gl .gl-preguntas p { font-size: 14px; line-height: 20px; }
+.gl .gl-preguntas .gl-enlace { padding: 0; color: var(--accent); font-weight: 500; }
+
+/* Feed: blanco hasta abajo. */
+.gl main[data-pantalla='feed'] { min-height: 100dvh; background: #fff; }
+.gl main[data-pantalla='feed'] h2 { margin: 32px 0 14px; }
+.gl .gl-logos--feed span { font-size: 11px; }
+.gl main[data-sub] .gl-ajustes h2, .gl main[data-sub] .gl-intro ~ h2 { font-weight: 500; }
+.gl .gl-ajustes:first-of-type h2 { margin-top: 22px; }
+.gl .gl-intro { font-size: 15.5px; }
+.gl .gl-preguntas details[open] summary svg { transform: none; }
+.gl .gl-preguntas p { font-size: 13.5px; }
+.gl main[data-pantalla='feed'] .gl-logos--feed { margin-top: 19px; }
+.gl button.gl-ajuste { width: 100%; border: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; }
+
+/* Bandeja como la captura del fundador (18-dic-2026): título grande, buscador gris y la línea desde el nombre. */
+.gl main[data-pantalla='bandeja'] { min-height: 100dvh; background: #fff; }
+.gl main[data-pantalla='bandeja'] h1 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar { border: 0; background: #f0f0f3; border-radius: 10px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar svg { color: var(--g-gris); }
+.gl main[data-pantalla='bandeja'] .gl-fila { border-bottom: 0; padding: 0; gap: 14px; }
+.gl main[data-pantalla='bandeja'] .gl-fila [data-avatar-estudio] { box-shadow: 0 0 0 1px var(--g-linea); }
+.gl main[data-pantalla='bandeja'] .gl-conv { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 10px 0; border-bottom: 1px solid var(--g-linea); }
+
+/* «Recomendado»: los estudios que pagan Tentare. Sin icono (19-dic): una etiqueta de cristal sobre la
+   foto, en versalitas pequeñas, como las de una revista; en la fila sin foto, solo texto en el color de acento. */
+.gl .gl-recomendado { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 7px; background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); color: #1c1c22; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; line-height: 1; }
+.gl .gl-portada > .gl-recomendado { position: absolute; top: 12px; left: 12px; }
+.gl .gl-fila .gl-recomendado { display: block; height: auto; padding: 0; margin-bottom: 3px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--gl-acento, #635cdf); font-size: 10.5px; }
+@media (prefers-reduced-transparency: reduce) { .gl .gl-recomendado { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Email y contraseña (19-dic): filas en «Información personal» y una pantalla para cada uno, con código. */
+.gl .gl-accesos { margin-top: 8px; }
+.gl .gl-accesos .gl-ajuste span { flex: none; }
+.gl .gl-accesos .gl-ajuste svg { margin-left: auto; }
+.gl .gl-accesos .gl-ajuste em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.gl .gl-acceso { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; animation: gl-acceso-entra .24s cubic-bezier(.2, .8, .2, 1); }
+.gl .gl-acceso .gl-dato { margin-bottom: 0; font-size: 13px; font-weight: 500; }
+.gl .gl-acceso .gl-dato input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--g-linea); border-radius: 10px; background: var(--card); font: inherit; font-size: 16px; font-weight: 400; color: inherit; }
+.gl .gl-acceso__texto { margin: 0; font-size: 15px; line-height: 22px; color: var(--g-ink); overflow-wrap: anywhere; }
+.gl .gl-acceso__ayuda { margin: -6px 0 0; font-size: 13px; line-height: 18px; color: var(--g-gris); }
+.gl .gl-acceso .gl-fallo { margin: 0; }
+.gl .gl-acceso .gl-boton { margin-top: 6px; }
+.gl .gl-acceso__codigo { display: flex; flex-direction: column; gap: 10px; }
+.gl .gl-acceso__codigo > span { font-size: 13px; color: var(--g-gris); }
+.gl .gl-acceso__codigo b { color: var(--g-ink); font-weight: 600; }
+.gl .gl-acceso__reenviar { align-self: center; padding: 4px 0; color: var(--g-marca); font-size: 14px; }
+.gl .gl-acceso__reenviar:disabled { color: var(--g-gris); }
+.gl .gl-clave__caja { position: relative; display: block; }
+.gl .gl-clave__caja input { padding-right: 48px !important; }
+.gl .gl-clave__caja button { position: absolute; top: 6px; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; background: none; color: var(--g-gris); }
+@keyframes gl-acceso-entra { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .gl .gl-acceso { animation: none; } }
+
+/* Kit de la app — Feed y Buscar (dic-2026). Tarjetas blancas de 20 px sobre el gris del kit, foto que entra con fundido,
+   entrada escalonada y respuesta al toque. Todo el movimiento se apaga con «reducir movimiento». */
+.gl [data-foto] { position: relative; overflow: hidden; }
+.gl [data-foto] > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity .35s ease; }
+.gl [data-foto='lista'] > img { opacity: 1; }
+.gl [data-foto] > .gl-recomendado { z-index: 1; }
+
+.gl .gl-posts { display: flex; flex-direction: column; gap: 14px; }
+.gl .gl-post { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 20px; background: var(--card); box-shadow: 0 1px 2px rgba(20,16,50,.04), 0 6px 20px rgba(20,16,50,.06); animation: gl-entra .4s cubic-bezier(.2,.8,.2,1) both; }
+.gl .gl-post:nth-child(2) { animation-delay: .06s; }
+.gl .gl-post:nth-child(3) { animation-delay: .12s; }
+.gl .gl-post:nth-child(n+4) { animation-delay: .18s; content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.gl .gl-post__quien { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.gl .gl-post__quien b { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.gl .gl-post__quien small { margin-top: 2px; font-size: 12.5px; }
+.gl .gl-post__cuando { font-size: 12.5px; }
+.gl .gl-post__foto { display: block; aspect-ratio: 4 / 3; margin: 0 -4px; border-radius: 14px; background: #ececf0; }
+.gl .gl-post__evento { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 12px; border-radius: 14px; background: rgba(99,92,223,.08); color: #635cdf; }
+.gl .gl-post__evento b { display: block; color: var(--g-ink); font-size: 14px; font-weight: 600; }
+.gl .gl-post__evento small { font-size: 12.5px; }
+.gl .gl-post__texto { margin: 0; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.gl .gl-post__texto[data-cortado] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.gl .gl-post__mas { align-self: flex-start; margin-top: -6px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: #635cdf; }
+
+/* El Feed deja de ser blanco entero: el gris del kit para que se lean las tarjetas. */
+.gl:has(main[data-pantalla='feed']) { background: var(--background); }
+.gl main[data-pantalla='feed'] { background: transparent; }
+.gl main[data-pantalla='feed'] h2 { margin: 28px 0 12px; }
+
+/* Buscar: cada resultado, una tarjeta; las horas, píldoras del color de marca. */
+.gl main[data-pantalla='buscar'] ul { display: flex; flex-direction: column; gap: 12px; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible) { border-radius: 20px; background: var(--card); box-shadow: 0 1px 2px rgba(20,16,50,.04), 0 6px 20px rgba(20,16,50,.06); animation: gl-entra .4s cubic-bezier(.2,.8,.2,1) both; transition: scale .15s ease; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(2) { animation-delay: .05s; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(3) { animation-delay: .1s; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(n+4) { animation-delay: .15s; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(n+9) { content-visibility: auto; contain-intrinsic-size: auto 120px; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):active { scale: .985; }
+.gl main[data-pantalla='buscar'] li > .gl-fila { padding: 12px 14px; border-bottom: 0; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta { margin: 0; padding: 8px 8px 14px; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta .gl-portada { border-radius: 14px; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta .gl-pie { padding: 12px 6px 0; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta .gl-pie b { font-size: 16px; font-weight: 600; }
+.gl main[data-pantalla='buscar'] .gl-horas { padding: 12px 6px 0; }
+.gl main[data-pantalla='buscar'] .gl-horas a { min-height: 34px; background: rgba(99,92,223,.08); color: #635cdf; transition: background .15s ease; }
+.gl main[data-pantalla='buscar'] .gl-horas a:active { background: rgba(99,92,223,.16); }
+.gl main[data-pantalla='buscar'] .gl-campo { background: var(--card); box-shadow: 0 1px 2px rgba(20,16,50,.04), 0 4px 14px rgba(20,16,50,.05); }
+.gl main[data-pantalla='buscar'] .gl-campo:focus-within { outline: 2px solid #635cdf; }
+.gl main[data-pantalla='buscar'] > .gl-fila[data-elegido] { margin-bottom: 14px; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--card); box-shadow: 0 6px 20px rgba(20,16,50,.08); animation: gl-entra .3s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gl .gl-post, .gl main[data-pantalla='buscar'] ul > li, .gl main[data-pantalla='buscar'] > .gl-fila[data-elegido] { animation: none !important; transition: none !important; }
+  .gl [data-foto] > img { transition: none; }
+}
+/* El aviso de alta bajo «Seguir» se lee ENTERO: sin el recorte a tres líneas de la descripción. */
+.gl .gl-quien p.gl-acepto { display: block; overflow: visible; -webkit-line-clamp: unset; margin: 4px 0 0; text-align: left; }

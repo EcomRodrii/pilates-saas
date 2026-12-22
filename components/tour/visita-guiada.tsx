@@ -445,8 +445,8 @@ function nombrePantalla(paso: PasoVisita): string {
   const base = rutaBase(paso.ruta);
   const nombres: Record<string, string> = {
     '/dashboard': 'el Resumen', '/configuracion': 'Configuración', '/calendario': 'el Calendario', '/citas': 'Citas', '/clientas': 'la ficha de un cliente',
-    '/productos': 'Paquetes', '/cobros': 'Cobros', '/pos': 'la Caja', '/equipo': 'Equipo', '/sustituciones': 'Sustituciones',
-    '/automatizaciones': 'Automatizaciones', '/centro-de-control': 'el Centro de Control', '/mensajeria': 'Mensajería', '/marketing': 'Marketing',
+    '/productos': 'Membresías', '/cobros': 'Cobros', '/pos': 'la Caja', '/equipo': 'Equipo', '/sustituciones': 'Sustituciones',
+    '/rendimiento': 'Rendimiento', '/mensajeria': 'Mensajería', '/marketing': 'Marketing',
     '/informes': 'Informes', '/cierre': 'el Cierre de año', '/primeros-pasos': 'Primeros pasos',
   };
   return nombres[base] ?? 'otra pantalla';

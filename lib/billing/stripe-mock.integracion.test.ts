@@ -55,7 +55,32 @@ const CUSTOMER = 'cus_ArnesAlumna';
 const BEARER = { authorization: 'Bearer token-de-prueba' };
 
 const RPCS_BASE: Record<string, Rpc> = {
-  reclamar_webhook_event: () => ({ data: true, error: null }),
+  reclamar_webhook_event: (args, db) => {
+    const id = String(args.p_event_id);
+    db.tablas.webhook_events ??= [];
+    const fila = db.tablas.webhook_events.find(e => e.id === id);
+    if (!fila) {
+      db.tablas.webhook_events.push({ id, tipo: args.p_tipo, estado: 'procesando', reclamado_en: new Date().toISOString() });
+      return { data: true, error: null };
+    }
+    if (fila.estado === 'fallido') {
+      fila.estado = 'procesando';
+      fila.reclamado_en = new Date().toISOString();
+      return { data: true, error: null };
+    }
+    return { data: false, error: null };
+  },
+  completar_webhook_event: (args, db) => {
+    const fila = db.tablas.webhook_events?.find(e => e.id === args.p_event_id);
+    if (fila?.estado === 'procesando') fila.estado = 'completado';
+    return { data: null, error: null };
+  },
+  fallar_webhook_event: (args, db) => {
+    const fila = db.tablas.webhook_events?.find(e => e.id === args.p_event_id);
+    if (fila?.estado === 'procesando') fila.estado = 'fallido';
+    return { data: null, error: null };
+  },
+  guardar_cuenta_stripe_webhook: () => ({ data: null, error: null }),
 };
 
 function baseEstudio(extra: Record<string, Record<string, unknown>[]> = {}, socia: Record<string, unknown> = {}, rpcs: Record<string, Rpc> = {}): BaseMemoria {
@@ -323,7 +348,7 @@ test('2d · Tienda: pagar con Bizum (Checkout de Stripe con tarjeta y Bizum)', {
   assert.deepEqual(parametrosDe(p).payment_method_types, ['card', 'bizum']);
 });
 
-test('2e · Tienda: una socia sin Customer en el estudio (se crea, con su clave)', { skip: omitir }, async () => {
+test('2e · Tienda: un cliente sin Customer en el estudio (se crea, con su clave)', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES }, { stripe_customer_id: null });
   preparar(db);
   const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
@@ -377,6 +402,164 @@ test('2g · Tienda sin cuenta (invitada) paga una clase: Customer de invitada y 
   unaPeticion('POST', /^\/v1\/customers\/[^/]+$/, r, db);
   const pi = parametrosDe(unaPeticion('POST', '/v1/payment_intents', r, db));
   assert.equal(pi.amount, 1500);
+});
+
+test('2h · Alta mínima: la invitada paga con solo nombre y correo (sin teléfono), sin cobro real', { skip: omitir }, async () => {
+  const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const db = baseEstudio({
+    planes_tarifa: PLANES,
+    sesiones: [{ id: 'ses-arnes-3', studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null }],
+    plan_tipos_clase: [],
+  }, {}, { aforo_efectivo: () => ({ data: 10, error: null }), evaluar_reserva: evaluarSinPlanConSitio });
+  preparar(db);
+  comoAlumna(null);
+  const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+  for (const telefono of [undefined, '']) {
+    const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+      method: 'POST',
+      body: { studioId: STUDIO, planId: 'plan-suelta', sesionId: 'ses-arnes-3', socioEmail: 'invitada-minima@example.com', socioNombre: 'Invitada', ...(telefono === undefined ? {} : { socioTelefono: telefono }), aceptaCondiciones: true },
+    });
+    sinRechazos(r, db);
+    assert.equal(r.status, 200, contexto(r, db));
+    assert.equal(parametrosDe(unaPeticion('POST', '/v1/customers', r, db)).phone, undefined, 'sin teléfono no se manda `phone` a Stripe');
+    assert.equal(parametrosDe(unaPeticion('POST', '/v1/payment_intents', r, db)).amount, 1500);
+  }
+});
+
+// ── 2i–2l · Un bono SIN clase: una compra viva por persona y plan (compras_plan_abiertas) ──
+// Antes la clave llevaba el minuto: el mismo bono desde otro dispositivo, en otro minuto,
+// era un SEGUNDO cobro pagable. Cada prueba: el contexto A (móvil) compra, y el B (otro
+// dispositivo, sin el client_secret de A) vuelve a pedirlo 61 s después.
+
+/** Cada creación, un cobro con id propio (stripe-mock devuelve siempre el mismo); su GET, con el estado que se le diga. */
+function cobrosConEstado(estados: Record<string, string>) {
+  let n = 0;
+  retocar((p, j) => {
+    if (p.metodo === 'POST' && p.ruta === '/v1/payment_intents') {
+      const id = `pi_ArnesCompra${++n}`;
+      return { ...j, id, client_secret: `${id}_secret_arnes`, status: 'requires_payment_method' };
+    }
+    const m = p.metodo === 'GET' && /^\/v1\/payment_intents\/(pi_ArnesCompra\d+)$/.exec(p.ruta);
+    if (m) return { ...j, id: m[1], client_secret: `${m[1]}_secret_arnes`, status: estados[m[1]] ?? 'requires_payment_method', amount: 9000, latest_charge: null };
+    return undefined;
+  });
+}
+
+async function comprarBono(desfaseMs = 0) {
+  const ahora = Date.now;
+  if (desfaseMs) Date.now = () => ahora() + desfaseMs;
+  try {
+    const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+    return await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+      method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA }, headers: BEARER,
+    });
+  } finally {
+    Date.now = ahora;
+  }
+}
+
+const filasCompra = (db: BaseMemoria) => (db.tablas.compras_plan_abiertas ?? []) as Record<string, unknown>[];
+
+test('2i · Bono sin clase: reintentar la MISMA compra desde otro contexto y en otro minuto no crea otro cobro', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  preparar(db);
+  cobrosConEstado({});
+  const a = await comprarBono();
+  sinRechazos(a, db);
+  assert.equal(a.status, 200, contexto(a, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 1);
+  const idem = peticiones('POST', '/v1/payment_intents')[0].idempotencia ?? '';
+  assert.match(idem, /^checkout-embebido-plan-v1-cpa-/, 'la clave es la fila, no el minuto');
+  assert.equal(filasCompra(db).length, 1);
+  assert.equal(filasCompra(db)[0].payment_intent_id, 'pi_ArnesCompra1');
+
+  const b = await comprarBono(61_000);
+  sinRechazos(b, db);
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 1, `B no debe crear un segundo cobro\n${contexto(b, db)}`);
+  assert.equal(b.json.clientSecret, a.json.clientSecret, 'B recibe el MISMO cobro que A');
+  assert.equal(b.json.total, 90);
+  assert.equal(filasCompra(db).length, 1);
+});
+
+test('2j · Bono sin clase: A ya pagó y el webhook no lo ha entregado: B no paga otra vez', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  preparar(db);
+  cobrosConEstado({ pi_ArnesCompra1: 'succeeded' });
+  assert.equal((await comprarBono()).status, 200);
+  const b = await comprarBono(61_000);
+  sinRechazos(b, db);
+  assert.equal(b.status, 409, contexto(b, db));
+  assert.equal(b.json.codigo, 'pago-en-curso');
+  assert.equal(b.json.clientSecret, undefined);
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 1, contexto(b, db));
+});
+
+test('2k · Bono sin clase: con la compra anterior ENTREGADA, comprar otro bono sí funciona', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES, recibos: [] });
+  preparar(db);
+  cobrosConEstado({ pi_ArnesCompra1: 'succeeded' });
+  assert.equal((await comprarBono()).status, 200);
+  // El webhook la entregó: su recibo, con el id que deriva del cobro.
+  db.tablas.recibos.push({ id: 'rec-web-ArnesCompra1', studio_id: STUDIO });
+  const b = await comprarBono(61_000);
+  sinRechazos(b, db);
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 2, 'la segunda compra legítima tiene su propio cobro');
+  assert.equal(b.json.clientSecret, 'pi_ArnesCompra2_secret_arnes');
+  assert.deepEqual(filasCompra(db).map(f => [f.estado, f.payment_intent_id]), [['CERRADA', 'pi_ArnesCompra1'], ['ABIERTA', 'pi_ArnesCompra2']]);
+  const claves = peticiones('POST', '/v1/payment_intents').map(p => p.idempotencia);
+  assert.notEqual(claves[0], claves[1], 'otra compra, otra clave');
+});
+
+test('2l · Bono sin clase: con la compra anterior CANCELADA, comprar otra vez sí funciona', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  preparar(db);
+  cobrosConEstado({ pi_ArnesCompra1: 'canceled' });
+  assert.equal((await comprarBono()).status, 200);
+  const b = await comprarBono(61_000);
+  sinRechazos(b, db);
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 2);
+  assert.equal(peticiones('POST', /\/cancel$/).length, 0, 'un cobro ya cancelado no se vuelve a cancelar');
+  assert.deepEqual(filasCompra(db).map(f => f.estado), ['CERRADA', 'ABIERTA']);
+});
+
+test('2n · Bono sin clase de una INVITADA (solo email): no usa el ancla, nadie recibe su cobro por saber su email', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  comoAlumna(null);
+  cobrosConEstado({});
+  const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+  const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioEmail: 'invitada-bono@example.com', socioNombre: 'Invitada' },
+  });
+  sinRechazos(r, db);
+  assert.equal(r.status, 200, contexto(r, db));
+  assert.deepEqual(filasCompra(db), [], 'sin socia del token no hay fila de compra');
+  assert.match(peticiones('POST', '/v1/payment_intents')[0].idempotencia ?? '', /^checkout-embebido-v2-/, 'la invitada sigue con su clave de siempre');
+});
+
+test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior antes de abrir otro', { skip: omitir }, async () => {
+  const db = baseEstudio({
+    planes_tarifa: PLANES,
+    codigos_descuento: [{ id: 'cod-diez', studio_id: STUDIO, codigo: 'DIEZ', tipo: 'PORCENTAJE', valor: 10, activo: true, usos: 0, max_usos: null, desde: null, hasta: null, solo_nuevas: false, planes: null }],
+  });
+  preparar(db);
+  cobrosConEstado({});
+  retocar((p, j) => (p.metodo === 'POST' && p.ruta === '/v1/payment_intents/pi_ArnesCompra1/cancel' ? { ...j, id: 'pi_ArnesCompra1', status: 'canceled', metadata: {} } : undefined));
+  assert.equal((await comprarBono()).status, 200);
+  const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+  const b = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA, codigoDescuento: 'DIEZ' }, headers: BEARER,
+  });
+  sinRechazos(b, db);
+  // Si el código del fixture no se aplica (forma del modelo), el contenido es el mismo y se reutiliza: la prueba lo dice.
+  if (b.json.codigoAplicado !== true) assert.fail(`el código de fixture no se aplicó: ${JSON.stringify(b.json)}`);
+  assert.equal(b.status, 200, contexto(b, db));
+  unaPeticion('POST', '/v1/payment_intents/pi_ArnesCompra1/cancel', b, db);
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 2);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -569,10 +752,10 @@ async function objetoDeStripeMock(ruta: string): Promise<Record<string, unknown>
 }
 
 let eventos = 0;
-async function entregarEvento(tipo: string, objeto: Record<string, unknown>) {
+async function entregarEvento(tipo: string, objeto: Record<string, unknown>, idEstable?: string) {
   const Stripe = (await import('stripe')).default;
   const payload = JSON.stringify({
-    id: `evt_arnes_${++eventos}_${Date.now()}`, object: 'event', type: tipo, account: CUENTA, api_version: '2026-06-24.dahlia',
+    id: idEstable ?? `evt_arnes_${++eventos}_${Date.now()}`, object: 'event', type: tipo, account: CUENTA, api_version: '2026-06-24.dahlia',
     created: Math.floor(Date.now() / 1000), livemode: false, pending_webhooks: 1, request: { id: null, idempotency_key: null },
     data: { object: objeto },
   });
@@ -595,17 +778,33 @@ test('7a · Webhook checkout.session.completed (mode payment) de un recibo', { s
       metadata: { reciboId: 'rec-arnes-wh', origen: 'tarjeta_recibo', studioId: STUDIO },
     } : undefined));
   const sesion = await objetoDeStripeMock('/v1/checkout/sessions/cs_test_ArnesPago');
-  const r = await entregarEvento('checkout.session.completed', {
+  const evento = {
     ...sesion, mode: 'payment', status: 'complete', payment_status: 'paid', amount_total: 4500, customer: CUSTOMER,
     payment_intent: 'pi_ArnesPago', setup_intent: null,
     metadata: { studioId: STUDIO, reciboId: 'rec-arnes-wh', socioId: SOCIA, pagadorVerificado: '1' },
-  });
+  };
+  const eventId = 'evt_arnes_cobro_reintento';
+  // Simula fallo de BD después del 200 a Stripe. La fila queda `fallido` y el
+  // cron/reenvío puede reclamarla; el segundo intento completa el cobro.
+  db.fallarSiguienteEscritura('recibos', 'update');
+  const primerIntento = await entregarEvento('checkout.session.completed', evento, eventId);
+  assert.equal(primerIntento.status, 200, contexto(primerIntento, db));
+  assert.equal(db.tablas.recibos[0].estado, 'PENDIENTE');
+  assert.equal(db.tablas.webhook_events.find(f => f.id === `connect:${eventId}`)?.estado, 'fallido');
+
+  const r = await entregarEvento('checkout.session.completed', evento, eventId);
   sinRechazos(r, db);
   assert.equal(r.status, 200, contexto(r, db));
   assert.equal(db.tablas.recibos[0].estado, 'COBRADO', contexto(r, db));
   // Pagó ella misma con su sesión: se guarda la tarjeta con la que pagó.
   assert.match(unaPeticion('GET', '/v1/payment_intents/pi_ArnesPago', r, db).query, /expand/);
   assert.equal(db.tablas.socios[0].stripe_payment_method_id, 'pm_ArnesPagada', contexto(r, db));
+  const escriturasFinales = db.escrituras.length;
+  const reciboFinal = { ...db.tablas.recibos[0] };
+  const duplicado = await entregarEvento('checkout.session.completed', evento, eventId);
+  assert.equal(duplicado.json.duplicate, true, contexto(duplicado, db));
+  assert.equal(db.escrituras.length, escriturasFinales, 'una reentrega completada no repite efectos económicos');
+  assert.deepEqual(db.tablas.recibos[0], reciboFinal);
 });
 
 // Estos dos eventos no le piden nada a Stripe (todo sale del propio evento): lo que se
@@ -652,12 +851,17 @@ test('7c · Webhook charge.refunded (total) de una clase pagada: lista los reemb
   retocar((p, j) => (p.metodo === 'GET' && p.ruta === '/v1/refunds'
     ? { ...j, data: [{ ...((j.data as object[])[0] ?? {}), status: 'succeeded' }], has_more: false } : undefined));
   const cargo = await objetoDeStripeMock('/v1/charges/ch_ArnesClase');
-  const r = await entregarEvento('charge.refunded', { ...cargo, id: 'ch_ArnesClase', payment_intent: 'pi_ArnesClase', amount: 1500, amount_refunded: 1500, refunded: true });
+  const evento = { ...cargo, id: 'ch_ArnesClase', payment_intent: 'pi_ArnesClase', amount: 1500, amount_refunded: 1500, refunded: true };
+  const r = await entregarEvento('charge.refunded', evento, 'evt_arnes_reembolso');
   sinRechazos(r, db);
   assert.equal(r.status, 200, contexto(r, db));
   const lista = unaPeticion('GET', '/v1/refunds', r, db);
   assert.match(lista.query, /charge=ch_ArnesClase/);
   assert.equal(lista.cuenta, CUENTA);
+  const devolucionesAntes = db.tablas.devoluciones?.length ?? 0;
+  const retry = await entregarEvento('charge.refunded', evento, 'evt_arnes_reembolso');
+  assert.equal(retry.json.duplicate, true, contexto(retry, db));
+  assert.equal(db.tablas.devoluciones?.length ?? 0, devolucionesAntes, 'un reintento de reembolso no duplica su anotación');
 });
 
 test('7d · Webhook charge.refund.updated (el reembolso pendiente sale)', { skip: omitir }, async () => {
@@ -706,14 +910,21 @@ test('7f · De la Tienda al webhook: payment_intent.succeeded con la metadata RE
   preparar(db);
   retocar((p, j) => (p.metodo === 'GET' && p.ruta === '/v1/payment_methods/pm_ArnesTienda' ? { ...j, type: 'card', customer: CUSTOMER } : undefined));
   const pi = await objetoDeStripeMock('/v1/payment_intents/pi_ArnesTienda');
-  const r = await entregarEvento('payment_intent.succeeded', {
+  const eventoBono = {
     ...pi, id: 'pi_ArnesTienda', status: 'succeeded', amount: creado.amount, amount_received: creado.amount, customer: CUSTOMER,
     payment_method: 'pm_ArnesTienda', payment_method_types: ['card', 'link'], setup_future_usage: creado.setup_future_usage ?? null,
     metadata: creado.metadata, created: Math.floor(Date.now() / 1000),
-  });
+  };
+  const r = await entregarEvento('payment_intent.succeeded', eventoBono, 'evt_arnes_bono');
   sinRechazos(r, db);
   assert.equal(r.status, 200, contexto(r, db));
   const upd = unaPeticion('POST', '/v1/payment_intents/pi_ArnesTienda', r, db);
   assert.ok((parametrosDe(upd).metadata as Record<string, unknown>).reciboId, contexto(r, db));
   assert.equal(db.tablas.socios[0].stripe_payment_method_id, 'pm_ArnesTienda', contexto(r, db));
+  const suscripciones = db.tablas.suscripciones?.length ?? 0;
+  const recibos = db.tablas.recibos?.length ?? 0;
+  const duplicate = await entregarEvento('payment_intent.succeeded', eventoBono, 'evt_arnes_bono');
+  assert.equal(duplicate.json.duplicate, true, contexto(duplicate, db));
+  assert.equal(db.tablas.suscripciones?.length ?? 0, suscripciones, 'una reentrega no duplica la suscripción/bono');
+  assert.equal(db.tablas.recibos?.length ?? 0, recibos);
 });

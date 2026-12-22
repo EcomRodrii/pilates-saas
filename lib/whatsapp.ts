@@ -13,6 +13,7 @@
 
 import { fetchExterno } from './fetch-externo.ts';
 import { telefonoE164 } from './decision/mensajes-socia.ts';
+import { clasificarFalloWhatsApp, type ClaseFallo } from './marketing/clasificar-fallo.ts';
 
 const API_VERSION = process.env.WHATSAPP_API_VERSION ?? 'v21.0';
 
@@ -39,25 +40,47 @@ function destinoWhatsApp(to: string | null | undefined): string | null {
   return e164 ? e164.slice(1) : null;
 }
 
+/** Identificador de usuario de Meta por negocio (BSUID): `bsuid:<id>`. Sin teléfono, a esta persona solo se le contesta con él. */
+const BSUID = /^bsuid:([A-Za-z0-9._:-]{4,120})$/;
+
+/**
+ * Quién recibe, en la forma que pide la Cloud API: `to` con el teléfono, o `recipient` con el BSUID cuando no hay teléfono.
+ * ⚠️ El campo `recipient` para BSUID está sin probar contra Meta (ver docs/WHATSAPP-RESERVAS.md): con una cuenta aún sin
+ * BSUIDs devuelve error y el envío sale como fallo, no como duplicado.
+ */
+function receptor(to: string | null | undefined): { to: string } | { recipient: string } | null {
+  const b = typeof to === 'string' ? BSUID.exec(to.trim()) : null;
+  if (b) return { recipient: b[1] };
+  const d = destinoWhatsApp(to);
+  return d ? { to: d } : null;
+}
+
 /** Envía un mensaje de texto simple por WhatsApp. `to` en cualquier formato: se normaliza. */
 export async function enviarWhatsAppTexto(
   creds: WhatsAppCredenciales,
   to: string | null | undefined,
   texto: string,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const destino = destinoWhatsApp(to);
-  if (!destino) return { ok: false, error: 'Número de destino inválido' };
+): Promise<{ ok: true; id: string } | { ok: false; error: string; clase?: ClaseFallo }> {
+  const destino = receptor(to);
+  if (!destino) return { ok: false, error: 'Número de destino inválido', clase: 'DEFINITIVO' };
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${creds.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to: destino, type: 'text', text: { body: texto } }),
+      body: JSON.stringify({ messaging_product: 'whatsapp', ...destino, type: 'text', text: { body: texto } }),
     });
-    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string } } | null;
-    if (!res.ok) return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string; code?: number } } | null;
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: data?.error?.message ?? `WhatsApp API ${res.status}`,
+        clase: clasificarFalloWhatsApp({ status: res.status, codigoMeta: data?.error?.code }),
+      };
+    }
     return { ok: true, id: data?.messages?.[0]?.id ?? '' };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    // Sin respuesta (timeout, corte): la petición pudo llegar a Meta. La clase lo distingue de «no se pudo ni conectar».
+    return { ok: false, error: (e as Error).message, clase: clasificarFalloWhatsApp({ excepcion: e }) };
   }
 }
 
@@ -70,20 +93,25 @@ async function enviarInteractivo(
   creds: WhatsAppCredenciales,
   to: string | null | undefined,
   interactive: Record<string, unknown>,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const destino = destinoWhatsApp(to);
-  if (!destino) return { ok: false, error: 'Número de destino inválido' };
+): Promise<{ ok: true; id: string } | { ok: false; error: string; clase?: ClaseFallo }> {
+  const destino = receptor(to);
+  if (!destino) return { ok: false, error: 'Número de destino inválido', clase: 'DEFINITIVO' };
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${creds.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to: destino, type: 'interactive', interactive }),
+      body: JSON.stringify({ messaging_product: 'whatsapp', ...destino, type: 'interactive', interactive }),
     });
-    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string } } | null;
-    if (!res.ok) return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string; code?: number } } | null;
+    if (!res.ok) {
+      return {
+        ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}`,
+        clase: clasificarFalloWhatsApp({ status: res.status, codigoMeta: data?.error?.code }),
+      };
+    }
     return { ok: true, id: data?.messages?.[0]?.id ?? '' };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: (e as Error).message, clase: clasificarFalloWhatsApp({ excepcion: e }) };
   }
 }
 
@@ -105,6 +133,7 @@ export function enviarWhatsAppBotones(
 /** Mensaje con una lista desplegable de hasta 10 opciones (misma ventana de 24 h que los botones). */
 export function enviarWhatsAppLista(
   creds: WhatsAppCredenciales, to: string | null | undefined, texto: string, textoBoton: string, filas: FilaListaWhatsApp[],
+  tituloSeccion = 'Clases',
 ) {
   return enviarInteractivo(creds, to, {
     type: 'list',
@@ -112,12 +141,23 @@ export function enviarWhatsAppLista(
     action: {
       button: textoBoton.slice(0, 20),
       sections: [{
-        title: 'Clases',
+        title: tituloSeccion.slice(0, 24),
         rows: filas.slice(0, 10).map((f) => ({
           id: f.id, title: f.titulo.slice(0, 24), ...(f.descripcion ? { description: f.descripcion.slice(0, 72) } : {}),
         })),
       }],
     },
+  });
+}
+
+/** Mensaje con UN botón que abre un enlace (`cta_url`): el del checkout o el de la vinculación. Misma ventana de 24 h. */
+export function enviarWhatsAppEnlace(
+  creds: WhatsAppCredenciales, to: string | null | undefined, texto: string, textoBoton: string, url: string,
+) {
+  return enviarInteractivo(creds, to, {
+    type: 'cta_url',
+    body: { text: texto.slice(0, 1024) },
+    action: { name: 'cta_url', parameters: { display_text: textoBoton.slice(0, 20), url } },
   });
 }
 
@@ -370,4 +410,35 @@ export async function suscribirWabaAWebhook(token: string, wabaId: string): Prom
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+}
+
+/**
+ * Lecturas de verificación de Embedded Signup (ver `lib/whatsapp-chat/verificacion-conexion.ts`). ⚠️ Los campos `is_on_biz_app` y
+ * la forma de `subscribed_apps` están pendientes de comprobar con una cuenta real (docs/WHATSAPP-RESERVAS.md): si Meta no los
+ * devuelve, la verificación dice «desconocida» / «no suscrita» y NO afirma «Conectado».
+ */
+export async function leerCuentaWaba(token: string, wabaId: string): Promise<{ ok: boolean }> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${wabaId}?fields=id`, { headers: { Authorization: `Bearer ${token}` } });
+    return { ok: res.ok };
+  } catch { return { ok: false }; }
+}
+
+export async function leerNumeroConCoexistencia(token: string, phoneId: string): Promise<{ ok: boolean; enAppBusiness: boolean | null; wabaDelNumero: string | null }> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${phoneId}?fields=id,is_on_biz_app`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return { ok: false, enAppBusiness: null, wabaDelNumero: null };
+    const d = (await res.json().catch(() => null)) as { is_on_biz_app?: boolean } | null;
+    return { ok: true, enAppBusiness: typeof d?.is_on_biz_app === 'boolean' ? d.is_on_biz_app : null, wabaDelNumero: null };
+  } catch { return { ok: false, enAppBusiness: null, wabaDelNumero: null }; }
+}
+
+export async function leerAppsSuscritas(token: string, wabaId: string): Promise<string[] | null> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${wabaId}/subscribed_apps`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return null;
+    const d = (await res.json().catch(() => null)) as { data?: { whatsapp_business_api_data?: { id?: string } }[] } | null;
+    if (!Array.isArray(d?.data)) return null;
+    return d.data.map((x) => x.whatsapp_business_api_data?.id).filter((x): x is string => !!x);
+  } catch { return null; }
 }

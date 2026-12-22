@@ -109,6 +109,26 @@ export function tokensDeEstilo(e: Estilo): ModoTokens {
   };
 }
 
+// ── El kit de la app (capa nueva) ───────────────────────────────────────────
+//
+// Con la capa nueva encendida, la reserva web toma las FORMAS de la app (tarjetas, radios, día elegido, pulsación). El
+// color del estudio, su letra y su estilo siguen saliendo de Apariencia, como sin la capa (fundador, 20-dic-2026).
+
+/** Los radios de la app: tarjeta, control e input. `?radio=`… del widget los pisa. */
+export const RADIOS_KIT = { tarjeta: 16, boton: 8, input: 8 } as const;
+
+// Lo que no se pinta con variables: los campos y botones de los pasos (clases de Tailwind) y el día elegido, que en la app
+// es una pastilla suave con el texto en el acento. `!important` porque van en línea.
+const DIA = '.reserva-day-chip[aria-selected="true"]';
+const CSS_KIT = 'button:not(:disabled):active{transform:scale(.97);}'
+  + '.kit-tarjeta{box-shadow:none!important;animation:kit-sube .25s cubic-bezier(.32,.72,0,1) both;}'
+  + '@keyframes kit-sube{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}'
+  + '@media (prefers-reduced-motion:reduce){.kit-tarjeta{animation:none;}button:active{transform:none;}}'
+  + 'input.rounded-xl,button.rounded-2xl{border-radius:var(--reservar-radio-input,var(--reservar-radio-boton,8px));}'
+  + '.reserva-day-chip{border-radius:var(--reservar-radio-boton,8px)!important;box-shadow:none!important;transform:none!important;}'
+  + `${DIA}{background:color-mix(in oklab,var(--portal-brand) 14%,var(--portal-surface))!important;}`
+  + `${DIA} span{color:var(--portal-brand-texto,var(--portal-brand))!important;}`;
+
 /**
  * Lo que el layout le pasa a la página (cliente) por el proveedor. Con `web`,
  * además, el estilo de los widgets en su web tal como está publicado, sin
@@ -124,9 +144,10 @@ export function tokensDeEstilo(e: Estilo): ModoTokens {
  * es exactamente como se veía /reservar una vez cargada. Las claves se quedan
  * en la base de datos, sin leer.
  */
-export function temaAppParaReservar(crudo: unknown, web?: TemaAppReservar['web']): TemaAppReservar {
+export function temaAppParaReservar(crudo: unknown, web?: TemaAppReservar['web'], kit = false): TemaAppReservar {
   const e = estiloPorId(resolverApariencia(crudo).estilo);
-  return { tokens: tokensDeEstilo(e), oscuro: e.oscuro === true, ...(web ? { web } : {}) };
+  const conWeb = web ? { web } : {};
+  return { tokens: tokensDeEstilo(e), oscuro: e.oscuro === true, ...(kit ? { kit } : {}), ...conWeb };
 }
 
 /**
@@ -242,12 +263,15 @@ export function temaReservarCssText(
   crudo: unknown,
   marcaEstudio: MarcaEstudio | null,
   selector = ':root',
+  kit = false,
 ): string {
   const a = resolverApariencia(crudo);
   const e = estiloPorId(a.estilo);
   const tipo = tipografiaPorId(a.tipografia);
   const tokens = tokensDeEstilo(e);
   const decl: string[] = [];
+
+  if (kit) decl.push(`--reservar-radio-tarjeta: ${RADIOS_KIT.tarjeta}px;`, `--reservar-radio-boton: ${RADIOS_KIT.boton}px;`, '--reservar-ancho: 720px;');
 
   if (tipo.id === 'moderna') {
     decl.push(fuenteReservarCssVars());
@@ -281,5 +305,5 @@ export function temaReservarCssText(
 
   const pagina = e.id === 'crema' ? ''
     : `body{background:${e.background};}` + (e.oscuro ? `${selector}{color-scheme:dark;}` : '');
-  return `${selector} { ${decl.join(' ')} }${pagina}`;
+  return `${selector} { ${decl.join(' ')} }${pagina}${kit ? CSS_KIT : ''}`;
 }

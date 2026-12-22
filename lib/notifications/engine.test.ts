@@ -180,7 +180,7 @@ test('red.vacante_encaja: solo PUSH (único push no solicitado de Network), plan
   assert.deepEqual(regla.canales, ['PUSH']);
   assert.deepEqual(ROLES_POR_AUDIENCIA[regla.audiencia], ['INSTRUCTOR']);
   const pl = plantillaDe(EVENTOS.RED_VACANTE_ENCAJA, 'INSTRUCTOR')!;
-  assert.match(render(pl.body, { titulo: 'Instructora de Reformer' }), /Instructora de Reformer/);
+  assert.match(render(pl.body, { titulo: 'Instructor de Reformer' }), /Instructor de Reformer/);
 });
 
 test('clase cubierta: dice que la clase SIGUE, y con nombre y apellidos', () => {
@@ -285,7 +285,7 @@ function fakeAdmin() {
   return { admin, notifs, deliveries };
 }
 
-test('reserva confirmada: crea in-app para la socia con la plantilla renderizada', async () => {
+test('reserva confirmada: crea in-app para el cliente con la plantilla renderizada', async () => {
   const { admin, notifs, deliveries } = fakeAdmin();
   const event: NotificationEvent = {
     type: EVENTOS.RESERVA_CONFIRMADA, studioId: 'st1',
@@ -379,7 +379,7 @@ test('un evento → varios roles con plantilla distinta (pago fallido)', async (
 // vacío), toda la batería de dedup.test.ts seguiría en verde y el bug volvería
 // entero. Estos dos van por el camino completo, con el fake que simula el 23505.
 
-test('misma cuenta staff+socia: pago fallido crea las DOS filas, no una', async () => {
+test('misma cuenta staff+cliente: pago fallido crea las DOS filas, no una', async () => {
   const { admin, notifs } = fakeAdmin();
   const r = await procesarEvento(admin, {
     type: EVENTOS.PAGO_FALLIDO, studioId: 'st1',
@@ -398,7 +398,7 @@ test('misma cuenta staff+socia: pago fallido crea las DOS filas, no una', async 
   assert.equal(notifs.find(n => n.recipient_role === 'SOCIA')!.title, 'Problema con tu pago');
 });
 
-test('misma cuenta instructora+socia: la clase cancelada llega a sus dos bandejas', async () => {
+test('misma cuenta instructor+cliente: la clase cancelada llega a sus dos bandejas', async () => {
   // El otro cruce: `socias-e-instructora-de-la-sesion`. Orden igual que
   // `recipients.ts` (`[...socias, ...instructora]`), que es lo que hacía que la
   // fila perdida fuese la de INSTRUCTOR.

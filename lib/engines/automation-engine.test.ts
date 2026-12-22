@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AutomationRule, AutomationLog, AutomationLogHistoricoIndice, Socio, Reserva, Sesion, TipoClase, Recibo, Suscripcion, PlanTarifa } from '@/lib/types';
+import { minimizarSocios } from '../socios/minimizar-socio.ts';
 import { computeAutomationCandidatos, loCobraElSistemaSolo, type AutomationEngineInput } from './automation-engine.ts';
 
 const NOW = new Date('2026-07-10T12:00:00.000Z');
@@ -46,6 +47,10 @@ function suscripcion(p: Partial<Suscripcion> & Pick<Suscripcion, 'socioId' | 'pl
 function planTarifa(p: Partial<PlanTarifa> & Pick<PlanTarifa, 'id' | 'tipo'>): PlanTarifa {
   return { studioId: 'e1', nombre: 'Plan', descripcion: null, precio: 50, sesiones: null, validezDias: null, limiteSemanal: null, activo: true, ...p };
 }
+// Clases por los días que hace que se dieron. Se reservaron TODAS de golpe hace 60
+// (plaza fija): la ausencia se cuenta desde la clase, nunca desde la reserva.
+const RESERVADA = diasAntes(60);
+const CLASES = [3, 5, 10, 14, 25, 30].map(d => sesion({ id: `hace-${d}`, inicio: diasAntes(d) }));
 const TEXTO_CONSENTIMIENTO_TEST = 'texto-vigente-test';
 // Por defecto, cada socia que el test provea YA tiene consentimiento vigente
 // (I-5) — así los tests existentes de AUSENCIA_DIAS/NUEVA_SOCIA no tienen que
@@ -54,7 +59,7 @@ const TEXTO_CONSENTIMIENTO_TEST = 'texto-vigente-test';
 function input(over: Partial<AutomationEngineInput>): AutomationEngineInput {
   const socios = over.socios ?? [];
   return {
-    automationRules: [], automationLogs: [], automationLogsHistorico: [], socios: [], reservas: [], recibos: [] as Recibo[], sesiones: [], tiposClase: [tipo],
+    automationRules: [], automationLogs: [], automationLogsHistorico: [], socios: [], reservas: [], recibos: [] as Recibo[], sesiones: CLASES, tiposClase: [tipo],
     suscripciones: [], planesTarifa: [],
     consentimientosMarketing: new Map(socios.map(s => [s.id, TEXTO_CONSENTIMIENTO_TEST])),
     textoConsentimientoVigente: TEXTO_CONSENTIMIENTO_TEST,
@@ -62,11 +67,28 @@ function input(over: Partial<AutomationEngineInput>): AutomationEngineInput {
   };
 }
 
+// Inngest solo guarda la ficha minimizada de la socia (lib/socios/minimizar-socio.ts): el motor debe dar EXACTAMENTE
+// los mismos candidatos con la ficha completa y con la minimizada.
+test('minimizar la ficha de la socia no cambia los candidatos del motor', () => {
+  const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
+  const completa = socio({
+    id: 'a', nif: '00000000T', direccion: 'Calle Falsa 1', camposExtra: { alergia: 'x' }, fotoUrl: 'f.png', avatar: 'a.png',
+    aceptacionContrato: { fecha: '2026-01-01', versionTexto: 't', registradoPor: 'u' } as Socio['aceptacionContrato'],
+    consentimientoSalud: { fecha: '2026-01-01', registradoPor: 'u' }, usuario: 'ana', origenLead: 'ig', objetivoClasesMes: 8,
+  });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
+  const conCompleta = computeAutomationCandidatos(input({ automationRules: [r], socios: [completa], reservas: [res] }), NOW);
+  const conMinima = computeAutomationCandidatos(input({ automationRules: [r], socios: minimizarSocios([completa]), reservas: [res] }), NOW);
+  assert.equal(conCompleta.length, 1);
+  const sinFicha = (cs: typeof conCompleta) => cs.map(({ socio, ...resto }) => ({ ...resto, socioId: socio?.id, nombre: socio?.nombre, email: socio?.email }));
+  assert.deepEqual(sinFicha(conMinima), sinFicha(conCompleta));
+});
+
 // ── AUSENCIA_DIAS ─────────────────────────────────────────────────────────────
-test('AUSENCIA_DIAS: socia con última asistencia hace 10d → recordatorio (ENVIAR_EMAIL)', () => {
+test('AUSENCIA_DIAS: cliente con última asistencia hace 10d → recordatorio (ENVIAR_EMAIL)', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const c = computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas: [res] }), NOW);
   assert.equal(c.length, 1);
   assert.equal(c[0].accion, 'ENVIAR_EMAIL');
@@ -82,10 +104,10 @@ test('AUSENCIA_DIAS: socia con última asistencia hace 10d → recordatorio (ENV
 // consentimiento vigente no debe generarse candidato en absoluto (ni
 // intentarlo ni loguear un fallo), igual criterio que ya aplica el motor de
 // marketing (marketing-automation-engine.ts).
-test('AUSENCIA_DIAS: socia sin consentimiento de marketing vigente → sin candidato', () => {
+test('AUSENCIA_DIAS: cliente sin consentimiento de marketing vigente → sin candidato', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const c = computeAutomationCandidatos(
     input({ automationRules: [r], socios: [s], reservas: [res], consentimientosMarketing: new Map() }),
     NOW,
@@ -98,7 +120,7 @@ test('AUSENCIA_DIAS: consentimiento guardado pero con un texto DISTINTO al vigen
   // AceptacionContrato.versionTexto: deja de contar como vigente.
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const c = computeAutomationCandidatos(
     input({
       automationRules: [r], socios: [s], reservas: [res],
@@ -112,7 +134,7 @@ test('AUSENCIA_DIAS: consentimiento guardado pero con un texto DISTINTO al vigen
 test('AUSENCIA_DIAS: hace 25d (>= crítico) → OFRECER_DESCUENTO', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21, descuentoPct: 15 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(25) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-25', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const c = computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas: [res] }), NOW);
   assert.equal(c.length, 1);
   assert.equal(c[0].accion, 'OFRECER_DESCUENTO');
@@ -132,8 +154,8 @@ test('AUSENCIA_DIAS: reciente (3d < umbral), inactiva, y sin asistencias → sin
     socio({ id: 'sinasist' }),
   ];
   const reservas = [
-    reserva({ socioId: 'reciente', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(3) }),
-    reserva({ socioId: 'inactiva', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(30) }),
+    reserva({ socioId: 'reciente', sesionId: 'hace-3', estado: 'ASISTIDA', creadoEn: RESERVADA }),
+    reserva({ socioId: 'inactiva', sesionId: 'hace-30', estado: 'ASISTIDA', creadoEn: RESERVADA }),
   ];
   const c = computeAutomationCandidatos(input({ automationRules: [r], socios, reservas }), NOW);
   assert.equal(c.length, 0);
@@ -142,7 +164,7 @@ test('AUSENCIA_DIAS: reciente (3d < umbral), inactiva, y sin asistencias → sin
 test('AUSENCIA_DIAS: NO reenvía si ya hay un ENVIAR_EMAIL ejecutado (A-11)', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   // 'EJECUTADO' es lo que escriben AMBOS caminos de ejecución (antes se
   // deduplicaba por 'ESPERANDO', que nunca se persiste → reenvío diario).
   const l = log({ ruleId: r.id, socioId: 'a', accion: 'ENVIAR_EMAIL', resultado: 'EJECUTADO' });
@@ -153,11 +175,28 @@ test('AUSENCIA_DIAS: NO reenvía si ya hay un ENVIAR_EMAIL ejecutado (A-11)', ()
 test('AUSENCIA_DIAS: SÍ reintenta si el último envío FALLÓ', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const l = log({ ruleId: r.id, socioId: 'a', accion: 'ENVIAR_EMAIL', resultado: 'FALLIDO' });
   const c = computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas: [res], automationLogs: [l] }), NOW);
   assert.equal(c.length, 1);
   assert.equal(c[0].accion, 'ENVIAR_EMAIL');
+});
+
+test('AUSENCIA_DIAS: plaza fija reservada hace 60 días que vino hace 3 → no se le escribe', () => {
+  const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCheckin: 14, diasCritico: 25 } });
+  const s = socio({ id: 'a' });
+  const reservas = [30, 25, 14, 10, 3].map(d => reserva({ socioId: 'a', sesionId: `hace-${d}`, estado: 'ASISTIDA', creadoEn: RESERVADA }));
+  assert.deepEqual(computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas }), NOW), []);
+});
+
+test('AUSENCIA_DIAS: a quien trae su última clase importada no se le escribe ni se propone oferta (ver inactividad-importada.test.ts)', () => {
+  const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCheckin: 14, diasCritico: 25 } });
+  const con = (creadoEn: string) => computeAutomationCandidatos(input({
+    automationRules: [r], socios: [socio({ id: 'a' })],
+    reservas: [reserva({ socioId: 'a', sesionId: 'hace-30', estado: 'ASISTIDA', creadoEn })],
+  }), NOW);
+  assert.deepEqual(con(diasAntes(0)), []);
+  assert.equal(con(RESERVADA)[0]?.accion, 'OFRECER_DESCUENTO');
 });
 
 // ── Dedup CRUZADO con INACTIVIDAD_30D (motor de marketing) ────────────────────
@@ -166,7 +205,7 @@ test('AUSENCIA_DIAS: SÍ reintenta si el último envío FALLÓ', () => {
 test('AUSENCIA_DIAS: NO dispara si INACTIVIDAD_30D (motor de marketing) ya avisó hace <72h', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   // Log del OTRO motor: sin ruleId, con automatizacionId — igual que escribe
   // procesarCandidatoMkt — y marcado con el prefijo compartido.
   const l = log({
@@ -182,7 +221,7 @@ test('AUSENCIA_DIAS: NO dispara si INACTIVIDAD_30D (motor de marketing) ya avis�
 test('AUSENCIA_DIAS: SÍ dispara si el aviso de inactividad cruzado es antiguo (>72h)', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const l = log({
     ruleId: null, automatizacionId: 'auto-inactividad', socioId: 'a',
     accion: 'ENVIAR_EMAIL', resultado: 'EJECUTADO',
@@ -242,7 +281,7 @@ test('CLASE_LLENA_RECURRENTE: sesiones fuera de la ventana no cuentan (P0-19)', 
 test('AUSENCIA_DIAS: 14d (entre umbral y check-in) → check-in, SIN oferta', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCheckin: 14, diasCritico: 25 } });
   const s = socio({ id: 'a' });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(14) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-14', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const c = computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas: [res] }), NOW);
   assert.equal(c.length, 1);
   assert.equal(c[0].accion, 'ENVIAR_EMAIL');
@@ -255,7 +294,7 @@ test('AUSENCIA_DIAS: episodio nuevo tras volver → SÍ vuelve a avisar (no "una
   // Primera racha, ya resuelta: aviso de hace 20 días.
   const logAntiguo = log({ ruleId: r.id, socioId: 'a', accion: 'ENVIAR_EMAIL', resultado: 'EJECUTADO', ejecutadoEn: diasAntes(20) });
   // Volvió a asistir hace 10 días (después del aviso antiguo) — nueva racha empieza ahí.
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-10', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const c = computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas: [res], automationLogs: [logAntiguo] }), NOW);
   assert.equal(c.length, 1, 'debe generar un aviso nuevo para la nueva racha, no quedar bloqueado por el log antiguo');
   assert.equal(c[0].accion, 'ENVIAR_EMAIL');
@@ -301,7 +340,7 @@ function mananaSlot(): Sesion {
   return sesion({ id: 'ses-manana', inicio: d.toISOString() });
 }
 
-test('CLASE_MANANA: socia con teléfono → ENVIAR_WHATSAPP', () => {
+test('CLASE_MANANA: cliente con teléfono → ENVIAR_WHATSAPP', () => {
   const r = rule({ trigger: 'CLASE_MANANA', condicion: {} });
   const s = socio({ id: 'a', telefono: '+34600000000' });
   const se = mananaSlot();
@@ -311,7 +350,7 @@ test('CLASE_MANANA: socia con teléfono → ENVIAR_WHATSAPP', () => {
   assert.equal(c[0].accion, 'ENVIAR_WHATSAPP');
 });
 
-test('CLASE_MANANA: socia sin teléfono → ENVIAR_EMAIL', () => {
+test('CLASE_MANANA: cliente sin teléfono → ENVIAR_EMAIL', () => {
   const r = rule({ trigger: 'CLASE_MANANA', condicion: {} });
   const s = socio({ id: 'a', telefono: null });
   const se = mananaSlot();
@@ -433,7 +472,7 @@ test('NUEVA_SOCIA: ENVIAR_EMAIL ya avisado hace tiempo → no se repite (AU-3)',
 test('NUEVA_SOCIA: ya asistió → sin candidatos', () => {
   const r = rule({ trigger: 'NUEVA_SOCIA', condicion: { diasSinReservar: 2, diasSinAsistir: 10 } });
   const s = socio({ id: 'a', fechaAlta: diasAntes(10) });
-  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(5) });
+  const res = reserva({ socioId: 'a', sesionId: 'hace-5', estado: 'ASISTIDA', creadoEn: RESERVADA });
   const c = computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas: [res] }), NOW);
   assert.equal(c.length, 0);
 });
@@ -613,7 +652,7 @@ test('PAGO_MENSUAL_DIA_10: antes del día 10 no avisa', () => {
   assert.equal(escenarioCuota({ ahora: new Date('2026-07-09T12:00:00.000Z') }).length, 0);
 });
 
-test('PAGO_MENSUAL_DIA_10: una vez al mes por alumna, y un FALLIDO no cuenta como avisada', () => {
+test('PAGO_MENSUAL_DIA_10: una vez al mes por cliente, y un FALLIDO no cuenta como avisada', () => {
   const avisada = log({ ruleId: 'rule-PAGO_MENSUAL_DIA_10', socioId: 'm1', accion: 'ENVIAR_PUSH', resultado: 'EJECUTADO', ejecutadoEn: '2026-07-10T08:00:00.000Z' });
   assert.equal(escenarioCuota({ logs: [avisada] }).length, 0);
   assert.equal(escenarioCuota({ logs: [{ ...avisada, resultado: 'FALLIDO' }] }).length, 1);

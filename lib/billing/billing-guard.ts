@@ -14,6 +14,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import {
   evaluarSuscripcion,
+  evaluarCobroAClienta,
   evaluarSuspension,
   evaluarFeature,
   type Denegacion,
@@ -22,6 +23,8 @@ import type { Entitlements } from '@/lib/billing/entitlements';
 import { ESTADO_GRATIS } from '@/lib/billing/plan-gratis';
 import { topeEstricto } from '@/lib/rate-limit';
 import { hoyEnEstudio } from '@/lib/utils';
+import { MENSAJE_IA_DESACTIVADA } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 
 export { billingEnforced } from '@/lib/billing/billing-rules';
 
@@ -33,6 +36,11 @@ function aRespuesta(denegacion: Denegacion | null): NextResponse | null {
 
 export async function bloqueoPorSuscripcion(studioId: string): Promise<NextResponse | null> {
   return aRespuesta(await evaluarSuscripcion(getSupabaseAdmin(), studioId));
+}
+
+/** Para las rutas por las que paga la clienta: con el plan gratis cerrado, siguen (ver `evaluarCobroAClienta`). */
+export async function bloqueoCobroAClienta(studioId: string): Promise<NextResponse | null> {
+  return aRespuesta(await evaluarCobroAClienta(getSupabaseAdmin(), studioId));
 }
 
 /**
@@ -52,6 +60,10 @@ export async function bloqueoPorFeature(
   studioId: string,
   feature: keyof Entitlements['features'],
 ): Promise<NextResponse | null> {
+  // Opt-in del estudio (lib/politica-datos.ts): sin IA con datos de sus clientas.
+  if ((feature === 'ia' || feature === 'asistente') && (await leerPoliticaEstudio(studioId)).iaDesactivada) {
+    return NextResponse.json({ error: MENSAJE_IA_DESACTIVADA, codigo: 'IA_DESACTIVADA' }, { status: 403 });
+  }
   const admin = getSupabaseAdmin();
   const denegada = aRespuesta(await evaluarFeature(admin, studioId, feature));
   if (denegada || feature !== 'ia' || !admin) return denegada;

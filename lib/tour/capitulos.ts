@@ -125,7 +125,7 @@ export const CAPITULOS: readonly CapituloVisita[] = [
         id: 'c2.1', ruta: '/configuracion', selector: 'configuracion-vista', tipo: 'mira',
         titulo: 'Configuración, por preguntas',
         texto: 'Aquí decides cómo funciona tu estudio, una vez, y se aplica en todo lo demás. Cada sección responde a una pregunta: «Mi estudio», «Cómo reservan mis clientes», «Cobros y facturas»…',
-        accion: 'Mira las secciones de la izquierda. Las tarifas no están aquí: viven en «Paquetes».',
+        accion: 'Mira las secciones de la izquierda. Las tarifas no están aquí: viven en «Membresías».',
       },
       {
         id: 'c2.2', ruta: '/configuracion', href: '/configuracion?tab=estudio', selector: '#fila-herramienta-salas', tipo: 'hacer', hecho: 'salas',
@@ -172,7 +172,7 @@ export const CAPITULOS: readonly CapituloVisita[] = [
       {
         id: 'c3.3', ruta: '/calendario', selector: 'calendario-vista', tipo: 'mira',
         titulo: 'Abre una clase',
-        texto: 'Al pulsar una clase ves quién viene, apuntas a alguien, pasas lista, cambias de instructora o la cancelas. Es la ficha de la clase.',
+        texto: 'Al pulsar una clase ves quién viene, apuntas a alguien, pasas lista, cambias de instructor o la cancelas. Es la ficha de la clase.',
         accion: 'Mira una clase en el calendario: al pulsarla se abre su ficha.',
       },
       {
@@ -184,7 +184,7 @@ export const CAPITULOS: readonly CapituloVisita[] = [
       {
         id: 'c3.5', ruta: '/citas', selector: 'citas-vista', tipo: 'mira',
         titulo: 'Citas individuales',
-        texto: 'Sesiones de una en una con una instructora: una clase privada, una valoración. Los servicios que ofreces se definen en Configuración → Mis clases y citas.',
+        texto: 'Sesiones de una en una con un instructor: una clase privada, una valoración. Los servicios que ofreces se definen en Configuración → Mis clases y citas.',
         accion: 'Mira cómo se ve la agenda de citas.',
       },
     ],
@@ -192,7 +192,7 @@ export const CAPITULOS: readonly CapituloVisita[] = [
   {
     id: 'c4',
     titulo: 'Tus clientes',
-    paraQue: 'Para tener a quién venderle una tarifa: sin clientes no hay nada que asignar.',
+    paraQue: 'Para tener a quién venderle una tarifa: sin clientes no hay nado que asignar.',
     minutos: 5,
     aprendido: ['qué significa cada estado de un cliente', 'cómo dar de alta un cliente o traer las de otro programa', 'qué hay en su ficha'],
     pasos: [
@@ -227,7 +227,7 @@ export const CAPITULOS: readonly CapituloVisita[] = [
       {
         id: 'c5.1', ruta: '/productos', selector: 'paquetes-vista', tipo: 'mira',
         titulo: 'Aquí viven tus tarifas',
-        texto: 'En «Paquetes» está todo lo que vendes. Una suscripción se cobra sola cada mes; un bono es un puñado de sesiones que se gastan; una clase suelta se compra de una en una.',
+        texto: 'En «Membresías» está todo lo que vendes. Una suscripción se cobra sola cada mes; un bono es un puñado de sesiones que se gastan; una clase suelta se compra de una en una.',
         accion: 'Mira las pestañas: «Suscripciones», «Bonos» y «Clases sueltas».',
       },
       {
@@ -315,31 +315,31 @@ export const CAPITULOS: readonly CapituloVisita[] = [
     titulo: 'Tu equipo',
     paraQue: 'Para que cada clase tenga a alguien que la dé, y saber qué pasa cuando alguien falta.',
     minutos: 4,
-    aprendido: ['quién ve qué en el panel', 'por qué toda clase necesita una instructora', 'cómo funcionan las sustituciones'],
+    aprendido: ['quién ve qué en el panel', 'por qué toda clase necesita un instructor', 'cómo funcionan las sustituciones'],
     pasos: [
       {
         id: 'c7.1', ruta: '/equipo', selector: 'equipo-vista', tipo: 'mira',
         titulo: 'Tu equipo',
-        texto: 'Propietaria, responsable de sede, recepción e instructoras, cada una con lo que le toca ver. Las instructoras no entran a este panel: trabajan desde la app de tu estudio.',
+        texto: 'Propietario, responsable de sede, recepción e instructores, cada una con lo que le toca ver. Los instructores no entran a este panel: trabajan desde la app de tu estudio.',
         accion: 'Mira a quién tienes ahora en el equipo.',
       },
       {
         id: 'c7.2', ruta: '/equipo', selector: 'equipo-nuevo', tipo: 'hacer', hecho: 'instructores',
         titulo: 'Date de alta si das clase tú',
-        texto: 'Toda clase necesita a alguien asignado. Si das clase tú, añádete como instructora; si tienes equipo, invítalas con su email.',
-        accion: 'Pulsa «Nuevo miembro» y añade a tu primera instructora (tú, si das clase).',
+        texto: 'Toda clase necesita a alguien asignado. Si das clase tú, añádete como instructor; si tienes equipo, invítalas con su email.',
+        accion: 'Pulsa «Nuevo miembro» y añade a tu primer instructor (tú, si das clase).',
         accionSiYaLoTienes: 'Ya tienes equipo. Para añadir a alguien, usa «Nuevo miembro».',
       },
       {
         id: 'c7.3', ruta: '/equipo', selector: 'equipo-vista', tipo: 'mira',
         titulo: 'Su disponibilidad',
-        texto: 'Cada instructora marca cuándo puede trabajar. Así Tentare sabe a quién proponer cuando hay una baja y no llama a quien no puede.',
-        accion: 'Mira cómo aparece cada instructora en el equipo.',
+        texto: 'Cada instructor marca cuándo puede trabajar. Así Tentare sabe a quién proponer cuando hay una baja y no llama a quien no puede.',
+        accion: 'Mira cómo aparece cada instructor en el equipo.',
       },
       {
         id: 'c7.4', ruta: '/sustituciones', selector: 'sustituciones-vista', tipo: 'mira',
         titulo: 'Sustituciones',
-        texto: 'Cuando una instructora no puede venir, Tentare propone quién la cubre y por qué. Tú das el visto bueno, o lo dejas en automático si prefieres no enterarte.',
+        texto: 'Cuando un instructor no puede venir, Tentare propone quién la cubre y por qué. Tú das el visto bueno, o lo dejas en automático si prefieres no enterarte.',
         accion: 'Mira cómo se ve una sustitución cuando la hay.',
       },
     ],
@@ -352,15 +352,15 @@ export const CAPITULOS: readonly CapituloVisita[] = [
     aprendido: ['qué se hace solo y qué decides tú', 'dónde hablas con tus clientes', 'dónde se preparan campañas'],
     pasos: [
       {
-        id: 'c8.1', ruta: '/automatizaciones', selector: 'automatizaciones-vista', tipo: 'mira',
+        id: 'c8.1', ruta: '/rendimiento', href: '/rendimiento?tab=autopilot', selector: 'automatizaciones-vista', tipo: 'mira',
         titulo: 'Automatizaciones',
         texto: 'Recuperar a quien deja de venir, acompañar a las nuevas… funcionando solas cuando las activas. Los recordatorios de clase ya salen solos, no hay que encenderlos.',
         accion: 'Mira la lista y sus interruptores.',
       },
       {
-        id: 'c8.2', ruta: '/centro-de-control', selector: 'centro-de-control-vista', tipo: 'mira',
-        titulo: 'Centro de Control',
-        texto: 'Cada día, como mucho una cosa que merece tu atención, con el porqué. Si no hay nada, no te molesta. El resto del detalle lo tienes debajo, por si quieres mirarlo.',
+        id: 'c8.2', ruta: '/rendimiento', href: '/rendimiento?tab=oportunidades', selector: 'centro-de-control-vista', tipo: 'mira',
+        titulo: 'Oportunidades',
+        texto: 'Cada día, como mucho una cosa que merece tu atención, con el porqué. Si no hay nada, no te molesta. Debajo tienes el resto: recomendaciones, clases por llenar y clientes que dejan de venir.',
         accion: 'Mira el mensaje del día.',
       },
       {

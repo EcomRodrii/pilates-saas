@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useId, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { useOnline } from '@/lib/student/useOnline';
@@ -9,7 +9,7 @@ import { getBonos, getClasesFijas } from '@/lib/student/datos';
 import { autoReservableDe, trasAnularla, trasDejarla, trasPedirla, type EstadoAutoReservable } from '@/lib/student/auto-reservable';
 import { bonoParaClase } from '@/lib/student/bono-cubre';
 import { saldoBono } from '@/lib/student/saldo-bono';
-import { anularPeticionPlazaFija, pedirPlazaFija } from '@/lib/student/plaza-fija-peticion';
+import { anularPeticionPlazaFija, pedirPlazaFija, previsualizarClaseFijaAlumna, type ResultadoPrevisualizacion } from '@/lib/student/plaza-fija-peticion';
 import { TEXTOS_PLAZA_FIJA as T } from '@/lib/student/plaza-fija-textos';
 import { hoyEnEstudio } from '@/lib/utils';
 import { Button } from '@/components/student/ui/Button';
@@ -20,6 +20,7 @@ import { useToast } from '@/components/student/ui/Toast';
 import { SelectorDuracion } from '@/components/student/domain/SelectorDuracion';
 import { DialogoDejarClaseFija, type PlazaADejar } from '@/components/student/domain/DialogoDejarClaseFija';
 import { ReservarProximas } from '@/components/student/domain/ReservarProximas';
+import { PlanClaseFijaVista } from '@/components/student/domain/PlanClaseFija';
 
 // «Clase fija», en la ficha de una clase que se repite: el interruptor que la reserva cada semana sin volver a hacerlo. Es el
 // ÚNICO camino de la alumna para pedirla (4-oct-2026: antes había además una página «Clases fijas», una ficha aparte y clases
@@ -42,6 +43,7 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
   const { estudio } = useEstudio();
   const href = usePortalHref();
   const router = useRouter();
+  const ruta = usePathname();
   const { online } = useOnline();
   const { toast } = useToast();
   const cargar = useCallback(
@@ -60,9 +62,49 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
   const [anulando, setAnulando] = useState(false);
   const [dejando, setDejando] = useState<PlazaADejar | null>(null);
   const [buscando, setBuscando] = useState(false);
+  // «Solo esta clase» o «Cada semana», y la vista previa de las fechas (solo lee: no reserva ni cobra). Se calcula al abrir la hoja.
+  const [modo, setModo] = useState<'SOLO' | 'SEMANAL'>('SEMANAL');
+  const [vista, setVista] = useState<ResultadoPrevisualizacion | null>(null);
+  // Si al confirmar la sesión ya no vale: la hoja lo dice y ofrece entrar; no se manda a ninguna parte sin que ella lo toque.
+  const [sesionPerdida, setSesionPerdida] = useState(false);
   const idCuerpo = useId();
   const e = local ?? data;
+  // Sin una vista previa válida no se confirma «Cada semana»: nadie pide sin ver qué fechas se cubren. `intento` la vuelve a pedir.
+  const [intento, setIntento] = useState(0);
+  const sesionPrevia = e?.accion?.tipo === 'PEDIR' ? e.accion.sesionId : null;
+  useEffect(() => {
+    if (!hoja || !sesionPrevia || modo !== 'SEMANAL') return;
+    let vivo = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Pide al servidor lo que se va a reservar: un sistema externo.
+    setVista(null);
+    void previsualizarClaseFijaAlumna(estudio.slug, estudio.id, sesionPrevia).then((r) => { if (vivo) setVista(r); });
+    return () => { vivo = false; };
+  }, [hoja, sesionPrevia, modo, intento, estudio.slug, estudio.id]);
+  // Al volver de entrar (`?fija=1`), la hoja se reabre en la misma clase y con la misma duración. Se lee una vez, y se quita de la dirección.
+  const [reabierta, setReabierta] = useState(false);
+  useEffect(() => {
+    if (reabierta || !sesionPrevia) return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('fija') !== '1') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Restaura la hoja que había antes de entrar: lee la dirección, un sistema externo.
+    setReabierta(true);
+    const m = Number(q.get('meses'));
+    setMeses(Number.isInteger(m) && m > 0 && m <= 24 ? m : null);
+    setModo('SEMANAL');
+    setHoja(true);
+    q.delete('fija'); q.delete('meses');
+    const resto = q.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (resto ? `?${resto}` : '') + window.location.hash);
+  }, [reabierta, sesionPrevia]);
   if (!e) return null;
+
+  // Entrar de nuevo y volver A ESTA clase, con la hoja abierta y su duración. `next` solo acepta rutas de este estudio (login).
+  function entrar() {
+    const q = new URLSearchParams(window.location.search);
+    q.set('fija', '1');
+    if (meses !== null) q.set('meses', String(meses)); else q.delete('meses');
+    router.push(`${href('/acceso/login')}?next=${encodeURIComponent(`${ruta}?${q.toString()}`)}`);
+  }
 
   // Sin cuota: no hay clase fija. Con bono, reservar las próximas clases (otra cosa, con su propio nombre); sin bono, una frase.
   if (e.accion?.tipo === 'SOLO_CON_CUOTA') {
@@ -81,10 +123,11 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     if (enviando || !e || e.accion?.tipo !== 'PEDIR') return;
     setEnviando(true);
     setError('');
+    setSesionPerdida(false);
     const r = await pedirPlazaFija(estudio.slug, estudio.id, e.sesionId, meses);
     setEnviando(false);
     if (!r.ok) {
-      if (r.sesionCaducada) { router.push(href('/acceso/login')); return; }
+      if (r.sesionCaducada) setSesionPerdida(true);
       setError(r.error);
       return;
     }
@@ -103,7 +146,7 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     const r = await anularPeticionPlazaFija(estudio.slug, estudio.id, e.peticionId);
     setEnviando(false);
     if (!r.ok) {
-      if (r.sesionCaducada) { router.push(href('/acceso/login')); return; }
+      if (r.sesionCaducada) { router.push(`${href('/acceso/login')}?next=${encodeURIComponent(ruta)}`); return; }
       setError(r.error);
       return;
     }
@@ -134,7 +177,7 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     setError('');
     if (e.visual === 'encendido') { void pedirDejar(); return; }
     if (e.visual === 'pendiente') { setAnulando(true); return; }
-    if (e.accion?.tipo === 'PEDIR') { setMeses(null); setHoja(true); }
+    if (e.accion?.tipo === 'PEDIR') { setMeses(null); setModo('SEMANAL'); setHoja(true); }
   }
 
   return (
@@ -160,14 +203,34 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
         <div data-testid="auto-reservable-hoja" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h3 className="t-h2" style={{ textAlign: 'center', margin: 0 }}>{T.autoTitulo}</h3>
           <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, textAlign: 'center' }}>{T.ofrecer(dia, hora)}</p>
-          <SelectorDuracion meses={meses} onChange={setMeses} />
-          <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--muted-foreground)' }}>
-            {estudio.plazaFijaAutomatica ? T.quePasaAutomatica : T.quePasa}
-          </p>
-          {error && <p role="alert" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{error}</p>}
-          <Button full loading={enviando} disabled={!online} onClick={() => void activar()} style={{ height: 50, fontSize: 'var(--t-body)' }}>
-            {T.autoActivar}
-          </Button>
+          <div role="group" aria-label="Qué quieres reservar" data-testid="auto-reservable-modo" style={{ display: 'flex', gap: 7 }}>
+            <button type="button" className="pill" aria-pressed={modo === 'SOLO'} onClick={() => setModo('SOLO')}>{T.modoSoloEsta}</button>
+            <button type="button" className="pill" aria-pressed={modo === 'SEMANAL'} onClick={() => setModo('SEMANAL')}>{T.modoCadaSemana}</button>
+          </div>
+          {modo === 'SOLO' ? (
+            <>
+              <p data-testid="auto-reservable-solo" style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--muted-foreground)' }}>{T.soloEstaCuerpo}</p>
+              <Button full variant="secondary" onClick={() => setHoja(false)} style={{ height: 50, fontSize: 'var(--t-body)' }}>{T.soloEstaCerrar}</Button>
+            </>
+          ) : (
+            <>
+              <SelectorDuracion meses={meses} onChange={setMeses} />
+              {vista === null && <p className="t-meta" data-testid="plan-clase-fija-cargando" style={{ margin: 0 }}>{T.planCargando}</p>}
+              {vista?.ok && <PlanClaseFijaVista plan={vista.plan} />}
+              {vista && !vista.ok && <p role="status" data-testid="plan-clase-fija-error" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{vista.error}</p>}
+              {/* Sesión de verdad perdida: entrar y volver a ESTA clase. Cuenta de otro estudio: nada que reintentar. Lo demás, reintentar. */}
+              {vista && !vista.ok && vista.sesionCaducada && <Button full variant="secondary" onClick={entrar}>{T.planEntrar}</Button>}
+              {vista && !vista.ok && !vista.sesionCaducada && !vista.bloqueo && <Button full variant="ghost" onClick={() => setIntento((n) => n + 1)}>{T.planReintentar}</Button>}
+              <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--muted-foreground)' }}>
+                {estudio.plazaFijaAutomatica ? T.quePasaAutomatica : T.quePasa}
+              </p>
+              {error && <p role="alert" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{error}</p>}
+              {sesionPerdida && <Button full variant="secondary" onClick={entrar}>{T.planEntrar}</Button>}
+              <Button full loading={enviando} disabled={!online || !vista?.ok} onClick={() => void activar()} style={{ height: 50, fontSize: 'var(--t-body)' }}>
+                {T.autoActivar}
+              </Button>
+            </>
+          )}
         </div>
       </Sheet>
 

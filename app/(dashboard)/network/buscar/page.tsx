@@ -118,7 +118,7 @@ export default function NetworkBuscadorPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Buscar instructoras"
+        title="Buscar instructores"
         description="Encuentra profesionales de Pilates y Yoga de Tentare Network disponibles para tu estudio."
       />
 

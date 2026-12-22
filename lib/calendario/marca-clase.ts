@@ -43,7 +43,10 @@ export interface DatosMarca {
   incidenciaTexto?: string | null;
   confirmadas: number;
   asistidas: number;
+  /** «No vino» que marcó una persona. */
   noVinieron: number;
+  /** NO_ASISTIO que cerró el sistema porque nadie pasó lista (asistencia segura). Opcional: 0 si no llega. */
+  sinComprobar?: number;
   enEspera: number;
   aforo: number;
   fijas: number;
@@ -77,8 +80,8 @@ function avisoSinInstructora(d: DatosMarca): NonNullable<MarcaClase['aviso']> {
     return { tipo: 'sin-cubrir', texto: 'Nadie ha aceptado', corto: 'Sin cubrir', detalle: 'Se avisó a todas las candidatas y ninguna la ha cogido' };
   }
   const porque = d.ausencia
-    ? `Sin instructora · ${textoAusencia(d.ausencia.tipo)}`
-    : d.instructoraInactiva ? 'Sin instructora · ya no está en el equipo' : 'Sin instructora';
+    ? `Sin instructor · ${textoAusencia(d.ausencia.tipo)}`
+    : d.instructoraInactiva ? 'Sin instructor · ya no está en el equipo' : 'Sin instructor';
   return { tipo: 'sin-cubrir', texto: 'Sin cubrir', corto: 'Sin cubrir', detalle: porque };
 }
 
@@ -98,7 +101,7 @@ export function marcaDeClase(d: DatosMarca, ahora: Date): MarcaClase {
       return { aviso: { tipo: 'incidencia', texto, corto: 'Incidencia', detalle: texto }, extra: null };
     }
     case 'CONFLICTO':
-      return { aviso: { tipo: 'conflicto', texto: 'Choca con otra clase', corto: 'Choca', detalle: 'La sala o la instructora ya tienen otra clase a esa hora' }, extra: null };
+      return { aviso: { tipo: 'conflicto', texto: 'Choca con otra clase', corto: 'Choca', detalle: 'La sala o el instructor ya tienen otra clase a esa hora' }, extra: null };
     case 'SIN_PASAR_LISTA':
       return { aviso: { tipo: 'pasar-lista', texto: 'Pasar lista', corto: 'Pasar lista' }, extra: null };
     case 'EN_CURSO':
@@ -111,6 +114,12 @@ export function marcaDeClase(d: DatosMarca, ahora: Date): MarcaClase {
     if (d.asistidas > 0) {
       const texto = d.asistidas === 1 ? '1 vino' : `${d.asistidas} vinieron`;
       return { aviso: { tipo: 'lista-pasada', texto, corto: texto }, extra: null };
+    }
+    // Si el barrido cerró a alguien sin lista, no se sabe quién vino: «no vino nadie» sería mentira,
+    // también cuando una persona marcó a alguna como «no vino» y dejó al resto sin marcar.
+    if ((d.sinComprobar ?? 0) > 0) {
+      const texto = d.noVinieron > 0 ? 'Sin comprobar: lista sin terminar' : 'Sin comprobar: nadie pasó lista';
+      return { aviso: { tipo: 'lista-pasada', texto, corto: 'Sin comprobar' }, extra: null };
     }
     if (d.noVinieron > 0) return { aviso: { tipo: 'lista-pasada', texto: 'No vino nadie', corto: 'Nadie' }, extra: null };
     return { aviso: null, extra: null };

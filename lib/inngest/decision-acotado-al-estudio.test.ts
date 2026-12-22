@@ -35,7 +35,7 @@ test('cada consulta del ejecutor y de la medición va acotada al estudio de la r
   }
 });
 
-test('el ejecutor no deja en Actividad datos de una socia que no es del estudio: sin su ficha, no se le envía nada', () => {
+test('el ejecutor no deja en Actividad datos de un cliente que no es del estudio: sin su ficha, no se le envía nada', () => {
   for (const firma of ['async function ejecutarEnvioEmail(', 'async function ejecutarContactoSocia(']) {
     const i = SRC.indexOf(firma);
     const cuerpo = SRC.slice(i, SRC.indexOf('\n}\n', i));

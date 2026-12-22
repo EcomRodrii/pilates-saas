@@ -66,9 +66,9 @@ export const AYUDA_POR_PANTALLA = {
 
   '/calendario': {
     titulo: 'Calendario',
-    valor: 'Tu semana entera: cada clase con su instructora, su sala y los clientes que han reservado.',
+    valor: 'Tu semana entera: cada clase con su instructor, su sala y los clientes que han reservado.',
     resumen:
-      'Tu semana entera: cada clase con su instructora, su sala y los clientes que han reservado. Creas una clase, la repites cada semana si quieres, y cualquier cambio les llega a ellas sin que avises una por una.',
+      'Tu semana entera: cada clase con su instructor, su sala y los clientes que han reservado. Creas una clase, la repites cada semana si quieres, y cualquier cambio les llega a ellas sin que avises una por una.',
     ahorra: 'El cuadrante en papel y el «¿quién viene hoy?» de cada mañana.',
     destino: { categoria: 'reservas', slug: 'crear-una-clase' },
     tutorial: { version: 1 },
@@ -130,10 +130,10 @@ export const AYUDA_POR_PANTALLA = {
   },
 
   '/productos': {
-    titulo: 'Paquetes',
+    titulo: 'Membresías',
     valor: 'Lo que vendes: cuotas, bonos y clases sueltas, con su precio, cuánto duran y a qué clases dan derecho.',
     resumen:
-      'Lo que vendes: cuotas mensuales, bonos de sesiones y clases sueltas. Aquí pones el precio, cuánto dura, si se renueva solo y a qué clases da derecho.',
+      'Lo que vendes y quién lo tiene. En Catálogo pones el precio de cada cuota, bono o clase suelta, cuánto dura, si se renueva solo y a qué clases da derecho. En Clientas con plan ves la de cada cliente, su saldo y su próximo cobro, y la cambias, pausas o das de baja.',
     ahorra: 'Explicar por WhatsApp qué incluye cada bono y llevar las caducidades a mano.',
     destino: { categoria: 'bonos', slug: 'tipos-de-bono' },
     tutorial: { version: 1 },
@@ -141,18 +141,18 @@ export const AYUDA_POR_PANTALLA = {
 
   '/equipo': {
     titulo: 'Equipo',
-    valor: 'Tus instructoras y tu recepción: qué ve cada una, cuándo puede, cuánto cobra la hora y las horas que ha fichado.',
+    valor: 'Tus instructores y tu recepción: qué ve cada una, cuándo puede, cuánto cobra la hora y las horas que ha fichado.',
     resumen:
-      'Tus instructoras y quien esté en el mostrador: a quién das de alta, qué puede ver cada una, cuándo está disponible y cuánto cobra la hora. En Tiempo trabajado, las jornadas que fichan y las clases que dio cada una, con su hora real.',
+      'Tus instructores y quien esté en el mostrador: a quién das de alta, qué puede ver cada una, cuándo está disponible y cuánto cobra la hora. En Tiempo trabajado, las jornadas que fichan y las clases que dio cada una, con su hora real.',
     ahorra: 'Dar acceso a todo el mundo a todo, y cuadrar horas a mano para pagar.',
     destino: { categoria: 'instructores', slug: 'dar-de-alta-una-instructora' },
   },
 
   '/sustituciones': {
     titulo: 'Sustituciones',
-    valor: 'Si una instructora no puede dar su clase, Tentare busca quién la cubre y se lo pide por orden; de serie, con tu visto bueno.',
+    valor: 'Si un instructor no puede dar su clase, Tentare busca quién la cubre y se lo pide por orden; de serie, con tu visto bueno.',
     resumen:
-      'Una instructora avisa desde la app (o lo marcas tú) de que no puede dar su clase y Tentare busca por orden a las que encajan hasta que una dice que sí. Si no queda nadie, te lo dice para que decidas tú.',
+      'Un instructor avisa desde la app (o lo marcas tú) de que no puede dar su clase y Tentare busca por orden a las que encajan hasta que una dice que sí. Si no queda nadie, te lo dice para que decidas tú.',
     ahorra: 'La cadena de WhatsApps a las once de la noche buscando quién cubre mañana.',
     destino: { categoria: 'instructores', slug: 'sustituciones' },
   },
@@ -165,6 +165,15 @@ export const AYUDA_POR_PANTALLA = {
       'Los festivos oficiales de tu comunidad ya están, sacados del boletín por la dirección de tu estudio; las fiestas locales las buscas con IA y eliges cuáles añadir. Para cada festivo con clases decides si abres o cierras.',
     ahorra: 'Buscar cada año el calendario laboral y descubrir el día antes que tenías clases un festivo.',
     destino: { categoria: 'configuracion', slug: 'cierres-del-centro' },
+  },
+
+  '/ondemand': {
+    titulo: 'Clases online',
+    valor: 'Tus vídeos de YouTube en colecciones dentro de la app, para quien tú decidas: cuota, bonos o personas concretas.',
+    resumen:
+      'Pegas el enlace de tus vídeos de YouTube, los agrupas en colecciones o programas y eliges quién puede verlos. Con un bono activo y compatible se ven sin gastar sesiones. Sin servicio de vídeo de pago.',
+    ahorra: 'Pagar una plataforma de vídeo aparte y mandar enlaces sueltos por WhatsApp.',
+    destino: { categoria: 'app', slug: 'clases-online' },
   },
 
   // «Apps e integraciones» (12-nov-2026): la puerta de la tienda, las conexiones y la API.
@@ -187,7 +196,7 @@ export const AYUDA_POR_PANTALLA = {
   '/apps/api': {
     titulo: 'API de desarrollador',
     resumen:
-      'La API deja que tu programa de contabilidad, tu web u otra herramienta lea tus clientes, reservas, cobros y planes, y cree clientes, reservas, notas y tareas, según el permiso de cada clave. El dinero nunca se mueve desde fuera. Solo la propietaria crea y quita claves.',
+      'La API deja que tu programa de contabilidad, tu web u otra herramienta lea tus clientes, reservas, cobros y planes, y cree clientes, reservas, notas y tareas, según el permiso de cada clave. El dinero nunca se mueve desde fuera. Solo el propietario crea y quita claves.',
     ahorra: 'Pedirle a alguien que te explique qué datos puede leer tu programa de contabilidad y cómo.',
     destino: { categoria: 'integraciones', slug: 'integraciones-disponibles' },
   },
@@ -272,12 +281,12 @@ export const AYUDA_POR_PANTALLA = {
     destino: { categoria: 'automatizaciones', slug: 'registro-de-envios' },
   },
 
-  '/automatizaciones': {
-    titulo: 'Automatizaciones',
-    valor: 'Lo que sale solo, como el recordatorio de clase, y reglas que enciendes tú, como escribir a quien lleva días sin venir.',
+  '/rendimiento': {
+    titulo: 'Rendimiento',
+    valor: 'Qué merece tu atención hoy, qué clases llenar, quién deja de venir, lo que sale solo y qué te trae clientes.',
     resumen:
-      'Lo que Tentare ya hace de serie —recordar la clase, avisar de un bono que se acaba, reintentar un cobro que falló— y las reglas que enciendes tú. Lo que mueve dinero te pide siempre el visto bueno.',
-    ahorra: 'Acordarte tú de cada aviso, todos los días.',
+      'Todo lo que hace crecer tu estudio, en un sitio: cómo va, qué merece la pena atender hoy, lo que Tentare escribe por ti —y con qué permiso— y qué campañas te traen clientes. Lo que mueve dinero te pide siempre el visto bueno.',
+    ahorra: 'Abrir cinco pantallas para saber qué hacer esta semana.',
     destino: { categoria: 'automatizaciones', slug: 'recordatorios-automaticos' },
   },
 
@@ -311,17 +320,9 @@ function sinBarraFinal(ruta: string): string {
   return ruta.length > 1 && ruta.endsWith('/') ? ruta.slice(0, -1) : ruta;
 }
 
-/**
- * La frase de un módulo del menú que no tiene ficha: añadirle una pondría su
- * ⓘ en la pantalla (PageHeader lo busca por la ruta), y eso es otro cambio.
- */
-const VALOR_SIN_FICHA: Record<string, string> = {
-  '/centro-de-control': 'Cuando algo de tu estudio merece tu atención, te lo dice en una frase y con tus datos detrás. Si no hay nada, no te molesta.',
-};
-
-/** La frase de valor de un módulo del menú (ficha o, si no la tiene, `VALOR_SIN_FICHA`). */
+/** La frase de valor de un módulo del menú, de su ficha. */
 export function valorDeModulo(ruta: string): string | undefined {
-  return CATALOGO[sinBarraFinal(ruta)]?.valor ?? VALOR_SIN_FICHA[ruta];
+  return CATALOGO[sinBarraFinal(ruta)]?.valor;
 }
 
 /** La ayuda de una ruta EXACTA. `undefined` si esa pantalla no tiene ficha. */

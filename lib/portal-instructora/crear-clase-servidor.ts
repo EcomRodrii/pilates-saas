@@ -81,6 +81,26 @@ export async function crearClasePropia(
 ): Promise<ResultadoCrearClase> {
   const admin = adminOLanza();
   if (!(await estudioPermite(admin, p.studioId))) return { ok: false, status: 403, error: NO_PUEDE_CREAR };
+  return crearClasePuntual(admin, p, ahoraMs, { avisaPropietaria: true, mensajeSolape: mensajeSolapeNuevaClase });
+}
+
+/**
+ * Las reglas de una clase puntual nueva (tipo y sala del estudio, ni pasada ni a más de N días, sin cruzar la
+ * medianoche, choques traducidos de la BD). Quien llama decide QUIÉN puede crearla: la instructora con el ajuste del
+ * estudio (`crearClasePropia`) o el equipo con su rol (`lib/gestion/clase-servidor.ts`, que además comprueba que la
+ * instructora elegida sea del estudio). Service-role: aquí no actúa la RLS.
+ */
+export async function crearClasePuntual(
+  admin: Admin,
+  p: { studioId: string; instructorId: string; tipoClaseId: string; salaId: string; fecha: string; hora: string },
+  ahoraMs: number,
+  opts: { avisaPropietaria: boolean; mensajeSolape: (detalle: string) => string },
+): Promise<ResultadoCrearClase> {
+  // Defensa en profundidad: quien llame, la instructora tiene que ser de ESTE estudio.
+  const { data: profe, error: eProfe } = await admin.from('instructores').select('id')
+    .eq('id', p.instructorId).eq('studio_id', p.studioId).maybeSingle();
+  if (eProfe) throw eProfe;
+  if (!profe) return { ok: false, status: 404, error: 'Esa instructora ya no está en el estudio.' };
 
   const [{ data: tipo, error: eTipo }, { data: sala, error: eSala }] = await Promise.all([
     admin.from('tipos_clase').select('id, duracion_minutos, aforo_por_defecto, archivado_en')
@@ -126,15 +146,17 @@ export async function crearClasePropia(
     serie_id: null,
   });
   if (error) {
-    if (error.code === '23P01') return { ok: false, status: 409, error: mensajeSolapeNuevaClase(error.message) };
+    if (error.code === '23P01') return { ok: false, status: 409, error: opts.mensajeSolape(error.message) };
     // Archivado entre la lectura de arriba y el insert.
     if (error.message?.includes('TIPO_ARCHIVADO')) return { ok: false, status: 409, error: TIPO_ARCHIVADO };
     throw error;
   }
 
-  // El mismo aviso que manda el panel a la propietaria (in-app).
-  const { emitirClaseCreadaPorInstructor } = await import('@/lib/notifications/emit');
-  await emitirClaseCreadaPorInstructor(admin, { studioId: p.studioId, sesionId, instructorId: p.instructorId });
+  // El mismo aviso que manda el panel a la propietaria (in-app): solo si la crea la instructora, no el equipo.
+  if (opts.avisaPropietaria) {
+    const { emitirClaseCreadaPorInstructor } = await import('@/lib/notifications/emit');
+    await emitirClaseCreadaPorInstructor(admin, { studioId: p.studioId, sesionId, instructorId: p.instructorId });
+  }
 
   return { ok: true, sesionId, inicio };
 }

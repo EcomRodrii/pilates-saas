@@ -9,7 +9,7 @@
 //
 // ⚠️ Salir de la pantalla cierra el tutorial SIN anotar nada. Quien dice «sigo
 // en la pantalla» es su «?»: cada uno se apunta al montarse (`presente`) y se
-// borra al desmontarse. Sin esto, la tarjeta de Paquetes seguía encima de
+// borra al desmontarse. Sin esto, la tarjeta de Membresías seguía encima de
 // Clientas, «perdía» cada control y acababa guardando un «completado» falso.
 //
 // La tarjeta (`components/tutorial/tutorial-de-pantalla.tsx`) llega con

@@ -25,16 +25,14 @@ export type EventoAnalitica =
   // conversión del embudo de reserva — sin socioId ni sesionId: eso ya
   // identificaría a una socia/clase concreta, y el distinct_id es el tenant.
   | { nombre: 'reserva_completada'; props: { con_spot_elegido: boolean } }
-  // Review Boost — feedback interno al terminar el trial + invitación a
-  // reseñar (Capterra/GetApp) + recompensa DESACOPLADA del clic externo (ver
-  // tentare-os.md, cumplimiento Capterra/GetApp/Software Advice).
+  // Review Boost — opinión privada, igual con cualquier nota. `platform_clicked`
+  // es del enlace público de la ayuda: un toque NO es una reseña publicada.
+  // `reward_claimed` y `converted_to_paid` solo cuentan los descuentos que ya
+  // estaban concedidos el 22-dic-2026: no se conceden más (ver tentare-os.md).
   | { nombre: 'review_boost_eligible'; props: Record<string, never> }
   | { nombre: 'review_boost_shown'; props: Record<string, never> }
   | { nombre: 'review_boost_feedback_submitted'; props: { rating: number } }
-  | { nombre: 'review_boost_positive_feedback'; props: { rating: number } }
-  | { nombre: 'review_boost_negative_feedback'; props: { rating: number } }
   | { nombre: 'review_boost_platform_clicked'; props: { plataforma: 'capterra' | 'getapp' } }
-  | { nombre: 'review_boost_reward_offered'; props: Record<string, never> }
   | { nombre: 'review_boost_reward_claimed'; props: Record<string, never> }
   | { nombre: 'review_boost_converted_to_paid'; props: Record<string, never> }
   // ── Embudo de activación ───────────────────────────────────────────────────
@@ -75,7 +73,12 @@ export type EventoAnalitica =
   // Una alumna nueva ya puede reservar en el estudio (el «sí» de `puedeReservarAlumnaNueva`): el
   // «primera clase publicada» del embudo. Lo emite el servidor al ver el sí (`/api/alta/estado`);
   // «primera reserva recibida» es `reserva_completada`. Un embudo de PostHog cuenta solo la primera vez.
-  | { nombre: 'clase_reservable'; props: Record<string, never> };
+  | { nombre: 'clase_reservable'; props: Record<string, never> }
+  // ── Pasar lista (Fase 1 de Manager) ────────────────────────────────────────
+  // Cada «Asistió» o «deshacer» de la instructora que cambia algo (un doble toque no cuenta). Responde
+  // a cuándo se pasa lista respecto a la hora de la clase (negativo = antes de empezar), cuánto se usa
+  // el QR frente a la lista y cuánto se corrige. Sin reserva, clase ni persona: el tenant y ya.
+  | { nombre: 'asistencia_marcada'; props: { accion: 'asistio' | 'deshacer'; via: 'lista' | 'qr'; minutos_desde_inicio: number } };
 
 type PropsDe<N extends EventoAnalitica['nombre']> = Extract<EventoAnalitica, { nombre: N }>['props'];
 
@@ -93,10 +96,7 @@ export const PROPS_PERMITIDAS = {
   review_boost_eligible: [],
   review_boost_shown: [],
   review_boost_feedback_submitted: ['rating'],
-  review_boost_positive_feedback: ['rating'],
-  review_boost_negative_feedback: ['rating'],
   review_boost_platform_clicked: ['plataforma'],
-  review_boost_reward_offered: [],
   review_boost_reward_claimed: [],
   review_boost_converted_to_paid: [],
   onboarding_completado: ['salas', 'tipos_clase', 'planes', 'instructora', 'horario', 'origen'],
@@ -105,6 +105,7 @@ export const PROPS_PERMITIDAS = {
   primer_tipo_clase: ['origen'],
   stripe_conectado: [],
   clase_reservable: [],
+  asistencia_marcada: ['accion', 'via', 'minutos_desde_inicio'],
 } as const satisfies { readonly [N in EventoAnalitica['nombre']]: readonly (keyof PropsDe<N>)[] };
 
 // Y que no FALTE ninguna: una prop nueva en el tipo que no se añade aquí se tiraría

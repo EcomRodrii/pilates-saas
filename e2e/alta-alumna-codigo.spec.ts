@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, fixtureSociaLista } from './socia-lista';
+import { AHORA, SLUG, fixtureSociaLista } from './socia-lista';
 import { tokenDeSesion } from './enlace-de-correo';
 
 // Una alumna que se da de alta en la app del estudio recibe un correo con un
@@ -66,6 +66,9 @@ async function pedirCodigo(page: Page, ruta: string) {
   return codigo;
 }
 
+// Inicio y las clases se miran sin ficha (`abiertaSinFicha`); «Tus datos» sale cuando iba a una pantalla que la pide.
+const ENTRAR_AL_PERFIL = `/acceso/login?next=${encodeURIComponent(`${base}/perfil`)}`;
+
 /** «Tus datos»: el nombre y el consentimiento, que es lo único que le falta a una alumna nueva. */
 async function rellenarTusDatos(page: Page) {
   await expect(page).toHaveURL(/\/acceso\/registro\?firma=1/, { timeout: 30_000 });
@@ -79,7 +82,7 @@ test.describe('Alta de cliente con el código del correo', () => {
 
   test('pide el código, escribe sus datos y queda dada de alta en el estudio', async ({ page }) => {
     const c = await montar(page);
-    const codigo = await pedirCodigo(page, '/acceso/registro');
+    const codigo = await pedirCodigo(page, ENTRAR_AL_PERFIL);
 
     // La pantalla pide el código, no promete un enlace que no llega.
     await expect(page.getByText(/Te hemos mandado un código/)).toBeVisible();
@@ -117,7 +120,7 @@ test.describe('Alta de cliente con el código del correo', () => {
         if (texto.includes('Entrando en')) w.__vioEntrando = true;
       }).observe(document, { childList: true, subtree: true, characterData: true });
     });
-    const codigo = await pedirCodigo(page, '/acceso/registro');
+    const codigo = await pedirCodigo(page, ENTRAR_AL_PERFIL);
     await codigo.fill(CODIGO_BUENO);
     await rellenarTusDatos(page);
 
@@ -149,7 +152,7 @@ test.describe('Alta de cliente con el código del correo', () => {
     // Con un email sin cuenta, el código crea la cuenta: entrar y darse de alta
     // es la misma puerta.
     const c = await montar(page);
-    const codigo = await pedirCodigo(page, '/acceso/login');
+    const codigo = await pedirCodigo(page, ENTRAR_AL_PERFIL);
     expect(c.envios, 'tenía que salir el correo').toBeGreaterThan(0);
     await codigo.fill(CODIGO_BUENO);
 
@@ -158,11 +161,10 @@ test.describe('Alta de cliente con el código del correo', () => {
     expect(c.intentos).toEqual([CODIGO_BUENO]);
   });
 
-  test('quien toca una clase sin cuenta (app Tentare) se une y acaba en ESA clase', async ({ page }) => {
+  test('quien va sin cuenta a una pantalla que pide ficha se une y acaba en ESA pantalla', async ({ page }) => {
     const c = await montar(page);
-    const clase = fixtureSociaLista().sesiones[0].id;
-    // El enlace de la ficha de Buscar: la guardia manda a entrar recordando la clase.
-    await page.goto(`${base}/reservar/${clase}`, { waitUntil: 'domcontentloaded' });
+    // La guardia manda a entrar recordando a dónde iba. (Una clase se mira sin ficha: el describe de abajo.)
+    await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/acceso\/login\?next=/, { timeout: 60_000 });
     const codigo = page.getByTestId('codigo-correo');
     await expect(async () => {
@@ -173,6 +175,56 @@ test.describe('Alta de cliente con el código del correo', () => {
     await codigo.fill(CODIGO_BUENO);
     await rellenarTusDatos(page);
     await expect.poll(() => c.fichas.length, { timeout: 30_000 }).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`${base}/mis-reservas$`), { timeout: 30_000 });
+  });
+});
+
+test.describe('App nueva: se entra a mirar y la ficha se crea al reservar', () => {
+  test.describe.configure({ timeout: 120_000 });
+
+  test('entra sin rellenar nada y solo al reservar se crea su ficha', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+    // La clase del fixture es de agosto: el reloj, el de su día.
+    await page.clock.setFixedTime(new Date(AHORA));
+    const c = await montar(page);
+    const reservas: unknown[] = [];
+    await page.route((u) => u.pathname === '/api/public/reserva', (r) => {
+      reservas.push(r.request().postDataJSON());
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, estado: 'CONFIRMADA', id: 'res-nueva' }) });
+    });
+    const clase = fixtureSociaLista().sesiones[0].id;
+    await page.goto(`${base}/reservar/${clase}`, { waitUntil: 'domcontentloaded' });
+    const codigo = page.getByTestId('codigo-correo');
+    await expect(async () => {
+      await page.getByLabel('Tu correo').fill('nueva@example.com');
+      await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+      await expect(codigo).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    await codigo.fill(CODIGO_BUENO);
+
+    // Directa a la clase: ni «Tus datos» ni ficha.
     await expect(page).toHaveURL(new RegExp(`/reservar/${clase}$`), { timeout: 30_000 });
+    const abrir = page.locator('.cta-flotante').getByRole('button');
+    await expect(abrir).toBeVisible({ timeout: 30_000 });
+    expect(c.fichas).toHaveLength(0);
+
+    await abrir.click();
+    const hoja = page.getByRole('dialog', { name: 'Reservar clase' });
+    await expect(hoja.getByTestId('alta-al-reservar')).toBeVisible({ timeout: 30_000 });
+    const confirmar = hoja.getByRole('button', { name: /^(Confirmar|Reservar)/ });
+
+    // Sin aceptar las condiciones no hay ficha ni reserva.
+    await hoja.getByLabel('Tu nombre').fill('Ana Nueva');
+    await confirmar.click();
+    await expect(hoja.getByRole('alert')).toContainText('Acepta las condiciones');
+    expect(c.fichas).toHaveLength(0);
+    expect(reservas).toHaveLength(0);
+
+    await hoja.getByRole('checkbox').check();
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/primera-reserva.png` });
+    await confirmar.click();
+    await expect.poll(() => reservas.length, { timeout: 30_000 }).toBe(1);
+    expect(c.fichas).toHaveLength(1);
+    expect(c.fichas[0].nombre).toBe('Ana Nueva');
   });
 });

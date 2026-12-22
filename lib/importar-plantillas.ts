@@ -27,7 +27,7 @@ export const PLANTILLA_CLIENTAS: PlantillaImportar = {
 
 export const PLANTILLA_HORARIO: PlantillaImportar = {
   archivo: 'plantilla-horario.csv',
-  cabeceras: ['Clase', 'Día de la semana', 'Hora inicio', 'Hora fin', 'Instructora', 'Sala', 'Aforo'],
+  cabeceras: ['Clase', 'Día de la semana', 'Hora inicio', 'Hora fin', 'Instructor', 'Sala', 'Aforo'],
   ejemplo: [
     ['Pilates Mat', 'Lunes', '09:00', '10:00', 'María Soler', 'Sala 1', '12'],
     ['Reformer Fundamental', 'Lunes', '19:00', '19:50', 'Julia Ramos', 'Sala 2', '8'],

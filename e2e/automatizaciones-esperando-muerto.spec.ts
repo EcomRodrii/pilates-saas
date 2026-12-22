@@ -56,7 +56,7 @@ async function montar(page: Page, logs: Record<string, unknown>[]) {
   await page.route('**/rest/v1/rpc/current_studio_id', route => json(route, STUDIO_ID));
   await page.route('**/rest/v1/automation_logs**', route => json(route, logs));
 
-  await page.goto('/automatizaciones');
+  await page.goto('/rendimiento?tab=autopilot');
 }
 
 test.describe('El briefing de automatizaciones ya no cuenta un estado muerto', () => {

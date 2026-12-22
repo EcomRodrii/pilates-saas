@@ -46,7 +46,7 @@ const OTRA = rec({ id: 'rec-otra', titulo: 'La clase del martes a las 9:00 se ll
 type Veredicto = Record<string, unknown>;
 
 /** GET /api/decisiones con `veredicto`; `cuerpo` permite cambiar la respuesta entre cargas. */
-async function centro(page: Page, cuerpo: () => { veredicto: Veredicto; prioridades?: unknown[]; masSituaciones?: unknown[]; nAutonomasHoy?: number; nAutonomasFallidasHoy?: number }) {
+async function centro(page: Page, cuerpo: () => { veredicto: Veredicto; prioridades?: unknown[]; masSituaciones?: unknown[]; nAutonomasHoy?: number; nAutonomasFallidasHoy?: number; resumen?: unknown }) {
   await montar(page);
   const lecturas: string[] = [];
   await page.route((u) => u.pathname === '/api/decisiones', (r) => {
@@ -82,7 +82,7 @@ test('tras «Recuérdamelo» y recargar, el veredicto dice que lo has dejado par
     prioridades: [DEL_DIA, OTRA],
   }));
   const posponer = await contar(page, 'posponer', (r) => { pospuesta = true; return json(r, { ok: true }); });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   const v = veredictoDe(page, DEL_DIA.titulo);
   await expect(v).toBeVisible({ timeout: 30_000 });
@@ -95,12 +95,12 @@ test('tras «Recuérdamelo» y recargar, el veredicto dice que lo has dejado par
   await page.reload();
   await expect(aplazado).toBeVisible({ timeout: 30_000 });
   await expect(aplazado).toContainText(DEL_DIA.titulo);
-  await expect(aplazado).toContainText('Sigue en el detalle.');
+  await expect(aplazado).toContainText('Sigue en Oportunidades.');
   for (const boton of ['Hecho', 'Ya lo sé', 'Recuérdamelo']) {
     await expect(aplazado.getByRole('button', { name: boton, exact: true })).toHaveCount(0);
   }
-  // Y de verdad sigue en el detalle, con sus botones.
-  await aplazado.getByRole('button', { name: 'Sigue en el detalle.' }).click();
+  // Y de verdad sigue en la lista, con sus botones.
+  await aplazado.getByRole('button', { name: 'Sigue en Oportunidades.' }).click();
   const enDetalle = page.locator('[data-recomendacion="rec-del-dia"]');
   await expect(enDetalle).toBeVisible({ timeout: 30_000 });
   await expect(enDetalle.getByRole('button', { name: 'Hecho', exact: true })).toBeVisible();
@@ -112,7 +112,7 @@ test('tras «Recuérdamelo» y recargar, el veredicto dice que lo has dejado par
 test('si aplazarla falla, el mensaje sigue con sus botones y se dice por qué', async ({ page }) => {
   await centro(page, () => ({ veredicto: { tipo: 'MENSAJE', recomendacion: DEL_DIA }, prioridades: [DEL_DIA] }));
   const posponer = await contar(page, 'posponer', (r) => json(r, { error: 'No se pudo posponer (¿ya no está pendiente?)' }, 409));
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   const v = veredictoDe(page, DEL_DIA.titulo);
   await expect(v).toBeVisible({ timeout: 30_000 });
@@ -125,11 +125,11 @@ test('si aplazarla falla, el mensaje sigue con sus botones y se dice por qué', 
 
 test('un día de SILENCIO con una acción del piloto que no salió lo dice aparte', async ({ page }) => {
   await centro(page, () => ({ veredicto: { tipo: 'SILENCIO' }, nAutonomasHoy: 2, nAutonomasFallidasHoy: 1 }));
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   const v = veredictoDe(page, 'Hoy no te interrumpo con nada.');
   await expect(v).toBeVisible({ timeout: 30_000 });
-  await expect(v).toContainText('Tentare ha resuelto 2 acciones por su cuenta. 1 no salió: lo ves en Actividad.');
+  await expect(v).toContainText('Tentare ha resuelto 2 acciones por su cuenta. 1 no salió o está sin confirmar: lo ves en Actividad.');
   await expect(page.locator('body')).not.toContainText(PROHIBIDAS);
 });
 
@@ -137,7 +137,7 @@ test('ninguna rama del veredicto dice que todo está bien', async ({ page }) => 
   const ramas: { nombre: string; veredicto: Veredicto; prioridades?: unknown[]; titulo: RegExp | string }[] = [
     { nombre: 'sin analizar', veredicto: { tipo: 'SIN_ANALIZAR' }, titulo: /Analizo tu estudio cada tarde y el de hoy aún no está/ },
     { nombre: 'silencio', veredicto: { tipo: 'SILENCIO' }, titulo: 'Hoy no te interrumpo con nada.' },
-    { nombre: 'silencio con pendientes', veredicto: { tipo: 'SILENCIO' }, prioridades: [OTRA], titulo: 'Tienes 1 sugerencia en seguimiento; la ves en el detalle.' },
+    { nombre: 'silencio con pendientes', veredicto: { tipo: 'SILENCIO' }, prioridades: [OTRA], titulo: 'Tienes 1 sugerencia en seguimiento; la ves en Oportunidades.' },
     { nombre: 'mensaje sin recomendación', veredicto: { tipo: 'MENSAJE', recomendacion: null }, titulo: 'El mensaje de hoy ya no está pendiente.' },
     { nombre: 'aplazado', veredicto: { tipo: 'MENSAJE', recomendacion: DEL_DIA, pospuesta: true }, prioridades: [DEL_DIA], titulo: 'Lo has dejado para más adelante.' },
   ];
@@ -145,7 +145,7 @@ test('ninguna rama del veredicto dice que todo está bien', async ({ page }) => 
   const lecturas = await centro(page, () => ({ veredicto: actual.veredicto, prioridades: actual.prioridades ?? [] }));
   for (const rama of ramas) {
     actual = rama;
-    await ir(page, 'centro-de-control');
+    await ir(page, 'rendimiento?tab=oportunidades');
     await expect(page.getByText(rama.titulo).first(), rama.nombre).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('body'), rama.nombre).not.toContainText(PROHIBIDAS);
   }
@@ -155,7 +155,7 @@ test('ninguna rama del veredicto dice que todo está bien', async ({ page }) => 
 test('responder al mensaje del día: «Ya respondiste al mensaje de hoy.», solo con el sí del servidor', async ({ page }) => {
   await centro(page, () => ({ veredicto: { tipo: 'MENSAJE', recomendacion: DEL_DIA }, prioridades: [DEL_DIA] }));
   const aprobar = await contar(page, 'aprobar');
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
 
   const v = veredictoDe(page, DEL_DIA.titulo);
   await expect(v).toBeVisible({ timeout: 30_000 });
@@ -176,14 +176,15 @@ test.describe('a las 01:30 de Madrid, con el navegador en UTC', () => {
     const deEstaNoche = rec({ id: 'rec-noche', titulo: 'La clase del jueves a las 20:00 va medio vacía', prioridad: 'MEDIA', creadoEn: '2026-10-04T22:45:00.000Z' });
     // Y una de verdad de ayer (14:30 UTC del 4), que sí es seguimiento.
     const deAyer = rec({ id: 'rec-ayer', titulo: 'La clase del sábado a las 10:00 va medio vacía', prioridad: 'MEDIA', creadoEn: '2026-10-04T14:30:00.000Z' });
-    const lecturas = await centro(page, () => ({ veredicto: { tipo: 'SILENCIO' }, masSituaciones: [deEstaNoche, deAyer] }));
-    await ir(page, 'centro-de-control');
+    const lecturas = await centro(page, () => ({
+      veredicto: { tipo: 'SILENCIO' }, masSituaciones: [deEstaNoche, deAyer],
+      resumen: { saludo: 'Buenas noches', mientrasDormias: [], nDecisiones: 2, tiempoEstimadoMin: 10, impactoTotal: null, generadoEn: '2026-10-04T22:45:00.000Z' },
+    }));
+    await ir(page, 'rendimiento?tab=oportunidades');
 
-    await expect(page.getByText(/lunes, 5 de octubre/i)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/domingo, 4 de octubre/i)).toHaveCount(0);
+    // El análisis de las 00:45 de Madrid es de HOY, no «el 4 oct».
+    await expect(page.getByText('Analizado hoy a las 00:45')).toBeVisible({ timeout: 30_000 });
     expect(lecturas.length).toBeGreaterThan(0);
-
-    await page.getByRole('button', { name: 'Ver todo el detalle' }).click();
     const noche = page.locator('[data-recomendacion="rec-noche"]');
     await expect(noche).toBeVisible({ timeout: 30_000 });
     await expect(noche.getByRole('button', { name: 'Hecho', exact: true })).toBeVisible();

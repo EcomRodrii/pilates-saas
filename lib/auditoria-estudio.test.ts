@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
   ACCIONES, TABLAS_AUDITADAS, cuandoDe, fraseDeAccion, describirEntrada, entradaDeFila, esRutina, formatearValor, quienDe,
   type EntradaAuditoria, type FilaAuditoria,
@@ -100,8 +100,8 @@ test('el plan de una cuota sale por su nombre; si no se conoce, no se inventa', 
 
 test('quién: el nombre lo pone quien pinta con la plantilla del equipo; sin él, solo el rol', () => {
   assert.equal(quienDe({ actorRol: 'RECEPCION' }, 'Lucía'), 'Lucía · Recepción');
-  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }), 'Propietaria');
-  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }, '   '), 'Propietaria', 'un nombre en blanco no cuenta');
+  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }), 'Propietario');
+  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }, '   '), 'Propietario', 'un nombre en blanco no cuenta');
   assert.equal(quienDe({ actorRol: 'CONTABLE' }), 'Contable', 'un rol desconocido no rompe');
   // Una persona que ya no está en la plantilla se sigue viendo por su rol: el libro no guarda su nombre.
   const e = entrada();
@@ -142,9 +142,11 @@ test('una tabla que no conoce se describe sin inventar nada', () => {
 test('las tablas que la pantalla sabe describir son las que vigila un trigger MÁS las de solo servidor', () => {
   // Si un trigger nuevo vigila otra tabla y aquí no se declara, su historial se
   // vería como «un registro de …»; y al revés, un filtro sin datos.
-  const sql = readFileSync(new URL('../supabase/migrations/20260925152253_auditoria_estudio_dinero.sql', import.meta.url), 'utf8')
-    .replace(/--.*$/gm, '');
-  const vigiladas = [...sql.matchAll(/create trigger trg_auditar_\w+\s+after insert or update or delete on public\.(\w+)/g)].map(m => m[1]);
+  // Todas las migraciones: la de asistencia (20261221130000) añade su trigger aparte, solo para UPDATE.
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const sql = readdirSync(dir).filter(f => f.endsWith('.sql')).sort()
+    .map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n').replace(/--.*$/gm, '');
+  const vigiladas = [...new Set([...sql.matchAll(/create trigger trg_auditar_\w+\s+after (?:insert or update or delete|update) on public\.(\w+)/g)].map(m => m[1]))];
   assert.ok(vigiladas.length >= 4, 'el parser no ve los triggers de la migración');
   const soloServidor = Object.entries(TABLAS_AUDITADAS).filter(([, t]) => t.soloServidor).map(([id]) => id);
   assert.ok(soloServidor.length >= 1, 'no hay ninguna tabla solo de servidor declarada');
@@ -156,7 +158,7 @@ test('se ofrece filtrar por todo lo que el libro recoge: ya no hay tabla que el 
   // `ingresos_manuales` se escribía por una ruta de servidor sin actor y por eso no tenía filtro;
   // ahora esa ruta escribe su propia entrada. Si una tabla vuelve a escaparse, se marca `false`.
   const conFiltro = Object.entries(TABLAS_AUDITADAS).filter(([, t]) => t.desdeElPanel).map(([id]) => id).sort();
-  assert.deepEqual(conFiltro, ['facturas', 'ingresos_manuales', 'pausas_membresia', 'penalizaciones', 'planes_tarifa', 'recibos', 'suscripciones', 'ventas_pos']);
+  assert.deepEqual(conFiltro, ['facturas', 'ingresos_manuales', 'pausas_membresia', 'penalizaciones', 'planes_tarifa', 'recibos', 'reservas', 'suscripciones', 'ventas_pos']);
 });
 
 test('el motivo se enseña en claro, y sin motivo no se inventa uno', () => {
@@ -277,4 +279,19 @@ test('la remesa anota también el envío al banco y el día de cargo, con su nom
   });
   const etiquetas = describirEntrada(e, { ahora: AHORA }).lineas.map(l => l.campo);
   assert.deepEqual(etiquetas, ['Estado', 'Enviado al banco', 'Cargo pedido para']);
+});
+
+test('una corrección de asistencia se lee en claro: quién quitó el no-show y que lo había marcado el sistema', () => {
+  const d = describirEntrada(entrada({
+    tabla: 'reservas', fila_id: 'res-1', cambios: ['asistencia_origen', 'estado'], contexto: { sesion_id: 'ses-1' },
+    antes: { estado: 'NO_ASISTIO', asistencia_origen: 'SISTEMA' }, despues: { estado: 'CONFIRMADA', asistencia_origen: null },
+  }), { ahora: AHORA });
+  assert.equal(d.titulo, 'Cambió una asistencia');
+  assert.deepEqual(d.lineas, [
+    { campo: 'Estado', antes: 'No vino', despues: 'Confirmada' },
+    { campo: 'Marcada por', antes: 'El sistema', despues: '—' },
+  ]);
+  // Un valor que llega de la base con el nombre de una propiedad heredada no se cuela como función.
+  assert.equal(formatearValor('estado', 'constructor'), 'Constructor');
+  assert.equal(fraseDeAccion('ASISTENCIA_DESHECHA'), 'Quitó una asistencia desde su lista');
 });

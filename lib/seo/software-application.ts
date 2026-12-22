@@ -1,6 +1,6 @@
 import { PLANS } from '@/components/landing/data';
 import { BASE_URL } from '@/lib/seo/paginas';
-import { TODO_MENOS_SEDES, precioMesWeb } from '@/lib/landing/founding-gratis';
+import { CONDICIONES_FOUNDING_PUBLICAS, TODO_MENOS_SEDES, precioMesWeb } from '@/lib/landing/founding-gratis';
 import { ID_ORGANIZACION } from '@/components/OrganizationStructuredData';
 
 // UN solo nodo SoftwareApplication (`/#software`) para todo el sitio: lo pintan
@@ -24,7 +24,7 @@ export function ofertasPlanesLd() {
       name: plan.name,
       price,
       priceCurrency: 'EUR',
-      description: plan.id === 'BASE' ? `${plan.desc} ${TODO_MENOS_SEDES}.` : plan.desc,
+      description: plan.id === 'BASE' ? `${CONDICIONES_FOUNDING_PUBLICAS} En el nivel gratuito: ${TODO_MENOS_SEDES.toLowerCase()}.` : plan.desc,
       url: `${BASE_URL}/precios`,
       availability: 'https://schema.org/InStock',
       eligibleRegion: { '@type': 'Country', name: 'ES' },
@@ -46,13 +46,12 @@ export function softwareApplicationLd() {
     '@id': `${BASE_URL}/#software`,
     name: 'Tentare',
     applicationCategory: 'BusinessApplication',
-    // «Web» y no «iOS, Android»: no hay app nativa en las tiendas. La app de la
-    // alumna se instala desde el navegador (PWA) y el panel es web.
-    operatingSystem: 'Web',
+    // Web (panel y app de la alumna desde el navegador) e iOS (la app Tentare en App Store). Android no: no hay app en Google Play.
+    operatingSystem: 'Web, iOS',
     url: BASE_URL,
     publisher: { '@id': ID_ORGANIZACION },
     description:
-      'Software para estudios y centros de Pilates y yoga en España: reservas online y lista de espera, app con la marca del estudio para las alumnas, bonos, cuotas y cobros, calendario por salas y gestión del equipo.',
+      'Software para estudios y centros de Pilates y yoga en España: reservas online y lista de espera, app con la marca del estudio para los clientes, bonos, cuotas y cobros, calendario por salas y gestión del equipo.',
     inLanguage: 'es-ES',
     // Lo que el producto hace hoy, en las palabras de la página (nada congelado
     // ni «próximamente»; ver lib/frozen-features.ts).
@@ -64,7 +63,7 @@ export function softwareApplicationLd() {
       'Calendario por salas',
       'Importación desde Excel y otros programas, con acta y botón de deshacer',
       'Asistente «Pregúntale a Tentare»: consulta datos y prepara clases, salas, eventos y citas con confirmación',
-      'Gestión de instructoras, disponibilidad y sustituciones con tu visto bueno',
+      'Gestión de instructores, disponibilidad y sustituciones con tu visto bueno',
     ],
     keywords: 'software para estudios de Pilates, software para estudios de yoga, programa para centros de Pilates y yoga',
     audience: { '@type': 'Audience', audienceType: 'Estudios y centros de Pilates y yoga' },

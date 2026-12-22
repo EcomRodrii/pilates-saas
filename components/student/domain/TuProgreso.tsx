@@ -9,6 +9,8 @@ import { hoyISO } from '@/lib/student/formato';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { Icono } from '@/components/student/ui/Icono';
 import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
+import { pedirValoracionAppStore } from '@/lib/nativo/puente';
+import { ObjetivosPersonales } from '@/components/student/domain/ObjetivosPersonales';
 
 /**
  * «Tu progreso esta semana», copia de la maqueta (fundador, 19-oct-2026): anillo «hechas / mínimo», «N clases
@@ -29,6 +31,10 @@ export function TuProgreso({ studioId, minimoSemanal, hrefMas }: { studioId: str
     void getHistorial(studioId).then((h) => { if (vivo) setHistorial(h); });
     return () => { vivo = false; };
   }, [studioId]);
+  const haVenido = historial?.some((c) => c.estado === 'ASISTIDA') ?? false;
+  useEffect(() => {
+    if (haVenido) void pedirValoracionAppStore(['primera-clase', 'semanas']);
+  }, [haVenido]);
   if (!historial || ahoraMs === null) return null;
   const hoy = hoyISO(new Date(ahoraMs));
   const dias = semanaDe(
@@ -44,7 +50,7 @@ export function TuProgreso({ studioId, minimoSemanal, hrefMas }: { studioId: str
   return (
     <section aria-labelledby="tu-progreso-t" data-testid="tu-progreso" className="a-fade" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <h2 id="tu-progreso-t" className="t-h2" style={{ margin: 0 }}>Tu progreso esta semana</h2>
+        <h2 id="tu-progreso-t" className="t-h2" style={{ margin: 0 }}>Weekly Ritual</h2>
         <Link href={hrefMas} transitionTypes={TRANSICION_ADELANTE} className="tap enlace-ver">
           Ver más <Icono nombre="flecha-derecha" tamano={16} />
         </Link>
@@ -73,6 +79,7 @@ export function TuProgreso({ studioId, minimoSemanal, hrefMas }: { studioId: str
         </span>
         <Icono nombre="chevron-derecha" tamano={18} />
       </Link>
+      <ObjetivosPersonales studioId={studioId} />
     </section>
   );
 }

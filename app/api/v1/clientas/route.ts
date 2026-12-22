@@ -1,3 +1,5 @@
+import { comprobarEdadAlta, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { NextRequest } from 'next/server';
 import { conApiPublica, error } from '@/lib/api-publica/servidor';
 import { listar } from '@/lib/api-publica/listado';
@@ -36,7 +38,7 @@ export async function GET(req: NextRequest) {
 // registre.
 export async function POST(req: NextRequest) {
   return conApiPublica(req, { scope: 'clientas:escribir', ruta: '/api/v1/clientas', limitePorMinuto: 20 }, async ctx => {
-    const body = await req.json().catch(() => null) as { nombre?: string; email?: string; telefono?: string } | null;
+    const body = await req.json().catch(() => null) as { nombre?: string; email?: string; telefono?: string; mayorDeEdad?: boolean } | null;
     if (!body?.nombre || !body?.email) {
       return error(400, 'invalid_request', 'nombre y email son obligatorios', ctx.requestId);
     }
@@ -48,6 +50,12 @@ export async function POST(req: NextRequest) {
       return error(400, 'invalid_request', 'email no válido', ctx.requestId);
     }
 
+    // Opt-in del estudio «no admitir menores»: la integración declara «mayorDeEdad: true» (declaración, no verificación).
+    const edad = comprobarEdadAlta(await leerPoliticaEstudio(ctx.studioId), { mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+    if (edad !== 'OK') {
+      return { status: 422, body: { error: edad === 'MENOR' ? MENSAJE_MENOR : 'Este estudio no admite menores: envía mayorDeEdad: true si la persona tiene 18 años o más.', code: edad === 'MENOR' ? 'MENOR_DE_EDAD' : 'EDAD_NO_DECLARADA', requestId: ctx.requestId } };
+    }
+
     const id = `soc-${uid()}`;
     const resultado = await registrarSociaPublica({
       studioId: ctx.studioId, id, nombre: body.nombre, email: body.email, telefono: body.telefono,
@@ -57,9 +65,9 @@ export async function POST(req: NextRequest) {
       // 23505 (email duplicado en el estudio) — mismo mapeo que dbInsertSocio.
       const mensajeError = resultado.error ?? '';
       if (/uq_socios_studio_email/i.test(mensajeError)) {
-        return { status: 409, body: { error: 'Ya existe una clienta con ese email', requestId: ctx.requestId } };
+        return { status: 409, body: { error: 'Ya existe un cliente con ese email', requestId: ctx.requestId } };
       }
-      return { status: 400, body: { error: mensajeError || 'No se pudo crear la clienta', requestId: ctx.requestId } };
+      return { status: 400, body: { error: mensajeError || 'No se pudo crear el cliente', requestId: ctx.requestId } };
     }
     return { status: 201, body: { id: resultado.socioId ?? id, nombre: body.nombre, email: body.email } };
   });

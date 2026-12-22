@@ -75,9 +75,7 @@ export function Baldosa({ tono, Icono, tamano = 'md' }: { tono: Tono; Icono: Ele
  * tu app, Contenido de tu app): «como Bonsai, el móvil sobre un panel grande de color, con
  * los tonos del logo». Uno solo, para que las dos pantallas no se separen.
  */
-export const FONDO_VISTA_MOVIL: CSSProperties = {
-  backgroundImage: 'linear-gradient(140deg, color-mix(in srgb, var(--t-blue-500) 88%, white), color-mix(in srgb, var(--t-magenta-500) 72%, white))',
-};
+export { FONDO_VISTA_MOVIL, fondoVistaMovil } from '@/lib/estudio/fondo-vista-movil';
 
 /**
  * Fondo de una tarjeta teñida de su tono: blanca y, solo hacia la esquina, un
@@ -132,7 +130,7 @@ export function colorDeOcupacion(pct: number): string {
 
 /**
  * `onNavigate`: para una cifra que lleva a otra pestaña de la MISMA pantalla
- * (Cobros, Paquetes). El enlace sigue siendo un enlace (se abre en otra pestaña
+ * (Cobros, Membresías). El enlace sigue siendo un enlace (se abre en otra pestaña
  * con ⌘-clic y lleva su `?tab=`), pero el clic normal cambia la pestaña en el
  * sitio, sin navegar: la pantalla solo lee la URL al entrar.
  */

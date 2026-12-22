@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { LandingCliente } from '@/components/landing/LandingCliente';
 import { Cabecera } from '@/components/home-nueva/cabecera';
 import { Revelar } from '@/components/home-nueva/revelar';
-import { Beneficios, Confianza, Contacto, Funciones, Heroe, LlamadaFinal, Preguntas, Precios } from '@/components/home-nueva/secciones';
+import { AppTentare, Beneficios, Confianza, Contacto, Funciones, Heroe, LlamadaFinal, Preguntas, Precios } from '@/components/home-nueva/secciones';
 import { PieWeb } from '@/components/web/PieWeb';
 import { estadoDemo } from '@/lib/demo/interruptor';
 import '@/components/home-nueva/figma.css';
@@ -28,7 +28,7 @@ const pagina = paginaDe('/')!;
 
 const COMPARTIR = {
   titulo: 'El software que lleva tu estudio de Pilates y yoga.',
-  descripcion: 'Reservas y lista de espera, app con tu marca para tus alumnas, bonos y cobros en un solo panel, para estudios de Pilates y yoga. Empieza gratis, sin tarjeta.',
+  descripcion: 'Reservas y lista de espera, app con tu marca para tus clientes, bonos y cobros en un solo panel, para estudios de Pilates y yoga. Empieza gratis, sin tarjeta.',
   imagen: '/og-image.png',
   alt: 'Tentare',
 };
@@ -88,6 +88,7 @@ export default async function HomePage() {
           <Confianza logos={logos} />
           <Funciones />
           <Beneficios />
+          <AppTentare />
           <LlamadaFinal />
           <Precios />
           <Preguntas />

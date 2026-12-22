@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBloquearScrollFondo } from '@/components/ui/use-dialog-a11y';
+import { Icono } from '@/components/student/ui/Icono';
 
 /**
  * Bottom sheet del kit: handle 34×4, radio 24, entrada con spring, y cierre por
@@ -49,8 +50,13 @@ import { useBloquearScrollFondo } from '@/components/ui/use-dialog-a11y';
 /** No hay nada a lo que suscribirse: solo interesa servidor vs. cliente. */
 const sinSuscripcion = () => () => {};
 
-export function Sheet({ open, onClose, children, label }: {
+export function Sheet({ open, onClose, children, label, completa }: {
   open: boolean; onClose: () => void; children: ReactNode; label: string;
+  /**
+   * A pantalla completa (la «Reserva» de la referencia): cabecera con ✕ y título, el contenido con su propio scroll y
+   * `pie` fijo abajo. Sin asa ni arrastre: se cierra con la ✕ (o Escape). La trampa de foco y el bloqueo del fondo, los mismos.
+   */
+  completa?: { titulo: string; pie?: ReactNode; sinCerrar?: boolean };
 }) {
   // M-7 (auditoría 58ª pasada): con la hoja abierta, `body` seguía en
   // `overflow: visible` — «scroll chaining» clásico, el gesto que llega al
@@ -76,6 +82,10 @@ export function Sheet({ open, onClose, children, label }: {
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => {
+      // Con una hoja encima de otra (el código de descuento sobre la «Reserva»), Escape y Tab son de la de ARRIBA: sin
+      // esto Escape cerraba las dos a la vez. La de arriba es el último diálogo modal abierto del documento.
+      const abiertos = document.querySelectorAll('[role="dialog"][aria-modal]:not([inert])');
+      if (abiertos.length > 1 && abiertos[abiertos.length - 1] !== panel.current) return;
       if (e.key === 'Escape') { onClose(); return; }
       if (e.key !== 'Tab') return;
       // Trampa de foco. Sin esto, Tab desde el último control de la hoja se
@@ -139,13 +149,32 @@ export function Sheet({ open, onClose, children, label }: {
   const montado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   if (!montado) return null;
 
+  if (completa) {
+    return createPortal(
+      <div
+        ref={panel} tabIndex={-1} role="dialog" aria-modal aria-label={label} inert={!open}
+        className="pantalla-completa" data-abierta={open ? '' : undefined}
+      >
+        <header className="pantalla-completa__cabecera">
+          <button type="button" className="pantalla-completa__cerrar" aria-label="Cerrar" onClick={onClose} disabled={completa.sinCerrar}>
+            <Icono nombre="cerrar" tamano={18} grosor={2} aria-hidden />
+          </button>
+          <h2>{completa.titulo}</h2>
+        </header>
+        <div className="pantalla-completa__cuerpo">{children}</div>
+        {completa.pie && <div className="pantalla-completa__pie">{completa.pie}</div>}
+      </div>,
+      document.getElementById('student-portal-host') ?? document.body,
+    );
+  }
+
   return createPortal(
     <>
       <div
         onClick={onClose}
         aria-hidden
         style={{
-          position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(15,15,15,.42)',
+          position: 'fixed', inset: 0, zIndex: 50, background: 'var(--overlay, rgba(15,15,15,.42))',
           opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none', transition: 'opacity .3s',
         }}
       />

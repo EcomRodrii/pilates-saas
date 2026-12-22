@@ -20,18 +20,17 @@ test('con clase hoy, «Próxima clase» con su foto, la hora grande y «Ver rese
   const a = await sembrarSociaCompleta(page, { reservada: true });
   await page.goto(INICIO);
 
-  const clase = page.getByTestId('clase-del-momento');
+  const clase = page.getByRole('region', { name: 'Tu próxima clase' });
   await expect(clase).toBeVisible({ timeout: 60_000 });
-  await expect(clase).toContainText('Próxima clase');
-  // La hora, grande (la del fixture depende de la zona del runner: se comprueba la forma, no el valor).
-  await expect(clase.locator('.tarjeta-proxima__hora')).toHaveText(/^\d{2}:\d{2}$/);
+  await expect(clase).toContainText('Próximamente para ti');
+  // La del fixture depende de la zona del runner: se comprueba la forma, no el valor.
+  await expect(clase.locator('.tarjeta-clase__cuando')).toHaveText(/^Hoy, \d{2}:\d{2}$/);
   await expect(clase).toContainText('Reformer');
-  await expect(clase.getByRole('link', { name: 'Ver reserva' })).toHaveAttribute('href', `${INICIO}/mis-reservas/res-1`);
-  // Debajo del saludo, encima de las baldosas.
-  const cajaHola = await page.getByRole('heading', { name: /^Hola/ }).boundingBox();
+  await expect(clase.getByRole('link', { name: 'Ver reserva', exact: true })).toHaveAttribute('href', `${INICIO}/mis-reservas/res-1`);
+  // Encima de «My Space».
   const cajaClase = await clase.boundingBox();
-  const cajaBaldosas = await page.getByRole('navigation', { name: 'Accesos rápidos' }).boundingBox();
-  expect(cajaHola && cajaClase && cajaBaldosas && cajaHola.y < cajaClase.y && cajaClase.y < cajaBaldosas.y).toBe(true);
+  const cajaAccesos = await page.getByRole('navigation', { name: 'Accesos rápidos' }).boundingBox();
+  expect(cajaClase && cajaAccesos && cajaClase.y < cajaAccesos.y).toBe(true);
   // Sin portada ni buscador: la maqueta no los tiene.
   await expect(page.getByTestId('portada-inicio')).toHaveCount(0);
   await expect(page.getByRole('searchbox')).toHaveCount(0);
@@ -43,8 +42,10 @@ test('sin clase próxima, la tarjeta vacía en su sitio y nada que no exista', a
   await page.goto(INICIO);
 
   await expect(page.getByRole('navigation', { name: 'Accesos rápidos' })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('clase-del-momento')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /Reservar/ }).first()).toBeVisible();
+  const proxima = page.getByRole('region', { name: 'Tu próxima clase' });
+  await expect(proxima).toContainText('Aún no hay reservas');
+  await expect(proxima.getByTestId('fila-horario')).toHaveCount(0);
+  await expect(proxima.getByRole('link', { name: 'Ver el horario' })).toHaveAttribute('href', `${INICIO}/reservar`);
   expect(a.sinMockear()).toEqual([]);
 });
 
@@ -112,9 +113,44 @@ test('«Volver» en una ficha a la que se llegó directa va a la pantalla padre,
   await expect(page.getByRole('heading', { name: 'Recibo' })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/pagos$`), { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Recibos' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Pagos', exact: true })).toBeVisible({ timeout: 30_000 });
   // La vuelta anterior SUSTITUYÓ la ficha: no hay historial falso detrás, así
   // que este «Volver» no hace un `history.back()` al vacío: va a Inicio.
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}$`), { timeout: 30_000 });
+});
+
+test('«¿Qué tal la clase?»: «Ahora no» avisa al servidor y quita la tarjeta', async ({ page }) => {
+  await sembrarSociaCompleta(page, { reservada: false });
+  const cuerpos: unknown[] = [];
+  await page.route('**/api/public/valorar-clase**', async (r) => {
+    if (r.request().method() === 'POST') {
+      cuerpos.push(r.request().postDataJSON());
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, descartada: true }) });
+    }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pendiente: { descartable: true, sesionId: 'ses-ficticia', fin: new Date(Date.now() - 3600_000).toISOString(), clase: 'Reformer', instructora: 'Ana' } }) });
+  });
+  await page.goto(INICIO);
+  const tarjeta = page.getByTestId('que-tal-la-clase');
+  await expect(tarjeta).toBeVisible({ timeout: 60_000 });
+  if (process.env.CAPTURAS) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-antes.png` }); }
+  await tarjeta.getByRole('button', { name: 'Ahora no' }).click();
+  await expect(tarjeta).toHaveCount(0);
+  expect(cuerpos).toEqual([expect.objectContaining({ sesionId: 'ses-ficticia', accion: 'descartar' })]);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-despues.png` });
+});
+
+test('«¿Qué tal la clase?»: si el servidor no puede guardar un «Ahora no», no se ofrece ni se envía', async ({ page }) => {
+  await sembrarSociaCompleta(page, { reservada: false });
+  let posts = 0;
+  await page.route('**/api/public/valorar-clase**', async (r) => {
+    if (r.request().method() === 'POST') { posts++; return r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pendiente: { descartable: false, sesionId: 'ses-ficticia', fin: new Date(Date.now() - 3600_000).toISOString(), clase: 'Reformer', instructora: 'Ana' } }) });
+  });
+  await page.goto(INICIO);
+  const tarjeta = page.getByTestId('que-tal-la-clase');
+  await expect(tarjeta).toBeVisible({ timeout: 60_000 });
+  await expect(tarjeta.getByRole('button', { name: /¡Increíble!/ })).toBeVisible();
+  await expect(tarjeta.getByRole('button', { name: 'Ahora no' })).toHaveCount(0);
+  expect(posts).toBe(0);
 });

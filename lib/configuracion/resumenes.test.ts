@@ -42,7 +42,7 @@ const ESTUDIO: DatosConfiguracion = {
   studio: {
     nombre: 'Pilates Centro', nif: NIF_BUENO, ivaPorDefecto: 21, stripeAccountId: null,
     horarioSemana: L_V_Y_SABADO, cancelacionVentanaHoras: 12, permiteListaEspera: true,
-    listaEsperaPlazoAceptacionMinutos: 0, reservaExigirPlan: true, logoUrl: null, visibleEnNetwork: false,
+    listaEsperaPlazoAceptacionMinutos: 0, reservaExigirPlan: true, logoUrl: null, visibleEnApp: false,
     instructorasCreanClases: true, compraPublicaModo: 'EXIGIR_REGISTRO', valoracionInicialActiva: false,
     gmailEmail: null, googleCalendarEmail: null, zoomEmail: null, klaviyoAccountName: null,
   },
@@ -75,8 +75,8 @@ test('cada sección resume lo guardado, y las que no se pueden saber no dicen na
   assert.equal(r.altas.valor, 'Se registra antes de pagar');
   // WhatsApp se gestiona en Integraciones: Cómo me comunico ya no resume nada.
   assert.equal(r.comunicacion.valor, null);
-  assert.equal(r.equipo.valor, 'Las instructoras crean sus clases');
-  assert.equal(r.web.valor, 'Fuera de Tentare Network');
+  assert.equal(r.equipo.valor, 'Los profesionales crean sus clases');
+  assert.equal(r.web.valor, 'Fuera del buscador de la app');
   // Sin el tema cargado, del color no se dice nada.
   assert.equal(r.marca.valor, 'Sin logo');
   // Nada conectado que se sepa, la motivación y tus avisos se cargan aparte,
@@ -110,8 +110,8 @@ test('cambiar un valor guardado cambia su resumen', () => {
   assert.equal(valor(con({}, { numSalas: 0 }), 'estudio'), 'Pilates Centro · L-V 8-21, S 9-14');
 
   assert.equal(valor(con({ compraPublicaModo: 'CREAR_FICHA' }), 'altas'), 'Paga sin registrarse antes');
-  assert.equal(valor(con({ instructorasCreanClases: false }), 'equipo'), 'Las instructoras no crean clases');
-  assert.equal(valor(con({ logoUrl: 'https://example.com/logo.png', visibleEnNetwork: true }), 'web'), 'En Tentare Network');
+  assert.equal(valor(con({ instructorasCreanClases: false }), 'equipo'), 'Los instructores no crean clases');
+  assert.equal(valor(con({ logoUrl: 'https://example.com/logo.png', visibleEnApp: true }), 'web'), 'En el buscador de la app');
   assert.equal(valor(con({ logoUrl: 'https://example.com/logo.png' }, { colorPropio: true }), 'marca'), 'Con logo · tu color');
   assert.equal(valor(con({}, { colorPropio: false }), 'marca'), 'Sin logo · color de Tentare');
   assert.equal(valor(con({}, { panel: { menuPosition: 'lateral', oscuro: false } }), 'panel'), 'Menú a la izquierda · modo claro');
@@ -839,31 +839,31 @@ test('Motivación: la pastilla del plan en la fila, y los créditos como los apl
 
 // ─── Mi equipo ───────────────────────────────────────────────────────────────
 
-test('Mi equipo: quién hay por rol, sin propietarias ni bajas; si no cabe, cuántas y lo primero', () => {
+test('Mi equipo: quién hay por rol, sin propietarios ni bajas; si no cabe, cuántas y lo primero', () => {
   const p = (rol: string, activo = true) => ({ rol, activo });
   assert.equal(resumenEquipo(null), null);
-  assert.equal(resumenEquipo([p('PROPIETARIO')]), 'Sin instructoras ni recepción todavía');
+  assert.equal(resumenEquipo([p('PROPIETARIO')]), 'Sin instructores ni recepción todavía');
   assert.equal(
     resumenEquipo([p('PROPIETARIO'), p('INSTRUCTOR'), p('INSTRUCTOR'), p('RECEPCION'), p('INSTRUCTOR', false)]),
-    '2 instructoras · 1 en recepción',
+    '2 instructores · 1 en recepción',
   );
-  assert.equal(resumenEquipo([p('INSTRUCTOR'), p('MANAGER')]), '1 instructora · 1 responsable de sede');
+  assert.equal(resumenEquipo([p('INSTRUCTOR'), p('MANAGER')]), '1 instructor · 1 responsable de sede');
   const muchas = [...Array.from({ length: 5 }, () => p('INSTRUCTOR')), p('RECEPCION'), p('RECEPCION'), p('MANAGER'), p('MANAGER')];
-  assert.equal(resumenEquipo(muchas), '9 personas · 5 instructoras');
+  assert.equal(resumenEquipo(muchas), '9 personas · 5 instructores');
 });
 
-test('Mi equipo: las instructoras con tarifa por hora; sin poder leer las tarifas, nada', () => {
+test('Mi equipo: los instructores con tarifa por hora; sin poder leer las tarifas, nada', () => {
   const instructoras = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   assert.equal(resumenTarifas(null, []), null);
   // No leídas no es «ninguna».
   assert.equal(resumenTarifas(instructoras, null), null);
-  assert.equal(resumenTarifas([], []), 'Sin instructoras todavía');
-  assert.equal(resumenTarifas(instructoras, []), 'Ninguna instructora con tarifa por hora');
+  assert.equal(resumenTarifas([], []), 'Sin instructores todavía');
+  assert.equal(resumenTarifas(instructoras, []), 'Ningún instructor con tarifa por hora');
   // Una fila sin tarifa por hora (solo base mensual) no cuenta, ni la de alguien que no es instructora.
   assert.equal(resumenTarifas(instructoras, [
     { instructorId: 'a', tarifaHora: 22 }, { instructorId: 'b', tarifaHora: null }, { instructorId: 'recepcion', tarifaHora: 15 },
-  ]), '1 de 3 instructoras con tarifa por hora');
-  assert.equal(resumenTarifas([{ id: 'a' }], [{ instructorId: 'a', tarifaHora: 22 }]), '1 de 1 instructora con tarifa por hora');
+  ]), '1 de 3 instructores con tarifa por hora');
+  assert.equal(resumenTarifas([{ id: 'a' }], [{ instructorId: 'a', tarifaHora: 22 }]), '1 de 1 instructor con tarifa por hora');
 });
 
 test('Mi equipo: el modo de Sustituciones que se aplica de verdad, con el plan; sin leerlo, nada', () => {
@@ -883,7 +883,7 @@ test('Mi equipo: el modo de Sustituciones que se aplica de verdad, con el plan; 
   assert.equal(resumenModoSustituciones({ plan: 'BASE', subscriptionStatus: 'active', modoAutonomia: 'asistido' }), 'Asistido: tú apruebas con un toque');
 });
 
-test('Mi equipo: el aviso a los clientes y la dirección de la app de tus instructoras', () => {
+test('Mi equipo: el aviso a los clientes y la dirección de la app de tus instructores', () => {
   assert.equal(resumenAvisarAlumnas(true), 'Les avisa por email y en su app');
   assert.equal(resumenAvisarAlumnas(false), 'No avisa a los clientes');
   assert.equal(resumenAvisarAlumnas(null), null);
@@ -893,7 +893,7 @@ test('Mi equipo: el aviso a los clientes y la dirección de la app de tus instru
   assert.equal(resumenAppInstructoras({ slug: null, origen: 'https://tentare.es' }), null);
 });
 
-test('las filas de Mi equipo caben en una línea del móvil y dicen «cliente» e «instructora»', () => {
+test('las filas de Mi equipo caben en una línea del móvil y dicen «cliente» e «instructor»', () => {
   const p = (rol: string) => ({ rol, activo: true });
   const valores = [
     resumenEquipo([p('INSTRUCTOR'), p('INSTRUCTOR'), p('RECEPCION'), p('MANAGER')]),

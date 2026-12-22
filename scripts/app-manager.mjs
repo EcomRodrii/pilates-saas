@@ -32,7 +32,7 @@ const ABRIR = process.argv.includes('--abrir');
 
 const TEXTOS_DE_PERMISO = {
   NSFaceIDUsageDescription: 'Para desbloquear la app con Face ID si activas el bloqueo.',
-  NSCameraUsageDescription: 'Para hacer fotos de tu estudio, tus productos y tu perfil.',
+  NSCameraUsageDescription: 'Para escanear el QR de acceso de tus clientes y hacer fotos de tu estudio y tu perfil.',
   NSPhotoLibraryUsageDescription: 'Para subir fotos de tu estudio, tus productos y tu perfil.',
   NSPhotoLibraryAddUsageDescription: 'Para guardar en Fotos una imagen que compartes desde la app.',
   NSLocationWhenInUseUsageDescription: 'Para situar tu estudio en el mapa.',
@@ -127,6 +127,9 @@ try {
   proyecto = sinLineas(proyecto, /TentareWidget\.appex in Embed Foundation Extensions \*\/,/, 1);
   proyecto = sinLineas(proyecto, /^\t{4}7E47A2E2[0-9A-F]+ \/\* PBXTargetDependency \*\/,/, 1);
   proyecto = sinLineas(proyecto, /ProximaClaseIntents\.swift in Sources \*\/,/, 1);
+  // Manager también es para iPad (en recepción); «Tentare» es solo de iPhone.
+  if (!proyecto.includes('TARGETED_DEVICE_FAMILY = 1;')) throw new Error('En el proyecto de Xcode no encuentro TARGETED_DEVICE_FAMILY.');
+  proyecto = proyecto.replaceAll('TARGETED_DEVICE_FAMILY = 1;', 'TARGETED_DEVICE_FAMILY = "1,2";');
   escribir(PROYECTO, proyecto);
 
   ejecutar('node', ['scripts/identidad-ios.mjs'], { env });

@@ -236,7 +236,7 @@ export default function Informes() {
   }, [sesiones, reservas, tramos, ahora]);
 
   // El margen de cada clase ya empezada del periodo (lib/decision/margen-clase.ts,
-  // el mismo cálculo que el Centro de Control).
+  // el mismo cálculo que Rendimiento).
   const margenes = useMemo((): ReadonlyMap<string, MargenSesion> => {
     if (!tramos || !ahora) return new Map();
     const pasadas = sesionesDelTramo(sesiones, tramos.visible, ahora);

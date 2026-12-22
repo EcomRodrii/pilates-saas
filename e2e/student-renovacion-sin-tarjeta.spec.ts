@@ -70,7 +70,7 @@ test.describe('Student PWA · renovación que no se cobra sola', () => {
   test('sin renovación pendiente, no hay tarjeta', async ({ page }) => {
     await montar(page, null);
     await page.goto(`${base}/bonos`);
-    await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('renovacion-por-pagar')).toHaveCount(0);
   });
 });

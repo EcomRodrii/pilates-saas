@@ -14,6 +14,7 @@ import {
   type HechoClase, type RachaUnica, type RangoFechas,
 } from '../engines/streak-engine.ts';
 import { inicioDelDiaEstudio, masDias } from '../utils.ts';
+import { estadoParaLaAlumna } from '../asistencia/sin-comprobar.ts';
 
 // Lo mínimo del cliente de Supabase que se usa (permite un doble en los tests).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,7 +33,7 @@ function trozos<T>(xs: T[], n: number): T[][] {
   return out;
 }
 
-interface FilaReserva { sesion_id: string; estado: string; cancelada_tardia: boolean | null }
+interface FilaReserva { sesion_id: string; estado: string; cancelada_tardia: boolean | null; asistencia_origen?: string | null }
 interface FilaSesion { id: string; inicio: string; cancelada: boolean | null }
 
 export interface FilasRacha {
@@ -53,7 +54,7 @@ export function hechosDeFilas(f: FilasRacha): HechoClase[] {
     if (!s) continue;
     out.push({
       inicio: s.inicio,
-      estado: r.estado as HechoClase['estado'],
+      estado: estadoParaLaAlumna(r.estado, r.asistencia_origen) as HechoClase['estado'],
       sesionCancelada: !!s.cancelada,
       canceladaTardia: r.cancelada_tardia,
       sesionConLista: f.sesionesConLista.has(s.id),
@@ -73,7 +74,7 @@ export async function cargarRachaUnica(
   admin: Admin, studioId: string, socioId: string, now: Date = new Date(),
 ): Promise<RachaUnica> {
   const reservas = await leer<FilaReserva>(
-    admin.from('reservas').select('sesion_id, estado, cancelada_tardia').eq('studio_id', studioId).eq('socio_id', socioId),
+    admin.from('reservas').select('sesion_id, estado, cancelada_tardia, asistencia_origen').eq('studio_id', studioId).eq('socio_id', socioId),
     'las reservas',
   );
   const idsSesion = [...new Set(reservas.map((r) => r.sesion_id))];

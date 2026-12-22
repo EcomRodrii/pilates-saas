@@ -1,6 +1,9 @@
 'use client';
+import { textoListaEspera } from '@/lib/student/texto-espera';
 import { referidorDeAlta } from '@/lib/student/referido';
 import { guardarReferidor, leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
+import { origenDeVisita } from '@/lib/reservar/origen-sesion';
+import { origenDeLlegada } from '@/lib/reservar/origen-llegada';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
 import { aFechaCal, eventoIcs, nombreIcs } from '@/lib/calendario-ics';
 import { esClavePublicable } from '@/lib/billing/modo-stripe';
@@ -8,6 +11,7 @@ import { bizumPermitidoPara } from '@/lib/billing/bizum-permitido';
 import { queImparten } from '@/lib/equipo';
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { usePoliticaAlta } from '@/lib/student/usar-exige-mayor-edad';
 import dynamic from 'next/dynamic';
 import { EnlaceRegalo } from '@/components/regalo/enlace-regalo';
 import { useSearchParams, useParams, useRouter } from 'next/navigation';
@@ -62,13 +66,15 @@ import { serif, sans, cq, radius as R, eyebrow, containerRoot, pesoTitular, text
 import { cssDocumentoIncrustado, paletaEfectivaReservar, varsMarcaWidget, varsTipografiaWidget } from '@/lib/reservar/precedencia-tema';
 import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto as ContextoEstiloWeb } from '@/lib/reservar/estilo-web';
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
+import { RADIOS_KIT } from '@/lib/reservar/tema-app';
+import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
 import { PortadaReservar } from '@/components/reservar/portada-reservar';
 import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/portada';
 import { canalesDelEstudio } from '@/lib/canales-estudio';
 import { imagenDeEstudio, alFallarImagenServida } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
-import { fmtTime, fmtLong, telefonoValido } from '@/lib/reservar/formato';
+import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { PantallaReserva } from '@/components/reserva/pantalla-reserva';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
 import { estadoParaReservarPublico, piDeClientSecret, RETARDOS_POLL_MS, type ReservaPrevia, type RespuestaEstadoPago } from '@/lib/billing/estado-pago-publico';
@@ -77,6 +83,7 @@ import { FichaClaseUnica } from '@/components/reserva/ficha-clase-unica';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
 import { esApple } from '@/lib/student/enlaces-clase';
 import { cuandoCorto } from '@/lib/reservar/ficha-clase';
+import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import {
   conQuienYDonde, estadoReservaSocia, limiteOferta, momentoReserva, ofertaVigente, pierdeBonoAlCancelar, textoConfirmarCancelar,
 } from '@/lib/reservar/mis-reservas';
@@ -185,7 +192,7 @@ function makeGoogleCalUrl(s: SesionRich, estudioNombre: string, estudioDireccion
     action: 'TEMPLATE',
     text: s.tipo?.nombre ?? 'Clase Pilates',
     dates: `${aFechaCal(s.inicio)}/${aFechaCal(s.fin)}`,
-    details: `Instructora: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
+    details: `Instructor: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
     location: `${estudioNombre} · ${estudioDireccion}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -492,6 +499,7 @@ export default function ReservarPage() {
   // siempre eran los de por defecto, y los del servidor solo pintaban el primer
   // fotograma. Ignorarlos es como ya se veía.
   const temaApp = useTemaAppReservar();
+  const radiosBase = temaApp.kit ? RADIOS_KIT : { tarjeta: R.card, boton: R.pill, input: R.spot };
   const disenoPropio = embedMode && urlTraeDisenoPropio(searchParams);
   const contextoWeb: ContextoEstiloWeb = searchParams.get('ventana') === '1' ? 'ventana' : 'dentro';
   const estiloWeb = useMemo(() => {
@@ -627,9 +635,9 @@ export default function ReservarPage() {
   // la URL; el resto del embudo sí se cuenta aquí.
   const [visitaContada] = useState(() => visitaYaContada(searchParams));
   useEffect(() => {
-    fijarOrigenWidget(refCode);
+    fijarOrigenWidget(origenDeVisita(slug, searchParams));
     silenciarEventosWidget(esVistaPrevia);
-  }, [refCode, esVistaPrevia]);
+  }, [slug, searchParams, esVistaPrevia]);
   // Fase C del constructor: dónde está pegado y con qué versión, para «Visto en
   // … hace 2 h» en el panel (lib/reservar/pegado-widget.ts). Una sola vez y en
   // su propio efecto, no en el de arriba (que se repite si cambia `ref`): la URL
@@ -650,12 +658,12 @@ export default function ReservarPage() {
     if (widgetLoadedRef.current || !studio?.id) return;
     widgetLoadedRef.current = true;
     if (visitaContada) return;
-    trackEventoWidget(studio.id, 'widget_loaded', { origen: searchParams.get('ref') });
+    trackEventoWidget(studio.id, 'widget_loaded', { origen: origenDeVisita(slug, searchParams) });
     // Fase 8 (CRO): en Modo A "cargado" y "visto" son el mismo instante
     // (página completa, visible al pintar) — Modo B ya dispara los dos
     // juntos (main.tsx), aquí faltaba este.
-    trackEventoWidget(studio.id, 'widget_viewed', { origen: searchParams.get('ref') });
-  }, [studio?.id, searchParams, visitaContada]);
+    trackEventoWidget(studio.id, 'widget_viewed', { origen: origenDeVisita(slug, searchParams) });
+  }, [studio?.id, slug, searchParams, visitaContada]);
 
   const [filtroTipo, setFiltroTipo] = useState('');
   // Un tipo archivado sale mientras le queden clases por dar (se pueden seguir
@@ -907,6 +915,9 @@ export default function ReservarPage() {
   // por el mecanismo de siempre (el portal la pide en la primera visita, ver
   // nota CREAR_FICHA en app/api/public/checkout-embebido/route.ts).
   const [privacidadAceptada, setPrivacidadAceptada] = useState(false);
+  // Estudio sin menores: declaración «18 años o más» de la invitada (sí/no; no se guarda).
+  const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
+  const [mayorDeEdadDecl, setMayorDeEdadDecl] = useState(false);
 
   // Documento legal a mostrar en modal (texto renderizado por React → escapado;
   // sustituye al document.write con HTML sin escapar, que era un vector XSS).
@@ -1848,10 +1859,12 @@ export default function ReservarPage() {
       // `ref` primero (el camino de siempre), luego `invita` y luego lo guardado antes del correo (`referidorDeAlta`).
       referidoPor: referidorDeAlta({ refValido: referidoValido, invitaUrl: invita, guardado: leerReferidor(slug), nuevoId: id }),
       marketing: marketingAceptado,
-      // P1 auditoría Momence: valor CRUDO de `?ref=`, no `referidoValido` —
-      // uno es la cadena de atribución a guardar, el otro solo la lógica de
+      mayorDeEdad: exigeMayorDeEdad && mayorDeEdadDecl,
+      // P1 auditoría Momence: la etiqueta de la visita (`?ref=` o las UTM, ya
+      // normalizada y recordada tras el correo), no `referidoValido` — uno es
+      // la cadena de atribución a guardar, el otro solo la lógica de
       // recompensa entre socias.
-      origenLead: refCode ?? null,
+      origenLead: origenDeVisita(slug, searchParams),
     });
     // Dada de alta: lo guardado ya no hace falta, y no debe colarse en otra alta de esta pestaña.
     if (r.ok) olvidarReferidor(slug);
@@ -2026,7 +2039,7 @@ export default function ReservarPage() {
   // quiera volver entra con su correo y un código desde /acceso (ver el enlace
   // «Entra con tu correo» en el paso 'done').
   async function handleRegistroNombre() {
-    if (!loginForm.nombre.trim() || !telefonoValido(loginForm.telefono)) return;
+    if (!loginForm.nombre.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)) return;
     setLoginError('');
     setLoginStep('contrato');
   }
@@ -2044,7 +2057,7 @@ export default function ReservarPage() {
     // Nombre/Apellidos por separado — `loginForm.apellidos` ya no se usa en
     // este flujo (se queda en el tipo/estado compartido, vacío, sin romper el
     // resto de pasos que sí lo declaran).
-    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoValido(loginForm.telefono)) return;
+    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)) return;
     // La casilla de privacidad es obligatoria (rediseño del popup): sin ella
     // no se inicia ningún pago. El botón ya va deshabilitado, esto es el
     // cinturón por si se llega por Enter.
@@ -2066,7 +2079,7 @@ export default function ReservarPage() {
           // Antes se validaba y se TIRABA: la ficha que crea el webhook
           // quedaba sin teléfono aunque la persona lo acabara de escribir.
           socioTelefono: loginForm.telefono.trim(),
-          origenLead: searchParams.get('ref') ?? null,
+          origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
           spotId: selectedSpot || undefined,
@@ -2087,6 +2100,7 @@ export default function ReservarPage() {
           // reescribió sus condiciones (P06): ya se comprueba arriba (`if (!privacidadAceptada)`),
           // pero quien tiene que exigirlo es el servidor.
           aceptaCondiciones: privacidadAceptada,
+          ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
       const data = await res.json() as { clientSecret?: string; error?: string; total?: number; motivoCodigo?: string };
@@ -2096,7 +2110,7 @@ export default function ReservarPage() {
         total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
         motivoCodigo: codigoDescuento.trim() && typeof data.motivoCodigo === 'string' ? data.motivoCodigo : null,
       });
-      trackEventoWidget(studio.id, 'checkout_started', { origen: searchParams.get('ref'), socioId: null });
+      trackEventoWidget(studio.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
       setLoginStep('pago');
     } catch {
       setDatosError('Error de conexión. Inténtalo de nuevo.');
@@ -2119,7 +2133,7 @@ export default function ReservarPage() {
   // qué reservar tras el pago (ver checkout/route.ts y webhook/route.ts).
   async function handleBizumSinLogin() {
     if (!bookingSesionId || !datosPlan || !studio?.id || datosCargando) return;
-    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoValido(loginForm.telefono)) return;
+    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)) return;
     if (!privacidadAceptada) return;
     setDatosError('');
     // La vista previa del panel no cobra ni saca el panel a Stripe.
@@ -2136,7 +2150,7 @@ export default function ReservarPage() {
           socioEmail: loginForm.email.trim(),
           socioNombre: loginForm.nombre.trim(),
           socioTelefono: loginForm.telefono.trim(),
-          origenLead: searchParams.get('ref') ?? null,
+          origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
           spotId: selectedSpot || undefined,
@@ -2150,11 +2164,12 @@ export default function ReservarPage() {
           // quien tiene que exigirlo — no basta con que el navegador no deje
           // pulsar.
           aceptaCondiciones: privacidadAceptada,
+          ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
       const data = await res.json() as { url?: string; error?: string };
       if (data.url) {
-        trackEventoWidget(studio?.id, 'checkout_started', { origen: searchParams.get('ref'), socioId: null });
+        trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
         // Escapa del <iframe> del widget embebido, mismo criterio que
         // handleContratarPlan.
         (window.top ?? window).location.href = data.url;
@@ -2491,15 +2506,14 @@ export default function ReservarPage() {
           planId: plan.id,
           socioId: socia?.socioId ?? null,
           socioEmail: socia?.email ?? null,
-          socioNombre: socia?.nombre ?? 'Socia',
+          socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
-          // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se lee
-          // `searchParams.get('ref')` directo, no la variable `refCode` de
-          // arriba: referenciarla aquí disparaba 3 falsos positivos del
-          // linter de React Compiler en funciones sin relación (hoisting de
-          // `openBooking`, `Date.now` en `handleSignContract`, mutación de
-          // `window.top`) — mismo valor, sin ese efecto colateral.
-          origenLead: searchParams.get('ref') ?? null,
+          // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
+          // `origenDeVisita` aquí mismo, no a la variable `refCode` de arriba:
+          // referenciarla disparaba 3 falsos positivos del linter de React
+          // Compiler en funciones sin relación (hoisting de `openBooking`,
+          // `Date.now` en `handleSignContract`, mutación de `window.top`).
+          origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
           // Pagos España: el checkout hospedado de Stripe ya sabe pintar su
@@ -2526,7 +2540,7 @@ export default function ReservarPage() {
         // efecto de siempre en /reservar/[slug] visitado directo).
         // Antes de navegar fuera: booking_completed se mide en Stripe (importe
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
-        trackEventoWidget(studio?.id, 'checkout_started', { origen: searchParams.get('ref'), socioId: socia?.socioId ?? null });
+        trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
         (window.top ?? window).location.href = data.url;
       } else {
         setStripeError(data.error ?? 'Error al procesar el pago');
@@ -2898,6 +2912,7 @@ export default function ReservarPage() {
           components/reservar/planes-publicos.tsx. El pago, el de siempre. */}
       <PlanesPublicos
         planes={planesEnVenta}
+        nombresTipo={Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre]))}
         destacadoId={planDestacadoId}
         precioClaseSuelta={precioClaseSuelta}
         cargandoId={stripeLoading}
@@ -2917,7 +2932,7 @@ export default function ReservarPage() {
   //
   // La forma del estudio (las esquinas del widget incrustado) llega a las
   // tarjetas por las mismas variables que ya leen la ficha y «Tus datos».
-  const radiosCuenta = radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot });
+  const radiosCuenta = radiosDe(apariencia, radiosBase);
   const varsRadiosCuenta: Record<string, string> = {
     '--reservar-radio-tarjeta': `${radiosCuenta.tarjeta}px`,
     '--reservar-radio-boton': `${radiosCuenta.boton}px`,
@@ -3094,7 +3109,7 @@ export default function ReservarPage() {
                     // estudio. Antes: «Miércoles, 12 De Agosto · 10:00» (el
                     // `capitalize` subía también el «De»).
                     cuando={cuandoCorto(s.inicio, hoyCuenta)}
-                    estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, conOferta)}
+                    estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, conOferta, esSinComprobar(r.estado, r.asistenciaOrigen))}
                     nombre={s.tipo?.nombre ?? 'Clase'}
                     detalle={conQuienYDonde(s.instructor?.nombre, s.sala?.nombre)}
                     apagada={isPast}
@@ -3708,6 +3723,7 @@ export default function ReservarPage() {
             {bookingSesionId === null && (
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
+                Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
                 t={tokensCalendario}
                 slots={slots}
                 variant="calendario"
@@ -3716,7 +3732,7 @@ export default function ReservarPage() {
                 // `embed=1`, como el resto de `apariencia` — la página
                 // SUELTA no honra parámetros del snippet).
                 densidadEsc={escalaDensidad(apariencia)}
-                radiosEsc={radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot })}
+                radiosEsc={radiosDe(apariencia, radiosBase)}
                 // `?diseno=ligero` (snippet, solo llega con embed=1) cambia a
                 // la rejilla compacta del bundle; el default sigue siendo la
                 // tira de 10 días.
@@ -4071,7 +4087,7 @@ export default function ReservarPage() {
               nombreEstudio={studio?.nombre ?? ''}
               emailEstudio={studio?.email || null}
               telefonoEstudio={studio?.telefono || null}
-              origen={refCode}
+              origen={origenDeLlegada(searchParams)}
               vistaPrevia={esVistaPrevia}
               onAbrirPrivacidad={() => setLegalDoc({ label: 'Política de privacidad', text: studioConfig.politicaPrivacidad })}
               // Solo cuando la portada no la enseña ya (su condición, negada):
@@ -4316,7 +4332,7 @@ export default function ReservarPage() {
               {enviandoLoginPassword ? 'Entrando…' : enviandoEnlace ? 'Enviando…' : loginPassword.trim() ? 'Iniciar sesión →' : 'Continuar →'}
             </button>
           ) : loginStep === 'registro' ? (
-            <button onClick={handleRegistroNombre} disabled={!loginForm.nombre.trim() || !telefonoValido(loginForm.telefono)}
+            <button onClick={handleRegistroNombre} disabled={!loginForm.nombre.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)}
               className={BOTON_PRIMARIO}
               style={{ backgroundColor: PRIMARY }}>
               Continuar →
@@ -4723,6 +4739,7 @@ export default function ReservarPage() {
                 único que cambia es la presentación. */}
             {esPantallaReserva && bookingSesion && datosPlan && (
               <PantallaReserva
+                momence={temaApp.kit}
                 t={tokensCalendario}
                 onVolver={closeBooking}
                 estudioNombre={estudioNombre}
@@ -4749,7 +4766,7 @@ export default function ReservarPage() {
                 // (la misma cifra que la línea de confianza del pago), y la
                 // forma y la densidad del widget incrustado mandan también aquí.
                 ventanaCancelacionHoras={bookingSesion.tipo?.ventanaCancelacionHoras ?? studio?.cancelacionVentanaHoras ?? 0}
-                radios={radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: 14 })}
+                radios={radiosDe(apariencia, { ...radiosBase, input: temaApp.kit ? RADIOS_KIT.input : 14 })}
                 densidadEsc={escalaDensidad(apariencia)}
                 precio={datosPlan.precio}
                 matricula={Number(datosPlan.matricula) || 0}
@@ -4760,6 +4777,10 @@ export default function ReservarPage() {
                 datosCargando={datosCargando}
                 privacidadAceptada={privacidadAceptada}
                 onTogglePrivacidad={setPrivacidadAceptada}
+                exigeMayorDeEdad={exigeMayorDeEdad}
+                altaMinima={altaMinima}
+                mayorDeEdad={mayorDeEdadDecl}
+                onToggleMayorDeEdad={setMayorDeEdadDecl}
                 onAbrirPrivacidad={() => setLegalDoc({ label: 'Política de privacidad', text: studioConfig.politicaPrivacidad })}
                 mostrarCodigo={mostrarCodigo}
                 onMostrarCodigo={() => setMostrarCodigo(true)}
@@ -4820,7 +4841,7 @@ export default function ReservarPage() {
                   // de la tarjeta (iframe de Stripe) redondeen igual que los
                   // inputs del paso 'datos'. Mismos defaults que
                   // `resolverTokensReservar`.
-                  radioInput: radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot }).input,
+                  radioInput: radiosDe(apariencia, radiosBase).input,
                   onExito: handlePagoExitoso,
                   onVolverADatos: () => setLoginStep('datos'),
                   // Cuota (mensual, trimestral, anual): sin Bizum, que no deja
@@ -4861,8 +4882,8 @@ export default function ReservarPage() {
                   className="w-full rounded-xl px-4 py-3 text-base text-[var(--portal-ink)] placeholder:text-[var(--portal-muted)] outline-none border border-[var(--portal-line)] focus:border-[var(--portal-ink)] transition-colors mb-3"
                   style={{ backgroundColor: 'var(--portal-surface-2)' }} />
                 <input type="tel"
-                  aria-label="Tu teléfono"
-                  placeholder="Tu teléfono (+34 600 000 000)"
+                  aria-label={altaMinima ? 'Tu teléfono (opcional)' : 'Tu teléfono'}
+                  placeholder={altaMinima ? 'Teléfono (opcional)' : 'Tu teléfono (+34 600 000 000)'}
                   value={loginForm.telefono}
                   onChange={e => setLoginForm(f => ({ ...f, telefono: e.target.value }))}
                   onKeyDown={e => e.key === 'Enter' && handleRegistroNombre()}
@@ -4956,7 +4977,7 @@ export default function ReservarPage() {
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
-                      Clase llena — te apuntaremos en lista de espera
+                      Clase llena — lista de espera. {textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
                     </p>
                   )}
                   {(() => {

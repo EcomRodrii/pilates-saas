@@ -2,9 +2,9 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Paquetes › «Tarjeta regalo» con una respuesta que no es la que espera: un
+// Membresías › «Tarjeta regalo» con una respuesta que no es la que espera: un
 // `{}` con 200 (lo que contesta un proxy o un servidor a medias), un 500 o sin
-// red. Antes, el `{}` tumbaba Paquetes entera con «Algo ha ido mal»; ahora la
+// red. Antes, el `{}` tumbaba Membresías entera con «Algo ha ido mal»; ahora la
 // pestaña dice que no ha podido cargar y ofrece «Reintentar», y «Reintentar»
 // vuelve a pedir de verdad (contador de peticiones: un «no se cayó» sin haber
 // pedido nada no prueba nada).
@@ -45,14 +45,14 @@ for (const [caso, falla] of [
   ['un 500', (r: Route) => json(r, { error: 'boom' }, 500)],
   ['sin red', (r: Route) => r.abort()],
 ] as const) {
-  test(`con ${caso}, la pestaña dice que no ha podido cargar (sin tumbar Paquetes) y «Reintentar» vuelve a pedir`, async ({ page }) => {
+  test(`con ${caso}, la pestaña dice que no ha podido cargar (sin tumbar Membresías) y «Reintentar» vuelve a pedir`, async ({ page }) => {
     const cuenta = await abrir(page, falla);
     const aviso = page.getByRole('alert').filter({ hasText: NO_CARGA });
     await expect(aviso).toBeVisible({ timeout: 30_000 });
     expect(cuenta.gets, 'peticiones a /api/regalo').toBeGreaterThan(0);
     await expect(page.getByText('Algo ha ido mal')).toHaveCount(0);
-    // El resto de Paquetes sigue en pie: sus pestañas se pueden tocar.
-    await expect(page.getByRole('button', { name: 'Tarifas', exact: true }).first()).toBeVisible();
+    // El resto de Membresías sigue en pie: sus pestañas se pueden tocar.
+    await expect(page.getByRole('button', { name: 'Catálogo', exact: true }).first()).toBeVisible();
 
     const antes = cuenta.gets;
     cuenta.arreglar();
@@ -62,3 +62,15 @@ for (const [caso, falla] of [
     await expect(page.getByText(NO_CARGA)).toHaveCount(0);
   });
 }
+
+test('con la venta a medio escribir, un enlace a la propia pantalla pregunta antes de descartarla', async ({ page }) => {
+  const cuenta = await abrir(page, (r) => json(r, BUENA));
+  cuenta.arreglar();
+  await page.getByTestId('abrir-venta-mostrador').click({ timeout: 30_000 });
+  await page.locator('#rg-v-para').fill('Ana Prueba');
+
+  await page.locator('a[href="/productos"]').first().click();
+  const aviso = page.getByRole('dialog', { name: '¿Descartar los cambios?' });
+  await aviso.getByRole('button', { name: 'Seguir editando' }).click();
+  await expect(page.locator('#rg-v-para')).toHaveValue('Ana Prueba');
+});

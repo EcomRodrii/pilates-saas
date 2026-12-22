@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  APARIENCIA_POR_DEFECTO, ESTILOS, TIPOGRAFIAS, acentoDe, acentoFiel, resolverApariencia, temaAppCssText,
+  APARIENCIA_POR_DEFECTO, ESTILOS, TIPOGRAFIAS, acentoDe, acentoFiel, colorCorregido, resolverApariencia, temaAppCssText,
 } from './apariencia.ts';
 import { acentoCssText } from './tema.ts';
 import { ratioContraste } from '../wcag-contrast.ts';
@@ -203,4 +203,58 @@ test('vista previa: el borrador de serie trae el juego entero con los valores de
   assert.equal(v.get('root|color-scheme'), 'light');
   // Lo publicado de la app (sin `completo`) no cambia.
   assert.equal(temaAppCssText('#2F6F8F', undefined), acentoCssText('#2F6F8F'));
+});
+
+test('acento y botones a mano: se leen, no tocan nada más y sin ellos todo sigue igual', () => {
+  const base = resolverApariencia({});
+  assert.equal('acento' in base || 'botonColor' in base, false);
+  assert.equal(resolverApariencia({ acento: 'red', botonColor: '#12' }).acento, undefined);
+  assert.equal(temaAppCssText('#5a6b4f', { acento: 'javascript:1' }), temaAppCssText('#5a6b4f', {}));
+
+  for (const estilo of ESTILOS) {
+    for (const color of ['#FDE68A', '#FFFFFF', '#000000', '#7C3AED']) {
+      const a = resolverApariencia({ estilo: estilo.id, acento: color, boton: 'propio', botonColor: color });
+      const c = colorCorregido(color, a);
+      assert.ok((ratioContraste(c.accent, estilo.background) ?? 0) >= 4.5, `${estilo.id} ${color} sobre el fondo`);
+      assert.ok((ratioContraste(c.accentForeground, c.accent) ?? 0) >= 4.5, `${estilo.id} ${color} su texto`);
+    }
+  }
+  const css = temaAppCssText('#5a6b4f', { boton: 'propio', botonColor: '#1D4ED8' });
+  assert.match(css, /--primary:#1[dD]4[eE][dD]8/);
+  // «En tu color» sigue usando la marca aunque los detalles vayan en otro.
+  const marca = temaAppCssText('#5a6b4f', { boton: 'marca' }).match(/--primary:(#\w+)/)?.[1];
+  assert.equal(temaAppCssText('#5a6b4f', { boton: 'marca', acento: '#1D4ED8' }).match(/--primary:(#\w+)/)?.[1], marca);
+});
+
+test('la capa nueva cede ante lo que el estudio elige, y solo ante eso', () => {
+  // Sin elegir (ni con el oliva de fábrica) no se toca nada: se ve el diseño de la capa.
+  for (const color of [null, '#343825']) assert.doesNotMatch(temaAppCssText(color, {}), /--studio-/);
+  const conColor = temaAppCssText('#B0306A', {});
+  assert.match(conColor, /--studio-accent:#/);
+  assert.match(conColor, /--studio-primary:#/);
+  assert.doesNotMatch(conColor, /--studio-background/);
+  assert.match(temaAppCssText(null, { estilo: 'carbon' }), /--studio-background:#/);
+  assert.match(temaAppCssText(null, { tipografia: 'romantica' }), /--studio-font-sans:/);
+  // La vista previa anula lo publicado cuando el borrador vuelve al diseño de serie.
+  assert.match(temaAppCssText(null, {}, '.student-app.student-app', { completo: true }), /--studio-background:initial/);
+});
+
+test('cada --studio-* que se emite lo lee la hoja de la capa nueva', () => {
+  const hoja = readFileSync(new URL('../../app/portal/[slug]/student-tokens.css', import.meta.url), 'utf8');
+  const emitidas = new Set(temaAppCssText('#B0306A', { estilo: 'carbon', tipografia: 'romantica' }).match(/--studio-[a-z-]+(?=:)/g));
+  assert.ok(emitidas.size > 15);
+  for (const v of emitidas) assert.ok(hoja.includes(`var(${v},`), v);
+});
+
+test('un estudio que publicó antes del corte (o nunca) conserva EXACTAMENTE su CSS de antes, aunque tenga lo elegido', () => {
+  const eleccion = { estilo: 'carbon', tipografia: 'romantica', marca: 'fiel' };
+  for (const color of ['#B0306A', '#1A1A1A', null]) {
+    const css = temaAppCssText(color, eleccion, '.student-app', { aplicarEleccion: false });
+    assert.doesNotMatch(css, /--studio-|--noche-/);
+    // Y con el diseño de serie, igual que sin nada elegido.
+    assert.equal(temaAppCssText(color, undefined, '.student-app', { aplicarEleccion: false }), acentoCssText(color, false));
+  }
+  assert.doesNotMatch(acentoCssText('#B0306A', false), /--studio-/);
+  // Con lo elegido aplicado, sí se emite.
+  assert.match(temaAppCssText('#B0306A', { estilo: 'carbon' }), /--studio-background:#.*--noche-texto:#/s);
 });

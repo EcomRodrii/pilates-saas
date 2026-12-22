@@ -43,7 +43,7 @@ const enteros = (v: unknown, max: number, tope: number): number[] | null => {
 export async function PUT(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo la propietaria cambia la tarjeta regalo' }, { status: 403 });
+  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo el propietario cambia la tarjeta regalo' }, { status: 403 });
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!b) return NextResponse.json({ error: 'Petición no válida' }, { status: 400 });
   const importes = enteros(b.importesEur, 6, 2000);

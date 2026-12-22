@@ -1,5 +1,5 @@
 import type { PlanTarifa, Reserva, Sesion, Suscripcion } from '../types.ts';
-import { frecuenciaDesdeAsistidas } from '../decision/senales.ts';
+import { frecuenciaDesdeFechas } from '../decision/senales.ts';
 
 const MS_DIA = 86_400_000;
 
@@ -37,7 +37,7 @@ export interface EntradaCapacidad {
   planes: PlanDemanda[];
   /** Socias en LEAD o INTERESADA. */
   leads: number;
-  /** Asistidas por socia, más reciente primero (contrato de frecuenciaDesdeAsistidas). */
+  /** Asistidas por socia, más reciente primero (contrato de frecuenciaDesdeFechas). */
   asistidasPorSocio: Map<string, AsistidaDemanda[]>;
   config: ConfigOpening;
   now: Date;
@@ -99,7 +99,7 @@ export function demandaDeSuscripcion(
 
   if (!plan || plan.tipo === 'PUNTUAL') return { plazas: 0, origen: 'ESTIMADA_POR_PLAN', motivo: 'PUNTUAL' };
 
-  const observada = frecuenciaDesdeAsistidas(asistidas);
+  const observada = frecuenciaDesdeFechas(asistidas.map(a => a.creadoEn));
   if (observada !== null) return { plazas: acotar(observada), origen: 'OBSERVADA', motivo: null };
 
   if (esBono) {

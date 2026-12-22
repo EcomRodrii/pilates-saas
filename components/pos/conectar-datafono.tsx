@@ -194,7 +194,7 @@ export function ConectarDatafono({
               <div className="mt-4 space-y-3">
                 <Opcion icono={CreditCard} titulo="Un datáfono de Stripe"
                   texto={stripeConectado
-                    ? 'Stripe Reader S700 o BBPOS WisePOS E.'
+                    ? 'Stripe Reader S700, el que Tentare ha probado.'
                     : 'Antes hay que conectar el cobro con tarjeta (Stripe) en Configuración → Integraciones.'}
                   deshabilitada={!stripeConectado} onClick={() => setPaso('codigo')} />
                 {sumup.disponible ? (
@@ -218,12 +218,14 @@ export function ConectarDatafono({
             <div className="overflow-y-auto px-6 py-5">
               <p className="text-[14px] text-foreground text-pretty">
                 Se compra en <strong className="font-semibold">tu cuenta de Stripe</strong> (la que ya usas para los cobros
-                con tarjeta) y te llega a casa. Valen estos dos:
+                con tarjeta) y te llega a casa. El que recomendamos, y el único que Tentare ha probado, es el S700:
               </p>
               <ul className="mt-3 divide-y divide-border rounded-xl border border-border">
                 <Modelo nombre="Stripe Reader S700" detalle="Pantalla grande, wifi o cable" />
-                <Modelo nombre="BBPOS WisePOS E" detalle="Más pequeño, wifi" />
               </ul>
+              <p className="mt-2 text-[12.5px] text-muted-foreground text-pretty">
+                Si ya tienes otro lector de Stripe, también puedes conectarlo con su código; Tentare todavía no lo ha validado.
+              </p>
               <p className="mt-4 rounded-xl bg-muted/60 px-3.5 py-3 text-[13.5px] text-foreground text-pretty">
                 <strong className="font-semibold">Lo que cuesta cobrar:</strong> Stripe se queda un 1,4 % + 0,10 € de cada
                 cobro con tarjeta europea (en 45 €, 0,73 €). El datáfono de tu banco suele cobrar menos por operación; a
@@ -369,7 +371,7 @@ export function ConectarDatafono({
                 <div className="flex gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground"><Lock size={19} aria-hidden /></span>
                   <p className="text-[14px] text-foreground text-pretty">
-                    La cuenta de SumUp la conecta la propietaria, una vez, desde aquí o desde Configuración. Después podrás
+                    La cuenta de SumUp la conecta el propietario, una vez, desde aquí o desde Configuración. Después podrás
                     conectar el Solo y cobrar con él.
                   </p>
                 </div>

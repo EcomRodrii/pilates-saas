@@ -45,7 +45,7 @@ test('cada tarjeta tiene título, una línea que dice qué hace y un modo de gua
   }
 });
 
-test('la propietaria ve todas las secciones y todas las tarjetas', () => {
+test('el propietario ve todas las secciones y todas las tarjetas', () => {
   for (const s of SECCIONES) assert.ok((s.roles as readonly string[]).includes('PROPIETARIO'), s.id);
   for (const t of todas) assert.ok(rolesDeTarjeta(t).includes('PROPIETARIO'), t.id);
 });
@@ -81,14 +81,14 @@ test('una herramienta se abre si este rol ve alguna de sus tarjetas', () => {
   }
 });
 
-test('«Plan de Tentare» es de la propietaria; a «Mi cuenta» llega todo el personal del panel', () => {
+test('«Plan de Tentare» es del propietario; a «Mi cuenta» llega todo el personal del panel', () => {
   assert.deepEqual(seccionPorId('plan').roles, ['PROPIETARIO']);
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) {
     assert.equal(externaVisible(FILAS_EXTERNAS['mi-cuenta'], rol), true, rol);
   }
 });
 
-test('el copy dice «cliente», nunca «cliente» ni «socia»', () => {
+test('el copy dice «cliente», nunca «cliente» ni «cliente»', () => {
   const textos = [
     ...SECCIONES.flatMap(s => [s.titulo, s.resumen, s.frase]),
     ...todas.flatMap(t => [t.titulo, t.frase]),
@@ -113,9 +113,11 @@ test('cada tarjeta es de UNA sección, y ya ninguna se pinta en la de otra', () 
   assert.equal(seccionDeTarjeta('ajuste-instructoras-crean-clases'), 'equipo');
 });
 
-test('«Cómo reservan mis clientes»: las seis reglas con su cajón y el aviso, en ese orden', () => {
+test('«Cómo reservan mis clientes»: solo sus reglas; el aviso vive con los mensajes y amigas con la comunidad', () => {
   const ids = seccionPorId('reservas').tarjetas.map(t => t.id);
-  assert.deepEqual(ids, [...TARJETAS_REGLAS, 'ajuste-avisar-alumnas']);
+  assert.deepEqual(ids, [...TARJETAS_REGLAS]);
+  assert.equal(seccionDeTarjeta('ajuste-avisar-alumnas'), 'comunicacion');
+  assert.equal(seccionDeTarjeta('amigas-en-la-app'), 'motivacion');
   // Las reglas esperan al «Guardar» de su cajón; el aviso se guarda al pulsar.
   for (const id of TARJETAS_REGLAS) assert.equal(tarjetaPorId(id).guardado, 'barra', id);
   assert.equal(tarjetaPorId('ajuste-avisar-alumnas').guardado, 'al-pulsar');
@@ -157,7 +159,7 @@ test('«Marca» junta logo, color y textos; «Tu cuenta», avisos, panel, plan y
   assert.equal(seccionDeTarjeta('textos-de-tu-app'), 'marca');
   const cuenta = GRUPOS.find(g => g.id === 'tu-cuenta')!;
   assert.deepEqual(cuenta.secciones, ['plan', 'avisos', 'panel']);
-  assert.deepEqual(cuenta.externas, ['mi-cuenta']);
+  assert.deepEqual(cuenta.externas, ['politicas', 'proteccion-datos', 'mi-cuenta']);
   assert.deepEqual(GRUPOS.find(g => g.id === 'tu-imagen')!.secciones, ['marca', 'web']);
   // Claro u oscuro es de este navegador: se guarda al pulsar, nunca con la barra del menú.
   assert.equal(tarjetaPorId('claro-u-oscuro').guardado, 'al-pulsar');
@@ -179,10 +181,10 @@ test('seis grupos en el inicio: cada sección en uno solo, y la lista en su mism
   // En el mismo orden que SECCIONES: la columna de la izquierda y el inicio no
   // pueden contar dos órdenes distintos.
   assert.deepEqual(enGrupos, SECCIONES.map(s => s.id));
-  // Cada fila externa va una vez, y todas en el último grupo.
+  // Cada fila externa va una vez: «Usuarios y permisos» con el equipo, el resto en el último grupo.
   const externas = GRUPOS.flatMap(g => g.externas ?? []);
   assert.deepEqual([...externas].sort(), (Object.keys(FILAS_EXTERNAS) as FilaExternaId[]).sort());
-  assert.deepEqual(GRUPOS.filter(g => g.externas?.length).map(g => g.id), ['tu-cuenta']);
+  assert.deepEqual(GRUPOS.filter(g => g.externas?.length).map(g => g.id), ['equipo', 'tu-cuenta']);
   for (const g of GRUPOS) {
     // Frase normal, no un rótulo en mayúsculas.
     assert.notEqual(g.titulo, g.titulo.toUpperCase(), g.titulo);
@@ -232,7 +234,8 @@ test('nueve herramientas con pantalla propia, cada una de UNA sección y con sus
 });
 
 test('«Mi equipo»: crear clases se guarda al tocarlo y la app es una acción; lo demás lleva a su pantalla', () => {
-  assert.deepEqual(seccionPorId('equipo').tarjetas.map(t => t.id), ['ajuste-instructoras-crean-clases', 'app-de-tus-instructoras']);
+  assert.deepEqual(seccionPorId('equipo').tarjetas.map(t => t.id), ['ajuste-instructoras-crean-clases', 'ajuste-recepcion-da-cortesias', 'app-de-tus-instructoras']);
+  assert.equal(tarjetaPorId('ajuste-recepcion-da-cortesias').guardado, 'al-pulsar');
   assert.equal(tarjetaPorId('ajuste-instructoras-crean-clases').guardado, 'al-pulsar');
   assert.equal(tarjetaPorId('app-de-tus-instructoras').guardado, 'accion');
   // Con Tentare Core retirado la instructora no edita clases en ningún sitio: la frase no puede prometerlo.
@@ -257,7 +260,7 @@ test('lo que se abre en un cajón cabe en su línea (≤ 120), y las filas a otr
   }
   for (const f of FILAS_A_OTRA_PANTALLA) {
     assert.ok(esSeccionId(f.seccion), f.id);
-    assert.ok(existsSync(join(import.meta.dirname, '../../app/(dashboard)', f.href, 'page.tsx')), `${f.id}: ${f.href} no es una pantalla`);
+    assert.ok(existsSync(join(import.meta.dirname, '../../app/(dashboard)', f.href.split('?')[0], 'page.tsx')), `${f.id}: ${f.href} no es una pantalla`);
     assert.ok(f.resumen.length <= 60 && !f.resumen.endsWith('.'), f.id);
     assert.doesNotMatch(`${f.titulo} ${f.resumen}`, /\b(client|soci)as?\b/i, f.id);
   }
@@ -278,12 +281,12 @@ test('las palabras del buscador: en minúsculas, sin repetir y que no repiten el
 });
 
 
-test('panel nuevo: cada sección está en un grupo y solo en uno, y las otras pantallas van en «Tu cuenta»', () => {
+test('panel nuevo: cada sección está en un grupo y solo en uno, y las otras pantallas van en su grupo', () => {
   const enGrupos = GRUPOS_PANEL_NUEVO.flatMap(g => g.secciones);
   assert.deepEqual([...enGrupos].sort(), SECCIONES.map(s => s.id).sort());
   assert.equal(new Set(enGrupos).size, enGrupos.length);
   assert.deepEqual(GRUPOS_PANEL_NUEVO.flatMap(g => g.externas ?? []).sort(), GRUPOS.flatMap(g => g.externas ?? []).sort());
-  assert.deepEqual(GRUPOS_PANEL_NUEVO.filter(g => g.externas?.length).map(g => g.id), ['tu-cuenta']);
+  assert.deepEqual(GRUPOS_PANEL_NUEVO.filter(g => g.externas?.length).map(g => g.id), ['tu-estudio', 'reservas-y-cobros', 'tu-cuenta']);
   for (const g of GRUPOS_PANEL_NUEVO) {
     assert.ok(g.frase.length > 0 && g.frase.length <= 80, `${g.id}: una frase corta de qué hay dentro`);
     assert.ok(g.frase.endsWith('.'), g.id);

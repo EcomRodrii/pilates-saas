@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { capitalizarPrimera, cn } from '@/lib/utils';
 import type { AccionAcceso, ClaseDetalle, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
 import {
-  TITULO_VEREDICTO, ETIQUETA_TIPO_ACCESO, detallesAcceso, etiquetaEstadoReserva, explicacionAcceso, fechaAcceso, horaAcceso,
+  ETIQUETA_ACCION_ACCESO, ETIQUETA_TIPO_ACCESO, detallesAcceso, etiquetaEstadoReserva, explicacionAcceso, fechaAcceso, horaAcceso,
+  tituloAcceso, tonoAcceso,
 } from '@/lib/acceso/textos-acceso';
 
 const ESTILO = {
@@ -20,12 +21,6 @@ const ESTILO = {
   REVISAR: { banda: 'bg-warning text-warning-foreground', borde: 'border-warning/50', Icono: AlertTriangle },
   DENEGADO: { banda: 'bg-destructive text-destructive-foreground', borde: 'border-destructive/40', Icono: XCircle },
 } as const;
-
-const ETIQUETA_ACCION: Record<AccionAcceso, string> = {
-  APROBAR: 'Aprobar y dejar pasar',
-  DEJAR_PASAR: 'Dejar pasar',
-  NO_PERMITIR: 'No permitir acceso',
-};
 
 function Iniciales({ nombre }: { nombre: string }) {
   const ini = nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]?.toUpperCase()).join('');
@@ -48,9 +43,11 @@ function Dato({ k, v }: { k: string; v: React.ReactNode }) {
 const lugar = (c: ClaseDetalle) => [horaAcceso(c.inicio), c.sala].filter(Boolean).join(' · ');
 
 export function ResultadoAcceso({
-  r, decidiendo, errorDecision, onDecidir, onElegirClase, onDeshacer, onCerrar, onAbrirPuerta, abriendoPuerta, ref,
+  r, decidiendo, errorDecision, onDecidir, onElegirClase, onDeshacer, onCerrar, onAbrirPuerta, abriendoPuerta, deshaciendo, deshecha, ref,
 }: {
   ref?: React.Ref<HTMLElement>;
+  deshaciendo?: boolean;
+  deshecha?: boolean;
   onAbrirPuerta?: () => void;
   abriendoPuerta?: boolean;
   r: RespuestaEscaneo;
@@ -61,15 +58,11 @@ export function ResultadoAcceso({
   onDeshacer?: () => void;
   onCerrar: () => void;
 }) {
-  // «Ya había entrado» sigue siendo acceso permitido, pero se pinta en ámbar: un
-  // segundo escaneo de OTRA persona es la pista de un QR prestado, y en verde
-  // pasaría desapercibido.
-  const yaEntro = r.motivo === 'YA_ENTRO';
-  const e = ESTILO[yaEntro ? 'REVISAR' : r.veredicto];
+  const e = ESTILO[tonoAcceso(r)];
   const datosTexto = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
   const explicacion = explicacionAcceso(r.motivo, datosTexto);
   const detalles = detallesAcceso(r.motivo, datosTexto);
-  const titulo = r.motivo === 'VARIAS_CLASES' ? 'Elige la clase' : yaEntro ? 'Ya había entrado' : TITULO_VEREDICTO[r.veredicto];
+  const titulo = tituloAcceso(r);
 
   return (
     <section
@@ -105,7 +98,7 @@ export function ResultadoAcceso({
             <Dato k="Hora" v={lugar(r.clase)} />
             <Dato k="Estado" v={etiquetaEstadoReserva(r.estadoReserva)} />
             {r.tipoAcceso && <Dato k="Tipo de acceso" v={ETIQUETA_TIPO_ACCESO[r.tipoAcceso]} />}
-            {r.clase.instructora && <Dato k="Instructora" v={r.clase.instructora} />}
+            {r.clase.instructora && <Dato k="Instructor" v={r.clase.instructora} />}
           </dl>
         )}
 
@@ -138,7 +131,7 @@ export function ResultadoAcceso({
                 onClick={() => onDecidir(a)}
               >
                 {decidiendo === a && <Loader2 className="animate-spin" aria-hidden />}
-                {ETIQUETA_ACCION[a]}
+                {ETIQUETA_ACCION_ACCESO[a]}
               </Button>
             ))}
           </div>
@@ -152,9 +145,10 @@ export function ResultadoAcceso({
         )}
         {errorDecision && <p role="alert" className="text-sm font-semibold text-destructive">{errorDecision}</p>}
 
-        {(r.asistenciaMarcada || r.asistenciaAlTerminar || r.errorAsistencia || r.puerta === 'abierta' || r.puerta === 'fallo') && (
+        {(r.asistenciaMarcada || deshecha || r.asistenciaAlTerminar || r.errorAsistencia || r.puerta === 'abierta' || r.puerta === 'fallo') && (
           <div className="flex flex-col gap-1 text-sm text-muted-foreground">
             {r.asistenciaMarcada && <p>Asistencia registrada.</p>}
+            {deshecha && <p>Asistencia quitada.</p>}
             {r.asistenciaAlTerminar && <p>Esta clase no pasa lista: la asistencia se marcará sola al terminar.</p>}
             {r.errorAsistencia && <p className="text-warning font-semibold">No se ha podido registrar la asistencia: {r.errorAsistencia} Márcala en la lista de la clase.</p>}
             {r.puerta === 'abierta' && <p className="inline-flex items-center gap-1.5"><DoorOpen className="size-4" aria-hidden />Puerta abierta</p>}
@@ -167,8 +161,8 @@ export function ResultadoAcceso({
             Escanear otra
           </Button>
           {onDeshacer && r.asistenciaMarcada && (
-            <Button size="lg" variant="ghost" className="rounded-xl" onClick={onDeshacer}>
-              Deshacer asistencia
+            <Button size="lg" variant="ghost" className="rounded-xl" disabled={deshaciendo} onClick={onDeshacer}>
+              {deshaciendo ? 'Quitando…' : 'Deshacer asistencia'}
             </Button>
           )}
         </div>

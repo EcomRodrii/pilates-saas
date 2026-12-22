@@ -43,7 +43,7 @@ export function MisBonos({
 
   if (!bono) {
     return (
-      <div style={{
+      <div className="kit-tarjeta" style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center',
         padding: '32px 20px', background: t.surface, border: `1px solid ${t.line}`,
         borderRadius: 'var(--reservar-radio-tarjeta, 20px)', fontFamily: sans,
@@ -134,7 +134,7 @@ function TarjetaBono({ t, nombre, bono, hoy, urgente, orden }: {
   // contra la tarjeta que se ve: el `#A65A0A` fijo daba 3,1:1 en Carbón.
   const aviso = urgente ? textoSemantico('warning', t) : null;
   return (
-    <article style={{
+    <article className="kit-tarjeta" style={{
       animation: `reserva-card-in .35s cubic-bezier(.16,1,.3,1) ${Math.min(orden, 5) * 40}ms both`,
       padding: '16px 18px', background: t.surface, border: `1px solid ${t.line}`,
       borderRadius: 'var(--reservar-radio-tarjeta, 20px)', minWidth: 0,
@@ -176,7 +176,7 @@ function TarjetaBono({ t, nombre, bono, hoy, urgente, orden }: {
           </p>
         ) : (
           <p style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(800), fontSize: 16, color: t.ink }}>
-            Clases sin límite
+            {bono.incluye ?? 'Clases sin límite'}
           </p>
         )}
         <p style={{

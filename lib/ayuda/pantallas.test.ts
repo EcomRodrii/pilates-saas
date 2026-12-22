@@ -83,13 +83,9 @@ test('la ruta se busca exacta, y la barra final no cuenta', () => {
 // Rutas del menú que a propósito NO llevan ficha. Cada una con su motivo: si
 // alguna deja de ser cierta, se escribe la ficha, no se amplía la lista.
 const SIN_FICHA_A_PROPOSITO: Record<string, string> = {
-  // No tiene título de pantalla: abre con el mensaje del día, y el Contrato
-  // del Umbral ya explica de qué va la primera vez que entras.
-  '/centro-de-control': 'no tiene <h1>; el Contrato del Umbral hace ese papel',
   // Congeladas o escondidas tras un flag: no se ven en el menú, así que no hay
   // "sección" que explicar (lib/frozen-features.ts, MARKETING_MODULE_ENABLED).
   '/chat': 'congelada',
-  '/ondemand': 'congelada',
   '/network/buscar': 'congelada (Tentare Network, 2-oct-2026)',
   '/marketing': 'oculta tras MARKETING_MODULE_ENABLED',
 };

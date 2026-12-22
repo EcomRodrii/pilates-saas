@@ -10,7 +10,8 @@ import { euros } from '@/lib/billing/intervalo-ui';
 import { anualDisponible } from '@/lib/billing/billing';
 import { SelectorPreciosHome } from './selector-precios-home';
 import type { LogoCliente } from '@/lib/landing/logos-clientes';
-import { ALT, BENEFICIOS, CONFIANZA, CONTACTO, CTA, FAQ, FUNCIONES, HERO, PRECIOS } from './contenido';
+import { BadgeAppStore } from '@/components/web/BadgeAppStore';
+import { ALT, APP, BENEFICIOS, CONFIANZA, CONTACTO, CTA, FAQ, FUNCIONES, HERO, PRECIOS } from './contenido';
 import { Foto } from './foto';
 import { FormularioContacto } from './formulario-contacto';
 
@@ -24,12 +25,13 @@ function Etiqueta({ icono, children, oscuro }: { icono: React.ReactNode; childre
 
 /** Botón pastilla del diseño: texto + círculo con flecha. */
 function Boton({ href, children, tipo = 'claro' }: { href: string; children: React.ReactNode; tipo?: 'claro' | 'verde' | 'vidrio' }) {
-  if (tipo === 'vidrio') return <Link href={href} className="lf-boton lf-boton--vidrio">{children}</Link>;
+  const Enlace = /^\/(crear-estudio|login)(?:[/?#]|$)/.test(href) ? 'a' : Link;
+  if (tipo === 'vidrio') return <Enlace href={href} className="lf-boton lf-boton--vidrio">{children}</Enlace>;
   return (
-    <Link href={href} className={`lf-boton lf-boton--${tipo}`}>
+    <Enlace href={href} className={`lf-boton lf-boton--${tipo}`}>
       <span>{children}</span>
       <span className="lf-boton-flecha" aria-hidden="true"><ArrowUpRight size={18} strokeWidth={1.8} /></span>
-    </Link>
+    </Enlace>
   );
 }
 
@@ -122,6 +124,7 @@ export function Funciones() {
           <h3>{f.reservas.titulo}</h3>
           <p>{f.reservas.texto}</p>
           <Chips lista={f.reservas.chips} />
+          <Link className="lf-enlace-funcion" href={f.reservas.enlace.href}>{f.reservas.enlace.texto}</Link>
           <div className="lf-v-calendario" aria-hidden="true">
             <span className="lf-flota lf-flota--arriba"><CalendarDays size={20} strokeWidth={1.6} />{f.reservas.instantanea}</span>
             <div className="lf-calendario">
@@ -139,6 +142,7 @@ export function Funciones() {
           <h3>{f.clases.titulo}</h3>
           <p>{f.clases.texto}</p>
           <Chips lista={f.clases.chips} />
+          <Link className="lf-enlace-funcion" href={f.clases.enlace.href}>{f.clases.enlace.texto}</Link>
           <div className="lf-v-clases" aria-hidden="true">
             <b>{f.clases.panel}</b>
             <div className="lf-pestanas">{f.clases.pestanas.map((p, i) => <span key={p} className={i === 0 ? 'lf-pestana-activa' : undefined}>{p}</span>)}</div>
@@ -159,6 +163,7 @@ export function Funciones() {
           <h3>{f.clientes.titulo}</h3>
           <p>{f.clientes.texto}</p>
           <Chips lista={f.clientes.chips} />
+          <Link className="lf-enlace-funcion" href={f.clientes.enlace.href}>{f.clientes.enlace.texto}</Link>
           <div className="lf-v-clientes">
             <div className="lf-cliente lf-cliente--izq"><Foto nombre="alumna1" alt={ALT.alumna1} sizes="140px" /><span>{f.clientes.lateral}</span></div>
             <div className="lf-cliente lf-cliente--der"><Foto nombre="alumna3" alt={ALT.alumna3} sizes="140px" /><span>{f.clientes.lateral}</span></div>
@@ -173,6 +178,7 @@ export function Funciones() {
           <h3>{f.pagos.titulo}</h3>
           <p>{f.pagos.texto}</p>
           <Chips lista={f.pagos.chips} />
+          <Link className="lf-enlace-funcion" href={f.pagos.enlace.href}>{f.pagos.enlace.texto}</Link>
           <div className="lf-v-pagos">
             <div className="lf-v-pagos-foto"><Foto nombre="cobros" alt={ALT.cobros} sizes="(max-width: 720px) 80vw, 340px" /></div>
             <div className="lf-recibido" aria-hidden="true">
@@ -188,6 +194,7 @@ export function Funciones() {
           <h3>{f.datos.titulo}</h3>
           <p>{f.datos.texto}</p>
           <Chips lista={f.datos.chips} />
+          <Link className="lf-enlace-funcion" href={f.datos.enlace.href}>{f.datos.enlace.texto}</Link>
           <div className="lf-v-datos" aria-hidden="true">
             <div className="lf-grafica">
               <div className="lf-grafica-cab"><b>{f.datos.panel}</b><span>{f.datos.periodo} <ChevronDown size={14} /></span></div>
@@ -207,6 +214,7 @@ export function Funciones() {
           </div>
         </article>
       </div>
+      <p className="lf-ejemplos">Los importes y gráficos de estas tarjetas son ejemplos ilustrativos.</p>
     </section>
   );
 }
@@ -225,11 +233,32 @@ export function Beneficios() {
           {BENEFICIOS.lista.map(b => (
             <li key={b.titulo}>
               <span className="lf-check" aria-hidden="true"><CircleCheck size={18} strokeWidth={1.6} /></span>
-              <div><h3>{b.titulo}</h3>{b.detalle && <p>{b.detalle}</p>}</div>
+              <div><h3>{b.titulo}</h3><p>{b.detalle}</p><Link className="lf-enlace-funcion" href={b.href}>{b.enlace}</Link></div>
             </li>
           ))}
         </ul>
       </div>
+    </section>
+  );
+}
+
+export function AppTentare() {
+  return (
+    <section id="app" className="lf-app" aria-labelledby="lf-app-t">
+      <div className="lf-cabeza">
+        <h2 id="lf-app-t">{APP.titulo}</h2>
+        <p>{APP.texto}</p>
+        <BadgeAppStore alto={52} />
+      </div>
+      {/* En móvil se desliza en horizontal: por eso es enfocable y tiene nombre. */}
+      <ul className="lf-app-fila" tabIndex={0} aria-label="Pantallas de la app">
+        {APP.pantallas.map(p => (
+          <li key={p.n}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ya optimizada, dos anchos */}
+            <img src={`/landing/app-store/${p.n}-480.webp`} srcSet={`/landing/app-store/${p.n}-480.webp 480w, /landing/app-store/${p.n}-720.webp 720w`} sizes="232px" width={480} height={1043} alt={p.alt} loading="lazy" decoding="async" />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -292,7 +321,7 @@ export function Precios() {
                 // Los límites y lo que pasa al superarlos, enteros (la regla de precios de la web: el gratis no se vende sin sus topes), y la frase del fundador.
                 <p className="lf-plan-limites">{TOPE_GRATIS}; {SI_PASAS}. <span>{FRASE_FOUNDING}</span></p>
               )}
-              <Link href={p.nombre === 'Cadena' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></Link>
+              <a href={p.nombre === 'Cadena' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></a>
             </div>
             <ul className="lf-plan-lista">
               {p.lista.map(l => (
@@ -318,7 +347,7 @@ export function Preguntas() {
         <p>
           Tentare es el software para estudios y centros de Pilates y yoga en España que reúne en un solo panel las{' '}
           <Link href="/funcionalidades/reservas-online">reservas online</Link> con lista de espera, la{' '}
-          <Link href="/funcionalidades/app-para-alumnas">app de tus alumnas</Link>, los bonos y los{' '}
+          <Link href="/funcionalidades/app-para-alumnas">app de tus clientes</Link>, los bonos y los{' '}
           <Link href="/funcionalidades/cobros-recurrentes">cobros recurrentes</Link>, el{' '}
           <Link href="/funcionalidades/calendario-y-salas">calendario</Link> y el equipo. Está hecho para estudios de Pilates (
           <Link href="/soluciones/estudio-de-pilates-reformer">reformer</Link> y mat) y de <Link href="/soluciones/estudio-de-yoga">yoga</Link>, no para gimnasios generalistas.

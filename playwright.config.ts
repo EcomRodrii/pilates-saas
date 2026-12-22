@@ -57,12 +57,16 @@ const USA_BUILD = process.env.E2E_USA_BUILD === '1';
 // del estudio. El panel no entra — se usa desde el iPad de recepción, sí, pero
 // ahí hay alguien que puede avisar; una socia con el widget roto se va.
 const SPECS_WEBKIT = [
+  // El permiso y el registro de APNs: el JS de la app se ejecuta en WKWebView.
+  '**/student-push-nativo.spec.ts',
   // La entrada de la app de iOS (/app): la app es la web en un WKWebView, así que
   // ESTE es su motor de verdad. Pública, la sufre la alumna antes de tener nada.
   // Siete tests de unos segundos cada uno con todo mockeado.
   '**/app-entrada.spec.ts',
   // «Descubrir» de la app Tentare: lo mismo, el primer contacto de quien la instala sin estudio.
   '**/app-descubrir.spec.ts', '**/app-gestion.spec.ts', '**/app-capa-global.spec.ts',
+  // Tentare Manager: la app del equipo en el móvil (Fase 2, 21-dic-2026), pensada para correr en un WKWebView.
+  '**/manager.spec.ts',
   '**/reservar-acoplar-widget.spec.ts',
   // El formulario de contacto del estudio: público, y quien lo sufre roto es
   // alguien de fuera que escribe desde el móvil y, si no le funciona, no insiste.
@@ -168,6 +172,8 @@ const SPECS_WEBKIT = [
   // El mensaje destacado arriba del inicio (decisión 11A de «Mi app y mi web» v2): lo lee la
   // alumna en su móvil, y lo que prueba —`pre-line` y una palabra larguísima que no puede
   // desbordar— es justo lo que un motor resuelve distinto. Dos tests cortos, todo mockeado.
+  // Amigas, On Demand y Perfil: pantallas nuevas que la alumna usa desde el móvil (10-dic-2026).
+  '**/student-amigas.spec.ts', '**/app-alumna-on-demand.spec.ts', '**/student-perfil-tarjeta.spec.ts',
   '**/student-mensaje-destacado.spec.ts',
   '**/student-anadir-al-calendario.spec.ts',
   '**/student-cabos.spec.ts',
@@ -189,6 +195,8 @@ const SPECS_WEBKIT = [
   // P11–P13 (5-oct-2026): la fila del horario (qué capa recibe el toque) y la tira de días (Intl, que ya falló en Safari).
   '**/student-horario-reservar-fila.spec.ts',
   '**/student-horario-dia.spec.ts',
+  // La salida fija del horario desplazado (iOS, dic-2026): `position: sticky` + zona segura + tocar con el dedo, que cada motor resuelve distinto. Dos pruebas con mocks.
+  '**/student-horario-clase-reservada.spec.ts',
   // «Clase fija y bonos, ordenados» (6-oct-2026): Mi plan en sus perfiles, la pestaña «Clase fija», «Lo tuyo» de Inicio
   // y PAGAR un recibo desde Recibos con la hoja de Stripe incrustada (dinero: el Checkout embebido y el `Sheet` que lo
   // monta son justo lo que cada motor resuelve distinto). La sufre la socia desde su móvil. 14 pruebas con mocks.
@@ -265,6 +273,10 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       E2E_TEST: '1',
+      // La capa nueva va encendida de serie (18-dic-2026). Las e2e del diseño anterior la necesitan apagada; las del
+      // diseño nuevo la piden con `?nueva=1` / `localStorage`, que mandan sobre esto.
+      // El job `e2e-capa-defecto` del CI la pasa VACÍA para probar el valor de serie (`??`, no `||`: '' se respeta).
+      NEXT_PUBLIC_APP_CAPA_GLOBAL: process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL ?? 'off',
       // Plaza fija desde la app: el ajuste lo resuelve el SERVIDOR
       // (`lib/studio-seo.ts`), así que `page.route` no llega. Encendido aquí para
       // que la spec de la alumna pueda pedir plaza y pausa — redundante desde el
@@ -287,6 +299,10 @@ export default defineConfig({
       // firma su propio token con este mismo valor para probar /portal-preview/[slug]
       // sin pasar por sesión de staff real (que no existe en este entorno dummy).
       HOME_PREVIEW_TOKEN_SECRET: 'e2e-test-home-preview-secret',
+      // Tentare Editions: la clave de la vista previa privada, fija y de prueba (no es la de producción). Sin aprobación
+      // (`TENTARE_EDITIONS_APROBADAS` vacía), la edición 2027 solo se ve con esta clave. e2e/editions.spec.ts.
+      TENTARE_EDITIONS_VISTA_PREVIA: 'e2e-editions-vista-previa-clave-de-prueba-0001',
+      TENTARE_EDITIONS_APROBADAS: '',
       // La demo personalizada (/demo): encendida para todos en e2e (el botón de la
       // home se prueba así) y con un secreto fijo para que e2e/demo-personalizada
       // firme su propia sesión y pruebe las rutas reales sin pasar por /iniciar

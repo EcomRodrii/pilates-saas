@@ -23,7 +23,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/precios-reformer-mat",
       "/precios"
     ],
-    "palabras": 2837,
+    "palabras": 2835,
     "actualizado": "2026-10-16"
   },
   {
@@ -42,7 +42,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/rentabilidad-estudio-de-pilates",
       "/recursos/politica-de-cancelacion-de-clases"
     ],
-    "palabras": 2490,
+    "palabras": 2488,
     "actualizado": "2026-10-16"
   },
   {
@@ -60,14 +60,14 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/politica-de-cancelacion-de-clases",
       "/funcionalidades"
     ],
-    "palabras": 2133,
+    "palabras": 2132,
     "actualizado": "2026-10-16"
   },
   {
     "slug": "mejor-software-para-estudios-de-pilates",
     "titulo": "Mejor software para estudios y centros de Pilates en 2026",
-    "tituloSeo": "Mejor software para estudios de pilates 2026: 13 comparados",
-    "descripcion": "¿Cuál te conviene? Precio, permanencia, comisiones, Veri*Factu y sustituciones de 13 programas para pilates, con lo que dice la web de cada uno.",
+    "tituloSeo": "Mejor software de Pilates: compara y prepara tu prueba",
+    "descripcion": "Compara 13 programas de gestión para Pilates y prepara una demo con aforo, bonos, cuotas, lista de espera y app. Guión de prueba descargable, con fuentes.",
     "resumen": "Guía comparativa escrita por Tentare: lo que necesita un estudio de pilates, una tabla con 13 programas según su web pública y una ficha breve de cada uno.",
     "categoria": "software",
     "seccion": "Elegir software",
@@ -79,8 +79,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/soluciones/cambiar-de-software",
       "/precios"
     ],
-    "palabras": 2961,
-    "actualizado": "2026-12-07"
+    "palabras": 3185,
+    "actualizado": "2026-12-21"
   },
   {
     "slug": "bsport-vs-timp",
@@ -98,7 +98,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/checklist-elegir-software-estudio",
       "/soluciones/cambiar-de-software"
     ],
-    "palabras": 1968,
+    "palabras": 1979,
     "actualizado": "2026-10-07"
   },
   {
@@ -106,7 +106,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
     "titulo": "Alternativas a bsport para tu estudio de pilates en España (2026)",
     "tituloSeo": "Alternativas a bsport en 2026: la Nº1 en pilates y 5 más",
     "descripcion": "¿Quieres dejar bsport? Seis alternativas para estudios de pilates en España, con precio, permanencia, app con tu marca y qué pasa con tus datos.",
-    "resumen": "Para estudios que quieren dejar bsport: por qué cambian, seis alternativas lado a lado según su web pública y cómo cambiarte sin perder alumnas, bonos ni historial.",
+    "resumen": "Para estudios que quieren dejar bsport: por qué cambian, seis alternativas lado a lado según su web pública y cómo cambiarte sin perder clientes, bonos ni historial.",
     "categoria": "software",
     "seccion": "Elegir software",
     "publicado": "2026-10-01",
@@ -118,15 +118,15 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/app-para-alumnas"
     ],
-    "palabras": 2543,
-    "actualizado": "2026-10-15"
+    "palabras": 2605,
+    "actualizado": "2026-12-12"
   },
   {
     "slug": "alternativas-a-timp",
     "titulo": "Alternativas a TIMP para estudios de pilates y yoga en España (2026)",
     "tituloSeo": "Alternativas a TIMP en 2026: la Nº1 en pilates y 5 más",
     "descripcion": "¿Quieres dejar TIMP? Seis alternativas para estudios de pilates y yoga, con precio, permanencia, app y sustituciones, y cómo llevarte tus datos.",
-    "resumen": "Para estudios que quieren dejar TIMP: qué empuja a cambiar, seis alternativas lado a lado según su web pública y cómo llevarte alumnas, bonos e historial sin perder nada.",
+    "resumen": "Para estudios que quieren dejar TIMP: qué empuja a cambiar, seis alternativas lado a lado según su web pública y cómo llevarte clientes, bonos e historial sin perder nada.",
     "categoria": "software",
     "seccion": "Elegir software",
     "publicado": "2026-10-01",
@@ -138,8 +138,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/sustituciones"
     ],
-    "palabras": 2481,
-    "actualizado": "2026-10-15"
+    "palabras": 2512,
+    "actualizado": "2026-12-12"
   },
   {
     "slug": "cuanto-cuesta-abrir-un-estudio-de-pilates",
@@ -175,7 +175,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/rentabilidad-estudio-de-pilates",
       "/funcionalidades/bonos-y-membresias"
     ],
-    "palabras": 2407,
+    "palabras": 2406,
     "actualizado": "2026-10-16"
   },
   {
@@ -218,7 +218,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
     "slug": "ocupacion-clases-valle",
     "titulo": "Clases valle: cómo llenar las franjas flojas (y cuándo quitarlas)",
     "tituloSeo": "Clases valle: cómo llenar las franjas flojas",
-    "descripcion": "Cuántas alumnas necesita una clase para no perder dinero, por qué fallan las franjas flojas y ocho formas de llenarlas antes de bajar el precio.",
+    "descripcion": "Cuántos clientes necesita una clase para no perder dinero, por qué fallan las franjas flojas y ocho formas de llenarlas antes de bajar el precio.",
     "resumen": "La cuenta para saber si una clase valle te cuesta dinero, cómo averiguar por qué no se llena y qué hacer con ella: cambiarla, avisar a quien puede venir, ponerle precio de franja o quitarla.",
     "categoria": "rentabilidad",
     "seccion": "Rentabilidad",
@@ -229,7 +229,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/informes-y-rentabilidad",
       "/recursos/bonos-de-pilates"
     ],
-    "palabras": 2041,
+    "palabras": 2029,
     "actualizado": "2026-10-07"
   },
   {
@@ -248,7 +248,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/ficha-de-clienta",
       "/funcionalidades/facturacion"
     ],
-    "palabras": 2362,
+    "palabras": 2360,
     "actualizado": "2026-10-01"
   },
   {
@@ -266,7 +266,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/bonos-y-membresias",
       "/funcionalidades/cancelaciones-y-politicas"
     ],
-    "palabras": 2077,
+    "palabras": 2076,
     "actualizado": "2026-10-07"
   },
   {
@@ -285,7 +285,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/lista-de-espera",
       "/recursos/como-abrir-un-estudio-de-yoga"
     ],
-    "palabras": 2411,
+    "palabras": 2408,
     "actualizado": "2026-10-16"
   },
   {
@@ -303,15 +303,15 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/lista-de-espera",
       "/funcionalidades/automatizaciones-y-avisos"
     ],
-    "palabras": 1994,
+    "palabras": 1992,
     "actualizado": "2026-10-07"
   },
   {
     "slug": "cuanto-cobra-una-instructora-de-pilates",
-    "titulo": "Cuánto cobra una instructora de pilates en España: convenio, precio por hora y coste real",
-    "tituloSeo": "Cuánto cobra una instructora de pilates en 2026",
+    "titulo": "Cuánto cobra un instructor de pilates en España: convenio, precio por hora y coste real",
+    "tituloSeo": "Cuánto cobra un instructor de pilates en 2026",
     "descripcion": "Sueldo de convenio, SMI de 2026 y lo que pagan de verdad las ofertas por hora, con lo que le cuesta a tu estudio contratarla o pagarle como autónoma.",
-    "resumen": "Lo que cobra una instructora de pilates contratada por convenio o como autónoma por horas: tablas del BOE, ofertas reales de 2026 y el coste real para tu estudio.",
+    "resumen": "Lo que cobra un instructor de pilates contratado por convenio o como autónoma por horas: tablas del BOE, ofertas reales de 2026 y el coste real para tu estudio.",
     "categoria": "sustituciones",
     "seccion": "Sustituciones y equipo",
     "publicado": "2026-09-25",
@@ -322,15 +322,15 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/cubrir-baja-instructora",
       "/recursos/iva-clases-de-pilates"
     ],
-    "palabras": 2171,
+    "palabras": 2170,
     "actualizado": "2026-10-15"
   },
   {
     "slug": "cubrir-baja-instructora",
-    "titulo": "Cómo cubrir la baja de una instructora: protocolo, plazos y lo que dice la ley",
-    "tituloSeo": "Cómo cubrir la baja de una instructora de pilates",
-    "descripcion": "Qué preparar antes de la primera baja, cuánto esperar a cada sustituta, qué decir a las alumnas y quién paga una baja médica en España.",
-    "resumen": "El protocolo para cubrir una clase cuando una instructora no puede darla: lo que hay que tener preparado, el orden para avisar, cuánto esperar y lo que dice la Seguridad Social.",
+    "titulo": "Cómo cubrir la baja de un instructor: protocolo, plazos y lo que dice la ley",
+    "tituloSeo": "Cómo cubrir la baja de un instructor de pilates",
+    "descripcion": "Qué preparar antes de la primera baja, cuánto esperar a cada sustituta, qué decir a los clientes y quién paga una baja médica en España.",
+    "resumen": "El protocolo para cubrir una clase cuando un instructor no puede darla: lo que hay que tener preparado, el orden para avisar, cuánto esperar y lo que dice la Seguridad Social.",
     "categoria": "sustituciones",
     "seccion": "Sustituciones y equipo",
     "publicado": "2026-07-01",
@@ -345,10 +345,10 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   },
   {
     "slug": "como-ser-instructora-de-pilates",
-    "titulo": "Cómo ser instructora de pilates en España: formación, cualificación oficial y trabajo",
-    "tituloSeo": "Cómo ser instructora de pilates: cursos y precios",
+    "titulo": "Cómo ser instructor de pilates en España: formación, cualificación oficial y trabajo",
+    "tituloSeo": "Cómo ser instructor de pilates: cursos y precios",
     "descripcion": "La cualificación oficial de 510 horas, las formaciones de Polestar, STOTT, BASI y Balanced Body con horas y precio, suelo o reformer y cómo encontrar trabajo.",
-    "resumen": "El camino para ser instructora de pilates en España: qué es la cualificación oficial AFD805_3, qué formaciones hay con sus horas y precios, suelo o reformer y cómo encontrar trabajo.",
+    "resumen": "El camino para ser instructor de pilates en España: qué es la cualificación oficial AFD805_3, qué formaciones hay con sus horas y precios, suelo o reformer y cómo encontrar trabajo.",
     "categoria": "sustituciones",
     "seccion": "Sustituciones y equipo",
     "publicado": "2026-09-25",
@@ -358,7 +358,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/iva-clases-de-pilates",
       "/recursos/cubrir-baja-instructora"
     ],
-    "palabras": 2142,
+    "palabras": 2141,
     "actualizado": "2026-10-16"
   },
   {
@@ -382,8 +382,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   {
     "slug": "software-pilates-gratis",
     "titulo": "Software de pilates gratis: qué puedes montar sin pagar y qué pierdes",
-    "tituloSeo": "Software de pilates gratis: qué sirve y límites",
-    "descripcion": "Google, WhatsApp, Excel y planes a 0 €: qué puedes montar gratis en tu estudio de pilates, qué pierdes por el camino y cuándo compensa empezar a pagar.",
+    "tituloSeo": "Software de Pilates gratis: límites, reservas y prueba",
+    "descripcion": "Compara los límites del software de Pilates gratis. Comprueba el umbral de reservas de Tentare y prepara una prueba de bonos, cuotas y cobros antes de elegir.",
     "resumen": "Lo que de verdad puedes usar sin pagar en un estudio de pilates, con los límites que publica cada herramienta, el coste oculto de hacerlo a mano y cuándo compensa pagar.",
     "categoria": "software",
     "seccion": "Elegir software",
@@ -394,15 +394,15 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/checklist-elegir-software-estudio",
       "/precios"
     ],
-    "palabras": 1993,
-    "actualizado": "2026-12-07"
+    "palabras": 2100,
+    "actualizado": "2026-12-21"
   },
   {
     "slug": "plantilla-control-de-asistencia-pilates",
     "titulo": "Plantilla de control de asistencia para clases de pilates (Excel gratis)",
     "tituloSeo": "Plantilla de control de asistencia (Excel)",
     "descripcion": "Descarga gratis la plantilla en Excel para llevar la asistencia y los bonos de tu estudio: cómo usarla paso a paso, qué calcula sola y dónde se queda corta.",
-    "resumen": "Una plantilla gratuita de Excel con alumnas, clases y asistencia que descuenta sola las sesiones de cada bono, con instrucciones paso a paso y sus límites dichos claro.",
+    "resumen": "Una plantilla gratuita de Excel con clientes, clases y asistencia que descuenta sola las sesiones de cada bono, con instrucciones paso a paso y sus límites dichos claro.",
     "categoria": "operacion",
     "seccion": "Operación",
     "publicado": "2026-09-25",
@@ -412,7 +412,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/bonos-de-pilates",
       "/recursos/reducir-cancelaciones-ultima-hora"
     ],
-    "palabras": 1688,
+    "palabras": 1686,
     "actualizado": "2026-10-16"
   },
   {

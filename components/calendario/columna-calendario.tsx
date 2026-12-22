@@ -60,7 +60,7 @@ export function ColumnaCalendario({
       </label>
 
       {tipos.length > 0 && <Lista titulo="Clases" filas={tipos} onAlternar={onTipo} conPunto />}
-      {instructoras.length > 0 && <Lista titulo="Instructoras" filas={instructoras} onAlternar={onInstructora} />}
+      {instructoras.length > 0 && <Lista titulo="Instructores" filas={instructoras} onAlternar={onInstructora} />}
 
       {hayApagadas && (
         <button type="button" onClick={onVerTodo} className="self-start text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--t-text-link)' }}>

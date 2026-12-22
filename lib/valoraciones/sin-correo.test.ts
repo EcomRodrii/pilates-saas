@@ -25,6 +25,6 @@ test('si ella apagó el aviso (la categoría o ese tipo), el correo sale', () =>
   assert.deepEqual(sociasQueYaRecibenElAviso({ ...base, preferencias: [{ user_id: 'u1', push: false, push_eventos: { [EVENTO]: true } }] }), ['s-con']);
 });
 
-test('si el estudio apagó ese aviso a sus clientas, el correo sale a todas', () => {
+test('si el estudio apagó ese aviso a sus clientes, el correo sale a todas', () => {
   assert.deepEqual(sociasQueYaRecibenElAviso({ ...base, apagadosPorElEstudio: [EVENTO] }), []);
 });

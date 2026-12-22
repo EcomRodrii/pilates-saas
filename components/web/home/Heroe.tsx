@@ -62,10 +62,10 @@ export function Heroe({ logos }: { logos?: ReactNode }) {
             <span className="wh-heroe-promesa v5-hero-promesa">Tu estudio sigue funcionando aunque sueltes el móvil.</span>
           </h1>
           <p className="wh-heroe-lead">
-            Las reservas y las cuotas van solas y tus alumnas lo tienen todo en una app con tu nombre.
+            Las reservas y las cuotas van solas y tus clientes lo tienen todo en una app con tu nombre.
           </p>
           <div className="wh-heroe-acciones v5-hero-acciones">
-            <Link href={ALTA} className="wh-boton wh-boton-arena v5-hero-cta">{CTA_ALTA}</Link>
+            <a href={ALTA} className="wh-boton wh-boton-arena v5-hero-cta">{CTA_ALTA}</a>
             <Link href={HEROE_CAMBIARSE.href} className="wh-boton wh-boton-contorno-claro v5-hero-secundario">{HEROE_CAMBIARSE.label}</Link>
           </div>
           <p className="wh-heroe-nota">Sin tarjeta · Sin permanencia · {GRATIS_CON_LIMITES}</p>
@@ -73,7 +73,7 @@ export function Heroe({ logos }: { logos?: ReactNode }) {
 
         <Escena
           className="wh-heroe-escena"
-          descripcion="La app de una alumna con la marca de su estudio, en un iPhone: su próxima clase, accesos a reservar y a su plan y su progreso de la semana."
+          descripcion="La app de un cliente con la marca de su estudio, en un iPhone: su próxima clase, accesos a reservar y a su plan y su progreso de la semana."
         >
           <div className="wh-heroe-tel-marco">
             {/* iPhone 17 Pro con Dynamic Island (el marco compartido de components/ui), con la captura REAL de la app dentro. */}

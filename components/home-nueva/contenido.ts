@@ -28,7 +28,7 @@ export const HERO = {
   // El <h1> ACTUAL de la home (components/web/home/Heroe.tsx): la categoría que se busca, en pequeño, y la promesa del fundador, en grande.
   categoria: 'Software de gestión para estudios de Pilates y yoga',
   promesa: ['Tu estudio sigue funcionando', 'aunque sueltes el móvil.'],
-  texto: 'Reservas, cuotas, cobros y comunidad en una sola plataforma para estudios de pilates, yoga y bienestar.',
+  texto: 'Reservas por reformer, plazas fijas, bonos, cuotas y cobros en un solo panel. Para estudios de Pilates Reformer, yoga y barre en España.',
   // El botón principal es empezar gratis; la demo queda como enlace pequeño debajo.
   empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
   demo: { texto: '¿Prefieres que te lo enseñe?', href: '#contacto' },
@@ -44,9 +44,10 @@ export const FUNCIONES = {
   etiqueta: 'Funciones',
   titulo: 'Todo lo que tu estudio necesita, en un solo lugar.',
   reservas: {
-    titulo: 'Reservas sin complicaciones',
-    texto: 'Tus alumnas reservan cuando quieren. Tú gestionas las reservas y los cambios, y siempre lo tienes bajo control.',
-    chips: ['Reservas', 'Cambios de clase', 'Pagos', 'Recordatorios'],
+    titulo: 'Cada reformer, una plaza',
+    texto: 'Cada sala tiene su aforo. Si defines sus puestos, tus clientes eligen su reformer al reservar; cada tipo de clase conserva sus reglas.',
+    chips: ['Aforo por sala', 'Puestos numerados', 'Reglas por clase'],
+    enlace: { href: '/funcionalidades/calendario-y-salas', texto: 'Ver reservas por reformer y salas' },
     instantanea: 'Reserva al instante',
     recordatorios: 'Recordatorios automáticos',
     mes: 'octubre de 2026',
@@ -55,9 +56,10 @@ export const FUNCIONES = {
     elegido: 16,
   },
   clases: {
-    titulo: 'Clases a tu ritmo',
-    texto: 'Organiza tus clases y sigue cada sesión con una agenda que se adapta al ritmo de tu estudio.',
-    chips: ['Clases', 'Horario', 'Instructoras', 'Sesiones', 'Disponibilidad'],
+    titulo: 'Su clase fija, cada semana',
+    texto: 'Con una cuota activa, su plaza semanal se reserva sola. Puedes pausarla con fechas y elegir qué pasa con sus reservas si se queda sin cuota.',
+    chips: ['Clase fija con cuota', 'Pausa con fechas', 'Recuperaciones con reglas'],
+    enlace: { href: '/funcionalidades/plazas-fijas', texto: 'Ver clases fijas y recuperaciones' },
     panel: 'Mis clases',
     pestanas: ['Próximas', 'En curso', 'Completadas'],
     filas: [
@@ -68,16 +70,18 @@ export const FUNCIONES = {
     mas: 'Ver más',
   },
   clientes: {
-    titulo: 'Cada alumna, más cerca',
-    texto: 'Su ficha, su plan, su asistencia y sus reservas, juntos: conoces a cada alumna y la acompañas mejor.',
+    titulo: 'Cada cliente, más cerca',
+    texto: 'Bonos, cuotas y clases sueltas pueden convivir en el mismo cliente, con límites y tipos de clase distintos. Su ficha reúne reservas, asistencia y pagos.',
     chips: ['Fichas', 'Cuotas y bonos', 'Asistencia', 'Reservas', 'Constancia'],
-    lateral: 'Alumna',
-    central: 'Alumna',
+    enlace: { href: '/funcionalidades/bonos-y-membresias', texto: 'Ver bonos, cuotas y sus límites' },
+    lateral: 'Cliente',
+    central: 'Cliente',
   },
   pagos: {
-    titulo: 'Cobros seguros',
-    texto: 'Sigue tus cobros y tus facturas de una forma sencilla y segura.',
-    chips: ['Cobros', 'Facturas', 'Transacciones', 'Recibos', 'Devoluciones'],
+    titulo: 'Cuotas y cobros, con seguimiento',
+    texto: 'Con Stripe conectado, cobra con tarjeta y revisa los reintentos cuando un pago falla. También puedes registrar pagos manuales o preparar una remesa SEPA para tu banco.',
+    chips: ['Tarjeta con Stripe', 'Pagos manuales', 'Remesas SEPA', 'Recibos'],
+    enlace: { href: '/funcionalidades/cobros-recurrentes', texto: 'Ver cobros y requisitos' },
     recibido: 'Pago recibido',
     importe: '120,00 €',
     ingresos: 'Ingresos del mes',
@@ -85,9 +89,10 @@ export const FUNCIONES = {
     variacion: '+12 % sobre el mes pasado',
   },
   datos: {
-    titulo: 'Decisiones con datos',
-    texto: 'Entiende la actividad de tu estudio con informes claros y una visión completa de tus números.',
+    titulo: 'El margen de cada clase',
+    texto: 'Cruza los ingresos de quienes asistieron con el coste del instructor. Consulta ocupación y margen por clase; ese margen no incluye alquiler ni otros gastos del estudio.',
     chips: ['Analítica', 'Ingresos', 'Ocupación', 'Informes', 'Actividad'],
+    enlace: { href: '/funcionalidades/informes-y-rentabilidad', texto: 'Ver qué miden los informes' },
     panel: 'Actividad del estudio',
     periodo: 'Esta semana',
     barras: [
@@ -104,13 +109,26 @@ export const FUNCIONES = {
 
 export const BENEFICIOS = {
   etiqueta: 'Ventajas',
-  titulo: 'Más tiempo para lo que de verdad importa.',
-  texto: 'Tu trabajo es cuidar de cada persona que entra en tu estudio. Deja que la gestión encuentre su propio ritmo.',
+  titulo: 'Por qué elegir Tentare para tu estudio en España.',
+  texto: 'Para elegir el mejor software para tu estudio, comprueba cómo resuelve tu día a día: una cancelación, una baja del equipo, una cuota o la app de tus clientes.',
   lista: [
-    { titulo: 'Simplifica tu día a día.', detalle: null },
-    { titulo: 'Crea mejores experiencias para tus alumnas.', detalle: 'Haz que cada interacción sea más fluida, más sencilla y más agradable para quienes atiendes.' },
-    { titulo: 'Ordena la gestión de tu estudio.', detalle: null },
-    { titulo: 'Haz crecer tu negocio con confianza.', detalle: null },
+    { titulo: 'La plaza libre tiene su siguiente paso.', detalle: 'La lista de espera ofrece el hueco por orden, al instante o con un plazo de aceptación. El bono se descuenta al confirmar.', href: '/funcionalidades/lista-de-espera', enlace: 'Cómo funciona la lista de espera' },
+    { titulo: 'Si falta un instructor, tienes un proceso.', detalle: 'Tentare busca candidatas por disponibilidad y propone quién puede cubrir. Tú apruebas el contacto o configuras el modo autónomo; revisa las condiciones de tu plan.', href: '/funcionalidades/sustituciones', enlace: 'Ver sustituciones y condiciones' },
+    { titulo: 'Tus reglas de venta, en el catálogo.', detalle: 'Bonos por disciplina, cuotas con límites semanales y mensuales, caducidades y recuperaciones diferenciadas de las sesiones de bono.', href: '/funcionalidades/bonos-y-membresias', enlace: 'Ver cómo se configura cada plan' },
+    { titulo: 'Tus clientes reservan con tu marca.', detalle: 'El portal lleva tu nombre, logo y colores y se instala desde el navegador. En iPhone también está la app de Tentare; la personalización no implica una app propia en las tiendas.', href: '/funcionalidades/app-para-alumnas', enlace: 'Ver la app y sus límites' },
+  ],
+} as const;
+
+export const APP = {
+  titulo: 'Tu estudio, en su iPhone.',
+  texto: 'Reservan, ven su bono y reciben tus avisos desde la app Tentare.',
+  // Las mismas imágenes de la ficha del App Store (estudio y datos de muestra).
+  pantallas: [
+    { n: '1-reserva', alt: 'Reserva tus clases: el horario del estudio en la app, con las plazas libres' },
+    { n: '2-plaza', alt: 'Elige tu plaza: el día, la hora y las plazas que quedan' },
+    { n: '3-todo', alt: 'Todo en un sitio: clases, reservas, bonos, comunidad, créditos y mensajes' },
+    { n: '4-gestiona', alt: 'Gestiona tus reservas, también tu puesto en la lista de espera' },
+    { n: '5-bono', alt: 'Controla tu bono: las sesiones que quedan y hasta cuándo' },
   ],
 } as const;
 
@@ -129,11 +147,11 @@ export const PRECIOS = {
   planes: [
     {
       nombre: 'Founding Studio', texto: 'Todo lo esencial, gratis hasta 150 reservas al mes.', precio: 'Gratis', periodo: '', boton: 'Empezar gratis', destacado: false,
-      lista: ['Calendario de clases y salas', 'Reservas online con lista de espera', 'Cuotas, bonos y clases sueltas', 'Cobros con tarjeta', 'App de tus alumnas con tu marca'],
+      lista: ['Calendario de clases y salas', 'Reservas online con lista de espera', 'Cuotas, bonos y clases sueltas', 'Cobros con tarjeta', 'App de tus clientes con tu marca'],
     },
     {
       nombre: 'Estudio', texto: 'Más herramientas para un estudio que crece.', precio: '79 €', periodo: '/ mes', boton: 'Elegir Estudio', destacado: true,
-      lista: ['Todo lo de Founding Studio', 'Sin límite de alumnas ni de reservas', 'Centro de Control', 'Redacción con IA', 'Más consultas al asistente'],
+      lista: ['Todo lo de Founding Studio', 'Sin límite de clientes ni de reservas', 'Rendimiento', 'Redacción con IA', 'Más consultas al asistente'],
     },
     {
       nombre: 'Cadena', texto: 'Para quien lleva varios estudios.', precio: '249 €', periodo: '/ mes', boton: 'Hablar con el equipo', destacado: false,
@@ -149,11 +167,11 @@ export const FAQ = {
   texto: '¿Quieres saber más sobre Tentare? Aquí tienes algunas respuestas para empezar.',
   boton: { texto: 'Ver planes', href: '#precio' },
   preguntas: [
-    { q: '¿Pueden mis alumnas reservar clases online?', a: 'Sí. Reservan desde la página de tu estudio o desde su propia app, a cualquier hora del día.' },
+    { q: '¿Pueden mis clientes reservar clases online?', a: 'Sí. Reservan desde la página de tu estudio o desde su propia app, a cualquier hora del día.' },
     { q: '¿Cómo se gestionan los pagos?', a: 'Puedes consultar el estado de los pagos y de las cuotas desde tu panel. Las opciones de pago disponibles dependen de cómo tengas configurado tu estudio.' },
     { q: '¿Cuánto se tarda en configurar mi estudio?', a: 'Puedes empezar gratis y añadir tus clases, tus salas y tus planes a tu ritmo. No te ata a nada.' },
     { q: '¿Puedo gestionar cuotas y bonos?', a: 'Sí. Cuotas, bonos y clases sueltas viven en el mismo sitio, cada uno con sus propias reglas.' },
-    { q: '¿Dónde encuentro la información de mis alumnas?', a: 'En la ficha de cada alumna: su plan, sus reservas, su asistencia y sus pagos, todo junto.' },
+    { q: '¿Dónde encuentro la información de mis clientes?', a: 'En la ficha de cada cliente: su plan, sus reservas, su asistencia y sus pagos, todo junto.' },
   ],
   abierta: 1,
 } as const;
@@ -161,7 +179,7 @@ export const FAQ = {
 export const CONTACTO = {
   etiqueta: 'Contacto',
   titulo: 'Hablemos de tu estudio.',
-  texto: 'Cuéntanos un poco cómo trabajas. Te enseñaremos cómo puede encajar tentare.app en tu estudio y con tus alumnas.',
+  texto: 'Cuéntanos un poco cómo trabajas. Te enseñaremos cómo puede encajar tentare.app en tu estudio y con tus clientes.',
   listos: '¿Listo para simplificar la gestión de tu estudio? Busquemos juntos la solución adecuada.',
   boton: { texto: 'Escribir al equipo', href: 'mailto:soporte@tentare.app' },
   formulario: {
@@ -184,7 +202,7 @@ export const CONTACTO = {
 
 export const PIE = {
   lema: 'Tu estudio. Tu gente. A tu manera.',
-  texto: 'Gestiona tu estudio con claridad, conecta con tus alumnas y haz más sitio para crecer.',
+  texto: 'Gestiona tu estudio con claridad, conecta con tus clientes y haz más sitio para crecer.',
   columnas: [
     { titulo: 'PRODUCTO', enlaces: [{ t: 'Funciones', h: '/funcionalidades' }, { t: 'Precios', h: '/precios' }, { t: 'Soluciones', h: '/soluciones' }, { t: 'Pedir una demo', h: '#contacto' }] },
     { titulo: 'EMPRESA', enlaces: [{ t: 'Contacto', h: '#contacto' }, { t: 'Seguridad', h: '/seguridad' }, { t: 'Privacidad', h: '/privacidad' }, { t: 'Cookies', h: '/cookies' }] },
@@ -197,12 +215,12 @@ export const PIE = {
 // Textos alternativos de las fotos (las que dejó el fundador en el escritorio; derivadas en public/landing-nueva/).
 export const ALT = {
   hierba: '',
-  alumna1: 'Una alumna de pilates ante el espejo de un estudio, con su móvil',
-  alumna2: 'Una alumna con su móvil en una sala de entrenamiento',
-  alumna3: 'Una alumna sobre un reformer de pilates, ante el espejo',
-  cobros: 'Una alumna consulta en su móvil el pago de una clase',
-  postura: 'Una alumna en una postura de pilates, con luz cálida de estudio',
-  meditacion: 'Dos alumnas meditando sobre sus esterillas, con luz cálida de estudio',
-  retrato: 'Una alumna con auriculares, con los ojos cerrados y luz natural',
+  alumna1: 'Un cliente de pilates ante el espejo de un estudio, con su móvil',
+  alumna2: 'Un cliente con su móvil en una sala de entrenamiento',
+  alumna3: 'Un cliente sobre un reformer de pilates, ante el espejo',
+  cobros: 'Un cliente consulta en su móvil el pago de una clase',
+  postura: 'Un cliente en una postura de pilates, con luz cálida de estudio',
+  meditacion: 'Dos clientes meditando sobre sus esterillas, con luz cálida de estudio',
+  retrato: 'Un cliente con auriculares, con los ojos cerrados y luz natural',
 } as const;
 

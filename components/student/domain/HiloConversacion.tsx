@@ -53,6 +53,7 @@ import { TEXTO_BLOQUEO_HECHO, TEXTO_GRACIAS_DENUNCIA } from '@/lib/moderacion/de
 export function HiloConversacion({
   titulo, cargar, enviar, marcarLeido, miId, modo = 'alumna', aviso = null,
   avatar = null, subtitulo = null, hrefPerfil = null, denunciar = null, bloquear = null, nombreOtraParte = null,
+  hrefIrAlPerfil = null,
 }: {
   titulo: string;
   /** Estable (useCallback). Lanza si no se pueden leer los mensajes. */
@@ -76,6 +77,8 @@ export function HiloConversacion({
   bloquear?: ((bloquear: boolean) => Promise<ResultadoModeracionApp>) | null;
   /** Para el texto de bloquear: «Bloquear a Lucía M.». */
   nombreOtraParte?: string | null;
+  /** Diseño nuevo: «Ir al perfil» en el menú «⋯» de la cabecera (el del estudio, en su hilo con él). */
+  hrefIrAlPerfil?: string | null;
 }) {
   const { toast } = useToast();
   const { conNormas, hoja: hojaNormas } = useNormasComunidad();
@@ -85,6 +88,10 @@ export function HiloConversacion({
   // Lo que ha cambiado aquí (bloquear, o un 409 al enviar) manda sobre lo cargado.
   const [estadoLocal, setEstadoLocal] = useState<EstadoHilo | null>(null);
   const [opciones, setOpciones] = useState<MensajeHilo | null>(null);
+  // Diseño nuevo (solo la alumna): cabecera con «⋯» —ir al perfil, bloquear— y el compositor de la referencia. Las
+  // acciones son las de siempre; denunciar sigue en cada mensaje (es de UN mensaje).
+  const nueva = modo === 'alumna';
+  const [menuHilo, setMenuHilo] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
 
   const { data, estado, reintentar } = useAsync(cargar, () => false);
@@ -155,7 +162,16 @@ export function HiloConversacion({
       >
         {avatar
           ? <CabeceraChat titulo={titulo} avatar={avatar} subtitulo={subtitulo} hrefPerfil={hrefPerfil} />
-          : <PageHeader titulo={titulo} back />}
+          : (
+            <PageHeader
+              titulo={titulo} back
+              accion={nueva && (hrefIrAlPerfil || (bloquear && estadoHilo === 'ABIERTA')) ? (
+                <button type="button" className="tap tap--icono" aria-label="Más opciones" aria-haspopup="dialog" data-testid="menu-hilo" onClick={() => setMenuHilo(true)}>
+                  <Icono nombre="opciones" tamano={22} />
+                </button>
+              ) : undefined}
+            />
+          )}
         {aviso && (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 16px 0' }}>
             {/* Sin icono: el del kit es un «!», y esto informa, no alerta. */}
@@ -247,7 +263,7 @@ export function HiloConversacion({
         )}
 
         {listo && estadoHilo === 'ABIERTA' && (
-          <div style={{ flexShrink: 0, borderTop: '1px solid var(--border)', background: 'var(--card)' }}>
+          <div className={nueva ? 'compositor-hilo' : undefined} style={nueva ? undefined : { flexShrink: 0, borderTop: '1px solid var(--border)', background: 'var(--card)' }}>
             <div className="px" style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingTop: 10, paddingBottom: 10 }}>
               <textarea
                 value={borrador}
@@ -256,7 +272,7 @@ export function HiloConversacion({
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void mandar(); }
                 }}
                 rows={1}
-                placeholder="Escribe un mensaje…"
+                placeholder={nueva ? 'Tu mensaje' : 'Escribe un mensaje…'}
                 aria-label="Escribe un mensaje"
                 className="input"
                 style={{ flex: 1, resize: 'none', fontSize: 'var(--t-body)', minHeight: 42, maxHeight: 120, padding: '10px 14px', borderRadius: 21 }}
@@ -267,7 +283,7 @@ export function HiloConversacion({
                 disabled={!puedeEnviar}
                 aria-label="Enviar"
                 className="tap"
-                style={{
+                style={nueva ? undefined : {
                   width: 42, height: 42, flexShrink: 0, borderRadius: 999, border: 'none',
                   // Sin nada escrito, gris de «aún no»; con texto, el color del estudio.
                   background: puedeEnviar ? 'var(--accent)' : 'var(--muted)',
@@ -284,6 +300,18 @@ export function HiloConversacion({
       </div>
       {hojaNormas}
       {/* Montada solo mientras se usa: un `Sheet` cerrado sigue en el DOM. */}
+      {menuHilo && (
+        <HojaMensaje
+          mensaje={null}
+          onClose={() => setMenuHilo(false)}
+          denunciar={null}
+          pistaDenunciar={Boolean(denunciar)}
+          hrefIrAlPerfil={hrefIrAlPerfil}
+          bloquear={estadoHilo === 'ABIERTA' ? bloquear : null}
+          nombreOtraParte={nombreOtraParte}
+          onBloqueado={(e) => setEstadoLocal(e)}
+        />
+      )}
       {opciones && denunciar && (
         <HojaMensaje
           mensaje={opciones}
@@ -331,12 +359,16 @@ function CabeceraChat({ titulo, avatar, subtitulo, hrefPerfil }: {
 /**
  * Lo que se puede hacer con un mensaje de la otra parte. Denunciar va al
  * momento («Gracias. Lo revisaremos.»); bloquear pide confirmación porque
- * corta la conversación en este estudio.
+ * corta la conversación en este estudio. Sin `mensaje`, es el menú «⋯» del
+ * hilo (diseño nuevo): ir al perfil y bloquear, con la MISMA confirmación.
  */
-function HojaMensaje({ mensaje, onClose, denunciar, bloquear, nombreOtraParte, onBloqueado }: {
-  mensaje: MensajeHilo;
+function HojaMensaje({ mensaje, onClose, denunciar, bloquear, nombreOtraParte, onBloqueado, hrefIrAlPerfil = null, pistaDenunciar = false }: {
+  mensaje: MensajeHilo | null;
   onClose: () => void;
-  denunciar: (mensajeId: string) => Promise<ResultadoModeracionApp>;
+  denunciar: ((mensajeId: string) => Promise<ResultadoModeracionApp>) | null;
+  hrefIrAlPerfil?: string | null;
+  /** En el menú del hilo: recordar que se denuncia tocando el mensaje. */
+  pistaDenunciar?: boolean;
   bloquear: ((bloquear: boolean) => Promise<ResultadoModeracionApp>) | null;
   nombreOtraParte: string | null;
   onBloqueado: (estado: EstadoHilo) => void;
@@ -347,6 +379,7 @@ function HojaMensaje({ mensaje, onClose, denunciar, bloquear, nombreOtraParte, o
   const quien = nombreOtraParte ?? 'esta persona';
 
   const alDenunciar = async () => {
+    if (!mensaje || !denunciar) return;
     setOcupado('denunciar');
     const r = await denunciar(mensaje.id);
     setOcupado(null);
@@ -366,17 +399,27 @@ function HojaMensaje({ mensaje, onClose, denunciar, bloquear, nombreOtraParte, o
   };
 
   return (
-    <Sheet open onClose={onClose} label="Opciones del mensaje">
-      <div data-testid="hoja-mensaje">
+    <Sheet open onClose={onClose} label={mensaje ? 'Opciones del mensaje' : 'Opciones de la conversación'}>
+      <div data-testid={mensaje ? 'hoja-mensaje' : 'hoja-hilo'}>
         {paso === 'opciones' ? (
           <>
-            <p className="t-meta" style={{ margin: 0, padding: '8px 12px', borderRadius: 12, background: 'var(--muted)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 120, overflow: 'hidden' }}>
-              {mensaje.cuerpo}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
-              <Button full variant="secondary" loading={ocupado === 'denunciar'} disabled={ocupado !== null} onClick={() => void alDenunciar()}>
-                Denunciar este mensaje
-              </Button>
+            {mensaje && (
+              <p className="t-meta" style={{ margin: 0, padding: '8px 12px', borderRadius: 12, background: 'var(--muted)', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 120, overflow: 'hidden' }}>
+                {mensaje.cuerpo}
+              </p>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: mensaje ? 14 : 0 }}>
+              {hrefIrAlPerfil && (
+                <Link href={hrefIrAlPerfil} className="btn btn--secondary btn--full tap" onClick={onClose}>Ir al perfil</Link>
+              )}
+              {mensaje && denunciar && (
+                <Button full variant="secondary" loading={ocupado === 'denunciar'} disabled={ocupado !== null} onClick={() => void alDenunciar()}>
+                  Denunciar este mensaje
+                </Button>
+              )}
+              {!mensaje && pistaDenunciar && (
+                <p className="t-meta" style={{ margin: 0, textAlign: 'center' }}>Para denunciar un mensaje, tócalo.</p>
+              )}
               {bloquear && (
                 <Button full variant="danger" disabled={ocupado !== null} onClick={() => setPaso('bloquear')}>
                   Bloquear a {quien}

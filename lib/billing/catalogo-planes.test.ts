@@ -22,12 +22,12 @@ test('ninguna fila promete menos en un plan caro que en uno barato', () => {
   }
 });
 
-test('el tope de alumnas que se anuncia es el que enseña el panel', () => {
+test('el tope de clientes que se anuncia es el que enseña el panel', () => {
   // El fallo más caro de una página de precios: prometer un límite distinto
   // del que cuenta el panel (`entitlementsDe().maxSocios`). Aquí se comprueba contra la MISMA
   // constante, no contra un número escrito a mano.
-  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Alumnas activas');
-  assert.ok(fila, 'la fila del tope de alumnas tiene que existir');
+  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Clientes activos');
+  assert.ok(fila, 'la fila del tope de clientes tiene que existir');
   for (const p of PLANES) {
     const v = fila.valor(p);
     assert.equal(v.tipo, 'texto');
@@ -46,7 +46,7 @@ test('las filas de feature siguen al entitlement real, no a un texto suelto', ()
   const casos: [string, keyof (typeof PLAN_ENTITLEMENTS)['BASE']['features']][] = [
     ['Modo autónomo y modo Vacaciones', 'sustitucionesAutonomas'],
     ['App con tu marca', 'marca'],
-    ['Centro de Control', 'decisiones'],
+    ['Oportunidades de Rendimiento', 'decisiones'],
     ['Varias sedes en un mismo panel', 'multiCentro'],
   ];
   for (const [nombre, feature] of casos) {
@@ -75,7 +75,7 @@ test('el resumen corto cabe en una tarjeta y empieza por el tope', () => {
     const i = PLANES.indexOf(p);
     const bullets = resumenCorto(p, i > 0 ? PLANES[i - 1] : null);
     assert.ok(bullets.length > 0 && bullets.length <= 4, `${p}: ${bullets.length} puntos`);
-    assert.match(bullets[0], /alumnas/i, `${p}: el primer punto debe ser el tope de alumnas`);
+    assert.match(bullets[0], /clientes/i, `${p}: el primer punto debe ser el tope de clientes`);
   }
 });
 
@@ -106,10 +106,10 @@ test('no se anuncia ningún módulo congelado', () => {
 });
 
 test('en Founding, los complementos salen con su precio y Estudio los incluye', () => {
-  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Centro de Control')!;
+  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Oportunidades de Rendimiento')!;
   assert.deepEqual(fila.valor('BASE'), { tipo: 'texto', texto: textoComplemento(ADDONS.decisiones.precioMes), complemento: 'decisiones' });
   assert.deepEqual(fila.valor('ESTUDIO'), { tipo: 'si' });
-  assert.ok(novedadesFrenteAlAnterior('ESTUDIO', 'BASE').includes('Centro de Control'));
+  assert.ok(novedadesFrenteAlAnterior('ESTUDIO', 'BASE').includes('Oportunidades de Rendimiento'));
 });
 
 test('la columna Founding Studio de la web no llama «incluido» a lo que de pago es un complemento', () => {

@@ -11,6 +11,7 @@ import {
 } from '@/lib/configuracion/mi-app-pasos';
 import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/marco-iphone';
 import { useStudio } from '@/lib/studio-context';
+import { queImparten } from '@/lib/equipo';
 
 // «Mi app» guiada (maqueta aprobada por el fundador el 21-oct-2026, «Mi app — maqueta guiada»).
 // Responde, antes de abrir nada, lo que la propietaria se pregunta: qué va primero, qué es
@@ -60,6 +61,12 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
             <a href={urlApp} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
               <ExternalLink size={16} aria-hidden />Abrir mi app
             </a>
+          )}
+          {/* Pedir la app de tienda estaba solo al final del editor: nadie la encontraba. */}
+          {datos.appEnTienda && (
+            <Link href="/configuracion/apariencia?paso=instalar" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <Smartphone size={16} aria-hidden />Publicar en la App Store
+            </Link>
           )}
           {compartir?.tipo === 'enlace' && (
             <Link href={compartir.href} className="inline-flex h-11 items-center rounded-xl bg-foreground px-4 text-sm font-semibold text-background hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -114,7 +121,7 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
           <aside className="rounded-2xl border border-dashed border-border px-5 py-4 text-sm leading-relaxed text-muted-foreground">
             <p className="font-semibold text-foreground">Normas del centro y descripción</p>
             <p className="mt-1 text-pretty">
-              Tus normas las ven tus clientes en su app, en Ayuda. La descripción sale en tu página de reservas y en Tentare Network.{' '}
+              Tus normas las ven tus clientes en su app, en Ayuda. La descripción sale en tu página de reservas y en el buscador de la app Tentare.{' '}
               <Link href={hrefPresentacion} className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Editar normas y descripción</Link>
             </p>
           </aside>
@@ -215,7 +222,7 @@ export function useDatosMiApp(extra: Pick<DatosMiApp, 'favicon' | 'apariencia' |
   const { studio, dataLoaded, tiposClase, instructores, bannersPortal, contenidoPortal } = useStudio();
   return useMemo(() => {
     if (!dataLoaded || !studio) return null;
-    const equipo = instructores.filter(i => i.activo && i.rol === 'INSTRUCTOR');
+    const equipo = queImparten(instructores).filter(i => i.rol === 'INSTRUCTOR');
     return {
       ...extra,
       logo: !!studio.logoUrl,

@@ -5,8 +5,8 @@ import {
   LayoutDashboard, Calendar, Users, CreditCard,
   Settings, BarChart3,
   Clock, Megaphone, Play,
-  Bot, Package, Store, Inbox,
-  UserCog, Users2, Compass, Replace, Network,
+  Gauge, Package, Store, Inbox,
+  UserCog, Users2, Replace, Network,
   Calculator, Notebook, DownloadCloud, PartyPopper, Blocks,
 } from 'lucide-react';
 // Relativos y con extensión: `npm test` corre `node --test
@@ -68,16 +68,11 @@ const allSections: NavSection[] = [
   // menú. Escritorio y móvil la llaman igual: la misma pantalla con dos
   // nombres según el dispositivo obligaba a aprender dos. «inicio» sigue en
   // los alias para que el ⌘K la encuentre por el nombre viejo. Va la primera
-  // porque es la única entrada que ven todos los roles y todos los planes; el
-  // Centro de Control, justo detrás, es solo de la propietaria y depende del
-  // plan.
+  // porque es la única entrada que ven todos los roles y todos los planes.
   { items: [{ href: '/dashboard', label: 'Resumen', icon: LayoutDashboard, alias: ['inicio', 'dashboard', 'panel', 'hoy'] }] },
-  { items: [{ href: '/centro-de-control', label: 'Centro de Control', icon: Compass }] },
-  // P2 (auditoría de producto): decía "Automatizaciones IA" — contradice la
-  // decisión de marca de usar "automático", ya aplicada al copy de
-  // marketing/landing pero no propagada al panel. Sin rótulo de grupo propio:
-  // una sección de un solo elemento es ruido.
-  { items: [{ href: '/automatizaciones', label: 'Automatizaciones', icon: Bot }] },
+  // «Rendimiento» (21-dic-2026): Centro de Control, Autopilot, Automatizaciones, Campañas y
+  // Atribución en una sola entrada, sin submenús. Los nombres de antes, en los alias del ⌘K.
+  { items: [{ href: '/rendimiento', label: 'Rendimiento', icon: Gauge, alias: ['centro de control', 'automatizaciones', 'autopilot', 'campanas', 'atribucion', 'oportunidades', 'crecimiento', 'clientes en riesgo'] }] },
   {
     label: 'Operación',
     items: [
@@ -130,7 +125,7 @@ const allSections: NavSection[] = [
       // usa en el mostrador.
       { href: '/cobros', label: 'Cobros', icon: CreditCard },
       { href: '/pos', label: 'Caja', icon: Store },
-      { href: '/productos', label: 'Paquetes', icon: Package, alias: ['membresias', 'planes', 'tarifas', 'bonos'] },
+      { href: '/productos', label: 'Membresías', icon: Package, alias: ['paquetes', 'planes', 'tarifas', 'bonos', 'cuotas'] },
       { href: '/informes', label: 'Informes', icon: BarChart3 },
       // Junto a Cobros e Informes y no entre los ajustes: es el total
       // facturado y el IVA del año para la gestoría — dinero, no configuración.
@@ -143,7 +138,7 @@ const allSections: NavSection[] = [
       // /contenido, que a su vez enlaza al resto — ver ACCESOS en
       // app/(dashboard)/contenido/page.tsx).
       { href: '/marketing', label: 'Marketing', icon: Megaphone },
-      { href: '/ondemand', label: 'Oferta digital', icon: Play },
+      { href: '/ondemand', label: 'Clases online', icon: Play },
     ],
   },
   {
@@ -188,7 +183,7 @@ const allSections: NavSection[] = [
 // lib/feature-flags.ts. /ondemand queda aparte a propósito: lo congela
 // lib/frozen-features.ts (feature-freeze PMF), no este flag — filtrarlo
 // aquí también es defensivo, no la fuente de verdad.
-const OCULTOS_MARKETING = ['/marketing', '/ondemand'];
+const OCULTOS_MARKETING = ['/marketing'];
 const conMarketing: NavSection[] = MARKETING_MODULE_ENABLED
   ? allSections
   : allSections
@@ -239,7 +234,7 @@ export const bottomNavItems: NavItemDef[] = [
 // escribía y la propietaria no tenía forma de enterarse sin ir a buscarlo.
 // '/festivos' (14-oct-2026) entra para que se vea con el menú en «Esencial», el de
 // serie: un módulo que se enciende en Módulos y no sale en el menú no está encendido.
-export const ESSENTIAL_HREFS = ['/dashboard', '/centro-de-control', '/calendario', '/citas', '/clientas', '/mensajeria', '/equipo', '/cobros', '/productos', '/informes', '/configuracion', '/migracion', '/festivos', '/apps'];
+export const ESSENTIAL_HREFS = ['/dashboard', '/rendimiento', '/calendario', '/citas', '/clientas', '/mensajeria', '/equipo', '/cobros', '/productos', '/informes', '/configuracion', '/migracion', '/festivos', '/apps'];
 
 // Módulos que nunca se pueden ocultar (acceso crítico a facturación/config).
 export const NO_OCULTABLES = ['/dashboard', '/configuracion', '/suscripcion'];

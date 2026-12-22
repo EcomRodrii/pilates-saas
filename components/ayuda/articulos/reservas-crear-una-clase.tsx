@@ -1,60 +1,69 @@
 import Link from 'next/link';
-import { AyudaCaptura } from '@/components/ayuda/AyudaCaptura';
 import { AyudaPaso, AyudaAntesDeEmpezar, AyudaResultado } from '@/components/ayuda/AyudaPasos';
 
-// Verificado en vivo el 28-ago-2026 contra el panel real (Calendario > Nueva
-// clase, cuenta de demostración).
+// 20-dic-2026: reescrito contra el código desplegado (`formulario-nueva-clase.tsx`,
+// `empezar-nueva-clase.tsx`): «Crear clase» empieza por «Una sola vez / Cada semana»
+// y el tipo de clase (o «Crear desde cero»), y luego una sola página con «Crear».
+// Se quita la captura del 28-ago: enseñaba el formulario anterior («Repetir
+// semanalmente») y el menú de entonces. Pendiente de rehacerla en el panel real.
 export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Necesitas al menos una sala y un tipo de clase creados en tu estudio, y si quieres asignarla a alguien, una{' '}
-        <Link href="/ayuda/instructores/dar-de-alta-una-instructora" style={{ color: 'inherit', textDecoration: 'underline' }}>instructora dada de alta</Link>.
+        Necesitas al menos una sala. El tipo de clase puedes crearlo en el mismo momento, y si quieres asignarla a
+        alguien, un{' '}
+        <Link href="/ayuda/instructores/dar-de-alta-una-instructora" style={{ color: 'inherit', textDecoration: 'underline' }}>instructor dado de alta</Link>{' '}
+        (también puedes dejarla «Sin instructor» y asignarlo después).
       </AyudaAntesDeEmpezar>
 
-      <AyudaPaso numero={1} titulo="Abre el Calendario y crea una clase nueva">
-        <p>Desde el panel, en Calendario, el botón &ldquo;Crear clase&rdquo; → &ldquo;Clase&rdquo; abre este formulario.</p>
-        <AyudaCaptura
-          src="/help/reservas/calendario-nueva-clase.png"
-          alt="Formulario de nueva clase: tipo, sala, instructora, fecha, horario, aforo máximo y repetición semanal"
-          caption="El formulario real de Calendario &gt; Nueva clase."
-        />
-      </AyudaPaso>
-
-      <AyudaPaso numero={2} titulo="Elige tipo de clase, sala e instructora">
-        <p style={{ margin: 0 }}>
-          Las plazas son las del tipo de clase o, si no tiene, las de la sala; puedes bajarlas para una clase concreta
-          (por ejemplo, si una máquina está averiada ese día). Debajo se lee qué pasa cuando se llena, con las reglas
-          de ese tipo de clase: si tiene lista de espera, las siguientes entran en ella; si no, nadie más puede
-          reservarla. La hora de fin sale de la duración del tipo de clase hasta que la cambias a mano, y si la clase
-          cae fuera del horario de tu estudio ese día o en un cierre del centro te lo avisa, aunque puedes crearla
-          igual. En &ldquo;Cómo se reserva esta clase&rdquo; ves sus reglas: cuándo se abre y se cierra la reserva,
-          qué bono o plan hace falta, hasta cuándo se cancela sin perder la sesión y la lista de espera.
+      <AyudaPaso numero={1} titulo="Pulsa «Crear clase» y elige cómo empiezas">
+        <p>
+          En el Calendario, el botón &ldquo;Crear clase&rdquo; (en el móvil, el «+» de arriba a la derecha) abre
+          &ldquo;Nueva clase&rdquo;. Primero eliges si se repite: &ldquo;Una sola vez&rdquo; (un día concreto: una
+          clase suelta, un taller, una extra) o &ldquo;Cada semana&rdquo; (misma hora cada semana; tus clientes pueden
+          tenerla como clase fija). Después eliges con qué tipo de clase empiezas —hay un buscador— o &ldquo;Crear
+          desde cero&rdquo;, si aún no lo tienes: le pones nombre y duración ahí mismo y se guarda como tipo de clase
+          para la próxima vez, con las reglas de reserva de tu estudio.
         </p>
       </AyudaPaso>
 
-      <AyudaPaso numero={3} titulo="Clase suelta o serie recurrente">
+      <AyudaPaso numero={2} titulo="Completa cuándo, dónde y con quién">
+        <p style={{ margin: 0 }}>
+          Todo va en una sola página, en cinco bloques: &ldquo;Actividad&rdquo;, &ldquo;Horario y
+          repetición&rdquo;, &ldquo;Sala e instructor&rdquo;, &ldquo;Plazas y reserva&rdquo; y &ldquo;Configuración
+          avanzada&rdquo; (las notas para tu equipo). El tipo trae la duración, las plazas y las reglas de reserva;
+          lo que cambies aquí vale solo para esta clase. Si la sala o el instructor ya están ocupados a esa hora te
+          lo dice antes de crearla, y si cae fuera del horario de tu estudio o en un cierre del centro te lo avisa.
+          Una hora que ya ha pasado no se puede crear. Abajo lees lo que vas a crear y pulsas &ldquo;Crear
+          clase&rdquo;.
+        </p>
+      </AyudaPaso>
+
+      <AyudaPaso numero={3} titulo="Si se repite: cada cuánto y hasta cuándo">
         <p>
-          El interruptor &ldquo;Se repite&rdquo; convierte la clase en una serie: marcas los días de la semana y hasta
-          qué fecha, y te dice cuántas clases salen. Si alguna fecha choca con otra clase —la sala ocupada o la
-          instructora dando otra— o cae en un cierre del centro, te la enseña con el motivo, se la salta y crea las
-          demás. Al editar después una
-          clase de la serie eliges si el cambio vale solo para esa clase o para esa y las siguientes, y en el
-          &ldquo;⋯&rdquo; de la clase, &ldquo;Cancelar esta y las siguientes&rdquo; cancela esa clase y las que vienen detrás — ver <Link href="/ayuda/reservas/editar-o-cancelar-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>editar o cancelar una clase</Link>.
+          En &ldquo;Se repite&rdquo; eliges &ldquo;Cada semana&rdquo;, &ldquo;Cada 2 semanas&rdquo;, &ldquo;Cada
+          mes&rdquo; (el mismo día de la semana, por ejemplo el segundo martes) o &ldquo;Personalizada&rdquo; (cada
+          varias semanas), marcas los días y, si cada día va a una hora distinta, activas &ldquo;Horario distinto
+          según el día&rdquo;. La repetición termina en una fecha, tras un número de clases o &ldquo;Sin fecha de
+          fin&rdquo;: se crean los primeros meses y la serie se renueva sola. Si alguna fecha choca con otra clase o
+          cae en un cierre del centro, con &ldquo;Resolver&rdquo; cambias solo ese día (hora, sala o instructor) o lo
+          omites. Al editar después una clase de la serie eliges si el cambio vale solo para esa, para esa y las
+          siguientes o para toda la serie (lo ya dado no se toca), y lo mismo al cancelar, desde el
+          &ldquo;⋯&rdquo; de la clase — ver <Link href="/ayuda/reservas/editar-o-cancelar-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>editar o cancelar una clase</Link>.
           {' '}Una serie dura las semanas que elijas. Cuando le queda un mes aparece en Resumen para que la renueves (o
           digas que no), y también puedes renovarla cuando quieras desde la propia clase, en su &ldquo;⋯&rdquo; → &ldquo;Renovar serie&rdquo;:
-          se alarga la misma clase con su horario, sala, tipo, instructora, aforo y notas, las clases que ya están en
+          se alarga la misma clase con su horario, sala, tipo, instructor, aforo y notas, las clases que ya están en
           el calendario no se tocan, los días de cierre del centro se saltan y los clientes con clase fija siguen en su hueco. Si no la renuevas, te avisamos a
           las dos semanas y a la semana del final (y el último día, también por email). Y si prefieres no depender
           de acordarte, marca &ldquo;Renovar sola&rdquo; al renovarla: un mes antes del final se renueva con las mismas
           semanas y te avisa.
         </p>
         <p>
-          También puedes crearla desde &ldquo;Crear clase&rdquo; → &ldquo;Clase fija&rdquo;.
           Las clases de una serie llevan la marca ↻ y, al abrirlas, dicen hasta cuándo se repiten. Y la vista
           &ldquo;Horario&rdquo; (junto a Día y Semana) reúne todas las que se repiten por día de la semana:
           hasta cuándo va cada una, si se renueva sola y cuántos clientes tienen clase fija, con los botones para
-          renovarla o dar una clase fija a un cliente sin salir de ahí.
+          renovarla o dar una clase fija a un cliente sin salir de ahí. Más detalle en{' '}
+          <Link href="/ayuda/reservas/clases-que-se-repiten" style={{ color: 'inherit', textDecoration: 'underline' }}>clases que se repiten</Link>.
         </p>
       </AyudaPaso>
 

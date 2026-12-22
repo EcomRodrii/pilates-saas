@@ -1,0 +1,45 @@
+// Quién escribe, en la forma mínima que Tentare guarda: una referencia por estudio (`contacto_ref`), nunca el nombre de
+// perfil ni el texto. PURO (sin base de datos ni red).
+//
+// Meta identifica a una persona de dos maneras: su teléfono (`wa_id`/`from`) y, desde 2026, su BSUID (identificador por
+// negocio; puede llegar SIN teléfono si la persona usa nombre de usuario). Los nombres exactos de los campos del BSUID en el
+// webhook (`contacts[].user_id`, `messages[].from_user_id`) están pendientes de comprobar con una cuenta real (ver
+// docs/WHATSAPP-RESERVAS.md): se aceptan las dos formas y, si no hay ninguna, el mensaje se descarta sin contestar.
+import { telefonoE164 } from '../decision/mensajes-socia.ts';
+
+export interface ContactoWebhook { wa_id?: string; user_id?: string; profile?: { name?: string } }
+export interface MensajeConIdentidad {
+  from?: string;
+  from_user_id?: string;
+  user_id?: string;
+}
+
+export interface Contacto {
+  /** `tel:+34…` o `bsuid:…`: la clave de la conversación y de la identidad dentro de UN estudio. */
+  ref: string;
+  /** E.164 con «+», si Meta lo dio. */
+  telefono: string | null;
+  bsuid: string | null;
+  /** A quién se contesta: el teléfono si lo hay, si no el BSUID (`enviarWhatsApp*` entiende las dos). */
+  destino: string;
+}
+
+const BSUID_VALIDO = /^[A-Za-z0-9._:-]{4,120}$/;
+
+export const refTelefono = (e164: string) => `tel:${e164}`;
+export const refBsuid = (id: string) => `bsuid:${id}`;
+
+export function contactoDeMensaje(m: MensajeConIdentidad, contactos: ContactoWebhook[] | undefined): Contacto | null {
+  const telefono = m.from ? telefonoE164(m.from) : null;
+  const porTel = telefono ? contactos?.find((c) => c.wa_id && telefonoE164(c.wa_id) === telefono) : undefined;
+  const crudo = (m.from_user_id ?? m.user_id ?? porTel?.user_id ?? contactos?.find((c) => !c.wa_id && c.user_id)?.user_id ?? '').trim();
+  const bsuid = BSUID_VALIDO.test(crudo) ? crudo : null;
+  if (telefono) return { ref: refTelefono(telefono), telefono, bsuid, destino: telefono };
+  if (bsuid) return { ref: refBsuid(bsuid), telefono: null, bsuid, destino: refBsuid(bsuid) };
+  return null;
+}
+
+/** Las referencias con las que se puede buscar a esta persona: primero el BSUID (estable por negocio), luego el teléfono. */
+export function refsDeBusqueda(c: Contacto): string[] {
+  return [c.bsuid ? refBsuid(c.bsuid) : null, c.telefono ? refTelefono(c.telefono) : null].filter((x): x is string => !!x);
+}

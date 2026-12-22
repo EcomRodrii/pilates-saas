@@ -11,7 +11,7 @@ test('solo cambia quién la da: aviso de sustituta, no «tu clase ha cambiado»'
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: true, cambioHora: false, cambioSala: false }), 'sustituta');
 });
 
-test('si se mueve la hora o la sala es una clase modificada (aunque cambie también la instructora)', () => {
+test('si se mueve la hora o la sala es una clase modificada (aunque cambie también el instructor)', () => {
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: true, cambioHora: true }), 'modificada');
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: true, cambioSala: true }), 'modificada');
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: false, cambioHora: true }), 'modificada');
@@ -53,13 +53,13 @@ test('motor y panel ponen cada uno su sello; ninguno escribe la clave a mano', (
   assert.doesNotMatch(sustituciones, /`clase-cubierta:/, 'la clave se escribe en un solo sitio');
   // La instructora que entra, por el panel, también con el sello del cambio.
   assert.match(emit, /dedupKey: `sustitucion-aceptada:\$\{p\.sesionId\}:\$\{p\.instructorId\}\$\{p\.sello \?/);
-  for (const ruta of ['app/api/clases/avisar-cambio-clase/route.ts', 'app/api/clases/avisar-cambio-serie/route.ts']) {
+  for (const ruta of ['lib/avisos-clase-servidor.ts', 'app/api/clases/avisar-cambio-serie/route.ts']) {
     assert.match(readFileSync(join(process.cwd(), ruta), 'utf8'), /selloDelPanel\(new Date\(\)\)/, ruta);
   }
 });
 
 test('los dos caminos del panel que avisan de un cambio deciden con la misma regla', () => {
-  for (const ruta of ['app/api/clases/avisar-cambio-clase/route.ts', 'app/api/clases/avisar-cambio-serie/route.ts']) {
+  for (const ruta of ['lib/avisos-clase-servidor.ts', 'app/api/clases/avisar-cambio-serie/route.ts']) {
     const codigo = readFileSync(join(process.cwd(), ruta), 'utf8');
     assert.match(codigo, /soloInstructora: avisoDeCambioDeClase\(/, ruta);
   }

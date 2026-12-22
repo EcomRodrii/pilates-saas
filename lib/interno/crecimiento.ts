@@ -40,7 +40,7 @@ export const ORIGEN_ETIQUETA: Record<OrigenLead, string> = {
   // convierte mucho peor que quien entra solo, y mezclarlos haría que el % de
   // conversión del embudo siguiera saliendo pero dejara de significar nada.
   IMPORT_PROSPECTOS: 'Prospección en frío',
-  NETWORK_ESTUDIO: 'Network: busca instructora',
+  NETWORK_ESTUDIO: 'Network: busca instructor',
   NETWORK_CIUDAD: 'Network: interés en su ciudad',
   // Pidió una plantilla de /recursos (lib/recursos/descargas.ts).
   DESCARGA: 'Descargó una plantilla',

@@ -42,7 +42,7 @@ const config: CapacitorConfig = {
   backgroundColor: '#F8FAFC',
   loggingBehavior: 'debug',
   server: {
-    url: ES_MANAGER ? 'https://admin.tentare.app/dashboard' : URL_DE_ARRANQUE,
+    url: ES_MANAGER ? 'https://admin.tentare.app/manager' : URL_DE_ARRANQUE,
     allowNavigation: ES_MANAGER ? [...HOSTS_PROPIOS, 'admin.tentare.app'] : HOSTS_PROPIOS,
     errorPath: 'index.html',
   },

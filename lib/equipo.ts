@@ -16,11 +16,13 @@
 export interface MiembroDeEquipo {
   rol?: string | null;
   activo?: boolean | null;
+  /** `false` = tiene ficha (quizá usuario) pero no da clases. Ausente = sí da. */
+  daClases?: boolean | null;
 }
 
-/** ¿Esta persona puede dar una clase? Recepción no; el resto del staff sí. */
+/** ¿Esta persona puede dar una clase? Ni recepción ni quien está marcado como que no da clases. */
 export function imparteClases(m: MiembroDeEquipo): boolean {
-  return (m.rol ?? 'INSTRUCTOR') !== 'RECEPCION';
+  return m.daClases !== false && (m.rol ?? 'INSTRUCTOR') !== 'RECEPCION';
 }
 
 /**
@@ -29,4 +31,14 @@ export function imparteClases(m: MiembroDeEquipo): boolean {
  */
 export function queImparten<T extends MiembroDeEquipo>(equipo: T[]): T[] {
   return equipo.filter(i => i.activo !== false && imparteClases(i));
+}
+
+/**
+ * Las opciones de un desplegable de una clase o cita que ya puede tener a alguien: quien está
+ * puesto no desaparece aunque ya no dé clases, o el selector enseñaría a otra persona.
+ */
+export function paraAsignar<T extends MiembroDeEquipo & { id: string }>(equipo: T[], actualId?: string | null): T[] {
+  const asignables = queImparten(equipo);
+  const actual = equipo.find(i => i.id === actualId);
+  return actual && !asignables.includes(actual) ? [actual, ...asignables] : asignables;
 }

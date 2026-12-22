@@ -202,6 +202,14 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
   }, [datos.sesiones, datos.reservas, ahora, conflictos]);
 
   const resumen = useMemo(() => resumirDia(clases), [clases]);
+  const actividad = useMemo(() => clases.reduce((total, clase) => {
+    if (clase.estado === 'CANCELADA') return total;
+    total.ocupadas += clase.ocupadas;
+    total.aforo += clase.aforo;
+    if (!clase.finalizada) total.espera += clase.enEspera;
+    if (clase.enCurso || clase.finalizada) total.sinCheckin += clase.sinPasarLista;
+    return total;
+  }, { ocupadas: 0, aforo: 0, espera: 0, sinCheckin: 0 }), [clases]);
 
   // ── Lo que ha visto Tentare hoy ────────────────────────────────────────────
   const esHoy = fecha !== null && fecha === hoy;
@@ -385,6 +393,21 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
 
         <h3 className="sr-only">Tu día en el estudio</h3>
 
+        {!cargando && !fallo && resumen.clases > 0 && (
+          <dl aria-label="Actividad del día" className="grid grid-cols-3 gap-3 border-b border-muted px-5 py-3">
+            {[
+              ['Ocupación', `${actividad.ocupadas}/${actividad.aforo}`],
+              ['Sin check-in', actividad.sinCheckin],
+              ['En espera', actividad.espera],
+            ].map(([etiqueta, valor]) => (
+              <div key={etiqueta}>
+                <dt className="text-[12px] text-muted-foreground">{etiqueta}</dt>
+                <dd className="text-[16px] font-semibold tabular-nums text-foreground">{valor}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
         {/* Con clases, lo que ha visto Tentare va arriba de la lista. Sin
             clases, su frase es el vacío (abajo): nunca las dos. */}
         {frase && clases.length > 0 && (
@@ -420,7 +443,7 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
             {horarioVacio && puedeCalendario ? (
               <>
                 <p className="mt-1.5 max-w-sm text-[13px] text-muted-foreground text-pretty">
-                  Tu horario está vacío. Cuando programes tus clases, aquí verás cada una con su instructora y quién viene.
+                  Tu horario está vacío. Cuando programes tus clases, aquí verás cada una con su instructor y quién viene.
                 </p>
                 <Link href="/calendario?nueva=1" className={`${BOTON_VIVO} mt-4 h-10 px-4 text-[13.5px]`}>
                   <CalendarDays size={14} aria-hidden /> Programar mis clases
@@ -653,7 +676,7 @@ function FilaClase({
               'truncate text-[13px] font-semibold',
               clase.estado === 'SIN_INSTRUCTORA' ? 'text-destructive' : 'text-foreground',
             )}>
-              {clase.estado === 'SIN_INSTRUCTORA' ? 'Sin instructora' : instructor?.nombre ?? 'Sin asignar'}
+              {clase.estado === 'SIN_INSTRUCTORA' ? 'Sin instructor' : instructor?.nombre ?? 'Sin asignar'}
             </p>
             <p className="truncate text-[11px] text-muted-foreground">
               {tipoNombre}{salaNombre ? ` · ${salaNombre}` : ''}

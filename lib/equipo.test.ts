@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { imparteClases, queImparten } from './equipo.ts';
+import { imparteClases, queImparten, paraAsignar } from './equipo.ts';
 
 // `instructores` es la tabla del STAFF completo. Recepción es una fila más y
 // salía como instructora asignable — incluso en el portal público de socias.
@@ -9,7 +9,7 @@ test('recepción no imparte clases', () => {
   assert.equal(imparteClases({ rol: 'RECEPCION' }), false);
 });
 
-test('instructora y propietaria sí (en un estudio pequeño la dueña da clases)', () => {
+test('instructor y propietario sí (en un estudio pequeño la dueña da clases)', () => {
   assert.equal(imparteClases({ rol: 'INSTRUCTOR' }), true);
   assert.equal(imparteClases({ rol: 'PROPIETARIO' }), true);
 });
@@ -37,4 +37,14 @@ test('no muta la lista original', () => {
   const equipo = [{ id: 'i1', rol: 'RECEPCION', activo: true }];
   queImparten(equipo);
   assert.equal(equipo.length, 1);
+});
+
+test('quien no da clases no se ofrece, pero no desaparece de lo que ya tiene asignado', () => {
+  const equipo = [
+    { id: 'i1', rol: 'INSTRUCTOR', activo: true },
+    { id: 'i2', rol: 'MANAGER', activo: true, daClases: false },
+  ];
+  assert.deepEqual(queImparten(equipo).map(i => i.id), ['i1']);
+  assert.deepEqual(paraAsignar(equipo).map(i => i.id), ['i1']);
+  assert.deepEqual(paraAsignar(equipo, 'i2').map(i => i.id), ['i2', 'i1']);
 });

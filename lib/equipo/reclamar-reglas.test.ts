@@ -13,14 +13,14 @@ const ENLACE = { rolFirmado: null, cuenta: { email: CORREO, emailConfirmado: tru
 // por la ficha y por quién invitó, nunca por el email a secas — el endpoint ni
 // siquiera busca por email.
 
-test('una ficha de propietaria no se reclama ni con enlace válido', () => {
+test('una ficha de propietario no se reclama ni con enlace válido', () => {
   assert.equal(
     motivoNoReclamable({ ...LIBRE, rol: 'PROPIETARIO' }, 'u1', 'PROPIETARIO', ENLACE),
     'ROL_NO_AUTORECLAMABLE',
   );
 });
 
-test('la propietaria puede activar cualquier otro rol', () => {
+test('el propietario puede activar cualquier otro rol', () => {
   for (const rol of ['INSTRUCTOR', 'RECEPCION', 'MANAGER'] as const) {
     assert.equal(motivoNoReclamable({ ...LIBRE, rol }, 'u1', 'PROPIETARIO', ENLACE), null, rol);
   }

@@ -1,15 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Ban, Bell, BellRing, CalendarCheck, CalendarClock, CalendarX, ClipboardCheck, Coins, ListOrdered, Pause, RotateCcw, Smartphone, Undo2, type LucideIcon } from 'lucide-react';
+import { Ban, Bell, CalendarCheck, CalendarClock, CalendarX, ClipboardCheck, Coins, ListOrdered, Pause, RotateCcw, Smartphone, Undo2, type LucideIcon } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
-import { setAvisarAlumnas } from '@/lib/api-client';
 import { hayPenalizacionConfigurada } from '@/lib/configuracion/penalizacion-activa';
 import { excepcionesPorRegla, queCambiaElTipo, reglasGuardadas, type ReglasReserva, type TarjetaReglasId, type TipoConReglas } from '@/lib/configuracion/reglas-reserva';
 import { MAX_RESUMEN_REGLA, resumenContrato, resumenRegla } from '@/lib/configuracion/resumenes';
 import { resumenClasesPorSemana } from '@/lib/configuracion/linea-de-tiempo-reserva';
 import { CajonAjuste, useCajonAbierto } from '@/components/configuracion/shell/cajon-ajuste';
-import { FilaAjuste, FilaExterna, FilaInterruptor, FilaOtraSeccion, GrupoFilas } from '@/components/configuracion/shell/fila-ajuste';
+import { FilaAjuste, FilaExterna, FilaOtraSeccion, GrupoFilas } from '@/components/configuracion/shell/fila-ajuste';
 import { hayAlgoQueContratar } from '@/lib/bono-logic';
 import { tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 import {
@@ -24,10 +23,6 @@ import {
 // (tab-estudio-reservas.tsx). Los ids de las filas son las anclas de siempre
 // (`#asistencia` desde el pase de lista, `#lista-de-espera` desde ⌘K): abren su
 // cajón.
-//
-// El aviso a las alumnas es un sí/no sin dinero: se guarda al tocarlo, por su
-// único escritor (`/api/sustituciones`, el mismo que usa Sustituciones), y
-// vuelve atrás si dice que no.
 //
 // Las filas, agrupadas por MOMENTO de la alumna (antes de reservar, si cambia de planes, el día de la clase, plaza
 // fija), cada una con los tipos de clase que la cambian y QUÉ cambian. Lo que
@@ -58,7 +53,7 @@ const ICONOS: Record<TarjetaReglasId, LucideIcon> = {
 };
 
 export function SeccionReservas({ showToast }: { showToast: (m: string) => void }) {
-  const { studio, dataLoaded, tiposClase, sesiones, planesTarifa, textosLegalesPropios, reflejarStudioGuardado } = useStudio();
+  const { studio, dataLoaded, tiposClase, sesiones, planesTarifa, textosLegalesPropios } = useStudio();
   const { cajon, abrir, cerrar } = useCajonAbierto(CAJONES);
   const confirmacion = useConfirmacionRiesgo();
 
@@ -110,14 +105,6 @@ export function SeccionReservas({ showToast }: { showToast: (m: string) => void 
     );
   }
 
-  async function cambiarAvisar(v: boolean): Promise<string | null> {
-    const r = await setAvisarAlumnas(v);
-    if ('error' in r) return r.error;
-    reflejarStudioGuardado({ avisarAlumnas: v });
-    showToast(v ? 'Tus clientes recibirán el aviso' : 'Aviso a los clientes desactivado');
-    return null;
-  }
-
   const props = (id: TarjetaReglasId): PropsCajonRegla => ({ showToast, onGuardado: guardado, excepciones: excepciones[id] });
 
   return (
@@ -130,7 +117,7 @@ export function SeccionReservas({ showToast }: { showToast: (m: string) => void 
           icono={CalendarClock}
           titulo="Clases por semana"
           valor={dataLoaded ? resumenClasesPorSemana(planesTarifa) : null}
-          descripcion="Cuántas clases a la semana puede hacer con cada plan. Se pone en cada plan, en Paquetes."
+          descripcion="Cuántas clases a la semana puede hacer con cada plan. Se pone en cada plan, en Membresías."
           href="/productos"
         />
       </GrupoFilas>
@@ -153,12 +140,6 @@ export function SeccionReservas({ showToast }: { showToast: (m: string) => void 
           ancla="avisos-del-movil"
         />
         {fila('si-se-cancela-una-clase')}
-        <FilaInterruptor
-          id="ajuste-avisar-alumnas"
-          icono={BellRing}
-          on={cargado ? (cargado.avisarAlumnas ?? null) : null}
-          onCambiar={cambiarAvisar}
-        />
       </GrupoFilas>
 
       <GrupoFilas titulo="Clases fijas">

@@ -27,7 +27,7 @@ const STUDIO_ROW = {
   id: STUDIO_ID, nombre: 'Pilates Centro', slug: 'pilates-centro',
   owner_auth_user_id: AUTH_UID, email: 'cloe@example.com', moneda: 'EUR', nif: 'B00000000',
   // Datos de acreedor: sin ellos el botón de remesa manda a Configuración.
-  sepa_acreedor_id: 'ES12ZZZ12345678', sepa_iban: 'ES7921000813610123456789', sepa_titular: 'Pilates Centro SL',
+  sepa_acreedor_id: 'ES12ZZZ12345678', sepa_iban: 'enc:v1:ensayo', sepa_iban_ultimos4: '6789', sepa_titular: 'Pilates Centro SL',
 };
 const SOCIO = {
   id: 'soc-1', studio_id: STUDIO_ID, nombre: 'Ana', apellidos: 'Gil',
@@ -85,7 +85,7 @@ async function montar(page: Page, ruta: string) {
   // El IBAN entero solo lo da el servidor, descifrado, al generar la remesa.
   await page.route('**/api/cobros/mandatos-sepa/remesa', route => {
     pedidosIban.push(route.request().url());
-    return json(route, { mandatos: [{ socioId: 'soc-1', iban: IBAN_SOCIA, refMandato: 'MND-001', fechaFirma: '2026-02-01' }] });
+    return json(route, { mandatos: [{ socioId: 'soc-1', iban: IBAN_SOCIA, refMandato: 'MND-001', fechaFirma: '2026-02-01' }], acreedorIban: 'ES7921000813610123456789' });
   });
   await page.route('**/rest/v1/recibos**', route => {
     const req = route.request();
@@ -126,7 +126,7 @@ test.describe('Mandato SEPA: se ve al entrar', () => {
     expect(select.split(',').map(c => c.trim())).not.toContain('iban');
   });
 
-  test('la remesa 19.14 de Cobros incluye el recibo de la socia domiciliada', async ({ page }) => {
+  test('la remesa 19.14 de Cobros incluye el recibo del cliente domiciliado', async ({ page }) => {
     const { lecturas, patchesRecibos, pedidosIban } = await montar(page, '/cobros');
     const boton = page.getByRole('button', { name: 'Preparar recibos para el banco' });
     await expect(boton).toBeVisible({ timeout: 30_000 });
@@ -141,7 +141,7 @@ test.describe('Mandato SEPA: se ve al entrar', () => {
     expect(patchesRecibos, 'la vista previa no marca nada').toHaveLength(0);
     await dialogo.getByRole('button', { name: 'Generar el fichero (1)' }).click();
 
-    await expect(page.getByText(/Fichero listo: 1 recibo/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Fichero descargado: 1 recibo/)).toBeVisible({ timeout: 15_000 });
     // El IBAN se pidió al servidor al generar, no estaba en el panel.
     expect(pedidosIban.length).toBeGreaterThan(0);
     await expect(page.getByText(/Ningún recibo pendiente tiene mandato SEPA/)).toHaveCount(0);

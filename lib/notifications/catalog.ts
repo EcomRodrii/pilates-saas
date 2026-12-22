@@ -125,6 +125,11 @@ export const REGLAS: Record<string, ReglaEvento> = {
   // envío — la prioridad se queda en ALTA, no CRITICA, porque no es un fallo
   // del sistema.
   [EVENTOS.RESERVA_OFERTA_LISTA_ESPERA]: { category: 'reservas', priority: 'ALTA', canales: ['PUSH', 'EMAIL'], audiencia: 'socia-del-evento' },
+  // Plaza de una MENSUALIDAD ofrecida desde la lista de espera. Mismos canales que RESERVA_OFERTA_LISTA_ESPERA: la socia
+  // tiene un plazo para actuar. EMAIL es el canal transaccional de siempre (Resend, con la marca del estudio) y respeta la
+  // preferencia de la destinataria; sin RESEND configurado queda SKIPPED, no falla. Lo que sí es garantizado es la fila
+  // in-app: el envío externo es best-effort y deja su estado en `notification_delivery`.
+  [EVENTOS.CUOTA_ESPERA_PLAZA]: { category: 'reservas', priority: 'ALTA', canales: ['PUSH', 'EMAIL'], audiencia: 'socia-del-evento' },
   // Solo EMAIL a propósito (§5.2 del diseño): un push sería más intrusivo de
   // lo que merece un recordatorio informativo, y el canal in-app no llega a
   // quien todavía no ha vuelto a abrir la app. BAJA prioridad — informativo,
@@ -328,6 +333,10 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.DENUNCIA_NUEVA]: { category: 'mensajeria', priority: 'ALTA', canales: ['PUSH'], audiencia: 'mostrador' },
   [EVENTOS.DENUNCIA_RESUELTA]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'participantes-conversacion' },
   [EVENTOS.CONTENIDO_RETIRADO]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'participantes-conversacion' },
+  // Amigas: solo PUSH y avisos de la app, nunca correo.
+  [EVENTOS.AMIGA_SOLICITUD]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
+  [EVENTOS.AMIGA_AVISA_CLASE]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
+  [EVENTOS.AMIGA_RESPONDE]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
   // Digest de baja frecuencia (cron cada 3h, dedup por día): el ÚNICO canal
   // EMAIL de toda la mensajería, para no saturar Resend con un correo por
   // mensaje. BAJA prioridad — es un recordatorio, no algo urgente.
@@ -491,6 +500,7 @@ function plantillasModeracion(): Record<string, Plantilla> {
   const enApp = (d: Datos, rol: 'SOCIA' | 'INSTRUCTOR'): string | null => {
     if (!d.slug) return null;
     if (d.ambito === 'TABLON') return `/portal/${s(d.slug)}/comunidad`;
+    if (d.ambito === 'AMIGAS') return `/portal/${s(d.slug)}/amigas`;
     if (!d.conversacionId) return rol === 'SOCIA' ? `/portal/${s(d.slug)}/mensajes` : `/portal/${s(d.slug)}/equipo/mensajes`;
     return rol === 'SOCIA'
       ? `/portal/${s(d.slug)}/mensajes/${s(d.conversacionId)}`
@@ -565,7 +575,7 @@ function plantillasMensajeDigest(): Record<string, Plantilla> {
 function plantillaPostComunidadNuevo(): Record<string, Plantilla> {
   return {
     [`${EVENTOS.POST_COMUNIDAD_NUEVO}#SOCIA`]: {
-      title: 'Nuevo en el tablón',
+      title: 'Novedades de tu comunidad',
       body: '{autor} ha publicado algo nuevo{previsualizacion}.',
       deepLink: (d: Datos) => `/portal/${s(d.slug)}/comunidad`,
     },
@@ -617,7 +627,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   [`${EVENTOS.RESERVA_CONFIRMADA}#SOCIA`]: {
     title: 'Reserva confirmada',
-    body: 'Tu plaza en {clase} del {cuando} está confirmada. ¡Te esperamos!',
+    body: 'Tu plaza en {clase} del {cuando} está confirmada. Un momento para ti.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   [`${EVENTOS.RESERVA_LISTA_ESPERA}#SOCIA`]: {
@@ -633,6 +643,11 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // Fase 2b: a diferencia de RESERVA_PLAZA_LIBERADA (ya confirmada), esta se
   // dispara cuando el estudio exige plazo de aceptación — la socia tiene que
   // ACTUAR antes de {hora} o pierde el sitio.
+  [`${EVENTOS.CUOTA_ESPERA_PLAZA}#SOCIA`]: {
+    title: 'Se ha liberado una plaza en {cuota}',
+    body: 'Puedes hacerla tuya hasta las {hora} del {dia}. Si no la coges, pasa a la siguiente persona.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/comprar`,
+  },
   [`${EVENTOS.RESERVA_OFERTA_LISTA_ESPERA}#SOCIA`]: {
     title: 'Se ha liberado una plaza',
     body: 'Tienes hasta las {hora} para aceptar tu plaza en {clase} ({cuando}).',
@@ -695,6 +710,21 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     title: 'Tu clase fija termina pronto',
     body: '«{nombre}» termina el {hasta}. {cierre}',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/mis-reservas?tab=fijas`,
+  },
+  [`${EVENTOS.AMIGA_SOLICITUD}#SOCIA`]: {
+    title: '{quien} quiere conectar contigo',
+    body: 'Si aceptas, podréis compartir vuestras clases según vuestros ajustes de privacidad.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/amigas`,
+  },
+  [`${EVENTOS.AMIGA_RESPONDE}#SOCIA`]: {
+    title: '{quien} {respuesta}',
+    body: '{clase}, {cuando}.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
+  },
+  [`${EVENTOS.AMIGA_AVISA_CLASE}#SOCIA`]: {
+    title: '{quien} te propone una clase',
+    body: '{clase}, {cuando}. ¿Te apuntas?',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   // Reserva pendiente de aprobar → mostrador (propietaria/manager/recepción)
   [`${EVENTOS.RESERVA_PENDIENTE_APROBACION}#PROPIETARIO`]: {
@@ -873,7 +903,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // una única plantilla basta.
   [`${EVENTOS.PAGO_PENALIZACION_BLOQUEADA}#PROPIETARIO`]: {
     title: 'Penalización sin cobrar',
-    body: 'Una penalización de {importe} € no se ha podido cobrar porque la socia no ha aceptado el contrato con la cláusula actualizada.',
+    body: 'Una penalización de {importe} € no se ha podido cobrar porque el cliente no ha aceptado el contrato con la cláusula actualizada.',
     // A su ficha: es a ella a quien hay que contactar para que acepte el
     // contrato. Sin enlace, el clic solo marcaba el aviso como leído — y este es
     // un aviso de dinero. `emitirPenalizacionBloqueada` ya manda `socioId`.
@@ -939,17 +969,17 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     // escrita en `{antelacion}`. Sin día relativo («mañana»): en los bordes de
     // medianoche la clase es HOY, y así la frase es verdad siempre.
     title: 'Tu clase es en {antelacion}',
-    body: 'Recuerda: {clase} a las {hora}. ¡Te esperamos!',
+    body: 'Tu momento de movimiento: {clase} a las {hora}. Te esperamos.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   [`${EVENTOS.RECORDATORIO_1H}#SOCIA`]: {
     title: 'Tu clase es en {antelacion}',
-    body: '{clase} a las {hora}. ¡Nos vemos en un rato!',
+    body: 'Un rato para ti: {clase} a las {hora}. Nos vemos en clase.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   [`${EVENTOS.VALORAR_CLASE}#SOCIA`]: {
     title: '¿Qué tal la clase?',
-    body: 'Cuéntanos cómo fue {clase} con {instructora}. Un minuto, y ayudas al estudio.',
+    body: '¿Cómo te has sentido en {clase} con {instructora}? Comparte tu experiencia con el estudio.',
     // Al detalle de SU reserva: ahí vive la tarjeta de valorar (solo tras asistir).
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/mis-reservas/${s(d.reservaId)}`,
   },
@@ -979,7 +1009,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // reservando, y mandarla a mirar el pasado no la acerca a usarla.
   [`${EVENTOS.RECUPERACION_OTORGADA}#SOCIA`]: {
     title: 'Tienes {clases} para recuperar',
-    body: 'Cancelaste a tiempo y la semana se cerró sin que pudieras volver. Reserva cuando te venga bien, antes del {fecha}.',
+    body: 'Perdiste una clase y la semana se cerró sin que pudieras recuperarla. Reserva cuando te venga bien, antes del {fecha}.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar`,
   },
   [`${EVENTOS.CLASE_CASI_LLENA}#PROPIETARIO`]: {
@@ -993,7 +1023,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     deepLink: (d: Datos) => `/clientas/${s(d.socioId)}`,
   },
   [`${EVENTOS.CLASE_CREADA_POR_INSTRUCTOR}#PROPIETARIO`]: {
-    title: 'Clase nueva creada por una instructora',
+    title: 'Clase nueva creada por un instructor',
     body: '{instructora} ha creado {clase} el {cuando}.',
     deepLink: (d: Datos) => `/calendario?sesion=${s(d.sesionId)}`,
   },
@@ -1024,7 +1054,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   // ── Equipo ──
   [`${EVENTOS.INSTRUCTORA_BAJA}#PROPIETARIO`]: {
-    title: 'Una instructora no puede dar su clase',
+    title: 'Un instructor no puede dar su clase',
     // Sin el motivo ni el tipo de ausencia: pueden ser salud de una empleada y
     // un push viaja por servicios de terceros y se queda en `notification`.
     // El detalle está en el panel, para quien puede verlo.
@@ -1134,7 +1164,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   [`${EVENTOS.DECISION_MENSAJE_DIA}#PROPIETARIO`]: {
     title: '{titulo}',
     body: '{motivo}',
-    deepLink: () => `/centro-de-control`,
+    deepLink: () => `/rendimiento`,
   },
   // ── Tentare Network (Fase 7) ──
   [`${EVENTOS.RED_VERIFICACION_SOLICITADA}#PROPIETARIO`]: {
@@ -1228,7 +1258,7 @@ export const CATEGORIA_ETIQUETA: Record<NotificationCategory, string> = {
   pagos: 'Pagos y bonos',
   marketing: 'Novedades y promociones',
   sistema: 'Sistema',
-  decisiones: 'Centro de Control',
+  decisiones: 'Rendimiento',
   red: 'Tentare Network',
   mensajeria: 'Mensajes',
 };

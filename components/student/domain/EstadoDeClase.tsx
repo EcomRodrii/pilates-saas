@@ -31,5 +31,5 @@ export function EstadoDeClase({ clase, estado, temporal, compacta = false }: {
   if (temporal === 'se-abre' && clase.seAbreEl) {
     return <p data-se-abre="" className="t-meta" style={{ margin: 0, fontWeight: 700, color: 'var(--muted-foreground)', whiteSpace: 'nowrap' }}>{etiquetaSeAbre(clase.seAbreEl)}</p>;
   }
-  return <AvailabilityBadge estado={estado} plazas={clase.plazasLibres} />;
+  return <AvailabilityBadge estado={estado} plazas={clase.plazasLibres} total={clase.capacidad} />;
 }

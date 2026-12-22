@@ -17,6 +17,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accesoProducto, tieneFeature, type Entitlements, COLUMNAS_PLAN, planDeFila, pagaAddonsAparte, addonDeFeature, ADDONS, type EstudioConPlan } from './entitlements.ts';
 import { estadoTrial } from './trial.ts';
+import { ESTADO_GRATIS_CERRADO } from './plan-gratis.ts';
 
 /** Motivo de denegación (sin acoplar a HTTP: el status es orientativo del código). */
 export type Denegacion = {
@@ -81,6 +82,23 @@ export async function evaluarSuspension(admin: SupabaseClient | null, studioId: 
 
 /** Denegación si la suscripción del estudio no está activa. `null` = puede seguir. */
 export async function evaluarSuscripcion(admin: SupabaseClient | null, studioId: string): Promise<Denegacion | null> {
+  return evaluar(admin, studioId, false);
+}
+
+/**
+ * Lo mismo para las puertas por las que paga la CLIENTA (app, página de reservas,
+ * widget, tarjeta regalo), con una excepción: un estudio en 'gratis_cerrado' —pasó
+ * el límite del plan gratis y se le acabó el margen— tiene cerrado el PANEL, no la
+ * app de sus clientas. «Reservan y pagan como siempre» es lo que se le promete
+ * (components/billing/plan-gratis.tsx, decisión del fundador del 22-dic-2026).
+ * Todo lo demás sigue denegando: suspendido, cancelado, sin pagar o prueba agotada.
+ * Las rutas del equipo (caja, datáfono, reembolsos…) usan `evaluarSuscripcion`.
+ */
+export async function evaluarCobroAClienta(admin: SupabaseClient | null, studioId: string): Promise<Denegacion | null> {
+  return evaluar(admin, studioId, true);
+}
+
+async function evaluar(admin: SupabaseClient | null, studioId: string, pagaLaClienta: boolean): Promise<Denegacion | null> {
   // La suspensión manda sobre cualquier consideración de billing y se comprueba
   // primero: un estudio suspendido no opera aunque tenga la suscripción al día.
   const suspendido = await evaluarSuspension(admin, studioId);
@@ -89,6 +107,7 @@ export async function evaluarSuscripcion(admin: SupabaseClient | null, studioId:
   if (!billingEnforced()) return null;
   const billing = await cargarBilling(admin, studioId);
   if (!billing) return null;
+  if (pagaLaClienta && billing.subscriptionStatus === ESTADO_GRATIS_CERRADO) return null;
   // I-8 (auditoría 15-sep): `accesoProducto` por sí solo da por bueno un
   // 'trialing' cuya prueba local ya venció (el pg_cron que lo pasa a
   // 'trial_expirado' corre cada 15 min, no al instante) — mismo criterio que

@@ -146,7 +146,7 @@ test('el enlace de baja solo aparece si el correo es comercial', () => {
   assert.match(comercial, /Darte de baja de estos avisos/);
 });
 
-test('con cuerpo libre manda la propietaria, pero la marca sigue siendo del sistema', () => {
+test('con cuerpo libre manda el propietario, pero la marca sigue siendo del sistema', () => {
   const html = correoEstudioLibre({
     ...BASICO,
     titular: '',

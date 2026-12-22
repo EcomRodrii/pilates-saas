@@ -60,12 +60,12 @@ export function avisoEquipoIncompleto(d: DiagnosticoEquipo): string | null {
   // Caso extremo: NADIE tiene disponibilidad. El módulo no puede funcionar en
   // absoluto y hay que decirlo sin rodeos.
   if (n === d.total) {
-    return `Todavía no puedo proponerte a nadie: ninguna de tus ${d.total} instructoras tiene su disponibilidad cargada. Mándales el enlace y en un minuto lo marcan desde el móvil.`;
+    return `Todavía no puedo proponerte a nadie: ninguna de tus ${d.total} instructores tiene su disponibilidad cargada. Mándales el enlace y en un minuto lo marcan desde el móvil.`;
   }
 
   return n === 1
     ? `${nombres} no tiene su disponibilidad cargada, así que no puedo proponerla como sustituta.`
-    : `${n} de tus ${d.total} instructoras no tienen su disponibilidad cargada (${nombres}), así que no puedo proponerlas como sustitutas.`;
+    : `${n} de tus ${d.total} instructores no tienen su disponibilidad cargada (${nombres}), así que no puedo proponerlas como sustitutas.`;
 }
 
 /**
@@ -77,8 +77,8 @@ export function avisoEquipoIncompleto(d: DiagnosticoEquipo): string | null {
 export function motivoSinCandidatas(sinDispExcluyendoOriginal: number): string {
   if (sinDispExcluyendoOriginal > 0) {
     return sinDispExcluyendoOriginal === 1
-      ? 'Ninguna candidata para esta franja. Además hay 1 instructora sin disponibilidad cargada: no he podido ni considerarla.'
-      : `Ninguna candidata para esta franja. Además hay ${sinDispExcluyendoOriginal} instructoras sin disponibilidad cargada: no he podido ni considerarlas.`;
+      ? 'Ninguna candidata para esta franja. Además hay 1 instructor sin disponibilidad cargada: no he podido ni considerarla.'
+      : `Ninguna candidata para esta franja. Además hay ${sinDispExcluyendoOriginal} instructores sin disponibilidad cargada: no he podido ni considerarlas.`;
   }
   return 'Ninguna candidata disponible para esta franja. Cancela la clase (avisamos a los clientes) o resuélvelo por tu cuenta.';
 }

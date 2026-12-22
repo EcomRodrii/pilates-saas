@@ -11,6 +11,7 @@ import { useAuthStudent } from '@/lib/student/auth';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useOnline } from '@/lib/student/useOnline';
 import { guardarFirma, leerFirma } from '@/lib/student/consentimiento';
+import { useExigeMayorDeEdad } from '@/lib/student/usar-exige-mayor-edad';
 import { catalogo } from '@/lib/student/catalogo';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 import { useSesionStudent } from '@/lib/student/sesion';
@@ -83,7 +84,7 @@ export default function RegistroPage() {
     return (
       <PuertaDeEntrada
         titulo={`Únete a ${estudio.nombre}`}
-        subtitulo="Te mandamos un código a tu correo. Después solo te pedimos tu nombre."
+        subtitulo="Tu primer paso: un código en tu correo. Después, tu nombre para que el estudio te reconozca."
         destino={href()}
       />
     );
@@ -109,11 +110,15 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
   const href = usePortalHref();
 
   // `marketing` empieza en false y así debe quedarse: el RGPD no admite la casilla premarcada.
-  const [f, setF] = useState({ nombre: '', telefono: '', acepto: false, marketing: false });
+  const [f, setF] = useState({ nombre: '', telefono: '', acepto: false, marketing: false, mayorDeEdad: false });
+  // Solo si el estudio no admite menores: declaración de edad (no verifica nada y no se guarda).
+  const exigeMayorDeEdad = useExigeMayorDeEdad(estudio.id);
   const [err, setErr] = useState<Record<string, string>>({});
   const [global, setGlobal] = useState('');
   const [cargando, setCargando] = useState(false);
   const [verLegal, setVerLegal] = useState(false);
+  /** Su cuenta ya trae el nombre: no se le vuelve a pedir nada, solo aceptar. */
+  const [deLaCuenta, setDeLaCuenta] = useState(false);
 
   // Si la cuenta ya tiene nombre (Apple lo guarda al entrar, ver BotonApple), no
   // se vuelve a pedir: la revisión de Apple lo rechaza. Solo rellena un campo vacío.
@@ -122,7 +127,9 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     let vigente = true;
     void supabasePortal.auth.getUser().then(({ data }) => {
       const guardado = nombreGuardado(data.user?.user_metadata?.nombre);
-      if (vigente && guardado) setF((prev) => (prev.nombre ? prev : { ...prev, nombre: guardado }));
+      const movil = nombreGuardado(data.user?.user_metadata?.telefono);
+      if (vigente && guardado) setDeLaCuenta(true);
+      if (vigente && (guardado || movil)) setF((prev) => ({ ...prev, nombre: prev.nombre || (guardado ?? ''), telefono: prev.telefono || (movil ?? '') }));
     });
     return () => { vigente = false; };
   }, [autenticado]);
@@ -154,6 +161,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     const e: Record<string, string> = {};
     if (!f.nombre.trim()) e.nombre = 'Escribe tu nombre';
     if (!f.acepto) e.acepto = 'Necesitamos tu consentimiento';
+    if (exigeMayorDeEdad && !f.mayorDeEdad) e.mayorDeEdad = 'Este estudio es solo para mayores de 18 años';
     setErr(e); setGlobal('');
     if (Object.keys(e).length) return;
     if (!textoLegal) { setGlobal('Estamos cargando las condiciones. Inténtalo en un segundo.'); return; }
@@ -165,6 +173,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
       versionTexto: textoLegal,
       telefono: f.telefono.trim() || undefined,
       marketing: f.marketing || undefined,
+      mayorDeEdad: exigeMayorDeEdad && f.mayorDeEdad ? true : undefined,
     });
 
     // `guardarFirma` se traga sus fallos (modo privado, almacenamiento lleno):
@@ -215,7 +224,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
           {/* Con sesión ya resuelta NO se dice «si aún no lo estás»: aquí solo se
               llega después de comprobar que no hay ficha en este estudio. */}
           {autenticado
-            ? `Es tu primera vez en ${estudio.nombre}: solo nos falta tu nombre.`
+            ? deLaCuenta ? `Es tu primera vez en ${estudio.nombre}: solo falta que aceptes sus condiciones.` : `Es tu primera vez en ${estudio.nombre}: solo nos falta tu nombre.`
             : `Tu nombre y tu consentimiento, para darte de alta en ${estudio.nombre} si aún no lo estás.`}
         </p>
       </div>
@@ -226,10 +235,12 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
         </p>
       )}
 
+      {!deLaCuenta && <>
       <Input label="Nombre" autoComplete="name" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} error={err.nombre} />
       {/* Opcional: ningún estudio puede hoy exigir el teléfono en el alta. Si lo
           necesita, lo pide en sus preguntas, que se contestan al entrar. */}
       <Input label="Teléfono" type="tel" autoComplete="tel" inputMode="tel" value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} hint="Para avisarte si se libera una plaza. Opcional." />
+      </>}
 
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
         <button
@@ -254,6 +265,25 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
         </span>
       </label>
       {err.acepto && <p role="alert" className="field-error" style={{ marginTop: -6 }}>{err.acepto}</p>}
+
+      {exigeMayorDeEdad && (
+        <>
+          <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <button
+              type="button" role="checkbox" aria-checked={f.mayorDeEdad}
+              aria-label="Confirmo que tengo 18 años o más"
+              onClick={() => setF({ ...f, mayorDeEdad: !f.mayorDeEdad })}
+              style={casilla(f.mayorDeEdad)}
+            >
+              {f.mayorDeEdad && <Icono nombre="hecho" tamano={16} grosor={2} />}
+            </button>
+            <span style={{ fontSize: 'var(--t-small)', color: 'var(--muted-foreground)', lineHeight: 1.5 }}>
+              Tengo 18 años o más. {estudio.nombre} no admite menores; es una declaración tuya, no te pedimos ningún documento.
+            </span>
+          </label>
+          {err.mayorDeEdad && <p role="alert" className="field-error" style={{ marginTop: -6 }}>{err.mayorDeEdad}</p>}
+        </>
+      )}
 
       {/* Consentimiento de marketing: APARTE del contrato, desmarcado y opcional.
           No marcarlo no cambia nada del alta (RGPD art. 7.4). */}

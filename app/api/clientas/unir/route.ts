@@ -3,7 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
-import { sugerirUniones } from '@/lib/clientas/sugerir-union';
+import { conPosibleFicha, sugerirUniones } from '@/lib/clientas/sugerir-union';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Clientes que han entrado en la app con una ficha NUEVA y vacía porque el estudio importó la suya sin correo.
@@ -49,14 +49,14 @@ export async function GET(req: NextRequest) {
     const conPlan = new Set([...(subs ?? []), ...(plazas ?? [])].map((r) => r.socio_id as string));
     const hace30 = Date.now() - 30 * 24 * 3600 * 1000;
 
-    const nuevas = filas.filter((s) =>
+    const candidatas = filas.filter((s) => !s.auth_user_id && !String(s.email ?? '').trim());
+    const ficha = (s: (typeof filas)[number]) => ({ id: s.id as string, nombre: s.nombre as string, apellidos: s.apellidos as string | null });
+    const entradas = filas.filter((s) =>
       s.auth_user_id && !conPlan.has(s.id as string) && s.aceptacion_origen === 'PORTAL'
       && Date.parse(String(s.fecha_alta)) > hace30);
-    const candidatas = filas.filter((s) => !s.auth_user_id && !String(s.email ?? '').trim());
-    const sugerencias = sugerirUniones(
-      nuevas.map((s) => ({ id: s.id as string, nombre: s.nombre as string, apellidos: s.apellidos as string | null })),
-      candidatas.map((s) => ({ id: s.id as string, nombre: s.nombre as string, apellidos: s.apellidos as string | null })),
-    );
+    const posibles = new Set(conPosibleFicha(entradas.map(ficha), candidatas.map(ficha)).map((f) => f.id));
+    const nuevas = entradas.filter((s) => posibles.has(s.id as string));
+    const sugerencias = sugerirUniones(nuevas.map(ficha), candidatas.map(ficha));
     return NextResponse.json({
       nuevas: nuevas.map((s) => {
         const sug = sugerencias.find((x) => x.nuevaId === s.id);

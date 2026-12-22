@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { AyudaCaptura } from '@/components/ayuda/AyudaCaptura';
 import { AyudaAntesDeEmpezar, AyudaResultado } from '@/components/ayuda/AyudaPasos';
 
+// 20-dic-2026: sin captura. La del 28-ago enseñaba el formulario y el menú de
+// entonces; los campos se comprobaron contra `formulario-editar-clase.tsx`.
 export default function Contenido() {
   return (
     <>
@@ -11,24 +12,23 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Editar una clase</h2>
       <p>
-        Al tocar una clase en el Calendario se abre su ficha, y en su &ldquo;⋯&rdquo;, &ldquo;Editar esta clase&rdquo; abre este formulario:
-        tipo de clase, sala, instructora, fecha, horario y aforo máximo.
+        Al tocar una clase en el Calendario se abre su ficha, y en su &ldquo;⋯&rdquo;, &ldquo;Editar esta clase&rdquo; abre
+        &ldquo;Editar clase&rdquo;, con las mismas secciones que al crearla: &ldquo;Qué clase&rdquo; (el tipo),
+        &ldquo;Cuándo&rdquo; (fecha, hora de inicio y de fin), &ldquo;Dónde y con quién&rdquo; (sala, instructor y
+        plazas) y las notas. Si la sala o el instructor ya están ocupados a esa hora, no te deja guardar hasta que
+        cambias la hora, la sala o el instructor.
       </p>
-      <AyudaCaptura
-        src="/help/reservas/editar-clase-form.png"
-        alt="Formulario de edición de una clase existente, con los mismos campos que al crearla"
-        caption="Editar clase — los mismos campos que al crearla."
-      />
       <p>
         Si la clase forma parte de una serie recurrente, al guardar eliges &ldquo;Guardar solo esta clase&rdquo; o
         &ldquo;Guardar esta y las siguientes&rdquo;. Para cancelar pasa lo mismo, también en el &ldquo;⋯&rdquo; de la
         clase: &ldquo;Cancelar esta clase&rdquo; quita solo esa, y &ldquo;Cancelar esta y las siguientes&rdquo;, esa y
-        las que vienen detrás. Una clase que ya ha empezado no se cancela ni se borra: su asistencia es la historia
+        las que vienen detrás. Si antes de esa clase quedan otras por dar, tienes además &ldquo;Guardar toda la
+        serie&rdquo; y &ldquo;Cancelar toda la serie&rdquo;. Una clase que ya ha empezado no se cancela ni se borra: su asistencia es la historia
         de tus clientes.
       </p>
       <p>
         &ldquo;Guardar esta y las siguientes&rdquo; no guarda al pulsarlo: antes te enseña qué va a pasar. Cuántas
-        clases cambian y desde qué fecha, qué cambia (hora, sala, instructora&hellip;), cuántas reservas confirmadas
+        clases cambian y desde qué fecha, qué cambia (hora, sala, instructor&hellip;), cuántas reservas confirmadas
         se ven afectadas y a cuántos clientes se avisará (una vez a cada una, aunque cambien varias de sus clases),
         qué clientes tienen clase fija en esas clases, quién está en lista de espera y qué reservas se hicieron
         con una recuperación. Solo se guarda —y se avisa— cuando confirmas. Si cambias únicamente el aforo o las

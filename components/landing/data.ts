@@ -1,4 +1,4 @@
-import { COMPLEMENTOS_CORTO, COMPLEMENTOS_DE_PAGO, CTA_ALTA, GRATIS_RESERVAS_MES, PRECIO_FOUNDING_PAGO, SI_PASAS_CON_COMPLEMENTOS, TODO_MENOS_SEDES, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
+import { CONDICIONES_FOUNDING_PUBLICAS, COMPLEMENTOS_CORTO, CTA_ALTA, SI_PASAS_CON_COMPLEMENTOS, TODO_MENOS_SEDES, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
 import { PLAN_ENTITLEMENTS } from '@/lib/billing/entitlements';
 import { MENU_PUBLICO } from '@/lib/seo/navegacion-publica';
 
@@ -29,7 +29,7 @@ export const INTEGRACIONES = [
 // Founding Studio es GRATIS desde el 15-oct-2026 (lib/landing/founding-gratis.ts):
 // todo menos varias sedes, con dos límites; si pasa de cualquiera, el mismo plan a
 // 29 €, sin tope. Por eso Estudio ya no se vende por las sustituciones autónomas,
-// el Centro de Control ni las alumnas ilimitadas: lo tiene Founding Studio. Lo que
+// Rendimiento ni las alumnas ilimitadas: lo tiene Founding Studio. Lo que
 // lo distinguirá es la app propia del estudio (decisión del fundador), que todavía
 // no existe: hasta entonces, solo lo que es verdad hoy (las consultas al asistente).
 export const PLANS = [
@@ -88,30 +88,30 @@ export const PLANS = [
 export const FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: '¿Qué programa necesito para gestionar un centro de Pilates o yoga?',
-    a: 'Uno que lleve en un solo sitio las reservas por clase o por reformer con su lista de espera, los bonos y las cuotas, los cobros y el calendario. Tentare es un software hecho para estudios y centros de Pilates que reúne todo eso en un panel, con una app con tu marca para las alumnas. Interfaz y soporte en español.',
+    a: 'Uno que lleve en un solo sitio las reservas por clase o por reformer con su lista de espera, los bonos y las cuotas, los cobros y el calendario. Tentare es un software hecho para estudios y centros de Pilates que reúne todo eso en un panel, con una app con tu marca para los clientes. Interfaz y soporte en español.',
   },
   {
-    q: '¿Puedo traer mis alumnas desde Excel u otro programa?',
-    a: 'Sí. El importador lee los archivos CSV o Excel que exportas de cualquier programa: alumnas, bonos, reservas y clases. Te enseña un acta con los números para comprobar que todo cuadra y, si algo no te convence, lo deshaces con un botón. Las tarjetas guardadas no se pueden pasar de una plataforma a otra.',
+    q: '¿Puedo traer mis clientes desde Excel u otro programa?',
+    a: 'Sí. El importador lee los archivos CSV o Excel que exportas de cualquier programa: clientes, bonos, reservas y clases. Te enseña un acta con los números para comprobar que todo cuadra y, si algo no te convence, lo deshaces con un botón. Las tarjetas guardadas no se pueden pasar de una plataforma a otra.',
   },
   {
     q: '¿Cuánto cuesta Tentare?',
-    a: `Founding Studio es gratis hasta ${GRATIS_RESERVAS_MES} reservas al mes, con todas las funcionalidades menos varias sedes; si pasas de ahí, cuesta ${PRECIO_FOUNDING_PAGO} € al mes con IVA, sin tope, y con ese plan ${COMPLEMENTOS_DE_PAGO} se contratan aparte. El plan ${PLANS[1].name} cuesta ${PLANS[1].price.replace('€', ' €')}, y ${PLANS[2].name}, para varias sedes, ${PLANS[2].price.replace('€', ' €')}. Pagas mes a mes y Tentare no se queda comisión de lo que cobras a tus alumnas.`,
+    a: `${CONDICIONES_FOUNDING_PUBLICAS} El plan ${PLANS[1].name} cuesta ${PLANS[1].price.replace('€', ' €')}, y ${PLANS[2].name}, para varias sedes, ${PLANS[2].price.replace('€', ' €')}. Pagas mes a mes y Tentare no se queda comisión de lo que cobras a tus clientes.`,
   },
   {
     q: '¿Hay permanencia?',
-    a: 'Ninguna. Pagas mes a mes y te vas cuando quieras. Tus datos son tuyos: exportas alumnas, reservas, suscripciones, recibos y pagos cuando lo necesites.',
+    a: 'Ninguna. Pagas mes a mes y te vas cuando quieras. Tus datos son tuyos: exportas clientes, reservas, suscripciones, recibos y pagos cuando lo necesites.',
   },
   {
     q: '¿Sirve también para estudios de yoga?',
     a: 'Sí. Las clases, las salas, las reservas con lista de espera, los bonos, las cuotas y los cobros funcionan igual para yoga, para Pilates o para un centro que combine las dos disciplinas: tú das nombre a cada tipo de clase. Lo que es propio del Pilates reformer, como el mapa para elegir máquina, es opcional y no hace falta en una sala de yoga.',
   },
   {
-    q: '¿Mis alumnas tienen una app?',
+    q: '¿Mis clientes tienen una app?',
     a: 'Sí: una app con el nombre, el logo y los colores de tu estudio. Se añade a la pantalla de inicio del móvil, y desde ella reservan, cancelan, ven su bono y pagan sus recibos; reciben los avisos en el móvil y por email. Si prefieren no instalar nada, también pueden reservar desde tu página de reservas.',
   },
   {
-    q: '¿Cómo cobro a mis alumnas?',
+    q: '¿Cómo cobro a mis clientes?',
     a: 'Con tarjeta a través de tu cuenta de Stripe, y Bizum para pagos sueltos. Con la tarjeta guardada, las cuotas se cobran solas y, si un cobro falla, se reintenta automáticamente. Si cobras por domiciliación, Tentare te prepara la remesa SEPA para que la presentes en tu banco. También puedes apuntar pagos en efectivo o por transferencia; cada cobro genera su recibo y, salvo el efectivo, su factura.',
   },
   {
@@ -119,11 +119,11 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
     a: 'Sí, con el plan Cadena: varias sedes con un solo acceso y un selector de sede, y los datos de cada una separados. Todavía no hay una vista que sume todas las sedes a la vez.',
   },
   {
-    q: '¿Están seguros los datos de mi estudio y mis alumnas?',
-    a: 'Cada estudio accede solo a sus datos, con la separación hecha en la propia base de datos, y la ficha de salud de cada alumna tiene permisos aparte. La base de datos está en la Unión Europea; algunos proveedores tratan datos fuera de ella y están listados en la política de privacidad. Tentare está diseñado con el RGPD en mente.',
+    q: '¿Están seguros los datos de mi estudio y mis clientes?',
+    a: 'Cada estudio accede solo a sus datos, con la separación hecha en la propia base de datos, y la ficha de salud de cada cliente tiene permisos aparte. La base de datos está en la Unión Europea; algunos proveedores tratan datos fuera de ella y están listados en la política de privacidad. Tentare está diseñado con el RGPD en mente.',
   },
   {
     q: '¿Qué es «Pregúntale a Tentare»?',
-    a: 'Es el asistente de Tentare: le preguntas por tu estudio —quién lleva semanas sin venir, qué clases tienen huecos— y responde con tus datos. También prepara clases, salas, eventos y citas, pero no crea nada hasta que tú lo confirmas; no cobra, no borra, no edita y no escribe a tus alumnas. Lo usan la propietaria y la gerencia, y viene en todos los planes con un límite de consultas al mes.',
+    a: 'Es el asistente de Tentare: le preguntas por tu estudio —quién lleva semanas sin venir, qué clases tienen huecos— y responde con tus datos. También prepara clases, salas, eventos y citas, pero no crea nada hasta que tú lo confirmas; no cobra, no borra, no edita y no escribe a tus clientes. Lo usan el propietario y la gerencia, y viene en todos los planes con un límite de consultas al mes.',
   },
 ];

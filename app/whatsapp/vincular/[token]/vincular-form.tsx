@@ -1,0 +1,58 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { portalAuthHeader } from '@/lib/student/api-publica';
+
+type Estado = 'comprobando' | 'sin-sesion' | 'listo' | 'enviando' | 'hecho' | 'error';
+
+export function VincularForm({ token, estudio, rutaApp }: { token: string; estudio: string; rutaApp: string | null }) {
+  const [estado, setEstado] = useState<Estado>('comprobando');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    void portalAuthHeader().then((h) => { if (vivo) setEstado(h.Authorization ? 'listo' : 'sin-sesion'); });
+    return () => { vivo = false; };
+  }, []);
+
+  async function vincular() {
+    setEstado('enviando');
+    setError(null);
+    try {
+      const res = await fetch('/api/public/whatsapp/vincular', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) }, body: JSON.stringify({ token }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (res.ok) { setEstado('hecho'); return; }
+      setError(data.error ?? 'No hemos podido vincular tu WhatsApp.');
+    } catch {
+      setError('Revisa tu conexión e inténtalo de nuevo.');
+    }
+    setEstado('error');
+  }
+
+  return (
+    <main className="min-h-dvh flex items-center justify-center bg-slate-50 p-6">
+      <div className="max-w-sm w-full rounded-2xl bg-white p-8 text-center shadow-sm">
+        <h1 className="text-lg font-semibold text-slate-900">{estado === 'hecho' ? 'Listo' : `Confirma que eres tú en ${estudio}`}</h1>
+        {estado === 'hecho' ? (
+          <p className="mt-2 text-sm text-slate-500 text-pretty">Ya puedes volver a WhatsApp: te reconoceremos desde ahí.</p>
+        ) : estado === 'sin-sesion' ? (
+          <>
+            <p className="mt-2 text-sm text-slate-500 text-pretty">Entra primero en tu app del estudio con tu cuenta y vuelve a abrir este enlace desde WhatsApp.</p>
+            {rutaApp && <a href={rutaApp} className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white">Abrir mi app</a>}
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-sm text-slate-500 text-pretty">Vincularemos este WhatsApp con tu ficha para que puedas reservar desde el chat. Solo funciona una vez.</p>
+            <button type="button" onClick={() => { void vincular(); }} disabled={estado === 'comprobando' || estado === 'enviando'}
+              className="mt-5 min-h-11 w-full rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">
+              {estado === 'enviando' ? 'Vinculando…' : 'Sí, soy yo'}
+            </button>
+          </>
+        )}
+        {error && <p role="alert" className="mt-3 text-sm font-medium text-red-600 text-pretty">{error}</p>}
+      </div>
+    </main>
+  );
+}

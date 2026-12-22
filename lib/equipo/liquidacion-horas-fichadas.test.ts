@@ -71,7 +71,7 @@ test('sin configuración, o por clases: paga la clase como siempre y no lee el f
   }
 });
 
-test('por horas fichadas: suma solo las jornadas cerradas de ESA instructora, ese estudio y ese mes', async () => {
+test('por horas fichadas: suma solo las jornadas cerradas de ESE instructor, ese estudio y ese mes', async () => {
   const t = base('HORAS_FICHADAS');
   const r = await generarLiquidacionBorrador(crearAdmin(t), 's1', 'i1', 2026, 9);
   assert.equal(r.error, undefined);

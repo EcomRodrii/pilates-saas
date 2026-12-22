@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeGestionarClientas, puedeVerFichaClinica } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
+import { registrarAccesoBancarioSinBloquear } from '@/lib/billing/acceso-bancario';
 import { exportarDatosSocia, nombreArchivoExportacion, type LectorBd } from '@/lib/socios/exportar-datos-socia';
 
 // «Descargar sus datos» desde la ficha de la clienta: el estudio atiende el
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       incluirSalud: puedeVerFichaClinica(sesion.rol), saludSoloConConsentimiento: true,
       puerta: { estudio: sesion.rol }, ahora,
     });
-    if (!datos) return NextResponse.json({ error: 'Socia no encontrada' }, { status: 404 });
+    if (!datos) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
 
     if (datos.secciones.salud) {
       const { error: eLectura } = await admin.from('lecturas_ficha_salud').insert({
@@ -53,6 +54,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       if (eLectura) return errorInterno('socios/exportar:lectura-salud', eLectura, 'No se ha podido registrar el acceso a su ficha de salud. Inténtalo de nuevo.');
     }
 
+    // La exportación incluye sus mandatos SEPA (solo los 4 últimos dígitos del IBAN): queda constancia del acceso.
+    await registrarAccesoBancarioSinBloquear(admin, {
+      studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, operacion: 'EXPORTACION', objeto: 'MANDATO_SEPA', objetoId: socioId,
+      finalidad: 'atender el derecho de acceso y portabilidad del cliente (IBAN enmascarado)', origen: 'api/socios/[id]/exportar',
+    });
     const etiqueta = `datos-${datos.socia.nombre ?? ''}-${datos.socia.apellidos ?? ''}`;
     return new NextResponse(JSON.stringify(datos, null, 2), {
       status: 200,

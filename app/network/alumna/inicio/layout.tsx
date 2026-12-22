@@ -12,7 +12,7 @@ import type { Metadata } from 'next';
 // /panel.webmanifest — ver el comentario ahí.
 export const metadata: Metadata = {
   title: 'Inicio | Tentare Network',
-  description: 'Tu autoservicio de alumna en Tentare Network.',
+  description: 'Tu autoservicio de cliente en Tentare Network.',
   robots: { index: false, follow: false },
   manifest: '/network.webmanifest',
 };

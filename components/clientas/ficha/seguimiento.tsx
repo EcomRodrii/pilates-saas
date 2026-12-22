@@ -175,7 +175,7 @@ export function DialogoRecordar({ socioId, nombre, abierto, tituloInicial, recom
   nombre: string;
   abierto: boolean;
   tituloInicial: string;
-  /** Si nace del aviso del Centro de Control. */
+  /** Si nace del aviso de Rendimiento. */
   recomendacionId?: string | null;
   hoyISO: string;
   uid: string | null;

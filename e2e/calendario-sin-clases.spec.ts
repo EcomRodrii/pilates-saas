@@ -95,16 +95,19 @@ test('sin clases dice qué falta y da las dos salidas, y el asistente ya no exis
   await expect(page.getByRole('button', { name: /Ver el horario propuesto/ })).toHaveCount(0);
 });
 
-test('«Crear mi primera clase» abre la misma pregunta que el botón de la cabecera', async ({ page }) => {
+test('«Crear mi primera clase» abre lo mismo que el botón de la cabecera: «Empezar»', async ({ page }) => {
   await montar(page);
   await page.getByTestId('calendario-sin-clases').getByRole('button', { name: 'Crear mi primera clase' }).click({ timeout: 30_000 });
-  // Quien gestiona elige entre Clase y Clase fija: no se salta esa pregunta.
-  await expect(page.getByRole('dialog')).toBeVisible();
+  // Quien gestiona elige cómo (una vez o cada semana) y con qué tipo: no se salta esa pregunta.
+  await expect(page.getByRole('dialog').getByTestId('crear-clase-suelta')).toBeVisible();
 });
 
-test('sin tipos de clase, lo primero es crearlos', async ({ page }) => {
+test('sin tipos de clase, la propietaria empieza igual y la crea desde cero', async ({ page }) => {
   await montar(page, []);
   const vacio = page.getByTestId('calendario-sin-clases');
-  await expect(vacio.getByRole('link', { name: 'Primero, crea tus tipos de clase' })).toBeVisible({ timeout: 30_000 });
-  await expect(vacio.getByRole('button', { name: 'Crear mi primera clase' })).toHaveCount(0);
+  await expect(vacio.getByRole('link', { name: 'Primero, crea tus tipos de clase' })).toHaveCount(0);
+  await vacio.getByRole('button', { name: 'Crear mi primera clase' }).click({ timeout: 30_000 });
+  const cajon = page.getByRole('dialog');
+  await expect(cajon.getByText('Aún no tienes ningún tipo de clase: crea el primero desde cero.')).toBeVisible();
+  await expect(cajon.getByTestId('crear-desde-cero')).toBeVisible();
 });

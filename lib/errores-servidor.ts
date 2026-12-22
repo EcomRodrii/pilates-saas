@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 
 import { ERROR_GENERICO } from '@/lib/errores';
-import { avisaASentry, capturaParaSentry, detalle } from '@/lib/errores-servidor-aviso';
+import { avisaASentry, capturaParaSentry, detalleSaneado } from '@/lib/errores-servidor-aviso';
 
 // Lado servidor de la política de errores (el porqué está en lib/errores.ts).
 //
@@ -37,7 +37,7 @@ export function errorInterno(
   status = 500,
   extra?: Record<string, unknown>,
 ): NextResponse {
-  console.error(`[${contexto}]`, detalle(causa));
+  console.error(`[${contexto}]`, detalleSaneado(causa));
   if (avisaASentry(status)) {
     const { error, opciones } = capturaParaSentry(contexto, causa);
     Sentry.captureException(error, opciones);

@@ -250,9 +250,9 @@ export function IslaWeb({ enHome = false, plana = false }: { enHome?: boolean; /
           </div>
         </div>
         <div className="v5-nav-col v5-nav-col-entrar">
-          <Link href="/login" className="v5-nav-entrar">Entrar</Link>
+          <a href="/login" className="v5-nav-entrar">Entrar</a>
         </div>
-        <Link href={ALTA} className="v5-nav-cta">{CTA_ALTA}</Link>
+        <a href={ALTA} className="v5-nav-cta">{CTA_ALTA}</a>
         <button
           ref={burger}
           type="button"
@@ -307,8 +307,8 @@ export function IslaWeb({ enHome = false, plana = false }: { enHome?: boolean; /
             <Link href={NAV_CAMBIARSE.href} onClick={cerrarMenu}>{NAV_CAMBIARSE.label}</Link>
           </div>
           <div className="v5-menu-pie">
-            <Link href="/login" onClick={cerrarMenu} className="v5-menu-entrar">Entrar</Link>
-            <Link href={ALTA} onClick={cerrarMenu} className="v5-menu-cta">{CTA_ALTA}</Link>
+            <a href="/login" onClick={cerrarMenu} className="v5-menu-entrar">Entrar</a>
+            <a href={ALTA} onClick={cerrarMenu} className="v5-menu-cta">{CTA_ALTA}</a>
           </div>
         </div>
       )}

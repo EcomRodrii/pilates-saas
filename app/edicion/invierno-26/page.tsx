@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
-import { LogoTentare } from '@/components/marca/logo-tentare';
+import { LogoEdicion } from '@/components/editions/logo-edicion';
+import { edicionPorSlug } from '@/lib/editions/registro';
 import { PieWeb } from '@/components/web/PieWeb';
 import { HeroWebGL } from '@/components/edicion/hero-webgl';
 import { NavCapitulos } from '@/components/edicion/nav-capitulos';
@@ -13,7 +14,7 @@ import '@/components/edicion/edicion.css';
 
 export const metadata: Metadata = {
   title: `${EDICION.nombre} ${EDICION.temporada} | Todo lo nuevo en Tentare`,
-  description: `Más de ${EDICION.actualizaciones} actualizaciones de Tentare desde la versión 1.0: la app de tus alumnas, el calendario, los cobros, tu web y tu equipo.`,
+  description: `Más de ${EDICION.actualizaciones} actualizaciones de Tentare desde la versión 1.0: la app de tus clientes, el calendario, los cobros, tu web y tu equipo.`,
   alternates: { canonical: urlDe(EDICION.ruta) },
   openGraph: {
     siteName: 'Tentare', type: 'website', title: `${EDICION.nombre} ${EDICION.temporada}`,
@@ -27,7 +28,7 @@ export default function EdicionInvierno26() {
       <div className="ed-pagina">
         <header className="ed-cabecera">
           <Link href={EDICION.ruta} className="ed-cabecera-marca">
-            <LogoTentare formato="isotipo" tinta="blanco" alto={22} titulo="Tentare" />
+            <LogoEdicion src={edicionPorSlug('invierno-26')!.logo} alto={22} />
             <span>{EDICION.nombre}</span><em>{EDICION.temporada}</em>
           </Link>
           <nav className="ed-cabecera-enlaces" aria-label="Enlaces">
@@ -42,7 +43,7 @@ export default function EdicionInvierno26() {
           <div className="ed-hero-lienzo"><HeroWebGL palabra={EDICION.temporada} /></div>
           <div className="ed-hero-pie">
             <p className="ed-hero-texto">
-              <span className="ed-hero-cifra">{EDICION.actualizaciones}+</span> actualizaciones para gestionar tu estudio, a tus alumnas y tu web en un solo sitio.
+              <span className="ed-hero-cifra">{EDICION.actualizaciones}+</span> actualizaciones para gestionar tu estudio, a tus clientes y tu web en un solo sitio.
             </p>
             <ul className="ed-hero-indice">
               {CAPITULOS.map((c) => <li key={c.id}><a href={`#${c.id}`}>{c.nombre}</a></li>)}

@@ -16,6 +16,7 @@
 // La hora va en la del ESTUDIO (`cuandoCorto`), no en la del navegador: la
 // web donde está pegado el widget la abre gente de viaje, y la clase de las
 // 10:00 en Madrid no es a las 9:00 porque alguien la mire desde Canarias.
+import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { useEffect, useMemo, useState } from 'react';
 import type { ModoTokens } from '@/lib/portal-modo';
 import type { Reserva, Sesion, TipoClase, Sala, Instructor } from '@/lib/types';
@@ -128,7 +129,7 @@ export function MisReservasLista({
       />
 
       {visibles.length === 0 ? (
-        <div style={{
+        <div className="kit-tarjeta" style={{
           textAlign: 'center', padding: '28px 16px', color: t.muted, fontSize: 13.5, fontWeight: 600,
           background: t.surface, border: `1px solid ${t.line}`, borderRadius: 'var(--reservar-radio-tarjeta, 20px)',
         }}>
@@ -155,7 +156,7 @@ export function MisReservasLista({
                   t={t}
                   orden={i}
                   cuando={cuandoCorto(s.inicio, hoy)}
-                  estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, hayOferta)}
+                  estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, hayOferta, esSinComprobar(r.estado, r.asistenciaOrigen))}
                   nombre={tipoNombre}
                   detalle={conQuienYDonde(instructorNombre, salaNombre)}
                   apagada={pasada}
@@ -164,7 +165,7 @@ export function MisReservasLista({
                   acciones={hayOferta ? undefined : salir ?? undefined}
                 >
                   {abierta && (
-                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 14, background: t.surface2 }}>
+                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 'var(--reservar-radio-tarjeta, 14px)', background: t.surface2 }}>
                       <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: t.ink }}>
                         {textoConfirmarCancelar({
                           espera,
@@ -194,7 +195,7 @@ export function MisReservasLista({
                   )}
 
                   {hayOferta && !abierta && (
-                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 14, background: semantic.warning.soft }}>
+                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 'var(--reservar-radio-tarjeta, 14px)', background: semantic.warning.soft }}>
                       <p style={{ margin: '0 0 10px', fontSize: 12.5, fontWeight: 700, lineHeight: 1.45, color: t.ink }}>
                         ¡Se ha liberado una plaza! Tienes {limiteOferta(r.ofertaExpiraEn!, hoy)} para aceptarla.
                       </p>

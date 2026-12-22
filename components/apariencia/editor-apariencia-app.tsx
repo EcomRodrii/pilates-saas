@@ -27,7 +27,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronRight, ExternalLink,
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
 import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
-import { BOTON_DESTACADO, BOTON_VIVO, BotonVivo, FONDO_VISTA_MOVIL } from '@/components/dashboard/vivo';
+import { BOTON_DESTACADO, BOTON_VIVO, BotonVivo, fondoVistaMovil } from '@/components/dashboard/vivo';
 import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/marco-iphone';
 import { cn } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
@@ -41,9 +41,10 @@ import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 import { CampoImagen } from '@/components/ui/campo-imagen';
 import { btnPrimary, btnSecondary, cardCls, inputCls } from '@/components/configuracion/estilos';
 import {
-  ESTILOS, TIPOGRAFIAS, resolverApariencia, temaAppCssText,
+  ESTILOS, TIPOGRAFIAS, resolverApariencia, temaAppCssText, colorCorregido,
   type AparienciaApp, type EncuadrePortada,
 } from '@/lib/student/apariencia';
+import { hexToHsl, hslToHex } from '@/lib/color-utils';
 import { TITULO_ACCESO_POR_DEFECTO } from '@/lib/student/titulo-acceso';
 import { TEXTO_RESERVAS_Y_WIDGET, TEXTO_SECUNDARIO } from '@/lib/student/textos-apariencia';
 import { MuestraEstilo } from './muestra-estilo';
@@ -62,7 +63,7 @@ function borradorDe(t: ThemeConfig): Borrador {
 }
 
 const mismaApp = (a: AparienciaApp, b: AparienciaApp) =>
-  a.estilo === b.estilo && a.tipografia === b.tipografia && a.marca === b.marca && a.boton === b.boton && a.encuadre === b.encuadre;
+  a.estilo === b.estilo && a.tipografia === b.tipografia && a.marca === b.marca && a.boton === b.boton && a.encuadre === b.encuadre && a.acento === b.acento && a.botonColor === b.botonColor;
 
 // El borrador se pinta dentro de la app del iframe con `pintarBorrador`
 // (lib/apariencia/borrador-en-marco.ts): el mismo mecanismo que usa el paso
@@ -179,6 +180,20 @@ function CampoColor({ etiqueta, valor, onChange }: { etiqueta: string; valor: st
         className={cn(inputCls, 'w-32 font-mono', !valido && 'border-destructive')}
       />
     </div>
+  );
+}
+
+/** Un color a mano para la app, avisando cuando hay que corregirlo para que se lea. */
+function ColorPropio({ etiqueta, valor, app, onChange }: { etiqueta: string; valor: string; app: AparienciaApp; onChange: (v: string) => void }) {
+  // Contra el mismo color pasado por HSL: así un redondeo no cuenta como ajuste.
+  const hsl = HEX.test(valor) ? hexToHsl(valor) : null;
+  const corregido = !!hsl && colorCorregido(valor, app).accent !== hslToHex(hsl);
+  return (
+    <>
+      <CampoColor etiqueta={etiqueta} valor={valor} onChange={onChange} />
+      {!HEX.test(valor) && <p role="alert" className="text-sm text-destructive">Escríbelo como #RRGGBB: seis cifras, por ejemplo #7C3AED.</p>}
+      {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">Lo ajustamos un poco para que se lea.</p>}
+    </>
   );
 }
 
@@ -342,7 +357,7 @@ export function EditorAparienciaApp() {
     borrador.primary !== inicial.primary || borrador.secondary !== inicial.secondary ? 'colores' : null,
     !mismaApp(borrador.app, inicial.app) ? 'estilo' : null,
   ].filter(Boolean);
-  const coloresValidos = HEX.test(borrador.primary) && HEX.test(borrador.secondary);
+  const coloresValidos = [borrador.primary, borrador.secondary, borrador.app.acento, borrador.app.botonColor].every(c => c === undefined || HEX.test(c));
   const puedePublicar = soyPropietaria && incluidoEnPlan && cambios.length > 0 && coloresValidos && !publicando;
 
   const setApp = (cambio: Partial<AparienciaApp>) => {
@@ -424,7 +439,7 @@ export function EditorAparienciaApp() {
         </>)}
         {!soyPropietaria && (
           <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-[13px] text-foreground">
-            Puedes probar estilos, pero solo la propietaria del estudio puede publicarlos.
+            Puedes probar estilos, pero solo el propietario del estudio puede publicarlos.
           </p>
         )}
         {soyPropietaria && !incluidoEnPlan && (
@@ -509,7 +524,7 @@ export function EditorAparienciaApp() {
                 valor={borrador.primary}
                 onChange={v => { setAviso(null); setBorrador(b => (b ? { ...b, primary: v } : b)); }}
               />
-              {!coloresValidos && (
+              {!HEX.test(borrador.primary) && (
                 <p role="alert" className="text-sm text-destructive">Escríbelo como #RRGGBB: seis cifras, por ejemplo #7C3AED.</p>
               )}
               <div className="flex flex-col gap-2">
@@ -531,10 +546,26 @@ export function EditorAparienciaApp() {
                 <Segmentado
                   etiqueta="Color del botón principal"
                   valor={borrador.app.boton}
-                  opciones={[{ valor: 'tinta', texto: 'Oscuro' }, { valor: 'marca', texto: 'En tu color' }]}
-                  onChange={boton => setApp({ boton })}
+                  opciones={[{ valor: 'tinta', texto: 'Oscuro' }, { valor: 'marca', texto: 'En tu color' }, { valor: 'propio', texto: 'Otro' }]}
+                  onChange={boton => setApp(boton === 'propio' ? { boton, botonColor: borrador.app.botonColor ?? borrador.primary } : { boton, botonColor: undefined })}
                 />
-                <p className="text-[12px] leading-relaxed text-muted-foreground">«Reservar», «Comprar», la pestaña activa… de tu app. En tu página de reservas los botones van siempre en tu color.</p>
+                {borrador.app.boton === 'propio' && borrador.app.botonColor !== undefined && (
+                  <ColorPropio etiqueta="Color de los botones" valor={borrador.app.botonColor} app={borrador.app} onChange={botonColor => setApp({ botonColor })} />
+                )}
+                <p className="text-[12px] leading-relaxed text-muted-foreground">«Reservar», «Comprar»… de tu app. En tu página de reservas los botones van siempre en tu color.</p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <p className="text-[13px] font-medium text-foreground">Detalles de tu app</p>
+                <Segmentado
+                  etiqueta="Color de los detalles"
+                  valor={borrador.app.acento === undefined ? 'marca' : 'propio'}
+                  opciones={[{ valor: 'marca', texto: 'En tu color' }, { valor: 'propio', texto: 'Otro' }]}
+                  onChange={v => setApp({ acento: v === 'propio' ? borrador.app.acento ?? borrador.primary : undefined })}
+                />
+                {borrador.app.acento !== undefined && (
+                  <ColorPropio etiqueta="Color de los detalles de tu app" valor={borrador.app.acento} app={borrador.app} onChange={acento => setApp({ acento })} />
+                )}
+                <p className="text-[12px] leading-relaxed text-muted-foreground">Los enlaces, los iconos y la sección en la que estás.</p>
               </div>
               <details className="group">
                 <summary className="flex cursor-pointer list-none items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
@@ -675,7 +706,7 @@ export function EditorAparienciaApp() {
                 {[
                   { href: '/configuracion?tab=marca#logo-y-favicon', titulo: 'Logo', detalle: 'En la cabecera de la app y en el icono del móvil' },
                   { href: '/configuracion?tab=clases', titulo: 'Fotos de tus clases', detalle: 'Una por tipo de clase, en el horario y en cada reserva' },
-                  { href: '/equipo', titulo: 'Fotos de tu equipo', detalle: 'En la ficha de cada instructora' },
+                  { href: '/equipo', titulo: 'Fotos de tu equipo', detalle: 'En la ficha de cada instructor' },
                 ].map(f => (
                   <li key={f.href}>
                     <Link href={f.href} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/50">
@@ -739,7 +770,7 @@ export function EditorAparienciaApp() {
                     type="button"
                     onClick={publicar}
                     disabled={!puedePublicar}
-                    title={!soyPropietaria ? 'Solo la propietaria puede publicar' : cambios.length === 0 ? 'No hay cambios que publicar' : undefined}
+                    title={!soyPropietaria ? 'Solo el propietario puede publicar' : cambios.length === 0 ? 'No hay cambios que publicar' : undefined}
                     className={cn(BOTON_DESTACADO, 'h-10 px-5 text-[14px] disabled:pointer-events-none disabled:opacity-50')}
                   >
                     {reciénPublicado ? <><Check size={15} aria-hidden /> Publicada</> : publicando ? 'Publicando…' : 'Publicar mi app'}
@@ -755,15 +786,15 @@ export function EditorAparienciaApp() {
             // Como Bonsai: el móvil sobre un panel grande de color, con los tonos del logo.
             <div
               className="flex min-h-[560px] items-center justify-center rounded-[28px] px-4 py-8 sm:px-8"
-              style={FONDO_VISTA_MOVIL}
+              style={fondoVistaMovil(HEX.test(borrador.primary) ? borrador.primary : publicado?.primary)}
             >
               {studio.slug
                 ? <VistaPrevia slug={studio.slug} css={css} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />
-                : <p className="max-w-xs rounded-2xl bg-card/90 p-4 text-[13px] text-foreground">Tu estudio aún no tiene dirección propia, así que no hay app que enseñar. Se la pones en «Mi app y mi web».</p>}
+                : <p className="max-w-xs rounded-2xl bg-card/90 p-4 text-[13px] text-foreground">Tu estudio aún no tiene dirección propia, así que no hay app que enseñar. Se la pones en Configuración, en «Mi web».</p>}
             </div>
           ) : (studio.slug
             ? <VistaPrevia slug={studio.slug} css={css} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />
-            : <p className="max-w-xs text-[13px] text-muted-foreground">Tu estudio aún no tiene dirección propia, así que no hay app que enseñar. Se la pones en «Mi app y mi web».</p>)}
+            : <p className="max-w-xs text-[13px] text-muted-foreground">Tu estudio aún no tiene dirección propia, así que no hay app que enseñar. Se la pones en Configuración, en «Mi web».</p>)}
         </div>
       </div>
 
@@ -801,7 +832,7 @@ export function EditorAparienciaApp() {
                 : cn(btnPrimary, 'transition-transform duration-200 active:scale-[.97]')}
               disabled={!puedePublicar}
               onClick={publicar}
-              title={!soyPropietaria ? 'Solo la propietaria puede publicar' : undefined}
+              title={!soyPropietaria ? 'Solo el propietario puede publicar' : undefined}
             >
               {reciénPublicado
                 ? <span className="inline-flex items-center gap-1.5"><Check size={15} aria-hidden /> Publicado</span>

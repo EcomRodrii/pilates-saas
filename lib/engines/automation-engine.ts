@@ -14,7 +14,8 @@ import type {
   PlanTarifa,
   TriggerRule,
 } from '@/lib/types';
-import { ultimaAsistidaPorSocio, huboAvisoInactividadReciente } from './senales-inactividad.ts';
+import { tieneHistorialPrevio } from '../clientas/estado.ts';
+import { ultimaAsistidaPorSocio, ausenciasSinAviso, huboAvisoInactividadReciente } from './senales-inactividad.ts';
 import { tieneConsentimientoMarketingVigente } from '../marketing/consentimiento.ts';
 import { cumpleMesDia, esCumpleEn } from '../socios/datos-privados.ts';
 import { edadEnFecha, EDAD_MAXIMA_PLAUSIBLE } from '../datos-salud/edad.ts';
@@ -208,10 +209,11 @@ export function computeAutomationCandidatos(
   const logsHistoricoDe = (ruleId: string, socioId: string | null | undefined): AutomationLogHistoricoIndice[] =>
     historicoPorRuleSocio.get(`${ruleId}|${socioId ?? ''}`) ?? [];
 
-  // Última asistencia (creadoEn) por socia — para AUSENCIA_DIAS. Compartida
+  // Última asistencia (día de la clase) por socia — para AUSENCIA_DIAS. Compartida
   // con marketing-automation-engine.ts (misma señal exacta, ver
   // lib/engines/senales-inactividad.ts).
-  const ultimaAsistidaCreado = ultimaAsistidaPorSocio(reservas);
+  const ultimaAsistida = ultimaAsistidaPorSocio(reservas, sesiones);
+  const sinAviso = ausenciasSinAviso(reservas, sesiones, now);
 
   // Plazas ocupadas por sesión (estado != CANCELADA) — para CLASE_LLENA_RECURRENTE.
   const ocupadasPorSesion = new Map<string, number>();
@@ -248,17 +250,19 @@ export function computeAutomationCandidatos(
       const diasCritico = (rule.condicion.diasCritico as number) ?? 25;
       const descuentoPct = (rule.condicion.descuentoPct as number) ?? 15;
       socios.filter(s => s.activo).forEach(socio => {
-        const ultimaCreado = ultimaAsistidaCreado.get(socio.id);
-        if (!ultimaCreado) return;
-        const dias = Math.floor((now.getTime() - new Date(ultimaCreado).getTime()) / 86400000);
+        const ultimaClase = ultimaAsistida.get(socio.id);
+        if (!ultimaClase) return;
+        const dias = Math.floor((now.getTime() - new Date(ultimaClase).getTime()) / 86400000);
         if (dias < diasUmbral) return;
+        // Se detecta (Clientas en riesgo) y no se le escribe: ver ausenciasSinAviso.
+        if (sinAviso.has(socio.id)) return;
 
         // Dedup por EPISODIO de ausencia, no "una vez en la vida de la
         // socia": solo cuentan avisos posteriores a su última asistencia
         // registrada. Si no, una socia que ya recibió la secuencia completa
         // una vez nunca volvería a recibir nada en una segunda racha de
         // ausencia meses después.
-        const logsEpisodio = logsDe(rule.id, socio.id).filter(l => l.ejecutadoEn > ultimaCreado);
+        const logsEpisodio = logsDe(rule.id, socio.id).filter(l => l.ejecutadoEn > ultimaClase);
 
         // Dedup CRUZADO con INACTIVIDAD_30D (motor de marketing): si esa
         // automatización ya le mandó algo por el mismo motivo en las últimas
@@ -591,11 +595,13 @@ export function computeAutomationCandidatos(
     if (rule.trigger === 'NUEVA_SOCIA') {
       const diasSinReservar = (rule.condicion.diasSinReservar as number) ?? 2;
       const diasSinAsistir = (rule.condicion.diasSinAsistir as number) ?? 10;
-      socios.filter(s => s.activo).forEach(socio => {
+      // Quien viene de otra plataforma no es nueva: conserva su fecha de alta de allí, y
+      // al importarla se avisaba de golpe de toda la que no trajera asistencias.
+      socios.filter(s => s.activo && !tieneHistorialPrevio(s)).forEach(socio => {
         const diasDesdeAlta = Math.floor((now.getTime() - new Date(socio.fechaAlta).getTime()) / 86400000);
         if (diasDesdeAlta < diasSinReservar) return;
 
-        const tieneAsistencia = ultimaAsistidaCreado.has(socio.id);
+        const tieneAsistencia = ultimaAsistida.has(socio.id);
         if (!tieneAsistencia && diasDesdeAlta >= diasSinAsistir) {
           // Mismo `resultado !== 'FALLIDO'` que el ENVIAR_EMAIL de esta misma
           // regla justo debajo: un aviso que falló debe poder reintentarse.
@@ -604,7 +610,7 @@ export function computeAutomationCandidatos(
           if (yaAvisado) return;
           candidatos.push({
             rule, socio,
-            titulo: 'Socia nueva sin actividad',
+            titulo: 'Cliente nuevo sin actividad',
             notaInterna: `${socio.nombre} se dio de alta hace ${diasDesdeAlta} días y todavía no ha venido a ninguna clase. Puede valer la pena una llamada antes de que se enfríe.`,
             proximaAccionEn: null,
             accion: 'NOTIFICAR_ADMIN',

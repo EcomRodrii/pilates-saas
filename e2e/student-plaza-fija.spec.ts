@@ -58,11 +58,11 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
   test('sin plaza ni recuperaciones no se pinta nada (ni en Mi plan ni en Inicio)', async ({ page }) => {
     await montar(page, { plaza: false, recuperaciones: 0 });
     await page.goto(`${base}/bonos`);
-    await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('mi-plan-recuperaciones')).toHaveCount(0);
     await expect(page.getByTestId('cuota-fija')).toHaveCount(0);
     await page.goto(base);
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('lo-tuyo-fija')).toHaveCount(0);
     await expect(page.getByTestId('lo-tuyo-recuperaciones')).toHaveCount(0);
   });
@@ -72,7 +72,7 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
   test('la clase fija no se repite en Inicio: vive en Actividad → Fija, y las recuperaciones en Mi plan', async ({ page }) => {
     await montar(page, { recuperaciones: 1 });
     await page.goto(base);
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('lo-tuyo-fija')).toHaveCount(0);
     await page.goto(`${base}/mis-reservas?tab=fijas`);
     await expect(page.getByTestId('mi-clase-fija')).toBeVisible({ timeout: 30_000 });
@@ -159,6 +159,48 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
     expect(cuerpo).toMatchObject({ accion: 'dejar_plaza', plazaId: 'pf-1' });
     expect(Object.keys(cuerpo as object)).not.toContain('socioId');
   });
+
+  // Retirada INCOMPLETA: el resultado se queda en pantalla y no dice que se haya cancelado lo que no se ha cancelado. Las
+  // dos puertas desde las que se deja: «Mis clases → Fijas» y la ficha de la clase.
+  const INCOMPLETAS = [
+    { caso: 'se conservan reservas', respuesta: { canceladas: 1, sinAtribuir: 2 },
+      texto: 'Has dejado tu clase fija · se ha cancelado 1 clase reservada · 2 reservas de ese horario siguen en pie: no podemos saber con certeza si son de esta clase fija. Cancela en tus reservas lo que no quieras o habla con tu estudio.' },
+    { caso: 'no se pudieron comprobar', respuesta: { canceladas: 0, sinComprobar: true },
+      texto: 'Has dejado tu clase fija · No hemos podido comprobar tus reservas y no se ha cancelado ninguna. Revísalas en tus reservas o habla con tu estudio.' },
+  ];
+  for (const { caso, respuesta, texto } of INCOMPLETAS) {
+    for (const puerta of ['Mis clases', 'la ficha'] as const) {
+      test(`al dejarla desde ${puerta}, si ${caso} se dice y no se va solo`, async ({ page }) => {
+        const body = { ok: true, plazas: 1, mantenidas: 0, fallidas: 0, sinDejar: 0, ...respuesta };
+        if (puerta === 'Mis clases') {
+          await montar(page);
+          await contarPeticiones(page, { status: 200, body });
+          await page.goto(`${base}/mis-reservas?tab=fijas`);
+          await page.getByTestId('mi-clase-fija').getByTestId('dejar-clase-fija').click({ timeout: 30_000 });
+        } else {
+          await montarClaseQueSeRepite(page, 'cuota', { laTiene: true });
+          await contarPeticiones(page, { status: 200, body });
+          await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+          await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'encendido', { timeout: 30_000 });
+          await interruptorDe(page).click();
+        }
+        await page.getByRole('button', { name: 'Sí, dejarla' }).click();
+
+        const resultado = page.getByRole('dialog', { name: 'Revisa tus reservas' });
+        await expect(resultado).toContainText(texto, { timeout: 30_000 });
+        // Pasado lo que dura el aviso más largo (7 s), sigue ahí.
+        await page.waitForTimeout(8_000);
+        await expect(resultado).toBeVisible();
+        const pantalla = page.locator('body');
+        await expect(pantalla).not.toContainText(/se han cancelado (todas|tus)/i);
+        if (respuesta.canceladas === 0) await expect(pantalla).not.toContainText(/se ha(n)? cancelado \d/i);
+
+        await resultado.getByRole('button', { name: 'Entendido' }).click();
+        await expect(resultado).toHaveCount(0);
+        if (puerta === 'la ficha') await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'apagado', { timeout: 30_000 });
+      });
+    }
+  }
 
   test('«Mantenerla» cierra la confirmación sin enviar nada', async ({ page }) => {
     await montar(page);
@@ -273,12 +315,20 @@ async function montarClaseQueSeRepite(page: Page, plan: 'cuota' | 'bono' | 'ning
   }));
 }
 
+const VISTA_PREVIA = {
+  status: 200, contentType: 'application/json',
+  body: JSON.stringify({ plan: { fechas: [], resumen: { confirmadas: 0, pendientes: 0, sinPlaza: 0 }, avisoCuota: null }, aprobacion: 'ESTUDIO', grupo: { ocupadas: 0, tope: null } }),
+};
+
 /** La petición de plaza fija que llega al servidor, contada, para no dar por bueno un camino que no pide nada. */
 async function contarPeticiones(page: Page, respuesta: { status: number; body: unknown } = { status: 200, body: { ok: true, solicitudId: 'spf-9' } }) {
   const visto = { intentos: 0, cuerpo: null as Record<string, unknown> | null };
   await page.route('**/api/public/plaza-fija', (r) => {
+    const cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+    // La vista previa de fechas solo lee: se contesta aparte y no cuenta como petición.
+    if (cuerpo.accion === 'previsualizar') return r.fulfill(VISTA_PREVIA);
     visto.intentos++;
-    visto.cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+    visto.cuerpo = cuerpo;
     return r.fulfill({ status: respuesta.status, contentType: 'application/json', body: JSON.stringify(respuesta.body) });
   });
   return visto;
@@ -389,6 +439,118 @@ test.describe('Student PWA · cómo pedir una clase fija', () => {
     await page.getByTestId('auto-reservable-hoja').getByRole('button', { name: 'Hacerla mi clase fija' }).click();
     await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'pendiente', { timeout: 30_000 });
     expect(visto.intentos).toBe(1);
+  });
+
+  test('⚠️ sin vista previa no se confirma «Cada semana»: se puede reintentar, y «Solo esta clase» sigue disponible', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let previas = 0;
+    let solicitudes = 0;
+    await page.route('**/api/public/plaza-fija', (r) => {
+      const cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+      if (cuerpo.accion !== 'previsualizar') { solicitudes++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"solicitudId":"spf-9"}' }); }
+      previas++;
+      return previas === 1 ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fulfill(VISTA_PREVIA);
+    });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    const confirmar = hoja.getByRole('button', { name: 'Hacerla mi clase fija' });
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toBeVisible();
+    await expect(confirmar).toBeDisabled();
+
+    await hoja.getByText('Solo esta clase', { exact: true }).click();
+    await expect(hoja.getByRole('button', { name: 'Entendido' })).toBeEnabled();
+    await hoja.getByText('Cada semana', { exact: true }).click();
+    // Volver a «Cada semana» vuelve a pedirla; si aún fallara, está «Reintentar».
+    await expect(confirmar).toBeEnabled();
+    expect(previas).toBeGreaterThan(1);
+    expect(solicitudes, 'nada se ha pedido todavía').toBe(0);
+  });
+
+  test('⚠️ «Reintentar» recupera la vista previa y entonces sí deja confirmar', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let arreglada = false;
+    await page.route('**/api/public/plaza-fija', (r) => (arreglada ? r.fulfill(VISTA_PREVIA) : r.fulfill({ status: 500, contentType: 'application/json', body: '{}' })));
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    const confirmar = hoja.getByRole('button', { name: 'Hacerla mi clase fija' });
+    await expect(confirmar).toBeDisabled();
+    arreglada = true;
+    await hoja.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(confirmar).toBeEnabled();
+  });
+
+  // ── Sesión al previsualizar (iOS: al volver del segundo plano el primer intento salía con una credencial que ya no valía) ──
+  const SESION_RENOVADA = {
+    access_token: 'e2e-token-renovado', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'e2e-refresh-2',
+    // Renovar el token no cambia de persona: el mismo id que la sesión sembrada.
+    user: { id: 'auth-e2e', aud: 'authenticated', role: 'authenticated', email: 'ficticia@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+  };
+  const JSON_CT = { contentType: 'application/json' } as const;
+
+  test('⚠️ un primer 401 por la sesión se recupera solo: renueva, repite la vista previa UNA vez y deja confirmar, sin aviso', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    const tokens: string[] = [];
+    let renovaciones = 0;
+    await page.route('**/auth/v1/token*', (r) => { renovaciones++; return r.fulfill({ status: 200, ...JSON_CT, body: JSON.stringify(SESION_RENOVADA) }); });
+    await page.route('**/api/public/plaza-fija', (r) => {
+      const auth = r.request().headers().authorization ?? '';
+      tokens.push(auth);
+      return auth === 'Bearer e2e-token-renovado' ? r.fulfill(VISTA_PREVIA) : r.fulfill({ status: 401, ...JSON_CT, body: '{"error":"No autorizado","codigo":"sin-sesion"}' });
+    });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeEnabled({ timeout: 30_000 });
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toHaveCount(0);
+    expect(tokens, 'una petición con la credencial vieja y UNA con la renovada').toEqual(['Bearer e2e-fake-token', 'Bearer e2e-token-renovado']);
+    expect(renovaciones).toBe(1);
+  });
+
+  test('⚠️ sesión perdida de verdad: la hoja lo dice y ofrece «Entrar de nuevo» (vuelve a ESTA clase); no habilita la confirmación', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let previas = 0;
+    await page.route('**/auth/v1/token*', (r) => r.fulfill({ status: 400, ...JSON_CT, body: '{"error":"invalid_grant","error_description":"Invalid Refresh Token: Refresh Token Not Found","code":"refresh_token_not_found"}' }));
+    await page.route('**/api/public/plaza-fija', (r) => { previas++; return r.fulfill({ status: 401, ...JSON_CT, body: '{"error":"No autorizado","codigo":"sin-sesion"}' }); });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toContainText('sesión', { timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeDisabled();
+    await expect(hoja.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
+    expect(previas, 'solo la primera petición: sin sesión renovada no se repite').toBe(1);
+    await hoja.getByRole('button', { name: 'Entrar de nuevo' }).click();
+    await expect(page).toHaveURL(/\/acceso\/login\?next=/);
+    const siguiente = new URL(page.url()).searchParams.get('next') ?? '';
+    expect(siguiente).toContain(`/reservar/${SESION_ID}`);
+    expect(siguiente).toContain('fija=1');
+  });
+
+  test('⚠️ identidad equivocada (otra cuenta, otro estudio): bloqueada, sin renovar ni reintentar, sin habilitar la confirmación', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let previas = 0;
+    let renovaciones = 0;
+    await page.route('**/auth/v1/token*', (r) => { renovaciones++; return r.fulfill({ status: 200, ...JSON_CT, body: JSON.stringify(SESION_RENOVADA) }); });
+    await page.route('**/api/public/plaza-fija', (r) => { previas++; return r.fulfill({ status: 401, ...JSON_CT, body: '{"error":"No autorizado","codigo":"no-es-socia"}' }); });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toContainText('no es de este estudio', { timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeDisabled();
+    await expect(hoja.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
+    expect(previas).toBe(1);
+    expect(renovaciones).toBe(0);
+  });
+
+  test('⚠️ al volver de entrar (?fija=1&meses=6) la hoja se reabre en la misma clase, con la misma duración, y la dirección queda limpia', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    await page.route('**/api/public/plaza-fija', (r) => r.fulfill(VISTA_PREVIA));
+    await page.goto(`${base}/reservar/${SESION_ID}?fija=1&meses=6`, { waitUntil: 'domcontentloaded' });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeEnabled();
+    await expect(page).not.toHaveURL(/fija=1/);
   });
 
   test('si el servidor dice que no, la hoja sigue abierta con el motivo y NO se enciende', async ({ page }) => {
@@ -699,7 +861,7 @@ test.describe('Student PWA · clases fijas · enlaces viejos', () => {
     await expect(interruptorDe(page)).toBeVisible({ timeout: 30_000 });
 
     await page.goto(`${base}/reservar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Reservar', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('tablist', { name: 'Día' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('entrada-clases-fijas')).toHaveCount(0);
   });
 
@@ -710,10 +872,27 @@ test.describe('Student PWA · clases fijas · enlaces viejos', () => {
     await expect(vacia.getByRole('heading', { name: 'Tu clase, cada semana' })).toBeVisible({ timeout: 30_000 });
     // En e2e el estudio deja pedirla desde la app (E2E_PLAZA_FIJA_APP): los pasos hablan del interruptor.
     // Sin ese ajuste dicen «Pídesela a tu estudio» (lo fija `clase-fija-vista.test.ts`: es del servidor, no se cambia por test).
-    await expect(vacia.getByRole('listitem')).toHaveText([/Abre la clase a la que vas siempre$/, /Activa «Clase fija» y elige hasta cuándo$/, /Tu estudio la confirma y ya está$/]);
+    await expect(vacia.locator('ol').getByRole('listitem')).toHaveText([/Abre la clase a la que vas siempre$/, /Activa «Clase fija» y elige hasta cuándo$/, /Tu estudio la confirma y ya está$/]);
+    // Y qué pasa después y cómo se deja.
+    await expect(vacia.getByTestId('clase-fija-luego').getByRole('listitem')).toHaveText([/Se te reserva sola/, /Cancelas solo ese día/, /«Dejar mi clase fija»/]);
     // El interruptor de muestra no es un control de verdad: nada que tocar aquí.
     await expect(vacia.getByRole('switch')).toHaveCount(0);
     await expect(vacia.getByRole('link', { name: 'Ver el horario' })).toHaveAttribute('href', `${base}/reservar`);
+  });
+
+  test('desde Perfil se llega con un toque a la clase fija', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    await page.goto(`${base}/perfil`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: /Clase fija/ }).click({ timeout: 60_000 });
+    await expect(page).toHaveURL(new RegExp(`${base}/mis-reservas\\?tab=fija$`), { timeout: 30_000 });
+    await expect(page.getByTestId('clase-fija-vacia')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('solo con bono, Perfil no ofrece la clase fija', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'bono');
+    await page.goto(`${base}/perfil`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('link', { name: 'Mi trayectoria' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('link', { name: /Clase fija/ })).toHaveCount(0);
   });
 
   test('sin cuota ni clase fija (solo bono), no hay pestaña «Clase fija»: ni el tutorial, aunque se pida por el enlace', async ({ page }) => {
@@ -864,7 +1043,7 @@ test.describe('Student PWA · tu clase fija', () => {
     await page.goto(`${base}/mis-reservas`);
     await expect(page.getByText('Tu clase fija ✓').first()).toBeVisible({ timeout: 30_000 });
     // La reservada a mano NO es de su clase fija, aunque coincidiera el horario.
-    await expect(page.getByText('Reservada ✓')).toHaveCount(1);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(1);
 
     await page.getByRole('button', { name: /^Cancelar$/ }).nth(1).click();
     const aviso = page.getByTestId('cancelar-clase-fija-aviso');
@@ -881,7 +1060,7 @@ test.describe('Student PWA · tu clase fija', () => {
     await page.goto(`${base}/mis-reservas`);
     await expect(page.getByText('Tu clase fija ✓').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Tu clase fija ✓')).toHaveCount(6);
-    await expect(page.getByText('Reservada ✓')).toHaveCount(1);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(1);
     await expect(page.getByTestId('fijas-ocultas')).toHaveText('Y 3 clases más de tu clase fija, ya reservadas: irán apareciendo aquí según se acerquen.');
   });
 
@@ -973,7 +1152,7 @@ test.describe('Student PWA · tu clase fija · calendario del mes', () => {
   test('en Inicio no sale el calendario de la clase fija', async ({ page }) => {
     await montarConClaseFija(page);
     await page.goto(base);
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('calendario-clase-fija')).toHaveCount(0);
   });
 });

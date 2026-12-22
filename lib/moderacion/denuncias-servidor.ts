@@ -85,6 +85,8 @@ export interface NuevaDenuncia {
   /** La ficha de quien denuncia, si es una alumna. */
   socioId?: string | null;
   detalle?: string | null;
+  /** Solo en «Amigas»: la ficha reportada. */
+  sociaDenunciadaId?: string | null;
 }
 
 /**
@@ -104,6 +106,8 @@ export async function registrarDenuncia(
     conversacion_id: d.conversacionId ?? null, mensaje_id: d.mensajeId ?? null, comentario_id: d.comentarioId ?? null,
     autor_auth_user_id: d.autorAuthUserId, denunciante_auth_user_id: d.denuncianteAuthUserId,
     socio_id: d.socioId ?? null, detalle,
+    // Solo cuando la hay: el resto de denuncias no dependen de esta columna.
+    ...(d.sociaDenunciadaId ? { socia_denunciada_id: d.sociaDenunciadaId } : {}),
   }).select('id').single();
   if (error) {
     if ((error as { code?: string }).code === '23505') return { id: null, destino, nueva: false };

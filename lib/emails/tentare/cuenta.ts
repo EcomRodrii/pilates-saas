@@ -29,7 +29,7 @@ export function correoFalloPagoSaas(p: {
     // ⚠️ La ruta de verdad. Antes decía «Ajustes → Facturación», que no existe.
     nota: 'También desde tu panel: Suscripción → «Facturas, tarjeta y cambio de plan».',
     acento: TENTARE.alerta,
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -63,7 +63,7 @@ export function correoImpagoSaas(p: {
       parrafos: [`Hemos podido cobrar la suscripción de ${p.estudioNombre} al plan ${p.plan}${importe}. No tienes que hacer nada más.`],
       boton: null,
       acento: TENTARE.realce,
-      motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+      motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
     });
   }
   const titulares = {
@@ -94,7 +94,7 @@ export function correoImpagoSaas(p: {
     boton: { href: p.urlActualizar, texto: 'Actualizar la tarjeta' },
     nota: 'También desde tu panel: Suscripción → «Facturas, tarjeta y cambio de plan».',
     acento: TENTARE.alerta,
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -152,7 +152,7 @@ export function correoEstudioVencido(p: {
       ? `La descarga es ${queLleva}. Si reactivas la suscripción antes de esa fecha, todo queda como estaba. Las facturas y lo que la ley obliga a guardar se conservan durante el plazo legal.`
       : `Si eliges un plan, todo queda como estaba. Si no, descarga tus datos antes de esa fecha: ${queLleva}. Las facturas y lo que la ley obliga a guardar se conservan durante el plazo legal.`,
     acento: final ? TENTARE.alerta : null,
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -170,7 +170,7 @@ export function correoDatosBorrados(p: { estudioNombre: string; fecha: string })
       `El ${p.fecha} borramos de Tentare los datos personales de los clientes y del equipo de ${p.estudioNombre}: sus fichas quedan anonimizadas, y se han borrado la salud, las notas, los mensajes, las credenciales de las integraciones y las copias de seguridad.`,
     ],
     nota: 'Conservamos bloqueados, solo durante el plazo que marca la ley, las facturas, los recibos, los registros de facturación y los mandatos SEPA. Este correo es la confirmación del borrado: guárdalo si lo necesitas.',
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -208,7 +208,7 @@ export function correoAccesoActivado(p: {
     destacado: p.emailCuenta ? { titulo: 'Ha entrado con este correo', texto: p.emailCuenta } : null,
     boton: { href: p.urlEquipo, texto: 'Ver mi equipo' },
     nota: 'Si no esperabas este acceso, entra en Equipo y dale de baja: se le retira al momento.',
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -231,6 +231,46 @@ export function correoCodigoAcceso(p: { codigo: string; minutos: number }): stri
   });
 }
 
+/**
+ * El código para cambiar el email o la contraseña desde la app (lib/cuenta/cambio-acceso.ts).
+ *   · 'contrasena': al email de la cuenta.
+ *   · 'email_actual' / 'email_nuevo': el cambio de email lleva uno a cada buzón.
+ */
+export function correoCodigoCambioCuenta(p: { codigo: string; minutos: number; que: 'contrasena' | 'email_actual' | 'email_nuevo' }): string {
+  const legible = `${p.codigo.slice(0, 3)} ${p.codigo.slice(3)}`;
+  const titular = p.que === 'contrasena' ? 'Tu código para cambiar la contraseña' : 'Tu código para cambiar el email';
+  const parrafo = p.que === 'email_nuevo'
+    ? 'Escríbelo en la app para confirmar que este será el nuevo email de tu cuenta de Tentare.'
+    : p.que === 'email_actual'
+      ? 'Escríbelo en la app para confirmar que quieres cambiar el email de tu cuenta de Tentare.'
+      : 'Escríbelo en la app para poner una contraseña nueva en tu cuenta de Tentare.';
+  return correoTentare({
+    preheader: `${titular}. Caduca en ${p.minutos} minutos.`,
+    antetitulo: 'Tu cuenta',
+    titular,
+    parrafos: [`${parrafo} Caduca en ${p.minutos} minutos y solo sirve una vez.`],
+    destacado: { titulo: 'Código', texto: legible },
+    nota: p.que === 'email_nuevo'
+      ? 'Si no has pedido tú este cambio, ignora este correo: sin el código no se cambia nada.'
+      : 'Si no lo has pedido tú, ignora este correo y cambia tu contraseña: sin el código no se cambia nada. No compartas este código: nadie de Tentare te lo pedirá nunca.',
+    motivo: 'Te escribimos porque alguien ha pedido cambiar el acceso a tu cuenta de Tentare.',
+  });
+}
+
+/** Aviso, ya hecho el cambio, al email de la cuenta (el antiguo, si lo que cambió fue el email). */
+export function correoAvisoCambioCuenta(p: { que: 'contrasena' | 'email'; emailNuevo?: string }): string {
+  return correoTentare({
+    preheader: p.que === 'contrasena' ? 'Se ha cambiado la contraseña de tu cuenta.' : 'Se ha cambiado el email de tu cuenta.',
+    antetitulo: 'Tu cuenta',
+    titular: p.que === 'contrasena' ? 'Tu contraseña ha cambiado' : 'Tu email ha cambiado',
+    parrafos: [p.que === 'contrasena'
+      ? 'Acabas de poner una contraseña nueva en tu cuenta de Tentare. Hemos cerrado la sesión en tus otros dispositivos.'
+      : `Desde ahora entras en Tentare con ${p.emailNuevo ?? 'tu email nuevo'}. Este email ya no sirve para entrar.`],
+    nota: 'Si no has sido tú, escríbenos cuanto antes a soporte@tentare.app desde este email.',
+    motivo: 'Te escribimos porque se ha cambiado el acceso a tu cuenta de Tentare.',
+  });
+}
+
 export function correoInformeMensual(p: {
   propietariaNombre?: string;
   estudioNombre: string;
@@ -239,8 +279,8 @@ export function correoInformeMensual(p: {
   ingresos: string;
   ocupacion: string;
   dias: { cuando: string; que: string }[];
-  /** /centro-de-control en el despliegue desde el que se manda. */
-  urlCentroDeControl: string;
+  /** /rendimiento en el despliegue desde el que se manda. */
+  urlRendimiento: string;
 }): string {
   return correoTentare({
     preheader: `${p.estudioNombre}: clases, ingresos y ocupación de ${p.periodoTexto}`,
@@ -255,8 +295,8 @@ export function correoInformeMensual(p: {
       { valor: p.ingresos, etiqueta: 'Ingresos netos cobrados' },
       { valor: p.ocupacion, etiqueta: 'Ocupación global' },
     ],
-    boton: { href: p.urlCentroDeControl, texto: 'Abrir Centro de Control' },
+    boton: { href: p.urlRendimiento, texto: 'Abrir Rendimiento' },
     nota: 'Los ingresos son cobros recibidos menos devoluciones registradas. La ocupación cuenta plazas confirmadas o con asistencia en clases no canceladas. Este informe se envía una vez al mes.',
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }

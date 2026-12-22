@@ -50,7 +50,7 @@ test('con todo hecho no hay nada que observar', () => {
   assert.equal(faltaAlguno({ ...TODO, tarifaActiva: false }), true);
 });
 
-test('se observa a la propietaria durante su primer mes, a nadie más', () => {
+test('se observa al propietario durante su primer mes, a nadie más', () => {
   const ahora = new Date('2026-10-12T10:00:00Z');
   assert.equal(debeObservar({ rol: 'PROPIETARIO', creadoEn: '2026-10-12T01:42:29Z', ahora }), true);
   assert.equal(debeObservar({ rol: 'PROPIETARIO', creadoEn: '2026-09-13T10:00:00Z', ahora }), true); // día 29

@@ -6,6 +6,7 @@ import { columnaDeTarjeta, tarjetasDeConfiguracion, textoTareas } from './tarjet
 const VACIOS: DatosRuta = {
   estudio: false, salas: false, instructoras: false, tipos: false, tarifas: false, cobros: false,
   horario: false, alumnas: false, marca: false, primeraReserva: false,
+  cuenta: true, estudioCreado: true, datosBasicos: true,
 };
 
 test('las dos reglas son UNA tarjeta con «N de 2 tareas» y las demás, una por paso', () => {
@@ -83,4 +84,11 @@ test('la marca guardada en el estudio (otro dispositivo) también vale, y el tex
   assert.equal(t.estado, 'hecha');
   assert.match(t.texto, /Se marca sola al cambiar alguna regla/);
   assert.match(t.texto, /×/);
+});
+
+test('los hitos de arranque cuentan en el progreso pero no son tarjetas del Inicio', () => {
+  const ruta = rutaPuestaEnMarcha(VACIOS);
+  assert.equal(ruta.hechos, 3);
+  const ids = tarjetasDeConfiguracion(ruta).map(x => x.id as string);
+  for (const h of ['cuenta', 'estudio-creado', 'datos-basicos']) assert.ok(!ids.includes(h), h);
 });

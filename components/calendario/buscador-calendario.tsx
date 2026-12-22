@@ -70,7 +70,7 @@ export function BuscadorCalendario({ candidatas, texto, onTexto, onSeleccionar, 
           onClick={() => (abierto ? setPos(null) : abrir())}
           aria-expanded={abierto}
           aria-label={buscando ? `Buscando «${texto.trim()}»` : 'Buscar clase'}
-          title="Buscar una clase por su nombre, sala o instructora"
+          title="Buscar una clase por su nombre, sala o instructor"
           className={cn('zona-tactil inline-flex min-h-11 items-center gap-1.5 text-foreground md:min-h-9', compacto && !buscando ? 'w-11 justify-center md:w-9' : 'pl-3', buscando ? 'pr-1' : compacto ? '' : 'pr-3')}
         >
           <Search size={15} className="shrink-0 text-muted-foreground" aria-hidden />
@@ -102,7 +102,7 @@ export function BuscadorCalendario({ candidatas, texto, onTexto, onSeleccionar, 
               value={texto}
               onChange={e => onTexto(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') setPos(null); }}
-              placeholder="Clase, sala o instructora…"
+              placeholder="Clase, sala o instructor…"
               aria-label="Buscar clase"
               className="min-w-0 flex-1 bg-transparent py-2.5 text-base font-medium text-foreground placeholder:text-muted-foreground focus:outline-none pointer-fine:text-sm"
             />

@@ -87,7 +87,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/reservas-online',
     titulo: 'Reservas y pagos para estudios de Pilates y yoga | Tentare',
     descripcion:
-      'Tus alumnas reservan y pagan desde el móvil, 24/7: bono, clase suelta o cuota, con tarjeta. Reglas por tipo de clase. Empieza gratis.',
+      'Tus clientes reservan y pagan desde el móvil, 24/7: bono, clase suelta o cuota, con tarjeta. Reglas por tipo de clase. Empieza gratis.',
     grupo: 'funcionalidades',
     etiqueta: 'Reservas online',
     resumen: 'Reservan solas desde el móvil, con las reglas que tú pongas.',
@@ -124,11 +124,11 @@ const FUNCIONALIDADES: PaginaSeo[] = [
   },
   {
     path: '/funcionalidades/gestion-de-instructoras',
-    titulo: 'Gestión de instructoras de Pilates y yoga | Tentare',
+    titulo: 'Gestión de instructores de Pilates y yoga | Tentare',
     descripcion:
       'Disponibilidad semanal, vacaciones y bajas, tarifa por hora y liquidación mensual. Y un aviso cuando tu estudio depende demasiado de una sola persona.',
     grupo: 'funcionalidades',
-    etiqueta: 'Gestión de instructoras',
+    etiqueta: 'Gestión de instructores',
     resumen: 'Disponibilidad, horas, tarifas y liquidaciones de todo tu equipo.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
@@ -137,9 +137,9 @@ const FUNCIONALIDADES: PaginaSeo[] = [
   },
   {
     path: '/funcionalidades/sustituciones',
-    titulo: 'Sustituciones de instructoras automáticas | Tentare',
+    titulo: 'Sustituciones de instructores automáticas | Tentare',
     descripcion:
-      'Una instructora avisa de que no puede y Tentare busca sustituta, la contacta con tu visto bueno (o sola, en modo autónomo) y avisa a las alumnas.',
+      'Un instructor avisa de que no puede y Tentare busca sustituta, la contacta con tu visto bueno (o sola, en modo autónomo) y avisa a los clientes.',
     grupo: 'funcionalidades',
     etiqueta: 'Sustituciones',
     resumen: 'Tentare busca quién cubre la baja y espera tu sí: candidatas, contacto, escalado y aviso.',
@@ -158,20 +158,20 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     resumen: 'Bonos, cuotas con límites de clases, planes por tipo de clase y plazas fijas.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: '2026-12-06',
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/cobros-recurrentes', '/funcionalidades/reservas-online', '/funcionalidades/ficha-de-clienta', '/funcionalidades/plazas-fijas', '/recursos/bonos-de-pilates'],
   },
   {
     path: '/funcionalidades/plazas-fijas',
-    titulo: 'Plazas fijas: el sitio semanal de tus alumnas | Tentare',
+    titulo: 'Plazas fijas: el sitio semanal de tus clientes | Tentare',
     descripcion:
-      'Da a una alumna su plaza en la clase de cada semana y Tentare se la reserva sola. Con pausa para vacaciones y peticiones desde su propia app.',
+      'Da a un cliente su plaza en la clase de cada semana y Tentare se la reserva sola. Con pausa para vacaciones y peticiones desde su propia app.',
     grupo: 'funcionalidades',
     etiqueta: 'Plazas fijas',
     resumen: 'Su hueco semanal, reservado solo, con pausa y reglas propias.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: ACTUALIZADO_1_03,
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/bonos-y-membresias', '/funcionalidades/clases-recurrentes', '/funcionalidades/reservas-online', '/soluciones/estudio-de-pilates-reformer'],
   },
   {
@@ -220,12 +220,12 @@ const FUNCIONALIDADES: PaginaSeo[] = [
   },
   {
     path: '/funcionalidades/ficha-de-clienta',
-    titulo: 'Ficha de alumna y CRM para Pilates y yoga | Tentare',
+    titulo: 'Ficha de cliente y CRM para Pilates y yoga | Tentare',
     descripcion:
-      'Historial, bonos, asistencia y notas de cada alumna en un sitio, con ficha de salud (lesiones y adaptaciones) visible solo para quien debe verla.',
+      'Historial, bonos, asistencia y notas de cada cliente en un sitio, con ficha de salud (lesiones y adaptaciones) visible solo para quien debe verla.',
     grupo: 'funcionalidades',
-    etiqueta: 'Ficha de clienta',
-    resumen: 'Todo lo de cada alumna en una ficha, incluida su ficha de salud.',
+    etiqueta: 'Ficha de cliente',
+    resumen: 'Todo lo de cada cliente en una ficha, incluida su ficha de salud.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
@@ -259,7 +259,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/informes-y-rentabilidad',
     titulo: 'Informes de rentabilidad y ocupación de clases | Tentare',
     descripcion:
-      'Ingresos, ocupación por tipo de clase, retención y el margen de cada clase: lo que pagó cada asistente menos la tarifa real de la instructora.',
+      'Ingresos, ocupación por tipo de clase, retención y el margen de cada clase: lo que pagó cada asistente menos la tarifa real del instructor.',
     grupo: 'funcionalidades',
     etiqueta: 'Informes y rentabilidad',
     resumen: 'Qué clases dan dinero de verdad, clase por clase.',
@@ -286,7 +286,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/app-para-alumnas',
     titulo: 'App para estudios de Pilates y yoga, con tu marca | Tentare',
     descripcion:
-      'Tus alumnas reservan, compran y ven su progreso desde una app con tu nombre, tu logo y tus colores, que se instala en su móvil sin pasar por ninguna tienda.',
+      'Tus clientes reservan, compran y ven su progreso con tu nombre, tu logo y tus colores: desde la app de Tentare en App Store o instalada desde el navegador.',
     grupo: 'funcionalidades',
     etiqueta: 'App de marca',
     resumen: 'Tu estudio en su móvil, con tu nombre y no con el nuestro.',
@@ -300,7 +300,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/control-de-asistencia',
     titulo: 'Control de asistencia en clases de Pilates y yoga | Tentare',
     descripcion:
-      'Marca quién vino con el QR de cada alumna o sin hacer nada, y detecta a quien reserva y falla con un riesgo de plantón que pesa lo reciente.',
+      'Marca quién vino con el QR de cada cliente o sin hacer nada, y detecta a quien reserva y falla con un riesgo de plantón que pesa lo reciente.',
     grupo: 'funcionalidades',
     etiqueta: 'Control de asistencia',
     resumen: 'Quién vino y quién falló, con o sin escanear nada.',
@@ -313,7 +313,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/multi-centro',
     titulo: 'Software para cadenas de centros de Pilates y yoga | Tentare',
     descripcion:
-      'Varias sedes con un solo acceso y datos separados, menú compartido por cadena e instructoras en varios centros con rol y tarifa propios en cada uno.',
+      'Varias sedes con un solo acceso y datos separados, menú compartido por cadena e instructores en varios centros con rol y tarifa propios en cada uno.',
     grupo: 'funcionalidades',
     etiqueta: 'Varias sedes',
     resumen: 'Dos o más centros, con datos separados y un solo acceso.',
@@ -321,6 +321,71 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
     relacionadas: ['/funcionalidades/gestion-de-instructoras', '/precios', '/seguridad'],
+  },
+  {
+    path: '/funcionalidades/control-horario',
+    titulo: 'Control horario de instructores de Pilates y yoga | Tentare',
+    descripcion:
+      'Jornada con entrada y salida, hora real de cada clase y CSV mensual para tu gestoría. Para instructores contratados y autónomos de tu estudio.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Control horario',
+    resumen: 'Jornada, hora real de cada clase y CSV para la gestoría.',
+    prioridad: 0.8,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/sustituciones', '/funcionalidades/control-de-asistencia', '/funcionalidades/informes-y-rentabilidad'],
+  },
+  {
+    path: '/funcionalidades/tpv-y-caja',
+    titulo: 'TPV y caja para estudios de Pilates y yoga | Tentare',
+    descripcion:
+      'Vende bonos, clases y productos en el mostrador con efectivo, Bizum, tarjeta o transferencia, y cierra la caja con un arqueo al final del día.',
+    grupo: 'funcionalidades',
+    etiqueta: 'TPV y caja',
+    resumen: 'Cobra en el mostrador y cuadra el cajón al cerrar.',
+    prioridad: 0.8,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion', '/funcionalidades/bonos-y-membresias', '/funcionalidades/clase-de-prueba'],
+  },
+  {
+    path: '/funcionalidades/citas',
+    titulo: 'Citas y sesiones privadas de Pilates y yoga | Tentare',
+    descripcion:
+      'Valoraciones, sesiones privadas, fisioterapia y sesiones online con duración, aviso de solape y estados, aparte del calendario de clases.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Citas',
+    resumen: 'Sesiones privadas y valoraciones, aparte de las clases.',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/calendario-y-salas', '/funcionalidades/reservas-online', '/funcionalidades/gestion-de-instructoras', '/funcionalidades/facturacion'],
+  },
+  {
+    path: '/funcionalidades/cierre-de-ano',
+    titulo: 'Resumen de ingresos e IVA para tu gestoría | Tentare',
+    descripcion:
+      'Base imponible, IVA repercutido y total facturado por trimestre, en CSV o PDF, con envío automático a tu gestoría. Sin Excel, sin presentar impuestos.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Cierre de año',
+    resumen: 'Ingresos e IVA por trimestre, listos para tu gestoría.',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/facturacion', '/funcionalidades/informes-y-rentabilidad', '/funcionalidades/cobros-recurrentes'],
+  },
+  {
+    path: '/funcionalidades/clase-de-prueba',
+    titulo: 'Clase de prueba para estudios de Pilates y yoga | Tentare',
+    descripcion:
+      'Una clase de prueba por persona nueva, gratis o de pago, con una clase concreta, y el seguimiento de cuántas pruebas acaban comprando.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Clase de prueba',
+    resumen: 'Una prueba por persona nueva y cuántas acaban comprando.',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/bonos-y-membresias', '/funcionalidades/tpv-y-caja', '/funcionalidades/ficha-de-clienta'],
   },
 ];
 
@@ -334,6 +399,14 @@ const REVISADAS_7_OCT = new Set<string>(['tentare-vs-bsport', 'tentare-vs-eversp
 // ─── Registro completo ───────────────────────────────────────────────────────
 
 export const PAGINAS: PaginaSeo[] = [
+  {
+    path: '/desarrolladores',
+    titulo: 'API de Tentare: documentación para desarrolladores',
+    descripcion: 'Conecta tu estudio con la API v1 de Tentare: autenticación, permisos, sedes, paginación, errores y especificación OpenAPI para crear integraciones.',
+    grupo: 'software', etiqueta: 'API y desarrolladores',
+    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-12',
+    relacionadas: ['/funcionalidades', '/seguridad', '/ayuda'],
+  },
   {
     // Título y descripción de la home (6-oct-2026): `app/page.tsx` los lee de
     // aquí (`paginaDe('/')`), igual que el sitemap y los tests. Título ≤ 60 y
@@ -352,13 +425,13 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/',
     titulo: 'Software de gestión para Pilates y yoga en España | Tentare',
     descripcion:
-      'Programa para centros de Pilates y yoga: llena tus clases con reservas y lista de espera, app con tu marca para tus alumnas, bonos y cobros. Empieza gratis.',
+      'Software para estudios de Pilates Reformer, yoga y barre en España: reservas por sala, plazas fijas, bonos, cuotas, cobros y app con tu marca. Empieza gratis.',
     grupo: 'home',
     etiqueta: 'Inicio',
     prioridad: 1,
     changeFrequency: 'weekly',
     relacionadas: ['/funcionalidades', '/precios', '/comparativa', '/soluciones/programa-de-gestion-para-estudio-de-pilates'],
-    actualizado: '2026-10-15',
+    actualizado: '2026-12-21',
   },
   {
     path: '/precios',
@@ -377,13 +450,13 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/funcionalidades',
     titulo: 'Funcionalidades: software para Pilates y yoga | Tentare',
     descripcion:
-      'Todo lo que hace Tentare, área por área: reservas, lista de espera, salas, instructoras, sustituciones, bonos, cobros, facturación, fichas e informes.',
+      'Todo lo que hace Tentare, área por área: reservas, lista de espera, salas, instructores, sustituciones, bonos, cobros, facturación, fichas e informes.',
     grupo: 'funcionalidades',
     etiqueta: 'Funcionalidades',
     resumen: 'El mapa completo del producto, área por área.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: PUBLICADO,
+    actualizado: '2026-12-21',
     relacionadas: ['/precios', '/comparativa', '/recursos'],
   },
   ...FUNCIONALIDADES,
@@ -394,11 +467,11 @@ export const PAGINAS: PaginaSeo[] = [
   // marketplace — ver el comentario sobre PREFIJOS_NO_INDEXABLES más arriba.
   {
     path: '/network',
-    titulo: 'Tentare Network — Encuentra tu instructora de Pilates y Yoga',
-    descripcion: 'Directorio público de instructoras de Pilates y Yoga, por especialidad, ciudad y disponibilidad. El alta de perfiles nuevos está cerrada por ahora.',
+    titulo: 'Tentare Network — Encuentra tu instructor de Pilates y Yoga',
+    descripcion: 'Directorio público de instructores de Pilates y Yoga, por especialidad, ciudad y disponibilidad. El alta de perfiles nuevos está cerrada por ahora.',
     grupo: 'funcionalidades',
     etiqueta: 'Tentare Network',
-    resumen: 'El directorio público de instructoras de Pilates y Yoga.',
+    resumen: 'El directorio público de instructores de Pilates y Yoga.',
     prioridad: 0.8,
     changeFrequency: 'weekly',
     relacionadas: ['/network/instructoras', '/funcionalidades/sustituciones', '/recursos/como-ser-instructora-de-pilates'],
@@ -412,10 +485,10 @@ export const PAGINAS: PaginaSeo[] = [
   // vive en EXCEPCIONES_INDEXABLES, no aquí.
   {
     path: '/network/instructoras',
-    titulo: 'Instructoras de Pilates y Yoga | Tentare Network',
-    descripcion: 'Encuentra instructoras de Pilates y Yoga disponibles cerca de ti. Filtra por especialidad, ubicación y disponibilidad.',
+    titulo: 'Instructores de Pilates y Yoga | Tentare Network',
+    descripcion: 'Encuentra instructores de Pilates y Yoga disponibles cerca de ti. Filtra por especialidad, ubicación y disponibilidad.',
     grupo: 'funcionalidades',
-    etiqueta: 'Marketplace de instructoras',
+    etiqueta: 'Marketplace de instructores',
     resumen: 'El marketplace de Tentare Network, con filtros reales.',
     prioridad: 0.7,
     changeFrequency: 'daily',
@@ -428,10 +501,10 @@ export const PAGINAS: PaginaSeo[] = [
   // punto de conversión, no de descubrimiento.
   {
     path: '/network/crear-perfil',
-    titulo: 'Crea tu perfil de instructora | Tentare Network',
+    titulo: 'Crea tu perfil de instructor | Tentare Network',
     descripcion: 'El alta de perfiles nuevos en Tentare Network está cerrada por ahora. Quien ya tiene perfil puede seguir editándolo.',
     grupo: 'funcionalidades',
-    etiqueta: 'Alta de instructora',
+    etiqueta: 'Alta de instructor',
     resumen: 'El alta de perfiles nuevos, cerrada por ahora.',
     prioridad: 0.5,
     changeFrequency: 'monthly',
@@ -447,7 +520,7 @@ export const PAGINAS: PaginaSeo[] = [
   {
     path: '/network/terminos',
     titulo: 'Términos y condiciones — Tentare Network',
-    descripcion: 'Condiciones de uso de Tentare Network: cómo funciona el contacto entre instructoras y estudios, verificación de perfiles y moderación.',
+    descripcion: 'Condiciones de uso de Tentare Network: cómo funciona el contacto entre instructores y estudios, verificación de perfiles y moderación.',
     grupo: 'legal',
     etiqueta: 'Términos de Network',
     prioridad: 0.3,
@@ -457,7 +530,7 @@ export const PAGINAS: PaginaSeo[] = [
   {
     path: '/network/privacidad',
     titulo: 'Política de privacidad — Tentare Network',
-    descripcion: 'Cómo trata Tentare Network los datos de instructoras y estudios: qué se publica, qué queda privado y cómo se verifica un perfil.',
+    descripcion: 'Cómo trata Tentare Network los datos de instructores y estudios: qué se publica, qué queda privado y cómo se verifica un perfil.',
     grupo: 'legal',
     etiqueta: 'Privacidad de Network',
     prioridad: 0.3,
@@ -564,7 +637,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/comparativa/tentare-vs-glofox',
     titulo: '¿Glofox merece la pena? Precios y alternativa para Pilates',
     descripcion:
-      'Glofox: precio publicado (en dólares), permanencia, plaza por reformer y sustitución de instructoras, frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia).',
+      'Glofox: precio publicado (en dólares), permanencia, plaza por reformer y sustitución de instructores, frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia).',
     grupo: 'software',
     etiqueta: 'Tentare vs Glofox',
     prioridad: 0.7,
@@ -577,7 +650,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/soluciones/cambiar-de-software',
     titulo: 'Cambiarte a Tentare desde otro software, sin perder nada',
     descripcion:
-      'Migración de clientas, bonos, clases, reservas y pagos históricos, revisada antes de tocar nada y reversible con un clic.',
+      'Migración de clientes, bonos, clases, reservas y pagos históricos, revisada antes de tocar nada y reversible con un clic.',
     grupo: 'soluciones',
     etiqueta: 'Cambiarte de software',
     resumen: 'Cambiarte sin perder tus datos.',
@@ -633,7 +706,7 @@ export const PAGINAS: PaginaSeo[] = [
   // página propia.
   {
     path: '/soluciones/estudio-de-pilates-reformer',
-    titulo: 'Reservas por reformer: software para Pilates | Tentare',
+    titulo: 'Software para estudios de Pilates Reformer | Tentare',
     descripcion:
       'Reservas por reformer, aforo por sala, plazas fijas y lista de espera automática para estudios de Pilates reformer. Empieza gratis, sin tarjeta.',
     grupo: 'soluciones',
@@ -641,7 +714,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Cada reformer, una plaza: aforo por sala, plazas fijas y lista de espera.',
     prioridad: 0.8,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/calendario-y-salas', '/funcionalidades/lista-de-espera', '/funcionalidades/plazas-fijas', '/recursos/precios-reformer-mat'],
   },
   {
@@ -663,23 +736,35 @@ export const PAGINAS: PaginaSeo[] = [
   // Índice de /soluciones: hasta el 23-sep era un 404 aunque colgaran de él
   // tres páginas.
   {
-    path: '/soluciones',
-    titulo: 'Soluciones: Pilates, reformer y yoga | Tentare',
+    path: '/estudios',
+    titulo: 'Estudios de Pilates y yoga con reserva online | Tentare',
     descripcion:
-      'Tentare para cada tipo de estudio: Pilates, Pilates reformer, yoga, varias sedes o quien viene de otro programa. Reservas, bonos y cobros con precio público.',
+      'Encuentra un estudio de Pilates o yoga: dirección, horario, precios y reserva online. Estudios que gestionan sus clases con Tentare.',
+    grupo: 'software',
+    etiqueta: 'Estudios',
+    resumen: 'Los estudios en los que puedes reservar online.',
+    prioridad: 0.7,
+    changeFrequency: 'daily',
+    relacionadas: ['/soluciones'],
+  },
+  {
+    path: '/soluciones',
+    titulo: 'Soluciones: Pilates, yoga y barre | Tentare',
+    descripcion:
+      'Gestión para estudios de Pilates Reformer, yoga y barre: reservas, aforos, bonos y cuotas. Consulta cómo configurarlo, sus requisitos y el precio público.',
     grupo: 'soluciones',
     etiqueta: 'Soluciones',
     resumen: 'Tentare según el tipo de estudio.',
     prioridad: 0.6,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-21',
     relacionadas: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/soluciones/abrir-un-estudio', '/funcionalidades/multi-centro', '/soluciones/cambiar-de-software'],
   },
   {
     path: '/recursos',
     titulo: 'Guías: gestionar un estudio de Pilates y yoga | Tentare',
     descripcion:
-      'Guías prácticas para propietarias de estudios de Pilates y yoga: ocupación, precios, sustituciones, retención y la parte administrativa que nadie te contó.',
+      'Guías prácticas para propietarios de estudios de Pilates y yoga: ocupación, precios, sustituciones, retención y la parte administrativa que nadie te contó.',
     grupo: 'recursos',
     etiqueta: 'Recursos',
     resumen: 'Guías prácticas de gestión, sin humo.',
@@ -771,22 +856,22 @@ export const PAGINAS: PaginaSeo[] = [
   // las guías y el JSON-LD de la organización (`founder`).
   {
     path: '/sobre-tentare',
-    titulo: 'Sobre Tentare: quién hay detrás del software',
+    titulo: 'Qué es Tentare: producto, funciones y empresa',
     descripcion:
-      'Tentare es un software de gestión para estudios de Pilates y yoga hecho en España. Quién lo hace, cómo trabajamos y cómo contactar con nosotros.',
+      'Tentare es un software para estudios de Pilates y yoga en España. Conoce sus funciones, precios, integraciones disponibles y quién está detrás.',
     grupo: 'software',
     etiqueta: 'Sobre Tentare',
     resumen: 'Quién hay detrás y cómo trabajamos.',
     prioridad: 0.5,
     changeFrequency: 'yearly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-21',
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {
     path: '/seguridad',
     titulo: 'Seguridad y privacidad — Tentare',
     descripcion:
-      'Cómo protege Tentare los datos de tu estudio y de tus alumnas: aislamiento por estudio, base de datos en la UE, RGPD, pagos con Stripe y copias de seguridad.',
+      'Cómo protege Tentare los datos de tu estudio y de tus clientes: aislamiento por estudio, base de datos en la UE, RGPD, pagos con Stripe y copias de seguridad.',
     grupo: 'recursos',
     etiqueta: 'Seguridad',
     resumen: 'Aislamiento por estudio, RGPD y base de datos en la UE.',
@@ -828,13 +913,37 @@ export const PAGINAS: PaginaSeo[] = [
   {
     path: '/edicion/invierno-26',
     titulo: 'Tentare Edición Invierno 26 | Todo lo nuevo en Tentare',
-    descripcion: 'Más de 250 actualizaciones de Tentare desde la versión 1.0: la app de tus alumnas, el calendario, los cobros, tu web y tu equipo.',
+    descripcion: 'Más de 250 actualizaciones de Tentare desde la versión 1.0: la app de tus clientes, el calendario, los cobros, tu web y tu equipo.',
     grupo: 'ayuda',
     etiqueta: 'Tentare Edición Invierno 26',
     prioridad: 0.6,
     changeFrequency: 'monthly',
     actualizado: '2026-11-23',
     relacionadas: ['/ayuda/novedades', '/ayuda'],
+  },
+  // Tentare Editions. Las guarda la puerta de publicación (lib/editions/publicacion.ts): hasta que una edición se
+  // publica, su página da 404 y app/sitemap.ts no la incluye.
+  {
+    path: '/editions',
+    titulo: 'Tentare Editions · Todas las ediciones',
+    descripcion: 'Las grandes actualizaciones de Tentare, contadas edición a edición: qué cambia para tu estudio y para tus clientes.',
+    grupo: 'ayuda',
+    etiqueta: 'Tentare Editions',
+    prioridad: 0.5,
+    changeFrequency: 'monthly',
+    relacionadas: ['/edicion/invierno-26'],
+  },
+  {
+    path: '/editions/2027',
+    titulo: 'Tentare Editions 2027 · Conecta a tu cliente',
+    descripcion:
+      'Tentare en el App Store, una app nueva para tus clientes, un buscador de estudios, comunidad, membresías con tus reglas y campañas que se miden.',
+    grupo: 'ayuda',
+    etiqueta: 'Tentare Editions 2027',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2027-01-01',
+    relacionadas: ['/editions', '/ayuda/novedades'],
   },
   {
     path: '/ayuda/novedades',

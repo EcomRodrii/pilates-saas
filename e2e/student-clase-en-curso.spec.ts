@@ -42,10 +42,8 @@ const A_LAS = (hhmm: string) => new Date(`2026-08-12T${hhmm}:00+02:00`);
 const badgeEnCurso = (page: Page) => page.getByTestId('badge-en-curso');
 /** El rótulo de la tarjeta héroe, EXACTO (ver el aviso de arriba). */
 // ⚠️ La REGIÓN, no el texto. Desde que el estado vacío de Inicio se rediseñó,
-// «Tu próxima clase» también se lee cuando NO hay ninguna —es el rótulo de la
-// tarjeta vacía, como en la maqueta—, así que buscar ese texto ya no distingue
-// «hay clase» de «no hay». Lo que sí distingue es la tarjeta: `TarjetaProximaClase`
-// se anuncia como región con ese nombre y el estado vacío no se anuncia.
+// la región «Tu próxima clase» está también cuando NO hay ninguna. Lo que distingue
+// «hay clase» de «no hay» es su tarjeta (`fila-horario`) o el «Aún no hay reservas».
 const rotuloProxima = (page: Page) => page.getByRole('region', { name: 'Tu próxima clase' });
 const rotuloEnCurso = (page: Page) => page.getByText(/^Tu clase, en curso$/);
 
@@ -86,7 +84,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/reservar`);
 
     // Antes de empezar: nada de «en curso», y sí el badge de plazas.
-    await expect(page.getByText('10 plazas').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('0/10 ocupadas').first()).toBeVisible({ timeout: 30_000 });
     await expect(badgeEnCurso(page)).toHaveCount(0);
 
     // Pasan 40 minutos con la pestaña abierta. `fastForward` dispara los
@@ -95,8 +93,8 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
 
     await expect(badgeEnCurso(page).first()).toBeVisible();
     // Y las plazas dejan de anunciarse: ya no se puede reservar, así que seguir
-    // ofreciendo «10 plazas» sería prometer algo que el servidor rechaza.
-    await expect(page.getByText('10 plazas')).toHaveCount(0);
+    // ofreciendo plazas sería prometer algo que el servidor rechaza.
+    await expect(page.getByText('0/10 ocupadas')).toHaveCount(0);
   });
 
   test('cuando termina, el badge se va solo', async ({ page }) => {
@@ -116,8 +114,23 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(base);
 
     await expect(rotuloEnCurso(page)).toBeVisible({ timeout: 30_000 });
+    // En curso, la región cambia de nombre: ya no hay «próxima».
     await expect(rotuloProxima(page)).toHaveCount(0);
-    await expect(page.getByText(/hasta las\s+10:50/)).toBeVisible();
+    await expect(page.getByText(/Hasta las\s+10:50/)).toBeVisible();
+  });
+
+  // El diseño nuevo seguía anunciándola como «Tu próximo Me Time» mientras se daba.
+  test('en el Inicio nuevo también dice que está en curso, y hasta cuándo', async ({ page }) => {
+    await montar(page, { conReserva: true });
+    await page.route('**/api/app/seguir*', (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ slugs: [], seguidores: null }) }));
+    await page.clock.setFixedTime(A_LAS('10:30'));
+    await page.goto(`${base}?nueva=1`);
+
+    const ahora = page.getByRole('region', { name: 'Tu clase de ahora' });
+    await expect(ahora.getByRole('heading', { name: 'Tu clase, en curso' })).toBeVisible({ timeout: 30_000 });
+    await expect(ahora.getByText('Hasta las 10:50')).toBeVisible();
+    await expect(page.getByText('Tu próximo Me Time')).toHaveCount(0);
   });
 
   // El bug que había al lado y que este cambio deja arreglado: con el filtro por
@@ -131,8 +144,8 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     // Afirmación POSITIVA, no solo la ausencia de la tarjeta: la pantalla tiene
     // que caer en su estado vacío («Mira el horario…»). Un `toHaveCount(0)` a
     // secas también pasaría con la página en blanco o con un error de carga.
-    await expect(page.getByText(/Mira el horario para encontrar tu próxima clase/i)).toBeVisible({ timeout: 30_000 });
-    await expect(rotuloProxima(page)).toHaveCount(0);
+    await expect(rotuloProxima(page).getByText('Aún no hay reservas')).toBeVisible({ timeout: 30_000 });
+    await expect(rotuloProxima(page).getByTestId('fila-horario')).toHaveCount(0);
     await expect(rotuloEnCurso(page)).toHaveCount(0);
   });
 
@@ -142,7 +155,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/mis-reservas`);
 
     await expect(badgeEnCurso(page).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Reservada ✓', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(0);
     // Una sola vez y con la hora de fin (6-oct-2026): el rótulo «Tu clase, en curso» al lado del badge decía lo mismo.
     const heroe = page.getByRole('region', { name: 'Tu clase de ahora' });
     await expect(heroe.getByTestId('badge-en-curso')).toHaveText(/En curso\s*·\s*hasta 10:50/);
@@ -158,7 +171,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/reservar`);
 
     await expect(page.getByTestId('badge-terminada').first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('10 plazas')).toHaveCount(0);
+    await expect(page.getByText('0/10 ocupadas')).toHaveCount(0);
   });
 
   test('la ficha de una clase ya empezada no ofrece reservar', async ({ page }) => {

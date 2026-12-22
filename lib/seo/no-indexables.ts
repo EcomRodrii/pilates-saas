@@ -26,6 +26,8 @@ export const PREFIJOS_NO_INDEXABLES = [
   '/empieza',
   // La demo personalizada con Tenti (app/demo): una herramienta con estado, no contenido.
   '/demo',
+  // La portada de la app Tentare Manager (app/manager): una puerta de entrada, no contenido.
+  '/manager',
   // Puente del magic link para el widget embebido (Modo B) — se abre en una
   // pestaña emergente y se cierra sola, nunca contenido a visitar (Fase 2 del
   // Booking Engine, docs/auth-widget-diseno.md §2/§6).
@@ -62,13 +64,13 @@ export const PREFIJOS_NO_INDEXABLES = [
   // los resultados: con él bloqueado, Tentare salía con el icono genérico.
   '/portal', '/kiosk', '/i/',
   // Enlaces firmados de un solo uso
-  '/aceptar-sustitucion', '/confirmar-reserva', '/disponibilidad', '/no-puedo', '/valorar',
+  '/aceptar-sustitucion', '/confirmar-reserva', '/disponibilidad', '/no-puedo', '/valorar', '/whatsapp',
   // Panel de gestión — TODOS los segmentos de app/(dashboard)
   '/actualizaciones', '/asistente', '/automatizaciones', '/bienvenido-apertura', '/calendario', '/centro-de-control', '/chat', '/cierre', '/citas',
   '/clientas', '/cobros', '/comunidad', '/configuracion', '/contenido', '/dashboard',
   '/equipo', '/explorar-funciones', '/facturas', '/festivos', '/informes', '/libreta', '/marketing',
   '/mensajeria', '/mi-perfil', '/migracion', '/notificaciones', '/ondemand', '/pagos',
-  '/pos', '/primeros-pasos', '/productos', '/puesta-en-marcha', '/socios', '/sustituciones', '/transacciones',
+  '/pos', '/primeros-pasos', '/productos', '/puesta-en-marcha', '/rendimiento', '/socios', '/sustituciones', '/transacciones',
   // Veri*Factu: la declaración responsable del SIF (lleva datos del productor)
   // y cualquier pantalla futura del envío a la AEAT.
   '/verifactu',

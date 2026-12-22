@@ -120,7 +120,7 @@ export const PERFILES_SEED_E2E: readonly PerfilNetworkPublico[] = [
   {
     id: 'perfil-e2e-1', slug: 'marta-gomez-e2e', nombre: 'Marta Gómez',
     fotoUrl: null, ciudad: 'Madrid', zona: 'Salamanca', radioKm: 10,
-    descripcion: 'Instructora de reformer con más de 8 años de experiencia.',
+    descripcion: 'Instructor de reformer con más de 8 años de experiencia.',
     especialidades: ['reformer', 'mat'], aniosExperiencia: 8, tarifaRango: '25-30',
     disponibilidadEstado: 'disponible', disponibilidadHorarios: ['mananas', 'tardes'],
     tipoTrabajo: ['freelance', 'sustituciones'],
@@ -137,7 +137,7 @@ export const PERFILES_SEED_E2E: readonly PerfilNetworkPublico[] = [
   {
     id: 'perfil-e2e-2', slug: 'sofia-ruiz-e2e', nombre: 'Sofía Ruiz',
     fotoUrl: null, ciudad: 'Barcelona', zona: null, radioKm: null,
-    descripcion: 'Profesora de yoga y HIIT, disponible para clases puntuales.',
+    descripcion: 'Instructor de yoga y HIIT, disponible para clases puntuales.',
     especialidades: ['yoga', 'hiit'], aniosExperiencia: 3, tarifaRango: null,
     disponibilidadEstado: 'buscando_trabajo', disponibilidadHorarios: ['noches', 'fines_semana'],
     tipoTrabajo: ['clases_puntuales'],

@@ -6,6 +6,8 @@ import { pasoDelPortal } from '@/lib/student/doble-factor-portal';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { personaEnElDispositivo } from '@/lib/student/persona-dispositivo';
 import { enMarcoSoloMirar } from '@/lib/student/solo-mirar';
+import { credencialesPortal } from '@/lib/student/sesion-portal-app';
+import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion';
 
 /** La sesión es buena pero le falta el segundo paso (lo dice `/api/public/session`). */
 class SegundoPasoPendiente extends Error {}
@@ -16,6 +18,13 @@ class SinFicha extends Error {}
 // sola petición a /api/public/session por (estudio, usuario), no una por
 // componente montado. Ver sesion-cache.ts.
 const cacheSocia = new CacheSesion<SociaSesion | null>(30_000);
+
+// Acaba de crearse su ficha (al reservar): todas las instancias montadas vuelven a preguntar.
+// Comparten el vuelo forzado, así que es una sola petición.
+const alCrearFicha = new Set<() => unknown>();
+export function avisarFichaCreada(): Promise<unknown> {
+  return Promise.all([...alCrearFicha].map((f) => f()));
+}
 
 // La última sesión RESUELTA por estudio, para que un componente que se monta de
 // nuevo (cambiar de pestaña en la app de la alumna) arranque ya resuelto en vez
@@ -72,10 +81,23 @@ export function useSesionWidget(slug: string, baseUrl = '') {
   const [segundoPaso, setSegundoPaso] = useState(false);
   // Solo con el 404 del servidor: un fallo de red o un 500 NO es «no eres alumna».
   const [sinFicha, setSinFicha] = useState(false);
+  // Hay sesión guardada pero no se puede renovar ahora (sin red o fallo del servidor). NO es «no ha entrado».
+  const [sinConexion, setSinConexion] = useState(false);
 
   const resolver = useCallback(async (forzar = false) => {
     const claveRecordada = `${baseUrl}|${slug}`;
     const soloMirar = baseUrl === '' && enMarcoSoloMirar();
+    // ⚠️ `getSession()` da null también cuando el token caducó y la renovación falló por la red: antes de tratarlo
+    // como «fuera», se intenta recuperar. Si sigue sin poder, no se toca nada (ni se manda a entrar).
+    if (!soloMirar && (await credencialesPortal.leer()).estado === 'recuperable') {
+      setSinConexion(true);
+      const r = await credencialesPortal.recuperar({});
+      if (!r.ok && r.motivo === 'sin-red') {
+        if (recordadas.has(claveRecordada)) setIsLoading(false);
+        return;
+      }
+    }
+    setSinConexion(false);
     const { data: { session: sb } } = soloMirar ? { data: { session: null } } : await supabasePortal.auth.getSession();
     if (!sb?.access_token) {
       recordadas.delete(claveRecordada);
@@ -140,7 +162,15 @@ export function useSesionWidget(slug: string, baseUrl = '') {
     return () => sub.subscription.unsubscribe();
   }, [resolver]);
 
+  useEffect(() => {
+    const otra = () => resolver(true);
+    alCrearFicha.add(otra);
+    return () => { alCrearFicha.delete(otra); };
+  }, [resolver]);
+
+  useReintentarSinConexion(sinConexion, resolver);
+
   // `refrescar` (tras login/alta/firma): siempre al servidor.
   const refrescar = useCallback(() => resolver(true), [resolver]);
-  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, sinFicha, refrescar };
+  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, sinFicha, sinConexion, refrescar };
 }

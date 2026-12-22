@@ -1,5 +1,8 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { sembrarSociaCompleta, SLUG, type OpcionesSocia } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // Mi plan (antes «Bonos»; P4-D y E, 5-oct-2026): los movimientos del bono, del ledger (`POST /api/public/mis-bonos`), y «Esta semana» de
 // una cuota con tope. Con CONTADOR de peticiones en cada camino de fallo: «no dijo 0 de 2» puede ser verdad por no haber
@@ -113,7 +116,7 @@ test('si no se puede contar la semana, se dice; nunca un «0 de 2»', async ({ p
 test('una cuota sin tope no pregunta nada ni pinta la semana', async ({ page }) => {
   const { a, cuerpos } = await montar(page, { bono: null, cuota: true }, (_c, r) => r.fulfill(json({ movimientos: null, semanas: [] })));
   await page.goto(BONOS, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('cuota-hero')).toBeVisible();
   await expect(page.getByTestId('semana-cuota')).toHaveCount(0);
   expect(cuerpos).toEqual([]);

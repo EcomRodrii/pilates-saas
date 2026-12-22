@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Las cifras de Paquetes en el panel nuevo (14-oct-2026) y lo que enseña cada
+// Las cifras de Membresías en el panel nuevo (14-oct-2026) y lo que enseña cada
 // tarjeta de tarifa.
 //
 // «Vigente» = ACTIVA y sin fecha de fin pasada: el mismo criterio que el
@@ -145,6 +145,8 @@ export interface PlanParaTarjeta {
   /** Cuota combinada: tope semanal por tipo de clase (`PlanTarifa.limitePorTipo`). */
   limitePorTipo?: Record<string, number | null>;
   periodicidadMeses?: number | null;
+  /** Cuota repartida por actividad (`PlanTarifa.repartoSesiones`). */
+  repartoSesiones?: { sesiones: number }[] | null;
 }
 
 export interface DatosDeTarjeta {
@@ -161,6 +163,10 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 export function datosDeTarjeta(plan: PlanParaTarjeta): DatosDeTarjeta {
   const tope = plan.limiteSemanal && plan.limiteSemanal > 0 ? plan.limiteSemanal : null;
   if (plan.tipo === 'MENSUAL') {
+    if (plan.repartoSesiones?.length) {
+      const total = plan.repartoSesiones.reduce((t, g) => t + g.sesiones, 0);
+      return { sesiones: `${plural(total, 'sesión', 'sesiones')} al mes, por actividad`, caducidad: 'Se renueva cada mes', porSesion: null };
+    }
     // Sin tope total puede tenerlo por tipo («2 de Máquina + 1 de Gyrotonic»): entonces no es «sin límite».
     const porTipo = Object.values(plan.limitePorTipo ?? {}).some(v => v != null && v > 0);
     return {

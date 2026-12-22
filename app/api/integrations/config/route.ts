@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede ver las credenciales' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede ver las credenciales' }, { status: 403 });
   }
 
   const tipo = req.nextUrl.searchParams.get('tipo');
@@ -88,7 +88,7 @@ export async function PUT(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede cambiar las integraciones' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede cambiar las integraciones' }, { status: 403 });
   }
   const cuerpo = await req.json().catch(() => null) as
     { tipo?: unknown; activo?: unknown; config?: unknown; reiniciarSalud?: unknown } | null;
@@ -98,6 +98,14 @@ export async function PUT(req: NextRequest) {
   }
   let config = cuerpo.config;
   let verificada: boolean | undefined;
+  // Conectado por Meta, el navegador no tiene el token (el GET no se lo da): guardar las casillas no puede borrarlo.
+  if (tipo === 'WHATSAPP' && cuerpo.activo && config.wabaId && !config.token) {
+    const guardada = (await dbGetIntegracionConfig(sesion.studioId, tipo))?.config ?? {};
+    if (guardada.wabaId !== config.wabaId || !guardada.token) {
+      return NextResponse.json({ error: 'La conexión ha cambiado. Vuelve a abrir WhatsApp e inténtalo.' }, { status: 409 });
+    }
+    config = { ...config, token: guardada.token };
+  }
   if (tipo === 'URBAN_SPORTS_CLUB') {
     // Los IDs de USC se comprueban en el servidor (ni repetidos entre estudios
     // ni inventados) y «verificado» lo pone solo el servidor.

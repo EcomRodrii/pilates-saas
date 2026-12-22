@@ -100,6 +100,15 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
     : typeof error === 'string' ? error
     : '';
 
+  // Opt-in del estudio «no admitir menores» (trigger `socios_bloquear_menores`): el motivo es de negocio, no un fallo.
+  if (/EDAD_NO_DECLARADA/.test(msg)) return 'Este estudio no admite menores: confirma que la persona tiene 18 años o más para darla de alta.';
+  if (/MENOR_DE_EDAD/.test(msg)) return 'Este estudio no admite altas de menores de 18 años.';
+  // Cortesías (migr 20261220140000): reglas de negocio, no fallos.
+  if (/CORTESIA_NO_SE_RENUEVA/.test(msg)) return 'Es una cortesía: no se renueva ni se reactiva. Para que siga, asígnale un plan de pago (con su matrícula si es el primero).';
+  // Renovación cobrada que se está completando sola (migr 20261221150000): cambiar la fecha a mano daría dos periodos.
+  if (/ENTREGA_RENOVACION_PENDIENTE/.test(msg)) return 'Esta cuota tiene una renovación ya cobrada que se está completando sola. Espera a que termine antes de cambiar la fecha.';
+  if (/CORTESIA_SOLO_SERVIDOR/.test(msg)) return 'Las cortesías solo se dan desde «Asignar plan» → «Dárselo sin cobrar».';
+
   // El ÚNICO caso en el que "revisa tu conexión" es verdad.
   if (e.name === 'AbortError' || /load failed|failed to fetch|networkerror|network request failed|the operation was aborted/i.test(msg)) {
     return ERROR_RED;
@@ -128,6 +137,11 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   if (/CONGELACION_NO_PERMITIDA/.test(msg)) {
     return 'Tu estudio tiene apagada la congelación de cuotas y bonos. Puedes encenderla en Configuración → Cobros y facturas → Congelar una cuota o un bono.';
   }
+  // «Máximo de altas activas» de una cuota (migr 20261217100000): el trigger de suscripciones rechaza el alta (o la
+  // reactivación) de la ficha con la cuota llena. No se ha creado nada.
+  if (/CUPO_ALTAS_LLENO/.test(msg)) {
+    return 'Esa cuota está completa: ya tiene todas las plazas ocupadas o reservadas. Si quieres darle una plaza a más gente, sube el máximo en Membresías → Editar tarifa → Disponibilidad.';
+  }
   if (/ETAPA_AGOTADA/.test(msg)) {
     return 'Las plazas de esa oferta se han agotado. Si quieres vender más, amplía el cupo de la etapa en Resumen.';
   }
@@ -137,7 +151,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   // que vuelva a entrar, la gerencia no cambia la penalización, el plazo para
   // cancelar ni el exigir plan. Se dice de quién es la decisión.
   if (code === '42501' && /tipos_clase_dinero_solo_propietaria/i.test(msg)) {
-    return 'Esa regla la cambia la propietaria del estudio.';
+    return 'Esa regla la cambia el propietario del estudio.';
   }
   // COBRADO lo escribe el servidor (trigger `recibos_cobrado_solo_servidor`, migr 20261001131500).
   // Es un 42501, pero «vuelve a entrar» sería un mal consejo y falso: el permiso está bien. Lo que
@@ -177,13 +191,23 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   if (code === '23502' || /null value in column/i.test(msg)) {
     return 'Falta algún campo obligatorio.';
   }
+  // Reglas mínimas de clases y salas (migr 20261220120000): se dice cuál, no «revisa los datos».
+  if (/sesiones_fin_despues_de_inicio/.test(msg)) {
+    return 'La hora de fin de la clase tiene que ser posterior a la de inicio.';
+  }
+  if (/sesiones_aforo_minimo_uno/.test(msg)) {
+    return 'Una clase necesita al menos 1 plaza.';
+  }
+  if (/salas_capacidad_minima_uno/.test(msg)) {
+    return 'En una sala tiene que caber al menos 1 persona.';
+  }
   if (code === '23514' || /violates check constraint/i.test(msg)) {
     return 'Alguno de los datos no es válido. Revísalo y vuelve a intentarlo.';
   }
   // 23P01: violación de exclusión (GiST anti-solape de sala/instructora). Es el
   // motivo típico de que mover una clase a otra hora no llegue a guardarse.
   if (code === '23P01' || /exclusion constraint|conflicting key value/i.test(msg)) {
-    return 'Esa sala o instructora ya tiene una clase a esa hora. Elige otro hueco.';
+    return 'Esa sala o instructor ya tiene una clase a esa hora. Elige otro hueco.';
   }
   // Si el servidor mandó una frase apta para una persona, es mejor que la
   // nuestra — y eso vale TAMBIÉN con un 4xx. Este `if` estaba antes de la línea

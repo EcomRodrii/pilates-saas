@@ -43,6 +43,10 @@ export const PUSH_POR_TIPO: Record<RolConPushPorTipo, GrupoPush[]> = {
           evento: EVENTOS.RESERVA_OFERTA_LISTA_ESPERA, titulo: 'Plaza libre en la lista de espera',
           detalle: 'Tienes un plazo para aceptarla: sin este aviso puedes perderla',
         },
+        {
+          evento: EVENTOS.CUOTA_ESPERA_PLAZA, titulo: 'Plaza libre en tu mensualidad en espera',
+          detalle: 'Tienes un plazo para comprarla: sin este aviso puedes perderla',
+        },
         { evento: EVENTOS.RESERVA_PLAZA_LIBERADA, titulo: 'Plaza conseguida desde la lista de espera' },
         { evento: EVENTOS.RESERVA_PLAZA_FIJA_NO_MATERIALIZADA, titulo: 'Tu clase fija no se ha podido reservar' },
         { evento: EVENTOS.PLAZA_FIJA_RESPUESTA, titulo: 'Respuesta a tu petición de clase fija' },
@@ -56,7 +60,7 @@ export const PUSH_POR_TIPO: Record<RolConPushPorTipo, GrupoPush[]> = {
       tipos: [
         { evento: EVENTOS.CLASE_CANCELADA, titulo: 'Clase cancelada' },
         { evento: EVENTOS.CLASE_MODIFICADA, titulo: 'Cambio de hora o sala' },
-        { evento: EVENTOS.CLASE_SUSTITUTA, titulo: 'Otra instructora da tu clase' },
+        { evento: EVENTOS.CLASE_SUSTITUTA, titulo: 'Otro instructor da tu clase' },
       ],
     },
     {
@@ -75,6 +79,9 @@ export const PUSH_POR_TIPO: Record<RolConPushPorTipo, GrupoPush[]> = {
       titulo: 'Mensajes',
       tipos: [
         { evento: EVENTOS.MENSAJE_RECIBIDO, titulo: 'Mensajes nuevos' },
+        { evento: EVENTOS.AMIGA_SOLICITUD, titulo: 'Solicitudes de amistad' },
+        { evento: EVENTOS.AMIGA_AVISA_CLASE, titulo: 'Una amiga te avisa de una clase' },
+        { evento: EVENTOS.AMIGA_RESPONDE, titulo: 'Una amiga responde a tu invitación' },
         { evento: EVENTOS.POST_COMUNIDAD_NUEVO, titulo: 'Novedades en el tablón' },
         { evento: EVENTOS.DOCUMENTO_SOCIO_NUEVO, titulo: 'Documentos nuevos' },
         { evento: EVENTOS.OPENING_ABRIMOS, titulo: 'Aviso de que el estudio abre' },

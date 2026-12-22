@@ -14,7 +14,7 @@ const dest = (role: Recipient['role'], extra: Partial<Recipient> = {}): Recipien
   role, userId: UID, nombre: 'X', email: null, ...extra,
 });
 
-test('la misma persona como staff y como socia recibe DOS filas, no una', () => {
+test('la misma persona como staff y como cliente recibe DOS filas, no una', () => {
   // El bug: `pago.fallido` (audiencia `mostrador-y-socia`) para quien es
   // propietaria Y socia del mismo estudio generaba la misma clave dos veces, la
   // segunda chocaba y desaparecía. Con el centro partido en dos bandejas, ese
@@ -64,7 +64,7 @@ test('sin colisión, la clave es EXACTAMENTE la de antes del arreglo', () => {
   );
 });
 
-test('la instructora con plaza en su propia clase se entera por las dos vías', () => {
+test('el instructor con plaza en su propia clase se entera por las dos vías', () => {
   // El OTRO cruce de frontera, además de `mostrador-y-socia`:
   // `socias-e-instructora-de-la-sesion` (clase.cancelada / clase.modificada).
   // Aquí la que se perdía era la de INSTRUCTOR, no la de socia — `recipients.ts`
@@ -82,7 +82,7 @@ test('la instructora con plaza en su propia clase se entera por las dos vías', 
   }
 });
 
-test('esa instructora sin cuenta no necesita desempate: ya son identidades distintas', () => {
+test('ese instructor sin cuenta no necesita desempate: ya son identidades distintas', () => {
   // `instructoraDeSesion` descarta a quien no tiene cuenta, pero la socia SÍ se
   // resuelve sin ella (su fila ancla los canales externos). Si el mismo evento
   // trae a las dos y la socia va por socioId, no hay identidad compartida y la
@@ -114,7 +114,7 @@ test('personas distintas nunca comparten clave, ni en la misma bandeja', () => {
   assert.notEqual(claves[0], claves[1]);
 });
 
-test('sin cuenta, la socia se identifica por socioId', () => {
+test('sin cuenta, el cliente se identifica por socioId', () => {
   // La socia se resuelve aunque no tenga cuenta (su fila ancla los canales
   // externos), así que la identidad cae a socioId — y entonces ya no puede
   // colisionar con la fila de staff, que va por userId.

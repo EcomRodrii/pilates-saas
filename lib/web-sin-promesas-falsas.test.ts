@@ -81,17 +81,17 @@ const REGLAS: { patron: RegExp; motivo: string; salvo?: RegExp }[] = [
   // Planes (W6, W7, W8).
   { patron: /autonomas?,? en todos los planes|en todos los planes puede hacerlo sola|se cierra sin ti, en todos los planes|modo autonomo \(en todos los planes\)/,
     motivo: 'en Founding Studio de pago, Autónomo y Vacaciones son un complemento (ADDONS.sustituciones)' },
-  { patron: /centro de control[^.]{0,60}\(en todos los planes\)/,
-    motivo: 'en Founding Studio de pago, el Centro de Control es un complemento (ADDONS.decisiones)' },
+  { patron: /(centro de control|rendimiento)[^.]{0,60}\(en todos los planes\)/,
+    motivo: 'en Founding Studio de pago, Rendimiento es un complemento (ADDONS.decisiones)' },
   { patron: /lo que cambia es el tamano/,
     motivo: 'al pasar a Founding Studio de pago cambian también los complementos' },
   { patron: /recepcion no entra en la caja/,
     motivo: 'recepción sí entra en la caja (`puedeMoverDinero`); la que no entra es la gerencia' },
   // Datos de salud, informes (W9, W12, W13).
-  { patron: /(detalle clinico|detalle de salud|ficha de salud)[^.]{0,40}solo (lo|la) ve la propietaria/,
-    motivo: 'la instructora también ve la salud de sus alumnas (lib/datos-salud/acceso-instructora.ts)' },
+  { patron: /(detalle clinico|detalle de salud|ficha de salud)[^.]{0,40}solo (lo|la) ve el propietario/,
+    motivo: 'el instructor también ve la salud de sus clientes (lib/datos-salud/acceso-instructora.ts)' },
   { patron: /\['(gerencia|recepcion)', 'si'/,
-    motivo: 'Informes es solo de la propietaria (BLOQUEADO_RECEPCION y BLOQUEADO_MANAGER)' },
+    motivo: 'Informes es solo del propietario (BLOQUEADO_RECEPCION y BLOQUEADO_MANAGER)' },
   { patron: /ordenad[ao] por (el |la )?peor|ordenado de peor a mejor/,
     motivo: 'el informe no ordena por margen: va por fecha, por franja y por plazas ocupadas' },
   // El widget (W10).
@@ -100,9 +100,9 @@ const REGLAS: { patron: RegExp; motivo: string; salvo?: RegExp }[] = [
     salvo: /sesion iniciada/ },
   // Lo demás.
   { patron: /(el|la) unic[oa] (software|herramienta|programa|plataforma)/, motivo: '«el único…» no se puede demostrar, y la propia web pone ✓ a otros' },
-  { patron: /la socia actualiza su tarjeta desde su portal antes de que el cobro/, motivo: 'a la socia no se le avisa: el aviso es para la propietaria' },
-  { patron: /la deja en pausa|pausarla, retomarla/, motivo: 'la alumna solo PIDE la pausa, y la aprueba el estudio' },
-  { patron: /instructora, nivel y franja horaria/, motivo: 'en la página de reservas solo hay filtros de tipo e instructora' },
+  { patron: /el cliente actualiza su tarjeta desde su portal antes de que el cobro/, motivo: 'al cliente no se le avisa: el aviso es para el propietario' },
+  { patron: /la deja en pausa|pausarla, retomarla/, motivo: 'el cliente solo PIDE la pausa, y la aprueba el estudio' },
+  { patron: /instructor, nivel y franja horaria/, motivo: 'en la página de reservas solo hay filtros de tipo e instructor' },
   { patron: /notas de sesion, campanas y/, motivo: 'las campañas están apagadas (MARKETING_MODULE_ENABLED = false)' },
   { patron: /radar de ocupacion/, motivo: 'el radar se retiró el 23-sep-2026 (#2252)' },
   { patron: /un email para algo que caduca/, motivo: 'la oferta de la lista de espera sí sale por email' },
@@ -138,8 +138,8 @@ test('cada «complemento de N €/mes» de la web es el precio real de su comple
     for (const m of texto.matchAll(/complemento de (\d+) €/g)) {
       const n = Number(m[1]);
       if (!precios.has(n)) fallos.push(`${donde} — ${n} € no es el precio de ningún complemento`);
-      // Al lado de las sustituciones autónomas, el de sustituciones; al lado del Centro de Control, el suyo.
-      if (/autonom|sustitu|sola/.test(texto) && !/centro de control/.test(texto) && n !== ADDONS.sustituciones.precioMes) {
+      // Al lado de las sustituciones autónomas, el de sustituciones; al lado de Rendimiento, el suyo.
+      if (/autonom|sustitu|sola/.test(texto) && !/centro de control|rendimiento/.test(texto) && n !== ADDONS.sustituciones.precioMes) {
         fallos.push(`${donde} — el complemento de sustituciones cuesta ${ADDONS.sustituciones.precioMes} €`);
       }
     }
@@ -152,9 +152,9 @@ test('CONTROL: la guardia ve las frases con tildes y deja pasar la verdad', () =
   assert.equal(caza('Las facturas se emiten con numeración legal y huella encadenada.'), true);
   assert.equal(caza('Sí, si activas la facturación… Viene apagada, para que sigas con tu gestoría.'), true);
   assert.equal(caza('Se cobran solas con la tarjeta guardada o por adeudo SEPA.'), true);
-  assert.equal(caza('La alumna reserva y paga sin salir de tu web.'), true);
+  assert.equal(caza('El cliente reserva y paga sin salir de tu web.'), true);
   assert.equal(caza('Con la sesión iniciada, reserva y paga sin salir de tu web.'), false);
-  assert.equal(caza('El detalle clínico solo lo ve la propietaria.'), true);
+  assert.equal(caza('El detalle clínico solo lo ve el propietario.'), true);
   assert.equal(caza('Asistidas y autónomas en todos los planes'), true);
   assert.equal(caza('Facturas con numeración legal correlativa'), false);
   assert.equal(caza('Si cobras por domiciliación, Tentare te prepara la remesa SEPA para que la presentes en tu banco.'), false);

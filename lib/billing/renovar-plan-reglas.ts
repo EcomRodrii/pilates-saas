@@ -2,9 +2,8 @@
 // Qué plan puede renovar la alumna ELLA MISMA («Renovar mi plan», y pagar online
 // el recibo de renovación). Puro y sin alias `@/`, para fijarlo con `node --test`.
 //
-// Renovar no es solo cobrar: al cobrarse, la renovación deja la suscripción
-// ACTIVA (`aplicarRenovacionServidor`). Así que renovar una cuota en PAUSADA la
-// descongelaba sin que el estudio lo decidiera, y la cobraba (decisión del
+// Una cuota en PAUSADA no la renueva la alumna: se la cobraría mientras no puede
+// usarla. Si aun así se cobra, sigue en pausa (`aplicarRenovacionServidor`) (decisión del
 // fundador, 5-oct-2026: la alumna no la renueva; habla con su estudio). El estudio
 // ya trata así la pausa al cobrar (`puedeIntentarCobro`: CUOTA_PAUSADA).
 //
@@ -53,7 +52,7 @@ export function renovacionPorLaAlumna(
 
 /**
  * Pagar online un recibo: el de RENOVACIÓN de una cuota en pausa no se paga desde
- * la app (la descongelaría). Cualquier otro recibo (una venta, una penalización,
+ * la app (lo decide el estudio). Cualquier otro recibo (una venta, una penalización,
  * una deuda que no renueva) sí, aunque la cuota esté en pausa.
  */
 export function pagoOnlineDeRenovacionPermitido(recibo: { es_renovacion: boolean | null }, estadoCuota: string | null | undefined): boolean {
@@ -151,4 +150,25 @@ export function renovacionQuePagaElla(cobro: CobroDeReciboAlumna | null): Renova
       ? 'Tu renovación se cobrará de tu tarjeta guardada. No tienes que hacer nada.'
       : 'Tu renovación no se paga desde aquí. Habla con tu estudio.';
   return { ok: false, codigo: CODIGO_RENOVACION_LA_COBRA_OTRO, error };
+}
+
+/**
+ * Las reglas de cuota del panel y la Caja (migr 20261220203152), también al renovar desde
+ * la app: una cuota que cobra Stripe no se renueva aquí (sería un recibo local además del
+ * cobro de Stripe), y una cuota mensual CANCELADA no vuelve si ya tiene otra mensual
+ * activa o pausada (serían dos cuotas).
+ */
+export function bloqueoRenovacionCuota(
+  sus: { id: string; estado: string | null; stripe_subscription_id?: string | null },
+  tipoPlan: string | null | undefined,
+  otras: ReadonlyArray<{ id: string; estado: string | null; tipo: string | null | undefined }>,
+): { ok: true } | { ok: false; codigo: 'CUOTA_STRIPE' | 'CUOTA_YA_ACTIVA'; error: string } {
+  if (sus.stripe_subscription_id) {
+    return { ok: false, codigo: 'CUOTA_STRIPE', error: 'Tu cuota se cobra automáticamente con tu tarjeta: no hace falta renovarla aquí.' };
+  }
+  if (tipoPlan === 'MENSUAL' && sus.estado === 'CANCELADA'
+      && otras.some(o => o.id !== sus.id && (o.estado === 'ACTIVA' || o.estado === 'PAUSADA') && o.tipo === 'MENSUAL')) {
+    return { ok: false, codigo: 'CUOTA_YA_ACTIVA', error: 'Ya tienes otra cuota mensual. Si quieres cambiarla, habla con tu estudio.' };
+  }
+  return { ok: true };
 }

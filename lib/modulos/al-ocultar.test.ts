@@ -54,7 +54,7 @@ test('avisa con su cifra de lo que toca a los clientes o queda pendiente', () =>
   const con = (p: Partial<DatosAlOcultar>) => ({ ...CEROS, ...p });
   assert.match(alOcultar({ href: '/calendario', label: 'Calendario' }, con({ reservasProximas: 12 })).aviso ?? '', /^Hay 12 reservas en tus próximas clases\. Siguen en pie/);
   assert.match(alOcultar({ href: '/calendario', label: 'Calendario' }, con({ reservasProximas: 1 })).aviso ?? '', /^Hay 1 reserva en tus próximas clases\. Sigue en pie/);
-  assert.match(alOcultar({ href: '/automatizaciones', label: 'Automatizaciones' }, con({ automatizacionesEncendidas: 3 })).aviso ?? '', /3 automatizaciones encendidas: seguirán escribiendo a tus clientes/);
+  assert.match(alOcultar({ href: '/rendimiento', label: 'Rendimiento' }, con({ automatizacionesEncendidas: 3 })).aviso ?? '', /3 automatizaciones encendidas: seguirán escribiendo a tus clientes/);
   assert.match(alOcultar({ href: '/citas', label: 'Citas' }, con({ citasProximas: 2, serviciosCitaOnline: 1 })).aviso ?? '', /2 citas por delante: siguen en pie\. Y tus clientes pueden pedir más/);
   assert.match(alOcultar({ href: '/mensajeria', label: 'Mensajería' }, con({ mensajesSinLeer: 4 })).aviso ?? '', /4 conversaciones sin leer/);
   assert.match(alOcultar({ href: '/cobros', label: 'Cobros' }, con({ recibosSinCobrar: 1 })).aviso ?? '', /1 recibo sin cobrar: sigue pendiente/);
@@ -65,6 +65,6 @@ test('avisa con su cifra de lo que toca a los clientes o queda pendiente', () =>
 test('lo que el cliente puede hacer sola solo se afirma si de verdad puede', () => {
   assert.equal(alOcultar({ href: '/citas', label: 'Citas' }, CEROS).enLaApp, 'No cambia nada.');
   assert.match(alOcultar({ href: '/citas', label: 'Citas' }, { ...CEROS, serviciosCitaOnline: 2 }).enLaApp, /pueden seguir pidiendo citas/);
-  assert.equal(alOcultar({ href: '/productos', label: 'Paquetes' }, SIN_DATOS).enLaApp, 'No cambia nada.');
-  assert.match(alOcultar({ href: '/productos', label: 'Paquetes' }, { ...CEROS, paquetesActivos: 3 }).enLaApp, /pueden seguir comprando/);
+  assert.equal(alOcultar({ href: '/productos', label: 'Membresías' }, SIN_DATOS).enLaApp, 'No cambia nada.');
+  assert.match(alOcultar({ href: '/productos', label: 'Membresías' }, { ...CEROS, paquetesActivos: 3 }).enLaApp, /pueden seguir comprando/);
 });

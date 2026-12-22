@@ -11,7 +11,7 @@
 // la del estudio que lo ha escrito y la del que no.
 
 /** Lo que dice el producto cuando el estudio no ha escrito nada. */
-export const SUBTITULO_POR_DEFECTO = '¿Qué te apetece hoy?';
+export const SUBTITULO_POR_DEFECTO = 'Hoy también es un buen día para ti.';
 
 /**
  * `null`, `undefined` y una cadena en blanco son lo mismo aquí: el estudio no

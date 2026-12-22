@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
-import { MODO_TOKENS } from '@/lib/portal-paleta';
-import { comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe } from '@/lib/student/comprar';
+import { tokensDePago } from '@/lib/student/tokens-pago';
+import { apuntarseEnListaDeEspera, comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe } from '@/lib/student/comprar';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
 import { esperarCompraEntregada } from '@/lib/student/estado-compra';
@@ -36,7 +36,9 @@ type Estado =
   | { fase: 'listo' }
   | { fase: 'preparando' }
   | { fase: 'pagando'; clientSecret: string; importe: number; descuento: number; matricula: number; total: number; customerSessionClientSecret: string | null; cuotaFrase: string | null }
-  | { fase: 'error'; mensaje: string; sesionCaducada?: boolean }
+  | { fase: 'error'; mensaje: string; sesionCaducada?: boolean; cuotaCompleta?: boolean }
+  // Cuota completa y ya apuntada: no hay reserva de plaza ni cobro, solo un aviso cuando se libere.
+  | { fase: 'en-espera'; posicion: number }
   // Stripe ha dicho que cobró; el bono lo entrega el SERVIDOR (webhook o
   // conciliador). Hasta que `estado-pago` no lo confirma, NO se dice «ya está».
   | { fase: 'confirmando' }
@@ -170,8 +172,19 @@ export function HojaCompra({ textosLegales,
       return;
     }
     if (r.segundoPaso && onSegundoPaso) { onSegundoPaso(); return; }
-    setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada });
+    setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada, cuotaCompleta: r.cuotaCompleta === true });
   }, [plan, studioId, socioId, codigo, onSegundoPaso]);
+
+  // Cuota completa: apuntarse a la lista. No reserva plaza ni cobra; el servidor saca a la socia del token.
+  const [apuntando, setApuntando] = useState(false);
+  const avisarme = useCallback(async () => {
+    if (!plan || apuntando) return;
+    setApuntando(true);
+    const r = await apuntarseEnListaDeEspera(studioId, plan.id);
+    setApuntando(false);
+    if (r.ok) setEstado({ fase: 'en-espera', posicion: r.posicion });
+    else setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada });
+  }, [plan, studioId, apuntando]);
 
   // Fallback de Bizum (`onBizum` de <CheckoutEmbebido>): mismo criterio que
   // `handleContratarPlan`/el widget — redirige fuera a la página hospedada de
@@ -320,10 +333,20 @@ export function HojaCompra({ textosLegales,
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               {estado.sesionCaducada
                 ? <Button full onClick={onSesionCaducada}>Volver a entrar</Button>
-                : <Button full onClick={() => void arrancar()}>Intentar de nuevo</Button>}
+                : estado.cuotaCompleta
+                  ? <Button full onClick={() => void avisarme()} disabled={apuntando}>{apuntando ? 'Apuntándote…' : 'Avisarme cuando haya plaza'}</Button>
+                  : <Button full onClick={() => void arrancar()}>Intentar de nuevo</Button>}
               <Button variant="secondary" onClick={onCerrar}>Cerrar</Button>
             </div>
           </>
+        ) : estado.fase === 'en-espera' ? (
+          <div role="status" style={{ padding: '8px 0 4px' }}>
+            <h3 className="t-title">Estás en la lista de espera</h3>
+            <p className="t-meta" style={{ marginTop: 6, lineHeight: 1.55 }}>
+              Eres la número {estado.posicion}. No se ha reservado plaza ni se te ha cobrado nada. Si se libera una, te avisaremos y tendrás un plazo para contratarla.
+            </p>
+            <div style={{ marginTop: 14 }}><Button full onClick={onCerrar}>Entendido</Button></div>
+          </div>
         ) : estado.fase === 'confirmando' ? (
           // Pago hecho, bono todavía no: ni sello ni «ya está». Lo dice el
           // servidor cuando lo ha entregado de verdad.
@@ -425,7 +448,7 @@ export function HojaCompra({ textosLegales,
             )}
             <CheckoutEmbebido
           textosLegales={textosLegales}
-            t={MODO_TOKENS.dia}
+            t={tokensDePago()}
             plan={plan}
             clientSecret={estado.clientSecret}
             publishableKey={publishableKey}

@@ -278,7 +278,7 @@ test('si ya existe alguien con ese email, se reutiliza en vez de duplicar', asyn
   assert.equal(insertado.suscripciones[0].socio_id, 'soc-ya-estaba');
 });
 
-test('sin socia y sin email no se inventa una ficha anónima', async () => {
+test('sin cliente y sin email no se inventa una ficha anónima', async () => {
   const { admin, insertado } = fakeAdmin();
   const r = await entregarPlanComprado(admin, { ...COMPRA, email: null });
 
@@ -541,4 +541,12 @@ test('sin saber lo cobrado, un pago tarde solo entrega hoy y se avisa', async ()
   const r = await entregarPlanComprado(admin, { ...COMPRA, socioId: 'soc-1', cicloFinISO: masDias(hoy, -5), importeCobradoCentimos: null });
   assert.equal(r.ok, true);
   assert.equal(insertado.suscripciones[0].fecha_fin, hoy);
+});
+
+// Regresión (16-dic-2026): la «Clase suelta» de 1 € con las sesiones vacías se
+// cobraba y la suscripción nacía sin saldo.
+test('una clase suelta con las sesiones vacías se entrega con UNA clase', async () => {
+  const { admin, insertado } = fakeAdmin({ plan: { ...PLAN, nombre: 'Clase suelta', precio: 1, tipo: 'PUNTUAL', sesiones: null } });
+  await entregarPlanComprado(admin, { ...COMPRA, importeCobradoCentimos: 100 });
+  assert.equal(insertado.suscripciones[0].sesiones_restantes, 1);
 });

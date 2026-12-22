@@ -21,11 +21,11 @@ const FAQ = [
     a: 'No. Trabajas en una sede cada vez y cambias con el selector, que lleva el nombre siempre a la vista. No hay hoy un panel agregado que sume las cifras de todos los centros; si eso es lo que necesitas, conviene saberlo antes de contratar.',
   },
   {
-    q: '¿Una alumna de una sede puede reservar en la otra?',
-    a: 'No con la misma ficha: los datos de alumnas no cruzan de centro. Cada sede tiene su propia base y su propio portal. Es la contrapartida del aislamiento, que es lo que impide que un fallo en una sede exponga los datos de la otra.',
+    q: '¿Un cliente de una sede puede reservar en la otra?',
+    a: 'No con la misma ficha: los datos de clientes no cruzan de centro. Cada sede tiene su propia base y su propio portal. Es la contrapartida del aislamiento, que es lo que impide que un fallo en una sede exponga los datos de la otra.',
   },
   {
-    q: '¿Puedo tener a la misma instructora en dos centros?',
+    q: '¿Puedo tener al mismo instructor en dos centros?',
     a: 'Sí, y con condiciones distintas en cada uno: rol, tarifa por hora y disponibilidad propias. Entra una sola vez con su cuenta y cambia de sede desde su selector.',
   },
   {
@@ -44,14 +44,14 @@ export default function MultiCentroPage() {
       path={PATH}
       busqueda="Software para varios centros de Pilates"
       h1={<>Varias sedes, un solo acceso.</>}
-      intro={<>Cada centro con sus alumnas, su horario y su facturación separados — y tu equipo entrando una sola vez, con el rol que le toca en cada sitio.</>}
+      intro={<>Cada centro con sus clientes, su horario y su facturación separados — y tu equipo entrando una sola vez, con el rol que le toca en cada sitio.</>}
       chips={['Datos aislados por sede', 'Rol distinto en cada centro', 'Una sola suscripción']}
       visual={<SelectorDeSede />}
     >
       <Seccion id="problema" titulo="Dos centros no son dos negocios, ni son uno solo">
         <Entradilla>
           Abrir una segunda sede rompe el software que te funcionaba. Con dos cuentas separadas, tu equipo tiene dos
-          contraseñas y tú configuras todo dos veces. Con una cuenta compartida, cualquiera ve los datos de las alumnas del
+          contraseñas y tú configuras todo dos veces. Con una cuenta compartida, cualquiera ve los datos de los clientes del
           otro centro.
         </Entradilla>
         <p>
@@ -65,7 +65,7 @@ export default function MultiCentroPage() {
         <QueSeCompartYQueNo />
         <p>
           El aislamiento no es una preferencia de interfaz: está en la base de datos. Cada sede solo puede leer sus propios
-          datos, y eso se cumple igual desde el panel, desde el portal de las alumnas o desde cualquier otra vía. Es el
+          datos, y eso se cumple igual desde el panel, desde el portal de los clientes o desde cualquier otra vía. Es el
           mismo mecanismo que separa a un estudio de otro, aplicado dentro de tu propia cadena.
         </p>
         <p>
@@ -74,9 +74,9 @@ export default function MultiCentroPage() {
         </p>
       </Seccion>
 
-      <Seccion id="equipo" titulo="La instructora que trabaja en dos sitios">
+      <Seccion id="equipo" titulo="El instructor que trabaja en dos sitios">
         <p>
-          Es el caso que más se complica en el software genérico, y el que decide si una cadena funciona. Tu instructora de
+          Es el caso que más se complica en el software genérico, y el que decide si una cadena funciona. Tu instructor de
           los martes en Gràcia también da clase en Sant Cugat los jueves, con otra tarifa y otro nivel de responsabilidad.
         </p>
         <InstructoraEnDosSedes />
@@ -106,13 +106,13 @@ export default function MultiCentroPage() {
 
       <Seccion id="limites" titulo="Lo que todavía no hace">
         <Limite titulo="No hay panel agregado de toda la cadena">
-          Trabajas en una sede cada vez. No existe hoy una pantalla que sume los ingresos, la ocupación o las alumnas de
+          Trabajas en una sede cada vez. No existe hoy una pantalla que sume los ingresos, la ocupación o los clientes de
           todos tus centros a la vez: para comparar, cambias de sede y miras. Si tu decisión de compra depende de tener esa
           vista consolidada, es honesto que lo sepas ahora.
         </Limite>
         <p>
-          Tampoco hay traspaso de alumnas entre centros ni bonos que sirvan en varias sedes: cada centro es una base
-          independiente. Y las recomendaciones del Centro de Control se calculan por sede, con los datos de esa sede — no
+          Tampoco hay traspaso de clientes entre centros ni bonos que sirvan en varias sedes: cada centro es una base
+          independiente. Y las recomendaciones de Rendimiento se calculan por sede, con los datos de esa sede — no
           hay un análisis de cadena que compare unos centros con otros.
         </p>
         <p>

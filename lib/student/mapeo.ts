@@ -5,6 +5,7 @@
 // es quien fija la regla de vigencia en servidor. Import relativo por el
 // mismo motivo que el resto del fichero.
 import type { PausaDeAlumna } from '../pausas/reglas.ts';
+import { diaISO } from './formato.ts';
 import { horaEstudio, hoyEnEstudio } from '../utils.ts';
 import { importeIngresado, situacionRecibo } from '../billing/situacion-recibo.ts';
 import { horasDeCobroTardio, penalizacionTardiaQueSeCobraria } from '../billing/penalizacion-importe.ts';
@@ -25,6 +26,7 @@ import {
 import { canjesDe, creditosPorAsistir, formasDeGanar, hayGamificacion, logrosDe, nivelDe as nivelDeCreditos, recompensasDe, retosDe, type LogroDef, type NivelDef, type ProgresoMin, type RecompensaDef, type ReglaDef, type RetoDef } from './gamificacion.ts';
 import type { Alumna, Bono, Clase, EstadoBono, EstadoPago, EstadoReserva, GamificacionVista, HuellaSocia, Instructora, NivelClase, Pago, PlazaFijaVista, RecuperacionesVista, Reserva, TipoPlanBono } from './tipos.ts';
 import { generoDe } from '../genero.ts';
+import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
 import { resolverObjetivos } from '../reservar/objetivos.ts';
 import type { PlazaCalendario, ReservaCalendario, SesionCalendario } from '../plazas-fijas-calendario.ts';
 import type { RenovacionPorPagar } from '../billing/renovacion-sin-tarjeta.ts';
@@ -173,6 +175,7 @@ export interface PlanMin {
   /** Clases por semana que permite (una cuota «2 clases/semana»). `null` = sin tope. */
   limiteSemanal?: number | null;
   limiteMensual?: number | null;
+  repartoSesiones?: { id: string; sesiones: number; tipos: string[] }[] | null;
   /** Topes por actividad (`plan_tipos_clase.limite_semanal`), por id de tipo. `null` = ese tipo sin tope. Lo cuelga
       `hidratarTiposDePlanes` en el payload público junto a `tiposClaseIds`. */
   limitePorTipo?: Record<string, number | null>;
@@ -254,6 +257,7 @@ export function bonoDeSuscripcion(
     limiteSemanal: plan?.limiteSemanal ?? null,
     limiteMensual: plan?.limiteMensual ?? null,
     limitePorTipo: topesPorTipoDe(plan),
+    ...(plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
     tipoPlan,
     sesionesDelPlan: delPlan,
     renovado: opciones.renovado === true,
@@ -278,8 +282,7 @@ export function bonoDeSuscripcion(
 
 /** Fecha ISO local (YYYY-MM-DD) del instante dado, en la zona del estudio. */
 export function fechaLocal(iso: string): string {
-  // `sv-SE` da exactamente `YYYY-MM-DD`, que es el formato del diseño.
-  return new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  return diaISO(new Date(iso));
 }
 
 /** Hora local HH:mm. */
@@ -311,13 +314,15 @@ export interface PayloadMin {
     requiereAprobacion?: boolean | null;
     /** «Exigir plan o bono para reservar» (lo hereda el tipo que no lo fije). Viaja en `studioPublico`. */
     reservaExigirPlan?: boolean | null;
+    /** Minutos para aceptar una plaza liberada (0 = entra sola). Viaja en `studioPublico`. */
+    listaEsperaPlazoAceptacionMinutos?: number | null;
   } | null;
   sesiones?: {
     id: string; inicio: string; fin: string; aforoMaximo: number;
     tipoClaseId: string; salaId: string; instructorId: string;
     cancelada: boolean; precioPuntual: number | null;
   }[];
-  tiposClase?: { id: string; nombre: string; color?: string | null; nivel?: string | null; fotoUrl?: string | null; logoUrl?: string | null; descripcion?: string | null; objetivos?: string[] | null; ventanaCancelacionHoras?: number | null; permiteListaEspera?: boolean | null; reservaAntelacionMaximaDias?: number | null; reservaVentanaMinimaMinutos?: number | null; orden?: number | null; penalizacionImporteEur?: number | null; requiereAprobacion?: boolean | null; requiereAutorizacion?: boolean | null; reservaExigirPlan?: boolean | null }[];
+  tiposClase?: { id: string; nombre: string; color?: string | null; nivel?: string | null; fotoUrl?: string | null; logoUrl?: string | null; descripcion?: string | null; objetivos?: string[] | null; ventanaCancelacionHoras?: number | null; permiteListaEspera?: boolean | null; reservaAntelacionMaximaDias?: number | null; reservaVentanaMinimaMinutos?: number | null; orden?: number | null; penalizacionImporteEur?: number | null; requiereAprobacion?: boolean | null; requiereAutorizacion?: boolean | null; reservaExigirPlan?: boolean | null; listaEsperaPlazoAceptacionMinutos?: number | null }[];
   /** Los sitios de cada sala (`mapSpot`). Viajan desde siempre; la hoja de la ficha los usa para elegir sitio. */
   spots?: { id: string; salaId: string; activo?: boolean | null }[];
   levelDefinitions?: NivelDef[];
@@ -328,7 +333,7 @@ export interface PayloadMin {
   rewardRules?: ReglaDef[];
   salas?: { id: string; nombre: string; fotoUrl?: string | null }[];
   instructores?: {
-    id: string; nombre: string; activo?: boolean; fotoUrl?: string | null;
+    id: string; nombre: string; activo?: boolean; daClases?: boolean; fotoUrl?: string | null;
     bio?: string | null; valoracion?: { media: number; total: number };
   }[];
   planesTarifa?: PlanMin[];
@@ -349,9 +354,15 @@ export interface PayloadMin {
       fechaAlta?: string | null;
     } | null;
     suscripciones?: SuscripcionMin[];
+    /** Las clases ya terminadas de sus reservas (90 días); el catálogo solo trae las que no han acabado. */
+    sesionesPasadas?: PayloadMin['sesiones'];
     reservas?: { id: string; sesionId: string; socioId: string; estado: string; creadoEn: string; posicionEspera: number | null; ofertaExpiraEn?: string | null;
       /** El bono que la pagó (`reservas.bono_suscripcion_id`, lo escribe `reservar_plaza`). `null` = no se sabe. */
-      bonoSuscripcionId?: string | null }[];
+      bonoSuscripcionId?: string | null;
+      /** `reservas.asistencia_origen` (`mapReserva`): con SISTEMA, un NO_ASISTIO es «sin comprobar», no una falta suya. */
+      asistenciaOrigen?: string | null;
+      /** `reservas.gasta_clase_cuota` (`mapReserva`). */
+      gastaClaseCuota?: boolean }[];
     recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null;
       /** Es la renovación de su plan (`recibos.es_renovacion`, `mapRecibo`): decide si «de M» sigue siendo verdad. */
       esRenovacion?: boolean | null }[];
@@ -474,6 +485,8 @@ export function proyectarClases(d: PayloadMin, fecha?: string): Clase[] {
       penalizacionTardiaEur: penalizacionTardiaDe(d, tipo),
       penalizacionTardiaHoras: horasDeCobroDe(d, tipo),
       permiteListaEspera: tipo?.permiteListaEspera ?? null,
+      // Misma herencia que el servidor al promocionar: manda el tipo, luego el estudio.
+      plazoEsperaMin: tipo?.listaEsperaPlazoAceptacionMinutos ?? d.studio?.listaEsperaPlazoAceptacionMinutos ?? 0,
       seAbreEl: seAbreEl(s.inicio, tipo?.reservaAntelacionMaximaDias, d.studio),
       cierraEl: cierraEl(s.inicio, tipo?.reservaVentanaMinimaMinutos, d.studio),
       creditosAlAsistir: porAsistir,
@@ -528,7 +541,7 @@ export function proyectarClases(d: PayloadMin, fecha?: string): Clase[] {
       // convertía el banner por clase en una función que no se ve nunca. Sin
       // banner propio, todo sigue exactamente igual que antes.
       //
-      // ⚠️ Y si NINGUNO de los tres tiene foto, la por defecto de su familia
+      // ⚠️ Y si NINGUNO de los dos tiene foto, la por defecto de su familia
       // de disciplina. Sin esto la cadena acababa en `''`, y una cadena vacía
       // no es «sin foto»: es un `<img src="">` y una cabecera de 290 px de
       // negro liso en el detalle de la clase — el hueco roto que el diseño
@@ -542,12 +555,10 @@ export function proyectarClases(d: PayloadMin, fecha?: string): Clase[] {
       // en el caso excluido (las miniaturas de los listados, donde la misma
       // foto ocho veces se lee como un error).
       //
-      // ⚠️ El último escalón es `imagenBienvenidaUrl`, NO `fotoUrl`. Heredaba
-      // `studios.foto_url`, que es la foto de perfil de LA PROPIETARIA: una
-      // clase sin foto propia y en una sala sin foto salía ilustrada con la
-      // cara de la dueña. Mismo fallo que tenía la portada de Inicio, y el
-      // mismo campo.
-      fotoUrl: imagenDeClase({ fotoUrl: tipo?.fotoUrl ?? sala?.fotoUrl ?? d.studio?.imagenBienvenidaUrl, nombre: tipo?.nombre }),
+      // ⚠️ La portada del estudio NO entra en esta cadena (10-dic-2026): es de su
+      // ficha. Con ella, subir un banner se lo ponía a todas las clases sin foto.
+      // Tampoco `studios.foto_url`, que es la foto de perfil de la propietaria.
+      fotoUrl: imagenDeClase({ fotoUrl: tipo?.fotoUrl ?? sala?.fotoUrl, nombre: tipo?.nombre }),
       // La miniatura del horario: SOLO la foto propia del tipo o de su sala (nunca la del estudio ni una por defecto).
       fotoPropiaUrl: fotoPropia(tipo?.fotoUrl, sala?.fotoUrl) ?? undefined,
       // Lo que la fila del horario necesita para NO ofrecer «Reservar» donde el servidor exige algo más (quien decide
@@ -586,7 +597,7 @@ export function tiposDeLasClases(clases: readonly Pick<Clase, 'tipo' | 'tipoOrde
 
 export function proyectarInstructoras(d: PayloadMin): Instructora[] {
   return (d.instructores ?? [])
-    .filter((i) => i.activo !== false)
+    .filter((i) => i.activo !== false && i.daClases !== false)
     .map((i) => ({
       id: i.id,
       nombre: i.nombre,
@@ -799,6 +810,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     claseId: r.sesionId,
     alumnaId: r.socioId,
     estado: estadoReservaDe(r.estado),
+    ...(esSinComprobar(r.estado, r.asistenciaOrigen) ? { sinComprobar: true } : {}),
     creadaEn: r.creadoEn,
     // NO hay `pagadaCon` deducido. Lo que había era una suposición —«¿tiene bono activo HOY?»— que etiquetaba como
     // pagadas con bono reservas de hace meses. Hoy la reserva sí guarda qué bono la pagó (`bono_suscripcion_id`, ver
@@ -806,6 +818,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     posicionEspera: r.posicionEspera ?? undefined,
     ofertaExpiraEn: r.ofertaExpiraEn ?? undefined,
     bonoId: r.bonoSuscripcionId ?? null,
+    ...(r.gastaClaseCuota ? { gastaClase: true } : {}),
   }));
 }
 

@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
-import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio } from '@/components/student/contexto';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
@@ -34,6 +34,18 @@ export default function RegaloPage() {
   const [tarjetas, setTarjetas] = useState<Tarjeta[] | null>(null);
   const [fallo, setFallo] = useState(false);
   const [nuevaId, setNuevaId] = useState<string | null>(null);
+  // Lo que el estudio vende (los mismos importes que la compra pública). Si no vende tarjetas, no se enseña nada.
+  const [venta, setVenta] = useState<{ importesEur: number[]; permiteImporteLibre: boolean } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/public/regalo/info?slug=${encodeURIComponent(estudio.slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { aLaVenta?: boolean; importesEur?: number[]; permiteImporteLibre?: boolean } | null) => {
+        if (vivo && j?.aLaVenta) setVenta({ importesEur: j.importesEur ?? [], permiteImporteLibre: !!j.permiteImporteLibre });
+      })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [estudio.slug]);
 
   const cargar = useCallback(async (): Promise<Tarjeta[] | null> => {
     try {
@@ -93,12 +105,37 @@ export default function RegaloPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Tarjeta regalo" sub="Tu saldo para gastar en el estudio" back />
+      {/* En el diseño nuevo es una pestaña del estudio: la cabecera del estudio hace de barra, como en las demás. */}
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 12, paddingBottom: 24 }}>
         {!tarjetas && !fallo && <ListSkeleton n={2} h={150} />}
         {fallo && !tarjetas && <ErrorState titulo="No hemos podido cargar tus tarjetas" cuerpo="Revisa tu conexión e inténtalo de nuevo." onRetry={() => void cargar()} />}
         {fallo && tarjetas && (
           <p className="t-meta" role="alert">No hemos podido actualizar tus tarjetas. <button type="button" className="tap" onClick={() => void cargar()} style={{ fontWeight: 800 }}>Reintentar</button></p>
+        )}
+
+        {venta && (venta.importesEur.length > 0 || venta.permiteImporteLibre) && (
+          <section aria-labelledby="rg-comprar" data-testid="regalo-comprar">
+            <h2 id="rg-comprar" className="t-card-title" style={{ margin: '4px 0 var(--s-3)' }}>Comprar una tarjeta regalo</h2>
+            <ul className="card" style={{ listStyle: 'none', margin: 0, padding: '0 var(--s-4)' }}>
+              {venta.importesEur.map((v, i) => (
+                <li key={v}>
+                  <Link className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?importe=${v}&app=1`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: i ? '1px solid var(--border)' : 0, color: 'var(--foreground)' }}>
+                    <span>{euros(v)}</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </Link>
+                </li>
+              ))}
+              {venta.permiteImporteLibre && (
+                <li>
+                  <Link className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?app=1`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
+                    <span>Importe personalizado</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </Link>
+                </li>
+              )}
+            </ul>
+            <p className="t-meta t-dim" style={{ margin: 'var(--s-2) 0 0' }}>Se paga en la página segura de {estudio.nombre}; la tarjeta llega por correo.</p>
+          </section>
         )}
 
         {sinTarjetas && !fallo && (

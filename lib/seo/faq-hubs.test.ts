@@ -119,7 +119,7 @@ export function llevaFaqPage(fuente: string): boolean {
 test('los dos índices y las 22 páginas de detalle llevan marcado FAQPage', () => {
   const detalle = [...paginasDeDetalle('funcionalidades'), ...paginasDeDetalle('soluciones')];
   // 17 funcionalidades y 5 soluciones (la quinta, «Abrir un estudio», desde la fase 2.3).
-  assert.equal(detalle.length, 22);
+  assert.equal(detalle.length, 27);
   const sin = [...detalle, join(process.cwd(), 'app', 'funcionalidades', 'page.tsx'), join(process.cwd(), 'app', 'soluciones', 'page.tsx')]
     .filter((f) => !llevaFaqPage(readFileSync(f, 'utf8')));
   assert.deepEqual(sin, [], `Sin FAQPage: ${sin.join(', ')}`);
@@ -139,10 +139,10 @@ test('CONTROL: el validador y los detectores cazan lo que deben', () => {
     'Es el software más elegido por los estudios.',
     'Es el único programa que hace esto.',
     'Somos la opción Nº1 en Pilates.',
-    'Como dice un testimonio de una alumna, funciona.',
+    'Como dice un testimonio de un cliente, funciona.',
     'Se integra con ClassPass y Wellhub.',
     'Importa tus contactos desde Gmail.',
-    'Lo incluye Tentare Core para instructoras.',
+    'Lo incluye Tentare Core para instructores.',
     'Hay una pantalla de kiosko para fichar.',
     'Pruébalo 7 días sin compromiso.',
     'Garantizamos que no perderás ninguna reserva.',

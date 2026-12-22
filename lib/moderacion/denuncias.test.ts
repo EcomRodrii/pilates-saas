@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   accionesPosibles, ambitosQueRevisa, corteTurnoTentare, destinoDeDenuncia, errorDeResolver, horasHastaTentare, leTocaATentare,
-  porQueLaRevisaTentare, puedeRevisarDenuncia, textoParaDenunciante,
+  porQueLaRevisaTentare, puedeRevisarDenuncia, textoParaDenunciante, etiquetaAccion,
 } from './denuncias.ts';
 import { EVENTOS, plantillaDe, render } from '../notifications/catalog.ts';
 import { noContraQuienMira } from './denuncias.ts';
 
-test('a Tentare cuando el estudio es parte: su hilo con el cliente, o algo escrito por una propietaria', () => {
+test('a Tentare cuando el estudio es parte: su hilo con el cliente, o algo escrito por un propietario', () => {
   assert.equal(destinoDeDenuncia({ ambito: 'CHAT_ESTUDIO', autorEsPropietaria: false }), 'TENTARE');
   assert.equal(destinoDeDenuncia({ ambito: 'CHAT_INSTRUCTORA', autorEsPropietaria: true }), 'TENTARE');
   assert.equal(destinoDeDenuncia({ ambito: 'TABLON', autorEsPropietaria: true }), 'TENTARE');
@@ -17,17 +17,17 @@ test('a Tentare cuando el estudio es parte: su hilo con el cliente, o algo escri
   assert.equal(destinoDeDenuncia({ ambito: 'TABLON', autorEsPropietaria: false }), 'ESTUDIO');
 });
 
-test('quién revisa: el chat con una instructora, solo la propietaria; el tablón, quien lo modera; el del estudio, nadie del estudio', () => {
-  assert.deepEqual(ambitosQueRevisa('PROPIETARIO'), ['CHAT_INSTRUCTORA', 'TABLON']);
-  assert.deepEqual(ambitosQueRevisa('MANAGER'), ['TABLON']);
-  assert.deepEqual(ambitosQueRevisa('RECEPCION'), ['TABLON']);
+test('quién revisa: el chat con un instructor, solo el propietario; el tablón, quien lo modera; el del estudio, nadie del estudio', () => {
+  assert.deepEqual(ambitosQueRevisa('PROPIETARIO'), ['CHAT_INSTRUCTORA', 'TABLON', 'AMIGAS']);
+  assert.deepEqual(ambitosQueRevisa('MANAGER'), ['TABLON', 'AMIGAS']);
+  assert.deepEqual(ambitosQueRevisa('RECEPCION'), ['TABLON', 'AMIGAS']);
   assert.deepEqual(ambitosQueRevisa('INSTRUCTOR'), []);
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const) {
     assert.equal(puedeRevisarDenuncia(rol, 'CHAT_ESTUDIO'), false, rol);
   }
 });
 
-test('qué se puede decidir: cerrar solo un chat con instructora y solo la propietaria (o Tentare); retirar, si hay contenido', () => {
+test('qué se puede decidir: cerrar solo un chat con instructor y solo el propietario (o Tentare); retirar, si hay contenido', () => {
   assert.deepEqual(accionesPosibles('PROPIETARIO', { ambito: 'CHAT_INSTRUCTORA', tieneContenido: true }), ['MANTENER', 'OCULTAR', 'CERRAR_CONVERSACION']);
   assert.deepEqual(accionesPosibles('TENTARE', { ambito: 'CHAT_INSTRUCTORA', tieneContenido: false }), ['MANTENER', 'CERRAR_CONVERSACION']);
   assert.deepEqual(accionesPosibles('RECEPCION', { ambito: 'TABLON', tieneContenido: true }), ['MANTENER', 'OCULTAR']);
@@ -133,4 +133,14 @@ test('revisión de seguridad: nadie ve ni decide lo que va contra sí misma; el 
   assert.match(cerrar, /conv\.cerrada_revisor === 'TENTARE'/);
   assert.match(cerrar, /\.not\('cerrada_en', 'is', null\)\.eq\('cerrada_revisor', 'ESTUDIO'\)/);
   assert.equal(noContraQuienMira('u-1'), 'autor_auth_user_id.is.null,autor_auth_user_id.neq.u-1');
+});
+
+test('Amigas: la revisa el estudio, salvo contra un propietario, y actuar es quitarle Amigas', () => {
+  assert.equal(destinoDeDenuncia({ ambito: 'AMIGAS', autorEsPropietaria: false }), 'ESTUDIO');
+  assert.equal(destinoDeDenuncia({ ambito: 'AMIGAS', autorEsPropietaria: true }), 'TENTARE');
+  assert.equal(puedeRevisarDenuncia('INSTRUCTOR', 'AMIGAS'), false);
+  assert.deepEqual(accionesPosibles('RECEPCION', { ambito: 'AMIGAS', tieneContenido: false }), ['MANTENER', 'OCULTAR']);
+  assert.equal(etiquetaAccion('OCULTAR', 'AMIGAS'), 'Quitarle Amigas');
+  assert.equal(etiquetaAccion('OCULTAR', 'TABLON'), 'Retirar');
+  assert.equal(textoParaDenunciante('CONTENIDO_OCULTO', 'AMIGAS'), 'esa persona ya no puede usar Amigas.');
 });

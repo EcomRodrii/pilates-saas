@@ -124,4 +124,6 @@ test('dejarCancela: nombra la ventana real del estudio y no promete devolver nad
   const t = TEXTOS_PLAZA_FIJA.dejarCancela(12);
   assert.match(t, /menos de 12 h/);
   assert.match(t, /sin penalización y sin clase para recuperar/);
+  // Un grupo antiguo sin tipo puede no cancelar nada: no se promete.
+  assert.match(t, /no se cancela y te lo decimos/);
 });

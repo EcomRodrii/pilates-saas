@@ -27,8 +27,8 @@ test('ninguna compra se puede escribir, y las lecturas siguen', () => {
 
 test('no hay alta ni entrada de alumnas, y el panel no se toca', () => {
   assert.deepEqual(decisionEnAppManager('/crear-estudio', 'GET'), { tipo: 'ir', ruta: '/login' });
-  assert.deepEqual(decisionEnAppManager('/app', 'GET'), { tipo: 'ir', ruta: '/dashboard' });
-  for (const ruta of ['/dashboard', '/cobros', '/calendario', '/login', '/apps', '/api/cobros/marcar-cobrado', RUTA_NO_EN_LA_APP]) {
+  assert.deepEqual(decisionEnAppManager('/app', 'GET'), { tipo: 'ir', ruta: '/manager' });
+  for (const ruta of ['/manager', '/cobros', '/calendario', '/login', '/apps', '/api/cobros/marcar-cobrado', RUTA_NO_EN_LA_APP]) {
     assert.equal(decisionEnAppManager(ruta, 'POST'), null, ruta);
   }
 });

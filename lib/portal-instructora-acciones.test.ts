@@ -69,7 +69,7 @@ test('toda acción que el cliente pide la atiende su ruta', () => {
   assert.deepEqual(fallos, [], `\n${fallos.join('\n')}`);
 });
 
-test('«Nueva clase» de la instructora sigue enchufada de punta a punta', () => {
+test('«Nueva clase» del instructor sigue enchufado de punta a punta', () => {
   // Caso concreto de la regresión de #2183, escrito aparte para que el motivo del
   // fallo se lea en el nombre del test y no haya que deducirlo de una lista.
   const ruta = sinComentarios(readFileSync(join(RAIZ, 'app/api/portal/instructora/clases/route.ts'), 'utf8'));

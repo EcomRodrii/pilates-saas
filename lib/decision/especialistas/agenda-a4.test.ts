@@ -17,7 +17,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 let n = 0;
 function socio(p: Partial<Socio> & Pick<Socio, 'id'>): Socio {
-  return { studioId: 'e1', nombre: `Socia ${p.id}`, apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: '2025-01-01', activo: true, ...p };
+  return { studioId: 'e1', nombre: `Cliente ${p.id}`, apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: '2025-01-01', activo: true, ...p };
 }
 function reserva(p: Partial<Reserva> & Pick<Reserva, 'socioId' | 'estado' | 'sesionId' | 'creadoEn'>): Reserva {
   return { id: `res-${++n}`, studioId: 'e1', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, ...p };
@@ -256,7 +256,7 @@ test('bloqueo por horas que NO solapa con la clase → sin aviso', () => {
   assert.equal(a5De(s), undefined);
 });
 
-test('bloqueo de OTRA instructora no pone en riesgo esta clase', () => {
+test('bloqueo de OTRO instructor no pone en riesgo esta clase', () => {
   const base = escenario(6);
   const s = snapshot({
     ...base,
@@ -266,7 +266,7 @@ test('bloqueo de OTRA instructora no pone en riesgo esta clase', () => {
   assert.equal(a5De(s), undefined);
 });
 
-test('la misma instructora en dos clases que se pisan → aviso de solape', () => {
+test('el mismo instructor en dos clases que se pisan → aviso de solape', () => {
   const inicio = martes20h(0);
   const fin = iso(new Date(inicio).getTime() + 60 * 60000);
   const s = snapshot({
@@ -283,7 +283,7 @@ test('la misma instructora en dos clases que se pisan → aviso de solape', () =
   assert.match(c.tituloMotor, /dos clases a la vez/);
 });
 
-test('una clase ya pasada con la instructora ausente no genera nada (no hay nada que salvar)', () => {
+test('una clase ya pasada con el instructor ausente no genera nada (no hay nada que salvar)', () => {
   const pasadas = [1, 2].map(k => ocurrenciaPasada(`p${k}`, martes20h(k), 6, 8));
   const s = snapshot({
     sesiones: pasadas.map(p => p.ses),

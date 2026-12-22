@@ -133,7 +133,7 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
             {s.tipo === 'supresion' ? (
               borraDatos
                 ? <button onClick={() => abrir('suprimir', s)} className={`${btn} text-destructive`}>Ejecutar supresión</button>
-                : <span className="text-[12px] text-muted-foreground">La supresión la ejecuta la propietaria del estudio.</span>
+                : <span className="text-[12px] text-muted-foreground">La supresión la ejecuta el propietario del estudio.</span>
             ) : (
               <button onClick={() => abrir('resolver', s)} className={btn}>Marcar como atendida</button>
             )}
@@ -149,7 +149,7 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
         </span>
       </div>
       {datos?.excluirDePerfilado && (
-        <p className="text-[11px] text-muted-foreground mt-1">Lo decidió ella desde su app: el Centro de Control no la señala.</p>
+        <p className="text-[11px] text-muted-foreground mt-1">Lo decidió ella desde su app: Tentare no la señala.</p>
       )}
 
       {cerradas.length > 0 && (

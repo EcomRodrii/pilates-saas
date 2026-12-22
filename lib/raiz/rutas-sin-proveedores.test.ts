@@ -32,3 +32,12 @@ test('la ventana del puente del widget, sin providers (no carga el cliente del p
     assert.equal(sinProveedoresDeSesion(ruta), false, String(ruta));
   }
 });
+
+test('Tentare Editions, sin providers; lo que solo se le parece, con ellos', () => {
+  for (const ruta of ['/editions', '/editions/2027', '/editions/2027/']) {
+    assert.equal(sinProveedoresDeSesion(ruta), true, ruta);
+  }
+  for (const ruta of ['/editionsx', '/edicion/invierno-26', '/editions-preview']) {
+    assert.equal(sinProveedoresDeSesion(ruta), false, ruta);
+  }
+});

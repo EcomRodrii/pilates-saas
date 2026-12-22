@@ -51,7 +51,7 @@ test('en verano la franja es de dos horas: a las 01:30 de Madrid ya es el día s
   assert.equal(saldoBonosPorSocia(suscripciones, PLANES, hoy).has('a'), false);
 });
 
-test('suma todos los bonos vigentes de cada socia y deja fuera lo que no es saldo', () => {
+test('suma todos los bonos vigentes de cada cliente y deja fuera lo que no es saldo', () => {
   const suscripciones = [
     sus({ id: '1', socioId: 'a', planId: 'bono', sesionesRestantes: 3 }),
     sus({ id: '2', socioId: 'a', planId: 'suelta', sesionesRestantes: 1 }),
@@ -68,7 +68,7 @@ test('suma todos los bonos vigentes de cada socia y deja fuera lo que no es sald
   assert.equal(saldo.has('d'), false);
 });
 
-test('da lo mismo que saldoSesionesBono socia a socia', () => {
+test('da lo mismo que saldoSesionesBono cliente a cliente', () => {
   const hoy = '2026-11-17';
   const suscripciones = [
     sus({ id: '1', socioId: 'a', planId: 'bono', sesionesRestantes: 3, fechaFin: '2026-11-17' }),

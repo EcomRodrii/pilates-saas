@@ -403,7 +403,7 @@ export async function enviarRecordatorioClase(
   if (canales.email && socia.email) {
     resultado.email = await enviarEmailRecordatorio(admin, {
       sesionId: reserva.sesionId, socioId: reserva.socioId, studioId: reserva.studioId,
-      to: socia.email, toName: socia.nombre ?? 'Socia', data,
+      to: socia.email, toName: socia.nombre ?? 'Cliente', data,
     }, puertos.enviarEmail);
   }
 

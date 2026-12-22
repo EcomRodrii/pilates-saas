@@ -4,7 +4,7 @@ import { herramientasDelRol, NOMBRES_DEFINIDOS } from './herramientas/definicion
 import { NOMBRES_HERRAMIENTAS } from './tipos.ts';
 import { puedeUsarAsistente, ROLES_ASISTENTE } from './roles.ts';
 
-test('la propietaria tiene las 19; la gerente 17, sin dinero; recepción e instructoras, ninguna', () => {
+test('el propietario tiene las 19; la gerente 17, sin dinero; recepción e instructores, ninguna', () => {
   assert.equal(herramientasDelRol('PROPIETARIO').length, 19);
   const gerente = herramientasDelRol('MANAGER').map(h => h.nombre);
   assert.equal(gerente.length, 17);
@@ -14,7 +14,7 @@ test('la propietaria tiene las 19; la gerente 17, sin dinero; recepción e instr
   assert.deepEqual(herramientasDelRol('INSTRUCTOR'), []);
 });
 
-test('quién puede usarlo: propietaria y gerencia, una sola lista', () => {
+test('quién puede usarlo: propietario y gerencia, una sola lista', () => {
   assert.deepEqual([...ROLES_ASISTENTE], ['PROPIETARIO', 'MANAGER']);
   assert.equal(puedeUsarAsistente('RECEPCION'), false);
   assert.equal(puedeUsarAsistente('INSTRUCTOR'), false);

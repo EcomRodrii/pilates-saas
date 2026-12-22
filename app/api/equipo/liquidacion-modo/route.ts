@@ -35,7 +35,7 @@ export async function PUT(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede cambiar cómo se liquida' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede cambiar cómo se liquida' }, { status: 403 });
   }
   // Cada campo es opcional: se cambia lo que llega y lo demás se queda como está.
   const body = await req.json().catch(() => null) as { modo?: unknown; pagarDuracionReal?: unknown } | null;

@@ -148,6 +148,7 @@ test('I2: pagos pendientes con tarjeta → una sola candidata agregada (nunca N 
   assert.equal(pagos.length, 1);
   assert.equal(pagos[0].accion.tipo === 'COBRAR_RECIBOS' && pagos[0].accion.reciboIds.length, 2);
   assert.equal(pagos[0].impacto?.valor, 180);
+  assert.equal(pagos[0].tituloMotor, 'Se quedaron 2 pagos sin completar');
   assert.equal(pagos[0].riesgo, 'PERDIDA');
 });
 
@@ -161,6 +162,10 @@ test('⚠️ I2: el recibo de una penalización no entra en «pagos sin completa
   assert.equal(pagos.length, 1);
   assert.deepEqual(pagos[0].accion.tipo === 'COBRAR_RECIBOS' && pagos[0].accion.reciboIds, ['rec-cuota-a']);
   assert.equal(pagos[0].impacto?.valor, 60);
+  // Uno solo, en singular: decía «Se quedaron 1 pagos sin completar».
+  assert.equal(pagos[0].tituloMotor, 'Se quedó 1 pago sin completar');
+  assert.equal(pagos[0].motivoMotor, 'Nada raro, cosas de tarjetas. Lo tengo listo para reintentar — son 60 € que deberían estar en tu cuenta.');
+  assert.equal(pagos[0].impacto?.formula, '1 recibo pendiente: 60 €');
 
   // Solo la penalización: ninguna candidata.
   const solo = ingresos.detectar(snapshot({ socios, recibos: [recibos[1]] }), memoriaVacia(), NOW);
@@ -175,7 +180,7 @@ test('I2: sin tarjeta guardada → sin candidata RECUPERAR_PAGOS', () => {
   assert.equal(candidatas.find(c => c.tipo === 'RECUPERAR_PAGOS'), undefined);
 });
 
-test('I3: impago SIN tarjeta, socia activa → COBRAR_PENDIENTE (gestión manual), una por socia', () => {
+test('I3: impago SIN tarjeta, cliente activo → COBRAR_PENDIENTE (gestión manual), una por cliente', () => {
   const socios = [socio({ id: 'a' })]; // sin stripeCustomerId/paymentMethodId
   const recibos = [
     recibo({ estado: 'PENDIENTE', socioId: 'a', importe: 90, fechaVencimiento: diasAntes(20) }),
@@ -199,7 +204,7 @@ test('I3: con tarjeta guardada → NO COBRAR_PENDIENTE (es trabajo de RECUPERAR_
   assert.equal(candidatas.find(c => c.tipo === 'COBRAR_PENDIENTE'), undefined);
 });
 
-test('I3: socia inactiva no genera COBRAR_PENDIENTE', () => {
+test('I3: cliente inactivo no genera COBRAR_PENDIENTE', () => {
   const socios = [socio({ id: 'a', activo: false })];
   const recibos = [recibo({ estado: 'PENDIENTE', socioId: 'a', importe: 90, fechaVencimiento: diasAntes(10) })];
   const snap = snapshot({ socios, recibos });

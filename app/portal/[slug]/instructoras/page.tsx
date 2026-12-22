@@ -48,7 +48,7 @@ export default function InstructorasPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Instructoras" back />
+      <PageHeader titulo="Instructores" sub="Quienes te acompañan en cada movimiento." back />
 
       <div className="px" style={{ marginTop: 4 }}>
         {estado === 'loading' && <ListSkeleton />}
@@ -59,7 +59,7 @@ export default function InstructorasPage() {
           data.instructoras.length === 0 ? (
             <EmptyState
               ilustracion="busqueda"
-              titulo="Todavía no hay instructoras"
+              titulo="Todavía no hay instructores"
               cuerpo="Cuando el estudio dé de alta a su equipo, las verás aquí."
               accion="Ver el horario"
               href={href('/reservar')}

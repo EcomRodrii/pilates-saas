@@ -140,7 +140,8 @@ export async function confirmarSuscripcion(
   try { sub = (await reg?.pushManager.getSubscription()) ?? null; } catch { sub = null; }
   if (!sub) return false;
   const enServidor = await suscripcionRegistradaEnServidor(sub.endpoint, getHeaders);
-  if (enServidor === null || enServidor) return true; // sin red: no se contradice al navegador
+  if (enServidor === null) return false; // No afirmar «activado» sin poder verificarlo.
+  if (enServidor) return true;
   if (!studioId) return false;
   return registrarSuscripcionEnServidor(studioId, sub, getHeaders);
 }

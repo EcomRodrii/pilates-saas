@@ -14,6 +14,7 @@ import type { EstadoSesion } from '../calendario-estado.ts';
 import { faltaTexto } from '../calendario-metricas.ts';
 import type { MarcaClase } from './marca-clase.ts';
 import { textoAusencia, type AusenciaDeClase } from './ausencias.ts';
+import { textosExtra, textoVinieron } from '../asistencia/lista-clase.ts';
 
 export interface PastillaEstado {
   texto: string;
@@ -26,13 +27,31 @@ export interface DatosEstadoFicha {
   inicio: string;
   fin: string;
   marca: MarcaClase;
-  /** Con plaza: confirmadas + asistidas. */
+  /** Plazas ocupadas (confirmadas + vinieron), lo mismo que la tarjeta de la rejilla. */
   apuntadas: number;
+  /**
+   * El total de la lista: confirmadas + vinieron + no vinieron + sin comprobar (`contadoresDeReservas`). Quien
+   * no vino cuenta: sin ella, una clase de dos con una falta decía «1 de 1 vino». Sin él, `apuntadas`.
+   */
+  enLista?: number;
   asistidas: number;
+  /** Cerradas por el barrido sin que nadie pasara lista. Solo se nombran si hay. */
+  sinComprobar?: number;
+  /** Las que una persona marcó como que no vinieron. Solo se nombran si hay. */
+  noVinieron?: number;
   /** Confirmadas sin check-in (las que quedan por marcar). */
   sinMarcar: number;
   aforo: number;
   enEspera: number;
+}
+
+const totalLista = (d: DatosEstadoFicha) => d.enLista ?? d.apuntadas;
+
+/** «3 de 5 vinieron · 1 sin comprobar · 1 no vino»: lo de la lista de la instructora, igual aquí. */
+function cifraTerminada(d: DatosEstadoFicha): string {
+  if (totalLista(d) === 0) return 'Sin clientes';
+  const c = { vinieron: d.asistidas, reservas: totalLista(d), sinComprobar: d.sinComprobar ?? 0, noVinieron: d.noVinieron ?? 0 };
+  return [textoVinieron(c, true), ...textosExtra(c)].join(' · ');
 }
 
 /** Cuánto falta para un instante, en palabras: «en 20 min», «en 1 h 10». */
@@ -48,20 +67,20 @@ export function estadoDeFicha(d: DatosEstadoFicha, ahora: Date): { pastilla: Pas
     case 'EN_CURSO':
       return {
         pastilla: { texto: `En curso · acaba ${enCuanto(d.fin, ahora)}`, tono: 'exito', punto: true },
-        cifra: `${d.asistidas} de ${d.apuntadas} ${d.asistidas === 1 ? 'ha venido' : 'han venido'}`,
+        cifra: textoVinieron({ vinieron: d.asistidas, reservas: totalLista(d) }, false),
       };
     case 'SIN_PASAR_LISTA':
       return { pastilla: { texto: 'Terminada · falta pasar lista', tono: 'aviso' }, cifra: `${d.sinMarcar} sin marcar` };
     case 'FINALIZADA':
       return {
         pastilla: { texto: 'Terminada', tono: 'neutro' },
-        cifra: d.apuntadas === 0 ? 'Sin clientes' : `${d.asistidas} de ${d.apuntadas} ${d.asistidas === 1 ? 'vino' : 'vinieron'}`,
+        cifra: cifraTerminada(d),
       };
     case 'SIN_INSTRUCTORA':
       if (Date.parse(d.fin) > ahora.getTime()) {
         return { pastilla: { texto: d.marca.aviso?.texto ?? 'Sin cubrir', tono: 'peligro' }, cifra: plazas };
       }
-      return { pastilla: { texto: 'Terminada', tono: 'neutro' }, cifra: `${d.asistidas} de ${d.apuntadas} vinieron` };
+      return { pastilla: { texto: 'Terminada', tono: 'neutro' }, cifra: cifraTerminada(d) };
     case 'INCIDENCIA':
       return { pastilla: { texto: 'Incidencia', tono: 'peligro' }, cifra: plazas };
     case 'CONFLICTO':
@@ -93,7 +112,7 @@ export function porQueSinCubrir(d: {
   motivoBaja: string | null;
   sustitucionAbierta: boolean;
 }): string | null {
-  const quien = d.instructora ?? 'Su instructora';
+  const quien = d.instructora ?? 'Su instructor';
   if (d.sustitucionAbierta) return `${quien} no puede darla${d.motivoBaja ? `: ${d.motivoBaja}` : ''}.`;
   if (d.ausencia) {
     const cuando = d.ausencia.tipo === 'OTRO' && d.ausencia.desde === d.ausencia.hasta ? 'ese día' : rangoDeFechas(d.ausencia.desde, d.ausencia.hasta);

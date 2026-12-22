@@ -1,6 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir, enOscuro } from './panel-sembrado';
-import { accesoProducto, tieneFeature } from '../lib/billing/entitlements.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Módulos en el panel nuevo (interruptor `panelNuevo`), calcada sobre la de
@@ -148,10 +147,10 @@ test('ocultar pregunta antes: qué deja de verse, qué notan los clientes y qué
   await expect(tarjeta(page, '/calendario').getByRole('switch')).toHaveAttribute('aria-checked', 'true');
 });
 
-test('con automatizaciones encendidas, ocultarlas avisa de que seguirán escribiendo a los clientes', async ({ page }) => {
-  await abrir(page, { automatizaciones: 2, activados: ['/automatizaciones'] });
-  await tarjeta(page, '/automatizaciones').getByRole('switch').click();
-  const dialogo = page.getByRole('dialog', { name: '¿Ocultar Automatizaciones?' });
+test('con automatizaciones encendidas, ocultar Rendimiento avisa de que seguirán escribiendo a los clientes', async ({ page }) => {
+  await abrir(page, { automatizaciones: 2 });
+  await tarjeta(page, '/rendimiento').getByRole('switch').click();
+  const dialogo = page.getByRole('dialog', { name: '¿Ocultar Rendimiento?' });
   await expect(dialogo.getByTestId('aviso-ocultar')).toContainText('Tienes 2 automatizaciones encendidas: seguirán escribiendo a tus clientes.');
   await expect(dialogo.getByRole('region', { name: 'En la app de tus clientes' })).toContainText('Les siguen llegando los mensajes');
 });
@@ -209,27 +208,23 @@ test('si activar falla, el interruptor sigue apagado, lo dice en la tarjeta y no
   await expect(page.getByText('Informes vuelve a estar en tu menú')).toHaveCount(0);
 });
 
-test('la chapa del plan la decide `tieneFeature`: con el plan que lo incluye, ninguna; sin acceso al producto, tampoco', async ({ page }) => {
+test('ningún módulo lleva la chapa del plan: de Rendimiento, el Resumen, las campañas y las automatizaciones van con cualquiera', async ({ page }) => {
   await abrir(page, { plan: 'ESTUDIO' });
   await expect(page.getByTestId('chapa-plan')).toHaveCount(0);
 
   await abrir(page, { plan: 'BASE' });
-  const base = { plan: 'BASE', subscriptionStatus: 'active' };
-  const falta = accesoProducto(base) && !tieneFeature(base, 'decisiones');
-  await expect(tarjeta(page, '/centro-de-control').getByTestId('chapa-plan')).toHaveCount(falta ? 1 : 0);
-  if (falta) await expect(tarjeta(page, '/centro-de-control').getByTestId('chapa-plan')).toHaveText('Desde el plan Estudio');
-  // Solo el Centro de Control depende del plan.
-  await expect(page.getByTestId('chapa-plan')).toHaveCount(falta ? 1 : 0);
+  await expect(tarjeta(page, '/rendimiento')).toBeVisible();
+  await expect(page.getByTestId('chapa-plan')).toHaveCount(0);
 
   await abrir(page, { plan: 'BASE', estado: 'trial_expirado' });
   await expect(page.getByTestId('chapa-plan')).toHaveCount(0);
 });
 
-test('la gerencia ve los módulos pero no los interruptores: guardar es cosa de la propietaria', async ({ page }) => {
+test('la gerencia ve los módulos pero no los interruptores: guardar es cosa del propietario', async ({ page }) => {
   const cuenta = await abrir(page, { rol: 'MANAGER' });
   await expect(tarjeta(page, '/citas').getByTestId('chapa-modulo')).toHaveText('Activo');
   await expect(page.getByTestId('modulos-nuevo').getByRole('switch')).toHaveCount(0);
-  await expect(page.getByText('Activar u ocultar un módulo es cosa de la propietaria del estudio.')).toBeVisible();
+  await expect(page.getByText('Activar u ocultar un módulo es cosa del propietario del estudio.')).toBeVisible();
   expect(cuenta.puts).toHaveLength(0);
 });
 
@@ -248,12 +243,12 @@ test.describe('capturas', () => {
     test(`Módulos a ${ancho}${oscuro ? ' en oscuro' : ''}`, async ({ page }) => {
       if (oscuro) await enOscuro(page);
       await page.setViewportSize({ width: ancho, height: alto });
-      await abrir(page, { ocultos: ['/informes', '/libreta'], activados: ['/automatizaciones'], automatizaciones: 2 });
+      await abrir(page, { ocultos: ['/informes', '/libreta'], automatizaciones: 2 });
       await page.mouse.move(0, 0);
       const sufijo = `${ancho}${oscuro ? '-oscuro' : ''}`;
       await page.screenshot({ path: `${OUT}/modulos-${sufijo}.png` });
       await page.screenshot({ path: `${OUT}/modulos-${sufijo}-entera.png`, fullPage: true });
-      await tarjeta(page, '/automatizaciones').getByRole('switch').click();
+      await tarjeta(page, '/rendimiento').getByRole('switch').click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/modulos-${sufijo}-ocultar.png` });

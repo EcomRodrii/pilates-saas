@@ -18,6 +18,8 @@
 const DIAS_PLURAL = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
 
 /** «los martes», «los sábados». `diaSemana`: 0 = domingo. */
+import { avisoRetirada } from '../plazas-fijas-retirada.ts';
+
 export function losDias(diaSemana: number): string {
   return `los ${DIAS_PLURAL[diaSemana] ?? ''}`.trim();
 }
@@ -52,8 +54,32 @@ export const TEXTOS_PLAZA_FIJA = {
   autoPedida: 'Ya la has pedido: tu estudio te contestará',
   autoTiene: 'Ya es tu clase fija ✓',
   autoActivar: 'Hacerla mi clase fija',
+  /** La elección de la hoja: una sola clase o toda la serie. */
+  modoSoloEsta: 'Solo esta clase',
+  modoCadaSemana: 'Cada semana',
+  /** «Solo esta clase»: no se reserva ninguna otra. */
+  soloEstaCuerpo: 'Reservas solo esta clase, con el botón de la ficha. No se reserva ninguna más y no se cobra nada extra.',
+  soloEstaCerrar: 'Entendido',
+  /** Vista previa de las fechas antes de confirmar. */
+  planTitulo: 'Qué pasa con tus próximas fechas',
+  planReintentar: 'Reintentar',
+  planEntrar: 'Entrar de nuevo',
+  planCargando: 'Calculando tus fechas…',
+  planNota: 'Es una vista previa: al confirmar se reserva lo que haya sitio. Cancelar una fecha no te quita la clase fija; dejarla, sí.',
+  planConfirmada: 'Confirmada',
+  planPendiente: 'Pendiente',
+  planSinPlaza: 'Sin plaza',
   /** Sin cuota que la cubra: no hay interruptor, solo esta frase. */
   autoSoloConCuota: 'Con una cuota que incluya esta clase, puedes hacerla tu clase fija y no tener que reservarla cada semana.',
+
+  // ── «Y cuando la tengas», en la pestaña aún vacía: qué pasa después y cómo se deja ──
+  luegoTitulo: 'Y cuando la tengas',
+  luegoReserva: 'Se te reserva sola cada semana. La verás aquí, con tus próximos días.',
+  luegoUnDia: '¿Un día no puedes? Cancelas solo ese día y tu clase fija sigue.',
+  /** Con el ajuste del estudio encendido sale «Dejar mi clase fija»; sin él, no hay botón. */
+  luegoDejarla: (desdeLaApp: boolean) => desdeLaApp
+    ? '¿Ya no la quieres? La dejas aquí mismo, con «Dejar mi clase fija».'
+    : '¿Ya no la quieres? Escribe a tu estudio y te la quita.',
 
   // ── Su tarjeta, cuando ya la tiene ──
   tarjetaUna: 'Tu clase fija',
@@ -80,6 +106,10 @@ export const TEXTOS_PLAZA_FIJA = {
   noPuedoATiempo: 'Si cancelas a tiempo y tu cuota limita las clases por semana, se te guarda una clase para recuperar.',
   noPuedoTarde: (horas: number) => `Quedan menos de ${horas} h: es una cancelación tardía y no se te guardará una clase para recuperar.`,
   noPuedoConfirmar: 'Sí, no puedo asistir',
+  /** «Cancelar esta clase» y «Dejar el grupo» son cosas distintas: lo segundo se dice aparte, en el mismo diálogo. */
+  dejarElGrupo: 'Dejar el grupo',
+  dejarElGrupoAyuda: 'Cancelar esta clase no te quita tu clase fija. Si ya no quieres venir ningún día, deja el grupo.',
+  dejarElGrupoEscribe: 'Para dejar el grupo, escribe a tu estudio.',
   noPuedoMantener: 'Mantener mi clase',
   // ── Dejarla (ella, con confirmación) ──
   dejarBoton: 'Dejar mi clase fija',
@@ -87,16 +117,19 @@ export const TEXTOS_PLAZA_FIJA = {
   dejarConfirmar: 'Sí, dejarla',
   dejarMantener: 'Mantenerla',
   dejarCancela: (horas: number) =>
-    `Se cancelan las clases que tienes reservadas con ella, sin penalización y sin clase para recuperar, salvo las que quedan a menos de ${horas} h: esas las mantienes.`,
+    `Se cancelan las clases que tienes reservadas con ella, sin penalización y sin clase para recuperar, salvo las que quedan a menos de ${horas} h: esas las mantienes. Si de alguna no se puede saber si es de tu clase fija, no se cancela y te lo decimos.`,
   dejarVarios: 'Es una clase fija de varios días: los dejas todos.',
   /** Solo si de verdad se puede: el estudio deja pedirla desde la app y ella tiene cuota (si no, en la ficha no hay interruptor). */
   dejarVuelve: 'Si cambias de idea, podrás volver a pedirla desde la ficha de la clase (según el sitio que haya).',
   /** Lo que ha pasado de verdad, con las cifras del servidor. */
-  dejada: (r: { plazas: number; canceladas: number; mantenidas: number; sinDejar: number }) => {
+  dejada: (r: { plazas: number; canceladas: number; mantenidas: number; sinDejar: number; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean }) => {
     const partes = [r.plazas > 1 ? 'Has dejado tus clases fijas' : 'Has dejado tu clase fija'];
     if (r.canceladas > 0) partes.push(r.canceladas === 1 ? 'se ha cancelado 1 clase reservada' : `se han cancelado ${r.canceladas} clases reservadas`);
     if (r.mantenidas > 0) partes.push(r.mantenidas === 1 ? 'mantienes 1 clase, que ya está dentro del plazo de cancelación' : `mantienes ${r.mantenidas} clases, que ya están dentro del plazo de cancelación`);
+    if (r.fallidas) partes.push(r.fallidas === 1 ? '1 clase no se ha podido cancelar: revísala en tus reservas' : `${r.fallidas} clases no se han podido cancelar: revísalas en tus reservas`);
     if (r.sinDejar > 0) partes.push('alguna no se ha podido dejar: habla con tu estudio');
+    const aviso = avisoRetirada(r, 'alumna');
+    if (aviso) partes.push(aviso);
     return `${partes.join(' · ')}.`;
   },
   /** Con botón de dejarla, lo que queda por hablar con el estudio es cambiarla. */

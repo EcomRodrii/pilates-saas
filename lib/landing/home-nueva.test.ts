@@ -49,7 +49,7 @@ function textos(fuente: string): string {
 test('las pestañas: cinco, con sus nombres, cada una a su página de función que existe', () => {
   const fuente = leer('PestanasProducto.tsx');
   const etiquetas = [...fuente.matchAll(/etiqueta: '([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual(etiquetas, ['Reservas', 'Cobros', 'Alumnas', 'Equipo', 'Informes']);
+  assert.deepEqual(etiquetas, ['Reservas', 'Cobros', 'Clientes', 'Equipo', 'Informes']);
   const destinos = [...fuente.matchAll(/enlace: \{ href: '([^']+)'/g)].map((m) => m[1]);
   assert.equal(destinos.length, 5);
   assert.equal(new Set(destinos).size, 5, 'dos pestañas llevan al mismo sitio');

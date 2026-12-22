@@ -61,7 +61,23 @@ export function forzarCarga(): Promise<SDK | null> {
           dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
           enabled: !!process.env.NEXT_PUBLIC_SENTRY_DSN,
           tracesSampleRate: 0.1,
-          sendDefaultPii: false,
+          // Con el envío por defecto de Sentry 11 no se llama a `beforeSendTransaction`.
+          traceLifecycle: 'static',
+          // Sentry 11 amplía varios defaults de captura; fijamos explícitamente
+          // la política previa de no recolectar contenido potencialmente personal.
+          dataCollection: {
+            userInfo: false,
+            cookies: false,
+            httpHeaders: false,
+            httpBodies: [],
+            urlQueryParams: false,
+            graphQL: { document: false, variables: false },
+            genAI: { inputs: false, outputs: false },
+            mcp: { inputs: false, outputs: false },
+            databaseQueryData: false,
+            queues: false,
+            stackFrameVariables: false,
+          },
           // Mismo saneado que servidor y edge: nada de datos de una persona en
           // extra, mensajes, URLs de navegación ni migas de fetch.
           beforeSend: sanearEventoSentry,

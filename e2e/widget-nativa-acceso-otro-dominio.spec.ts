@@ -93,6 +93,8 @@ async function enLaWebDelEstudio(page: Page, context: BrowserContext, app: strin
   otp?: (r: Route) => Promise<void>;
   /** Lo que contesta `/api/auth/cuenta-de-equipo`. Por defecto, una alumna. */
   cuenta?: (r: Route) => Promise<void>;
+  /** El estudio tiene el alta mínima (solo nombre y correo). Por defecto, no. */
+  altaMinima?: boolean;
 } = {}): Promise<Contadores> {
   const c: Contadores = { acceso: [], turnstileEnLaWeb: 0, cuenta: [], sesionEnLaWeb: 0, logout: [], refresco: 0 };
   const cors = {
@@ -147,11 +149,12 @@ async function enLaWebDelEstudio(page: Page, context: BrowserContext, app: strin
   page.on('request', (req) => { if (req.url().startsWith('https://challenges.cloudflare.com')) c.turnstileEnLaWeb++; });
   // La red de seguridad PRIMERO: la ruta registrada después gana.
   await page.route(`${app}/api/public/**`, r => responder(r, { ok: true }));
+  await page.route(`${app}/api/public/politica-alta**`, r => responder(r, { exigeMayorDeEdad: false, altaMinima: opciones.altaMinima === true }));
   await page.route(`${app}/widget.js`, r => r.fulfill({ path: BUNDLE, contentType: 'text/javascript' }));
   await page.route(`${app}/widget-fuentes/**`, r => r.fulfill({ status: 404 }));
   await page.route(`${app}/api/public/studio-data**`, r => responder(r, datosEstudio()));
   await page.route(`${app}/api/public/session**`, r => responder(r, {
-    socioId: 'socio-e2e-nativa', nombre: 'Socia Prueba', email: 'socia@example.com',
+    socioId: 'socio-e2e-nativa', nombre: 'Cliente Prueba', email: 'socia@example.com',
     aceptacionContrato: { aceptadoEn: '2026-01-01T00:00:00Z', versionTexto: 'x', ip: null },
   }));
   await page.route(`${origen}/**`, r => r.fulfill({
@@ -435,3 +438,32 @@ test('cuenta de equipo con el código del correo: no llega nada a la web, y el w
   expect(guardado['sb-portal-auth']).toBe(suya);
   await ventana.close();
 });
+
+// ROOM 58 · Alta mínima desde el widget: una cuenta nueva (sin ficha) completa sus datos.
+for (const altaMinima of [false, true]) {
+  test(`alta desde el widget sin teléfono: ${altaMinima ? 'con alta mínima se admite' : 'por defecto se sigue exigiendo'}`, async ({ page, context, baseURL }) => {
+    const app = new URL(baseURL!).origin;
+    await enLaWebDelEstudio(page, context, app, ANFITRIONA, { altaMinima });
+    // Cuenta sin ficha en el estudio: el widget pide completar el alta.
+    await page.route(`${app}/api/public/session**`, r => r.fulfill({
+      status: r.request().method() === 'OPTIONS' ? 204 : 404,
+      headers: { 'access-control-allow-origin': ANFITRIONA, 'access-control-allow-headers': 'content-type, authorization' },
+    }));
+    const altas: string[] = [];
+    page.on('request', (req) => { if (req.method() === 'POST' && req.url().startsWith(`${app}/api/public/socio`)) altas.push(req.postData() ?? ''); });
+    await page.getByPlaceholder('Email').fill('socia@example.com');
+    await page.getByPlaceholder('Contraseña').fill('una-clave-de-pruebas');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByText('solo un par de datos')).toBeVisible({ timeout: 60_000 });
+    await page.getByPlaceholder('Tu nombre').fill('Ana');
+    await page.getByText('He leído y acepto').click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    if (altaMinima) {
+      await expect.poll(() => altas.length).toBe(1);
+      expect(JSON.parse(altas[0])).toMatchObject({ accion: 'registrar', nombre: 'Ana', telefono: '' });
+    } else {
+      await expect(page.getByText('Escribe un teléfono válido.')).toBeVisible();
+      expect(altas).toHaveLength(0);
+    }
+  });
+}

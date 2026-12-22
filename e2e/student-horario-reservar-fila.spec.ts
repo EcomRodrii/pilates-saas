@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SLUG, SESION_ID, conBono, conSesiones, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
+import { sembrarSociaCompleta } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
 
 // La fila del horario, copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): la foto de la clase, el
 // nombre, la hora, la sala y la instructora y el chip de plazas. La fila lleva a la ficha; cuando algo la paga ya,
@@ -43,11 +45,27 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
   test('sin nada que la pague, la fila no ofrece «Reservar» y lleva entera a la ficha', async ({ page }) => {
     await montar(page);
     await abrirHorario(page);
-    await expect(fila(page).getByRole('link')).toHaveAttribute('href', `${base}/reservar/${SESION_ID}`);
+    // Dos enlaces (la cabecera de la tarjeta y su botón), los dos a la ficha; ninguno reserva desde aquí.
+    await expect(fila(page).locator('.tarjeta-clase__arriba')).toHaveAttribute('href', `${base}/reservar/${SESION_ID}`);
+    for (const enlace of await fila(page).getByRole('link').all()) {
+      await expect(enlace).toHaveAttribute('href', new RegExp(`^${base}/reservar/${SESION_ID}(\\?reservar=1)?$`));
+    }
     await expect(fila(page).getByRole('button')).toHaveCount(0);
-    await expect(fila(page)).toContainText('10:00 · 50 min');
-    await fila(page).click();
+    await expect(fila(page)).toContainText('10:00');
+    await expect(fila(page)).toContainText('50 min');
+    await fila(page).locator('.tarjeta-clase__arriba').click();
     await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}`, { timeout: 30_000 });
+  });
+
+  test('en el diseño nuevo, sin bono el botón dice «Reservar clase» y abre la ficha con la reserva puesta', async ({ page }) => {
+    await encenderDisenoNuevo(page);
+    await montar(page);
+    await abrirHorario(page);
+    await fila(page).getByRole('link', { name: 'Reservar clase: Reformer a las 10:00' }).click();
+    // El atajo lleva `?reservar=1`; la ficha lo atiende y lo quita de la URL (recargar no lo repite).
+    await page.waitForURL((u) => u.pathname.endsWith(`/reservar/${SESION_ID}`), { timeout: 30_000 });
+    // La hoja ya abierta, sin tocar nada más. Reservar sigue siendo un toque suyo.
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 });
   });
 
   // El atajo escribe: se exige que el POST salga y que la pantalla diga lo que dijo el servidor.
@@ -72,11 +90,60 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     });
   }
 
-  test('el chip dice las plazas libres; la última, «1 plaza» y en el tono de alerta', async ({ page }) => {
+  // El caso real (10-dic-2026): cuota de N clases por semana ya llena por su clase fija. La fila decía solo «Ver clase»,
+  // también a quien tenía una recuperación y podía reservar.
+  const semanaLlena = (recuperaciones: number) => (f: Fixture) => {
+    conBono(f, { cuota: true });
+    (f.planesTarifa as Fixture[]).at(-1)!.limiteSemanal = 1;
+    const [primera] = f.sesiones as Fixture[];
+    f.sesiones = [primera, { ...primera, id: 'ses-suya', inicio: '2026-08-13T10:00:00+02:00', fin: '2026-08-13T10:50:00+02:00' }];
+    const socia = f.socia as Fixture;
+    socia.reservas = [{ id: 'res-fija', socioId: (f.socia as { socio: { id: string } }).socio.id, sesionId: 'ses-suya', estado: 'CONFIRMADA' }];
+    socia.recuperaciones = Array.from({ length: recuperaciones }, (_, i) => ({ id: `rec-${i}`, estado: 'DISPONIBLE', caducaEl: '2026-12-31' }));
+  };
+
+  test('semana llena con recuperación: reserva desde la fila y dice que la usa', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+    await montar(page, semanaLlena(1));
+    let intentos = 0;
+    await page.route('**/api/public/reserva', (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      intentos += 1;
+      return r.fulfill(json({ ok: true, estado: 'CONFIRMADA', reservaId: 'res-1' }));
+    });
+    await abrirHorario(page);
+    const boton = fila(page).getByRole('button', { name: /^Reservar Reformer a las 10:00$/ });
+    await expect(boton).toContainText('Usa tu recuperación');
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/lista-con-recuperacion.png` });
+    await boton.click();
+    await expect(page.getByRole('dialog')).toContainText('Usas una de tus recuperaciones');
+    await page.getByRole('dialog').getByRole('button', { name: /^(Reservar|Confirmar)/ }).click();
+    await expect.poll(() => intentos).toBe(1);
+  });
+
+  test('semana llena sin recuperación: la fila dice por qué', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+    await montar(page, semanaLlena(0));
+    await abrirHorario(page);
+    await expect(fila(page)).toContainText('Ya tienes tus clases de la semana');
+    await expect(fila(page).getByRole('button')).toHaveCount(0);
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/lista-semana-llena.png` });
+  });
+
+  test('el saludo con su nombre está arriba en Inicio', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+    await sembrarSociaCompleta(page, { relojMadrid: true });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: /^(Hola|Buen[oa]s \S+), \S+/ })).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(1200);
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio-saludo.png` });
+  });
+
+  test('el chip dice las ocupadas sobre el total; con una sola libre, en el tono de alerta', async ({ page }) => {
     await montar(page, (f) => { f.aforoReservas = Array.from({ length: 9 }, (_, i) => ({ id: `a-${i}`, sesion_id: SESION_ID, estado: 'CONFIRMADA' })); });
     await abrirHorario(page);
     const chip = fila(page).locator('.badge');
-    await expect(chip).toHaveText('1 plaza');
+    await expect(chip).toHaveText('9/10 ocupadas');
     await expect(chip).toHaveClass(/badge--ultima/);
   });
 
@@ -107,13 +174,14 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     await expect(fila(page).getByTestId('foto-clase').locator('img')).toHaveAttribute('src', /por-defecto/);
   });
 
-  test('un nombre largo ocupa hasta dos líneas', async ({ page }) => {
+  test('un nombre largo salta de línea y se lee entero', async ({ page }) => {
     await montar(page, (f) => { (f.tiposClase as Fixture[])[0].nombre = 'Reformer avanzado con trabajo de suelo pélvico y respiración'; });
     await abrirHorario(page);
-    const caja = await fila(page).locator('.fila-horario__nombre').boundingBox();
-    const linea = await fila(page).locator('.fila-horario__nombre').evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 20);
-    expect(caja!.height, 'el nombre no ocupa dos líneas').toBeGreaterThan(linea * 1.5);
-    expect(caja!.height, 'el nombre pasa de dos líneas').toBeLessThan(linea * 2.6);
+    const nombre = fila(page).locator('.tarjeta-clase__nombre');
+    const caja = await nombre.boundingBox();
+    const linea = await nombre.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 20);
+    expect(caja!.height, 'el nombre no salta de línea').toBeGreaterThan(linea * 1.5);
+    expect(await nombre.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), 'el nombre sale cortado').toBe(true);
   });
 
   test('Calendario dice «Cuota» a quien tiene cuota', async ({ page }) => {

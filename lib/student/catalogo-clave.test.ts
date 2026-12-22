@@ -7,7 +7,7 @@ test('el payload de A no es el de B: misma tienda, claves distintas por persona'
   assert.equal(claveCatalogo('alma', 'user-a'), claveCatalogo('alma', 'user-a'));
 });
 
-test('anónima es una identidad aparte (el payload sin sesión no lleva socia)', () => {
+test('anónima es una identidad aparte (el payload sin sesión no lleva cliente)', () => {
   assert.equal(claveCatalogo('alma', null), `alma|${ANONIMA}`);
   assert.equal(claveCatalogo('alma', undefined), claveCatalogo('alma', ''));
   assert.notEqual(claveCatalogo('alma', null), claveCatalogo('alma', 'user-a'));

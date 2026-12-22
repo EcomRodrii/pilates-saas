@@ -142,12 +142,15 @@ test('«Recuérdamelo» escribe `pospuesta_en`, acotado al estudio y solo si sig
   assert.match(f, /\.eq\('id', id\)\.eq\('studio_id', studioId\)\.eq\('estado', 'PENDIENTE'\)/);
 });
 
-test('el análisis guarda en el mensaje del día el id PERSISTIDO, y la puerta 2 cruza por él', () => {
+test('el análisis guarda en el mensaje del día el id PERSISTIDO (releído por dedupe_key), y la puerta 2 cruza por él', () => {
   const src = leer('lib/inngest/decision.ts');
-  assert.match(src, /const idsPersistidos: \(string \| null\)\[\] = recomendacionesRedactadas\.length > 0\s*\? await step\.run\('persistir-recomendaciones-lote'/);
-  assert.match(src, /recomendacionId: idPersistidoPorDedupe\.get\(veredicto\.candidata\.dedupeKey\) \?\? null/);
+  // La fila persistida, no la candidata en memoria: se busca por su dedupe_key dentro del paso de cierre.
+  assert.match(src, /\.from\('recomendaciones'\)\.select\('id, titulo, motivo'\)\s*\.eq\('studio_id', studioId\)\.eq\('dedupe_key', veredicto\.candidata\.dedupeKey\)\.in\('estado', \['PENDIENTE', 'APROBADA'\]\)/);
+  assert.match(src, /recomendacionId: fila\?\.id \?\? null/);
   assert.doesNotMatch(src, /recomendacionId: ganadora\?\.id/);
-  assert.match(src, /idsAutonomas\.has\(idPersistidoPorDedupe\.get\(r\.dedupeKey\) \?\? r\.id\)/);
+  // Puerta 2: las aprobadas por el piloto (ids) se cruzan por su dedupe_key leída de la base de datos.
+  assert.match(src, /\.select\('dedupe_key'\)\.in\('id', \[\.\.\.idsAutonomas\]\)\.eq\('studio_id', studioId\)/);
+  assert.match(src, /elegirMensajeDelDia\(\s*resultado\.candidatasFinales, snapshot\.contexto, historialReciente, dedupeKeysAutoResueltas/);
   // El día del mensaje, en Madrid: el mismo con el que lo busca la pantalla.
   assert.match(src, /const fecha = fechaDelMensaje\(now\);/);
   assert.match(leer('app/api/decisiones/route.ts'), /const fechaHoy = fechaDelMensaje\(now\);/);

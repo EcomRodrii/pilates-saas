@@ -30,6 +30,7 @@ export function sinBonoDeClase(
     exigePlan: clase.exigePlan,
     pagosOnline,
     desde: desdeImporte(opciones.opciones),
+    haySuelta: opciones.opciones.some((o) => o.tipo === 'suelta' && !o.noPagable),
     precioEspecial: opciones.precioEspecial,
     importeEnEstudio: importeDeClaseSuelta(clase.precioPuntual, planDeClaseSuelta(lista, clase.tipoClaseId)),
   });

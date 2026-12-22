@@ -16,6 +16,7 @@ import { estadoPush, textoPush, type EstadoPush } from '@/lib/student/push-estad
 import { OposicionPerfilado } from '@/components/student/domain/OposicionPerfilado';
 import { PushPorTipo, estadoInicialPush } from '@/components/student/domain/PushPorTipo';
 import { Interruptor } from '@/components/student/ui/Interruptor';
+import { CATEGORIAS_BANDEJA_ALUMNA } from '@/lib/student/avisos-seleccion';
 
 // Preferencias de aviso (§A.19).
 //
@@ -33,6 +34,8 @@ export default function PreferenciasPage() {
   const { estudio } = useEstudio();
   const { online } = useOnline();
   const { toast } = useToast();
+  const [bandeja, setBandeja] = useState<Record<string, boolean>>({});
+  const [guardandoBandeja, setGuardandoBandeja] = useState<string | null>(null);
   const [emailPagos, setEmailPagos] = useState(false);
   // Novedades del estudio (consentimiento de marketing). null = no se pudo
   // leer: entonces no se pinta el interruptor en vez de adivinar su estado.
@@ -49,6 +52,7 @@ export default function PreferenciasPage() {
 
   const cargar = useCallback(async () => {
     const prefs = await getPreferencias();
+    setBandeja(Object.fromEntries(CATEGORIAS_BANDEJA_ALUMNA.map(({ category }) => [category, prefs.find((p) => p.category === category)?.inapp ?? true])));
     // Sin fila, email apagado: es el defecto del endpoint, no una suposición.
     setEmailPagos(prefs.find((p) => p.category === 'pagos')?.email ?? false);
     setPush(estadoPush(await contextoPushStudent(estudio.slug, estudio.id)));
@@ -59,6 +63,18 @@ export default function PreferenciasPage() {
   }, [estudio.slug, estudio.id]);
 
   const { estado, data: pushInicial, reintentar } = useAsync(cargar, () => false);
+
+  const cambiarBandeja = async (category: string, valor: boolean) => {
+    const antes = bandeja[category] ?? true;
+    setGuardandoBandeja(category);
+    setBandeja((b) => ({ ...b, [category]: valor }));
+    const ok = await guardarPreferencia({ studioId: estudio.id, category, inapp: valor });
+    if (!ok) {
+      setBandeja((b) => ({ ...b, [category]: antes }));
+      toast('No hemos podido guardar ese cambio.', { variant: 'error' });
+    }
+    setGuardandoBandeja(null);
+  };
 
   const cambiarEmail = async (valor: boolean) => {
     const antes = emailPagos;
@@ -136,7 +152,7 @@ export default function PreferenciasPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Preferencias" back />
+      <PageHeader titulo={'Avisos'} back />
       <div className="px" style={{ marginTop: 14, maxWidth: 520 }}>
         {estado === 'loading' && <ListSkeleton n={2} h={120} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
@@ -189,11 +205,19 @@ export default function PreferenciasPage() {
               </div>
             )}
 
-            <p className="t-label" style={{ margin: '16px 0 7px' }}>Avisos en el móvil</p>
+            <p id="avisos-movil" className="t-label" style={{ margin: '16px 0 7px' }}>Avisos en el móvil</p>
             <p className="t-meta" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
-              Elige qué te avisamos al móvil. Lo que apagues seguirá apareciendo en tus avisos dentro de la app.
+              Elige qué te avisamos al móvil. Los avisos dentro de la app se eligen por separado, más abajo.
             </p>
-            {pushInicial && <PushPorTipo rol="SOCIA" studioId={estudio.id} inicial={pushInicial} online={online} />}
+            {pushInicial && <PushPorTipo rol="SOCIA" studioId={estudio.id} inicial={pushInicial} online={online} agrupado />}
+
+            <details style={{ marginTop: 16 }}>
+              <summary className="t-label tap">Avisos dentro de la app</summary>
+              <p className="t-meta" style={{ margin: '8px 0' }}>Elige qué aparece en tu campana. Estos ajustes y los del móvil se comparten entre los estudios de tu cuenta.</p>
+              <div className="card" style={{ overflow: 'hidden' }}>
+                {CATEGORIAS_BANDEJA_ALUMNA.map(({ category, label }) => <Interruptor key={category} label={label} on={bandeja[category] ?? true} disabled={!online || !!guardandoBandeja} onChange={(v) => void cambiarBandeja(category, v)} />)}
+              </div>
+            </details>
 
             <p className="t-label" style={{ margin: '16px 0 7px' }}>Email</p>
             <div className="card" style={{ overflow: 'hidden' }}>

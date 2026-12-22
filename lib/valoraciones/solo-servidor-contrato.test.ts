@@ -37,15 +37,15 @@ test('el catálogo público publica el agregado protegido y nunca el comentario'
   assert.match(catalogo, /agregadoPublicable\(/);
 });
 
-test('ninguna regla del panel deja a la instructora leer valoraciones sueltas ni la media en vivo', () => {
+test('ninguna regla del panel deja al instructor leer valoraciones sueltas ni la media en vivo', () => {
   const reglas = leer('lib/permisos-reglas.ts');
   for (const nombre of ['puedeVerValoracionesDe', 'puedeVerResumenValoracionDe']) {
     const cuerpo = reglas.slice(reglas.indexOf(`export function ${nombre}`)).split('\n}')[0];
-    assert.doesNotMatch(cuerpo, /INSTRUCTOR/, `${nombre} vuelve a abrirse a la instructora`);
+    assert.doesNotMatch(cuerpo, /INSTRUCTOR/, `${nombre} vuelve a abrirse al instructor`);
   }
 });
 
-test('el perfil de la instructora solo pide lo necesario para su agregado, de sus clases en ese estudio', () => {
+test('el perfil del instructor solo pide lo necesario para su agregado, de sus clases en ese estudio', () => {
   const perfil = leer('lib/portal-instructora/perfil-servidor.ts');
   const consulta = perfil.match(/from\('valoraciones'\)\.select\('([^']*)'\)/)?.[1];
   assert.ok(consulta, 'no se encontró la consulta de valoraciones del perfil');

@@ -77,12 +77,17 @@ test('foto_url ya no exige el prefijo de una URL — SEC-01 la cambió a un path
   );
 });
 
-test('foto_url solo acepta el id de la PROPIA socia como path, o vaciarla', () => {
+test('foto_url solo acepta el id del PROPIO cliente como path, o vaciarla', () => {
   const cuerpo = cuerpoDe('actualizarSociaPublica');
   const guarda = cuerpo.slice(cuerpo.indexOf(`'foto_url' in db`), cuerpo.indexOf(`'foto_url' in db`) + 400);
   assert.match(
     guarda,
     /url !== params\.socioId/,
-    'la guarda de foto_url debe exigir que el path sea exactamente el id de la propia socia (lo único que escribe la subida legítima)',
+    'la guarda de foto_url debe exigir que el path sea exactamente el id del propio cliente (lo único que escribe la subida legítima)',
   );
+});
+
+test('actualizarSociaPublica valida los apellidos en el servidor', () => {
+  const cuerpo = cuerpoDe('actualizarSociaPublica');
+  assert.match(cuerpo, /typeof v !== 'string' \|\| v\.trim\(\)\.length > 120/);
 });

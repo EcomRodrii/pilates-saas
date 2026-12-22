@@ -3,8 +3,13 @@ import { PAGINAS, urlDe, BASE_URL } from '@/lib/seo/paginas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { ciudadesIndexables, slugCiudadUrl } from '@/lib/network/publico';
 import { slugsEstudiosIndexables } from '@/lib/seo/estudio-indexable-servidor';
+import { directorioDeEstudios } from '@/lib/descubrir/servidor';
 import { ARTICULOS, CATEGORIAS, ultimaActualizacion, urlArticulo } from '@/lib/ayuda/registro';
 import { imagenesSitemap } from '@/lib/recursos/schema';
+import { aprobadasDe, rutaGestionada, rutaPublica, VARIABLE_APROBADAS } from '@/lib/editions/publicacion';
+
+// Refrescar altas y cambios de publicación sin esperar al siguiente despliegue.
+export const revalidate = 3600;
 
 // El sitemap se DERIVA del registro (lib/seo/paginas.ts); aquí no se mantiene
 // ninguna lista.
@@ -25,7 +30,11 @@ import { imagenesSitemap } from '@/lib/recursos/schema';
 // (mismo patrón que el resto de rutas de Network); en ese caso el sitemap
 // simplemente no lleva perfiles, no rompe el build.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const estaticas: MetadataRoute.Sitemap = PAGINAS.map((p) => {
+  // Tentare Editions: una edición (y el archivo) solo entra cuando la puerta la abre — con fecha Y aprobación.
+  const ahora = Date.now();
+  const aprobadas = aprobadasDe(process.env[VARIABLE_APROBADAS]);
+  const visible = (path: string) => { const r = rutaGestionada(path); return !r || rutaPublica(r, ahora, aprobadas); };
+  const estaticas: MetadataRoute.Sitemap = PAGINAS.filter((p) => visible(p.path)).map((p) => {
     // La portada de cada guía de /recursos (sitemap de imágenes). Solo las
     // guías tienen: el resto de páginas no lleva una imagen propia que indexar.
     const images = imagenesSitemap(p.path);
@@ -95,7 +104,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // la página (lib/seo/estudio-indexable.ts). Hasta el 25-sep-2026 bastaba con
   // tener una clase futura, y eso metía en el sitemap la demo del equipo y
   // pruebas caducadas con cientos de clases y ninguna alumna.
-  const paginasEstudio: MetadataRoute.Sitemap = (await slugsEstudiosIndexables(admin)).map((slug) => ({
+  const indexables = await slugsEstudiosIndexables(admin);
+  // La ficha de cada uno (/estudios/<slug>): solo la de quien está en el buscador. Si no se puede leer, el sitemap sale sin ellas.
+  const directorio = await directorioDeEstudios().catch(() => []);
+  const enBuscador = new Set(directorio.map((e) => e.slug));
+  const recomendados = new Set(directorio.filter((e) => e.recomendado).map((e) => e.slug));
+  const fichasEstudio: MetadataRoute.Sitemap = indexables.filter((s) => enBuscador.has(s)).map((slug) => ({
+    url: `${BASE_URL}/estudios/${slug}`,
+    changeFrequency: 'daily',
+    // Los que pagan Tentare, con más peso.
+    priority: recomendados.has(slug) ? 0.9 : 0.8,
+  }));
+  const paginasEstudio: MetadataRoute.Sitemap = indexables.map((slug) => ({
     url: `${BASE_URL}/reservar/${slug}`,
     // El horario cambia cada semana: es de lo más vivo que hay en el sitio.
     changeFrequency: 'daily',
@@ -116,5 +136,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }));
 
-  return [...estaticas, ...perfiles, ...paginasCiudad, ...paginasEstudio, ...paginasCategoriaAyuda, ...paginasArticuloAyuda];
+  return [...estaticas, ...perfiles, ...paginasCiudad, ...fichasEstudio, ...paginasEstudio, ...paginasCategoriaAyuda, ...paginasArticuloAyuda];
 }

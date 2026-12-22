@@ -1,15 +1,23 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Plus } from 'lucide-react';
+import { Award, Calendar, CalendarDays, ChevronRight } from 'lucide-react';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
+import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
+import { HojaEstudios } from '@/components/app-global/HojaEstudios';
 import { useCuentaGlobal, type CuentaGlobal } from '@/components/app-global/useCuentaGlobal';
 import { CLAVE_ULTIMO_ESTUDIO, rutaDeEntrada } from '@/lib/app-nativa/mis-estudios';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import { imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { fondo } from '@/components/app-global/foto';
+import { saludoDe } from '@/lib/student/saludo';
+import { useAhoraMs } from '@/lib/student/use-ahora';
+import { useGuardados } from '@/components/app-global/useGuardados';
+import { usePedirAvisos } from '@/components/app-global/usePedirAvisos';
+import { useValorarTrasClase } from '@/components/app-global/useValorarTrasClase';
 
 const dia = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', timeZone: TZ_ESTUDIO });
 const cuandoEs = (iso: string) => {
@@ -19,86 +27,96 @@ const cuandoEs = (iso: string) => {
 const recordar = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIMO_ESTUDIO, slug); } catch { /* modo privado */ } };
 
 export default function InicioGlobal() {
-  const { cuenta, reintentar } = useCuentaGlobal();
+  const { cuenta, reintentar, refrescar } = useCuentaGlobal();
+  const ahoraMs = useAhoraMs();
+  usePedirAvisos();
+  useValorarTrasClase(!!cuenta && cuenta !== 'error' && cuenta.completadas > 0);
   const estado = cuenta === null ? 'cargando' : cuenta === 'error' ? 'error' : 'listo';
   const nombre = cuenta && cuenta !== 'error' ? cuenta.nombre : null;
   return (
-    <Marco titulo={nombre ? `Hola, ${nombre}` : 'Inicio'} activa="inicio" estado={estado} reintentar={reintentar}>
+    <Marco titulo={nombre ? saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombre) : 'Inicio'} activa="inicio" ocultarTitulo estado={estado} reintentar={reintentar}>
+      {estado === 'listo' && <TirarParaActualizar onRefrescar={refrescar} />}
       {estado === 'listo' && <Contenido cuenta={cuenta as CuentaGlobal} />}
     </Marco>
   );
 }
 
 function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
-  const { estudios, propias, proximas } = cuenta;
+  const { estudios, propias, proximas, completadas } = cuenta;
   const porSlug = new Map(estudios.map((e) => [e.slug, e]));
-  const [primera, ...resto] = proximas;
+  const guardados = useGuardados().filter((g) => !porSlug.has(g.slug) && !propias.some((p) => p.slug === g.slug));
+  const [verEstudios, setVerEstudios] = useState(false);
   const reservas = (slug: string) => `/portal/${encodeURIComponent(slug)}/mis-reservas`;
   const detalle = (c: CuentaGlobal['proximas'][number]) => [porSlug.get(c.slug)?.nombre, c.instructora].filter(Boolean).join(' · ');
   return (
     <>
-      {estudios.length > 0 && (
-        <div className="gl-circulos">
-          {estudios.map((e) => (
-            <Link key={e.slug} href={rutaDeEntrada(e)} className="gl-circulo" data-estudio={e.slug} onClick={() => recordar(e.slug)}>
-              <AvatarEstudio icono={e.icono} nombre={e.nombre} color={e.color} lado={60} radio={30} />
-              <span>{e.nombre}</span>
-            </Link>
-          ))}
-          <Link href="/app/buscar" className="gl-circulo">
-            <span className="gl-mas"><Plus size={20} strokeWidth={1.6} aria-hidden /></span>
-            <span>Buscar</span>
-          </Link>
-        </div>
-      )}
-
-      {primera && (
-        <>
-          <h2>Tu próxima clase</h2>
-          <Link href={reservas(primera.slug)} className="gl-tarjeta" data-proxima onClick={() => recordar(primera.slug)}>
-            <span className="gl-portada" style={fondo(porSlug.get(primera.slug)?.foto ?? imagenDeClase({ nombre: primera.clase }))}>
-              <em>{cuandoEs(primera.inicio)} · {horaEstudio(primera.inicio)}</em>
-            </span>
-            <span className="gl-pie">
-              <span><b>{primera.clase}</b><small>{detalle(primera)}</small></span>
-              <ChevronRight size={18} aria-hidden />
-            </span>
-          </Link>
-        </>
-      )}
-      {resto.length > 0 && (
-        <>
-          <h2>Después</h2>
-          <ul>
-            {resto.map((c) => (
-              <li key={`${c.slug}-${c.inicio}`}>
-                <Link href={reservas(c.slug)} className="gl-fila" data-proxima onClick={() => recordar(c.slug)}>
-                  <i className="gl-mini" style={fondo(imagenDeClase({ nombre: c.clase }))} />
-                  <span><b>{c.clase}</b><small>{cuandoEs(c.inicio)} · {horaEstudio(c.inicio)} · {detalle(c)}</small></span>
-                  <ChevronRight size={18} aria-hidden />
-                </Link>
-              </li>
+      <HojaEstudios abierta={verEstudios} onCerrar={() => setVerEstudios(false)}
+        estudios={[...estudios.map((e) => ({ slug: e.slug, nombre: e.nombre, icono: e.icono, color: e.color, ruta: rutaDeEntrada(e) })), ...guardados.map((g) => ({ slug: g.slug, nombre: g.nombre, icono: g.icono ?? '', color: g.color, ruta: `/portal/${encodeURIComponent(g.slug)}` }))]} />
+      {estudios.length + guardados.length > 0 && (
+        <section className="gl-anfitriones">
+          <div className="gl-cabeza"><h2>Tus estudios</h2><button type="button" onClick={() => setVerEstudios(true)}>Ver todo</button></div>
+          <div className="gl-logos">
+            {estudios.map((e) => (
+              <Link key={e.slug} href={rutaDeEntrada(e)} data-estudio={e.slug} onClick={() => recordar(e.slug)}>
+                <AvatarEstudio icono={e.icono} nombre={e.nombre} color={e.color} lado={64} radio={32} />
+                <span>{e.nombre}</span>
+              </Link>
             ))}
-          </ul>
-        </>
+            {guardados.map((g) => (
+              <Link key={g.slug} href={`/portal/${encodeURIComponent(g.slug)}`} data-guardado={g.slug} onClick={() => recordar(g.slug)}>
+                <AvatarEstudio icono={g.icono ?? ''} nombre={g.nombre} color={g.color} lado={64} radio={32} />
+                <span>{g.nombre}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
-      {estudios.length > 0 && !primera && (
+      {estudios.length > 0 && (
         <>
-          <h2>Reserva tu próxima clase</h2>
-          {estudios.map((e) => (
-            <Link key={e.slug} href={rutaDeEntrada(e)} className="gl-tarjeta" onClick={() => recordar(e.slug)}>
-              {e.foto && <span className="gl-portada" style={fondo(e.foto)} />}
-              <span className="gl-pie"><span><b>{e.nombre}</b><small>{e.ciudad}</small></span><span className="gl-pildora">Reservar</span></span>
-            </Link>
-          ))}
+          <h2>Próximamente para ti</h2>
+          {proximas.length > 0 ? (
+            <ul>
+              {proximas.map((c) => (
+                <li key={`${c.slug}-${c.inicio}`} className="gl-caja">
+                  <Link href={reservas(c.slug)} className="gl-fila" data-proxima onClick={() => recordar(c.slug)}>
+                    <i className="gl-mini" style={fondo(imagenDeClase({ nombre: c.clase }))} />
+                    <span><b>{c.clase}</b><small>{cuandoEs(c.inicio)} · {horaEstudio(c.inicio)} · {detalle(c)}</small></span>
+                    <ChevronRight size={18} aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="gl-caja gl-sinreservas">
+              <i aria-hidden><Calendar size={22} strokeWidth={1.8} /></i>
+              <p>Por ahora no hay próximas reservas</p>
+              <Link href={rutaDeEntrada(estudios[0])} className="gl-boton" onClick={() => recordar(estudios[0].slug)}>Reservar ahora →</Link>
+            </div>
+          )}
         </>
       )}
 
-      {estudios.length === 0 && (
+      {estudios.length > 0 && (
+        <>
+          <h2>Reservas anteriores</h2>
+          <div className="gl-completadas"><Award size={20} aria-hidden /><span>Reservas completadas</span><b>{completadas}</b></div>
+          {completadas === 0 ? (
+            <div className="gl-caja gl-sinreservas">
+              <i aria-hidden><CalendarDays size={22} strokeWidth={1.8} /></i>
+              <p>Todavía no hay reservas anteriores</p>
+              <small>Tus reservas anteriores aparecerán aquí.</small>
+            </div>
+          ) : (
+            <Link href={rutaDeEntrada(estudios[0])} className="gl-boton">Reservar ahora →</Link>
+          )}
+        </>
+      )}
+
+      {estudios.length + guardados.length === 0 && (
         <div className="gl-tarjeta">
           <span className="gl-portada" style={fondo('/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp')} />
-          <p className="gl-nota">Aún no vas a ningún estudio con esta cuenta. Búscalo o abre en este móvil el enlace que te haya pasado.</p>
+          <p className="gl-nota">Tu próximo espacio de bienestar está por descubrir. Busca tu estudio o abre en este móvil el enlace que te haya enviado.</p>
           <Link href="/app/buscar" className="gl-boton">Buscar estudios</Link>
         </div>
       )}

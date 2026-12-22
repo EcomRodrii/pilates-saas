@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { AvisoCambioDeSede } from '@/components/layout/sede-activa';
+import { AvisoAppStore } from '@/components/avisos/aviso-app-store';
 import { CabeceraInicioMovil } from '@/components/layout/movil-app';
 import { PuertaAppInstructora } from '@/components/layout/puerta-app-instructora';
 import { useAuth } from '@/lib/auth-context';
@@ -64,6 +65,7 @@ const MarcoRutaAlta = dynamic(
   () => import('@/components/alta-nueva/marco-ruta-alta').then(m => m.MarcoRutaAlta),
   { loading: () => <PanelSkeleton /> },
 );
+const AyudaDeSeccion = dynamic(() => import('@/components/guia/ayuda-de-seccion').then(m => m.AyudaDeSeccion), { ssr: false });
 const PrimeraVezAqui = dynamic(() => import('@/components/guia/primera-vez-aqui').then(m => m.PrimeraVezAqui), { ssr: false });
 // Los hitos de activación (primer tipo de clase, primera clase, primera tarifa)
 // para el embudo de PostHog. No pinta nada y solo se carga para la propietaria
@@ -537,6 +539,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {/* Cambiar de sede recarga el panel entero y aterrizas en un dashboard
               idéntico salvo por los datos: esto es lo único que confirma el salto. */}
           <AvisoCambioDeSede />
+          <AvisoAppStore rol={rol} />
           {/* Montado una vez, fuera del árbol de cada página: la visita guiada
               por capítulos (lib/tour/). Solo localiza el data-tour="..." real de
               la pantalla actual; ver components/tour/visita-guiada.tsx. */}
@@ -570,6 +573,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     {conSiguientePaso && <SiguientePaso key={studio?.id} />}
                     {shellNuevo && <AvisoEdicion />}
                     {conPrimeraVez && <PrimeraVezAqui />}
+                    <AyudaDeSeccion />
                     {children}
                   </>
                 )}

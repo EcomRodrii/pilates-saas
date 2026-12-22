@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/nextjs';
 import { usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
 import { cerrarPagoDeClaseAbierto } from '@/lib/billing/pago-de-clase-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { FILTRO_PENALIZACION_NO_MARCADA } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { bloqueoCobroManualDePenalizacion } from '@/lib/billing/penalizacion-recibo-server';
 import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { comprobarModoStripe, comprobarParDeClaves } from '@/lib/billing/modo-stripe';
@@ -32,7 +33,8 @@ import { recortarMetadata } from '@/lib/billing/pago-embebido-parametros';
 import { mensajeClaseYaPagada } from '@/lib/billing/pago-anterior';
 import { idsDe } from '@/lib/billing/ids-compra';
 import {
-  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, MENSAJE_ETAPA_AGOTADA, recuperarPlazasCaducadas, reservarPlazaEtapa,
+  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado, recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa,
+  esCuotaYaActiva, MENSAJE_CUOTA_YA_ACTIVA, recuperarReservasDeCuotaDeSocia,
   type PlazaReservada,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
@@ -45,7 +47,10 @@ import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
-import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
+import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import {
@@ -60,6 +65,7 @@ import { MENSAJE_PAGO_ONLINE_CON_COBRO_DE_LA_CAJA } from '@/lib/pos/referencia-c
 import { telefonoValido } from '@/lib/csv';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
+import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -165,6 +171,12 @@ export async function POST(req: NextRequest) {
     // y hay que reservarla al confirmar el pago, igual que ya hace
     // /api/public/checkout-embebido.
     sesionId?: string;
+    /**
+     * Pago abierto desde un enlace de WhatsApp (`/whatsapp/pagar/<token>`): el token ata la compra a UNA alumna, UNA clase y UNA
+     * tarifa. Sustituye a la sesión de la alumna como prueba de quién es; estudio, clase y plan salen del enlace (si el body trae
+     * otros, se rechaza). Todo lo demás del checkout (plaza, ventana, firma, importe, Stripe, webhook) es el de siempre.
+     */
+    whatsappPagoToken?: string;
     // "Elige tu plaza": el sitio concreto de la sala, si la tiene. Solo tiene
     // sentido junto a sesionId — nunca decide el importe.
     spotId?: string | null;
@@ -176,6 +188,7 @@ export async function POST(req: NextRequest) {
     codigoPostal?: string | null;
     /** ISO `yyyy-mm-dd`. */
     fechaNacimiento?: string | null;
+    mayorDeEdad?: boolean;
     /**
      * RECIBOS (6-oct-2026): `'incrustado'` = la app de la alumna paga el recibo SIN
      * salir (Checkout de Stripe incrustado). Solo para un recibo, solo la titular con
@@ -184,6 +197,30 @@ export async function POST(req: NextRequest) {
      */
     modo?: string;
   } | null;
+
+  // Enlace de WhatsApp: la identidad sale del enlace, no del navegador.
+  let enlaceWhatsapp: import('@/lib/whatsapp-chat/enlace-pago-servidor').EnlacePago | null = null;
+  if (body && body.whatsappPagoToken !== undefined) {
+    const { resolverEnlacePago } = await import('@/lib/whatsapp-chat/enlace-pago-servidor');
+    const r = await resolverEnlacePago(admin, body.whatsappPagoToken);
+    if (!r.ok) {
+      return conCorsWidget(req, NextResponse.json(
+        { error: r.motivo === 'caducado' ? 'Este enlace ha caducado. Pídelo de nuevo en WhatsApp: no se te ha cobrado nada.' : 'Este enlace no es válido. No se te ha cobrado nada.' },
+        { status: r.motivo === 'caducado' ? 410 : 404 },
+      ));
+    }
+    enlaceWhatsapp = r.enlace;
+    // Nada del body decide a quién se cobra ni qué: o coincide con el enlace o se rechaza.
+    if ((body.studioId && body.studioId !== enlaceWhatsapp.studioId) || (body.planId && body.planId !== enlaceWhatsapp.planId)
+      || (body.sesionId && body.sesionId !== enlaceWhatsapp.sesionId) || body.reciboId || body.modo === 'incrustado') {
+      return conCorsWidget(req, NextResponse.json({ error: 'Este enlace no corresponde a ese pago. No se te ha cobrado nada.' }, { status: 403 }));
+    }
+    body.studioId = enlaceWhatsapp.studioId;
+    body.planId = enlaceWhatsapp.planId;
+    body.sesionId = enlaceWhatsapp.sesionId;
+    body.socioId = enlaceWhatsapp.socioId;
+    body.origen = 'whatsapp';
+  }
 
   if (!body?.studioId) {
     return conCorsWidget(req, NextResponse.json({ error: 'Falta el estudio' }, { status: 400 }));
@@ -212,7 +249,14 @@ export async function POST(req: NextRequest) {
   // pos-bizum, terminal/cobrar y reembolsos, pero no esta ni
   // /api/public/checkout-embebido: un estudio con la suscripción a Tentare
   // caducada seguía cobrando a sus socias por enlace público y widget.
-  const bloqueo = await bloqueoPorSuscripcion(body.studioId);
+  // Con exigencia de declaración: «MENOR» se rechaza aquí, antes de cualquier cobro. «EDAD_NO_DECLARADA» solo
+  // vale para ficha NUEVA (la que crea el webhook tras pagar): quien compra con su sesión ya tiene ficha y no
+  // vuelve a declarar. Esa segunda comprobación va en cuanto se sabe si hay `socioId`, también antes de cobrar.
+  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+  const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => NextResponse.json(r === 'MENOR'
+    ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 });
+  if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
+  const bloqueo = await bloqueoCobroAClienta(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 
   // El importe y el concepto se resuelven contra la BD, validando pertenencia
@@ -419,19 +463,31 @@ export async function POST(req: NextRequest) {
     // criterio que /api/public/checkout-embebido (auditoría 19-ago, c5539af3).
     // Sin socioId es el camino de invitada (compra sin ficha, más abajo).
     if (body.socioId) {
-      const usuario = await verificarUsuarioSupabase(req);
-      if (!usuario) {
-        return conCorsWidget(req, NextResponse.json({ error: 'Inicia sesión para comprar.' }, { status: 401 }));
-      }
-      socioId = await socioAutenticado(usuario.userId, body.studioId);
-      if (!socioId) {
-        return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
+      if (enlaceWhatsapp) {
+        // La identidad es la del enlace (ya validada arriba contra la base de datos).
+        socioId = enlaceWhatsapp.socioId;
+      } else {
+        const usuario = await verificarUsuarioSupabase(req);
+        if (!usuario) {
+          return conCorsWidget(req, NextResponse.json({ error: 'Inicia sesión para comprar.' }, { status: 401 }));
+        }
+        socioId = await socioAutenticado(usuario.userId, body.studioId);
+        if (!socioId) {
+          return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
+        }
       }
       // Mismo cierre que /api/public/checkout-embebido: con ficha y preguntas por
       // contestar, no se cobra un plan nuevo. Pagar un recibo que ya debe (rama
       // de arriba) sigue abierto.
       const sinPreguntas = await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar');
       if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
+    }
+    // Ficha nueva (invitada) sin declaración de edad en un estudio que la exige: no se cobra.
+    if (!socioId && edadAlta === 'EDAD_NO_DECLARADA') return respuestaEdad('EDAD_NO_DECLARADA');
+    // Pagar Y reservar: la firma de acuerdos se comprueba ANTES de cobrar, nunca después.
+    if (body.sesionId && !body.reciboId) {
+      const sinFirma = await bloqueoPorFirmaAcuerdos(body.studioId, socioId ?? null, body.sesionId);
+      if (sinFirma) return conCorsWidget(req, sinFirma);
     }
     // Comprar un plan sin ficha: decide el estudio (0110). En EXIGIR_REGISTRO
     // no se cobra a quien no se ha registrado — sin ficha no hay contrato
@@ -661,7 +717,11 @@ export async function POST(req: NextRequest) {
   // marca presente.
   if (body.reciboId && pagadorVerificado) metadata.pagadorVerificado = '1';
   // Stripe exige valores de metadata como string no vacío.
-  if (body.origenLead) metadataVolatil.origenLead = body.origenLead;
+  const origenLead = normalizarOrigen(body.origenLead);
+  if (origenLead) metadataVolatil.origenLead = origenLead;
+  // Con enlace de WhatsApp, el webhook sabe a qué conversación contar el desenlace (confirmada, sin plaza…). Va en la metadata
+  // «volátil» (se escribe tras crear la sesión): con otro enlace de la misma clase la sesión es la MISMA y no cambia la clave.
+  if (enlaceWhatsapp) metadataVolatil.whatsappPagoId = enlaceWhatsapp.id;
   // "Pagar y reservar sin login" con Bizum: el webhook (checkout.session.
   // completed → entregarPlanComprado, y el bloque de reserva justo después)
   // necesita estos mismos campos que ya viaja checkout-embebido — sin ellos
@@ -913,13 +973,18 @@ export async function POST(req: NextRequest) {
   if (!body.reciboId && body.planId) {
     try {
       await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
-      plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, clavePlan ?? `cs-${globalThis.crypto.randomUUID()}`);
+      await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
+      if (socioId) await recuperarReservasDeCuotaDeSocia(admin, body.studioId, socioId);
+      plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, clavePlan ?? `cs-${globalThis.crypto.randomUUID()}`, new Date(), { socioId });
     } catch (err) {
       if (cupoMatriculaReservado) {
         await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
       }
+      if (esCuotaYaActiva(err)) {
+        return conCorsWidget(req, NextResponse.json({ error: MENSAJE_CUOTA_YA_ACTIVA, codigo: 'cuota-ya-activa' }, { status: 409 }));
+      }
       if (esEtapaAgotada(err)) {
-        return conCorsWidget(req, NextResponse.json({ error: MENSAJE_ETAPA_AGOTADA }, { status: 409 }));
+        return conCorsWidget(req, NextResponse.json({ error: mensajeDeAgotado(err) }, { status: 409 }));
       }
       return conCorsWidget(req, errorInterno('stripe/checkout:plaza', err, 'No se pudo iniciar el cobro. Inténtalo de nuevo.'));
     }
@@ -1131,6 +1196,12 @@ export async function POST(req: NextRequest) {
     if (Object.keys(metadataVolatil).length > 0) {
       try {
         await stripe.checkout.sessions.update(session.id, { metadata: recortarMetadata(metadataVolatil) }, { stripeAccount: studio.stripe_account_id });
+        // Enlace de WhatsApp: se anota qué sesión de Stripe abrió. Sin esto, los caminos de rescate (conciliador, barrido) no
+        // sabrían que este pago salió del chat y no podrían contárselo (best-effort: es solo para el aviso, nunca para el cobro).
+        if (enlaceWhatsapp) {
+          const sesionAbierta = { checkout_session_id: session.id };
+          await admin.from('whatsapp_enlaces_pago').update(sesionAbierta).eq('id', enlaceWhatsapp.id).then(() => null, () => null);
+        }
       } catch (errDatos) {
         if (creadaAqui) {
           // Sin el teléfono o el sitio, la ficha y la reserva saldrían mal: esta
@@ -1169,6 +1240,8 @@ export async function POST(req: NextRequest) {
         .eq('studio_id', body.studioId)
         // Ni con un cobro con tarjeta guardada en vuelo (empezó tras la lectura de arriba).
         .is('cobro_off_session_clave', null)
+        // Ni una penalización marcada «sin reintentos» (su clase se canceló entre la lectura y este UPDATE).
+        .or(FILTRO_PENALIZACION_NO_MARCADA)
         // Lo que se comprobó arriba, otra vez en el propio UPDATE: que siga
         // siendo deuda (la misma regla que `esReciboCobrable`, menos el
         // `importe_devuelto >= importe`, que PostgREST no compara), y que la sesión

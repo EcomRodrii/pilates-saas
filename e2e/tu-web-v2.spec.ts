@@ -245,6 +245,7 @@ async function fondoDeLaPrevia(page: Page, trozo: string): Promise<string> {
 test('sin nada copiado: el vacío que enseña, sin escribir nada al montar, y el asistente de cuatro pasos con «Terminar»', async ({ page }) => {
   const { c } = await montar(page, { plataforma: null });
   await expect(page.getByRole('heading', { name: 'Pon tu horario en tu web' })).toBeVisible({ timeout: 60_000 });
+  // Campañas y Autopilot viven en Rendimiento (21-dic-2026).
   await expect(page.getByRole('group', { name: 'Qué ver' }).getByRole('button')).toHaveText(['Tus widgets', 'Cómo le va a tu página']);
   // Lo de antes era la pregunta de la web, nada más entrar: ya no.
   await expect(page.getByRole('radiogroup', { name: 'Con qué está hecha tu web' })).toHaveCount(0);
@@ -615,7 +616,7 @@ test('autorizar su web: con y sin «www» en UNA petición; con un 4xx, en rojo 
     envios.push(cuerpo.dominios);
     return respuesta === 'ok'
       ? json(route, { ok: true, dominios: cuerpo.dominios })
-      : json(route, { error: 'Solo la propietaria puede cambiar las webs autorizadas.' }, 403);
+      : json(route, { error: 'Solo el propietario puede cambiar las webs autorizadas.' }, 403);
   });
   await empezar(page);
   await irA(page, 'Ponlo en tu web');
@@ -634,7 +635,7 @@ test('autorizar su web: con y sin «www» en UNA petición; con un 4xx, en rojo 
   await campo.fill('tercero.com');
   await page.getByRole('button', { name: 'Autorizar', exact: true }).click();
   await expect.poll(() => envios.length, { timeout: 10_000 }).toBe(2);
-  await expect(page.getByRole('alert').filter({ hasText: 'Solo la propietaria puede cambiar las webs autorizadas.' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Solo el propietario puede cambiar las webs autorizadas.' })).toBeVisible();
   await expect(lista).not.toContainText('tercero.com');
 });
 

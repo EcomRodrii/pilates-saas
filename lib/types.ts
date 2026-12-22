@@ -98,6 +98,9 @@ export interface Studio {
    * el panel diciendo una cosa y el portal otra.
    */
   normasTexto: string | null;
+  /** Textos informativos del módulo Políticas. No entran en el texto legal que se sella. */
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   email: string;
   telefono: string;
   colorPrimario: string;
@@ -272,6 +275,11 @@ export interface Studio {
    * antes de poder usarla (migr 20260925102844). Apagado por defecto.
    */
   preguntasAltaActivas: boolean;
+  /** Firma de acuerdos al reservar (migr 20261215120000). Apagado por defecto. */
+  firmaAcuerdosActiva: boolean;
+  /** «cada_vez»: firma en cada reserva. «una_vez»: una vez, hasta que cambie el texto. */
+  firmaAcuerdosModo: 'cada_vez' | 'una_vez';
+  firmaAcuerdosTexto: string;
   // Fase 2b (migr 20260731130000): minutos para aceptar una plaza liberada
   // de lista de espera antes de que se ofrezca a la siguiente. 0 =
   // confirmación instantánea (comportamiento clásico). tipos_clase puede
@@ -303,6 +311,9 @@ export interface Studio {
   // hacia atrás cuentan las faltas de una alumna (30, 60, 90, 180 o 365).
   penalizacionUmbralFaltas: number;
   penalizacionUmbralVentanaDias: number;
+  // Asistencia segura (migr 20261221130000): ¿penaliza también el no-show que marca el sistema (barrido nocturno de una
+  // clase con lista sin pasar)? false (default) = solo el que marca una persona.
+  penalizarNoShowAutomatico: boolean;
   // Política de congelación (migr 20261110121938): si se pueden congelar cuotas y bonos, y lo máximo que una congelación
   // alarga su fecha de fin (null = sin tope, como siempre).
   congelacionPermitida: boolean;
@@ -372,6 +383,8 @@ export interface Studio {
    *  y el equipo puede escanearlo. Encendido de serie. Si un 🟢 marca asistencia lo
    *  sigue decidiendo `requiereCheckinQr`. */
   controlAccesoQr?: boolean;
+  /** El estudio muestra «On Demand» (clases online) en la app de sus clientes. Apagado de serie. */
+  ondemandActivo?: boolean;
   /** Impedir reservar con un recibo FALLIDO o DEVUELTO. Solo autoservicio. */
   bloquearReservaImpago: boolean;
   /** Otorgar recuperaciones solas al cerrar la semana. Solo planes con límite semanal. */
@@ -382,6 +395,9 @@ export interface Studio {
   // panel y en la app del estudio). Ausente = true, el comportamiento de siempre
   // (#550). La RLS de INSERT en `sesiones` lo exige también.
   instructorasCreanClases?: boolean;
+  // Migr 20261220140000: si recepción puede dar cortesías (planes sin cobro) y
+  // eximir la matrícula. Ausente = false. Lo comprueba el servidor.
+  recepcionDaCortesias?: boolean;
   // Devoluciones desde el panel (migr 20260811091725). Apagadas por defecto: un
   // botón que mueve dinero real no aparece solo, lo enciende la propietaria —
   // mismo criterio que `penalizacionImporteEur`. Sin override por tipo de clase
@@ -440,8 +456,7 @@ export interface Studio {
   // fallback si un estudio no tuviera ninguna fila aquí. undefined = aún no
   // cargado; [] nunca debería darse (el backfill garantiza 7 filas).
   horarioSemana?: DiaHorario[];
-  // Review Boost (feedback interno + reseña honesta + recompensa desacoplada
-  // del clic externo). Mismo patrón que bienvenidaVistaEn: flags "vistos una
+  // Review Boost (opinión privada de la propietaria). Mismo patrón que bienvenidaVistaEn: flags "vistos una
   // vez" en el estudio, evaluados por el cron lib/inngest/review-boost.ts.
   reviewBoostElegibleEn: string | null;
   reviewBoostMostradoEn: string | null;
@@ -765,6 +780,9 @@ export interface RespuestaSesionRow {
   creadoEn: string;
 }
 
+/** Una fila de «Repartir por actividad»: tantas sesiones por periodo para cualquiera de esos tipos de clase. */
+export type GrupoSesiones = { id: string; sesiones: number; tipos: string[] };
+
 export interface PlanTarifa {
   id: string;
   studioId: string;
@@ -781,6 +799,12 @@ export interface PlanTarifa {
   // Máx. clases por MES NATURAL (hora de Madrid) de una cuota MENSUAL (null = sin tope). Lo decide la base de datos
   // (`calcular_excede_limite_mensual`) y NINGUNA recuperación lo paga. Convive con `limiteSemanal`.
   limiteMensual?: number | null;
+  // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
+  cancelacionTardiaGastaClase?: boolean;
+  // Cuota MENSUAL con las sesiones repartidas por actividad (migr 20261217010000). Ausente o null = cuota normal.
+  repartoSesiones?: GrupoSesiones[] | null;
+  // Cuota MENSUAL con máximo al mes: la clase fija se deja de reservar sola al llegar a él (migr 20261216233000).
+  plazaFijaRespetaLimiteMensual?: boolean;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
   // 0111). Vacío o ausente = cubre TODAS, que es como se han comportado siempre.
   // Permite el "Bono 10 Reformer" que no sirve para Mat.
@@ -839,6 +863,15 @@ export interface PlanTarifa {
    */
   matriculaGratisHasta?: string | null;
   matriculaGratisCupos?: number | null;
+  /**
+   * Cuota: máximo de altas activas (ACTIVA o PAUSADA) más las reservadas en camino. `null`/ausente = sin límite.
+   * Solo frena altas NUEVAS; no cancela a nadie. El cierre manual (`activo`) es otro interruptor.
+   */
+  maxAltasActivas?: number | null;
+  /** Cuota: días de preaviso antes del siguiente cobro para que una baja sea efectiva a fin del periodo. `null` = apagado. */
+  bajaPreavisoDias?: number | null;
+  /** Cuota con reparto: solo se vende si todas las cuotas con reparto siguen cabiendo en las plazas reales del calendario. */
+  controlaCapacidad?: boolean;
   /** Plazas ya gastadas. SOLO LECTURA desde el panel: lo lleva la BD. */
   matriculaGratisUsados?: number | null;
   /**
@@ -865,6 +898,8 @@ export interface Suscripcion {
   // `fechaFin` y el cron la cancela en vez de renovarla. Opcional: filas leídas
   // sin la columna cuentan como `false`.
   bajaAlVencer?: boolean;
+  /** Dada sin cobrar (cortesía): ni recibo ni renovación. Solo la marca el servidor. */
+  esCortesia?: boolean;
 }
 
 // F2 (B2.8): ventana de congelación de una suscripción. La pausa reutiliza
@@ -1081,6 +1116,11 @@ export interface TipoClase {
   // no es un ajuste del estudio sino la sala donde se programe.
   aforoPorDefecto: number | null;
   /**
+   * Tope explícito de clientes con clase fija por franja de este tipo (migr 20261217030000). null = sin tope propio. Lo hace cumplir
+   * la base de datos en todas las vías (app, aprobación, mostrador); no es el aforo de cada fecha ni el % de la aprobación automática.
+   */
+  maxPlazasFijas?: number | null;
+  /**
    * Archivado (migr 20260930215125): `null`/ausente = activo. Con fecha, ya no
    * se programan clases nuevas suyas — lo impide un trigger en `sesiones` — y
    * deja de salir en los selectores para programar. Su historial y las clases
@@ -1179,6 +1219,8 @@ export interface Instructor {
   avatar?: string | null;
   fotoUrl?: string | null;
   rol: Rol;
+  /** Ausente = sí da clases. */
+  daClases?: boolean;
   authUserId: string | null;
   // Bio pública (P1 auditoría Momence-vs-Tentare) — null = sin bio, no se
   // muestra nada. Pasa a mapInstructorPublico() sin filtrar: es un dato
@@ -1219,6 +1261,8 @@ export interface Sesion {
   // Serie de clases recurrentes (I-3): sesiones creadas juntas comparten id de
   // serie, para editar/cancelar "esta y las siguientes". null = clase suelta.
   serieId?: string | null;
+  /** Se cambió solo esta fecha de la serie: `renovar_serie` no la copia. */
+  esExcepcion?: boolean;
   // Rediseño del Calendario: texto libre, sin categorías ni histórico propio.
   // null/undefined = sin incidencia abierta. "Resolver" la pone a null.
   // Opcional (no obligatorio en cada fixture/factory de Sesion del repo, que
@@ -1234,6 +1278,8 @@ export interface Sesion {
 export interface Reserva {
   id: string;
   studioId: string;
+  /** Cancelada fuera de plazo y sigue contando para el tope de su cuota (`reservas.gasta_clase_cuota`). */
+  gastaClaseCuota?: boolean;
   sesionId: string;
   socioId: string;
   estado: EstadoReserva;
@@ -1276,6 +1322,12 @@ export interface Reserva {
    * es anterior a que se rastreara.
    */
   bonoSuscripcionId?: string | null;
+  /**
+   * Quién decidió ASISTIDA/NO_ASISTIO (`reservas.asistencia_origen`, migr 20261112233833): 'PERSONA' o
+   * 'SISTEMA'; null fuera de esos estados. NO_ASISTIO + 'SISTEMA' es «sin comprobar»
+   * (`lib/asistencia/sin-comprobar.ts`), no una falta.
+   */
+  asistenciaOrigen?: 'PERSONA' | 'SISTEMA' | null;
 }
 
 export interface Recibo {
@@ -1954,6 +2006,8 @@ export interface VideoOnDemand {
 }
 
 export interface PostComunidad {
+  /** El estudio lo ha sacado a la app Tentare (solo lo escribe el servidor, al publicar). */
+  visibleFuera?: boolean;
   id: string;
   studioId: string;
   autorId: string | null;
@@ -2068,7 +2122,7 @@ export interface RewardHistory {
   creadoEn: string;
 }
 
-// REVERSION: créditos de una renovación cuyo cobro se devolvió. COMPENSACION: lo
+// REVERSION: créditos de una renovación cuyo cobro se devolvió o de una asistencia corregida. COMPENSACION: lo
 // ya gastado de esa renovación, descontado de una ganancia posterior (migr
 // 20260917010429). Los dos van en negativo.
 export type TipoTransaccion = 'GANANCIA' | 'CANJE' | 'REVERSION' | 'COMPENSACION';

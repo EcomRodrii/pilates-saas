@@ -92,6 +92,8 @@ export interface OpcionesSocia {
    * solo para medir.
    */
   sinReloj?: boolean;
+  /** No siembra la sesión: para «reabrir la app» y ver qué quedó guardado de la vez anterior. */
+  sinSesion?: boolean;
   /**
    * El reloj a `AHORA` en hora de MADRID (`+02:00`), no en la de la máquina que corre el test: con `TZ=UTC` (el CI) las
    * 08:00 sin zona son las 10:00 de Madrid. Quien mire horas en pantalla lo pide, como `sembrarSociaLista`.
@@ -141,7 +143,7 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   };
 
   if (!o.sinReloj) await page.clock.install({ time: new Date(o.relojMadrid ? `${AHORA}+02:00` : AHORA) });
-  await page.addInitScript(() => {
+  if (!o.sinSesion) await page.addInitScript(() => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh',
       expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
@@ -159,6 +161,21 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
     contar(r);
     return r.fulfill(json({ error: `ENDPOINT SIN MOCKEAR EN socia-completa.ts: ${p}` }, 500));
   });
+
+  // Amigas: Inicio, Perfil, la ficha de clase y el latido la preguntan. Por defecto, apagadas;
+  // la spec que las quiera registra su propia ruta después.
+  await page.route('**/api/public/social/amigas*', (r) => { contar(r); return r.fulfill(json({ activo: false })); });
+  await page.route('**/api/public/social/clase/**', (r) => { contar(r); return r.fulfill(json({ activo: false, companeras: [], otrasSinNombre: 0 })); });
+
+  // Objetivos personales: Inicio los pregunta. Por defecto, ninguno.
+  await page.route('**/api/public/ranking*', (r) => { contar(r); return r.fulfill(json({ reto: { mes: '2026-12', semanas: 0, meta: 4, siguiente: 'ahora' }, completaron: null })); });
+  await page.route('**/api/public/objetivos*', (r) => { contar(r); return r.fulfill(json({ objetivos: [] })); });
+
+  // Perfil global (marco, color, nivel): Perfil y Mi perfil lo piden. Por defecto, sin nada puesto.
+  await page.route('**/api/public/perfil-global*', (r) => { contar(r); return r.fulfill(json({ nivel: 1, xp: 0, xpSiguiente: 100, pct: 0, color: null, marco: null, titulo: null, premio: null, retos: [], visible: true })); });
+
+  // Seguir el estudio: la cabecera del diseño nuevo lo pregunta. Por defecto, no lo sigue.
+  await page.route('**/api/app/seguir*', (r) => { contar(r); return r.fulfill(json({ slugs: [], seguidores: null })); });
 
   // Supabase directo (no es `/api/`): red de seguridad aparte.
   await page.route('**/rest/v1/**', (r) => r.fulfill({
@@ -340,6 +357,8 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   })));
   await ruta((p) => p === '/api/public/mis-bonos', (r) => r.fulfill(json({ movimientos: { movimientos: [], hayMas: false, cuadra: true, historialCompleto: true, desde: null }, semanas: [] })));
   await ruta((p) => p === '/api/public/socio', (r) => r.fulfill(json({ ok: true })));
+  // La cabecera del estudio pregunta si vende tarjetas regalo, para la pestaña.
+  await ruta((p) => p === '/api/public/regalo/info', (r) => r.fulfill(json({ aLaVenta: false })));
   await ruta((p) => p === '/api/public/favoritos', (r) => r.fulfill(json({ favoritos: [] })));
   await ruta((p) => p === '/api/public/retos', (r) => r.fulfill(json({ ok: true })));
   await ruta((p) => p === '/api/public/foto-perfil', (r) => r.fulfill(json({ ok: true, url: null })));

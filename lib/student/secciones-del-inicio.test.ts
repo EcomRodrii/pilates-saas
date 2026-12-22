@@ -33,10 +33,10 @@ test('la app respeta los dos ajustes y el servidor no ofrece lo que el estudio n
   assert.match(inicio, /estudio\.pideValoracion === false \? null : <QueTalLaClase/);
   assert.match(leer('app/portal/[slug]/mis-reservas/[reservaId]/page.tsx'), /estudio\.pideValoracion !== false && \(\s*<ValorarClase/);
   const ruta = leer('app/api/public/valorar-clase/route.ts');
-  assert.match(ruta, /ajuste\?\.app_pide_valoracion === false\) return NextResponse\.json\(\{ pendiente: null \}\)/);
+  assert.match(ruta, /!ajustesDeValoracion\(ajuste\)\.pedirEnApp\) return NextResponse\.json\(\{ pendiente: null \}\)/);
 });
 
-test('la propietaria lo cambia en «Contenido de tu app», con las dos pantallas de esa herramienta', () => {
+test('el propietario lo cambia en «Contenido de tu app», con las dos pantallas de esa herramienta', () => {
   const herramienta = leer('components/configuracion/herramientas/herramienta-contenido-de-tu-app.tsx');
   assert.match(herramienta, /<SeccionesDelInicio \/>\s*\{nueva \? <ContenidoDeTuApp \/> : <TabDescubre \/>\}/);
   const pantalla = leer('components/configuracion/contenido-app/secciones-del-inicio.tsx');

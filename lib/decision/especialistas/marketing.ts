@@ -5,7 +5,7 @@
 // nivel de estudio (la campaña la lanza el propietario desde Marketing), no un
 // contacto individual.
 import type { Candidata, Especialista, MemoriaEstudio, SnapshotEstudio } from '../tipos.ts';
-import { construirIndices, estadosDelSnapshot } from '../senales.ts';
+import { construirIndices, diasSinVenir, estadosDelSnapshot } from '../senales.ts';
 import { confianzaPrepararCampana } from '../confianza.ts';
 
 const MS_DIA = 86400000;
@@ -23,9 +23,8 @@ export const marketing: Especialista = {
     // Socias activas que llevan 30+ días sin asistir.
     for (const socio of s.socios) {
       if (!socio.activo) continue;
-      const asistidas = idx.asistidasPorSocio.get(socio.id);
-      const ultima = asistidas?.[0]?.creadoEn;
-      if (ultima && (now.getTime() - new Date(ultima).getTime()) / MS_DIA >= DIAS_INACTIVA) publico.add(socio.id);
+      const dias = diasSinVenir(socio.id, idx, now);
+      if (dias !== null && dias >= DIAS_INACTIVA) publico.add(socio.id);
       // Las interesadas (ficha sin venir ni comprar) también son público de campaña.
       if (estados.get(socio.id)?.estado === 'INTERESADA') publico.add(socio.id);
     }
@@ -43,7 +42,7 @@ export const marketing: Especialista = {
       especialista: 'MARKETING',
       tipo: 'PREPARAR_CAMPANA',
       dedupeKey: `MARKETING:PREPARAR_CAMPANA:${s.studioId}`,
-      tituloMotor: `${n} socias para una campaña de reactivación`,
+      tituloMotor: `${n} clientes para una campaña de reactivación`,
       motivoMotor,
       datosUsados: { publico: n, diasInactiva: DIAS_INACTIVA },
       riesgo: 'OPORTUNIDAD',

@@ -38,13 +38,13 @@ function agenda() {
   return { clases, bajas: [], puedeCrearClases: false };
 }
 
-test.describe('La app de la instructora al cambiar de pestaña', () => {
+test.describe('La app del instructor al cambiar de pestaña', () => {
   test.describe.configure({ timeout: 120_000 });
 
-  test('pregunta si es instructora una sola vez y vuelve a «Hoy» sin esqueleto', async ({ page }) => {
+  test('pregunta si es instructor una sola vez y vuelve a «Hoy» sin esqueleto', async ({ page }) => {
     const contador = { sesion: 0, agenda: 0 };
     await montarPortal(page, { conSesion: true, sinSocia: true });
-    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
     await page.route('**/api/portal/instructora/sesion', (route) => {
       contador.sesion++;
       return json(route, { instructora: INSTRUCTORA });

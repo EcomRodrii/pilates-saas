@@ -16,6 +16,7 @@ import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { BotonVivo, PantallaVacia, TarjetaCifra, type Tono } from '@/components/dashboard/vivo';
 import { CalendarCheck, Euro, UserX } from 'lucide-react';
 import { emiteFacturas as emiteFacturasDelEstudio } from '@/lib/factura-automatica';
+import { paraAsignar } from '@/lib/equipo';
 import {
   Dialog,
   DialogContent,
@@ -724,7 +725,7 @@ export default function CitasPage() {
             ejemplos={[
               { accion: 'Valoración inicial', cuando: 'antes de que un cliente empiece en las clases de grupo' },
               { accion: 'Sesión privada', cuando: 'para quien quiere ir a su ritmo' },
-              { accion: 'Fisio o readaptación', cuando: 'con su hora, su instructora y lo que cuesta' },
+              { accion: 'Fisio o readaptación', cuando: 'con su hora, su instructor y lo que cuesta' },
             ]}
             accion={gestionaCitas ? { label: 'Reservar una cita', Icono: Plus, onClick: () => { setErrorModal(null); setShowModal(true); } } : undefined}
             secundaria={gestionaCitas ? { label: 'Traerlas de mi programa anterior', href: '/citas/importar' } : undefined}
@@ -813,7 +814,7 @@ export default function CitasPage() {
                 className={inputCls}
               >
                 <option value="">Seleccionar instructor...</option>
-                {instructores.map((i) => (
+                {paraAsignar(instructores, form.instructorId).map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.nombre}
                   </option>
@@ -899,7 +900,7 @@ export default function CitasPage() {
               <div className="rounded-xl px-3.5 py-2.5 text-xs bg-warning/10 border border-warning/30 text-warning flex gap-2">
                 <AlertTriangle size={14} className="shrink-0 mt-0.5 text-warning" />
                 <p>
-                  <span className="font-bold">{getInstructor(form.instructorId)?.nombre ?? 'La instructora'}</span> ya
+                  <span className="font-bold">{getInstructor(form.instructorId)?.nombre ?? 'El instructor'}</span> ya
                   tiene algo agendado: {conflictoInstructor.map((c) => `${formatHoraCorta(c.inicio)}–${formatHoraCorta(c.fin)}`).join(', ')}. Revisa antes de guardar.
                 </p>
               </div>

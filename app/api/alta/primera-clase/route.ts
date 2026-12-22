@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede publicar la primera clase desde aquí.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede publicar la primera clase desde aquí.' }, { status: 403 });
   }
 
   const limitado = await enforceRateLimit(req, 'alta-primera-clase', { max: 12, windowSeconds: 600 }, sesion.studioId);

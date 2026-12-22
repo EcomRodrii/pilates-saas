@@ -10,6 +10,7 @@ import { PortadaCabecera } from '@/components/recursos/PortadaCabecera';
 import { portadaArticulo } from '@/lib/recursos/articulos/portadas';
 import { CalculadoraRentabilidad } from '@/components/recursos/CalculadoraRentabilidad';
 import { CalculadoraBonos } from '@/components/recursos/CalculadoraBonos';
+import { PreparadorPruebaSoftware } from '@/components/recursos/PreparadorPruebaSoftware';
 import { DescargaRecurso } from '@/components/recursos/DescargaRecurso';
 import { RECURSOS_DESCARGABLES } from '@/lib/recursos/descargas';
 import { captchaDeServidorListo } from '@/lib/auth/captcha-servidor';
@@ -19,7 +20,7 @@ import { contarPalabras } from '@/lib/recursos/articulos/validar';
 import { ARTICULOS_META } from '@/lib/recursos/articulos/meta';
 import { elegirRelacionados, relacionadasDeProducto } from '@/lib/recursos/articulos/relacionados';
 import { recursoIntermedio, seccionDeLaLlamada } from '@/lib/recursos/articulos/recursos-intermedios';
-import { PAGINAS } from '@/lib/seo/paginas';
+import { PAGINAS, urlDe } from '@/lib/seo/paginas';
 import type { Articulo, Bloque } from '@/lib/recursos/articulos/tipos';
 import { CTA_ALTA } from '@/lib/landing/founding-gratis';
 
@@ -106,6 +107,7 @@ function BloqueArticulo({ b }: { b: Bloque }) {
     case 'cifras':
       return <StatBlock eyebrow={b.titulo} stats={b.cifras.map((c) => ({ value: c.valor, label: c.etiqueta }))} note={textoPlano(b.nota)} />;
     case 'herramienta':
+      if (b.id === 'prueba-software' || b.id === 'limite-gratis') return <PreparadorPruebaSoftware conLimite={b.id === 'limite-gratis'} origenCanonico={urlDe('/')} />;
       return b.id === 'calculadora-bonos' ? <CalculadoraBonos /> : <CalculadoraRentabilidad />;
     case 'descarga': {
       // Sin captcha de servidor la ruta responde 503 a todo: mejor no enseñar un

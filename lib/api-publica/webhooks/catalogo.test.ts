@@ -110,7 +110,7 @@ test('esTipoEvento y la propuesta de contabilidad', () => {
 
 // ── Lo que encontró la revisión de seguridad (1-oct-2026) ────────────────────
 
-test('suprimir o borrar a una clienta vacía sus copias en el registro y descarta lo pendiente', () => {
+test('suprimir o borrar a un cliente vacía sus copias en el registro y descarta lo pendiente', () => {
   assert.match(MIGRACION, /create trigger trg_api_eventos_olvidar after update or delete on public\.socios/);
   const cuerpo = MIGRACION.slice(MIGRACION.indexOf('function public.api_eventos_olvidar_clienta'), MIGRACION.indexOf('revoke all on function public.api_eventos_olvidar_clienta'));
   // La señal de supresión: lo que deja anonimizar_socio.

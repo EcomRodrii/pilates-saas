@@ -67,17 +67,18 @@ const DESTINO_PERSONA: Record<string, { destino: Destino; motivo: string }> = {
   instructor_dependency_snapshots: { destino: 'borrar', motivo: 'analítica sobre la persona' },
   sustitucion_contactos: { destino: 'borrar', motivo: 'a quién se avisó y por qué canal' },
   valoraciones: { destino: 'borrar', motivo: 'opiniones sobre la persona' },
+  valoraciones_solicitudes: { destino: 'conservar', motivo: 'solo ids, estado y fechas de la petición; la ficha se anonimiza, no se borra' },
   mensajes_equipo: { destino: 'borrar', motivo: 'sus mensajes: se borran por autor (a diferencia de un estudio entero, no son de otra persona)' },
   sesiones: { destino: 'vaciar', motivo: 'la clase se conserva; notas e incidencia son texto libre' },
   citas: { destino: 'vaciar', motivo: 'la cita se conserva; la nota es texto libre' },
   sustituciones: { destino: 'vaciar', motivo: 'se conserva quién cubrió; motivo, ranking (copia nombres) y network, no' },
-  preferencias_socio: { destino: 'anular', motivo: 'la preferencia de la SOCIA se queda; solo deja de señalar a esta persona' },
+  preferencias_socio: { destino: 'anular', motivo: 'la preferencia del CLIENTE se queda; solo deja de señalar a esta persona' },
   instructor_enlaces_vigentes: { destino: 'revocar', motivo: 'sin fila el enlace firmado se da por vigente: centinela, nunca delete' },
   liquidaciones_instructoras: { destino: 'fiscal', motivo: 'pagos a la persona' },
   instructor_tarifas: { destino: 'fiscal', motivo: 'base de las liquidaciones' },
   instructor_work_sessions: { destino: 'fiscal', motivo: 'registro de jornada: hay que conservarlo; sin la ficha (anonimizada) no identifica a nadie' },
   clases_impartidas: { destino: 'fiscal', motivo: 'qué clase se dio y cuándo (base de lo pagado)' },
-  notas_progreso: { destino: 'conservar', motivo: 'es la ficha clínica de la SOCIA, no de quien la escribió: a diferencia de un estudio entero, aquí se queda' },
+  notas_progreso: { destino: 'conservar', motivo: 'es la ficha clínica del CLIENTE, no de quien la escribió: a diferencia de un estudio entero, aquí se queda' },
   contenido_portal_banners: { destino: 'fuera', motivo: 'contenido del estudio; created_by solo es autoría' },
   novedades_estudio: { destino: 'fuera', motivo: 'contenido del estudio; created_by solo es autoría' },
   videos_on_demand: { destino: 'fuera', motivo: 'el asset vive en Stream y nadie lo borra: la fila no se borra antes que él' },
@@ -188,7 +189,7 @@ test('las listas por cuenta borran lo personal de ESA cuenta en ESTE estudio (nu
   for (const t of ['oauth_tokens', 'sesion_activa']) assert.ok(cPorCuenta.some(c => c.tabla === t), `falta ${t} en c_borrar_por_cuenta`);
   for (const t of ['notification_preference', 'push_subscription']) {
     assert.ok(cPorCuentaNoSocia.some(c => c.tabla === t), `falta ${t} en c_borrar_por_cuenta_si_no_es_socia`);
-    assert.ok(!cPorCuenta.some(c => c.tabla === t), `${t} se borra también cuando es socia: perdería datos de su lado de cliente`);
+    assert.ok(!cPorCuenta.some(c => c.tabla === t), `${t} se borra también cuando es cliente: perdería datos de su lado de cliente`);
   }
   // Si la misma cuenta es socia del estudio, lo suyo de socia se queda: el bucle solo corre si no lo es, los avisos de
   // rol SOCIA no se tocan, y de las conversaciones solo se va su lado de equipo.
@@ -278,7 +279,8 @@ const COLUMNAS_NOMBRE_DECIDIDAS: Record<string, string> = {
   'movimientos_caja.creado_por_nombre': 'tratada por la cuenta', 'movimientos_stock.creado_por_nombre': 'tratada por la cuenta',
   'ventas_pos.vendido_por_nombre': 'tratada por la cuenta',
   'instructor_bajas_seguimiento.instructor_nombre': 'la fila se borra (c_borrar)', 'mensajes_equipo.autor_nombre': 'la fila se borra (sus mensajes)',
-  'automation_logs.socio_nombre': 'fuera: el nombre de una SOCIA, no de una persona del equipo',
+  'dpa_aceptaciones.firmante_nombre': 'fuera: la firma del acuerdo de encargo (art. 28), prueba que se conserva; retención y supresión pendientes de la asesoría legal',
+  'automation_logs.socio_nombre': 'fuera: el nombre de un CLIENTE, no de una persona del equipo',
   'facturas.receptor_nombre': 'fuera: el receptor de una factura (cliente), fiscal',
   'reward_redemptions.recompensa_nombre': 'fuera: el nombre de la RECOMPENSA eliminada del catálogo, no el de una persona',
   'tarjetas_regalo.comprador_nombre': 'fuera: quien compró el regalo (un tercero, normalmente cliente), no una persona del equipo',
@@ -312,7 +314,7 @@ test('toda columna *_nombre de texto tiene decidido qué pasa con ella (una nuev
 test('los motivos por los que no se busca el nombre coinciden con los que la ruta sabe contar, y la regla de la pantalla con la de la función', () => {
   const motivos = [...funcion.matchAll(/v_motivo_nombre := '([A-Z_]+)'/g)].map(m => m[1]).sort();
   assert.deepEqual(motivos, ['AMBIGUO', 'UNA_PALABRA']);
-  for (const m of motivos) assert.notEqual(avisoNombreSinReconocer(m), null, `${m}: la propietaria no recibe ninguna frase`);
+  for (const m of motivos) assert.notEqual(avisoNombreSinReconocer(m), null, `${m}: el propietario no recibe ninguna frase`);
   assert.match(funcion, /'nombre_sin_reconocer', v_motivo_nombre is not null,\s+'motivo_nombre_sin_reconocer', v_motivo_nombre,/);
   const ruta = readFileSync(join(RAIZ, 'app/api/equipo/eliminar/route.ts'), 'utf8');
   assert.match(ruta, /motivo_nombre_sin_reconocer/, 'la ruta no lee el motivo que devuelve la función');

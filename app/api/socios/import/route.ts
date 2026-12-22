@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { altaBloqueadaPorMenor, comprobarEdadAlta } from '@/lib/politica-datos';
+import { CLAVE_AUTORIZACION_TUTOR, decidirAltaDeMenor } from '@/lib/menores/autorizacion-tutor';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { emailValido, parsearFecha } from '@/lib/csv';
+import { claveNombre, emailValido, nombresExistentes, parsearFecha } from '@/lib/csv';
 import { uid } from '@/lib/utils';
 import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
 import { catalogo } from '@/lib/migracion/catalogo';
@@ -31,7 +34,12 @@ interface FilaEntrada {
   fechaAlta?: string | null;
   direccion?: string | null;
   fechaNacimiento?: string | null;
+  // Menores con autorización declarada (solo si el estudio lo activó): quién autoriza y su vínculo.
+  tutorNombre?: string | null;
+  tutorVinculo?: string | null;
 }
+
+const MENSAJE_IMPORT_EDAD = 'Hay clientes sin fecha de nacimiento y este estudio no admite menores: confirma que todos tienen 18 años o más para importarlos.';
 
 export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'socios-import', { max: 10, windowSeconds: 60 });
@@ -46,7 +54,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No tienes permiso para importar miembros' }, { status: 403 });
   }
 
-  const body = (await req.json().catch(() => null)) as { rows?: FilaEntrada[]; batchId?: string } | null;
+  const body = (await req.json().catch(() => null)) as { rows?: FilaEntrada[]; batchId?: string; confirmaMayoresDeEdad?: boolean } | null;
   const filas = body?.rows;
   // Migración Mágica: si viene batchId válido, los ids creados se registran en
   // migracion_batches para poder deshacer esta ejecución exacta con un clic.
@@ -67,9 +75,9 @@ export async function POST(req: NextRequest) {
   // avisar, el catálogo llega incompleto y reimportar DUPLICA a las clientas
   // que no entraron en esas 1000. En un estudio de 850 no se nota; en uno de
   // 1200, la segunda pasada del CSV le crea 200 fichas repetidas.
-  const { data: existentes, error: errLeer } = await catalogo<{ email: string | null }>(
+  const { data: existentes, error: errLeer } = await catalogo<{ email: string | null; nombre: string; apellidos: string | null }>(
     (desde, hasta) =>
-      admin.from('socios').select('email').eq('studio_id', sesion.studioId).order('id').range(desde, hasta),
+      admin.from('socios').select('email, nombre, apellidos').eq('studio_id', sesion.studioId).order('id').range(desde, hasta),
   );
   if (errLeer) {
     return NextResponse.json({ error: 'No se pudo leer la base de datos' }, { status: 500 });
@@ -78,9 +86,19 @@ export async function POST(req: NextRequest) {
 
   const errores: { fila: number; email: string; motivo: string }[] = [];
   const vistosEnLote = new Set<string>();
+  const nombres = nombresExistentes(existentes ?? []);
+  const nombresSinEmailEnLote = new Set<string>();
   const paraInsertar: Record<string, unknown>[] = [];
   const ahora = new Date().toISOString();
+  const politica = await leerPoliticaEstudio(sesion.studioId);
   let duplicadas = 0;
+  // Opt-in del estudio: con el control de menores activo, toda fila sin fecha válida exige que quien importa
+  // confirme que son personas de 18 años o más (declaración del estudio, no verificación). Sin ella no se
+  // importa NADA (422 antes de insertar) para que la pantalla pida la confirmación y reenvíe.
+  if (politica.bloquearMenores && body?.confirmaMayoresDeEdad !== true
+    && filas.some((f) => comprobarEdadAlta(politica, { fechaNacimiento: parsearFecha(f.fechaNacimiento)?.slice(0, 10) }, new Date(ahora), true) === 'EDAD_NO_DECLARADA')) {
+    return NextResponse.json({ error: MENSAJE_IMPORT_EDAD, codigo: 'CONFIRMA_MAYORES_DE_EDAD' }, { status: 422 });
+  }
 
   filas.forEach((f, i) => {
     const numFila = i + 1;
@@ -93,15 +111,31 @@ export async function POST(req: NextRequest) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Falta el nombre' });
       return;
     }
-    if (!emailRaw || !emailValido(emailRaw)) {
+    // Vacío se admite (se completa después en la ficha); mal escrito, no.
+    if (emailRaw && !emailValido(emailRaw)) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Email no válido' });
       return;
     }
-    if (emailsBD.has(email) || vistosEnLote.has(email)) {
+    // Opt-in del estudio: los menores no se importan (la BD lo repite con un trigger).
+    if (altaBloqueadaPorMenor(politica, parsearFecha(f.fechaNacimiento)?.slice(0, 10), new Date(ahora))) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: no se puede dar de alta' });
+      return;
+    }
+    // Opt-in: menor de 18 solo con la autorización DECLARADA de su madre, padre o tutor en la propia fila.
+    const menor = decidirAltaDeMenor(politica, parsearFecha(f.fechaNacimiento)?.slice(0, 10), { nombre: f.tutorNombre, vinculo: f.tutorVinculo }, new Date(ahora));
+    if (!menor.ok) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: falta la autorización de su madre, padre o tutor (nombre y vínculo)' });
+      return;
+    }
+    const clave = claveNombre(nombre, apellidos);
+    if (email
+      ? emailsBD.has(email) || vistosEnLote.has(email) || nombres.sinEmail.has(clave)
+      : nombres.todos.has(clave) || nombresSinEmailEnLote.has(clave)) {
       duplicadas++;
       return;
     }
-    vistosEnLote.add(email);
+    if (email) vistosEnLote.add(email);
+    else nombresSinEmailEnLote.add(clave);
 
     const tags = Array.isArray(f.tags) ? f.tags.map((t) => String(t).trim()).filter(Boolean) : [];
     // Migración: preserva la fecha de alta original (antigüedad) si viene y es
@@ -114,7 +148,8 @@ export async function POST(req: NextRequest) {
       studio_id: sesion.studioId, // autoridad: el estudio del JWT, no el del body
       nombre,
       apellidos, // '' permitido (columna NOT NULL, no acepta null)
-      email,
+      // NULL y no '': el índice único de email solo deja fuera los NULL.
+      email: email || null,
       telefono: (f.telefono ?? '') === '' ? null : String(f.telefono).trim(),
       nif: (f.nif ?? '') === '' ? null : String(f.nif).trim(),
       fecha_alta: fechaAlta,
@@ -128,6 +163,7 @@ export async function POST(req: NextRequest) {
       // leads. Una migración desde otra plataforma trae socias ya
       // establecidas, no leads nuevos.
       lead_stage: 'ACTIVA',
+      ...(menor.guardar ? { campos_extra: { [CLAVE_AUTORIZACION_TUTOR]: { tutor: menor.guardar.nombre, vinculo: menor.guardar.vinculo, tramo: menor.guardar.tramo, declaradaEn: menor.guardar.declaradaEn, origen: 'IMPORTACION' } } } : {}),
     });
   });
 

@@ -1,15 +1,14 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element -- foto del estudio (Storage) o la de muestra */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { BarChart3, ExternalLink, Eye, EyeOff, Globe, PenLine, Plus } from 'lucide-react';
+import { BarChart3, Copy, ExternalLink, Eye, EyeOff, Globe, PenLine, Plus } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { hrefDeHerramienta, hrefDeLugar, hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { pasosMiWeb, type DatosMiWeb, type IdPasoMiWeb } from '@/lib/configuracion/mi-web-pasos';
 import { filaDePortada } from '@/lib/widgets/fila-portada';
 import { conVistaPrevia } from '@/lib/widgets/integracion';
-import { Interruptor } from '@/components/ui/interruptor';
 import { BotonCopiar, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
 import { useConstructorWidgets } from '@/components/widgets/usar-constructor';
 import { usePublicarEnMiWeb } from '@/components/widgets/v2/usar-publicar-en-mi-web';
@@ -24,7 +23,6 @@ interface Comun {
   showToast: (m: string) => void;
   datos: Omit<DatosMiWeb, 'widgets'>;
   acciones: Record<Exclude<IdPasoMiWeb, 'network'>, Accion>;
-  network: { on: boolean | null; onCambiar: (v: boolean) => Promise<string | null> };
 }
 
 interface Puesto { id: string; nombre: string; chip: string | null; aviso: boolean }
@@ -35,7 +33,7 @@ const MUESTRARIO = [
   { id: 'planes', nombre: 'Planes y precios', detalle: 'Que compren desde tu web', q: 'tab=planes' },
   { id: 'contacto', nombre: 'Formulario de contacto', detalle: 'Las consultas llegan a Clientes', q: 'tab=contacto' },
   { id: 'estudio', nombre: 'El estudio', detalle: 'Dónde estás y qué ofreces', q: 'tab=estudio' },
-  { id: 'equipo', nombre: 'Instructoras', detalle: 'Tu equipo, en tu web', q: 'tab=equipo' },
+  { id: 'equipo', nombre: 'Tu equipo', detalle: 'Los profesionales, en tu web', q: 'tab=equipo' },
 ] as const;
 
 export function MiWebEscaparate(props: Comun) {
@@ -60,7 +58,7 @@ function ConWidgets(props: Comun & { slug: string }) {
   return <Vista {...props} {...w} pendiente={barra.texto} veResultados={s.veResultados} />;
 }
 
-function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombres, avisoWidgets, pendiente, veResultados }: Comun & {
+function Vista({ datos: base, acciones, showToast, slug, puestos, nombres, avisoWidgets, pendiente, veResultados }: Comun & {
   slug: string | null;
   puestos: Puesto[];
   nombres: string[];
@@ -95,6 +93,8 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
           </button>
         )}
         {url && <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Abrir mi página</a>}
+        {/* La acción principal de «Mi web»: instalar un widget. El código se elige, se ve y se copia en el constructor. */}
+        <Link href={widgetsHref} className={e.boton}><Copy size={14} aria-hidden />Copiar código</Link>
       </Barra>
 
       <div className={e.escaparate}>
@@ -111,7 +111,8 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
           </div>
           {pildora ? <BotonAccion accion={pildora.accion} clase={e.pastilla} texto={pildora.texto}><PenLine size={16} aria-hidden /></BotonAccion> : <span />}
           <div className={e.pieDerecha}>
-            <Link href="/configuracion/apariencia?paso=estilo" className={e.boton}>Cambiar estilo</Link>
+            {/* El estilo de tus widgets vive en el constructor: el de la app (Apariencia) es de otra pantalla. */}
+            <Link href={widgetsHref} className={e.boton}>Estilo de tus widgets</Link>
           </div>
         </div>
       </div>
@@ -154,12 +155,13 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
         </div>
       </div>
       <p className={e.suave} data-testid="mi-web-estado-widgets">{pendiente ?? paso('widgets').estado}</p>
+      <p className={e.suave} data-testid="mi-web-donde-pegarlo">Elige un widget, míralo tal como se verá y copia su código. Después pégalo en el editor de tu web (WordPress, Wix, Squarespace o HTML): te decimos dónde según tu plataforma.</p>
       {url && (
         <ul className={e.rejilla} style={{ margin: 0, padding: 0, listStyle: 'none' } as CSSProperties}>
           {MUESTRARIO.map(m => {
             const puesto = puestos.find(p => p.id === m.id);
             return (
-              <Tema key={m.id} nombre={m.nombre} detalle={m.detalle} accion={aWidgets(puesto ? 'Cambiar' : 'Agregar')}
+              <Tema key={m.id} nombre={m.nombre} detalle={m.detalle} accion={aWidgets(puesto ? 'Cambiar' : 'Elegir')}
                 estado={puesto ? (puesto.chip ?? 'En tu web') : null} tono={puesto?.aviso ? 'falta' : 'ok'}>
                 <Marco src={conVistaPrevia(`${url}?embed=1&${m.q}`)} titulo={`Así se ve: ${m.nombre}`} ancho={420} alto={410} />
               </Tema>
@@ -173,7 +175,7 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
         </ul>
       )}
 
-      <div className={e.seccion}><h2>Quién te encuentra</h2></div>
+      <div className={e.seccion}><h2>Quién ve tu página</h2></div>
       <div className={`${e.tarjeta} ${e.ajustes}`}>
         <div className={e.caja}>
           <div className={e.opcion} id="paso-quien-la-ve">
@@ -183,14 +185,6 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
               <div className={e.estado}><Etiqueta tono={oculta ? 'falta' : datos.pagina ? 'ok' : 'neutra'}>{paso('quien-la-ve').estado}</Etiqueta></div>
             </div>
             <BotonAccion accion={acciones['quien-la-ve']} />
-          </div>
-          <div className={e.opcion} id="network">
-            <div>
-              <b>{paso('network').titulo}</b>
-              <p className={e.suave}>{paso('network').porque}</p>
-              <p className={e.suave}>{paso('network').nota}</p>
-            </div>
-            <InterruptorNetwork {...network} />
           </div>
         </div>
       </div>
@@ -243,27 +237,3 @@ function PaginaEnGrande({ url }: { url: string }) {
   );
 }
 
-/** El interruptor de Network: se guarda al tocarlo y solo se mueve con la fila confirmada. */
-function InterruptorNetwork({ on, onCambiar }: Comun['network']): ReactNode {
-  const [pedido, setPedido] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  async function cambiar(v: boolean) {
-    if (pedido !== null || on === null) return;
-    setPedido(v);
-    setError(null);
-    try {
-      const fallo = await onCambiar(v);
-      if (fallo) setError(fallo);
-    } catch {
-      setError('No hemos podido hablar con el servidor');
-    } finally {
-      setPedido(null);
-    }
-  }
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-      <Interruptor on={pedido ?? on ?? false} onChange={v => { void cambiar(v); }} ariaLabel="Aparecer en Tentare Network" disabled={on === null} ocupado={pedido !== null} />
-      {error && <span role="alert" className="max-w-[16rem] text-[12px] font-medium text-destructive">{error}</span>}
-    </div>
-  );
-}

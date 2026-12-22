@@ -43,8 +43,9 @@ const ALUMNA = 'Cliente Prueba';
 
 /** El saludo de Inicio sin nombre: el de la propietaria, que no es alumna. */
 // El saludo de Inicio desde la maqueta de oct-2026: «Hola» sin sesión, «Hola, <nombre de pila>» con ella.
-const SALUDO_SIN_NOMBRE = /^Hola$/;
-const SALUDO_ALUMNA = new RegExp(`^Hola, ${ALUMNA.split(' ')[0]}$`);
+const SALUDO = '(Hola|Buenos días|Buenas tardes|Buenas noches)';
+const SALUDO_SIN_NOMBRE = new RegExp(`^${SALUDO}$`);
+const SALUDO_ALUMNA = new RegExp(`^${SALUDO}, ${ALUMNA.split(' ')[0]}$`);
 const VISTA_PREVIA = 'iframe[title="Vista previa de la app de tus clientes"]';
 
 /**
@@ -77,6 +78,9 @@ async function conAlumna(page: Page) {
   return { sesiones: () => sesiones };
 }
 
+// Sin elegir estilo, la capa nueva (la única) pinta su gris de serie; el crema de la paleta solo llega si se elige.
+const FONDO_DE_SERIE = '#F1F1F3';
+
 /** El `--background` que ve la app dentro del iframe de la vista previa. */
 async function fondoDeLaApp(page: Page) {
   const marco = page.frameLocator(VISTA_PREVIA);
@@ -97,7 +101,7 @@ test.describe('Apariencia de tu app', () => {
     // `student.css`, una hoja EXTERNA, y entre que el iframe pinta `.student-app`
     // y que esa hoja carga la propiedad vale ''. Leerlo una sola vez fallaba a
     // ratos (CI de main, 28-sep: rojo a la primera en esta línea).
-    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
 
     await page.getByRole('radio', { name: /Arena/ }).click();
     await page.getByRole('radio', { name: /Serena/ }).click();
@@ -111,6 +115,24 @@ test.describe('Apariencia de tu app', () => {
     expect(envios[0].campos).toEqual({
       appAlumna: { estilo: 'arena', tipografia: 'serena', marca: 'suave', boton: 'tinta', encuadre: null },
     });
+  });
+
+  test('elegir Carbón y «Publicar»: la vista previa lee los colores oscuros y el tema viaja', async ({ page }) => {
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
+
+    await page.getByRole('radio', { name: /Carbón/ }).click();
+    await expect.poll(() => fondoDeLaApp(page)).toBe('#17181B');
+    const texto = await page.frameLocator(VISTA_PREVIA).locator('.student-app').first()
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--noche-texto').trim().toUpperCase());
+    expect(texto).toBe('#F2F3F5');
+
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    await expect(page.getByText('Publicado. Tus clientes ya ven tu app así.')).toBeVisible({ timeout: 30_000 });
+    expect(envios.length).toBe(1);
+    expect((envios[0].campos.appAlumna as { estilo: string }).estilo).toBe('carbon');
   });
 
   test('«Instalar en el móvil»: enseña el nombre, el enlace del estudio y su QR, y «Copiar» copia de verdad', async ({ page, context }) => {
@@ -132,6 +154,26 @@ test.describe('Apariencia de tu app', () => {
     await expect(page.getByTestId('copiado-app')).toHaveText('Copiado.');
     // «Copiado» solo vale si el portapapeles lo tiene de verdad.
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(enlace);
+  });
+
+  test('botones y detalles en otro color: se avisa si hay que ajustarlo y se publica tal como se eligió', async ({ page }) => {
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 60_000 });
+    const botones = page.getByRole('radiogroup', { name: 'Color del botón principal' }).or(page.getByRole('group', { name: 'Color del botón principal' }));
+    await botones.getByText('Otro').click();
+    await page.getByRole('textbox', { name: 'Color de los botones en hexadecimal' }).fill('#FDE68A');
+    await expect(page.getByText('Lo ajustamos un poco para que se lea.')).toBeVisible();
+    const detalles = page.getByRole('radiogroup', { name: 'Color de los detalles' }).or(page.getByRole('group', { name: 'Color de los detalles' }));
+    await detalles.getByText('Otro').click();
+    await page.getByRole('textbox', { name: 'Color de los detalles de tu app en hexadecimal' }).fill('#7C3AED');
+    if (process.env.CAPTURAS) {
+      await page.getByRole('textbox', { name: 'Color de los detalles de tu app en hexadecimal' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.CAPTURAS}/editor.png` });
+    }
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].campos.appAlumna).toMatchObject({ boton: 'propio', botonColor: '#FDE68A', acento: '#7C3AED' });
   });
 
   test('si el servidor lo rechaza, lo dice y los cambios siguen sin publicar', async ({ page }) => {
@@ -168,7 +210,7 @@ test.describe('Apariencia de tu app', () => {
     await expect(marco.getByRole('heading', { name: SALUDO_ALUMNA })).toHaveCount(0);
   });
 
-  test('la vista previa cambia entre Inicio y Entrada, sin que la propietaria sea cliente', async ({ page }) => {
+  test('la vista previa cambia entre Inicio y Entrada, sin que el propietario sea cliente', async ({ page }) => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
     // Lo que pida la app del iframe a `/api/public/*`: el catálogo sí, y SIN token.
     // Enseñar Inicio no puede hacerse pasar por nadie.
@@ -246,7 +288,7 @@ test.describe('Apariencia de tu app', () => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByRole('heading', { name: 'Apariencia de tu app' })).toBeVisible({ timeout: 60_000 });
-    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
     const publicado = temaAppCssText('#A85C72', { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel', boton: 'marca', encuadre: 'arriba' });
     const marco = page.frameLocator(VISTA_PREVIA);
     await marco.locator('.student-app').first().evaluate((el, css) => {
@@ -273,7 +315,10 @@ test.describe('Apariencia de tu app', () => {
       };
     });
     await expect.poll(visto).toEqual({
-      fondo: '#FAF9F5', boton: '#1A1A1A', portada: '', editorial: false, jakarta: true,
+      // En la capa nueva el borrador Crema/Moderna/tinta se ve con SUS valores de serie (gris de serie, letra Inter y el
+      // botón en el color de la marca del borrador, `#666DCC` ya oscurecido para leerse; #3178), no con los PUBLICADOS:
+      // ni el fondo oscuro de Carbón, ni la letra Editorial, ni el botón rosa del publicado.
+      fondo: FONDO_DE_SERIE, boton: '#424894', portada: '', editorial: false, jakarta: false,
       body: 'rgb(250, 249, 245)', esquema: 'light',
     });
   });
@@ -313,6 +358,6 @@ test.describe('Apariencia de tu app', () => {
     await expect.poll(() => fondoDeLaApp(page)).toBe('#E6EAE5');
     await page.getByRole('button', { name: 'Descartar' }).click();
     await expect(page.getByText('Todo publicado.')).toBeVisible();
-    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
   });
 });

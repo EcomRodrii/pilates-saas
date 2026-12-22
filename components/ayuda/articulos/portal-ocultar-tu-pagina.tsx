@@ -20,8 +20,8 @@ export default function Contenido() {
 
       <h2 style={{ ...h2, marginTop: 4 }}>Dónde se activa</h2>
       <p>
-        En <strong>Configuración</strong> &gt; <strong>«Mi app y mi web»</strong> &gt;{' '}
-        <strong>«Ocultar tu página»</strong>. Es un ajuste que <strong>solo cambia la propietaria</strong>: ni la
+        En <strong>Configuración</strong> &gt; <strong>«Mi web»</strong>, en el apartado{' '}
+        <strong>«Quién ve tu página»</strong>, botón <strong>«Cambiar»</strong>: se abre «Ocultar tu página». Es un ajuste que <strong>solo cambia el propietario</strong>: ni la
         gerencia ni recepción pueden tocarlo, porque apaga la entrada de dinero del estudio.
       </p>
       <p>
@@ -40,7 +40,7 @@ export default function Contenido() {
           Los <Link href="/ayuda/widget/que-es-el-widget" style={enlace}>widgets de tu web</Link> enseñan el aviso,
           también el calendario incrustado.
         </li>
-        <li>Si sales en Tentare Network, sigues apareciendo, pero tu enlace lleva al aviso.</li>
+        <li>Sales del buscador de la app Tentare hasta que vuelvas a enseñarla.</li>
         <li>Le pedimos a Google que no la enseñe.</li>
       </ul>
       <p>

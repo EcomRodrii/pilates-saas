@@ -2,30 +2,35 @@ import 'server-only';
 // Los datos de «Descubrir» (app Tentare). Corre con service-role y lo lee cualquiera sin
 // sesión: solo columnas con nombre, solo lo que ya es público en /reservar/<slug>, y nunca
 // un estudio de demostración, con la página pública oculta, que haya quitado «Salir en la app» o sin
-// montar (sin dirección, equipo o clases por delante: `faltaParaSalir`).
+// montar (sin dirección, equipo o clases por delante: `faltaParaSalir`). Tampoco uno en pausa por abandono.
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { estudiosEnPausa } from '@/lib/publico/estudio-en-pausa';
 import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
 import { MARCA_DE_FABRICA } from '@/lib/panel-marca';
+import { planDePagoActivo } from '@/lib/billing/plan-de-pago-activo';
 import { apartadasPorSesion, plazasLibresParaReservar } from '@/lib/booking-logic';
 import { construirSlots } from '@/lib/reservar/construir-slots';
 import { fotoPropia } from '@/lib/imagenes-por-defecto';
 import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
-import { disciplinaDe, faltaParaSalir, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio } from './modelo';
+import { tarifasPublicas } from './ficha-google';
+import { disciplinaDe, faltaParaSalir, fichaWebVisible, lugarDe, sinLosOcultos, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
 
 const DIAS_LISTA = 7;
 const DIAS_FICHA = 14;
 /** Por estudio: de sobra para «hoy», «mañana» y las horas de la tarjeta. */
 const TOPE_CLASES = 40;
 
-const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url, descripcion, lat, lng';
+const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url, descripcion, lat, lng, subscription_status';
 
 interface FilaEstudio {
   id: string; slug: string; nombre: string | null; direccion: string | null; ciudad: string | null;
   codigo_postal: string | null; logo_url: string | null; color_primario: string | null; imagen_bienvenida_url: string | null;
   descripcion: string | null; lat: number | null; lng: number | null;
+  /** El plan de Tentare: los que pagan salen «Recomendado» y delante (`planDePagoActivo`). */
+  subscription_status: string | null;
 }
 
 function admin() {
@@ -40,25 +45,139 @@ async function marcaDe(e: FilaEstudio): Promise<{ icono: string; color: string |
   return { icono, color: color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color };
 }
 
-/** Los estudios que pueden salir. `slug` = solo ese. */
-async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<FilaEstudio[]> {
+/** Los estudios que pueden salir en el buscador. `slug` = solo ese. */
+async function estudiosPublicos(slug?: string, ahora = new Date(), conPausados = false): Promise<FilaEstudio[]> {
   // Los dos `!inner` dejan fuera a quien no tiene equipo o clases por delante; de cada uno basta una fila.
-  let q = admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id), sesiones!inner(id)`)
+  let q = sinLosOcultos(admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id), sesiones!inner(id)`))
     .eq('instructores.activo', true)
     .gt('sesiones.inicio', ahora.toISOString())
     .not('sesiones.cancelada', 'is', true)
     .limit(1, { referencedTable: 'instructores' })
     .limit(1, { referencedTable: 'sesiones' })
-    .not('slug', 'is', null)
-    .not('pagina_publica_oculta', 'is', true)
-    .not('es_demo', 'is', true)
-    .not('visible_en_app', 'is', false)
     .order('id').limit(1000);
   if (slug) q = q.eq('slug', slug);
   const { data, error } = await q;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
-  return ((data ?? []) as unknown as FilaEstudio[])
+  const pausados = conPausados ? new Set<string>() : await estudiosEnPausa(admin());
+  const conClases = ((data ?? []) as unknown as FilaEstudio[])
+    .filter((e) => fichaWebVisible({ id: e.id, conClases: true }, pausados, conPausados))
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
+  if (conClases.length > 0 || !conPausados || !slug) return conClases;
+  return await fichaDeEstudioEnPausaSinClases(slug);
+}
+
+/**
+ * Solo la ficha WEB de un estudio en pausa por abandono: sin clases por delante sigue enseñándose (con su
+ * aviso y sin reservar). Mantiene todo lo demás: oculto, demo o quitado de la app siguen siendo 404, y un
+ * estudio activo sin clases también. El buscador y la app no pasan por aquí (`conPausados` solo lo pide la web).
+ */
+async function fichaDeEstudioEnPausaSinClases(slug: string): Promise<FilaEstudio[]> {
+  const { data, error } = await sinLosOcultos(admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id)`))
+    .eq('instructores.activo', true)
+    .limit(1, { referencedTable: 'instructores' })
+    .eq('slug', slug)
+    .limit(1);
+  if (error) throw new Error(`descubrir: estudio en pausa: ${error.message}`);
+  const filas = ((data ?? []) as unknown as FilaEstudio[])
+    .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
+  if (filas.length === 0) return [];
+  const pausados = await estudiosEnPausa(admin(), filas[0].id);
+  return filas.filter((e) => fichaWebVisible({ id: e.id, conClases: false }, pausados, true));
+}
+
+/**
+ * Esos estudios, para quien ya va a ellos o los sigue. Sin exigir clases por delante: un estudio
+ * cerrado por vacaciones sigue pudiendo contar cuándo vuelve.
+ *
+ * Ocultar la página, quitarlo de la app o ser de demostración lo saca de cara a FUERA, no para su
+ * propia gente (`miembroDe`): la Comunidad del portal ya les enseña lo mismo.
+ */
+async function estudiosConocidos(ids: string[], miembroDe: readonly string[]): Promise<FilaEstudio[]> {
+  const suyos = ids.filter((id) => miembroDe.includes(id));
+  const ajenos = ids.filter((id) => !miembroDe.includes(id));
+  const respuestas = await Promise.all([
+    ...(suyos.length ? [admin().from('studios').select(COLUMNAS_ESTUDIO).not('slug', 'is', null).in('id', suyos)] : []),
+    ...(ajenos.length ? [sinLosOcultos(admin().from('studios').select(COLUMNAS_ESTUDIO)).in('id', ajenos)] : []),
+  ]);
+  const error = respuestas.find((r) => r.error)?.error;
+  if (error) throw new Error(`descubrir: estudios: ${error.message}`);
+  const pausados = await estudiosEnPausa(admin());
+  return (respuestas.flatMap((r) => r.data ?? []) as unknown as FilaEstudio[]).filter((e) => !pausados.has(e.id));
+}
+
+/** El id de un estudio que puede salir en la app, o `null`. */
+export async function estudioVisible(slug: string): Promise<string | null> {
+  return (await estudiosPublicos(slug))[0]?.id ?? null;
+}
+
+/** Cuántas cuentas lo siguen: la cifra, nunca quiénes. `null` si no se puede contar (no se inventa un 0). */
+export async function seguidoresDe(studioId: string): Promise<number | null> {
+  const { count, error } = await admin().from('estudios_seguidos').select('studio_id', { count: 'exact', head: true }).eq('studio_id', studioId);
+  if (error) console.error('[descubrir:seguidores]', error.message);
+  return error ? null : count;
+}
+
+/**
+ * Lo que esos estudios han sacado fuera. Si no se puede leer (o la columna aún no existe),
+ * ninguna: las novedades nunca tumban la pantalla que las enseña.
+ */
+export async function novedadesDe(ids: string[], cuantas = 20, miembroDe: readonly string[] = []): Promise<Novedad[]> {
+  if (!ids.length) return [];
+  try {
+    const visibles = new Map((await estudiosConocidos(ids, miembroDe)).map((e) => [e.id, e]));
+    if (!visibles.size) return [];
+    // Donde ya es alumna o del equipo, lo publicado «para todas» le llega aunque el estudio no lo
+    // saque fuera (como en la Comunidad del portal). De los que solo sigue, únicamente lo de fuera.
+    const suyos = [...visibles.keys()].filter((id) => miembroDe.includes(id));
+    const ajenos = [...visibles.keys()].filter((id) => !miembroDe.includes(id));
+    const filtro = [
+      suyos.length ? `studio_id.in.(${suyos.join(',')})` : null,
+      ajenos.length ? `and(studio_id.in.(${ajenos.join(',')}),visible_fuera.eq.true)` : null,
+    ].filter(Boolean).join(',');
+    const { data, error } = await admin().from('posts_comunidad')
+      .select('id, studio_id, texto, imagen_url, creado_en, tipo, evento_fecha, evento_lugar')
+      .in('studio_id', [...visibles.keys()])
+      .eq('audiencia', 'TODAS')
+      .or(filtro)
+      .order('creado_en', { ascending: false }).limit(cuantas);
+    if (error) throw new Error(error.message);
+    const marcas = new Map(await Promise.all([...new Set((data ?? []).map((p) => p.studio_id as string))]
+      .map(async (id) => [id, await marcaDe(visibles.get(id)!)] as const)));
+    return (data ?? []).map((p) => {
+      const e = visibles.get(p.studio_id as string)!;
+      return {
+        id: p.id as string,
+        slug: e.slug,
+        estudio: e.nombre ?? e.slug,
+        ...marcas.get(e.id)!,
+        texto: p.texto as string,
+        imagen: (p.imagen_url as string | null) ?? null,
+        fecha: p.creado_en as string,
+        evento: p.tipo === 'EVENTO' && p.evento_fecha ? { fecha: p.evento_fecha as string, lugar: (p.evento_lugar as string | null) ?? null } : null,
+      };
+    });
+  } catch (err) {
+    console.error('[descubrir:novedades]', err);
+    return [];
+  }
+}
+
+export interface EstudioEnDirectorio { slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; foto: string | null; color: string | null; recomendado: boolean }
+
+/** Los del buscador, sin horario: lo que necesita /estudios para enlazar sus fichas. */
+export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioEnDirectorio[]> {
+  const estudios = await estudiosPublicos(undefined, ahora);
+  const lista = await Promise.all(estudios.map(async (e) => ({
+    slug: e.slug,
+    nombre: e.nombre ?? e.slug,
+    ...lugarDe(e.codigo_postal, e.ciudad),
+    direccion: e.direccion,
+    foto: fotoPropia(e.imagen_bienvenida_url),
+    color: (await marcaDe(e)).color,
+    recomendado: planDePagoActivo(e.subscription_status),
+  })));
+  // Los que pagan, primero (el orden se mantiene dentro de cada provincia en /estudios).
+  return lista.sort((a, b) => Number(b.recomendado) - Number(a.recomendado));
 }
 
 export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubrir[]> {
@@ -112,6 +231,7 @@ export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubr
       direccion: e.direccion,
       lat: e.lat,
       lng: e.lng,
+      recomendado: planDePagoActivo(e.subscription_status),
       foto: fotoPropia(e.imagen_bienvenida_url, ...susTipos.map((t) => t.foto_url)),
       disciplinas: [...new Set(susTipos.map((t) => disciplinaDe(t.nombre)).filter((d): d is Disciplina => d !== null))],
       clases,
@@ -119,9 +239,15 @@ export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubr
   }));
 }
 
-export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<FichaEstudio | null> {
-  const [e] = await estudiosPublicos(slug, ahora);
+export async function fichaDeEstudio(
+  slug: string,
+  ahora = new Date(),
+  /** La web pública sigue enseñando la ficha de un estudio en pausa por abandono, con su aviso; el buscador y la app no. */
+  opciones: { conPausa?: boolean } = {},
+): Promise<FichaEstudio | null> {
+  const [e] = await estudiosPublicos(slug, ahora, opciones.conPausa === true);
   if (!e) return null;
+  const enPausa = opciones.conPausa === true && (await estudiosEnPausa(admin(), e.id)).has(e.id);
   // El mismo catálogo y las mismas cuentas de plazas que su página de reservas.
   const datos = await fetchPublicStudioData(slug, undefined, { liviano: true });
   if (!datos || !('sesiones' in datos)) return null;
@@ -142,6 +268,8 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
     apertura: { dias: datos.studio.reservaAntelacionMaximaDias ?? null, hora: datos.studio.reservaAntelacionHora ?? null },
   });
   return {
+    novedades: await novedadesDe([e.id], 5),
+    tarifas: tarifasPublicas(datos.planesTarifa),
     estudio: {
       slug: e.slug,
       nombre: e.nombre ?? e.slug,
@@ -149,7 +277,10 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
       descripcion: e.descripcion?.trim() || null,
       ciudad: lugarDe(e.codigo_postal, e.ciudad).ciudad,
       ...await marcaDe(e),
+      seguidores: await seguidoresDe(e.id),
       foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),
+      recomendado: planDePagoActivo(e.subscription_status),
+      ...(enPausa ? { enPausa: true } : {}),
     },
     clases: slots.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => ({
       id: s.id,

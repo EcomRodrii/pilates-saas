@@ -39,6 +39,8 @@ export type ClaseForm = {
   // Plazas por defecto (migr 20260903233651). Vacío = las de la sala donde se
   // programe, que es de donde salía el aforo antes de existir esta columna.
   aforoPorDefecto: string;
+  // Tope explícito de clientes con clase fija por franja (migr 20261217030000). Vacío = sin tope propio.
+  maxPlazasFijas: string;
   // Vacío = hereda la ventana del estudio (comportamiento de siempre).
   ventanaCancelacionHoras: string;
   // Fase 1 de reglas por tipo de clase (migr 20260730152516): mismo patrón de
@@ -79,6 +81,7 @@ export const emptyClaseForm = (color: string): ClaseForm => ({
   objetivos: [],
   descripcion: '',
   aforoPorDefecto: '',
+  maxPlazasFijas: '',
   ventanaCancelacionHoras: '',
   reservaExigirPlan: 'hereda',
   reservaVentanaMinimaMinutos: '',
@@ -105,6 +108,7 @@ export function claseToForm(t: TipoClase): ClaseForm {
     objetivos: resolverObjetivos(t.objetivos),
     descripcion: t.descripcion ?? '',
     aforoPorDefecto: numAString(t.aforoPorDefecto),
+    maxPlazasFijas: numAString(t.maxPlazasFijas ?? null),
     ventanaCancelacionHoras: numAString(t.ventanaCancelacionHoras),
     reservaExigirPlan: boolATri(t.reservaExigirPlan),
     reservaVentanaMinimaMinutos: numAString(t.reservaVentanaMinimaMinutos),
@@ -153,6 +157,8 @@ export function formACampos(form: ClaseForm): Omit<TipoClase, 'id' | 'studioId' 
     // pantalla, "las plazas de la sala"— en vez de reventar el guardado con un
     // error crudo de Postgres o inventar una clase de 1 plaza.
     aforoPorDefecto: aforoOpcional(form.aforoPorDefecto),
+    // Vacío, 0 o negativo = sin tope propio (el CHECK de la BD exige > 0).
+    maxPlazasFijas: aforoOpcional(form.maxPlazasFijas),
     ventanaCancelacionHoras: enteroOpcional(form.ventanaCancelacionHoras),
     reservaExigirPlan: triABool(form.reservaExigirPlan),
     reservaVentanaMinimaMinutos: enteroOpcional(form.reservaVentanaMinimaMinutos),

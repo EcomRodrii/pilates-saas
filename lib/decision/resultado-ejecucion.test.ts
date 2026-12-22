@@ -9,7 +9,7 @@ import {
 const COBRADO = (importe: number): IntentoCobro => ({ ok: true, status: 'succeeded', importe });
 const SEPA = (importe: number): IntentoCobro => ({ ok: true, status: 'processing', importe });
 const RECHAZADA: IntentoCobro = { ok: false, errorCode: 'FALLO_COBRO', error: 'No se pudo completar el cobro. Inténtalo de nuevo más tarde.' };
-const SIN_TARJETA: IntentoCobro = { ok: false, errorCode: 'SIN_TARJETA', error: 'La socia no tiene método de pago guardado' };
+const SIN_TARJETA: IntentoCobro = { ok: false, errorCode: 'SIN_TARJETA', error: 'El cliente no tiene método de pago guardado' };
 const YA_PAGADO: IntentoCobro = { ok: false, errorCode: 'NO_PENDIENTE', error: 'Este recibo ya no está pendiente' };
 const SIN_RESPUESTA: IntentoCobro = {
   ok: false, errorCode: 'ERROR_TRANSITORIO',
@@ -41,7 +41,7 @@ test('el caso de la revisión: 5 recibos, 1 cobrado, 2 rechazados y 2 ya pagados
   assert.equal(r.yaNoPendientes, 2);
   assert.equal(detalleCobro(r),
     'Cobrados 1 de 5 recibos: 30 €. 2 ya no estaban pendientes al ir a cobrarlos. '
-    + '2 no se han podido cobrar. No se pudo completar el cobro. Inténtalo de nuevo más tarde. La socia no tiene método de pago guardado.');
+    + '2 no se han podido cobrar. No se pudo completar el cobro. Inténtalo de nuevo más tarde. El cliente no tiene método de pago guardado.');
   // Entró dinero: EJECUTADA, y el desglose dice lo que no entró.
   assert.equal(cobroEjecutado(r), true);
 });
@@ -56,11 +56,11 @@ test('un adeudo SEPA en curso no es un cobro: va aparte, con que aún puede devo
 
 test('nada cobrado y algo rechazado: FALLIDA, con el motivo', () => {
   const r = resumirCobro([SIN_TARJETA]);
-  assert.equal(detalleCobro(r), 'No se ha podido cobrar. La socia no tiene método de pago guardado.');
+  assert.equal(detalleCobro(r), 'No se ha podido cobrar. El cliente no tiene método de pago guardado.');
   assert.equal(cobroEjecutado(r), false);
   const dos = resumirCobro([SIN_TARJETA, SIN_TARJETA]);
-  assert.equal(detalleCobro(dos), 'No se ha podido cobrar ninguno de los 2. La socia no tiene método de pago guardado.', 'el mismo motivo no se repite');
-  assert.match(detalleCobro(resumirCobro([COBRADO(10), SIN_TARJETA])), /Uno no se ha podido cobrar\. La socia no tiene método de pago guardado\.$/);
+  assert.equal(detalleCobro(dos), 'No se ha podido cobrar ninguno de los 2. El cliente no tiene método de pago guardado.', 'el mismo motivo no se repite');
+  assert.match(detalleCobro(resumirCobro([COBRADO(10), SIN_TARJETA])), /Uno no se ha podido cobrar\. El cliente no tiene método de pago guardado\.$/);
 });
 
 test('ya pagado por otra vía entre el análisis y el clic: no es un fallo ni un cobro', () => {
@@ -93,7 +93,7 @@ test('una tarjeta en «processing»: «Sin confirmar todavía», sin invitar a c
   // Aunque además se rechazara otro: lo que pudo entrar manda, y no es un fallo.
   const conRechazo = resumirCobro([PROCESANDO, SIN_TARJETA]);
   assert.equal(desenlaceCobro(conRechazo), 'SIN_CONFIRMAR');
-  assert.match(detalleCobro(conRechazo), /^Uno sin confirmar todavía: el banco aún está procesando el cargo\. .* Uno no se ha podido cobrar\. La socia no tiene método de pago guardado\.$/);
+  assert.match(detalleCobro(conRechazo), /^Uno sin confirmar todavía: el banco aún está procesando el cargo\. .* Uno no se ha podido cobrar\. El cliente no tiene método de pago guardado\.$/);
 });
 
 test('cobrado en Stripe sin quedar cobrado el recibo: su propio grupo, con su importe, y nunca como cobrado', () => {
@@ -207,6 +207,7 @@ test('la línea de Actividad: un cobro y una ejecución interrumpida se describe
   // Lo de siempre fuera de un cobro.
   assert.equal(lineaActividad({ titulo: 'Bea lleva 6 semanas sin venir', nombreSocia: null, ok: false, resultado: { detalle: 'No se le ha enviado nada: no tiene email.' } }),
     'No se pudo completar: Bea lleva 6 semanas sin venir — No se le ha enviado nada: no tiene email.');
+  assert.equal(lineaActividad({ titulo, nombreSocia: 'Bea', ok: false, resultado: { detalle: 'No se sabe si le ha llegado.', incierto: true } }), 'Bea: No se sabe si le ha llegado.', 'incierto no es «no se pudo completar»');
   assert.equal(lineaActividad({ titulo: 'Aviso de horario', nombreSocia: null, ok: true, resultado: { detalle: 'Marcada como gestionada.' } }),
     'Gestionada: Aviso de horario');
   assert.equal(lineaActividad({ titulo: 'Bea', nombreSocia: 'Bea', ok: true, resultado: { detalle: 'WhatsApp enviado.' } }), 'Bea: WhatsApp enviado.');

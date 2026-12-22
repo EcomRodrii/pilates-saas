@@ -1,5 +1,6 @@
 'use client';
 
+import { planDePagoActivo } from '@/lib/billing/plan-de-pago-activo';
 import Link from 'next/link';
 import { TRANSICION_SECCION } from '@/lib/panel/transiciones';
 import { usePathname, useRouter } from 'next/navigation';
@@ -163,7 +164,7 @@ const NavItem = memo(function NavItem({ href, label, Icon, onClick, collapsed, n
               collapsed ? 'justify-center w-10 h-10 mx-auto tactil:size-11' : 'gap-2.5 px-3 py-2 tactil:min-h-11',
               active ? 'bg-brand text-brand-foreground font-semibold' : 'text-white/45 hover:text-white/80 hover:bg-card/5'),
         // ⚠️ Tumbado, el item NO se encoge ni parte la etiqueta. Sin esto,
-        // «Centro de Control» se rompía en tres líneas y «Configuración» salía
+        // «Rendimiento» se rompía en tres líneas y «Configuración» salía
         // cortada a media palabra: en una fila, flex reparte el hueco que falta
         // encogiendo a todos. Lo correcto es que la fila SE DESPLACE.
         horizontal && 'shrink-0 whitespace-nowrap',
@@ -470,6 +471,17 @@ function MasDrawer({ open, onClose, userInitials, userEmail, handleSignOut, sect
 
       {/* All sections */}
       <nav data-movil-lista className={cn('flex-1 overflow-y-auto px-4 py-3', shell && 'px-2 pb-36')}>
+        {/* El redondo de la barra es el escáner: en móvil se busca desde aquí. */}
+        {shell && (
+          <button
+            type="button"
+            onClick={() => { onClose(); window.dispatchEvent(new Event(EVENTO_ABRIR_BUSCADOR)); }}
+            className="mb-1 flex h-12 w-full items-center gap-5 rounded-full px-4 text-left text-[18px] font-medium text-white transition-colors active:bg-white/[0.08]"
+          >
+            <Search size={22} strokeWidth={1.6} className="shrink-0 text-white/60" aria-hidden="true" />
+            Buscar
+          </button>
+        )}
         {sections.map((section, si) => (
           <div key={si} className="mb-2">
             {section.label && (
@@ -1128,7 +1140,9 @@ export function Sidebar() {
           Con el menú a la izquierda va FUERA de la píldora, encima. Con el
           menú arriba no hay «encima»: se oculta aquí y se pinta dentro de la
           propia barra, a la izquierda del todo. */}
-      {sangre && <BrilloDelMarco />}
+      {/* El resplandor es el de «prueba» (el trial-wave de Shopify): con el plan de pago confirmado y activo ya no tiene
+          qué decir. Se decide por el estado que escribe el webhook, no por pulsar «pagar» ni por volver del checkout. */}
+      {sangre && !planDePagoActivo(studio?.subscriptionStatus) && <BrilloDelMarco />}
       <div
         data-panel-menu
         className={cn(

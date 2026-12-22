@@ -131,12 +131,33 @@ test('antes de cobrar: cualquier otro estado es 409 NO_PENDIENTE, sin escribir',
   }
 });
 
-test('solo una FALLIDA con recibo hace leer el recibo antes de cobrar', () => {
+test('solo una FALLIDA o una pendiente de aprobación con recibo hace leer el recibo antes de cobrar', () => {
   assert.equal(hayQueLeerReciboAntesDeCobrar({ estado: 'FALLIDA', reciboId: 'rec-1' }), true);
+  assert.equal(hayQueLeerReciboAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }), true);
   assert.equal(hayQueLeerReciboAntesDeCobrar({ estado: 'FALLIDA', reciboId: null }), false);
-  for (const estado of ESTADOS.filter(e => e !== 'FALLIDA')) {
+  for (const estado of ESTADOS.filter(e => e !== 'FALLIDA' && e !== 'PENDIENTE_APROBACION')) {
     assert.equal(hayQueLeerReciboAntesDeCobrar({ estado, reciboId: 'rec-1' }), false, estado);
   }
+});
+
+test('⚠️ aprobar a mano una penalización cuyo recibo quedó «sin reintentos» (clase cancelada): 409 sin cobrar, sin importes', () => {
+  const p = decidirAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }, { ok: true, estado: 'PENDIENTE', sinReintentos: true });
+  assert.equal(p?.escritura, null);
+  assert.equal(p?.desenlace.http, 409);
+  assert.equal(p?.desenlace.notificar, false);
+  assert.doesNotMatch(String(p?.desenlace.mensaje), /\d/);
+});
+
+test('aprobar a mano con el recibo sin marca (o sin poder leerlo) sigue adelante: el cobro lo para su propia reserva atómica', () => {
+  assert.equal(decidirAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }, { ok: true, estado: 'PENDIENTE', sinReintentos: false }), null);
+  assert.equal(decidirAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }, { ok: false }), null);
+});
+
+test('⚠️ el cron no arma ni cobra un recibo marcado «sin reintentos» y NO lo devuelve a DETECTADA (sin bucle horario)', () => {
+  const t = decidirTrasArmar({ error: false, tocadas: 0 }, { ok: true, estado: 'PENDIENTE', armado: false, sinReintentos: true });
+  assert.deepEqual(t, { accion: 'CERRAR_FALLIDA', alerta: null });
+  // Sin marca y sin armar sigue siendo el caso de siempre: devolver y alertar.
+  assert.equal(decidirTrasArmar({ error: false, tocadas: 0 }, { ok: true, estado: 'PENDIENTE', armado: false }).accion, 'DEVOLVER_A_DETECTADA');
 });
 
 test('⚠️ FALLIDA con el recibo COBRADO (3DS por enlace, webhook que cerró el recibo) → COBRADA sin cobrar, 200', () => {
@@ -292,11 +313,11 @@ test('⚠️ otro cobro de ese recibo en vuelo (COBRO_EN_MARCHA): nunca FALLIDA 
 });
 
 test('sin tarjeta con el recibo sin cobrar: FALLIDA desde pendiente, 409, y dice que queda no cobrada', () => {
-  const p = planificarTrasCobro(fallo('SIN_TARJETA', { error: 'La socia no tiene método de pago guardado' }), leido('PENDIENTE'));
+  const p = planificarTrasCobro(fallo('SIN_TARJETA', { error: 'El cliente no tiene método de pago guardado' }), leido('PENDIENTE'));
   assert.deepEqual(p.escritura, { estado: 'FALLIDA', desde: ['PENDIENTE_APROBACION'] });
   assert.equal(p.desenlace.tipo, 'NO_COBRABLE');
   assert.equal(p.desenlace.http, 409);
-  assert.equal(p.desenlace.mensaje, 'La socia no tiene método de pago guardado. La penalización queda como no cobrada.');
+  assert.equal(p.desenlace.mensaje, 'El cliente no tiene método de pago guardado. La penalización queda como no cobrada.');
 });
 
 test('NO_PENDIENTE con el recibo en otro estado (anulado, devuelto…): FALLIDA desde pendiente, 409', () => {
@@ -1147,7 +1168,7 @@ test('⚠️ cobro que entró sin quedar registrado: FALLIDA, el recibo SALE del
   assert.equal(m.cargos, 1);
 });
 
-test('⚠️ sin tarjeta en el cron: sigue RECIBO_CREADO y armado; cuando la socia guarda tarjeta, el dunning cobra', async () => {
+test('⚠️ sin tarjeta en el cron: sigue RECIBO_CREADO y armado; cuando el cliente guarda tarjeta, el dunning cobra', async () => {
   const m = mundo();
   await crearReciboYCobrar(io(m, { cobro: () => fallo('SIN_TARJETA') }), { reciboId: RID, automatico: true });
   assert.equal(m.pen.estado, 'RECIBO_CREADO');
@@ -1595,7 +1616,7 @@ test('⚠️ el ejecutor del Decision OS pasa el recibo de una penalización por
   const bucle = fuente.indexOf('for (const info of recibosInfo) {');
   const esPenalizacion = fuente.indexOf('if (!cobroManualDeRecibo(info.id).ok) {', bucle);
   const step = fuente.indexOf('await step.run(`guardia-penalizacion-${info.id}`, () =>', esPenalizacion);
-  const guardia = fuente.indexOf('bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: recomendacion.studioId, reciboId: info.id })', step);
+  const guardia = fuente.indexOf('bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: control.studioId, reciboId: info.id })', step);
   // Saltar con motivo: el motivo entra en el desglose del cobro (resultado-ejecucion.ts).
   const salta = fuente.indexOf('if (bloqueo) { intentos.push({ ok: false, error: bloqueo.mensaje }); continue; }', guardia);
   const cobro = fuente.indexOf('await step.run(`cobrar-${info.id}`, () =>', salta);
@@ -1944,4 +1965,11 @@ test('franquicia: es una omitida (no se cobra en el mostrador) y se explica en l
 test('franquicia: la ventana empieza los días indicados antes de la falta', () => {
   assert.equal(desdeVentanaDeFaltas('2026-11-10T10:00:00.000Z', 30), '2026-10-11T10:00:00.000Z');
   assert.equal(desdeVentanaDeFaltas('2026-11-10T10:00:00.000Z', 365), '2025-11-10T10:00:00.000Z');
+});
+
+test('⚠️ carrera: la clase se cancela entre la lectura y la reserva del cobro → 409 neutro, la penalización no se cierra ni se cobra', () => {
+  const p = planificarTrasCobro({ ok: false, errorCode: 'SIN_REINTENTOS', error: 'x' }, { ok: true, estado: 'PENDIENTE', sinReintentos: true });
+  assert.equal(p.escritura, null);
+  assert.equal(p.desenlace.http, 409);
+  assert.doesNotMatch(String(p.desenlace.mensaje), /\d|cuota/i);
 });

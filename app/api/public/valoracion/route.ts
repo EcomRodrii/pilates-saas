@@ -11,6 +11,8 @@ import {
 } from '@/lib/db/valoracion-inicial-admin';
 import { consentimientoSaludPorEdad, normalizarFechaNacimiento } from '@/lib/datos-salud/edad';
 import { bloqueoConsentimientoPortal } from '@/lib/datos-salud/consentimiento';
+import { MENSAJE_SALUD_DESACTIVADA } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { VALORACION_VACIA, type Valoracion } from '@/lib/valoracion-inicial';
 import { textoConsentimientoSalud } from '@/lib/student/valoracion-copy';
 
@@ -109,6 +111,8 @@ export async function POST(req: NextRequest) {
   if (!(await estaActiva(studioId))) {
     return NextResponse.json({ error: 'Este estudio no tiene la valoración activada' }, { status: 403 });
   }
+  // Opt-in del estudio (lib/politica-datos.ts): sin guardar ni consentir datos de salud. La lectura del historial sigue abierta (GET).
+  if ((await leerPoliticaEstudio(studioId)).saludDesactivada) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });
 
   try {
     if (body.accion === 'consentir-salud') {

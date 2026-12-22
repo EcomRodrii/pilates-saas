@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canjesDe, creditosPorAsistir, formasDeGanar, hayGamificacion, logrosDe, nivelDe, premioPorInvitar, recompensasDe, retosDe } from './gamificacion.ts';
+import { barraDePremios, siguientePremio, canjesDe, creditosPorAsistir, formasDeGanar, hayGamificacion, logrosDe, nivelDe, premioPorInvitar, recompensasDe, retosDe } from './gamificacion.ts';
 
 const niveles = [
   { id: 'n1', nombre: 'Inicio', orden: 1, umbralCreditos: 0, color: '#aaa', icono: '🌱', beneficios: null },
@@ -334,4 +334,16 @@ test('premioPorInvitar: sin la regla activa, o a 0 créditos, no promete nada', 
   assert.equal(premioPorInvitar(formasDeGanar([regla('REFERIDO_AMIGO', 100, { activa: false })]), 'créditos'), null);
   assert.equal(premioPorInvitar(formasDeGanar([regla('REFERIDO_AMIGO', 0)]), 'créditos'), null);
   assert.equal(premioPorInvitar(formasDeGanar([regla('ASISTENCIA_CLASE', 10)]), 'créditos'), null);
+});
+
+test('la barra de premios reparte las marcas a la misma distancia y la frase mira lo siguiente', () => {
+  const r = recompensasDe([
+    { id: 'a', nombre: 'Botella', descripcion: null, costeCreditos: 10, icono: '', activo: true, stock: null },
+    { id: 'b', nombre: 'Camiseta', descripcion: null, costeCreditos: 500, icono: '', activo: true, stock: null },
+    { id: 'c', nombre: 'Agotada', descripcion: null, costeCreditos: 20, icono: '', activo: true, stock: 0 },
+  ], 255);
+  assert.deepEqual(barraDePremios(r, 255), { hitos: [10, 500], pct: 0.75 });
+  assert.equal(barraDePremios(r, 900).pct, 1);
+  assert.equal(siguientePremio(r, 'puntos'), 'Te faltan 245 puntos para «Camiseta»');
+  assert.equal(siguientePremio([], 'puntos'), null);
 });

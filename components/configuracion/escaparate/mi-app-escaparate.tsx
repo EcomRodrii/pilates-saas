@@ -11,6 +11,7 @@ import { pasosMiApp, type DatosMiApp, type IdPasoMiApp, type PasoMiApp } from '@
 import { hrefDeLugar } from '@/lib/configuracion/destino';
 import { Barra, BotonAccion, Etiqueta, Fila, Telefono, Tema, type Accion, type Tono } from './piezas';
 import e from './escaparate.module.css';
+import { queImparten } from '@/lib/equipo';
 
 // «Mi app» como la «Tienda online» de Shopify (maqueta aprobada por el fundador el 27-nov-2026). Los mismos
 // siete pasos, estados y cajones que la guiada (lib/configuracion/mi-app-pasos.ts), sin numeración: la app en
@@ -37,15 +38,21 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
         .map(p => ({ texto: `Te falta: ${p.titulo.toLowerCase()}`, accion: acciones[p.id] }))[0] ?? null;
   const fotosClase = tiposClase.map(t => t.fotoUrl).filter((f): f is string => !!f);
   const mosaico = [...fotosClase, ...POR_DEFECTO].slice(0, 4);
-  const equipo = instructores.filter(i => i.activo && i.rol === 'INSTRUCTOR').slice(0, 6);
+  const equipo = queImparten(instructores).filter(i => i.rol === 'INSTRUCTOR').slice(0, 6);
   const editar = (id: IdPasoMiApp): Accion | null => acciones[id];
 
   return (
     <div className={e.raiz} data-testid="mi-app-escaparate" data-escaparate>
       <Barra titulo="Mi app" Icono={Smartphone} ruta={hrefDeLugar({ tab: 'marca' })}>
         {datos.sinPublicar && <Etiqueta tono="falta">Cambios sin publicar</Etiqueta>}
+        {/* Lo primero: verla, editarla y compartirla. «Editar app» va al editor guiado de hoy, en el paso de la entrada. */}
         {url && (
-          <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Abrir mi app</a>
+          <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Vista previa</a>
+        )}
+        <Link href="/configuracion/apariencia?paso=entrada" className={e.boton}><PenLine size={14} aria-hidden />Editar app</Link>
+        {acciones.compartir && <BotonAccion accion={acciones.compartir} clase={e.boton} texto="Compartir enlace" />}
+        {datos.appEnTienda && (
+          <Link href="/configuracion/apariencia?paso=instalar" className={e.boton}><Smartphone size={14} aria-hidden />Publicar en la App Store</Link>
         )}
       </Barra>
 
@@ -57,7 +64,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
             <Telefono src={url} titulo="El inicio de tu app" ancho={244} clase={e.movilInicio} />
             <div className={`${e.telefono} ${e.movilReservar}`} style={{ '--w': '188px' } as React.CSSProperties}>
               <div className={e.pantalla}>
-                <img src="/landing/capturas/app-alumna-reservar-manana-390.webp" alt="Vista de ejemplo del horario para reservar" />
+                <img src="/landing/capturas/app-alumna-reservar-v3-390.webp" alt="Vista de ejemplo del horario para reservar" />
               </div>
               <span className={e.isla} aria-hidden />
             </div>
@@ -73,9 +80,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
           {pendiente?.accion ? (
             <BotonAccion accion={pendiente.accion} clase={e.pastilla} texto={pendiente.texto}><ImagePlus size={16} aria-hidden /></BotonAccion>
           ) : <span />}
-          <div className={e.pieDerecha}>
-            {acciones.estilo && <BotonAccion accion={acciones.estilo.tipo === 'enlace' ? { ...acciones.estilo, href: '/configuracion/apariencia?paso=entrada' } : acciones.estilo} clase={e.boton} texto="Editar app" />}
-          </div>
+          <div className={e.pieDerecha} />
         </div>
       </div>
 
@@ -131,7 +136,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
                 {equipo[0] && (equipo[0].fotoUrl || equipo[0].avatar)
                   ? <img src={equipo[0].fotoUrl ?? equipo[0].avatar!} alt="" loading="lazy" />
                   : <i>{equipo[0]?.nombre.slice(0, 1).toUpperCase() ?? 'I'}</i>}
-                {equipo[0]?.nombre ?? 'Tu instructora'}
+                {equipo[0]?.nombre ?? 'Tu instructor'}
               </span>
               <strong>Reservar</strong>
             </div>

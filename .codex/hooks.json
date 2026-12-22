@@ -1,0 +1,41 @@
+{
+  "description": "Recuperación condicional del conocimiento Tentare; comandos locales, sin telemetría ni cambios globales.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/restaurar-skills.mjs\" --skills=impeccable --quiet",
+            "timeout": 30,
+            "statusMessage": "Comprobando skill de diseño fijada"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/agent-context.mjs\" --hook-intent",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/agent-context.mjs\" --hook-path",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

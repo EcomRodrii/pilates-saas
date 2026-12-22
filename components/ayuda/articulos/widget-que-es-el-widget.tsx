@@ -11,14 +11,14 @@ export default function Contenido() {
   return (
     <>
       <p>
-        Desde Configuración &gt; Mi app y mi web &gt; Widgets para tu web eliges qué parte de Tentare quieres en tu
+        Desde Configuración &gt; Mi web &gt; «Tus widgets» eliges qué parte de Tentare quieres en tu
         propia web y dónde, ves cómo queda con el resultado real y copias el código. Tu web sigue siendo tuya: Tentare no la
         cambia, solo le pone piezas que funcionan de verdad: desde ella se reserva, se paga y se entra a la cuenta.
       </p>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Qué puedes poner</h2>
       <ul style={{ margin: '0 0 20px', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, lineHeight: 1.6 }}>
-        <li><strong>Tu horario, para que reserven</strong> — reservan y pagan desde tu web. Eliges qué clases, instructoras y salas enseña, y si se ve el precio o el nivel.</li>
+        <li><strong>Tu horario, para que reserven</strong> — reservan y pagan desde tu web. Eliges qué clases, instructores y salas enseña, y si se ve el precio o el nivel.</li>
         <li><strong>Tus precios</strong> y <strong>Bonos y packs</strong> — tus cuotas y bonos, con pago seguro.</li>
         <li><strong>Tu clase de prueba</strong> y <strong>Un formulario de contacto</strong> — para quien todavía no te conoce.</li>
         <li><strong>Citas</strong> — para servicios con hora concreta (valoraciones, sesiones 1 a 1…).</li>

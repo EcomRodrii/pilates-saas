@@ -122,6 +122,18 @@ function Bateria() {
   );
 }
 
+// Esquinas de la pantalla. `overflow: hidden` + `border-radius` solos NO recortan lo que va dentro en
+// Safari/iOS cuando es una capa propia (un iframe, o con la opacidad animándose): se pinta con las cuatro
+// esquinas CUADRADAS por encima del bisel (visto en «Apariencia de tu app», iPhone, al pasar Inicio → Entrada).
+// Se recorta con `clip-path` redondeado y, para WebKit, con una máscara y un grupo de apilado propio.
+const RECORTE_PANTALLA = {
+  borderRadius: RADIO_PANTALLA,
+  overflow: 'hidden',
+  isolation: 'isolate',
+  clipPath: `inset(0 round ${RADIO_PANTALLA}px)`,
+  WebkitMaskImage: '-webkit-radial-gradient(white, black)',
+} as const;
+
 export function MarcoIphone({ escala = 0.75, tinta = 'oscura', velo = true, indicador = 'oscura', fondoBarra, modelo = '17', children, style, ...resto }: MarcoIphoneProps) {
   const metal = modelo === '17-pro' ? METAL_PRO : METAL;
   const tintaCss = tinta === 'oscura' ? '#0B0B0C' : '#FFFFFF';
@@ -157,11 +169,11 @@ export function MarcoIphone({ escala = 0.75, tinta = 'oscura', velo = true, indi
             <div
               data-testid="iphone-pantalla"
               style={{
-                position: 'absolute', inset: BISEL, borderRadius: RADIO_PANTALLA, overflow: 'hidden', background: '#FFFFFF',
+                position: 'absolute', inset: BISEL, ...RECORTE_PANTALLA, background: '#FFFFFF',
                 width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, isolation: 'isolate',
               }}
             >
-              <div style={{ position: 'absolute', inset: 0 }}>{children}</div>
+              <div style={{ position: 'absolute', inset: 0, ...RECORTE_PANTALLA }}>{children}</div>
 
               {fondoBarra && (
                 <span

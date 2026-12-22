@@ -1,6 +1,6 @@
-// Review Boost en el checkout del SaaS: la recompensa pendiente (feedback interno
-// 4-5★, ver app/api/growth/review-boost/feedback/route.ts) se aplica como 20 %
-// al Checkout sin que el estudio teclee ningún código.
+// Review Boost en el checkout del SaaS: la recompensa pendiente se aplica como 20 %
+// al Checkout sin que el estudio teclee ningún código. ⚠️ Solo quedan las concedidas
+// hasta el 22-dic-2026: ya no se dan más, pero las que hay se respetan.
 //
 // Se canjea JUSTO antes de crear la sesión de Stripe que la lleva, no al entrar
 // en /api/billing/checkout: antes se canjeaba lo primero, y cualquier salida

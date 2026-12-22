@@ -146,6 +146,60 @@ async function listar(b: Bucket, prefijo: string, max = 1000): Promise<string[] 
   return [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
 }
 
+/**
+ * TODAS las claves bajo un prefijo del bucket principal, paginando (`listar`
+ * solo trae una página). SOLO LECTURA: para conciliar R2 con la base de datos
+ * (scripts/conciliar-copias-r2.ts). Lanza si R2 contesta con error, para no
+ * dar por buena una lista incompleta.
+ */
+export async function listarTodasLasClaves(prefijo: string): Promise<string[]> {
+  return listarTodasEn(principal(), prefijo);
+}
+
+async function listarTodasEn(b: Bucket, prefijo: string): Promise<string[]> {
+  const claves: string[] = [];
+  let token: string | null = null;
+  const vistos = new Set<string>();
+  do {
+    const url: string = `${b.base}?list-type=2&max-keys=1000&prefix=${encodeURIComponent(prefijo)}${token ? `&continuation-token=${encodeURIComponent(token)}` : ''}`;
+    const res = await client().fetch(url, { method: 'GET', signal: AbortSignal.timeout(TIMEOUT_TRANSFERENCIA_MS) });
+    if (!res.ok) throw new Error(`R2 LIST falló (${res.status})`);
+    const xml = await res.text();
+    for (const m of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) claves.push(m[1].replace(/&amp;/g, '&'));
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+    // Truncada pero sin por dónde seguir (o volviendo atrás): la lista estaría incompleta o no acabaría nunca.
+    token = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/)?.[1].replace(/&amp;/g, '&').trim() || null;
+    if (!token) throw new Error('R2 LIST incompleto: respuesta truncada sin token de continuación');
+    if (vistos.has(token)) throw new Error('R2 LIST incompleto: token de continuación repetido');
+    vistos.add(token);
+  } while (token);
+  return claves;
+}
+
+/**
+ * Inventario de TODOS los buckets donde borra la app (el de la UE y, mientras
+ * dure el traslado, el viejo): `etiqueta` = host/bucket (sin credenciales), para
+ * poder comparar entornos. SOLO LECTURA; lanza si algún listado falla.
+ */
+export async function inventarioR2(prefijo: string): Promise<{ etiqueta: string; claves: string[] }[]> {
+  const bs = bucketsDondeBorrar();
+  return Promise.all(bs.map(async b => ({ etiqueta: b.base.replace('https://', ''), claves: await listarTodasEn(b, prefijo) })));
+}
+
+/**
+ * Borra EXACTAMENTE estas claves del bucket con esa etiqueta (la de `inventarioR2`).
+ * A diferencia de `borrarPrefijoR2`, no es best-effort: lanza si R2 rechaza algo
+ * (404 cuenta como ya borrado) y no toca nada que no esté en la lista.
+ */
+export async function borrarClavesExactasR2(etiqueta: string, claves: readonly string[]): Promise<void> {
+  const b = bucketsDondeBorrar().find(x => x.base.replace('https://', '') === etiqueta);
+  if (!b) throw new Error('El bucket del inventario ya no es uno de los configurados');
+  for (const key of claves) {
+    const res = await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
+    if (!res.ok && res.status !== 404) throw new Error(`R2 DELETE falló (${res.status})`);
+  }
+}
+
 /** En los dos buckets mientras dure el traslado: lo borrado no puede volver a aparecer. */
 function bucketsDondeBorrar(): Bucket[] {
   const v = viejo();

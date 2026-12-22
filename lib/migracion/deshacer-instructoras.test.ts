@@ -29,7 +29,7 @@ function admin(opts: { instructoras: string[]; protegidas: string[]; fallaLectur
   } as never;
 }
 
-test('no se borran las instructoras que la propietaria ya completó, y se cuentan', async () => {
+test('no se borran los instructores que el propietario ya completó, y se cuentan', async () => {
   const borrados: { tabla: string; ids: string[] }[] = [];
   const r = await deshacerBatch(admin({ instructoras: ['inst-1', 'inst-2', 'inst-3'], protegidas: ['inst-2'], borrados }), { studioId: 'st-1', batchId: 'mig-abcdef' });
   assert.equal(r.ok, true);

@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_DIAS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, fraseAlLlenarse,
+  MAX_DIAS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, finEscritoAMano, fraseAlLlenarse,
   instantesDe, minutosEntre, motivoSalto, planDeFechas, planesQueLaIncluyen, textoDuracion, tituloSaltos,
+  PLAZOS_REPETICION, hastaConPlazo, plazoDe, vistaPreviaFechas, finAlMoverInicio,
+  detalleDeTipo, filtrarTipos, problemaTipoNuevo,
+  fechasPorNumero, hastaSinFin, semanaDelMes, textoMensual,
 } from './nueva-clase.ts';
 import type { SlotSesion } from '../calendar-logic.ts';
 import type { DiaHorario, Studio } from '../types.ts';
@@ -93,7 +96,7 @@ test('un solape en una semana POSTERIOR se ve y solo se salta esa fecha', () => 
   assert.equal(plan.saltadas[0].sala[0].id, 'x');
 });
 
-test('la instructora ocupada en otra sala también salta la fecha', () => {
+test('el instructor ocupado en otra sala también salta la fecha', () => {
   const existentes = [sesion('y', '2026-10-13', '08:30', '09:30', 'sala-2', 'ins-1')];
   const plan = planDeFechas({ ...base, fechas: ['2026-10-06', '2026-10-13'], existentes });
   assert.deepEqual(plan.saltadas.map(f => f.fecha), ['2026-10-13']);
@@ -149,7 +152,7 @@ test('cada fecha saltada dice cuándo y por qué, con la clase que ocupa el huec
   ]);
 });
 
-test('la misma clase ocupando sala e instructora se cuenta una vez', () => {
+test('la misma clase ocupando sala e instructor se cuenta una vez', () => {
   const existentes = [sesion('x', '2026-11-05', '09:00', '10:00', 'sala-1', 'ins-1', 'Mat')];
   const [s] = planDeFechas({ ...base, fechas: ['2026-11-05'], existentes }).saltadas;
   assert.equal(motivoSalto(s, { sala: () => 'Sala 1', instructora: () => 'María', clase: (x: Slot) => x.tipo }),
@@ -162,7 +165,7 @@ test('el título del aviso dice qué pasa con esas fechas', () => {
   assert.equal(tituloSaltos([choque]), '1 fecha choca con otra clase');
   assert.equal(tituloSaltos([choque, choque]), '2 fechas chocan con otra clase');
   assert.equal(tituloSaltos([cierre]), '1 fecha cae en un cierre del centro');
-  assert.equal(tituloSaltos([choque, cierre]), '2 fechas no se pueden crear');
+  assert.equal(tituloSaltos([choque, cierre]), '2 fechas no se van a crear');
   assert.equal(cierreDeFecha('2026-11-05', [cierre.cierre]), cierre.cierre);
   assert.equal(cierreDeFecha('2026-11-06', [cierre.cierre]), null);
 });
@@ -230,4 +233,148 @@ test('los planes a la venta que la incluyen, por nombre; los inactivos no', () =
   assert.deepEqual(planesQueLaIncluyen(planes, 'tc-1'), ['Bono 10']);
   assert.deepEqual(planesQueLaIncluyen(planes, 'tc-mat'), ['Bono 10', 'Bono Mat']);
   assert.deepEqual(planesQueLaIncluyen([], 'tc-1'), []);
+});
+
+// ── Rediseño 20-dic-2026: plazos, vista previa, mover inicio al editar ──────
+
+test('un plazo de N semanas acaba el día anterior a la semana N+1', () => {
+  assert.equal(hastaConPlazo('2026-01-05', 4), '2026-02-01');
+  assert.equal(hastaConPlazo('2026-01-05', 1), '2026-01-11');
+});
+
+test('el plazo de un año no pasa del máximo de repetición', () => {
+  const unAnio = PLAZOS_REPETICION.find(p => p.id === '1a')!;
+  assert.equal(hastaConPlazo('2026-01-05', unAnio.semanas), '2027-01-03');
+  assert.equal(hastaConPlazo('2026-01-05', 60), '2027-01-04'); // tope: +364 días
+});
+
+test('se reconoce el plazo elegido, y una fecha a mano no es ninguno', () => {
+  assert.equal(plazoDe('2026-01-05', '2026-02-01'), '4s');
+  assert.equal(plazoDe('2026-01-05', hastaConPlazo('2026-01-05', 13)), '3m');
+  assert.equal(plazoDe('2026-01-05', '2026-02-02'), null);
+  assert.equal(plazoDe('', '2026-02-01'), null);
+});
+
+test('la vista previa mezcla creadas y saltadas en orden y resume el resto', () => {
+  const f = (fecha: string) => ({ fecha, inicio: '', fin: '' });
+  const v = vistaPreviaFechas({
+    crear: [f('2026-01-05'), f('2026-01-19'), f('2026-01-26')],
+    saltadas: [f('2026-01-12')],
+  }, 3);
+  assert.deepEqual(v.fechas.map(x => [x.fecha, x.saltada]), [
+    ['2026-01-05', false], ['2026-01-12', true], ['2026-01-19', false],
+  ]);
+  assert.equal(v.fechas[0].texto, 'lun 5 ene');
+  assert.equal(v.resto, 1);
+});
+
+test('la vista previa vacía no inventa fechas', () => {
+  assert.deepEqual(vistaPreviaFechas({ crear: [], saltadas: [] }), { fechas: [], resto: 0 });
+});
+
+test('mover el inicio al editar conserva la duración de ESA clase, no la del tipo', () => {
+  assert.equal(finAlMoverInicio('09:00', '09:50', '10:30'), '11:20');
+  assert.equal(finAlMoverInicio('18:00', '19:15', '08:00'), '09:15');
+});
+
+test('si la duración no se puede leer o pasaría de medianoche, no se propone fin', () => {
+  assert.equal(finAlMoverInicio('09:00', '', '10:00'), null);
+  assert.equal(finAlMoverInicio('10:00', '09:00', '11:00'), null);
+  assert.equal(finAlMoverInicio('09:00', '10:00', '23:30'), null);
+  assert.equal(finAlMoverInicio('09:00', '10:00', ''), null);
+});
+
+test('finEscritoAMano: sin tipo (o sin duración), la hora de fin por defecto no es una decisión', () => {
+  assert.equal(finEscritoAMano('09:00', '10:00', null), false);
+  assert.equal(finEscritoAMano('09:00', '10:00', 0), false);
+});
+
+test('finEscritoAMano: igual a la del tipo → automática; distinta → escrita a mano', () => {
+  assert.equal(finEscritoAMano('09:00', '09:50', 50), false);
+  assert.equal(finEscritoAMano('09:00', '09:45', 50), true);
+});
+
+// ── Empezar: tipo de clase o desde cero ─────────────────────────────────────
+
+
+test('el buscador de tipos no distingue acentos ni mayúsculas y conserva el orden', () => {
+  const tipos = [{ nombre: 'Reformer Iniciación' }, { nombre: 'Mat' }, { nombre: 'Reformer avanzado' }];
+  assert.deepEqual(filtrarTipos(tipos, 'reformer').map(t => t.nombre), ['Reformer Iniciación', 'Reformer avanzado']);
+  assert.deepEqual(filtrarTipos(tipos, 'INICIACION').map(t => t.nombre), ['Reformer Iniciación']);
+  assert.equal(filtrarTipos(tipos, '   ').length, 3);
+  assert.equal(filtrarTipos(tipos, 'yoga').length, 0);
+});
+
+test('el detalle de un tipo dice duración, plazas y nivel; sin plazas propias, las de la sala', () => {
+  assert.equal(detalleDeTipo({ duracionMinutos: 50, aforoPorDefecto: 8, nivel: 'PRINCIPIANTE' }), '50 min · 8 plazas · Principiante');
+  assert.equal(detalleDeTipo({ duracionMinutos: 60, aforoPorDefecto: null, nivel: 'TODOS' }), '60 min · plazas de la sala');
+  assert.equal(detalleDeTipo({ duracionMinutos: 45, aforoPorDefecto: 1, nivel: 'TODOS', esOnline: true }), '45 min · 1 plaza · Online');
+});
+
+test('una clase desde cero necesita nombre, no repetir uno que ya existe y una duración razonable', () => {
+  const existentes = [{ nombre: 'Reformer Iniciación' }];
+  assert.equal(problemaTipoNuevo({ nombre: '  ', duracionMinutos: 50 }, existentes), 'Ponle un nombre a la clase.');
+  assert.match(problemaTipoNuevo({ nombre: 'reformer iniciacion', duracionMinutos: 50 }, existentes) ?? '', /^Ya tienes «reformer iniciacion»/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 0 }, existentes) ?? '', /entre 5 y 600/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 601 }, existentes) ?? '', /entre 5 y 600/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 52.5 }, existentes) ?? '', /entre 5 y 600/);
+  assert.equal(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 55 }, existentes), null);
+});
+
+// ── Cada N semanas, mensual, número de clases y sin fin ─────────────────────
+
+const QUINCENAL = { cadaSemanas: 2, mensual: false };
+const MENSUAL = { cadaSemanas: 1, mensual: true };
+
+test('cada dos semanas: varios días de la misma semana, y la semana siguiente no', () => {
+  // 2026-12-22 es martes; lunes (1) y viernes (5).
+  assert.deepEqual(fechasDeRepeticion('2026-12-22', '2027-01-22', [1, 5], QUINCENAL),
+    ['2026-12-25', '2027-01-04', '2027-01-08', '2027-01-18', '2027-01-22']);
+});
+
+test('mensual: el n-ésimo día de la semana, también en meses de cinco semanas', () => {
+  assert.equal(semanaDelMes('2026-12-22'), 4);
+  assert.equal(semanaDelMes('2026-12-29'), 5);
+  assert.deepEqual(fechasDeRepeticion('2026-12-22', '2027-03-31', [2], MENSUAL),
+    ['2026-12-22', '2027-01-26', '2027-02-23', '2027-03-23']);
+  // La quinta = «el último»: enero tiene cuatro martes, marzo cinco.
+  assert.deepEqual(fechasDeRepeticion('2026-12-29', '2027-03-31', [2], MENSUAL),
+    ['2026-12-29', '2027-01-26', '2027-02-23', '2027-03-30']);
+  assert.equal(textoMensual('2026-12-22'), 'el cuarto martes de cada mes');
+});
+
+test('tras un número de clases: exactamente ese número', () => {
+  assert.deepEqual(fechasPorNumero('2026-12-22', 3, [3]), ['2026-12-23', '2026-12-30', '2027-01-06']);
+  assert.deepEqual(fechasPorNumero('2026-12-22', 0, [3]), []);
+});
+
+test('sin fecha de fin: un primer tramo finito, múltiplo del patrón', () => {
+  assert.equal(hastaSinFin('2026-12-22'), '2027-03-22');
+  assert.equal(hastaSinFin('2026-12-22', QUINCENAL), '2027-03-29');
+});
+
+test('cambio de hora: la clase de las 09:00 sigue siendo a las 09:00 en el estudio', () => {
+  const { crear } = planDeFechas({ ...base, fechas: ['2027-03-23', '2027-03-30', '2026-10-20', '2026-10-27'], existentes: [] });
+  assert.deepEqual(crear.map(f => f.inicio.slice(11, 16)), ['08:00', '07:00', '07:00', '08:00']);
+});
+
+test('horario por día, cambios de una fecha, omitir y horas pasadas', () => {
+  const existentes = [sesion('x', '2026-12-30', '09:00', '10:00', 'sala-1', 'otra')];
+  const plan = planDeFechas({
+    ...base,
+    fechas: ['2026-12-23', '2026-12-25', '2026-12-30', '2027-01-01', '2027-01-06'],
+    existentes,
+    horaPorDia: { 5: { horaInicio: '18:00', horaFin: '19:00' } },
+    ajustes: { '2026-12-30': { salaId: 'sala-2' }, '2027-01-06': { omitir: true } },
+    ahora: Date.parse('2026-12-23T12:00:00Z'),
+  });
+  assert.deepEqual(plan.crear.map(f => [f.fecha, f.horaInicio, f.salaId, f.esExcepcion]), [
+    ['2026-12-25', '18:00', 'sala-1', false],
+    ['2026-12-30', '09:00', 'sala-2', true],
+    ['2027-01-01', '18:00', 'sala-1', false],
+  ]);
+  assert.deepEqual(plan.saltadas.map(f => [f.fecha, !!f.pasada, !!f.omitida]), [
+    ['2026-12-23', true, false],
+    ['2027-01-06', false, true],
+  ]);
 });

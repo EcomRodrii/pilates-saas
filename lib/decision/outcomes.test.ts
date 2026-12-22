@@ -86,7 +86,7 @@ test('medirOutcome ABRIR_SESION: tipo sin reglas específicas → NEUTRO, sin se
   assert.deepEqual(r, { outcome: 'NEUTRO', senalObservada: null, impactoReal: null, confianzaMedicion: 'NO_MEDIBLE' });
 });
 
-test('medirOutcome COBRAR_PENDIENTE: si la socia paga → POSITIVO (ya no siempre NEGATIVO), siempre MEDIDO', () => {
+test('medirOutcome COBRAR_PENDIENTE: si el cliente paga → POSITIVO (ya no siempre NEGATIVO), siempre MEDIDO', () => {
   assert.equal(medirOutcome('COBRAR_PENDIENTE', senal({ recibosCobrados: 1, recibosTotal: 1 })).outcome, 'POSITIVO');
   const r = medirOutcome('COBRAR_PENDIENTE', senal({ recibosCobrados: 0, recibosTotal: 1 }));
   assert.equal(r.outcome, 'NEGATIVO');

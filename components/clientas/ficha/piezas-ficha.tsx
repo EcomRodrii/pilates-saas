@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import {
-  Ban, BellRing, CalendarX, Check, CheckCheck, CircleDollarSign, UserCheck, UserMinus, Mail, MessageCircle, StickyNote, UserPlus,
+  Ban, BellRing, CalendarX, Check, CheckCheck, CircleDashed, CircleDollarSign, UserCheck, UserMinus, Mail, MessageCircle, StickyNote, UserPlus,
   RotateCcw, Sparkles, type LucideIcon,
 } from 'lucide-react';
 import { cn, horaEstudio, hoyEnEstudio } from '@/lib/utils';
@@ -215,6 +215,7 @@ const ICONO_EVENTO: Record<EventoHistoria['tipo'], LucideIcon> = {
   CLASE: Check,
   CLASES: CheckCheck,
   FALTA: Ban,
+  SIN_COMPROBAR: CircleDashed,
   CANCELACION: CalendarX,
   CLASE_CANCELADA: CalendarX,
   COBRO: CircleDollarSign,

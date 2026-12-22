@@ -199,7 +199,7 @@ export default function CrearPerfilNetworkPage() {
     setError(''); setGuardando(true);
     const f = { ...form, ...cambios };
     const res = await guardarPerfilNetwork({
-      ...(perfil ? {} : { nombre: nombreCuenta.trim() || user?.user_metadata?.nombre || 'Instructora' }),
+      ...(perfil ? {} : { nombre: nombreCuenta.trim() || user?.user_metadata?.nombre || 'Instructor' }),
       ciudad: f.ciudad || null, zona: f.zona || null, radioKm: f.radioKm ? Number(f.radioKm) : null,
       especialidades: f.especialidades, aniosExperiencia: f.aniosExperiencia ? Number(f.aniosExperiencia) : null,
       tarifaRango: f.tarifaRango ?? null, disponibilidadEstado: f.disponibilidadEstado,

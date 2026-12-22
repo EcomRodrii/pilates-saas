@@ -1,5 +1,6 @@
 'use client';
 
+import { origenPublico } from '@/lib/legal-info';
 import { useMemo, useState } from 'react';
 import { btnSecondary } from '@/components/configuracion/estilos';
 import dynamic from 'next/dynamic';
@@ -29,7 +30,7 @@ export function AppEnElMovil({ studioId, nombre, slug, colorPrimario, faviconUrl
   logoUrl: string | null;
 }) {
   const [copiado, setCopiado] = useState<boolean | null>(null);
-  const enlace = typeof window !== 'undefined' ? `${window.location.origin}/portal/${encodeURIComponent(slug)}` : '';
+  const enlace = typeof window !== 'undefined' ? `${origenPublico(window.location.origin)}/portal/${encodeURIComponent(slug)}` : '';
 
   // La misma precedencia que el manifest (icono › logo › inicial): lo que se ve
   // aquí es lo que acabará en la pantalla de inicio de la alumna.

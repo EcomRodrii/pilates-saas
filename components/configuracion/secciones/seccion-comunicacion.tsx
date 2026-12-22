@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bot, MessageCircle, Mail, Star } from 'lucide-react';
+import { BellRing, Bot, MessageCircle, Mail, Star } from 'lucide-react';
+import { setAvisarAlumnas } from '@/lib/api-client';
 import { useStudio } from '@/lib/studio-context';
 import { resumenHerramienta } from '@/lib/configuracion/resumenes';
 import { FILAS_A_OTRA_PANTALLA, seccionPorId, tarjetaPorId } from '@/lib/configuracion/secciones';
@@ -24,7 +25,7 @@ import { FormResenasConPremio, useResenas } from '@/components/configuracion/res
 const CAJONES = ['integracion-resend', 'resenas-y-premio'] as const;
 
 export function SeccionComunicacion({ showToast }: { showToast: (m: string) => void }) {
-  const { studio, updateStudio, plantillasEmail, plantillasEmailCargadas, dataLoaded } = useStudio();
+  const { studio, updateStudio, reflejarStudioGuardado, plantillasEmail, plantillasEmailCargadas, dataLoaded } = useStudio();
   // Sin leerlos, la fila no dice cuántos textos son suyos: `null`, no «0».
   const [textosPropios, setTextosPropios] = useState<number | null>(null);
   const studioId = studio?.id;
@@ -39,12 +40,21 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
   const { cajon, abrir, cerrar } = useCajonAbierto(CAJONES);
   const emailsValoracion = dataLoaded ? (studio?.pedirValoracionPorEmail ?? true) : null;
 
+  const appValoracion = dataLoaded ? (studio?.appPideValoracion ?? true) : null;
+
+  async function cambiarAppValoracion(activos: boolean): Promise<string | null> {
+    const resultado = await updateStudio({ appPideValoracion: activos });
+    if (!resultado.ok) return resultado.error;
+    showToast(activos ? 'Valoraciones en la app activadas' : 'Valoraciones en la app desactivadas');
+    return null;
+  }
+
   async function cambiarEmailsValoracion(activos: boolean): Promise<string | null> {
     const resultado = await updateStudio({ pedirValoracionPorEmail: activos });
     if (!resultado.ok) return resultado.error;
     showToast(activos
       ? 'Emails de valoración activados'
-      : 'Emails de valoración desactivados; los avisos dentro de la app siguen activos');
+      : 'Emails de valoración desactivados');
     return null;
   }
 
@@ -53,6 +63,14 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
     showToast(texto);
   }
 
+  // Por su único escritor (`/api/sustituciones`, el mismo que usa Sustituciones).
+  async function cambiarAvisar(v: boolean): Promise<string | null> {
+    const r = await setAvisarAlumnas(v);
+    if ('error' in r) return r.error;
+    reflejarStudioGuardado({ avisarAlumnas: v });
+    showToast(v ? 'Tus clientes recibirán el aviso' : 'Aviso a los clientes desactivado');
+    return null;
+  }
   const filaCorreos = {
     id: 'correos-automaticos' as const,
     valor: resumenHerramienta('correos-automaticos', { correos: plantillasEmailCargadas ? plantillasEmail : null }),
@@ -79,10 +97,17 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
 
       <GrupoFilas titulo="Reseñas">
         <FilaInterruptor id="pedir-valoraciones-email" icono={Mail} on={emailsValoracion} onCambiar={cambiarEmailsValoracion} />
+        <FilaInterruptor id="pedir-valoraciones-app" icono={Star} on={appValoracion} onCambiar={cambiarAppValoracion} />
         <FilaAjuste id="resenas-y-premio" icono={Star} valor={resenas.valor} onAbrir={abrir} />
       </GrupoFilas>
 
       <GrupoFilas titulo="Sus avisos">
+        <FilaInterruptor
+          id="ajuste-avisar-alumnas"
+          icono={BellRing}
+          on={dataLoaded ? (studio?.avisarAlumnas ?? null) : null}
+          onCambiar={cambiarAvisar}
+        />
         <FilaHerramienta
           id="avisos-del-movil"
           valor={resumenHerramienta('avisos-del-movil', {

@@ -6,7 +6,7 @@ import { bloqueoDelPlan, PLAN_SIN_COMPROBAR, SIN_PLAN_DECISIONES } from './plan-
 
 // El plan del estudio es una puerta de servidor, no de pantalla: aprobar,
 // rechazar, posponer y preguntar por el estado no lo comprobaban, así que un
-// estudio sin el Centro de Control en su plan (o con la prueba vencida) que
+// estudio sin Rendimiento en su plan (o con la prueba vencida) que
 // conservara una recomendación PENDIENTE podía seguir aprobando cobros con su
 // sesión. Ahora todas las rutas de /api/decisiones lo comprueban, justo después
 // del rol y antes de leer o escribir nada.
@@ -15,7 +15,7 @@ const RAIZ = join(import.meta.dirname, '..', '..');
 const leer = (r: string) => readFileSync(join(RAIZ, r), 'utf8');
 const sinComentarios = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
-test('bloqueoDelPlan: adelante solo con un plan que incluya el Centro de Control y la suscripción en vigor', () => {
+test('bloqueoDelPlan: adelante solo con un plan que incluya Rendimiento y la suscripción en vigor', () => {
   assert.equal(bloqueoDelPlan({ plan: 'ESTUDIO', subscription_status: 'active' }, false), null);
   assert.equal(bloqueoDelPlan({ plan: 'CADENA', subscription_status: 'trialing' }, false), null);
   assert.equal(bloqueoDelPlan({ plan: 'ESTUDIO', subscription_status: 'past_due' }, false), null, 'el periodo de gracia de Stripe');
@@ -53,7 +53,7 @@ function rutasDecisiones(dir = join(RAIZ, 'app/api/decisiones')): string[] {
 
 const PUERTA = /if \(sesion\.rol !== 'PROPIETARIO'\) return NextResponse\.json\(\{ error: 'No autorizado' \}, \{ status: 403 \}\);\s*const sinPlan = await bloqueoPorPlan\(sesion\.studioId\);\s*if \(sinPlan\) return sinPlan;/;
 
-test('aprobar, rechazar, posponer, «Ya la he contactado», el estado y el Centro de Control: el plan, justo después del rol', () => {
+test('aprobar, rechazar, posponer, «Ya la he contactado», el estado y Rendimiento: el plan, justo después del rol', () => {
   for (const ruta of [
     'app/api/decisiones/route.ts',
     'app/api/decisiones/[id]/aprobar/route.ts',
@@ -84,7 +84,7 @@ test('ninguna ruta de /api/decisiones se queda sin comprobar el plan', () => {
     const aMano = /tieneFeature\(.*'decisiones'\)/.test(src);
     // El sondeo de «Analizar ahora» lee el plan en su única consulta y aplica la mitad pura.
     const enSuConsulta = /bloqueoDelPlan\(data, !!error\)/.test(src);
-    assert.ok(conAyudante || aMano || enSuConsulta, `${ruta}: no comprueba que el plan incluya el Centro de Control`);
+    assert.ok(conAyudante || aMano || enSuConsulta, `${ruta}: no comprueba que el plan incluya Rendimiento`);
   }
 });
 

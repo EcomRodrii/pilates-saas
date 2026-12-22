@@ -64,10 +64,10 @@ export default function ClasesRecurrentesPage() {
       <Seccion id="problema" titulo="El horario que se acabó sin que nadie se diera cuenta">
         <Entradilla>
           Programas el trimestre en septiembre y te olvidas, porque funciona. El problema llega el día en que la última
-          clase de la serie ya pasó: el calendario aparece vacío, tus alumnas no pueden reservar y nadie avisó.
+          clase de la serie ya pasó: el calendario aparece vacío, tus clientes no pueden reservar y nadie avisó.
         </Entradilla>
         <p>
-          Y si algunas de esas alumnas tenían plaza fija, el silencio es doble: no hay clase en su hueco, así que tampoco
+          Y si algunas de esos clientes tenían plaza fija, el silencio es doble: no hay clase en su hueco, así que tampoco
           hay nada que reservarles. La plaza sigue ahí, pero no se materializa en nada.
         </p>
         <p>
@@ -85,7 +85,7 @@ export default function ClasesRecurrentesPage() {
           items={[
             {
               titulo: 'Editar desde una fecha',
-              body: 'Cambias la instructora o la sala a partir del 1 de octubre y se aplica a todas las siguientes, no a las que ya pasaron.',
+              body: 'Cambias el instructor o la sala a partir del 1 de octubre y se aplica a todas las siguientes, no a las que ya pasaron.',
             },
             {
               titulo: 'Cancelar desde una fecha',
@@ -93,7 +93,7 @@ export default function ClasesRecurrentesPage() {
             },
             {
               titulo: 'Duplicar una serie',
-              body: 'El mismo horario para otra sala u otra instructora, sin volver a crearlo desde cero.',
+              body: 'El mismo horario para otra sala u otro instructor, sin volver a crearlo desde cero.',
             },
             {
               titulo: 'Renovar alargando la misma',
@@ -121,8 +121,8 @@ export default function ClasesRecurrentesPage() {
 
       <Seccion id="renovar" titulo="Renovar: a mano o sola">
         <p>
-          Renovar alarga la serie las semanas que le digas, copiando la última clase que siguiera en pie — misma
-          instructora, misma sala, mismo aforo, mismas reglas.
+          Renovar alarga la serie las semanas que le digas, copiando la última clase que siguiera en pie — mismo
+          instructor, misma sala, mismo aforo, mismas reglas.
         </p>
         <PanelClaro titulo="Antes de crear nada, te dice qué va a pasar">
           <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 8 }}>
@@ -141,7 +141,7 @@ export default function ClasesRecurrentesPage() {
       <Seccion id="casos" titulo="Tres momentos del curso">
         <div style={{ margin: '24px 0 0' }}>
           <CasoDeUso hora="Septiembre" titulo="Montas el trimestre">
-            Creas el horario con clases recurrentes. Quedan publicadas y tus alumnas ya pueden reservar todas las semanas.
+            Creas el horario con clases recurrentes. Quedan publicadas y tus clientes ya pueden reservar todas las semanas.
           </CasoDeUso>
           <CasoDeUso hora="Diciembre" titulo="Cierras por Navidad">
             Pones el cierre del centro. Al renovar, esas fechas se saltan solas y Tentare te dice cuáles ha omitido.
@@ -160,7 +160,7 @@ export default function ClasesRecurrentesPage() {
         </Limite>
         <Limite titulo="Un choque de sala se omite, no se fuerza">
           Si otra clase ya ocupa esa sala a esa hora, ese día no se crea y queda anotado. Es preferible a publicar dos
-          clases en la misma sala y descubrirlo cuando llegan las alumnas.
+          clases en la misma sala y descubrirlo cuando llegan los clientes.
         </Limite>
       </Seccion>
 

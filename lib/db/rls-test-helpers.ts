@@ -32,7 +32,7 @@ export function clienteAdminLocal(): SupabaseClient {
 }
 
 /** Cliente anónimo local, uno nuevo por sesión: cada `signInWithPassword` muta su estado interno. */
-function clienteAnonLocal(): SupabaseClient {
+export function clienteAnonLocal(): SupabaseClient {
   return createClient(env('SUPABASE_LOCAL_URL'), env('SUPABASE_LOCAL_ANON_KEY'), {
     auth: { persistSession: false },
   });
@@ -48,6 +48,41 @@ function clienteAnonLocal(): SupabaseClient {
  */
 export function sqlLocal() {
   return postgres(env('SUPABASE_LOCAL_DB_URL'), { max: 1 });
+}
+
+/**
+ * `registrar_situacion_diaria` recorre TODOS los estudios de la base, y los ficheros de
+ * `supabase/tests/` corren en paralelo: la llamada de un test siembra la marca del panel de los
+ * estudios a medio preparar de otro. Quien la llame pide este turno ANTES de crear sus estudios y
+ * lo suelta después de limpiarlos. Es un cerrojo consultivo de Postgres en su propia conexión:
+ * cerrarla lo libera, también si el proceso muere.
+ */
+export async function turnoInformeDiario(): Promise<() => Promise<void>> {
+  const sql = sqlLocal();
+  await sql`select pg_advisory_lock(hashtext('tests:registrar_situacion_diaria'))`;
+  return () => sql.end();
+}
+
+/**
+ * DDL (crear/quitar un trigger de prueba) sobre una tabla que usan a la vez otros ficheros: pide un
+ * bloqueo exclusivo y, esperándolo con otros bloqueos ya en la mano, forma ciclos (40P01). Aquí no
+ * espera más de 250 ms (mucho antes que `deadlock_timeout`, 1 s): si no lo consigue lo suelta todo,
+ * y reintenta; el que cede siempre es esta sentencia, nunca el test de otro fichero.
+ */
+export async function ddlSinBloquear(sql: ReturnType<typeof sqlLocal>, sentencia: string): Promise<void> {
+  for (let intento = 0; ; intento++) {
+    try {
+      await sql.begin(async t => {
+        await t.unsafe(`set local lock_timeout = '250ms'`);
+        await t.unsafe(sentencia);
+      });
+      return;
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if ((code !== '55P03' && code !== '40P01') || intento >= 60) throw e;
+      await new Promise(r => setTimeout(r, 50 + Math.random() * 150));
+    }
+  }
 }
 
 let contador = 0;
@@ -80,7 +115,7 @@ export async function crearStudioConPropietaria(admin: SupabaseClient): Promise<
     email, password, email_confirm: true,
   });
   if (errUser || !userData.user) {
-    throw new Error(`No se pudo crear la propietaria de fixture: ${errUser?.message ?? 'sin usuario'}`);
+    throw new Error(`No se pudo crear el propietario de fixture: ${errUser?.message ?? 'sin usuario'}`);
   }
 
   const studioId = idUnico('studio');
@@ -91,7 +126,7 @@ export async function crearStudioConPropietaria(admin: SupabaseClient): Promise<
 
   const comoPropietaria = clienteAnonLocal();
   const { error: errLogin } = await comoPropietaria.auth.signInWithPassword({ email, password });
-  if (errLogin) throw new Error(`No se pudo autenticar la propietaria de fixture: ${errLogin.message}`);
+  if (errLogin) throw new Error(`No se pudo autenticar el propietario de fixture: ${errLogin.message}`);
 
   return { studioId, authUserId: userData.user.id, comoPropietaria };
 }
@@ -102,7 +137,7 @@ export async function crearSocia(admin: SupabaseClient, studioId: string): Promi
   const { error } = await admin.from('socios').insert({
     id: socioId, studio_id: studioId, nombre: 'RLS', apellidos: 'Test', email: `${socioId}@rls-test.invalid`,
   });
-  if (error) throw new Error(`No se pudo crear la socia de fixture: ${error.message}`);
+  if (error) throw new Error(`No se pudo crear el cliente de fixture: ${error.message}`);
   return socioId;
 }
 
@@ -128,7 +163,7 @@ export async function crearInstructora(
     email, password, email_confirm: true,
   });
   if (errUser || !userData.user) {
-    throw new Error(`No se pudo crear la instructora de fixture: ${errUser?.message ?? 'sin usuario'}`);
+    throw new Error(`No se pudo crear el instructor de fixture: ${errUser?.message ?? 'sin usuario'}`);
   }
 
   // `instructores` es la ficha de EQUIPO, no solo de instructoras — RECEPCION
@@ -138,11 +173,11 @@ export async function crearInstructora(
     id: instructorId, studio_id: studioId, nombre: 'RLS Equipo', rol,
     auth_user_id: userData.user.id, activo: true,
   });
-  if (errInstructor) throw new Error(`No se pudo crear la ficha de instructora de fixture: ${errInstructor.message}`);
+  if (errInstructor) throw new Error(`No se pudo crear la ficha de instructor de fixture: ${errInstructor.message}`);
 
   const comoInstructora = clienteAnonLocal();
   const { error: errLogin } = await comoInstructora.auth.signInWithPassword({ email, password });
-  if (errLogin) throw new Error(`No se pudo autenticar la instructora de fixture: ${errLogin.message}`);
+  if (errLogin) throw new Error(`No se pudo autenticar el instructor de fixture: ${errLogin.message}`);
 
   return { instructorId, authUserId: userData.user.id, comoInstructora };
 }

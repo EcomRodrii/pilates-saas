@@ -140,7 +140,7 @@ export function FestivosPorDecidir({ onToast }: { onToast: (m: string) => void }
         {lista.propios ? 'Y los que has añadido en Festivos.' : 'No incluye las fiestas locales de tu municipio.'}
         {corrigeDireccion
           ? <> Si la dirección no es la de tu sala, <Link href="/configuracion?tab=estudio#datos-y-contacto" className="underline underline-offset-2">corrígela</Link>.</>
-          : ' Si la dirección no es la de tu sala, puede corregirla la propietaria en Configuración.'}
+          : ' Si la dirección no es la de tu sala, puede corregirla el propietario en Configuración.'}
       </p>
 
       <ConfirmDialog

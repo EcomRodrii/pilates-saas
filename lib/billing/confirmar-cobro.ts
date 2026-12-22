@@ -141,6 +141,11 @@ export type ResultadoConfirmarCobro =
       selladoOk: boolean;
       /** `true` solo si en ESTA llamada se intentó entregar el ciclo (bono/mensual) y no se pudo. */
       renovacionFallida?: boolean;
+      /**
+       * `true` si la entrega no pudo decidirse y la completará el conciliador. NO es «renuévalo a
+       * mano»: hacerlo a mano, fuera del candado por recibo, entregaría dos veces.
+       */
+      renovacionPendiente?: boolean;
     }
   | {
       ok: false;
@@ -240,6 +245,8 @@ export interface ResultadoEfectosCobro {
   numeroFactura?: string;
   /** La renovación se intentó y no se pudo: el dinero entró y el plan no se entregó. */
   renovacionFallida?: boolean;
+  /** La entrega quedó pendiente y la completa el conciliador: no se renueva a mano. */
+  renovacionPendiente?: boolean;
 }
 
 /**
@@ -275,6 +282,7 @@ export async function aplicarEfectosCobro(
   let selladoOk = true;
   let numeroFactura: string | undefined;
   let renovacionFallida = false;
+  let renovacionPendiente = false;
 
   const marcarFacturaPendiente = async (detalle: unknown, opciones: { faltaNif?: boolean } = {}) => {
     selladoOk = false;
@@ -326,7 +334,10 @@ export async function aplicarEfectosCobro(
       switch (paso) {
         case 'renovacion': {
           const r = await d.renovar(admin, base);
-          if ((r as { fallo?: boolean } | null | undefined)?.fallo) renovacionFallida = true;
+          const rr = r as { fallo?: boolean; pendiente?: boolean } | null | undefined;
+          // Pendiente no es fallo: el aviso de fallo pide renovar a mano, y eso duplicaría.
+          if (rr?.pendiente) renovacionPendiente = true;
+          else if (rr?.fallo) renovacionFallida = true;
           break;
         }
         case 'factura': {
@@ -370,7 +381,10 @@ export async function aplicarEfectosCobro(
     }
   }
 
-  return { pasos, selladoOk, ...(numeroFactura ? { numeroFactura } : {}), ...(renovacionFallida ? { renovacionFallida } : {}) };
+  return {
+    pasos, selladoOk, ...(numeroFactura ? { numeroFactura } : {}),
+    ...(renovacionFallida ? { renovacionFallida } : {}), ...(renovacionPendiente ? { renovacionPendiente } : {}),
+  };
 }
 
 /**
@@ -540,6 +554,7 @@ export async function confirmarCobro(
     ok: true, transicion: 'aplicada', selladoOk: efectos.selladoOk,
     ...(efectos.numeroFactura ? { numeroFactura: efectos.numeroFactura } : {}),
     ...(efectos.renovacionFallida ? { renovacionFallida: true } : {}),
+    ...(efectos.renovacionPendiente ? { renovacionPendiente: true } : {}),
   };
 }
 
@@ -880,7 +895,7 @@ export async function consumirCodigoDescuentoSiAplica(
     // más abajo. Se distingue por el nombre del índice en el mensaje de
     // Postgres, igual que ya se hace con roturas conocidas en otros sitios.
     if (/codigos_descuento_consumos_codigo_socio_unq/i.test(errMarcarConsumo.message ?? '')) {
-      Sentry.captureMessage(`[${fuente}] descuento aplicado dos veces a la misma socia`, {
+      Sentry.captureMessage(`[${fuente}] descuento aplicado dos veces al mismo cliente`, {
         level: 'warning', tags: { area: 'cobros' },
         extra: { codigoDescuentoId, studioId, reciboId, socioId },
       });

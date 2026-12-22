@@ -4,7 +4,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 // Tentare Brain · Fase 5 — el Action Center.
 //
 // El problema no era de inteligencia, era de sitio: todo el Decision OS vivía
-// en /centro-de-control y /dashboard —la pantalla que se abre al entrar— no lo
+// en Rendimiento y /dashboard —la pantalla que se abre al entrar— no lo
 // mencionaba en ningún lado. Dos "inicios" compitiendo, y ganaba el que no
 // sabe nada.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ function assertSinErrores(errores: string[]) {
 }
 
 test.describe('El dashboard trae lo que necesita atención, sin ir a buscarlo', () => {
-  test('con cosas pendientes, la propietaria las ve arriba y con su importe', async ({ page }) => {
+  test('con cosas pendientes, el propietario las ve arriba y con su importe', async ({ page }) => {
     await montarDashboard(page, {
       prioridades: [
         rec({ id: 'r-1', titulo: 'Laura lleva 21 días sin venir', impacto: { valor: 89, unidad: 'EUR_MES', formula: 'cuota' } }),
@@ -104,7 +104,7 @@ test.describe('El dashboard trae lo que necesita atención, sin ir a buscarlo', 
 
   test('dice cuántas resuelve Tentare sola — lo que nivelAutonomia sabía y nadie enseñaba', async ({ page }) => {
     // Con el `efecto` que manda GET /api/decisiones (lib/decision/efecto-aprobar.ts):
-    // «la hago yo» es exactamente donde el botón del Centro de Control no dice «Hecho».
+    // «la hago yo» es exactamente donde el botón de Rendimiento no dice «Hecho».
     await montarDashboard(page, {
       prioridades: [
         rec({
@@ -149,7 +149,7 @@ test.describe('El dashboard trae lo que necesita atención, sin ir a buscarlo', 
     assertSinErrores(errores);
   });
 
-  test('recepción no lo ve: /centro-de-control es solo de la propietaria', async ({ page }) => {
+  test('recepción no lo ve: Rendimiento no es para ella', async ({ page }) => {
     await montarDashboard(page, {
       rol: 'RECEPCION',
       prioridades: [rec({ id: 'r-1', titulo: 'Laura lleva 21 días sin venir' })],

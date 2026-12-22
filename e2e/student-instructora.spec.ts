@@ -6,7 +6,7 @@ import { SESION_ID, SLUG, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from
 
 const base = `/portal/${SLUG}`;
 
-test.describe('Student PWA · instructora', () => {
+test.describe('Student PWA · instructor', () => {
   test('la píldora abre su ficha: bio, próximas clases, y un tap lleva a la clase', async ({ page }) => {
     await sembrarSociaLista(page);
     const f = fixtureSociaLista();
@@ -37,7 +37,7 @@ test.describe('Student PWA · instructora', () => {
     await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(f) }));
     await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
     await page.goto(`${base}/reservar/${SESION_ID}`);
-    await expect(page.getByTestId('nota-instructora').first()).toHaveText('4,8/5 (1)', { timeout: 30_000 });
+    await expect(page.getByTestId('nota-instructora').first()).toHaveText('★ 4,8/5 (1)', { timeout: 30_000 });
   });
 
   test('sin bio ni valoraciones, la ficha no inventa nada', async ({ page }) => {
@@ -51,7 +51,7 @@ test.describe('Student PWA · instructora', () => {
     const hoja = page.getByTestId('instructora-sheet');
     await expect(hoja).toBeVisible();
     await expect(hoja.locator('[data-icono="estrella"]')).toHaveCount(0);
-    await expect(hoja.getByText('Instructora del estudio')).toBeVisible();
+    await expect(hoja.getByText('Instructor del estudio')).toBeVisible();
     void STUDIO_ID;
   });
 });

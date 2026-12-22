@@ -19,6 +19,8 @@ import { maquetaPlanes, precioEnEuros, resumenPlan, type TipoTarjetaPlan } from 
 import { ahorroPorcentaje } from '@/lib/reservar/ahorro-plan';
 
 interface Props {
+  /** Nombre de cada tipo de clase, por id: para decir qué incluye una cuota repartida por actividad. */
+  nombresTipo?: Record<string, string>;
   planes: PlanTarifa[];
   destacadoId: string | null;
   precioClaseSuelta: number | null;
@@ -49,7 +51,7 @@ function Icono({ tipo, tam = 40 }: { tipo: TipoTarjetaPlan; tam?: number }) {
   const Ic = ICONO[tipo];
   return (
     <span aria-hidden="true" style={{
-      width: tam, height: tam, flex: '0 0 auto', borderRadius: 12, display: 'grid', placeItems: 'center',
+      width: tam, height: tam, flex: '0 0 auto', borderRadius: 'var(--reservar-radio-boton, 12px)', display: 'grid', placeItems: 'center',
       background: `color-mix(in srgb, ${marca} 11%, var(--portal-surface))`, color: marca,
     }}>
       <Ic size={Math.round(tam * 0.47)} strokeWidth={1.8} />
@@ -66,26 +68,26 @@ const pastilla: CSSProperties = {
   letterSpacing: '.08em', padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap',
 };
 
-export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, fotoCabecera }: Props) {
+export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, fotoCabecera, nombresTipo }: Props) {
   const estrecho = useSyncExternalStore(suscribirEstrecho, esEstrecho, () => false);
   const maqueta = estrecho ? 'lista' : maquetaPlanes([...new Set(planes.map(p => p.tipo))]);
 
   if (maqueta === 'lista') {
     return (
-      <div style={{ maxWidth: 640, marginInline: 'auto', marginTop: 18, borderRadius: 22, overflow: 'hidden', background: 'var(--portal-surface)', border: '1px solid var(--portal-line)' }}>
+      <div className="kit-tarjeta" style={{ maxWidth: 'var(--reservar-ancho, 640px)', marginInline: 'auto', marginTop: 18, borderRadius: 'var(--reservar-radio-tarjeta, 22px)', overflow: 'hidden', background: 'var(--portal-surface)', border: '1px solid var(--portal-line)' }}>
         {fotoCabecera && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={fotoCabecera} alt="" loading="lazy" decoding="async" style={{ display: 'block', width: '100%', height: 150, objectFit: 'cover' }} />
         )}
         <ul style={{ listStyle: 'none', margin: 0, padding: 6 }}>
           {planes.map(p => {
-            const r = resumenPlan(p);
+            const r = resumenPlan(p, nombresTipo);
             const destacado = p.id === destacadoId;
             const ahorro = ahorroPorcentaje(p, precioClaseSuelta);
-            const detalle = [r.porClase, r.vigencia].filter(Boolean).join(' · ');
+            const detalle = [r.incluye, r.porClase, r.vigencia].filter(Boolean).join(' · ');
             return (
               <li key={p.id} style={{
-                display: 'flex', alignItems: 'center', gap: 14, padding: '14px 12px', borderRadius: 16,
+                display: 'flex', alignItems: 'center', gap: 14, padding: '14px 12px', borderRadius: 'var(--reservar-radio-tarjeta, 16px)',
                 background: destacado ? `color-mix(in srgb, ${marca} 7%, var(--portal-surface))` : 'transparent',
               }}>
                 <Icono tipo={r.tipo} />
@@ -103,7 +105,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                   </div>
                   <button type="button" onClick={() => onContratar(p)} disabled={cargandoId === p.id}
                     style={{
-                      height: 36, padding: '0 16px', borderRadius: 999, border: 0, background: marca, color: sobreMarca,
+                      height: 36, padding: '0 16px', borderRadius: 'var(--reservar-radio-boton, 999px)', border: 0, background: marca, color: sobreMarca,
                       fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6,
                       opacity: cargandoId === p.id ? 0.7 : 1,
                     }}>
@@ -123,13 +125,13 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
     // recordar el precio anterior al bajar.
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 14, marginTop: 22, alignItems: 'stretch' }}>
       {planes.map(p => {
-        const r = resumenPlan(p);
+        const r = resumenPlan(p, nombresTipo);
         const destacado = p.id === destacadoId;
         const ahorro = ahorroPorcentaje(p, precioClaseSuelta);
         return (
-          <div key={p.id} style={{
+          <div className="kit-tarjeta" key={p.id} style={{
             position: 'relative', display: 'flex', flexDirection: 'column', gap: 14,
-            padding: '22px 20px 20px', borderRadius: 20, background: 'var(--portal-surface)',
+            padding: '22px 20px 20px', borderRadius: 'var(--reservar-radio-tarjeta, 20px)', background: 'var(--portal-surface)',
             border: destacado ? `2px solid ${marca}` : '1px solid var(--portal-line)',
           }}>
             {destacado && (
@@ -141,6 +143,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
               <div style={{ fontSize: 30, fontWeight: 700, color: 'var(--portal-ink)', letterSpacing: '-0.02em', marginTop: 8, whiteSpace: 'nowrap' }}>
                 {precioEnEuros(p.precio)}<span style={{ fontSize: 13, fontWeight: 500, color: 'var(--portal-muted)' }}>{r.sufijoPrecio}</span>
               </div>
+              {r.incluye && <div style={{ fontSize: 13, color: 'var(--portal-ink)', marginTop: 6, lineHeight: 1.35 }}>{r.incluye}</div>}
               {r.porClase && <div style={{ fontSize: 13, color: 'var(--portal-muted)', marginTop: 4 }}>{r.porClase}</div>}
               <div style={{ fontSize: 13, color: 'var(--portal-muted)', marginTop: 2 }}>{r.vigencia}</div>
               {ahorro !== null && (
@@ -151,7 +154,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
             </div>
             <button type="button" onClick={() => onContratar(p)} disabled={cargandoId === p.id}
               style={{
-                height: 46, borderRadius: 999, border: 0, background: marca, color: sobreMarca, fontSize: 14, fontWeight: 600,
+                height: 46, borderRadius: 'var(--reservar-radio-boton, 999px)', border: 0, background: marca, color: sobreMarca, fontSize: 14, fontWeight: 600,
                 cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                 opacity: cargandoId === p.id ? 0.7 : 1,
               }}>

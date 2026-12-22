@@ -9,9 +9,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { authHeader } from '@/lib/api-client';
-import { enPausaElDia, resumenPausa, type PausaMembresia } from '@/lib/pausas/reglas';
-import { formatEuro, hoyEnEstudio } from '@/lib/utils';
+import { authHeader, simularPausa } from '@/lib/api-client';
+import type { Simulacion } from '@/lib/membresias/simulacion';
+import { resumenPausa, type PausaMembresia } from '@/lib/pausas/reglas';
+import { fechaLargaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import type { MostrarToast } from '@/components/ui/toast';
 
 interface Datos { pausas: PausaMembresia[]; cuotaPorDefecto: number | null; conMetodo: boolean }
@@ -40,7 +41,7 @@ export function usePausas(socioId: string, activo: boolean) {
   return { datos, abierta, anteriores, fallo, recargar };
 }
 
-type Pausas = ReturnType<typeof usePausas>;
+export type Pausas = ReturnType<typeof usePausas>;
 
 const corta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -144,12 +145,10 @@ export function EstadoPausa({ socioId, pausas, puedeEditar, onEditar, onCambio, 
 }
 
 /** Poner una pausa nueva o cambiar la abierta. Se monta solo al abrirse: cada apertura empieza limpia. */
-export function DialogoPausa({ socioId, nombre, pausas, reservasFuturas, maxDias, onCerrar, onCambio, onAviso }: {
+export function DialogoPausa({ socioId, nombre, pausas, maxDias, onCerrar, onCambio, onAviso }: {
   socioId: string;
   nombre: string;
   pausas: Pausas;
-  /** Días (yyyy-mm-dd, del estudio) de sus reservas que aún no han pasado: para avisar de lo que se cancela. */
-  reservasFuturas: string[];
   /** Tope del estudio a los días que una congelación alarga el plan. */
   maxDias: number | null;
   onCerrar: () => void;
@@ -169,7 +168,25 @@ export function DialogoPausa({ socioId, nombre, pausas, reservasFuturas, maxDias
   const [error, setError] = useState<string | null>(null);
 
   const cuota = conCuota ? Number(importe.trim().replace(',', '.')) : null;
-  const aCancelar = reservasFuturas.filter(d => enPausaElDia({ desde, vuelveEl: vuelveEl || null }, d)).length;
+
+  // Qué reservas cancela la pausa con ESTAS fechas, simulado por el servidor con la misma lectura que la ejecuta
+  // (contrato §4). Se manda de vuelta al guardar: si ya no son esas, no se pausa y se enseña lo nuevo.
+  const [simulacion, setSimulacion] = useState<{ clave: string; sim: Simulacion | null; error: string | null } | null>(null);
+  const [resimular, setResimular] = useState(0);
+  const clave = `${desde}|${vuelveEl}|${conCuota}`;
+  useEffect(() => {
+    if (!desde) return;
+    let vigente = true;
+    // Unas décimas de espera: elegir una fecha a golpe de flecha no lanza una simulación por día.
+    const t = setTimeout(() => {
+      // Para simular solo cuenta SI hay cuota (no cuánta): se manda un importe válido cualquiera.
+      void simularPausa(socioId, { desde, vuelveEl: vuelveEl || null, cuotaMensual: conCuota ? 1 : null, cobroAutomatico: false }, !!abierta)
+        .then(r => { if (vigente) setSimulacion({ clave, sim: r.ok ? r.simulacion : null, error: r.ok ? null : r.error }); });
+    }, 250);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [socioId, desde, vuelveEl, conCuota, abierta, clave, resimular]);
+  const simAlDia = simulacion?.clave === clave ? simulacion : null;
+  const aCancelar = simAlDia?.sim?.reservas?.incompatibles ?? [];
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
@@ -181,10 +198,18 @@ export function DialogoPausa({ socioId, nombre, pausas, reservasFuturas, maxDias
       const res = await fetch(`/api/socios/${encodeURIComponent(socioId)}/pausa`, {
         method: abierta ? 'PATCH' : 'POST',
         headers: { 'content-type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ id, desde, vuelveEl: vuelveEl || null, cuotaMensual: cuota, cobroAutomatico: conCuota && automatico && !!datos?.conMetodo }),
+        body: JSON.stringify({
+          id, desde, vuelveEl: vuelveEl || null, cuotaMensual: cuota, cobroAutomatico: conCuota && automatico && !!datos?.conMetodo,
+          // Lo que se ha visto: si al guardar caen otras reservas dentro, el servidor no pausa (409).
+          ...(simAlDia?.sim ? simAlDia.sim.confirmar : {}),
+        }),
       });
-      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; reservas?: { canceladas?: number; sinCancelar?: number } };
-      if (!res.ok || !d.ok) { setError(d.error ?? 'No se ha podido guardar. No se ha cambiado nada.'); return; }
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; codigo?: string; reservas?: { canceladas?: number; sinCancelar?: number } };
+      if (!res.ok || !d.ok) {
+        setError(d.error ?? 'No se ha podido guardar. No se ha cambiado nada.');
+        if (d.codigo === 'SIMULACION_CAMBIADA') setResimular(n => n + 1);
+        return;
+      }
       await Promise.all([recargar(), onCambio()]);
       avisoDeReservas(d.reservas, abierta ? 'Pausa cambiada' : desde > hoy ? 'Pausa programada' : 'Membresía en pausa', onAviso);
       onCerrar();
@@ -256,10 +281,22 @@ export function DialogoPausa({ socioId, nombre, pausas, reservasFuturas, maxDias
             </div>
           )}
 
-          {aCancelar > 0 && (
-            <p className="rounded-xl bg-warning/10 px-3 py-2 text-[12.5px] font-medium text-warning">
-              {aCancelar === 1 ? 'Se cancela su reserva' : `Se cancelan sus ${aCancelar} reservas`} en esas fechas, sin penalización y devolviendo la sesión del bono.
+          {!simAlDia ? (
+            <p className="text-[12.5px] text-muted-foreground" data-testid="pausa-simulando">Comprobando sus reservas en esas fechas…</p>
+          ) : simAlDia.error ? (
+            <p className="text-[12.5px] text-muted-foreground" data-testid="pausa-sin-simulacion">
+              No se han podido comprobar sus reservas ({simAlDia.error}). Si guardas, se cancelan las que caigan en esas fechas.
             </p>
+          ) : aCancelar.length > 0 ? (
+            <div className="rounded-xl bg-warning/10 px-3 py-2 text-[12.5px] font-medium text-warning" data-testid="pausa-reservas-a-cancelar">
+              <p>{aCancelar.length === 1 ? 'Se cancela su reserva' : `Se cancelan sus ${aCancelar.length} reservas`} en esas fechas, sin penalización y devolviendo la sesión del bono:</p>
+              <ul className="mt-1 list-disc pl-4 font-normal">
+                {aCancelar.slice(0, 6).map(r => <li key={r.id}>{fechaLargaEstudio(r.inicio)}, {horaEstudio(r.inicio)}</li>)}
+                {aCancelar.length > 6 && <li>y {aCancelar.length - 6} más</li>}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-[12.5px] text-muted-foreground" data-testid="pausa-sin-reservas">No tiene reservas en esas fechas.</p>
           )}
           {error && <p role="alert" className="text-[12.5px] font-medium text-destructive">{error}</p>}
 

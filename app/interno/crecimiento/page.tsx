@@ -25,6 +25,8 @@ import type { ResumenReviewBoost } from '@/lib/interno/review-boost';
 import { Prospeccion } from './prospeccion';
 import { AltasSinTerminarSeccion } from './altas-sin-terminar';
 import { EstudiosAtascadosSeccion } from './estudios-atascados';
+import { RecuperacionSeccion } from './recuperacion';
+import { AdopcionSeccion } from './adopcion';
 import { ActivacionYAltas } from './activacion';
 
 const fecha = (iso: string | null) =>
@@ -269,7 +271,8 @@ export default function CrecimientoInterno() {
             <Tarjeta titulo="Mostrados" valor={String(reviewBoost.mostrados)} />
             <Tarjeta titulo="Feedbacks 1-3★" valor={String(reviewBoost.ratingsBajos)} />
             <Tarjeta titulo="Feedbacks 4-5★" valor={String(reviewBoost.ratingsAltos)} />
-            <Tarjeta titulo="Recompensas concedidas" valor={String(reviewBoost.recompensasConcedidas)} />
+            <Tarjeta titulo="Recompensas concedidas" valor={String(reviewBoost.recompensasConcedidas)}
+              pie="Histórico: ya no se conceden." />
             <Tarjeta titulo="Recompensas canjeadas" valor={String(reviewBoost.recompensasCanjeadas)}
               pie="Descuento aplicado en un Checkout real." />
           </div>
@@ -277,6 +280,8 @@ export default function CrecimientoInterno() {
       )}
 
       <EstudiosAtascadosSeccion />
+      <AdopcionSeccion />
+      <RecuperacionSeccion />
 
       <AltasSinTerminarSeccion />
 
@@ -454,7 +459,7 @@ export default function CrecimientoInterno() {
             esperan que les migremos los datos. */}
         <div className="grid gap-3 sm:grid-cols-3">
           <Reparto titulo="De qué software vienen" datos={vista.perfil.software} />
-          <Reparto titulo="Cuántas alumnas traen" datos={vista.perfil.tamano} />
+          <Reparto titulo="Cuántos clientes traen" datos={vista.perfil.tamano} />
           <Reparto titulo="Cuántos centros tienen" datos={vista.perfil.centros} />
         </div>
         {vista.perfil.quierenImportar > 0 && (
@@ -464,7 +469,7 @@ export default function CrecimientoInterno() {
               <strong>{vista.perfil.quierenImportar}</strong>
               {vista.perfil.quierenImportar === 1 ? ' estudio ha pedido' : ' estudios han pedido'} que
               le migremos sus datos. Es una lista de trabajo, no una estadística: cada uno es
-              alguien esperando a que alguien le importe sus alumnas.
+              alguien esperando a que alguien le importe sus clientes.
             </span>
           </p>
         )}

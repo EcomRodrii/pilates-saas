@@ -161,7 +161,7 @@ const PRODUCTOS = [
 // 21. El resto es uno o dos por pantalla.
 //
 // Contestarlos con `{}` no reventaba nada visible, y por eso duró: cada
-// pantalla pintaba su estado vacío. `centro-de-control` —el Centro de Control,
+// pantalla pintaba su estado vacío. `centro-de-control` —hoy, Rendimiento,
 // la pantalla insignia— renderizaba **360 caracteres**.
 
 const AVISOS_PANEL = [
@@ -271,12 +271,12 @@ const tarjetasEquipo = (): MiembroCompleto[] => EQUIPO.map((e) => ({
 }));
 
 /**
- * El Centro de Control con algo que decidir, que es su estado normal.
+ * Rendimiento con algo que decidir, que es su estado normal.
  *
  * ⚠️ Las formas están LEÍDAS de `app/api/decisiones/route.ts` y
  * `lib/decision/tipos.ts`, no inventadas. Inventarlas fue el primer intento y
  * el resultado es engañoso: los campos de primer nivel llegaban —el dashboard
- * pintaba «3 oportunidades»— pero el Centro de Control seguía renderizando
+ * pintaba «3 oportunidades»— pero Rendimiento seguía renderizando
  * 352 caracteres, porque `veredicto`, `seguimiento`, `porEspecialista` y
  * `actividad` tenían otra forma. Un payload a medias no falla: enseña media
  * pantalla y parece que la pantalla está a medias.
@@ -324,9 +324,10 @@ export const DECISIONES = {
     id: 'rd-1', studioId: STUDIO_ID, fecha: fecha(dia(0)),
     ingresosMes: 4820, sociasActivas: 3, altasMes: 1, bajasMes: 0,
     ocupacionMedia: 0.72, clasesSemana: 7, creadoEn: iso(dia(0), 6, 0),
-    // La columna es `NOT NULL DEFAULT '[]'`: el detalle del Centro de Control lo
+    // La columna es `NOT NULL DEFAULT '[]'`: el detalle de Rendimiento lo
     // lee sin comprobar, y sin él la pantalla entera caía en «Algo ha ido mal».
     mientrasDormias: [],
+    generadoEn: iso(dia(0), 6, 0),
   },
   // `tipo: 'MENSAJE'` + `recomendacion` = hay veredicto del día (el Umbral).
   veredicto: {
@@ -347,7 +348,7 @@ export const DECISIONES = {
       pendientes: recs.length,
       impactoTotal: recs.length ? { valor: recs.length * 40, unidad: 'EUR_MES', formula: '' } : null,
       // Los que emite el director (`EstadoEspecialista`): sin pendientes es
-      // EXCELENTE. Un valor inventado tumbaba el detalle del Centro de Control.
+      // EXCELENTE. Un valor inventado tumbaba el detalle de Rendimiento.
       estado: recs.length ? 'ATENCION' : 'EXCELENTE',
     };
   }),
@@ -356,6 +357,44 @@ export const DECISIONES = {
     { id: 'act-2', studioId: STUDIO_ID, tipo: 'COBRO', texto: 'Cobrado el bono de Carmen Del Río · 130 €', socioId: 'soc-3', enlace: null, creadoEn: iso(dia(0), 8, 15), actorNombre: 'Cloe' },
   ],
   nAutonomasHoy: 2,
+};
+
+/** GET /api/decisiones/autonomia: la config de serie (`DEFAULT_AUTONOMIA`), en pausa. */
+export const AUTOPILOT_EN_PAUSA = {
+  activa: false, tiposPermitidos: ['ENVIAR_EMAIL'], maxDiario: 5, descuentosAutomaticos: false, diasEntreMensajes: 7,
+  modos: { SEGUIMIENTOS: 'APROBACION', RIESGO: 'APROBACION', OFERTAS: 'APROBACION', INVITAR_CLASES: 'APROBACION' },
+};
+
+// Las lecturas de Rendimiento, con la forma de sus rutas (`lib/crecimiento/resumen-servidor.ts` y
+// `clientas-riesgo-servidor.ts`). Bea es la del «Medio»; María, la del «Alto».
+const serie = (n: number, valor: (i: number) => number) => Array.from({ length: n }, (_, i) => valor(i));
+const cifra = (total: number, anterior: number) => ({
+  total, anterior, variacion: anterior ? Math.round(((total - anterior) / anterior) * 100) : null,
+  serie: serie(30, i => (i === 20 ? total : 0)), serieAnterior: serie(30, i => (i === 10 ? anterior : 0)),
+});
+export const CLASE_POR_LLENAR = {
+  sesionId: 'ses-floja', recomendacionId: 'rec-floja', nombre: 'Mat', donde: 'Marta Ruiz · Sala 1',
+  inicio: iso(dia(2), 18, 0), reservadas: 2, aforo: 8, libres: 6, encajan: 5, invitadas: 0, reservaron: 0,
+};
+export const RENDIMIENTO = {
+  resumen: {
+    periodo: { dias: 30, actual: { desde: fecha(dia(-29)), hasta: fecha(dia(0)) }, anterior: { desde: fecha(dia(-59)), hasta: fecha(dia(-30)) } },
+    ingresosCampanas: cifra(412, 300), reservasCampanas: cifra(18, 12), clientasNuevas: cifra(9, 7), plazasLlenadas: cifra(4, 0),
+    reservasPorOrigen: [{ tipo: 'campana', nombre: 'Instagram · otoño', reservas: 11 }, { tipo: 'sin-etiqueta', nombre: 'Sin etiqueta', reservas: 7 }],
+  },
+  oportunidades: {
+    clasesPorLlenar: { total: 1, clases: [CLASE_POR_LLENAR] },
+    autopilotEsteMes: { desde: fecha(dia(-10)), mensajes: 6, clientasRecuperadas: 2, plazasLlenadas: 1 },
+  },
+  riesgo: {
+    hayRegistro: true, sinAnalizar: 0,
+    clientas: [
+      { socioId: 'soc-1', nombre: 'María García', estado: 'ACTIVA', noEscribir: null, ultimoContacto: null, propuestaId: null,
+        riesgo: { nivel: 'ALTO', porQue: ['Lleva 26 días sin venir'], diasSinVenir: 26, ritmo: { ahora: 0, antes: 8 }, vence: null } },
+      { socioId: 'soc-4', nombre: 'Bea Ortega', estado: 'ACTIVA', noEscribir: null, ultimoContacto: null, propuestaId: 'rec-2',
+        riesgo: { nivel: 'MEDIO', porQue: ['Viene menos de la mitad que antes'], diasSinVenir: 9, ritmo: { ahora: 3, antes: 8 }, vence: null } },
+    ],
+  },
 };
 
 const mapSesionCal = (s: typeof SESIONES[number]) => ({
@@ -384,7 +423,7 @@ export interface CoberturaPanel {
   sinSembrar: () => string[];
 }
 
-export async function montar(page: Page): Promise<CoberturaPanel> {
+export async function montar(page: Page, opciones: { avisoAppStore?: boolean } = {}): Promise<CoberturaPanel> {
   const sinSembrar: string[] = [];
 
   // ⚠️ Comodines PRIMERO: Playwright prioriza la ruta registrada más tarde.
@@ -424,10 +463,14 @@ export async function montar(page: Page): Promise<CoberturaPanel> {
   // no la leía nadie: `useAutonomiaConfig` se quedaba sin config y el Piloto
   // automático no se pintaba en ningún e2e.
   await page.route((u) => u.pathname === '/api/decisiones/autonomia', (r) => json(r, {
-    config: { activa: false, tiposPermitidos: ['ENVIAR_EMAIL'], maxDiario: 5 },
+    config: AUTOPILOT_EN_PAUSA,
     tiposDisponibles: ['ENVIAR_EMAIL', 'CONTACTO_MANUAL'],
     maxDiarioTope: 50,
   }));
+  await page.route((u) => u.pathname === '/api/rendimiento/resumen', (r) => json(r, RENDIMIENTO.resumen));
+  await page.route((u) => u.pathname === '/api/rendimiento/resumen/oportunidades', (r) => json(r, RENDIMIENTO.oportunidades));
+  await page.route((u) => u.pathname === '/api/rendimiento/llenar-clases', (r) => json(r, RENDIMIENTO.oportunidades.clasesPorLlenar));
+  await page.route((u) => u.pathname === '/api/rendimiento/clientas-riesgo', (r) => json(r, RENDIMIENTO.riesgo));
   await page.route((u) => u.pathname === '/api/calendario', (r) => json(r, {
     sesiones: SESIONES.map(mapSesionCal), reservas: RESERVAS.map(mapReservaCal), sustituciones: [],
     salas: SALAS.map((s) => ({ id: s.id, studioId: STUDIO_ID, nombre: s.nombre, capacidad: s.capacidad })),
@@ -471,6 +514,8 @@ export async function montar(page: Page): Promise<CoberturaPanel> {
 
   await page.route('**/api/layout**', (r) => json(r, { orden: [], ocultos: [], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
   await page.route('**/api/billing/estado**', (r) => json(r, { bloqueado: false }));
+  // Aviso «acuerdo de encargo pendiente» del inicio: sin versión publicada no hay nada pendiente.
+  await page.route((u) => u.pathname === '/api/estudio/dpa/estado', (r) => json(r, { pendiente: false }));
   await page.route('**/api/billing/status**', (r) => json(r, { activa: true, plan: 'ESTUDIO', features: {} }));
   // El tema de fábrica (DEFAULT_THEME): el de 8 de los 10 estudios reales al
   // pasar al Brand System. Con él el panel pinta la marca por defecto (Sand/Ink,
@@ -500,6 +545,10 @@ export async function montar(page: Page): Promise<CoberturaPanel> {
       user: { id, email: 'cloe@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
     }));
   }, [STORAGE_KEY, UID] as const);
+
+  // El aviso flotante «Descarga Tentare en la App Store» (lib/aviso-app-store.ts) tapa una esquina de la pantalla:
+  // se da por cerrado salvo en el spec que lo prueba.
+  if (!opciones.avisoAppStore) await page.addInitScript(() => localStorage.setItem('tentare.aviso-app-store.v1', '1'));
 
   return { sinSembrar: () => [...new Set(sinSembrar)] };
 }

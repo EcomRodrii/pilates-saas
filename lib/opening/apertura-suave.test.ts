@@ -73,7 +73,7 @@ test('servidor: comprar un plan de etapa te deja reservar la clase que pagas; un
   assert.equal(await cierreAperturaSuave(fakeAdmin(base).admin, 's1', null, ANTES, { planQueCompra: 'plan-normal' }), APERTURA);
 });
 
-test('servidor: apagada, sin fecha o con la clase ya de después de abrir, no mira a la socia', async () => {
+test('servidor: apagada, sin fecha o con la clase ya de después de abrir, no mira al cliente', async () => {
   for (const m of [{ ...base, activa: false }, { ...base, fechaApertura: null }]) {
     const { admin, leidas } = fakeAdmin(m);
     assert.equal(await cierreAperturaSuave(admin, 's1', 'soc-1', ANTES), null);

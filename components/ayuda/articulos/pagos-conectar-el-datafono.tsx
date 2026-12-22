@@ -6,8 +6,8 @@ export default function Contenido() {
       <AyudaAntesDeEmpezar>
         Con el datáfono de Stripe conectado, cobrar con tarjeta en la Caja es un solo gesto: eliges <strong>Datáfono</strong>,
         el importe aparece en su pantalla, el cliente pasa la tarjeta y la venta queda cobrada sola. Necesitas el cobro con
-        tarjeta conectado (<strong>Configuración &gt; Cobros y facturas</strong>) y un datáfono de Stripe:{' '}
-        <strong>Stripe Reader S700</strong> o <strong>BBPOS WisePOS E</strong>. Lo conectan la propietaria o recepción.
+        tarjeta conectado (<strong>Configuración &gt; Cobros y facturas</strong>) y un datáfono de Stripe Terminal. El que
+        hemos probado es el <strong>Stripe Reader S700</strong>. Lo conectan el propietario o recepción.
       </AyudaAntesDeEmpezar>
 
       <AyudaPaso numero={1} titulo="Si todavía no lo tienes">
@@ -70,7 +70,7 @@ export default function Contenido() {
         con las comisiones que ya tengas con ellos. Será así:
       </p>
       <p>
-        La primera vez, la propietaria conecta la cuenta de SumUp: se abre SumUp, entra con su usuario y acepta. Después,
+        La primera vez, el propietario conecta la cuenta de SumUp: se abre SumUp, entra con su usuario y acepta. Después,
         en el Solo, abre el <strong>Menú</strong>, entra en <strong>Conexiones › API</strong> y pulsa{' '}
         <strong>Conectar</strong>: sale un código de 8 o 9 letras y números. Escríbelo en Tentare y listo.
       </p>
@@ -91,7 +91,7 @@ export default function Contenido() {
       <p>
         En <strong>Configuración &gt; Cobros y facturas</strong>, fila Datáfono: ves si está encendido, le cambias el
         nombre, conectas otro en su lugar o lo desconectas. Con SumUp, también ves qué cuenta
-        está conectada y la propietaria puede desconectarla. Desconectarlo no toca los cobros ya hechos; hasta que conectes
+        está conectada y el propietario puede desconectarla. Desconectarlo no toca los cobros ya hechos; hasta que conectes
         otro, en la Caja no podrás cobrar con datáfono. Puedes seguir cobrando con «Tarjeta», el datáfono de tu banco, como
         siempre.
       </p>

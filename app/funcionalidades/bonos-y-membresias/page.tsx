@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 const FAQ = [
   {
-    q: '¿Puede una alumna tener un bono y una cuota a la vez?',
+    q: '¿Puede un cliente tener un bono y una cuota a la vez?',
     a: 'Sí, y es más común de lo que parece: la cuota mensual para el mat y un bono suelto para el reformer, por ejemplo. Cada plan cubre los tipos de clase que le digas, y al reservar se usa el que corresponda.',
   },
   {
@@ -26,11 +26,11 @@ const FAQ = [
   },
   {
     q: '¿Qué es exactamente una plaza fija?',
-    a: 'Un hueco reservado a nombre de una alumna en un día, hora y sala concretos — y en un reformer concreto si trabajas con mapa de puestos. Sus reservas se crean solas cada semana, sin que tenga que entrar a reservar.',
+    a: 'Un hueco reservado a nombre de un cliente en un día, hora y sala concretos — y en un reformer concreto si trabajas con mapa de puestos. Sus reservas se crean solas cada semana, sin que tenga que entrar a reservar.',
   },
   {
-    q: '¿Y si una alumna con plaza fija no puede venir un día?',
-    a: 'Cancela como cualquier reserva y se le genera una recuperación: un crédito para otra clase, con fecha de caducidad. Es distinto de devolverle una sesión al bono, porque así queda claro qué pagó ella y qué le concediste tú.',
+    q: '¿Y si un cliente con plaza fija no puede venir un día?',
+    a: 'Si cancela a tiempo una clase fija y su cuota tiene límite semanal, puede generarse una recuperación. Con el reparto al cerrar la semana activado, se concede al cerrarla si no utilizó ese hueco. Una cancelación normal con bono devuelve la sesión al bono; no crea una recuperación. El máximo mensual de la cuota sigue aplicándose al reservar con recuperación.',
   },
   {
     q: '¿Puedo congelar la cuota de alguien que se va un mes?',
@@ -47,8 +47,8 @@ export default function BonosPage() {
     <FeatureShell
       path={PATH}
       busqueda="Gestión de bonos y cuotas para estudios de Pilates"
-      h1={<>Cuatro formas de cobrar, en el mismo estudio.</>}
-      intro={<>Cuota mensual, bono de sesiones, clase suelta y plaza fija semanal. Con caducidades, límites por semana o mes y planes que solo valen para ciertas clases.</>}
+      h1={<>Bonos, cuotas y clases sueltas. Cada uno con sus reglas.</>}
+      intro={<>Tres tipos de plan que puedes combinar, con caducidades, límites por semana o mes y tipos de clase distintos. La plaza fija se asigna sobre una cuota: reserva el hueco semanal, no es un cuarto plan de cobro.</>}
       chips={['Planes por tipo de clase', 'Máximo mensual y semanal', 'Plaza fija y recuperaciones']}
       visual={<AjustesDelPlan />}
     >
@@ -61,7 +61,7 @@ export default function BonosPage() {
         <CuatroModelos />
         <p>
           Que convivan importa porque la alternativa —forzar a todo el mundo al mismo modelo— es la vía rápida a perder a
-          quien no encaja. La alumna que solo puede venir cada quince días no quiere una mensualidad, y si se la impones se
+          quien no encaja. El cliente que solo puede venir cada quince días no quiere una mensualidad, y si se la impones se
           va.
         </p>
       </Seccion>
@@ -75,9 +75,9 @@ export default function BonosPage() {
           columnas={2}
           items={[
             { titulo: 'Validez en días', body: 'Un bono de 10 que caduca a los 90 días desde la compra. O sin caducidad, si prefieres.' },
-            { titulo: 'Topes semanal y mensual', body: 'Limita cuántas clases reserva una alumna por semana y, en las cuotas mensuales, por mes natural. Puedes activar ambos límites.' },
+            { titulo: 'Topes semanal y mensual', body: 'Limita cuántas clases reserva un cliente por semana y, en las cuotas mensuales, por mes natural. Puedes activar ambos límites.' },
             { titulo: 'Tipos de clase que cubre', body: 'El «Bono 10 Reformer» que no sirve para mat. Si no acotas nada, cubre todo.' },
-            { titulo: 'Congelación', body: 'Pausar la suscripción empujando la fecha de fin, para que los días parados no se pierdan.' },
+            { titulo: 'Pausa de membresía', body: 'Sin cobrar o con una cuota de mantenimiento. La fecha de fin se alarga para que los días parados no se pierdan.' },
           ]}
         />
         <p>
@@ -92,20 +92,20 @@ export default function BonosPage() {
         </p>
       </Seccion>
 
-      <Seccion id="plaza-fija" titulo="La plaza fija: el modelo que casi nadie modela">
+      <Seccion id="plaza-fija" titulo="La plaza fija: su hueco semanal sobre una cuota">
         <p>
-          Es probablemente el formato más español y el peor cubierto por el software internacional. Una alumna no reserva
-          cada semana: <strong>tiene su sitio</strong>, y la conversación con el estudio va de qué pasa cuando falta, no de
-          si le queda plaza.
+          Un cliente con cuota puede tener <strong>su sitio cada semana</strong>, sin reservarlo cada vez. La clase fija
+          requiere una cuota activa que incluya esa clase. Con bono, cada reserva consume una sesión y se hace clase a clase.
         </p>
         <PlazaFijaYRecuperacion />
+        <p>Consulta <Link href="/ayuda/bonos/tipos-de-bono">los tres tipos de plan</Link>, <Link href="/ayuda/bonos/plazas-fijas">cómo asignar una clase fija</Link> y <Link href="/ayuda/bonos/recuperaciones">cuándo nace una recuperación</Link>.</p>
         <p>
           La plaza se ancla a un hueco —día de la semana, hora local y sala— y sus reservas se materializan solas con
           antelación. Si trabajas con mapa de puestos, puede ser incluso «su reformer», el número cuatro, el de la ventana.
         </p>
         <Limite titulo="Una recuperación no es dinero, y por eso caduca">
           Se concede como crédito con fecha de caducidad, no como sesión devuelta al bono. La diferencia es práctica: sin
-          caducidad se acumulan durante años y acabas con alumnas que tienen derecho a doce clases que nadie recuerda haber
+          caducidad se acumulan durante años y acabas con clientes que tienen derecho a doce clases que nadie recuerda haber
           concedido.
         </Limite>
       </Seccion>
@@ -113,7 +113,7 @@ export default function BonosPage() {
       <Seccion id="caducidades" titulo="Vacaciones, festivos y el cierre de agosto">
         <p>
           Cierras una semana y de repente tienes un problema administrativo: nadie debería perder días de bono por un cierre
-          tuyo, pero tampoco vas a entrar en cincuenta fichas de una en una. Seleccionas a las alumnas y amplías la
+          tuyo, pero tampoco vas a entrar en cincuenta fichas de una en una. Seleccionas a los clientes y amplías la
           caducidad de todas a la vez, los días que decidas.
         </p>
         <Rejilla
@@ -125,16 +125,17 @@ export default function BonosPage() {
           ]}
         />
         <p>
-          Para el caso de una sola alumna que se va de viaje hay algo mejor que ampliar: <strong>congelar su plan</strong>.
-          Mientras está congelado no corre el tiempo, y al reanudarlo su fecha se empuja exactamente los días que estuvo
-          parada.
+          Para el caso de una sola cliente que se va de viaje o se lesiona hay algo mejor que ampliar: <strong>pausar su
+          membresía</strong>. Eliges cuándo vuelve y si le cobras una cuota de mantenimiento; mientras dura no puede
+          reservar y su plan se congela, con el máximo de días que tú marques.{' '}
+          <Link href="/ayuda/bonos/pausar-la-membresia">Cómo funciona la pausa</Link>.
         </p>
       </Seccion>
 
       <Seccion id="cobro" titulo="Y todo esto, ¿cómo se cobra?">
         <p>
           Definir el plan es la mitad; la otra es que el dinero entre sin que persigas a nadie. Las cuotas se renuevan y se
-          cobran solas con la tarjeta guardada, los bonos se pueden comprar desde el portal de la alumna, y todo lo que se
+          cobran solas con la tarjeta guardada, los bonos se pueden comprar desde el portal del cliente, y todo lo que se
           cobra —salvo el efectivo— genera su factura: la facturación viene encendida.
         </p>
         <p>

@@ -38,7 +38,7 @@ test('NO se salta la cabecera cuando las filas de datos son más estrechas', () 
 });
 
 test('un Excel casero con título se clasifica igualmente como clientes', () => {
-  const a = analiza('Clientas\n\nNombre,Email\nMaría,maria@gmail.com\nNora,nora@hotmail.com\n');
+  const a = analiza('Clientes\n\nNombre,Email\nMaría,maria@gmail.com\nNora,nora@hotmail.com\n');
   assert.equal(a.entidad, 'socias');
   assert.equal(a.ok, 2);
 });
@@ -108,9 +108,9 @@ test('asignándolo a mano (entidad + columnas) se importa correctamente', () => 
 });
 
 test('mapeo manual sin un campo obligatorio avisa y no importa nada', () => {
-  const a = analizarConMapeoManual(CRIPTICO, 'socias', { nombre: 0 });
+  const a = analizarConMapeoManual(CRIPTICO, 'socias', {});
   assert.equal(a.ok, 0);
-  assert.match(a.avisos[0], /Asigna una columna para: Email/);
+  assert.match(a.avisos[0], /Asigna una columna para: Nombre/);
 });
 
 test('entidad manual = null → no se importa', () => {

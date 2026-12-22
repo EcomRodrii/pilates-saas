@@ -342,11 +342,11 @@ export default function ImportarHorarioPage() {
                   {resultado.omitidas > 0 && <p>{resultado.omitidas} ya existían y no se han duplicado</p>}
                   {(resultado.instructorasCreadas?.length ?? 0) > 0 && (
                     <p>
-                      {resultado.instructorasCreadas!.length === 1 ? 'Se dio de alta 1 instructora' : `Se dieron de alta ${resultado.instructorasCreadas!.length} instructoras`} que no estaban en tu equipo
-                      {' '}({resultado.instructorasCreadas!.slice(0, 6).join(', ')}{resultado.instructorasCreadas!.length > 6 ? '…' : ''}), sin email ni invitación: complétalas en Equipo
+                      {resultado.instructorasCreadas!.length === 1 ? 'Se dio de alta 1 instructor' : `Se dieron de alta ${resultado.instructorasCreadas!.length} instructores`} que no estaban en tu equipo
+                      {' '}({resultado.instructorasCreadas!.slice(0, 6).join(', ')}{resultado.instructorasCreadas!.length > 6 ? '…' : ''}), sin email ni invitación: complétalos en Equipo
                     </p>
                   )}
-                  {resultado.sinInstructor > 0 && <p>{resultado.sinInstructor} sin instructora: no se encontró ese nombre en tu equipo</p>}
+                  {resultado.sinInstructor > 0 && <p>{resultado.sinInstructor} sin instructor: no se encontró ese nombre en tu equipo</p>}
                   {resultado.sinSala > 0 && <p>{resultado.sinSala} sin sala: no se encontró ese nombre</p>}
                 </div>
               )}

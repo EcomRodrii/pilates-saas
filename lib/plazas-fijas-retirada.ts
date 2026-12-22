@@ -5,9 +5,9 @@
 // seguía apareciendo apuntada y la máquina seguía ocupada para nadie.
 //
 // Se sueltan sus reservas activas en clases FUTURAS que encajan en el slot de la
-// plaza — también las que se apuntaron a mano en ese mismo horario: con plaza
-// fija en ese hueco, esa reserva ES la de su plaza (la materialización se la
-// salta precisamente por eso).
+// plaza. Esta función solo mira el horario: la retirada del servidor
+// (`lib/db/plazas-fijas-retirada-servidor.ts`) conserva además las que no creó
+// la clase fija.
 //
 // ⚠️ Las CONFIRMADAS que ya están dentro del plazo de cancelación se MANTIENEN.
 // Pausar no puede ser un atajo para cancelar tarde sin consecuencias; la de hoy
@@ -63,4 +63,35 @@ export function reservasARetirarDePlaza(
     }
   }
   return { retirar, mantener };
+}
+
+/**
+ * Una clase fija SIN tipo asignado (de antes) solo se identifica por sala, día y hora. Si en ese hueco ha habido más de una actividad, no se puede saber cuáles son de este grupo: no se cancela
+ * ninguna por coincidencia de horario y se avisa.
+ */
+export function franjaConVariasActividades(
+  pf: PlazaFija,
+  sesiones: readonly (SesionSlot & { cancelada?: boolean | null })[],
+): boolean {
+  if (pf.tipoClaseId) return false;
+  const actividades = new Set(sesiones.filter(s => !s.cancelada && sesionEncajaEnPlaza(pf, s)).map(s => s.tipoClaseId));
+  return actividades.size > 1;
+}
+
+/**
+ * El aviso de una retirada que no ha sido completa: reservas que se conservan por no saber si son del grupo, o que no se han
+ * podido comprobar. `null` si no hay nada que avisar.
+ */
+export function avisoRetirada(r: { sinAtribuir?: number; sinComprobar?: boolean }, para: 'panel' | 'alumna'): string | null {
+  if (r.sinComprobar) {
+    return para === 'panel'
+      ? 'Retirada incompleta: no se han podido comprobar sus reservas y no se ha cancelado ninguna. Revísalas en el calendario'
+      : 'No hemos podido comprobar tus reservas y no se ha cancelado ninguna. Revísalas en tus reservas o habla con tu estudio';
+  }
+  const n = r.sinAtribuir;
+  if (!n) return null;
+  const cuantas = n === 1 ? '1 reserva de ese horario sigue en pie' : `${n} reservas de ese horario siguen en pie`;
+  return para === 'panel'
+    ? `${cuantas}: no se puede saber con certeza si ${n === 1 ? 'es' : 'son'} de este grupo. Revísala${n === 1 ? '' : 's'} en el calendario`
+    : `${cuantas}: no podemos saber con certeza si ${n === 1 ? 'es' : 'son'} de esta clase fija. Cancela en tus reservas lo que no quieras o habla con tu estudio`;
 }

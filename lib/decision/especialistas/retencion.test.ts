@@ -41,7 +41,7 @@ function memoriaCon(hechos: HechoMemoria[]): MemoriaEstudio {
   return m;
 }
 
-test('R1: ausencia anomala moderada, socia 3x/semana, 18 dias sin venir → RECUPERAR_SOCIA', () => {
+test('R1: ausencia anomala moderada, cliente 3x/semana, 18 dias sin venir → RECUPERAR_SOCIA', () => {
   const socios = [socio({ id: 'a' })];
   // 3x/semana, última asistencia hace 18 días (umbral ~14, crítico ~28 → R1 dispara, no R2).
   const reservas = asistenciasHabituales('a', 2, 24, 18);
@@ -141,7 +141,7 @@ test('R4: sin sesiones en el snapshot (fecha de clase desconocida) no dispara �
   assert.equal(retencion.detectar(snap, memoriaVacia(), NOW).length, 0);
 });
 
-test('elegibilidad: socia inactiva no genera candidatas', () => {
+test('elegibilidad: cliente inactivo no genera candidatas', () => {
   const socios = [socio({ id: 'a', activo: false })];
   const reservas = asistenciasHabituales('a', 2, 24, 40);
   const snap = snapshot({ socios, reservas });
@@ -217,7 +217,7 @@ test('R5: con suscripción ACTIVA vigente no entra por la rama de baja (la cubre
   assert.equal(candidatas.find(c => c.datosUsados.diasDesdeVencimiento !== undefined), undefined);
 });
 
-test('R7: 3 intentos de reserva fallidos en 14 días, socia elegible sin otra señal → RIESGO_RESERVA_FALLIDA', () => {
+test('R7: 3 intentos de reserva fallidos en 14 días, cliente elegible sin otra señal → RIESGO_RESERVA_FALLIDA', () => {
   const socios = [socio({ id: 'a' })];
   const intentosFallidos = Array.from({ length: 3 }, (_, i) => ({
     id: `if-${i}`, socioId: 'a', sesionId: null, tipoClaseId: null, motivo: 'AFORO_LLENO_SIN_ESPERA', creadoEn: diasAntes(i + 1),
@@ -275,4 +275,25 @@ test('silencio: estudio sin datos suficientes no genera candidatas (ni error)', 
   const socios = [socio({ id: 'a' })];
   const snap = snapshot({ socios });
   assert.equal(retencion.detectar(snap, memoriaVacia(), NOW).length, 0);
+});
+
+test('plaza fija: no propone recuperar a quien vino ayer, aunque reservara hace meses y renueve esta semana', () => {
+  // Una clase por semana, todas reservadas el mismo día hace 85: con la fecha de la reserva
+  // salían «Lleva 85 días sin venir» (R2/R6) y «este mes ha venido la mitad» (R3).
+  const dias = [78, 71, 64, 57, 50, 43, 36, 29, 22, 15, 8, 1];
+  const sesiones = dias.map(d => sesion({ id: `pf-${d}`, inicio: diasAntes(d) }));
+  const reservas = sesiones.map(se => reserva({ socioId: 'a', estado: 'ASISTIDA', sesionId: se.id, creadoEn: diasAntes(85) }));
+  for (const fechaFin of [diasAntes(-5), diasAntes(-25), null]) {
+    const snap = snapshot({ socios: [socio({ id: 'a' })], sesiones, reservas, suscripciones: [suscripcion({ socioId: 'a', planId: 'p1', fechaFin })] });
+    assert.deepEqual(retencion.detectar(snap, memoriaVacia(), NOW), [], `fin ${fechaFin}`);
+  }
+});
+
+test('plaza fija: a quien dejó de venir de verdad sí se la detecta, con los días de su última clase', () => {
+  const dias = [81, 74, 67, 60, 53, 46, 39, 32, 25];
+  const sesiones = dias.map(d => sesion({ id: `pf-${d}`, inicio: diasAntes(d) }));
+  const reservas = sesiones.map(se => reserva({ socioId: 'a', estado: 'ASISTIDA', sesionId: se.id, creadoEn: diasAntes(88) }));
+  const [c] = retencion.detectar(snapshot({ socios: [socio({ id: 'a' })], sesiones, reservas }), memoriaVacia(), NOW);
+  assert.equal(c?.tipo, 'RECUPERAR_SOCIA');
+  assert.equal(c?.datosUsados.diasSinVenir, 25);
 });

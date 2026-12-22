@@ -27,7 +27,7 @@ const TECNICOS = [
 const PARA_PERSONAS = [
   'No se ha podido guardar el ajuste de avisos. Vuelve a intentarlo.',
   'Sube un archivo .csv. Si tienes Excel, expórtalo como CSV primero.',
-  'No se puede: esta instructora ya tiene otra clase en ese horario. Elige otra candidata.',
+  'No se puede: este instructor ya tiene otra clase en ese horario. Elige otra candidata.',
   'La domiciliación por SEPA todavía no está disponible en este estudio.',
   'Se han importado 40 clientes y el proceso se ha detenido ahí.',
 ];
@@ -154,9 +154,9 @@ test('⚠️ un 42501 SIN "anon" en el hint sigue siendo "no tienes permiso", no
 test('el trigger de las reglas de dinero de un tipo de clase dice quién decide, no «vuelve a entrar»', () => {
   const r = mensajeDeFalloAlGuardar({
     code: '42501',
-    message: 'tipos_clase_dinero_solo_propietaria: la penalización, la ventana de cancelación y exigir plan los cambia la propietaria',
+    message: 'tipos_clase_dinero_solo_propietaria: la penalización, la ventana de cancelación y exigir plan los cambia el propietario',
   });
-  assert.equal(r, 'Esa regla la cambia la propietaria del estudio.');
+  assert.equal(r, 'Esa regla la cambia el propietario del estudio.');
   assert.doesNotMatch(r, /vuelve a entrar/i);
 });
 
@@ -209,4 +209,34 @@ test('una etapa de lanzamiento llena se explica en cristiano, con qué hacer', (
   const m = mensajeDeFalloAlGuardar({ code: 'P0001', message: 'ETAPA_AGOTADA' });
   assert.match(m, /plazas de esa oferta se han agotado/);
   assert.match(m, /amplía el cupo/);
+});
+
+test('una cuota completa (máximo de altas) se explica, con dónde subir el máximo', () => {
+  const m = mensajeDeFalloAlGuardar({ code: 'P0001', message: 'CUPO_ALTAS_LLENO' });
+  assert.match(m, /cuota está completa/);
+  assert.match(m, /Membresías → Editar tarifa → Disponibilidad/);
+});
+
+test('las reglas mínimas de clases y salas dicen cuál se ha incumplido', () => {
+  const choque = (restriccion: string, tabla: string) => ({
+    code: '23514',
+    message: `new row for relation "${tabla}" violates check constraint "${restriccion}"`,
+  });
+  assert.equal(
+    mensajeDeFalloAlGuardar(choque('sesiones_fin_despues_de_inicio', 'sesiones')),
+    'La hora de fin de la clase tiene que ser posterior a la de inicio.',
+  );
+  assert.equal(mensajeDeFalloAlGuardar(choque('sesiones_aforo_minimo_uno', 'sesiones')), 'Una clase necesita al menos 1 plaza.');
+  assert.equal(mensajeDeFalloAlGuardar(choque('salas_capacidad_minima_uno', 'salas')), 'En una sala tiene que caber al menos 1 persona.');
+  // Cualquier otro CHECK sigue con el texto general.
+  assert.equal(
+    mensajeDeFalloAlGuardar(choque('otra_regla', 'sesiones')),
+    'Alguno de los datos no es válido. Revísalo y vuelve a intentarlo.',
+  );
+});
+
+test('cambiar la fecha con una renovación completándose sola: se explica, no es un fallo genérico', () => {
+  const m = mensajeDeFalloAlGuardar({ code: '42501', message: 'ENTREGA_RENOVACION_PENDIENTE' });
+  assert.match(m, /se está completando sola/);
+  assert.notEqual(m, ERROR_GENERICO);
 });
