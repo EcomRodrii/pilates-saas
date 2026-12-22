@@ -122,11 +122,11 @@ begin
     -- Gerencia solo deshace lo que quitó gerencia, y con el rol que tenía entonces: un bloqueo
     -- de la propietaria, o un rol cambiado mientras estaba fuera, lo resuelve ella.
     if p_actor_rol = 'MANAGER' and (
-      select (a.actor_rol, a.contexto ->> 'rol') from public.auditoria_estudio a
+      select a.actor_rol || ':' || (a.contexto ->> 'rol') from public.auditoria_estudio a
        where a.studio_id = p_studio_id and a.tabla = 'instructores' and a.fila_id = v_ficha.id
          and a.contexto ->> 'accion' = 'ACCESO_QUITADO'
        order by a.id desc limit 1
-    ) is distinct from ('MANAGER'::text, v_ficha.rol::text) then
+    ) is distinct from 'MANAGER:' || v_ficha.rol::text then
       raise exception 'SIN_PERMISO' using errcode = '42501';
     end if;
     -- Vuelve la misma cuenta con el mismo rol. Si la cuenta se borró entretanto, la ficha queda
