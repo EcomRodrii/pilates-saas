@@ -254,3 +254,29 @@ begin
   end if;
   execute replace(v_def, 'AND i.activo = true', E'AND i.activo = true\n    AND i.da_clases');
 end $$;
+
+-- ── Eliminar a una persona a la que se le quitó el acceso ──────────────────
+-- La supresión encuentra la cuenta apartada y limpia el bloqueo en su misma transacción, sin
+-- volver a enlazarla antes: si algo falla, la ficha queda como estaba. Se parchea la definición
+-- vigente con anclas de código (en producción está guardada sin comentarios).
+do $$
+declare
+  v_def text := pg_get_functiondef('public.anonimizar_instructor(text, text, uuid)'::regprocedure);
+  v_cambios constant text[][] := array[
+    ['i.activo, i.auth_user_id', 'i.activo, i.auth_user_id, i.cuenta_bloqueada'],
+    ['v_uid := coalesce(v_ficha.auth_user_id,',
+     'v_uid := coalesce(v_ficha.auth_user_id, (select u.id from auth.users u where u.id = v_ficha.cuenta_bloqueada),'],
+    ['telefono = null, auth_user_id = null,',
+     'telefono = null, auth_user_id = null, cuenta_bloqueada = null, acceso_bloqueado = false,']
+  ];
+  v_cambio text[];
+begin
+  if position('v_ficha.cuenta_bloqueada' in v_def) > 0 then return; end if;
+  foreach v_cambio slice 1 in array v_cambios loop
+    if (length(v_def) - length(replace(v_def, v_cambio[1], ''))) <> length(v_cambio[1]) then
+      raise exception 'anonimizar_instructor ya no tiene exactamente una vez «%»: revisar a mano', v_cambio[1];
+    end if;
+    v_def := replace(v_def, v_cambio[1], v_cambio[2]);
+  end loop;
+  execute v_def;
+end $$;

@@ -6,6 +6,7 @@ Migración: `supabase/migrations/20261222160000_usuarios_y_permisos.sql`. **Sin 
 
 - `instructores`: columnas `da_clases` (true), `acceso_bloqueado` (false) y `cuenta_bloqueada` (vacía). No hay `update` ni `delete` sobre filas existentes.
 - Un trigger sobre `instructores` y dos funciones que solo ejecuta el servidor.
+- `anonimizar_instructor`: encuentra la cuenta apartada y limpia el bloqueo en la misma transacción. Parche por texto con tres anclas de código; si alguna no está una sola vez, la migración falla entera.
 - `rankear_candidatas`: deja de proponer a quien no da clases. Si su definición vigente no es la esperada, la migración falla entera.
 
 ## Ensayo y pruebas (job «RLS — base de datos real» de CI)
@@ -18,6 +19,7 @@ La CI levanta un Postgres limpio, aplica todas las migraciones y ejecuta `supaba
 | Quitar deja la cuenta fuera, también por otra ficha | «quitar el acceso» |
 | Devolver enlaza la misma cuenta con el mismo rol | «quitar el acceso», «gerencia quita y devuelve» |
 | Gerencia no toca a gerencia, ni levanta un bloqueo de la propietaria, ni devuelve con otro rol | «quitar el acceso», «gerencia no quita a gerencia» |
+| Eliminar a alguien sin acceso es atómico: un fallo no deja la cuenta enlazada | «eliminar a quien se le quitó el acceso» |
 | Las funciones no se llaman desde el navegador | «las dos funciones solo las ejecuta el servidor» |
 | Transferir: solo la propietaria, solo a alguien de su estudio; la anterior conserva acceso como responsable; el otro estudio no cambia | «transferir la propiedad» |
 
@@ -33,7 +35,17 @@ select count(*) from public.studios where owner_auth_user_id is null;
 select position('AND i.activo = true' in pg_get_functiondef('public.rankear_candidatas(text,text)'::regprocedure)) > 0;
 ```
 
-La tercera tiene que dar `true`. Después de aplicar, la primera debe dar lo mismo y además:
+La tercera tiene que dar `true`. Para `anonimizar_instructor`, cada uno de estos debe dar 1:
+
+```sql
+select (length(d) - length(replace(d, a, ''))) / length(a) as veces, a
+  from (select pg_get_functiondef('public.anonimizar_instructor(text,text,uuid)'::regprocedure) d) f,
+       unnest(array['i.activo, i.auth_user_id','v_uid := coalesce(v_ficha.auth_user_id,','telefono = null, auth_user_id = null,']) a;
+```
+
+En marcha atrás, además, se deshacen esas tres sustituciones antes de quitar las columnas.
+
+Después de aplicar, la primera consulta debe dar lo mismo y además:
 
 ```sql
 select count(*) from public.instructores where not da_clases or acceso_bloqueado;  -- 0

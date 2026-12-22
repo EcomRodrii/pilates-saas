@@ -194,3 +194,49 @@ test('transferir la propiedad: solo la dueña, solo a alguien de su estudio', ()
   const repetir = await transferir(a.studioId, destino.instructorId, a.authUserId);
   assert.match(repetir.error?.message ?? '', /NO_ES_LA_PROPIETARIA/);
 }));
+
+test('eliminar a quien se le quitó el acceso: si falla a mitad no cambia nada, y al terminar no queda cuenta que devolver', () => conDosEstudios(async (a, b, equipo) => {
+  const gerencia = await alta(equipo, a.studioId, 'MANAGER');
+  const gerenciaDeB = await alta(equipo, b.studioId, 'MANAGER');
+  const p = await alta(equipo, a.studioId, 'RECEPCION');
+  await acceso(a.studioId, p.instructorId, a.authUserId, 'PROPIETARIO', true);
+  await admin.from('instructores').update({ activo: false }).eq('id', p.instructorId);
+  const eliminar = () => admin.rpc('anonimizar_instructor', { p_studio_id: a.studioId, p_instructor_id: p.instructorId, p_ejecutada_por: a.authUserId });
+  const bloqueada = await ficha(p.instructorId);
+
+  // Un fallo en el último paso, solo para este estudio.
+  const sql = sqlLocal();
+  const nombre = `zz_fallo_${a.studioId.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`.slice(0, 60);
+  try {
+    await sql.unsafe(`create function public.${nombre}() returns trigger language plpgsql as $f$ begin raise exception 'FALLO_PROVOCADO'; end $f$`);
+    await sql.unsafe(`create trigger ${nombre} before insert on public.supresiones_equipo for each row when (new.studio_id = '${a.studioId}') execute function public.${nombre}()`);
+    const falla = await eliminar();
+    assert.match(falla.error?.message ?? '', /FALLO_PROVOCADO/);
+  } finally {
+    await sql.unsafe(`drop trigger if exists ${nombre} on public.supresiones_equipo`);
+    await sql.unsafe(`drop function if exists public.${nombre}()`);
+    await sql.end();
+  }
+  assert.deepEqual(await ficha(p.instructorId), bloqueada, 'se deshace entero');
+  assert.equal((await p.comoInstructora.rpc('current_studio_id')).data, null);
+
+  // Ni reactivando la ficha recupera gerencia la cuenta, ni llega desde otro estudio.
+  await gerencia.comoInstructora.from('instructores').update({ activo: true }).eq('id', p.instructorId);
+  const devolver = await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', false);
+  assert.match(devolver.error?.message ?? '', /SIN_PERMISO/);
+  const ajeno = await acceso(b.studioId, p.instructorId, gerenciaDeB.authUserId, 'MANAGER', false);
+  assert.match(ajeno.error?.message ?? '', /FICHA_NO_ENCONTRADA/);
+  const directo = await gerencia.comoInstructora.rpc('anonimizar_instructor', { p_studio_id: a.studioId, p_instructor_id: p.instructorId });
+  assert.equal(directo.error?.code, '42501');
+  assert.equal((await ficha(p.instructorId)).auth_user_id, null);
+
+  await admin.from('instructores').update({ activo: false }).eq('id', p.instructorId);
+  const ok = await eliminar();
+  assert.ok(!ok.error, ok.error?.message);
+  assert.equal((ok.data as { auth_user_id: string }).auth_user_id, p.authUserId, 'la cuenta se encuentra para borrarla');
+  const fin = await ficha(p.instructorId);
+  assert.deepEqual([fin.auth_user_id, fin.cuenta_bloqueada, fin.acceso_bloqueado], [null, null, false]);
+  await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', false);
+  assert.equal((await ficha(p.instructorId)).auth_user_id, null);
+  assert.equal((await p.comoInstructora.rpc('current_studio_id')).data, null);
+}));

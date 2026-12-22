@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   // La persona debe existir y ser de ESTE estudio (autoridad: la sesión, nunca el cuerpo).
   const { data: ficha, error: errLeer } = await admin
     .from('instructores')
-    .select('*') // `*`: las columnas del bloqueo pueden no existir todavía
+    .select('id, nombre, rol, activo, auth_user_id, foto_url')
     .eq('id', instructorId)
     .eq('studio_id', sesion.studioId)
     .maybeSingle();
@@ -78,30 +78,11 @@ export async function POST(req: NextRequest) {
   });
   if (!veredicto.ok) return NextResponse.json({ error: veredicto.mensaje, motivo: veredicto.motivo }, { status: veredicto.http });
 
-  // Si se le quitó el acceso, la cuenta está apartada en `cuenta_bloqueada` y la supresión no la
-  // encontraría. Se vuelve a unir: la ficha ya está de baja, así que no da acceso a nada.
-  let unida = false;
-  if (ficha.cuenta_bloqueada) {
-    const { error: errUnir } = await admin.from('instructores')
-      .update({ auth_user_id: ficha.cuenta_bloqueada, acceso_bloqueado: false, cuenta_bloqueada: null })
-      .eq('id', instructorId).eq('studio_id', sesion.studioId);
-    // 23503: esa cuenta ya no existe; no hay nada que unir.
-    if (errUnir && errUnir.code !== '23503') return NextResponse.json({ error: 'No se pudo preparar la eliminación' }, { status: 500 });
-    unida = !errUnir;
-  }
-
   // 2) La supresión en sí, en una transacción.
   const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_instructor', {
     p_studio_id: sesion.studioId, p_instructor_id: instructorId, p_ejecutada_por: sesion.userId,
   });
   if (errRpc) {
-    // Sin supresión, el bloqueo se queda como estaba: reactivarla no le devuelve el acceso.
-    if (unida) {
-      const { error: errBloqueo } = await admin.from('instructores')
-        .update({ auth_user_id: null, acceso_bloqueado: true, cuenta_bloqueada: ficha.cuenta_bloqueada })
-        .eq('id', instructorId).eq('studio_id', sesion.studioId);
-      if (errBloqueo) console.error('[equipo/eliminar] no se pudo restaurar el bloqueo', errBloqueo);
-    }
     const { error, http } = interpretarErrorEliminarPersona(errRpc.message);
     if (http >= 500) console.error('[equipo/eliminar] anonimizar_instructor falló', errRpc);
     return NextResponse.json({ error }, { status: http });
