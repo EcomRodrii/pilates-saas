@@ -73,7 +73,7 @@ test.describe('Usuarios y permisos', () => {
     await expect(page.getByRole('heading', { name: 'Lucía Pérez', level: 1 })).toBeVisible({ timeout: 60_000 });
     await captura(page, 'usuarios-ficha');
     await page.getByRole('button', { name: 'Acciones del usuario' }).click();
-    await page.getByRole('button', { name: 'Quitar acceso' }).click();
+    await page.getByRole('menuitem', { name: 'Quitar acceso' }).click();
     expect(llamadas).toHaveLength(0);
     await page.getByRole('dialog').getByRole('button', { name: 'Quitar acceso' }).click();
     await expect.poll(() => llamadas.length).toBe(1);
@@ -83,7 +83,7 @@ test.describe('Usuarios y permisos', () => {
   test('transferir la propiedad exige escribir el nombre del estudio', async ({ page }) => {
     const llamadas = await montar(page, '/configuracion/usuarios/ins-lucia');
     await page.getByRole('button', { name: 'Acciones del usuario' }).click({ timeout: 60_000 });
-    await page.getByRole('button', { name: 'Transferir la propiedad' }).click();
+    await page.getByRole('menuitem', { name: 'Transferir la propiedad' }).click();
     const dialogo = page.getByRole('dialog');
     const boton = dialogo.getByRole('button', { name: 'Transferir', exact: true });
     await expect(boton).toBeDisabled();
@@ -108,7 +108,8 @@ test.describe('Usuarios y permisos', () => {
 
   test('roles y seguridad', async ({ page }) => {
     await montar(page, '/configuracion/usuarios/roles/RECEPCION');
-    await expect(page.getByText('Cortesías', { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Expandir todo' }).click({ timeout: 60_000 });
+    await expect(page.getByRole('checkbox', { name: /Dar cortesías/ })).toBeVisible();
     await captura(page, 'usuarios-rol');
     await page.goto('/configuracion/usuarios/seguridad');
     await expect(page.getByText('La verificación en dos pasos no es obligatoria')).toBeVisible({ timeout: 60_000 });
