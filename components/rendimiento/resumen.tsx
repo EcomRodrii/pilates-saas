@@ -218,9 +218,10 @@ export function Resumen({ dias, verDinero, hoy, ia, onIr }: {
       </div>
 
       <CampanasRecientes verDinero={verDinero} onIr={onIr} />
-      <p className="text-[12.5px] text-muted-foreground">
+      {/* Informes es solo del propietario: a la gerencia el enlace la llevaría a una puerta cerrada. */}
+      {verDinero && <p className="text-[12.5px] text-muted-foreground">
         ¿Buscas tus números de siempre? <Link href="/informes" className="inline-flex items-center gap-1 font-semibold text-foreground underline-offset-2 hover:underline">Informes <ArrowRight size={13} aria-hidden /></Link>
-      </p>
+      </p>}
     </div>
   );
 }

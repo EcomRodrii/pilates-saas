@@ -2482,8 +2482,9 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span:last-child > span:last-child { font-size: 14px; }
 
   /* Botones de las cards: píldora gris (secundario) y píldora negra (principal), de 54 de alto.
-     Un interruptor también es un botón redondo con borde: sin excluirlo, encendido y apagado salían del mismo gris. */
-  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] button[class*='rounded-full'][class*='border']:not([data-vivo-boton]):where(:not([role='switch'])) { background: #ececec !important; border-color: transparent !important; }
+     Un interruptor también es un botón redondo con borde: sin excluirlo, encendido y apagado salían del mismo gris.
+     El filtro elegido del Registro de acciones, igual: quedaba en blanco sobre gris claro. */
+  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] button[class*='rounded-full'][class*='border']:not([data-vivo-boton]):where(:not([role='switch'], [data-filtro-elegido])) { background: #ececec !important; border-color: transparent !important; }
 
   /* Equipo como Shopify: buscador en píldora gris, chips de filtro en una sola fila que se desliza, y fichas con panel gris interior. */
   .panel-app[data-shell-nuevo] [data-equipo-filtros] { position: static !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 8px !important; padding: 0 !important; margin: 0 !important; background: transparent !important; backdrop-filter: none !important; scrollbar-width: none; flex-direction: row; align-items: center; }

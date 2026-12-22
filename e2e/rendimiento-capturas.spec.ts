@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, enOscuro, CLASE_POR_LLENAR, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, enOscuro, CLASE_POR_LLENAR, RENDIMIENTO, STUDIO_ROW } from './panel-sembrado';
 import { ENCENDIDOS_DE_SERIE } from '../lib/estudio/interruptores.ts';
 import { SIN_PLAN_DECISIONES } from '../lib/decision/plan-decisiones.ts';
 
@@ -148,6 +148,8 @@ for (const v of VISTAS) test(`${v.vista} — propietaria sin el complemento`, as
   for (const ruta of ['/api/decisiones', '/api/decisiones/autonomia', '/api/rendimiento/resumen/oportunidades', '/api/rendimiento/llenar-clases', '/api/rendimiento/clientas-riesgo']) {
     await page.route(u => u.pathname === ruta, r => r.fulfill({ status: 403, json: { error: SIN_PLAN_DECISIONES } }));
   }
+  // Sin las oportunidades, `plazasLlenadas` llega a null (app/api/rendimiento/resumen/route.ts).
+  await page.route(u => u.pathname === '/api/rendimiento/resumen', r => r.fulfill({ json: { ...RENDIMIENTO.resumen, plazasLlenadas: null } }));
   await page.setViewportSize({ width: v.width, height: v.height });
   const puerta = page.getByTestId('centro-no-incluido');
 
@@ -157,6 +159,7 @@ for (const v of VISTAS) test(`${v.vista} — propietaria sin el complemento`, as
   await lista(page);
   await expect(puerta).toHaveCount(0);
   await expect(page.getByText('No hemos podido cargar')).toHaveCount(0);
+  await expect(page.getByText('Plazas llenadas')).toHaveCount(0);
   await foto(page, `${v.vista}-6-sin-plan-resumen`);
 
   // De pago: las oportunidades.
@@ -191,12 +194,18 @@ for (const v of VISTAS) test(`${v.vista} — gerencia: Resumen y Campañas`, asy
     { id: 'ins-gerencia', studio_id: 'studio-test', nombre: 'Laura Gil', activo: true, rol: 'MANAGER', color: '#2C352C', auth_user_id: STUDIO_ROW.owner_auth_user_id },
   ] }));
   await page.route('**/rest/v1/rpc/mis_estudios', r => r.fulfill({ json: [{ id: 'studio-test', nombre: 'Pilates Centro', slug: 'pilates-centro', ciudad: null, rol: 'MANAGER' }] }));
+  // Lo que el servidor le manda: ni ingresos ni plazas llenadas, a null y no a cero.
+  await page.route(u => u.pathname === '/api/rendimiento/resumen', r => r.fulfill({ json: { ...RENDIMIENTO.resumen, ingresosCampanas: null, plazasLlenadas: null } }));
   await page.setViewportSize({ width: v.width, height: v.height });
 
   await ir(page, 'rendimiento');
   await expect(page.getByRole('heading', { name: 'Cómo va' })).toBeVisible();
   await expect(pestanas(page)).toHaveText(['Resumen', 'Campañas y atribución']);
   await lista(page);
+  await expect(page.locator('main').getByText('Reservas de campañas').first()).toBeVisible();
+  await expect(page.locator('main').getByText(/Ingresos/)).toHaveCount(0);
+  await expect(page.locator('main').getByText(/\d\s?€/)).toHaveCount(0);
+  await expect(page.locator('main').getByRole('link', { name: 'Informes' })).toHaveCount(0);
   await foto(page, `${v.vista}-9-gerencia-resumen`);
 
   // Escribir la dirección a mano no abre lo que es de la propietaria.
@@ -231,6 +240,9 @@ for (const v of VISTAS) test(`${v.vista} — Registro de acciones`, async ({ pag
   await expect(page.getByText('No tiene correo en su ficha.')).toBeVisible();
   await lista(page);
   await foto(page, `${v.vista}-10-registro`);
+  // El filtro elegido se distingue de los demás (en el móvil quedaba en blanco sobre gris).
+  const fondo = (n: string) => page.getByRole('button', { name: n, exact: true }).evaluate(b => getComputedStyle(b).backgroundColor);
+  expect(await fondo('Todas')).not.toBe(await fondo('Fallido'));
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra, 'la página se desplaza a lo ancho').toBeLessThanOrEqual(1);
 

@@ -1479,6 +1479,8 @@ export function PantallaAutomatizaciones() {
               <button
                 key={f.value}
                 onClick={() => setFilterResultado(f.value)}
+                aria-pressed={filterResultado === f.value}
+                data-filtro-elegido={filterResultado === f.value || undefined}
                 className={cn(
                   panelNuevo ? 'rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all' : 'px-3 py-1 rounded-full text-xs font-medium border transition-all',
                   filterResultado === f.value
