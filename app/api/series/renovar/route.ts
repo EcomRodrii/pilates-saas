@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
         { serieId, cadaSemanas: cada, semanaDelMes, sinFin: body.activar, fechas: body.fechas, omitidas: body.omitidas },
         sesion.studioId, sesion.userId,
       );
-      const { error } = await admin.from('series').insert(filas.serie);
+      const { error } = await admin.from('series').insert({ ...filas.serie, id: serieId });
       if (error) throw error;
       const { error: errorPeriodo } = await admin.from('series_periodos').insert(filas.periodo);
       if (errorPeriodo) {
