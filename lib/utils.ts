@@ -55,6 +55,11 @@ export function formatEuro(n: number): string {
   return `${FORMATO_EURO.format(n)} €`;
 }
 
+/** Como `formatEuro`, sin «,00» en los enteros: 89 → "89 €", 207.84 → "207,84 €". Para cifras dentro de una frase. */
+export function formatEuroCorto(n: number): string {
+  return Number.isInteger(n) ? `${n.toLocaleString('es-ES')} €` : formatEuro(n);
+}
+
 /**
  * Redondeo a céntimos como `ROUND(x, 2)` de Postgres: en decimal, la mitad se aleja
  * del cero (2,175 → 2,18). La ÚNICA regla de redondeo de importes del navegador: la

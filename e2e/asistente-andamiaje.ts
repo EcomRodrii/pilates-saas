@@ -94,7 +94,7 @@ export const sugerencia = (page: Page, texto: string) => chat(page).getByLabel('
 export const campoChat = (page: Page) => chat(page).getByLabel('Pregunta sobre tu estudio');
 
 export async function abrirDesdeLaBarra(page: Page) {
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   await expect(barra(page)).toBeVisible({ timeout: 30_000 });
   await barra(page).click();
   await expect(page).toHaveURL(/\/asistente$/, { timeout: 30_000 });

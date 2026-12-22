@@ -70,7 +70,7 @@ async function montarPantalla(page: Page) {
   await page.route('**/rest/v1/automation_rules**', route =>
     json(route, route.request().method() === 'GET' ? [REGLA_QUE_ESCRIBE] : []));
 
-  await page.goto('/automatizaciones');
+  await page.goto('/rendimiento?tab=autopilot');
   // La pantalla abre por el registro de acciones; las reglas están en la otra
   // pestaña (main 616b660 la renombró a "Reglas" e incluye las apagadas).
   await page.getByRole('button', { name: 'Reglas', exact: true }).click({ timeout: 30_000 });

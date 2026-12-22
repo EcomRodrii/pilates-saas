@@ -21,7 +21,7 @@ import { esRutaCongelada } from '../lib/frozen-features.ts';
 test.describe.configure({ timeout: 60_000 });
 
 const RUTAS = [
-  'dashboard', 'centro-de-control', 'calendario', 'clientas',
+  'dashboard', 'rendimiento', 'rendimiento?tab=oportunidades', 'rendimiento?tab=autopilot', 'rendimiento?tab=campanas', 'calendario', 'clientas',
   'cobros', 'equipo', 'informes', 'productos', 'configuracion', 'citas',
   // Segunda tanda: el resto del panel vivo. Fuera quedan las tres congeladas
   // (/chat, /ondemand y el kiosko), las cuatro que solo redirigen a /cobros
@@ -33,7 +33,7 @@ const RUTAS = [
   // esté congelado (2-oct-2026): el guardia del panel la rebota a /dashboard y la
   // captura salía de un punto al azar de esa carrera, o expiraba esperándola.
   // Medido y explicado en `panel-contraste.spec.ts`.
-  'automatizaciones', 'cierre', 'comunidad', 'explorar-funciones',
+  'cierre', 'comunidad', 'explorar-funciones',
   'libreta', 'mensajeria', 'mi-perfil', 'migracion',
   'notificaciones', 'primeros-pasos', 'primeros-pasos/tu-horario', 'sustituciones', 'network/buscar',
 ].filter((ruta) => !esRutaCongelada(`/${ruta}`));
@@ -47,7 +47,7 @@ for (const ruta of RUTAS) {
     await montar(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await ir(page, ruta);
-    await page.screenshot({ path: `test-results/panel-${ruta.replace('/', '-')}.png`, fullPage: false });
+    await page.screenshot({ path: `test-results/panel-${ruta.replace(/\W+/g, '-')}.png`, fullPage: false });
   });
 }
 

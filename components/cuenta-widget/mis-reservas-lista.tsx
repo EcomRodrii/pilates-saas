@@ -16,6 +16,7 @@
 // La hora va en la del ESTUDIO (`cuandoCorto`), no en la del navegador: la
 // web donde está pegado el widget la abre gente de viaje, y la clase de las
 // 10:00 en Madrid no es a las 9:00 porque alguien la mire desde Canarias.
+import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { useEffect, useMemo, useState } from 'react';
 import type { ModoTokens } from '@/lib/portal-modo';
 import type { Reserva, Sesion, TipoClase, Sala, Instructor } from '@/lib/types';
@@ -155,7 +156,7 @@ export function MisReservasLista({
                   t={t}
                   orden={i}
                   cuando={cuandoCorto(s.inicio, hoy)}
-                  estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, hayOferta)}
+                  estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, hayOferta, esSinComprobar(r.estado, r.asistenciaOrigen))}
                   nombre={tipoNombre}
                   detalle={conQuienYDonde(instructorNombre, salaNombre)}
                   apagada={pasada}

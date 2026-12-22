@@ -102,6 +102,7 @@ import { calcularMetrica } from '@/lib/engines/achievement-engine';
 import { calcularProgresoReto, retoVigente } from '@/lib/engines/challenge-engine';
 import { leCuentaElReto, puedeApuntarse } from '@/lib/engines/alcance-reto';
 import { cargarRachaUnica } from '@/lib/gamificacion/racha-unica-servidor';
+import { estadoParaLaAlumna } from '@/lib/asistencia/sin-comprobar';
 import { esDiaDeBarridoMensual, evaluarMesCompleto, MIN_CLASES_LOGRO_MENSUAL, ultimoMesCerrado, type HechoClaseMes } from '@/lib/gamificacion/asistencia-del-mes';
 import { calcularRacha, claveMesActual, objetivoMensualAlcanzado } from '@/lib/engines/streak-engine';
 import { decidirPremioReferido, type AforoApartado } from '@/lib/booking-logic';
@@ -370,6 +371,7 @@ function mapInstructorPublico(r: RowInstructores): Instructor {
     color: i.color,
     activo: i.activo,
     rol: i.rol,
+    daClases: i.daClases,
     avatar: i.avatar,
     fotoUrl: i.fotoUrl,
     bio: i.bio,
@@ -2245,8 +2247,18 @@ interface FilaPendienteNoShow {
   id: string;
   studio_id: string;
   sesion_id: string;
+  /** Solo llegan null o 'ASISTENCIA_QUITADA': las de 'NO_SHOW_QUITADO' no se leen. */
+  asistencia_correccion?: string | null;
   sesiones?: { tipo_clase_id?: string | null } | { tipo_clase_id?: string | null }[] | null;
 }
+
+/**
+ * Asistencia segura (21-dic-2026, migración 20261221130000). Qué reservas CONFIRMADA puede cerrar el barrido como
+ * «sin comprobar»: las que nadie ha corregido y aquellas a las que una persona QUITÓ la asistencia (deshizo un
+ * «asistió»; si no, se quedarían CONFIRMADA para siempre en una clase terminada). Nunca las que una persona sacó
+ * de un no-show (NO_SHOW_QUITADO): ahí manda ella. La columna la escribe solo el trigger de origen.
+ */
+const FILTRO_BARRIBLE_POR_NO_SHOW = 'asistencia_correccion.is.null,asistencia_correccion.eq.ASISTENCIA_QUITADA';
 
 const idSesionDe = (r: FilaPendienteNoShow): string => r.sesion_id;
 
@@ -2328,8 +2340,9 @@ export async function barrerNoShows(nowISO: string) {
       .from('reservas')
       // `studio_id` y `tipo_clase_id` viajan para poder resolver si en esa clase
       // se pasa lista — ver el reparto justo debajo del bucle de lectura.
-      .select('id, studio_id, sesion_id, sesiones!inner(fin, cancelada, tipo_clase_id)')
+      .select('id, studio_id, sesion_id, asistencia_correccion, sesiones!inner(fin, cancelada, tipo_clase_id)')
       .eq('estado', 'CONFIRMADA')
+      .or(FILTRO_BARRIBLE_POR_NO_SHOW)
       .eq('sesiones.cancelada', false)
       .lt('sesiones.fin', nowISO)
       .gte('sesiones.fin', desdeISO)
@@ -2360,9 +2373,14 @@ export async function barrerNoShows(nowISO: string) {
   // `marcarAsistidasAutomaticamente` (`checkinPublico`, idempotente). Este
   // barrido pasa a ser también su red: el de check-in solo mira 2 h atrás, así
   // que una caída más larga dejaba esas reservas atascadas para siempre.
+  //
+  // Excepción: una reserva a la que una persona QUITÓ la asistencia no se da por asistida ni siquiera en una clase
+  // sin lista (sería pisar su corrección). Se cierra como «sin comprobar», que no se cobra: el trigger de
+  // penalización nunca penaliza un no-show del sistema en una clase sin lista.
   const sinLista = new Set(await sesionesSinPasarLista(admin, pendientes));
-  const paraAsistir = pendientes.filter(r => sinLista.has(idSesionDe(r)));
-  const ids = pendientes.filter(r => !sinLista.has(idSesionDe(r))).map(r => r.id);
+  const asistenciaQuitada = (r: FilaPendienteNoShow) => r.asistencia_correccion === 'ASISTENCIA_QUITADA';
+  const paraAsistir = pendientes.filter(r => sinLista.has(idSesionDe(r)) && !asistenciaQuitada(r));
+  const ids = pendientes.filter(r => !sinLista.has(idSesionDe(r)) || asistenciaQuitada(r)).map(r => r.id);
 
   let asistidasDeRescate = 0;
   for (const r of paraAsistir) {
@@ -2380,8 +2398,10 @@ export async function barrerNoShows(nowISO: string) {
       .in('id', lote)
       // Se mantiene el filtro por estado aunque ya se filtró al leer: entre la
       // lectura y este UPDATE alguien puede haber cancelado o marcado asistencia
-      // desde el panel, y no queremos pisar ese cambio con una falta.
+      // desde el panel, y no queremos pisar ese cambio con una falta. Lo mismo con
+      // la corrección: si una persona acaba de quitar el no-show, manda ella.
       .eq('estado', 'CONFIRMADA')
+      .or(FILTRO_BARRIBLE_POR_NO_SHOW)
       .select('id');
     if (updErr) throw new Error(updErr.message);
     marcadas += (upd ?? []).length;
@@ -2585,7 +2605,8 @@ export async function barrerEsperasDeClasesPasadas(nowISO: string) {
 // Lee la política de reservas/cancelaciones del estudio (con defaults sensatos
 // si las columnas aún no existen o vienen nulas).
 
-async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string) {
+/** `estricto`: lanza si no se puede leer, en vez de seguir con los valores de serie. */
+async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string, estricto = false) {
   const { data, error } = await admin
     .from('studios')
     .select('cancelacion_ventana_horas, cancelacion_devolver_bono_tardia, reserva_exigir_plan, reserva_max_simultaneas, reserva_max_por_dia, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, reserva_antelacion_hora, permite_lista_espera, requiere_aprobacion, reserva_pendiente_cuenta_para_tope')
@@ -2594,6 +2615,7 @@ async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string) {
   // desplegado antes que su migración), `data` llega `null` y TODAS las reglas de
   // abajo caen a sus valores por defecto sin decir nada. No cambia el
   // comportamiento, pero que se vea.
+  if (estricto && (error || !data)) throw new Error(`cargarPoliticaEstudio: ${error?.message ?? 'sin estudio'}`);
   if (error) capturarExcepcion(new Error(`cargarPoliticaEstudio: ${error.message}`), { tags: { area: 'reservas' } });
   return {
     ventanaHoras: (data?.cancelacion_ventana_horas ?? 12) as number,
@@ -2642,6 +2664,41 @@ export async function cierreDeReserva(
   return new Date(new Date(params.inicioISO).getTime() - Math.max(0, minimos) * 60_000);
 }
 
+export interface ReglasParaInvitar {
+  /** ¿Se puede reservar AHORA por antelación (ni demasiado pronto ni demasiado tarde)? */
+  ventanaAbierta: boolean;
+  /** Lo que la reserva de la alumna le pide a la RPC (`exigePlanAlReservar`). */
+  exigirPlan: boolean;
+  maxSimultaneas: number | null;
+  pendientesCuentan: boolean;
+}
+
+/**
+ * Las reglas del estudio que la reserva de la alumna aplica FUERA de `evaluar_reserva`,
+ * para no invitar a nadie a una clase que luego no podría reservar (Llenar clases).
+ * Las mismas que `crearReservaPublica`, pero LANZA si alguna no se puede leer: aquí
+ * seguir con los valores de serie acabaría en un correo que no debía salir.
+ */
+export async function reglasParaInvitar(
+  admin: SupabaseClient,
+  p: { studioId: string; tipoClaseId: string | null | undefined; inicioISO: string },
+): Promise<ReglasParaInvitar> {
+  const pol = await cargarPoliticaEstudio(admin, p.studioId, true);
+  const reglasTipo = await cargarReglasReservaTipoClase(admin, p.studioId, p.tipoClaseId, true);
+  let exigirPlan = heredaOverride(reglasTipo.exigirPlan, pol.exigirPlan) ?? true;
+  if (exigirPlan) {
+    const { data, error } = await admin.from('planes_tarifa').select('*').eq('studio_id', p.studioId);
+    if (error) throw new Error(`reglasParaInvitar: ${error.message}`);
+    exigirPlan = exigePlanAlReservar(exigirPlan, (data ?? []).map(mapPlanTarifa));
+  }
+  return {
+    ventanaAbierta: ventanaCerrada(p.inicioISO, pol, reglasTipo) === null,
+    exigirPlan,
+    maxSimultaneas: pol.maxSimultaneas,
+    pendientesCuentan: pol.pendientesCuentanParaTope,
+  };
+}
+
 function ventanaCerrada(
   inicioISO: string,
   pol: Awaited<ReturnType<typeof cargarPoliticaEstudio>>,
@@ -2666,7 +2723,7 @@ function ventanaCerrada(
 // resolverVentanaCancelacion — NULL en tipos_clase = hereda el default del
 // estudio. Una sola query trae las 4 columnas de override a la vez.
 async function cargarReglasReservaTipoClase(
-  admin: SupabaseClient, studioId: string, tipoClaseId: string | null | undefined,
+  admin: SupabaseClient, studioId: string, tipoClaseId: string | null | undefined, estricto = false,
 ) {
   const vacio = {
     exigirPlan: null as boolean | null,
@@ -2676,10 +2733,11 @@ async function cargarReglasReservaTipoClase(
     requiereAprobacion: null as boolean | null,
   };
   if (!tipoClaseId) return vacio;
-  const { data } = await admin
+  const { data, error } = await admin
     .from('tipos_clase')
     .select('reserva_exigir_plan, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, permite_lista_espera, requiere_aprobacion')
     .eq('id', tipoClaseId).eq('studio_id', studioId).maybeSingle();
+  if (estricto && error) throw new Error(`cargarReglasReservaTipoClase: ${error.message}`);
   if (!data) return vacio;
   return {
     exigirPlan: data.reserva_exigir_plan as boolean | null,
@@ -2839,9 +2897,11 @@ export async function topesDeReservaTS(admin: SupabaseClient, p: {
   maxSimultaneas: number | null; maxPorDia: number | null;
   /** Ver `contarReservasActivasFuturas`: elección del estudio, de serie no. */
   pendientesCuentan?: boolean;
+  /** Lanza si no se pueden contar las reservas a la vez, en vez de dar cero. */
+  estricto?: boolean;
 }): Promise<{ excede: 'max-simultaneas'; activas: number; tope: number } | { excede: 'max-por-dia'; tiene: number; tope: number } | null> {
   if (p.maxSimultaneas != null) {
-    const [{ data: resRows }, { data: sesRows }] = await Promise.all([
+    const [{ data: resRows, error: errRes }, { data: sesRows, error: errSes }] = await Promise.all([
       admin.from('reservas').select('*').eq('studio_id', p.studioId).eq('socio_id', p.socioId),
       // Solo futuras: contarReservasActivasFuturas() solo mira sesiones por venir. Sin
       // este filtro, select('*') sin paginar traía TODO el histórico del estudio y
@@ -2849,6 +2909,7 @@ export async function topesDeReservaTS(admin: SupabaseClient, p: {
       // clases canceladas, y sin la columna no podría distinguirlas.
       admin.from('sesiones').select('id, inicio, cancelada').eq('studio_id', p.studioId).gte('inicio', new Date().toISOString()),
     ]);
+    if (p.estricto && (errRes || errSes)) throw new Error(`maxSimultaneas: ${(errRes ?? errSes)?.message}`);
     const activas = contarReservasActivasFuturas(
       p.socioId,
       (resRows ?? []).map(mapReserva),
@@ -4593,33 +4654,44 @@ export async function expirarOfertaListaEspera(params: {
 // mantiene el default para no tocar al caller original (el cron de mínimo de
 // asistentes) y, sobre todo, para no duplicar el invariante de más abajo: el
 // aviso va ANTES del UPDATE o se manda a nadie.
+//
+// `estudio_cancela` (Tentare Manager, F3a-2): cancelación MANUAL de una clase desde el móvil. Hace lo mismo que las otras
+// dos, pero la clase queda con `cancelada_motivo` NULL (= cancelada a mano, como desde el panel) y el resultado cuenta lo
+// que de verdad salió (correos, bonos) para que la pantalla no prometa más de lo hecho. Quien llama ya ha comprobado el rol
+// y que la clase no ha empezado.
 export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   studioId: string; sesionId: string;
-  motivo?: 'minimo_no_alcanzado' | 'cierre_centro';
-}): Promise<{ ok: true } | { error: string }> {
+  motivo?: 'minimo_no_alcanzado' | 'cierre_centro' | 'estudio_cancela';
+}): Promise<
+  | { ok: true; canceladas?: number; correosEnviados?: number; sinCorreo?: number; correosFallidos?: number; bonosSinDevolver?: number }
+  | { error: string; claseCancelada?: boolean }
+> {
   const motivo = params.motivo ?? 'minimo_no_alcanzado';
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
-  const { data: ses } = await admin
+  const { data: ses, error: eSes } = await admin
     .from('sesiones').select('tipo_clase_id, cancelada')
     .eq('id', params.sesionId).eq('studio_id', params.studioId).maybeSingle();
+  if (eSes) return { error: 'No se ha podido leer la clase.' };
   if (!ses) return { error: 'Sesión no encontrada' };
   const tipoClaseId = ses.tipo_clase_id as string | null;
 
   if (!ses.cancelada) {
     await admin.from('sesiones')
-      .update({ cancelada: true, cancelada_motivo: motivo })
+      .update({ cancelada: true, cancelada_motivo: motivo === 'estudio_cancela' ? null : motivo })
       .eq('id', params.sesionId).eq('cancelada', false);
   }
 
   // Incluye PENDIENTE_APROBACION (Fase 2a) — cierra un gap que ya existía en
   // dbCancelarReservasPorSesiones (solo CONFIRMADA/LISTA_ESPERA): sin esto,
   // una reserva pendiente de aprobar quedaría huérfana en una sesión cancelada.
-  const { data: afectadas } = await admin
+  const { data: afectadas, error: eAfectadas } = await admin
     .from('reservas').select('id, socio_id, estado')
     .eq('sesion_id', params.sesionId)
     .in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+  // Un fallo de lectura NO es «nadie tenía reserva»: la clase ya está cancelada y sus reservas siguen vivas.
+  if (eAfectadas) return { error: 'La clase se ha cancelado pero no se han podido leer sus reservas.', claseCancelada: true };
   // ORDEN CRÍTICO: el aviso va ANTES del UPDATE, nunca después.
   // `clase.cancelada` resuelve destinatarias en servidor filtrando
   // estado IN ('CONFIRMADA','LISTA_ESPERA','PENDIENTE_APROBACION')
@@ -4651,9 +4723,12 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
       tags: { area: 'reservas', op: 'cancelar-por-minimo' },
       extra: { sesionId: params.sesionId, studioId: params.studioId, motivo },
     });
-    return { error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas.' };
+    return { error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas.', claseCancelada: true };
   }
   const { confirmadas, devueltoPorSocia } = cancelacion;
+  let correosEnviados = 0;
+  let sinCorreo = 0;
+  let correosFallidos = 0;
 
   // CLASE_CANCELADA no manda email a propósito (catalog.ts) — aquí SÍ hay
   // dinero de por medio, así que se manda explícito. CancelacionClaseEmail ya
@@ -4665,8 +4740,8 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
       .from('socios').select('id, nombre, email')
       .in('id', confirmadas.map(r => r.socioId));
     for (const s of socias ?? []) {
-      if (!s.email) continue;
-      await enviarEmailTransaccional({
+      if (!s.email) { sinCorreo++; continue; }
+      const envio = await enviarEmailTransaccional({
         tipo: 'cancelacion', to: s.email as string, toName: (s.nombre as string) ?? 'Cliente',
         data: { ...datos, bonoDevuelto: devueltoPorSocia.get(s.id as string) === true },
         studioId: params.studioId,
@@ -4674,11 +4749,12 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
         // (`minimo-no-alcanzado`, con guiones, no el valor de columna con guion
         // bajo). Cambiarlo haría que una sesión ya cancelada antes de este
         // despliegue no reconociera su clave anterior y reenviara el correo.
-        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : 'cierre-centro'}-${params.sesionId}-${s.id}`
+        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : motivo === 'estudio_cancela' ? 'estudio-cancela' : 'cierre-centro'}-${params.sesionId}-${s.id}`
       });
+      if (envio.ok) correosEnviados++; else correosFallidos++;
     }
   }
-  return { ok: true };
+  return { ok: true, canceladas: cancelacion.canceladas, correosEnviados, sinCorreo, correosFallidos, bonosSinDevolver: cancelacion.fallos };
 }
 
 // `asignarSpotReserva` vivía aquí y se ha borrado: era el read-then-update que
@@ -7953,6 +8029,7 @@ interface FilaClaseMes {
   sesion_id: string;
   estado: string;
   cancelada_tardia: boolean | null;
+  asistencia_origen?: string | null;
   sesiones: { inicio: string; cancelada: boolean } | { inicio: string; cancelada: boolean }[] | null;
 }
 
@@ -7960,11 +8037,13 @@ async function hechosDelMes(
   admin: SupabaseClient, studioId: string, socioId: string, mes: { desde: string; hasta: string },
 ): Promise<HechoClaseMes[]> {
   const { data, error } = await admin.from('reservas')
-    .select('sesion_id, estado, cancelada_tardia, sesiones!inner(inicio, cancelada)')
+    .select('sesion_id, estado, cancelada_tardia, asistencia_origen, sesiones!inner(inicio, cancelada)')
     .eq('studio_id', studioId).eq('socio_id', socioId)
     .gte('sesiones.inicio', mes.desde).lt('sesiones.inicio', mes.hasta);
   if (error) throw new Error(error.message);
-  const filas = (data ?? []) as unknown as FilaClaseMes[];
+  // «Sin comprobar» (NO_ASISTIO que cerró el sistema) no es falta de la alumna: cuenta como una clase sin marcar.
+  const filas = ((data ?? []) as unknown as FilaClaseMes[])
+    .map(f => ({ ...f, estado: estadoParaLaAlumna(f.estado, f.asistencia_origen) as string }));
   const sesionDe = (f: FilaClaseMes) => (Array.isArray(f.sesiones) ? f.sesiones[0] : f.sesiones);
   // «Se pasó lista» = en esa clase alguien figura ASISTIDA. Solo hace falta
   // preguntarlo por las clases donde ella figura NO_ASISTIO.
@@ -8078,7 +8157,15 @@ export async function validarKioskToken(studioId: string, token: string | null):
 // si es la primera clase de una socia referida, premia a quien la invitó (con
 // tope mensual). La reserva debe pertenecer al estudio.
 
-export async function checkinPublico(params: { studioId: string; reservaId: string; origen?: 'PERSONA' | 'SISTEMA' }) {
+export async function checkinPublico(params: {
+  studioId: string; reservaId: string; origen?: 'PERSONA' | 'SISTEMA';
+  /**
+   * «Ha venido» sobre una falta (solo una persona del equipo): NO_ASISTIO → ASISTIDA en UN solo UPDATE. Antes eran
+   * dos (falta → confirmada → asistida): si el segundo fallaba, la reserva se quedaba confirmada con la penalización
+   * ya retirada. Los triggers de `reservas` retiran la penalización en la misma transacción.
+   */
+  corrigeFalta?: boolean;
+}) {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
@@ -8086,14 +8173,16 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
     .from('reservas').select('*').eq('id', params.reservaId).eq('studio_id', params.studioId).maybeSingle();
   if (!resRow) return { error: 'Reserva no encontrada' as const };
   const reserva = mapReserva(resRow as RowReservas);
-  if (reserva.estado === 'ASISTIDA') return { ok: true as const }; // idempotente
+  // Idempotente. `yaEstaba` deja a quien llama distinguir «ya la había marcado otra persona» (no cambió nada).
+  if (reserva.estado === 'ASISTIDA') return { ok: true as const, yaEstaba: true as const };
   // Solo se hace check-in de una reserva CONFIRMADA. Antes cualquier otro estado
   // (LISTA_ESPERA, CANCELADA, NO_ASISTIO) se sobrescribía a ASISTIDA: como los IDs
   // de reserva son públicos (fetchPublicStudioData los expone), con el kiosk-token
   // se podía resucitar una reserva CANCELADA o colar una de LISTA_ESPERA —saltándose
   // el aforo (plazasOcupadas cuenta ASISTIDA como ocupada) y otorgando créditos de
   // asistencia indebidos.
-  if (reserva.estado !== 'CONFIRMADA') return { error: 'La reserva no está confirmada' as const };
+  const corrigeFalta = params.corrigeFalta === true && params.origen !== 'SISTEMA' && reserva.estado === 'NO_ASISTIO';
+  if (reserva.estado !== 'CONFIRMADA' && !corrigeFalta) return { error: 'La reserva no está confirmada' as const };
 
   // Si el UPDATE falla no se sigue: antes se otorgaban créditos y se contestaba
   // `ok` sobre una asistencia que no se había guardado, y la pantalla que marca
@@ -8101,10 +8190,13 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   // Y compare-and-set sobre CONFIRMADA: si la socia cancela entre la lectura de
   // arriba y este UPDATE, no se resucita una reserva cuya plaza ya puede ser de
   // la siguiente de la lista de espera.
-  const { data: marcadas, error: eCheckin } = await admin.from('reservas')
+  // Asistencia segura (21-dic-2026): el check-in AUTOMÁTICO no pisa ninguna corrección de una persona (le quitó
+  // la asistencia o le quitó el no-show). Una persona sí puede volver a marcarla.
+  let cas = admin.from('reservas')
     .update({ estado: 'ASISTIDA', check_in_en: new Date().toISOString(), asistencia_origen: params.origen ?? 'PERSONA' })
-    .eq('id', params.reservaId).eq('estado', 'CONFIRMADA')
-    .select('id');
+    .eq('id', params.reservaId).eq('estado', corrigeFalta ? 'NO_ASISTIO' : 'CONFIRMADA');
+  if (params.origen === 'SISTEMA') cas = cas.is('asistencia_correccion', null);
+  const { data: marcadas, error: eCheckin } = await cas.select('id');
   if (eCheckin) {
     reportDbError('[checkinPublico]', eCheckin);
     return { error: 'No se ha podido registrar la asistencia' as const };
@@ -8141,7 +8233,7 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   // — en logros y en los retos cuya ventana incluya esta sesión.
   // Antes esto solo se evaluaba en el cliente y desde el portal RLS lo rechazaba.
   await evaluarGamificacionServidor(admin, params.studioId, reserva.socioId);
-  return { ok: true as const };
+  return { ok: true as const, corrigioFalta: corrigeFalta };
 }
 
 // ─── Mappers: TS (camelCase) → DB (snake_case) ───────────────────────────────

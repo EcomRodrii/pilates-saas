@@ -47,13 +47,13 @@ test('lineaDelPiloto: lo que salió, con su número', () => {
 });
 
 test('lineaDelPiloto: una FALLIDA se dice aparte, nunca sumada a las resueltas', () => {
-  assert.equal(lineaDelPiloto(2, 1), 'Tentare ha resuelto 2 acciones por su cuenta. 1 no salió: lo ves en Actividad.');
-  assert.equal(lineaDelPiloto(0, 1), 'Tentare ha intentado 1 acción por su cuenta. 1 no salió: lo ves en Actividad.');
-  assert.equal(lineaDelPiloto(0, 2), 'Tentare ha intentado 2 acciones por su cuenta. 2 no salieron: las ves en Actividad.');
+  assert.equal(lineaDelPiloto(2, 1), 'Tentare ha resuelto 2 acciones por su cuenta. 1 no salió o está sin confirmar: lo ves en Actividad.');
+  assert.equal(lineaDelPiloto(0, 1), 'Tentare ha intentado 1 acción por su cuenta. 1 no salió o está sin confirmar: lo ves en Actividad.');
+  assert.equal(lineaDelPiloto(0, 2), 'Tentare ha intentado 2 acciones por su cuenta. 2 no salieron o están sin confirmar: las ves en Actividad.');
 });
 
 test('lineaEnSeguimiento: cuánto y dónde, sin calificarlo', () => {
   assert.equal(lineaEnSeguimiento(0), null);
-  assert.equal(lineaEnSeguimiento(1), 'Tienes 1 sugerencia en seguimiento; la ves en el detalle.');
-  assert.equal(lineaEnSeguimiento(9), 'Tienes 9 sugerencias en seguimiento; las ves en el detalle.');
+  assert.equal(lineaEnSeguimiento(1), 'Tienes 1 sugerencia en seguimiento; la ves en Oportunidades.');
+  assert.equal(lineaEnSeguimiento(9), 'Tienes 9 sugerencias en seguimiento; las ves en Oportunidades.');
 });

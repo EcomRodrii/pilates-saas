@@ -195,8 +195,8 @@ export default function Contenido() {
 
       <AyudaResultado>
         Si una clase fija se queda sin clase a la que engancharse —porque cambió el horario y no se movió, o
-        porque esa clase ya no existe— lo verás en su ficha («Sin clase en este horario») y en Centro de Control,
-        dentro de «Ver todo el detalle», en vez de dejar de funcionar en silencio.
+        porque esa clase ya no existe— lo verás en su ficha («Sin clase en este horario») y en Rendimiento,
+        en la pestaña Oportunidades, en vez de dejar de funcionar en silencio.
       </AyudaResultado>
     </>
   );

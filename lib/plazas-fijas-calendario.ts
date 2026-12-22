@@ -7,6 +7,8 @@
 // cubra, clase llena, otra clase a la misma hora): ese día se dice «sin
 // reservar» en vez de pintar un check que nadie ha hecho.
 
+import { esSinComprobar } from './asistencia/sin-comprobar.ts';
+
 export type MarcaDiaFijo = 'RESERVADA' | 'ASISTIDA' | 'NO_ASISTIO' | 'NO_VA' | 'PAUSA' | 'SIN_RESERVA';
 
 export interface PlazaCalendario {
@@ -25,11 +27,17 @@ export interface PlazaCalendario {
 /** Una clase del horario, con fecha y hora ya en la zona del estudio. */
 export interface SesionCalendario { id: string; fecha: string; hora: string; salaId: string; tipoClaseId: string; cancelada: boolean }
 
-/** Una reserva DE ESTA alumna (quien llama ya las ha filtrado por ella). */
-export interface ReservaCalendario { sesionId: string; estado: string }
+/**
+ * Una reserva DE ESTA alumna (quien llama ya las ha filtrado por ella). `asistenciaOrigen` solo lo pasa el
+ * panel: con él, un NO_ASISTIO que cerró el sistema sale como «sin comprobar» (`lib/asistencia/sin-comprobar.ts`).
+ */
+export interface ReservaCalendario { sesionId: string; estado: string; asistenciaOrigen?: string | null }
 
-/** `sesionId`: la clase de ese día, para abrir su ficha. */
-export interface DiaFijo { hora: string; marca: MarcaDiaFijo; sesionId: string }
+/**
+ * `sesionId`: la clase de ese día, para abrir su ficha. `sinComprobar`: la marca es NO_ASISTIO pero nadie pasó
+ * lista (el panel lo enseña aparte; la app de la alumna no pasa el origen y no lo recibe).
+ */
+export interface DiaFijo { hora: string; marca: MarcaDiaFijo; sesionId: string; sinComprobar?: true }
 
 // Si en la misma clase hay varias reservas suyas (canceló y volvió a reservar),
 // manda la que dice lo que pasó al final.
@@ -55,11 +63,11 @@ export function marcasDelMes(
   const salida = new Map<string, DiaFijo[]>();
   const vigentes = plazas.filter((p) => p.estado !== 'BAJA');
   if (vigentes.length === 0) return salida;
-  const porSesion = new Map<string, string>();
+  const porSesion = new Map<string, ReservaCalendario>();
   for (const r of reservas) {
     if (!(r.estado in PRIORIDAD)) continue;
     const ya = porSesion.get(r.sesionId);
-    if (!ya || PRIORIDAD[r.estado] > PRIORIDAD[ya]) porSesion.set(r.sesionId, r.estado);
+    if (!ya || PRIORIDAD[r.estado] > PRIORIDAD[ya.estado]) porSesion.set(r.sesionId, r);
   }
   for (const fecha of diasDelMes(mes)) {
     const d = dow(fecha);
@@ -69,7 +77,8 @@ export function marcasDelMes(
       const s = sesiones.find((x) => !x.cancelada && x.fecha === fecha && x.hora === hora && x.salaId === p.salaId
         && (!p.tipoClaseId || x.tipoClaseId === p.tipoClaseId));
       if (!s) continue;
-      const estado = porSesion.get(s.id);
+      const reserva = porSesion.get(s.id);
+      const estado = reserva?.estado;
       const enPausa = (p.pausaDesde && p.pausaHasta && fecha >= p.pausaDesde && fecha <= p.pausaHasta)
         || (p.estado === 'PAUSADA' && fecha >= hoy);
       // Lo que ya pasó manda sobre la pausa: si vino, vino.
@@ -79,7 +88,9 @@ export function marcasDelMes(
         : fecha >= hoy ? 'SIN_RESERVA' : null;
       if (!marca) continue;
       const lista = salida.get(fecha) ?? [];
-      lista.push({ hora, marca, sesionId: s.id });
+      lista.push(marca === 'NO_ASISTIO' && esSinComprobar(estado, reserva?.asistenciaOrigen)
+        ? { hora, marca, sesionId: s.id, sinComprobar: true }
+        : { hora, marca, sesionId: s.id });
       salida.set(fecha, lista.sort((a, b) => a.hora.localeCompare(b.hora)));
     }
   }

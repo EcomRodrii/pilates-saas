@@ -10,7 +10,7 @@ import { ejecutarWidget, leerTokenDelWidget, reiniciarWidget } from '@/lib/auth/
 //
 // Protege alta de estudio (app/crear-estudio), login de equipo (app/login), el
 // portal de socias (app/portal/[slug]/{acceso,login}), la reserva pública
-// (app/reservar/[slug]) y el cambio de contraseña (configuracion/tab-perfil).
+// (app/reservar/[slug]) y el cambio de contraseña (app/(dashboard)/mi-perfil).
 // Y el acceso del widget sin marco, en su ventana de tentare.app
 // (app/widget-auth-retorno): en la web del estudio la site key no da token (110200).
 //

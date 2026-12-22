@@ -33,6 +33,10 @@ export const EVENTOS_NAVEGADOR = {
   alta_estudio_cuenta_creada: [],
   alta_estudio_email_confirmado: [],
   alta_estudio_escribe: ['paso'],
+  // El alta nueva, campo a campo (`campo`: nombre | email | contrasena; nunca lo escrito). `accion`: enfoca | escribe | sale
+  // (la primera vez de cada una por visita; `valido` solo en `sale`). `alta_estudio_envio`: qué pasó al pulsar «Crear mi estudio».
+  alta_estudio_campo: ['campo', 'accion', 'valido'],
+  alta_estudio_envio: ['resultado', 'campo'],
 
   // ── Web comercial y páginas públicas ─────────────────────────────────────
   landing_click_alta: ['ubicacion', 'pagina'],

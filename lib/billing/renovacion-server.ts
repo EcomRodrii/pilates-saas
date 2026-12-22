@@ -57,6 +57,14 @@ export interface ResultadoRenovacion {
    * lo enseña en pantalla; no se guarda en el recibo.
    */
   fallo?: boolean;
+  /**
+   * `true` = no se pudo DECIDIR (error de la base, o la cuota cambiando a la vez): no
+   * hay snapshot y el recibo queda con `entrega_pendiente_desde`, que el conciliador
+   * reintenta (`lib/billing/entregas-pendientes.ts`). Distinto de un `fallo` decidido.
+   */
+  pendiente?: boolean;
+  /** La decisión de este recibo ya estaba tomada antes de esta llamada: no se entregó nada ahora. */
+  yaDecidida?: boolean;
 }
 
 /**
@@ -137,7 +145,7 @@ async function entregarRenovacion(
   // hará que después no se ofrezca revertir.
   const guardar = async (r: ResultadoRenovacion): Promise<ResultadoRenovacion> => {
     try {
-      await admin.from('recibos').update({
+      const { error } = await admin.from('recibos').update({
         entrega_tipo: r.tipo,
         entrega_aplicada: r.aplicada,
         entrega_aplicada_en: new Date().toISOString(),
@@ -146,7 +154,14 @@ async function entregarRenovacion(
         entrega_fecha_fin_antes: r.antes?.fechaFin ?? null,
         entrega_fecha_fin_despues: r.despues?.fechaFin ?? null,
         entrega_estado_antes: r.antes?.estado ?? null,
-      }).eq('id', reciboId).eq('studio_id', studioId);
+      // Solo si nadie decidió antes: dos llamadas a la vez no se pisan el snapshot
+      // (la mensual que aplicó lo escribe en su propia transacción).
+      }).eq('id', reciboId).eq('studio_id', studioId).is('entrega_tipo', null);
+      if (error) {
+        capturar(new Error(`[renovacion] no se pudo guardar el snapshot de entrega: ${error.message}`), {
+          level: 'warning', tags: { area: 'cobros', tipo: 'renovacion' }, extra: { reciboId, studioId },
+        });
+      }
     } catch (e) {
       capturar(e instanceof Error ? e : new Error('Fallo al guardar el snapshot de entrega'), {
         level: 'warning', tags: { area: 'cobros', tipo: 'renovacion' }, extra: { reciboId, studioId },
@@ -155,13 +170,45 @@ async function entregarRenovacion(
     return r;
   };
 
+  // No se pudo decidir: sin snapshot, y con la marca que recoge el conciliador. Un
+  // recibo ya COBRADO no tiene ningún reintento PROGRAMADO fuera de esa marca (la
+  // reparación de `confirmarCobroExitoso` en «ya estaba» puede volver a pasar, y es
+  // segura por el candado por recibo de las dos entregas).
+  const dejarPendiente = async (
+    motivo: string, tipo: ResultadoRenovacion['tipo'] = 'NINGUNA', antes: FotoSuscripcion | null = null,
+  ): Promise<ResultadoRenovacion> => {
+    capturar(new Error(`[renovacion] entrega pendiente: ${motivo}`), {
+      level: 'error', tags: { area: 'renovacion', tipo: 'entrega-pendiente' }, extra: { reciboId, studioId },
+    });
+    try {
+      const { error } = await admin.from('recibos')
+        .update({ entrega_pendiente_desde: new Date().toISOString() })
+        .eq('id', reciboId).eq('studio_id', studioId).is('entrega_pendiente_desde', null);
+      if (error) {
+        capturar(new Error(`[renovacion] no se pudo marcar la entrega pendiente: ${error.message}`), {
+          level: 'error', tags: { area: 'renovacion', tipo: 'entrega-pendiente' }, extra: { reciboId, studioId },
+        });
+      }
+    } catch (e) {
+      capturar(e instanceof Error ? e : new Error('no se pudo marcar la entrega pendiente'), {
+        level: 'error', tags: { area: 'renovacion', tipo: 'entrega-pendiente' }, extra: { reciboId, studioId },
+      });
+    }
+    // Sin `fallo` a propósito: `fallo` hace que el panel pida renovar a mano, y una
+    // renovación a mano además de la del conciliador entregaría dos veces.
+    return { aplicada: false, tipo, antes, despues: antes, pendiente: true };
+  };
+
   try {
-    const { data: rec } = await admin
+    const { data: rec, error: errRec } = await admin
       .from('recibos')
       .select('suscripcion_id, entrega_tipo, entrega_aplicada, es_renovacion, tras_cancelar_cuota, fecha_vencimiento, importe')
       .eq('id', reciboId)
       .eq('studio_id', studioId)
       .maybeSingle();
+    // Un error de la base no es «no hay recibo»: decidir sobre datos vacíos
+    // guardaría NINGUNA para siempre en un cobro que sí debía entregar.
+    if (errRec) return dejarPendiente(`leer el recibo: ${errRec.message}`);
     // B1/B1b (revisión de D-6): si este recibo YA tiene snapshot de entrega,
     // su renovación ya se decidió — aplicada o no-op — y no hay nada que
     // re-aplicar NI que reescribir. Sin este guard, la reparación muda del
@@ -178,7 +225,7 @@ async function entregarRenovacion(
     if (rec?.entrega_tipo != null) {
       const tipoPrevio: ResultadoRenovacion['tipo'] =
         rec.entrega_tipo === 'BONO' || rec.entrega_tipo === 'MENSUAL' ? rec.entrega_tipo : 'NINGUNA';
-      return { aplicada: rec.entrega_aplicada === true, tipo: tipoPrevio, antes: null, despues: null };
+      return { aplicada: rec.entrega_aplicada === true, tipo: tipoPrevio, antes: null, despues: null, yaDecidida: true };
     }
     // Sin suscripción no hay nada que entregar (p. ej. una penalización). Se
     // marca NINGUNA en vez de dejarlo en blanco: distingue "no aplicaba" de
@@ -207,21 +254,34 @@ async function entregarRenovacion(
     // de renovación creado DESPUÉS de cancelar no lleva la marca y sí renueva.
     if (rec.tras_cancelar_cuota != null) return guardar(SIN_ENTREGA);
 
-    const { data: sus } = await admin
+    const { data: sus, error: errSus } = await admin
       .from('suscripciones')
       .select('id, plan_id, sesiones_restantes, fecha_fin, estado')
       .eq('id', rec.suscripcion_id)
       .eq('studio_id', studioId)
       .maybeSingle();
-    if (!sus) return guardar(SIN_ENTREGA);
+    if (errSus) return dejarPendiente(`leer la cuota: ${errSus.message}`);
+    if (!sus) {
+      // La cuota no existe: no hay nada que entregar, pero el cobro de una renovación sí entró.
+      capturar(new Error('[renovacion] renovación cobrada de una cuota que no existe: revisar devolución'), {
+        level: 'warning', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
+      });
+      return guardar(SIN_ENTREGA);
+    }
 
-    const { data: plan } = await admin
+    const { data: plan, error: errPlan } = await admin
       .from('planes_tarifa')
       .select('tipo, sesiones, periodicidad_meses, precio')
       .eq('id', sus.plan_id)
       .eq('studio_id', studioId)
       .maybeSingle();
-    if (!plan) return guardar(SIN_ENTREGA);
+    if (errPlan) return dejarPendiente(`leer la tarifa: ${errPlan.message}`);
+    if (!plan) {
+      capturar(new Error('[renovacion] renovación cobrada de una cuota sin tarifa: revisar devolución'), {
+        level: 'warning', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
+      });
+      return guardar(SIN_ENTREGA);
+    }
 
     const antes: FotoSuscripcion = {
       sesionesRestantes: (sus.sesiones_restantes ?? null) as number | null,
@@ -248,20 +308,28 @@ async function entregarRenovacion(
       const { data: saldoNuevo, error: errRenov } = await admin.rpc('renovar_bono_idempotente', {
         p_recibo_id: reciboId, p_studio_id: studioId, p_sesiones: sesionesDeTarifa(plan.tipo as string, plan.sesiones as number | null),
       });
-      if (errRenov) {
-        capturar(new Error(`[renovarBonoIdempotente] ${errRenov.message}`), {
-          tags: { area: 'renovacion' }, extra: { reciboId, studioId },
+      // La RPC es idempotente por recibo: reintentarla nunca recarga dos veces.
+      if (errRenov) return dejarPendiente(`recargar el bono: ${errRenov.message}`, 'BONO', antes);
+      // null es ambiguo en la RPC: «este recibo ya entregó» (reintento, o respuesta
+      // perdida) o «no había nada que recargar» (cuota borrada, sin sesiones). Se
+      // distingue leyendo el recibo, para no cerrar en silencio un cobro sin entrega.
+      if (saldoNuevo == null) {
+        const { data: tras, error: errTras } = await admin.from('recibos')
+          .select('entrega_aplicada').eq('id', reciboId).eq('studio_id', studioId).maybeSingle();
+        if (errTras) return dejarPendiente(`comprobar la recarga del bono: ${errTras.message}`, 'BONO', antes);
+        // Ya entregó: no se reescribe el snapshot (no pisar el de la entrega buena).
+        if (tras?.entrega_aplicada === true) return { aplicada: true, tipo: 'BONO', antes: null, despues: null };
+        capturar(new Error('[renovacion] bono cobrado que la base no pudo recargar: revisar'), {
+          level: 'error', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
         });
         return guardar({ aplicada: false, tipo: 'BONO', antes, despues: antes, fallo: true });
       }
-      // null = este recibo ya había entregado (reintento). No es un fallo, y no
-      // se reescribe el snapshot para no pisar el de la entrega buena.
-      if (saldoNuevo == null) return { aplicada: false, tipo: 'BONO', antes, despues: antes };
       return guardar({
         aplicada: true, tipo: 'BONO', antes,
         // Esta rama NO toca `fecha_fin`: se arrastra tal cual para que la
         // comprobación de interferencia no dé un falso positivo después.
-        despues: { sesionesRestantes: saldoNuevo as number, fechaFin: antes.fechaFin, estado: 'ACTIVA' },
+        // Un bono en pausa sigue en pausa: la RPC suma las sesiones sin reactivarlo.
+        despues: { sesionesRestantes: saldoNuevo as number, fechaFin: antes.fechaFin, estado: antes.estado === 'PAUSADA' ? 'PAUSADA' : 'ACTIVA' },
       });
     }
 
@@ -279,7 +347,6 @@ async function entregarRenovacion(
       // Si la consulta falla (p. ej. la migración aún no está aplicada en
       // este entorno), cae al aniversario en vez de tumbar el cobro ya
       // hecho — pero se avisa, para que el fallo no sea invisible.
-      let fechaFin: string;
       // Alinear al día 1 a una alumna existente cobrando la parte proporcional
       // (`rec-aline-…`, lib/billing/alineacion-dia1.ts): lo entregado es lo que se
       // cobró, y eso lo dice el RECIBO (su vencimiento), no el ajuste de hoy ni el
@@ -292,60 +359,91 @@ async function entregarRenovacion(
           cuotaCentimos: precioPlanCentimos,
         })
         : null;
-      if (finAlineacion) {
-        fechaFin = finAlineacion;
-      } else if (sus.fecha_fin) {
+      // El nuevo fin se calcula desde el vencimiento ACTUAL: si cambia mientras se
+      // escribe (p. ej. una pausa que termina y suma sus días), se recalcula. Si la
+      // configuración del estudio no se puede leer, NO se adivina: queda pendiente.
+      const calcularFin = async (finActual: string | null): Promise<{ fin: string } | { error: string }> => {
+        if (finAlineacion) return { fin: finAlineacion };
+        if (!finActual) return { fin: proximoFinNatural({ periodicidadMeses: plan.periodicidad_meses }) };
         const { data: est, error: errEst } = await admin.from('studios').select('cobro_dia_1_activo').eq('id', studioId).maybeSingle();
-        if (errEst) {
-          capturar(new Error(`[cobroDia1Activo] ${errEst.message}`), {
-            level: 'warning', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
-          });
-        }
+        if (errEst) return { error: `leer el cobro el día 1: ${errEst.message}` };
         // «Cobrar la parte proporcional del primer mes»: sus cuotas nacen con el
         // ciclo hasta fin de mes y se renuevan el día 1. SOLO se realinea una cuota
-        // que ya acaba en fin de mes (la prorrateada): las de aniversario no se
-        // tocan. Va en una consulta aparte y solo cuando hace falta, para que un
-        // entorno sin la columna (migración sin aplicar) no pierda `cobro_dia_1_activo`.
+        // que ya acaba en fin de mes (la prorrateada): las de aniversario no se tocan.
         let alinear = est?.cobro_dia_1_activo === true || esAlineacion;
-        if (!alinear && terminaEnFinDeMes(sus.fecha_fin as string)) {
+        if (!alinear && terminaEnFinDeMes(finActual)) {
           const { data: estPro, error: errPro } = await admin.from('studios').select('cobro_proporcional_alta_activo').eq('id', studioId).maybeSingle();
-          if (errPro) {
-            capturar(new Error(`[cobroProporcionalAlta] ${errPro.message}`), {
-              level: 'warning', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
-            });
-          }
+          if (errPro) return { error: `leer el cobro proporcional: ${errPro.message}` };
           alinear = estPro?.cobro_proporcional_alta_activo === true;
         }
-        fechaFin = alinear
-          ? proximoFinAlineadoDia1(sus.fecha_fin as string, { periodicidadMeses: plan.periodicidad_meses })
-          : proximoFinDesdeVencimiento(sus.fecha_fin as string, { periodicidadMeses: plan.periodicidad_meses });
-      } else {
-        fechaFin = proximoFinNatural({ periodicidadMeses: plan.periodicidad_meses });
-      }
-      if (sus.fecha_fin && sus.fecha_fin >= fechaFin) {
-        return guardar({ aplicada: false, tipo: 'MENSUAL', antes, despues: antes });
-      }
-      const { error: errExtension } = await admin
-        .from('suscripciones')
-        // `baja_al_vencer: false`: si se ha cobrado una renovación es que se
-        // queda (p. ej. la renueva ella misma desde el portal), así que una baja
-        // programada antes deja de aplicar (migr 20260913215533).
-        .update({ fecha_fin: fechaFin, estado: 'ACTIVA', baja_al_vencer: false })
-        .eq('id', sus.id)
-        .eq('studio_id', studioId);
-      // Antes no se miraba el error y se guardaba `aplicada: true`: un UPDATE que
-      // falló quedaba registrado como una entrega hecha. Ahora se dice la verdad
-      // (no se aplicó) y quien cobra a mano lo sabe.
-      if (errExtension) {
-        capturar(new Error(`[renovarMensual] ${errExtension.message}`), {
-          level: 'error', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
+        return {
+          fin: alinear
+            ? proximoFinAlineadoDia1(finActual, { periodicidadMeses: plan.periodicidad_meses })
+            : proximoFinDesdeVencimiento(finActual, { periodicidadMeses: plan.periodicidad_meses }),
+        };
+      };
+
+      // ⚠️ La extensión y su snapshot van en UNA transacción con el recibo
+      // bloqueado (`extender_cuota_por_recibo`, migr 20261221150000): si la
+      // respuesta se pierde, el recibo ya dice MENSUAL y un reintento no suma otro
+      // periodo. La escritura compara el estado y el vencimiento leídos; si
+      // cambiaron (una pausa que empieza o termina a la vez), se relee y se
+      // recalcula. Una cuota PAUSADA sigue PAUSADA: lo cobrado se entrega
+      // (el periodo se extiende) y la pausa decide cuándo vuelve a estar activa.
+      let estadoLeido = antes.estado;
+      let finLeido = antes.fechaFin;
+      for (let intento = 0; intento < 2; intento++) {
+        const calculo = await calcularFin(finLeido);
+        if ('error' in calculo) return dejarPendiente(calculo.error, 'MENSUAL', antes);
+        const fechaFin = calculo.fin;
+        const leido: FotoSuscripcion = { sesionesRestantes: antes.sesionesRestantes, fechaFin: finLeido, estado: estadoLeido };
+        if (finLeido && finLeido >= fechaFin) {
+          return guardar({ aplicada: false, tipo: 'MENSUAL', antes: leido, despues: leido });
+        }
+        const { data: res, error: errExtension } = await admin.rpc('extender_cuota_por_recibo', {
+          p_recibo_id: reciboId, p_studio_id: studioId,
+          p_estado_leido: estadoLeido, p_fin_leido: finLeido, p_fin_nuevo: fechaFin,
         });
-        return guardar({ aplicada: false, tipo: 'MENSUAL', antes, despues: antes, fallo: true });
+        // Un error puede ser «no se escribió» o «se escribió y no llegó la
+        // respuesta»: en los dos casos queda pendiente, y la transacción por
+        // recibo hace que el reintento no duplique.
+        if (errExtension) return dejarPendiente(`extender la cuota: ${errExtension.message}`, 'MENSUAL', antes);
+        const resultado = (res as { resultado?: string; estado?: string; aplicada?: boolean } | null) ?? null;
+        switch (resultado?.resultado) {
+          case 'APLICADA':
+            // El snapshot ya lo escribió la RPC, en la misma transacción.
+            return {
+              aplicada: true, tipo: 'MENSUAL', antes: leido,
+              despues: { sesionesRestantes: antes.sesionesRestantes, fechaFin, estado: resultado.estado ?? null },
+            };
+          case 'YA_DECIDIDO':
+            return { aplicada: resultado.aplicada === true, tipo: 'MENSUAL', antes: null, despues: null, yaDecidida: true };
+          case 'CAMBIO':
+            break;
+          case 'NO_COBRADO':
+            // El dinero ya no está (devuelto mientras tanto): no se extiende. Queda
+            // pendiente y el conciliador, al ver el recibo no cobrado, la cierra.
+            return dejarPendiente(`el recibo ya no está cobrado (${String((res as { estado_recibo?: string }).estado_recibo)})`, 'MENSUAL', antes);
+          default:
+            return dejarPendiente(`respuesta inesperada al extender: ${JSON.stringify(res)}`, 'MENSUAL', antes);
+        }
+        // La cuota cambió entre la lectura y la escritura: se relee. Un error al
+        // releer NO es una cuota vacía: no se recalcula con datos nulos.
+        const { data: releida, error: errRelectura } = await admin
+          .from('suscripciones').select('estado, fecha_fin').eq('id', sus.id).eq('studio_id', studioId).maybeSingle();
+        if (errRelectura) return dejarPendiente(`releer la cuota: ${errRelectura.message}`, 'MENSUAL', antes);
+        if (!releida) {
+          // La cuota se borró mientras se cobraba: no hay periodo que extender y
+          // reintentarlo no cambia nada. Se decide, y se avisa para devolver el dinero.
+          capturar(new Error('[renovarMensual] renovación cobrada de una cuota que ya no existe: revisar devolución'), {
+            level: 'error', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
+          });
+          return guardar({ aplicada: false, tipo: 'MENSUAL', antes, despues: antes, fallo: true });
+        }
+        estadoLeido = (releida.estado ?? null) as string | null;
+        finLeido = (releida.fecha_fin ?? null) as string | null;
       }
-      return guardar({
-        aplicada: true, tipo: 'MENSUAL', antes,
-        despues: { sesionesRestantes: antes.sesionesRestantes, fechaFin, estado: 'ACTIVA' },
-      });
+      return dejarPendiente('la cuota cambió dos veces mientras se extendía', 'MENSUAL', antes);
     }
 
     return guardar({ aplicada: false, tipo: 'NINGUNA', antes, despues: antes });
@@ -358,7 +456,8 @@ async function entregarRenovacion(
     });
     // Se sale SIN snapshot a propósito: el recibo se queda con
     // `entrega_aplicada` NULL ("no lo sé"), que es lo que evitará que se ofrezca
-    // revertir algo que no se sabe si llegó a pasar.
-    return { aplicada: false, tipo: 'NINGUNA', antes: null, despues: null, fallo: true };
+    // revertir algo que no se sabe si llegó a pasar. Y queda pendiente para que el
+    // conciliador lo reintente: BONO y MENSUAL son idempotentes por recibo.
+    return dejarPendiente(e instanceof Error ? e.message : 'excepción al aplicar la renovación');
   }
 }

@@ -88,14 +88,15 @@ export async function fichaInstructoraPendiente(
   const limpio = email.trim();
   if (!limpio || !studioId) return null;
   const { data, error } = await admin
-    .from('instructores').select('id, nombre')
+    .from('instructores').select('*')
     .eq('studio_id', studioId).is('auth_user_id', null)
     .eq('rol', 'INSTRUCTOR').neq('activo', false)
     .ilike('email', escaparLike(limpio))
-    .order('id')
-    .limit(1);
+    .order('id');
   if (error) throw error;
-  const fila = (data ?? [])[0] as { id: string; nombre: string | null } | undefined;
+  // A quien se le quitó el acceso no se le vuelve a ofrecer. Se filtra aquí (y no en la consulta)
+  // para que funcione también antes de aplicar la migración que crea la columna.
+  const fila = (data ?? []).find(f => (f as { acceso_bloqueado?: boolean }).acceso_bloqueado !== true) as { id: string; nombre: string | null } | undefined;
   return fila ? { instructorId: fila.id, nombre: fila.nombre || 'Instructor' } : null;
 }
 

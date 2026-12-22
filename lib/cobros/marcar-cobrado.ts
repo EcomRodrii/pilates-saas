@@ -131,6 +131,8 @@ export interface ResultadoReciboMarcado {
   numeroFactura?: string;
   /** `true` solo si ESTA petición cobró y no pudo entregar el plan (bono o mensual): hay que renovarlo a mano. */
   renovacionFallida?: boolean;
+  /** Cobrado, con la entrega de la renovación pendiente: la completa sola el conciliador. NO es «renuévalo a mano». */
+  renovacionPendiente?: boolean;
   error?: string;
 }
 
@@ -157,6 +159,26 @@ export function resultadoNoCobrable(reciboId: string, error: string): ResultadoR
 export const MENSAJE_COBRADO_SIN_RENOVAR =
   'Cobro registrado, pero no se ha podido renovar el plan del cliente. Renuévalo a mano desde su ficha.';
 
+/**
+ * Cobrado, y la renovación se completará sola (la recoge el conciliador; sin plazo prometido: su programación en producción no está verificada). NO pide renovar a
+ * mano: hacerlo entregaría dos periodos por un cobro (la base lo impide: `ENTREGA_RENOVACION_PENDIENTE`).
+ */
+export const MENSAJE_COBRADO_RENOVACION_PENDIENTE =
+  'Cobro registrado. La renovación del plan se completará sola en la próxima conciliación automática; no hace falta renovarlo a mano.';
+
+/** Lo que falta cuando el servidor no pudo sellar la factura de un cobro que sí entró. */
+export const FRASE_FACTURA_PENDIENTE =
+  'La factura ha quedado pendiente de sellar: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.';
+
+/**
+ * El texto de recepción para cada desenlace de una renovación cobrada sin entregar en el acto.
+ * Con la factura sin sellar se dice también: la renovación manda, pero el NIF no se arregla solo.
+ */
+export function mensajeDeRenovacion(motivo: 'RENOVAR_A_MANO' | 'RENOVACION_EN_CURSO', selladoOk = true): string {
+  const base = motivo === 'RENOVAR_A_MANO' ? MENSAJE_COBRADO_SIN_RENOVAR : MENSAJE_COBRADO_RENOVACION_PENDIENTE;
+  return selladoOk ? base : `${base} ${FRASE_FACTURA_PENDIENTE}`;
+}
+
 function mensajeNoCobrable(estado: string | null | undefined): string {
   // El único que no es «ya no hay nada que cobrar»: hay dinero en camino y
   // marcarlo a mano encima es la puerta al doble cobro.
@@ -174,6 +196,7 @@ export function resultadoDeConfirmacion(reciboId: string, r: ResultadoConfirmarC
         reciboId, resultado: 'aplicada', selladoOk: r.selladoOk,
         ...(r.numeroFactura ? { numeroFactura: r.numeroFactura } : {}),
         ...(r.renovacionFallida ? { renovacionFallida: true } : {}),
+        ...(r.renovacionPendiente ? { renovacionPendiente: true } : {}),
       };
     }
     if (r.transicion === 'ya_estaba') return { reciboId, resultado: 'ya_estaba', selladoOk: true };
@@ -351,15 +374,38 @@ export function trocear<T>(xs: readonly T[], tamano: number): T[][] {
 // ── Lo que devuelven las funciones del contexto ─────────────────────────────
 
 /**
- * `marcarCobrado` (un recibo). `cobroRegistrado` = el dinero SÍ quedó registrado
- * y solo falta la factura: quien llama nunca debe tratarlo como «no pasó nada,
+ * Por qué un cobro registrado no salió redondo. En los tres el dinero SÍ entró (nunca
+ * «reintenta»); cambia lo que recepción tiene que hacer:
+ *  · `FACTURA_PENDIENTE` — falta sellar la factura;
+ *  · `RENOVAR_A_MANO` — no se pudo entregar el plan: hay que renovarlo desde la ficha;
+ *  · `RENOVACION_EN_CURSO` — la entrega la completa sola el conciliador. Es un aviso,
+ *    no un fallo: renovarla a mano daría dos periodos por un cobro.
+ */
+export type MotivoCobroRegistrado = 'FACTURA_PENDIENTE' | 'RENOVAR_A_MANO' | 'RENOVACION_EN_CURSO';
+
+/** El motivo de un cobro aplicado cuya renovación no quedó entregada en el acto; `null` si se entregó (o no era renovación). */
+export function motivoDeRenovacion(d: { renovacionFallida?: boolean; renovacionPendiente?: boolean }): 'RENOVAR_A_MANO' | 'RENOVACION_EN_CURSO' | null {
+  // «A mano» manda: si el servidor dice que no pudo entregarla, nadie la va a completar solo.
+  if (d.renovacionFallida) return 'RENOVAR_A_MANO';
+  if (d.renovacionPendiente) return 'RENOVACION_EN_CURSO';
+  return null;
+}
+
+/** El motivo de un resultado de cobro, o `null` si no es un «cobrado, pero…». */
+export function motivoDeCobroRegistrado(r: ResultadoMarcarCobrado | ResultadoFacturaDirecta): MotivoCobroRegistrado | null {
+  return 'cobroRegistrado' in r && r.cobroRegistrado ? r.motivo : null;
+}
+
+/**
+ * `marcarCobrado` (un recibo). `cobroRegistrado` = el dinero SÍ quedó registrado y
+ * algo quedó por hacer (`motivo`): quien llama nunca debe tratarlo como «no pasó nada,
  * reintenta». `yaEstaba` = estaba cobrado (o figura cobrado al releer): no es un
  * error, y no se manda justificante.
  */
 export type ResultadoMarcarCobrado =
   | { ok: true; yaEstaba?: boolean; numeroFactura?: string }
   | { ok: false; error: string }
-  | { ok: false; error: string; cobroRegistrado: true; numeroFactura?: string };
+  | { ok: false; error: string; cobroRegistrado: true; motivo: MotivoCobroRegistrado; numeroFactura?: string };
 
 /**
  * «Nueva factura» y el cobro de una cita: un cobro al contado de UN recibo. Se crea
@@ -368,13 +414,13 @@ export type ResultadoMarcarCobrado =
  *  · `{ ok: true }` — cobrado y con su factura;
  *  · `{ ok: false, error }` — NO se creó nada (o ni siquiera se llegó a escribir):
  *    reintentar es seguro;
- *  · `cobroRegistrado` — el dinero SÍ entró y lo que falló es la factura: no reenviar;
+ *  · `cobroRegistrado` — el dinero SÍ entró y algo quedó por hacer (`motivo`): no reenviar;
  *  · `cobroSinConfirmar` — el recibo EXISTE pero no consta cobrado (el servidor dijo
  *    que no, o no se supo): está en «Quién me debe», y reenviar crearía otro.
  */
 export type ResultadoFacturaDirecta =
   | ResultadoEscritura
-  | { ok: false; error: string; cobroRegistrado: true }
+  | { ok: false; error: string; cobroRegistrado: true; motivo: MotivoCobroRegistrado }
   | { ok: false; error: string; cobroSinConfirmar: true };
 
 export interface ConteoLote {
@@ -384,6 +430,8 @@ export interface ConteoLote {
   yaEstaban: number;
   /** De los cobrados, con la factura pendiente de sellar. */
   sinFactura: number;
+  /** De los cobrados, con la renovación completándose sola (no renovar a mano). */
+  renovacionEnCurso: number;
   /** De los cobrados, sin poder entregar el plan (bono o mensual): hay que renovarlo a mano. */
   sinRenovar: number;
   /** Seguro que NO se cobraron (por un fallo o porque ya no eran cobrables). */
@@ -397,7 +445,7 @@ export interface ConteoLote {
 export type ResumenCobroEnLote = ({ ok: true } | { ok: false; error: string }) & ConteoLote;
 
 export function resumenDeLote(desenlaces: DesenlaceCobroManual[]): ResumenCobroEnLote {
-  const c: ConteoLote = { cobrados: 0, yaEstaban: 0, sinFactura: 0, sinRenovar: 0, noCobrados: 0, anulados: 0, sinConfirmar: 0 };
+  const c: ConteoLote = { cobrados: 0, yaEstaban: 0, sinFactura: 0, renovacionEnCurso: 0, sinRenovar: 0, noCobrados: 0, anulados: 0, sinConfirmar: 0 };
   let primerNo: string | undefined;
   let primerDuda: string | undefined;
   for (const d of desenlaces) {
@@ -405,6 +453,7 @@ export function resumenDeLote(desenlaces: DesenlaceCobroManual[]): ResumenCobroE
       c.cobrados++;
       if (!d.selladoOk) c.sinFactura++;
       if (d.renovacionFallida) c.sinRenovar++;
+      if (d.renovacionPendiente) c.renovacionEnCurso++;
     } else if (d.resultado === 'ya_estaba' || d.resultado === 'cobrado_al_releer') {
       c.yaEstaban++;
     } else if (d.resultado === 'penalizacion_anulada') {
@@ -421,6 +470,11 @@ export function resumenDeLote(desenlaces: DesenlaceCobroManual[]): ResumenCobroE
   const partes = [`${c.cobrados} de ${desenlaces.length} cobrados.`];
   if (c.noCobrados) partes.push(`${c.noCobrados} sin cobrar: ${primerNo ?? 'no se ha podido guardar.'}`);
   if (c.sinConfirmar) partes.push(`${c.sinConfirmar} sin confirmar: ${primerDuda ?? 'compruébalo antes de volver a cobrar.'}`);
+  // De los que SÍ se cobraron, lo que quedó por hacer: en un lote parcial también se dice
+  // (las pantallas solo enseñan `error`, y un plan sin entregar no puede quedar callado).
+  if (c.sinRenovar) partes.push(`${c.sinRenovar} cobrado${c.sinRenovar === 1 ? '' : 's'} sin poder renovar el plan: renuévalo a mano desde la ficha.`);
+  if (c.renovacionEnCurso) partes.push(`${c.renovacionEnCurso} con la renovación completándose sola (no la renueves a mano).`);
+  if (c.sinFactura) partes.push(`${c.sinFactura} con la factura pendiente de sellar.`);
   return { ok: false, error: partes.join(' '), ...c };
 }
 
@@ -434,6 +488,7 @@ export function textoLoteCobrado(r: ConteoLote, saltados: readonly { importe: nu
   if (r.yaEstaban) partes.push(`${r.yaEstaban} ya ${r.yaEstaban === 1 ? 'estaba cobrado' : 'estaban cobrados'}`);
   if (r.sinFactura) partes.push(`${r.sinFactura} con la factura pendiente de sellar`);
   if (r.sinRenovar) partes.push(`${r.sinRenovar} sin poder renovar el plan: renuévalo a mano desde la ficha`);
+  if (r.renovacionEnCurso) partes.push(`${r.renovacionEnCurso} con la renovación completándose sola (no la renueves a mano)`);
   const base = partes.join(' · ');
   return saltados.length > 0 ? `${base}. ${fraseSaltados(saltados)}.` : base;
 }

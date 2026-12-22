@@ -72,6 +72,8 @@ export type ResultadoEntrada =
  */
 export const COLUMNAS_EXCLUIDAS: Readonly<Record<string, readonly string[]>> = {
   ingresos_manuales: ['cliente', 'nif', 'nota'],
+  // La marca de corrección (ruido: la pone el trigger a la vez) y datos de terceros o texto libre de la reserva.
+  reservas: ['asistencia_correccion', 'nombre_externo', 'id_cliente_externo', 'valoracion_experiencia', 'cancelada_motivo'],
 };
 
 /** Los índices del libro rechazan una entrada de más de ~2.700 bytes: los ids se recortan como en el trigger. */

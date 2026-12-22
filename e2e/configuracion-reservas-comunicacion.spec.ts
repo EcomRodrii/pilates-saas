@@ -164,7 +164,7 @@ for (const vista of VISTAS) {
       // El recordatorio ya no es un texto fijo: es la fila de «Avisos en el móvil», con la antelación del estudio.
       await expect(page.locator('[data-fila-informativa]')).toHaveCount(0);
       await expect(page.locator('#fila-herramienta-avisos-del-movil')).toContainText('Recordatorio 24 h y 1 h');
-      await expect(page.locator('#fila-automatizaciones')).toHaveAttribute('href', '/automatizaciones');
+      await expect(page.locator('#fila-automatizaciones')).toHaveAttribute('href', '/rendimiento?tab=autopilot');
       expect(await desborde(page), 'Comunicación se sale de lado').toBeLessThanOrEqual(0);
 
       await abrir(page, 'configuracion?tab=conexiones');
@@ -215,7 +215,8 @@ test.describe('Reservas: guardar', () => {
     await guardar(page).click();
     const pregunta = page.getByRole('dialog', { name: '¿Cambiar el cargo?' });
     await expect(pregunta).toBeVisible();
-    await expect(pregunta.getByText(/^Si cancela con menos de 12 h o no viene sin avisar, se le cobran 8 € cuando lo apruebes\./)).toBeVisible();
+    // Asistencia segura: de serie solo se cobra el «no vino» que marca una persona.
+    await expect(pregunta.getByText(/^Si cancela con menos de 12 h o marcas que no vino, se le cobran 8 € cuando lo apruebes\./)).toBeVisible();
     expect(patches, 'preguntar no escribe').toHaveLength(0);
 
     await page.getByRole('button', { name: 'Sí, guardarlo' }).click();
@@ -227,6 +228,8 @@ test.describe('Reservas: guardar', () => {
       penalizacion_aplica_no_show: true, penalizacion_cobro_automatico: false,
       // De serie: se cobra desde la primera falta (migr 20261110121922).
       penalizacion_umbral_faltas: 1, penalizacion_umbral_ventana_dias: 90,
+      // Va con el grupo del cargo (migr 20261221130000): de serie, «sin comprobar» no se cobra.
+      penalizar_no_show_automatico: false,
     });
   });
 

@@ -311,6 +311,9 @@ export interface Studio {
   // hacia atrás cuentan las faltas de una alumna (30, 60, 90, 180 o 365).
   penalizacionUmbralFaltas: number;
   penalizacionUmbralVentanaDias: number;
+  // Asistencia segura (migr 20261221130000): ¿penaliza también el no-show que marca el sistema (barrido nocturno de una
+  // clase con lista sin pasar)? false (default) = solo el que marca una persona.
+  penalizarNoShowAutomatico: boolean;
   // Política de congelación (migr 20261110121938): si se pueden congelar cuotas y bonos, y lo máximo que una congelación
   // alarga su fecha de fin (null = sin tope, como siempre).
   congelacionPermitida: boolean;
@@ -1217,6 +1220,8 @@ export interface Instructor {
   avatar?: string | null;
   fotoUrl?: string | null;
   rol: Rol;
+  /** Ausente = sí da clases. */
+  daClases?: boolean;
   authUserId: string | null;
   // Bio pública (P1 auditoría Momence-vs-Tentare) — null = sin bio, no se
   // muestra nada. Pasa a mapInstructorPublico() sin filtrar: es un dato
@@ -1257,6 +1262,8 @@ export interface Sesion {
   // Serie de clases recurrentes (I-3): sesiones creadas juntas comparten id de
   // serie, para editar/cancelar "esta y las siguientes". null = clase suelta.
   serieId?: string | null;
+  /** Se cambió solo esta fecha de la serie: `renovar_serie` no la copia. */
+  esExcepcion?: boolean;
   // Rediseño del Calendario: texto libre, sin categorías ni histórico propio.
   // null/undefined = sin incidencia abierta. "Resolver" la pone a null.
   // Opcional (no obligatorio en cada fixture/factory de Sesion del repo, que
@@ -1316,6 +1323,12 @@ export interface Reserva {
    * es anterior a que se rastreara.
    */
   bonoSuscripcionId?: string | null;
+  /**
+   * Quién decidió ASISTIDA/NO_ASISTIO (`reservas.asistencia_origen`, migr 20261112233833): 'PERSONA' o
+   * 'SISTEMA'; null fuera de esos estados. NO_ASISTIO + 'SISTEMA' es «sin comprobar»
+   * (`lib/asistencia/sin-comprobar.ts`), no una falta.
+   */
+  asistenciaOrigen?: 'PERSONA' | 'SISTEMA' | null;
 }
 
 export interface Recibo {

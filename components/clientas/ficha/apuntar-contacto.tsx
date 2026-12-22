@@ -11,7 +11,7 @@ import {
 import { cn } from '@/lib/utils';
 
 // «Apuntar un contacto»: cómo hablaste con ella, qué te dijo y, si quieres, una
-// nota. Lo lee todo el equipo (y el Centro de Control: deja de proponer
+// nota. Lo lee todo el equipo (y Rendimiento: deja de proponer
 // escribirle a quien acabas de llamar). Solo dice «apuntado» cuando el servidor
 // lo ha guardado; si no, enseña por qué y no se cierra.
 
@@ -104,7 +104,7 @@ function Contenido({ socioId, nombre, ella, lo, canalInicial, onCerrar, onHecho 
           <div className="min-w-0">
             <DialogTitle className="text-base font-semibold text-foreground">¿Cómo ha ido con {nombre}?</DialogTitle>
             <DialogDescription className="mt-0.5 text-[13px] text-muted-foreground text-pretty">
-              Queda en su historia para todo el equipo, y el Centro de Control lo tiene en cuenta antes de proponerte escribirle otra vez.
+              Queda en su historia para todo el equipo, y Tentare lo tiene en cuenta antes de proponerte escribirle otra vez.
             </DialogDescription>
           </div>
         </div>
@@ -151,7 +151,7 @@ function Contenido({ socioId, nombre, ella, lo, canalInicial, onCerrar, onHecho 
           </div>
           {resultado === 'NO_QUIERE_SEGUIR' && (
             <p className="mt-2 text-[12.5px] text-muted-foreground text-pretty">
-              El Centro de Control dejará de proponerte recuperar{lo}: solo te avisará si es {ella} quien intenta volver. Si quieres dar{lo} de baja, se hace aparte desde su ficha.
+              Tentare dejará de proponerte recuperar{lo}: solo te avisará si es {ella} quien intenta volver. Si quieres dar{lo} de baja, se hace aparte desde su ficha.
             </p>
           )}
         </fieldset>

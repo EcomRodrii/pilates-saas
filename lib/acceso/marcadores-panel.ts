@@ -1,4 +1,5 @@
 import { checkinPublico } from '@/lib/db/supabase-data-admin';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { abrirPuertaDelEstudio, tieneKisi } from '@/lib/kisi-servidor';
 import type { Marcadores } from '@/lib/acceso/escanear-servidor';
 
@@ -10,7 +11,15 @@ export function marcadoresDelPanel(studioId: string): Marcadores {
   return {
     async marcar(reservaId) {
       const r = await checkinPublico({ studioId, reservaId });
-      return 'error' in r ? { ok: false, error: r.error ?? 'No se ha podido registrar la asistencia.' } : { ok: true };
+      if (!('error' in r)) return { ok: true, yaEstaba: 'yaEstaba' in r };
+      // Dos lecturas a la vez (Llegadas y la lista, dos recepcionistas): la otra la marcó entre nuestra
+      // lectura y nuestro check-in. Está registrada; no es un fallo. Lo mismo que hace la lista.
+      const admin = getSupabaseAdmin();
+      if (admin) {
+        const { data } = await admin.from('reservas').select('estado').eq('id', reservaId).eq('studio_id', studioId).maybeSingle();
+        if (data?.estado === 'ASISTIDA') return { ok: true, yaEstaba: true };
+      }
+      return { ok: false, error: r.error ?? 'No se ha podido registrar la asistencia.' };
     },
     tienePuerta() {
       return tieneKisi(studioId);

@@ -59,7 +59,7 @@ export const NAV_NETWORK: EnlaceNav = { href: '/network', label: 'Tentare Networ
  * la página que más tráfico recibe.
  */
 export const SALIDAS = {
-  funcionalidades: { href: '/funcionalidades', label: 'Ver las 17 funcionalidades' },
+  funcionalidades: { href: '/funcionalidades', label: 'Ver las 22 funcionalidades' },
   sustituciones: { href: '/funcionalidades/sustituciones', label: 'Cómo funcionan las sustituciones' },
   precio: { href: '/precios', label: 'Ver los planes en detalle' },
   comparativa: { href: '/comparativa', label: 'Comparar con otras plataformas' },

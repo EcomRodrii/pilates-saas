@@ -101,6 +101,13 @@ export async function POST(req: NextRequest) {
       .select('id');
     // 23505: otra vía (el panel) la ha unido a la vez en esta sede.
     if (errUpdate?.code === '23505') return otroAcceso();
+    // El estudio le quitó el acceso: la guardia de la base de datos no deja unirla.
+    if (errUpdate?.code === '23514') {
+      return NextResponse.json(
+        { error: 'Esta invitación ya no está disponible. Pídele a tu estudio que la revise.', code: 'SIN_INVITACION' },
+        { status: 409 },
+      );
+    }
     if (errUpdate) throw errUpdate;
     if ((unidas ?? []).length === 0) {
       return NextResponse.json(

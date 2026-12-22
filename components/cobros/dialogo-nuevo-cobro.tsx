@@ -27,6 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { CasillaRenovacion } from './casilla-renovacion';
 import { BuscarClienta } from './buscar-clienta';
 import type { AvisosCobros } from './use-acciones-recibo';
+import { motivoDeCobroRegistrado } from '@/lib/cobros/marcar-cobrado';
 
 const METODOS: { id: MetodoCobro; texto: string }[] = [
   { id: 'EFECTIVO', texto: 'Efectivo' },
@@ -135,7 +136,9 @@ function Formulario({ onCerrar, onOcupado, avisos, socioFijo }: {
         // El recibo ya existe (cobrado, o pendiente en «Quién me debe»): reenviar el
         // formulario lo duplicaría. Se cierra y se dice qué ha pasado.
         if ('cobroRegistrado' in res || 'cobroSinConfirmar' in res) {
-          avisos.error(res.error);
+          // «Es la renovación de su plan» con la entrega completándose sola: aviso, no fallo.
+          if (motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO') avisos.ok(res.error);
+          else avisos.error(res.error);
           onCerrar();
           return;
         }

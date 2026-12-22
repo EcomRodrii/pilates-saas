@@ -1,5 +1,5 @@
 // Qué pasa DE VERDAD al pulsar el botón principal de una recomendación del
-// Centro de Control. Lo hace el servidor (`ejecutarRecomendacion`,
+// Rendimiento. Lo hace el servidor (`ejecutarRecomendacion`,
 // lib/inngest/decision.ts, tras DECISION_APPROVED), y este módulo lo dice antes
 // del clic para que el botón no prometa otra cosa. El veredicto pintaba un
 // «Hecho» genérico que, según la recomendación, cobraba la tarjeta de una socia

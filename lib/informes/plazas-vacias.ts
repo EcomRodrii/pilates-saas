@@ -17,6 +17,7 @@
 // base («2 tarde · 1 sin venir, de 9 reservas»), y solo desde un umbral.
 
 import { canceladasCompensables, llegoAOcuparPlaza, type ReservaDeLaSemana } from '../recuperaciones/derecho-semanal.ts';
+import { esNoVinoComprobado } from '../asistencia/sin-comprobar.ts';
 
 /** Con menos, no sale: dos cancelaciones en un trimestre no dicen nada de nadie. */
 export const UMBRAL_PLAZAS_VACIAS = 3;
@@ -31,13 +32,14 @@ export interface ReservaPlazasVacias extends ReservaDeLaSemana {
   cancelada_tardia?: unknown;
   cancelada_motivo?: unknown;
   origen?: unknown;
+  asistencia_origen?: unknown;
 }
 
 export interface FilaPlazasVacias {
   socioId: string;
   /** Canceladas fuera de plazo, con plaza y sin volver a esa clase (una por clase). */
   tarde: number;
-  /** No vino («NO_ASISTIO»). */
+  /** No vino («NO_ASISTIO» que marcó una persona; lo que cerró el sistema sin lista es «sin comprobar» y no cuenta). */
   sinVenir: number;
   /** Las reservas del periodo en las que llegó a tener plaza: la base de la cifra. */
   conPlaza: number;
@@ -66,7 +68,7 @@ export function plazasQueDejaronVacias(reservas: ReservaPlazasVacias[]): FilaPla
     const canceladas = suyas.filter(r => r.estado === 'CANCELADA');
     const tardias = canceladas.filter(r => r.cancelada_tardia === true);
     const tarde = canceladasCompensables(tardias, suyas).length;
-    const sinVenir = suyas.filter(r => r.estado === 'NO_ASISTIO').length;
+    const sinVenir = suyas.filter(r => esNoVinoComprobado(r.estado, r.asistencia_origen)).length;
     const conPlaza = suyas.filter(r => USAN_PLAZA.has(String(r.estado))).length
       + canceladas.filter(r => llegoAOcuparPlaza(r)).length;
     if (tarde + sinVenir >= UMBRAL_PLAZAS_VACIAS) filas.push({ socioId, tarde, sinVenir, conPlaza });

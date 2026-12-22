@@ -49,8 +49,11 @@ export interface Actor {
 }
 
 export interface Marcadores {
-  /** Marca ASISTIDA con el dueño de siempre de su puerta. */
-  marcar(reservaId: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  /**
+   * Marca ASISTIDA con el dueño de siempre de su puerta. `yaEstaba`: otra lectura u otra persona se adelantó
+   * (dos lecturas a la vez). Para quien escanea está registrada, pero ESTA lectura no escribió nada.
+   */
+  marcar(reservaId: string): Promise<{ ok: true; yaEstaba?: boolean } | { ok: false; error: string }>;
   /** Solo recepción: ¿hay puerta de Kisi? */
   tienePuerta?(): Promise<boolean>;
   /** Solo recepción, y solo cuando alguien pulsa «Abrir la puerta». */
@@ -348,13 +351,14 @@ export async function escanearQr(
 
   // ── Actuar: solo con 🟢, y solo si no había entrado ya ────────────────────
   let asistenciaMarcada = false;
+  let marcoEsta = false; // para el historial: solo la lectura que la escribió
   let errorAsistencia: string | null = null;
   let puerta: EstadoPuerta = 'sin-kisi';
   const seLista = sesionDeLaClase ? await pasaLista(admin, actor.studioId, sesionDeLaClase, est.requiere_checkin_qr) : true;
   if (ev.veredicto === 'PERMITIDO' && ev.motivo !== 'YA_ENTRO' && ev.reserva) {
     if (seLista) {
       const r = await m.marcar(ev.reserva.id);
-      if (r.ok) asistenciaMarcada = true;
+      if (r.ok) { asistenciaMarcada = true; marcoEsta = !r.yaEstaba; }
       else errorAsistencia = r.error;
     }
     // La puerta NUNCA se abre sola con un QR permanente (decisión del
@@ -366,7 +370,7 @@ export async function escanearQr(
 
   const reg = await registrar(admin, actor, {
     socio_id: socioId, sesion_id: ev.clase?.id ?? elegida?.id ?? null, reserva_id: ev.reserva?.id ?? null,
-    resultado: ev.veredicto, motivo: ev.motivo, asistencia_marcada: asistenciaMarcada,
+    resultado: ev.veredicto, motivo: ev.motivo, asistencia_marcada: marcoEsta,
   });
 
   return paraAudiencia(actor, {
@@ -447,26 +451,28 @@ export async function decidirEscaneo(
 
   const est = await estudio(admin, actor.studioId);
   const base = { socio_id: fila.socio_id as string | null, sesion_id: fila.sesion_id as string, reserva_id: fila.reserva_id as string, decision: p.decision, decision_de: fila.id as number };
-  const conRegistro = async (r: Omit<RespuestaDecision, 'escaneoId'>): Promise<RespuestaDecision | ErrorEscaneo> => {
-    const reg = await registrar(admin, actor, { ...base, resultado: r.veredicto, motivo: r.motivo, asistencia_marcada: r.asistenciaMarcada });
+  const conRegistro = async (r: Omit<RespuestaDecision, 'escaneoId'>, marcoEsta = r.asistenciaMarcada): Promise<RespuestaDecision | ErrorEscaneo> => {
+    const reg = await registrar(admin, actor, { ...base, resultado: r.veredicto, motivo: r.motivo, asistencia_marcada: marcoEsta });
     if (reg.duplicada) return { error: 'Esto ya se decidió.', status: 409 };
     return { ...r, escaneoId: reg.id };
   };
-  const dejarPasar = async (reservaId: string, estado: string): Promise<Omit<RespuestaDecision, 'escaneoId'>> => {
+  /** Dejar pasar y, si la clase pasa lista, marcarla. Devuelve la respuesta y si ESTA decisión la escribió. */
+  const dejarPasar = async (reservaId: string, estado: string): Promise<[Omit<RespuestaDecision, 'escaneoId'>, boolean]> => {
     const seLista = await pasaLista(admin, actor.studioId, sesion as FilaSesion, est.requiere_checkin_qr);
     let asistenciaMarcada = false;
+    let marcoEsta = false;
     let errorAsistencia: string | null = null;
     if (seLista && estado === 'CONFIRMADA') {
       const r = await m.marcar(reservaId);
-      if (r.ok) asistenciaMarcada = true;
+      if (r.ok) { asistenciaMarcada = true; marcoEsta = !r.yaEstaba; }
       else errorAsistencia = r.error;
     }
     // Igual que en el escaneo: la puerta se ofrece, no se abre sola.
     const puerta: EstadoPuerta = m.tienePuerta && await m.tienePuerta() ? 'disponible' : 'sin-kisi';
-    return {
+    return [{
       veredicto: 'PERMITIDO', motivo: esReservaPlazaFija(reservaId) ? 'PLAZA_FIJA' : 'RESERVA_CONFIRMADA',
       asistenciaMarcada, asistenciaAlTerminar: !seLista, errorAsistencia, puerta,
-    };
+    }, marcoEsta];
   };
   const denegar = (m2: MotivoAcceso): Omit<RespuestaDecision, 'escaneoId'> => ({
     veredicto: 'DENEGADO', motivo: m2, asistenciaMarcada: false, asistenciaAlTerminar: false, errorAsistencia: null, puerta: 'sin-kisi',
@@ -482,7 +488,7 @@ export async function decidirEscaneo(
   if (p.decision === 'DEJAR_PASAR') {
     if (motivo === 'PENDIENTE_APROBACION') return { error: 'Esta reserva hay que aprobarla antes.', status: 409 };
     if (estado !== 'CONFIRMADA' && estado !== 'ASISTIDA') return { error: 'Su reserva ha cambiado. Vuelve a escanear su QR.', status: 409 };
-    return conRegistro(await dejarPasar(reserva.id as string, estado));
+    return conRegistro(...await dejarPasar(reserva.id as string, estado));
   }
 
   // APROBAR: con la aprobación de siempre, que revalida plan, límite semanal,
@@ -491,7 +497,7 @@ export async function decidirEscaneo(
   if (motivo !== 'PENDIENTE_APROBACION') return { error: 'Esta reserva no está pendiente de aprobación.', status: 409 };
   const r = await resolverReservaPendiente({ studioId: actor.studioId, reservaId: reserva.id as string, aprobar: true });
   if ('error' in r) return { error: r.error, status: r.yaNoPendiente ? 409 : 400 };
-  if (r.estado === 'CONFIRMADA') return conRegistro(await dejarPasar(reserva.id as string, 'CONFIRMADA'));
+  if (r.estado === 'CONFIRMADA') return conRegistro(...await dejarPasar(reserva.id as string, 'CONFIRMADA'));
   if (r.estado === 'LISTA_ESPERA') return conRegistro(denegar('APROBADA_SIN_PLAZA'));
   return conRegistro(denegar('CLASE_YA_EMPEZADA'));
 }

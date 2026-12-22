@@ -72,8 +72,10 @@ test('recordatorios: sin reservas confirmadas en la ventana no llama; con una, s
 test('recordatorios: clase cancelada o estudio suspendido no llaman', async () => {
   await conEstudio(async ({ studioId }) => {
     const t = await tipo(studioId);
-    const cancelada = await sesion(studioId, t, enMin(23 * 60), { cancelada: true });
+    // La reserva se crea con la clase viva y la clase se cancela después (una reserva activa ya no entra en una clase cancelada).
+    const cancelada = await sesion(studioId, t, enMin(23 * 60));
     await reserva(studioId, cancelada, 'CONFIRMADA');
+    await admin.from('sesiones').update({ cancelada: true }).eq('id', cancelada);
     assert.equal(await guarda('cron_hay_recordatorios_de_clase', studioId), false, 'clase cancelada');
     const viva = await sesion(studioId, t, enMin(23 * 60));
     await reserva(studioId, viva, 'CONFIRMADA');

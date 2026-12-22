@@ -57,11 +57,13 @@ test('evaluar_reserva: máximo por día cuenta lista de espera y no asistió, no
     // cruza correctamente la frontera UTC y agrupa por el día de negocio.
     const claseEnLista = await crearSesion(studio.studioId, '2027-01-14T23:30:00.000Z');
     const noAsistio = await crearSesion(studio.studioId, '2027-01-15T10:00:00.000Z');
-    const cancelada = await crearSesion(studio.studioId, '2027-01-15T12:00:00.000Z', true);
+    const cancelada = await crearSesion(studio.studioId, '2027-01-15T12:00:00.000Z');
     const objetivo = await crearSesion(studio.studioId, '2027-01-15T17:00:00.000Z');
     await crearReserva(studio.studioId, socioId, claseEnLista, 'LISTA_ESPERA');
     await crearReserva(studio.studioId, socioId, noAsistio, 'NO_ASISTIO');
     await crearReserva(studio.studioId, socioId, cancelada, 'CONFIRMADA');
+    // Se cancela DESPUÉS de reservar: una reserva activa ya no entra en una clase cancelada.
+    await admin.from('sesiones').update({ cancelada: true }).eq('id', cancelada);
     await crearReserva(studio.studioId, socioId, objetivo, 'CANCELADA');
 
     const { data, error } = await admin.rpc('evaluar_reserva', {

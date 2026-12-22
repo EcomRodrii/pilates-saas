@@ -62,7 +62,7 @@ test('con permiso y todo a cero: aplica, sin líneas, y lo dice sin exagerar', (
   assert.equal(e.titulo, 'Nada espera tu visto bueno');
 });
 
-test('⚠️ nunca afirma «todo bien»: solo lo que cuenta (#1401, puente con el Centro de Control)', () => {
+test('⚠️ nunca afirma «todo bien»: solo lo que cuenta (#1401, puente con Rendimiento)', () => {
   // El ActionCenter, justo debajo, puede estar contando recomendaciones del
   // Decision OS que aquí no entran. Un «todo en orden» contradiría esa tarjeta.
   for (const n of [0, 1, 7]) {

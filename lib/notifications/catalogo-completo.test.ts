@@ -46,7 +46,7 @@ test('recuperacion.otorgada: los huecos de la plantilla coinciden con lo que env
 
   const huecos = [...`${p.title} ${p.body}`.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
-  const barrido = readFileSync(join(import.meta.dirname, '..', 'recuperaciones', 'otorgar-semanales.ts'), 'utf8');
+  const barrido = readFileSync(join(import.meta.dirname, '..', 'recuperaciones', 'avisar-concedidas.ts'), 'utf8');
   const bloque = barrido.slice(barrido.indexOf('EVENTOS.RECUPERACION_OTORGADA'));
   for (const hueco of huecos) {
     assert.match(bloque, new RegExp(`\\b${hueco}\\b`),

@@ -1,7 +1,7 @@
 // El AVISO de una clienta: como mucho uno, y siempre con su motivo.
 //
 // No se calcula aquí ningún riesgo propio: el aviso es la recomendación que el
-// Centro de Control ya tiene abierta sobre ella, con las mismas palabras (el
+// Rendimiento ya tiene abierta sobre ella, con las mismas palabras (el
 // mismo motor, no una segunda opinión), o un hecho de dinero que no necesita
 // motor —un recibo suyo sin cobrar—. Sin puntuaciones de 0 a 100: un nombre
 // corto para la fila y, al lado, el motivo entero.
@@ -21,11 +21,11 @@ export interface AvisoClienta {
   origen: 'CENTRO_DE_CONTROL' | 'COBROS';
   /** Desde cuándo (ISO o 'YYYY-MM-DD'): un contacto apuntado después lo da por atendido. */
   desde: string | null;
-  /** La recomendación del Centro de Control de la que sale (para enlazarle un seguimiento). */
+  /** La recomendación de Rendimiento de la que sale (para enlazarle un seguimiento). */
   recomendacionId?: string | null;
 }
 
-/** Lo corto de cada recomendación del Centro de Control que va sobre UNA clienta. */
+/** Lo corto de cada recomendación de Rendimiento que va sobre UNA clienta. */
 const ETIQUETA_POR_TIPO: Record<string, { etiqueta: string; dinero?: boolean }> = {
   RECUPERAR_SOCIA: { etiqueta: 'Viene menos' },
   ENVIAR_REACTIVACION: { etiqueta: 'Para recuperar' },
@@ -52,7 +52,7 @@ export interface RecomendacionSobreClienta {
 
 /**
  * La recomendación más importante de cada clienta (la de más `score`, el mismo
- * orden del Centro de Control). Las que no van sobre una clienta concreta, o
+ * orden de Rendimiento). Las que no van sobre una clienta concreta, o
  * de un tipo que no tiene sentido en su fila, no cuentan.
  */
 export function avisosDelCentroDeControl(recomendaciones: readonly RecomendacionSobreClienta[]): Map<string, AvisoClienta> {
@@ -111,7 +111,7 @@ export function avisosDeCobro(recibos: readonly ReciboParaAviso[], hoyISO: strin
 }
 
 /**
- * El aviso que enseña su fila: el del Centro de Control si hay uno, y si no, el
+ * El aviso que enseña su fila: el de Rendimiento si hay uno, y si no, el
  * de cobro (solo para quien cobra). Como mucho uno.
  */
 export function avisoDeClienta(
@@ -121,7 +121,7 @@ export function avisoDeClienta(
   veDinero: boolean,
 ): AvisoClienta | null {
   const c = delCentro.get(socioId);
-  // El Centro de Control se calcula dos veces al día: su aviso de dinero se queda puesto aunque ya se haya cobrado (y sirve
+  // Rendimiento se calcula dos veces al día: su aviso de dinero se queda puesto aunque ya se haya cobrado (y sirve
   // también para riesgos que aún no son deuda). En la fila, «Recibo sin cobrar» solo si hoy hay un recibo suyo vencido.
   if (c && (!c.dinero || (veDinero && deCobro.has(socioId)))) return c;
   return veDinero ? deCobro.get(socioId) ?? null : null;

@@ -287,15 +287,35 @@ export interface ResumenRestauracion {
   reanonimizadas: number;
 }
 
+/**
+ * Lo que recibe el RPC: las tablas de la copia + `_meta.studio_id`, que sale de la FILA de `backups`
+ * (de confianza: el servidor la escribió y la ruta la acota por la sesión), nunca del fichero. Cualquier
+ * `_meta` que traiga el fichero se descarta. El RPC `restaurar_backup` v4 rechaza antes de escribir
+ * una copia sin `_meta`, de otro estudio o inconsistente (migración 20261222120000).
+ */
+export function prepararCopiaParaRestaurar(
+  snapshot: BackupSnapshot, studioIdDeLaCopia: string,
+): Record<string, unknown> {
+  // Una copia que no es un objeto con alguna tabla conocida (`[]`, `"abc"`, `5`, `null`, `{}` de claves ajenas)
+  // se rechaza aquí: sin esto el spread la convertiría en un objeto «válido» con todas las tablas ausentes
+  // y la ruta respondería OK sin restaurar nada.
+  const esObjeto = typeof snapshot === 'object' && snapshot !== null && !Array.isArray(snapshot);
+  if (!esObjeto || !BACKUP_TABLES.some(t => Array.isArray((snapshot as Record<string, unknown>)[t]))) {
+    throw new Error('Error restaurando el backup: el contenido no es una copia válida');
+  }
+  const { _meta: _delFichero, ...tablas } = snapshot as Record<string, unknown>;
+  return { ...tablas, _meta: { studio_id: studioIdDeLaCopia, origen: 'backups.studio_id' } };
+}
+
 // Restaura la copia en UNA transacción (RPC restaurar_backup, P0-15): si algo
 // falla a mitad, se revierte entero. Ya NO sobrescribe todo: ver los modos de
 // arriba. Devuelve qué se hizo con cada tabla.
 export async function restaurarSnapshot(
-  admin: SupabaseClient, studioId: string, snapshot: BackupSnapshot,
+  admin: SupabaseClient, studioId: string, snapshot: BackupSnapshot, studioIdDeLaCopia: string,
 ): Promise<ResumenRestauracion> {
   const { data, error } = await admin.rpc('restaurar_backup', {
     p_studio_id: studioId,
-    p_snapshot: snapshot,
+    p_snapshot: prepararCopiaParaRestaurar(snapshot, studioIdDeLaCopia),
   });
   if (error) throw new Error(`Error restaurando el backup: ${error.message}`);
   return data as ResumenRestauracion;

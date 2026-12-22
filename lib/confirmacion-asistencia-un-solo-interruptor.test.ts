@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // «Pedir confirmación a quien suele no venir»: un solo mando, y con su puerta.
 //
-// La regla vivía sola en Centro de Control, bajo un desplegable cerrado por
+// La regla vivía sola en Rendimiento, bajo un desplegable cerrado por
 // defecto: se cancelaban reservas y la propietaria no encontraba dónde se
 // decidía eso. Se ha movido a Configuración → Cómo reservan mis alumnas, a la
 // tarjeta «Asistencia», con el resto de reglas de reserva.
@@ -11,7 +11,7 @@
 //     la duda de cuál manda);
 //   · que alguien la enchufe al `updateStudio` del resto de la pestaña. Esa
 //     columna solo la escribe `/api/decisiones/confirmacion-riesgo`, que además
-//     del rol exige plan con Centro de Control — el riesgo lo calcula el motor
+//     del rol exige plan con Rendimiento — el riesgo lo calcula el motor
 //     de decisiones. Un UPDATE del cliente contra la RLS la regalaría a
 //     cualquier plan sin que se notara.
 // El comportamiento (que guarde, y que sin plan no se pulse) lo cubre
@@ -59,7 +59,7 @@ test('NO viaja en la política del estudio: por ahí no hay comprobación de pla
     'La lista blanca de dbUpdateStudio no debe mapear esta columna.');
 });
 
-test('Centro de Control informa y enlaza, pero ya no escribe', () => {
+test('Rendimiento informa y enlaza, pero ya no escribe', () => {
   const src = leerCodigo(PLANTON);
   assert.doesNotMatch(src, /actualizarConfirmacionRiesgo/,
     'Dos interruptores para la misma columna es como se acaba discutiendo cuál manda.');

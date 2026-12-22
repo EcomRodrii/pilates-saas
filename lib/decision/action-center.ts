@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { severidad, type NivelSeveridad } from './severidad.ts';
 import { efectoDe } from './efecto-aprobar.ts';
+import { formatEuroCorto } from '../utils.ts';
 
 /** Lo que la pantalla necesita de cada recomendación. Estructural a propósito:
  *  el hook del cliente (`RecomendacionAPI`) y el tipo del servidor
@@ -44,11 +45,11 @@ export interface ItemAccion {
    * recibo). false = solo te lo cuenta; la acción es tuya.
    *
    * Sale del dueño único de «qué hace aprobar» (efecto-aprobar.ts, el mismo que
-   * pinta el botón del Centro de Control): todo efecto menos MARCAR. Antes se
+   * pinta el botón de Rendimiento): todo efecto menos MARCAR. Antes se
    * miraba aquí `accion.tipo !== 'MARCAR_GESTIONADO'`, y un contacto sin
    * mensaje para la socia (una alta que no consigue reservar) o sin por dónde
    * enviárselo contaba como «la hago yo con un toque»: un clic después, en el
-   * Centro de Control, su botón decía «Hecho» y aprobarla no mandaba nada. No se
+   * Rendimiento, su botón decía «Hecho» y aprobarla no mandaba nada. No se
    * deduce del piloto automático: eso es otra cosa (si además lo hace SIN
    * preguntar).
    */
@@ -137,8 +138,8 @@ export function tituloOportunidades(n: number): string {
  */
 export function fraseEuros(eurMes: number, eurPuntual: number): string | null {
   const partes: string[] = [];
-  if (eurMes > 0) partes.push(`${eurMes.toLocaleString('es-ES')} €/mes`);
-  if (eurPuntual > 0) partes.push(`${eurPuntual.toLocaleString('es-ES')} €`);
+  if (eurMes > 0) partes.push(`${formatEuroCorto(eurMes)}/mes`);
+  if (eurPuntual > 0) partes.push(`${formatEuroCorto(eurPuntual)}`);
   if (partes.length === 0) return null;
   return partes.join(' y ');
 }

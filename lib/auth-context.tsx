@@ -1,14 +1,18 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { fijarUsuario, capturarMensaje } from '@/lib/sentry-cliente';
 import { identificar as identificarEnPosthog, resetear as resetearPosthog } from '@/lib/posthog-cliente';
 import { supabase } from './db/supabase';
+import { isAuthRetryableFetchError } from '@supabase/auth-js';
+import { useReintentarSinConexion } from './auth/usar-reintento-sin-conexion';
 import { captchaGastado } from './auth/captcha-usado.ts';
+import { cambiarContrasena } from './auth/cambiar-contrasena.ts';
 import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { setCurrentStudioId, setJwtCaducadoListener } from './supabase-data';
+import { vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
 import { decidirRecuperacionJwt, esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 
 // A-3: marca de la última recarga por sesión caducada (anti-bucle, ver
@@ -54,7 +58,7 @@ type AuthContextType = {
   signOut: () => Promise<void>;
   updateProfile: (datos: { nombre: string; apellidos: string }) => Promise<{ error: string | null }>;
   updateEmail: (nuevoEmail: string) => Promise<{ error: string | null; pendiente: boolean }>;
-  updatePassword: (actual: string, nueva: string, captchaToken?: string) => Promise<{ error: string | null }>;
+  updatePassword: (actual: string, nueva: string, captchaToken?: string, codigo?: string) => Promise<{ error: string | null; pideCodigo?: boolean }>;
   recuperarPassword: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
   establecerPassword: (nueva: string) => Promise<{ error: string | null }>;
   reenviarConfirmacion: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
@@ -81,23 +85,34 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sinConexion, setSinConexion] = useState(false);
+
+  // ⚠️ Sin red (o con un 5xx) `getSession()` da null aunque la sesión siga guardada y sea válida. Eso NO es «sin
+  // sesión»: se sigue cargando y se reintenta, en vez de mandar a la propietaria a /login.
+  const mirarSesion = useCallback(async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (!data.session && isAuthRetryableFetchError(error)) { setSinConexion(true); return; }
+    setSinConexion(false);
+    setSession(data.session);
+    identificarEnSentry(data.session);
+    identificarEnPosthogSiHaySesion(data.session);
+    setLoading(false);
+  }, []);
+  useReintentarSinConexion(sinConexion, mirarSesion);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      identificarEnSentry(data.session);
-      identificarEnPosthogSiHaySesion(data.session);
-      setLoading(false);
-    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la sesión de Supabase (sistema externo); el estado cambia al resolverse.
+    void mirarSesion();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       identificarEnSentry(session);
       identificarEnPosthogSiHaySesion(session);
+      if (session) { setSinConexion(false); setLoading(false); }
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [mirarSesion]);
 
   // A-3 (auditoría 20-ago): recuperación de la sesión cuando una consulta
   // muere con PGRST303 (JWT caducado — pestaña dormida). Antes ese fallo
@@ -390,6 +405,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // different account signing in on this device) inherit this user's
     // resolved studio id. Empty sentinel = matches no tenant.
     setCurrentStudioId('');
+    // Tentare Manager comparte sesión con el panel: lo que guardó para verse sin red se va con ella.
+    try { vaciarCacheManager(window.localStorage); } catch { /* modo privado */ }
   }
 
   // Fase 1 del perfil de la propietaria (sin fila en `instructores`, que es
@@ -413,39 +430,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null, pendiente };
   }
 
-  // Reautenticación defensiva antes de tocar la contraseña: el proyecto tiene
-  // `secure_password_change` desactivado (no lo exige Supabase), así que la
-  // propia app comprueba la contraseña actual antes de aceptar la nueva.
+  // La comprobación de la actual y el código de reautenticación viven en
+  // lib/auth/cambiar-contrasena.ts, que también usa la app de la alumna.
   //
-  // ⚠️ Esa comprobación es un `signInWithPassword`, o sea una llamada de auth
-  // más — y el captcha se exige a nivel de PROYECTO, no por pantalla. Sin
-  // `captchaToken` gotrue la rechaza SIEMPRE con `captcha_failed`, así que en
-  // cuanto se activó Turnstile cambiar la contraseña dejó de ser posible para
-  // todo el mundo. Es exactamente el aviso que ya estaba escrito en
-  // `components/auth/turnstile-widget.tsx`: cubrir solo una parte de las
-  // pantallas de auth no es una opción con este modelo de captcha.
-  async function updatePassword(actual: string, nueva: string, captchaToken?: string) {
+  // ⚠️ El captcha se exige a nivel de PROYECTO: sin `captchaToken` la comprobación
+  // falla con `captcha_failed`.
+  async function updatePassword(actual: string, nueva: string, captchaToken?: string, codigo?: string) {
     const email = session?.user?.email;
     if (!email) return { error: 'No hay sesión activa.' };
-    const { error: reauthError } = await supabase.auth.signInWithPassword({
-      email, password: actual,
-      ...(captchaToken ? { options: { captchaToken } } : {}),
-    });
-    if (captchaToken) captchaGastado();
-    // Antes CUALQUIER fallo aquí se contaba como "la contraseña actual no es
-    // correcta". Con el captcha rechazando la llamada, eso convertía un fallo
-    // de configuración en una acusación falsa: escribías tu contraseña buena y
-    // la aplicación te decía que estaba mal, una y otra vez.
-    if (reauthError) {
-      const m = reauthError.message.toLowerCase();
-      if (m.includes('invalid login credentials')) {
-        return { error: 'La contraseña actual no es correcta.' };
-      }
-      return { error: mensajeDeError(reauthError) };
+    const r = await cambiarContrasena({ cliente: supabase, email, actual, nueva, captchaToken, codigo });
+    if (r.fase === 'hecho') return { error: null };
+    if (r.fase === 'codigo') return { error: null, pideCodigo: true };
+    // Solo es «la actual no vale» si eso es lo que dice: con el captcha rechazando la
+    // llamada, contarlo así acusaba en falso a quien la había escrito bien.
+    if (r.fase === 'comprobacion' && r.error.message.toLowerCase().includes('invalid login credentials')) {
+      return { error: 'La contraseña actual no es correcta.' };
     }
-    const { error } = await supabase.auth.updateUser({ password: nueva });
-    if (error) return { error: mensajeDeError(error) };
-    return { error: null };
+    if (r.error.code === 'reauthentication_not_valid') return { error: 'El código no es correcto o ha caducado.' };
+    return { error: mensajeDeError(r.error) };
   }
 
   // Reenviar el correo de confirmación. El proyecto exige confirmar el email

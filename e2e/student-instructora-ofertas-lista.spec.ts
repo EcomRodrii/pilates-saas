@@ -122,8 +122,9 @@ test.describe('El instructor contesta sustituciones y pasa lista desde la app', 
     const contador = await montarLista(page);
     await page.goto(`/portal/${SLUG}/equipo/clase/ses-ana/lista`);
 
+    // Carmen («no vino») cuenta en el total: con plaza son tres.
     const resumen = page.getByTestId('resumen-lista');
-    await expect(resumen).toHaveText('1 de 3 han venido', { timeout: 30_000 });
+    await expect(resumen).toHaveText('1 de 3 ha venido', { timeout: 30_000 });
 
     const aina = page.getByTestId('alumna-en-lista').filter({ hasText: 'Aina P.' }).getByRole('button');
     await expect(aina).toHaveAttribute('aria-pressed', 'false');
@@ -131,9 +132,10 @@ test.describe('El instructor contesta sustituciones y pasa lista desde la app', 
     await expect(aina).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await expect(resumen).toHaveText('2 de 3 han venido');
 
+    // Deshacer es volver a tocar la fila.
     await aina.click();
     await expect(aina).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
-    await expect(resumen).toHaveText('1 de 3 han venido');
+    await expect(resumen).toHaveText('1 de 3 ha venido');
 
     // El «no vino» que marcó el estudio se ve, pero no se toca.
     const carmen = page.getByTestId('alumna-en-lista').filter({ hasText: 'Carmen S.' });
@@ -155,7 +157,7 @@ test.describe('El instructor contesta sustituciones y pasa lista desde la app', 
 
     await expect(fila.getByRole('alert')).toContainText('No hemos podido guardar la lista', { timeout: 15_000 });
     await expect(fila.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('resumen-lista')).toHaveText('1 de 3 han venido');
+    await expect(page.getByTestId('resumen-lista')).toHaveText('1 de 3 ha venido');
     expect(contador.asistio).toBeGreaterThan(0);
   });
 });

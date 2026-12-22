@@ -114,8 +114,8 @@ test('el asistente sin saldo necesita 3 veces en 30 días', () => {
 });
 
 test('complementos: con dos o más se compara con el precio de Estudio, con las cuentas a la vista', () => {
-  assert.equal(alertas({ complementos: [{ estudioId: 's1', nombre: 'Casa', addons: ['Centro de Control'], costeMensualEuros: 51 }] }).length, 0);
-  const [dos] = alertas({ complementos: [{ estudioId: 's1', nombre: 'Casa', addons: ['Centro de Control', 'Sustituciones automáticas'], costeMensualEuros: 63 }] });
+  assert.equal(alertas({ complementos: [{ estudioId: 's1', nombre: 'Casa', addons: ['Rendimiento'], costeMensualEuros: 51 }] }).length, 0);
+  const [dos] = alertas({ complementos: [{ estudioId: 's1', nombre: 'Casa', addons: ['Rendimiento', 'Sustituciones automáticas'], costeMensualEuros: 63 }] });
   assert.match(dos.contexto.join(' '), /63 €/);
   assert.match(dos.accion, /16 € más al mes/, 'Estudio son 79 €: 16 € más');
   assert.equal(dos.eurosMes, 16);

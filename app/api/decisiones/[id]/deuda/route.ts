@@ -6,12 +6,12 @@ import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import { esDeudaPorComprobar } from '@/lib/decision/mensajes-socia';
 
 // GET /api/decisiones/[id]/deuda — lo que debe AHORA la clienta de un
-// recordatorio de deuda. Lo pide el Centro de Control al pulsar «WhatsApp»,
+// recordatorio de deuda. Lo pide Rendimiento al pulsar «WhatsApp»,
 // justo antes de redactar el mensaje: si ha pagado desde que se cargó el panel,
 // el chat se abre sin texto (`enlaceWhatsAppDeDeudaAlPulsar`). Recomendación y
 // recibos, acotados al estudio de la sesión: la de otro estudio responde 404,
 // igual que una que no existe. Mismo rol y misma puerta del plan que el resto
-// del Centro de Control. Solo lee: no escribe ni envía nada.
+// de Rendimiento. Solo lee: no escribe ni envía nada.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });

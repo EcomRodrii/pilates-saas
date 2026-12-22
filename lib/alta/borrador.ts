@@ -23,7 +23,7 @@ export const BORRADOR_ALTA: BorradorAlta = {
   ciudad: '',
   // ESTUDIO por defecto y no BASE: es el que cubre a un estudio en marcha, y
   // durante la prueba interesa que se vea el producto entero. Bajar de plan
-  // después es un clic; descubrir al cuarto día que el Centro de Control
+  // después es un clic; descubrir al cuarto día que Rendimiento
   // existía pero no estaba encendido, no.
   plan: 'ESTUDIO',
   persona: '',

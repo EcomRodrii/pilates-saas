@@ -11,7 +11,7 @@ test('sin ningún otro vínculo, la cuenta se borra', () => {
 test('cubre los vínculos que exige la decisión de producto', () => {
   const tablas = new Set(VINCULOS_CUENTA.map(v => `${v.tabla}.${v.columna}`));
   for (const t of [
-    'socios.auth_user_id', 'instructores.auth_user_id', 'studios.owner_auth_user_id',
+    'socios.auth_user_id', 'instructores.auth_user_id', 'instructores.cuenta_bloqueada', 'studios.owner_auth_user_id',
     'cadenas.owner_auth_user_id', 'red_perfiles.auth_user_id', 'red_perfiles_alumna.auth_user_id',
     'plataforma_admin.auth_user_id',
     // Las FK NO ACTION de Network hacia auth.users: sin ellas, deleteUser fallaría siempre con 23503.

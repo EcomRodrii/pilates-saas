@@ -35,7 +35,7 @@ const ENLACE = 'inline-flex min-h-11 items-center rounded-sm sm:min-h-10 underli
 // el de todo el equipo (y, en una cadena, el de todas las sedes).
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Los grupos sin rótulo de arriba del menú (Resumen, Centro de Control…) van juntos. */
+/** Los grupos sin rótulo de arriba del menú (Resumen, Rendimiento…) van juntos. */
 function conRotulos(grupos: GrupoTuTentare[]): { label: string; modulos: ModuloTuTentare[] }[] {
   const out: { label: string; modulos: ModuloTuTentare[] }[] = [];
   for (const g of grupos) {
