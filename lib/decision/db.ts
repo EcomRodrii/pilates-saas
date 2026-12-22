@@ -502,7 +502,7 @@ export async function dbLogActividadReciente(a: {
 }): Promise<void> {
   const { error } = await db().from('actividad_reciente').insert({
     id: uid(), studio_id: a.studioId, tipo: a.tipo, texto: a.texto,
-    socio_id: a.socioId ?? null, enlace: '/centro-de-control', creado_en: new Date().toISOString(), actor_nombre: null,
+    socio_id: a.socioId ?? null, enlace: '/rendimiento?tab=oportunidades', creado_en: new Date().toISOString(), actor_nombre: null,
     origen: a.origen,
   });
   if (error) reportError('[dbLogActividadReciente]', error);

@@ -147,7 +147,7 @@ test('el ejecutor comprueba la deuda antes de redactar y la reescritura conserva
 // ── El WhatsApp que abre la propietaria desde el Centro de Control ──────────
 //
 // La deuda se comprueba AL PULSAR (`whatsappAlPulsar` en
-// app/(dashboard)/centro-de-control/page.tsx → GET /api/decisiones/[id]/deuda),
+// components/rendimiento/usar-situaciones.ts → GET /api/decisiones/[id]/deuda),
 // no con lo que vino al cargar el panel. Aquí, `leerDeudaVigente` hace de esa
 // ruta con datos ficticios.
 
@@ -213,14 +213,20 @@ test('la deuda del WhatsApp se pide al pulsar, a una ruta acotada al estudio, y 
   // Ya no viaja una foto de la deuda al cargar el panel.
   assert.doesNotMatch(leer('../../app/api/decisiones/route.ts'), /deudaVigente/);
 
-  const pagina = leer('../../app/(dashboard)/centro-de-control/page.tsx');
+  const pagina = leer('../../components/rendimiento/usar-situaciones.ts');
   const href = pagina.slice(pagina.indexOf('function whatsappHref('), pagina.indexOf('function whatsappAlPulsar('));
   assert.match(href, /esDeudaPorComprobar\(r\.tipo, r\.datosUsados\) \? '' : mensaje\.cuerpo/);
   const alPulsarSrc = pagina.slice(pagina.indexOf('function whatsappAlPulsar('), pagina.indexOf('function whatsappAlPulsar(') + 1800);
   // Solo se intercepta el clic si la pestaña se abrió: bloqueada, abre el enlace sin texto del botón.
   assert.match(alPulsarSrc, /const ventana = window\.open\('', '_blank'\);\s*if \(!ventana\) return;\s*e\.preventDefault\(\);/);
   assert.match(alPulsarSrc, /leerDeudaVigente: \(\) => leerDeudaVigente\(r\.id\)/);
-  assert.equal([...pagina.matchAll(/onWhatsapp=\{/g)].length, 3, 'veredicto y las dos listas');
+  // Un solo sitio reparte las acciones, y el mensaje del día, la lista y Autopilot las toman de ahí.
+  assert.equal([...pagina.matchAll(/onWhatsapp: whatsappAlPulsar\(r\)/g)].length, 1);
+  for (const f of ['hoy', 'oportunidades', 'autopilot']) {
+    const vista = leer(`../../components/rendimiento/${f}.tsx`);
+    assert.match(vista, /s\.accionesDe\(r\)/, f);
+    assert.doesNotMatch(vista, /onWhatsapp=|whatsappHref=/, `${f} no pone su propio enlace`);
+  }
   assert.match(leer('../../components/decision/acciones-recomendacion.tsx'), /<a href=\{whatsappHref\}[^>]*onClick=\{onWhatsapp\}/);
   const hook = leer('../../components/decision/use-decisiones.ts');
   assert.match(hook, /\/api\/decisiones\/\$\{encodeURIComponent\(id\)\}\/deuda`, \{ headers: \{ \.\.\.\(await authHeader\(\)\) \}, cache: 'no-store' \}/);

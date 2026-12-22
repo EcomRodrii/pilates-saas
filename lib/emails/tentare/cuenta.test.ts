@@ -94,7 +94,7 @@ test('el informe mensual incluye clases, ingresos, ocupación y desglose por dí
     propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', periodoTexto: 'Noviembre de 2026',
     clases: 42, ingresos: '3.200,00 €', ocupacion: '68 %',
     dias: [{ cuando: 'Lunes', que: '8 clases · 68 % de ocupación (33/48 plazas)' }],
-    urlCentroDeControl: `${URL}/centro-de-control`,
+    urlRendimiento: `${URL}/rendimiento`,
   });
   assert.match(html, /Noviembre de 2026/);
   assert.match(html, /42/);
@@ -110,7 +110,7 @@ test('ninguno de estos correos lleva la marca de un estudio', () => {
   const correos = [
     correoFalloPagoSaas({ estudioNombre: 'Casa Pilates', plan: 'Estudio', urlSuscripcion: URL }),
     correoAccesoActivado({ nombre: 'Marta', rol: 'INSTRUCTOR', emailCuenta: null, estudioNombre: 'Casa Pilates', urlEquipo: URL }),
-    correoInformeMensual({ propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', periodoTexto: 'Octubre', clases: 3, ingresos: '0,00 €', ocupacion: '30 %', dias: [], urlCentroDeControl: URL }),
+    correoInformeMensual({ propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', periodoTexto: 'Octubre', clases: 3, ingresos: '0,00 €', ocupacion: '30 %', dias: [], urlRendimiento: URL }),
     correoDatosBorrados({ estudioNombre: 'Casa Pilates', fecha: '4 de noviembre de 2026' }),
   ];
   const kit = new Set(COLORES_TENTARE.map(c => c.toUpperCase()));

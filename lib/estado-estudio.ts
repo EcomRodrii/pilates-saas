@@ -6,7 +6,7 @@
 // lo juntara: las reservas por aprobar solo en el panel lateral del
 // calendario, las sustituciones en /sustituciones, las penalizaciones y las
 // devoluciones en tarjetas sueltas de la home, los cobros que el dunning dio
-// por perdidos en /cobros, las automatizaciones esperando en /automatizaciones.
+// por perdidos en /cobros, las automatizaciones esperando en Rendimiento → Autopilot.
 // Para saber si tenía algo pendiente había que ir a mirar a los diez sitios.
 //
 // Tres bandejas, que son las tres cosas que ella necesita saber:
@@ -222,7 +222,7 @@ const LINEAS: DefLinea[] = [
     uno: 'Una penalización espera tu visto bueno para cobrarse', varios: n => `${n} penalizaciones esperan tu visto bueno para cobrarse` },
   { id: 'devolucionesPorRevisar', bandeja: 'decidir', href: null,
     uno: 'Una devolución por revisar', varios: n => `${n} devoluciones por revisar` },
-  { id: 'automatizacionesEsperando', bandeja: 'decidir', href: '/automatizaciones',
+  { id: 'automatizacionesEsperando', bandeja: 'decidir', href: '/rendimiento?tab=autopilot',
     uno: 'Una automatización espera tu visto bueno', varios: n => `${n} automatizaciones esperan tu visto bueno` },
   // Un festivo con clases: si nadie decide, las alumnas van a una puerta
   // cerrada o el estudio cancela con prisa la víspera. Se decide en su tarjeta.
@@ -271,9 +271,9 @@ const LINEAS: DefLinea[] = [
 
   { id: 'sustitucionesCubiertas24h', bandeja: 'resuelto', href: '/sustituciones',
     uno: 'Una clase cubierta por una sustituta', varios: n => `${n} clases cubiertas por sustitutas` },
-  { id: 'accionesAutonomasHoy', bandeja: 'resuelto', href: '/centro-de-control',
-    uno: 'Una acción del Centro de Control hecha sola', varios: n => `${n} acciones del Centro de Control hechas solas` },
-  { id: 'mensajesAutomaticosHoy', bandeja: 'resuelto', href: '/automatizaciones',
+  { id: 'accionesAutonomasHoy', bandeja: 'resuelto', href: '/rendimiento?tab=oportunidades',
+    uno: 'Una acción de Autopilot hecha sola', varios: n => `${n} acciones de Autopilot hechas solas` },
+  { id: 'mensajesAutomaticosHoy', bandeja: 'resuelto', href: '/rendimiento?tab=autopilot',
     uno: 'Un mensaje enviado por tus automatizaciones', varios: n => `${n} mensajes enviados por tus automatizaciones` },
 ];
 

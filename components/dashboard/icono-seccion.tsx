@@ -6,7 +6,7 @@
 // nueva lo trae sola. El Resumen no lo lleva: su título es el saludo.
 
 import { usePathname } from 'next/navigation';
-import { Zap, type LucideIcon } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 import { MODULOS } from '@/lib/nav-config';
 import { seccionPanelNuevo } from '@/lib/nav-panel-nuevo';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
@@ -18,11 +18,10 @@ import { Baldosa, type Tono } from './vivo';
  * del menú no es Tentare (lib/tenti/donde-vive-tenti.test.ts) y Automatizaciones
  * es la baldosa del rayo (fundador, 6-oct-2026). El menú de siempre no cambia.
  */
-export const ICONO_PROPIO: Record<string, LucideIcon> = { '/automatizaciones': Zap };
+export const ICONO_PROPIO: Record<string, LucideIcon> = {};
 
 export const TONO_DE_SECCION: Record<string, Tono> = {
-  '/centro-de-control': 'magenta',
-  '/automatizaciones': 'indigo',
+  '/rendimiento': 'magenta',
   '/calendario': 'azul',
   '/citas': 'indigo',
   '/clientas': 'magenta',

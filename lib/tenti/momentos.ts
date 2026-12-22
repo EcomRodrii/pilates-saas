@@ -64,7 +64,7 @@ export const SIGNIFICADO: {
     },
     esperaTuOk: {
       es: 'Algo no avanza hasta que digas sí. La cifra es siempre la de la bandeja única.',
-      nunca: 'El Centro de Control: sus sugerencias no bloquean nada, y el Contrato promete no interrumpir.',
+      nunca: 'Las oportunidades de Rendimiento: sus sugerencias no bloquean nada, y el Contrato promete no interrumpir.',
     },
     pregunta: {
       es: 'Tentare te pregunta algo y puedes no contestar: nada se para si no lo haces (el mensaje del día, la apertura).',
@@ -390,7 +390,7 @@ export const MAPA: Record<string, SitioDeTenti> = {
     motivo: 'Tentare lee los archivos (pensando), mete las filas solo (trabajando) y el acta dice si salió',
   },
   'components/decision/veredicto-del-dia.tsx': {
-    sitio: 'Centro de Control › el veredicto del día, en lugar del anillo',
+    sitio: 'Rendimiento › el veredicto del día, en lugar del anillo',
     funcion: 'estadoDelVeredicto', literales: [],
     estados: ['reposo', 'pensando', 'hecho', 'pregunta', 'error'], emociones: [],
     motivo: 'analizando, recién terminado o respondido, el mensaje que te pregunta (nunca si aprobar cobra) y lo que el piloto no pudo hacer',

@@ -34,8 +34,7 @@ const CATEGORIAS_BASE: { id: string; label: string; hrefs: string[] }[] = [
   { id: 'clientas', label: 'Clientes', hrefs: ['/clientas', '/mensajeria', '/libreta'] },
   { id: 'cobros', label: 'Cobros y pagos', hrefs: ['/cobros', '/productos', '/cierre'] },
   { id: 'equipo', label: 'Equipo', hrefs: ['/equipo'] },
-  { id: 'automatizaciones', label: 'Automatizaciones', hrefs: ['/automatizaciones'] },
-  { id: 'datos', label: 'Informes y decisiones', hrefs: ['/informes', '/centro-de-control'] },
+  { id: 'datos', label: 'Informes y decisiones', hrefs: ['/rendimiento', '/informes'] },
   { id: 'configuracion', label: 'Configuración y marca', hrefs: ['/configuracion', '/migracion'] },
 ];
 

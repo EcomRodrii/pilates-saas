@@ -48,7 +48,7 @@ export function ActionCenter({ nueva = false }: { nueva?: boolean } = {}) {
   if (nueva) {
     return (
       <Link
-        href="/centro-de-control?detalle=1"
+        href="/rendimiento?tab=oportunidades&detalle=1"
         className="group flex flex-col gap-3 rounded-t-card border border-border bg-card p-5 shadow-t-card transition-colors hover:bg-muted/40"
       >
         <div className="flex items-start gap-3">
@@ -58,7 +58,7 @@ export function ActionCenter({ nueva = false }: { nueva?: boolean } = {}) {
               {nAtencion > 0 ? tituloAtencion(nAtencion) : tituloOportunidades(nOportunidades)}
             </p>
             <p className="mt-0.5 text-[13px] text-muted-foreground">
-              El Centro de Control lo ha visto en tus datos
+              Tentare lo ha visto en tus datos
               {nAtencion > 0 && eurRiesgo && <> · <span className="font-medium" style={{ color: 'var(--destructive)' }}>{eurRiesgo} en juego</span></>}
               {nAtencion === 0 && eurGanancia && <> · <span className="font-medium" style={{ color: 'var(--success)' }}>+{eurGanancia}</span></>}
             </p>
@@ -99,7 +99,7 @@ export function ActionCenter({ nueva = false }: { nueva?: boolean } = {}) {
   return (
     // `?detalle=1`: llega con la lista abierta, que es lo que esta tarjeta cuenta.
     <Link
-      href="/centro-de-control?detalle=1"
+      href="/rendimiento?tab=oportunidades&detalle=1"
       className="flex flex-col gap-3 rounded-xl border p-4 transition-colors hover:bg-muted"
       style={{ borderColor: 'var(--border)', backgroundColor: 'var(--card)' }}
     >

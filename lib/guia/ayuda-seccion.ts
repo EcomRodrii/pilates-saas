@@ -15,7 +15,7 @@ export const CAPITULO_POR_SECCION: Record<string, string> = {
   '/cobros': 'cobrar',
   '/clientas': 'tus-alumnas',
   '/equipo': 'tu-equipo',
-  '/automatizaciones': 'que-trabaje-solo',
+  '/rendimiento': 'que-trabaje-solo',
   '/informes': 'entiende-tu-negocio',
   '/sustituciones': 'tu-equipo',
   '/migracion': 'tus-alumnas',

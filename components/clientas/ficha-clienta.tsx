@@ -1489,13 +1489,12 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
                     : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
                 {aviso.origen === 'CENTRO_DE_CONTROL' && (
-                  // Directo a SU situación, con el detalle abierto: el Centro sin más
-                  // la dejaba plegada entre todas las demás.
+                  // Directo a SU situación, no a la lista entera.
                   <Link
-                    href={aviso.recomendacionId ? `/centro-de-control?rec=${encodeURIComponent(aviso.recomendacionId)}` : '/centro-de-control?detalle=1'}
+                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
                     className="font-semibold text-foreground underline-offset-2 hover:underline"
                   >
-                    Ver en el Centro de Control
+                    Ver en Rendimiento
                   </Link>
                 )}
               </>

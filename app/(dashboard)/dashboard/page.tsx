@@ -1036,7 +1036,7 @@ function Dashboard() {
           });
           return (
             <Link
-              href="/automatizaciones"
+              href="/rendimiento?tab=autopilot"
               className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-primary-foreground transition-colors hover:bg-primary/90"
             >
               {/* Tenti, no un robot: aquí Tentare ejecuta cosas por su

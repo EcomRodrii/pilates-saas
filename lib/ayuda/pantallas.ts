@@ -281,12 +281,12 @@ export const AYUDA_POR_PANTALLA = {
     destino: { categoria: 'automatizaciones', slug: 'registro-de-envios' },
   },
 
-  '/automatizaciones': {
-    titulo: 'Automatizaciones',
-    valor: 'Lo que sale solo, como el recordatorio de clase, y reglas que enciendes tú, como escribir a quien lleva días sin venir.',
+  '/rendimiento': {
+    titulo: 'Rendimiento',
+    valor: 'Qué merece tu atención hoy, qué clases llenar, quién deja de venir, lo que sale solo y qué te trae clientes.',
     resumen:
-      'Lo que Tentare ya hace de serie —recordar la clase, avisar de un bono que se acaba, reintentar un cobro que falló— y las reglas que enciendes tú. Lo que mueve dinero te pide siempre el visto bueno.',
-    ahorra: 'Acordarte tú de cada aviso, todos los días.',
+      'Todo lo que hace crecer tu estudio, en un sitio: cómo va, qué merece la pena atender hoy, lo que Tentare escribe por ti —y con qué permiso— y qué campañas te traen clientes. Lo que mueve dinero te pide siempre el visto bueno.',
+    ahorra: 'Abrir cinco pantallas para saber qué hacer esta semana.',
     destino: { categoria: 'automatizaciones', slug: 'recordatorios-automaticos' },
   },
 
@@ -320,17 +320,9 @@ function sinBarraFinal(ruta: string): string {
   return ruta.length > 1 && ruta.endsWith('/') ? ruta.slice(0, -1) : ruta;
 }
 
-/**
- * La frase de un módulo del menú que no tiene ficha: añadirle una pondría su
- * ⓘ en la pantalla (PageHeader lo busca por la ruta), y eso es otro cambio.
- */
-const VALOR_SIN_FICHA: Record<string, string> = {
-  '/centro-de-control': 'Cuando algo de tu estudio merece tu atención, te lo dice en una frase y con tus datos detrás. Si no hay nada, no te molesta.',
-};
-
-/** La frase de valor de un módulo del menú (ficha o, si no la tiene, `VALOR_SIN_FICHA`). */
+/** La frase de valor de un módulo del menú, de su ficha. */
 export function valorDeModulo(ruta: string): string | undefined {
-  return CATALOGO[sinBarraFinal(ruta)]?.valor ?? VALOR_SIN_FICHA[ruta];
+  return CATALOGO[sinBarraFinal(ruta)]?.valor;
 }
 
 /** La ayuda de una ruta EXACTA. `undefined` si esa pantalla no tiene ficha. */

@@ -65,7 +65,7 @@ export async function queRevisarHoy(_input: unknown, ctx: ContextoHerramienta): 
     bloques: [{
       tipo: 'revisar',
       lineas: lineas.map(l => ({ id: l.id, n: l.n, texto: l.texto, href: l.href, bandeja: l.bandeja })),
-      veredicto: veredicto ? { titulo: veredicto.titulo, href: '/centro-de-control' } : null,
+      veredicto: veredicto ? { titulo: veredicto.titulo, href: '/rendimiento?tab=oportunidades' } : null,
     }],
   };
 }

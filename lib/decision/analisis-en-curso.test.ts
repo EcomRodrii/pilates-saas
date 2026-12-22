@@ -126,8 +126,12 @@ test('«en curso» = MANUAL, abierta y de hace < 10 min, acotada al estudio (GET
 });
 
 test('la pantalla ya no recarga a ciegas a los 4 s del 202', () => {
-  const pagina = leer('app/(dashboard)/centro-de-control/page.tsx');
+  // La lectura vive en el hook de Rendimiento; el botón, en su cabecera.
+  const pagina = leer('components/rendimiento/usar-situaciones.ts');
+  const cabecera = leer('components/rendimiento/pantalla.tsx');
   assert.doesNotMatch(pagina, /setTimeout\(recargar/);
   assert.match(pagina, /useDecisiones\(\{ seguirCobros: true, seguirAnalisis: true \}\)/);
-  assert.match(pagina, /analizando \? 'Analizando…' : 'Analizar ahora'/);
+  assert.doesNotMatch(cabecera, /setTimeout\(/);
+  assert.match(cabecera, /s\.analizando \? 'Analizando…' : 'Analizar ahora'/);
+  assert.match(cabecera, /onClick=\{s\.analizar\} disabled=\{s\.analizando\}/);
 });

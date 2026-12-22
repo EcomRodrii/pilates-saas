@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Qué enseña la pestaña Autopilot en «Esperan tu aprobación» (Crecimiento F3).
-// Lógica pura: la usa components/configuracion/tab-autopilot.tsx y la prueba
+// Lógica pura: la usa components/rendimiento/usar-situaciones.ts y la prueba
 // autopilot-propuestas.test.ts. Solo decide qué se ENSEÑA en esa pestaña; qué
 // puede salir solo lo decide lib/decision/autonomia.ts, que no cambia aquí.
 // ─────────────────────────────────────────────────────────────────────────────

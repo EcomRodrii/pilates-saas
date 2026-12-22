@@ -455,8 +455,7 @@ function RuleCard({
           {/* Los iconos ToggleLeft/ToggleRight de lucide son outline y sólo mueven
               la bolita ~7px dentro de una píldora simétrica: encendido y apagado
               se veían idénticos, y en un interruptor que decide si salen emails y
-              WhatsApps a clientas eso no vale. Mismo switch relleno que
-              components/decision/piloto-automatico.tsx: color de fondo + bolita
+              WhatsApps a clientas eso no vale. Un switch relleno: color de fondo + bolita
               blanca sólida + desplazamiento, tres señales en vez de una. */}
           <Interruptor
             id={idInterruptor}
