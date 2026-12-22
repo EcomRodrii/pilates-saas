@@ -86,7 +86,7 @@ import {
 } from '@/lib/plazas-fijas-solicitudes';
 import type { AchievementMetric, EstadoReserva, PlanTarifa, PlazaFija as PlazaFijaServidor } from '@/lib/types';
 import { coberturaDeClase } from '@/lib/reservar/cobertura';
-import type { CubiertaPor, VentaClaseSuelta } from '@/lib/reservas/reserva-mostrador';
+import type { CubiertaPor, VentaClaseSuelta, parametrosCoberturaMostrador } from '@/lib/reservas/reserva-mostrador';
 import {
   avisoDeVentaSuelta, conceptoDeClaseSuelta, desenlaceVentaSuelta, idReciboDeSuscripcionDeClaseSuelta, importeDeClaseSuelta,
   planDeClaseSuelta, type DesenlaceAnulacion, type DesenlaceVentaSuelta,
@@ -3842,6 +3842,8 @@ export async function crearReservaMostrador(params: {
    * botón del mostrador: si el servidor calcula otro precio, no se vende.
    */
   claseSuelta?: { importeEsperado: number } | null;
+  /** No apuntar si no la cubre un bono o una cuota (Manager móvil). Ver `parametrosCoberturaMostrador`. */
+  soloConCobertura?: boolean;
 }): Promise<
   | {
     ok: true; estado: string; posicionEspera: number | null; reservaId: string; repetida: boolean;
@@ -4040,19 +4042,24 @@ export async function crearReservaMostrador(params: {
       venta: { reciboId, importe: Number(rec.importe), concepto: rec.concepto as string },
     };
   };
+  const estricto = params.soloConCobertura === true && !params.claseSuelta;
+  // Sin tipo de clase la base de datos no puede exigir nada: esa se apunta desde el panel.
+  if (estricto && !cartera.tipoClaseId) return { ok: false, status: 409, error: 'Esta clase se apunta desde el panel.' };
+  // El bono elegido arriba (o la clase suelta recién vendida) y si se exige plan.
+  const cobertura = parametrosCoberturaMostrador(estricto, venta?.suscripcionId ?? consumibleBono?.suscripcion.id ?? null);
   const { data, error } = await admin.rpc('reservar_plaza', {
     p_studio_id: params.studioId, p_sesion_id: params.sesionId,
     p_socio_id: params.socioId, p_reserva_id: params.reservaId,
     p_saltar_gate_impago: true,
     // ⚠️ Explícito por NEGOCIO (mismo caso que el camino de tras-pago): el
-    // mostrador apunta walk-ins que pagan en caja o traen un bono que la
+    // mostrador (salvo `soloConCobertura`) apunta walk-ins que pagan en caja o traen un bono que la
     // recepcionista ya ha comprobado. Exigir entitlement aquí haría que el
     // mostrador empezase a rechazar clientas presentes. (La desambiguación entre
     // sobrecargas ya no aplica: solo hay una `reservar_plaza`.)
-    p_exigir_entitlement: false,
+    p_exigir_entitlement: cobertura.p_exigir_entitlement,
     // D-1: el bono elegido arriba (o la clase suelta recién vendida), para que
     // la RPC lo descuente en la misma transacción que confirma la plaza.
-    p_suscripcion_id: venta?.suscripcionId ?? consumibleBono?.suscripcion.id ?? null,
+    p_suscripcion_id: cobertura.p_suscripcion_id,
   });
   if (error) {
     // Nunca el SQL crudo a pantalla: la tabla completa de códigos de la RPC.
@@ -4068,7 +4075,8 @@ export async function crearReservaMostrador(params: {
     // Lo mismo con un error SIN traducir (un 504 de la pasarela con la
     // transacción ya hecha): la reserva pudo crearse y gastar la clase suelta, y
     // anularla dejaría la plaza sin pagar y mandaría a «eliminar» un recibo bueno.
-    if (esCodigoReserva(error.message, 'YA_RESERVADA') || !traducido) {
+    // En estricto la base mira la cobertura antes que el duplicado: reintentar tras gastar el último crédito da esto.
+    if (esCodigoReserva(error.message, 'YA_RESERVADA') || (estricto && esCodigoReserva(error.message, 'SIN_ENTITLEMENT')) || !traducido) {
       const { data: existente } = await admin
         .from('reservas').select('estado, posicion_espera, socio_id, sesion_id')
         .eq('id', params.reservaId).eq('studio_id', params.studioId).maybeSingle();

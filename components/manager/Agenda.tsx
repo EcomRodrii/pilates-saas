@@ -70,7 +70,7 @@ export function Agenda() {
           </button>
         ) : null}
       />
-      <div className="gm-fechas" role="group" aria-label="Cambiar de semana">
+      <div className="gm-fechas" role="group" aria-label="Navegación de fechas">
         <button type="button" className="gm-icono" aria-label="Semana anterior" onClick={() => setDia(addDias(lunes, -7))}>
           <ChevronLeft aria-hidden size={22} />
         </button>

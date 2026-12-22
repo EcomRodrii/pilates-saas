@@ -117,3 +117,17 @@ export function puedeVenderClaseSuelta(rol: Rol): boolean {
 export function puedeApuntarEnClase(rol: Rol): boolean {
   return puedeOperarClase(rol);
 }
+
+/**
+ * Qué le pide el mostrador a `reservar_plaza`.
+ *
+ * El de siempre no exige plan (apunta a quien paga en caja). `estricto` (Manager móvil, que ni vende ni cobra)
+ * lo exige DENTRO de la transacción, bajo el candado de la socia, y manda siempre un bono «a elegir» para que la
+ * base de datos lo vuelva a elegir ahí aunque la lectura previa no viera ninguno.
+ */
+export function parametrosCoberturaMostrador(estricto: boolean, suscripcionId: string | null) {
+  return {
+    p_exigir_entitlement: estricto,
+    p_suscripcion_id: suscripcionId ?? (estricto ? 'elegir-en-la-rpc' : null),
+  };
+}
