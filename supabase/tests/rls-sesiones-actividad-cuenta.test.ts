@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
+import { clienteAdminLocal, clienteAnonLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
@@ -54,5 +54,34 @@ test('los cambios de acceso se apuntan solos y borrar la cuenta no falla', async
     assert.deepEqual((data ?? []).map(f => f.tipo), ['contrasena_cambiada', 'doble_factor_activado', 'doble_factor_desactivado']);
   } finally {
     await limpiarFixtures(admin, [studio]);
+  }
+});
+
+test('cerrar otra sesión deja viva la que pregunta, y cada cuenta solo lista las suyas', async () => {
+  const a = await crearStudioConPropietaria(admin);
+  const b = await crearStudioConPropietaria(admin);
+  const ids = async (usuario: string) => {
+    const { data, error } = await admin.rpc('sesiones_de_cuenta', { p_usuario: usuario });
+    assert.ok(!error, error?.message);
+    return (data as { id: string }[]).map(s => s.id);
+  };
+  try {
+    const [primera] = await ids(a.authUserId);
+    const email = (await a.comoPropietaria.auth.getUser()).data.user!.email!;
+    // La misma contraseña de fixture que pone `crearStudioConPropietaria`.
+    const otroDispositivo = await clienteAnonLocal().auth.signInWithPassword({ email, password: 'rls-test-password-1234' });
+    assert.ok(!otroDispositivo.error, otroDispositivo.error?.message);
+    const deA = await ids(a.authUserId);
+    assert.equal(deA.length, 2);
+    const deB = await ids(b.authUserId);
+    assert.equal(deB.some(id => deA.includes(id)), false);
+
+    const cierre = await admin.rpc('cerrar_sesion_de_cuenta', { p_usuario: a.authUserId, p_sesion: deA.find(id => id !== primera)! });
+    assert.equal(cierre.data, true);
+    assert.deepEqual(await ids(a.authUserId), [primera]);
+    assert.deepEqual(await ids(b.authUserId), deB);
+    assert.ok(!(await a.comoPropietaria.auth.refreshSession()).error, 'la sesión propia tiene que seguir viva');
+  } finally {
+    await limpiarFixtures(admin, [a, b]);
   }
 });

@@ -38,3 +38,9 @@ export function nivelSeguridad(pasos: readonly PasoSeguridad[]): 'bajo' | 'medio
   if (!pasos.find(p => p.id === 'doble-factor')?.hecho) return 'bajo';
   return pasos.every(p => p.hecho) ? 'alto' : 'medio';
 }
+
+/** Por qué no se cierra esa sesión desde la lista, o `null` si se puede. La propia se deja con «Cerrar sesión». */
+export function motivoNoCerrar(id: string | null, sesionPropia: string | null): string | null {
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return 'Falta qué sesión cerrar';
+  return id.toLowerCase() === sesionPropia?.toLowerCase() ? 'Para salir de este dispositivo usa «Cerrar sesión».' : null;
+}

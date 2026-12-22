@@ -52,4 +52,40 @@ test.describe('Panel · Mi perfil', () => {
     await page.getByRole('button', { name: 'Cambiar email' }).click();
     await expect(page.getByRole('dialog').getByLabel('Nuevo email')).toBeVisible();
   });
+
+  // Todo ficticio: se mira con qué sesión sale cada llamada a Supabase Auth.
+  test('cambiar la contraseña no sustituye la sesión, y cerrar las demás nunca cierra esta', async ({ page }) => {
+    const llamadas: string[] = [];
+    await preparar(page, { sesiones: SESIONES, actividad: [] });
+    const usuario = { id: 'auth-e2e-duena', email: 'cloe@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+    await page.route('**/auth/v1/**', (r) => {
+      const url = new URL(r.request().url());
+      const ruta = url.pathname.replace('/auth/v1/', '');
+      const quien = ruta === 'token' ? '' : ` ${r.request().headers()['authorization']?.replace('Bearer ', '')}`;
+      if (ruta === 'logout') llamadas.push(`logout ${url.searchParams.get('scope')}${quien}`);
+      if (ruta === 'user' && r.request().method() === 'PUT') llamadas.push(`cambio${quien}`);
+      if (ruta === 'logout') return r.fulfill({ status: 204 });
+      if (ruta === 'token') {
+        llamadas.push('comprobacion');
+        return r.fulfill({ json: { access_token: 'sesion-de-comprobar', refresh_token: 'x', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: usuario } });
+      }
+      return r.fulfill({ json: usuario });
+    });
+
+    await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByLabel('Contraseña actual').fill('actual-ficticia');
+    await dialogo.getByLabel('Nueva contraseña', { exact: true }).fill('nueva-ficticia-1');
+    await dialogo.getByLabel('Confirmar nueva contraseña').fill('nueva-ficticia-1');
+    await dialogo.getByRole('button', { name: 'Cambiar contraseña' }).click();
+    // 't' es la sesión de la pantalla (`montar`): con ella se cambia y ella se conserva.
+    await expect.poll(() => llamadas).toEqual(['comprobacion', 'logout local sesion-de-comprobar', 'cambio t', 'logout others t']);
+
+    await page.keyboard.press('Escape');
+    llamadas.length = 0;
+    await page.getByRole('button', { name: 'Cerrar las demás sesiones' }).click();
+    await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
+    await expect.poll(() => llamadas).toEqual(['logout others t']);
+    await expect(page.getByRole('heading', { name: 'Cuenta y seguridad' })).toBeVisible();
+  });
 });

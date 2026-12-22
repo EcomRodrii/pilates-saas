@@ -3,7 +3,7 @@ import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { nombreDispositivo, sesionDelToken } from '@/lib/auth/dispositivo-confianza-reglas';
-import type { ActividadCuenta, SesionAbierta } from '@/lib/auth/cuenta-seguridad-reglas';
+import { motivoNoCerrar, type ActividadCuenta, type SesionAbierta } from '@/lib/auth/cuenta-seguridad-reglas';
 
 // Mi perfil: las sesiones abiertas y la actividad de seguridad de LA PROPIA cuenta.
 //   GET            ambas listas. `null` en una = todavía no se puede leer (no es «vacía»).
@@ -13,7 +13,6 @@ import type { ActividadCuenta, SesionAbierta } from '@/lib/auth/cuenta-seguridad
 export const dynamic = 'force-dynamic';
 
 const SIN_CACHE = { 'Cache-Control': 'no-store' };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function cuenta(req: NextRequest) {
   // La puerta única: sin sesión, o con el segundo paso sin pasar, `null`.
@@ -55,8 +54,8 @@ export async function DELETE(req: NextRequest) {
   const c = await cuenta(req);
   if (!c) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const id = new URL(req.url).searchParams.get('id');
-  if (!id || !UUID.test(id)) return NextResponse.json({ error: 'Falta qué sesión cerrar' }, { status: 400 });
-  if (id === c.sesionId) return NextResponse.json({ error: 'Para salir de este dispositivo usa «Cerrar sesión».' }, { status: 400 });
+  const motivo = motivoNoCerrar(id, c.sesionId);
+  if (motivo) return NextResponse.json({ error: motivo }, { status: 400 });
   const { error } = await c.admin.rpc('cerrar_sesion_de_cuenta', { p_usuario: c.userId, p_sesion: id });
   if (error) return errorInterno('auth/cuenta-seguridad:DELETE', error, 'No se ha podido cerrar la sesión.');
   return NextResponse.json({ ok: true }, { headers: SIN_CACHE });
