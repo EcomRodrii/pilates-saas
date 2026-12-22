@@ -1,1474 +1,2699 @@
 {
   "profiles": [
     {
-      "file": "reservar-acoplar-widget.spec.ts",
-      "duration": 445351,
-      "seconds": 445
+      "file": "student-plaza-fija.spec.ts",
+      "duration": 595695,
+      "seconds": 596
     },
     {
       "file": "reservar-pago-confirmacion.spec.ts",
-      "duration": 406235,
-      "seconds": 406
+      "duration": 449659,
+      "seconds": 450
+    },
+    {
+      "file": "reservar-acoplar-widget.spec.ts",
+      "duration": 435464,
+      "seconds": 435
     },
     {
       "file": "reservar-estilo-web.spec.ts",
-      "duration": 405037,
-      "seconds": 405
+      "duration": 407755,
+      "seconds": 408
     },
     {
       "file": "widget-contacto.spec.ts",
-      "duration": 397441,
-      "seconds": 397
+      "duration": 402433,
+      "seconds": 402
+    },
+    {
+      "file": "reservar-codigo-descuento.spec.ts",
+      "duration": 402075,
+      "seconds": 402
     },
     {
       "file": "widget-config-params.spec.ts",
-      "duration": 381238,
-      "seconds": 381
+      "duration": 363010,
+      "seconds": 363
+    },
+    {
+      "file": "app-capa-global.spec.ts",
+      "duration": 348968,
+      "seconds": 349
+    },
+    {
+      "file": "tu-web-v2.spec.ts",
+      "duration": 298140,
+      "seconds": 298
     },
     {
       "file": "reservar-orden-secciones.spec.ts",
-      "duration": 299459,
-      "seconds": 299
-    },
-    {
-      "file": "widget-builder.spec.ts",
-      "duration": 269418,
-      "seconds": 269
-    },
-    {
-      "file": "student-clases-fijas.spec.ts",
-      "duration": 206665,
-      "seconds": 207
-    },
-    {
-      "file": "student-gamificacion.spec.ts",
-      "duration": 195430,
-      "seconds": 195
-    },
-    {
-      "file": "student-clase-en-curso.spec.ts",
-      "duration": 194138,
-      "seconds": 194
-    },
-    {
-      "file": "reservar-ficha-datos-pago.spec.ts",
-      "duration": 186006,
-      "seconds": 186
-    },
-    {
-      "file": "student-plaza-fija.spec.ts",
-      "duration": 185318,
-      "seconds": 185
-    },
-    {
-      "file": "widgets-vistas-motor.spec.ts",
-      "duration": 184314,
-      "seconds": 184
-    },
-    {
-      "file": "reservar-mis-reservas-cuenta.spec.ts",
-      "duration": 180973,
-      "seconds": 181
-    },
-    {
-      "file": "reservar-pagar-sin-cuenta.spec.ts",
-      "duration": 176670,
-      "seconds": 177
+      "duration": 295905,
+      "seconds": 296
     },
     {
       "file": "reservar-el-servidor-dice-no.spec.ts",
-      "duration": 171321,
-      "seconds": 171
+      "duration": 275206,
+      "seconds": 275
     },
     {
-      "file": "reservar-boton-atras.spec.ts",
-      "duration": 138112,
-      "seconds": 138
+      "file": "student-gamificacion.spec.ts",
+      "duration": 253848,
+      "seconds": 254
     },
     {
-      "file": "booking.spec.ts",
-      "duration": 136510,
-      "seconds": 137
+      "file": "student-horario-dia.spec.ts",
+      "duration": 242238,
+      "seconds": 242
     },
     {
-      "file": "student-valoracion.spec.ts",
-      "duration": 133872,
-      "seconds": 134
+      "file": "student-horario-reservar-fila.spec.ts",
+      "duration": 235772,
+      "seconds": 236
     },
     {
-      "file": "configuracion-responsive.spec.ts",
-      "duration": 132096,
-      "seconds": 132
+      "file": "widget-builder.spec.ts",
+      "duration": 224196,
+      "seconds": 224
     },
     {
-      "file": "reservar-tema-de-la-app.spec.ts",
-      "duration": 127752,
-      "seconds": 128
+      "file": "tour-recorrido-completo.spec.ts",
+      "duration": 222506,
+      "seconds": 223
+    },
+    {
+      "file": "student-clase-en-curso.spec.ts",
+      "duration": 211898,
+      "seconds": 212
+    },
+    {
+      "file": "reservar-pagar-sin-cuenta.spec.ts",
+      "duration": 205006,
+      "seconds": 205
+    },
+    {
+      "file": "reservar-ficha-datos-pago.spec.ts",
+      "duration": 199337,
+      "seconds": 199
     },
     {
       "file": "reservar-portada-cabecera.spec.ts",
-      "duration": 126714,
-      "seconds": 127
+      "duration": 191493,
+      "seconds": 191
+    },
+    {
+      "file": "alta-estudio.spec.ts",
+      "duration": 187756,
+      "seconds": 188
+    },
+    {
+      "file": "panel-nuevo-mi-web-widgets.spec.ts",
+      "duration": 187199,
+      "seconds": 187
+    },
+    {
+      "file": "alta-nueva-registro.spec.ts",
+      "duration": 185275,
+      "seconds": 185
+    },
+    {
+      "file": "reservar-mis-reservas-cuenta.spec.ts",
+      "duration": 179046,
+      "seconds": 179
+    },
+    {
+      "file": "widgets-vistas-motor.spec.ts",
+      "duration": 177656,
+      "seconds": 178
+    },
+    {
+      "file": "reservar-solo-horario.spec.ts",
+      "duration": 165446,
+      "seconds": 165
+    },
+    {
+      "file": "reservar-invitar-a-clase.spec.ts",
+      "duration": 157416,
+      "seconds": 157
+    },
+    {
+      "file": "shell-nuevo-captura.spec.ts",
+      "duration": 152749,
+      "seconds": 153
+    },
+    {
+      "file": "booking.spec.ts",
+      "duration": 139898,
+      "seconds": 140
+    },
+    {
+      "file": "reservar-boton-atras.spec.ts",
+      "duration": 139783,
+      "seconds": 140
+    },
+    {
+      "file": "reservar-vista-previa-no-escribe.spec.ts",
+      "duration": 133792,
+      "seconds": 134
+    },
+    {
+      "file": "student-valoracion.spec.ts",
+      "duration": 128967,
+      "seconds": 129
+    },
+    {
+      "file": "reservar-tema-de-la-app.spec.ts",
+      "duration": 128123,
+      "seconds": 128
     },
     {
       "file": "reservar-clase-prueba.spec.ts",
-      "duration": 124994,
-      "seconds": 125
+      "duration": 123465,
+      "seconds": 123
+    },
+    {
+      "file": "landing-home.spec.ts",
+      "duration": 116979,
+      "seconds": 117
     },
     {
       "file": "reservar-si-falla-lo-dice.spec.ts",
-      "duration": 118839,
-      "seconds": 119
+      "duration": 116523,
+      "seconds": 117
     },
     {
-      "file": "reservar-modal-movil.spec.ts",
-      "duration": 94494,
-      "seconds": 94
-    },
-    {
-      "file": "panel-contraste.spec.ts",
-      "duration": 90114,
-      "seconds": 90
-    },
-    {
-      "file": "reservar-footer.spec.ts",
-      "duration": 89651,
-      "seconds": 90
-    },
-    {
-      "file": "panel-cobertura.spec.ts",
-      "duration": 89555,
-      "seconds": 90
-    },
-    {
-      "file": "panel-captura.spec.ts",
-      "duration": 86320,
-      "seconds": 86
-    },
-    {
-      "file": "configuracion-barra-guardar.spec.ts",
-      "duration": 85633,
-      "seconds": 86
+      "file": "regalo-compra-publica.spec.ts",
+      "duration": 114676,
+      "seconds": 115
     },
     {
       "file": "student-reserva.spec.ts",
-      "duration": 78747,
+      "duration": 112553,
+      "seconds": 113
+    },
+    {
+      "file": "configuracion-responsive.spec.ts",
+      "duration": 111329,
+      "seconds": 111
+    },
+    {
+      "file": "configuracion-barra-guardar.spec.ts",
+      "duration": 100010,
+      "seconds": 100
+    },
+    {
+      "file": "tour-obligatorio.spec.ts",
+      "duration": 97501,
+      "seconds": 98
+    },
+    {
+      "file": "reservar-modal-movil.spec.ts",
+      "duration": 93496,
+      "seconds": 93
+    },
+    {
+      "file": "calendario-cobrar-clase-suelta.spec.ts",
+      "duration": 92953,
+      "seconds": 93
+    },
+    {
+      "file": "reservar-footer.spec.ts",
+      "duration": 91762,
+      "seconds": 92
+    },
+    {
+      "file": "student-valorar.spec.ts",
+      "duration": 90246,
+      "seconds": 90
+    },
+    {
+      "file": "caja-no-miente.spec.ts",
+      "duration": 81705,
+      "seconds": 82
+    },
+    {
+      "file": "panel-contraste.spec.ts",
+      "duration": 79034,
       "seconds": 79
     },
     {
       "file": "reservar-oscuro-todas-las-vistas.spec.ts",
-      "duration": 78637,
+      "duration": 78969,
       "seconds": 79
     },
     {
       "file": "reservar-citas-movil.spec.ts",
-      "duration": 75547,
-      "seconds": 76
+      "duration": 77912,
+      "seconds": 78
+    },
+    {
+      "file": "panel-cobertura.spec.ts",
+      "duration": 77358,
+      "seconds": 77
     },
     {
       "file": "reservar-indexable.spec.ts",
-      "duration": 72655,
+      "duration": 73412,
       "seconds": 73
     },
     {
-      "file": "student-push.spec.ts",
-      "duration": 71605,
-      "seconds": 72
+      "file": "pedir-mi-app.spec.ts",
+      "duration": 69526,
+      "seconds": 70
     },
     {
-      "file": "alta-estudio.spec.ts",
-      "duration": 69373,
-      "seconds": 69
+      "file": "demo-personalizada.spec.ts",
+      "duration": 67288,
+      "seconds": 67
     },
     {
-      "file": "dashboard-apertura.spec.ts",
-      "duration": 65478,
-      "seconds": 65
+      "file": "alta-nueva-primeros-pasos.spec.ts",
+      "duration": 67226,
+      "seconds": 67
     },
     {
-      "file": "configuracion-guardar-no-borra.spec.ts",
-      "duration": 64656,
+      "file": "student-avisos.spec.ts",
+      "duration": 66397,
+      "seconds": 66
+    },
+    {
+      "file": "reservar-embed-encoge.spec.ts",
+      "duration": 64912,
       "seconds": 65
     },
     {
       "file": "widget-tipografia-llega-a-todo.spec.ts",
-      "duration": 62676,
+      "duration": 63209,
       "seconds": 63
     },
     {
-      "file": "reservar-p6-callejones-y-doble-alta.spec.ts",
-      "duration": 60836,
-      "seconds": 61
+      "file": "student-pagar-recibo.spec.ts",
+      "duration": 62137,
+      "seconds": 62
     },
     {
       "file": "reservar-no-promete-de-mas.spec.ts",
-      "duration": 60611,
-      "seconds": 61
-    },
-    {
-      "file": "reservar-calendario-semanal.spec.ts",
-      "duration": 60446,
-      "seconds": 60
+      "duration": 61986,
+      "seconds": 62
     },
     {
       "file": "reservar-ventana-por-tipo.spec.ts",
-      "duration": 60348,
+      "duration": 60427,
       "seconds": 60
     },
     {
-      "file": "calendario-ventana.spec.ts",
-      "duration": 58922,
+      "file": "reservar-p6-callejones-y-doble-alta.spec.ts",
+      "duration": 60335,
+      "seconds": 60
+    },
+    {
+      "file": "reservar-calendario-semanal.spec.ts",
+      "duration": 60158,
+      "seconds": 60
+    },
+    {
+      "file": "student-hoja-confirmar-reserva.spec.ts",
+      "duration": 59277,
       "seconds": 59
     },
     {
-      "file": "configuracion-enlaces-aterrizan.spec.ts",
-      "duration": 58194,
+      "file": "configuracion-guardar-no-borra.spec.ts",
+      "duration": 57993,
       "seconds": 58
     },
     {
-      "file": "panel-personalizar.spec.ts",
-      "duration": 58074,
-      "seconds": 58
-    },
-    {
-      "file": "configuracion-accesibilidad.spec.ts",
-      "duration": 56691,
+      "file": "panel-captura.spec.ts",
+      "duration": 57225,
       "seconds": 57
     },
     {
       "file": "student-auditoria.spec.ts",
-      "duration": 56597,
-      "seconds": 57
+      "duration": 55535,
+      "seconds": 56
     },
     {
-      "file": "calendario-recurrente-movil.spec.ts",
-      "duration": 54727,
-      "seconds": 55
+      "file": "student-mi-plan.spec.ts",
+      "duration": 54170,
+      "seconds": 54
     },
     {
-      "file": "caja-no-miente.spec.ts",
-      "duration": 51891,
+      "file": "configuracion-accesibilidad.spec.ts",
+      "duration": 53895,
+      "seconds": 54
+    },
+    {
+      "file": "panel-personalizar.spec.ts",
+      "duration": 53285,
+      "seconds": 53
+    },
+    {
+      "file": "student-contraste.spec.ts",
+      "duration": 53138,
+      "seconds": 53
+    },
+    {
+      "file": "panel-nuevo-secciones.spec.ts",
+      "duration": 51745,
       "seconds": 52
     },
     {
-      "file": "equipo-clases-mes.spec.ts",
-      "duration": 47855,
+      "file": "student-racha-unica.spec.ts",
+      "duration": 51578,
+      "seconds": 52
+    },
+    {
+      "file": "reservar-alta-minima.spec.ts",
+      "duration": 50810,
+      "seconds": 51
+    },
+    {
+      "file": "app-alumna-apariencia.spec.ts",
+      "duration": 49667,
+      "seconds": 50
+    },
+    {
+      "file": "student-hoja-reserva.spec.ts",
+      "duration": 49184,
+      "seconds": 49
+    },
+    {
+      "file": "widget-codigo-por-id.spec.ts",
+      "duration": 48134,
+      "seconds": 48
+    },
+    {
+      "file": "centro-control-botones.spec.ts",
+      "duration": 47961,
+      "seconds": 48
+    },
+    {
+      "file": "manager.spec.ts",
+      "duration": 47927,
       "seconds": 48
     },
     {
       "file": "reservar-embed-overlays-visibles.spec.ts",
-      "duration": 47448,
-      "seconds": 47
+      "duration": 47906,
+      "seconds": 48
     },
     {
-      "file": "configuracion-avisos-marca-plan.spec.ts",
-      "duration": 47243,
+      "file": "contenido-de-tu-app-v2.spec.ts",
+      "duration": 47821,
+      "seconds": 48
+    },
+    {
+      "file": "tutorial-de-pantalla.spec.ts",
+      "duration": 46908,
       "seconds": 47
     },
     {
       "file": "reservar-que-me-cuesta.spec.ts",
-      "duration": 46784,
+      "duration": 46788,
       "seconds": 47
     },
     {
-      "file": "estado-del-estudio.spec.ts",
-      "duration": 46771,
-      "seconds": 47
+      "file": "informes-euro-plaza.spec.ts",
+      "duration": 46388,
+      "seconds": 46
     },
     {
-      "file": "reservar-consentimiento-marketing.spec.ts",
-      "duration": 46754,
-      "seconds": 47
-    },
-    {
-      "file": "configuracion-contraste.spec.ts",
-      "duration": 45461,
-      "seconds": 45
-    },
-    {
-      "file": "student-cabecera-sobre-foto.spec.ts",
-      "duration": 45176,
-      "seconds": 45
+      "file": "clientas-crm-ficha.spec.ts",
+      "duration": 46017,
+      "seconds": 46
     },
     {
       "file": "reservar-escritorio-no-es-movil-estirado.spec.ts",
-      "duration": 45040,
+      "duration": 45841,
+      "seconds": 46
+    },
+    {
+      "file": "dashboard-apertura.spec.ts",
+      "duration": 45397,
       "seconds": 45
     },
     {
-      "file": "student-contraste.spec.ts",
-      "duration": 44479,
+      "file": "student-cambiar-tarjeta.spec.ts",
+      "duration": 45338,
+      "seconds": 45
+    },
+    {
+      "file": "tenti-vivo.spec.ts",
+      "duration": 44868,
+      "seconds": 45
+    },
+    {
+      "file": "reservar-consentimiento-marketing.spec.ts",
+      "duration": 44819,
+      "seconds": 45
+    },
+    {
+      "file": "asistente-acciones.spec.ts",
+      "duration": 44416,
       "seconds": 44
-    },
-    {
-      "file": "configuracion-conexiones-web-motivacion.spec.ts",
-      "duration": 44478,
-      "seconds": 44
-    },
-    {
-      "file": "penalizaciones-aprobar-servidor-dice-no.spec.ts",
-      "duration": 43932,
-      "seconds": 44
-    },
-    {
-      "file": "factura-de-la-alumna.spec.ts",
-      "duration": 42951,
-      "seconds": 43
-    },
-    {
-      "file": "student-hoja-confirmar-reserva.spec.ts",
-      "duration": 42632,
-      "seconds": 43
-    },
-    {
-      "file": "calendario-momentos.spec.ts",
-      "duration": 41594,
-      "seconds": 42
-    },
-    {
-      "file": "student-favoritos.spec.ts",
-      "duration": 41116,
-      "seconds": 41
-    },
-    {
-      "file": "student-honestidad.spec.ts",
-      "duration": 40153,
-      "seconds": 40
-    },
-    {
-      "file": "politica-estudio-explicada.spec.ts",
-      "duration": 40109,
-      "seconds": 40
     },
     {
       "file": "plaza-fija-editar.spec.ts",
-      "duration": 38763,
-      "seconds": 39
+      "duration": 44382,
+      "seconds": 44
     },
     {
-      "file": "app-alumna-apariencia.spec.ts",
-      "duration": 38731,
-      "seconds": 39
+      "file": "clientas-consultas-web.spec.ts",
+      "duration": 43341,
+      "seconds": 43
     },
     {
-      "file": "calendario-primer-horario.spec.ts",
-      "duration": 37958,
-      "seconds": 38
+      "file": "tu-tentare.spec.ts",
+      "duration": 43023,
+      "seconds": 43
     },
     {
       "file": "equipo-invitacion.spec.ts",
-      "duration": 36448,
-      "seconds": 36
+      "duration": 42740,
+      "seconds": 43
     },
     {
-      "file": "panel-animaciones.spec.ts",
-      "duration": 36287,
-      "seconds": 36
+      "file": "estado-del-estudio.spec.ts",
+      "duration": 42084,
+      "seconds": 42
     },
     {
-      "file": "configuracion-herramientas.spec.ts",
-      "duration": 35553,
-      "seconds": 36
-    },
-    {
-      "file": "comprar-productos-fisicos.spec.ts",
-      "duration": 34346,
-      "seconds": 34
-    },
-    {
-      "file": "network-marketplace-publico.spec.ts",
-      "duration": 34094,
-      "seconds": 34
-    },
-    {
-      "file": "student-comunidad.spec.ts",
-      "duration": 33733,
-      "seconds": 34
-    },
-    {
-      "file": "student-valorar.spec.ts",
-      "duration": 33610,
-      "seconds": 34
+      "file": "calendario-ventana.spec.ts",
+      "duration": 42039,
+      "seconds": 42
     },
     {
       "file": "arrastrar-clase.spec.ts",
-      "duration": 33157,
+      "duration": 41929,
+      "seconds": 42
+    },
+    {
+      "file": "factura-de-la-alumna.spec.ts",
+      "duration": 41578,
+      "seconds": 42
+    },
+    {
+      "file": "student-horario-clase-reservada.spec.ts",
+      "duration": 41162,
+      "seconds": 41
+    },
+    {
+      "file": "penalizaciones-aprobar-servidor-dice-no.spec.ts",
+      "duration": 40896,
+      "seconds": 41
+    },
+    {
+      "file": "student-favoritos.spec.ts",
+      "duration": 40779,
+      "seconds": 41
+    },
+    {
+      "file": "onboarding-valor.spec.ts",
+      "duration": 40488,
+      "seconds": 40
+    },
+    {
+      "file": "calendario-recurrente-movil.spec.ts",
+      "duration": 40318,
+      "seconds": 40
+    },
+    {
+      "file": "student-honestidad.spec.ts",
+      "duration": 39506,
+      "seconds": 40
+    },
+    {
+      "file": "widget-nativa-acceso-otro-dominio.spec.ts",
+      "duration": 39193,
+      "seconds": 39
+    },
+    {
+      "file": "automatizaciones-cumpleanos.spec.ts",
+      "duration": 39087,
+      "seconds": 39
+    },
+    {
+      "file": "equipo-clases-mes.spec.ts",
+      "duration": 38915,
+      "seconds": 39
+    },
+    {
+      "file": "panel-nuevo-oscuro-contraste.spec.ts",
+      "duration": 38674,
+      "seconds": 39
+    },
+    {
+      "file": "panel-nuevo-primeros-pasos.spec.ts",
+      "duration": 38661,
+      "seconds": 39
+    },
+    {
+      "file": "mi-app-web-escaparate.spec.ts",
+      "duration": 38322,
+      "seconds": 38
+    },
+    {
+      "file": "alta-nueva-primera-clase.spec.ts",
+      "duration": 38059,
+      "seconds": 38
+    },
+    {
+      "file": "tenti-buscador.spec.ts",
+      "duration": 37104,
+      "seconds": 37
+    },
+    {
+      "file": "configuracion-enlaces-aterrizan.spec.ts",
+      "duration": 36901,
+      "seconds": 37
+    },
+    {
+      "file": "student-pagar-y-reservar.spec.ts",
+      "duration": 36522,
+      "seconds": 37
+    },
+    {
+      "file": "configuracion-contraste.spec.ts",
+      "duration": 35376,
+      "seconds": 35
+    },
+    {
+      "file": "cobros-devolver-y-banco.spec.ts",
+      "duration": 35346,
+      "seconds": 35
+    },
+    {
+      "file": "network-marketplace-publico.spec.ts",
+      "duration": 35026,
+      "seconds": 35
+    },
+    {
+      "file": "student-instructora.spec.ts",
+      "duration": 34979,
+      "seconds": 35
+    },
+    {
+      "file": "student-amigas.spec.ts",
+      "duration": 34493,
+      "seconds": 34
+    },
+    {
+      "file": "configuracion-conexiones-web-motivacion.spec.ts",
+      "duration": 34283,
+      "seconds": 34
+    },
+    {
+      "file": "cobros-nuevo-cobro.spec.ts",
+      "duration": 34139,
+      "seconds": 34
+    },
+    {
+      "file": "reservar-aceptar-plaza-y-cancelar.spec.ts",
+      "duration": 34133,
+      "seconds": 34
+    },
+    {
+      "file": "membresias-contratadas.spec.ts",
+      "duration": 33873,
+      "seconds": 34
+    },
+    {
+      "file": "comprar-productos-fisicos.spec.ts",
+      "duration": 33603,
+      "seconds": 34
+    },
+    {
+      "file": "citas-guardadas.spec.ts",
+      "duration": 33486,
+      "seconds": 33
+    },
+    {
+      "file": "apps-e-integraciones.spec.ts",
+      "duration": 33437,
+      "seconds": 33
+    },
+    {
+      "file": "asistente-movil.spec.ts",
+      "duration": 33135,
       "seconds": 33
     },
     {
       "file": "student-bono-detalle.spec.ts",
-      "duration": 32794,
-      "seconds": 33
+      "duration": 31973,
+      "seconds": 32
     },
     {
-      "file": "configuracion-mi-equipo.spec.ts",
-      "duration": 32129,
+      "file": "paquetes-formulario.spec.ts",
+      "duration": 31920,
       "seconds": 32
     },
     {
       "file": "reservar-deeplink-no-se-cierra-sola.spec.ts",
-      "duration": 32123,
-      "seconds": 32
-    },
-    {
-      "file": "configuracion-boton-whatsapp.spec.ts",
-      "duration": 31983,
+      "duration": 31521,
       "seconds": 32
     },
     {
       "file": "reservar-cancelar-reserva.spec.ts",
-      "duration": 31609,
-      "seconds": 32
+      "duration": 31407,
+      "seconds": 31
+    },
+    {
+      "file": "configuracion-etiquetas.spec.ts",
+      "duration": 31226,
+      "seconds": 31
     },
     {
       "file": "student-renovacion-sin-tarjeta.spec.ts",
-      "duration": 31422,
+      "duration": 31183,
       "seconds": 31
     },
     {
-      "file": "reservar-negocio-local.spec.ts",
-      "duration": 30833,
+      "file": "student-hoja-compra.spec.ts",
+      "duration": 30998,
       "seconds": 31
     },
     {
-      "file": "reservar-checkout-error-legible.spec.ts",
-      "duration": 30653,
-      "seconds": 31
-    },
-    {
-      "file": "student-preguntas-alta.spec.ts",
-      "duration": 30017,
+      "file": "panel-animaciones.spec.ts",
+      "duration": 30499,
       "seconds": 30
     },
     {
-      "file": "push-por-tipo.spec.ts",
-      "duration": 28894,
+      "file": "clientas-filtros-uso.spec.ts",
+      "duration": 30470,
+      "seconds": 30
+    },
+    {
+      "file": "panel-nuevo-modulos.spec.ts",
+      "duration": 30398,
+      "seconds": 30
+    },
+    {
+      "file": "reservar-tipos-orden-y-archivados.spec.ts",
+      "duration": 30334,
+      "seconds": 30
+    },
+    {
+      "file": "calendario-nueva-clase.spec.ts",
+      "duration": 30175,
+      "seconds": 30
+    },
+    {
+      "file": "reservar-checkout-error-legible.spec.ts",
+      "duration": 30151,
+      "seconds": 30
+    },
+    {
+      "file": "configuracion-boton-whatsapp.spec.ts",
+      "duration": 29928,
+      "seconds": 30
+    },
+    {
+      "file": "reservar-negocio-local.spec.ts",
+      "duration": 29867,
+      "seconds": 30
+    },
+    {
+      "file": "politica-estudio-explicada.spec.ts",
+      "duration": 29126,
       "seconds": 29
     },
     {
-      "file": "clases-fijas-panel.spec.ts",
-      "duration": 28584,
+      "file": "student-hilo-mensajes.spec.ts",
+      "duration": 28906,
       "seconds": 29
     },
     {
-      "file": "widget-nativa-estilo.spec.ts",
-      "duration": 28542,
+      "file": "web-armazon.spec.ts",
+      "duration": 28861,
       "seconds": 29
     },
     {
-      "file": "calendario-escritorio.spec.ts",
-      "duration": 28076,
+      "file": "configuracion-facturacion.spec.ts",
+      "duration": 28469,
       "seconds": 28
     },
     {
-      "file": "alta-otp.spec.ts",
-      "duration": 28015,
+      "file": "festivos.spec.ts",
+      "duration": 28077,
       "seconds": 28
-    },
-    {
-      "file": "configuracion-inicio.spec.ts",
-      "duration": 28001,
-      "seconds": 28
-    },
-    {
-      "file": "prueba-gratuita-panel.spec.ts",
-      "duration": 27144,
-      "seconds": 27
-    },
-    {
-      "file": "student-filtros-rapidos.spec.ts",
-      "duration": 26996,
-      "seconds": 27
-    },
-    {
-      "file": "recibo-eliminar-con-motivo.spec.ts",
-      "duration": 26834,
-      "seconds": 27
     },
     {
       "file": "popup-empezar-gratis.spec.ts",
-      "duration": 26347,
+      "duration": 28008,
+      "seconds": 28
+    },
+    {
+      "file": "student-preguntas-alta.spec.ts",
+      "duration": 27945,
+      "seconds": 28
+    },
+    {
+      "file": "alta-clienta-cobro-por-servidor.spec.ts",
+      "duration": 27241,
+      "seconds": 27
+    },
+    {
+      "file": "portal-dos-pasos.spec.ts",
+      "duration": 27009,
+      "seconds": 27
+    },
+    {
+      "file": "push-por-tipo.spec.ts",
+      "duration": 26831,
+      "seconds": 27
+    },
+    {
+      "file": "configuracion-herramientas.spec.ts",
+      "duration": 26603,
+      "seconds": 27
+    },
+    {
+      "file": "tentare-payments.spec.ts",
+      "duration": 26596,
+      "seconds": 27
+    },
+    {
+      "file": "festivos-aviso.spec.ts",
+      "duration": 26573,
+      "seconds": 27
+    },
+    {
+      "file": "onboarding-rapido.spec.ts",
+      "duration": 26559,
+      "seconds": 27
+    },
+    {
+      "file": "seo-descubrimiento.spec.ts",
+      "duration": 26533,
+      "seconds": 27
+    },
+    {
+      "file": "tarjeta-clase.spec.ts",
+      "duration": 26330,
       "seconds": 26
     },
     {
-      "file": "cobros-cambios-del-equipo.spec.ts",
-      "duration": 25782,
+      "file": "prueba-gratuita-panel.spec.ts",
+      "duration": 26304,
       "seconds": 26
     },
     {
-      "file": "student-instructora.spec.ts",
-      "duration": 25186,
-      "seconds": 25
-    },
-    {
-      "file": "student-ventana-cancelacion.spec.ts",
-      "duration": 25100,
-      "seconds": 25
-    },
-    {
-      "file": "calendario-editar-serie-impacto.spec.ts",
-      "duration": 24995,
+      "file": "recibo-eliminar-con-motivo.spec.ts",
+      "duration": 25257,
       "seconds": 25
     },
     {
       "file": "configuracion-reservas-comunicacion.spec.ts",
-      "duration": 24657,
+      "duration": 25018,
+      "seconds": 25
+    },
+    {
+      "file": "alta-nueva-revision.spec.ts",
+      "duration": 24961,
+      "seconds": 25
+    },
+    {
+      "file": "student-cuota-en-pausa.spec.ts",
+      "duration": 24849,
       "seconds": 25
     },
     {
       "file": "student-logo-clase.spec.ts",
-      "duration": 24629,
+      "duration": 24791,
       "seconds": 25
+    },
+    {
+      "file": "student-ventana-cancelacion.spec.ts",
+      "duration": 24668,
+      "seconds": 25
+    },
+    {
+      "file": "tenti-relevo-orb.spec.ts",
+      "duration": 24636,
+      "seconds": 25
+    },
+    {
+      "file": "configuracion-tu-app-tu-web.spec.ts",
+      "duration": 24321,
+      "seconds": 24
+    },
+    {
+      "file": "calendario-escritorio.spec.ts",
+      "duration": 24294,
+      "seconds": 24
+    },
+    {
+      "file": "reservar-se-abre-a-su-hora.spec.ts",
+      "duration": 24163,
+      "seconds": 24
     },
     {
       "file": "student-consentimiento-marketing.spec.ts",
-      "duration": 24530,
-      "seconds": 25
-    },
-    {
-      "file": "cobros-masivo.spec.ts",
-      "duration": 24512,
-      "seconds": 25
-    },
-    {
-      "file": "configuracion-cobros-altas.spec.ts",
-      "duration": 23976,
+      "duration": 24161,
       "seconds": 24
     },
     {
-      "file": "equipo-tiempo-trabajado.spec.ts",
-      "duration": 23859,
+      "file": "mi-web-arreglos.spec.ts",
+      "duration": 23861,
       "seconds": 24
     },
     {
-      "file": "ayuda-en-cada-pantalla.spec.ts",
-      "duration": 23059,
+      "file": "asistente.spec.ts",
+      "duration": 23730,
+      "seconds": 24
+    },
+    {
+      "file": "app-de-estudio.spec.ts",
+      "duration": 23612,
+      "seconds": 24
+    },
+    {
+      "file": "configuracion-avisos-marca-plan.spec.ts",
+      "duration": 23288,
       "seconds": 23
     },
     {
-      "file": "paquetes-formulario.spec.ts",
-      "duration": 23046,
+      "file": "calendario-momentos.spec.ts",
+      "duration": 23144,
       "seconds": 23
     },
     {
-      "file": "student-anadir-al-calendario.spec.ts",
-      "duration": 22852,
+      "file": "cobros-marcar-cobrado-servidor-dice-no.spec.ts",
+      "duration": 23057,
       "seconds": 23
     },
     {
-      "file": "duracion-dos-digitos.spec.ts",
-      "duration": 22112,
+      "file": "widget-nativa-estilo.spec.ts",
+      "duration": 22692,
+      "seconds": 23
+    },
+    {
+      "file": "editions.spec.ts",
+      "duration": 22282,
       "seconds": 22
     },
     {
-      "file": "cierre-del-centro.spec.ts",
-      "duration": 20406,
+      "file": "calendario-horario.spec.ts",
+      "duration": 22229,
+      "seconds": 22
+    },
+    {
+      "file": "caja-conectar-datafono.spec.ts",
+      "duration": 21935,
+      "seconds": 22
+    },
+    {
+      "file": "student-firma-acuerdos.spec.ts",
+      "duration": 21486,
+      "seconds": 21
+    },
+    {
+      "file": "migracion-mapeo-de-planes.spec.ts",
+      "duration": 21346,
+      "seconds": 21
+    },
+    {
+      "file": "alta-nueva-tu-estudio.spec.ts",
+      "duration": 21148,
+      "seconds": 21
+    },
+    {
+      "file": "calendario-repetir-mes.spec.ts",
+      "duration": 20872,
+      "seconds": 21
+    },
+    {
+      "file": "configuracion-cobros-altas.spec.ts",
+      "duration": 20764,
+      "seconds": 21
+    },
+    {
+      "file": "student-aislamiento.spec.ts",
+      "duration": 20741,
+      "seconds": 21
+    },
+    {
+      "file": "equipo-tiempo-trabajado.spec.ts",
+      "duration": 20703,
+      "seconds": 21
+    },
+    {
+      "file": "inicio-configuracion.spec.ts",
+      "duration": 20424,
       "seconds": 20
     },
     {
       "file": "bajar-capacidad-de-sala.spec.ts",
-      "duration": 20167,
+      "duration": 20400,
       "seconds": 20
     },
     {
-      "file": "control-acceso-qr.spec.ts",
-      "duration": 20035,
+      "file": "student-perfil-tarjeta.spec.ts",
+      "duration": 20081,
       "seconds": 20
-    },
-    {
-      "file": "alta-alumna-codigo.spec.ts",
-      "duration": 19668,
-      "seconds": 20
-    },
-    {
-      "file": "configuracion-gerencia.spec.ts",
-      "duration": 19347,
-      "seconds": 19
-    },
-    {
-      "file": "onboarding-datos.spec.ts",
-      "duration": 18264,
-      "seconds": 18
-    },
-    {
-      "file": "student-instructora-clases.spec.ts",
-      "duration": 18261,
-      "seconds": 18
-    },
-    {
-      "file": "student-aislamiento.spec.ts",
-      "duration": 18208,
-      "seconds": 18
-    },
-    {
-      "file": "configuracion-avisos-del-movil.spec.ts",
-      "duration": 18022,
-      "seconds": 18
-    },
-    {
-      "file": "dashboard-action-center.spec.ts",
-      "duration": 17980,
-      "seconds": 18
-    },
-    {
-      "file": "hoy-en-el-estudio.spec.ts",
-      "duration": 17977,
-      "seconds": 18
     },
     {
       "file": "student-cabos.spec.ts",
-      "duration": 17941,
-      "seconds": 18
+      "duration": 19500,
+      "seconds": 20
     },
     {
-      "file": "series-renovar.spec.ts",
-      "duration": 17701,
-      "seconds": 18
+      "file": "calendario-movil.spec.ts",
+      "duration": 19388,
+      "seconds": 19
     },
     {
-      "file": "guardar-salas.spec.ts",
-      "duration": 17561,
-      "seconds": 18
+      "file": "student-hoja-reserva-verdad.spec.ts",
+      "duration": 19362,
+      "seconds": 19
+    },
+    {
+      "file": "configuracion-umbral-congelacion.spec.ts",
+      "duration": 19261,
+      "seconds": 19
     },
     {
       "file": "reservar-selector-fecha-movil.spec.ts",
-      "duration": 17381,
+      "duration": 19036,
+      "seconds": 19
+    },
+    {
+      "file": "menu-lateral.spec.ts",
+      "duration": 18967,
+      "seconds": 19
+    },
+    {
+      "file": "calendario-plazas-libres.spec.ts",
+      "duration": 18829,
+      "seconds": 19
+    },
+    {
+      "file": "plan-gratis.spec.ts",
+      "duration": 18822,
+      "seconds": 19
+    },
+    {
+      "file": "configuracion-inicio.spec.ts",
+      "duration": 18672,
+      "seconds": 19
+    },
+    {
+      "file": "review-boost-modal.spec.ts",
+      "duration": 18662,
+      "seconds": 19
+    },
+    {
+      "file": "panel-nuevo-tableta-mostrador.spec.ts",
+      "duration": 18642,
+      "seconds": 19
+    },
+    {
+      "file": "panel-nuevo-tableta-secciones.spec.ts",
+      "duration": 18557,
+      "seconds": 19
+    },
+    {
+      "file": "configuracion-resenas-premio.spec.ts",
+      "duration": 18340,
+      "seconds": 18
+    },
+    {
+      "file": "alta-otp.spec.ts",
+      "duration": 18304,
+      "seconds": 18
+    },
+    {
+      "file": "clientas-baja-y-borrar.spec.ts",
+      "duration": 18266,
+      "seconds": 18
+    },
+    {
+      "file": "configuracion-gerencia.spec.ts",
+      "duration": 18182,
+      "seconds": 18
+    },
+    {
+      "file": "student-ficha-clase.spec.ts",
+      "duration": 18166,
+      "seconds": 18
+    },
+    {
+      "file": "web-interior-animaciones.spec.ts",
+      "duration": 18134,
+      "seconds": 18
+    },
+    {
+      "file": "centro-control-analizar.spec.ts",
+      "duration": 18084,
+      "seconds": 18
+    },
+    {
+      "file": "app-gestion.spec.ts",
+      "duration": 17848,
+      "seconds": 18
+    },
+    {
+      "file": "configuracion-plaza-fija-desde-la-app.spec.ts",
+      "duration": 17648,
+      "seconds": 18
+    },
+    {
+      "file": "student-instructora-fichaje.spec.ts",
+      "duration": 17563,
+      "seconds": 18
+    },
+    {
+      "file": "panel-comunidad-borrar.spec.ts",
+      "duration": 17416,
       "seconds": 17
     },
     {
-      "file": "onboarding-valor.spec.ts",
-      "duration": 17232,
-      "seconds": 17
-    },
-    {
-      "file": "cobros-movil.spec.ts",
-      "duration": 17174,
+      "file": "tenti-estados.spec.ts",
+      "duration": 17333,
       "seconds": 17
     },
     {
       "file": "planes-por-tipo-de-clase.spec.ts",
-      "duration": 17115,
+      "duration": 17243,
       "seconds": 17
     },
     {
-      "file": "widget-popup-boton-vivo.spec.ts",
-      "duration": 17027,
+      "file": "student-instructora-clases.spec.ts",
+      "duration": 17187,
       "seconds": 17
     },
     {
       "file": "oscuro-contraste.spec.ts",
-      "duration": 16864,
+      "duration": 16839,
       "seconds": 17
     },
     {
       "file": "cobros-recibo-fallido.spec.ts",
-      "duration": 16787,
+      "duration": 16833,
       "seconds": 17
     },
     {
-      "file": "calendario-horario.spec.ts",
-      "duration": 16578,
+      "file": "panel-nuevo-cliente.spec.ts",
+      "duration": 16788,
       "seconds": 17
     },
     {
-      "file": "student-foto-perfil.spec.ts",
-      "duration": 16552,
+      "file": "configuracion-mi-equipo.spec.ts",
+      "duration": 16592,
       "seconds": 17
     },
     {
-      "file": "citas-guardadas.spec.ts",
-      "duration": 16506,
+      "file": "student-push-nativo.spec.ts",
+      "duration": 16510,
       "seconds": 17
     },
     {
-      "file": "calendario-tres-recortes.spec.ts",
-      "duration": 16380,
+      "file": "student-capa-nueva.spec.ts",
+      "duration": 16418,
       "seconds": 16
     },
     {
-      "file": "equipo-liquidar-por-horas.spec.ts",
-      "duration": 16214,
+      "file": "centro-control-mensaje-del-dia.spec.ts",
+      "duration": 16384,
       "seconds": 16
     },
     {
-      "file": "devoluciones-card.spec.ts",
-      "duration": 15086,
+      "file": "clases-fijas-panel.spec.ts",
+      "duration": 16250,
+      "seconds": 16
+    },
+    {
+      "file": "student-anadir-al-calendario.spec.ts",
+      "duration": 16220,
+      "seconds": 16
+    },
+    {
+      "file": "panel-nuevo-modulos-menu.spec.ts",
+      "duration": 15850,
+      "seconds": 16
+    },
+    {
+      "file": "student-push.spec.ts",
+      "duration": 15704,
+      "seconds": 16
+    },
+    {
+      "file": "calendario-editar-serie-impacto.spec.ts",
+      "duration": 15649,
+      "seconds": 16
+    },
+    {
+      "file": "instructora-lista-operativa.spec.ts",
+      "duration": 15633,
+      "seconds": 16
+    },
+    {
+      "file": "cobros-masivo.spec.ts",
+      "duration": 15516,
+      "seconds": 16
+    },
+    {
+      "file": "conexion-usc-no-pierde-ids.spec.ts",
+      "duration": 15472,
       "seconds": 15
     },
     {
-      "file": "cancelar-suscripcion-hace-algo.spec.ts",
-      "duration": 14820,
+      "file": "landing-banda.spec.ts",
+      "duration": 15319,
       "seconds": 15
     },
     {
-      "file": "clientas-consultas-web.spec.ts",
-      "duration": 14558,
+      "file": "landing-logos-clientes.spec.ts",
+      "duration": 15288,
       "seconds": 15
     },
     {
-      "file": "migracion-mapeo-de-planes.spec.ts",
-      "duration": 14213,
+      "file": "dashboard-action-center.spec.ts",
+      "duration": 15098,
+      "seconds": 15
+    },
+    {
+      "file": "academy-curso.spec.ts",
+      "duration": 15030,
+      "seconds": 15
+    },
+    {
+      "file": "ayuda-en-cada-pantalla.spec.ts",
+      "duration": 15024,
+      "seconds": 15
+    },
+    {
+      "file": "widget-codigo-por-id-panel.spec.ts",
+      "duration": 14974,
+      "seconds": 15
+    },
+    {
+      "file": "panel-comunidad-nueva.spec.ts",
+      "duration": 14817,
+      "seconds": 15
+    },
+    {
+      "file": "caja-total-con-matricula.spec.ts",
+      "duration": 14793,
+      "seconds": 15
+    },
+    {
+      "file": "manager-escaner.spec.ts",
+      "duration": 14774,
+      "seconds": 15
+    },
+    {
+      "file": "caja-codigo-una-vez.spec.ts",
+      "duration": 14671,
+      "seconds": 15
+    },
+    {
+      "file": "asistente-packs.spec.ts",
+      "duration": 14479,
+      "seconds": 14
+    },
+    {
+      "file": "alta-alumna-codigo.spec.ts",
+      "duration": 14301,
+      "seconds": 14
+    },
+    {
+      "file": "pausa-membresia.spec.ts",
+      "duration": 14283,
+      "seconds": 14
+    },
+    {
+      "file": "student-comunidad.spec.ts",
+      "duration": 14186,
+      "seconds": 14
+    },
+    {
+      "file": "cobros-cambios-del-equipo.spec.ts",
+      "duration": 14150,
+      "seconds": 14
+    },
+    {
+      "file": "panel-nuevo-informes.spec.ts",
+      "duration": 14053,
       "seconds": 14
     },
     {
       "file": "panel-sin-estudio-solo-si-es-verdad.spec.ts",
-      "duration": 14083,
+      "duration": 14033,
       "seconds": 14
     },
     {
-      "file": "review-boost-modal.spec.ts",
-      "duration": 13961,
+      "file": "sustituciones-feedback.spec.ts",
+      "duration": 13728,
+      "seconds": 14
+    },
+    {
+      "file": "tenti-traje.spec.ts",
+      "duration": 13681,
+      "seconds": 14
+    },
+    {
+      "file": "app-entrada.spec.ts",
+      "duration": 13646,
+      "seconds": 14
+    },
+    {
+      "file": "clientas-importar-pegando.spec.ts",
+      "duration": 13557,
+      "seconds": 14
+    },
+    {
+      "file": "control-acceso-qr.spec.ts",
+      "duration": 13545,
       "seconds": 14
     },
     {
       "file": "plan-cobrado-en-tpv-avisa.spec.ts",
-      "duration": 13960,
+      "duration": 13535,
       "seconds": 14
     },
     {
-      "file": "calendario-reasignar-varias.spec.ts",
-      "duration": 13774,
-      "seconds": 14
+      "file": "calendario-horario-desde-imagen.spec.ts",
+      "duration": 13489,
+      "seconds": 13
     },
     {
-      "file": "qr-escaparate.spec.ts",
+      "file": "configuracion-mi-estudio.spec.ts",
       "duration": 13485,
       "seconds": 13
     },
     {
-      "file": "sede-activa.spec.ts",
-      "duration": 13377,
+      "file": "cierre-del-centro.spec.ts",
+      "duration": 13282,
       "seconds": 13
     },
     {
-      "file": "sustituciones-network-asignar.spec.ts",
-      "duration": 13281,
+      "file": "acceso-sin-callejones.spec.ts",
+      "duration": 13273,
       "seconds": 13
     },
     {
-      "file": "student-instructora-elegir-y-horarios.spec.ts",
-      "duration": 13272,
+      "file": "configuracion-avisos-del-movil.spec.ts",
+      "duration": 13191,
       "seconds": 13
     },
     {
-      "file": "reservar-mostrador-avisar.spec.ts",
-      "duration": 12822,
+      "file": "student-descubre.spec.ts",
+      "duration": 12987,
       "seconds": 13
-    },
-    {
-      "file": "aforo-hereda-la-sala.spec.ts",
-      "duration": 12724,
-      "seconds": 13
-    },
-    {
-      "file": "student-instructora-fichaje.spec.ts",
-      "duration": 12710,
-      "seconds": 13
-    },
-    {
-      "file": "calendario-movil.spec.ts",
-      "duration": 12666,
-      "seconds": 13
-    },
-    {
-      "file": "calendario-quitar-plaza-fija.spec.ts",
-      "duration": 12539,
-      "seconds": 13
-    },
-    {
-      "file": "vocabulario-clientas.spec.ts",
-      "duration": 12496,
-      "seconds": 12
-    },
-    {
-      "file": "cabecera-no-abre-un-hueco-en-movil.spec.ts",
-      "duration": 12494,
-      "seconds": 12
-    },
-    {
-      "file": "configuracion-mi-estudio.spec.ts",
-      "duration": 12150,
-      "seconds": 12
-    },
-    {
-      "file": "nombre-creditos.spec.ts",
-      "duration": 12067,
-      "seconds": 12
-    },
-    {
-      "file": "buscador-global-secciones.spec.ts",
-      "duration": 12042,
-      "seconds": 12
-    },
-    {
-      "file": "canjes-pendientes.spec.ts",
-      "duration": 11986,
-      "seconds": 12
-    },
-    {
-      "file": "student-instructora-alumnas.spec.ts",
-      "duration": 11645,
-      "seconds": 12
     },
     {
       "file": "cancelacion-por-tipo-de-clase.spec.ts",
-      "duration": 11537,
+      "duration": 12956,
+      "seconds": 13
+    },
+    {
+      "file": "interno-visita-guiada.spec.ts",
+      "duration": 12951,
+      "seconds": 13
+    },
+    {
+      "file": "calendario-sustituta.spec.ts",
+      "duration": 12869,
+      "seconds": 13
+    },
+    {
+      "file": "panel-nuevo-notificaciones.spec.ts",
+      "duration": 12699,
+      "seconds": 13
+    },
+    {
+      "file": "student-instructora-alumnas.spec.ts",
+      "duration": 12692,
+      "seconds": 13
+    },
+    {
+      "file": "panel-nuevo-recordatorios.spec.ts",
+      "duration": 12659,
+      "seconds": 13
+    },
+    {
+      "file": "guardar-salas.spec.ts",
+      "duration": 12640,
+      "seconds": 13
+    },
+    {
+      "file": "plantillas-preview-y-prueba.spec.ts",
+      "duration": 12589,
+      "seconds": 13
+    },
+    {
+      "file": "acceso-codigo-casillas.spec.ts",
+      "duration": 12524,
+      "seconds": 13
+    },
+    {
+      "file": "hoy-en-el-estudio.spec.ts",
+      "duration": 12506,
+      "seconds": 13
+    },
+    {
+      "file": "panel-nuevo-cobros-lote.spec.ts",
+      "duration": 12421,
       "seconds": 12
     },
     {
-      "file": "student-invitar.spec.ts",
-      "duration": 11395,
-      "seconds": 11
+      "file": "caja-respuesta-rara.spec.ts",
+      "duration": 12363,
+      "seconds": 12
     },
     {
-      "file": "recursos-descarga-plantilla.spec.ts",
-      "duration": 11372,
-      "seconds": 11
+      "file": "tipos-de-clase-archivar.spec.ts",
+      "duration": 12286,
+      "seconds": 12
     },
     {
-      "file": "recuperar-contrasena.spec.ts",
-      "duration": 11356,
-      "seconds": 11
+      "file": "calendario-tres-recortes.spec.ts",
+      "duration": 12257,
+      "seconds": 12
     },
     {
-      "file": "clienta-fija-etiqueta.spec.ts",
-      "duration": 11281,
-      "seconds": 11
+      "file": "asistente-flotante.spec.ts",
+      "duration": 12198,
+      "seconds": 12
     },
     {
-      "file": "clientas-respuestas.spec.ts",
-      "duration": 11184,
-      "seconds": 11
+      "file": "numeros-coherentes.spec.ts",
+      "duration": 12146,
+      "seconds": 12
     },
     {
-      "file": "panel-alineacion.spec.ts",
-      "duration": 11112,
-      "seconds": 11
+      "file": "buscador-teclado.spec.ts",
+      "duration": 12123,
+      "seconds": 12
     },
     {
       "file": "pasar-lista-por-tipo-de-clase.spec.ts",
-      "duration": 10977,
+      "duration": 12123,
+      "seconds": 12
+    },
+    {
+      "file": "recuperar-contrasena.spec.ts",
+      "duration": 12089,
+      "seconds": 12
+    },
+    {
+      "file": "invitacion-alta.spec.ts",
+      "duration": 12029,
+      "seconds": 12
+    },
+    {
+      "file": "vocabulario-clientas.spec.ts",
+      "duration": 12013,
+      "seconds": 12
+    },
+    {
+      "file": "crear-clase-otra-semana.spec.ts",
+      "duration": 11919,
+      "seconds": 12
+    },
+    {
+      "file": "cobros-cambiar-importe.spec.ts",
+      "duration": 11879,
+      "seconds": 12
+    },
+    {
+      "file": "blog-fundador.spec.ts",
+      "duration": 11850,
+      "seconds": 12
+    },
+    {
+      "file": "student-privacidad.spec.ts",
+      "duration": 11566,
+      "seconds": 12
+    },
+    {
+      "file": "interno-prospeccion.spec.ts",
+      "duration": 11529,
+      "seconds": 12
+    },
+    {
+      "file": "student-clase-prueba.spec.ts",
+      "duration": 11484,
       "seconds": 11
     },
     {
-      "file": "calendario-semana-legible.spec.ts",
-      "duration": 10867,
+      "file": "cancelar-suscripcion-hace-algo.spec.ts",
+      "duration": 11428,
       "seconds": 11
     },
     {
-      "file": "network-software-separacion.spec.ts",
-      "duration": 10802,
+      "file": "niveles-ritmo.spec.ts",
+      "duration": 11420,
       "seconds": 11
     },
     {
-      "file": "dashboard-embudo-widget-card.spec.ts",
-      "duration": 10792,
+      "file": "widget-popup-boton-vivo.spec.ts",
+      "duration": 11414,
       "seconds": 11
     },
     {
-      "file": "sustituciones-feedback.spec.ts",
-      "duration": 10758,
-      "seconds": 11
-    },
-    {
-      "file": "configuracion-marca-panel.spec.ts",
-      "duration": 10746,
-      "seconds": 11
-    },
-    {
-      "file": "alumna-fotos.spec.ts",
-      "duration": 10677,
-      "seconds": 11
-    },
-    {
-      "file": "alta-clienta-guardada.spec.ts",
-      "duration": 10600,
+      "file": "student-bonos-heroe.spec.ts",
+      "duration": 11340,
       "seconds": 11
     },
     {
       "file": "producto-modal-cabe.spec.ts",
-      "duration": 10554,
+      "duration": 11333,
       "seconds": 11
     },
     {
-      "file": "plaza-fija-al-asignar-cuota.spec.ts",
-      "duration": 10495,
-      "seconds": 10
-    },
-    {
-      "file": "interno-prospeccion.spec.ts",
-      "duration": 10482,
-      "seconds": 10
-    },
-    {
-      "file": "direccion-del-portal.spec.ts",
-      "duration": 10386,
-      "seconds": 10
-    },
-    {
-      "file": "student-privacidad.spec.ts",
-      "duration": 10358,
-      "seconds": 10
-    },
-    {
-      "file": "acceso-sin-callejones.spec.ts",
-      "duration": 10282,
-      "seconds": 10
+      "file": "interno-crecimiento.spec.ts",
+      "duration": 11318,
+      "seconds": 11
     },
     {
       "file": "apagar-un-correo.spec.ts",
-      "duration": 10219,
+      "duration": 11240,
+      "seconds": 11
+    },
+    {
+      "file": "network-software-separacion.spec.ts",
+      "duration": 11189,
+      "seconds": 11
+    },
+    {
+      "file": "portal-sin-ficha.spec.ts",
+      "duration": 11050,
+      "seconds": 11
+    },
+    {
+      "file": "actualizaciones.spec.ts",
+      "duration": 10985,
+      "seconds": 11
+    },
+    {
+      "file": "devoluciones-card.spec.ts",
+      "duration": 10933,
+      "seconds": 11
+    },
+    {
+      "file": "clases-online-panel.spec.ts",
+      "duration": 10886,
+      "seconds": 11
+    },
+    {
+      "file": "api-publica-claves.spec.ts",
+      "duration": 10715,
+      "seconds": 11
+    },
+    {
+      "file": "equipo-liquidar-por-horas.spec.ts",
+      "duration": 10640,
+      "seconds": 11
+    },
+    {
+      "file": "boton-ayuda.spec.ts",
+      "duration": 10521,
+      "seconds": 11
+    },
+    {
+      "file": "centro-control-enlace-directo.spec.ts",
+      "duration": 10314,
       "seconds": 10
     },
     {
       "file": "student-dinero-de-un-vistazo.spec.ts",
-      "duration": 10201,
+      "duration": 10251,
       "seconds": 10
     },
     {
-      "file": "automatizaciones-consentimiento.spec.ts",
-      "duration": 10076,
+      "file": "informes.spec.ts",
+      "duration": 10249,
       "seconds": 10
     },
     {
-      "file": "horario-del-estudio.spec.ts",
-      "duration": 9741,
+      "file": "student-borrar-cuenta.spec.ts",
+      "duration": 10121,
       "seconds": 10
     },
     {
-      "file": "recompensas-y-devoluciones.spec.ts",
-      "duration": 9671,
+      "file": "ficha-cambiar-fecha-renovacion.spec.ts",
+      "duration": 10087,
       "seconds": 10
     },
     {
-      "file": "lista-espera-mostrador.spec.ts",
-      "duration": 9575,
+      "file": "calendario-reserva-plataforma.spec.ts",
+      "duration": 10079,
       "seconds": 10
     },
     {
-      "file": "recursos-articulos.spec.ts",
-      "duration": 9469,
+      "file": "sede-activa.spec.ts",
+      "duration": 10061,
+      "seconds": 10
+    },
+    {
+      "file": "cuota-baja-preaviso-ficha.spec.ts",
+      "duration": 9993,
+      "seconds": 10
+    },
+    {
+      "file": "preparar-clase-ia.spec.ts",
+      "duration": 9966,
+      "seconds": 10
+    },
+    {
+      "file": "buscador-rapido.spec.ts",
+      "duration": 9885,
+      "seconds": 10
+    },
+    {
+      "file": "student-inicio-recien-llegada.spec.ts",
+      "duration": 9872,
+      "seconds": 10
+    },
+    {
+      "file": "calendario-reasignar-varias.spec.ts",
+      "duration": 9797,
+      "seconds": 10
+    },
+    {
+      "file": "student-compartir.spec.ts",
+      "duration": 9782,
+      "seconds": 10
+    },
+    {
+      "file": "calendario-horas-cerradas.spec.ts",
+      "duration": 9775,
+      "seconds": 10
+    },
+    {
+      "file": "student-mensaje-destacado.spec.ts",
+      "duration": 9767,
+      "seconds": 10
+    },
+    {
+      "file": "student-identidad-verbal.spec.ts",
+      "duration": 9653,
+      "seconds": 10
+    },
+    {
+      "file": "calendario-eliminar-varias.spec.ts",
+      "duration": 9600,
+      "seconds": 10
+    },
+    {
+      "file": "student-fecha-del-aparato.spec.ts",
+      "duration": 9595,
+      "seconds": 10
+    },
+    {
+      "file": "aforo-hereda-la-sala.spec.ts",
+      "duration": 9559,
+      "seconds": 10
+    },
+    {
+      "file": "cobros-movil.spec.ts",
+      "duration": 9530,
+      "seconds": 10
+    },
+    {
+      "file": "student-foto-perfil.spec.ts",
+      "duration": 9506,
+      "seconds": 10
+    },
+    {
+      "file": "whatsapp-embedded-signup.spec.ts",
+      "duration": 9345,
       "seconds": 9
     },
     {
-      "file": "student-descubre.spec.ts",
-      "duration": 9321,
+      "file": "configuracion-marca-panel.spec.ts",
+      "duration": 9301,
       "seconds": 9
     },
     {
-      "file": "proximas-clases.spec.ts",
-      "duration": 9293,
+      "file": "conversaciones-respuesta-rara.spec.ts",
+      "duration": 9232,
       "seconds": 9
     },
     {
-      "file": "actualizaciones.spec.ts",
-      "duration": 9230,
+      "file": "app-asistencia-borrado.spec.ts",
+      "duration": 9150,
       "seconds": 9
     },
     {
-      "file": "duplicar-clase.spec.ts",
-      "duration": 9162,
+      "file": "onboarding-datos.spec.ts",
+      "duration": 9135,
       "seconds": 9
     },
     {
-      "file": "plantillas-preview-y-prueba.spec.ts",
-      "duration": 9048,
+      "file": "precios-founding-gratis.spec.ts",
+      "duration": 9111,
       "seconds": 9
     },
     {
-      "file": "canjes-pendientes-panel.spec.ts",
+      "file": "interno-movil.spec.ts",
+      "duration": 9045,
+      "seconds": 9
+    },
+    {
+      "file": "series-renovar.spec.ts",
       "duration": 9043,
       "seconds": 9
     },
     {
-      "file": "student-hoja-compra.spec.ts",
-      "duration": 8984,
+      "file": "panel-nuevo-creditos.spec.ts",
+      "duration": 8970,
       "seconds": 9
     },
     {
-      "file": "interno-equipo.spec.ts",
-      "duration": 8981,
+      "file": "nombre-creditos.spec.ts",
+      "duration": 8965,
       "seconds": 9
     },
     {
       "file": "student-desenlace-reserva.spec.ts",
-      "duration": 8709,
+      "duration": 8955,
       "seconds": 9
     },
     {
-      "file": "textos-legales.spec.ts",
-      "duration": 8625,
+      "file": "proximas-clases.spec.ts",
+      "duration": 8932,
       "seconds": 9
     },
     {
-      "file": "crear-clase-otra-semana.spec.ts",
-      "duration": 8405,
+      "file": "app-alumna-on-demand.spec.ts",
+      "duration": 8911,
+      "seconds": 9
+    },
+    {
+      "file": "student-instructora-mensajes.spec.ts",
+      "duration": 8899,
+      "seconds": 9
+    },
+    {
+      "file": "student-inicio-segun-el-momento.spec.ts",
+      "duration": 8857,
+      "seconds": 9
+    },
+    {
+      "file": "clientas-alta-minima-menores.spec.ts",
+      "duration": 8778,
+      "seconds": 9
+    },
+    {
+      "file": "caja-error-de-lectura.spec.ts",
+      "duration": 8748,
+      "seconds": 9
+    },
+    {
+      "file": "mi-suscripcion.spec.ts",
+      "duration": 8712,
+      "seconds": 9
+    },
+    {
+      "file": "clienta-fija-etiqueta.spec.ts",
+      "duration": 8692,
+      "seconds": 9
+    },
+    {
+      "file": "centro-control-veredicto-tenti.spec.ts",
+      "duration": 8680,
+      "seconds": 9
+    },
+    {
+      "file": "portal-ayuda-whatsapp.spec.ts",
+      "duration": 8562,
+      "seconds": 9
+    },
+    {
+      "file": "panel-instructora-a-la-app.spec.ts",
+      "duration": 8518,
+      "seconds": 9
+    },
+    {
+      "file": "canjes-pendientes-panel.spec.ts",
+      "duration": 8422,
       "seconds": 8
     },
     {
-      "file": "caja-captura.spec.ts",
-      "duration": 8253,
+      "file": "qr-escaparate.spec.ts",
+      "duration": 8415,
       "seconds": 8
     },
     {
-      "file": "lista-de-sedes.spec.ts",
-      "duration": 8157,
+      "file": "recursos-articulos.spec.ts",
+      "duration": 8297,
       "seconds": 8
     },
     {
-      "file": "crear-tipo-de-clase-rapido.spec.ts",
-      "duration": 8081,
+      "file": "calendario-selector-fecha.spec.ts",
+      "duration": 8295,
       "seconds": 8
     },
     {
-      "file": "confirmacion-asistencia-en-configuracion.spec.ts",
-      "duration": 7761,
+      "file": "plaza-fija-al-asignar-cuota.spec.ts",
+      "duration": 8280,
       "seconds": 8
     },
     {
-      "file": "firma-contrato.spec.ts",
-      "duration": 7734,
-      "seconds": 8
-    },
-    {
-      "file": "student-descuento.spec.ts",
-      "duration": 7714,
-      "seconds": 8
-    },
-    {
-      "file": "student-instructora-escanear-qr.spec.ts",
-      "duration": 7556,
+      "file": "suscripcion-sede-de-cadena.spec.ts",
+      "duration": 8276,
       "seconds": 8
     },
     {
       "file": "pedir-disponibilidad-masiva.spec.ts",
-      "duration": 7438,
+      "duration": 8237,
+      "seconds": 8
+    },
+    {
+      "file": "student-inicio-baldosas.spec.ts",
+      "duration": 8220,
+      "seconds": 8
+    },
+    {
+      "file": "interno-estudios-atascados.spec.ts",
+      "duration": 8211,
+      "seconds": 8
+    },
+    {
+      "file": "student-pestanas-al-instante.spec.ts",
+      "duration": 8207,
+      "seconds": 8
+    },
+    {
+      "file": "clientas-unir-ficha-nueva.spec.ts",
+      "duration": 8202,
+      "seconds": 8
+    },
+    {
+      "file": "cmdk-busca-ajustes.spec.ts",
+      "duration": 8157,
+      "seconds": 8
+    },
+    {
+      "file": "lista-espera-mostrador.spec.ts",
+      "duration": 8115,
+      "seconds": 8
+    },
+    {
+      "file": "asistencia-sin-comprobar.spec.ts",
+      "duration": 8081,
+      "seconds": 8
+    },
+    {
+      "file": "suscripcion-complementos.spec.ts",
+      "duration": 8053,
+      "seconds": 8
+    },
+    {
+      "file": "tarifa-nombre-contradice-tipo.spec.ts",
+      "duration": 8006,
+      "seconds": 8
+    },
+    {
+      "file": "calendario-eliminar-clase-libera-antes.spec.ts",
+      "duration": 7998,
+      "seconds": 8
+    },
+    {
+      "file": "calendario-quitar-plaza-fija.spec.ts",
+      "duration": 7963,
+      "seconds": 8
+    },
+    {
+      "file": "textos-legales.spec.ts",
+      "duration": 7924,
+      "seconds": 8
+    },
+    {
+      "file": "fidelidad-nueva.spec.ts",
+      "duration": 7898,
+      "seconds": 8
+    },
+    {
+      "file": "ficha-acuerdos-recepcion.spec.ts",
+      "duration": 7886,
+      "seconds": 8
+    },
+    {
+      "file": "alumna-fotos.spec.ts",
+      "duration": 7846,
+      "seconds": 8
+    },
+    {
+      "file": "bizum-fuera-de-las-cuotas.spec.ts",
+      "duration": 7785,
+      "seconds": 8
+    },
+    {
+      "file": "panel-mensajeria-supervision.spec.ts",
+      "duration": 7721,
+      "seconds": 8
+    },
+    {
+      "file": "clase-semanal-desde-enlace.spec.ts",
+      "duration": 7648,
+      "seconds": 8
+    },
+    {
+      "file": "dashboard-embudo-widget-card.spec.ts",
+      "duration": 7645,
+      "seconds": 8
+    },
+    {
+      "file": "clientas-orden-clase-fija.spec.ts",
+      "duration": 7598,
+      "seconds": 8
+    },
+    {
+      "file": "direccion-del-portal.spec.ts",
+      "duration": 7553,
+      "seconds": 8
+    },
+    {
+      "file": "student-password.spec.ts",
+      "duration": 7529,
+      "seconds": 8
+    },
+    {
+      "file": "verifactu-alta.spec.ts",
+      "duration": 7493,
+      "seconds": 7
+    },
+    {
+      "file": "interno-hoy.spec.ts",
+      "duration": 7426,
+      "seconds": 7
+    },
+    {
+      "file": "student-instructora-baja-disponibilidad.spec.ts",
+      "duration": 7423,
+      "seconds": 7
+    },
+    {
+      "file": "caja-captura.spec.ts",
+      "duration": 7379,
       "seconds": 7
     },
     {
       "file": "panel-nif-clienta-servidor.spec.ts",
-      "duration": 7404,
+      "duration": 7369,
       "seconds": 7
     },
     {
-      "file": "canal-web-estudio.spec.ts",
-      "duration": 7363,
+      "file": "api-webhooks.spec.ts",
+      "duration": 7336,
       "seconds": 7
     },
     {
-      "file": "vista-mes.spec.ts",
-      "duration": 7330,
+      "file": "panel-nuevo-clases-fijas-por-alumna.spec.ts",
+      "duration": 7334,
       "seconds": 7
     },
     {
-      "file": "integracion-caida-se-ve.spec.ts",
-      "duration": 7264,
+      "file": "student-bonos-movimientos.spec.ts",
+      "duration": 7293,
       "seconds": 7
     },
     {
-      "file": "student-password.spec.ts",
-      "duration": 7259,
+      "file": "panel-nuevo-calendario-columna.spec.ts",
+      "duration": 7227,
       "seconds": 7
     },
     {
-      "file": "dashboard-ocupacion-domingo.spec.ts",
-      "duration": 7166,
+      "file": "clientas-respuestas.spec.ts",
+      "duration": 7208,
       "seconds": 7
     },
     {
-      "file": "configuracion-i14-guardia-salida.spec.ts",
-      "duration": 7137,
+      "file": "panel-nuevo-horario-por-clase.spec.ts",
+      "duration": 7157,
       "seconds": 7
     },
     {
-      "file": "cmdk-busca-ajustes.spec.ts",
-      "duration": 7122,
+      "file": "panel-nuevo-vacios.spec.ts",
+      "duration": 7153,
       "seconds": 7
     },
     {
-      "file": "student-instructora-perfil-editar.spec.ts",
-      "duration": 7005,
+      "file": "student-instalar-app.spec.ts",
+      "duration": 7113,
       "seconds": 7
     },
     {
-      "file": "configuracion-plaza-fija-desde-la-app.spec.ts",
-      "duration": 6989,
+      "file": "lista-de-sedes.spec.ts",
+      "duration": 7090,
       "seconds": 7
     },
     {
-      "file": "student-cabecera-alineada.spec.ts",
-      "duration": 6886,
+      "file": "student-instructora-elegir-y-horarios.spec.ts",
+      "duration": 7079,
       "seconds": 7
     },
     {
-      "file": "whatsapp-embedded-signup.spec.ts",
-      "duration": 6867,
+      "file": "buscador-global-secciones.spec.ts",
+      "duration": 6996,
       "seconds": 7
     },
     {
-      "file": "student-instructora-entrada.spec.ts",
-      "duration": 6830,
+      "file": "marco-iphone.spec.ts",
+      "duration": 6904,
       "seconds": 7
     },
     {
-      "file": "menu-arriba-no-tapa.spec.ts",
-      "duration": 6764,
+      "file": "student-instructora-perfil-ausencias.spec.ts",
+      "duration": 6880,
       "seconds": 7
     },
     {
-      "file": "interno-movil.spec.ts",
-      "duration": 6659,
+      "file": "crear-tipo-de-clase-rapido.spec.ts",
+      "duration": 6814,
       "seconds": 7
     },
     {
-      "file": "sustituciones-probabilidad.spec.ts",
-      "duration": 6604,
+      "file": "student-descuento.spec.ts",
+      "duration": 6743,
       "seconds": 7
     },
     {
-      "file": "menu-badge-nuevo.spec.ts",
-      "duration": 6576,
+      "file": "confirmacion-asistencia-en-configuracion.spec.ts",
+      "duration": 6727,
       "seconds": 7
     },
     {
-      "file": "checkout-casilla-legal.spec.ts",
-      "duration": 6362,
+      "file": "hubs-producto-y-soluciones.spec.ts",
+      "duration": 6700,
+      "seconds": 7
+    },
+    {
+      "file": "panel-alineacion.spec.ts",
+      "duration": 6640,
+      "seconds": 7
+    },
+    {
+      "file": "student-qr-acceso.spec.ts",
+      "duration": 6596,
+      "seconds": 7
+    },
+    {
+      "file": "clientas-filtros-foco-teclado.spec.ts",
+      "duration": 6560,
+      "seconds": 7
+    },
+    {
+      "file": "panel-dialogo-oscuro.spec.ts",
+      "duration": 6558,
+      "seconds": 7
+    },
+    {
+      "file": "reservar-mostrador-avisar.spec.ts",
+      "duration": 6521,
+      "seconds": 7
+    },
+    {
+      "file": "tipos-de-clase-ordenar.spec.ts",
+      "duration": 6521,
+      "seconds": 7
+    },
+    {
+      "file": "panel-nuevo-barra-opaca.spec.ts",
+      "duration": 6452,
       "seconds": 6
     },
     {
-      "file": "panel-instructora-a-la-app.spec.ts",
-      "duration": 6346,
+      "file": "automatizaciones-consentimiento.spec.ts",
+      "duration": 6421,
       "seconds": 6
     },
     {
-      "file": "panel-menu-perfil-encima.spec.ts",
-      "duration": 6311,
+      "file": "suscripcion-reactivar.spec.ts",
+      "duration": 6417,
       "seconds": 6
     },
     {
-      "file": "sustituciones-network-agotada.spec.ts",
-      "duration": 6273,
+      "file": "resumen-nuevo.spec.ts",
+      "duration": 6379,
       "seconds": 6
     },
     {
-      "file": "student-instructora-ofertas-lista.spec.ts",
-      "duration": 6240,
-      "seconds": 6
-    },
-    {
-      "file": "student-instructora-mensajes.spec.ts",
-      "duration": 6197,
-      "seconds": 6
-    },
-    {
-      "file": "numeros-coherentes.spec.ts",
-      "duration": 6147,
+      "file": "interno-equipo.spec.ts",
+      "duration": 6355,
       "seconds": 6
     },
     {
       "file": "student-andamiaje.spec.ts",
-      "duration": 6139,
+      "duration": 6306,
       "seconds": 6
     },
     {
-      "file": "bandeja-un-solo-numero.spec.ts",
-      "duration": 6138,
+      "file": "verificar-acceso-correo.spec.ts",
+      "duration": 6275,
       "seconds": 6
     },
     {
-      "file": "bizum-fuera-de-las-cuotas.spec.ts",
-      "duration": 6135,
+      "file": "panel-nuevo-tableta-tactil.spec.ts",
+      "duration": 6240,
       "seconds": 6
     },
     {
-      "file": "student-instructora-hoy.spec.ts",
-      "duration": 6053,
+      "file": "panel-nuevo-paquetes-lista.spec.ts",
+      "duration": 6216,
       "seconds": 6
     },
     {
-      "file": "student-pagos.spec.ts",
-      "duration": 6052,
+      "file": "importar-reservas-aforo.spec.ts",
+      "duration": 6210,
       "seconds": 6
     },
     {
-      "file": "invitacion-alta.spec.ts",
-      "duration": 6044,
+      "file": "student-invitar.spec.ts",
+      "duration": 6179,
       "seconds": 6
     },
     {
-      "file": "impago-no-deja-reservar.spec.ts",
-      "duration": 5881,
+      "file": "informes-plazas-vacias.spec.ts",
+      "duration": 6092,
       "seconds": 6
     },
     {
-      "file": "student-heroe-sobre-la-foto.spec.ts",
-      "duration": 5839,
+      "file": "configuracion-firmas-copia.spec.ts",
+      "duration": 6090,
       "seconds": 6
     },
     {
-      "file": "clientas-tarjetas-vs-tabla.spec.ts",
-      "duration": 5683,
+      "file": "calendario-sin-clases.spec.ts",
+      "duration": 6039,
       "seconds": 6
     },
     {
-      "file": "network-buscador-panel.spec.ts",
-      "duration": 5577,
+      "file": "sustituciones-probabilidad.spec.ts",
+      "duration": 5934,
       "seconds": 6
     },
     {
-      "file": "arranque-de-inicio.spec.ts",
-      "duration": 5526,
+      "file": "alta-clienta-guardada.spec.ts",
+      "duration": 5934,
       "seconds": 6
     },
     {
-      "file": "soporte-no-miente-al-enviar.spec.ts",
-      "duration": 5432,
+      "file": "cuota-capacidad-espera-panel.spec.ts",
+      "duration": 5926,
+      "seconds": 6
+    },
+    {
+      "file": "canal-web-estudio.spec.ts",
+      "duration": 5709,
+      "seconds": 6
+    },
+    {
+      "file": "menu-badge-nuevo.spec.ts",
+      "duration": 5666,
+      "seconds": 6
+    },
+    {
+      "file": "regalo-respuesta-rara.spec.ts",
+      "duration": 5628,
+      "seconds": 6
+    },
+    {
+      "file": "panel-menu-perfil-encima.spec.ts",
+      "duration": 5621,
+      "seconds": 6
+    },
+    {
+      "file": "equipo-rendimiento-fallo-no-es-vacio.spec.ts",
+      "duration": 5611,
+      "seconds": 6
+    },
+    {
+      "file": "cabecera-no-abre-un-hueco-en-movil.spec.ts",
+      "duration": 5599,
+      "seconds": 6
+    },
+    {
+      "file": "duplicar-clase.spec.ts",
+      "duration": 5594,
+      "seconds": 6
+    },
+    {
+      "file": "horario-del-estudio.spec.ts",
+      "duration": 5528,
+      "seconds": 6
+    },
+    {
+      "file": "clase-logo-banner-se-encuentran.spec.ts",
+      "duration": 5496,
+      "seconds": 5
+    },
+    {
+      "file": "capa-nueva-por-defecto.spec.ts",
+      "duration": 5443,
       "seconds": 5
     },
     {
       "file": "sustituciones-esperando-respuesta.spec.ts",
-      "duration": 5388,
+      "duration": 5365,
       "seconds": 5
     },
     {
-      "file": "credenciales-no-se-pierden.spec.ts",
-      "duration": 5250,
+      "file": "recursos-descarga-plantilla.spec.ts",
+      "duration": 5355,
+      "seconds": 5
+    },
+    {
+      "file": "student-instructora-entrada.spec.ts",
+      "duration": 5342,
+      "seconds": 5
+    },
+    {
+      "file": "app-transiciones.spec.ts",
+      "duration": 5312,
+      "seconds": 5
+    },
+    {
+      "file": "menu-configuracion-visible.spec.ts",
+      "duration": 5293,
+      "seconds": 5
+    },
+    {
+      "file": "clientas-marcar-pagado.spec.ts",
+      "duration": 5292,
+      "seconds": 5
+    },
+    {
+      "file": "soporte-no-miente-al-enviar.spec.ts",
+      "duration": 5263,
+      "seconds": 5
+    },
+    {
+      "file": "firma-contrato.spec.ts",
+      "duration": 5239,
+      "seconds": 5
+    },
+    {
+      "file": "student-instructora-escanear-qr.spec.ts",
+      "duration": 5146,
+      "seconds": 5
+    },
+    {
+      "file": "ficha-clase-suelta-en-su-cuota.spec.ts",
+      "duration": 5133,
+      "seconds": 5
+    },
+    {
+      "file": "student-instructora-nueva-clase.spec.ts",
+      "duration": 5125,
+      "seconds": 5
+    },
+    {
+      "file": "student-instructora-perfil-editar.spec.ts",
+      "duration": 5106,
+      "seconds": 5
+    },
+    {
+      "file": "calendario-semana-legible.spec.ts",
+      "duration": 5082,
+      "seconds": 5
+    },
+    {
+      "file": "landing-ronda-1.spec.ts",
+      "duration": 5077,
+      "seconds": 5
+    },
+    {
+      "file": "student-pagos.spec.ts",
+      "duration": 5042,
+      "seconds": 5
+    },
+    {
+      "file": "interno-facturacion.spec.ts",
+      "duration": 4775,
+      "seconds": 5
+    },
+    {
+      "file": "recompensas-y-devoluciones.spec.ts",
+      "duration": 4751,
+      "seconds": 5
+    },
+    {
+      "file": "clase-banner-al-crear.spec.ts",
+      "duration": 4671,
       "seconds": 5
     },
     {
       "file": "excepciones-ficha-arrancan-encendidas.spec.ts",
-      "duration": 5121,
+      "duration": 4658,
       "seconds": 5
     },
     {
-      "file": "student-instructora-perfil-ausencias.spec.ts",
-      "duration": 5056,
+      "file": "canjes-pendientes.spec.ts",
+      "duration": 4568,
       "seconds": 5
     },
     {
-      "file": "mandato-sepa-se-ve-al-entrar.spec.ts",
-      "duration": 4951,
+      "file": "panel-nuevo-ayuda.spec.ts",
+      "duration": 4524,
       "seconds": 5
     },
     {
-      "file": "student-instructora-baja-disponibilidad.spec.ts",
-      "duration": 4877,
-      "seconds": 5
+      "file": "caja-recarga-falla.spec.ts",
+      "duration": 4492,
+      "seconds": 4
+    },
+    {
+      "file": "menu-arriba-no-tapa.spec.ts",
+      "duration": 4440,
+      "seconds": 4
     },
     {
       "file": "instructora-no-ve-la-caja.spec.ts",
-      "duration": 4788,
-      "seconds": 5
-    },
-    {
-      "file": "buscador-rapido.spec.ts",
-      "duration": 4722,
-      "seconds": 5
-    },
-    {
-      "file": "interno-crecimiento.spec.ts",
-      "duration": 4503,
-      "seconds": 5
-    },
-    {
-      "file": "interno-ampliar-prueba.spec.ts",
-      "duration": 4461,
+      "duration": 4432,
       "seconds": 4
     },
     {
-      "file": "student-qr-acceso.spec.ts",
-      "duration": 4400,
+      "file": "checkout-casilla-legal.spec.ts",
+      "duration": 4423,
       "seconds": 4
     },
     {
-      "file": "interno-facturacion.spec.ts",
-      "duration": 4349,
+      "file": "configuracion-i14-guardia-salida.spec.ts",
+      "duration": 4413,
       "seconds": 4
     },
     {
-      "file": "automatizaciones-esperando-muerto.spec.ts",
-      "duration": 4251,
+      "file": "bandeja-un-solo-numero.spec.ts",
+      "duration": 4379,
       "seconds": 4
     },
     {
-      "file": "carteles-honestos.spec.ts",
-      "duration": 4099,
+      "file": "clientas-tarjetas-vs-tabla.spec.ts",
+      "duration": 4326,
       "seconds": 4
     },
     {
-      "file": "landing-imagenes.spec.ts",
-      "duration": 3946,
+      "file": "credenciales-no-se-pierden.spec.ts",
+      "duration": 4321,
       "seconds": 4
     },
     {
-      "file": "stock-no-se-teclea.spec.ts",
-      "duration": 3944,
+      "file": "cifras-cobrado-coherente.spec.ts",
+      "duration": 4312,
       "seconds": 4
     },
     {
-      "file": "clase-logo-banner-se-encuentran.spec.ts",
-      "duration": 3825,
+      "file": "calendario-clase-dada-no-se-cancela.spec.ts",
+      "duration": 4255,
       "seconds": 4
     },
     {
-      "file": "calendario-otro-huso.spec.ts",
-      "duration": 3813,
+      "file": "integracion-caida-se-ve.spec.ts",
+      "duration": 4235,
       "seconds": 4
     },
     {
-      "file": "reservas-defaults-protectores.spec.ts",
-      "duration": 3803,
+      "file": "cobros-mes-a-mes.spec.ts",
+      "duration": 4161,
       "seconds": 4
     },
     {
-      "file": "student-acceso.spec.ts",
-      "duration": 3792,
-      "seconds": 4
-    },
-    {
-      "file": "student-email.spec.ts",
-      "duration": 3635,
+      "file": "impago-no-deja-reservar.spec.ts",
+      "duration": 4077,
       "seconds": 4
     },
     {
       "file": "portada-guias.spec.ts",
-      "duration": 3593,
+      "duration": 3963,
       "seconds": 4
     },
     {
       "file": "averias-se-ven-al-entrar.spec.ts",
-      "duration": 3562,
+      "duration": 3900,
+      "seconds": 4
+    },
+    {
+      "file": "carteles-honestos.spec.ts",
+      "duration": 3888,
+      "seconds": 4
+    },
+    {
+      "file": "caja-ticket-a-cero.spec.ts",
+      "duration": 3878,
+      "seconds": 4
+    },
+    {
+      "file": "captcha-inerte-sin-clave.spec.ts",
+      "duration": 3871,
       "seconds": 4
     },
     {
       "file": "student-lista-espera-por-tipo.spec.ts",
-      "duration": 3498,
-      "seconds": 3
+      "duration": 3847,
+      "seconds": 4
     },
     {
-      "file": "recepcion-no-instructora.spec.ts",
-      "duration": 3459,
-      "seconds": 3
+      "file": "panel-nuevo-movil-apretado.spec.ts",
+      "duration": 3832,
+      "seconds": 4
     },
     {
-      "file": "sin-jerga-tecnica.spec.ts",
-      "duration": 3282,
-      "seconds": 3
+      "file": "regalo-canje-alumna.spec.ts",
+      "duration": 3806,
+      "seconds": 4
     },
     {
-      "file": "student-carga-inicial.spec.ts",
-      "duration": 3226,
-      "seconds": 3
+      "file": "aviso-app-store.spec.ts",
+      "duration": 3662,
+      "seconds": 4
     },
     {
-      "file": "cobro-semaforo-invertido.spec.ts",
-      "duration": 3123,
-      "seconds": 3
+      "file": "mandato-sepa-se-ve-al-entrar.spec.ts",
+      "duration": 3633,
+      "seconds": 4
     },
     {
-      "file": "student-barra-del-bono.spec.ts",
-      "duration": 3106,
-      "seconds": 3
+      "file": "seo-growth-sprint.spec.ts",
+      "duration": 3596,
+      "seconds": 4
     },
     {
-      "file": "student-ilustraciones.spec.ts",
-      "duration": 3069,
-      "seconds": 3
+      "file": "dashboard-ocupacion-domingo.spec.ts",
+      "duration": 3594,
+      "seconds": 4
+    },
+    {
+      "file": "arranque-de-inicio.spec.ts",
+      "duration": 3585,
+      "seconds": 4
+    },
+    {
+      "file": "interno-ampliar-prueba.spec.ts",
+      "duration": 3556,
+      "seconds": 4
     },
     {
       "file": "centro-control-especialistas.spec.ts",
-      "duration": 2987,
+      "duration": 3535,
+      "seconds": 4
+    },
+    {
+      "file": "student-app-nativa-gestos.spec.ts",
+      "duration": 3392,
+      "seconds": 3
+    },
+    {
+      "file": "interno-verifactu-anteriores.spec.ts",
+      "duration": 3356,
+      "seconds": 3
+    },
+    {
+      "file": "stock-no-se-teclea.spec.ts",
+      "duration": 3346,
+      "seconds": 3
+    },
+    {
+      "file": "configuracion-plantillas-acuerdos.spec.ts",
+      "duration": 3337,
+      "seconds": 3
+    },
+    {
+      "file": "app-descubrir.spec.ts",
+      "duration": 3327,
+      "seconds": 3
+    },
+    {
+      "file": "cierre-errores-en-rojo.spec.ts",
+      "duration": 3201,
       "seconds": 3
     },
     {
       "file": "student-cita-manuscrita.spec.ts",
-      "duration": 2963,
+      "duration": 3155,
       "seconds": 3
     },
     {
-      "file": "student-cara-de-los-avisos.spec.ts",
-      "duration": 2839,
+      "file": "cobro-semaforo-invertido.spec.ts",
+      "duration": 3148,
       "seconds": 3
     },
     {
-      "file": "suscripcion-factura.spec.ts",
-      "duration": 2821,
+      "file": "student-cabecera-alineada.spec.ts",
+      "duration": 3052,
       "seconds": 3
     },
     {
-      "file": "student-instructora-nueva-clase.spec.ts",
-      "duration": 2816,
+      "file": "reservas-defaults-protectores.spec.ts",
+      "duration": 2994,
       "seconds": 3
     },
     {
-      "file": "preparar-clase-ia.spec.ts",
-      "duration": 2759,
+      "file": "interno-denuncias.spec.ts",
+      "duration": 2907,
       "seconds": 3
     },
     {
-      "file": "student-sin-codigo-del-panel.spec.ts",
-      "duration": 2701,
+      "file": "calendario-cancelar-clase-avisa-en-rojo.spec.ts",
+      "duration": 2901,
       "seconds": 3
     },
     {
-      "file": "student-iphone.spec.ts",
-      "duration": 2695,
+      "file": "student-instructora-hoy.spec.ts",
+      "duration": 2771,
       "seconds": 3
     },
     {
-      "file": "calendario-atajo-clase-fija.spec.ts",
-      "duration": 2635,
+      "file": "interno-clientes-de-pago.spec.ts",
+      "duration": 2739,
+      "seconds": 3
+    },
+    {
+      "file": "codigos-descuento-errores-en-rojo.spec.ts",
+      "duration": 2704,
+      "seconds": 3
+    },
+    {
+      "file": "student-heroe-sobre-la-foto.spec.ts",
+      "duration": 2685,
+      "seconds": 3
+    },
+    {
+      "file": "student-tarjetas.spec.ts",
+      "duration": 2585,
       "seconds": 3
     },
     {
       "file": "horario-citas-carga.spec.ts",
-      "duration": 2409,
+      "duration": 2515,
+      "seconds": 3
+    },
+    {
+      "file": "suscripcion-factura.spec.ts",
+      "duration": 2473,
       "seconds": 2
     },
     {
-      "file": "network-solicitudes-instructora.spec.ts",
-      "duration": 2373,
+      "file": "student-email.spec.ts",
+      "duration": 2450,
       "seconds": 2
     },
     {
-      "file": "student-fuentes-precargadas.spec.ts",
-      "duration": 2299,
+      "file": "student-cara-de-los-avisos.spec.ts",
+      "duration": 2445,
       "seconds": 2
     },
     {
-      "file": "centro-control-veredicto-no-duplica.spec.ts",
-      "duration": 2213,
+      "file": "student-instructora-ofertas-lista.spec.ts",
+      "duration": 2425,
       "seconds": 2
     },
     {
-      "file": "captcha-inerte-sin-clave.spec.ts",
-      "duration": 2193,
+      "file": "cuota-completa-lista-espera.spec.ts",
+      "duration": 2421,
       "seconds": 2
     },
     {
-      "file": "student-hilo-mensajes.spec.ts",
-      "duration": 2150,
+      "file": "student-acceso.spec.ts",
+      "duration": 2393,
       "seconds": 2
     },
     {
-      "file": "panel-mensajeria-supervision.spec.ts",
-      "duration": 2149,
+      "file": "recepcion-no-instructora.spec.ts",
+      "duration": 2390,
       "seconds": 2
     },
     {
-      "file": "nota-progreso-ficha-clinica.spec.ts",
-      "duration": 2148,
+      "file": "student-barra-del-bono.spec.ts",
+      "duration": 2325,
       "seconds": 2
     },
     {
-      "file": "student-instructora-navegacion-rapida.spec.ts",
-      "duration": 2130,
+      "file": "student-ilustraciones.spec.ts",
+      "duration": 2278,
+      "seconds": 2
+    },
+    {
+      "file": "contenido-de-tu-app-errores-en-rojo.spec.ts",
+      "duration": 2262,
+      "seconds": 2
+    },
+    {
+      "file": "student-sin-codigo-del-panel.spec.ts",
+      "duration": 2256,
+      "seconds": 2
+    },
+    {
+      "file": "tutorial-cobros-menu.spec.ts",
+      "duration": 2190,
+      "seconds": 2
+    },
+    {
+      "file": "interno-llamadas.spec.ts",
+      "duration": 2175,
       "seconds": 2
     },
     {
       "file": "student-historial-y-sin-leer.spec.ts",
-      "duration": 2090,
+      "duration": 2129,
       "seconds": 2
+    },
+    {
+      "file": "student-instructora-navegacion-rapida.spec.ts",
+      "duration": 2109,
+      "seconds": 2
+    },
+    {
+      "file": "aviso-cookies-no-tapa.spec.ts",
+      "duration": 2070,
+      "seconds": 2
+    },
+    {
+      "file": "panel-formularios-con-nombre.spec.ts",
+      "duration": 2054,
+      "seconds": 2
+    },
+    {
+      "file": "app-alumna-tienda.spec.ts",
+      "duration": 2053,
+      "seconds": 2
+    },
+    {
+      "file": "calendario-otro-huso.spec.ts",
+      "duration": 2033,
+      "seconds": 2
+    },
+    {
+      "file": "suscripcion-uso-tope.spec.ts",
+      "duration": 1976,
+      "seconds": 2
+    },
+    {
+      "file": "centro-control-veredicto-no-duplica.spec.ts",
+      "duration": 1972,
+      "seconds": 2
+    },
+    {
+      "file": "sin-jerga-tecnica.spec.ts",
+      "duration": 1972,
+      "seconds": 2
+    },
+    {
+      "file": "automatizaciones-esperando-muerto.spec.ts",
+      "duration": 1853,
+      "seconds": 2
+    },
+    {
+      "file": "network-solicitudes-instructora.spec.ts",
+      "duration": 1774,
+      "seconds": 2
+    },
+    {
+      "file": "student-iphone.spec.ts",
+      "duration": 1741,
+      "seconds": 2
+    },
+    {
+      "file": "ficha-tablas-en-movil.spec.ts",
+      "duration": 1704,
+      "seconds": 2
+    },
+    {
+      "file": "widget-nativa-mi-cuenta-cancelar.spec.ts",
+      "duration": 1667,
+      "seconds": 2
+    },
+    {
+      "file": "student-fuentes-precargadas.spec.ts",
+      "duration": 1619,
+      "seconds": 2
+    },
+    {
+      "file": "calendario-cabecera-movil.spec.ts",
+      "duration": 1617,
+      "seconds": 2
+    },
+    {
+      "file": "paginas-comerciales-seo.spec.ts",
+      "duration": 1301,
+      "seconds": 1
+    },
+    {
+      "file": "student-comprar-sin-ficha-y-cuota.spec.ts",
+      "duration": 1274,
+      "seconds": 1
+    },
+    {
+      "file": "seguir-estudio.spec.ts",
+      "duration": 1111,
+      "seconds": 1
+    },
+    {
+      "file": "nota-progreso-ficha-clinica.spec.ts",
+      "duration": 1038,
+      "seconds": 1
+    },
+    {
+      "file": "student-carga-inicial.spec.ts",
+      "duration": 908,
+      "seconds": 1
+    },
+    {
+      "file": "portada-manager.spec.ts",
+      "duration": 602,
+      "seconds": 1
+    },
+    {
+      "file": "student-error-al-cargar-estudio.spec.ts",
+      "duration": 534,
+      "seconds": 1
+    },
+    {
+      "file": "landing-h1-texto.spec.ts",
+      "duration": 160,
+      "seconds": 0
+    },
+    {
+      "file": "equipo-server-actions.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "stripe-modo-cruzado.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "referencia-momence.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "sustituciones-network-asignar.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "autoreservable-captura.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "landing-capturas.spec.ts",
+      "duration": 0,
+      "seconds": 0
     },
     {
       "file": "plazas-fijas-captura.spec.ts",
@@ -1476,7 +2701,12 @@
       "seconds": 0
     },
     {
-      "file": "equipo-server-actions.spec.ts",
+      "file": "network-buscador-panel.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "editions-capturas.spec.ts",
       "duration": 0,
       "seconds": 0
     },
@@ -1486,12 +2716,32 @@
       "seconds": 0
     },
     {
-      "file": "stripe-modo-cruzado.spec.ts",
+      "file": "apariencia-capturas.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "sustituciones-network-agotada.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "analitica-portal-cero.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "onboarding-capturas.spec.ts",
+      "duration": 0,
+      "seconds": 0
+    },
+    {
+      "file": "reservar-pago-kit.spec.ts",
       "duration": 0,
       "seconds": 0
     }
   ],
-  "totalTime": 10888264,
-  "timestamp": "2026-09-29T23:03:29.536Z",
+  "totalTime": 18162137,
+  "timestamp": "2026-12-22T01:05:20.765Z",
   "origen": "medido en CI, 12 shards"
 }
