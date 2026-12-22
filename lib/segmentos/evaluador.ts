@@ -56,7 +56,7 @@ export function construirContextoSegmento(
   return {
     now,
     estados,
-    ultimaAsistidaPorSocio: ultimaAsistidaPorSocio(reservas),
+    ultimaAsistidaPorSocio: ultimaAsistidaPorSocio(reservas, sesiones),
     suscripcionActivaPorSocio,
     tieneReservaFuturaPorSocio,
     camposPersonalizados,

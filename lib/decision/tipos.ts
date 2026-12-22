@@ -375,11 +375,17 @@ export interface ContextoEstudio {
   nSedesCadena: number; // 1 si no pertenece a ninguna cadena
 }
 
+/**
+ * `inicioClase` solo viene cuando su clase cae fuera de las ±90 días de `sesiones`:
+ * sin él no se sabría qué día vino (`creadoEn` es cuándo se reservó o se importó).
+ */
+export type ReservaSnapshot = Reserva & { inicioClase?: string };
+
 // ── Snapshot del estudio (adaptador de lectura, ventanas acotadas) ─────────
 export interface SnapshotEstudio {
   studioId: string;
   socios: Socio[];
-  reservas: Reserva[];          // ventana 180d
+  reservas: ReservaSnapshot[];  // ventana 180d (por reserva o por clase)
   sesiones: Sesion[];           // ±90d
   salas: Sala[];
   recibos: Recibo[];            // 180d

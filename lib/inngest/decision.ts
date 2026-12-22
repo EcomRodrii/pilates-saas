@@ -42,7 +42,7 @@ import { importeIngresado, situacionRecibo } from '@/lib/billing/situacion-recib
 import { personalizarMensajeSocia } from '@/lib/decision/personalizacion';
 import { generarCodigoReactivacion, caducidadCodigoReactivacion } from '@/lib/codigos-descuento';
 import {
-  cierreSeguro, conReintento, controlEjecucionDe, controlMedicionDe, detalleDeEnvio, eventoInvitacion, intentoDeCobro, mensajeDePasoFallido,
+  cierreSeguro, conReintento, controlEjecucionDe, controlMedicionDe, correoPudoSalir, detalleDeEnvio, envioIncierto, eventoInvitacion, intentoDeCobro, mensajeDePasoFallido,
   type ContadoresAnalisis, type ResultadoEnvio,
 } from './decision-ids.ts';
 import { enviarWhatsAppTexto } from '@/lib/whatsapp';
@@ -57,13 +57,13 @@ import { sesionDelEvento } from '@/lib/decision/analisis-en-curso';
 import { emitirDecisionMensajeDia } from '@/lib/notifications/emit';
 import {
   dbInsertDecisionSession, dbExisteDecisionSession, dbCerrarSesionInterrumpida, dbFinalizarDecisionSession, dbUpsertRecomendacion, dbTransicionarRecomendacion,
-  dbListPendientes, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
+  dbListPendientes, dbUltimaEjecucionPorClave, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
   dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
   dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
-import { seleccionarAutonomas } from '@/lib/decision/autonomia';
+import { seleccionarAutonomas, yaEscritaEnEstaAusencia } from '@/lib/decision/autonomia';
 import { limpiarTexto } from '@/lib/sentry-scrub';
 import type { Recomendacion, EspecialistaId, TipoRecomendacion, SnapshotEstudio } from '@/lib/decision/tipos';
 import type { ResultadoAnalisis } from '@/lib/decision/motor';
@@ -427,7 +427,10 @@ export const analizarEstudio = inngest.createFunction(
         if (!c) return (r.accion.tipo === 'ENVIAR_EMAIL' || r.accion.tipo === 'CONTACTO_MANUAL') && !!r.socioId && esComercial(r);
         return efectoAlAprobar(r, c) === 'MARCAR';
       };
-      const aprobables = pendientes.filter(r => !sinPorDonde(r));
+      // Una vez por ausencia: tras el cooldown vuelve a proponerse, pero ya no sale sola.
+      const deAusencia = pendientes.filter(r => 'diasSinVenir' in r.datosUsados).map(r => r.dedupeKey);
+      const ejecutadas = await dbUltimaEjecucionPorClave(studioId, deAusencia);
+      const aprobables = pendientes.filter(r => !sinPorDonde(r) && !yaEscritaEnEstaAusencia(r, ejecutadas, now));
       return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
     }));
 
@@ -626,14 +629,16 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
 }
 
 /**
- * Resend no ha aceptado el envío. El mensaje del proveedor puede llevar la dirección
+ * Resend no ha aceptado el envío, o no se sabe (`correoPudoSalir`). El mensaje del proveedor puede llevar la dirección
  * de la clienta: va a Sentry (limpio) y lo que sale del paso es solo el código.
  */
-function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?: string }): ResultadoEnvio {
-  Sentry.captureMessage('[decision] el proveedor de correo no ha aceptado el envío', {
+function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?: string; statusCode?: number | null }): ResultadoEnvio {
+  const incierto = correoPudoSalir(error);
+  Sentry.captureMessage(incierto ? '[decision] el proveedor de correo no ha confirmado el envío' : '[decision] el proveedor de correo no ha aceptado el envío', {
     level: 'warning', tags: { area: 'decision-os' },
     extra: { recomendacionId: r.id, studioId: r.studioId, proveedor: error.name, detalle: limpiarTexto(error.message ?? '') },
   });
+  if (incierto) return { ok: false, codigo: 'EMAIL_INCIERTO' };
   return { ok: false, codigo: 'EMAIL_RECHAZADO' };
 }
 
@@ -888,8 +893,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     const deEnvio = (e: ResultadoEnvio) => ({
       ok: e.ok,
       detalle: detalleDeEnvio(e, e.conCodigoDescuento ? generarCodigoReactivacion(recomendacionId) : null),
-      ...(e.codigo === 'CONTACTO_WHATSAPP_INCIERTO' ? { incierto: true as const } : {}),
-      ...(e.trasReintento ? { incierto: true as const } : {}),
+      ...(envioIncierto(e) ? { incierto: true as const } : {}),
     });
 
     if (efectoAprobado === 'MARCAR') {
@@ -900,7 +904,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     } else if (control.accionTipo === 'ENVIAR_EMAIL') {
       resultado = deEnvio(await step.run('enviar-email-codigo', () =>
         conErrorSeguro('enviar-email', { recomendacionId }, async () => ejecutarEnvioEmail(await leerRecomendacion(recomendacionId)))
-          .then(e => conReintento(e, control.tipo, attempt))
+          .then(e => conReintento(e, attempt))
       ));
     } else if (control.accionTipo === 'COBRAR_RECIBOS') {
       // Solo los recibos que enseñó la tarjeta (`recibosACobrar`): la fila de
@@ -965,6 +969,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
       // Aprobar una recomendación de contacto → enviar el mensaje a la socia.
       resultado = deEnvio(await step.run('contactar-socia-codigo', () =>
         conErrorSeguro('contactar-socia', { recomendacionId }, async () => ejecutarContactoSocia(await leerRecomendacion(recomendacionId)))
+          .then(e => conReintento(e, attempt))
       ));
     } else {
       // MARCAR_GESTIONADO (avisos de horario, etc.): informativo, sin efecto externo.
