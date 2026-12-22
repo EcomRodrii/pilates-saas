@@ -18,7 +18,10 @@ const MIGRACION = leer('../migrations/20261221150000_renovacion_mensual_por_reci
 const REVERTIR = leer('../verificacion/renovacion-mensual-por-recibo/revertir.sql');
 // Su propio begin/commit se quita: aquí va dentro de la transacción del ensayo, que se deshace.
 const REVERTIR_COLUMNA = leer('../verificacion/renovacion-mensual-por-recibo/revertir-columna.sql')
-  .replace(/^\s*(begin|commit);\s*$/gim, '');
+  .replace(/^\s*(begin|commit);\s*$/gim, '')
+  // El SQL real fija lock_timeout = 5s. Aquí se quita para que ddlSinBloquear mantenga sus 250 ms
+  // (cede antes que deadlock_timeout). El SQL de producción no se toca.
+  .replace(/^\s*set\s+local\s+lock_timeout\s*=.*;\s*$/gim, '');
 
 const existe = `
 create or replace function pg_temp.objetos() returns text language sql as $f$
