@@ -10,7 +10,7 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 
 - [Qué es Tentare](https://www.tentare.app/sobre-tentare): producto, condiciones, integraciones disponibles y quién está detrás.
 - [Funcionalidades](https://www.tentare.app/funcionalidades): todo lo que hace Tentare, área por área.
-- [Software de gestión para estudios de Pilates](https://www.tentare.app/soluciones/programa-de-gestion-para-estudio-de-pilates): qué cubre, requisitos y precio público.
+- [Software de gestión para estudios de Pilates](https://www.tentare.app/soluciones/programa-de-gestion-para-estudio-de-pilates): qué cubre el programa: reservas, calendario, bonos, cobros, facturas y sustituciones.
 - [Estudio de Pilates Reformer](https://www.tentare.app/soluciones/estudio-de-pilates-reformer): reservas por reformer, aforo por sala, plazas fijas y lista de espera.
 - [Estudio de yoga](https://www.tentare.app/soluciones/estudio-de-yoga): cómo se configura un estudio de yoga.
 - [Abrir un estudio](https://www.tentare.app/soluciones/abrir-un-estudio): horario, página de reservas y app preparados en la primera sesión.
@@ -24,6 +24,8 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 - [Lista de espera](https://www.tentare.app/funcionalidades/lista-de-espera): la plaza libre se ofrece a la siguiente persona con un plazo de aceptación por tipo de clase.
 - [Cancelaciones y políticas](https://www.tentare.app/funcionalidades/cancelaciones-y-politicas): ventana de cancelación por tipo de clase, efecto sobre el bono y penalización opcional.
 - [Control de asistencia](https://www.tentare.app/funcionalidades/control-de-asistencia): quién vino, con QR o sin hacer nada, y seguimiento de las ausencias.
+- [Clase de prueba](https://www.tentare.app/funcionalidades/clase-de-prueba): una clase de prueba por persona nueva, gratis o de pago, y seguimiento de cuántas acaban comprando.
+- [Citas](https://www.tentare.app/funcionalidades/citas): valoraciones, sesiones privadas, fisioterapia y sesiones online, con duración y aviso de solape, aparte del calendario de clases.
 - [Reglas de reserva por clase](https://www.tentare.app/ayuda/reservas/reglas-de-reserva-por-clase): guía de configuración de reservas y cancelaciones.
 
 ## Membresías, bonos y recuperaciones
@@ -32,7 +34,6 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 - [Qué modelo elegir](https://www.tentare.app/ayuda/bonos/tipos-de-bono): bonos, cuotas y clases fijas.
 - [Máximo de clases al mes en una cuota](https://www.tentare.app/ayuda/bonos/limite-mensual-de-clases): cuenta el mes natural en hora de Madrid. De serie, la clase fija queda fuera del máximo; la opción «Se para en su máximo» de la cuota hace que se reserve solo hasta llegar a él, para lo reservado desde que se activa.
 - [Recuperaciones](https://www.tentare.app/ayuda/bonos/recuperaciones): cuándo se concede una clase de recuperación y cómo se usa.
-- [Clases fijas en la ayuda](https://www.tentare.app/ayuda/bonos/plazas-fijas): el hueco de cada semana de un cliente.
 
 ## Cobros y facturación
 
@@ -42,6 +43,7 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 - [Facturas y Veri*Factu](https://www.tentare.app/ayuda/pagos/facturas): estado actual de Veri*Factu y qué implica activarlo.
 - [Pantalla de cobros](https://www.tentare.app/ayuda/pagos/la-pantalla-de-cobros): quién debe y qué se ha cobrado, con la vista «Mes a mes» de las cuotas mensuales.
 - [TPV y caja](https://www.tentare.app/funcionalidades/tpv-y-caja): ventas en mostrador y cierre de caja.
+- [Cierre de año](https://www.tentare.app/funcionalidades/cierre-de-ano): base imponible, IVA repercutido y total facturado por trimestre, en CSV o PDF, para la gestoría.
 
 ## Clientes, app para iPhone y portal
 
@@ -58,12 +60,11 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 - [Roles y permisos](https://www.tentare.app/ayuda/instructores/permisos-por-rol): qué puede hacer cada rol.
 - [Varias sedes](https://www.tentare.app/funcionalidades/multi-centro): un solo acceso con datos separados por sede, en el plan Cadena.
 
-## Automatización, Autopilot e informes
+## Automatización e informes
 
 - [Automatizaciones y avisos](https://www.tentare.app/funcionalidades/automatizaciones-y-avisos): recordatorios de clase y reglas que el estudio activa, con avisos por app, push y correo.
 - [Informes y rentabilidad](https://www.tentare.app/funcionalidades/informes-y-rentabilidad): ingresos, ocupación por tipo de clase, retención y margen de cada clase.
 - [Informes disponibles](https://www.tentare.app/ayuda/informes/informes-disponibles): qué mide cada informe.
-- Las oportunidades y el Autopilot de Rendimiento forman parte del panel; en Founding Studio de pago se contratan aparte, como complementos (ver [Precios](https://www.tentare.app/precios)).
 
 ## Migración y widgets
 
@@ -76,12 +77,12 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 
 - [Precios y condiciones](https://www.tentare.app/precios): Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural), sin tarjeta para empezar; si pasas de ahí, 29 €/mes con IVA incluido y sin tope de reservas, con 7 días de margen para elegir plan. Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. En Founding Studio de pago, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte, como complementos.
 - [Crear tu cuenta](https://www.tentare.app/ayuda/empezar/crear-tu-cuenta): alta del estudio y primeros pasos.
-- [Founding Studio gratis: cómo funciona](https://www.tentare.app/ayuda/pagos/prueba-de-7-dias): condiciones del plan gratis y qué pasa al superar el límite.
+- [Founding Studio gratis: cómo funciona](https://www.tentare.app/ayuda/pagos/prueba-de-7-dias): condiciones del plan gratis y qué pasa al superar el límite; no es una prueba temporal.
 
 ## Integraciones, seguridad y ayuda
 
 - [Integraciones disponibles](https://www.tentare.app/ayuda/integraciones/integraciones-disponibles): Stripe, WhatsApp, Google Calendar, Zoom, Kisi, Klaviyo, Mailchimp y Zapier, con las condiciones de cada conexión. ClassPass se registra manualmente; Urban Sports Club está en beta con estudios participantes, sin disponibilidad general; Wellhub todavía no tiene la conexión general abierta ni un plazo de activación confirmado.
-- [Seguridad](https://www.tentare.app/seguridad): aislamiento de datos por estudio, base de datos en la UE, pagos con Stripe y copias de seguridad.
+- [Seguridad](https://www.tentare.app/seguridad): aislamiento de datos por estudio, base de datos en la UE y pagos con Stripe.
 - [Privacidad](https://www.tentare.app/privacidad): tratamiento de datos personales.
 - [Centro de Ayuda](https://www.tentare.app/ayuda): documentación oficial de configuración, reservas, pagos, bonos y problemas frecuentes.
 - [Novedades](https://www.tentare.app/ayuda/novedades): cambios publicados versión a versión.

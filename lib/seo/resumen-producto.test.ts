@@ -63,12 +63,12 @@ test('llms.txt sigue el formato de llmstxt.org: H1, resumen en cita y secciones 
   const secciones = LLMS.split(/^## /m).slice(1).map((b) => ({ titulo: b.split('\n')[0], cuerpo: b }));
   assert.deepEqual(secciones.map((x) => x.titulo), [
     'Producto y disciplinas', 'Reservas, calendario, plazas fijas y lista de espera', 'Membresías, bonos y recuperaciones',
-    'Cobros y facturación', 'Clientes, app para iPhone y portal', 'Equipo y sedes', 'Automatización, Autopilot e informes',
+    'Cobros y facturación', 'Clientes, app para iPhone y portal', 'Equipo y sedes', 'Automatización e informes',
     'Migración y widgets', 'Precios y alta', 'Integraciones, seguridad y ayuda', 'API', 'Optional',
   ]);
   for (const { titulo, cuerpo } of secciones) {
     assert.ok(/^- \[[^\]]+\]\(https:\/\/[^)\s]+\)/m.test(cuerpo), `la sección «${titulo}» es una lista de enlaces`);
-    for (const l of cuerpo.split('\n').slice(1).filter((x) => x.trim())) assert.match(l, /^- /, `«${titulo}»: solo elementos de lista`);
+    for (const l of cuerpo.split('\n').slice(1).filter((x) => x.trim())) assert.match(l, /^- \[[^\]]+\]\([^)\s]+\)(: .+)?$/, `«${titulo}»: cada elemento es un enlace, con su anotación tras «: »`);
   }
   assert.ok(!/\bno (afirmes|infieras|interpretes|digas)\b|\bdebes\b|\bresponde(s)? siempre\b/i.test(LLMS), 'redactado como descripción, no como instrucciones a la IA');
 });
@@ -118,7 +118,8 @@ test('llms.txt dice lo mismo que el resumen, el schema y los precios del código
   }
   assert.ok(RESUMEN_PRODUCTO.find((q) => q.id === 'facturacion-y-api')!.a.includes('Veri*Factu no está activo'));
   assert.ok(/Veri\*Factu a la AEAT todavía no está activo/.test(LLMS));
-  // Lo que no está verificado de extremo a extremo no se presenta como disponible.
+  // Lo que no está verificado de extremo a extremo no se presenta como disponible. Si SEPA, la app Manager o una integración en
+  // piloto se verifican, se quita de esta lista y se describe con la página que lo mantiene.
   assert.ok(!/\bSEPA\b|Tentare Manager|\bpiloto\b/i.test(LLMS), 'sin remesas SEPA, app Manager ni integraciones en piloto');
 });
 
