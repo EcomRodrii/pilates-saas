@@ -296,6 +296,13 @@ export interface ResumenRestauracion {
 export function prepararCopiaParaRestaurar(
   snapshot: BackupSnapshot, studioIdDeLaCopia: string,
 ): Record<string, unknown> {
+  // Una copia que no es un objeto con alguna tabla conocida (`[]`, `"abc"`, `5`, `null`, `{}` de claves ajenas)
+  // se rechaza aquí: sin esto el spread la convertiría en un objeto «válido» con todas las tablas ausentes
+  // y la ruta respondería OK sin restaurar nada.
+  const esObjeto = typeof snapshot === 'object' && snapshot !== null && !Array.isArray(snapshot);
+  if (!esObjeto || !BACKUP_TABLES.some(t => Array.isArray((snapshot as Record<string, unknown>)[t]))) {
+    throw new Error('Error restaurando el backup: el contenido no es una copia válida');
+  }
   const { _meta: _delFichero, ...tablas } = snapshot as Record<string, unknown>;
   return { ...tablas, _meta: { studio_id: studioIdDeLaCopia, origen: 'backups.studio_id' } };
 }

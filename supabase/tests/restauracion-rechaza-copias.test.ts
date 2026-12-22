@@ -118,6 +118,32 @@ test('v4: una copia de OTRO estudio no escribe ni BORRA nada del destino (tampoc
   } finally { await limpiarFixtures(admin, [a.fx, b.fx]); }
 });
 
+test('v4: un _meta de OTRO estudio con las tablas vacías (sin filas ajenas que lo delaten) se rechaza y no vacía nada', async () => {
+  const a = await montar();
+  const b = await montar();
+  try {
+    const antesA = await estado(a.fx.studioId);
+    // Única defensa posible aquí: la comparación de `_meta`. Sin ella, estas tablas vacías borrarían las de A.
+    for (const meta of [{ studio_id: b.fx.studioId }, { studio_id: `${a.fx.studioId} ` }, { studio_id: a.fx.studioId.toUpperCase() }]) {
+      const r = await llamar(a.fx.studioId, { _meta: meta, notas_internas: [], dashboard_charts: [] });
+      rechazada(r, 'COPIA_DE_OTRO_ESTUDIO', `_meta=${JSON.stringify(meta)}`);
+    }
+    assert.deepEqual(await estado(a.fx.studioId), antesA, 'A queda intacto');
+  } finally { await limpiarFixtures(admin, [a.fx, b.fx]); }
+});
+
+test('v4: una copia que no es un objeto (lista, texto, número, null) se rechaza', async () => {
+  const a = await montar();
+  try {
+    const antes = await estado(a.fx.studioId);
+    for (const mala of [[], [{ id: 1 }], 'abc', 5, null]) {
+      const r = await llamar(a.fx.studioId, mala);
+      assert.ok(r.error, `${JSON.stringify(mala)}: debía rechazarse`);
+    }
+    assert.deepEqual(await estado(a.fx.studioId), antes);
+  } finally { await limpiarFixtures(admin, [a.fx]); }
+});
+
 test('v4: con el _meta del destino pero una sola fila ajena en una tabla se rechaza entera y no escribe nada', async () => {
   const a = await montar();
   const b = await montar();

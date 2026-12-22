@@ -57,7 +57,7 @@ const fks = (mapa: Record<string, string[]>): ReferenciaFk[] =>
   Object.entries(mapa).flatMap(([referenciada, hijas]) => hijas.map(referenciante => ({ referenciada, referenciante })));
 
 const migracionRestaurar = readFileSync(new URL(
-  '../../supabase/migrations/20260913205215_restaurar_backup_conserva_fiscal_y_supresiones.sql', import.meta.url), 'utf8');
+  '../../supabase/migrations/20261222120000_restaurar_backup_rechaza_copias_ajenas.sql', import.meta.url), 'utf8');
 function arraySql(nombre: string): string[] {
   const m = migracionRestaurar.match(new RegExp(`${nombre} constant text\\[\\] := array\\[([\\s\\S]*?)\\];`));
   assert.ok(m, `no encuentro ${nombre} en la migración`);
@@ -150,6 +150,16 @@ test('prepararCopiaParaRestaurar: pone _meta.studio_id de la fila y descarta el 
   assert.deepEqual(lista._meta, { studio_id: 'a', origen: 'backups.studio_id' });
   assert.deepEqual(lista.socios, [{ id: 's1', studio_id: 'a' }]);
   assert.equal((fichero as Record<string, unknown>)._meta !== undefined, true, 'no muta la copia original');
+});
+
+test('prepararCopiaParaRestaurar: una copia que no es un objeto de tablas se rechaza sin llegar al RPC', async () => {
+  for (const mala of [[], [{ id: 1 }], 'abc', 5, null, { sin_tablas_conocidas: [] }]) {
+    assert.throws(() => prepararCopiaParaRestaurar(mala as never, 'a'), /no es una copia válida/, JSON.stringify(mala));
+  }
+  let llamadas = 0;
+  const admin = { rpc: async () => { llamadas++; return { data: {}, error: null }; } } as unknown as SupabaseClient;
+  await assert.rejects(restaurarSnapshot(admin, 'a', [] as never, 'a'), /no es una copia válida/);
+  assert.equal(llamadas, 0);
 });
 
 test('restaurarSnapshot: envía el estudio y la copia con _meta al RPC, y propaga su error', async () => {
