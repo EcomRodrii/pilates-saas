@@ -111,7 +111,7 @@ test('llms.txt dice lo mismo que el resumen, el schema y los precios del código
   // Matices que la página enlazada sí explica y una frase corta confundiría: marcado automático ≠ presencia comprobada, la renovación
   // de series es opcional por serie y las sustituciones piden visto bueno en el modo de serie.
   assert.ok(/marcado automático[^.]*sin comprobación de presencia/.test(LLMS));
-  assert.ok(/renovación automática es opcional y se activa serie por serie/.test(LLMS));
+  assert.ok(/renovación automática es opcional y se puede activar o apagar serie por serie/.test(LLMS));
   assert.ok(/modo asistido, el de serie, no escribe a nadie hasta recibir el visto bueno/.test(LLMS));
   // Diferenciadores de /precios: sin comisión propia sobre los cobros (la de Stripe sí) y migración sin coste aparte.
   assert.ok(/no añade comisión a los cobros con tarjeta \(Stripe aplica la suya\)/.test(LLMS));

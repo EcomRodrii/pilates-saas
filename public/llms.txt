@@ -19,7 +19,7 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 
 - [Reservas online](https://www.tentare.app/funcionalidades/reservas-online): los clientes reservan y pagan desde el móvil con bono, clase suelta o cuota; las reglas se fijan por tipo de clase.
 - [Calendario y salas](https://www.tentare.app/funcionalidades/calendario-y-salas): varias salas y capacidad por reformer, no solo un aforo total.
-- [Clases recurrentes](https://www.tentare.app/funcionalidades/clases-recurrentes): series semanales que se editan o cancelan en bloque; avisa antes de que acaben y la renovación automática es opcional y se activa serie por serie.
+- [Clases recurrentes](https://www.tentare.app/funcionalidades/clases-recurrentes): series semanales que se editan o cancelan en bloque; avisa antes de que acaben y la renovación automática es opcional y se puede activar o apagar serie por serie.
 - [Plazas fijas](https://www.tentare.app/funcionalidades/plazas-fijas): el hueco semanal de un cliente con una cuota que incluya la clase, con pausa por vacaciones y peticiones desde su app.
 - [Lista de espera](https://www.tentare.app/funcionalidades/lista-de-espera): la plaza libre se ofrece a la siguiente persona con un plazo de aceptación por tipo de clase.
 - [Cancelaciones y políticas](https://www.tentare.app/funcionalidades/cancelaciones-y-politicas): ventana de cancelación por tipo de clase, efecto sobre el bono y penalización opcional.
