@@ -5363,6 +5363,33 @@ export interface RowActividadCuenta {
   creado_en: string;
 }
 
+export interface RowResenasSaasInvitaciones {
+  id: string;
+  titular_id: string | null;
+  studio_id: string | null;
+  elegible_en: string | null;
+  mostrada_en: string | null;
+  recordatorio_en: string | null;
+  pospuesta_en: string | null;
+  baja_en: string | null;
+  clic_en: string | null;
+  clic_plataforma: string | null;
+  clic_origen: string | null;
+  creada_en: string;
+  actualizada_en: string;
+  or: string;
+}
+
+export interface RowResenasSaasRecuentos {
+  id: string;
+  plataforma: string;
+  total: number;
+  nota: number | null;
+  evidencia_url: string;
+  comprobado_en: string;
+  comprobado_por: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -14818,6 +14845,60 @@ export type ActividadCuentaUpdate = {
   creado_en?: string | null;
 }
 
+export type ResenasSaasInvitacionesInsert = {
+  id?: string | null;
+  titular_id?: string | null | null;
+  studio_id?: string | null | null;
+  elegible_en?: string | null | null;
+  mostrada_en?: string | null | null;
+  recordatorio_en?: string | null | null;
+  pospuesta_en?: string | null | null;
+  baja_en?: string | null | null;
+  clic_en?: string | null | null;
+  clic_plataforma?: string | null | null;
+  clic_origen?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  or?: string | null;
+}
+
+export type ResenasSaasInvitacionesUpdate = {
+  id?: string | null;
+  titular_id?: string | null | null;
+  studio_id?: string | null | null;
+  elegible_en?: string | null | null;
+  mostrada_en?: string | null | null;
+  recordatorio_en?: string | null | null;
+  pospuesta_en?: string | null | null;
+  baja_en?: string | null | null;
+  clic_en?: string | null | null;
+  clic_plataforma?: string | null | null;
+  clic_origen?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  or?: string | null;
+}
+
+export type ResenasSaasRecuentosInsert = {
+  id?: string | null;
+  plataforma?: string | null;
+  total?: number | null;
+  nota?: number | null | null;
+  evidencia_url?: string | null;
+  comprobado_en?: string | null;
+  comprobado_por?: string | null | null;
+}
+
+export type ResenasSaasRecuentosUpdate = {
+  id?: string | null;
+  plataforma?: string | null;
+  total?: number | null;
+  nota?: number | null | null;
+  evidencia_url?: string | null;
+  comprobado_en?: string | null;
+  comprobado_por?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16500,6 +16581,16 @@ export type Database = {
         Row: RowActividadCuenta;
         Insert: ActividadCuentaInsert;
         Update: ActividadCuentaUpdate;
+      };
+      resenas_saas_invitaciones: {
+        Row: RowResenasSaasInvitaciones;
+        Insert: ResenasSaasInvitacionesInsert;
+        Update: ResenasSaasInvitacionesUpdate;
+      };
+      resenas_saas_recuentos: {
+        Row: RowResenasSaasRecuentos;
+        Insert: ResenasSaasRecuentosInsert;
+        Update: ResenasSaasRecuentosUpdate;
       };
     };
   };

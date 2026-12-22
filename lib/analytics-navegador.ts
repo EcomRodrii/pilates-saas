@@ -63,8 +63,9 @@ export const EVENTOS_NAVEGADOR = {
   network_click_crear_perfil: [],
 
   // ── Review Boost ──────────────────────────────────────────────────────────
-  review_boost_shown: [],
-  review_boost_platform_clicked: ['plataforma'],
+  review_boost_shown: ['fase'],
+  review_boost_dismissed: ['respuesta'],
+  review_boost_platform_clicked: ['plataforma', 'origen'],
 
   // ── Bienvenida y asistente rápido ─────────────────────────────────────────
   bienvenida_iniciada: [],

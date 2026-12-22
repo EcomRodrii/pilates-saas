@@ -41,8 +41,6 @@ import { AvisoEdicion } from '@/components/edicion/aviso-edicion';
 import { ColumnaAsistenteProvider, useColumnaAsistente } from '@/lib/asistente-columna';
 import { ColumnaAsistente, PildoraAsistente } from '@/components/asistente/columna-asistente';
 import { esRutaDelAlta } from '@/lib/alta/bienvenida-nueva';
-import { reviewBoostToca } from '@/lib/growth/review-boost';
-import { vistaPreviaSolicitada } from '@/lib/growth/vista-previa';
 
 // Aparte del armazón, que se descarga en TODAS las pantallas del panel: la
 // bienvenida solo sale hasta que el estudio la sella (y trae a Tenti, con su
@@ -74,35 +72,19 @@ const HitosActivacion = dynamic(() => import('@/components/analitica/hitos-activ
 // «Siguiente paso» (P1.4): solo la propietaria de un estudio nuevo, y aparte del chunk del panel.
 const SiguientePaso = dynamic(() => import('@/components/onboarding/siguiente-paso').then(m => m.SiguientePaso), { ssr: false });
 
-// La visita guiada (con el currículo de capítulos) y el modal de reseñas salen aparte del
-// armazón: casi nadie los ve y se descargaban en las ~90 pantallas del panel. Cada uno se
-// pide SOLO cuando le toca (visita activa / estudio elegible) y desde ese momento aparece como
-// antes; los guardas replican la condición con la que ya se auto-gobernaban (`t.activo`,
-// `reviewBoostToca`).
+// La visita guiada (con el currículo de capítulos) sale aparte del armazón: casi nadie la ve y
+// se descargaba en las ~90 pantallas del panel. Se pide SOLO cuando le toca (visita activa).
 const VisitaGuiada = dynamic(() => import('@/components/tour/visita-guiada').then(m => m.VisitaGuiada), { ssr: false });
-const ReviewBoostModal = dynamic(() => import('@/components/growth/review-boost-modal').then(m => m.ReviewBoostModal), { ssr: false });
 
 function VisitaGuiadaSiActiva(props: ComponentProps<typeof VisitaGuiada>) {
   const t = useTour();
   return t.activo ? <VisitaGuiada {...props} /> : null;
 }
 
-function ReviewBoostSiToca(props: ComponentProps<typeof ReviewBoostModal>) {
-  // Una vez pedido se queda montado: al enseñarlo apunta `reviewBoostMostradoEn` en el estudio,
-  // `reviewBoostToca` pasa a ser falso y desmontarlo cerraría el modal en la cara de la propietaria.
-  const [pedido, setPedido] = useState(false);
-  // Vista previa (`?vista-previa=review-boost`, solo propietaria): se enseña tal cual saldría sin escribir nada.
-  const [vistaPrevia, setVistaPrevia] = useState(false);
-  useEffect(() => {
-    if (props.rol === 'PROPIETARIO' && vistaPreviaSolicitada(window.location.search) === 'review-boost') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setVistaPrevia(true);
-    }
-  }, [props.rol]);
-  const toca = reviewBoostToca(props.studio, props.rol);
-  if ((toca || vistaPrevia) && !pedido) setPedido(true);
-  return pedido ? <ReviewBoostModal {...props} vistaPrevia={vistaPrevia} /> : null;
-}
+// La invitación a reseñar Tentare (components/growth/invitacion-resena.tsx): aparte del armazón, y solo en las
+// pantallas de mirar. En el Resumen la pone la propia página, porque `/dashboard` también puede ser el chat.
+const InvitacionResena = dynamic(() => import('@/components/growth/invitacion-resena').then(m => m.InvitacionResena), { ssr: false });
+const PANTALLAS_CON_INVITACION = new Set(['/clientas', '/informes']);
 
 // Antes vivía todo esto directo en app/(dashboard)/layout.tsx, pero ese
 // archivo necesita exportar `metadata` (manifest del panel instalable) y eso
@@ -545,10 +527,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               la pantalla actual; ver components/tour/visita-guiada.tsx. */}
           <VisitaGuiadaSiActiva cargando={cargandoDatos} />
           {observarHitos && <HitosActivacion />}
-          {/* Overlay, NO pantalla completa (a diferencia de PantallaBienvenida
-              arriba): no debe bloquear el panel. Se autogobierna con
-              debeMostrarModal() — el componente decide si se muestra. */}
-          <ReviewBoostSiToca studio={studio} rol={rolResuelto ? rol : null} />
           {/* Aquí y no en la página del Calendario: se queda flotando mientras
               se cambia de pantalla, y una página se desmonta al salir de ella. */}
           <VentanaCalendario />
@@ -572,6 +550,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                         una pantalla que todavía no existe. */}
                     {conSiguientePaso && <SiguientePaso key={studio?.id} />}
                     {shellNuevo && <AvisoEdicion />}
+                    {rolResuelto && rol === 'PROPIETARIO' && PANTALLAS_CON_INVITACION.has(pathname) && <InvitacionResena />}
                     {conPrimeraVez && <PrimeraVezAqui />}
                     <AyudaDeSeccion />
                     {children}

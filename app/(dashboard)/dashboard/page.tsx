@@ -72,6 +72,7 @@ import { InicioTenti } from '@/components/dashboard/inicio-tenti';
 // ~75 KB de fuente combinados se bajaban en CADA carga de la pantalla más
 // visitada del panel aunque casi nunca fueran a pintar nada.
 const OnboardingChecklist = dynamic(() => import('@/components/dashboard/onboarding-checklist').then(m => m.OnboardingChecklist));
+const InvitacionResena = dynamic(() => import('@/components/growth/invitacion-resena').then(m => m.InvitacionResena), { ssr: false });
 const AperturaEstudio = dynamic(() => import('@/components/dashboard/apertura-estudio').then(m => m.AperturaEstudio));
 const CustomChartsSection = dynamic(() => import('@/components/dashboard/custom-charts').then(m => m.CustomChartsSection));
 
@@ -843,7 +844,7 @@ function Dashboard() {
             const cfg = actividadConfig[act.tipo];
             return { id: act.id, etiqueta: cfg.label, color: cfg.color, bg: cfg.bg, texto: limpiarActividad(act.texto), enlace: act.enlace, hace: timeAgo(act.creadoEn, now) };
           })}
-          avisos={<><AvisoIntegracionesCaidas /><AvisoAcuerdoPendiente /></>}
+          avisos={<><AvisoIntegracionesCaidas /><AvisoAcuerdoPendiente /><InvitacionResena /></>}
           bandeja={bandeja}
           centroDeControl={puedeVer(rolActual, '/centro-de-control') ? <ActionCenter nueva /> : null}
           pagosPendientes={pagosPendientes}
@@ -889,6 +890,7 @@ function Dashboard() {
             Se pinta solo si hay algo roto de verdad. */}
         <AvisoIntegracionesCaidas />
         <AvisoAcuerdoPendiente />
+        <InvitacionResena />
 
         {/* ── Hoy en el estudio ───────────────────────────────────────────────
             La agenda real del día: qué clases hay, quién las da, cuánta gente

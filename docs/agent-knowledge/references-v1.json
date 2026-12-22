@@ -11,7 +11,7 @@
     "components/ayuda/articulos/reservas-reglas-de-reserva-por-clase.tsx",
     "components/billing/suscripcion-vista.tsx",
     "components/configuracion/tab-catalogo-cadena.tsx",
-    "components/growth/review-boost-modal.tsx",
+    "components/ayuda/opinion-privada.tsx",
     "components/network-v2/BottomNavAlumna.tsx",
     "components/network-v2/InsigniaBeta.tsx",
     "components/network/tarjeta-resultado.tsx",

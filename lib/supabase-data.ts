@@ -5344,9 +5344,6 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('tourProgreso' in changes) db.tour_progreso = changes.tourProgreso;
   if ('tourCompletadoEn' in changes) db.tour_completado_en = changes.tourCompletadoEn;
   if ('gestoriaEnvioAutomatico' in changes) db.gestoria_envio_automatico = changes.gestoriaEnvioAutomatico;
-  if ('reviewBoostMostradoEn' in changes) db.review_boost_mostrado_en = changes.reviewBoostMostradoEn;
-  if ('reviewBoostPospuestoEn' in changes) db.review_boost_pospuesto_en = changes.reviewBoostPospuestoEn;
-  if ('reviewBoostVecesMostrado' in changes) db.review_boost_veces_mostrado = changes.reviewBoostVecesMostrado;
   // Cuenta filas, no solo `error`: si la RLS no casa, PostgREST devuelve 0 sin
   // quejarse y la pantalla decía «Guardado» (lib/db/actualizar-studio.ts).
   const r = await actualizarFilaStudio(supabase, STUDIO_ID, db);
@@ -5817,10 +5814,6 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     tourCompletadoEn: r.tour_completado_en ?? null,
     tarjetaClase: r.tarjeta_clase ?? null,
     horarioSemana: horario?.map(mapDiaHorario),
-    reviewBoostElegibleEn: r.review_boost_elegible_en ?? null,
-    reviewBoostMostradoEn: r.review_boost_mostrado_en ?? null,
-    reviewBoostPospuestoEn: r.review_boost_pospuesto_en ?? null,
-    reviewBoostVecesMostrado: r.review_boost_veces_mostrado ?? 0,
   } as Studio;
 }
 

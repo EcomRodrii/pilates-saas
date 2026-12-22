@@ -870,9 +870,10 @@ Archivos de implementación: 1
 ## growth
 Archivos de implementación: 4
 
-- `growth/review-boost-plataformas.ts`
-- `growth/review-boost-respondido.ts`
-- `growth/review-boost.ts`
+- `growth/invitacion-resena-servidor.ts`
+- `growth/invitacion-resena.ts`
+- `growth/resena-cliente.ts`
+- `growth/resenas-plataformas.ts`
 - `growth/vista-previa.ts`
 
 ## guia
