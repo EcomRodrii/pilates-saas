@@ -22,7 +22,7 @@ import { esFactorInterno } from '@/lib/auth/doble-factor-reglas';
 // `sinCodigo`: tiene la verificación activada y esta sesión entró sin escribir
 // el código (dispositivo recordado). Para lo que Supabase protege con el código
 // de verdad —quitarla, cambiar email o contraseña— primero hay que escribirlo.
-type Estado = { tipo: 'cargando' } | { tipo: 'listo'; factores: { id: string }[]; soloInterno: boolean; exigida: boolean; sinCodigo: boolean };
+type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; factores: { id: string }[]; soloInterno: boolean; exigida: boolean; sinCodigo: boolean };
 
 export function BloqueDobleFactor({ onEstado }: { onEstado?: (activa: boolean) => void }) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
@@ -39,6 +39,8 @@ export function BloqueDobleFactor({ onEstado }: { onEstado?: (activa: boolean) =
         .then(r => (r.ok ? r.json() : null)).catch(() => null) as Promise<{ estudioLoExige?: boolean } | null>,
       supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
     ]);
+    // Sin poder leerlos no se dice ni que está activada ni que no.
+    if (factores.error) { setEstado({ tipo: 'error' }); return; }
     // `totp` ya trae solo los verificados. El de /interno no se enseña ni se quita
     // desde aquí: quitarlo solo haría que /interno lo volviera a pedir.
     const todos = factores.data?.totp ?? [];
@@ -92,6 +94,8 @@ export function BloqueDobleFactor({ onEstado }: { onEstado?: (activa: boolean) =
 
       {estado.tipo === 'cargando' ? (
         <p className="text-[12px] text-muted-foreground">Comprobando…</p>
+      ) : estado.tipo === 'error' ? (
+        <p className="text-[12px] text-muted-foreground">No se ha podido comprobar. Recarga la página para volver a intentarlo.</p>
       ) : activa ? (
         <div className="space-y-3">
           {estado.tipo === 'listo' && estado.sinCodigo && (
