@@ -328,7 +328,8 @@ async function entregarRenovacion(
         aplicada: true, tipo: 'BONO', antes,
         // Esta rama NO toca `fecha_fin`: se arrastra tal cual para que la
         // comprobación de interferencia no dé un falso positivo después.
-        despues: { sesionesRestantes: saldoNuevo as number, fechaFin: antes.fechaFin, estado: 'ACTIVA' },
+        // Un bono en pausa sigue en pausa: la RPC suma las sesiones sin reactivarlo.
+        despues: { sesionesRestantes: saldoNuevo as number, fechaFin: antes.fechaFin, estado: antes.estado === 'PAUSADA' ? 'PAUSADA' : 'ACTIVA' },
       });
     }
 

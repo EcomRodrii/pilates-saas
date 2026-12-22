@@ -166,6 +166,34 @@ test('BONO con la respuesta perdida: la recarga entró, el recibo quedó pendien
   }
 });
 
+// Regresión (22-dic-2026, reproducido en Stripe Sandbox): cobrar la renovación de un bono en pausa lo
+// ponía en ACTIVA. La regla vive en la RPC (migr 20261222210000), así que se prueba contra Postgres.
+test('BONO en pausa: cobrarlo suma las sesiones una vez y sigue EN PAUSA', async () => {
+  const e = await escenario('bono-en-pausa', 'BONO');
+  try {
+    await ok('pausa con 2 sesiones', admin.from('suscripciones').update({ estado: 'PAUSADA', sesiones_restantes: 2 }).eq('id', e.susId));
+    await pasada();
+    await ok('marca repetida', admin.from('recibos').update({ entrega_pendiente_desde: new Date().toISOString() }).eq('id', e.reciboId));
+    await pasada();
+    const sus = await ok('leer bono', admin.from('suscripciones').select('estado, sesiones_restantes').eq('id', e.susId).single());
+    assert.deepEqual(sus, { estado: 'PAUSADA', sesiones_restantes: 12 }, '2 + 10, una vez, y sin deshacer la pausa');
+  } finally {
+    await limpiarFixtures(admin, [e.studio]);
+  }
+});
+
+test('BONO caducado: cobrarlo sí lo reactiva, como antes', async () => {
+  const e = await escenario('bono-caducado', 'BONO');
+  try {
+    await ok('caducado', admin.from('suscripciones').update({ estado: 'EXPIRADA' }).eq('id', e.susId));
+    await pasada();
+    const sus = await ok('leer bono', admin.from('suscripciones').select('estado, sesiones_restantes').eq('id', e.susId).single());
+    assert.deepEqual(sus, { estado: 'ACTIVA', sesiones_restantes: 10 });
+  } finally {
+    await limpiarFixtures(admin, [e.studio]);
+  }
+});
+
 test('devuelto entre la lectura y la extensión: la RPC no extiende y el conciliador cierra sin entregar', async () => {
   const e = await escenario('devuelto');
   try {
