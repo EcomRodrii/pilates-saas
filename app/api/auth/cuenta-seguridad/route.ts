@@ -1,11 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { usuarioConToken } from '@/lib/auth-server';
+import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
-import { factoresVerificados, faltaSegundoPaso } from '@/lib/auth/doble-factor-reglas';
-import { nivelAutenticacion } from '@/lib/interno/mfa';
 import { nombreDispositivo, sesionDelToken } from '@/lib/auth/dispositivo-confianza-reglas';
-import { sesionConfiada } from '@/lib/auth/dispositivo-confianza';
 import type { ActividadCuenta, SesionAbierta } from '@/lib/auth/cuenta-seguridad-reglas';
 
 // Mi perfil: las sesiones abiertas y la actividad de seguridad de LA PROPIA cuenta.
@@ -19,14 +16,13 @@ const SIN_CACHE = { 'Cache-Control': 'no-store' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function cuenta(req: NextRequest) {
-  const r = await usuarioConToken(req);
+  // La puerta única: sin sesión, o con el segundo paso sin pasar, `null`.
+  const usuario = await verificarUsuarioSupabase(req);
   const admin = getSupabaseAdmin();
-  if (!r || !admin) return null;
-  const sesionId = sesionDelToken(r.token);
-  const factores = factoresVerificados(r.user.factors);
-  const nivel = nivelAutenticacion(r.token);
-  const confiada = factores > 0 && nivel !== 'aal2' ? await sesionConfiada(admin, r.user.id, sesionId) : false;
-  return faltaSegundoPaso({ factoresVerificados: factores, nivel, confiada }) ? null : { userId: r.user.id, sesionId, admin };
+  if (!usuario || !admin) return null;
+  // El mismo Bearer que la puerta acaba de validar; de él solo sale qué sesión es esta.
+  const token = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
+  return { userId: usuario.userId, sesionId: sesionDelToken(token), admin };
 }
 
 export async function GET(req: NextRequest) {
