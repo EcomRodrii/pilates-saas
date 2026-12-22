@@ -181,10 +181,10 @@ test('seis grupos en el inicio: cada sección en uno solo, y la lista en su mism
   // En el mismo orden que SECCIONES: la columna de la izquierda y el inicio no
   // pueden contar dos órdenes distintos.
   assert.deepEqual(enGrupos, SECCIONES.map(s => s.id));
-  // Cada fila externa va una vez, y todas en el último grupo.
+  // Cada fila externa va una vez: «Usuarios y permisos» con el equipo, el resto en el último grupo.
   const externas = GRUPOS.flatMap(g => g.externas ?? []);
   assert.deepEqual([...externas].sort(), (Object.keys(FILAS_EXTERNAS) as FilaExternaId[]).sort());
-  assert.deepEqual(GRUPOS.filter(g => g.externas?.length).map(g => g.id), ['tu-cuenta']);
+  assert.deepEqual(GRUPOS.filter(g => g.externas?.length).map(g => g.id), ['equipo', 'tu-cuenta']);
   for (const g of GRUPOS) {
     // Frase normal, no un rótulo en mayúsculas.
     assert.notEqual(g.titulo, g.titulo.toUpperCase(), g.titulo);
@@ -281,12 +281,12 @@ test('las palabras del buscador: en minúsculas, sin repetir y que no repiten el
 });
 
 
-test('panel nuevo: cada sección está en un grupo y solo en uno, y las otras pantallas van en «Tu cuenta»', () => {
+test('panel nuevo: cada sección está en un grupo y solo en uno, y las otras pantallas van en su grupo', () => {
   const enGrupos = GRUPOS_PANEL_NUEVO.flatMap(g => g.secciones);
   assert.deepEqual([...enGrupos].sort(), SECCIONES.map(s => s.id).sort());
   assert.equal(new Set(enGrupos).size, enGrupos.length);
   assert.deepEqual(GRUPOS_PANEL_NUEVO.flatMap(g => g.externas ?? []).sort(), GRUPOS.flatMap(g => g.externas ?? []).sort());
-  assert.deepEqual(GRUPOS_PANEL_NUEVO.filter(g => g.externas?.length).map(g => g.id), ['reservas-y-cobros', 'tu-cuenta']);
+  assert.deepEqual(GRUPOS_PANEL_NUEVO.filter(g => g.externas?.length).map(g => g.id), ['tu-estudio', 'reservas-y-cobros', 'tu-cuenta']);
   for (const g of GRUPOS_PANEL_NUEVO) {
     assert.ok(g.frase.length > 0 && g.frase.length <= 80, `${g.id}: una frase corta de qué hay dentro`);
     assert.ok(g.frase.endsWith('.'), g.id);

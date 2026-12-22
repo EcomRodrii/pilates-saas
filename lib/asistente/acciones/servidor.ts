@@ -25,9 +25,9 @@ async function instructoraDeMarca(ctx: ContextoHerramienta, marcaRef: string): P
   if (ref.startsWith('PERSONA_')) return 'ambigua';
   const e = ctx.refs.get(ref);
   if (!e || e.tipo !== 'instructora') return null;
-  const { data, error } = await ctx.admin.from('instructores').select('id, activo').eq('studio_id', ctx.studioId).eq('id', e.id).maybeSingle();
+  const { data, error } = await ctx.admin.from('instructores').select('id, activo, da_clases').eq('studio_id', ctx.studioId).eq('id', e.id).maybeSingle();
   lanza(error, 'instructora');
-  return data ? { id: data.id as string, activa: data.activo === true } : null;
+  return data ? { id: data.id as string, activa: data.activo === true && data.da_clases !== false } : null;
 }
 
 const bloqueosDe = async (ctx: ContextoHerramienta, instructorId: string | null, fecha: string) => {
