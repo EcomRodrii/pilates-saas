@@ -1164,7 +1164,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   [`${EVENTOS.DECISION_MENSAJE_DIA}#PROPIETARIO`]: {
     title: '{titulo}',
     body: '{motivo}',
-    deepLink: () => `/centro-de-control`,
+    deepLink: () => `/rendimiento`,
   },
   // ── Tentare Network (Fase 7) ──
   [`${EVENTOS.RED_VERIFICACION_SOLICITADA}#PROPIETARIO`]: {
@@ -1258,7 +1258,7 @@ export const CATEGORIA_ETIQUETA: Record<NotificationCategory, string> = {
   pagos: 'Pagos y bonos',
   marketing: 'Novedades y promociones',
   sistema: 'Sistema',
-  decisiones: 'Centro de Control',
+  decisiones: 'Rendimiento',
   red: 'Tentare Network',
   mensajeria: 'Mensajes',
 };

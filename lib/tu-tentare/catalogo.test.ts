@@ -49,12 +49,13 @@ test('frases verdaderas y cortas: sin «próximamente» ni palabras vacías', ()
   assert.doesNotMatch(AYUDA_POR_PANTALLA['/sustituciones'].resumen, /Network/, 'Network está congelado en el panel');
 });
 
-test('lo que depende del plan: Centro de Control, en Estudio o como complemento de Founding, y es lo que mira el servidor', () => {
+test('Rendimiento se abre con cualquier plan; sus oportunidades, en Estudio o como complemento de Founding, y es lo que mira el servidor', () => {
   for (const [h, f] of Object.entries(FEATURE_DE_MODULO)) {
     assert.ok(MODULOS.some(m => m.href === h), h);
     assert.ok(f! in PLAN_ENTITLEMENTS.BASE.features, f);
   }
-  const cdc = todos().find(m => m.href === '/centro-de-control')!;
+  assert.equal(todos().find(m => m.href === '/rendimiento')!.feature, null);
+  const cdc = { feature: 'decisiones' as const };
   // Desde el 19-oct-2026 Founding Studio lo trae como complemento de pago; el
   // plan que lo incluye de serie es Estudio. Founding de antes lo conserva.
   assert.equal(planQueLoIncluye(cdc), 'Estudio');
@@ -93,9 +94,8 @@ test('pulsar el interruptor cambia solo ese módulo y lo fijo nunca; las mismas 
   assert.deepEqual(ocultosTrasCambiar(['/pos'], m('/libreta'), false), ['/pos', '/libreta']);
   assert.deepEqual(ocultosTrasCambiar(['/pos', '/libreta'], m('/libreta'), false), ['/pos', '/libreta'], 'idempotente');
   assert.equal(ocultosTrasCambiar([], m('/dashboard'), false), null);
-  // Como en el cajón: Centro de Control se pone y se quita sea cual sea el plan
-  // (su pantalla ya dice que necesita el plan Estudio; la puerta está en el servidor).
-  assert.deepEqual(ocultosTrasCambiar(['/centro-de-control'], m('/centro-de-control'), true), []);
+  // Se pone y se quita sea cual sea el plan. Un nombre de antes que se quedara guardado no molesta.
+  assert.deepEqual(ocultosTrasCambiar(['/centro-de-control', '/rendimiento'], m('/rendimiento'), true), ['/centro-de-control']);
 });
 
 test('el contador es la misma cifra que la fila «Tu menú»: lo encendido (y lo fijo) de todos', () => {
@@ -113,8 +113,8 @@ test('el contador es la misma cifra que la fila «Tu menú»: lo encendido (y lo
 // 15-oct-2026), la chapa se va sola. Por eso se compara contra `tieneFeature` y
 // no contra un plan fijo.
 test('«Desde el plan…» sale solo cuando `tieneFeature` dice que no, y nunca sin acceso al producto', () => {
-  const conFeature = todos().filter(m => m.feature);
-  assert.ok(conFeature.length > 0);
+  // Hoy ningún módulo depende entero del plan: se prueba con la feature de dentro de Rendimiento.
+  const conFeature = [...todos().filter(m => m.feature), { href: '/rendimiento', feature: 'decisiones' as const }];
   for (const m of conFeature) {
     for (const plan of [...PLANES, null, 'RARO']) {
       for (const subscriptionStatus of ['active', 'trialing', 'past_due', 'canceled', 'trial_expirado', null]) {

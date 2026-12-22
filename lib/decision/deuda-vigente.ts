@@ -4,7 +4,7 @@
 // Un recordatorio de deuda (COBRAR_PENDIENTE de Ingresos I3) se generó con el
 // importe de aquel día. Antes de reclamar nada —el envío al aprobar
 // (`ejecutarContactoSocia`) y el WhatsApp que abre la propietaria desde el
-// Centro de Control (GET /api/decisiones)— se vuelve a mirar lo que debe ahora,
+// Rendimiento (GET /api/decisiones)— se vuelve a mirar lo que debe ahora,
 // SIEMPRE acotado al estudio de quien pregunta: con service-role no hay RLS que
 // lo haga, y el `socio_id` de una recomendación no es de fiar por sí solo.
 // ─────────────────────────────────────────────────────────────────────────────

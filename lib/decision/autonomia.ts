@@ -166,7 +166,7 @@ export function sanitizarConfig(input: Partial<AutonomiaConfig> | null | undefin
 
 /**
  * Quién puede leer o cambiar Autopilot: solo la propietaria, y solo con un plan
- * que incluya el Centro de Control (feature `decisiones`). Lo aplica la ruta
+ * que incluya Rendimiento (feature `decisiones`). Lo aplica la ruta
  * /api/decisiones/autonomia; la RLS de `decision_autonomia_config` lo repite
  * (solo PROPIETARIO de su estudio).
  */
@@ -334,6 +334,15 @@ export function modoDe(r: Pick<Recomendacion, 'tipo' | 'datosUsados' | 'accion'>
   if (categoria === null || categoria === 'COBROS') return 'NO';
   const base = config.modos[categoria];
   return llevaDescuento(r) ? masRestrictivo(base, config.modos.OFERTAS) : base;
+}
+
+/**
+ * ¿Hay algo que pueda salir solo con esta config? Hoy el único mensaje con autonomía
+ * suficiente es la vuelta con descuento (`ENVIAR_REACTIVACION`, siempre por email): pide a la vez
+ * RIESGO y OFERTAS en automático. La pantalla lo dice así; `autonomia.test.ts` lo ata a las reglas.
+ */
+export function enviaAlgoSolo(c: Pick<AutonomiaConfig, 'modos' | 'tiposPermitidos' | 'maxDiario'>): boolean {
+  return c.modos.RIESGO === 'AUTO' && c.modos.OFERTAS === 'AUTO' && c.tiposPermitidos.includes('ENVIAR_EMAIL') && c.maxDiario > 0;
 }
 
 // ¿Una recomendación PENDIENTE puede ejecutarse sola?

@@ -193,7 +193,7 @@ const CON_TENTI: Record<string, { usos: number; motivo: string }> = {
   // Automatizaciones, fuera desde el 6-oct-2026 (fundador: «En
   // Automatizaciones quita a Tenti»): «Esto ya lo hace Tentare…» y la fila
   // «Sistema autónomo» se quedan sin icono.
-  'components/decision/piloto-automatico.tsx': { usos: 1, motivo: 'el piloto automático: ejecuta solo lo de alta confianza' },
+  'components/rendimiento/autopilot.tsx': { usos: 1, motivo: 'el estado de Autopilot (antes, la tarjeta del piloto automático): ejecuta solo lo que tiene permiso para hacer' },
   // Tres, cada uno en su paso (nunca dos a la vez): analizar, importar y el acta.
   'app/(dashboard)/migracion/page.tsx': { usos: 3, motivo: '«Analizar» (pensando), importando (trabajando, sin spinner) y el acta (hecho o error)' },
   'app/(dashboard)/clientas/importar/page.tsx': { usos: 1, motivo: 'el enlace a la migración automática: lleva la marca de su destino' },
@@ -404,14 +404,16 @@ const VETADOS: { grupo: string; motivo: string; rutas: string[]; deRebote: boole
     ],
   },
   {
-    grupo: 'Centro de Control', deRebote: true,
+    grupo: 'Rendimiento (el antiguo Centro de Control)', deRebote: true,
     // El veredicto salió de aquí el 5-oct (fundador): lleva a Tenti en lugar
     // del anillo, y nunca junto a un cobro (`estadoDelVeredicto` → null).
     motivo: 'las filas, el Contrato y las tarjetas siguen sin cara: las puede redactar un modelo en primera persona, y una cara al lado es «la IA que te habla»',
     rutas: [
       'contrato-decision-os', 'empty-state', 'while-you-slept', 'fila-situacion', 'fila-especialista',
       'activity-list', 'bandeja-hoy', 'action-center', 'riesgo-planton', 'especialista-cartera', 'codigos-descuento',
-    ].map((f) => `components/decision/${f}.tsx`),
+    ].map((f) => `components/decision/${f}.tsx`).concat([
+      'piezas', 'graficos', 'clases-por-llenar', 'clientas-riesgo', 'invitar', 'campanas',
+    ].map((f) => `components/rendimiento/${f}.tsx`)),
   },
   {
     grupo: 'tarjetas del asistente', deRebote: false,

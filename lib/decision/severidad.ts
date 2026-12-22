@@ -1,4 +1,4 @@
-// Severidad visible (arquitectura Centro de Control §5): deriva un badge
+// Severidad visible (arquitectura Rendimiento §5): deriva un badge
 // 🔥/⚠️/ℹ️ de campos que YA existen en cada recomendación — no es un dato
 // nuevo, es una lectura consistente de prioridad/riesgo/confianza que antes
 // solo se usaba a medias (un boxShadow rojo en RecommendationCard, nada en
@@ -17,7 +17,7 @@ export function severidad(prioridad: 'CRITICA' | 'ALTA' | 'MEDIA' | 'BAJA', ries
   return 'RECOMENDACION';
 }
 
-// Nivel de "Más situaciones" (reorganización Centro de Control): a diferencia
+// Nivel de "Más situaciones" (reorganización Rendimiento): a diferencia
 // de `severidad` (badge de Prioridades/VeredictoDelDia), este deriva SOLO de
 // `prioridad` — ya es el resultado de impacto×confianza×urgencia×esfuerzo, no
 // hace falta recalcular nada. Tres niveles con vocabulario de acción, no de

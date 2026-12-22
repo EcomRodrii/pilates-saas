@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // Rendimiento · Clientas en riesgo (lib/crecimiento/clientas-riesgo.ts): quién ha
 // dejado de venir o viene mucho menos, con su «¿Por qué?». Solo lee.
 //
-// Solo PROPIETARIO y con el plan que lo incluye, como el Centro de Control. El
+// Solo PROPIETARIO y con el plan que lo incluye, como Rendimiento. El
 // estudio sale SIEMPRE de la sesión: las lecturas van con service-role.
 export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);

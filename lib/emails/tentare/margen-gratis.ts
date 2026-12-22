@@ -28,7 +28,7 @@ export function correoMargenGratis(p: {
 }): { asunto: string; preheader: string; html: string } {
   const estudio = p.estudioNombre.trim() || 'Tu estudio';
   const fecha = fechaDeCierre(p.cierraEl);
-  const planDePago = `Founding Studio de pago: ${PLAN_INFO.BASE.precioMes} €/mes, sin tope de reservas. Con ese plan, el Centro de Control, las sustituciones automáticas y la redacción con IA van aparte, como complementos.`;
+  const planDePago = `Founding Studio de pago: ${PLAN_INFO.BASE.precioMes} €/mes, sin tope de reservas. Con ese plan, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte, como complementos.`;
 
   const c = p.tipo === 'inicio'
     ? {

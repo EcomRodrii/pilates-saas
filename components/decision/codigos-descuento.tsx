@@ -15,11 +15,11 @@ import type { MostrarToast } from '@/components/ui/toast';
 // Existe porque el módulo Marketing —única UI pensada para codigos_descuento—
 // está DESACTIVADO por feature flag (MARKETING_MODULE_ENABLED=false: menú
 // oculto y la ruta redirige). Sin esto el propietario no puede ver ni crear
-// códigos, pese a que el POS ya los canjea y el Centro de Control los genera
+// códigos, pese a que el POS ya los canjea y Rendimiento los genera
 // en las reactivaciones. Muestra TODOS (no solo los automáticos), porque
 // cualquiera del catálogo es canjeable en el mostrador.
 //
-// Vivió dentro de Centro de Control hasta la auditoría de arquitectura
+// Vivió dentro de Rendimiento hasta la auditoría de arquitectura
 // (22-sep-2026): diluía la pantalla de "un solo mensaje" con un CRUD que no
 // es una decisión del Umbral. Se usa aquí sin cambios, envuelto por
 // components/configuracion/herramientas/herramienta-codigos-descuento.tsx.
@@ -70,7 +70,7 @@ export function CodigosDescuento({ onToast }: { onToast: MostrarToast }) {
     setErrorAlta(null);
     const res = await addCodigoDescuento({
       codigo: form.codigo.trim().toUpperCase(),
-      descripcion: form.descripcion.trim() || 'Creado desde el Centro de Control',
+      descripcion: form.descripcion.trim() || 'Creado desde Rendimiento',
       tipo: form.tipo,
       valor: parseFloat(form.valor),
       usosMax: form.usosMax ? parseInt(form.usosMax, 10) : null,

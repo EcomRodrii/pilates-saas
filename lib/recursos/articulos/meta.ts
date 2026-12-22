@@ -79,7 +79,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/soluciones/cambiar-de-software",
       "/precios"
     ],
-    "palabras": 3182,
+    "palabras": 3185,
     "actualizado": "2026-12-21"
   },
   {
@@ -394,7 +394,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/checklist-elegir-software-estudio",
       "/precios"
     ],
-    "palabras": 2097,
+    "palabras": 2100,
     "actualizado": "2026-12-21"
   },
   {

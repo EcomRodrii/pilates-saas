@@ -3237,8 +3237,8 @@ export default function Calendario() {
             </span>
           </p>
           {puedeVer(rolActual, '/centro-de-control') && (
-            <Link href="/centro-de-control" className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-medio hover:underline">
-              Qué hacer, en el Centro de Control<ArrowRight size={13} aria-hidden />
+            <Link href="/rendimiento?tab=oportunidades" className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-medio hover:underline">
+              Qué hacer, en Rendimiento<ArrowRight size={13} aria-hidden />
             </Link>
           )}
         </div>

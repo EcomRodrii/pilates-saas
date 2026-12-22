@@ -5885,7 +5885,7 @@ async function enTandas<T extends readonly unknown[] | []>(
 // construirSnapshot, motor de campañas). Con el cliente anónimo, la RLS
 // (current_studio_id() = null) devolvía CERO filas de socios/recibos/sesiones
 // → el snapshot llegaba vacío y todos los especialistas veían "todo en orden"
-// (bug del Centro de Control). El wrapper de servidor
+// (bug de Rendimiento). El wrapper de servidor
 // (fetchCriticalStudioDataServidor, lib/db/supabase-data-admin.ts) resuelve
 // `getSupabaseAdmin() ?? supabase` y pasa el resultado aquí; el wrapper de
 // cliente (fetchCriticalStudioData, justo debajo) pasa siempre `supabase` —

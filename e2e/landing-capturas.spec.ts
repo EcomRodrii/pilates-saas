@@ -219,7 +219,7 @@ test.describe('panel', () => {
 
 test.describe('panel · resto', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-  for (const [nombre, ruta] of [['cobros', 'cobros'], ['centro-de-control', 'centro-de-control']] as const) {
+  for (const [nombre, ruta] of [['cobros', 'cobros'], ['centro-de-control', 'rendimiento']] as const) {
     test(nombre, async ({ page }) => {
       test.setTimeout(240_000);
       await panelDeMuestra(page);

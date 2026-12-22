@@ -24,6 +24,10 @@ import type { Rol } from './types';
 
 // Recepción: todo lo operativo, nada de configuración del negocio,
 // marketing, automatizaciones, informes o gestión del equipo.
+// '/rendimiento': recepción no; la gerencia sí, con el Resumen y las campañas. Lo que
+// dentro es solo de la propietaria se sigue preguntando con las dos claves de
+// permiso de siempre, '/centro-de-control' (recomendaciones y Autopilot) y
+// '/automatizaciones': ya no son pantallas (redirigen), pero la regla es la misma.
 // '/centro-de-control' (Decision OS, MVP): solo PROPIETARIO — la apertura
 // parcial a RECEPCION se decidirá post-MVP (DECISION-OS-ANALISIS.md §8).
 // '/asistente' («Pregúntale a Tentare»): propietaria y gerencia (fundador,
@@ -32,7 +36,7 @@ import type { Rol } from './types';
 // '/festivos' (módulo del panel nuevo, 14-oct-2026): lo que se decide ahí es
 // abrir o cerrar un día, y cerrar es de la propietaria y la gerencia
 // (`puedeGestionarSede`, el mismo permiso que sus rutas y la RLS de la tabla).
-const BLOQUEADO_RECEPCION = ['/equipo', '/marketing', '/contenido', '/automatizaciones', '/informes', '/configuracion', '/centro-de-control', '/notificaciones', '/asistente', '/festivos', '/apps', '/ondemand'];
+const BLOQUEADO_RECEPCION = ['/equipo', '/marketing', '/contenido', '/automatizaciones', '/informes', '/configuracion', '/centro-de-control', '/rendimiento', '/notificaciones', '/asistente', '/festivos', '/apps', '/ondemand'];
 
 // Manager: lleva una sede. Todo lo operativo de recepción MÁS el equipo, y
 // MENOS el dinero — incluida la pantalla de cobros, que recepción sí ve porque
@@ -404,6 +408,20 @@ export function puedeGestionarFichaDe(rolActor: Rol, rolFicha: Rol): boolean {
 // aquí sola; el trigger la lleva copiada y tiene su propio test.
 export function puedeActivarAccesoDelRol(rolActor: Rol, rolFicha: Rol): boolean {
   return !puedeMoverDinero(rolFicha) || puedeMoverDinero(rolActor);
+}
+
+// ¿Puede guardar este cambio en una ficha que ya tiene cuenta? Activan acceso tanto cambiar el rol como
+// reactivar una baja: la cuenta se conservó y vuelve a entrar. Espejo del mismo trigger.
+export function puedeGuardarAccesoDeFicha(
+  rolActor: Rol,
+  ficha: { rol: Rol; activo: boolean | null; tieneCuenta: boolean },
+  cambio: { rol?: unknown; activo?: unknown },
+): boolean {
+  if (!ficha.tieneCuenta) return true;
+  const rol = (cambio.rol ?? ficha.rol) as Rol;
+  const reactiva = ficha.activo === false && cambio.activo !== undefined && cambio.activo !== false;
+  if (rol === ficha.rol && !reactiva) return true;
+  return puedeActivarAccesoDelRol(rolActor, rol);
 }
 
 // VER la retribución (tarifa, base, horas de contrato, liquidación) de una ficha

@@ -62,7 +62,7 @@ export const FRASE_PLAN_GRATIS = 'Tú eres la prioridad. Si tu estudio crece, cr
 export const ESTADO_GRATIS = 'gratis';
 /**
  * Gratis con el margen agotado: SIN acceso (no está en `suscripcionActiva`), así
- * que todo el servidor —la IA, el Centro de Control, la API pública, las
+ * que todo el servidor —la IA, Rendimiento, la API pública, las
  * sustituciones solas— lo ve cerrado, no solo la pantalla. Lo escribe el gate;
  * se sale pagando (el webhook escribe el estado de Stripe).
  */

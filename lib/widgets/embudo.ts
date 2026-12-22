@@ -9,8 +9,8 @@
 //
 // Mismas definiciones que el embudo general (tab-crecimiento-web.tsx), para
 // que las dos pantallas no se contradigan: visitas = `widget_loaded`,
-// reservas completadas = `booking_completed` (la compra de un plan se confirma
-// por webhook y NO entra aquí).
+// reservas completadas = `booking_completed` (la reserva de una clase y también la
+// compra de un plan, bono o tarjeta regalo que termina en la propia página).
 
 import { WIDGETS } from './catalogo.ts';
 

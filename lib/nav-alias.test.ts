@@ -62,3 +62,12 @@ test('los alias van en minúsculas y sin tildes, como espera `normalizar`', () =
     }
   }
 });
+
+test('Rendimiento se encuentra por los nombres de lo que ha reunido', () => {
+  const rendimiento = MODULOS.find(m => m.href === '/rendimiento');
+  assert.ok(rendimiento);
+  for (const termino of ['centro de control', 'automatizaciones', 'autopilot', 'campañas']) {
+    assert.ok(puntuar(rendimiento, termino) > 0, `«${termino}» no encuentra Rendimiento`);
+  }
+  assert.equal(MODULOS.some(m => ['/centro-de-control', '/automatizaciones'].includes(m.href)), false);
+});

@@ -50,12 +50,8 @@ export function BandejaHoy() {
 
   if (items.length === 0) return null;
 
-  // Reorganización Centro de Control §2 (PR2): ya no es su propia Card
-  // detrás del desplegable — vive fusionada dentro de VeredictoDelDia, como
-  // el sub-bloque operativo del día. El borde superior es el único
-  // separador entre el mensaje del Umbral y esto.
   return (
-    <div className="flex w-full flex-col gap-3 border-t border-border pt-4 text-left">
+    <section aria-label="En el estudio hoy" className="flex w-full flex-col gap-3 rounded-t-card border border-border bg-card p-4 text-left shadow-t-card sm:p-5">
       <div>
         <h3 className="font-heading text-[13px] font-semibold text-foreground">En el estudio hoy</h3>
         <p className="text-[12px] text-muted-foreground">
@@ -91,6 +87,6 @@ export function BandejaHoy() {
           );
         })}
       </ul>
-    </div>
+    </section>
   );
 }

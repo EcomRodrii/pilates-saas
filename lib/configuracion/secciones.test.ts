@@ -260,7 +260,7 @@ test('lo que se abre en un cajón cabe en su línea (≤ 120), y las filas a otr
   }
   for (const f of FILAS_A_OTRA_PANTALLA) {
     assert.ok(esSeccionId(f.seccion), f.id);
-    assert.ok(existsSync(join(import.meta.dirname, '../../app/(dashboard)', f.href, 'page.tsx')), `${f.id}: ${f.href} no es una pantalla`);
+    assert.ok(existsSync(join(import.meta.dirname, '../../app/(dashboard)', f.href.split('?')[0], 'page.tsx')), `${f.id}: ${f.href} no es una pantalla`);
     assert.ok(f.resumen.length <= 60 && !f.resumen.endsWith('.'), f.id);
     assert.doesNotMatch(`${f.titulo} ${f.resumen}`, /\b(client|soci)as?\b/i, f.id);
   }

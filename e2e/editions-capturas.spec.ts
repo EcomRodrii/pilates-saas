@@ -139,12 +139,12 @@ test.describe('panel', () => {
   { nombre: 'panel-calendario', ruta: 'calendario' },
   { nombre: 'panel-crear-clase', ruta: 'calendario', accion: async (p) => { await p.getByRole('button', { name: /Crear clase/ }).first().click(); await p.waitForTimeout(500); await p.getByText(/^Clase semanal/).first().click().catch(() => {}); } },
   { nombre: 'panel-clientas', ruta: 'clientas' },
-  { nombre: 'panel-centro', ruta: 'centro-de-control' },
+  { nombre: 'panel-centro', ruta: 'rendimiento?tab=oportunidades' },
   { nombre: 'panel-apariencia', ruta: 'configuracion/apariencia' },
   { nombre: 'panel-proteccion', ruta: 'configuracion/proteccion-datos' },
   { nombre: 'panel-altas', ruta: 'configuracion?tab=altas' },
   { nombre: 'panel-crecimiento', ruta: 'configuracion?tab=crecimiento-web&vista=resultados' },
-  { nombre: 'panel-autopilot', ruta: 'configuracion?tab=crecimiento-web&vista=autopilot' },
+  { nombre: 'panel-autopilot', ruta: 'rendimiento?tab=autopilot' },
 ];
 // El panel sembrado (e2e/panel-sembrado.ts) llama «Cloe» a la propietaria y «Pilates Centro» al estudio: en la edición
 // todo va con el mismo estudio de ejemplo que la app.

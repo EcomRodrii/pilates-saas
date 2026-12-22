@@ -24,7 +24,7 @@ const json = (r: Route, body: unknown, status = 200) =>
 
 function bandeja(nDecidir: number, extra: { enMarcha?: boolean; automatizaciones?: number } = {}) {
   const decidir = nDecidir > 0
-    ? [{ id: extra.automatizaciones ? 'automatizacionesEsperando' : 'reservasPorAprobar', n: nDecidir, texto: `${nDecidir} cosas por decidir`, href: '/automatizaciones' }]
+    ? [{ id: extra.automatizaciones ? 'automatizacionesEsperando' : 'reservasPorAprobar', n: nDecidir, texto: `${nDecidir} cosas por decidir`, href: '/rendimiento?tab=autopilot' }]
     : [];
   return {
     aplica: true, nDecidir,

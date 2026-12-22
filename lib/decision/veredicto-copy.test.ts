@@ -54,6 +54,6 @@ test('lineaDelPiloto: una FALLIDA se dice aparte, nunca sumada a las resueltas',
 
 test('lineaEnSeguimiento: cuánto y dónde, sin calificarlo', () => {
   assert.equal(lineaEnSeguimiento(0), null);
-  assert.equal(lineaEnSeguimiento(1), 'Tienes 1 sugerencia en seguimiento; la ves en el detalle.');
-  assert.equal(lineaEnSeguimiento(9), 'Tienes 9 sugerencias en seguimiento; las ves en el detalle.');
+  assert.equal(lineaEnSeguimiento(1), 'Tienes 1 sugerencia en seguimiento; la ves en Oportunidades.');
+  assert.equal(lineaEnSeguimiento(9), 'Tienes 9 sugerencias en seguimiento; las ves en Oportunidades.');
 });

@@ -182,7 +182,7 @@ for (const tema of ['claro', 'oscuro'] as const) {
 // `.panel-app`, y WebKit lo mira solo hasta el contenedor con scroll más
 // cercano. El chat entero vive dentro de uno (y el <textarea> es otro), así que
 // ahí el doble toque volvía a ampliar. Lo que se vigila:
-//   · el Centro de Control con la barra, con textos largos, y /asistente tras
+//   · Rendimiento con la barra, con textos largos, y /asistente tras
 //     pulsarla: nada más ancho que la pantalla;
 //   · todo contenedor con scroll del chat, y el campo, con `manipulation`;
 //   · la meta viewport con `maximum-scale=1` en iOS…
@@ -227,17 +227,17 @@ async function sinDesbordePagina(page: Page, momento: string) {
 
 const metaViewport = (page: Page) => page.locator('meta[name="viewport"]').first().getAttribute('content');
 
-test('iPhone: el Centro de Control con textos largos y la barra, sin zoom posible al pulsarla ni con doble toque en el chat', async ({ page, browserName }) => {
+test('iPhone: Rendimiento con textos largos y la barra, sin zoom posible al pulsarla ni con doble toque en el chat', async ({ page, browserName }) => {
   test.skip(browserName !== 'webkit', 'Es la prueba del iPhone: corre en el proyecto webkit-publico');
   await conAsistente(page);
   await page.route((u) => u.pathname === '/api/decisiones', (r) => json(r, alargar(DECISIONES)));
 
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   await expect(barra(page)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(LARGO.trim().split(' ')[0]).first(), 'los textos largos están pintados de verdad').toBeVisible({ timeout: 30_000 });
-  await sinDesbordePagina(page, 'Centro de Control');
+  await sinDesbordePagina(page, 'Rendimiento');
   expect(await metaViewport(page), 'en iOS la meta viewport lleva maximum-scale=1').toMatch(/maximum-scale=1\b/);
-  await captura(page, 'centro-de-control-largo');
+  await captura(page, 'rendimiento-largo');
 
   await barra(page).click();
   await expect(page).toHaveURL(/\/asistente$/, { timeout: 30_000 });
@@ -271,7 +271,7 @@ test('Android: la meta viewport SIN maximum-scale (ahí sí quitaría el pellizc
   });
   const page = await ctx.newPage();
   await conAsistente(page);
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   await expect(barra(page)).toBeVisible({ timeout: 60_000 });
   await barra(page).click();
   await expect(chat(page).getByText(/¿En qué te ayudo hoy/)).toBeVisible({ timeout: 60_000 });

@@ -544,7 +544,7 @@ test('«Ya la he contactado» marca en el servidor sin ejecutar nada: sesión, r
   const src = sinComentarios(leer('app/api/decisiones/[id]/gestionada/route.ts'));
   assert.match(src, /verificarSesionStaff\(req\)/);
   assert.match(src, /sesion\.rol !== 'PROPIETARIO'/);
-  // El plan, con la misma puerta que el resto de rutas del Centro de Control (plan-decisiones.test.ts).
+  // El plan, con la misma puerta que el resto de rutas de Rendimiento (plan-decisiones.test.ts).
   assert.match(src, /const sinPlan = await bloqueoPorPlan\(sesion\.studioId\);\s*if \(sinPlan\) return sinPlan;/);
   assert.match(src, /recomendacion\.studioId !== sesion\.studioId/);
   assert.match(src, /const efecto = efectoAlAprobar\(recomendacion, canales\(recomendacion\)\);\s*if \(!admiteYaContactada\(efecto\)\)/);
@@ -594,7 +594,7 @@ test('la pantalla pregunta cómo terminó un cobro con una ruta acotada a su est
 
 test('una oferta a quien no ha aceptado recibirlas: el WhatsApp manual se abre sin la oferta escrita', async () => {
   const { readFileSync } = await import('node:fs');
-  const pagina = readFileSync(new URL('../../app/(dashboard)/centro-de-control/page.tsx', import.meta.url), 'utf8');
+  const pagina = readFileSync(new URL('../../components/rendimiento/usar-situaciones.ts', import.meta.url), 'utf8');
   // `texto`: el mensaje para ella, con la deuda comprobada si es un recordatorio de deuda.
   assert.match(pagina, /enlaceWhatsApp\(socia\?\.telefono, r\.sinPermisoOfertas \? '' : texto\)/);
 });

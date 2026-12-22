@@ -35,7 +35,7 @@ import { elegirModoListaEspera, valoresDeListaEspera, type ModoListaEspera } fro
 //
 // ⚠️ «Pedir confirmación a quien suele no venir» NO viaja con el resto, y no es
 // un descuido: su columna solo la escribe `/api/decisiones/confirmacion-riesgo`,
-// que además de comprobar el rol exige plan con Centro de Control. Meterla en
+// que además de comprobar el rol exige plan con Rendimiento. Meterla en
 // `updateStudio` —un UPDATE del cliente contra la RLS— la habría regalado a
 // cualquier plan sin que se notara.
 //
@@ -56,7 +56,7 @@ export interface PropsCajonRegla extends PropsFormularioCajon {
 export interface ConfirmacionRiesgo {
   /** Lo guardado; `null` = cargando. */
   guardada: boolean | null;
-  /** Sin poder leerla (normalmente, un plan sin Centro de Control): no se deja tocar. */
+  /** Sin poder leerla (normalmente, un plan sin Rendimiento): no se deja tocar. */
   sinPlan: boolean;
   fijar: (valor: boolean) => void;
 }
@@ -708,7 +708,7 @@ export function FormAsistencia({ excepciones, confirmacion, showToast, onGuardad
             Si no confirma, se cancela. <strong className="font-semibold">No se le pide a todo el mundo</strong>, solo a quien falta.
           </span>
           {confirmacion.sinPlan && (
-            <span className="block text-sm text-muted-foreground">Esta regla va con el Centro de Control, y tu plan no lo incluye.</span>
+            <span className="block text-sm text-muted-foreground">Esta regla va con el complemento «Oportunidades y Autopilot», y tu plan no lo incluye.</span>
           )}
         </InterruptorCampo>
         <Consecuencia texto={consecuenciaRegla('asistencia', { ...reglasGuardadas(studio), requiereCheckinQr: form.requiereCheckinQr, controlAccesoQr: form.controlAccesoQr })} />

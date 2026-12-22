@@ -149,7 +149,7 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
         </span>
       </div>
       {datos?.excluirDePerfilado && (
-        <p className="text-[11px] text-muted-foreground mt-1">Lo decidió ella desde su app: el Centro de Control no la señala.</p>
+        <p className="text-[11px] text-muted-foreground mt-1">Lo decidió ella desde su app: Tentare no la señala.</p>
       )}
 
       {cerradas.length > 0 && (

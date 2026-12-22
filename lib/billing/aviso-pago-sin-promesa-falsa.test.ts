@@ -1,5 +1,5 @@
 // Quien está en Founding Studio gratis lo tiene todo; al pagar Founding, el
-// Centro de Control, las sustituciones automáticas y la IA van aparte. Ningún
+// Rendimiento, las sustituciones automáticas y la IA van aparte. Ningún
 // aviso que le ofrezca pagar puede decirle que se queda igual.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

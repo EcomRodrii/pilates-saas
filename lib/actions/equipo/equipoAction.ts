@@ -2,7 +2,7 @@
 
 import { requireAuthInServerAction } from '@/lib/auth-server-action';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { puedeActivarAccesoDelRol, puedeGestionarClientas, puedeGestionarEquipo, rolesQuePuedeAsignar } from '@/lib/permisos-reglas';
+import { puedeActivarAccesoDelRol, puedeGestionarClientas, puedeGuardarAccesoDeFicha, puedeGestionarEquipo, rolesQuePuedeAsignar } from '@/lib/permisos-reglas';
 import { leerSnapshotParaBaja, registrarBajaCartera } from '@/lib/instructor-dependency';
 import { obtenerOFirmarEnlace, marcarEnlaceEnviadoPorEmail } from '@/lib/sustituciones/enlaces';
 import { enviarEmailSolicitudDisponibilidad } from '@/lib/emails/solicitud-disponibilidad-server';
@@ -245,14 +245,16 @@ async function editarInstructora(
     throw new ErrorAccion('No puedes dar ese nivel de acceso. Pídeselo al propietario.', 403);
   }
 
-  // Cambiar el rol de una ficha SIN cuenta es preparar un alta (un manager
-  // puede). Cambiarlo en una ficha CON cuenta es activar ese acceso ahora mismo:
-  // si el rol nuevo mueve dinero, lo decide quien puede moverlo, igual que en el
-  // enlace firmado. La misma regla la aplica en base de datos el trigger
+  // Cambiar el rol de una ficha SIN cuenta es preparar un alta (un manager puede). En una ficha CON
+  // cuenta, cambiar el rol o reactivarla activa ese acceso ahora mismo: si mueve dinero, lo decide quien
+  // puede moverlo, igual que en el enlace firmado. La misma regla la aplica en base de datos el trigger
   // `instructores_rol_dinero_exige_permiso`.
-  if ('rol' in update && ficha.auth_user_id && update.rol !== ficha.rol
-      && !puedeActivarAccesoDelRol(sesion.rol, update.rol as Rol)) {
-    throw new ErrorAccion('Esa persona ya tiene acceso al panel: darle un rol que cobra lo decide el propietario.', 403);
+  if (!puedeGuardarAccesoDeFicha(
+    sesion.rol,
+    { rol: ficha.rol as Rol, activo: ficha.activo as boolean | null, tieneCuenta: Boolean(ficha.auth_user_id) },
+    update,
+  )) {
+    throw new ErrorAccion('Esa persona tiene cuenta: darle acceso a cobrar lo decide el propietario.', 403);
   }
 
   if ('nombre' in update && !String(update.nombre).trim()) {

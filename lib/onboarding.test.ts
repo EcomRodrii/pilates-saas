@@ -171,11 +171,11 @@ test('el checklist no pide activar el recordatorio de clase: ya lo manda Tentare
   assert.ok(!pasos.some(p => p.id === 'recordatorios'));
 });
 
-test('v2: Centro de Control no es una categoría de pasos, son enlaces sin estado done/pendiente', () => {
+test('v2: Rendimiento no es una categoría de pasos, son enlaces sin estado done/pendiente', () => {
   const r = calcularOnboarding(VACIO_V2);
   assert.ok(!r.categorias.some(c => c.id === 'centro-control'));
   assert.ok(r.enlaces.some(e => e.href === '/informes'));
-  assert.ok(r.enlaces.some(e => e.href === '/centro-de-control'));
+  assert.ok(r.enlaces.some(e => e.href === '/rendimiento?tab=oportunidades'));
 });
 
 test('v2: sin nada configurado, hay recomendaciones inteligentes priorizadas por Stripe primero', () => {

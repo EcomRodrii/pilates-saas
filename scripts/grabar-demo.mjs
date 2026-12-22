@@ -185,7 +185,7 @@ async function obtenerSesion(navegador) {
   await pLogin.locator('input[type="email"]').fill(DEMO_EMAIL);
   await pLogin.locator('input[type="password"]').fill(DEMO_PASSWORD);
   await pLogin.locator('form button[type="submit"]').click();
-  await pLogin.waitForURL(/dashboard|centro-de-control/, { timeout: 60_000 });
+  await pLogin.waitForURL(/dashboard|rendimiento/, { timeout: 60_000 });
   await pLogin.waitForTimeout(3000);
   const sesion = await ctxLogin.storageState();
   await ctxLogin.close();

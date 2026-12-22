@@ -564,7 +564,7 @@ export default function EquipoPage() {
   // resto de pantallas del equipo, en el ⋯ (en el móvil, todas: no caben cinco
   // botones en una fila). Los mismos permisos que la cabecera de siempre.
   const pantallasEquipo: (AccionMenu & { href: string })[] = puedeGestionarEquipo(miRol) ? [
-    { href: '/equipo/rendimiento', texto: 'Rendimiento', icono: TrendingUp, nota: 'Retención y conversión de cada una, últimos 90 días', onClick: () => router.push('/equipo/rendimiento') },
+    { href: '/equipo/rendimiento', texto: 'Rendimiento del equipo', icono: TrendingUp, nota: 'Retención y conversión de cada una, últimos 90 días', onClick: () => router.push('/equipo/rendimiento') },
     { href: '/equipo/tiempo-trabajado', texto: 'Tiempo trabajado', icono: Clock, nota: 'Las jornadas que fichan y las clases que dan', onClick: () => router.push('/equipo/tiempo-trabajado') },
     { href: '/equipo/liquidaciones', texto: 'Liquidaciones', icono: Euro, nota: 'Lo que le corresponde a cada una este mes', onClick: () => router.push('/equipo/liquidaciones') },
     // Tentare Network está congelado (lib/frozen-features.ts): vuelve solo al descongelarlo.
@@ -613,7 +613,7 @@ export default function EquipoPage() {
                   </Link>
                 )}
                 <Link href="/equipo/rendimiento" className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-bold text-foreground hover:bg-muted transition-colors">
-                  <TrendingUp size={16} /> Rendimiento
+                  <TrendingUp size={16} /> Rendimiento del equipo
                 </Link>
                 <Link href="/equipo/tiempo-trabajado" className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-bold text-foreground hover:bg-muted transition-colors">
                   <Clock size={16} /> Tiempo trabajado

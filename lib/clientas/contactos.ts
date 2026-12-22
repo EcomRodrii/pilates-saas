@@ -5,7 +5,7 @@
 // los tratan igual sin tabla nueva.
 //
 // Para qué: que el equipo sepa quién habló con ella, cuándo y qué dijo, y que
-// el Centro de Control deje de proponer «escríbele» a quien acaban de llamar
+// Rendimiento deje de proponer «escríbele» a quien acaban de llamar
 // (lib/decision/senales.ts, diasDesdeUltimoContacto) — o de insistir con quien
 // dijo que no quiere seguir.
 //
@@ -102,7 +102,7 @@ export interface ContactoApuntado {
 
 /**
  * ¿Ya se ha hablado con ella después de que saltara el aviso? Entonces el aviso
- * está atendido: el Centro de Control lo retira solo en su siguiente pasada
+ * está atendido: Rendimiento lo retira solo en su siguiente pasada
  * (calcularExpiraciones), y hasta entonces la pantalla no lo pinta como algo
  * pendiente. `desde`: cuándo saltó el aviso (ISO); sin fecha, cualquier contacto
  * de los últimos 14 días vale.

@@ -164,7 +164,7 @@ const NavItem = memo(function NavItem({ href, label, Icon, onClick, collapsed, n
               collapsed ? 'justify-center w-10 h-10 mx-auto tactil:size-11' : 'gap-2.5 px-3 py-2 tactil:min-h-11',
               active ? 'bg-brand text-brand-foreground font-semibold' : 'text-white/45 hover:text-white/80 hover:bg-card/5'),
         // ⚠️ Tumbado, el item NO se encoge ni parte la etiqueta. Sin esto,
-        // «Centro de Control» se rompía en tres líneas y «Configuración» salía
+        // «Rendimiento» se rompía en tres líneas y «Configuración» salía
         // cortada a media palabra: en una fila, flex reparte el hueco que falta
         // encogiendo a todos. Lo correcto es que la fila SE DESPLACE.
         horizontal && 'shrink-0 whitespace-nowrap',

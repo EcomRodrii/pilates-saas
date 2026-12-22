@@ -588,6 +588,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Los PR no tienen preview de Vercel: la revisión visual de Rendimiento se hace con estas imágenes (datos inventados).
+      - name: Subir las capturas de Rendimiento
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-rendimiento-${{ matrix.shard }}
+          path: test-results/capturas-rendimiento/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Subir reporte parcial si falla
         if: failure()
         uses: actions/upload-artifact@v4

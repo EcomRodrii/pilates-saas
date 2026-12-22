@@ -61,7 +61,7 @@ export function PastillaAviso({ aviso, atendido, ella = 'ella', className }: {
   if (atendido) {
     return (
       <span
-        title={`${aviso.motivo} Ya se ha hablado con ${ella}; el Centro de Control lo retira solo en su próxima revisión.`}
+        title={`${aviso.motivo} Ya se ha hablado con ${ella}; Tentare lo retira solo en su próxima revisión.`}
         data-aviso-atendido
         className={cn('inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[12px] font-medium text-muted-foreground', className)}
       >

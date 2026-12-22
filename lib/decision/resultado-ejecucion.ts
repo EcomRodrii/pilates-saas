@@ -3,7 +3,7 @@
 // (lib/inngest/decision.ts) en el mismo UPDATE que la cierra como EJECUTADA o
 // FALLIDA.
 //
-// Existe porque nadie más lo sabía. Tras «Cobrar ahora», el Centro de Control
+// Existe porque nadie más lo sabía. Tras «Cobrar ahora», Rendimiento
 // decía «Cobro en marcha: lo verás en Cobros» toda la sesión y, al recargar,
 // «Ya no está pendiente.» tanto si se había cobrado como si se había rechazado
 // la tarjeta; y en Cobros un rechazo no deja rastro (el recibo se queda como
@@ -12,7 +12,7 @@
 // tarjeta, Actividad y el director leen lo mismo: lo que hizo el ejecutor.
 //
 // Puro (sin red ni imports de servidor): lo usan el ejecutor, el director y la
-// botonera del Centro de Control, y corre con `node --test`.
+// botonera de Rendimiento, y corre con `node --test`.
 
 /** Lo que dice `cobrarReciboOffSession` de UN recibo, o por qué no se llegó a intentar. */
 export interface IntentoCobro {

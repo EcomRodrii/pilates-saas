@@ -9,7 +9,7 @@ import { bloqueoPorPlan } from '@/lib/decision/plan-servidor';
 // (components/decision/use-decisiones.ts), para decir si se cobró o por qué no
 // en vez de un «Cobro en marcha» para toda la sesión. Una sola consulta, acotada
 // al estudio de la sesión: la de otro estudio responde 404, igual que una que no
-// existe. Mismo rol y misma puerta del plan que el resto del Centro de Control.
+// existe. Mismo rol y misma puerta del plan que el resto de Rendimiento.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
