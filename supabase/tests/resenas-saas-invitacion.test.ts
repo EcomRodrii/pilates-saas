@@ -1,4 +1,4 @@
-// Invitación a reseñar Tentare (migración 20261222250000), contra Postgres de verdad y con la ruta de verdad:
+// Invitación a reseñar Tentare (migración 20261222260000), contra Postgres de verdad y con la ruta de verdad:
 //  · se invita por USO: con una opinión de 1★ y con una de 5★, lo mismo; una por titular aunque tenga dos estudios;
 //  · fuera quien no llega a los mínimos, las demos, el equipo de Tentare y los estudios cerrados;
 //  · el navegador no lee ni escribe las tablas, y cada titular solo responde por sí;
