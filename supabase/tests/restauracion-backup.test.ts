@@ -22,9 +22,8 @@
 //
 // Límites: son datos ficticios en el Postgres del CI, no una copia real de R2. El punto 8 (sede activa) vive en la
 // ruta y se prueba en `lib/backups/restauracion.test.ts`, no aquí. De «conversaciones» solo se comprueba que sus filas
-// siguen (no se lee su contenido). El RPC NO comprueba que la copia sea del estudio: lo garantiza la ruta
-// (`backups.studio_id = sesion.studioId`); una copia ajena filtrada por `studio_id` no escribe nada de otro estudio, pero
-// vaciaría las tablas en modo `reemplazar` del estudio destino (ver la nota de la matriz).
+// siguen (no se lee su contenido). Desde la v4 el RPC exige `_meta.studio_id` y rechaza antes de escribir una copia
+// ajena o inconsistente: eso se prueba en `restauracion-rechaza-copias.test.ts`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -46,6 +45,8 @@ async function leer(tabla: string, studioId: string): Promise<Fila[]> {
   return (data ?? []) as Fila[];
 }
 
+/** v4: el servidor añade `_meta.studio_id` (de la fila de backups) antes de llamar al RPC; aquí se imita. */
+const conMeta = (studioId: string, copia: Record<string, Fila[]>) => ({ ...copia, _meta: { studio_id: studioId, origen: 'backups.studio_id' } });
 const sufijo = () => `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const idNuevo = (prefijo: string) => `${prefijo}-${sufijo()}`;
 
@@ -56,12 +57,12 @@ async function sembrar(tabla: string, fila: Fila) {
 
 /** Como `restaurar`, pero devuelve el error en lugar de exigir que no lo haya. */
 async function intentarRestaurar(studioId: string, copia: Record<string, Fila[]>) {
-  const { data, error } = await admin.rpc('restaurar_backup', { p_studio_id: studioId, p_snapshot: copia });
+  const { data, error } = await admin.rpc('restaurar_backup', { p_studio_id: studioId, p_snapshot: conMeta(studioId, copia) });
   return { data, error };
 }
 
 async function restaurar(studioId: string, copia: Record<string, Fila[]>) {
-  const { data, error } = await admin.rpc('restaurar_backup', { p_studio_id: studioId, p_snapshot: copia });
+  const { data, error } = await admin.rpc('restaurar_backup', { p_studio_id: studioId, p_snapshot: conMeta(studioId, copia) });
   assert.ok(!error, `restaurar_backup falló: ${error?.message}`);
   return data as { modos: Record<string, string>; reanonimizadas: number; equipo_reanonimizado?: number };
 }
@@ -338,7 +339,7 @@ test('punto 6: una copia que no trae una tabla no la vacía (modo ausente); si l
   } finally { await limpiarFixtures(admin, [s]); }
 });
 
-test('aislamiento: restaurar un estudio no toca a otro, ni con una copia que trae filas o ids del otro', async () => {
+test('aislamiento: una fila de la copia con el id de otro estudio no lo pisa ni se cuela', async () => {
   const a = await crearStudioConPropietaria(admin);
   const b = await crearStudioConPropietaria(admin);
   try {
@@ -352,25 +353,17 @@ test('aislamiento: restaurar un estudio no toca a otro, ni con una copia que tra
     assert.equal(antesB.socios.length, 1);
     assert.equal(antesB.notas.length, 1);
 
-    // Copia «sucia»: lleva las filas de A, las de B alteradas y una fila con el id de la socia de B pero
-    // etiquetada con el estudio A (intento de pisarla o de colarla en A).
+    // La copia está etiquetada como de A (pasa la validación de la v4) pero una fila de socios usa el id de
+    // la socia de B: no puede pisarla ni quedarse en A (`ON CONFLICT … WHERE destino.studio_id = A`).
     const copia = {
-      socios: [
-        ...(await leer('socios', a.studioId)),
-        ...antesB.socios.map(f => ({ ...f, nombre: 'B ALTERADA' })),
-        { ...antesB.socios[0], studio_id: a.studioId, nombre: 'ROBADA' },
-      ],
-      notas_internas: [
-        ...(await leer('notas_internas', a.studioId)),
-        ...antesB.notas.map(f => ({ ...f, texto: 'B ALTERADA' })),
-      ],
+      socios: [...(await leer('socios', a.studioId)), { ...antesB.socios[0], studio_id: a.studioId, nombre: 'ROBADA' }],
+      notas_internas: await leer('notas_internas', a.studioId),
     };
     await restaurar(a.studioId, copia);
 
     assert.deepEqual(await leer('socios', b.studioId), antesB.socios, 'las socias de B quedan idénticas');
     assert.deepEqual(await leer('notas_internas', b.studioId), antesB.notas, 'las notas de B quedan idénticas');
     assert.deepEqual((await leer('socios', a.studioId)).map(f => f.id), [sa], 'A no recibe ninguna socia de B');
-    assert.deepEqual((await leer('notas_internas', a.studioId)).map(f => f.id), [na], 'A no recibe ninguna nota de B');
   } finally { await limpiarFixtures(admin, [a, b]); }
 });
 
