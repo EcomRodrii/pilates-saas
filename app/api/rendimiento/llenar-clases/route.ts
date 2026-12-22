@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // Rendimiento · Oportunidades: todas las clases por llenar (el Resumen enseña las tres
 // primeras). Solo lee; a quién invitar se decide clase a clase, en `[sesionId]`.
 //
-// Solo PROPIETARIO y con el plan que lo incluye, como el Centro de Control.
+// Solo PROPIETARIO y con el plan que lo incluye, como Rendimiento.
 export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });

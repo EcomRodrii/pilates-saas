@@ -13,12 +13,12 @@ import { efectoDe } from '@/lib/decision/efecto-aprobar';
 import { HECHO_BREVE_MS, estadoDelVeredicto } from '@/lib/tenti/momentos';
 import { useDuranteUnMomento } from '@/lib/tenti/durante-un-momento';
 import {
-  lineaDelPiloto, lineaEnSeguimiento, SIGUE_EN_EL_DETALLE, TEXTO_SIN_ANALIZAR, TITULO_POSPUESTA,
+  lineaDelPiloto, lineaEnSeguimiento, SIGUE_EN_OPORTUNIDADES, TEXTO_SIN_ANALIZAR, TITULO_POSPUESTA,
   TITULO_RESPONDIDO, TITULO_SILENCIO, TITULO_YA_NO_PENDIENTE,
 } from '@/lib/decision/veredicto-copy';
 
 // El Umbral (lib/decision/umbral.ts), en pantalla: el elemento principal de
-// Centro de Control ya no es una lista — es una sola frase, o silencio. La
+// Rendimiento ya no es una lista — es una sola frase, o silencio. La
 // evidencia y el resto de detalle quedan ocultos hasta que se piden (ver
 // nota de diseño "un mensaje, uno").
 //
@@ -236,10 +236,10 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
               className="zona-tactil text-[12.5px] font-semibold underline underline-offset-2"
               style={{ color: 'var(--brand-secondary)' }}
             >
-              {SIGUE_EN_EL_DETALLE}
+              {SIGUE_EN_OPORTUNIDADES}
             </button>
           ) : (
-            <p className="text-[12.5px] text-muted-foreground">{SIGUE_EN_EL_DETALLE}</p>
+            <p className="text-[12.5px] text-muted-foreground">{SIGUE_EN_OPORTUNIDADES}</p>
           )}
         </CardContent>
       </Card>

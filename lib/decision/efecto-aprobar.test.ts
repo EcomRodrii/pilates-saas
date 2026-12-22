@@ -541,7 +541,7 @@ test('«Ya la he contactado» marca en el servidor sin ejecutar nada: sesión, r
   const src = sinComentarios(leer('app/api/decisiones/[id]/gestionada/route.ts'));
   assert.match(src, /verificarSesionStaff\(req\)/);
   assert.match(src, /sesion\.rol !== 'PROPIETARIO'/);
-  // El plan, con la misma puerta que el resto de rutas del Centro de Control (plan-decisiones.test.ts).
+  // El plan, con la misma puerta que el resto de rutas de Rendimiento (plan-decisiones.test.ts).
   assert.match(src, /const sinPlan = await bloqueoPorPlan\(sesion\.studioId\);\s*if \(sinPlan\) return sinPlan;/);
   assert.match(src, /recomendacion\.studioId !== sesion\.studioId/);
   assert.match(src, /const efecto = efectoAlAprobar\(recomendacion, canales\(recomendacion\)\);\s*if \(!admiteYaContactada\(efecto\)\)/);

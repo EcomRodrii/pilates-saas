@@ -19,7 +19,7 @@
 // Decision OS: esas son sugerencias (el ActionCenter las cuenta aparte, justo
 // debajo), no algo que bloquee la operación del día.
 //
-// ⚠️ Nunca «todo bien» en absoluto. El Centro de Control y la home ya se
+// ⚠️ Nunca «todo bien» en absoluto. Rendimiento y la home ya se
 // contradijeron una vez a un clic de distancia («Todo bajo control» frente a
 // «9 cosas necesitan tu atención», #1401). Esta bandeja solo afirma lo que
 // cuenta: que nada espera tu VISTO BUENO. Hay un test que lo fija.

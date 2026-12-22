@@ -6,7 +6,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 
 // Toggle de "pedir confirmación a socias de riesgo de plantón y liberar su
 // plaza si no responden" (migración 0059). Solo el propietario, y solo con plan
-// que incluya el Centro de Control — misma puerta que el resto de /decisiones.
+// que incluya Rendimiento — misma puerta que el resto de /decisiones.
 // Apagado por defecto: es una acción real sobre una reserva de pago, el
 // estudio la enciende conscientemente (mismo criterio que avisar_alumnas en
 // sustituciones).
@@ -16,7 +16,7 @@ async function guard(req: NextRequest) {
   if (sesion.rol !== 'PROPIETARIO') return { error: NextResponse.json({ error: 'No autorizado' }, { status: 403 }) };
   const { data: studio } = await requireSupabaseAdmin().from('studios').select(COLUMNAS_PLAN).eq('id', sesion.studioId).single();
   if (!studio || !tieneFeature(planDeFila(studio), 'decisiones')) {
-    return { error: NextResponse.json({ error: 'Tu plan no incluye el Centro de Control' }, { status: 403 }) };
+    return { error: NextResponse.json({ error: 'Tu plan no incluye esta parte de Rendimiento' }, { status: 403 }) };
   }
   return { studioId: sesion.studioId };
 }

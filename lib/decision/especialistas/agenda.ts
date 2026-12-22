@@ -489,7 +489,7 @@ export const agenda: Especialista = {
     // A4 · pronóstico por sesión futura. Se recorren TODAS las clases de las
     // próximas dos semanas, pero solo salen las 3 peores: sin ese tope, un
     // estudio con 40 clases a la semana podría generar decenas de candidatas
-    // del mismo tipo y ahogar todo lo demás en el Centro de Control.
+    // del mismo tipo y ahogar todo lo demás en Rendimiento.
     const futuras: (Candidata & { _deficit: number })[] = [];
     for (const se of s.sesiones) {
       if (se.cancelada) continue;

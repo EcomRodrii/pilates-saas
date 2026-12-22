@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 import { authHeader } from '@/lib/api-client';
 import { cn, TZ_ESTUDIO } from '@/lib/utils';
 
-export const TARJETA = 'rounded-t-card border border-border bg-card shadow-t-card';
+/** `tarjeta-propia`: ya lleva su relleno, y la hoja del móvil no le suma otro (app/globals.css). */
+export const TARJETA = 'tarjeta-propia rounded-t-card border border-border bg-card shadow-t-card';
 /** Un enlace o botón de texto dentro de una tarjeta («Ver todas»). */
 export const BOTON_TEXTO =
   'zona-tactil rounded-md text-[13px] font-semibold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -24,7 +25,7 @@ export function Tarjeta({ titulo, id, sub, derecha, children, className, sinRell
       {titulo && (
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-4 pt-4 sm:px-5">
           <div className="min-w-0 flex-1 basis-40">
-            <h3 id={id} className="text-[14px] font-semibold leading-5 text-foreground">{titulo}</h3>
+            <h3 id={id} className="scroll-mt-24 text-[14px] font-semibold leading-5 text-foreground">{titulo}</h3>
             {sub && <p className="mt-0.5 text-[12.5px] text-muted-foreground text-pretty">{sub}</p>}
           </div>
           {derecha && <div className="flex shrink-0 items-center gap-3">{derecha}</div>}
@@ -49,19 +50,21 @@ export function TituloBloque({ id, children, sub, derecha }: { id?: string; chil
 }
 
 export type TonoInsignia = 'neutro' | 'exito' | 'aviso' | 'peligro' | 'info';
-const COLOR_INSIGNIA: Record<TonoInsignia, string | null> = {
-  neutro: null, exito: 'var(--success)', aviso: 'var(--warning)', peligro: 'var(--destructive)', info: 'var(--t-blue-500)',
+// Las clases que `panel-sistema.css` convierte en la insignia de cada estado (fondo vivo, tinta propia, punto lleno).
+const COLOR_INSIGNIA: Record<TonoInsignia, { caja: string; punto: string }> = {
+  neutro: { caja: 'bg-muted text-foreground', punto: 'bg-muted-foreground' },
+  exito: { caja: 'bg-success/15 text-success', punto: 'bg-success' },
+  aviso: { caja: 'bg-warning/15 text-warning', punto: 'bg-warning' },
+  peligro: { caja: 'bg-destructive/15 text-destructive', punto: 'bg-destructive' },
+  info: { caja: 'bg-info/15 text-info', punto: 'bg-info' },
 };
 
-/** Un estado en una palabra. La tinta es la del texto: el color va en el fondo y en el punto, nunca solo. */
+/** Un estado en una palabra: el color acompaña al texto, nunca va solo. */
 export function Insignia({ tono = 'neutro', punto, children }: { tono?: TonoInsignia; punto?: boolean; children: ReactNode }) {
   const c = COLOR_INSIGNIA[tono];
   return (
-    <span
-      className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold text-foreground', !c && 'bg-muted')}
-      style={c ? { backgroundColor: `color-mix(in srgb, ${c} 18%, var(--card))` } : undefined}
-    >
-      {punto && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: c ?? 'var(--muted-foreground)' }} />}
+    <span className={cn('inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold', c.caja)}>
+      {punto && <span aria-hidden className={cn('size-1.5 rounded-full', c.punto)} />}
       {children}
     </span>
   );
@@ -111,8 +114,18 @@ function moverFoco(e: KeyboardEvent<HTMLDivElement>) {
 export function PestanasLinea<T extends string>({ pestanas, valor, onCambio, etiqueta, prefijo }: {
   pestanas: readonly Pestana<T>[]; valor: T; onCambio: (id: T) => void; etiqueta: string; prefijo: string;
 }) {
+  // En el móvil no caben todas: la activa se deja a la vista (moviendo solo la tira, no la página).
+  const tira = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = tira.current;
+    const a = t?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
+    if (!t || !a) return;
+    const c = t.getBoundingClientRect();
+    if (a.left < c.left) t.scrollLeft -= c.left - a.left + 16;
+    else if (a.right > c.right) t.scrollLeft += a.right - c.right + 16;
+  }, [valor]);
   return (
-    <div role="tablist" aria-label={etiqueta} onKeyDown={moverFoco} className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]">
+    <div ref={tira} role="tablist" data-sin-estilo-shell aria-label={etiqueta} onKeyDown={moverFoco} className="flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]">
       {pestanas.map(p => {
         const activa = p.id === valor;
         return (
@@ -184,9 +197,10 @@ export interface Lectura<T> { datos: T | null; cargando: boolean; error: string 
 /**
  * Lee una ruta de Rendimiento. Al cambiar de `url` (otro periodo) lo anterior se
  * queda en pantalla con `cargando`, y una respuesta que llega tarde no pisa a la nueva.
- * `url: null`: quien mira no tiene esa parte, y no se pregunta.
+ * `url: null`: quien mira no tiene esa parte, y no se pregunta. `campo`: uno que la respuesta
+ * lleva siempre; sin él no es lo que esta pantalla espera, y se dice en vez de pintar a medias.
  */
-export function useLectura<T>(url: string | null): Lectura<T> {
+export function useLectura<T extends object>(url: string | null, campo: keyof T & string): Lectura<T> {
   const [estado, setEstado] = useState<{ clave: string; datos: T | null; error: string | null }>({ clave: '', datos: null, error: null });
   const [vuelta, setVuelta] = useState(0);
   const ultima = useRef('');
@@ -200,12 +214,12 @@ export function useLectura<T>(url: string | null): Lectura<T> {
       try {
         const res = await fetch(url, { headers: { ...(await authHeader()) }, cache: 'no-store' });
         const cuerpo = await res.json().catch(() => null) as (T & { error?: string }) | null;
-        if (res.ok && cuerpo && typeof cuerpo === 'object') { datos = cuerpo; error = null; }
+        if (res.ok && cuerpo && typeof cuerpo === 'object' && campo in cuerpo) { datos = cuerpo; error = null; }
         else error = typeof cuerpo?.error === 'string' && cuerpo.error ? cuerpo.error : 'No se ha podido cargar. Vuelve a intentarlo.';
       } catch { /* sin red: queda el error de arriba */ }
       if (ultima.current === clave) setEstado(prev => ({ clave, datos: datos ?? (error ? prev.datos : null), error }));
     })();
-  }, [clave, url]);
+  }, [clave, url, campo]);
   const recargar = useCallback(() => setVuelta(v => v + 1), []);
   return { datos: estado.datos, cargando: url !== null && estado.clave !== clave, error: estado.clave === clave ? estado.error : null, recargar };
 }

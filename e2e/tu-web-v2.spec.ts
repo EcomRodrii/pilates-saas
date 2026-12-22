@@ -245,9 +245,8 @@ async function fondoDeLaPrevia(page: Page, trozo: string): Promise<string> {
 test('sin nada copiado: el vacío que enseña, sin escribir nada al montar, y el asistente de cuatro pasos con «Terminar»', async ({ page }) => {
   const { c } = await montar(page, { plataforma: null });
   await expect(page.getByRole('heading', { name: 'Pon tu horario en tu web' })).toBeVisible({ timeout: 60_000 });
-  // «Campañas» (Crecimiento F2) sale a quien ve resultados, como «Cómo le va a tu página»; «Autopilot» (F3), solo a la
-  // propietaria, que es quien entra aquí.
-  await expect(page.getByRole('group', { name: 'Qué ver' }).getByRole('button')).toHaveText(['Tus widgets', 'Cómo le va a tu página', 'Campañas', 'Autopilot']);
+  // Campañas y Autopilot viven en Rendimiento (21-dic-2026).
+  await expect(page.getByRole('group', { name: 'Qué ver' }).getByRole('button')).toHaveText(['Tus widgets', 'Cómo le va a tu página']);
   // Lo de antes era la pregunta de la web, nada más entrar: ya no.
   await expect(page.getByRole('radiogroup', { name: 'Con qué está hecha tu web' })).toHaveCount(0);
   await page.waitForTimeout(2500);

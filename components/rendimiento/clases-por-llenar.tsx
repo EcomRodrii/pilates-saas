@@ -2,6 +2,7 @@
 
 // Las clases con sitio que el motor ha marcado: la tarjeta corta del Resumen y la tabla de
 // Oportunidades. «Invitar» abre la lista de esa clase (invitar.tsx); aquí no se envía nada.
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import type { ClasePorLlenar } from '@/lib/crecimiento/resumen-servidor';
 import { BOTON_FILA, CABECERA_TABLA, CELDA, Insignia, Plazas, cuandoEs } from './piezas';
 
@@ -22,13 +23,14 @@ function BotonInvitar({ clase: c, onInvitar }: { clase: ClasePorLlenar; onInvita
   );
 }
 
-export function ListaClases({ clases, onInvitar }: { clases: readonly ClasePorLlenar[]; onInvitar: (c: ClasePorLlenar) => void }) {
+export function ListaClases({ clases, onInvitar, conDonde }: { clases: readonly ClasePorLlenar[]; conDonde?: boolean; onInvitar: (c: ClasePorLlenar) => void }) {
   return (
     <ul className="divide-y divide-border">
       {clases.map(c => (
         <li key={c.sesionId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
           <div className="min-w-0 flex-1 basis-44">
             <p className="text-[13.5px] font-semibold text-foreground">{c.nombre} · {cuandoEs(c.inicio)}</p>
+            {conDonde && c.donde && <p className="text-[12.5px] text-muted-foreground">{c.donde}</p>}
             <p className="text-[12.5px] text-muted-foreground">
               {c.reservadas} de {c.aforo} reservadas{c.encajan !== null && c.encajan > 0 && ` · ${plural(c.encajan, 'encaja', 'encajan')}`}
             </p>
@@ -43,6 +45,9 @@ export function ListaClases({ clases, onInvitar }: { clases: readonly ClasePorLl
 }
 
 export function TablaClases({ clases, onInvitar }: { clases: readonly ClasePorLlenar[]; onInvitar: (c: ClasePorLlenar) => void }) {
+  // En el móvil, «Invitar» quedaría fuera de la vista: la misma información, en lista.
+  const movil = useCoincideMedio('(max-width: 639px)');
+  if (movil) return <div className="border-t border-border px-4 py-3"><ListaClases clases={clases} onInvitar={onInvitar} conDonde /></div>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-[13px]">

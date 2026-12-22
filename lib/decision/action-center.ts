@@ -44,11 +44,11 @@ export interface ItemAccion {
    * recibo). false = solo te lo cuenta; la acción es tuya.
    *
    * Sale del dueño único de «qué hace aprobar» (efecto-aprobar.ts, el mismo que
-   * pinta el botón del Centro de Control): todo efecto menos MARCAR. Antes se
+   * pinta el botón de Rendimiento): todo efecto menos MARCAR. Antes se
    * miraba aquí `accion.tipo !== 'MARCAR_GESTIONADO'`, y un contacto sin
    * mensaje para la socia (una alta que no consigue reservar) o sin por dónde
    * enviárselo contaba como «la hago yo con un toque»: un clic después, en el
-   * Centro de Control, su botón decía «Hecho» y aprobarla no mandaba nada. No se
+   * Rendimiento, su botón decía «Hecho» y aprobarla no mandaba nada. No se
    * deduce del piloto automático: eso es otra cosa (si además lo hace SIN
    * preguntar).
    */

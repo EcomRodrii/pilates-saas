@@ -4,7 +4,7 @@
 // «€ por plaza a la venta» (pieza E): compara las horas de la semana entre sí.
 // El cálculo vive en `lib/informes/euro-por-plaza.ts` y cuadra al céntimo con
 // el «Cobrado» del titular; aquí solo se pinta. Sin imperativos («ciérrala»):
-// quien propone cambios de horario es el Centro de Control, no este mapa.
+// quien propone cambios de horario es Rendimiento, no este mapa.
 //
 // Entra APAGADO (interruptor `INFORMES_EURO_PLAZA`): la página lo carga con
 // `dynamic()` y solo si el servidor dice que sí. Nunca Tenti (pantalla de dinero).

@@ -12,7 +12,7 @@ import {
 // El Brain, en la pantalla donde la propietaria entra de verdad.
 //
 // No es un motor nuevo: agrupa lo que /api/decisiones ya devuelve — el MISMO
-// endpoint y el MISMO hook que usa el Centro de Control — para que quepa arriba
+// endpoint y el MISMO hook que usa Rendimiento — para que quepa arriba
 // del dashboard. Lo que resuelve no es de inteligencia, es de sitio: el
 // Decision OS vivía entero en /centro-de-control y esta pantalla, la que se
 // abre al entrar, no lo mencionaba en ningún lado.
@@ -144,7 +144,7 @@ export function ActionCenter({ nueva = false }: { nueva?: boolean } = {}) {
         {/* De las cosas que necesitan atención, cuántas se resuelven aprobando
             (Tentare manda el email/WhatsApp o cobra) y cuántas son trabajo
             suyo. Lo cuenta con el `efecto` de cada una, el mismo que pinta el
-            botón en el Centro de Control: «la hago yo» solo donde ese botón
+            botón en Rendimiento: «la hago yo» solo donde ese botón
             no dice «Hecho». Es la diferencia entre una bandeja y una lista de
             deberes. */}
         {r.nUnToque > 0 ? (

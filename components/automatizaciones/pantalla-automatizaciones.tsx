@@ -21,7 +21,6 @@ import { registrosDeHoy, saludoDelEstudio } from '@/lib/automatizaciones-hoy';
 import type { AutomationRule, AutomationLog, AccionAutomatica, ResultadoLog } from '@/lib/types';
 import { mensajeSeguro } from '@/lib/errores';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AyudaDePantalla } from '@/components/ayuda/AyudaDePantalla';
 import { useConteoDecidir } from '@/lib/estado-estudio-cliente';
 import { useRol } from '@/lib/permisos';
 import { puedeGestionarAutomatizaciones } from '@/lib/permisos-reglas';
@@ -256,18 +255,10 @@ function MorningBriefing({ logs }: { logs: AutomationLog[] }) {
                 1,17:1. Las opacidades bajan como mucho a /70 — a /50 la letra
                 pequeña ya no llega a 4,5:1 sobre el primario claro. */}
             <span className="text-sm text-primary-foreground/70 font-medium">Sistema autónomo</span>
-            {/* El (i) va junto a esta etiqueta y no junto al <h1>, porque el
-                título de esta pantalla es un saludo: "Buenas tardes 👋" no es
-                el nombre de nada que explicar. Tinta propia: el resto del
-                panel lo pinta sobre fondo claro, y aquí el fondo es la marca. */}
-            <AyudaDePantalla
-              ruta="/automatizaciones"
-              className="text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground data-popup-open:bg-primary-foreground/10 data-popup-open:text-primary-foreground"
-            />
           </div>
-          <h1 className="text-2xl font-bold mb-1">
+          <h2 className="text-2xl font-bold mb-1">
             {greeting} 👋
-          </h1>
+          </h2>
           {esperando === 0 ? (
             <p className="text-primary-foreground/70 text-sm">
               {/* Solo afirma lo que cuenta —las automatizaciones que esperan

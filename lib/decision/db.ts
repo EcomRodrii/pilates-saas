@@ -22,7 +22,7 @@ import { FLAG_REDACCION_IA, redaccionIaActiva } from './redaccion-ia.ts';
 
 // Decision OS escribe con el cliente service-role (salta RLS). Con el cliente
 // anon, RLS bloqueaba silenciosamente todos los INSERT/UPSERT de estas tablas
-// y las lecturas volvían vacías → el Centro de Control quedaba en "modo
+// y las lecturas volvían vacías → Rendimiento quedaba en "modo
 // aprendizaje" pese a haber datos. Se resuelve una vez por llamada (cacheado).
 function db() {
   return requireSupabaseAdmin();
@@ -455,7 +455,7 @@ export async function dbGetRecomendacion(id: string, studioId?: string): Promise
 
 /**
  * Solo el estado y lo que pasó al ejecutarla, para que la pantalla pregunte
- * cómo terminó un cobro sin pedir otra vez el Centro de Control entero
+ * cómo terminó un cobro sin pedir otra vez Rendimiento entero
  * (GET /api/decisiones/[id]/estado). Acotada al estudio en la propia consulta:
  * la de otro estudio no existe. `undefined` si la consulta falla, `null` si no
  * hay ninguna.
@@ -489,7 +489,7 @@ function mapOutcome(row: RowOutcomes): Outcome {
   };
 }
 
-// Registro de actividad para el flujo del Centro de Control: al aprobar/rechazar
+// Registro de actividad para el flujo de Rendimiento: al aprobar/rechazar
 // una recomendación el propietario no veía NADA (ni una línea) — ahora queda
 // traza en el feed "Actividad" ("todo tenga conexión"). Enlace al Centro.
 //
@@ -669,7 +669,7 @@ export async function dbGetResumenDiario(studioId: string, fecha: string): Promi
   return data ? mapResumenDiario(data as RowResumenDiario) : null;
 }
 
-// El Centro de Control mostraba el resumen SOLO si existía uno con la fecha de
+// Rendimiento mostraba el resumen SOLO si existía uno con la fecha de
 // HOY: hasta que corría el análisis del día (una vez, a las 14:30 UTC), el
 // panel caía a "Aún estoy conociendo tu estudio" aunque hubiera un
 // briefing reciente perfectamente válido. Se toma el más reciente dentro de una
@@ -1038,7 +1038,7 @@ export async function dbHayCampanaAutopilot(studioId: string): Promise<boolean> 
 }
 
 // Lo que el piloto automático cerró HOY con este estado, en el día de Madrid:
-// es lo que el Centro de Control le cuenta a la propietaria («Tentare ha
+// es lo que Rendimiento le cuenta a la propietaria («Tentare ha
 // resuelto N…», «N no salió…»). Por `resuelto_por = 'AUTONOMIA'`, que no cambia
 // al cerrarse.
 async function contarAutonomasHoyEn(studioId: string, now: Date, estado: 'EJECUTADA' | 'FALLIDA'): Promise<number> {

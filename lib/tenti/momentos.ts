@@ -167,7 +167,7 @@ export function estadoDeLaMigracion({ resultados, deshecho }: {
 export const HECHO_BREVE_MS = 1500;
 
 /**
- * El Tenti del veredicto del día (Centro de Control), en lugar del anillo que
+ * El Tenti del veredicto del día (Rendimiento), en lugar del anillo que
  * había (decisión del fundador, 5-oct). El primero que se cumpla:
  *   0. el mensaje de hoy, vivo y sin aplazar, cobra al aprobarlo → `null`:
  *      nunca una cara junto a «Cobrar ahora» (se lee como manipulación), ni
@@ -363,7 +363,7 @@ export interface SitioDeTenti {
 
 /**
  * Cada sitio de Tenti con lo que puede enseñar y por qué. Lo que no está aquí
- * no sale en el panel. El veredicto del Centro de Control llega en su propio
+ * no sale en el panel. El veredicto de Rendimiento llega en su propio
  * PR, y 'buscando' con el asistente.
  */
 export const MAPA: Record<string, SitioDeTenti> = {

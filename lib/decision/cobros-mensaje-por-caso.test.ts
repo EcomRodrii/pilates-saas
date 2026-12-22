@@ -144,7 +144,7 @@ test('el ejecutor comprueba la deuda antes de redactar y la reescritura conserva
   assert.match(fn, /literalesObligatorios: r\.tipo === 'COBRAR_PENDIENTE'/);
 });
 
-// ── El WhatsApp que abre la propietaria desde el Centro de Control ──────────
+// ── El WhatsApp que abre la propietaria desde Rendimiento ──────────
 //
 // La deuda se comprueba AL PULSAR (`whatsappAlPulsar` en
 // components/rendimiento/usar-situaciones.ts → GET /api/decisiones/[id]/deuda),

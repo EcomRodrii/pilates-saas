@@ -259,7 +259,7 @@ test.describe('«Tu plan, sin sorpresas», una vez tras la primera reserva', () 
     await expect(plan).toContainText('Founding Studio · gratis');
     await expect(plan.getByRole('meter', { name: 'Clientes activos' })).toHaveCount(0);
     await expect(plan.getByRole('meter', { name: 'Reservas en los últimos 30 días' })).toHaveAttribute('aria-valuemax', '150');
-    await expect(plan).toContainText('Centro de Control, sustituciones automáticas y redacción con IA aparte');
+    await expect(plan).toContainText('Rendimiento, sustituciones automáticas y redacción con IA aparte');
     await expect(plan.getByRole('link', { name: 'Ver los planes' })).toHaveAttribute('href', '/suscripcion');
     await expect.poll(() => pasos(red, 'plan_ensenado').length).toBe(1);
     await plan.getByRole('button', { name: 'Ahora no' }).click();

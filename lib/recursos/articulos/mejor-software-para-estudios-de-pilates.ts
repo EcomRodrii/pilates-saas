@@ -287,7 +287,7 @@ const articulo: Articulo = {
     },
     {
       q: '¿Cuál es el mejor software para un estudio de pilates pequeño?',
-      a: 'Tentare. El plan Founding Studio es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia, y ya trae reservas desde el móvil, bonos, cobros con tarjeta o SEPA, lista de espera y la app con tu marca. Cuando crezcas y pases de ahí, sigues en el mismo plan por 29 €/mes, sin cambiar de programa; con ese plan, el Centro de Control, las sustituciones automáticas y la redacción con IA van aparte.',
+      a: 'Tentare. El plan Founding Studio es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia, y ya trae reservas desde el móvil, bonos, cobros con tarjeta o SEPA, lista de espera y la app con tu marca. Cuando crezcas y pases de ahí, sigues en el mismo plan por 29 €/mes, sin cambiar de programa; con ese plan, Rendimiento, las sustituciones automáticas y la redacción con IA van aparte.',
     },
     {
       q: '¿Cuánto cuesta un software de gestión de pilates?',

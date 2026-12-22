@@ -32,7 +32,7 @@ test('un recibo FALLIDO o PENDIENTE vencido es aviso de cobro; uno que vence ma�
   assert.equal(a.get('b')?.desde, '2026-09-20');
 });
 
-test('como mucho un aviso: el del Centro de Control gana; los de dinero, solo a quien cobra', () => {
+test('como mucho un aviso: el de Rendimiento gana; los de dinero, solo a quien cobra', () => {
   const centro = avisosDelCentroDeControl([rec('x', 'RECUPERAR_SOCIA', 50), rec('y', 'COBRAR_PENDIENTE', 50)]);
   const cobro = avisosDeCobro([{ socioId: 'x', estado: 'FALLIDO', importe: 10, fechaVencimiento: null }, { socioId: 'z', estado: 'FALLIDO', importe: 10, fechaVencimiento: null }], '2026-10-01');
   assert.equal(avisoDeClienta('x', centro, cobro, true)?.etiqueta, 'Viene menos');
@@ -41,7 +41,7 @@ test('como mucho un aviso: el del Centro de Control gana; los de dinero, solo a 
   assert.equal(avisoDeClienta('z', centro, cobro, false), null);
 });
 
-test('«Recibo sin cobrar» del Centro de Control solo si hoy sigue habiendo un recibo vencido (si ya pagó, no)', () => {
+test('«Recibo sin cobrar» de Rendimiento solo si hoy sigue habiendo un recibo vencido (si ya pagó, no)', () => {
   const centro = avisosDelCentroDeControl([rec('x', 'COBRAR_PENDIENTE', 50, 'Tiene un recibo sin pagar'), rec('y', 'RECUPERAR_PAGOS', 50)]);
   const cobro = avisosDeCobro([
     { socioId: 'x', estado: 'COBRADO', importe: 50, fechaVencimiento: '2026-11-30' },

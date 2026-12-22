@@ -6,7 +6,7 @@ import { cambiosDeConfig, type AutonomiaConfig, type TipoAccion } from '@/lib/de
 
 export interface AutonomiaEstado {
   config: AutonomiaConfig | null;
-  /** Autopilot (Crecimiento) distingue un plan sin Centro de Control (403) de un fallo. */
+  /** Autopilot (Crecimiento) distingue un plan sin Rendimiento (403) de un fallo. */
   carga: 'cargando' | 'lista' | 'no-incluido' | 'error';
   tiposDisponibles: TipoAccion[];
   maxTope: number;

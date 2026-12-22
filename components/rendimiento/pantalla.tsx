@@ -10,7 +10,7 @@
 //
 // La pestaña vive en la dirección (`?tab=`): los enlaces de la propia sección, el menú y
 // «atrás» funcionan sin volver a montar la pantalla.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Plus, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
@@ -31,7 +31,7 @@ import { PERIODOS_RESUMEN, type DiasResumen } from '@/lib/crecimiento/resumen';
 import type { ClasePorLlenar, OportunidadesResumen } from '@/lib/crecimiento/resumen-servidor';
 import type { ListaRiesgo } from '@/lib/crecimiento/clientas-riesgo-servidor';
 import { cn } from '@/lib/utils';
-import { Esqueleto, PestanasLinea, TARJETA, useLectura, type Pestana } from './piezas';
+import { Esqueleto, NoSePudo, PestanasLinea, TARJETA, Tarjeta, useLectura, type Pestana } from './piezas';
 import { useSituaciones } from './usar-situaciones';
 import { Resumen } from './resumen';
 import { HoyMereceTuAtencion } from './hoy';
@@ -41,6 +41,8 @@ import { CampanasYAtribucion, type Edicion } from './campanas';
 import { DialogoInvitar } from './invitar';
 
 export type PestanaRendimiento = 'resumen' | 'oportunidades' | 'autopilot' | 'campanas';
+/** Cambia de pestaña; con `ancla` (el id de un título) baja hasta ese bloque. */
+export type IrA = (p: PestanaRendimiento, ancla?: string) => void;
 const PREFIJO = 'rendimiento';
 
 /** La pestaña de la dirección, si quien mira la tiene; si no, el Resumen. */
@@ -48,10 +50,28 @@ function usePestana(permitidas: readonly PestanaRendimiento[]) {
   const params = useSearchParams();
   const pedida = params.get('tab') as PestanaRendimiento | null;
   const tab = pedida && permitidas.includes(pedida) ? pedida : 'resumen';
-  const ir = useCallback((p: PestanaRendimiento) => {
+  const destino = useRef<{ tab: PestanaRendimiento; ancla?: string } | null>(null);
+  const [vez, setVez] = useState(0);
+  const ir = useCallback<IrA>((p, ancla) => {
     window.history.pushState(null, '', p === 'resumen' ? window.location.pathname : `${window.location.pathname}?tab=${p}`);
-    window.scrollTo({ top: 0 });
+    destino.current = { tab: p, ancla };
+    setVez(v => v + 1);
   }, []);
+  // El botón pulsado desaparece con su pestaña: el foco va al título pedido o, si no se pide ninguno, a la pestaña.
+  useEffect(() => {
+    const d = destino.current;
+    if (d?.tab !== tab) return;
+    destino.current = null; // Una sola vez: «atrás» no vuelve a mover la página.
+    const titulo = d.ancla ? document.getElementById(d.ancla) : null;
+    if (titulo) {
+      titulo.tabIndex = -1;
+      titulo.scrollIntoView({ block: 'start' });
+      titulo.focus({ preventScroll: true });
+      return;
+    }
+    window.scrollTo({ top: 0 });
+    document.getElementById(`${PREFIJO}-tab-${tab}`)?.focus({ preventScroll: true });
+  }, [vez, tab]);
   return { tab, ir, params };
 }
 
@@ -63,13 +83,13 @@ export function PantallaRendimiento() {
 }
 
 function Marco({ tab, ir, pestanas, acciones, toast, children }: {
-  tab: PestanaRendimiento; ir: (p: PestanaRendimiento) => void; pestanas: readonly Pestana<PestanaRendimiento>[];
+  tab: PestanaRendimiento; ir: IrA; pestanas: readonly Pestana<PestanaRendimiento>[];
   acciones: ReactNode; toast: ReturnType<typeof useToast>; children: ReactNode;
 }) {
   return (
     <div data-tour="rendimiento-vista" className="flex flex-col gap-5 pb-10">
       <PageHeader title="Rendimiento" description="Qué merece tu atención, qué está en marcha y qué te trae clientes." actions={acciones} />
-      <PestanasLinea prefijo={PREFIJO} etiqueta="Rendimiento" pestanas={pestanas} valor={tab} onCambio={ir} />
+      <PestanasLinea prefijo={PREFIJO} etiqueta="Rendimiento" pestanas={pestanas} valor={tab} onCambio={p => ir(p)} />
       <div role="tabpanel" id={`${PREFIJO}-panel-${tab}`} aria-labelledby={`${PREFIJO}-tab-${tab}`} className="min-w-0">
         {children}
       </div>
@@ -95,6 +115,13 @@ function useMostrar(toast: ReturnType<typeof useToast>) {
   return useCallback((m: string, o?: { variant?: string }) => (o?.variant === 'error' ? showError(m) : show(m)), [show, showError]);
 }
 
+/** El formulario de campaña que hay abierto. Al salir de su pestaña se cierra: volver no lo enseña abierto y vacío. */
+function useEdicion(tab: PestanaRendimiento): [Edicion, (e: Edicion) => void] {
+  const [edicion, setEdicion] = useState<Edicion>(null);
+  if (edicion && tab !== 'campanas') setEdicion(null);
+  return [edicion, setEdicion];
+}
+
 const TABS_GERENCIA: readonly PestanaRendimiento[] = ['resumen', 'campanas'];
 
 function DeLaGerencia() {
@@ -103,7 +130,7 @@ function DeLaGerencia() {
   const mostrar = useMostrar(toast);
   const { tab, ir } = usePestana(TABS_GERENCIA);
   const [dias, setDias] = useState<DiasResumen>(30);
-  const [edicion, setEdicion] = useState<Edicion>(null);
+  const [edicion, setEdicion] = useEdicion(tab);
   return (
     <Marco
       tab={tab}
@@ -128,15 +155,15 @@ function DeLaPropietaria() {
   const mostrar = useMostrar(toast);
   const { tab, ir, params } = usePestana(TABS);
   const [dias, setDias] = useState<DiasResumen>(30);
-  const [edicion, setEdicion] = useState<Edicion>(null);
+  const [edicion, setEdicion] = useEdicion(tab);
   const [invitando, setInvitando] = useState<ClasePorLlenar | null>(null);
   const [pedida, setPedida] = useState<Pedida | null>(null);
   const s = useSituaciones(toast);
 
   const conPlan = !!s.data;
-  const oportunidades = useLectura<OportunidadesResumen>(conPlan ? '/api/rendimiento/resumen/oportunidades' : null);
-  const riesgo = useLectura<ListaRiesgo>(conPlan ? '/api/rendimiento/clientas-riesgo' : null);
-  const clases = useLectura<OportunidadesResumen['clasesPorLlenar']>(conPlan && tab === 'oportunidades' ? '/api/rendimiento/llenar-clases' : null);
+  const oportunidades = useLectura<OportunidadesResumen>(conPlan ? '/api/rendimiento/resumen/oportunidades' : null, 'clasesPorLlenar');
+  const riesgo = useLectura<ListaRiesgo>(conPlan ? '/api/rendimiento/clientas-riesgo' : null, 'clientas');
+  const clases = useLectura<OportunidadesResumen['clasesPorLlenar']>(conPlan && tab === 'oportunidades' ? '/api/rendimiento/llenar-clases' : null, 'clases');
 
   // Llegar a por algo concreto: `?rec=<id>` («Ver en Rendimiento» de la ficha de un cliente) o
   // `?detalle=1` («Ver y decidir» del Resumen del panel). Se lee una vez y se quita de la
@@ -209,7 +236,9 @@ function DeLaPropietaria() {
             dias={dias}
             verDinero={puedeVerFinanzas(rol)}
             onIr={ir}
-            hoy={s.cargando ? <Esqueleto etiqueta="Cargando lo de hoy" /> : s.data && (
+            hoy={s.cargando ? <Esqueleto etiqueta="Cargando lo de hoy" /> : !s.data ? !sinPlan && (
+              <Tarjeta sinRelleno titulo="Hoy merece tu atención" id="hoy-titulo"><NoSePudo texto="No hemos podido cargar tus oportunidades." onReintentar={s.recargar} /></Tarjeta>
+            ) : (
               <div className="flex flex-col gap-2">
                 {hoy}
                 {s.totalPendiente > 1 && (

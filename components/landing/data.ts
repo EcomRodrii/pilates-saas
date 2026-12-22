@@ -29,7 +29,7 @@ export const INTEGRACIONES = [
 // Founding Studio es GRATIS desde el 15-oct-2026 (lib/landing/founding-gratis.ts):
 // todo menos varias sedes, con dos límites; si pasa de cualquiera, el mismo plan a
 // 29 €, sin tope. Por eso Estudio ya no se vende por las sustituciones autónomas,
-// el Centro de Control ni las alumnas ilimitadas: lo tiene Founding Studio. Lo que
+// Rendimiento ni las alumnas ilimitadas: lo tiene Founding Studio. Lo que
 // lo distinguirá es la app propia del estudio (decisión del fundador), que todavía
 // no existe: hasta entonces, solo lo que es verdad hoy (las consultas al asistente).
 export const PLANS = [

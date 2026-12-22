@@ -16,6 +16,8 @@ import { RiesgoPlanton } from '@/components/decision/riesgo-planton';
 import { EspecialistaCartera } from '@/components/decision/especialista-cartera';
 import type { RecomendacionAPI } from '@/components/decision/use-decisiones';
 import type { ClasePorLlenar, OportunidadesResumen } from '@/lib/crecimiento/resumen-servidor';
+import { mensajeParaSocia } from '@/lib/decision/mensajes-socia';
+import { useStudio } from '@/lib/studio-context';
 import type { ListaRiesgo } from '@/lib/crecimiento/clientas-riesgo-servidor';
 import type { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
@@ -24,15 +26,16 @@ import { TablaClases } from './clases-por-llenar';
 import { TablaRiesgo } from './clientas-riesgo';
 import { NOMBRE_MODO } from './autopilot';
 import { BOTON_TEXTO, FiltroLista, Insignia, NoSePudo, Tarjeta, type Lectura } from './piezas';
-import type { PestanaRendimiento } from './pantalla';
+import type { IrA } from './pantalla';
 
 /** Cada situación de la lista, localizable por su id para llegar a ella desde un enlace. */
 function AnclaSituacion({ id, resaltada, children }: { id: string; resaltada: boolean; children: ReactNode }) {
   return (
     <div
       data-recomendacion={id}
+      tabIndex={-1}
       data-resaltada={resaltada || undefined}
-      className={cn('scroll-mt-24 transition-shadow', resaltada && 'ring-2 ring-inset ring-primary')}
+      className={cn('scroll-mt-24 outline-none transition-shadow', resaltada && 'ring-2 ring-inset ring-primary')}
     >
       {children}
     </div>
@@ -47,6 +50,9 @@ export interface Pedida { rec: string | null; vez: number }
 function Recomendaciones({ s, pedida, onPedidaVista, toast }: { s: Situaciones; pedida: Pedida | null; onPedidaVista: () => void; toast: ReturnType<typeof useToast> }) {
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [resaltada, setResaltada] = useState<string | null>(null);
+  // La que se ha venido a buscar se queda entera (mensaje y botones) aunque estuviera «en seguimiento».
+  const [traida, setTraida] = useState<string | null>(null);
+  const { studio } = useStudio();
   const { data, accionables, seguimiento, idVeredicto } = s;
   const hayDatos = !!data;
 
@@ -55,10 +61,13 @@ function Recomendaciones({ s, pedida, onPedidaVista, toast }: { s: Situaciones; 
     if (!pedida || !hayDatos) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Responde a un enlace externo: lo pedido tiene que estar pintado antes de bajar hasta ello.
     setFiltro('todas');
+    if (pedida.rec) setTraida(pedida.rec);
     const t = setTimeout(() => {
       onPedidaVista();
       if (!pedida.rec) {
-        document.getElementById('recomendaciones')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const lista = document.getElementById('recomendaciones');
+        lista?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        lista?.focus({ preventScroll: true });
         return;
       }
       // La del mensaje del día no se repite en la lista: está arriba del todo (salvo aplazada).
@@ -66,12 +75,13 @@ function Recomendaciones({ s, pedida, onPedidaVista, toast }: { s: Situaciones; 
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      const fila = document.querySelector(`[data-recomendacion="${CSS.escape(pedida.rec)}"]`);
+      const fila = document.querySelector<HTMLElement>(`[data-recomendacion="${CSS.escape(pedida.rec)}"]`);
       if (!fila) {
         toast.show('Esa situación ya no está pendiente: se resolvió o se retiró.');
         return;
       }
       fila.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      fila.focus({ preventScroll: true });
       setResaltada(pedida.rec);
     }, 50);
     return () => clearTimeout(t);
@@ -87,11 +97,11 @@ function Recomendaciones({ s, pedida, onPedidaVista, toast }: { s: Situaciones; 
   const total = accionables.length + seguimiento.length;
   const fila = (r: RecomendacionAPI) => (
     <AnclaSituacion key={r.id} id={r.id} resaltada={resaltada === r.id}>
-      <FilaSituacion variante="completo" recomendacion={r} saldraSola={s.saldranSolas.has(r.id)} {...s.accionesDe(r)} />
+      <FilaSituacion variante="completo" recomendacion={r} saldraSola={s.saldranSolas.has(r.id)} mensaje={r.sinPermisoOfertas ? null : mensajeParaSocia(r.tipo, r.datosUsados, studio?.nombre ?? '')} {...s.accionesDe(r)} />
     </AnclaSituacion>
   );
   return (
-    <section id="recomendaciones" aria-labelledby="recomendaciones-titulo" className="scroll-mt-24">
+    <section id="recomendaciones" tabIndex={-1} aria-labelledby="recomendaciones-titulo" className="scroll-mt-24 outline-none">
       <Tarjeta
         sinRelleno
         titulo="Recomendaciones de hoy"
@@ -118,7 +128,7 @@ function Recomendaciones({ s, pedida, onPedidaVista, toast }: { s: Situaciones; 
             />
             <div className="divide-y divide-border">
               {filtro !== 'seguimiento' && accionables.map(fila)}
-              {filtro !== 'accion' && seguimiento.map(r => (
+              {filtro !== 'accion' && seguimiento.map(r => r.id === traida ? fila(r) : (
                 <AnclaSituacion key={r.id} id={r.id} resaltada={resaltada === r.id}>
                   <FilaSituacion variante="seguimiento" recomendacion={r} diasAbierta={diasAbierta(r.creadoEn, s.fechaHoy)} />
                 </AnclaSituacion>
@@ -151,7 +161,7 @@ function ClasesPorLlenar({ lectura, onInvitar }: { lectura: Lectura<Oportunidade
   );
 }
 
-function ClientesEnRiesgo({ s, lectura, onVerPropuesta, onIr }: { s: Situaciones; lectura: Lectura<ListaRiesgo>; onVerPropuesta: (id: string) => void; onIr: (p: PestanaRendimiento) => void }) {
+function ClientesEnRiesgo({ s, lectura, onVerPropuesta, onIr }: { s: Situaciones; lectura: Lectura<ListaRiesgo>; onVerPropuesta: (id: string) => void; onIr: IrA }) {
   const [filtro, setFiltro] = useState<'todos' | 'ALTO' | 'MEDIO'>('todos');
   const [todas, setTodas] = useState(false);
   const { datos, error, recargar } = lectura;
@@ -195,7 +205,7 @@ function ClientesEnRiesgo({ s, lectura, onVerPropuesta, onIr }: { s: Situaciones
 export function Oportunidades({ s, hoy, clases, riesgo, pedida, onPedidaVista, onPedir, onInvitar, onIr, toast }: {
   s: Situaciones; hoy: ReactNode; clases: Lectura<OportunidadesResumen['clasesPorLlenar']>; riesgo: Lectura<ListaRiesgo>;
   pedida: Pedida | null; onPedidaVista: () => void; onPedir: (rec: string | null) => void;
-  onInvitar: (c: ClasePorLlenar) => void; onIr: (p: PestanaRendimiento) => void; toast: ReturnType<typeof useToast>;
+  onInvitar: (c: ClasePorLlenar) => void; onIr: IrA; toast: ReturnType<typeof useToast>;
 }) {
   const { data } = s;
   const vista = useRef(onPedidaVista);

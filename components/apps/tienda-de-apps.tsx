@@ -28,7 +28,7 @@ import { planQueFalta, complementoQueFalta, type ModuloTuTentare } from '@/lib/t
 import { APPS_DE_TIENDA, disponible, textoPrecio, type AppDeTienda } from '@/lib/apps/catalogo';
 import { useTusModulos } from '@/components/configuracion/tu-tentare/use-tus-modulos';
 import { PageHeader } from '@/components/ui/page-header';
-import { TONO_DE_SECCION, ICONO_PROPIO } from '@/components/dashboard/icono-seccion';
+import { TONO_DE_SECCION } from '@/components/dashboard/icono-seccion';
 import type { TipoIntegracion } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { IconoApp, type TonoApp } from './icono-app';
@@ -189,7 +189,7 @@ export function TiendaDeApps() {
 
   function tarjetaModulo(m: ModuloTuTentare) {
     const tono = (TONO_DE_SECCION[m.href] ?? 'azul') as TonoApp;
-    const Icono = ICONO_PROPIO[m.href] ?? m.icon;
+    const Icono = m.icon;
     const activo = moduloActivo(m);
     const plan = planQueFalta(m, studio);
     const complemento = complementoQueFalta(m, studio);

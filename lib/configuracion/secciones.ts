@@ -342,7 +342,7 @@ export const SECCIONES = [
       // Verificación en dos pasos (2-oct-2026): cada persona la activa en «Mi
       // perfil»; aquí la propietaria la exige a todo el equipo del panel.
       { id: 'doble-factor-equipo', titulo: 'Verificación en dos pasos para todo el equipo', frase: 'Quien entra al panel la activará con una app de autenticación y, al entrar, escribirá un código del correo o de la app. Actívala antes para ti en «Mi perfil».', guardado: 'al-pulsar', palabras: ['doble factor', '2fa', 'mfa', 'seguridad', 'código', 'contraseña', 'autenticación'] },
-      { id: 'redaccion-ia', titulo: 'Redactar con IA', frase: 'Las sugerencias del Centro de Control y los mensajes de tus automatizaciones se redactan con IA. Si lo apagas, salen con su texto de serie y no se envía ningún dato de tus clientes a la IA.', guardado: 'al-pulsar', palabras: ['inteligencia artificial', 'ia', 'anthropic', 'privacidad', 'rgpd'] },
+      { id: 'redaccion-ia', titulo: 'Redactar con IA', frase: 'Las sugerencias de Rendimiento y los mensajes de tus automatizaciones se redactan con IA. Si lo apagas, salen con su texto de serie y no se envía ningún dato de tus clientes a la IA.', guardado: 'al-pulsar', palabras: ['inteligencia artificial', 'ia', 'anthropic', 'privacidad', 'rgpd'] },
     ],
   },
   // «Plan de Tentare» vivía en /suscripcion, fuera de Configuración (fundador, 22-nov-2026: «bórralo del menú y

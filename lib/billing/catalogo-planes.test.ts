@@ -46,7 +46,7 @@ test('las filas de feature siguen al entitlement real, no a un texto suelto', ()
   const casos: [string, keyof (typeof PLAN_ENTITLEMENTS)['BASE']['features']][] = [
     ['Modo autónomo y modo Vacaciones', 'sustitucionesAutonomas'],
     ['App con tu marca', 'marca'],
-    ['Centro de Control', 'decisiones'],
+    ['Rendimiento', 'decisiones'],
     ['Varias sedes en un mismo panel', 'multiCentro'],
   ];
   for (const [nombre, feature] of casos) {
@@ -106,10 +106,10 @@ test('no se anuncia ningún módulo congelado', () => {
 });
 
 test('en Founding, los complementos salen con su precio y Estudio los incluye', () => {
-  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Centro de Control')!;
+  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Rendimiento')!;
   assert.deepEqual(fila.valor('BASE'), { tipo: 'texto', texto: textoComplemento(ADDONS.decisiones.precioMes), complemento: 'decisiones' });
   assert.deepEqual(fila.valor('ESTUDIO'), { tipo: 'si' });
-  assert.ok(novedadesFrenteAlAnterior('ESTUDIO', 'BASE').includes('Centro de Control'));
+  assert.ok(novedadesFrenteAlAnterior('ESTUDIO', 'BASE').includes('Rendimiento'));
 });
 
 test('la columna Founding Studio de la web no llama «incluido» a lo que de pago es un complemento', () => {

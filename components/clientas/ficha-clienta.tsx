@@ -1479,7 +1479,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           <PorQueTeAviso
             aviso={aviso}
             atendido={avisoAtendido && ultimoContactoSuyo
-              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} El Centro de Control lo retira solo en su próxima revisión.</>
+              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
               : null}
             contexto={
               <>

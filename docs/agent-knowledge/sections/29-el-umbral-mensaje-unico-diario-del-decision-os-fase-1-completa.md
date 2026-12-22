@@ -115,3 +115,12 @@ acción real fue corregir esta nota, que describía un problema ya resuelto
 en otro sitio.
 
 <!-- verified-notes -->
+
+**2026-12-21 (fundador) — vigente.** Centro de Control, Autopilot, Automatizaciones y las campañas con su
+atribución son UNA pantalla: «Rendimiento» (`/rendimiento`, cuatro pestañas en `?tab=`), una sola entrada
+del menú y sin submenús. `/centro-de-control` y `/automatizaciones` solo redirigen (`next.config.ts`), y donde
+estas notas digan «Centro de Control» hoy es la pestaña Oportunidades, con todo a la vista (sin «Ver todo el
+detalle»). El acceso es MIXTO y lo decide cada parte, no la ruta: campañas, para quien ve la página
+(propietaria y gerencia, sin plan); automatizaciones, solo la propietaria; oportunidades y Autopilot, solo la
+propietaria y con `tieneFeature(…, 'decisiones')`. «Rendimiento» va sin artículo; `/equipo/rendimiento` es
+«Rendimiento del equipo». Evidencia: `components/rendimiento/pantalla.tsx`, `lib/permisos-reglas.ts`.

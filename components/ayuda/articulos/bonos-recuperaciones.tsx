@@ -57,7 +57,7 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Las recuperaciones vivas aparecen en la ficha del cliente, y en Centro de Control («Ver todo el detalle»)
+        Las recuperaciones vivas aparecen en la ficha del cliente, y en Rendimiento, en la pestaña Oportunidades,
         cuando les quedan menos de siete días — para que puedas avisarla antes de que la pierda. También se traen desde tu
         software anterior al{' '}
         <Link href="/ayuda/clientes/importar-clientes" style={enlace}>importar tus datos</Link>.

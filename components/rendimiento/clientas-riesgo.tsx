@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, MessageCircle } from 'lucide-react';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { useStudio } from '@/lib/studio-context';
 import type { ClientaEnRiesgo, NoEscribir } from '@/lib/crecimiento/clientas-riesgo-servidor';
@@ -46,7 +47,11 @@ function UltimaVez({ c }: { c: ClientaEnRiesgo }) {
   return <>Hace {d} {d === 1 ? 'día' : 'días'}</>;
 }
 
-export function ListaRiesgoCorta({ clientas, onVerPropuesta }: { clientas: readonly ClientaEnRiesgo[]; onVerPropuesta: (id: string) => void }) {
+function UltimoContacto({ cuando }: { cuando: string }) {
+  return <>Último contacto apuntado en su ficha: {diaCorto(hoyEnEstudio(new Date(cuando)))}</>;
+}
+
+export function ListaRiesgoCorta({ clientas, onVerPropuesta, entera }: { clientas: readonly ClientaEnRiesgo[]; /** Todos los porqués, no solo el primero. */ entera?: boolean; onVerPropuesta: (id: string) => void }) {
   return (
     <ul className="divide-y divide-border">
       {clientas.map(c => (
@@ -54,7 +59,8 @@ export function ListaRiesgoCorta({ clientas, onVerPropuesta }: { clientas: reado
           <Iniciales nombre={c.nombre} />
           <div className="min-w-0 flex-1 basis-40">
             <Link href={`/clientas/${c.socioId}`} className="text-[13.5px] font-semibold text-foreground underline-offset-2 hover:underline">{c.nombre}</Link>
-            <p className="text-[12.5px] text-muted-foreground">{c.riesgo.porQue[0]}</p>
+            {(entera ? c.riesgo.porQue : c.riesgo.porQue.slice(0, 1)).map(p => <p key={p} className="text-[12.5px] text-muted-foreground">{p}</p>)}
+            {entera && c.ultimoContacto && <p className="text-[12.5px] text-muted-foreground"><UltimoContacto cuando={c.ultimoContacto} /></p>}
           </div>
           <NivelRiesgo nivel={c.riesgo.nivel} />
           <Accion c={c} onVerPropuesta={onVerPropuesta} />
@@ -66,6 +72,9 @@ export function ListaRiesgoCorta({ clientas, onVerPropuesta }: { clientas: reado
 
 export function TablaRiesgo({ clientas, onVerPropuesta }: { clientas: readonly ClientaEnRiesgo[]; onVerPropuesta: (id: string) => void }) {
   const [abierta, setAbierta] = useState<string | null>(null);
+  // En el móvil, «Escribirle» quedaría fuera de la vista: la misma información, en lista.
+  const movil = useCoincideMedio('(max-width: 639px)');
+  if (movil) return <div className="border-t border-border px-4 py-3"><ListaRiesgoCorta clientas={clientas} onVerPropuesta={onVerPropuesta} entera /></div>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-[13px]">
@@ -99,7 +108,7 @@ export function TablaRiesgo({ clientas, onVerPropuesta }: { clientas: readonly C
                       {ver && (
                         <ul className="mt-1.5 flex flex-col gap-1 text-[12.5px] text-muted-foreground">
                           {c.riesgo.porQue.map(p => <li key={p}>{p}</li>)}
-                          {c.ultimoContacto && <li>Último contacto apuntado en su ficha: {diaCorto(hoyEnEstudio(new Date(c.ultimoContacto)))}</li>}
+                          {c.ultimoContacto && <li><UltimoContacto cuando={c.ultimoContacto} /></li>}
                         </ul>
                       )}
                     </span>

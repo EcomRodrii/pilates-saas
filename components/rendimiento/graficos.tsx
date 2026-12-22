@@ -2,12 +2,12 @@
 
 // Las gráficas de Rendimiento: línea pequeña, periodo contra el anterior y barra por partes.
 // SVG propio con los tokens del panel: `ChartLine` no compara dos periodos.
-import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { OrigenReservas, PeriodoResumen } from '@/lib/crecimiento/resumen';
 import { masDias } from '@/lib/utils';
 import { diaCorto } from './piezas';
 
-const ANCHO = 720, ALTO = 220, IZQ = 44, DER = 8, ARRIBA = 10, ABAJO = 26;
+const ANCHO_INICIAL = 720, ALTO = 220, IZQ = 44, DER = 8, ARRIBA = 10, ABAJO = 26;
 const AHORA = 'var(--cat-4)';
 /** El periodo anterior, en gris y a trazos: es la referencia, no otra medida. */
 const ANTES = 'var(--muted-foreground)';
@@ -42,16 +42,25 @@ export function LineaComparada({ titulo, periodo, serie, anterior, formato }: {
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const idTabla = useId();
+  // Se dibuja al ancho que hay: escalar un lienzo fijo dejaba los ejes ilegibles en el móvil.
+  const lienzo = useRef<HTMLDivElement>(null);
+  const [ancho, setAncho] = useState(ANCHO_INICIAL);
+  useEffect(() => {
+    if (!lienzo.current) return;
+    const ro = new ResizeObserver(([e]) => { if (e.contentRect.width > 0) setAncho(Math.round(e.contentRect.width)); });
+    ro.observe(lienzo.current);
+    return () => ro.disconnect();
+  }, []);
   const n = serie.length;
   const tope = topeDelEje(Math.max(...serie, ...anterior, 0));
-  const x = (i: number) => IZQ + (n > 1 ? (i / (n - 1)) * (ANCHO - IZQ - DER) : 0);
+  const x = (i: number) => IZQ + (n > 1 ? (i / (n - 1)) * (ancho - IZQ - DER) : 0);
   const y = (v: number) => ALTO - ABAJO - (v / tope) * (ALTO - ARRIBA - ABAJO);
   const marcas = [0, 1, 2, 3, 4].map(k => (tope / 4) * k);
   const fechas = n <= 7 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1];
   const mover = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const px = ((e.clientX - r.left) / r.width) * ANCHO;
-    setSel(Math.max(0, Math.min(n - 1, Math.round(((px - IZQ) / (ANCHO - IZQ - DER)) * (n - 1)))));
+    const px = ((e.clientX - r.left) / r.width) * ancho;
+    setSel(Math.max(0, Math.min(n - 1, Math.round(((px - IZQ) / (ancho - IZQ - DER)) * (n - 1)))));
   };
   const teclas = (e: KeyboardEvent) => {
     const paso = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -67,9 +76,10 @@ export function LineaComparada({ titulo, periodo, serie, anterior, formato }: {
         <span className="inline-flex items-center gap-1.5"><Trazo color={AHORA} />{rango(periodo.actual)}</span>
         <span className="inline-flex items-center gap-1.5"><Trazo color={ANTES} aTrazos />{rango(periodo.anterior)}</span>
       </figcaption>
-      <div className="relative">
+      <div ref={lienzo} className="relative">
         <svg
-          viewBox={`0 0 ${ANCHO} ${ALTO}`}
+          height={ALTO}
+          viewBox={`0 0 ${ancho} ${ALTO}`}
           role="group"
           aria-label={`${titulo}, día a día. Con las flechas se recorre.`}
           aria-describedby={idTabla}
@@ -83,7 +93,7 @@ export function LineaComparada({ titulo, periodo, serie, anterior, formato }: {
         >
           {marcas.map(m => (
             <g key={m}>
-              <line x1={IZQ} x2={ANCHO - DER} y1={y(m)} y2={y(m)} stroke="var(--border)" strokeWidth={1} />
+              <line x1={IZQ} x2={ancho - DER} y1={y(m)} y2={y(m)} stroke="var(--border)" strokeWidth={1} />
               <text x={IZQ - 8} y={y(m) + 4} textAnchor="end" fontSize={11} fill="var(--muted-foreground)">{formato(m)}</text>
             </g>
           ))}
@@ -106,7 +116,7 @@ export function LineaComparada({ titulo, periodo, serie, anterior, formato }: {
           <div
             role="status"
             className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-[12px] shadow-t-card"
-            style={sel > n / 2 ? { right: `${100 - (x(sel) / ANCHO) * 100 + 2}%` } : { left: `${(x(sel) / ANCHO) * 100 + 2}%` }}
+            style={sel > n / 2 ? { right: `${100 - (x(sel) / ancho) * 100 + 2}%` } : { left: `${(x(sel) / ancho) * 100 + 2}%` }}
           >
             <p className="flex items-center gap-2 font-semibold tabular-nums text-foreground"><Trazo color={AHORA} />{diaCorto(masDias(periodo.actual.desde, sel))} · {formato(serie[sel] ?? 0)}</p>
             <p className="mt-0.5 flex items-center gap-2 tabular-nums text-muted-foreground"><Trazo color={ANTES} aTrazos />{diaCorto(masDias(periodo.anterior.desde, sel))} · {formato(anterior[sel] ?? 0)}</p>
@@ -116,6 +126,13 @@ export function LineaComparada({ titulo, periodo, serie, anterior, formato }: {
       <p id={idTabla} className="sr-only">
         {rango(periodo.actual)}: {formato(serie.reduce((a, b) => a + b, 0))} en total. {rango(periodo.anterior)}: {formato(anterior.reduce((a, b) => a + b, 0))}.
       </p>
+      <div className="sr-only">
+        <table>
+          <caption>{titulo}, día a día</caption>
+          <thead><tr><th scope="col">Día</th><th scope="col">Este periodo</th><th scope="col">El anterior</th></tr></thead>
+          <tbody>{serie.map((v, i) => <tr key={i}><th scope="row">{diaCorto(masDias(periodo.actual.desde, i))}</th><td>{formato(v)}</td><td>{formato(anterior[i] ?? 0)}</td></tr>)}</tbody>
+        </table>
+      </div>
     </figure>
   );
 }

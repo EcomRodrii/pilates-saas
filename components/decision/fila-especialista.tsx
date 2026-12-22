@@ -5,7 +5,7 @@ import { ESPECIALISTA_INFO } from './especialista-info';
 import { ESTADO_ESPECIALISTA_INFO } from '@/lib/decision/severidad';
 import type { PorEspecialistaAPI } from './use-decisiones';
 
-// Reorganización Centro de Control §4 (PR4): sustituye a SpecialistCard.
+// Reorganización Rendimiento §4 (PR4): sustituye a SpecialistCard.
 // "Mi Equipo" era un grid de hasta 8 Cards — con 6+ diciendo casi siempre
 // "Nada que proponerte hoy", puro peso visual por repetición de layout, no
 // por contenido. Misma información, fila de una línea en vez de tarjeta.

@@ -79,7 +79,7 @@ const veredicto = (page: Page, titulo: string) =>
 
 test('día sin mensaje: la firma, y el anillo ya no está', async ({ page }) => {
   const cuenta = await centro(page, { veredicto: { tipo: 'SILENCIO' }, nAutonomasHoy: 2 });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   const v = veredicto(page, 'Hoy no te interrumpo con nada.');
   await expect(v).toBeVisible({ timeout: 60_000 });
   expect(cuenta.cargas).toBeGreaterThan(0);
@@ -92,7 +92,7 @@ test('día sin mensaje: la firma, y el anillo ya no está', async ({ page }) => 
 
 test('el piloto no pudo con algo hoy: error (y el texto dice dónde verlo)', async ({ page }) => {
   await centro(page, { veredicto: { tipo: 'SILENCIO' }, nAutonomasHoy: 2, nAutonomasFallidasHoy: 1 });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   const v = veredicto(page, 'Hoy no te interrumpo con nada.');
   await expect(v).toBeVisible({ timeout: 60_000 });
   await expect(v.locator('[data-tenti-icono]')).toHaveAttribute('data-estado', 'error');
@@ -100,7 +100,7 @@ test('el piloto no pudo con algo hoy: error (y el texto dice dónde verlo)', asy
 
 test('el mensaje del día te pregunta (se puede no contestar: nada se para)', async ({ page }) => {
   await centro(page, { veredicto: { tipo: 'MENSAJE', recomendacion: CON_EMAIL } });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   const v = veredicto(page, CON_EMAIL.titulo);
   await expect(v).toBeVisible({ timeout: 60_000 });
   await expect(v.locator('[data-tenti-icono]')).toHaveAttribute('data-estado', 'pregunta');
@@ -108,7 +108,7 @@ test('el mensaje del día te pregunta (se puede no contestar: nada se para)', as
 
 test('con «Cobrar ahora», el veredicto va sin cara', async ({ page }) => {
   await centro(page, { veredicto: { tipo: 'MENSAJE', recomendacion: CON_COBRO } });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   const v = veredicto(page, CON_COBRO.titulo);
   await expect(v).toBeVisible({ timeout: 60_000 });
   await expect(v.getByRole('button', { name: /Cobrar/ }).first()).toBeVisible();
@@ -118,7 +118,7 @@ test('con «Cobrar ahora», el veredicto va sin cara', async ({ page }) => {
 test('con un análisis en marcha, piensa; al terminar, hecho breve, y vuelve a la firma', async ({ page }) => {
   await page.clock.install();
   const cuenta = await centro(page, { veredicto: { tipo: 'SILENCIO' }, enCursoAlCargar: [true, false], sondeo: [true, false] });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   const v = veredicto(page, 'Hoy no te interrumpo con nada.');
   await expect(v.locator('[data-tenti-icono]')).toHaveAttribute('data-estado', 'pensando', { timeout: 60_000 });
 

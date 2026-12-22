@@ -41,7 +41,7 @@ export function DialogoInvitar({ clase, onCerrar, onEnviadas }: {
 function Contenido({ clase, onCerrar, onEnviadas }: { clase: ClasePorLlenar; onCerrar: () => void; onEnviadas: (texto: string) => void }) {
   const url = `/api/rendimiento/llenar-clases/${encodeURIComponent(clase.sesionId)}`;
   const { studio } = useStudio();
-  const { datos, cargando, error, recargar } = useLectura<ListaDeClase>(url);
+  const { datos, cargando, error, recargar } = useLectura<ListaDeClase>(url, 'clase');
   // `null`: aún no ha tocado nada y van marcadas todas las que se pueden invitar.
   const [elegidas, setElegidas] = useState<ReadonlySet<string> | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -141,11 +141,11 @@ function Contenido({ clase, onCerrar, onEnviadas }: { clase: ClasePorLlenar; onC
                   </li>
                 ))}
                 {datos.noInvitables.map(c => (
-                  <li key={c.socioId} className="flex items-center gap-3 py-2.5 opacity-70">
+                  <li key={c.socioId} className="flex items-center gap-3 py-2.5">
                     <span aria-hidden className="size-4 shrink-0 rounded-[3px] border border-border bg-muted" />
                     <Iniciales nombre={c.nombre} />
                     <span className="min-w-0">
-                      <span className="block text-[13.5px] font-semibold text-foreground">{c.nombre}</span>
+                      <span className="block text-[13.5px] font-semibold text-muted-foreground">{c.nombre}</span>
                       <span className="block text-[12.5px] text-muted-foreground">No se le escribe: {c.porQue ?? 'no se puede ahora'}</span>
                     </span>
                   </li>
@@ -167,7 +167,7 @@ function Contenido({ clase, onCerrar, onEnviadas }: { clase: ClasePorLlenar; onC
         </aside>
       </div>
 
-      <DialogFooter className="flex flex-row flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:justify-between">
+      <DialogFooter className="mx-0 mb-0 flex flex-row flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:justify-between">
         <p role="status" className="min-w-0 flex-1 basis-48 text-left text-[12.5px] text-muted-foreground">
           {fallo ? <span role="alert" className="text-destructive">{fallo}</span>
             : datos && (demasiadas ? `Elige ${tope} como mucho: es lo sensato para las plazas que quedan.` : `Se ${marcadas.size === 1 ? 'enviará 1 mensaje' : `enviarán ${marcadas.size} mensajes`}. Como mucho, ${tope} para esta clase.`)}

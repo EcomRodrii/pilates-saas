@@ -1,6 +1,6 @@
 // Quién puede usar el asistente: la propietaria y la gerencia (fundador,
 // 5-oct-2026). Recepción e instructoras, no. La ÚNICA lista: la ruta, ⌘K y la
-// barra del Centro de Control la leen de aquí. Qué herramientas se le ofrecen a
+// barra de Rendimiento la leen de aquí. Qué herramientas se le ofrecen a
 // cada rol lo decide cada herramienta con lib/permisos-reglas.ts
 // (`herramientasDelRol`, en herramientas/definiciones.ts): a la gerente, nada
 // de dinero.

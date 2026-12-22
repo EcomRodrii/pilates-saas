@@ -527,7 +527,7 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
   const expira = caducidadCodigoReactivacion();
   const { error } = await admin.from('codigos_descuento').insert({
     id: uid(), studio_id: r.studioId, codigo,
-    descripcion: `Reactivación de ${nombre} (Centro de Control)`,
+    descripcion: `Reactivación de ${nombre} (Rendimiento)`,
     tipo: 'PORCENTAJE', valor: pct, usos: 0, usos_max: 1,
     expira, activo: true, creado_en: new Date().toISOString(),
   });
@@ -623,7 +623,7 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
   );
   if (error) return rechazoDelProveedor(r, error);
   // El código va en el detalle (`detalleDeEnvio`) para que quede visible en el feed
-  // "Actividad" del Centro de Control: el propietario tiene que poder ver qué se
+  // "Actividad" de Rendimiento: el propietario tiene que poder ver qué se
   // prometió. Se reconstruye con el id de la recomendación (es determinista).
   return { ok: true, codigo: 'EMAIL_ENVIADO', conCodigoDescuento: !!codigoDescuento };
 }

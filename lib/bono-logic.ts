@@ -385,7 +385,7 @@ export function mesesDeCiclo(plan: Partial<Pick<PlanTarifa, 'periodicidadMeses'>
  * ciclo dura `mesesDeCiclo`. Una trimestral de 240 € son 80 € al mes, no 240.
  *
  * Quien valore una cuota por mes o por clase (el margen de Informes, el valor
- * mensual de una socia y el precio medio de la sesión del Centro de Control)
+ * mensual de una socia y el precio medio de la sesión de Rendimiento)
  * parte de aquí, nunca de `precio` a pelo: con `precio` a pelo una trimestral
  * contaba ×3 y una anual ×12. Solo para `tipo: 'MENSUAL'`: en BONO y PUNTUAL la
  * periodicidad no significa nada.

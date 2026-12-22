@@ -8,7 +8,7 @@
 // Dos reglas distintas, y se dicen las dos:
 // · Ocupación (`lib/informes/clases.ts`): vinieron + faltaron + sin pasar lista.
 // · Asistentes del margen (`lib/decision/margen-clase.ts`, que también usa el
-//   Centro de Control y no se toca): vinieron + sin pasar lista, sin las faltas.
+//   Rendimiento y no se toca): vinieron + sin pasar lista, sin las faltas.
 
 import { Fragment, useState } from 'react';
 import { ChevronRight } from 'lucide-react';

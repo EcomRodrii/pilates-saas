@@ -1258,7 +1258,7 @@ export const CATEGORIA_ETIQUETA: Record<NotificationCategory, string> = {
   pagos: 'Pagos y bonos',
   marketing: 'Novedades y promociones',
   sistema: 'Sistema',
-  decisiones: 'Centro de Control',
+  decisiones: 'Rendimiento',
   red: 'Tentare Network',
   mensajeria: 'Mensajes',
 };

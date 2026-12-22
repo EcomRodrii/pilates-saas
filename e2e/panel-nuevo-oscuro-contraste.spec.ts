@@ -55,7 +55,10 @@ const PANTALLAS: [string, string][] = [
   ['informes', 'informes'],
   ['configuracion', 'configuracion'],
   ['modulos', 'explorar-funciones'],
-  ['automatizaciones', 'automatizaciones'],
+  ['rendimiento', 'rendimiento'],
+  ['oportunidades', 'rendimiento?tab=oportunidades'],
+  ['autopilot', 'rendimiento?tab=autopilot'],
+  ['campanas', 'rendimiento?tab=campanas'],
 ];
 
 for (const [nombre, ruta] of PANTALLAS) {

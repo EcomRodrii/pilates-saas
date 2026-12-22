@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 // Rendimiento · Resumen: las clases por llenar y lo que ha hecho Autopilot este mes.
 // Va aparte de las cifras porque no depende del periodo y tiene otra puerta: solo
-// PROPIETARIO y con el plan que lo incluye, como el Centro de Control. Solo lee.
+// PROPIETARIO y con el plan que lo incluye, como Rendimiento. Solo lee.
 export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });

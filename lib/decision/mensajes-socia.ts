@@ -4,7 +4,7 @@
 // cual a la socia sería absurdo. Aquí se genera el mensaje cálido y correcto que
 // de verdad se le manda (por email al aprobar, o por WhatsApp con un clic).
 // Módulo PURO (sin red ni imports de servidor): lo usan el ejecutor (Inngest) y
-// la tarjeta del Centro de Control (navegador).
+// la tarjeta de Rendimiento (navegador).
 
 export interface MensajeSocia {
   asunto: string; // para el email
@@ -71,7 +71,7 @@ export function esDeudaPorComprobar(tipo: string, datos: Datos): boolean {
 
 /**
  * Los datos con los que redactar el mensaje que la PROPIETARIA abre a mano (el
- * WhatsApp del Centro de Control), con la deuda comprobada por el servidor al
+ * WhatsApp de Rendimiento), con la deuda comprobada por el servidor al
  * pulsar (`deudaVigente`, de GET /api/decisiones/[id]/deuda):
  * - una deuda vigente → el importe de ahora, no el de cuando se generó;
  * - ya pagada (0) o sin poder comprobarla (null/ausente) → `null`: no se le
@@ -217,7 +217,7 @@ export function mensajeParaSocia(tipo: string, datos: Datos, estudioNombre: stri
           cuerpo: `¡Hola ${nombre}! Te escribimos de ${estudio}: ${cuando}. Para que tu cuota siga sin cortes, ¿puedes actualizarla desde tu perfil, en «Pago»? Si prefieres pagar de otra forma, dínoslo y lo vemos.`,
         };
       }
-      // RIESGO_COBRO es una estimación: se queda en el Centro de Control para la
+      // RIESGO_COBRO es una estimación: se queda en Rendimiento para la
       // propietaria y no se le escribe nada a la clienta. Sin motivo reconocible,
       // tampoco: mejor no escribir que afirmar una deuda que no consta.
       return null;

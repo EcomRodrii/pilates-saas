@@ -10,7 +10,7 @@ import { Baldosa, BotonVivo, fondoTenido } from '@/components/dashboard/vivo';
 // El Contrato del Decision OS — se dice UNA sola vez (mismo patrón que
 // bienvenidaVistaEn/onboardingDescartadoEn) y no se repite: se demuestra
 // solo, mensaje a mensaje, o su ausencia. A diferencia de la bienvenida (que
-// sustituye el layout entero), este vive dentro de Centro de Control — es una
+// sustituye el layout entero), este vive dentro de Rendimiento — es una
 // promesa sobre ESTA pantalla, no sobre el producto entero.
 //
 // `hayAnalisis`: se enseña cuando ya hay algo que la pantalla pueda cumplir.
@@ -29,7 +29,7 @@ export function ContratoDecisionOS({ hayAnalisis }: { hayAnalisis: boolean }) {
       <section aria-labelledby="contrato-cdc" className="flex flex-col gap-4 rounded-t-card border border-border p-5 shadow-t-card sm:flex-row sm:items-start sm:p-6" style={fondoTenido('magenta', 14)}>
         <Baldosa tono="magenta" Icono={Handshake} />
         <div className="min-w-0 flex-1">
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground/55">El contrato del Centro de Control</p>
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-foreground/55">El contrato de Rendimiento</p>
           <h2 id="contrato-cdc" className="mt-1 text-[18px] font-bold leading-snug text-foreground">Solo te interrumpiré cuando crea que merece la pena.</h2>
           <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground text-pretty">
             Si te escribo, es porque creo que esa decisión puede cambiar el rumbo de tu negocio.
@@ -45,7 +45,7 @@ export function ContratoDecisionOS({ hayAnalisis }: { hayAnalisis: boolean }) {
     <Card style={{ borderLeft: '4px solid var(--brand-secondary)' }}>
       <CardContent className="flex flex-col gap-3">
         <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          El contrato del Centro de Control
+          El contrato de Rendimiento
         </span>
         <p className="text-[16px] font-semibold leading-snug text-foreground">
           Solo te interrumpiré cuando crea que merece la pena.

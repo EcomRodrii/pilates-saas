@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 //  POST → crea las invitaciones de las elegidas (`{ socioIds }`) y se las pasa al
 //         ejecutor. El clic de la propietaria ES la aprobación: nada sale sin él.
 //
-// Solo PROPIETARIO y con el plan que lo incluye, como el Centro de Control. El
+// Solo PROPIETARIO y con el plan que lo incluye, como Rendimiento. El
 // estudio sale SIEMPRE de la sesión: las lecturas van con service-role.
 async function autorizar(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);

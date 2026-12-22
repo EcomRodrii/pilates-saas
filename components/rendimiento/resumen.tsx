@@ -18,7 +18,7 @@ import { ListaRiesgoCorta } from './clientas-riesgo';
 import { EstadoCampanaInsignia } from './campanas';
 import { useCampanas } from './usar-campanas';
 import { BOTON_TEXTO, CABECERA_TABLA, CELDA, Esqueleto, Insignia, NoSePudo, Tarjeta, TituloBloque, useLectura, type Lectura } from './piezas';
-import type { PestanaRendimiento } from './pantalla';
+import type { IrA } from './pantalla';
 
 const entero = (n: number) => n.toLocaleString('es-ES');
 type ClaveCifra = 'ingresosCampanas' | 'reservasCampanas' | 'clientasNuevas' | 'plazasLlenadas';
@@ -45,7 +45,8 @@ function Variacion({ c }: { c: Cifra }) {
 function Cifras({ lectura }: { lectura: Lectura<CifrasResumen> }) {
   const { datos, cargando, error, recargar } = lectura;
   const [elegida, setElegida] = useState<ClaveCifra | null>(null);
-  if (!datos) return cargando ? <Esqueleto etiqueta="Cargando las cifras" className="h-80" /> : <Tarjeta sinRelleno><NoSePudo texto={error ?? ''} onReintentar={recargar} /></Tarjeta>;
+  // Con un fallo no se dejan las cifras del periodo anterior bajo el rótulo del nuevo.
+  if (!datos || error) return cargando ? <Esqueleto etiqueta="Cargando las cifras" className="h-80" /> : <Tarjeta sinRelleno><NoSePudo texto={error ?? ''} onReintentar={recargar} /></Tarjeta>;
   const visibles = CIFRAS.flatMap(d => { const c = datos[d.clave]; return c ? [{ ...d, c }] : []; });
   const actual = visibles.find(v => v.clave === elegida) ?? visibles[0];
   const vacio = actual.c.total === 0 && actual.c.anterior === 0;
@@ -84,7 +85,8 @@ function Cifras({ lectura }: { lectura: Lectura<CifrasResumen> }) {
 }
 
 function Origenes({ lectura }: { lectura: Lectura<CifrasResumen> }) {
-  if (!lectura.datos) return null;
+  if (lectura.error) return null; // Ya lo dice «Cómo va», que es la misma lectura.
+  if (!lectura.datos) return <Esqueleto etiqueta="Cargando el origen de las reservas" />;
   const partes = partesPorOrigen(lectura.datos.reservasPorOrigen);
   return (
     <Tarjeta titulo="Reservas por origen" id="origenes-titulo" sub="Por dónde llegaron a tu página de reservas.">
@@ -100,7 +102,7 @@ export function textoLimites(c: AutonomiaConfig): string {
   return `Como mucho ${c.maxDiario} ${c.maxDiario === 1 ? 'mensaje' : 'mensajes'} al día y uno por cliente cada ${c.diasEntreMensajes} ${c.diasEntreMensajes === 1 ? 'día' : 'días'}. Nunca cobra.`;
 }
 
-function AutopilotEsteMes({ lectura, config, onIr }: { lectura: Lectura<OportunidadesResumen>; config: AutonomiaConfig | null; onIr: (p: PestanaRendimiento) => void }) {
+function AutopilotEsteMes({ lectura, config, onIr }: { lectura: Lectura<OportunidadesResumen>; config: AutonomiaConfig | null; onIr: IrA }) {
   const d = lectura.datos?.autopilotEsteMes;
   return (
     <Tarjeta
@@ -109,8 +111,8 @@ function AutopilotEsteMes({ lectura, config, onIr }: { lectura: Lectura<Oportuni
       derecha={config && (config.activa ? <Insignia tono="exito" punto>Activo</Insignia> : <Insignia punto>En pausa</Insignia>)}
     >
       {!d ? (lectura.error ? <NoSePudo texto={lectura.error} onReintentar={lectura.recargar} /> : <div role="status" aria-label="Cargando" className="h-16 animate-pulse rounded-lg bg-muted" />) : (
-        <dl className="grid grid-cols-3 divide-x divide-border">
-          {[['Mensajes', d.mensajes], ['Han vuelto', d.clientasRecuperadas], ['Plazas', d.plazasLlenadas]].map(([t, v], i) => (
+        <dl className="grid grid-cols-2 divide-x divide-border">
+          {[['Mensajes', d.mensajes], ['Han vuelto', d.clientasRecuperadas]].map(([t, v], i) => (
             <div key={t} className={cn('flex flex-col', i > 0 && 'pl-4')}>
               <dt className="order-2 text-[12.5px] text-muted-foreground">{t}</dt>
               <dd className="order-1 text-[22px] font-semibold tabular-nums text-foreground">{entero(v as number)}</dd>
@@ -128,7 +130,7 @@ function AutopilotEsteMes({ lectura, config, onIr }: { lectura: Lectura<Oportuni
   );
 }
 
-function CampanasRecientes({ verDinero, onIr }: { verDinero: boolean; onIr: (p: PestanaRendimiento) => void }) {
+function CampanasRecientes({ verDinero, onIr }: { verDinero: boolean; onIr: IrA }) {
   const { campanas, recargar } = useCampanas();
   const cifra = (v: number | null | undefined) => (v == null ? '—' : entero(v));
   return (
@@ -175,22 +177,22 @@ export function Resumen({ dias, verDinero, hoy, ia, onIr }: {
     config: AutonomiaConfig | null; oportunidades: Lectura<OportunidadesResumen>; riesgo: Lectura<ListaRiesgo>;
     onInvitar: (c: ClasePorLlenar) => void; onVerPropuesta: (id: string) => void;
   };
-  onIr: (p: PestanaRendimiento) => void;
+  onIr: IrA;
 }) {
-  const cifras = useLectura<CifrasResumen>(`/api/rendimiento/resumen?dias=${dias}`);
+  const cifras = useLectura<CifrasResumen>(`/api/rendimiento/resumen?dias=${dias}`, 'clientasNuevas');
   const clases = ia?.oportunidades.datos?.clasesPorLlenar;
   const riesgo = ia?.riesgo.datos;
   return (
     <div className="flex flex-col gap-6">
       {hoy}
       <div className="flex flex-col gap-3">
-        <TituloBloque id="cifras-titulo" sub="Comparado con los días anteriores." derecha={<button type="button" className={BOTON_TEXTO} onClick={() => onIr('campanas')}>Ver atribución</button>}>Cómo va</TituloBloque>
+        <TituloBloque id="cifras-titulo" sub="Comparado con los días anteriores." derecha={<button type="button" className={BOTON_TEXTO} onClick={() => onIr('campanas', 'atribucion-titulo')}>Ver atribución</button>}>Cómo va</TituloBloque>
         <Cifras lectura={cifras} />
       </div>
 
       {ia && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Tarjeta titulo="Clases por llenar" id="clases-resumen-titulo" sub="Con sitio y pocas reservas para lo que suelen tener." derecha={clases && clases.total > 0 && <button type="button" className={BOTON_TEXTO} onClick={() => onIr('oportunidades')}>Ver todas</button>}>
+          <Tarjeta titulo="Clases por llenar" id="clases-resumen-titulo" sub="Con sitio y pocas reservas para lo que suelen tener." derecha={clases && clases.total > 0 && <button type="button" className={BOTON_TEXTO} onClick={() => onIr('oportunidades', 'clases-titulo')}>Ver todas</button>}>
             {ia.oportunidades.error ? <NoSePudo texto={ia.oportunidades.error} onReintentar={ia.oportunidades.recargar} />
               : !clases ? <div role="status" aria-label="Cargando clases" className="h-28 animate-pulse rounded-lg bg-muted" />
                 : clases.total === 0 ? <p className="py-4 text-[13px] text-muted-foreground">Ninguna clase floja a la vista. Se revisan cada día.</p>
@@ -200,7 +202,7 @@ export function Resumen({ dias, verDinero, hoy, ia, onIr }: {
             titulo={<span className="inline-flex items-center gap-2">Clientes en riesgo{riesgo && riesgo.clientas.length > 0 && <Insignia tono="peligro">{riesgo.clientas.length}</Insignia>}</span>}
             id="riesgo-resumen-titulo"
             sub="Han dejado de venir o vienen mucho menos."
-            derecha={riesgo && riesgo.clientas.length > 0 && <button type="button" className={BOTON_TEXTO} onClick={() => onIr('oportunidades')}>Ver todos</button>}
+            derecha={riesgo && riesgo.clientas.length > 0 && <button type="button" className={BOTON_TEXTO} onClick={() => onIr('oportunidades', 'riesgo-titulo')}>Ver todos</button>}
           >
             {ia.riesgo.error ? <NoSePudo texto={ia.riesgo.error} onReintentar={ia.riesgo.recargar} />
               : !riesgo ? <div role="status" aria-label="Cargando clientes" className="h-28 animate-pulse rounded-lg bg-muted" />

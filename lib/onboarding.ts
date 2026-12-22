@@ -225,7 +225,7 @@ const AUTOMATIZACIONES_ONBOARDING: { id: string; trigger: string; label: string;
  * estudio" (marketing) se queda fuera a propósito — el módulo existe pero
  * está detrás de un feature flag desactivado, no del onboarding. "Centro de
  * Control" no es una categoría de pasos: son enlaces directos a los informes
- * que YA existen (/informes, /equipo/rendimiento) — Centro de Control en sí
+ * que YA existen (/informes, /equipo/rendimiento) — Rendimiento en sí
  * es un motor de recomendaciones, no un panel de KPIs, y este onboarding no
  * lo reconstruye ahí.
  */

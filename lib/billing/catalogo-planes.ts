@@ -226,8 +226,8 @@ export const CATEGORIAS: CategoriaPlan[] = [
     titulo: 'Decisiones',
     filas: [
       { nombre: 'Informes de ocupación e ingresos', valor: TODOS },
-      { nombre: 'Centro de Control', detalle: 'Un solo aviso al día, y solo cuando de verdad merece interrumpirte.', valor: porFeature('decisiones') },
-      { nombre: 'Piloto automático', detalle: 'Ejecuta solo lo que ya has aprobado muchas veces.', valor: porFeature('decisiones') },
+      { nombre: 'Rendimiento', detalle: 'Las oportunidades de cada día, clases por llenar y clientes en riesgo. El resumen, las campañas y las automatizaciones van en todos los planes.', valor: porFeature('decisiones') },
+      { nombre: 'Autopilot (piloto automático)', detalle: 'Hace solo lo que tú le permites, con tus límites.', valor: porFeature('decisiones') },
       { nombre: 'Riesgo de fuga y de impago', valor: porFeature('decisiones') },
       // Hoy, lo que Estudio tiene de más frente a Founding Studio de pago (15-oct-2026);
       // la app propia del estudio se añade aquí cuando se pueda pedir de verdad.

@@ -7,7 +7,7 @@ const base = {
   estudioNombre: 'Estudio Aurora', cierraEl: '2026-12-14', diasRestantes: 14,
   urlPlan: 'https://app.example.com/suscripcion',
 };
-const COMPLEMENTOS = 'Con ese plan, el Centro de Control, las sustituciones automáticas y la redacción con IA van aparte, como complementos.';
+const COMPLEMENTOS = 'Con ese plan, Rendimiento, las sustituciones automáticas y la redacción con IA van aparte, como complementos.';
 
 test('el primero dice lo aprobado: límite, fecha, precio, complementos y cómo se quita el plazo', () => {
   const c = correoMargenGratis({ ...base, tipo: 'inicio' });

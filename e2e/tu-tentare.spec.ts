@@ -1,6 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir } from './panel-sembrado';
-import { accesoProducto, tieneFeature } from '../lib/billing/entitlements.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Tu Tentare» (P2.5): el catálogo de módulos en Configuración › Tu panel.
@@ -175,18 +174,14 @@ test.describe('Configuración · Tu Tentare', () => {
     expect(cuenta.puts).toHaveLength(1);
   });
 
-  test('plan Founding: Centro de Control dice qué plan necesita (si `tieneFeature` dice que falta) y se pone y se quita igual que en el cajón', async ({ page }) => {
-    const cuenta = await abrir(page, { plan: 'BASE', ocultos: ['/centro-de-control'] });
-    const cdc = fila(page, '/centro-de-control');
-    // La misma cifra que la fila «Tu menú»: 20 módulos (con Festivos, 14-oct, Apps e integraciones y Clases online, 9-dic, y sin Actualizaciones, 12-nov ni Plan de Tentare, 22-nov), uno quitado.
-    await expect(page.getByText('En tu menú: 19 de 20.')).toBeVisible({ timeout: 60_000 });
-    const base = { plan: 'BASE', subscriptionStatus: 'active' };
-    const falta = accesoProducto(base) && !tieneFeature(base, 'decisiones');
-    await expect(cdc.getByText(/^Desde el plan /)).toHaveCount(falta ? 1 : 0);
-    await expect(cdc.getByRole('link', { name: 'Ver planes' })).toHaveCount(falta ? 1 : 0);
-    if (falta) await expect(cdc.getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/suscripcion');
-    await cdc.getByRole('switch').click();
-    await expect(cdc.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  test('plan Founding: Rendimiento no pide ningún plan (sus partes de siempre van con todos) y se pone y se quita igual que en el cajón', async ({ page }) => {
+    const cuenta = await abrir(page, { plan: 'BASE', ocultos: ['/rendimiento'] });
+    const rendimiento = fila(page, '/rendimiento');
+    // La misma cifra que la fila «Tu menú»: 19 módulos (Centro de Control y Automatizaciones son uno desde el 21-dic), uno quitado.
+    await expect(page.getByText('En tu menú: 18 de 19.')).toBeVisible({ timeout: 60_000 });
+    await expect(rendimiento.getByText(/^Desde el plan /)).toHaveCount(0);
+    await rendimiento.getByRole('switch').click();
+    await expect(rendimiento.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     expect(cuenta.puts).toEqual([{ ocultos: [] }]);
   });
 

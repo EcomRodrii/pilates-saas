@@ -95,7 +95,7 @@ async function montar(page: Page, opts: {
     return json(route, []);
   });
 
-  await page.goto('/automatizaciones');
+  await page.goto('/rendimiento?tab=autopilot');
   await page.getByRole('button', { name: 'Reglas', exact: true }).click({ timeout: 30_000 });
   return { cuenta, sondaHecha };
 }

@@ -7,8 +7,8 @@
 //
 // Solo PROPIETARIO/MANAGER (`puedeGestionarPortalHome`), como la RLS de
 // `campanas_enlace` y de `widget_eventos`: este gate es defensa en profundidad.
-// El dinero (ingresos, coste) solo con `puedeVerFinanzas`; a MANAGER la base se lo da a
-// null y aquí no se pinta.
+// Los ingresos, solo con `puedeVerFinanzas`: a MANAGER la base se los da a null y aquí no se
+// pintan. El gasto lo apunta quien crea la campaña, y su coste por cliente sí lo ve.
 import { useId, useState } from 'react';
 import { Megaphone, Pencil, Search, Trash2 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';

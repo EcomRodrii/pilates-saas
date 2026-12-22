@@ -10,7 +10,7 @@ import { SeveridadBadge } from './severidad-badge';
 import type { ImpactoAPI, RecomendacionAPI } from './use-decisiones';
 import type { MensajeParaSocia } from '@/lib/decision/mensajes-socia';
 
-// Reorganización Centro de Control §3 (PR3): sustituye a RecommendationCard +
+// Reorganización Rendimiento §3 (PR3): sustituye a RecommendationCard +
 // SeguimientoPendiente — una sola lista de situaciones abiertas, en vez de
 // dos grids con 5 encabezados de sección para lo que conceptualmente es una
 // sola cosa. El orden lo decide `usar-situaciones.ts` concatenando en bloques fijos

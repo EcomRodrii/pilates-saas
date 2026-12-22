@@ -42,7 +42,7 @@ export function HoyMereceTuAtencion({ s, onVerPendiente }: { s: Situaciones; onV
         <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
           <span className="rounded-full bg-foreground px-2.5 py-0.5 font-semibold text-background">Hoy merece tu atención</span>
           {especialista && <span className="rounded-full border border-border bg-card px-2.5 py-0.5 font-semibold text-foreground">{especialista.nombre}</span>}
-          {data.resumen && <span className="text-foreground sm:ml-auto">{analizado(data.resumen.generadoEn)}</span>}
+          {data.resumen?.generadoEn && <span className="text-foreground sm:ml-auto">{analizado(data.resumen.generadoEn)}</span>}
         </div>
       )}
     />

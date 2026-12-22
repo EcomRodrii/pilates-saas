@@ -18,7 +18,7 @@ export interface RecomendacionParaAutopilot {
 
 /**
  * Avisos de dinero: reclamar un recibo pendiente también es un contacto con
- * una clienta, pero no es crecimiento y se gestiona en el Centro de Control.
+ * una clienta, pero no es crecimiento y se gestiona en Rendimiento.
  */
 const TIPOS_DE_COBRO: ReadonlySet<string> = new Set(['COBRAR_PENDIENTE', 'RECUPERAR_PAGOS']);
 

@@ -1,7 +1,7 @@
 // Herramientas generales: el resumen del estudio y la bandeja de «qué revisar
 // hoy». La bandeja es la MISMA que la home (`contarConteosEstudio` +
 // `construirEstadoEstudio`), con su gate por rol: lo que este rol no puede ver
-// ni se cuenta. El veredicto del día solo para quien ve el Centro de Control.
+// ni se cuenta. El veredicto del día solo para quien ve Rendimiento.
 
 import { contarConteosEstudio } from '@/lib/estado-estudio-servidor';
 import { construirEstadoEstudio } from '@/lib/estado-estudio';

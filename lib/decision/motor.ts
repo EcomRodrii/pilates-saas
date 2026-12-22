@@ -39,7 +39,7 @@ export function calcularExpiraciones(pendientesActuales: Recomendacion[], candid
 // Simplificación MVP: hora UTC. La zona horaria real del estudio (config de
 // studios) se resuelve en Fase B, igual que hace verifactu.ts con Madrid.
 function momentoDiaDe(now: Date): 'MANANA' | 'TARDE' | 'NOCHE' {
-  // Hora local del estudio, no UTC — con UTC el saludo del Centro de Control
+  // Hora local del estudio, no UTC — con UTC el saludo de Rendimiento
   // se desincronizaba del resto de pantallas (que usan la hora del navegador)
   // hasta 2h en verano (CEST), diciendo "Buenas tardes" cuando ya era de noche.
   const hora = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hour12: false, timeZone: TZ_ESTUDIO }).format(now)) % 24;

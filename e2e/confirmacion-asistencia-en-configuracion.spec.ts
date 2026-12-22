@@ -4,7 +4,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 // «Pedir confirmación a quien suele no venir», ahora entre las reglas de
 // reserva.
 //
-// Vivía sola en Centro de Control, bajo un desplegable cerrado por defecto: se
+// Vivía sola en Rendimiento, bajo un desplegable cerrado por defecto: se
 // cancelaban reservas y la propietaria no encontraba dónde se decidía eso.
 //
 // Lo que este test protege no es la mudanza, es lo que la mudanza podía romper:
@@ -62,7 +62,7 @@ async function abrir(page: Page, opts: { conPlan: boolean }) {
   // ⚠️ Después del comodín `**/api/**`: Playwright prueba las rutas en orden
   // INVERSO al registro, así que puesta antes no la vería nadie.
   await page.route('**/api/decisiones/confirmacion-riesgo', route => {
-    if (!opts.conPlan) return json(route, { error: 'Tu plan no incluye el Centro de Control' }, 403);
+    if (!opts.conPlan) return json(route, { error: 'Tu plan no incluye esta parte de Rendimiento' }, 403);
     if (route.request().method() === 'PUT') {
       puts.push(route.request().postDataJSON());
       return json(route, route.request().postDataJSON());
@@ -118,7 +118,7 @@ test('sin plan no se pulsa, y se dice por qué', async ({ page }) => {
     const b = await page.getByRole('dialog').boundingBox();
     return b ? Math.round(b.x + b.width) : null;
   }).toBe(ancho);
-  await expect(page.getByText(/Esta regla va con el Centro de Control/)).toBeVisible();
+  await expect(page.getByText(/Esta regla va con el complemento Rendimiento/)).toBeVisible();
 
   // Deshabilitado DE VERDAD, no solo apagado: un interruptor que se deja pulsar
   // y no hace nada es indistinguible de uno roto.

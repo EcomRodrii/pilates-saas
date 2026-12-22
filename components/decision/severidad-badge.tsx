@@ -2,7 +2,7 @@ import { AlertTriangle, AlertCircle, CircleDashed, type LucideIcon } from 'lucid
 import { EstadoAjuste, type TonoEstado } from '@/components/configuracion/shell/estado-ajuste';
 import { SEVERIDAD_INFO, type NivelSeveridad } from '@/lib/decision/severidad';
 
-// Auditoría de arquitectura de Centro de Control (22-sep-2026): los emojis
+// Auditoría de arquitectura de Rendimiento (22-sep-2026): los emojis
 // 🔥/⚠️/ℹ️ no son accesibles (WCAG 1.4.1: nunca solo color, y un emoji sin
 // texto no cuenta como icono con significado propio), no responden al tema
 // ni al modo oscuro (los pinta la fuente de emoji del sistema), y en un panel
@@ -13,7 +13,7 @@ import { SEVERIDAD_INFO, type NivelSeveridad } from '@/lib/decision/severidad';
 // SEVERIDAD_INFO (lib/decision/severidad.ts) no se toca: el Action Center del
 // Dashboard (components/decision/action-center.tsx) sigue leyendo su campo
 // `emoji` tal cual — este componente es solo una segunda forma de PINTAR el
-// mismo nivel, para las dos pantallas de Centro de Control que lo usaban con
+// mismo nivel, para las dos pantallas de Rendimiento que lo usaban con
 // emoji (VeredictoDelDia, RecommendationCard).
 const TONO: Record<NivelSeveridad, TonoEstado> = {
   CRITICO: 'problema',
