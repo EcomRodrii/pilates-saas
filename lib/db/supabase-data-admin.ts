@@ -4669,9 +4669,10 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
-  const { data: ses } = await admin
+  const { data: ses, error: eSes } = await admin
     .from('sesiones').select('tipo_clase_id, cancelada')
     .eq('id', params.sesionId).eq('studio_id', params.studioId).maybeSingle();
+  if (eSes) return { error: 'No se ha podido leer la clase.' };
   if (!ses) return { error: 'Sesión no encontrada' };
   const tipoClaseId = ses.tipo_clase_id as string | null;
 
@@ -4684,10 +4685,12 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   // Incluye PENDIENTE_APROBACION (Fase 2a) — cierra un gap que ya existía en
   // dbCancelarReservasPorSesiones (solo CONFIRMADA/LISTA_ESPERA): sin esto,
   // una reserva pendiente de aprobar quedaría huérfana en una sesión cancelada.
-  const { data: afectadas } = await admin
+  const { data: afectadas, error: eAfectadas } = await admin
     .from('reservas').select('id, socio_id, estado')
     .eq('sesion_id', params.sesionId)
     .in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+  // Un fallo de lectura NO es «nadie tenía reserva»: la clase ya está cancelada y sus reservas siguen vivas.
+  if (eAfectadas) return { error: 'La clase se ha cancelado pero no se han podido leer sus reservas.', claseCancelada: true };
   // ORDEN CRÍTICO: el aviso va ANTES del UPDATE, nunca después.
   // `clase.cancelada` resuelve destinatarias en servidor filtrando
   // estado IN ('CONFIRMADA','LISTA_ESPERA','PENDIENTE_APROBACION')

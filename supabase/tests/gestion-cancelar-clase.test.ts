@@ -217,3 +217,23 @@ test('la instructora, sin sesión, otra sede, una clase empezada o sin clase ind
   assert.match(((await r.json()) as { error: string }).error, /ya ha empezado/);
   assert.equal((await sesion(empezada)).cancelada, false);
 });
+
+test('una cancelación cortada a medias (clase cancelada a mano con reservas vivas) se reanuda y devuelve el bono una vez', async () => {
+  const ses = await montarSesion(A.studioId, 11);
+  const socia = await crearSocia(admin, A.studioId);
+  const bono = await montarBono(A.studioId, socia, 4);
+  const reserva = await reservarConBono(A.studioId, ses, socia, bono);
+  // Estado que deja un proceso que murió tras marcar la clase y antes de cancelar sus reservas.
+  const { error } = await admin.from('sesiones').update({ cancelada: true, cancelada_motivo: null }).eq('id', ses);
+  assert.equal(error, null, error?.message);
+  assert.equal(await estadoDe(reserva), 'CONFIRMADA');
+
+  const r = await cancelar(tkRec, ses);
+  assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+  assert.equal(await estadoDe(reserva), 'CANCELADA');
+  assert.equal(await saldoDe(bono), 4);
+
+  // Ya sin nada pendiente, repetir sí es un 409.
+  assert.equal((await cancelar(tkRec, ses)).status, 409);
+  assert.equal(await saldoDe(bono), 4);
+});

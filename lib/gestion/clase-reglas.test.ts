@@ -61,7 +61,7 @@ test('/api/gestion/clase: cancelar pasa por el mismo guardián de rol y sede, y 
   assert.ok(ruta.indexOf('puedeGestionarCalendario(sesion.rol)') < ruta.indexOf('cancelarClaseGestion('), 'el rol se comprueba antes de cancelar');
   const servidor = readFileSync(join(RAIZ, 'lib/gestion/clase-servidor.ts'), 'utf8');
   const cuerpo = servidor.slice(servidor.indexOf('export async function cancelarClaseGestion'));
-  assert.match(cuerpo, /\.eq\('cancelada', false\)/, 'reclama la cancelación solo si sigue sin cancelar');
+  assert.match(cuerpo, /\.or\('cancelada\.is\.null,cancelada\.eq\.false'\)/, 'reclama la cancelación solo si sigue sin cancelar');
   assert.match(cuerpo, /\.gt\('inicio'/, 'y solo si no ha empezado');
   assert.match(cuerpo, /\.eq\('studio_id', p\.studioId\)/, 'siempre dentro de la sede de la sesión');
   assert.match(cuerpo, /motivo: 'estudio_cancela'/, 'a mano: sin motivo de sistema');

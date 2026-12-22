@@ -256,9 +256,7 @@ export function ListaClase() {
         <HojaAcciones
           abierta={confirmarCancelar}
           titulo="¿Cancelar esta clase?"
-          sub={`${clase.tipo} · ${sub}. ${cifras.reservas === 0
-            ? 'Nadie tiene reserva.'
-            : 'Se cancelan sus reservas, se avisa a las clientas y se devuelve la sesión del bono según la política del estudio.'} Solo esta clase: si es de una serie, las demás siguen.`}
+          sub={`${clase.tipo} · ${sub}. Se cancelan las reservas activas, se avisa por correo a las clientas con correo y se devuelve la sesión del bono según la política del estudio. Solo esta clase: si es de una serie, las demás siguen.`}
           alCerrar={() => setConfirmarCancelar(false)}
           textoCerrar="Mantener la clase"
           acciones={[{ texto: 'Cancelar la clase', peligro: true, alElegir: () => { void cancelarClase(); } }]}
