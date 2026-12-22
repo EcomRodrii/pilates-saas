@@ -51,6 +51,8 @@ export function puedeIntentarCobro(
   via: ViaCobro,
   /** `yyyy-mm-dd`, el «hoy» del cron de renovaciones. Solo lo usa la vía AUTOMATICO. */
   hoy: string = hoyEnEstudio(),
+  /** A mano (STAFF) también se respeta la marca «sin reintentos»: el cobro de una penalización de una clase cancelada no se aprueba. */
+  opciones?: { rechazarSinReintentos?: boolean },
 ): { ok: true } | { ok: false; motivo: MotivoSinCobro } {
   if (recibo.estado === 'ANULADO' || recibo.trasCancelarCuota === 'ANULADO') return { ok: false, motivo: 'ANULADO' };
 
@@ -59,6 +61,7 @@ export function puedeIntentarCobro(
     // fallido. Una cuota PAUSADA está congelada y no se cobra; una CANCELADA sí
     // (puede ser deuda real), salvo que el recibo esté anulado (arriba).
     if (recibo.estado !== 'PENDIENTE' && recibo.estado !== 'FALLIDO') return { ok: false, motivo: 'NO_PENDIENTE' };
+    if (opciones?.rechazarSinReintentos && recibo.trasCancelarCuota === 'SIN_REINTENTOS') return { ok: false, motivo: 'SIN_REINTENTOS' };
     if (cuota?.estado === 'PAUSADA') return { ok: false, motivo: 'CUOTA_PAUSADA' };
     return { ok: true };
   }

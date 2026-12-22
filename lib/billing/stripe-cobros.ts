@@ -56,6 +56,8 @@ export async function cobrarReciboOffSession(params: {
   studioId: string;
   /** AUTOMATICO = el cobro diario (dunning). Por defecto STAFF: alguien lo pide, o lo aprobó. */
   via?: ViaCobro;
+  /** Aprobar a mano una penalización: un recibo marcado «sin reintentos» (clase cancelada) no se cobra, ni a mano. */
+  rechazarSinReintentos?: boolean;
 }): Promise<ResultadoCobro> {
   // A-10 + Dunning (0041): la Idempotency-Key de Stripe se ancla al recibo Y al
   // número de intento (intentos_reintento). Anclarla SOLO al recibo evitaba el
@@ -137,6 +139,8 @@ export async function cobrarReciboOffSession(params: {
     },
     cuota,
     params.via ?? 'STAFF',
+    undefined,
+    { rechazarSinReintentos: params.rechazarSinReintentos === true },
   );
   if (!permiso.ok) return resultadoSinPermiso(permiso.motivo);
   const intentosLeidos = (recibo.intentos_reintento as number | null) ?? null;
@@ -236,6 +240,7 @@ export async function cobrarReciboOffSession(params: {
   const reserva = await reservarCobroOffSession(admin, {
     studioId: params.studioId, reciboId: params.reciboId, clave: idempotencyKey, via,
     intentos: intentosLeidos, ahoraISO: new Date().toISOString(), checkoutLeido,
+    rechazarSinReintentos: params.rechazarSinReintentos === true,
   });
   if (reserva.tipo === 'ERROR') {
     // No se llegó a Stripe: no se ha cobrado nada y el siguiente intento lo repite.
@@ -251,6 +256,7 @@ export async function cobrarReciboOffSession(params: {
     if (errFila) return { ok: false, error: MENSAJE_RESERVA_SIN_CONFIRMAR, errorCode: 'ERROR_TRANSITORIO' };
     const perdida = clasificarReservaPerdida((fila as FilaReciboReserva | null) ?? null, {
       clave: idempotencyKey, via, cuota, ahora: new Date(), checkoutLeido,
+      rechazarSinReintentos: params.rechazarSinReintentos === true,
     });
     switch (perdida.tipo) {
       case 'NO_ENCONTRADO':

@@ -29,6 +29,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_
 
 const admin = clienteAdminLocal();
 let clase: typeof import('../../app/api/gestion/clase/route.ts');
+let marca: typeof import('../../lib/billing/cobro-off-session-marca.ts');
 let A: StudioFixture;
 let B: StudioFixture;
 let recepcionA: InstructoraFixture;
@@ -125,6 +126,7 @@ async function penalizarConRecibo(studioId: string, socioId: string, reservaId: 
 
 before(async () => {
   clase = await import('../../app/api/gestion/clase/route.ts');
+  marca = await import('../../lib/billing/cobro-off-session-marca.ts');
   A = await crearStudioConPropietaria(admin);
   B = await crearStudioConPropietaria(admin);
   recepcionA = await crearInstructora(admin, A.studioId, 'RECEPCION');
@@ -704,4 +706,56 @@ test('respuesta perdida tras corregir: al reanudar se recupera lo corregido sin 
   assert.equal(otra.status, 409, 'ya recuperado: no hay nada más que hacer');
   assert.equal((await anotadas()).length, 1, 'no se anota dos veces');
   assert.equal(await saldoDe(bono), 4, 'ninguna devolución duplicada');
+});
+
+// ── Cobro a mano de una penalización de una clase cancelada ─────────────────────────────────────────────────────
+// `reservarCobroOffSession` es la puerta atómica a Stripe: con `rechazarSinReintentos` (aprobación manual) un recibo marcado no se reserva.
+const intentosDe = async (id: string) =>
+  ((await admin.from('recibos').select('intentos_reintento').eq('id', id).single()).data as { intentos_reintento: number | null }).intentos_reintento ?? null;
+const reservar = (reciboId: string, via: 'STAFF' | 'AUTOMATICO', rechazarSinReintentos: boolean, intentos: number | null) =>
+  marca.reservarCobroOffSession(admin as never, {
+    studioId: A.studioId, reciboId, clave: `k_${randomUUID().slice(0, 8)}`, via, intentos,
+    ahoraISO: ahoraIso(), ...(rechazarSinReintentos ? { rechazarSinReintentos: true } : {}),
+  });
+
+test('aprobar a mano una penalización de clase cancelada: marcado → no se reserva el cobro; sin marcar → sí (positivo y negativo)', async () => {
+  const sinMarcar = await faltaConRecibo(A.studioId, 21, {});
+  assert.equal((await reservar(sinMarcar.rec, 'STAFF', true, await intentosDe(sinMarcar.rec))).tipo, 'RESERVADA');
+
+  const f = await faltaConRecibo(A.studioId, 21, { proximo_reintento: ahoraIso() });
+  await admin.from('sesiones').update({ cancelada: true }).eq('id', f.ses);
+  const r = await admin.rpc('corregir_asistencias_de_sesion_cancelada', { p_studio_id: A.studioId, p_sesion_id: f.ses, p_puede_mover_dinero: false });
+  assert.equal(r.error, null, r.error?.message);
+  assert.equal((await recibo(f.rec)).estado, 'PENDIENTE');
+  const intentos = await intentosDe(f.rec);
+  // Con la opción de la aprobación manual: no reserva. Sin ella (cobro a mano de otro recibo del estudio): el comportamiento de siempre.
+  assert.equal((await reservar(f.rec, 'STAFF', true, intentos)).tipo, 'PERDIDA');
+  assert.equal((await reservar(f.rec, 'AUTOMATICO', false, intentos)).tipo, 'PERDIDA');
+  const { data } = await admin.from('recibos').select('cobro_off_session_clave').eq('id', f.rec).single();
+  assert.equal((data as { cobro_off_session_clave: string | null }).cobro_off_session_clave, null, 'ninguna marca de cobro en vuelo');
+});
+
+test('⚠️ concurrencia: cobro a mano frente a la cancelación que marca el recibo — nunca queda un cobro reservado sobre un recibo ya marcado', async () => {
+  for (let i = 0; i < 4; i++) {
+    const f = await faltaConRecibo(A.studioId, 22, { proximo_reintento: ahoraIso() });
+    await admin.from('sesiones').update({ cancelada: true }).eq('id', f.ses);
+    const intentos = await intentosDe(f.rec);
+    const [res] = await Promise.all([
+      reservar(f.rec, 'STAFF', true, intentos),
+      admin.rpc('corregir_asistencias_de_sesion_cancelada', { p_studio_id: A.studioId, p_sesion_id: f.ses, p_puede_mover_dinero: false }),
+    ]);
+    const { data } = await admin.from('recibos').select('cobro_off_session_clave, tras_cancelar_cuota, estado').eq('id', f.rec).single();
+    const fila = data as { cobro_off_session_clave: string | null; tras_cancelar_cuota: string | null; estado: string };
+    assert.equal(fila.estado, 'PENDIENTE', 'sin permiso nunca se anula');
+    if (res.tipo === 'RESERVADA') {
+      // Ganó el cobro (ya iba en vuelo cuando se canceló): el recibo se conserva y el cobro en marcha queda a la vista.
+      assert.ok(fila.cobro_off_session_clave, 'la reserva ganadora deja su marca');
+    } else {
+      assert.equal(res.tipo, 'PERDIDA');
+      assert.equal(fila.cobro_off_session_clave, null);
+      assert.equal(fila.tras_cancelar_cuota, 'SIN_REINTENTOS');
+    }
+    // A partir de aquí, nunca se reserva otro cobro a mano sobre este recibo.
+    assert.equal((await reservar(f.rec, 'STAFF', true, intentos)).tipo, 'PERDIDA');
+  }
 });

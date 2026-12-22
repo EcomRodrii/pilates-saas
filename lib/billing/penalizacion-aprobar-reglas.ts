@@ -110,11 +110,12 @@ export interface Plan {
 }
 
 /** Lo que devolvió la lectura del recibo. `ok: false` = no se pudo leer. */
-export type LecturaRecibo = { ok: true; estado: string | null } | { ok: false };
+export type LecturaRecibo = { ok: true; estado: string | null; sinReintentos?: boolean } | { ok: false };
 
 export type Cobro = Pick<ResultadoCobro, 'ok' | 'aviso' | 'errorCode' | 'error' | 'status'>;
 
 const NO_PENDIENTE = 'Esta penalización ya no está pendiente de aprobación.';
+const MENSAJE_CLASE_CANCELADA = 'Esta penalización pertenece a una clase cancelada y ya no se cobra desde aquí. Una persona autorizada la revisa en Cobros.';
 const SIN_CONFIRMAR = 'No hemos podido confirmar el cobro. Puedes reintentar: si ya entró, no se cobra dos veces.';
 const SIN_REGISTRAR = 'Cobro completado en Stripe, pendiente de reconciliación manual.';
 const COBRADA_SIN_MARCAR = 'El cobro ha entrado, pero la penalización no se ha podido marcar como cobrada. Revísala antes de volver a cobrarla.';
@@ -178,7 +179,7 @@ export function planSinConsentimiento(motivo: MotivoSinConsentimiento): Plan {
 
 /** Una FALLIDA puede estar cobrada de verdad: antes de contestar 409 se mira su recibo. */
 export function hayQueLeerReciboAntesDeCobrar(pen: { estado: string; reciboId: string | null }): boolean {
-  return pen.estado === 'FALLIDA' && !!pen.reciboId;
+  return (pen.estado === 'FALLIDA' || pen.estado === 'PENDIENTE_APROBACION') && !!pen.reciboId;
 }
 
 /**
@@ -197,6 +198,8 @@ export function decidirAntesDeCobrar(pen: { estado: string; reciboId: string | n
     return { escritura: { estado: 'COBRADA', desde: ['FALLIDA'] }, desenlace: desenlaces.yaCobrada() };
   }
   if (pen.estado !== 'PENDIENTE_APROBACION' || !pen.reciboId) return { escritura: null, desenlace: desenlaces.noPendiente() };
+  // Una clase cancelada dejó el recibo marcado «sin reintentos»: no se aprueba ni a mano. Mensaje neutro, sin importes.
+  if (recibo?.ok && recibo.sinReintentos) return { escritura: null, desenlace: desenlaces.noPendiente(MENSAJE_CLASE_CANCELADA) };
   return null;
 }
 
@@ -274,6 +277,10 @@ export function planificarTrasCobro(
   if (recibo.estado === 'EN_CURSO' || cobro.errorCode === 'COBRO_EN_MARCHA') {
     return { escritura: null, desenlace: desenlaces.noPendiente('Este cobro ya está en curso: no se ha vuelto a cobrar.') };
   }
+
+  // La clase se canceló entre la lectura y la reserva del cobro: el recibo quedó marcado «sin reintentos». No se cobró nada, y la
+  // penalización no se cierra aquí: la revisa una persona autorizada con el recibo delante.
+  if (cobro.errorCode === 'SIN_REINTENTOS') return { escritura: null, desenlace: desenlaces.noPendiente(MENSAJE_CLASE_CANCELADA) };
 
   const detalle = `${conPunto(cobro.error ?? 'No se ha podido cobrar')} ${QUEDA_FALLIDA}`;
   const escritura: Escritura = { estado: 'FALLIDA', desde: [pendiente] };
@@ -394,7 +401,7 @@ export function limpiezaTrasCasFallido(p: { origen: 'CREADO' | 'YA_EXISTIA'; rec
 }
 
 /** Cómo quedó el recibo cuando armarlo no tocó fila. `ok: false` = no se pudo leer. */
-export type LecturaArmado = { ok: true; estado: string | null; armado: boolean } | { ok: false };
+export type LecturaArmado = { ok: true; estado: string | null; armado: boolean; sinReintentos?: boolean } | { ok: false };
 
 /** Alertas del cron a Sentry. Van solo con ids, nunca con datos de la socia. */
 export type AlertaCron = 'NO_SE_PUDO_ARMAR' | 'RECIBO_NO_PENDIENTE_AL_ARMAR' | 'NO_SE_PUDO_DEVOLVER' | 'NO_SE_PUDO_DESARMAR';
@@ -465,6 +472,9 @@ export function decidirTrasArmar(armado: { error: boolean; tocadas: number }, le
   if (lectura?.ok) {
     if (lectura.estado === 'PENDIENTE' && lectura.armado) return { accion: 'COBRAR', alerta: null, reintento: 'DUNNING' };
     if (lectura.estado === 'FALLIDO') return { accion: 'CERRAR_FALLIDA', alerta: null };
+    // Marcado «sin reintentos» (la clase se canceló entre enlazar y armar): el disparador de la base no deja armarlo. Cierre TERMINAL,
+    // sin cobrar y sin devolver a DETECTADA: devolverla repetiría lo mismo cada hora, con su alerta, y aprobarla a mano la cobraría.
+    if (lectura.estado === 'PENDIENTE' && !lectura.armado && lectura.sinReintentos) return { accion: 'CERRAR_FALLIDA', alerta: null };
     if (lectura.estado !== 'PENDIENTE') return { accion: 'COBRAR', alerta: 'RECIBO_NO_PENDIENTE_AL_ARMAR', reintento: 'NINGUNO' };
   }
   return { accion: 'DEVOLVER_A_DETECTADA', alerta: 'NO_SE_PUDO_ARMAR' };

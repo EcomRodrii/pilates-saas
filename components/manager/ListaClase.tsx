@@ -103,7 +103,7 @@ export function ListaClase() {
   // Una cancelación cortada a medias (la clase ya está cancelada pero aún hay reservas en la lista, porque la corrección de
   // las asistencias no llegó a hacerse): se ofrece completarla. El servidor la reanuda sin duplicar avisos ni bonos.
   const puedeCompletar = equipo && clase.cancelada && enLinea && ahora < Date.parse(clase.inicio) && !cancelando;
-  async function cancelarClase(confirmarCorreccion = false) {
+  async function cancelarClase(confirmarCorreccion = false, completando = false) {
     if (cancelando) return;
     setCancelando(true);
     setHecho(null);
@@ -113,6 +113,8 @@ export function ListaClase() {
       if (r.sesionCaducada) { alCaducar(); return; }
       // Con asistencias registradas no se cancela a ciegas ni se bloquea: se pide una segunda confirmación que dice qué se corrige.
       if (r.requiereConfirmacion) { setConfirmarCorreccion(r.requiereConfirmacion); return; }
+      // «Completar la cancelación» sobre una clase que ya no tiene nada pendiente no es un fallo.
+      if (completando && r.error === 'Esa clase ya está cancelada.') { setHecho({ texto: 'No queda nada por completar: la clase está cancelada.', error: false }); return; }
       setHecho({ texto: r.error, error: true });
       if (r.claseCancelada) void refrescar();
       return;
@@ -160,7 +162,7 @@ export function ListaClase() {
         ) : null}
       />
       {puedeCompletar && (
-        <button type="button" className="gm-boton" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true); }}>
+        <button type="button" className="gm-boton" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
           Completar la cancelación
         </button>
       )}

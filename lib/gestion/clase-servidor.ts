@@ -385,7 +385,7 @@ export async function cancelarClaseGestion(
       if (recuperada || correccion.filas.length || correccion.sinCorregir) {
         return {
           ok: true, sesionId: p.sesionId, reservasCanceladas: 0, porCorreo: 0, sinCorreo: 0, correoFallido: 0,
-          bonosSinDevolver: await contarLegadoSinDevolver(admin, p.studioId, correccion.filas.map(f => f.reservaId)), rezagadas: 0, plataformaConVisita: 0, correccion,
+          bonosSinDevolver: await contarLegadoSinDevolver(admin, p.studioId, correccion.filas.filter(f => f.estadoPrevio !== 'SOLO_PENALIZACION').map(f => f.reservaId)), rezagadas: 0, plataformaConVisita: 0, correccion,
         };
       }
       return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
@@ -477,6 +477,6 @@ export async function cancelarClaseGestion(
     reservasCanceladas: (res.canceladas ?? 0) + rezagadas,
     porCorreo: res.correosEnviados ?? 0, sinCorreo: (res.sinCorreo ?? 0) + rezagadasSinAviso, correoFallido: res.correosFallidos ?? 0,
     bonosSinDevolver: (res.bonosSinDevolver ?? 0) + rezagadasFallos, rezagadas, correccion,
-    plataformaConVisita: await contarPlataformaConVisita(admin, p.studioId, correccion.filas.map(f => f.reservaId)),
+    plataformaConVisita: await contarPlataformaConVisita(admin, p.studioId, correccion.filas.filter(f => f.estadoPrevio !== 'SOLO_PENALIZACION').map(f => f.reservaId)),
   };
 }

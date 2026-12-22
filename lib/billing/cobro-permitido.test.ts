@@ -64,3 +64,10 @@ test('automático: la renovación de una cuota sin vencer espera a su día; a ma
   // A mano («Cobrar online» del estudio) es una decisión de una persona: no se toca.
   assert.deepEqual(puedeIntentarCobro(rec, cuota('2026-10-31'), 'STAFF', '2026-10-06'), { ok: true });
 });
+
+test('⚠️ a mano (STAFF) con rechazarSinReintentos: un recibo marcado «sin reintentos» no se cobra; sin la opción, como siempre', () => {
+  const marcado = recibo({ estado: 'PENDIENTE', trasCancelarCuota: 'SIN_REINTENTOS' });
+  assert.deepEqual(puedeIntentarCobro(marcado, null, 'STAFF', undefined, { rechazarSinReintentos: true }), { ok: false, motivo: 'SIN_REINTENTOS' });
+  assert.deepEqual(puedeIntentarCobro(marcado, null, 'STAFF'), { ok: true });
+  assert.deepEqual(puedeIntentarCobro(recibo({ estado: 'PENDIENTE', trasCancelarCuota: null }), null, 'STAFF', undefined, { rechazarSinReintentos: true }), { ok: true });
+});

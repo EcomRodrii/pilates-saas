@@ -300,10 +300,10 @@ async function procesarUna(admin: SupabaseClient, pen: { id: string; studio_id: 
       return { error: !!error, tocadas: (data ?? []).filter(f => !!(f as { proximo_reintento: string | null }).proximo_reintento).length };
     },
     leerArmadoRecibo: async () => {
-      const { data, error } = await admin.from('recibos').select('estado, proximo_reintento')
+      const { data, error } = await admin.from('recibos').select('estado, proximo_reintento, tras_cancelar_cuota')
         .eq('id', reciboId).eq('studio_id', pen.studio_id).maybeSingle();
       if (error) return { ok: false };
-      return { ok: true, estado: (data?.estado as string | undefined) ?? null, armado: !!data?.proximo_reintento };
+      return { ok: true, estado: (data?.estado as string | undefined) ?? null, armado: !!data?.proximo_reintento, sinReintentos: data?.tras_cancelar_cuota === 'SIN_REINTENTOS' };
     },
     devolverPenalizacion: async (e) => {
       const { data, error } = await admin.from('penalizaciones')
