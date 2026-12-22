@@ -5,28 +5,54 @@
 
 export type CambioContrasena =
   | { resultado: 'ok' }
-  /** El proyecto exige reautenticarse o la contraseña actual: con su sesión no se puede. */
+  /** «Secure password change» activo y sesión de más de 24 h: hace falta el código que manda GoTrue. */
+  | { resultado: 'reautenticar' }
+  /** El código de GoTrue no vale o ha caducado. */
+  | { resultado: 'codigo_no_valido' }
+  /** Con verificación en dos pasos, esta sesión tiene que pasarla con la app de códigos (`aal2`). */
+  | { resultado: 'segundo_paso' }
+  /** El proyecto exige la contraseña actual, que aquí no se tiene: con su sesión no se puede. */
   | { resultado: 'requiere_servicio' }
   | { resultado: 'error'; codigo: string };
 
-const EXIGE_OTRA_PRUEBA = new Set(['reauthentication_needed', 'reauthentication_not_valid', 'current_password_required']);
+const POR_CODIGO: Record<string, CambioContrasena['resultado']> = {
+  // Ya era su contraseña: queda como la quería.
+  same_password: 'ok',
+  reauthentication_needed: 'reautenticar',
+  reauthentication_not_valid: 'codigo_no_valido',
+  otp_expired: 'codigo_no_valido',
+  insufficient_aal: 'segundo_paso',
+  current_password_required: 'requiere_servicio',
+};
 
-export async function cambiarContrasenaConSuSesion(
-  p: { url: string; anonKey: string; token: string; contrasena: string },
-): Promise<CambioContrasena> {
+type ConSuSesion = { url: string; anonKey: string; token: string };
+const cabeceras = (p: ConSuSesion) => ({ apikey: p.anonKey, Authorization: `Bearer ${p.token}`, 'Content-Type': 'application/json' });
+const codigoDeError = async (res: Response) => {
+  const cuerpo = await res.json().catch(() => null) as { error_code?: unknown } | null;
+  return typeof cuerpo?.error_code === 'string' ? cuerpo.error_code : `http_${res.status}`;
+};
+
+export async function cambiarContrasenaConSuSesion(p: ConSuSesion & { contrasena: string; nonce?: string }): Promise<CambioContrasena> {
   const res = await fetch(`${p.url}/auth/v1/user`, {
     method: 'PUT',
-    headers: { apikey: p.anonKey, Authorization: `Bearer ${p.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password: p.contrasena }),
+    headers: cabeceras(p),
+    body: JSON.stringify({ password: p.contrasena, ...(p.nonce ? { nonce: p.nonce } : {}) }),
     cache: 'no-store',
   });
   if (res.ok) return { resultado: 'ok' };
-  const cuerpo = await res.json().catch(() => null) as { error_code?: unknown } | null;
-  const codigo = typeof cuerpo?.error_code === 'string' ? cuerpo.error_code : `http_${res.status}`;
-  // Ya era su contraseña: queda como la quería.
-  if (codigo === 'same_password') return { resultado: 'ok' };
-  if (EXIGE_OTRA_PRUEBA.has(codigo)) return { resultado: 'requiere_servicio' };
-  return { resultado: 'error', codigo };
+  const codigo = await codigoDeError(res);
+  const resultado = POR_CODIGO[codigo];
+  return resultado && resultado !== 'error' ? { resultado } : { resultado: 'error', codigo };
+}
+
+/** Pide a GoTrue el código de reautenticación al email de la cuenta. Uno reciente sigue valiendo. */
+export async function pedirReautenticacion(p: ConSuSesion): Promise<boolean> {
+  try {
+    const res = await fetch(`${p.url}/auth/v1/reauthenticate`, { headers: cabeceras(p), cache: 'no-store' });
+    return res.ok || (await codigoDeError(res)) === 'over_email_send_rate_limit';
+  } catch {
+    return false;
+  }
 }
 
 /** Lo mínimo de `admin.auth.admin` que hace falta para cerrar sesiones. */

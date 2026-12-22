@@ -9,11 +9,11 @@
 // Todo es del test: ningún atajo ni credencial viaja al código de producción.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import { clienteAdminLocal } from '../../lib/db/rls-test-helpers.ts';
+import { clienteAdminLocal, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
 import { comprobarCodigo, pedirCodigo } from '../../lib/cuenta/cambio-acceso.ts';
-import { cambiarContrasenaConSuSesion, cerrarOtrasSesiones } from '../../lib/cuenta/contrasena-gotrue.ts';
+import { cambiarContrasenaConSuSesion, cerrarOtrasSesiones, pedirReautenticacion } from '../../lib/cuenta/contrasena-gotrue.ts';
 import { MAX_INTENTOS } from '../../lib/cuenta/cambio-acceso-reglas.ts';
 
 const admin = clienteAdminLocal();
@@ -119,4 +119,43 @@ test('email: no cambia con un solo código bueno ni con uno malo; solo con los d
   assert.equal(await emailEnGoTrue(id), emailNuevo);
   assert.ifError((await entrar(emailNuevo, contrasena)).error, 'entra con el email nuevo');
   assert.ok((await entrar(email, contrasena)).error, 'el email antiguo ya no entra');
+});
+
+// GoTrue guarda el código de reautenticación como sha224(email + código): con la base local delante se
+// recupera probando los 10^6, sin leer correos.
+function codigoDe(hash: string, email: string): string {
+  for (let n = 0; n < 1_000_000; n++) {
+    const c = String(n).padStart(6, '0');
+    if (createHash('sha224').update(email + c).digest('hex') === hash) return c;
+  }
+  throw new Error('no se ha podido recuperar el código de reautenticación');
+}
+
+test('con «secure password change» y una sesión de más de 24 h: pide el código de GoTrue y no expulsa', async () => {
+  const vieja = 'Clave-Inicial-1234';
+  const nueva = 'Clave-Nueva-5678';
+  const { id, email } = await crearCuenta(vieja);
+  const mia = (await entrar(email, vieja)).data.session!;
+  const sql = sqlLocal();
+  try {
+    await sql`update auth.sessions set created_at = now() - interval '2 days' where user_id = ${id}`;
+    await sql`update auth.users set last_sign_in_at = now() - interval '2 days' where id = ${id}`;
+    const conSuSesion = { url: process.env.SUPABASE_LOCAL_URL!, anonKey: process.env.SUPABASE_LOCAL_ANON_KEY!, token: mia.access_token };
+
+    assert.deepEqual(await cambiarContrasenaConSuSesion({ ...conSuSesion, contrasena: nueva }), { resultado: 'reautenticar' });
+    assert.ifError((await anonimo().auth.getUser(mia.access_token)).error, 'sigue dentro');
+    assert.equal(await pedirReautenticacion(conSuSesion), true);
+    const [fila] = await sql<{ reauthentication_token: string }[]>`select reauthentication_token from auth.users where id = ${id}`;
+    const nonce = codigoDe(fila.reauthentication_token, email);
+
+    const malo = await cambiarContrasenaConSuSesion({ ...conSuSesion, contrasena: nueva, nonce: distinto(nonce) });
+    assert.deepEqual(malo, { resultado: 'codigo_no_valido' });
+    assert.ifError((await entrar(email, vieja)).error, 'con un código malo no cambia nada');
+
+    assert.deepEqual(await cambiarContrasenaConSuSesion({ ...conSuSesion, contrasena: nueva, nonce }), { resultado: 'ok' });
+    assert.ifError((await anonimo().auth.getUser(mia.access_token)).error, 'quien la cambia sigue dentro');
+    assert.ifError((await entrar(email, nueva)).error);
+  } finally {
+    await sql.end();
+  }
 });

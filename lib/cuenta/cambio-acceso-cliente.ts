@@ -37,8 +37,10 @@ async function endpointDeEsteDispositivo(): Promise<string | undefined> {
   } catch { /* sin avisos en este dispositivo */ }
   return undefined;
 }
-export const cambiarContrasena = async (codigo: string, contrasena: string) =>
-  llamar<{ otras?: boolean; reentrar?: boolean }>('contrasena', { codigo, contrasena, conservar: await endpointDeEsteDispositivo() });
+export type Falta = 'reautenticacion' | 'segundo_paso';
+export const cambiarContrasena = async (prueba: { codigo: string } | { billete: string; nonce?: string }, contrasena: string) =>
+  llamar<{ otras?: boolean; reentrar?: boolean; falta?: Falta; billete?: string; enviado?: boolean }>(
+    'contrasena', { ...prueba, contrasena, conservar: await endpointDeEsteDispositivo() });
 export const comprobarEmailActual = (codigo: string) => llamar<object>('email', { codigo });
 export const cambiarEmail = async (codigo: string, codigoNuevo: string) =>
   llamar<{ email: string }>('email', { codigo, codigoNuevo, conservar: await endpointDeEsteDispositivo() });
