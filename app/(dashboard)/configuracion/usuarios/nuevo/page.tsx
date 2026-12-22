@@ -1,0 +1,115 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useId, useState } from 'react';
+import { Bloque, BOTON_PRINCIPAL, Cargando, CAMPO, PaginaUsuarios, TARJETA } from '@/components/usuarios/piezas';
+import { pedirUsuarios, useUsuarios } from '@/components/usuarios/use-usuarios';
+import { AvisoRegistroDeCambios } from '@/components/equipo/aviso-registro-de-cambios';
+import { seAnotanSusCambios } from '@/lib/auditoria/aviso-equipo';
+import { ETIQUETA_ROL, puedeActivarAccesoDelRol, rolesQuePuedeAsignar } from '@/lib/permisos-reglas';
+import { DESCRIPCION_ROL, ROLES_EN_ORDEN } from '@/lib/usuarios/roles';
+import { invitarAlEquipo } from '@/lib/api-client';
+import { ERROR_RED } from '@/lib/errores';
+import type { Rol } from '@/lib/types';
+import { cn, uid } from '@/lib/utils';
+
+const TEXTO = 'text-[length:var(--pn-letra,0.8125rem)] text-muted-foreground';
+const COLOR_INICIAL = '#6366f1';
+
+export default function NuevoUsuarioPage() {
+  const router = useRouter();
+  const id = useId();
+  const { datos } = useUsuarios();
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [rol, setRol] = useState<Rol | null>(null);
+  const [invitar, setInvitar] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // La ficha ya se creó pero la invitación falló: no se vuelve a crear.
+  const [creada, setCreada] = useState<string | null>(null);
+
+  if (!datos) return <Cargando />;
+  const roles = ROLES_EN_ORDEN.filter(r => rolesQuePuedeAsignar(datos.yo.rol).includes(r));
+  const puedeInvitar = rol !== null && puedeActivarAccesoDelRol(datos.yo.rol, rol);
+  const completo = nombre.trim() !== '' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && rol !== null;
+
+  async function enviar() {
+    if (!completo) return;
+    setGuardando(true);
+    setError(null);
+    let ficha = creada;
+    if (!ficha) {
+      const nueva = `ins-${uid()}`;
+      const r = await pedirUsuarios('/api/equipo', {
+        method: 'POST',
+        body: { id: nueva, nombre: nombre.trim(), email: email.trim(), rol, color: COLOR_INICIAL, daClases: rol === 'INSTRUCTOR' },
+      });
+      if (!r.ok) { setGuardando(false); setError(r.error); return; }
+      ficha = nueva;
+      setCreada(nueva);
+    }
+    if (invitar && puedeInvitar) {
+      const res = await invitarAlEquipo(ficha).catch(() => ({ error: ERROR_RED }));
+      if (!('ok' in res)) {
+        setGuardando(false);
+        setError(`El usuario está creado, pero la invitación no ha salido: ${res.error}`);
+        return;
+      }
+    }
+    router.push(`/configuracion/usuarios/${ficha}`);
+  }
+
+  return (
+    <PaginaUsuarios titulo="Agregar usuarios" migas={[{ nombre: 'Usuarios', href: '/configuracion/usuarios' }]}>
+      <form className="space-y-5" onSubmit={e => { e.preventDefault(); void enviar(); }}>
+        <Bloque titulo="Información del usuario">
+          <div className={cn(TARJETA, 'space-y-3 p-4')}>
+            <div>
+              <label htmlFor={`${id}-nombre`} className={TEXTO}>Nombre</label>
+              <input id={`${id}-nombre`} className={CAMPO} value={nombre} disabled={creada !== null} onChange={e => setNombre(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor={`${id}-email`} className={TEXTO}>Correo electrónico</label>
+              <input id={`${id}-email`} type="email" className={CAMPO} value={email} disabled={creada !== null} onChange={e => setEmail(e.target.value)} />
+            </div>
+          </div>
+        </Bloque>
+
+        <Bloque titulo="Roles" frase="El rol decide qué puede ver y hacer.">
+          <div role="radiogroup" aria-label="Rol" className={TARJETA}>
+            {roles.map(r => (
+              <label key={r} className="flex cursor-pointer items-start gap-3 border-b border-border px-4 py-3 last:border-0 hover:bg-muted/50">
+                <input type="radio" name="rol" className="mt-0.5 accent-[var(--pn-boton,#101010)]" checked={rol === r} disabled={creada !== null} onChange={() => setRol(r)} />
+                <span>
+                  <span className="block text-[length:var(--pn-letra,0.8125rem)] font-medium text-foreground">{ETIQUETA_ROL[r].label}</span>
+                  <span className={cn('block', TEXTO)}>{DESCRIPCION_ROL[r]}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {rol && seAnotanSusCambios(rol) && <AvisoRegistroDeCambios variante="alta" />}
+        </Bloque>
+
+        <div className={cn(TARJETA, 'p-4')}>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-0.5 size-4 rounded accent-[var(--pn-boton,#101010)]" checked={invitar && (rol === null || puedeInvitar)} disabled={rol !== null && !puedeInvitar} onChange={e => setInvitar(e.target.checked)} />
+            <span>
+              <span className="block text-[length:var(--pn-letra,0.8125rem)] font-medium text-foreground">Enviarle ahora el correo de invitación</span>
+              <span className={cn('block', TEXTO)}>
+                {rol !== null && !puedeInvitar ? 'A este rol lo invita el propietario.' : 'Si no, podrás enviarlo después desde su ficha.'}
+              </span>
+            </span>
+          </label>
+        </div>
+
+        {error && <p role="alert" className="text-[length:var(--pn-letra,0.8125rem)] text-destructive">{error}</p>}
+        <div className="flex justify-end">
+          <button type="submit" className={BOTON_PRINCIPAL} disabled={!completo || guardando}>
+            {guardando ? 'Guardando…' : creada ? 'Reintentar invitación' : 'Agregar'}
+          </button>
+        </div>
+      </form>
+    </PaginaUsuarios>
+  );
+}

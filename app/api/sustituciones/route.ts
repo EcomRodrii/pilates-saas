@@ -675,7 +675,7 @@ async function diagnosticarEquipo(
     const [{ data: activas }, { data: franjas }, { data: enlaces }] = await Promise.all([
       // `instructores` es el staff completo: sin excluir a recepción el aviso
       // decía "7 de tus 8 instructoras" contando a quien no da clases.
-      admin.from('instructores').select('id, nombre, rol, email').eq('studio_id', studioId).eq('activo', true),
+      admin.from('instructores').select('id, nombre, rol, email, da_clases').eq('studio_id', studioId).eq('activo', true),
       admin.from('instructora_disponibilidad').select('instructor_id').eq('studio_id', studioId),
       // P2-10: cuándo se le mandó por última vez el email de "pedir
       // disponibilidad", para poder decir "enviado hace 3 días" en vez de nada.
@@ -685,7 +685,7 @@ async function diagnosticarEquipo(
 
     const conDisponibilidad = new Set((franjas ?? []).map((f) => f.instructor_id as string));
     const enviadoPorId = new Map((enlaces ?? []).map((e) => [e.instructor_id as string, e.email_enviado_en as string | null]));
-    const lista = (activas ?? []).filter(i => imparteClases({ rol: i.rol as string | null }));
+    const lista = (activas ?? []).filter(i => imparteClases({ rol: i.rol as string | null, daClases: i.da_clases as boolean | null }));
     return {
       total: lista.length,
       sinDisponibilidad: lista
