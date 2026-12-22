@@ -234,3 +234,9 @@ test('las reglas mínimas de clases y salas dicen cuál se ha incumplido', () =>
     'Alguno de los datos no es válido. Revísalo y vuelve a intentarlo.',
   );
 });
+
+test('cambiar la fecha con una renovación completándose sola: se explica, no es un fallo genérico', () => {
+  const m = mensajeDeFalloAlGuardar({ code: '42501', message: 'ENTREGA_RENOVACION_PENDIENTE' });
+  assert.match(m, /se está completando sola/);
+  assert.notEqual(m, ERROR_GENERICO);
+});

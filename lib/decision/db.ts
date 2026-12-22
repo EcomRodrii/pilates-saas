@@ -16,7 +16,7 @@ import type {
 import type { NuevoHechoMemoria } from './memoria.ts';
 import type { ResultadoEjecucion } from './resultado-ejecucion.ts';
 import type { CandidataPriorizada } from './prioridad.ts';
-import { type AutonomiaConfig, AUTONOMIA_CONFIG_DEFAULT, sanitizarConfig } from './autonomia.ts';
+import { type AutonomiaConfig, type FilaAutonomia, AUTONOMIA_CONFIG_DEFAULT, filaAConfig, guardarConfigTolerante } from './autonomia.ts';
 import { CAMPANA_AUTOPILOT } from '@/lib/crecimiento/campanas';
 import { FLAG_REDACCION_IA, redaccionIaActiva } from './redaccion-ia.ts';
 
@@ -164,7 +164,7 @@ export async function dbFinalizarDecisionSession(id: string, patch: {
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface RowRecomendaciones {
-  id: string; studio_id: string; decision_session_id: string; algorithm_version: string;
+  id: string; studio_id: string; decision_session_id: string | null; algorithm_version: string;
   especialista: string; tipo: string; dedupe_key: string; titulo: string; motivo: string;
   datos_usados: Record<string, unknown>; riesgo: string; impacto: Record<string, unknown> | null;
   confianza: Record<string, unknown>; score: number; prioridad: string; nivel_autonomia: number;
@@ -963,40 +963,39 @@ export async function dbCalcularImpactoRealPorTipo(
 // decision_autonomia_config (0047) — piloto automático
 // ═══════════════════════════════════════════════════════════════════════════
 
-interface RowAutonomiaConfig {
-  studio_id: string; activa: boolean; tipos_permitidos: string[]; max_diario: number;
-  actualizado_en: string | null; actualizado_por: string | null;
-  // migr 20261219105210 (Autopilot).
-  dias_entre_mensajes: number | null; descuentos_automaticos: boolean | null;
+// Config del piloto automático del estudio; saneada (nunca devuelve tipos fuera
+// de la allowlist). Si no hay fila → apagado por defecto. Con o sin la migración
+// de los modos (filaAConfig, lib/decision/autonomia.ts).
+async function leerAutonomiaConfig(studioId: string): Promise<AutonomiaConfig | null> {
+  const { data, error } = await db().from('decision_autonomia_config').select('*').eq('studio_id', studioId).maybeSingle();
+  if (error) { reportError('[dbGetAutonomiaConfig]', error); return null; }
+  return data ? filaAConfig(data as FilaAutonomia) : AUTONOMIA_CONFIG_DEFAULT;
 }
 
-// Config del piloto automático del estudio; saneada (nunca devuelve tipos fuera
-// de la allowlist). Si no hay fila → apagado por defecto.
 export async function dbGetAutonomiaConfig(studioId: string): Promise<AutonomiaConfig> {
-  const { data, error } = await db().from('decision_autonomia_config').select('*').eq('studio_id', studioId).maybeSingle();
-  if (error) { reportError('[dbGetAutonomiaConfig]', error); return AUTONOMIA_CONFIG_DEFAULT; }
-  if (!data) return AUTONOMIA_CONFIG_DEFAULT;
-  const row = data as RowAutonomiaConfig;
-  return sanitizarConfig({
-    activa: row.activa,
-    tiposPermitidos: row.tipos_permitidos as AutonomiaConfig['tiposPermitidos'],
-    maxDiario: row.max_diario,
-    // migr 20261219105210 (Autopilot); null antes de aplicarla → valores por defecto.
-    diasEntreMensajes: row.dias_entre_mensajes ?? undefined,
-    descuentosAutomaticos: row.descuentos_automaticos ?? undefined,
-  });
+  return (await leerAutonomiaConfig(studioId)) ?? AUTONOMIA_CONFIG_DEFAULT;
+}
+
+/** Cada cuántos días, como mucho, se le escribe a una clienta. LANZA si no se puede leer: el valor de serie puede ser menor que el que eligió el estudio. */
+export async function dbDiasEntreMensajes(studioId: string): Promise<number> {
+  const config = await leerAutonomiaConfig(studioId);
+  if (!config) throw new Error('No se ha podido leer cada cuánto se escribe a una clienta');
+  return config.diasEntreMensajes;
 }
 
 /** La config guardada, o `null` si no se ha podido guardar (la API responde 500: nunca un 200 con algo que no quedó). */
 export async function dbSetAutonomiaConfig(studioId: string, config: AutonomiaConfig, actualizadoPor: string): Promise<AutonomiaConfig | null> {
-  const c = sanitizarConfig(config);
-  const { error } = await db().from('decision_autonomia_config').upsert({
-    studio_id: studioId, activa: c.activa, tipos_permitidos: c.tiposPermitidos, max_diario: c.maxDiario,
-    dias_entre_mensajes: c.diasEntreMensajes, descuentos_automaticos: c.descuentosAutomaticos,
-    actualizado_en: new Date().toISOString(), actualizado_por: actualizadoPor,
-  }, { onConflict: 'studio_id' });
-  if (error) { reportError('[dbSetAutonomiaConfig]', error); return null; }
-  return c;
+  const guardada = await guardarConfigTolerante({
+    escribir: async (fila) => {
+      const { error } = await db().from('decision_autonomia_config').upsert({
+        studio_id: studioId, ...fila, actualizado_en: new Date().toISOString(), actualizado_por: actualizadoPor,
+      }, { onConflict: 'studio_id' });
+      return { error };
+    },
+    leer: () => leerAutonomiaConfig(studioId),
+  }, config);
+  if (!guardada) reportError('[dbSetAutonomiaConfig]', new Error('No se ha podido guardar la config de Autopilot'));
+  return guardada;
 }
 
 /**

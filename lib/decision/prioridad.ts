@@ -46,6 +46,9 @@ const COOLDOWN_DIAS: Record<TipoRecomendacion, number> = {
   // se queda floja mañana, tiene que enterarse mañana.
   LLENAR_PLAZAS: 0,
   CUBRIR_CLASE_EN_RIESGO: 0,
+  // No la propone el motor: una por clase y clienta la garantiza la base de datos
+  // (`recomendaciones_invitacion_unica`), no un cooldown.
+  INVITAR_A_CLASE: 0,
 };
 
 const MS_DIA = 86400000;

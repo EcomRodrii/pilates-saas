@@ -46,6 +46,17 @@ test('una lista mezclada se queda solo con las de crecimiento, en su orden', () 
 
 test('la pestaña Autopilot filtra con esta función y no con una copia propia', () => {
   const tab = readFileSync(new URL('../../components/configuracion/tab-autopilot.tsx', import.meta.url), 'utf8');
-  assert.match(tab, /\.filter\(esPropuestaDeAutopilot\)/);
+  assert.match(tab, /\.filter\(r => esPropuestaDeAutopilot\(r, config\?\.modos\)\)/);
   assert.doesNotMatch(tab, /COBRAR_PENDIENTE/);
+});
+
+test('lo que la propietaria dejó en «No permitido» no se le propone; lo demás, sí', () => {
+  const modos = { SEGUIMIENTOS: 'NO', INVITAR_CLASES: 'APROBACION', RIESGO: 'AUTO', OFERTAS: 'APROBACION' } as const;
+  assert.equal(esPropuestaDeAutopilot(rec('CONVERTIR_PRUEBA', 'CONTACTO_MANUAL'), modos), false);
+  assert.equal(esPropuestaDeAutopilot(rec('ENVIAR_REACTIVACION', 'ENVIAR_EMAIL'), modos), true);
+  // Una reactivación con descuento con ofertas en «No» tampoco.
+  const conDescuento = { ...rec('ENVIAR_REACTIVACION', 'ENVIAR_EMAIL'), datosUsados: { descuentoPct: 15 } };
+  assert.equal(esPropuestaDeAutopilot(conDescuento, { ...modos, OFERTAS: 'NO' }), false);
+  // Pasada tal cual a filter, el índice no se toma por modos.
+  assert.deepEqual([rec('CONVERTIR_PRUEBA', 'CONTACTO_MANUAL'), rec('CONVERTIR_PRUEBA', 'CONTACTO_MANUAL')].filter(esPropuestaDeAutopilot).length, 2);
 });

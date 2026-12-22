@@ -10,6 +10,7 @@
 import type { AccionDecision, EstadoRecomendacion, Recomendacion, TipoRecomendacion } from '../decision/tipos.ts';
 import type { IntentoCobro } from '../decision/resultado-ejecucion.ts';
 import { porQueNoLeLlega } from '../decision/efecto-aprobar.ts';
+import { TEXTO_MOTIVO, type MotivoNoEnviada } from '../crecimiento/llenar-clases.ts';
 import { limpiarTexto } from '../sentry-scrub.ts';
 
 // ── Análisis ─────────────────────────────────────────────────────────────────
@@ -90,7 +91,7 @@ export function intentoDeCobro(r: {
 export type CodigoEnvio =
   | 'EMAIL_ENVIADO' | 'EMAIL_SIN_CLIENTE' | 'EMAIL_SIN_FICHA' | 'EMAIL_SIN_DIRECCION' | 'EMAIL_SIN_MENSAJE'
   | 'EMAIL_NO_CONFIGURADO' | 'EMAIL_RECHAZADO'
-  | 'NO_LLEGA'
+  | 'NO_LLEGA' | 'INVITACION_NO_SALE'
   | 'CONTACTO_SIN_CLIENTE' | 'CONTACTO_SIN_MENSAJE' | 'CONTACTO_SIN_FICHA'
   | 'CONTACTO_DEUDA_SIN_COMPROBAR' | 'CONTACTO_DEUDA_SALDADA'
   | 'CONTACTO_WHATSAPP_ENVIADO' | 'CONTACTO_WHATSAPP_RECHAZADO' | 'CONTACTO_WHATSAPP_INCIERTO' | 'CONTACTO_EMAIL_ENVIADO';
@@ -111,6 +112,30 @@ export interface ResultadoEnvio {
   conCodigoDescuento?: boolean;
   /** `NO_LLEGA`: por qué no hay por dónde escribirle. */
   noLlega?: NoLlega;
+  /** `INVITACION_NO_SALE`: lo que se encontró al volver a comprobarlo todo justo antes del correo. */
+  motivoInvitacion?: MotivoNoEnviada;
+  /** Una invitación que no sale en un REINTENTO del paso: el intento anterior pudo mandarla y perderse la respuesta. */
+  trasReintento?: true;
+}
+
+/**
+ * Una invitación que no sale en un REINTENTO del paso no se da por «no enviada»: un
+ * intento anterior pudo mandarla y perderse la respuesta (y si ella ya reservó, la
+ * comprobación dice «ya tiene plaza»). Queda como incierta y cuenta como mensaje.
+ */
+export function conReintento(e: ResultadoEnvio, tipo: string, intento: number): ResultadoEnvio {
+  return tipo === 'INVITAR_A_CLASE' && !e.ok && intento > 0 ? { ...e, trasReintento: true } : e;
+}
+
+/**
+ * El aviso al ejecutor de una invitación (Llenar clases). Con id estable: un doble
+ * clic o el barrido no arrancan una segunda ejecución mientras Inngest lo recuerda.
+ */
+export function eventoInvitacion(recomendacionId: string) {
+  return {
+    id: `invitar-clase-${recomendacionId}`, name: 'decision/recommendation.approved',
+    data: { recomendacionId, efecto: 'ENVIAR_EMAIL' },
+  };
 }
 
 /**
@@ -119,6 +144,7 @@ export interface ResultadoEnvio {
  * (determinista por su id): el propietario tiene que poder ver qué se prometió.
  */
 export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null): string {
+  if (r.trasReintento) return 'No se sabe si la invitación llegó a salir en el primer intento, y no se ha vuelto a enviar para no duplicarla.';
   switch (r.codigo) {
     case 'EMAIL_ENVIADO': return r.conCodigoDescuento && codigoDescuento ? `Email enviado · código ${codigoDescuento}` : 'Email enviado';
     case 'EMAIL_SIN_CLIENTE': return 'Sin cliente asociado';
@@ -134,6 +160,8 @@ export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null
         { tieneEmail: n.tieneEmail, porWhatsapp: n.porWhatsapp, correoRoto: n.correoRoto },
       )}.`;
     }
+    case 'INVITACION_NO_SALE':
+      return `No se le ha enviado la invitación${r.motivoInvitacion ? `. ${TEXTO_MOTIVO[r.motivoInvitacion]}` : ''}.`;
     case 'CONTACTO_SIN_CLIENTE': return 'Recomendación sin cliente — marcada como gestionada.';
     case 'CONTACTO_SIN_MENSAJE': return 'Sin mensaje automático para este tipo — marcada como gestionada.';
     case 'CONTACTO_SIN_FICHA': return 'No se ha encontrado su ficha: no se le ha enviado nada.';

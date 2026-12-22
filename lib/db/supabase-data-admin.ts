@@ -2603,7 +2603,8 @@ export async function barrerEsperasDeClasesPasadas(nowISO: string) {
 // Lee la política de reservas/cancelaciones del estudio (con defaults sensatos
 // si las columnas aún no existen o vienen nulas).
 
-async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string) {
+/** `estricto`: lanza si no se puede leer, en vez de seguir con los valores de serie. */
+async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string, estricto = false) {
   const { data, error } = await admin
     .from('studios')
     .select('cancelacion_ventana_horas, cancelacion_devolver_bono_tardia, reserva_exigir_plan, reserva_max_simultaneas, reserva_max_por_dia, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, reserva_antelacion_hora, permite_lista_espera, requiere_aprobacion, reserva_pendiente_cuenta_para_tope')
@@ -2612,6 +2613,7 @@ async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string) {
   // desplegado antes que su migración), `data` llega `null` y TODAS las reglas de
   // abajo caen a sus valores por defecto sin decir nada. No cambia el
   // comportamiento, pero que se vea.
+  if (estricto && (error || !data)) throw new Error(`cargarPoliticaEstudio: ${error?.message ?? 'sin estudio'}`);
   if (error) capturarExcepcion(new Error(`cargarPoliticaEstudio: ${error.message}`), { tags: { area: 'reservas' } });
   return {
     ventanaHoras: (data?.cancelacion_ventana_horas ?? 12) as number,
@@ -2660,6 +2662,41 @@ export async function cierreDeReserva(
   return new Date(new Date(params.inicioISO).getTime() - Math.max(0, minimos) * 60_000);
 }
 
+export interface ReglasParaInvitar {
+  /** ¿Se puede reservar AHORA por antelación (ni demasiado pronto ni demasiado tarde)? */
+  ventanaAbierta: boolean;
+  /** Lo que la reserva de la alumna le pide a la RPC (`exigePlanAlReservar`). */
+  exigirPlan: boolean;
+  maxSimultaneas: number | null;
+  pendientesCuentan: boolean;
+}
+
+/**
+ * Las reglas del estudio que la reserva de la alumna aplica FUERA de `evaluar_reserva`,
+ * para no invitar a nadie a una clase que luego no podría reservar (Llenar clases).
+ * Las mismas que `crearReservaPublica`, pero LANZA si alguna no se puede leer: aquí
+ * seguir con los valores de serie acabaría en un correo que no debía salir.
+ */
+export async function reglasParaInvitar(
+  admin: SupabaseClient,
+  p: { studioId: string; tipoClaseId: string | null | undefined; inicioISO: string },
+): Promise<ReglasParaInvitar> {
+  const pol = await cargarPoliticaEstudio(admin, p.studioId, true);
+  const reglasTipo = await cargarReglasReservaTipoClase(admin, p.studioId, p.tipoClaseId, true);
+  let exigirPlan = heredaOverride(reglasTipo.exigirPlan, pol.exigirPlan) ?? true;
+  if (exigirPlan) {
+    const { data, error } = await admin.from('planes_tarifa').select('*').eq('studio_id', p.studioId);
+    if (error) throw new Error(`reglasParaInvitar: ${error.message}`);
+    exigirPlan = exigePlanAlReservar(exigirPlan, (data ?? []).map(mapPlanTarifa));
+  }
+  return {
+    ventanaAbierta: ventanaCerrada(p.inicioISO, pol, reglasTipo) === null,
+    exigirPlan,
+    maxSimultaneas: pol.maxSimultaneas,
+    pendientesCuentan: pol.pendientesCuentanParaTope,
+  };
+}
+
 function ventanaCerrada(
   inicioISO: string,
   pol: Awaited<ReturnType<typeof cargarPoliticaEstudio>>,
@@ -2684,7 +2721,7 @@ function ventanaCerrada(
 // resolverVentanaCancelacion — NULL en tipos_clase = hereda el default del
 // estudio. Una sola query trae las 4 columnas de override a la vez.
 async function cargarReglasReservaTipoClase(
-  admin: SupabaseClient, studioId: string, tipoClaseId: string | null | undefined,
+  admin: SupabaseClient, studioId: string, tipoClaseId: string | null | undefined, estricto = false,
 ) {
   const vacio = {
     exigirPlan: null as boolean | null,
@@ -2694,10 +2731,11 @@ async function cargarReglasReservaTipoClase(
     requiereAprobacion: null as boolean | null,
   };
   if (!tipoClaseId) return vacio;
-  const { data } = await admin
+  const { data, error } = await admin
     .from('tipos_clase')
     .select('reserva_exigir_plan, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, permite_lista_espera, requiere_aprobacion')
     .eq('id', tipoClaseId).eq('studio_id', studioId).maybeSingle();
+  if (estricto && error) throw new Error(`cargarReglasReservaTipoClase: ${error.message}`);
   if (!data) return vacio;
   return {
     exigirPlan: data.reserva_exigir_plan as boolean | null,
@@ -2857,9 +2895,11 @@ export async function topesDeReservaTS(admin: SupabaseClient, p: {
   maxSimultaneas: number | null; maxPorDia: number | null;
   /** Ver `contarReservasActivasFuturas`: elección del estudio, de serie no. */
   pendientesCuentan?: boolean;
+  /** Lanza si no se pueden contar las reservas a la vez, en vez de dar cero. */
+  estricto?: boolean;
 }): Promise<{ excede: 'max-simultaneas'; activas: number; tope: number } | { excede: 'max-por-dia'; tiene: number; tope: number } | null> {
   if (p.maxSimultaneas != null) {
-    const [{ data: resRows }, { data: sesRows }] = await Promise.all([
+    const [{ data: resRows, error: errRes }, { data: sesRows, error: errSes }] = await Promise.all([
       admin.from('reservas').select('*').eq('studio_id', p.studioId).eq('socio_id', p.socioId),
       // Solo futuras: contarReservasActivasFuturas() solo mira sesiones por venir. Sin
       // este filtro, select('*') sin paginar traía TODO el histórico del estudio y
@@ -2867,6 +2907,7 @@ export async function topesDeReservaTS(admin: SupabaseClient, p: {
       // clases canceladas, y sin la columna no podría distinguirlas.
       admin.from('sesiones').select('id, inicio, cancelada').eq('studio_id', p.studioId).gte('inicio', new Date().toISOString()),
     ]);
+    if (p.estricto && (errRes || errSes)) throw new Error(`maxSimultaneas: ${(errRes ?? errSes)?.message}`);
     const activas = contarReservasActivasFuturas(
       p.socioId,
       (resRows ?? []).map(mapReserva),
@@ -8096,7 +8137,15 @@ export async function validarKioskToken(studioId: string, token: string | null):
 // si es la primera clase de una socia referida, premia a quien la invitó (con
 // tope mensual). La reserva debe pertenecer al estudio.
 
-export async function checkinPublico(params: { studioId: string; reservaId: string; origen?: 'PERSONA' | 'SISTEMA' }) {
+export async function checkinPublico(params: {
+  studioId: string; reservaId: string; origen?: 'PERSONA' | 'SISTEMA';
+  /**
+   * «Ha venido» sobre una falta (solo una persona del equipo): NO_ASISTIO → ASISTIDA en UN solo UPDATE. Antes eran
+   * dos (falta → confirmada → asistida): si el segundo fallaba, la reserva se quedaba confirmada con la penalización
+   * ya retirada. Los triggers de `reservas` retiran la penalización en la misma transacción.
+   */
+  corrigeFalta?: boolean;
+}) {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
@@ -8112,7 +8161,8 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   // se podía resucitar una reserva CANCELADA o colar una de LISTA_ESPERA —saltándose
   // el aforo (plazasOcupadas cuenta ASISTIDA como ocupada) y otorgando créditos de
   // asistencia indebidos.
-  if (reserva.estado !== 'CONFIRMADA') return { error: 'La reserva no está confirmada' as const };
+  const corrigeFalta = params.corrigeFalta === true && params.origen !== 'SISTEMA' && reserva.estado === 'NO_ASISTIO';
+  if (reserva.estado !== 'CONFIRMADA' && !corrigeFalta) return { error: 'La reserva no está confirmada' as const };
 
   // Si el UPDATE falla no se sigue: antes se otorgaban créditos y se contestaba
   // `ok` sobre una asistencia que no se había guardado, y la pantalla que marca
@@ -8124,7 +8174,7 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   // la asistencia o le quitó el no-show). Una persona sí puede volver a marcarla.
   let cas = admin.from('reservas')
     .update({ estado: 'ASISTIDA', check_in_en: new Date().toISOString(), asistencia_origen: params.origen ?? 'PERSONA' })
-    .eq('id', params.reservaId).eq('estado', 'CONFIRMADA');
+    .eq('id', params.reservaId).eq('estado', corrigeFalta ? 'NO_ASISTIO' : 'CONFIRMADA');
   if (params.origen === 'SISTEMA') cas = cas.is('asistencia_correccion', null);
   const { data: marcadas, error: eCheckin } = await cas.select('id');
   if (eCheckin) {
@@ -8163,7 +8213,7 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   // — en logros y en los retos cuya ventana incluya esta sesión.
   // Antes esto solo se evaluaba en el cliente y desde el portal RLS lo rechazaba.
   await evaluarGamificacionServidor(admin, params.studioId, reserva.socioId);
-  return { ok: true as const };
+  return { ok: true as const, corrigioFalta: corrigeFalta };
 }
 
 // ─── Mappers: TS (camelCase) → DB (snake_case) ───────────────────────────────
