@@ -2,7 +2,7 @@
 // 20261222200000), contra Postgres de verdad (job `calidad-rls`).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
+import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal, crearSocia, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
@@ -130,5 +130,125 @@ test('una excepción de una sola fecha no es la plantilla ni añade un día a la
        order by inicio`;
     assert.deepEqual(filas.map((f) => f.d), await dias(martes, [21, 28]), 'solo martes');
     assert.deepEqual(filas.map((f) => f.h), ['18:30', '18:30'], 'la hora de siempre, no la de la excepción');
+  });
+});
+
+const clases = (serieId: string) => sql<{ d: string; h: string; e: boolean; o: string | null }[]>`
+  select ((inicio at time zone 'Europe/Madrid')::date)::text as d,
+         to_char(inicio at time zone 'Europe/Madrid', 'HH24:MI') as h,
+         es_excepcion as e, fecha_original::text as o
+    from public.sesiones where serie_id = ${serieId} order by inicio`;
+const mover = (serieId: string, de: string, dias_: number) => sql`
+  update public.sesiones set inicio = inicio + make_interval(days => ${dias_}), fin = fin + make_interval(days => ${dias_})
+   where serie_id = ${serieId} and (inicio at time zone 'Europe/Madrid')::date = ${de}::date`;
+
+for (const desplazamiento of [2, 6, -1]) {
+  test(`mover la ÚLTIMA clase ${desplazamiento} días: no se recrea la fecha original ni se pierde el día`, async () => {
+    await conEstudio(async ({ studioId }, salaId) => {
+      const martes = await proximo(2, 10);
+      const ultima = await masDias(martes, 7);
+      const serieId = await crearSerie(studioId, salaId, [martes, ultima]);
+      // Un cambio cualquiera (panel, Manager, sustitución): lo marca la base.
+      await mover(serieId, ultima, desplazamiento);
+      await renovarOk(studioId, serieId, 2);
+      const filas = await clases(serieId);
+      assert.deepEqual(filas.map((f) => f.d).sort(),
+        [martes, await masDias(ultima, desplazamiento), await masDias(martes, 14), await masDias(martes, 21)].sort());
+      const movida = filas.find((f) => f.e);
+      assert.equal(movida?.o, ultima, 'recuerda la fecha que ocupaba');
+    });
+  });
+}
+
+test('quincenal: mover la última no cambia la fase', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 10);
+    const serieId = await crearSerie(studioId, salaId, [martes, await masDias(martes, 14)]);
+    await sql`update public.series set cada_semanas = 2 where id = ${serieId}`;
+    await mover(serieId, await masDias(martes, 14), 7);
+    await renovarOk(studioId, serieId, 4);
+    assert.deepEqual((await clases(serieId)).map((f) => f.d), await dias(martes, [0, 21, 28, 42]));
+  });
+});
+
+test('clase fija: tras mover la última y renovar, ni plaza en la fecha original ni reservas duplicadas', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 10);
+    const ultima = await masDias(martes, 7);
+    const serieId = await crearSerie(studioId, salaId, [martes, ultima]);
+    const meter = async (tabla: string, fila: Record<string, unknown>) => {
+      const { error } = await admin.from(tabla).insert(fila);
+      assert.ok(!error, `${tabla}: ${error?.message}`);
+    };
+    const planId = idUnico('plan');
+    await meter('planes_tarifa', { id: planId, studio_id: studioId, nombre: 'Plan', precio: 10, tipo: 'MENSUAL' });
+    const socios = [await crearSocia(admin, studioId), await crearSocia(admin, studioId)];
+    for (const socio of socios) {
+      await meter('suscripciones', {
+        id: idUnico('sus'), studio_id: studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA',
+        fecha_inicio: new Date().toISOString().slice(0, 10), sesiones_restantes: null,
+      });
+      await meter('plazas_fijas', {
+        id: idUnico('pf'), studio_id: studioId, socio_id: socio, dia_semana: 2, hora_inicio: '18:30', sala_id: salaId,
+        estado: 'ACTIVA', vigencia_desde: martes,
+      });
+    }
+    const materializar = async () => {
+      const { error } = await admin.rpc('materializar_plazas_fijas_interno', { p_horizonte_dias: 90, p_plaza_id: null, p_sesion_ids: null });
+      assert.ok(!error, error?.message);
+    };
+    await materializar();
+    await mover(serieId, ultima, 2);
+    await renovarOk(studioId, serieId, 2);
+    await materializar();
+    const reservas = await sql<{ socio_id: string; d: string; n: number }[]>`
+      select r.socio_id, ((s.inicio at time zone 'Europe/Madrid')::date)::text as d, count(*)::int as n
+        from public.reservas r join public.sesiones s on s.id = r.sesion_id
+       where s.serie_id = ${serieId} and r.estado = 'CONFIRMADA' group by 1, 2`;
+    assert.ok(reservas.every((r) => r.n === 1), 'sin duplicados');
+    for (const id of socios) {
+      // La movida conserva su reserva; la fecha original no vuelve.
+      assert.deepEqual(reservas.filter((r) => r.socio_id === id).map((r) => r.d).sort(),
+        [martes, await masDias(ultima, 2), await masDias(martes, 14), await masDias(martes, 21)].sort());
+    }
+  });
+});
+
+test('«esta y las siguientes» no convierte las clases en excepciones', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 10);
+    const serieId = await crearSerie(studioId, salaId, [martes, await masDias(martes, 7)]);
+    const [origen] = await sql<{ id: string }[]>`select id from public.sesiones where serie_id = ${serieId} order by inicio limit 1`;
+    const { error } = await admin.rpc('editar_serie_desde', {
+      p_studio_id: studioId, p_sesion_origen_id: origen.id, p_tipo_clase_id: null, p_sala_id: salaId,
+      p_instructor_id: null, p_aforo_maximo: 6, p_notas: null, p_hora_inicio: '19:00', p_hora_fin: '19:50',
+    });
+    assert.ok(!error, error?.message);
+    assert.deepEqual((await clases(serieId)).map((f) => [f.h, f.e]), [['19:00', false], ['19:00', false]]);
+  });
+});
+
+test('un lote con solo algunas excepciones se inserta (las demás toman el valor por defecto)', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const base = await proximo(2, 10);
+    const fila = (d: string) => ({
+      id: idUnico('ses'), studio_id: studioId, sala_id: salaId, inicio: `${d}T17:00:00Z`, fin: `${d}T17:50:00Z`, aforo_maximo: 8, cancelada: false,
+    });
+    const { error } = await admin.from('sesiones').insert(
+      [{ ...fila(base), es_excepcion: true }, fila(await masDias(base, 7))], { defaultToNull: false });
+    assert.ok(!error, error?.message);
+  });
+});
+
+test('cambio de hora: la serie renovada sigue a las 18:30 del estudio', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    // El último martes antes del cambio de marzo del año que viene.
+    const [r] = await sql<{ d: string }[]>`
+      select d::date::text as d from generate_series(
+        make_date(extract(year from now())::int + 1, 3, 15), make_date(extract(year from now())::int + 1, 3, 21), '1 day') as d
+       where extract(dow from d) = 2`;
+    const serieId = await crearSerie(studioId, salaId, [r.d]);
+    await renovarOk(studioId, serieId, 3);
+    assert.deepEqual((await clases(serieId)).map((f) => f.h), ['18:30', '18:30', '18:30', '18:30']);
   });
 });

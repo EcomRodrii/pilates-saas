@@ -62,6 +62,11 @@ export async function marcarRenovacionAutomatica(serieId: string, activar: boole
 export async function fijarPatronSerie(
   serieId: string, patron: { cadaSemanas: number; semanaDelMes: number | null; sinFin: boolean },
 ): Promise<boolean> {
-  const r = await post({ serieId, accion: 'patron', cadaSemanas: patron.cadaSemanas, semanaDelMes: patron.semanaDelMes, activar: patron.sinFin });
-  return r.ok && r.datos?.ok === true;
+  // Sin el patrón la serie quedaría como semanal: se reintenta antes de rendirse.
+  for (let intento = 0; intento < 3; intento++) {
+    const r = await post({ serieId, accion: 'patron', cadaSemanas: patron.cadaSemanas, semanaDelMes: patron.semanaDelMes, activar: patron.sinFin });
+    if (r.ok && r.datos?.ok === true) return true;
+    await new Promise(res => setTimeout(res, 800 * (intento + 1)));
+  }
+  return false;
 }

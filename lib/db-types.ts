@@ -783,6 +783,8 @@ export interface RowSesiones {
   creado_en: string | null;
   // migr 20261222200000.
   es_excepcion: boolean | null;
+  // migr 20261222200000.
+  fecha_original: string | null;
 }
 
 export interface RowSocios {
@@ -6568,6 +6570,7 @@ export type SesionesInsert = {
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
   es_excepcion?: boolean | null | null;
+  fecha_original?: string | null | null;
 }
 
 export type SesionesUpdate = {
@@ -6591,6 +6594,7 @@ export type SesionesUpdate = {
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
   es_excepcion?: boolean | null | null;
+  fecha_original?: string | null | null;
 }
 
 export type SociosInsert = {

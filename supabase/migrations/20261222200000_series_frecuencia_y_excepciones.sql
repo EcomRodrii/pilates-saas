@@ -5,8 +5,13 @@
 --    escribe el servidor (`/api/series/renovar`, accion 'patron').
 --  · `sesiones.es_excepcion`: esta fecha se cambió SOLA. `renovar_serie` no la
 --    usa de plantilla, así mover una clase no mueve la serie entera al renovarla.
---  · `renovar_serie` es la de 20261012220000 con esos dos cambios; con
---    `cada_semanas = 1`, sin mensual y sin excepciones hace lo mismo que antes.
+--  · `sesiones.fecha_original`: la fecha de la serie que ocupaba una clase movida
+--    a otro día. La pone un trigger (panel, Manager, sustituciones: cualquier
+--    camino), y `renovar_serie` cuenta la clase en esa fecha: no la vuelve a
+--    crear ni toma el día nuevo como día de la serie.
+--  · `renovar_serie` es la de 20261012220000 con esos cambios; con
+--    `cada_semanas = 1`, sin mensual y sin clases movidas hace lo mismo que antes.
+--  · `editar_serie_desde` (20260915094312) no marca excepciones: es la serie.
 --
 -- Aditiva: la app anterior sigue funcionando con estas columnas y esta función.
 
@@ -29,6 +34,43 @@ alter table public.series drop constraint if exists series_semana_del_mes_rango;
 alter table public.series add constraint series_semana_del_mes_rango check (semana_del_mes between 1 and 5);
 
 alter table public.sesiones add column if not exists es_excepcion boolean not null default false;
+alter table public.sesiones add column if not exists fecha_original date;
+
+create or replace function public.sesiones_marcar_excepcion()
+returns trigger
+language plpgsql
+set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_antes date := (old.inicio at time zone 'Europe/Madrid')::date;
+  v_ahora date := (new.inicio at time zone 'Europe/Madrid')::date;
+begin
+  if old.serie_id is null or coalesce(current_setting('tentare.edicion_serie', true), '') = 'on' then
+    return new;
+  end if;
+  -- Todo lo que la renovación copia de una clase. Un valor que pasa a NULL (sala
+  -- borrada, notas anonimizadas) no cuenta. La instructora la marca el panel:
+  -- una reasignación en bloque no es una excepción.
+  if new.inicio is distinct from old.inicio
+     or new.fin - new.inicio is distinct from old.fin - old.inicio
+     or new.aforo_maximo is distinct from old.aforo_maximo
+     or (new.sala_id is not null and new.sala_id is distinct from old.sala_id)
+     or (new.tipo_clase_id is not null and new.tipo_clase_id is distinct from old.tipo_clase_id)
+     or (new.notas is not null and new.notas is distinct from old.notas)
+     or (new.precio_puntual is not null and new.precio_puntual is distinct from old.precio_puntual) then
+    new.es_excepcion := true;
+  end if;
+  if v_ahora <> v_antes then
+    new.fecha_original := nullif(coalesce(old.fecha_original, v_antes), v_ahora);
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists sesiones_marcar_excepcion on public.sesiones;
+create trigger sesiones_marcar_excepcion
+  before update of inicio, fin, sala_id, tipo_clase_id, aforo_maximo, notas, precio_puntual on public.sesiones
+  for each row execute function public.sesiones_marcar_excepcion();
 
 create or replace function public.renovar_serie(
   p_studio_id text,
@@ -130,7 +172,7 @@ begin
     return v_res;
   end if;
 
-  select max((s.inicio at time zone v_tz)::date) into v_ultima_fecha
+  select max(coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date)) into v_ultima_fecha
     from public.sesiones s where s.serie_id = p_serie_id and s.studio_id = p_studio_id;
   if v_ultima_fecha is null then
     raise exception 'SERIE_SIN_CLASES';
@@ -156,10 +198,10 @@ begin
   v_ultima_fecha := greatest(v_ultima_fecha, (select max(d) from unnest(v_saltadas) as d));
 
   select count(distinct x.dow) into v_dias_semana from (
-    select extract(dow from s.inicio at time zone v_tz)::int as dow
+    select extract(dow from coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date))::int as dow
       from public.sesiones s
      where s.serie_id = p_serie_id and s.studio_id = p_studio_id
-       and (s.inicio at time zone v_tz)::date > v_ultima_fecha - v_ventana
+       and coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date) > v_ultima_fecha - v_ventana
     union all
     select extract(dow from d)::int from unnest(v_saltadas) as d where d > v_ultima_fecha - v_ventana
   ) x;
@@ -179,10 +221,10 @@ begin
   begin
     for v_dia in
       select x.dow, max(x.fecha) as ultima from (
-        select extract(dow from s.inicio at time zone v_tz)::int as dow, (s.inicio at time zone v_tz)::date as fecha
+        select extract(dow from coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date))::int as dow, coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date) as fecha
           from public.sesiones s
          where s.serie_id = p_serie_id and s.studio_id = p_studio_id
-           and (s.inicio at time zone v_tz)::date > v_ultima_fecha - v_ventana
+           and coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date) > v_ultima_fecha - v_ventana
         union all
         select extract(dow from d)::int, d from unnest(v_saltadas) as d where d > v_ultima_fecha - v_ventana
       ) x
@@ -193,21 +235,12 @@ begin
         from public.sesiones s
        where s.serie_id = p_serie_id and s.studio_id = p_studio_id
          and coalesce(s.cancelada, false) = false
-         and extract(dow from s.inicio at time zone v_tz)::int = v_dia.dow
-       -- Una excepción de una sola fecha (otra hora, otra sala, otra instructora)
-       -- no es la plantilla; solo si no hay ninguna clase normal de ese día.
-       order by s.es_excepcion, s.inicio desc
+         and extract(dow from coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date))::int = v_dia.dow
+       -- Una excepción de una sola fecha (otro día, otra hora, otra sala, otra
+       -- instructora) no es la plantilla; solo si no hay ninguna clase normal.
+       order by s.fecha_original is not null, s.es_excepcion, s.inicio desc
        limit 1;
       if not found then
-        continue;
-      end if;
-      -- Un día de la semana que solo tiene excepciones (una clase movida de
-      -- lunes a martes) no es un día de la serie: no se renueva.
-      if v_plantilla.es_excepcion and exists (
-        select 1 from public.sesiones s
-         where s.serie_id = p_serie_id and s.studio_id = p_studio_id
-           and coalesce(s.cancelada, false) = false and not s.es_excepcion
-      ) then
         continue;
       end if;
       v_hubo_plantilla := true;
@@ -216,8 +249,8 @@ begin
         from public.sesiones s
        where s.serie_id = p_serie_id and s.studio_id = p_studio_id
          and coalesce(s.cancelada, false) = false and s.instructor_id is not null
-         and extract(dow from s.inicio at time zone v_tz)::int = v_dia.dow
-       order by s.es_excepcion, s.inicio desc
+         and extract(dow from coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date))::int = v_dia.dow
+       order by s.fecha_original is not null, s.es_excepcion, s.inicio desc
        limit 1;
       if v_ref_id is not null then
         select su.instructor_original_id into v_titular
@@ -409,3 +442,194 @@ begin
     raise exception 'renovar_serie sin EXECUTE para service_role';
   end if;
 end $$;
+
+-- ── editar_serie_desde: la de 20260915094312 sin marcar excepciones ─────────
+do $$
+declare v_md5 text;
+begin
+  select md5(p.prosrc) into v_md5 from pg_proc p
+   where p.oid = 'public.editar_serie_desde(text, text, text, text, text, integer, text, text, text)'::regprocedure;
+  if v_md5 is distinct from 'aa32833a0f0fcf740b034d0d6873b4d0' then
+    raise exception 'editar_serie_desde ha cambiado desde 20260915094312 (md5 %): revisar antes de aplicar', v_md5;
+  end if;
+end $$;
+
+create or replace function public.editar_serie_desde(p_studio_id text, p_sesion_origen_id text, p_tipo_clase_id text, p_sala_id text, p_instructor_id text, p_aforo_maximo integer, p_notas text, p_hora_inicio text, p_hora_fin text)
+ returns integer
+ language plpgsql
+ security definer
+ set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_tz     constant text := 'Europe/Madrid';
+  v_serie  text;
+  v_inicio timestamptz;
+  v_count  integer;
+  -- plazas fijas
+  v_fecha_desde date;
+  v_slot        record;
+  v_pf          record;
+  v_ajenas_desde_cambio boolean;
+  v_ajenas_antes_cambio boolean;
+  v_nuevo_tipo  text;
+  v_nuevo_spot  text;
+begin
+  perform public.validar_studio_mismatch(p_studio_id);
+
+  select serie_id, inicio into v_serie, v_inicio
+    from sesiones
+   where id = p_sesion_origen_id and studio_id = p_studio_id;
+  if not found then
+    raise exception 'SESION_NO_ENCONTRADA';
+  end if;
+
+  if p_sala_id is not null and not exists (select 1 from salas where id = p_sala_id and studio_id = p_studio_id) then
+    raise exception 'SALA_NO_PERTENECE_AL_STUDIO';
+  end if;
+
+  if p_instructor_id is not null and not exists (select 1 from instructores where id = p_instructor_id and studio_id = p_studio_id) then
+    raise exception 'INSTRUCTOR_NO_PERTENECE_AL_STUDIO';
+  end if;
+
+  if p_tipo_clase_id is not null and not exists (select 1 from tipos_clase where id = p_tipo_clase_id and studio_id = p_studio_id) then
+    raise exception 'TIPO_CLASE_NO_PERTENECE_AL_STUDIO';
+  end if;
+
+  -- Una instructora solo puede editar SU serie y no puede reasignarla: mismo
+  -- criterio que sesiones_escritura_update (20260730109000).
+  if not public.es_llamada_servicio() and public.current_rol() = 'INSTRUCTOR' then
+    if p_instructor_id is distinct from public.current_instructor_id() then
+      raise exception 'NO_AUTORIZADO';
+    end if;
+    if exists (
+      select 1 from sesiones s
+      where s.studio_id = p_studio_id
+        and s.inicio >= v_inicio
+        and (
+          (v_serie is not null and s.serie_id = v_serie)
+          or (v_serie is null and s.id = p_sesion_origen_id)
+        )
+        and s.instructor_id is distinct from public.current_instructor_id()
+    ) then
+      raise exception 'NO_AUTORIZADO';
+    end if;
+  end if;
+
+  -- ── Plazas fijas ancladas a los slots que se van a mover ──────────────────
+  -- Va ANTES del update de sesiones (se necesitan sus valores de ahora, que el
+  -- update pisa) y en la misma transacción (ver cabecera). Solo series, y solo
+  -- con sala destino: una plaza fija se ancla a una sala (NOT NULL), sin ella
+  -- no hay a dónde moverla.
+  if v_serie is not null and p_sala_id is not null then
+    v_fecha_desde := (v_inicio at time zone v_tz)::date;
+
+    for v_slot in
+      select distinct
+        s.sala_id,
+        (s.inicio at time zone v_tz)::time                       as hora_inicio,
+        s.tipo_clase_id,
+        extract(dow from s.inicio at time zone v_tz)::smallint   as dia_semana
+      from sesiones s
+      where s.studio_id = p_studio_id
+        and s.inicio >= v_inicio
+        and s.sala_id is not null
+        and s.serie_id = v_serie
+    loop
+      -- Sesiones futuras del slot viejo AJENAS a este update (otra serie,
+      -- sueltas, o de esta misma serie pero anteriores al origen): son las
+      -- que dicen si ese slot sigue teniendo clase, y desde cuándo.
+      select
+        coalesce(bool_or((s2.inicio at time zone v_tz)::date >= v_fecha_desde), false),
+        coalesce(bool_or((s2.inicio at time zone v_tz)::date <  v_fecha_desde), false)
+      into v_ajenas_desde_cambio, v_ajenas_antes_cambio
+      from sesiones s2
+      where s2.studio_id = p_studio_id
+        and s2.inicio >= now()
+        and coalesce(s2.cancelada, false) = false
+        and s2.sala_id = v_slot.sala_id
+        and (s2.inicio at time zone v_tz)::time = v_slot.hora_inicio
+        and extract(dow from s2.inicio at time zone v_tz) = v_slot.dia_semana
+        and (s2.serie_id is distinct from v_serie or s2.inicio < v_inicio);
+
+      -- El slot viejo sigue con clase más allá del cambio: no se toca nada.
+      if v_ajenas_desde_cambio then
+        continue;
+      end if;
+
+      for v_pf in
+        select pf.*
+        from plazas_fijas pf
+        where pf.studio_id = p_studio_id
+          and pf.estado in ('ACTIVA', 'PAUSADA')
+          and pf.sala_id = v_slot.sala_id
+          and pf.dia_semana = v_slot.dia_semana
+          and pf.hora_inicio = v_slot.hora_inicio
+          and (pf.tipo_clase_id is null or pf.tipo_clase_id = v_slot.tipo_clase_id)
+          and (pf.vigencia_hasta is null or pf.vigencia_hasta >= v_fecha_desde)
+          -- Solo si el slot cambia DE VERDAD para esta plaza (cambiar solo la
+          -- instructora o el aforo no mueve nada).
+          and (
+            pf.sala_id <> p_sala_id
+            or pf.hora_inicio <> p_hora_inicio::time
+            or (pf.tipo_clase_id is not null and pf.tipo_clase_id is distinct from p_tipo_clase_id)
+          )
+        order by pf.creada_en, pf.id
+      loop
+        v_nuevo_tipo := case when v_pf.tipo_clase_id is null then null else p_tipo_clase_id end;
+        v_nuevo_spot := case when v_pf.sala_id = p_sala_id then v_pf.spot_id else null end;
+
+        if v_ajenas_antes_cambio and v_pf.vigencia_desde < v_fecha_desde then
+          -- Partir: el tramo viejo termina la víspera; el nuevo hereda estado,
+          -- fin de vigencia, pausa y ANTIGÜEDAD.
+          update plazas_fijas set vigencia_hasta = v_fecha_desde - 1 where id = v_pf.id;
+          begin
+            insert into plazas_fijas (id, studio_id, socio_id, dia_semana, hora_inicio, sala_id, tipo_clase_id, spot_id, vigencia_desde, vigencia_hasta, estado, pausa_desde, pausa_hasta, creada_en)
+            values ('pf-' || gen_random_uuid()::text, v_pf.studio_id, v_pf.socio_id, v_pf.dia_semana, p_hora_inicio::time, p_sala_id,
+                    v_nuevo_tipo, v_nuevo_spot, v_fecha_desde, v_pf.vigencia_hasta, v_pf.estado, v_pf.pausa_desde, v_pf.pausa_hasta, v_pf.creada_en);
+          exception when exclusion_violation then
+            insert into plazas_fijas (id, studio_id, socio_id, dia_semana, hora_inicio, sala_id, tipo_clase_id, spot_id, vigencia_desde, vigencia_hasta, estado, pausa_desde, pausa_hasta, creada_en)
+            values ('pf-' || gen_random_uuid()::text, v_pf.studio_id, v_pf.socio_id, v_pf.dia_semana, p_hora_inicio::time, p_sala_id,
+                    v_nuevo_tipo, null, v_fecha_desde, v_pf.vigencia_hasta, v_pf.estado, v_pf.pausa_desde, v_pf.pausa_hasta, v_pf.creada_en);
+          end;
+        else
+          -- En sitio: mismo id, misma antigüedad (y su pausa, que no se toca).
+          begin
+            update plazas_fijas
+               set hora_inicio = p_hora_inicio::time, sala_id = p_sala_id, tipo_clase_id = v_nuevo_tipo, spot_id = v_nuevo_spot
+             where id = v_pf.id;
+          exception when exclusion_violation then
+            update plazas_fijas
+               set hora_inicio = p_hora_inicio::time, sala_id = p_sala_id, tipo_clase_id = v_nuevo_tipo, spot_id = null
+             where id = v_pf.id;
+          end;
+        end if;
+      end loop;
+    end loop;
+  end if;
+
+  -- Cambiar la serie no convierte sus clases en excepciones (ver el trigger).
+  perform set_config('tentare.edicion_serie', 'on', true);
+  update sesiones s
+     set es_excepcion  = false,
+         tipo_clase_id = p_tipo_clase_id,
+         sala_id       = p_sala_id,
+         instructor_id = p_instructor_id,
+         aforo_maximo  = p_aforo_maximo,
+         notas         = p_notas,
+         inicio        = (((s.inicio at time zone v_tz)::date + p_hora_inicio::time) at time zone v_tz),
+         fin           = (((s.inicio at time zone v_tz)::date + p_hora_fin::time)    at time zone v_tz)
+   where s.studio_id = p_studio_id
+     and s.inicio >= v_inicio
+     and (
+       (v_serie is not null and s.serie_id = v_serie)
+       or (v_serie is null and s.id = p_sesion_origen_id)
+     );
+
+  get diagnostics v_count = row_count;
+  perform set_config('tentare.edicion_serie', '', true);
+  return v_count;
+end;
+$function$;
+
+revoke all on function public.editar_serie_desde(text, text, text, text, text, integer, text, text, text) from public, anon;
+grant execute on function public.editar_serie_desde(text, text, text, text, text, integer, text, text, text) to authenticated, service_role;

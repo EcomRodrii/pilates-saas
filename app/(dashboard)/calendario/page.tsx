@@ -142,7 +142,7 @@ import { señalarClasesCreadas } from '@/components/calendario/huella-de-creacio
 import { VistaHorario } from '@/components/calendario/vista-horario';
 import { ElegirClienta } from '@/components/calendario/elegir-clienta';
 import { pedirHorario } from '@/lib/horario-fijo-cliente';
-import { textoRepeticion, type HorarioFijo, type TarjetaHorario } from '@/lib/horario-fijo';
+import { semanasEntreClases, textoRepeticion, type CadaCuanto, type HorarioFijo, type TarjetaHorario } from '@/lib/horario-fijo';
 import { nombreSerie } from '@/lib/series-renovacion';
 import { tiposParaProgramar } from '@/lib/tipos-clase/orden-y-archivo';
 
@@ -485,7 +485,7 @@ export default function Calendario() {
   // propias reglas (`ModalClasesRecurrentes`), que mandaba series con fechas que
   // chocaban y la base de datos las rechazaba enteras.
   const [varianteNueva, setVarianteNueva] = useState<'clase' | 'semanal'>('clase');
-  const [repeticionNueva, setRepeticionNueva] = useState<{ dias: number[]; hasta: string } | undefined>(undefined);
+  const [repeticionNueva, setRepeticionNueva] = useState<{ dias: number[]; hasta: string; cada?: CadaCuanto } | undefined>(undefined);
   // «Crear clase» pregunta primero cómo (una vez o cada semana): era un diálogo
   // aparte («¿Qué quieres crear?», fundador 2-oct). Desde el 20-dic-2026 es el
   // paso «Empezar» del mismo cajón, con el tipo de clase o «desde cero», como
@@ -844,7 +844,7 @@ export default function Calendario() {
   // formulario (su estado es suyo), y los cierres se piden la primera vez.
   function abrirNueva(
     inicial: InicialNuevaClase,
-    opciones: { variante?: 'clase' | 'semanal'; repeticion?: { dias: number[]; hasta: string }; elegir?: boolean } = {},
+    opciones: { variante?: 'clase' | 'semanal'; repeticion?: { dias: number[]; hasta: string; cada?: CadaCuanto }; elegir?: boolean } = {},
   ) {
     setVarianteNueva(opciones.variante ?? 'clase');
     setEmpezarEligiendo(!!opciones.elegir);
@@ -970,7 +970,7 @@ export default function Calendario() {
       horaFin: horaEstudio(fin),
       aforoMaximo: origen.aforoMaximo,
       notas: '',
-    }, { variante: 'semanal', repeticion: { dias: diasSemana, hasta: fechaLocalDe(finCopia) } });
+    }, { variante: 'semanal', repeticion: { dias: diasSemana, hasta: fechaLocalDe(finCopia), cada: semanasEntreClases(futuras.map(s => s.inicio)) } });
   }
 
   // Compartido por las altas de clases (sueltas y series): invalida el
@@ -1054,7 +1054,7 @@ export default function Calendario() {
     const saltos = saltadas.length === 0 ? ''
       : ` · ${saltadas.length === 1 ? 'se ha saltado el' : 'se han saltado:'} ${saltadas.slice(0, 3).join(', ')}${saltadas.length > 3 ? ` y ${saltadas.length - 3} más` : ''}`;
     const texto = `${cuantas}${saltos}${otraSemana ? ' — te llevo a esa semana' : ''}`;
-    if (sinPatron) showToastError(`${texto}. No se ha podido guardar cómo se repite: revísalo en Horario antes de alargarla.`);
+    if (sinPatron) showToastError(`${texto}. No se ha podido guardar cada cuánto se repite: si la alargas saldrá semanal. Para evitarlo, cancélala y vuelve a crearla.`);
     else showToast(texto);
     setShowForm(null);
     if (eraLaPrimera && studio?.slug) setPrimeraClaseCreada(nuevas.length);
@@ -1135,7 +1135,7 @@ export default function Calendario() {
       const fallos: string[] = [];
       for (const ses of mueven) {
         const anterior = nombreInstructor(ses.instructorId);
-        const guardado = await updateSesion(ses.id, { instructorId });
+        const guardado = await updateSesion(ses.id, { instructorId }, { enBloque: true });
         if (!guardado.ok) { fallos.push(guardado.error); continue; }
         hechas++;
         addActividadReciente(

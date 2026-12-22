@@ -559,7 +559,7 @@ interface StudioContextValue {
 
   // Sesiones
   addSesion: (fields: Omit<Sesion, 'id' | 'studioId'>) => Promise<ResultadoEscritura>;
-  updateSesion: (id: string, changes: Partial<Sesion>) => Promise<ResultadoEscritura>;
+  updateSesion: (id: string, changes: Partial<Sesion>, opciones?: { enBloque?: boolean }) => Promise<ResultadoEscritura>;
   deleteSesion: (id: string) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   // Series de clases recurrentes (I-3)
   addSesionesSerie: (fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[]) => Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }>;
@@ -3690,7 +3690,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function updateSesion(id: string, changes: Partial<Sesion>): Promise<ResultadoEscritura> {
+  async function updateSesion(id: string, changes: Partial<Sesion>, opciones: { enBloque?: boolean } = {}): Promise<ResultadoEscritura> {
     const anterior = sesiones.find(s => s.id === id);
     setSesiones(prev => prev.map(s => s.id === id ? { ...s, ...changes } : s));
     const res = await dbUpdateSesion(id, changes);
@@ -3698,13 +3698,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // la clase), deshace el cambio optimista para no mostrar en el panel un
     // movimiento que no ocurrió. Quien llama enseña el motivo (res.error).
     if (!res.ok && anterior) setSesiones(prev => prev.map(s => s.id === id ? anterior : s));
-    // Cambiar hora, sala o instructora de UNA clase de una serie es una
-    // excepción: al renovar la serie no se copia.
-    if (res.ok && anterior?.serieId && (
-      (changes.inicio !== undefined && Date.parse(changes.inicio) !== Date.parse(anterior.inicio))
-      || (changes.salaId !== undefined && changes.salaId !== anterior.salaId)
-      || (changes.instructorId !== undefined && changes.instructorId !== anterior.instructorId)
-    )) void dbMarcarExcepcion([id], true);
+    // Cambiar la instructora de UNA clase de una serie es una excepción; una
+    // reasignación en bloque, no. El resto de campos los marca la base.
+    if (res.ok && anterior?.serieId && !opciones.enBloque
+      && changes.instructorId !== undefined && changes.instructorId !== anterior.instructorId) void dbMarcarExcepcion(id);
     // OJO: aquí NO se cancelan las reservas de una sesión que pasa a
     // `cancelada: true`, aunque sea tentador por ser el punto único de paso.
     // `avisarClaseCancelada` resuelve sus destinatarios en el servidor con
@@ -3872,8 +3869,6 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // `dbListPlazasFijas` devuelve [] también si la lectura falla; la RPC
     // nunca borra plazas, así que un [] con plazas en memoria es un fallo de
     // red, no un estado nuevo — se conserva lo que había.
-    // «Esta y las siguientes» pasa a ser el patrón: dejan de ser excepciones.
-    void dbMarcarExcepcion(objetivo.map(s => s.id), false);
     const plazas = await dbListPlazasFijas(getCurrentStudioId());
     setPlazasFijas(prev => (plazas.length > 0 || prev.length === 0) ? plazas : prev);
     return { ok: true, count: res.count };

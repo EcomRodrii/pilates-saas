@@ -1127,7 +1127,8 @@ export function mapNovedadEstudio(r: RowNovedadesEstudio): NovedadEstudio {
 // solo el panel (staff) y el endpoint específico que ya filtra por reserva
 // CONFIRMADA lo seleccionan. zoom_meeting_id sí es seguro (un id sin la
 // reunión detrás no sirve de nada).
-type FilaSesionMapeable = Omit<FilaSesionPanel, 'zoom_join_url'> & { zoom_join_url?: string | null };
+// Sin `es_excepcion` ni `fecha_original`: las escribe la base y ninguna lectura las pide.
+type FilaSesionMapeable = Omit<FilaSesionPanel, 'zoom_join_url' | 'es_excepcion' | 'fecha_original'> & { zoom_join_url?: string | null };
 
 export function mapSesion(r: FilaSesionMapeable): Sesion {
   return {
@@ -3264,18 +3265,19 @@ export async function dbInsertSesion(ses: Sesion): Promise<ResultadoEscritura> {
 // solo insert, Postgres lo aplica entero o nada: si falla, no queda media serie.
 export async function dbInsertSesionesBatch(sesiones: Sesion[]): Promise<ResultadoEscritura> {
   if (sesiones.length === 0) return ESCRITURA_OK;
-  const { error } = await supabase.from('sesiones').insert(sesiones.map(sesionToDb));
+  // `defaultToNull: false`: solo algunas filas llevan `es_excepcion`; sin esto
+  // las demás viajarían como NULL y fallaría el lote entero.
+  const { error } = await supabase.from('sesiones').insert(sesiones.map(sesionToDb), { defaultToNull: false });
   return error ? falloEscritura('[dbInsertSesionesBatch]', error) : ESCRITURA_OK;
 }
 
 /**
- * Marca (o desmarca) clases de una serie como excepción de una sola fecha, para
- * que `renovar_serie` no las use de plantilla. No lanza ni bloquea lo que se
- * acaba de guardar: si falla, la clase queda movida igual.
+ * Marca una clase cuya instructora se cambió SOLA, para que `renovar_serie` no
+ * la use de plantilla (hora, sala, aforo… los marca un trigger). No bloquea lo
+ * recién guardado: si falla, la clase queda cambiada igual.
  */
-export async function dbMarcarExcepcion(ids: string[], esExcepcion: boolean): Promise<void> {
-  if (ids.length === 0) return;
-  const { error } = await supabase.from('sesiones').update({ es_excepcion: esExcepcion }).in('id', ids);
+export async function dbMarcarExcepcion(id: string): Promise<void> {
+  const { error } = await supabase.from('sesiones').update({ es_excepcion: true }).eq('id', id);
   if (error) console.error('[dbMarcarExcepcion]', error.message);
 }
 

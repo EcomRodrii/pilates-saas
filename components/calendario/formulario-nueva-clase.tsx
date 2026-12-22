@@ -60,6 +60,7 @@ import {
   fechasPorNumero, hastaSinFin, semanaDelMes, textoMensual, type AjusteFecha,
   detalleDeTipo, planesQueLaIncluyen, plazoDe, problemaTipoNuevo, textoDuracion, tituloSaltos, vistaPreviaFechas,
 } from '@/lib/calendario/nueva-clase';
+import type { CadaCuanto } from '@/lib/horario-fijo';
 import { DURACIONES_HABITUALES, camposParaGuardar, emptyClaseForm } from '@/lib/configuracion/tipo-clase-form';
 import { diaSemanaLocal, esHoraHHMM } from '@/lib/citas/slots';
 import { TARJETAS_REGLAS, queCambiaElTipo, reglasGuardadas } from '@/lib/configuracion/reglas-reserva';
@@ -139,7 +140,7 @@ export function FormularioNuevaClase({
   /** Con qué arranca: «Clase semanal» abre repitiéndose cada semana. */
   variante?: 'clase' | 'semanal';
   /** Días y fecha final de partida («Duplicar serie»). */
-  repeticion?: { dias: number[]; hasta: string };
+  repeticion?: { dias: number[]; hasta: string; cada?: CadaCuanto };
   /** Abre en «Empezar» (cómo y desde qué tipo). Duplicar va directo a los detalles. */
   empezarEligiendo?: boolean;
   /** Guarda el tipo de una clase «desde cero». Sin él, no se ofrece. */
@@ -174,8 +175,9 @@ export function FormularioNuevaClase({
   const [dias, setDias] = useState<number[]>(() => repeticion?.dias.length ? repeticion.dias : [diaSemanaLocal(inicial.fecha)]);
   const [hasta, setHasta] = useState(() => repeticion?.hasta ?? masDias(inicial.fecha, DIAS_POR_DEFECTO));
   const [hastaTocado, setHastaTocado] = useState(() => !!repeticion);
-  const [frecuencia, setFrecuencia] = useState<Frecuencia>('semanal');
-  const [cadaPropio, setCadaPropio] = useState(3);
+  const [frecuencia, setFrecuencia] = useState<Frecuencia>(() => repeticion?.cada?.mensual ? 'mensual'
+    : repeticion?.cada?.semanas === 2 ? 'quincenal' : (repeticion?.cada?.semanas ?? 1) > 1 ? 'personalizada' : 'semanal');
+  const [cadaPropio, setCadaPropio] = useState(() => (repeticion?.cada?.semanas ?? 0) > 2 ? repeticion!.cada!.semanas : 3);
   const [fin, setFin] = useState<Fin>('fecha');
   const [numero, setNumero] = useState(10);
   const [porDia, setPorDia] = useState(false);
