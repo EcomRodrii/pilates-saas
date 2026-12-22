@@ -5,6 +5,7 @@ import { Clock, ChevronDown, AlertTriangle, Lightbulb } from 'lucide-react';
 import { AccionesRecomendacion } from './acciones-recomendacion';
 import { ESPECIALISTA_INFO } from './especialista-info';
 import { etiquetaImpacto, fraseConfianza } from '@/lib/decision/copy';
+import { formatEuroCorto } from '@/lib/utils';
 import { severidad } from './severidad';
 import { SeveridadBadge } from './severidad-badge';
 import type { ImpactoAPI, RecomendacionAPI } from './use-decisiones';
@@ -29,9 +30,9 @@ import type { MensajeParaSocia } from '@/lib/decision/mensajes-socia';
 function formatearImpacto(imp: ImpactoAPI | null, riesgo: 'PERDIDA' | 'OPORTUNIDAD', tipo: string): { etiqueta: string; cifra: string } | null {
   if (!imp || imp.valor === 0) return null;
   const signo = imp.valor >= 0 ? '+' : '';
-  const cifra = imp.unidad === 'EUR_MES' ? `${signo}${imp.valor}€/mes`
-    : imp.unidad === 'EUR' ? `${signo}${imp.valor}€`
-    : `${signo}${imp.valor}%`;
+  const cifra = imp.unidad === 'EUR_MES' ? `${signo}${formatEuroCorto(imp.valor)}/mes`
+    : imp.unidad === 'EUR' ? `${signo}${formatEuroCorto(imp.valor)}`
+    : `${signo}${imp.valor.toLocaleString('es-ES')} %`;
   return { etiqueta: etiquetaImpacto(riesgo, tipo as Parameters<typeof etiquetaImpacto>[1]), cifra };
 }
 

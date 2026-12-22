@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, enOscuro, CLASE_POR_LLENAR, RENDIMIENTO, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, enOscuro, CLASE_POR_LLENAR, DECISIONES, RENDIMIENTO, STUDIO_ROW } from './panel-sembrado';
 import { ENCENDIDOS_DE_SERIE } from '../lib/estudio/interruptores.ts';
 import { SIN_PLAN_DECISIONES } from '../lib/decision/plan-decisiones.ts';
 
@@ -100,6 +100,35 @@ for (const v of VISTAS) {
     });
   }
 }
+
+for (const v of VISTAS) test(`${v.vista} — sin análisis de hoy ni clases por llenar`, async ({ page }) => {
+  await preparar(page);
+  if (v.oscuro) await enOscuro(page);
+  await page.route(u => u.pathname === '/api/decisiones', r => r.fulfill({ json: { ...DECISIONES, veredicto: { tipo: 'SIN_ANALIZAR' } } }));
+  await page.route(u => u.pathname === '/api/rendimiento/resumen/oportunidades', r => r.fulfill({ json: { ...RENDIMIENTO.oportunidades, clasesPorLlenar: { total: 0, clases: [] } } }));
+  await page.setViewportSize({ width: v.width, height: v.height });
+  await ir(page, 'rendimiento');
+  await lista(page);
+  await expect(page.getByRole('button', { name: 'Analizar ahora', exact: true })).toBeVisible();
+  await expect(page.getByText(/Las que suelen ir medio vacías salen en las recomendaciones/)).toBeVisible();
+  await foto(page, `${v.vista}-sin-analizar`);
+});
+
+test('las pestañas no se mueven al cambiar de una a otra', async ({ page }) => {
+  await preparar(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await ir(page, 'rendimiento');
+  await lista(page);
+  const alturas: number[] = [];
+  for (const p of PESTANAS) {
+    const tab = page.getByRole('tab', { name: new RegExp(`^${p.nombre}`) });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await lista(page);
+    alturas.push(Math.round((await tab.boundingBox())!.y));
+  }
+  expect(new Set(alturas).size, alturas.join(', ')).toBe(1);
+});
 
 for (const v of VISTAS) test(`${v.vista} — Invitar a una clase`, async ({ page }) => {
   await preparar(page);

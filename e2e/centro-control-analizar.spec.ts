@@ -35,6 +35,8 @@ interface Escenario {
   sondeo: boolean[];
   /** Respuesta de POST /analizar. */
   analizar?: { status: number; body: unknown };
+  /** Aún no hay análisis de hoy. */
+  sinAnalizar?: boolean;
 }
 
 async function centro(page: Page, e: Escenario) {
@@ -46,7 +48,7 @@ async function centro(page: Page, e: Escenario) {
     cuenta.cargas++;
     return json(r, {
       resumen: { saludo: 'Buenas tardes', mientrasDormias: [], nDecisiones: 0, tiempoEstimadoMin: 0, impactoTotal: null, generadoEn: new Date().toISOString() },
-      veredicto: { tipo: 'SILENCIO', recomendacion: null, fraseConfianza: null, semanaTranquila: false },
+      veredicto: { tipo: e.sinAnalizar ? 'SIN_ANALIZAR' : 'SILENCIO', recomendacion: null, fraseConfianza: null, semanaTranquila: false },
       seguimiento: [], prioridades: [], masSituaciones: [], porEspecialista: [], actividad: [],
       nAutonomasHoy: 0, nAutonomasFallidasHoy: 0, analisisEnCurso: enCurso,
     });
@@ -113,6 +115,21 @@ test('«Analizar ahora»: el botón dice «Analizando…» mientras dura, y al t
   await adelantarHasta(page, () => cuenta.cargas > cargas);
   expect(cuenta.sondeos).toBeGreaterThanOrEqual(2);
   await expect(boton(page, 'Analizar ahora')).toBeEnabled();
+});
+
+test('en el Resumen, el texto que manda pulsar «Analizar ahora» tiene el botón al lado, y funciona', async ({ page }) => {
+  const cuenta = await centro(page, { enCursoAlCargar: [false], sondeo: [true, false], sinAnalizar: true });
+  await ir(page, 'rendimiento');
+
+  await expect(page.getByText(/pulsa «Analizar ahora»/)).toBeVisible({ timeout: 30_000 });
+  await boton(page, 'Analizar ahora').click();
+  await expect(boton(page, 'Analizando…')).toBeDisabled();
+  expect(cuenta.analizar).toBe(1);
+
+  // En Oportunidades ya está en la cabecera: uno, no dos.
+  await page.getByRole('tab', { name: /^Oportunidades/ }).click();
+  await expect(page.getByText(/pulsa «Analizar ahora»/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Analiza(r ahora|ndo…)$/ })).toHaveCount(1);
 });
 
 test('429 sin ninguno en marcha: «acabo de analizar», y no se queda preguntando', async ({ page }) => {

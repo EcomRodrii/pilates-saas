@@ -231,3 +231,11 @@ export const diaCorto = (dia: string): string => FECHA_CORTA.format(new Date(`${
 const CUANDO = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ_ESTUDIO });
 /** «mar 22, 19:00» en la hora del estudio. */
 export const cuandoEs = (iso: string): string => CUANDO.format(new Date(iso));
+
+/**
+ * «Clases por llenar» mira las PRÓXIMAS clases (regla A4 de agenda.ts); las que «van medio
+ * vacías» salen de las últimas semanas (A1-A3) y son recomendaciones. Sin decirlo, la misma
+ * pantalla avisaba de cuatro clases medio vacías y debajo decía que no había ninguna floja.
+ */
+export const SUB_CLASES_POR_LLENAR = 'Próximas clases con sitio y menos reservas de las que suelen llevar a estas alturas.';
+export const SIN_CLASES_POR_LLENAR = 'No hemos visto ninguna en las dos próximas semanas; se revisan cada día. Las que suelen ir medio vacías salen en las recomendaciones.';

@@ -17,7 +17,7 @@ import { ListaClases } from './clases-por-llenar';
 import { ListaRiesgoCorta } from './clientas-riesgo';
 import { EstadoCampanaInsignia } from './campanas';
 import { useCampanas } from './usar-campanas';
-import { BOTON_TEXTO, CABECERA_TABLA, CELDA, Esqueleto, Insignia, NoSePudo, Tarjeta, TituloBloque, useLectura, type Lectura } from './piezas';
+import { BOTON_TEXTO, CABECERA_TABLA, CELDA, Esqueleto, Insignia, NoSePudo, SIN_CLASES_POR_LLENAR, SUB_CLASES_POR_LLENAR, Tarjeta, TituloBloque, useLectura, type Lectura } from './piezas';
 import type { IrA } from './pantalla';
 
 const entero = (n: number) => n.toLocaleString('es-ES');
@@ -25,7 +25,8 @@ type ClaveCifra = 'ingresosCampanas' | 'reservasCampanas' | 'clientasNuevas' | '
 const CIFRAS: readonly { clave: ClaveCifra; titulo: string; que: string; formato: (n: number) => string }[] = [
   { clave: 'ingresosCampanas', titulo: 'Ingresos de campañas', que: 'Lo que han pagado en sus primeros 30 días quienes llegaron por una campaña.', formato: formatEuro },
   { clave: 'reservasCampanas', titulo: 'Reservas de campañas', que: 'Reservas y compras hechas en tu página llegando por una campaña.', formato: entero },
-  { clave: 'clientasNuevas', titulo: 'Clientes nuevos', que: 'Quienes han empezado contigo, vengan de donde vengan.', formato: entero },
+  // No «Clientes nuevos»: en Campañas y Atribución eso son las altas, y los dos números no coinciden.
+  { clave: 'clientasNuevas', titulo: 'Clientes que empiezan', que: 'Quienes estrenan su primer plan o bono, sin contar los de prueba. Las altas, lo tengan o no, están en Atribución.', formato: entero },
   { clave: 'plazasLlenadas', titulo: 'Plazas llenadas', que: 'Reservas hechas después de recibir tu invitación a esa clase.', formato: entero },
 ];
 
@@ -192,10 +193,10 @@ export function Resumen({ dias, verDinero, hoy, ia, onIr }: {
 
       {ia && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Tarjeta titulo="Clases por llenar" id="clases-resumen-titulo" sub="Con sitio y pocas reservas para lo que suelen tener." derecha={clases && clases.total > 0 && <button type="button" className={BOTON_TEXTO} onClick={() => onIr('oportunidades', 'clases-titulo')}>Ver todas</button>}>
+          <Tarjeta titulo="Clases por llenar" id="clases-resumen-titulo" sub={SUB_CLASES_POR_LLENAR} derecha={clases && clases.total > 0 && <button type="button" className={BOTON_TEXTO} onClick={() => onIr('oportunidades', 'clases-titulo')}>Ver todas</button>}>
             {ia.oportunidades.error ? <NoSePudo texto={ia.oportunidades.error} onReintentar={ia.oportunidades.recargar} />
               : !clases ? <div role="status" aria-label="Cargando clases" className="h-28 animate-pulse rounded-lg bg-muted" />
-                : clases.total === 0 ? <p className="py-4 text-[13px] text-muted-foreground">Ninguna clase floja a la vista. Se revisan cada día.</p>
+                : clases.total === 0 ? <p className="py-4 text-[13px] text-muted-foreground">{SIN_CLASES_POR_LLENAR}</p>
                   : <ListaClases clases={clases.clases} onInvitar={ia.onInvitar} />}
           </Tarjeta>
           <Tarjeta
