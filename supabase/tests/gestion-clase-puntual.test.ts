@@ -8,14 +8,15 @@
 //   · Mover cambia hora y/o sala conservando la duración; una clase de otra sede (404), de una serie, cancelada o ya
 //     empezada (409) no se toca; una sala más pequeña que las reservas vivas se rechaza (409) sin tocar nada.
 //   · Repetir el mismo movimiento (reintento tras perder la respuesta) responde «sin cambios» y no avisa otra vez.
-//   · Traslado a una sala menor mientras entran reservas: si ya no caben se deshace (la clase queda como estaba).
+//   · Traslado a una sala menor con reservas entrando (`mover_clase_gestion`, migr 20261222130000): carrera real con
+//     `reservar_plaza`, y las dos órdenes de llegada con una inserción directa (la del importador) mantenida abierta.
 //   · Dos movimientos a la vez: nunca se pierde la clase ni queda a medias.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import {
-  clienteAdminLocal, crearInstructora, crearSocia, crearStudioConPropietaria, limpiarFixtures,
+  clienteAdminLocal, crearInstructora, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal,
   type InstructoraFixture, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 
@@ -25,7 +26,6 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_
 
 const admin = clienteAdminLocal();
 let clase: typeof import('../../app/api/gestion/clase/route.ts');
-let servidor: typeof import('../../lib/gestion/clase-servidor.ts');
 let A: StudioFixture;
 let B: StudioFixture;
 let recepcionA: InstructoraFixture;
@@ -76,7 +76,6 @@ async function sesionPropia(studioId: string, over: Record<string, unknown> = {}
 
 before(async () => {
   clase = await import('../../app/api/gestion/clase/route.ts');
-  servidor = await import('../../lib/gestion/clase-servidor.ts');
   A = await crearStudioConPropietaria(admin);
   B = await crearStudioConPropietaria(admin);
   recepcionA = await crearInstructora(admin, A.studioId, 'RECEPCION');
@@ -217,39 +216,122 @@ async function reservarConfirmada(studioId: string, sesionId: string) {
   assert.equal(error, null, error?.message);
 }
 
-test('traslado a una sala menor con reservas que entran entre la lectura y la escritura: se deshace y la clase queda como estaba', async () => {
-  const id = await sesionPropia(A.studioId); // aforo 8, sala de 10
-  await reservarConfirmada(A.studioId, id);
-  await reservarConfirmada(A.studioId, id);
-  const antes = (await sesion(id))!;
-  // La sala nueva admite 4: con 2 reservas cabe al LEER, pero entran 3 más antes de escribir (5 > 4).
-  const r = await servidor.moverClaseGestion({ studioId: A.studioId, sesionId: id, salaId: salaMedia }, Date.now(), async () => {
-    for (let i = 0; i < 3; i++) await reservarConfirmada(A.studioId, id);
+/** Una reserva por el camino REAL del servidor (la misma RPC que usa la app), con una clienta nueva. */
+async function reservarPlazaReal(studioId: string, sesionId: string) {
+  const socioId = await crearSocia(admin, studioId);
+  return admin.rpc('reservar_plaza', {
+    p_studio_id: studioId, p_sesion_id: sesionId, p_socio_id: socioId, p_reserva_id: `res-gc-${randomUUID()}`,
+    p_permite_lista_espera: true, p_requiere_aprobacion: false, p_spot_id: null,
+    p_saltar_gate_impago: true, p_exigir_entitlement: false, p_suscripcion_id: null,
   });
-  assert.equal(r.ok, false);
-  if (!r.ok) {
-    assert.equal(r.status, 409);
-    assert.match(r.error, /Mientras se movía entró una reserva/, 'lo rechaza la relectura, no el pre-chequeo ni el compare-and-set');
+}
+
+async function ocupadas(sesionId: string) {
+  const { count } = await admin.from('reservas').select('id', { count: 'exact', head: true })
+    .eq('sesion_id', sesionId).in('estado', ['CONFIRMADA', 'ASISTIDA']);
+  return count ?? 0;
+}
+
+const pausa = (ms: number) => new Promise<'espera'>((ok) => setTimeout(() => ok('espera'), ms));
+
+test('carrera real: un traslado a una sala menor y varias reservas a la vez nunca dejan más plazas ocupadas que aforo', async () => {
+  // Cinco rondas con orden de llegada distinto. La clase parte con aforo 8, sala de 10 y 2 reservas; la sala nueva admite 4.
+  // Gane quien gane, el estado final tiene que ser coherente: o la clase se movió (sala y aforo nuevos, ≤ 4 plazas ocupadas)
+  // o no se movió (sala y aforo de antes). Sin el cerrojo, una reserva colada dejaba 5 ocupadas sobre un aforo de 4.
+  for (let ronda = 0; ronda < 5; ronda++) {
+    const id = await sesionPropia(A.studioId);
+    await reservarConfirmada(A.studioId, id);
+    await reservarConfirmada(A.studioId, id);
+    const [mover, ...reservas] = await Promise.all([
+      llamar(tkProp, { accion: 'mover', sesionId: id, salaId: salaMedia }),
+      ...Array.from({ length: 6 }, () => reservarPlazaReal(A.studioId, id)),
+    ]);
+    for (const r of reservas) assert.equal(r.error, null, r.error?.message);
+    assert.ok([200, 409].includes(mover.status), `ronda ${ronda}: ${mover.status}`);
+    const fin = (await sesion(id))!;
+    const { data: filaAforo } = await admin.from('sesiones').select('aforo_maximo').eq('id', id).maybeSingle();
+    const aforo = (filaAforo as { aforo_maximo: number }).aforo_maximo;
+    const ocup = await ocupadas(id);
+    if (mover.status === 200) {
+      assert.equal(fin.sala_id, salaMedia, `ronda ${ronda}: movida`);
+      assert.equal(aforo, 4, `ronda ${ronda}: aforo ajustado a la sala nueva`);
+    } else {
+      assert.equal(fin.sala_id, salaA1, `ronda ${ronda}: sin mover`);
+      assert.equal(aforo, 8, `ronda ${ronda}: aforo intacto`);
+    }
+    assert.ok(ocup <= aforo, `ronda ${ronda}: ${ocup} plazas ocupadas con aforo ${aforo}`);
   }
-  const { count: vivasFinal } = await admin.from('reservas').select('id', { count: 'exact', head: true }).eq('sesion_id', id).eq('estado', 'CONFIRMADA');
-  assert.equal(vivasFinal, 5, 'ninguna reserva se pierde');
-  const despues = (await sesion(id))!;
-  assert.equal(despues.sala_id, salaA1, 'vuelve a la sala de antes');
-  assert.equal(despues.inicio, antes.inicio);
-  assert.equal(despues.fin, antes.fin);
-  const { data: aforo } = await admin.from('sesiones').select('aforo_maximo').eq('id', id).maybeSingle();
-  assert.equal((aforo as { aforo_maximo: number }).aforo_maximo, 8, 'el aforo no se queda recortado');
 });
 
-test('control: si la reserva que entra aún cabe en la sala nueva, el traslado se hace y el aforo se ajusta', async () => {
+test('el traslado espera a una reserva en vuelo (inserción directa, como el importador) y la cuenta: 409 sin tocar nada', async () => {
   const id = await sesionPropia(A.studioId);
   await reservarConfirmada(A.studioId, id);
-  const r = await servidor.moverClaseGestion({ studioId: A.studioId, sesionId: id, salaId: salaMedia }, Date.now(), async () => {
-    await reservarConfirmada(A.studioId, id); // 2 ≤ 4
-  });
-  assert.equal(r.ok, true);
-  const despues = (await sesion(id))!;
-  assert.equal(despues.sala_id, salaMedia);
+  await reservarConfirmada(A.studioId, id);
+  const socios = await Promise.all([1, 2, 3].map(() => crearSocia(admin, A.studioId)));
+  const sql = sqlLocal();
+  let suelta: () => void = () => {};
+  try {
+    const hastaSoltar = new Promise<void>((ok) => { suelta = ok; });
+    // La inserción directa a `reservas` toma `for key share` sobre la clase por la clave foránea: es lo que hace el
+    // importador. Se deja abierta (sin commit) para que el traslado llegue mientras tanto.
+    const insercion = sql.begin(async (tx) => {
+      for (const socioId of socios) {
+        await tx`insert into public.reservas (id, studio_id, sesion_id, socio_id, estado) values (${`res-gc-${randomUUID()}`}, ${A.studioId}, ${id}, ${socioId}, 'CONFIRMADA')`;
+      }
+      await hastaSoltar;
+    });
+    await pausa(300);
+    const traslado = llamar(tkRec, { accion: 'mover', sesionId: id, salaId: salaMedia });
+    assert.equal(await Promise.race([traslado, pausa(1200)]), 'espera', 'el traslado debe esperar al cerrojo de la clase');
+    suelta();
+    await insercion;
+    const r = await traslado;
+    assert.equal(r.status, 409, 'al seguir, cuenta las 3 reservas nuevas: 5 > 4');
+    const fin = (await sesion(id))!;
+    assert.equal(fin.sala_id, salaA1);
+    assert.equal(await ocupadas(id), 5);
+  } finally {
+    suelta(); // nunca deja una transacción abierta si una aserción falla antes
+    await sql.end({ timeout: 5 });
+  }
+});
+
+test('un traslado en curso retiene la clase: una inserción directa espera, no se cuela entre el recuento y la escritura', async () => {
+  const id = await sesionPropia(A.studioId);
+  await reservarConfirmada(A.studioId, id);
+  const socioId = await crearSocia(admin, A.studioId);
+  const sqlMover = sqlLocal();
+  const sqlInsertar = sqlLocal();
+  let suelta: () => void = () => {};
+  try {
+    const hastaSoltar = new Promise<void>((ok) => { suelta = ok; });
+    const traslado = sqlMover.begin(async (tx) => {
+      const filas = await tx`select * from public.mover_clase_gestion(${A.studioId}::text, ${id}::text, null::timestamptz, null::timestamptz, ${salaMedia}::text)`;
+      assert.equal(filas[0].cambio_sala, true);
+      await hastaSoltar; // el traslado sigue sin hacer commit
+    });
+    await pausa(500);
+    const insercion = sqlInsertar`insert into public.reservas (id, studio_id, sesion_id, socio_id, estado) values (${`res-gc-${randomUUID()}`}, ${A.studioId}, ${id}, ${socioId}, 'CONFIRMADA')`;
+    assert.equal(await Promise.race([insercion, pausa(1200)]), 'espera', 'la inserción debe esperar al traslado');
+    suelta();
+    await traslado;
+    await insercion;
+    const fin = (await sesion(id))!;
+    assert.equal(fin.sala_id, salaMedia);
+    assert.equal(await ocupadas(id), 2, 'la reserva entra DESPUÉS, ya con la sala nueva escrita');
+  } finally {
+    suelta();
+    await sqlMover.end({ timeout: 5 });
+    await sqlInsertar.end({ timeout: 5 });
+  }
+});
+
+test('traslado a una sala menor que aún cabe: se hace y el aforo se ajusta a la sala', async () => {
+  const id = await sesionPropia(A.studioId);
+  await reservarConfirmada(A.studioId, id);
+  const r = await llamar(tkRec, { accion: 'mover', sesionId: id, salaId: salaMedia });
+  assert.equal(r.status, 200);
+  assert.equal((await sesion(id))!.sala_id, salaMedia);
   const { data: aforo } = await admin.from('sesiones').select('aforo_maximo').eq('id', id).maybeSingle();
   assert.equal((aforo as { aforo_maximo: number }).aforo_maximo, 4);
 });

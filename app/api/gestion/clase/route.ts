@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({
       ok: true, sesionId: r.sesionId, inicio: r.inicio, cambioHora: r.cambioHora, cambioSala: r.cambioSala,
-      aforoAjustado: r.aforoAjustado, porCorreo, enApp, sinCorreo, sobreaforo: r.sobreaforo === true, avisoFallido,
+      aforoAjustado: r.aforoAjustado, porCorreo, enApp, sinCorreo, avisoFallido,
     });
   } catch (err) {
     return errorInterno('gestion/clase:POST', err, 'No hemos podido guardar la clase. Vuelve a intentarlo.');

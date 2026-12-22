@@ -18,15 +18,14 @@ type Modo =
 export function textoTrasGuardar(r: Extract<ResultadoClase, { ok: true }>, mover: boolean): string {
   if (r.sinCambios) return 'No había nada que cambiar.';
   if (!mover) return 'Clase creada.';
-  const aviso = r.sobreaforo ? ' La sala nueva no admite todas las reservas: revísala desde el panel.' : '';
-  if (r.avisoFallido) return `Clase movida. No se ha podido avisar a las clientas: avísalas desde el panel.${aviso}`;
+  if (r.avisoFallido) return 'Clase movida. No se ha podido avisar a las clientas: avísalas desde el panel.';
   // Una misma clienta puede recibir el correo y el aviso en la app: son dos canales, no se suman en «personas».
   const canales = [
     r.porCorreo > 0 ? `${r.porCorreo} por correo` : '',
     r.enApp > 0 ? `${r.enApp} en la app` : '',
     r.sinCorreo > 0 ? `${r.sinCorreo} sin correo` : '',
   ].filter(Boolean);
-  return `${canales.length ? `Clase movida · avisos: ${canales.join(', ')}` : 'Clase movida.'}${aviso}`;
+  return canales.length ? `Clase movida · avisos: ${canales.join(', ')}` : 'Clase movida.';
 }
 
 export function HojaClase({ modo, alCerrar, alGuardar }: {

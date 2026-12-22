@@ -280,7 +280,7 @@ export async function leerOpcionesClase(): Promise<OpcionesClase | null> {
 }
 
 export type ResultadoClase =
-  | { ok: true; sesionId: string; porCorreo: number; enApp: number; sinCorreo: number; sobreaforo: boolean; avisoFallido: boolean; sinCambios: boolean }
+  | { ok: true; sesionId: string; porCorreo: number; enApp: number; sinCorreo: number; avisoFallido: boolean; sinCambios: boolean }
   | { ok: false; error: string; sesionCaducada?: boolean };
 
 async function escribirClase(cuerpo: Record<string, unknown>): Promise<ResultadoClase> {
@@ -292,10 +292,10 @@ async function escribirClase(cuerpo: Record<string, unknown>): Promise<Resultado
     return { ok: false, error: SIN_RED_AL_MARCAR };
   }
   if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
-  const d = await res.json().catch(() => ({})) as { ok?: boolean; sesionId?: string; porCorreo?: number; enApp?: number; sinCorreo?: number; sobreaforo?: boolean; avisoFallido?: boolean; sinCambios?: boolean; error?: unknown };
+  const d = await res.json().catch(() => ({})) as { ok?: boolean; sesionId?: string; porCorreo?: number; enApp?: number; sinCorreo?: number; avisoFallido?: boolean; sinCambios?: boolean; error?: unknown };
   // Lo que se dice es lo que devuelve el servidor, nunca lo que se pidió.
   if (!res.ok || !d.ok) return { ok: false, error: mensajeSeguro(d.error, 'No se ha guardado. Vuelve a intentarlo.') };
-  return { ok: true, sesionId: d.sesionId ?? '', porCorreo: d.porCorreo ?? 0, enApp: d.enApp ?? 0, sinCorreo: d.sinCorreo ?? 0, sobreaforo: d.sobreaforo === true, avisoFallido: d.avisoFallido === true, sinCambios: d.sinCambios === true };
+  return { ok: true, sesionId: d.sesionId ?? '', porCorreo: d.porCorreo ?? 0, enApp: d.enApp ?? 0, sinCorreo: d.sinCorreo ?? 0, avisoFallido: d.avisoFallido === true, sinCambios: d.sinCambios === true };
 }
 
 export const crearClasePuntualGestion = (c: { tipoClaseId: string; salaId: string; instructorId: string; fecha: string; hora: string }) =>
