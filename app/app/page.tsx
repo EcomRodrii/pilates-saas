@@ -24,6 +24,7 @@ import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { CLAVE_SIN_ESTUDIO } from '@/lib/app-nativa/capa-global';
 import { AccesoNuevo } from '@/components/app-entrada/AccesoNuevo';
 import { esAppNativa } from '@/lib/nativo/puente';
+import { soltarPushDeLaCuenta } from '@/lib/student/push';
 import { consultarAppDeEstudio, type ConsultaApp } from '@/lib/app-nativa/consulta-app';
 import { leerPreferencias } from '@/lib/descubrir/preferencias';
 import {
@@ -302,6 +303,8 @@ export default function EntradaApp() {
   };
 
   const salir = async () => {
+    // Antes de cerrar: este dispositivo deja de recibir los avisos de la cuenta que sale.
+    await soltarPushDeLaCuenta().catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem(CLAVE_ULTIMO_ESTUDIO); } catch { /* modo privado */ }
     setEstudios([]); setNombre(null); setPass(''); setGlobal('');

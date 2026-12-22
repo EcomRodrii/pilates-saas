@@ -484,7 +484,8 @@ test.describe('Student PWA · cómo pedir una clase fija', () => {
   // ── Sesión al previsualizar (iOS: al volver del segundo plano el primer intento salía con una credencial que ya no valía) ──
   const SESION_RENOVADA = {
     access_token: 'e2e-token-renovado', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'e2e-refresh-2',
-    user: { id: 'e2e-user', aud: 'authenticated', role: 'authenticated', email: 'ficticia@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+    // Renovar el token no cambia de persona: el mismo id que la sesión sembrada.
+    user: { id: 'auth-e2e', aud: 'authenticated', role: 'authenticated', email: 'ficticia@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
   };
   const JSON_CT = { contentType: 'application/json' } as const;
 

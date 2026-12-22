@@ -8,6 +8,7 @@ import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { esAppNativa, permisoPushNativo } from '@/lib/nativo/puente';
 import { activarPushStudent, avisosApagadosAposta } from '@/lib/student/push';
+import { avisosNativosApagados } from '@/lib/student/push-nativo';
 
 export type Legal = { id: string; privacidad: string; terminos: string };
 
@@ -30,7 +31,7 @@ export async function yaSuyos(): Promise<ReadonlySet<string>> {
 
 /** Si ya dijo que sí al aviso de iOS, este iPhone queda apuntado a los avisos del estudio. Nunca pregunta ni retiene. */
 async function apuntarAvisos(id: string, slug: string): Promise<void> {
-  if (!esAppNativa() || avisosApagadosAposta(slug) || (await permisoPushNativo()) !== 'granted') return;
+  if (!esAppNativa() || avisosApagadosAposta(slug) || avisosNativosApagados() || (await permisoPushNativo()) !== 'granted') return;
   await Promise.race([activarPushStudent(id, slug).catch(() => null), new Promise((ok) => setTimeout(ok, 4000))]);
 }
 

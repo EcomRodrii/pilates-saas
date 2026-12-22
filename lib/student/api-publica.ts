@@ -56,7 +56,7 @@ export async function cargarDatosPublicos(slug: string, opts?: { liviano?: boole
   // «hoy no hay clases» cuando lo cierto era que el servidor no había
   // contestado, y el estado de error con reintento no se alcanzaba nunca.
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`studio-data respondió ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`studio-data respondió ${res.status}`), { status: res.status });
   return res.json();
 }
 

@@ -737,3 +737,19 @@ test('sesión caducada y sin red para renovarla: ofrece reintentar, no pide el c
     await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 5_000 });
   }).toPass({ timeout: 100_000 });
 });
+
+for (const [ancho, alto] of [[512, 1112], [390, 844]] as const) {
+  test(`Cuenta a ${ancho}x${alto}: al final de la pantalla, la barra no tapa «Cerrar sesión»`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await montar(page, () => ({ status: 200, body: DATOS }));
+    await page.goto('/app/cuenta');
+    const salir = page.getByRole('button', { name: 'Cerrar sesión' });
+    await expect(salir).toBeVisible({ timeout: 60_000 });
+    await page.screenshot({ path: `test-results/seo-evidencia/clientes/cuenta-${ancho}-arriba.png` });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.screenshot({ path: `test-results/seo-evidencia/clientes/cuenta-${ancho}-abajo.png` });
+    const boton = (await salir.boundingBox())!;
+    const barra = (await page.locator('nav.gl-barra').boundingBox())!;
+    expect(boton.y + boton.height).toBeLessThanOrEqual(barra.y);
+  });
+}

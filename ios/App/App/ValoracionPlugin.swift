@@ -27,7 +27,7 @@ public class ValoracionPlugin: CAPPlugin, CAPBridgedPlugin {
         if d.object(forKey: Self.claveInicio) == nil { d.set(Date(), forKey: Self.claveInicio) }
     }
 
-    /// `{ momentos: string[] }` → `{ pedida: boolean }`.
+    /// `{ momentos: string[] }` → `{ pedida: boolean, motivo?: string }`. `pedida` = se ha solicitado, no que se haya visto.
     @objc func pedir(_ call: CAPPluginCall) {
         let momentos = call.getArray("momentos", String.self) ?? []
         DispatchQueue.main.async {
@@ -39,7 +39,7 @@ public class ValoracionPlugin: CAPPlugin, CAPBridgedPlugin {
             let d = UserDefaults.standard
             let ahora = Date()
             if let ultima = d.object(forKey: Self.claveUltima) as? Date, ahora.timeIntervalSince(ultima) < 120 * Self.dia {
-                call.resolve(["pedida": false])
+                call.resolve(["pedida": false, "motivo": "pedida-hace-menos-de-120-dias"])
                 return
             }
             var hechos = d.stringArray(forKey: Self.claveHechos) ?? []
@@ -52,9 +52,13 @@ public class ValoracionPlugin: CAPPlugin, CAPBridgedPlugin {
                 default: return false
                 }
             }
-            guard let momento, let escena = self.bridge?.viewController?.view.window?.windowScene,
+            guard let momento else {
+                call.resolve(["pedida": false, "motivo": "sin-momento-pendiente"])
+                return
+            }
+            guard let escena = self.bridge?.viewController?.view.window?.windowScene,
                   escena.activationState == .foregroundActive else {
-                call.resolve(["pedida": false])
+                call.resolve(["pedida": false, "motivo": "sin-escena-activa"])
                 return
             }
             hechos.append(momento)
