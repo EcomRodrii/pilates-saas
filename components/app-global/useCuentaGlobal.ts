@@ -4,14 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { portalAuthHeader } from '@/lib/student/api-publica';
-import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
+import { personaEnElDispositivo } from '@/lib/student/persona-dispositivo';
+import { nombreDeCuenta } from '@/lib/nativo/nombre-apple';
+import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, nombreDePila, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
 import type { Novedad } from '@/lib/descubrir/modelo';
 import type { MensajeDeEstudio } from '@/lib/mensajeria/bandeja-global';
 
 export type MiEstudio = EstudioDeLaCuenta & { icono: string; color?: string | null; foto?: string | null };
 export type EstudioPropio = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
 export type Proxima = { slug: string; inicio: string; clase: string; instructora: string | null };
-export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[]; completadas: number; mensajes: MensajeDeEstudio[] };
+export type CuentaGlobal = { nombre: string | null; nombreCompleto: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[]; completadas: number; mensajes: MensajeDeEstudio[] };
 
 // Lo último que se pintó, para que cambiar de pestaña no vuelva al esqueleto: se enseña al momento y se
 // refresca por detrás. Solo en memoria (salir recarga la página) y atado al id de la cuenta.
@@ -20,7 +22,7 @@ let ultima: { userId: string; conMensajes: boolean; cuenta: CuentaGlobal } | nul
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
 export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void; refrescar: () => Promise<void> } {
   const r = useRouter();
-  const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(() => (ultima && (!conMensajes || ultima.conMensajes) ? ultima.cuenta : null));
+  const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(() => (ultima && ultima.userId === personaEnElDispositivo() && (!conMensajes || ultima.conMensajes) ? ultima.cuenta : null));
   const [intento, setIntento] = useState(0);
 
   const alTerminar = useRef<(() => void) | null>(null);
@@ -40,9 +42,11 @@ export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | '
         if (!res.ok || !Array.isArray(d?.estudios)) { if (!ultima) setCuenta('error'); return; }
         let ultimo: string | null = null;
         try { ultimo = localStorage.getItem(CLAVE_ULTIMO_ESTUDIO); } catch { /* modo privado */ }
-        const meta = data.session.user.user_metadata as { full_name?: string; name?: string } | undefined;
+        // Manda el nombre de su cuenta; el de una ficha de estudio solo si la cuenta no tiene ninguno.
+        const propio = nombreDeCuenta(data.session.user.user_metadata);
         const nueva: CuentaGlobal = {
-          nombre: d.nombre ?? (meta?.full_name ?? meta?.name)?.trim().split(/\s+/)[0] ?? null,
+          nombre: nombreDePila([propio]) ?? d.nombre ?? null,
+          nombreCompleto: propio ?? d.nombre ?? null,
           email: data.session.user.email ?? '',
           estudios: conElUltimoPrimero(d.estudios, ultimo),
           propias: d.propias ?? [],

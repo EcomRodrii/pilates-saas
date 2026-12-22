@@ -29,7 +29,7 @@ export default function TrayectoriaPage() {
     if (!res.ok) throw new Error('No se ha podido cargar tu trayectoria.');
     return (await res.json()) as Trayectoria;
   }, [estudio.id]);
-  const { estado, data, reintentar } = useAsync(cargar, () => false);
+  const { estado, data, reintentar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:trayectoria`);
 
   return (
     <StudentShell>
