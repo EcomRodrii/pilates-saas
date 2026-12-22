@@ -130,6 +130,11 @@ test('gerencia quita y devuelve a recepción, sin subirle el rol', () => conDosE
   const p = await alta(equipo, a.studioId, 'RECEPCION');
   const quitar = await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', true);
   assert.ok(!quitar.error, quitar.error?.message);
+  // Cambiarle el rol mientras está fuera no sirve para devolverle uno distinto.
+  await admin.from('instructores').update({ rol: 'INSTRUCTOR' }).eq('id', p.instructorId);
+  const conOtroRol = await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', false);
+  assert.match(conOtroRol.error?.message ?? '', /SIN_PERMISO/);
+  await admin.from('instructores').update({ rol: 'RECEPCION' }).eq('id', p.instructorId);
   const devolver = await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', false);
   assert.ok(!devolver.error, devolver.error?.message);
   assert.equal((await p.comoInstructora.rpc('current_rol')).data, 'RECEPCION');

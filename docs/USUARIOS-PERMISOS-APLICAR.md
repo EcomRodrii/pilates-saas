@@ -17,7 +17,7 @@ La CI levanta un Postgres limpio, aplica todas las migraciones y ejecuta `supaba
 | Con equipo ya dado de alta, nadie gana ni pierde acceso | «ensayo de la migración» (ejecuta el fichero sobre fichas existentes y deshace) |
 | Quitar deja la cuenta fuera, también por otra ficha | «quitar el acceso» |
 | Devolver enlaza la misma cuenta con el mismo rol | «quitar el acceso», «gerencia quita y devuelve» |
-| Gerencia no toca a gerencia ni levanta un bloqueo de la propietaria | «quitar el acceso», «gerencia no quita a gerencia» |
+| Gerencia no toca a gerencia, ni levanta un bloqueo de la propietaria, ni devuelve con otro rol | «quitar el acceso», «gerencia no quita a gerencia» |
 | Las funciones no se llaman desde el navegador | «las dos funciones solo las ejecuta el servidor» |
 | Transferir: solo la propietaria, solo a alguien de su estudio; la anterior conserva acceso como responsable; el otro estudio no cambia | «transferir la propiedad» |
 
