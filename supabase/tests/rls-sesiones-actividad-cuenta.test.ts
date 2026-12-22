@@ -1,4 +1,4 @@
-// Mi perfil · sesiones abiertas y actividad de la cuenta (migr 20261222120000).
+// Mi perfil · sesiones abiertas y actividad de la cuenta (migr 20261222170000).
 // Contra Postgres de verdad (job `calidad-rls`), como el resto de supabase/tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
