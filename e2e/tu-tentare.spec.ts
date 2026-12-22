@@ -78,7 +78,10 @@ test.describe('Configuración · Tu Tentare', () => {
     await abrir(page);
     const tu = page.getByTestId('tu-tentare');
     await expect(tu.getByRole('heading', { name: 'Tus módulos' })).toBeVisible({ timeout: 60_000 });
-    await expect(tu.getByTestId('modulo-tu-tentare')).toHaveCount(20);
+    // Centro de Control y Automatizaciones son uno, «Rendimiento», desde el 21-dic: de 20 a 19.
+    await expect(tu.getByTestId('modulo-tu-tentare')).toHaveCount(19);
+    await expect(fila(page, '/rendimiento')).toBeVisible();
+    for (const unido of ['/centro-de-control', '/automatizaciones']) await expect(fila(page, unido)).toHaveCount(0);
     for (const congelado of ['Chat de equipo', 'Oferta digital', 'Tentare Network']) await expect(tu.getByText(congelado)).toHaveCount(0);
     await expect(tu.getByText(/próximamente/i)).toHaveCount(0);
     await expect(tu.getByText('No se puede quitar')).toHaveCount(2);
