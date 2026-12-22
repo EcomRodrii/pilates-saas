@@ -31,6 +31,9 @@ import { ConfirmationDialog } from '@/components/student/ui/ConfirmationDialog';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
 
 import { useFotoUrl } from '@/lib/foto-signed-url';
+import { MarcoAvatar } from '@/components/student/domain/MarcoAvatar';
+import { usePerfilGlobal } from '@/lib/student/perfil-global';
+import { marcoDe } from '@/lib/student/reto';
 import { CambiarDeEstudio } from '@/components/student/domain/CambiarDeEstudio';
 import { CREDITO_ICONOS } from '@/lib/gamificacion/insignias';
 import { getAmigas } from '@/lib/student/amigas';
@@ -84,6 +87,7 @@ export default function PerfilPage() {
   // pintable directa — mismo criterio que `perfil/datos/page.tsx`. Solo se
   // pide la firma si `fotoUrl` existe (evita un "object not found" en cada
   // carga para quien nunca subió foto).
+  const { datos: perfilGlobal } = usePerfilGlobal(estudio.id);
   const { url: fotoFirmada } = useFotoUrl(socia?.fotoUrl ? socia.id : null, estudio.id, 'portal');
   const { logout } = useAuthStudent(estudio.slug);
   const [salir, setSalir] = useState(false);
@@ -141,7 +145,9 @@ export default function PerfilPage() {
         <div className="px lista-amigas" data-testid="perfil-nuevo">
           <Link href={href('/amigas/mi-perfil')} transitionTypes={TRANSICION_ADELANTE} className="ficha-cuenta tap">
             <span className="ficha-cuenta__quien">
+              <MarcoAvatar marco={marcoDe(perfilGlobal?.marco)?.valor} lado={48} reservaHueco>
               <AvatarSocia nombre={socia?.nombre} apellidos={socia?.apellidos} fotoUrl={fotoFirmada} size={48} />
+            </MarcoAvatar>
               <span className="trunc">
                 <span className="ficha-cuenta__nombre trunc">{nombreCompleto}</span>
                 {socia?.email && <span className="t-meta trunc">{socia.email}</span>}

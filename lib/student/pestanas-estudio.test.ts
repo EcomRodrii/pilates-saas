@@ -24,10 +24,10 @@ test('un evento pasado o una publicación normal no encienden Eventos', () => {
   assert.equal(hayEventosPorVenir([{ tipo: 'EVENTO', eventoFecha: '2026-12-20T10:00:00Z' }], ahora), true);
 });
 
-test('arriba caben seis; el resto se reparte aparte sin cambiar el orden ni perder ninguna', () => {
+test('arriba caben cinco; el resto se reparte aparte sin cambiar el orden ni perder ninguna', () => {
   const todas = pestanasDelEstudio(true, { citas: true, eventos: true, productos: true, regalo: true });
   const { visibles, resto } = repartirPestanas(todas);
-  assert.deepEqual(visibles.map((p) => p.label), ['Inicio', 'Clases', 'Citas', 'On Demand', 'Bonos', 'Comunidad']);
-  assert.deepEqual(resto.map((p) => p.label), ['Eventos', 'Productos', 'Tarjeta regalo']);
+  assert.deepEqual(visibles.map((p) => p.label), ['Inicio', 'Clases', 'Citas', 'Bonos', 'Comunidad']);
+  assert.deepEqual(resto.map((p) => p.label), ['Eventos', 'On Demand', 'Productos', 'Tarjeta regalo']);
   assert.deepEqual(repartirPestanas(pestanasDelEstudio(false)).resto, []);
 });

@@ -5,7 +5,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
-import { nombreGuardado } from '@/lib/nativo/nombre-apple';
+import { olvidarCuentaGlobal } from '@/components/app-global/useCuentaGlobal';
+import { nombreDeCuenta } from '@/lib/nativo/nombre-apple';
 import { Marco } from '@/components/app-global/Marco';
 import { FotoFicha, useMisFichas } from '@/components/app-global/MisFichas';
 import { guardarDatos } from '@/lib/student/perfil-y-avisos';
@@ -31,7 +32,7 @@ export default function InformacionPersonal() {
       if (!vivo) return;
       const u = data.session?.user;
       if (!u) { r.replace('/app'); return; }
-      const n = nombreGuardado(u.user_metadata?.nombre) ?? nombreGuardado(u.user_metadata?.full_name) ?? '';
+      const n = nombreDeCuenta(u.user_metadata) ?? '';
       const t = typeof u.user_metadata?.telefono === 'string' ? u.user_metadata.telefono : '';
       setEmail(u.email ?? ''); setInicial({ nombre: n, telefono: t }); setNombre(n); setTelefono(t); setListo(true);
     });
@@ -53,6 +54,7 @@ export default function InformacionPersonal() {
     if (cambiaCuenta) {
       const { error } = await supabasePortal.auth.updateUser({ data: { nombre: n, full_name: n, telefono: t || null } });
       if (error) return fallar('No se ha podido guardar. Inténtalo de nuevo.');
+      olvidarCuentaGlobal();
       setInicial({ nombre: n, telefono: t }); setNombre(n); setTelefono(t);
     }
     for (const f of porGuardar) {
