@@ -349,6 +349,19 @@ export function elegibleParaAutonomia(r: Recomendacion, config: AutonomiaConfig)
   return true;
 }
 
+/**
+ * ¿Ya se le escribió por ESTA ausencia? El cooldown de una recomendación (30 días para
+ * la oferta de vuelta) la deja volver a proponerse, y sola saldría cada mes mientras
+ * siga sin venir. La propietaria puede insistir; Autopilot, no.
+ * `ejecutadas`: dedupeKey → cuándo se ejecutó por última vez.
+ */
+export function yaEscritaEnEstaAusencia(r: Pick<Recomendacion, 'dedupeKey' | 'datosUsados'>, ejecutadas: ReadonlyMap<string, string>, now: Date): boolean {
+  const dias = r.datosUsados.diasSinVenir;
+  const ultima = ejecutadas.get(r.dedupeKey);
+  if (typeof dias !== 'number' || !ultima) return false;
+  return new Date(ultima).getTime() > now.getTime() - (dias + 1) * 86400000;
+}
+
 // Selecciona las recomendaciones que se ejecutan solas, respetando el cupo diario
 // ya consumido. Prioriza por score descendente (las de más impacto primero).
 export function seleccionarAutonomas(

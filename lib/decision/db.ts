@@ -406,6 +406,24 @@ export async function dbListPendientes(studioId: string): Promise<Recomendacion[
   return (data ?? []).map(r => mapRecomendacion(r as RowRecomendaciones));
 }
 
+/** Cuándo se ejecutó por última vez cada una de estas recomendaciones. Lanza si no se puede leer: sin saberlo, Autopilot no escribe. */
+export async function dbUltimaEjecucionPorClave(studioId: string, claves: readonly string[]): Promise<Map<string, string>> {
+  const ultimas = new Map<string, string>();
+  for (let i = 0; i < claves.length; i += 100) {
+    const { data, error } = await db()
+      .from('recomendaciones')
+      .select('dedupe_key, resuelto_en')
+      .eq('studio_id', studioId)
+      .eq('estado', 'EJECUTADA')
+      .not('resuelto_en', 'is', null)
+      .in('dedupe_key', claves.slice(i, i + 100))
+      .order('resuelto_en', { ascending: false });
+    if (error) throw new Error(`dbUltimaEjecucionPorClave: ${error.message}`);
+    for (const f of data ?? []) if (!ultimas.has(f.dedupe_key)) ultimas.set(f.dedupe_key, f.resuelto_en as string);
+  }
+  return ultimas;
+}
+
 export async function dbListResueltas90d(studioId: string, now: Date): Promise<Recomendacion[]> {
   const desde = new Date(now.getTime() - 90 * 86400000).toISOString();
   const { data, error } = await db()

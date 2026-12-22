@@ -179,7 +179,8 @@ jobs:
           mv "$APARTE"/*.sql $MIG/
           supabase migration up --include-all
           eval "$(supabase status -o env)"
-          orden=$(psql "$DB_URL" -Atc "select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations where version >= '20261220180000'")
+          # Solo el tramo que esta prueba vigila: sin tope por arriba, cualquier migración nueva del repo la ponía en rojo.
+          orden=$(psql "$DB_URL" -Atc "select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations where version between '20261220180000' and '20261220212209'")
           echo "orden aplicado: $orden"; test "$orden" = "20261220180000 20261220192943 20261220203152 20261220212209"
 
       - name: Volcar esquema B (orden de producción)

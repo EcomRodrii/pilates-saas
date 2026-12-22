@@ -4,7 +4,7 @@
 import type { Candidata, Especialista, MemoriaEstudio, SnapshotEstudio } from '../tipos.ts';
 import type { Socio } from '@/lib/types';
 import {
-  construirIndices, frecuenciaHabitual, diasSinVenir, umbralAnomalo, ausenciaAnomala,
+  construirIndices, ausenciaImportada, frecuenciaHabitual, diasSinVenir, umbralAnomalo, ausenciaAnomala,
   renovacionProxima, valorMensual, diasDesdeUltimoContacto, noQuiereSeguir, emailsSinRespuesta, riesgoNoShowDeSocio,
   diasDesdeVencimientoSinRenovar, totalAsistencias, intentosFallidosRecientes,
   type IndicesSenal,
@@ -361,6 +361,16 @@ function reglaR7(socio: Socio, idx: IndicesSenal, now: Date): Candidata | null {
   };
 }
 
+/**
+ * A quien solo conocemos por su historial importado se la recomienda, pero Autopilot
+ * no le escribe por su cuenta: con la autonomía por debajo de 2 la decide siempre la
+ * propietaria. R7 no pasa por aquí: intentar reservar es algo que hace ahora.
+ */
+function sinEscribirSolo(c: Candidata | null, socio: Socio, idx: IndicesSenal): Candidata | null {
+  if (!c || c.confianza.autonomiaMaxima < 2 || !ausenciaImportada(socio.id, idx)) return c;
+  return { ...c, confianza: { ...c.confianza, autonomiaMaxima: 1 } };
+}
+
 export const retencion: Especialista = {
   id: 'RETENCION',
   pregunta: '¿Quién corre riesgo de abandonar?',
@@ -380,7 +390,7 @@ export const retencion: Especialista = {
       // a tener plan (el caso SIN_PLAN de R7 — ver comentario de reglaR7).
       // Antes se descartaba aquí y quedaba invisible; ahora R5/R7 la recuperan.
       if (!idx.suscripcionActivaPorSocio.has(socio.id)) {
-        const c = reglaR5(socio, idx, now) ?? reglaR7(socio, idx, now);
+        const c = sinEscribirSolo(reglaR5(socio, idx, now), socio, idx) ?? reglaR7(socio, idx, now);
         if (c) candidatas.push(c);
         continue;
       }
@@ -388,11 +398,14 @@ export const retencion: Especialista = {
       // Prioridad interna por socia (Especialistas §1.2): R3 > R2 > R1 > R4.
       // Solo una candidata sale por socia — el resto queda como contexto.
       const candidata =
-        reglaR3(socio, idx, now) ??
-        reglaR2(socio, idx, m, now) ??
-        reglaR1(socio, idx, now) ??
-        reglaR4(socio, idx, now) ??
-        reglaR6(socio, idx, now) ??
+        sinEscribirSolo(
+          reglaR3(socio, idx, now) ??
+          reglaR2(socio, idx, m, now) ??
+          reglaR1(socio, idx, now) ??
+          reglaR4(socio, idx, now) ??
+          reglaR6(socio, idx, now),
+          socio, idx,
+        ) ??
         reglaR7(socio, idx, now);
       if (candidata) candidatas.push(candidata);
     }

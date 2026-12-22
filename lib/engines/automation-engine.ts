@@ -14,7 +14,8 @@ import type {
   PlanTarifa,
   TriggerRule,
 } from '@/lib/types';
-import { ultimaAsistidaPorSocio, huboAvisoInactividadReciente } from './senales-inactividad.ts';
+import { tieneHistorialPrevio } from '../clientas/estado.ts';
+import { ultimaAsistidaPorSocio, ausenciasSinAviso, huboAvisoInactividadReciente } from './senales-inactividad.ts';
 import { tieneConsentimientoMarketingVigente } from '../marketing/consentimiento.ts';
 import { cumpleMesDia, esCumpleEn } from '../socios/datos-privados.ts';
 import { edadEnFecha, EDAD_MAXIMA_PLAUSIBLE } from '../datos-salud/edad.ts';
@@ -212,6 +213,7 @@ export function computeAutomationCandidatos(
   // con marketing-automation-engine.ts (misma señal exacta, ver
   // lib/engines/senales-inactividad.ts).
   const ultimaAsistida = ultimaAsistidaPorSocio(reservas, sesiones);
+  const sinAviso = ausenciasSinAviso(reservas, sesiones, now);
 
   // Plazas ocupadas por sesión (estado != CANCELADA) — para CLASE_LLENA_RECURRENTE.
   const ocupadasPorSesion = new Map<string, number>();
@@ -252,6 +254,8 @@ export function computeAutomationCandidatos(
         if (!ultimaClase) return;
         const dias = Math.floor((now.getTime() - new Date(ultimaClase).getTime()) / 86400000);
         if (dias < diasUmbral) return;
+        // Se detecta (Clientas en riesgo) y no se le escribe: ver ausenciasSinAviso.
+        if (sinAviso.has(socio.id)) return;
 
         // Dedup por EPISODIO de ausencia, no "una vez en la vida de la
         // socia": solo cuentan avisos posteriores a su última asistencia
@@ -591,7 +595,9 @@ export function computeAutomationCandidatos(
     if (rule.trigger === 'NUEVA_SOCIA') {
       const diasSinReservar = (rule.condicion.diasSinReservar as number) ?? 2;
       const diasSinAsistir = (rule.condicion.diasSinAsistir as number) ?? 10;
-      socios.filter(s => s.activo).forEach(socio => {
+      // Quien viene de otra plataforma no es nueva: conserva su fecha de alta de allí, y
+      // al importarla se avisaba de golpe de toda la que no trajera asistencias.
+      socios.filter(s => s.activo && !tieneHistorialPrevio(s)).forEach(socio => {
         const diasDesdeAlta = Math.floor((now.getTime() - new Date(socio.fechaAlta).getTime()) / 86400000);
         if (diasDesdeAlta < diasSinReservar) return;
 

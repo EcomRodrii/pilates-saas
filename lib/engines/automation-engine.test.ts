@@ -189,13 +189,14 @@ test('AUSENCIA_DIAS: plaza fija reservada hace 60 días que vino hace 3 → no s
   assert.deepEqual(computeAutomationCandidatos(input({ automationRules: [r], socios: [s], reservas }), NOW), []);
 });
 
-test('AUSENCIA_DIAS: lo reservado hoy para una clase de hace 30 días (importación) no la da por venida hoy', () => {
+test('AUSENCIA_DIAS: a quien trae su última clase importada no se le escribe ni se propone oferta (ver inactividad-importada.test.ts)', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCheckin: 14, diasCritico: 25 } });
-  const c = computeAutomationCandidatos(input({
+  const con = (creadoEn: string) => computeAutomationCandidatos(input({
     automationRules: [r], socios: [socio({ id: 'a' })],
-    reservas: [reserva({ socioId: 'a', sesionId: 'hace-30', estado: 'ASISTIDA', creadoEn: diasAntes(0) })],
+    reservas: [reserva({ socioId: 'a', sesionId: 'hace-30', estado: 'ASISTIDA', creadoEn })],
   }), NOW);
-  assert.equal(c[0]?.accion, 'OFRECER_DESCUENTO');
+  assert.deepEqual(con(diasAntes(0)), []);
+  assert.equal(con(RESERVADA)[0]?.accion, 'OFRECER_DESCUENTO');
 });
 
 // ── Dedup CRUZADO con INACTIVIDAD_30D (motor de marketing) ────────────────────

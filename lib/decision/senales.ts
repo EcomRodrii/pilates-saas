@@ -9,6 +9,7 @@ import { diaSemanaEstudio, franjaLocalDe, horaEstudio, hoyEnEstudio } from '../u
 import { tieneEntitlementActivo, precioMensualDeCuota } from '../bono-logic.ts';
 import { PREFIJO_RECIBO_PENALIZACION } from '../billing/penalizacion-aprobar-reglas.ts';
 import { estadosDeClientas, type ResultadoEstado } from '../clientas/estado.ts';
+import { apuntadaDespuesDeLaClase } from '../engines/senales-inactividad.ts';
 
 /**
  * Una reserva ASISTIDA con el día en que VINO. `creadoEn` es cuándo se reservó, y
@@ -258,6 +259,23 @@ export function frecuenciaHabitualPorTipoClase(socioId: string, tipoClaseId: str
   const asistidas = idx.asistidasPorSocio.get(socioId) ?? [];
   const suyas = tipoClaseId === null ? asistidas : asistidas.filter(r => idx.sesionPorId.get(r.sesionId)?.tipoClaseId === tipoClaseId);
   return frecuenciaDesdeFechas(suyas.map(r => r.fecha));
+}
+
+/**
+ * Su última visita es historial importado: Tentare no vio empezar la ausencia. Se
+ * recomienda igual, pero no se le escribe solo (mismo criterio que las
+ * automatizaciones: `ausenciasSinAviso`).
+ */
+export function ausenciaImportada(socioId: string, idx: IndicesSenal): boolean {
+  const ultima = idx.asistidasPorSocio.get(socioId)?.[0];
+  // De una clase de hace más de 90 días la foto solo trae el inicio.
+  if (ultima) return apuntadaDespuesDeLaClase(ultima.creadoEn, idx.sesionPorId.get(ultima.sesionId)?.fin ?? ultima.inicioClase ?? ultima.fecha);
+  // Nunca vino, solo faltó: importado si ninguna de esas faltas es de Tentare.
+  const faltas = (idx.todasPorSocio.get(socioId) ?? []).filter(r => r.estado === 'NO_ASISTIO');
+  return faltas.length > 0 && faltas.every(r => {
+    const fin = idx.sesionPorId.get(r.sesionId)?.fin;
+    return fin !== undefined && apuntadaDespuesDeLaClase(r.creadoEn, fin);
+  });
 }
 
 /** Días desde la última clase a la que vino. null = ninguna en la ventana del snapshot. */
