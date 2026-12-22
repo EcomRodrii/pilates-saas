@@ -86,7 +86,8 @@ import {
 } from '@/lib/plazas-fijas-solicitudes';
 import type { AchievementMetric, EstadoReserva, PlanTarifa, PlazaFija as PlazaFijaServidor } from '@/lib/types';
 import { coberturaDeClase } from '@/lib/reservar/cobertura';
-import type { CubiertaPor, VentaClaseSuelta, parametrosCoberturaMostrador } from '@/lib/reservas/reserva-mostrador';
+import type { CubiertaPor, VentaClaseSuelta } from '@/lib/reservas/reserva-mostrador';
+import { parametrosCoberturaMostrador } from '@/lib/reservas/reserva-mostrador';
 import {
   avisoDeVentaSuelta, conceptoDeClaseSuelta, desenlaceVentaSuelta, idReciboDeSuscripcionDeClaseSuelta, importeDeClaseSuelta,
   planDeClaseSuelta, type DesenlaceAnulacion, type DesenlaceVentaSuelta,
@@ -4080,7 +4081,9 @@ export async function crearReservaMostrador(params: {
       const { data: existente } = await admin
         .from('reservas').select('estado, posicion_espera, socio_id, sesion_id')
         .eq('id', params.reservaId).eq('studio_id', params.studioId).maybeSingle();
-      if (existente && existente.socio_id === params.socioId && existente.sesion_id === params.sesionId) {
+      if (existente && existente.socio_id === params.socioId && existente.sesion_id === params.sesionId
+        // Móvil: una reserva ya cancelada no se da por hecha.
+        && !(estricto && existente.estado === 'CANCELADA')) {
         const completada = await trasReservaCreada(admin, {
           studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
           estado: existente.estado as string, spotAsignado: null, canal: 'mostrador',
