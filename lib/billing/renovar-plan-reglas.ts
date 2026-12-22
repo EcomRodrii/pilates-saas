@@ -2,9 +2,8 @@
 // Qué plan puede renovar la alumna ELLA MISMA («Renovar mi plan», y pagar online
 // el recibo de renovación). Puro y sin alias `@/`, para fijarlo con `node --test`.
 //
-// Renovar no es solo cobrar: al cobrarse, la renovación deja la suscripción
-// ACTIVA (`aplicarRenovacionServidor`). Así que renovar una cuota en PAUSADA la
-// descongelaba sin que el estudio lo decidiera, y la cobraba (decisión del
+// Una cuota en PAUSADA no la renueva la alumna: se la cobraría mientras no puede
+// usarla. Si aun así se cobra, sigue en pausa (`aplicarRenovacionServidor`) (decisión del
 // fundador, 5-oct-2026: la alumna no la renueva; habla con su estudio). El estudio
 // ya trata así la pausa al cobrar (`puedeIntentarCobro`: CUOTA_PAUSADA).
 //
@@ -53,7 +52,7 @@ export function renovacionPorLaAlumna(
 
 /**
  * Pagar online un recibo: el de RENOVACIÓN de una cuota en pausa no se paga desde
- * la app (la descongelaría). Cualquier otro recibo (una venta, una penalización,
+ * la app (lo decide el estudio). Cualquier otro recibo (una venta, una penalización,
  * una deuda que no renueva) sí, aunque la cuota esté en pausa.
  */
 export function pagoOnlineDeRenovacionPermitido(recibo: { es_renovacion: boolean | null }, estadoCuota: string | null | undefined): boolean {

@@ -107,6 +107,21 @@ test('⚠️ suscripción PAUSADA: se ajusta el saldo pero NO se descongela', ()
   assert.match(r.avisos.join(' '), /congelada/i);
 });
 
+test('cobrada en pausa y reanudada después: revertir no la vuelve a pausar', () => {
+  const bono = calcularReversion({ snapshot: { ...BONO_ENTREGADO, estadoAntes: 'PAUSADA' }, actual: actual({}) });
+  assert.equal(bono.objetivo?.sesionesRestantes, 0, 'las sesiones sí se retiran');
+  assert.equal(bono.objetivo?.estado, undefined);
+  const mensual = calcularReversion({
+    snapshot: {
+      tipo: 'MENSUAL', aplicada: true, sesionesAntes: null, sesionesDespues: null,
+      fechaFinAntes: '2026-08-01', fechaFinDespues: '2026-09-01', estadoAntes: 'PAUSADA',
+    },
+    actual: actual({ sesionesRestantes: null }),
+  });
+  assert.equal(mensual.objetivo?.fechaFin, '2026-08-01');
+  assert.equal(mensual.objetivo?.estado, undefined);
+});
+
 // ── La huella, que evita escribir algo que no se enseñó ─────────────────────
 
 test('si los números cambian entre pintar y pulsar, la huella difiere', () => {
