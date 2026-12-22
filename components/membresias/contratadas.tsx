@@ -14,7 +14,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertTriangle, ArrowUpRight, CalendarClock, ChevronDown, CircleHelp, Euro, Layers, PauseCircle, Plus, Search, UserRound, X,
+  ArrowUpRight, ChevronDown, CircleHelp, Euro, Plus, Search, UserRound, Users, X,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { useRol, puedeMoverDinero, puedeVerFinanzas } from '@/lib/permisos';
@@ -24,25 +24,17 @@ import { NOMBRE_TIPO_PLAN } from '@/lib/planes/formulario';
 import { situacionRecibo } from '@/lib/billing/situacion-recibo';
 import {
   ESTADO_CONTRATADA, FILTROS_CONTRATADAS, cuentasPorFiltro, filasContratadas, filtrarContratadas, recibosDeMembresia,
-  type FilaContratada, type FiltroContratadas, type TonoEstado,
+  type FilaContratada, type FiltroContratadas,
 } from '@/lib/membresias/contratadas';
 import { useGestionMembresia, type AvisosMembresia } from '@/components/membresias/gestion-membresia';
 import { EstadoPausa } from '@/components/clientas/ficha/pausa-membresia';
-import { ICONO_TIPO, TONO_TIPO } from '@/components/productos/paquetes-nuevo';
-import { Baldosa, TONOS } from '@/components/dashboard/vivo';
+import { ICONO_TIPO, Miniatura } from '@/components/productos/paquetes-nuevo';
+import { Insignia, TiraMetricas, Vacio, botonPrimario, botonSecundario, campoPn, tarjetaPn } from '@/components/membresias/polaris';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { LibroDeSaldo, ReservasDeMembresia } from '@/components/membresias/detalle-secciones';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const POR_PAGINA = 50;
-
-const COLOR_TONO: Record<TonoEstado, string> = {
-  exito: 'var(--success)',
-  aviso: 'var(--warning)',
-  peligro: 'var(--destructive)',
-  info: 'var(--info)',
-  neutro: 'var(--muted-foreground)',
-};
 
 // Fechas 'YYYY-MM-DD' en palabras, sin pasar por la zona del navegador.
 const FORMATO_DIA = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -53,17 +45,7 @@ function dia(iso: string | null | undefined): string {
 
 function PastillaEstadoMembresia({ fila }: { fila: Pick<FilaContratada, 'estado'> }) {
   const e = ESTADO_CONTRATADA[fila.estado];
-  const c = COLOR_TONO[e.tono];
-  return (
-    <span
-      data-testid="estado-membresia"
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold"
-      style={{ color: c, backgroundColor: `color-mix(in srgb, ${c} 12%, transparent)` }}
-    >
-      <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: c }} />
-      {e.etiqueta}
-    </span>
-  );
+  return <Insignia tono={e.tono} data-testid="estado-membresia">{e.etiqueta}</Insignia>;
 }
 
 function Etiquetas({ fila }: { fila: FilaContratada }) {
@@ -130,16 +112,18 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
 
   return (
     <section data-testid="membresias-contratadas" className="space-y-4">
-      {/* Cifras: lo que pide atención primero; cada una filtra la lista. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Cifra Icono={Layers} etiqueta="En vigor" valor={String(cuentas.vigentes)} pie="Activas, con baja programada o pendientes de pago" onClick={() => cambiarFiltro('vigentes')} activa={filtro === 'vigentes'} />
-        <Cifra Icono={AlertTriangle} etiqueta="Requieren atención" valor={String(cuentas.atencion)} pie={deudaTotal > 0 ? `${formatEuro(deudaTotal)} pendientes de cobro` : 'Sin pagos pendientes'} onClick={() => cambiarFiltro('atencion')} activa={filtro === 'atencion'} tono={cuentas.atencion > 0 ? 'peligro' : undefined} />
-        <Cifra Icono={PauseCircle} etiqueta="En pausa" valor={String(cuentas.pausadas)} pie="No reservan ni pagan cuota mientras dure" onClick={() => cambiarFiltro('pausadas')} activa={filtro === 'pausadas'} />
-        <Cifra Icono={CalendarClock} etiqueta="Renuevan en 7 días" valor={String(enSieteDias.length)} pie={enSieteDias.length ? `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días'} />
+      {/* Cifras: cada una filtra la lista. */}
+      <div className={cn(tarjetaPn, 'p-2')}>
+        <TiraMetricas metricas={[
+          { etiqueta: 'En vigor', valor: cuentas.vigentes, pie: 'Activas, con baja programada o pendientes de pago', onClick: () => cambiarFiltro('vigentes'), activa: filtro === 'vigentes' },
+          { etiqueta: 'Requieren atención', valor: cuentas.atencion, pie: deudaTotal > 0 ? `${formatEuro(deudaTotal)} pendientes de cobro` : 'Sin pagos pendientes', onClick: () => cambiarFiltro('atencion'), activa: filtro === 'atencion' },
+          { etiqueta: 'En pausa', valor: cuentas.pausadas, pie: 'No reservan ni pagan cuota mientras dure', onClick: () => cambiarFiltro('pausadas'), activa: filtro === 'pausadas' },
+          { etiqueta: 'Renuevan en 7 días', valor: enSieteDias.length, pie: enSieteDias.length ? `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días' },
+        ]} />
       </div>
 
       {/* Ayuda contextual: qué significa cada cosa y qué pasa al tocarla. */}
-      <div className="rounded-t-card border border-border bg-card px-4 py-3 shadow-t-card">
+      <div className={cn(tarjetaPn, 'px-4 py-2')}>
         <button type="button" onClick={() => setVerAyuda(v => !v)} aria-expanded={verAyuda} className="zona-tactil flex w-full items-center gap-2 text-left text-[13px] font-semibold text-foreground">
           <CircleHelp size={15} aria-hidden className="text-muted-foreground" />
           Cómo funciona esta lista
@@ -155,15 +139,15 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
       </div>
 
       {/* Filtros */}
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+      <div className={cn(tarjetaPn, 'flex flex-col gap-2 p-2 xl:flex-row xl:items-center')}>
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:pb-0" role="group" aria-label="Filtrar membresías">
           {FILTROS_CONTRATADAS.map(f => (
             <button
               key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => cambiarFiltro(f.id)}
               data-testid={`filtro-${f.id}`}
               className={cn(
-                'zona-tactil shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition-colors',
-                filtro === f.id ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground',
+                'zona-tactil shrink-0 whitespace-nowrap rounded-[var(--pn-radio-interior,0.5rem)] px-2.5 py-1.5 text-[13px] font-medium transition-colors',
+                filtro === f.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {f.etiqueta} <span className="tabular-nums opacity-80">{cuentas[f.id]}</span>
@@ -177,14 +161,14 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
             <input
               type="search" value={texto} onChange={e => { setTexto(e.target.value); setVisibles(POR_PAGINA); }}
               placeholder="Buscar cliente o tarifa" data-testid="buscar-contratadas"
-              className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-base text-foreground placeholder:text-muted-foreground md:text-sm"
+              className={cn(campoPn, 'pl-9')}
             />
           </label>
           <label>
             <span className="sr-only">Tipo de membresía</span>
             <select
               value={tipo} onChange={e => { setTipo(e.target.value as TipoPlan | 'TODOS'); setVisibles(POR_PAGINA); }}
-              className="h-10 rounded-xl border border-border bg-card px-3 text-base text-foreground md:text-sm"
+              className={cn(campoPn, 'w-auto')}
             >
               <option value="TODOS">Todos los tipos</option>
               <option value="MENSUAL">Cuotas</option>
@@ -195,7 +179,7 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
           {mueveDinero && (
             <button
               type="button" onClick={() => setEligiendoCliente(true)} data-testid="asignar-membresia"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:brightness-95"
+              className={botonPrimario}
             >
               <Plus size={15} aria-hidden /> Asignar membresía
             </button>
@@ -216,28 +200,25 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
       )}
 
       {filtradas.length === 0 ? (
-        <div className="rounded-t-card border border-dashed border-border bg-card px-6 py-10 text-center">
-          <p className="text-[15px] font-semibold text-foreground">
-            {filas.length === 0 ? 'Todavía nadie tiene una membresía' : 'Ninguna membresía con estos filtros'}
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-[13px] text-muted-foreground">
-            {filas.length === 0
-              ? 'Cuando asignes una cuota, un bono o una clase suelta (aquí, en la ficha del cliente, en la Caja o con una compra online), aparecerá en esta lista.'
-              : 'Prueba con otro filtro o quita la búsqueda.'}
-          </p>
-        </div>
+        <Vacio
+          Icono={filas.length === 0 ? Users : Search}
+          titulo={filas.length === 0 ? 'Todavía nadie tiene una membresía' : 'Ninguna membresía con estos filtros'}
+          texto={filas.length === 0
+            ? 'Cuando asignes una cuota, un bono o una clase suelta (aquí, en la ficha del cliente, en la Caja o con una compra online), aparecerá en esta lista.'
+            : 'Prueba con otro filtro o quita la búsqueda.'}
+        />
       ) : (
-        <div className="overflow-hidden rounded-t-card border border-border bg-card shadow-t-card">
+        <div className={cn(tarjetaPn, 'overflow-hidden')}>
           {/* Escritorio */}
           <table className="hidden w-full text-left md:table">
             <thead>
-              <tr className="border-b border-border text-[12px] font-semibold text-muted-foreground">
-                <th scope="col" className="px-4 py-3 font-semibold">Cliente</th>
-                <th scope="col" className="px-3 py-3 font-semibold">Membresía</th>
-                <th scope="col" className="px-3 py-3 font-semibold">Estado</th>
-                <th scope="col" className="px-3 py-3 font-semibold">Saldo</th>
-                <th scope="col" className="px-3 py-3 font-semibold">Próximo cobro</th>
-                <th scope="col" className="px-3 py-3 text-right font-semibold">Pendiente</th>
+              <tr className="border-b border-border bg-muted text-[12px] text-muted-foreground">
+                <th scope="col" className="px-4 py-2 font-medium">Cliente</th>
+                <th scope="col" className="px-3 py-2 font-medium">Membresía</th>
+                <th scope="col" className="px-3 py-2 font-medium">Estado</th>
+                <th scope="col" className="px-3 py-2 font-medium">Saldo</th>
+                <th scope="col" className="px-3 py-2 font-medium">Próximo cobro</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Pendiente</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -245,16 +226,16 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
                 <tr key={f.id} data-testid="fila-contratada" className="cursor-pointer align-middle transition-colors hover:bg-muted/40" onClick={() => setAbierta(f.id)}>
                   <td className="px-4 py-3">
                     <button type="button" onClick={e => { e.stopPropagation(); setAbierta(f.id); }} className="zona-tactil min-w-0 text-left">
-                      <span className="block truncate text-[14px] font-semibold text-foreground">{f.cliente}</span>
+                      <span className="block truncate text-[13px] font-semibold text-foreground">{f.cliente}</span>
                       <span className="block truncate text-[12px] text-muted-foreground">Desde {dia(f.inicio)}</span>
                     </button>
                   </td>
                   <td className="px-3 py-3">
                     <span className="flex items-center gap-2.5">
-                      {f.tipo && <Baldosa tono={TONO_TIPO[f.tipo]} Icono={ICONO_TIPO[f.tipo]} tamano="sm" />}
+                      {f.tipo && <Miniatura Icono={ICONO_TIPO[f.tipo]} />}
                       <span className="min-w-0">
                         <span className="block truncate text-[13.5px] font-medium text-foreground">{f.plan}</span>
-                        <span className="flex flex-wrap items-center gap-1 text-[12px] font-semibold" style={{ color: f.tipo ? TONOS[TONO_TIPO[f.tipo]] : undefined }}>
+                        <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted-foreground">
                           {f.tipo ? NOMBRE_TIPO_PLAN[f.tipo] : '—'} <Etiquetas fila={f} />
                         </span>
                       </span>
@@ -276,7 +257,7 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
             {pagina.map(f => (
               <li key={f.id}>
                 <button type="button" data-testid="fila-contratada-movil" onClick={() => setAbierta(f.id)} className="zona-tactil flex w-full items-start gap-3 px-4 py-3 text-left">
-                  {f.tipo && <Baldosa tono={TONO_TIPO[f.tipo]} Icono={ICONO_TIPO[f.tipo]} tamano="sm" />}
+                  {f.tipo && <Miniatura Icono={ICONO_TIPO[f.tipo]} />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-foreground">{f.cliente}</span>
                     <span className="block truncate text-[13px] text-muted-foreground">{f.plan} · {f.saldo}</span>
@@ -314,24 +295,6 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
   );
 }
 
-function Cifra({ Icono, etiqueta, valor, pie, onClick, activa, tono }: {
-  Icono: React.ElementType; etiqueta: string; valor: string; pie: string; onClick?: () => void; activa?: boolean; tono?: TonoEstado;
-}) {
-  const cuerpo = (
-    <>
-      <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-muted-foreground">
-        <Icono size={14} aria-hidden style={tono ? { color: COLOR_TONO[tono] } : undefined} /> {etiqueta}
-      </span>
-      <span className="mt-1 block text-[26px] font-bold leading-none tracking-tight tabular-nums text-foreground">{valor}</span>
-      <span className="mt-1.5 block text-[12px] text-muted-foreground">{pie}</span>
-    </>
-  );
-  const clase = cn('rounded-t-card border bg-card p-4 text-left shadow-t-card transition-colors', activa ? 'border-foreground/40' : 'border-border');
-  return onClick
-    ? <button type="button" onClick={onClick} aria-pressed={activa} className={cn(clase, 'zona-tactil hover:bg-muted/40')}>{cuerpo}</button>
-    : <div className={clase}>{cuerpo}</div>;
-}
-
 // ─── Detalle de una membresía ─────────────────────────────────────────────────
 
 function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: string; onCerrar: () => void; avisos: AvisosMembresia }) {
@@ -352,7 +315,7 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
     <DashboardDrawer open onClose={onCerrar} label={fila ? `Membresía de ${fila.cliente}` : 'Membresía'}>
       <div data-testid="detalle-membresia" className="flex h-full flex-col">
         <div className="flex items-start gap-3 border-b border-border px-5 py-4">
-          {fila?.tipo && <Baldosa tono={TONO_TIPO[fila.tipo]} Icono={ICONO_TIPO[fila.tipo]} />}
+          {fila?.tipo && <Miniatura Icono={ICONO_TIPO[fila.tipo]} />}
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[17px] font-semibold text-foreground">{fila?.plan ?? 'Membresía'}</h2>
             {fila && (
@@ -495,8 +458,8 @@ function Accion({ children, onClick, disabled, title, peligro }: {
     <button
       type="button" onClick={onClick} disabled={disabled} title={title}
       className={cn(
-        'zona-tactil min-h-10 rounded-xl border px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-50',
-        peligro ? 'border-destructive/30 text-destructive hover:bg-destructive/10' : 'border-border text-foreground hover:bg-muted',
+        botonSecundario,
+        peligro && 'text-destructive',
       )}
     >
       {children}

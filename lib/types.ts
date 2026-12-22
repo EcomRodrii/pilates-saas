@@ -1220,6 +1220,8 @@ export interface Instructor {
   avatar?: string | null;
   fotoUrl?: string | null;
   rol: Rol;
+  /** Ausente = sí da clases. */
+  daClases?: boolean;
   authUserId: string | null;
   // Bio pública (P1 auditoría Momence-vs-Tentare) — null = sin bio, no se
   // muestra nada. Pasa a mapInstructorPublico() sin filtrar: es un dato
@@ -1260,6 +1262,8 @@ export interface Sesion {
   // Serie de clases recurrentes (I-3): sesiones creadas juntas comparten id de
   // serie, para editar/cancelar "esta y las siguientes". null = clase suelta.
   serieId?: string | null;
+  /** Se cambió solo esta fecha de la serie: `renovar_serie` no la copia. */
+  esExcepcion?: boolean;
   // Rediseño del Calendario: texto libre, sin categorías ni histórico propio.
   // null/undefined = sin incidencia abierta. "Resolver" la pone a null.
   // Opcional (no obligatorio en cada fixture/factory de Sesion del repo, que

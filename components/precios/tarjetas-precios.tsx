@@ -37,7 +37,7 @@ const INCLUYE: Record<Plan, { intro: string | null; items: string[] }> = {
     intro: null,
     items: [...resumenCorto('BASE', null), 'Sustituciones con tu visto bueno'],
   },
-  ESTUDIO: { intro: `Todo lo de ${PLAN_INFO.BASE.nombre}, y además:`, items: ordenar(novedadesFrenteAlAnterior('ESTUDIO', 'BASE'), [/Centro de Control/, /Piloto/, /Riesgo/, /autónomo/, /IA/, /Pregúntale/]) },
+  ESTUDIO: { intro: `Todo lo de ${PLAN_INFO.BASE.nombre}, y además:`, items: ordenar(novedadesFrenteAlAnterior('ESTUDIO', 'BASE'), [/Rendimiento/, /Piloto/, /Riesgo/, /autónomo/, /IA/, /Pregúntale/]) },
   CADENA: { intro: `Todo lo de ${PLAN_INFO.ESTUDIO.nombre}, y además:`, items: ordenar(novedadesFrenteAlAnterior('CADENA', 'ESTUDIO'), [/Varias sedes/, /suscripción/, /Menú/, /instructora/, /Pregúntale/]) },
 };
 

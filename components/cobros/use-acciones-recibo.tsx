@@ -22,7 +22,7 @@ import { AlertTriangle } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import type { MetodoCobro, Recibo } from '@/lib/types';
 import type { IdAccionRecibo } from '@/lib/cobros/acciones-de-recibo';
-import { MENSAJE_YA_ESTABA } from '@/lib/cobros/marcar-cobrado';
+import { MENSAJE_YA_ESTABA, motivoDeCobroRegistrado } from '@/lib/cobros/marcar-cobrado';
 import { MOTIVOS_ELIMINAR_RECIBO } from '@/lib/recibos-eliminar';
 import { validarNuevoImporte } from '@/lib/cobros/cambiar-importe-reglas';
 import { cobrarOnlineDirecto, crearEnlaceTarjeta, enviarEmailRecibo, CODIGO_RESPUESTA_PERDIDA } from '@/lib/api-client';
@@ -102,7 +102,12 @@ export function useAccionesRecibo(avisos: AvisosCobros): AccionesRecibo {
     if (marcado.ok && marcado.yaEstaba) { avisos.ok(MENSAJE_YA_ESTABA); return; }
     const r = recibos.find(x => x.id === reciboId);
     const socio = r?.socioId ? socios.find(s => s.id === r.socioId) : null;
+    const motivo = motivoDeCobroRegistrado(marcado);
     if (marcado.ok) avisos.ok(r ? `Cobro registrado: ${formatEuro(r.importe)} de ${nombre(r.socioId)}.` : 'Cobro registrado.');
+    // La renovación se completa sola: es un aviso, no un fallo (en rojo invitaría a renovarla a mano).
+    else if (motivo === 'RENOVACION_EN_CURSO') avisos.ok(marcado.error);
+    // Solo la factura pendiente se arregla desde «Lo que he cobrado»; el plan sin entregar, desde la ficha.
+    else if (motivo === 'RENOVAR_A_MANO') avisos.error(marcado.error);
     else avisos.error(`${marcado.error} Si no aparece, hazle la factura desde «Lo que he cobrado».`);
     if (socio?.email && r) {
       void enviarEmailRecibo({ to: socio.email, toName: `${socio.nombre} ${socio.apellidos}`, reciboId }).then(salio => {
@@ -220,6 +225,7 @@ export function useAccionesRecibo(avisos: AvisosCobros): AccionesRecibo {
             const res = await marcarCobradoPorElBanco(r.id);
             if (!res.ok && !('cobroRegistrado' in res)) { avisos.error(res.error); return; }
             if (res.ok) avisos.ok(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)} de ${quien}.`);
+            else if (motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO') avisos.ok(res.error);
             else avisos.error(res.error);
           }),
         });

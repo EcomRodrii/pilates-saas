@@ -66,10 +66,14 @@ test('dias_desde_ultima_visita: cliente que nunca ha venido no cumple una condic
 test('dias_desde_ultima_visita: se calcula desde la última reserva ASISTIDA', () => {
   const s = socio({ id: 's1' });
   const reservas: Reserva[] = [
-    { id: 'r1', studioId: 'e1', sesionId: 'se1', socioId: 's1', estado: 'ASISTIDA', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, creadoEn: diasAntes(45) },
+    { id: 'r1', studioId: 'e1', sesionId: 'se1', socioId: 's1', estado: 'ASISTIDA', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, creadoEn: diasAntes(100) },
   ];
+  // La fecha es la de la clase: la reserva se hizo hace 100 días en los dos casos.
+  const clase = (hace: number): Sesion => (
+    { id: 'se1', studioId: 'e1', tipoClaseId: 't1', salaId: 'sa1', instructorId: 'i1', inicio: diasAntes(hace), fin: diasAntes(hace), aforoMaximo: 10, cancelada: false, notas: null, precioPuntual: null });
   const def: DefinicionSegmento = { operador: 'AND', condiciones: [{ campo: 'dias_desde_ultima_visita', comparador: 'mayor_que', valor: 30 }] };
-  assert.equal(evaluarSegmento(def, s, ctx([s], [], reservas)), true);
+  assert.equal(evaluarSegmento(def, s, ctx([s], [], reservas, [clase(45)])), true);
+  assert.equal(evaluarSegmento(def, s, ctx([s], [], reservas, [clase(2)])), false);
 });
 
 test('tiene_reserva_futura: solo cuenta una sesión no cancelada con inicio en el futuro', () => {

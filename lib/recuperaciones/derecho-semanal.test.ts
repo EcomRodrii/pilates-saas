@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canceladasCompensables, derechoDeRecuperaciones, llegoAOcuparPlaza } from './derecho-semanal.ts';
+import { canceladasCompensables, canceladasPorCierre, derechoDeRecuperaciones, llegoAOcuparPlaza } from './derecho-semanal.ts';
 
 // «No voy» a su clase fija del lunes y, después, la vuelve a reservar desde la
 // ficha: va a esa clase. Con una cuota de 2 a la semana y solo esa clase,
@@ -56,9 +56,12 @@ test('una cancelación que nunca tuvo plaza no se compensa; una que subió de la
 test('el barrido semanal pasa sus cancelaciones por `canceladasCompensables`', async () => {
   const { readFileSync } = await import('node:fs');
   const codigo = readFileSync(new URL('./otorgar-semanales.ts', import.meta.url), 'utf8');
-  assert.match(codigo, /const canceladas = canceladasCompensables\(suyas/);
+  assert.match(codigo, /const canceladas = canceladasCompensables\(\s*\[\.\.\.aTiempo, \.\.\.porCierre\]/);
+  // Las clases cerradas por el centro entran al barrido, pero no cuentan como «usadas» de su semana.
+  assert.match(codigo, /cancelada_motivo', 'cierre_centro'/);
+  assert.match(codigo, /const suyas = suyasConCierre\.filter\(r => !cerradas\.has\(r\.sesion_id as string\)\)/);
   // Con las columnas que dicen si tuvo plaza (sin ellas, toda rastreada parecería «sin plaza»… o al revés).
-  assert.match(codigo, /select\('[^']*bono_consumo_rastreado, bono_decidido_en'\)/);
+  assert.match(codigo, /select\('[^']*bono_consumo_rastreado, bono_decidido_en[^']*'/);
 });
 
 // El caso que da nombre a la funcionalidad: 2 por semana, cancela una a tiempo
@@ -125,4 +128,46 @@ test('la ventana es de 7 días, lunes a domingo', () => {
   assert.equal(dias, 6);
   assert.equal(new Date(desde + 'T00:00:00Z').getUTCDay(), 1, 'desde debe ser lunes');
   assert.equal(new Date(hasta + 'T00:00:00Z').getUTCDay(), 0, 'hasta debe ser domingo');
+});
+
+// Festivo: el estudio cierra el martes. Solo con CAUSA POSITIVA (`cancelada_motivo = 'cierre_centro'`, que pone el
+// trigger de la migración 20261221220000): una reserva CANCELADA sin marca en una clase cerrada es ambigua. El barrido
+// completo contra datos ficticios está en `barrido-cierre.test.ts`.
+test('solo la reserva marcada por el cierre da derecho; la ambigua (sin marca) no', () => {
+  const cerradas = new Set(['ses-martes']);
+  const siempre = () => true;
+  const suyas = [
+    { id: 'r1', sesion_id: 'ses-martes', estado: 'CANCELADA', cancelada_motivo: 'cierre_centro' },
+    { id: 'r-ambigua', sesion_id: 'ses-martes', estado: 'CANCELADA', cancelada_motivo: null, cancelada_tardia: true },
+    { id: 'r2', sesion_id: 'ses-jueves', estado: 'CONFIRMADA' },
+    { id: 'r3', sesion_id: 'ses-viernes', estado: 'CANCELADA', cancelada_motivo: 'cierre_centro' },
+  ];
+  // r3 lleva la marca pero su clase no está entre las cerradas de la semana: no cuenta.
+  assert.deepEqual(canceladasPorCierre(suyas, cerradas, siempre).map((r) => r.id), ['r1']);
+  // Una clase que su plan no cubre no cuenta.
+  assert.deepEqual(canceladasPorCierre(suyas, cerradas, () => false), []);
+  // Y sigue sin ser un regalo: 2 a la semana, usó 1 (el jueves) y perdió el martes → 1; si además usó otra, 0.
+  assert.equal(derechoDeRecuperaciones(2, 1, 1), 1);
+  assert.equal(derechoDeRecuperaciones(2, 2, 1), 0);
+});
+
+test('por cierre no se compensa lo que el cierre ya entregó (bono devuelto, recuperación restituida) ni lo que soltó ella', () => {
+  const cerradas = new Set(['ses-martes']);
+  const marcada = { sesion_id: 'ses-martes', estado: 'CANCELADA', cancelada_motivo: 'cierre_centro' };
+  const suyas = [
+    { id: 'a', ...marcada, bono_devuelto_en: '2026-12-20T10:00:00Z' },
+    { id: 'b', ...marcada },
+    { id: 'c', ...marcada },
+    { id: 'd', sesion_id: 'ses-martes', estado: 'CANCELADA', cancelada_motivo: 'plaza_fija_retirada' },
+  ];
+  assert.deepEqual(canceladasPorCierre(suyas, cerradas, () => true, new Set(['b'])).map((r) => r.id), ['c']);
+});
+
+test('una reserva de lista de espera en una clase cerrada no llegó a ocupar plaza y no se compensa', () => {
+  const cerradas = new Set(['ses-martes']);
+  const suyas = [
+    { id: 'rastreada-sin-confirmar', sesion_id: 'ses-martes', estado: 'CANCELADA', cancelada_motivo: 'cierre_centro', bono_consumo_rastreado: true, bono_decidido_en: null },
+  ];
+  const porCierre = canceladasPorCierre(suyas, cerradas, () => true);
+  assert.equal(canceladasCompensables(porCierre, suyas).length, 0);
 });

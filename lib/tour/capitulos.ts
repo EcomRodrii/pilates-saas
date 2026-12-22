@@ -352,15 +352,15 @@ export const CAPITULOS: readonly CapituloVisita[] = [
     aprendido: ['qué se hace solo y qué decides tú', 'dónde hablas con tus clientes', 'dónde se preparan campañas'],
     pasos: [
       {
-        id: 'c8.1', ruta: '/automatizaciones', selector: 'automatizaciones-vista', tipo: 'mira',
+        id: 'c8.1', ruta: '/rendimiento', href: '/rendimiento?tab=autopilot', selector: 'automatizaciones-vista', tipo: 'mira',
         titulo: 'Automatizaciones',
         texto: 'Recuperar a quien deja de venir, acompañar a las nuevas… funcionando solas cuando las activas. Los recordatorios de clase ya salen solos, no hay que encenderlos.',
         accion: 'Mira la lista y sus interruptores.',
       },
       {
-        id: 'c8.2', ruta: '/centro-de-control', selector: 'centro-de-control-vista', tipo: 'mira',
-        titulo: 'Centro de Control',
-        texto: 'Cada día, como mucho una cosa que merece tu atención, con el porqué. Si no hay nada, no te molesta. El resto del detalle lo tienes debajo, por si quieres mirarlo.',
+        id: 'c8.2', ruta: '/rendimiento', href: '/rendimiento?tab=oportunidades', selector: 'centro-de-control-vista', tipo: 'mira',
+        titulo: 'Oportunidades',
+        texto: 'Cada día, como mucho una cosa que merece tu atención, con el porqué. Si no hay nada, no te molesta. Debajo tienes el resto: recomendaciones, clases por llenar y clientes que dejan de venir.',
         accion: 'Mira el mensaje del día.',
       },
       {

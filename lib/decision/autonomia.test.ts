@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizarConfig, elegibleParaAutonomia, seleccionarAutonomas, llevaDescuento, modoDe, categoriaDe, fusionarConfig, accesoAutopilot, cambiosDeConfig, filaAConfig, guardarConfigTolerante, esFaltaColumnaModo,
+  sanitizarConfig, elegibleParaAutonomia, enviaAlgoSolo, seleccionarAutonomas, llevaDescuento, modoDe, categoriaDe, fusionarConfig, accesoAutopilot, cambiosDeConfig, filaAConfig, guardarConfigTolerante, esFaltaColumnaModo,
   type FilaAutonomia,
   AUTONOMIA_CONFIG_DEFAULT, MODOS_DEFAULT, CATEGORIA_DE_TIPO, DIAS_ENTRE_MENSAJES_MAX, TIPOS_AUTONOMIA_PERMITIDOS, MAX_DIARIO_TOPE,
   type AutonomiaConfig,
 } from './autonomia.ts';
+import { resolverNivelAutonomiaPorTipo } from './confianza.ts';
 import type { Recomendacion, AccionDecision, TipoRecomendacion } from './tipos.ts';
 
 // Factory mínima de Recomendacion para los tests (solo importan estado,
@@ -359,4 +360,22 @@ test('la ruta de Autopilot decide el acceso con accesoAutopilot y no con una cop
   assert.doesNotMatch(ruta, /rol !== 'PROPIETARIO'/);
   // GET y PUT pasan los dos por el guardia antes de leer o escribir.
   assert.equal((ruta.match(/const g = await guard\(req\);/g) ?? []).length, 2);
+});
+
+test('enviaAlgoSolo dice lo mismo que las reglas: para cualquier tipo y combinación de permisos', () => {
+  const MODOS = ['NO', 'APROBACION', 'AUTO'] as const;
+  const confianza: Recomendacion['confianza'] = { nivel: 'ALTA', evidencia: [], autonomiaMaxima: 2 };
+  // Cada tipo con su autonomía declarada; la vuelta con su 15 % y su email, como la crea retencion.ts.
+  const todas = (Object.keys(CATEGORIA_DE_TIPO) as TipoRecomendacion[]).flatMap(tipo => {
+    const nivelAutonomia = resolverNivelAutonomiaPorTipo(tipo, confianza);
+    if (tipo === 'ENVIAR_REACTIVACION') return [rec({ tipo, nivelAutonomia, accion: { tipo: 'ENVIAR_EMAIL', plantilla: 'REACTIVACION', descuentoPct: 15 }, datosUsados: { descuentoPct: 15 } })];
+    return [rec({ tipo, nivelAutonomia }), rec({ tipo, nivelAutonomia, accion: { tipo: 'CONTACTO_MANUAL' } as AccionDecision })];
+  });
+  for (const SEGUIMIENTOS of MODOS) for (const RIESGO of MODOS) for (const OFERTAS of MODOS) {
+    for (const tiposPermitidos of [[], ['ENVIAR_EMAIL'], ['CONTACTO_MANUAL'], ['ENVIAR_EMAIL', 'CONTACTO_MANUAL']] as AutonomiaConfig['tiposPermitidos'][]) {
+      const c: AutonomiaConfig = { ...ON, tiposPermitidos, modos: { INVITAR_CLASES: 'AUTO', SEGUIMIENTOS, RIESGO, OFERTAS } };
+      assert.equal(enviaAlgoSolo(c), todas.some(r => elegibleParaAutonomia(r, c)), JSON.stringify(c));
+    }
+  }
+  assert.equal(enviaAlgoSolo({ ...ON, maxDiario: 0, modos: { ...ON.modos, OFERTAS: 'AUTO' } }), false);
 });

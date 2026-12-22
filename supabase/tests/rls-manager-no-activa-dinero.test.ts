@@ -122,3 +122,47 @@ test('un manager SÍ puede quitar poder: RECEPCION -> INSTRUCTOR en una ficha co
     await limpiarFixtures(admin, [studio]);
   }
 });
+
+// Reactivar una baja que conserva la cuenta es activar su acceso: la misma regla que el cambio de rol.
+async function conBaja(rol: 'RECEPCION' | 'INSTRUCTOR', fn: (x: {
+  studio: Awaited<ReturnType<typeof crearStudioConPropietaria>>;
+  manager: Awaited<ReturnType<typeof crearInstructora>>;
+  ficha: Awaited<ReturnType<typeof crearInstructora>>;
+  activa: () => Promise<boolean>;
+}) => Promise<void>) {
+  const studio = await crearStudioConPropietaria(admin);
+  let manager; let ficha;
+  try {
+    manager = await crearInstructora(admin, studio.studioId, 'MANAGER');
+    ficha = await crearInstructora(admin, studio.studioId, rol);
+    const baja = await admin.from('instructores').update({ activo: false }).eq('id', ficha.instructorId);
+    assert.ok(!baja.error, baja.error?.message);
+    const id = ficha.instructorId;
+    const activa = async () => (await admin.from('instructores').select('activo').eq('id', id).single()).data?.activo === true;
+    await fn({ studio, manager, ficha, activa });
+  } finally {
+    if (ficha) await limpiarInstructora(admin, ficha);
+    if (manager) await limpiarInstructora(admin, manager);
+    await limpiarFixtures(admin, [studio]);
+  }
+}
+
+test('un manager NO puede reactivar por la API una recepción de baja que conserva su cuenta', () => conBaja('RECEPCION', async ({ manager, ficha, activa }) => {
+  const { error } = await manager.comoInstructora.from('instructores').update({ activo: true }).eq('id', ficha.instructorId);
+  assert.match(error?.message ?? '', /mueve dinero/);
+  assert.equal(await activa(), false);
+  assert.equal((await ficha.comoInstructora.rpc('current_studio_id')).data, null);
+}));
+
+test('la propietaria SÍ puede reactivarla', () => conBaja('RECEPCION', async ({ studio, ficha, activa }) => {
+  const { error } = await studio.comoPropietaria.from('instructores').update({ activo: true }).eq('id', ficha.instructorId);
+  assert.ok(!error, error?.message);
+  assert.equal(await activa(), true);
+  assert.equal((await ficha.comoInstructora.rpc('current_rol')).data, 'RECEPCION');
+}));
+
+test('un manager SÍ puede reactivar a una instructora: su rol no mueve dinero', () => conBaja('INSTRUCTOR', async ({ manager, ficha, activa }) => {
+  const { error } = await manager.comoInstructora.from('instructores').update({ activo: true }).eq('id', ficha.instructorId);
+  assert.ok(!error, error?.message);
+  assert.equal(await activa(), true);
+}));

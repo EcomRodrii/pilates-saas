@@ -8,7 +8,7 @@ const PREFIJOS_PANEL = [
   '/comunidad', '/configuracion', '/contenido', '/dashboard', '/equipo', '/explorar-funciones',
   '/facturas', '/festivos', '/informes', '/libreta', '/marketing', '/mensajeria', '/mi-perfil',
   '/migracion', '/notificaciones', '/ondemand', '/pagos', '/pos', '/primeros-pasos',
-  '/productos', '/puesta-en-marcha', '/socios', '/sustituciones', '/transacciones', '/verifactu', '/interno',
+  '/productos', '/puesta-en-marcha', '/rendimiento', '/socios', '/sustituciones', '/transacciones', '/verifactu', '/interno',
 ] as const;
 
 const RUTAS_DE_ACCESO = ['/login', '/crear-estudio', '/clave-nueva', '/verificar-acceso', '/invitacion'] as const;

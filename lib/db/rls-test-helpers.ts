@@ -32,7 +32,7 @@ export function clienteAdminLocal(): SupabaseClient {
 }
 
 /** Cliente anónimo local, uno nuevo por sesión: cada `signInWithPassword` muta su estado interno. */
-function clienteAnonLocal(): SupabaseClient {
+export function clienteAnonLocal(): SupabaseClient {
   return createClient(env('SUPABASE_LOCAL_URL'), env('SUPABASE_LOCAL_ANON_KEY'), {
     auth: { persistSession: false },
   });

@@ -18,6 +18,7 @@ import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { origenPublico } from '@/lib/legal-info';
 import { rutaPaginaReservas } from '@/lib/enlaces-estudio';
 import { CAMPANA_AUTOPILOT, enlaceDeCampana } from '@/lib/crecimiento/campanas';
+import { comprobarInvitacionAlEnviar } from '@/lib/crecimiento/llenar-clases-servidor';
 import { remitentePorMarca } from '../emails/remitente.ts';
 import { uid } from '@/lib/utils';
 import { construirSnapshot } from '@/lib/decision/snapshot-cache';
@@ -41,7 +42,7 @@ import { importeIngresado, situacionRecibo } from '@/lib/billing/situacion-recib
 import { personalizarMensajeSocia } from '@/lib/decision/personalizacion';
 import { generarCodigoReactivacion, caducidadCodigoReactivacion } from '@/lib/codigos-descuento';
 import {
-  cierreSeguro, controlEjecucionDe, controlMedicionDe, detalleDeEnvio, intentoDeCobro, mensajeDePasoFallido,
+  cierreSeguro, conReintento, controlEjecucionDe, controlMedicionDe, correoPudoSalir, detalleDeEnvio, envioIncierto, eventoInvitacion, intentoDeCobro, mensajeDePasoFallido,
   type ContadoresAnalisis, type ResultadoEnvio,
 } from './decision-ids.ts';
 import { enviarWhatsAppTexto } from '@/lib/whatsapp';
@@ -56,13 +57,13 @@ import { sesionDelEvento } from '@/lib/decision/analisis-en-curso';
 import { emitirDecisionMensajeDia } from '@/lib/notifications/emit';
 import {
   dbInsertDecisionSession, dbExisteDecisionSession, dbCerrarSesionInterrumpida, dbFinalizarDecisionSession, dbUpsertRecomendacion, dbTransicionarRecomendacion,
-  dbListPendientes, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
+  dbListPendientes, dbUltimaEjecucionPorClave, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
   dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
   dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
-import { seleccionarAutonomas } from '@/lib/decision/autonomia';
+import { seleccionarAutonomas, yaEscritaEnEstaAusencia } from '@/lib/decision/autonomia';
 import { limpiarTexto } from '@/lib/sentry-scrub';
 import type { Recomendacion, EspecialistaId, TipoRecomendacion, SnapshotEstudio } from '@/lib/decision/tipos';
 import type { ResultadoAnalisis } from '@/lib/decision/motor';
@@ -134,6 +135,18 @@ export const decisionDispatcher = inngest.createFunction(
     });
 
     await enviarFanOutEnLotes(step, 'fan-out-estudios', EVENTS.DECISION_ANALYZE, estudios, (e: { id: string }) => ({ studioId: e.id, disparadoPor: 'CRON' as const, nowISO }));
+
+    // Llenar clases: una invitación creada cuyo aviso al ejecutor no llegó a salir se
+    // quedaría APROBADA para siempre. El ejecutor vuelve a comprobarlo todo, y si la
+    // clase ya ha pasado la cierra sin enviar nada. Solo ids.
+    const sinCerrar = await step.run('invitaciones-sin-cerrar', async () => {
+      const { data, error } = await requireSupabaseAdmin().from('recomendaciones').select('id')
+        .eq('tipo', 'INVITAR_A_CLASE').eq('estado', 'APROBADA')
+        .lt('resuelto_en', new Date(Date.now() - 3_600_000).toISOString()).order('resuelto_en').limit(200);
+      if (error) throw new Error('No se han podido leer las invitaciones sin cerrar');
+      return (data ?? []).map(r => r.id as string);
+    });
+    if (sinCerrar.length > 0) await step.sendEvent('reavisar-invitaciones', sinCerrar.map(eventoInvitacion));
 
     return { estudios: estudios.length, ejecutadoEn: nowISO };
   }
@@ -414,7 +427,10 @@ export const analizarEstudio = inngest.createFunction(
         if (!c) return (r.accion.tipo === 'ENVIAR_EMAIL' || r.accion.tipo === 'CONTACTO_MANUAL') && !!r.socioId && esComercial(r);
         return efectoAlAprobar(r, c) === 'MARCAR';
       };
-      const aprobables = pendientes.filter(r => !sinPorDonde(r));
+      // Una vez por ausencia: tras el cooldown vuelve a proponerse, pero ya no sale sola.
+      const deAusencia = pendientes.filter(r => 'diasSinVenir' in r.datosUsados).map(r => r.dedupeKey);
+      const ejecutadas = await dbUltimaEjecucionPorClave(studioId, deAusencia);
+      const aprobables = pendientes.filter(r => !sinPorDonde(r) && !yaEscritaEnEstaAusencia(r, ejecutadas, now));
       return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
     }));
 
@@ -511,7 +527,7 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
   const expira = caducidadCodigoReactivacion();
   const { error } = await admin.from('codigos_descuento').insert({
     id: uid(), studio_id: r.studioId, codigo,
-    descripcion: `Reactivación de ${nombre} (Centro de Control)`,
+    descripcion: `Reactivación de ${nombre} (Rendimiento)`,
     tipo: 'PORCENTAJE', valor: pct, usos: 0, usos_max: 1,
     expira, activo: true, creado_en: new Date().toISOString(),
   });
@@ -565,10 +581,20 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     return { ok: false, codigo: 'NO_LLEGA', noLlega: { sinPermisoOfertas: canales.sinPermisoOfertas === true, tieneEmail: true, porWhatsapp: false, correoRoto } };
   }
 
+  // Llenar clases: entre que la propietaria pulsó «Invitar» y ahora la clase ha
+  // podido llenarse, cancelarse o cambiar de hora, y la clienta reservar o retirar
+  // su permiso. Se vuelve a leer TODO aquí, lo último antes de redactar y enviar.
+  // El mensaje sale con la clase de ahora y sin pasar por la IA: el mismo texto en
+  // cada reintento, que es lo que pide la clave de idempotencia de Resend.
+  const invitacion = r.tipo === 'INVITAR_A_CLASE'
+    ? await comprobarInvitacionAlEnviar({ studioId: r.studioId, sesionId: r.sesionId ?? '', socioId: r.socioId, nombreSocia: socio.nombre, recomendacionId: r.id, ahora: new Date() })
+    : null;
+  if (invitacion && invitacion.motivo !== null) return { ok: false, codigo: 'INVITACION_NO_SALE', motivoInvitacion: invitacion.motivo };
+
   // Next-best-offer: si la recomendación lleva descuento, se crea el código real
   // ANTES de redactar, para que el mensaje lo incluya y sea canjeable en el POS.
   const codigoDescuento = r.tipo === 'ENVIAR_REACTIVACION' ? await crearCodigoReactivacion(r) : null;
-  const datos = codigoDescuento ? { ...r.datosUsados, codigoDescuento } : r.datosUsados;
+  const datos = invitacion?.datos ?? (codigoDescuento ? { ...r.datosUsados, codigoDescuento } : r.datosUsados);
   const base = mensajeParaSocia(r.tipo, datos, estudioNombre) ?? previo;
 
   const resend = new Resend(apiKey);
@@ -576,10 +602,10 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     nombreEstudio: estudioNombre, tipo: r.tipo, datosUsados: datos,
     // El código debe sobrevivir intacto a la reescritura de la IA.
     literalesObligatorios: codigoDescuento ? [codigoDescuento] : [],
-    conIA,
+    conIA: conIA && !invitacion,
   });
 
-  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug) : null;
+  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug, invitacion ? r.sesionId : null) : null;
   const html = correoAutomatizacion({
     socioNombre: socio.nombre, titulo: mensaje.asunto, mensaje: mensaje.cuerpo,
     marca: marcaCorreoDesde(studio, estudioNombre || 'Tu estudio'),
@@ -597,20 +623,22 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
   );
   if (error) return rechazoDelProveedor(r, error);
   // El código va en el detalle (`detalleDeEnvio`) para que quede visible en el feed
-  // "Actividad" del Centro de Control: el propietario tiene que poder ver qué se
+  // "Actividad" de Rendimiento: el propietario tiene que poder ver qué se
   // prometió. Se reconstruye con el id de la recomendación (es determinista).
   return { ok: true, codigo: 'EMAIL_ENVIADO', conCodigoDescuento: !!codigoDescuento };
 }
 
 /**
- * Resend no ha aceptado el envío. El mensaje del proveedor puede llevar la dirección
+ * Resend no ha aceptado el envío, o no se sabe (`correoPudoSalir`). El mensaje del proveedor puede llevar la dirección
  * de la clienta: va a Sentry (limpio) y lo que sale del paso es solo el código.
  */
-function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?: string }): ResultadoEnvio {
-  Sentry.captureMessage('[decision] el proveedor de correo no ha aceptado el envío', {
+function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?: string; statusCode?: number | null }): ResultadoEnvio {
+  const incierto = correoPudoSalir(error);
+  Sentry.captureMessage(incierto ? '[decision] el proveedor de correo no ha confirmado el envío' : '[decision] el proveedor de correo no ha aceptado el envío', {
     level: 'warning', tags: { area: 'decision-os' },
     extra: { recomendacionId: r.id, studioId: r.studioId, proveedor: error.name, detalle: limpiarTexto(error.message ?? '') },
   });
+  if (incierto) return { ok: false, codigo: 'EMAIL_INCIERTO' };
   return { ok: false, codigo: 'EMAIL_RECHAZADO' };
 }
 
@@ -619,16 +647,18 @@ function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?:
  * de reservas del estudio, con la etiqueta de la campaña de Autopilot si sigue
  * existiendo, para que lo que consigue se mida en Campañas. Sin slug no hay
  * botón (el mensaje ya se entiende solo); sin la campaña, el enlace va limpio.
- * Solo una etiqueta de campaña, nunca nada de la clienta.
+ * Solo una etiqueta de campaña, nunca nada de la clienta. Con `sesionId` (una
+ * invitación) abre directamente esa clase.
  */
-async function botonReservar(studioId: string, slug: string | null | undefined): Promise<{ url: string; texto: string } | null> {
+async function botonReservar(studioId: string, slug: string | null | undefined, sesionId: string | null = null): Promise<{ url: string; texto: string } | null> {
   if (!slug) return null;
   const origen = origenPublico(appUrl());
   const ruta = rutaPaginaReservas(slug);
   const url = (await dbHayCampanaAutopilot(studioId))
     ? enlaceDeCampana(origen, ruta, CAMPANA_AUTOPILOT.etiqueta)
     : `${origen}${ruta}`;
-  return { url, texto: 'Reservar clase' };
+  if (!sesionId) return { url, texto: 'Reservar clase' };
+  return { url: `${url}${url.includes('?') ? '&' : '?'}sesion=${encodeURIComponent(sesionId)}`, texto: 'Reservar mi plaza' };
 }
 
 // Lo que devuelven los ejecutores a su paso es un CÓDIGO (`ResultadoEnvio`), no una frase: lo que
@@ -834,7 +864,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     concurrency: { key: 'event.data.recomendacionId', limit: 1 },
     onFailure: async ({ event }) => { await cerrarEjecucionInterrumpida(event); },
   },
-  async ({ event, step }) => {
+  async ({ event, step, attempt }) => {
     // `efecto` y `reciboIds`: lo que enseñaba el botón que aprobó la propietaria
     // (app/api/decisiones/[id]/aprobar), comprobado allí contra la recomendación
     // de ese momento. El piloto automático no los manda —nadie vio un botón—, y
@@ -863,7 +893,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     const deEnvio = (e: ResultadoEnvio) => ({
       ok: e.ok,
       detalle: detalleDeEnvio(e, e.conCodigoDescuento ? generarCodigoReactivacion(recomendacionId) : null),
-      ...(e.codigo === 'CONTACTO_WHATSAPP_INCIERTO' ? { incierto: true as const } : {}),
+      ...(envioIncierto(e) ? { incierto: true as const } : {}),
     });
 
     if (efectoAprobado === 'MARCAR') {
@@ -874,6 +904,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     } else if (control.accionTipo === 'ENVIAR_EMAIL') {
       resultado = deEnvio(await step.run('enviar-email-codigo', () =>
         conErrorSeguro('enviar-email', { recomendacionId }, async () => ejecutarEnvioEmail(await leerRecomendacion(recomendacionId)))
+          .then(e => conReintento(e, attempt))
       ));
     } else if (control.accionTipo === 'COBRAR_RECIBOS') {
       // Solo los recibos que enseñó la tarjeta (`recibosACobrar`): la fila de
@@ -938,6 +969,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
       // Aprobar una recomendación de contacto → enviar el mensaje a la socia.
       resultado = deEnvio(await step.run('contactar-socia-codigo', () =>
         conErrorSeguro('contactar-socia', { recomendacionId }, async () => ejecutarContactoSocia(await leerRecomendacion(recomendacionId)))
+          .then(e => conReintento(e, attempt))
       ));
     } else {
       // MARCAR_GESTIONADO (avisos de horario, etc.): informativo, sin efecto externo.
@@ -1100,6 +1132,18 @@ async function construirSenalMedicion(r: Recomendacion): Promise<SenalMedicion> 
       ...vacio,
       plazasLibresFinales: Math.max(0, aforo - ocupan.length),
       plazasVendidasTrasLaAccion: ocupan.filter((x: { creado_en: string }) => new Date(x.creado_en).getTime() > desde).length,
+    };
+  }
+
+  // INVITAR_A_CLASE (Llenar clases): ¿reservó ESA clase después de invitarla?
+  if (r.tipo === 'INVITAR_A_CLASE' && r.sesionId && r.socioId) {
+    const { data: reservas } = await requireSupabaseAdmin().from('reservas').select('estado')
+      .eq('sesion_id', r.sesionId).eq('socio_id', r.socioId).eq('studio_id', r.studioId)
+      .in('estado', ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO']).gt('creado_en', r.resueltoEn ?? new Date(0).toISOString());
+    return {
+      reservaAsistidaPosterior: false, suscripcionCancelada: false, suscripcionRenovada: false,
+      recibosCobrados: 0, recibosTotal: 0, importeCobradoEur: 0, precioMensualPlanEur: null,
+      plazasLibresFinales: null, plazasVendidasTrasLaAccion: 0, reservoLaClase: (reservas ?? []).length > 0,
     };
   }
 

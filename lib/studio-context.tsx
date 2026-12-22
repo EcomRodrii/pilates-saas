@@ -31,7 +31,7 @@ import {
   dbRegistrarConsentimientoMarketing,
   dbPonerExcepcion, dbQuitarExcepcion,
   dbUpsertMandatoSepa, dbCancelarMandatoSepa,
-  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbUpdateSesionesBatch, dbUpdateSerieDesde,
+  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbMarcarExcepcion, dbUpdateSesionesBatch, dbUpdateSerieDesde,
   dbReasignarInstructora,
   dbCancelarReservasPorSesiones,
   dbUpdateReserva,
@@ -229,7 +229,7 @@ import type {
 } from '@/lib/types';
 import { emiteFacturaAutomatica, emiteFacturas, MENSAJE_SIN_FACTURAS } from '@/lib/factura-automatica';
 import {
-  MENSAJE_COBRADO_SIN_RENOVAR, MENSAJE_COBRADO_RENOVACION_PENDIENTE, RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, resumenDeLote, trocear,
+  RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, mensajeDeRenovacion, motivoDeRenovacion, resumenDeLote, trocear,
   type DesenlaceCobroManual, type ResultadoFacturaDirecta, type ResultadoMarcarCobrado, type ResumenCobroEnLote,
 } from '@/lib/cobros/marcar-cobrado';
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
@@ -559,10 +559,13 @@ interface StudioContextValue {
 
   // Sesiones
   addSesion: (fields: Omit<Sesion, 'id' | 'studioId'>) => Promise<ResultadoEscritura>;
-  updateSesion: (id: string, changes: Partial<Sesion>) => Promise<ResultadoEscritura>;
+  updateSesion: (id: string, changes: Partial<Sesion>, opciones?: { enBloque?: boolean }) => Promise<ResultadoEscritura>;
   deleteSesion: (id: string) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   // Series de clases recurrentes (I-3)
-  addSesionesSerie: (fields: Omit<Sesion, 'id' | 'studioId' | 'serieId'>[]) => Promise<ResultadoEscritura & { serieId?: string }>;
+  addSesionesSerie: (
+    fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
+    antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
+  ) => Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }>;
   editarSerieDesde: (sesionId: string, changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string }) => Promise<ResultadoEscritura & { count?: number }>;
   cancelarSesionesConAviso: (sesiones: Sesion[]) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   asignarInstructoraASesiones: (ids: string[], instructorId: string | null) => Promise<ResultadoEscritura>;
@@ -3690,7 +3693,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function updateSesion(id: string, changes: Partial<Sesion>): Promise<ResultadoEscritura> {
+  async function updateSesion(id: string, changes: Partial<Sesion>, opciones: { enBloque?: boolean } = {}): Promise<ResultadoEscritura> {
     const anterior = sesiones.find(s => s.id === id);
     setSesiones(prev => prev.map(s => s.id === id ? { ...s, ...changes } : s));
     const res = await dbUpdateSesion(id, changes);
@@ -3698,6 +3701,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // la clase), deshace el cambio optimista para no mostrar en el panel un
     // movimiento que no ocurrió. Quien llama enseña el motivo (res.error).
     if (!res.ok && anterior) setSesiones(prev => prev.map(s => s.id === id ? anterior : s));
+    // Cambiar la instructora de UNA clase de una serie es una excepción; una
+    // reasignación en bloque, no. El resto de campos los marca la base.
+    if (res.ok && anterior?.serieId && !opciones.enBloque
+      && changes.instructorId !== undefined && changes.instructorId !== anterior.instructorId) void dbMarcarExcepcion(id);
     // OJO: aquí NO se cancelan las reservas de una sesión que pasa a
     // `cancelada: true`, aunque sea tentador por ser el punto único de paso.
     // `avisarClaseCancelada` resuelve sus destinatarios en el servidor con
@@ -3766,17 +3773,31 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   // Crea una serie: todas las sesiones comparten un serie_id y se insertan en UNA
   // sola llamada (batch), en vez de N inserts secuenciales sin rollback.
-  async function addSesionesSerie(fields: Omit<Sesion, 'id' | 'studioId' | 'serieId'>[]): Promise<ResultadoEscritura & { serieId?: string }> {
+  // Cada `grupo` es su propia serie (un horario distinto por día = una serie por
+  // horario, para que «esta y las siguientes» no iguale las horas). Todas van en
+  // el mismo insert: o se crean todas o ninguna.
+  async function addSesionesSerie(
+    fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
+    antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
+  ): Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }> {
     if (fields.length === 0) return { ok: true };
-    const serieId = `serie-${uid()}`;
+    const porGrupo = new Map<string, string>();
     const studioId = getCurrentStudioId();
-    const nuevas: Sesion[] = fields.map(f => ({ id: `ses-${uid()}`, studioId, serieId, ...f }));
+    const nuevas: Sesion[] = fields.map(({ grupo = '', ...f }) => {
+      if (!porGrupo.has(grupo)) porGrupo.set(grupo, `serie-${uid()}`);
+      return { id: `ses-${uid()}`, studioId, serieId: porGrupo.get(grupo)!, ...f };
+    });
+    if (antes) {
+      const previo = await antes([...porGrupo.values()].map(serieId => ({ serieId, sesiones: nuevas.filter(n => n.serieId === serieId) })));
+      if (!previo.ok) return previo;
+    }
     const res = await dbInsertSesionesBatch(nuevas);
     if (!res.ok) return res;
     setSesiones(prev => [...prev, ...nuevas]);
     // El serieId se genera aquí, no en el servidor: se devuelve para que quien
     // llama pueda ofrecer «convertir esto en clase fija» sin adivinarlo.
-    return { ...res, serieId };
+    const serieIds = [...porGrupo.values()];
+    return { ...res, serieId: serieIds[0], serieIds };
   }
 
   // Sesiones de la misma serie que una dada, desde su inicio en adelante ("esta y
@@ -4758,10 +4779,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // lo trate como «nada pasó, reintenta»: reenviar el formulario duplicaría el cobro.
     // Con «Es la renovación de su plan», un plan que no se pudo entregar se dice: el
     // dinero entró y ella se quedaría sin su bono o su mes.
-    if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_SIN_RENOVAR };
-    if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+    const motivoRenovacion = motivoDeRenovacion(d);
+    if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, error: mensajeDeRenovacion(motivoRenovacion, d.selladoOk) };
     if (!d.selladoOk) {
-      return { ok: false, cobroRegistrado: true, error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
+      return { ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
     }
     return { ok: true };
   }
@@ -4899,12 +4920,11 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // El dinero SÍ entró pero el plan (bono o mensual) no se pudo entregar: no es
       // «no pasó nada» ni un éxito limpio. Mismo cauce que la factura pendiente
       // (`cobroRegistrado`): el llamador enseña el aviso y no reintenta a ciegas.
-      if (d.renovacionFallida) {
-        return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
-      }
-      // Entregándose sola (conciliador): se dice, para que nadie la renueve a mano.
-      if (d.renovacionPendiente) {
-        return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+      // Sin entregar (a mano) o entregándose sola (conciliador): se dice cuál, para que
+      // nadie deje a la clienta sin su plan ni se lo renueve dos veces.
+      const motivoRenovacion = motivoDeRenovacion(d);
+      if (motivoRenovacion) {
+        return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion, d.selladoOk) };
       }
       // `numeroFactura` va al llamador: el justificante lo necesita y `facturas`
       // todavía es el array del render anterior.
@@ -4913,7 +4933,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         // `cobroRegistrado`: el dinero SÍ quedó registrado, solo falta la factura
         // (el servidor la dejó pendiente y la reintenta). Nunca «no pasó nada».
         : {
-            ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura,
+            ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', numeroFactura: d.numeroFactura,
             error: 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
           };
     }
@@ -4945,12 +4965,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function marcarCobradoPorElBanco(reciboId: string): Promise<ResultadoMarcarCobrado> {
     const [d] = await cobrarEnServidor([reciboId], undefined, undefined, true);
     if (d?.resultado === 'aplicada') {
-      if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
-      if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+      const motivoRenovacion = motivoDeRenovacion(d);
+      if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion, d.selladoOk) };
       return d.selladoOk
         ? { ok: true, numeroFactura: d.numeroFactura }
         : {
-            ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura,
+            ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', numeroFactura: d.numeroFactura,
             error: 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
           };
     }

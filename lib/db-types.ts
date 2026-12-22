@@ -347,6 +347,14 @@ export interface RowInstructores {
   bio: string | null;
   // migr 20260817145031.
   tipo_contrato: string | null;
+  // migr 20261222190000.
+  da_clases: boolean | null;
+  // migr 20261222190000.
+  acceso_bloqueado: boolean | null;
+  // migr 20261222190000.
+  cuenta_bloqueada: string | null;
+  // migr 20261222190000.
+  enlace_caducado: boolean | null;
 }
 
 export interface RowIntegracionCredenciales {
@@ -773,6 +781,10 @@ export interface RowSesiones {
   zoom_join_url: string | null;
   // migr 20260912223256.
   creado_en: string | null;
+  // migr 20261222240000.
+  es_excepcion: boolean | null;
+  // migr 20261222240000.
+  fecha_original: string | null;
 }
 
 export interface RowSocios {
@@ -1452,7 +1464,7 @@ export interface RowDecisionSessions {
 export interface RowRecomendaciones {
   id: string;
   studio_id: string;
-  decision_session_id: string;
+  decision_session_id: string | null;
   algorithm_version: string;
   especialista: string;
   tipo: string;
@@ -2045,6 +2057,8 @@ export interface RowPushSubscription {
   failure_count: number;
   created_at: string;
   last_used_at: string | null;
+  // migr 20261222170000.
+  sesion_id: string | null;
 }
 
 export interface RowNotificationTemplate {
@@ -3299,6 +3313,10 @@ export interface RowSeries {
   aviso_tramo: string | null;
   // migr 20260915122409.
   aviso_fin: string | null;
+  // migr 20261222240000.
+  cada_semanas: number | null;
+  // migr 20261222240000.
+  semana_del_mes: number | null;
 }
 
 export interface RowSeriesPeriodos {
@@ -5337,6 +5355,14 @@ export interface RowWhatsappSalidas {
   actualizada_en: string;
 }
 
+export interface RowActividadCuenta {
+  id: number;
+  auth_user_id: string;
+  tipo: string;
+  detalle: string | null;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -5908,6 +5934,10 @@ export type InstructoresInsert = {
   foto_url?: string | null | null;
   bio?: string | null | null;
   tipo_contrato?: string | null | null;
+  da_clases?: boolean | null | null;
+  acceso_bloqueado?: boolean | null | null;
+  cuenta_bloqueada?: string | null | null;
+  enlace_caducado?: boolean | null | null;
 }
 
 export type InstructoresUpdate = {
@@ -5924,6 +5954,10 @@ export type InstructoresUpdate = {
   foto_url?: string | null | null;
   bio?: string | null | null;
   tipo_contrato?: string | null | null;
+  da_clases?: boolean | null | null;
+  acceso_bloqueado?: boolean | null | null;
+  cuenta_bloqueada?: string | null | null;
+  enlace_caducado?: boolean | null | null;
 }
 
 export type IntegracionCredencialesInsert = {
@@ -6548,6 +6582,8 @@ export type SesionesInsert = {
   zoom_meeting_id?: number | null | null;
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
+  es_excepcion?: boolean | null | null;
+  fecha_original?: string | null | null;
 }
 
 export type SesionesUpdate = {
@@ -6570,6 +6606,8 @@ export type SesionesUpdate = {
   zoom_meeting_id?: number | null | null;
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
+  es_excepcion?: boolean | null | null;
+  fecha_original?: string | null | null;
 }
 
 export type SociosInsert = {
@@ -7381,7 +7419,7 @@ export type DecisionSessionsUpdate = {
 export type RecomendacionesInsert = {
   id?: string | null;
   studio_id?: string | null;
-  decision_session_id?: string | null;
+  decision_session_id?: string | null | null;
   algorithm_version?: string | null;
   especialista?: string | null;
   tipo?: string | null;
@@ -7413,7 +7451,7 @@ export type RecomendacionesInsert = {
 export type RecomendacionesUpdate = {
   id?: string | null;
   studio_id?: string | null;
-  decision_session_id?: string | null;
+  decision_session_id?: string | null | null;
   algorithm_version?: string | null;
   especialista?: string | null;
   tipo?: string | null;
@@ -8459,6 +8497,7 @@ export type PushSubscriptionInsert = {
   failure_count?: number | null;
   created_at?: string | null;
   last_used_at?: string | null | null;
+  sesion_id?: string | null | null;
 }
 
 export type PushSubscriptionUpdate = {
@@ -8472,6 +8511,7 @@ export type PushSubscriptionUpdate = {
   failure_count?: number | null;
   created_at?: string | null;
   last_used_at?: string | null | null;
+  sesion_id?: string | null | null;
 }
 
 export type NotificationTemplateInsert = {
@@ -10801,6 +10841,8 @@ export type SeriesInsert = {
   creada_en?: string | null;
   aviso_tramo?: string | null | null;
   aviso_fin?: string | null | null;
+  cada_semanas?: number | null | null;
+  semana_del_mes?: number | null | null;
 }
 
 export type SeriesUpdate = {
@@ -10812,6 +10854,8 @@ export type SeriesUpdate = {
   creada_en?: string | null;
   aviso_tramo?: string | null | null;
   aviso_fin?: string | null | null;
+  cada_semanas?: number | null | null;
+  semana_del_mes?: number | null | null;
 }
 
 export type SeriesPeriodosInsert = {
@@ -14758,6 +14802,22 @@ export type WhatsappSalidasUpdate = {
   actualizada_en?: string | null;
 }
 
+export type ActividadCuentaInsert = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  tipo?: string | null;
+  detalle?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ActividadCuentaUpdate = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  tipo?: string | null;
+  detalle?: string | null | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16435,6 +16495,11 @@ export type Database = {
         Row: RowWhatsappSalidas;
         Insert: WhatsappSalidasInsert;
         Update: WhatsappSalidasUpdate;
+      };
+      actividad_cuenta: {
+        Row: RowActividadCuenta;
+        Insert: ActividadCuentaInsert;
+        Update: ActividadCuentaUpdate;
       };
     };
   };

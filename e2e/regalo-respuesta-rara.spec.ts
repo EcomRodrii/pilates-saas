@@ -62,3 +62,15 @@ for (const [caso, falla] of [
     await expect(page.getByText(NO_CARGA)).toHaveCount(0);
   });
 }
+
+test('con la venta a medio escribir, un enlace a la propia pantalla pregunta antes de descartarla', async ({ page }) => {
+  const cuenta = await abrir(page, (r) => json(r, BUENA));
+  cuenta.arreglar();
+  await page.getByTestId('abrir-venta-mostrador').click({ timeout: 30_000 });
+  await page.locator('#rg-v-para').fill('Ana Prueba');
+
+  await page.locator('a[href="/productos"]').first().click();
+  const aviso = page.getByRole('dialog', { name: '¿Descartar los cambios?' });
+  await aviso.getByRole('button', { name: 'Seguir editando' }).click();
+  await expect(page.locator('#rg-v-para')).toHaveValue('Ana Prueba');
+});

@@ -112,7 +112,7 @@ export default function MultiCentroPage() {
         </Limite>
         <p>
           Tampoco hay traspaso de clientes entre centros ni bonos que sirvan en varias sedes: cada centro es una base
-          independiente. Y las recomendaciones del Centro de Control se calculan por sede, con los datos de esa sede — no
+          independiente. Y las recomendaciones de Rendimiento se calculan por sede, con los datos de esa sede — no
           hay un análisis de cadena que compare unos centros con otros.
         </p>
         <p>

@@ -125,7 +125,7 @@ export const CAPITULOS: CapituloGuia[] = [
       },
       {
         titulo: 'Las seis zonas del panel',
-        texto: 'Arriba del todo, tu Inicio y el Centro de Control: lo que hay que mirar hoy; y Automatizaciones, lo que trabaja solo. Operación, lo de cada día: calendario, citas, tus clientes y la mensajería. Equipo, quién da las clases y quién cubre a quien falta. Negocio, cobros, caja, membresías, informes y el cierre de año. Estudio, la configuración y tu suscripción. Y el buscador (⌘K) llega a cualquier sitio escribiendo dos palabras, también a un ajuste: escribe «IVA» y te lleva a tus datos fiscales.',
+        texto: 'Arriba del todo, tu Resumen y Rendimiento: lo que hay que mirar hoy, lo que trabaja solo y lo que te trae clientes. Operación, lo de cada día: calendario, citas, tus clientes y la mensajería. Equipo, quién da las clases y quién cubre a quien falta. Negocio, cobros, caja, membresías, informes y el cierre de año. Estudio, la configuración y tu suscripción. Y el buscador (⌘K) llega a cualquier sitio escribiendo dos palabras, también a un ajuste: escribe «IVA» y te lleva a tus datos fiscales.',
       },
       {
         titulo: 'Empieza por lo que desbloquea el resto',
@@ -725,7 +725,7 @@ export const CAPITULOS: CapituloGuia[] = [
       },
     ],
     acciones: [
-      { label: 'Activar mis automatizaciones', href: '/automatizaciones' },
+      { label: 'Activar mis automatizaciones', href: '/rendimiento?tab=autopilot' },
       { label: 'Mis correos', href: '/configuracion?tab=comunicacion&abrir=correos-automaticos' },
       { label: 'Conectar WhatsApp', href: '/configuracion?tab=conexiones#integracion-whatsapp' },
     ],
@@ -743,7 +743,7 @@ export const CAPITULOS: CapituloGuia[] = [
     minutos: 6,
     queAprendes: [
       'Qué mide cada informe',
-      'Qué es el Centro de Control y en qué se diferencia de un panel de gráficas',
+      'Qué es Rendimiento y en qué se diferencia de un panel de gráficas',
       'Cómo llevarte tus datos cuando quieras',
     ],
     porQue: 'Un estudio pequeño no se pierde por falta de datos: se pierde por no mirar los dos que importan.',
@@ -753,8 +753,8 @@ export const CAPITULOS: CapituloGuia[] = [
         texto: 'Lo cobrado en la semana, el mes, el trimestre o el año frente al mismo tramo del anterior, y por qué entró; la ocupación de cada tipo de clase; quién viene más, y quién sigue viniendo según el mes en que empezó; y el margen por clase. Ese último es el que más sorprende: enseña qué clases pagan el alquiler y cuáles no.',
       },
       {
-        titulo: 'Centro de Control',
-        texto: 'No es un tablero de gráficas: es un motor que mira tus datos dos veces al día y te dice qué merece la pena atender. Como mucho te interrumpe con una sola cosa al día, y si no hay nada que valga la pena, se calla. El silencio también es una respuesta.',
+        titulo: 'Rendimiento',
+        texto: 'No es solo un tablero de gráficas: en Oportunidades, un motor mira tus datos dos veces al día y te dice qué merece la pena atender. Como mucho te interrumpe con una sola cosa al día, y si no hay nada que valga la pena, se calla. El silencio también es una respuesta.',
       },
       {
         titulo: 'Tu equipo',
@@ -767,7 +767,7 @@ export const CAPITULOS: CapituloGuia[] = [
     ],
     acciones: [
       { label: 'Ver mis informes', href: '/informes' },
-      { label: 'Ir al Centro de Control', href: '/centro-de-control' },
+      { label: 'Ver mis oportunidades', href: '/rendimiento?tab=oportunidades' },
     ],
     pasos: [],
   },

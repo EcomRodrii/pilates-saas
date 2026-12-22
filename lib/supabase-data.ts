@@ -1127,7 +1127,8 @@ export function mapNovedadEstudio(r: RowNovedadesEstudio): NovedadEstudio {
 // solo el panel (staff) y el endpoint específico que ya filtra por reserva
 // CONFIRMADA lo seleccionan. zoom_meeting_id sí es seguro (un id sin la
 // reunión detrás no sirve de nada).
-type FilaSesionMapeable = Omit<FilaSesionPanel, 'zoom_join_url'> & { zoom_join_url?: string | null };
+// Sin `es_excepcion` ni `fecha_original`: las escribe la base y ninguna lectura las pide.
+type FilaSesionMapeable = Omit<FilaSesionPanel, 'zoom_join_url' | 'es_excepcion' | 'fecha_original'> & { zoom_join_url?: string | null };
 
 export function mapSesion(r: FilaSesionMapeable): Sesion {
   return {
@@ -1721,6 +1722,8 @@ function sesionToDb(ses: Sesion) {
     notas: ses.notas ?? null,
     precio_puntual: ses.precioPuntual ?? null,
     serie_id: ses.serieId ?? null,
+    // Solo cuando lo es: el resto de altas no dependen de la columna.
+    ...(ses.esExcepcion ? { es_excepcion: true } : {}),
   };
 }
 
@@ -3262,8 +3265,20 @@ export async function dbInsertSesion(ses: Sesion): Promise<ResultadoEscritura> {
 // solo insert, Postgres lo aplica entero o nada: si falla, no queda media serie.
 export async function dbInsertSesionesBatch(sesiones: Sesion[]): Promise<ResultadoEscritura> {
   if (sesiones.length === 0) return ESCRITURA_OK;
-  const { error } = await supabase.from('sesiones').insert(sesiones.map(sesionToDb));
+  // `defaultToNull: false`: solo algunas filas llevan `es_excepcion`; sin esto
+  // las demás viajarían como NULL y fallaría el lote entero.
+  const { error } = await supabase.from('sesiones').insert(sesiones.map(sesionToDb), { defaultToNull: false });
   return error ? falloEscritura('[dbInsertSesionesBatch]', error) : ESCRITURA_OK;
+}
+
+/**
+ * Marca una clase cuya instructora se cambió SOLA, para que `renovar_serie` no
+ * la use de plantilla (hora, sala, aforo… los marca un trigger). No bloquea lo
+ * recién guardado: si falla, la clase queda cambiada igual.
+ */
+export async function dbMarcarExcepcion(id: string): Promise<void> {
+  const { error } = await supabase.from('sesiones').update({ es_excepcion: true }).eq('id', id);
+  if (error) console.error('[dbMarcarExcepcion]', error.message);
 }
 
 // Aplica los mismos cambios a varias sesiones (editar/cancelar "esta y futuras"
@@ -5827,6 +5842,7 @@ export function mapInstructor(r: RowInstructores): Instructor {
     avatar: r.avatar ?? null,
     fotoUrl: r.foto_url ?? null,
     rol: r.rol ?? 'INSTRUCTOR',
+    daClases: r.da_clases ?? true,
     authUserId: r.auth_user_id ?? null,
     bio: r.bio ?? null,
   } as Instructor;
@@ -5884,7 +5900,7 @@ async function enTandas<T extends readonly unknown[] | []>(
 // construirSnapshot, motor de campañas). Con el cliente anónimo, la RLS
 // (current_studio_id() = null) devolvía CERO filas de socios/recibos/sesiones
 // → el snapshot llegaba vacío y todos los especialistas veían "todo en orden"
-// (bug del Centro de Control). El wrapper de servidor
+// (bug de Rendimiento). El wrapper de servidor
 // (fetchCriticalStudioDataServidor, lib/db/supabase-data-admin.ts) resuelve
 // `getSupabaseAdmin() ?? supabase` y pasa el resultado aquí; el wrapper de
 // cliente (fetchCriticalStudioData, justo debajo) pasa siempre `supabase` —

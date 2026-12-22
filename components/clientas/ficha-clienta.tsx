@@ -38,7 +38,7 @@ import { BotonCobrarConMetodo } from '@/components/cobros/dialogo-metodo-cobro';
 import { DialogoNuevoCobro } from '@/components/cobros/dialogo-nuevo-cobro';
 import { useAccionesRecibo } from '@/components/cobros/use-acciones-recibo';
 import { puedeEliminarRecibo } from '@/lib/recibos-eliminar';
-import { MENSAJE_YA_ESTABA, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
+import { MENSAJE_YA_ESTABA, motivoDeCobroRegistrado, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { BotonRectificarFactura } from '@/components/socios/boton-rectificar-factura';
 import { estadoReembolso } from '@/lib/billing/estado-reembolso';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
@@ -1479,7 +1479,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           <PorQueTeAviso
             aviso={aviso}
             atendido={avisoAtendido && ultimoContactoSuyo
-              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} El Centro de Control lo retira solo en su próxima revisión.</>
+              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
               : null}
             contexto={
               <>
@@ -1489,13 +1489,12 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
                     : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
                 {aviso.origen === 'CENTRO_DE_CONTROL' && (
-                  // Directo a SU situación, con el detalle abierto: el Centro sin más
-                  // la dejaba plegada entre todas las demás.
+                  // Directo a SU situación, no a la lista entera.
                   <Link
-                    href={aviso.recomendacionId ? `/centro-de-control?rec=${encodeURIComponent(aviso.recomendacionId)}` : '/centro-de-control?detalle=1'}
+                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
                     className="font-semibold text-foreground underline-offset-2 hover:underline"
                   >
-                    Ver en el Centro de Control
+                    Ver en Rendimiento
                   </Link>
                 )}
               </>
@@ -2218,7 +2217,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <BotonCobrarConMetodo
                           detalle={<>{pendientes.length} {pendientes.length === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(pendientes.reduce((t, r) => t + r.importe, 0))}</span></>}
                           onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
-                            (res.ok ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
+                            // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+                            (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
                           })}
                           className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition-colors"
                           style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
@@ -2306,7 +2306,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                     <BotonCobrarConMetodo
                                       detalle={<>{r.concepto} — <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
                                       onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
-                                        (res.ok ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
+                                        // La renovación completándose sola es un aviso, no un fallo: en verde.
+                                        (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
                                       })}
                                       className="text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
                                       style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}

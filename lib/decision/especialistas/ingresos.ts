@@ -7,6 +7,7 @@ import {
   type IndicesSenal, type FranjaRecurrente,
 } from '../senales.ts';
 import { precioMensualDeCuota } from '../../bono-logic.ts';
+import { formatEuroCorto } from '../../utils.ts';
 import { confianzaAbrirSesion, confianzaRecuperarPagos, confianzaCobrarPendienteManual, confianzaRevisarPrecio } from '../confianza.ts';
 
 const MS_DIA = 86400000;
@@ -79,7 +80,7 @@ function reglaI1(clave: string, franja: FranjaRecurrente, s: SnapshotEstudio, id
   });
   if (!confianza) return null;
 
-  const motivoMotor = `Llevas ${semanasConsecutivas} semanas con gente en lista de espera. Si abrimos una segunda sesión, creo que también se llenaría. Serían unos +${valor}€/mes.`;
+  const motivoMotor = `Llevas ${semanasConsecutivas} semanas con gente en lista de espera. Si abrimos una segunda sesión, creo que también se llenaría. Serían unos +${formatEuroCorto(valor)}/mes.`;
 
   return {
     especialista: 'INGRESOS',
@@ -119,17 +120,18 @@ function reglaI2(s: SnapshotEstudio, idx: IndicesSenal, now: Date): Candidata | 
   const confianza = confianzaRecuperarPagos({ tarjetaValida: true, vencidoMenos30d: true, socioActivo: true });
   if (!confianza) return null;
 
-  const motivoMotor = `Nada raro, cosas de tarjetas. Los tengo listos para reintentar — son ${total}€ que deberían estar en tu cuenta.`;
+  const n = conTarjeta.length;
+  const motivoMotor = `Nada raro, cosas de tarjetas. ${n === 1 ? 'Lo tengo listo' : 'Los tengo listos'} para reintentar — son ${formatEuroCorto(total)} que deberían estar en tu cuenta.`;
 
   return {
     especialista: 'INGRESOS',
     tipo: 'RECUPERAR_PAGOS',
     dedupeKey: `INGRESOS:RECUPERAR_PAGOS:${s.studioId}`,
-    tituloMotor: `Se quedaron ${conTarjeta.length} pagos sin completar`,
+    tituloMotor: n === 1 ? 'Se quedó 1 pago sin completar' : `Se quedaron ${n} pagos sin completar`,
     motivoMotor,
-    datosUsados: { n: conTarjeta.length, total, diasMedioVencido: redondear1(diasMedioVencido) },
+    datosUsados: { n, total, diasMedioVencido: redondear1(diasMedioVencido) },
     riesgo: 'PERDIDA',
-    impacto: { valor: total, unidad: 'EUR', formula: `${conTarjeta.length} recibos pendientes: ${total}€` },
+    impacto: { valor: total, unidad: 'EUR', formula: `${n} ${n === 1 ? 'recibo pendiente' : 'recibos pendientes'}: ${formatEuroCorto(total)}` },
     confianza,
     accion: { tipo: 'COBRAR_RECIBOS', reciboIds: conTarjeta.map(r => r.id) },
     tiempoEstimadoMin: 1,
@@ -167,18 +169,18 @@ function reglaI3(socioId: string, recibos: Recibo[], idx: IndicesSenal, now: Dat
   if (!confianza) return null;
 
   const motivoMotor = recibos.length === 1
-    ? `Tiene un recibo de ${total}€ sin pagar desde hace ${diasMaxVencido} días y no hay tarjeta para reintentarlo. Habría que reclamárselo directamente.`
-    : `Acumula ${recibos.length} recibos sin pagar (${total}€ en total) y no hay tarjeta guardada para cobrarlos solos. Toca reclamarle a mano.`;
+    ? `Tiene un recibo de ${formatEuroCorto(total)} sin pagar desde hace ${diasMaxVencido} días y no hay tarjeta para reintentarlo. Habría que reclamárselo directamente.`
+    : `Acumula ${recibos.length} recibos sin pagar (${formatEuroCorto(total)} en total) y no hay tarjeta guardada para cobrarlos solos. Toca reclamarle a mano.`;
 
   return {
     especialista: 'INGRESOS',
     tipo: 'COBRAR_PENDIENTE',
     dedupeKey: `INGRESOS:COBRAR_PENDIENTE:${socioId}`,
-    tituloMotor: `${socio.nombre} tiene ${total}€ pendientes de pago`,
+    tituloMotor: `${socio.nombre} tiene ${formatEuroCorto(total)} pendientes de pago`,
     motivoMotor,
     datosUsados: { nombre: socio.nombre, nRecibos: recibos.length, total, diasMaxVencido },
     riesgo: 'PERDIDA',
-    impacto: { valor: total, unidad: 'EUR', formula: `${recibos.length} recibo(s) sin cobro automático: ${total}€` },
+    impacto: { valor: total, unidad: 'EUR', formula: `${recibos.length} recibo(s) sin cobro automático: ${formatEuroCorto(total)}` },
     confianza,
     accion: { tipo: 'CONTACTO_MANUAL', canal: 'WHATSAPP', textoSugerido: motivoMotor },
     socioId,
@@ -236,7 +238,7 @@ function reglaI4(s: SnapshotEstudio, idx: IndicesSenal): Candidata | null {
 
   const porSesionR = redondear2(mejor.porSesion);
   const mediaR = redondear2(mediaEstudio);
-  const motivoMotor = `Tus ${mejor.holders} clientes del plan "${mejor.plan.nombre}" vienen tanto que les sale a ${porSesionR}€ la clase, cuando tu media son ${mediaR}€. No es una alarma, pero quizá ese plan esté por debajo de lo que vale — puede ser buen momento para revisarlo.`;
+  const motivoMotor = `Tus ${mejor.holders} clientes del plan "${mejor.plan.nombre}" vienen tanto que les sale a ${formatEuroCorto(porSesionR)} la clase, cuando tu media son ${formatEuroCorto(mediaR)}. No es una alarma, pero quizá ese plan esté por debajo de lo que vale — puede ser buen momento para revisarlo.`;
 
   return {
     especialista: 'INGRESOS',

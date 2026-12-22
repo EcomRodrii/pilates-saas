@@ -15,7 +15,7 @@ import { ratioContraste, hexARgb } from './wcag-contrast.ts';
 
 const raiz = join(import.meta.dirname, '..');
 const css = readFileSync(join(raiz, 'app/globals.css'), 'utf8');
-const paginaAutomatizaciones = readFileSync(join(raiz, 'app/(dashboard)/automatizaciones/page.tsx'), 'utf8');
+const paginaAutomatizaciones = readFileSync(join(raiz, 'components/automatizaciones/pantalla-automatizaciones.tsx'), 'utf8');
 const paginaDashboard = readFileSync(join(raiz, 'app/(dashboard)/dashboard/page.tsx'), 'utf8');
 const sidebar = readFileSync(join(raiz, 'components/layout/sidebar.tsx'), 'utf8');
 
@@ -132,7 +132,7 @@ test('no vuelven el magenta ni el rosa del morado anterior', () => {
   for (const hex of ['#DB2777', '#F7A6C4', '#35785A', '#0891B2']) {
     assert.ok(
       !paginaAutomatizaciones.toUpperCase().includes(hex.toUpperCase()),
-      `${hex} ha vuelto a app/(dashboard)/automatizaciones/page.tsx`,
+      `${hex} ha vuelto a components/automatizaciones/pantalla-automatizaciones.tsx`,
     );
   }
 });

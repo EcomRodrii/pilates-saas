@@ -3,7 +3,7 @@
 // (lib/inngest/decision.ts) en el mismo UPDATE que la cierra como EJECUTADA o
 // FALLIDA.
 //
-// Existe porque nadie más lo sabía. Tras «Cobrar ahora», el Centro de Control
+// Existe porque nadie más lo sabía. Tras «Cobrar ahora», Rendimiento
 // decía «Cobro en marcha: lo verás en Cobros» toda la sesión y, al recargar,
 // «Ya no está pendiente.» tanto si se había cobrado como si se había rechazado
 // la tarjeta; y en Cobros un rechazo no deja rastro (el recibo se queda como
@@ -12,7 +12,7 @@
 // tarjeta, Actividad y el director leen lo mismo: lo que hizo el ejecutor.
 //
 // Puro (sin red ni imports de servidor): lo usan el ejecutor, el director y la
-// botonera del Centro de Control, y corre con `node --test`.
+// botonera de Rendimiento, y corre con `node --test`.
 
 /** Lo que dice `cobrarReciboOffSession` de UN recibo, o por qué no se llegó a intentar. */
 export interface IntentoCobro {
@@ -73,7 +73,7 @@ export interface ResultadoEjecucion {
    */
   interrumpida?: true;
   /**
-   * El WhatsApp pudo salir y no se sabe (timeout, 5xx, caída tras enviarlo): NO se reenvió. Cuenta como mensaje para el
+   * El mensaje (WhatsApp o email) pudo salir y no se sabe (timeout, 5xx, caída tras enviarlo): NO se reenvió. Cuenta como mensaje para el
    * límite de frecuencia del piloto automático (`aprobar_recomendacion_autonoma`).
    */
   incierto?: true;
@@ -273,7 +273,7 @@ export function detalleInterrumpida(accionTipo: string, efecto?: string | null):
 
 /**
  * La línea de Actividad de una recomendación aprobada, cuando el ejecutor la
- * cierra (o cuando no ha podido). Un cobro y una ejecución interrumpida se
+ * cierra (o cuando no ha podido). Un cobro, una ejecución interrumpida y un envío incierto se
  * describen solos —`detalleCobro` dice si entró, si no y por qué, o que no se
  * sabe—, así que no llevan delante «No se pudo completar»: con un cobro sin
  * confirmar o cobrado sin registrar, eso era falso.
@@ -282,7 +282,7 @@ export function lineaActividad(p: {
   titulo: string; nombreSocia: string | null; ok: boolean; resultado: ResultadoEjecucion;
 }): string {
   const { titulo, nombreSocia, ok, resultado } = p;
-  if (resultado.cobro || resultado.interrumpida) {
+  if (resultado.cobro || resultado.interrumpida || resultado.incierto) {
     return nombreSocia ? `${nombreSocia}: ${resultado.detalle}` : `${titulo} — ${resultado.detalle}`;
   }
   if (!ok) return `No se pudo completar: ${titulo} — ${resultado.detalle}`;

@@ -47,7 +47,7 @@ import { Interruptor } from '@/components/ui/interruptor';
 import { PageHeader } from '@/components/ui/page-header';
 import { Toast, useToast } from '@/components/ui/toast';
 import { TONOS } from '@/components/dashboard/vivo';
-import { TONO_DE_SECCION, ICONO_PROPIO } from '@/components/dashboard/icono-seccion';
+import { TONO_DE_SECCION } from '@/components/dashboard/icono-seccion';
 import { DialogoOcultar } from './dialogo-ocultar';
 import { cn } from '@/lib/utils';
 
@@ -66,7 +66,7 @@ const GRUPOS: Record<string, { frase: string; Icono: ElementType; texto: string;
 };
 const GRUPO_POR_DEFECTO = GRUPOS['Operación'];
 
-/** Los grupos sin rótulo de arriba del menú (Resumen, Centro de Control…) van juntos, como en «Tus módulos». */
+/** Los grupos sin rótulo de arriba del menú (Resumen, Rendimiento…) van juntos, como en «Tus módulos». */
 function conRotulos(grupos: { label: string | null; modulos: ModuloTuTentare[] }[]) {
   const out: { label: string; modulos: ModuloTuTentare[] }[] = [];
   for (const g of grupos) {
@@ -122,7 +122,7 @@ function TarjetaModulo({ m, estado, tinte, plan, complemento, puedeCambiar, guar
 }) {
   const activo = estado !== null && estado !== 'fuera';
   const tono = TONOS[TONO_DE_SECCION[m.href] ?? 'azul'];
-  const Icono = ICONO_PROPIO[m.href] ?? m.icon;
+  const Icono = m.icon;
   const chapa = m.fijo ? 'siempre' : estado === null ? 'cargando' : activo ? 'activo' : 'oculto';
   const encendida = m.fijo || activo;
 
@@ -392,7 +392,7 @@ export function ModulosNuevo() {
       {ocultando && datos && (
         <DialogoOcultar
           nombre={ocultando.label}
-          Icono={ICONO_PROPIO[ocultando.href] ?? ocultando.icon}
+          Icono={ocultando.icon}
           color={TONOS[TONO_DE_SECCION[ocultando.href] ?? 'azul']}
           texto={alOcultar(ocultando, datos)}
           guardando={guardando === ocultando.href}

@@ -18,9 +18,9 @@ test('la banda dice que nada se guarda solo, y cita el botón que existe', () =>
   assert.match(EJEMPLOS['tipo-clase'].banda, /Nada se guarda hasta que pulses «Crear tipo de clase»/);
   assert.ok(leer('components/configuracion/panel-tipo-clase.tsx').includes("'Crear tipo de clase'"));
   assert.match(EJEMPLOS.bono.banda, /Nada se guarda hasta que pulses «Crear bono de sesiones»/);
-  // El botón del bono es `Crear ${NOMBRE_TIPO_PLAN[tipo].toLowerCase()}` (productos/page.tsx) con
+  // El botón del bono es `Crear ${NOMBRE_TIPO_PLAN[tipo].toLowerCase()}` (components/membresias/editor-tarifa.tsx) con
   // BONO: 'Bono de sesiones' (lib/planes/formulario.ts): si cambia uno, la banda mentiría.
-  assert.ok(leer('app/(dashboard)/productos/page.tsx').includes('`Crear ${NOMBRE_TIPO_PLAN[form.tipo].toLowerCase()}`'));
+  assert.ok(leer('components/membresias/editor-tarifa.tsx').includes('`Crear ${NOMBRE_TIPO_PLAN[form.tipo].toLowerCase()}`'));
   assert.ok(leer('lib/planes/formulario.ts').includes("BONO: 'Bono de sesiones'"));
 });
 

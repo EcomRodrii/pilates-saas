@@ -4,7 +4,7 @@
 // cual a la socia sería absurdo. Aquí se genera el mensaje cálido y correcto que
 // de verdad se le manda (por email al aprobar, o por WhatsApp con un clic).
 // Módulo PURO (sin red ni imports de servidor): lo usan el ejecutor (Inngest) y
-// la tarjeta del Centro de Control (navegador).
+// la tarjeta de Rendimiento (navegador).
 
 export interface MensajeSocia {
   asunto: string; // para el email
@@ -71,7 +71,7 @@ export function esDeudaPorComprobar(tipo: string, datos: Datos): boolean {
 
 /**
  * Los datos con los que redactar el mensaje que la PROPIETARIA abre a mano (el
- * WhatsApp del Centro de Control), con la deuda comprobada por el servidor al
+ * WhatsApp de Rendimiento), con la deuda comprobada por el servidor al
  * pulsar (`deudaVigente`, de GET /api/decisiones/[id]/deuda):
  * - una deuda vigente → el importe de ahora, no el de cuando se generó;
  * - ya pagada (0) o sin poder comprobarla (null/ausente) → `null`: no se le
@@ -217,10 +217,24 @@ export function mensajeParaSocia(tipo: string, datos: Datos, estudioNombre: stri
           cuerpo: `¡Hola ${nombre}! Te escribimos de ${estudio}: ${cuando}. Para que tu cuota siga sin cortes, ¿puedes actualizarla desde tu perfil, en «Pago»? Si prefieres pagar de otra forma, dínoslo y lo vemos.`,
         };
       }
-      // RIESGO_COBRO es una estimación: se queda en el Centro de Control para la
+      // RIESGO_COBRO es una estimación: se queda en Rendimiento para la
       // propietaria y no se le escribe nada a la clienta. Sin motivo reconocible,
       // tampoco: mejor no escribir que afirmar una deuda que no consta.
       return null;
+    }
+    // La invitación a una clase que va floja (Llenar clases). `clase` y `cuando`
+    // los pone el servidor al enviar, con la clase de ese momento. Sin ellos no hay
+    // mensaje: no se invita a una clase sin decir cuál. No dice cuántas plazas
+    // quedan: cuando lo lea puede ser otra cifra.
+    case 'INVITAR_A_CLASE': {
+      const clase = typeof datos.clase === 'string' ? datos.clase.trim() : '';
+      const cuando = typeof datos.cuando === 'string' ? datos.cuando.trim() : '';
+      if (!clase || !cuando) return null;
+      return {
+        comercial: true,
+        asunto: `¿Te apuntas a ${clase}, ${nombre}?`,
+        cuerpo: `¡Hola ${nombre}! Hay sitio en ${clase} el ${cuando} en ${estudio} y hemos pensado en ti. ¿Te apetece venir? Puedes reservar tu plaza online.`,
+      };
     }
     default:
       return null;

@@ -104,3 +104,14 @@ test('hechosDeFilas ignora reservas de clases que no se han podido leer', () => 
   });
   assert.deepEqual(h, []);
 });
+
+test('hechosDeFilas: «sin comprobar» (NO_ASISTIO del sistema) no es falta de la alumna; la marcada por una persona sí', () => {
+  const f = (origen: string | null) => hechosDeFilas({
+    reservas: [{ sesion_id: 's1', estado: 'NO_ASISTIO', cancelada_tardia: null, asistencia_origen: origen }],
+    sesiones: [{ id: 's1', inicio: '2026-10-05T09:00:00Z', cancelada: false }] as never,
+    sesionesConLista: new Set(['s1']), cierres: [], pausas: [],
+  });
+  assert.equal(f('SISTEMA')[0].estado, 'CONFIRMADA');
+  assert.equal(f('PERSONA')[0].estado, 'NO_ASISTIO');
+  assert.equal(f(null)[0].estado, 'NO_ASISTIO');
+});

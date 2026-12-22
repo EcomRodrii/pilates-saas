@@ -10,4 +10,6 @@
 // 1.1.0 — Retención R5 (baja sin renovar), Ingresos I3 (impago sin tarjeta,
 // gestión manual) y nuevo Especialista Agenda A1 (clase infrautilizada). Reglas
 // y especialista nuevos; no cambian PESOS, umbrales de score ni reglas previas.
-export const ALGORITHM_VERSION = '1.1.0';
+// 1.1.1 — La asistencia se fecha por el día de la CLASE, no por el de la reserva
+// (con plazas fijas, quien vino ayer salía «lleva semanas sin venir»).
+export const ALGORITHM_VERSION = '1.1.1';

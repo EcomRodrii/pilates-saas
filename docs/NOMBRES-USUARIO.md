@@ -24,7 +24,7 @@ El catálogo no se envía al navegador ni se expone en APIs de alumnas. Se compa
 
 ## Despliegue y comprobación
 
-Aplicar `20261213231414_politica_nombres_usuario.sql` antes de desplegar la aplicación. La migración no renombra cuentas. El GET ofrece lectura reducida si falta el esquema; el POST depende de la RPC nueva y devuelve 503 si falta, sin recurrir al antiguo UPDATE.
+Aplicar `20261213231414_politica_nombres_usuario.sql` antes de desplegar la aplicación. La migración no renombra cuentas: solo pasa a minúsculas los identificadores ASCII que llevaban mayúsculas (mismo identificador, la unicidad ya era `lower(nombre)`), sin gastar cambios ni marcarlos como elegidos. Los que llevan acentos se conservan con `pending_review`. El GET ofrece lectura reducida si falta el esquema; el POST depende de la RPC nueva y devuelve 503 si falta, sin recurrir al antiguo UPDATE.
 
 Pruebas: `supabase/tests/nombres-usuario.test.ts` (PostgreSQL local, incluida concurrencia y permisos), `lib/social/{nombre-usuario,endpoints}.test.ts` y `e2e/student-amigas.spec.ts`. Tipos generados con `python3 scripts/gen-db-types.py`.
 

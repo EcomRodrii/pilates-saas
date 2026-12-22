@@ -110,6 +110,8 @@ export async function equipoReclamarAction(input: { token?: string; jwt?: string
   if (errUpdate?.code === '23505') throw new ErrorAccion(OTRO_ACCESO, 409);
   // `instructores_no_reactivar_eliminada`: la persona se eliminó (art. 17).
   if (errUpdate?.message?.includes('PERSONA_ELIMINADA')) throw new ErrorAccion(MENSAJE_RECHAZO.FICHA_INACTIVA, 404);
+  // Se le quitó el acceso (check de la ficha o guardia de cuenta, migración 20261222190000).
+  if (errUpdate?.code === '23514') throw new ErrorAccion(ENLACE_NO_VALIDO, 409);
   if (errUpdate) {
     Sentry.captureException(errUpdate, { tags: { area: 'equipo', accion: 'reclamar' } });
     throw new ErrorAccion(ERROR_SISTEMA, 500);

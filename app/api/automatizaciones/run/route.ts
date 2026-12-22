@@ -5,6 +5,7 @@ import { puedeGestionarAutomatizaciones } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllStudioDataServidor, dbUpdateAutomationRuleServidor, dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
+import { exigirHistorialCompleto } from '@/lib/engines/senales-inactividad';
 import { computeAutomationCandidatos } from '@/lib/engines/automation-engine';
 import { reglasOpcionalesEncendidas } from '@/lib/engines/reglas-opcionales';
 import { procesarCandidato } from '@/lib/inngest/automatizaciones';
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
   // mirarlo AQUÍ o no lo mira nadie. Y lo que ejecuta no es poca cosa —
   // manda emails y WhatsApps REALES a las clientas en nombre del estudio.
   // Sin esto, cualquiera con sesión de staff podía dispararlo desde la consola
-  // del navegador, aunque el Centro de Control esté oculto en su menú.
+  // del navegador, aunque Rendimiento esté oculto en su menú.
   // Mismo criterio que la pantalla /automatizaciones (solo la propietaria):
   // antes era `puedeMoverDinero`, que dejaba pasar a recepción.
   if (!puedeGestionarAutomatizaciones(sesion.rol)) {
@@ -83,6 +84,7 @@ export async function POST(req: NextRequest) {
       // lib/emails/color-marca.ts).
       resolverMarcaEstudio(sesion.studioId),
     ]);
+    exigirHistorialCompleto(data.datosIncompletos);
     // ⚠️ Auditoría 2026-09-23 (AUT-9): el cron filtra los estudios suspendidos
     // con `.is('suspendido_en', null)` y el motivo está escrito allí — «un
     // estudio suspendido por impago/abuso no debe seguir recibiendo mensajes

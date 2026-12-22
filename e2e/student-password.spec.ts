@@ -18,6 +18,9 @@ async function montar(page: Page, respuesta?: { status: number; body: string }) 
     body: JSON.stringify({ socioId: 'socio-e2e-1', nombre: 'Ana Test', email: 'socia-e2e@test.com' }),
   }));
   await page.route(/js\.stripe\.com/, (r) => r.abort());
+  // La app comprueba la actual con un inicio de sesión aparte.
+  await page.route('**/auth/v1/token**', (r) => r.fulfill({ json: { access_token: 'sesion-de-comprobar', refresh_token: 'x', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: { id: 'auth-e2e', email: 'socia-e2e@test.com' } } }));
+  await page.route('**/auth/v1/logout**', (r) => r.fulfill({ status: 204 }));
   // `updateUser` de gotrue: PUT a /auth/v1/user.
   await page.route('**/auth/v1/user**', (r) => r.fulfill(
     respuesta ?? { status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'auth-e2e' }) },
@@ -79,7 +82,8 @@ test.describe('Student PWA · cambiar la contraseña', () => {
 
   test('si el servidor dice que la actual no vale, se dice EN SU CAMPO', async ({ page }) => {
     // Culpar a la nueva mandaría a cambiar el campo que está bien.
-    await montar(page, { status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Invalid current password' }) } as never);
+    await montar(page);
+    await page.route('**/auth/v1/token**', (r) => r.fulfill({ status: 400, json: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } }));
     await abrir(page);
     await page.getByLabel('Contraseña actual').fill('meLaInvento');
     await page.getByLabel('Nueva contraseña').fill('unaBuena123');

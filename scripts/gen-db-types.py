@@ -181,6 +181,9 @@ TIPOS_MANUALES = {
     # sobreviven al estudio borrado (ON DELETE SET NULL), como histórico.
     ('review_boost_feedback', 'studio_id'): 'string | null',
     ('review_boost_recompensas', 'studio_id'): 'string | null',
+    # Ídem, migr 20261222101500 (Llenar clases): una invitación la crea la
+    # propietaria, no un análisis; el CHECK solo la deja sin sesión en ese tipo.
+    ('recomendaciones', 'decision_session_id'): 'string | null',
 }
 for (tabla, col), ts in TIPOS_MANUALES.items():
     if tabla in tables and col in tables[tabla]:

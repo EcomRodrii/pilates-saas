@@ -35,7 +35,7 @@ import { HOME_SECCIONES, ordenarSeccionesHome } from '@/lib/home-sections';
 import { PageHeader } from '@/components/ui/page-header';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { BotonCobrarConMetodo } from '@/components/cobros/dialogo-metodo-cobro';
-import { MENSAJE_YA_ESTABA, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
+import { MENSAJE_YA_ESTABA, motivoDeCobroRegistrado, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { useRol, puedeVerFinanzas, puedeVer, puedeGestionarClientas, puedeMoverDinero, puedeGestionarCalendario } from '@/lib/permisos';
 import { Toast, useToast, type MostrarToast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth-context';
@@ -135,7 +135,7 @@ const actividadConfig: Record<TipoActividad, { color: string; bg: string; label:
   EQUIPO_EDITADO:     { color: 'var(--info)', bg: 'color-mix(in srgb, var(--info) 12%, var(--card))', label: 'Equipo editado' },
   EQUIPO_BAJA:        { color: 'var(--destructive)', bg: 'color-mix(in srgb, var(--destructive) 12%, var(--card))', label: 'Baja equipo' },
   AUTOMATIZACION_CAMBIO: { color: 'var(--muted-foreground)', bg: 'var(--muted)', label: 'Automatización' },
-  DECISION_GESTIONADA: { color: 'var(--brand-medio)', bg: 'var(--accent)', label: 'Centro de Control' },
+  DECISION_GESTIONADA: { color: 'var(--brand-medio)', bg: 'var(--accent)', label: 'Rendimiento' },
   SESION_REASIGNADA:  { color: 'var(--info)', bg: 'color-mix(in srgb, var(--info) 12%, var(--card))', label: 'Sustitución' },
   GESTORIA_CAMBIADA:  { color: 'var(--warning)', bg: 'color-mix(in srgb, var(--warning) 12%, var(--card))', label: 'Gestoría' },
   // Aviso y no éxito: cambiar dónde entra el dinero es algo que la dueña tiene
@@ -750,7 +750,8 @@ function Dashboard() {
               setCobrandoTodos(true);
               return cobrarTodosPendientes(undefined, metodo)
                 .then(res => {
-                  if (res.ok) showToast(textoLoteCobrado(res, res.saltados));
+                  // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+                  if (res.ok) showToast(textoLoteCobrado(res, res.saltados), res.sinRenovar ? { variant: 'error' } : undefined);
                   else showToast(res.error, { variant: 'error' });
                 })
                 .finally(() => setCobrandoTodos(false));
@@ -785,7 +786,8 @@ function Dashboard() {
                 detalle={<>{r.socio!.nombre} {r.socio!.apellidos} — <span className="font-semibold text-foreground">{r.importe} €</span></>}
                 onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
                   if (res.ok) showToast(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${r.importe} €`);
-                  else showToast(res.error, { variant: 'error' });
+                  // La renovación completándose sola es un aviso, no un fallo: en verde.
+                  else showToast(res.error, motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? undefined : { variant: 'error' });
                 })}
                 className={panelNuevo
                 ? 'zona-tactil rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted'
@@ -1036,7 +1038,7 @@ function Dashboard() {
           });
           return (
             <Link
-              href="/automatizaciones"
+              href="/rendimiento?tab=autopilot"
               className="flex items-center gap-3 rounded-xl bg-primary px-4 py-3 text-primary-foreground transition-colors hover:bg-primary/90"
             >
               {/* Tenti, no un robot: aquí Tentare ejecuta cosas por su

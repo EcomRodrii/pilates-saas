@@ -31,9 +31,7 @@ export function TarjetaBono({ bono, saldo, secundaria = false, reservadas, nombr
 }) {
   const { quedan, de } = saldo;
   const base = de ?? (bono.sesionesDelPlan && bono.sesionesDelPlan > 0 ? Math.max(bono.sesionesDelPlan, quedan) : Math.max(quedan, 1));
-  const pct = Math.max(0, Math.min(1, quedan / base));
-  const r = 46;
-  const c = 2 * Math.PI * r;
+  const pct = quedan / base;
   const pocas = quedan <= 1;
   const caduca = etiquetaCaducidad(bono, hoy);
   const precio = textoPrecioPorClase(bono);
@@ -48,15 +46,7 @@ export function TarjetaBono({ bono, saldo, secundaria = false, reservadas, nombr
       </div>
       <Link href={hrefDetalle} transitionTypes={TRANSICION_ADELANTE} className="tap row" style={{ ['--gap' as string]: '14px', color: 'inherit', textDecoration: 'none', alignItems: 'center' }}>
         <span role="img" aria-label={`Te quedan ${deQue}`} style={{ position: 'relative', width: 112, height: 112, flexShrink: 0 }}>
-          <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden data-testid="anillo-bono">
-            <circle cx="56" cy="56" r={r} fill="none" stroke="var(--muted)" strokeWidth="10" />
-            <circle
-              data-testid="anillo-progreso"
-              cx="56" cy="56" r={r} fill="none" strokeWidth="10" strokeLinecap="round"
-              style={{ stroke: pocas ? 'var(--warning)' : 'var(--accent)' }}
-              strokeDasharray={`${pct * c} ${c}`} transform="rotate(-90 56 56)"
-            />
-          </svg>
+          <AnilloBono pct={pct} color={pocas ? 'var(--warning)' : 'var(--accent)'} />
           <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <span className="t-display t-num" data-testid="bono-restantes" style={{ lineHeight: 1 }}>{quedan}</span>
             <span className="t-meta t-num" style={{ marginTop: 2 }}>{de != null ? `de ${de}` : quedan === 1 ? 'sesión' : 'sesiones'}</span>
@@ -86,5 +76,22 @@ export function TarjetaBono({ bono, saldo, secundaria = false, reservadas, nombr
         </Link>
       </div>
     </section>
+  );
+}
+
+/** El anillo de lo que queda de un bono: el mismo en «Mis membresías», «Anteriores» y el detalle. */
+export function AnilloBono({ pct, color }: { pct: number; color: string }) {
+  const r = 46;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden data-testid="anillo-bono">
+      <circle cx="56" cy="56" r={r} fill="none" stroke="var(--muted)" strokeWidth="10" />
+      <circle
+        data-testid="anillo-progreso"
+        cx="56" cy="56" r={r} fill="none" strokeWidth="10" strokeLinecap={pct > 0 ? 'round' : 'butt'}
+        style={{ stroke: color }}
+        strokeDasharray={`${Math.max(0, Math.min(1, pct)) * c} ${c}`} transform="rotate(-90 56 56)"
+      />
+    </svg>
   );
 }

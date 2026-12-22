@@ -10,7 +10,7 @@ import { puedeAbrirEnConfiguracion } from '@/lib/configuracion/destino';
 import { supabase } from '@/lib/db/supabase';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
-import { queImparten } from '@/lib/equipo';
+import { queImparten, paraAsignar } from '@/lib/equipo';
 import { useRol, puedeVer, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeCrearClasesPropias, puedeGestionarCalendario } from '@/lib/permisos';
 import { semaforo, alertaPreClase, adaptacionPreClase, resumenSaludClase, RESPUESTAS_ORDEN, RESPUESTA_META, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { authHeader } from '@/lib/api-client';
@@ -43,7 +43,9 @@ import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { marcaReserva, textoTrasQuitar } from '@/lib/plazas-fijas-cancelacion';
 import { usePlataformasActivas } from '@/components/configuracion/plataformas-externas';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
-import { FormularioNuevaClase, type InicialNuevaClase, type SesionNueva, type SlotConTipo } from '@/components/calendario/formulario-nueva-clase';
+import { type OpcionesSerie, FormularioNuevaClase, type InicialNuevaClase, type SesionNueva, type SlotConTipo } from '@/components/calendario/formulario-nueva-clase';
+import { prepararSerie } from '@/lib/series-renovacion-cliente';
+import { omitidasDeLaSerie } from '@/lib/series/preparar-serie';
 import { inputCls } from '@/components/calendario/campos-clase';
 import { salaHabitualDelTipo } from '@/lib/calendario/sala-habitual';
 import { FormularioEditarClase, plazasDeEdicionInvalidas, type DatosEdicionClase } from '@/components/calendario/formulario-editar-clase';
@@ -141,7 +143,7 @@ import { señalarClasesCreadas } from '@/components/calendario/huella-de-creacio
 import { VistaHorario } from '@/components/calendario/vista-horario';
 import { ElegirClienta } from '@/components/calendario/elegir-clienta';
 import { pedirHorario } from '@/lib/horario-fijo-cliente';
-import { textoRepeticion, type HorarioFijo, type TarjetaHorario } from '@/lib/horario-fijo';
+import { semanasEntreClases, textoRepeticion, type CadaCuanto, type HorarioFijo, type TarjetaHorario } from '@/lib/horario-fijo';
 import { nombreSerie } from '@/lib/series-renovacion';
 import { tiposParaProgramar } from '@/lib/tipos-clase/orden-y-archivo';
 
@@ -484,7 +486,7 @@ export default function Calendario() {
   // propias reglas (`ModalClasesRecurrentes`), que mandaba series con fechas que
   // chocaban y la base de datos las rechazaba enteras.
   const [varianteNueva, setVarianteNueva] = useState<'clase' | 'semanal'>('clase');
-  const [repeticionNueva, setRepeticionNueva] = useState<{ dias: number[]; hasta: string } | undefined>(undefined);
+  const [repeticionNueva, setRepeticionNueva] = useState<{ dias: number[]; hasta: string; cada?: CadaCuanto } | undefined>(undefined);
   // «Crear clase» pregunta primero cómo (una vez o cada semana): era un diálogo
   // aparte («¿Qué quieres crear?», fundador 2-oct). Desde el 20-dic-2026 es el
   // paso «Empezar» del mismo cajón, con el tipo de clase o «desde cero», como
@@ -600,10 +602,7 @@ export default function Calendario() {
 
   const instructoresActivos = useMemo(() => queImparten(instructores), [instructores]);
 
-  const instructoresForm = useMemo(() => {
-    const actual = instructores.find(i => i.id === form.instructorId);
-    return actual && !actual.activo ? [actual, ...instructoresActivos] : instructoresActivos;
-  }, [instructores, instructoresActivos, form.instructorId]);
+  const instructoresForm = useMemo(() => paraAsignar(instructores, form.instructorId), [instructores, form.instructorId]);
 
   // ── Derived data (contexto completo — formularios/conflictos) ───────────────
   const todayStr = diaEnEstudio(now);
@@ -846,7 +845,7 @@ export default function Calendario() {
   // formulario (su estado es suyo), y los cierres se piden la primera vez.
   function abrirNueva(
     inicial: InicialNuevaClase,
-    opciones: { variante?: 'clase' | 'semanal'; repeticion?: { dias: number[]; hasta: string }; elegir?: boolean } = {},
+    opciones: { variante?: 'clase' | 'semanal'; repeticion?: { dias: number[]; hasta: string; cada?: CadaCuanto }; elegir?: boolean } = {},
   ) {
     setVarianteNueva(opciones.variante ?? 'clase');
     setEmpezarEligiendo(!!opciones.elegir);
@@ -864,8 +863,15 @@ export default function Calendario() {
     const base = emptyForm();
     // Hoy en hora del ESTUDIO y con el reloj de este momento: abierta al montar
     // (`?nueva=1`), `now` todavía era la fecha fija de hidratación.
-    const fecha = prefillFecha ?? hoyEnEstudio();
-    const horaInicio = prefillHoraInicio ?? base.horaInicio;
+    let fecha = prefillFecha ?? hoyEnEstudio();
+    let horaInicio = prefillHoraInicio ?? base.horaInicio;
+    // Nadie ha elegido hora y la de fábrica ya pasó: la siguiente en punto (una
+    // clase en el pasado no se puede crear), o mañana si el día se acaba.
+    if (!prefillHoraInicio && sesionYaEmpezada(toISO(fecha, horaInicio))) {
+      const siguiente = Number(horaEstudio(new Date()).slice(0, 2)) + 1;
+      if (siguiente <= 21) horaInicio = `${String(siguiente).padStart(2, '0')}:00`;
+      else if (!prefillFecha) fecha = masDias(fecha, 1);
+    }
     // La duración del tipo, desplazada al hueco donde se hizo clic.
     const horaFin = finConDuracion(horaInicio, tiposClase.find(t => t.id === base.tipoClaseId)?.duracionMinutos || 60) ?? base.horaFin;
     const inicio = toISO(fecha, horaInicio);
@@ -972,7 +978,7 @@ export default function Calendario() {
       horaFin: horaEstudio(fin),
       aforoMaximo: origen.aforoMaximo,
       notas: '',
-    }, { variante: 'semanal', repeticion: { dias: diasSemana, hasta: fechaLocalDe(finCopia) } });
+    }, { variante: 'semanal', repeticion: { dias: diasSemana, hasta: fechaLocalDe(finCopia), cada: semanasEntreClases(futuras.map(s => s.inicio)) } });
   }
 
   // Compartido por las altas de clases (sueltas y series): invalida el
@@ -1031,10 +1037,24 @@ export default function Calendario() {
   // fechas que no chocan. Escribe primero (`addSesion`/`addSesionesSerie` solo
   // pintan lo que la base de datos aceptó) y solo entonces lo anuncia. Una serie
   // entra en UN insert: o se crean todas o ninguna, nunca media.
-  async function crearClases(nuevas: SesionNueva[], saltadas: string[]): Promise<ResultadoEscritura> {
+  async function crearClases(nuevas: SesionNueva[], saltadas: string[], serie: OpcionesSerie): Promise<ResultadoEscritura> {
     if (nuevas.length === 0) return { ok: false, error: 'No hay ninguna fecha libre que crear.' };
     const eraLaPrimera = sinNingunaClase;
-    const res = nuevas.length > 1 ? await addSesionesSerie(nuevas) : await addSesion(nuevas[0]);
+    // Una serie «sin fin» o que no es de cada semana lo es aunque hoy tenga una clase.
+    const conPatron = serie.sinFin || serie.cadaSemanas > 1 || serie.semanaDelMes != null;
+    const enSerie = nuevas.length > 1 || conPatron || (serie.repite && serie.omitidas.length > 0);
+    // La serie se registra antes que sus clases, con su patrón y lo que se salta:
+    // si no se puede, no se crea nada distinto de lo pedido.
+    const registrar = conPatron || serie.omitidas.length > 0;
+    const resSerie = enSerie ? await addSesionesSerie(nuevas, registrar ? async series => {
+      for (const { serieId, sesiones: suyas } of series) {
+        const fechas = suyas.map(s => diaEnEstudio(s.inicio));
+        const r = await prepararSerie({ ...serie, serieId, fechas, omitidas: omitidasDeLaSerie(fechas, serie.omitidas) });
+        if (!r.ok) return r;
+      }
+      return { ok: true };
+    } : undefined) : null;
+    const res = resSerie ?? await addSesion(nuevas[0]);
     if (!res.ok) return res;
 
     if (nuevas.length > 1) invalidarHorario();
@@ -1128,7 +1148,7 @@ export default function Calendario() {
       const fallos: string[] = [];
       for (const ses of mueven) {
         const anterior = nombreInstructor(ses.instructorId);
-        const guardado = await updateSesion(ses.id, { instructorId });
+        const guardado = await updateSesion(ses.id, { instructorId }, { enBloque: true });
         if (!guardado.ok) { fallos.push(guardado.error); continue; }
         hechas++;
         addActividadReciente(
@@ -1297,8 +1317,8 @@ export default function Calendario() {
   // Las clases que tocaría «Guardar esta y las siguientes»: la clase abierta y las
   // siguientes de su serie. Una sola definición para la vista previa, el recuento
   // del toast y los avisos.
-  function tramoDeLaSerie() {
-    const base = sesionesEnriquecidas.find(x => x.id === sesionId);
+  function tramoDeLaSerie(desdeId: string | null = sesionId) {
+    const base = sesionesEnriquecidas.find(x => x.id === desdeId);
     if (!base?.serieId) return [];
     return sesionesEnriquecidas.filter(s => s.serieId === base.serieId && s.inicio >= base.inicio);
   }
@@ -1314,24 +1334,26 @@ export default function Calendario() {
   // «Guardar esta y las siguientes» ya no guarda al pulsarlo: primero enseña qué va
   // a pasar (a cuántas alumnas se avisa, plazas fijas, lista de espera…) y guarda
   // al confirmar. Los datos son los mismos que ya tiene el panel en pantalla.
-  const [impactoSerie, setImpactoSerie] = useState<{ impacto: ImpactoEdicionSerie; cambios: CambioVisible[]; desdeTexto: string } | null>(null);
+  const [impactoSerie, setImpactoSerie] = useState<{ desdeId: string; impacto: ImpactoEdicionSerie; cambios: CambioVisible[]; desdeTexto: string } | null>(null);
   // Editar «esta y las siguientes» pone la hora nueva también a esta: si es la
   // de hoy y esa hora ya pasó, quedaría en el pasado con sus reservas (y el cron
   // de plantones las daría por no venidas). Las siguientes son de otras semanas.
-  function serieAlPasado(): boolean {
-    const base = sesionesEnriquecidas.find(x => x.id === sesionId);
+  function serieAlPasado(desdeId: string | null = sesionId): boolean {
+    const base = sesionesEnriquecidas.find(x => x.id === desdeId);
     if (!base || sesionYaEmpezada(base.inicio)) return false;
     return sesionYaEmpezada(toISO(diaEnEstudio(base.inicio), form.horaInicio));
   }
 
-  function pedirConfirmacionSerie() {
+  // «Toda la serie» = desde la primera que aún no ha empezado: lo ya dado es
+  // historia y no se reescribe.
+  function pedirConfirmacionSerie(desdeId: string | null = sesionId) {
     if (!sesionId || horaInvalida || horaVacia || guardandoSesion || plazasDeEdicionInvalidas(form.aforoMaximo)) return;
     const base = sesionesEnriquecidas.find(x => x.id === sesionId);
-    if (!base) return;
-    if (serieAlPasado()) { showToastError(MENSAJE_HORA_PASADA); return; }
+    if (!base || !desdeId) return;
+    if (serieAlPasado(desdeId)) { showToastError(MENSAJE_HORA_PASADA); return; }
     const edicion = edicionDelFormulario();
     const impacto = calcularImpactoEdicionSerie({
-      tramo: tramoDeLaSerie(), edicion, reservas, plazasFijas, recuperaciones,
+      tramo: tramoDeLaSerie(desdeId), edicion, reservas, plazasFijas, recuperaciones,
     });
     const cambios: CambioVisible[] = [];
     if (impacto.cambian.hora > 0) cambios.push({ etiqueta: 'Hora', desde: `${horaEstudio(new Date(base.inicio))}–${horaEstudio(new Date(base.fin))}`, a: `${form.horaInicio}–${form.horaFin}` });
@@ -1341,22 +1363,22 @@ export default function Calendario() {
     if (impacto.cambian.aforo > 0) cambios.push({ etiqueta: 'Aforo', desde: String(base.aforoMaximo), a: String(form.aforoMaximo) });
     if (impacto.cambian.notas > 0) cambios.push({ etiqueta: 'Notas', desde: '', a: form.notas ? 'se actualizan' : 'se quitan' });
     setImpactoSerie({
-      impacto, cambios,
+      desdeId, impacto, cambios,
       desdeTexto: fechaLargaEstudio(new Date(impacto.primeraISO ?? base.inicio)),
     });
   }
 
-  async function editarSerie() {
+  async function editarSerie(desdeId: string) {
     if (!sesionId || horaInvalida || horaVacia || guardandoSesion || plazasDeEdicionInvalidas(form.aforoMaximo)) return;
     // Otra vez al confirmar: entre pedir la confirmación y darle pueden pasar minutos.
-    if (serieAlPasado()) { showToastError(MENSAJE_HORA_PASADA); return; }
+    if (serieAlPasado(desdeId)) { showToastError(MENSAJE_HORA_PASADA); return; }
     setGuardandoSesion(true);
     try {
     // Se calcula ANTES de guardar: es lo que había, no lo que queda.
-    const tramo = tramoDeLaSerie();
+    const tramo = tramoDeLaSerie(desdeId);
     const n = tramo.length;
     const evaluadas = cambiosPorClase(tramo, edicionDelFormulario());
-    const guardado = await editarSerieDesde(sesionId, {
+    const guardado = await editarSerieDesde(desdeId, {
       tipoClaseId: form.tipoClaseId,
       salaId: form.salaId,
       instructorId: form.instructorId,
@@ -1429,7 +1451,8 @@ export default function Calendario() {
   // conteo, mismo componente que ya usa el resto del panel.
   const [confirmCancelar, setConfirmCancelar] = useState(false);
   const [confirmEliminar, setConfirmEliminar] = useState(false);
-  const [confirmCancelarSerie, setConfirmCancelarSerie] = useState(false);
+  // Desde qué clase se cancela la serie (la abierta, o la primera por dar).
+  const [cancelarSerieDesdeId, setCancelarSerieDesdeId] = useState<string | null>(null);
   // «Renovar serie»: se guarda la serie y su nombre al abrir, porque el panel
   // de la clase puede cerrarse (o cambiar de clase) con el diálogo abierto.
   const [renovarSerieDe, setRenovarSerieDe] = useState<{ serieId: string; nombre: string } | null>(null);
@@ -1439,12 +1462,20 @@ export default function Calendario() {
   // tramo que cancela `cancelarSerieDesde` (esta clase y las siguientes de su
   // serie, sin contar las ya canceladas). Se calcula aquí para poder decirlo
   // ANTES en la confirmación, igual que "Cancelar"/"Eliminar" de una suelta.
-  const sesionesSerieRestantes = sesionActual?.serieId
-    ? sesionesEnriquecidas.filter(s => s.serieId === sesionActual.serieId && s.inicio >= sesionActual.inicio && !s.cancelada && !sesionYaEmpezada(s.inicio))
+  const restantesDesde = (desde: string) => (sesionActual?.serieId
+    ? sesionesEnriquecidas.filter(s => s.serieId === sesionActual.serieId && s.inicio >= desde && !s.cancelada && !sesionYaEmpezada(s.inicio))
+    : []);
+  const sesionesSerieRestantes = sesionActual ? restantesDesde(sesionActual.inicio) : [];
+  const todaLaSerie = restantesDesde('').sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const primeraPorDarId = todaLaSerie[0]?.id ?? null;
+  const iniciosDeLaSerie = sesionActual?.serieId
+    ? sesionesEnriquecidas.filter(s => s.serieId === sesionActual.serieId).map(s => s.inicio)
     : [];
-  const idsSerieRestantes = new Set(sesionesSerieRestantes.map(s => s.id));
-  const apuntadasSerieRestante = reservas.filter(
-    r => idsSerieRestantes.has(r.sesionId) && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'),
+  const origenCancelacion = sesionesEnriquecidas.find(s => s.id === cancelarSerieDesdeId);
+  const aCancelarDeSerie = origenCancelacion ? restantesDesde(origenCancelacion.inicio) : [];
+  const idsACancelar = new Set(aCancelarDeSerie.map(s => s.id));
+  const apuntadasACancelar = reservas.filter(
+    r => idsACancelar.has(r.sesionId) && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'),
   ).length;
 
   async function cancelarSesion() {
@@ -1508,11 +1539,12 @@ export default function Calendario() {
   // tenía botón: editar serie sí, cancelar serie no, y la única salida era
   // cancelar clase por clase.
   async function cancelarSerie() {
-    if (!sesionId) return;
+    const desdeId = cancelarSerieDesdeId;
+    if (!desdeId) return;
     // El conteo se captura ANTES de escribir: al cerrar el panel el tramo
     // deja de calcularse y el toast se quedaría sin cifra.
-    const n = sesionesSerieRestantes.length;
-    const res = await cancelarSerieDesde(sesionId);
+    const n = aCancelarDeSerie.length;
+    const res = await cancelarSerieDesde(desdeId);
     setSesionId(null);
     if (!res.ok) { showToastError(res.error); return; }
     invalidarHorario();
@@ -1687,7 +1719,8 @@ export default function Calendario() {
     } else if ('cobroRegistrado' in res) {
       // El dinero entró; falta sellar la factura (se reintenta sola): no es
       // algo que ella tenga que arreglar, así que no va en rojo.
-      showToast(`${formatEuro(reserva.venta.importe)} cobrados ${como} · ${dondeEsta}. ${res.error}`); // toast-no-es-error: el cobro entró y la factura se reintenta sola
+      // Un plan sin entregar sí pide actuar (hoy la clase suelta no es renovación, pero no se supone).
+      (res.motivo === 'RENOVAR_A_MANO' ? showToastError : showToast)(`${formatEuro(reserva.venta.importe)} cobrados ${como} · ${dondeEsta}. ${res.error}`); // toast-no-es-error: el cobro entró; solo «renuévalo a mano» va en rojo
     } else {
       // El recibo existe, pendiente: queda en «Quién me debe». En rojo y más
       // rato: recepción puede tener ya el dinero en la mano.
@@ -3001,7 +3034,7 @@ export default function Calendario() {
     ...(sesionActual.serieId ? [
       {
         texto: 'Duplicar serie', icono: Copy, onClick: () => openDuplicarSerie(sesionActual), separar: true, dentro: true,
-        seccion: horario ? textoRepeticion(sesionActual.inicio, sesionActual.serieId, horario) : 'La serie: se repite cada semana',
+        seccion: horario ? textoRepeticion(sesionActual.inicio, sesionActual.serieId, horario, iniciosDeLaSerie) : 'La serie',
         nota: 'Lo que queda de la serie, desde su última clase',
       },
       ...(!esInstructor ? [{
@@ -3025,10 +3058,16 @@ export default function Calendario() {
       // (`sesionesSerieRestantes` va sin ellas), y el texto tiene que decirlo.
       ...(sesionesSerieRestantes.length > (sinEstaEnLaSerie ? 0 : 1) && !esInstructor ? [{
         texto: sinEstaEnLaSerie ? 'Cancelar las siguientes' : 'Cancelar esta y las siguientes', icono: Ban, dentro: true, peligro: true,
-        onClick: () => setConfirmCancelarSerie(true),
+        onClick: () => setCancelarSerieDesdeId(sesionId),
         nota: sinEstaEnLaSerie
           ? `${sesionesSerieRestantes.length === 1 ? 'La próxima' : `Las ${sesionesSerieRestantes.length} próximas`}; ${sinEstaEnLaSerie}`
           : `${sesionesSerieRestantes.length} clases; las de antes no se tocan`,
+      }] : []),
+      // Solo si por delante de esta quedan clases sin dar.
+      ...(todaLaSerie.length > sesionesSerieRestantes.length && primeraPorDarId !== sesionId && !esInstructor ? [{
+        texto: 'Cancelar toda la serie', icono: Ban, dentro: true, peligro: true,
+        onClick: () => setCancelarSerieDesdeId(primeraPorDarId),
+        nota: `${todaLaSerie.length} clases por dar; las ya dadas no se tocan`,
       }] : []),
     ] as AccionMenu[] : []),
     ...(!empezadaActual ? [
@@ -3239,8 +3278,8 @@ export default function Calendario() {
             </span>
           </p>
           {puedeVer(rolActual, '/centro-de-control') && (
-            <Link href="/centro-de-control" className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-medio hover:underline">
-              Qué hacer, en el Centro de Control<ArrowRight size={13} aria-hidden />
+            <Link href="/rendimiento?tab=oportunidades" className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-medio hover:underline">
+              Qué hacer, en Rendimiento<ArrowRight size={13} aria-hidden />
             </Link>
           )}
         </div>
@@ -3273,7 +3312,7 @@ export default function Calendario() {
         sesionVista ? (datosPorSesionId.get(sesionVista.id)?.instructor?.nombre ?? 'Sin instructor')
           : sesionActual.instructor.nombre === '?' ? 'Sin instructor' : sesionActual.instructor.nombre,
       ].filter(Boolean).join(' · ')}
-      repeticion={sesionActual.serieId ? textoRepeticion(sesionActual.inicio, sesionActual.serieId, horario) : null}
+      repeticion={sesionActual.serieId ? textoRepeticion(sesionActual.inicio, sesionActual.serieId, horario, iniciosDeLaSerie) : null}
       pastilla={estadoFicha?.pastilla ?? null}
       cifra={estadoFicha?.cifra}
       explicacion={explicacionFicha}
@@ -3730,7 +3769,7 @@ export default function Calendario() {
                 }}
               >
                 <option value="">Pasarlas a…</option>
-                {instructores.filter(i => i.activo).map(i => (
+                {instructoresActivos.map(i => (
                   <option key={i.id} value={i.id}>{i.nombre}</option>
                 ))}
               </select>
@@ -3828,7 +3867,7 @@ export default function Calendario() {
           desdeTexto={impactoSerie.desdeTexto}
           guardando={guardandoSesion}
           onClose={() => setImpactoSerie(null)}
-          onConfirm={() => { void editarSerie().finally(() => setImpactoSerie(null)); }}
+          onConfirm={() => { void editarSerie(impactoSerie.desdeId).finally(() => setImpactoSerie(null)); }}
         />
       )}
 
@@ -3845,11 +3884,11 @@ export default function Calendario() {
       />
 
       <ConfirmDialog
-        open={confirmCancelarSerie}
-        onOpenChange={setConfirmCancelarSerie}
-        titulo={`¿Cancelar ${sesionesSerieRestantes.length === 1 ? 'la próxima clase' : `${sesionesSerieRestantes.length} clases`} de esta serie?`}
-        descripcion={`${sinEstaEnLaSerie ? `Desde la próxima: ${sinEstaEnLaSerie}.` : 'Desde esta clase en adelante.'} ${apuntadasSerieRestante > 0
-          ? `${apuntadasSerieRestante} reserva${apuntadasSerieRestante !== 1 ? 's' : ''} se cancelará${apuntadasSerieRestante !== 1 ? 'n' : ''}${(studio?.cancelacionClaseDevuelveBono ?? true) ? ' — se les devuelve la sesión del bono' : ''} y los clientes recibirán un aviso. Las clases anteriores de la serie no se tocan.`
+        open={!!cancelarSerieDesdeId}
+        onOpenChange={abierto => { if (!abierto) setCancelarSerieDesdeId(null); }}
+        titulo={`¿Cancelar ${aCancelarDeSerie.length === 1 ? 'la próxima clase' : `${aCancelarDeSerie.length} clases`} de esta serie?`}
+        descripcion={`${cancelarSerieDesdeId !== sesionId ? 'Todas las que quedan por dar.' : sinEstaEnLaSerie ? `Desde la próxima: ${sinEstaEnLaSerie}.` : 'Desde esta clase en adelante.'} ${apuntadasACancelar > 0
+          ? `${apuntadasACancelar} reserva${apuntadasACancelar !== 1 ? 's' : ''} se cancelará${apuntadasACancelar !== 1 ? 'n' : ''}${(studio?.cancelacionClaseDevuelveBono ?? true) ? ' — se les devuelve la sesión del bono' : ''} y los clientes recibirán un aviso. Las clases anteriores de la serie no se tocan.`
           : 'Ninguna tiene clientes apuntados, y las clases anteriores de la serie no se tocan.'}`}
         textoConfirmar="Cancelar serie"
         destructivo
@@ -3925,7 +3964,8 @@ export default function Calendario() {
             formatHora={formatHora}
             guardando={guardandoSesion}
             onGuardar={() => void editarSesion()}
-            onGuardarSerie={pedirConfirmacionSerie}
+            onGuardarSerie={() => pedirConfirmacionSerie()}
+            onGuardarTodaLaSerie={primeraPorDarId && primeraPorDarId !== sesionId ? () => pedirConfirmacionSerie(primeraPorDarId) : undefined}
             onCerrar={() => setShowForm(null)}
           />
         )}

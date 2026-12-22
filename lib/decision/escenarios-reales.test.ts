@@ -1,4 +1,4 @@
-// Escenarios reales del Centro de Control: con un snapshot NO vacío, los
+// Escenarios reales de Rendimiento: con un snapshot NO vacío, los
 // especialistas deben detectar los problemas y NO decir "todo en orden".
 // Guarda contra la regresión de la causa raíz (snapshot vacío por RLS con el
 // cliente anónimo en servidor → todos EXCELENTE).

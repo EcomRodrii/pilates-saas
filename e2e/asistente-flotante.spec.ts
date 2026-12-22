@@ -5,15 +5,15 @@ import { HUELLA_DEL_CHAT, json, conAsistente } from './asistente-andamiaje';
 import { PLAN_INFO, planMinimoPara } from '../lib/billing/entitlements.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// El chat flotante de «Pregúntale a Tentare» y la salida del Centro de Control
+// El chat flotante de «Pregúntale a Tentare» y la salida de Rendimiento
 // sin plan (8-oct-2026).
 //
-// Los estudios decían que «no les dejaba entrar» al Centro de Control: con el
+// Los estudios decían que «no les dejaba entrar» a Rendimiento: con el
 // plan Founding Studio o la prueba vencida la pantalla decía «No hemos podido
 // cargar…» con un «Reintentar» inútil, y como la puerta principal del asistente
 // era la barra DENTRO de esa pantalla, tampoco llegaban a Tentare. Ahora el
 // asistente tiene un botón flotante en todas las pantallas del panel, y el
-// Centro de Control sin plan explica por qué y a dónde ir.
+// Rendimiento sin plan explica por qué y a dónde ir.
 //
 // Cada caso cuenta sus peticiones: un «no pasó nada» sin intento no prueba nada.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -88,22 +88,22 @@ test('sin asistente para el estudio, o sin rol, el botón de ayuda sigue pero si
   await expect(panel(page).getByRole('tab')).toHaveCount(4);
 });
 
-test('Centro de Control sin plan: explica el porqué y da salida, sin «Reintentar»', async ({ page }) => {
+test('Rendimiento sin plan: explica el porqué y da salida, sin «Reintentar»', async ({ page }) => {
   await conAsistente(page);
   let intentos = 0;
   await page.route((u) => u.pathname === '/api/decisiones', (r) => {
     intentos++;
-    return json(r, { error: 'Tu plan no incluye el Centro de Control' }, 403);
+    return json(r, { error: 'Tu plan no incluye esta parte de Rendimiento' }, 403);
   });
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   const pantalla = page.getByTestId('centro-no-incluido');
   await expect(pantalla).toBeVisible({ timeout: 30_000 });
   expect(intentos).toBeGreaterThan(0);
   // El plan que lo incluye sale del entitlement (Founding Studio desde el 15-oct-2026).
-  await expect(pantalla.getByRole('heading')).toContainText(`El Centro de Control es del plan ${PLAN_INFO[planMinimoPara('decisiones') ?? 'ESTUDIO'].nombre}`);
+  await expect(pantalla.getByRole('heading')).toContainText(`Las oportunidades y Autopilot son del plan ${PLAN_INFO[planMinimoPara('decisiones') ?? 'ESTUDIO'].nombre}`);
   await expect(pantalla.getByRole('link', { name: 'Ver planes y precios' })).toHaveAttribute('href', '/suscripcion');
   await expect(pantalla.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
-  await expect(page.getByText('No hemos podido cargar el Centro de Control')).toHaveCount(0);
+  await expect(page.getByText('No hemos podido cargar tus oportunidades')).toHaveCount(0);
   // Lo que SÍ pueden usar: el asistente, desde la propia pantalla.
   await expect(pantalla.getByRole('button', { name: 'Pregúntale a Tentare' })).toBeVisible();
 });

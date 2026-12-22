@@ -180,7 +180,10 @@ test('el mes siguiente tiene su propio cupo, y una clase cancelada o una reserva
     const c = new Ctx(studio.studioId);
     const tipo = await c.tipo(); const socio = await c.socia();
     await c.sus(socio, await c.plan({ limiteMensual: 1 }));
-    await c.reserva(await c.sesion(ENE(3), tipo, { cancelada: true }), socio, 'CONFIRMADA');
+    const claseCancelada = await c.sesion(ENE(3), tipo);
+    await c.reserva(claseCancelada, socio, 'CONFIRMADA');
+    // Se cancela DESPUÉS de reservar: una reserva activa ya no entra en una clase cancelada.
+    await admin.from('sesiones').update({ cancelada: true }).eq('id', claseCancelada);
     assert.equal((await c.evaluar(await c.sesion(ENE(10), tipo), socio)).puede, true, 'una clase cancelada no gasta el mes');
   });
 });

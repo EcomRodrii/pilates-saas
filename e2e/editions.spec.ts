@@ -97,12 +97,13 @@ test.describe('Tentare Editions — puerta de publicación', () => {
   test('el archivo en vista previa enseña la edición 2027 sin publicar y la de Invierno 26', async ({ page }) => {
     await entrarEnVistaPrevia(page);
     await page.goto('/editions');
-    // La pila de discos: la más reciente delante; tocarla la saca y otra vez le da la vuelta; «Abrir» entra.
+    // La estantería: tocar una portada la saca de la balda y otra vez le da la vuelta; «Abrir» entra.
     const escaparate = page.locator('.fe-escaparate');
     await expect(escaparate.getByText(/Vista previa · sin aprobar/)).toBeVisible();
     await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/editions/2027');
     await escaparate.getByRole('button', { name: 'Detalles' }).click();
-    const disco = page.getByRole('button', { name: /Tentare Editions 2027/ });
+    const balda = page.locator('.fe-balda');
+    const disco = balda.getByRole('button', { name: /Tentare Editions 2027/ });
     await expect(disco).toHaveAttribute('aria-pressed', 'true');
     // El reverso: lo que trae, por nombre de producto, y el QR a la edición.
     await expect(disco.getByText('Buscador de estudios')).toBeVisible();
@@ -111,10 +112,35 @@ test.describe('Tentare Editions — puerta de publicación', () => {
     await expect(disco).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Escape');
     await expect(escaparate.getByRole('button', { name: 'Detalles' })).toBeVisible();
-    // La de detrás se trae delante (con el teclado: asoma por arriba y el clic depende de la geometría).
-    await page.getByRole('button', { name: /Invierno 26/ }).focus();
+    // La otra se saca de la balda con el teclado.
+    await balda.getByRole('button', { name: /Invierno 26/ }).focus();
     await page.keyboard.press('Enter');
     await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/edicion/invierno-26');
+  });
+
+  test('cada página de Editions lleva su propio icono de pestaña', async ({ page, request }) => {
+    // El icono de una edición sin publicar tampoco existe para nadie: la delataría.
+    expect((await request.get('/editions/2027/icon1.png', { maxRedirects: 0 })).status()).toBe(404);
+
+    await entrarEnVistaPrevia(page);
+    const iconos = async (ruta: string) => {
+      await page.goto(ruta);
+      const enlaces = page.locator('link[rel="icon"], link[rel="apple-touch-icon"]');
+      await expect(enlaces.first()).toBeAttached();
+      return enlaces.evaluateAll((ls) => ls.map((l) => new URL((l as HTMLLinkElement).href).pathname).sort());
+    };
+    const suyos = (carpeta: string) => ['apple-icon', 'icon1', 'icon2', 'icon3', 'icon4'].map((n) => `${carpeta}/${n}.png`);
+    for (const ruta of ['/editions/2027', '/editions', '/edicion/invierno-26']) {
+      expect(await iconos(ruta), ruta).toEqual(suyos(ruta));
+      const r = await page.request.get(`${ruta}/icon3.png`);
+      expect(r.headers()['content-type'], ruta).toContain('image/png');
+    }
+  });
+
+  test('el resto de la web conserva el icono de Tentare', async ({ request }) => {
+    const html = await (await request.get('/ayuda/novedades')).text();
+    const iconos = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"?]+)/g)].map((m) => m[1]).sort();
+    expect(iconos).toEqual(['/apple-icon.png', '/icon.svg', '/icon1.png', '/icon2.png', '/icon3.png', '/icon4.png']);
   });
 
   test('salir de la vista previa la vuelve a cerrar', async ({ page }) => {

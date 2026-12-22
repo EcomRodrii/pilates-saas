@@ -102,6 +102,7 @@ import { calcularMetrica } from '@/lib/engines/achievement-engine';
 import { calcularProgresoReto, retoVigente } from '@/lib/engines/challenge-engine';
 import { leCuentaElReto, puedeApuntarse } from '@/lib/engines/alcance-reto';
 import { cargarRachaUnica } from '@/lib/gamificacion/racha-unica-servidor';
+import { estadoParaLaAlumna } from '@/lib/asistencia/sin-comprobar';
 import { esDiaDeBarridoMensual, evaluarMesCompleto, MIN_CLASES_LOGRO_MENSUAL, ultimoMesCerrado, type HechoClaseMes } from '@/lib/gamificacion/asistencia-del-mes';
 import { calcularRacha, claveMesActual, objetivoMensualAlcanzado } from '@/lib/engines/streak-engine';
 import { decidirPremioReferido, type AforoApartado } from '@/lib/booking-logic';
@@ -370,6 +371,7 @@ function mapInstructorPublico(r: RowInstructores): Instructor {
     color: i.color,
     activo: i.activo,
     rol: i.rol,
+    daClases: i.daClases,
     avatar: i.avatar,
     fotoUrl: i.fotoUrl,
     bio: i.bio,
@@ -2603,7 +2605,8 @@ export async function barrerEsperasDeClasesPasadas(nowISO: string) {
 // Lee la política de reservas/cancelaciones del estudio (con defaults sensatos
 // si las columnas aún no existen o vienen nulas).
 
-async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string) {
+/** `estricto`: lanza si no se puede leer, en vez de seguir con los valores de serie. */
+async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string, estricto = false) {
   const { data, error } = await admin
     .from('studios')
     .select('cancelacion_ventana_horas, cancelacion_devolver_bono_tardia, reserva_exigir_plan, reserva_max_simultaneas, reserva_max_por_dia, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, reserva_antelacion_hora, permite_lista_espera, requiere_aprobacion, reserva_pendiente_cuenta_para_tope')
@@ -2612,6 +2615,7 @@ async function cargarPoliticaEstudio(admin: SupabaseClient, studioId: string) {
   // desplegado antes que su migración), `data` llega `null` y TODAS las reglas de
   // abajo caen a sus valores por defecto sin decir nada. No cambia el
   // comportamiento, pero que se vea.
+  if (estricto && (error || !data)) throw new Error(`cargarPoliticaEstudio: ${error?.message ?? 'sin estudio'}`);
   if (error) capturarExcepcion(new Error(`cargarPoliticaEstudio: ${error.message}`), { tags: { area: 'reservas' } });
   return {
     ventanaHoras: (data?.cancelacion_ventana_horas ?? 12) as number,
@@ -2660,6 +2664,41 @@ export async function cierreDeReserva(
   return new Date(new Date(params.inicioISO).getTime() - Math.max(0, minimos) * 60_000);
 }
 
+export interface ReglasParaInvitar {
+  /** ¿Se puede reservar AHORA por antelación (ni demasiado pronto ni demasiado tarde)? */
+  ventanaAbierta: boolean;
+  /** Lo que la reserva de la alumna le pide a la RPC (`exigePlanAlReservar`). */
+  exigirPlan: boolean;
+  maxSimultaneas: number | null;
+  pendientesCuentan: boolean;
+}
+
+/**
+ * Las reglas del estudio que la reserva de la alumna aplica FUERA de `evaluar_reserva`,
+ * para no invitar a nadie a una clase que luego no podría reservar (Llenar clases).
+ * Las mismas que `crearReservaPublica`, pero LANZA si alguna no se puede leer: aquí
+ * seguir con los valores de serie acabaría en un correo que no debía salir.
+ */
+export async function reglasParaInvitar(
+  admin: SupabaseClient,
+  p: { studioId: string; tipoClaseId: string | null | undefined; inicioISO: string },
+): Promise<ReglasParaInvitar> {
+  const pol = await cargarPoliticaEstudio(admin, p.studioId, true);
+  const reglasTipo = await cargarReglasReservaTipoClase(admin, p.studioId, p.tipoClaseId, true);
+  let exigirPlan = heredaOverride(reglasTipo.exigirPlan, pol.exigirPlan) ?? true;
+  if (exigirPlan) {
+    const { data, error } = await admin.from('planes_tarifa').select('*').eq('studio_id', p.studioId);
+    if (error) throw new Error(`reglasParaInvitar: ${error.message}`);
+    exigirPlan = exigePlanAlReservar(exigirPlan, (data ?? []).map(mapPlanTarifa));
+  }
+  return {
+    ventanaAbierta: ventanaCerrada(p.inicioISO, pol, reglasTipo) === null,
+    exigirPlan,
+    maxSimultaneas: pol.maxSimultaneas,
+    pendientesCuentan: pol.pendientesCuentanParaTope,
+  };
+}
+
 function ventanaCerrada(
   inicioISO: string,
   pol: Awaited<ReturnType<typeof cargarPoliticaEstudio>>,
@@ -2684,7 +2723,7 @@ function ventanaCerrada(
 // resolverVentanaCancelacion — NULL en tipos_clase = hereda el default del
 // estudio. Una sola query trae las 4 columnas de override a la vez.
 async function cargarReglasReservaTipoClase(
-  admin: SupabaseClient, studioId: string, tipoClaseId: string | null | undefined,
+  admin: SupabaseClient, studioId: string, tipoClaseId: string | null | undefined, estricto = false,
 ) {
   const vacio = {
     exigirPlan: null as boolean | null,
@@ -2694,10 +2733,11 @@ async function cargarReglasReservaTipoClase(
     requiereAprobacion: null as boolean | null,
   };
   if (!tipoClaseId) return vacio;
-  const { data } = await admin
+  const { data, error } = await admin
     .from('tipos_clase')
     .select('reserva_exigir_plan, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, permite_lista_espera, requiere_aprobacion')
     .eq('id', tipoClaseId).eq('studio_id', studioId).maybeSingle();
+  if (estricto && error) throw new Error(`cargarReglasReservaTipoClase: ${error.message}`);
   if (!data) return vacio;
   return {
     exigirPlan: data.reserva_exigir_plan as boolean | null,
@@ -2857,9 +2897,11 @@ export async function topesDeReservaTS(admin: SupabaseClient, p: {
   maxSimultaneas: number | null; maxPorDia: number | null;
   /** Ver `contarReservasActivasFuturas`: elección del estudio, de serie no. */
   pendientesCuentan?: boolean;
+  /** Lanza si no se pueden contar las reservas a la vez, en vez de dar cero. */
+  estricto?: boolean;
 }): Promise<{ excede: 'max-simultaneas'; activas: number; tope: number } | { excede: 'max-por-dia'; tiene: number; tope: number } | null> {
   if (p.maxSimultaneas != null) {
-    const [{ data: resRows }, { data: sesRows }] = await Promise.all([
+    const [{ data: resRows, error: errRes }, { data: sesRows, error: errSes }] = await Promise.all([
       admin.from('reservas').select('*').eq('studio_id', p.studioId).eq('socio_id', p.socioId),
       // Solo futuras: contarReservasActivasFuturas() solo mira sesiones por venir. Sin
       // este filtro, select('*') sin paginar traía TODO el histórico del estudio y
@@ -2867,6 +2909,7 @@ export async function topesDeReservaTS(admin: SupabaseClient, p: {
       // clases canceladas, y sin la columna no podría distinguirlas.
       admin.from('sesiones').select('id, inicio, cancelada').eq('studio_id', p.studioId).gte('inicio', new Date().toISOString()),
     ]);
+    if (p.estricto && (errRes || errSes)) throw new Error(`maxSimultaneas: ${(errRes ?? errSes)?.message}`);
     const activas = contarReservasActivasFuturas(
       p.socioId,
       (resRows ?? []).map(mapReserva),
@@ -4611,33 +4654,44 @@ export async function expirarOfertaListaEspera(params: {
 // mantiene el default para no tocar al caller original (el cron de mínimo de
 // asistentes) y, sobre todo, para no duplicar el invariante de más abajo: el
 // aviso va ANTES del UPDATE o se manda a nadie.
+//
+// `estudio_cancela` (Tentare Manager, F3a-2): cancelación MANUAL de una clase desde el móvil. Hace lo mismo que las otras
+// dos, pero la clase queda con `cancelada_motivo` NULL (= cancelada a mano, como desde el panel) y el resultado cuenta lo
+// que de verdad salió (correos, bonos) para que la pantalla no prometa más de lo hecho. Quien llama ya ha comprobado el rol
+// y que la clase no ha empezado.
 export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   studioId: string; sesionId: string;
-  motivo?: 'minimo_no_alcanzado' | 'cierre_centro';
-}): Promise<{ ok: true } | { error: string }> {
+  motivo?: 'minimo_no_alcanzado' | 'cierre_centro' | 'estudio_cancela';
+}): Promise<
+  | { ok: true; canceladas?: number; correosEnviados?: number; sinCorreo?: number; correosFallidos?: number; bonosSinDevolver?: number }
+  | { error: string; claseCancelada?: boolean }
+> {
   const motivo = params.motivo ?? 'minimo_no_alcanzado';
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
-  const { data: ses } = await admin
+  const { data: ses, error: eSes } = await admin
     .from('sesiones').select('tipo_clase_id, cancelada')
     .eq('id', params.sesionId).eq('studio_id', params.studioId).maybeSingle();
+  if (eSes) return { error: 'No se ha podido leer la clase.' };
   if (!ses) return { error: 'Sesión no encontrada' };
   const tipoClaseId = ses.tipo_clase_id as string | null;
 
   if (!ses.cancelada) {
     await admin.from('sesiones')
-      .update({ cancelada: true, cancelada_motivo: motivo })
+      .update({ cancelada: true, cancelada_motivo: motivo === 'estudio_cancela' ? null : motivo })
       .eq('id', params.sesionId).eq('cancelada', false);
   }
 
   // Incluye PENDIENTE_APROBACION (Fase 2a) — cierra un gap que ya existía en
   // dbCancelarReservasPorSesiones (solo CONFIRMADA/LISTA_ESPERA): sin esto,
   // una reserva pendiente de aprobar quedaría huérfana en una sesión cancelada.
-  const { data: afectadas } = await admin
+  const { data: afectadas, error: eAfectadas } = await admin
     .from('reservas').select('id, socio_id, estado')
     .eq('sesion_id', params.sesionId)
     .in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+  // Un fallo de lectura NO es «nadie tenía reserva»: la clase ya está cancelada y sus reservas siguen vivas.
+  if (eAfectadas) return { error: 'La clase se ha cancelado pero no se han podido leer sus reservas.', claseCancelada: true };
   // ORDEN CRÍTICO: el aviso va ANTES del UPDATE, nunca después.
   // `clase.cancelada` resuelve destinatarias en servidor filtrando
   // estado IN ('CONFIRMADA','LISTA_ESPERA','PENDIENTE_APROBACION')
@@ -4669,9 +4723,12 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
       tags: { area: 'reservas', op: 'cancelar-por-minimo' },
       extra: { sesionId: params.sesionId, studioId: params.studioId, motivo },
     });
-    return { error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas.' };
+    return { error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas.', claseCancelada: true };
   }
   const { confirmadas, devueltoPorSocia } = cancelacion;
+  let correosEnviados = 0;
+  let sinCorreo = 0;
+  let correosFallidos = 0;
 
   // CLASE_CANCELADA no manda email a propósito (catalog.ts) — aquí SÍ hay
   // dinero de por medio, así que se manda explícito. CancelacionClaseEmail ya
@@ -4683,8 +4740,8 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
       .from('socios').select('id, nombre, email')
       .in('id', confirmadas.map(r => r.socioId));
     for (const s of socias ?? []) {
-      if (!s.email) continue;
-      await enviarEmailTransaccional({
+      if (!s.email) { sinCorreo++; continue; }
+      const envio = await enviarEmailTransaccional({
         tipo: 'cancelacion', to: s.email as string, toName: (s.nombre as string) ?? 'Cliente',
         data: { ...datos, bonoDevuelto: devueltoPorSocia.get(s.id as string) === true },
         studioId: params.studioId,
@@ -4692,11 +4749,12 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
         // (`minimo-no-alcanzado`, con guiones, no el valor de columna con guion
         // bajo). Cambiarlo haría que una sesión ya cancelada antes de este
         // despliegue no reconociera su clave anterior y reenviara el correo.
-        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : 'cierre-centro'}-${params.sesionId}-${s.id}`
+        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : motivo === 'estudio_cancela' ? 'estudio-cancela' : 'cierre-centro'}-${params.sesionId}-${s.id}`
       });
+      if (envio.ok) correosEnviados++; else correosFallidos++;
     }
   }
-  return { ok: true };
+  return { ok: true, canceladas: cancelacion.canceladas, correosEnviados, sinCorreo, correosFallidos, bonosSinDevolver: cancelacion.fallos };
 }
 
 // `asignarSpotReserva` vivía aquí y se ha borrado: era el read-then-update que
@@ -7971,6 +8029,7 @@ interface FilaClaseMes {
   sesion_id: string;
   estado: string;
   cancelada_tardia: boolean | null;
+  asistencia_origen?: string | null;
   sesiones: { inicio: string; cancelada: boolean } | { inicio: string; cancelada: boolean }[] | null;
 }
 
@@ -7978,11 +8037,13 @@ async function hechosDelMes(
   admin: SupabaseClient, studioId: string, socioId: string, mes: { desde: string; hasta: string },
 ): Promise<HechoClaseMes[]> {
   const { data, error } = await admin.from('reservas')
-    .select('sesion_id, estado, cancelada_tardia, sesiones!inner(inicio, cancelada)')
+    .select('sesion_id, estado, cancelada_tardia, asistencia_origen, sesiones!inner(inicio, cancelada)')
     .eq('studio_id', studioId).eq('socio_id', socioId)
     .gte('sesiones.inicio', mes.desde).lt('sesiones.inicio', mes.hasta);
   if (error) throw new Error(error.message);
-  const filas = (data ?? []) as unknown as FilaClaseMes[];
+  // «Sin comprobar» (NO_ASISTIO que cerró el sistema) no es falta de la alumna: cuenta como una clase sin marcar.
+  const filas = ((data ?? []) as unknown as FilaClaseMes[])
+    .map(f => ({ ...f, estado: estadoParaLaAlumna(f.estado, f.asistencia_origen) as string }));
   const sesionDe = (f: FilaClaseMes) => (Array.isArray(f.sesiones) ? f.sesiones[0] : f.sesiones);
   // «Se pasó lista» = en esa clase alguien figura ASISTIDA. Solo hace falta
   // preguntarlo por las clases donde ella figura NO_ASISTIO.

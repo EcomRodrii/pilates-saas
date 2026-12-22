@@ -1,6 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { sqlLocal } from '../../lib/db/rls-test-helpers.ts';
 
 const sql = sqlLocal();
@@ -201,4 +202,32 @@ test('admin.full conserva el permiso de moderación del backoffice', async () =>
     await sql`update public.plataforma_permiso set permiso='admin.full' where auth_user_id=${actor}`;
     await conCuenta(async id => { await moderar(actor,'revisar',id); });
   });
+});
+
+test('la migración unifica a minúsculas los ASCII antiguos sin gastar cambios y deja los Unicode en revisión', async () => {
+  // La sentencia REAL de la migración, no una copia: si alguien la cambia, este test la ejercita igual.
+  const migracion = readFileSync(new URL('../migrations/20261213231414_politica_nombres_usuario.sql', import.meta.url), 'utf8');
+  const minusculas = migracion.match(/update public\.nombres_usuario set nombre = lower\(nombre\)[^;]*;/)?.[0];
+  assert.ok(minusculas, 'la migración pasa a minúsculas');
+  const DESHACER = new Error('deshacer');
+  await assert.rejects(sql.begin(async t => {
+    const [ascii, elegida, unicode] = [randomUUID(), randomUUID(), randomUUID()];
+    const n = ascii.replaceAll('-', '').slice(0, 10);
+    // Como en la migración: sin trigger. Todo se deshace al final.
+    await t`alter table public.nombres_usuario disable trigger nombres_usuario_limitar_cambios`;
+    for (const [id, nombre, elegido, cambios] of [
+      [ascii, `LunaV${n}`, false, 0], [elegida, `SolA${n}`, true, 1], [unicode, `FénixV${n}`, false, 0],
+    ] as const) {
+      await t`insert into auth.users(id,email) values(${id},${`${id}@example.test`})`;
+      await t`insert into public.nombres_usuario(auth_user_id,nombre,elegido,cambios) values(${id},${nombre},${elegido},${cambios})`;
+    }
+    await t.unsafe(minusculas);
+    await t`alter table public.nombres_usuario enable trigger nombres_usuario_limitar_cambios`;
+    await t`update public.nombres_usuario set nombre=nombre where auth_user_id in ${t([ascii, elegida, unicode])}`;
+    const fila = async (id: string) => (await t`select nombre,elegido,cambios,estado from public.nombres_usuario where auth_user_id=${id}`)[0];
+    assert.deepEqual(await fila(ascii), { nombre: `lunav${n}`, elegido: false, cambios: 0, estado: 'active' });
+    assert.deepEqual(await fila(elegida), { nombre: `sola${n}`, elegido: true, cambios: 1, estado: 'active' });
+    assert.deepEqual(await fila(unicode), { nombre: `FénixV${n}`, elegido: false, cambios: 0, estado: 'pending_review' });
+    throw DESHACER;
+  }), DESHACER);
 });

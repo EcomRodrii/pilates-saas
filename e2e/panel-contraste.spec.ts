@@ -30,8 +30,8 @@ test.describe.configure({ timeout: 60_000 });
 
 const RUTAS = [
   'dashboard', 'cobros', 'productos', 'clientas', 'informes', 'equipo',
-  'centro-de-control', 'calendario', 'citas', 'configuracion',
-  'automatizaciones', 'cierre', 'comunidad', 'explorar-funciones',
+  'rendimiento', 'rendimiento?tab=oportunidades', 'rendimiento?tab=autopilot', 'rendimiento?tab=campanas', 'calendario', 'citas', 'configuracion',
+  'cierre', 'comunidad', 'explorar-funciones',
   'libreta', 'mensajeria', 'mi-perfil', 'migracion',
   'notificaciones', 'primeros-pasos', 'primeros-pasos/tu-horario', 'sustituciones', 'network/buscar',
 ].filter((ruta) => !esRutaCongelada(`/${ruta}`));

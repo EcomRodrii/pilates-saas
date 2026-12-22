@@ -11,6 +11,7 @@ import {
 } from '@/lib/configuracion/mi-app-pasos';
 import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/marco-iphone';
 import { useStudio } from '@/lib/studio-context';
+import { queImparten } from '@/lib/equipo';
 
 // «Mi app» guiada (maqueta aprobada por el fundador el 21-oct-2026, «Mi app — maqueta guiada»).
 // Responde, antes de abrir nada, lo que la propietaria se pregunta: qué va primero, qué es
@@ -221,7 +222,7 @@ export function useDatosMiApp(extra: Pick<DatosMiApp, 'favicon' | 'apariencia' |
   const { studio, dataLoaded, tiposClase, instructores, bannersPortal, contenidoPortal } = useStudio();
   return useMemo(() => {
     if (!dataLoaded || !studio) return null;
-    const equipo = instructores.filter(i => i.activo && i.rol === 'INSTRUCTOR');
+    const equipo = queImparten(instructores).filter(i => i.rol === 'INSTRUCTOR');
     return {
       ...extra,
       logo: !!studio.logoUrl,
