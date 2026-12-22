@@ -16,7 +16,7 @@ La CI levanta un Postgres limpio, aplica todas las migraciones y ejecuta `supaba
 
 | Garantía | Prueba |
 |---|---|
-| Con equipo ya dado de alta, nadie gana ni pierde acceso | «ensayo de la migración» (ejecuta el fichero sobre fichas existentes y deshace) |
+| Aplicar no cambia el acceso de nadie; la marcha atrás no devuelve acceso a nadie y deja las funciones como estaban; se puede volver a aplicar | «ensayo de la migración y de su marcha atrás»: dos estudios, todos los roles, una baja, una ficha sin cuenta, la titular y una cuenta en dos sedes, con las funciones sin comentarios como en producción |
 | Quitar deja la cuenta fuera, también por otra ficha | «quitar el acceso» |
 | Devolver enlaza la misma cuenta con el mismo rol | «quitar el acceso», «gerencia quita y devuelve» |
 | Gerencia no toca a gerencia, ni levanta un bloqueo de la propietaria, ni devuelve con otro rol | «quitar el acceso», «gerencia no quita a gerencia» |
@@ -44,17 +44,32 @@ select (length(d) - length(replace(d, a, ''))) / length(a) as veces, a
        unnest(array['i.activo, i.auth_user_id','v_uid := coalesce(v_ficha.auth_user_id,','telefono = null, auth_user_id = null,']) a;
 ```
 
-En marcha atrás, además, se deshacen esas tres sustituciones antes de quitar las columnas.
-
 Después de aplicar, la primera consulta debe dar lo mismo y además:
 
 ```sql
 select count(*) from public.instructores where not da_clases or acceso_bloqueado;  -- 0
 ```
 
+## Aplicación (cada paso, solo con autorización)
+
+1. Ejecutar las comprobaciones de arriba y guardar el resultado.
+2. Aplicar el fichero de la migración en una sola transacción. Si falla una ancla, no queda nada aplicado.
+3. Repetir la primera consulta y la de columnas. Si no cuadra, marcha atrás antes de desplegar.
+4. Renombrar el fichero a la versión que haya quedado registrada, fusionar el PR y esperar el despliegue.
+5. Comprobar con una cuenta de prueba: entrar, abrir Configuración → Usuarios y permisos, quitar y devolver un acceso.
+
 ## Marcha atrás
 
-Primero se revierte el despliegue. Después, antes de quitar columnas, se devuelve el acceso a las fichas bloqueadas (`auth_user_id = cuenta_bloqueada`), se borran el trigger y las dos funciones y se quita la línea `AND i.da_clases` de `rankear_candidatas`.
+1. Revertir el despliegue (el código nuevo necesita las columnas).
+2. Ejecutar `docs/usuarios-permisos-marcha-atras.sql` en una sola transacción:
+
+```bash
+psql "$URL" --single-transaction -v ON_ERROR_STOP=1 -f docs/usuarios-permisos-marcha-atras.sql
+```
+
+No devuelve el acceso a nadie: a quien se le había quitado se le **da de baja**, porque el código anterior le dejaría volver a unirse con su correo. La cuenta apartada y quién no daba clases quedan en `usuarios_permisos_marcha_atras` (solo servidor). La propietaria decide después caso por caso.
+
+No se deshacen solas: una transferencia de propiedad ya hecha, las claves y accesos OAuth revocados ni las anotaciones de actividad. Quien no daba clases vuelve a aparecer como instructora.
 
 ## Impacto de transferir la propiedad
 

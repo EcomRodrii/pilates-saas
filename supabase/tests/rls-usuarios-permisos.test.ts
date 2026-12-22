@@ -43,30 +43,77 @@ const acceso = (studioId: string, instructorId: string, actorUid: string, actorR
 const transferir = (studioId: string, instructorId: string, actorUid: string) =>
   admin.rpc('usuarios_transferir_propiedad', { p_studio_id: studioId, p_instructor_id: instructorId, p_actor_uid: actorUid });
 
-// Ensayo sobre datos existentes: se devuelve `instructores` a su forma anterior, se ejecuta el
-// fichero de la migración con fichas dentro y se compara. Todo en una transacción que se deshace.
-test('ensayo de la migración: con equipo ya dado de alta, nadie gana ni pierde acceso', () => conDosEstudios(async (a, b, equipo) => {
-  for (const rol of ['MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const) await alta(equipo, a.studioId, rol);
+// Ensayo sobre datos existentes, en una transacción que se deshace. La base de partida se obtiene con la
+// propia marcha atrás y sin líneas de comentario en las funciones parcheadas, como están en producción.
+test('ensayo de la migración y de su marcha atrás con un equipo representativo', () => conDosEstudios(async (a, b, equipo) => {
+  const gerencia = await alta(equipo, a.studioId, 'MANAGER');
+  const recepcion = await alta(equipo, a.studioId, 'RECEPCION');
+  await alta(equipo, a.studioId, 'INSTRUCTOR');
+  const baja = await alta(equipo, a.studioId, 'INSTRUCTOR');
   await alta(equipo, b.studioId, 'MANAGER');
-  const migracion = readFileSync(new URL('../migrations/20261222160000_usuarios_y_permisos.sql', import.meta.url), 'utf8');
+  await admin.from('instructores').update({ activo: false }).eq('id', baja.instructorId);
+  const extras = await admin.from('instructores').insert([
+    { id: `${a.studioId}-sincuenta`, studio_id: a.studioId, nombre: 'Sin cuenta', email: 'sin-cuenta@ensayo.test', rol: 'INSTRUCTOR' },
+    { id: `${a.studioId}-duena`, studio_id: a.studioId, nombre: 'Titular', rol: 'PROPIETARIO', auth_user_id: a.authUserId },
+    // La misma cuenta trabaja en las dos sedes.
+    { id: `${b.studioId}-doble`, studio_id: b.studioId, nombre: 'En dos sedes', rol: 'INSTRUCTOR', auth_user_id: recepcion.authUserId },
+  ]);
+  assert.ok(!extras.error, extras.error?.message);
+
+  const leer = (ruta: string) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
+  const migracion = leer('../migrations/20261222160000_usuarios_y_permisos.sql');
+  const marchaAtras = leer('../../docs/usuarios-permisos-marcha-atras.sql');
   const sql = sqlLocal();
   const DESHACER = new Error('deshacer el ensayo');
   try {
     await assert.rejects(sql.begin(async tx => {
-      const acceso = () => tx`
-        select i.id, i.studio_id, i.rol, i.activo, i.auth_user_id, s.owner_auth_user_id
+      const accesos = async () => [...await tx`
+        select i.id, i.studio_id, i.rol::text as rol, i.activo, i.auth_user_id, s.owner_auth_user_id
           from public.instructores i join public.studios s on s.id = i.studio_id
-         where i.studio_id in (${a.studioId}, ${b.studioId}) order by i.id`;
-      await tx`drop trigger trg_instructores_guardia_acceso on public.instructores`;
-      await tx`alter table public.instructores drop column da_clases, drop column acceso_bloqueado, drop column cuenta_bloqueada`;
-      const antes = await acceso();
-      assert.ok(antes.length >= 4);
+         where i.studio_id in (${a.studioId}, ${b.studioId}) order by i.id`].map(f => ({ ...f }));
+      const funciones = async () => [...await tx`
+        select proname, md5(prosrc) as huella from pg_proc
+         where oid in ('public.rankear_candidatas(text, text)'::regprocedure,
+                       'public.anonimizar_instructor(text, text, uuid)'::regprocedure)
+         order by proname`].map(f => ({ ...f }));
+      const columnas = async () => (await tx`
+        select 1 from information_schema.columns where table_schema = 'public' and table_name = 'instructores'
+           and column_name in ('da_clases', 'acceso_bloqueado', 'cuenta_bloqueada')`).length;
+
+      await tx.unsafe(marchaAtras);
+      for (const f of ['public.rankear_candidatas(text, text)', 'public.anonimizar_instructor(text, text, uuid)']) {
+        const [{ def }] = await tx`select pg_get_functiondef(${f}::regprocedure) as def`;
+        await tx.unsafe((def as string).split('\n').filter(l => !/^\s*--/.test(l)).join('\n'));
+      }
+      assert.equal(await columnas(), 0);
+      const antes = await accesos();
+      const huellas = await funciones();
+      assert.ok(antes.length >= 8);
+
       await tx.unsafe(migracion);
-      assert.deepEqual(await acceso(), antes);
+      assert.deepEqual(await accesos(), antes, 'aplicar no cambia el acceso de nadie');
       const nuevas = await tx`
         select distinct da_clases, acceso_bloqueado, cuenta_bloqueada from public.instructores
          where studio_id in (${a.studioId}, ${b.studioId})`;
-      assert.deepEqual([...nuevas], [{ da_clases: true, acceso_bloqueado: false, cuenta_bloqueada: null }]);
+      assert.deepEqual(nuevas.map(f => ({ ...f })), [{ da_clases: true, acceso_bloqueado: false, cuenta_bloqueada: null }]);
+
+      // Uso real antes de volver atrás: un acceso quitado y alguien que no da clases.
+      await tx`select public.usuarios_cambiar_acceso(${a.studioId}, ${recepcion.instructorId}, ${a.authUserId}, 'PROPIETARIO', true)`;
+      await tx`update public.instructores set da_clases = false where id = ${gerencia.instructorId}`;
+
+      await tx.unsafe(marchaAtras);
+      assert.equal(await columnas(), 0);
+      assert.deepEqual(await funciones(), huellas, 'las funciones vuelven a ser las de antes');
+      assert.deepEqual(await accesos(), antes.map(f => f.id === recepcion.instructorId
+        ? { ...f, auth_user_id: null, activo: false } : f), 'nadie gana acceso; a quien se le quitó queda de baja');
+      const [anotada] = await tx`
+        select cuenta_bloqueada from public.usuarios_permisos_marcha_atras where instructor_id = ${recepcion.instructorId}`;
+      assert.equal(anotada?.cuenta_bloqueada, recepcion.authUserId);
+
+      await tx.unsafe(migracion);
+      assert.equal(await columnas(), 3, 'se puede volver a aplicar');
+      const [quitada] = await tx`select auth_user_id, activo from public.instructores where id = ${recepcion.instructorId}`;
+      assert.deepEqual({ ...quitada }, { auth_user_id: null, activo: false });
       throw DESHACER;
     }), DESHACER);
   } finally {
