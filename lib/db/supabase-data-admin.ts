@@ -87,7 +87,6 @@ import {
 import type { AchievementMetric, EstadoReserva, PlanTarifa, PlazaFija as PlazaFijaServidor } from '@/lib/types';
 import { coberturaDeClase } from '@/lib/reservar/cobertura';
 import type { CubiertaPor, VentaClaseSuelta } from '@/lib/reservas/reserva-mostrador';
-import { parametrosCoberturaMostrador } from '@/lib/reservas/reserva-mostrador';
 import {
   avisoDeVentaSuelta, conceptoDeClaseSuelta, desenlaceVentaSuelta, idReciboDeSuscripcionDeClaseSuelta, importeDeClaseSuelta,
   planDeClaseSuelta, type DesenlaceAnulacion, type DesenlaceVentaSuelta,
@@ -4117,21 +4116,24 @@ export async function crearReservaMostrador(params: {
   const estricto = params.soloConCobertura === true && !params.claseSuelta;
   // Sin tipo de clase la base de datos no puede exigir nada: esa se apunta desde el panel.
   if (estricto && !cartera.tipoClaseId) return { ok: false, status: 409, error: 'Esta clase se apunta desde el panel.' };
-  // El bono elegido arriba (o la clase suelta recién vendida) y si se exige plan.
-  const cobertura = parametrosCoberturaMostrador(estricto, venta?.suscripcionId ?? consumibleBono?.suscripcion.id ?? null);
-  const { data, error } = await admin.rpc('reservar_plaza', {
+  // Con `soloConCobertura` la garantía es de la base: `reservar_plaza_con_cobertura` deshace la reserva si no queda
+  // comprobado quién la paga.
+  const { data, error } = estricto ? await admin.rpc('reservar_plaza_con_cobertura', {
+    p_studio_id: params.studioId, p_sesion_id: params.sesionId,
+    p_socio_id: params.socioId, p_reserva_id: params.reservaId,
+  }) : await admin.rpc('reservar_plaza', {
     p_studio_id: params.studioId, p_sesion_id: params.sesionId,
     p_socio_id: params.socioId, p_reserva_id: params.reservaId,
     p_saltar_gate_impago: true,
     // ⚠️ Explícito por NEGOCIO (mismo caso que el camino de tras-pago): el
-    // mostrador (salvo `soloConCobertura`) apunta walk-ins que pagan en caja o traen un bono que la
+    // mostrador apunta walk-ins que pagan en caja o traen un bono que la
     // recepcionista ya ha comprobado. Exigir entitlement aquí haría que el
     // mostrador empezase a rechazar clientas presentes. (La desambiguación entre
     // sobrecargas ya no aplica: solo hay una `reservar_plaza`.)
-    p_exigir_entitlement: cobertura.p_exigir_entitlement,
+    p_exigir_entitlement: false,
     // D-1: el bono elegido arriba (o la clase suelta recién vendida), para que
     // la RPC lo descuente en la misma transacción que confirma la plaza.
-    p_suscripcion_id: cobertura.p_suscripcion_id,
+    p_suscripcion_id: venta?.suscripcionId ?? consumibleBono?.suscripcion.id ?? null,
   });
   if (error) {
     // Nunca el SQL crudo a pantalla: la tabla completa de códigos de la RPC.
