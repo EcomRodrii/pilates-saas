@@ -653,6 +653,8 @@ export interface RowRecibos {
   cobro_off_session_desde: string | null;
   // migr 20261004125559.
   sumup_transaction_id: string | null;
+  // migr 20261221150000.
+  entrega_pendiente_desde: string | null;
 }
 
 export interface RowRewardActions {
@@ -6307,6 +6309,7 @@ export type RecibosInsert = {
   cobro_off_session_clave?: string | null | null;
   cobro_off_session_desde?: string | null | null;
   sumup_transaction_id?: string | null | null;
+  entrega_pendiente_desde?: string | null | null;
 }
 
 export type RecibosUpdate = {
@@ -6357,6 +6360,7 @@ export type RecibosUpdate = {
   cobro_off_session_clave?: string | null | null;
   cobro_off_session_desde?: string | null | null;
   sumup_transaction_id?: string | null | null;
+  entrega_pendiente_desde?: string | null | null;
 }
 
 export type RewardActionsInsert = {
