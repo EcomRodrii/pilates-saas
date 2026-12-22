@@ -5,7 +5,8 @@
 --
 -- Solo cambia la expresión de `estado`. Firma, permisos, idempotencia por recibo y contexto del
 -- libro son los de 20261002133851. No toca datos: los bonos ya reactivados no se corrigen aquí.
--- Es independiente del código: se puede aplicar antes o después de desplegarlo.
+-- Orden: aplicarla ANTES de desplegar el código. Al revés no rompe nada, pero hasta aplicarla cobrar
+-- sigue reactivando el bono y revertir esa entrega ya no lo devuelve a la pausa.
 -- Reversión: volver a crear la función con la definición de 20261002133851.
 
 create or replace function public.renovar_bono_idempotente(p_recibo_id text, p_studio_id text, p_sesiones integer)
