@@ -80,13 +80,9 @@ begin
 
   v_def := pg_get_functiondef('public.purgar_estudio_vencido(text, boolean)'::regprocedure);
   execute replace(v_def, 'telefono = null, auth_user_id = null, cuenta_bloqueada = null,', 'telefono = null, auth_user_id = null,');
-  v_def := pg_get_functiondef('public.cerrar_acceso_estudio(text, boolean)'::regprocedure);
-  execute replace(v_def,
-    'set auth_user_id = null, cuenta_bloqueada = null where studio_id = p_studio_id and (auth_user_id is not null or cuenta_bloqueada is not null);',
-    'set auth_user_id = null where studio_id = p_studio_id and auth_user_id is not null;');
 
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-              where n.nspname = 'public' and (p.prosrc like '%cuenta_bloqueada%' or p.prosrc like '%da_clases%')) then
+              where n.nspname = 'public' and (position('cuenta_bloqueada' in p.prosrc) > 0 or position('da_clases' in p.prosrc) > 0)) then
     raise exception 'quedan funciones que usan las columnas que se van a quitar: revisar a mano';
   end if;
 end $$;

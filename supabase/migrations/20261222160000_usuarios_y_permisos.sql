@@ -281,28 +281,17 @@ begin
   execute v_def;
 end $$;
 
--- ── Purga y cierre de un estudio ───────────────────────────────────────────
+-- ── Purga de un estudio ────────────────────────────────────────────────────
 -- Al desenlazar al equipo se suelta también la cuenta apartada: si no, contaría como vínculo y esa
 -- cuenta no se borraría nunca. El bloqueo se mantiene, así que nadie vuelve a unirse a esa ficha.
 do $$
 declare
-  v_cambios constant text[][] := array[
-    ['public.purgar_estudio_vencido(text, boolean)',
-     'telefono = null, auth_user_id = null,',
-     'telefono = null, auth_user_id = null, cuenta_bloqueada = null,'],
-    ['public.cerrar_acceso_estudio(text, boolean)',
-     'set auth_user_id = null where studio_id = p_studio_id and auth_user_id is not null;',
-     'set auth_user_id = null, cuenta_bloqueada = null where studio_id = p_studio_id and (auth_user_id is not null or cuenta_bloqueada is not null);']
-  ];
-  v_cambio text[];
-  v_def text;
+  v_ancla constant text := 'telefono = null, auth_user_id = null,';
+  v_def text := pg_get_functiondef('public.purgar_estudio_vencido(text, boolean)'::regprocedure);
 begin
-  foreach v_cambio slice 1 in array v_cambios loop
-    v_def := pg_get_functiondef(v_cambio[1]::regprocedure);
-    continue when position('cuenta_bloqueada' in v_def) > 0;
-    if (length(v_def) - length(replace(v_def, v_cambio[2], ''))) <> length(v_cambio[2]) then
-      raise exception '% ya no tiene exactamente una vez «%»: revisar a mano', v_cambio[1], v_cambio[2];
-    end if;
-    execute replace(v_def, v_cambio[2], v_cambio[3]);
-  end loop;
+  if position('cuenta_bloqueada' in v_def) > 0 then return; end if;
+  if (length(v_def) - length(replace(v_def, v_ancla, ''))) <> length(v_ancla) then
+    raise exception 'purgar_estudio_vencido ya no tiene exactamente una vez «%»: revisar a mano', v_ancla;
+  end if;
+  execute replace(v_def, v_ancla, v_ancla || ' cuenta_bloqueada = null,');
 end $$;

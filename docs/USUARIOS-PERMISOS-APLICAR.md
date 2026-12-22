@@ -8,7 +8,8 @@ Migración: `supabase/migrations/20261222160000_usuarios_y_permisos.sql`. **Sin 
 - Un trigger sobre `instructores` y dos funciones que solo ejecuta el servidor.
 - `anonimizar_instructor`: encuentra la cuenta apartada y limpia el bloqueo en la misma transacción. Parche por texto con tres anclas de código; si alguna no está una sola vez, la migración falla entera.
 - La limpieza de cuentas sueltas cuenta también el acceso quitado, así que no borra una cuenta que otro estudio puede devolver. Sin la columna, esa limpieza deja las cuentas pendientes: otra razón para aplicar antes de desplegar.
-- `purgar_estudio_vencido` y `cerrar_acceso_estudio`: sueltan también la cuenta apartada (el bloqueo se mantiene). Mismo tipo de parche con ancla.
+- `purgar_estudio_vencido`: suelta también la cuenta apartada (el bloqueo se mantiene). Mismo tipo de parche con ancla.
+- El cierre de acceso del archivo de evidencia (sin uso hoy) no se toca; si se activa, debe soltar también `cuenta_bloqueada`.
 - `rankear_candidatas`: deja de proponer a quien no da clases. Si su definición vigente no es la esperada, la migración falla entera.
 
 ## Ensayo y pruebas (job «RLS — base de datos real» de CI)
@@ -45,11 +46,10 @@ select (length(d) - length(replace(d, a, ''))) / length(a) as veces, a
        unnest(array['i.activo, i.auth_user_id','v_uid := coalesce(v_ficha.auth_user_id,','telefono = null, auth_user_id = null,']) a;
 ```
 
-Y para la purga y el cierre, las dos deben dar `true`:
+Y para la purga, debe dar `true`:
 
 ```sql
-select position('telefono = null, auth_user_id = null,' in pg_get_functiondef('public.purgar_estudio_vencido(text,boolean)'::regprocedure)) > 0,
-       position('set auth_user_id = null where studio_id = p_studio_id and auth_user_id is not null;' in pg_get_functiondef('public.cerrar_acceso_estudio(text,boolean)'::regprocedure)) > 0;
+select position('telefono = null, auth_user_id = null,' in pg_get_functiondef('public.purgar_estudio_vencido(text,boolean)'::regprocedure)) > 0;
 ```
 
 Después de aplicar, la primera consulta debe dar lo mismo y además:

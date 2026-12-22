@@ -67,7 +67,7 @@ test('ensayo de la migración y de su marcha atrás con un equipo representativo
   const DESHACER = new Error('deshacer el ensayo');
   const FUNCIONES = [
     'public.rankear_candidatas(text, text)', 'public.anonimizar_instructor(text, text, uuid)',
-    'public.purgar_estudio_vencido(text, boolean)', 'public.cerrar_acceso_estudio(text, boolean)',
+    'public.purgar_estudio_vencido(text, boolean)',
   ];
   const ensayo = () => sql.begin(async tx => {
     // DDL sobre tablas que otros ficheros usan a la vez: se cede pronto y se reintenta.
@@ -103,11 +103,11 @@ test('ensayo de la migración y de su marcha atrás con un equipo representativo
     const antes = await accesos();
     const previas = await funciones();
     assert.ok(antes.length >= 8);
-    assert.deepEqual(previas.map(f => f.usa), [false, false, false, false]);
+    assert.deepEqual(previas.map(f => f.usa), [false, false, false]);
 
     await tx.unsafe(migracion);
     assert.deepEqual(await accesos(), antes, 'aplicar no cambia el acceso de nadie');
-    assert.deepEqual((await funciones()).map(f => f.usa), [true, true, true, true], 'los cuatro parches entran');
+    assert.deepEqual((await funciones()).map(f => f.usa), [true, true, true], 'los tres parches entran');
     const nuevas = await tx`
       select distinct da_clases, acceso_bloqueado, cuenta_bloqueada from public.instructores
        where studio_id in (${a.studioId}, ${b.studioId})`;
