@@ -1,6 +1,6 @@
 // Lo que se lee en la tarjeta del resultado de un escaneo. Un solo sitio para
-// el panel y la app de la instructora, para que la misma situación no se cuente
-// de dos maneras. Puro: se prueba con `node --test`.
+// el panel, la app de la instructora y Tentare Manager, para que la misma
+// situación no se cuente de dos maneras. Puro: se prueba con `node --test`.
 
 import { TZ_ESTUDIO } from '../utils.ts';
 import type { MotivoAcceso, TipoAcceso, Veredicto } from './evaluar-acceso.ts';
@@ -11,6 +11,28 @@ export const TITULO_VEREDICTO: Record<Veredicto, string> = {
   PERMITIDO: 'Acceso permitido',
   REVISAR: 'Revisar',
   DENEGADO: 'Acceso denegado',
+};
+
+/**
+ * El color de la tarjeta. «Ya había entrado» sigue siendo acceso permitido, pero se pinta en ámbar: un
+ * segundo escaneo de OTRA persona es la pista de un QR prestado, y en verde pasaría desapercibido.
+ */
+export function tonoAcceso(r: { veredicto: Veredicto; motivo: MotivoVisible }): Veredicto {
+  return r.motivo === 'YA_ENTRO' ? 'REVISAR' : r.veredicto;
+}
+
+/** El título de la tarjeta, que es lo que se lee desde la puerta. */
+export function tituloAcceso(r: { veredicto: Veredicto; motivo: MotivoVisible }): string {
+  if (r.motivo === 'VARIAS_CLASES') return 'Elige la clase';
+  if (r.motivo === 'YA_ENTRO') return 'Ya había entrado';
+  return TITULO_VEREDICTO[r.veredicto];
+}
+
+/** El botón de cada decisión tras un 🟠. */
+export const ETIQUETA_ACCION_ACCESO: Record<'APROBAR' | 'DEJAR_PASAR' | 'NO_PERMITIR', string> = {
+  APROBAR: 'Aprobar y dejar pasar',
+  DEJAR_PASAR: 'Dejar pasar',
+  NO_PERMITIR: 'No permitir acceso',
 };
 
 export const ETIQUETA_TIPO_ACCESO: Record<TipoAcceso, string> = {

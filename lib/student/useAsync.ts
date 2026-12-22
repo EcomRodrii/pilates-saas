@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ViewState } from '@/lib/student/tipos';
 import { useOnline } from '@/lib/student/useOnline';
 import { supabasePortal } from '@/lib/db/supabase-portal';
@@ -97,20 +97,27 @@ export function useAsync<T>(
   });
   const [tick, setTick] = useState(0);
   const { online } = useOnline();
+  // Cada petición lleva su turno, y en pantalla queda la respuesta del turno más alto que ha
+  // llegado: con varias en vuelo (el aviso en vivo, la vuelta a la app, el sondeo) una lenta y
+  // antigua no pisa a otra más nueva. Un turno nuevo que falla no descarta nada.
+  const turno = useRef(0);
+  const enPantalla = useRef(0);
 
   useEffect(() => {
     let vivo = true;
     const persona = personaEnElDispositivo();
+    const mio = ++turno.current;
     fn()
       .then((d) => {
-        if (!vivo) return;
+        if (!vivo || mio < enPantalla.current) return;
+        enPantalla.current = mio;
         if (clave) guardarVista(clave, persona, d);
         setData(d);
         setEstado(vacio(d) ? 'empty' : 'ready');
       })
       .catch(() => {
         // Con una copia en pantalla, un refresco fallido no la tapa con un error.
-        if (vivo) setEstado((e) => (clave && memoriaVistas.tiene(clave, persona) && e !== 'loading' ? e : 'error'));
+        if (vivo && mio > enPantalla.current) setEstado((e) => (clave && memoriaVistas.tiene(clave, persona) && e !== 'loading' ? e : 'error'));
       });
     return () => { vivo = false; };
     // `vacio` fuera a propósito: casi siempre es una lambda en línea, así que
@@ -129,8 +136,11 @@ export function useAsync<T>(
   // en el efecto.
   const refrescar = useCallback(async () => {
     const persona = personaEnElDispositivo();
+    const mio = ++turno.current;
     try {
       const d = await fn();
+      if (mio < enPantalla.current) return;
+      enPantalla.current = mio;
       if (clave) guardarVista(clave, persona, d);
       setData(d);
       setEstado(vacio(d) ? 'empty' : 'ready');

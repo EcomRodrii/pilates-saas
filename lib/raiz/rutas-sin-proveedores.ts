@@ -27,7 +27,16 @@ export function esAppDeLaAlumna(pathname: string | null | undefined): boolean {
  */
 export const RUTA_PUENTE_WIDGET = '/widget-auth-retorno';
 
+/**
+ * Tentare Editions (`/editions` y `/editions/<edición>`, 21-dic-2026) tampoco: son páginas editoriales de lectura,
+ * no tocan la sesión ni el estudio, y el código del panel sería peso muerto en la primera pantalla.
+ * `/edicion/invierno-26` (la edición anterior, en su URL de siempre) se queda como estaba.
+ */
+export function esTentareEditions(pathname: string | null | undefined): boolean {
+  return pathname === '/editions' || (typeof pathname === 'string' && pathname.startsWith('/editions/'));
+}
+
 /** ¿Esta ruta se sirve sin `AuthProvider`/`StudioProvider`? */
 export function sinProveedoresDeSesion(pathname: string | null | undefined): boolean {
-  return esAppDeLaAlumna(pathname) || pathname === RUTA_PUENTE_WIDGET;
+  return esAppDeLaAlumna(pathname) || pathname === RUTA_PUENTE_WIDGET || esTentareEditions(pathname);
 }

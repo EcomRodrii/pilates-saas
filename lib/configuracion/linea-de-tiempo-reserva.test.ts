@@ -75,9 +75,17 @@ test('sin lista de espera, lo dice', () => {
 test('el cargo sale solo si se aplica de verdad', () => {
   const conCargo = { ...estudio, penalizacionImporteEur: 5, penalizacionCobroAutomatico: true };
   assert.match(paso(lineaDeTiempoReserva(conCargo, JUEVES_18), 'cancela-tarde').detalle, /se le cobran 5 €\./);
-  assert.match(paso(lineaDeTiempoReserva(conCargo, JUEVES_18), 'dia').detalle, /Si no viene, se le cobran 5 €/);
+  assert.match(paso(lineaDeTiempoReserva(conCargo, JUEVES_18), 'dia').detalle, /Si marcas que no vino, se le cobran 5 €/);
   const soloTarde = { ...conCargo, penalizacionAplicaNoShow: false };
   assert.doesNotMatch(paso(lineaDeTiempoReserva(soloTarde, JUEVES_18), 'dia').detalle, /cobran/);
+});
+
+test('asistencia segura: «si no viene» sin que nadie pase lista solo se promete donde se pasa lista', () => {
+  const automatico = { ...estudio, penalizacionImporteEur: 5, penalizarNoShowAutomatico: true };
+  assert.match(paso(lineaDeTiempoReserva(automatico, JUEVES_18), 'dia').detalle, /Si no viene, se le cobran 5 €/);
+  const sinLista = { ...automatico, requiereCheckinQr: false };
+  const detalle = paso(lineaDeTiempoReserva(sinLista, JUEVES_18), 'dia').detalle;
+  assert.match(detalle, /Sin pasar lista: cuenta como asistida al terminar\. Si marcas que no vino, se le cobran 5 €/);
 });
 
 test('las reglas del tipo mandan si las tiene; NULL hereda del estudio', () => {

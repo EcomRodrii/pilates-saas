@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from '@/lib/auth/admin-host';
+import { debeRedirigirPanelAAdmin, raizAdminVaALaWeb } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
-import { destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
+import { destinoDeDocs, destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
+import { urlDe } from '@/lib/seo/paginas';
+import { decidirPuerta, RUTA_CERRADA } from '@/lib/editions/puerta';
+import { COOKIE_VISTA_PREVIA } from '@/lib/editions/vista-previa';
 
 // 51ª pasada de auditoría (2026-09-10), hallazgo #1: ninguna ruta del repo
 // mandaba X-Frame-Options ni Content-Security-Policy: frame-ancestors —
@@ -55,7 +58,7 @@ import { destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
 /** Lo mismo que `next.config.ts` (las dos tienen que decir lo mismo). */
 const POLITICA_PERMISOS = 'camera=(self), microphone=(self), geolocation=(self)';
 
-export function proxy(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const publico = destinoPublicoDesdeAdmin(req.nextUrl.hostname, req.nextUrl.pathname);
   if (publico) {
     const destino = new URL(publico);
@@ -71,11 +74,12 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(destino);
   }
 
-  // Mientras se prepara un sitio de documentación independiente, el host docs
-  // muestra el centro de ayuda que ya existe en la app. La URL pública queda en
-  // la raíz de docs.tentare.app, sin enseñar la landing comercial.
-  if (req.nextUrl.hostname.toLowerCase() === 'docs.tentare.app' && req.nextUrl.pathname === '/') {
-    return NextResponse.rewrite(new URL('/ayuda', req.url));
+  // docs.tentare.app no tiene sitio propio: lleva al centro de ayuda de www (308, conserva los parámetros).
+  const docs = destinoDeDocs(req.nextUrl.hostname, req.nextUrl.pathname);
+  if (docs) {
+    const destino = new URL(docs);
+    destino.search = req.nextUrl.search;
+    return NextResponse.redirect(destino, 308);
   }
 
   // La API pública mantiene internamente /api/v1 y /api/health. En su host
@@ -101,15 +105,23 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(destino);
   }
 
-  // La raíz de administración abre la pantalla de login/registro.
-  if (raizAdminVaAlLogin(req.nextUrl.hostname, req.nextUrl.pathname)) {
-    const destino = req.nextUrl.clone();
-    destino.pathname = '/login';
-    destino.search = '';
-    return NextResponse.redirect(destino);
+  // La raíz de administración lleva a la web pública (decisión de Marcos, 21-dic-2026): el login sigue en /login.
+  if (raizAdminVaALaWeb(req.nextUrl.hostname, req.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL(urlDe('/')));
   }
 
+  // Tentare Editions (lib/editions/publicacion.ts): una edición no existe para nadie hasta su fecha Y la aprobación del
+  // fundador; antes solo la ve quien tiene la vista previa privada, y sin indexar. Va aquí y no en la página para que la
+  // página siga siendo estática (rápida) y la puerta se abra en el minuto exacto sin esperar a ningún despliegue. Cubre
+  // también las imágenes de public/editions/…, que pasan por este proxy.
+  const puerta = await decidirPuerta(req.nextUrl.pathname, req.cookies.get(COOKIE_VISTA_PREVIA)?.value, process.env, Date.now());
+  if (puerta === 'cerrada') return NextResponse.rewrite(new URL(RUTA_CERRADA, req.url));
+
   const res = NextResponse.next();
+  if (puerta === 'vista-previa') {
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    res.headers.set('Cache-Control', 'private, no-store');
+  }
   const enMarcoPropio = req.nextUrl.pathname.startsWith('/portal/');
   res.headers.set('X-Frame-Options', enMarcoPropio ? 'SAMEORIGIN' : 'DENY');
   res.headers.set('Content-Security-Policy', enMarcoPropio ? "frame-ancestors 'self'" : "frame-ancestors 'none'");

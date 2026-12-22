@@ -178,13 +178,18 @@ test('Importar clientes: el enlace a la migración automática lleva a Tenti, y 
 test('Centro de Control: el Piloto automático lleva a Tenti, quieto con el interruptor apagado y encendido', async ({ page }) => {
   const scripts = recolectarScripts(page);
   await montar(page);
-  // El guardado del interruptor: devuelve lo que recibe, como el servidor
-  // cuando acepta. DESPUÉS del arnés, que contesta al GET.
-  let guardados = 0;
+  // El guardado del interruptor, como el servidor: la pantalla manda SOLO lo
+  // que cambió (`cambiosDeConfig`), el servidor lo fusiona con lo guardado y
+  // devuelve la config completa. DESPUÉS del arnés, que contesta al GET con
+  // esta misma config de partida (panel-sembrado.ts).
+  let guardada: Record<string, unknown> = { activa: false, tiposPermitidos: ['ENVIAR_EMAIL'], maxDiario: 5 };
+  const cuerpos: unknown[] = [];
   await page.route((u) => u.pathname === '/api/decisiones/autonomia', (r) => {
     if (r.request().method() !== 'PUT') return r.fallback();
-    guardados++;
-    return json(r, { config: r.request().postDataJSON() });
+    const cambio = r.request().postDataJSON() as Record<string, unknown>;
+    cuerpos.push(cambio);
+    guardada = { ...guardada, ...cambio };
+    return json(r, { config: guardada });
   });
   await ir(page, 'centro-de-control');
 
@@ -201,7 +206,8 @@ test('Centro de Control: el Piloto automático lleva a Tenti, quieto con el inte
   await expect(interruptor).toHaveAttribute('aria-checked', 'false');
   await interruptor.click();
   await expect(interruptor).toHaveAttribute('aria-checked', 'true');
-  expect(guardados).toBeGreaterThan(0);
+  // Solo el interruptor: una pestaña desfasada no reenvía lo que no tocó.
+  expect(cuerpos).toEqual([{ activa: true }]);
   // Encendido, Tenti sigue igual: si el piloto va o no lo dice el interruptor.
   await expect(piloto.locator('[data-tenti-icono]')).toHaveAttribute('data-estado', 'reposo');
   await expect(piloto.locator('canvas[data-tenti]')).toHaveAttribute('data-estado', 'reposo');

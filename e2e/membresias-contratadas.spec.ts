@@ -56,13 +56,33 @@ const RECIBOS = [
   { id: 'rec-carla', studio_id: STUDIO_ID, socio_id: 'soc-carla', suscripcion_id: 'sus-carla', concepto: 'Bono 5 Reformer', importe: 70, estado: 'PENDIENTE', fecha_vencimiento: '2026-01-01', fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
 ];
 
+// Reservas de Carla (bono `sus-carla`): una futura que gasta de su bono, otra sin bono registrado y una pasada.
+const TIPOS_CLASE = [{ id: 'tc-ref', studio_id: STUDIO_ID, nombre: 'Reformer', duracion_min: 50, color: '#F7A6C4' }];
+const sesionRow = (id: string, inicio: string) => ({
+  id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-ref', sala_id: null, instructor_id: null, inicio, fin: inicio.replace('T09:', 'T10:'),
+  aforo_maximo: 10, cancelada: false, notas: null,
+});
+const SESIONES = [sesionRow('ses-fut-1', '2099-01-10T09:00:00+00:00'), sesionRow('ses-fut-2', '2099-01-12T09:00:00+00:00'), sesionRow('ses-pas', '2026-12-01T09:00:00+00:00')];
+const reservaRow = (id: string, sesion: string, estado: string, bono: string | null) => ({
+  id, studio_id: STUDIO_ID, sesion_id: sesion, socio_id: 'soc-carla', estado, bono_suscripcion_id: bono, creado_en: '2026-11-30T08:00:00+00:00',
+});
+const RESERVAS = [reservaRow('res-fut-1', 'ses-fut-1', 'CONFIRMADA', 'sus-carla'), reservaRow('res-fut-2', 'ses-fut-2', 'CONFIRMADA', null), reservaRow('res-pas', 'ses-pas', 'ASISTIDA', 'sus-carla')];
+// El libro de su bono, como lo devuelve el servidor (lib/student/mis-bonos-servidor.ts).
+const LIBRO = {
+  movimientos: [
+    { id: '00000000-0000-4000-8000-000000000002', clase: 'consumo', delta: -1, saldoDespues: 4, fecha: '2026-12-01T09:00:00Z', estadoReserva: 'ASISTIDA', claseInfo: { nombre: 'Reformer', inicio: '2026-12-01T09:00:00Z', fecha: '2026-12-01' } },
+    { id: '00000000-0000-4000-8000-000000000001', clase: 'compra', delta: 5, saldoDespues: 5, fecha: '2026-11-30T08:00:00Z' },
+  ],
+  hayMas: false, cuadra: false, historialCompleto: true, desde: '2026-11-30T08:00:00Z',
+};
+
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
 type Rol = 'PROPIETARIO' | 'RECEPCION' | 'MANAGER';
 
-async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
+async function montar(page: Page, opciones: { rol?: Rol; ruta?: string; alRenovarPosible?: boolean } = {}) {
   const rol = opciones.rol ?? 'PROPIETARIO';
   await page.addInitScript(([key, uid]) => {
     localStorage.setItem(key, JSON.stringify({
@@ -114,8 +134,51 @@ async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
     });
   });
 
+  // Cambiar de cuota sin ciclo nuevo: el panel lo pregunta al servidor (contrato §4, solo lectura)
+  // y aquí el servidor dice que no se puede (subida de precio, ajuste apagado), así que no hay diálogo.
+  const simulacionesCambio: { url: string; body: Record<string, unknown> }[] = [];
+  const cambiosAlRenovar: Record<string, unknown>[] = [];
+  await page.route(/\/api\/suscripciones\/cambiar-(con-diferencia|al-renovar)$/, route => {
+    const body = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>;
+    const alRenovar = route.request().url().endsWith('al-renovar');
+    if (body.simular !== true) {
+      if (alRenovar && opciones.alRenovarPosible) {
+        cambiosAlRenovar.push(body);
+        return json(route, { suscripcionId: 'sus-ana-nueva', fechaRenovacion: '2099-01-31', yaHecho: false });
+      }
+      escrituras.push({ metodo: route.request().method(), url: route.request().url() });
+      return json(route, {}, 500);
+    }
+    simulacionesCambio.push({ url: route.request().url(), body });
+    if (alRenovar && opciones.alRenovarPosible) {
+      // Lo que devolvería `simulacionCambioAlRenovar` (lib/membresias/simulacion.ts) con fin 2099-01-31.
+      return json(route, {
+        version_contrato: 1, accion: 'cambio', modo: 'al_renovar', posible: true, importe_ahora: { total: 0, desglose: [] },
+        ultimo_cargo: null, proximo_cargo: { fecha: '2099-02-01', importe: 89 }, ultimo_acceso: null, ancla: '2099-01-31',
+        saldo: null, reservas: null, motivos: [],
+        no_predecible: [{ campo: 'reservas', codigo: 'RESERVAS_NO_SE_REVISAN_AL_CAMBIAR' }],
+        confirmar: { fechaRenovacionEsperada: '2099-01-31', precioNuevoEsperado: 89 },
+      });
+    }
+    const motivo = alRenovar ? 'SUBIDA_AL_RENOVAR' : 'AJUSTE_APAGADO';
+    return json(route, {
+      version_contrato: 1, accion: 'cambio', modo: 'ahora', posible: false, importe_ahora: null,
+      ultimo_cargo: null, proximo_cargo: null, ultimo_acceso: null, ancla: null, saldo: null, reservas: null,
+      motivos: [{ codigo: motivo }], no_predecible: [], confirmar: {},
+    });
+  });
+
+  await page.route('**/rest/v1/tipos_clase**', route => json(route, TIPOS_CLASE));
+  await page.route('**/rest/v1/sesiones**', route => json(route, route.request().method() === 'GET' ? SESIONES : []));
+  await page.route('**/rest/v1/reservas**', route => json(route, route.request().method() === 'GET' ? RESERVAS : []));
+  const lecturasLibro: { suscripcionId: string }[] = [];
+  await page.route('**/api/membresias/movimientos', route => {
+    lecturasLibro.push(JSON.parse(route.request().postData() || '{}'));
+    return json(route, LIBRO);
+  });
+
   await page.goto(opciones.ruta ?? '/productos?tab=contratadas');
-  return { altas, escrituras, reactivaciones };
+  return { altas, escrituras, reactivaciones, lecturasLibro, simulacionesCambio, cambiosAlRenovar };
 }
 
 async function asignarDesdeContratadas(page: Page, cliente: string, tarifa: string) {
@@ -195,12 +258,39 @@ test.describe('Membresías › Contratadas', () => {
   });
 
   test('sustituir la cuota es explícito: elegir otra cuota la manda cancelar', async ({ page }) => {
-    const { altas } = await montar(page);
+    const { altas, escrituras, simulacionesCambio } = await montar(page);
     await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
     const { elegir } = await asignarDesdeContratadas(page, 'Ana Gil', 'Cuota ilimitada');
     await elegir();
     await expect.poll(() => altas.length, { timeout: 10_000 }).toBe(1);
     expect(altas[0]).toEqual({ planId: 'plan-cuota-plus', cancelar: ['sus-ana'], socioId: 'soc-ana' });
+    // Antes se preguntó al servidor si cabía cambiar sin ciclo nuevo; solo se simuló, no se escribió nada por ahí.
+    expect(simulacionesCambio.length).toBeGreaterThan(0);
+    expect(simulacionesCambio.every(s => s.body.simular === true && s.body.planNuevoId === 'plan-cuota-plus')).toBe(true);
+    expect(escrituras).toEqual([]);
+  });
+
+  test('cambiar al renovar enseña lo que simula el servidor y lo confirma con su fecha', async ({ page }) => {
+    const { altas, escrituras, cambiosAlRenovar } = await montar(page, { alRenovarPosible: true });
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+    const { elegir } = await asignarDesdeContratadas(page, 'Ana Gil', 'Cuota ilimitada');
+    await elegir();
+    const opcion = page.getByTestId('cambiar-al-renovar');
+    await expect(opcion).toBeVisible({ timeout: 10_000 });
+    // Fechas e importe salen de la simulación, no de una cuenta del navegador.
+    await expect(opcion).toContainText('Hoy no se cobra ni se devuelve nada');
+    await expect(opcion).toContainText('sigue hasta el 31 de enero con el plan nuevo: el 1 de febrero se cobra (89,00 €)');
+    // Sin la diferencia simulada como posible no se ofrece cobrarla.
+    await expect(page.getByTestId('cambiar-con-diferencia')).toHaveCount(0);
+    expect(altas).toEqual([]);
+
+    await opcion.click();
+    await expect.poll(() => cambiosAlRenovar.length, { timeout: 10_000 }).toBe(1);
+    expect(cambiosAlRenovar[0]).toEqual({
+      socioId: 'soc-ana', suscripcionActualId: 'sus-ana', planNuevoId: 'plan-cuota-plus', fechaRenovacionEsperada: '2099-01-31', precioNuevoEsperado: 89,
+    });
+    expect(altas).toEqual([]);
+    expect(escrituras).toEqual([]);
   });
 
   test('con la cuota en pausa no se le asigna otra cuota (volverían dos al terminar la pausa)', async ({ page }) => {
@@ -244,10 +334,60 @@ test.describe('Membresías › Contratadas', () => {
     expect(reactivaciones[1]).toMatchObject({ confirmar: true, importeEsperado: 59, casoEsperado: 'NUEVO_CICLO' });
   });
 
-  test('recepción ve Contratadas y puede asignar', async ({ page }) => {
+  test('el detalle enseña sus reservas, qué las cubre y el libro del saldo, sin escribir nada', async ({ page }) => {
+    const { lecturasLibro, escrituras } = await montar(page);
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Carla Soto' }).click();
+    const detalle = page.getByTestId('detalle-membresia');
+    const reservas = detalle.getByTestId('reservas-de-membresia');
+    await expect(reservas.getByTestId('reserva-membresia')).toHaveCount(3);
+    await expect(reservas).toContainText('Gasta de esta membresía');
+    await expect(reservas).toContainText('Cobertura no identificada');
+    await expect(reservas).not.toContainText('Sin gastar saldo');
+    await expect(reservas).toContainText('Clases recientes con gasto confirmado');
+    // La lista no promete ser completa: lo dice.
+    await expect(reservas.getByTestId('gastadas-no-exhaustiva')).toContainText('fuera de plazo');
+    const libro = detalle.getByTestId('libro-saldo');
+    await expect(libro.getByTestId('movimiento-saldo')).toHaveCount(2);
+    await expect(libro).toContainText('Bono activado');
+    await expect(libro).toContainText('Asistió');
+    // Saldo vigente (contrato: 3) y el historial van por separado; el historial no lo explica entero y lo dice.
+    await expect(libro.getByTestId('saldo-vigente')).toContainText('3 sesiones');
+    await expect(libro.getByTestId('historial-no-explica')).toBeVisible();
+    await expect(libro).toContainText('Quedaban 4');
+    // En desarrollo React monta dos veces (StrictMode): lo que importa es que solo pide su libro.
+    expect(lecturasLibro.length).toBeGreaterThan(0);
+    for (const cuerpo of lecturasLibro) expect(cuerpo).toEqual({ suscripcionId: 'sus-carla', limite: 10 });
+    expect(escrituras).toEqual([]);
+  });
+
+  test('un bono con saldo y sin movimientos registrados no se enseña como cero', async ({ page }) => {
+    await montar(page);
+    // Bono anterior al registro: saldo vigente 3 y ningún movimiento (ledger_conciliacion con fila → cuadra false).
+    await page.route('**/api/membresias/movimientos', route => json(route, { movimientos: [], hayMas: false, cuadra: false, historialCompleto: true, desde: null }));
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Carla Soto' }).click();
+    const libro = page.getByTestId('detalle-membresia').getByTestId('libro-saldo');
+    await expect(libro.getByTestId('saldo-vigente')).toContainText('3 sesiones');
+    await expect(libro.getByTestId('historial-sin-registro')).toContainText('no cero');
+    await expect(libro.getByTestId('movimiento-saldo')).toHaveCount(0);
+    await expect(libro.getByTestId('historial-no-explica')).toHaveCount(0);
+    await expect(libro.getByTestId('saldo-vigente')).not.toContainText(/\b0 sesiones/);
+  });
+
+  test('una cuota no tiene libro de saldo: no se pide', async ({ page }) => {
+    const { lecturasLibro } = await montar(page);
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Ana Gil' }).click();
+    await expect(page.getByTestId('detalle-membresia').getByTestId('reservas-de-membresia')).toBeVisible();
+    await expect(page.getByTestId('libro-saldo')).toHaveCount(0);
+    expect(lecturasLibro).toEqual([]);
+  });
+
+  test('recepción ve Contratadas, puede asignar y ve el libro del saldo', async ({ page }) => {
     await montar(page, { rol: 'RECEPCION' });
     await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('asignar-membresia')).toBeVisible();
+    // Recepción también lleva el saldo: ve el libro del bono.
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Carla Soto' }).click();
+    await expect(page.getByTestId('libro-saldo').getByTestId('movimiento-saldo')).toHaveCount(2);
   });
 
   test('gerencia no ve Contratadas: saldos y recibos son finanzas', async ({ page }) => {

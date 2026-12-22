@@ -6,6 +6,9 @@ import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { hoyEnEstudio } from '@/lib/utils';
 import { planificarCambioAlRenovar } from '@/lib/billing/cambio-cuota';
+import { leerCambioDeCuota, SIN_COBRAR_AL_RENOVAR } from '@/lib/billing/cambio-cuota-servidor';
+import { simularCambio } from '@/lib/membresias/simular-servidor';
+import { leerSimular } from '@/lib/membresias/simulacion';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +24,9 @@ export const dynamic = 'force-dynamic';
 //  · Aquí no se cobra ni se devuelve nada. Lo hace `cambiar_cuota_al_renovar` en UNA
 //    transacción (cuota nueva + baja de la antigua), idempotente por el id de la
 //    antigua, y revalida bajo candado lo que esta ruta leyó.
+//  · `simular: true`: solo lee y devuelve la simulación del contrato (§4) con la misma
+//    lectura y las mismas reglas. Al confirmar, `fechaRenovacionEsperada` (la simulada):
+//    si ya no coincide, 409 `SIMULACION_CAMBIADA` y no se escribe nada.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
@@ -36,6 +42,10 @@ export async function POST(req: NextRequest) {
   const socioId = typeof cuerpo?.socioId === 'string' ? cuerpo.socioId : '';
   const suscripcionActualId = typeof cuerpo?.suscripcionActualId === 'string' ? cuerpo.suscripcionActualId : '';
   const planNuevoId = typeof cuerpo?.planNuevoId === 'string' ? cuerpo.planNuevoId : '';
+  const fechaEsperada = typeof cuerpo?.fechaRenovacionEsperada === 'string' ? cuerpo.fechaRenovacionEsperada : null;
+  const precioEsperado = typeof cuerpo?.precioNuevoEsperado === 'number' && Number.isFinite(cuerpo.precioNuevoEsperado) ? cuerpo.precioNuevoEsperado : null;
+  const simular = leerSimular(cuerpo);
+  if (simular === null) return NextResponse.json({ error: 'Petición no válida: «simular» debe ser true o false.' }, { status: 400 });
   if (!socioId || !suscripcionActualId || !planNuevoId) {
     return NextResponse.json({ error: 'Petición no válida' }, { status: 400 });
   }
@@ -44,51 +54,23 @@ export async function POST(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
   const studioId = sesion.studioId;
 
-  const { data: cuota, error: errCuota } = await admin.from('suscripciones')
-    .select('id, socio_id, estado, fecha_fin, plan_id, stripe_subscription_id, baja_al_vencer, baja_efectiva_en, es_cortesia')
-    .eq('id', suscripcionActualId).eq('studio_id', studioId).maybeSingle();
-  if (errCuota) {
-    Sentry.captureException(new Error(`[cambiar-al-renovar] cuota: ${errCuota.message}`), { tags: { area: 'cobros' } });
-    return NextResponse.json({ error: 'No se ha podido leer la cuota. Inténtalo otra vez.' }, { status: 500 });
+  if (simular) {
+    const r = await simularCambio(admin, studioId, { socioId, suscripcionActualId, planNuevoId, cuando: 'al_renovar', hoy: hoyEnEstudio() });
+    return r.ok ? NextResponse.json(r.simulacion) : NextResponse.json({ error: r.error }, { status: r.status });
   }
 
-  const idsPlanes = [planNuevoId, ...(cuota?.plan_id ? [cuota.plan_id as string] : [])];
-  const [{ data: planes, error: errPlanes }, { data: sinCobrar, error: errRecibos }] = await Promise.all([
-    admin.from('planes_tarifa').select('id, nombre, tipo, precio, activo, periodicidad_meses, reparto_sesiones')
-      .eq('studio_id', studioId).in('id', idsPlanes),
-    admin.from('recibos').select('id')
-      .eq('studio_id', studioId).eq('suscripcion_id', suscripcionActualId)
-      .in('estado', ['PENDIENTE', 'EN_CURSO', 'FALLIDO', 'DEVUELTO']).limit(1),
-  ]);
-  if (errPlanes || errRecibos) {
-    Sentry.captureException(new Error(`[cambiar-al-renovar] lectura: ${(errPlanes ?? errRecibos)?.message}`), { tags: { area: 'cobros' } });
-    return NextResponse.json({ error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' }, { status: 500 });
+  const leido = await leerCambioDeCuota(admin, studioId, { suscripcionActualId, planNuevoId }, SIN_COBRAR_AL_RENOVAR, 'cambiar-al-renovar');
+  if (!leido.ok) {
+    return NextResponse.json(
+      { error: leido.paso === 'cuota' ? 'No se ha podido leer la cuota. Inténtalo otra vez.' : 'No se ha podido comprobar el plan. Inténtalo otra vez.' },
+      { status: 500 },
+    );
   }
-  const plan = (id: string | null | undefined) => {
-    const p = (planes ?? []).find(x => x.id === id);
-    return p ? {
-      id: p.id as string, nombre: p.nombre as string, tipo: p.tipo as string, precio: Number(p.precio),
-      activo: Boolean(p.activo), periodicidadMeses: (p.periodicidad_meses as number | null) ?? null,
-      conReparto: p.reparto_sesiones != null,
-    } : null;
-  };
+  const { cuota, planActual, planNuevo, recibosSinCobrar } = leido.lectura;
 
   const hoy = hoyEnEstudio();
   const nuevaId = `sus-renov-${suscripcionActualId}`;
-  const decision = planificarCambioAlRenovar({
-    cuota: cuota ? {
-      id: cuota.id as string, socioId: (cuota.socio_id as string | null) ?? null, estado: cuota.estado as string,
-      fechaFin: (cuota.fecha_fin as string | null) ?? null, planId: (cuota.plan_id as string | null) ?? null,
-      stripeSubscriptionId: (cuota.stripe_subscription_id as string | null) ?? null,
-      esCortesia: (cuota.es_cortesia as boolean | null) ?? null,
-      bajaAlVencer: (cuota.baja_al_vencer as boolean | null) ?? null, bajaEfectivaEn: (cuota.baja_efectiva_en as string | null) ?? null,
-    } : null,
-    planActual: plan(cuota?.plan_id as string | null),
-    planNuevo: plan(planNuevoId),
-    socioId,
-    recibosSinCobrar: (sinCobrar ?? []).length > 0,
-    hoyISO: hoy,
-  });
+  const decision = planificarCambioAlRenovar({ cuota, planActual, planNuevo, socioId, recibosSinCobrar, hoyISO: hoy });
   // Reintento de un cambio que YA se hizo: se contesta con lo hecho, no con un error.
   if (!decision.ok && decision.codigo === 'CUOTA_NO_ACTIVA') {
     const { data: hecha } = await admin.from('suscripciones').select('id')
@@ -98,6 +80,18 @@ export async function POST(req: NextRequest) {
   if (!decision.ok) {
     return NextResponse.json({ error: decision.error, codigo: decision.codigo }, { status: decision.status });
   }
+  // Lo que se vio en la simulación ya no es lo que pasaría: se enseña lo nuevo antes de tocar nada.
+  // (Fecha y precio del plan nuevo: lo que se cobrará al renovar; se comparan en céntimos.)
+  const precioActual = planNuevo?.precio ?? null;
+  const precioCambio = precioEsperado !== null && (precioActual === null || Math.round(precioEsperado * 100) !== Math.round(precioActual * 100));
+  if ((fechaEsperada !== null && fechaEsperada !== decision.fechaRenovacion) || precioCambio) {
+    return NextResponse.json({
+      error: precioCambio
+        ? 'El precio del plan nuevo ha cambiado desde que lo viste. Revísalo y vuelve a confirmar.'
+        : 'La fecha de renovación ha cambiado desde que lo viste. Revísalo y vuelve a confirmar.',
+      codigo: 'SIMULACION_CAMBIADA', fechaRenovacion: decision.fechaRenovacion, precioNuevo: precioActual,
+    }, { status: 409 });
+  }
 
   const { data: res, error: errRpc } = await admin.rpc('cambiar_cuota_al_renovar', {
     p_studio_id: studioId,
@@ -105,7 +99,7 @@ export async function POST(req: NextRequest) {
     p_sus_actual_id: suscripcionActualId,
     p_plan_nuevo_id: planNuevoId,
     p_hoy: hoy,
-    p_fecha_fin_esperada: (cuota?.fecha_fin as string | null) ?? null,
+    p_fecha_fin_esperada: cuota?.fechaFin ?? null,
   });
   if (errRpc) {
     if (errRpc.message.includes('CUPO_ALTAS_LLENO')) {
@@ -130,7 +124,7 @@ export async function POST(req: NextRequest) {
   if (!hecho.ya_hecho) {
     await registrarAuditoriaServidor(admin, {
       sesion, tabla: 'suscripciones', filaId: suscripcionActualId, operacion: 'UPDATE', socioId,
-      antes: { estado: 'ACTIVA', plan_id: (cuota?.plan_id as string | null) ?? null },
+      antes: { estado: 'ACTIVA', plan_id: cuota?.planId ?? null },
       despues: { estado: 'CANCELADA', plan_id: planNuevoId },
       contexto: { accion: 'CUOTA_CAMBIADA_AL_RENOVAR', plan_id: planNuevoId, fecha_renovacion: decision.fechaRenovacion },
     });

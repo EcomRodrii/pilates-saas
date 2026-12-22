@@ -35,6 +35,7 @@ import {
   dbReasignarInstructora,
   dbCancelarReservasPorSesiones,
   dbUpdateReserva,
+  dbPenalizacionNoShowDeReserva,
   dbInsertRecibo, dbUpdateRecibosBatch, dbEliminarRecibo, dbLeerEstadoRecibos, dbLeerReciboDeCita, dbReleerTrasCobro, dbReservasDeSocia,
   dbInsertCita, dbUpdateCita,
   dbInsertServicioCita, dbUpdateServicioCita, dbDeleteServicioCita, dbReplaceDisponibilidadCitas,
@@ -146,6 +147,7 @@ export type ResultadoReserva =
       sinRespuesta?: boolean;
     };
 import { horarioConNuevaHora } from '@/lib/serie-horario';
+import { avisoAlQuitarNoShow } from '@/lib/asistencia/aviso-penalizacion';
 import type { CubiertaPor, VentaClaseSuelta } from '@/lib/reservas/reserva-mostrador';
 import { idSuscripcionDeReciboDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { type DatosEstudioLegal } from '@/lib/legal-textos';
@@ -227,7 +229,7 @@ import type {
 } from '@/lib/types';
 import { emiteFacturaAutomatica, emiteFacturas, MENSAJE_SIN_FACTURAS } from '@/lib/factura-automatica';
 import {
-  MENSAJE_COBRADO_SIN_RENOVAR, RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, resumenDeLote, trocear,
+  MENSAJE_COBRADO_SIN_RENOVAR, MENSAJE_COBRADO_RENOVACION_PENDIENTE, RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, resumenDeLote, trocear,
   type DesenlaceCobroManual, type ResultadoFacturaDirecta, type ResultadoMarcarCobrado, type ResumenCobroEnLote,
 } from '@/lib/cobros/marcar-cobrado';
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
@@ -275,7 +277,7 @@ import { puedeCambiarFechaRenovacion, validarFechaRenovacion } from '@/lib/cobro
 export interface OpcionesAsignarPlan {
   cobrarDiferencia?: { suscripcionActualId: string; importeConfirmado: number };
   /** Cuota → cuota manteniendo la fecha de renovación: el periodo pagado no se cobra otra vez (lo hace el servidor). */
-  alRenovar?: { suscripcionActualId: string };
+  alRenovar?: { suscripcionActualId: string; fechaRenovacionEsperada?: string; precioNuevoEsperado?: number };
   /**
    * De cortesía: se le da el plan sin cobrarlo (ni recibo ni matrícula). Lo crea el SERVIDOR
    * (`/api/suscripciones/asignar`: permiso, motivo y auditoría). En una cuota regala UN ciclo y no
@@ -516,7 +518,8 @@ interface StudioContextValue {
   reactivarSuscripcion: (susId: string, confirmacion: { importe: number; caso: string }) => Promise<ResultadoEscritura>;
   cancelarSuscripcion: (susId: string) => Promise<ResultadoEscritura>;
   /** Baja a fin de periodo (true) o quitarla (false). Ver migr 20260913215533. */
-  programarBajaSuscripcion: (susId: string, programar: boolean) => Promise<ResultadoEscritura>;
+  /** `fechaEfectivaEsperada`: la que enseñó la vista previa con preaviso; si la base ya calcula otra, no se fija (409). */
+  programarBajaSuscripcion: (susId: string, programar: boolean, fechaEfectivaEsperada?: string) => Promise<ResultadoEscritura>;
   /** Mueve la fecha en que se renueva una cuota mensual (el último día cubierto; renueva al día siguiente). */
   cambiarFechaRenovacion: (susId: string, fechaISO: string) => Promise<ResultadoEscritura>;
 
@@ -600,7 +603,7 @@ interface StudioContextValue {
   checkin: (reservaId: string, snapshotOverride?: Reserva[]) => Promise<ResultadoEscritura & { aviso?: string | null }>;
   deshacerCheckin: (reservaId: string) => Promise<ResultadoEscritura>;
   marcarNoShow: (reservaId: string) => Promise<ResultadoEscritura>;
-  revertirNoShow: (reservaId: string) => Promise<ResultadoEscritura>;
+  revertirNoShow: (reservaId: string) => Promise<ResultadoEscritura & { aviso?: string | null }>;
   liberarSpot: (reservaId: string) => Promise<ResultadoEscritura>;
   asignarSpot: (sesionId: string, socioId: string, spotId: string) => Promise<ResultadoEscritura>;
 
@@ -3143,7 +3146,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       return cambiarConDiferencia(socioId, planId, opciones.cobrarDiferencia);
     }
     if (opciones.alRenovar && planId) {
-      return cambiarAlRenovar(socioId, planId, opciones.alRenovar.suscripcionActualId);
+      return cambiarAlRenovar(socioId, planId, opciones.alRenovar);
     }
     let motivoCortesia = '';
     if (opciones.sinCobro) {
@@ -3312,8 +3315,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // «Cambiar plan» de una cuota a otra manteniendo la fecha de renovación. Lo hace el
   // servidor entero (cuota nueva con la misma fecha y baja de la antigua) o nada; la
   // pantalla relee lo guardado. Sin recibo: el precio nuevo se cobra al renovar.
-  async function cambiarAlRenovar(socioId: string, planId: string, suscripcionActualId: string): Promise<ResultadoAsignarPlan> {
-    const r = await cambiarCuotaAlRenovar({ socioId, suscripcionActualId, planNuevoId: planId });
+  async function cambiarAlRenovar(
+    socioId: string, planId: string,
+    { suscripcionActualId, fechaRenovacionEsperada, precioNuevoEsperado }: NonNullable<OpcionesAsignarPlan['alRenovar']>,
+  ): Promise<ResultadoAsignarPlan> {
+    const r = await cambiarCuotaAlRenovar({
+      socioId, suscripcionActualId, planNuevoId: planId,
+      ...(fechaRenovacionEsperada ? { fechaRenovacionEsperada } : {}),
+      ...(typeof precioNuevoEsperado === 'number' ? { precioNuevoEsperado } : {}),
+    });
     if (!r.ok) throw new Error(r.error);
     setSuscripciones(prev => prev.map(s => s.id === suscripcionActualId ? { ...s, estado: 'CANCELADA' as const } : s));
     const releidas = await dbReleerSuscripciones([suscripcionActualId, r.suscripcionId]);
@@ -3492,7 +3502,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
    *
    * Escribe primero y solo entonces pinta, como `cancelarSuscripcion`.
    */
-  async function programarBajaSuscripcion(susId: string, programar: boolean): Promise<ResultadoEscritura> {
+  async function programarBajaSuscripcion(susId: string, programar: boolean, fechaEfectivaEsperada?: string): Promise<ResultadoEscritura> {
     const sus = suscripciones.find(s => s.id === susId);
     if (!sus) return { ok: false, error: 'No se encuentra esta suscripción.' };
     const plan = planesTarifa.find(p => p.id === sus.planId);
@@ -3502,7 +3512,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
     // Tarifa con preaviso: la cuenta (plazo, fecha efectiva) la hace la base por la ruta; el cliente no marca la baja a mano.
     if (plan?.bajaPreavisoDias) {
-      const r = await consultarBajaPreaviso(susId, programar ? 'confirmar' : 'revocar');
+      const r = await consultarBajaPreaviso(susId, programar ? 'confirmar' : 'revocar', programar ? fechaEfectivaEsperada : undefined);
       if (!r.ok) return { ok: false, error: r.error };
       const enPlazo = programar && r.baja.aplica && r.baja.enPlazo === true;
       setSuscripciones(prev => prev.map(s => s.id === susId ? { ...s, bajaAlVencer: enPlazo } : s));
@@ -4360,7 +4370,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // Kiosk público: el check-in (ASISTIDA + créditos + premio de referido) lo
       // hace el servidor; se re-sincroniza al terminar.
       const previas = base;
-      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn: new Date().toISOString() } : r)); // optimista
+      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn: new Date().toISOString(), asistenciaOrigen: 'PERSONA' as const } : r)); // optimista
       // Antes esto era fire-and-forget Y devolvía { ok: true } pasara lo que
       // pasara: con el token de kiosko caducado, un 429 o un 500, la pantalla
       // decía "check-in hecho" y en la BD no había nada. Es el mismo patrón que
@@ -4374,7 +4384,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
     const checkInEn = new Date().toISOString();
     const reservasActualizadas = base.map(r =>
-      r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn } : r
+      r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn, asistenciaOrigen: 'PERSONA' as const } : r
     );
     setReservas(reservasActualizadas);
     // otorgar_credito_disparador (RPC) exige que la reserva YA esté ASISTIDA
@@ -4388,7 +4398,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // sobre una asistencia que el servidor nunca llegó a registrar) sin
     // ninguna forma de detectarlo. Se revierte el optimista y se corta aquí.
     if (!res.ok) {
-      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
+      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
       return res;
     }
     // Control de acceso: con Kisi conectado, el check-in abre la puerta del
@@ -4469,7 +4479,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function marcarNoShow(reservaId: string): Promise<ResultadoEscritura> {
     const res = await dbUpdateReserva(reservaId, { estado: 'NO_ASISTIO', checkInEn: null }, 'CONFIRMADA');
     if (!res.ok) return res;
-    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'NO_ASISTIO' as const, checkInEn: null } : r));
+    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'NO_ASISTIO' as const, checkInEn: null, asistenciaOrigen: 'PERSONA' as const } : r));
     return res;
   }
 
@@ -4477,11 +4487,16 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // motivo que marcarNoShow: si esto falla en servidor pero la pantalla ya
   // muestra CONFIRMADA, la propietaria cree haber revertido algo que el
   // trigger de penalización todavía ve como no-show.
-  async function revertirNoShow(reservaId: string): Promise<ResultadoEscritura> {
+  //
+  // Asistencia segura (21-dic-2026): el trigger `trg_reservas_asistencia_origen` la anota como
+  // NO_SHOW_QUITADO, así que ni el barrido nocturno ni el check-in automático la vuelven a tocar. Si su
+  // penalización ya movió dinero (recibo, cobro), el trigger no la toca: se avisa de qué queda y dónde.
+  async function revertirNoShow(reservaId: string): Promise<ResultadoEscritura & { aviso?: string | null }> {
     const res = await dbUpdateReserva(reservaId, { estado: 'CONFIRMADA', checkInEn: null }, 'NO_ASISTIO');
     if (!res.ok) return res;
-    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
-    return res;
+    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
+    const aviso = avisoAlQuitarNoShow(await dbPenalizacionNoShowDeReserva(reservaId).catch(() => null));
+    return aviso ? { ...res, aviso } : res;
   }
 
   // Deshacer un check-in hecho por error (I-4): revierte la asistencia
@@ -4494,7 +4509,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const res = await dbUpdateReserva(reservaId, { estado: 'CONFIRMADA', checkInEn: null }, 'ASISTIDA');
     if (!res.ok) return res;
     setReservas(prev => prev.map(r => r.id === reservaId && r.estado === 'ASISTIDA'
-      ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
+      ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
     return res;
   }
 
@@ -4744,6 +4759,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Con «Es la renovación de su plan», un plan que no se pudo entregar se dice: el
     // dinero entró y ella se quedaría sin su bono o su mes.
     if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_SIN_RENOVAR };
+    if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
     if (!d.selladoOk) {
       return { ok: false, cobroRegistrado: true, error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
     }
@@ -4886,6 +4902,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       if (d.renovacionFallida) {
         return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
       }
+      // Entregándose sola (conciliador): se dice, para que nadie la renueve a mano.
+      if (d.renovacionPendiente) {
+        return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+      }
       // `numeroFactura` va al llamador: el justificante lo necesita y `facturas`
       // todavía es el array del render anterior.
       return d.selladoOk
@@ -4926,6 +4946,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const [d] = await cobrarEnServidor([reciboId], undefined, undefined, true);
     if (d?.resultado === 'aplicada') {
       if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
+      if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
       return d.selladoOk
         ? { ok: true, numeroFactura: d.numeroFactura }
         : {

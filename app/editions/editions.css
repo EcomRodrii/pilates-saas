@@ -1,0 +1,372 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Tentare Editions — la base común a todas las ediciones (cabecera, barra de capítulos, tipografía, lanzamientos,
+   dispositivos, archivo, aviso de vista previa). La dirección de arte de cada edición va en su propia hoja
+   (components/editions/<edición>/*.css): aquí solo lo que se hereda.
+   Todo cuelga de `.fe` para no tocar nada fuera de /editions.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.fe {
+  /* Una sola familia (Archivo) en todos sus anchos: los alias antiguos apuntan a ella para que nada se quede sin letra. */
+  --fe-sans: var(--fe-archivo-latin), var(--fe-archivo-ext), 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
+  --fe-serif-f: var(--fe-sans);
+  --fe-mono-f: var(--fe-sans);
+  --fe-cartel: 62%;            /* anchura de los titulares de cartel */
+  --fe-noche: #0d0e0a;         /* negro con un punto de oliva: el de la marca, apagado */
+  --fe-tinta: #121410;
+  --fe-crema: #f6f2ea;
+  --fe-papel: #ffffff;
+  --fe-suave: #3d4136;
+  --fe-linea: rgba(18, 20, 16, 0.9);
+  /* El degradado del logo de Tentare (turquesa → rosa): la única nota fuera de la paleta, como en la marca. */
+  --fe-degradado: linear-gradient(90deg, #5fd4c4 0%, #8fb8f0 38%, #d9a3e6 68%, #f49ab8 100%);
+  --fe-cab-alto: 64px;
+  --fe-barra-alto: 56px;
+  --fe-margen: clamp(20px, 4.4vw, 72px);
+  --fe-max: 1440px;
+  --fe-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: relative;
+  min-height: 100vh;
+  background: var(--fe-crema);
+  color: var(--fe-tinta);
+  font-family: var(--fe-sans);
+  font-size: 18px;
+  line-height: 1.5;
+  font-stretch: 100%;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+.fe *, .fe *::before, .fe *::after { box-sizing: border-box; }
+.fe ::selection { background: #d9a3e6; color: var(--fe-noche); }
+/* Sin peso de más: `.fe a` pisaba el color de `.fe-boton` y dejaba el texto del botón crema sobre crema. */
+.fe :where(a) { color: inherit; }
+.fe :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+.fe img { max-width: 100%; display: block; }
+.fe h1, .fe h2, .fe h3, .fe h4, .fe p, .fe ul, .fe ol, .fe figure { margin: 0; }
+.fe ul, .fe ol { padding: 0; list-style: none; }
+.fe button { font: inherit; color: inherit; }
+
+/* Saltar al contenido */
+.fe-saltar {
+  position: absolute; left: 12px; top: -60px; z-index: 100;
+  background: var(--fe-tinta); color: var(--fe-crema); padding: 10px 16px; border-radius: 999px;
+  font-weight: 600; text-decoration: none; transition: top 0.2s;
+}
+.fe-saltar:focus { top: 12px; }
+
+/* El grano de papel: un ruido SVG muy tenue encima de los fondos de color (cuesta un fondo, no un canvas). */
+.fe-grano { position: relative; isolation: isolate; }
+.fe-grano::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.32; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3  0 0 0 0 .25  0 0 0 0 .2  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.fe-envoltura { width: 100%; max-width: var(--fe-max); margin: 0 auto; padding: 0 var(--fe-margen); }
+
+/* ── Tipografía ──────────────────────────────────────────────────────────── */
+/* Etiquetas: la misma Archivo, seminegra y en versal. */
+.fe-mono { font-family: var(--fe-sans); font-stretch: 100%; font-size: 12.5px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; }
+/* El «acento» ya no es otra letra: es la misma palabra en el color del capítulo. */
+.fe-serifa { font-style: normal; color: var(--fe-acento, inherit); }
+/* Titular de cartel: Archivo al 62 % de anchura y 900 de peso, en versal, apretado. */
+.fe-cartel { font-stretch: var(--fe-cartel); font-weight: 900; text-transform: uppercase; line-height: 0.84; letter-spacing: -0.012em; }
+.fe-titular {
+  font-stretch: 75%; font-weight: 850; letter-spacing: -0.02em; line-height: 0.95; text-wrap: balance;
+  font-size: clamp(2.5rem, 6.2vw, 6.4rem);
+}
+.fe-entradilla { font-size: clamp(1.12rem, 1.6vw, 1.42rem); line-height: 1.45; max-width: 36ch; text-wrap: pretty; }
+
+/* ── Cabecera ────────────────────────────────────────────────────────────── */
+.fe-cab {
+  position: absolute; inset: 0 0 auto 0; z-index: 30; height: var(--fe-cab-alto);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 var(--fe-margen); color: var(--fe-cab-color, var(--fe-crema));
+}
+.fe-cab-marca { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+.fe-cab-marca svg { height: 22px; width: auto; }
+.fe-cab-marca .fe-mono { opacity: 0.78; padding-left: 12px; border-left: 1px solid currentColor; }
+.fe-cab-acciones { display: flex; align-items: center; gap: 8px; }
+.fe-cab-enlace { text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 12px; border-radius: 999px; opacity: 0.86; }
+.fe-cab-enlace:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.fe-boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px;
+  padding: 10px 20px; border-radius: 999px; border: 0; cursor: pointer; text-decoration: none;
+  font-size: 15px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap;
+  background: var(--fe-boton-fondo, var(--fe-crema)); color: var(--fe-boton-texto, var(--fe-noche));
+  transition: transform 0.25s var(--fe-ease), background 0.2s, box-shadow 0.25s;
+}
+.fe-boton:hover { transform: translateY(-1px); box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.45); }
+.fe-boton:active { transform: translateY(0); }
+.fe-boton--linea { background: transparent; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor; }
+.fe-boton--linea:hover { box-shadow: inset 0 0 0 1.5px currentColor, 0 8px 22px -12px rgba(0, 0, 0, 0.3); }
+@media (max-width: 640px) { .fe-cab-enlace--secundario { display: none; } .fe-cab-marca .fe-mono { display: none; } }
+
+/* ── Barra de capítulos (components/editions/barra-capitulos.tsx) ─────────── */
+/* Como la de Shopify Editions: negra, a todo el ancho, con el capítulo en curso sobre su color intenso, que se llena de
+   izquierda a derecha con lo que llevas leído; a la derecha, el índice. */
+.fe-barra {
+  position: fixed; inset: 0 0 auto 0; z-index: 50; height: var(--fe-barra-alto); background: #000; color: #fff;
+  transform: translateY(-100%); transition: transform 0.4s var(--fe-ease);
+}
+.fe-barra[data-visible='true'] { transform: none; }
+.fe-barra-movil {
+  all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 14px; width: 100%; height: 100%;
+  padding: 0 var(--fe-margen); cursor: pointer; overflow: hidden;
+}
+.fe-barra-movil:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.fe-barra-relleno {
+  position: absolute; inset: 0 auto 0 0; width: max(calc(var(--fe-margen) + 210px), calc(100% * var(--avance, 0)));
+  background: var(--fe-intenso, #333); transition: background 0.4s ease;
+}
+.fe-barra-num, .fe-barra-movil strong { position: relative; }
+.fe-barra-num { font-size: 15px; font-weight: 400; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.fe-barra-movil strong { font-size: 16px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
+.fe-barra-menu { position: relative; margin-left: auto; display: grid; place-items: center; width: 40px; height: 40px; }
+.fe-barra-menu svg { width: 24px; height: 24px; }
+.fe-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* El índice completo, a pantalla entera */
+.fe-hoja {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  background: #000; color: #fff; padding: 18px var(--fe-margen) 28px; overflow-y: auto;
+  animation: fe-subir 0.35s var(--fe-ease);
+}
+@keyframes fe-subir { from { opacity: 0; transform: translateY(16px); } }
+.fe-hoja-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.fe-hoja-cerrar { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; font-size: 22px; line-height: 1; }
+.fe-hoja a { display: flex; align-items: baseline; gap: 14px; padding: 14px 0; border-top: 1px solid rgba(255, 255, 255, 0.18); text-decoration: none; }
+.fe-hoja a strong { font-stretch: var(--fe-cartel); font-size: clamp(34px, 7vw, 64px); font-weight: 900; text-transform: uppercase; line-height: 1; }
+.fe-hoja a[aria-current='true'] strong { color: var(--fe-intenso-hoja, #f5a9e4); }
+
+/* ── Capítulo: tonos (pastel de fondo e intenso para la barra y los acentos) ── */
+[data-tono='albaricoque'] { --fe-fondo: #fbdfcb; --fe-intenso: #f2551c; --fe-acento: #a63c10; }
+[data-tono='cielo']       { --fe-fondo: #d3e3fb; --fe-intenso: #2a4dff; --fe-acento: #1d39b8; }
+[data-tono='rosa']        { --fe-fondo: #f7d3ec; --fe-intenso: #e0189a; --fe-acento: #a11471; }
+[data-tono='salvia']      { --fe-fondo: #cff0df; --fe-intenso: #089e66; --fe-acento: #066b46; }
+[data-tono='arena']       { --fe-fondo: #f5efcb; --fe-intenso: #c49100; --fe-acento: #7d5d00; }
+[data-tono='sol']         { --fe-fondo: #fde6ad; --fe-intenso: #f07d00; --fe-acento: #9a4f00; }
+[data-tono='lavanda']     { --fe-fondo: #ddd6fd; --fe-intenso: #6a3cff; --fe-acento: #4b26c4; }
+[data-tono='tinta']       { --fe-fondo: #121318; --fe-intenso: #4f6dff; --fe-acento: #9fb2ff; }
+
+/* Disponibilidad: dice la verdad de quién lo tiene, en una línea sin adornos */
+.fe-disp { display: inline-flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; color: var(--fe-acento); line-height: 1.4; }
+.fe-disp::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
+.fe-disp[data-tipo='activa']::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.fe-disp small { font-size: inherit; font-weight: 500; opacity: 0.85; }
+
+/* Resaltado breve al llegar por un enlace directo */
+.fe-lz:target h3, .fe27-tarjeta:target h3 { animation: fe-destello 2.2s var(--fe-ease); }
+@keyframes fe-destello { 0%, 30% { background: color-mix(in srgb, var(--fe-intenso) 25%, transparent); } 100% { background: transparent; } }
+
+/* ── Dispositivos ───────────────────────────────────────────────────────── */
+.fe-iphone {
+  --w: 300px; position: relative; width: var(--w); aspect-ratio: 9 / 19.5; flex: none;
+  border-radius: calc(var(--w) * 0.165); padding: calc(var(--w) * 0.035);
+  background: linear-gradient(145deg, #3a3d42, #16181b 38%, #2b2e33 62%, #101113);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.14), inset 0 0 0 calc(var(--w) * 0.012) #0a0b0c,
+    0 50px 80px -40px rgba(20, 14, 8, 0.55), 0 22px 40px -24px rgba(20, 14, 8, 0.45);
+}
+.fe-iphone-pantalla { position: relative; width: 100%; height: 100%; border-radius: calc(var(--w) * 0.132); overflow: hidden; background: #fff; isolation: isolate; }
+/* Las capturas empiezan bajo la barra de estado, como en el teléfono: la isla y la hora no tapan la cabecera de la app. */
+.fe-iphone-pantalla > img { position: absolute; left: 0; top: calc(var(--w) * 0.12); width: 100%; height: calc(100% - var(--w) * 0.12); object-fit: cover; object-position: top; }
+.fe-iphone-isla {
+  position: absolute; z-index: 20; top: calc(var(--w) * 0.032); left: 50%; transform: translateX(-50%);
+  width: 33%; height: calc(var(--w) * 0.098); border-radius: 999px; background: #050505;
+}
+.fe-iphone-estado {
+  position: absolute; z-index: 19; inset: 0 0 auto 0; height: calc(var(--w) * 0.16); display: flex; align-items: center; justify-content: space-between;
+  padding: calc(var(--w) * 0.02) calc(var(--w) * 0.085) 0; font-size: calc(var(--w) * 0.05); font-weight: 650; letter-spacing: -0.01em; color: var(--fe-estado, #111);
+  font-family: -apple-system, 'SF Pro Text', var(--fe-sans);
+}
+.fe-iphone-estado span:last-child { display: inline-flex; gap: 4px; align-items: center; }
+.fe-iphone-estado svg { height: calc(var(--w) * 0.038); width: auto; }
+
+.fe-portatil { position: relative; width: 100%; }
+.fe-portatil-tapa {
+  position: relative; margin: 0 7%; aspect-ratio: 16 / 10.2; border-radius: 18px 18px 6px 6px; padding: 1.6% 1.6% 2.2%;
+  background: linear-gradient(#2b2e33, #17191c); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.1), 0 40px 70px -40px rgba(20, 14, 8, 0.55);
+}
+.fe-portatil-pantalla { width: 100%; height: 100%; overflow: hidden; border-radius: 6px; background: #fff; position: relative; }
+.fe-portatil-pantalla > img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.fe-portatil-base {
+  height: clamp(10px, 1.6vw, 20px); border-radius: 0 0 22px 22px / 0 0 14px 14px;
+  background: linear-gradient(#d9dadd, #a9abaf 55%, #8a8c90); position: relative;
+}
+.fe-portatil-base::before { content: ''; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 16%; height: 38%; border-radius: 0 0 10px 10px; background: rgba(0, 0, 0, 0.18); }
+
+/* ── Revelado al hacer scroll (solo si hay JS y movimiento) ─────────────── */
+.fe-anim .fe-rv { opacity: 0; transform: translateY(28px); transition: opacity 0.9s var(--fe-ease), transform 1.1s var(--fe-ease); transition-delay: var(--rv-retraso, 0s); }
+.fe-anim .fe-rv.fe-visto { opacity: 1; transform: none; }
+
+/* ── Aviso de vista previa ──────────────────────────────────────────────── */
+.fe-vp {
+  position: fixed; left: 50%; bottom: 16px; z-index: 80; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px; max-width: calc(100vw - 24px);
+  background: #101317; color: #f7f3ec; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 13.5px; font-family: var(--fe-sans);
+}
+.fe-vp b { font-weight: 650; }
+.fe-vp span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fe-vp i { width: 8px; height: 8px; border-radius: 50%; background: #f0b58a; flex: none; box-shadow: 0 0 0 4px rgba(240, 181, 138, 0.2); }
+.fe-vp a { flex: none; text-decoration: none; padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-weight: 600; }
+.fe-vp a:hover { background: rgba(255, 255, 255, 0.18); }
+
+/* ── Archivo (/editions): la pila de discos (components/editions/estanteria.tsx) ── */
+.fe:has(.fe-archivo) { --fe-cab-color: #141513; --fe-boton-fondo: #141513; --fe-boton-texto: #fff; }
+.fe-archivo {
+  min-height: 100svh; display: flex; flex-direction: column; color: #141513;
+  background: radial-gradient(70% 45% at 50% 40%, #ededeb, transparent 75%), linear-gradient(180deg, #e2e2df, #cdcdc9);
+}
+.fe-archivo-cab { padding: calc(var(--fe-cab-alto) + 10px) var(--fe-margen) 0; display: flex; flex-direction: column; gap: 2px; }
+.fe-archivo-cab h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.fe-archivo-cab p { font-size: 15px; line-height: 1.3; color: #4d4f48; }
+
+.fe-estante { flex: 1; display: flex; flex-direction: column; min-height: calc(100svh - var(--fe-cab-alto) - 60px); }
+.fe-pila-escena { flex: 1; position: relative; min-height: 460px; perspective: 1600px; perspective-origin: 50% -10%; touch-action: none; overflow: hidden; }
+.fe-pila { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.fe-pila li {
+  --lado: min(80vw, 50svh, 560px);
+  position: absolute; left: 50%; top: 50%; width: var(--lado); aspect-ratio: 1; margin: calc(var(--lado) / -2) 0 0 calc(var(--lado) / -2);
+  z-index: calc(20 - var(--k)); transform-style: preserve-3d; transform-origin: 50% 100%;
+  transition: transform 0.75s var(--fe-ease), opacity 0.5s ease, filter 0.5s ease;
+}
+/* La pila: la elegida casi de pie; las más antiguas, tumbadas hacia atrás y escalonadas hacia arriba (se les ve la franja
+   del título, como en una caja de discos); las más nuevas que ella, tumbadas por delante, abajo. */
+.fe-pila li { z-index: calc(20 - var(--k)); }
+.fe-pila li[data-k='actual'] { transform: translateY(16%) rotateX(22deg); }
+.fe-pila li[data-k='detras'] { transform: translateY(calc(-34% - var(--k) * 12%)) translateZ(calc(var(--k) * -90px)) rotateX(60deg); }
+.fe-pila li[data-k='delante'] { transform: translateY(calc(60% - var(--k) * 8%)) translateZ(calc(var(--k) * -50px)) rotateX(68deg); }
+/* Fuera de la pila: la elegida, plana y arriba; las demás, desenfocadas debajo. */
+.fe-estante:not([data-modo='pila']) .fe-pila li { transform: translateY(calc(74% - var(--k) * 9%)) translateZ(calc(var(--k) * -90px)) rotateX(64deg); filter: blur(6px); opacity: 0.85; }
+.fe-estante:not([data-modo='pila']) .fe-pila li[data-fuera] { transform: translateY(-10%) rotateX(0deg) scale(1.02); filter: none; opacity: 1; z-index: 30; }
+.fe-pila-disco {
+  all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 3px; overflow: hidden;
+  box-shadow: 0 36px 50px -30px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.16);
+}
+.fe-pila-disco:focus-visible { outline: 3px solid #141513; outline-offset: 5px; }
+.fe-pila-cara { display: block; width: 100%; height: 100%; }
+.fe-pila li[data-fuera] .fe-pila-cara { animation: fe-vuelta 0.65s var(--fe-ease) both; }
+.fe-pila li[data-fuera] .fe-pila-cara[data-cara='atras'] { animation-name: fe-vuelta-atras; }
+@keyframes fe-vuelta { from { transform: rotateY(-90deg); } }
+@keyframes fe-vuelta-atras { from { transform: rotateY(90deg); } }
+
+.fe-estante-barra {
+  position: sticky; bottom: 0; z-index: 40; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px clamp(16px, 3vw, 32px) calc(16px + env(safe-area-inset-bottom));
+}
+.fe-estante-barra p { display: flex; flex-direction: column; font-size: 14.5px; line-height: 1.3; min-width: 0; }
+.fe-estante-barra p > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* El aviso de vista previa flota abajo: la barra se aparta para no quedar debajo. */
+.fe:has(.fe-vp) .fe-estante-barra { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+.fe-estante-barra small { color: #5b5d56; font-size: 12.5px; }
+.fe-estante-barra b { font-weight: 650; }
+.fe-estante-barra div { display: flex; gap: 8px; flex: none; }
+.fe-pastilla {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; cursor: pointer; font: 600 14px/1 var(--fe-sans); padding: 13px 18px;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.7); color: #141513; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); transition: background 0.2s;
+}
+.fe-pastilla:hover { background: #fff; }
+.fe-pastilla--abrir, .fe-pastilla--abrir:hover { background: #141513; color: #fff; }
+.fe-pastilla:focus-visible { outline: 3px solid #141513; outline-offset: 3px; }
+.fe-estante-vacio { padding: 40px var(--fe-margen); }
+
+/* ── La caja de una novedad (components/editions/caja.tsx): frente, canto y tapa, solo CSS ── */
+.fe-caja {
+  --s: 120px; --h: calc(var(--s) * 1.14); --d: calc(var(--s) * 0.34); --r: calc(var(--s) * 0.15);
+  --a: #c9f4ff; --b: #7fb8ff; --c: #4a6fd0;
+  position: relative; display: inline-block; flex: none; width: calc(var(--s) * 1.2); height: calc(var(--h) * 1.16); perspective: calc(var(--s) * 8);
+}
+.fe-caja[data-tono='turquesa'] { --a: #c4fff1; --b: #5fd3e8; --c: #2c86b0; }
+.fe-caja[data-tono='rosa'] { --a: #ffd6f1; --b: #ee8fdc; --c: #a04ec0; }
+.fe-caja[data-tono='lima'] { --a: #f5ffb4; --b: #99e391; --c: #3d9a6c; }
+.fe-caja[data-tono='azul'] { --a: #d6e9ff; --b: #8ba4ff; --c: #4b4dc4; }
+.fe-caja[data-tono='melocoton'] { --a: #ffe3c8; --b: #ff9fae; --c: #c35a80; }
+.fe-caja[data-tono='violeta'] { --a: #eadbff; --b: #ae8cff; --c: #6a40c8; }
+.fe-caja[data-tono='sol'] { --a: #fff7bd; --b: #ffc56e; --c: #cf6c2c; }
+.fe-caja::after {
+  content: ''; position: absolute; left: 6%; right: 0; bottom: 0; height: 14%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(30, 16, 60, 0.32), transparent); filter: blur(calc(var(--s) * 0.03));
+}
+.fe-caja-cuerpo {
+  position: absolute; left: calc(var(--s) * 0.04); top: calc(var(--h) * 0.06); width: var(--s); height: var(--h);
+  transform-style: preserve-3d; transform: rotateX(-11deg) rotateY(-26deg);
+}
+.fe-caja-cara { position: absolute; display: block; border-radius: var(--r); }
+.fe-caja-frente {
+  inset: 0; transform: translateZ(calc(var(--d) / 2)); overflow: hidden; display: flex; flex-direction: column; align-items: center;
+  padding: 11% 9% 10%; color: #18142a;
+  background:
+    radial-gradient(90% 60% at 18% 8%, rgba(255, 255, 255, 0.85), transparent 55%),
+    radial-gradient(70% 50% at 90% 100%, color-mix(in oklab, var(--c) 55%, transparent), transparent 70%),
+    linear-gradient(160deg, var(--a) 0%, var(--b) 100%);
+  box-shadow: inset 0 0 0 calc(var(--s) * 0.014) rgba(255, 255, 255, 0.6), inset 0 calc(var(--s) * -0.05) calc(var(--s) * 0.1) rgba(20, 10, 50, 0.12);
+}
+.fe-caja-canto { top: 0; left: calc(var(--s) - var(--d) / 2); width: var(--d); height: var(--h); transform: rotateY(90deg); background: linear-gradient(180deg, var(--b), var(--c)); }
+.fe-caja-tapa { left: 0; top: calc(var(--d) / -2); width: var(--s); height: var(--d); transform: rotateX(90deg); background: linear-gradient(90deg, #fff, var(--a) 60%); }
+.fe-caja-frente small { font: 800 calc(var(--s) * 0.065)/1 var(--fe-sans); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
+.fe-caja-frente b {
+  display: flex; flex-direction: column; align-items: center; margin-top: calc(var(--s) * 0.07); text-align: center;
+  font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 0.86; letter-spacing: 0;
+  font-size: min(calc(var(--s) * 0.3), calc(var(--s) * 1.6 / var(--letras)));
+  color: #fff; -webkit-text-stroke: calc(var(--s) * 0.016) #18142a; paint-order: stroke fill;
+}
+.fe-caja-icono { margin-top: auto; width: calc(var(--s) * 0.3); height: calc(var(--s) * 0.3); color: #18142a; }
+
+/* ── Las portadas (components/editions/portadas.tsx): cada edición, su mundo ── */
+.fe-cub { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; container-type: inline-size; text-align: left; color: #fff; }
+.fe-cub-arte { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+/* Un velo abajo para que el nombre se lea sobre la imagen. */
+.fe-cub-velo { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(4, 5, 15, 0.82) 100%); }
+.fe-cub-ceja { position: absolute; left: 6cqi; top: 5.5cqi; font: 700 2.9cqi/1 var(--fe-sans); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.85; }
+.fe-cub-nombre {
+  position: absolute; left: 5.5cqi; right: 30cqi; bottom: 5cqi; font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%;
+  text-transform: uppercase; font-size: 12.5cqi; line-height: 0.84; letter-spacing: -0.005em; text-wrap: balance;
+}
+
+/* 2027 · Constelación: los astros de color laten despacio; la pegatina es holográfica */
+.fe-cub[data-portada='2027'] .fe-cub-nombre { text-shadow: 0 0 4cqi rgba(143, 184, 240, 0.45); }
+.fe-cub-pegatina {
+  position: absolute; right: 5cqi; bottom: 6cqi; width: 21cqi; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; rotate: -12deg;
+  background: conic-gradient(from 40deg, #5fd4c4, #8fb8f0, #d9a3e6, #f49ab8, #ffe1a8, #5fd4c4); box-shadow: 0 1.4cqi 3cqi rgba(0, 0, 0, 0.45), inset 0 0 0 0.6cqi rgba(255, 255, 255, 0.5);
+}
+.fe-cub-pegatina span { width: 78%; text-align: center; color: #0b1033; font: 900 3cqi/0.95 var(--fe-sans); font-stretch: 62%; text-transform: uppercase; }
+
+/* Invierno 26 · Cristal escarchado: «250+» grabado en el hielo y un reflejo que cruza */
+.fe-cub[data-portada='invierno-26'] { color: #0f2d4d; }
+.fe-cub-grabado text { font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; font-size: 520px; letter-spacing: -8px; }
+.fe-cub[data-portada='invierno-26'] .fe-cub-nombre { color: #fff; right: 6cqi; text-shadow: 0 0.5cqi 2cqi rgba(15, 45, 77, 0.45); }
+.fe-cub-pie { position: absolute; left: 6cqi; bottom: 18cqi; color: #fff; font: 700 2.9cqi/1 var(--fe-sans); letter-spacing: 0.08em; text-transform: uppercase; }
+.fe-cub-reflejo {
+  position: absolute; inset: -20%; pointer-events: none; mix-blend-mode: soft-light;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.85) 48%, transparent 58%);
+  animation: fe-cub-reflejo 7s ease-in-out infinite; transform: translateX(-60%);
+}
+@keyframes fe-cub-reflejo { 40%, 100% { transform: translateX(60%); } }
+
+/* El reverso: lo que trae, en versal, y el QR */
+.fe-cub-reverso { padding: 6.5cqi 6.5cqi 6cqi; display: flex; flex-direction: column; justify-content: space-between; color: #fff; }
+.fe-cub-reverso[data-portada='invierno-26'] { color: #fff; }
+.fe-cub-reverso[data-portada='2027'] { --marca: #d9a3e6; background: radial-gradient(70% 55% at 75% 20%, #1d2a6b, transparent 70%), linear-gradient(160deg, #0b1033, #04050f); }
+.fe-cub-reverso[data-portada='invierno-26'] { --marca: #9fd0ff; background: radial-gradient(80% 60% at 78% 18%, #2f6fc0, transparent 70%), linear-gradient(160deg, #153b6c, #0a1b36); }
+.fe-rev-lista { font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; text-transform: uppercase; font-size: 7.4cqi; line-height: 0.98; letter-spacing: 0; text-wrap: pretty; }
+.fe-rev-lista i { font-style: normal; color: var(--marca); }
+.fe-rev-pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 4cqi; }
+.fe-rev-firma { display: flex; align-items: center; gap: 2.4cqi; font: 600 2.9cqi/1.25 var(--fe-sans); opacity: 0.9; }
+.fe-rev-logo { width: 7.5cqi; display: block; }
+.fe-rev-logo svg { width: 100%; height: auto; display: block; }
+.fe-rev-qr { width: 19cqi; height: 19cqi; border-radius: 1.4cqi; flex: none; }
+
+@media (min-width: 900px) {
+  .fe-pila li { --lado: min(44vw, 58svh, 600px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fe *, .fe *::before, .fe *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .fe-pila li { transition: none !important; }
+}
+html:has(.fe) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.fe) { scroll-behavior: auto; } }
+

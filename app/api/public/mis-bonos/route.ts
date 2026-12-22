@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { resolverStudioPorSlug, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
-import { leerMovimientosBono, leerSemanaCuota, suscripcionesSuyas, type Cursor } from '@/lib/student/mis-bonos-servidor';
+import { cursorDesde, leerMovimientosBono, leerSemanaCuota, suscripcionesSuyas } from '@/lib/student/mis-bonos-servidor';
 
 // Bonos de la alumna (P4, 5-oct-2026): los movimientos de un bono suyo (del ledger de derechos) y «esta semana» de su
 // cuota con tope. Es lo único de esa pantalla que no viaja en el payload cacheado de studio-data. Solo LECTURA.
@@ -28,12 +28,7 @@ export async function POST(req: NextRequest) {
   const bono = typeof body?.bono === 'string' && body.bono ? body.bono : null;
   const semanaDe = Array.isArray(body?.semanaDe) ? body.semanaDe.filter((x): x is string => typeof x === 'string' && !!x).slice(0, 3) : [];
   const limite = typeof body?.limite === 'number' && Number.isInteger(body.limite) ? Math.min(50, Math.max(1, body.limite)) : 4;
-  const a = body?.antes as { creadoEn?: unknown; id?: unknown } | null | undefined;
-  // El cursor va DENTRO de un filtro de PostgREST: solo una fecha ISO y un uuid, nada que pueda abrir otro filtro.
-  const antes: Cursor | null = a && typeof a.creadoEn === 'string' && typeof a.id === 'string'
-    && /^[0-9T:.+\-Z ]{10,40}$/.test(a.creadoEn) && !Number.isNaN(Date.parse(a.creadoEn))
-    && /^[0-9a-f-]{36}$/i.test(a.id)
-    ? { creadoEn: a.creadoEn, id: a.id } : null;
+  const antes = cursorDesde(body?.antes);
   if (!bono && semanaDe.length === 0) return errorPeticion('No hay nada que pedir.');
 
   const user = await verificarUsuarioSupabase(req);

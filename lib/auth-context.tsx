@@ -9,6 +9,7 @@ import { captchaGastado } from './auth/captcha-usado.ts';
 import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { setCurrentStudioId, setJwtCaducadoListener } from './supabase-data';
+import { vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
 import { decidirRecuperacionJwt, esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 
 // A-3: marca de la última recarga por sesión caducada (anti-bucle, ver
@@ -390,6 +391,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // different account signing in on this device) inherit this user's
     // resolved studio id. Empty sentinel = matches no tenant.
     setCurrentStudioId('');
+    // Tentare Manager comparte sesión con el panel: lo que guardó para verse sin red se va con ella.
+    try { vaciarCacheManager(window.localStorage); } catch { /* modo privado */ }
   }
 
   // Fase 1 del perfil de la propietaria (sin fila en `instructores`, que es

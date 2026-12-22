@@ -22,6 +22,8 @@
 // (prior bayesiano), así que 1 de 1 no es "100% de riesgo".
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { esSinComprobar } from './asistencia/sin-comprobar.ts';
+
 const MS_DIA = 86400000;
 
 /** Ventana de historial considerada. */
@@ -50,6 +52,8 @@ export interface ReservaHistorica {
   estado: string;
   /** ISO de inicio de la sesión. */
   fecha: string;
+  /** `reservas.asistencia_origen`. Un NO_ASISTIO del SISTEMA es «sin comprobar»: nadie sabe si vino, no cuenta. */
+  asistenciaOrigen?: string | null;
 }
 
 export interface RiesgoNoShow {
@@ -82,6 +86,8 @@ export function riesgoNoShow(historial: ReservaHistorica[], now: Date): RiesgoNo
   const desde = now.getTime() - VENTANA_DIAS * MS_DIA;
   const resueltasArr = historial.filter(r => {
     if (r.estado !== 'ASISTIDA' && r.estado !== 'NO_ASISTIO') return false;
+    // Asistencia segura: lo que cerró el barrido sin que nadie pasara lista no es plantón ni asistencia.
+    if (esSinComprobar(r.estado, r.asistenciaOrigen)) return false;
     const t = new Date(r.fecha).getTime();
     return Number.isFinite(t) && t >= desde && t <= now.getTime();
   });

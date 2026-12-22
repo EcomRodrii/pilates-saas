@@ -1,0 +1,12 @@
+.prueba-software { border: 1px solid #DCE7DF; border-radius: 20px; padding: clamp(16px, 4vw, 28px); background: #F7FAF8; margin: 24px 0; overflow-wrap: anywhere; }
+.prueba-software fieldset { border: 1px solid #DCE7DF; border-radius: 12px; min-width: 0; padding: 16px; margin: 24px 0; }
+.prueba-software legend { font-weight: 700; padding: 0 6px; }
+.prueba-software label { display: block; font-size: 15px; font-weight: 600; }
+.prueba-software select, .prueba-software input[type="text"] { display: block; width: 100%; max-width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #B7CBBE; border-radius: 8px; background: #FFF; color: #173C29; font: inherit; margin-top: 8px; }
+.prueba-software-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.prueba-software .prueba-software-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; }
+.prueba-software-casos { padding-left: 22px; }
+.prueba-software-casos > li { margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #DCE7DF; }
+.prueba-software .prueba-software-descarga { display: inline-block; padding: 12px 18px; border-radius: 10px; background: #214E36; color: #FFF; font-weight: 700; text-decoration: none; }
+.prueba-software :focus-visible { outline: 3px solid #2563EB; outline-offset: 3px; }
+@media (max-width: 560px) { .prueba-software-campos { grid-template-columns: 1fr; } }

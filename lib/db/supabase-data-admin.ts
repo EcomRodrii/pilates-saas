@@ -2245,8 +2245,18 @@ interface FilaPendienteNoShow {
   id: string;
   studio_id: string;
   sesion_id: string;
+  /** Solo llegan null o 'ASISTENCIA_QUITADA': las de 'NO_SHOW_QUITADO' no se leen. */
+  asistencia_correccion?: string | null;
   sesiones?: { tipo_clase_id?: string | null } | { tipo_clase_id?: string | null }[] | null;
 }
+
+/**
+ * Asistencia segura (21-dic-2026, migración 20261221130000). Qué reservas CONFIRMADA puede cerrar el barrido como
+ * «sin comprobar»: las que nadie ha corregido y aquellas a las que una persona QUITÓ la asistencia (deshizo un
+ * «asistió»; si no, se quedarían CONFIRMADA para siempre en una clase terminada). Nunca las que una persona sacó
+ * de un no-show (NO_SHOW_QUITADO): ahí manda ella. La columna la escribe solo el trigger de origen.
+ */
+const FILTRO_BARRIBLE_POR_NO_SHOW = 'asistencia_correccion.is.null,asistencia_correccion.eq.ASISTENCIA_QUITADA';
 
 const idSesionDe = (r: FilaPendienteNoShow): string => r.sesion_id;
 
@@ -2328,8 +2338,9 @@ export async function barrerNoShows(nowISO: string) {
       .from('reservas')
       // `studio_id` y `tipo_clase_id` viajan para poder resolver si en esa clase
       // se pasa lista — ver el reparto justo debajo del bucle de lectura.
-      .select('id, studio_id, sesion_id, sesiones!inner(fin, cancelada, tipo_clase_id)')
+      .select('id, studio_id, sesion_id, asistencia_correccion, sesiones!inner(fin, cancelada, tipo_clase_id)')
       .eq('estado', 'CONFIRMADA')
+      .or(FILTRO_BARRIBLE_POR_NO_SHOW)
       .eq('sesiones.cancelada', false)
       .lt('sesiones.fin', nowISO)
       .gte('sesiones.fin', desdeISO)
@@ -2360,9 +2371,14 @@ export async function barrerNoShows(nowISO: string) {
   // `marcarAsistidasAutomaticamente` (`checkinPublico`, idempotente). Este
   // barrido pasa a ser también su red: el de check-in solo mira 2 h atrás, así
   // que una caída más larga dejaba esas reservas atascadas para siempre.
+  //
+  // Excepción: una reserva a la que una persona QUITÓ la asistencia no se da por asistida ni siquiera en una clase
+  // sin lista (sería pisar su corrección). Se cierra como «sin comprobar», que no se cobra: el trigger de
+  // penalización nunca penaliza un no-show del sistema en una clase sin lista.
   const sinLista = new Set(await sesionesSinPasarLista(admin, pendientes));
-  const paraAsistir = pendientes.filter(r => sinLista.has(idSesionDe(r)));
-  const ids = pendientes.filter(r => !sinLista.has(idSesionDe(r))).map(r => r.id);
+  const asistenciaQuitada = (r: FilaPendienteNoShow) => r.asistencia_correccion === 'ASISTENCIA_QUITADA';
+  const paraAsistir = pendientes.filter(r => sinLista.has(idSesionDe(r)) && !asistenciaQuitada(r));
+  const ids = pendientes.filter(r => !sinLista.has(idSesionDe(r)) || asistenciaQuitada(r)).map(r => r.id);
 
   let asistidasDeRescate = 0;
   for (const r of paraAsistir) {
@@ -2380,8 +2396,10 @@ export async function barrerNoShows(nowISO: string) {
       .in('id', lote)
       // Se mantiene el filtro por estado aunque ya se filtró al leer: entre la
       // lectura y este UPDATE alguien puede haber cancelado o marcado asistencia
-      // desde el panel, y no queremos pisar ese cambio con una falta.
+      // desde el panel, y no queremos pisar ese cambio con una falta. Lo mismo con
+      // la corrección: si una persona acaba de quitar el no-show, manda ella.
       .eq('estado', 'CONFIRMADA')
+      .or(FILTRO_BARRIBLE_POR_NO_SHOW)
       .select('id');
     if (updErr) throw new Error(updErr.message);
     marcadas += (upd ?? []).length;
@@ -8078,7 +8096,15 @@ export async function validarKioskToken(studioId: string, token: string | null):
 // si es la primera clase de una socia referida, premia a quien la invitó (con
 // tope mensual). La reserva debe pertenecer al estudio.
 
-export async function checkinPublico(params: { studioId: string; reservaId: string; origen?: 'PERSONA' | 'SISTEMA' }) {
+export async function checkinPublico(params: {
+  studioId: string; reservaId: string; origen?: 'PERSONA' | 'SISTEMA';
+  /**
+   * «Ha venido» sobre una falta (solo una persona del equipo): NO_ASISTIO → ASISTIDA en UN solo UPDATE. Antes eran
+   * dos (falta → confirmada → asistida): si el segundo fallaba, la reserva se quedaba confirmada con la penalización
+   * ya retirada. Los triggers de `reservas` retiran la penalización en la misma transacción.
+   */
+  corrigeFalta?: boolean;
+}) {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
@@ -8086,14 +8112,16 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
     .from('reservas').select('*').eq('id', params.reservaId).eq('studio_id', params.studioId).maybeSingle();
   if (!resRow) return { error: 'Reserva no encontrada' as const };
   const reserva = mapReserva(resRow as RowReservas);
-  if (reserva.estado === 'ASISTIDA') return { ok: true as const }; // idempotente
+  // Idempotente. `yaEstaba` deja a quien llama distinguir «ya la había marcado otra persona» (no cambió nada).
+  if (reserva.estado === 'ASISTIDA') return { ok: true as const, yaEstaba: true as const };
   // Solo se hace check-in de una reserva CONFIRMADA. Antes cualquier otro estado
   // (LISTA_ESPERA, CANCELADA, NO_ASISTIO) se sobrescribía a ASISTIDA: como los IDs
   // de reserva son públicos (fetchPublicStudioData los expone), con el kiosk-token
   // se podía resucitar una reserva CANCELADA o colar una de LISTA_ESPERA —saltándose
   // el aforo (plazasOcupadas cuenta ASISTIDA como ocupada) y otorgando créditos de
   // asistencia indebidos.
-  if (reserva.estado !== 'CONFIRMADA') return { error: 'La reserva no está confirmada' as const };
+  const corrigeFalta = params.corrigeFalta === true && params.origen !== 'SISTEMA' && reserva.estado === 'NO_ASISTIO';
+  if (reserva.estado !== 'CONFIRMADA' && !corrigeFalta) return { error: 'La reserva no está confirmada' as const };
 
   // Si el UPDATE falla no se sigue: antes se otorgaban créditos y se contestaba
   // `ok` sobre una asistencia que no se había guardado, y la pantalla que marca
@@ -8101,10 +8129,13 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   // Y compare-and-set sobre CONFIRMADA: si la socia cancela entre la lectura de
   // arriba y este UPDATE, no se resucita una reserva cuya plaza ya puede ser de
   // la siguiente de la lista de espera.
-  const { data: marcadas, error: eCheckin } = await admin.from('reservas')
+  // Asistencia segura (21-dic-2026): el check-in AUTOMÁTICO no pisa ninguna corrección de una persona (le quitó
+  // la asistencia o le quitó el no-show). Una persona sí puede volver a marcarla.
+  let cas = admin.from('reservas')
     .update({ estado: 'ASISTIDA', check_in_en: new Date().toISOString(), asistencia_origen: params.origen ?? 'PERSONA' })
-    .eq('id', params.reservaId).eq('estado', 'CONFIRMADA')
-    .select('id');
+    .eq('id', params.reservaId).eq('estado', corrigeFalta ? 'NO_ASISTIO' : 'CONFIRMADA');
+  if (params.origen === 'SISTEMA') cas = cas.is('asistencia_correccion', null);
+  const { data: marcadas, error: eCheckin } = await cas.select('id');
   if (eCheckin) {
     reportDbError('[checkinPublico]', eCheckin);
     return { error: 'No se ha podido registrar la asistencia' as const };
@@ -8141,7 +8172,7 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   // — en logros y en los retos cuya ventana incluya esta sesión.
   // Antes esto solo se evaluaba en el cliente y desde el portal RLS lo rechazaba.
   await evaluarGamificacionServidor(admin, params.studioId, reserva.socioId);
-  return { ok: true as const };
+  return { ok: true as const, corrigioFalta: corrigeFalta };
 }
 
 // ─── Mappers: TS (camelCase) → DB (snake_case) ───────────────────────────────

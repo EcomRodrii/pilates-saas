@@ -10,6 +10,7 @@
 import { hoyEnEstudio } from '../utils.ts';
 
 import { euros } from './euros.ts';
+import { DETALLE_SIN_COMPROBAR, ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '../asistencia/sin-comprobar.ts';
 export type GrupoHistoria = 'CONTACTOS' | 'CLASES' | 'PAGOS' | 'AVISOS' | 'NOTAS';
 
 export interface EventoHistoria {
@@ -17,7 +18,7 @@ export interface EventoHistoria {
   /** Instante (ISO) o día ('YYYY-MM-DD'); se ordena por él. */
   cuando: string;
   /** `CLASES`: varias clases seguidas de una misma semana, juntas (`compactarHistoria`). */
-  tipo: 'CLASE' | 'CLASES' | 'CANCELACION' | 'FALTA' | 'CLASE_CANCELADA' | 'COBRO' | 'COBRO_FALLIDO' | 'DEVOLUCION' | 'CORREO' | 'NOTA' | 'PLAN' | 'ALTA' | 'CONTACTO' | 'SEGUIMIENTO' | 'BAJA' | 'VUELTA';
+  tipo: 'CLASE' | 'CLASES' | 'CANCELACION' | 'FALTA' | 'SIN_COMPROBAR' | 'CLASE_CANCELADA' | 'COBRO' | 'COBRO_FALLIDO' | 'DEVOLUCION' | 'CORREO' | 'NOTA' | 'PLAN' | 'ALTA' | 'CONTACTO' | 'SEGUIMIENTO' | 'BAJA' | 'VUELTA';
   /** Para filtrar; `null` = solo sale en «Todo». */
   grupo: GrupoHistoria | null;
   titulo: string;
@@ -33,6 +34,8 @@ export interface EventoHistoria {
 export interface ReservaParaHistoria {
   id: string;
   estado: string;
+  /** `reservas.asistencia_origen`: con 'SISTEMA', un NO_ASISTIO es «sin comprobar», no una falta. */
+  asistenciaOrigen?: string | null;
   canceladaTardia?: boolean | null;
   /** Inicio de la clase (ISO). */
   inicio: string | null;
@@ -131,6 +134,8 @@ export function historiaDeClienta(
     const clase = r.tipoClase ?? 'una clase';
     if (r.estado === 'ASISTIDA') {
       ev.push({ id: `res-${r.id}`, cuando: r.inicio, tipo: 'CLASE', grupo: 'CLASES', titulo: `Vino a ${clase}`, detalle: r.instructora ? `con ${r.instructora}` : undefined, clase });
+    } else if (esSinComprobar(r.estado, r.asistenciaOrigen)) {
+      ev.push({ id: `res-${r.id}`, cuando: r.inicio, tipo: 'SIN_COMPROBAR', grupo: 'CLASES', titulo: `${ETIQUETA_SIN_COMPROBAR}: ${clase}`, detalle: DETALLE_SIN_COMPROBAR });
     } else if (r.estado === 'NO_ASISTIO') {
       ev.push({ id: `res-${r.id}`, cuando: r.inicio, tipo: 'FALTA', grupo: 'CLASES', titulo: `No vino a ${clase}`, detalle: 'Reservó y no se presentó', tono: 'problema' });
     } else if (r.estado === 'CANCELADA' && r.claseCancelada) {

@@ -1,0 +1,14 @@
+{
+  "status": "template_pending_authorized_deployment",
+  "deploymentDate": null,
+  "baseline": "gsc-baseline.json",
+  "country": "España",
+  "searchType": "Web (basada en texto)",
+  "comparison": "same 28-day windows and devices; annotate holidays, deployments and other changes",
+  "weekly": [
+    {"week": 1, "gscImpressions": null, "gscClicks": null, "buyerQueryCoverage": null, "registrations": null, "activatedStudios": null, "aiMentions": null, "notes": "PR implementation, no post-change window"},
+    {"week": 2, "gscImpressions": null, "gscClicks": null, "buyerQueryCoverage": null, "registrations": null, "activatedStudios": null, "aiMentions": null, "notes": null},
+    {"week": 3, "gscImpressions": null, "gscClicks": null, "buyerQueryCoverage": null, "registrations": null, "activatedStudios": null, "aiMentions": null, "notes": null},
+    {"week": 4, "gscImpressions": null, "gscClicks": null, "buyerQueryCoverage": null, "registrations": null, "activatedStudios": null, "aiMentions": null, "notes": null}
+  ]
+}
