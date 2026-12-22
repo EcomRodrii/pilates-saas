@@ -339,6 +339,8 @@ export const ACCIONES: Readonly<Record<string, string>> = {
   ASISTENCIA_DESHECHA: 'Quitó una asistencia desde su lista',
   NO_SHOW_MARCADO: 'Marcó que una clienta no vino a su clase',
   NO_SHOW_QUITADO: 'Quitó un «no vino» de una clienta',
+  ASISTENCIA_CORREGIDA_POR_CANCELACION: 'Canceló una clase con asistencias ya registradas: la asistencia pasó a cancelada y se corrigió su bono (la penalización, solo si no estaba cobrada ni en cobro)',
+  PENALIZACION_REVISADA_POR_CANCELACION: 'Canceló una clase con una penalización de «No vino» ya con recibo: el recibo se anuló si estaba limpio, o se conservó sin reintentos para que una persona lo revise',
 };
 
 function objetoDe(e: EntradaAuditoria, o: OpcionesDescripcion): string | null {

@@ -5,9 +5,12 @@
 //
 // "Buen uso" no es "ha pasado el trial" ni «tiene Stripe conectado»: exige
 // tiempo de uso y señales de actividad real (clases creadas, socias, planes,
-// reservas confirmadas) y ausencia de frustración reciente (tickets de
-// soporte). Los umbrales son constantes exportadas a propósito — configurable
+// reservas confirmadas). Los umbrales son constantes exportadas a propósito — configurable
 // sin reestructurar nada.
+//
+// ⚠️ Solo cuenta la EXPERIENCIA (tiempo y uso), nunca la satisfacción. Hasta el
+// 22-dic-2026 se excluía a quien hubiera abierto un ticket de soporte en 14
+// días: eso es preguntar solo a quien va contento.
 //
 // 4-nov-2026: antes se exigía `trial_ends_at` ya pasado (en los últimos 30
 // días) y Stripe conectado. Con Founding Studio gratis casi nadie conecta
@@ -20,7 +23,6 @@ export const REVIEW_BOOST_UMBRAL_RESERVAS = 5;
 
 /** Días de uso mínimos desde el alta: antes de eso aún no ha visto de qué va. */
 export const REVIEW_BOOST_DIAS_DE_USO_MIN = 14;
-export const REVIEW_BOOST_MAX_TICKETS_RECIENTES = 0;
 
 /** Días tras un cierre-sin-responder antes de poder volver a enseñar el modal. */
 export const REVIEW_BOOST_DIAS_REAPARICION = 14;
@@ -35,8 +37,6 @@ export interface SenalesReviewBoost {
   numSesiones: number;
   numSocios: number;
   numPlanesTarifa: number;
-  /** `soporte_solicitudes` de los últimos 14 días. */
-  ticketsSoporteRecientes: number;
   yaMostrado: boolean;
   yaDioFeedback: boolean;
   yaRecompensado: boolean;
@@ -52,7 +52,6 @@ export function isEligibleForReviewBoost(s: SenalesReviewBoost): boolean {
   if (s.diasDeUso === null || s.diasDeUso < REVIEW_BOOST_DIAS_DE_USO_MIN) return false;
   if (s.numSesiones === 0 || s.numSocios === 0 || s.numPlanesTarifa === 0) return false;
   if (s.numReservasConfirmadas < REVIEW_BOOST_UMBRAL_RESERVAS) return false;
-  if (s.ticketsSoporteRecientes > REVIEW_BOOST_MAX_TICKETS_RECIENTES) return false;
   return true;
 }
 

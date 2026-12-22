@@ -13,6 +13,7 @@ import { bizumPermitidoPara, MENSAJE_BIZUM_EN_CUOTA } from '@/lib/billing/bizum-
 import { tipoDePlanDelRecibo } from '@/lib/billing/tipo-plan-de-recibo';
 import { bloqueoCobroEnMostradorDePenalizacion } from '@/lib/billing/penalizacion-recibo-server';
 import { claveCobroRecibo, mensajeCajaAntesDeCobrar, respuestaTrasCancelar, trasGuardarReferencia } from '@/lib/pos/referencia-cobro-recibo';
+import { FILTRO_PENALIZACION_NO_MARCADA } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { exigirCheckoutLeido } from '@/lib/billing/pago-online-al-cobrar-a-mano';
 import type { EstadoPagoPOS } from '@/lib/pos/tipos';
 import type { MetodoPago } from '@/lib/types';
@@ -165,7 +166,9 @@ export async function POST(req: NextRequest) {
       })
       // Ni con un cobro con su tarjeta guardada en vuelo (empezó tras la lectura de arriba).
       .is('cobro_off_session_clave', null)
-      .eq('id', reciboId).eq('studio_id', sesion.studioId).eq('estado', recibo.estado);
+      .eq('id', reciboId).eq('studio_id', sesion.studioId).eq('estado', recibo.estado)
+      // Ni una penalización marcada «sin reintentos» (su clase se canceló entre la lectura y este UPDATE).
+      .or(FILTRO_PENALIZACION_NO_MARCADA);
     // Ni si se abrió un enlace de pago online después de cerrarlo (el leído arriba): la
     // socia estaría pagando también por ahí. Que la columna haya quedado vacía (el
     // conciliador suelta la sesión que caduca) no es un enlace nuevo: «la leída o ninguna».

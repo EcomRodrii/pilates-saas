@@ -235,6 +235,8 @@ export const DEFINICIONES: Definicion[] = [
       .eq('estado', 'RECIBO_CREADO')
       .eq('recibos.estado', 'PENDIENTE')
       .is('recibos.proximo_reintento', null)
+      // Los marcados «sin reintentos» (clase cancelada) están así a propósito: los revisa una persona en Cobros.
+      .or('tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS', { referencedTable: 'recibos' })
       .lte('detectada_en', menos(ahora, 60)),
   },
   {

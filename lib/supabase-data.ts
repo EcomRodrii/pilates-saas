@@ -43,7 +43,7 @@ import { hoyISO } from '@/lib/student/formato';
 import { leerVistos, type VistoWidget } from '@/lib/widgets/pegado';
 import { leerPiezasGuardadas, type PiezaGuardada } from '@/lib/widgets/pieza-panel';
 import {
-  penalizacionDelRecibo, type LecturaPenalizacionesDeRecibos,
+  FILTRO_PENALIZACION_NO_MARCADA, penalizacionDelRecibo, type LecturaPenalizacionesDeRecibos,
 } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { COLUMNAS_COBRO_EN_MARCHA, SELECT_RECIBOS_REMESA, type FilaReciboRemesa, type LecturaRecibosRemesa } from '@/lib/billing/remesa-sepa-reglas';
 import { importeIngresado } from '@/lib/billing/situacion-recibo';
@@ -3674,7 +3674,15 @@ export async function dbUpdateRecibosBatch(
   if (Object.keys(db).length === 0) return { ...ESCRITURA_OK, idsActualizados: [] };
   let q = supabase.from('recibos').update(db).in('id', ids);
   if (soloSiEstadoActual) q = q.eq('estado', soloSiEstadoActual);
-  if (opciones.sinCobroEnMarcha) for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);
+  if (opciones.sinCobroEnMarcha) {
+    for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);
+    // Solo al ENVIAR a remesa (→ EN_CURSO). La vuelta EN_CURSO → PENDIENTE («no llegó a ir al banco») no inicia nada y debe poder
+    // hacerse con una penalización ya marcada.
+    // La remesa SEPA no inicia un adeudo sobre una penalización marcada «sin reintentos» (su clase se canceló): la marca puede llegar
+    // entre la lectura de la vista previa y este UPDATE, así que la exige el propio UPDATE. Solo penalizaciones: en un recibo de
+    // cuota esa marca conserva su significado de siempre.
+    if (changes.estado === 'EN_CURSO') q = q.or(FILTRO_PENALIZACION_NO_MARCADA);
+  }
   // El día de cargo que fijó el trigger al enviarlo al banco (`recibos_marcas_de_tiempo`)
   // vuelve en el propio UPDATE: la remesa lo pone en el fichero, en vez del reloj del dispositivo.
   const { data, error } = await q.select('id, cargo_pedido_para');
