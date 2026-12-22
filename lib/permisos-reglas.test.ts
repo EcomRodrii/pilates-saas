@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   puedeMoverDinero, puedeVer, puedeVerFinanzas,
   puedeGestionarClientas, puedeBorrarDatosClienta, puedeVerNotasInternas, puedeGestionarEquipo, rolesQuePuedeAsignar, nombreAppPorRol,
@@ -704,4 +705,9 @@ test('reactivar una ficha con cuenta activa su acceso: gerencia no, propietaria 
   assert.equal(puedeGuardarAccesoDeFicha('MANAGER', { ...baja, tieneCuenta: false }, { activo: true }), true);
   assert.equal(puedeGuardarAccesoDeFicha('MANAGER', baja, {}), true);
   assert.equal(puedeGuardarAccesoDeFicha('MANAGER', { ...baja, activo: true }, { activo: true }), true);
+});
+
+test('editar una ficha del equipo pasa por esa regla', () => {
+  const fuente = readFileSync(new URL('./actions/equipo/equipoAction.ts', import.meta.url), 'utf8');
+  assert.match(fuente, /if \(!puedeGuardarAccesoDeFicha\(/);
 });
