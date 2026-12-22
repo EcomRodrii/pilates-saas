@@ -73,12 +73,21 @@ test('recorrido de Perfil: la foto se firma una vez y no vuelve a las iniciales'
   await expect(cara).toHaveCSS('background-image', /gold\.webp/, { timeout: 60_000 });
   await foto(page, '00-perfil');
 
-  const paradas = ['/perfil/identidad', '/amigas/mi-perfil', '/perfil/trayectoria', '/perfil/ranking', '/perfil/ranking/clasificacion'];
+  // A la clasificación se entra desde el reto: su fila en Perfil solo existe con Amigas activo.
+  const paradas = ['/perfil/identidad', '/amigas/mi-perfil', '/perfil/trayectoria', '/perfil/ranking'];
   for (const [i, ruta] of paradas.entries()) {
     await page.locator(`a[href="${base}${ruta}"]`).first().click();
     await expect(page).toHaveURL(new RegExp(`${ruta}$`), { timeout: 60_000 });
     await page.waitForLoadState('networkidle');
     await foto(page, `${String(i + 1).padStart(2, '0')}-${ruta.split('/').pop()}`);
+    if (ruta === '/perfil/ranking') {
+      await page.locator(`a[href="${base}/perfil/ranking/clasificacion"]`).first().click();
+      await expect(page).toHaveURL(/clasificacion$/, { timeout: 60_000 });
+      await page.waitForLoadState('networkidle');
+      await foto(page, '05-clasificacion');
+      await page.goBack();
+      await expect(page).toHaveURL(/\/perfil\/ranking$/, { timeout: 60_000 });
+    }
     await page.goBack();
     await cara.waitFor({ timeout: 60_000 });
     // Sin reintentos a propósito: al volver ya tiene que estar puesta.

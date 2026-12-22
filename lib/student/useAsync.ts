@@ -101,6 +101,8 @@ export function useAsync<T>(
   // Lo cargado con otra cuenta delante no se enseña: se vuelve a pedir.
   const epoca = useEpocaDePersona();
   const [deEpoca, setDeEpoca] = useState(epoca);
+  // De qué época son los datos que hay en pantalla.
+  const epocaPintada = useRef(epoca);
   const { online } = useOnline();
   // Cada petición lleva su turno, y en pantalla queda la respuesta del turno más alto que ha
   // llegado: con varias en vuelo (el aviso en vivo, la vuelta a la app, el sondeo) una lenta y
@@ -117,6 +119,7 @@ export function useAsync<T>(
         if (!vivo || mio < enPantalla.current || (persona && personaEnElDispositivo() !== persona)) return;
         enPantalla.current = mio;
         if (clave) guardarVista(clave, persona, d);
+        epocaPintada.current = epoca;
         setDeEpoca(epoca);
         setData(d);
         setEstado(vacio(d) ? 'empty' : 'ready');
@@ -124,8 +127,11 @@ export function useAsync<T>(
       .catch((e: { status?: number } | null) => {
         if (!vivo || mio <= enPantalla.current || (persona && personaEnElDispositivo() !== persona)) return;
         setDeEpoca(epoca);
-        if (sinPermiso(e?.status)) {
-          if (clave) memoriaVistas.olvidar(clave, persona);
+        // Lo que hay en pantalla es de otra cuenta: un fallo no puede volver a enseñarlo.
+        const deOtra = epocaPintada.current !== epoca;
+        epocaPintada.current = epoca;
+        if (deOtra || sinPermiso(e?.status)) {
+          if (clave && sinPermiso(e?.status)) memoriaVistas.olvidar(clave, persona);
           setData(null);
           setEstado('error');
           return;
@@ -156,6 +162,7 @@ export function useAsync<T>(
       if (mio < enPantalla.current || (persona && personaEnElDispositivo() !== persona)) return;
       enPantalla.current = mio;
       if (clave) guardarVista(clave, persona, d);
+      epocaPintada.current = epoca;
       setDeEpoca(epoca);
       setData(d);
       setEstado(vacio(d) ? 'empty' : 'ready');
