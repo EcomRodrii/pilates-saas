@@ -5840,6 +5840,7 @@ export function mapInstructor(r: RowInstructores): Instructor {
     avatar: r.avatar ?? null,
     fotoUrl: r.foto_url ?? null,
     rol: r.rol ?? 'INSTRUCTOR',
+    daClases: r.da_clases ?? true,
     authUserId: r.auth_user_id ?? null,
     bio: r.bio ?? null,
   } as Instructor;

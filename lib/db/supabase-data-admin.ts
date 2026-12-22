@@ -371,6 +371,7 @@ function mapInstructorPublico(r: RowInstructores): Instructor {
     color: i.color,
     activo: i.activo,
     rol: i.rol,
+    daClases: i.daClases,
     avatar: i.avatar,
     fotoUrl: i.fotoUrl,
     bio: i.bio,
@@ -4653,33 +4654,44 @@ export async function expirarOfertaListaEspera(params: {
 // mantiene el default para no tocar al caller original (el cron de mínimo de
 // asistentes) y, sobre todo, para no duplicar el invariante de más abajo: el
 // aviso va ANTES del UPDATE o se manda a nadie.
+//
+// `estudio_cancela` (Tentare Manager, F3a-2): cancelación MANUAL de una clase desde el móvil. Hace lo mismo que las otras
+// dos, pero la clase queda con `cancelada_motivo` NULL (= cancelada a mano, como desde el panel) y el resultado cuenta lo
+// que de verdad salió (correos, bonos) para que la pantalla no prometa más de lo hecho. Quien llama ya ha comprobado el rol
+// y que la clase no ha empezado.
 export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   studioId: string; sesionId: string;
-  motivo?: 'minimo_no_alcanzado' | 'cierre_centro';
-}): Promise<{ ok: true } | { error: string }> {
+  motivo?: 'minimo_no_alcanzado' | 'cierre_centro' | 'estudio_cancela';
+}): Promise<
+  | { ok: true; canceladas?: number; correosEnviados?: number; sinCorreo?: number; correosFallidos?: number; bonosSinDevolver?: number }
+  | { error: string; claseCancelada?: boolean }
+> {
   const motivo = params.motivo ?? 'minimo_no_alcanzado';
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
-  const { data: ses } = await admin
+  const { data: ses, error: eSes } = await admin
     .from('sesiones').select('tipo_clase_id, cancelada')
     .eq('id', params.sesionId).eq('studio_id', params.studioId).maybeSingle();
+  if (eSes) return { error: 'No se ha podido leer la clase.' };
   if (!ses) return { error: 'Sesión no encontrada' };
   const tipoClaseId = ses.tipo_clase_id as string | null;
 
   if (!ses.cancelada) {
     await admin.from('sesiones')
-      .update({ cancelada: true, cancelada_motivo: motivo })
+      .update({ cancelada: true, cancelada_motivo: motivo === 'estudio_cancela' ? null : motivo })
       .eq('id', params.sesionId).eq('cancelada', false);
   }
 
   // Incluye PENDIENTE_APROBACION (Fase 2a) — cierra un gap que ya existía en
   // dbCancelarReservasPorSesiones (solo CONFIRMADA/LISTA_ESPERA): sin esto,
   // una reserva pendiente de aprobar quedaría huérfana en una sesión cancelada.
-  const { data: afectadas } = await admin
+  const { data: afectadas, error: eAfectadas } = await admin
     .from('reservas').select('id, socio_id, estado')
     .eq('sesion_id', params.sesionId)
     .in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+  // Un fallo de lectura NO es «nadie tenía reserva»: la clase ya está cancelada y sus reservas siguen vivas.
+  if (eAfectadas) return { error: 'La clase se ha cancelado pero no se han podido leer sus reservas.', claseCancelada: true };
   // ORDEN CRÍTICO: el aviso va ANTES del UPDATE, nunca después.
   // `clase.cancelada` resuelve destinatarias en servidor filtrando
   // estado IN ('CONFIRMADA','LISTA_ESPERA','PENDIENTE_APROBACION')
@@ -4711,9 +4723,12 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
       tags: { area: 'reservas', op: 'cancelar-por-minimo' },
       extra: { sesionId: params.sesionId, studioId: params.studioId, motivo },
     });
-    return { error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas.' };
+    return { error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas.', claseCancelada: true };
   }
   const { confirmadas, devueltoPorSocia } = cancelacion;
+  let correosEnviados = 0;
+  let sinCorreo = 0;
+  let correosFallidos = 0;
 
   // CLASE_CANCELADA no manda email a propósito (catalog.ts) — aquí SÍ hay
   // dinero de por medio, así que se manda explícito. CancelacionClaseEmail ya
@@ -4725,8 +4740,8 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
       .from('socios').select('id, nombre, email')
       .in('id', confirmadas.map(r => r.socioId));
     for (const s of socias ?? []) {
-      if (!s.email) continue;
-      await enviarEmailTransaccional({
+      if (!s.email) { sinCorreo++; continue; }
+      const envio = await enviarEmailTransaccional({
         tipo: 'cancelacion', to: s.email as string, toName: (s.nombre as string) ?? 'Cliente',
         data: { ...datos, bonoDevuelto: devueltoPorSocia.get(s.id as string) === true },
         studioId: params.studioId,
@@ -4734,11 +4749,12 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
         // (`minimo-no-alcanzado`, con guiones, no el valor de columna con guion
         // bajo). Cambiarlo haría que una sesión ya cancelada antes de este
         // despliegue no reconociera su clave anterior y reenviara el correo.
-        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : 'cierre-centro'}-${params.sesionId}-${s.id}`
+        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : motivo === 'estudio_cancela' ? 'estudio-cancela' : 'cierre-centro'}-${params.sesionId}-${s.id}`
       });
+      if (envio.ok) correosEnviados++; else correosFallidos++;
     }
   }
-  return { ok: true };
+  return { ok: true, canceladas: cancelacion.canceladas, correosEnviados, sinCorreo, correosFallidos, bonosSinDevolver: cancelacion.fallos };
 }
 
 // `asignarSpotReserva` vivía aquí y se ha borrado: era el read-then-update que

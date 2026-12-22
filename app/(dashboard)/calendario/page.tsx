@@ -10,7 +10,7 @@ import { puedeAbrirEnConfiguracion } from '@/lib/configuracion/destino';
 import { supabase } from '@/lib/db/supabase';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
-import { queImparten } from '@/lib/equipo';
+import { queImparten, paraAsignar } from '@/lib/equipo';
 import { useRol, puedeVer, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeCrearClasesPropias, puedeGestionarCalendario } from '@/lib/permisos';
 import { semaforo, alertaPreClase, adaptacionPreClase, resumenSaludClase, RESPUESTAS_ORDEN, RESPUESTA_META, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { authHeader } from '@/lib/api-client';
@@ -601,10 +601,7 @@ export default function Calendario() {
 
   const instructoresActivos = useMemo(() => queImparten(instructores), [instructores]);
 
-  const instructoresForm = useMemo(() => {
-    const actual = instructores.find(i => i.id === form.instructorId);
-    return actual && !actual.activo ? [actual, ...instructoresActivos] : instructoresActivos;
-  }, [instructores, instructoresActivos, form.instructorId]);
+  const instructoresForm = useMemo(() => paraAsignar(instructores, form.instructorId), [instructores, form.instructorId]);
 
   // ── Derived data (contexto completo — formularios/conflictos) ───────────────
   const todayStr = diaEnEstudio(now);
@@ -3759,7 +3756,7 @@ export default function Calendario() {
                 }}
               >
                 <option value="">Pasarlas a…</option>
-                {instructores.filter(i => i.activo).map(i => (
+                {instructoresActivos.map(i => (
                   <option key={i.id} value={i.id}>{i.nombre}</option>
                 ))}
               </select>

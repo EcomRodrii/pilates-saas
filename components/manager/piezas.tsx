@@ -132,8 +132,10 @@ export interface AccionHoja { texto: string; peligro?: boolean; alElegir: () => 
  * Hoja de acciones de iOS: lo que se puede hacer con una fila, y «Cancelar». Con `<dialog>` nativo: foco
  * dentro, Esc cierra y el fondo no se toca mientras está abierta.
  */
-export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar }: {
+export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar, textoCerrar = 'Cancelar' }: {
   abierta: boolean; titulo: string; sub?: string; acciones: AccionHoja[]; alCerrar: () => void;
+  /** Para cuando «Cancelar» sería ambiguo (la propia acción es cancelar algo). */
+  textoCerrar?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -167,7 +169,7 @@ export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar }: {
           </button>
         ))}
       </div>
-      <button type="button" className="gm-hoja-accion gm-hoja-cancelar" onClick={alCerrar}>Cancelar</button>
+      <button type="button" className="gm-hoja-accion gm-hoja-cancelar" onClick={alCerrar}>{textoCerrar}</button>
     </dialog>
   );
 }

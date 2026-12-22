@@ -301,6 +301,12 @@ export function fraseDeAccion(accion: unknown): string | null {
 
 export const ACCIONES: Readonly<Record<string, string>> = {
   REEMBOLSO_PEDIDO: 'Pidió un reembolso',
+  USUARIO_CREADO: 'Añadió un usuario',
+  USUARIO_INVITADO: 'Envió una invitación',
+  ROL_CAMBIADO: 'Cambió el rol de un usuario',
+  ACCESO_QUITADO: 'Quitó el acceso a un usuario',
+  ACCESO_DEVUELTO: 'Devolvió el acceso a un usuario',
+  PROPIEDAD_TRANSFERIDA: 'Transfirió la propiedad del estudio',
   PAUSA_INICIADA: 'Pausó una membresía',
   PAUSA_MODIFICADA: 'Cambió una pausa de membresía',
   PAUSA_FINALIZADA: 'Terminó una pausa de membresía',

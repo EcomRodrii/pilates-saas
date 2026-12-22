@@ -8,6 +8,7 @@ import { clasesSinInstructora, ETIQUETA_INSTRUCTORA_NO_DISPONIBLE } from '@/lib/
 import { TZ_ESTUDIO } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import type { MostrarToast } from '@/components/ui/toast';
+import { queImparten } from '@/lib/equipo';
 
 // RES-8. Clases futuras de una instructora dada de baja. Nada las cancela solo:
 // hay alumnas apuntadas a algo que nadie va a dar, y decide el estudio, por
@@ -46,7 +47,7 @@ export function ClasesSinInstructora({ onToast }: { onToast: MostrarToast }) {
   }, [reservas]);
 
   if (grupos.length === 0) return null;
-  const candidatas = instructores.filter(i => i.activo);
+  const candidatas = queImparten(instructores);
 
   async function ejecutar(instructorId: string, accion: 'pasar' | 'sin' | 'cancelar') {
     if (enviandoRef.current) return;

@@ -26,6 +26,8 @@ export interface VinculoCuenta {
 export const VINCULOS_CUENTA: readonly VinculoCuenta[] = [
   { clave: 'otras_fichas_socia', tabla: 'socios', columna: 'auth_user_id', descripcion: 'otra ficha de cliente' },
   { clave: 'instructora', tabla: 'instructores', columna: 'auth_user_id', descripcion: 'ficha de equipo' },
+  // Con el acceso quitado la cuenta está apartada, no suelta: ese estudio puede devolvérselo.
+  { clave: 'acceso_quitado', tabla: 'instructores', columna: 'cuenta_bloqueada', descripcion: 'acceso de equipo quitado' },
   { clave: 'duena_estudio', tabla: 'studios', columna: 'owner_auth_user_id', descripcion: 'dueña de un estudio' },
   { clave: 'duena_cadena', tabla: 'cadenas', columna: 'owner_auth_user_id', descripcion: 'dueña de una cadena' },
   { clave: 'perfil_network', tabla: 'red_perfiles', columna: 'auth_user_id', descripcion: 'perfil de Network' },

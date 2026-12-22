@@ -142,6 +142,8 @@ html:has(.panel-app.gm[data-shell-nuevo]) { background-color: #f7f7f7; }
   color: var(--pn-texto-2);
 }
 
+.gm-aviso[data-error] { color: var(--pn-peligro-lleno); font-weight: var(--pn-peso-medio); }
+
 .gm-nota { margin: 0; padding: 0 var(--gm-margen) 0.75rem; font-size: var(--gm-detalle); color: var(--pn-texto-2); }
 .gm-nota[data-error] { color: var(--pn-peligro-lleno); font-weight: var(--pn-peso-medio); }
 .gm-pie { margin: 0.5rem calc(var(--gm-margen) * 2) 0; font-size: var(--gm-detalle); color: var(--pn-texto-3); }

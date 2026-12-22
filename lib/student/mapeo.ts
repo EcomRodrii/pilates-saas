@@ -333,7 +333,7 @@ export interface PayloadMin {
   rewardRules?: ReglaDef[];
   salas?: { id: string; nombre: string; fotoUrl?: string | null }[];
   instructores?: {
-    id: string; nombre: string; activo?: boolean; fotoUrl?: string | null;
+    id: string; nombre: string; activo?: boolean; daClases?: boolean; fotoUrl?: string | null;
     bio?: string | null; valoracion?: { media: number; total: number };
   }[];
   planesTarifa?: PlanMin[];
@@ -597,7 +597,7 @@ export function tiposDeLasClases(clases: readonly Pick<Clase, 'tipo' | 'tipoOrde
 
 export function proyectarInstructoras(d: PayloadMin): Instructora[] {
   return (d.instructores ?? [])
-    .filter((i) => i.activo !== false)
+    .filter((i) => i.activo !== false && i.daClases !== false)
     .map((i) => ({
       id: i.id,
       nombre: i.nombre,

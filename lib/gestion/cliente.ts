@@ -303,3 +303,30 @@ export const crearClasePuntualGestion = (c: { tipoClaseId: string; salaId: strin
 
 export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; hora?: string; salaId?: string }) =>
   escribirClase({ accion: 'mover', ...c });
+
+export type ResultadoCancelar =
+  | { ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number }
+  | { ok: false; error: string; sesionCaducada?: boolean; claseCancelada?: boolean };
+
+/** Cancela UNA clase (solo el equipo). Lo que se enseña después es lo que el servidor contesta, no lo pedido. */
+export async function cancelarClaseGestionCliente(c: { sesionId: string }): Promise<ResultadoCancelar> {
+  let res: Response;
+  try {
+    res = await post('/api/gestion/clase', { accion: 'cancelar', ...c });
+  } catch (e) {
+    if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+    return { ok: false, error: SIN_RED_AL_MARCAR };
+  }
+  if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+  const d = await res.json().catch(() => ({})) as {
+    ok?: boolean; sesionId?: string; reservasCanceladas?: number; porCorreo?: number; sinCorreo?: number; correoFallido?: number;
+    bonosSinDevolver?: number; claseCancelada?: boolean; error?: unknown;
+  };
+  if (!res.ok || !d.ok) {
+    return { ok: false, error: mensajeSeguro(d.error, 'No se ha cancelado. Vuelve a intentarlo.'), ...(d.claseCancelada ? { claseCancelada: true } : {}) };
+  }
+  return {
+    ok: true, sesionId: d.sesionId ?? '', reservasCanceladas: d.reservasCanceladas ?? 0, porCorreo: d.porCorreo ?? 0,
+    sinCorreo: d.sinCorreo ?? 0, correoFallido: d.correoFallido ?? 0, bonosSinDevolver: d.bonosSinDevolver ?? 0,
+  };
+}
