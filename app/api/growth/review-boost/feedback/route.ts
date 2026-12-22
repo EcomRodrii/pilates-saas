@@ -29,7 +29,7 @@ async function marcarRespondido(admin: SupabaseClient, studioId: string) {
 // es filtrar reseñas por satisfacción. Los descuentos ya concedidos siguen
 // valiendo (los aplica el checkout, lib/billing/recompensa-review-boost.ts);
 // aquí no se conceden más. La reseña pública se pide aparte y a todos por igual:
-// components/ayuda/resena-publica.tsx.
+// components/ayuda/resena-publica.tsx. Decisión en tentare-os.md.
 export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'review-boost-feedback', { max: 5, windowSeconds: 60 });
   if (limited) return limited;

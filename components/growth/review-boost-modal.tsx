@@ -34,7 +34,7 @@
 // y sin enlaces a Capterra/GetApp. Hasta el 22-dic-2026 las dos cosas salían
 // solo con 4-5★ (filtrar reseñas por satisfacción, que sus normas y las de
 // Google prohíben). La reseña pública va aparte, igual para todos:
-// components/ayuda/resena-publica.tsx.
+// components/ayuda/resena-publica.tsx. Decisión en tentare-os.md.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useRef, useState } from 'react';

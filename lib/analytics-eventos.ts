@@ -28,7 +28,7 @@ export type EventoAnalitica =
   // Review Boost — opinión privada, igual con cualquier nota. `platform_clicked`
   // es del enlace público de la ayuda: un toque NO es una reseña publicada.
   // `reward_claimed` y `converted_to_paid` solo cuentan los descuentos que ya
-  // estaban concedidos el 22-dic-2026: no se conceden más.
+  // estaban concedidos el 22-dic-2026: no se conceden más (ver tentare-os.md).
   | { nombre: 'review_boost_eligible'; props: Record<string, never> }
   | { nombre: 'review_boost_shown'; props: Record<string, never> }
   | { nombre: 'review_boost_feedback_submitted'; props: { rating: number } }
