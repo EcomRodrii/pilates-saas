@@ -46,7 +46,7 @@ export function LandingCliente({ children, conArmazonPropio = false }: Props = {
     const tieneDecisionOS =
       rol === 'PROPIETARIO' &&
       tieneFeature(studio, 'decisiones');
-    router.replace(tieneDecisionOS ? '/centro-de-control' : '/dashboard');
+    router.replace(tieneDecisionOS ? '/rendimiento' : '/dashboard');
   }, [session, studio, rol, router]);
 
   // El scroll nativo del navegador a #ancla (p. ej. /#precio) pierde la

@@ -10,7 +10,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 // «Pregúntale a Tentare» — la interfaz (PR D de la fase 1).
 //
-//   · Las puertas: la barra bajo el h1 del Centro de Control y la fila de ⌘K
+//   · Las puertas: la barra bajo el h1 de Rendimiento y la fila de ⌘K
 //     (primera si lo escrito parece una pregunta). Sin rol, sin plan o con el
 //     servidor apagado para el estudio, no se pintan.
 //   · El panel: la pregunta como línea de contexto, el texto con los nombres
@@ -19,7 +19,7 @@ import {
 //   · Los errores con su texto exacto: sin saldo, la IA no responde, la red se
 //     corta. Cada caso cuenta sus peticiones (`expect(n).toBeGreaterThan(0)`):
 //     un «no mintió» sin intento no prueba nada.
-//   · El panel no viaja con el Centro de Control: llega al abrirlo.
+//   · El panel no viaja con Rendimiento: llega al abrirlo.
 //
 // Nunca se llama a Anthropic: POST /api/asistente va mockeado como NDJSON.
 // Andamiaje: `panel-sembrado.ts`, y DESPUÉS los mocks de esta suite (gana la
@@ -37,12 +37,12 @@ async function captura(page: Page, nombre: string) {
   await page.screenshot({ path: join(CAPTURAS, nombre.startsWith('chat-') ? `${nombre}.png` : `asistente-${nombre}.png`) });
 }
 
-test('propietario: la barra del Centro de Control lleva al chat; una pregunta trae texto, métricas y clases', async ({ page }) => {
+test('propietario: la barra de Rendimiento lleva al chat; una pregunta trae texto, métricas y clases', async ({ page }) => {
   const scripts = recolectarScripts(page);
   const n = await conAsistente(page);
-  await ir(page, 'centro-de-control');
+  await ir(page, 'rendimiento?tab=oportunidades');
   await expect(barra(page)).toBeVisible({ timeout: 30_000 });
-  // El chat no viaja con el Centro de Control: llega al entrar en /asistente.
+  // El chat no viaja con Rendimiento: llega al entrar en /asistente.
   expect(await scripts.contiene(HUELLA_DEL_CHAT)).toBe(false);
   expect(n.disponible).toBe(1);
   expect(n.saldo).toBe(0);
@@ -134,13 +134,13 @@ test('un aviso de cifra quitada se ve bajo el texto; con privacidad, los importe
 
 test('servidor apagado para el estudio: ni barra, ni fila en ⌘K, ni ⌘J; /asistente lo dice y no pregunta', async ({ page }) => {
   const n = await conAsistente(page, { disponible: false });
-  await ir(page, 'centro-de-control');
-  await expect(page.getByRole('heading', { name: 'Centro de Control' })).toBeVisible({ timeout: 30_000 });
+  await ir(page, 'rendimiento?tab=oportunidades');
+  await expect(page.getByRole('heading', { name: 'Rendimiento', level: 1 })).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => n.disponible).toBeGreaterThan(0);
   await expect(barra(page)).toHaveCount(0);
   await page.keyboard.press('Control+j');
   await page.waitForTimeout(500);
-  await expect(page).toHaveURL(/centro-de-control/);
+  await expect(page).toHaveURL(/\/rendimiento/);
   await page.keyboard.press('Control+k');
   const buscador = page.getByRole('dialog', { name: 'Buscar' });
   await expect(buscador).toBeVisible({ timeout: 30_000 });
@@ -226,8 +226,8 @@ for (const tema of ['claro', 'oscuro'] as const) {
       });
       await page.route((u) => u.pathname === '/api/asistente/conversaciones', (r) => json(r, { conversaciones: LISTA }));
 
-      // La puerta del Centro de Control.
-      await ir(page, 'centro-de-control');
+      // La puerta de Rendimiento.
+      await ir(page, 'rendimiento?tab=oportunidades');
       await expect(barra(page)).toBeVisible({ timeout: 30_000 });
       await captura(page, `chat-barra-${tema}-${ancho}`);
       await barra(page).click();
@@ -276,7 +276,7 @@ for (const tema of ['claro', 'oscuro'] as const) {
       }, parcial);
       await conAsistente(page);
       await page.route((u) => u.pathname === '/api/asistente/conversaciones', (r) => json(r, { conversaciones: LISTA }));
-      await ir(page, 'centro-de-control');
+      await ir(page, 'rendimiento?tab=oportunidades');
       await expect(barra(page)).toBeVisible({ timeout: 30_000 });
       await barra(page).click();
       await expect(chat(page).getByText(/¿En qué te ayudo hoy/)).toBeVisible({ timeout: 60_000 });

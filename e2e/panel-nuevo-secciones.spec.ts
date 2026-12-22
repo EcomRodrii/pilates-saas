@@ -33,7 +33,7 @@ function vigilarErrores(page: Page): string[] {
 
 const SECCIONES = [
   'clientas', 'clientas/soc-2', 'equipo', 'cobros', 'productos', 'informes', 'citas', 'mensajeria',
-  'automatizaciones', 'explorar-funciones', 'configuracion', 'configuracion/apariencia', 'centro-de-control',
+  'rendimiento?tab=autopilot', 'rendimiento?tab=campanas', 'explorar-funciones', 'configuracion', 'configuracion/apariencia', 'rendimiento', 'rendimiento?tab=oportunidades',
   'sustituciones', 'migracion', 'notificaciones', 'cierre', 'calendario', 'comunidad',
 ];
 

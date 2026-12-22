@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-// La respuesta de una ruta del Centro de Control cuando su transición no se
+// La respuesta de una ruta de Rendimiento cuando su transición no se
 // aplicó (`dbTransicionarRecomendacion`). La pantalla ya no quita la tarjeta
 // antes de tiempo: enseña este error tal cual, así que tiene que poder leerlo la
 // propietaria — no «La recomendación no estaba en estado PENDIENTE» — y no puede

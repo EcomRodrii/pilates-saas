@@ -44,7 +44,7 @@ const DEDUP_DIAS: Record<Automatizacion['trigger'], number> = {
   // spam encima de una oferta de reactivación recién mandada. 45 la deja como
   // un recordatorio ocasional "más allá" de esa secuencia, no una repetición
   // mensual agresiva. Si el estudio usa las dos a la vez, ver aviso de
-  // solapamiento en la UI (app/(dashboard)/automatizaciones/page.tsx).
+  // solapamiento en la UI (components/automatizaciones/pantalla-automatizaciones.tsx).
   INACTIVIDAD_30D: 45,
   BONO_AGOTADO: 30,
   BONO_QUEDA_1: 14,

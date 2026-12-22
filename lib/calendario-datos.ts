@@ -38,7 +38,7 @@ export interface SesionCalendario extends Sesion {
   /** Su instructora está dada de baja en el equipo (RES-8). */
   instructoraInactiva: boolean;
   /** La regla A4 del Decision OS la da por floja, con las cifras que lo
-   *  sostienen. Solo para quien ve el Centro de Control; sin recomendación, null. */
+   *  sostienen. Solo para quien ve Rendimiento; sin recomendación, null. */
   floja: FlojaDeClase | null;
   /** Plazas apartadas para ClassPass y hasta cuándo (migr 20261007164222):
    *  desde Tentare no se pueden coger. Sin ninguna, null o ausente. */
@@ -105,7 +105,7 @@ export function enriquecerSesiones(
 // La ruta trae los datos; aquí se decide qué ve cada rol:
 // - el TIPO de ausencia (baja médica) puede hablar de salud: solo para quien
 //   gestiona el equipo (`puedeVerDetalleAusencias`); el resto ve «no está disponible»;
-// - «floja» sale del Decision OS, que es de quien ve el Centro de Control.
+// - «floja» sale del Decision OS, que es de quien ve Rendimiento.
 export function completarSesiones(
   sesiones: SesionCalendario[],
   datos: {

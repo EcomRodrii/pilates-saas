@@ -239,8 +239,8 @@ export function correoInformeMensual(p: {
   ingresos: string;
   ocupacion: string;
   dias: { cuando: string; que: string }[];
-  /** /centro-de-control en el despliegue desde el que se manda. */
-  urlCentroDeControl: string;
+  /** /rendimiento en el despliegue desde el que se manda. */
+  urlRendimiento: string;
 }): string {
   return correoTentare({
     preheader: `${p.estudioNombre}: clases, ingresos y ocupación de ${p.periodoTexto}`,
@@ -255,7 +255,7 @@ export function correoInformeMensual(p: {
       { valor: p.ingresos, etiqueta: 'Ingresos netos cobrados' },
       { valor: p.ocupacion, etiqueta: 'Ocupación global' },
     ],
-    boton: { href: p.urlCentroDeControl, texto: 'Abrir Centro de Control' },
+    boton: { href: p.urlRendimiento, texto: 'Abrir Rendimiento' },
     nota: 'Los ingresos son cobros recibidos menos devoluciones registradas. La ocupación cuenta plazas confirmadas o con asistencia en clases no canceladas. Este informe se envía una vez al mes.',
     motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });

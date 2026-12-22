@@ -46,7 +46,7 @@ const A_CERO = [
   'app/(dashboard)/equipo/page.tsx',
   'app/(dashboard)/equipo/liquidaciones/page.tsx',
   'app/(dashboard)/equipo/tiempo-trabajado/page.tsx',
-  'app/(dashboard)/automatizaciones/page.tsx',
+  'components/automatizaciones/pantalla-automatizaciones.tsx',
   'app/(dashboard)/cierre/page.tsx',
   'components/clientas/ficha-clienta.tsx',
   'components/membresias/gestion-membresia.tsx',

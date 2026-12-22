@@ -38,7 +38,7 @@ export function sufijoCodigo(semilla: string, longitud = 4): string {
 }
 
 // Prefijo de los códigos que crea el Decision OS al enviar una reactivación. Es
-// el identificador con el que el Centro de Control los distingue del resto del
+// el identificador con el que Rendimiento los distingue del resto del
 // catálogo (más robusto que filtrar por el texto de la descripción).
 export const PREFIJO_CODIGO_REACTIVACION = 'VUELVE-';
 

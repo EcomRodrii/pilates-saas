@@ -45,8 +45,8 @@ test('una lista mezclada se queda solo con las de crecimiento, en su orden', () 
 });
 
 test('la pestaña Autopilot filtra con esta función y no con una copia propia', () => {
-  const tab = readFileSync(new URL('../../components/configuracion/tab-autopilot.tsx', import.meta.url), 'utf8');
-  assert.match(tab, /\.filter\(r => esPropuestaDeAutopilot\(r, config\?\.modos\)\)/);
+  const tab = readFileSync(new URL('../../components/rendimiento/usar-situaciones.ts', import.meta.url), 'utf8');
+  assert.match(tab, /\.filter\(r => esPropuestaDeAutopilot\(r, autonomia\.config\?\.modos\)\)/);
   assert.doesNotMatch(tab, /COBRAR_PENDIENTE/);
 });
 

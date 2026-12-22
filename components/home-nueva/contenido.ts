@@ -151,7 +151,7 @@ export const PRECIOS = {
     },
     {
       nombre: 'Estudio', texto: 'Más herramientas para un estudio que crece.', precio: '79 €', periodo: '/ mes', boton: 'Elegir Estudio', destacado: true,
-      lista: ['Todo lo de Founding Studio', 'Sin límite de clientes ni de reservas', 'Centro de Control', 'Redacción con IA', 'Más consultas al asistente'],
+      lista: ['Todo lo de Founding Studio', 'Sin límite de clientes ni de reservas', 'Rendimiento', 'Redacción con IA', 'Más consultas al asistente'],
     },
     {
       nombre: 'Cadena', texto: 'Para quien lleva varios estudios.', precio: '249 €', periodo: '/ mes', boton: 'Hablar con el equipo', destacado: false,

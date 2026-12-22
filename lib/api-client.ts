@@ -628,7 +628,7 @@ export async function setAvisarAlumnas(avisar: boolean): Promise<{ ok: true } | 
 // Toggle de "pedir confirmación a socias de riesgo de plantón" (migración 0059).
 //
 // ⚠️ Devuelve `sinPlan` aparte del mensaje. El endpoint responde 403 tanto si no
-// eres propietaria como si tu plan no incluye el Centro de Control, y desde que
+// eres propietaria como si tu plan no incluye Rendimiento, y desde que
 // este ajuste se ve en Configuración junto al resto de reglas de reserva hay que
 // distinguirlo: un interruptor apagado y mudo se lee como «esto está roto», no
 // como «esto es de otro plan».

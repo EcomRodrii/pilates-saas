@@ -225,7 +225,7 @@ const AUTOMATIZACIONES_ONBOARDING: { id: string; trigger: string; label: string;
  * estudio" (marketing) se queda fuera a propósito — el módulo existe pero
  * está detrás de un feature flag desactivado, no del onboarding. "Centro de
  * Control" no es una categoría de pasos: son enlaces directos a los informes
- * que YA existen (/informes, /equipo/rendimiento) — Centro de Control en sí
+ * que YA existen (/informes, /equipo/rendimiento) — Rendimiento en sí
  * es un motor de recomendaciones, no un panel de KPIs, y este onboarding no
  * lo reconstruye ahí.
  */
@@ -315,7 +315,7 @@ export function calcularOnboarding(d: DatosOnboarding): {
 
   const automatizaciones: PasoOnboarding[] = AUTOMATIZACIONES_ONBOARDING.map(a => ({
     id: a.id, label: a.label, descripcion: a.descripcion, minutos: 1,
-    done: d.automatizacionesActivas.has(a.trigger), href: '/automatizaciones',
+    done: d.automatizacionesActivas.has(a.trigger), href: '/rendimiento?tab=autopilot',
   }));
 
   const equipo: PasoOnboarding[] = [
@@ -340,7 +340,7 @@ export function calcularOnboarding(d: DatosOnboarding): {
     { id: 'informes', label: 'Ingresos, ocupación y margen por clase', descripcion: 'Qué clases dan dinero de verdad y cuáles no.', href: '/informes' },
     { id: 'rendimiento', label: 'Rendimiento de tus instructores', descripcion: 'Retención y conversión de cada una, para decidir turnos con datos.', href: '/equipo/rendimiento' },
     { id: 'sustituciones', label: 'Sustituciones sin llamadas', descripcion: 'Cuando un instructor avisa de que no puede, Tentare ordena a quién pedírselo y espera tu visto bueno, o las contacta sola si activas el modo autónomo.', href: '/sustituciones' },
-    { id: 'centro-control', label: 'Recomendaciones para tu estudio', descripcion: 'Qué merece la pena atender esta semana, calculado a partir de tus propios datos.', href: '/centro-de-control' },
+    { id: 'centro-control', label: 'Recomendaciones para tu estudio', descripcion: 'Qué merece la pena atender esta semana, calculado a partir de tus propios datos.', href: '/rendimiento?tab=oportunidades' },
   ];
 
   const totalPasos = categorias.reduce((n, c) => n + c.pasos.length, 0);
@@ -431,7 +431,7 @@ function calcularRecomendaciones(d: DatosOnboarding): RecomendacionOnboarding[] 
           href: '/productos',
         }
       : null,
-    d.automatizacionesActivas.size === 0 ? { id: 'automatizaciones', texto: 'No hay ninguna automatización activa todavía.', href: '/automatizaciones' } : null,
+    d.automatizacionesActivas.size === 0 ? { id: 'automatizaciones', texto: 'No hay ninguna automatización activa todavía.', href: '/rendimiento?tab=autopilot' } : null,
     d.numSesiones === 0 ? { id: 'sesiones', texto: 'Los clientes todavía no pueden reservar: no hay ninguna clase programada.', href: '/calendario' } : null,
   ];
   return candidatas.filter((r): r is RecomendacionOnboarding => r !== null).slice(0, 3);

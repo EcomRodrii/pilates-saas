@@ -2,7 +2,7 @@
 // Interruptor del estudio «Redactar con IA» (contrato de encargo, 2-oct-2026).
 //
 // Hasta ahora el estudio no podía apagar la IA que corre SOLA, sin pulsar un
-// botón: la redacción de las sugerencias del Centro de Control
+// botón: la redacción de las sugerencias de Rendimiento
 // (lib/decision/redaccion.ts), la del mensaje a la alumna al aprobar una
 // (lib/decision/personalizacion.ts) y la de las automatizaciones
 // (lib/inngest/automatizaciones.ts). Solo cada alumna podía oponerse al

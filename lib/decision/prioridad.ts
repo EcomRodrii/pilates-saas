@@ -188,7 +188,7 @@ export function seleccionarPrioridadesHome<T extends ConPrioridad>(puntuadas: T[
 interface ParaPartir { id: string; prioridad: Prioridad; creadoEn: string }
 
 /**
- * Reorganización del Centro de Control: parte "Más situaciones" (lo que NO
+ * Reorganización de Rendimiento: parte "Más situaciones" (lo que NO
  * cupo en Prioridades) en dos cubos EXCLUYENTES — nunca la misma fila en los
  * dos — para que una situación tenga una única representación en pantalla:
  *

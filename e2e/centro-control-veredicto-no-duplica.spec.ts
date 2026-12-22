@@ -74,16 +74,17 @@ async function montarCentro(page: Page) {
     json(route, { id: STUDIO_ID, nombre: 'Studio Carmen', slug: 'studio-carmen', owner_auth_user_id: AUTH_UID }));
   await page.route('**/rest/v1/rpc/current_studio_id', route => json(route, STUDIO_ID));
 
-  await page.goto('/centro-de-control');
+  await page.goto('/rendimiento?tab=oportunidades');
 }
 
 test('la recomendación del Veredicto del Día no se repite como tarjeta en Prioridades', async ({ page }) => {
   await montarCentro(page);
 
-  // El titular del hero (fuera del desplegable) ya la muestra.
+  // El titular del mensaje del día ya la muestra.
   await expect(page.getByRole('heading', { name: TITULO })).toBeVisible({ timeout: 30_000 });
 
-  await page.getByRole('button', { name: 'Ver todo el detalle' }).click();
+  await expect(page.getByRole('heading', { name: 'Recomendaciones de hoy' })).toBeVisible();
+  await expect(page.getByText('Solo queda lo de arriba.')).toBeVisible();
 
   // Y no debe volver a aparecer como tarjeta normal en Prioridades: solo la
   // aparición del hero (heading), ninguna más.

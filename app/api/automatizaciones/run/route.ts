@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   // mirarlo AQUÍ o no lo mira nadie. Y lo que ejecuta no es poca cosa —
   // manda emails y WhatsApps REALES a las clientas en nombre del estudio.
   // Sin esto, cualquiera con sesión de staff podía dispararlo desde la consola
-  // del navegador, aunque el Centro de Control esté oculto en su menú.
+  // del navegador, aunque Rendimiento esté oculto en su menú.
   // Mismo criterio que la pantalla /automatizaciones (solo la propietaria):
   // antes era `puedeMoverDinero`, que dejaba pasar a recepción.
   if (!puedeGestionarAutomatizaciones(sesion.rol)) {

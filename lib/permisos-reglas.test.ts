@@ -88,6 +88,15 @@ test('recepción hace lo operativo pero no toca el negocio', () => {
   assert.equal(puedeVer('RECEPCION', '/equipo'), false);
 });
 
+test('Rendimiento: la gerencia entra (Resumen y campañas); recepción e instructoras, no', () => {
+  assert.equal(puedeVer('PROPIETARIO', '/rendimiento'), true);
+  assert.equal(puedeVer('MANAGER', '/rendimiento'), true);
+  assert.equal(puedeVer('RECEPCION', '/rendimiento'), false);
+  assert.equal(puedeVer('INSTRUCTOR', '/rendimiento'), false);
+  // Lo que antes eran pantallas sigue siendo solo de la propietaria.
+  for (const ruta of ['/centro-de-control', '/automatizaciones']) assert.equal(puedeVer('MANAGER', ruta), false, ruta);
+});
+
 test('ni siquiera el propietario ve un módulo congelado', () => {
   // El feature-freeze manda sobre el rol: si no, reactivar por accidente un
   // módulo se lo enseñaría solo a ella y nadie lo notaría.

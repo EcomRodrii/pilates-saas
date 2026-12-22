@@ -24,7 +24,7 @@ function progresoAntesDe(paso: PasoVisita, saltan: ReadonlySet<string>) {
   };
 }
 
-// Respuestas mínimas pero VÁLIDAS de las pantallas que no soportan un `{}` (Centro de Control, Caja)
+// Respuestas mínimas pero VÁLIDAS de las pantallas que no soportan un `{}` (Rendimiento, Caja)
 // y la prueba gratuita en marcha (de ella depende que exista la píldora de los días que quedan).
 const DECISIONES = {
   resumen: { saludo: 'Buenas tardes', mientrasDormias: [], nDecisiones: 0, tiempoEstimadoMin: 0, impactoTotal: null, generadoEn: '2026-10-07T10:00:00Z' },

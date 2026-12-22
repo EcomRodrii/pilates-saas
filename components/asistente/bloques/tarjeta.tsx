@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 const DESTINOS: [string, string][] = [
   ['/calendario', 'Calendario'], ['/clientas', 'Clientes'], ['/cobros', 'Cobros'], ['/informes', 'Informes'],
-  ['/centro-de-control', 'Centro de Control'], ['/dashboard', 'Inicio'],
+  ['/rendimiento', 'Rendimiento'], ['/dashboard', 'Inicio'],
 ];
 
 export const destinoDe = (href: string) => DESTINOS.find(([p]) => href === p || href.startsWith(`${p}?`) || href.startsWith(`${p}/`))?.[1] ?? 'el panel';

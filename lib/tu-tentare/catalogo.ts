@@ -24,10 +24,12 @@ import { hrefDeLugar, hrefDeSeccion, hrefDeTarjeta } from '../configuracion/dest
 
 type Feature = keyof Entitlements['features'];
 
-/** Los módulos del menú que dependen de una feature del plan (la puerta real está en el servidor). */
-export const FEATURE_DE_MODULO: Partial<Record<string, Feature>> = {
-  '/centro-de-control': 'decisiones',
-};
+/**
+ * Los módulos del menú que dependen ENTEROS de una feature del plan (la puerta real está
+ * en el servidor). Hoy ninguno: «Rendimiento» se abre con cualquier plan, y son sus
+ * oportunidades y Autopilot los que piden `decisiones`, dentro de la pantalla.
+ */
+export const FEATURE_DE_MODULO: Partial<Record<string, Feature>> = {};
 
 /**
  * «Configurar»: a qué ajuste lleva cada módulo. Con las funciones tipadas de
@@ -39,7 +41,7 @@ export const CONFIGURAR: Partial<Record<string, string>> = {
   '/citas': hrefDeTarjeta('horario-de-citas'),
   '/clientas': hrefDeSeccion('altas'),
   '/mensajeria': hrefDeSeccion('comunicacion'),
-  '/automatizaciones': hrefDeSeccion('comunicacion'),
+  '/rendimiento': hrefDeSeccion('comunicacion'),
   '/cobros': hrefDeSeccion('cobros'),
   '/equipo': hrefDeSeccion('equipo'),
 };

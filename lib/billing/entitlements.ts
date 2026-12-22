@@ -25,7 +25,7 @@ export interface Entitlements {
     marketing: boolean;    // campañas, automatizaciones de marketing
     ia: boolean;           // asistente de campañas, notas de instructor con IA
     multiCentro: boolean;  // cadena con varios centros
-    decisiones: boolean;   // Decision OS / Centro de Control — gate de plan; el
+    decisiones: boolean;   // Decision OS / Rendimiento — gate de plan; el
                             // encendido operativo real por estudio vive en
                             // decision_feature_flags (DECISION-OS-MODELO-DATOS.md §2.11)
     marca: boolean;        // app de marca: tema white-label del portal (editor + publicar).
@@ -59,7 +59,7 @@ export const CONSULTAS_ASISTENTE_PRUEBA = 30;
 export const PLAN_ENTITLEMENTS: Record<Plan, Entitlements> = {
   // Founding Studio (de pago, 29 €) para quien empieza a pagarlo desde el
   // 19-oct-2026: el núcleo, sin varias sedes ni la app propia, y sin tope de
-  // alumnas. El Centro de Control, las sustituciones automáticas y la IA de
+  // alumnas. Rendimiento, las sustituciones automáticas y la IA de
   // redacción van aparte, como complementos de pago (`ADDONS`, decisión del
   // fundador). ⚠️ Quien ya pagaba Founding antes conserva todo: eso lo decide
   // `entitlementsDe` con `regimenAddons` (BASE_COMPLETO), no esta tabla.
@@ -89,8 +89,8 @@ export const PLAN_ENTITLEMENTS: Record<Plan, Entitlements> = {
  * su id: renombrarlo exigiría migrar la columna y los precios de Stripe.
  */
 export const PLAN_INFO: Record<Plan, { nombre: string; precioMes: number; resumen: string }> = {
-  BASE: { nombre: 'Founding Studio', precioMes: 29, resumen: 'Sin límite de clientes ni de reservas. Centro de Control, sustituciones automáticas y redacción con IA, aparte.' },
-  ESTUDIO: { nombre: 'Estudio', precioMes: 79, resumen: 'Todo lo de Founding Studio con Centro de Control, sustituciones automáticas y redacción con IA incluidos, y más consultas al asistente.' },
+  BASE: { nombre: 'Founding Studio', precioMes: 29, resumen: 'Sin límite de clientes ni de reservas. Oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA, aparte.' },
+  ESTUDIO: { nombre: 'Estudio', precioMes: 79, resumen: 'Todo lo de Founding Studio con oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA incluidos, y más consultas al asistente.' },
   CADENA: { nombre: 'Cadena', precioMes: 249, resumen: 'Multi-centro y todo incluido.' },
 };
 
@@ -136,8 +136,9 @@ export interface InfoAddon {
 
 export const ADDONS: Record<Addon, InfoAddon> = {
   decisiones: {
-    nombre: 'Centro de Control', precioMes: 22,
-    resumen: 'Un solo aviso al día con lo que merece tu atención, y el piloto automático.',
+    // No «Rendimiento» a secas: el Resumen, las Campañas y las Automatizaciones van con todos los planes.
+    nombre: 'Oportunidades y Autopilot', precioMes: 22,
+    resumen: 'Lo que merece tu atención cada día, clases por llenar, clientes en riesgo y Autopilot. El resumen, las campañas y las automatizaciones ya van con tu plan.',
     features: ['decisiones'],
   },
   sustituciones: {

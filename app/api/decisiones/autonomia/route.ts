@@ -6,14 +6,14 @@ import { dbGetAutonomiaConfig, dbSetAutonomiaConfig, dbAsegurarCampanaAutopilot 
 import { TIPOS_AUTONOMIA_PERMITIDOS, MAX_DIARIO_TOPE, fusionarConfig, accesoAutopilot, type AutonomiaConfig } from '@/lib/decision/autonomia';
 
 // Config del "piloto automático" del Decision OS. Solo el propietario, y solo con
-// plan que incluya el Centro de Control (misma puerta que el resto de /decisiones).
+// plan que incluya Rendimiento (misma puerta que el resto de /decisiones).
 async function guard(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return { error: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) };
   if (accesoAutopilot(sesion.rol, true) === 'rol') return { error: NextResponse.json({ error: 'No autorizado' }, { status: 403 }) };
   const { data: studio } = await requireSupabaseAdmin().from('studios').select(COLUMNAS_PLAN).eq('id', sesion.studioId).single();
   if (accesoAutopilot(sesion.rol, !!studio && tieneFeature(planDeFila(studio), 'decisiones')) !== 'ok') {
-    return { error: NextResponse.json({ error: 'Tu plan no incluye el Centro de Control' }, { status: 403 }) };
+    return { error: NextResponse.json({ error: 'Tu plan no incluye esta parte de Rendimiento' }, { status: 403 }) };
   }
   return { studioId: sesion.studioId, usuarioId: sesion.userId };
 }

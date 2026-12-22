@@ -164,7 +164,7 @@ for (const vista of VISTAS) {
       // El recordatorio ya no es un texto fijo: es la fila de «Avisos en el móvil», con la antelación del estudio.
       await expect(page.locator('[data-fila-informativa]')).toHaveCount(0);
       await expect(page.locator('#fila-herramienta-avisos-del-movil')).toContainText('Recordatorio 24 h y 1 h');
-      await expect(page.locator('#fila-automatizaciones')).toHaveAttribute('href', '/automatizaciones');
+      await expect(page.locator('#fila-automatizaciones')).toHaveAttribute('href', '/rendimiento?tab=autopilot');
       expect(await desborde(page), 'Comunicación se sale de lado').toBeLessThanOrEqual(0);
 
       await abrir(page, 'configuracion?tab=conexiones');

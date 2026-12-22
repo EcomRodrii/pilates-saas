@@ -44,7 +44,7 @@ export const SUBMENUS: Readonly<Record<string, readonly SubItem[]>> = {
   ],
   '/equipo': [
     { href: '/equipo', label: 'Instructores', porDefecto: true },
-    { href: '/equipo/rendimiento', label: 'Rendimiento' },
+    { href: '/equipo/rendimiento', label: 'Rendimiento del equipo' },
     { href: '/equipo/tiempo-trabajado', label: 'Tiempo trabajado' },
     { href: '/equipo/liquidaciones', label: 'Liquidaciones' },
   ],

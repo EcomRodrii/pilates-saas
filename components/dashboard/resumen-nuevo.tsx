@@ -18,7 +18,7 @@
 //   · Lo vacío habla en positivo y dice qué hacer.
 //
 // No calcula lo que la home de siempre ya calcula: la bandeja, los pagos
-// pendientes (con sus botones de cobrar), el Centro de Control y las ventas
+// pendientes (con sus botones de cobrar), Rendimiento y las ventas
 // llegan hechos desde la página (`app/(dashboard)/dashboard/page.tsx`), así que
 // sus reglas de rol y de dinero siguen viviendo en un solo sitio. Aquí solo se
 // calcula lo nuevo, con funciones puras y probadas (`lib/inicio/cifras.ts`).

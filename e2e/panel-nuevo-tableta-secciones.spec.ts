@@ -3,7 +3,7 @@ import { abrirPanel, controlesCortos, quitarMarcaPanelNuevo } from './zona-tacti
 
 // El resto de secciones del panel nuevo en el iPad de recepción, con el dedo:
 // Equipo, Módulos, Membresías, Citas, Mensajería, Automatizaciones, Informes,
-// Centro de Control y Sustituciones. Las piezas comunes las mide
+// Rendimiento y Sustituciones. Las piezas comunes las mide
 // `panel-nuevo-tableta-tactil.spec.ts`, el mostrador
 // `panel-nuevo-tableta-mostrador.spec.ts`; aquí, lo propio de cada una, que
 // medía entre 16 y 40 px («Ir →» de Módulos 28, los días de Equipo 29, el
@@ -46,7 +46,7 @@ test('Membresías: pestañas, tipo de tarifa, Lista/Tarjetas, buscador y accione
   ])).toEqual([]);
 });
 
-test('Citas, Informes, Centro de Control y Sustituciones', async ({ page }) => {
+test('Citas, Informes, Rendimiento y Sustituciones', async ({ page }) => {
   await abrirPanel(page, 'citas');
   const citas = await controlesCortos([
     ['«Importar»', page.getByRole('link', { name: 'Importar' })],
@@ -61,7 +61,7 @@ test('Citas, Informes, Centro de Control y Sustituciones', async ({ page }) => {
     ['periodo «Mes»', page.getByRole('group', { name: 'Periodo' }).getByRole('button', { name: 'Mes', exact: true })],
     ['«Periodo anterior»', page.getByRole('button', { name: 'Periodo anterior' })],
   ]);
-  await abrirPanel(page, 'centro-de-control');
+  await abrirPanel(page, 'rendimiento?tab=oportunidades');
   const centro = await controlesCortos([
     ['«¿Por qué?»', page.getByRole('button', { name: '¿Por qué?' })],
   ]);
@@ -81,7 +81,7 @@ test('Mensajería y Automatizaciones', async ({ page }) => {
     // El buscador (23 px de alto) va dentro de una etiqueta: la zona es la caja entera.
     ['buscador (su caja)', page.getByPlaceholder('Buscar notificaciones...').locator('xpath=..')],
   ]);
-  await abrirPanel(page, 'automatizaciones');
+  await abrirPanel(page, 'rendimiento?tab=autopilot');
   const automatizaciones = await controlesCortos([
     ['«Revisar ahora»', page.getByRole('button', { name: 'Revisar ahora' })],
     ['interruptor de una regla', page.getByRole('switch').first()],

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Qué enseña la pestaña Autopilot en «Esperan tu aprobación» (Crecimiento F3).
-// Lógica pura: la usa components/configuracion/tab-autopilot.tsx y la prueba
+// Lógica pura: la usa components/rendimiento/usar-situaciones.ts y la prueba
 // autopilot-propuestas.test.ts. Solo decide qué se ENSEÑA en esa pestaña; qué
 // puede salir solo lo decide lib/decision/autonomia.ts, que no cambia aquí.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,7 +18,7 @@ export interface RecomendacionParaAutopilot {
 
 /**
  * Avisos de dinero: reclamar un recibo pendiente también es un contacto con
- * una clienta, pero no es crecimiento y se gestiona en el Centro de Control.
+ * una clienta, pero no es crecimiento y se gestiona en Rendimiento.
  */
 const TIPOS_DE_COBRO: ReadonlySet<string> = new Set(['COBRAR_PENDIENTE', 'RECUPERAR_PAGOS']);
 
