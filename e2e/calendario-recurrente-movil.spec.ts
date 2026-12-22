@@ -84,10 +84,13 @@ for (const vista of VISTAS) {
       if (vista.tactil) {
         for (const c of cajas) expect(c!.height, 'alto de un día').toBeGreaterThanOrEqual(44);
       }
+      // El formulario preselecciona el día de HOY, así que el estado inicial de «Martes» depende
+      // del día en que corra el test: se lee y se comprueba que el toque lo invierte.
       const martes = dialogo.getByRole('button', { name: 'Martes' });
-      await expect(martes).toHaveAttribute('aria-pressed', 'false');
+      const antes = await martes.getAttribute('aria-pressed');
+      expect(['true', 'false']).toContain(antes);
       await martes.click();
-      await expect(martes).toHaveAttribute('aria-pressed', 'true');
+      await expect(martes).toHaveAttribute('aria-pressed', antes === 'true' ? 'false' : 'true');
     });
 
     test('«Crear» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
