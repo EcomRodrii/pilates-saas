@@ -579,6 +579,18 @@ test('una reserva CONFIRMADA con una penalización previa y su recibo: quien mue
   assert.equal((await penalizacion(f.rv))?.estado, 'OMITIDA_REVERTIDA');
 });
 
+test('reanudar: clase cancelada a mano, sin reservas pendientes pero con el recibo de una penalización previa sin resolver: se resuelve y no sale «ya cancelada»', async () => {
+  const f = await faltaConRecibo(A.studioId, 19, { proximo_reintento: ahoraIso() });
+  await admin.from('reservas').update({ estado: 'CANCELADA' }).eq('id', f.rv);
+  await admin.from('sesiones').update({ cancelada: true }).eq('id', f.ses);
+  const r = await cancelar(tkRec, f.ses, true);
+  assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+  assert.equal((await recibo(f.rec)).estado, 'ANULADO');
+  assert.equal((await penalizacion(f.rv))?.estado, 'OMITIDA_REVERTIDA');
+  const otra = await cancelar(tkRec, f.ses, true);
+  assert.equal(otra.status, 409, 'a la segunda ya no queda nada');
+});
+
 test('CONFIRMADA con penalización y recibo cuando la corrección va SIN permiso de dinero (el recibo nace después del check): se conserva, desarmado y marcado, sin anular', async () => {
   for (const permiso of [false, null]) {
     const f = await faltaConRecibo(A.studioId, 19, { proximo_reintento: ahoraIso() });

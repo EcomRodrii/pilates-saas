@@ -72,9 +72,11 @@ export async function POST(req: NextRequest) {
         if (!admin) return;
         await Promise.all(filas.map(f => registrarAuditoriaServidor(admin, {
           sesion, tabla: 'reservas', filaId: f.reservaId, operacion: 'UPDATE', socioId: f.socioId,
-          antes: { estado: f.estadoPrevio }, despues: { estado: 'CANCELADA' },
+          // `SOLO_PENALIZACION`: no era una asistencia, solo tenía una penalización con recibo que se ha resuelto.
+          antes: f.estadoPrevio === 'SOLO_PENALIZACION' ? {} : { estado: f.estadoPrevio },
+          despues: f.estadoPrevio === 'SOLO_PENALIZACION' ? {} : { estado: 'CANCELADA' },
           // El desenlace de la penalización queda en el libro: `COBRADA_REVISAR` / `EN_CURSO_REVISAR` es dinero que una persona decide.
-          contexto: { accion: 'ASISTENCIA_CORREGIDA_POR_CANCELACION', sesion_id: sesionId, ...(f.penalizacion ? { penalizacion: f.penalizacion } : {}) },
+          contexto: { accion: f.estadoPrevio === 'SOLO_PENALIZACION' ? 'PENALIZACION_REVISADA_POR_CANCELACION' : 'ASISTENCIA_CORREGIDA_POR_CANCELACION', sesion_id: sesionId, ...(f.penalizacion ? { penalizacion: f.penalizacion } : {}) },
         })));
       };
       const c = await cancelarClaseGestion({

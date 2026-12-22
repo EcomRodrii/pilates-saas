@@ -102,7 +102,7 @@ export function ListaClase() {
   const puedeCancelar = puedeMover && !cancelando;
   // Una cancelación cortada a medias (la clase ya está cancelada pero aún hay reservas en la lista, porque la corrección de
   // las asistencias no llegó a hacerse): se ofrece completarla. El servidor la reanuda sin duplicar avisos ni bonos.
-  const puedeCompletar = equipo && clase.cancelada && enLinea && ahora < Date.parse(clase.inicio) && alumnas.length > 0 && !cancelando;
+  const puedeCompletar = equipo && clase.cancelada && enLinea && ahora < Date.parse(clase.inicio) && !cancelando;
   async function cancelarClase(confirmarCorreccion = false) {
     if (cancelando) return;
     setCancelando(true);

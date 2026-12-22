@@ -5,6 +5,7 @@ import { MAX_DIAS_ANTELACION_NUEVA_CLASE, type OpcionesNuevaClase } from '@/lib/
 import { crearClasePuntual, type ResultadoCrearClase } from '@/lib/portal-instructora/crear-clase-servidor';
 import { mensajeSolapeEquipo } from '@/lib/gestion/clase-reglas';
 import { conReintentoPorInterbloqueo } from '@/lib/reservas/consumo-bono-reserva';
+import { llamarCorregirAsistenciasDeSesion } from '@/lib/reservas/liberacion';
 import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado, type FilaCorregida } from '@/lib/db/supabase-data-admin';
 import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
 
@@ -360,10 +361,30 @@ export async function cancelarClaseGestion(
       // Se recupera del historial de reservas (append-only, escrito en la misma transacción): lo corregido y aún sin anotar en el
       // libro de auditoría se anota ahora y se cuenta. Si no hay nada que recuperar, es un 409 de verdad.
       const recuperada = await recuperarCorreccionSinAnotar(admin, p.studioId, p.sesionId, p.alCorregir);
-      if (recuperada) {
+      // Y se vuelve a lanzar la corrección (idempotente): puede quedar una asistencia sin corregir, o un recibo de una reserva
+      // que no era asistencia (CONFIRMADA con penalización) que la primera pasada no llegó a resolver. Si la RPC falla, la clase
+      // está cancelada pero lo pendiente sigue sin hacerse: se dice, no es un «ya cancelada» sin más.
+      const otra = await llamarCorregirAsistenciasDeSesion(admin, {
+        studioId: p.studioId, sesionId: p.sesionId, puedeMoverDinero: p.puedeMoverDinero === true,
+      }).catch(error => ({ ok: false as const, error }));
+      if (!otra.ok) return { ok: false, status: 409, claseCancelada: true, error: MENSAJE_CORRECCION_PENDIENTE };
+      let correccion = recuperada ?? SIN_CORRECCION();
+      const nuevas: FilaCorregida[] = [];
+      for (const c of otra.canceladas) {
+        if (c.penalizacion === 'NO_CORREGIDA') { correccion = { ...correccion, sinCorregir: correccion.sinCorregir + 1 }; continue; }
+        const f: FilaCorregida = { reservaId: c.reservaId, socioId: c.socioId, estadoPrevio: c.estadoPrevio, penalizacion: c.penalizacion ?? null };
+        nuevas.push(f);
+        correccion = { ...correccion, filas: [...correccion.filas, f] };
+        if (c.estadoPrevio === 'NO_ASISTIO') correccion.noVino++; else if (c.estadoPrevio === 'ASISTIDA') correccion.asistencias++;
+        if (c.penalizacion === 'ANULADA') correccion.penalizacionesAnuladas++;
+        else if (c.penalizacion === 'EN_CURSO_REVISAR') correccion.penalizacionesEnCurso++;
+        else if (c.penalizacion === 'COBRADA_REVISAR') correccion.penalizacionesCobradas++;
+      }
+      if (nuevas.length && p.alCorregir) { try { await p.alCorregir(nuevas); } catch { /* fail-open: el libro nunca bloquea */ } }
+      if (recuperada || correccion.filas.length || correccion.sinCorregir) {
         return {
           ok: true, sesionId: p.sesionId, reservasCanceladas: 0, porCorreo: 0, sinCorreo: 0, correoFallido: 0,
-          bonosSinDevolver: await contarLegadoSinDevolver(admin, p.studioId, recuperada.filas.map(f => f.reservaId)), rezagadas: 0, plataformaConVisita: 0, correccion: recuperada,
+          bonosSinDevolver: await contarLegadoSinDevolver(admin, p.studioId, correccion.filas.map(f => f.reservaId)), rezagadas: 0, plataformaConVisita: 0, correccion,
         };
       }
       return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };

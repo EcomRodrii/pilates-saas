@@ -278,6 +278,14 @@ begin
       end if;
     exception when others then
       raise warning 'corregir_asistencias_de_sesion_cancelada: penalización de la reserva % no resuelta (%)', v_r.id, sqlstate;
+      -- No se calla: queda como pendiente (el servidor la cuenta y «Completar la cancelación» la reintenta).
+      reserva_id := v_r.id;
+      socio_id := v_r.socio_id;
+      estado_previo := 'SOLO_PENALIZACION';
+      bono := null;
+      recuperacion_restituida := false;
+      penalizacion := 'NO_CORREGIDA';
+      return next;
     end;
   end loop;
 end;
