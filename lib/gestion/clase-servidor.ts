@@ -5,6 +5,7 @@ import { MAX_DIAS_ANTELACION_NUEVA_CLASE, type OpcionesNuevaClase } from '@/lib/
 import { crearClasePuntual, type ResultadoCrearClase } from '@/lib/portal-instructora/crear-clase-servidor';
 import { mensajeSolapeEquipo } from '@/lib/gestion/clase-reglas';
 import { conReintentoPorInterbloqueo } from '@/lib/reservas/consumo-bono-reserva';
+import { esReservaPlazaFija } from '@/lib/reservas/plaza-fija-id';
 import { llamarCorregirAsistenciasDeSesion } from '@/lib/reservas/liberacion';
 import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado, type FilaCorregida } from '@/lib/db/supabase-data-admin';
 import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
@@ -258,7 +259,7 @@ async function contarLegadoSinDevolver(admin: ReturnType<typeof adminOLanza>, st
   if (error) return 0;
   return (data ?? []).filter(r => {
     const f = r as { id: string; bono_consumo_rastreado: boolean | null; bono_devuelto_en: string | null };
-    return f.bono_consumo_rastreado !== true && !f.id.startsWith('res-pf-') && !f.bono_devuelto_en;
+    return f.bono_consumo_rastreado !== true && !esReservaPlazaFija(f.id) && !f.bono_devuelto_en;
   }).length;
 }
 
