@@ -92,10 +92,18 @@ export async function soltarPushStudent(slug: string): Promise<void> {
 /**
  * Al cerrar la cuenta de Tentare (app global, sin estudio): lo mismo para este dispositivo. En la
  * web se borra la suscripción de este navegador; los demás dispositivos de la cuenta no se tocan.
+ * No espera a la red más de `esperaMs`.
  */
-export async function soltarPushDeLaCuenta(): Promise<void> {
-  if (esAppNativa()) { await soltarPushNativo(); return; }
-  await soltarDispositivoEnServidor(portalAuthHeader);
+export async function soltarPushDeLaCuenta(esperaMs = 5000): Promise<void> {
+  if (esAppNativa()) { await soltarPushNativo(esperaMs); return; }
+  // Sin estudio concreto: se olvida la marca de renovación de todos, para que quien entre después
+  // vuelva a registrar este navegador sin esperar 24 h.
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(claveRenovado(''))) localStorage.removeItem(k);
+  } catch { /* sin almacenamiento */ }
+  let plazo: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })]);
+  clearTimeout(plazo);
 }
 
 // ── «Los apagué yo» ─────────────────────────────────────────────────────────
