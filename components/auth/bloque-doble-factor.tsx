@@ -17,16 +17,14 @@ import Link from 'next/link';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/db/supabase';
 import { cn } from '@/lib/utils';
-import { cardCls } from '@/components/configuracion/estilos';
-import { DispositivosConfianza } from '@/components/auth/dispositivos-confianza';
 import { esFactorInterno } from '@/lib/auth/doble-factor-reglas';
 
 // `sinCodigo`: tiene la verificación activada y esta sesión entró sin escribir
 // el código (dispositivo recordado). Para lo que Supabase protege con el código
 // de verdad —quitarla, cambiar email o contraseña— primero hay que escribirlo.
-type Estado = { tipo: 'cargando' } | { tipo: 'listo'; factores: { id: string }[]; soloInterno: boolean; exigida: boolean; sinCodigo: boolean };
+type Estado = { tipo: 'cargando' } | { tipo: 'error' } | { tipo: 'listo'; factores: { id: string }[]; soloInterno: boolean; exigida: boolean; sinCodigo: boolean };
 
-export function BloqueDobleFactor() {
+export function BloqueDobleFactor({ onEstado }: { onEstado?: (activa: boolean) => void }) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
   const [quitando, setQuitando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
@@ -41,6 +39,8 @@ export function BloqueDobleFactor() {
         .then(r => (r.ok ? r.json() : null)).catch(() => null) as Promise<{ estudioLoExige?: boolean } | null>,
       supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
     ]);
+    // Sin poder leerlos no se dice ni que está activada ni que no.
+    if (factores.error) { setEstado({ tipo: 'error' }); return; }
     // `totp` ya trae solo los verificados. El de /interno no se enseña ni se quita
     // desde aquí: quitarlo solo haría que /interno lo volviera a pedir.
     const todos = factores.data?.totp ?? [];
@@ -76,22 +76,28 @@ export function BloqueDobleFactor() {
   }
 
   const activa = estado.tipo === 'listo' && estado.factores.length > 0;
+  const leido = estado.tipo === 'listo';
+  useEffect(() => { if (leido) onEstado?.(activa); }, [leido, activa, onEstado]);
   const exigida = estado.tipo === 'listo' && estado.exigida;
 
   return (
-    <div className={cn(cardCls, 'p-6')}>
-      <h3 className="text-[14px] font-semibold text-foreground mb-1 flex items-center gap-1.5">
-        <ShieldCheck size={15} className="text-muted-foreground" aria-hidden /> Verificación en dos pasos
+    <div className="py-3">
+      <h3 className="mb-1 flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground">
+        <ShieldCheck size={16} className="text-muted-foreground" aria-hidden /> Verificación en dos pasos
+        {estado.tipo === 'listo' && (activa
+          ? <span className="rounded-full bg-success/10 px-2 text-[12px] leading-5 text-success">Activada</span>
+          : <span className="rounded-full bg-info/10 px-2 text-[12px] leading-5 text-info">Recomendado</span>)}
       </h3>
-      <p className="text-[12px] text-muted-foreground mb-4">
+      <p className="mb-2.5 text-[12px] text-muted-foreground">
         Además de la contraseña, al entrar te enviamos un código a tu correo; si no puedes abrirlo, vale el de tu app de autenticación. Así nadie entra solo con tu contraseña.
       </p>
 
       {estado.tipo === 'cargando' ? (
         <p className="text-[12px] text-muted-foreground">Comprobando…</p>
+      ) : estado.tipo === 'error' ? (
+        <p className="text-[12px] text-muted-foreground">No se ha podido comprobar. Recarga la página para volver a intentarlo.</p>
       ) : activa ? (
         <div className="space-y-3">
-          <p className="text-[13px] font-medium text-success">Activada en tu cuenta.</p>
           {estado.tipo === 'listo' && estado.sinCodigo && (
             <p className="text-[12px] text-muted-foreground">
               Has entrado con el código del correo o desde un dispositivo de confianza. Para quitar la verificación o cambiar tu email o contraseña, escribe antes el código de tu app.{' '}
@@ -118,7 +124,6 @@ export function BloqueDobleFactor() {
               Desactivar
             </button>
           )}
-          <DispositivosConfianza />
         </div>
       ) : estado.soloInterno ? (
         <p className="text-[12px] text-muted-foreground">

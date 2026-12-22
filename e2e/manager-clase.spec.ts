@@ -11,6 +11,8 @@ import { clase, fmtDia, foto, json, montar } from './manager-sembrado';
 //   4. Si el aviso falló, lo dice (el cambio está guardado).
 //   5. Instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve.
 //   6. Teclado: se abre con Enter, se rellena y se envía con Enter, Escape cierra sin mandar nada.
+//   8. Cancelar (F3a-2): icono en la cabecera → hoja que dice qué pasa → solo «Cancelar la clase» manda la petición (una vez) y se dice lo que contesta el servidor; si queda algo por arreglar (bono, correo) va primero y en rojo;
+//      un rechazo se enseña tal cual; la instructora y una clase empezada no lo ofrecen.
 //   7. Error y reintento: el rechazo deja la hoja abierta con lo escrito y el reintento avisa UNA vez; un doble toque manda UNA petición;
 //      repetir un cambio ya hecho dice «No había nada que cambiar» y no vuelve a avisar.
 //
@@ -130,6 +132,7 @@ test('instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve
   await page.getByTestId('clase-manager').tap();
   await expect(page.getByTestId('resumen-lista').or(page.getByText('Nadie ha reservado'))).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Mover clase' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar clase' })).toHaveCount(0);
 });
 
 test('equipo con la clase ya empezada: no se ofrece mover', async ({ page }) => {
@@ -137,6 +140,7 @@ test('equipo con la clase ya empezada: no se ofrece mover', async ({ page }) => 
   await page.goto('/manager/clase/c-ahora');
   await expect(page.getByTestId('resumen-lista')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Mover clase' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancelar clase' })).toHaveCount(0);
 });
 
 test('teclado: Enter abre la hoja, se rellena y se envía con Enter; Escape cierra sin mandar nada', async ({ page }) => {
@@ -220,4 +224,53 @@ test('doble toque con la petición en vuelo manda UNA sola; repetir un cambio ya
   await expect(page.getByRole('status').filter({ hasText: 'No había nada que cambiar.' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'avisos:' })).toHaveCount(0);
   expect(peticiones).toHaveLength(2);
+});
+
+test('cancelar una clase: la hoja dice qué pasa, «Mantener» no manda nada y confirmar manda UNA petición y dice lo que contesta el servidor', async ({ page }) => {
+  await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
+  const peticiones = await sembrarClase(page, () => ({
+    body: { ok: true, sesionId: 'c-futura', reservasCanceladas: 3, porCorreo: 2, sinCorreo: 1, correoFallido: 0, bonosSinDevolver: 0 },
+  }), 400);
+  await page.goto('/manager/clase/c-futura');
+  await page.getByRole('button', { name: 'Cancelar clase' }).tap({ timeout: 60_000 });
+  const hoja = page.getByRole('dialog', { name: '¿Cancelar esta clase?' });
+  await expect(hoja).toBeVisible();
+  await expect(hoja).toContainText('Solo esta clase');
+  await foto(page, 'f3a2-1-cancelar-confirmar');
+
+  await hoja.getByRole('button', { name: 'Mantener la clase' }).tap();
+  await expect(hoja).toBeHidden();
+  expect(peticiones, 'mantener la clase no manda nada').toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Cancelar clase' }).tap();
+  const confirmar = hoja.getByRole('button', { name: 'Cancelar la clase' });
+  await confirmar.tap();
+  await expect(page.getByRole('status').filter({ hasText: 'Clase cancelada · 3 reservas canceladas · avisos: 2 por correo, 1 sin correo' })).toBeVisible();
+  await foto(page, 'f3a2-2-clase-cancelada');
+  expect(peticiones).toEqual([{ accion: 'cancelar', sesionId: 'c-futura' }]);
+});
+
+test('cancelar: lo que queda por arreglar (bono sin devolver, correo que no salió) va primero y en rojo; la clase sí está cancelada', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
+  await sembrarClase(page, () => ({
+    body: { ok: true, sesionId: 'c-futura', reservasCanceladas: 4, porCorreo: 1, sinCorreo: 0, correoFallido: 2, bonosSinDevolver: 1 },
+  }));
+  await page.goto('/manager/clase/c-futura');
+  await page.getByRole('button', { name: 'Cancelar clase' }).tap({ timeout: 60_000 });
+  await page.getByRole('dialog', { name: '¿Cancelar esta clase?' }).getByRole('button', { name: 'Cancelar la clase' }).tap();
+  const alerta = page.getByRole('alert').filter({ hasText: 'La clase sí está cancelada' });
+  await expect(alerta).toBeVisible();
+  await expect(alerta).toContainText('No hemos podido devolver la sesión al bono de una clienta');
+  await expect(alerta).toContainText('A 2 clientas no les ha llegado el correo');
+  await foto(page, 'f3a2-3-cancelada-con-pendientes');
+});
+
+test('cancelar: un rechazo del servidor se enseña tal cual y no se da la clase por cancelada', async ({ page }) => {
+  await montar(page, { rol: 'MANAGER', clases: [clase('c-futura', 180)] });
+  await sembrarClase(page, () => ({ status: 409, body: { error: 'Esa clase ya está cancelada.' } }));
+  await page.goto('/manager/clase/c-futura');
+  await page.getByRole('button', { name: 'Cancelar clase' }).tap({ timeout: 60_000 });
+  await page.getByRole('dialog', { name: '¿Cancelar esta clase?' }).getByRole('button', { name: 'Cancelar la clase' }).tap();
+  await expect(page.getByRole('alert').filter({ hasText: 'Esa clase ya está cancelada.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Clase cancelada' })).toHaveCount(0);
 });

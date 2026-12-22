@@ -71,9 +71,9 @@ function noHaPasado(inicio: string, ahora: Date) {
 }
 
 async function instructoraActiva(admin: Admin, sesion: SesionConfirmar, id: string) {
-  const { data, error } = await admin.from('instructores').select('id, activo').eq('studio_id', sesion.studioId).eq('id', id).maybeSingle();
+  const { data, error } = await admin.from('instructores').select('id, activo, da_clases').eq('studio_id', sesion.studioId).eq('id', id).maybeSingle();
   if (error) throw error;
-  if (!data || data.activo !== true) throw new Cambio('Esa persona ya no está activa en el equipo.');
+  if (!data || data.activo !== true || data.da_clases === false) throw new Cambio('Esa persona ya no está activa en el equipo.');
 }
 
 async function crearClase(admin: Admin, sesion: SesionConfirmar, id: string, p: PayloadClase, ahora: Date): Promise<Hecho> {

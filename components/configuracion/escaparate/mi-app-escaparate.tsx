@@ -11,6 +11,7 @@ import { pasosMiApp, type DatosMiApp, type IdPasoMiApp, type PasoMiApp } from '@
 import { hrefDeLugar } from '@/lib/configuracion/destino';
 import { Barra, BotonAccion, Etiqueta, Fila, Telefono, Tema, type Accion, type Tono } from './piezas';
 import e from './escaparate.module.css';
+import { queImparten } from '@/lib/equipo';
 
 // «Mi app» como la «Tienda online» de Shopify (maqueta aprobada por el fundador el 27-nov-2026). Los mismos
 // siete pasos, estados y cajones que la guiada (lib/configuracion/mi-app-pasos.ts), sin numeración: la app en
@@ -37,7 +38,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
         .map(p => ({ texto: `Te falta: ${p.titulo.toLowerCase()}`, accion: acciones[p.id] }))[0] ?? null;
   const fotosClase = tiposClase.map(t => t.fotoUrl).filter((f): f is string => !!f);
   const mosaico = [...fotosClase, ...POR_DEFECTO].slice(0, 4);
-  const equipo = instructores.filter(i => i.activo && i.rol === 'INSTRUCTOR').slice(0, 6);
+  const equipo = queImparten(instructores).filter(i => i.rol === 'INSTRUCTOR').slice(0, 6);
   const editar = (id: IdPasoMiApp): Accion | null => acciones[id];
 
   return (

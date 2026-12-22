@@ -10,6 +10,8 @@ import * as Sentry from '@sentry/nextjs';
 import { ErrorAccion } from '@/lib/actions/errores';
 import { reiniciaAccesoAlCambiarEmail } from '@/lib/equipo/reinicio-acceso';
 import type { Rol } from '@/lib/types';
+import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
+import { errorDeAcceso } from '@/lib/usuarios/errores';
 
 /**
  * equipoAction
@@ -23,6 +25,23 @@ function esEmailDuplicado(error: { code?: string; message?: string } | null): bo
 }
 
 const ROLES_VALIDOS = new Set(['PROPIETARIO', 'MANAGER', 'RECEPCION', 'INSTRUCTOR']);
+
+/**
+ * La cuenta propietaria del estudio. Su ficha manda sobre `owner_auth_user_id` al resolver el rol,
+ * así que otra persona (aunque tenga rol de propietaria) no puede degradarla, darla de baja ni
+ * cambiarle el correo de acceso. Aquí se escribe con service-role: la guardia SQL no lo ve.
+ */
+async function cuentaPropietaria(
+  admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  studioId: string,
+): Promise<string | null> {
+  const { data, error } = await admin.from('studios').select('owner_auth_user_id').eq('id', studioId).maybeSingle();
+  // Sin poder leerlo no se sigue: se daría por hecho que no hay dueña que proteger.
+  if (error) throw new ErrorAccion('No se ha podido comprobar el estudio.', 500);
+  return (data?.owner_auth_user_id as string | null | undefined) ?? null;
+}
+
+const FICHA_PROPIETARIA = 'Es la cuenta propietaria del estudio: eso solo lo puede cambiar ella.';
 
 async function quedariaSinPropietaria(
   admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
@@ -63,6 +82,7 @@ function saneaFieldsPropietario(src: Record<string, unknown>): Record<string, un
   if ('fotoUrl' in src) out.foto_url = src.fotoUrl == null ? null : String(src.fotoUrl);
   if ('activo' in src) out.activo = Boolean(src.activo);
   if ('rol' in src && ROLES_VALIDOS.has(String(src.rol))) out.rol = String(src.rol);
+  if ('daClases' in src) out.da_clases = Boolean(src.daClases);
   return out;
 }
 
@@ -140,11 +160,22 @@ async function crearInstructora(
     bio: saneaBio(body),
     rol,
     auth_user_id: authUserIdVinculado,
+    // Solo lo manda «Usuarios y permisos» (una persona que no da clases). Sin él, el valor de la
+    // base de datos (true), como siempre.
+    ...(body?.daClases === false ? { da_clases: false } : {}),
   };
+
+  if (authUserIdVinculado && rol !== 'PROPIETARIO' && authUserIdVinculado !== sesion.userId
+      && authUserIdVinculado === await cuentaPropietaria(admin, sesion.studioId)) {
+    throw new ErrorAccion(FICHA_PROPIETARIA, 403);
+  }
 
   const { error } = await admin.from('instructores').insert(row);
   if (esEmailDuplicado(error)) {
     throw new ErrorAccion('Ya hay alguien en tu equipo con ese email. Si volvió después de una baja, reactiva su ficha en vez de crear otra: así conserva su historial.', 409);
+  }
+  if (error?.message?.includes('CUENTA_BLOQUEADA')) {
+    throw new ErrorAccion(errorDeAcceso(error.message).error, 409);
   }
   if (error) {
     Sentry.captureException(error, { tags: { area: 'equipo', accion: 'crear' } });
@@ -169,6 +200,11 @@ async function crearInstructora(
       Sentry.captureException(e);
     }
   }
+
+  await registrarAuditoriaServidor(admin, {
+    sesion, tabla: 'instructores', filaId: id, operacion: 'INSERT',
+    despues: { rol }, contexto: { accion: 'USUARIO_CREADO', nombre },
+  });
 
   return { ok: true, vinculada: authUserIdVinculado !== null };
 }
@@ -235,6 +271,14 @@ async function editarInstructora(
     throw new ErrorAccion('No puedes hacer esto: dejarías el estudio sin ningún propietario activo. Da de alta a otro propietario antes.', 409);
   }
 
+  const tocaElAcceso = (update.rol !== undefined && update.rol !== ficha.rol)
+    || (update.activo === false && ficha.activo !== false)
+    || ('email' in update && (update.email ?? null) !== (ficha.email ?? null));
+  if (tocaElAcceso && !esPropia && ficha.auth_user_id
+      && ficha.auth_user_id === await cuentaPropietaria(admin, sesion.studioId)) {
+    throw new ErrorAccion(FICHA_PROPIETARIA, 403);
+  }
+
   const pasaAInactiva = ficha.activo === true && update.activo === false;
 
   // Cambiarle el correo le reinicia el acceso: entra con el nuevo (ver
@@ -262,6 +306,13 @@ async function editarInstructora(
   if (error) {
     Sentry.captureException(error, { tags: { area: 'equipo', accion: 'editar' } });
     throw new ErrorAccion('No se ha podido guardar la ficha.', 500);
+  }
+
+  if ('rol' in update && update.rol !== ficha.rol) {
+    await registrarAuditoriaServidor(admin, {
+      sesion, tabla: 'instructores', filaId: id, operacion: 'UPDATE',
+      antes: { rol: ficha.rol }, despues: { rol: update.rol }, contexto: { accion: 'ROL_CAMBIADO', nombre: ficha.nombre },
+    });
   }
 
   // Sus seguimientos de clientas pendientes pasan a no ser de nadie (los ve todo
@@ -319,6 +370,11 @@ async function bajaInstructora(
     if (!victima || !rolesQuePuedeAsignar(sesion.rol).includes(victima.rol as never)) {
       throw new ErrorAccion('No puedes dar de baja a esta persona.', 403);
     }
+  }
+
+  if (victima?.auth_user_id && victima.auth_user_id !== sesion.userId
+      && victima.auth_user_id === await cuentaPropietaria(admin, sesion.studioId)) {
+    throw new ErrorAccion(FICHA_PROPIETARIA, 403);
   }
 
   if (victima?.rol === 'PROPIETARIO' && await quedariaSinPropietaria(admin, sesion.studioId, id)) {

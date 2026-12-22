@@ -27,7 +27,7 @@ test('A25: un INSTRUCTOR ya no escribe marca, foto de propietario, de compañera
   assert.equal(puedeEscribirRutaAvatar({ ...base, nombre: 'soc-1', rol: 'INSTRUCTOR' }), false);
 });
 
-test('el instructor SIGUE pudiendo cambiar su propia foto (tab-perfil de /mi-perfil)', () => {
+test('el instructor SIGUE pudiendo cambiar su propia foto (/mi-perfil)', () => {
   assert.equal(puedeEscribirRutaAvatar({ ...base, esPropia: true, nombre: 'instructor-yo', rol: 'INSTRUCTOR' }), true);
 });
 

@@ -1220,6 +1220,8 @@ export interface Instructor {
   avatar?: string | null;
   fotoUrl?: string | null;
   rol: Rol;
+  /** Ausente = sí da clases. */
+  daClases?: boolean;
   authUserId: string | null;
   // Bio pública (P1 auditoría Momence-vs-Tentare) — null = sin bio, no se
   // muestra nada. Pasa a mapInstructorPublico() sin filtrar: es un dato

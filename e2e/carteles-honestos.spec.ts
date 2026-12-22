@@ -71,7 +71,8 @@ test.describe('Carteles que llevan a donde dicen', () => {
   test('Mi perfil ya deja al propietario poner su nombre, no solo un cartel honesto', async ({ page }) => {
     await montar(page, '/configuracion?tab=perfil');
 
-    await expect(page.getByText('Nombre', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Gestionar' }).click({ timeout: 30_000 });
+    await expect(page.getByText('Nombre', { exact: true })).toBeVisible();
     await expect(page.getByText('Apellidos', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible();
 
