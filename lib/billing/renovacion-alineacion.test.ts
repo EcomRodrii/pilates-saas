@@ -13,11 +13,20 @@ type Fila = Record<string, unknown>;
 function fakeAdmin(opts: { sus: Fila; recibo: Fila; studio?: Fila | null }) {
   const updates: Record<string, Fila[]> = { recibos: [], suscripciones: [] };
   const api = {
-    rpc: () => Promise.resolve({ data: [], error: null }),
+    rpc(nombre: string, args: Fila) {
+      // Espejo de `extender_cuota_por_recibo`: aquí la cuota no cambia nunca a la vez.
+      if (nombre === 'extender_cuota_por_recibo') {
+        updates.suscripciones.push({ fecha_fin: args.p_fin_nuevo, estado: 'ACTIVA', baja_al_vencer: false });
+        updates.recibos.push({ entrega_tipo: 'MENSUAL', entrega_aplicada: true, entrega_fecha_fin_despues: args.p_fin_nuevo });
+        return Promise.resolve({ data: { resultado: 'APLICADA', estado: 'ACTIVA' }, error: null });
+      }
+      return Promise.resolve({ data: [], error: null });
+    },
     from(tabla: string) {
       return {
         select() { return this; },
         eq() { return this; },
+        is() { return this; },
         maybeSingle() {
           if (tabla === 'recibos') return Promise.resolve({ data: opts.recibo, error: null });
           if (tabla === 'suscripciones') return Promise.resolve({ data: opts.sus, error: null });
@@ -25,7 +34,14 @@ function fakeAdmin(opts: { sus: Fila; recibo: Fila; studio?: Fila | null }) {
           if (tabla === 'studios') return Promise.resolve({ data: opts.studio ?? null, error: null });
           return Promise.resolve({ data: null, error: null });
         },
-        update(fila: Fila) { updates[tabla]?.push(fila); return this; },
+        update(fila: Fila) {
+          updates[tabla]?.push(fila);
+          const cadena = {
+            eq() { return cadena; }, is() { return cadena; },
+            then: (ok: (v: unknown) => void) => ok({ data: null, error: null }),
+          };
+          return cadena as never;
+        },
       };
     },
   };

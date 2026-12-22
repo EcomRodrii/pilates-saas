@@ -12,16 +12,14 @@
 // Se monta solo con la hoja abierta: al cerrarla se desmonta y la cámara se
 // apaga (useLectorQr la para al desmontar).
 
-import { useCallback, useEffect, useState } from 'react';
-import { useLectorQr } from '@/components/acceso/lector-qr';
 import { Button } from '@/components/student/ui/Button';
 import { Icono } from '@/components/student/ui/Icono';
-import { leerTokenQr } from '@/lib/acceso/qr-formato';
+import { useEscaneoAcceso, type TransporteEscaneo } from '@/components/acceso/use-escaneo-acceso';
 import {
-  ETIQUETA_TIPO_ACCESO, TITULO_VEREDICTO, detallesAcceso, etiquetaEstadoReserva, explicacionAcceso,
+  ETIQUETA_ACCION_ACCESO, ETIQUETA_TIPO_ACCESO, detallesAcceso, etiquetaEstadoReserva, explicacionAcceso, tituloAcceso, tonoAcceso,
 } from '@/lib/acceso/textos-acceso';
 import { decidirEscaneoEnClase, escanearQrEnClase } from '@/lib/student/datos-instructora';
-import type { RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
+import type { AccionAcceso, RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
 
 /** Un 🟢 se cierra solo para leer a la siguiente; un 🟠 o un 🔴 esperan a que lo lea. */
 const CIERRE_PERMITIDO_MS = 4000;
@@ -38,76 +36,32 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
   onAsistio: (reservaId: string) => void;
   onSesionCaducada: () => void;
 }) {
-  const [resultado, setResultado] = useState<RespuestaEscaneo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [decidiendo, setDecidiendo] = useState<'DEJAR_PASAR' | 'NO_PERMITIR' | null>(null);
-
-  const escanear = useCallback(async (lectura: string) => {
-    setEnviando(true);
-    setError(null);
-    const r = await escanearQrEnClase<RespuestaEscaneo>(slug, sesionId, lectura);
-    setEnviando(false);
-    if (!r.ok) {
-      if (r.sesionCaducada) { onSesionCaducada(); return; }
-      setError(r.error);
-      return;
-    }
-    setResultado(r.datos);
-    if (r.datos.asistenciaMarcada && r.datos.reservaId) onAsistio(r.datos.reservaId);
-  }, [slug, sesionId, onAsistio, onSesionCaducada]);
-
-  const { videoRef, camara, encender, olvidarUltimo } = useLectorQr({
-    pausado: resultado !== null || enviando,
-    onLectura: (valor) => {
-      // Solo van al servidor los QR de acceso de Tentare: el código de una caja
-      // o de un cartel no es un intento de entrar.
-      if (!leerTokenQr(valor)) {
-        setError('Ese código no es un QR de acceso. Pídele que abra Perfil → QR de acceso en su app.');
-        return;
-      }
-      void escanear(valor);
-    },
-  });
-
-  const otra = useCallback(() => {
-    setResultado(null);
-    setError(null);
-    olvidarUltimo();
-  }, [olvidarUltimo]);
-
-  useEffect(() => {
-    if (resultado?.veredicto !== 'PERMITIDO' || resultado.motivo === 'YA_ENTRO') return;
-    const id = setTimeout(otra, CIERRE_PERMITIDO_MS);
-    return () => clearTimeout(id);
-  }, [resultado, otra]);
-
-  const decidir = async (decision: 'DEJAR_PASAR' | 'NO_PERMITIR') => {
-    if (!resultado?.escaneoId) return;
-    setDecidiendo(decision);
-    setError(null);
-    const r = await decidirEscaneoEnClase<RespuestaDecision>(slug, sesionId, resultado.escaneoId, decision);
-    setDecidiendo(null);
-    if (!r.ok) {
-      if (r.sesionCaducada) { onSesionCaducada(); return; }
-      setError(r.error);
-      return;
-    }
-    const d = r.datos;
-    setResultado(x => x && {
-      ...x, ...d, acciones: [],
-      estadoReserva: d.veredicto === 'PERMITIDO' ? (d.asistenciaMarcada ? 'ASISTIDA' : 'CONFIRMADA') : x.estadoReserva,
-    });
-    if (d.asistenciaMarcada && resultado.reservaId) onAsistio(resultado.reservaId);
+  // Solo su clase, sin aprobar (eso es del estudio), sin puerta y sin deshacer aquí: en la lista se quita
+  // con un toque.
+  const transporte: TransporteEscaneo = {
+    escanear: (lectura) => escanearQrEnClase<RespuestaEscaneo>(slug, sesionId, lectura),
+    decidir: (escaneoId, decision) => (decision === 'APROBAR'
+      ? Promise.resolve({ ok: false as const, error: 'Aprobarla es cosa del estudio.' })
+      : decidirEscaneoEnClase<RespuestaDecision>(slug, sesionId, escaneoId, decision)),
   };
+  const {
+    videoRef, camara, encender, resultado, error, errorDecision, enviando, decidiendo, decidir, cerrar: otra,
+  } = useEscaneoAcceso({
+    transporte,
+    sesionId,
+    cierreMs: CIERRE_PERMITIDO_MS,
+    alRegistrar: (r) => { if (r.asistenciaMarcada && r.reservaId) onAsistio(r.reservaId); },
+    alCaducar: onSesionCaducada,
+  });
+  const aviso = error ?? errorDecision;
 
   return (
     <div className="stack" style={{ ['--gap' as string]: 'var(--s-3)' }}>
       {resultado && <Resultado r={resultado} decidiendo={decidiendo} onDecidir={d => void decidir(d)} onOtra={otra} />}
 
-      {error && (
+      {aviso && (
         <div role="alert" className="note note--warn" style={{ margin: 0 }}>
-          {error}
+          {aviso}
           <div style={{ marginTop: 8 }}>
             <Button variant="ghost" size="sm" onClick={otra}>Escanear otra</Button>
           </div>
@@ -147,15 +101,14 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
 
 function Resultado({ r, decidiendo, onDecidir, onOtra }: {
   r: RespuestaEscaneo;
-  decidiendo: 'DEJAR_PASAR' | 'NO_PERMITIR' | null;
+  decidiendo: AccionAcceso | null;
   onDecidir: (d: 'DEJAR_PASAR' | 'NO_PERMITIR') => void;
   onOtra: () => void;
 }) {
   // «Ya había entrado» se pinta en ámbar: un segundo escaneo de otra persona es
   // la pista de un QR prestado.
-  const yaEntro = r.motivo === 'YA_ENTRO';
-  const banda = BANDA[yaEntro ? 'REVISAR' : r.veredicto];
-  const titulo = yaEntro ? 'Ya había entrado' : TITULO_VEREDICTO[r.veredicto];
+  const banda = BANDA[tonoAcceso(r)];
+  const titulo = tituloAcceso(r);
   const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
   const detalles = detallesAcceso(r.motivo, datos);
   const acciones = r.acciones.filter((a): a is 'DEJAR_PASAR' | 'NO_PERMITIR' => a === 'DEJAR_PASAR' || a === 'NO_PERMITIR');
@@ -201,7 +154,7 @@ function Resultado({ r, decidiendo, onDecidir, onOtra }: {
                 disabled={decidiendo !== null}
                 onClick={() => onDecidir(a)}
               >
-                {a === 'DEJAR_PASAR' ? 'Dejar pasar' : 'No permitir acceso'}
+                {ETIQUETA_ACCION_ACCESO[a]}
               </Button>
             ))}
           </div>

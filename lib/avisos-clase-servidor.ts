@@ -17,6 +17,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SesionStaff } from '@/lib/auth-server';
 import { puedeOperarClase } from '@/lib/permisos-reglas';
 import { fechaLargaEstudio, horaEstudio, cuandoEstudio } from '@/lib/utils';
+import { emitirClaseModificada } from '@/lib/notifications/emit';
+import { avisoDeCambioDeClase, selloDelPanel } from '@/lib/notifications/cambio-de-clase';
+import { sociasDeSesion } from '@/lib/notifications/recipients';
+import { enviarEmailesCambioClase } from '@/lib/emails/enviar-cambio-clase';
 
 export interface ClaseAviso {
   id: string;
@@ -101,4 +105,44 @@ export async function nombreDeCompanera(
   const { data } = await admin.from('instructores').select('id')
     .eq('studio_id', studioId).eq('nombre', nombre.trim()).limit(1);
   return data && data.length > 0 ? nombre.trim() : undefined;
+}
+
+/**
+ * Avisa (email + in-app) a las socias apuntadas de un cambio de instructora y/o de hora/sala. Lo comparten el panel
+ * (`/api/clases/avisar-cambio-clase`) y Manager (`/api/gestion/clase`): UN solo envío, para que un arreglo no se
+ * quede en uno de los dos. Quien llama ya ha comprobado el rol (`clasesParaAviso`) y que la clase no está cancelada;
+ * clase, fecha, hora, sala y quién la da salen de `clase` (la BD), nunca de la petición.
+ */
+export async function enviarAvisoCambioClase(
+  admin: SupabaseClient, studioId: string, clase: ClaseAviso,
+  cambio: { instructora?: string; instructorAnterior?: string; cambioHora: boolean; cambioSala: boolean },
+): Promise<{ enviados: number; sinEmail: number; enApp: number }> {
+  const destinatarias = await sociasDeSesion(admin, studioId, clase.id);
+  const conEmail = destinatarias
+    .filter((d): d is typeof d & { email: string } => !!d.email)
+    .map(d => ({ email: d.email, nombre: d.nombre ?? 'Cliente' }));
+  const sinEmailPrevio = destinatarias.length - conEmail.length;
+
+  // El email siempre dice quién da la clase AHORA, aunque solo se haya movido la hora o la sala; el in-app solo la
+  // nombra si cambió.
+  const { enviados, sinEmail } = await enviarEmailesCambioClase(studioId, conEmail, {
+    claseNombre: clase.clase, fecha: clase.fecha, hora: clase.hora,
+    sala: clase.sala, instructor: clase.instructor,
+    instructorAnterior: await nombreDeCompanera(admin, studioId, cambio.instructorAnterior),
+    cambioHora: cambio.cambioHora, cambioSala: cambio.cambioSala,
+  });
+
+  const enApp = await emitirClaseModificada(admin, {
+    studioId, sesionId: clase.id,
+    clase: clase.clase, cuando: clase.cuando, sala: clase.sala,
+    instructora: cambio.instructora ? clase.instructor : '',
+    // Solo cambia quién la da: «tu clase sigue en pie, la dará X», no «tu clase ha cambiado».
+    soloInstructora: avisoDeCambioDeClase({
+      cambiaInstructora: !!cambio.instructora, cambioHora: cambio.cambioHora, cambioSala: cambio.cambioSala,
+    }) === 'sustituta',
+    // Este guardado es UN cambio: su propia clave de aviso (volver a lo de antes también avisa).
+    sello: selloDelPanel(new Date()),
+  });
+
+  return { enviados, sinEmail: sinEmailPrevio + sinEmail, enApp };
 }

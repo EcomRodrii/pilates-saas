@@ -153,6 +153,8 @@ async function montarCalendario(page: Page, extra: {
 
 test.describe('Momentos del calendario', () => {
   test('la duración configurada se usa: 55 min → 09:00 a 09:55', async ({ page }) => {
+    // La hora propuesta es las 09:00 solo si aún no han pasado: reloj fijo antes.
+    await page.clock.setFixedTime(new Date('2026-08-05T08:00:00+02:00'));
     await montarCalendario(page);
 
     await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });

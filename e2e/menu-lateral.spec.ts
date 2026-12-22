@@ -83,8 +83,8 @@ test('⌘B pliega a 60 px; con el ratón salen la tarjeta de vistas y el rótulo
   await page.mouse.move(700, 500);
   await expect(tarjeta).toHaveCount(0);
 
-  await menu(page).getByRole('link', { name: 'Centro de Control' }).hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Centro de Control');
+  await menu(page).getByRole('link', { name: 'Rendimiento' }).hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Rendimiento');
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/menu-rotulo.png' });
 

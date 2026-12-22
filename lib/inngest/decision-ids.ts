@@ -10,6 +10,7 @@
 import type { AccionDecision, EstadoRecomendacion, Recomendacion, TipoRecomendacion } from '../decision/tipos.ts';
 import type { IntentoCobro } from '../decision/resultado-ejecucion.ts';
 import { porQueNoLeLlega } from '../decision/efecto-aprobar.ts';
+import { TEXTO_MOTIVO, type MotivoNoEnviada } from '../crecimiento/llenar-clases.ts';
 import { limpiarTexto } from '../sentry-scrub.ts';
 
 // ── Análisis ─────────────────────────────────────────────────────────────────
@@ -89,8 +90,8 @@ export function intentoDeCobro(r: {
 
 export type CodigoEnvio =
   | 'EMAIL_ENVIADO' | 'EMAIL_SIN_CLIENTE' | 'EMAIL_SIN_FICHA' | 'EMAIL_SIN_DIRECCION' | 'EMAIL_SIN_MENSAJE'
-  | 'EMAIL_NO_CONFIGURADO' | 'EMAIL_RECHAZADO'
-  | 'NO_LLEGA'
+  | 'EMAIL_NO_CONFIGURADO' | 'EMAIL_RECHAZADO' | 'EMAIL_INCIERTO'
+  | 'NO_LLEGA' | 'INVITACION_NO_SALE'
   | 'CONTACTO_SIN_CLIENTE' | 'CONTACTO_SIN_MENSAJE' | 'CONTACTO_SIN_FICHA'
   | 'CONTACTO_DEUDA_SIN_COMPROBAR' | 'CONTACTO_DEUDA_SALDADA'
   | 'CONTACTO_WHATSAPP_ENVIADO' | 'CONTACTO_WHATSAPP_RECHAZADO' | 'CONTACTO_WHATSAPP_INCIERTO' | 'CONTACTO_EMAIL_ENVIADO';
@@ -111,6 +112,48 @@ export interface ResultadoEnvio {
   conCodigoDescuento?: boolean;
   /** `NO_LLEGA`: por qué no hay por dónde escribirle. */
   noLlega?: NoLlega;
+  /** `INVITACION_NO_SALE`: lo que se encontró al volver a comprobarlo todo justo antes del correo. */
+  motivoInvitacion?: MotivoNoEnviada;
+  /** Un mensaje que no sale en un REINTENTO del paso: el intento anterior pudo mandarlo y perderse la respuesta. */
+  trasReintento?: true;
+}
+
+/**
+ * Un mensaje que no sale en un REINTENTO del paso no se da por «no enviado»: un
+ * intento anterior pudo mandarlo y perderse la respuesta (y si entretanto ella
+ * reservó, pagó o retiró su permiso, la comprobación ya dice que no). Queda como
+ * incierto y cuenta como mensaje. También un WhatsApp rechazado: lo suyo está
+ * anotado (reserva-contacto.ts), pero no si el intento anterior salió por email.
+ */
+export function conReintento(e: ResultadoEnvio, intento: number): ResultadoEnvio {
+  return !e.ok && e.codigo !== 'CONTACTO_WHATSAPP_INCIERTO' && intento > 0 ? { ...e, trasReintento: true } : e;
+}
+
+/**
+ * ¿Pudo salir el correo aunque el SDK de Resend devuelva `error`? No lanza nunca: una
+ * respuesta perdida llega con `statusCode` null y un 5xx con el suyo. El 409 es de la
+ * clave de idempotencia: ya la usó un envío anterior de esta misma recomendación.
+ * Cualquier otro código (validación, cuota, 429) es un «no» de verdad.
+ */
+export function correoPudoSalir(error: { statusCode?: number | null }): boolean {
+  const s = error.statusCode;
+  return typeof s !== 'number' || s >= 500 || s === 409;
+}
+
+/** Quedó sin saberse si salió: se cierra con `incierto` y cuenta como mensaje (Autopilot no le vuelve a escribir). */
+export function envioIncierto(e: ResultadoEnvio): boolean {
+  return e.trasReintento === true || e.codigo === 'EMAIL_INCIERTO' || e.codigo === 'CONTACTO_WHATSAPP_INCIERTO';
+}
+
+/**
+ * El aviso al ejecutor de una invitación (Llenar clases). Con id estable: un doble
+ * clic o el barrido no arrancan una segunda ejecución mientras Inngest lo recuerda.
+ */
+export function eventoInvitacion(recomendacionId: string) {
+  return {
+    id: `invitar-clase-${recomendacionId}`, name: 'decision/recommendation.approved',
+    data: { recomendacionId, efecto: 'ENVIAR_EMAIL' },
+  };
 }
 
 /**
@@ -119,6 +162,7 @@ export interface ResultadoEnvio {
  * (determinista por su id): el propietario tiene que poder ver qué se prometió.
  */
 export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null): string {
+  if (r.trasReintento) return 'No se sabe si el mensaje llegó a salir en el primer intento, y no se ha vuelto a enviar para no duplicarlo.';
   switch (r.codigo) {
     case 'EMAIL_ENVIADO': return r.conCodigoDescuento && codigoDescuento ? `Email enviado · código ${codigoDescuento}` : 'Email enviado';
     case 'EMAIL_SIN_CLIENTE': return 'Sin cliente asociado';
@@ -127,6 +171,7 @@ export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null
     case 'EMAIL_SIN_MENSAJE': return 'Sin mensaje para el cliente para este tipo de recomendación';
     case 'EMAIL_NO_CONFIGURADO': return 'Resend no configurado (RESEND_API_KEY)';
     case 'EMAIL_RECHAZADO': return 'El proveedor de correo no ha aceptado el mensaje: no se le ha enviado nada.';
+    case 'EMAIL_INCIERTO': return 'El proveedor de correo no ha confirmado el envío: no se sabe si le ha llegado, y no se ha vuelto a enviar para no duplicarlo.';
     case 'NO_LLEGA': {
       const n = r.noLlega ?? { sinPermisoOfertas: false, tieneEmail: true, porWhatsapp: false, correoRoto: false };
       return `No se le ha enviado nada: ${porQueNoLeLlega(
@@ -134,6 +179,8 @@ export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null
         { tieneEmail: n.tieneEmail, porWhatsapp: n.porWhatsapp, correoRoto: n.correoRoto },
       )}.`;
     }
+    case 'INVITACION_NO_SALE':
+      return `No se le ha enviado la invitación${r.motivoInvitacion ? `. ${TEXTO_MOTIVO[r.motivoInvitacion]}` : ''}.`;
     case 'CONTACTO_SIN_CLIENTE': return 'Recomendación sin cliente — marcada como gestionada.';
     case 'CONTACTO_SIN_MENSAJE': return 'Sin mensaje automático para este tipo — marcada como gestionada.';
     case 'CONTACTO_SIN_FICHA': return 'No se ha encontrado su ficha: no se le ha enviado nada.';

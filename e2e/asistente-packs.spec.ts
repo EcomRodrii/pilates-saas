@@ -139,7 +139,7 @@ test('gerente sin consultas: «pídeselo al propietario» y ni un botón de paga
   let compras = 0;
   await page.route((u) => u.pathname === '/api/asistente/packs', (r) => { compras++; return json(r, { error: 'x' }, 403); });
 
-  // La gerente no ve el Centro de Control: entra directa al chat.
+  // La gerente no ve Rendimiento: entra directa al chat.
   await page.goto('/asistente');
   await expect(chat(page).getByText(/¿En qué te ayudo hoy/)).toBeVisible({ timeout: 60_000 });
   // Menos del 10 % de la cuota: el aviso discreto bajo el campo.

@@ -42,10 +42,10 @@ export async function GET(req: NextRequest) {
 
   try {
     const [suyas, porEmail, equipo] = await Promise.all([
-      admin.from('socios').select('id, studio_id, nombre').eq('auth_user_id', userId).is('borrado_en', null),
+      admin.from('socios').select('id, studio_id, nombre').eq('auth_user_id', userId).is('borrado_en', null).order('studio_id'),
       admin.from('socios').select('studio_id, nombre')
-        .ilike('email', escaparLike(email.trim())).is('auth_user_id', null).is('borrado_en', null),
-      admin.from('instructores').select('studio_id, nombre').eq('auth_user_id', userId).neq('activo', false),
+        .ilike('email', escaparLike(email.trim())).is('auth_user_id', null).is('borrado_en', null).order('studio_id'),
+      admin.from('instructores').select('studio_id, nombre').eq('auth_user_id', userId).neq('activo', false).order('studio_id'),
     ]);
     if (suyas.error) throw suyas.error;
     if (porEmail.error) throw porEmail.error;
@@ -53,6 +53,7 @@ export async function GET(req: NextRequest) {
     const comoAlumna = estudiosComoAlumna(suyas.data ?? [], porEmail.data ?? []);
     const comoInstructora = new Set((equipo.data ?? []).map((f) => f.studio_id as string));
     const ids = [...new Set([...comoAlumna, ...comoInstructora])];
+    // Respaldo para una cuenta sin nombre propio (el cliente prefiere el de la cuenta). Orden fijo: que no cambie solo.
     const nombre = nombreDePila([...(suyas.data ?? []), ...(equipo.data ?? []), ...(porEmail.data ?? [])].map((f) => f.nombre as string | null));
     // `?capa=1` (el camino nuevo de la app) añade lo que administra y sus próximas clases: todo de su cuenta.
     const capaGlobal = req.nextUrl.searchParams.get('capa') === '1';

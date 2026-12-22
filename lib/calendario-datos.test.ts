@@ -141,7 +141,7 @@ test('completarSesiones: el tipo de ausencia (puede hablar de salud) solo lo ve 
   assert.equal(recepcion?.desde, '2026-07-10');
 });
 
-test('completarSesiones: «floja» sale del Centro de Control y solo la ve quien lo ve', () => {
+test('completarSesiones: «floja» sale de Rendimiento y solo la ve quien lo ve', () => {
   assert.deepEqual(completar('PROPIETARIO')[1].floja, FLOJA);
   assert.equal(completar('RECEPCION')[1].floja, null);
   assert.equal(completar('PROPIETARIO')[0].floja, null);

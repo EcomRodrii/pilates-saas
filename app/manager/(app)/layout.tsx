@@ -1,0 +1,22 @@
+import type { Metadata, Viewport } from 'next';
+import { ShellManager } from '@/components/manager/ShellManager';
+import './manager.css';
+
+// Tentare Manager: la app del equipo del estudio en el móvil (propietaria, gerencia, recepción e
+// instructora). Vive en admin.tentare.app junto al panel, con su misma sesión (`lib/auth/admin-host.ts`).
+// No se indexa: es una herramienta con sesión.
+export const metadata: Metadata = {
+  title: 'Tentare Manager',
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#f7f7f7',
+};
+
+export default function ManagerLayout({ children }: { children: React.ReactNode }) {
+  return <ShellManager>{children}</ShellManager>;
+}

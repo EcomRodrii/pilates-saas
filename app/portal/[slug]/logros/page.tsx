@@ -39,7 +39,7 @@ export default function LogrosPage() {
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   const cargar = useCallback(() => getGamificacion(estudio.slug), [estudio.slug]);
-  const { data, estado, reintentar, refrescar } = useAsync(cargar, (d) => !d.hay);
+  const { data, estado, reintentar, refrescar } = useAsync(cargar, (d) => !d.hay, `cliente:${estudio.slug}:creditos`);
 
   // El saldo cambia por cosas que ella no hace: el mostrador le da el check-in
   // y gana créditos con la clase recién terminada. Sin esto, su pantalla

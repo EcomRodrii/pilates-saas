@@ -4,7 +4,7 @@ import { MessageCircleQuestionMark } from 'lucide-react';
 import { useAsistente, usePuertaAsistente } from '@/lib/asistente-context';
 import { useAtajoBuscar } from '@/lib/use-atajo-buscar';
 
-// La puerta del Centro de Control (spec §5.1): una línea con aspecto de campo,
+// La puerta de Rendimiento (spec §5.1): una línea con aspecto de campo,
 // bajo el h1, que abre el panel. Ligera a propósito (va en el chunk del Centro
 // de Control): ni Tenti —la cara va en la cabecera del panel— ni el panel, que
 // llega aparte al abrirlo. No se pinta si el rol, el plan o el servidor no lo

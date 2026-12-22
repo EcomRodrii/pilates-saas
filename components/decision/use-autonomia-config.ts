@@ -2,26 +2,27 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { authHeader } from '@/lib/api-client';
-import type { AutonomiaConfig, TipoAccion } from '@/lib/decision/autonomia';
+import { cambiosDeConfig, type AutonomiaConfig, type TipoAccion } from '@/lib/decision/autonomia';
 
 export interface AutonomiaEstado {
   config: AutonomiaConfig | null;
-  /** Autopilot (Crecimiento) distingue un plan sin Centro de Control (403) de un fallo. */
+  /** Autopilot (Crecimiento) distingue un plan sin Rendimiento (403) de un fallo. */
   carga: 'cargando' | 'lista' | 'no-incluido' | 'error';
   tiposDisponibles: TipoAccion[];
   maxTope: number;
   guardando: boolean;
   error: string | null;
-  guardar: (prev: AutonomiaConfig, next: AutonomiaConfig) => Promise<void>;
+  /** `false`: no se ha guardado y la config vuelve a la de antes. */
+  guardar: (prev: AutonomiaConfig, next: AutonomiaConfig) => Promise<boolean>;
 }
 
 // Única fuente de la config del piloto automático — auditoría de arquitectura
 // (22-sep-2026): antes `page.tsx` (para "Requiere tu aprobación") y
 // PilotoAutomatico hacían cada uno su propio fetch con su propio estado, sin
 // invalidarse entre sí. Cambiar algo dentro del piloto dejaba "Requiere tu
-// aprobación" con el valor de antes hasta recargar la página entera. Ahora
-// `page.tsx` es el único dueño (llama a este hook una vez) y pasa el
-// resultado a `<PilotoAutomatico autonomia={...} />` por props.
+// aprobación" con el valor de antes hasta recargar la página entera. El único
+// dueño es ahora `components/rendimiento/usar-situaciones.ts`: lo llama una vez y
+// las pestañas de Rendimiento lo reciben hecho.
 export function useAutonomiaConfig(): AutonomiaEstado {
   const [config, setConfig] = useState<AutonomiaConfig | null>(null);
   const [carga, setCarga] = useState<AutonomiaEstado['carga']>('cargando');
@@ -42,7 +43,7 @@ export function useAutonomiaConfig(): AutonomiaEstado {
         setConfig(d.config ?? null);
         setTiposDisponibles(d.tiposDisponibles ?? []);
         setMaxTope(d.maxDiarioTope ?? 50);
-      } catch { if (vivo) setCarga('error'); /* el bloque "Requiere tu aprobación" y la tarjeta del piloto simplemente no aparecen */ }
+      } catch { if (vivo) setCarga('error'); /* Autopilot dice que no se ha podido cargar */ }
     })();
     return () => { vivo = false; };
   }, []);
@@ -62,14 +63,18 @@ export function useAutonomiaConfig(): AutonomiaEstado {
       const res = await fetch('/api/decisiones/autonomia', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify(next),
+        // Solo lo que esta pantalla cambió: una pestaña desfasada no devuelve a su
+        // valor viejo lo que otra acaba de cambiar (cambiosDeConfig).
+        body: JSON.stringify(cambiosDeConfig(prev, next)),
       });
-      if (!res.ok) { setConfig(prev); setError('No se pudo guardar'); return; }
+      if (!res.ok) { setConfig(prev); setError('No se pudo guardar'); return false; }
       const d = await res.json();
       setConfig(d.config); // el servidor devuelve la config saneada (autoritativa)
+      return true;
     } catch {
       setConfig(prev);
       setError('Error de conexión');
+      return false;
     } finally {
       setGuardando(false);
     }

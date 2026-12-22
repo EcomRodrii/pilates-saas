@@ -11,7 +11,7 @@
 //   · en la app de la alumna no cambia nada: ni reservas, ni compras, ni pagos,
 //     ni mensajes. Lo que la alumna ve no depende del menú del panel;
 //   · lo que funciona solo sigue funcionando (automatizaciones, cobros
-//     automáticos, sustituciones, el análisis del Centro de Control);
+//     automáticos, sustituciones, el análisis de Rendimiento);
 //   · no se borra nada, y el buscador (⌘K) lo sigue encontrando.
 // Donde algo SÍ toca a las alumnas o hay algo pendiente que se deja de tener a
 // mano (reservas por delante, automatizaciones que les escriben, mensajes sin
@@ -59,15 +59,11 @@ type Propio = { enLaApp: string; sigue?: string[]; deja?: string[]; aviso?: stri
  * de añadirlo, no un extra.
  */
 export const LO_PROPIO: Record<string, (d: DatosAlOcultar) => Propio> = {
-  '/centro-de-control': () => ({
-    enLaApp: NO_CAMBIA,
-    sigue: ['Tentare sigue analizando tu estudio cada día.'],
-  }),
-  '/automatizaciones': (d) => ({
-    enLaApp: 'Les siguen llegando los mensajes de las automatizaciones que tengas encendidas.',
-    sigue: ['Las automatizaciones encendidas siguen funcionando.'],
+  '/rendimiento': (d) => ({
+    enLaApp: 'Les siguen llegando los mensajes de lo que tengas encendido.',
+    sigue: ['Tentare sigue analizando tu estudio cada día.', 'Autopilot, las automatizaciones encendidas y los enlaces de tus campañas siguen funcionando.'],
     aviso: hay(d.automatizacionesEncendidas)
-      ? `Tienes ${plural(d.automatizacionesEncendidas, 'automatización encendida', 'automatizaciones encendidas')}: ${d.automatizacionesEncendidas === 1 ? 'seguirá' : 'seguirán'} escribiendo a tus clientes. Si quieres que paren, apágalas antes en Automatizaciones.`
+      ? `Tienes ${plural(d.automatizacionesEncendidas, 'automatización encendida', 'automatizaciones encendidas')}: ${d.automatizacionesEncendidas === 1 ? 'seguirá' : 'seguirán'} escribiendo a tus clientes. Si quieres que paren, apágalas antes en Rendimiento → Autopilot.`
       : null,
   }),
   '/calendario': (d) => ({

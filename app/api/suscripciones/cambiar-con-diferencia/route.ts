@@ -6,6 +6,9 @@ import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { hoyEnEstudio } from '@/lib/utils';
 import { planificarCambioConDiferencia } from '@/lib/billing/cambio-cuota';
+import { leerCambioDeCuota, SIN_COBRAR_DIFERENCIA } from '@/lib/billing/cambio-cuota-servidor';
+import { simularCambio } from '@/lib/membresias/simular-servidor';
+import { leerSimular } from '@/lib/membresias/simulacion';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +34,8 @@ export const dynamic = 'force-dynamic';
 //    o la alumna pague desde su app. Nunca hay plan nuevo sin su recibo.
 //  · La función de base de datos REVALIDA bajo candado lo que esta ruta leyó (fecha
 //    de renovación, recibos sin cobrar, cuota de Stripe) antes de escribir.
+//  · `simular: true`: solo lee y devuelve la simulación del contrato (§4) con la misma
+//    lectura y las mismas reglas (`lib/membresias/simular-servidor.ts`). No escribe nada.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
@@ -47,7 +52,9 @@ export async function POST(req: NextRequest) {
   const suscripcionActualId = typeof cuerpo?.suscripcionActualId === 'string' ? cuerpo.suscripcionActualId : '';
   const planNuevoId = typeof cuerpo?.planNuevoId === 'string' ? cuerpo.planNuevoId : '';
   const importeConfirmado = typeof cuerpo?.importeConfirmado === 'number' ? cuerpo.importeConfirmado : Number.NaN;
-  if (!socioId || !suscripcionActualId || !planNuevoId || !Number.isFinite(importeConfirmado)) {
+  const simular = leerSimular(cuerpo);
+  if (simular === null) return NextResponse.json({ error: 'Petición no válida: «simular» debe ser true o false.' }, { status: 400 });
+  if (!socioId || !suscripcionActualId || !planNuevoId || (!simular && !Number.isFinite(importeConfirmado))) {
     return NextResponse.json({ error: 'Petición no válida' }, { status: 400 });
   }
 
@@ -55,55 +62,29 @@ export async function POST(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
   const studioId = sesion.studioId;
 
+  if (simular) {
+    const r = await simularCambio(admin, studioId, { socioId, suscripcionActualId, planNuevoId, cuando: 'ahora', hoy: hoyEnEstudio() });
+    return r.ok ? NextResponse.json(r.simulacion) : NextResponse.json({ error: r.error }, { status: r.status });
+  }
+
   // La opción es del estudio (apagada de serie): la puerta de servidor no depende de la pantalla.
   const { data: ajuste } = await admin.from('studios').select('cobro_proporcional_alta_activo').eq('id', studioId).maybeSingle();
   if (ajuste?.cobro_proporcional_alta_activo !== true) {
     return NextResponse.json({ error: 'El cobro proporcional no está activado en este estudio (Configuración › Cobros).', codigo: 'AJUSTE_APAGADO' }, { status: 409 });
   }
 
-  const { data: cuota, error: errCuota } = await admin.from('suscripciones')
-    .select('id, socio_id, estado, fecha_fin, plan_id, stripe_subscription_id, es_cortesia')
-    .eq('id', suscripcionActualId).eq('studio_id', studioId).maybeSingle();
-  if (errCuota) {
-    Sentry.captureException(new Error(`[cambiar-con-diferencia] cuota: ${errCuota.message}`), { tags: { area: 'cobros' } });
-    return NextResponse.json({ error: 'No se ha podido leer la cuota. Inténtalo otra vez.' }, { status: 500 });
+  const leido = await leerCambioDeCuota(admin, studioId, { suscripcionActualId, planNuevoId }, SIN_COBRAR_DIFERENCIA, 'cambiar-con-diferencia');
+  if (!leido.ok) {
+    return NextResponse.json(
+      { error: leido.paso === 'cuota' ? 'No se ha podido leer la cuota. Inténtalo otra vez.' : 'No se ha podido comprobar el plan. Inténtalo otra vez.' },
+      { status: 500 },
+    );
   }
-
-  const idsPlanes = [planNuevoId, ...(cuota?.plan_id ? [cuota.plan_id as string] : [])];
-  const [{ data: planes, error: errPlanes }, { data: sinCobrar, error: errRecibos }] = await Promise.all([
-    admin.from('planes_tarifa').select('id, nombre, tipo, precio, activo, periodicidad_meses, reparto_sesiones')
-      .eq('studio_id', studioId).in('id', idsPlanes),
-    admin.from('recibos').select('id')
-      .eq('studio_id', studioId).eq('suscripcion_id', suscripcionActualId)
-      .in('estado', ['PENDIENTE', 'EN_CURSO', 'FALLIDO']).limit(1),
-  ]);
-  if (errPlanes || errRecibos) {
-    Sentry.captureException(new Error(`[cambiar-con-diferencia] lectura: ${(errPlanes ?? errRecibos)?.message}`), { tags: { area: 'cobros' } });
-    return NextResponse.json({ error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' }, { status: 500 });
-  }
-  const plan = (id: string | null | undefined) => {
-    const p = (planes ?? []).find(x => x.id === id);
-    return p ? {
-      id: p.id as string, nombre: p.nombre as string, tipo: p.tipo as string, precio: Number(p.precio),
-      activo: Boolean(p.activo), periodicidadMeses: (p.periodicidad_meses as number | null) ?? null,
-      conReparto: p.reparto_sesiones != null,
-    } : null;
-  };
+  const { cuota, planActual, planNuevo, recibosSinCobrar } = leido.lectura;
 
   const hoy = hoyEnEstudio();
   const decision = planificarCambioConDiferencia({
-    cuota: cuota ? {
-      id: cuota.id as string, socioId: (cuota.socio_id as string | null) ?? null, estado: cuota.estado as string,
-      fechaFin: (cuota.fecha_fin as string | null) ?? null, planId: (cuota.plan_id as string | null) ?? null,
-      stripeSubscriptionId: (cuota.stripe_subscription_id as string | null) ?? null,
-      esCortesia: (cuota.es_cortesia as boolean | null) ?? null,
-    } : null,
-    planActual: plan(cuota?.plan_id as string | null),
-    planNuevo: plan(planNuevoId),
-    socioId,
-    recibosSinCobrar: (sinCobrar ?? []).length > 0,
-    hoyISO: hoy,
-    importeConfirmado,
+    cuota, planActual, planNuevo, socioId, recibosSinCobrar, hoyISO: hoy, importeConfirmado,
   });
   // Un reintento de un cambio que YA se hizo: la cuota antigua está CANCELADA y la
   // nueva existe. Se contesta con lo hecho (idempotente), no con un error que
@@ -129,7 +110,7 @@ export async function POST(req: NextRequest) {
     p_importe: decision.importe,
     p_concepto: decision.concepto,
     p_hoy: hoy,
-    p_fecha_fin_esperada: (cuota?.fecha_fin as string | null) ?? null,
+    p_fecha_fin_esperada: cuota?.fechaFin ?? null,
   });
   if (errRpc) {
     // La tarifa nueva tiene un máximo de altas y está completa: no se ha tocado nada.
@@ -152,7 +133,7 @@ export async function POST(req: NextRequest) {
   if (!hecho.ya_hecho) {
     await registrarAuditoriaServidor(admin, {
       sesion, tabla: 'suscripciones', filaId: suscripcionActualId, operacion: 'UPDATE', socioId,
-      antes: { estado: 'ACTIVA', plan_id: (cuota?.plan_id as string | null) ?? null },
+      antes: { estado: 'ACTIVA', plan_id: cuota?.planId ?? null },
       despues: { estado: 'CANCELADA', plan_id: planNuevoId },
       contexto: {
         accion: 'CUOTA_CAMBIADA_CON_DIFERENCIA', plan_id: planNuevoId, concepto: decision.concepto, importe: decision.importe,

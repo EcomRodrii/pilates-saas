@@ -1009,7 +1009,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // reservando, y mandarla a mirar el pasado no la acerca a usarla.
   [`${EVENTOS.RECUPERACION_OTORGADA}#SOCIA`]: {
     title: 'Tienes {clases} para recuperar',
-    body: 'Cancelaste a tiempo y la semana se cerró sin que pudieras volver. Reserva cuando te venga bien, antes del {fecha}.',
+    body: 'Perdiste una clase y la semana se cerró sin que pudieras recuperarla. Reserva cuando te venga bien, antes del {fecha}.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar`,
   },
   [`${EVENTOS.CLASE_CASI_LLENA}#PROPIETARIO`]: {
@@ -1164,7 +1164,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   [`${EVENTOS.DECISION_MENSAJE_DIA}#PROPIETARIO`]: {
     title: '{titulo}',
     body: '{motivo}',
-    deepLink: () => `/centro-de-control`,
+    deepLink: () => `/rendimiento`,
   },
   // ── Tentare Network (Fase 7) ──
   [`${EVENTOS.RED_VERIFICACION_SOLICITADA}#PROPIETARIO`]: {
@@ -1258,7 +1258,7 @@ export const CATEGORIA_ETIQUETA: Record<NotificationCategory, string> = {
   pagos: 'Pagos y bonos',
   marketing: 'Novedades y promociones',
   sistema: 'Sistema',
-  decisiones: 'Centro de Control',
+  decisiones: 'Rendimiento',
   red: 'Tentare Network',
   mensajeria: 'Mensajes',
 };

@@ -905,7 +905,8 @@ export function PosTerminal() {
                   <X size={14} className="text-muted-foreground" />
                 </button>
               )}
-              <DeudaClienta socioId={cliente.id} onCobrado={refrescar} />
+              {/* `key`: el aviso del último cobro es de esta clienta; al cambiar de clienta, se va. */}
+              <DeudaClienta key={cliente.id} socioId={cliente.id} onCobrado={refrescar} />
             </div>
           )}
 

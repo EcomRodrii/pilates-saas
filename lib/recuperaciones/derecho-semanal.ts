@@ -72,6 +72,9 @@ export interface ReservaDeLaSemana {
   creado_en?: unknown;
   bono_consumo_rastreado?: unknown;
   bono_decidido_en?: unknown;
+  cancelada_motivo?: unknown;
+  bono_devuelto_en?: unknown;
+  bono_suscripcion_id?: unknown;
 }
 
 /**
@@ -122,4 +125,36 @@ export function canceladasCompensables<T extends ReservaDeLaSemana>(canceladas: 
       vistas.add(sesion);
       return true;
     });
+}
+
+/**
+ * Las reservas que la socia perdió porque el CENTRO cerró ese día (festivo, puente, reforma), de las de la semana.
+ *
+ * ⚠️ SOLO con CAUSA POSITIVA: la reserva lleva `cancelada_motivo = 'cierre_centro'` (la pone solo
+ * `cancelar_reservas_de_sesion` al cerrar el centro, migración 20261221220000, en el mismo UPDATE que cancela la plaza
+ * CONFIRMADA; ningún trigger la deduce, porque entre «clase marcada» y esa llamada la alumna puede cancelar por su cuenta) y su clase está entre las cerradas. Una reserva CANCELADA sin motivo en una clase cerrada es AMBIGUA: igual
+ * puede haberla soltado ella antes (tardía, con o sin cuota gastada) y NO se concede. Antes de aplicar la migración
+ * ninguna lleva la marca, así que no se concede nada.
+ *
+ * Y no se concede lo que el cierre ya entregó: `yaEntregadas` son las reservas con un movimiento del ledger de
+ * derechos que lo prueba (`DEVOLUCION_BONO`, o `RESTITUCION_RECUPERACION` cuando la reserva se había pagado con una
+ * recuperación y `liberar_derecho` la devolvió). `bono_devuelto_en` lo confirma para el bono.
+ *
+ * Quien las cuenta es el mismo barrido y la misma `derechoDeRecuperaciones`: el hueco que ese día dejó libre le
+ * sirve esa misma semana, y solo se compensa el que se quedó SIN USAR. Nunca se regala una clase por cada festivo.
+ */
+export function canceladasPorCierre<T extends ReservaDeLaSemana>(
+  suyas: readonly T[],
+  sesionesCerradas: ReadonlySet<string>,
+  cubre: (sesionId: string) => boolean,
+  yaEntregadas: ReadonlySet<string> = new Set(),
+): T[] {
+  return suyas.filter((r) => r.estado === 'CANCELADA'
+    && r.cancelada_motivo === 'cierre_centro'
+    && sesionesCerradas.has(String(r.sesion_id))
+    && cubre(String(r.sesion_id))
+    && r.bono_devuelto_en == null
+    // La pagó un bono: su compensación es la devolución de la sesión, y si el estudio no devuelve, es su política.
+    && r.bono_suscripcion_id == null
+    && !yaEntregadas.has(String(r.id)));
 }

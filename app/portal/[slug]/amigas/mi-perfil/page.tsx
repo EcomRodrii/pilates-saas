@@ -5,13 +5,16 @@ import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
-import { useAsync } from '@/lib/student/useAsync';
+import { olvidarVistasGuardadas, useAsync } from '@/lib/student/useAsync';
 import { useOnline } from '@/lib/student/useOnline';
 import { useToast } from '@/components/student/ui/Toast';
 import { Interruptor } from '@/components/student/ui/Interruptor';
 import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
 import { useFotoUrl } from '@/lib/foto-signed-url';
+import { MarcoAvatar } from '@/components/student/domain/MarcoAvatar';
+import { usePerfilGlobal } from '@/lib/student/perfil-global';
+import { marcoDe } from '@/lib/student/reto';
 import { NombreUsuario } from '@/components/student/domain/NombreUsuario';
 import { getAlumna } from '@/lib/student/datos';
 import { getAmigas, guardarAjustes, type MisAjustes } from '@/lib/student/amigas';
@@ -26,7 +29,8 @@ export default function MiPerfilPage() {
     const [alumna, amigas] = await Promise.all([getAlumna(estudio.slug), getAmigas(estudio.id).catch(() => null)]);
     return { alumna, amigas };
   }, [estudio.slug, estudio.id]);
-  const { data, estado, reintentar } = useAsync(cargar, () => false);
+  const { data, estado, reintentar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:mi-perfil`);
+  const { datos: perfilGlobal } = usePerfilGlobal(estudio.id);
   const { url: foto } = useFotoUrl(data?.alumna?.fotoUrl ? data.alumna.id : null, estudio.id, 'portal');
   // Lo que ella acaba de cambiar, encima de lo que se leyó.
   const [cambios, setCambios] = useState<Partial<MisAjustes>>({});
@@ -41,6 +45,8 @@ export default function MiPerfilPage() {
     setGuardando(clave);
     const r = await guardarAjustes(estudio.id, { [clave]: valor });
     setGuardando(null);
+    // Esta pantalla edita: al volver no puede pintarse (ni tocarse) el ajuste de antes.
+    if (r.ok) olvidarVistasGuardadas();
     // Un ajuste de privacidad nunca se queda enseñando algo que no se guardó.
     if (!r.ok) {
       setCambios((c) => ({ ...c, [clave]: antes }));
@@ -57,7 +63,9 @@ export default function MiPerfilPage() {
 
         {data?.alumna && (
           <div className="perfil-cabeza">
-            <AvatarSocia nombre={data.alumna.nombre} apellidos={data.alumna.apellidos} fotoUrl={foto} size={84} />
+            <MarcoAvatar marco={marcoDe(perfilGlobal?.marco)?.valor} lado={84} reservaHueco>
+              <AvatarSocia nombre={data.alumna.nombre} apellidos={data.alumna.apellidos} fotoUrl={foto} size={84} />
+            </MarcoAvatar>
             <p className="t-h2">{[data.alumna.nombre, data.alumna.apellidos].filter(Boolean).join(' ')}</p>
             <Link href={href('/perfil/datos')} className="t-meta tap">Cambiar foto o datos</Link>
           </div>

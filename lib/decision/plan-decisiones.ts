@@ -1,4 +1,4 @@
-// ¿El plan del estudio incluye el Centro de Control? La mitad pura de
+// ¿El plan del estudio incluye Rendimiento? La mitad pura de
 // `bloqueoPorPlan` (plan-servidor.ts), la puerta que comprueban TODAS las rutas
 // de /api/decisiones justo después del rol. Aprobar, rechazar, posponer y
 // preguntar por el estado no la comprobaban: un estudio sin el plan (o con la
@@ -8,7 +8,7 @@
 // Pura (sin red ni imports de servidor): corre con `node --test`.
 import { tieneFeature, planDeFila } from '../billing/entitlements.ts';
 
-export const SIN_PLAN_DECISIONES = 'Tu plan no incluye el Centro de Control';
+export const SIN_PLAN_DECISIONES = 'Tu plan no incluye esta parte de Rendimiento';
 export const PLAN_SIN_COMPROBAR = 'No se ha podido comprobar tu plan. Vuelve a intentarlo.';
 
 /**

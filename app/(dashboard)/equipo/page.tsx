@@ -58,6 +58,7 @@ import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { BotonVivo, PantallaVacia, colorDeOcupacion } from '@/components/dashboard/vivo';
 import { BOTON_BORDE, BOTON_MENU, PestanasVivas } from '@/components/dashboard/vivo-seccion';
 import { CifrasEquipo, SemanaDelEquipo } from '@/components/equipo/resumen-equipo';
+import { queImparten } from '@/lib/equipo';
 
 type FiltroEstadoEquipo = FiltroEstado;
 
@@ -415,6 +416,12 @@ export default function EquipoPage() {
     });
   }
 
+  // La ficha que se edita tiene usuario si tiene cuenta, correo o un rol de panel (misma regla que
+  // la lista de Usuarios). Sin nada de eso es solo una ficha y su rol se elige aquí.
+  const fichaEditada = modal === 'editar' ? instructores.find(i => i.id === editId) : undefined;
+  const fichaConUsuario = puedeGestionarEquipo(miRol) && !!fichaEditada
+    && (!!fichaEditada.authUserId || !!fichaEditada.email || (fichaEditada.rol ?? 'INSTRUCTOR') !== 'INSTRUCTOR');
+
   function openNuevo() { setForm(emptyForm()); setEditId(null); setErrorGuardar(''); setInvitarAhora(false); setModal('nuevo'); }
 
   // `/equipo?nuevo=1` abre el alta directamente: desde el calendario, cuando una
@@ -557,7 +564,7 @@ export default function EquipoPage() {
   // resto de pantallas del equipo, en el ⋯ (en el móvil, todas: no caben cinco
   // botones en una fila). Los mismos permisos que la cabecera de siempre.
   const pantallasEquipo: (AccionMenu & { href: string })[] = puedeGestionarEquipo(miRol) ? [
-    { href: '/equipo/rendimiento', texto: 'Rendimiento', icono: TrendingUp, nota: 'Retención y conversión de cada una, últimos 90 días', onClick: () => router.push('/equipo/rendimiento') },
+    { href: '/equipo/rendimiento', texto: 'Rendimiento del equipo', icono: TrendingUp, nota: 'Retención y conversión de cada una, últimos 90 días', onClick: () => router.push('/equipo/rendimiento') },
     { href: '/equipo/tiempo-trabajado', texto: 'Tiempo trabajado', icono: Clock, nota: 'Las jornadas que fichan y las clases que dan', onClick: () => router.push('/equipo/tiempo-trabajado') },
     { href: '/equipo/liquidaciones', texto: 'Liquidaciones', icono: Euro, nota: 'Lo que le corresponde a cada una este mes', onClick: () => router.push('/equipo/liquidaciones') },
     // Tentare Network está congelado (lib/frozen-features.ts): vuelve solo al descongelarlo.
@@ -606,7 +613,7 @@ export default function EquipoPage() {
                   </Link>
                 )}
                 <Link href="/equipo/rendimiento" className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-bold text-foreground hover:bg-muted transition-colors">
-                  <TrendingUp size={16} /> Rendimiento
+                  <TrendingUp size={16} /> Rendimiento del equipo
                 </Link>
                 <Link href="/equipo/tiempo-trabajado" className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-bold text-foreground hover:bg-muted transition-colors">
                   <Clock size={16} /> Tiempo trabajado
@@ -919,6 +926,13 @@ export default function EquipoPage() {
         </Tarjeta>
 
         <Tarjeta titulo="Rol y acceso al panel" descripcion="Decide qué puede ver y hacer en el panel.">
+          {fichaConUsuario ? (
+            // Con usuario ya creado, el rol y el acceso se llevan en Configuración → Usuarios y permisos.
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] font-semibold text-foreground">{ETIQUETA_ROL[form.rol].label}</p>
+              <Link href={`/configuracion/usuarios/${editId}`} className="text-[13px] font-semibold text-foreground underline underline-offset-2">Gestionar acceso</Link>
+            </div>
+          ) : (<>
           <div role="group" aria-label="Rol y acceso al panel" className="space-y-2">
             {rolesQuePuedeAsignar(miRol).map(r => (
               <button
@@ -956,6 +970,7 @@ export default function EquipoPage() {
           {/* Quien trabaja con el dinero en el panel tiene derecho a saber que se anota: el aviso va aquí,
               antes de dar de alta, y a ella en el correo de invitación. Una instructora (la app) no aparece en el libro. */}
           {seAnotanSusCambios(form.rol) && <AvisoRegistroDeCambios variante="alta" />}
+          </>)}
         </Tarjeta>
 
         <Tarjeta titulo="Color y estado">
@@ -1556,7 +1571,7 @@ function ReasignarDialog({ instructor, instructores, sesiones, tiposClase, salas
 
   const idsCandidatas = useMemo(() => new Set(candidatas.map(s => s.id)), [candidatas]);
   const apuntadas = reservas.filter(r => idsCandidatas.has(r.sesionId) && r.estado === 'CONFIRMADA').length;
-  const destinos = instructores.filter(i => i.activo && i.id !== instructor?.id);
+  const destinos = queImparten(instructores).filter(i => i.id !== instructor?.id);
   const rangoValido = hasta >= desde;
 
   async function ejecutar() {

@@ -22,7 +22,8 @@ export default function Contenido() {
         Si la clase forma parte de una serie recurrente, al guardar eliges &ldquo;Guardar solo esta clase&rdquo; o
         &ldquo;Guardar esta y las siguientes&rdquo;. Para cancelar pasa lo mismo, también en el &ldquo;⋯&rdquo; de la
         clase: &ldquo;Cancelar esta clase&rdquo; quita solo esa, y &ldquo;Cancelar esta y las siguientes&rdquo;, esa y
-        las que vienen detrás. Una clase que ya ha empezado no se cancela ni se borra: su asistencia es la historia
+        las que vienen detrás. Si antes de esa clase quedan otras por dar, tienes además &ldquo;Guardar toda la
+        serie&rdquo; y &ldquo;Cancelar toda la serie&rdquo;. Una clase que ya ha empezado no se cancela ni se borra: su asistencia es la historia
         de tus clientes.
       </p>
       <p>

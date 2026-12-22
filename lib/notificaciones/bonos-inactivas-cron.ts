@@ -12,6 +12,7 @@ import { fetchAllRows } from '@/lib/supabase-data';
 import { idsEstudios } from '@/lib/inngest/estudios.ts';
 import { publish } from '@/lib/notifications/engine';
 import { EVENTOS } from '@/lib/notifications/catalog';
+import { apuntadaDespuesDeLaClase } from '@/lib/engines/senales-inactividad';
 import { fechaCortaEstudio, hoyEnEstudio, masDias } from '@/lib/utils';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -133,34 +134,47 @@ export async function barrerClientasInactivas(): Promise<{ estudios: number; pub
   return { estudios: studios.length, publicados };
 }
 
-async function inactivas(admin: SupabaseClient, studioId: string) {
+/**
+ * La última visita de cada socia que lleva sin venir desde antes de `limite`. Sin las
+ * que la tienen importada: al incorporar un historial no se avisa de golpe de media
+ * cartera (mismo criterio que las automatizaciones, `ausenciasSinAviso`).
+ */
+export function inactivasQueAvisar(
+  reservas: readonly { socio_id: string | null; sesion_id: string; creado_en: string }[],
+  claseById: ReadonlyMap<string, { inicio: string; fin: string }>, limite: number,
+): Map<string, number> {
+  const ultima = new Map<string, { t: number; importada: boolean }>();
+  for (const r of reservas) {
+    const clase = claseById.get(r.sesion_id);
+    if (!clase || !r.socio_id) continue;
+    const t = new Date(clase.inicio).getTime();
+    if (t > (ultima.get(r.socio_id)?.t ?? 0)) ultima.set(r.socio_id, { t, importada: apuntadaDespuesDeLaClase(r.creado_en, clase.fin) });
+  }
+  return new Map([...ultima].filter(([, u]) => u.t < limite && !u.importada).map(([id, u]) => [id, u.t]));
+}
+
+/** Un estudio. Exportada para probarla contra Postgres sin barrer los demás. */
+export async function inactivas(admin: SupabaseClient, studioId: string) {
   const ahora = Date.now();
   const hace180 = new Date(ahora - 180 * 24 * 3600_000).toISOString();
   const hace30 = ahora - 30 * 24 * 3600_000;
   // Sesiones pasadas del estudio en la ventana (para acotar el escaneo).
-  const sesionesR = await fetchAllRows<{ id: string; inicio: string }>(
+  const sesionesR = await fetchAllRows<{ id: string; inicio: string; fin: string }>(
     studioId, 'sesiones',
-    (from, to) => admin.from('sesiones').select('id, inicio')
+    (from, to) => admin.from('sesiones').select('id, inicio, fin')
       .eq('studio_id', studioId).gte('inicio', hace180).lte('inicio', new Date(ahora).toISOString()).order('id').range(from, to),
   );
   exigir(sesionesR.error, 'leyendo sesiones');
   const sesiones = sesionesR.data;
   if (!sesiones.length) return { publicados: 0 };
-  const inicioById = new Map(sesiones.map((s) => [s.id as string, new Date(s.inicio as string).getTime()]));
-  const reservas = await leerEnLotes<{ socio_id: string | null; sesion_id: string }>(
-    studioId, 'reservas', [...inicioById.keys()],
-    (lote, from, to) => admin.from('reservas').select('socio_id, sesion_id')
+  const claseById = new Map(sesiones.map((s) => [s.id, s]));
+  const reservas = await leerEnLotes<{ socio_id: string | null; sesion_id: string; creado_en: string }>(
+    studioId, 'reservas', [...claseById.keys()],
+    (lote, from, to) => admin.from('reservas').select('socio_id, sesion_id, creado_en')
       .eq('studio_id', studioId).in('estado', ['ASISTIDA', 'CONFIRMADA']).in('sesion_id', lote).order('id').range(from, to),
   );
-  // Última asistencia por socia.
-  const ultima = new Map<string, number>();
-  for (const r of reservas) {
-    const t = inicioById.get(r.sesion_id as string);
-    if (t == null || !r.socio_id) continue;
-    const prev = ultima.get(r.socio_id as string) ?? 0;
-    if (t > prev) ultima.set(r.socio_id as string, t);
-  }
-  const idsInactivas = [...ultima.entries()].filter(([, t]) => t < hace30).map(([id]) => id);
+  const ultima = inactivasQueAvisar(reservas, claseById, hace30);
+  const idsInactivas = [...ultima.keys()];
   if (!idsInactivas.length) return { publicados: 0 };
   const socios = await leerEnLotes<{ id: string; nombre: string | null; apellidos: string | null }>(
     studioId, 'socios', idsInactivas,
@@ -168,15 +182,15 @@ async function inactivas(admin: SupabaseClient, studioId: string) {
       .eq('studio_id', studioId).in('id', lote).order('id').range(from, to),
   );
   const nombre = new Map(socios.map((s) => [s.id as string, `${s.nombre ?? ''} ${s.apellidos ?? ''}`.trim() || 'Un cliente']));
-  const mes = new Date(ahora).toISOString().slice(0, 7);
   let publicados = 0;
-  for (const socioId of idsInactivas) {
-    const dias = Math.floor((ahora - (ultima.get(socioId) ?? ahora)) / (24 * 3600_000));
+  for (const [socioId, vino] of ultima) {
+    const dias = Math.floor((ahora - vino) / (24 * 3600_000));
     await publish({
       type: EVENTOS.SOCIA_INACTIVA, studioId,
       data: { socia: nombre.get(socioId) ?? 'Un cliente', dias, socioId },
       resource: { type: 'socio', id: socioId },
-      dedupKey: `inactiva:${socioId}:${mes}`,
+      // Por su última visita y no por mes: una ausencia, un aviso.
+      dedupKey: `inactiva:${socioId}:${hoyEnEstudio(new Date(vino))}`,
     });
     publicados++;
   }

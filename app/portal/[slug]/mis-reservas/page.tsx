@@ -431,8 +431,8 @@ export default function MisReservasPage() {
                       que el estudio no pasó lista —ver el filtro de `hist`
                       más arriba—: a una socia que reservó y fue se le decía
                       que había cancelado. */}
-                  <Badge tone={etiquetaHistorial(r.estado).tono}>
-                    {etiquetaHistorial(r.estado).texto}
+                  <Badge tone={etiquetaHistorial(r.estado, r.sinComprobar).tono}>
+                    {etiquetaHistorial(r.estado, r.sinComprobar).texto}
                   </Badge>
                 </Link>
               ))

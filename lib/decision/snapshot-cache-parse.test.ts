@@ -28,7 +28,7 @@ test('basura → null, sin lanzar', () => {
 });
 
 test('una foto guardada antes de los hechos de cada cliente se descarta (se rehace)', () => {
-  // Sin ellos, todas las socias saldrían «Interesada» en el Centro de Control.
+  // Sin ellos, todas las socias saldrían «Interesada» en Rendimiento.
   assert.equal(parsearSnapshotCacheado({ studioId: 'studio-1', socios: [], reservas: [] }), null);
   assert.equal(parsearSnapshotCacheado({ ...snap, hechosClientas: null }), null);
 });

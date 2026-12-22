@@ -41,6 +41,7 @@ export const MENSAJE_RESERVA_RPC: Record<string, string> = {
   SPOT_NO_DISPONIBLE: 'Ese sitio no está disponible.',
   SPOT_NO_PERTENECE_A_LA_SALA: 'Ese sitio no es de esta sala.',
   SESION_NO_ENCONTRADA: 'Esa clase ya no existe. Recarga el calendario.',
+  SESION_CANCELADA: 'Esa clase se ha cancelado. Recarga el calendario.',
   // Los tres de abajo son fallos de programa o de sesión, no del mostrador: no
   // se le cuenta el detalle interno, pero tampoco se le enseña el código.
   NO_AUTORIZADO: 'No tienes permiso para apuntar a nadie en esta clase.',

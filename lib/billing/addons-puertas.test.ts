@@ -1,4 +1,4 @@
-// Las puertas de los complementos (Centro de Control, sustituciones automáticas,
+// Las puertas de los complementos (Rendimiento, sustituciones automáticas,
 // IA) tienen que LEER los complementos del estudio. `tieneFeature` con un
 // objeto a mano `{ plan, subscriptionStatus }` cae en el Founding completo
 // (`regimenAddons` ausente): regalaría el complemento a quien no lo paga. Se

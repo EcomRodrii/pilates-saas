@@ -84,10 +84,14 @@ for (const vista of VISTAS) {
       if (vista.tactil) {
         for (const c of cajas) expect(c!.height, 'alto de un día').toBeGreaterThanOrEqual(44);
       }
-      const martes = dialogo.getByRole('button', { name: 'Martes' });
-      await expect(martes).toHaveAttribute('aria-pressed', 'false');
-      await martes.click();
-      await expect(martes).toHaveAttribute('aria-pressed', 'true');
+      // El formulario preselecciona el día de HOY (en Madrid): se prueba con uno que no lo esté, sea cual sea la fecha
+      // del CI (un «Martes» fijo fallaba cada martes).
+      const hoy = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'Europe/Madrid' }).format(new Date());
+      const otro = hoy.toLowerCase() === 'martes' ? 'Miércoles' : 'Martes';
+      const dia = dialogo.getByRole('button', { name: otro });
+      await expect(dia).toHaveAttribute('aria-pressed', 'false');
+      await dia.click();
+      await expect(dia).toHaveAttribute('aria-pressed', 'true');
     });
 
     test('«Crear» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
@@ -96,8 +100,8 @@ for (const vista of VISTAS) {
       const cancelar = dialogo.getByRole('button', { name: 'Atrás' });
       await expect(crear).toBeInViewport({ ratio: 1 });
       await expect(cancelar).toBeInViewport({ ratio: 1 });
-      // Al fondo del formulario (las notas son el último campo).
-      await dialogo.getByLabel('Notas (opcional)').scrollIntoViewIfNeeded();
+      // Al fondo del formulario («Configuración avanzada» es el último bloque).
+      await dialogo.getByText('Configuración avanzada').scrollIntoViewIfNeeded();
       await expect(crear).toBeInViewport({ ratio: 1 });
       if (vista.tactil) {
         expect((await crear.boundingBox())!.height, 'alto de «Crear»').toBeGreaterThanOrEqual(44);

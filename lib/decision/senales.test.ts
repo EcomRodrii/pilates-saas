@@ -6,7 +6,7 @@ import {
   construirIndices, frecuenciaHabitual, frecuenciaHabitualPorTipoClase, diasSinVenir, umbralAnomalo, ausenciaAnomala,
   renovacionProxima, valorMensual, diasDesdeUltimoContacto, emailsSinRespuesta, riesgoNoShowDeSocio,
   pagosEnRiesgo, impagosManualesPorSocio, agruparFranjasRecurrentes, demandaInsatisfecha, intentosFallidosRecientes,
-  variacionOcupacionFranja, claveFranjaDe, franjaLocalDe, type FranjaRecurrente,
+  variacionOcupacionFranja, claveFranjaDe, franjaLocalDe, recortarHistorial, visitasEnOnboarding, conocidasEnOnboarding, type FranjaRecurrente,
 } from './senales.ts';
 
 const NOW = new Date('2026-07-11T12:00:00.000Z');
@@ -395,4 +395,79 @@ test('variacionOcupacionFranja: sin cambio → pctVariacion 0', () => {
 
 test('variacionOcupacionFranja: media anterior 0 → null (división por cero, nada que comparar)', () => {
   assert.equal(variacionOcupacionFranja(franjaConOcupaciones([0.1, 0.1, 0.1, 0, 0, 0]), 3), null);
+});
+
+// ── La asistencia se fecha por el día de la CLASE, no por el de la reserva ──
+// Una plaza fija se reserva de golpe, hasta 180 días antes de la clase.
+
+/** Vino los días `dias`, con todas las clases reservadas el mismo día, hace `reservadas`. */
+function plazaFija(socioId: string, dias: number[], reservadas: number) {
+  const sesiones = dias.map(d => sesion({ id: `pf-${socioId}-${d}`, inicio: diasAntes(d) }));
+  return { sesiones, reservas: sesiones.map(se => reserva({ socioId, estado: 'ASISTIDA', sesionId: se.id, creadoEn: diasAntes(reservadas) })) };
+}
+
+test('plaza fija: quien vino ayer no lleva dos meses sin venir', () => {
+  const idx = construirIndices(snapshot(plazaFija('a', [50, 43, 36, 29, 22, 15, 8, 1], 60)));
+  assert.equal(diasSinVenir('a', idx, NOW), 1);
+  assert.equal(ausenciaAnomala('a', idx, NOW), false);
+  assert.equal(frecuenciaHabitual('a', idx), 1);
+});
+
+test('la última es la de la clase más reciente, aunque se reservara antes que las demás', () => {
+  const sesiones = [sesion({ id: 'vieja', inicio: diasAntes(30) }), sesion({ id: 'reciente', inicio: diasAntes(3) })];
+  const idx = construirIndices(snapshot({ sesiones, reservas: [
+    reserva({ socioId: 'a', estado: 'ASISTIDA', sesionId: 'reciente', creadoEn: diasAntes(80) }),
+    reserva({ socioId: 'a', estado: 'ASISTIDA', sesionId: 'vieja', creadoEn: diasAntes(31) }),
+  ] }));
+  assert.equal(diasSinVenir('a', idx, NOW), 3);
+});
+
+test('si su última clase ya no está en el snapshot, manda la fecha de todo su historial (la de Clientas)', () => {
+  const reservas = [reserva({ socioId: 'a', estado: 'ASISTIDA', sesionId: 'fuera-de-la-ventana', creadoEn: diasAntes(150) })];
+  const hechosClientas = { a: { ultimaAsistencia: diasAntes(100), primeraReserva: diasAntes(300) } };
+  assert.equal(diasSinVenir('a', construirIndices(snapshot({ reservas, hechosClientas })), NOW), 100);
+  // Sin ninguna asistencia en la ventana sigue sin haber señal: el motor no persigue a quien se fue hace un año.
+  assert.equal(diasSinVenir('a', construirIndices(snapshot({ hechosClientas })), NOW), null);
+});
+
+test('pasar lista antes de que empiece la clase no da días negativos', () => {
+  const idx = construirIndices(snapshot({ sesiones: [sesion({ id: 'ya', inicio: diasAntes(-0.02) })], reservas: [reserva({ socioId: 'a', estado: 'ASISTIDA', sesionId: 'ya' })] }));
+  assert.equal(diasSinVenir('a', idx, NOW), 0);
+});
+
+test('primeros 30 días: cuentan las clases de esos días, no las reservadas en ellos', () => {
+  const socios = [socio({ id: 'a', fechaAlta: diasAntes(60) }), socio({ id: 'b', referidoPor: 'a' })];
+  // Todo reservado el día del alta; solo dos clases caen en sus primeros 30 días.
+  const a = plazaFija('a', [55, 40, 25, 10], 60);
+  const b = plazaFija('b', [20], 58);
+  const idx = construirIndices(snapshot({ socios, sesiones: [...a.sesiones, ...b.sesiones], reservas: [...a.reservas, ...b.reservas] }));
+  assert.equal(visitasEnOnboarding('a', idx), 2);
+  assert.equal(conocidasEnOnboarding('a', idx), 0, 'su amiga vino por primera vez a los 40 días');
+});
+
+const VENTANA = { desdeReservas: NOW.getTime() - 180 * 86400000, desdeSesiones: NOW.getTime() - 90 * 86400000, hastaSesiones: NOW.getTime() + 90 * 86400000 };
+
+test('recortarHistorial: entra la clase de ayer aunque se reservara hace más de 180 días', () => {
+  const sesiones = [sesion({ id: 'ayer', inicio: diasAntes(1) }), sesion({ id: 'antigua', inicio: diasAntes(200) })];
+  const reservas = [
+    reserva({ id: 'fija', socioId: 'a', estado: 'ASISTIDA', sesionId: 'ayer', creadoEn: diasAntes(181) }),
+    reserva({ id: 'vieja', socioId: 'a', estado: 'ASISTIDA', sesionId: 'antigua', creadoEn: diasAntes(201) }),
+    reserva({ id: 'sin-clase', socioId: 'a', estado: 'CANCELADA', sesionId: 'borrada', creadoEn: diasAntes(5) }),
+  ];
+  const r = recortarHistorial(reservas, sesiones, VENTANA);
+  assert.deepEqual(r.reservas.map(x => [x.id, x.inicioClase]), [['fija', undefined], ['sin-clase', undefined]]);
+  assert.deepEqual(r.sesiones.map(x => x.id), ['ayer']);
+});
+
+test('la frecuencia no se deforma cuando parte de sus clases tiene más de 90 días', () => {
+  // Una por semana hasta hace 62 días: de las 8 semanas anteriores, la mitad ya no trae su clase en el snapshot.
+  const fija = plazaFija('a', Array.from({ length: 12 }, (_, i) => 62 + i * 7), 175);
+  // Historial importado hace 10 días: `creadoEn` es posterior a la clase.
+  const importada = plazaFija('b', Array.from({ length: 12 }, (_, i) => 20 + i * 7), 10);
+  const recorte = recortarHistorial([...fija.reservas, ...importada.reservas], [...fija.sesiones, ...importada.sesiones], VENTANA);
+  const idx = construirIndices(snapshot(recorte));
+  assert.equal(frecuenciaHabitual('a', idx), 1.125, '9 clases en 8 semanas, contando las dos puntas');
+  assert.equal(diasSinVenir('a', idx, NOW), 62);
+  assert.equal(frecuenciaHabitual('b', idx), 1.125);
+  assert.equal(diasSinVenir('b', idx, NOW), 20);
 });

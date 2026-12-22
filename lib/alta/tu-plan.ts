@@ -17,7 +17,7 @@
 //   · Con «Varias» sedes en el alta, el plan que se enseña es Cadena: Founding
 //     gratis es «todo menos varias sedes».
 //   · Si nombra Founding Studio DE PAGO, dice lo que va aparte (decisión D10):
-//     desde el 20-oct, el Centro de Control, las sustituciones automáticas y la
+//     desde el 20-oct, Rendimiento, las sustituciones automáticas y la
 //     redacción con IA (`COMPLEMENTOS_CORTO`).
 // Precios y límites, siempre de las constantes que el producto aplica.
 //

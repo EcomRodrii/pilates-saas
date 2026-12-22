@@ -27,6 +27,20 @@ test('lunes y miércoles con sus reservas: cada día que le toca, reservado', ()
   assert.equal(m.get('2026-06-02'), undefined, 'un martes no le toca');
 });
 
+test('asistencia segura: con el origen, el NO_ASISTIO del sistema sale marcado «sin comprobar»; sin él, como siempre', () => {
+  const hoy = '2026-07-01';
+  const conOrigen: ReservaCalendario[] = [
+    { sesionId: 'ses-2026-06-01', estado: 'NO_ASISTIO', asistenciaOrigen: 'SISTEMA' },
+    { sesionId: 'ses-2026-06-08', estado: 'NO_ASISTIO', asistenciaOrigen: 'PERSONA' },
+  ];
+  const m = marcasDelMes('2026-06', [LUNES], SESIONES, conOrigen, hoy);
+  assert.deepEqual(m.get('2026-06-01'), [{ hora: '10:00', marca: 'NO_ASISTIO', sesionId: 'ses-2026-06-01', sinComprobar: true }]);
+  assert.deepEqual(m.get('2026-06-08'), [{ hora: '10:00', marca: 'NO_ASISTIO', sesionId: 'ses-2026-06-08' }]);
+  // La app de la alumna no pasa el origen: nada cambia para ella.
+  const sinOrigen = marcasDelMes('2026-06', [LUNES], SESIONES, [reserva('2026-06-01', 'NO_ASISTIO')], hoy);
+  assert.deepEqual(sinOrigen.get('2026-06-01'), [{ hora: '10:00', marca: 'NO_ASISTIO', sesionId: 'ses-2026-06-01' }]);
+});
+
 test('un check es una reserva que existe: sin reserva, «sin reservar» (y en el pasado, nada)', () => {
   const m = marcasDelMes('2026-06', [LUNES], SESIONES, [reserva('2026-06-01')], '2026-06-10');
   assert.deepEqual(marcas(m), {

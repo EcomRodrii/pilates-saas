@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import {
-  estadoBajaVista, fechaEnZona, horaEnZona,
+  contarReservasPorClase, estadoBajaVista, fechaEnZona, horaEnZona,
   type BajaConClase, type BajaVista, type ClaseQueDa,
 } from '@/lib/student/agenda-instructora';
 import type { RevisionBaja, RevisionVista } from '@/lib/student/baja-instructora';
@@ -29,7 +29,6 @@ interface FilaRevision {
 }
 
 const COLUMNAS_SESION = 'id, inicio, fin, aforo_maximo, cancelada, tipo_clase_id, sala_id';
-const OCUPA_PLAZA = new Set(['CONFIRMADA', 'ASISTIDA']);
 
 export interface AgendaInstructora {
   clases: ClaseQueDa[];
@@ -142,12 +141,7 @@ export async function agendaDeInstructora(p: {
   const nombreSustituta = new Map(((sustitutas.data ?? []) as Array<{ id: string; nombre: string }>)
     .map((i) => [i.id, i.nombre]));
 
-  const ocupadas = new Map<string, number>();
-  const enEspera = new Map<string, number>();
-  for (const r of (reservas.data ?? []) as Array<{ sesion_id: string; estado: string }>) {
-    const destino = OCUPA_PLAZA.has(r.estado) ? ocupadas : enEspera;
-    destino.set(r.sesion_id, (destino.get(r.sesion_id) ?? 0) + 1);
-  }
+  const ocupacion = contarReservasPorClase((reservas.data ?? []) as Array<{ sesion_id: string; estado: string }>);
 
   const bajaDe = (sesionId: string): BajaVista | null => {
     const s = ultimaBajaPorSesion.get(sesionId);
@@ -174,8 +168,8 @@ export async function agendaDeInstructora(p: {
     color: (s.tipo_clase_id && tipoPorId.get(s.tipo_clase_id)?.color) || null,
     sala: (s.sala_id && salaPorId.get(s.sala_id)) || null,
     aforo: s.aforo_maximo,
-    confirmadas: ocupadas.get(s.id) ?? 0,
-    enEspera: enEspera.get(s.id) ?? 0,
+    confirmadas: ocupacion.get(s.id)?.ocupadas ?? 0,
+    enEspera: ocupacion.get(s.id)?.enEspera ?? 0,
     cancelada: s.cancelada === true,
     baja: bajaDe(s.id),
   }));

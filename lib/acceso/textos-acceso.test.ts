@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { explicacionAcceso, detallesAcceso, fechaVigencia, etiquetaEstadoReserva, MOTIVO_CORTO, type DatosTexto, type MotivoVisible } from './textos-acceso.ts';
+import {
+  explicacionAcceso, detallesAcceso, fechaVigencia, etiquetaEstadoReserva, tituloAcceso, tonoAcceso, MOTIVO_CORTO,
+  type DatosTexto, type MotivoVisible,
+} from './textos-acceso.ts';
 
 const vacio: DatosTexto = { clase: null, otraClase: null, plazaFija: null, yaEntroEn: null, avisos: [] };
 const REFORMER = { nombre: 'Reformer', inicio: '2026-09-29T16:00:00Z', sala: 'Sala 2' };
@@ -58,4 +61,15 @@ test('historial: cada motivo del registro tiene su etiqueta corta, y la lista es
   assert.ok(delCheck.length > 15, 'el parser no ve los motivos del CHECK');
   assert.deepEqual(Object.keys(MOTIVO_CORTO).sort(), delCheck);
   for (const [m, t] of Object.entries(MOTIVO_CORTO)) assert.ok(t.length > 3, m);
+});
+
+test('título y color de la tarjeta: «ya había entrado» en ámbar y «elige la clase» con varias', () => {
+  assert.equal(tituloAcceso({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA' }), 'Acceso permitido');
+  assert.equal(tonoAcceso({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA' }), 'PERMITIDO');
+  assert.equal(tituloAcceso({ veredicto: 'PERMITIDO', motivo: 'YA_ENTRO' }), 'Ya había entrado');
+  assert.equal(tonoAcceso({ veredicto: 'PERMITIDO', motivo: 'YA_ENTRO' }), 'REVISAR');
+  assert.equal(tituloAcceso({ veredicto: 'REVISAR', motivo: 'VARIAS_CLASES' }), 'Elige la clase');
+  assert.equal(tonoAcceso({ veredicto: 'REVISAR', motivo: 'VARIAS_CLASES' }), 'REVISAR');
+  assert.equal(tituloAcceso({ veredicto: 'DENEGADO', motivo: 'SIN_RESERVA' }), 'Acceso denegado');
+  assert.equal(tituloAcceso({ veredicto: 'REVISAR', motivo: 'ESTADO_A_REVISAR' }), 'Revisar');
 });

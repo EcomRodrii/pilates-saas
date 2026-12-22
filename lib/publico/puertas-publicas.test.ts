@@ -235,3 +235,16 @@ test('un estudio en pausa por abandono no reserva ni cobra; escribirle sí', () 
   assert.ok(fuente('app/api/public/contacto/route.ts').includes('{ aunEnPausa: true }'));
   assert.ok(fuente('lib/descubrir/servidor.ts').includes('await estudiosEnPausa('));
 });
+
+test('la ficha web de un estudio en pausa se ve con su aviso y sin reservar; el buscador y la app siguen sin ella', () => {
+  const servidor = fuente('lib/descubrir/servidor.ts');
+  // Solo la web pide la ficha con pausa; por defecto (buscador, API de la app) el estudio en pausa queda fuera.
+  assert.ok(servidor.includes('conPausados = false'));
+  assert.ok(servidor.includes('estudiosPublicos(slug, ahora, opciones.conPausa === true)'));
+  assert.equal(fuente('app/api/public/app/descubrir/[slug]/route.ts').includes('conPausa'), false);
+  const pagina = fuente('app/estudios/[slug]/page.tsx');
+  assert.ok(pagina.includes('{ conPausa: true }'));
+  assert.ok(pagina.includes('{MENSAJE_ESTUDIO_EN_PAUSA}'));
+  assert.ok(pagina.includes('{!enPausa && <Link href={reservar}'));
+  assert.ok(pagina.includes('const horario = enPausa ? [] :'));
+});

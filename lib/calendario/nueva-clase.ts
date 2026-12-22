@@ -73,19 +73,91 @@ export function textoDuracion(minutos: number): string {
 }
 
 /**
- * Las fechas ('YYYY-MM-DD') de `desde` a `hasta`, las dos incluidas, que caen
- * en alguno de `dias` (0 = domingo, como `extract(dow)`). Vacío si el rango está
+ * Cada cuánto se repite. `cadaSemanas` 1 = cada semana, 2 = cada dos…; `mensual`
+ * = «el segundo martes de cada mes» (el que marque la primera fecha) y entonces
+ * los días de la semana y `cadaSemanas` no cuentan. `renovar_serie` lee lo mismo
+ * de `series.cada_semanas` / `series.semana_del_mes`.
+ */
+export interface Patron { cadaSemanas: number; mensual: boolean }
+export const CADA_SEMANA: Patron = { cadaSemanas: 1, mensual: false };
+export const MAX_CADA_SEMANAS = 8;
+
+/** 1–4 = primera…cuarta vez que cae ese día en el mes; 5 = la última. */
+export function semanaDelMes(fecha: string): number {
+  return Math.ceil(Number(fecha.slice(8, 10)) / 7);
+}
+
+/** El `n`-ésimo `dia` de la semana del mes 'YYYY-MM' (n = 5: el último). */
+export function fechaEnElMes(mes: string, dia: number, n: number): string {
+  const primero = `${mes}-01`;
+  let f = masDias(primero, (dia - diaSemanaLocal(primero) + 7) % 7);
+  for (let i = 1; i < Math.min(n, 4); i++) f = masDias(f, 7);
+  if (n >= 5 && masDias(f, 7).startsWith(mes)) f = masDias(f, 7);
+  return f;
+}
+
+const mesSiguiente = (mes: string) => {
+  const [a, m] = mes.split('-').map(Number);
+  return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`;
+};
+
+/** El lunes de la semana de esa fecha: las «cada N semanas» se cuentan por semanas enteras. */
+const lunesDe = (fecha: string) => masDias(fecha, -((diaSemanaLocal(fecha) + 6) % 7));
+
+/**
+ * Las fechas ('YYYY-MM-DD') de `desde` a `hasta`, las dos incluidas, según el
+ * patrón y los `dias` (0 = domingo, como `extract(dow)`). Vacío si el rango está
  * al revés o pasa del año: el formulario lo explica, no se recorta en silencio.
  */
-export function fechasDeRepeticion(desde: string, hasta: string, dias: readonly number[]): string[] {
-  if (!desde || !hasta || hasta < desde || dias.length === 0) return [];
+export function fechasDeRepeticion(desde: string, hasta: string, dias: readonly number[], patron: Patron = CADA_SEMANA): string[] {
+  if (!desde || !hasta || hasta < desde) return [];
   if (hasta > masDias(desde, MAX_DIAS_REPETICION)) return [];
-  const quiero = new Set(dias);
   const out: string[] = [];
+  if (patron.mensual) {
+    const dia = diaSemanaLocal(desde);
+    const n = semanaDelMes(desde);
+    for (let mes = desde.slice(0, 7); mes <= hasta.slice(0, 7); mes = mesSiguiente(mes)) {
+      const f = fechaEnElMes(mes, dia, n);
+      if (f >= desde && f <= hasta) out.push(f);
+    }
+    return out;
+  }
+  if (dias.length === 0) return [];
+  const quiero = new Set(dias);
+  const cada = Math.max(1, Math.trunc(patron.cadaSemanas) || 1);
+  // La semana cero es la de la PRIMERA clase, no la de `desde`: «desde el viernes,
+  // los lunes, cada dos semanas» empieza el lunes siguiente, no dentro de diez días.
+  let ancla: string | null = null;
   for (let f = desde; f <= hasta; f = masDias(f, 1)) {
-    if (quiero.has(diaSemanaLocal(f))) out.push(f);
+    if (!quiero.has(diaSemanaLocal(f))) continue;
+    ancla ??= lunesDe(f);
+    const semanas = Math.round((Date.parse(lunesDe(f)) - Date.parse(ancla)) / (7 * 86_400_000));
+    if (semanas % cada === 0) out.push(f);
   }
   return out;
+}
+
+/** «Después de N clases»: las N primeras fechas del patrón, con el tope de un año. */
+export function fechasPorNumero(desde: string, numero: number, dias: readonly number[], patron: Patron = CADA_SEMANA): string[] {
+  if (!desde || !(numero >= 1)) return [];
+  return fechasDeRepeticion(desde, masDias(desde, MAX_DIAS_REPETICION), dias, patron).slice(0, Math.trunc(numero));
+}
+
+/**
+ * «Sin fecha de fin» no crea clases infinitas: crea este primer tramo y la serie
+ * queda con renovación automática, que la alarga cuando le quedan 30 días.
+ */
+export function hastaSinFin(desde: string, patron: Patron = CADA_SEMANA): string {
+  const semanas = patron.mensual ? 26 : Math.ceil(13 / Math.max(1, patron.cadaSemanas)) * Math.max(1, patron.cadaSemanas);
+  return hastaConPlazo(desde, semanas);
+}
+
+const ORDINALES = ['', 'primer', 'segundo', 'tercer', 'cuarto', 'último'];
+const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** «el cuarto martes de cada mes». */
+export function textoMensual(desde: string): string {
+  return `el ${ORDINALES[semanaDelMes(desde)]} ${DIAS_LARGOS[diaSemanaLocal(desde)]} de cada mes`;
 }
 
 const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -110,13 +182,36 @@ export function instantesDe(fecha: string, horaInicio: string, horaFin: string):
   };
 }
 
-export interface FechaACrear { fecha: string; inicio: string; fin: string }
+export interface FechaACrear {
+  fecha: string;
+  inicio: string;
+  fin: string;
+  salaId: string;
+  instructorId: string;
+  horaInicio: string;
+  horaFin: string;
+  /** Se cambió SOLO esta fecha: no es el patrón de la serie (`sesiones.es_excepcion`). */
+  esExcepcion: boolean;
+}
 
 export interface FechaSaltada<T extends SlotSesion = SlotSesion> extends FechaACrear {
   sala: T[];
   instructor: T[];
   /** Solo se salta por cierre cuando se pide (`saltarCierres`): la clase que se repite. */
   cierre: CierreGuardado | null;
+  /** Su hora ya ha pasado (solo si se da `ahora`). */
+  pasada: boolean;
+  /** La propietaria la ha quitado. */
+  omitida: boolean;
+}
+
+/** Lo que se cambia en UNA fecha concreta, sin tocar el resto de la serie. */
+export interface AjusteFecha {
+  salaId?: string;
+  instructorId?: string;
+  horaInicio?: string;
+  horaFin?: string;
+  omitir?: boolean;
 }
 
 /**
@@ -127,7 +222,11 @@ export interface FechaSaltada<T extends SlotSesion = SlotSesion> extends FechaAC
  * `sesiones_instructor_sin_solape`: dejarla en el lote haría que la base de
  * datos rechazara TODAS). Con `saltarCierres`, también si cae en un cierre del
  * centro: es lo que ya hace `renovar_serie` al alargar una serie, y en un cierre
- * `reservar_plaza` no deja reservar a nadie.
+ * `reservar_plaza` no deja reservar a nadie. Con `ahora`, también las que ya han
+ * pasado.
+ *
+ * `horaPorDia` da otra hora a un día de la semana; `ajustes` cambia una sola
+ * fecha (sala, instructora, hora u omitirla) y vuelve a comprobarla.
  */
 export function planDeFechas<T extends SlotSesion>(p: {
   fechas: readonly string[];
@@ -138,22 +237,37 @@ export function planDeFechas<T extends SlotSesion>(p: {
   existentes: readonly T[];
   cierres?: readonly CierreGuardado[];
   saltarCierres?: boolean;
+  horaPorDia?: Readonly<Record<number, { horaInicio: string; horaFin: string }>>;
+  ajustes?: Readonly<Record<string, AjusteFecha>>;
+  ahora?: number;
 }): { crear: FechaACrear[]; saltadas: FechaSaltada<T>[] } {
   const crear: FechaACrear[] = [];
   const saltadas: FechaSaltada<T>[] = [];
-  if (minutosEntre(p.horaInicio, p.horaFin) == null) return { crear, saltadas };
   // Solo las que pueden chocar: con cientos de fechas y miles de clases, mirar
   // cada par sería lento en cada tecla.
+  const salas = new Set([p.salaId, ...Object.values(p.ajustes ?? {}).map(a => a.salaId)].filter(Boolean));
+  const personas = new Set([p.instructorId, ...Object.values(p.ajustes ?? {}).map(a => a.instructorId)].filter(Boolean));
   const candidatas = p.existentes.filter(s => !s.cancelada
-    && ((p.salaId && s.salaId === p.salaId) || (p.instructorId && s.instructorId === p.instructorId)));
+    && ((s.salaId && salas.has(s.salaId)) || (s.instructorId && personas.has(s.instructorId))));
   for (const fecha of p.fechas) {
-    const { inicio, fin } = instantesDe(fecha, p.horaInicio, p.horaFin);
-    const c = detectarConflictos({ salaId: p.salaId || null, instructorId: p.instructorId || null, inicio, fin }, candidatas);
+    const a = p.ajustes?.[fecha];
+    const delDia = p.horaPorDia?.[diaSemanaLocal(fecha)];
+    const horaInicio = a?.horaInicio ?? delDia?.horaInicio ?? p.horaInicio;
+    const horaFin = a?.horaFin ?? delDia?.horaFin ?? p.horaFin;
+    if (minutosEntre(horaInicio, horaFin) == null) continue;
+    const salaId = a?.salaId ?? p.salaId;
+    const instructorId = a?.instructorId ?? p.instructorId;
+    const { inicio, fin } = instantesDe(fecha, horaInicio, horaFin);
+    const esExcepcion = !!a && !a.omitir;
+    const base: FechaACrear = { fecha, inicio, fin, salaId, instructorId, horaInicio, horaFin, esExcepcion };
+    const c = detectarConflictos({ salaId: salaId || null, instructorId: instructorId || null, inicio, fin }, candidatas);
     const cierre = p.saltarCierres ? cierreDeFecha(fecha, p.cierres ?? []) : null;
-    if (c.sala.length > 0 || c.instructor.length > 0 || cierre) {
-      saltadas.push({ fecha, inicio, fin, sala: c.sala as T[], instructor: c.instructor as T[], cierre });
+    const pasada = p.ahora != null && Date.parse(inicio) <= p.ahora;
+    const omitida = !!a?.omitir;
+    if (c.sala.length > 0 || c.instructor.length > 0 || cierre || pasada || omitida) {
+      saltadas.push({ ...base, sala: c.sala as T[], instructor: c.instructor as T[], cierre, pasada, omitida });
     } else {
-      crear.push({ fecha, inicio, fin });
+      crear.push(base);
     }
   }
   return { crear, saltadas };
@@ -174,6 +288,8 @@ const tramo = (s: SlotSesion) => `${horaEstudio(s.inicio)}–${horaEstudio(s.fin
  */
 export function motivoSalto<T extends SlotSesion>(s: FechaSaltada<T>, n: Nombres<T>): string {
   const partes: string[] = [];
+  if (s.omitida) return `${fechaCorta(s.fecha)} · la has quitado`;
+  if (s.pasada) partes.push('esa hora ya ha pasado');
   if (s.cierre) partes.push(`el centro está cerrado${s.cierre.motivo ? ` (${s.cierre.motivo})` : ''}`);
   const primeraSala = s.sala[0];
   if (primeraSala) {
@@ -192,10 +308,12 @@ export function motivoSalto<T extends SlotSesion>(s: FechaSaltada<T>, n: Nombres
 /** El título del aviso de fechas que se saltan. */
 export function tituloSaltos(saltadas: readonly FechaSaltada[]): string {
   const n = saltadas.length;
-  const porCierre = saltadas.filter(s => s.cierre && s.sala.length === 0 && s.instructor.length === 0).length;
-  if (porCierre === n) return n === 1 ? '1 fecha cae en un cierre del centro' : `${n} fechas caen en un cierre del centro`;
-  if (porCierre === 0) return n === 1 ? '1 fecha choca con otra clase' : `${n} fechas chocan con otra clase`;
-  return `${n} fechas no se pueden crear`;
+  const choques = saltadas.filter(s => s.sala.length > 0 || s.instructor.length > 0).length;
+  if (choques === n) return n === 1 ? '1 fecha choca con otra clase' : `${n} fechas chocan con otra clase`;
+  if (saltadas.every(s => s.cierre && s.sala.length === 0 && s.instructor.length === 0)) {
+    return n === 1 ? '1 fecha cae en un cierre del centro' : `${n} fechas caen en un cierre del centro`;
+  }
+  return n === 1 ? '1 fecha no se va a crear' : `${n} fechas no se van a crear`;
 }
 
 // ── Horario del estudio ─────────────────────────────────────────────────────

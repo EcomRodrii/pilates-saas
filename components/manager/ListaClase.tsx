@@ -1,0 +1,279 @@
+'use client';
+
+// Pasar lista en Tentare Manager. La lógica es la de la app de la instructora (`useListaEnVivo`: nada
+// optimista, en vivo, respaldo cada 30 s); aquí cambian la pantalla y lo que puede hacer cada quien:
+//
+// - Un toque en la fila: «Ha venido» o quitarlo. Es lo que se hace en la puerta, y no pide nada más.
+// - Equipo, además (como en el panel): corregir «No vino» y «Sin comprobar» con un toque en la fila, y
+//   marcar «No ha venido» con «⋯» cuando la clase ya ha terminado. Antes de que termine no sale: nadie
+//   marca una falta de una clase que está empezando.
+// - Instructora: solo «Ha venido» y quitarlo, dentro de su ventana; lo demás lo corrige el estudio.
+// - «Escanear QR» (si el estudio usa el control de acceso): la cámara encima de la lista, contra esta clase.
+//   Mientras la clase es «de ahora» (la ventana de la lista de la instructora), también para el equipo.
+
+import { useCallback, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { CalendarClock, CalendarX, Check, Ellipsis, QrCode } from 'lucide-react';
+import { useManager } from './contexto';
+import { useAhora, useEnLinea } from './usos';
+import { Cabecera, Esqueleto, HojaAcciones, Vacio, type AccionHoja } from './piezas';
+import { EscanerDeClase } from './Escaner';
+import { HojaClase } from './HojaClase';
+import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
+import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
+import { textoTrasCancelar } from '@/lib/gestion/clase-reglas';
+import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
+import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
+import {
+  DETALLE_AUTOMATICO, ETIQUETA_FILA, instructoraPuedeTocar, textoVinieron, textosExtra, vino,
+  type EstadoFila,
+} from '@/lib/asistencia/lista-clase';
+import { horaEnZona, puedePasarLista, ventanaLista, type AlumnaEnLista, type ListaDeClase } from '@/lib/student/agenda-instructora';
+import { etiquetaDia } from '@/lib/student/formato';
+
+const TEXTO_ACCION: Record<AccionLista, string> = {
+  asistio: 'Ha venido',
+  deshacer: 'Quitar asistencia',
+  'no-vino': 'No ha venido',
+  'quitar-no-vino': 'Dejar por marcar',
+};
+
+export function ListaClase() {
+  const { id: sesionId } = useParams<{ id: string }>();
+  const { sesion, alCaducar } = useManager();
+  const ahora = useAhora();
+  const enLinea = useEnLinea();
+  const equipo = sesion.capacidades.equipo;
+  const actor = equipo ? 'equipo' as const : 'instructora' as const;
+  const [hoja, setHoja] = useState<{ alumna: AlumnaEnLista; fila: EstadoFila; acciones: AccionLista[] } | null>(null);
+  const [escaner, setEscaner] = useState(false);
+  const [mover, setMover] = useState(false);
+  const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
+  const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+
+  const leer = useCallback(async () => {
+    try {
+      return await leerLista(sesion, sesionId);
+    } catch (e) {
+      if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') alCaducar();
+      throw e;
+    }
+  }, [sesion, sesionId, alCaducar]);
+  const marcar = useCallback(
+    (reservaId: string, accion: AccionLista) => marcarEnLista(sesion, sesionId, reservaId, accion),
+    [sesion, sesionId],
+  );
+  const estaAbierta = useCallback(
+    (c: ListaDeClase['clase']) => (equipo ? equipoPuedeTocarClase(c, ahora) : puedePasarLista(c, ahora)),
+    [equipo, ahora],
+  );
+  const lista = useListaEnVivo({ studioId: sesion.studioId, activo: true, leer, marcar, estaAbierta, alCaducar });
+  const { data, estado, reintentar, refrescar, abierta, alumnas, filas, cifras, enCurso, nota, tocar, confirmar } = lista;
+
+  if (estado === 'loading' && !data) {
+    return <main className="gm-pantalla"><Cabecera atras titulo="Lista" /><Esqueleto filas={6} /></main>;
+  }
+  if (!data) {
+    return (
+      <main className="gm-pantalla">
+        <Cabecera atras titulo="Lista" />
+        <Vacio
+          titulo={estado === 'empty' ? 'No encontramos esta clase' : 'No hemos podido cargar la lista'}
+          texto={estado === 'empty' ? (equipo ? 'Puede que sea de otra sede.' : 'Puede que ya no esté a tu nombre.') : undefined}
+        >
+          {estado !== 'empty' && <button type="button" className="gm-boton" onClick={reintentar}>Reintentar</button>}
+        </Vacio>
+      </main>
+    );
+  }
+
+  const { clase } = data;
+  const terminada = ahora > Date.parse(clase.fin);
+  const puedeMarcar = abierta && enLinea;
+  const puedeEscanear = sesion.qrAcceso && puedeMarcar && puedePasarLista(clase, ahora);
+  const sub = `${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`;
+  // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
+  // y deja las de una serie para el panel).
+  const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
+  // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera se cancela en el panel.
+  const puedeCancelar = puedeMover && !cancelando;
+  async function cancelarClase() {
+    if (cancelando) return;
+    setCancelando(true);
+    setHecho(null);
+    const r = await cancelarClaseGestionCliente({ sesionId });
+    setCancelando(false);
+    if (!r.ok) {
+      if (r.sesionCaducada) { alCaducar(); return; }
+      setHecho({ texto: r.error, error: true });
+      if (r.claseCancelada) void refrescar();
+      return;
+    }
+    setHecho(textoTrasCancelar(r));
+    void refrescar();
+  }
+  const aviso = !enLinea ? 'Sin conexión: para marcar necesitas red.'
+    : abierta ? null
+      : clase.cancelada ? 'Esta clase está cancelada.'
+        : ahora < ventanaLista(clase).abreMs
+          ? `La lista se abre a las ${horaEnZona(new Date(ventanaLista(clase).abreMs).toISOString())}.`
+          : 'La lista ya está cerrada. Si falta alguien por marcar, díselo al estudio.';
+
+  /** Lo que se puede hacer con esta fila, en el orden en que se ofrece. */
+  const accionesDe = (fila: EstadoFila): AccionLista[] => {
+    const orden: AccionLista[] = ['asistio', 'quitar-no-vino', 'no-vino', 'deshacer'];
+    return orden.filter((a) => accionPermitida(actor, a, fila) && (a !== 'no-vino' || terminada));
+  };
+
+  return (
+    <main className="gm-pantalla">
+      <Cabecera
+        atras
+        titulo={clase.tipo}
+        sub={sub}
+        accion={(puedeEscanear || puedeMover) ? (
+          <div className="gm-acciones-cabecera">
+            {puedeMover && (
+              <button type="button" className="gm-icono" aria-label="Mover clase" onClick={() => setMover(true)}>
+                <CalendarClock aria-hidden size={22} />
+              </button>
+            )}
+            {puedeCancelar && (
+              <button type="button" className="gm-icono" aria-label="Cancelar clase" onClick={() => setConfirmarCancelar(true)}>
+                <CalendarX aria-hidden size={22} />
+              </button>
+            )}
+            {puedeEscanear && (
+              <button type="button" className="gm-icono" aria-label="Escanear QR" onClick={() => setEscaner(true)}>
+                <QrCode aria-hidden size={22} />
+              </button>
+            )}
+          </div>
+        ) : null}
+      />
+      {hecho && (hecho.error
+        ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
+        : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
+      {cifras.reservas === 0 ? (
+        <Vacio titulo="Nadie ha reservado esta clase" />
+      ) : (
+        <section aria-label={`Lista de ${clase.tipo}`} className="gm-seccion">
+          <p className="gm-resumen gm-num" data-testid="resumen-lista">
+            <span aria-live="polite" className="gm-resumen-fuerte">{textoVinieron(cifras, terminada)}</span>
+            {textosExtra(cifras).map((t) => <span key={t}> · {t}</span>)}
+          </p>
+          {aviso && <p role="status" className="gm-aviso" data-testid="aviso-lista">{aviso}</p>}
+          <ul className="gm-lista">
+            {alumnas.map((a, i) => {
+              const fila = filas[i];
+              const acciones = puedeMarcar ? accionesDe(fila) : [];
+              const esperando = Boolean(enCurso[a.reservaId]);
+              // El toque directo: marcar o quitar «Ha venido». Lo demás, en la hoja.
+              const directa: AccionLista | null = fila === 'por-marcar' && acciones.includes('asistio') ? 'asistio'
+                : vino(fila) && acciones.includes('deshacer') ? 'deshacer' : null;
+              const enHoja = acciones.filter((x) => x !== directa);
+              const abrirHoja = () => setHoja({ alumna: a, fila, acciones: directa ? enHoja : acciones });
+              const alTocar = directa ? () => void tocar(a.reservaId, directa) : enHoja.length ? abrirHoja : null;
+              const detalle = [a.maquina, fila === 'vino-auto' ? ETIQUETA_FILA['vino-auto'] : null].filter(Boolean).join(' · ');
+              const notaFila = nota?.id === a.reservaId ? nota : null;
+              const contenido = (
+                <>
+                  <span className="gm-fila-centro">
+                    <span className="gm-fila-titulo">{a.nombre}</span>
+                    {detalle && (
+                      <span className="gm-fila-detalle" title={fila === 'vino-auto' ? DETALLE_AUTOMATICO : undefined}>{detalle}</span>
+                    )}
+                  </span>
+                  {fila === 'no-vino' || fila === 'sin-comprobar' ? (
+                    <span className="gm-estado" data-fila={fila} title={fila === 'sin-comprobar' ? DETALLE_SIN_COMPROBAR : undefined}>
+                      {ETIQUETA_FILA[fila]}
+                    </span>
+                  ) : (
+                    <span className="gm-marca" data-marcada={vino(fila) || undefined} data-esperando={esperando || undefined} aria-hidden>
+                      {vino(fila) && <Check size={16} strokeWidth={3} />}
+                    </span>
+                  )}
+                </>
+              );
+              return (
+                <li key={a.reservaId} data-testid="alumna-en-lista" data-fila={fila}>
+                  <div className="gm-fila-lista">
+                    {alTocar ? (
+                      <button
+                        type="button"
+                        className="gm-fila gm-fila-boton"
+                        aria-pressed={directa ? vino(fila) : undefined}
+                        aria-haspopup={directa ? undefined : 'dialog'}
+                        aria-busy={esperando || undefined}
+                        disabled={esperando}
+                        onClick={alTocar}
+                      >
+                        {contenido}
+                      </button>
+                    ) : (
+                      <div className="gm-fila">{contenido}</div>
+                    )}
+                    {directa && enHoja.length > 0 && (
+                      <button type="button" className="gm-icono gm-fila-mas" aria-label={`Más opciones para ${a.nombre}`} aria-haspopup="dialog" onClick={abrirHoja}>
+                        <Ellipsis aria-hidden size={20} />
+                      </button>
+                    )}
+                  </div>
+                  {notaFila && (
+                    <p role={notaFila.error ? 'alert' : 'status'} className="gm-nota" data-error={notaFila.error || undefined}>
+                      {notaFila.texto}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {!equipo && filas.some((f) => !instructoraPuedeTocar(f)) && (
+            <p className="gm-pie">«No vino» y «Sin comprobar» los corrige el estudio.</p>
+          )}
+        </section>
+      )}
+
+      {escaner && (
+        <EscanerDeClase
+          sesionId={sesionId}
+          sub={`${clase.tipo} · ${sub}`}
+          alMarcar={confirmar}
+          alCerrar={() => setEscaner(false)}
+        />
+      )}
+
+      {equipo && (
+        <HojaClase
+          modo={mover ? { tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora } : null}
+          alCerrar={() => setMover(false)}
+          alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
+        />
+      )}
+
+      {equipo && (
+        <HojaAcciones
+          abierta={confirmarCancelar}
+          titulo="¿Cancelar esta clase?"
+          sub={`${clase.tipo} · ${sub}. Se cancelan las reservas activas, se avisa por correo a las clientas con correo y se devuelve la sesión del bono según la política del estudio. Solo esta clase: si es de una serie, las demás siguen.`}
+          alCerrar={() => setConfirmarCancelar(false)}
+          textoCerrar="Mantener la clase"
+          acciones={[{ texto: 'Cancelar la clase', peligro: true, alElegir: () => { void cancelarClase(); } }]}
+        />
+      )}
+
+      <HojaAcciones
+        abierta={hoja != null}
+        titulo={hoja?.alumna.nombre ?? ''}
+        sub={hoja ? ETIQUETA_FILA[hoja.fila] : undefined}
+        alCerrar={() => setHoja(null)}
+        acciones={(hoja?.acciones ?? []).map((accion): AccionHoja => ({
+          texto: accion === 'quitar-no-vino' && hoja ? `Quitar «${ETIQUETA_FILA[hoja.fila]}»` : TEXTO_ACCION[accion],
+          peligro: accion === 'no-vino',
+          alElegir: () => { if (hoja) void tocar(hoja.alumna.reservaId, accion); },
+        }))}
+      />
+    </main>
+  );
+}

@@ -38,17 +38,16 @@ async function montar(page: Page, restantes: number | null, estado = 'ACTIVA') {
 
 /**
  * El color real del relleno, y el acento del estudio, para comparar. El bono VIVO es el héroe de Bonos (P4-C, 6-oct-2026),
- * con un anillo en vez de barra: su progreso es `anillo-progreso`. Uno caducado o cancelado sigue con su tarjeta y su `.bar`.
+ * con un anillo: su progreso es `anillo-progreso`. Uno caducado o cancelado, en «Anteriores», usa el mismo anillo.
  */
 async function colores(page: Page) {
   await expect(page.getByText('Bono 8 sesiones').first()).toBeVisible({ timeout: 30_000 });
   return page.evaluate(() => {
     const anillo = document.querySelector('[data-testid="anillo-progreso"]');
-    const i = anillo ?? document.querySelector('.bar > i');
     const heroe = document.querySelector('[data-testid="bono-hero"]');
     const raiz = document.querySelector('.student-app') ?? document.documentElement;
     return {
-      relleno: i ? (anillo ? getComputedStyle(i).stroke : getComputedStyle(i).backgroundColor) : null,
+      relleno: anillo ? getComputedStyle(anillo).stroke : null,
       fondoHeroe: heroe ? getComputedStyle(heroe).backgroundColor : null,
       acento: getComputedStyle(raiz).getPropertyValue('--accent').trim(),
       // El tono hondo resuelto por el navegador (puede venir como hex o como mezcla): se pinta y se lee.
@@ -103,6 +102,7 @@ test.describe('Student PWA · la barra de un bono', () => {
     // Sin nada activo, «Anteriores» sale desplegado: es lo que tiene.
     await expect(page.getByTestId('mi-plan-anteriores')).toHaveAttribute('aria-expanded', 'true', { timeout: 30_000 });
     const c = await colores(page);
+    expect(c.relleno, 'el expirado no pinta anillo').not.toBeNull();
     expect(c.relleno).not.toBe(aRgb(c.acento));
     expect(c.relleno).not.toBe(aRgb(c.exito));
   });

@@ -110,7 +110,7 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
     { label: 'Vistas del listado de clases', valor: vistas },
     { label: 'Inicios de reserva de clase', valor: reservasIniciadas },
     { label: 'Inicios de compra de plan', valor: comprasIniciadas },
-    { label: 'Reservas completadas', valor: completados },
+    { label: 'Reservas y compras completadas', valor: completados },
     { label: 'Tasa de conversión', valor: Math.round(conversion * 10) / 10, sub: '%' },
     { label: 'Abandonos (motivo conocido)', valor: abandonosConocidos },
     { label: 'Abandonos totales (estimado)', valor: abandonoBruto },
@@ -120,7 +120,7 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <TrendingUp size={16} className="text-muted-foreground" aria-hidden />
           <h4 className="text-[13px] font-semibold text-foreground">Visitas y reservas empezadas y terminadas</h4>
@@ -129,8 +129,10 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
           {PERIOD_OPTS.map(opt => (
             <button
               key={opt.key}
+              type="button"
+              aria-pressed={period === opt.key}
               onClick={() => setPeriod(opt.key)}
-              className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors ${
+              className={`zona-tactil px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors ${
                 period === opt.key ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted'
               }`}
             >
@@ -161,10 +163,8 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
       </div>
 
       <p className="text-[11.5px] text-muted-foreground leading-relaxed">
-        &ldquo;Reservas completadas&rdquo; mide la reserva de una clase
-        suelta — la compra de un plan se confirma por webhook de Stripe, no
-        por el widget, y no está incluida aquí para no cruzar dos fuentes con
-        semánticas distintas. &ldquo;Abandonos totales&rdquo; es una
+        &ldquo;Reservas y compras completadas&rdquo; cuenta las clases
+        reservadas y los planes o bonos pagados desde tu página. &ldquo;Abandonos totales&rdquo; es una
         estimación (inicios menos completados); &ldquo;motivo
         conocido&rdquo; son los casos que el widget puede identificar con
         certeza (modal cerrado a medias, pago cancelado en Stripe).
@@ -322,8 +322,8 @@ function TablaClientasNuevas({ filas, verDinero, idsDeSocias, nombresCampanas }:
           {ordenadas.length === 0
             ? 'Aún no se ha dado de alta nadie en este periodo.'
             : conDinero
-              ? 'Altas del periodo según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas y compras de sus primeros 30 días; los ingresos son netos de devoluciones.'
-              : 'Altas del periodo según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas de sus primeros 30 días.'}
+              ? 'Altas del periodo, hayan comprado o no, según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas y compras de sus primeros 30 días; los ingresos son netos de devoluciones.'
+              : 'Altas del periodo, hayan comprado o no, según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas de sus primeros 30 días.'}
         </p>
       </div>
       {ordenadas.length > 0 && (

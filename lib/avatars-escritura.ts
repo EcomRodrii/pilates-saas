@@ -16,13 +16,13 @@
 //   - portal, banner, clase, claselogo: el Inicio del portal, Contenido y los
 //     tipos de clase → PROPIETARIO y MANAGER (`puedeGestionarPortalHome`, RLS
 //     de `contenido_portal_banners`).
-//   - admin-<studio>: foto de perfil de la propietaria (tab-perfil sin ficha
+//   - admin-<studio>: foto de perfil de la propietaria (Mi perfil sin ficha
 //     de equipo) → solo PROPIETARIO.
 //   - producto-<id>: /productos, que exige `puedeMoverDinero` igual que la RLS
 //     de `productos_pos` → PROPIETARIO y RECEPCION.
 //   - portada-correo-<studio>-<tipo>: la foto de un correo, en Configuración →
 //     Correos automáticos → solo PROPIETARIO (RLS de `plantillas_email`).
-//   - instructor-<id>: la propia instructora (tab-perfil de /mi-perfil) o quien
+//   - instructor-<id>: la propia instructora (/mi-perfil) o quien
 //     puede gestionar SU ficha (`puede_gestionar_ficha_instructor`: la
 //     propietaria, o el manager sobre INSTRUCTOR/RECEPCION).
 //   - network-<perfil>: solo la dueña del perfil (sin cambios).

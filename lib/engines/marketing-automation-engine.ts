@@ -1,6 +1,7 @@
-import type { Automatizacion, AutomationLog, AutomationLogHistoricoIndice, Socio, Suscripcion, Reserva, Cita } from '@/lib/types';
-import { ultimaAsistidaPorSocio, huboAvisoInactividadReciente } from './senales-inactividad.ts';
+import type { Automatizacion, AutomationLog, AutomationLogHistoricoIndice, Socio, Suscripcion, Reserva, Sesion, Cita } from '@/lib/types';
+import { ultimaAsistidaPorSocio, primeraAsistidaPorSocio, ausenciasSinAviso, huboAvisoInactividadReciente } from './senales-inactividad.ts';
 import { tieneConsentimientoMarketingVigente } from '../marketing/consentimiento.ts';
+import { tieneHistorialPrevio } from '../clientas/estado.ts';
 import { felicitableHoy } from './automation-engine.ts';
 import { hoyEnEstudio } from '../utils.ts';
 
@@ -43,7 +44,7 @@ const DEDUP_DIAS: Record<Automatizacion['trigger'], number> = {
   // spam encima de una oferta de reactivación recién mandada. 45 la deja como
   // un recordatorio ocasional "más allá" de esa secuencia, no una repetición
   // mensual agresiva. Si el estudio usa las dos a la vez, ver aviso de
-  // solapamiento en la UI (app/(dashboard)/automatizaciones/page.tsx).
+  // solapamiento en la UI (components/automatizaciones/pantalla-automatizaciones.tsx).
   INACTIVIDAD_30D: 45,
   BONO_AGOTADO: 30,
   BONO_QUEDA_1: 14,
@@ -68,6 +69,8 @@ export interface MktEngineInput {
   socios: Socio[];
   suscripciones: Suscripcion[];
   reservas: Reserva[];
+  // De todo el historial: la asistencia se fecha por el día de la clase.
+  sesiones: Sesion[];
   citas: Cita[];
   // Consentimiento de marketing (art. 7.4 RGPD) — texto EXACTO que cada
   // socia aceptó, keyed por socioId. Ausencia de entrada = sin consentimiento,
@@ -78,7 +81,7 @@ export interface MktEngineInput {
 }
 
 export function computeAutomatizacionMktCandidatos(
-  { automatizaciones, automationLogs, automationLogsHistorico, socios, suscripciones, reservas, citas, consentimientosMarketing, textoConsentimientoVigente }: MktEngineInput,
+  { automatizaciones, automationLogs, automationLogsHistorico, socios, suscripciones, reservas, sesiones, citas, consentimientosMarketing, textoConsentimientoVigente }: MktEngineInput,
   now: Date,
 ): AutomatizacionMktCandidato[] {
   const candidatos: AutomatizacionMktCandidato[] = [];
@@ -108,20 +111,18 @@ export function computeAutomatizacionMktCandidatos(
       ? enviadoAlgunaVez.has(`${autoId}|${socioId}`)
       : (logsPorKey.get(`${autoId}|${socioId}`) ?? []).some(l => (now.getTime() - new Date(l.ejecutadoEn).getTime()) < ventanaDias * MS_DIA);
 
+  const avisadaDesde = (autoId: string, socioId: string, desde: string): boolean =>
+    (logsPorKey.get(`${autoId}|${socioId}`) ?? []).some(l => new Date(l.ejecutadoEn) > new Date(desde));
+
   // Suscripción ACTIVA por socia (la primera vigente).
   const susActivaPorSocio = new Map<string, Suscripcion>();
   for (const s of suscripciones) if (s.estado === 'ACTIVA' && !susActivaPorSocio.has(s.socioId)) susActivaPorSocio.set(s.socioId, s);
 
   // Última asistencia — compartida con automation-engine.ts (misma señal
-  // exacta, ver lib/engines/senales-inactividad.ts). Primera asistencia
-  // sigue local: solo la usa este motor (PRIMERA_CLASE).
-  const ultimaAsistida = ultimaAsistidaPorSocio(reservas);
-  const primeraAsistida = new Map<string, string>();
-  for (const r of reservas) {
-    if (r.estado !== 'ASISTIDA') continue;
-    const p = primeraAsistida.get(r.socioId);
-    if (!p || r.creadoEn < p) primeraAsistida.set(r.socioId, r.creadoEn);
-  }
+  // exacta, ver lib/engines/senales-inactividad.ts). La primera, para PRIMERA_CLASE.
+  const ultimaAsistida = ultimaAsistidaPorSocio(reservas, sesiones);
+  const primeraAsistida = primeraAsistidaPorSocio(reservas, sesiones);
+  const sinAviso = ausenciasSinAviso(reservas, sesiones, now);
 
   // El día del ESTUDIO (no el de UTC: entre las 00:00 y las 02:00 de Madrid es
   // todavía el anterior). El cumpleaños, con la misma regla que el motor clásico.
@@ -158,10 +159,13 @@ export function computeAutomatizacionMktCandidatos(
         for (const s of socios) if (s.activo && felicitableHoy(s, hoy)) emitir(a, s);
         break;
       case 'PRIMERA_CLASE':
-        for (const [socioId, fecha] of primeraAsistida) if (diasDesde(fecha) <= 1 && diasDesde(fecha) >= 0) { const s = socioById.get(socioId); if (s?.activo) emitir(a, s); }
+        // Quien viene de otra plataforma ya venía: es su primera clase en Tentare, no en el estudio.
+        for (const [socioId, fecha] of primeraAsistida) if (diasDesde(fecha) <= 1 && diasDesde(fecha) >= 0) { const s = socioById.get(socioId); if (s?.activo && !tieneHistorialPrevio(s)) emitir(a, s); }
         break;
       case 'INACTIVIDAD_30D':
-        for (const [socioId, fecha] of ultimaAsistida) if (diasDesde(fecha) >= DEDUP_DIAS.INACTIVIDAD_30D) { const s = socioById.get(socioId); if (s?.activo) emitir(a, s, true); }
+        // Una vez por ausencia, como AUSENCIA_DIAS: si ya se le avisó después de su última
+        // clase, los 45 días de `yaEnviado` no vuelven a abrir la puerta.
+        for (const [socioId, fecha] of ultimaAsistida) if (diasDesde(fecha) >= DEDUP_DIAS.INACTIVIDAD_30D && !sinAviso.has(socioId) && !avisadaDesde(a.id, socioId, fecha)) { const s = socioById.get(socioId); if (s?.activo) emitir(a, s, true); }
         break;
       case 'SUSCRIPCION_EXPIRA_7D':
         for (const [socioId, sus] of susActivaPorSocio) if (sus.fechaFin) { const d = diasHasta(sus.fechaFin); if (d >= 2 && d <= 7) { const s = socioById.get(socioId); if (s) emitir(a, s); } }

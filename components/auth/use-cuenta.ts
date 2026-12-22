@@ -28,6 +28,9 @@ export function useCuenta() {
   const [passwordForm, setPasswordForm] = useState({ actual: '', nueva: '', confirmar: '' });
   const [cambiandoPassword, setCambiandoPassword] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState<{ error: boolean; texto: string } | null>(null);
+  // Solo cuando Supabase pide reautenticar: el código que llega al correo.
+  const [pideCodigo, setPideCodigo] = useState(false);
+  const [codigoPassword, setCodigoPassword] = useState('');
 
   // Se lee de user.identities (fuente nativa de Supabase, no un booleano
   // propio) para que nunca se desincronice de lo que gotrue realmente tiene
@@ -59,24 +62,33 @@ export function useCuenta() {
     setNuevoEmail('');
   }
 
-  async function cambiarPassword() {
+  /** `true` si la contraseña ha cambiado. */
+  async function cambiarPassword(): Promise<boolean> {
     if (passwordForm.nueva !== passwordForm.confirmar) {
       setPasswordMsg({ error: true, texto: 'Las contraseñas nuevas no coinciden.' });
-      return;
+      return false;
     }
     if (passwordForm.nueva.length < 8) {
       setPasswordMsg({ error: true, texto: 'La contraseña nueva debe tener al menos 8 caracteres.' });
-      return;
+      return false;
     }
     setCambiandoPassword(true);
     setPasswordMsg(null);
     const token = await pedirToken();
-    if (token === null) { setPasswordMsg({ error: true, texto: ERROR_CAPTCHA }); setCambiandoPassword(false); return; }
-    const { error } = await updatePassword(passwordForm.actual, passwordForm.nueva, token || undefined);
+    if (token === null) { setPasswordMsg({ error: true, texto: ERROR_CAPTCHA }); setCambiandoPassword(false); return false; }
+    const r = await updatePassword(passwordForm.actual, passwordForm.nueva, token || undefined, codigoPassword.trim() || undefined);
     setCambiandoPassword(false);
-    if (error) { setPasswordMsg({ error: true, texto: error }); return; }
+    if (r.error) { setPasswordMsg({ error: true, texto: r.error }); return false; }
+    if (r.pideCodigo) {
+      setPideCodigo(true);
+      setPasswordMsg({ error: false, texto: `Te hemos enviado un código a ${user?.email}. Escríbelo y vuelve a pulsar «Cambiar contraseña».` });
+      return false;
+    }
+    setPideCodigo(false);
+    setCodigoPassword('');
     setPasswordMsg({ error: false, texto: 'Contraseña actualizada.' });
     setPasswordForm({ actual: '', nueva: '', confirmar: '' });
+    return true;
   }
 
   async function conectarGoogle() {
@@ -101,6 +113,7 @@ export function useCuenta() {
     user, captcha,
     nuevoEmail, setNuevoEmail, cambiandoEmail, emailMsg, cambiarEmail,
     passwordForm, setPasswordForm, cambiandoPassword, passwordMsg, cambiarPassword,
+    pideCodigo, codigoPassword, setCodigoPassword,
     tieneGoogle, tieneEmail, puedeDesconectarGoogle, conectandoAcceso, accesoMsg,
     conectarGoogle, desconectarGoogle,
   };

@@ -29,3 +29,11 @@ export function nombreGuardado(valor: unknown): string | null {
   const limpio = valor.trim();
   return limpio || null;
 }
+
+/**
+ * El nombre que ELLA tiene en su cuenta: la única fuente de la cabecera de «Cuenta», del saludo y del editor. `nombre` lo
+ * escriben el editor y Apple; `full_name`/`name`, Google. Sin ninguno, `null` (quien llama decide el respaldo).
+ */
+export function nombreDeCuenta(meta: Record<string, unknown> | null | undefined): string | null {
+  return nombreGuardado(meta?.nombre) ?? nombreGuardado(meta?.full_name) ?? nombreGuardado(meta?.name);
+}

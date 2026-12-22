@@ -241,6 +241,8 @@ export interface Reserva {
    * las anteriores al rastreo. Nunca se deduce: si no está, no se sabe.
    */
   posicionEspera?: number;
+  /** `no-asistida` que cerró el sistema sin pasar lista: «Sin comprobar», no «No asistió» (`lib/asistencia/sin-comprobar.ts`). */
+  sinComprobar?: boolean;
   /**
    * P-5 (auditoría 23ª pasada): si no es `undefined` y `estado === 'en-espera'`,
    * hay una oferta de plaza viva hasta esta hora ISO — hay que aceptarla o se

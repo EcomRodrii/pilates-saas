@@ -25,12 +25,12 @@ test('toda función tiene descripción y ninguna categoría queda vacía', () =>
   }
 });
 
-test('«Explorar todas las funciones» sigue enseñando sus 15 módulos, cada uno con su frase', () => {
+test('«Explorar todas las funciones» sigue enseñando sus 14 módulos, cada uno con su frase', () => {
   // Si un módulo pierde su `valor` (lib/ayuda/pantallas.ts), desaparecería de aquí en silencio.
   const hrefs = calcularCatalogoFunciones().flatMap(c => c.funciones).map(f => f.href);
   assert.deepEqual(hrefs.sort(), [
-    '/automatizaciones', '/calendario', '/centro-de-control', '/cierre', '/citas', '/clientas', '/cobros', '/configuracion',
-    '/equipo', '/informes', '/libreta', '/mensajeria', '/migracion', '/productos', '/sustituciones',
+    '/calendario', '/cierre', '/citas', '/clientas', '/cobros', '/configuracion',
+    '/equipo', '/informes', '/libreta', '/mensajeria', '/migracion', '/productos', '/rendimiento', '/sustituciones',
   ]);
 });
 

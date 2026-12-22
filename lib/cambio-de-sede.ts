@@ -20,14 +20,17 @@ export interface EntornoCambio {
   ahora?: () => number;
 }
 
-/** Guarda la sede, avisa a las otras pestañas y recarga el panel en ella. `false` si no se pudo guardar. */
+/**
+ * Guarda la sede, avisa a las otras pestañas y recarga en ella: el panel (`/dashboard`) o, desde
+ * Tentare Manager, su propia pantalla de inicio. `false` si no se pudo guardar.
+ */
 export async function cambiarDeSede(
-  entorno: EntornoCambio, authUserId: string, studioId: string, nombreDestino: string,
+  entorno: EntornoCambio, authUserId: string, studioId: string, nombreDestino: string, destino = '/dashboard',
 ): Promise<boolean> {
   if (!(await entorno.guardar(authUserId, studioId))) return false;
   try { entorno.sesion?.setItem(CLAVE_CAMBIO_SEDE, nombreDestino); } catch { /* modo privado */ }
   try { entorno.local?.setItem(CLAVE_CAMBIO_GLOBAL, `${studioId}:${(entorno.ahora ?? Date.now)()}`); } catch { /* modo privado */ }
-  entorno.ir('/dashboard');
+  entorno.ir(destino);
   return true;
 }
 

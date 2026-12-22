@@ -106,6 +106,11 @@ const nextConfig: NextConfig = {
       // Quien escriba /membresias llega a la misma pantalla; la query pasa tal cual
       // (?tab=contratadas). Temporal (307): si un día la ruta cambia, no queda
       // cacheada en ningún navegador.
+      // «Rendimiento» (dic-2026) reúne el Centro de Control y las Automatizaciones. Las
+      // direcciones de antes están en avisos y correos ya enviados, en el registro de
+      // actividad y en marcadores; la query pasa tal cual (`?rec=`, `?detalle=1`).
+      { source: '/centro-de-control', destination: '/rendimiento?tab=oportunidades', permanent: false },
+      { source: '/automatizaciones', destination: '/rendimiento?tab=autopilot', permanent: false },
       { source: '/membresias', destination: '/productos', permanent: false },
       { source: '/membresias/contratadas', destination: '/productos?tab=contratadas', permanent: false },
     ];

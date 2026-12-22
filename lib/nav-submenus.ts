@@ -44,7 +44,7 @@ export const SUBMENUS: Readonly<Record<string, readonly SubItem[]>> = {
   ],
   '/equipo': [
     { href: '/equipo', label: 'Instructores', porDefecto: true },
-    { href: '/equipo/rendimiento', label: 'Rendimiento' },
+    { href: '/equipo/rendimiento', label: 'Rendimiento del equipo' },
     { href: '/equipo/tiempo-trabajado', label: 'Tiempo trabajado' },
     { href: '/equipo/liquidaciones', label: 'Liquidaciones' },
   ],
@@ -58,7 +58,7 @@ export const SUBMENUS: Readonly<Record<string, readonly SubItem[]>> = {
   '/productos': [
     { href: '/productos?tab=planes', label: 'Catálogo', porDefecto: true },
     // Lo que tiene cada cliente: saldos, deudas y recibos, como la pestaña «Pagos» de la ficha.
-    { href: '/productos?tab=contratadas', label: 'Contratadas', puede: puedeVerFinanzas },
+    { href: '/productos?tab=contratadas', label: 'Clientas con plan', puede: puedeVerFinanzas },
     { href: '/productos?tab=regalo', label: 'Tarjeta regalo', puede: puedeVerFinanzas },
     { href: '/productos?tab=pos', label: 'Productos de la caja', puede: (r) => !esRutaCongelada('/pos') && puedeMoverDinero(r) },
   ],

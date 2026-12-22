@@ -65,7 +65,8 @@ test('la dirección: calle, CP de 5 cifras y ciudad, o nada (Stripe la exige ent
 
 test('el modelo, dicho para personas; los simulados del modo de prueba, como tal', () => {
   assert.equal(nombreModelo('stripe_s700'), 'Stripe Reader S700');
-  assert.equal(nombreModelo('bbpos_wisepos_e'), 'BBPOS WisePOS E');
+  assert.equal(nombreModelo('bbpos_wisepos_e'), 'BBPOS WisePOS E (No validado por Tentare)');
+  assert.equal(nombreModelo('stripe_s710'), 'Stripe Reader S710 (No validado por Tentare)');
   assert.equal(nombreModelo('simulated_wisepos_e'), 'Datáfono de prueba');
   assert.equal(nombreModelo('otro_cacharro'), null);
   assert.equal(nombreModelo(null), null);

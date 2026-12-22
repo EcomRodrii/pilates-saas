@@ -77,7 +77,7 @@ async function montar(page: Page, respuestaCobro: { status: number; body: unknow
   await page.route('**/api/stripe/charge-off-session', route =>
     json(route, respuestaCobro.body, respuestaCobro.status));
 
-  await page.goto('/automatizaciones');
+  await page.goto('/rendimiento?tab=autopilot');
   await expect(page.getByRole('button', { name: /Aprobar y cobrar/i })).toBeVisible({ timeout: 30_000 });
 }
 

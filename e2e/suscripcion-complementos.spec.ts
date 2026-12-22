@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Complementos de Founding Studio (19-oct-2026): 29 € + Centro de Control 22 €
+// Complementos de Founding Studio (19-oct-2026): 29 € + Rendimiento 22 €
 // = 51 €/mes. Es dinero: la pantalla solo cambia con lo que contesta el
 // servidor, y con un «no» lo dice sin dar el complemento por activado. Cada
 // camino de fallo cuenta sus peticiones: «no mintió» sin haber intentado nada

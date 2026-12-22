@@ -35,7 +35,7 @@ export async function enviarEmailInformeMensual(params: {
       ingresos: params.ingresos,
       ocupacion: params.ocupacion,
       dias: params.dias,
-      urlCentroDeControl: `${process.env.NEXT_PUBLIC_APP_URL || LEGAL.url}/centro-de-control`,
+      urlRendimiento: `${process.env.NEXT_PUBLIC_APP_URL || LEGAL.url}/rendimiento`,
     });
     const marca = nombreAppPorRol('PROPIETARIO');
     const resend = new Resend(apiKey);

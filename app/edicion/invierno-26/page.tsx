@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
-import { LogoTentare } from '@/components/marca/logo-tentare';
+import { LogoEdicion } from '@/components/editions/logo-edicion';
+import { edicionPorSlug } from '@/lib/editions/registro';
 import { PieWeb } from '@/components/web/PieWeb';
 import { HeroWebGL } from '@/components/edicion/hero-webgl';
 import { NavCapitulos } from '@/components/edicion/nav-capitulos';
@@ -27,7 +28,7 @@ export default function EdicionInvierno26() {
       <div className="ed-pagina">
         <header className="ed-cabecera">
           <Link href={EDICION.ruta} className="ed-cabecera-marca">
-            <LogoTentare formato="isotipo" tinta="blanco" alto={22} titulo="Tentare" />
+            <LogoEdicion src={edicionPorSlug('invierno-26')!.logo} alto={22} />
             <span>{EDICION.nombre}</span><em>{EDICION.temporada}</em>
           </Link>
           <nav className="ed-cabecera-enlaces" aria-label="Enlaces">

@@ -94,6 +94,9 @@ export function ActivarAvisos({ estudioId, slug }: { estudioId: string; slug: st
             {ocupado ? 'Activando…' : 'Activar avisos'}
           </button>
         )}
+        {bloqueado && esAppNativa() && (
+          <a className="btn btn--primary btn--sm tap" href="app-settings:" style={{ boxShadow: 'none' }}>Abrir Ajustes</a>
+        )}
         <button type="button" className="btn btn--ghost btn--sm tap" onClick={ahoraNo}>
           {informativo ? 'Entendido' : 'Ahora no'}
         </button>

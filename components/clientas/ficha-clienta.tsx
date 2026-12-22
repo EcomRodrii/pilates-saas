@@ -38,7 +38,7 @@ import { BotonCobrarConMetodo } from '@/components/cobros/dialogo-metodo-cobro';
 import { DialogoNuevoCobro } from '@/components/cobros/dialogo-nuevo-cobro';
 import { useAccionesRecibo } from '@/components/cobros/use-acciones-recibo';
 import { puedeEliminarRecibo } from '@/lib/recibos-eliminar';
-import { MENSAJE_YA_ESTABA, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
+import { MENSAJE_YA_ESTABA, motivoDeCobroRegistrado, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { BotonRectificarFactura } from '@/components/socios/boton-rectificar-factura';
 import { estadoReembolso } from '@/lib/billing/estado-reembolso';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
@@ -98,6 +98,7 @@ import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
 import { FichaValoracion, FichaValoracionSalud } from '@/components/socios/valoracion-inicial-ficha';
 import { repartirHistorial } from '@/lib/valoracion-inicial';
 import { Colores } from '@/components/etiquetas/etiquetas-ui';
+import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -119,7 +120,11 @@ const BADGE_RESERVA: Record<string, { bg: string; text: string; label: string }>
   LISTA_ESPERA: { bg: 'color-mix(in srgb, var(--warning) 12%, var(--card))', text: 'var(--warning)', label: 'En espera' },
   CANCELADA:    { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: 'Cancelada' },
   NO_ASISTIO:   { bg: '#FFF1F2', text: 'var(--destructive)', label: 'No asistió' },
+  // Asistencia segura: NO_ASISTIO que cerró el sistema sin que nadie pasara lista. No es una falta.
+  SIN_COMPROBAR: { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: ETIQUETA_SIN_COMPROBAR },
 };
+const badgeReserva = (r: { estado: string; asistenciaOrigen?: string | null }) =>
+  BADGE_RESERVA[esSinComprobar(r.estado, r.asistenciaOrigen) ? 'SIN_COMPROBAR' : r.estado] ?? BADGE_RESERVA.CANCELADA;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1064,7 +1069,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     reservas: misReservas.map(r => {
       const ses = sesionById.get(r.sesionId);
       return {
-        id: r.id, estado: r.estado, inicio: ses?.inicio ?? null,
+        id: r.id, estado: r.estado, asistenciaOrigen: r.asistenciaOrigen ?? null, inicio: ses?.inicio ?? null,
         claseCancelada: ses?.cancelada ?? false,
         tipoClase: ses ? tiposClase.find(tc => tc.id === ses.tipoClaseId)?.nombre ?? null : null,
         instructora: ses ? instructores.find(x => x.id === ses.instructorId)?.nombre ?? null : null,
@@ -1474,7 +1479,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           <PorQueTeAviso
             aviso={aviso}
             atendido={avisoAtendido && ultimoContactoSuyo
-              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} El Centro de Control lo retira solo en su próxima revisión.</>
+              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
               : null}
             contexto={
               <>
@@ -1484,13 +1489,12 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
                     : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
                 {aviso.origen === 'CENTRO_DE_CONTROL' && (
-                  // Directo a SU situación, con el detalle abierto: el Centro sin más
-                  // la dejaba plegada entre todas las demás.
+                  // Directo a SU situación, no a la lista entera.
                   <Link
-                    href={aviso.recomendacionId ? `/centro-de-control?rec=${encodeURIComponent(aviso.recomendacionId)}` : '/centro-de-control?detalle=1'}
+                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
                     className="font-semibold text-foreground underline-offset-2 hover:underline"
                   >
-                    Ver en el Centro de Control
+                    Ver en Rendimiento
                   </Link>
                 )}
               </>
@@ -1714,7 +1718,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     <ul className="space-y-2">
                       {proximasReservas.map(r => {
                         const info = getReservaInfo(r);
-                        const badge = BADGE_RESERVA[r.estado] ?? BADGE_RESERVA.CANCELADA;
+                        const badge = badgeReserva(r);
                         const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
                         return (
                           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-muted/60 px-3.5 py-3">
@@ -2010,7 +2014,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           <tbody className="divide-y divide-muted">
                             {filteredReservas.slice(0, reservasPage).map(r => {
                               const info = getReservaInfo(r);
-                              const badge = BADGE_RESERVA[r.estado] ?? BADGE_RESERVA.CANCELADA;
+                              const badge = badgeReserva(r);
                               return (
                                 <tr key={r.id} className="hover:bg-muted transition-colors">
                                   <td className="px-4 py-3 text-xs font-medium text-muted-foreground whitespace-nowrap">
@@ -2213,7 +2217,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <BotonCobrarConMetodo
                           detalle={<>{pendientes.length} {pendientes.length === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(pendientes.reduce((t, r) => t + r.importe, 0))}</span></>}
                           onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
-                            (res.ok ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
+                            // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+                            (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
                           })}
                           className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition-colors"
                           style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
@@ -2301,7 +2306,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                     <BotonCobrarConMetodo
                                       detalle={<>{r.concepto} — <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
                                       onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
-                                        (res.ok ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
+                                        // La renovación completándose sola es un aviso, no un fallo: en verde.
+                                        (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
                                       })}
                                       className="text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
                                       style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}

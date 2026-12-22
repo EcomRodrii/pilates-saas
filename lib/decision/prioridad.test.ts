@@ -159,7 +159,7 @@ test('seleccionarPrioridadesHome: desempate por riesgo PERDIDA antes que OPORTUN
   assert.equal(seleccion[0].dedupeKey, 'p');
 });
 
-// ── partirMasSituaciones (reorganización Centro de Control) ────────────────
+// ── partirMasSituaciones (reorganización Rendimiento) ────────────────
 
 const FECHA_HOY = '2026-07-11';
 

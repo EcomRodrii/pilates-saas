@@ -286,7 +286,7 @@ test('a sangre — el compositor de Inicio abre la columna con la pregunta envia
 });
 
 // Barrido de módulos con el marco a sangre: ninguna pantalla rompe y se deja una captura de cada una.
-for (const ruta of ['calendario', 'cobros', 'equipo', 'productos', 'informes', 'citas', 'mensajeria', 'centro-de-control', 'automatizaciones', 'cierre']) {
+for (const ruta of ['calendario', 'cobros', 'equipo', 'productos', 'informes', 'citas', 'mensajeria', 'rendimiento', 'rendimiento?tab=oportunidades', 'rendimiento?tab=autopilot', 'cierre']) {
   test(`a sangre — módulo ${ruta}`, async ({ page }) => {
     const errores: string[] = [];
     page.on('pageerror', (e) => errores.push(e.message));
@@ -296,7 +296,7 @@ for (const ruta of ['calendario', 'cobros', 'equipo', 'productos', 'informes', '
     await listo(page);
     await expect(page.getByText('Algo ha ido mal')).toHaveCount(0);
     expect(errores, errores.join('\n')).toEqual([]);
-    await page.screenshot({ path: `test-results/shell-modulo-${ruta}.png` });
+    await page.screenshot({ path: `test-results/shell-modulo-${ruta.replace(/\W+/g, '-')}.png` });
   });
 }
 

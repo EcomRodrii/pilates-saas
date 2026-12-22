@@ -10,7 +10,7 @@
 // (+ `current_period_end` = fin de la prueba) A PROPÓSITO, en vez de inventar
 // un estado nuevo. `suscripcionActiva()` ya trata 'trialing' como acceso
 // válido, y de ahí cuelgan los ~18 sitios que llaman a `tieneFeature()` para
-// decidir si un estudio puede usar el Centro de Control, las sustituciones
+// decidir si un estudio puede usar Rendimiento, las sustituciones
 // autónomas o el multi-sede. Estrenar un estado paralelo obligaría a tocar los
 // 18 —y a que cada query seleccionara una columna más— para que la prueba no
 // se sintiera como un plan capado.

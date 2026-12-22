@@ -11,11 +11,12 @@ import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { cuandoEstudio, fechaLargaEstudio, horaEstudio, hoyEnEstudio, instanteEnEstudio, masDias } from '@/lib/utils';
 import type { Sesion } from '@/lib/types';
 import { Cabecera } from './piezas';
+import { paraAsignar } from '@/lib/equipo';
 
 export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string | null; fechaInicial: string | null }) {
   const { sesiones, tiposClase, instructores, salas, reservas, addSesion, addSesionesSerie, updateSesion, cancelarSesionesConAviso } = useStudio();
   const sesion = sesionId ? sesiones.find((s) => s.id === sesionId) ?? null : null;
-  const activas = instructores.filter((i) => i.activo !== false);
+  const activas = paraAsignar(instructores, sesion?.instructorId);
   const [f, setF] = useState(() => ({
     tipo: sesion?.tipoClaseId ?? tiposClase[0]?.id ?? '',
     instructora: sesion?.instructorId ?? activas[0]?.id ?? '',

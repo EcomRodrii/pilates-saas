@@ -127,8 +127,9 @@ export function direccionDelEstudio(s: {
 
 const MODELOS: Record<string, string> = {
   stripe_s700: 'Stripe Reader S700',
-  stripe_s710: 'Stripe Reader S710',
-  bbpos_wisepos_e: 'BBPOS WisePOS E',
+  // Solo el S700 está probado por Tentare. Los demás se conectan igual (no se bloquea un lector ya conectado), pero se dicen como no validados.
+  stripe_s710: 'Stripe Reader S710 (No validado por Tentare)',
+  bbpos_wisepos_e: 'BBPOS WisePOS E (No validado por Tentare)',
 };
 
 /** `device_type` de Stripe dicho para personas. Los simulados del modo de prueba, como tal. */

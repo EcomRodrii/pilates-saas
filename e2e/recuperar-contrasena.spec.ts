@@ -314,12 +314,14 @@ test.describe('Un fallo de captcha ya no se cuenta como contraseña equivocada',
     await seedSesion(page);
     await page.goto('/configuracion?tab=perfil');
 
-    await page.getByRole('button', { name: 'Cambiar contraseña' }).waitFor({ timeout: 60_000 });
-    const claves = page.locator('input[type="password"]');
+    // El formulario vive en su diálogo.
+    await page.getByRole('button', { name: 'Cambiar contraseña' }).click({ timeout: 60_000 });
+    const dialogo = page.getByRole('dialog');
+    const claves = dialogo.locator('input[type="password"]');
     await claves.nth(0).fill('miContrasenaBuena');
     await claves.nth(1).fill('unaNuevaLarga1');
     await claves.nth(2).fill('unaNuevaLarga1');
-    await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+    await dialogo.getByRole('button', { name: 'Cambiar contraseña' }).click();
 
     // Lo que decía antes, y era mentira.
     await expect(page.getByText('La contraseña actual no es correcta.')).toHaveCount(0);

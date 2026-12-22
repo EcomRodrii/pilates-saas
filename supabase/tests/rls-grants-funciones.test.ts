@@ -38,15 +38,20 @@ const CASOS: Caso[] = [
   // el panel llamaba a esta RPC directo desde el navegador, saltándose
   // `ejecutarCancelacionReserva` (que sí dispara las notificaciones). Ya no
   // queda ningún llamador fuera de `admin.rpc(...)` — solo service_role.
+  // Mover hora/sala de una clase puntual desde Manager (migr 20261222130000): toma el cerrojo de la clase como reservar_plaza; solo servidor.
+  // Importador de reservas: cada lote revalida el aforo bajo el cerrojo de la clase (migr 20261222131000); solo servidor.
+  { firma: 'importar_reservas_lote(text, jsonb, jsonb)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'mover_clase_gestion(text, text, timestamp with time zone, timestamp with time zone, text)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'cancelar_reserva_plaza(text, text, text, boolean)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'mis_estudios()', anon: false, authenticated: true, serviceRole: true },
   // Créditos y stock del catálogo: solo servidor (migr 20261019122718). Ninguna pantalla las llama; las
   // RPC de canje las usan por dentro como su dueño. Mostrador podía restar saldo sin apunte y subir stock.
   { firma: 'ajustar_creditos(text, text, integer, integer, integer)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'ajustar_stock(text, text, integer)', anon: false, authenticated: false, serviceRole: true },
-  // Las RPC de canje que SÍ llama el panel: abiertas a authenticated, con su guardia de rol dentro.
+  // Las RPC de canje que llama el panel van abiertas a authenticated, con su guardia de rol dentro. La cancelación
+  // de dos argumentos ya no la llama nadie con sesión (usa la de motivo).
   { firma: 'canjear_recompensa(text, text, text, text)', anon: false, authenticated: true, serviceRole: true },
-  { firma: 'cancelar_canje(text, text)', anon: false, authenticated: true, serviceRole: true },
+  { firma: 'cancelar_canje(text, text)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'entregar_canje(text, text, text)', anon: false, authenticated: true, serviceRole: true },
   // Qué conexiones están encendidas, solo el tipo (migr 20261007144207): la llama
   // el panel con la sesión del equipo, porque `integraciones` solo la lee la propietaria.
@@ -73,16 +78,16 @@ const CASOS: Caso[] = [
   { firma: 'recibos_marcas_de_tiempo()', anon: false, authenticated: false, serviceRole: true },
   // Función de TRIGGER (una reserva y su clase, del mismo estudio, migr 20261013152427): solo la dispara `reservas`.
   { firma: 'reservas_sesion_del_mismo_estudio()', anon: false, authenticated: false, serviceRole: true },
+  // Función de TRIGGER (una reserva activa no entra en una clase futura cancelada, migr 20261222150000): solo la dispara `reservas`.
+  { firma: 'reservas_no_entra_en_clase_cancelada()', anon: false, authenticated: false, serviceRole: true },
   // 20260930215106 la redefine (tope configurable) con la misma firma: la llama
   // el panel (ficha, importación) con su sesión y el servidor con service_role.
   { firma: 'crear_recuperacion(text, text, text, text, text, date)', anon: false, authenticated: true, serviceRole: true },
-  // Motor de derechos (migr 20261002133851 y 20261002134040). Las tres mueven saldo de sesiones:
-  // `consumir_bono_interno` y `liberar_derecho` solo las llama el servidor; la devolución por
-  // reserva ya la podía llamar la gestión desde el panel y se queda como estaba (la propia
-  // función comprueba estudio y rol).
+  // Motor de derechos (migr 20261002133851 y 20261002134040). Las tres mueven saldo de sesiones y solo las
+  // llama el servidor (la devolución por reserva perdió `authenticated` en 20261222220000).
   { firma: 'consumir_bono_interno(text, text, text)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'liberar_derecho(text, text, text)', anon: false, authenticated: false, serviceRole: true },
-  { firma: 'devolver_sesion_bono_por_reserva(text, text)', anon: false, authenticated: true, serviceRole: true },
+  { firma: 'devolver_sesion_bono_por_reserva(text, text)', anon: false, authenticated: false, serviceRole: true },
   // Reglas de elegibilidad (migr 20261002134242): solo las llama el servidor, y el cambio de cuerpo no toca sus permisos.
   { firma: 'calcular_excede_limite_semanal(text, text, text, timestamp with time zone)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'elegir_bono_consumible(text, text, text, date)', anon: false, authenticated: false, serviceRole: true },
@@ -156,6 +161,26 @@ const CASOS: Caso[] = [
   // La guarda del job `altas-sin-terminar` (migr 20261021160000): altas a medias y estudios del alta nueva sin
   // clase reservable. Lee `altas_estudio` y `embudo_alta`, que el navegador no lee: solo el cron y el servidor.
   { firma: 'cron_hay_trabajo_altas(text)', anon: false, authenticated: false, serviceRole: true },
+  // Sin llamador con sesión (migr 20261222220000): solo servidor, triggers u otras funciones definer.
+  { firma: 'devolver_sesion_bono_legado_por_reserva(text, text, text)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'reservar_matricula(text, text)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'abrir_conversacion(text, text, text, text, text, text)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'propagar_foto_perfil_a_mis_sedes(text, boolean, text, boolean, text)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'instructora_atiende_socia(text)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'puede_ver_datos_privados_socia()', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'heredar_plan_de_cadena()', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'red_experiencias_proteger_verificacion()', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'red_perfiles_identidad_proteger_verificacion()', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'red_perfiles_proteger_verificacion()', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'red_referencias_proteger_estado()', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'red_verificaciones_proteger_estado()', anon: false, authenticated: false, serviceRole: true },
+  // Ayudantes de políticas RLS `to authenticated`: sin sesión no se ejecutan (misma migración).
+  { firma: 'puede_configurar_negocio()', anon: false, authenticated: true, serviceRole: true },
+  { firma: 'puede_gestionar_clientas()', anon: false, authenticated: true, serviceRole: true },
+  { firma: 'puede_gestionar_equipo()', anon: false, authenticated: true, serviceRole: true },
+  { firma: 'puede_gestionar_ficha_instructor(text)', anon: false, authenticated: true, serviceRole: true },
+  { firma: 'puede_mover_dinero()', anon: false, authenticated: true, serviceRole: true },
+  { firma: 'puede_ver_finanzas()', anon: false, authenticated: true, serviceRole: true },
 ];
 
 for (const caso of CASOS) {
@@ -221,21 +246,6 @@ test('ninguna función SECURITY DEFINER que recibe p_studio_id o p_socio_id es e
 // Las únicas SECURITY DEFINER que `anon` puede ejecutar, y por qué es así. Una
 // nueva NO se añade aquí sin decidir que debe ser pública: lo normal es cerrarla.
 const ANON_EJECUTABLES_CONOCIDAS = [
-  // Trigger functions: nacen con EXECUTE por el ACL por defecto, pero no se pueden
-  // invocar como RPC («trigger functions can only be called as triggers»).
-  'red_experiencias_proteger_verificacion()',
-  'red_perfiles_identidad_proteger_verificacion()',
-  'red_perfiles_proteger_verificacion()',
-  'red_referencias_proteger_estado()',
-  'red_verificaciones_proteger_estado()',
-  // Ayudantes de RLS: las políticas los llaman con los privilegios de quien
-  // consulta, así que `anon` tiene que poder ejecutarlos (devuelven false sin sesión).
-  'puede_configurar_negocio()',
-  'puede_gestionar_clientas()',
-  'puede_gestionar_equipo()',
-  'puede_gestionar_ficha_instructor(p_instructor_id text)',
-  'puede_mover_dinero()',
-  'puede_ver_finanzas()',
   // La reserva pública (/reservar/:slug) resuelve el estudio por su slug sin sesión.
   'studio_id_por_slug(p_slug text)',
 ];

@@ -10,9 +10,9 @@ import { supabase } from '@/lib/db/supabase';
 
 // Los avisos de cada clienta para la lista y la ficha.
 //
-// · Los del Centro de Control salen de /api/decisiones —las mismas
+// · Los de Rendimiento salen de /api/decisiones —las mismas
 //   recomendaciones, con las mismas palabras—, y solo para quien entra en el
-//   Centro de Control (hoy, la propietaria): nadie ve aquí lo que no vería allí.
+//   Rendimiento (hoy, la propietaria): nadie ve aquí lo que no vería allí.
 // · Los de cobro salen de sus recibos, ya cargados en el panel, y solo para
 //   quien ve la facturación.
 //
@@ -52,7 +52,7 @@ export function useAvisosClientas(hoyISO: string | null): {
   }, [veCentro]);
 
   // Los contactos apuntados de los últimos 30 días, para dar por atendido el
-  // aviso de quien ya se llamó (el Centro de Control lo retira en su siguiente
+  // aviso de quien ya se llamó (Rendimiento lo retira en su siguiente
   // pasada; hasta entonces, la fila no lo pinta como pendiente). Solo hacen falta
   // con los avisos del Centro: los de dinero siguen hasta que se cobra.
   const [ultimoContacto, setUltimoContacto] = useState<Map<string, string>>(() => new Map());

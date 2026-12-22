@@ -12,7 +12,7 @@ import { VistaChat } from '@/components/asistente/vista-chat';
 // /asistente — «Pregúntale a Tentare», el chat. Propietaria y gerencia
 // (puedeVer), con la feature `asistente` del plan y el servidor encendido para
 // este estudio; si no, una línea que lo dice y nada más (ni campo, ni Tenti).
-// Se llega por la barra del Centro de Control, la fila de ⌘K o ⌘J.
+// Se llega por la barra de Rendimiento, la fila de ⌘K o ⌘J.
 
 export default function AsistentePage() {
   const puerta = usePuertaAsistente();

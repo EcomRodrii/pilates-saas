@@ -81,8 +81,8 @@ const REGLAS: { patron: RegExp; motivo: string; salvo?: RegExp }[] = [
   // Planes (W6, W7, W8).
   { patron: /autonomas?,? en todos los planes|en todos los planes puede hacerlo sola|se cierra sin ti, en todos los planes|modo autonomo \(en todos los planes\)/,
     motivo: 'en Founding Studio de pago, Autónomo y Vacaciones son un complemento (ADDONS.sustituciones)' },
-  { patron: /centro de control[^.]{0,60}\(en todos los planes\)/,
-    motivo: 'en Founding Studio de pago, el Centro de Control es un complemento (ADDONS.decisiones)' },
+  { patron: /(centro de control|rendimiento)[^.]{0,60}\(en todos los planes\)/,
+    motivo: 'en Founding Studio de pago, Rendimiento es un complemento (ADDONS.decisiones)' },
   { patron: /lo que cambia es el tamano/,
     motivo: 'al pasar a Founding Studio de pago cambian también los complementos' },
   { patron: /recepcion no entra en la caja/,
@@ -138,8 +138,8 @@ test('cada «complemento de N €/mes» de la web es el precio real de su comple
     for (const m of texto.matchAll(/complemento de (\d+) €/g)) {
       const n = Number(m[1]);
       if (!precios.has(n)) fallos.push(`${donde} — ${n} € no es el precio de ningún complemento`);
-      // Al lado de las sustituciones autónomas, el de sustituciones; al lado del Centro de Control, el suyo.
-      if (/autonom|sustitu|sola/.test(texto) && !/centro de control/.test(texto) && n !== ADDONS.sustituciones.precioMes) {
+      // Al lado de las sustituciones autónomas, el de sustituciones; al lado de Rendimiento, el suyo.
+      if (/autonom|sustitu|sola/.test(texto) && !/centro de control|rendimiento/.test(texto) && n !== ADDONS.sustituciones.precioMes) {
         fallos.push(`${donde} — el complemento de sustituciones cuesta ${ADDONS.sustituciones.precioMes} €`);
       }
     }

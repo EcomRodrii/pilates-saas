@@ -13,10 +13,12 @@ test('Mi perfil: cada campo tiene su etiqueta asociada (se alcanza por ella y al
   await montar(page);
   await page.setViewportSize({ width: 1024, height: 768 });
   await ir(page, 'mi-perfil');
-  for (const etiqueta of ['Nombre', 'Email', 'Teléfono']) {
-    const campo = page.getByLabel(etiqueta, { exact: true });
+  await page.getByRole('button', { name: 'Gestionar' }).click({ timeout: 30_000 });
+  const dialogo = page.getByRole('dialog');
+  for (const etiqueta of ['Nombre', 'Email de contacto en el equipo', 'Teléfono']) {
+    const campo = dialogo.getByLabel(etiqueta, { exact: true });
     await expect(campo, `«${etiqueta}» sin <label>`).toHaveCount(1);
-    await page.locator('label', { hasText: new RegExp(`^${etiqueta}$`) }).click();
+    await dialogo.locator('label', { hasText: new RegExp(`^${etiqueta}$`) }).click();
     await expect(campo).toBeFocused();
   }
 });
