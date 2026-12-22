@@ -194,6 +194,10 @@ test('cobrado pero sin poder entregar el plan: el servidor lo dice y el lote lo 
   assert.deepEqual(resultadoDeConfirmacion('rec-1', { ...base, renovacionFallida: true }),
     { reciboId: 'rec-1', resultado: 'aplicada', selladoOk: true, renovacionFallida: true });
   assert.equal('renovacionFallida' in resultadoDeConfirmacion('rec-1', base), false);
+  // Pendiente: llega al panel como tal, nunca como fallo («renuévalo a mano» duplicaría con el conciliador).
+  const pend = resultadoDeConfirmacion('rec-1', { ...base, renovacionPendiente: true });
+  assert.equal(pend.renovacionPendiente, true);
+  assert.equal('renovacionFallida' in pend, false);
 
   const lote = resumenDeLote([d('aplicada', { renovacionFallida: true }), d('aplicada')]);
   assert.equal(lote.ok, true, 'el dinero entró: no es un lote fallido');
@@ -214,7 +218,7 @@ const d = (resultado: DesenlaceCobroManual['resultado'], extra: Partial<Desenlac
 
 test('un lote sale bien solo si ninguno quedó sin cobrar ni sin confirmar', () => {
   const bien = resumenDeLote([d('aplicada'), d('aplicada', { selladoOk: false }), d('ya_estaba'), d('cobrado_al_releer')]);
-  assert.deepEqual(bien, { ok: true, cobrados: 2, yaEstaban: 2, sinFactura: 1, sinRenovar: 0, noCobrados: 0, anulados: 0, sinConfirmar: 0 });
+  assert.deepEqual(bien, { ok: true, cobrados: 2, yaEstaban: 2, sinFactura: 1, renovacionEnCurso: 0, sinRenovar: 0, noCobrados: 0, anulados: 0, sinConfirmar: 0 });
   assert.equal(textoLoteCobrado(bien), '2 recibos cobrados · 2 ya estaban cobrados · 1 con la factura pendiente de sellar');
   assert.equal(textoLoteCobrado(resumenDeLote([d('aplicada')])), '1 recibo cobrado');
 
@@ -382,4 +386,17 @@ test('uno a uno en el mostrador: se mira cada recibo justo antes, después de la
   assert.match(confirmar, /else if \(p\.sinCobroDeMostrador\) \{\s*consulta = consulta\.is\('cobro_mostrador_pi', null\);/);
   // La leída o ninguna (la vacía el conciliador al caducar): ver `exigirCheckoutLeido`.
   assert.match(confirmar, /if \(p\.checkoutLeido !== undefined\) consulta = exigirCheckoutLeido\(consulta, p\.checkoutLeido\);/);
+});
+
+test('lote con la renovación completándose sola: se cuenta y se dice, sin pedir renovar a mano', () => {
+  const r = resumenDeLote([
+    { reciboId: 'a', resultado: 'aplicada', selladoOk: true, renovacionPendiente: true },
+    { reciboId: 'b', resultado: 'aplicada', selladoOk: true },
+  ]);
+  assert.equal(r.ok, true);
+  assert.equal(r.renovacionEnCurso, 1);
+  assert.equal(r.sinRenovar, 0);
+  const texto = textoLoteCobrado(r);
+  assert.match(texto, /completándose sola/);
+  assert.doesNotMatch(texto, /renuévalo a mano/);
 });

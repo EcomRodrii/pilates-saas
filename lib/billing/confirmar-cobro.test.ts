@@ -87,7 +87,7 @@ function fakeAdmin(opts: {
 }
 
 /** Efectos de mentira: apuntan en qué orden se llamaron. */
-function efectos(opts: { selladoFalla?: boolean; desactivada?: boolean; renovacion?: 'fallo' | 'lanza' } = {}) {
+function efectos(opts: { selladoFalla?: boolean; desactivada?: boolean; renovacion?: 'fallo' | 'lanza' | 'pendiente' } = {}) {
   const orden: string[] = [];
   const creditos: Fila[] = [];
   const caja: Fila[] = [];
@@ -95,6 +95,7 @@ function efectos(opts: { selladoFalla?: boolean; desactivada?: boolean; renovaci
     renovar: async () => {
       orden.push('renovacion');
       if (opts.renovacion === 'lanza') throw new Error('RPC caída');
+      if (opts.renovacion === 'pendiente') return { aplicada: false, tipo: 'MENSUAL', antes: null, despues: null, pendiente: true };
       return opts.renovacion === 'fallo' ? { aplicada: false, tipo: 'BONO', antes: null, despues: null, fallo: true } : undefined;
     },
     sellar: async () => {
@@ -171,6 +172,14 @@ test('la renovación no se pudo entregar: el cobro sigue y el resultado lo dice 
     // Y el resto de efectos no se pierde por eso.
     assert.ok(orden.includes('factura'), renovacion);
   }
+});
+
+test('entrega pendiente: NO es «renuévalo a mano» (duplicaría con el conciliador), es renovacionPendiente', async () => {
+  const { admin } = fakeAdmin({ trasCas: { ...GANA, es_renovacion: true } });
+  const { deps } = efectos({ renovacion: 'pendiente' });
+  const r = await confirmarCobro(admin, BASE, deps);
+  assert.equal(r.ok && 'renovacionFallida' in r, false);
+  assert.equal(r.ok && r.renovacionPendiente, true);
 });
 
 test('la renovación entregada no lleva `renovacionFallida`', async () => {

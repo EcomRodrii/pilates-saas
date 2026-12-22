@@ -229,7 +229,7 @@ import type {
 } from '@/lib/types';
 import { emiteFacturaAutomatica, emiteFacturas, MENSAJE_SIN_FACTURAS } from '@/lib/factura-automatica';
 import {
-  MENSAJE_COBRADO_SIN_RENOVAR, RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, resumenDeLote, trocear,
+  MENSAJE_COBRADO_SIN_RENOVAR, MENSAJE_COBRADO_RENOVACION_PENDIENTE, RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, resumenDeLote, trocear,
   type DesenlaceCobroManual, type ResultadoFacturaDirecta, type ResultadoMarcarCobrado, type ResumenCobroEnLote,
 } from '@/lib/cobros/marcar-cobrado';
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
@@ -4759,6 +4759,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Con «Es la renovación de su plan», un plan que no se pudo entregar se dice: el
     // dinero entró y ella se quedaría sin su bono o su mes.
     if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_SIN_RENOVAR };
+    if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
     if (!d.selladoOk) {
       return { ok: false, cobroRegistrado: true, error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
     }
@@ -4901,6 +4902,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       if (d.renovacionFallida) {
         return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
       }
+      // Entregándose sola (conciliador): se dice, para que nadie la renueve a mano.
+      if (d.renovacionPendiente) {
+        return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+      }
       // `numeroFactura` va al llamador: el justificante lo necesita y `facturas`
       // todavía es el array del render anterior.
       return d.selladoOk
@@ -4941,6 +4946,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const [d] = await cobrarEnServidor([reciboId], undefined, undefined, true);
     if (d?.resultado === 'aplicada') {
       if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
+      if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
       return d.selladoOk
         ? { ok: true, numeroFactura: d.numeroFactura }
         : {
