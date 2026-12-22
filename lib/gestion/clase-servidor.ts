@@ -154,11 +154,16 @@ export async function moverClaseGestion(
     return { ok: true, sesionId: ses.id, inicio: ses.inicio, cambioHora: false, cambioSala: false, aforoAjustado: false, sinCambios: true };
   }
 
-  // Compare-and-set: si otra persona la ha movido o cancelado entre la lectura y la escritura, no se pisa.
-  const { data: escrita, error: eUpd } = await admin.from('sesiones')
-    .update({ inicio: nuevoInicio, fin: nuevoFin, sala_id: nuevaSala, aforo_maximo: nuevoAforo })
-    .eq('id', ses.id).eq('studio_id', p.studioId).eq('cancelada', false).eq('inicio', ses.inicio)
-    .select('id');
+  // Compare-and-set: se escribe SOLO lo que cambia y se exige que lo demás siga como se leyó. Si otra persona (el
+  // panel) ha movido, cambiado de sala, tocado el aforo o cancelado entre la lectura y la escritura, no se pisa.
+  const cambios: Record<string, unknown> = {};
+  if (cambioHora) { cambios.inicio = nuevoInicio; cambios.fin = nuevoFin; }
+  if (cambioSala) { cambios.sala_id = nuevaSala; if (aforoAjustado) cambios.aforo_maximo = nuevoAforo; }
+  let q = admin.from('sesiones').update(cambios)
+    .eq('id', ses.id).eq('studio_id', p.studioId).eq('cancelada', false).eq('inicio', ses.inicio).eq('fin', ses.fin);
+  q = ses.sala_id === null ? q.is('sala_id', null) : q.eq('sala_id', ses.sala_id);
+  q = ses.aforo_maximo === null ? q.is('aforo_maximo', null) : q.eq('aforo_maximo', ses.aforo_maximo);
+  const { data: escrita, error: eUpd } = await q.select('id');
   if (eUpd) {
     if (eUpd.code === '23P01') return { ok: false, status: 409, error: mensajeSolapeEquipo(eUpd.message) };
     throw eUpd;

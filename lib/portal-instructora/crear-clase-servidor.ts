@@ -96,6 +96,11 @@ export async function crearClasePuntual(
   ahoraMs: number,
   opts: { avisaPropietaria: boolean; mensajeSolape: (detalle: string) => string },
 ): Promise<ResultadoCrearClase> {
+  // Defensa en profundidad: quien llame, la instructora tiene que ser de ESTE estudio.
+  const { data: profe, error: eProfe } = await admin.from('instructores').select('id')
+    .eq('id', p.instructorId).eq('studio_id', p.studioId).maybeSingle();
+  if (eProfe) throw eProfe;
+  if (!profe) return { ok: false, status: 404, error: 'Esa instructora ya no está en el estudio.' };
 
   const [{ data: tipo, error: eTipo }, { data: sala, error: eSala }] = await Promise.all([
     admin.from('tipos_clase').select('id, duracion_minutos, aforo_por_defecto, archivado_en')
