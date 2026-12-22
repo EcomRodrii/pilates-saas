@@ -194,6 +194,28 @@ test('dos móviles cancelando a la vez: uno cancela y el otro recibe 409; el bon
   assert.equal((await sesion(ses)).cancelada, true);
 });
 
+test('mientras otra petición cancela (clase ya marcada, reservas aún vivas) no se «reanuda» a la vez: 409 sin tocar nada', async () => {
+  const ses = await montarSesion(A.studioId, 12);
+  const socia = await crearSocia(admin, A.studioId);
+  const bono = await montarBono(A.studioId, socia, 4);
+  const reserva = await reservarConBono(A.studioId, ses, socia, bono);
+  const clave = `gestion-cancelar:${A.studioId}:${ses}`;
+  // El instante exacto de la carrera, sin depender de quién llegue antes.
+  const { data: tomado, error: eLock } = await admin.rpc('reclamar_checkout_lock', { p_clave: clave, p_expira_segundos: 300 });
+  assert.equal(eLock, null, eLock?.message);
+  assert.equal(tomado, true);
+  const { error } = await admin.from('sesiones').update({ cancelada: true, cancelada_motivo: null }).eq('id', ses);
+  assert.equal(error, null, error?.message);
+
+  assert.equal((await cancelar(tkRec, ses)).status, 409);
+  assert.equal(await estadoDe(reserva), 'CONFIRMADA');
+  assert.equal(await saldoDe(bono), 3);
+
+  await admin.rpc('liberar_checkout_lock', { p_clave: clave });
+  assert.equal((await cancelar(tkRec, ses)).status, 200);
+  assert.equal(await saldoDe(bono), 4);
+});
+
 test('la instructora, sin sesión, otra sede, una clase empezada o sin clase indicada: no se cancela nada', async () => {
   const futura = await montarSesion(A.studioId, 10);
   const socia = await crearSocia(admin, A.studioId);

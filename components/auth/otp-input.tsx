@@ -19,6 +19,8 @@ export interface OtpInputProps {
   apariencia?: 'panel' | 'app';
   /** `data-testid` de la PRIMERA casilla, la que recibe el autocompletado y el pegado. */
   testIdPrimera?: string;
+  /** Nombre del grupo para lectores de pantalla, si hay más de un código en la pantalla. */
+  etiqueta?: string;
 }
 
 const TONOS = {
@@ -41,7 +43,7 @@ const TONOS = {
 // `onChange` del input ya recibe el valor completo del navegador (móvil con
 // autocompletado de SMS/one-time-code puede rellenar el campo entero de una
 // vez sin pasar por eventos de tecla individuales).
-export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, apariencia = 'panel', testIdPrimera }: OtpInputProps) {
+export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, apariencia = 'panel', testIdPrimera, etiqueta }: OtpInputProps) {
   const uid = useId();
   const t = TONOS[apariencia];
   const enApp = apariencia === 'app';
@@ -105,7 +107,7 @@ export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, aparien
       // En la app, las seis ocupan el ancho del formulario (44×54 en un móvil
       // de 390, como la maqueta) y nunca lo desbordan en uno de 320.
       style={enApp ? { display: 'flex', justifyContent: 'space-between', gap: 8 } : undefined}
-      role="group" aria-label="Código de verificación de 6 dígitos"
+      role="group" aria-label={etiqueta ?? 'Código de verificación de 6 dígitos'}
     >
       {Array.from({ length: LONGITUD_OTP }, (_, i) => (
         <input
