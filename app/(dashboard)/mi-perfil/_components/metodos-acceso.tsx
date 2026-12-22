@@ -46,10 +46,11 @@ export function MetodosAcceso({ onDosPasos, onCambio }: { onDosPasos: (activa: b
         <Fila icono={<Mail size={16} />} titulo="Email de acceso" detalle={user?.email}>
           <button type="button" className={pildora} onClick={() => setDialogo('email')}>Cambiar email<ChevronRight size={14} aria-hidden /></button>
         </Fila>
+        {/* El botón sale siempre: sin identidad de email no se puede saber si hay contraseña
+            (una cuenta de Google puede haberse creado una después). */}
         <Fila icono={<Lock size={16} />} titulo="Contraseña"
-          detalle={tieneEmail ? undefined : 'Para crear una: cierra sesión y usa «He olvidado mi contraseña».'}
-          insignia={tieneEmail ? null : <Insignia>Sin configurar</Insignia>}>
-          {tieneEmail && <button type="button" className={pildora} onClick={() => { setAviso(null); setDialogo('password'); }}>Cambiar contraseña<ChevronRight size={14} aria-hidden /></button>}
+          detalle={tieneEmail ? undefined : '¿No tienes o no la recuerdas? Cierra sesión y usa «He olvidado mi contraseña».'}>
+          <button type="button" className={pildora} onClick={() => { setAviso(null); setDialogo('password'); }}>Cambiar contraseña<ChevronRight size={14} aria-hidden /></button>
         </Fila>
         <div id="google">
           <Fila icono={<GoogleIcon size={15} />} titulo="Google"
