@@ -24,7 +24,7 @@ export function MiNivel({ studioId, nombre, fotoUrl }: { studioId: string; nombr
           titulo={TITULOS.find((c) => c.id === d.titulo)?.valor}
         />
         <p className="t-meta" style={{ margin: 0, textAlign: 'center' }}>{d.visible ? 'Así te ven en tus estudios.' : 'Ahora solo lo ves tú.'}</p>
-        <Link href={href('/perfil/identidad')} transitionTypes={TRANSICION_ADELANTE} className="btn btn--secondary btn--full">Editar perfil</Link>
+        <Link href={href('/perfil/identidad')} transitionTypes={TRANSICION_ADELANTE} className="btn btn--secondary btn--full">Mis marcos</Link>
       </div>
       {d.premio && (
         <div className="card" data-testid="siguiente-premio" style={{ padding: 16 }}>

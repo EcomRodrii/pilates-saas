@@ -633,6 +633,17 @@ test('pausa: cobrar una renovación de una cuota PAUSADA extiende el periodo y l
   assert.deepEqual(filtrosEstado, ['PAUSADA'], 'la escritura va condicionada al estado leído');
 });
 
+test('pausa: cobrar un BONO en pausa suma las sesiones y el resultado lo da por PAUSADO, no ACTIVO', async () => {
+  const { admin } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: 2, fecha_fin: null, estado: 'PAUSADA' },
+    plan: BONO, rpcSaldo: 12,
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.aplicada, true, 'lo cobrado se entrega');
+  assert.equal(r.despues?.sesionesRestantes, 12);
+  assert.equal(r.despues?.estado, 'PAUSADA');
+});
+
 test('pausa: si la pausa se activa entre la lectura y la escritura, no se deshace', async () => {
   const { admin, updates, filtrosEstado } = fakeAdmin({
     sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'ACTIVA' },

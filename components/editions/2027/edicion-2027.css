@@ -21,8 +21,7 @@
   font-size: clamp(4.4rem, 17.6vw, 20rem); line-height: 0.84; letter-spacing: -0.01em; white-space: nowrap;
 }
 .fe27-portada-titulo span:last-child { align-self: flex-end; }
-.fe27-portada-sello.fe27-pegatina { position: absolute; top: clamp(28px, 5vw, 72px); right: var(--fe-margen); width: clamp(92px, 22vw, 240px); background: none; color: #fff; box-shadow: none; }
-.fe27-portada-sello .fe27-pegatina-centro { inset: 29%; border-radius: 50%; background: var(--fe-degradado); padding: 15%; }
+.fe27-portada-sello.fe27-pegatina { position: absolute; top: clamp(28px, 5vw, 72px); right: var(--fe-margen); width: clamp(92px, 16vw, 240px); background: none; color: #fff; box-shadow: none; }
 .fe27-portada-marca {
   display: flex; flex-direction: column; gap: 4px; padding: clamp(24px, 3vw, 44px) var(--fe-margen) clamp(28px, 3vw, 48px); max-width: 1800px; margin: 0 auto;
   font-size: clamp(1.15rem, 1.7vw, 1.6rem); line-height: 1.3;
@@ -36,7 +35,7 @@
 .fe27-portada-movil .fe-iphone { --w: clamp(200px, 21vw, 320px); box-shadow: 0 60px 90px -30px rgba(0, 0, 0, 0.75); }
 @media (max-width: 700px) {
   .fe27-portada-titulo { font-size: 17.8vw; }
-  .fe27-portada-sello.fe27-pegatina { width: 21vw; top: 22px; right: 14px; }
+  .fe27-portada-sello.fe27-pegatina { width: 19vw; top: 14px; right: 14px; }
   .fe27-portada-movil { right: 7vw; bottom: -90px; }
   .fe27-portada-movil .fe-iphone { --w: 48vw; }
 }
@@ -45,8 +44,8 @@
 .fe27-pegatina { position: relative; aspect-ratio: 1; border-radius: 50%; }
 .fe27-pegatina-giro { position: absolute; inset: 0; width: 100%; height: 100%; animation: fe27-girar 22s linear infinite; }
 .fe27-pegatina-giro text { font: 800 15px var(--fe-sans); font-stretch: 100%; letter-spacing: 0.06em; fill: currentColor; }
-.fe27-pegatina-centro { position: absolute; display: grid; place-items: center; }
-.fe27-pegatina-centro svg { width: 100%; height: auto; }
+.fe27-pegatina-centro { position: absolute; inset: 22%; display: grid; place-items: center; }
+.fe27-pegatina-centro img { width: 100%; height: auto; }
 @keyframes fe27-girar { to { transform: rotate(360deg); } }
 
 /* ── Presentación ───────────────────────────────────────────────────────── */
@@ -103,7 +102,6 @@
 }
 /* El sello en la barra de capítulos */
 .fe27-barra-sello.fe27-pegatina { width: 56px; color: #fff; }
-.fe27-barra-sello .fe27-pegatina-centro { inset: 29%; border-radius: 50%; background: var(--fe-degradado); padding: 15%; }
 
 /* «Y además»: el carrusel de tarjetas */
 .fe27-mas { margin-top: clamp(72px, 9vw, 130px); }
