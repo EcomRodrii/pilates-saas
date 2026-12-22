@@ -2,7 +2,7 @@
 
 Solo inventario de lo que **ya existe** (rutas verificadas en `lib/seo/paginas.ts`) y plan de medición para el trabajo posterior. No contiene volúmenes, posiciones ni cifras de Search Console: esos datos salen de un export nuevo (ver «Medición»). No propone URLs nuevas por variante.
 
-Criterio de Google (guía de Search para IA, 10-dic-2026, leída por el fundador): las funciones de IA usan el índice y las señales SEO habituales; `llms.txt` no influye. Lo que cuenta es contenido original, útil y exacto, rastreo e indexación correctos, HTML legible, rendimiento y duplicados controlados.
+Criterio de Google, según la guía de Search para funciones de IA del 10-dic-2026 que el fundador ha leído íntegra (no comprobada desde este repositorio): las funciones de IA usan el índice y las señales SEO habituales; `llms.txt` no influye. Lo que cuenta es contenido original, útil y exacto, rastreo e indexación correctos, HTML legible, rendimiento y duplicados controlados.
 
 ## Matriz
 

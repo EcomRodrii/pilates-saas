@@ -56,7 +56,7 @@ function existeRutaPublica(ruta: string): boolean {
 // una página especializada, no la definición de toda la empresa. Todas las descripciones GENERALES dicen lo mismo, y las páginas
 // ESPECIALIZADAS (que captan «Pilates reformer», «yoga»…) no se tocan: sus títulos y descripciones están fijados aquí.
 const leer = (ruta: string) => readFileSync(ruta, 'utf8');
-const DISCIPLINAS = [/Reformer/, /Mat o suelo/, /yoga/, /barre/];
+const DISCIPLINAS = [/Reformer/, /Mat o suelo/, /yoga/, /barre/, /wellness/];
 
 test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, yoga y barre, sin prometer módulos por disciplina', () => {
   const generales: Record<string, string> = {
@@ -64,6 +64,7 @@ test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, y
     'llms.txt (cita)': LLMS.split('\n').find((l) => l.startsWith('> '))!,
     'schema SoftwareApplication': leer('lib/seo/software-application.ts').match(/description:\s*'([^']+)'/)![1],
     'schema Organization': leer('components/OrganizationStructuredData.tsx').match(/description: '(Software de gestión[^']+)'/)![1],
+    'schema Organization (desambiguación)': leer('components/OrganizationStructuredData.tsx').match(/disambiguatingDescription: '([^']+)'/)![1],
     'descripción de /sobre-tentare': paginaDe('/sobre-tentare')!.descripcion,
     'texto visible de /sobre-tentare': leer('app/sobre-tentare/page.tsx').match(/st-entrada">\s*([^<]+)</)![1],
     'descripción de /soluciones': paginaDe('/soluciones')!.descripcion,
@@ -74,6 +75,8 @@ test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, y
     for (const d of DISCIPLINAS) assert.match(texto, d, `${donde} debe nombrar ${d}`);
     assert.ok(!/(módulo|módulos) (específico|propio)s? (de|para) /i.test(texto), `${donde} no promete módulos por disciplina`);
   }
+  // Las imágenes sociales de esas páginas dejaron de decir solo «Pilates y yoga».
+  for (const og of ['app/sobre-tentare/opengraph-image.tsx', 'app/soluciones/opengraph-image.tsx']) assert.match(leer(og), /barre/, `${og} nombra barre`);
   // La definición completa (resumen, llms.txt, schemas y /sobre-tentare) es literalmente la misma frase.
   const ENTIDAD = 'estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España';
   for (const donde of ['resumen «¿Qué es Tentare?»', 'llms.txt (cita)', 'schema SoftwareApplication', 'schema Organization', 'texto visible de /sobre-tentare']) {

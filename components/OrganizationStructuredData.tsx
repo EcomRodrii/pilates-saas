@@ -51,7 +51,7 @@ export function OrganizationStructuredData() {
     // «tentare» es también una palabra italiana (infinitivo de «intentar»): sin esto un buscador o un modelo puede no saber si hablamos de
     // la palabra o de la empresa. `alternateName` recoge cómo se nos nombra en la práctica (el dominio); no se inventan marcas.
     alternateName: ['tentare.app'],
-    disambiguatingDescription: 'Tentare (tentare.app) es una plataforma de software para estudios boutique de Pilates, yoga, barre y wellness; no tiene relación con la palabra italiana «tentare».',
+    disambiguatingDescription: 'Tentare (tentare.app) es una plataforma de software para estudios boutique de Pilates (Reformer, Mat o suelo), yoga, barre y wellness; no tiene relación con la palabra italiana «tentare».',
     areaServed: { '@type': 'Country', name: 'España' },
     knowsAbout: ['Software de gestión para estudios de Pilates', 'Software de gestión para estudios de yoga', 'Software de gestión para estudios de barre', 'Reservas y bonos de clases', 'Cobros recurrentes para estudios'],
     email: LEGAL.email,
