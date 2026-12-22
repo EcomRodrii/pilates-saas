@@ -203,6 +203,8 @@ test('eliminar a quien se le quitó el acceso: si falla a mitad no cambia nada, 
   await admin.from('instructores').update({ activo: false }).eq('id', p.instructorId);
   const eliminar = () => admin.rpc('anonimizar_instructor', { p_studio_id: a.studioId, p_instructor_id: p.instructorId, p_ejecutada_por: a.authUserId });
   const bloqueada = await ficha(p.instructorId);
+  assert.equal(bloqueada.cuenta_bloqueada, p.authUserId);
+  assert.equal(bloqueada.auth_user_id, null);
 
   // Un fallo en el último paso, solo para este estudio.
   const sql = sqlLocal();
