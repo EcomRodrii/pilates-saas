@@ -116,6 +116,7 @@ export function ModalCuenta({ onClose }: { onClose: () => void }) {
                     inputMode="numeric" autoComplete="one-time-code" aria-label="Código del correo" className={campoCls} style={campoStyle}
                     value={codigoPassword} onChange={e => setCodigoPassword(e.target.value)}
                   />
+                  <span className="block mt-1 text-[11.5px]" style={{ color: NW_MUTED_2 }}>Caduca en unos minutos. Para recibir otro, déjalo vacío y vuelve a pulsar.</span>
                 </div>
               )}
             </div>

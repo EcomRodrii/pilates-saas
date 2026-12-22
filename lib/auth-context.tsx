@@ -430,9 +430,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null, pendiente };
   }
 
-  // Reautenticación defensiva antes de tocar la contraseña: el proyecto tiene
-  // `secure_password_change` desactivado (no lo exige Supabase), así que la
-  // propia app comprueba la contraseña actual antes de aceptar la nueva.
+  // La contraseña actual la comprueba la app: el proyecto no la exige al cambiarla
+  // («require current password» desactivado). Sí tiene «secure password change», que
+  // con sesiones de más de 24 h pide además un código del correo (abajo).
   //
   // ⚠️ Esa comprobación es un `signInWithPassword`, o sea una llamada de auth
   // más — y el captcha se exige a nivel de PROYECTO, no por pantalla. Sin
@@ -474,7 +474,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // actual la sustituye. Se pide el código al correo y el diálogo lo recoge.
     if (error.code === 'reauthentication_needed') {
       const { error: envio } = await supabase.auth.reauthenticate();
-      return envio ? { error: mensajeDeError(envio) } : { error: null, pideCodigo: true };
+      // Con menos de un minuto entre envíos se niega a mandar otro: el anterior sigue valiendo.
+      return envio && !/only request this after/i.test(envio.message) ? { error: mensajeDeError(envio) } : { error: null, pideCodigo: true };
     }
     if (error.code === 'reauthentication_not_valid') return { error: 'El código no es correcto o ha caducado.' };
     return { error: mensajeDeError(error) };
