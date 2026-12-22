@@ -39,7 +39,8 @@
 -- servidor avise a la alumna, avise al estudio de lo que necesita revisión humana y deje constancia de quién lo hizo.
 --
 -- Concurrencia: toma las reservas `for update` por id (el mismo orden que `cancelar_reservas_de_sesion`), después el recibo y
--- por último la penalización (el orden de los webhooks y del cobro: recibo antes que penalización). Un check-in o un «No vino» que
+-- por último la penalización (el orden de los webhooks y del cobro: recibo antes que penalización; en una penalización
+-- PENDIENTE_APROBACION el disparador bloquea la penalización antes que el recibo, sin que se haya visto un orden inverso). Un check-in o un «No vino» que
 -- llegue durante la corrección es un UPDATE con compare-and-set sobre el estado: espera el candado de la reserva y, al
 -- reevaluar, ya no la encuentra. Un cobro automático en carrera tampoco cuela: su reserva exige el recibo PENDIENTE con
 -- `proximo_reintento` y ese UPDATE espera al candado del recibo; al soltarlo ya está ANULADO o desarmado.
@@ -317,6 +318,8 @@ $function$;
 
 revoke all on function public.recibos_sin_reintentos_no_rearma() from public, anon, authenticated;
 
+-- Si hay una transacción larga sobre `recibos`, mejor fallar y reintentar que dejar encoladas las escrituras de cobros.
+set lock_timeout = '5s';
 drop trigger if exists trg_recibos_sin_reintentos_no_rearma on public.recibos;
 create trigger trg_recibos_sin_reintentos_no_rearma
   before update of proximo_reintento, tras_cancelar_cuota on public.recibos
