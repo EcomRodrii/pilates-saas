@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   billingEnforced,
   evaluarSuspension,
   evaluarSuscripcion,
+  evaluarCobroAClienta,
   evaluarFeature,
 } from './billing-rules.ts';
 
@@ -125,4 +127,56 @@ test('enforcement ON: active/past_due siguen pasando igual que antes', async () 
       assert.equal(await evaluarSuscripcion(admin, 'studio-x'), null, status);
     }
   });
+});
+
+// ─── Quién paga: la clienta o el equipo ──────────────────────────────────────
+
+test('plan gratis cerrado: la clienta puede pagar, el equipo no puede cobrar', async () => {
+  await conEnv('true', async () => {
+    const admin = fakeAdminConStudio({ plan: 'BASE', subscription_status: 'gratis_cerrado', trial_ends_at: null, subscription_id: null });
+    assert.equal(await evaluarCobroAClienta(admin, 'studio-x'), null);
+    assert.equal((await evaluarSuscripcion(admin, 'studio-x'))?.code, 'SUSCRIPCION_INACTIVA');
+  });
+});
+
+test('la excepción es solo esa: los demás estudios sin plan siguen sin cobrar a la clienta', async () => {
+  await conEnv('true', async () => {
+    for (const status of ['canceled', 'unpaid', 'incomplete', 'incomplete_expired', 'trial_expirado', null]) {
+      const admin = fakeAdminConStudio({ plan: 'BASE', subscription_status: status, trial_ends_at: null, subscription_id: null });
+      assert.equal((await evaluarCobroAClienta(admin, 'studio-x'))?.code, 'SUSCRIPCION_INACTIVA', String(status));
+    }
+    for (const status of ['active', 'past_due', 'gratis']) {
+      const admin = fakeAdminConStudio({ plan: 'BASE', subscription_status: status, trial_ends_at: null, subscription_id: null });
+      assert.equal(await evaluarCobroAClienta(admin, 'studio-x'), null, status);
+    }
+  });
+});
+
+test('la suspensión manda también en el plan gratis cerrado', async () => {
+  for (const env of ['true', 'false']) {
+    await conEnv(env, async () => {
+      const admin = fakeAdminConStudio({ plan: 'BASE', subscription_status: 'gratis_cerrado', suspendido_en: '2026-12-01T00:00:00Z', suspendido_motivo: 'x' });
+      assert.equal((await evaluarCobroAClienta(admin, 'studio-x'))?.code, 'ESTUDIO_SUSPENDIDO');
+    });
+  }
+});
+
+test('cada ruta de cobro usa la guarda de quien paga', () => {
+  const leer = (r: string) => readFileSync(new URL(`../../app/api/${r}/route.ts`, import.meta.url), 'utf8');
+  for (const r of ['stripe/checkout', 'public/checkout-embebido', 'public/opciones-clase', 'public/regalo/comprar']) {
+    assert.match(leer(r), /await bloqueoCobroAClienta\(|\n\s+bloqueoCobroAClienta\(/, r);
+    assert.doesNotMatch(leer(r), /bloqueoPorSuscripcion/, r);
+  }
+  for (const r of ['pos/venta', 'pos/venta/presupuesto', 'terminal/cobrar', 'stripe/pos-bizum', 'stripe/charge-off-session', 'cobros/cobrar-online',
+    'reembolsos', 'payments/refunds', 'devoluciones/revertir', 'penalizaciones/aprobar', 'regalo']) {
+    assert.match(leer(r), /await bloqueoPorSuscripcion\(/, r);
+    assert.doesNotMatch(leer(r), /bloqueoCobroAClienta/, r);
+  }
+});
+
+test('cada guarda HTTP llama a su regla (cambiarlas entre sí pasaría en silencio)', () => {
+  const guard = readFileSync(new URL('./billing-guard.ts', import.meta.url), 'utf8');
+  const cuerpo = (f: string) => guard.split(`export async function ${f}(`)[1]?.split('\n}\n')[0] ?? '';
+  assert.match(cuerpo('bloqueoCobroAClienta'), /evaluarCobroAClienta\(getSupabaseAdmin\(\), studioId\)/);
+  assert.match(cuerpo('bloqueoPorSuscripcion'), /evaluarSuscripcion\(getSupabaseAdmin\(\), studioId\)/);
 });
