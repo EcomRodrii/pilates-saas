@@ -7,7 +7,8 @@ import { motivoNoCerrar, type ActividadCuenta, type SesionAbierta } from '@/lib/
 
 // Mi perfil: las sesiones abiertas y la actividad de seguridad de LA PROPIA cuenta.
 //   GET            ambas listas. `null` en una = todavía no se puede leer (no es «vacía»).
-//   DELETE ?id=    cierra una sesión que no sea la de quien pregunta.
+//   DELETE ?id=    cierra una sesión que no sea la de quien pregunta, y sus avisos.
+//   DELETE ?avisos=otros  tras cerrar las demás: quita los avisos de esos dispositivos.
 // La cuenta sale siempre del token, nunca de la petición. Quien tiene la verificación
 // en dos pasos necesita haberla pasado (igual que en el resto del panel).
 export const dynamic = 'force-dynamic';
@@ -53,7 +54,20 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const c = await cuenta(req);
   if (!c) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  const id = new URL(req.url).searchParams.get('id');
+  const parametros = new URL(req.url).searchParams;
+  if (parametros.get('avisos') === 'otros') {
+    if (!c.sesionId) return NextResponse.json({ error: 'No se reconoce tu sesión.' }, { status: 400 });
+    // El navegador dice cuál es su propio dispositivo para no quitárselo (las filas
+    // anteriores a `sesion_id` no lo saben). Solo se borran filas de SU cuenta.
+    const cuerpo = (await req.json().catch(() => null)) as { conservar?: unknown } | null;
+    let borrado = c.admin.from('push_subscription').delete().eq('user_id', c.userId)
+      .or(`sesion_id.is.null,sesion_id.neq.${c.sesionId}`);
+    if (typeof cuerpo?.conservar === 'string') borrado = borrado.neq('endpoint', cuerpo.conservar);
+    const { error } = await borrado;
+    if (error) return errorInterno('auth/cuenta-seguridad:DELETE avisos', error, 'No se han podido quitar los avisos.');
+    return NextResponse.json({ ok: true }, { headers: SIN_CACHE });
+  }
+  const id = parametros.get('id');
   const motivo = motivoNoCerrar(id, c.sesionId);
   if (motivo) return NextResponse.json({ error: motivo }, { status: 400 });
   const { error } = await c.admin.rpc('cerrar_sesion_de_cuenta', { p_usuario: c.userId, p_sesion: id });

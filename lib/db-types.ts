@@ -2045,6 +2045,8 @@ export interface RowPushSubscription {
   failure_count: number;
   created_at: string;
   last_used_at: string | null;
+  // migr 20261222170000.
+  sesion_id: string | null;
 }
 
 export interface RowNotificationTemplate {
@@ -8454,6 +8456,7 @@ export type PushSubscriptionInsert = {
   failure_count?: number | null;
   created_at?: string | null;
   last_used_at?: string | null | null;
+  sesion_id?: string | null | null;
 }
 
 export type PushSubscriptionUpdate = {
@@ -8467,6 +8470,7 @@ export type PushSubscriptionUpdate = {
   failure_count?: number | null;
   created_at?: string | null;
   last_used_at?: string | null | null;
+  sesion_id?: string | null | null;
 }
 
 export type NotificationTemplateInsert = {

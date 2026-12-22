@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DispositivosConfianza } from '@/components/auth/dispositivos-confianza';
 import type { SesionAbierta } from '@/lib/auth/cuenta-seguridad-reglas';
 import { Bloque, Fila, Insignia, Mensaje, fechaHora, pildora } from './piezas';
+import { cortarAvisosDeOtros } from './cortar-avisos';
 
 export function Dispositivos({ sesiones, dosPasos, onCambio }: {
   /** `undefined` = leyendo; `null` = no se puede leer la lista. */
@@ -22,8 +23,10 @@ export function Dispositivos({ sesiones, dosPasos, onCambio }: {
   async function cerrar(que: SesionAbierta | 'otras') {
     setCerrando(true); setMsg(null);
     let ok = false;
+    let avisos = true;
     if (que === 'otras') {
       ok = !(await supabase.auth.signOut({ scope: 'others' })).error;
+      if (ok) avisos = await cortarAvisosDeOtros();
     } else {
       const { data: { session } } = await supabase.auth.getSession();
       const res = session ? await fetch(`/api/auth/cuenta-seguridad?id=${encodeURIComponent(que.id)}`, {
@@ -32,7 +35,9 @@ export function Dispositivos({ sesiones, dosPasos, onCambio }: {
       ok = !!res?.ok;
     }
     setCerrando(false);
-    setMsg(ok
+    setMsg(ok && !avisos
+      ? { texto: 'Sesiones cerradas, pero no hemos podido quitar sus avisos: pueden seguir recibiéndolos.', error: true }
+      : ok
       ? { texto: 'Sesión cerrada. Si ese dispositivo la tiene abierta ahora, dejará de funcionar como mucho en una hora.', error: false }
       : { texto: 'No se ha podido cerrar. Vuelve a intentarlo.', error: true });
     if (ok) onCambio();
@@ -75,8 +80,8 @@ export function Dispositivos({ sesiones, dosPasos, onCambio }: {
         onOpenChange={v => { if (!v) setACerrar(null); }}
         titulo={aCerrar === 'otras' ? '¿Cerrar las demás sesiones?' : '¿Cerrar esta sesión?'}
         descripcion={aCerrar === 'otras'
-          ? `Se cierra en todos los dispositivos menos en este, también en la app del estudio. Esos dispositivos pueden seguir recibiendo avisos del estudio.${dosPasos ? ' Los dispositivos de confianza lo siguen siendo: quítalos más abajo si alguno no es tuyo.' : ''}`
-          : `Ese dispositivo tendrá que volver a entrar. Puede seguir recibiendo avisos del estudio.${dosPasos ? ' Si además es de confianza, quítalo más abajo para que vuelva a pedirle el código.' : ''}`}
+          ? `Se cierra en todos los dispositivos menos en este, también en la app del estudio. También dejan de recibir avisos.${dosPasos ? ' Los dispositivos de confianza lo siguen siendo: quítalos más abajo si alguno no es tuyo.' : ''}`
+          : `Ese dispositivo tendrá que volver a entrar. También deja de recibir avisos; si hace tiempo que no abre la app, puede que aún le lleguen.${dosPasos ? ' Si además es de confianza, quítalo más abajo para que vuelva a pedirle el código.' : ''}`}
         textoConfirmar="Cerrar sesión"
         destructivo
         onConfirm={() => { if (aCerrar) void cerrar(aCerrar); }}

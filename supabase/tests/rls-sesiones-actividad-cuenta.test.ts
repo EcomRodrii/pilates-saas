@@ -85,3 +85,28 @@ test('cerrar otra sesión deja viva la que pregunta, y cada cuenta solo lista la
     await limpiarFixtures(admin, [a, b]);
   }
 });
+
+test('cerrar una sesión quita sus avisos y deja los demás', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  try {
+    const { data } = await admin.rpc('sesiones_de_cuenta', { p_usuario: studio.authUserId });
+    const sesion = (data as { id: string }[])[0].id;
+    const fila = (nombre: string, sesionId: string | null) => ({
+      id: `push-${randomUUID()}`, studio_id: studio.studioId, user_id: studio.authUserId,
+      endpoint: `https://push.ficticio.invalid/${nombre}-${randomUUID()}`, p256dh: 'x', auth: 'x', sesion_id: sesionId,
+    });
+    const alta = await admin.from('push_subscription').insert([fila('cerrada', sesion), fila('otra', randomUUID()), fila('antigua', null)]);
+    assert.ok(!alta.error, alta.error?.message);
+    await admin.rpc('cerrar_sesion_de_cuenta', { p_usuario: studio.authUserId, p_sesion: sesion });
+    const quedan = await admin.from('push_subscription').select('sesion_id').eq('user_id', studio.authUserId);
+    assert.equal(quedan.data?.length, 2);
+    assert.equal(quedan.data?.some(f => f.sesion_id === sesion), false);
+  } finally {
+    await limpiarFixtures(admin, [studio]);
+  }
+});
+
+test('la purga de la actividad queda programada', async () => {
+  const [tarea] = await sql`select command from cron.job where jobname = 'actividad-cuenta-purgar'`;
+  assert.match(String(tarea?.command), /12 months/);
+});

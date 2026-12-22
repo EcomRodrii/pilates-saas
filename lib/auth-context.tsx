@@ -1,6 +1,5 @@
 'use client';
 
-import { createClient } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { fijarUsuario, capturarMensaje } from '@/lib/sentry-cliente';
@@ -9,6 +8,7 @@ import { supabase } from './db/supabase';
 import { isAuthRetryableFetchError } from '@supabase/auth-js';
 import { useReintentarSinConexion } from './auth/usar-reintento-sin-conexion';
 import { captchaGastado } from './auth/captcha-usado.ts';
+import { cambiarContrasena } from './auth/cambiar-contrasena.ts';
 import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { setCurrentStudioId, setJwtCaducadoListener } from './supabase-data';
@@ -430,55 +430,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null, pendiente };
   }
 
-  // La contraseña actual la comprueba la app: el proyecto no la exige al cambiarla
-  // («require current password» desactivado). Sí tiene «secure password change», que
-  // con sesiones de más de 24 h pide además un código del correo (abajo).
+  // La comprobación de la actual y el código de reautenticación viven en
+  // lib/auth/cambiar-contrasena.ts, que también usa la app de la alumna.
   //
-  // ⚠️ Esa comprobación es un `signInWithPassword`, o sea una llamada de auth
-  // más — y el captcha se exige a nivel de PROYECTO, no por pantalla. Sin
-  // `captchaToken` gotrue la rechaza SIEMPRE con `captcha_failed`, así que en
-  // cuanto se activó Turnstile cambiar la contraseña dejó de ser posible para
-  // todo el mundo. Es exactamente el aviso que ya estaba escrito en
-  // `components/auth/turnstile-widget.tsx`: cubrir solo una parte de las
-  // pantallas de auth no es una opción con este modelo de captcha.
+  // ⚠️ El captcha se exige a nivel de PROYECTO: sin `captchaToken` la comprobación
+  // falla con `captcha_failed`.
   async function updatePassword(actual: string, nueva: string, captchaToken?: string, codigo?: string) {
     const email = session?.user?.email;
     if (!email) return { error: 'No hay sesión activa.' };
-    // Con un cliente aparte y sin guardar nada: entrar con el de la pantalla cambiaba
-    // su sesión por una nueva sin el segundo paso, y Supabase rechazaba entonces el
-    // cambio a quien tiene la verificación en dos pasos.
-    const aparte = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'sb-comprobar-contrasena' },
-    });
-    const { error: reauthError } = await aparte.auth.signInWithPassword({
-      email, password: actual,
-      ...(captchaToken ? { options: { captchaToken } } : {}),
-    });
-    // La sesión de la comprobación se cierra en el acto.
-    if (!reauthError) await aparte.auth.signOut({ scope: 'local' }).catch(() => {});
-    if (captchaToken) captchaGastado();
-    // Antes CUALQUIER fallo aquí se contaba como "la contraseña actual no es
-    // correcta". Con el captcha rechazando la llamada, eso convertía un fallo
-    // de configuración en una acusación falsa: escribías tu contraseña buena y
-    // la aplicación te decía que estaba mal, una y otra vez.
-    if (reauthError) {
-      const m = reauthError.message.toLowerCase();
-      if (m.includes('invalid login credentials')) {
-        return { error: 'La contraseña actual no es correcta.' };
-      }
-      return { error: mensajeDeError(reauthError) };
+    const r = await cambiarContrasena({ cliente: supabase, email, actual, nueva, captchaToken, codigo });
+    if (r.fase === 'hecho') return { error: null };
+    if (r.fase === 'codigo') return { error: null, pideCodigo: true };
+    // Solo es «la actual no vale» si eso es lo que dice: con el captcha rechazando la
+    // llamada, contarlo así acusaba en falso a quien la había escrito bien.
+    if (r.fase === 'comprobacion' && r.error.message.toLowerCase().includes('invalid login credentials')) {
+      return { error: 'La contraseña actual no es correcta.' };
     }
-    const { error } = await supabase.auth.updateUser({ password: nueva, ...(codigo ? { nonce: codigo } : {}) });
-    if (!error) return { error: null };
-    // El proyecto exige reautenticación si la sesión tiene más de 24 horas: ni la contraseña
-    // actual la sustituye. Se pide el código al correo y el diálogo lo recoge.
-    if (error.code === 'reauthentication_needed') {
-      const { error: envio } = await supabase.auth.reauthenticate();
-      // Con menos de un minuto entre envíos se niega a mandar otro: el anterior sigue valiendo.
-      return envio && !/only request this after/i.test(envio.message) ? { error: mensajeDeError(envio) } : { error: null, pideCodigo: true };
-    }
-    if (error.code === 'reauthentication_not_valid') return { error: 'El código no es correcto o ha caducado.' };
-    return { error: mensajeDeError(error) };
+    if (r.error.code === 'reauthentication_not_valid') return { error: 'El código no es correcto o ha caducado.' };
+    return { error: mensajeDeError(r.error) };
   }
 
   // Reenviar el correo de confirmación. El proyecto exige confirmar el email

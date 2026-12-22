@@ -9,7 +9,9 @@
 --   · `actividad_cuenta`: los cambios de acceso (contraseña, email, segundo
 --     paso, Google/Apple). Los apuntan TRIGGERS sobre `auth.*`, no el
 --     navegador: no se pueden inventar ni saltar. Se enseñan 12 meses; las más
---     antiguas se borran cuando la misma cuenta genera otro cambio.
+--     antiguas las borra un cron diario.
+--   · `push_subscription.sesion_id`: qué sesión registró cada dispositivo de avisos,
+--     para que al cerrarla deje de recibirlos.
 --     Los triggers nunca tumban la operación de Supabase Auth: si apuntar
 --     falla, se avisa en el log y el cambio sigue.
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -130,15 +132,30 @@ $$;
 revoke all on function public.sesiones_de_cuenta(uuid) from public, anon, authenticated;
 grant execute on function public.sesiones_de_cuenta(uuid) to service_role;
 
+alter table public.push_subscription add column if not exists sesion_id uuid;
+comment on column public.push_subscription.sesion_id is
+  'La sesión de Auth que registró el dispositivo. NULL en los anteriores, hasta que vuelvan a abrir la app.';
+
 create or replace function public.cerrar_sesion_de_cuenta(p_usuario uuid, p_sesion uuid)
 returns boolean language plpgsql security definer set search_path = public, auth, pg_temp
 as $$
 begin
   delete from auth.sessions s where s.id = p_sesion and s.user_id = p_usuario;
-  return found;
+  if not found then return false; end if;
+  delete from public.push_subscription p where p.user_id = p_usuario and p.sesion_id = p_sesion;
+  return true;
 end;
 $$;
 revoke all on function public.cerrar_sesion_de_cuenta(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.cerrar_sesion_de_cuenta(uuid, uuid) to service_role;
+
+-- Purga diaria: también las cuentas que no vuelven a generar ningún cambio.
+select cron.unschedule('actividad-cuenta-purgar')
+ where exists (select 1 from cron.job where jobname = 'actividad-cuenta-purgar');
+select cron.schedule(
+  'actividad-cuenta-purgar',
+  '41 3 * * *',
+  $$delete from public.actividad_cuenta where creado_en < now() - interval '12 months'$$
+);
 
 reset lock_timeout;
