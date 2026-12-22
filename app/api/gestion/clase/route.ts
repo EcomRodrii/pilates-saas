@@ -5,6 +5,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
 import { clasesParaAviso, enviarAvisoCambioClase } from '@/lib/avisos-clase-servidor';
+import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import { cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
 
 // Tentare Manager (Fase 3a-1): crear una clase puntual y mover su hora o su sala.
@@ -12,7 +13,8 @@ import { cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesCla
 //   POST { accion: 'opciones' }                                              → tipos, salas e instructoras
 //   POST { accion: 'crear', tipoClaseId, salaId, instructorId, fecha, hora } → { sesionId, inicio }
 //   POST { accion: 'mover', sesionId, fecha?, hora?, salaId? }               → { …, porCorreo, enApp, avisoFallido }
-//   POST { accion: 'cancelar', sesionId }                                    → { …, reservasCanceladas, porCorreo, sinCorreo, … }
+//   POST { accion: 'cancelar', sesionId, confirmarCorreccion? }              → { …, reservasCanceladas, porCorreo, sinCorreo, correccion, … }
+//     Con asistencias ya registradas responde 409 `requiereConfirmacion` SIN tocar nada; se repite con `confirmarCorreccion: true`.
 //
 // La sede sale de la sesión, nunca del body. La instructora no entra por aquí (crea la suya por
 // `/api/portal/instructora/clases`). Mover avisa a las apuntadas con el MISMO envío que el panel
@@ -58,11 +60,32 @@ export async function POST(req: NextRequest) {
     if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
 
     if (accion === 'cancelar') {
-      const c = await cancelarClaseGestion({ studioId: sesion.studioId, sesionId });
-      if (!c.ok) return NextResponse.json({ error: c.error, ...(c.claseCancelada ? { claseCancelada: true } : {}) }, { status: c.status });
+      const c = await cancelarClaseGestion({ studioId: sesion.studioId, sesionId, confirmarCorreccion: body.confirmarCorreccion === true });
+      if (!c.ok) {
+        return NextResponse.json({
+          error: c.error,
+          ...(c.claseCancelada ? { claseCancelada: true } : {}),
+          ...(c.requiereConfirmacion ? { requiereConfirmacion: c.requiereConfirmacion } : {}),
+        }, { status: c.status });
+      }
+      // La corrección la escribe el servidor (service-role): el trigger del libro no la ve, así que queda anotada aquí,
+      // una entrada por asistencia corregida, con quién canceló la clase. Fail-open: no deshace una cancelación ya hecha.
+      const admin = getSupabaseAdmin();
+      if (admin && c.correccion.filas.length > 0) {
+        await Promise.all(c.correccion.filas.map(f => registrarAuditoriaServidor(admin, {
+          sesion, tabla: 'reservas', filaId: f.reservaId, operacion: 'UPDATE', socioId: f.socioId,
+          antes: { estado: f.estadoPrevio }, despues: { estado: 'CANCELADA' },
+          // El desenlace de la penalización queda en el libro: `COBRADA_REVISAR` / `EN_CURSO_REVISAR` es dinero que una persona decide.
+          contexto: { accion: 'ASISTENCIA_CORREGIDA_POR_CANCELACION', sesion_id: c.sesionId, ...(f.penalizacion ? { penalizacion: f.penalizacion } : {}) },
+        })));
+      }
+      // Lo que queda por revisar a mano (un cobro en marcha o ya cobrado) lleva dinero: solo se detalla a quien ve el dinero.
+      const { penalizacionesAnuladas, penalizacionesEnCurso, penalizacionesCobradas } = c.correccion;
       return NextResponse.json({
         ok: true, sesionId: c.sesionId, reservasCanceladas: c.reservasCanceladas, porCorreo: c.porCorreo,
         sinCorreo: c.sinCorreo, correoFallido: c.correoFallido, bonosSinDevolver: c.bonosSinDevolver, rezagadas: c.rezagadas,
+        asistenciasCorregidas: c.correccion.asistencias, noVinoCorregidas: c.correccion.noVino,
+        penalizacionesAnuladas, penalizacionesARevisar: penalizacionesEnCurso + penalizacionesCobradas,
       });
     }
 

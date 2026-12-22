@@ -188,8 +188,10 @@ test('⚠️ cancelarReservasDeSesion: una sola transacción, y la heurística s
   const f = cuerpoDe(ADMIN, 'cancelarReservasDeSesion');
   assert.match(f, /llamarCancelarReservasDeSesion\(admin/);
   assert.match(f, /if \(!llamada\.ok\) \{[\s\S]*?return \{ ok: false/, 'un fallo de la RPC es un fallo, no «nada que cancelar»');
-  // Solo las que estaban CONFIRMADA consumieron algo y reciben correo.
-  assert.match(f, /r\.estadoPrevio !== 'CONFIRMADA'/);
+  // Solo las que estaban CONFIRMADA (o una asistencia ya registrada, que también consumió) consumieron algo y reciben correo:
+  // la lista de espera y las pendientes de aprobación no.
+  assert.match(f, /!\['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO'\]\.includes\(r\.estadoPrevio\)/);
+  assert.ok(!/LISTA_ESPERA|PENDIENTE_APROBACION/.test(f.slice(f.indexOf('for (const r of filas)'))), 'la espera y las pendientes no consumen ni reciben correo');
   // La heurística, únicamente con el veredicto explícito de la RPC.
   assert.match(f, /if \(r\.bono === 'LEGADO_SIN_RASTRO'\) \{[\s\S]*?devolverBonoServidor\(/);
   assert.equal(f.split('devolverBonoServidor(').length - 1, 1);

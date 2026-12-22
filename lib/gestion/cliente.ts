@@ -305,11 +305,18 @@ export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; 
   escribirClase({ accion: 'mover', ...c });
 
 export type ResultadoCancelar =
-  | { ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number }
-  | { ok: false; error: string; sesionCaducada?: boolean; claseCancelada?: boolean };
+  | {
+    ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number;
+    asistenciasCorregidas: number; noVinoCorregidas: number; penalizacionesAnuladas: number; penalizacionesARevisar: number;
+  }
+  | {
+    ok: false; error: string; sesionCaducada?: boolean; claseCancelada?: boolean;
+    /** La clase tiene asistencias registradas: no se ha tocado nada hasta que se confirme. */
+    requiereConfirmacion?: { asistidas: number; noVino: number };
+  };
 
 /** Cancela UNA clase (solo el equipo). Lo que se enseña después es lo que el servidor contesta, no lo pedido. */
-export async function cancelarClaseGestionCliente(c: { sesionId: string }): Promise<ResultadoCancelar> {
+export async function cancelarClaseGestionCliente(c: { sesionId: string; confirmarCorreccion?: boolean }): Promise<ResultadoCancelar> {
   let res: Response;
   try {
     res = await post('/api/gestion/clase', { accion: 'cancelar', ...c });
@@ -321,12 +328,21 @@ export async function cancelarClaseGestionCliente(c: { sesionId: string }): Prom
   const d = await res.json().catch(() => ({})) as {
     ok?: boolean; sesionId?: string; reservasCanceladas?: number; porCorreo?: number; sinCorreo?: number; correoFallido?: number;
     bonosSinDevolver?: number; claseCancelada?: boolean; error?: unknown;
+    asistenciasCorregidas?: number; noVinoCorregidas?: number; penalizacionesAnuladas?: number; penalizacionesARevisar?: number;
+    requiereConfirmacion?: { asistidas?: number; noVino?: number };
   };
   if (!res.ok || !d.ok) {
-    return { ok: false, error: mensajeSeguro(d.error, 'No se ha cancelado. Vuelve a intentarlo.'), ...(d.claseCancelada ? { claseCancelada: true } : {}) };
+    const rc = d.requiereConfirmacion;
+    return {
+      ok: false, error: mensajeSeguro(d.error, 'No se ha cancelado. Vuelve a intentarlo.'),
+      ...(d.claseCancelada ? { claseCancelada: true } : {}),
+      ...(rc ? { requiereConfirmacion: { asistidas: rc.asistidas ?? 0, noVino: rc.noVino ?? 0 } } : {}),
+    };
   }
   return {
     ok: true, sesionId: d.sesionId ?? '', reservasCanceladas: d.reservasCanceladas ?? 0, porCorreo: d.porCorreo ?? 0,
     sinCorreo: d.sinCorreo ?? 0, correoFallido: d.correoFallido ?? 0, bonosSinDevolver: d.bonosSinDevolver ?? 0,
+    asistenciasCorregidas: d.asistenciasCorregidas ?? 0, noVinoCorregidas: d.noVinoCorregidas ?? 0,
+    penalizacionesAnuladas: d.penalizacionesAnuladas ?? 0, penalizacionesARevisar: d.penalizacionesARevisar ?? 0,
   };
 }

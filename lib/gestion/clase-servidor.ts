@@ -166,13 +166,50 @@ export async function moverClaseGestion(
 
 
 const ESTADOS_ACTIVOS = ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'];
+/** Asistencia ya registrada (check-in anticipado, «Ha venido», «No vino»): en una clase futura que se cancela se CORRIGE. */
+const ESTADOS_ASISTENCIA = ['ASISTIDA', 'NO_ASISTIO'];
+const ESTADOS_A_CANCELAR = [...ESTADOS_ACTIVOS, ...ESTADOS_ASISTENCIA];
+
+export interface CorreccionAsistencias {
+  /** Reservas que estaban ASISTIDA y pasan a canceladas. */
+  asistencias: number;
+  /** Reservas que estaban NO_ASISTIO («No vino») y pasan a canceladas. */
+  noVino: number;
+  /** Penalizaciones de no-show con recibo que se anularon sin cobrar. */
+  penalizacionesAnuladas: number;
+  /** Penalizaciones con un cobro en marcha: una persona decide (no se tocan). */
+  penalizacionesEnCurso: number;
+  /** Penalizaciones ya cobradas: hay que reembolsarlas a mano (no se devuelve dinero solo). */
+  penalizacionesCobradas: number;
+  filas: { reservaId: string; socioId: string | null; estadoPrevio: string; penalizacion: string | null }[];
+}
 
 export type ResultadoCancelarClase =
   | {
     ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number;
     bonosSinDevolver: number; rezagadas: number;
+    /** Asistencias registradas que se corrigieron al cancelar (vacío si no había ninguna). */
+    correccion: CorreccionAsistencias;
   }
-  | { ok: false; status: 404 | 409; error: string; claseCancelada?: boolean };
+  | {
+    ok: false; status: 404 | 409; error: string; claseCancelada?: boolean;
+    /** La clase tiene asistencias registradas: no se ha tocado nada; hace falta confirmar que se corrigen (`confirmarCorreccion`). */
+    requiereConfirmacion?: { asistidas: number; noVino: number };
+  };
+
+const SIN_CORRECCION = (): CorreccionAsistencias => ({
+  asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, filas: [],
+});
+function sumarCorreccion(a: CorreccionAsistencias, b: Partial<CorreccionAsistencias> | undefined): CorreccionAsistencias {
+  if (!b) return a;
+  return {
+    asistencias: a.asistencias + (b.asistencias ?? 0), noVino: a.noVino + (b.noVino ?? 0),
+    penalizacionesAnuladas: a.penalizacionesAnuladas + (b.penalizacionesAnuladas ?? 0),
+    penalizacionesEnCurso: a.penalizacionesEnCurso + (b.penalizacionesEnCurso ?? 0),
+    penalizacionesCobradas: a.penalizacionesCobradas + (b.penalizacionesCobradas ?? 0),
+    filas: [...a.filas, ...(b.filas ?? [])],
+  };
+}
 
 /**
  * Cancela UNA clase que aún no ha empezado: la marca cancelada (sin motivo de sistema = a mano, como en el panel), avisa
@@ -185,7 +222,7 @@ export type ResultadoCancelarClase =
  * hecho. Tras cancelar se hace un último barrido: una reserva que entrara en el último instante se cancela igual y se cuenta.
  */
 export async function cancelarClaseGestion(
-  p: { studioId: string; sesionId: string },
+  p: { studioId: string; sesionId: string; confirmarCorreccion?: boolean },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoCancelarClase> {
   const admin = adminOLanza();
@@ -201,12 +238,31 @@ export async function cancelarClaseGestion(
   if (ses.cancelada) {
     if (ses.cancelada_motivo) return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
     const pend = await admin.from('reservas').select('id', { count: 'exact', head: true })
-      .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).in('estado', ESTADOS_ACTIVOS);
+      .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).in('estado', ESTADOS_A_CANCELAR);
     if (pend.error) throw pend.error;
     if ((pend.count ?? 0) === 0) return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
     reanudar = true;
   }
   if (Date.parse(ses.inicio) <= ahoraMs) return { ok: false, status: 409, error: MENSAJE_CLASE_DADA };
+
+  // Asistencias ya registradas en una clase que aún no ha empezado (check-in anticipado, «Ha venido» o «No vino»): NO se
+  // bloquea la cancelación, se pide confirmar que se CORRIGEN (pasan a canceladas, el bono vuelve según la política del
+  // estudio, la penalización sin cobrar se anula, el historial se conserva). Sin confirmar no se toca nada.
+  if (!p.confirmarCorreccion) {
+    const [asis, falt] = await Promise.all(ESTADOS_ASISTENCIA.map(estado =>
+      admin.from('reservas').select('id', { count: 'exact', head: true })
+        .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).eq('estado', estado)));
+    if (asis.error) throw asis.error;
+    if (falt.error) throw falt.error;
+    const asistidas = asis.count ?? 0;
+    const noVino = falt.count ?? 0;
+    if (asistidas + noVino > 0) {
+      return {
+        ok: false, status: 409, error: 'Esta clase tiene asistencias registradas. Confirma para corregirlas y cancelarla.',
+        requiereConfirmacion: { asistidas, noVino },
+      };
+    }
+  }
 
   // Reclamo atómico: solo una persona cancela. Con 0 filas, otra se adelantó (o la clase empezó entre medias).
   if (!reanudar) {
@@ -224,7 +280,11 @@ export async function cancelarClaseGestion(
   // Desde el reclamo la clase YA está cancelada: cualquier fallo se dice así, nunca como un 500 que invite a repetir a ciegas.
   let res: Awaited<ReturnType<typeof cancelarSesionPorMinimoNoAlcanzado>>;
   try {
-    res = await cancelarSesionPorMinimoNoAlcanzado({ studioId: p.studioId, sesionId: p.sesionId, motivo: 'estudio_cancela' });
+    // Siempre con la corrección puesta: aunque no hubiera asistencias al preguntar, un check-in que se cuele entre el
+    // reclamo y la cancelación se corrige igual (la clase cancelada futura no debe quedar con asistencias dentro).
+    res = await cancelarSesionPorMinimoNoAlcanzado({
+      studioId: p.studioId, sesionId: p.sesionId, motivo: 'estudio_cancela', corregirAsistencias: true,
+    });
   } catch {
     return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas. Vuelve a pulsar cancelar para reanudar.', claseCancelada: true };
   }
@@ -234,8 +294,9 @@ export async function cancelarClaseGestion(
 
   // Último barrido: lo que haya entrado entre la cancelación y ahora (reservar no mira si la clase está cancelada).
   let rezagadas = 0;
+  let correccion = sumarCorreccion(SIN_CORRECCION(), res.correccion);
   const { count, error: eRest } = await admin.from('reservas').select('id', { count: 'exact', head: true })
-    .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).in('estado', ESTADOS_ACTIVOS);
+    .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).in('estado', ESTADOS_A_CANCELAR);
   if (eRest) {
     return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se ha podido comprobar que no queden reservas. Vuelve a pulsar cancelar.', claseCancelada: true };
   }
@@ -244,8 +305,12 @@ export async function cancelarClaseGestion(
   if ((count ?? 0) > 0) {
     const otra = await cancelarReservasDeSesion(admin, {
       studioId: p.studioId, sesionId: p.sesionId, tipoClaseId: ses.tipo_clase_id, motivo: 'estudio_cancela_clase',
+      corregirAsistencias: true,
     });
-    if (otra.ok) { rezagadas = otra.canceladas; rezagadasSinAviso = otra.canceladas; rezagadasFallos = otra.fallos; }
+    if (otra.ok) {
+      rezagadas = otra.canceladas; rezagadasSinAviso = otra.canceladas; rezagadasFallos = otra.fallos;
+      correccion = sumarCorreccion(correccion, otra.correccion);
+    }
     else return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se han podido cancelar todas sus reservas.', claseCancelada: true };
   }
 
@@ -253,6 +318,6 @@ export async function cancelarClaseGestion(
     ok: true, sesionId: p.sesionId,
     reservasCanceladas: (res.canceladas ?? 0) + rezagadas,
     porCorreo: res.correosEnviados ?? 0, sinCorreo: (res.sinCorreo ?? 0) + rezagadasSinAviso, correoFallido: res.correosFallidos ?? 0,
-    bonosSinDevolver: (res.bonosSinDevolver ?? 0) + rezagadasFallos, rezagadas,
+    bonosSinDevolver: (res.bonosSinDevolver ?? 0) + rezagadasFallos, rezagadas, correccion,
   };
 }

@@ -21,7 +21,7 @@ import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
-import { textoTrasCancelar } from '@/lib/gestion/clase-reglas';
+import { textoConfirmarCorreccion, textoTrasCancelar } from '@/lib/gestion/clase-reglas';
 import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
 import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
 import {
@@ -50,6 +50,8 @@ export function ListaClase() {
   const [mover, setMover] = useState(false);
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  /** La clase tiene asistencias registradas: el servidor pide confirmar que se corrigen antes de cancelarla. */
+  const [confirmarCorreccion, setConfirmarCorreccion] = useState<{ asistidas: number; noVino: number } | null>(null);
   const [cancelando, setCancelando] = useState(false);
 
   const leer = useCallback(async () => {
@@ -98,14 +100,16 @@ export function ListaClase() {
   const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
   // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera se cancela en el panel.
   const puedeCancelar = puedeMover && !cancelando;
-  async function cancelarClase() {
+  async function cancelarClase(confirmarCorreccion = false) {
     if (cancelando) return;
     setCancelando(true);
     setHecho(null);
-    const r = await cancelarClaseGestionCliente({ sesionId });
+    const r = await cancelarClaseGestionCliente({ sesionId, ...(confirmarCorreccion ? { confirmarCorreccion: true } : {}) });
     setCancelando(false);
     if (!r.ok) {
       if (r.sesionCaducada) { alCaducar(); return; }
+      // Con asistencias registradas no se cancela a ciegas ni se bloquea: se pide una segunda confirmación que dice qué se corrige.
+      if (r.requiereConfirmacion) { setConfirmarCorreccion(r.requiereConfirmacion); return; }
       setHecho({ texto: r.error, error: true });
       if (r.claseCancelada) void refrescar();
       return;
@@ -260,6 +264,17 @@ export function ListaClase() {
           alCerrar={() => setConfirmarCancelar(false)}
           textoCerrar="Mantener la clase"
           acciones={[{ texto: 'Cancelar la clase', peligro: true, alElegir: () => { void cancelarClase(); } }]}
+        />
+      )}
+
+      {equipo && (
+        <HojaAcciones
+          abierta={confirmarCorreccion != null}
+          titulo="Esta clase tiene asistencias registradas"
+          sub={confirmarCorreccion ? textoConfirmarCorreccion(confirmarCorreccion) : undefined}
+          alCerrar={() => setConfirmarCorreccion(null)}
+          textoCerrar="Mantener la clase"
+          acciones={[{ texto: 'Corregir y cancelar', peligro: true, alElegir: () => { setConfirmarCorreccion(null); void cancelarClase(true); } }]}
         />
       )}
 

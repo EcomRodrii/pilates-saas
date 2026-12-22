@@ -12,6 +12,16 @@ export function mensajeSolapeEquipo(detalle: string): string {
 
 export interface ResumenCancelacion {
   reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number;
+  /** Asistencias ya registradas que se corrigieron al cancelar (ASISTIDA / «No vino»), y qué quedó por revisar a mano. */
+  asistenciasCorregidas?: number; noVinoCorregidas?: number; penalizacionesAnuladas?: number; penalizacionesARevisar?: number;
+}
+
+/** Lo que se pide confirmar antes de cancelar una clase futura que ya tiene asistencias registradas. Dice lo que pasa de verdad. */
+export function textoConfirmarCorreccion(c: { asistidas: number; noVino: number }): string {
+  const partes: string[] = [];
+  if (c.asistidas > 0) partes.push(c.asistidas === 1 ? '1 asistencia registrada' : `${c.asistidas} asistencias registradas`);
+  if (c.noVino > 0) partes.push(c.noVino === 1 ? '1 «No vino»' : `${c.noVino} «No vino»`);
+  return `Esta clase tiene ${partes.join(' y ')}. Al cancelarla se corrigen: pasan a canceladas, la sesión vuelve al bono según la política del estudio, las penalizaciones sin cobrar se anulan y el historial se conserva. Las clientas reciben el aviso de cancelación.`;
 }
 
 /**
@@ -30,6 +40,12 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
       ? 'A 1 clienta no le ha llegado el correo: avísala.'
       : `A ${r.correoFallido} clientas no les ha llegado el correo: avísalas.`);
   }
+  // Una penalización ya cobrada, o con un cobro en marcha, no se devuelve sola: se dice y se manda a Cobros.
+  if ((r.penalizacionesARevisar ?? 0) > 0) {
+    pendiente.push(r.penalizacionesARevisar === 1
+      ? 'Una penalización de «No vino» ya estaba cobrada o en cobro: no se ha devuelto sola, revísala en Cobros.'
+      : `${r.penalizacionesARevisar} penalizaciones de «No vino» ya estaban cobradas o en cobro: no se han devuelto solas, revísalas en Cobros.`);
+  }
   if (pendiente.length > 0) return { texto: `${pendiente.join(' ')} La clase sí está cancelada.`, error: true };
   if (r.reservasCanceladas === 0) return { texto: 'Clase cancelada · nadie tenía reserva.', error: false };
   const reservas = r.reservasCanceladas === 1 ? '1 reserva cancelada' : `${r.reservasCanceladas} reservas canceladas`;
@@ -37,5 +53,7 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
     r.porCorreo > 0 ? `${r.porCorreo} por correo` : '',
     r.sinCorreo > 0 ? `${r.sinCorreo} sin correo` : '',
   ].filter(Boolean);
-  return { texto: `Clase cancelada · ${reservas}${canales.length ? ` · avisos: ${canales.join(', ')}` : ''}`, error: false };
+  const corregidas = (r.asistenciasCorregidas ?? 0) + (r.noVinoCorregidas ?? 0);
+  const correccion = corregidas > 0 ? ` · ${corregidas === 1 ? '1 asistencia corregida' : `${corregidas} asistencias corregidas`}` : '';
+  return { texto: `Clase cancelada · ${reservas}${correccion}${canales.length ? ` · avisos: ${canales.join(', ')}` : ''}`, error: false };
 }

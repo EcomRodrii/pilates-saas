@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { mensajeSolapeEquipo, textoTrasCancelar } from './clase-reglas.ts';
+import { mensajeSolapeEquipo, textoConfirmarCorreccion, textoTrasCancelar } from './clase-reglas.ts';
 
 test('el choque dice quién chocó, hablando al equipo', () => {
   assert.match(mensajeSolapeEquipo('violates sesiones_instructor_sin_solape'), /Esa instructora ya tiene una clase/);
@@ -65,4 +65,31 @@ test('/api/gestion/clase: cancelar pasa por el mismo guardián de rol y sede, y 
   assert.match(cuerpo, /\.gt\('inicio'/, 'y solo si no ha empezado');
   assert.match(cuerpo, /\.eq\('studio_id', p\.studioId\)/, 'siempre dentro de la sede de la sesión');
   assert.match(cuerpo, /motivo: 'estudio_cancela'/, 'a mano: sin motivo de sistema');
+});
+
+test('cancelar con asistencias: se pide confirmar diciendo lo que pasa, y después se cuenta lo corregido y lo que queda por revisar', () => {
+  assert.match(textoConfirmarCorreccion({ asistidas: 1, noVino: 0 }), /^Esta clase tiene 1 asistencia registrada\. Al cancelarla se corrigen: pasan a canceladas/);
+  assert.match(textoConfirmarCorreccion({ asistidas: 2, noVino: 1 }), /^Esta clase tiene 2 asistencias registradas y 1 «No vino»\./);
+  assert.match(textoConfirmarCorreccion({ asistidas: 0, noVino: 3 }), /sesión vuelve al bono según la política del estudio.*penalizaciones sin cobrar se anulan.*historial se conserva/);
+  assert.equal(
+    textoTrasCancelar({ ...base, reservasCanceladas: 3, porCorreo: 3, asistenciasCorregidas: 1, noVinoCorregidas: 1 }).texto,
+    'Clase cancelada · 3 reservas canceladas · 2 asistencias corregidas · avisos: 3 por correo',
+  );
+  // Una penalización ya cobrada o en cobro NO se devuelve sola: se dice, en rojo, y la clase sí queda cancelada.
+  const r = textoTrasCancelar({ ...base, reservasCanceladas: 1, noVinoCorregidas: 1, penalizacionesARevisar: 1 });
+  assert.equal(r.error, true);
+  assert.match(r.texto, /ya estaba cobrada o en cobro: no se ha devuelto sola, revísala en Cobros\. La clase sí está cancelada\.$/);
+});
+
+test('cancelar con asistencias: el servidor pide confirmar ANTES de reclamar la clase y corrige siempre después del reclamo', () => {
+  const servidor = readFileSync(join(RAIZ, 'lib/gestion/clase-servidor.ts'), 'utf8');
+  const cuerpo = servidor.slice(servidor.indexOf('export async function cancelarClaseGestion'));
+  const puerta = cuerpo.indexOf('requiereConfirmacion');
+  const reclamo = cuerpo.indexOf(".update({ cancelada: true, cancelada_motivo: null })");
+  assert.ok(puerta > 0 && reclamo > puerta, 'la confirmación se pide antes de marcar la clase como cancelada');
+  assert.match(cuerpo, /if \(!p\.confirmarCorreccion\)/);
+  // La corrección va SIEMPRE puesta tras el reclamo (también en el barrido final), con o sin confirmación previa.
+  assert.equal((cuerpo.match(/corregirAsistencias: true/g) ?? []).length, 2);
+  assert.match(cuerpo, /ESTADOS_A_CANCELAR/);
+  assert.ok(ruta.includes('confirmarCorreccion'));
 });
