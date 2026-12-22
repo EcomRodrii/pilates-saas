@@ -14,6 +14,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import {
   evaluarSuscripcion,
+  evaluarCobroAClienta,
   evaluarSuspension,
   evaluarFeature,
   type Denegacion,
@@ -35,6 +36,11 @@ function aRespuesta(denegacion: Denegacion | null): NextResponse | null {
 
 export async function bloqueoPorSuscripcion(studioId: string): Promise<NextResponse | null> {
   return aRespuesta(await evaluarSuscripcion(getSupabaseAdmin(), studioId));
+}
+
+/** Para las rutas por las que paga la clienta: con el plan gratis cerrado, siguen (ver `evaluarCobroAClienta`). */
+export async function bloqueoCobroAClienta(studioId: string): Promise<NextResponse | null> {
+  return aRespuesta(await evaluarCobroAClienta(getSupabaseAdmin(), studioId));
 }
 
 /**

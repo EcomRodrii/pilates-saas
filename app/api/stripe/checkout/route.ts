@@ -47,7 +47,7 @@ import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
-import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
@@ -255,7 +255,7 @@ export async function POST(req: NextRequest) {
   const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => NextResponse.json(r === 'MENOR'
     ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 });
   if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
-  const bloqueo = await bloqueoPorSuscripcion(body.studioId);
+  const bloqueo = await bloqueoCobroAClienta(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 
   // El importe y el concepto se resuelven contra la BD, validando pertenencia

@@ -54,7 +54,7 @@ import {
 import { mapCodigoDescuento } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import type { RowCodigosDescuento } from '@/lib/db-types';
-import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { avisosDeEsperaActivos } from '@/lib/cuotas/espera';
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
   // terminal/cobrar y reembolsos, que aquí faltaba (y en su gemela
   // /api/stripe/checkout). Sin él, un estudio con la suscripción a Tentare
   // caducada seguía cobrando a sus socias por el widget embebido.
-  const bloqueo = await bloqueoPorSuscripcion(body.studioId);
+  const bloqueo = await bloqueoCobroAClienta(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 
   // El email se valida AQUÍ, antes de que llegue a ningún sitio: sin socioId,
