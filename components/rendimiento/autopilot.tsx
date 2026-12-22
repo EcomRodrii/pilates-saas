@@ -133,10 +133,10 @@ export function Autopilot({ s, lectura, onIr, toast }: {
                     <p id={`modo-${c.id}`} className="text-[13.5px] font-semibold text-foreground">{c.titulo}</p>
                     <p className="text-[12.5px] text-muted-foreground text-pretty">{c.detalle}</p>
                   </div>
-                  <div role="group" aria-labelledby={`modo-${c.id}`} className="inline-flex max-w-full flex-wrap rounded-lg border border-border bg-muted p-0.5">
+                  <div role="group" aria-labelledby={`modo-${c.id}`} className="grid w-full grid-cols-3 rounded-lg border border-border bg-muted p-0.5 sm:inline-flex sm:w-auto">
                     {MODOS.map(m => (
                       <button key={m} type="button" aria-pressed={b.modos[c.id] === m} disabled={guardando} onClick={() => ponerModo(c.id, m)}
-                        className={cn('zona-tactil min-h-8 rounded-md px-3 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60',
+                        className={cn('zona-tactil min-h-8 rounded-md px-1.5 py-1 text-[12.5px] font-semibold leading-tight sm:px-3 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60',
                           b.modos[c.id] === m ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>
                         {NOMBRE_MODO[m]}
                       </button>
