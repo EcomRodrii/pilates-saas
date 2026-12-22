@@ -49,7 +49,7 @@ export function TablaClases({ clases, onInvitar }: { clases: readonly ClasePorLl
   const movil = useCoincideMedio('(max-width: 639px)');
   if (movil) return <div className="border-t border-border px-4 py-3"><ListaClases clases={clases} onInvitar={onInvitar} conDonde /></div>;
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[680px] text-[13px]">
         <thead>
           <tr className={CABECERA_TABLA}>

@@ -88,6 +88,9 @@ for (const v of VISTAS) {
           .evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top)));
         expect(alturas).toHaveLength(3);
         expect(new Set(alturas).size, 'los tres permisos en la misma fila').toBe(1);
+        // En el móvil, encendido y apagado llegaron a pintarse del mismo gris.
+        const pista = (n: string) => page.getByRole('switch', { name: new RegExp(n) }).evaluate(b => getComputedStyle(b).backgroundColor);
+        expect(await pista('Recuperar a quien deja de venir')).not.toBe(await pista('Recordar el pago pendiente'));
       }
       if (p.nombre === 'Resumen' || p.nombre === 'Campañas y atribución') await expect(page.getByText('Flyer del gimnasio de al lado').first()).toBeVisible();
       await foto(page, `${v.vista}-${PESTANAS.indexOf(p) + 1}`);

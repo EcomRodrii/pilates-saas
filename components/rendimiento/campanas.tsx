@@ -21,7 +21,8 @@ import {
 } from '@/lib/crecimiento/campanas';
 import { rutaPaginaReservas } from '@/lib/enlaces-estudio';
 import { formatEuro } from '@/lib/utils';
-import { btnPrimary, btnSecondary, inputCls } from '@/components/configuracion/estilos';
+import { btnSecondary, inputCls } from '@/components/configuracion/estilos';
+import { BotonVivo } from '@/components/dashboard/vivo';
 import { Campo } from '@/components/configuracion/formulario-estudio';
 import { BotonCopiar, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
 import { BotonQr } from '@/components/configuracion/dialogo-qr';
@@ -119,7 +120,7 @@ export function CampanasYAtribucion({ slug, showToast, edicion, onEdicion }: {
                       Crea una campaña para cada cosa que hagas: un post de Instagram, un flyer en el gimnasio de al lado, un evento o una colaboración. Cada una tiene su enlace y su QR, y aquí verás sus visitas, sus reservas y los clientes nuevos que trae.
                     </p>
                   </div>
-                  <button type="button" className={btnPrimary} onClick={() => onEdicion({ tipo: 'nueva' })}>Crear mi primera campaña</button>
+                  <BotonVivo label="Crear mi primera campaña" onClick={() => onEdicion({ tipo: 'nueva' })} />
                 </div>
               </Tarjeta>
             )) : (
@@ -138,7 +139,8 @@ export function CampanasYAtribucion({ slug, showToast, edicion, onEdicion }: {
                   </label>
                 </div>
                 {visibles.length === 0 ? <p className="px-5 py-6 text-[13px] text-muted-foreground">Ninguna campaña con ese filtro.</p> : (
-                  <div className="overflow-x-auto">
+                  // `relative`: sin él, el «sr-only» de la cabecera se mide contra la página y la ensancha en el móvil.
+                  <div className="relative overflow-x-auto">
                     <table className="w-full min-w-[860px] text-[13px]">
                       <thead>
                         <tr className={`${CABECERA_TABLA} border-t-0`}>
@@ -202,7 +204,7 @@ function FilaCampana({ fila: { campana: c, estado, resultado: r }, verDinero, en
   const num = `${CELDA} text-right tabular-nums text-foreground`;
   return (
     <tr>
-      <th scope="row" className={`${CELDA} max-w-[18rem] text-left font-normal`}>
+      <th scope="row" className={`${CELDA} max-w-[18rem] text-left font-normal max-sm:min-w-44`}>
         <span className="block font-semibold text-foreground [overflow-wrap:anywhere]">{c.nombre}</span>
         <span className="block text-[12px] text-muted-foreground">{esDeAutopilot(c) ? 'Autopilot' : 'Creada por ti'}{fechas && ` · ${fechas}`}</span>
       </th>
@@ -220,7 +222,7 @@ function FilaCampana({ fila: { campana: c, estado, resultado: r }, verDinero, en
         {c.gasto !== null && <span className="block text-[12px] text-muted-foreground">Gasto: {formatEuro(c.gasto)}</span>}
       </td>
       <td className={CELDA}>
-        <span className="flex items-center justify-end gap-2">
+        <span className="flex items-center justify-end gap-2 whitespace-nowrap">
           <BotonCopiar texto={enlace} que={`El enlace de «${c.nombre}»`} showToast={showToast} compacto />
           <BotonQr destino="reservas" url={enlace} slug={slug} estudio={estudio} nombreEnlace={c.nombre} />
           <MenuAcciones etiqueta={`Más acciones de «${c.nombre}»`} acciones={[
@@ -294,7 +296,7 @@ function FormularioCampana({ edicion, ocupadas, enlaceDe, onCancelar, onGuardar 
       </div>
       {error && <p role="alert" className="text-[12.5px] text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={btnPrimary} disabled={guardando}>{edicion.tipo === 'nueva' ? 'Crear campaña' : 'Guardar'}</button>
+        <BotonVivo type="submit" disabled={guardando} label={edicion.tipo === 'nueva' ? 'Crear campaña' : 'Guardar'} />
         <button type="button" className={btnSecondary} onClick={onCancelar} disabled={guardando}>Cancelar</button>
       </div>
     </form>

@@ -15,7 +15,8 @@ import { mensajeParaSocia } from '@/lib/decision/mensajes-socia';
 import { DIAS_ENTRE_MENSAJES_MAX, DIAS_ENTRE_MENSAJES_MIN, enviaAlgoSolo, type AutonomiaConfig, type CategoriaConfigurable, type ModoCategoria, type TipoAccion } from '@/lib/decision/autonomia';
 import type { OportunidadesResumen } from '@/lib/crecimiento/resumen-servidor';
 import { cn } from '@/lib/utils';
-import { btnPrimary, btnSecondary, inputCls } from '@/components/configuracion/estilos';
+import { btnSecondary, inputCls } from '@/components/configuracion/estilos';
+import { BotonVivo } from '@/components/dashboard/vivo';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useStudio } from '@/lib/studio-context';
 import type { useToast } from '@/components/ui/toast';
@@ -105,7 +106,7 @@ export function Autopilot({ s, lectura, onIr, toast }: {
         </div>
         {config.activa
           ? <button type="button" className={btnSecondary} disabled={guardando} onClick={() => cambiarActiva(false)}>Pausar Autopilot</button>
-          : <button type="button" className={btnPrimary} disabled={guardando} onClick={() => setConfirmar('activar')}>Activar Autopilot</button>}
+          : <BotonVivo label="Activar Autopilot" disabled={guardando} onClick={() => setConfirmar('activar')} />}
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -173,7 +174,7 @@ export function Autopilot({ s, lectura, onIr, toast }: {
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
               {error && <p role="alert" className="mr-auto text-[12.5px] text-destructive">{error}</p>}
               <button type="button" className={btnSecondary} disabled={!cambiado || guardando} onClick={() => setBorrador(null)}>Descartar</button>
-              <button type="button" className={btnPrimary} disabled={!cambiado || guardando} onClick={() => (abreAlgo ? setConfirmar('guardar') : void guardarBorrador())}>Guardar</button>
+              <BotonVivo label="Guardar" disabled={!cambiado || guardando} onClick={() => (abreAlgo ? setConfirmar('guardar') : void guardarBorrador())} />
             </div>
           </Tarjeta>
         </div>

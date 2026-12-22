@@ -76,7 +76,7 @@ export function TablaRiesgo({ clientas, onVerPropuesta }: { clientas: readonly C
   const movil = useCoincideMedio('(max-width: 639px)');
   if (movil) return <div className="border-t border-border px-4 py-3"><ListaRiesgoCorta clientas={clientas} onVerPropuesta={onVerPropuesta} entera /></div>;
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[680px] text-[13px]">
         <thead>
           <tr className={CABECERA_TABLA}>
