@@ -30,7 +30,7 @@ export default function IdentidadPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Editar perfil" />
+      <PageHeader titulo="Mis marcos" />
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 14 }}>
         {!d ? (error ? <ErrorState onRetry={recargar} /> : <ListSkeleton />) : (
           <>
