@@ -34,6 +34,7 @@ import { crearRegistroDeBusquedas } from '@/lib/ayuda/registrar-busqueda';
 import { enviarMensajeSoporte } from '@/lib/ayuda/enviar-soporte';
 import { filtroDeEtiqueta, type CambioVersion } from '@/lib/actualizaciones/version';
 import type { TipoSoporte } from '@/lib/types';
+import { ResenaPublica } from './resena-publica';
 import {
   ETIQUETA_TIPO_SOPORTE, PREGUNTAS_DE_EJEMPLO, etiquetaTipoSoporte, extractoMensaje, guiasParaInicio,
   ordenarVersiones, pestanasVisibles, type PestanaAyuda, type VersionResumen,
@@ -285,6 +286,8 @@ function Inicio({ ruta, conTentare, onPestana, onPreguntar }: {
               <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
             </button>
           </div>
+
+          <ResenaPublica />
         </div>
       )}
     </div>

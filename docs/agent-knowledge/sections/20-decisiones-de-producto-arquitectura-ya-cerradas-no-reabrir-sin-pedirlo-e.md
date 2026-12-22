@@ -153,3 +153,5 @@
   (`scripts/alta-nueva-plantilla-codigo.ts`).
 
 <!-- verified-notes -->
+
+- **Opinión privada y reseña pública de Tentare, separadas (22-dic-2026, decisión del fundador; vigente).** La nota de `review_boost_feedback` no decide nada: ni premio, ni enlaces, ni a quién se pregunta (los tickets de soporte tampoco). La reseña en Capterra/GetApp se ofrece aparte, igual para todos y sin nada a cambio. Sustituye al premio del 20 % por 4-5★; los descuentos ya concedidos se siguen aplicando en el checkout y no se revocan. Lo fija `lib/growth/resena-publica-contrato.test.ts`.

@@ -256,7 +256,7 @@ Archivos de implementación: 3
 - `backups/restauracion.ts`
 
 ## billing
-Archivos de implementación: 138
+Archivos de implementación: 137
 
 - `billing/addons-reglas.ts`
 - `billing/alineacion-dia1-cron.ts`
@@ -370,7 +370,6 @@ Archivos de implementación: 138
 - `billing/resultado-cobro.ts`
 - `billing/resultado-pago-clase.ts`
 - `billing/revertir-compra-de-clase.ts`
-- `billing/review-boost-cupon.ts`
 - `billing/sede-incluida-en-cadena.ts`
 - `billing/sellar-factura-server.ts`
 - `billing/sello-del-cobro.ts`

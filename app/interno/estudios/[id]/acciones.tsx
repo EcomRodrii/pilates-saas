@@ -195,8 +195,8 @@ export function AccionesEstudio({ id, plan, suspendido, motivo, reviewBoost, api
           ) : (
             <>
               <p className="text-[12px] text-muted-foreground mb-2">
-                Normalmente lo activa solo el cron diario al terminar el trial, si el estudio cumple las señales de
-                buen uso. Esto lo salta para este estudio en concreto.
+                Normalmente lo activa solo el cron diario, cuando el estudio lleva 14 días y tiene uso real. Esto lo
+                salta para este estudio en concreto. Es una opinión privada, sin premio.
               </p>
               <button type="button" disabled={ocupado}
                 onClick={() => ejecutar({ accion: 'activar-review-boost' }, 'Review Boost activado: verá el modal la próxima vez que entre.')}
