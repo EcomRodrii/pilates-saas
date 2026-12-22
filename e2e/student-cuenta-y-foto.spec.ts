@@ -46,3 +46,12 @@ test('el marco del reto sale como cordón en la tarjeta de identidad, no como un
   await page.goto(`/portal/${SLUG}/perfil/identidad`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('tarjeta-identidad').getByTestId('marco-cordon')).toBeVisible({ timeout: 60_000 });
 });
+
+test('un marco de nivel sale con su dibujo y el dibujo carga', async ({ page }) => {
+  await sembrarSociaCompleta(page);
+  await page.route('**/api/public/perfil-global*', (r) => r.fulfill({ json: { nivel: 31, xp: 3100, xpSiguiente: 3200, pct: 0.4, color: null, marco: 'gold', titulo: null, premio: null, retos: [], visible: true } }));
+  await page.goto(`/portal/${SLUG}/perfil/identidad`, { waitUntil: 'domcontentloaded' });
+  const dibujo = page.getByTestId('tarjeta-identidad').locator('img[src="/marcos/gold.webp"]');
+  await expect(dibujo).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => dibujo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(512);
+});

@@ -14,7 +14,7 @@ export function FilaPersona({ nombre, sub, enLinea, derecha, children, adorno }:
     <div className="fila-persona">
       <div className="fila-persona__linea">
         <span className="fila-persona__avatar">
-          <MarcoAvatar marco={adorno?.marco} lado={44} grosor={3}>
+          <MarcoAvatar marco={adorno?.marco} lado={44} reservaHueco>
             <AvatarSocia nombre={primero} apellidos={resto.join(' ')} fotoUrl={null} size={44} />
           </MarcoAvatar>
           {enLinea && <span className="fila-persona__punto" aria-hidden />}

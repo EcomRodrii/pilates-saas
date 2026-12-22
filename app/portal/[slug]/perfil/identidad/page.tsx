@@ -10,6 +10,7 @@ import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { TarjetaIdentidad } from '@/components/student/domain/TarjetaIdentidad';
 import { useMiCara, usePerfilGlobal } from '@/lib/student/perfil-global';
 import { MARCO_CORDON, marcoDe, marcoReto } from '@/lib/student/reto';
+import { imagenDeMarco } from '@/components/student/domain/MarcoAvatar';
 import { MarcoCordon } from '@/components/student/domain/Reto';
 import { COLORES, MARCOS, TITULOS, type Cosmetico } from '@/lib/student/nivel';
 
@@ -43,7 +44,10 @@ export default function IdentidadPage() {
                     const puesto = d[campo] === o.id;
                     const muestra = campo !== 'titulo' && (o.valor === MARCO_CORDON && campo === 'marco'
                       ? <span aria-hidden style={{ flex: 'none', display: 'flex' }}><MarcoCordon tamano={26} /></span>
-                      : <span aria-hidden style={{ width: 26, height: 26, borderRadius: 99, flex: 'none', opacity: libre ? 1 : 0.45, ...(campo === 'marco' ? { border: `4px solid ${o.valor}` } : { background: o.valor }) }} />
+                      : campo === 'marco' && imagenDeMarco(o.valor)
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img aria-hidden alt="" src={imagenDeMarco(o.valor)!} width={30} height={30} style={{ flex: 'none', opacity: libre ? 1 : 0.45 }} />
+                        : <span aria-hidden style={{ width: 26, height: 26, borderRadius: 99, flex: 'none', opacity: libre ? 1 : 0.45, ...(campo === 'marco' ? { border: `4px solid ${o.valor}` } : { background: o.valor }) }} />
                     );
                     const contenido = (
                       <>

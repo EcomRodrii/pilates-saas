@@ -22,7 +22,7 @@ function Cara({ nombre, adorno }: { nombre: string; adorno: Adorno }) {
   const [primero, ...resto] = nombre.split(' ');
   return (
     <span style={{ width: 60, height: 60, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <MarcoAvatar marco={adorno?.marco} lado={46} grosor={3} separacion={2}>
+      <MarcoAvatar marco={adorno?.marco} lado={46}>
         <AvatarSocia nombre={primero} apellidos={resto.join(' ')} fotoUrl={null} size={46} />
       </MarcoAvatar>
     </span>

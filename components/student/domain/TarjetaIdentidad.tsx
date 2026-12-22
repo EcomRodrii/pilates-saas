@@ -8,7 +8,7 @@ export function TarjetaIdentidad({ nombre, fotoUrl, nivel, color, marco, titulo 
   const [primero, ...resto] = nombre.split(' ');
   return (
     <div data-testid="tarjeta-identidad" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-      <MarcoAvatar marco={marco} lado={92} grosor={4} separacion={4} reservaHueco>
+      <MarcoAvatar marco={marco} lado={92} reservaHueco>
         <AvatarSocia nombre={primero} apellidos={resto.join(' ')} fotoUrl={fotoUrl} size={92} />
       </MarcoAvatar>
       <span className="t-h2" style={{ color: color ?? undefined }}>{nombre}</span>
