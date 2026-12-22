@@ -104,9 +104,19 @@ test('llms.txt dice lo mismo que el resumen, el schema y los precios del código
   assert.ok(!/gratis hasta \d+ reservas al mes|prueba de 7 días/i.test(LLMS), 'ni límite mensual ni prueba de 7 días: ya no existen');
   // La app de iPhone y la ausencia de Android coinciden con el resumen público.
   assert.ok(!/no es una app nativa|no app nativa/i.test(LLMS), 'no niega la app publicada');
-  assert.ok(/No hay app para Android/.test(LLMS) && !/Google Play/i.test(LLMS));
+  assert.ok(/ni una app para Android/.test(LLMS) && !/Google Play/i.test(LLMS));
+  assert.ok(/no hay una app propia de cada estudio en las tiendas/i.test(LLMS) && /también en Android/.test(LLMS), 'portal instalable también en Android, sin app propia por estudio');
   const app = RESUMEN_PRODUCTO.find((q) => q.id === 'app-y-sedes')!;
   assert.ok(app.a.includes('App Store') && app.a.includes('No hay app para Android'));
+  // Matices que la página enlazada sí explica y una frase corta confundiría: marcado automático ≠ presencia comprobada, la renovación
+  // de series es opcional por serie y las sustituciones piden visto bueno en el modo de serie.
+  assert.ok(/marcado automático[^.]*sin comprobación de presencia/.test(LLMS));
+  assert.ok(/renovación automática es opcional y se activa serie por serie/.test(LLMS));
+  assert.ok(/modo asistido, el de serie, no escribe a nadie hasta recibir el visto bueno/.test(LLMS));
+  // Diferenciadores de /precios: sin comisión propia sobre los cobros (la de Stripe sí) y migración sin coste aparte.
+  assert.ok(/no añade comisión a los cobros con tarjeta \(Stripe aplica la suya\)/.test(LLMS));
+  assert.ok(/importación de datos desde otra plataforma no se cobra aparte/.test(LLMS));
+  assert.ok(/incluidos en Estudio y Cadena y, en Founding Studio de pago, aparte/.test(LLMS));
   // Plazas fijas: configurable, y la salvedad solo vale para lo reservado desde que se activa.
   assert.ok(/De serie, la clase fija queda fuera del máximo; la opción «Se para en su máximo»/.test(LLMS));
   assert.ok(/para lo reservado desde que se activa/.test(LLMS));

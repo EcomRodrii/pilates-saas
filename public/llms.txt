@@ -19,11 +19,11 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 
 - [Reservas online](https://www.tentare.app/funcionalidades/reservas-online): los clientes reservan y pagan desde el móvil con bono, clase suelta o cuota; las reglas se fijan por tipo de clase.
 - [Calendario y salas](https://www.tentare.app/funcionalidades/calendario-y-salas): varias salas y capacidad por reformer, no solo un aforo total.
-- [Clases recurrentes](https://www.tentare.app/funcionalidades/clases-recurrentes): series semanales que se editan o cancelan en bloque y se renuevan antes de acabar.
+- [Clases recurrentes](https://www.tentare.app/funcionalidades/clases-recurrentes): series semanales que se editan o cancelan en bloque; avisa antes de que acaben y la renovación automática es opcional y se activa serie por serie.
 - [Plazas fijas](https://www.tentare.app/funcionalidades/plazas-fijas): el hueco semanal de un cliente con una cuota que incluya la clase, con pausa por vacaciones y peticiones desde su app.
 - [Lista de espera](https://www.tentare.app/funcionalidades/lista-de-espera): la plaza libre se ofrece a la siguiente persona con un plazo de aceptación por tipo de clase.
 - [Cancelaciones y políticas](https://www.tentare.app/funcionalidades/cancelaciones-y-politicas): ventana de cancelación por tipo de clase, efecto sobre el bono y penalización opcional.
-- [Control de asistencia](https://www.tentare.app/funcionalidades/control-de-asistencia): quién vino, con QR o sin hacer nada, y seguimiento de las ausencias.
+- [Control de asistencia](https://www.tentare.app/funcionalidades/control-de-asistencia): el estudio registra la asistencia leyendo el QR de cada cliente o a mano; si activa el marcado automático, quien reservó y no canceló cuenta como asistente al terminar la clase, sin comprobación de presencia, y se puede marcar «no asistió» a mano. Incluye seguimiento del riesgo de ausencia.
 - [Clase de prueba](https://www.tentare.app/funcionalidades/clase-de-prueba): una clase de prueba por persona nueva, gratis o de pago, y seguimiento de cuántas acaban comprando.
 - [Citas](https://www.tentare.app/funcionalidades/citas): valoraciones, sesiones privadas, fisioterapia y sesiones online, con duración y aviso de solape, aparte del calendario de clases.
 - [Reglas de reserva por clase](https://www.tentare.app/ayuda/reservas/reglas-de-reserva-por-clase): guía de configuración de reservas y cancelaciones.
@@ -49,13 +49,13 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 
 - [Ficha de cliente](https://www.tentare.app/funcionalidades/ficha-de-clienta): historial, bonos, asistencia y notas, con ficha de salud visible solo para quien debe verla.
 - [App y portal para clientes](https://www.tentare.app/funcionalidades/app-para-alumnas): reservas, compras y progreso con el nombre, el logo y los colores del estudio.
-- [App Tentare para iPhone](https://apps.apple.com/es/app/tentare-pilates-y-yoga/id6822309087): publicada en la App Store; es una sola app en la que cada cliente ve su estudio. El portal con la marca del estudio se instala desde el navegador. No hay app para Android.
+- [App Tentare para iPhone](https://apps.apple.com/es/app/tentare-pilates-y-yoga/id6822309087): publicada en la App Store con el nombre Tentare: es una sola app en la que cada cliente, al entrar con su correo, ve su estudio con su logo y sus colores. No hay una app propia de cada estudio en las tiendas ni una app para Android; el portal con el nombre y el icono del estudio se añade a la pantalla de inicio desde el navegador, también en Android.
 - [El portal en la ayuda](https://www.tentare.app/ayuda/portal/que-es-el-portal): la app de los clientes y la página de reservas del estudio.
 
 ## Equipo y sedes
 
 - [Gestión de instructores](https://www.tentare.app/funcionalidades/gestion-de-instructoras): disponibilidad, bajas, tarifa por hora y liquidación mensual.
-- [Sustituciones](https://www.tentare.app/funcionalidades/sustituciones): cuando alguien no puede dar su clase, se busca sustituta y se avisa a los clientes.
+- [Sustituciones](https://www.tentare.app/funcionalidades/sustituciones): cuando alguien no puede dar su clase, el sistema propone una sustituta según la disponibilidad; en el modo asistido, el de serie, no escribe a nadie hasta recibir el visto bueno del estudio, y en el autónomo contacta por su cuenta.
 - [Control horario](https://www.tentare.app/funcionalidades/control-horario): jornadas, hora real de cada clase y exportación mensual para la gestoría.
 - [Roles y permisos](https://www.tentare.app/ayuda/instructores/permisos-por-rol): qué puede hacer cada rol.
 - [Varias sedes](https://www.tentare.app/funcionalidades/multi-centro): un solo acceso con datos separados por sede, en el plan Cadena.
@@ -75,7 +75,7 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 
 ## Precios y alta
 
-- [Precios y condiciones](https://www.tentare.app/precios): Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural), sin tarjeta para empezar; si pasas de ahí, 29 €/mes con IVA incluido y sin tope de reservas, con 7 días de margen para elegir plan. Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. En Founding Studio de pago, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte, como complementos.
+- [Precios y condiciones](https://www.tentare.app/precios): Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural), sin tarjeta para empezar; si pasas de ahí, 29 €/mes con IVA incluido y sin tope de reservas, con 7 días de margen para elegir plan. Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. Las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van incluidos en Estudio y Cadena y, en Founding Studio de pago, aparte, como complementos. Tentare no añade comisión a los cobros con tarjeta (Stripe aplica la suya) y la importación de datos desde otra plataforma no se cobra aparte.
 - [Crear tu cuenta](https://www.tentare.app/ayuda/empezar/crear-tu-cuenta): alta del estudio y primeros pasos.
 - [Founding Studio gratis: cómo funciona](https://www.tentare.app/ayuda/pagos/prueba-de-7-dias): condiciones del plan gratis y qué pasa al superar el límite; no es una prueba temporal.
 
