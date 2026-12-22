@@ -38,8 +38,13 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className,
     const desenlaces = await cobrarRecibosDeUnaClienta(suyos.map((r) => r.id), metodo);
     setCobrando(false);
     const mal = desenlaces.find((d) => !esCobroConfirmado(d));
-    if (mal) { onError(`${nombre}: ${mal.error ?? 'no se ha podido marcar el cobro.'}`); return; }
     const resumen = resumenDeLote(desenlaces);
+    if (mal) {
+      // Parcial con un plan sin entregar (o entregándose solo) entre los cobrados: el resumen lo dice.
+      const queda = resumen.sinRenovar || resumen.renovacionEnCurso || resumen.sinFactura;
+      onError(`${nombre}: ${queda && !resumen.ok ? resumen.error : (mal.error ?? 'no se ha podido marcar el cobro.')}`);
+      return;
+    }
     if (resumen.sinFactura || resumen.sinRenovar || resumen.renovacionEnCurso) onError(`${nombre}: ${textoLoteCobrado(resumen)}`);
   }
 
