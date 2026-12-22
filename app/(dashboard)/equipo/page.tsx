@@ -58,6 +58,7 @@ import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { BotonVivo, PantallaVacia, colorDeOcupacion } from '@/components/dashboard/vivo';
 import { BOTON_BORDE, BOTON_MENU, PestanasVivas } from '@/components/dashboard/vivo-seccion';
 import { CifrasEquipo, SemanaDelEquipo } from '@/components/equipo/resumen-equipo';
+import { queImparten } from '@/lib/equipo';
 
 type FiltroEstadoEquipo = FiltroEstado;
 
@@ -1570,7 +1571,7 @@ function ReasignarDialog({ instructor, instructores, sesiones, tiposClase, salas
 
   const idsCandidatas = useMemo(() => new Set(candidatas.map(s => s.id)), [candidatas]);
   const apuntadas = reservas.filter(r => idsCandidatas.has(r.sesionId) && r.estado === 'CONFIRMADA').length;
-  const destinos = instructores.filter(i => i.activo && i.id !== instructor?.id);
+  const destinos = queImparten(instructores).filter(i => i.id !== instructor?.id);
   const rangoValido = hasta >= desde;
 
   async function ejecutar() {

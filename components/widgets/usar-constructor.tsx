@@ -41,6 +41,7 @@ import { BotonEnTuWeb, type Contenido, type FormaPrevia } from './vista-previa';
 import { PreviewNativa } from './preview-nativa';
 import { estaArchivado, tiposActivos, tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 import type { MostrarToast } from '@/components/ui/toast';
+import { queImparten } from '@/lib/equipo';
 
 // El estado y las reglas del constructor de widgets, sin su pantalla (16-oct-2026).
 //
@@ -194,7 +195,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   // Un tipo, una instructora o una sala borrados después de guardarse no se
   // cuelan en el código: un filtro por un id que ya no existe dejaría el
   // horario vacío sin que nadie entienda por qué.
-  const instructorasActivas = useMemo(() => instructores.filter(i => i.activo), [instructores]);
+  const instructorasActivas = useMemo(() => queImparten(instructores), [instructores]);
   const vigentes = useMemo<Vigentes>(() => ({
     tipos: new Set(tiposClase.map(t => t.id)),
     instructoras: new Set(instructorasActivas.map(i => i.id)),

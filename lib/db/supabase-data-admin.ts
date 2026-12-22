@@ -371,6 +371,7 @@ function mapInstructorPublico(r: RowInstructores): Instructor {
     color: i.color,
     activo: i.activo,
     rol: i.rol,
+    daClases: i.daClases,
     avatar: i.avatar,
     fotoUrl: i.fotoUrl,
     bio: i.bio,

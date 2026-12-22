@@ -597,7 +597,7 @@ export function tiposDeLasClases(clases: readonly Pick<Clase, 'tipo' | 'tipoOrde
 
 export function proyectarInstructoras(d: PayloadMin): Instructora[] {
   return (d.instructores ?? [])
-    .filter((i) => i.activo !== false)
+    .filter((i) => i.activo !== false && i.daClases !== false)
     .map((i) => ({
       id: i.id,
       nombre: i.nombre,

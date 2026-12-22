@@ -233,3 +233,17 @@ $$;
 
 revoke all on function public.usuarios_transferir_propiedad(text, text, uuid) from public, anon, authenticated;
 grant execute on function public.usuarios_transferir_propiedad(text, text, uuid) to service_role;
+
+-- ── Quien no da clases no se propone como sustituta ────────────────────────
+-- Se parchea la definición vigente en vez de reescribirla, para no deshacer lo que otras
+-- migraciones le hayan puesto. Si el texto esperado no está, la migración falla.
+do $$
+declare
+  v_def text := pg_get_functiondef('public.rankear_candidatas(text, text)'::regprocedure);
+begin
+  if position('i.da_clases' in v_def) > 0 then return; end if;
+  if position('AND i.activo = true' in v_def) = 0 then
+    raise exception 'rankear_candidatas ya no filtra por i.activo: revisar da_clases a mano';
+  end if;
+  execute replace(v_def, 'AND i.activo = true', E'AND i.activo = true\n    AND i.da_clases');
+end $$;
