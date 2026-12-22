@@ -136,6 +136,7 @@ test('con «secure password change» y una sesión de más de 24 h: pide el cód
   const nueva = 'Clave-Nueva-5678';
   const { id, email } = await crearCuenta(vieja);
   const mia = (await entrar(email, vieja)).data.session!;
+  const otra = (await entrar(email, vieja)).data.session!;
   const sql = sqlLocal();
   try {
     await sql`update auth.sessions set created_at = now() - interval '2 days' where user_id = ${id}`;
@@ -153,7 +154,9 @@ test('con «secure password change» y una sesión de más de 24 h: pide el cód
     assert.ifError((await entrar(email, vieja)).error, 'con un código malo no cambia nada');
 
     assert.deepEqual(await cambiarContrasenaConSuSesion({ ...conSuSesion, contrasena: nueva, nonce }), { resultado: 'ok' });
+    assert.equal(await cerrarOtrasSesiones(admin, mia.access_token), true);
     assert.ifError((await anonimo().auth.getUser(mia.access_token)).error, 'quien la cambia sigue dentro');
+    assert.ok((await anonimo().auth.getUser(otra.access_token)).error, 'las demás sesiones se cierran');
     assert.ifError((await entrar(email, nueva)).error);
   } finally {
     await sql.end();

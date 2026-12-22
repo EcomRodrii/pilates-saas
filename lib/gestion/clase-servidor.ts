@@ -7,6 +7,7 @@ import { mensajeSolapeEquipo } from '@/lib/gestion/clase-reglas';
 import { conReintentoPorInterbloqueo } from '@/lib/reservas/consumo-bono-reserva';
 import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado } from '@/lib/db/supabase-data-admin';
 import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
+import { liberarCheckoutLock, reclamarCheckoutLock } from '@/lib/billing/checkout-lock';
 
 // Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
 // sala de una clase puntual, desde el móvil. Lo estructural (series, plazas fijas, precios) sigue en el panel.
@@ -179,7 +180,11 @@ export type ResultadoCancelarClase =
  * a clientas e instructora, cancela sus reservas liberando los derechos según la política del estudio y manda el correo.
  * Todo eso lo hace `cancelarSesionPorMinimoNoAlcanzado`, el mismo camino que ya usan el cron y los cierres: aquí solo se
  * comprueba la clase y se RECLAMA la cancelación de forma atómica (`update … where cancelada = false and inicio > ahora`),
- * de modo que dos toques a la vez no avisan ni devuelven dos veces: el segundo recibe «ya está cancelada».
+ * de modo que dos toques a la vez no avisan ni devuelven dos veces: el segundo recibe un 409.
+ *
+ * El reclamo solo no basta: entre marcar la clase y cancelar sus reservas, una segunda petición ve lo mismo que dejaría
+ * una cancelación cortada a medias y la «reanudaba» a la vez. Por eso toda la cancelación va bajo un cerrojo por clase
+ * (el de `billing_checkout_locks`, genérico por clave); si el proceso muere, caduca solo y se puede reanudar.
  *
  * Si la clase queda cancelada pero no se pueden cancelar sus reservas, se dice (`claseCancelada`): no se calla ni se da por
  * hecho. Tras cancelar se hace un último barrido: una reserva que entrara en el último instante se cancela igual y se cuenta.
@@ -189,6 +194,23 @@ export async function cancelarClaseGestion(
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoCancelarClase> {
   const admin = adminOLanza();
+  const cerrojo = `gestion-cancelar:${p.studioId}:${p.sesionId}`;
+  if (!(await reclamarCheckoutLock(admin, cerrojo, CADUCA_CERROJO_SEGUNDOS))) {
+    return { ok: false, status: 409, error: 'La clase se está cancelando ahora mismo. Espera un momento y recarga.' };
+  }
+  try {
+    return await cancelarConCerrojo(admin, p, ahoraMs);
+  } finally {
+    await liberarCheckoutLock(admin, cerrojo);
+  }
+}
+
+/** Por encima de lo que puede tardar la función con sus correos: un proceso muerto no bloquea para siempre. */
+const CADUCA_CERROJO_SEGUNDOS = 300;
+
+async function cancelarConCerrojo(
+  admin: Admin, p: { studioId: string; sesionId: string }, ahoraMs: number,
+): Promise<ResultadoCancelarClase> {
   const { data, error } = await admin.from('sesiones').select('id, inicio, cancelada, cancelada_motivo, tipo_clase_id')
     .eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
   if (error) throw error;

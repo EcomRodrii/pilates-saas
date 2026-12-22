@@ -40,7 +40,10 @@ export async function POST(req: NextRequest) {
     const nonce = typeof body?.nonce === 'string' && /^\d{6,10}$/.test(body.nonce) ? body.nonce : undefined;
     const cambio = await cambiarContrasenaConSuSesion({ ...suSesion, contrasena, nonce });
     const falta = (que: 'reautenticacion' | 'segundo_paso', extra: object = {}) =>
-      responder({ falta: que, billete: firmarBillete(quien, c.secreto), ...extra });
+      responder({
+      // Un billete que ya vale se devuelve tal cual: sus 10 minutos no se alargan reenviando.
+      falta: que, billete: billeteValido(body?.billete, quien, c.secreto) ? body!.billete : firmarBillete(quien, c.secreto), ...extra,
+    });
     if (cambio.resultado === 'segundo_paso') return falta('segundo_paso');
     if (cambio.resultado === 'reautenticar') return falta('reautenticacion', { enviado: await pedirReautenticacion(suSesion) });
     if (cambio.resultado === 'codigo_no_valido') {
