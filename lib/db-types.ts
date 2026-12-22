@@ -347,13 +347,13 @@ export interface RowInstructores {
   bio: string | null;
   // migr 20260817145031.
   tipo_contrato: string | null;
-  // migr 20261222160000.
+  // migr 20261222190000.
   da_clases: boolean | null;
-  // migr 20261222160000.
+  // migr 20261222190000.
   acceso_bloqueado: boolean | null;
-  // migr 20261222160000.
+  // migr 20261222190000.
   cuenta_bloqueada: string | null;
-  // migr 20261222160000.
+  // migr 20261222190000.
   enlace_caducado: boolean | null;
 }
 

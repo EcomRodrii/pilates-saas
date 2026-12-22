@@ -1,4 +1,4 @@
--- Precondiciones de 20261222160000_usuarios_y_permisos.sql. SOLO LECTURA y agregadas: ningún dato
+-- Precondiciones de 20261222190000_usuarios_y_permisos.sql. SOLO LECTURA y agregadas: ningún dato
 -- personal ni fila suelta. Se ejecuta justo antes de aplicar; el resultado no se copia al repositorio.
 set transaction read only;
 with f as (

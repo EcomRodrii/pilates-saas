@@ -1,4 +1,4 @@
--- Marcha atrás de 20261222160000_usuarios_y_permisos.sql. NO es una migración: se ejecuta a mano,
+-- Marcha atrás de 20261222190000_usuarios_y_permisos.sql. NO es una migración: se ejecuta a mano,
 -- después de revertir el despliegue y solo con autorización, en una sola transacción:
 --
 --   psql "$URL" --single-transaction -v ON_ERROR_STOP=1 -f docs/usuarios-permisos-marcha-atras.sql

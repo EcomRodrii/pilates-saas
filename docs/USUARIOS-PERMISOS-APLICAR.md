@@ -1,6 +1,6 @@
 # Usuarios y permisos: antes de aplicar la migración
 
-Migración: `supabase/migrations/20261222160000_usuarios_y_permisos.sql`. **Sin aplicar.** Se aplica antes de desplegar el código, y solo con autorización expresa.
+Migración: `supabase/migrations/20261222190000_usuarios_y_permisos.sql`. **Sin aplicar.** Se aplica antes de desplegar el código, y solo con autorización expresa.
 
 ## Qué cambia en la base de datos
 

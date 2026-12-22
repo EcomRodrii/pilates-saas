@@ -1,4 +1,4 @@
-// Usuarios y permisos (migración 20261222160000): quitar/devolver acceso, la ficha de la cuenta propietaria
+// Usuarios y permisos (migración 20261222190000): quitar/devolver acceso, la ficha de la cuenta propietaria
 // y la transferencia de la propiedad. Con DOS estudios: nada de uno alcanza al otro.
 //
 // Contra Postgres de verdad (job `calidad-rls`), como el resto de supabase/tests.
@@ -61,7 +61,7 @@ test('ensayo de la migración y de su marcha atrás con un equipo representativo
   assert.ok(!extras.error, extras.error?.message);
 
   const leer = (ruta: string) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
-  const migracion = leer('../migrations/20261222160000_usuarios_y_permisos.sql');
+  const migracion = leer('../migrations/20261222190000_usuarios_y_permisos.sql');
   const marchaAtras = leer('../../docs/usuarios-permisos-marcha-atras.sql');
   const sql = sqlLocal();
   const DESHACER = new Error('deshacer el ensayo');
