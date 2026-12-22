@@ -207,6 +207,7 @@ test('la línea de Actividad: un cobro y una ejecución interrumpida se describe
   // Lo de siempre fuera de un cobro.
   assert.equal(lineaActividad({ titulo: 'Bea lleva 6 semanas sin venir', nombreSocia: null, ok: false, resultado: { detalle: 'No se le ha enviado nada: no tiene email.' } }),
     'No se pudo completar: Bea lleva 6 semanas sin venir — No se le ha enviado nada: no tiene email.');
+  assert.equal(lineaActividad({ titulo, nombreSocia: 'Bea', ok: false, resultado: { detalle: 'No se sabe si le ha llegado.', incierto: true } }), 'Bea: No se sabe si le ha llegado.', 'incierto no es «no se pudo completar»');
   assert.equal(lineaActividad({ titulo: 'Aviso de horario', nombreSocia: null, ok: true, resultado: { detalle: 'Marcada como gestionada.' } }),
     'Gestionada: Aviso de horario');
   assert.equal(lineaActividad({ titulo: 'Bea', nombreSocia: 'Bea', ok: true, resultado: { detalle: 'WhatsApp enviado.' } }), 'Bea: WhatsApp enviado.');

@@ -79,6 +79,7 @@ test('detalleDeEnvio: las 16 frases son, letra por letra, las que escribía el c
     [{ ok: false, codigo: 'EMAIL_SIN_MENSAJE' }, null, 'Sin mensaje para el cliente para este tipo de recomendación'],
     [{ ok: false, codigo: 'EMAIL_NO_CONFIGURADO' }, null, 'Resend no configurado (RESEND_API_KEY)'],
     [{ ok: false, codigo: 'EMAIL_RECHAZADO' }, null, 'El proveedor de correo no ha aceptado el mensaje: no se le ha enviado nada.'],
+    [{ ok: false, codigo: 'EMAIL_INCIERTO' }, null, 'El proveedor de correo no ha confirmado el envío: no se sabe si le ha llegado, y no se ha vuelto a enviar para no duplicarlo.'],
     [{ ok: false, codigo: 'NO_LLEGA', noLlega: { ...noLlega, sinPermisoOfertas: true } }, null, 'No se le ha enviado nada: no ha aceptado recibir ofertas del estudio.'],
     [{ ok: false, codigo: 'NO_LLEGA', noLlega: { ...noLlega, tieneEmail: false } }, null, 'No se le ha enviado nada: no tiene email.'],
     [{ ok: false, codigo: 'NO_LLEGA', noLlega: { ...noLlega, correoRoto: true, porWhatsapp: true } }, null, 'No se le ha enviado nada: su correo está marcado como roto y el WhatsApp del estudio no está conectado.'],
@@ -93,13 +94,13 @@ test('detalleDeEnvio: las 16 frases son, letra por letra, las que escribía el c
     [{ ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' }, null, 'No se le ha enviado nada: WhatsApp no ha aceptado el mensaje y no hay email por el que mandárselo.'],
     [{ ok: true, codigo: 'CONTACTO_EMAIL_ENVIADO' }, null, 'Mensaje enviado por email'],
   ];
-  // Los 17 códigos, todos cubiertos.
+  // Los 18 códigos; `CONTACTO_WHATSAPP_INCIERTO` tiene su prueba en reserva-contacto.
   const codigos: CodigoEnvio[] = [
-    'EMAIL_ENVIADO', 'EMAIL_SIN_CLIENTE', 'EMAIL_SIN_FICHA', 'EMAIL_SIN_DIRECCION', 'EMAIL_SIN_MENSAJE', 'EMAIL_NO_CONFIGURADO', 'EMAIL_RECHAZADO',
+    'EMAIL_ENVIADO', 'EMAIL_SIN_CLIENTE', 'EMAIL_SIN_FICHA', 'EMAIL_SIN_DIRECCION', 'EMAIL_SIN_MENSAJE', 'EMAIL_NO_CONFIGURADO', 'EMAIL_RECHAZADO', 'EMAIL_INCIERTO',
     'NO_LLEGA', 'INVITACION_NO_SALE', 'CONTACTO_SIN_CLIENTE', 'CONTACTO_SIN_MENSAJE', 'CONTACTO_SIN_FICHA', 'CONTACTO_DEUDA_SIN_COMPROBAR', 'CONTACTO_DEUDA_SALDADA',
     'CONTACTO_WHATSAPP_ENVIADO', 'CONTACTO_WHATSAPP_RECHAZADO', 'CONTACTO_EMAIL_ENVIADO',
   ];
-  assert.equal(codigos.length, 17);
+  assert.equal(codigos.length, 18);
   assert.deepEqual(new Set(esperadas.map(([r]) => r.codigo)), new Set(codigos));
   for (const [r, codigo, frase] of esperadas) assert.equal(detalleDeEnvio(r, codigo), frase, r.codigo);
   // Sin el código de descuento disponible, no se inventa uno.
@@ -145,7 +146,7 @@ test('un envío sin confirmar, o que no sale en un reintento, se cierra como inc
   // Entre un intento y otro retiró el permiso o pagó: el primero pudo salir igual.
   for (const codigo of ['NO_LLEGA', 'CONTACTO_DEUDA_SALDADA'] as const) assert.equal(envioIncierto(conReintento({ ok: false, codigo }, 1)), true, codigo);
   assert.equal(envioIncierto(conReintento({ ok: true, codigo: 'EMAIL_ENVIADO' }, 2)), false);
-  assert.equal(envioIncierto(conReintento({ ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' }, 1)), false, 'el WhatsApp anota lo suyo');
+  assert.equal(envioIncierto(conReintento({ ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' }, 1)), true, 'el intento anterior pudo salir por el email de respaldo');
   assert.match(detalleDeEnvio({ ok: false, codigo: 'EMAIL_INCIERTO' }, null), /no se sabe si le ha llegado/);
   assert.doesNotMatch(detalleDeEnvio(conReintento(rechazado, 1), null), /no se le ha enviado nada/);
   // Y el ejecutor lo usa en los dos envíos y al cerrar.

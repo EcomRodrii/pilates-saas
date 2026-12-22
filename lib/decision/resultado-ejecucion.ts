@@ -273,7 +273,7 @@ export function detalleInterrumpida(accionTipo: string, efecto?: string | null):
 
 /**
  * La línea de Actividad de una recomendación aprobada, cuando el ejecutor la
- * cierra (o cuando no ha podido). Un cobro y una ejecución interrumpida se
+ * cierra (o cuando no ha podido). Un cobro, una ejecución interrumpida y un envío incierto se
  * describen solos —`detalleCobro` dice si entró, si no y por qué, o que no se
  * sabe—, así que no llevan delante «No se pudo completar»: con un cobro sin
  * confirmar o cobrado sin registrar, eso era falso.
@@ -282,7 +282,7 @@ export function lineaActividad(p: {
   titulo: string; nombreSocia: string | null; ok: boolean; resultado: ResultadoEjecucion;
 }): string {
   const { titulo, nombreSocia, ok, resultado } = p;
-  if (resultado.cobro || resultado.interrumpida) {
+  if (resultado.cobro || resultado.interrumpida || resultado.incierto) {
     return nombreSocia ? `${nombreSocia}: ${resultado.detalle}` : `${titulo} — ${resultado.detalle}`;
   }
   if (!ok) return `No se pudo completar: ${titulo} — ${resultado.detalle}`;
