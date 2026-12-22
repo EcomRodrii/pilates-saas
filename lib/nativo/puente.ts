@@ -235,14 +235,30 @@ export async function estiloBarraDeEstado(tinta: TintaBarra): Promise<void> {
 
 // ─── Avisos push (APNs) ───────────────────────────────────────────────────
 
-/** Saca el aviso de iOS «¿Permitir notificaciones?» si aún no se le ha preguntado. No registra nada. */
+/** Deja rastro en Sentry de lo que hace la parte nativa. Nunca rompe lo que lo llama. */
+async function telemetria(mensaje: string, datos: Record<string, unknown> = {}): Promise<void> {
+  try {
+    const { capturarMensaje } = await import('../sentry-cliente.ts');
+    capturarMensaje(mensaje, 'info', { tags: { area: 'ios-nativo' }, extra: datos });
+  } catch { /* sin Sentry no pasa nada */ }
+}
+
+/** Se avisa en la ventana al concederse el permiso, para registrar el iPhone en ese momento. */
+export const AVISOS_CONCEDIDOS = 'tentare:avisos-concedidos';
+
+/** Saca el aviso de iOS «¿Permitir notificaciones?» si aún no se le ha preguntado. El registro lo hace `RegistroSW`. */
 export async function pedirPermisoPushNativo(): Promise<void> {
   if (!esAppNativa()) return;
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     const { receive } = await PushNotifications.checkPermissions();
-    if (receive === 'prompt' || receive === 'prompt-with-rationale') await PushNotifications.requestPermissions();
-  } catch { /* sin plugin no hay aviso que sacar */ }
+    if (receive !== 'prompt' && receive !== 'prompt-with-rationale') return;
+    const r = await PushNotifications.requestPermissions();
+    void telemetria('avisos: diálogo de permiso contestado', { resultado: r.receive });
+    if (r.receive === 'granted') window.dispatchEvent(new Event(AVISOS_CONCEDIDOS));
+  } catch (e) {
+    void telemetria('avisos: no se ha podido pedir el permiso', { error: String(e) });
+  }
 }
 
 /**
@@ -289,6 +305,18 @@ export async function registrarPushNativo(): Promise<{ token: string } | { error
 }
 
 /** El permiso de avisos de la app, SIN pedirlo: para pintar el estado. */
+/**
+ * Este aparato deja de recibir push, sin depender de la red ni del servidor (solo afecta a este
+ * iPhone). El siguiente `registrarPushNativo` lo vuelve a apuntar. Nunca lanza.
+ */
+export async function quitarPushNativo(): Promise<void> {
+  if (!esAppNativa()) return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    await PushNotifications.unregister();
+  } catch { /* cerrar sesión no puede depender de esto */ }
+}
+
 export async function permisoPushNativo(): Promise<'granted' | 'denied' | 'default'> {
   if (!esAppNativa()) return 'default';
   try {
@@ -679,7 +707,7 @@ export async function apagarBloqueoAlSalir(): Promise<void> {
 export type MomentoValoracion = 'primera-clase' | 'primer-objetivo' | 'semanas';
 
 interface PluginValoracion {
-  pedir(o: { momentos: MomentoValoracion[] }): Promise<{ pedida: boolean }>;
+  pedir(o: { momentos: MomentoValoracion[] }): Promise<{ pedida: boolean; motivo?: string }>;
 }
 const conValoracion = pluginPropio<PluginValoracion>('Valoracion');
 
@@ -687,6 +715,11 @@ const conValoracion = pluginPropio<PluginValoracion>('Valoracion');
 export async function pedirValoracionAppStore(momentos: MomentoValoracion[]): Promise<void> {
   if (!esAppNativa() || momentos.length === 0) return;
   try {
-    await conValoracion((p) => p.pedir({ momentos }));
-  } catch { /* sin plugin no hay diálogo que sacar */ }
+    const r = await conValoracion((p) => p.pedir({ momentos }));
+    // «Solicitada» no es «vista»: StoreKit no dice si ha enseñado el diálogo.
+    if (r.pedida) void telemetria('valoracion: solicitada a StoreKit (no confirma que se haya visto)', { momentos });
+  } catch (e) {
+    // Lo normal aquí es un build anterior al plugin: la versión instalada no puede enseñar el diálogo.
+    void telemetria('valoracion: el build instalado no la admite', { error: String(e) });
+  }
 }
