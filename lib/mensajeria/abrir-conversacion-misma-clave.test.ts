@@ -43,7 +43,7 @@ const MIGRACIONES = join(RAIZ, 'supabase/migrations');
 function ultimaDefinicion(): { fichero: string; sql: string } {
   const candidatas = readdirSync(MIGRACIONES)
     .filter((f) => f.endsWith('.sql'))
-    .filter((f) => /function public\.abrir_conversacion/.test(readFileSync(join(MIGRACIONES, f), 'utf8')))
+    .filter((f) => /create (or replace )?function public\.abrir_conversacion/i.test(readFileSync(join(MIGRACIONES, f), 'utf8')))
     .sort();
   assert.ok(candidatas.length > 0, 'ninguna migración define abrir_conversacion: ¿cambió el nombre?');
   const fichero = candidatas[candidatas.length - 1];
