@@ -28,6 +28,7 @@ import {
 import { MembresiasContratadas } from '@/components/membresias/contratadas';
 import { EditorTarifa } from '@/components/membresias/editor-tarifa';
 import { EditorProducto, type PosFormData } from '@/components/membresias/editor-producto';
+import { PantallaVacia } from '@/components/dashboard/vivo';
 import { Insignia, Vacio, botonPrimario, botonSecundario, tarjetaPn } from '@/components/membresias/polaris';
 
 type Tab = 'planes' | 'contratadas' | 'regalo' | 'pos';
@@ -341,7 +342,7 @@ export default function Productos() {
         <div data-vistas-en-menu className="flex w-fit max-w-full gap-1 overflow-x-auto">
           {TABS.map(([v, l]) => (
             <button key={v} type="button" onClick={() => setTab(v)} aria-pressed={tab === v}
-              className={cn('zona-tactil shrink-0 whitespace-nowrap rounded-[var(--pn-radio-interior,0.5rem)] px-3 py-1.5 text-[13px] font-medium transition-colors', tab === v ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+              className={cn('zona-tactil shrink-0 whitespace-nowrap rounded-[var(--pn-radio-interior,0.5rem)] px-3 py-1.5 text-[13px] font-medium transition-colors tactil:min-h-11', tab === v ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground')}>
               {l}
             </button>
           ))}
@@ -369,7 +370,7 @@ export default function Productos() {
                   onChange={e => setBusqueda(e.target.value)}
                   placeholder={`Buscar en ${buscarEn}...`}
                   aria-label={`Buscar en ${buscarEn}`}
-                  className="min-h-11 w-full rounded-[var(--pn-radio-interior,0.5rem)] bg-transparent pl-8 pr-2 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring md:min-h-7 md:text-[13px]"
+                  className="min-h-11 w-full rounded-[var(--pn-radio-interior,0.5rem)] bg-transparent pl-8 pr-2 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring md:min-h-7 md:text-[13px] tactil:min-h-11 tactil:md:min-h-11"
                 />
               </label>
               <SelectorVista valor={vistaPaquetes} onCambio={setVistaPaquetes} />
@@ -419,10 +420,19 @@ export default function Productos() {
       {tab === 'regalo' && <PanelRegalo onVendiendo={setVendiendoRegalo} />}
 
       {tab === 'pos' && dataLoaded && productosPOS.length === 0 && (
-        <Vacio Icono={ShoppingBag} titulo="Vende algo más que clases"
-          texto="Agua, calcetines antideslizantes, toallas… Lo que añadas aquí se cobra en la Caja, junto con los bonos y las clases sueltas, y queda apuntado con lo demás.">
-          <button type="button" onClick={() => setPosModal('new')} className={botonPrimario}><Plus size={14} aria-hidden />Añadir mi primer producto</button>
-        </Vacio>
+        <PantallaVacia
+          imagen="paquetes"
+          tono="magenta"
+          Icono={ShoppingBag}
+          titulo="Vende algo más que clases"
+          texto="Lo que añadas aquí se cobra en la Caja, junto con los bonos y las clases sueltas, y queda apuntado con lo demás."
+          ejemplos={[
+            { accion: 'Agua o una bebida', cuando: 'para quien sale de clase' },
+            { accion: 'Calcetines antideslizantes', cuando: 'que te piden en la sala' },
+            { accion: 'Una toalla o una esterilla', cuando: 'con su precio y su categoría' },
+          ]}
+          accion={{ label: 'Añadir mi primer producto', onClick: () => setPosModal('new'), Icono: Plus }}
+        />
       )}
       {tab === 'pos' && productosPOS.length > 0 && (
         <div className={cn(tarjetaPn, 'overflow-hidden')}>

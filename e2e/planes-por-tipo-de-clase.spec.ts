@@ -134,12 +134,9 @@ function planRow(id: string, nombre: string): Record<string, unknown> {
 }
 
 async function abrirPlanes(page: Page) {
-  // Las tarifas viven solo en Paquetes desde el 13-sep (Configuración → Planes
-  // y tarifas se quitó). Paquetes abre en «Cuotas»: los planes de este
-  // spec son bonos, así que se entra en su pestaña.
+  // Paquetes abre en «Todos»: los bonos de este spec salen sin filtrar.
   await page.goto('/productos');
   await expect(page.getByRole('button', { name: 'Crear tarifa', exact: true })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('group', { name: 'Tipo de tarifa' }).getByRole('button', { name: /^Bonos/ }).click();
 }
 
 test.describe('Un bono que solo vale para ciertas clases', () => {
@@ -149,6 +146,8 @@ test.describe('Un bono que solo vale para ciertas clases', () => {
     await abrirPlanes(page);
 
     await page.getByRole('button', { name: 'Crear tarifa', exact: true }).click();
+    // Desde «Todos» el alta propone cuota: aquí se quiere un bono.
+    await page.getByRole('radio', { name: /Bono de sesiones/ }).click();
     await page.getByPlaceholder('Ej. Bono 4 clases').fill('Bono 10 Reformer');
     // `exact`: `getByPlaceholder` es SUBCADENA, y «4» también casa con el
     // «Ej. Bono 4 clases» del nombre (modo estricto → dos elementos).
@@ -242,12 +241,13 @@ test.describe('El tipo de tarifa se dice en castellano', () => {
     await seedSesionDeDuena(page);
     await abrirPlanes(page);
 
-    await expect(page.getByText('Bono 10 sesiones')).toBeVisible();
+    await expect(page.getByTestId('fila-plan').getByText('Bono 10 sesiones')).toBeVisible();
     await expect(page.getByText('BONO', { exact: true })).toHaveCount(0);
   });
 
   test('las pestañas de tipo tampoco', async ({ page }) => {
-    await mockBackend(page);
+    // Sin tarifas no hay filtro que mirar: el catálogo vacío es su propia pantalla.
+    await mockBackend(page, { planesIniciales: [planRow('plan-1', 'Bono 10 sesiones')] });
     await seedSesionDeDuena(page);
     await abrirPlanes(page);
 

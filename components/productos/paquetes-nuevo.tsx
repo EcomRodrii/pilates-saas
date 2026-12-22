@@ -84,7 +84,7 @@ export function CifrasPaquetes({ planes, suscripciones, verFinanzas, onTipo }: {
 // ─── Filtro por tipo ──────────────────────────────────────────────────────────
 
 const pestanaCls = (activo: boolean) => cn(
-  'zona-tactil inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--pn-radio-interior,0.5rem)] px-2.5 text-[13px] font-medium transition-colors md:min-h-7',
+  'zona-tactil inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--pn-radio-interior,0.5rem)] px-2.5 text-[13px] font-medium transition-colors md:min-h-7 tactil:min-h-11 tactil:md:min-h-11',
   activo ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
 );
 
@@ -212,7 +212,7 @@ export function SelectorVista({ valor, onCambio }: { valor: VistaPaquetes; onCam
   return (
     <span role="group" aria-label="Cómo verlas" className="inline-flex shrink-0 gap-1">
       {([['lista', 'Lista', List], ['tarjetas', 'Tarjetas', LayoutGrid]] as const).map(([v, texto, Icono]) => (
-        <button key={v} type="button" aria-pressed={valor === v} aria-label={texto} title={texto} onClick={() => onCambio(v)} className={cn(pestanaCls(valor === v), 'min-w-9 justify-center md:min-w-7')}>
+        <button key={v} type="button" aria-pressed={valor === v} aria-label={texto} title={texto} onClick={() => onCambio(v)} className={cn(pestanaCls(valor === v), 'min-w-9 justify-center md:min-w-7 tactil:min-w-11 tactil:md:min-w-11')}>
           <Icono size={14} aria-hidden />
         </button>
       ))}
