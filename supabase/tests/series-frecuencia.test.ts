@@ -1,5 +1,6 @@
 // Recurrencia cada N semanas, mensual y excepciones de una fecha (migración
 // 20261222200000), contra Postgres de verdad (job `calidad-rls`).
+import { filasDeSerieNueva } from '../../lib/series/preparar-serie.ts';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal, crearSocia, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
@@ -378,5 +379,27 @@ test('reducir la sala con una sola clase futura: la renovación respeta el aforo
     const [ultima] = await sql<{ a: number; e: boolean }[]>`
       select aforo_maximo as a, es_excepcion as e from public.sesiones where serie_id = ${serieId} order by inicio desc limit 1`;
     assert.deepEqual([ultima.a, ultima.e], [6, false]);
+  });
+});
+
+test('la fecha omitida al final del alta no reaparece al renovar, y el patrón registrado se respeta', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 3);
+    const serieId = `serie-prueba-${studioId}`;
+    const fechas = await dias(martes, [0, 14]);
+    const omitida = await masDias(martes, 28);
+    const filas = filasDeSerieNueva(
+      { serieId, cadaSemanas: 2, semanaDelMes: null, sinFin: false, fechas, omitidas: [omitida] }, studioId, null);
+    assert.ok(!(await admin.from('series').insert(filas.serie)).error);
+    assert.ok(!(await admin.from('series_periodos').insert(filas.periodo)).error);
+    for (const f of fechas) {
+      await sql`insert into public.sesiones (id, studio_id, sala_id, inicio, fin, aforo_maximo, serie_id)
+        values (${`${serieId}-${f}`}, ${studioId}, ${salaId}, (${f}::date + time '10:00') at time zone 'Europe/Madrid',
+                (${f}::date + time '11:00') at time zone 'Europe/Madrid', 8, ${serieId})`;
+    }
+    await renovarOk(studioId, serieId, 4);
+    const creadas = await sql<{ d: string }[]>`
+      select (inicio at time zone 'Europe/Madrid')::date::text as d from public.sesiones where serie_id = ${serieId} order by inicio`;
+    assert.deepEqual(creadas.map((c) => c.d), [...fechas, await masDias(martes, 42), await masDias(martes, 56)]);
   });
 });

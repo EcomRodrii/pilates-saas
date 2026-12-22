@@ -26,7 +26,7 @@ const AUTH_UID = 'auth-e2e-duena';
 const STUDIO_ID = 'studio-test';
 const STORAGE_KEY = 'sb-example-auth-token';
 
-// Miércoles 5 de agosto de 2026, mediodía en Madrid.
+// Miércoles 5 de agosto de 2026, primera hora en Madrid.
 const AHORA = new Date('2026-08-05T08:00:00+02:00');
 
 const TIPO_BASE = { studio_id: STUDIO_ID, color: '#F7A6C4', descripcion: null, nivel: 'TODOS', foto_url: null };
@@ -50,6 +50,7 @@ function json(route: Route, body: unknown, status = 200) {
 }
 
 interface Opciones {
+  falloAlRegistrar?: boolean;
   studio?: Record<string, unknown>;
   horario?: { dia_semana: number; abierto: boolean; hora_apertura: string | null; hora_cierre: string | null }[];
   /** Cómo contesta la base de datos al crear. */
@@ -103,6 +104,12 @@ async function montar(page: Page, o: Opciones = {}) {
   await page.route('**/rest/v1/instructores**', route => json(route, INSTRUCTORES));
 
   const inserts: unknown[] = [];
+  const registradas: { omitidas: string[]; fechas: string[]; serieId: string }[] = [];
+  await page.route('**/api/series/renovar', route => {
+    if (route.request().method() === 'GET') return json(route, { ok: true, series: [] });
+    registradas.push(route.request().postDataJSON());
+    return o.falloAlRegistrar ? json(route, { error: 'no' }, 500) : json(route, { ok: true });
+  });
   await page.route('**/rest/v1/sesiones**', route => {
     if (route.request().method() === 'GET') return json(route, [OCUPADA]);
     inserts.push(route.request().postDataJSON());
@@ -123,12 +130,12 @@ async function montar(page: Page, o: Opciones = {}) {
   await expect(cajon).toBeVisible();
   // «Empezar»: una sola vez, con el primer tipo de clase.
   if (!o.sinEmpezar) await cajon.getByTestId('empezar-con-tipo').first().click();
-  return { cajon, inserts, tiposInsertados, orden };
+  return { cajon, inserts, tiposInsertados, orden, registradas };
 }
 
 test.describe('Nueva clase: se repite', () => {
   test('un solape en una semana posterior se lista con fecha y motivo, se salta, y el resto se crea en un insert', async ({ page }) => {
-    const { cajon, inserts } = await montar(page);
+    const { cajon, inserts, registradas } = await montar(page);
 
     await cajon.getByRole('radio', { name: 'Cada semana' }).click();
     // Arranca con el día de la fecha (miércoles) y cuatro semanas: 5, 12, 19 y 26.
@@ -149,6 +156,9 @@ test.describe('Nueva clase: se repite', () => {
     const filas = inserts[0] as { inicio: string; serie_id: string | null }[];
     expect(filas.map(f => f.inicio.slice(0, 10))).toEqual(['2026-08-05', '2026-08-12', '2026-08-26']);
     expect(new Set(filas.map(f => f.serie_id)).size, 'una sola serie').toBe(1);
+    // La saltada queda apuntada antes de crear: renovar no la recreará.
+    expect(registradas).toHaveLength(1);
+    expect(registradas[0]).toMatchObject({ serieId: filas[0].serie_id, omitidas: ['2026-08-19'] });
     await expect(cajon).toBeHidden();
   });
 
@@ -181,6 +191,17 @@ test.describe('Nueva clase: se repite', () => {
     expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
     await expect(page.getByText(/creada/)).toHaveCount(0);
     // Sigue abierto con lo que había, para cambiarlo y volver a intentarlo.
+    await expect(cajon.getByRole('button', { name: 'Crear 3 clases' })).toBeEnabled();
+  });
+
+  test('si no se puede registrar la repetición, no se crea ninguna clase', async ({ page }) => {
+    const { cajon, inserts } = await montar(page, { falloAlRegistrar: true });
+
+    await cajon.getByRole('radio', { name: 'Cada semana' }).click();
+    await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
+
+    await expect(cajon.getByRole('alert').filter({ hasText: 'no se ha creado ninguna clase' })).toBeVisible();
+    expect(inserts).toHaveLength(0);
     await expect(cajon.getByRole('button', { name: 'Crear 3 clases' })).toBeEnabled();
   });
 

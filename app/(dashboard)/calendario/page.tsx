@@ -44,7 +44,8 @@ import { marcaReserva, textoTrasQuitar } from '@/lib/plazas-fijas-cancelacion';
 import { usePlataformasActivas } from '@/components/configuracion/plataformas-externas';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { type OpcionesSerie, FormularioNuevaClase, type InicialNuevaClase, type SesionNueva, type SlotConTipo } from '@/components/calendario/formulario-nueva-clase';
-import { fijarPatronSerie } from '@/lib/series-renovacion-cliente';
+import { prepararSerie } from '@/lib/series-renovacion-cliente';
+import { omitidasDeLaSerie } from '@/lib/series/preparar-serie';
 import { inputCls } from '@/components/calendario/campos-clase';
 import { salaHabitualDelTipo } from '@/lib/calendario/sala-habitual';
 import { FormularioEditarClase, plazasDeEdicionInvalidas, type DatosEdicionClase } from '@/components/calendario/formulario-editar-clase';
@@ -1041,14 +1042,20 @@ export default function Calendario() {
     const eraLaPrimera = sinNingunaClase;
     // Una serie «sin fin» o que no es de cada semana lo es aunque hoy tenga una clase.
     const conPatron = serie.sinFin || serie.cadaSemanas > 1 || serie.semanaDelMes != null;
-    const resSerie = nuevas.length > 1 || conPatron ? await addSesionesSerie(nuevas) : null;
+    const enSerie = nuevas.length > 1 || conPatron || (serie.repite && serie.omitidas.length > 0);
+    // La serie se registra antes que sus clases, con su patrón y lo que se salta:
+    // si no se puede, no se crea nada distinto de lo pedido.
+    const registrar = conPatron || serie.omitidas.length > 0;
+    const resSerie = enSerie ? await addSesionesSerie(nuevas, registrar ? async series => {
+      for (const { serieId, sesiones: suyas } of series) {
+        const fechas = suyas.map(s => diaEnEstudio(s.inicio));
+        const r = await prepararSerie({ ...serie, serieId, fechas, omitidas: omitidasDeLaSerie(fechas, serie.omitidas) });
+        if (!r.ok) return r;
+      }
+      return { ok: true };
+    } : undefined) : null;
     const res = resSerie ?? await addSesion(nuevas[0]);
     if (!res.ok) return res;
-    let sinPatron = false;
-    if (conPatron) {
-      const r = await Promise.all((resSerie?.serieIds ?? []).map(id => fijarPatronSerie(id, serie)));
-      sinPatron = r.some(ok => !ok);
-    }
 
     if (nuevas.length > 1) invalidarHorario();
     const { navego: otraSemana } = invalidarCacheSerieYNavegarSiHaceFalta(nuevas.map(s => new Date(s.inicio)));
@@ -1061,8 +1068,7 @@ export default function Calendario() {
     const saltos = saltadas.length === 0 ? ''
       : ` · ${saltadas.length === 1 ? 'se ha saltado el' : 'se han saltado:'} ${saltadas.slice(0, 3).join(', ')}${saltadas.length > 3 ? ` y ${saltadas.length - 3} más` : ''}`;
     const texto = `${cuantas}${saltos}${otraSemana ? ' — te llevo a esa semana' : ''}`;
-    if (sinPatron) showToastError(`${texto}. No se ha podido guardar cada cuánto se repite: si la alargas saldrá semanal. Para evitarlo, cancélala y vuelve a crearla.`);
-    else showToast(texto);
+    showToast(texto);
     setShowForm(null);
     if (eraLaPrimera && studio?.slug) setPrimeraClaseCreada(nuevas.length);
     return res;

@@ -9,10 +9,11 @@ import {
 } from '@/lib/series-renovacion';
 import { reservarPlazasFijasRenovadas } from '@/lib/series/plazas-tras-renovar';
 import { MAX_CADA_SEMANAS } from '@/lib/calendario/nueva-clase';
+import { filasDeSerieNueva } from '@/lib/series/preparar-serie';
 
 export const dynamic = 'force-dynamic';
 
-const ACCIONES = ['simular', 'renovar', 'no_renovar', 'reactivar', 'automatica', 'patron'] as const;
+const ACCIONES = ['simular', 'renovar', 'no_renovar', 'reactivar', 'automatica', 'preparar'] as const;
 type Accion = (typeof ACCIONES)[number];
 
 // Renovar una serie (una clase que se repite) desde el panel.
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   const body = (await req.json().catch(() => null)) as
-    { serieId?: unknown; accion?: unknown; semanas?: unknown; periodoVisto?: unknown; activar?: unknown; cadaSemanas?: unknown; semanaDelMes?: unknown } | null;
+    { serieId?: unknown; accion?: unknown; semanas?: unknown; periodoVisto?: unknown; activar?: unknown; cadaSemanas?: unknown; semanaDelMes?: unknown; fechas?: unknown; omitidas?: unknown } | null;
   const serieId = typeof body?.serieId === 'string' ? body.serieId : '';
   const accion = ACCIONES.find(a => a === body?.accion) as Accion | undefined;
   if (!serieId || !accion) return NextResponse.json({ error: 'Falta la clase o la acción' }, { status: 400 });
@@ -47,21 +48,29 @@ export async function POST(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
   try {
-    // El patrón con el que `renovar_serie` alarga la serie, y si se alarga sola
-    // (es lo que hay detrás de «sin fecha de fin»). Se pone justo al crearla.
-    if (accion === 'patron') {
+    // La serie que se va a crear (patrón y fechas omitidas), antes que sus clases.
+    // Un INSERT a secas: un id que ya existe, sea de quien sea, no se toca.
+    if (accion === 'preparar') {
       const cada = body?.cadaSemanas;
       const semanaDelMes = body?.semanaDelMes ?? null;
       const entero = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
-      if (!entero(cada, 1, MAX_CADA_SEMANAS) || (semanaDelMes !== null && !entero(semanaDelMes, 1, 5)) || typeof body?.activar !== 'boolean') {
+      const listaFechas = (v: unknown, min: number): v is string[] => Array.isArray(v) && v.length >= min && v.length <= 400
+        && v.every(f => typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f)));
+      if (!/^serie-[\w-]{4,80}$/.test(serieId) || !entero(cada, 1, MAX_CADA_SEMANAS) || (semanaDelMes !== null && !entero(semanaDelMes, 1, 5))
+        || typeof body?.activar !== 'boolean' || !listaFechas(body.fechas, 1) || !listaFechas(body.omitidas, 0)) {
         return NextResponse.json({ error: 'No se entiende la repetición elegida' }, { status: 400 });
       }
-      const { data, error } = await admin.from('series')
-        .update({ cada_semanas: cada, semana_del_mes: semanaDelMes, renovacion_automatica: body.activar, ...(body.activar ? { no_renovar: false } : {}) })
-        .eq('id', serieId).eq('studio_id', sesion.studioId)
-        .select('id').maybeSingle();
+      const filas = filasDeSerieNueva(
+        { serieId, cadaSemanas: cada, semanaDelMes, sinFin: body.activar, fechas: body.fechas, omitidas: body.omitidas },
+        sesion.studioId, sesion.userId,
+      );
+      const { error } = await admin.from('series').insert(filas.serie);
       if (error) throw error;
-      if (!data) return NextResponse.json({ error: mensajeErrorRenovar('SERIE_NO_ENCONTRADA') }, { status: 404 });
+      const { error: errorPeriodo } = await admin.from('series_periodos').insert(filas.periodo);
+      if (errorPeriodo) {
+        await admin.from('series').delete().eq('id', serieId).eq('studio_id', sesion.studioId);
+        throw errorPeriodo;
+      }
       return NextResponse.json({ ok: true });
     }
 

@@ -562,7 +562,10 @@ interface StudioContextValue {
   updateSesion: (id: string, changes: Partial<Sesion>, opciones?: { enBloque?: boolean }) => Promise<ResultadoEscritura>;
   deleteSesion: (id: string) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   // Series de clases recurrentes (I-3)
-  addSesionesSerie: (fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[]) => Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }>;
+  addSesionesSerie: (
+    fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
+    antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
+  ) => Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }>;
   editarSerieDesde: (sesionId: string, changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string }) => Promise<ResultadoEscritura & { count?: number }>;
   cancelarSesionesConAviso: (sesiones: Sesion[]) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   asignarInstructoraASesiones: (ids: string[], instructorId: string | null) => Promise<ResultadoEscritura>;
@@ -3773,7 +3776,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // Cada `grupo` es su propia serie (un horario distinto por día = una serie por
   // horario, para que «esta y las siguientes» no iguale las horas). Todas van en
   // el mismo insert: o se crean todas o ninguna.
-  async function addSesionesSerie(fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[]): Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }> {
+  async function addSesionesSerie(
+    fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
+    antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
+  ): Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }> {
     if (fields.length === 0) return { ok: true };
     const porGrupo = new Map<string, string>();
     const studioId = getCurrentStudioId();
@@ -3781,6 +3787,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       if (!porGrupo.has(grupo)) porGrupo.set(grupo, `serie-${uid()}`);
       return { id: `ses-${uid()}`, studioId, serieId: porGrupo.get(grupo)!, ...f };
     });
+    if (antes) {
+      const previo = await antes([...porGrupo.values()].map(serieId => ({ serieId, sesiones: nuevas.filter(n => n.serieId === serieId) })));
+      if (!previo.ok) return previo;
+    }
     const res = await dbInsertSesionesBatch(nuevas);
     if (!res.ok) return res;
     setSesiones(prev => [...prev, ...nuevas]);

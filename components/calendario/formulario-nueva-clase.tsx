@@ -92,7 +92,11 @@ export type SlotConTipo = SlotSesion & { id: string; tipoClaseId?: string | null
 export type SesionNueva = Omit<Sesion, 'id' | 'studioId'> & { grupo?: string };
 
 /** Lo que la serie necesita saber además de sus clases. */
-export interface OpcionesSerie { cadaSemanas: number; semanaDelMes: number | null; sinFin: boolean }
+export interface OpcionesSerie {
+  repite: boolean; cadaSemanas: number; semanaDelMes: number | null; sinFin: boolean;
+  /** Fechas del patrón que no se crean (YYYY-MM-DD). */
+  omitidas: string[];
+}
 
 type Frecuencia = 'semanal' | 'quincenal' | 'mensual' | 'personalizada';
 type Fin = 'fecha' | 'numero' | 'sin_fin';
@@ -478,6 +482,8 @@ export function FormularioNuevaClase({
       cadaSemanas: repite && !mensual ? cadaSemanas : 1,
       semanaDelMes: repite && mensual ? semanaDelMes(fecha) : null,
       sinFin: repite && fin === 'sin_fin',
+      repite,
+      omitidas: repite ? plan.saltadas.map(s => s.fecha) : [],
     });
     guardandoRef.current = false;
     setGuardando(false);
