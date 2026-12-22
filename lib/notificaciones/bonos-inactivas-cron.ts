@@ -141,17 +141,16 @@ export async function barrerClientasInactivas(): Promise<{ estudios: number; pub
  */
 export function inactivasQueAvisar(
   reservas: readonly { socio_id: string | null; sesion_id: string; creado_en: string }[],
-  inicioById: ReadonlyMap<string, number>, limite: number,
+  claseById: ReadonlyMap<string, { inicio: string; fin: string }>, limite: number,
 ): Map<string, number> {
-  const ultima = new Map<string, { t: number; creadoEn: string }>();
+  const ultima = new Map<string, { t: number; importada: boolean }>();
   for (const r of reservas) {
-    const t = inicioById.get(r.sesion_id);
-    if (t == null || !r.socio_id) continue;
-    if (t > (ultima.get(r.socio_id)?.t ?? 0)) ultima.set(r.socio_id, { t, creadoEn: r.creado_en });
+    const clase = claseById.get(r.sesion_id);
+    if (!clase || !r.socio_id) continue;
+    const t = new Date(clase.inicio).getTime();
+    if (t > (ultima.get(r.socio_id)?.t ?? 0)) ultima.set(r.socio_id, { t, importada: apuntadaDespuesDeLaClase(r.creado_en, clase.fin) });
   }
-  return new Map([...ultima]
-    .filter(([, u]) => u.t < limite && !apuntadaDespuesDeLaClase(u.creadoEn, new Date(u.t).toISOString()))
-    .map(([id, u]) => [id, u.t]));
+  return new Map([...ultima].filter(([, u]) => u.t < limite && !u.importada).map(([id, u]) => [id, u.t]));
 }
 
 async function inactivas(admin: SupabaseClient, studioId: string) {
@@ -159,21 +158,21 @@ async function inactivas(admin: SupabaseClient, studioId: string) {
   const hace180 = new Date(ahora - 180 * 24 * 3600_000).toISOString();
   const hace30 = ahora - 30 * 24 * 3600_000;
   // Sesiones pasadas del estudio en la ventana (para acotar el escaneo).
-  const sesionesR = await fetchAllRows<{ id: string; inicio: string }>(
+  const sesionesR = await fetchAllRows<{ id: string; inicio: string; fin: string }>(
     studioId, 'sesiones',
-    (from, to) => admin.from('sesiones').select('id, inicio')
+    (from, to) => admin.from('sesiones').select('id, inicio, fin')
       .eq('studio_id', studioId).gte('inicio', hace180).lte('inicio', new Date(ahora).toISOString()).order('id').range(from, to),
   );
   exigir(sesionesR.error, 'leyendo sesiones');
   const sesiones = sesionesR.data;
   if (!sesiones.length) return { publicados: 0 };
-  const inicioById = new Map(sesiones.map((s) => [s.id as string, new Date(s.inicio as string).getTime()]));
+  const claseById = new Map(sesiones.map((s) => [s.id, s]));
   const reservas = await leerEnLotes<{ socio_id: string | null; sesion_id: string; creado_en: string }>(
-    studioId, 'reservas', [...inicioById.keys()],
+    studioId, 'reservas', [...claseById.keys()],
     (lote, from, to) => admin.from('reservas').select('socio_id, sesion_id, creado_en')
       .eq('studio_id', studioId).in('estado', ['ASISTIDA', 'CONFIRMADA']).in('sesion_id', lote).order('id').range(from, to),
   );
-  const ultima = inactivasQueAvisar(reservas, inicioById, hace30);
+  const ultima = inactivasQueAvisar(reservas, claseById, hace30);
   const idsInactivas = [...ultima.keys()];
   if (!idsInactivas.length) return { publicados: 0 };
   const socios = await leerEnLotes<{ id: string; nombre: string | null; apellidos: string | null }>(
@@ -182,15 +181,15 @@ async function inactivas(admin: SupabaseClient, studioId: string) {
       .eq('studio_id', studioId).in('id', lote).order('id').range(from, to),
   );
   const nombre = new Map(socios.map((s) => [s.id as string, `${s.nombre ?? ''} ${s.apellidos ?? ''}`.trim() || 'Un cliente']));
-  const mes = new Date(ahora).toISOString().slice(0, 7);
   let publicados = 0;
-  for (const socioId of idsInactivas) {
-    const dias = Math.floor((ahora - (ultima.get(socioId) ?? ahora)) / (24 * 3600_000));
+  for (const [socioId, vino] of ultima) {
+    const dias = Math.floor((ahora - vino) / (24 * 3600_000));
     await publish({
       type: EVENTOS.SOCIA_INACTIVA, studioId,
       data: { socia: nombre.get(socioId) ?? 'Un cliente', dias, socioId },
       resource: { type: 'socio', id: socioId },
-      dedupKey: `inactiva:${socioId}:${mes}`,
+      // Por su última visita y no por mes: una ausencia, un aviso.
+      dedupKey: `inactiva:${socioId}:${hoyEnEstudio(new Date(vino))}`,
     });
     publicados++;
   }

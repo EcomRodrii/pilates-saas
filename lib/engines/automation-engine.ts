@@ -14,6 +14,7 @@ import type {
   PlanTarifa,
   TriggerRule,
 } from '@/lib/types';
+import { tieneHistorialPrevio } from '../clientas/estado.ts';
 import { ultimaAsistidaPorSocio, ausenciasSinAviso, huboAvisoInactividadReciente } from './senales-inactividad.ts';
 import { tieneConsentimientoMarketingVigente } from '../marketing/consentimiento.ts';
 import { cumpleMesDia, esCumpleEn } from '../socios/datos-privados.ts';
@@ -594,7 +595,9 @@ export function computeAutomationCandidatos(
     if (rule.trigger === 'NUEVA_SOCIA') {
       const diasSinReservar = (rule.condicion.diasSinReservar as number) ?? 2;
       const diasSinAsistir = (rule.condicion.diasSinAsistir as number) ?? 10;
-      socios.filter(s => s.activo).forEach(socio => {
+      // Quien viene de otra plataforma no es nueva: conserva su fecha de alta de allí, y
+      // al importarla se avisaba de golpe de toda la que no trajera asistencias.
+      socios.filter(s => s.activo && !tieneHistorialPrevio(s)).forEach(socio => {
         const diasDesdeAlta = Math.floor((now.getTime() - new Date(socio.fechaAlta).getTime()) / 86400000);
         if (diasDesdeAlta < diasSinReservar) return;
 

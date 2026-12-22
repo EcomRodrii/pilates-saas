@@ -1,6 +1,5 @@
 import type { AutomationLog, Reserva, Sesion } from '@/lib/types';
 import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
-import { hoyEnEstudio } from '../utils.ts';
 
 // Última asistencia real (reserva ASISTIDA) por socia — señal compartida
 // entre automation-engine.ts (AUSENCIA_DIAS) y marketing-automation-engine.ts
@@ -16,13 +15,12 @@ export function ultimaAsistidaPorSocio(reservas: readonly Reserva[], sesiones: r
 }
 
 /**
- * ¿Esta reserva se apuntó en un día posterior al de su clase? Es lo que hace una
- * importación de historial (`creado_en` = el día en que se importó). El mismo día
- * no cuenta: a quien llega sin reserva se la apunta con la clase ya empezada.
+ * ¿Esta reserva se apuntó con la clase ya terminada? Solo lo hace una importación de
+ * historial (`creado_en` = cuándo se importó): el mostrador y las plataformas no dejan,
+ * y a quien llega sin reserva se la apunta antes de que acabe.
  */
-export function apuntadaDespuesDeLaClase(creadoEn: string, inicioClase: string): boolean {
-  const apuntada = new Date(creadoEn), clase = new Date(inicioClase);
-  return apuntada > clase && hoyEnEstudio(apuntada) > hoyEnEstudio(clase);
+export function apuntadaDespuesDeLaClase(creadoEn: string, finClase: string): boolean {
+  return new Date(creadoEn) >= new Date(finClase);
 }
 
 /**
@@ -48,7 +46,7 @@ export function ausenciasSinAviso(reservas: readonly Reserva[], sesiones: readon
   const limite = now.getTime() - DIAS_CON_MEMORIA_DE_AVISOS * 86400000;
   const sinAviso = new Set<string>();
   for (const [socioId, a] of asistidaPorSocio(reservas, sesiones, (fecha, previa) => fecha > previa)) {
-    if (new Date(a.fecha).getTime() < limite || apuntadaDespuesDeLaClase(a.creadoEn, a.fecha)) sinAviso.add(socioId);
+    if (new Date(a.fecha).getTime() < limite || apuntadaDespuesDeLaClase(a.creadoEn, a.fin)) sinAviso.add(socioId);
   }
   return sinAviso;
 }
@@ -79,19 +77,20 @@ export function exigirHistorialCompleto(datosIncompletos: readonly string[]): vo
   if (faltan.length > 0) throw new Error(`automatizaciones: lectura a medias de ${faltan.join(' y ')}`);
 }
 
-interface Asistida { fecha: string; creadoEn: string }
+interface Asistida { fecha: string; fin: string; creadoEn: string }
 
 function asistidaPorSocio(
   reservas: readonly Reserva[], sesiones: readonly Sesion[], gana: (fecha: string, previa: string) => boolean,
 ): Map<string, Asistida> {
-  const inicioDe = new Map(sesiones.map(s => [s.id, s.inicio]));
+  const sesionDe = new Map(sesiones.map(s => [s.id, s]));
   const porSocio = new Map<string, Asistida>();
   for (const r of reservas) {
     if (r.estado !== 'ASISTIDA') continue;
-    const fecha = inicioDe.get(r.sesionId);
-    if (!fecha) continue;
+    const sesion = sesionDe.get(r.sesionId);
+    if (!sesion) continue;
+    const fecha = sesion.inicio;
     const previa = porSocio.get(r.socioId);
-    if (!previa || gana(fecha, previa.fecha)) porSocio.set(r.socioId, { fecha, creadoEn: r.creadoEn });
+    if (!previa || gana(fecha, previa.fecha)) porSocio.set(r.socioId, { fecha, fin: sesion.fin, creadoEn: r.creadoEn });
   }
   return porSocio;
 }

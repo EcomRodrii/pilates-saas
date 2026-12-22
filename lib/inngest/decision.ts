@@ -57,13 +57,13 @@ import { sesionDelEvento } from '@/lib/decision/analisis-en-curso';
 import { emitirDecisionMensajeDia } from '@/lib/notifications/emit';
 import {
   dbInsertDecisionSession, dbExisteDecisionSession, dbCerrarSesionInterrumpida, dbFinalizarDecisionSession, dbUpsertRecomendacion, dbTransicionarRecomendacion,
-  dbListPendientes, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
+  dbListPendientes, dbUltimaEjecucionPorClave, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
   dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
   dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
-import { seleccionarAutonomas } from '@/lib/decision/autonomia';
+import { seleccionarAutonomas, yaEscritaEnEstaAusencia } from '@/lib/decision/autonomia';
 import { limpiarTexto } from '@/lib/sentry-scrub';
 import type { Recomendacion, EspecialistaId, TipoRecomendacion, SnapshotEstudio } from '@/lib/decision/tipos';
 import type { ResultadoAnalisis } from '@/lib/decision/motor';
@@ -427,7 +427,10 @@ export const analizarEstudio = inngest.createFunction(
         if (!c) return (r.accion.tipo === 'ENVIAR_EMAIL' || r.accion.tipo === 'CONTACTO_MANUAL') && !!r.socioId && esComercial(r);
         return efectoAlAprobar(r, c) === 'MARCAR';
       };
-      const aprobables = pendientes.filter(r => !sinPorDonde(r));
+      // Una vez por ausencia: tras el cooldown vuelve a proponerse, pero ya no sale sola.
+      const deAusencia = pendientes.filter(r => 'diasSinVenir' in r.datosUsados).map(r => r.dedupeKey);
+      const ejecutadas = await dbUltimaEjecucionPorClave(studioId, deAusencia);
+      const aprobables = pendientes.filter(r => !sinPorDonde(r) && !yaEscritaEnEstaAusencia(r, ejecutadas, now));
       return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
     }));
 

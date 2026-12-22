@@ -268,12 +268,13 @@ export function frecuenciaHabitualPorTipoClase(socioId: string, tipoClaseId: str
  */
 export function ausenciaImportada(socioId: string, idx: IndicesSenal): boolean {
   const ultima = idx.asistidasPorSocio.get(socioId)?.[0];
-  if (ultima) return apuntadaDespuesDeLaClase(ultima.creadoEn, ultima.fecha);
+  // De una clase de hace más de 90 días la foto solo trae el inicio.
+  if (ultima) return apuntadaDespuesDeLaClase(ultima.creadoEn, idx.sesionPorId.get(ultima.sesionId)?.fin ?? ultima.inicioClase ?? ultima.fecha);
   // Nunca vino, solo faltó: importado si ninguna de esas faltas es de Tentare.
   const faltas = (idx.todasPorSocio.get(socioId) ?? []).filter(r => r.estado === 'NO_ASISTIO');
   return faltas.length > 0 && faltas.every(r => {
-    const inicio = idx.sesionPorId.get(r.sesionId)?.inicio;
-    return inicio !== undefined && apuntadaDespuesDeLaClase(r.creadoEn, inicio);
+    const fin = idx.sesionPorId.get(r.sesionId)?.fin;
+    return fin !== undefined && apuntadaDespuesDeLaClase(r.creadoEn, fin);
   });
 }
 

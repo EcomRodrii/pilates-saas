@@ -10,7 +10,7 @@ import { computeAutomationCandidatos } from './automation-engine.ts';
 import { computeAutomatizacionMktCandidatos } from './marketing-automation-engine.ts';
 import { MARCA_INACTIVIDAD, apuntadaDespuesDeLaClase, ausenciasSinAviso, ultimaAsistidaPorSocio } from './senales-inactividad.ts';
 import { retencion } from '../decision/especialistas/retencion.ts';
-import { AUTONOMIA_CONFIG_DEFAULT, MODOS_DEFAULT, seleccionarAutonomas } from '../decision/autonomia.ts';
+import { AUTONOMIA_CONFIG_DEFAULT, MODOS_DEFAULT, seleccionarAutonomas, yaEscritaEnEstaAusencia } from '../decision/autonomia.ts';
 import { resolverNivelAutonomiaPorTipo } from '../decision/confianza.ts';
 
 const DIA = 86400000;
@@ -28,7 +28,7 @@ let n = 0;
 function vino(socioId: string, en: number, creadoEn: string): Reserva {
   const sesionId = `clase-${en}`;
   if (!sesiones.some(s => s.id === sesionId)) {
-    sesiones.push({ id: sesionId, studioId: 'e1', tipoClaseId: 't', salaId: 's', instructorId: 'i', inicio: dia(en), fin: dia(en), aforoMaximo: 8, cancelada: false, notas: null, precioPuntual: null });
+    sesiones.push({ id: sesionId, studioId: 'e1', tipoClaseId: 't', salaId: 's', instructorId: 'i', inicio: dia(en), fin: new Date(Date.parse(dia(en)) + 3600000).toISOString(), aforoMaximo: 8, cancelada: false, notas: null, precioPuntual: null });
   }
   return { id: `r-${++n}`, studioId: 'e1', socioId, sesionId, estado: 'ASISTIDA', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, creadoEn };
 }
@@ -45,7 +45,7 @@ const mkt = (accion: Automatizacion['accion']): Automatizacion =>
 interface Aviso { dia: number; socio: string; que: string }
 
 /** El cron diario de `desde` a `hasta`. El día `d` solo existe lo apuntado hasta entonces. */
-function simular(socios: Socio[], reservas: Reserva[], desde: number, hasta: number, automatizaciones = [mkt('EMAIL')]): Aviso[] {
+function simular(socios: Socio[], reservas: Reserva[], desde: number, hasta: number, automatizaciones = [mkt('EMAIL')], falla: (d: number) => boolean = () => false): Aviso[] {
   const avisos: Aviso[] = [];
   const logs: AutomationLog[] = [];
   const consentimientosMarketing = new Map(socios.map(s => [s.id, TEXTO]));
@@ -60,7 +60,7 @@ function simular(socios: Socio[], reservas: Reserva[], desde: number, hasta: num
       avisos.push({ dia: d, socio: socioId, que });
       logs.push({
         id: `log-${++n}`, studioId: 'e1', ...origen, ruleName: '', socioId, socioNombre: '', pasoIndex: 0, accion,
-        resultado: accion === 'OFRECER_DESCUENTO' ? 'PENDIENTE_ADMIN' : 'EJECUTADO',
+        resultado: falla(d) ? 'FALLIDO' : accion === 'OFRECER_DESCUENTO' ? 'PENDIENTE_ADMIN' : 'EJECUTADO',
         detalle: `${MARCA_INACTIVIDAD} Email enviado a ${socioId}@ejemplo.test: "${que}"`, ejecutadoEn: now.toISOString(), proximaAccionEn: null, reciboId: null,
       });
     };
@@ -118,11 +118,33 @@ test('importar no silencia a las que ya estaban: solo se avisa a la que toca', (
   assert.equal(avisos.length, UNA_AUSENCIA.length);
 });
 
-test('se compara el día del estudio: apuntarla con la clase empezada, el mismo día, no es importar', () => {
-  assert.equal(apuntadaDespuesDeLaClase('2026-03-02T18:10:00Z', '2026-03-02T18:00:00Z'), false);
-  assert.equal(apuntadaDespuesDeLaClase('2026-03-01T10:00:00Z', '2026-03-02T18:00:00Z'), false);
-  // 23:30 UTC del día 2 ya es el día 3 en Madrid.
-  assert.equal(apuntadaDespuesDeLaClase('2026-03-02T23:30:00Z', '2026-03-02T18:00:00Z'), true);
+test('apuntarla con la clase en marcha no es importar; con la clase terminada, sí, aunque sea el mismo día', () => {
+  const FIN = '2026-03-02T19:00:00+00:00';
+  assert.equal(apuntadaDespuesDeLaClase('2026-03-01T10:00:00Z', FIN), false);
+  assert.equal(apuntadaDespuesDeLaClase('2026-03-02T18:10:00Z', FIN), false);
+  assert.equal(apuntadaDespuesDeLaClase('2026-03-02T20:00:00Z', FIN), true);
+});
+
+test('importar por la noche las clases de esa misma mañana tampoco dispara nada', () => {
+  const socios = Array.from({ length: 25 }, (_, i) => socio(`hoy${i}`));
+  const reservas = socios.map(s => vino(s.id, 0, new Date(Date.parse(dia(0)) + 2 * 3600000).toISOString()));
+  assert.deepEqual(simular(socios, reservas, 0, 120), []);
+});
+
+test('un envío que falla se reintenta hasta que sale, y entonces no se repite', () => {
+  const avisos = simular([socio('nativa')], [enTentare('nativa', 0)], 1, 13, [], d => d < 10);
+  assert.deepEqual(avisos.map(a => a.dia), [7, 8, 9, 10]);
+});
+
+test('«Cliente nuevo sin actividad» no salta con las importadas, que conservan su alta de hace años; con una nueva, una vez', () => {
+  const regla: AutomationRule = { ...REGLA, id: 'regla-nueva', trigger: 'NUEVA_SOCIA', condicion: {} };
+  const migradas = Array.from({ length: 40 }, (_, i): Socio => ({ ...socio(`mig${i}`), leadStage: 'ACTIVA' }));
+  const nueva = { ...socio('nueva'), fechaAlta: dia(-15).slice(0, 10) };
+  const c = computeAutomationCandidatos({
+    socios: [...migradas, nueva], sesiones, reservas: [], automationRules: [regla], automationLogs: [], automationLogsHistorico: [], recibos: [], tiposClase: [],
+    suscripciones: [], planesTarifa: [], consentimientosMarketing: new Map([...migradas, nueva].map(s => [s.id, TEXTO])), textoConsentimientoVigente: TEXTO,
+  }, IMPORTACION);
+  assert.deepEqual(c.map(x => [x.socio!.id, x.accion]), [['nueva', 'NOTIFICAR_ADMIN']]);
 });
 
 // ── Autopilot ───────────────────────────────────────────────────────────────
@@ -150,4 +172,14 @@ test('Autopilot: a la importada se la recomienda a la propietaria, pero no se le
   assert.deepEqual([deTentare, deFuera].map(r => r.map(x => x.tipo)), [['ENVIAR_REACTIVACION'], ['ENVIAR_REACTIVACION']], 'las dos se detectan');
   assert.equal(seleccionarAutonomas(deTentare, config, 0).length, 1);
   assert.equal(seleccionarAutonomas(deFuera, config, 0).length, 0);
+});
+
+test('Autopilot: tras escribirle una vez no vuelve a salir sola en la misma ausencia; en otra posterior, sí', () => {
+  const now = new Date('2026-06-01T06:00:00Z');
+  const r = { dedupeKey: 'RETENCION:ENVIAR_REACTIVACION:a', datosUsados: { diasSinVenir: 72 } };
+  const hace = (d: number) => new Map([[r.dedupeKey, new Date(now.getTime() - d * DIA).toISOString()]]);
+  assert.equal(yaEscritaEnEstaAusencia(r, hace(30), now), true, 'la oferta salió hace 30 días, ya sin venir');
+  assert.equal(yaEscritaEnEstaAusencia(r, hace(100), now), false, 'era de una ausencia anterior: luego volvió');
+  assert.equal(yaEscritaEnEstaAusencia(r, new Map(), now), false);
+  assert.equal(yaEscritaEnEstaAusencia({ ...r, datosUsados: {} }, hace(30), now), false, 'no es por ausencia');
 });
