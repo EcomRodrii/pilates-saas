@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
+import { olvidarCuentaGlobal } from '@/components/app-global/useCuentaGlobal';
 import { nombreDeCuenta } from '@/lib/nativo/nombre-apple';
 import { Marco } from '@/components/app-global/Marco';
 import { FotoFicha, useMisFichas } from '@/components/app-global/MisFichas';
@@ -53,6 +54,7 @@ export default function InformacionPersonal() {
     if (cambiaCuenta) {
       const { error } = await supabasePortal.auth.updateUser({ data: { nombre: n, full_name: n, telefono: t || null } });
       if (error) return fallar('No se ha podido guardar. Inténtalo de nuevo.');
+      olvidarCuentaGlobal();
       setInicial({ nombre: n, telefono: t }); setNombre(n); setTelefono(t);
     }
     for (const f of porGuardar) {

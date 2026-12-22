@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
-import { useAsync } from '@/lib/student/useAsync';
+import { olvidarVistasGuardadas, useAsync } from '@/lib/student/useAsync';
 import { useOnline } from '@/lib/student/useOnline';
 import { useToast } from '@/components/student/ui/Toast';
 import { Interruptor } from '@/components/student/ui/Interruptor';
@@ -45,6 +45,8 @@ export default function MiPerfilPage() {
     setGuardando(clave);
     const r = await guardarAjustes(estudio.id, { [clave]: valor });
     setGuardando(null);
+    // Esta pantalla edita: al volver no puede pintarse (ni tocarse) el ajuste de antes.
+    if (r.ok) olvidarVistasGuardadas();
     // Un ajuste de privacidad nunca se queda enseñando algo que no se guardó.
     if (!r.ok) {
       setCambios((c) => ({ ...c, [clave]: antes }));

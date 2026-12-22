@@ -171,6 +171,9 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   await page.route('**/api/public/ranking*', (r) => { contar(r); return r.fulfill(json({ reto: { mes: '2026-12', semanas: 0, meta: 4, siguiente: 'ahora' }, completaron: null })); });
   await page.route('**/api/public/objetivos*', (r) => { contar(r); return r.fulfill(json({ objetivos: [] })); });
 
+  // Perfil global (marco, color, nivel): Perfil y Mi perfil lo piden. Por defecto, sin nada puesto.
+  await page.route('**/api/public/perfil-global*', (r) => { contar(r); return r.fulfill(json({ nivel: 1, xp: 0, xpSiguiente: 100, pct: 0, color: null, marco: null, titulo: null, premio: null, retos: [], visible: true })); });
+
   // Seguir el estudio: la cabecera del diseño nuevo lo pregunta. Por defecto, no lo sigue.
   await page.route('**/api/app/seguir*', (r) => { contar(r); return r.fulfill(json({ slugs: [], seguidores: null })); });
 

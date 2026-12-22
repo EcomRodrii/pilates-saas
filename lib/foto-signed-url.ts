@@ -62,7 +62,8 @@ export function useFotoUrl(fotoPath: string | null, studioId: string, ambito: 'p
       if (firma) await precargar(firma.url);
       return firma;
     });
-  }, [clave, version, fotoPath, studioId, ambito]);
+    // `url` entra para que una firma caducada (pasa a null) se vuelva a pedir sin cambiar de pantalla.
+  }, [clave, version, url, fotoPath, studioId, ambito]);
 
   return { url };
 }

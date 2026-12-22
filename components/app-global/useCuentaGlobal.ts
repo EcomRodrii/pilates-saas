@@ -19,6 +19,9 @@ export type CuentaGlobal = { nombre: string | null; nombreCompleto: string | nul
 // refresca por detrás. Solo en memoria (salir recarga la página) y atado al id de la cuenta.
 let ultima: { userId: string; conMensajes: boolean; cuenta: CuentaGlobal } | null = null;
 
+/** Tras cambiar el nombre: lo recordado ya no vale. */
+export function olvidarCuentaGlobal() { ultima = null; }
+
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
 export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void; refrescar: () => Promise<void> } {
   const r = useRouter();
