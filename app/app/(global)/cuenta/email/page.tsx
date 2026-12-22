@@ -10,14 +10,14 @@ import { Aro } from '@/components/app-global/Aro';
 import { OtpInput } from '@/components/auth/otp-input';
 import { LONGITUD_OTP } from '@/lib/otp-utils';
 import { emailNormalizado } from '@/lib/cuenta/cambio-acceso-reglas';
-import { cambiarEmail, pedirCodigo, useEspera } from '@/lib/cuenta/cambio-acceso-cliente';
+import { cambiarEmail, comprobarEmailActual, pedirCodigo, useEspera } from '@/lib/cuenta/cambio-acceso-cliente';
 
 const VACIO = () => Array<string>(LONGITUD_OTP).fill('');
 
 export default function CambiarEmail() {
   const r = useRouter();
   const [actual, setActual] = useState<string | null>(null);
-  const [paso, setPaso] = useState<'email' | 'codigos'>('email');
+  const [paso, setPaso] = useState<'email' | 'actual' | 'nuevo'>('email');
   const [nuevo, setNuevo] = useState('');
   const [enviadoA, setEnviadoA] = useState<string[]>([]);
   const [codigo, setCodigo] = useState<string[]>(VACIO);
@@ -45,7 +45,16 @@ export default function CambiarEmail() {
     setOcupado(false);
     if (!res.ok) { if (res.espera) reiniciar(res.espera); setError(res.error); return; }
     // Enteros y no tapados: «ma•••@gmail.com» dos veces no dice qué código va en cada casilla.
-    setEnviadoA([actual ?? res.a[0], e]); setCodigo(VACIO()); setCodigoNuevo(VACIO()); setPaso('codigos'); reiniciar();
+    setEnviadoA([actual ?? res.a[0], e]); setCodigo(VACIO()); setCodigoNuevo(VACIO()); setPaso('actual'); reiniciar();
+  };
+
+  // Primero el del email de ahora; solo con ese bueno se pide el del nuevo.
+  const comprobarActual = async () => {
+    setOcupado(true); setError(null);
+    const res = await comprobarEmailActual(codigo.join(''));
+    setOcupado(false);
+    if (!res.ok) { setError(res.error); return; }
+    setPaso('nuevo');
   };
 
   const confirmar = async () => {
@@ -59,7 +68,6 @@ export default function CambiarEmail() {
     r.replace('/app/cuenta/datos');
   };
 
-  const completos = codigo.join('').length === LONGITUD_OTP && codigoNuevo.join('').length === LONGITUD_OTP;
   return (
     <Marco titulo="Email" volver="/app/cuenta/datos" activa="cuenta" estado={actual === null ? 'cargando' : 'listo'} reintentar={() => r.refresh()}>
       {paso === 'email' && actual !== null && (
@@ -78,24 +86,29 @@ export default function CambiarEmail() {
         </form>
       )}
 
-      {paso === 'codigos' && (
-        <form noValidate className="gl-acceso" onSubmit={(e) => { e.preventDefault(); void confirmar(); }}>
-          <p className="gl-acceso__texto">Escribe los dos códigos que te hemos enviado.</p>
+      {(paso === 'actual' || paso === 'nuevo') && (
+        <form noValidate className="gl-acceso"
+          onSubmit={(e) => { e.preventDefault(); void (paso === 'actual' ? comprobarActual() : confirmar()); }}>
+          <p className="gl-acceso__texto">
+            {paso === 'actual'
+              ? <>Paso 1 de 2. Escribe el código que te hemos enviado a <b>{enviadoA[0]}</b>.</>
+              : <>Email actual confirmado. Paso 2 de 2: escribe el código que te hemos enviado a <b>{enviadoA[1]}</b>.</>}
+          </p>
           <div className="gl-acceso__codigo">
-            <span>Código enviado a <b>{enviadoA[0]}</b></span>
-            <OtpInput apariencia="app" autoFocus valor={codigo} error={Boolean(error)} disabled={ocupado}
-              etiqueta="Código del email actual" testIdPrimera="codigo-email-actual"
-              onCambiar={(d) => { setCodigo(d); setError(null); }} />
-          </div>
-          <div className="gl-acceso__codigo">
-            <span>Código enviado a <b>{enviadoA[1]}</b></span>
-            <OtpInput apariencia="app" valor={codigoNuevo} error={Boolean(error)} disabled={ocupado}
-              etiqueta="Código del email nuevo" testIdPrimera="codigo-email-nuevo"
-              onCambiar={(d) => { setCodigoNuevo(d); setError(null); }} />
+            {paso === 'actual' ? (
+              <OtpInput key="actual" apariencia="app" autoFocus valor={codigo} error={Boolean(error)} disabled={ocupado}
+                etiqueta="Código del email actual" testIdPrimera="codigo-email-actual"
+                onCambiar={(d) => { setCodigo(d); setError(null); }} />
+            ) : (
+              <OtpInput key="nuevo" apariencia="app" autoFocus valor={codigoNuevo} error={Boolean(error)} disabled={ocupado}
+                etiqueta="Código del email nuevo" testIdPrimera="codigo-email-nuevo"
+                onCambiar={(d) => { setCodigoNuevo(d); setError(null); }} />
+            )}
           </div>
           {error && <p className="gl-fallo" role="alert">{error}</p>}
-          <button type="submit" className="gl-boton" disabled={ocupado || !completos}>
-            {ocupado ? 'Un momento…' : 'Cambiar email'}
+          <button type="submit" className="gl-boton"
+            disabled={ocupado || (paso === 'actual' ? codigo : codigoNuevo).join('').length !== LONGITUD_OTP}>
+            {ocupado ? 'Un momento…' : paso === 'actual' ? 'Confirmar código' : 'Cambiar email'}
           </button>
           <button type="button" className="gl-enlace gl-acceso__reenviar" disabled={ocupado || espera > 0} onClick={() => void enviar()}>
             {espera > 0 ? `Reenviar códigos en ${espera} s` : 'Reenviar códigos'}

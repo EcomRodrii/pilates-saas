@@ -2,14 +2,15 @@ import type { NextRequest } from 'next/server';
 import { rateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enviarAvisoCambioCuenta } from '@/lib/emails/cambio-cuenta-server';
-import { comprobarCodigo } from '@/lib/cuenta/cambio-acceso';
+import { comprobarCodigo, comprobarCodigoActual } from '@/lib/cuenta/cambio-acceso';
 import { MAX_VERIFICACIONES_POR_VENTANA, VENTANA_ENVIOS_SEGUNDOS, textoResultado } from '@/lib/cuenta/cambio-acceso-reglas';
 import { cuentaParaCambio, responder } from '@/lib/cuenta/cambio-acceso-ruta';
 
 // Cambia el email de la cuenta con los dos códigos: el del buzón actual (es ella) y el del nuevo (es suyo).
 // El email nuevo sale de la fila del código, nunca del cuerpo. Avisa al email antiguo.
 // Las fichas de sus estudios guardan su propio email de contacto y no se tocan: son datos de cada estudio.
-// Body: { codigo, codigoNuevo }.
+// Body: { codigo, codigoNuevo }. Solo con { codigo } (primer paso de la pantalla) dice si el del buzón actual
+// es bueno, sin gastarlo ni cambiar nada.
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
@@ -19,6 +20,10 @@ export async function POST(req: NextRequest) {
   try {
     const limite = await rateLimit(`cambio-cuenta-verificar:${c.userId}`, { max: MAX_VERIFICACIONES_POR_VENTANA, windowSeconds: VENTANA_ENVIOS_SEGUNDOS });
     if (!limite.allowed) return responder({ error: 'Demasiados intentos. Espera unos minutos.' }, 429);
+    if (body?.codigoNuevo === undefined) {
+      const paso = await comprobarCodigoActual(c.admin, { userId: c.userId, emailCuenta: c.email, codigo: body?.codigo, secreto: c.secreto });
+      return paso === 'ok' ? responder({ ok: true }) : responder({ error: textoResultado(paso), resultado: paso }, 400);
+    }
     const r = await comprobarCodigo(c.admin, {
       userId: c.userId, emailCuenta: c.email, proposito: 'email', codigo: body?.codigo, codigoNuevo: body?.codigoNuevo, secreto: c.secreto,
     });

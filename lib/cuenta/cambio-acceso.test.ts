@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comprobarCodigo, hashCodigo, pedirCodigo } from './cambio-acceso.ts';
+import { comprobarCodigo, comprobarCodigoActual, hashCodigo, pedirCodigo } from './cambio-acceso.ts';
 import { emailNormalizado, emailOculto, MAX_INTENTOS } from './cambio-acceso-reglas.ts';
 
 // Una base de datos en memoria con lo justo. Las RPC imitan las de la migración 20261219130000; las de verdad
@@ -112,6 +112,18 @@ test('email: hacen falta los dos códigos; el email nuevo sale de la fila', asyn
     assert.equal((await comprobarCodigo(db, { ...base, codigo: p.codigoNuevo, codigoNuevo: p.codigo })).resultado, 'incorrecto', 'cruzados no valen');
     assert.deepEqual(await comprobarCodigo(db, { ...base, codigo: p.codigo, codigoNuevo: p.codigoNuevo }), { resultado: 'ok', emailNuevo: 'nueva@example.com' });
   }
+});
+
+test('primer paso del email: dice si el código actual vale, sin gastarlo', async () => {
+  const { db } = bdFalsa();
+  const p = await pedirCodigo(db, { userId: ANA, emailCuenta: CUENTA, proposito: 'email', emailNuevo: 'nueva@example.com', secreto: SECRETO, ahora: HOY });
+  if ('espera' in p) throw new Error('no debía esperar');
+  const base = { userId: ANA, emailCuenta: CUENTA, secreto: SECRETO };
+  const malo = p.codigo === '000000' ? '111111' : '000000';
+  assert.equal(await comprobarCodigoActual(db, { ...base, codigo: malo }), 'incorrecto');
+  assert.equal(await comprobarCodigoActual(db, { ...base, codigo: p.codigo }), 'ok');
+  assert.equal((await comprobarCodigo(db, { ...base, proposito: 'email', codigo: p.codigo, codigoNuevo: p.codigoNuevo })).resultado, 'ok');
+  assert.equal(await comprobarCodigoActual(db, { ...base, codigo: p.codigo }), 'sin_codigo');
 });
 
 test('intentos: a partir del tope, ni el bueno; y caducado no vale', async () => {

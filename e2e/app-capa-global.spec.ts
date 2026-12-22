@@ -432,6 +432,7 @@ test('Email: el nuevo y un código a cada buzón; el cambio lo hace el servidor'
   await page.route('**/api/app/cuenta/email', (r) => {
     const body = r.request().postDataJSON() as Record<string, unknown>;
     cambios.push(body);
+    if (body.codigoNuevo === undefined) return r.fulfill(json({ ok: true }));
     return body.codigo === '111111' && body.codigoNuevo === '222222'
       ? r.fulfill(json({ ok: true, email: 'nueva@example.com' }))
       : r.fulfill(json({ error: 'El código no es correcto.', resultado: 'incorrecto' }, 400));
@@ -451,12 +452,14 @@ test('Email: el nuevo y un código a cada buzón; el cambio lo hace el servidor'
   await page.getByLabel('Email nuevo').fill('  Nueva@Example.com ');
   await captura(page, 'cambiar-email');
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByTestId('codigo-email-nuevo')).toBeVisible();
+  await expect(page.getByTestId('codigo-email-actual')).toBeVisible();
+  await expect(page.getByTestId('codigo-email-nuevo')).toHaveCount(0);
   expect(pedidos).toEqual([{ proposito: 'email', email: 'nueva@example.com' }]);
-  await expect(page.getByText('Código enviado a lucia@example.com')).toBeVisible();
-  await expect(page.getByText('Código enviado a nueva@example.com')).toBeVisible();
+  await expect(page.getByText(/Paso 1 de 2.*lucia@example\.com/)).toBeVisible();
 
   await page.getByTestId('codigo-email-actual').fill('111111');
+  await page.getByRole('button', { name: 'Confirmar código' }).click();
+  await expect(page.getByText(/Paso 2 de 2.*nueva@example\.com/)).toBeVisible();
   await page.getByTestId('codigo-email-nuevo').fill('999999');
   await page.getByRole('button', { name: 'Cambiar email' }).click();
   await expect(page.getByText('El código no es correcto.')).toBeVisible();

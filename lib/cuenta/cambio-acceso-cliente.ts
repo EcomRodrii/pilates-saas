@@ -26,6 +26,7 @@ async function llamar<T>(ruta: string, cuerpo: unknown): Promise<Respuesta<T>> {
 export const pedirCodigo = (cuerpo: { proposito: 'contrasena' } | { proposito: 'email'; email: string }) =>
   llamar<{ a: string[] }>('codigo', cuerpo);
 export const cambiarContrasena = (codigo: string, contrasena: string) => llamar<object>('contrasena', { codigo, contrasena });
+export const comprobarEmailActual = (codigo: string) => llamar<object>('email', { codigo });
 export const cambiarEmail = (codigo: string, codigoNuevo: string) => llamar<{ email: string }>('email', { codigo, codigoNuevo });
 
 /** La cuenta atrás para «Reenviar código»: `reiniciar()` al enviar, o con los segundos que diga el servidor. */

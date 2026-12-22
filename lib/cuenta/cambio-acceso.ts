@@ -70,6 +70,34 @@ function igual(esperado: string | null | undefined, recibido: string): boolean {
   return a.length === b.length && a.length > 0 && timingSafeEqual(a, b);
 }
 
+type Fila = { estado?: string; codigo_hash?: string | null; codigo_nuevo_hash?: string | null; email_nuevo?: string | null };
+
+/** Cuenta un intento con la fila bloqueada y la devuelve solo si el código sigue vivo. */
+async function intentar(db: Db, userId: string, proposito: Proposito):
+  Promise<{ resultado: 'vivo'; fila: Fila } | { resultado: 'caducado' | 'agotado' | 'sin_codigo' }> {
+  const { data, error } = await db.rpc('intento_codigo_cambio_cuenta', {
+    p_usuario: userId, p_proposito: proposito, p_max_intentos: MAX_INTENTOS,
+  });
+  if (error) throw new Error(`intento de código: ${error.message}`);
+  const fila = (Array.isArray(data) ? data[0] : data) as Fila | null;
+  if (fila?.estado === 'vivo') return { resultado: 'vivo', fila };
+  return { resultado: fila?.estado === 'caducado' || fila?.estado === 'agotado' ? fila.estado : 'sin_codigo' };
+}
+
+/**
+ * Primer paso del cambio de email: ¿es bueno el código del buzón ACTUAL? No lo gasta ni cambia nada; el cambio
+ * sigue pidiendo los dos (`comprobarCodigo`). Cuenta intento como cualquier otra prueba del mismo código.
+ */
+export async function comprobarCodigoActual(db: Db, p: {
+  userId: string; emailCuenta: string; codigo: unknown; secreto: string;
+}): Promise<ResultadoCambio> {
+  if (!formatoCodigoValido(p.codigo)) return 'incorrecto';
+  const r = await intentar(db, p.userId, 'email');
+  if (r.resultado !== 'vivo') return r.resultado;
+  const recibido = hashCodigo(p.secreto, { userId: p.userId, proposito: 'email', destino: p.emailCuenta, codigo: p.codigo as string });
+  return igual(r.fila.codigo_hash, recibido) ? 'ok' : 'incorrecto';
+}
+
 /**
  * Comprueba el código (y, para el email, también el del buzón nuevo) y lo gasta. Solo con 'ok' se puede
  * cambiar nada; con el email, devuelve a cuál se pidió cambiar — el de la fila, nunca uno del cuerpo.
@@ -84,18 +112,9 @@ export async function comprobarCodigo(db: Db, p: {
 }): Promise<{ resultado: Exclude<ResultadoCambio, 'ok'> } | { resultado: 'ok'; emailNuevo: string | null }> {
   if (!formatoCodigoValido(p.codigo)) return { resultado: 'incorrecto' };
   if (p.proposito === 'email' && !formatoCodigoValido(p.codigoNuevo)) return { resultado: 'incorrecto' };
-  const { data, error } = await db.rpc('intento_codigo_cambio_cuenta', {
-    p_usuario: p.userId, p_proposito: p.proposito, p_max_intentos: MAX_INTENTOS,
-  });
-  if (error) throw new Error(`intento de código: ${error.message}`);
-  const fila = (Array.isArray(data) ? data[0] : data) as
-    { estado?: string; codigo_hash?: string | null; codigo_nuevo_hash?: string | null; email_nuevo?: string | null } | null;
-  switch (fila?.estado) {
-    case 'vivo': break;
-    case 'caducado': return { resultado: 'caducado' };
-    case 'agotado': return { resultado: 'agotado' };
-    default: return { resultado: 'sin_codigo' };
-  }
+  const r = await intentar(db, p.userId, p.proposito);
+  if (r.resultado !== 'vivo') return { resultado: r.resultado };
+  const fila = r.fila;
   const recibido = hashCodigo(p.secreto, { userId: p.userId, proposito: p.proposito, destino: p.emailCuenta, codigo: p.codigo as string });
   let bueno = igual(fila.codigo_hash, recibido);
   if (p.proposito === 'email') {
