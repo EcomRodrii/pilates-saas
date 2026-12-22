@@ -48,7 +48,7 @@ test('propietaria: «+» crea una clase puntual con lo elegido y dice lo que con
   const crear = hoja.getByRole('button', { name: 'Crear clase' });
   await expect(crear, 'sin elegir nada no se puede crear').toBeDisabled();
 
-  await hoja.getByLabel('Clase', { exact: true }).selectOption('t1');
+  await hoja.getByLabel('Clase').selectOption('t1');
   await hoja.getByLabel('Instructora').selectOption('i1');
   await hoja.getByLabel('Sala').selectOption('s2');
   await hoja.getByLabel('Hora').fill('10:30');
@@ -69,7 +69,7 @@ test('un choque de sala se enseña tal cual y la hoja sigue abierta con lo escri
   await page.goto('/manager/agenda');
   await page.getByRole('button', { name: 'Nueva clase' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Nueva clase' });
-  await hoja.getByLabel('Clase', { exact: true }).selectOption('t1');
+  await hoja.getByLabel('Clase').selectOption('t1');
   await hoja.getByLabel('Instructora').selectOption('i1');
   await hoja.getByLabel('Sala').selectOption('s1');
   await hoja.getByLabel('Hora').fill('09:00');
@@ -108,7 +108,7 @@ test('si el aviso falló, lo dice: el cambio está guardado pero las clientas no
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
   await hoja.getByLabel('Sala').selectOption('s1');
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
-  await expect(page.getByRole('status')).toContainText('No se ha podido avisar a las clientas');
+  await expect(page.getByRole('status').filter({ hasText: 'No se ha podido avisar a las clientas' })).toBeVisible();
 });
 
 test('instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve', async ({ page }) => {
