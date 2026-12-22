@@ -133,8 +133,14 @@ test('ensayo de la migración y de su marcha atrás con un equipo representativo
 
     await tx.unsafe(migracion);
     assert.equal(await columnas(), 3, 'se puede volver a aplicar');
+    // Entre medias se le devolvió el acceso: la vuelta siguiente no puede volver a darle de baja.
+    // (Dentro de una transacción `now()` no avanza: lo anotado antes se envejece a mano.)
+    await tx`update public.usuarios_permisos_marcha_atras set guardado_en = now() - interval '1 day'`;
+    await tx`update public.instructores set activo = true, auth_user_id = ${recepcion.authUserId} where id = ${recepcion.instructorId}`;
     await quitar(gerencia.instructorId);
     await tx.unsafe(marchaAtras);
+    const [devuelta] = await tx`select activo, auth_user_id from public.instructores where id = ${recepcion.instructorId}`;
+    assert.deepEqual({ ...devuelta }, { activo: true, auth_user_id: recepcion.authUserId });
     assert.equal(await anotada(gerencia.instructorId), gerencia.authUserId, 'la segunda vuelta anota lo nuevo');
     throw DESHACER;
   });

@@ -51,7 +51,8 @@ begin
   update public.instructores i set activo = false
    where i.activo is distinct from false
      and exists (select 1 from public.usuarios_permisos_marcha_atras m
-                  where m.studio_id = i.studio_id and m.instructor_id = i.id and m.acceso_bloqueado);
+                  where m.studio_id = i.studio_id and m.instructor_id = i.id and m.acceso_bloqueado
+                    and m.guardado_en = now()); -- solo lo anotado en esta vuelta
 end $$;
 
 drop trigger if exists trg_instructores_guardia_acceso on public.instructores;
