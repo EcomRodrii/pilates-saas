@@ -7,6 +7,7 @@
 //   · Una hora pasada responde 400; un choque de sala o de instructora lo decide la base de datos (409) y no crea nada.
 //   · Mover cambia hora y/o sala conservando la duración; una clase de otra sede (404), de una serie, cancelada o ya
 //     empezada (409) no se toca; una sala más pequeña que las reservas vivas se rechaza (409) sin tocar nada.
+//   · Repetir el mismo movimiento (reintento tras perder la respuesta) responde «sin cambios» y no avisa otra vez.
 //   · Dos movimientos a la vez: nunca se pierde la clase ni queda a medias.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -153,6 +154,25 @@ test('mover: cambia hora y sala conservando la duración', async () => {
   assert.notEqual(despues.inicio, antes.inicio);
   assert.equal(Date.parse(despues.fin) - Date.parse(despues.inicio), 60 * 60_000);
   assert.equal(despues.studio_id, A.studioId);
+});
+
+test('mover: repetir el mismo cambio (se perdió la respuesta) no cambia nada ni vuelve a avisar', async () => {
+  const id = await sesionPropia(A.studioId);
+  const fecha = diaNuevo();
+  const cuerpo = { accion: 'mover', sesionId: id, fecha, hora: '16:00', salaId: salaA2 };
+  const primera = await llamar(tkRec, cuerpo);
+  assert.equal(primera.status, 200);
+  const tras = (await sesion(id))!;
+  const segunda = await llamar(tkRec, cuerpo);
+  assert.equal(segunda.status, 200);
+  const d = await segunda.json() as { sinCambios?: boolean; avisadas?: number; avisoFallido?: boolean };
+  assert.equal(d.sinCambios, true, 'el reintento dice que no había nada que cambiar');
+  assert.equal(d.avisadas, 0);
+  assert.notEqual(d.avisoFallido, true);
+  const final = (await sesion(id))!;
+  assert.equal(final.inicio, tras.inicio);
+  assert.equal(final.fin, tras.fin);
+  assert.equal(final.sala_id, tras.sala_id);
 });
 
 test('mover: otra sede 404; serie, cancelada o empezada 409; nada cambia', async () => {

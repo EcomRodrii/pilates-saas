@@ -37,7 +37,7 @@
    `--pn-superficie-2` y que el `themeColor` del layout. */
 .panel-app.gm[data-shell-nuevo] { background-color: var(--gm-fondo); }
 html:has(.panel-app.gm[data-shell-nuevo]) { background-color: #f7f7f7; }
-.gm button { font: inherit; color: inherit; letter-spacing: inherit; }
+:where(.gm) button { font: inherit; color: inherit; letter-spacing: inherit; }
 .gm a { color: inherit; text-decoration: none; }
 .gm :focus-visible { outline: 2px solid var(--pn-foco); outline-offset: 2px; border-radius: var(--pn-radio-interior); }
 .gm .gm-num { font-variant-numeric: tabular-nums; }
