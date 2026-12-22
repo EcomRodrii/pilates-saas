@@ -12,6 +12,7 @@ import { fetchAllRows } from '@/lib/supabase-data';
 import { idsEstudios } from '@/lib/inngest/estudios.ts';
 import { publish } from '@/lib/notifications/engine';
 import { EVENTOS } from '@/lib/notifications/catalog';
+import { apuntadaDespuesDeLaClase } from '@/lib/engines/senales-inactividad';
 import { fechaCortaEstudio, hoyEnEstudio, masDias } from '@/lib/utils';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -133,6 +134,26 @@ export async function barrerClientasInactivas(): Promise<{ estudios: number; pub
   return { estudios: studios.length, publicados };
 }
 
+/**
+ * La última visita de cada socia que lleva sin venir desde antes de `limite`. Sin las
+ * que la tienen importada: al incorporar un historial no se avisa de golpe de media
+ * cartera (mismo criterio que las automatizaciones, `ausenciasSinAviso`).
+ */
+export function inactivasQueAvisar(
+  reservas: readonly { socio_id: string | null; sesion_id: string; creado_en: string }[],
+  inicioById: ReadonlyMap<string, number>, limite: number,
+): Map<string, number> {
+  const ultima = new Map<string, { t: number; creadoEn: string }>();
+  for (const r of reservas) {
+    const t = inicioById.get(r.sesion_id);
+    if (t == null || !r.socio_id) continue;
+    if (t > (ultima.get(r.socio_id)?.t ?? 0)) ultima.set(r.socio_id, { t, creadoEn: r.creado_en });
+  }
+  return new Map([...ultima]
+    .filter(([, u]) => u.t < limite && !apuntadaDespuesDeLaClase(u.creadoEn, new Date(u.t).toISOString()))
+    .map(([id, u]) => [id, u.t]));
+}
+
 async function inactivas(admin: SupabaseClient, studioId: string) {
   const ahora = Date.now();
   const hace180 = new Date(ahora - 180 * 24 * 3600_000).toISOString();
@@ -147,20 +168,13 @@ async function inactivas(admin: SupabaseClient, studioId: string) {
   const sesiones = sesionesR.data;
   if (!sesiones.length) return { publicados: 0 };
   const inicioById = new Map(sesiones.map((s) => [s.id as string, new Date(s.inicio as string).getTime()]));
-  const reservas = await leerEnLotes<{ socio_id: string | null; sesion_id: string }>(
+  const reservas = await leerEnLotes<{ socio_id: string | null; sesion_id: string; creado_en: string }>(
     studioId, 'reservas', [...inicioById.keys()],
-    (lote, from, to) => admin.from('reservas').select('socio_id, sesion_id')
+    (lote, from, to) => admin.from('reservas').select('socio_id, sesion_id, creado_en')
       .eq('studio_id', studioId).in('estado', ['ASISTIDA', 'CONFIRMADA']).in('sesion_id', lote).order('id').range(from, to),
   );
-  // Última asistencia por socia.
-  const ultima = new Map<string, number>();
-  for (const r of reservas) {
-    const t = inicioById.get(r.sesion_id as string);
-    if (t == null || !r.socio_id) continue;
-    const prev = ultima.get(r.socio_id as string) ?? 0;
-    if (t > prev) ultima.set(r.socio_id as string, t);
-  }
-  const idsInactivas = [...ultima.entries()].filter(([, t]) => t < hace30).map(([id]) => id);
+  const ultima = inactivasQueAvisar(reservas, inicioById, hace30);
+  const idsInactivas = [...ultima.keys()];
   if (!idsInactivas.length) return { publicados: 0 };
   const socios = await leerEnLotes<{ id: string; nombre: string | null; apellidos: string | null }>(
     studioId, 'socios', idsInactivas,
