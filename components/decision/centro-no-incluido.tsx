@@ -6,8 +6,8 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ADDONS, PLAN_INFO, planMinimoPara } from '@/lib/billing/entitlements';
 import { useAsistente, usePuertaAsistente } from '@/lib/asistente-context';
 
-// Lo que ve quien abre el Centro de Control sin que su plan (o su prueba) lo
-// incluya. Antes salía «No hemos podido cargar el Centro de Control» con un
+// Lo que ve en Oportunidades y Autopilot (Rendimiento) quien no los tiene en su plan
+// (o su prueba). Antes salía «No hemos podido cargar el Centro de Control» con un
 // «Reintentar» que nunca iba a funcionar: se leía como un fallo de Tentare, y
 // los estudios decían que «no les dejaba entrar». No es un error: es una
 // puerta con un motivo y una salida.
@@ -28,9 +28,9 @@ export function CentroNoIncluido({ pruebaVencida, complemento = false }: { prueb
         <Lock size={20} aria-hidden="true" />
       </span>
       <div className="flex flex-col gap-2">
-        <h1 className="font-heading text-[22px] font-semibold tracking-tight text-foreground">
-          {pruebaVencida ? 'Tu prueba gratuita ha terminado' : complemento ? 'El Centro de Control es un complemento' : `El Centro de Control es del plan ${plan}`}
-        </h1>
+        <h2 className="font-heading text-[22px] font-semibold tracking-tight text-foreground">
+          {pruebaVencida ? 'Tu prueba gratuita ha terminado' : complemento ? 'Las oportunidades y Autopilot son un complemento' : `Las oportunidades y Autopilot son del plan ${plan}`}
+        </h2>
         <p className="text-[14.5px] leading-relaxed text-muted-foreground text-pretty">
           {pruebaVencida
             ? 'Elige un plan para volver a entrar. Tus datos siguen guardados tal como los dejaste.'

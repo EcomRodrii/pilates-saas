@@ -4,8 +4,6 @@ import { ANCLA_LISTO } from '@/lib/opening/listo';
 import Link from 'next/link';
 import { useState, type MouseEvent } from 'react';
 import { Card as CardBase, CardContent } from '@/components/ui/card';
-import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
-import { cn } from '@/lib/utils';
 import { AccionesRecomendacion } from './acciones-recomendacion';
 import { severidad } from './severidad';
 import { SeveridadBadge } from './severidad-badge';
@@ -47,10 +45,15 @@ const QUE_REVISO = [
 // y el argumento que justifica el plan Estudio— no tiene nada que decir los
 // siete días. Quien la mira no puede distinguir «es brillante» de «no hace
 // nada», y decide sobre lo segundo.
-// Panel nuevo: la misma tarjeta, con el radio y la sombra de la marca (como la home).
-function Card({ children }: { children: React.ReactNode }) {
-  const panelNuevo = usePanelNuevo();
-  return <CardBase className={cn(panelNuevo && 'rounded-t-card shadow-t-card ring-border')}>{children}</CardBase>;
+// Lo más importante de Rendimiento, y se nota: la única tarjeta con degradado de la pantalla.
+const DEGRADADO = 'linear-gradient(115deg, color-mix(in srgb, var(--cat-6) 20%, var(--card)), color-mix(in srgb, var(--cat-5) 12%, var(--card)) 45%, var(--card) 85%)';
+function Card({ cabecera, children }: { cabecera?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <CardBase className="rounded-t-card shadow-t-card ring-border" style={{ backgroundImage: DEGRADADO }}>
+      {cabecera && <div className="px-4 sm:px-5">{cabecera}</div>}
+      {children}
+    </CardBase>
+  );
 }
 
 function EjemploDelUmbral() {
@@ -73,7 +76,7 @@ function EjemploDelUmbral() {
   );
 }
 
-export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe, onPosponer, procesando, tardando, whatsappHref, onWhatsapp, nAutonomasHoy = 0, nAutonomasFallidasHoy = 0, totalPendiente = 0, onVerPendiente, sinHistorial = false, bandejaHoy, analisis = 'quieto' }: {
+export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe, onPosponer, procesando, tardando, whatsappHref, onWhatsapp, nAutonomasHoy = 0, nAutonomasFallidasHoy = 0, totalPendiente = 0, onVerPendiente, sinHistorial = false, cabecera, analisis = 'quieto' }: {
   veredicto: VeredictoAPI;
   /** «Analizar ahora», visto desde la pantalla (use-decisiones.ts): Tenti piensa mientras dura. */
   analisis?: EstadoAnalisis;
@@ -86,12 +89,8 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
   tardando?: boolean;
   whatsappHref?: string | null;
   onWhatsapp?: (e: MouseEvent<HTMLAnchorElement>) => void;
-  /** Reorganización Centro de Control §2 (PR2): "Para hoy" (BandejaHoy) ya no
-   * es su propia Card suelta detrás del desplegable — se pinta aquí, dentro
-   * del mismo Card que el mensaje del día, para que lo operativo del estudio
-   * no dependa de un clic aparte. Se ve en las 4 ramas (incluida SIN_ANALIZAR
-   * y SILENCIO): no depende de que el Decision OS haya terminado su análisis. */
-  bandejaHoy?: React.ReactNode;
+  /** Qué es esta tarjeta y cuándo se analizó: va arriba, en cualquiera de sus formas. */
+  cabecera?: React.ReactNode;
   /** Cuántas acciones del piloto automático salieron hoy (EJECUTADA): se
    * dice en los días sin mensaje, para que se note que Tentare trabajó. */
   nAutonomasHoy?: number;
@@ -149,13 +148,12 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
   // no hay mensaje de hoy, y el texto lo dice en vez de prometer que será pronto.
   if (veredicto.tipo === 'SIN_ANALIZAR') {
     return (
-      <Card>
+      <Card cabecera={cabecera}>
         <CardContent className="flex flex-col items-center gap-1 py-6 text-center">
           {tenti}
           <p className="text-[14px] text-muted-foreground">
             {TEXTO_SIN_ANALIZAR}
           </p>
-          {bandejaHoy}
         </CardContent>
       </Card>
     );
@@ -163,7 +161,7 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
 
   if (veredicto.tipo === 'SILENCIO') {
     return (
-      <Card>
+      <Card cabecera={cabecera}>
         <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
           {tenti}
           <h2 className="font-heading text-[18px] font-semibold text-foreground">{TITULO_SILENCIO}</h2>
@@ -194,7 +192,6 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
             </ul>
           )}
           {sinHistorial && totalPendiente === 0 && <EjemploDelUmbral />}
-          {bandejaHoy}
         </CardContent>
       </Card>
     );
@@ -209,7 +206,7 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
   // cobro rechazado o un mensaje que no salió no se tapan con un titular.
   if (!r) {
     return (
-      <Card>
+      <Card cabecera={cabecera}>
         <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
           {tenti}
           <h2 className="font-heading text-[18px] font-semibold text-foreground">
@@ -217,7 +214,6 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
           </h2>
           {piloto && <p className="max-w-sm text-[13.5px] text-muted-foreground">{piloto}</p>}
           {puente}
-          {bandejaHoy}
         </CardContent>
       </Card>
     );
@@ -228,7 +224,7 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
   // nadie lo hubiera tocado).
   if (veredicto.pospuesta && r.estado === 'PENDIENTE') {
     return (
-      <Card>
+      <Card cabecera={cabecera}>
         <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
           {tenti}
           <h2 className="font-heading text-[18px] font-semibold text-foreground">{TITULO_POSPUESTA}</h2>
@@ -245,7 +241,6 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
           ) : (
             <p className="text-[12.5px] text-muted-foreground">{SIGUE_EN_EL_DETALLE}</p>
           )}
-          {bandejaHoy}
         </CardContent>
       </Card>
     );
@@ -254,7 +249,7 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
   const nivelSev = severidad(r.prioridad, r.riesgo, r.confianza.nivel);
 
   return (
-    <Card>
+    <Card cabecera={cabecera}>
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-center gap-2.5">
           {tenti}
@@ -296,7 +291,6 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
           onYaLoSe={onYaLoSe}
           onPosponer={onPosponer}
         />
-        {bandejaHoy}
       </CardContent>
     </Card>
   );

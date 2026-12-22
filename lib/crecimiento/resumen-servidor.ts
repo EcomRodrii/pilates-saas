@@ -26,6 +26,8 @@ const DIAS_INVITACION = 365;
 /** La regla de las clases flojas (agenda.ts, A4) mira hasta 14 días vista. */
 const DIAS_CLASES = 15;
 const CLASES_A_LA_VISTA = 3;
+/** La lista entera de Oportunidades: un tope de sensatez, no de diseño. */
+const CLASES_EN_LISTA = 50;
 
 async function filas<T>(que: string, pagina: (d: number, h: number) => unknown): Promise<T[]> {
   const r = await todasLasFilas<T>((d, h) => pagina(d, h) as Pagina<T>);
@@ -169,6 +171,8 @@ export interface ClasePorLlenar {
   sesionId: string;
   recomendacionId: string;
   nombre: string;
+  /** «Lucía · Sala 1»; `null` si no se sabe ninguna de las dos. */
+  donde: string | null;
   inicio: string;
   /** Leídas ahora, no las del análisis. */
   reservadas: number;
@@ -189,12 +193,17 @@ export interface OportunidadesResumen {
 }
 
 export async function oportunidadesDelResumen(studioId: string, ahora: Date): Promise<OportunidadesResumen> {
-  const [clasesPorLlenar, autopilotEsteMes] = await Promise.all([clasesFlojas(studioId, ahora), autopilotDelMes(studioId, ahora)]);
+  const [clasesPorLlenar, autopilotEsteMes] = await Promise.all([clasesFlojas(studioId, ahora, CLASES_A_LA_VISTA), autopilotDelMes(studioId, ahora)]);
   return { clasesPorLlenar, autopilotEsteMes };
 }
 
+/** Todas las clases por llenar, para la tabla de Oportunidades. */
+export function clasesPorLlenar(studioId: string, ahora: Date): Promise<OportunidadesResumen['clasesPorLlenar']> {
+  return clasesFlojas(studioId, ahora, CLASES_EN_LISTA);
+}
+
 /** Las clases que el motor ha marcado como flojas y que siguen teniendo sitio. */
-async function clasesFlojas(studioId: string, ahora: Date): Promise<OportunidadesResumen['clasesPorLlenar']> {
+async function clasesFlojas(studioId: string, ahora: Date, cuantas: number): Promise<OportunidadesResumen['clasesPorLlenar']> {
   const admin = requireSupabaseAdmin();
   const avisos = await filas<{ id: string; sesion_id: string; datos_usados: Record<string, unknown> | null }>('las clases flojas', (d, h) => admin.from('recomendaciones')
     .select('id, sesion_id, datos_usados').eq('studio_id', studioId).eq('tipo', 'LLENAR_PLAZAS').eq('estado', 'PENDIENTE')
@@ -206,9 +215,10 @@ async function clasesFlojas(studioId: string, ahora: Date): Promise<Oportunidade
   });
   const flojas = sesiones.filter(s => avisoDe.has(s.id) && !s.cancelada && !s.cerrado && s.libres > 0)
     .sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
-  const visibles = flojas.slice(0, CLASES_A_LA_VISTA);
+  const visibles = flojas.slice(0, cuantas);
   const ids = visibles.map(s => s.id);
-  const [tipos, invitaciones] = await Promise.all([
+  const [donde, tipos, invitaciones] = await Promise.all([
+    dondeSon(studioId, ids),
     filasDe<{ id: string; nombre: string | null }>('los tipos de clase', visibles.map(s => s.tipoClaseId), (xs, d, h) => admin.from('tipos_clase').select('id, nombre')
       .eq('studio_id', studioId).in('id', xs).order('id').range(d, h)),
     filasDe<FInvitacion>('sus invitaciones', ids, (xs, d, h) => admin.from('recomendaciones').select('id, socio_id, sesion_id, resuelto_en, resuelto_por')
@@ -224,7 +234,7 @@ async function clasesFlojas(studioId: string, ahora: Date): Promise<Oportunidade
       const aviso = avisoDe.get(s.id)!;
       const encajan = aviso.datos_usados?.candidatasCompatibles;
       return {
-        sesionId: s.id, recomendacionId: aviso.id, nombre: nombreDe.get(s.tipoClaseId) || 'Clase', inicio: s.inicio,
+        sesionId: s.id, recomendacionId: aviso.id, nombre: nombreDe.get(s.tipoClaseId) || 'Clase', donde: donde.get(s.id) ?? null, inicio: s.inicio,
         reservadas: s.ocupadas, aforo: s.aforo, libres: s.libres,
         encajan: typeof encajan === 'number' ? encajan : null,
         invitadas: invitaciones.filter(i => i.sesion_id === s.id).length,
@@ -232,6 +242,20 @@ async function clasesFlojas(studioId: string, ahora: Date): Promise<Oportunidade
       };
     }),
   };
+}
+
+/** «Lucía · Sala 1» de cada clase: con quién y dónde, lo que se sepa. */
+async function dondeSon(studioId: string, ids: string[]): Promise<Map<string, string>> {
+  const admin = requireSupabaseAdmin();
+  const sesiones = await filasDe<{ id: string; instructor_id: string | null; sala_id: string | null }>('dónde son esas clases', ids, (xs, d, h) => admin.from('sesiones')
+    .select('id, instructor_id, sala_id').eq('studio_id', studioId).in('id', xs).order('id').range(d, h));
+  const nombres = async (tabla: 'instructores' | 'salas', de: (string | null)[]) => new Map((await filasDe<{ id: string; nombre: string | null }>(`los nombres de ${tabla}`,
+    de.filter((x): x is string => !!x), (xs, d, h) => admin.from(tabla).select('id, nombre').eq('studio_id', studioId).in('id', xs).order('id').range(d, h))).map(f => [f.id, f.nombre?.trim()]));
+  const [quien, sala] = await Promise.all([nombres('instructores', sesiones.map(s => s.instructor_id)), nombres('salas', sesiones.map(s => s.sala_id))]);
+  return new Map(sesiones.flatMap(s => {
+    const texto = [s.instructor_id && quien.get(s.instructor_id), s.sala_id && sala.get(s.sala_id)].filter(Boolean).join(' · ');
+    return texto ? [[s.id, texto] as const] : [];
+  }));
 }
 
 async function autopilotDelMes(studioId: string, ahora: Date): Promise<OportunidadesResumen['autopilotEsteMes']> {

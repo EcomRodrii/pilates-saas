@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { Interruptor } from '@/components/ui/interruptor';
-import { PageHeader } from '@/components/ui/page-header';
+import { TituloBloque } from '@/components/rendimiento/piezas';
 import { Baldosa, CabeceraTarjeta, PantallaVacia, Pildoras, TONOS, TarjetaCifra, fondoTenido, type Tono } from '@/components/dashboard/vivo';
 import { cn, formatFechaHora as formatFecha } from '@/lib/utils';
 import { aprobarCobroAutonomo, enviarPruebaAutomatizacion, pedirAutomatizacionesDisponibles, type AlcanceCumpleCliente } from '@/lib/api-client';
@@ -1042,7 +1042,8 @@ function RuleCardNueva({
   );
 }
 
-export default function AutomatizacionesPage() {
+/** Las automatizaciones de siempre, dentro de Rendimiento → Autopilot (antes, su propia pantalla). */
+export function PantallaAutomatizaciones() {
   const {
     studio, automationRules, automationLogs, socios, automatizaciones,
     toggleAutomationRule, addAutomationRule, runAutomation, dismissLog, actualizarLog,
@@ -1235,10 +1236,10 @@ export default function AutomatizacionesPage() {
     <div data-tour="automatizaciones-vista" className={panelNuevo ? 'space-y-5' : 'max-w-4xl'}>
       {panelNuevo ? (
         <>
-          <PageHeader
-            title="Automatizaciones"
-            description="Lo que Tentare hace solo por ti cada día, y las reglas que decides tú."
-            actions={
+          <TituloBloque
+            id="automatizaciones"
+            sub="Lo que Tentare hace solo por ti cada día, y las reglas que decides tú."
+            derecha={
               <button
                 onClick={handleRunNow}
                 disabled={running}
@@ -1248,7 +1249,9 @@ export default function AutomatizacionesPage() {
                 {running ? 'Revisando…' : 'Revisar ahora'}
               </button>
             }
-          />
+          >
+            Automatizaciones
+          </TituloBloque>
           <CifrasAutomatizaciones logs={automationLogs} reglas={automationRules} />
         </>
       ) : (
