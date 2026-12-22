@@ -567,6 +567,40 @@ test('la RPC sin permiso de dinero (o con NULL) nunca anula un recibo', async ()
   }
 });
 
+test('una reserva CONFIRMADA con una penalización previa y su recibo: quien mueve dinero la cancela y el recibo no queda cobrable', async () => {
+  const f = await faltaConRecibo(A.studioId, 19, { proximo_reintento: ahoraIso() });
+  await admin.from('reservas').update({ estado: 'CONFIRMADA' }).eq('id', f.rv);
+  const r = await cancelar(tkRec, f.ses, true);
+  assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+  assert.equal((await reserva(f.rv)).estado, 'CANCELADA');
+  const rec = await recibo(f.rec);
+  assert.equal(rec.estado, 'ANULADO', 'limpio y con permiso: se anula sin mover dinero');
+  assert.equal(rec.proximo_reintento, null);
+  assert.equal((await penalizacion(f.rv))?.estado, 'OMITIDA_REVERTIDA');
+});
+
+test('CONFIRMADA con penalización y recibo cuando la corrección va SIN permiso de dinero (el recibo nace después del check): se conserva, desarmado y marcado, sin anular', async () => {
+  for (const permiso of [false, null]) {
+    const f = await faltaConRecibo(A.studioId, 19, { proximo_reintento: ahoraIso() });
+    await admin.from('reservas').update({ estado: 'CONFIRMADA' }).eq('id', f.rv);
+    await admin.from('sesiones').update({ cancelada: true }).eq('id', f.ses);
+    const r = await admin.rpc('corregir_asistencias_de_sesion_cancelada', { p_studio_id: A.studioId, p_sesion_id: f.ses, p_puede_mover_dinero: permiso });
+    assert.equal(r.error, null, r.error?.message);
+    const filas = r.data as { estado_previo: string; penalizacion: string }[];
+    assert.equal(filas.length, 1);
+    assert.equal(filas[0].estado_previo, 'SOLO_PENALIZACION');
+    assert.equal(filas[0].penalizacion, 'EN_CURSO_REVISAR');
+    const rec = await recibo(f.rec);
+    assert.equal(rec.estado, 'PENDIENTE', 'sin permiso nunca se anula');
+    assert.equal(rec.proximo_reintento, null, 'desarmado: el dunning no lo cobra');
+    const { data: m } = await admin.from('recibos').select('tras_cancelar_cuota').eq('id', f.rec).single();
+    assert.equal((m as { tras_cancelar_cuota: string | null }).tras_cancelar_cuota, 'SIN_REINTENTOS');
+    // Repetir no duplica nada.
+    const otra = await admin.rpc('corregir_asistencias_de_sesion_cancelada', { p_studio_id: A.studioId, p_sesion_id: f.ses, p_puede_mover_dinero: permiso });
+    assert.deepEqual(otra.data, []);
+  }
+});
+
 test('el dunning ya no puede cobrar tras cancelar: el reintento queda desarmado y la reserva automática del cobro no encuentra el recibo', async () => {
   const f = await faltaConRecibo(A.studioId, 19, { proximo_reintento: ahoraIso() });
   const r = await cancelar(tkRec, f.ses, true);

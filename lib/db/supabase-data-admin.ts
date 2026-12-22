@@ -1703,12 +1703,14 @@ export async function cancelarReservasDeSesion(
     corregidas = { ok: true, canceladas: corregidas.canceladas.filter(c => c.penalizacion !== 'NO_CORREGIDA') };
     for (const c of corregidas.canceladas) {
       correccion.filas.push({ reservaId: c.reservaId, socioId: c.socioId, estadoPrevio: c.estadoPrevio, penalizacion: c.penalizacion ?? null });
-      if (c.estadoPrevio === 'NO_ASISTIO') correccion.noVino++; else correccion.asistencias++;
+      // `SOLO_PENALIZACION`: una reserva que no era una asistencia (p. ej. CONFIRMADA) pero tenía una penalización con recibo.
+      if (c.estadoPrevio === 'NO_ASISTIO') correccion.noVino++; else if (c.estadoPrevio === 'ASISTIDA') correccion.asistencias++;
       if (c.penalizacion === 'ANULADA') correccion.penalizacionesAnuladas++;
       else if (c.penalizacion === 'EN_CURSO_REVISAR') correccion.penalizacionesEnCurso++;
       else if (c.penalizacion === 'COBRADA_REVISAR') correccion.penalizacionesCobradas++;
     }
-    filas = [...filas, ...corregidas.canceladas];
+    // Solo las asistencias corregidas se tratan como reservas canceladas (correo, bono); las de solo penalización no.
+    filas = [...filas, ...corregidas.canceladas.filter(c => c.estadoPrevio !== 'SOLO_PENALIZACION')];
     if (correccion.filas.length > 0 && p.alCorregir) {
       try { await p.alCorregir(correccion.filas); } catch (error) { reportDbError('[cancelarReservasDeSesion:alCorregir]', error); }
     }

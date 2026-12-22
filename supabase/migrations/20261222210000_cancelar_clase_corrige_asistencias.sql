@@ -31,6 +31,8 @@
 --                            o quien cancela no mueve dinero: no se anula; solo se DESARMA el reintento automático (el dunning ya
 --                            no lo cobra) cuando es seguro hacerlo, y una persona con permiso de dinero decide.
 --     Una penalización ya COBRADA no se devuelve sola (COBRADA_REVISAR).
+--  3b. Además repasa las penalizaciones con recibo de reservas que NO eran asistencias (una CONFIRMADA con una penalización
+--     previa): devuelve una fila `estado_previo = 'SOLO_PENALIZACION'` con la misma regla, para que su recibo no siga cobrable.
 --  4. Si una reserva concreta falla, se deshace solo ella (devuelve NO_CORREGIDA) y las demás se corrigen.
 --
 -- Devuelve una fila por reserva corregida con el estado previo, el resultado del bono y de la penalización, para que el
@@ -49,6 +51,115 @@
 -- Reversión: drop function public.corregir_asistencias_de_sesion_cancelada(text, text, boolean);
 -- (no deshace nada ya escrito; solo deja de existir el paso).
 
+-- ── Resolver la penalización de no-show de UNA reserva de una clase cancelada ────────────────────────────────────────────────
+-- Un solo sitio para la regla de dinero: la usan el bucle de asistencias y el repaso de penalizaciones de reservas que no eran
+-- asistencias. Devuelve ANULADA | COBRADA_REVISAR | EN_CURSO_REVISAR | null. Nunca devuelve dinero. Toma el recibo `for update`
+-- y después la penalización (el orden de los webhooks y del cobro).
+create or replace function public._resolver_penalizacion_no_show(p_studio_id text, p_pen_id text, p_puede_mover_dinero boolean)
+returns text
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_res text := null;
+  v_pen record;
+  v_recibo_anulado text;
+  v_rb public.recibos%rowtype;
+  v_dinero boolean;
+  v_previo boolean;
+  v_marcas boolean;
+  v_factura boolean;
+begin
+  p_puede_mover_dinero := coalesce(p_puede_mover_dinero, false);
+  select pe.id as id, pe.estado as estado, pe.recibo_id as recibo_id into v_pen
+    from public.penalizaciones as pe
+   where pe.id = p_pen_id and pe.studio_id = p_studio_id and pe.tipo = 'NO_SHOW';
+  if not found then
+    return null;
+  end if;
+  v_rb := null;
+  if v_pen.recibo_id is not null then
+    select * into v_rb from public.recibos as rb
+     where rb.id = v_pen.recibo_id and rb.studio_id = p_studio_id
+     for update;
+  end if;
+  select pu.estado into v_pen.estado from public.penalizaciones as pu where pu.id = v_pen.id for update;
+
+  -- OMITIDA_REVERTIDA también se mira: en modo manual la penalización puede tener ya su recibo mientras espera aprobación,
+  -- y el disparador la revierte sin tocarlo; ese recibo puede estar ya cobrado o con un cobro en marcha.
+  if v_pen.estado in ('RECIBO_CREADO', 'FALLIDA', 'OMITIDA_REVERTIDA') then
+    if v_pen.recibo_id is null or v_rb.id is null then
+      v_res := 'ANULADA'; -- sin recibo (o ya inexistente): nada que cobrar
+    else
+      -- Dinero cobrado, devuelto o en disputa: lo decide una persona. Las mismas señales que `eliminar_recibo`, más la
+      -- devolución confirmada, el reembolso pedido, SumUp y la disputa.
+      v_dinero := v_rb.estado = 'COBRADO' or coalesce(v_rb.importe_devuelto, 0) > 0
+                  or v_rb.reembolso_stripe_id is not null or v_rb.reembolso_solicitado_en is not null
+                  or v_rb.fecha_devolucion is not null or coalesce(v_rb.entrega_aplicada, false)
+                  or v_rb.conciliado_en is not null or v_rb.sumup_transaction_id is not null
+                  or v_rb.disputa_estado is not null
+                  or exists (select 1 from public.devoluciones as d where d.recibo_id = v_rb.id);
+      -- Un adeudo SEPA devuelto por el banco vuelve a PENDIENTE o FALLIDO conservando su fecha de cobro: no hay dinero
+      -- ahora, pero tampoco es un recibo limpio (se puede volver a pasar por el banco).
+      v_previo := v_rb.fecha_cobro is not null or v_rb.cobrado_en is not null;
+      -- Cobro en marcha: Checkout o PaymentIntent abiertos, cobro de mostrador, tarjeta o domiciliación guardada en vuelo,
+      -- remesa enviada o pedida al banco. Un PaymentIntent de un FALLIDO ya no puede completarse.
+      v_marcas := v_rb.checkout_session_id is not null or v_rb.cobro_mostrador_checkout_session_id is not null
+                  or v_rb.cobro_mostrador_pi is not null or v_rb.cobro_off_session_clave is not null
+                  or v_rb.enviado_al_banco_en is not null or v_rb.cargo_pedido_para is not null
+                  or v_rb.estado in ('EN_CURSO', 'DEVUELTO')
+                  or (v_rb.stripe_payment_intent_id is not null and v_rb.estado not in ('FALLIDO', 'ANULADO'));
+      v_factura := exists (select 1 from public.facturas as f where f.recibo_id = v_rb.id);
+
+      if v_dinero then
+        v_res := 'COBRADA_REVISAR';
+      elsif v_rb.estado = 'ANULADO' and not v_previo and not v_marcas and not v_factura then
+        v_res := 'ANULADA'; -- ya estaba anulado: solo se cierra la penalización, el recibo no se toca
+      elsif not v_previo and not v_marcas and not v_factura
+            and v_rb.estado in ('PENDIENTE', 'FALLIDO') and p_puede_mover_dinero then
+        -- Anular un recibo es mover dinero: solo con el permiso de quien cancela (decide el servidor con su rol).
+        update public.recibos as rb
+           set estado = 'ANULADO', anulado_en = now(), proximo_reintento = null
+         where rb.id = v_rb.id and rb.estado in ('PENDIENTE', 'FALLIDO')
+        returning rb.id into v_recibo_anulado;
+        if v_recibo_anulado is not null then v_res := 'ANULADA'; end if;
+      end if;
+      if v_res is null then
+        -- No se anula (cobro en marcha, cobro previo, factura o sin permiso de dinero): el recibo se CONSERVA con su rastro y se
+        -- marca «sin reintentos» (`tras_cancelar_cuota`, la marca que ya respetan el cobro automático, el disparador de
+        -- reintentos y la remesa). Se desarma el reintento programado. Un cobro ya reservado o abierto (Checkout, tarjeta
+        -- guardada, datáfono) sigue su curso: lo cierra su propio webhook o el conciliador, y una persona decide.
+        update public.recibos as rb
+           set tras_cancelar_cuota = coalesce(rb.tras_cancelar_cuota, 'SIN_REINTENTOS'),
+               proximo_reintento = case when rb.estado = 'PENDIENTE' and rb.cobro_mostrador_pi is null and rb.cobro_off_session_clave is null
+                                    then null else rb.proximo_reintento end
+         where rb.id = v_rb.id and rb.estado in ('PENDIENTE', 'FALLIDO', 'EN_CURSO');
+        v_res := 'EN_CURSO_REVISAR';
+      end if;
+    end if;
+    if v_res = 'ANULADA' then
+      update public.penalizaciones as pu
+         set estado = 'OMITIDA_REVERTIDA', procesada_en = now()
+       where pu.id = v_pen.id and pu.estado in ('RECIBO_CREADO', 'FALLIDA', 'OMITIDA_REVERTIDA');
+    end if;
+  elsif v_pen.estado = 'COBRADA' then
+    v_res := 'COBRADA_REVISAR';
+  end if;
+  -- Toda salida «a revisar» deja el recibo marcado «sin reintentos»: un adeudo aprobado a mano que luego falla, o un cobro que
+  -- el banco devuelve, no puede volver a quedar armado para el dunning de una clase cancelada. No toca estado, importe ni dinero.
+  if v_res in ('COBRADA_REVISAR', 'EN_CURSO_REVISAR') and v_pen.recibo_id is not null then
+    update public.recibos as rb
+       set tras_cancelar_cuota = coalesce(rb.tras_cancelar_cuota, 'SIN_REINTENTOS')
+     where rb.id = v_pen.recibo_id and rb.studio_id = p_studio_id and rb.estado <> 'ANULADO';
+  end if;
+  return v_res;
+end;
+$function$;
+
+revoke all on function public._resolver_penalizacion_no_show(text, text, boolean) from public, anon, authenticated;
+
+
 create or replace function public.corregir_asistencias_de_sesion_cancelada(
   p_studio_id text, p_sesion_id text, p_puede_mover_dinero boolean
 )
@@ -62,13 +173,8 @@ declare
   v_inicio timestamptz;
   v_r record;
   v_lib jsonb;
-  v_pen record;
-  v_recibo_anulado text;
-  v_rb public.recibos%rowtype;
-  v_dinero boolean;
-  v_previo boolean;
-  v_marcas boolean;
-  v_factura boolean;
+  v_pen_id text;
+  v_hechas text[] := '{}';
 begin
   if not public.es_llamada_servicio() and p_studio_id is distinct from public.current_studio_id() then
     raise exception 'STUDIO_MISMATCH';
@@ -124,87 +230,13 @@ begin
 
     -- La penalización de no-show de esta reserva, si la hay. Se lee SIN bloquear para saber su recibo; las que no estaban
     -- cobradas ni con recibo ya las dejó en OMITIDA_REVERTIDA el disparador al salir de NO_ASISTIO.
-    select pe.id as id, pe.estado as estado, pe.recibo_id as recibo_id into v_pen
-      from public.penalizaciones as pe
+    -- La penalización de no-show de esta reserva, si la hay: la regla de dinero vive en UN sitio (`_resolver_penalizacion_no_show`).
+    select pe.id into v_pen_id from public.penalizaciones as pe
      where pe.reserva_id = v_r.id and pe.studio_id = p_studio_id and pe.tipo = 'NO_SHOW';
     if found then
-      -- Orden de locks: recibo, después penalización (como los webhooks y el cobro).
-      v_rb := null;
-      if v_pen.recibo_id is not null then
-        select * into v_rb from public.recibos as rb
-         where rb.id = v_pen.recibo_id and rb.studio_id = p_studio_id
-         for update;
-      end if;
-      select pu.estado into v_pen.estado from public.penalizaciones as pu where pu.id = v_pen.id for update;
-
-      -- OMITIDA_REVERTIDA también se mira: en modo manual la penalización puede tener ya su recibo mientras espera aprobación,
-      -- y el disparador la revierte sin tocarlo; ese recibo puede estar ya cobrado o con un cobro en marcha.
-      if v_pen.estado in ('RECIBO_CREADO', 'FALLIDA', 'OMITIDA_REVERTIDA') then
-        if v_pen.recibo_id is null or v_rb.id is null then
-          penalizacion := 'ANULADA'; -- sin recibo (o ya inexistente): nada que cobrar
-        else
-          -- Dinero cobrado, devuelto o en disputa: lo decide una persona. Las mismas señales que `eliminar_recibo`, más
-          -- la devolución confirmada, el reembolso pedido, SumUp y la disputa.
-          v_dinero := v_rb.estado = 'COBRADO' or coalesce(v_rb.importe_devuelto, 0) > 0
-                      or v_rb.reembolso_stripe_id is not null or v_rb.reembolso_solicitado_en is not null
-                      or v_rb.fecha_devolucion is not null or coalesce(v_rb.entrega_aplicada, false)
-                      or v_rb.conciliado_en is not null or v_rb.sumup_transaction_id is not null
-                      or v_rb.disputa_estado is not null
-                      or exists (select 1 from public.devoluciones as d where d.recibo_id = v_rb.id);
-          -- Un adeudo SEPA devuelto por el banco vuelve a PENDIENTE o FALLIDO conservando su fecha de cobro: no hay dinero
-          -- ahora, pero tampoco es un recibo limpio (se puede volver a pasar por el banco).
-          v_previo := v_rb.fecha_cobro is not null or v_rb.cobrado_en is not null;
-          -- Cobro en marcha: Checkout o PaymentIntent abiertos, cobro de mostrador, tarjeta o domiciliación guardada en
-          -- vuelo, remesa enviada o pedida al banco. Un PaymentIntent de un FALLIDO ya no puede completarse.
-          v_marcas := v_rb.checkout_session_id is not null or v_rb.cobro_mostrador_checkout_session_id is not null
-                      or v_rb.cobro_mostrador_pi is not null or v_rb.cobro_off_session_clave is not null
-                      or v_rb.enviado_al_banco_en is not null or v_rb.cargo_pedido_para is not null
-                      or v_rb.estado in ('EN_CURSO', 'DEVUELTO')
-                      or (v_rb.stripe_payment_intent_id is not null and v_rb.estado not in ('FALLIDO', 'ANULADO'));
-          v_factura := exists (select 1 from public.facturas as f where f.recibo_id = v_rb.id);
-
-          if v_dinero then
-            penalizacion := 'COBRADA_REVISAR';
-          elsif v_rb.estado = 'ANULADO' and not v_previo and not v_marcas and not v_factura then
-            penalizacion := 'ANULADA'; -- ya estaba anulado: solo se cierra la penalización, el recibo no se toca
-          elsif not v_previo and not v_marcas and not v_factura
-                and v_rb.estado in ('PENDIENTE', 'FALLIDO') and p_puede_mover_dinero then
-            -- Anular un recibo es mover dinero: solo con el permiso de quien cancela (decide el servidor con su rol).
-            update public.recibos as rb
-               set estado = 'ANULADO', anulado_en = now(), proximo_reintento = null
-             where rb.id = v_rb.id and rb.estado in ('PENDIENTE', 'FALLIDO')
-            returning rb.id into v_recibo_anulado;
-            if v_recibo_anulado is not null then penalizacion := 'ANULADA'; end if;
-          end if;
-          if penalizacion is null then
-            -- No se anula (cobro en marcha, cobro previo, factura o sin permiso de dinero): el recibo se CONSERVA con su rastro y
-            -- se marca «sin reintentos» (`tras_cancelar_cuota`, la marca que ya respetan el cobro automático y, más abajo, el
-            -- disparador de reintentos y la remesa). Se desarma el reintento programado. Un cobro ya reservado o abierto (Checkout,
-            -- tarjeta guardada, datáfono) sigue su curso: lo cierra su propio webhook o el conciliador, y una persona decide.
-            update public.recibos as rb
-               set tras_cancelar_cuota = coalesce(rb.tras_cancelar_cuota, 'SIN_REINTENTOS'),
-                   proximo_reintento = case when rb.estado = 'PENDIENTE' and rb.cobro_mostrador_pi is null and rb.cobro_off_session_clave is null
-                                        then null else rb.proximo_reintento end
-             where rb.id = v_rb.id and rb.estado in ('PENDIENTE', 'FALLIDO', 'EN_CURSO');
-            penalizacion := 'EN_CURSO_REVISAR';
-          end if;
-        end if;
-        if penalizacion = 'ANULADA' then
-          update public.penalizaciones as pu
-             set estado = 'OMITIDA_REVERTIDA', procesada_en = now()
-           where pu.id = v_pen.id and pu.estado in ('RECIBO_CREADO', 'FALLIDA', 'OMITIDA_REVERTIDA');
-        end if;
-      elsif v_pen.estado = 'COBRADA' then
-        penalizacion := 'COBRADA_REVISAR';
-      end if;
-      -- Toda salida «a revisar» deja el recibo marcado «sin reintentos»: un adeudo aprobado a mano que luego falla, o un cobro que
-      -- el banco devuelve, no puede volver a quedar armado para el dunning de una clase cancelada. No toca estado, importe ni dinero.
-      if penalizacion in ('COBRADA_REVISAR', 'EN_CURSO_REVISAR') and v_pen.recibo_id is not null then
-        update public.recibos as rb
-           set tras_cancelar_cuota = coalesce(rb.tras_cancelar_cuota, 'SIN_REINTENTOS')
-         where rb.id = v_pen.recibo_id and rb.studio_id = p_studio_id and rb.estado <> 'ANULADO';
-      end if;
+      penalizacion := public._resolver_penalizacion_no_show(p_studio_id, v_pen_id, p_puede_mover_dinero);
     end if;
+    v_hechas := v_hechas || v_r.id;
 
     return next;
     exception when others then
@@ -216,6 +248,36 @@ begin
       recuperacion_restituida := false;
       penalizacion := 'NO_CORREGIDA';
       return next;
+    end;
+  end loop;
+
+  -- Repaso: penalizaciones de no-show CON RECIBO de reservas de esta clase que NO eran asistencias (p. ej. una CONFIRMADA con una
+  -- penalización previa que ya se cobraba, o una reserva ya cancelada por el camino normal). Su recibo seguiría cobrable aunque la
+  -- clase se cancele: se resuelve con la MISMA regla (anular solo con permiso de dinero y sin rastro de cobro; si no, conservar el
+  -- recibo, desarmarlo y marcarlo «sin reintentos»). Idempotente: lo ya resuelto (recibo anulado o marcado) no vuelve a salir.
+  for v_r in
+    select r.id as id, r.socio_id as socio_id, pe.id as pen_id
+      from public.penalizaciones as pe
+      join public.reservas as r on r.id = pe.reserva_id and r.studio_id = pe.studio_id
+      join public.recibos as rb on rb.id = pe.recibo_id and rb.studio_id = pe.studio_id
+     where r.sesion_id = p_sesion_id and r.studio_id = p_studio_id and pe.tipo = 'NO_SHOW'
+       and r.estado not in ('ASISTIDA', 'NO_ASISTIO') and not (r.id = any (v_hechas))
+       and pe.estado in ('RECIBO_CREADO', 'FALLIDA', 'COBRADA', 'OMITIDA_REVERTIDA')
+       and rb.estado <> 'ANULADO' and rb.tras_cancelar_cuota is distinct from 'SIN_REINTENTOS'
+     order by r.id
+  loop
+    begin
+      penalizacion := public._resolver_penalizacion_no_show(p_studio_id, v_r.pen_id, p_puede_mover_dinero);
+      if penalizacion is not null then
+        reserva_id := v_r.id;
+        socio_id := v_r.socio_id;
+        estado_previo := 'SOLO_PENALIZACION';
+        bono := null;
+        recuperacion_restituida := false;
+        return next;
+      end if;
+    exception when others then
+      raise warning 'corregir_asistencias_de_sesion_cancelada: penalización de la reserva % no resuelta (%)', v_r.id, sqlstate;
     end;
   end loop;
 end;

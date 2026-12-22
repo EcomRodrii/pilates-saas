@@ -243,6 +243,24 @@ async function contarPlataformaConVisita(admin: ReturnType<typeof adminOLanza>, 
   return error ? 0 : (count ?? 0);
 }
 
+/**
+ * Reservas ya corregidas cuya respuesta se perdió y que son IMPORTADAS (sin consumo rastreado, no de plaza fija) con la
+ * política de devolver el bono: la RPC dejó la señal `LEGADO_SIN_RASTRO` en una respuesta que ya no existe y su bono no se
+ * adivina aquí. Se cuentan para avisar de que hay que devolverlo a mano; no se devuelve nada por suposición.
+ */
+async function contarLegadoSinDevolver(admin: ReturnType<typeof adminOLanza>, studioId: string, ids: string[]): Promise<number> {
+  if (!ids.length) return 0;
+  const { data: st } = await admin.from('studios').select('cancelacion_clase_devuelve_bono').eq('id', studioId).maybeSingle();
+  if ((st as { cancelacion_clase_devuelve_bono?: boolean | null } | null)?.cancelacion_clase_devuelve_bono === false) return 0;
+  const { data, error } = await admin.from('reservas').select('id, bono_consumo_rastreado, bono_devuelto_en')
+    .eq('studio_id', studioId).in('id', ids);
+  if (error) return 0;
+  return (data ?? []).filter(r => {
+    const f = r as { id: string; bono_consumo_rastreado: boolean | null; bono_devuelto_en: string | null };
+    return f.bono_consumo_rastreado !== true && !f.id.startsWith('res-pf-') && !f.bono_devuelto_en;
+  }).length;
+}
+
 const ESTADOS_ASISTENCIA_PREVIOS = ['ASISTIDA', 'NO_ASISTIO'];
 
 /**
@@ -345,7 +363,7 @@ export async function cancelarClaseGestion(
       if (recuperada) {
         return {
           ok: true, sesionId: p.sesionId, reservasCanceladas: 0, porCorreo: 0, sinCorreo: 0, correoFallido: 0,
-          bonosSinDevolver: 0, rezagadas: 0, plataformaConVisita: 0, correccion: recuperada,
+          bonosSinDevolver: await contarLegadoSinDevolver(admin, p.studioId, recuperada.filas.map(f => f.reservaId)), rezagadas: 0, plataformaConVisita: 0, correccion: recuperada,
         };
       }
       return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
