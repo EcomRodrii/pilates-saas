@@ -1402,7 +1402,7 @@ async function resolverBonoParaSesion(admin: SupabaseClient, p: {
 // Lo que tiene la socia para ESTA clase, leído ahora: sus suscripciones, los
 // planes del estudio con los tipos que cubren y el tipo de la clase. De aquí
 // salen el bono que se descuenta y, en el mostrador, si traía con qué venir.
-async function carteraParaSesion(admin: SupabaseClient, p: {
+export async function carteraParaSesion(admin: SupabaseClient, p: {
   studioId: string; socioId: string; sesionId: string;
 }): Promise<{ tipoClaseId: string | null; suscripciones: Suscripcion[]; planes: PlanTarifa[] }> {
   const { studioId, socioId, sesionId } = p;

@@ -330,3 +330,49 @@ export async function cancelarClaseGestionCliente(c: { sesionId: string }): Prom
     sinCorreo: d.sinCorreo ?? 0, correoFallido: d.correoFallido ?? 0, bonosSinDevolver: d.bonosSinDevolver ?? 0,
   };
 }
+
+export interface ClientaEnLista { id: string; nombre: string }
+export interface FichaDeClienta extends ClientaEnLista {
+  email: string | null;
+  telefono: string | null;
+  proximas: { sesionId: string; inicio: string; clase: string; enEspera: boolean }[];
+}
+
+export async function leerClientas(q: string): Promise<ClientaEnLista[]> {
+  const res = await post('/api/gestion/clientes', { q });
+  comprobar(res, 'clientes');
+  return ((await res.json()) as { clientes: ClientaEnLista[] }).clientes;
+}
+
+export async function leerFichaClienta(id: string): Promise<FichaDeClienta> {
+  const res = await post('/api/gestion/clientes', { id });
+  comprobar(res, 'ficha');
+  return ((await res.json()) as { ficha: FichaDeClienta }).ficha;
+}
+
+export interface ClientaParaApuntar extends ClientaEnLista { cobertura: { texto: string; sinCobertura: boolean } }
+
+export async function leerClientasParaClase(sesionId: string, q: string): Promise<ClientaParaApuntar[]> {
+  const res = await post('/api/gestion/clientes', { q, sesionId });
+  comprobar(res, 'clientes');
+  return ((await res.json()) as { clientes: ClientaParaApuntar[] }).clientes;
+}
+
+/**
+ * Apunta a una clienta por la misma ruta que el panel. Nunca vende ni cobra nada (`claseSuelta` no se manda).
+ * `reservaId` lo pone quien llama y lo repite al reintentar: el servidor no duplica la reserva.
+ */
+export async function apuntarEnClase(c: { sesionId: string; socioId: string; reservaId: string }):
+  Promise<{ ok: true; enEspera: boolean } | { ok: false; error: string; sesionCaducada?: boolean }> {
+  let res: Response;
+  try {
+    res = await post('/api/reservas/crear', { ...c, avisar: true });
+  } catch (e) {
+    const caducada = e instanceof ErrorGestion && e.tipo === 'sin-sesion';
+    return { ok: false, error: caducada ? SESION_CADUCADA : SIN_RED_AL_MARCAR, ...(caducada ? { sesionCaducada: true } : {}) };
+  }
+  if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+  const d = await res.json().catch(() => ({})) as { ok?: boolean; estado?: string; error?: unknown };
+  if (!res.ok || !d.ok) return { ok: false, error: mensajeSeguro(d.error, 'No se ha apuntado. Vuelve a intentarlo.') };
+  return { ok: true, enEspera: d.estado === 'LISTA_ESPERA' };
+}

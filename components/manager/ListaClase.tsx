@@ -19,6 +19,7 @@ import { useAhora, useEnLinea } from './usos';
 import { Cabecera, Esqueleto, HojaAcciones, Vacio, type AccionHoja } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
+import { AnadirPersona } from './AnadirPersona';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
 import { textoTrasCancelar } from '@/lib/gestion/clase-reglas';
@@ -233,6 +234,10 @@ export function ListaClase() {
             <p className="gm-pie">«No vino» y «Sin comprobar» los corrige el estudio.</p>
           )}
         </section>
+      )}
+
+      {equipo && sesion.capacidades.clientes && !clase.cancelada && enLinea && !terminada && (
+        <AnadirPersona sesionId={sesionId} alApuntar={(texto) => { setHecho({ texto, error: false }); void refrescar(); }} />
       )}
 
       {escaner && (
