@@ -37,12 +37,12 @@ export async function GET(req: NextRequest) {
   const sesiones: SesionAbierta[] | null = s.error ? null
     : ((s.data ?? []) as { id: string; user_agent: string | null; ip: string | null; creada_en: string; ultima_en: string }[])
       .map(f => {
-        // Las que abrió nuestro servidor (entrar con código) llevan su navegador y su IP,
-        // no los de la persona: enseñarlos parecería una intrusión.
-        const delServidor = !f.user_agent || /^node\b/i.test(f.user_agent);
+        // Sin navegador reconocible: así quedan las que abre nuestro servidor al entrar con
+        // código, pero también un script de un tercero. No se atribuye a nadie y se enseña la IP.
+        const sinIdentificar = !f.user_agent || /^node\b/i.test(f.user_agent);
         return {
-          id: f.id, dispositivo: delServidor ? 'Acceso con código a través de Tentare' : nombreDispositivo(f.user_agent, false),
-          ip: delServidor ? null : f.ip, creadaEn: f.creada_en, ultimaEn: f.ultima_en, esEsta: f.id === c.sesionId,
+          id: f.id, dispositivo: sinIdentificar ? 'Dispositivo no identificado' : nombreDispositivo(f.user_agent, false),
+          ip: f.ip, creadaEn: f.creada_en, ultimaEn: f.ultima_en, esEsta: f.id === c.sesionId,
         };
       });
   const actividad: ActividadCuenta[] | null = a.error ? null

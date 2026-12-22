@@ -75,8 +75,8 @@ export function Dispositivos({ sesiones, dosPasos, onCambio }: {
         onOpenChange={v => { if (!v) setACerrar(null); }}
         titulo={aCerrar === 'otras' ? '¿Cerrar las demás sesiones?' : '¿Cerrar esta sesión?'}
         descripcion={aCerrar === 'otras'
-          ? 'Se cierra en todos los dispositivos menos en este, también en la app del estudio.'
-          : `Ese dispositivo tendrá que volver a entrar.${dosPasos ? ' Si además es de confianza, quítalo más abajo para que vuelva a pedirle el código.' : ''}`}
+          ? `Se cierra en todos los dispositivos menos en este, también en la app del estudio. Esos dispositivos pueden seguir recibiendo avisos del estudio.${dosPasos ? ' Los dispositivos de confianza lo siguen siendo: quítalos más abajo si alguno no es tuyo.' : ''}`
+          : `Ese dispositivo tendrá que volver a entrar. Puede seguir recibiendo avisos del estudio.${dosPasos ? ' Si además es de confianza, quítalo más abajo para que vuelva a pedirle el código.' : ''}`}
         textoConfirmar="Cerrar sesión"
         destructivo
         onConfirm={() => { if (aCerrar) void cerrar(aCerrar); }}

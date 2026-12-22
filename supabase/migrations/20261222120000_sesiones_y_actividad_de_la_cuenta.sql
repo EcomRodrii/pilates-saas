@@ -8,10 +8,14 @@
 --     estuviera emitido sigue valiendo hasta que caduca (≤ 1 h).
 --   · `actividad_cuenta`: los cambios de acceso (contraseña, email, segundo
 --     paso, Google/Apple). Los apuntan TRIGGERS sobre `auth.*`, no el
---     navegador: no se pueden inventar ni saltar. Se guardan 12 meses.
+--     navegador: no se pueden inventar ni saltar. Se enseñan 12 meses; las más
+--     antiguas se borran cuando la misma cuenta genera otro cambio.
 --     Los triggers nunca tumban la operación de Supabase Auth: si apuntar
 --     falla, se avisa en el log y el cambio sigue.
 -- ═══════════════════════════════════════════════════════════════════════════
+
+-- Con una transacción larga sobre `auth.*`, mejor fallar y reintentar que encolar los accesos detrás.
+set lock_timeout = '3s';
 
 create table if not exists public.actividad_cuenta (
   id bigint generated always as identity primary key,
@@ -26,7 +30,7 @@ create table if not exists public.actividad_cuenta (
 create index if not exists actividad_cuenta_usuario on public.actividad_cuenta (auth_user_id, creado_en desc);
 
 comment on table public.actividad_cuenta is
-  'Cambios de acceso de cada cuenta, apuntados por triggers de auth.*. Solo servidor. 12 meses.';
+  'Cambios de acceso de cada cuenta, apuntados por triggers de auth.*. Solo servidor. Se enseñan 12 meses.';
 comment on column public.actividad_cuenta.detalle is
   'El proveedor (google, apple) en los métodos conectados. Nunca emails ni secretos.';
 
@@ -136,3 +140,5 @@ end;
 $$;
 revoke all on function public.cerrar_sesion_de_cuenta(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.cerrar_sesion_de_cuenta(uuid, uuid) to service_role;
+
+reset lock_timeout;
