@@ -406,17 +406,25 @@ export async function dbListPendientes(studioId: string): Promise<Recomendacion[
   return (data ?? []).map(r => mapRecomendacion(r as RowRecomendaciones));
 }
 
-/** Cuándo se ejecutó por última vez cada una de estas recomendaciones. Lanza si no se puede leer: sin saberlo, Autopilot no escribe. */
+/**
+ * Cuándo salió —o pudo salir— por última vez el mensaje de cada una de estas recomendaciones.
+ * Una FALLIDA `interrumpida` o `incierto` cuenta: el proceso cayó sin saber si el proveedor lo
+ * había aceptado, y pasados los días entre mensajes saldría otra vez por la misma ausencia. Es
+ * la regla de `aprobar_recomendacion_autonoma`. Una FALLIDA que seguro no salió (sin email) no.
+ * Lanza si no se puede leer: sin saberlo, Autopilot no escribe.
+ */
 export async function dbUltimaEjecucionPorClave(studioId: string, claves: readonly string[]): Promise<Map<string, string>> {
   const ultimas = new Map<string, string>();
-  for (let i = 0; i < claves.length; i += 100) {
+  // De 50 en 50: van en la URL, y cien claves de hasta 75 caracteres rozan los 8 KB del proxy.
+  const LOTE = 50;
+  for (let i = 0; i < claves.length; i += LOTE) {
     const { data, error } = await db()
       .from('recomendaciones')
       .select('dedupe_key, resuelto_en')
       .eq('studio_id', studioId)
-      .eq('estado', 'EJECUTADA')
+      .or('estado.eq.EJECUTADA,and(estado.eq.FALLIDA,or(resultado->>interrumpida.eq.true,resultado->>incierto.eq.true))')
       .not('resuelto_en', 'is', null)
-      .in('dedupe_key', claves.slice(i, i + 100))
+      .in('dedupe_key', claves.slice(i, i + LOTE))
       .order('resuelto_en', { ascending: false });
     if (error) throw new Error(`dbUltimaEjecucionPorClave: ${error.message}`);
     for (const f of data ?? []) if (!ultimas.has(f.dedupe_key)) ultimas.set(f.dedupe_key, f.resuelto_en as string);
