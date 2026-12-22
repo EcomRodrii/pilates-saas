@@ -153,7 +153,8 @@ export function inactivasQueAvisar(
   return new Map([...ultima].filter(([, u]) => u.t < limite && !u.importada).map(([id, u]) => [id, u.t]));
 }
 
-async function inactivas(admin: SupabaseClient, studioId: string) {
+/** Un estudio. Exportada para probarla contra Postgres sin barrer los demás. */
+export async function inactivas(admin: SupabaseClient, studioId: string) {
   const ahora = Date.now();
   const hace180 = new Date(ahora - 180 * 24 * 3600_000).toISOString();
   const hace30 = ahora - 30 * 24 * 3600_000;

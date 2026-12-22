@@ -73,7 +73,7 @@ export interface ResultadoEjecucion {
    */
   interrumpida?: true;
   /**
-   * El WhatsApp pudo salir y no se sabe (timeout, 5xx, caída tras enviarlo): NO se reenvió. Cuenta como mensaje para el
+   * El mensaje (WhatsApp o email) pudo salir y no se sabe (timeout, 5xx, caída tras enviarlo): NO se reenvió. Cuenta como mensaje para el
    * límite de frecuencia del piloto automático (`aprobar_recomendacion_autonoma`).
    */
   incierto?: true;
