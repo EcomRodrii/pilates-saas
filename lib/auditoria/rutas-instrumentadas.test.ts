@@ -34,7 +34,7 @@ const RUTAS: Array<{ ruta: string; acciones: string[] }> = [
   { ruta: 'app/api/suscripciones/cambiar-al-renovar/route.ts', acciones: ['CUOTA_CAMBIADA_AL_RENOVAR'] },
   { ruta: 'app/api/suscripciones/asignar/route.ts', acciones: [] }, // la anota lib/billing/cortesia-servidor.ts (PLAN_ASIGNADO / CORTESIA_ASIGNADA / MATRICULA_EXIMIDA) en la misma transacción
   { ruta: 'app/api/cobros/alineacion-dia1/route.ts', acciones: ['ALINEACION_DIA_1_MODO_CAMBIADO'] },
-  { ruta: 'app/api/gestion/clase/route.ts', acciones: ['ASISTENCIA_CORREGIDA_POR_CANCELACION'] },
+  { ruta: 'app/api/gestion/clase/route.ts', acciones: ['ASISTENCIA_CORREGIDA_POR_CANCELACION', 'PENALIZACION_REVISADA_POR_CANCELACION'] },
 ];
 
 test('cada ruta usa la sesión ENTERA como actor y nunca lo que diga el cuerpo', () => {

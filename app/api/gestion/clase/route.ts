@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
           antes: f.estadoPrevio === 'SOLO_PENALIZACION' ? {} : { estado: f.estadoPrevio },
           despues: f.estadoPrevio === 'SOLO_PENALIZACION' ? {} : { estado: 'CANCELADA' },
           // El desenlace de la penalización queda en el libro: `COBRADA_REVISAR` / `EN_CURSO_REVISAR` es dinero que una persona decide.
-          contexto: { accion: f.estadoPrevio === 'SOLO_PENALIZACION' ? 'PENALIZACION_REVISADA_POR_CANCELACION' : 'ASISTENCIA_CORREGIDA_POR_CANCELACION', sesion_id: sesionId, ...(f.penalizacion ? { penalizacion: f.penalizacion } : {}) },
+          contexto: { ...(f.estadoPrevio === 'SOLO_PENALIZACION' ? { accion: 'PENALIZACION_REVISADA_POR_CANCELACION' } : { accion: 'ASISTENCIA_CORREGIDA_POR_CANCELACION' }), sesion_id: sesionId, ...(f.penalizacion ? { penalizacion: f.penalizacion } : {}) },
         })));
       };
       const c = await cancelarClaseGestion({
