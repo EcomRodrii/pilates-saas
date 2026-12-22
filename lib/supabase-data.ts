@@ -1721,6 +1721,8 @@ function sesionToDb(ses: Sesion) {
     notas: ses.notas ?? null,
     precio_puntual: ses.precioPuntual ?? null,
     serie_id: ses.serieId ?? null,
+    // Solo cuando lo es: el resto de altas no dependen de la columna.
+    ...(ses.esExcepcion ? { es_excepcion: true } : {}),
   };
 }
 
@@ -3264,6 +3266,17 @@ export async function dbInsertSesionesBatch(sesiones: Sesion[]): Promise<Resulta
   if (sesiones.length === 0) return ESCRITURA_OK;
   const { error } = await supabase.from('sesiones').insert(sesiones.map(sesionToDb));
   return error ? falloEscritura('[dbInsertSesionesBatch]', error) : ESCRITURA_OK;
+}
+
+/**
+ * Marca (o desmarca) clases de una serie como excepción de una sola fecha, para
+ * que `renovar_serie` no las use de plantilla. No lanza ni bloquea lo que se
+ * acaba de guardar: si falla, la clase queda movida igual.
+ */
+export async function dbMarcarExcepcion(ids: string[], esExcepcion: boolean): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from('sesiones').update({ es_excepcion: esExcepcion }).in('id', ids);
+  if (error) console.error('[dbMarcarExcepcion]', error.message);
 }
 
 // Aplica los mismos cambios a varias sesiones (editar/cancelar "esta y futuras"

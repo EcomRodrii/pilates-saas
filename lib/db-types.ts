@@ -773,6 +773,8 @@ export interface RowSesiones {
   zoom_join_url: string | null;
   // migr 20260912223256.
   creado_en: string | null;
+  // migr 20261222180000.
+  es_excepcion: boolean | null;
 }
 
 export interface RowSocios {
@@ -3301,6 +3303,10 @@ export interface RowSeries {
   aviso_tramo: string | null;
   // migr 20260915122409.
   aviso_fin: string | null;
+  // migr 20261222180000.
+  cada_semanas: number | null;
+  // migr 20261222180000.
+  semana_del_mes: number | null;
 }
 
 export interface RowSeriesPeriodos {
@@ -6545,6 +6551,7 @@ export type SesionesInsert = {
   zoom_meeting_id?: number | null | null;
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
+  es_excepcion?: boolean | null | null;
 }
 
 export type SesionesUpdate = {
@@ -6567,6 +6574,7 @@ export type SesionesUpdate = {
   zoom_meeting_id?: number | null | null;
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
+  es_excepcion?: boolean | null | null;
 }
 
 export type SociosInsert = {
@@ -10800,6 +10808,8 @@ export type SeriesInsert = {
   creada_en?: string | null;
   aviso_tramo?: string | null | null;
   aviso_fin?: string | null | null;
+  cada_semanas?: number | null | null;
+  semana_del_mes?: number | null | null;
 }
 
 export type SeriesUpdate = {
@@ -10811,6 +10821,8 @@ export type SeriesUpdate = {
   creada_en?: string | null;
   aviso_tramo?: string | null | null;
   aviso_fin?: string | null | null;
+  cada_semanas?: number | null | null;
+  semana_del_mes?: number | null | null;
 }
 
 export type SeriesPeriodosInsert = {

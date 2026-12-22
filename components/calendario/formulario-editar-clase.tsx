@@ -62,7 +62,7 @@ export const plazasDeEdicionInvalidas = (aforo: number) => !(aforo >= 1);
 
 export function FormularioEditarClase({
   form, setForm, tiposClase, salas, instructores, ausencias, studio, esInstructora, tipoActualId,
-  enSerie, avisos, nombreSala, nombreInstructor, formatHora, guardando, onGuardar, onGuardarSerie, onCerrar,
+  enSerie, avisos, nombreSala, nombreInstructor, formatHora, guardando, onGuardar, onGuardarSerie, onGuardarTodaLaSerie, onCerrar,
 }: {
   form: DatosEdicionClase;
   setForm: Dispatch<SetStateAction<DatosEdicionClase>>;
@@ -83,6 +83,8 @@ export function FormularioEditarClase({
   guardando: boolean;
   onGuardar: () => void;
   onGuardarSerie: () => void;
+  /** Solo si antes de esta quedan clases de la serie sin dar. */
+  onGuardarTodaLaSerie?: () => void;
   onCerrar: () => void;
 }) {
   const uid = useId();
@@ -320,6 +322,15 @@ export function FormularioEditarClase({
           >
             Guardar esta y las siguientes
           </button>
+          {onGuardarTodaLaSerie && (
+            <button
+              onClick={onGuardarTodaLaSerie}
+              disabled={bloqueado}
+              className="w-full py-3 rounded-2xl text-sm font-bold border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
+            >
+              Guardar toda la serie
+            </button>
+          )}
         </div>
       ) : (
         <div className="px-6 py-5 border-t border-border shrink-0">

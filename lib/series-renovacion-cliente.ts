@@ -57,3 +57,11 @@ export async function marcarRenovacionAutomatica(serieId: string, activar: boole
   if (r.ok && r.datos?.ok === true) return { ok: true };
   return { ok: false, error: typeof r.datos?.error === 'string' ? r.datos.error : r.datos ? 'No se ha podido guardar.' : SIN_RED };
 }
+
+/** Cómo se repite una serie recién creada, y si se alarga sola («sin fecha de fin»). */
+export async function fijarPatronSerie(
+  serieId: string, patron: { cadaSemanas: number; semanaDelMes: number | null; sinFin: boolean },
+): Promise<boolean> {
+  const r = await post({ serieId, accion: 'patron', cadaSemanas: patron.cadaSemanas, semanaDelMes: patron.semanaDelMes, activar: patron.sinFin });
+  return r.ok && r.datos?.ok === true;
+}

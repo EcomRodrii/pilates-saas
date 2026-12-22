@@ -138,7 +138,7 @@ test.describe('Nueva clase: se repite', () => {
     const saltos = cajon.getByTestId('fechas-saltadas');
     await expect(saltos).toContainText('1 fecha choca con otra clase');
     await expect(saltos).toContainText('mié 19 ago · Sala 1 ocupada 09:00–10:00 (Mat)');
-    await expect(saltos).toContainText('Se crearán las otras 3 y te diremos cuáles se han saltado.');
+    await expect(saltos).toContainText('Se crearán las otras 3. Las que no resuelvas no se crean.');
 
     await expect(cajon.getByTestId('resumen-clase')).toContainText('Reformer · 3 clases desde el mié 5 ago');
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
@@ -150,6 +150,22 @@ test.describe('Nueva clase: se repite', () => {
     expect(filas.map(f => f.inicio.slice(0, 10))).toEqual(['2026-08-05', '2026-08-12', '2026-08-26']);
     expect(new Set(filas.map(f => f.serie_id)).size, 'una sola serie').toBe(1);
     await expect(cajon).toBeHidden();
+  });
+
+  test('una fecha que choca se resuelve cambiando la hora solo ese día, y se crean las cuatro', async ({ page }) => {
+    const { cajon, inserts } = await montar(page);
+
+    await cajon.getByRole('radio', { name: 'Cada semana' }).click();
+    const saltos = cajon.getByTestId('fechas-saltadas');
+    await saltos.getByRole('button', { name: 'Resolver' }).click();
+    await saltos.getByLabel('Empieza').fill('11:00');
+    await expect(cajon.getByTestId('fechas-ajustadas')).toContainText('mié 19 ago · solo esta');
+    await cajon.getByRole('button', { name: 'Crear 4 clases' }).click();
+
+    await expect.poll(() => inserts.length).toBe(1);
+    const filas = inserts[0] as { inicio: string; es_excepcion?: boolean }[];
+    expect(filas).toHaveLength(4);
+    expect(filas.filter(f => f.es_excepcion).map(f => f.inicio.slice(0, 10))).toEqual(['2026-08-19']);
   });
 
   test('si la base de datos dice que no, no se anuncia nada como creado', async ({ page }) => {
@@ -172,7 +188,7 @@ test.describe('Nueva clase: se repite', () => {
     const { cajon, inserts } = await montar(page);
 
     await cajon.getByRole('radio', { name: 'Cada semana' }).click();
-    await cajon.getByLabel('Fecha', { exact: true }).fill('2026-08-19');
+    await cajon.getByLabel('Desde', { exact: true }).fill('2026-08-19');
     await cajon.getByLabel('Hasta el').fill('2026-08-19');
 
     await expect(cajon.getByTestId('fechas-saltadas')).toContainText('No queda ninguna fecha libre');

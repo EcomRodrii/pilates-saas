@@ -29,28 +29,27 @@ export default function Contenido() {
 
       <AyudaPaso numero={2} titulo="Completa cuándo, dónde y con quién">
         <p style={{ margin: 0 }}>
-          Todo va en una sola página. En &ldquo;Qué clase&rdquo;, el tipo trae la duración, las plazas y las reglas de
-          reserva; lo que cambies aquí vale solo para esta clase. En &ldquo;Cuándo&rdquo;, la fecha y la hora de
-          empezar y de terminar: la hora de fin sale de la duración del tipo hasta que la cambias a mano. En
-          &ldquo;Dónde y con quién&rdquo;, la sala, el instructor y las plazas: son las del tipo de clase o, si no
-          tiene, las de la sala, y puedes bajarlas para una clase concreta (por ejemplo, si una máquina está averiada
-          ese día). Si la sala o el instructor ya están ocupados a esa hora te lo dice antes de crearla, y si cae fuera
-          del horario de tu estudio ese día o en un cierre del centro te lo avisa, aunque puedes crearla igual. En
-          &ldquo;Cómo se reserva esta clase&rdquo; ves qué pasa cuando se llena, cuándo se abre y se cierra la
-          reserva, qué bonos o planes la incluyen y hasta cuándo se cancela sin perder la sesión; si ninguno la
-          incluye, te lo dice para que la añadas en Membresías &gt; Catálogo. Las notas son para tu equipo. Abajo lees
-          lo que vas a crear y pulsas &ldquo;Crear clase&rdquo;.
+          Todo va en una sola página, en cinco bloques: &ldquo;Actividad&rdquo;, &ldquo;Horario y
+          repetición&rdquo;, &ldquo;Sala e instructor&rdquo;, &ldquo;Plazas y reserva&rdquo; y &ldquo;Configuración
+          avanzada&rdquo; (las notas para tu equipo). El tipo trae la duración, las plazas y las reglas de reserva;
+          lo que cambies aquí vale solo para esta clase. Si la sala o el instructor ya están ocupados a esa hora te
+          lo dice antes de crearla, y si cae fuera del horario de tu estudio o en un cierre del centro te lo avisa.
+          Una hora que ya ha pasado no se puede crear. Abajo lees lo que vas a crear y pulsas &ldquo;Crear
+          clase&rdquo;.
         </p>
       </AyudaPaso>
 
-      <AyudaPaso numero={3} titulo="Si es «Cada semana»: días y hasta cuándo">
+      <AyudaPaso numero={3} titulo="Si se repite: cada cuánto y hasta cuándo">
         <p>
-          Con &ldquo;Cada semana&rdquo; marcas los días de la semana y &ldquo;Hasta el&rdquo; (o un plazo rápido,
-          como 4 semanas o 3 meses), y ves las fechas que se van a crear. Si alguna choca con otra clase —la sala
-          ocupada o el instructor dando otra— o cae en un cierre del centro, sale tachada con el motivo, se la salta y
-          crea las demás con &ldquo;Crear clases&rdquo;. Al editar después una
-          clase de la serie eliges si el cambio vale solo para esa clase o para esa y las siguientes, y en el
-          &ldquo;⋯&rdquo; de la clase, &ldquo;Cancelar esta y las siguientes&rdquo; cancela esa clase y las que vienen detrás — ver <Link href="/ayuda/reservas/editar-o-cancelar-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>editar o cancelar una clase</Link>.
+          En &ldquo;Se repite&rdquo; eliges &ldquo;Cada semana&rdquo;, &ldquo;Cada 2 semanas&rdquo;, &ldquo;Cada
+          mes&rdquo; (el mismo día de la semana, por ejemplo el segundo martes) o &ldquo;Personalizada&rdquo; (cada
+          varias semanas), marcas los días y, si cada día va a una hora distinta, activas &ldquo;Horario distinto
+          según el día&rdquo;. La repetición termina en una fecha, tras un número de clases o &ldquo;Sin fecha de
+          fin&rdquo;: se crean los primeros meses y la serie se renueva sola. Si alguna fecha choca con otra clase o
+          cae en un cierre del centro, con &ldquo;Resolver&rdquo; cambias solo ese día (hora, sala o instructor) o lo
+          omites. Al editar después una clase de la serie eliges si el cambio vale solo para esa, para esa y las
+          siguientes o para toda la serie (lo ya dado no se toca), y lo mismo al cancelar, desde el
+          &ldquo;⋯&rdquo; de la clase — ver <Link href="/ayuda/reservas/editar-o-cancelar-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>editar o cancelar una clase</Link>.
           {' '}Una serie dura las semanas que elijas. Cuando le queda un mes aparece en Resumen para que la renueves (o
           digas que no), y también puedes renovarla cuando quieras desde la propia clase, en su &ldquo;⋯&rdquo; → &ldquo;Renovar serie&rdquo;:
           se alarga la misma clase con su horario, sala, tipo, instructor, aforo y notas, las clases que ya están en

@@ -135,10 +135,23 @@ export function construirHorario(
   return { dias, huerfanas: plazasFijasSinSesion(plazas, sesiones as Sesion[], ahoraMs) };
 }
 
-/** «Se repite cada lunes hasta el 05/10/2026» (sin «hasta» si aún no se sabe). */
-export function textoRepeticion(inicioISO: string, serieId: string, horario: HorarioFijo | null): string {
+/**
+ * «Se repite cada lunes hasta el 05/10/2026» (sin «hasta» si aún no se sabe).
+ * `inicios` (las clases de la serie) permite distinguir las quincenales, las
+ * mensuales y las de cada N semanas: manda el hueco MÁS CORTO entre dos clases
+ * del mismo día, así un festivo suelto no la convierte en quincenal.
+ */
+export function textoRepeticion(
+  inicioISO: string, serieId: string, horario: HorarioFijo | null, inicios: string[] = [],
+): string {
   const dow = franjaLocalDe(inicioISO).dow;
-  const base = `Se repite cada ${nombreDiaSemana(dow)}`;
+  const dia = nombreDiaSemana(dow);
+  const tiempos = inicios.filter(i => franjaLocalDe(i).dow === dow).map(i => Date.parse(i)).sort((a, b) => a - b);
+  const huecos = tiempos.slice(1).map((t, i) => Math.round((t - tiempos[i]) / (7 * 86_400_000))).filter(s => s > 0);
+  const cada = huecos.length ? Math.min(...huecos) : 1;
+  const base = cada === 1 ? `Se repite cada ${dia}`
+    : (cada === 4 || cada === 5) ? `Se repite una vez al mes, en ${dia}`
+    : `Se repite cada ${cada} semanas, en ${dia}`;
   const tarjeta = horario?.dias.flatMap(d => d.tarjetas).find(t => t.serieId === serieId && t.diaSemana === dow);
   return tarjeta ? `${base} hasta el ${fechaDMY(tarjeta.ultimaFecha)}` : base;
 }

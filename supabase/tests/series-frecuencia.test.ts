@@ -1,0 +1,134 @@
+// Recurrencia cada N semanas, mensual y excepciones de una fecha (migración
+// 20261222200000), contra Postgres de verdad (job `calidad-rls`).
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
+
+const admin = clienteAdminLocal();
+const sql = sqlLocal();
+after(async () => { await sql.end(); });
+
+let contador = 0;
+const idUnico = (p: string) => `${p}-frec-${process.pid}-${Date.now()}-${contador++}`;
+
+async function conEstudio(prueba: (studio: StudioFixture, salaId: string) => Promise<void>) {
+  const studio = await crearStudioConPropietaria(admin);
+  try {
+    const salaId = idUnico('sala');
+    const { error } = await admin.from('salas').insert({ id: salaId, studio_id: studio.studioId, nombre: 'Sala', capacidad: 8 });
+    assert.ok(!error, error?.message);
+    await prueba(studio, salaId);
+  } finally {
+    await limpiarFixtures(admin, [studio]);
+  }
+}
+
+/** Un día de la semana concreto a partir de `hoy + minimo` (fechas como texto: sin Date de JS). */
+async function proximo(dow: number, minimoDias: number): Promise<string> {
+  const [r] = await sql<{ d: string }[]>`
+    select (public.hoy_estudio() + ${minimoDias}::int
+            + ((${dow}::int - extract(dow from public.hoy_estudio() + ${minimoDias}::int)::int + 7) % 7))::text as d`;
+  return r.d;
+}
+async function masDias(d: string, n: number): Promise<string> {
+  const [r] = await sql<{ d: string }[]>`select (${d}::date + ${n}::int)::text as d`;
+  return r.d;
+}
+
+/** Las clases de una serie, creadas en UN insert (así nace la serie, como desde el panel). */
+async function crearSerie(studioId: string, salaId: string, fechas: string[], hora = '18:30') {
+  const serieId = idUnico('serie');
+  await sql`
+    insert into public.sesiones (id, studio_id, sala_id, inicio, fin, aforo_maximo, cancelada, serie_id)
+    select 'ses-' || gen_random_uuid()::text, ${studioId}, ${salaId},
+           (d::date + ${hora}::time) at time zone 'Europe/Madrid',
+           (d::date + ${hora}::time) at time zone 'Europe/Madrid' + interval '50 minutes',
+           8, false, ${serieId}
+      from unnest(${fechas}::text[]) as d`;
+  return serieId;
+}
+
+async function periodoActual(serieId: string): Promise<number> {
+  const [r] = await sql<{ p: number }[]>`select coalesce(max(periodo), 0)::int as p from public.series_periodos where serie_id = ${serieId}`;
+  return r.p;
+}
+
+async function fechasDeLaSerie(serieId: string): Promise<string[]> {
+  const filas = await sql<{ d: string }[]>`
+    select ((inicio at time zone 'Europe/Madrid')::date)::text as d from public.sesiones
+     where serie_id = ${serieId} and not cancelada order by inicio`;
+  return filas.map((f) => f.d);
+}
+
+type Res = Record<string, unknown> & { omitidas: { fecha: string; motivo: string }[] };
+
+async function renovar(studioId: string, serieId: string, extra: Record<string, unknown>): Promise<Res> {
+  const { data, error } = await admin.rpc('renovar_serie', {
+    p_studio_id: studioId, p_serie_id: serieId, p_periodo_visto: await periodoActual(serieId), p_origen: 'manual', ...extra,
+  });
+  assert.ok(!error, error?.message);
+  return data as Res;
+}
+
+async function renovarOk(studioId: string, serieId: string, semanas: number) {
+  const r = await renovar(studioId, serieId, { p_semanas: semanas, p_simular: false });
+  assert.equal(r.estado, 'renovada');
+  return r;
+}
+const dias = async (base: string, ns: number[]) => Promise.all(ns.map((n) => masDias(base, n)));
+
+test('cada dos semanas: renueva de dos en dos y no duplica si se pide otra vez', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 3);
+    const serieId = await crearSerie(studioId, salaId, [martes, await masDias(martes, 14)]);
+    await sql`update public.series set cada_semanas = 2 where id = ${serieId}`;
+    const visto = await periodoActual(serieId);
+    await renovarOk(studioId, serieId, 8);
+    assert.deepEqual(await fechasDeLaSerie(serieId), await dias(martes, [0, 14, 28, 42, 56, 70]));
+    const r = await renovar(studioId, serieId, { p_semanas: 8, p_periodo_visto: visto });
+    assert.equal(r.estado, 'ya_renovada');
+  });
+});
+
+test('mensual: el mismo n-ésimo día de la semana de cada mes', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    // Primer martes de su mes: empieza el día 1–7.
+    let martes = await proximo(2, 3);
+    while (Number(martes.slice(8)) > 7) martes = await masDias(martes, 7);
+    const serieId = await crearSerie(studioId, salaId, [martes]);
+    await sql`update public.series set semana_del_mes = 1 where id = ${serieId}`;
+    await renovarOk(studioId, serieId, 13);
+    const fechas = await fechasDeLaSerie(serieId);
+    assert.equal(fechas.length, 4, '13 semanas son tres meses más');
+    for (const f of fechas) {
+      const [r] = await sql<{ dow: number; dia: number }[]>`
+        select extract(dow from ${f}::date)::int as dow, extract(day from ${f}::date)::int as dia`;
+      assert.equal(r.dow, 2);
+      assert.ok(r.dia <= 7, f);
+    }
+    assert.equal(new Set(fechas.map((f) => f.slice(0, 7))).size, 4, 'una por mes');
+  });
+});
+
+test('una excepción de una sola fecha no es la plantilla ni añade un día a la serie', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 3);
+    const serieId = await crearSerie(studioId, salaId, [martes, await masDias(martes, 7), await masDias(martes, 14)]);
+    // La última se mueve de hora; la de en medio, al jueves.
+    await sql`update public.sesiones set es_excepcion = true,
+        inicio = inicio + interval '2 hours', fin = fin + interval '2 hours'
+      where serie_id = ${serieId} and (inicio at time zone 'Europe/Madrid')::date = ${await masDias(martes, 14)}::date`;
+    await sql`update public.sesiones set es_excepcion = true,
+        inicio = inicio + interval '2 days', fin = fin + interval '2 days'
+      where serie_id = ${serieId} and (inicio at time zone 'Europe/Madrid')::date = ${await masDias(martes, 7)}::date`;
+    await renovarOk(studioId, serieId, 2);
+    const filas = await sql<{ d: string; h: string }[]>`
+      select ((inicio at time zone 'Europe/Madrid')::date)::text as d,
+             to_char(inicio at time zone 'Europe/Madrid', 'HH24:MI') as h
+        from public.sesiones where serie_id = ${serieId} and not es_excepcion
+         and (inicio at time zone 'Europe/Madrid')::date > ${await masDias(martes, 14)}::date
+       order by inicio`;
+    assert.deepEqual(filas.map((f) => f.d), await dias(martes, [21, 28]), 'solo martes');
+    assert.deepEqual(filas.map((f) => f.h), ['18:30', '18:30'], 'la hora de siempre, no la de la excepción');
+  });
+});

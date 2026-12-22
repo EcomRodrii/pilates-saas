@@ -100,8 +100,8 @@ for (const vista of VISTAS) {
       const cancelar = dialogo.getByRole('button', { name: 'Atrás' });
       await expect(crear).toBeInViewport({ ratio: 1 });
       await expect(cancelar).toBeInViewport({ ratio: 1 });
-      // Al fondo del formulario (las notas son el último campo).
-      await dialogo.getByLabel('Notas (opcional)').scrollIntoViewIfNeeded();
+      // Al fondo del formulario («Configuración avanzada» es el último bloque).
+      await dialogo.getByText('Configuración avanzada').scrollIntoViewIfNeeded();
       await expect(crear).toBeInViewport({ ratio: 1 });
       if (vista.tactil) {
         expect((await crear.boundingBox())!.height, 'alto de «Crear»').toBeGreaterThanOrEqual(44);
