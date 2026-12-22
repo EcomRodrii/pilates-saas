@@ -26,6 +26,14 @@ test('⚠️ cualquier cobro en marcha lo saca: reintento, PaymentIntent, Checko
   }
 });
 
+test('una penalización marcada «sin reintentos» al cancelar su clase no entra en una remesa; en un recibo de cuota la marca no cambia nada', () => {
+  const marcada = { ...libre('p'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: null };
+  const r = recibosSinCobroEnMarcha([{ id: 'p' }], leidas(marcada));
+  assert.deepEqual([r.entran.length, r.fueraCobroEnMarcha], [0, 1]);
+  const deCuota = { ...libre('c'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: { estado: 'CANCELADA', fecha_fin: null, planes_tarifa: null } };
+  assert.equal(recibosSinCobroEnMarcha([{ id: 'c' }], leidas(deCuota as FilaReciboRemesa)).fueraCobroEnMarcha, 0);
+});
+
 test('ya no pendiente (cobrado entre cargar y pulsar) o ya no está → fuera', () => {
   const r = recibosSinCobroEnMarcha([{ id: 'a' }, { id: 'b' }, { id: 'c' }], leidas({ ...libre('a'), estado: 'COBRADO' }, libre('c')));
   assert.deepEqual(r.entran, [{ id: 'c' }]);

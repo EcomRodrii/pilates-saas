@@ -96,6 +96,16 @@ export function tieneCobroEnMarcha(fila: FilaReciboRemesa): boolean {
   return COLUMNAS_COBRO_EN_MARCHA.some(col => !!fila[col]);
 }
 
+/**
+ * Un recibo SIN cuota (una penalización) marcado «sin reintentos» porque se canceló la clase que lo originó mientras había un cobro
+ * hecho, en marcha o devuelto por el banco: no entra en una remesa; una persona lo revisa en Cobros. En un recibo de cuota esa marca
+ * conserva su significado de siempre.
+ */
+export function reciboSinReintentosSinCuota(fila: FilaReciboRemesa): boolean {
+  const cuota = Array.isArray(fila.suscripciones) ? fila.suscripciones[0] : fila.suscripciones;
+  return fila.tras_cancelar_cuota === 'SIN_REINTENTOS' && !cuota;
+}
+
 export interface RemesaSinCobroEnMarcha<R> {
   entran: R[];
   /** Con un reintento, un PaymentIntent, un Checkout o un cobro de mostrador en marcha. */
@@ -116,7 +126,7 @@ export function recibosSinCobroEnMarcha<R extends { id: string }>(
     if (!lectura.ok) { out.fueraSinComprobar++; continue; }
     const fila = lectura.filas.get(r.id);
     if (!fila || fila.estado !== 'PENDIENTE') out.fueraYaNoPendientes++;
-    else if (tieneCobroEnMarcha(fila)) out.fueraCobroEnMarcha++;
+    else if (tieneCobroEnMarcha(fila) || reciboSinReintentosSinCuota(fila)) out.fueraCobroEnMarcha++;
     else if (lectura.hoy && renovacionEnEsperaDeFila(fila, lectura.hoy)) out.fueraRenovacionEnEspera = (out.fueraRenovacionEnEspera ?? 0) + 1;
     else out.entran.push(r);
   }

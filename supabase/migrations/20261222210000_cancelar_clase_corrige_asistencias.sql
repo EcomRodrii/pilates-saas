@@ -173,13 +173,15 @@ begin
             if v_recibo_anulado is not null then penalizacion := 'ANULADA'; end if;
           end if;
           if penalizacion is null then
-            -- No se anula (cobro en marcha, cobro previo, factura o sin permiso de dinero): se desarma el reintento
-            -- automático para que el dunning no lo cobre, SOLO si no hay un cobro ya reservado, y se señala.
-            update public.recibos as rb set proximo_reintento = null
-             where rb.id = v_rb.id and rb.estado = 'PENDIENTE' and rb.proximo_reintento is not null
-               and rb.cobro_mostrador_pi is null and rb.cobro_off_session_clave is null;
-            -- (Con un Checkout abierto también se desarma: si la clienta paga, el webhook lo marca cobrado igual; lo que se evita
-            -- es que, al caducar, el dunning lo coja solo.)
+            -- No se anula (cobro en marcha, cobro previo, factura o sin permiso de dinero): el recibo se CONSERVA con su rastro y
+            -- se marca «sin reintentos» (`tras_cancelar_cuota`, la marca que ya respetan el cobro automático y, más abajo, el
+            -- disparador de reintentos y la remesa). Se desarma el reintento programado. Un cobro ya reservado o abierto (Checkout,
+            -- tarjeta guardada, datáfono) sigue su curso: lo cierra su propio webhook o el conciliador, y una persona decide.
+            update public.recibos as rb
+               set tras_cancelar_cuota = coalesce(rb.tras_cancelar_cuota, 'SIN_REINTENTOS'),
+                   proximo_reintento = case when rb.estado = 'PENDIENTE' and rb.cobro_mostrador_pi is null and rb.cobro_off_session_clave is null
+                                        then null else rb.proximo_reintento end
+             where rb.id = v_rb.id and rb.estado in ('PENDIENTE', 'FALLIDO', 'EN_CURSO');
             penalizacion := 'EN_CURSO_REVISAR';
           end if;
         end if;
@@ -203,6 +205,33 @@ grant execute on function public.corregir_asistencias_de_sesion_cancelada(text, 
 
 comment on function public.corregir_asistencias_de_sesion_cancelada(text, text, boolean) is
   'Tras cancelar una clase futura: pasa a CANCELADA sus reservas ASISTIDA/NO_ASISTIO, libera sus derechos (bono, recuperación) y resuelve la penalización de no-show: la anula si no hay rastro de cobro y quien cancela mueve dinero; si hay dinero o un cobro en marcha, la señala para revisión y no la toca. Nunca reembolsa. Idempotente. Solo service_role. Clase ya empezada: no hace nada. Ver 20261222210000.';
+
+-- ── «Sin reintentos» no se rearma ────────────────────────────────────────────
+-- La marca `tras_cancelar_cuota = 'SIN_REINTENTOS'` la respeta el cobro automático al RESERVAR, pero un fallo de cobro posterior
+-- (registrarFalloCobro), un Checkout que caduca o una devolución del banco vuelven a escribir `proximo_reintento`. Un recibo marcado
+-- no puede volver a quedar armado, escriba quien escriba: se cierra aquí, en un único sitio. Solo quita el reintento programado;
+-- no cambia estado, importe ni marcas de cobro, así que el rastro y el dinero se conservan.
+create or replace function public.recibos_sin_reintentos_no_rearma()
+returns trigger
+language plpgsql
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  if new.tras_cancelar_cuota = 'SIN_REINTENTOS' and new.proximo_reintento is not null then
+    new.proximo_reintento := null;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function public.recibos_sin_reintentos_no_rearma() from public, anon, authenticated;
+
+drop trigger if exists trg_recibos_sin_reintentos_no_rearma on public.recibos;
+create trigger trg_recibos_sin_reintentos_no_rearma
+  before update of proximo_reintento, tras_cancelar_cuota on public.recibos
+  for each row execute function public.recibos_sin_reintentos_no_rearma();
+
+-- Reversión: drop trigger trg_recibos_sin_reintentos_no_rearma on public.recibos; drop function public.recibos_sin_reintentos_no_rearma();
 
 -- ── Verificación: el estado FINAL ────────────────────────────────────────────
 do $$

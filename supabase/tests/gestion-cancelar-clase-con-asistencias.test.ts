@@ -419,6 +419,14 @@ test('un adeudo SEPA devuelto por el banco (conserva su fecha de cobro) no se an
   const rec = await recibo(f.rec);
   assert.equal(rec.estado, 'PENDIENTE');
   assert.equal(rec.proximo_reintento, null, 'el reintento automático queda desarmado');
+  // Marcado «sin reintentos» y con el rastro intacto; y nada lo vuelve a armar (un fallo de cobro, un Checkout que caduca, el banco).
+  const marca = await admin.from('recibos').select('tras_cancelar_cuota, fecha_cobro').eq('id', f.rec).single();
+  assert.equal(marca.data?.tras_cancelar_cuota, 'SIN_REINTENTOS');
+  assert.ok(marca.data?.fecha_cobro, 'el rastro de cobro se conserva');
+  const rearmar = await admin.from('recibos').update({ proximo_reintento: ahoraIso(), intentos_reintento: 1 }).eq('id', f.rec);
+  assert.equal(rearmar.error, null, rearmar.error?.message);
+  assert.equal((await recibo(f.rec)).proximo_reintento, null, 'un recibo marcado no se puede rearmar');
+  assert.equal((await penalizacion(f.rv))?.recibo_id, f.rec, 'la penalización sigue enlazada a su recibo');
   const { data: libro } = await admin.from('auditoria_estudio').select('contexto').eq('studio_id', A.studioId).eq('fila_id', f.rv);
   const ctx = (libro ?? []).map(l => l.contexto as { penalizacion?: string }).find(c => c.penalizacion);
   assert.equal(ctx?.penalizacion, 'EN_CURSO_REVISAR', 'el libro dice «por revisar», no «cobrada»');
@@ -542,4 +550,30 @@ test('modo manual: una penalización pendiente de aprobar con su recibo ya cobra
   assert.equal(cuerpo.penalizacionesAnuladas, 0);
   assert.equal(cuerpo.penalizacionesARevisar, 1);
   assert.equal((await recibo(f.rec)).estado, 'COBRADO');
+});
+
+test('respuesta perdida tras corregir: al reanudar se recupera lo corregido sin anotar, se anota una sola vez y no se repite nada', async () => {
+  const ses = await montarSesion(A.studioId, 22);
+  const socia = await crearSocia(admin, A.studioId);
+  const bono = await montarBono(A.studioId, socia, 4);
+  const rv = await reservaConBono(A.studioId, ses, socia, bono, 'ASISTIDA');
+  // La cancelación llegó a marcar la clase y a corregir en la base, pero la respuesta (y la anotación) se perdieron.
+  const { error } = await admin.from('sesiones').update({ cancelada: true, cancelada_motivo: null }).eq('id', ses);
+  assert.equal(error, null, error?.message);
+  const rpc = await admin.rpc('corregir_asistencias_de_sesion_cancelada', { p_studio_id: A.studioId, p_sesion_id: ses, p_puede_mover_dinero: true });
+  assert.equal(rpc.error, null, rpc.error?.message);
+  assert.equal(await saldoDe(bono), 4);
+
+  const reanuda = await cancelar(tkRec, ses);
+  const cuerpo = await reanuda.json() as Record<string, number>;
+  assert.equal(reanuda.status, 200, JSON.stringify(cuerpo));
+  assert.equal(cuerpo.asistenciasCorregidas, 1);
+  const anotadas = async () => ((await admin.from('auditoria_estudio').select('id, contexto').eq('studio_id', A.studioId).eq('fila_id', rv).eq('tabla', 'reservas')).data ?? [])
+    .filter(l => (l.contexto as { accion?: string }).accion === 'ASISTENCIA_CORREGIDA_POR_CANCELACION');
+  assert.equal((await anotadas()).length, 1);
+
+  const otra = await cancelar(tkRec, ses);
+  assert.equal(otra.status, 409, 'ya recuperado: no hay nada más que hacer');
+  assert.equal((await anotadas()).length, 1, 'no se anota dos veces');
+  assert.equal(await saldoDe(bono), 4, 'ninguna devolución duplicada');
 });

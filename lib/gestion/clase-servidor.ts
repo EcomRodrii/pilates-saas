@@ -214,6 +214,53 @@ function sumarCorreccion(a: CorreccionAsistencias, b: Partial<CorreccionAsistenc
   };
 }
 
+const ESTADOS_ASISTENCIA_PREVIOS = ['ASISTIDA', 'NO_ASISTIO'];
+
+/**
+ * Tras una corrección confirmada cuya respuesta se perdió: reconstruye del historial lo corregido que no llegó al libro de
+ * auditoría, lo anota y devuelve el recuento (con el desenlace de cada penalización leído de su estado actual). `null` si no hay
+ * nada sin anotar: entonces no se inventa nada y la clase «ya está cancelada». No toca reservas, bonos ni dinero.
+ */
+async function recuperarCorreccionSinAnotar(
+  admin: ReturnType<typeof adminOLanza>, studioId: string, sesionId: string,
+  alCorregir?: (filas: FilaCorregida[]) => Promise<void>,
+): Promise<CorreccionAsistencias | null> {
+  const { data: ev, error } = await admin.from('reservas_eventos').select('reserva_id, socio_id, antes')
+    .eq('studio_id', studioId).eq('sesion_id', sesionId).eq('operacion', 'UPDATE')
+    .in('antes->>estado', ESTADOS_ASISTENCIA_PREVIOS).eq('despues->>estado', 'CANCELADA');
+  if (error || !ev?.length) return null;
+  const previo = new Map<string, { socioId: string | null; estadoPrevio: string }>();
+  for (const e of ev as { reserva_id: string; socio_id: string | null; antes: { estado?: string } | null }[]) {
+    if (e.antes?.estado) previo.set(e.reserva_id, { socioId: e.socio_id, estadoPrevio: e.antes.estado });
+  }
+  const ids = [...previo.keys()];
+  const { data: anotadas, error: eLibro } = await admin.from('auditoria_estudio').select('fila_id')
+    .eq('studio_id', studioId).eq('tabla', 'reservas').in('fila_id', ids)
+    .eq('contexto->>accion', 'ASISTENCIA_CORREGIDA_POR_CANCELACION');
+  if (eLibro) return null;
+  const yaAnotadas = new Set((anotadas ?? []).map(a => (a as { fila_id: string }).fila_id));
+  const faltan = ids.filter(id => !yaAnotadas.has(id));
+  if (!faltan.length) return null;
+  const { data: pens } = await admin.from('penalizaciones').select('reserva_id, estado')
+    .eq('studio_id', studioId).eq('tipo', 'NO_SHOW').in('reserva_id', faltan);
+  const estadoPen = new Map((pens ?? []).map(x => [(x as { reserva_id: string }).reserva_id, (x as { estado: string }).estado]));
+  const desenlace = (e: string | undefined) =>
+    e === 'COBRADA' ? 'COBRADA_REVISAR' : e === 'RECIBO_CREADO' || e === 'FALLIDA' ? 'EN_CURSO_REVISAR' : e === 'OMITIDA_REVERTIDA' ? 'ANULADA' : null;
+  const filas: FilaCorregida[] = faltan.map(id => ({
+    reservaId: id, socioId: previo.get(id)!.socioId, estadoPrevio: previo.get(id)!.estadoPrevio, penalizacion: desenlace(estadoPen.get(id)),
+  }));
+  if (alCorregir) { try { await alCorregir(filas); } catch { /* fail-open: el libro nunca bloquea */ } }
+  const out = SIN_CORRECCION();
+  for (const f of filas) {
+    out.filas.push(f);
+    if (f.estadoPrevio === 'NO_ASISTIO') out.noVino++; else out.asistencias++;
+    if (f.penalizacion === 'ANULADA') out.penalizacionesAnuladas++;
+    else if (f.penalizacion === 'EN_CURSO_REVISAR') out.penalizacionesEnCurso++;
+    else if (f.penalizacion === 'COBRADA_REVISAR') out.penalizacionesCobradas++;
+  }
+  return out;
+}
+
 /**
  * Cancela UNA clase que aún no ha empezado: la marca cancelada (sin motivo de sistema = a mano, como en el panel), avisa
  * a clientas e instructora, cancela sus reservas liberando los derechos según la política del estudio y manda el correo.
@@ -252,7 +299,19 @@ export async function cancelarClaseGestion(
     const pend = await admin.from('reservas').select('id', { count: 'exact', head: true })
       .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).in('estado', ESTADOS_A_CANCELAR);
     if (pend.error) throw pend.error;
-    if ((pend.count ?? 0) === 0) return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
+    if ((pend.count ?? 0) === 0) {
+      // Nada pendiente: o ya estaba todo hecho, o la corrección SE CONFIRMÓ pero la respuesta se perdió y nadie llegó a anotarla.
+      // Se recupera del historial de reservas (append-only, escrito en la misma transacción): lo corregido y aún sin anotar en el
+      // libro de auditoría se anota ahora y se cuenta. Si no hay nada que recuperar, es un 409 de verdad.
+      const recuperada = await recuperarCorreccionSinAnotar(admin, p.studioId, p.sesionId, p.alCorregir);
+      if (recuperada) {
+        return {
+          ok: true, sesionId: p.sesionId, reservasCanceladas: 0, porCorreo: 0, sinCorreo: 0, correoFallido: 0,
+          bonosSinDevolver: 0, rezagadas: 0, correccion: recuperada,
+        };
+      }
+      return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
+    }
     reanudar = true;
   }
   if (Date.parse(ses.inicio) <= ahoraMs) return { ok: false, status: 409, error: MENSAJE_CLASE_DADA };
