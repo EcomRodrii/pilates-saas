@@ -173,3 +173,10 @@ test('cada ruta de cobro usa la guarda de quien paga', () => {
     assert.doesNotMatch(leer(r), /bloqueoCobroAClienta/, r);
   }
 });
+
+test('cada guarda HTTP llama a su regla (cambiarlas entre sí pasaría en silencio)', () => {
+  const guard = readFileSync(new URL('./billing-guard.ts', import.meta.url), 'utf8');
+  const cuerpo = (f: string) => guard.split(`export async function ${f}(`)[1]?.split('\n}\n')[0] ?? '';
+  assert.match(cuerpo('bloqueoCobroAClienta'), /evaluarCobroAClienta\(getSupabaseAdmin\(\), studioId\)/);
+  assert.match(cuerpo('bloqueoPorSuscripcion'), /evaluarSuscripcion\(getSupabaseAdmin\(\), studioId\)/);
+});
