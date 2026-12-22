@@ -16,7 +16,7 @@ import { apuntadaDespuesDeLaClase } from '../engines/senales-inactividad.ts';
  * con una plaza fija eso puede ser hasta 180 días antes de la clase: quien vino
  * ayer salía «lleva semanas sin venir».
  */
-export type Asistencia = Reserva & { fecha: string };
+export type Asistencia = ReservaSnapshot & { fecha: string };
 
 export interface IndicesSenal {
   socioPorId: Map<string, Socio>;
