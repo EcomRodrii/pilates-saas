@@ -42,7 +42,8 @@ function instructorApi(r: any) {
 
 async function montar(page: Page, opts: { sinInstructoras?: boolean } = {}) {
   const instructoras = opts.sinInstructoras ? [] : INSTRUCTORES;
-  await page.clock.setFixedTime(new Date(`${HOY}T12:00:00`));
+  // Antes de las 09:00 (la hora propuesta): en el pasado no se crean clases.
+  await page.clock.setFixedTime(new Date(`${HOY}T08:00:00+02:00`));
 
   await page.addInitScript(([key, uid]) => {
     localStorage.setItem(key, JSON.stringify({

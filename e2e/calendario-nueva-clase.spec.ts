@@ -27,7 +27,7 @@ const STUDIO_ID = 'studio-test';
 const STORAGE_KEY = 'sb-example-auth-token';
 
 // Miércoles 5 de agosto de 2026, mediodía en Madrid.
-const AHORA = new Date('2026-08-05T12:00:00+02:00');
+const AHORA = new Date('2026-08-05T08:00:00+02:00');
 
 const TIPO_BASE = { studio_id: STUDIO_ID, color: '#F7A6C4', descripcion: null, nivel: 'TODOS', foto_url: null };
 const TIPOS = [

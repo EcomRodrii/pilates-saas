@@ -862,8 +862,15 @@ export default function Calendario() {
     const base = emptyForm();
     // Hoy en hora del ESTUDIO y con el reloj de este momento: abierta al montar
     // (`?nueva=1`), `now` todavía era la fecha fija de hidratación.
-    const fecha = prefillFecha ?? hoyEnEstudio();
-    const horaInicio = prefillHoraInicio ?? base.horaInicio;
+    let fecha = prefillFecha ?? hoyEnEstudio();
+    let horaInicio = prefillHoraInicio ?? base.horaInicio;
+    // Nadie ha elegido hora y la de fábrica ya pasó: la siguiente en punto (una
+    // clase en el pasado no se puede crear), o mañana si el día se acaba.
+    if (!prefillHoraInicio && sesionYaEmpezada(toISO(fecha, horaInicio))) {
+      const siguiente = Number(horaEstudio(new Date()).slice(0, 2)) + 1;
+      if (siguiente <= 21) horaInicio = `${String(siguiente).padStart(2, '0')}:00`;
+      else if (!prefillFecha) fecha = masDias(fecha, 1);
+    }
     // La duración del tipo, desplazada al hueco donde se hizo clic.
     const horaFin = finConDuracion(horaInicio, tiposClase.find(t => t.id === base.tipoClaseId)?.duracionMinutos || 60) ?? base.horaFin;
     const inicio = toISO(fecha, horaInicio);
