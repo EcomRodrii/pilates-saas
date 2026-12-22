@@ -4,5 +4,6 @@ import type { Disponibilidad as D } from '@/lib/editions/2027/contenido';
 export function Disponibilidad({ d }: { d: D }) {
   if (d.tipo === 'todos') return <span className="fe-disp" data-tipo="todos">Para todos los estudios</span>;
   if (d.tipo === 'app-store') return <span className="fe-disp" data-tipo="app-store">Ya en el App Store</span>;
-  return <span className="fe-disp" data-tipo="activa">Lo activas tú <small>· {d.donde}</small></span>;
+  // Un solo hijo de texto: con «Lo activas tú» y el <small> como hermanos, el flex los partía en dos columnas estrechas.
+  return <span className="fe-disp" data-tipo="activa"><span>Lo activas tú <small>· {d.donde}</small></span></span>;
 }

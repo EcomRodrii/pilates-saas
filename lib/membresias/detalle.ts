@@ -14,6 +14,7 @@
 import type { EstadoReserva, Reserva, Sesion, Suscripcion, TipoClase } from '../types.ts';
 import type { MovimientoBonoVista } from '../student/movimientos-bono.ts';
 import { fechaCorta } from '../student/formato.ts';
+import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
 
 /**
  * Qué derecho cubre una reserva, visto desde ESTA membresía. Solo se afirma lo que consta en
@@ -38,6 +39,8 @@ export interface ReservaDeMembresia {
   estado: EstadoReserva;
   cubre: CoberturaReserva;
   claseCancelada: boolean;
+  /** NO_ASISTIO que cerró el sistema sin pasar lista: «Sin comprobar», no «No asistió». */
+  sinComprobar?: boolean;
 }
 
 /** Reservas que siguen vivas: las que una pausa, una baja o un cambio pueden dejar sin derecho. */
@@ -81,6 +84,7 @@ export function reservasDeMembresia({ suscripcion, reservas, sesiones, tiposClas
     const fila: ReservaDeMembresia = {
       id: r.id, inicio: s.inicio, clase: nombreTipo.get(s.tipoClaseId) ?? 'Clase', estado: r.estado,
       cubre: coberturaDe(r, suscripcion.id), claseCancelada: s.cancelada === true,
+      ...(esSinComprobar(r.estado, r.asistenciaOrigen) ? { sinComprobar: true } : {}),
     };
     if (t > ahoraMs) {
       if (ESTADOS_VIVOS.has(r.estado) && !fila.claseCancelada) proximas.push(fila);
@@ -94,10 +98,10 @@ export function reservasDeMembresia({ suscripcion, reservas, sesiones, tiposClas
 }
 
 /** Cómo terminó una reserva, para el equipo. */
-export function estadoReservaTexto(estado: string | undefined, canceladaTarde: boolean | null | undefined): string | null {
+export function estadoReservaTexto(estado: string | undefined, canceladaTarde: boolean | null | undefined, sinComprobar = false): string | null {
   switch (estado) {
     case 'ASISTIDA': return 'Asistió';
-    case 'NO_ASISTIO': return 'No asistió';
+    case 'NO_ASISTIO': return sinComprobar ? 'Sin comprobar' : 'No asistió';
     case 'CANCELADA': return canceladaTarde === true ? 'Cancelada fuera de plazo' : 'Cancelada';
     case 'CONFIRMADA': return 'Reservada';
     case 'LISTA_ESPERA': return 'En lista de espera';
@@ -124,7 +128,7 @@ export function textoMovimientoEquipo(m: MovimientoBonoVista): { cifra: string; 
     case 'renovacion':
       return { cifra, titulo: 'Renovación', detalle: null };
     case 'consumo':
-      return { cifra, titulo: clase ?? 'Reserva', detalle: estadoReservaTexto(m.estadoReserva, m.canceladaTarde) };
+      return { cifra, titulo: clase ?? 'Reserva', detalle: estadoReservaTexto(m.estadoReserva, m.canceladaTarde, m.sinComprobar === true) };
     case 'devolucion': {
       const porque = m.claseCancelada
         ? 'Devuelta: se canceló la clase'

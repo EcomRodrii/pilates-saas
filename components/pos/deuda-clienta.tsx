@@ -7,7 +7,7 @@ import { formatEuro, uuidV4 } from '@/lib/utils';
 import { cobrarReciboEnMostrador, confirmarCobroRecibo, esError } from '@/lib/pos/cliente';
 import { esEstadoFinal, type EstadoPagoPOS } from '@/lib/pos/tipos';
 import { bizumPermitidoPara, tipoDeReciboParaBizum } from '@/lib/billing/bizum-permitido';
-import { MENSAJE_YA_ESTABA } from '@/lib/cobros/marcar-cobrado';
+import { MENSAJE_YA_ESTABA, motivoDeCobroRegistrado } from '@/lib/cobros/marcar-cobrado';
 import { situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { estadoBotonDatafono, mensajeSinConexion } from '@/lib/pos/datafono';
 import { ConectarDatafono } from './conectar-datafono';
@@ -131,7 +131,11 @@ export function DeudaClienta({ socioId, onCobrado }: { socioId: string; onCobrad
   }, [fase, onCobrado]);
 
   const total = pendientes.reduce((s, r) => s + r.importe, 0);
-  if (pendientes.length === 0) return null;
+  // Tras cobrar la última deuda no queda bloque que pintar, pero lo que dijo el cobro
+  // («renuévalo a mano», «se completa sola», «ya estaba cobrado») tiene que verse.
+  if (pendientes.length === 0) {
+    return error ? <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-[12px] text-muted-foreground">{error}</p> : null;
+  }
 
   async function cobrarEnEfectivo(reciboId: string) {
     setFase({ f: 'efectivo', reciboId });
@@ -139,12 +143,13 @@ export function DeudaClienta({ socioId, onCobrado }: { socioId: string; onCobrad
     const r = await marcarCobrado(reciboId, 'EFECTIVO');
     setFase({ f: 'quieto' });
     if (!r.ok) {
-      // `cobroRegistrado` distingue «no se cobró» de «se cobró pero falló el
-      // sellado». Decir «no se ha podido cobrar» en el segundo caso haría que
-      // alguien lo intentara otra vez y cobrase dos veces.
-      const selladoAparte = 'cobroRegistrado' in r && r.cobroRegistrado;
-      setError(selladoAparte ? 'Cobrado. La factura se emitirá en unos minutos.' : r.error);
-      if (!selladoAparte) return;
+      // `cobroRegistrado` distingue «no se cobró» de «se cobró, pero…». Decir «no se
+      // ha podido cobrar» en el segundo caso haría que alguien lo intentara otra vez
+      // y cobrase dos veces. Si lo pendiente es la renovación del plan (a mano, o
+      // completándose sola), se dice eso y no lo de la factura.
+      const motivo = motivoDeCobroRegistrado(r);
+      setError(motivo === 'FACTURA_PENDIENTE' ? 'Cobrado. La factura se emitirá en unos minutos.' : r.error);
+      if (!motivo) return;
     } else if (r.yaEstaba) {
       // Lo cobró otra pestaña o el webhook entre medias: no es un fallo, y no hay
       // que volver a cobrarlo.

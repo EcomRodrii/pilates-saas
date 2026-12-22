@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react';
 import type { Capitulo, Novedad } from '@/lib/editions/2027/contenido';
 import { CAJAS_2027 } from '@/lib/editions/2027/cajas';
 import { Caja } from '../caja';
+import { CajaGiratoria } from '../caja-giratoria';
+import { IndiceLanzamientos } from './indice-lanzamientos';
 import { Icono } from '../iconos';
 import { sinAcento } from './texto';
 import { Disponibilidad } from './disponibilidad';
@@ -25,20 +27,19 @@ const FOTOS: Partial<Record<string, { foto: ClaveFoto; alt: string }>> = {
 
 function Lanzamiento({ n }: { n: Novedad }) {
   const caja = CAJAS_2027[n.id];
+  // Como en Shopify Editions: el objeto grande a la izquierda (gira al pasar), el nombre, el texto y los puntos a la
+  // derecha, y la captura debajo, a todo el ancho.
   return (
     <article id={n.id} className="fe27-lz" aria-labelledby={`${n.id}-t`}>
-      <div className="fe27-lz-cab fe-rv">
-        <h3 id={`${n.id}-t`}>{caja?.producto ?? n.titulo}</h3>
-        <div className="fe27-lz-fila">
-          {caja && <Caja caja={caja} className="fe27-lz-caja" />}
-          <p className="fe27-lz-lema">{n.titulo}</p>
-        </div>
-      </div>
-      {n.visual && (
-        <div className="fe27-lz-visual fe-rv">
-          <Visual tipo={n.visual} />
+      {caja && (
+        <div className="fe27-lz-objeto">
+          <CajaGiratoria caja={caja} className="fe27-lz-caja" />
         </div>
       )}
+      <div className="fe27-lz-cab fe-rv">
+        <h3 id={`${n.id}-t`}>{caja?.producto ?? n.titulo}</h3>
+        {caja && <p className="fe27-lz-lema">{n.titulo}</p>}
+      </div>
       <div className="fe27-lz-cuerpo fe-rv">
         <p className="fe27-lz-texto">{n.texto}</p>
         <Disponibilidad d={n.disponibilidad} />
@@ -51,6 +52,11 @@ function Lanzamiento({ n }: { n: Novedad }) {
           </ul>
         )}
       </div>
+      {n.visual && (
+        <div className="fe27-lz-visual fe-rv">
+          <Visual tipo={n.visual} />
+        </div>
+      )}
     </article>
   );
 }
@@ -95,7 +101,15 @@ export function CapituloEdicion({ capitulo: c }: { capitulo: Capitulo }) {
       )}
 
       <div className="fe-envoltura fe27-cap-cuerpo">
-        {c.lanzamientos.map((n) => <Lanzamiento key={n.id} n={n} />)}
+        {c.lanzamientos.length > 1 && (
+          <IndiceLanzamientos
+            etiqueta={`Lanzamientos de ${c.nombre}`}
+            items={c.lanzamientos.map((n) => ({ id: n.id, nombre: CAJAS_2027[n.id]?.producto ?? n.titulo }))}
+          />
+        )}
+        <div className="fe27-cap-lista">
+          {c.lanzamientos.map((n) => <Lanzamiento key={n.id} n={n} />)}
+        </div>
       </div>
 
       {c.ademas.length > 0 && (

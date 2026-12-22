@@ -110,7 +110,7 @@ export async function leerMovimientosBono(admin: Admin, p: {
   const sesiones = new Map<string, SesionMin>();
   const nombres = new Map<string, string>();
   if (reservaIds.length > 0) {
-    const { data: rs, error: er } = await admin.from('reservas').select('id, estado, sesion_id, cancelada_tardia')
+    const { data: rs, error: er } = await admin.from('reservas').select('id, estado, sesion_id, cancelada_tardia, asistencia_origen')
       .eq('studio_id', p.studioId).eq('socio_id', p.socioId).in('id', reservaIds);
     if (er) throw er;
     for (const r of (rs ?? []) as ReservaSuya[]) reservas.set(r.id, r);

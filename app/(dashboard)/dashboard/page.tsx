@@ -35,7 +35,7 @@ import { HOME_SECCIONES, ordenarSeccionesHome } from '@/lib/home-sections';
 import { PageHeader } from '@/components/ui/page-header';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { BotonCobrarConMetodo } from '@/components/cobros/dialogo-metodo-cobro';
-import { MENSAJE_YA_ESTABA, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
+import { MENSAJE_YA_ESTABA, motivoDeCobroRegistrado, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { useRol, puedeVerFinanzas, puedeVer, puedeGestionarClientas, puedeMoverDinero, puedeGestionarCalendario } from '@/lib/permisos';
 import { Toast, useToast, type MostrarToast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth-context';
@@ -750,7 +750,8 @@ function Dashboard() {
               setCobrandoTodos(true);
               return cobrarTodosPendientes(undefined, metodo)
                 .then(res => {
-                  if (res.ok) showToast(textoLoteCobrado(res, res.saltados));
+                  // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+                  if (res.ok) showToast(textoLoteCobrado(res, res.saltados), res.sinRenovar ? { variant: 'error' } : undefined);
                   else showToast(res.error, { variant: 'error' });
                 })
                 .finally(() => setCobrandoTodos(false));
@@ -785,7 +786,8 @@ function Dashboard() {
                 detalle={<>{r.socio!.nombre} {r.socio!.apellidos} — <span className="font-semibold text-foreground">{r.importe} €</span></>}
                 onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
                   if (res.ok) showToast(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${r.importe} €`);
-                  else showToast(res.error, { variant: 'error' });
+                  // La renovación completándose sola es un aviso, no un fallo: en verde.
+                  else showToast(res.error, motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? undefined : { variant: 'error' });
                 })}
                 className={panelNuevo
                 ? 'zona-tactil rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted'

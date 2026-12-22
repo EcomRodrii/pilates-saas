@@ -24,3 +24,9 @@ test('solo una cancelación de verdad dice «Cancelada»', () => {
   const queDicenCancelada = estados.filter((e) => etiquetaHistorial(e).texto === 'Cancelada');
   assert.deepEqual(queDicenCancelada, ['cancelada']);
 });
+
+test('«sin comprobar»: ni «No asistió» ni «Reservada»; solo cambia la etiqueta de no-asistida', () => {
+  assert.deepEqual(etiquetaHistorial('no-asistida', true), { texto: 'Sin comprobar', tono: 'neutral' });
+  assert.deepEqual(etiquetaHistorial('no-asistida', false), { texto: 'No asistió', tono: 'few' });
+  assert.deepEqual(etiquetaHistorial('confirmada', true), { texto: 'Reservada', tono: 'neutral' }, 'la bandera no toca otros estados');
+});

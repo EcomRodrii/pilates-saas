@@ -1,10 +1,12 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { fijarUsuario, capturarMensaje } from '@/lib/sentry-cliente';
 import { identificar as identificarEnPosthog, resetear as resetearPosthog } from '@/lib/posthog-cliente';
 import { supabase } from './db/supabase';
+import { isAuthRetryableFetchError } from '@supabase/auth-js';
+import { useReintentarSinConexion } from './auth/usar-reintento-sin-conexion';
 import { captchaGastado } from './auth/captcha-usado.ts';
 import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
@@ -82,23 +84,34 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sinConexion, setSinConexion] = useState(false);
+
+  // ⚠️ Sin red (o con un 5xx) `getSession()` da null aunque la sesión siga guardada y sea válida. Eso NO es «sin
+  // sesión»: se sigue cargando y se reintenta, en vez de mandar a la propietaria a /login.
+  const mirarSesion = useCallback(async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (!data.session && isAuthRetryableFetchError(error)) { setSinConexion(true); return; }
+    setSinConexion(false);
+    setSession(data.session);
+    identificarEnSentry(data.session);
+    identificarEnPosthogSiHaySesion(data.session);
+    setLoading(false);
+  }, []);
+  useReintentarSinConexion(sinConexion, mirarSesion);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      identificarEnSentry(data.session);
-      identificarEnPosthogSiHaySesion(data.session);
-      setLoading(false);
-    });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la sesión de Supabase (sistema externo); el estado cambia al resolverse.
+    void mirarSesion();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       identificarEnSentry(session);
       identificarEnPosthogSiHaySesion(session);
+      if (session) { setSinConexion(false); setLoading(false); }
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [mirarSesion]);
 
   // A-3 (auditoría 20-ago): recuperación de la sesión cuando una consulta
   // muere con PGRST303 (JWT caducado — pestaña dormida). Antes ese fallo
