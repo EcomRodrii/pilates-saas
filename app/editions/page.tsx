@@ -40,7 +40,7 @@ export default async function ArchivoEditions() {
   const lista = EDICIONES.map((e) => ({ e, estado: estadoEdicion(e, ahora, aprobadas) })).filter(({ estado }) => estado === 'publicada' || vistaPrevia);
 
   const estante: EdicionEnEstante[] = lista.map(({ e, estado }) => ({
-    slug: e.slug, ruta: e.ruta, portada: e.portada, marca: e.marca, periodo: e.periodo, lema: e.lema, url: urlDe(e.ruta),
+    slug: e.slug, ruta: e.ruta, portada: e.portada, marca: e.marca, periodo: e.periodo, lema: e.lema, logo: e.logo, url: urlDe(e.ruta),
     fecha: fecha.format(new Date(`${e.fecha}T12:00:00Z`)),
     anio: e.fecha.slice(0, 4),
     numero: e.numero,

@@ -34,7 +34,7 @@ export async function getAmigas(studioId: string): Promise<Amigas> {
   if (guardado && Date.now() - guardado.cuando < CACHE_MS) return guardado.datos;
   const datos = (async () => {
     const res = await fetch(`/api/public/social/amigas?studioId=${encodeURIComponent(studioId)}`, { headers: auth });
-    if (!res.ok) throw new Error('No se han podido cargar tus amigas.');
+    if (!res.ok) throw Object.assign(new Error('No se han podido cargar tus amigas.'), { status: res.status });
     return (await res.json()) as Amigas;
   })();
   cache.set(clave, { cuando: Date.now(), datos });

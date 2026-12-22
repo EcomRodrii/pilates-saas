@@ -26,8 +26,8 @@ export default function CuentaGlobalPagina() {
         <>
           <div className="gl-ficha">
             <span className="gl-ficha-quien">
-              <i aria-hidden>{(cuenta.nombre ?? cuenta.email).charAt(0).toUpperCase()}</i>
-              <span><b>{cuenta.nombre ?? 'Tu cuenta'}</b><small>{cuenta.email}</small></span>
+              <i aria-hidden>{(cuenta.nombreCompleto ?? cuenta.email).charAt(0).toUpperCase()}</i>
+              <span><b>{cuenta.nombreCompleto ?? 'Tu cuenta'}</b><small>{cuenta.email}</small></span>
             </span>
             <small><Building2 size={16} aria-hidden />{cuenta.estudios.length === 1 ? '1 estudio' : `${cuenta.estudios.length} estudios`}</small>
             <small><CalendarCheck size={16} aria-hidden />{cuenta.proximas.length === 1 ? '1 clase reservada' : `${cuenta.proximas.length} clases reservadas`}</small>

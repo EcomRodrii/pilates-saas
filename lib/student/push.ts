@@ -89,6 +89,23 @@ export async function soltarPushStudent(slug: string): Promise<void> {
   try { localStorage.removeItem(claveRenovado(slug)); } catch { /* da igual */ }
 }
 
+/**
+ * Al cerrar la cuenta de Tentare (app global, sin estudio): lo mismo para este dispositivo. En la
+ * web se borra la suscripción de este navegador; los demás dispositivos de la cuenta no se tocan.
+ * No espera a la red más de `esperaMs`.
+ */
+export async function soltarPushDeLaCuenta(esperaMs = 5000): Promise<void> {
+  if (esAppNativa()) { await soltarPushNativo(esperaMs); return; }
+  // Sin estudio concreto: se olvida la marca de renovación de todos, para que quien entre después
+  // vuelva a registrar este navegador sin esperar 24 h.
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(claveRenovado(''))) localStorage.removeItem(k);
+  } catch { /* sin almacenamiento */ }
+  let plazo: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })]);
+  clearTimeout(plazo);
+}
+
 // ── «Los apagué yo» ─────────────────────────────────────────────────────────
 //
 // Apagar los avisos deja el permiso del dispositivo concedido, y «permiso sin
@@ -194,7 +211,7 @@ const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
  * toque de la alumna puede fallar, y la dejaría sin avisos.
  */
 export async function renovarSuscripcionPush(studioId: string, slug: string): Promise<void> {
-  if (esAppNativa()) { await renovarPushNativo(studioId); return; }
+  if (esAppNativa()) { if (!avisosApagadosAposta(slug)) await renovarPushNativo(studioId); return; }
   if (!pushSoportado() || estadoPermiso() !== 'granted') return;
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return;
   let ultima: number | null = null;

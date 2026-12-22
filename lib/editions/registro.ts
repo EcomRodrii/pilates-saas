@@ -9,8 +9,9 @@
 //   1. Una entrada aquí, arriba del todo (la más reciente primero), con su `lanzamiento` y `portada`.
 //   2. Su página en app/editions/<slug>/page.tsx y su arte en components/editions/<slug>/ — cada edición tiene su propia
 //      dirección artística; lo común (cabecera, barra de capítulos, dispositivos, enlaces) vive en components/editions/.
-//   3. Su entrada en lib/seo/paginas.ts (app/sitemap.ts la deja fuera mientras la puerta no la abra).
-//   4. Aprobarla: docs/editions/PUBLICAR.md. Sin aprobación NO se publica aunque llegue la fecha.
+//   3. Su logo y su favicon: el símbolo de Tentare con el material de la edición (scripts/iconos-editions.mjs).
+//   4. Su entrada en lib/seo/paginas.ts (app/sitemap.ts la deja fuera mientras la puerta no la abra).
+//   5. Aprobarla: docs/editions/PUBLICAR.md. Sin aprobación NO se publica aunque llegue la fecha.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface EdicionRegistrada {
@@ -39,11 +40,15 @@ export interface EdicionRegistrada {
   descripcion: string;
   /** Qué cubierta pinta el archivo (components/editions/estanteria.tsx). */
   portada: 'invierno-26' | '2027';
+  /** El símbolo de Tentare con el material de la edición (scripts/iconos-editions.mjs). El favicon va junto a su page.tsx. */
+  logo: string;
   /** Imagen Open Graph (1200×630) servida desde public/. */
   imagenOg?: string;
 }
 
 export const RUTA_ARCHIVO = '/editions';
+/** El logo del archivo: el símbolo en negro. */
+export const LOGO_ARCHIVO = '/editions/logo.webp';
 
 export const EDICIONES: readonly EdicionRegistrada[] = [
   {
@@ -60,6 +65,7 @@ export const EDICIONES: readonly EdicionRegistrada[] = [
     descripcion:
       'Tentare en el App Store, una app nueva para tus clientes, un buscador de estudios, comunidad, membresías con tus reglas y campañas que se miden. Todo lo que cambia para conectar tu estudio con tus clientes.',
     portada: '2027',
+    logo: '/editions/2027/logo.webp',
     imagenOg: '/editions/2027/og.jpg',
   },
   {
@@ -74,6 +80,8 @@ export const EDICIONES: readonly EdicionRegistrada[] = [
     fecha: '2026-11-23',
     descripcion: 'Más de 250 actualizaciones de Tentare desde la versión 1.0: la app de tus clientes, el calendario, los cobros, tu web y tu equipo.',
     portada: 'invierno-26',
+    // Fuera de /editions: esta edición ya es pública y la puerta cerraría la imagen.
+    logo: '/edicion/invierno-26/logo.webp',
   },
 ];
 

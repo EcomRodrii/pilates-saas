@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { HojaEstudios } from '@/components/app-global/HojaEstudios';
+import { AjustesDelIPhone } from '@/components/app-global/AjustesDelIPhone';
 import { Marco } from '@/components/app-global/Marco';
 import { useCuentaGlobal } from '@/components/app-global/useCuentaGlobal';
 
@@ -46,6 +47,7 @@ export default function Configuracion() {
         <h2>Tus estudios</h2>
         <Link href="/app/buscar" className="gl-ajuste"><span>Añadir un estudio</span>{flecha}</Link>
       </section>
+      <AjustesDelIPhone />
       <HojaEstudios abierta={elegir !== null} onCerrar={cerrar}
         estudios={estudios.map((e) => ({ slug: e.slug, nombre: e.nombre, icono: e.icono, color: e.color, ruta: destino(e.slug, elegir?.ruta ?? '') }))} />
     </Marco>

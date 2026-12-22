@@ -4,8 +4,11 @@
 // Se guarda en su cuenta; un estudio solo recibe lo que ella le da al darse de alta en él.
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
-import { nombreGuardado } from '@/lib/nativo/nombre-apple';
+import { olvidarCuentaGlobal } from '@/components/app-global/useCuentaGlobal';
+import { nombreDeCuenta } from '@/lib/nativo/nombre-apple';
 import { Marco } from '@/components/app-global/Marco';
 import { FotoFicha, useMisFichas } from '@/components/app-global/MisFichas';
 import { guardarDatos } from '@/lib/student/perfil-y-avisos';
@@ -31,7 +34,7 @@ export default function InformacionPersonal() {
       if (!vivo) return;
       const u = data.session?.user;
       if (!u) { r.replace('/app'); return; }
-      const n = nombreGuardado(u.user_metadata?.nombre) ?? nombreGuardado(u.user_metadata?.full_name) ?? '';
+      const n = nombreDeCuenta(u.user_metadata) ?? '';
       const t = typeof u.user_metadata?.telefono === 'string' ? u.user_metadata.telefono : '';
       setEmail(u.email ?? ''); setInicial({ nombre: n, telefono: t }); setNombre(n); setTelefono(t); setListo(true);
     });
@@ -53,6 +56,7 @@ export default function InformacionPersonal() {
     if (cambiaCuenta) {
       const { error } = await supabasePortal.auth.updateUser({ data: { nombre: n, full_name: n, telefono: t || null } });
       if (error) return fallar('No se ha podido guardar. Inténtalo de nuevo.');
+      olvidarCuentaGlobal();
       setInicial({ nombre: n, telefono: t }); setNombre(n); setTelefono(t);
     }
     for (const f of porGuardar) {
@@ -82,10 +86,6 @@ export default function InformacionPersonal() {
             </label>
           )}
           <label className="gl-dato">
-            <span>Email</span>
-            <input value={email} disabled readOnly />
-          </label>
-          <label className="gl-dato">
             <span>Número de teléfono</span>
             <input type="tel" inputMode="tel" autoComplete="tel" value={telefono} onChange={(e) => { setTelefono(e.target.value); setMensaje(null); }} />
           </label>
@@ -100,6 +100,12 @@ export default function InformacionPersonal() {
           </div>
         )}
         {fichas !== null && fichas !== 'error' && fichas.length === 0 && <p className="gl-nota">Podrás poner tu foto y tus apellidos cuando estés en un estudio.</p>}
+        {/* Fuera del formulario: cada cambio de acceso tiene su pantalla y su código por email. */}
+        <section className="gl-ajustes gl-accesos">
+          <h2>Acceso</h2>
+          <Link href="/app/cuenta/email" className="gl-ajuste"><span>Email</span><em>{email}</em><ChevronRight size={20} aria-hidden /></Link>
+          <Link href="/app/cuenta/contrasena" className="gl-ajuste"><span>Contraseña</span><ChevronRight size={20} aria-hidden /></Link>
+        </section>
         </>
       )}
     </Marco>

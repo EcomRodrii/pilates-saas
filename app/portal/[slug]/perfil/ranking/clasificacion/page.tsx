@@ -9,9 +9,10 @@ import { Button } from '@/components/student/ui/Button';
 import { Icono } from '@/components/student/ui/Icono';
 import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
+import { MarcoAvatar } from '@/components/student/domain/MarcoAvatar';
 import { MarcoCordon, MenuRanking, rutaRanking, useApuntar, type Ranking } from '@/components/student/domain/Reto';
 import { useRutaPropia } from '@/lib/student/datos-propios';
-import { MARCO_CORDON, nombreMes } from '@/lib/student/reto';
+import { nombreMes } from '@/lib/student/reto';
 import type { Adorno } from '@/lib/student/amigas';
 
 const semanas = (n: number) => `${n} ${n === 1 ? 'semana' : 'semanas'}`;
@@ -19,13 +20,11 @@ const semanas = (n: number) => `${n} ${n === 1 ? 'semana' : 'semanas'}`;
 /** Avatar con el marco que lleve puesto, si lo comparte. */
 function Cara({ nombre, adorno }: { nombre: string; adorno: Adorno }) {
   const [primero, ...resto] = nombre.split(' ');
-  const cordon = adorno?.marco === MARCO_CORDON;
   return (
-    <span style={{ position: 'relative', width: 60, height: 60, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {cordon && <span style={{ position: 'absolute', inset: 0 }}><MarcoCordon tamano={60} /></span>}
-      <span style={{ display: 'flex', borderRadius: 99, border: !cordon && adorno?.marco ? `3px solid ${adorno.marco}` : undefined, padding: !cordon && adorno?.marco ? 2 : 0 }}>
+    <span style={{ width: 60, height: 60, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <MarcoAvatar marco={adorno?.marco} lado={46}>
         <AvatarSocia nombre={primero} apellidos={resto.join(' ')} fotoUrl={null} size={46} />
-      </span>
+      </MarcoAvatar>
     </span>
   );
 }

@@ -32,7 +32,8 @@ export function hayEventosPorVenir(posts: readonly { tipo: string; eventoFecha: 
   return posts.some((p) => p.tipo === 'EVENTO' && !!p.eventoFecha && Date.parse(p.eventoFecha) >= ahoraMs);
 }
 
-export const MAX_PESTANAS = 6;
+// Cinco: con seis de 64 px no caben en un iPhone de 390 y la fila se desbordaba.
+export const MAX_PESTANAS = 5;
 /** Qué se ve arriba cuando hay más secciones de las que caben: el resto va tras la «i». El orden no cambia. */
 const PRIORIDAD = ['Inicio', 'Clases', 'Bonos', 'Comunidad', 'Citas', 'On Demand', 'Eventos', 'Productos', 'Tarjeta regalo'];
 export function repartirPestanas<T extends { label: string }>(todas: T[]): { visibles: T[]; resto: T[] } {

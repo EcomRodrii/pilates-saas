@@ -9,7 +9,9 @@ import { Interruptor } from '@/components/student/ui/Interruptor';
 import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { TarjetaIdentidad } from '@/components/student/domain/TarjetaIdentidad';
 import { useMiCara, usePerfilGlobal } from '@/lib/student/perfil-global';
-import { marcoDe, marcoReto } from '@/lib/student/reto';
+import { MARCO_CORDON, marcoDe, marcoReto } from '@/lib/student/reto';
+import { imagenDeMarco } from '@/components/student/domain/MarcoAvatar';
+import { MarcoCordon } from '@/components/student/domain/Reto';
 import { COLORES, MARCOS, TITULOS, type Cosmetico } from '@/lib/student/nivel';
 
 const CAMPOS = [['titulo', 'Título', TITULOS], ['marco', 'Marco', MARCOS], ['color', 'Color de tu nombre', COLORES]] as const;
@@ -28,7 +30,7 @@ export default function IdentidadPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Editar perfil" />
+      <PageHeader titulo="Mis marcos" />
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 14 }}>
         {!d ? (error ? <ErrorState onRetry={recargar} /> : <ListSkeleton />) : (
           <>
@@ -40,8 +42,12 @@ export default function IdentidadPage() {
                   {(campo === 'marco' ? [...opciones, ...(d.retos ?? []).flatMap((id) => marcoReto(id) ?? [])] : opciones).map((o) => {
                     const libre = d.nivel >= o.nivel;
                     const puesto = d[campo] === o.id;
-                    const muestra = campo !== 'titulo' && (
-                      <span aria-hidden style={{ width: 26, height: 26, borderRadius: 99, flex: 'none', opacity: libre ? 1 : 0.45, ...(campo === 'marco' ? { border: `4px solid ${o.valor}` } : { background: o.valor }) }} />
+                    const muestra = campo !== 'titulo' && (o.valor === MARCO_CORDON && campo === 'marco'
+                      ? <span aria-hidden style={{ flex: 'none', display: 'flex' }}><MarcoCordon tamano={26} /></span>
+                      : campo === 'marco' && imagenDeMarco(o.valor)
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img aria-hidden alt="" src={imagenDeMarco(o.valor)!} width={30} height={30} style={{ flex: 'none', opacity: libre ? 1 : 0.45 }} />
+                        : <span aria-hidden style={{ width: 26, height: 26, borderRadius: 99, flex: 'none', opacity: libre ? 1 : 0.45, ...(campo === 'marco' ? { border: `4px solid ${o.valor}` } : { background: o.valor }) }} />
                     );
                     const contenido = (
                       <>

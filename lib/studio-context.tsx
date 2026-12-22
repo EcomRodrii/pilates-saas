@@ -31,7 +31,7 @@ import {
   dbRegistrarConsentimientoMarketing,
   dbPonerExcepcion, dbQuitarExcepcion,
   dbUpsertMandatoSepa, dbCancelarMandatoSepa,
-  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbUpdateSesionesBatch, dbUpdateSerieDesde,
+  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbMarcarExcepcion, dbUpdateSesionesBatch, dbUpdateSerieDesde,
   dbReasignarInstructora,
   dbCancelarReservasPorSesiones,
   dbUpdateReserva,
@@ -559,10 +559,13 @@ interface StudioContextValue {
 
   // Sesiones
   addSesion: (fields: Omit<Sesion, 'id' | 'studioId'>) => Promise<ResultadoEscritura>;
-  updateSesion: (id: string, changes: Partial<Sesion>) => Promise<ResultadoEscritura>;
+  updateSesion: (id: string, changes: Partial<Sesion>, opciones?: { enBloque?: boolean }) => Promise<ResultadoEscritura>;
   deleteSesion: (id: string) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   // Series de clases recurrentes (I-3)
-  addSesionesSerie: (fields: Omit<Sesion, 'id' | 'studioId' | 'serieId'>[]) => Promise<ResultadoEscritura & { serieId?: string }>;
+  addSesionesSerie: (
+    fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
+    antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
+  ) => Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }>;
   editarSerieDesde: (sesionId: string, changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string }) => Promise<ResultadoEscritura & { count?: number }>;
   cancelarSesionesConAviso: (sesiones: Sesion[]) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   asignarInstructoraASesiones: (ids: string[], instructorId: string | null) => Promise<ResultadoEscritura>;
@@ -3690,7 +3693,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function updateSesion(id: string, changes: Partial<Sesion>): Promise<ResultadoEscritura> {
+  async function updateSesion(id: string, changes: Partial<Sesion>, opciones: { enBloque?: boolean } = {}): Promise<ResultadoEscritura> {
     const anterior = sesiones.find(s => s.id === id);
     setSesiones(prev => prev.map(s => s.id === id ? { ...s, ...changes } : s));
     const res = await dbUpdateSesion(id, changes);
@@ -3698,6 +3701,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // la clase), deshace el cambio optimista para no mostrar en el panel un
     // movimiento que no ocurrió. Quien llama enseña el motivo (res.error).
     if (!res.ok && anterior) setSesiones(prev => prev.map(s => s.id === id ? anterior : s));
+    // Cambiar la instructora de UNA clase de una serie es una excepción; una
+    // reasignación en bloque, no. El resto de campos los marca la base.
+    if (res.ok && anterior?.serieId && !opciones.enBloque
+      && changes.instructorId !== undefined && changes.instructorId !== anterior.instructorId) void dbMarcarExcepcion(id);
     // OJO: aquí NO se cancelan las reservas de una sesión que pasa a
     // `cancelada: true`, aunque sea tentador por ser el punto único de paso.
     // `avisarClaseCancelada` resuelve sus destinatarios en el servidor con
@@ -3766,17 +3773,31 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   // Crea una serie: todas las sesiones comparten un serie_id y se insertan en UNA
   // sola llamada (batch), en vez de N inserts secuenciales sin rollback.
-  async function addSesionesSerie(fields: Omit<Sesion, 'id' | 'studioId' | 'serieId'>[]): Promise<ResultadoEscritura & { serieId?: string }> {
+  // Cada `grupo` es su propia serie (un horario distinto por día = una serie por
+  // horario, para que «esta y las siguientes» no iguale las horas). Todas van en
+  // el mismo insert: o se crean todas o ninguna.
+  async function addSesionesSerie(
+    fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
+    antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
+  ): Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }> {
     if (fields.length === 0) return { ok: true };
-    const serieId = `serie-${uid()}`;
+    const porGrupo = new Map<string, string>();
     const studioId = getCurrentStudioId();
-    const nuevas: Sesion[] = fields.map(f => ({ id: `ses-${uid()}`, studioId, serieId, ...f }));
+    const nuevas: Sesion[] = fields.map(({ grupo = '', ...f }) => {
+      if (!porGrupo.has(grupo)) porGrupo.set(grupo, `serie-${uid()}`);
+      return { id: `ses-${uid()}`, studioId, serieId: porGrupo.get(grupo)!, ...f };
+    });
+    if (antes) {
+      const previo = await antes([...porGrupo.values()].map(serieId => ({ serieId, sesiones: nuevas.filter(n => n.serieId === serieId) })));
+      if (!previo.ok) return previo;
+    }
     const res = await dbInsertSesionesBatch(nuevas);
     if (!res.ok) return res;
     setSesiones(prev => [...prev, ...nuevas]);
     // El serieId se genera aquí, no en el servidor: se devuelve para que quien
     // llama pueda ofrecer «convertir esto en clase fija» sin adivinarlo.
-    return { ...res, serieId };
+    const serieIds = [...porGrupo.values()];
+    return { ...res, serieId: serieIds[0], serieIds };
   }
 
   // Sesiones de la misma serie que una dada, desde su inicio en adelante ("esta y

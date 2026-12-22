@@ -17,6 +17,7 @@ import { saludoDe } from '@/lib/student/saludo';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { useGuardados } from '@/components/app-global/useGuardados';
 import { usePedirAvisos } from '@/components/app-global/usePedirAvisos';
+import { useValorarTrasClase } from '@/components/app-global/useValorarTrasClase';
 
 const dia = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', timeZone: TZ_ESTUDIO });
 const cuandoEs = (iso: string) => {
@@ -29,6 +30,7 @@ export default function InicioGlobal() {
   const { cuenta, reintentar, refrescar } = useCuentaGlobal();
   const ahoraMs = useAhoraMs();
   usePedirAvisos();
+  useValorarTrasClase(!!cuenta && cuenta !== 'error' && cuenta.completadas > 0);
   const estado = cuenta === null ? 'cargando' : cuenta === 'error' ? 'error' : 'listo';
   const nombre = cuenta && cuenta !== 'error' ? cuenta.nombre : null;
   return (

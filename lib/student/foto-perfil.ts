@@ -11,6 +11,7 @@
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { redimensionarImagen, LADO_AVATAR } from '@/lib/imagen-cliente';
 import { motivoFotoInvalida } from '@/lib/foto-perfil-regla';
+import { olvidarFotos } from '@/lib/foto-signed-url';
 
 export type ResultadoFoto = { ok: true; url: string } | { ok: false; error: string };
 
@@ -54,6 +55,7 @@ export async function subirFoto(studioId: string, file: File): Promise<Resultado
     if (!res.ok || !cuerpo?.url) {
       return { ok: false, error: cuerpo?.error ?? 'No hemos podido guardar la foto.' };
     }
+    olvidarFotos();
     return { ok: true, url: cuerpo.url };
   } catch {
     return { ok: false, error: 'No hemos podido guardar la foto. Comprueba tu conexión.' };
@@ -66,7 +68,7 @@ export async function quitarFoto(studioId: string): Promise<{ ok: boolean; error
       method: 'DELETE',
       headers: { ...(await portalAuthHeader()) },
     });
-    if (res.ok) return { ok: true };
+    if (res.ok) { olvidarFotos(); return { ok: true }; }
     const cuerpo = (await res.json().catch(() => null)) as { error?: string } | null;
     return { ok: false, error: cuerpo?.error ?? 'No hemos podido quitar la foto.' };
   } catch {

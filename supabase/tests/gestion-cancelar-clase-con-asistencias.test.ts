@@ -318,10 +318,9 @@ test('repetir y dos móviles a la vez: una sola corrección, un solo +1', async 
   assert.equal(await saldoDe(bono), 3);
 
   const [uno, dos] = await Promise.all([cancelar(tkRec, ses, true), cancelar(tkRec, ses, true)]);
-  // El segundo toque puede llegar antes o después del reclamo (si llega después reanuda y también contesta 200): lo que no
-  // puede pasar es un error de servidor ni una segunda devolución.
-  for (const x of [uno, dos]) assert.ok([200, 409].includes(x.status), `estado inesperado ${x.status}`);
-  assert.ok([uno.status, dos.status].includes(200), 'al menos uno cancela');
+  // Toda la cancelación va bajo el cerrojo por clase: uno cancela (200) y el otro recibe SIEMPRE un 409, llegue antes o
+  // después de que el primero termine («se está cancelando» o «ya está cancelada»). Nunca dos 200 ni un error de servidor.
+  assert.deepEqual([uno.status, dos.status].sort(), [200, 409], `un 200 y un 409 exactos: ${uno.status}/${dos.status}`);
   assert.equal(await saldoDe(bono), 4, 'una sola devolución');
   const otra = await cancelar(tkRec, ses, true);
   assert.equal(otra.status, 409);
@@ -353,6 +352,42 @@ test('una cancelación cortada con una asistencia dentro se reanuda (pidiendo co
   assert.equal(con.status, 200, JSON.stringify(await con.clone().json()));
   assert.equal((await reserva(rv)).estado, 'CANCELADA');
   assert.equal(await saldoDe(bono), 4);
+});
+
+test('mientras otra petición cancela (clase ya marcada, asistencia aún viva) no se reanuda a la vez: 409 sin tocar nada; liberado el cerrojo, reanuda y corrige una sola vez', async () => {
+  // Recepción propia: la ruta limita a 30 peticiones por minuto y usuario, y `tkRec` las gasta en el resto del fichero.
+  const recepcionPropia = await crearInstructora(admin, A.studioId, 'RECEPCION');
+  const tkPropia = (await recepcionPropia.comoInstructora.auth.getSession()).data.session!.access_token;
+  const ses = await montarSesion(A.studioId, 11);
+  const socia = await crearSocia(admin, A.studioId);
+  const bono = await montarBono(A.studioId, socia, 4);
+  const rv = await reservaConBono(A.studioId, ses, socia, bono, 'ASISTIDA');
+  assert.equal(await saldoDe(bono), 3);
+  const clave = `gestion-cancelar:${A.studioId}:${ses}`;
+  const { data: tomado, error: eLock } = await admin.rpc('reclamar_checkout_lock', { p_clave: clave, p_expira_segundos: 300 });
+  assert.equal(eLock, null, eLock?.message);
+  assert.equal(tomado, true);
+  const { error } = await admin.from('sesiones').update({ cancelada: true, cancelada_motivo: null }).eq('id', ses);
+  assert.equal(error, null, error?.message);
+
+  // Con el cerrojo tomado, ni la vista previa ni la confirmación tocan nada.
+  for (const confirmar of [false, true]) {
+    const r = await cancelar(tkPropia, ses, confirmar);
+    assert.equal(r.status, 409);
+    assert.match(((await r.json()) as { error: string }).error, /se está cancelando/);
+  }
+  assert.equal((await reserva(rv)).estado, 'ASISTIDA');
+  assert.equal(await saldoDe(bono), 3);
+
+  // El proceso que lo tenía muere: el cerrojo se libera (o caduca) y se reanuda pidiendo confirmar, una sola devolución.
+  await admin.rpc('liberar_checkout_lock', { p_clave: clave });
+  const con = await cancelar(tkPropia, ses, true);
+  assert.equal(con.status, 200, JSON.stringify(await con.clone().json()));
+  assert.equal((await reserva(rv)).estado, 'CANCELADA');
+  assert.equal(await saldoDe(bono), 4);
+  assert.equal((await cancelar(tkPropia, ses, true)).status, 409);
+  assert.equal(await saldoDe(bono), 4, 'una sola devolución');
+  await admin.auth.admin.deleteUser(recepcionPropia.authUserId).catch(() => {});
 });
 
 test('la RPC no reescribe una clase que ya ha empezado: sus asistencias son historia', async () => {

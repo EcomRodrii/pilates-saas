@@ -5,6 +5,7 @@ import {
   instantesDe, minutosEntre, motivoSalto, planDeFechas, planesQueLaIncluyen, textoDuracion, tituloSaltos,
   PLAZOS_REPETICION, hastaConPlazo, plazoDe, vistaPreviaFechas, finAlMoverInicio,
   detalleDeTipo, filtrarTipos, problemaTipoNuevo,
+  fechasPorNumero, hastaSinFin, semanaDelMes, textoMensual,
 } from './nueva-clase.ts';
 import type { SlotSesion } from '../calendar-logic.ts';
 import type { DiaHorario, Studio } from '../types.ts';
@@ -164,7 +165,7 @@ test('el título del aviso dice qué pasa con esas fechas', () => {
   assert.equal(tituloSaltos([choque]), '1 fecha choca con otra clase');
   assert.equal(tituloSaltos([choque, choque]), '2 fechas chocan con otra clase');
   assert.equal(tituloSaltos([cierre]), '1 fecha cae en un cierre del centro');
-  assert.equal(tituloSaltos([choque, cierre]), '2 fechas no se pueden crear');
+  assert.equal(tituloSaltos([choque, cierre]), '2 fechas no se van a crear');
   assert.equal(cierreDeFecha('2026-11-05', [cierre.cierre]), cierre.cierre);
   assert.equal(cierreDeFecha('2026-11-06', [cierre.cierre]), null);
 });
@@ -318,4 +319,62 @@ test('una clase desde cero necesita nombre, no repetir uno que ya existe y una d
   assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 601 }, existentes) ?? '', /entre 5 y 600/);
   assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 52.5 }, existentes) ?? '', /entre 5 y 600/);
   assert.equal(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 55 }, existentes), null);
+});
+
+// ── Cada N semanas, mensual, número de clases y sin fin ─────────────────────
+
+const QUINCENAL = { cadaSemanas: 2, mensual: false };
+const MENSUAL = { cadaSemanas: 1, mensual: true };
+
+test('cada dos semanas: varios días de la misma semana, y la semana siguiente no', () => {
+  // 2026-12-22 es martes; lunes (1) y viernes (5).
+  assert.deepEqual(fechasDeRepeticion('2026-12-22', '2027-01-22', [1, 5], QUINCENAL),
+    ['2026-12-25', '2027-01-04', '2027-01-08', '2027-01-18', '2027-01-22']);
+});
+
+test('mensual: el n-ésimo día de la semana, también en meses de cinco semanas', () => {
+  assert.equal(semanaDelMes('2026-12-22'), 4);
+  assert.equal(semanaDelMes('2026-12-29'), 5);
+  assert.deepEqual(fechasDeRepeticion('2026-12-22', '2027-03-31', [2], MENSUAL),
+    ['2026-12-22', '2027-01-26', '2027-02-23', '2027-03-23']);
+  // La quinta = «el último»: enero tiene cuatro martes, marzo cinco.
+  assert.deepEqual(fechasDeRepeticion('2026-12-29', '2027-03-31', [2], MENSUAL),
+    ['2026-12-29', '2027-01-26', '2027-02-23', '2027-03-30']);
+  assert.equal(textoMensual('2026-12-22'), 'el cuarto martes de cada mes');
+});
+
+test('tras un número de clases: exactamente ese número', () => {
+  assert.deepEqual(fechasPorNumero('2026-12-22', 3, [3]), ['2026-12-23', '2026-12-30', '2027-01-06']);
+  assert.deepEqual(fechasPorNumero('2026-12-22', 0, [3]), []);
+});
+
+test('sin fecha de fin: un primer tramo finito, múltiplo del patrón', () => {
+  assert.equal(hastaSinFin('2026-12-22'), '2027-03-22');
+  assert.equal(hastaSinFin('2026-12-22', QUINCENAL), '2027-03-29');
+});
+
+test('cambio de hora: la clase de las 09:00 sigue siendo a las 09:00 en el estudio', () => {
+  const { crear } = planDeFechas({ ...base, fechas: ['2027-03-23', '2027-03-30', '2026-10-20', '2026-10-27'], existentes: [] });
+  assert.deepEqual(crear.map(f => f.inicio.slice(11, 16)), ['08:00', '07:00', '07:00', '08:00']);
+});
+
+test('horario por día, cambios de una fecha, omitir y horas pasadas', () => {
+  const existentes = [sesion('x', '2026-12-30', '09:00', '10:00', 'sala-1', 'otra')];
+  const plan = planDeFechas({
+    ...base,
+    fechas: ['2026-12-23', '2026-12-25', '2026-12-30', '2027-01-01', '2027-01-06'],
+    existentes,
+    horaPorDia: { 5: { horaInicio: '18:00', horaFin: '19:00' } },
+    ajustes: { '2026-12-30': { salaId: 'sala-2' }, '2027-01-06': { omitir: true } },
+    ahora: Date.parse('2026-12-23T12:00:00Z'),
+  });
+  assert.deepEqual(plan.crear.map(f => [f.fecha, f.horaInicio, f.salaId, f.esExcepcion]), [
+    ['2026-12-25', '18:00', 'sala-1', false],
+    ['2026-12-30', '09:00', 'sala-2', true],
+    ['2027-01-01', '18:00', 'sala-1', false],
+  ]);
+  assert.deepEqual(plan.saltadas.map(f => [f.fecha, !!f.pasada, !!f.omitida]), [
+    ['2026-12-23', true, false],
+    ['2027-01-06', false, true],
+  ]);
 });

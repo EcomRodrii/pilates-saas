@@ -4,7 +4,10 @@ import { BarraGlobal } from '@/components/app-global/Marco';
 import { useNoLeidas } from '@/lib/student/no-leidas';
 import { useEstudio } from '@/components/student/contexto';
 
-import { ViewTransition, type CSSProperties, type ReactNode } from 'react';
+import { ViewTransition, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useAppNativa } from '@/lib/nativo/use-app-nativa';
+import { bundleIdDeLaApp } from '@/lib/nativo/puente';
+import { tipoDeApp } from '@/lib/app-nativa/app-estudio';
 import { CLASES_ENTRADA, CLASES_SALIDA } from '@/lib/student/transiciones';
 import { EsqueletoTarjetas, GuardiaSesion, useGuardiaSesion } from '@/components/student/GuardiaSesion';
 import { PreguntasAlta } from '@/components/student/PreguntasAlta';
@@ -138,6 +141,23 @@ function useMarcoNuevo(modo: 'alumna' | 'instructora') {
 }
 
 /**
+ * La barra de la cuenta de Tentare (`/app/*`) es de la web y de la app «Tentare». La app de UN estudio nunca sale de su
+ * estudio (`SoloAppTentare` devuelve a la entrada), así que allí esos botones no llevarían a ningún sitio. En la app, hasta
+ * saber cuál es, no se pinta.
+ */
+function useConCuentaTentare(): boolean {
+  const nativa = useAppNativa();
+  const [generica, setGenerica] = useState(false);
+  useEffect(() => {
+    if (!nativa) return;
+    let vivo = true;
+    void bundleIdDeLaApp().then((b) => { if (vivo) setGenerica(tipoDeApp(b) === 'general'); });
+    return () => { vivo = false; };
+  }, [nativa]);
+  return !nativa || generica;
+}
+
+/**
  * Inicio: cabecera y portada en el HTML, sin esperar a la sesión.
  *
  * Antes la guardia tapaba la pantalla ENTERA hasta que respondía
@@ -202,7 +222,8 @@ function ShellConGuardia({ children, noLeidas, badgeReservas, headerTransparente
   // Las pantallas «de la cuenta» llevan las cuatro pestañas de Tentare, como la referencia.
   const path = usePathname();
   const href = usePortalHref();
-  const deCuenta = nueva && !pestana && ['/bonos', '/perfil/pago', '/amigas'].some((r) => href(r) === path);
+  const conCuentaTentare = useConCuentaTentare();
+  const deCuenta = conCuentaTentare && nueva && !pestana && ['/bonos', '/perfil/pago', '/amigas'].some((r) => href(r) === path);
   const contenido = (
     <div className="shell" data-revisita={revisita ? '' : undefined} data-sin-barra={nueva ? '' : undefined} data-pestana={pestana ? '' : undefined} data-interior={interior ? '' : undefined}>
       {pestana ? <CabeceraEstudio noLeidas={noLeidas || sinLeer} />

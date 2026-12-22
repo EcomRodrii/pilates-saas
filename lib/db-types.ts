@@ -781,6 +781,10 @@ export interface RowSesiones {
   zoom_join_url: string | null;
   // migr 20260912223256.
   creado_en: string | null;
+  // migr 20261222240000.
+  es_excepcion: boolean | null;
+  // migr 20261222240000.
+  fecha_original: string | null;
 }
 
 export interface RowSocios {
@@ -3309,6 +3313,10 @@ export interface RowSeries {
   aviso_tramo: string | null;
   // migr 20260915122409.
   aviso_fin: string | null;
+  // migr 20261222240000.
+  cada_semanas: number | null;
+  // migr 20261222240000.
+  semana_del_mes: number | null;
 }
 
 export interface RowSeriesPeriodos {
@@ -5251,6 +5259,19 @@ export interface RowCampanasEnlace {
   actualizado_en: string;
 }
 
+export interface RowCodigosCambioCuenta {
+  auth_user_id: string;
+  proposito: string;
+  email_nuevo: string | null;
+  codigo_hash: string;
+  codigo_nuevo_hash: string | null;
+  intentos: number;
+  enviado_en: string;
+  caduca_en: string;
+  usado_en: string | null;
+  and: string | null;
+}
+
 export interface RowComprasPlanAbiertas {
   id: string;
   studio_id: string;
@@ -6561,6 +6582,8 @@ export type SesionesInsert = {
   zoom_meeting_id?: number | null | null;
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
+  es_excepcion?: boolean | null | null;
+  fecha_original?: string | null | null;
 }
 
 export type SesionesUpdate = {
@@ -6583,6 +6606,8 @@ export type SesionesUpdate = {
   zoom_meeting_id?: number | null | null;
   zoom_join_url?: string | null | null;
   creado_en?: string | null | null;
+  es_excepcion?: boolean | null | null;
+  fecha_original?: string | null | null;
 }
 
 export type SociosInsert = {
@@ -10816,6 +10841,8 @@ export type SeriesInsert = {
   creada_en?: string | null;
   aviso_tramo?: string | null | null;
   aviso_fin?: string | null | null;
+  cada_semanas?: number | null | null;
+  semana_del_mes?: number | null | null;
 }
 
 export type SeriesUpdate = {
@@ -10827,6 +10854,8 @@ export type SeriesUpdate = {
   creada_en?: string | null;
   aviso_tramo?: string | null | null;
   aviso_fin?: string | null | null;
+  cada_semanas?: number | null | null;
+  semana_del_mes?: number | null | null;
 }
 
 export type SeriesPeriodosInsert = {
@@ -14581,6 +14610,32 @@ export type CampanasEnlaceUpdate = {
   actualizado_en?: string | null;
 }
 
+export type CodigosCambioCuentaInsert = {
+  auth_user_id?: string | null;
+  proposito?: string | null;
+  email_nuevo?: string | null | null;
+  codigo_hash?: string | null;
+  codigo_nuevo_hash?: string | null | null;
+  intentos?: number | null;
+  enviado_en?: string | null;
+  caduca_en?: string | null;
+  usado_en?: string | null | null;
+  and?: string | null | null;
+}
+
+export type CodigosCambioCuentaUpdate = {
+  auth_user_id?: string | null;
+  proposito?: string | null;
+  email_nuevo?: string | null | null;
+  codigo_hash?: string | null;
+  codigo_nuevo_hash?: string | null | null;
+  intentos?: number | null;
+  enviado_en?: string | null;
+  caduca_en?: string | null;
+  usado_en?: string | null | null;
+  and?: string | null | null;
+}
+
 export type ComprasPlanAbiertasInsert = {
   id?: string | null;
   studio_id?: string | null;
@@ -16400,6 +16455,11 @@ export type Database = {
         Row: RowCampanasEnlace;
         Insert: CampanasEnlaceInsert;
         Update: CampanasEnlaceUpdate;
+      };
+      codigos_cambio_cuenta: {
+        Row: RowCodigosCambioCuenta;
+        Insert: CodigosCambioCuentaInsert;
+        Update: CodigosCambioCuentaUpdate;
       };
       compras_plan_abiertas: {
         Row: RowComprasPlanAbiertas;
