@@ -13,11 +13,11 @@ export default function Contenido() {
     <>
       <p>
         En el menú, <strong>Membresías</strong> tiene dos partes: <strong>Catálogo</strong>, donde defines las cuotas,
-        bonos y clases sueltas que vendes, y <strong>Contratadas</strong>, donde ves la que tiene cada cliente. Cambiar
+        bonos y clases sueltas que vendes, y <strong>Clientas con plan</strong>, donde ves la que tiene cada cliente. Cambiar
         una tarifa del catálogo no cambia lo que ya contrataron.
       </p>
 
-      <h2 style={titulo}>Qué ves en Contratadas</h2>
+      <h2 style={titulo}>Qué ves en Clientas con plan</h2>
       <ul style={lista}>
         <li>Arriba, cuántas están <strong>En vigor</strong>, cuántas <strong>Requieren atención</strong> (pago pendiente, bono agotado, vencida o con baja programada), cuántas están <strong>En pausa</strong> y cuántas cuotas <strong>Renuevan en 7 días</strong>.</li>
         <li>Una fila por membresía: cliente, tarifa, estado, lo que le queda y su <strong>próximo cobro</strong>.</li>
@@ -50,13 +50,13 @@ export default function Contenido() {
 
       <h2 style={titulo}>Quién la ve</h2>
       <p>
-        Contratadas enseña saldos, deudas y recibos: la ven la propietaria y recepción, como la pestaña «Pagos» de la
-        ficha. Gerencia e instructores ven el Catálogo, pero no Contratadas.
+        Clientas con plan enseña saldos, deudas y recibos: la ven la propietaria y recepción, como la pestaña «Pagos» de la
+        ficha. Gerencia e instructores ven el Catálogo, pero no Clientas con plan.
       </p>
 
       <AyudaResultado>
         Si buscas a todos los clientes de una tarifa concreta, en el Catálogo pulsa la cifra de cuántos la tienen: se
-        abre Contratadas filtrada por esa tarifa.
+        abre Clientas con plan filtrada por esa tarifa.
       </AyudaResultado>
     </>
   );

@@ -19,7 +19,7 @@ import { montar, ir } from './panel-sembrado';
 async function abrirNuevoProducto(page: import('@playwright/test').Page) {
   await ir(page, 'productos');
   await page.getByRole('button', { name: 'Productos de la caja' }).click({ timeout: 30_000 });
-  await page.getByRole('button', { name: /Añadir producto/ }).click();
+  await page.getByRole('button', { name: 'Nuevo producto' }).click();
   await expect(page.getByRole('dialog', { name: 'Nuevo producto' })).toBeVisible();
 }
 
@@ -29,16 +29,13 @@ for (const [nombre, alto] of [['iPad apaisado', 768], ['portátil bajo', 700]] a
     await page.setViewportSize({ width: 1024, height: alto });
     await abrirNuevoProducto(page);
 
-    const caja = await page.getByRole('dialog', { name: 'Nuevo producto' }).boundingBox();
-    expect(caja, 'el modal ni siquiera se ha medido').not.toBeNull();
-    expect(caja!.y, 'el modal empieza por encima del borde superior: su cabecera es inalcanzable')
-      .toBeGreaterThanOrEqual(0);
-    expect(caja!.y + caja!.height, 'el modal termina por debajo del borde inferior')
-      .toBeLessThanOrEqual(alto + 1);
-
-    // Y lo que importa de verdad: los dos extremos se pueden usar.
+    // Es una página, no un modal: lo que importa es que los dos extremos se pueden usar.
+    await expect(page.getByRole('button', { name: 'Crear producto' })).toBeInViewport();
     await expect(page.getByLabel('Nombre *')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Crear producto' })).toBeVisible();
+    const sku = page.getByLabel('Cód. barras');
+    await sku.scrollIntoViewIfNeeded();
+    await expect(sku).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Crear producto' }), 'la barra de guardar acompaña al bajar').toBeInViewport();
   });
 }
 

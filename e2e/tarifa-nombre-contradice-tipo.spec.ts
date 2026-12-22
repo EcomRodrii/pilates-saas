@@ -128,8 +128,8 @@ async function abrirFormulario(page: Page, planesIniciales: Record<string, unkno
   await mockBackend(page, { planesIniciales });
   await seedSesionDeDuena(page);
   await page.goto('/productos');
-  await expect(page.getByRole('button', { name: 'Crear', exact: true })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Crear', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Crear tarifa', exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Crear tarifa', exact: true }).click();
 }
 
 test.describe('El nombre de la tarifa no contradice su tipo', () => {
@@ -166,7 +166,9 @@ test.describe('Lo que no se vende se ve, y una repetida avisa', () => {
     const { planes } = await mockBackend(page, { planesIniciales: [filaPlan('p1', 'Cuota mensual', 'MENSUAL', 75, false)] });
     await seedSesionDeDuena(page);
     await page.goto('/productos');
-    await expect(page.getByRole('button', { name: 'Crear', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Crear tarifa', exact: true })).toBeVisible({ timeout: 30_000 });
+    // En la lista la venta va en ⋮; la tarjeta lo dice entero y trae el botón.
+    await page.getByRole('button', { name: 'Tarjetas', exact: true }).click();
 
     const aviso = page.getByTestId('plan-sin-vender');
     await expect(aviso).toContainText('No está a la venta');
@@ -181,6 +183,7 @@ test.describe('Lo que no se vende se ve, y una repetida avisa', () => {
     await mockBackend(page, { planesIniciales: [filaPlan('p1', 'Cuota mensual', 'MENSUAL', 0, false)] });
     await seedSesionDeDuena(page);
     await page.goto('/productos');
+    await page.getByRole('button', { name: 'Tarjetas', exact: true }).click({ timeout: 30_000 });
     const aviso = page.getByTestId('plan-sin-vender');
     await expect(aviso).toContainText('Borrador', { timeout: 30_000 });
     await expect(aviso.getByRole('button')).toHaveCount(0);

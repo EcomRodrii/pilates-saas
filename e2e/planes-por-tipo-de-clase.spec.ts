@@ -138,8 +138,8 @@ async function abrirPlanes(page: Page) {
   // y tarifas se quitó). Paquetes abre en «Cuotas»: los planes de este
   // spec son bonos, así que se entra en su pestaña.
   await page.goto('/productos');
-  await expect(page.getByRole('button', { name: 'Crear', exact: true })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: /^Bonos/ }).click();
+  await expect(page.getByRole('button', { name: 'Crear tarifa', exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('group', { name: 'Tipo de tarifa' }).getByRole('button', { name: /^Bonos/ }).click();
 }
 
 test.describe('Un bono que solo vale para ciertas clases', () => {
@@ -148,7 +148,7 @@ test.describe('Un bono que solo vale para ciertas clases', () => {
     await seedSesionDeDuena(page);
     await abrirPlanes(page);
 
-    await page.getByRole('button', { name: 'Crear', exact: true }).click();
+    await page.getByRole('button', { name: 'Crear tarifa', exact: true }).click();
     await page.getByPlaceholder('Ej. Bono 4 clases').fill('Bono 10 Reformer');
     // `exact`: `getByPlaceholder` es SUBCADENA, y «4» también casa con el
     // «Ej. Bono 4 clases» del nombre (modo estricto → dos elementos).
@@ -170,9 +170,10 @@ test.describe('Un bono que solo vale para ciertas clases', () => {
 
     // La comprobación de la dueña: recargar y ver si le dijimos la verdad.
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Crear', exact: true })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: /^Bonos/ }).click();
-    await page.getByRole('button', { name: 'Editar plan' }).first().click();
+    await expect(page.getByRole('button', { name: 'Crear tarifa', exact: true })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('group', { name: 'Tipo de tarifa' }).getByRole('button', { name: /^Bonos/ }).click();
+    await page.getByTestId('fila-plan').first().getByRole('button', { name: /^Acciones de/ }).click();
+    await page.getByRole('menuitem', { name: 'Editar' }).click();
     await expect(page.getByRole('checkbox', { name: 'Reformer' })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: 'Mat' })).not.toBeChecked();
   });
@@ -186,7 +187,8 @@ test.describe('Un bono que solo vale para ciertas clases', () => {
     await seedSesionDeDuena(page);
     await abrirPlanes(page);
 
-    await page.getByRole('button', { name: 'Editar plan' }).first().click();
+    await page.getByTestId('fila-plan').first().getByRole('button', { name: /^Acciones de/ }).click();
+    await page.getByRole('menuitem', { name: 'Editar' }).click();
     await expect(page.getByRole('radio', { name: /Todas las clases/ })).toHaveAttribute('aria-checked', 'true');
     // Sin «Solo algunas clases» no se enseña la lista de clases: no excluye nada.
     await expect(page.getByRole('checkbox', { name: 'Reformer' })).toHaveCount(0);
@@ -250,7 +252,7 @@ test.describe('El tipo de tarifa se dice en castellano', () => {
     await abrirPlanes(page);
 
     for (const nombre of [/^Cuotas/, /^Bonos/, /^Clases sueltas/]) {
-      await expect(page.getByRole('button', { name: nombre })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Tipo de tarifa' }).getByRole('button', { name: nombre })).toBeVisible();
     }
     for (const constante of ['MENSUAL', 'BONO', 'PUNTUAL']) {
       await expect(page.getByRole('button', { name: constante, exact: true })).toHaveCount(0);

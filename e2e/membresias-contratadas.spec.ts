@@ -189,12 +189,12 @@ async function asignarDesdeContratadas(page: Page, cliente: string, tarifa: stri
   return { dialogo, elegir: () => dialogo.getByRole('button', { name: new RegExp(tarifa) }).click() };
 }
 
-test.describe('Membresías › Contratadas', () => {
+test.describe('Membresías › Clientas con plan', () => {
   test('lista estado, saldo y próximo cobro; «Requieren atención» enseña la deuda', async ({ page }) => {
     await montar(page);
     const lista = page.getByTestId('membresias-contratadas');
     await expect(lista).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('heading', { name: 'Membresías', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Clientas con plan', level: 1 })).toBeVisible();
 
     const filas = page.getByTestId('fila-contratada');
     await expect(filas).toHaveCount(3);
@@ -381,7 +381,7 @@ test.describe('Membresías › Contratadas', () => {
     expect(lecturasLibro).toEqual([]);
   });
 
-  test('recepción ve Contratadas, puede asignar y ve el libro del saldo', async ({ page }) => {
+  test('recepción ve «Clientas con plan», puede asignar y ve el libro del saldo', async ({ page }) => {
     await montar(page, { rol: 'RECEPCION' });
     await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('asignar-membresia')).toBeVisible();
@@ -390,12 +390,12 @@ test.describe('Membresías › Contratadas', () => {
     await expect(page.getByTestId('libro-saldo').getByTestId('movimiento-saldo')).toHaveCount(2);
   });
 
-  test('gerencia no ve Contratadas: saldos y recibos son finanzas', async ({ page }) => {
+  test('gerencia no ve «Clientas con plan»: saldos y recibos son finanzas', async ({ page }) => {
     await montar(page, { rol: 'MANAGER' });
     await expect(page.getByRole('heading', { name: 'Membresías', level: 1 })).toBeVisible({ timeout: 30_000 });
     // Con una sola vista (el catálogo) no hay barra de pestañas: la URL ?tab=contratadas cae en el catálogo.
     await expect(page.getByText('Cuota 2 clases').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Contratadas', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Clientas con plan', exact: true })).toHaveCount(0);
     await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
   });
 
@@ -406,7 +406,7 @@ test.describe('Membresías › Contratadas', () => {
   });
 });
 
-test.describe('Membresías › Contratadas en el móvil', () => {
+test.describe('Membresías › Clientas con plan en el móvil', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('se lee como lista y abre el detalle', async ({ page }) => {
