@@ -122,12 +122,11 @@ export interface ResultadoEnvio {
  * Un mensaje que no sale en un REINTENTO del paso no se da por «no enviado»: un
  * intento anterior pudo mandarlo y perderse la respuesta (y si entretanto ella
  * reservó, pagó o retiró su permiso, la comprobación ya dice que no). Queda como
- * incierto y cuenta como mensaje. El WhatsApp no lo necesita: lleva su propia
- * anotación de lo que pasó (reserva-contacto.ts).
+ * incierto y cuenta como mensaje. También un WhatsApp rechazado: lo suyo está
+ * anotado (reserva-contacto.ts), pero no si el intento anterior salió por email.
  */
 export function conReintento(e: ResultadoEnvio, intento: number): ResultadoEnvio {
-  const yaSeSabe = e.ok || e.codigo === 'CONTACTO_WHATSAPP_INCIERTO' || e.codigo === 'CONTACTO_WHATSAPP_RECHAZADO';
-  return !yaSeSabe && intento > 0 ? { ...e, trasReintento: true } : e;
+  return !e.ok && e.codigo !== 'CONTACTO_WHATSAPP_INCIERTO' && intento > 0 ? { ...e, trasReintento: true } : e;
 }
 
 /**

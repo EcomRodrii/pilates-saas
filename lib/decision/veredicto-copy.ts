@@ -29,7 +29,7 @@ export function lineaDelPiloto(ejecutadas: number, fallidas: number): string | n
     ? `Tentare ha resuelto ${acciones(ejecutadas)} por su cuenta.`
     : `Tentare ha intentado ${acciones(fallidas)} por su cuenta.`;
   if (fallidas <= 0) return hecho;
-  const noSalio = fallidas === 1 ? '1 no salió: lo ves en Actividad.' : `${fallidas} no salieron: las ves en Actividad.`;
+  const noSalio = fallidas === 1 ? '1 no salió o está sin confirmar: lo ves en Actividad.' : `${fallidas} no salieron o están sin confirmar: las ves en Actividad.`;
   return `${hecho} ${noSalio}`;
 }
 
