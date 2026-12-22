@@ -7,7 +7,7 @@ export const RESUMEN_PRODUCTO = [
   {
     id: 'que-es',
     q: '¿Qué es Tentare y para quién está pensado?',
-    a: 'Tentare es un software de gestión para estudios de Pilates Reformer, yoga y barre en España. Reúne reservas, calendario por salas, clientes, bonos, cuotas, pagos, facturación y equipo. Cada disciplina se configura como un tipo de clase; es la misma plataforma para estudios independientes y para varias sedes bajo una misma marca.',
+    a: 'Tentare es un software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España. Reúne reservas, calendario por salas, clientes, bonos, cuotas, pagos, facturación y equipo. Cada disciplina se configura como un tipo de clase, y otras disciplinas pueden configurarse igual cuando encajan en el motor de reservas (clases con horario, sala, aforo e instructor); es la misma plataforma para estudios independientes y para varias sedes bajo una misma marca.',
     fuentes: [{ href: '/funcionalidades', texto: 'Ver las funcionalidades' }, { href: '/soluciones', texto: 'Soluciones por tipo de estudio' }],
   },
   {

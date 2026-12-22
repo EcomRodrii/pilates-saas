@@ -52,6 +52,67 @@ function existeRutaPublica(ruta: string): boolean {
   return ['', '/(legal)'].some((g) => existsSync(`app${g}${ruta}/page.tsx`) || existsSync(`app${g}${ruta}/route.ts`));
 }
 
+// La entidad es el estudio boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness; el nicho Reformer es
+// una página especializada, no la definición de toda la empresa. Todas las descripciones GENERALES dicen lo mismo, y las páginas
+// ESPECIALIZADAS (que captan «Pilates reformer», «yoga»…) no se tocan: sus títulos y descripciones están fijados aquí.
+const leer = (ruta: string) => readFileSync(ruta, 'utf8');
+const DISCIPLINAS = [/Reformer/, /Mat o suelo/, /yoga/, /barre/];
+
+test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, yoga y barre, sin prometer módulos por disciplina', () => {
+  const generales: Record<string, string> = {
+    'resumen «¿Qué es Tentare?»': RESUMEN_PRODUCTO.find((q) => q.id === 'que-es')!.a,
+    'llms.txt (cita)': LLMS.split('\n').find((l) => l.startsWith('> '))!,
+    'schema SoftwareApplication': leer('lib/seo/software-application.ts').match(/description:\s*'([^']+)'/)![1],
+    'schema Organization': leer('components/OrganizationStructuredData.tsx').match(/description: '(Software de gestión[^']+)'/)![1],
+    'descripción de /sobre-tentare': paginaDe('/sobre-tentare')!.descripcion,
+    'texto visible de /sobre-tentare': leer('app/sobre-tentare/page.tsx').match(/st-entrada">\s*([^<]+)</)![1],
+    'descripción de /soluciones': paginaDe('/soluciones')!.descripcion,
+    'texto visible de /soluciones': leer('app/soluciones/page.tsx').match(/texto="(Es el mismo producto[^"]+)"/)![1],
+    'texto visible de /funcionalidades': leer('app/funcionalidades/page.tsx').match(/(guías de funcionalidades en cinco áreas[^<]+)</)![1],
+  };
+  for (const [donde, texto] of Object.entries(generales)) {
+    for (const d of DISCIPLINAS) assert.match(texto, d, `${donde} debe nombrar ${d}`);
+    assert.ok(!/(módulo|módulos) (específico|propio)s? (de|para) /i.test(texto), `${donde} no promete módulos por disciplina`);
+  }
+  // La definición completa (resumen, llms.txt, schemas y /sobre-tentare) es literalmente la misma frase.
+  const ENTIDAD = 'estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España';
+  for (const donde of ['resumen «¿Qué es Tentare?»', 'llms.txt (cita)', 'schema SoftwareApplication', 'schema Organization', 'texto visible de /sobre-tentare']) {
+    assert.ok(generales[donde].includes(ENTIDAD), `${donde} usa la definición de entidad`);
+  }
+  // Otras disciplinas solo «cuando el motor lo permite»: así lo dicen el resumen y llms.txt.
+  assert.match(generales['resumen «¿Qué es Tentare?»'], /otras disciplinas pueden configurarse igual cuando encajan en el motor de reservas/);
+  assert.match(LLMS, /otras disciplinas pueden configurarse igual cuando encajan en el motor de reservas/);
+});
+
+test('las páginas especializadas conservan su título y descripción: el cambio de identidad no las toca', () => {
+  const ESPECIALIZADAS: Record<string, { titulo: string; descripcion?: string }> = {
+    '/': {
+      titulo: 'Software de gestión para Pilates y yoga en España | Tentare',
+      descripcion: 'Software para estudios de Pilates Reformer, yoga y barre en España: reservas por sala, plazas fijas, bonos, cuotas, cobros y app con tu marca. Empieza gratis.',
+    },
+    '/soluciones/estudio-de-pilates-reformer': {
+      titulo: 'Software para estudios de Pilates Reformer | Tentare',
+      descripcion: 'Reservas por reformer, aforo por sala, plazas fijas y lista de espera automática para estudios de Pilates reformer. Empieza gratis, sin tarjeta.',
+    },
+    '/soluciones/estudio-de-yoga': {
+      titulo: 'Software para estudios de yoga: reservas y bonos | Tentare',
+      descripcion: 'Reservas, bonos, mensualidades y cobros automáticos para tu estudio de yoga, con app con tu marca. Empieza gratis, sin tarjeta.',
+    },
+    // Su descripción menciona la remesa SEPA y se revisa aparte, con evidencia: aquí solo se fija el título.
+    '/soluciones/programa-de-gestion-para-estudio-de-pilates': { titulo: 'Programa de gestión para estudios de Pilates en España' },
+    '/soluciones': { titulo: 'Soluciones: Pilates, yoga y barre | Tentare' },
+    '/funcionalidades': { titulo: 'Funcionalidades: software para Pilates y yoga | Tentare' },
+  };
+  for (const [ruta, esperado] of Object.entries(ESPECIALIZADAS)) {
+    const pagina = paginaDe(ruta)!;
+    assert.equal(pagina.titulo, esperado.titulo, `título de ${ruta}`);
+    if (esperado.descripcion) assert.equal(pagina.descripcion, esperado.descripcion, `descripción de ${ruta}`);
+  }
+  // La página de Reformer sigue siendo la que habla de reformer; no se rebautiza a toda la entidad.
+  assert.match(paginaDe('/soluciones/estudio-de-pilates-reformer')!.descripcion, /reformer/i);
+  assert.ok(!/Mat o suelo/.test(paginaDe('/soluciones/estudio-de-pilates-reformer')!.descripcion));
+});
+
 test('llms.txt sigue el formato de llmstxt.org: H1, resumen en cita y secciones H2 con listas de enlaces anotados', () => {
   const lineas = LLMS.split('\n');
   assert.equal(lineas[0], '# Tentare');
@@ -114,7 +175,8 @@ test('llms.txt dice lo mismo que el resumen, el schema y los precios del código
   assert.ok(/renovación automática es opcional y se puede activar o apagar serie por serie/.test(LLMS));
   assert.ok(/modo asistido, el de serie, no escribe a nadie hasta recibir el visto bueno/.test(LLMS));
   // Diferenciadores de /precios: sin comisión propia sobre los cobros (la de Stripe sí) y migración sin coste aparte.
-  assert.ok(/no añade comisión a los cobros con tarjeta \(Stripe aplica la suya\)/.test(LLMS));
+  assert.ok(/Según las condiciones publicadas en esa página, Tentare no añade comisión propia a los cobros con tarjeta \(Stripe aplica la suya\)/.test(LLMS), 'la comisión es una condición comercial publicada, no una configuración de Stripe comprobada');
+  assert.ok(/ya pagaban Founding Studio antes de los complementos los conservan sin coste adicional/.test(LLMS));
   assert.ok(/importación de datos desde otra plataforma no se cobra aparte/.test(LLMS));
   assert.ok(/incluidos en Estudio y Cadena y, en Founding Studio de pago, aparte/.test(LLMS));
   // Plazas fijas: configurable, y la salvedad solo vale para lo reservado desde que se activa.

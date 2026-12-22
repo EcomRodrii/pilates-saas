@@ -94,7 +94,7 @@ export default function SobreTentarePage() {
         <div className="st-ancho">
           <h1 className="st-h1">Sobre Tentare.</h1>
           <p className="st-entrada">
-            Tentare es un software de gestión para estudios de Pilates y yoga en España: reservas, cobros, bonos y sustituciones de instructores, en un solo panel y con una app con la marca de cada estudio para sus clientes.
+            Tentare es un software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España: reservas, cobros, bonos y sustituciones de instructores, en un solo panel y con una app con la marca de cada estudio para sus clientes.
           </p>
         </div>
       </header>

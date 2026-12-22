@@ -1,8 +1,8 @@
 # Tentare
 
-> Tentare es un software de gestión para estudios de Pilates Reformer, yoga y barre en España. Reúne reservas, calendario por salas, clientes, bonos y cuotas, cobros, facturación y equipo en un panel, y ofrece a las clientas del estudio un portal y una app para iPhone con la marca del estudio. La interfaz y el soporte están en español.
+> Tentare es un software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España. Reúne reservas, calendario por salas, clientes, bonos y cuotas, cobros, facturación y equipo en un panel, y ofrece a las clientas del estudio un portal y una app para iPhone con la marca del estudio. La interfaz y el soporte están en español.
 
-Tentare tiene dos públicos. Los estudios, independientes o de varias sedes, contratan el software y gestionan su negocio desde el panel. Sus clientes reservan, pagan y consultan sus clases en el portal o en la app; las reglas de reserva, los bonos y las políticas de cada clase las define el estudio concreto. Cada disciplina se configura como un tipo de clase. La base principal de datos está en la Unión Europea.
+Tentare tiene dos públicos. Los estudios, independientes o de varias sedes, contratan el software y gestionan su negocio desde el panel. Sus clientes reservan, pagan y consultan sus clases en el portal o en la app; las reglas de reserva, los bonos y las políticas de cada clase las define el estudio concreto. Cada disciplina se configura como un tipo de clase, y otras disciplinas pueden configurarse igual cuando encajan en el motor de reservas. La base principal de datos está en la Unión Europea.
 
 Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resumen cuando cambian precios, condiciones o disponibilidad.
 
@@ -75,7 +75,7 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 
 ## Precios y alta
 
-- [Precios y condiciones](https://www.tentare.app/precios): Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural), sin tarjeta para empezar; si pasas de ahí, 29 €/mes con IVA incluido y sin tope de reservas, con 7 días de margen para elegir plan. Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. Las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van incluidos en Estudio y Cadena y, en Founding Studio de pago, aparte, como complementos. Tentare no añade comisión a los cobros con tarjeta (Stripe aplica la suya) y la importación de datos desde otra plataforma no se cobra aparte.
+- [Precios y condiciones](https://www.tentare.app/precios): Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural), sin tarjeta para empezar; si pasas de ahí, 29 €/mes con IVA incluido y sin tope de reservas, con 7 días de margen para elegir plan. Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. Las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van incluidos en Estudio y Cadena y, en Founding Studio de pago, aparte, como complementos. Según las condiciones publicadas en esa página, Tentare no añade comisión propia a los cobros con tarjeta (Stripe aplica la suya) y la importación de datos desde otra plataforma no se cobra aparte. Los estudios que ya pagaban Founding Studio antes de los complementos los conservan sin coste adicional.
 - [Crear tu cuenta](https://www.tentare.app/ayuda/empezar/crear-tu-cuenta): alta del estudio y primeros pasos.
 - [Founding Studio gratis: cómo funciona](https://www.tentare.app/ayuda/pagos/prueba-de-7-dias): condiciones del plan gratis y qué pasa al superar el límite; no es una prueba temporal.
 
