@@ -41,6 +41,16 @@ export async function POST(req: NextRequest) {
 
   try {
     const resumen = await otorgarRecuperacionesSemanales();
+    // Un estudio saltado por una lectura incompleta no concede nada ese lunes: que no pase en silencio.
+    if ('error' in resumen) {
+      Sentry.captureMessage(`recuperaciones-semanales: ${resumen.error}`, { level: 'error', tags: { cron: 'recuperaciones-semanales' } });
+      return NextResponse.json({ error: resumen.error }, { status: 500 });
+    }
+    if (resumen.incompletos > 0 || resumen.fallidas > 0) {
+      Sentry.captureMessage(`recuperaciones-semanales: ${resumen.incompletos} estudio(s) con lectura incompleta y ${resumen.fallidas} concesión(es) fallida(s)`, {
+        level: 'error', tags: { cron: 'recuperaciones-semanales' },
+      });
+    }
     return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen });
   } catch (err) {
     Sentry.captureException(err, { tags: { cron: 'recuperaciones-semanales' } });
