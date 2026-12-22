@@ -2045,6 +2045,8 @@ export interface RowPushSubscription {
   failure_count: number;
   created_at: string;
   last_used_at: string | null;
+  // migr 20261222170000.
+  sesion_id: string | null;
 }
 
 export interface RowNotificationTemplate {
@@ -5324,6 +5326,14 @@ export interface RowWhatsappSalidas {
   actualizada_en: string;
 }
 
+export interface RowActividadCuenta {
+  id: number;
+  auth_user_id: string;
+  tipo: string;
+  detalle: string | null;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -8446,6 +8456,7 @@ export type PushSubscriptionInsert = {
   failure_count?: number | null;
   created_at?: string | null;
   last_used_at?: string | null | null;
+  sesion_id?: string | null | null;
 }
 
 export type PushSubscriptionUpdate = {
@@ -8459,6 +8470,7 @@ export type PushSubscriptionUpdate = {
   failure_count?: number | null;
   created_at?: string | null;
   last_used_at?: string | null | null;
+  sesion_id?: string | null | null;
 }
 
 export type NotificationTemplateInsert = {
@@ -14719,6 +14731,22 @@ export type WhatsappSalidasUpdate = {
   actualizada_en?: string | null;
 }
 
+export type ActividadCuentaInsert = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  tipo?: string | null;
+  detalle?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ActividadCuentaUpdate = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  tipo?: string | null;
+  detalle?: string | null | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16391,6 +16419,11 @@ export type Database = {
         Row: RowWhatsappSalidas;
         Insert: WhatsappSalidasInsert;
         Update: WhatsappSalidasUpdate;
+      };
+      actividad_cuenta: {
+        Row: RowActividadCuenta;
+        Insert: ActividadCuentaInsert;
+        Update: ActividadCuentaUpdate;
       };
     };
   };

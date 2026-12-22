@@ -4,6 +4,7 @@ import { soltarPushStudent } from '@/lib/student/push';
 import { apagarBloqueoAlSalir, borrarAvisosLocales, borrarClasesDelWidget } from '@/lib/nativo/puente';
 import { useCallback } from 'react';
 import { codigoDeError, emailYaEnUso, segundosHastaOtroCorreo, traducirAuth, type CodigoAuth } from './auth-errores.ts';
+import { cambiarContrasena } from '../auth/cambiar-contrasena.ts';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { olvidarInvitacionApp } from '@/lib/student/invitacion-app';
@@ -121,32 +122,21 @@ export function useAuthStudent(slug: string) {
   /**
    * Cambiar la contraseña DESDE DENTRO, con la actual por delante.
    *
-   * ⚠️ Por qué se pide la actual y no basta con `updateUser({ password })`: el
-   * proyecto tiene activado «exigir reautenticación para cambiar la
-   * contraseña», y con eso gotrue solo la deja cambiar sin más si la sesión se
-   * creó en las últimas 24 horas. En esta app las sesiones duran semanas —es
-   * una PWA instalada—, así que el caso NORMAL es el que necesita
-   * reautenticación: sin `current_password`, a casi todo el mundo le fallaría.
-   *
-   * `current_password` es la vía sin correo de por medio. La otra —pedir un
-   * código por email con `reauthenticate()`— añade un viaje al buzón para algo
-   * que la persona ya sabe.
-   *
-   * ⚠️ Esto NO afecta a la recuperación: el enlace del correo crea una sesión
-   * NUEVA, así que entra de lleno en la ventana de 24 horas y `fijarPassword`
-   * sigue funcionando sin pedir nada.
+   * La comprueba la app, y con una sesión de más de 24 h (lo normal en una PWA
+   * instalada) pide además el código del correo: ver lib/auth/cambiar-contrasena.ts.
+   * La recuperación no pasa por aquí: su enlace crea una sesión nueva.
    */
-  const cambiarPassword = useCallback(async (actual: string, nueva: string): Promise<ResultadoAuth> => {
-    const { error } = await supabasePortal.auth.updateUser({ password: nueva, current_password: actual });
-    if (!error) return { ok: true };
-    // La contraseña actual equivocada es EL caso frecuente, y el texto crudo de
-    // gotrue no lo dice de forma útil. Se distingue para poder señalar el campo
-    // correcto en vez de culpar a la nueva.
-    const crudo = error.message.toLowerCase();
-    if (crudo.includes('current password') || crudo.includes('invalid') || crudo.includes('credentials')) {
-      return { error: 'La contraseña actual no es correcta.' };
-    }
-    return { error: (traducirAuth(error.message) ?? mensajeSeguro(error.message, 'No se ha podido cambiar la contraseña. Inténtalo de nuevo.')) };
+  const cambiarPassword = useCallback(async (actual: string, nueva: string, captchaToken?: string, codigo?: string): Promise<ResultadoAuth & { pideCodigo?: boolean }> => {
+    const { data } = await supabasePortal.auth.getSession();
+    const email = data.session?.user.email;
+    if (!email) return { error: 'No hemos podido saber tu correo. Cierra sesión y vuelve a entrar.' };
+    const r = await cambiarContrasena({ cliente: supabasePortal, email, actual, nueva, captchaToken, codigo });
+    if (r.fase === 'hecho') return { ok: true };
+    if (r.fase === 'codigo') return { ok: true, pideCodigo: true };
+    const crudo = r.error.message.toLowerCase();
+    if (r.fase === 'comprobacion' && crudo.includes('invalid login credentials')) return { error: 'La contraseña actual no es correcta.' };
+    if (r.error.code === 'reauthentication_not_valid') return { error: 'El código no es correcto o ha caducado.' };
+    return { error: (traducirAuth(r.error.message) ?? mensajeSeguro(r.error.message, 'No se ha podido cambiar la contraseña. Inténtalo de nuevo.')) };
   }, []);
 
   /**

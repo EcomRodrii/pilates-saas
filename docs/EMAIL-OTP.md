@@ -81,7 +81,7 @@ intentos", porque ese lo decide nuestro propio rate limit, no gotrue.
   recuperación sigue viajando dentro de la URL, nunca se le enseña a nadie —
   bajarlo a 10 min es un endurecimiento para ese flujo, no una regresión.
 - **Cambio de email de una cuenta ya creada**
-  (`components/configuracion/tab-perfil.tsx`) — sigue siendo
+  (`app/(dashboard)/mi-perfil`) — sigue siendo
   `email_change.html`, con su propio enlace de doble confirmación. No pasa por
   OTP; no se tocó.
 - **Google OAuth** — las cuentas de Google nunca pasaron por `enable_confirmations`
