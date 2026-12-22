@@ -129,7 +129,7 @@ test('un día de SILENCIO con una acción del piloto que no salió lo dice apart
 
   const v = veredictoDe(page, 'Hoy no te interrumpo con nada.');
   await expect(v).toBeVisible({ timeout: 30_000 });
-  await expect(v).toContainText('Tentare ha resuelto 2 acciones por su cuenta. 1 no salió: lo ves en Actividad.');
+  await expect(v).toContainText('Tentare ha resuelto 2 acciones por su cuenta. 1 no salió o está sin confirmar: lo ves en Actividad.');
   await expect(page.locator('body')).not.toContainText(PROHIBIDAS);
 });
 

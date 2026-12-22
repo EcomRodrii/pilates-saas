@@ -3,6 +3,7 @@
 // Supabase (la prueba contra Postgres de verdad está en supabase/tests/decision-contacto-reserva.test.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { envioIncierto } from '../inngest/decision-ids.ts';
 import { aprobadaAntesDelCorte, CORTE_RESERVA_CONTACTO, contactarWhatsAppUnaVez, type AlmacenContacto, type ContactoWhatsApp, type EstadoContacto } from './reserva-contacto.ts';
 
 function almacen(opts: { falla?: 'reservar' | 'marcar' } = {}) {
@@ -113,7 +114,8 @@ test('aprobadaAntesDelCorte: antes → sí; después → no; sin fecha legible �
 test('un WhatsApp incierto queda marcado al cerrar y la migración lo cuenta para la frecuencia del piloto', async () => {
   const { readFileSync } = await import('node:fs');
   const dec = readFileSync(new URL('../inngest/decision.ts', import.meta.url), 'utf8');
-  assert.match(dec, /e\.codigo === 'CONTACTO_WHATSAPP_INCIERTO' \? \{ incierto: true as const \}/);
+  assert.equal(envioIncierto({ ok: false, codigo: 'CONTACTO_WHATSAPP_INCIERTO' }), true);
+  assert.match(dec, /envioIncierto\(e\) \? \{ incierto: true as const \}/);
   assert.match(dec, /resultado\.incierto \? \{ incierto: true as const \}/);
   const mig = readFileSync(new URL('../../supabase/migrations/20261220230000_autopilot_cuenta_whatsapp_incierto.sql', import.meta.url), 'utf8');
   assert.match(mig, /resultado->>'interrumpida' = 'true' or resultado->>'incierto' = 'true'/);

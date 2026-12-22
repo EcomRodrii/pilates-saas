@@ -333,7 +333,7 @@ function pasosDeRegla(rule: AutomationRule): PasoVisible[] {
   switch (rule.trigger) {
     case 'AUSENCIA_DIAS':
       return [
-        { accion: 'ENVIAR_EMAIL', cuando: `A los ${n('dias', 7)} días sin venir — "te echamos de menos"` },
+        { accion: 'ENVIAR_EMAIL', cuando: `A los ${n('dias', 7)} días sin venir — "te echamos de menos". Si su última clase la importaste de otro programa, no se le escribe hasta que venga una vez con Tentare` },
         { accion: 'ENVIAR_EMAIL', cuando: `A los ${n('diasCheckin', 14)} días — pregunta qué tal, sin ofrecerle nada` },
         { accion: 'OFRECER_DESCUENTO', cuando: `A los ${n('diasCritico', 25)} días — te propone una oferta del ${n('descuentoPct', 15)}%. No se envía sin que tú lo apruebes` },
       ];
