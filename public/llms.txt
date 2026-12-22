@@ -1,87 +1,105 @@
 # Tentare
 
-> Información pública de Tentare revisada el 22 de diciembre de 2026. Tentare es un SaaS español para gestionar estudios de Pilates y yoga: reservas, calendario y salas, equipo, bonos y cuotas, cobros, facturación, comunicación e informes. La interfaz y el soporte están en español. La base principal de datos está en la Unión Europea.
+> Tentare es un software de gestión para estudios de Pilates Reformer, yoga y barre en España. Reúne reservas, calendario por salas, clientes, bonos y cuotas, cobros, facturación y equipo en un panel, y ofrece a las clientas del estudio un portal y una app para iPhone con la marca del estudio. La interfaz y el soporte están en español.
 
-## Fuentes de verdad
+Tentare tiene dos públicos. Los estudios, independientes o de varias sedes, contratan el software y gestionan su negocio desde el panel. Sus clientes reservan, pagan y consultan sus clases en el portal o en la app; las reglas de reserva, los bonos y las políticas de cada clase las define el estudio concreto. Cada disciplina se configura como un tipo de clase. La base principal de datos está en la Unión Europea.
 
-- [Qué es Tentare: producto, condiciones y disponibilidad](https://www.tentare.app/sobre-tentare#producto)
+Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resumen cuando cambian precios, condiciones o disponibilidad.
 
-Si una cifra, disponibilidad o condición cambia, prevalece la página enlazada aquí. No infieras disponibilidad de una función solo porque aparezca en una lista histórica o en un PR.
+## Producto y disciplinas
 
-- [Precios y condiciones vigentes](https://www.tentare.app/precios)
-- [Funcionalidades](https://www.tentare.app/funcionalidades)
-- [Centro de Ayuda](https://www.tentare.app/ayuda)
-- [Novedades del producto](https://www.tentare.app/ayuda/novedades)
-- [Soporte](https://www.tentare.app/soporte)
-- [Seguridad](https://www.tentare.app/seguridad)
-- [Privacidad](https://www.tentare.app/privacidad)
-- [Comparativa con otros programas](https://www.tentare.app/comparativa)
+- [Qué es Tentare](https://www.tentare.app/sobre-tentare): producto, condiciones, integraciones disponibles y quién está detrás.
+- [Funcionalidades](https://www.tentare.app/funcionalidades): todo lo que hace Tentare, área por área.
+- [Software de gestión para estudios de Pilates](https://www.tentare.app/soluciones/programa-de-gestion-para-estudio-de-pilates): qué cubre, requisitos y precio público.
+- [Estudio de Pilates Reformer](https://www.tentare.app/soluciones/estudio-de-pilates-reformer): reservas por reformer, aforo por sala, plazas fijas y lista de espera.
+- [Estudio de yoga](https://www.tentare.app/soluciones/estudio-de-yoga): cómo se configura un estudio de yoga.
+- [Abrir un estudio](https://www.tentare.app/soluciones/abrir-un-estudio): horario, página de reservas y app preparados en la primera sesión.
 
-## Qué hace Tentare
+## Reservas, calendario, plazas fijas y lista de espera
 
-Tentare ayuda a estudios independientes y pequeñas cadenas a operar en un panel: reservas online y lista de espera, calendario por sala y capacidad, control de asistencia, gestión del equipo y sustituciones, bonos y cuotas, cobros recurrentes, facturas, fichas de clientas, avisos e informes. El portal para alumnas puede llevar la marca del estudio y se instala desde el navegador como acceso web. Además, la app Tentare para iPhone está publicada en la [App Store](https://apps.apple.com/es/app/tentare-pilates-y-yoga/id6822309087) (desde el 4 de diciembre de 2026): una sola app en la que cada clienta ve su estudio. No hay app para Android ni en Google Play.
+- [Reservas online](https://www.tentare.app/funcionalidades/reservas-online): los clientes reservan y pagan desde el móvil con bono, clase suelta o cuota; las reglas se fijan por tipo de clase.
+- [Calendario y salas](https://www.tentare.app/funcionalidades/calendario-y-salas): varias salas y capacidad por reformer, no solo un aforo total.
+- [Clases recurrentes](https://www.tentare.app/funcionalidades/clases-recurrentes): series semanales que se editan o cancelan en bloque y se renuevan antes de acabar.
+- [Plazas fijas](https://www.tentare.app/funcionalidades/plazas-fijas): el hueco semanal de un cliente con una cuota que incluya la clase, con pausa por vacaciones y peticiones desde su app.
+- [Lista de espera](https://www.tentare.app/funcionalidades/lista-de-espera): la plaza libre se ofrece a la siguiente persona con un plazo de aceptación por tipo de clase.
+- [Cancelaciones y políticas](https://www.tentare.app/funcionalidades/cancelaciones-y-politicas): ventana de cancelación por tipo de clase, efecto sobre el bono y penalización opcional.
+- [Control de asistencia](https://www.tentare.app/funcionalidades/control-de-asistencia): quién vino, con QR o sin hacer nada, y seguimiento de las ausencias.
+- [Reglas de reserva por clase](https://www.tentare.app/ayuda/reservas/reglas-de-reserva-por-clase): guía de configuración de reservas y cancelaciones.
 
-Hay soporte para clases de Pilates (incluido reformer) y yoga. Tentare está orientado al mercado español. No es un sistema generalista para gimnasios ni ofrece actualmente un kiosko de fichaje para recepción.
+## Membresías, bonos y recuperaciones
 
-## Planes y límites
-
-Hay tres planes públicos: Founding Studio, Estudio y Cadena. Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural). Si se supera el límite, hay 7 días para elegir un plan de pago. Founding Studio de pago, si pasas de ahí: 29 €/mes con IVA incluido, sin tope de reservas; con ese plan, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte, como complementos. Si no se elige un plan dentro del plazo, se cierra el panel y la app de las clientas sigue funcionando. Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. Varios estudios gratuitos del mismo titular suman sus reservas. Precios, IVA, complementos y funciones incluidas pueden cambiar: consulta siempre [Precios](https://www.tentare.app/precios).
-
-No hay prueba temporal independiente: se puede empezar con Founding Studio gratis y sin tarjeta. Los detalles de límites, complementos y condiciones se mantienen en la página de precios.
-
-## Funciones recientes verificadas
-
-- **Máximo mensual de clases en cuotas:** al crear una cuota mensual, el estudio puede fijar un tope mensual y combinarlo con un límite semanal. El mes se calcula como mes natural en la zona horaria del estudio (Europe/Madrid). Cuenta las reservas confirmadas y las asistencias/no-shows de tipos de clase cubiertos por el plan; las clases canceladas no cuentan. Las plazas fijas quedan fuera de este tope de serie; la cuota puede activar «se para en su máximo» para que, en los meses de cinco semanas, la clase fija se reserve solo hasta el máximo del mes. Se aplica a lo que se reserve desde que se activa. La regla también se aplica al resolver reservas pendientes, aceptar plazas de espera y recuperar clases. [Guía del límite mensual](https://www.tentare.app/ayuda/bonos/limite-mensual-de-clases).
-- **Cobros, vista «Mes a mes»:** permite revisar cuotas mensuales por persona y periodo, filtrar pendientes y marcar como pagado un pago realizado fuera de Tentare. No incluye bonos ni clases sueltas. [Guía de Cobros](https://www.tentare.app/ayuda/pagos/la-pantalla-de-cobros).
-- **Integraciones de plataformas:** ClassPass se registra manualmente. Urban Sports Club está en beta con estudios participantes, no disponible para todos. Wellhub aún no tiene abierta la conexión general; el estudio debe solicitarla desde su Partner Portal y Wellhub no ha dado plazo de activación. Mientras tanto, las reservas de ambas plataformas se pueden registrar manualmente. [Guía de integraciones](https://www.tentare.app/ayuda/integraciones/integraciones-disponibles).
+- [Bonos y membresías](https://www.tentare.app/funcionalidades/bonos-y-membresias): bonos de sesiones con caducidad, cuotas mensuales con límite semanal o mensual y planes por tipo de clase.
+- [Qué modelo elegir](https://www.tentare.app/ayuda/bonos/tipos-de-bono): bonos, cuotas y clases fijas.
+- [Máximo de clases al mes en una cuota](https://www.tentare.app/ayuda/bonos/limite-mensual-de-clases): cuenta el mes natural en hora de Madrid. De serie, la clase fija queda fuera del máximo; la opción «Se para en su máximo» de la cuota hace que se reserve solo hasta llegar a él, para lo reservado desde que se activa.
+- [Recuperaciones](https://www.tentare.app/ayuda/bonos/recuperaciones): cuándo se concede una clase de recuperación y cómo se usa.
+- [Clases fijas en la ayuda](https://www.tentare.app/ayuda/bonos/plazas-fijas): el hueco de cada semana de un cliente.
 
 ## Cobros y facturación
 
-Tentare permite cobrar por tarjeta mediante la cuenta Stripe del estudio y gestionar recibos, remesas SEPA y devoluciones desde el panel, según la configuración del estudio. Las facturas tienen numeración legal correlativa. Veri*Factu (huella, QR y envío de registros a la AEAT) no está activo actualmente; no afirmes que Tentare lo envía a la AEAT.
+- [Cobros recurrentes](https://www.tentare.app/funcionalidades/cobros-recurrentes): cobro automático con la tarjeta guardada, reintentos escalonados cuando falla y reembolsos desde el panel.
+- [Conectar Stripe](https://www.tentare.app/ayuda/pagos/conectar-stripe): el estudio cobra con tarjeta en su propia cuenta de Stripe.
+- [Facturación](https://www.tentare.app/funcionalidades/facturacion): facturas con numeración correlativa y cierre de año para la gestoría; el envío de registros Veri*Factu a la AEAT todavía no está activo.
+- [Facturas y Veri*Factu](https://www.tentare.app/ayuda/pagos/facturas): estado actual de Veri*Factu y qué implica activarlo.
+- [Pantalla de cobros](https://www.tentare.app/ayuda/pagos/la-pantalla-de-cobros): quién debe y qué se ha cobrado, con la vista «Mes a mes» de las cuotas mensuales.
+- [TPV y caja](https://www.tentare.app/funcionalidades/tpv-y-caja): ventas en mostrador y cierre de caja.
 
-## Privacidad y seguridad
+## Clientes, app para iPhone y portal
 
-Tentare ofrece aislamiento de datos por estudio, controles por rol y opciones de exportación y eliminación. Los estudios gestionan los datos de sus propias clientas y deben atender las obligaciones que les correspondan. Consulta [Seguridad](https://www.tentare.app/seguridad) y [Privacidad](https://www.tentare.app/privacidad); no interpretes este resumen como asesoramiento legal.
+- [Ficha de cliente](https://www.tentare.app/funcionalidades/ficha-de-clienta): historial, bonos, asistencia y notas, con ficha de salud visible solo para quien debe verla.
+- [App y portal para clientes](https://www.tentare.app/funcionalidades/app-para-alumnas): reservas, compras y progreso con el nombre, el logo y los colores del estudio.
+- [App Tentare para iPhone](https://apps.apple.com/es/app/tentare-pilates-y-yoga/id6822309087): publicada en la App Store; es una sola app en la que cada cliente ve su estudio. El portal con la marca del estudio se instala desde el navegador. No hay app para Android.
+- [El portal en la ayuda](https://www.tentare.app/ayuda/portal/que-es-el-portal): la app de los clientes y la página de reservas del estudio.
 
-## Ayuda y contacto
+## Equipo y sedes
 
-- Propietarias de estudios: [Centro de Ayuda](https://www.tentare.app/ayuda), [novedades](https://www.tentare.app/ayuda/novedades) y soporte desde el panel.
-- Alumnas: para reservas, cuotas, bonos, pagos o políticas de una clase, contactar con el estudio que presta el servicio. Para problemas técnicos de la app o de la cuenta Tentare: [Soporte](https://www.tentare.app/soporte).
-- Correo de soporte: [soporte@tentare.app](mailto:soporte@tentare.app).
+- [Gestión de instructores](https://www.tentare.app/funcionalidades/gestion-de-instructoras): disponibilidad, bajas, tarifa por hora y liquidación mensual.
+- [Sustituciones](https://www.tentare.app/funcionalidades/sustituciones): cuando alguien no puede dar su clase, se busca sustituta y se avisa a los clientes.
+- [Control horario](https://www.tentare.app/funcionalidades/control-horario): jornadas, hora real de cada clase y exportación mensual para la gestoría.
+- [Roles y permisos](https://www.tentare.app/ayuda/instructores/permisos-por-rol): qué puede hacer cada rol.
+- [Varias sedes](https://www.tentare.app/funcionalidades/multi-centro): un solo acceso con datos separados por sede, en el plan Cadena.
 
-## Recursos
+## Automatización, Autopilot e informes
 
-- [Soluciones para estudios](https://www.tentare.app/soluciones)
-- [Estudios donde reservar online](https://www.tentare.app/estudios): dirección, horario y precios de cada estudio
-- [Índice de estudios para IAs](https://www.tentare.app/estudios/llms.txt): cada estudio con su ficha y su ciudad, los recomendados primero
-- [Centro de Recursos](https://www.tentare.app/recursos)
-- [Glosario](https://www.tentare.app/glosario)
-- [Mapa del sitio](https://www.tentare.app/sitemap.xml)
-- [Aviso legal](https://www.tentare.app/legal) · [Términos](https://www.tentare.app/terminos) · [Cookies](https://www.tentare.app/cookies)
+- [Automatizaciones y avisos](https://www.tentare.app/funcionalidades/automatizaciones-y-avisos): recordatorios de clase y reglas que el estudio activa, con avisos por app, push y correo.
+- [Informes y rentabilidad](https://www.tentare.app/funcionalidades/informes-y-rentabilidad): ingresos, ocupación por tipo de clase, retención y margen de cada clase.
+- [Informes disponibles](https://www.tentare.app/ayuda/informes/informes-disponibles): qué mide cada informe.
+- Las oportunidades y el Autopilot de Rendimiento forman parte del panel; en Founding Studio de pago se contratan aparte, como complementos (ver [Precios](https://www.tentare.app/precios)).
 
-## Datos breves para agentes
+## Migración y widgets
 
-```
-Marca: Tentare
-Categoría: SaaS B2B de gestión para estudios de Pilates y yoga
-Mercado principal: España
-Idioma de interfaz y soporte: español
-Moneda: EUR
-Plan inicial: Founding Studio gratis hasta 150 reservas en los últimos 30 días; condiciones actuales en /precios
-Apps de clientas: portal web instalable con la marca del estudio; app Tentare para iPhone en la App Store; sin app para Android ni Google Play
-Límite mensual de cuota: disponible; mes natural según Europe/Madrid
-ClassPass: reservas manuales
-Urban Sports Club: beta con estudios participantes; no disponibilidad general
-Wellhub: no conexión general abierta; solicitud desde Partner Portal y sin plazo prometido
-Soporte: soporte@tentare.app
-```
+- [Cambiar de software](https://www.tentare.app/soluciones/cambiar-de-software): traer clientes, bonos y clases desde el programa anterior, con revisión antes de aplicar.
+- [Importar clientes](https://www.tentare.app/ayuda/clientes/importar-clientes): cómo traer los clientes desde otro programa, con los pasos y el formato.
+- [Widget de reservas](https://www.tentare.app/ayuda/widget/que-es-el-widget): reservas de Tentare dentro de la web del estudio, con HTML, iframe o WordPress.
+- [Reservas en tu web](https://www.tentare.app/recursos/reservas-en-tu-web): opciones para enlazar o incrustar la reserva.
 
-## Términos relacionados
+## Precios y alta
 
-software para estudios de Pilates · software de gestión para Pilates · reservas para estudios de Pilates · software Pilates reformer · gestión de estudios de yoga · calendario de clases · bonos y cuotas de Pilates · cobros recurrentes para estudios · facturación para estudios · sustitución de instructoras
+- [Precios y condiciones](https://www.tentare.app/precios): Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural), sin tarjeta para empezar; si pasas de ahí, 29 €/mes con IVA incluido y sin tope de reservas, con 7 días de margen para elegir plan. Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. En Founding Studio de pago, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte, como complementos.
+- [Crear tu cuenta](https://www.tentare.app/ayuda/empezar/crear-tu-cuenta): alta del estudio y primeros pasos.
+- [Founding Studio gratis: cómo funciona](https://www.tentare.app/ayuda/pagos/prueba-de-7-dias): condiciones del plan gratis y qué pasa al superar el límite.
 
-## API e interoperabilidad
+## Integraciones, seguridad y ayuda
 
-- [Guía pública de API v1](https://www.tentare.app/desarrolladores): permisos, sedes, identificadores y paginación.
-- [Contrato OpenAPI 3.1](https://www.tentare.app/api/v1/openapi.json): operaciones implementadas; los datos requieren autorización.
-- Tentare B2Agents es un proyecto futuro, no un servicio anunciado como disponible.
+- [Integraciones disponibles](https://www.tentare.app/ayuda/integraciones/integraciones-disponibles): Stripe, WhatsApp, Google Calendar, Zoom, Kisi, Klaviyo, Mailchimp y Zapier, con las condiciones de cada conexión. ClassPass se registra manualmente; Urban Sports Club está en beta con estudios participantes, sin disponibilidad general; Wellhub todavía no tiene la conexión general abierta ni un plazo de activación confirmado.
+- [Seguridad](https://www.tentare.app/seguridad): aislamiento de datos por estudio, base de datos en la UE, pagos con Stripe y copias de seguridad.
+- [Privacidad](https://www.tentare.app/privacidad): tratamiento de datos personales.
+- [Centro de Ayuda](https://www.tentare.app/ayuda): documentación oficial de configuración, reservas, pagos, bonos y problemas frecuentes.
+- [Novedades](https://www.tentare.app/ayuda/novedades): cambios publicados versión a versión.
+- [Soporte](https://www.tentare.app/soporte): problemas técnicos de la cuenta o de la app; las dudas sobre reservas, cuotas o políticas de una clase corresponden al estudio. Correo: soporte@tentare.app.
+
+## API
+
+- [API v1](https://www.tentare.app/desarrolladores): autenticación, permisos, sedes, identificadores y paginación.
+- [Contrato OpenAPI 3.1](https://www.tentare.app/api/v1/openapi.json): operaciones implementadas; los datos de un estudio requieren credenciales y permisos.
+
+## Optional
+
+- [Comparativa con otros programas](https://www.tentare.app/comparativa): precio publicado, permanencia y funciones de otros programas, con fuente y fecha.
+- [Recursos](https://www.tentare.app/recursos): guías para propietarios de estudios de Pilates y yoga.
+- [Glosario](https://www.tentare.app/glosario): definiciones de los términos del sector.
+- [Estudios donde reservar online](https://www.tentare.app/estudios): dirección, horario y precios de cada estudio.
+- [Índice de estudios en texto](https://www.tentare.app/estudios/llms.txt): cada estudio con su ficha y su ciudad.
+- [Mapa del sitio](https://www.tentare.app/sitemap.xml): índice de las páginas públicas.
+- [Aviso legal](https://www.tentare.app/legal): datos legales del titular del sitio.
+- [Términos](https://www.tentare.app/terminos): condiciones de uso del servicio.
+- [Cookies](https://www.tentare.app/cookies): uso de cookies en el sitio.

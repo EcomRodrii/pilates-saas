@@ -4,7 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { RESUMEN_PRODUCTO } from './resumen-producto.ts';
 import { faqPageLd } from './faq-jsonld.ts';
 import { PLAN_INFO } from '../billing/entitlements.ts';
-import { CONDICIONES_FOUNDING_PUBLICAS, GRATIS_MARGEN_DIAS, GRATIS_RESERVAS_MES, PRECIO_FOUNDING_PAGO } from '../landing/founding-gratis.ts';
+import { CONDICIONES_FOUNDING_PUBLICAS, GRATIS_MARGEN_DIAS, GRATIS_RESERVAS_MES, PRECIO_FOUNDING_PAGO, SI_PASAS } from '../landing/founding-gratis.ts';
+import { BASE_URL, paginaDe, urlDe, RUTAS_REDIRECCION, esNoIndexable } from './paginas.ts';
 import { articuloDe } from '../ayuda/registro.ts';
 import { APP_STORE_URL } from '../landing/app-store.ts';
 import { EVENTOS_NAVEGADOR } from '../analytics-navegador.ts';
@@ -37,17 +38,88 @@ test('cada respuesta tiene un ancla única y fuentes públicas existentes, exclu
 
 // public/llms.txt es un fichero a mano: nada lo une al código. El 12-dic decía que no hay app en la App Store mientras el schema,
 // el glosario y el resumen decían que sí, y no recogía que la cuota puede hacer que la clase fija respete el máximo mensual.
-test('llms.txt dice lo mismo que el resumen, el schema y los precios del código', () => {
-  const llms = readFileSync('public/llms.txt', 'utf8');
-  assert.ok(llms.includes(APP_STORE_URL), 'llms.txt enlaza la ficha real de la app de iPhone');
-  assert.ok(!/no es una app nativa|no app nativa/i.test(llms), 'llms.txt no niega la app publicada');
-  assert.ok(!/google play/i.test(llms) || /sin app para Android|No hay app para Android/i.test(llms));
-  for (const cifra of [GRATIS_RESERVAS_MES, GRATIS_MARGEN_DIAS, PRECIO_FOUNDING_PAGO, PLAN_INFO.ESTUDIO.precioMes, PLAN_INFO.CADENA.precioMes]) {
-    assert.ok(llms.includes(String(cifra)), `llms.txt lleva la cifra ${cifra}`);
+// Sigue el formato propuesto en llmstxt.org (no es un estándar obligatorio y Google no lo usa para buscar ni para sus funciones de
+// IA): H1, resumen en cita, texto libre sin encabezados y secciones H2 que son listas de enlaces anotados, con «Optional» al final.
+const LLMS = readFileSync('public/llms.txt', 'utf8');
+const ENLACES = [...LLMS.matchAll(/^- \[([^\]]+)\]\(([^)\s]+)\)(?:: (.+))?$/gm)].map((m) => ({ texto: m[1], url: m[2], nota: m[3] ?? '' }));
+
+function existeRutaPublica(ruta: string): boolean {
+  if (ruta.startsWith('/ayuda/') && ruta.split('/').length === 4) {
+    const [, , categoria, slug] = ruta.split('/');
+    return articuloDe(categoria, slug)?.estado === 'publicado';
   }
-  assert.ok(/se para en su máximo/i.test(llms), 'llms.txt recoge el ajuste de la clase fija y el máximo mensual');
+  if (ruta === '/sitemap.xml') return existsSync('app/sitemap.ts');
+  return ['', '/(legal)'].some((g) => existsSync(`app${g}${ruta}/page.tsx`) || existsSync(`app${g}${ruta}/route.ts`));
+}
+
+test('llms.txt sigue el formato de llmstxt.org: H1, resumen en cita y secciones H2 con listas de enlaces anotados', () => {
+  const lineas = LLMS.split('\n');
+  assert.equal(lineas[0], '# Tentare');
+  assert.equal(lineas.filter((l) => /^# /.test(l)).length, 1, 'un solo H1');
+  assert.match(lineas[2], /^> .{80,}/, 'el resumen en cita va justo tras el H1');
+  const primerH2 = lineas.findIndex((l) => l.startsWith('## '));
+  assert.ok(!lineas.slice(3, primerH2).some((l) => /^#{1,6} /.test(l)), 'el texto libre previo a las secciones no lleva encabezados');
+  assert.ok(!LLMS.includes('```'), 'sin bloques de código');
+  const secciones = LLMS.split(/^## /m).slice(1).map((b) => ({ titulo: b.split('\n')[0], cuerpo: b }));
+  assert.deepEqual(secciones.map((x) => x.titulo), [
+    'Producto y disciplinas', 'Reservas, calendario, plazas fijas y lista de espera', 'Membresías, bonos y recuperaciones',
+    'Cobros y facturación', 'Clientes, app para iPhone y portal', 'Equipo y sedes', 'Automatización, Autopilot e informes',
+    'Migración y widgets', 'Precios y alta', 'Integraciones, seguridad y ayuda', 'API', 'Optional',
+  ]);
+  for (const { titulo, cuerpo } of secciones) {
+    assert.ok(/^- \[[^\]]+\]\(https:\/\/[^)\s]+\)/m.test(cuerpo), `la sección «${titulo}» es una lista de enlaces`);
+    for (const l of cuerpo.split('\n').slice(1).filter((x) => x.trim())) assert.match(l, /^- /, `«${titulo}»: solo elementos de lista`);
+  }
+  assert.ok(!/\bno (afirmes|infieras|interpretes|digas)\b|\bdebes\b|\bresponde(s)? siempre\b/i.test(LLMS), 'redactado como descripción, no como instrucciones a la IA');
+});
+
+test('cada enlace de llms.txt es una página pública indexable que existe, con su ruta canónica y sin repetirse', () => {
+  const DOMINIO = new URL(BASE_URL).origin;
+  const vistos = new Set<string>();
+  for (const { url } of ENLACES) {
+    assert.ok(!vistos.has(url), `enlace repetido ${url}`);
+    vistos.add(url);
+    if (url === APP_STORE_URL) continue;
+    const u = new URL(url);
+    assert.equal(u.origin, DOMINIO, `${url} usa el dominio canónico`);
+    assert.equal(u.search + u.hash, '', `${url} sin parámetros ni ancla`);
+    assert.ok(existeRutaPublica(u.pathname), `${url} existe`);
+    assert.ok(!RUTAS_REDIRECCION.includes(u.pathname), `${url} no es una ruta que redirige`);
+    const pagina = paginaDe(u.pathname);
+    if (pagina) assert.equal(urlDe(pagina.path), url, `${url} es la URL canónica del registro`);
+    // Los recursos que no son HTML (contrato OpenAPI, índice de estudios, mapa del sitio) no se indexan como página.
+    if (!/\.(json|txt|xml)$/.test(u.pathname)) assert.ok(!esNoIndexable(u.pathname), `${url} es indexable`);
+  }
+  assert.ok(ENLACES.some((e) => e.url === APP_STORE_URL), 'enlaza la ficha real de la app de iPhone');
+  for (const { url, nota } of ENLACES) assert.ok(nota.length > 20, `${url} lleva una anotación que dice qué hay en él`);
+});
+
+test('llms.txt dice lo mismo que el resumen, el schema y los precios del código', () => {
+  // Cada cifra va con lo que mide: «150 reservas», «29 €/mes»… no un número suelto que pueda salir de una URL.
+  assert.ok(LLMS.includes(`${GRATIS_RESERVAS_MES} reservas en los últimos 30 días (ventana móvil, no mes natural)`));
+  assert.ok(LLMS.includes(`${SI_PASAS} con IVA incluido`), 'el precio de pago va atado a «si pasas de ahí»');
+  assert.ok(LLMS.includes(`${GRATIS_MARGEN_DIAS} días de margen`));
+  assert.ok(LLMS.includes(`Estudio cuesta ${PLAN_INFO.ESTUDIO.precioMes} €/mes y Cadena ${PLAN_INFO.CADENA.precioMes} €/mes, con IVA incluido y sin permanencia`));
+  for (const complemento of ['Autopilot de Rendimiento', 'sustituciones automáticas', 'redacción con IA']) assert.ok(LLMS.includes(complemento), complemento);
+  assert.ok(!/gratis hasta \d+ reservas al mes|prueba de 7 días/i.test(LLMS), 'ni límite mensual ni prueba de 7 días: ya no existen');
+  // La app de iPhone y la ausencia de Android coinciden con el resumen público.
+  assert.ok(!/no es una app nativa|no app nativa/i.test(LLMS), 'no niega la app publicada');
+  assert.ok(/No hay app para Android/.test(LLMS) && !/Google Play/i.test(LLMS));
   const app = RESUMEN_PRODUCTO.find((q) => q.id === 'app-y-sedes')!;
-  assert.ok(app.a.includes('App Store'));
+  assert.ok(app.a.includes('App Store') && app.a.includes('No hay app para Android'));
+  // Plazas fijas: configurable, y la salvedad solo vale para lo reservado desde que se activa.
+  assert.ok(/De serie, la clase fija queda fuera del máximo; la opción «Se para en su máximo»/.test(LLMS));
+  assert.ok(/para lo reservado desde que se activa/.test(LLMS));
+  // El estado de cada integración y de Veri*Factu es el del resumen: ni más ni menos disponible.
+  const integraciones = RESUMEN_PRODUCTO.find((q) => q.id === 'integraciones')!.a;
+  for (const estado of ['ClassPass se registra manualmente', 'Urban Sports Club está en beta con estudios participantes', 'Wellhub todavía no tiene la conexión general abierta']) {
+    assert.ok(integraciones.includes(estado), `el resumen dice «${estado}»`);
+    assert.ok(LLMS.includes(estado), `llms.txt dice «${estado}»`);
+  }
+  assert.ok(RESUMEN_PRODUCTO.find((q) => q.id === 'facturacion-y-api')!.a.includes('Veri*Factu no está activo'));
+  assert.ok(/Veri\*Factu a la AEAT todavía no está activo/.test(LLMS));
+  // Lo que no está verificado de extremo a extremo no se presenta como disponible.
+  assert.ok(!/\bSEPA\b|Tentare Manager|\bpiloto\b/i.test(LLMS), 'sin remesas SEPA, app Manager ni integraciones en piloto');
 });
 
 test('el embudo del alta lleva el origen en cada paso: PostHog no une las recargas por persona', () => {
