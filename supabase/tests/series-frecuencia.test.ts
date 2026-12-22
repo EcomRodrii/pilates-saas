@@ -252,3 +252,76 @@ test('cambio de hora: la serie renovada sigue a las 18:30 del estudio', async ()
     assert.deepEqual((await clases(serieId)).map((f) => f.h), ['18:30', '18:30', '18:30', '18:30']);
   });
 });
+
+// ── Aforo ───────────────────────────────────────────────────────────────────
+
+/** Serie de dos martes con `aforo` plazas y `n` socias con clase fija en ese hueco. */
+async function serieConFijas(studioId: string, salaId: string, aforo: number, n: number) {
+  const martes = await proximo(2, 10);
+  const serieId = await crearSerie(studioId, salaId, [martes, await masDias(martes, 7)]);
+  await sql`update public.sesiones set aforo_maximo = ${aforo} where serie_id = ${serieId}`;
+  // Poner el aforo de salida no es una excepción: es la serie.
+  await sql`update public.sesiones set es_excepcion = false where serie_id = ${serieId}`;
+  const meter = async (tabla: string, fila: Record<string, unknown>) => {
+    const { error } = await admin.from(tabla).insert(fila);
+    assert.ok(!error, `${tabla}: ${error?.message}`);
+  };
+  const planId = idUnico('plan');
+  await meter('planes_tarifa', { id: planId, studio_id: studioId, nombre: 'Plan', precio: 10, tipo: 'MENSUAL' });
+  for (let i = 0; i < n; i++) {
+    const socio = await crearSocia(admin, studioId);
+    await meter('suscripciones', {
+      id: idUnico('sus'), studio_id: studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA',
+      fecha_inicio: new Date().toISOString().slice(0, 10), sesiones_restantes: null,
+    });
+    await meter('plazas_fijas', {
+      id: idUnico('pf'), studio_id: studioId, socio_id: socio, dia_semana: 2, hora_inicio: '18:30', sala_id: salaId,
+      estado: 'ACTIVA', vigencia_desde: martes,
+    });
+  }
+  const materializar = async () => {
+    const { error } = await admin.rpc('materializar_plazas_fijas_interno', { p_horizonte_dias: 90, p_plaza_id: null, p_sesion_ids: null });
+    assert.ok(!error, error?.message);
+  };
+  const ocupacion = () => sql<{ d: string; aforo: number; confirmadas: number }[]>`
+    select ((s.inicio at time zone 'Europe/Madrid')::date)::text as d, s.aforo_maximo as aforo,
+           count(r.id) filter (where r.estado = 'CONFIRMADA')::int as confirmadas
+      from public.sesiones s left join public.reservas r on r.sesion_id = s.id
+     where s.serie_id = ${serieId} group by s.id, s.inicio, s.aforo_maximo order by s.inicio`;
+  return { martes, serieId, materializar, ocupacion };
+}
+
+test('aforo: las clases renovadas copian el de la serie, no el de una fecha cambiada sola', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const { martes, serieId, ocupacion } = await serieConFijas(studioId, salaId, 8, 0);
+    await sql`update public.sesiones set aforo_maximo = 3
+      where serie_id = ${serieId} and (inicio at time zone 'Europe/Madrid')::date = ${await masDias(martes, 7)}::date`;
+    await renovarOk(studioId, serieId, 2);
+    assert.deepEqual((await ocupacion()).map((f) => f.aforo), [8, 3, 8, 8]);
+  });
+});
+
+test('aforo: las clases fijas no lo superan en las clases renovadas, con una sola plaza para dos', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const { serieId, materializar, ocupacion } = await serieConFijas(studioId, salaId, 1, 2);
+    await materializar();
+    await renovarOk(studioId, serieId, 2);
+    await materializar();
+    const filas = await ocupacion();
+    assert.deepEqual(filas.map((f) => [f.aforo, f.confirmadas]), [[1, 1], [1, 1], [1, 1], [1, 1]]);
+  });
+});
+
+test('aforo: bajar el de toda la serie no cancela reservas ya hechas (queda por encima y se avisa en pantalla)', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const { serieId, materializar, ocupacion } = await serieConFijas(studioId, salaId, 2, 2);
+    await materializar();
+    const [origen] = await sql<{ id: string }[]>`select id from public.sesiones where serie_id = ${serieId} order by inicio limit 1`;
+    const { error } = await admin.rpc('editar_serie_desde', {
+      p_studio_id: studioId, p_sesion_origen_id: origen.id, p_tipo_clase_id: null, p_sala_id: salaId,
+      p_instructor_id: null, p_aforo_maximo: 1, p_notas: null, p_hora_inicio: '18:30', p_hora_fin: '19:20',
+    });
+    assert.ok(!error, error?.message);
+    assert.deepEqual((await ocupacion()).map((f) => [f.aforo, f.confirmadas]), [[1, 2], [1, 2]]);
+  });
+});
