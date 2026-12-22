@@ -15,7 +15,7 @@ with f as (
 select json_build_object(
   -- las dos deben dar 0
   'columnas_nuevas', (select count(*) from information_schema.columns where table_schema = 'public'
-      and table_name = 'instructores' and column_name in ('da_clases', 'acceso_bloqueado', 'cuenta_bloqueada', 'correo_cambiado')),
+      and table_name = 'instructores' and column_name in ('da_clases', 'acceso_bloqueado', 'cuenta_bloqueada', 'enlace_caducado')),
   'funciones_nuevas', (select count(*) from pg_proc where proname in
       ('usuarios_cambiar_acceso', 'usuarios_transferir_propiedad', 'instructores_guardia_acceso')),
   -- cinco filas, todas con veces = 1

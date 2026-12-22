@@ -10,8 +10,8 @@ alter table public.instructores
   -- La cuenta a la que se le quitó el acceso desde esta ficha: no puede volver a unirse a la
   -- sede por otra ficha. Sin FK a auth.users a propósito: borrar la cuenta no debe fallar.
   add column if not exists cuenta_bloqueada uuid,
-  -- Se cambió el correo mientras estaba sin acceso: la ficha puede ser ya de otra persona.
-  add column if not exists correo_cambiado boolean not null default false;
+  -- Mientras estaba sin acceso cambió el correo o se reactivó la ficha: la cuenta anterior ya no se enlaza sola.
+  add column if not exists enlace_caducado boolean not null default false;
 
 alter table public.instructores drop constraint if exists instructores_bloqueada_sin_cuenta;
 alter table public.instructores add constraint instructores_bloqueada_sin_cuenta
@@ -28,11 +28,12 @@ set search_path = ''
 as $$
 declare
   v_duena uuid;
-  v_cambia_correo boolean := false;
+  v_caduca boolean := false;
 begin
   if tg_op = 'UPDATE' then
-    v_cambia_correo := old.acceso_bloqueado and new.cuenta_bloqueada is not null
-      and lower(btrim(coalesce(new.email, ''))) is distinct from lower(btrim(coalesce(old.email, '')));
+    v_caduca := old.acceso_bloqueado and new.cuenta_bloqueada is not null
+      and (lower(btrim(coalesce(new.email, ''))) is distinct from lower(btrim(coalesce(old.email, '')))
+           or (old.activo is false and new.activo is not false));
   end if;
 
   -- Vale para cualquiera, servidor incluido: una cuenta a la que se le quitó el acceso no
@@ -45,17 +46,17 @@ begin
   end if;
 
   if public.es_llamada_servicio() then
-    if v_cambia_correo then new.correo_cambiado := true; end if;
+    if v_caduca then new.enlace_caducado := true; end if;
     return new;
   end if;
 
   if tg_op = 'INSERT' then
-    if new.acceso_bloqueado or new.cuenta_bloqueada is not null or new.correo_cambiado then
+    if new.acceso_bloqueado or new.cuenta_bloqueada is not null or new.enlace_caducado then
       raise exception 'El bloqueo de acceso solo lo cambia el servidor' using errcode = '42501';
     end if;
   elsif new.acceso_bloqueado is distinct from old.acceso_bloqueado
      or new.cuenta_bloqueada is distinct from old.cuenta_bloqueada
-     or new.correo_cambiado is distinct from old.correo_cambiado then
+     or new.enlace_caducado is distinct from old.enlace_caducado then
     raise exception 'El bloqueo de acceso solo lo cambia el servidor' using errcode = '42501';
   end if;
 
@@ -74,7 +75,7 @@ begin
     end if;
   end if;
 
-  if v_cambia_correo then new.correo_cambiado := true; end if;
+  if v_caduca then new.enlace_caducado := true; end if;
   return new;
 end;
 $$;
@@ -123,7 +124,7 @@ begin
        set cuenta_bloqueada = coalesce(auth_user_id, cuenta_bloqueada),
            auth_user_id = null,
            acceso_bloqueado = true,
-           correo_cambiado = false
+           enlace_caducado = false
      where id = v_ficha.id and studio_id = p_studio_id;
     -- Sus seguimientos pendientes pasan a no ser de nadie: los ve todo el mostrador.
     if v_ficha.auth_user_id is not null then
@@ -146,10 +147,10 @@ begin
     update public.instructores
        set acceso_bloqueado = false,
            cuenta_bloqueada = null,
-           correo_cambiado = false,
+           enlace_caducado = false,
            auth_user_id = coalesce(auth_user_id,
              (select u.id from auth.users u
-               where u.id = v_ficha.cuenta_bloqueada and not v_ficha.correo_cambiado))
+               where u.id = v_ficha.cuenta_bloqueada and not v_ficha.enlace_caducado))
      where id = v_ficha.id and studio_id = p_studio_id;
   end if;
 

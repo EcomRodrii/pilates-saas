@@ -4,7 +4,7 @@ Migración: `supabase/migrations/20261222160000_usuarios_y_permisos.sql`. **Sin 
 
 ## Qué cambia en la base de datos
 
-- `instructores`: columnas `da_clases` (true), `acceso_bloqueado` (false), `cuenta_bloqueada` (vacía) y `correo_cambiado` (false). No hay `update` ni `delete` sobre filas existentes.
+- `instructores`: columnas `da_clases` (true), `acceso_bloqueado` (false), `cuenta_bloqueada` (vacía) y `enlace_caducado` (false). No hay `update` ni `delete` sobre filas existentes.
 - Un trigger sobre `instructores` y dos funciones que solo ejecuta el servidor.
 - `anonimizar_instructor`: encuentra la cuenta apartada y limpia el bloqueo en la misma transacción. Parche por texto con tres anclas de código; si alguna no está una sola vez, la migración falla entera.
 - La limpieza de cuentas sueltas cuenta también el acceso quitado, así que no borra una cuenta que otro estudio puede devolver. Sin la columna, esa limpieza deja las cuentas pendientes: otra razón para aplicar antes de desplegar.
@@ -73,6 +73,7 @@ No se deshacen solas: una transferencia de propiedad ya hecha, las claves y acce
 |---|---|
 | Se quitó el acceso a quien no tocaba | La propietaria: Configuración → Usuarios y permisos → la persona → devolver acceso. Vuelve la misma cuenta con el mismo rol. Gerencia solo puede si lo quitó gerencia y el rol no ha cambiado. |
 | Entretanto se cambió el correo de la ficha | Devolver deja la ficha libre; se invita al correo nuevo. Si era un error, se restaura el correo y se invita. |
+| Entretanto la ficha se dio de baja y se reactivó | Igual: devolver deja la ficha libre y hay que invitar de nuevo (un rol que cobra solo lo invita la propietaria). |
 | Su cuenta se borró entretanto | Devolver deja la ficha libre; se le envía una invitación nueva. |
 | La propietaria no puede entrar al panel | A la ficha de la cuenta propietaria no se le puede quitar el acceso. Es un problema de sesión o contraseña, no de esto. |
 | La pantalla falla | Con autorización, soporte ejecuta la misma función, que queda anotada: `select public.usuarios_cambiar_acceso('<estudio>', '<ficha>', '<cuenta propietaria>', 'PROPIETARIO', false);` |

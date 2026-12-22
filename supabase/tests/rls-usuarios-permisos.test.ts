@@ -88,7 +88,7 @@ test('ensayo de la migración y de su marcha atrás con un equipo representativo
     };
     const columnas = async () => (await tx`
       select 1 from information_schema.columns where table_schema = 'public' and table_name = 'instructores'
-         and column_name in ('da_clases', 'acceso_bloqueado', 'cuenta_bloqueada', 'correo_cambiado')`).length;
+         and column_name in ('da_clases', 'acceso_bloqueado', 'cuenta_bloqueada', 'enlace_caducado')`).length;
     const anotada = async (id: string) => (await tx`
       select cuenta_bloqueada from public.usuarios_permisos_marcha_atras where instructor_id = ${id}`)[0]?.cuenta_bloqueada;
     const quitar = (id: string) =>
@@ -218,7 +218,7 @@ test('si mientras está fuera se cambia el correo de la ficha, devolver no enlaz
   assert.ok(!cambio.error, cambio.error?.message);
   // Devolverle el correo de antes no borra la marca, y nadie la quita desde el navegador.
   await admin.from('instructores').update({ email: null }).eq('id', p.instructorId);
-  await a.comoPropietaria.from('instructores').update({ correo_cambiado: false }).eq('id', p.instructorId);
+  await a.comoPropietaria.from('instructores').update({ enlace_caducado: false }).eq('id', p.instructorId);
   const r = await acceso(a.studioId, p.instructorId, a.authUserId, 'PROPIETARIO', false);
   assert.ok(!r.error, r.error?.message);
   const f = await ficha(p.instructorId);
@@ -343,3 +343,29 @@ test('eliminar a quien se le quitó el acceso: si falla a mitad no cambia nada, 
   assert.equal((await ficha(p.instructorId)).auth_user_id, null);
   assert.equal((await p.comoInstructora.rpc('current_studio_id')).data, null);
 }));
+
+test('si se reactiva la ficha mientras está sin acceso, devolver no enlaza la cuenta anterior', async () => {
+  const a = await crearStudioConPropietaria(admin);
+  let p; let gerencia;
+  try {
+    p = await crearInstructora(admin, a.studioId, 'RECEPCION');
+    gerencia = await crearInstructora(admin, a.studioId, 'MANAGER');
+    const id = p.instructorId;
+    const actor = { uid: gerencia.authUserId, rol: 'MANAGER' };
+    const baja = await admin.from('instructores').update({ activo: false }).eq('id', id);
+    assert.ok(!baja.error, baja.error?.message);
+    const quitado = await acceso(a.studioId, id, actor.uid, actor.rol, true);
+    assert.ok(!quitado.error, quitado.error?.message);
+    const alta = await gerencia.comoInstructora.from('instructores').update({ activo: true }).eq('id', id);
+    assert.ok(!alta.error, alta.error?.message);
+    const devuelto = await acceso(a.studioId, id, actor.uid, actor.rol, false);
+    assert.ok(!devuelto.error, devuelto.error?.message);
+    const { data } = await admin.from('instructores').select('auth_user_id').eq('id', id).single();
+    assert.equal(data?.auth_user_id, null);
+    assert.equal((await p.comoInstructora.rpc('current_studio_id')).data, null);
+  } finally {
+    if (p) await limpiarInstructora(admin, p);
+    if (gerencia) await limpiarInstructora(admin, gerencia);
+    await limpiarFixtures(admin, [a]);
+  }
+});
