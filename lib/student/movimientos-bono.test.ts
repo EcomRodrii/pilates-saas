@@ -9,6 +9,9 @@ const fila = (extra: Partial<FilaLedger>): FilaLedger => ({ id: 'm1', tipo: 'CON
 const reservas = new Map<string, ReservaSuya>([
   ['r-ok', { id: 'r-ok', estado: 'CONFIRMADA', sesion_id: 's1', cancelada_tardia: null }],
   ['r-asis', { id: 'r-asis', estado: 'ASISTIDA', sesion_id: 's1', cancelada_tardia: null }],
+  ['r-falta', { id: 'r-falta', estado: 'NO_ASISTIO', sesion_id: 's1', cancelada_tardia: null, asistencia_origen: 'PERSONA' }],
+  ['r-falta-vieja', { id: 'r-falta-vieja', estado: 'NO_ASISTIO', sesion_id: 's1', cancelada_tardia: null }],
+  ['r-sin-comprobar', { id: 'r-sin-comprobar', estado: 'NO_ASISTIO', sesion_id: 's1', cancelada_tardia: null, asistencia_origen: 'SISTEMA' }],
   ['r-tarde', { id: 'r-tarde', estado: 'CANCELADA', sesion_id: 's1', cancelada_tardia: true }],
   ['r-tiempo', { id: 'r-tiempo', estado: 'CANCELADA', sesion_id: 's1', cancelada_tardia: false }],
   ['r-clase-cancelada', { id: 'r-clase-cancelada', estado: 'CANCELADA', sesion_id: 's2', cancelada_tardia: null }],
@@ -63,4 +66,12 @@ test('compra, renovación, ajuste y apertura', () => {
 test('nunca «Compraste»', () => {
   const t = JSON.stringify(textoMovimiento(ser(fila({ tipo: 'COMPRA', delta: 8 })), ANTES));
   assert.ok(!/compr/i.test(t));
+});
+
+test('«No viniste» solo si una persona lo marcó; lo que cerró el sistema es «Sin comprobar»', () => {
+  assert.equal(textoMovimiento(ser(fila({ reserva_id: 'r-falta' })), ANTES).detalle, 'No viniste');
+  assert.equal(textoMovimiento(ser(fila({ reserva_id: 'r-falta-vieja' })), ANTES).detalle, 'No viniste', 'sin origen guardado: como siempre');
+  assert.equal(textoMovimiento(ser(fila({ reserva_id: 'r-sin-comprobar' })), ANTES).detalle, 'Sin comprobar');
+  assert.equal(ser(fila({ reserva_id: 'r-sin-comprobar' })).sinComprobar, true);
+  assert.equal(ser(fila({ reserva_id: 'r-falta' })).sinComprobar, undefined);
 });
