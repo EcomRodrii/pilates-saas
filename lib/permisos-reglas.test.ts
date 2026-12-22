@@ -12,6 +12,7 @@ import {
   puedeGestionarAutomatizaciones, puedeVerContactoEquipo,
   puedeVerValoracionesDe, puedeVerResumenValoracionDe, puedeGestionarCalendario,
   puedeGestionarSede,
+  puedeGuardarAccesoDeFicha,
 } from './permisos-reglas.ts';
 
 // M1 (auditoría RGPD 2026-09-13). Espejo de `puede_ver_datos_privados_socia()`:
@@ -693,4 +694,14 @@ test('Tentare Payments en Configuración: finanzas sí, gerencia no, y no abre e
   assert.equal(puedeVer('RECEPCION', '/configuracion'), false);
   assert.equal(puedeVer('MANAGER', '/configuracion/payments'), false);
   assert.equal(puedeVer('INSTRUCTOR', '/configuracion/payments'), false);
+});
+
+test('reactivar una ficha con cuenta activa su acceso: gerencia no, propietaria sí', () => {
+  const baja = { rol: 'RECEPCION', activo: false, tieneCuenta: true } as const;
+  assert.equal(puedeGuardarAccesoDeFicha('MANAGER', baja, { activo: true }), false);
+  assert.equal(puedeGuardarAccesoDeFicha('PROPIETARIO', baja, { activo: true }), true);
+  assert.equal(puedeGuardarAccesoDeFicha('MANAGER', { ...baja, rol: 'INSTRUCTOR' }, { activo: true }), true);
+  assert.equal(puedeGuardarAccesoDeFicha('MANAGER', { ...baja, tieneCuenta: false }, { activo: true }), true);
+  assert.equal(puedeGuardarAccesoDeFicha('MANAGER', baja, {}), true);
+  assert.equal(puedeGuardarAccesoDeFicha('MANAGER', { ...baja, activo: true }, { activo: true }), true);
 });

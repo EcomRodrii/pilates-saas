@@ -410,6 +410,20 @@ export function puedeActivarAccesoDelRol(rolActor: Rol, rolFicha: Rol): boolean 
   return !puedeMoverDinero(rolFicha) || puedeMoverDinero(rolActor);
 }
 
+// ¿Puede guardar este cambio en una ficha que ya tiene cuenta? Activan acceso tanto cambiar el rol como
+// reactivar una baja: la cuenta se conservó y vuelve a entrar. Espejo del mismo trigger.
+export function puedeGuardarAccesoDeFicha(
+  rolActor: Rol,
+  ficha: { rol: Rol; activo: boolean | null; tieneCuenta: boolean },
+  cambio: { rol?: unknown; activo?: unknown },
+): boolean {
+  if (!ficha.tieneCuenta) return true;
+  const rol = (cambio.rol ?? ficha.rol) as Rol;
+  const reactiva = ficha.activo === false && cambio.activo !== undefined && cambio.activo !== false;
+  if (rol === ficha.rol && !reactiva) return true;
+  return puedeActivarAccesoDelRol(rolActor, rol);
+}
+
 // VER la retribución (tarifa, base, horas de contrato, liquidación) de una ficha
 // del equipo. Espejo de la RLS de `instructor_tarifas`/`liquidaciones_instructoras`:
 // `*_gestion` (`puede_gestionar_ficha_instructor`, migr 20260908184657) más la
