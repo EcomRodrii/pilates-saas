@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comprobarCodigo, comprobarCodigoActual, hashCodigo, pedirCodigo } from './cambio-acceso.ts';
+import { cerrarOtrasSesiones } from './contrasena-gotrue.ts';
 import { emailNormalizado, emailOculto, MAX_INTENTOS } from './cambio-acceso-reglas.ts';
 
 // Una base de datos en memoria con lo justo. Las RPC imitan las de la migración 20261219130000; las de verdad
@@ -155,4 +156,25 @@ test('emails: normaliza, rechaza lo que no es un email y oculta al mostrar', () 
   for (const malo of ['', 'ana', 'ana@', '@gmail.com', 'ana@gmail', 'a b@gmail.com', null, 42]) assert.equal(emailNormalizado(malo), null);
   assert.equal(emailOculto('lucia@example.com'), 'lu•••@example.com');
   assert.equal(emailOculto('a@example.com'), 'a•••@example.com');
+});
+
+test('cerrar las demás sesiones: solo «others», reintenta una vez y dice si no pudo', async () => {
+  const con = (respuestas: ('ok' | 'error' | 'lanza')[]) => {
+    const llamadas: string[] = [];
+    const admin = { auth: { admin: { signOut: async (token: string, scope: 'others') => {
+      llamadas.push(`${token}:${scope}`);
+      const r = respuestas[llamadas.length - 1];
+      if (r === 'lanza') throw new Error('red');
+      return { error: r === 'ok' ? null : new Error('gotrue') };
+    } } } };
+    return { admin, llamadas };
+  };
+  const bien = con(['ok']);
+  assert.equal(await cerrarOtrasSesiones(bien.admin, 't'), true);
+  assert.deepEqual(bien.llamadas, ['t:others']);
+  const segunda = con(['lanza', 'ok']);
+  assert.equal(await cerrarOtrasSesiones(segunda.admin, 't'), true);
+  const nunca = con(['error', 'error']);
+  assert.equal(await cerrarOtrasSesiones(nunca.admin, 't'), false);
+  assert.equal(nunca.llamadas.length, 2);
 });

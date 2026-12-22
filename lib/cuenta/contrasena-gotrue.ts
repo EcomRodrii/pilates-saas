@@ -28,3 +28,23 @@ export async function cambiarContrasenaConSuSesion(
   if (EXIGE_OTRA_PRUEBA.has(codigo)) return { resultado: 'requiere_servicio' };
   return { resultado: 'error', codigo };
 }
+
+/** Lo mínimo de `admin.auth.admin` que hace falta para cerrar sesiones. */
+export type AdminDeSesiones = {
+  auth: { admin: { signOut(token: string, scope: 'others'): Promise<{ error: unknown }> } };
+};
+
+/**
+ * Cierra las demás sesiones de la cuenta y deja la del `token`: lo mismo tras cambiar contraseña o email.
+ * El cambio ya está hecho cuando se llama, así que no lanza: reintenta una vez y devuelve `false` para que
+ * quien llama lo deje registrado. GoTrue retira sus tokens de renovación; un token de acceso ya emitido
+ * puede seguir valiendo hasta que caduque (≤1 h) donde solo se comprueba la firma.
+ */
+export async function cerrarOtrasSesiones(admin: AdminDeSesiones, token: string): Promise<boolean> {
+  for (let intento = 0; intento < 2; intento++) {
+    try {
+      if (!(await admin.auth.admin.signOut(token, 'others')).error) return true;
+    } catch { /* se reintenta */ }
+  }
+  return false;
+}

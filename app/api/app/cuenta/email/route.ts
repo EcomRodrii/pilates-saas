@@ -4,10 +4,11 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { enviarAvisoCambioCuenta } from '@/lib/emails/cambio-cuenta-server';
 import { comprobarCodigo, comprobarCodigoActual } from '@/lib/cuenta/cambio-acceso';
 import { MAX_VERIFICACIONES_POR_VENTANA, VENTANA_ENVIOS_SEGUNDOS, textoResultado } from '@/lib/cuenta/cambio-acceso-reglas';
-import { cuentaParaCambio, responder } from '@/lib/cuenta/cambio-acceso-ruta';
+import { cuentaParaCambio, echarOtrasSesiones, responder } from '@/lib/cuenta/cambio-acceso-ruta';
 
 // Cambia el email de la cuenta con los dos códigos: el del buzón actual (es ella) y el del nuevo (es suyo).
-// El email nuevo sale de la fila del código, nunca del cuerpo. Avisa al email antiguo.
+// El email nuevo sale de la fila del código, nunca del cuerpo. Cierra las demás sesiones (esta sigue) y
+// avisa al email antiguo.
 // Las fichas de sus estudios guardan su propio email de contacto y no se tocan: son datos de cada estudio.
 // Body: { codigo, codigoNuevo }. Solo con { codigo } (primer paso de la pantalla) dice si el del buzón actual
 // es bueno, sin gastarlo ni cambiar nada.
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       }
       return errorInterno('app/cuenta/email:actualizar', error, 'No se ha podido cambiar el email.');
     }
+    await echarOtrasSesiones(c, 'email');
     await enviarAvisoCambioCuenta({ to: c.email, que: 'email', emailNuevo: r.emailNuevo });
     return responder({ ok: true, email: r.emailNuevo });
   } catch (e) {

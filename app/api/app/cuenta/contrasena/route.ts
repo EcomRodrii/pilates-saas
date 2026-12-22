@@ -6,7 +6,7 @@ import { enviarAvisoCambioCuenta } from '@/lib/emails/cambio-cuenta-server';
 import { comprobarCodigo } from '@/lib/cuenta/cambio-acceso';
 import { cambiarContrasenaConSuSesion } from '@/lib/cuenta/contrasena-gotrue';
 import { MAX_VERIFICACIONES_POR_VENTANA, VENTANA_ENVIOS_SEGUNDOS, textoResultado } from '@/lib/cuenta/cambio-acceso-reglas';
-import { cuentaParaCambio, responder } from '@/lib/cuenta/cambio-acceso-ruta';
+import { cuentaParaCambio, echarOtrasSesiones, responder } from '@/lib/cuenta/cambio-acceso-ruta';
 
 // Pone la contraseña nueva, solo con el código que se mandó al email de la cuenta. Sirve también a quien
 // entró con Apple, Google o un código y nunca tuvo contraseña. Cierra las demás sesiones y avisa por correo.
@@ -38,8 +38,7 @@ export async function POST(req: NextRequest) {
       const { error } = await c.admin.auth.admin.updateUserById(c.userId, { password: contrasena });
       if (error) return errorInterno('app/cuenta/contrasena:actualizar', error, 'No se ha podido cambiar la contraseña.');
     }
-    // Quien tuviera otra sesión abierta, fuera; esta sigue.
-    await c.admin.auth.admin.signOut(c.token, 'others').catch(() => undefined);
+    await echarOtrasSesiones(c, 'contrasena');
     await enviarAvisoCambioCuenta({ to: c.email, que: 'contrasena' });
     return responder({ ok: true });
   } catch (e) {

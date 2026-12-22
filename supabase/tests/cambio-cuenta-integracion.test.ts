@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { clienteAdminLocal } from '../../lib/db/rls-test-helpers.ts';
 import { comprobarCodigo, pedirCodigo } from '../../lib/cuenta/cambio-acceso.ts';
-import { cambiarContrasenaConSuSesion } from '../../lib/cuenta/contrasena-gotrue.ts';
+import { cambiarContrasenaConSuSesion, cerrarOtrasSesiones } from '../../lib/cuenta/contrasena-gotrue.ts';
 import { MAX_INTENTOS } from '../../lib/cuenta/cambio-acceso-reglas.ts';
 
 const admin = clienteAdminLocal();
@@ -107,8 +107,15 @@ test('email: no cambia con un solo código bueno ni con uno malo; solo con los d
   assert.equal(ok.resultado === 'ok' ? ok.emailNuevo : null, emailNuevo, 'el email nuevo sale de la fila, no del cuerpo');
   assert.equal(await emailEnGoTrue(id), email, 'validar los códigos no toca la cuenta: lo cambia la ruta después');
 
-  // Con el «ok», lo mismo que hace la ruta /api/app/cuenta/email.
+  // Con el «ok», lo mismo que hace la ruta /api/app/cuenta/email: desde SU sesión, con otra abierta aparte.
+  const mia = (await entrar(email, contrasena)).data.session!;
+  const otra = (await entrar(email, contrasena)).data.session!;
   assert.ifError((await admin.auth.admin.updateUserById(id, { email: emailNuevo, email_confirm: true })).error);
+  assert.equal(await cerrarOtrasSesiones(admin, mia.access_token), true);
+  assert.ifError((await anonimo().auth.getUser(mia.access_token)).error, 'quien cambia el email sigue dentro');
+  assert.ok((await anonimo().auth.getUser(otra.access_token)).error, 'las demás sesiones se cierran');
+  assert.ok((await anonimo().auth.refreshSession({ refresh_token: otra.refresh_token })).error, 'la otra ya no se renueva');
+  assert.ifError((await anonimo().auth.refreshSession({ refresh_token: mia.refresh_token })).error, 'la propia sí');
   assert.equal(await emailEnGoTrue(id), emailNuevo);
   assert.ifError((await entrar(emailNuevo, contrasena)).error, 'entra con el email nuevo');
   assert.ok((await entrar(email, contrasena)).error, 'el email antiguo ya no entra');
