@@ -103,6 +103,14 @@ export function MetodosAcceso({ onDosPasos, onCambio }: { onDosPasos: (activa: b
             {campoClave('actual', 'Contraseña actual', 'current-password')}
             {campoClave('nueva', 'Nueva contraseña', 'new-password')}
             {campoClave('confirmar', 'Confirmar nueva contraseña', 'new-password')}
+            {cuenta.pideCodigo && (
+              <div>
+                <label htmlFor="perfil-password-codigo" className={labelCls}>Código del correo</label>
+                <input id="perfil-password-codigo" inputMode="numeric" autoComplete="one-time-code" className={inputCls}
+                  value={cuenta.codigoPassword} onChange={e => cuenta.setCodigoPassword(e.target.value)} />
+                <p className="mt-1 text-[12px] text-muted-foreground">Caduca en unos minutos. Para recibir otro, déjalo vacío y vuelve a pulsar.</p>
+              </div>
+            )}
             {cuenta.captcha}
             <Mensaje msg={cuenta.passwordMsg} />
             <Mensaje msg={aviso} />

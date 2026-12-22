@@ -58,7 +58,7 @@ type AuthContextType = {
   signOut: () => Promise<void>;
   updateProfile: (datos: { nombre: string; apellidos: string }) => Promise<{ error: string | null }>;
   updateEmail: (nuevoEmail: string) => Promise<{ error: string | null; pendiente: boolean }>;
-  updatePassword: (actual: string, nueva: string, captchaToken?: string) => Promise<{ error: string | null }>;
+  updatePassword: (actual: string, nueva: string, captchaToken?: string, codigo?: string) => Promise<{ error: string | null; pideCodigo?: boolean }>;
   recuperarPassword: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
   establecerPassword: (nueva: string) => Promise<{ error: string | null }>;
   reenviarConfirmacion: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
@@ -441,7 +441,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // todo el mundo. Es exactamente el aviso que ya estaba escrito en
   // `components/auth/turnstile-widget.tsx`: cubrir solo una parte de las
   // pantallas de auth no es una opción con este modelo de captcha.
-  async function updatePassword(actual: string, nueva: string, captchaToken?: string) {
+  async function updatePassword(actual: string, nueva: string, captchaToken?: string, codigo?: string) {
     const email = session?.user?.email;
     if (!email) return { error: 'No hay sesión activa.' };
     // Con un cliente aparte y sin guardar nada: entrar con el de la pantalla cambiaba
@@ -468,9 +468,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return { error: mensajeDeError(reauthError) };
     }
-    const { error } = await supabase.auth.updateUser({ password: nueva });
-    if (error) return { error: mensajeDeError(error) };
-    return { error: null };
+    const { error } = await supabase.auth.updateUser({ password: nueva, ...(codigo ? { nonce: codigo } : {}) });
+    if (!error) return { error: null };
+    // El proyecto exige reautenticación si la sesión tiene más de 24 horas: ni la contraseña
+    // actual la sustituye. Se pide el código al correo y el diálogo lo recoge.
+    if (error.code === 'reauthentication_needed') {
+      const { error: envio } = await supabase.auth.reauthenticate();
+      return envio ? { error: mensajeDeError(envio) } : { error: null, pideCodigo: true };
+    }
+    if (error.code === 'reauthentication_not_valid') return { error: 'El código no es correcto o ha caducado.' };
+    return { error: mensajeDeError(error) };
   }
 
   // Reenviar el correo de confirmación. El proyecto exige confirmar el email

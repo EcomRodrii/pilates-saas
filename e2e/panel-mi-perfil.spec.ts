@@ -88,4 +88,35 @@ test.describe('Panel · Mi perfil', () => {
     await expect.poll(() => llamadas).toEqual(['logout others t']);
     await expect(page.getByRole('heading', { name: 'Cuenta y seguridad' })).toBeVisible();
   });
+
+  test('con una sesión antigua pide el código del correo y cambia con él', async ({ page }) => {
+    const cambios: (string | undefined)[] = [];
+    let codigosPedidos = 0;
+    await preparar(page, { sesiones: [], actividad: [] });
+    const usuario = { id: 'auth-e2e-duena', email: 'cloe@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+    await page.route('**/auth/v1/**', (r) => {
+      const ruta = new URL(r.request().url()).pathname.replace('/auth/v1/', '');
+      if (ruta === 'logout') return r.fulfill({ status: 204 });
+      if (ruta === 'reauthenticate') { codigosPedidos++; return r.fulfill({ json: {} }); }
+      if (ruta === 'token') return r.fulfill({ json: { access_token: 'sesion-de-comprobar', refresh_token: 'x', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: usuario } });
+      if (ruta === 'user' && r.request().method() === 'PUT') {
+        const { nonce } = r.request().postDataJSON() as { nonce?: string };
+        cambios.push(nonce);
+        if (!nonce) return r.fulfill({ status: 400, json: { code: 400, error_code: 'reauthentication_needed', msg: 'Password update requires reauthentication' } });
+      }
+      return r.fulfill({ json: usuario });
+    });
+
+    await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByLabel('Contraseña actual').fill('actual-ficticia');
+    await dialogo.getByLabel('Nueva contraseña', { exact: true }).fill('nueva-ficticia-1');
+    await dialogo.getByLabel('Confirmar nueva contraseña').fill('nueva-ficticia-1');
+    await dialogo.getByRole('button', { name: 'Cambiar contraseña' }).click();
+    await dialogo.getByLabel('Código del correo').fill('123456');
+    await dialogo.getByRole('button', { name: 'Cambiar contraseña' }).click();
+
+    await expect.poll(() => cambios).toEqual([undefined, '123456']);
+    expect(codigosPedidos).toBe(1);
+  });
 });

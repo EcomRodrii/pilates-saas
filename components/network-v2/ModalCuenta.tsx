@@ -26,6 +26,7 @@ export function ModalCuenta({ onClose }: { onClose: () => void }) {
     user, captcha,
     nuevoEmail, setNuevoEmail, cambiandoEmail, emailMsg, cambiarEmail,
     passwordForm, setPasswordForm, cambiandoPassword, passwordMsg, cambiarPassword,
+    pideCodigo, codigoPassword, setCodigoPassword,
     tieneGoogle, tieneEmail, puedeDesconectarGoogle, conectandoAcceso, accesoMsg,
     conectarGoogle, desconectarGoogle,
   } = useCuenta();
@@ -108,6 +109,15 @@ export function ModalCuenta({ onClose }: { onClose: () => void }) {
                   value={passwordForm.confirmar} onChange={e => setPasswordForm(f => ({ ...f, confirmar: e.target.value }))}
                 />
               </div>
+              {pideCodigo && (
+                <div>
+                  <span className={campoLabel} style={{ color: NW_MUTED_2 }}>Código del correo</span>
+                  <input
+                    inputMode="numeric" autoComplete="one-time-code" aria-label="Código del correo" className={campoCls} style={campoStyle}
+                    value={codigoPassword} onChange={e => setCodigoPassword(e.target.value)}
+                  />
+                </div>
+              )}
             </div>
             {/* Sin margen propio: el widget mide 0 px casi siempre (captcha
                 invisible, execution:'execute') y un mt-3 aquí dejaría un
