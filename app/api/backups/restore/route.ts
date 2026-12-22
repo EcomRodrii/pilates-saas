@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
   try {
     // El snapshot sale de R2 (backups nuevos) o de la columna datos (antiguos).
     const snapshot = await cargarSnapshot(backup as BackupRow);
-    await restaurarSnapshot(admin, sesion.studioId, snapshot);
+    await restaurarSnapshot(admin, sesion.studioId, snapshot, backup.studio_id);
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {
     return errorInterno('backups/restore:POST', err, 'No se ha podido restaurar la copia de seguridad.');

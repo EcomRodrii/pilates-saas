@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   crearSnapshot, BACKUP_TABLES, COLUMNAS_SOCIOS_QUE_NO_VUELVEN_ATRAS, TABLAS_ACTUALIZAR,
   TABLAS_FISCALES_SOLO_INSERTAR, planModosRestauracion, sociasAReanonimizar, type ReferenciaFk,
+  prepararCopiaParaRestaurar, restaurarSnapshot,
   backupsAPodar, RETENCION_MANUAL_DIAS, type FilaBackupPoda,
 } from './backup-engine.ts';
 
@@ -139,6 +140,34 @@ test('restaurar: la función es solo de service_role y lo comprueba al aplicarse
   for (const rol of ['anon', 'authenticated', 'service_role']) {
     assert.ok(migracionRestaurar.includes(`has_function_privilege('${rol}', '${firma}'`), `falta comprobación ${rol}`);
   }
+});
+
+// ─── Restauración v4: la copia viaja con el estudio de la FILA de backups ────────────────────────
+
+test('prepararCopiaParaRestaurar: pone _meta.studio_id de la fila y descarta el _meta del fichero', () => {
+  const fichero = { socios: [{ id: 's1', studio_id: 'a' }], _meta: { studio_id: 'otro' } } as never;
+  const lista = prepararCopiaParaRestaurar(fichero, 'a') as Record<string, unknown>;
+  assert.deepEqual(lista._meta, { studio_id: 'a', origen: 'backups.studio_id' });
+  assert.deepEqual(lista.socios, [{ id: 's1', studio_id: 'a' }]);
+  assert.equal((fichero as Record<string, unknown>)._meta !== undefined, true, 'no muta la copia original');
+});
+
+test('restaurarSnapshot: envía el estudio y la copia con _meta al RPC, y propaga su error', async () => {
+  const llamadas: { fn: string; args: Record<string, unknown> }[] = [];
+  const admin = (resultado: { data: unknown; error: { message: string } | null }) => ({
+    rpc: async (fn: string, args: Record<string, unknown>) => { llamadas.push({ fn, args }); return resultado; },
+  }) as unknown as SupabaseClient;
+
+  const ok = await restaurarSnapshot(admin({ data: { modos: {}, reanonimizadas: 0 }, error: null }), 'a', { socios: [] }, 'a');
+  assert.deepEqual(ok, { modos: {}, reanonimizadas: 0 });
+  assert.equal(llamadas[0].fn, 'restaurar_backup');
+  assert.equal(llamadas[0].args.p_studio_id, 'a');
+  assert.deepEqual((llamadas[0].args.p_snapshot as Record<string, unknown>)._meta, { studio_id: 'a', origen: 'backups.studio_id' });
+
+  await assert.rejects(
+    restaurarSnapshot(admin({ data: null, error: { message: 'COPIA_DE_OTRO_ESTUDIO' } }), 'a', { socios: [] }, 'b'),
+    /COPIA_DE_OTRO_ESTUDIO/,
+  );
 });
 
 // ─── Copia (crearSnapshot) ───────────────────────────────────────────────────
