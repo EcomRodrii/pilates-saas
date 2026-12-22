@@ -276,7 +276,9 @@ export default function Productos() {
       <VistaDeLaUrl nombre="tab" onValor={v => {
         const t = v ?? 'planes';
         if (t === tab || !TABS.some(([x]) => x === t)) return;
-        setTab(t as Tab); setPlanModal(null); setPosModal(null); setConEjemplo(false);
+        // Un editor abierto no se cierra aquí: «atrás» descartaría lo escrito sin preguntar. Los enlaces del menú
+        // ya preguntan (o lo cierran si no hay cambios) en `useGuardaSalida`.
+        setTab(t as Tab);
       }} />
     </Suspense>
   );

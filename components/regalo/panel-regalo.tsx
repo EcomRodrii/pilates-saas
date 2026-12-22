@@ -579,7 +579,8 @@ function FormVender({ ajustes, onCerrar, onVendida }: { ajustes: AjustesRegalo; 
 
   // El código solo se enseña ahora: con la tarjeta recién creada en pantalla, salir pregunta antes.
   const router = useRouter();
-  const [destino, setDestino] = useGuardaSalida(Boolean(hecha), false, onCerrar);
+  // Sin tarjeta creada no retiene nada ni cierra: de lo escrito en el formulario responde `PaginaEdicion`.
+  const [destino, setDestino] = useGuardaSalida(Boolean(hecha), false, () => {});
   // El primer campo con error, a la vista: en móvil «Para quién» queda muy abajo.
   function irAlPrimerError() {
     const id = e.importe ? 'rg-v-importe' : e.para ? 'rg-v-para' : e.emailD ? 'rg-v-para-mail' : e.de ? 'rg-v-de' : 'rg-v-de-mail';
