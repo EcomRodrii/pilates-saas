@@ -153,7 +153,7 @@ export function semanasEntreClases(inicios: string[]): CadaCuanto {
     return t.slice(1).map((x, i) => Math.round((x - t[i]) / (7 * 86_400_000))).filter(n => n > 0);
   });
   const semanas = huecos.length ? Math.min(...huecos) : 1;
-  return { semanas, mensual: semanas >= 4 && huecos.includes(5) };
+  return { semanas, mensual: semanas === 4 && huecos.includes(5) };
 }
 
 /** «Se repite cada lunes hasta el 05/10/2026» (sin «hasta» si aún no se sabe). */

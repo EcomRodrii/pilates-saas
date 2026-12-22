@@ -60,17 +60,57 @@ begin
      or (new.precio_puntual is not null and new.precio_puntual is distinct from old.precio_puntual) then
     new.es_excepcion := true;
   end if;
-  if v_ahora <> v_antes then
-    new.fecha_original := nullif(coalesce(old.fecha_original, v_antes), v_ahora);
-  end if;
+  -- La fecha de la serie la lleva la base: escribirla a mano no la cambia.
+  new.fecha_original := case
+    when v_ahora = v_antes then old.fecha_original
+    else nullif(coalesce(old.fecha_original, v_antes), v_ahora)
+  end;
   return new;
 end;
 $function$;
 
 drop trigger if exists sesiones_marcar_excepcion on public.sesiones;
 create trigger sesiones_marcar_excepcion
-  before update of inicio, fin, sala_id, tipo_clase_id, aforo_maximo, notas, precio_puntual on public.sesiones
+  before update of inicio, fin, sala_id, tipo_clase_id, aforo_maximo, notas, precio_puntual, fecha_original on public.sesiones
   for each row execute function public.sesiones_marcar_excepcion();
+
+-- ── Qué clase de la serie manda ─────────────────────────────────────────────
+-- La última que sea «de la serie»: no movida de día y, o sin marcar, o igual que
+-- la anterior de su día (dos seguidas iguales son el patrón nuevo, no una
+-- excepción: así un cambio hecho clase a clase no se deshace al renovar).
+-- Si ninguna vale, la última.
+create or replace function public.serie_sesion_plantilla(
+  p_studio_id text, p_serie_id text, p_dow integer, p_por_instructora boolean
+)
+returns text
+language sql
+stable
+set search_path to 'public', 'pg_temp'
+as $function$
+  select t.id from (
+    select s.id,
+           coalesce(s.fecha_original, (s.inicio at time zone 'Europe/Madrid')::date) as dia,
+           s.fecha_original is null and (not s.es_excepcion or case
+             when p_por_instructora then s.instructor_id is not distinct from lead(s.instructor_id) over w
+             else row((s.inicio at time zone 'Europe/Madrid')::time, s.fin - s.inicio, s.sala_id, s.tipo_clase_id, s.aforo_maximo)
+                  is not distinct from row(lead((s.inicio at time zone 'Europe/Madrid')::time) over w,
+                    lead(s.fin - s.inicio) over w, lead(s.sala_id) over w, lead(s.tipo_clase_id) over w,
+                    lead(s.aforo_maximo) over w)
+           end) as vale
+      from public.sesiones s
+     where s.serie_id = p_serie_id and s.studio_id = p_studio_id
+       and coalesce(s.cancelada, false) = false
+       and (not p_por_instructora or s.instructor_id is not null)
+       and (p_dow is null or extract(dow from coalesce(s.fecha_original, (s.inicio at time zone 'Europe/Madrid')::date))::int = p_dow)
+    window w as (
+      partition by extract(dow from coalesce(s.fecha_original, (s.inicio at time zone 'Europe/Madrid')::date))
+      order by s.inicio desc)
+  ) t
+  order by t.vale desc, t.dia desc
+  limit 1
+$function$;
+revoke all on function public.serie_sesion_plantilla(text, text, integer, boolean) from public, anon, authenticated;
+grant execute on function public.serie_sesion_plantilla(text, text, integer, boolean) to service_role;
 
 create or replace function public.renovar_serie(
   p_studio_id text,
@@ -233,13 +273,7 @@ begin
     loop
       select s.* into v_plantilla
         from public.sesiones s
-       where s.serie_id = p_serie_id and s.studio_id = p_studio_id
-         and coalesce(s.cancelada, false) = false
-         and extract(dow from coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date))::int = v_dia.dow
-       -- Una excepción de una sola fecha (otro día, otra hora, otra sala, otra
-       -- instructora) no es la plantilla; solo si no hay ninguna clase normal.
-       order by s.fecha_original is not null, s.es_excepcion, s.inicio desc
-       limit 1;
+       where s.id = public.serie_sesion_plantilla(p_studio_id, p_serie_id, v_dia.dow, false);
       if not found then
         continue;
       end if;
@@ -247,11 +281,7 @@ begin
 
       select s.id, s.instructor_id into v_ref_id, v_instructora
         from public.sesiones s
-       where s.serie_id = p_serie_id and s.studio_id = p_studio_id
-         and coalesce(s.cancelada, false) = false and s.instructor_id is not null
-         and extract(dow from coalesce(s.fecha_original, (s.inicio at time zone v_tz)::date))::int = v_dia.dow
-       order by s.fecha_original is not null, s.es_excepcion, s.inicio desc
-       limit 1;
+       where s.id = public.serie_sesion_plantilla(p_studio_id, p_serie_id, v_dia.dow, true);
       if v_ref_id is not null then
         select su.instructor_original_id into v_titular
           from public.sustituciones su
@@ -633,3 +663,106 @@ $function$;
 
 revoke all on function public.editar_serie_desde(text, text, text, text, text, integer, text, text, text) from public, anon;
 grant execute on function public.editar_serie_desde(text, text, text, text, text, integer, text, text, text) to authenticated, service_role;
+
+-- ── series_por_renovar: la de 20260915122409 con el patrón y las excepciones ─
+do $$
+declare v_md5 text;
+begin
+  select md5(p.prosrc) into v_md5 from pg_proc p
+   where p.oid = 'public.series_por_renovar(text, integer)'::regprocedure;
+  if v_md5 is distinct from '92a2e55c10f340046f135a69b92c2c06' then
+    raise exception 'series_por_renovar ha cambiado desde 20260915122409 (md5 %): revisar antes de aplicar', v_md5;
+  end if;
+end $$;
+
+create or replace function public.series_por_renovar(p_studio_id text, p_dias integer default 30)
+ returns table(
+   serie_id text, ultima_fecha date, dia_semana integer, hora time, sala_id text, tipo_clase_id text,
+   instructor_id text, aforo integer, periodo integer, semanas_periodo integer, plazas_fijas integer,
+   terminada boolean, renovacion_automatica boolean, aviso_tramo text, aviso_fin date
+ )
+ language plpgsql
+ stable
+ security definer
+ set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  return query
+  with ultimas as (
+    select se.id as sid, se.semanas_periodo as sem, se.renovacion_automatica as auto,
+           se.aviso_tramo as tramo, se.aviso_fin as afin,
+           se.cada_semanas as cada, se.semana_del_mes as sdm,
+           max(coalesce(s.fecha_original, (s.inicio at time zone 'Europe/Madrid')::date)) filter (where not coalesce(s.cancelada, false)) as viva
+      from public.series se
+      join public.sesiones s on s.serie_id = se.id and s.studio_id = se.studio_id
+     where se.studio_id = p_studio_id and not se.no_renovar
+     group by se.id, se.semanas_periodo, se.renovacion_automatica, se.aviso_tramo, se.aviso_fin, se.cada_semanas, se.semana_del_mes
+  ),
+  candidatas as (
+    select u.sid, u.sem, u.auto, u.tramo, u.afin, u.viva, u.cada, u.sdm
+      from ultimas u
+     where u.viva is not null
+       and u.viva between v_hoy - 14 and v_hoy + p_dias
+       and (select count(*) from public.sesiones c
+             where c.serie_id = u.sid and c.studio_id = p_studio_id and coalesce(c.cancelada, false)
+               and coalesce(c.fecha_original, (c.inicio at time zone 'Europe/Madrid')::date) > u.viva) < 2
+  ),
+  con_plantilla as (
+    select c.sid, c.sem, c.auto, c.tramo, c.afin, c.viva, pl.inicio as pl_inicio, pl.sala_id as pl_sala,
+           pl.tipo_clase_id as pl_tipo, pl.instructor_id as pl_instructora, pl.aforo_maximo as pl_aforo,
+           c.cada, c.sdm, coalesce(pl.fecha_original, (pl.inicio at time zone 'Europe/Madrid')::date) as pl_dia
+      from candidatas c
+      cross join lateral (
+        select s.* from public.sesiones s
+         where s.id = public.serie_sesion_plantilla(p_studio_id, c.sid, null, false)
+      ) pl
+  )
+  select cp.sid,
+         cp.viva,
+         extract(dow from cp.pl_inicio at time zone 'Europe/Madrid')::integer,
+         (cp.pl_inicio at time zone 'Europe/Madrid')::time,
+         cp.pl_sala,
+         cp.pl_tipo,
+         cp.pl_instructora,
+         cp.pl_aforo,
+         (select coalesce(max(p.periodo), 1) from public.series_periodos p where p.serie_id = cp.sid)::integer,
+         cp.sem,
+         (select count(*) from public.plazas_fijas pf
+           where pf.studio_id = p_studio_id and pf.estado = 'ACTIVA' and pf.sala_id = cp.pl_sala
+             and pf.dia_semana = extract(dow from cp.pl_inicio at time zone 'Europe/Madrid')
+             and pf.hora_inicio = (cp.pl_inicio at time zone 'Europe/Madrid')::time
+             and (pf.tipo_clase_id is null or pf.tipo_clase_id = cp.pl_tipo)
+             and (pf.vigencia_hasta is null or pf.vigencia_hasta > cp.viva))::integer,
+         cp.viva < v_hoy,
+         cp.auto,
+         cp.tramo,
+         cp.afin
+    from con_plantilla cp
+   where not exists (
+     select 1 from public.sesiones o
+      where o.studio_id = p_studio_id and o.sala_id = cp.pl_sala
+        and not coalesce(o.cancelada, false)
+        and o.serie_id is distinct from cp.sid
+        and (o.inicio at time zone 'Europe/Madrid')::date > cp.viva
+        and (o.inicio at time zone 'Europe/Madrid')::date <= cp.viva + case when cp.sdm is not null then 35 else greatest(14, 7 * cp.cada) end
+        -- Solo si ocupa una fecha que ESTA serie crearía: dos quincenales que se
+        -- alternan en el mismo hueco no son la continuación una de otra.
+        and case
+          when cp.sdm = 5 then date_trunc('month', (o.inicio at time zone 'Europe/Madrid')::date + 7)
+                               <> date_trunc('month', (o.inicio at time zone 'Europe/Madrid')::date)
+          when cp.sdm is not null then (extract(day from (o.inicio at time zone 'Europe/Madrid'))::int - 1) / 7 + 1 = cp.sdm
+          else ((o.inicio at time zone 'Europe/Madrid')::date - cp.pl_dia) % (7 * cp.cada) = 0
+        end
+        and extract(dow from o.inicio at time zone 'Europe/Madrid') = extract(dow from cp.pl_inicio at time zone 'Europe/Madrid')
+        and (o.inicio at time zone 'Europe/Madrid')::time = (cp.pl_inicio at time zone 'Europe/Madrid')::time
+   )
+   order by cp.viva, cp.sid;
+end;
+$function$;
+
+revoke all on function public.series_por_renovar(text, integer) from public, anon, authenticated;
+
+revoke all on function public.series_por_renovar(text, integer) from public, anon, authenticated;
+grant execute on function public.series_por_renovar(text, integer) to service_role;

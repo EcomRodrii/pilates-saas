@@ -3701,7 +3701,9 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Cambiar la instructora de UNA clase de una serie es una excepción; una
     // reasignación en bloque, no. El resto de campos los marca la base.
     if (res.ok && anterior?.serieId && !opciones.enBloque
-      && changes.instructorId !== undefined && changes.instructorId !== anterior.instructorId) void dbMarcarExcepcion(id);
+      && changes.instructorId !== undefined && changes.instructorId !== anterior.instructorId) void dbMarcarExcepcion(id, true);
+    // El ajuste de aforo al bajar una sala tampoco: la base lo marca al verlo.
+    if (res.ok && anterior?.serieId && opciones.enBloque && changes.aforoMaximo !== undefined) void dbMarcarExcepcion(id, false);
     // OJO: aquí NO se cancelan las reservas de una sesión que pasa a
     // `cancelada: true`, aunque sea tentador por ser el punto único de paso.
     // `avisarClaseCancelada` resuelve sus destinatarios en el servidor con

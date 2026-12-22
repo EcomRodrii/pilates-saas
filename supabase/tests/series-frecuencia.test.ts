@@ -325,3 +325,32 @@ test('aforo: bajar el de toda la serie no cancela reservas ya hechas (queda por 
     assert.deepEqual((await ocupacion()).map((f) => [f.aforo, f.confirmadas]), [[1, 2], [1, 2]]);
   });
 });
+
+// ── Qué clase manda ─────────────────────────────────────────────────────────
+
+test('un cambio en TODAS las clases por dar no se deshace con las ya dadas', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const [r] = await sql<{ d: string }[]>`
+      select (public.hoy_estudio() - 21 - ((extract(dow from public.hoy_estudio() - 21)::int - 2 + 7) % 7))::text as d`;
+    const fechas = await dias(r.d, [0, 7, 14, 28, 35]);
+    const serieId = await crearSerie(studioId, salaId, fechas);
+    // Como el ajuste de aforo al bajar una sala: solo las futuras, y las marca la base.
+    await sql`update public.sesiones set aforo_maximo = 6 where serie_id = ${serieId} and inicio > now()`;
+    await renovarOk(studioId, serieId, 2);
+    const filas = await sql<{ a: number }[]>`
+      select aforo_maximo as a from public.sesiones where serie_id = ${serieId} order by inicio desc limit 2`;
+    assert.deepEqual(filas.map((f) => f.a), [6, 6]);
+  });
+});
+
+test('dos quincenales que se alternan en el mismo hueco siguen saliendo para renovar', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 3);
+    const a = await crearSerie(studioId, salaId, await dias(martes, [0, 14]));
+    const b = await crearSerie(studioId, salaId, await dias(martes, [7, 21]));
+    await sql`update public.series set cada_semanas = 2 where id in (${a}, ${b})`;
+    const { data, error } = await admin.rpc('series_por_renovar', { p_studio_id: studioId, p_dias: 60 });
+    assert.ok(!error, error?.message);
+    assert.deepEqual((data as { serie_id: string }[]).map((f) => f.serie_id).sort(), [a, b].sort());
+  });
+});

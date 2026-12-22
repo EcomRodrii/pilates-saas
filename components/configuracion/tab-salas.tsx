@@ -144,7 +144,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
       : editId ? await updateSala(editId, fields) : { ok: true as const };
     if (res.ok && ajustarClases) {
       const fallos = (await Promise.all(afectadas.map(({ sesion, confirmadas }) =>
-        updateSesion(sesion.id, { aforoMaximo: Math.max(fields.capacidad, confirmadas) }),
+        updateSesion(sesion.id, { aforoMaximo: Math.max(fields.capacidad, confirmadas) }, { enBloque: true }),
       ))).filter(r => !r.ok);
       if (fallos.length > 0) {
         // La sala sí se guardó; lo que falló es propagar el aforo. Decirlo con
