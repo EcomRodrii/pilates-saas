@@ -415,6 +415,12 @@ export default function EquipoPage() {
     });
   }
 
+  // La ficha que se edita tiene usuario si tiene cuenta, correo o un rol de panel (misma regla que
+  // la lista de Usuarios). Sin nada de eso es solo una ficha y su rol se elige aquí.
+  const fichaEditada = modal === 'editar' ? instructores.find(i => i.id === editId) : undefined;
+  const fichaConUsuario = puedeGestionarEquipo(miRol) && !!fichaEditada
+    && (!!fichaEditada.authUserId || !!fichaEditada.email || (fichaEditada.rol ?? 'INSTRUCTOR') !== 'INSTRUCTOR');
+
   function openNuevo() { setForm(emptyForm()); setEditId(null); setErrorGuardar(''); setInvitarAhora(false); setModal('nuevo'); }
 
   // `/equipo?nuevo=1` abre el alta directamente: desde el calendario, cuando una
@@ -919,6 +925,13 @@ export default function EquipoPage() {
         </Tarjeta>
 
         <Tarjeta titulo="Rol y acceso al panel" descripcion="Decide qué puede ver y hacer en el panel.">
+          {fichaConUsuario ? (
+            // Con usuario ya creado, el rol y el acceso se llevan en Configuración → Usuarios y permisos.
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] font-semibold text-foreground">{ETIQUETA_ROL[form.rol].label}</p>
+              <Link href={`/configuracion/usuarios/${editId}`} className="text-[13px] font-semibold text-foreground underline underline-offset-2">Gestionar acceso</Link>
+            </div>
+          ) : (<>
           <div role="group" aria-label="Rol y acceso al panel" className="space-y-2">
             {rolesQuePuedeAsignar(miRol).map(r => (
               <button
@@ -956,6 +969,7 @@ export default function EquipoPage() {
           {/* Quien trabaja con el dinero en el panel tiene derecho a saber que se anota: el aviso va aquí,
               antes de dar de alta, y a ella en el correo de invitación. Una instructora (la app) no aparece en el libro. */}
           {seAnotanSusCambios(form.rol) && <AvisoRegistroDeCambios variante="alta" />}
+          </>)}
         </Tarjeta>
 
         <Tarjeta titulo="Color y estado">

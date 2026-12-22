@@ -1,10 +1,10 @@
 'use client';
 
-import type { MouseEvent } from 'react';
+import { Fragment, type MouseEvent } from 'react';
 import Link from 'next/link';
 import {
   Bell, Building2, Calendar, CalendarCheck, CircleUser, CreditCard, Download, Globe, Mail, Palette, PanelLeft, Plug,
-  Receipt, ScrollText, Settings, ShieldCheck, Trophy, UserCog, UserPlus, Wallet, type LucideIcon,
+  Receipt, ScrollText, Settings, ShieldCheck, Trophy, UserCog, UserPlus, UsersRound, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { hrefDeSeccion } from '@/lib/configuracion/destino';
@@ -23,7 +23,7 @@ import { esClicNormal } from './contexto';
 type EntradaMenu = { id: SeccionId | FilaExternaId | 'pagos'; nombre: string };
 const MENU: readonly { titulo: string; filas: readonly EntradaMenu[] }[] = [
   { titulo: 'Tu estudio', filas: [
-    { id: 'estudio', nombre: 'Mi estudio' }, { id: 'clases', nombre: 'Clases y citas' }, { id: 'equipo', nombre: 'Equipo' },
+    { id: 'estudio', nombre: 'Mi estudio' }, { id: 'clases', nombre: 'Clases y citas' }, { id: 'equipo', nombre: 'Equipo' }, { id: 'usuarios', nombre: 'Usuarios y permisos' },
   ] },
   { titulo: 'Reservas y cobros', filas: [
     { id: 'reservas', nombre: 'Reservas' }, { id: 'cobros', nombre: 'Cobros y facturas' }, { id: 'pagos', nombre: 'Tentare Payments' }, { id: 'politicas', nombre: 'Políticas' },
@@ -71,6 +71,7 @@ export const ICONOS_SECCION: Record<SeccionId, LucideIcon> = {
 };
 
 export const ICONOS_EXTERNAS: Record<FilaExternaId, LucideIcon> = {
+  usuarios: UsersRound,
   politicas: ScrollText,
   'proteccion-datos': ShieldCheck,
   'mi-cuenta': CircleUser,
@@ -141,6 +142,23 @@ export function ListaSecciones({
       <nav aria-label="Secciones de Configuración">
         {MENU.map(grupo => {
           const filas = grupo.filas.map(({ id, nombre }) => {
+            // Como en la referencia: «Roles» y «Seguridad» cuelgan de «Usuarios» cuando estás dentro.
+            if (id === 'usuarios') {
+              if (!externas.includes(id)) return null;
+              const dentro = ruta.startsWith('/configuracion/usuarios');
+              const sub = [['roles', 'Roles'], ['seguridad', 'Seguridad']].map(([s, n]) => ({ href: `/configuracion/usuarios/${s}`, n }));
+              const enSub = sub.find(s => ruta.startsWith(s.href));
+              return (
+                <Fragment key={id}>
+                  {enlace(FILAS_EXTERNAS[id].href, nombre, ICONOS_EXTERNAS[id], dentro && !enSub)}
+                  {dentro && sub.map(s => (
+                    <li key={s.href}>
+                      <Link href={s.href} aria-current={enSub?.href === s.href ? 'page' : undefined} className={cn(filaNueva(enSub?.href === s.href), 'pl-[2.375rem]')}>{s.n}</Link>
+                    </li>
+                  ))}
+                </Fragment>
+              );
+            }
             if (id === 'pagos') return externas.includes('politicas') && paymentsActivo(studio?.id)
               ? enlace('/configuracion/payments', nombre, Wallet, ruta === '/configuracion/payments') : null;
             if (id === 'politicas' || id === 'proteccion-datos' || id === 'mi-cuenta') return externas.includes(id)

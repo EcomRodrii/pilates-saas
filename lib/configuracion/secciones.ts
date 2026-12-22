@@ -403,7 +403,7 @@ export type TarjetaId = (typeof SECCIONES)[number]['tarjetas'][number]['id'];
 /** «Mi cuenta» no es una sección: es la última fila, que lleva a /mi-perfil. */
 export const MI_CUENTA = { titulo: 'Mi cuenta', resumen: 'Tu nombre, tu foto y cómo entras.', href: '/mi-perfil' } as const;
 
-export type FilaExternaId = 'politicas' | 'proteccion-datos' | 'mi-cuenta';
+export type FilaExternaId = 'usuarios' | 'politicas' | 'proteccion-datos' | 'mi-cuenta';
 
 /** Una fila del inicio que lleva a OTRA pantalla del panel, no a una sección. */
 export interface FilaExterna {
@@ -422,6 +422,8 @@ export interface FilaExterna {
  * se queda solo para el estudio bloqueado y la vuelta de Stripe.
  */
 export const FILAS_EXTERNAS: Readonly<Record<FilaExternaId, FilaExterna>> = {
+  // Cuentas, roles y accesos. Gerencia también: da de alta a recepción e instructores.
+  usuarios: { id: 'usuarios', titulo: 'Usuarios y permisos', resumen: 'Quién entra en el panel y qué puede hacer', href: '/configuracion/usuarios', palabras: ['usuarios', 'roles', 'permisos', 'acceso', 'invitar', 'propiedad'], roles: ['PROPIETARIO', 'MANAGER'] },
   politicas: { id: 'politicas', titulo: 'Políticas', resumen: 'Devoluciones, cancelaciones, privacidad y términos', href: '/configuracion/politicas', palabras: ['privacidad', 'términos', 'condiciones', 'legal'] },
   // Solo la propietaria (sin `roles`): ajustes de menores, salud e IA, mandatos SEPA y el acuerdo de encargo (art. 28 RGPD).
   'proteccion-datos': { id: 'proteccion-datos', titulo: 'Protección de datos y acuerdo de encargo', resumen: 'Menores, salud, IA, mandatos SEPA y el acuerdo con Tentare', href: '/configuracion/proteccion-datos', palabras: ['rgpd', 'privacidad', 'dpa', 'encargo', 'menores', 'salud', 'ia', 'datos'] },
@@ -450,7 +452,7 @@ export const FILAS_A_OTRA_PANTALLA = [
   // escritor es su ruta de servidor (`/api/sustituciones`, `/api/equipo/tarifas`).
   { id: 'fila-sustituciones', seccion: 'equipo', titulo: 'Sustituciones', resumen: 'Cuánto decide Tentare cuando alguien no puede dar su clase', href: '/sustituciones' },
   { id: 'fila-liquidaciones', seccion: 'equipo', titulo: 'Tarifas y liquidaciones', resumen: 'Lo que cobra cada profesional y lo que le debes cada mes', href: '/equipo/liquidaciones' },
-  { id: 'fila-equipo', seccion: 'equipo', titulo: 'Equipo', resumen: 'Da de alta a cada persona y elige su rol', href: '/equipo' },
+  { id: 'fila-equipo', seccion: 'equipo', titulo: 'Equipo', resumen: 'Fichas, horarios y horas de cada persona', href: '/equipo' },
 ] as const satisfies readonly FilaAOtraPantalla[];
 
 export interface GrupoConfiguracion {
@@ -472,7 +474,7 @@ export const GRUPOS: readonly GrupoConfiguracion[] = [
   { id: 'lo-basico', titulo: 'Lo básico', secciones: ['estudio', 'clases', 'reservas', 'cobros'] },
   { id: 'tus-alumnas', titulo: 'Tus clientes', secciones: ['altas', 'comunicacion', 'motivacion'] },
   { id: 'tu-imagen', titulo: 'Tu imagen', secciones: ['marca', 'web'] },
-  { id: 'equipo', titulo: 'Equipo', secciones: ['equipo'] },
+  { id: 'equipo', titulo: 'Equipo', secciones: ['equipo'], externas: ['usuarios'] },
   { id: 'conexiones-y-datos', titulo: 'Conectar y proteger', secciones: ['conexiones', 'datos'] },
   { id: 'tu-cuenta', titulo: 'Tu cuenta', secciones: ['plan', 'avisos', 'panel'], externas: ['politicas', 'proteccion-datos', 'mi-cuenta'] },
 ];
@@ -493,7 +495,7 @@ export interface GrupoPanelNuevo extends GrupoConfiguracion {
 }
 
 export const GRUPOS_PANEL_NUEVO: readonly GrupoPanelNuevo[] = [
-  { id: 'tu-estudio', titulo: 'Tu estudio', frase: 'Datos, horario, salas, tipos de clase y tu equipo.', secciones: ['estudio', 'clases', 'equipo'] },
+  { id: 'tu-estudio', titulo: 'Tu estudio', frase: 'Datos, horario, salas, tipos de clase y tu equipo.', secciones: ['estudio', 'clases', 'equipo'], externas: ['usuarios'] },
   { id: 'reservas-y-cobros', titulo: 'Reservas y cobros', frase: 'Las reglas para reservar y cancelar, y cómo cobras y facturas.', secciones: ['reservas', 'cobros'], externas: ['politicas'] },
   { id: 'tus-alumnas', titulo: 'Tus clientes', frase: 'Cómo se dan de alta, qué les llega y lo que les anima a volver.', secciones: ['altas', 'comunicacion', 'motivacion'] },
   { id: 'tu-app-y-tu-web', titulo: 'Tu app y tu web', frase: 'Tu logo, cómo se ve tu app y dónde te encuentran.', secciones: ['marca', 'web'] },

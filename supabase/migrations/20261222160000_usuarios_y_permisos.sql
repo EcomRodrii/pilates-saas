@@ -1,0 +1,229 @@
+-- Usuarios y permisos: usuario (acceso) separado de instructora (da clases), quitar y devolver
+-- acceso, protección de la ficha de la cuenta propietaria y transferencia de la propiedad.
+--
+-- No cambia el acceso de nadie: `da_clases` nace a true (todas siguen como hoy) y
+-- `acceso_bloqueado` a false. Ninguna fila existente se toca.
+
+alter table public.instructores
+  add column if not exists da_clases boolean not null default true,
+  add column if not exists acceso_bloqueado boolean not null default false,
+  -- La cuenta a la que se le quitó el acceso desde esta ficha: no puede volver a unirse a la
+  -- sede por otra ficha. Sin FK a auth.users a propósito: borrar la cuenta no debe fallar.
+  add column if not exists cuenta_bloqueada uuid;
+
+alter table public.instructores drop constraint if exists instructores_bloqueada_sin_cuenta;
+alter table public.instructores add constraint instructores_bloqueada_sin_cuenta
+  check (not (acceso_bloqueado and auth_user_id is not null));
+
+comment on column public.instructores.da_clases is 'Instructora: da clases. Independiente de tener usuario.';
+comment on column public.instructores.acceso_bloqueado is 'Se le ha quitado el acceso: la ficha no puede vincularse a ninguna cuenta hasta devolvérselo.';
+
+create or replace function public.instructores_guardia_acceso()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_duena uuid;
+begin
+  -- Vale para cualquiera, servidor incluido: una cuenta a la que se le quitó el acceso no
+  -- vuelve a la sede por ninguna vía (invitación, app, cadena, ficha nueva).
+  if new.auth_user_id is not null and exists (
+    select 1 from public.instructores i
+     where i.studio_id = new.studio_id and i.cuenta_bloqueada = new.auth_user_id and i.id <> new.id
+  ) then
+    raise exception 'CUENTA_BLOQUEADA' using errcode = '23514';
+  end if;
+
+  if public.es_llamada_servicio() then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.acceso_bloqueado or new.cuenta_bloqueada is not null then
+      raise exception 'El bloqueo de acceso solo lo cambia el servidor' using errcode = '42501';
+    end if;
+  elsif new.acceso_bloqueado is distinct from old.acceso_bloqueado
+     or new.cuenta_bloqueada is distinct from old.cuenta_bloqueada then
+    raise exception 'El bloqueo de acceso solo lo cambia el servidor' using errcode = '42501';
+  end if;
+
+  -- La ficha manda sobre `owner_auth_user_id` en current_rol(): solo la propia dueña puede
+  -- tocar su rol, su alta, su cuenta o su sede.
+  select s.owner_auth_user_id into v_duena from public.studios s where s.id = new.studio_id;
+  if v_duena is not null and auth.uid() is distinct from v_duena then
+    if tg_op = 'INSERT' then
+      if new.auth_user_id = v_duena then
+        raise exception 'La ficha de la cuenta propietaria solo la cambia ella' using errcode = '42501';
+      end if;
+    elsif (old.auth_user_id = v_duena or new.auth_user_id = v_duena)
+      and (new.rol, new.activo, new.auth_user_id, new.studio_id)
+          is distinct from (old.rol, old.activo, old.auth_user_id, old.studio_id) then
+      raise exception 'La ficha de la cuenta propietaria solo la cambia ella' using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.instructores_guardia_acceso() from public, anon, authenticated;
+
+drop trigger if exists trg_instructores_guardia_acceso on public.instructores;
+create trigger trg_instructores_guardia_acceso
+  before insert or update on public.instructores
+  for each row execute function public.instructores_guardia_acceso();
+
+-- ── Quitar y devolver el acceso ────────────────────────────────────────────
+create or replace function public.usuarios_cambiar_acceso(
+  p_studio_id text, p_instructor_id text, p_actor_uid uuid, p_actor_rol text, p_quitar boolean
+) returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ficha public.instructores%rowtype;
+  v_duena uuid;
+begin
+  -- La fila del estudio se bloquea para no cruzarse con una transferencia de propiedad.
+  select s.owner_auth_user_id into v_duena from public.studios s where s.id = p_studio_id for update;
+  select * into v_ficha from public.instructores i
+   where i.id = p_instructor_id and i.studio_id = p_studio_id for update;
+  if not found then
+    raise exception 'FICHA_NO_ENCONTRADA';
+  end if;
+  if not (p_actor_rol = 'PROPIETARIO'
+          or (p_actor_rol = 'MANAGER' and v_ficha.rol in ('RECEPCION', 'INSTRUCTOR'))) then
+    raise exception 'SIN_PERMISO' using errcode = '42501';
+  end if;
+
+  if p_quitar then
+    if v_ficha.auth_user_id = v_duena then raise exception 'ES_LA_PROPIETARIA'; end if;
+    if v_ficha.auth_user_id = p_actor_uid then raise exception 'ES_TU_CUENTA'; end if;
+    update public.instructores
+       set cuenta_bloqueada = coalesce(auth_user_id, cuenta_bloqueada),
+           auth_user_id = null,
+           acceso_bloqueado = true
+     where id = v_ficha.id and studio_id = p_studio_id;
+    -- Sus seguimientos pendientes pasan a no ser de nadie: los ve todo el mostrador.
+    if v_ficha.auth_user_id is not null then
+      update public.tareas set asignada_a = null
+       where studio_id = p_studio_id and estado = 'PENDIENTE' and asignada_a = v_ficha.auth_user_id;
+    end if;
+  else
+    -- Gerencia solo deshace lo que quitó gerencia: un bloqueo de la propietaria lo levanta ella.
+    if p_actor_rol = 'MANAGER' and (
+      select a.actor_rol from public.auditoria_estudio a
+       where a.studio_id = p_studio_id and a.tabla = 'instructores' and a.fila_id = v_ficha.id
+         and a.contexto ->> 'accion' = 'ACCESO_QUITADO'
+       order by a.id desc limit 1
+    ) is distinct from 'MANAGER' then
+      raise exception 'SIN_PERMISO' using errcode = '42501';
+    end if;
+    update public.instructores set acceso_bloqueado = false, cuenta_bloqueada = null
+     where id = v_ficha.id and studio_id = p_studio_id;
+  end if;
+
+  insert into public.auditoria_estudio
+    (studio_id, actor_uid, actor_rol, origen, tabla, fila_id, operacion, cambios, contexto)
+  values
+    (p_studio_id, p_actor_uid, p_actor_rol, 'servidor', 'instructores', v_ficha.id, 'UPDATE',
+     array['acceso_bloqueado'],
+     jsonb_build_object('accion', case when p_quitar then 'ACCESO_QUITADO' else 'ACCESO_DEVUELTO' end,
+                        'nombre', v_ficha.nombre));
+  return v_ficha.nombre;
+end;
+$$;
+
+revoke all on function public.usuarios_cambiar_acceso(text, text, uuid, text, boolean) from public, anon, authenticated;
+grant execute on function public.usuarios_cambiar_acceso(text, text, uuid, text, boolean) to service_role;
+
+-- ── Transferir la propiedad ────────────────────────────────────────────────
+-- La reautenticación la comprueba la ruta (necesita el token). Aquí, todo lo demás.
+create or replace function public.usuarios_transferir_propiedad(
+  p_studio_id text, p_instructor_id text, p_actor_uid uuid
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_duena uuid;
+  v_cadena text;
+  v_destino public.instructores%rowtype;
+  v_anterior public.instructores%rowtype;
+  v_email text;
+  v_nombre text;
+  v_id_anterior text;
+begin
+  select s.owner_auth_user_id, s.cadena_id into v_duena, v_cadena
+    from public.studios s where s.id = p_studio_id for update;
+  if v_duena is null or v_duena is distinct from p_actor_uid then
+    raise exception 'NO_ES_LA_PROPIETARIA' using errcode = '42501';
+  end if;
+
+  select * into v_destino from public.instructores i
+   where i.id = p_instructor_id and i.studio_id = p_studio_id for update;
+  if not found then raise exception 'FICHA_NO_ENCONTRADA'; end if;
+  if v_destino.activo is false or v_destino.auth_user_id is null or v_destino.acceso_bloqueado then
+    raise exception 'DESTINO_SIN_ACCESO';
+  end if;
+  if v_destino.auth_user_id = p_actor_uid then raise exception 'ES_TU_CUENTA'; end if;
+  if not exists (select 1 from auth.users u where u.id = v_destino.auth_user_id and u.email_confirmed_at is not null) then
+    raise exception 'DESTINO_SIN_CORREO_CONFIRMADO';
+  end if;
+
+  -- El plan y la facturación de Tentare van por cadena y por dueña: con varias sedes, mover
+  -- una sola partiría el grupo. Eso se hace con soporte.
+  if (select count(*) from public.studios s
+       where s.owner_auth_user_id = p_actor_uid or (v_cadena is not null and s.cadena_id = v_cadena)) <> 1 then
+    raise exception 'VARIAS_SEDES';
+  end if;
+
+  update public.studios set owner_auth_user_id = v_destino.auth_user_id where id = p_studio_id;
+  if v_cadena is not null then
+    update public.cadenas set owner_auth_user_id = v_destino.auth_user_id
+     where id = v_cadena and owner_auth_user_id = p_actor_uid;
+  end if;
+  update public.instructores set rol = 'PROPIETARIO' where id = v_destino.id and studio_id = p_studio_id;
+
+  -- La anterior se queda como responsable de sede (nunca con más de lo que tenía).
+  select u.email, nullif(btrim(u.raw_user_meta_data ->> 'full_name'), '') into v_email, v_nombre
+    from auth.users u where u.id = p_actor_uid;
+  select * into v_anterior from public.instructores i
+   where i.studio_id = p_studio_id
+     and (i.auth_user_id = p_actor_uid
+          or (i.auth_user_id is null and lower(i.email) = lower(v_email)))
+   order by (i.auth_user_id = p_actor_uid) desc nulls last limit 1 for update;
+  if found then
+    v_id_anterior := v_anterior.id;
+    update public.instructores
+       set rol = 'MANAGER', activo = true, auth_user_id = p_actor_uid,
+           acceso_bloqueado = false, cuenta_bloqueada = null
+     where id = v_anterior.id and studio_id = p_studio_id;
+  else
+    v_id_anterior := 'ins-' || gen_random_uuid()::text;
+    insert into public.instructores (id, studio_id, nombre, email, rol, activo, auth_user_id, da_clases)
+    values (v_id_anterior, p_studio_id, coalesce(v_nombre, split_part(v_email, '@', 1), 'Sin nombre'),
+            v_email, 'MANAGER', true, p_actor_uid, false);
+  end if;
+
+  -- Sus claves e integraciones creadas como dueña dejan de valer.
+  update public.api_claves set revocada_en = now(), revocada_por = p_actor_uid
+   where studio_id = p_studio_id and creada_por = p_actor_uid and revocada_en is null;
+  update public.oauth_tokens set revocado_en = now()
+   where studio_id = p_studio_id and auth_user_id = p_actor_uid and revocado_en is null;
+
+  insert into public.auditoria_estudio
+    (studio_id, actor_uid, actor_rol, origen, tabla, fila_id, operacion, cambios, contexto)
+  values
+    (p_studio_id, p_actor_uid, 'PROPIETARIO', 'servidor', 'instructores', v_destino.id, 'UPDATE',
+     array['rol'],
+     jsonb_build_object('accion', 'PROPIEDAD_TRANSFERIDA', 'nombre', v_destino.nombre, 'anterior', v_id_anterior));
+end;
+$$;
+
+revoke all on function public.usuarios_transferir_propiedad(text, text, uuid) from public, anon, authenticated;
+grant execute on function public.usuarios_transferir_propiedad(text, text, uuid) to service_role;

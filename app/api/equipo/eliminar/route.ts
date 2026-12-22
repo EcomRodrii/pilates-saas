@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   // La persona debe existir y ser de ESTE estudio (autoridad: la sesión, nunca el cuerpo).
   const { data: ficha, error: errLeer } = await admin
     .from('instructores')
-    .select('id, rol, activo, auth_user_id, foto_url')
+    .select('*') // `*`: las columnas del bloqueo pueden no existir todavía
     .eq('id', instructorId)
     .eq('studio_id', sesion.studioId)
     .maybeSingle();
@@ -77,6 +77,15 @@ export async function POST(req: NextRequest) {
     activa: ficha.activo !== false,
   });
   if (!veredicto.ok) return NextResponse.json({ error: veredicto.mensaje, motivo: veredicto.motivo }, { status: veredicto.http });
+
+  // Si se le quitó el acceso, la cuenta está apartada en `cuenta_bloqueada` y la supresión no la
+  // encontraría. Se vuelve a unir: la ficha ya está de baja, así que no da acceso a nada.
+  if (ficha.cuenta_bloqueada) {
+    const { error: errUnir } = await admin.from('instructores')
+      .update({ auth_user_id: ficha.cuenta_bloqueada, acceso_bloqueado: false, cuenta_bloqueada: null })
+      .eq('id', instructorId).eq('studio_id', sesion.studioId);
+    if (errUnir) return NextResponse.json({ error: 'No se pudo preparar la eliminación' }, { status: 500 });
+  }
 
   // 2) La supresión en sí, en una transacción.
   const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_instructor', {

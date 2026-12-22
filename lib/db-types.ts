@@ -347,6 +347,12 @@ export interface RowInstructores {
   bio: string | null;
   // migr 20260817145031.
   tipo_contrato: string | null;
+  // migr 20261222160000.
+  da_clases: boolean | null;
+  // migr 20261222160000.
+  acceso_bloqueado: boolean | null;
+  // migr 20261222160000.
+  cuenta_bloqueada: string | null;
 }
 
 export interface RowIntegracionCredenciales {
@@ -5895,6 +5901,9 @@ export type InstructoresInsert = {
   foto_url?: string | null | null;
   bio?: string | null | null;
   tipo_contrato?: string | null | null;
+  da_clases?: boolean | null | null;
+  acceso_bloqueado?: boolean | null | null;
+  cuenta_bloqueada?: string | null | null;
 }
 
 export type InstructoresUpdate = {
@@ -5911,6 +5920,9 @@ export type InstructoresUpdate = {
   foto_url?: string | null | null;
   bio?: string | null | null;
   tipo_contrato?: string | null | null;
+  da_clases?: boolean | null | null;
+  acceso_bloqueado?: boolean | null | null;
+  cuenta_bloqueada?: string | null | null;
 }
 
 export type IntegracionCredencialesInsert = {
