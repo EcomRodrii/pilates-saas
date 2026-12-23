@@ -225,7 +225,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Tentare está hecho para estudios de pilates y yoga en España. Founding Studio es gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio cuesta 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia y sin pedir tarjeta. Lo que hace:',
+            '[Tentare](/soluciones/programa-de-gestion-para-estudio-de-pilates) está hecho para estudios de pilates y yoga en España. Founding Studio es gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio cuesta 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia y sin pedir tarjeta. Lo que hace:',
         },
         {
           t: 'lista',
