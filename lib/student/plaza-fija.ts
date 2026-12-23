@@ -209,7 +209,7 @@ export type PlazaFijaEnClase =
 /** Lo mínimo de una de sus suscripciones para saber si le da derecho a plaza fija. */
 export interface CuotaMin { planId: string; estado: string; fechaFin: string | null }
 /** Lo mínimo de un plan para lo mismo. `tipo` `MENSUAL` es la cuota; bono y clase suelta no. */
-export interface PlanCuotaMin { id: string; tipo?: string | null; tiposClaseIds?: string[]; repartoSesiones?: unknown[] | null }
+export interface PlanCuotaMin { id: string; tipo?: string | null; tiposClaseIds?: string[]; repartoSesiones?: unknown[] | null; plazaFijaConReparto?: boolean }
 
 /**
  * ¿Tiene una cuota vigente que incluya esta clase? Es LA regla del servidor
@@ -225,8 +225,8 @@ export function tieneCuotaQueCubre(
     if (s.estado !== 'ACTIVA') return false;
     if (s.fechaFin && s.fechaFin < hoyISO) return false;
     const plan = planes.find((p) => p.id === s.planId);
-    // Con las sesiones repartidas por actividad el motor no reserva la clase fija.
-    if (!plan || plan.tipo !== 'MENSUAL' || plan.repartoSesiones?.length) return false;
+    // Con las sesiones repartidas por actividad el motor solo reserva la clase fija si la tarifa lo permite.
+    if (!plan || plan.tipo !== 'MENSUAL' || (plan.repartoSesiones?.length && !plan.plazaFijaConReparto)) return false;
     const tipos = plan.tiposClaseIds;
     return !tipos || tipos.length === 0 || !tipoClaseId || tipos.includes(tipoClaseId);
   });

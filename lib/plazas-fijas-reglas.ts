@@ -62,10 +62,14 @@ export function cuotaParaPlazaFija(
     if (s.socioId !== socioId || s.estado !== 'ACTIVA') continue;
     if (s.fechaFin && s.fechaFin < hoyISO) continue;
     const plan = planes.find(p => p.id === s.planId);
-    // Una cuota que reparte las sesiones por actividad no genera clase fija: el motor no la reserva
-    // (`cuota_cubre_plaza_fija`), así que aquí tampoco se ofrece ni se deja guardar.
-    if (!plan || plan.tipo !== 'MENSUAL' || plan.repartoSesiones?.length || !planCubreTipoClase(plan, tipoClaseId)) continue;
-    if (!mejor || holgura(plan) > holgura(mejor)) mejor = plan;
+    // Una cuota que reparte las sesiones por actividad solo genera clase fija si su tarifa lo permite
+    // (`cuota_cubre_plaza_fija`); si no, aquí tampoco se ofrece ni se deja guardar.
+    if (!plan || plan.tipo !== 'MENSUAL' || (plan.repartoSesiones?.length && !plan.plazaFijaConReparto)
+      || !planCubreTipoClase(plan, tipoClaseId)) continue;
+    // Una cuota normal paga antes que la repartida, igual que en el motor.
+    const repartida = !!plan.repartoSesiones?.length;
+    const mejorRepartida = !!mejor?.repartoSesiones?.length;
+    if (!mejor || (mejorRepartida && !repartida) || (mejorRepartida === repartida && holgura(plan) > holgura(mejor))) mejor = plan;
   }
   return mejor;
 }
@@ -81,7 +85,7 @@ export function frenaElReparto(
 
 /** El motivo, dicho al estudio. */
 export const MOTIVO_REPARTO =
-  'Su cuota reparte las sesiones por actividad y con ella la clase fija no se reserva sola: resérvale clase a clase.';
+  'Su cuota reparte las sesiones por actividad y no tiene activada la clase fija: actívala en la tarifa o resérvale clase a clase.';
 
 function holgura(plan: PlanTarifa): number {
   const limite = plan.limiteSemanal ?? 0;

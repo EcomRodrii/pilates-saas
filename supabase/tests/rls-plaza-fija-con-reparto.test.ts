@@ -101,3 +101,140 @@ test('con la primera clase llena, la bolsa va a las dos siguientes', async () =>
 test('baja pedida después: la fecha posterior al último día queda para soltar y la anterior no', async () => {
   await escenario(true, 10, async c => assert.equal(await c.bajaASoltar('2028-01-07'), 1));
 });
+
+// Varias clientas y fechas a mano: reparto entre clientas, cupo, baja efectiva, cambio de mes, espera y concurrencia.
+async function montar(aforo: number, sesionesBolsa: number) {
+  const studio = await crearStudioConPropietaria(admin);
+  const s = studio.studioId;
+  const [tipo, sala, plan] = ['tc', 'sala', 'plan'].map(id);
+  await meter('tipos_clase', { id: tipo, studio_id: s, nombre: 'Reformer' });
+  await meter('salas', { id: sala, studio_id: s, nombre: 'Sala', capacidad: 10 });
+  await meter('planes_tarifa', { id: plan, studio_id: s, nombre: 'Mixta', tipo: 'MENSUAL', precio: 60, plaza_fija_con_reparto: true,
+    reparto_sesiones: [{ id: 'g1', sesiones: sesionesBolsa, tipos: [tipo] }] });
+  const sesiones: string[] = [];
+  const sesion = async (inicio: Date) => {
+    const ses = id('ses');
+    sesiones.push(ses);
+    await meter('sesiones', { id: ses, studio_id: s, tipo_clase_id: tipo, sala_id: sala, aforo_maximo: aforo,
+      inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 50 * 60_000).toISOString() });
+    return ses;
+  };
+  const clienta = async () => {
+    const socio = await crearSocia(admin, s);
+    const sus = id('sus');
+    await meter('suscripciones', { id: sus, studio_id: s, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: '2028-01-01' });
+    return { socio, sus };
+  };
+  const plazaFija = async (socio: string) => {
+    const pf = id('pf');
+    await meter('plazas_fijas', { id: pf, studio_id: s, socio_id: socio, sala_id: sala, tipo_clase_id: tipo, dia_semana: 1,
+      hora_inicio: '13:00', vigencia_desde: '2028-01-01', estado: 'ACTIVA' });
+    return pf;
+  };
+  const materializar = async () => {
+    // Todas las plazas a la vez, como la pasada de cada noche, pero solo sobre las clases de este estudio.
+    const { error } = await admin.rpc('materializar_plazas_fijas_interno', { p_horizonte_dias: 3000, p_plaza_id: null, p_sesion_ids: sesiones });
+    assert.ok(!error, error?.message);
+  };
+  const reservasDe = async (socio: string) => {
+    const { data } = await admin.from('reservas').select('sesion_id').eq('studio_id', s).eq('socio_id', socio).eq('estado', 'CONFIRMADA');
+    return (data ?? []).map(r => r.sesion_id as string);
+  };
+  return { studio, s, tipo, sala, sesion, clienta, plazaFija, materializar, reservasDe, fin: () => limpiarFixtures(admin, [studio]) };
+}
+
+test('sin saldo no ocupa el turno: la clase de un sitio se la queda la siguiente clienta con clase fija', async () => {
+  const c = await montar(1, 1);
+  try {
+    const primera = await c.sesion(LUNES[0]);
+    const segunda = await c.sesion(LUNES[1]);
+    const a = await c.clienta();
+    const b = await c.clienta();
+    await c.plazaFija(a.socio);
+    await c.materializar(); // A gasta su única sesión en la primera fecha
+    await c.plazaFija(b.socio);
+    await c.materializar();
+    assert.deepEqual(await c.reservasDe(a.socio), [primera]);
+    assert.deepEqual(await c.reservasDe(b.socio), [segunda]);
+  } finally { await c.fin(); }
+});
+
+test('cada mes tiene su bolsa', async () => {
+  const c = await montar(10, 1);
+  try {
+    const enero = await c.sesion(LUNES[4]);
+    const febrero = await c.sesion(new Date(Date.UTC(2028, 1, 7, 12)));
+    await c.sesion(new Date(Date.UTC(2028, 1, 14, 12)));
+    const a = await c.clienta();
+    await c.plazaFija(a.socio);
+    await c.materializar();
+    assert.deepEqual((await c.reservasDe(a.socio)).sort(), [enero, febrero].sort());
+  } finally { await c.fin(); }
+});
+
+test('el saldo por fecha de la vista previa dice lo que queda en cada periodo', async () => {
+  const c = await montar(10, 2);
+  try {
+    await c.sesion(LUNES[0]);
+    const a = await c.clienta();
+    await c.plazaFija(a.socio);
+    await c.materializar();
+    const { data, error } = await admin.rpc('plaza_fija_saldo_fechas', { p_studio_id: c.s, p_socio_id: a.socio, p_tipo_clase_id: c.tipo,
+      p_inicios: [LUNES[1].toISOString(), new Date(Date.UTC(2028, 1, 7, 12)).toISOString()] });
+    assert.ok(!error, error?.message);
+    assert.deepEqual((data as { libres: number }[]).map(f => f.libres), [1, 2]);
+  } finally { await c.fin(); }
+});
+
+test('la baja efectiva termina la clase fija y libera el cupo; revocada antes, no toca nada', async () => {
+  const c = await montar(10, 4);
+  try {
+    await c.sesion(LUNES[0]);
+    const a = await c.clienta();
+    const pf = await c.plazaFija(a.socio);
+    const hasta = async () => (await admin.from('plazas_fijas').select('vigencia_hasta').eq('id', pf).single()).data!.vigencia_hasta;
+    const cambiar = async (cambios: Record<string, unknown>) => {
+      const { error } = await admin.from('suscripciones').update(cambios).eq('id', a.sus);
+      assert.ok(!error, error?.message);
+    };
+    await cambiar({ baja_al_vencer: true, fecha_fin: '2028-01-20' });
+    await cambiar({ baja_al_vencer: false });
+    assert.equal(await hasta(), null);
+    await cambiar({ baja_al_vencer: true });
+    await cambiar({ estado: 'CANCELADA' });
+    assert.equal(await hasta(), '2028-01-20');
+  } finally { await c.fin(); }
+});
+
+test('cancelar con gente en espera da el sitio a la lista de espera, no a la clase fija', async () => {
+  const c = await montar(1, 4);
+  try {
+    const ses = await c.sesion(LUNES[0]);
+    const primera = await c.clienta();
+    const espera = await c.clienta();
+    const fija = await c.clienta();
+    await meter('reservas', { id: id('res'), studio_id: c.s, sesion_id: ses, socio_id: primera.socio, estado: 'CONFIRMADA' });
+    await meter('reservas', { id: id('res'), studio_id: c.s, sesion_id: ses, socio_id: espera.socio, estado: 'LISTA_ESPERA', posicion_espera: 1 });
+    await c.plazaFija(fija.socio);
+    await c.materializar();
+    const { data } = await admin.from('reservas').select('id').eq('studio_id', c.s).eq('socio_id', primera.socio).single();
+    const { error } = await admin.rpc('cancelar_reserva_plaza', { p_studio_id: c.s, p_reserva_id: data!.id, p_socio_id: primera.socio, p_omitir_penalizacion: true });
+    assert.ok(!error, error?.message);
+    await c.materializar();
+    assert.deepEqual(await c.reservasDe(espera.socio), [ses]);
+    assert.deepEqual(await c.reservasDe(fija.socio), []);
+  } finally { await c.fin(); }
+});
+
+test('materializar a la vez que ella reserva no pasa de la bolsa', async () => {
+  const c = await montar(10, 2);
+  try {
+    const sesiones: string[] = [];
+    for (const l of LUNES) sesiones.push(await c.sesion(l));
+    const a = await c.clienta();
+    await c.plazaFija(a.socio);
+    const reservar = (ses: string) => admin.rpc('reservar_plaza', { p_studio_id: c.s, p_sesion_id: ses, p_socio_id: a.socio, p_reserva_id: id('res'), p_spot_id: null });
+    await Promise.all([c.materializar(), reservar(sesiones[3]), c.materializar(), reservar(sesiones[4])]);
+    assert.equal((await c.reservasDe(a.socio)).length, 2);
+  } finally { await c.fin(); }
+});

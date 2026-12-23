@@ -265,6 +265,23 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
       {conReparto && (
         <div>
           <div className="flex items-start gap-2.5">
+            <InterruptorUI on={!!form.plazaFijaConReparto} onChange={v => set('plazaFijaConReparto', v)} labelledBy={`${uid}-fija-tx`} />
+            <div>
+              <span id={`${uid}-fija-tx`} onClick={() => set('plazaFijaConReparto', !form.plazaFijaConReparto)}
+                className="text-sm font-medium text-foreground cursor-pointer select-none">Permitir clase fija</span>
+              <p className="text-[12px] text-muted-foreground mt-0.5">
+                {form.plazaFijaConReparto
+                  ? 'Cada fecha gasta una sesión de su actividad, por orden de fecha. Sin sesiones ese periodo, la fecha queda pendiente: no ocupa sitio y no se gasta ningún bono.'
+                  : 'Apagado: con esta cuota se reserva clase a clase. Al encenderlo, las clases fijas que ya tengan sus clientas empiezan a reservarse y a gastar sesiones.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {conReparto && (
+        <div>
+          <div className="flex items-start gap-2.5">
             <InterruptorUI on={form.controlaCapacidad} onChange={v => set('controlaCapacidad', v)} labelledBy={`${uid}-capacidad-tx`} />
             <div>
               <span id={`${uid}-capacidad-tx`} onClick={() => set('controlaCapacidad', !form.controlaCapacidad)}

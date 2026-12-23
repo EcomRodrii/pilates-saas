@@ -4,10 +4,125 @@
 -- Encendido: cada fecha se apunta a la bolsa de su actividad, por orden de fecha; la que no tiene saldo NO se crea (no ocupa
 -- aforo ni se anuncia como confirmada) y se vuelve a intentar en la siguiente pasada. Nunca gasta un bono.
 
+set lock_timeout = '5s';
+
 alter table public.planes_tarifa add column if not exists plaza_fija_con_reparto boolean not null default false;
 
 comment on column public.planes_tarifa.plaza_fija_con_reparto is
   'Cuota con reparto: sus clientas pueden tener clase fija y cada fecha gasta de la bolsa de su actividad.';
+
+-- La fecha no tiene saldo en la bolsa: el materializador no la ofrece, para que no ocupe el turno de otra clienta con
+-- clase fija en una clase casi llena. La regla es la misma que aplica el disparador al insertar.
+create or replace function public.plaza_fija_sin_saldo(
+  p_studio_id text, p_socio_id text, p_tipo_clase_id text, p_inicio timestamptz)
+returns boolean
+language sql
+set search_path to 'public', 'pg_temp'
+as $function$
+  select not exists (
+      select 1 from public.suscripciones as s
+        join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+       where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'ACTIVA'
+         and p.tipo = 'MENSUAL' and p.reparto_sesiones is null
+         and (s.fecha_fin is null or s.fecha_fin >= public.hoy_estudio())
+         and public.plan_cubre_tipo_clase(p.id, p_tipo_clase_id))
+    and exists (
+      select 1 from public.elegir_grupo_de_cuota(p_studio_id, p_socio_id, p_tipo_clase_id, p_inicio) as e
+       where e.aplica and e.suscripcion_id is null);
+$function$;
+
+-- Para la vista previa: cuántas sesiones quedan en la bolsa de la actividad en el periodo de cada fecha. Sin filas cuando
+-- no es la bolsa la que paga (hay una cuota normal que cubre, o no tiene cuota repartida con clase fija).
+create or replace function public.plaza_fija_saldo_fechas(
+  p_studio_id text, p_socio_id text, p_tipo_clase_id text, p_inicios timestamptz[])
+returns table (inicio timestamptz, periodo date, libres integer)
+language sql
+stable
+set search_path to 'public', 'pg_temp'
+as $function$
+  with cuota as (
+    select s.id, s.fecha_inicio::date as desde, s.fecha_fin::date as hasta, s.cuota_ventana_desde as v_desde,
+           s.cuota_ventana_hasta as v_hasta, g.fila ->> 'id' as grupo, (g.fila ->> 'sesiones')::int as sesiones
+      from public.suscripciones as s
+      join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+      cross join lateral (
+        select e as fila from jsonb_array_elements(p.reparto_sesiones) as e where (e -> 'tipos') ? p_tipo_clase_id limit 1
+      ) as g
+     where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'ACTIVA'
+       and p.tipo = 'MENSUAL' and p.reparto_sesiones is not null and p.plaza_fija_con_reparto
+       and (s.fecha_fin is null or s.fecha_fin >= public.hoy_estudio())
+       and not exists (
+         select 1 from public.suscripciones as o
+           join public.planes_tarifa as po on po.id = o.plan_id and po.studio_id = o.studio_id
+          where o.studio_id = p_studio_id and o.socio_id = p_socio_id and o.estado = 'ACTIVA'
+            and po.tipo = 'MENSUAL' and po.reparto_sesiones is null
+            and (o.fecha_fin is null or o.fecha_fin >= public.hoy_estudio())
+            and public.plan_cubre_tipo_clase(po.id, p_tipo_clase_id))
+     order by s.fecha_fin asc nulls last, s.id collate "C"
+     limit 1
+  )
+  select f.inicio, d.periodo,
+         greatest(0, c.sesiones - (
+           select count(distinct r.sesion_id)::int
+             from public.reservas as r
+             join public.sesiones as ss on ss.id = r.sesion_id
+            where r.cuota_suscripcion_id = c.id and r.cuota_grupo_id = c.grupo
+              and r.studio_id = p_studio_id and r.socio_id = p_socio_id
+              and (r.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO') or (r.estado = 'CANCELADA' and r.gasta_clase_cuota))
+              and coalesce(ss.cancelada, false) = false
+              and public.fin_periodo_de_cuota(c.desde, c.hasta, (ss.inicio at time zone 'Europe/Madrid')::date, c.v_desde, c.v_hasta) = d.periodo))
+    from cuota as c
+    cross join unnest(p_inicios) as f(inicio)
+    cross join lateral (
+      select public.fin_periodo_de_cuota(c.desde, c.hasta, (f.inicio at time zone 'Europe/Madrid')::date, c.v_desde, c.v_hasta) as periodo
+    ) as d;
+$function$;
+
+revoke all on function public.plaza_fija_sin_saldo(text, text, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.plaza_fija_saldo_fechas(text, text, text, timestamptz[]) from public, anon, authenticated;
+grant execute on function public.plaza_fija_sin_saldo(text, text, text, timestamptz) to service_role;
+grant execute on function public.plaza_fija_saldo_fechas(text, text, text, timestamptz[]) to service_role;
+
+-- Al hacerse efectiva la baja de una cuota repartida con clase fija, y sin otra cuota, la clase fija termina el último día
+-- de la cuota y deja libre su sitio del cupo. Una baja revocada antes no toca nada.
+create or replace function public.cerrar_plazas_fijas_tras_baja()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  if new.estado = 'CANCELADA' and old.estado is distinct from 'CANCELADA'
+     and new.baja_al_vencer is true and new.fecha_fin is not null
+     and exists (
+       select 1 from public.planes_tarifa as p
+        where p.id = new.plan_id and p.studio_id = new.studio_id
+          and p.reparto_sesiones is not null and p.plaza_fija_con_reparto)
+     and not exists (
+       select 1 from public.suscripciones as s
+         join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+        where s.studio_id = new.studio_id and s.socio_id = new.socio_id and s.id <> new.id
+          and s.estado in ('ACTIVA', 'PAUSADA') and p.tipo = 'MENSUAL')
+  then
+    update public.plazas_fijas as pf
+       set vigencia_hasta = new.fecha_fin::date
+     where pf.studio_id = new.studio_id and pf.socio_id = new.socio_id and pf.estado in ('ACTIVA', 'PAUSADA')
+       and pf.vigencia_desde <= new.fecha_fin::date
+       and (pf.vigencia_hasta is null or pf.vigencia_hasta > new.fecha_fin::date);
+    update public.plazas_fijas as pf
+       set estado = 'BAJA'
+     where pf.studio_id = new.studio_id and pf.socio_id = new.socio_id and pf.estado in ('ACTIVA', 'PAUSADA')
+       and pf.vigencia_desde > new.fecha_fin::date;
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.cerrar_plazas_fijas_tras_baja() from public, anon, authenticated;
+
+drop trigger if exists trg_cerrar_plazas_fijas_tras_baja on public.suscripciones;
+create trigger trg_cerrar_plazas_fijas_tras_baja
+  after update of estado on public.suscripciones
+  for each row execute function public.cerrar_plazas_fijas_tras_baja();
 
 do $mig$
 declare
@@ -70,7 +185,11 @@ begin
           and pt.reparto_sesiones is not null and pt.plaza_fija_con_reparto
         order by 1, 2
      ) x;
-  perform 1 from sesiones s$n$, 1)
+  perform 1 from sesiones s$n$, 1),
+      (6, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
+          $a$and not public.socio_tiene_conflicto_horario(pf.studio_id, pf.socio_id, s.id, s.inicio, s.fin)$a$,
+          $n$and not public.socio_tiene_conflicto_horario(pf.studio_id, pf.socio_id, s.id, s.inicio, s.fin)
+      and not public.plaza_fija_sin_saldo(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)$n$, 1)
     ) as t(n, firma, antes, ahora, veces)
     order by n
   loop

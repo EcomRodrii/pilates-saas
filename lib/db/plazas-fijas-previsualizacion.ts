@@ -133,6 +133,17 @@ export async function previsualizarClaseFija(
   for (const r of vivas ?? []) ocupadasPorSesion.set(r.sesion_id as string, (ocupadasPorSesion.get(r.sesion_id as string) ?? 0) + 1);
   const ventanaHoras = (tipo?.ventana_cancelacion_horas as number | null | undefined) ?? (estudio?.cancelacion_ventana_horas as number | null | undefined) ?? 0;
 
+  // Cuota repartida: lo que queda de la actividad en el periodo de cada fecha, contado por la base.
+  const reparte = !!v.cuota.repartoSesiones?.length;
+  const saldos = new Map<number, { periodo: string; libres: number }>();
+  if (reparte && candidatas.length) {
+    const filas = leido(await admin.rpc('plaza_fija_saldo_fechas', {
+      p_studio_id: p.studioId, p_socio_id: p.socioId, p_tipo_clase_id: v.tipoClaseId,
+      p_inicios: candidatas.map((s) => s.inicio as string),
+    })) as Array<{ inicio: string; periodo: string; libres: number }> | null;
+    for (const f of filas ?? []) saldos.set(Date.parse(f.inicio), { periodo: f.periodo, libres: f.libres });
+  }
+
   // Hechos por fecha con las funciones de la base que ya usa el motor.
   const hechos = await Promise.all(candidatas.map(async (s, i): Promise<FechaCandidata> => {
     const sesionId = s.id as string;
@@ -158,6 +169,7 @@ export async function previsualizarClaseFija(
       canceladaPorElla: reserva.some((r) => r.estado === 'CANCELADA' && r.cancelada_motivo !== 'plaza_fija_retirada'),
       conflictoHorario: conflicto === true && !viva,
       plazasLibres: libres,
+      saldo: saldos.get(Date.parse(s.inicio as string)) ?? null,
     };
   }));
 
@@ -173,6 +185,7 @@ export async function previsualizarClaseFija(
 
   const cuota: CuotaDelPlan = {
     nombre: v.cuota.nombre, limiteMensual: v.cuota.limiteMensual ?? null, respetaLimiteMensual: !!v.cuota.plazaFijaRespetaLimiteMensual,
+    reparto: reparte,
   };
 
   // ¿Se da al momento o la decide el estudio? Las mismas reglas que la aprobación automática (la petición real las vuelve a pasar).
