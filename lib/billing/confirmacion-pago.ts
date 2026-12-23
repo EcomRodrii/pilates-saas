@@ -109,8 +109,15 @@ export async function barrerConfirmacionesPendientes(
     // Cuota cancelada sin reintentos: no es un impago. Queda pendiente, sin espera.
     if (r.tras_cancelar_cuota === 'SIN_REINTENTOS') {
       if (await cancelar()) {
-        await admin.from('recibos').update({ confirmacion_pendiente_desde: null, stripe_payment_intent_id: null })
-          .eq('id', r.id).eq('studio_id', p.studioId).eq('estado', 'PENDIENTE');
+        // Solo si sigue siendo lo leído: un intento nuevo u otro cobro en marcha no se borran.
+        const suelta = admin.from('recibos').update({ confirmacion_pendiente_desde: null, stripe_payment_intent_id: null })
+          .eq('id', r.id).eq('studio_id', p.studioId).eq('estado', 'PENDIENTE')
+          .is('cobro_mostrador_pi', null).is('cobro_off_session_clave', null);
+        if (r.stripe_payment_intent_id) suelta.eq('stripe_payment_intent_id', r.stripe_payment_intent_id);
+        else suelta.is('stripe_payment_intent_id', null);
+        if (r.checkout_session_id) suelta.eq('checkout_session_id', r.checkout_session_id);
+        else suelta.is('checkout_session_id', null);
+        await suelta;
       }
       return;
     }

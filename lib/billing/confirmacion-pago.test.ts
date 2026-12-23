@@ -144,3 +144,15 @@ test('barrido: un enlace abierto o un cobro del mostrador que empieza mientras s
     assert.equal(res.agotados, 0);
   }
 });
+
+test('barrido sin reintentos: si mientras cancela empieza otro cobro o cambia el intento, no borra la referencia', async () => {
+  for (const nuevo of [{ stripe_payment_intent_id: 'pi_2' }, { checkout_session_id: 'cs_nueva' }, { cobro_mostrador_pi: 'pi_m' }, { cobro_off_session_clave: 'k2' }]) {
+    const f: Record<string, unknown> = { ...recibo(), cobro_off_session_clave: null, cobro_mostrador_pi: null, checkout_session_id: null,
+      stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A', tras_cancelar_cuota: 'SIN_REINTENTOS' };
+    const stripe = { paymentIntents: { retrieve: async () => ({ status: 'requires_action' }), cancel: async () => { Object.assign(f, nuevo); } } };
+    await barrerConfirmacionesPendientes(bd(f), stripe as never, { studioId: 's1', cuenta: 'acct', ahoraISO: '2026-03-20' },
+      { confirmar: async () => {}, agotar: async () => {} });
+    assert.equal(f.confirmacion_pendiente_desde, 'A', JSON.stringify(nuevo));
+    assert.equal(f.stripe_payment_intent_id, (nuevo as { stripe_payment_intent_id?: string }).stripe_payment_intent_id ?? 'pi_1');
+  }
+});
