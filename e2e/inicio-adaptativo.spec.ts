@@ -52,16 +52,16 @@ test('estudio en marcha: saludo, el día de hoy y el detalle plegado, sin vista 
   await expect(home(page).locator('[data-resumen-mas]')).not.toHaveAttribute('open', '');
 });
 
-test('estudio vacío: enseña su app y lo que falta, tres tarjetas y «Ver las N»', async ({ page }) => {
+test('estudio vacío: enseña su app y lo que falta, seis tarjetas y «Ver las N»', async ({ page }) => {
   await preparar(page, { vacio: true, puedeReservar: { estado: 'NO', motivo: 'SIN_PLANES' } });
   await ir(page, 'dashboard');
   await expect(home(page)).toHaveAttribute('data-momento', 'configurando');
   await expect(page.getByTestId('vista-de-tu-app').locator('iframe')).toHaveAttribute('name', 'tentare-solo-mirar');
-  const configurar = home(page).getByRole('region', { name: 'Continúa configurando' });
+  const configurar = home(page).getByRole('region', { name: 'Continúa preparando tu estudio' });
   await expect(configurar).toBeVisible();
-  await expect(configurar.getByRole('listitem')).toHaveCount(3);
+  await expect(configurar.getByRole('listitem')).toHaveCount(6);
   await configurar.getByRole('button', { name: /^Ver las \d+$/ }).click();
-  expect(await configurar.getByRole('listitem').count()).toBeGreaterThan(3);
+  expect(await configurar.getByRole('listitem').count()).toBeGreaterThan(6);
 });
 
 test('descartar una tarjeta la quita', async ({ page }) => {

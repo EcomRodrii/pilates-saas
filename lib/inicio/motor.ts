@@ -235,12 +235,12 @@ export function sumarDias(fecha: string, dias: number): string {
 /** El titular del Inicio según el momento. `saludo` es el de la hora del día. */
 export function titularInicio(m: Momento, nombre: string, saludo: string): { titulo: string; subtitulo: string } {
   switch (m) {
-    case 'configurando': return { titulo: `Vamos a preparar ${nombre}`, subtitulo: 'Te quedan unos pasos para poder abrir reservas.' };
-    case 'lista': return { titulo: `${nombre} está casi lista para abrir`, subtitulo: 'Revisa lo que falta antes de compartir tu enlace.' };
-    case 'abierta': return { titulo: `¡${nombre} ya está abierta!`, subtitulo: 'Ahora, a por las primeras reservas.' };
+    case 'configurando': return { titulo: `Vamos a preparar ${nombre}`, subtitulo: '¿En qué quieres trabajar a continuación?' };
+    case 'lista': return { titulo: `${nombre} está casi lista para abrir`, subtitulo: '¿En qué quieres trabajar a continuación?' };
+    case 'abierta': return { titulo: `¡${nombre} ya está abierta!`, subtitulo: '¿En qué quieres trabajar a continuación?' };
     default: return { titulo: saludo, subtitulo: '' };
   }
 }
 
 /** Los ids que se pueden aparcar (lo comprueba el servidor antes de guardar). */
-export const ID_APARCABLE = /^(pagina-oculta|compartir-enlace|clase-de-prueba|recuperar-clientas|automatizaciones|(reserva|espera):[A-Z_]{3,40}|edicion:[a-z0-9-]{3,40})$/;
+export const ID_APARCABLE = /^(pagina-oculta|compartir-enlace|clase-de-prueba|recuperar-clientas|automatizaciones|(reserva|espera):[A-Z_]{3,40}|listo|edicion:[a-z0-9-]{3,40})$/;

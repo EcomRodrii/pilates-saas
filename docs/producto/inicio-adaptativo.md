@@ -17,7 +17,7 @@ interruptor (global o por estudio): vuelve el comportamiento anterior sin desple
 | Antes | Ahora |
 |---|---|
 | Inicio de Tenti (chat a pantalla completa) | caja de Tenti en la cabecera; `/asistente` y ⌘J |
-| Guía «Pon en marcha» / tarjetas de empezar / primeros pasos | «Continúa configurando» |
+| Guía «Pon en marcha» / tarjetas de empezar / primeros pasos | «Continúa preparando tu estudio» |
 | «Hoy en el estudio» y próximas clases | igual, «Hoy» |
 | Bandeja | «Requiere tu atención» |
 | Centro de control (Decision OS) | junto a «Oportunidades» |

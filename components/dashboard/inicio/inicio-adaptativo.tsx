@@ -14,7 +14,7 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
-import { ExternalLink, Eye, Lock, X } from 'lucide-react';
+import { ChevronRight, Eye, Lock, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { puedeAbrirEnConfiguracion } from '@/lib/configuracion/destino';
 import { puedeMoverDinero, useRol } from '@/lib/permisos';
@@ -35,6 +35,8 @@ import { usePreferenciasInicio, usePuedeReservar } from './use-datos-inicio';
 const CompartirEnlace = dynamic(() => import('@/components/guia/compartir-enlace').then(m => m.CompartirEnlace), { ssr: false });
 
 const VISIBLES = 3;
+// La rejilla de puesta en marcha enseña dos filas enteras antes de «Ver las N».
+const VISIBLES_CONFIGURAR = 6;
 // Imágenes propias (`public/inicio`, 2:1). La tarjeta que no tiene una sigue con su ilustración de la guía.
 const IMAGEN_DE_TARJETA: Partial<Record<TarjetaInicio['id'], string>> = {
   estudio: 'estudio', salas: 'sala', instructoras: 'equipo', tarifas: 'bono', cobros: 'cobros', marca: 'app',
@@ -50,6 +52,7 @@ function Imagen({ nombre, className }: { nombre: string; className?: string }) {
   );
 }
 const SOMBRA = 'shadow-[0_0_2px_#0000001f,0_2px_12px_#00000005,0_4px_16px_#00000005]';
+const BOTON_PRINCIPAL = 'flex h-10 w-full items-center justify-center rounded-full bg-foreground text-[13px] font-semibold text-background shadow-[0_2px_8px_#00000033] transition-opacity hover:opacity-90';
 const BOTON = 'zona-tactil inline-flex h-7 items-center rounded-full bg-card px-3 text-[12px] font-medium text-foreground shadow-[0_0_0_1px_#00000012,0_2px_6px_#0000000a] transition-colors hover:bg-muted';
 
 export interface InicioAdaptativoProps {
@@ -125,18 +128,46 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
     && (!('href' in t.boton) || abre(t.boton.href)));
   configurar.sort((a, b) => Number(b.estado === 'ahora') - Number(a.estado === 'ahora') || Number(a.estado === 'bloqueada') - Number(b.estado === 'bloqueada'));
 
-  const titular = titularInicio(momento ?? 'en-marcha', studio?.nombre?.trim() || 'Tu estudio', p.saludo);
+  const nombre = studio?.nombre?.trim() || 'Tu estudio';
+  const titular = titularInicio(momento ?? 'en-marcha', nombre, p.saludo);
   const preparando = momento !== null && momento !== 'en-marcha';
+  const [antes, despues] = titular.titulo.split(nombre);
+  const abierta = puedeReservar?.estado === 'SI';
+  const estado = !momento ? null : abierta ? 'Listo para reservar' : puedeReservar ? 'Todavía no se puede reservar' : null;
+  // El botón grande bajo la vista previa: compartir si ya se puede reservar; si no, el siguiente paso.
+  const siguiente = configurar[0];
+  const principal = !preparando ? null : abierta
+    ? <button type="button" onClick={() => setCompartir(true)} className={BOTON_PRINCIPAL}>Comparte tu enlace</button>
+    : siguiente && 'href' in siguiente.boton ? <Link href={siguiente.boton.href} className={BOTON_PRINCIPAL}>{siguiente.boton.label}</Link> : null;
+  const hechas = !preparando || !ruta || ocultada || preferencias?.aparcadas.listo ? [] : tarjetasDeConfiguracion(ruta)
+    .filter(t => t.estado === 'hecha' && t.id !== 'lanzamiento' && (!('href' in t.boton) || abre(t.boton.href)));
 
   return (
     <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8 pb-12 pt-1" data-testid="resumen-nuevo" data-inicio-adaptativo data-momento={momento ?? 'cargando'}>
       <style>{ESTILOS_ILUSTRACION}</style>
 
-      <header className="flex flex-col items-center gap-4 text-center">
-        {preparando && studio?.slug && <VistaDeTuApp puedeEditar={abre('/configuracion?tab=marca')} oculta={paginaOculta} conClave={puedeReservar?.estado === 'NO' && puedeReservar.conClave === true} abierta={puedeReservar?.estado === 'SI'} />}
+      {estado && (
+        <p className="flex items-center gap-2 self-start text-[13px] text-foreground">
+          <span aria-hidden className={cn('size-2 rounded-full ring-4', abierta ? 'bg-success ring-success/15' : 'bg-warning ring-warning/15')} />
+          {estado}
+        </p>
+      )}
+
+      <header className={cn('flex flex-col items-center gap-7 text-center', preparando && 'pb-6 pt-6 sm:pt-10')}>
+        {preparando && studio?.slug && (
+          <div className="flex w-[320px] max-w-full flex-col gap-3">
+            <VistaDeTuApp oculta={paginaOculta} conClave={puedeReservar?.estado === 'NO' && puedeReservar.conClave === true} abierta={abierta} />
+            {principal}
+          </div>
+        )}
         <div>
-          <h1 className="text-balance text-[26px] font-medium leading-[1.2] tracking-[-0.025em] text-foreground sm:text-[28px]">{titular.titulo}</h1>
-          <p className="mt-1 text-[15px] text-muted-foreground">{titular.subtitulo || p.fecha}</p>
+          <h1 className="text-balance text-[26px] font-semibold leading-[1.2] tracking-[-0.025em] text-foreground sm:text-[32px]">
+            {preparando && despues !== undefined
+              ? <>{antes}<span className="underline decoration-dotted decoration-2 underline-offset-[6px]">{nombre}</span>{despues}</>
+              : titular.titulo}
+            {preparando && <span className="block">{titular.subtitulo}</span>}
+          </h1>
+          {!preparando && <p className="mt-1 text-[15px] text-muted-foreground">{p.fecha}</p>}
         </div>
         <div className="w-full empty:hidden"><CompositorTenti /></div>
       </header>
@@ -148,8 +179,6 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
         {p.bandeja}
       </div>
 
-      {tarjetaEdicion && edicion && <BloqueEdicion edicion={edicion} onDescartar={() => aparcar(tarjetaEdicion.id, 'descartar')} />}
-
       {p.visible('hoy') && sesiones.length > 0 && (
         <div className="flex flex-col gap-4">
           <HoyEnElEstudio nueva />
@@ -159,16 +188,21 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
 
       {configurar.length > 0 && <Configurar tarjetas={configurar} onSaltar={rol === 'PROPIETARIO' ? saltar : null} onCompartir={() => setCompartir(true)} />}
 
+      {hechas.length > 0 && <YaListo tarjetas={hechas} onOcultar={dirige ? () => aparcar('listo', 'descartar') : null} />}
+
+      {/* Mientras se prepara no hay datos de los que sacar oportunidades ni resumen: solo lo que falta. */}
       <div className="flex flex-col gap-4 empty:hidden">
-        {p.visible('accion') && p.centroDeControl}
+        {!preparando && p.visible('accion') && p.centroDeControl}
         <Contextuales titulo="Oportunidades para tu negocio" tarjetas={oportunidades} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />
       </div>
+
+      {tarjetaEdicion && edicion && <BloqueEdicion edicion={edicion} onDescartar={() => aparcar(tarjetaEdicion.id, 'descartar')} />}
 
       {p.tuPlan}
 
       {error && <p role="alert" className="text-center text-[13px] text-destructive">{error}</p>}
 
-      {p.masDetalle}
+      {!preparando && p.masDetalle}
 
       {compartir && studio?.slug && (
         <CompartirEnlace abierto onCerrar={() => setCompartir(false)} slug={studio.slug} nombreEstudio={studio.nombre ?? 'tu estudio'} esPropietaria={rol === 'PROPIETARIO'}
@@ -182,15 +216,15 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
  * La app del estudio tal y como la ve un cliente (no una captura): el portal de verdad en un marco de
  * «solo mirar», recortado a su parte de arriba. Cambia con la marca porque se vuelve a cargar con ella.
  */
-function VistaDeTuApp({ puedeEditar, oculta, conClave, abierta }: { puedeEditar: boolean; oculta: boolean; conClave: boolean; abierta: boolean }) {
+function VistaDeTuApp({ oculta, conClave, abierta }: { oculta: boolean; conClave: boolean; abierta: boolean }) {
   const { studio } = useStudio();
   if (!studio?.slug) return null;
   const marca = [studio.logoUrl, studio.colorPrimario, studio.temaPortal, studio.nombre].join('|');
   const ruta = `/portal/${encodeURIComponent(studio.slug)}`;
-  const estado = oculta ? (conClave ? 'Con contraseña' : 'Oculta') : abierta ? 'Pública' : null;
+  const estado = oculta ? (conClave ? 'Con contraseña' : 'Privada') : abierta ? 'Pública' : 'Sin abrir';
   return (
-    <figure className="m-0 flex flex-col items-center gap-2" data-testid="vista-de-tu-app">
-      <div className={cn('relative h-[176px] w-[292px] overflow-hidden rounded-[20px] border border-border bg-muted', SOMBRA)}>
+    <figure className="m-0" data-testid="vista-de-tu-app">
+      <div className={cn('relative aspect-[320/192] w-full overflow-hidden rounded-[20px] border border-border bg-muted', SOMBRA)}>
         <iframe
           key={marca}
           name={NOMBRE_MARCO_SOLO_MIRAR}
@@ -199,19 +233,48 @@ function VistaDeTuApp({ puedeEditar, oculta, conClave, abierta }: { puedeEditar:
           tabIndex={-1}
           loading="lazy"
           className="pointer-events-none absolute left-0 top-0 origin-top-left border-0 bg-white"
-          style={{ width: 390, height: 235, transform: 'scale(0.7487)' }}
+          style={{ width: 390, height: 234, transform: 'scale(0.8206)' }}
         />
-        {estado && (
-          <span className="absolute bottom-2 left-2 inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#303030]/85 px-2.5 text-[12px] font-medium text-white backdrop-blur-[6px]">
-            {oculta ? <Lock size={12} aria-hidden /> : <Eye size={12} aria-hidden />}{estado}
-          </span>
-        )}
+        <a href={ruta} target="_blank" rel="noopener noreferrer" aria-label="Probar como cliente" className="absolute inset-0" />
+        <span className="pointer-events-none absolute bottom-3 left-3 inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-[#303030]/85 px-3 text-[13px] font-medium text-white backdrop-blur-[6px]">
+          {abierta ? <Eye size={14} aria-hidden /> : <Lock size={14} aria-hidden />}{estado}
+        </span>
       </div>
-      <figcaption className="flex items-center gap-2">
-        {puedeEditar && <Link href="/configuracion?tab=marca" className={BOTON}>Editar diseño</Link>}
-        <a href={ruta} target="_blank" rel="noopener noreferrer" className={cn(BOTON, 'gap-1.5')}>Probar como cliente<ExternalLink size={12} aria-hidden /></a>
-      </figcaption>
     </figure>
+  );
+}
+
+/** Lo que ya está hecho, en filas, como «Todo listo para el día del lanzamiento». */
+function YaListo({ tarjetas, onOcultar }: { tarjetas: TarjetaInicio[]; onOcultar: (() => void) | null }) {
+  return (
+    <section aria-label="Ya está listo" className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3 px-0.5">
+        <h2 className="text-[13px] font-semibold text-foreground">Ya está listo para abrir</h2>
+        {onOcultar && <button type="button" onClick={onOcultar} className="zona-tactil text-[13px] font-medium text-muted-foreground hover:text-foreground">Ocultar</button>}
+      </div>
+      <ul className={cn('divide-y divide-border overflow-hidden rounded-[20px] bg-card', SOMBRA)}>
+        {tarjetas.map(t => {
+          const contenido = (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />{t.titulo}
+                </span>
+                <span className="mt-0.5 block truncate pl-4 text-[13px] text-muted-foreground">{t.texto}</span>
+              </span>
+              <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+            </>
+          );
+          return (
+            <li key={t.id} data-hecho={t.id}>
+              {'href' in t.boton
+                ? <Link href={t.boton.href} className="flex items-center gap-4 px-5 py-3.5 hover:bg-muted/50">{contenido}</Link>
+                : <div className="flex items-center gap-4 px-5 py-3.5">{contenido}</div>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -280,12 +343,13 @@ function Contextuales({ titulo, tarjetas, onAparcar, onCompartir }: {
 function Configurar({ tarjetas, onSaltar, onCompartir }: { tarjetas: TarjetaInicio[]; onSaltar: ((id: string) => void) | null; onCompartir: () => void }) {
   const [abierta, setAbierta] = useState(false);
   return (
-    <Seccion rejilla titulo="Continúa configurando" total={tarjetas.length} maximo={VISIBLES} abierta={abierta} onAlternar={() => setAbierta(v => !v)}>
-      {(abierta ? tarjetas : tarjetas.slice(0, VISIBLES)).map(t => (
+    <Seccion rejilla titulo="Continúa preparando tu estudio" total={tarjetas.length} maximo={VISIBLES_CONFIGURAR} abierta={abierta} onAlternar={() => setAbierta(v => !v)}>
+      {(abierta ? tarjetas : tarjetas.slice(0, VISIBLES_CONFIGURAR)).map(t => (
         <li key={t.id} data-tarjeta-inicio={t.id} className={cn('ic-tarjeta group relative flex min-w-0 flex-col rounded-[20px] bg-card p-[7px]', SOMBRA)}>
           {IMAGEN_DE_TARJETA[t.id] ? <Imagen nombre={IMAGEN_DE_TARJETA[t.id]!} /> : <IlustracionInicio id={t.id} />}
           {t.tareas && (
-            <span className="absolute left-4 top-4 inline-flex h-6 items-center rounded-lg bg-[#303030]/85 px-2 text-[11px] font-medium text-white">
+            <span className="absolute left-4 top-4 inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#303030]/85 px-2.5 text-[12px] font-medium text-white">
+              <span aria-hidden className="size-3 rounded-full border-2 border-white/45 border-t-white" />
               Tareas completadas: {t.tareas.hechas} de {t.tareas.total}
             </span>
           )}
