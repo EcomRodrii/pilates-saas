@@ -15,6 +15,7 @@ export async function enviarEmailFalloPagoSaas(params: {
   plan: string;
   proximoIntento?: string;
   alta?: boolean;
+  pendiente?: boolean;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
@@ -23,7 +24,7 @@ export async function enviarEmailFalloPagoSaas(params: {
 
   try {
     const html = correoFalloPagoSaas({
-      estudioNombre: params.estudioNombre, plan: params.plan, proximoIntento: params.proximoIntento, alta: params.alta,
+      estudioNombre: params.estudioNombre, plan: params.plan, proximoIntento: params.proximoIntento, alta: params.alta, pendiente: params.pendiente,
       urlSuscripcion: `${process.env.NEXT_PUBLIC_APP_URL || LEGAL.url}/suscripcion`,
     });
     const resend = new Resend(apiKey);
