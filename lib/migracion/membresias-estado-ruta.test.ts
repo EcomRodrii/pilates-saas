@@ -127,9 +127,40 @@ test('⚠️ sin fecha de inicio, un bono terminado de la misma tarifa no tapa a
   assert.equal(r.duplicadas, 1);
 });
 
-test('con fecha de inicio, el mismo bono no entra dos veces aunque cambie el estado', async () => {
-  const r = await importar([fila(0, 'Vencida', { sesiones: 0 }), fila(0, 'Activa', { sesiones: 7 })]);
-  assert.deepEqual([insertadas.length, insertadas[0]?.estado, r.duplicadas], [1, 'EXPIRADA', 1]);
+const enOrden = (a: Fila, b: Fila) => [[a, b], [b, a]];
+const quedan = () => insertadas.map((f) => `${f.estado}/${f.sesiones_restantes}`).sort();
+
+test('⚠️ el activo y el histórico de la misma tarifa entran los dos, venga cual venga primero', async () => {
+  for (const [vivo, viejo] of [
+    [fila(0, 'Activa', { sesiones: 7 }), fila(0, 'Vencida', { fechaInicio: '2025-02-01', fechaFin: '2025-04-01' })],
+    [fila(0, 'Activa', { sesiones: 7, fechaInicio: null }), fila(0, 'Vencida', { fechaInicio: null })],
+    [fila(0, null, { sesiones: 7 }), fila(0, 'Baja', { fechaInicio: '2025-02-01' })],
+  ]) for (const filas of enOrden(vivo, viejo)) {
+    const r = await importar(filas);
+    assert.deepEqual([quedan().length, quedan()[0], r.duplicadas, r.errores.length], [2, 'ACTIVA/7', 0, 0], JSON.stringify(filas));
+    assert.match(quedan()[1], /^(EXPIRADA|CANCELADA)\/null$/);
+    // Y al volver a subir el mismo archivo no entra nada.
+    existentes.push(...insertadas);
+    const otra = await importar(filas);
+    existentes.length = 0;
+    assert.deepEqual([otra.importadas, otra.duplicadas], [0, 2]);
+  }
+});
+
+test('⚠️ el mismo bono con la misma fecha de inicio, activo en una fila y terminado en otra: no entra dos veces, y se avisa', async () => {
+  for (const filas of enOrden(fila(0, 'Vencida', { sesiones: 0 }), fila(0, 'Activa', { sesiones: 7 }))) {
+    const r = await importar(filas);
+    assert.deepEqual([insertadas.length, r.duplicadas, r.errores.map((e) => e.fila)], [1, 0, [2]]);
+    assert.match(r.errores[0].motivo, /una dice que sigue activo y la otra que no/);
+    assert.equal(insertadas[0].estado, filas[0].estado === 'Activa' ? 'ACTIVA' : 'EXPIRADA');
+  }
+});
+
+test('la misma fila repetida en el archivo entra una sola vez, activa o terminada', async () => {
+  for (const f of [fila(0, 'Activa', { sesiones: 7 }), fila(0, 'Activa', { fechaInicio: null }), fila(0, 'Vencida'), fila(0, 'Baja', { fechaInicio: null })]) {
+    const r = await importar([f, f]);
+    assert.deepEqual([insertadas.length, r.duplicadas, r.errores], [1, 1, []]);
+  }
 });
 
 test('sin estado en el archivo: activa con su bono, o caducada si su fecha ya pasó', async () => {

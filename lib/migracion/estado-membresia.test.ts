@@ -36,11 +36,11 @@ test('una celda vacía no es un estado ilegible: no hay nada que explicar', () =
 });
 
 test('«Sí» solo es activa en una columna que lo pregunta; «No» no lo es en ninguna', () => {
-  for (const c of ['Activa', 'ACTIVO', '¿Activa?', 'Bono activo', 'Active', 'isActive', 'is_active', 'Vigente', 'Activa S/N', 'Activo/a', 'Sigue activa', 'Tiene bono activo']) {
+  for (const c of ['Activa', 'ACTIVO', '¿Activa?', 'Bono activo', 'Active', 'isActive', 'is_active', 'Vigente', 'Activa S/N', 'Activo/a', 'Sigue activa', 'Tiene bono activo', 'Activo a día de hoy', 'Activo este mes', 'Active Membership', 'Has active membership']) {
     for (const si of ['Sí', 'si', 'S', 'Y', 'Yes', 'TRUE', 'Verdadero', '1']) assert.equal(leer(si, c), 'ACTIVA', `${c}: ${si}`);
     for (const no of ['No', 'FALSE', '0']) assert.ok(leerEstadoMembresia(no, c).motivo, `${c}: ${no}`);
   }
-  for (const c of [undefined, 'Inactivo', 'Inactiva', 'No activo', 'Non-active', 'Nunca activa', 'Sin bono activo', 'Meses activo', 'Cancelada', 'Estado', 'Pagado']) assert.ok(leerEstadoMembresia('Sí', c).motivo, String(c));
+  for (const c of [undefined, 'Inactivo', 'Inactiva', 'No activo', 'Non-active', 'Nunca activa', 'Sin bono activo', 'Cancelada', 'Estado', 'Pagado']) assert.ok(leerEstadoMembresia('Sí', c).motivo, String(c));
 });
 
 const elegida = (...cabeceras: string[]) => {
@@ -62,7 +62,7 @@ test('⚠️ la columna del estado: la del bono, luego «Estado» a secas, y la 
 const COLUMNAS_DE_ESTADO = [
   'Estado', 'Status', 'Estatus', 'Situación', 'Estado del bono', 'Membership Status', 'membership_status', 'Estado actual', 'Último estado', 'Estado a fecha de hoy',
   'Estado a la fecha', 'Status as of date', 'Status (updated)', 'Estado de activación', 'Activation status', 'Estado cuota', 'Activa', 'Activo', 'Active', 'isActive',
-  '¿Vigente?', 'Activa (sí/no)', 'Activa S/N', 'Activo/a', 'Activo/Baja', 'Activa/Cancelada', 'Activo / Inactivo', 'Sigue activa', 'Tiene bono activo', 'Currently active', 'Inactivo',
+  '¿Vigente?', 'Activa (sí/no)', 'Activa S/N', 'Activo/a', 'Activo/Baja', 'Activa/Cancelada', 'Activo / Inactivo', 'Sigue activa', 'Tiene bono activo', 'Currently active', 'Inactivo', 'Situación actual', 'Activo a día de hoy', 'Activo este mes', 'Fecha/Estado', 'Fecha - Estado',
 ];
 const DE_LA_PERSONA = ['Cliente activo', 'Estado cliente', 'Account Status', 'Customer Status'];
 const NO_SIGUE_ACTIVO = ['Baja', 'Cancelada', 'Caducado', 'Vencida', 'Expired', 'Congelada', 'Inactiva', 'Impagada'];
@@ -85,12 +85,38 @@ test('⚠️ si la del bono viene vacía, lo que diga la de la persona es lo ún
   for (const c of DE_LA_PERSONA) for (const v of NO_SIGUE_ACTIVO) for (const f of [una(`${c};Estado del bono`, `${v};`), una(`Estado;${c}`, `;${v}`)]) assert.ok(!entraActiva(f), `${c} = ${v}`);
   // Pero si la del bono dice que está activo, la persona puede estar de baja o deber algo.
   assert.ok(entraActiva(una('Estado;Estado cliente;Estado de pago', 'Activo;Baja;Vencido')));
+  // Y la del pago no cuenta ni así: «Vencido» es que debe.
+  assert.ok(entraActiva(una('Estado;Estado de pago', ';Vencido')));
 });
 
-test('lo que no es un estado no se toma por él', () => {
-  for (const c of ['Activation Date', 'Fecha de activación', 'Fecha de estado', 'Status date', 'Activo hasta', 'Active since', 'Estado civil', 'Email status', 'Estado suscripción newsletter', 'Meses activo', 'Días activa', 'Bonos activos', 'Renovación activa']) {
-    assert.equal(elegida(c), null, c);
+// Cabeceras que seguramente hablan de otra cosa. No se descartan: si el archivo dice «Baja» en alguna, tampoco entra activo.
+const DUDOSAS = [
+  'Fecha de activación', 'Fecha de estado', 'Status date', 'Estado civil', 'Email status', 'Estado suscripción newsletter', 'Meses activo', 'Días activa', 'Bonos activos', 'Active since',
+  'Renovación activa', 'Estado renovación', 'Estado bono anterior', 'Estado tarjeta', 'Waiver Status', 'Estado cuestionario', 'Last class status', 'Código de activación',
+];
+
+test('⚠️ una columna dudosa solo cuenta con una palabra clara: su «Baja» no entra activo, y su «3» o su fecha no estorban', () => {
+  for (const c of [...DUDOSAS, 'Activa en el centro', 'Pausa activa', 'Descuento activo', 'Activado', 'Activos/Bajas', 'Activas', 'Last Active']) {
+    for (const v of ['Baja', 'Cancelada', 'Caducado', 'Inactiva']) assert.ok(!entraActiva(una(c, v)), `${c} = ${v}`);
+    for (const v of ['3', '12/03/2026', 'No', 'Sí', 'Soltera', 'Completado', '']) assert.ok(entraActiva(una(c, v)), `${c} = ${v}`);
   }
+  for (const c of ['Fecha de alta', 'Provincia']) assert.equal(elegida(c), null, c);
+});
+
+test('una columna dudosa nunca le gana a la del estado ni la contradice', () => {
+  for (const c of DUDOSAS) {
+    for (const otra of ['Estado', 'Estado actual', 'Activa', 'Estado cliente', 'Estado de pago']) assert.equal(elegida(c, otra), otra, `${otra} antes que ${c}`);
+    for (const v of ['Baja', 'Caducado', 'No', 'Completado']) assert.ok(entraActiva(una(`Estado;${c}`, `Activo;${v}`)), `${c} = ${v}`);
+  }
+  // «Domiciliación activa: No» tampoco dice nada del bono, ni «Descuento activo: No».
+  for (const c of ['Domiciliación activa', 'Auto-renew active', 'Pausa activa', 'Descuento activo']) assert.ok(entraActiva(una(`Estado;${c}`, 'Activo;No')), c);
+  // Pero «Activado» o «Activa en el centro» sí pueden ser del bono: su «Baja» se contrasta.
+  for (const c of ['Activado', 'Activas', 'Activa en el centro']) for (const v of ['Activo', '']) assert.ok(!entraActiva(una(`Activa;${c}`, `${v};Baja`)), c);
+});
+
+test('«Completado» solo es un bono gastado donde se sabe que se habla del bono', () => {
+  for (const c of ['Estado', 'Status', 'Estado del bono', 'Membership Status']) assert.equal(leer('Completado', c), 'EXPIRADA', c);
+  for (const c of ['Estado actual', 'Estado cliente']) assert.ok(leerEstadoMembresia('Completed', c).motivo, c);
 });
 
 test('⚠️ la columna del pago o de otra cosa no se interpreta: «Completado» es pagado, no terminado', () => {

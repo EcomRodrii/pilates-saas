@@ -101,6 +101,7 @@ export async function POST(req: NextRequest) {
   const errores: { fila: number; email: string; motivo: string }[] = [];
   const paraInsertar: Record<string, unknown>[] = [];
   const vistosEnLote = new Set<string>();
+  const enArchivo = new Map<string, { estado: string; terminado: boolean }[]>();
   // El día del estudio (Madrid), no el de UTC: entre las 00:00 y las 02:00 era ayer.
   const hoy = hoyEnEstudio();
   let duplicadas = 0;
@@ -144,7 +145,8 @@ export async function POST(req: NextRequest) {
 
     const fechaInicio = parsearFecha(f.fechaInicio) ?? hoy;
     const clave = `${socioId}|${plan.id}`;
-    if (activasExistentes.has(clave) || vistosEnLote.has(clave) || yaConEseInicio.has(`${clave}|${fechaInicio}`)) {
+    const claveInicio = `${clave}|${fechaInicio}`;
+    if (activasExistentes.has(clave) || yaConEseInicio.has(claveInicio)) {
       duplicadas++;
       return;
     }
@@ -182,11 +184,21 @@ export async function POST(req: NextRequest) {
       return;
     }
     const { estado, fechaFin, sesionesRestantes } = ciclo;
-    // Sin fecha de inicio en el archivo todas empezarían «hoy», y un bono ya terminado taparía al que sigue activo: el
-    // terminado solo se compara con otro igual.
+    // Dentro del archivo, un bono ya terminado solo se compara con otros terminados: ni tapa al que sigue activo ni se
+    // pierde por venir detrás de él. Con la MISMA fecha de inicio son el mismo bono con dos estados, y no se elige.
     const terminado = estado === 'EXPIRADA' || estado === 'CANCELADA';
-    const claveInicio = `${clave}|${fechaInicio}${terminado && !parsearFecha(f.fechaInicio) ? `|${estado}` : ''}`;
-    if (yaConEseInicio.has(claveInicio)) {
+    const conFecha = parsearFecha(f.fechaInicio) !== null;
+    const previos = enArchivo.get(claveInicio) ?? [];
+    if (conFecha && previos.some((p) => p.terminado !== terminado)) {
+      errores.push({
+        fila: numFila, email: emailRaw,
+        motivo: 'Otra fila trae este mismo bono, con la misma fecha de inicio, y una dice que sigue activo y la otra que no: solo entra la primera. ' +
+          'Si son dos bonos, pon a cada uno su fecha de inicio y vuelve a subirlo.',
+      });
+      return;
+    }
+    const repetida = terminado ? previos.some((p) => p.terminado && (conFecha || p.estado === estado)) : vistosEnLote.has(clave) || previos.some((p) => !p.terminado);
+    if (repetida) {
       duplicadas++;
       return;
     }
@@ -195,7 +207,7 @@ export async function POST(req: NextRequest) {
     // Solo dedup-tracking de las que quedarán ACTIVA (una socia sí puede tener
     // varias históricas canceladas del mismo plan); y el mismo inicio nunca dos veces.
     if (estado === 'ACTIVA') vistosEnLote.add(clave);
-    yaConEseInicio.add(claveInicio);
+    enArchivo.set(claveInicio, [...previos, { estado, terminado }]);
 
     paraInsertar.push({
       id: `sus-${uid()}`,
