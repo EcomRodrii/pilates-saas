@@ -48,6 +48,7 @@ import { emiteFacturaAutomatica } from '../factura-automatica.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as SentryNext from '@sentry/nextjs';
 import { aplicarRenovacionServidor } from './renovacion-server.ts';
+import { reevaluarSinRomper } from '../lista-espera/reevaluar-sin-romper.ts';
 import { sellarFacturaDeRecibo, type ResultadoSellado } from './sellar-factura-server.ts';
 import { evaluarFeature } from './billing-rules.ts';
 import { hoyEnEstudio } from '../utils.ts';
@@ -159,6 +160,7 @@ export type ResultadoConfirmarCobro =
 
 /** Los efectos, inyectables para poder probar el orden sin red ni BD. */
 export interface DependenciasEfectos {
+  reevaluarEspera: (admin: SupabaseClient, p: { studioId: string; socioId: string | null }) => Promise<void>;
   renovar: (admin: SupabaseClient, p: { studioId: string; reciboId: string }) => Promise<unknown>;
   sellar: (admin: SupabaseClient, p: { studioId: string; reciboId: string; facturaId: string; origen?: 'automatica' | 'manual' }) => Promise<ResultadoSellado>;
   apuntarCaja: (admin: SupabaseClient, p: { studioId: string; reciboId: string; actor: ActorCobro | null }) => Promise<void>;
@@ -217,6 +219,7 @@ const DEPENDENCIAS: DependenciasEfectos = {
     const { enviarEmailReciboWebhook } = await import('../emails/enviar-recibo-webhook.ts');
     await enviarEmailReciboWebhook(admin, p);
   },
+  reevaluarEspera: (admin, p) => reevaluarSinRomper(admin, p.studioId, p.socioId),
 };
 
 export interface ParamsEfectosCobro {
@@ -230,6 +233,8 @@ export interface ParamsEfectosCobro {
   /** `false` cuando la entrega ya la hizo el llamador (compra web). */
   renovar?: boolean;
   notificar?: boolean;
+  /** `false` en una compra hecha PARA una clase: una subida de la espera le quitaría el hueco antes de reservarla. */
+  repasarEspera?: boolean;
   /** «Hacerle factura»: factura aunque el método no la saque sola (ver `efectosEnOrden`). */
   conFactura?: boolean;
   /** Reparación de un cobro que ya estaba: un sellado fallido no se re-reporta a Sentry. */
@@ -380,6 +385,9 @@ export async function aplicarEfectosCobro(
       });
     }
   }
+
+  // El pago puede haber devuelto el derecho a reservar: se repasan las colas en las que esperaba.
+  if (p.repasarEspera !== false) await d.reevaluarEspera(admin, { studioId: p.studioId, socioId: recibo.socioId });
 
   return {
     pasos, selladoOk, ...(numeroFactura ? { numeroFactura } : {}),

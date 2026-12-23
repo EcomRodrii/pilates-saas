@@ -10,6 +10,7 @@ import { leerCambioDeCuota, SIN_COBRAR_DIFERENCIA } from '@/lib/billing/cambio-c
 import { simularCambio } from '@/lib/membresias/simular-servidor';
 import { leerSimular } from '@/lib/membresias/simulacion';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
+import { reevaluarSinRomper } from '@/lib/lista-espera/reevaluar-sin-romper';
 
 export const dynamic = 'force-dynamic';
 
@@ -140,6 +141,8 @@ export async function POST(req: NextRequest) {
       },
     });
   }
+  // El plan nuevo puede cubrir actividades que el anterior no cubría.
+  await reevaluarSinRomper(admin, studioId, socioId);
   return NextResponse.json({
     ok: true, yaHecho: Boolean(hecho.ya_hecho),
     suscripcionId: hecho.suscripcion_id, reciboId: hecho.recibo_id, importe: decision.importe,
