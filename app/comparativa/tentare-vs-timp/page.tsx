@@ -78,7 +78,7 @@ const ANALISIS: SeccionAnalisis[] = [
     cuerpo: (
       <>
         <p>TIMP cotiza por centro y al mes, según los profesionales: Starter 50 € (1), Basic 85 € (3), Pro 130 € (10) y Premium 170 € (15), con pago mensual y algo menos en planes semestrales y anuales. Su web no aclara si el precio incluye IVA, y la contratación mínima en la mayoría de planes es de 3 meses.</p>
-        <p>Ejemplo para una sede con cuatro instructores y 40 clases de seis reservas en los últimos 30 días. Son 240 reservas. Si los cuatro cuentan como profesionales, la tarifa mensual de TIMP Pro es de 130 €. En Tentare, Founding Studio cuesta 29 € con IVA para ese volumen. Antes de decidir, confirma los impuestos y los módulos que necesitas en ambos planes.</p>
+        <p>Ejemplo para una sede con cuatro instructores y 40 clases de seis reservas en los últimos 30 días. Son 240 reservas. Si los cuatro cuentan como profesionales, la tarifa mensual de TIMP Pro es de 130 €. En Tentare, Founding Studio es gratis hasta 150 reservas en los últimos 30 días y, si pasas de ahí, 29 €/mes con IVA. Las 240 reservas del ejemplo superan ese límite. Antes de decidir, confirma los impuestos y los módulos que necesitas en ambos planes.</p>
         <p>Para comprobarlo, configura una clase de seis plazas y asigna dos <Link href="/funcionalidades/plazas-fijas">plazas fijas</Link>. Verifica que quedan cuatro libres y prueba a <Link href="/funcionalidades/sustituciones">sustituir al instructor</Link> sin perder las reservas.</p>
         <p><a href="https://timp.pro/precios/">Planes y límites de profesionales de TIMP</a> · <Link href="/precios">Planes de Tentare</Link></p>
       </>
