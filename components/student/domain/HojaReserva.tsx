@@ -80,8 +80,9 @@ export function HojaReserva({
   const abierta = bk !== 'idle';
   const esFinal = abierta && bk !== 'reviewing' && bk !== 'submitting';
   // La app cree que algo la cubre: se le pregunta al servidor qué pagaría de verdad (topes, pausa, baja, bono de respaldo).
+  // Sin mirar la sesión del navegador: un bono solo llega con datos autenticados, y quién es lo decide el servidor.
   const { estado: cobertura, recomprobar } = useCoberturaReserva({
-    activa: (bk === 'reviewing' || bk === 'submitting') && !desaparecida && !yaEmpezo && !!sesion?.socioId && (!!bono || pagaRecuperacion),
+    activa: (bk === 'reviewing' || bk === 'submitting') && !desaparecida && !yaEmpezo && (!!bono || pagaRecuperacion),
     studioId: estudio.id, sesionId: clase.id,
   });
   // Antes de enviar se vuelve a preguntar; mientras, la hoja no se cierra (la reserva saldría igual).
