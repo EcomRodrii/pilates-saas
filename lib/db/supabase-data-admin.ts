@@ -5032,9 +5032,9 @@ export async function ejecutarCancelacionReserva(
 
   // Tras una baja, la base vuelve a mirar la cobertura en la misma transacción que cancela.
   const trasBaja = params.motivoAviso === 'baja_cuota';
-  const { data, error } = await conReintentoPorInterbloqueo(() => trasBaja
-    ? admin.rpc('cancelar_reserva_tras_baja', { p_studio_id: params.studioId, p_reserva_id: params.reservaId })
-    : admin.rpc('cancelar_reserva_plaza', {
+  const { data, error } = trasBaja
+    ? await conReintentoPorInterbloqueo(() => admin.rpc('cancelar_reserva_tras_baja', { p_studio_id: params.studioId, p_reserva_id: params.reservaId }))
+    : await conReintentoPorInterbloqueo(() => admin.rpc('cancelar_reserva_plaza', {
       p_studio_id: params.studioId, p_reserva_id: params.reservaId, p_socio_id: params.socioId,
       p_omitir_penalizacion: params.omitirPenalizacion ?? false
     }));
