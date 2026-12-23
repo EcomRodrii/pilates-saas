@@ -21,6 +21,7 @@ import { semantic } from '@/lib/portal-tokens';
 // «15,3 €», no «15.3 €»: con códigos de porcentaje los céntimos son lo normal.
 // El mismo formato que la app de la alumna (lib/student/formato.ts).
 import { euros } from '@/lib/student/formato';
+import { desenlaceDeErrorDePago, MENSAJE_PAGO_CERRADO } from '@/lib/billing/error-de-pago';
 
 /**
  * El origen de Tentare, de donde el iframe de Stripe pide las letras: el que
@@ -38,7 +39,7 @@ function origenDelPago(origenTentare: string | undefined): string {
 export function CheckoutEmbebido({
   t, plan, clientSecret, publishableKey, stripeAccountId, onExito, onBizum, onCerrar,
   resumenClase, textoBoton, ventanaCancelacionHoras, datosPago, fuentePago, radioInput,
-  onProcesando, importeTotal, cuotaFrase, textosLegales, origenTentare, customerSessionClientSecret,
+  onProcesando, importeTotal, cuotaFrase, textosLegales, origenTentare, customerSessionClientSecret, onPagoCerrado,
 }: {
   t: ModoTokens;
   plan: PlanTarifa;
@@ -46,6 +47,11 @@ export function CheckoutEmbebido({
   publishableKey: string;
   stripeAccountId: string;
   onExito: () => void;
+  /**
+   * El cobro ya no se puede pagar (cancelado). Con esto, quien monta el formulario vuelve a preguntar al servidor, que
+   * dirá si hay plaza; sin ello se enseña `MENSAJE_PAGO_CERRADO`.
+   */
+  onPagoCerrado?: () => void;
   /**
    * Fallback con redirect avisado — reutiliza /api/stripe/checkout tal cual.
    * Opcional: sin `onBizum`, el botón no se pinta. Lo pasan tanto el Modo B
@@ -364,7 +370,7 @@ export function CheckoutEmbebido({
       >
         <FormularioPago
           textosLegales={textosLegales}
-          t={t} plan={plan} onExito={onExito} onBizum={onBizum} onCerrar={onCerrar} textoBoton={textoBoton}
+          t={t} plan={plan} clientSecret={clientSecret} onPagoCerrado={onPagoCerrado} onExito={onExito} onBizum={onBizum} onCerrar={onCerrar} textoBoton={textoBoton}
           ventanaCancelacionHoras={ventanaCancelacionHoras} datosPago={datosPago} onProcesando={onProcesando}
           importeTotal={importeTotal}
         />
@@ -375,8 +381,9 @@ export function CheckoutEmbebido({
 
 function FormularioPago({
   t, plan, onExito, onBizum, onCerrar, textoBoton, ventanaCancelacionHoras, datosPago, onProcesando, importeTotal,
-  textosLegales,
+  textosLegales, clientSecret, onPagoCerrado,
 }: {
+  clientSecret: string; onPagoCerrado?: () => void;
   t: ModoTokens; plan: PlanTarifa; onExito: () => void; onBizum?: (aceptaCondiciones: boolean) => void; onCerrar: () => void;
   /** Condiciones y privacidad del estudio, para leerlas junto al botón de pago. */
   textosLegales?: { politicaPrivacidad: string; terminosServicio: string } | null;
@@ -403,6 +410,8 @@ function FormularioPago({
   // aquí: nace SIN marcar y el botón de pagar no funciona hasta que la marca.
   const [acepta, setAcepta] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // El intento está cancelado: no se habla de la tarjeta.
+  const [cerrado, setCerrado] = useState(false);
   // `stripe` (useStripe) se pone en verdad en cuanto carga el SDK — antes de
   // que el PaymentElement (su propio iframe) termine de montarse y emita
   // `ready`. Con conexión lenta el botón quedaba pulsable en ese hueco:
@@ -422,6 +431,7 @@ function FormularioPago({
     if (!stripe || !elements || !elementoListo || enviando) return;
     marcarEnVuelo(true);
     setError(null);
+    setCerrado(false);
     // El 3DS que SÍ exige salir (banco sin soporte para el modal embebido,
     // poco común) navega a `return_url` — se queda en la MISMA página del
     // estudio (Modo B corre en su DOM), con un marcador en la query que el
@@ -468,6 +478,11 @@ function FormularioPago({
         : 'No hemos podido procesar el pago. Vuelve a intentarlo.');
       return;
     }
+    // Cómo ha quedado el intento. Stripe lo suele mandar con el error; si no, se le pregunta.
+    let estado = err?.payment_intent?.status;
+    if (err && !estado && err.code === 'payment_intent_unexpected_state') {
+      estado = (await stripe.retrievePaymentIntent(clientSecret).catch(() => undefined))?.paymentIntent?.status;
+    }
     marcarEnVuelo(false);
     if (err) {
       // El motivo REAL del rechazo, que hasta ahora se perdía: `err.message`
@@ -485,6 +500,14 @@ function FormularioPago({
       console.error('[checkout-embebido] pago rechazado', {
         type: err.type, code: err.code, declineCode: err.decline_code,
       });
+      const desenlace = desenlaceDeErrorDePago(estado);
+      if (desenlace === 'pagado') { onExito(); return; }
+      if (desenlace === 'cerrado') {
+        if (onPagoCerrado) { onPagoCerrado(); return; }
+        setCerrado(true);
+        setError(MENSAJE_PAGO_CERRADO);
+        return;
+      }
       setError(err.message ?? 'No se ha podido procesar el pago.');
       return;
     }
@@ -579,13 +602,15 @@ function FormularioPago({
           <AlertTriangle size={16} style={{ color: avisoColor, flexShrink: 0, marginTop: 1 }} />
           <div>
             <p style={{ fontSize: 12.5, fontWeight: 700, color: avisoColor }}>No hemos podido procesar el pago</p>
-            <p style={{ fontSize: 12, color: avisoColor, marginTop: 2 }}>{error} No se ha realizado ningún cargo.</p>
+            <p style={{ fontSize: 12, color: avisoColor, marginTop: 2 }}>{error}{!cerrado && ' No se ha realizado ningún cargo.'}</p>
             {/* Accionable, no solo diagnóstico: qué hacer ahora. El botón de
                 pagar ya vuelve solo a su estado normal (marcarEnVuelo(false)
                 antes de pintar este error). */}
-            <p style={{ fontSize: 12, fontWeight: 600, color: avisoColor, marginTop: 4 }}>
-              Revisa los datos de la tarjeta o prueba con otra e inténtalo de nuevo.
-            </p>
+            {!cerrado && (
+              <p style={{ fontSize: 12, fontWeight: 600, color: avisoColor, marginTop: 4 }}>
+                Revisa los datos de la tarjeta o prueba con otra e inténtalo de nuevo.
+              </p>
+            )}
           </div>
         </div>
       )}

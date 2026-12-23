@@ -457,6 +457,8 @@ export function HojaCompra({ textosLegales,
             cuotaFrase={estado.cuotaFrase}
             customerSessionClientSecret={estado.customerSessionClientSecret}
             onProcesando={setConfirmando}
+            // Cobro cancelado (su plaza apartada caducó u otro intento lo sustituyó): el servidor dice qué hay ahora.
+            onPagoCerrado={() => void arrancar()}
             onExito={() => { setConfirmando(false); void confirmarEntrega(estado.clientSecret); }}
             onBizum={plan && bizumPermitidoPara(plan.tipo) ? manejarBizum : undefined}
             onCerrar={onCerrar}
