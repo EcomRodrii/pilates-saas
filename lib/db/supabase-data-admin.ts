@@ -24,6 +24,7 @@ import { getLayout } from '@/lib/layout-data';
 import { puertaPublica, catalogoPaginaOculta } from '@/lib/publico/acceso-pagina';
 import { getThemePublicado } from '@/lib/theme-data';
 import { enviarEmailTransaccional, type DatosClaseEmail } from '@/lib/emails/send-server';
+import { consultaMapa, textoCancelacion } from '@/lib/student/ficha-clase-textos';
 import { uid, fechaLargaEstudio, horaEstudio, franjaLocalDe, hoyEnEstudio, inicioDelDiaEstudio, finDelDiaEstudio, masDias } from '@/lib/utils';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { escaparLike } from '@/lib/escapar-like';
@@ -1751,7 +1752,7 @@ export async function cancelarReservasDeSesion(
 
 async function datosClaseParaEmail(
   admin: SupabaseClient, studioId: string, sesionId: string,
-): Promise<(DatosClaseEmail & { inicioISO: string }) | null> {
+): Promise<(DatosClaseEmail & { inicioISO: string; tipoClaseId: string | null }) | null> {
   const { data: ses } = await admin
     .from('sesiones')
     .select('inicio, tipo_clase_id, sala_id, instructor_id, zoom_join_url')
@@ -1761,7 +1762,7 @@ async function datosClaseParaEmail(
     admin.from('tipos_clase').select('nombre').eq('id', ses.tipo_clase_id).maybeSingle(),
     ses.sala_id ? admin.from('salas').select('nombre').eq('id', ses.sala_id).maybeSingle() : Promise.resolve({ data: null }),
     ses.instructor_id ? admin.from('instructores').select('nombre').eq('id', ses.instructor_id).maybeSingle() : Promise.resolve({ data: null }),
-    admin.from('studios').select('nombre').eq('id', studioId).maybeSingle(),
+    admin.from('studios').select('nombre, direccion, ciudad').eq('id', studioId).maybeSingle(),
   ]);
   const inicio = new Date(ses.inicio as string);
   const fecha = fechaLargaEstudio(inicio);
@@ -1774,6 +1775,8 @@ async function datosClaseParaEmail(
     instructor: inst?.nombre ?? '',
     estudioNombre: studio?.nombre ?? 'Tentare',
     zoomJoinUrl: (ses.zoom_join_url as string | null) ?? null,
+    direccion: consultaMapa(studio?.direccion as string | null, studio?.ciudad as string | null),
+    tipoClaseId: (ses.tipo_clase_id as string | null) ?? null,
   };
 }
 
@@ -1795,6 +1798,37 @@ async function notificarPromocionEspera(
     // Una socia solo se promociona una vez por sesión: la clave la identifica.
     idempotencyKey: `promocion-${sesionId}-${socioId}`,
   });
+}
+
+// «Reserva confirmada» por correo: la que hace ella desde la web o el widget (o pagando online) y la que se confirma
+// más tarde. Nunca con la reserva pendiente o en lista de espera. Best-effort: la plaza ya es suya aunque falle.
+async function enviarCorreoReservaConfirmada(
+  admin: SupabaseClient, p: { studioId: string; socioId: string; sesionId: string; reservaId: string },
+): Promise<void> {
+  try {
+    const [{ data: socia }, datos] = await Promise.all([
+      admin.from('socios').select('nombre, email').eq('id', p.socioId).eq('studio_id', p.studioId).maybeSingle(),
+      datosClaseParaEmail(admin, p.studioId, p.sesionId),
+    ]);
+    if (!socia?.email || !datos || new Date(datos.inicioISO).getTime() <= Date.now()) return;
+    const pol = await cargarPoliticaEstudio(admin, p.studioId);
+    const horas = await resolverVentanaCancelacion(admin, p.studioId, datos.tipoClaseId, pol.ventanaHoras);
+    const aTiempo = new Date(datos.inicioISO).getTime() - Date.now() >= horas * 3_600_000;
+    await enviarEmailTransaccional({
+      tipo: 'reserva', to: socia.email, toName: socia.nombre ?? 'Cliente',
+      data: {
+        ...datos,
+        politica: horas > 0 ? textoCancelacion({ devolveriaCredito: aTiempo, horasVentana: horas }, { gastaSesion: false }) : null,
+      },
+      studioId: p.studioId,
+      // Un correo por reserva, aunque el camino se repita (Resend descarta la misma clave durante 24 h).
+      idempotencyKey: `reserva-${p.reservaId}`,
+    });
+  } catch (e) {
+    capturarExcepcion(e instanceof Error ? e : new Error(String(e)), {
+      tags: { area: 'reservas', op: 'correo-confirmacion' }, extra: { studioId: p.studioId, reservaId: p.reservaId },
+    });
+  }
 }
 
 // ─── Hechos de reserva: un dueño por hecho ──────────────────────────────────
@@ -1823,6 +1857,8 @@ async function trasReservaCreada(admin: SupabaseClient, p: {
   spotAsignado: string | null; canal: CanalReserva;
   /** Solo el mostrador puede decir que no («Avisar a la alumna» desmarcado). */
   avisarSocia?: boolean;
+  /** Correo «Reserva confirmada»: la web y el widget lo piden; pagando online (`canal: 'pago'`) sale siempre. */
+  correo?: boolean;
   reservaId: string;
   /**
    * Reintento del MISMO intento (mismo id de reserva): la primera vez pudo morir
@@ -1916,6 +1952,9 @@ async function trasReservaCreada(admin: SupabaseClient, p: {
     const { emitirReservaPendienteAprobacion } = await import('@/lib/notifications/emit');
     await emitirReservaPendienteAprobacion(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId });
   }
+  if (p.estado === 'CONFIRMADA' && (p.canal === 'pago' || p.correo)) {
+    await enviarCorreoReservaConfirmada(admin, p);
+  }
   return true;
 }
 
@@ -1998,6 +2037,7 @@ async function trasPlazaConfirmada(admin: SupabaseClient, p: {
   if (!efectosTrasConsumo('CONFIRMADA', consumo, p.reintento ?? false)) return;
   const { emitirReserva } = await import('@/lib/notifications/emit');
   await emitirReserva(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId, estado: 'CONFIRMADA' });
+  await enviarCorreoReservaConfirmada(admin, p);
 }
 
 /**
@@ -3236,6 +3276,8 @@ export async function crearReservaPublica(params: {
   reservaId?: string;
   /** `false`: no manda «reserva confirmada» (el lote ya le cuenta el resultado en pantalla). Sin él, avisa como siempre. */
   avisar?: boolean;
+  /** `true`: manda además el correo «Reserva confirmada» (web y widget). La app, WhatsApp y la API no lo piden. */
+  correo?: boolean;
   /**
    * Solo plaza real: con la clase llena la RPC rechaza (`aforo-lleno`) EN VEZ de apuntarla a la lista de espera. Para quien
    * reserva por un canal donde no se le puede preguntar a mitad de camino (WhatsApp: «¿te apunto a la espera?» es otro
@@ -3557,7 +3599,7 @@ export async function crearReservaPublica(params: {
   // Bono, analítica, gamificación y avisos: dueño único (ver `trasReservaCreada`).
   await trasReservaCreada(admin, {
     studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
-    estado, spotAsignado, canal: 'alumna', reservaId, consumoBono, consumibleBono, avisarSocia: params.avisar,
+    estado, spotAsignado, canal: 'alumna', reservaId, consumoBono, consumibleBono, avisarSocia: params.avisar, correo: params.correo,
   });
   // Se lee DESPUÉS de todo lo que descuenta, para decir el saldo que queda de verdad.
   const gastado = estado === 'CONFIRMADA' ? await gastoDeReserva(admin, params.studioId, reservaId).catch(() => null) : null;

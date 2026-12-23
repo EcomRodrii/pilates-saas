@@ -36,6 +36,9 @@ export interface DatosClaseEmail {
   // generó la reunión (lib/zoom-sync.ts). undefined = clase presencial, o
   // online pero la reunión aún no se ha creado (no bloquea el envío).
   zoomJoinUrl?: string | null;
+  // Solo para 'reserva': dirección del estudio y frase de cancelación de esa clase.
+  direccion?: string | null;
+  politica?: string | null;
 }
 
 // ⚠️ 'espera-sin-plaza' NO está en TIPOS_PLANTILLA_EDITABLES (plantillas-server)
@@ -79,7 +82,7 @@ async function renderPorTipo(
     case 'recordatorio':
       return { html: correoRecordatorio(clase), subject: asunto ?? `Recordatorio — ${d.claseNombre}` };
     case 'reserva':
-      return { html: correoReserva(clase), subject: asunto ?? `Reserva confirmada — ${d.claseNombre}` };
+      return { html: correoReserva({ ...clase, direccion: d.direccion, politica: d.politica }), subject: asunto ?? `Reserva confirmada — ${d.claseNombre}` };
     case 'espera-sin-plaza': {
       const sesiones = d.sesionesRestantes ?? 1;
       return {
