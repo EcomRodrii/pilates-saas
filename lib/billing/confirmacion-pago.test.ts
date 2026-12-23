@@ -106,7 +106,7 @@ test('conciliador: un 3DS sin resolver queda por confirmar, un rechazo se suelta
 });
 
 test('barrido: con la cuota cancelada sin reintentos no hay impago; se cancela el intento y se suelta', async () => {
-  const f = { ...recibo(), stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A', tras_cancelar_cuota: 'SIN_REINTENTOS' };
+  const f = { ...recibo(), cobro_off_session_clave: null, stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A', tras_cancelar_cuota: 'SIN_REINTENTOS' };
   const stripe = stripeCon('requires_action');
   const res = await barrerConfirmacionesPendientes(bd(f), stripe as never, { studioId: 's1', cuenta: 'acct', ahoraISO: '2026-03-20' },
     { confirmar: async () => {}, agotar: async () => { throw new Error('no debe agotarse'); } });
