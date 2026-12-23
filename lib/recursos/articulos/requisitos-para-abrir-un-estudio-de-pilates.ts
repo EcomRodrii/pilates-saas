@@ -192,7 +192,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Ningún trámite te obliga a tenerlo, pero desde la primera semana vas a necesitar un sitio donde tus clientes reserven, donde se cobren las cuotas y los bonos y desde donde salgan las facturas. Con hojas de cálculo y WhatsApp funciona mientras tienes diez clientes; con cincuenta, se te comen las tardes.',
+          texto: 'Ningún trámite te obliga a tenerlo, pero desde la primera semana vas a necesitar [un sitio donde tus clientes reserven](/soluciones/programa-de-gestion-para-estudio-de-pilates), donde se cobren las cuotas y los bonos y desde donde salgan las facturas. Con hojas de cálculo y WhatsApp funciona mientras tienes diez clientes; con cincuenta, se te comen las tardes.',
         },
         {
           t: 'lista',
