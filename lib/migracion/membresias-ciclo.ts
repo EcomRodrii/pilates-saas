@@ -66,10 +66,13 @@ export function cicloDeMembresiaImportada(args: {
  * Lo que falta para poder reanudar algún día lo que entra en PAUSA, o `null` si no falta nada.
  *
  * Reanudar solo lo devuelve a ACTIVA, con lo que tenga: un bono sin saldo quedaría sin sesiones que contar, y una
- * cuota sin fecha de fin no se renovaría ni se cobraría nunca. No se inventa ninguna de las dos cosas: se piden.
+ * cuota sin fecha de fin no se renovaría ni se cobraría nunca. Y con la fecha ya pasada volvería vencida: a la cuota se
+ * le irían cobrando los meses atrasados. No se inventa ninguna de esas cosas: se piden.
  */
 export function motivoPausaIncompleta(
   plan: Pick<PlanTarifa, 'tipo' | 'sesiones'>, ciclo: Pick<ResultadoCicloImportado, 'estado' | 'fechaFin' | 'sesionesRestantes'>,
+  /** Hoy en el día del estudio (YYYY-MM-DD). */
+  hoy: string,
 ): string | null {
   if (ciclo.estado !== 'PAUSADA') return null;
   if (plan.tipo === 'BONO' && plan.sesiones !== null && ciclo.sesionesRestantes === null) {
@@ -77,6 +80,9 @@ export function motivoPausaIncompleta(
   }
   if (plan.tipo === 'MENSUAL' && ciclo.fechaFin === null) {
     return 'Está en pausa y no dice hasta cuándo está pagada. Escribe su fecha de fin en el archivo: sin ella, al reanudarla no se renovaría.';
+  }
+  if (ciclo.fechaFin !== null && ciclo.fechaFin < hoy) {
+    return `Está en pausa y su fecha de fin ya pasó (${ciclo.fechaFin.split('-').reverse().join('/')}). Escribe hasta cuándo le valdrá al reanudarla o, si ya terminó, ponla como caducada.`;
   }
   return null;
 }

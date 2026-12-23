@@ -176,18 +176,26 @@ export async function POST(req: NextRequest) {
       saldoArchivo: sesionesCsv,
       hoy,
     });
-    const pausaIncompleta = motivoPausaIncompleta(plan as { tipo: 'MENSUAL' | 'BONO' | 'PUNTUAL'; sesiones: number | null }, ciclo);
+    const pausaIncompleta = motivoPausaIncompleta(plan as { tipo: 'MENSUAL' | 'BONO' | 'PUNTUAL'; sesiones: number | null }, ciclo, hoy);
     if (pausaIncompleta) {
       errores.push({ fila: numFila, email: emailRaw, motivo: pausaIncompleta });
       return;
     }
     const { estado, fechaFin, sesionesRestantes } = ciclo;
+    // Sin fecha de inicio en el archivo todas empezarían «hoy», y un bono ya terminado taparía al que sigue activo: el
+    // terminado solo se compara con otro igual.
+    const terminado = estado === 'EXPIRADA' || estado === 'CANCELADA';
+    const claveInicio = `${clave}|${fechaInicio}${terminado && !parsearFecha(f.fechaInicio) ? `|${estado}` : ''}`;
+    if (yaConEseInicio.has(claveInicio)) {
+      duplicadas++;
+      return;
+    }
     if (ciclo.caducada) caducadas++;
     if (ciclo.cuotaConRenovacion && ciclo.estado === 'ACTIVA') conRenovacion++;
     // Solo dedup-tracking de las que quedarán ACTIVA (una socia sí puede tener
     // varias históricas canceladas del mismo plan); y el mismo inicio nunca dos veces.
     if (estado === 'ACTIVA') vistosEnLote.add(clave);
-    yaConEseInicio.add(`${clave}|${fechaInicio}`);
+    yaConEseInicio.add(claveInicio);
 
     paraInsertar.push({
       id: `sus-${uid()}`,

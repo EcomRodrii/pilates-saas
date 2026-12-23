@@ -5,7 +5,7 @@
 // (coma, punto y coma —Excel en español— o tabulador). Puro y testeable.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { columnaDeEstado, leerEstadoMembresia } from './migracion/estado-membresia.ts';
+import { columnaDeEstado, diceQueNoSigueActivo, leerEstadoMembresia, otrasColumnasDeEstado } from './migracion/estado-membresia.ts';
 import type { EstadoSuscripcion } from './types.ts';
 import { hoyEnEstudio } from './utils.ts';
 
@@ -672,6 +672,7 @@ export function validarFilasMembresia(
   const val = (fila: string[], idx: number) => (idx >= 0 && idx < fila.length ? fila[idx].trim() : '');
     // Momence/Mindbody exportan MM/DD: se deduce mirando la columna entera.
   const orden = inferirOrdenFecha([...columna(rows, mapeo.fecha_inicio) , ...columna(rows, mapeo.fecha_fin)]);
+  const otrasDeEstado = mapeo.estado >= 0 ? otrasColumnasDeEstado(cabeceras, mapeo.estado, new Set(Object.values(mapeo))) : [];
   return rows.map((fila, i) => {
     const emailRaw = val(fila, mapeo.email);
     const email = emailRaw.toLowerCase();
@@ -685,7 +686,12 @@ export function validarFilasMembresia(
     const sesiones = saldoIlegible ? null : (sesionesParsed as number | null);
     const fechaInicio = mapeo.fecha_inicio >= 0 ? parsearFecha(val(fila, mapeo.fecha_inicio), orden) : null;
     const fechaFin = mapeo.fecha_fin >= 0 ? parsearFecha(val(fila, mapeo.fecha_fin), orden) : null;
-    const { estado, motivo: estadoIlegible } = leerEstadoMembresia(val(fila, mapeo.estado), cabeceras[mapeo.estado]);
+    const leido = leerEstadoMembresia(val(fila, mapeo.estado), cabeceras[mapeo.estado]);
+    const contraria = leido.motivo || (leido.estado ?? 'ACTIVA') !== 'ACTIVA' ? undefined
+      : otrasDeEstado.find((i) => diceQueNoSigueActivo(val(fila, i), cabeceras[i]));
+    const estadoIlegible = contraria === undefined ? leido.motivo
+      : `«${cabeceras[contraria]}» dice «${val(fila, contraria)}» y «${cabeceras[mapeo.estado]}» no dice lo mismo. Deja en el archivo solo la columna del estado del bono.`;
+    const estado = estadoIlegible ? null : leido.estado;
 
     const datos: FilaMembresia = { email, plan, sesiones, fechaInicio, fechaFin, estado };
     const base = { fila: i + 1, datos };

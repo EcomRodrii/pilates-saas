@@ -109,6 +109,29 @@ test('⚠️ lo congelado entra en pausa; si no dice con qué se reanudaría, no
   assert.match(r.errores[1].motivo, /hasta cuándo está pagada/);
 });
 
+test('⚠️ en pausa con la fecha de fin ya pasada: se pide la buena, porque al reanudarla nacería vencida', async () => {
+  const r = await importar([
+    fila(0, 'Congelada', { plan: 'Mensual', fechaInicio: '2025-01-01', fechaFin: '2025-02-01' }),
+    fila(1, 'Pausada', { sesiones: 4, fechaInicio: '2020-01-10' }), fila(2, 'Pausada', { sesiones: 4, fechaFin: hoy }),
+  ]);
+  assert.deepEqual(insertadas.map((f) => [f.socio_id, f.estado]), [['socia-2', 'PAUSADA']]);
+  assert.deepEqual(r.errores.map((e) => e.fila), [1, 2]);
+  assert.match(r.errores[0].motivo, /su fecha de fin ya pasó \(01\/02\/2025\)/);
+});
+
+test('⚠️ sin fecha de inicio, un bono terminado de la misma tarifa no tapa al que sigue activo', async () => {
+  const r = await importar([
+    fila(0, 'Vencida', { sesiones: 0, fechaInicio: null }), fila(0, 'Vencida', { sesiones: 0, fechaInicio: null }), fila(0, 'Activa', { sesiones: 7, fechaInicio: null }),
+  ]);
+  assert.deepEqual(insertadas.map((f) => [f.estado, f.sesiones_restantes]), [['EXPIRADA', 0], ['ACTIVA', 7]]);
+  assert.equal(r.duplicadas, 1);
+});
+
+test('con fecha de inicio, el mismo bono no entra dos veces aunque cambie el estado', async () => {
+  const r = await importar([fila(0, 'Vencida', { sesiones: 0 }), fila(0, 'Activa', { sesiones: 7 })]);
+  assert.deepEqual([insertadas.length, insertadas[0]?.estado, r.duplicadas], [1, 'EXPIRADA', 1]);
+});
+
 test('sin estado en el archivo: activa con su bono, o caducada si su fecha ya pasó', async () => {
   const r = await importar([fila(0, null), fila(1, ''), fila(2, '  '), fila(3, undefined), fila(4, null, { fechaInicio: '2020-01-10' })]);
   assert.deepEqual(r.errores, []);

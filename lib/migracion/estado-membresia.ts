@@ -39,12 +39,20 @@ const POR_PALABRA = new Map(
 const limpia = (s: string) =>
   s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\s_-]+/g, ' ').replace(/\.+$/, '').trim();
 
+const BONO = '(?:bono|abono|membresia|membership|suscripcion|subscription|contrato|contract|plan|pack|cuota|tarifa)';
+const PERSONA = '(?:clienta|cliente|socia|socio|alumna|alumno|usuaria|usuario|miembro|client|customer|member|user|account|cuenta)';
+const palabra = (p: string) => new RegExp(`(^| )${p}( |$)`);
+const RE_BONO = palabra(BONO);
+const RE_PERSONA = palabra(PERSONA);
+const RE_PAGO = palabra('(?:pagos?|pagad[ao]|cobros?|payments?|paid|billing|facturas?|invoices?)');
+const RE_INACTIVA = palabra('inactiv[aeo]');
 const RE_SI = /^(si|yes|true|verdadero|1|x)$/;
-/** Columnas de sí o no que preguntan si está activa: «Activa», «¿Activo?», «Bono activo», «isActive». Nunca «Inactivo». */
-const preguntaSiEstaActiva = (cabecera: string) => {
-  const c = limpia(cabecera.replace(/([a-z])([A-Z])/g, '$1 $2'));
-  return /(^|[^a-z])(activa|activo|active|vigente)([^a-z]|$)/.test(c) && !/(^|[^a-z])(no|not|in)([^a-z]|$)/.test(c);
-};
+/** «Activa», «¿Activo?», «Bono activo», «isActive», «Activa (sí/no)»… Lista cerrada: «Sin bono activo» o «Meses activo» no preguntan eso. */
+const RE_SI_ESTA_ACTIVA = new RegExp(`^(es |is ?|esta )?((${BONO}|${PERSONA}) )?(es |is |esta )?(activ[ao]|active|vigente)( (si|yes) no)?$`);
+
+/** El nombre de una columna en palabras sueltas: «isActive» = «is active», «Status (updated)» = «status updated». */
+const nombreDeColumna = (c: string) =>
+  limpia(c.replace(/([a-z])([A-Z])/g, '$1 $2')).replace(/[^a-z0-9]+/g, ' ').trim();
 
 export interface EstadoLeido {
   /** `null` = el archivo no dice nada, o lo que dice no se entiende (y entonces hay `motivo`). */
@@ -54,14 +62,19 @@ export interface EstadoLeido {
 }
 
 /**
- * @param cabecera Nombre de la columna. Solo hace falta para «Sí»: bajo «Activa» es un estado; bajo cualquier otra
- *   («Cancelada», «Inactivo») significaría lo contrario, así que ahí no se da por buena.
+ * @param cabecera Nombre de la columna. «Sí» bajo «Activa» es un estado; bajo cualquier otra («Cancelada», «Inactivo»)
+ *   significaría lo contrario, así que ahí no se da por bueno. Y bajo «Estado de pago», «Completado» es pagado y
+ *   «Vencido» es que debe: esa columna no dice nada del bono, y no se interpreta.
  */
 export function leerEstadoMembresia(celda: string | null | undefined, cabecera?: string): EstadoLeido {
   const original = String(celda ?? '').trim();
   if (!original) return { estado: null };
+  const columna = nombreDeColumna(cabecera ?? '');
+  if (RE_PAGO.test(columna)) {
+    return { estado: null, motivo: `La columna «${cabecera}» habla del pago, no de si el bono sigue activo. Déjala sin asignar o elige la del estado.` };
+  }
   const texto = limpia(original);
-  const estado = POR_PALABRA.get(texto) ?? (cabecera && RE_SI.test(texto) && preguntaSiEstaActiva(cabecera) ? 'ACTIVA' : null);
+  const estado = POR_PALABRA.get(texto) ?? (RE_SI.test(texto) && RE_SI_ESTA_ACTIVA.test(columna) ? 'ACTIVA' : null);
   if (estado) return { estado };
   return {
     estado: null,
@@ -70,19 +83,48 @@ export function leerEstadoMembresia(celda: string | null | undefined, cabecera?:
   };
 }
 
-const RE_NO_ES_ESTADO = /fecha|date|hasta|until|desde|since|activacion|activation|civil|mail|correo/;
-const RE_DE_PAGO = /pago|cobro|payment|billing|factura|invoice/;
-const RE_DE_LA_MEMBRESIA = /bono|abono|membresia|membership|suscripcion|subscription|contrato|contract|plan|pack|cuota|tarifa/;
+const RE_NO_ES_ESTADO = /^(fecha|date) | (fecha|date|hasta|until|desde|since)$|(^| )(civil|marital|e ?mail|mail|correo)( |$)/;
 
 /**
- * La columna del estado del bono entre las que llevan «estado», «status» o «activa» en el nombre y no son de otro campo.
- * «Fecha de activación» o «Estado civil» no lo son. Con varias, manda la que habla del bono («Membership Status»)
- * antes que la de la persona («Status»), y la del pago queda la última.
+ * Cuánto se puede fiar uno de que esa columna lleve el estado del BONO (0 = lo dice su nombre), o `null` si es otra cosa:
+ * «Fecha de activación», «Estado civil»… Una que solo hable de la persona o del pago se elige si no hay otra: así su
+ * «Baja» o su «Impagado» se ven y se explican, en vez de entrar como un bono activo.
  */
+function confianzaComoEstado(cabecera: string): number | null {
+  const h = nombreDeColumna(cabecera);
+  if (RE_NO_ES_ESTADO.test(h)) return null;
+  const esEstado = /estado|status|estatus/.test(h) || /^situacion( del? (la )?|$)/.test(h);
+  if (!esEstado && !RE_SI_ESTA_ACTIVA.test(h) && !RE_INACTIVA.test(h)) return null;
+  if (RE_PAGO.test(h)) return 5;
+  if (RE_PERSONA.test(h) && !RE_BONO.test(h)) return 4;
+  if (!esEstado) return 3;
+  if (RE_BONO.test(h)) return 0;
+  return /^(estado|status|estatus|situacion)$/.test(h) ? 1 : 2;
+}
+
+/** La columna del estado del bono, o -1. A igual confianza, la primera. */
 export function columnaDeEstado(cabeceras: string[], usadas: ReadonlySet<number>): number {
-  const orden = (h: string) => (RE_DE_PAGO.test(h) ? 2 : RE_DE_LA_MEMBRESIA.test(h) ? 0 : 1);
   return cabeceras
-    .map((h, i) => ({ i, h: limpia(h) }))
-    .filter(({ i, h }) => !usadas.has(i) && /estado|status|activ[ao]/.test(h) && !RE_NO_ES_ESTADO.test(h))
-    .sort((a, b) => orden(a.h) - orden(b.h) || a.i - b.i)[0]?.i ?? -1;
+    .map((c, i) => ({ i, orden: usadas.has(i) ? null : confianzaComoEstado(c) }))
+    .filter((c): c is { i: number; orden: number } => c.orden !== null)
+    .sort((a, b) => a.orden - b.orden || a.i - b.i)[0]?.i ?? -1;
+}
+
+/**
+ * Las demás columnas que también hablan del estado del bono, con tanta confianza como la elegida o más («Status» junto a
+ * «Membership Status»). Si alguna dice que no sigue activo y la elegida no, la fila no se importa: no se escoge la que lo
+ * dejaría activo. La de la persona o la del pago no cuentan junto a la del bono: pueden decir otra cosa.
+ */
+export function otrasColumnasDeEstado(cabeceras: string[], elegida: number, usadas: ReadonlySet<number>): number[] {
+  const tope = Math.max(1, confianzaComoEstado(cabeceras[elegida] ?? '') ?? 1);
+  return cabeceras.flatMap((c, i) => {
+    const orden = usadas.has(i) ? null : confianzaComoEstado(c);
+    return orden !== null && orden < 5 && (orden <= tope || orden === 3) ? [i] : [];
+  });
+}
+
+/** Terminado, cancelado, en pausa… o «No» en una columna que pregunta si está activa. Vacío no dice nada. */
+export function diceQueNoSigueActivo(celda: string, cabecera: string): boolean {
+  const { estado, motivo } = leerEstadoMembresia(celda, cabecera);
+  return motivo ? RE_SI_ESTA_ACTIVA.test(nombreDeColumna(cabecera)) : estado !== null && estado !== 'ACTIVA';
 }
