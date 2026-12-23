@@ -29,8 +29,8 @@ export function FranjaCifras({ hoy, verFinanzas, verClientes, estado }: { hoy: s
 
   return (
     <section aria-label="Últimos 30 días" className="relative flex flex-wrap items-center gap-x-10 gap-y-3 text-left">
-      <p className="text-[13px] text-muted-foreground">Últimos 30 días</p>
-      <dl className="flex flex-1 flex-wrap items-start justify-center gap-x-10 gap-y-3">
+      <p className="w-full text-[13px] text-muted-foreground sm:w-auto">Últimos 30 días</p>
+      <dl className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-1 sm:flex-wrap sm:items-start sm:justify-center sm:gap-x-10">
         <Cifra titulo="Reservas" valor={total(datos.reservas)} serie={datos.reservas} />
         {verFinanzas && <Cifra titulo="Ingresos" valor={<CifraPrivada inline>{formatoEuros(total(datos.ingresos))}</CifraPrivada>} serie={datos.ingresos} />}
         {verClientes && <Cifra titulo="Clientes nuevos" valor={total(datos.altas)} serie={datos.altas} />}

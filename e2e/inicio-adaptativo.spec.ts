@@ -93,3 +93,36 @@ test('la recomendación se anuncia en grande y se puede descartar', async ({ pag
   await anuncio.getByRole('button', { name: /^Descartar/ }).click();
   await expect(home(page).locator(`[data-recomendacion="${id}"]`)).toHaveCount(0);
 });
+
+const BAJA = { id: 'bi-1', instructora: 'Laura Martín', clase: 'Reformer', inicio: '2026-09-18T08:00:00Z', antelacionMinutos: 180, motivo: 'Un imprevisto' };
+
+async function sembrarBaja(page: Page) {
+  await page.route((u) => u.pathname === '/api/equipo/bajas-instructora', (r) => json(r, { bajas: [BAJA] }));
+}
+
+test('lo pendiente se decide en su pantalla: un aviso antiguo al Inicio lleva a Calendario', async ({ page }) => {
+  await preparar(page);
+  await sembrarBaja(page);
+  await ir(page, 'dashboard#decidir-bajas-equipo');
+  await expect(page).toHaveURL(/\/calendario/);
+  const bloque = page.locator('[data-decisiones="/calendario"]');
+  await expect(bloque).toHaveAttribute('open', '');
+  await expect(bloque.getByTestId('bajas-por-revisar')).toContainText('Laura Martín');
+});
+
+test('en Calendario sale plegado y se abre al pulsarlo', async ({ page }) => {
+  await preparar(page);
+  await sembrarBaja(page);
+  await ir(page, 'calendario');
+  const bloque = page.locator('[data-decisiones="/calendario"]');
+  await expect(bloque).not.toHaveAttribute('open', '');
+  await bloque.getByText('Esperan tu decisión').click();
+  await expect(bloque.getByTestId('bajas-por-revisar')).toBeVisible();
+});
+
+test('en Cobros están las de dinero, abiertas', async ({ page }) => {
+  await preparar(page);
+  await page.route('**/rest/v1/penalizaciones**', (r) => json(r, [{ id: 'pen-1', socio_id: 'soc-1', importe: 12, tipo: 'NO_SHOW', detectada_en: '2026-09-10T09:00:00Z' }]));
+  await ir(page, 'cobros');
+  await expect(page.locator('[data-decisiones="/cobros"]')).toContainText('1 penalización pendiente de aprobar');
+});
