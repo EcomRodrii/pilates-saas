@@ -15,6 +15,7 @@ import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
+import { compraPagaLaClase, MENSAJES_PLAZA } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { claveDePagoDeClase, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
 import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
 import { anclarCobroDeCompra, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
@@ -300,7 +301,7 @@ export async function POST(req: NextRequest) {
 
   const { data: plan, error: errPlan } = await admin
     .from('planes_tarifa')
-    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses')
+    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses, sesiones')
     .eq('id', body.planId)
     .maybeSingle();
   if (errPlan || !plan) {
@@ -534,8 +535,12 @@ export async function POST(req: NextRequest) {
     if (new Date(sesion.inicio as string).getTime() <= Date.now()) {
       return conCorsWidget(req, NextResponse.json({ error: 'Esta clase ya ha empezado' }, { status: 409 }));
     }
-    const { data: tiposDelPlan } = await admin
+    const { data: tiposDelPlan, error: errTiposDelPlan } = await admin
       .from('plan_tipos_clase').select('tipo_clase_id').eq('plan_id', body.planId);
+    // Sin poder leer qué cubre el plan no se cobra: podría venderse algo que no paga esta clase.
+    if (errTiposDelPlan) {
+      return conCorsWidget(req, NextResponse.json({ error: MENSAJES_PLAZA.error, codigo: 'error' }, { status: 503 }));
+    }
     // Sin filas = el plan cubre TODOS los tipos (mismo criterio que
     // hidratarTiposDePlanes/tieneEntitlementActivo en el resto del repo).
     if (tiposDelPlan && tiposDelPlan.length > 0 && !tiposDelPlan.some(t => t.tipo_clase_id === sesion.tipo_clase_id)) {
@@ -575,6 +580,7 @@ export async function POST(req: NextRequest) {
     // matrícula, crear Customer o PaymentIntent (P06 · Fase A). Si no, 409 sin nada creado.
     const plazaClase = await comprobarPlazaAntesDeCobrar(admin, {
       studioId: body.studioId, sesionId: body.sesionId, socioId, email: socioEmail, spotId: body.spotId ?? null,
+      conCompra: compraPagaLaClase({ tipo: plan.tipo as string, sesiones: plan.sesiones as number | null }),
     });
     if (!plazaClase.ok) {
       return conCorsWidget(req, NextResponse.json(
