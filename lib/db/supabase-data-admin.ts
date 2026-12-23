@@ -1,4 +1,5 @@
 import 'server-only';
+import { avisoDeListaDeEspera } from '@/lib/reservar/aviso-lista-espera';
 import { after } from 'next/server';
 import { trocear } from '@/lib/trocear';
 import { renovacionPorPagar, type FilaReciboRenovacion } from '@/lib/billing/renovacion-sin-tarjeta';
@@ -3213,7 +3214,13 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
   }
   const origen = ev.pagador?.origen ?? 'ninguno';
   const de = ev.pagador?.suscripcion_id ? await planYSaldo(admin, p.studioId, ev.pagador.suscripcion_id) : null;
-  return { puede: true, estado: ev.estado ?? 'CONFIRMADA', paga: { origen, ...(de ?? {}) } };
+  const avisoEspera = ev.estado === 'LISTA_ESPERA' && tipoClaseId
+    ? await avisoDeListaDeEspera(admin, { studioId: p.studioId, socioId: p.socioId, tipoClaseId, inicioISO }, {
+      tieneRecuperacion: () => tieneRecuperacionDisponible(admin, p.studioId, p.socioId),
+      nombreDePlan: async (id) => (await planYSaldo(admin, p.studioId, id))?.nombre ?? null,
+    })
+    : null;
+  return { puede: true, estado: ev.estado ?? 'CONFIRMADA', paga: { origen, ...(de ?? {}) }, ...(avisoEspera ? { avisoEspera } : {}) };
 }
 
 // Crea una reserva respetando aforo/lista de espera (booking-logic) y consume

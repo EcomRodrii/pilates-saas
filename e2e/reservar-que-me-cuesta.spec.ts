@@ -173,3 +173,32 @@ test('sin sesión no se afirma nada sobre el saldo de nadie', async ({ page }) =
   await expect(page.getByText(/tu Bono/)).toHaveCount(0);
   await expect(page.getByText(/15\s?€/)).toHaveCount(0);
 });
+
+// «Confirma tu plaza»: la otra puerta (enlace directo, alta recién aceptada), que no pasa por la ficha.
+async function abrirConfirmar(page: Page) {
+  await page.goto(`/reservar/${SLUG}?sesion=${SESION_REFORMER}&directo=1`);
+  await expect(page.getByText('Confirma tu plaza')).toBeVisible({ timeout: 150_000 });
+}
+
+test('confirmar: si el servidor dice que no, se lee el motivo antes de pulsar y no se puede reservar', async ({ page }) => {
+  const motivo = 'Tu cuota no tiene sesiones disponibles para esta clase';
+  await sembrar(page, { puede: false, codigo: 'limite-mensual', error: motivo });
+  await abrirConfirmar(page);
+
+  await expect(page.getByTestId('confirmar-no-puede')).toContainText(motivo, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Confirmar reserva' })).toBeDisabled();
+});
+
+test('lista de espera con la cuota agotada: se avisa antes de apuntarse y no se promete después', async ({ page }) => {
+  const aviso = 'Tu cuota no tiene clases disponibles para esta: si se libera una plaza, no se te asignará.';
+  await sembrar(page, { puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, avisoEspera: aviso });
+  await page.route('**/api/public/reserva**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'LISTA_ESPERA' }) }));
+  await abrirConfirmar(page);
+  await expect(page.getByText(aviso)).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+
+  await expect(page.getByText(/Eres la nº 1 en la lista/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(aviso)).toBeVisible();
+  await expect(page.getByText(/te avisaremos/i)).toHaveCount(0);
+});

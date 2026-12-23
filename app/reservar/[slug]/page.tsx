@@ -31,6 +31,9 @@ import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaC
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
+import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
+import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
+import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 import {
   contarReservasActivasFuturas,
   aperturaPendiente, heredaOverride, instanteDeApertura, puedeReservarPorAntelacionMaxima, puedeReservarPorVentanaMinima,
@@ -1388,6 +1391,18 @@ export default function ReservarPage() {
   // vista, y el servidor decide si la persona puede estrenarla
   // (lib/billing/clase-prueba.ts): aquí nada es la puerta, todo es escaparate.
   const modoPrueba = searchParams.get('prueba') === '1';
+
+  // «Confirma tu plaza» (quien llega por los pasos, no por la ficha): antes de gastar nada se dice quién paga, con la
+  // misma consulta. La prueba no se consulta: su bono se concede al reservar.
+  const { estado: coberturaConfirm, recomprobar: recomprobarConfirm } = useCoberturaConsultada(
+    loginStep === 'confirm' && socia && bookingSesionId && !modoPrueba ? consultarCobertura : null, bookingSesionId ?? '',
+  );
+  const avisoEsperaConfirm = avisoDeEspera(coberturaConfirm);
+  // La clase en la que quien paga cambió al confirmar: hay que volver a tocar.
+  const [revisadaConfirm, setRevisadaConfirm] = useState<string | null>(null);
+  // Lo que se avisó al apuntarse a la espera: la pantalla de después no puede prometer lo contrario.
+  const [avisoApuntada, setAvisoApuntada] = useState<string | null>(null);
+  const revisandoRef = useRef(false);
   const ofertasPrueba = useMemo(
     () => (modoPrueba ? planesTarifa.filter(p => p.activo && p.esPrueba === true).sort((a, b) => a.precio - b.precio) : []),
     [modoPrueba, planesTarifa],
@@ -2419,6 +2434,20 @@ export default function ReservarPage() {
     } finally {
       confirmandoRef.current = false;
       setConfirmando(false);
+    }
+  }
+
+  async function confirmarTrasRevisar() {
+    if (revisandoRef.current) return;
+    revisandoRef.current = true;
+    try {
+      const sigue = await recomprobarConfirm();
+      setRevisadaConfirm(sigue ? null : bookingSesionId);
+      if (!sigue) return;
+      setAvisoApuntada(avisoEsperaConfirm);
+      await handleConfirm();
+    } finally {
+      revisandoRef.current = false;
     }
   }
 
@@ -4653,7 +4682,7 @@ export default function ReservarPage() {
                   {esperaPos && (
                     <p className="text-[var(--portal-muted-2)] text-sm mt-1">Eres la <span className="font-bold text-[var(--portal-ink)]">nº {esperaPos}</span> en la lista.</p>
                   )}
-                  <p className="text-[var(--portal-muted-2)] text-sm mt-1">{textosReservar.listaEspera || 'Si se libera una plaza, te avisaremos por email.'}</p>
+                  <p className="text-[var(--portal-muted-2)] text-sm mt-1">{avisoApuntada ?? (textosReservar.listaEspera || 'Si se libera una plaza, te avisaremos por email.')}</p>
                 </div>
                 <button onClick={closeBooking}
                   className={BOTON_SECUNDARIO}>
@@ -5035,7 +5064,7 @@ export default function ReservarPage() {
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
-                      Clase llena — lista de espera. {textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
+                      Clase llena — lista de espera. {avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
                     </p>
                   )}
                   {(() => {
@@ -5149,7 +5178,37 @@ export default function ReservarPage() {
                     })()}
                   </div>
                 )}
-                <button onClick={handleConfirm} disabled={confirmando}
+                {(() => {
+                  // Con la clase llena el aviso ya va arriba, en la línea de la lista de espera.
+                  if (avisoEsperaConfirm && bookingSesion.ocupadas >= bookingSesion.aforoMaximo) return null;
+                  const previsto = pagoPrevisto(cobertura(bookingSesion.tipoClaseId));
+                  const vista = vistaCobertura(coberturaConfirm, { hora: fmtTime(bookingSesion.inicio), nombre: '', visto: previsto?.origen ?? 'bono' });
+                  if (!vista) return null;
+                  if (vista.tipo === 'rechazo') {
+                    return (
+                      <div role="status" data-testid="confirmar-no-puede" className="mb-3 px-4 py-3 rounded-xl text-sm text-destructive bg-destructive/10 border border-destructive/30" style={{ color: colorPeligro }}>
+                        {vista.mensaje}
+                        {seArreglaComprandoPorCodigo(vista.codigo) && (
+                          <>
+                            {' '}
+                            <a href={`/portal/${slug}/comprar`} {...(embedMode ? { target: '_blank', rel: 'noopener' } : {})}
+                              className="font-semibold underline underline-offset-2">Comprar un bono</a>
+                          </>
+                        )}
+                      </div>
+                    );
+                  }
+                  return (
+                    <p role="status" data-testid="confirmar-como-pagas" className="mb-3 text-[var(--portal-ink)] text-sm font-medium text-center">
+                      {[vista.nombre, vista.detalle].filter(Boolean).join(' · ')}
+                    </p>
+                  );
+                })()}
+                {revisadaConfirm === bookingSesionId && !(coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede) && (
+                  <p role="status" className="mb-3 text-warning text-xs font-medium text-center">Revisa cómo vienes y vuelve a confirmar.</p>
+                )}
+                <button onClick={() => void confirmarTrasRevisar()}
+                  disabled={confirmando || coberturaConfirm.fase === 'comprobando' || (coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede)}
                   className={BOTON_PRIMARIO}
                   style={{ backgroundColor: PRIMARY }}>
                   {confirmando

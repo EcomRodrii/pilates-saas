@@ -32,7 +32,7 @@ import { cuandoSeAbre, etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
 import { useCoberturaConsultada, type ConsultaCobertura } from '@/lib/reservar/use-cobertura-consultada';
 import type { PagoPrevisto } from '@/lib/reservar/cobertura';
-import { vistaCobertura } from '@/lib/student/cobertura-reserva';
+import { vistaCobertura, avisoDeEspera } from '@/lib/student/cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 import { useBloquearScrollFondo } from '@/components/ui/use-dialog-a11y';
 import { anfitrionPortal } from '@/lib/panel-portal';
@@ -790,6 +790,8 @@ export function ReservaCalendario({
   const vista = openSlot && previsto
     ? vistaCobertura(coberturaServidor, { hora: horaEstudio(openSlot.inicio), nombre: previsto.nombre, visto: previsto.origen, quedan: previsto.quedan })
     : null;
+  // Lo que se avisó al apuntarse a la espera: el mensaje de después no puede prometer lo contrario.
+  const [avisoApuntada, setAvisoApuntada] = useState<string | null>(null);
   // La clase en la que quien paga cambió al confirmar: hay que volver a tocar.
   const [revisada, setRevisada] = useState<string | null>(null);
   if (revisada && revisada !== openSlotId) setRevisada(null);
@@ -1214,8 +1216,9 @@ export function ReservaCalendario({
           slot={vista ? {
             ...openSlot,
             coberturaCorta: null,
-            coberturaTexto: vista.tipo === 'como' ? vista.detalle : null,
-            coberturaTextoListaEspera: vista.tipo === 'como' ? vista.detalle : null,
+            // El aviso de la lista de espera va aparte (abajo): se ve aunque el estudio oculte precios.
+            coberturaTexto: vista.tipo === 'como' && !avisoDeEspera(coberturaServidor) ? vista.detalle : null,
+            coberturaTextoListaEspera: vista.tipo === 'como' && !avisoDeEspera(coberturaServidor) ? vista.detalle : null,
           } : openSlot}
           cobertura={{
             rechazo: vista?.tipo === 'rechazo' ? {
@@ -1225,11 +1228,13 @@ export function ReservaCalendario({
             boton: coberturaServidor.fase === 'lista' && vista?.tipo === 'como' ? vista.boton : null,
             comprobando: coberturaServidor.fase === 'comprobando',
             revisar: revisada === openSlot.id && vista?.tipo !== 'rechazo',
+            avisoEspera: avisoDeEspera(coberturaServidor),
           }}
           variantePresentacion={estiloFicha}
           selectedSpot={selectedSpot}
           onSelectSpot={setSelectedSpot}
           resultado={resultado}
+          avisoApuntada={avisoApuntada}
           errorReserva={errorReserva}
           enviando={enviando}
           cancelacionVentanaHoras={cancelacionVentanaHoras}
@@ -1269,6 +1274,7 @@ export function ReservaCalendario({
           onReservar={async () => {
             if (enviando) return;
             setErrorReserva(null);
+            setAvisoApuntada(avisoDeEspera(coberturaServidor));
             if (preguntar) {
               setEnviando(true);
               const intento = intentoRef.current;
@@ -1691,7 +1697,7 @@ function BookingSheet({
   fontFamily, ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false,
   enIframe = false, franjaVisible = null, origenTentare = '', direccionEstudio = null, radioBoton = radius.pill,
   avisoRequisitoCompra = null,
-  cobertura, onClose, onReservar, onCancelar, onAceptarOferta,
+  cobertura, avisoApuntada = null, onClose, onReservar, onCancelar, onAceptarOferta,
 }: {
   t: ModoTokens;
   slot: ReservaSlot;
@@ -1733,8 +1739,10 @@ function BookingSheet({
    * `null` cuando no aplica (no se exige plan, o quien mira ya tiene uno).
    */
   avisoRequisitoCompra?: { texto: string; href: string; cta: string } | null;
+  /** Si al apuntarse a la espera se avisó de algo, el mensaje de después lo repite. */
+  avisoApuntada?: string | null;
   /** Lo que ha contestado el servidor sobre cómo se paga esta clase. */
-  cobertura: { rechazo: { mensaje: string; href: string | null } | null; boton: string | null; comprobando: boolean; revisar: boolean };
+  cobertura: { rechazo: { mensaje: string; href: string | null } | null; boton: string | null; comprobando: boolean; revisar: boolean; avisoEspera: string | null };
   onClose: () => void;
   onReservar: () => void;
   onCancelar: () => void;
@@ -1933,9 +1941,10 @@ function BookingSheet({
           Ver opciones
         </a>
       )}
+      {cobertura.avisoEspera && <Banner t={t} tipo="warn" texto={cobertura.avisoEspera} />}
       {cobertura.revisar && <Banner t={t} tipo="warn" texto="Revisa cómo vienes y vuelve a confirmar." />}
       {resultado === 'CONFIRMADA' && <Banner t={t} tipo="ok" texto="¡Reserva confirmada! Te esperamos en clase." />}
-      {resultado === 'LISTA_ESPERA' && <Banner t={t} tipo="warn" texto="Estás en lista de espera. Te avisaremos si se libera una plaza." />}
+      {resultado === 'LISTA_ESPERA' && <Banner t={t} tipo="warn" texto={`Estás en lista de espera. ${avisoApuntada ?? 'Te avisaremos si se libera una plaza.'}`} />}
       {resultado === 'CANCELADA' && <Banner t={t} tipo="warn" texto="Reserva cancelada." />}
       {!resultado && yaReservada && <Banner t={t} tipo="ok" texto="Ya tienes esta clase reservada." />}
       {!resultado && enEspera && !hayOferta && <Banner t={t} tipo="warn" texto="Estás en lista de espera para esta clase." />}
