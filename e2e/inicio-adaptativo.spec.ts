@@ -17,7 +17,7 @@ async function preparar(page: Page, o: { vacio?: boolean; falla?: boolean; puede
   // Después de `montar`: ganan a sus comodines.
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, {
     filtrosClientas: false, importarPegando: false, invitarWhatsApp: false, horarioDesdeImagen: false,
-    nivelesConRitmo: false, tarjetaClase: false, panelNuevo: true, inicioAdaptativo: true,
+    nivelesConRitmo: false, tarjetaClase: false, panelNuevo: true, shellNuevo: true, inicioAdaptativo: true,
   }));
   await page.route((u) => u.pathname === '/api/onboarding/puede-reservar', (r) => json(r, o.puedeReservar ?? { estado: 'SI' }));
   const aparcadas: Record<string, unknown> = {};
