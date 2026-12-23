@@ -365,9 +365,11 @@ as $function$
        select 1
          from public.suscripciones as s
          join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
-        where s.studio_id = r.studio_id and s.socio_id = r.socio_id and s.estado = 'ACTIVA'
+        where s.studio_id = r.studio_id and s.socio_id = r.socio_id and s.estado in ('ACTIVA', 'PAUSADA')
           and p.tipo = 'MENSUAL'
-          and (s.fecha_fin is null or s.fecha_fin >= public.hoy_estudio())
+          -- Pendiente de renovar o en pausa también cuenta; solo no cuenta la que ya se sabe que acaba antes.
+          and not (coalesce(s.baja_al_vencer, false) and s.fecha_fin is not null
+                   and s.fecha_fin < (se.inicio at time zone 'Europe/Madrid')::date)
           and public.plan_cubre_tipo_clase(p.id, se.tipo_clase_id));
 $function$;
 revoke all on function public.reservas_sin_cuota_tras_baja(text) from public, anon, authenticated;

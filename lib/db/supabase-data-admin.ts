@@ -5059,6 +5059,14 @@ export async function ejecutarCancelacionReserva(
   // estudio lo permita. La plaza igualmente se libera y promociona la espera.
   // `socio_id` sale de la RESERVA (no de params.socioId, que puede ser null si
   // lo dispara el sistema) — es a ELLA a quien hay que devolverle el bono.
+  // La suelta el estudio al hacerse efectiva la baja: no es una cancelación tardía de la clienta.
+  if (params.motivoAviso) {
+    const { error: errTardia } = await admin.from('reservas')
+      .update({ cancelada_tardia: false })
+      .eq('id', params.reservaId).eq('studio_id', params.studioId).eq('estado', 'CANCELADA');
+    if (errTardia) capturarExcepcion(new Error(errTardia.message), { tags: { area: 'bajas' }, extra: { reservaId: params.reservaId } });
+  }
+
   const { data: cancelada } = await admin
     .from('reservas').select('sesion_id, socio_id, cancelada_tardia').eq('id', params.reservaId).maybeSingle();
   let bonoDevuelto = false;

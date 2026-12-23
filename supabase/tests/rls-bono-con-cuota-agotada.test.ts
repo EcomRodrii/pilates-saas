@@ -216,7 +216,7 @@ test('baja efectiva: se sueltan las reservas posteriores al último día, no las
     await admin.from('reservas').update({ bono_suscripcion_id: bono }).eq('id', conBono.id);
     // Pidió la baja después de reservar, y ya se ha hecho efectiva.
     const { error } = await admin.from('suscripciones')
-      .update({ estado: 'CANCELADA', baja_al_vencer: true, fecha_fin: new Date().toISOString().slice(0, 10) })
+      .update({ estado: 'CANCELADA', baja_al_vencer: true, fecha_fin: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()) })
       .eq('id', cuota);
     assert.ok(!error, error?.message);
     const { data, error: e2 } = await admin.rpc('reservas_sin_cuota_tras_baja', { p_studio_id: c.studioId });
