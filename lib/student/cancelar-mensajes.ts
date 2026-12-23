@@ -7,25 +7,29 @@
 // una clase fija no descuenta ninguna sesión, así que no hay nada que devolver, y
 // quien la cancelaba creía haber perdido algo. Lógica pura y con tests.
 
-import { esCuota } from './bono-cubre.ts';
+import { cubreTipo, esCuota } from './bono-cubre.ts';
 import type { Bono } from './tipos';
 
-/** Con qué se pagó la reserva que se cancela, para no hablar de «tu bono» a quien tiene una cuota. */
+/** Con qué se pagó la reserva que se cancela. `sin-sesion`: no consta que gastara una, así que se habla en neutro. */
 export type PagoDeReserva = 'bono' | 'cuota-con-tope' | 'sin-sesion';
 
-type PaseMin = Pick<Bono, 'id' | 'estado' | 'tipoPlan' | 'creditosTotales' | 'limiteSemanal' | 'limiteMensual' | 'reparto' | 'limitePorTipo'>;
+type PaseMin = Pick<Bono, 'id' | 'estado' | 'tipoPlan' | 'tiposClaseIds' | 'creditosTotales' | 'limiteSemanal' | 'limiteMensual' | 'reparto' | 'limitePorTipo'>;
 
 const conTope = (p: PaseMin) =>
   !!(p.limiteSemanal || p.limiteMensual || p.reparto?.length || Object.keys(p.limitePorTipo ?? {}).length);
 
-export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly PaseMin[]): PagoDeReserva {
-  // Si la reserva guarda qué la pagó (`reservas.bono_suscripcion_id`), eso manda.
-  const suyo = pases.find((p) => p.id === bonoId);
-  if (bonoId && !esCuota(suyo)) return 'bono';
-  const cuotas = suyo ? [suyo] : pases.filter((p) => p.estado === 'activo' && esCuota(p));
-  // Sin apunte y sin cuota viva, pero con bonos: una reserva importada o antigua de un bono.
-  if (!cuotas.length) return pases.some((p) => !esCuota(p)) ? 'bono' : 'sin-sesion';
-  return cuotas.every(conTope) ? 'cuota-con-tope' : 'sin-sesion';
+export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly PaseMin[], tipoClaseId?: string | null): PagoDeReserva {
+  // Solo se habla de un bono si la reserva lo apunta (`reservas.bono_suscripcion_id`) y ese pase es de sesiones: sin
+  // constancia no se deduce de los planes que tenga o haya tenido.
+  if (bonoId) {
+    const suyo = pases.find((p) => p.id === bonoId);
+    if (!suyo) return 'sin-sesion';
+    if (!esCuota(suyo)) return 'bono';
+    return conTope(suyo) ? 'cuota-con-tope' : 'sin-sesion';
+  }
+  // Una cuota no deja apunte: cuentan las vivas que cubren el tipo de ESTA clase.
+  const cuotas = pases.filter((p) => p.estado === 'activo' && esCuota(p) && cubreTipo(p, tipoClaseId));
+  return cuotas.length > 0 && cuotas.every(conTope) ? 'cuota-con-tope' : 'sin-sesion';
 }
 
 /** El aviso y el botón del diálogo, antes de cancelar. `horas` es la ventana ya resuelta (la del tipo o la del estudio). */

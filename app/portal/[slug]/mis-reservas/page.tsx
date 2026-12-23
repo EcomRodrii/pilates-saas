@@ -145,7 +145,7 @@ export default function MisReservasPage() {
   const sel = items.find((x) => x.r.id === cancelId);
   const aviso = sel ? avisoCancelacion(sel.c, estudio.politicaCancelacionHoras) : null;
   const selEsFija = !!sel && sel.r.estado !== 'en-espera' && esClaseFija(sel.r.id);
-  const pago = sel ? pagoDeReserva(sel.r.bonoId, data?.bonos ?? []) : undefined;
+  const pago = sel ? pagoDeReserva(sel.r.bonoId, data?.bonos ?? [], sel.c.tipoClaseId) : undefined;
   const antes = pago && aviso ? avisoAntesDeCancelar(pago, aviso.devolveriaCredito, aviso.horasVentana) : null;
   // «Cancelar esta clase» y «Dejar el grupo» son cosas distintas: la plaza fija a la que pertenece esta reserva, por su día y su hora.
   const plazaDeSel = selEsFija && data

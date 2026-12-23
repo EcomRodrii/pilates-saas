@@ -55,20 +55,28 @@ const bonoDe = (id: string) => pase(id, { tipoPlan: 'BONO', creditosTotales: 8 }
 
 test('con qué se pagó: manda lo que guarda la reserva', () => {
   assert.equal(pagoDeReserva('b', [pase('c'), bonoDe('b')]), 'bono');
-  // El bono ya no viaja (borrado): si hay apunte, una sesión se gastó.
-  assert.equal(pagoDeReserva('otro', [pase('c')]), 'bono');
+  // Un bono ya gastado sigue constando como el que la pagó.
+  assert.equal(pagoDeReserva('b', [pase('b', { tipoPlan: 'BONO', creditosTotales: 8, estado: 'agotado' })]), 'bono');
   assert.equal(pagoDeReserva('c', [pase('c'), bonoDe('b')]), 'sin-sesion');
+  // Apunta a un pase que no viaja: no se sabe qué era.
+  assert.equal(pagoDeReserva('otro', [pase('c', { limiteSemanal: 2 }), bonoDe('b')]), 'sin-sesion');
 });
 
-test('sin apunte no se habla del bono a quien tiene cuota', () => {
+test('sin apunte no se infiere que gastara un bono', () => {
+  assert.equal(pagoDeReserva(null, [bonoDe('b')]), 'sin-sesion');
+  assert.equal(pagoDeReserva(undefined, [pase('b', { tipoPlan: 'BONO', creditosTotales: 8, estado: 'expirado' })]), 'sin-sesion');
   assert.equal(pagoDeReserva(null, [pase('c'), bonoDe('b')]), 'sin-sesion');
-  assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2 })]), 'cuota-con-tope');
-  assert.equal(pagoDeReserva(null, [pase('c', { limitePorTipo: { reformer: 1 } })]), 'cuota-con-tope');
-  // Dos cuotas y solo una con tope: no se sabe cuál la cubrió, así que no se afirma nada del cupo.
-  assert.equal(pagoDeReserva(null, [pase('c', { limiteMensual: 8 }), pase('d')]), 'sin-sesion');
-  // Solo bonos (reserva importada o antigua): como siempre.
-  assert.equal(pagoDeReserva(null, [bonoDe('b')]), 'bono');
   assert.equal(pagoDeReserva(null, []), 'sin-sesion');
+});
+
+test('el cupo solo se menciona con cuotas vivas, con tope y que cubren esa clase', () => {
+  assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2 })], 'reformer'), 'cuota-con-tope');
+  assert.equal(pagoDeReserva(null, [pase('c', { limitePorTipo: { reformer: 1 } })], 'reformer'), 'cuota-con-tope');
+  // De otra actividad o ya caducada: no es la que cubre esta clase.
+  assert.equal(pagoDeReserva(null, [pase('y', { limiteSemanal: 2, tiposClaseIds: ['yoga'] })], 'reformer'), 'sin-sesion');
+  assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2, estado: 'expirado' })], 'reformer'), 'sin-sesion');
+  // Dos que la cubren y solo una con tope: no se sabe cuál fue.
+  assert.equal(pagoDeReserva(null, [pase('c', { limiteMensual: 8 }), pase('d')], 'reformer'), 'sin-sesion');
 });
 
 test('el aviso previo distingue ilimitada, cuota con tope y bono', () => {
