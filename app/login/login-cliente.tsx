@@ -393,6 +393,9 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         await supabase.auth.signOut({ scope: 'local' });
         setInfo('');
         setError('Esta cuenta no tiene ningún estudio en Tentare. Entra con la cuenta de tu estudio.');
+        // El formulario queda listo para entrar con otra cuenta, y el destino se vuelve a decidir.
+        setSubmitting(false);
+        yaArrancado.current = false;
         return;
       }
       if (resultado?.tipo === 'cuenta-nueva') {

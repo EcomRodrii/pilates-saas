@@ -6,7 +6,8 @@
 // ⚠️ Apple no deja vender dentro de la app lo que Tentare cobra al estudio (suscripción,
 // complementos, packs), ni invitar a comprarlo fuera. Por eso aquí: las pantallas de compra no se
 // abren, sus rutas de escritura contestan 403 y los enlaces a ellas no se pintan. En la web no
-// cambia nada. Tampoco hay alta: la app es para quien ya tiene su estudio.
+// cambia nada. Dentro de la app tampoco hay alta: la
+// portada la abre en el Safari del iPhone (URL_ALTA_WEB).
 
 export const BUNDLE_MANAGER = 'app.tentare.manager';
 export const MARCA_UA_MANAGER = 'TentareManager';
