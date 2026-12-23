@@ -122,6 +122,10 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   const nombre = socio?.nombre ?? 'Esta persona';
   const plan = suscripcion ? planesTarifa.find(p => p.id === suscripcion.planId) ?? null : null;
   const tienePlazaFija = plazasFijas.some(p => p.socioId === socioId && p.estado !== 'BAJA');
+  // La misma condición que cerrar_plazas_fijas_tras_baja: repartida con clase fija y sin otra cuota mensual.
+  const claseFijaTerminaConLaCuota = !!plan?.repartoSesiones && !!plan.plazaFijaConReparto && !suscripciones.some(s =>
+    s.socioId === socioId && s.id !== suscripcion?.id && (s.estado === 'ACTIVA' || s.estado === 'PAUSADA')
+    && planesTarifa.find(p => p.id === s.planId)?.tipo === 'MENSUAL');
   // Su cuota en vigor, si tiene: un bono o una clase suelta se SUMAN a ella; otra cuota la
   // sustituye (decisión del 20-dic-2026). Cada opción lo dice antes de elegir, con la MISMA
   // regla que usa el alta y exige la base (`suscripcionesQueDaDeBajaElAlta`).
@@ -909,7 +913,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                     ? `: ${textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'ahora').replace('No se generarán cobros nuevos de esta cuota. ', '')}`
                     : '.'}
                   {tienePlazaFija && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : null)}</>
+                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : null, claseFijaTerminaConLaCuota)}</>
                   )}
                 </p>
               ) : (
