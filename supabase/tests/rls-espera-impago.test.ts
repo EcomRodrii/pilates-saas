@@ -37,8 +37,8 @@ async function montar(studioId: string, bloquear: boolean) {
     return reserva;
   };
   const de = async (reserva: string) => {
-    const { data } = await admin.from('reservas').select('estado, oferta_expira_en').eq('id', reserva).single();
-    return data as { estado: string; oferta_expira_en: string | null };
+    const { data } = await admin.from('reservas').select('estado, oferta_expira_en, posicion_espera').eq('id', reserva).single();
+    return data as { estado: string; oferta_expira_en: string | null; posicion_espera: number | null };
   };
   const promocionar = async (plazo: number) => {
     const { error: e } = await admin.rpc('promocionar_siguiente_espera', { p_studio_id: studioId, p_sesion_id: sesion, p_plazo_minutos: plazo });
@@ -64,6 +64,7 @@ for (const estado of ['FALLIDO', 'DEVUELTO'] as const) {
       await e.promocionar(0);
       assert.equal((await e.de(debe)).estado, 'LISTA_ESPERA');
       assert.equal((await e.de(siguiente)).estado, 'CONFIRMADA');
+      assert.equal((await e.de(debe)).posicion_espera, 1, 'conserva su sitio');
     });
   });
 }
@@ -116,5 +117,49 @@ test('sin el bloqueo encendido, el recibo fallido no cambia nada', async () => {
     const reserva = await e.apuntar(await e.clienta('FALLIDO'), 'LISTA_ESPERA', 1);
     await e.promocionar(0);
     assert.equal((await e.de(reserva)).estado, 'CONFIRMADA');
+  });
+});
+
+const aceptar = (e: Escenario, reserva: string, socio: string) =>
+  admin.rpc('aceptar_oferta_lista_espera', { p_studio_id: e.studioId, p_reserva_id: reserva, p_socio_id: socio });
+
+for (const [bloquear, recibo] of [[true, 'PENDIENTE'], [false, 'FALLIDO'], [false, 'DEVUELTO']] as const) {
+  test(`aceptar la oferta: con bloqueo ${bloquear ? 'encendido' : 'apagado'} y recibo ${recibo} entra`, async () => {
+    await con(bloquear, async e => {
+      const socio = await e.clienta();
+      const reserva = await e.apuntar(socio, 'LISTA_ESPERA', 1);
+      await e.promocionar(60);
+      await e.deber(socio, recibo);
+      const { error } = await aceptar(e, reserva, socio);
+      assert.ok(!error, error?.message);
+      assert.equal((await e.de(reserva)).estado, 'CONFIRMADA');
+    });
+  });
+}
+
+test('oferta rechazada por un recibo devuelto: al saldarlo, la misma oferta se puede aceptar', async () => {
+  await con(true, async e => {
+    const socio = await e.clienta();
+    const reserva = await e.apuntar(socio, 'LISTA_ESPERA', 1);
+    await e.promocionar(60);
+    await e.deber(socio, 'DEVUELTO');
+    assert.match((await aceptar(e, reserva, socio)).error?.message ?? '', /RESERVA_BLOQUEADA_IMPAGO/);
+    assert.equal((await e.de(reserva)).posicion_espera, 1);
+    const { error: pago } = await admin.from('recibos').update({ estado: 'COBRADO' }).eq('studio_id', e.studioId).eq('socio_id', socio);
+    assert.ok(!pago, pago?.message);
+    const { error } = await aceptar(e, reserva, socio);
+    assert.ok(!error, error?.message);
+    assert.equal((await e.de(reserva)).estado, 'CONFIRMADA');
+  });
+});
+
+test('dos repasos a la vez por una plaza: entra una sola y quien debe sigue en su sitio', async () => {
+  await con(true, async e => {
+    const debe = await e.apuntar(await e.clienta('FALLIDO'), 'LISTA_ESPERA', 1);
+    const resto = [await e.apuntar(await e.clienta(), 'LISTA_ESPERA', 2), await e.apuntar(await e.clienta(), 'LISTA_ESPERA', 3)];
+    await Promise.all([e.promocionar(0), e.promocionar(0), e.promocionar(0)]);
+    const estados = await Promise.all(resto.map(async r => (await e.de(r)).estado));
+    assert.deepEqual(estados, ['CONFIRMADA', 'LISTA_ESPERA']);
+    assert.equal((await e.de(debe)).estado, 'LISTA_ESPERA');
   });
 });
