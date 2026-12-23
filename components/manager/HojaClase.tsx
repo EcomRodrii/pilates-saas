@@ -12,7 +12,7 @@ import {
 import { hoyISO } from '@/lib/student/formato';
 
 type Modo =
-  | { tipo: 'crear'; fecha: string }
+  | { tipo: 'crear'; fecha: string; nota?: string }
   | { tipo: 'mover'; sesionId: string; titulo: string; fecha: string; hora: string };
 
 export function textoTrasGuardar(r: Extract<ResultadoClase, { ok: true }>, mover: boolean): string {
@@ -54,6 +54,8 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
       setFecha(modo.fecha);
       setHora(modo.tipo === 'mover' ? modo.hora : '');
       setSalaId('');
+      setTipoId('');
+      setInstructorId('');
     }
   }
 
@@ -112,6 +114,7 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
         <div className="gm-hoja-cabecera">
           <p className="gm-hoja-titulo">{crear ? 'Nueva clase puntual' : 'Mover clase'}</p>
           {!crear && modo && <p className="gm-hoja-sub">{modo.titulo}</p>}
+          {modo?.tipo === 'crear' && modo.nota && <p className="gm-hoja-sub" role="status">{modo.nota}</p>}
         </div>
         {fallaOpciones && !opciones ? (
           <p className="gm-aviso" role="alert">No hemos podido cargar los datos. Cierra y vuelve a abrir.</p>

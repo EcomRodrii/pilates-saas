@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { estadoBilling, type EstadoBilling } from '@/lib/api-client';
 import { TRIAL_DIAS, type FaseTrial } from '@/lib/billing/trial';
 import { PLAN_INFO, type Plan } from '@/lib/billing/entitlements';
@@ -81,6 +82,7 @@ function Arco({ restantes, className }: { restantes: number; className: string }
 }
 
 export function PildoraPrueba({ className = '' }: { className?: string }) {
+  const enApp = useAppManager();
   const [estado, setEstado] = useState<EstadoBilling | null>(null);
   const [abierto, setAbierto] = useState(false);
   const contenedor = useRef<HTMLDivElement>(null);
@@ -112,6 +114,8 @@ export function PildoraPrueba({ className = '' }: { className?: string }) {
   // cuando hay algo que decir —cerca del límite o dentro del margen— y lleva a
   // «Tu plan». Dentro del límite no se pinta: un aviso que sale siempre no se lee.
   const gratis = estado?.gratis;
+  // En la app Manager no se habla de planes ni de precios (lib/app-manager/reglas.ts).
+  if (enApp) return null;
   if (gratis) {
     if (gratis.fase !== 'CERCA' && gratis.fase !== 'MARGEN') return null;
     const margen = gratis.fase === 'MARGEN';

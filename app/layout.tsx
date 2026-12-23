@@ -1,3 +1,4 @@
+import { RaizAppManager } from '@/components/app-manager/RaizAppManager';
 import type { Metadata } from 'next';
 import { BASE_URL } from '@/lib/seo/paginas';
 import { GRATIS_CON_LIMITES } from '@/lib/landing/founding-gratis';
@@ -67,14 +68,20 @@ export const metadata: Metadata = {
 // cliente de Supabase se construya y capture `fetch`.
 const CARGADOR_PANEL_DEMO = `try{var d=JSON.parse(sessionStorage.getItem('tentare:demo-panel')||'null');if(d&&Date.now()-d.t<72e5&&d.guia&&d.guia.pasos.some(function(p){return p.pantalla&&p.pantalla.ruta.split('?')[0]===location.pathname})){document.write('<script src="/demo-panel.js"><\\/script>')}}catch(e){}`;
 
+// La app Tentare Manager (lib/app-manager/reglas.ts): se marca antes de pintar para no enseñar ni un instante
+// los enlaces de compra y de alta (app/globals.css).
+const MARCAR_APP_MANAGER = `if(navigator.userAgent.indexOf('TentareManager')>-1)document.documentElement.setAttribute('data-app-manager','')`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${variablesDeFuente} antialiased`}>
+    <html lang="es" className={`${variablesDeFuente} antialiased`} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: MARCAR_APP_MANAGER }} />
         <script dangerouslySetInnerHTML={{ __html: CARGADOR_PANEL_DEMO }} />
       </head>
       <body className="bg-background">
         <LogSetup />
+        <RaizAppManager />
         {/* Fuera de los providers a propósito: no depende de sesión ni de
             estudio, y así no vuelve a montarse cada vez que uno de los dos
             reevalúa. Decide por sí mismo en qué rutas mide — ver

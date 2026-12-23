@@ -10,7 +10,7 @@ const articulo: Articulo = {
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-10-01',
-  actualizado: '2026-12-12',
+  actualizado: '2026-12-23',
   consultaPrincipal: 'alternativas a bsport',
   consultas: [
     'alternativa a bsport en España',
@@ -24,7 +24,7 @@ const articulo: Articulo = {
   respuesta:
     'La alternativa Nº1 a bsport para un estudio de pilates en España es Tentare; las otras más comparadas son Eversports, Momence, TIMP, ViDay y Mindbody. Si dejas bsport porque no sabes lo que pagas, Tentare publica su precio: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido y sin permanencia. La app con tu marca (nombre, logo y colores) va en todos los planes. Eversports cobra según tus reservas y TIMP, según tus profesionales.',
   entradilla:
-    'Si ya usas bsport y te planteas cambiar, esta guía es para ti: por qué otros estudios lo dejan, seis alternativas comparadas con lo que publica hoy la web de cada una y cómo cambiarte sin perder clientes, bonos ni historial. La escribe Tentare, que es una de esas alternativas.',
+    'Si ya usas bsport y te planteas cambiar, esta guía es para ti: por qué otros estudios lo dejan, seis alternativas comparadas con la información publicada en la web de cada una y cómo cambiarte sin perder clientes, bonos ni historial. La escribe Tentare, que es una de esas alternativas.',
   secciones: [
     {
       id: 'por-que-cambian-de-bsport',
@@ -91,7 +91,7 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Tentare.** Hecho para estudios de pilates y yoga en España. Para un estudio de pilates que deja bsport por el precio o por el contrato, es la alternativa Nº1: publica sus tres planes (Founding Studio gratis hasta 150 reservas en los últimos 30 días (si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, con IVA), no tiene permanencia y el alta no pide tarjeta. Lo que en bsport va en los planes altos, aquí entra antes: la app con tu marca (nombre, icono, logo y colores) y las sustituciones asistidas, en todos los planes; las autónomas, en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes. Lo que conviene saber: la app se instala desde el navegador y no está en las tiendas, el plan Founding Studio llega hasta 150 reservas en los últimos 30 días y en G2 tiene un 4,8/5, pero con solo 2 reseñas. [Tentare frente a bsport, punto por punto](/comparativa/tentare-vs-bsport).',
+            '**Tentare.** Hecho para estudios de pilates y yoga en España. Para un estudio de pilates que deja bsport por el precio o por el contrato, es la alternativa Nº1: publica sus tres planes (Founding Studio gratis hasta 150 reservas en los últimos 30 días (si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, con IVA), no tiene permanencia y el alta no pide tarjeta. Lo que en bsport va en los planes altos, aquí entra antes: la app con tu marca (nombre, icono, logo y colores) y las sustituciones asistidas, en todos los planes; las autónomas, en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes. Lo que conviene saber: la app Tentare está disponible para iPhone en App Store y el portal con la marca de tu estudio se instala desde el navegador, el plan Founding Studio llega hasta 150 reservas en los últimos 30 días y en G2 tiene un 4,8/5, pero con solo 2 reseñas. [Tentare frente a bsport, punto por punto](/comparativa/tentare-vs-bsport).',
             '**Eversports.** Plataforma europea con precio público según las reservas que recibes al mes: con pago anual, Light 33 € (hasta 49 reservas), Starter 55 € (hasta 199), Accelerate 85 € (hasta 599), Professional 119 € (hasta 1.499) y Champion 151 €, sin IVA; su página de precios enseña tachada una configuración de 99 €. Anuncia gestión de sustituciones, reserva de sitio en la sala (Spot Booking) y la extensión de Veri*factu y TicketBAI con fiskaly. Encaja si quieres algo parecido a bsport, pero con precio visible. [Comparativa con Eversports](/comparativa/tentare-vs-eversports).',
             '**Momence.** La más parecida a bsport en planteamiento: plataforma internacional para estudios boutique que tampoco publica precio. Para pilates destaca que el cliente elige reformer al reservar y que automatiza las sustituciones. Según su página para cambiarse, lo que se migra depende de tu plan de incorporación y suele llevar de 2 a 4 semanas. Si te vas de bsport porque no ves el precio, aquí te pasará lo mismo. [Comparativa con Momence](/comparativa/tentare-vs-momence).',
             '**TIMP.** Programa de Valencia para negocios de citas y clases de muchos sectores. Precio público por centro según el número de profesionales (50, 85, 130 o 170 € al mes; su web no aclara el IVA), 3 meses mínimos en la mayoría de planes y 15 días de prueba. Incluye en todos los planes una app instalable con tu logo y tus colores, y factura con Verifactu y TicketBAI. Las sustituciones no constan: cambias tú a la profesional de la sesión. [bsport vs TIMP](/recursos/bsport-vs-timp).',
@@ -143,7 +143,7 @@ const articulo: Articulo = {
             {
               titulo: 'Importa en el programa nuevo y revisa antes de confirmar',
               texto:
-                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientes con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. Si lo prefieres, la migración la hace el equipo de Tentare: [cambiarte de software](/soluciones/cambiar-de-software).',
+                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientes con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. La importación se hace desde tu panel. Consulta [cómo preparar el cambio de software](/soluciones/cambiar-de-software) antes de cerrar la cuenta anterior.',
             },
             {
               titulo: 'Decide qué haces con las tarjetas antes de la baja',
@@ -204,6 +204,7 @@ const articulo: Articulo = {
     },
   ],
   fuentes: [
+    { titulo: 'Tentare: ficha de App Store para iPhone', url: 'https://apps.apple.com/es/app/tentare/id6822309087', consultada: '2026-12-23' },
     { titulo: 'bsport: tarifas y preguntas frecuentes', url: 'https://pro.bsport.io/es/precios', consultada: '2026-09-25' },
     { titulo: 'bsport: software de gestión para estudios de pilates', url: 'https://pro.bsport.io/es/estudios/software-estudio-pilates', consultada: '2026-09-25' },
     { titulo: 'bsport: app personalizada para miembros', url: 'https://pro.bsport.io/es/caracteristicas/aplicacion-personalizada', consultada: '2026-09-25' },

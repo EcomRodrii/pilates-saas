@@ -22,7 +22,8 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
-  const peticion = leerPeticionReservaMostrador(await req.json().catch(() => null));
+  const cuerpo = await req.json().catch(() => null) as { soloConCobertura?: unknown } | null;
+  const peticion = leerPeticionReservaMostrador(cuerpo);
   if (!peticion.ok) return NextResponse.json({ error: peticion.error }, { status: 400 });
   const { sesionId, socioId, reservaId, avisar, comoClaseSuelta, claseSuelta } = peticion.datos;
 
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
 
   const r = await crearReservaMostrador({
     studioId: sesion.studioId, sesionId, socioId, reservaId, avisarSocia: avisar, claseSuelta,
+    soloConCobertura: cuerpo?.soloConCobertura === true,
   });
   if (!r.ok) {
     return NextResponse.json({ error: r.error, ...(r.queda && r.queda !== 'nada' ? { queda: r.queda } : {}) }, { status: r.status });

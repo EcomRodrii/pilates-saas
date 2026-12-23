@@ -127,6 +127,8 @@ export type RespuestaReserva =
        * («tienes una clase para recuperar hasta el …»), gastarla no.
        */
       recuperacionUsada?: { caducaEl: string | null } | null;
+      /** El bono del que ha salido la clase y lo que queda, leído de la reserva ya creada. */
+      gastado?: { nombre: string; quedan: number | null } | null;
     }
   | {
       error: string; codigo?: CodigoReserva | string;
@@ -145,6 +147,8 @@ export interface DesenlaceReserva {
   spotAsignado?: string | null;
   /** Ver `RespuestaReserva.recuperacionUsada`. */
   recuperacionUsada?: { caducaEl: string | null } | null;
+  /** Ver `RespuestaReserva.gastado`. */
+  gastado?: { nombre: string; quedan: number | null } | null;
   /** El mensaje del servidor, para los estados que no tienen copy propio. */
   mensaje?: string;
   /** El código estable del rechazo, si lo hubo: dice POR QUÉ. La frase de `mensaje` es solo para enseñar. */
@@ -191,6 +195,7 @@ export function desenlaceDeRespuesta(r: RespuestaReserva | null, sinRed = false)
           state: 'confirmed', reservaId: r.reservaId,
           spotAsignado: r.spotAsignado ?? null,
           recuperacionUsada: r.recuperacionUsada ?? null,
+          ...(r.gastado ? { gastado: r.gastado } : {}),
         };
       case 'LISTA_ESPERA':
         return { state: 'waitlisted', reservaId: r.reservaId, posicionEspera: r.posicionEspera ?? null };

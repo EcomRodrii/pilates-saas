@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { conReintentoResend } from './resend-reintentos.ts';
 import { correoReserva, correoRecordatorio, correoCancelacionClase, correoPlazaLiberada } from './estudio/clase.ts';
 import { correoEsperaSinPlaza } from './estudio/mensajes.ts';
 import { marcaCorreoDesde, urlAppSocia } from './estudio/marca-correo.ts';
@@ -131,7 +132,10 @@ export async function enviarEmailTransaccional(params: {
     ]);
     const { html, subject } = await renderPorTipo(params.tipo, params.toName, params.data, plantilla, marca);
     const resend = new Resend(apiKey);
-    const { data, error } = await resend.emails.send(
+    // Un 429 o un fallo pasajero de Resend no puede perder el aviso. La clave (la del hecho, o una de usar y tirar)
+    // hace que reintentar no duplique aunque Resend ya hubiera aceptado el primer intento.
+    const idempotencyKey = params.idempotencyKey ?? crypto.randomUUID();
+    const { data, error } = await conReintentoResend(() => resend.emails.send(
       {
         // Remitente con el nombre del estudio (misma dirección verificada de
         // siempre, ver lib/emails/remitente.ts) — sin marca resuelta, cae a Tentare.
@@ -143,8 +147,8 @@ export async function enviarEmailTransaccional(params: {
         subject,
         html,
       },
-      params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : undefined,
-    );
+      { idempotencyKey },
+    ), 3);
     if (error) {
       console.error('[send-server]', error);
       await avisarFalloEmail(params.studioId, error.message);

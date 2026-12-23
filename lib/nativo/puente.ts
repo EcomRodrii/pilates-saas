@@ -108,6 +108,15 @@ export async function abrirFuera(url: string): Promise<void> {
   await Browser.open({ url, presentationStyle: 'popover' });
 }
 
+/** Abre una dirección de Tentare en el Safari del iPhone, fuera de la app (plugin `SafariExterno`, solo en Manager). */
+export async function abrirEnSafari(url: string): Promise<void> {
+  if (!esUrlAbrible(url)) return;
+  const { registerPlugin } = await import('@capacitor/core');
+  const safari = registerPlugin<{ abrir(o: { url: string }): Promise<void> }>('SafariExterno');
+  // Una app instalada antes de tener el plugin lo enseña en la hoja de Safari.
+  await safari.abrir({ url }).catch(() => abrirFuera(url));
+}
+
 // ─── Compartir un fichero ─────────────────────────────────────────────────
 
 export interface FicheroParaCompartir {

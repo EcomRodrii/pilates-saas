@@ -44,12 +44,20 @@ export const metadata: Metadata = {
 
 const FAQ = [
   {
+    q: '¿Puedo combinar plazas fijas y reservas libres en una clase de Pilates Reformer?',
+    a: 'Sí. Por ejemplo, si tienes seis reformers y dos clientes con plaza fija en la clase del martes, quedan cuatro plazas para reservas libres antes de que se apunte nadie más. Cada cliente con plaza fija necesita una cuota que incluya esa clase.',
+  },
+  {
+    q: '¿Las 150 reservas gratuitas se cuentan por mes natural?',
+    a: 'No. Tentare cuenta las reservas de los últimos 30 días. El contador no vuelve a cero el día 1. Puedes consultar los planes y sus condiciones en la página de precios.',
+  },
+  {
     q: '¿Qué es un programa de gestión para un estudio de Pilates?',
     a: 'Es el software con el que se lleva el estudio entero: el calendario de clases y salas, las reservas de los clientes, los bonos y las cuotas, los cobros, las facturas y el equipo de instructores. La diferencia con una agenda de citas es que entiende el aforo por sala o por reformer, las listas de espera y los bonos de sesiones.',
   },
   {
     q: '¿Cuánto cuesta un programa de gestión para un estudio de Pilates en España?',
-    a: 'En Tentare, Founding Studio es gratis hasta 150 reservas al mes, con todas las funcionalidades menos varias sedes, también la app con tu marca; si pasas de ahí, 29 €/mes, y con ese plan las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte. Estudio, 79 €/mes con IVA, los incluye, y Cadena, 249 €/mes, es para varias sedes. Sin permanencia y sin tarjeta para empezar.',
+    a: 'En Tentare, Founding Studio es gratis hasta 150 reservas en los últimos 30 días, con todas las funcionalidades menos varias sedes, también la app con tu marca; si pasas de ahí, 29 €/mes, y con ese plan las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte. Estudio, 79 €/mes con IVA, los incluye, y Cadena, 249 €/mes, es para varias sedes. Sin permanencia y sin tarjeta para empezar.',
   },
   {
     q: '¿Sirve para cobrar y facturar en España?',
@@ -75,8 +83,8 @@ export default function ProgramaDeGestionPage() {
       <HeroSolucion
         miga="Programa de gestión"
         busqueda="Programa de gestión para un estudio de Pilates en España"
-        titular={<>El programa que lleva tu estudio entero, no solo las reservas.</>}
-        entrada={<>Calendario con salas, reservas de los clientes, bonos y cuotas, cobros, facturas y sustituciones de instructores, en un solo panel y en español. Para estudios de Pilates en España.</>}
+        titular={<>Gestiona las plazas de Reformer, los bonos y las cuotas.</>}
+        entrada={<>Define cuántas personas caben en cada sala, quién tiene plaza fija y qué clases incluye cada cuota. Desde el mismo panel puedes revisar cobros, emitir facturas y organizar sustituciones.</>}
         foto={{
           src: '/landing/fotos/sala-pilates-espejos-arco-anoche-movil-1170.webp',
           srcAvif: '/landing/fotos/sala-pilates-espejos-arco-anoche-movil-1170.avif',
@@ -94,21 +102,21 @@ export default function ProgramaDeGestionPage() {
       <ResumenSolucion
         pregunta="¿Qué debe hacer un programa de gestión para un estudio de Pilates en España?"
         datos={[
-          { cifra: 'Gratis', texto: 'Tentare Founding Studio, hasta 150 reservas al mes' },
+          { cifra: 'Gratis', texto: 'Tentare Founding Studio, hasta 150 reservas en los últimos 30 días' },
           { cifra: 'UE', texto: 'Base de datos en la Unión Europea, con soporte en español' },
         ]}
       >
-        Cuatro cosas en un mismo sitio: el calendario con sus salas y su aforo, las reservas de los clientes con lista de
-        espera y bonos, los cobros con tarjeta o por remesa SEPA con facturas de numeración legal, y el equipo de
-        instructores con sus sustituciones. Un programa que solo reserva te deja el resto en hojas de cálculo; uno que
-        sirve para cualquier negocio de citas no entiende un bono de sesiones ni un reformer. Tentare está hecho para
-        estudios de Pilates y yoga en España, gratis hasta 150 reservas al mes, y sin permanencia.
+        Imagina que tienes seis reformers y una sala de suelo para doce personas. En Tentare defines el aforo de
+        cada sala en el <Link href="/funcionalidades/calendario-y-salas">calendario</Link> y eliges qué clases admite
+        cada <Link href="/funcionalidades/bonos-y-membresias">bono o cuota</Link>. Si se ocupan los seis reformers y
+        alguien cancela, la <Link href="/funcionalidades/lista-de-espera">lista de espera</Link> permite ofrecer
+        esa plaza a la siguiente persona. El aforo de suelo sigue siendo de doce.
       </ResumenSolucion>
 
       <Situaciones
-        titulo="Lo que hace el programa en un día normal del estudio"
+        titulo="Cómo gestionas las reservas, las sustituciones y el cobro mensual"
         items={[
-          { hora: 'Lunes · 7:30', titulo: 'Los clientes reservan solas', texto: 'Desde el móvil, con el enlace de tu estudio. El aforo de la sala se respeta solo y la clase llena abre una lista de espera.' },
+          { hora: 'Lunes · 7:30', titulo: 'Los clientes reservan desde el móvil', texto: 'Al reservar desde el enlace del estudio, cada cliente ve las plazas disponibles. Cuando se completa el aforo, puede apuntarse a la lista de espera.' },
           { hora: 'Miércoles · 9:00', titulo: 'Un instructor no puede venir', texto: 'Tentare busca quién puede cubrirla según su disponibilidad, la contacta con tu visto bueno y avisa a los clientes del cambio.' },
           { hora: 'Día 1 · 8:00', titulo: 'Se cobra la cuota del mes', texto: 'Se cobra con la tarjeta guardada, y si un cobro falla se reintenta solo en vez de dejarte una lista de impagos. Si cobras por domiciliación, tienes lista la remesa SEPA para tu banco.' },
         ]}
@@ -167,8 +175,19 @@ export default function ProgramaDeGestionPage() {
           ['Cobro con tarjeta y SEPA', 'La mayoría de cuotas se cobran así en España', 'Tarjeta con Stripe y remesa SEPA para tu banco, sin comisión de Tentare'],
           ['Facturas con numeración legal', 'Se exige a quien emite facturas', 'Numeración legal correlativa; Veri*Factu, todavía no activo'],
           ['Sustitución de instructores', 'Una baja no debería cancelar la clase', 'Propone candidatas, contacta y avisa'],
-          ['Precio público y permanencia', 'Para comparar sin pedir demo', 'Gratis hasta 150 reservas al mes; si pasas de ahí, 29 €/mes con IVA. Sin permanencia'],
+          ['Precio público y permanencia', 'Para comparar sin pedir demo', 'Gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA. Sin permanencia'],
           ['Importar tus datos', 'Cambiar de programa no debe costar el histórico', 'Importador con acta y botón de deshacer'],
+        ]}
+      />
+
+      <TablaSolucion
+        titulo="¿Cuándo pasarías del plan gratuito al de pago?"
+        intro={<p>Suma las reservas de todas tus clases en los últimos 30 días. Estos ejemplos suponen seis reservas por clase. Consulta los <Link href="/precios">precios y condiciones</Link>.</p>}
+        cabeceras={['Clases en 30 días', 'Reservas totales', 'Founding Studio']}
+        filas={[
+          ['24 clases', '144 reservas', 'Gratis'],
+          ['25 clases', '150 reservas', 'Gratis'],
+          ['26 clases', '156 reservas', '29 €/mes con IVA'],
         ]}
       />
 

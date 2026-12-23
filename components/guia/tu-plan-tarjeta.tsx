@@ -13,6 +13,7 @@
 //     «Ahora no» la cierra, «Ver los planes» lleva a /suscripcion.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Ticket } from 'lucide-react';
@@ -28,9 +29,10 @@ import { useAltaNuevaPropia } from './use-pon-en-marcha';
 
 export function TuPlanTarjeta() {
   const { studio, reservas } = useStudio();
+  const enAppManager = useAppManager();
   const { activo, estado } = useAltaNuevaPropia();
   const primeraReserva = estudioActivado({ numReservas: reservas.length }) || estado?.primeraReserva === true;
-  const toca = activo === true && !!estado && tocaEnsenarPlan({ primeraReserva, planEnsenado: estado.planEnsenado, descartadaAqui: false });
+  const toca = !enAppManager && activo === true && !!estado && tocaEnsenarPlan({ primeraReserva, planEnsenado: estado.planEnsenado, descartadaAqui: false });
 
   // Lo que se enseña, fijado al pintarse por primera vez: después, ni el
   // `plan_ensenado` recién apuntado ni otra medición la cambian delante de ella.

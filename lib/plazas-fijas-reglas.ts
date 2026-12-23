@@ -62,11 +62,26 @@ export function cuotaParaPlazaFija(
     if (s.socioId !== socioId || s.estado !== 'ACTIVA') continue;
     if (s.fechaFin && s.fechaFin < hoyISO) continue;
     const plan = planes.find(p => p.id === s.planId);
-    if (!plan || plan.tipo !== 'MENSUAL' || !planCubreTipoClase(plan, tipoClaseId)) continue;
+    // Una cuota que reparte las sesiones por actividad no genera clase fija: el motor no la reserva
+    // (`cuota_cubre_plaza_fija`), así que aquí tampoco se ofrece ni se deja guardar.
+    if (!plan || plan.tipo !== 'MENSUAL' || plan.repartoSesiones?.length || !planCubreTipoClase(plan, tipoClaseId)) continue;
     if (!mejor || holgura(plan) > holgura(mejor)) mejor = plan;
   }
   return mejor;
 }
+
+/** La cuota que le cubriría la clase reparte las sesiones por actividad: es el motivo de que no haya clase fija. */
+export function frenaElReparto(
+  socioId: string, suscripciones: Suscripcion[], planes: PlanTarifa[], hoyISO: string, tipoClaseId: string | null,
+): boolean {
+  if (cuotaParaPlazaFija(socioId, suscripciones, planes, hoyISO, tipoClaseId)) return false;
+  const sinReparto = planes.map(p => (p.repartoSesiones?.length ? { ...p, repartoSesiones: null } : p));
+  return cuotaParaPlazaFija(socioId, suscripciones, sinReparto, hoyISO, tipoClaseId) !== null;
+}
+
+/** El motivo, dicho al estudio. */
+export const MOTIVO_REPARTO =
+  'Su cuota reparte las sesiones por actividad y con ella la clase fija no se reserva sola: resérvale clase a clase.';
 
 function holgura(plan: PlanTarifa): number {
   const limite = plan.limiteSemanal ?? 0;

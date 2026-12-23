@@ -16,8 +16,9 @@ import {
   validarFilas, validarFilasMembresia, validarFilasClase, validarFilasReserva, validarFilasCita, validarFilasPago,
   validarFilasRecuperacion,
   CAMPOS_SOCIA, CAMPOS_MEMBRESIA, CAMPOS_CLASE, CAMPOS_RESERVA, CAMPOS_CITA, CAMPOS_PAGO, CAMPOS_RECUPERACION,
-  inferirOrdenFecha,
+  inferirOrdenFecha, type FilaValidada,
 } from '../csv.ts';
+import { motivoFechaDescartada } from '../importar-resumen.ts';
 
 export type EntidadMigracion = 'socias' | 'membresias' | 'clases' | 'reservas' | 'citas' | 'pagos' | 'recuperaciones';
 
@@ -27,10 +28,12 @@ export type EntidadMigracion = 'socias' | 'membresias' | 'clases' | 'reservas' |
 export const ORDEN_EJECUCION: EntidadMigracion[] = ['socias', 'clases', 'membresias', 'reservas', 'citas', 'pagos', 'recuperaciones'];
 
 export interface FilaValidadaComun {
+  estadoIlegible?: true;
   fila: number;
   datos: Record<string, unknown>;
   estado: 'ok' | 'error' | 'duplicada';
   motivo?: string;
+  fechaIlegible?: true;
 }
 
 interface DefEntidad {
@@ -45,7 +48,7 @@ interface DefEntidad {
    */
   requiereAlguno?: string[];
   mapear: (headers: string[]) => Record<string, number>;
-  validar: (rows: string[][], mapeo: Record<string, number>) => FilaValidadaComun[];
+  validar: (rows: string[][], mapeo: Record<string, number>, headers: string[]) => FilaValidadaComun[];
 }
 
 // Registro uniforme de las entidades. ⚠️ EL ORDEN DE LAS CLAVES SE VE: de él
@@ -68,7 +71,7 @@ export const ENTIDADES: Record<EntidadMigracion, DefEntidad> = {
     etiqueta: 'Bonos y membresías',
     campos: CAMPOS_MEMBRESIA,
     mapear: (h) => autoMapearMembresia(h) as Record<string, number>,
-    validar: (r, m) => validarFilasMembresia(r, m as Parameters<typeof validarFilasMembresia>[1]) as unknown as FilaValidadaComun[],
+    validar: (r, m, h) => validarFilasMembresia(r, m as Parameters<typeof validarFilasMembresia>[1], h) as unknown as FilaValidadaComun[],
   },
   clases: {
     etiqueta: 'Clases y horario',
@@ -172,6 +175,7 @@ const MAX_MUESTRA = 5;
 export interface EvalMapeo {
   obligatoriosCubiertos: boolean;
   validadas: FilaValidadaComun[];
+  /** Parte de las filas que encajan en la entidad. Las que solo tienen mal una fecha encajan, aunque no se importen. */
   tasaOk: number;
   columnasReconocidas: number;
 }
@@ -182,8 +186,10 @@ export function evaluarMapeo(def: DefEntidad, headers: string[], rows: string[][
   if (!obligatoriosCubiertos) {
     return { obligatoriosCubiertos, validadas: [], tasaOk: 0, columnasReconocidas: 0 };
   }
-  const validadas = def.validar(rows, mapeo);
-  const ok = validadas.filter(v => v.estado === 'ok').length;
+  const validadas = def.validar(rows, mapeo, headers);
+  // Con unas cuantas fechas mal, el archivo sigue siendo de bonos: descartarlo entero dejaba fuera también las
+  // filas buenas, sin decir por qué.
+  const ok = validadas.filter(v => v.estado === 'ok' || v.fechaIlegible).length;
   // "Columnas reconocidas" mide si las cabeceras hablan el idioma de la entidad
   // (señal de CLASIFICACIÓN); la tasa de filas válidas mide la CALIDAD (→
   // cuarentena) y no debe impedir clasificar un archivo claro pero sucio.
@@ -191,7 +197,9 @@ export function evaluarMapeo(def: DefEntidad, headers: string[], rows: string[][
   return {
     obligatoriosCubiertos,
     validadas,
-    tasaOk: rows.length > 0 ? ok / rows.length : 0,
+    // Un bono con un estado que no entendemos no se importa, pero sigue siendo un bono: sin contarlo, un archivo con
+    // muchos «Inactiva» dejaba de reconocerse y se perdían también las filas buenas, sin decir por qué.
+    tasaOk: rows.length > 0 ? (ok + validadas.filter(v => v.estadoIlegible).length) / rows.length : 0,
     columnasReconocidas: headers.length > 0 ? mapeadas / headers.length : 0,
   };
 }
@@ -241,8 +249,21 @@ export function construirAnalisis(
     ok: ok.length, duplicadas: dup.length, errores: err.length,
     muestra: ok.slice(0, MAX_MUESTRA).map(v => v.datos),
     cuarentena: [...err, ...dup].slice(0, MAX_CUARENTENA).map(v => ({ fila: v.fila, motivo: v.motivo ?? 'Duplicada en el archivo' })),
-    avisos: [...avisosDeContexto(entidad, validadas, ctx), ...avisoFechasAmericanas(rows, mapeo)],
+    avisos: [
+      ...avisosDeContexto(entidad, validadas, ctx),
+      ...avisoFechasAmericanas(rows, mapeo),
+      ...(entidad === 'socias' ? avisoFechasDescartadas(validadas as unknown as FilaValidada[]) : []),
+    ],
   };
+}
+
+/** Un 31/02 no tumba la ficha, pero esa fecha se pierde: se dice aquí, antes de ejecutar. */
+function avisoFechasDescartadas(validadas: FilaValidada[]): string[] {
+  const filas = validadas.filter(v => v.fechasDescartadas?.length);
+  if (filas.length === 0) return [];
+  const ejemplos = filas.slice(0, 5)
+    .map(v => `fila ${v.fila}: ${v.fechasDescartadas!.map(motivoFechaDescartada).join('. ')}`).join('; ');
+  return [`${filas.length} ${filas.length === 1 ? 'cliente trae' : 'clientes traen'} una fecha que no existe o que no entendemos (${ejemplos}${filas.length > 5 ? '…' : ''}). Corrígela en el archivo si la necesitas.`];
 }
 
 /**
@@ -340,8 +361,8 @@ export function clasificarArchivoDeterminista(archivo: ArchivoEntrada, ctx: Cont
   const mejor = mejorMapeoDeterminista(headers, rows);
   if (mejor && (mejor.tasaOk >= UMBRAL_CONFIANZA || mejor.columnasReconocidas >= 0.6)) {
     const analisis = construirAnalisis(archivo.nombre, headers, rows, mejor.entidad, 'auto', mejor.mapeo, mejor.validadas, ctx);
-    if (mejor.tasaOk < UMBRAL_CONFIANZA) {
-      analisis.avisos.unshift(`Solo ${Math.round(mejor.tasaOk * 100)}% de las filas son válidas — revisa la cuarentena antes de ejecutar.`);
+    if (analisis.confianza < UMBRAL_CONFIANZA) {
+      analisis.avisos.unshift(`Solo ${Math.round(analisis.confianza * 100)}% de las filas son válidas — revisa la cuarentena antes de ejecutar.`);
     }
     return { tipo: 'ok', analisis };
   }
@@ -370,7 +391,7 @@ export function analizarConMapeoManual(
   if (!entidad) return sinClasificar(archivo.nombre, headers, rows.length, 'Marcado como "no importar".');
   const def = ENTIDADES[entidad];
   const faltan = def.campos.filter(c => c.obligatorio && (mapeo[c.campo] ?? -1) === -1).map(c => c.etiqueta);
-  const validadas = def.validar(rows, mapeo);
+  const validadas = def.validar(rows, mapeo, headers);
   const analisis = construirAnalisis(archivo.nombre, headers, rows, entidad, 'manual', mapeo, validadas, ctx);
   if (faltan.length) {
     analisis.avisos.unshift(`Asigna una columna para: ${faltan.join(', ')} — sin eso no se importará ninguna fila.`);

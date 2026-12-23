@@ -74,6 +74,20 @@ export async function GET(req: NextRequest) {
     after(() => apuntarPaso(admin, sesion.studioId, 'panel_abierto', { creadoEn }));
   }
 
+  // Primer pago a medias (lib/billing/pago-pendiente.ts). Consulta aparte y sin lanzar: esta
+  // ruta es la puerta del panel y no puede caerse por una columna o una lectura de más.
+  let pagoPendiente = false;
+  if (studio && sesion.rol === 'PROPIETARIO') {
+    const cadenaId = (studio.cadena_id as string | null | undefined) ?? null;
+    const marcadas = await admin.from('studios').select('id').not('suscripcion_pendiente_id', 'is', null)
+      .eq(cadenaId ? 'cadena_id' : 'id', cadenaId ?? sesion.studioId).limit(1);
+    const deCadena = cadenaId
+      ? (await admin.from('cadenas').select('suscripcion_pendiente_id').eq('id', cadenaId).maybeSingle()).data?.suscripcion_pendiente_id
+      : null;
+    // Las filas escritas antes de este cambio siguen en 'incomplete' y sin marca.
+    pagoPendiente = Boolean(marcadas.data?.length) || Boolean(deCadena) || studio.subscription_status === 'incomplete';
+  }
+
   let subscriptionStatus = studio?.subscription_status ?? null;
   let plan = studio?.plan ?? 'BASE';
 
@@ -182,6 +196,7 @@ export async function GET(req: NextRequest) {
   }
 
   const respuesta = NextResponse.json({
+    pagoPendiente,
     // El estudio de ESTA sesión: forma parte de la dirección de la pantalla de reactivación.
     estudioId: sesion.studioId,
     plan,

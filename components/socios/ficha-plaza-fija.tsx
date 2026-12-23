@@ -25,7 +25,7 @@ import { plazasFijasSinSesion, sesionEncajaEnPlaza } from '@/lib/plazas-fijas-sl
 import { coberturaPlazaFija, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
 import { estadoPausa } from '@/lib/plazas-fijas-pausa';
 import { fechaLimiteDecidirVuelta } from '@/lib/plazas-fijas-solicitudes';
-import { cuotaParaPlazaFija } from '@/lib/plazas-fijas-reglas';
+import { cuotaParaPlazaFija, frenaElReparto, MOTIVO_REPARTO } from '@/lib/plazas-fijas-reglas';
 import { avisoRetirada } from '@/lib/plazas-fijas-retirada';
 import { hoyEnEstudio } from '@/lib/utils';
 import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
@@ -183,7 +183,9 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                   {sinCuota && (
                     <p role="status" className="text-[11px] font-medium text-warning mt-1 flex items-center gap-1">
                       <IconoAviso size={12} className="shrink-0" aria-hidden />
-                      Sin cuota que incluya esta clase: no se le reserva nada hasta que tenga una
+                      {frenaElReparto(socioId, suscripciones, planesTarifa, hoy!, p.tipoClaseId)
+                        ? MOTIVO_REPARTO
+                        : 'Sin cuota que incluya esta clase: no se le reserva nada hasta que tenga una'}
                     </p>
                   )}
                   {p.estado === 'ACTIVA' && <FechasDeLaPlaza socioId={socioId} plazaId={p.id} />}

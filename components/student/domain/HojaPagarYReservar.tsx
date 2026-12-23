@@ -118,6 +118,8 @@ export function HojaPagarYReservar({
   // El último cobro creado en esta pantalla. Antes de crear otro se le pregunta a Stripe cómo quedó: si se perdió la
   // respuesta, ya está pagado; si no, se reintenta sobre el MISMO (nunca dos cobros por pulsar dos veces).
   const ultimoCobro = useRef<{ clave: string; cobro: Extract<CobroCreado, { ok: true }> } | null>(null);
+  // Solo con `succeeded` en esta pantalla se dice «pago hecho»: en proceso (o sin saberlo), «pago en proceso».
+  const [cobrado, setCobrado] = useState(false);
   // El código de descuento: solo se manda si el servidor lo dio por bueno (la misma función que el cobro).
   const [codigo, setCodigo] = useState('');
   const [codigoDicho, setCodigoDicho] = useState<{ ok: true; descuento: number } | null>(null);
@@ -139,7 +141,7 @@ export function HojaPagarYReservar({
     if (d.tipo === 'cancelado') return;
     if (d.tipo === 'dos-pasos') { onSegundoPaso(); return; }
     if (d.tipo === 'sesion') {
-      setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu pago está hecho y no se pierde.', sesionCaducada: true });
+      setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu pago no se pierde, no vuelvas a pagar.', sesionCaducada: true });
       return;
     }
     if (d.tipo === 'confirmada') onReservada();
@@ -155,7 +157,7 @@ export function HojaPagarYReservar({
       if (c.tipo === 'cancelado') return;
       if (c.tipo === 'dos-pasos') { onSegundoPaso(); return; }
       if (c.tipo === 'sesion') {
-        setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu bono está pagado y no se pierde.', sesionCaducada: true });
+        setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu pago no se pierde, no vuelvas a pagar.', sesionCaducada: true });
         return;
       }
       if (c.tipo === 'tarda') { setEstado({ fase: 'resuelto', desenlace: { tipo: 'bono-tarda' } }); return; }
@@ -165,7 +167,7 @@ export function HojaPagarYReservar({
     if (r.state === 'confirmed') { onReservada(); setEstado({ fase: 'resuelto', desenlace: { tipo: 'confirmada', clase: null } }); return; }
     if (r.state === 'waitlisted') { onReservada(); setEstado({ fase: 'resuelto', desenlace: { tipo: 'espera-apuntada', posicion: r.posicionEspera ?? null } }); return; }
     if (r.state === 'session-expired') {
-      setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu bono está pagado y no se pierde.', sesionCaducada: true });
+      setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu pago no se pierde, no vuelvas a pagar.', sesionCaducada: true });
       return;
     }
     setEstado({ fase: 'resuelto', desenlace: { tipo: 'bono-sin-apuntar', mensaje: r.mensaje ?? 'No hemos podido apuntarte a la lista de espera.' } });
@@ -225,11 +227,11 @@ export function HojaPagarYReservar({
   }, [comprobar, studioId]);
 
   // El cobro en el servidor (vuelve a comprobar la plaza). En la lista de espera, sin la clase: es la compra del bono.
-  const pedirCobro = useCallback(async (op: OpcionDeClase, espera: boolean): Promise<InicioPagoClase | null> => {
+  const pedirCobro = useCallback(async (op: OpcionDeClase, espera: boolean, pagoAnterior?: string): Promise<InicioPagoClase | null> => {
     const pedir = () => iniciarPagoDeClase({
       studioId, planId: op.planId, socioId, sesionId: espera ? null : clase.id, spotId: espera ? null : spotId,
       codigoDescuento: op.tipo !== 'prueba' && codigoDicho ? codigo : null,
-      aceptaCondiciones: textosLegales ? acepta : true,
+      aceptaCondiciones: textosLegales ? acepta : true, pagoAnterior,
     });
     let r = await pedir();
     // Otro intento suyo está creando el cobro (doble toque, otra pestaña): un segundo y otra vez.
@@ -281,6 +283,7 @@ export function HojaPagarYReservar({
     const no = (mensaje: string, luego?: () => void): CobroCreado => ({ ok: false, mensaje, luego });
     const clave = `${op.planId}|${codigoDicho ? codigo : ''}|${espera ? 'espera' : ''}`;
     const previo = ultimoCobro.current;
+    let cerrado: string | undefined;
     if (previo) {
       const s = tarjeta.current?.stripe;
       const visto = s ? await s.retrievePaymentIntent(previo.cobro.clientSecret).catch(() => null) : null;
@@ -288,12 +291,13 @@ export function HojaPagarYReservar({
       const { status } = visto.paymentIntent;
       if (status === 'succeeded' || status === 'processing') {
         const pi = piDeClientSecret(previo.cobro.clientSecret);
-        return no('', () => { if (previo.clave.endsWith('|espera')) void apuntar(pi); else if (pi) void confirmar(pi); });
+        return no('', () => { setCobrado(status === 'succeeded'); if (previo.clave.endsWith('|espera')) void apuntar(pi); else if (pi) void confirmar(pi); });
       }
-      if (status === 'canceled') ultimoCobro.current = null;
-      else if (previo.clave === clave) return previo.cobro;
+      if (status !== 'canceled' && previo.clave === clave) return previo.cobro;
+      // Cerrado: se sigue recordando hasta tener otro, para reenviarlo si la petición falla y vuelve a pulsar.
+      if (status === 'canceled') cerrado = previo.cobro.clientSecret;
     }
-    const r = await pedirCobro(op, !!espera);
+    const r = await pedirCobro(op, !!espera, cerrado);
     if (!r) return no('No se ha completado el pago. No te hemos cobrado nada.');
     switch (r.tipo) {
       case 'ok':
@@ -319,7 +323,7 @@ export function HojaPagarYReservar({
         }
         // La plaza ya no está, o algo cambió: lo que diga el servidor, y nada de pago.
         return no('', () => setEstado({
-          fase: 'no-se-puede', titulo: r.codigo === 'pago-a-medias' ? 'Tienes un pago a medias' : 'No hemos podido cobrarte',
+          fase: 'no-se-puede', titulo: r.codigo === 'pago-a-medias' ? 'Tienes un pago a medias' : r.codigo === 'ya-pagado' ? 'No pagues otra vez' : 'No hemos podido cobrarte',
           mensaje: r.mensaje, impago: r.codigo === 'impago',
         }));
       }
@@ -403,6 +407,7 @@ export function HojaPagarYReservar({
       if (r.error) { setFallo(r.error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.'); return; }
       if (r.paymentIntent?.status !== 'succeeded' && r.paymentIntent?.status !== 'processing') { setFallo('El pago no se ha completado. No te hemos cobrado nada.'); return; }
       const pi = piDeClientSecret(cobro.clientSecret);
+      setCobrado(r.paymentIntent.status === 'succeeded');
       if (espera) void apuntar(pi);
       else if (pi) void confirmar(pi);
       else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
@@ -446,7 +451,7 @@ export function HojaPagarYReservar({
               deshabilitado={!puedeSeguir || pagandoTarjeta}
               crearCobro={() => crearCobro(op, opciones!, espera)}
               onPagando={setExpresEnCurso}
-              onPagado={(pi) => void (espera ? apuntar(pi) : confirmar(pi))}
+              onPagado={(pi, hecho) => { setCobrado(hecho); void (espera ? apuntar(pi) : confirmar(pi)); }}
               onTotalDistinto={(c) => setAjuste({ clave: claveAjuste, total: c.total, matricula: c.matricula, descuento: c.descuento })}
               onFallo={(m) => setFallo(m || null)}
               onDisponible={setCartera} onAviso={conDiagnostico ? apuntarAviso : undefined}
@@ -619,12 +624,12 @@ export function HojaPagarYReservar({
           ) : estado.fase === 'confirmando' ? (
             <div role="status" aria-live="polite" className="reserva__en-curso">
               <span aria-hidden className="reserva__aro" />
-              <h3>{estado.espera ? 'Pago hecho. Apuntándote a la lista de espera…' : 'Pago hecho. Confirmando tu plaza…'}</h3>
-              <p className="t-meta">Tarda unos segundos; no tienes que hacer nada.</p>
+              <h3>{cobrado ? 'Pago hecho.' : 'Pago en proceso.'} {estado.espera ? 'Apuntándote a la lista de espera…' : 'Confirmando tu plaza…'}</h3>
+              <p className="t-meta">{cobrado ? 'Tarda unos segundos; no tienes que hacer nada.' : 'Si tu banco aún lo está procesando, puede tardar. No vuelvas a pagar.'}</p>
             </div>
           ) : (
             <section className="reserva__caja">
-              <Desenlace d={estado.desenlace} clase={clase} onCerrar={onCerrar} hrefMisReservas={hrefMisReservas} hrefMensajes={hrefMensajes} onApuntar={() => void apuntar(null)} />
+              <Desenlace d={estado.desenlace} cobrado={cobrado} clase={clase} onCerrar={onCerrar} hrefMisReservas={hrefMisReservas} hrefMensajes={hrefMensajes} onApuntar={() => void apuntar(null)} />
             </section>
           )}
         </div>
@@ -684,8 +689,8 @@ function HojaCodigo({ inicial, onCerrar, comprobar }: {
   );
 }
 
-function Desenlace({ d, clase, onCerrar, hrefMisReservas, hrefMensajes, onApuntar }: {
-  d: Resultado; clase: ClaseDeLaReserva;
+function Desenlace({ d, cobrado, clase, onCerrar, hrefMisReservas, hrefMensajes, onApuntar }: {
+  d: Resultado; cobrado: boolean; clase: ClaseDeLaReserva;
   onCerrar: () => void; hrefMisReservas: string; hrefMensajes: string;
   /** El bono ya está: volver a intentar SOLO lo de apuntarse (sin cobrar nada). */
   onApuntar: () => void;
@@ -723,12 +728,12 @@ function Desenlace({ d, clase, onCerrar, hrefMisReservas, hrefMensajes, onApunta
       cuerpo = `Pero no hemos podido apuntarte a la lista de espera: ${d.mensaje.replace(/\.$/, '')}. Puedes usar el bono en otra clase.`;
       break;
     case 'bono-tarda':
-      titulo = 'Tu pago está hecho';
+      titulo = cobrado ? 'Tu pago está hecho' : 'Tu pago está en proceso';
       cuerpo = 'Tu bono se está activando. En cuanto esté, apúntate a la lista de espera desde la clase; no vuelvas a pagar.';
       break;
     default:
       // Se agotó la espera: el pago está, la plaza se está confirmando. Nunca un ✓ ni «vuelve a pagar».
-      titulo = 'Tu pago está hecho';
+      titulo = cobrado ? 'Tu pago está hecho' : 'Tu pago está en proceso';
       cuerpo = 'Tu plaza se está confirmando. Te avisamos en cuanto esté; no vuelvas a pagar. Si en un rato no la ves en tus reservas, escribe al estudio.';
   }
   return (

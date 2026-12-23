@@ -21,6 +21,7 @@ import { capturarAlLlegar } from '@/lib/posthog-cliente';
 import { MINIMO_PASSWORD } from '@/lib/student/password-regla';
 import { confiarAntesDeEntrar } from '@/lib/auth/doble-factor-cliente';
 import { esRutaDeManager } from '@/lib/gestion/rutas';
+import { esAppManager } from '@/lib/app-manager/reglas';
 
 export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean; apple?: boolean }) {
   const uid = useId();
@@ -200,6 +201,10 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     }
 
     let rechazo: string | null = null;
+    // Con una invitación, a dónde va después: a elegir estudio si ha entrado, o
+    // de vuelta a la invitación si no se ha podido (verificación en dos pasos,
+    // red…). Sin esto acababa en SU estudio de siempre sin saber que no se había unido.
+    let trasInvitacion: string | null = null;
     (async () => {
       // Ver lib/auth/normalizar-nombre-google.ts — se llama también desde
       // /network/acceso, que desde 2026-08-19 tiene su propio retorno de
@@ -316,6 +321,11 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           }
         }
         if (r.rechazo) rechazo = r.rechazo;
+        else if (r.vinculadas > 0 || r.yaEra) {
+          trasInvitacion = r.estudioId ? `/invitacion?estudio=${encodeURIComponent(r.estudioId)}` : null;
+        } else {
+          trasInvitacion = `/invitacion?token=${encodeURIComponent(token)}`;
+        }
       }
     })().finally(async () => {
       // La invitación no ha valido: se dice, y no se deja abierta una sesión que
@@ -338,6 +348,12 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       // acota a esos dos prefijos a propósito: aceptar cualquier destino
       // convertiría el login en un redirector abierto que se puede usar
       // para phishing con nuestro propio dominio.
+      if (trasInvitacion) {
+        if (session?.access_token) await confiarAntesDeEntrar(session.access_token);
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: el estado del panel tiene que rehacerse.
+        window.location.href = trasInvitacion;
+        return;
+      }
       const destino = new URLSearchParams(window.location.search).get('destino');
       const seguro = destino === '/interno' || destino?.startsWith('/interno/')
         || destino === '/oauth/authorize' || destino?.startsWith('/oauth/authorize?');
@@ -387,6 +403,16 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       // «Esta cuenta no tiene ningún estudio» con un solo enlace, a Network. Lo
       // que le falta es montar el estudio, y /crear-estudio reconoce la sesión y
       // le ahorra la cuenta.
+      // En la app Manager no hay alta: saltar a ella volvería al login con la sesión abierta, sin fin.
+      if (resultado?.tipo === 'cuenta-nueva' && esAppManager(navigator.userAgent)) {
+        await supabase.auth.signOut({ scope: 'local' });
+        setInfo('');
+        setError('Esta cuenta no tiene ningún estudio en Tentare. Entra con la cuenta de tu estudio.');
+        // El formulario queda listo para entrar con otra cuenta, y el destino se vuelve a decidir.
+        setSubmitting(false);
+        yaArrancado.current = false;
+        return;
+      }
       if (resultado?.tipo === 'cuenta-nueva') {
         // Se dice antes de saltar: sin aviso, entrar con Google y acabar en «Crea tu estudio» parecía que la página se recargaba sola.
         setError('');
@@ -628,6 +654,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           )}
 
           <button
+            data-fuera-manager
             type="button"
             disabled={conectandoGoogle}
             onClick={() => void conectarConGoogle()}
@@ -637,7 +664,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
             {conectandoGoogle ? 'Conectando…' : 'Continuar con Google'}
           </button>
 
-          <div className="flex items-center gap-3 mb-4">
+          <div data-fuera-manager className="flex items-center gap-3 mb-4">
             <div className="h-px flex-1 bg-[#E7E7E0]" />
             <span className="text-[11px] text-[#A8A89F] font-medium">o</span>
             <div className="h-px flex-1 bg-[#E7E7E0]" />
@@ -715,7 +742,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           </form>
         </div>
 
-        <p className="text-center text-[12px] text-[#A8A89F] mt-5">
+        <p data-fuera-manager className="text-center text-[12px] text-[#A8A89F] mt-5">
           {modo === 'entrar' ? (
             <>¿Eres del equipo y aún no tienes cuenta?{' '}
               <button onClick={() => { setModo('crear'); setError(''); setInfo(''); }} className="font-semibold text-[#3A3A34] hover:underline">

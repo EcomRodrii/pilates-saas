@@ -25,12 +25,14 @@ const ESTILO: Record<FiltroResumen, { icono: LucideIcon; tono: string }> = {
   sobreaforo: { icono: Users, tono: 'border-warning/35 bg-warning/10 text-foreground' },
 };
 
-export function ResumenCalendario({ resumen, activo, onFiltro, extra, enlace }: {
+export function ResumenCalendario({ resumen, activo, onFiltro, extra, enlace, junto }: {
   resumen: ResumenVista;
   activo: FiltroResumen | null;
   onFiltro: (f: FiltroResumen | null) => void;
   /** A la derecha (en el Día de hoy: cuál es la siguiente clase). */
   extra?: ReactNode;
+  /** Un aviso más al final de la fila (lo que espera decisión). */
+  junto?: ReactNode;
   /**
    * Un enlace con su nombre justo después de la ocupación («Plazas libres ›»,
    * P3.9): va aquí y no en la cabecera, que ya está llena y en el móvil lo
@@ -78,6 +80,7 @@ export function ResumenCalendario({ resumen, activo, onFiltro, extra, enlace }: 
             </button>
           );
         })}
+        {junto}
       </div>
       {extra && <div className="hidden shrink-0 xl:block">{extra}</div>}
     </div>

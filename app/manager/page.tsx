@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LogoTentare } from '@/components/marca/logo-tentare';
+import { BotonesPortada } from '@/components/app-manager/BotonesPortada';
 import './portada.css';
 
 // La portada de la app para quien lleva un estudio . Misma idea que la de la app de la alumna
@@ -19,8 +20,7 @@ export default function PortadaManager() {
         <h1><LogoTentare formato="palabra" tinta="blanco" alto={50} titulo="Tentare" /></h1>
         <p>Tu pasión merece crecer.</p>
       </div>
-      <Link href="/login" className="pm-boton pm-claro">Iniciar sesión</Link>
-      <Link href="/crear-estudio" className="pm-boton">Crear mi estudio</Link>
+      <BotonesPortada />
       <p className="pm-pie">
         <Link href="/privacidad" target="_blank">Política de privacidad</Link>
         {' · '}

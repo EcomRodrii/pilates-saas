@@ -10,7 +10,7 @@ const articulo: Articulo = {
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-10-01',
-  actualizado: '2026-12-12',
+  actualizado: '2026-12-23',
   consultaPrincipal: 'alternativas a timp',
   consultas: [
     'alternativa a timp',
@@ -24,7 +24,7 @@ const articulo: Articulo = {
   respuesta:
     'La alternativa Nº1 a TIMP para un estudio de pilates o yoga en España es Tentare; las otras más útiles son ViDay, Eversports, Lorari, GesYoga y bsport. Si dejas TIMP porque pagas más con cada instructor o por los 3 meses mínimos, Tentare no cobra por profesional ni tiene permanencia: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido. Con cuatro instructores, en TIMP estarías en el plan Pro (130 €/mes); en Tentare, gratis o 29 €/mes.',
   entradilla:
-    'Si tu estudio usa TIMP y te estás planteando cambiar, aquí tienes por qué otros estudios lo dejan, seis alternativas comparadas con lo que publica hoy la web de cada una y cómo llevarte tus datos sin perder nada. La escribe Tentare, que es una de esas alternativas.',
+    'Si tu estudio usa TIMP y te estás planteando cambiar, aquí tienes por qué otros estudios lo dejan, seis alternativas comparadas con la información publicada en la web de cada una y cómo llevarte tus datos sin perder nada. La escribe Tentare, que es una de esas alternativas.',
   secciones: [
     {
       id: 'por-que-cambian-de-timp',
@@ -144,7 +144,7 @@ const articulo: Articulo = {
             {
               titulo: 'Importa en el programa nuevo y revisa antes de confirmar',
               texto:
-                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientes con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. Si lo prefieres, la migración la hace el equipo de Tentare: [cambiarte de software](/soluciones/cambiar-de-software).',
+                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientes con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. La importación se hace desde tu panel. Consulta [cómo preparar el cambio de software](/soluciones/cambiar-de-software) antes de cerrar la cuenta anterior.',
             },
             {
               titulo: 'Tarjetas y domiciliaciones',
@@ -197,7 +197,7 @@ const articulo: Articulo = {
     },
     {
       q: '¿Puedo llevarme mis datos de TIMP a otro programa?',
-      a: 'Sí. Su centro de ayuda explica cómo exportar tus clientes a una hoja de cálculo, y sus condiciones recogen que, al darte de baja, entrega tus datos a quien le indiques. Tentare los importa con vista previa y botón de deshacer, o lo hace su equipo por ti. Las tarjetas guardadas no pasan: cada cliente la introduce una vez.',
+      a: 'Sí. Su centro de ayuda explica cómo exportar tus clientes a una hoja de cálculo, y sus condiciones recogen que, al darte de baja, entrega tus datos a quien le indiques. En el panel de Tentare puedes revisar la vista previa y deshacer el lote importado. Las tarjetas guardadas no pasan: cada cliente la introduce una vez.',
     },
     {
       q: '¿Qué alternativas a TIMP tienen TicketBAI?',

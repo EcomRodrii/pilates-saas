@@ -14,7 +14,7 @@
 //
 // Puro, sin I/O ni alias `@/`: lo prueba `node --test`.
 
-import { puedeGestionarCalendario, puedeVerFinanzas } from '../permisos-reglas.ts';
+import { puedeGestionarCalendario, puedeGestionarClientas, puedeVerFinanzas } from '../permisos-reglas.ts';
 import { ventanaLista } from '../student/agenda-instructora.ts';
 import { instructoraPuedeTocar, type EstadoFila } from '../asistencia/lista-clase.ts';
 
@@ -29,6 +29,8 @@ export interface Capacidades {
   equipo: boolean;
   /** Marca y quita «no vino». */
   noVino: boolean;
+  /** Lista y ficha de clientas. */
+  clientes: boolean;
   /** Ve importes (penalizaciones, cobros). */
   verDinero: boolean;
   /** Tiene panel al que ir: la instructora no (su trabajo vive en Manager y en la app del estudio). */
@@ -46,6 +48,7 @@ export function capacidadesDe(rol: RolGestion): Capacidades {
   return {
     equipo,
     noVino: equipo,
+    clientes: puedeGestionarClientas(rol),
     verDinero: puedeVerFinanzas(rol),
     abrirPanel: equipo,
     llegadas: rol === 'RECEPCION',

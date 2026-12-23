@@ -3,7 +3,7 @@
 // La agenda de Tentare Manager: una semana arriba (como el Calendario de iOS) y las clases del día elegido.
 // El equipo ve la sede entera (y crea una clase puntual con «+»); la instructora, las suyas.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
@@ -15,13 +15,16 @@ import { diasDeSemana, lunesDe } from '@/lib/gestion/agenda-reglas';
 import { addDias, fechaLarga, hoyISO } from '@/lib/student/formato';
 
 const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+// El día que se estaba mirando, para volver a él al salir de una clase. Solo la fecha y en memoria.
+let diaVisto: string | null = null;
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 export function Agenda() {
   const { sesion, sinRed, alCaducar } = useManager();
   const ahora = useAhora();
   const hoy = hoyISO(new Date(ahora));
-  const [dia, setDia] = useState(hoy);
+  const [dia, setDia] = useState(() => diaVisto ?? hoy);
+  useEffect(() => { diaVisto = dia; }, [dia]);
   const [nueva, setNueva] = useState(false);
   const [hecho, setHecho] = useState<string | null>(null);
   const lunes = lunesDe(dia);
@@ -60,25 +63,22 @@ export function Agenda() {
     <main className="gm-pantalla">
       <Cabecera
         titulo={`${mes}${anio}`}
-        accion={(
-          <div className="gm-acciones-cabecera">
-            {sesion.capacidades.equipo && (
-              <button type="button" className="gm-icono" aria-label="Nueva clase" onClick={() => setNueva(true)}>
-                <Plus aria-hidden size={22} />
-              </button>
-            )}
-            {lunes !== lunesDe(hoy) && (
-              <button type="button" className="gm-enlace" onClick={() => setDia(hoy)}>Hoy</button>
-            )}
-            <button type="button" className="gm-icono" aria-label="Semana anterior" onClick={() => setDia(addDias(lunes, -7))}>
-              <ChevronLeft aria-hidden size={22} />
-            </button>
-            <button type="button" className="gm-icono" aria-label="Semana siguiente" onClick={() => setDia(addDias(lunes, 7))}>
-              <ChevronRight aria-hidden size={22} />
-            </button>
-          </div>
-        )}
+        accion={sesion.capacidades.equipo ? (
+          <button type="button" className="gm-boton gm-boton-corto" onClick={() => setNueva(true)}>
+            <Plus aria-hidden size={18} />
+            Nueva clase
+          </button>
+        ) : null}
       />
+      <div className="gm-fechas" role="group" aria-label="Navegación de fechas">
+        <button type="button" className="gm-icono" aria-label="Semana anterior" onClick={() => setDia(addDias(lunes, -7))}>
+          <ChevronLeft aria-hidden size={22} />
+        </button>
+        {dia !== hoy && <button type="button" className="gm-enlace" onClick={() => setDia(hoy)}>Hoy</button>}
+        <button type="button" className="gm-icono" aria-label="Semana siguiente" onClick={() => setDia(addDias(lunes, 7))}>
+          <ChevronRight aria-hidden size={22} />
+        </button>
+      </div>
       {semana}
       {hecho && <p className="gm-aviso" role="status">{hecho}</p>}
       <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
@@ -99,7 +99,7 @@ export function Agenda() {
       )}
       {sesion.capacidades.equipo && (
         <HojaClase
-          modo={nueva ? { tipo: 'crear', fecha: dia < hoy ? hoy : dia } : null}
+          modo={nueva ? { tipo: 'crear', fecha: dia < hoy ? hoy : dia, ...(dia < hoy ? { nota: 'Ese día ya ha pasado: se propone hoy.' } : {}) } : null}
           alCerrar={() => setNueva(false)}
           alGuardar={(t) => { setHecho(t); void refrescar(); }}
         />

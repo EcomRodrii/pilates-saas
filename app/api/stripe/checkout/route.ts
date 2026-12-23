@@ -41,6 +41,7 @@ import { mapCodigoDescuento } from '@/lib/supabase-data';
 import type { RowCodigosDescuento } from '@/lib/db-types';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { cierreDeReserva, comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
+import { compraPagaLaClase, MENSAJES_PLAZA } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { caducidadCheckoutDeClase } from '@/lib/billing/bizum-clase';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
@@ -326,7 +327,7 @@ export async function POST(req: NextRequest) {
   if (body.reciboId) {
     const { data: recibo, error } = await admin
       .from('recibos')
-      .select('importe, concepto, estado, studio_id, socio_id, checkout_session_id, cobro_off_session_clave, cobro_mostrador_pi, cobro_mostrador_checkout_session_id, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, entrega_tipo, suscripcion_id, es_renovacion')
+      .select('importe, concepto, estado, studio_id, socio_id, checkout_session_id, cobro_off_session_clave, cobro_mostrador_pi, stripe_payment_intent_id, confirmacion_pendiente_desde, cobro_mostrador_checkout_session_id, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, entrega_tipo, suscripcion_id, es_renovacion')
       .eq('id', body.reciboId)
       .maybeSingle();
     if (error || !recibo) {
@@ -356,6 +357,10 @@ export async function POST(req: NextRequest) {
     // 5-oct-2026; lib/billing/renovar-plan-reglas.ts). El estudio tampoco la cobra
     // con la cuota pausada (`puedeIntentarCobro`: CUOTA_PAUSADA). Sin poder leer la
     // cuota, no se abre el pago (503).
+    // Un pago a medio confirmar (3DS) se completa o se descarta antes de abrir otro.
+    if (recibo.estado === 'PENDIENTE' && recibo.confirmacion_pendiente_desde && recibo.stripe_payment_intent_id) {
+      return conCorsWidget(req, NextResponse.json({ error: 'Tienes este pago pendiente de confirmar: hazlo con «Confirmar pago» en la app.' }, { status: 409 }));
+    }
     if (recibo.es_renovacion === true && recibo.suscripcion_id) {
       const { data: cuota, error: errCuota } = await admin.from('suscripciones')
         .select('estado').eq('id', recibo.suscripcion_id as string).eq('studio_id', body.studioId).maybeSingle();
@@ -447,7 +452,7 @@ export async function POST(req: NextRequest) {
     if (cerrada) return conCorsWidget(req, cerrada);
     const { data: plan, error } = await admin
       .from('planes_tarifa')
-      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses')
+      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses, sesiones')
       .eq('id', body.planId)
       .maybeSingle();
     if (error || !plan) {
@@ -622,8 +627,12 @@ export async function POST(req: NextRequest) {
       if (new Date(sesion.inicio as string).getTime() <= Date.now()) {
         return conCorsWidget(req, NextResponse.json({ error: 'Esta clase ya ha empezado' }, { status: 409 }));
       }
-      const { data: tiposDelPlan } = await admin
+      const { data: tiposDelPlan, error: errTiposDelPlan } = await admin
         .from('plan_tipos_clase').select('tipo_clase_id').eq('plan_id', body.planId);
+      // Sin poder leer qué cubre el plan no se cobra: podría venderse algo que no paga esta clase.
+      if (errTiposDelPlan) {
+        return conCorsWidget(req, NextResponse.json({ error: MENSAJES_PLAZA.error, codigo: 'error' }, { status: 503 }));
+      }
       if (tiposDelPlan && tiposDelPlan.length > 0 && !tiposDelPlan.some(t => t.tipo_clase_id === sesion.tipo_clase_id)) {
         return conCorsWidget(req, NextResponse.json({ error: 'Este plan no cubre el tipo de esta clase' }, { status: 400 }));
       }
@@ -651,6 +660,7 @@ export async function POST(req: NextRequest) {
       // matrícula o crear la sesión de Stripe (P06 · Fase A).
       const plazaClase = await comprobarPlazaAntesDeCobrar(admin, {
         studioId: body.studioId, sesionId: body.sesionId, socioId, email: socioEmail, spotId: body.spotId ?? null,
+        conCompra: compraPagaLaClase({ tipo: plan.tipo as string, sesiones: plan.sesiones as number | null }),
       });
       if (!plazaClase.ok) {
         return conCorsWidget(req, NextResponse.json(
@@ -1240,6 +1250,8 @@ export async function POST(req: NextRequest) {
         .eq('studio_id', body.studioId)
         // Ni con un cobro con tarjeta guardada en vuelo (empezó tras la lectura de arriba).
         .is('cobro_off_session_clave', null)
+        // Ni con un pago por confirmar (3DS) que siga vivo. Descartado (sin PI) o ya FALLIDO, sí.
+        .or('confirmacion_pendiente_desde.is.null,stripe_payment_intent_id.is.null,estado.neq.PENDIENTE')
         // Ni una penalización marcada «sin reintentos» (su clase se canceló entre la lectura y este UPDATE).
         .or(FILTRO_PENALIZACION_NO_MARCADA)
         // Lo que se comprobó arriba, otra vez en el propio UPDATE: que siga

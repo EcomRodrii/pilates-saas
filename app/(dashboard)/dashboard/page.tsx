@@ -59,10 +59,11 @@ import { EmbudoWidgetCard } from '@/components/dashboard/embudo-widget-card';
 import { ResumenNuevo } from '@/components/dashboard/resumen-nuevo';
 import { CompartirDesdeEnlace } from '@/components/guia/compartir-desde-enlace';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
-import { useShellNuevoConEspera } from '@/lib/estudio/panel-nuevo-cliente';
+import { useInicioAdaptativo, useShellNuevoConEspera } from '@/lib/estudio/panel-nuevo-cliente';
 import { useAsistente, usePuertaAsistente } from '@/lib/asistente-context';
 import { useGuiaPasoAPaso } from '@/components/guia/use-guia-paso-a-paso';
 import { InicioTenti } from '@/components/dashboard/inicio-tenti';
+import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 
 // Code-split (mismo patrón que components/configuracion/shell/config-shell.tsx):
 // las tres se pintan solo en circunstancias que la mayoría de cargas de
@@ -72,6 +73,7 @@ import { InicioTenti } from '@/components/dashboard/inicio-tenti';
 // ~75 KB de fuente combinados se bajaban en CADA carga de la pantalla más
 // visitada del panel aunque casi nunca fueran a pintar nada.
 const OnboardingChecklist = dynamic(() => import('@/components/dashboard/onboarding-checklist').then(m => m.OnboardingChecklist));
+const InvitacionResena = dynamic(() => import('@/components/growth/invitacion-resena').then(m => m.InvitacionResena), { ssr: false });
 const AperturaEstudio = dynamic(() => import('@/components/dashboard/apertura-estudio').then(m => m.AperturaEstudio));
 const CustomChartsSection = dynamic(() => import('@/components/dashboard/custom-charts').then(m => m.CustomChartsSection));
 
@@ -308,12 +310,17 @@ function ElegirInicio() {
   const { puede, disponible } = useAsistente();
   const guia = useGuiaPasoAPaso();
   const rol = useRol();
+  const adaptativo = useInicioAdaptativo();
   const pideResumen = params.get('vista') === 'resumen' || params.has('compartir');
   // ⚠️ Solo con el marco nuevo CONFIRMADO se puede cambiar de pantalla. Hasta entonces (y con el marco de siempre) el
   // resumen se monta una vez y se queda: así «Hoy en el estudio» pide su día MIENTRAS carga el arranque
   // (e2e/arranque-de-inicio.spec.ts) y no se monta, se quita y se vuelve a montar. Con el estudio aún sin contestar,
   // el marco pinta un fondo neutro, así que no se ve el resumen antes de Tenti.
   if (shell !== true || pideResumen) return <Dashboard />;
+  // Con el Inicio adaptativo (23-dic-2026) la portada es una sola para todos los momentos del estudio; Tenti sigue en su
+  // caja de arriba, en /asistente y con ⌘J.
+  if (adaptativo === null) return null;
+  if (adaptativo) return <Dashboard />;
   // Mientras no se sabe, nada: pintar el resumen y cambiarlo un instante después es el parpadeo que ya se quitó.
   if ((puede && disponible === null) || guia.activo === null) return null;
   // 14-dic-2026: la guía NO cede el Inicio al chat al llegar al 100 % (decisión de la fundadora; sustituye ese
@@ -601,7 +608,7 @@ function Dashboard() {
   // ven) menos los que el cobro automático ya tiene programados. Misma regla que
   // `cobrarTodosPendientes`, para que el diálogo diga lo que de verdad se cobra.
   const cobrarTodos = useMemo(() => {
-    const lista = recibos.filter(r => r.estado === 'PENDIENTE' && !r.proximoReintento);
+    const lista = pendientesDeGolpe(recibos);
     return { n: lista.length, importe: lista.reduce((t, r) => t + r.importe, 0) };
   }, [recibos]);
 
@@ -737,7 +744,7 @@ function Dashboard() {
             {pendientesTotal}
           </span>
         </div>
-        {pendientes.length > 1 && (
+        {pendientes.length > 1 && cobrarTodos.n > 0 && (
           // Pregunta cómo se ha cobrado, y eso es también la confirmación
           // (2-oct-2026): antes un toque cobraba TODO lo pendiente del
           // estudio —no solo los 5 que se ven— sin método, así que nada
@@ -843,7 +850,7 @@ function Dashboard() {
             const cfg = actividadConfig[act.tipo];
             return { id: act.id, etiqueta: cfg.label, color: cfg.color, bg: cfg.bg, texto: limpiarActividad(act.texto), enlace: act.enlace, hace: timeAgo(act.creadoEn, now) };
           })}
-          avisos={<><AvisoIntegracionesCaidas /><AvisoAcuerdoPendiente /></>}
+          avisos={<><AvisoIntegracionesCaidas /><AvisoAcuerdoPendiente /><InvitacionResena /></>}
           bandeja={bandeja}
           centroDeControl={puedeVer(rolActual, '/centro-de-control') ? <ActionCenter nueva /> : null}
           pagosPendientes={pagosPendientes}
@@ -889,6 +896,7 @@ function Dashboard() {
             Se pinta solo si hay algo roto de verdad. */}
         <AvisoIntegracionesCaidas />
         <AvisoAcuerdoPendiente />
+        <InvitacionResena />
 
         {/* ── Hoy en el estudio ───────────────────────────────────────────────
             La agenda real del día: qué clases hay, quién las da, cuánta gente

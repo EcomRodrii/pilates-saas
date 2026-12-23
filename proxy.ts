@@ -1,3 +1,4 @@
+import { decisionEnAppManager, esAppManager } from './lib/app-manager/reglas';
 import { NextResponse, type NextRequest } from 'next/server';
 import { debeRedirigirPanelAAdmin, raizAdminVaALaWeb } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
@@ -59,6 +60,13 @@ import { COOKIE_VISTA_PREVIA } from '@/lib/editions/vista-previa';
 const POLITICA_PERMISOS = 'camera=(self), microphone=(self), geolocation=(self)';
 
 export async function proxy(req: NextRequest) {
+  // La app Tentare Manager (iOS) no abre compras ni altas (lib/app-manager/reglas.ts).
+  if (esAppManager(req.headers.get('user-agent'))) {
+    const d = decisionEnAppManager(req.nextUrl.pathname, req.method);
+    if (d?.tipo === 'prohibido') return NextResponse.json({ error: 'No disponible en la app.' }, { status: 403 });
+    if (d?.tipo === 'ir') return NextResponse.redirect(new URL(d.ruta, req.url));
+  }
+
   const publico = destinoPublicoDesdeAdmin(req.nextUrl.hostname, req.nextUrl.pathname);
   if (publico) {
     const destino = new URL(publico);

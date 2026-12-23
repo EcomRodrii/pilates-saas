@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SLUG, STUDIO_ID, SOCIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
+import { STRIPE_STUB } from './stripe-stub';
 
 // ROOM 58 · tienda de la alumna con una cuota COMPLETA: el botón «Avisarme cuando haya plaza» solo aparece si el servidor dice que
 // los avisos están activos (`espera: true` en el 409 del cobro), y el alta manda solo estudio y cuota (la socia sale del token).
@@ -60,6 +61,44 @@ test.describe('Tienda · cuota completa', () => {
     await expect(page.getByText('Esta cuota está completa de momento.')).toBeVisible();
     await expect(page.getByRole('button', { name: /Avisarme/ })).toHaveCount(0);
     expect(altas).toHaveLength(0);
+  });
+
+  test('si al pagar la última plaza ya es de otra, dice que está completa y no culpa a la tarjeta', async ({ page }) => {
+    await montar(page, { espera: false });
+    // Al abrir aún había plaza; cuando pulsa «Pagar», su intento está cancelado y el servidor ya contesta «completa».
+    await page.route(/js\.stripe\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    let intentos = 0;
+    await page.route('**/api/public/checkout-embebido', (r) => r.fulfill(++intentos === 1
+      ? json({ clientSecret: 'pi_plaza_secret_x', importe: 69 })
+      : json({ error: 'Esta cuota está completa de momento.', codigo: 'CUPO_ALTAS_LLENO', espera: false }, 409)));
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = 'canceled'; });
+    await intentarContratar(page);
+    const hoja = page.getByRole('dialog');
+    const casilla = hoja.getByRole('checkbox');
+    const pagar = hoja.getByRole('button', { name: /^Pagar 69/ });
+    await expect(pagar).toBeVisible({ timeout: 30_000 });
+    if (await casilla.count()) await casilla.check();
+    await pagar.click();
+    await expect(hoja.getByText('Esta cuota está completa de momento.')).toBeVisible();
+    expect(intentos).toBe(2);
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_LLAMADAS?: number }).__TENTARE_CONFIRM_LLAMADAS ?? 0)).toBe(1);
+  });
+
+  test('si el intento se cerró y aún hay plaza, abre otro pago y lo explica', async ({ page }) => {
+    await montar(page, { espera: false });
+    await page.route(/js\.stripe\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    let intentos = 0;
+    await page.route('**/api/public/checkout-embebido', (r) => r.fulfill(json({ clientSecret: `pi_plaza${++intentos}_secret_x`, importe: 69 })));
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = 'canceled'; });
+    await intentarContratar(page);
+    const hoja = page.getByRole('dialog');
+    const pagar = hoja.getByRole('button', { name: /^Pagar 69/ });
+    await expect(pagar).toBeVisible({ timeout: 30_000 });
+    const casilla = hoja.getByRole('checkbox');
+    if (await casilla.count()) await casilla.check();
+    await pagar.click();
+    await expect(hoja.getByText('El intento anterior ya no estaba abierto. Revisa Mi plan antes de volver a pagar.')).toBeVisible();
+    expect(intentos).toBe(2);
   });
 
   test('la ruta REAL, con el interruptor de avisos apagado, no apunta a nadie (409 ESPERA_DESACTIVADA, sin sesión)', async ({ request }) => {

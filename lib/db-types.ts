@@ -663,6 +663,8 @@ export interface RowRecibos {
   sumup_transaction_id: string | null;
   // migr 20261221150000.
   entrega_pendiente_desde: string | null;
+  // migr 20261223100000.
+  confirmacion_pendiente_desde: string | null;
 }
 
 export interface RowRewardActions {
@@ -1274,6 +1276,10 @@ export interface RowStudios {
   recepcion_da_cortesias: boolean | null;
   // migr 20261221130000.
   penalizar_no_show_automatico: boolean | null;
+  // migr 20261223090000.
+  suscripcion_pendiente_id: string | null;
+  // migr 20261223090000.
+  factura_pendiente_id: string | null;
 }
 
 export interface RowSuscripciones {
@@ -1873,6 +1879,10 @@ export interface RowCadenas {
   layout_config: any | null;
   // migr 20260923020149.
   subscription_evento_en: string | null;
+  // migr 20261223090000.
+  suscripcion_pendiente_id: string | null;
+  // migr 20261223090000.
+  factura_pendiente_id: string | null;
 }
 
 export interface RowSesionActiva {
@@ -5363,6 +5373,33 @@ export interface RowActividadCuenta {
   creado_en: string;
 }
 
+export interface RowResenasSaasInvitaciones {
+  id: string;
+  titular_id: string | null;
+  studio_id: string | null;
+  elegible_en: string | null;
+  mostrada_en: string | null;
+  recordatorio_en: string | null;
+  pospuesta_en: string | null;
+  baja_en: string | null;
+  clic_en: string | null;
+  clic_plataforma: string | null;
+  clic_origen: string | null;
+  creada_en: string;
+  actualizada_en: string;
+  or: string;
+}
+
+export interface RowResenasSaasRecuentos {
+  id: string;
+  plataforma: string;
+  total: number;
+  nota: number | null;
+  evidencia_url: string;
+  comprobado_en: string;
+  comprobado_por: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6357,6 +6394,7 @@ export type RecibosInsert = {
   cobro_off_session_desde?: string | null | null;
   sumup_transaction_id?: string | null | null;
   entrega_pendiente_desde?: string | null | null;
+  confirmacion_pendiente_desde?: string | null | null;
 }
 
 export type RecibosUpdate = {
@@ -6408,6 +6446,7 @@ export type RecibosUpdate = {
   cobro_off_session_desde?: string | null | null;
   sumup_transaction_id?: string | null | null;
   entrega_pendiente_desde?: string | null | null;
+  confirmacion_pendiente_desde?: string | null | null;
 }
 
 export type RewardActionsInsert = {
@@ -6965,6 +7004,8 @@ export type StudiosInsert = {
   sepa_iban_ultimos4?: string | null | null;
   recepcion_da_cortesias?: boolean | null | null;
   penalizar_no_show_automatico?: boolean | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7166,6 +7207,8 @@ export type StudiosUpdate = {
   sepa_iban_ultimos4?: string | null | null;
   recepcion_da_cortesias?: boolean | null | null;
   penalizar_no_show_automatico?: boolean | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -8156,6 +8199,8 @@ export type CadenasInsert = {
   creado_en?: string | null;
   layout_config?: any | null | null;
   subscription_evento_en?: string | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type CadenasUpdate = {
@@ -8170,6 +8215,8 @@ export type CadenasUpdate = {
   creado_en?: string | null;
   layout_config?: any | null | null;
   subscription_evento_en?: string | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type SesionActivaInsert = {
@@ -14818,6 +14865,60 @@ export type ActividadCuentaUpdate = {
   creado_en?: string | null;
 }
 
+export type ResenasSaasInvitacionesInsert = {
+  id?: string | null;
+  titular_id?: string | null | null;
+  studio_id?: string | null | null;
+  elegible_en?: string | null | null;
+  mostrada_en?: string | null | null;
+  recordatorio_en?: string | null | null;
+  pospuesta_en?: string | null | null;
+  baja_en?: string | null | null;
+  clic_en?: string | null | null;
+  clic_plataforma?: string | null | null;
+  clic_origen?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  or?: string | null;
+}
+
+export type ResenasSaasInvitacionesUpdate = {
+  id?: string | null;
+  titular_id?: string | null | null;
+  studio_id?: string | null | null;
+  elegible_en?: string | null | null;
+  mostrada_en?: string | null | null;
+  recordatorio_en?: string | null | null;
+  pospuesta_en?: string | null | null;
+  baja_en?: string | null | null;
+  clic_en?: string | null | null;
+  clic_plataforma?: string | null | null;
+  clic_origen?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  or?: string | null;
+}
+
+export type ResenasSaasRecuentosInsert = {
+  id?: string | null;
+  plataforma?: string | null;
+  total?: number | null;
+  nota?: number | null | null;
+  evidencia_url?: string | null;
+  comprobado_en?: string | null;
+  comprobado_por?: string | null | null;
+}
+
+export type ResenasSaasRecuentosUpdate = {
+  id?: string | null;
+  plataforma?: string | null;
+  total?: number | null;
+  nota?: number | null | null;
+  evidencia_url?: string | null;
+  comprobado_en?: string | null;
+  comprobado_por?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16500,6 +16601,16 @@ export type Database = {
         Row: RowActividadCuenta;
         Insert: ActividadCuentaInsert;
         Update: ActividadCuentaUpdate;
+      };
+      resenas_saas_invitaciones: {
+        Row: RowResenasSaasInvitaciones;
+        Insert: ResenasSaasInvitacionesInsert;
+        Update: ResenasSaasInvitacionesUpdate;
+      };
+      resenas_saas_recuentos: {
+        Row: RowResenasSaasRecuentos;
+        Insert: ResenasSaasRecuentosInsert;
+        Update: ResenasSaasRecuentosUpdate;
       };
     };
   };

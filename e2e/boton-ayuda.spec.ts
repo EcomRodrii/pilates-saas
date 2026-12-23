@@ -39,11 +39,12 @@ test.describe('Botón de ayuda', () => {
     await expect(page.getByRole('dialog', { name: 'Ayuda de Tentare' })).toHaveCount(0);
   });
 
-  test('la reseña pública sale igual para todos, sin premio, con los dos enlaces', async ({ page }) => {
+  test('la reseña pública sale igual para todos, sin premio, con los sitios activos', async ({ page }) => {
     await montar(page);
     const panel = await abrir(page);
     const resena = panel.getByRole('region', { name: 'Publicar una reseña de Tentare' });
-    await expect(resena).toContainText('sea buena o mala. No damos nada a cambio.');
+    await expect(resena).toContainText('sea buena o mala. Con un sitio basta. No damos nada a cambio.');
+    await expect(resena.getByRole('link', { name: 'G2' })).toHaveAttribute('href', 'https://www.g2.com/products/tentare/reviews');
     await expect(resena.getByRole('link', { name: 'Capterra' })).toHaveAttribute('href', /reviews\.capterra\.com/);
     await expect(resena.getByRole('link', { name: 'GetApp' })).toHaveAttribute('href', /reviews\.getapp\.com/);
   });

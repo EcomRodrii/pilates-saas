@@ -297,7 +297,7 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
   if (!fecha || !ahora) return <EsqueletoAgenda />;
 
   const filas = (
-    <ul className="divide-y divide-muted">
+    <ul className="@container divide-y divide-muted">
       {clases.map((c, i) => (
         <FilaClase
           key={c.sesionId}
@@ -632,7 +632,7 @@ function FilaClase({
       <li
         className={cn(
           'grid grid-cols-[62px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3.5',
-          'sm:grid-cols-[70px_minmax(0,1.4fr)_128px_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-5',
+          '@[40rem]:grid-cols-[70px_minmax(0,1.4fr)_128px_minmax(0,1fr)_auto] @[40rem]:gap-x-4 @[40rem]:px-5',
           pasada && 'opacity-65',
         )}
         style={problema ? { backgroundColor: 'color-mix(in srgb, var(--destructive) 5%, var(--card))' } : undefined}
@@ -685,7 +685,7 @@ function FilaClase({
         </div>
 
         {/* Ocupación */}
-        <div className="col-start-2 max-w-[220px] sm:col-start-3 sm:max-w-none">
+        <div className="col-start-2 max-w-[220px] @[40rem]:col-start-3 @[40rem]:max-w-none">
           <p className="leading-none">
             <span className="text-[15px] font-bold tabular-nums text-foreground">{clase.ocupadas}</span>
             <span className="text-[11px] text-muted-foreground"> / {clase.aforo} plazas</span>
@@ -694,7 +694,7 @@ function FilaClase({
         </div>
 
         {/* Estado de las alumnas */}
-        <div className="col-start-2 flex flex-col gap-0.5 sm:col-start-4">
+        <div className="col-start-2 flex flex-col gap-0.5 @[40rem]:col-start-4">
           {clase.estado === 'CANCELADA' ? (
             <span className="text-[11.5px] text-muted-foreground">Cancelada</span>
           ) : (
@@ -739,7 +739,7 @@ function FilaClase({
         </div>
 
         {/* Acción */}
-        <div className="col-start-2 flex flex-col items-start gap-1 sm:col-start-5 sm:items-end sm:justify-self-end">
+        <div className="col-start-2 flex flex-col items-start gap-1 @[40rem]:col-start-5 @[40rem]:items-end @[40rem]:justify-self-end">
           <AccionClase clase={clase} puedeCalendario={puedeCalendario} onRellenar={onRellenar} nueva={nueva} />
         </div>
       </li>

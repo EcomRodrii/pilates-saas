@@ -1,4 +1,5 @@
 import 'server-only';
+import { reevaluarSinRomper } from '../lista-espera/reevaluar-sin-romper.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { avisarAuditoria } from '@/lib/auditoria/registrar-servidor';
@@ -118,6 +119,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
         p_matricula: p.matricula, p_matricula_recibo_id: p.matriculaReciboId, p_cancelar: p.cancelar, p_auditoria: r.fila,
       });
       if (!error) {
+        await reevaluarSinRomper(admin, p.studioId, p.socioId);
         const d = (data ?? {}) as { importe_matricula?: number | string | null; recibo_matricula_id?: string | null };
         return { ok: true, importeMatricula: Number(d.importe_matricula ?? 0), reciboMatriculaId: d.recibo_matricula_id ?? null };
       }
@@ -184,6 +186,7 @@ export function depsReactivarSupabase(admin: SupabaseClient): DepsReactivar {
         p_cortesia_autorizada: p.cortesiaAutorizada, p_confirmar: p.confirmar, p_importe_esperado: p.importeEsperado, p_auditoria: r.fila,
       });
       if (!error) {
+        await reevaluarSinRomper(admin, p.studioId, p.auditoria.socioId);
         const d = (data ?? {}) as Record<string, unknown>;
         return {
           ok: true, caso: d.caso as CasoReactivacion, importe: Number(d.importe ?? 0), reciboId: (d.recibo_id as string | null) ?? null,

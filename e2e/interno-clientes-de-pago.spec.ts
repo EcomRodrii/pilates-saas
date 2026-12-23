@@ -44,7 +44,7 @@ async function montar(page: Page) {
     suspension: { suspendido: false, desde: null, motivo: null },
     uso: { socias: 24, clases: 348, reservas30d: 334, facturacionPropia30d: 566 },
     equipo: [],
-    reviewBoost: { elegibleEn: null, mostradoEn: null, feedback: null, recompensaCanjeada: false },
+    reviewBoost: { feedback: null, recompensaCanjeada: false },
     prueba: { finaliza: null, estado: 'active', conSuscripcionStripe: true, esSede: false },
     salud: ESTUDIOS[2].salud,
   }));

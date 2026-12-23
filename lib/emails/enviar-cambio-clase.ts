@@ -5,6 +5,9 @@ import { resolverPlantilla, interpolar, resolverMarcaEstudio } from '@/lib/email
 import { validarDatosEmail } from '@/lib/emails/validar-datos';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from './remitente.ts';
+import { conReintentoResend } from './resend-reintentos.ts';
+import { enTandas } from '../en-tandas.ts';
+import { AVISOS_A_LA_VEZ } from './ritmo.ts';
 
 // Envío server-side del email de "cambio de clase" (instructora y/o
 // hora/sala) a un lote de socias ya resueltas por el servidor (sociasDeSesion,
@@ -48,31 +51,38 @@ export async function enviarEmailesCambioClase(
   // Asunto según qué cambió de verdad — mismo criterio que /api/emails/send.
   const motivoAsunto = datos.cambioHora || datos.cambioSala ? 'Cambio de horario' : 'Cambio de instructor';
 
-  const resultados = await Promise.allSettled(validas.map(async d => {
-    const varsPlantilla = { nombre: d.nombre, clase: datos.claseNombre };
-    const intro = plantilla.intro ? interpolar(plantilla.intro, varsPlantilla) : undefined;
-    const subject = plantilla.asunto
-      ? interpolar(plantilla.asunto, varsPlantilla)
-      : `${motivoAsunto} — ${datos.claseNombre}`;
-    const html = correoCambioClase({
-      socioNombre: d.nombre, intro, marca: marcaCorreoEstudio,
-      claseNombre: datos.claseNombre, fecha: datos.fecha, hora: datos.hora,
-      sala: datos.sala, instructor: datos.instructor, instructorAnterior: datos.instructorAnterior,
-      cambioHora: datos.cambioHora, cambioSala: datos.cambioSala,
-      masClasesDeLaSerie: datos.masClasesDeLaSerie,
-    });
-    const { error } = await resend.emails.send({
-      from: remitentePorMarca(marca.nombre || 'Tentare'),
-      // Reply-To del estudio: si la clienta contesta, le contesta a SU estudio.
-      // La dirección que firma sigue siendo la verificada de la plataforma.
-      ...(marca.replyTo ? { replyTo: marca.replyTo } : {}),
-      to: [d.email],
-      subject,
-      html,
-    });
-    if (error) throw error;
-  }));
+  // Por tandas y no todas a la vez (ver `AVISOS_A_LA_VEZ`).
+  const resultados = await enTandas(validas, AVISOS_A_LA_VEZ, async d => {
+    // Una que falle no puede dejar sin avisar a las siguientes.
+    try {
+      const varsPlantilla = { nombre: d.nombre, clase: datos.claseNombre };
+      const intro = plantilla.intro ? interpolar(plantilla.intro, varsPlantilla) : undefined;
+      const subject = plantilla.asunto
+        ? interpolar(plantilla.asunto, varsPlantilla)
+        : `${motivoAsunto} — ${datos.claseNombre}`;
+      const html = correoCambioClase({
+        socioNombre: d.nombre, intro, marca: marcaCorreoEstudio,
+        claseNombre: datos.claseNombre, fecha: datos.fecha, hora: datos.hora,
+        sala: datos.sala, instructor: datos.instructor, instructorAnterior: datos.instructorAnterior,
+        cambioHora: datos.cambioHora, cambioSala: datos.cambioSala,
+        masClasesDeLaSerie: datos.masClasesDeLaSerie,
+      });
+      const idempotencyKey = crypto.randomUUID();
+      const { error } = await conReintentoResend(() => resend.emails.send({
+        from: remitentePorMarca(marca.nombre || 'Tentare'),
+        // Reply-To del estudio: si la clienta contesta, le contesta a SU estudio.
+        // La dirección que firma sigue siendo la verificada de la plataforma.
+        ...(marca.replyTo ? { replyTo: marca.replyTo } : {}),
+        to: [d.email],
+        subject,
+        html,
+      }, { idempotencyKey }), 3);
+      return !error;
+    } catch {
+      return false;
+    }
+  });
 
-  const enviados = resultados.filter(r => r.status === 'fulfilled').length;
+  const enviados = resultados.filter(Boolean).length;
   return { enviados, sinEmail };
 }

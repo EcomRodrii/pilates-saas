@@ -181,7 +181,7 @@ export function PantallaReserva({
     /** El nombre de la letra del widget (`?fuente=`), para el iframe de Stripe. */
     fuentePago?: string;
     radioInput?: number;
-    onExito: () => void;
+    onExito: (pago: { enProceso: boolean }) => void;
     onVolverADatos: () => void;
     // Bizum: fuera del Payment Element a propósito (redirect, no cabe en el
     // checkout embebido). Sin esta prop, `<CheckoutEmbebido>` no pinta el

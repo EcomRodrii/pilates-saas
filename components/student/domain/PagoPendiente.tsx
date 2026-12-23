@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { loadStripe } from '@stripe/stripe-js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useToast } from '@/components/student/ui/Toast';
 import { Button } from '@/components/student/ui/Button';
 import { HojaPagarRecibo } from '@/components/student/domain/HojaPagarRecibo';
-import { pagarRenovacion } from '@/lib/student/pagos-acciones';
+import { pagarRenovacion, pedirConfirmacionDePago } from '@/lib/student/pagos-acciones';
 import { clavePublicableStripe } from '@/lib/student/comprar';
 import { euros } from '@/lib/student/formato';
 import { textoVence, type PorPagar } from '@/lib/student/mi-plan-vista';
@@ -44,15 +45,45 @@ export function usePagarRecibo({ stripeAccountId, onCambio }: {
     return () => window.removeEventListener('pageshow', alVolver);
   }, []);
 
-  const pagar = useCallback(async (p: Pick<PorPagar, 'reciboId' | 'concepto' | 'importe'>) => {
+  const pagar = useCallback(async (p: Pick<PorPagar, 'reciboId' | 'concepto' | 'importe' | 'confirmar'>) => {
     if (preparando || hoja || confirmando.has(p.reciboId)) return;
+    if (p.confirmar && stripeAccountId) {
+      setPreparando(p.reciboId);
+      const fin = (mensaje?: string) => { setPreparando(null); if (mensaje) toast(mensaje, { variant: 'error' }); onCambio(); };
+      const r = await pedirConfirmacionDePago(estudio.id, p.reciboId);
+      if (!r.ok) return fin(r.error);
+      if (r.estado === 'confirmar') {
+        const stripe = await loadStripe(clavePublicableStripe() ?? '', { stripeAccount: stripeAccountId }).catch(() => null);
+        if (!stripe) return fin('No se ha podido abrir la confirmación del banco.');
+        const c = await stripe.confirmCardPayment(r.clientSecret, { payment_method: r.paymentMethodId });
+        if (c.error) {
+          // La tarjeta no vale: se ofrece pagar con otra, descartando antes este intento.
+          if (!window.confirm(`${c.error.message ?? 'El banco no ha aceptado el pago.'} ¿Pagar con otra tarjeta?`)) return fin();
+          const otra = await pedirConfirmacionDePago(estudio.id, p.reciboId, true);
+          if (!otra.ok) return fin(otra.error);
+          if (otra.estado === 'procesando') { marcarConfirmando(p.reciboId); return fin(); }
+          setPreparando(null);
+          if (incrustado) setHoja({ reciboId: p.reciboId, titulo: p.concepto, importe: p.importe });
+          return;
+        }
+      }
+      if (r.estado === 'otra_tarjeta') {
+        setPreparando(null);
+        if (incrustado) setHoja({ reciboId: p.reciboId, titulo: p.concepto, importe: p.importe });
+        else onCambio();
+        return;
+      }
+      // Confirmado o en proceso: «pagado» lo dice el servidor, aquí solo se deja de invitar a pagar.
+      marcarConfirmando(p.reciboId);
+      return fin();
+    }
     if (incrustado) { setHoja({ reciboId: p.reciboId, titulo: p.concepto, importe: p.importe }); return; }
     setPreparando(p.reciboId);
     const r = await pagarRenovacion(estudio.id, p.reciboId);
     if (!r.ok) { setPreparando(null); toast(r.error, { variant: 'error' }); onCambio(); return; }
     // Redirección real a Stripe: la pantalla se sustituye por el pago, así que no se apaga `preparando`.
     window.location.href = r.url;
-  }, [preparando, hoja, confirmando, incrustado, estudio.id, toast, onCambio]);
+  }, [preparando, hoja, confirmando, incrustado, stripeAccountId, estudio.id, toast, onCambio, marcarConfirmando]);
 
   const elemento: ReactNode = hoja && stripeAccountId ? (
     <HojaPagarRecibo
@@ -101,7 +132,9 @@ export function PagoPendienteCard({ porPagar, hoy, preparando, confirmando, onPa
       {uno ? (
         <>
           <p className="t-card-title t-num" style={{ margin: 0 }}>{uno.concepto} · {euros(uno.importe)}</p>
-          {uno.esRenovacion ? (
+          {uno.confirmar ? (
+            <p className="t-meta" style={{ margin: 0 }}>Tu banco pide que confirmes este pago.</p>
+          ) : uno.esRenovacion ? (
             <>
               <p className="t-meta" style={{ margin: 0 }}>No se ha podido cobrar sola porque no tienes una tarjeta guardada.</p>
               <p className="t-meta" style={{ margin: 0 }}>Al pagarla con tarjeta, queda guardada y las próximas renovaciones se cobran solas.</p>
@@ -111,7 +144,7 @@ export function PagoPendienteCard({ porPagar, hoy, preparando, confirmando, onPa
             <p role="status" className="note note--info" style={{ marginTop: 'var(--s-1)' }}>Confirmando tu pago… No vuelvas a pagar.</p>
           ) : (
             <Button full loading={preparando === uno.reciboId} disabled={!!preparando} onClick={() => onPagar(uno)} style={{ marginTop: 'var(--s-1)' }}>
-              {preparando === uno.reciboId ? 'Preparando el pago…' : `Pagar ${euros(uno.importe)}`}
+              {preparando === uno.reciboId ? 'Preparando el pago…' : uno.confirmar ? 'Confirmar pago' : `Pagar ${euros(uno.importe)}`}
             </Button>
           )}
         </>

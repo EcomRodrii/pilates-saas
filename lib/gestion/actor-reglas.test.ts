@@ -15,10 +15,10 @@ test('cada rol cae en su actor: la instructora nunca es equipo', () => {
 });
 
 test('capacidades: la gerencia no ve dinero, la instructora no tiene panel ni «no vino», recepción en modo llegadas', () => {
-  assert.deepEqual(capacidadesDe('PROPIETARIO'), { equipo: true, noVino: true, verDinero: true, abrirPanel: true, llegadas: false });
-  assert.deepEqual(capacidadesDe('MANAGER'), { equipo: true, noVino: true, verDinero: false, abrirPanel: true, llegadas: false });
-  assert.deepEqual(capacidadesDe('RECEPCION'), { equipo: true, noVino: true, verDinero: true, abrirPanel: true, llegadas: true });
-  assert.deepEqual(capacidadesDe('INSTRUCTOR'), { equipo: false, noVino: false, verDinero: false, abrirPanel: false, llegadas: false });
+  assert.deepEqual(capacidadesDe('PROPIETARIO'), { equipo: true, noVino: true, clientes: true, verDinero: true, abrirPanel: true, llegadas: false });
+  assert.deepEqual(capacidadesDe('MANAGER'), { equipo: true, noVino: true, clientes: true, verDinero: false, abrirPanel: true, llegadas: false });
+  assert.deepEqual(capacidadesDe('RECEPCION'), { equipo: true, noVino: true, clientes: true, verDinero: true, abrirPanel: true, llegadas: true });
+  assert.deepEqual(capacidadesDe('INSTRUCTOR'), { equipo: false, noVino: false, clientes: false, verDinero: false, abrirPanel: false, llegadas: false });
 });
 
 test('instructora: solo «Asistió» y deshacerlo; una falta no la toca', () => {

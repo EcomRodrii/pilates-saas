@@ -7,6 +7,7 @@
 // La instructora ya no: Tentare Core se retiró (14-sep-2026) y su perfil,
 // disponibilidad, ausencias y estudios están en la app del estudio.
 
+import { BloqueoManager } from '@/components/app-manager/BloqueoManager';
 import { useCallback, useEffect, useState } from 'react';
 import { Toast, useToast, type MostrarToast } from '@/components/ui/toast';
 import { BloqueSuscripcion } from '@/components/configuracion/bloque-suscripcion';
@@ -63,6 +64,7 @@ export default function MiPerfilPage() {
       <Dispositivos key={version} sesiones={seguridad?.sesiones} dosPasos={dosPasos === true} onCambio={() => void leer()} />
       {seguridad?.actividad && <Actividad actividad={seguridad.actividad} />}
       <BloqueSuscripcion />
+      <BloqueoManager />
       {toastMsg && <Toast message={toastMsg} variant={toastVariant} onDismiss={dismissToast} />}
     </div>
   );

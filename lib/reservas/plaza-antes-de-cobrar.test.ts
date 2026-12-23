@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  decidirPlazaAntesDeCobrar, decidirPlazaInvitadaSinFicha, MENSAJES_PLAZA, type EvaluacionReserva,
+  compraPagaLaClase, decidirPlazaAntesDeCobrar, decidirPlazaInvitadaSinFicha, MENSAJES_PLAZA, type EvaluacionReserva,
 } from './plaza-antes-de-cobrar.ts';
 
 // P06 · Fase A: antes de cobrar una clase se pregunta lo mismo que preguntará la reserva.
@@ -101,3 +102,23 @@ test('⚠️ invitada sin ficha: las plazas apartadas para ClassPass también ll
   const sinEspera = decidirPlazaInvitadaSinFicha({ ...b, permiteListaEspera: false, apartadas: 2 });
   assert.equal(!sinEspera.ok && sinEspera.codigo, 'aforo-lleno');
 });
+
+test('solo un bono o una clase suelta con sesiones pagan la clase: una cuota o un plan vacío, no', () => {
+  assert.equal(compraPagaLaClase({ tipo: 'PUNTUAL', sesiones: null }), true, 'la suelta sin número es UNA clase');
+  assert.equal(compraPagaLaClase({ tipo: 'BONO', sesiones: 10 }), true);
+  assert.equal(compraPagaLaClase({ tipo: 'BONO', sesiones: null }), false);
+  assert.equal(compraPagaLaClase({ tipo: 'PUNTUAL', sesiones: 0 }), false);
+  assert.equal(compraPagaLaClase({ tipo: 'MENSUAL', sesiones: null }), false);
+});
+
+// `con_compra` no mira qué actividades cubre lo que se compra: eso lo cierra cada puerta de cobro ANTES de preguntar.
+test('las puertas de cobro rechazan un plan que no cubre la clase, o no legible, antes de preguntar por la plaza', () => {
+  for (const ruta of ['app/api/stripe/checkout/route.ts', 'app/api/public/checkout-embebido/route.ts']) {
+    const f = readFileSync(ruta, 'utf8');
+    const plaza = f.indexOf('comprobarPlazaAntesDeCobrar(admin');
+    const sinLeer = f.indexOf('if (errTiposDelPlan)');
+    const noCubre = f.indexOf("'Este plan no cubre el tipo de esta clase'");
+    assert.ok(sinLeer > 0 && noCubre > sinLeer && plaza > noCubre, ruta);
+  }
+});
+

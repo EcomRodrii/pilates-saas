@@ -34,6 +34,7 @@ import { crearRegistroDeBusquedas } from '@/lib/ayuda/registrar-busqueda';
 import { enviarMensajeSoporte } from '@/lib/ayuda/enviar-soporte';
 import { filtroDeEtiqueta, type CambioVersion } from '@/lib/actualizaciones/version';
 import type { TipoSoporte } from '@/lib/types';
+import { OpinionPrivada } from './opinion-privada';
 import { ResenaPublica } from './resena-publica';
 import {
   ETIQUETA_TIPO_SOPORTE, PREGUNTAS_DE_EJEMPLO, etiquetaTipoSoporte, extractoMensaje, guiasParaInicio,
@@ -288,6 +289,7 @@ function Inicio({ ruta, conTentare, onPestana, onPreguntar }: {
           </div>
 
           <ResenaPublica />
+          <OpinionPrivada />
         </div>
       )}
     </div>

@@ -13,6 +13,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { cobrarReciboOffSession } from '@/lib/billing/stripe-cobros';
 import { registrarFalloCobro, confirmarCobroExitoso } from '@/lib/billing/dunning-server';
+import { barrerConfirmacionesPendientes } from '@/lib/billing/confirmacion-pago';
 import { guardarCaducidadTarjeta } from '@/lib/billing/caducidad-tarjeta';
 import { dunningPuedeCobrarPenalizacion, penalizacionDelRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
 import {
@@ -70,6 +71,22 @@ export const procesarDunningEstudio = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { studioId, nowISO } = event.data as { studioId: string; nowISO: string };
+
+    // Pagos que esperan a que ella los confirme (3DS): se cierran los pagados sin webhook y
+    // se aplica el impago a los que vencieron la gracia.
+    await step.run('confirmaciones-pendientes', async () => {
+      const admin = getSupabaseAdmin();
+      if (!admin) throw new Error('Service role no configurada');
+      const key = process.env.STRIPE_SECRET_KEY;
+      const stripe = key && !key.startsWith('sk_test_XXXX') ? new Stripe(key, { apiVersion: '2026-06-24.dahlia' }) : null;
+      const { data: studio } = await admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle();
+      return barrerConfirmacionesPendientes(admin, stripe, {
+        studioId, ahoraISO: nowISO, cuenta: (studio?.stripe_account_id as string | null) ?? null,
+      }, {
+        confirmar: (p) => confirmarCobroExitoso({ admin, ...p, metodo: 'TARJETA', fuente: 'conciliador' }),
+        agotar: (p) => registrarFalloCobro({ admin, ...p, esSepa: false, agotado: true }),
+      });
+    });
 
     // Las tres lecturas fijas del barrido van en UN step (antes tres): cada step es
     // una ejecución de Inngest, y estas solo leen, así que repetirlas en un
@@ -218,7 +235,7 @@ export const procesarDunningEstudio = inngest.createFunction(
         if (cobro.errorCode === 'FALLO_COBRO') {
           const admin = getSupabaseAdmin();
           if (!admin) throw new Error('Service role no configurada');
-          const out = await registrarFalloCobro({ admin, reciboId: r.id, studioId, esSepa: false, ahoraISO: nowISO });
+          const out = await registrarFalloCobro({ admin, reciboId: r.id, studioId, esSepa: false, ahoraISO: nowISO, requiereAutenticacion: cobro.requiereAutenticacion });
           return { tipo: 'fallo' as const, estado: out?.estado };
         }
         // Sin método guardado, cuenta no lista, no configurado, ya no pendiente

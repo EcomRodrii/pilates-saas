@@ -106,13 +106,18 @@ export const layoutConfigSchema = z
     // oculta), y darle una forma propia habría sido inventar un tercer dialecto
     // para lo mismo. Las reglas de resolución viven en lib/reservar/secciones.ts.
     reservar: z.object({ orden: z.array(z.string()), ocultos: z.array(z.string()) }),
+    // Tarjetas del Inicio pospuestas o descartadas. Solo la escribe /api/inicio (ver fusionarLayout).
+    inicio: z.object({
+      aparcadas: z.record(z.string(), z.object({ hasta: z.string().nullable(), por: z.string(), en: z.string() })),
+    }),
     bloques: bloquesPorPantallaSchema,
   })
   .strict();
 
 export type LayoutConfig = z.infer<typeof layoutConfigSchema>;
 
-export const layoutDraftSchema = layoutConfigSchema.partial();
+// `inicio` no entra en el parche del editor de menú: tiene su propia ruta, con su validación de ids.
+export const layoutDraftSchema = layoutConfigSchema.omit({ inicio: true }).partial();
 export type LayoutDraft = z.infer<typeof layoutDraftSchema>;
 
 /**

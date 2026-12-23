@@ -11,9 +11,11 @@ import { supabase } from '@/lib/db/supabase';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
 import { queImparten, paraAsignar } from '@/lib/equipo';
+import { DecisionesPendientes } from '@/components/dashboard/decisiones-pendientes';
 import { useRol, puedeVer, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeCrearClasesPropias, puedeGestionarCalendario } from '@/lib/permisos';
 import { semaforo, alertaPreClase, adaptacionPreClase, resumenSaludClase, RESPUESTAS_ORDEN, RESPUESTA_META, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { authHeader } from '@/lib/api-client';
+import { cancelarYAvisar } from '@/lib/emails/cancelar-y-avisar';
 import type { ReservaEnriquecida, Sesion } from '@/lib/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -86,6 +88,7 @@ import {
 import { hechosDeAsistencia, tieneHistorialPrevio } from '@/lib/clientas/estado';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { idReciboDeClaseSuelta } from '@/lib/cobros/recibo-de-cita';
+import { exigePlanAlReservar, ultimoDiaSinCoberturaPorBaja } from '@/lib/bono-logic';
 import { avisoClaseSueltaAlQuitar, clasesSueltasQueCubreSuCuota, cuotaQueYaTiene, cuotasQueCubren, importeDeClaseSuelta, motivoSinClaseSuelta, planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { esError, ventasPorAsignarDePlan } from '@/lib/pos/cliente';
 import { cicloYCobroDeAlta } from '@/lib/billing/prorrateo';
@@ -1055,7 +1058,11 @@ export default function Calendario() {
       return { ok: true };
     } : undefined) : null;
     const res = resSerie ?? await addSesion(nuevas[0]);
-    if (!res.ok) return res;
+    if (!res.ok) {
+      // Puede haberse creado: el aviso manda a mirarlo aquí, así que el calendario se vuelve a pedir.
+      if (res.sinConfirmar) { invalidarHorario(); cacheVistaRef.current.clear(); void refrescarVista(); }
+      return res;
+    }
 
     if (nuevas.length > 1) invalidarHorario();
     const { navego: otraSemana } = invalidarCacheSerieYNavegarSiHaceFalta(nuevas.map(s => new Date(s.inicio)));
@@ -1485,40 +1492,28 @@ export default function Calendario() {
     const guardado = await updateSesion(sesionId, { cancelada: true });
     if (!guardado.ok) { showToastError(guardado.error); return; }
     const sesion = sesionesEnriquecidas.find(s => s.id === sesionId);
-    let avisadas = 0;
-    let sinAvisar = 0;
-    if (sesion) {
-      const apuntadas = reservas.filter(r => r.sesionId === sesionId && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'));
-      // Se espera cada envío y se cuenta el resultado real: antes el
-      // `.forEach` disparaba enviarEmailCancelacionClase sin await por cada
-      // clienta y el toast decía "avisadas" pase lo que pase con el envío.
-      const resultados = await Promise.all(apuntadas.map(async r => {
+    const apuntadas = sesion
+      ? reservas.filter(r => r.sesionId === sesionId && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'))
+      : [];
+    // Se espera el aviso in-app ANTES de cancelar las reservas: resuelve destinatarios en servidor
+    // filtrando por estado = 'CONFIRMADA'. Devuelve además los comprobantes de plaza del correo.
+    const { comprobantes } = await avisarClaseCancelada(sesionId);
+    // La clase no va a ocurrir: sus reservas activas dejan de estarlo. Sin esto quedaban CONFIRMADA
+    // apuntando a una sesión cancelada — la socia veía en su portal una plaza "confirmada" para una
+    // clase que nunca iba a pasar, y esa reserva fantasma le seguía comiendo el tope de reservas
+    // simultáneas del plan. (El cupo SEMANAL se cuenta en SQL dentro de reservar_plaza, que también
+    // excluye las clases canceladas.) Se ESPERA y se cuenta el resultado, igual que cada correo: el
+    // toast no puede dar por hecho ni una cosa ni la otra. Cancelar no espera a los correos.
+    const { cancelacion: resReservas, avisadas, sinAvisar } = await cancelarYAvisar(apuntadas, {
+      comprobante: r => comprobantes[r.socioId],
+      enviar: async (r, comprobante) => {
         const socia = socios.find(s => s.id === r.socioId);
         if (!socia?.email) return null;
         // Los datos de la clase los pone el servidor, que ya la ve cancelada.
-        return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId });
-      }));
-      for (const ok of resultados) {
-        if (ok === null) continue; // sin email: no cuenta ni como avisada ni como fallo
-        if (ok) avisadas++; else sinAvisar++;
-      }
-    }
-    // Se espera el aviso ANTES de cancelar las reservas: avisarClaseCancelada
-    // resuelve destinatarios en servidor filtrando por estado = 'CONFIRMADA',
-    // así que cancelarlas primero dejaría el push/in-app sin nadie a quien ir.
-    await avisarClaseCancelada(sesionId);
-    // La clase no va a ocurrir: sus reservas activas dejan de estarlo. Sin esto
-    // quedaban CONFIRMADA apuntando a una sesión cancelada — la socia veía en
-    // su portal una plaza "confirmada" para una clase que nunca iba a pasar, y
-    // esa reserva fantasma le seguía comiendo el tope de reservas simultáneas
-    // del plan. Es el mismo tratamiento que ya recibía
-    // cancelar una SERIE; el camino de clase suelta (el habitual) no lo tenía.
-    // (El cupo SEMANAL se cuenta en SQL dentro de reservar_plaza, que también
-    // excluye las clases canceladas de ese conteo.)
-    // Se ESPERA: antes era fire-and-forget y el toast daba por buena la
-    // cancelación de las reservas pasara lo que pasara, así que un fallo del
-    // UPDATE reintroducía las reservas fantasma sin que nadie se enterara.
-    const resReservas = await cancelarReservasDeSesiones([sesionId], 'cancelarSesion');
+        return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId, comprobante });
+      },
+      cancelar: () => cancelarReservasDeSesiones([sesionId], 'cancelarSesion'),
+    });
     setSesionId(null);
     // F-32: si alguna socia no recuperó su sesión de bono, el toast base
     // ("clientas avisadas") ya no puede quedarse tan tranquilo — se añade el
@@ -1549,7 +1544,7 @@ export default function Calendario() {
     if (!res.ok) { showToastError(res.error); return; }
     invalidarHorario();
     // El toast cuenta lo que de verdad salió. Antes decía «clientas avisadas»
-    // siempre: `notificarCancelacionSesiones` disparaba los emails sin esperar
+    // siempre: `cancelarSerieDesde` disparaba los emails sin esperar
     // el resultado, exactamente el fallo que ya se cerró en `cancelarSesion`
     // (clase suelta) y que su gemelo de serie se había quedado sin heredar.
     const avisadas = res.avisadas ?? 0, sinAvisar = res.sinAvisar ?? 0;
@@ -2896,7 +2891,7 @@ export default function Calendario() {
             marca: marca === 'fija' || marca === 'recuperacion' ? marca : null,
             // La clase suelta del mostrador lleva el id de la reserva (`crearReservaMostrador`).
             claseSuelta: suscripciones.some(x => x.id === `sus-suelta-${r.id}`),
-            cobertura: coberturaDeClase({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId, precioClaseSuelta: null }),
+            cobertura: coberturaDeClase({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId, precioClaseSuelta: null, diaClaseISO: hoyEnEstudio(new Date(sesionActual.inicio)) }),
             pagoCon: pagoConocido(r.bonoSuscripcionId, suscripciones, planesTarifa, todayStr),
             bonoAgotado: bonoAgotadoQueCubre({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId }),
           })
@@ -3364,6 +3359,7 @@ export default function Calendario() {
                   coberturaDe={socioId => lineaCoberturaMostrador(coberturaDeClase({
                     socioId, suscripciones, planesTarifa, hoyISO: hoyEnEstudio(),
                     tipoClaseId: sesionActual.tipoClaseId, precioClaseSuelta: precioSueltaDe(sesionActual.id),
+                    diaClaseISO: hoyEnEstudio(new Date(sesionActual.inicio)),
                   }))}
                   precio={precioSueltaDe(sesionActual.id)}
                   sinPrecio={sinPrecioSueltaDe(sesionActual.id)}
@@ -3371,6 +3367,9 @@ export default function Calendario() {
                   onCobrarYAnadir={mueveDinero ? ((socioId, metodo) => cobrarSueltaYAnadir(sesionActual.id, socioId, metodo)) : null}
                   onAnadirYCobrarDespues={mueveDinero ? (socioId => anadirYCobrarDespues(sesionActual.id, socioId)) : null}
                   onCortesia={socioId => void anadirCortesia(sesionActual.id, socioId)}
+                  sinCortesiaPorBaja={socioId => ultimoDiaSinCoberturaPorBaja(socioId, suscripciones, planesTarifa, recuperaciones, hoyEnEstudio(),
+                    hoyEnEstudio(new Date(sesionActual.inicio)), sesionActual.tipoClaseId,
+                    exigePlanAlReservar(tiposClase.find(t => t.id === sesionActual.tipoClaseId)?.reservaExigirPlan ?? studio?.reservaExigirPlan ?? true, planesTarifa))}
                   hrefVenderBono={puedeVer(rolActual, '/pos') ? (socioId => `/pos?clienta=${encodeURIComponent(socioId)}`) : null}
                   cuotas={cuotasQueCubren(planesTarifa, sesionActual.tipoClaseId).map(p => ({ id: p.id, nombre: p.nombre, precio: Number(p.precio) }))}
                   cuotaQueYaTiene={socioId => cuotaQueYaTiene(socioId, suscripciones, planesTarifa, hoyEnEstudio(), sesionActual.tipoClaseId)}
@@ -3593,11 +3592,13 @@ export default function Calendario() {
             onElegir={irAFecha}
           />
         )}
+        {!(vista !== 'horario' && datosVista && !sinNingunaClase) && <DecisionesPendientes en="/calendario" />}
         {vista !== 'horario' && datosVista && !sinNingunaClase && (
           <ResumenCalendario
             resumen={resumen}
             activo={filtroResumenVivo}
             onFiltro={setFiltroResumen}
+            junto={<DecisionesPendientes en="/calendario" />}
             enlace={plazasLibresOk ? { href: '/calendario/plazas-libres', texto: 'Plazas libres', titulo: 'Cuántas plazas quedan en cada clase y dónde cabe otro cliente con clase fija' } : null}
             extra={esHoyEnDia && siguienteHoyId ? (() => {
               const t = tarjetasPorId.get(siguienteHoyId);

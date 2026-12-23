@@ -42,7 +42,7 @@ export async function postPublicoWidget(
   url: string,
   body: Record<string, unknown>,
   opciones: OpcionesPostPublicoWidget,
-): Promise<ResultadoEscritura & { datos?: unknown }> {
+): Promise<ResultadoEscritura & { datos?: unknown; codigo?: string }> {
   try {
     const auth = await portalAuthHeader();
     const res = await fetch(conQueryCors(url, opciones), {
@@ -52,7 +52,8 @@ export async function postPublicoWidget(
     });
     if (!res.ok) {
       const cuerpo = await res.json().catch(() => ({}));
-      return { ok: false, error: mensajeDeFalloAlGuardar({ ...cuerpo, status: res.status }) };
+      const codigo = typeof cuerpo?.codigo === 'string' ? cuerpo.codigo : undefined;
+      return { ok: false, error: mensajeDeFalloAlGuardar({ ...cuerpo, status: res.status }), codigo };
     }
     return { ok: true, datos: await res.json().catch(() => null) };
   } catch (e) {

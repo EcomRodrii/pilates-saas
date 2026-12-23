@@ -14,6 +14,9 @@ import { liberarPlazaPorRef } from '@/lib/opening/cupo';
 import { CODIGO_PAGO_EN_CURSO } from '@/lib/billing/pago-en-curso';
 import { CODIGO_PAGO_A_MEDIAS } from '@/lib/billing/pago-de-clase';
 import { esTablaQueFalta } from '@/lib/db/tabla-que-falta';
+import { decidirPagoAnterior, queHacerConCobroRepetido } from '@/lib/billing/pago-anterior';
+import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
+import { sesionNoExisteEnStripe } from '@/lib/billing/pago-online-al-cobrar-a-mano';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El dueño de «la compra abierta de un plan sin clase». La regla está en
@@ -34,7 +37,8 @@ const SEGUNDOS_AVISO_SIN_ENTREGAR = 3600;
 export type PreparacionCompraPlan =
   | { tipo: 'crear'; fila: FilaCompraPlan }
   | { tipo: 'reutilizar'; fila: FilaCompraPlan; pi: Stripe.PaymentIntent }
-  | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string }
+  /** `yaPagada`: ese plan ya está pagado o pagándose; reintentar no es la salida. */
+  | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string; yaPagada?: true }
   | { tipo: 'sin-tabla' };
 
 const NO_SE_PUDO = 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.';
@@ -100,7 +104,7 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
             extra: { studioId: p.studioId, compraId: fila?.id, paymentIntentId: pi.id },
           });
         }
-        return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO };
+        return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO, yaPagada: true };
       case 'a-medias':
         return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_A_MEDIAS, error: MENSAJE_COMPRA_A_MEDIAS };
       case 'preparandose':
@@ -117,7 +121,7 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
       case 'cancelar-y-crear': {
         if (!fila) break;
         const cerrado = await cerrarCompraAnterior(admin, stripe, stripeAccount, p.studioId, fila, decision === 'cancelar-y-crear' ? pi : null);
-        if (cerrado === 'pagado') return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO };
+        if (cerrado === 'pagado') return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO, yaPagada: true };
         if (cerrado === 'no-se-sabe') {
           return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido cerrar el pago que ya tenías abierto. Inténtalo en un momento: no te hemos cobrado nada.' };
         }
@@ -144,6 +148,46 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
     // Otra petición la ha creado a la vez: se vuelve a leer y se decide sobre ella.
   }
   return { tipo: 'rechazo', status: 409, codigo: 'pago-preparandose', error: MENSAJE_COMPRA_PREPARANDOSE };
+}
+
+/**
+ * La pantalla trae un cobro que Stripe dio por cerrado y vuelve a pedir pagar ese plan: ¿otra compra de la misma
+ * persona y plan, abierta desde entonces, ya se pagó o se está pagando? Si es así no se crea otro cobro, esté o no
+ * entregada (entregada, su fila ya no está viva y `prepararCompraDePlan` abriría una nueva). Comprar otro bono a
+ * propósito sigue pudiéndose: esa petición no trae el cobro cerrado.
+ */
+export async function pagadaTrasCobroCerrado(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: {
+  studioId: string; socioId: string; email: string | null; planId: string; secreto: string;
+}): Promise<'si' | 'no' | 'no-se-sabe'> {
+  const piId = piDeClientSecret(p.secreto);
+  if (!piId) return 'no';
+  let cerrado: Stripe.PaymentIntent;
+  try {
+    cerrado = await stripe.paymentIntents.retrieve(piId, undefined, { stripeAccount });
+  } catch (e) {
+    return sesionNoExisteEnStripe(e) ? 'no' : 'no-se-sabe';
+  }
+  // Solo el cobro de ESTA persona y ESTE plan, con su secreto, y de verdad cancelado.
+  const intento = { studioId: p.studioId, sesionId: null, socioId: p.socioId, socioEmail: p.email };
+  // `ya-cancelado` también sale para otro pagador con el secreto en pantalla: aquí tiene que ser la misma persona.
+  if (cerrado.metadata?.socioId !== p.socioId || cerrado.metadata?.planId !== p.planId) return 'no';
+  if (decidirPagoAnterior(cerrado, p.secreto, intento) !== 'ya-cancelado') return 'no';
+  const { data, error } = await admin.from(TABLA).select('payment_intent_id')
+    .eq('studio_id', p.studioId).eq('pagador', quienPaga(p.socioId, p.email)).eq('plan_id', p.planId)
+    // La compra que lo sustituyó es posterior a él (margen por el desfase entre los dos relojes).
+    .gte('creado_en', new Date((cerrado.created - 5) * 1000).toISOString())
+    .order('creado_en', { ascending: false }).limit(5);
+  if (error) return esTablaQueFalta(error) ? 'no' : 'no-se-sabe';
+  for (const fila of (data ?? []) as { payment_intent_id: string | null }[]) {
+    if (!fila.payment_intent_id || fila.payment_intent_id === cerrado.id) continue;
+    try {
+      const otro = await stripe.paymentIntents.retrieve(fila.payment_intent_id, { expand: ['latest_charge'] }, { stripeAccount });
+      if (queHacerConCobroRepetido(otro.status, { reembolsado: cargoDevueltoEntero(otro) }) === 'pagado') return 'si';
+    } catch {
+      return 'no-se-sabe';
+    }
+  }
+  return 'no';
 }
 
 /**

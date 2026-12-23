@@ -328,3 +328,52 @@ test.describe('Activación de estudios nuevos no inventa cifras', () => {
     await expect(page.getByTestId('activacion-estudios-nuevos')).toHaveCount(0);
   });
 });
+
+test.describe('Reseñas de Tentare: el embudo no hace pasar un clic por una reseña', () => {
+  const estados = { POR_MOSTRAR: 4, A_LA_VISTA: 2, ESPERA_RECORDATORIO: 1, CLIC: 3, BAJA: 1, RECHAZADA: 0, IGNORADA: 1 };
+  const resumen = (publicadas: unknown) => ({
+    elegibles: 12, mostradas: 8, recordatorios: 1, clicsInvitacion: 3, estados,
+    plataformas: [
+      { id: 'g2', nombre: 'G2', activa: true, diagnostico: 'Ficha reclamada.', admiteRecuento: true, clicsInvitacion: 3, clicsAyuda: 1, publicadas },
+      { id: 'google', nombre: 'Google', activa: false, diagnostico: 'No procede: Google no admite fichas de negocios que solo atienden por internet.', admiteRecuento: false, clicsInvitacion: 0, clicsAyuda: 0, publicadas: null },
+    ],
+    opinionPrivada: { total: 8, bajas: 2, altas: 6 }, descuentosAntiguos: { concedidos: 3, canjeados: 1 },
+  });
+
+  test('sin recuento dice «sin comprobar»; al apuntarlo con su enlace, sale lo visto', async ({ page }) => {
+    await mockPanel(page, {});
+    let publicadas: unknown = null;
+    const enviados: unknown[] = [];
+    await page.route('**/api/interno/crecimiento/review-boost', route => {
+      if (route.request().method() === 'GET') return json(route, resumen(publicadas));
+      const c = route.request().postDataJSON() as { total: number | null; nota: number | null; evidenciaUrl: string };
+      enviados.push(c);
+      if (c.total === null) return json(route, { error: 'Falta cuántas reseñas se ven publicadas.' }, 400);
+      publicadas = { total: c.total, nota: c.nota, evidenciaUrl: c.evidenciaUrl, comprobadoEn: haceDias(0), desdeElPrimero: null };
+      return json(route, { ok: true });
+    });
+    await seedSesion(page);
+    await page.goto('/interno/crecimiento');
+
+    const seccion = page.getByTestId('resenas-tentare');
+    await expect(seccion).toContainText('No son reseñas publicadas.', { timeout: 30_000 });
+    const g2 = page.getByTestId('resenas-g2');
+    await expect(g2).toContainText('Clics: 3 invitación · 1 Ayuda');
+    await expect(g2).toContainText('Publicadas: sin comprobar');
+    const google = page.getByTestId('resenas-google');
+    await expect(google).toContainText('Oculta');
+    await expect(google).toContainText('Google no admite');
+    await expect(google.getByRole('button')).toHaveCount(0);
+
+    await g2.getByRole('button', { name: 'Apuntar las publicadas' }).click();
+    await g2.getByRole('button', { name: 'Guardar' }).click();
+    await expect(g2.getByRole('alert')).toContainText('Falta cuántas reseñas');
+    await g2.getByLabel('Reseñas publicadas en G2').fill('3');
+    await g2.getByLabel('Nota media en G2').fill('4,7');
+    await g2.getByLabel('Enlace de G2 donde se ven').fill('https://www.g2.com/products/tentare/reviews');
+    await g2.getByRole('button', { name: 'Guardar' }).click();
+    await expect(g2).toContainText('3 publicadas · 4,7/5');
+    await expect(g2.getByRole('link', { name: 'Ver' })).toHaveAttribute('href', 'https://www.g2.com/products/tentare/reviews');
+    expect(enviados.at(-1)).toEqual({ plataforma: 'g2', total: 3, nota: 4.7, evidenciaUrl: 'https://www.g2.com/products/tentare/reviews' });
+  });
+});

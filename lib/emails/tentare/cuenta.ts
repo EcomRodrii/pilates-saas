@@ -11,7 +11,24 @@ export function correoFalloPagoSaas(p: {
   proximoIntento?: string | null;
   /** /suscripcion en el despliegue desde el que se manda. */
   urlSuscripcion: string;
+  /** Falló el primer pago al contratar: no hay plan que actualizar. */
+  alta?: boolean;
+  /** Con `alta`: la suscripción sigue viva y el pago se completa; si no, hay que volver a elegir plan. */
+  pendiente?: boolean;
 }): string {
+  if (p.alta) {
+    return correoTentare({
+      preheader: `El primer pago del plan ${p.plan} no ha salido`,
+      antetitulo: 'Tu suscripción',
+      titular: 'El primer pago no ha salido',
+      parrafos: [
+        `No hemos podido cobrar el primer pago del plan ${p.plan} para ${p.estudioNombre}, así que el plan no se ha activado. ${p.pendiente ? 'Puedes completar el pago desde Suscripción.' : 'Puedes volver a elegirlo cuando quieras.'}`,
+      ],
+      boton: { href: p.urlSuscripcion, texto: p.pendiente ? 'Completar pago' : 'Ver planes' },
+      acento: TENTARE.alerta,
+      motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
+    });
+  }
   return correoTentare({
     preheader: `Problema con el cobro de tu plan ${p.plan}`,
     antetitulo: 'Tu suscripción',

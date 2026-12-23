@@ -194,7 +194,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Si llegas a ese punto, Tentare es gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia; si pasas de ahí, 29 €/mes con IVA. Si empezaste con una hoja de cálculo, su importador lee Excel y te enseña un acta de lo importado, con botón de deshacer. Tienes los planes en [precios](/precios).',
+            'Si llegas a ese punto, [Tentare](/soluciones/programa-de-gestion-para-estudio-de-pilates) es gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia; si pasas de ahí, 29 €/mes con IVA. Si empezaste con una hoja de cálculo, su importador lee Excel y te enseña un acta de lo importado, con botón de deshacer. Tienes los planes en [precios](/precios).',
         },
       ],
     },

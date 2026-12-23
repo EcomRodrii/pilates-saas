@@ -168,7 +168,7 @@ function TarjetaModulo({ m, estado, tinte, plan, complemento, puedeCambiar, guar
           </div>
           <p className="mt-1.5 text-[12.5px] leading-[1.45] text-muted-foreground text-pretty">{m.frase}</p>
           {complemento && (
-            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p data-fuera-manager className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span
                 data-testid="chapa-complemento"
                 className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
@@ -182,7 +182,7 @@ function TarjetaModulo({ m, estado, tinte, plan, complemento, puedeCambiar, guar
             </p>
           )}
           {plan && (
-            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p data-fuera-manager className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span
                 data-testid="chapa-plan"
                 className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold"

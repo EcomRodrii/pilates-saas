@@ -431,7 +431,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       estado: (n) => ({ body: n < 2 ? { estado: 'en_proceso' } : { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }),
     });
     await abrirPago(page);
-    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Pago en proceso. Confirmando tu plaza…')).toBeVisible({ timeout: 30_000 });
     await adelantar(page, 2);
     await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
     expect(c.checkout, 'ni un cobro nuevo').toHaveLength(0);

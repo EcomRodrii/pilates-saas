@@ -12,6 +12,7 @@ import {
   Info, AlertTriangle, CheckCircle2, XCircle, Users, ChevronRight, Inbox,
 } from 'lucide-react';
 import Link from 'next/link';
+import { DecisionesPendientes } from '@/components/dashboard/decisiones-pendientes';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
@@ -521,6 +522,8 @@ export default function Mensajeria() {
           </>
         }
       />
+
+      <DecisionesPendientes en="/mensajeria" />
 
       {/* Tabs */}
       {panelNuevo ? (

@@ -31,7 +31,7 @@ import {
 import { uid, hoyEnEstudio, cn } from '@/lib/utils';
 import type { PlanMigracion, ArchivoAnalizado } from '@/lib/migracion/analizador';
 import type { BatchReciente } from '@/lib/migracion/batches';
-import { planesSinCasar, aplicarMapeoPlanes, normalizarNombrePlan } from '@/lib/migracion/planes';
+import { planesSinCasar, aplicarMapeoPlanes, filasDelActa, normalizarNombrePlan } from '@/lib/migracion/planes';
 // Runtime desde clasificador (client-safe): analizador.ts arrastra el SDK de
 // Anthropic y no puede entrar en un bundle de cliente.
 import {
@@ -41,7 +41,8 @@ import {
 import { TentiIcono } from '@/components/tenti/tenti-icono';
 import { estadoDeLaMigracion } from '@/lib/tenti/momentos';
 import { bloqueadaPor, estadoDeEntidad, actaIncompleta, type EstadoEntidad } from '@/lib/migracion/ejecucion';
-import { incidenciasACsv, incidenciasDeImportacion, type IncidenciasDeEntidad, type ResultadoParaIncidencias } from '@/lib/migracion/incidencias';
+import { excelACsv } from '@/lib/migracion/excel-a-csv';
+import { filasSinImportar, incidenciasACsv, incidenciasDeImportacion, type IncidenciasDeEntidad, type ResultadoParaIncidencias } from '@/lib/migracion/incidencias';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { BOTON_VIVO } from '@/components/dashboard/vivo';
 import { BOTON_BORDE } from '@/components/dashboard/vivo-seccion';
@@ -116,24 +117,6 @@ function fechaLote(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
-
-// Convierte un XLSX/XLS en uno o varios "archivos" CSV (una por hoja con datos)
-// usando SheetJS cargado bajo demanda — el parser no entra en el bundle base.
-async function xlsxACsv(file: File): Promise<ArchivoLocal[]> {
-  const XLSX = await import('xlsx');
-  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-  const salida: ArchivoLocal[] = [];
-  for (const nombreHoja of wb.SheetNames) {
-    const csv = XLSX.utils.sheet_to_csv(wb.Sheets[nombreHoja]);
-    if (csv.trim().split('\n').length >= 2) {
-      salida.push({
-        nombre: wb.SheetNames.length > 1 ? `${file.name} · ${nombreHoja}` : file.name,
-        contenido: csv,
-      });
-    }
-  }
-  return salida;
 }
 
 function avisosDeMembresias(r: { caducadas?: number; conRenovacion?: number }): string[] | undefined {
@@ -226,7 +209,7 @@ export default function MigracionPage() {
     for (const f of Array.from(lista)) {
       try {
         if (/\.(xlsx|xls)$/i.test(f.name)) {
-          nuevos.push(...(await xlsxACsv(f)));
+          nuevos.push(...(await excelACsv(f.name, await f.arrayBuffer())));
         } else {
           nuevos.push({ nombre: f.name, contenido: await f.text() });
         }
@@ -261,9 +244,9 @@ export default function MigracionPage() {
     // para no pisar overrides ni plegados, pero leen del archivo original.
     const local = archivos.find(x => x.nombre === (a.origenNombre ?? a.nombre));
     if (!local || !a.mapeo || !a.entidad) return [];
-    const { rows } = parseCsv(local.contenido);
+    const { headers, rows } = parseCsv(local.contenido);
     const validar = {
-      socias: validarFilas, membresias: validarFilasMembresia, clases: validarFilasClase,
+      socias: validarFilas, membresias: (r: string[][], m: Parameters<typeof validarFilasMembresia>[1]) => validarFilasMembresia(r, m, headers), clases: validarFilasClase,
       reservas: validarFilasReserva, citas: validarFilasCita, pagos: validarFilasPago,
       recuperaciones: validarFilasRecuperacion,
     }[a.entidad] as (r: string[][], m: Record<string, number>) => { estado: string; datos: unknown }[];
@@ -276,19 +259,20 @@ export default function MigracionPage() {
       : filas;
   }
 
+  /** Las filas de bonos de un archivo, también las que no se importan. */
+  function membresiasDe(a: ArchivoAnalizado) {
+    const local = archivos.find(x => x.nombre === (a.origenNombre ?? a.nombre));
+    if (!local || !a.mapeo) return [];
+    const { headers, rows } = parseCsv(local.contenido);
+    return validarFilasMembresia(rows, a.mapeo as Parameters<typeof validarFilasMembresia>[1], headers);
+  }
+
   // Planes del CSV que no existen en el catálogo y siguen sin decidir. Se
   // calculan sobre las filas SIN mapear (mapeo vacío) para no esconder los que
   // ya se resolvieron: `planesSinCasar` los descuenta con el mapeo actual.
   const filasMembresiaCrudas = (plan?.archivos ?? [])
     .filter(a => a.entidad === 'membresias')
-    .flatMap(a => {
-      const local = archivos.find(x => x.nombre === (a.origenNombre ?? a.nombre));
-      if (!local || !a.mapeo) return [];
-      const { rows } = parseCsv(local.contenido);
-      return validarFilasMembresia(rows, a.mapeo as Parameters<typeof validarFilasMembresia>[1])
-        .filter(v => v.estado === 'ok')
-        .map(v => v.datos);
-    });
+    .flatMap(a => membresiasDe(a).filter(v => v.estado === 'ok').map(v => v.datos));
   const planesPendientes = planesSinCasar(filasMembresiaCrudas, planesTarifa, mapeoPlanes);
   const planesYaMapeados = Object.entries(mapeoPlanes).length;
 
@@ -316,8 +300,19 @@ export default function MigracionPage() {
     for (const entidad of efectivo.orden) {
       const deEntidad = archivosEfectivos.filter(a => a.entidad === entidad);
       const filas = deEntidad.flatMap(a => filasDe(a));
-      if (filas.length === 0) continue;
       const etiqueta = deEntidad[0].entidadEtiqueta ?? entidad;
+      const traeClientes = (a: ArchivoAnalizado) => archivosEfectivos.some(b =>
+        b.entidad === 'socias' && (b.origenNombre ?? b.nombre) === (a.origenNombre ?? a.nombre));
+      // En los bonos, lo descartado en la revisión también va al acta: es saldo que la clienta no tiene.
+      const revisadas = entidad === 'membresias' ? deEntidad.flatMap(a => filasDelActa(membresiasDe(a), mapeoPlanes, traeClientes(a))) : [];
+      const descartadas = revisadas.filter(v => v.estado === 'error').length;
+      if (filas.length === 0) {
+        if (descartadas > 0) {
+          out.push({ entidad, etiqueta, importadas: 0, duplicadas: 0, ...conDetalle({ errores: filasSinImportar(revisadas), totalErrores: descartadas }), estado: 'importada' });
+          setResultados([...out]);
+        }
+        continue;
+      }
 
       // Lo que esta entidad necesita no entró: no se intenta (importar reservas sin
       // sus clases solo llenaría el acta de incidencias), pero SÍ se anota.
@@ -342,7 +337,9 @@ export default function MigracionPage() {
       } else if (entidad === 'membresias') {
         const r = await importarMembresias(filas as FilaMembresia[], id);
         out.push({
-          entidad, etiqueta, importadas: r.importadas, duplicadas: r.duplicadas, ...conDetalle(r), error: r.error, batchAviso: r.batchAviso,
+          entidad, etiqueta, importadas: r.importadas, duplicadas: r.duplicadas,
+          ...conDetalle({ ...r, errores: filasSinImportar(revisadas, r.errores), totalErrores: r.errores.length + descartadas }),
+          error: r.error, batchAviso: r.batchAviso,
           avisos: avisosDeMembresias(r),
         });
       } else if (entidad === 'clases') {

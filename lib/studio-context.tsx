@@ -70,6 +70,7 @@ import {
 import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
 import { mensajeDeFalloAlGuardar, mensajeHttp, mensajeSeguro, type ResultadoEscritura, type ResultadoAlta } from '@/lib/errores';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from '@/lib/reservar/vista-previa-sin-escrituras';
+import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 
 /**
  * Lo que de verdad ha pasado al intentar reservar.
@@ -236,6 +237,7 @@ import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
 import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarPlanServidor, reactivarSuscripcionServidor, CODIGO_RESPUESTA_PERDIDA, type ReciboAsignado, type ResultadoReactivacion } from '@/lib/api-client';
+import { cancelarYAvisar } from '@/lib/emails/cancelar-y-avisar';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
@@ -416,6 +418,8 @@ interface StudioContextValue {
   // Los siete últimos son los textos de VOZ (ver `theme-schema.ts`): vacío
   // significa «usa el de fábrica», nunca «no muestres nada».
   textosReservar: { titular: string; subtitulo: string; cta: string; sobreTitulo: string; sobreTexto: string; avisoQuiz: string; vacioTitulo: string; vacioTexto: string; confirmacion: string; listaEspera: string; ayuda: string; comoFunciona: string };
+  /** Lo que el estudio ha elegido para su página de reservas (Configuración › Mi web). Apagado = como siempre. */
+  presentacionReservar: { logoHorizontal: boolean; fotoAncha: boolean; sinDescripcion: boolean; sinInstructor: boolean; filtroDesplegable: boolean };
   /** Apariencia GUARDADA del widget incrustado. Los `?params=` la pisan. */
   aparienciaWidget: { fondo: string | null; fuente: string | null; ocultarPie: boolean; soloPestana: boolean; texto: 'auto' | 'claro' | 'oscuro' };
   /** Orden/visibilidad CRUDOS de las secciones de /reservar. Se guardan tal
@@ -1031,6 +1035,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     titular: '', subtitulo: '', cta: '', sobreTitulo: '', sobreTexto: '',
     avisoQuiz: '', vacioTitulo: '', vacioTexto: '', confirmacion: '', listaEspera: '', ayuda: '', comoFunciona: '',
   });
+  const [presentacionReservar, setPresentacionReservar] = useState({ logoHorizontal: false, fotoAncha: false, sinDescripcion: false, sinInstructor: false, filtroDesplegable: false });
   // `radio`/`radioInput`(el legacy de radio de tarjeta) no viajan aquí a
   // propósito: hoy solo existen como parámetro de URL (`?radio=`), sin campo
   // persistido — mismo estado que tenía antes de esta fase. `forma`/
@@ -1344,6 +1349,14 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         textoSecundario: colorOn(p2.widgetTextoSecundario),
         linea: colorOn(p2.widgetLinea),
         relleno: colorOn(p2.widgetRelleno),
+      });
+      const presentacion = pub as { reservarLogoHorizontal?: unknown; reservarFotoAncha?: unknown; reservarSinDescripcion?: unknown; reservarSinInstructor?: unknown; reservarFiltroDesplegable?: unknown };
+      setPresentacionReservar({
+        logoHorizontal: presentacion.reservarLogoHorizontal === true,
+        fotoAncha: presentacion.reservarFotoAncha === true,
+        sinDescripcion: presentacion.reservarSinDescripcion === true,
+        sinInstructor: presentacion.reservarSinInstructor === true,
+        filtroDesplegable: presentacion.reservarFiltroDesplegable === true,
       });
       setTextosReservar({
         sobreTitulo: texto((pub as { reservarSobreTitulo?: unknown }).reservarSobreTitulo),
@@ -3733,8 +3746,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       if (!marcada.ok) return marcada;
       setSesiones(prev => prev.map(s => s.id === id ? { ...s, cancelada: true } : s));
     }
-    const aviso = sesion ? await notificarCancelacionSesiones([sesion]) : { avisadas: 0, sinAvisar: 0 };
-    const enApp = await avisarClaseCancelada(id);
+    const avisoApp = await avisarClaseCancelada(id);
     // «Eliminar» tiene que dar a cada socia exactamente lo mismo que «Cancelar»: la
     // sesión de su bono (si lo había consumido) y su recuperación (si la había usado).
     //
@@ -3751,7 +3763,11 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // ellas lo único que dice a quién hay que devolver una sesión. Distingue los dos fallos:
     // no poder cancelar las reservas (`!ok`) y no haber podido devolver a alguna clienta
     // (`avisoBono`; «no había nada que devolver» no cuenta como fallo).
-    const liberadas = await cancelarReservasDeSesiones([id], 'deleteSesion', 'eliminar_clase');
+    //
+    // Los correos salen a la vez, sin frenar la cancelación (y antes del DELETE, que se lleva la clase).
+    const { cancelacion: liberadas, ...aviso } = await cancelarYAvisarPorEmail(
+      sesion ? [sesion] : [], { [id]: avisoApp.comprobantes },
+      () => cancelarReservasDeSesiones([id], 'deleteSesion', 'eliminar_clase'));
     if (!liberadas.ok) return liberadas;
     if (liberadas.avisoBono) {
       return {
@@ -3766,7 +3782,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (!res.ok) return res;
     setSesiones(prev => prev.filter(s => s.id !== id));
     setReservas(prev => prev.filter(r => r.sesionId !== id));
-    return { ...res, ...aviso, enApp };
+    return { ...res, ...aviso, enApp: avisoApp.ok };
   }
 
   // ── Series de clases recurrentes (I-3) ───────────────────────────────────────
@@ -3910,29 +3926,18 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       setSesiones(prev => prev.map(s => idSet.has(s.id) ? { ...s, cancelada: false } : s));
       return res;
     }
-    // Aviso a las socias con plaza en cualquiera de las sesiones canceladas.
-    const aviso = await notificarCancelacionSesiones(objetivo);
-    // Notification Engine: además del email, in-app/push por cada sesión cancelada
-    // (igual que cancelar una clase suelta, que sí lo hacía). Sin esto, cancelar
-    // "esta y las siguientes" de una serie solo mandaba email y las socias no
-    // recibían ningún aviso in-app/push.
-    // Se ESPERA a que los avisos resuelvan sus destinatarios antes de cancelar
-    // las reservas: `avisarClaseCancelada` los busca en servidor por
-    // estado = 'CONFIRMADA', así que cancelarlas antes deja el aviso sin
-    // nadie a quien mandarlo (mismo motivo por el que `deleteSesion` espera).
-    const enApp = (await Promise.all(ids.map(id => avisarClaseCancelada(id)))).every(Boolean);
-    // Las reservas de esas sesiones quedaban en CONFIRMADA/LISTA_ESPERA
-    // apuntando a una sesión ya cancelada — la socia veía en su portal una
-    // plaza "confirmada" para una clase que nunca va a pasar. Se marcan
-    // CANCELADA, y `cancelarReservasDeSesiones` devuelve el bono a cada
-    // socia confirmada si `studio.cancelacionClaseDevuelveBono` lo permite
-    // (P-1, política por estudio — cancelar una serie entera es siempre
-    // decisión del estudio, no de la socia).
-    // Auditoría 22-ago: se ESPERA y se propaga. Antes era una llamada suelta y
-    // `cancelarSerieDesde` devolvía `{ok:true}` aunque las reservas se quedaran
-    // CONFIRMADA — el mismo `{ok:true}` mentiroso que ya se cerró en el camino
-    // de la clase suelta (calendario/page.tsx:1265).
-    return { ...await cancelarReservasDeSesiones(ids, 'cancelarSerieDesde'), ...aviso, enApp };
+    // Aviso in-app/push (Notification Engine) por cada sesión cancelada. Se ESPERA antes de cancelar las
+    // reservas: resuelve sus destinatarios en servidor por estado = 'CONFIRMADA'. De paso devuelve los
+    // comprobantes de plaza con los que el correo puede salir después.
+    const avisosApp = await Promise.all(ids.map(async id => ({ id, ...await avisarClaseCancelada(id) })));
+    // Las reservas de esas sesiones quedaban en CONFIRMADA/LISTA_ESPERA apuntando a una sesión ya
+    // cancelada: se marcan CANCELADA, y `cancelarReservasDeSesiones` devuelve el bono a cada socia
+    // confirmada si `studio.cancelacionClaseDevuelveBono` lo permite (P-1, política por estudio).
+    // Se ESPERA y se propaga (auditoría 22-ago): nada de `{ok:true}` con las reservas CONFIRMADA.
+    const { cancelacion, ...aviso } = await cancelarYAvisarPorEmail(
+      objetivo, Object.fromEntries(avisosApp.map(a => [a.id, a.comprobantes])),
+      () => cancelarReservasDeSesiones(ids, 'cancelarSerieDesde'));
+    return { ...cancelacion, ...aviso, enApp: avisosApp.every(a => a.ok) };
   }
 
   // Email de cancelación a cada socia con plaza (confirmada/asistida) en las
@@ -3947,23 +3952,25 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   //
   // `null` = socia sin email: no cuenta ni como avisada ni como fallo, igual
   // criterio que el camino de clase suelta.
-  async function notificarCancelacionSesiones(
+  //
+  // Cancelar las reservas y enviar no se esperan entre sí (lib/emails/cancelar-y-avisar.ts).
+  async function cancelarYAvisarPorEmail<C>(
     sesionesCanceladas: Sesion[],
-  ): Promise<{ avisadas: number; sinAvisar: number }> {
+    comprobantes: Record<string, Record<string, string>>,
+    cancelar: () => Promise<C>,
+  ): Promise<{ cancelacion: C; avisadas: number; sinAvisar: number }> {
     // Clase, fecha, hora, sala e instructora las pone el servidor desde la BD.
-    const envios = sesionesCanceladas.flatMap(ses => reservas
-      .filter(r => r.sesionId === ses.id && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'))
-      .map(async r => {
+    const pendientes = sesionesCanceladas.flatMap(ses => reservas
+      .filter(r => r.sesionId === ses.id && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA')));
+    return cancelarYAvisar(pendientes, {
+      comprobante: r => comprobantes[r.sesionId]?.[r.socioId],
+      enviar: async (r, comprobante) => {
         const socia = socios.find(s => s.id === r.socioId);
         if (!socia?.email) return null;
-        return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId: ses.id });
-      }));
-    let avisadas = 0, sinAvisar = 0;
-    for (const ok of await Promise.all(envios)) {
-      if (ok === null) continue;
-      if (ok) avisadas++; else sinAvisar++;
-    }
-    return { avisadas, sinAvisar };
+        return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId: r.sesionId, comprobante });
+      },
+      cancelar,
+    });
   }
 
   // ── Reservas ─────────────────────────────────────────────────────────────────
@@ -5104,7 +5111,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // el día anterior) y el sellado de cada factura sin esperar.
     // Fuera lo que el cobro automático ya tiene programado (se cobraría dos veces);
     // y el servidor, como lote, deja fuera lo que tenga otro cobro en marcha.
-    const pendientes = recibos.filter(r => r.estado === 'PENDIENTE' && !r.proximoReintento && (!socioId || r.socioId === socioId));
+    const pendientes = pendientesDeGolpe(recibos, socioId);
     const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true);
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
     return { ...resumenDeLote(desenlaces), saltados: pendientes.filter(r => anulados.has(r.id)) };
@@ -6149,6 +6156,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     themeIdPublicado,
     redesSociales,
     textosReservar,
+    presentacionReservar,
     aparienciaWidget,
     ordenReservar,
     favoritos,

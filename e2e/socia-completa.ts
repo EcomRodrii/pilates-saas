@@ -363,6 +363,7 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   await ruta((p) => p === '/api/public/retos', (r) => r.fulfill(json({ ok: true })));
   await ruta((p) => p === '/api/public/foto-perfil', (r) => r.fulfill(json({ ok: true, url: null })));
   await ruta((p) => p === '/api/public/reserva', (r) => r.fulfill(json({ estado: 'CONFIRMADA', reservaId: 'res-1' })));
+  await ruta((p) => p === '/api/public/cobertura-reserva', (r) => r.fulfill(json({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'ninguno' } })));
   await ruta((p) => p === '/api/public/aceptar-oferta-espera', (r) => r.fulfill(json({ ok: true })));
   await ruta((p) => p === '/api/public/canje', (r) => r.fulfill(json({ ok: true })));
   await ruta((p) => p === '/api/public/valorar-clase', (r) => r.fulfill(json({ ok: true })));

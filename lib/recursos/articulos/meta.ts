@@ -66,8 +66,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   {
     "slug": "mejor-software-para-estudios-de-pilates",
     "titulo": "Mejor software para estudios y centros de Pilates en 2026",
-    "tituloSeo": "Mejor software de Pilates: compara y prepara tu prueba",
-    "descripcion": "Compara 13 programas de gestión para Pilates y prepara una demo con aforo, bonos, cuotas, lista de espera y app. Guión de prueba descargable, con fuentes.",
+    "tituloSeo": "Mejor software para estudios de Pilates: 13 opciones",
+    "descripcion": "Compara precios, reservas por reformer, bonos y cuotas de 13 programas, entre ellos TIMP, bsport y Tentare. Descarga el guion para probarlos en una demo.",
     "resumen": "Guía comparativa escrita por Tentare: lo que necesita un estudio de pilates, una tabla con 13 programas según su web pública y una ficha breve de cada uno.",
     "categoria": "software",
     "seccion": "Elegir software",
@@ -85,9 +85,9 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   {
     "slug": "bsport-vs-timp",
     "titulo": "bsport vs TIMP: diferencias para un estudio de pilates boutique",
-    "tituloSeo": "bsport vs TIMP en 2026: precio, app y diferencias",
-    "descripcion": "bsport o TIMP para tu estudio de pilates: precio, permanencia, prueba, app, cobros, Veri*Factu y sustituciones, con lo que dice hoy la web de cada uno.",
-    "resumen": "bsport y TIMP comparados para un estudio boutique de pilates con lo que publica hoy la web de cada uno: tabla lado a lado, para quién encaja cada uno y qué preguntar en la demo.",
+    "tituloSeo": "bsport vs TIMP para Pilates y yoga: bonos, reservas y precios",
+    "descripcion": "Compara bsport y TIMP para Pilates y yoga. Prueba en la demo si una cuota de dos clases de Reformer y dos de suelo respeta los límites al reservar y cancelar.",
+    "resumen": "bsport y TIMP comparados para un estudio boutique de pilates con la información publicada en la web de cada uno: tabla lado a lado, para quién encaja cada uno y qué preguntar en la demo.",
     "categoria": "software",
     "seccion": "Elegir software",
     "publicado": "2026-09-25",
@@ -98,8 +98,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/checklist-elegir-software-estudio",
       "/soluciones/cambiar-de-software"
     ],
-    "palabras": 1979,
-    "actualizado": "2026-10-07"
+    "palabras": 2162,
+    "actualizado": "2026-12-23"
   },
   {
     "slug": "alternativas-a-bsport",
@@ -118,8 +118,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/app-para-alumnas"
     ],
-    "palabras": 2605,
-    "actualizado": "2026-12-12"
+    "palabras": 2622,
+    "actualizado": "2026-12-23"
   },
   {
     "slug": "alternativas-a-timp",
@@ -138,8 +138,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/sustituciones"
     ],
-    "palabras": 2512,
-    "actualizado": "2026-12-12"
+    "palabras": 2516,
+    "actualizado": "2026-12-23"
   },
   {
     "slug": "cuanto-cuesta-abrir-un-estudio-de-pilates",
