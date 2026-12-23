@@ -4,19 +4,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // El correo «Reserva confirmada» estuvo meses con plantilla e interruptor y sin nadie que lo mandara. Guardia estática de
-// quién lo manda: la reserva confirmada de la web/widget o pagada en línea, y la que se confirma más tarde. Nadie más.
+// quién lo pide: la web, el widget y el pago en línea. El envío y sus reintentos, en `cola-confirmacion.test.ts`.
 
 const leer = (ruta: string) => readFileSync(join(process.cwd(), ruta), 'utf8').replace(/^\s*\/\/.*$/gm, '');
 
-test('solo sale con la reserva CONFIRMADA: de la web o el widget, pagada en línea, o confirmada más tarde', () => {
+test('lo piden la web, el widget y el pago en línea, y nadie espera al proveedor de correo', () => {
   const admin = leer('lib/db/supabase-data-admin.ts');
-  // Dos llamadas y la definición; y ninguna esperando al proveedor de correo.
-  assert.equal(admin.split('mandarCorreoReservaConfirmada(').length - 1, 3);
-  assert.ok(!admin.includes('await mandarCorreoReservaConfirmada') && !admin.includes('await enviarCorreoReservaConfirmada'));
-  assert.ok(admin.includes('if (!p.reintento) mandarCorreoReservaConfirmada(admin, p);'));
-  assert.match(admin, /if \(p\.estado === 'CONFIRMADA' && \(p\.canal === 'pago' \|\| p\.correo\)\) \{\s*mandarCorreoReservaConfirmada\(admin, p\);/);
-  // Un correo por reserva aunque el camino se repita.
-  assert.ok(admin.includes('idempotencyKey: `reserva-${p.reservaId}`'));
+  // Se anota ANTES de reservar, en los dos caminos que pueden pedirlo.
+  assert.ok(admin.indexOf('if (params.correo) await anotarConfirmacion(') < admin.indexOf("admin.rpc('reservar_plaza_con_max_diario'"));
+  assert.equal(admin.split('await anotarConfirmacion(').length - 1, 3);
+  assert.ok(!admin.includes('await mandarCorreoReservaConfirmada'));
+  assert.match(admin, /if \(p\.estado === 'CONFIRMADA' && \(p\.canal === 'pago' \|\| p\.correo\)\) \{\s*mandarCorreoReservaConfirmada\(admin, p, true\);/);
+  // Aprobar u ofrecer no amplía canales: solo sale lo que ya estaba anotado.
+  assert.ok(admin.includes('mandarCorreoReservaConfirmada(admin, p, false);'));
 });
 
 test('la web y el widget lo piden; la app de la alumna se identifica y no', () => {

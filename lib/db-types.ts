@@ -5400,6 +5400,19 @@ export interface RowResenasSaasRecuentos {
   comprobado_por: string | null;
 }
 
+export interface RowCorreoConfirmacionReserva {
+  reserva_id: string;
+  studio_id: string;
+  estado: string;
+  intentos: number;
+  proximo_intento_en: string;
+  mensaje: any | null;
+  primer_envio_en: string | null;
+  envio_id: string | null;
+  ultimo_error: string | null;
+  creada_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -14919,6 +14932,32 @@ export type ResenasSaasRecuentosUpdate = {
   comprobado_por?: string | null | null;
 }
 
+export type CorreoConfirmacionReservaInsert = {
+  reserva_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  proximo_intento_en?: string | null;
+  mensaje?: any | null | null;
+  primer_envio_en?: string | null | null;
+  envio_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type CorreoConfirmacionReservaUpdate = {
+  reserva_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  proximo_intento_en?: string | null;
+  mensaje?: any | null | null;
+  primer_envio_en?: string | null | null;
+  envio_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16611,6 +16650,11 @@ export type Database = {
         Row: RowResenasSaasRecuentos;
         Insert: ResenasSaasRecuentosInsert;
         Update: ResenasSaasRecuentosUpdate;
+      };
+      correo_confirmacion_reserva: {
+        Row: RowCorreoConfirmacionReserva;
+        Insert: CorreoConfirmacionReservaInsert;
+        Update: CorreoConfirmacionReservaUpdate;
       };
     };
   };
