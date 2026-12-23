@@ -1,4 +1,4 @@
-// Cancelar las reservas no espera a los correos que ya traen comprobante de plaza.
+// Cancelar las reservas y enviar los correos que ya traen comprobante de plaza no se esperan entre sí.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cancelarYAvisar } from './cancelar-y-avisar.ts';
@@ -28,4 +28,17 @@ test('un correo que no termina no retrasa la cancelación', async () => {
   assert.equal(cancelada, true);
   soltar();
   assert.equal((await todo).avisadas, 1);
+});
+
+test('una devolución de bonos lenta no retrasa los correos', async () => {
+  let enviados = 0;
+  let soltar = () => {};
+  const atasco = new Promise<void>((resolve) => { soltar = resolve; });
+  const todo = cancelarYAvisar(['ana', 'bea'], {
+    comprobante: () => 'c', enviar: async () => { enviados++; return true; }, cancelar: () => atasco,
+  });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(enviados, 2);
+  soltar();
+  assert.equal((await todo).avisadas, 2);
 });

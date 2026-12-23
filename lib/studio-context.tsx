@@ -3752,7 +3752,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // no poder cancelar las reservas (`!ok`) y no haber podido devolver a alguna clienta
     // (`avisoBono`; «no había nada que devolver» no cuenta como fallo).
     //
-    // Los correos salen con las reservas ya canceladas (y antes del DELETE, que se lleva la clase).
+    // Los correos salen a la vez, sin frenar la cancelación (y antes del DELETE, que se lleva la clase).
     const { cancelacion: liberadas, ...aviso } = await cancelarYAvisarPorEmail(
       sesion ? [sesion] : [], { [id]: avisoApp.comprobantes },
       () => cancelarReservasDeSesiones([id], 'deleteSesion', 'eliminar_clase'));
@@ -3941,7 +3941,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // `null` = socia sin email: no cuenta ni como avisada ni como fallo, igual
   // criterio que el camino de clase suelta.
   //
-  // Cancelar las reservas no espera a los correos (lib/emails/cancelar-y-avisar.ts).
+  // Cancelar las reservas y enviar no se esperan entre sí (lib/emails/cancelar-y-avisar.ts).
   async function cancelarYAvisarPorEmail<C>(
     sesionesCanceladas: Sesion[],
     comprobantes: Record<string, Record<string, string>>,

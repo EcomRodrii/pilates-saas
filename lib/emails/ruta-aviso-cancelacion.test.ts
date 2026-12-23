@@ -68,7 +68,12 @@ function filas(tabla: string, q: URLSearchParams): unknown[] {
     case 'sesiones': return [{ id: 'ses-1', inicio: '2027-01-06T09:00:00Z', instructor_id: 'ins-1', cancelada: true, tipo_clase_id: 'tipo-1', sala_id: 'sala-1' }];
     case 'tipos_clase': return [{ id: 'tipo-1', nombre: 'Reformer' }];
     case 'salas': return [{ id: 'sala-1', nombre: 'Sala 1' }];
-    case 'reservas': return reservasCanceladas ? [] : [{ id: `reserva-${/socia-([a-z0-9]+)/.exec(de('socio_id'))?.[1]}` }];
+    case 'reservas': {
+      if (reservasCanceladas) return [];
+      // Sin filtro de clienta es «quién tiene plaza en la clase».
+      const de1 = /socia-([a-z0-9]+)/.exec(de('socio_id'))?.[1];
+      return de1 ? [{ id: `reserva-${de1}` }] : [{ id: 'reserva-clienta3', socio_id: 'socia-clienta3' }];
+    }
     default: return [];
   }
 }
@@ -145,11 +150,28 @@ test('con las reservas ya canceladas, sale el correo de quien trae su comprobant
       firmarPlaza({ ...plaza, studioId: 'otro-estudio' }),
       firmarPlaza({ ...plaza, sesionId: 'otra-clase' }),
       firmarPlaza({ ...plaza, socioId: 'socia-otra' }),
-      firmarPlaza(plaza, Date.now() - 16 * 60_000),
+      firmarPlaza(plaza, Date.now() - 61 * 60_000),
     ];
     for (const c of no) assert.equal((await cancelar(destinataria(2), c)).status, 403);
     assert.deepEqual(correo.entregas, []);
     assert.equal((await cancelar(destinataria(2), bueno)).status, 200);
     assert.deepEqual(correo.entregas, [destinataria(2)]);
+  } finally { reservasCanceladas = false; }
+});
+
+test('el comprobante que da el aviso in-app sirve para enviar el correo con la reserva ya cancelada', async () => {
+  const { POST } = await import('@/app/api/clases/avisar-cancelada/route');
+  const { NextRequest } = await import('next/server');
+  correo.reiniciar();
+  const res = await POST(new NextRequest('https://tentare.test/api/clases/avisar-cancelada', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ sesionId: 'ses-1' }),
+  }));
+  const { comprobantes } = await res.json() as { comprobantes: Record<string, string> };
+  reservasCanceladas = true;
+  try {
+    assert.equal((await cancelar(destinataria(3), comprobantes['socia-clienta3'])).status, 200);
+    assert.deepEqual(correo.entregas, [destinataria(3)]);
   } finally { reservasCanceladas = false; }
 });

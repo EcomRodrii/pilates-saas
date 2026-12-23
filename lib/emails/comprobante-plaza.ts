@@ -6,10 +6,10 @@
 // cuando la reserva aún está viva (`/api/clases/avisar-cancelada`) y la deja firmada; el correo puede salir
 // después de cancelarla.
 //
-// Vale solo para ese estudio, esa clase y esa clienta, y caduca en minutos.
+// Vale solo para ese estudio, esa clase y esa clienta, y caduca en una hora.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const VIGENCIA_MS = 15 * 60_000;
+const VIGENCIA_MS = 60 * 60_000;
 
 export interface PlazaAvisada { studioId: string; sesionId: string; socioId: string; reservaId: string }
 
