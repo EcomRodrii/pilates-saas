@@ -42,13 +42,15 @@ async function preparar(page: Page, o: { vacio?: boolean; falla?: boolean; puede
 
 const home = (page: Page) => page.locator('[data-inicio-adaptativo]');
 
-test('estudio en marcha: saludo y el detalle plegado, sin agenda del día, sin vista de la app', async ({ page }) => {
+test('estudio en marcha: cifras, su app y el detalle plegado; sin agenda ni bandeja', async ({ page }) => {
   await preparar(page);
   await ir(page, 'dashboard');
   await expect(home(page)).toHaveAttribute('data-momento', 'en-marcha');
   await expect(home(page).getByRole('heading', { level: 1 })).toBeVisible();
   await expect(home(page).getByRole('region', { name: 'Hoy en el estudio' })).toHaveCount(0);
-  await expect(page.getByTestId('vista-de-tu-app')).toHaveCount(0);
+  await expect(home(page).getByRole('region', { name: 'Últimos 30 días' })).toBeVisible();
+  await expect(page.getByTestId('vista-de-tu-app')).toBeVisible();
+  await expect(home(page).getByRole('region', { name: 'Requiere tu atención' })).toHaveCount(0);
   await expect(home(page).locator('[data-resumen-mas]')).not.toHaveAttribute('open', '');
 });
 

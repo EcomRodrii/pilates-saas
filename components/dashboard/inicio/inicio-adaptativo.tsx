@@ -3,11 +3,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // El Inicio adaptativo (23-dic-2026, `INICIO_ADAPTATIVO`): una sola portada que cambia con el momento
 // del estudio. Arriba, la app del estudio de verdad (mientras se prepara) o el saludo (ya en marcha) y
-// la caja de Tenti; debajo, y SOLO si tienen algo que decir: lo que pide atención, lo que
-// falta por configurar, oportunidades y lo que aún no usa. El resto del resumen sigue en «Más detalle».
+// la caja de Tenti; debajo, y SOLO si tienen algo que decir: una recomendación, lo que
+// falta por configurar, lo que ya está listo y oportunidades. El resto del resumen sigue en «Más detalle».
 //
-// No calcula nada por su cuenta: qué está hecho lo dice la ruta de puesta en marcha, lo que espera una
-// decisión la bandeja, las recomendaciones el Decision OS y qué tarjetas tocan `lib/inicio/motor.ts`.
+// No calcula nada por su cuenta: qué está hecho lo dice la ruta de puesta en marcha, las recomendaciones el Decision OS y qué tarjetas tocan `lib/inicio/motor.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, type ReactNode } from 'react';
@@ -27,6 +26,7 @@ import {
 import { ESTILOS_ILUSTRACION, IlustracionInicio } from '@/components/ilustraciones/inicio-configuracion';
 import { BloqueEdicion } from './bloque-edicion';
 import { BannerRecomendacion } from './banner-recomendacion';
+import { FranjaCifras } from './franja-cifras';
 import { CompositorTenti } from '@/components/asistente/compositor-tenti';
 import { NOMBRE_MARCO_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { usePreferenciasInicio, usePuedeReservar } from './use-datos-inicio';
@@ -63,8 +63,8 @@ export interface InicioAdaptativoProps {
   verPrimerosPasos: boolean;
   gestionaClientas: boolean;
   sinVenir30d: number | null;
+  verFinanzas: boolean;
   avisos: ReactNode;
-  bandeja: ReactNode;
   centroDeControl: ReactNode;
   tuPlan: ReactNode;
   masDetalle: ReactNode;
@@ -114,7 +114,6 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
   const tarjetas = listo && preferencias ? tarjetasVisibles(hechos, preferencias.aparcadas, abre)
     // Crear un precio es cosa de quien puede mover dinero.
     .filter(t => t.id !== 'clase-de-prueba' || puedeMoverDinero(rol)) : [];
-  const atencion = tarjetas.filter(t => t.seccion === 'atencion');
   // Una se anuncia en grande; el resto, en la lista. Nunca la misma dos veces.
   const recomendada = tarjetas.find(t => t.sabias);
   const oportunidades = tarjetas.filter(t => t.seccion === 'oportunidad' && t !== recomendada);
@@ -140,22 +139,26 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
   const principal = !preparando ? null : abierta
     ? <button type="button" onClick={() => setCompartir(true)} className={BOTON_PRINCIPAL}>Comparte tu enlace</button>
     : siguiente && 'href' in siguiente.boton ? <Link href={siguiente.boton.href} className={BOTON_PRINCIPAL}>{siguiente.boton.label}</Link> : null;
-  const hechas = !preparando || !ruta || ocultada || preferencias?.aparcadas.listo ? [] : tarjetasDeConfiguracion(ruta)
-    .filter(t => t.estado === 'hecha' && t.id !== 'lanzamiento' && (!('href' in t.boton) || abre(t.boton.href)));
+  // Preparando, todo lo hecho; ya en marcha, solo que se cobra online (lo demás ya se ve usándolo).
+  const hechas = !momento || !ruta || ocultada || preferencias?.aparcadas.listo ? [] : tarjetasDeConfiguracion(ruta)
+    .filter(t => t.estado === 'hecha' && t.id !== 'lanzamiento' && (preparando || t.id === 'cobros') && (!('href' in t.boton) || abre(t.boton.href)));
+  const pastilla = estado && (
+    <p className="flex items-center gap-2 text-[13px] text-foreground">
+      <span aria-hidden className={cn('size-2 rounded-full ring-4', abierta ? 'bg-success ring-success/15' : 'bg-warning ring-warning/15')} />
+      {estado}
+    </p>
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8 pb-12 pt-1" data-testid="resumen-nuevo" data-inicio-adaptativo data-momento={momento ?? 'cargando'}>
       <style>{ESTILOS_ILUSTRACION}</style>
 
-      {estado && (
-        <p className="flex items-center gap-2 self-start text-[13px] text-foreground">
-          <span aria-hidden className={cn('size-2 rounded-full ring-4', abierta ? 'bg-success ring-success/15' : 'bg-warning ring-warning/15')} />
-          {estado}
-        </p>
-      )}
+      {momento === 'en-marcha' || momento === 'abierta'
+        ? <FranjaCifras hoy={hoy} verFinanzas={p.verFinanzas} verClientes={p.gestionaClientas} estado={pastilla} />
+        : pastilla}
 
-      <header className={cn('flex flex-col items-center gap-7 text-center', preparando && 'pb-6 pt-6 sm:pt-10')}>
-        {preparando && studio?.slug && (
+      <header className={'flex flex-col items-center gap-7 pb-6 pt-6 text-center sm:pt-10'}>
+        {momento && studio?.slug && (
           <div className="flex w-[320px] max-w-full flex-col gap-3">
             <VistaDeTuApp oculta={paginaOculta} conClave={puedeReservar?.estado === 'NO' && puedeReservar.conClave === true} abierta={abierta} />
             {principal}
@@ -174,11 +177,6 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
       </header>
 
       {p.avisos}
-
-      <div className="flex flex-col gap-4 empty:hidden">
-        <Contextuales titulo="Requiere tu atención" tarjetas={atencion} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />
-        {p.bandeja}
-      </div>
 
       {recomendada && <BannerRecomendacion tarjeta={recomendada} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />}
 
@@ -245,7 +243,7 @@ function YaListo({ tarjetas, onOcultar }: { tarjetas: TarjetaInicio[]; onOcultar
   return (
     <section aria-label="Ya está listo" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3 px-0.5">
-        <h2 className="text-[13px] font-semibold text-foreground">Ya está listo para abrir</h2>
+        <h2 className="text-[13px] font-semibold text-foreground">Todo listo</h2>
         {onOcultar && <button type="button" onClick={onOcultar} className="zona-tactil text-[13px] font-medium text-muted-foreground hover:text-foreground">Ocultar</button>}
       </div>
       <ul className={cn('divide-y divide-border overflow-hidden rounded-[20px] bg-card', SOMBRA)}>
@@ -254,10 +252,15 @@ function YaListo({ tarjetas, onOcultar }: { tarjetas: TarjetaInicio[]; onOcultar
             <>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />{t.titulo}
+                  <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />{t.id === 'cobros' ? 'Aceptas pagos con tarjeta' : t.titulo}
                 </span>
-                <span className="mt-0.5 block truncate pl-4 text-[13px] text-muted-foreground">{t.texto}</span>
+                <span className="mt-0.5 block pl-4 text-[13px] text-muted-foreground">{t.id === 'cobros' ? 'Tus clientes ya pueden pagar con tarjeta desde su app.' : t.texto}</span>
               </span>
+              {t.id === 'cobros' && (
+                <span className="hidden shrink-0 gap-1.5 sm:flex">
+                  {['VISA', 'Mastercard'].map(m => <span key={m} className="rounded-md border border-border px-2 py-1 text-[11px] font-bold text-foreground">{m}</span>)}
+                </span>
+              )}
               <ChevronRight size={16} aria-hidden className="shrink-0 text-muted-foreground" />
             </>
           );

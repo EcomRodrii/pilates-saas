@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { altasDelMes, altasPorMes, ingresosAlDia, ingresosPorMes, lunesDe, marcasEje, ocupacionEntre, ocupadasPorSesion, reservasPorDia, semanaDe, semanaISO } from './cifras.ts';
+import { ingresosPorDia, altasDelMes, altasPorMes, ingresosAlDia, ingresosPorMes, lunesDe, marcasEje, ocupacionEntre, ocupadasPorSesion, reservasPorDia, semanaDe, semanaISO } from './cifras.ts';
 
 const dia = (inicio: string) => inicio.slice(0, 10);
 
@@ -141,4 +141,15 @@ test('marcas del eje: redondas y con margen', () => {
   assert.deepEqual(marcasEje(3, 4, true), [0, 1, 2, 3]);
   assert.deepEqual(marcasEje(13, 4, true), [0, 5, 10, 15, 20]);
   assert.deepEqual(marcasEje(6, 4, true), [0, 2, 4, 6, 8]);
+});
+
+test('ingresos por día: solo lo cobrado, neto de devoluciones, dentro de la ventana', () => {
+  const serie = ingresosPorDia([
+    { estado: 'COBRADO', importe: 50, importeDevuelto: 10, fechaCobro: '2026-12-23' },
+    { estado: 'COBRADO', importe: 30, fechaCobro: '2026-12-01' },
+    { estado: 'PENDIENTE', importe: 99, fechaCobro: null },
+  ], '2026-12-23', 7);
+  assert.equal(serie.length, 7);
+  assert.equal(serie.at(-1)?.valor, 40);
+  assert.equal(serie.reduce((t, d) => t + d.valor, 0), 40);
 });
