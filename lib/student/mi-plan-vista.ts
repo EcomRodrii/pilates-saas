@@ -151,13 +151,16 @@ export function subtituloTienda(productos: readonly { familia: FamiliaProducto }
 
 // ── Recibos: lo que debe y quién lo cobra ───────────────────────────────────
 
+/** Con botón en la app: un pago nuevo, o confirmar el que ya está a medias. */
+const sePagaAqui = (c: CobroDeReciboAlumna | null | undefined) => c?.como === 'APP' || c?.como === 'CONFIRMAR';
+
 /** Lo que debe, con quién lo cobra (lo decide el servidor). Los que puede pagar ella, primero; luego el más antiguo. */
 export function recibosQueDebe(pagos: readonly Pago[]): (Pago & { cobro: CobroDeReciboAlumna })[] {
   return pagos
     .filter((p): p is Pago & { cobro: CobroDeReciboAlumna } => !!p.cobro)
     .sort((a, b) => {
-      const pa = a.cobro.como === 'APP' ? 0 : 1;
-      const pb = b.cobro.como === 'APP' ? 0 : 1;
+      const pa = sePagaAqui(a.cobro) ? 0 : 1;
+      const pb = sePagaAqui(b.cobro) ? 0 : 1;
       if (pa !== pb) return pa - pb;
       return (a.vence ?? a.fecha ?? '').localeCompare(b.vence ?? b.fecha ?? '');
     });
@@ -177,7 +180,7 @@ export function hayDeudaQueNoSePagaAqui(pagos: readonly Pago[], deudas: readonly
 
 /** Lo que puede pagar ella desde la app ahora mismo. */
 export function recibosPagables(pagos: readonly Pago[]): (Pago & { cobro: CobroDeReciboAlumna })[] {
-  return recibosQueDebe(pagos).filter((p) => p.cobro.como === 'APP' || p.cobro.como === 'CONFIRMAR');
+  return recibosQueDebe(pagos).filter((p) => sePagaAqui(p.cobro));
 }
 
 /**
@@ -192,7 +195,7 @@ export function textoCobro(c: CobroDeReciboAlumna, hoy: string): string | null {
     return ` el ${diaMes(f)}`;
   };
   switch (c.como) {
-    case 'APP': return null;
+    case 'APP': case 'CONFIRMAR': return null;
     case 'BANCO':
       // La remesa la prepara el estudio a mano: su fecha no se sabe y no se promete. La del SEPA del cobro diario, sí.
       if (c.via === 'remesa') {
@@ -236,9 +239,9 @@ export function deudaDeLaCuota(
   pagos: readonly Pago[], cuotaId: string, hoy: string,
 ): { reciboId: string; concepto: string; importe: number; pagaElla: boolean; aviso: string | null } | null {
   const suyos = pagosPendientes(pagos).filter((p) => p.bonoId === cuotaId);
-  const p = suyos.find((x) => x.cobro?.como === 'APP') ?? suyos[0];
+  const p = suyos.find((x) => sePagaAqui(x.cobro)) ?? suyos[0];
   if (!p) return null;
-  const pagaElla = p.cobro?.como === 'APP';
+  const pagaElla = sePagaAqui(p.cobro);
   return { reciboId: p.id, concepto: p.concepto, importe: p.importe, pagaElla, aviso: p.cobro && !pagaElla ? textoCobro(p.cobro, hoy) : null };
 }
 

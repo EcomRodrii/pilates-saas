@@ -1416,6 +1416,8 @@ export interface Recibo {
   cobradoEn?: string | null;
   enviadoAlBancoEn?: string | null;
   cargoPedidoPara?: string | null;
+  /** El banco pide que confirme ese cobro (3DS): no se reintenta solo. */
+  confirmacionPendienteDesde?: string | null;
 }
 
 // Fase 3: penalización por cancelación tardía/no-show — detección + ciclo de

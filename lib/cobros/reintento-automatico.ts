@@ -63,7 +63,7 @@ export type ReintentoAutomatico =
   | { tipo: 'NO_SE_SABE' };
 
 export function reintentoAutomatico(p: {
-  recibo: ReciboParaCobrar;
+  recibo: ReciboParaCobrar & { confirmacionPendienteDesde?: string | null };
   /** La cuota del recibo, o `null` si no tiene (matrícula, venta suelta…). */
   cuota: { estado: string } | null;
   estudioConStripe: boolean;
@@ -72,6 +72,9 @@ export function reintentoAutomatico(p: {
   ahora: Date;
 }): ReintentoAutomatico | null {
   const { recibo, cuota, clienta, ahora } = p;
+  if (recibo.confirmacionPendienteDesde && recibo.estado === 'PENDIENTE') {
+    return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'Pendiente de confirmar: su banco pide que confirme el pago en la app. No se reintenta solo.' };
+  }
   if (!recibo.proximoReintento) return null;
 
   const permitido = puedeIntentarCobro(recibo, cuota, 'AUTOMATICO');
