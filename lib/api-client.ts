@@ -2502,7 +2502,7 @@ export async function borrarAusencia(id: string): Promise<boolean> {
 // sin que se hubiera avisado a nadie. Su hermana `avisarCambioClaseServidor`
 // ya devolvía el resultado por este mismo motivo. Sigue sin bloquear la
 // cancelación: quien llama decide si lo cuenta en el toast.
-export async function avisarClaseCancelada(sesionId: string): Promise<boolean> {
+export async function avisarClaseCancelada(sesionId: string): Promise<{ ok: boolean; comprobantes: Record<string, string> }> {
   try {
     const res = await fetch('/api/clases/avisar-cancelada', {
       method: 'POST',
@@ -2510,8 +2510,10 @@ export async function avisarClaseCancelada(sesionId: string): Promise<boolean> {
       body: JSON.stringify({ sesionId }),
       signal: senalConLimite(10_000),
     });
-    return res.ok;
-  } catch { /* best-effort: no bloquea la cancelación */ return false; }
+    if (!res.ok) return { ok: false, comprobantes: {} };
+    const j = await res.json().catch(() => null) as { comprobantes?: Record<string, string> } | null;
+    return { ok: true, comprobantes: j?.comprobantes ?? {} };
+  } catch { /* best-effort: no bloquea la cancelación */ return { ok: false, comprobantes: {} }; }
 }
 
 // Avisa (in-app/push) a las apuntadas de que su clase cambió de horario/sala.
@@ -2545,10 +2547,11 @@ export async function avisarClaseModificada(
 // aviso enviado dejaría el toast diciendo "8 clientas avisadas" con la bandeja
 // de las ocho vacía.
 // El servidor solo lo manda si la clase YA está cancelada en la BD y la
-// destinataria tiene plaza en ella: se llama después de cancelarla y antes de
-// cancelar sus reservas.
+// destinataria tiene plaza en ella. Con el `comprobante` que da
+// `avisarClaseCancelada` puede salir después de cancelar las reservas; sin él,
+// tiene que salir antes.
 export async function enviarEmailCancelacionClase(params: {
-  to: string; toName: string; sesionId: string;
+  to: string; toName: string; sesionId: string; comprobante?: string;
 }): Promise<boolean> {
   try {
     const res = await fetch('/api/emails/send', {
@@ -2563,7 +2566,7 @@ export async function enviarEmailCancelacionClase(params: {
         tipo: 'cancelacion',
         to: params.to,
         toName: params.toName,
-        data: { sesionId: params.sesionId },
+        data: { sesionId: params.sesionId, comprobante: params.comprobante },
       }),
     });
     if (!res.ok) return false;
