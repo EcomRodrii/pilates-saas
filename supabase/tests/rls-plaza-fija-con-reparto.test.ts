@@ -14,7 +14,7 @@ async function meter(tabla: string, fila: Record<string, unknown>) {
   assert.ok(!error, `${tabla}: ${error?.message}`);
 }
 
-async function escenario(encendido: boolean, aforo: number, prueba: (c: { reservadas: () => Promise<number[]>; bono: () => Promise<number>; cancelar: (i: number) => Promise<void>; materializar: () => Promise<void> }) => Promise<void>,
+async function escenario(encendido: boolean, aforo: number, prueba: (c: { reservadas: () => Promise<number[]>; bono: () => Promise<number>; cancelar: (i: number) => Promise<void>; materializar: () => Promise<void>; bajaASoltar: (ultimoDia: string) => Promise<number> }) => Promise<void>,
   llena: number[] = []) {
   const studio = await crearStudioConPropietaria(admin);
   const s = studio.studioId;
@@ -48,6 +48,16 @@ async function escenario(encendido: boolean, aforo: number, prueba: (c: { reserv
     await materializar(); // la segunda pasada no duplica ni falla
     await prueba({
       materializar,
+      // Baja pedida después de crear las fechas: cuántas quedan por soltar según la política del estudio.
+      bajaASoltar: async ultimoDia => {
+        const politica = await admin.from('studios').update({ plaza_fija_sin_cuota: 'LIBERAR' }).eq('id', s);
+        assert.ok(!politica.error, politica.error?.message);
+        const baja = await admin.from('suscripciones').update({ baja_al_vencer: true, fecha_fin: ultimoDia }).eq('studio_id', s).eq('plan_id', plan);
+        assert.ok(!baja.error, baja.error?.message);
+        const { data, error } = await admin.rpc('reservas_plaza_fija_sin_cuota', { p_studio_id: s, p_socio_id: socio });
+        assert.ok(!error, error?.message);
+        return (data ?? []).length;
+      },
       cancelar: async i => {
         const { data } = await admin.from('reservas').select('id').eq('studio_id', s).eq('socio_id', socio).eq('sesion_id', sesiones[i]).single();
         const { error } = await admin.rpc('cancelar_reserva_plaza', { p_studio_id: s, p_reserva_id: data!.id, p_socio_id: socio, p_omitir_penalizacion: false });
@@ -86,4 +96,8 @@ test('cancelar a tiempo devuelve la clase a la bolsa y la gasta la siguiente fec
 
 test('con la primera clase llena, la bolsa va a las dos siguientes', async () => {
   await escenario(true, 1, async c => assert.deepEqual(await c.reservadas(), [1, 2]), [0]);
+});
+
+test('baja pedida después: la fecha posterior al último día queda para soltar y la anterior no', async () => {
+  await escenario(true, 10, async c => assert.equal(await c.bajaASoltar('2028-01-07'), 1));
 });
