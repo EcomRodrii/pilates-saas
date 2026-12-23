@@ -8,7 +8,8 @@ import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { normalizarNombrePlan } from '@/lib/migracion/planes';
 import { catalogo } from '@/lib/migracion/catalogo';
-import { cicloDeMembresiaImportada } from '@/lib/migracion/membresias-ciclo';
+import { cicloDeMembresiaImportada, motivoPausaIncompleta } from '@/lib/migracion/membresias-ciclo';
+import { leerEstadoMembresia } from '@/lib/migracion/estado-membresia';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 // Una importación con miles de filas hace varios lotes secuenciales de INSERT;
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
   const errores: { fila: number; email: string; motivo: string }[] = [];
   const paraInsertar: Record<string, unknown>[] = [];
   const vistosEnLote = new Set<string>();
+  const enArchivo = new Map<string, { estado: string; terminado: boolean }[]>();
   // El día del estudio (Madrid), no el de UTC: entre las 00:00 y las 02:00 era ayer.
   const hoy = hoyEnEstudio();
   let duplicadas = 0;
@@ -130,6 +132,12 @@ export async function POST(req: NextRequest) {
       errores.push({ fila: numFila, email: emailRaw, motivo: `No existe el plan «${planNombre}» en tu catálogo` });
       return;
     }
+    // ⚠️ Un estado que no se entiende no es una celda vacía: vacía significa activa, y reactivaba bonos terminados.
+    const { motivo: estadoIlegible } = leerEstadoMembresia(f.estado);
+    if (estadoIlegible) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: estadoIlegible });
+      return;
+    }
     if (planesConCupo.has(plan.id)) {
       errores.push({ fila: numFila, email: emailRaw, motivo: `«${planNombre}» tiene una etapa de lanzamiento con plazas limitadas en curso: véndelo desde el mostrador` });
       return;
@@ -144,7 +152,8 @@ export async function POST(req: NextRequest) {
 
     const fechaInicio = parsearFecha(f.fechaInicio) ?? hoy;
     const clave = `${socioId}|${plan.id}`;
-    if (activasExistentes.has(clave) || vistosEnLote.has(clave) || yaConEseInicio.has(`${clave}|${fechaInicio}`)) {
+    const claveInicio = `${clave}|${fechaInicio}`;
+    if (activasExistentes.has(clave) || yaConEseInicio.has(claveInicio)) {
       duplicadas++;
       return;
     }
@@ -176,13 +185,36 @@ export async function POST(req: NextRequest) {
       saldoArchivo: sesionesCsv,
       hoy,
     });
+    const pausaIncompleta = motivoPausaIncompleta(plan as { tipo: 'MENSUAL' | 'BONO' | 'PUNTUAL'; sesiones: number | null }, ciclo, hoy);
+    if (pausaIncompleta) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: pausaIncompleta });
+      return;
+    }
     const { estado, fechaFin, sesionesRestantes } = ciclo;
+    // Dentro del archivo, un bono ya terminado solo se compara con otros terminados: ni tapa al que sigue activo ni se
+    // pierde por venir detrás de él. Con la MISMA fecha de inicio son el mismo bono con dos estados, y no se elige.
+    const terminado = estado === 'EXPIRADA' || estado === 'CANCELADA';
+    const conFecha = parsearFecha(f.fechaInicio) !== null;
+    const previos = enArchivo.get(claveInicio) ?? [];
+    if (conFecha && previos.some((p) => p.terminado !== terminado)) {
+      errores.push({
+        fila: numFila, email: emailRaw,
+        motivo: 'Otra fila trae este mismo bono, con la misma fecha de inicio, y una dice que sigue activo y la otra que no: solo entra la primera. ' +
+          'Si son dos bonos, pon a cada uno su fecha de inicio y vuelve a subirlo.',
+      });
+      return;
+    }
+    const repetida = terminado ? previos.some((p) => p.terminado && (conFecha || p.estado === estado)) : vistosEnLote.has(clave) || previos.some((p) => !p.terminado);
+    if (repetida) {
+      duplicadas++;
+      return;
+    }
     if (ciclo.caducada) caducadas++;
     if (ciclo.cuotaConRenovacion && ciclo.estado === 'ACTIVA') conRenovacion++;
     // Solo dedup-tracking de las que quedarán ACTIVA (una socia sí puede tener
     // varias históricas canceladas del mismo plan); y el mismo inicio nunca dos veces.
     if (estado === 'ACTIVA') vistosEnLote.add(clave);
-    yaConEseInicio.add(`${clave}|${fechaInicio}`);
+    enArchivo.set(claveInicio, [...previos, { estado, terminado }]);
 
     paraInsertar.push({
       id: `sus-${uid()}`,

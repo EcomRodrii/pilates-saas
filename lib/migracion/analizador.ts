@@ -18,6 +18,7 @@ import {
   type EntidadMigracion, type ArchivoEntrada, type ArchivoAnalizado,
   type PlanMigracion, type ContextoEstudio,
 } from './clasificador.ts';
+import { columnaDeEstado } from './estado-membresia.ts';
 import { construirPromptClasificacion, NOTA_MUESTRAS_ANONIMAS } from './muestras-anonimas.ts';
 
 // Re-export de los tipos para no romper a los importadores existentes.
@@ -59,6 +60,8 @@ async function clasificarConIA(
       const idx = parsed.mapeo[c.campo];
       mapeo[c.campo] = Number.isInteger(idx) && idx >= 0 && idx < headers.length ? idx : -1;
     }
+    // Si la IA no ve la columna del estado, sin ella un bono terminado entraría activo: se busca por su nombre.
+    if (entidad === 'membresias' && mapeo.estado === -1) mapeo.estado = columnaDeEstado(headers, new Set(Object.values(mapeo)));
     return { entidad, mapeo };
   } catch {
     return null;

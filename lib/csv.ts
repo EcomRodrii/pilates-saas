@@ -5,6 +5,8 @@
 // (coma, punto y coma —Excel en español— o tabulador). Puro y testeable.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { columnaDeEstado, lectorDeEstado, leerEstadoMembresia } from './migracion/estado-membresia.ts';
+import type { EstadoSuscripcion } from './types.ts';
 import { hoyEnEstudio } from './utils.ts';
 
 export interface ParsedCsv {
@@ -602,7 +604,7 @@ export const CAMPOS_MEMBRESIA: CampoMeta2[] = [
   { campo: 'sesiones', etiqueta: 'Sesiones restantes (bono)', obligatorio: false },
   { campo: 'fecha_inicio', etiqueta: 'Fecha de inicio', obligatorio: false },
   { campo: 'fecha_fin', etiqueta: 'Fecha de fin', obligatorio: false },
-  { campo: 'estado', etiqueta: 'Estado', obligatorio: false },
+  { campo: 'estado', etiqueta: 'Estado (vacío: activa si no ha caducado)', obligatorio: false },
 ];
 
 interface CampoMeta2 { campo: CampoMembresia; etiqueta: string; obligatorio: boolean }
@@ -625,7 +627,9 @@ const SINONIMOS_MEMBRESIA: Record<CampoMembresia, string[]> = {
 };
 
 export function autoMapearMembresia(headers: string[]): Record<CampoMembresia, number> {
-  return mapearColumnas(headers, CAMPOS_MEMBRESIA.map((c) => c.campo), SINONIMOS_MEMBRESIA);
+  const m = mapearColumnas(headers, CAMPOS_MEMBRESIA.map((c) => c.campo), SINONIMOS_MEMBRESIA);
+  const usadas = new Set(CAMPOS_MEMBRESIA.filter((c) => c.campo !== 'estado').map((c) => m[c.campo]));
+  return { ...m, estado: columnaDeEstado(headers, usadas) };
 }
 
 /**
@@ -678,6 +682,8 @@ export interface FilaMembresia {
 }
 
 export interface FilaMembresiaValidada {
+  /** Es una membresía, solo que con un estado que corregir: no se importa, pero cuenta para reconocer el archivo. */
+  estadoIlegible?: true;
   fila: number;
   datos: FilaMembresia;
   estado: 'ok' | 'error';
@@ -686,18 +692,9 @@ export interface FilaMembresiaValidada {
   fechaIlegible?: true;
 }
 
-const ESTADOS_MEMBRESIA = ['ACTIVA', 'PAUSADA', 'CANCELADA', 'EXPIRADA'];
-
-/** Normaliza el estado del CSV al enum de suscripciones (o null si no encaja). */
-export function normalizarEstadoMembresia(celda: string): string | null {
-  const s = celda.trim().toUpperCase();
-  if (!s) return null;
-  if (ESTADOS_MEMBRESIA.includes(s)) return s;
-  if (['ACTIVE', 'ACTIVO'].includes(s)) return 'ACTIVA';
-  if (['PAUSED', 'PAUSADO'].includes(s)) return 'PAUSADA';
-  if (['CANCELED', 'CANCELLED', 'CANCELADO', 'BAJA'].includes(s)) return 'CANCELADA';
-  if (['EXPIRED', 'EXPIRADO', 'CADUCADA', 'CADUCADO'].includes(s)) return 'EXPIRADA';
-  return null;
+/** El estado del CSV en el enum de suscripciones, o `null` si viene vacío o no se entiende (ver `leerEstadoMembresia`). */
+export function normalizarEstadoMembresia(celda: string): EstadoSuscripcion | null {
+  return leerEstadoMembresia(celda).estado;
 }
 
 const RE_NO_SE_SABE = /^(?:(?=.*\?)[-–—./:\s0?]+|no consta)$/i; // «?», «??/??/????»
@@ -731,10 +728,13 @@ export function motivoFechaIlegible(
 export function validarFilasMembresia(
   rows: string[][],
   mapeo: Record<CampoMembresia, number>,
+  /** Los nombres de las columnas: sin ellos, un «Sí» en la columna «Activa» no se puede dar por bueno. */
+  cabeceras: string[] = [],
 ): FilaMembresiaValidada[] {
   const val = (fila: string[], idx: number) => (idx >= 0 && idx < fila.length ? fila[idx].trim() : '');
     // Momence/Mindbody exportan MM/DD: se deduce mirando la columna entera.
   const orden = inferirOrdenFecha([...columna(rows, mapeo.fecha_inicio) , ...columna(rows, mapeo.fecha_fin)]);
+  const leerEstado = lectorDeEstado(cabeceras, mapeo);
   return rows.map((fila, i) => {
     const emailRaw = val(fila, mapeo.email);
     const email = emailRaw.toLowerCase();
@@ -748,7 +748,7 @@ export function validarFilasMembresia(
     const sesiones = saldoIlegible ? null : (sesionesParsed as number | null);
     const fechaInicio = mapeo.fecha_inicio >= 0 ? parsearFecha(val(fila, mapeo.fecha_inicio), orden) : null;
     const fechaFin = mapeo.fecha_fin >= 0 ? parsearFecha(val(fila, mapeo.fecha_fin), orden) : null;
-    const estado = mapeo.estado >= 0 ? normalizarEstadoMembresia(val(fila, mapeo.estado)) : null;
+    const { estado, motivo: estadoIlegible } = leerEstado(fila);
 
     const datos: FilaMembresia = { email, plan, sesiones, fechaInicio, fechaFin, estado };
     const base = { fila: i + 1, datos };
@@ -756,6 +756,8 @@ export function validarFilasMembresia(
     if (!emailRaw) return { ...base, estado: 'error' as const, motivo: 'Falta el email del cliente' };
     if (!emailValido(emailRaw)) return { ...base, estado: 'error' as const, motivo: 'Email no válido' };
     if (!plan) return { ...base, estado: 'error' as const, motivo: 'Falta el plan' };
+    // Igual con el estado: leerlo como vacío reactivaba bonos ya terminados.
+    if (estadoIlegible) return { ...base, estado: 'error' as const, motivo: estadoIlegible, estadoIlegible: true as const };
     // Antes esta fila entraba con el bono ENTERO del plan. Mejor no importarla y
     // que se vea, que regalarle sesiones a alguien sin que nadie se entere.
     if (saldoIlegible) {

@@ -244,9 +244,9 @@ export default function MigracionPage() {
     // para no pisar overrides ni plegados, pero leen del archivo original.
     const local = archivos.find(x => x.nombre === (a.origenNombre ?? a.nombre));
     if (!local || !a.mapeo || !a.entidad) return [];
-    const { rows } = parseCsv(local.contenido);
+    const { headers, rows } = parseCsv(local.contenido);
     const validar = {
-      socias: validarFilas, membresias: validarFilasMembresia, clases: validarFilasClase,
+      socias: validarFilas, membresias: (r: string[][], m: Parameters<typeof validarFilasMembresia>[1]) => validarFilasMembresia(r, m, headers), clases: validarFilasClase,
       reservas: validarFilasReserva, citas: validarFilasCita, pagos: validarFilasPago,
       recuperaciones: validarFilasRecuperacion,
     }[a.entidad] as (r: string[][], m: Record<string, number>) => { estado: string; datos: unknown }[];
@@ -263,7 +263,8 @@ export default function MigracionPage() {
   function membresiasDe(a: ArchivoAnalizado) {
     const local = archivos.find(x => x.nombre === (a.origenNombre ?? a.nombre));
     if (!local || !a.mapeo) return [];
-    return validarFilasMembresia(parseCsv(local.contenido).rows, a.mapeo as Parameters<typeof validarFilasMembresia>[1]);
+    const { headers, rows } = parseCsv(local.contenido);
+    return validarFilasMembresia(rows, a.mapeo as Parameters<typeof validarFilasMembresia>[1], headers);
   }
 
   // Planes del CSV que no existen en el catálogo y siguen sin decidir. Se

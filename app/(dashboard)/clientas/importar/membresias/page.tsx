@@ -50,7 +50,7 @@ export default function ImportarMembresiasPage() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const validadas = useMemo(
-    () => (parsed ? validarFilasMembresia(parsed.rows, mapeo) : []),
+    () => (parsed ? validarFilasMembresia(parsed.rows, mapeo, parsed.headers) : []),
     [parsed, mapeo],
   );
   const conteo = useMemo(() => {
