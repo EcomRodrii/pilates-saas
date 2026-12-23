@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deudaDeLaCuota, porPagarEnLaApp, textoCobro, hayDeudaQueNoSePagaAqui } from './mi-plan-vista.ts';
+import { porPagarEnLaApp, textoCobro, hayDeudaQueNoSePagaAqui } from './mi-plan-vista.ts';
 import { renovacionQuePagaElla } from '../billing/renovar-plan-reglas.ts';
 import { reintentoAutomatico } from '../cobros/reintento-automatico.ts';
 
