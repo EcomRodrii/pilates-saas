@@ -2,13 +2,14 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lo que espera tu decisión, en la pantalla de su tema (Cobros, Calendario, Mensajería). Son las MISMAS tarjetas
-// que la bandeja del Inicio anterior, con sus mismos permisos; cada una carga lo suyo y devuelve null si no tiene
-// nada, así que sin nada pendiente el bloque no ocupa sitio. Solo con el Inicio adaptativo: con el anterior, la
+// que la bandeja del Inicio anterior, con sus mismos permisos. En la pantalla solo hay un aviso pequeño,
+// «N por decidir», y solo si hay algo: la agenda o las cifras van primero; las tarjetas se abren en un lateral. Solo con el Inicio adaptativo: con el anterior, la
 // bandeja sigue en la home y aquí saldría dos veces.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { ListChecks, X } from 'lucide-react';
+import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { useInicioAdaptativo } from '@/lib/estudio/panel-nuevo-cliente';
 import { useRol, puedeGestionarCalendario, puedeGestionarClientas, puedeMoverDinero } from '@/lib/permisos';
 import { puedeGestionarEquipo, puedeGestionarSede } from '@/lib/permisos-reglas';
@@ -30,23 +31,23 @@ import { ReconciliacionesPendientes } from './reconciliaciones-pendientes';
 import { CanjesPendientes } from './canjes-pendientes';
 import { BajasPorRevisar } from './bajas-por-revisar';
 
-export function DecisionesPendientes({ en, plegado = false, className }: { en: PantallaDecidir; plegado?: boolean; className?: string }) {
+export function DecisionesPendientes({ en, className }: { en: PantallaDecidir; className?: string }) {
   const adaptativo = useInicioAdaptativo();
-  return adaptativo === true ? <Bloque en={en} plegado={plegado} className={className} /> : null;
+  return adaptativo === true ? <Aviso en={en} className={className} /> : null;
 }
 
-function Bloque({ en, plegado, className }: { en: PantallaDecidir; plegado: boolean; className?: string }) {
+function Aviso({ en, className }: { en: PantallaDecidir; className?: string }) {
   const rol = useRol();
   const estado = useEstadoEstudio();
   const claves: readonly string[] = PANTALLA_DE_DECIDIR[en];
   const n = estado?.decidir.filter(l => claves.includes(l.id)).reduce((t, l) => t + l.n, 0) ?? 0;
-  const caja = useRef<HTMLDetailsElement>(null);
+  const [abierto, setAbierto] = useState(false);
   const { message, variant, show, showError, dismiss } = useToast();
   const onToast: MostrarToast = useCallback((m, o) => (o?.variant === 'error' ? showError : show)(m), [show, showError]);
 
-  // Plegado (Calendario), un aviso que apunta a una tarjeta lo abre antes de que la tarjeta intente llegar.
+  // Un aviso o un enlace que apunta a una tarjeta de esta pantalla abre el lateral.
   useEffect(() => {
-    const abrirSi = (ancla: string) => { if (caja.current && pantallaDeAncla(ancla) === en) caja.current.open = true; };
+    const abrirSi = (ancla: string) => { if (pantallaDeAncla(ancla) === en) setAbierto(true); };
     abrirSi(window.location.hash.slice(1));
     return escucharAncla(abrirSi);
   }, [en]);
@@ -73,16 +74,23 @@ function Bloque({ en, plegado, className }: { en: PantallaDecidir; plegado: bool
 
   return (
     <>
-      <details ref={caja} open={!plegado} data-decisiones={en}
-        className={cn('group rounded-[20px] border border-border bg-card has-[[data-decisiones-lista]:empty]:hidden', className)}>
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-[14px] font-semibold text-foreground [&::-webkit-details-marker]:hidden">
-          <span>Esperan tu decisión{n > 0 && <span className="ml-2 tabular-nums text-muted-foreground">{n}</span>}</span>
-          <ChevronRight size={16} aria-hidden className="text-muted-foreground transition-transform group-open:rotate-90" />
-        </summary>
-        <div data-decisiones-lista className={cn('flex flex-col gap-4 px-5 pb-5 empty:hidden', plegado && 'max-h-[55vh] overflow-y-auto')}>
-          {tarjetas}
+      {(n > 0 || abierto) && (
+        <button type="button" onClick={() => setAbierto(true)} data-decisiones={en}
+          className={cn('zona-tactil inline-flex min-h-8 shrink-0 items-center gap-1.5 self-start rounded-full border border-warning/35 bg-warning/10 px-3 text-[12.5px] font-medium text-foreground', className)}>
+          <ListChecks size={13} aria-hidden />
+          {n > 0 && <span className="font-semibold tabular-nums">{n}</span>} por decidir
+        </button>
+      )}
+      <DashboardDrawer open={abierto} onClose={() => setAbierto(false)} label="Por decidir">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <h2 className="text-[15px] font-semibold text-foreground">Por decidir</h2>
+          <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="zona-tactil inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted">
+            <X size={16} aria-hidden />
+          </button>
         </div>
-      </details>
+        <div data-decisiones-lista className="peer flex flex-col gap-5 overflow-y-auto p-5">{tarjetas}</div>
+        <p className="hidden px-5 text-[13px] text-muted-foreground peer-empty:block">No queda nada por decidir aquí.</p>
+      </DashboardDrawer>
       {message && <Toast message={message} variant={variant} onDismiss={dismiss} />}
     </>
   );

@@ -3527,7 +3527,6 @@ export default function Calendario() {
         />
       ) : null}>
       <div className="shrink-0 space-y-3 px-4 pt-4 pb-3 lg:px-6 lg:pt-5 escritorio-bajo:space-y-2 escritorio-bajo:pt-3 escritorio-bajo:pb-2">
-        <DecisionesPendientes en="/calendario" plegado />
         <CabeceraCalendario
           // Su tutorial enseña los bloques de las clases: con el Calendario vacío (o
           // con «Tu primera clase» delante) no se abre solo. Fundador, 21-oct: lo
@@ -3595,11 +3594,13 @@ export default function Calendario() {
             onElegir={irAFecha}
           />
         )}
+        {!(vista !== 'horario' && datosVista && !sinNingunaClase) && <DecisionesPendientes en="/calendario" />}
         {vista !== 'horario' && datosVista && !sinNingunaClase && (
           <ResumenCalendario
             resumen={resumen}
             activo={filtroResumenVivo}
             onFiltro={setFiltroResumen}
+            junto={<DecisionesPendientes en="/calendario" />}
             enlace={plazasLibresOk ? { href: '/calendario/plazas-libres', texto: 'Plazas libres', titulo: 'Cuántas plazas quedan en cada clase y dónde cabe otro cliente con clase fija' } : null}
             extra={esHoyEnDia && siguienteHoyId ? (() => {
               const t = tarjetasPorId.get(siguienteHoyId);

@@ -19,7 +19,7 @@ interruptor (global o por estudio): vuelve el comportamiento anterior sin desple
 | Inicio de Tenti (chat a pantalla completa) | caja de Tenti en la cabecera; `/asistente` y ⌘J |
 | Guía «Pon en marcha» / tarjetas de empezar / primeros pasos | «Continúa preparando tu estudio» |
 | «Hoy en el estudio» y próximas clases | fuera de esta portada (decisión del 23-dic); la agenda está en Calendario |
-| Bandeja y «Requiere tu atención» | fuera de esta portada (decisión del 23-dic); **las decisiones pendientes no tienen hoy otra pantalla** |
+| Bandeja y «Requiere tu atención» | fuera de esta portada (decisión del 23-dic); las decisiones se toman en Cobros, Calendario y Mensajería con un aviso «N por decidir» que abre un lateral |
 | Centro de control (Decision OS) | junto a «Oportunidades» |
 | Tu plan (alta nueva) | debajo de «Oportunidades» |
 | Banner de la edición | bloque propio bajo lo que pide atención |
