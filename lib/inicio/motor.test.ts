@@ -35,7 +35,7 @@ test('sin respuesta del servidor no se afirma que esté abierta', () => {
 });
 
 test('consolidada sin incidencias: nada que enseñar', () => {
-  assert.deepEqual(ids({ numReservas: 4000, numSocios: 3000, automatizacionesActivas: 2, numPlanesVendibles: 5 }), []);
+  assert.deepEqual(ids({ numReservas: 4000, numSocios: 3000, automatizacionesActivas: 2, numPlanesVendibles: 5, tienePlanPrueba: true }), []);
 });
 
 test('la incidencia se retira sola al resolverse y cambia de id al cambiar la causa', () => {
@@ -87,4 +87,11 @@ test('sin veredicto del servidor no se dice ni «abierta» ni «casi lista»', (
   for (const puedeReservar of [null, { estado: 'SIN_COMPROBAR' } as const]) {
     assert.equal(momentoDelEstudio({ numReservas: 0, obligatoriosPendientes: 0, paginaOculta: false, puedeReservar }), 'en-marcha');
   }
+});
+
+test('el anuncio de recomendación solo sale con lo que los datos justifican', () => {
+  const con = (h: Partial<Hechos>) => tarjetasAplicables({ ...base, ...h }).filter(t => t.sabias).map(t => t.id);
+  assert.deepEqual(con({ numReservas: 4000, numPlanesVendibles: 5 }), ['clase-de-prueba']);
+  assert.deepEqual(con({ numReservas: 4000, numPlanesVendibles: 5, tienePlanPrueba: true }), []);
+  assert.deepEqual(con({ numReservas: 4000, numSocios: 40, automatizacionesActivas: 0 }), ['automatizaciones']);
 });

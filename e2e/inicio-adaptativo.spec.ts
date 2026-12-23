@@ -81,3 +81,13 @@ test('si el servidor no la guarda, la tarjeta vuelve y se dice', async ({ page }
   await expect(home(page).getByRole('alert')).toBeVisible();
   await expect(tarjeta).toBeVisible();
 });
+
+test('la recomendación se anuncia en grande y se puede descartar', async ({ page }) => {
+  await preparar(page);
+  await ir(page, 'dashboard');
+  const anuncio = home(page).getByRole('complementary', { name: 'Recomendación' });
+  await expect(anuncio).toContainText('¿Sabías que');
+  const id = await anuncio.getAttribute('data-recomendacion');
+  await anuncio.getByRole('button', { name: /^Descartar/ }).click();
+  await expect(home(page).locator(`[data-recomendacion="${id}"]`)).toHaveCount(0);
+});

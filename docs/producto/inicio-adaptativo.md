@@ -56,3 +56,7 @@ cambiar logo, color, tema o nombre. Solo aparece mientras se prepara la apertura
 - Las aparcadas van en el jsonb del layout, sin escritura atómica: los clics de una pestaña van en fila, pero dos
   personas descartando a la vez (o mientras alguien publica bloques en una cadena) pueden pisarse. Arreglarlo pide una
   función en la base (migración).
+
+## Anuncio de recomendación
+
+La primera tarjeta del motor con frase «¿Sabías que…?» (`sabias`) sale en grande (`banner-recomendacion.tsx`) y no se repite en la lista. Sin un dato del estudio que la justifique no hay anuncio. La clase de prueba se sugiere mientras no exista ninguna, con cualquier número de reservas.

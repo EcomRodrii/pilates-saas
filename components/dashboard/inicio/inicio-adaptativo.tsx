@@ -26,6 +26,7 @@ import {
 } from '@/lib/inicio/motor';
 import { ESTILOS_ILUSTRACION, IlustracionInicio } from '@/components/ilustraciones/inicio-configuracion';
 import { BloqueEdicion } from './bloque-edicion';
+import { BannerRecomendacion } from './banner-recomendacion';
 import { CompositorTenti } from '@/components/asistente/compositor-tenti';
 import { NOMBRE_MARCO_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { usePreferenciasInicio, usePuedeReservar } from './use-datos-inicio';
@@ -114,7 +115,9 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
     // Crear un precio es cosa de quien puede mover dinero.
     .filter(t => t.id !== 'clase-de-prueba' || puedeMoverDinero(rol)) : [];
   const atencion = tarjetas.filter(t => t.seccion === 'atencion');
-  const oportunidades = tarjetas.filter(t => t.seccion === 'oportunidad');
+  // Una se anuncia en grande; el resto, en la lista. Nunca la misma dos veces.
+  const recomendada = tarjetas.find(t => t.sabias);
+  const oportunidades = tarjetas.filter(t => t.seccion === 'oportunidad' && t !== recomendada);
   const tarjetaEdicion = tarjetas.find(t => t.id.startsWith('edicion:'));
   const edicion = dirige ? preferencias?.edicion : null;
 
@@ -176,6 +179,8 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
         <Contextuales titulo="Requiere tu atención" tarjetas={atencion} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />
         {p.bandeja}
       </div>
+
+      {recomendada && <BannerRecomendacion tarjeta={recomendada} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />}
 
       {configurar.length > 0 && <Configurar tarjetas={configurar} onSaltar={rol === 'PROPIETARIO' ? saltar : null} onCompartir={() => setCompartir(true)} />}
 

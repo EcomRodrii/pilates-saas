@@ -60,6 +60,8 @@ export interface TarjetaContextual {
   titulo: string;
   /** Qué pasa y por qué importa. */
   texto: string;
+  /** La frase del anuncio de recomendación. Solo la traen las que pueden salir en él. */
+  sabias?: string;
   accion: Accion;
   secundaria?: Accion;
   /** Pantalla cuyo permiso exige la tarjeta. */
@@ -158,6 +160,7 @@ export function tarjetasAplicables(h: Hechos): TarjetaContextual[] {
   if (abierta && arrancando) {
     t.push({
       id: 'compartir-enlace', seccion: 'oportunidad', prioridad: 30,
+      sabias: '¿Sabías que si pones tu enlace en Instagram o WhatsApp, tus clientes podrían reservar sin escribirte?',
       titulo: h.numReservas === 0 ? 'Consigue tu primera reserva' : 'Que te reserven más',
       texto: h.numReservas === 0
         ? 'Tus clientes ya pueden reservar y todavía no lo ha hecho nadie. Mándales el enlace.'
@@ -167,9 +170,10 @@ export function tarjetasAplicables(h: Hechos): TarjetaContextual[] {
     });
   }
 
-  if (preparada && h.numPlanesVendibles > 0 && !h.tienePlanPrueba && arrancando) {
+  if (preparada && h.numPlanesVendibles > 0 && !h.tienePlanPrueba) {
     t.push({
       id: 'clase-de-prueba', seccion: 'oportunidad', prioridad: 40,
+      sabias: '¿Sabías que si creas una clase de prueba, quien no te conoce podría estrenarse con un precio aparte?',
       titulo: 'Ofrece una clase de prueba',
       texto: 'Quien no te conoce se decide antes con una primera clase a un precio aparte. Aún no tienes ninguna.',
       accion: { label: 'Crear clase de prueba', href: '/productos' },
@@ -180,6 +184,7 @@ export function tarjetasAplicables(h: Hechos): TarjetaContextual[] {
   if (!h.hayCentroDeControl && h.sinVenir30d !== null && h.sinVenir30d >= MINIMO_SIN_VENIR) {
     t.push({
       id: 'recuperar-clientas', seccion: 'oportunidad', prioridad: 50,
+      sabias: `¿Sabías que ${h.sinVenir30d} clientes llevan un mes sin venir? Si les escribes ahora, podrías recuperarlos.`,
       titulo: `${h.sinVenir30d} clientes llevan un mes sin venir`,
       texto: 'Es el momento en que un mensaje todavía funciona. Revisa quiénes son antes de escribirles.',
       accion: { label: 'Ver quiénes son', href: '/clientas?mas=sin_venir_30d' },
@@ -190,6 +195,7 @@ export function tarjetasAplicables(h: Hechos): TarjetaContextual[] {
   if (h.automatizacionesActivas === 0 && h.numSocios >= 5 && h.numReservas > 0) {
     t.push({
       id: 'automatizaciones', seccion: 'descubrir', prioridad: 60,
+      sabias: '¿Sabías que si activas una automatización, Tentare podría escribir por ti a quien deja de venir?',
       titulo: 'Deja que Tentare haga el seguimiento',
       texto: 'No tienes ninguna automatización activa. Puede escribir a quien deja de venir o a quien se acaba de apuntar, con tus condiciones.',
       accion: { label: 'Ver automatizaciones', href: '/rendimiento?tab=autopilot' },
