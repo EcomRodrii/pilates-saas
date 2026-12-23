@@ -12,6 +12,7 @@ import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
 import { DetalleDireccionYEnlaces, FilaDireccionYEnlaces, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
 import { PerfilEnTentare, faltaDelEstudio } from '@/components/configuracion/perfil-en-tentare';
 import { DetalleDescripcionWeb } from '@/components/configuracion/detalle-descripcion-web';
+import { AspectoPaginaReservas } from '@/components/configuracion/aspecto-pagina-reservas';
 import { MiWebGuiada } from '@/components/configuracion/secciones/mi-web-guiada';
 import { MiWebEscaparate } from '@/components/configuracion/escaparate/mi-web-escaparate';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
@@ -145,6 +146,9 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
         <FilaAjuste id="pagina-publica" icono={EyeOff} valor={resumenPaginaPublica(paginaPublica)} onAbrir={abrir} />
       </GrupoFilas>
       </>)}
+
+      {/* En las tres formas de la sección: es de la página, no de los pasos. */}
+      {dataLoaded && studio && <AspectoPaginaReservas showToast={showToast} />}
 
       {/* Con «Mi web» nueva, la ficha del buscador vive en «Mi app» (buscador-en-la-app.tsx). */}
       {!miWebNueva && dataLoaded && studio && paginaPublica && <PerfilEnTentare paginaOculta={paginaPublica.oculta} showToast={showToast} />}

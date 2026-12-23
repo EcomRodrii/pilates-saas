@@ -351,7 +351,7 @@ export default function ReservarPage() {
     sesiones, reservas, socios, tiposClase, salas, instructores, spots,
     planesTarifa, suscripciones, studioConfig, studio, redesSociales, dataLoaded, errorPublico, recargarPublico,
     refrescarAforo, aforoApartadas,
-    addReserva, updateSocio, cancelarReserva, aceptarOfertaEspera, addSocioFromPortal, darConsentimientoMarketingPublico, planMasElegidoId, sustitucionesConfirmadas, textosReservar, bloquesReservar,
+    addReserva, updateSocio, cancelarReserva, aceptarOfertaEspera, addSocioFromPortal, darConsentimientoMarketingPublico, planMasElegidoId, sustitucionesConfirmadas, textosReservar, presentacionReservar, bloquesReservar,
     citasServicios, citasDisponibilidad, citas, reservarCitaPublica, cancelarCita,
   } = useStudio();
 
@@ -3242,6 +3242,7 @@ export default function ReservarPage() {
       nombre={estudioNombre}
       ciudad={studio?.ciudad}
       logoUrl={estudioLogo}
+      logoHorizontal={presentacionReservar.logoHorizontal}
       sobreFoto={sobreFoto}
       // Mientras se ve una reserva, ni el menú ni «Mis reservas»: lo de siempre
       // (e2e/reservar-p6-callejones-y-doble-alta.spec.ts, caso A).
@@ -3724,6 +3725,8 @@ export default function ReservarPage() {
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
                 Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
+                fotoAncha={presentacionReservar.fotoAncha}
+                sinDescripcion={presentacionReservar.sinDescripcion}
                 t={tokensCalendario}
                 slots={slots}
                 variant="calendario"

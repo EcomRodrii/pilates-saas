@@ -35,7 +35,7 @@ import {
 } from '@/lib/reservar/portada';
 import { alFallarImagenServida } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
-import { caraDeLaMarca, esLogoApaisado, type LogoMedido } from '@/lib/reservar/marca-cabecera';
+import { caraDeLaMarca, esLogoAlargado, esLogoApaisado, type LogoMedido } from '@/lib/reservar/marca-cabecera';
 
 /** El margen lateral de la página: el mismo que las pestañas, el contenido y el pie. */
 export const MARGEN_PAGINA = cq(20, 3.8, 48);
@@ -59,11 +59,13 @@ export interface NavegacionCabecera {
 }
 
 export function CabeceraReservar({
-  nombre, ciudad, logoUrl, sobreFoto, navegacion, socia, onAcceder, onCerrarSesion,
+  nombre, ciudad, logoUrl, logoHorizontal = false, sobreFoto, navegacion, socia, onAcceder, onCerrarSesion,
 }: {
   nombre: string;
   ciudad: string | null | undefined;
   logoUrl: string | null;
+  /** El estudio quiere su logo a lo ancho, en el sitio de la inicial y el nombre. */
+  logoHorizontal?: boolean;
   sobreFoto: boolean;
   /**
    * `null` mientras se ve una reserva (la ficha, el acceso, los datos, el
@@ -113,23 +115,7 @@ export function CabeceraReservar({
           botones fuera de la pantalla en vez de recortarse (medido en la app de
           la alumna a 320 px, StudioHeader.tsx). */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-        <MarcaEstudio logoUrl={logoUrl} nombre={nombre} sobreFoto={sobreFoto} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          <span style={{
-            fontFamily: sans, fontSize: 15, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.2,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}>
-            {nombre}
-          </span>
-          {ciudad && (
-            <span style={{
-              fontFamily: sans, fontSize: 10.5, fontWeight: 700, letterSpacing: '.16em', textTransform: 'uppercase',
-              lineHeight: 1.2, color: tintaSuave, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>
-              {ciudad}
-            </span>
-          )}
-        </div>
+        <MarcaEstudio logoUrl={logoUrl} nombre={nombre} ciudad={ciudad} sobreFoto={sobreFoto} aLoAncho={logoHorizontal} tintaSuave={tintaSuave} />
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
@@ -210,6 +196,9 @@ function insignia(sobreFoto: boolean): CSSProperties {
 }
 
 const LADO_MARCA = 36;
+/** El logo a lo ancho: un poco más alto que el cuadrado, y con tope para que en 390 px quepan «Acceder» y el menú. */
+const ALTO_LOGO_ANCHO = 42;
+const ANCHO_MAX_LOGO = 180;
 
 /**
  * Su logo, o su inicial sobre el color de su marca. Un logo apaisado (el
@@ -221,15 +210,22 @@ const LADO_MARCA = 36;
  * eso era un cuadrado blanco vacío sobre la foto durante el segundo largo que
  * tarda Storage en servirlo redimensionado (ver lib/reservar/marca-cabecera.ts).
  * El logo se monta desde el principio, encima e invisible, y aparece al cargar.
+ *
+ * Con `aLoAncho` (lo elige el estudio) y un logo alargado, el logo ocupa el sitio
+ * de la inicial y del nombre: la marca no se escribe dos veces. El nombre sigue
+ * para el lector de pantalla, y sin logo o con él roto se ve lo de siempre.
  */
-function MarcaEstudio({ logoUrl, nombre, sobreFoto }: { logoUrl: string | null; nombre: string; sobreFoto: boolean }) {
+function MarcaEstudio({ logoUrl, nombre, ciudad, sobreFoto, aLoAncho, tintaSuave }: {
+  logoUrl: string | null; nombre: string; ciudad: string | null | undefined; sobreFoto: boolean; aLoAncho: boolean; tintaSuave: string;
+}) {
   const [medido, setMedido] = useState<LogoMedido | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
-  const cara = caraDeLaMarca({ logoUrl, medido, fallo });
+  const cara = caraDeLaMarca({ logoUrl, medido, fallo, aLoAncho });
   const alCargar = (img: HTMLImageElement) => {
     if (!logoUrl) return;
-    setMedido({ src: logoUrl, apaisado: esLogoApaisado(img.naturalWidth, img.naturalHeight) });
+    const { naturalWidth: w, naturalHeight: h } = img;
+    setMedido({ src: logoUrl, apaisado: esLogoApaisado(w, h), alargado: esLogoAlargado(w, h) });
   };
   // Si llegó antes de que React se enganchara (caché, página que hidrata tarde), su `load` ya pasó.
   useEffect(() => {
@@ -238,11 +234,14 @@ function MarcaEstudio({ logoUrl, nombre, sobreFoto }: { logoUrl: string | null; 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de logo
   }, [logoUrl]);
 
-  const logo = cara === 'logo';
+  const horizontal = cara === 'horizontal';
+  const logo = cara === 'logo' || horizontal;
   return (
+    <>
     <span aria-hidden="true" data-marca-estudio={cara} style={{
       position: 'relative', overflow: 'hidden',
-      width: LADO_MARCA, height: LADO_MARCA, flexShrink: 0,
+      width: horizontal ? 'auto' : LADO_MARCA, height: horizontal ? ALTO_LOGO_ANCHO : LADO_MARCA,
+      maxWidth: horizontal ? ANCHO_MAX_LOGO : undefined, flexShrink: horizontal ? 1 : 0, minWidth: 0,
       // Con logo (o llegando), el cuadrado redondeado del logo: así no cambia de forma al aparecer.
       borderRadius: cara === 'inicial' ? 999 : 10,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -262,8 +261,9 @@ function MarcaEstudio({ logoUrl, nombre, sobreFoto }: { logoUrl: string | null; 
           ref={imgRef}
           // `key`: un logo nuevo es otra imagen, con sus propios reintentos.
           key={logoUrl}
-          // Al doble de su lado (pantallas retina), no el original de 1.280 px.
-          src={urlServida(logoUrl, LADO_MARCA * 2)}
+          // Al doble de su hueco (pantallas retina), no el original de 1.280 px. A lo ancho el hueco es mayor, y
+          // se pide así desde el principio para no descargarlo dos veces.
+          src={urlServida(logoUrl, aLoAncho ? ANCHO_MAX_LOGO * 2 : LADO_MARCA * 2)}
           // Decorativo: el nombre va escrito justo al lado. Con `alt` se leía dos veces.
           alt=""
           decoding="async"
@@ -275,14 +275,35 @@ function MarcaEstudio({ logoUrl, nombre, sobreFoto }: { logoUrl: string | null; 
             if (e.currentTarget.dataset.originalPuesto === '1') setFallo(logoUrl);
             else alFallarImagenServida(logoUrl)(e);
           }}
-          style={{
-            position: 'absolute', inset: 0, width: '100%', height: '100%', padding: 3,
-            objectFit: 'contain', background: '#FFFFFF',
-            opacity: logo ? 1 : 0, transition: 'opacity .18s ease-out',
-          }}
+          style={horizontal
+            ? { height: '100%', width: 'auto', maxWidth: '100%', padding: '4px 8px', objectFit: 'contain', background: '#FFFFFF' }
+            : {
+              position: 'absolute', inset: 0, width: '100%', height: '100%', padding: 3,
+              objectFit: 'contain', background: '#FFFFFF',
+              opacity: logo ? 1 : 0, transition: 'opacity .18s ease-out',
+            }}
         />
       )}
     </span>
+    {horizontal ? <span className="sr-only">{nombre}</span> : (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <span style={{
+          fontFamily: sans, fontSize: 15, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.2,
+          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+        }}>
+          {nombre}
+        </span>
+        {ciudad && (
+          <span style={{
+            fontFamily: sans, fontSize: 10.5, fontWeight: 700, letterSpacing: '.16em', textTransform: 'uppercase',
+            lineHeight: 1.2, color: tintaSuave, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          }}>
+            {ciudad}
+          </span>
+        )}
+      </div>
+    )}
+    </>
   );
 }
 
