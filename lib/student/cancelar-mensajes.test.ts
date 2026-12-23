@@ -73,6 +73,7 @@ test('el cupo solo se menciona con cuotas vivas, con tope y que cubren esa clase
   assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2 })], 'reformer'), 'cuota-con-tope');
   assert.equal(pagoDeReserva(null, [pase('c', { limitePorTipo: { reformer: 1 } })], 'reformer'), 'cuota-con-tope');
   // De otra actividad o ya caducada: no es la que cubre esta clase.
+  assert.equal(pagoDeReserva(null, [pase('c', { limitePorTipo: { yoga: 1 } })], 'reformer'), 'sin-sesion');
   assert.equal(pagoDeReserva(null, [pase('y', { limiteSemanal: 2, tiposClaseIds: ['yoga'] })], 'reformer'), 'sin-sesion');
   assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2, estado: 'expirado' })], 'reformer'), 'sin-sesion');
   // Dos que la cubren y solo una con tope: no se sabe cuál fue.

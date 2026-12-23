@@ -15,8 +15,9 @@ export type PagoDeReserva = 'bono' | 'cuota-con-tope' | 'sin-sesion';
 
 type PaseMin = Pick<Bono, 'id' | 'estado' | 'tipoPlan' | 'tiposClaseIds' | 'creditosTotales' | 'limiteSemanal' | 'limiteMensual' | 'reparto' | 'limitePorTipo'>;
 
-const conTope = (p: PaseMin) =>
-  !!(p.limiteSemanal || p.limiteMensual || p.reparto?.length || Object.keys(p.limitePorTipo ?? {}).length);
+// Un tope por actividad solo cuenta si es el de ESTA clase: el de otra actividad no dice nada de ella.
+const conTope = (p: PaseMin, tipoClaseId?: string | null) =>
+  !!(p.limiteSemanal || p.limiteMensual || p.reparto?.length || (tipoClaseId && p.limitePorTipo?.[tipoClaseId]));
 
 export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly PaseMin[], tipoClaseId?: string | null): PagoDeReserva {
   // Solo se habla de un bono si la reserva lo apunta (`reservas.bono_suscripcion_id`) y ese pase es de sesiones: sin
@@ -25,11 +26,11 @@ export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly
     const suyo = pases.find((p) => p.id === bonoId);
     if (!suyo) return 'sin-sesion';
     if (!esCuota(suyo)) return 'bono';
-    return conTope(suyo) ? 'cuota-con-tope' : 'sin-sesion';
+    return conTope(suyo, tipoClaseId) ? 'cuota-con-tope' : 'sin-sesion';
   }
   // Una cuota no deja apunte: cuentan las vivas que cubren el tipo de ESTA clase.
   const cuotas = pases.filter((p) => p.estado === 'activo' && esCuota(p) && cubreTipo(p, tipoClaseId));
-  return cuotas.length > 0 && cuotas.every(conTope) ? 'cuota-con-tope' : 'sin-sesion';
+  return cuotas.length > 0 && cuotas.every((p) => conTope(p, tipoClaseId)) ? 'cuota-con-tope' : 'sin-sesion';
 }
 
 /** El aviso y el botón del diálogo, antes de cancelar. `horas` es la ventana ya resuelta (la del tipo o la del estudio). */
