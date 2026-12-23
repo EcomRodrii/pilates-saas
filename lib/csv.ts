@@ -490,6 +490,14 @@ export interface FilaValidada {
   // motivo para descartar la fila (el teléfono no es obligatorio y los
   // exports viejos traen formatos raros de verdad). Solo estado 'ok' lo lleva.
   avisoTelefono?: boolean;
+  // Tampoco bloquea: la fila entra, pero esa fecha se pierde y hay que decirlo.
+  fechasDescartadas?: FechaDescartada[];
+}
+
+/** Una fecha que venía en el archivo y no se puede guardar: no existe (31/02) o no se entiende. */
+export interface FechaDescartada {
+  campo: 'fecha_alta' | 'fecha_nacimiento';
+  valor: string;
 }
 
 /**
@@ -570,7 +578,14 @@ export function validarFilas(
     if (email) emailsVistos.add(email);
     else nombresSinEmailVistos.add(clave);
     const avisoTelefono = !!telefono && !telefonoValido(telefono);
-    return { ...base, estado: 'ok' as const, ...(avisoTelefono ? { avisoTelefono: true } : {}) };
+    const fechasDescartadas = (['fecha_alta', 'fecha_nacimiento'] as const)
+      .map((campo) => ({ campo, valor: val(fila, mapeo[campo]) }))
+      .filter((f) => seDescartaFecha(f.valor, orden));
+    return {
+      ...base, estado: 'ok' as const,
+      ...(avisoTelefono ? { avisoTelefono: true } : {}),
+      ...(fechasDescartadas.length > 0 ? { fechasDescartadas } : {}),
+    };
   });
 }
 

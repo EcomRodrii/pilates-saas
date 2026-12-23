@@ -437,8 +437,9 @@ export default function FichaClasePage() {
         />
       )}
 
-      {/* Sin pasar ni un fotograma por la hoja cuando se va directa a pagar. */}
-      {!directoAPagar && <HojaReserva
+      {/* Sin pasar ni un fotograma por la hoja cuando se va directa a pagar. Pero con la reserva ya enviada se queda:
+          quien gasta su última clase pasa a `directoAPagar` al releer, y se desmontaba la confirmación antes de leerla. */}
+      {(!directoAPagar || (hoja.bk !== 'idle' && hoja.bk !== 'reviewing')) && <HojaReserva
         hoja={hoja}
         clase={clase}
         instructora={inst}
@@ -452,7 +453,8 @@ export default function FichaClasePage() {
         sinBono={sinBono?.caso ?? null}
         pagaRecuperacion={pagaRecuperacion}
         onFicha={refrescar}
-        onVerOpciones={(spotId) => { hoja.cerrar(); setPagar({ spotId }); }}
+        // Con la reserva de camino no se abre la de pagar encima (el aforo en vivo puede dar su bono por gastado antes).
+        onVerOpciones={(spotId) => { if (hoja.bk === 'submitting') return; hoja.cerrar(); setPagar({ spotId }); }}
       />}
 
       {pagar && (
