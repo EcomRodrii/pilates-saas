@@ -64,8 +64,7 @@ test('pedidos simultáneos de la misma semana premian una sola vez', async () =>
 
 test('otro estudio no puede premiar la semana de una clienta ajena', async () => {
   const antes = await saldoDe(socia);
-  for (const studioId of [a.studioId, b.studioId]) {
-    assert.notEqual((await pedirComo(b, studioId, socia, lunes)).error, null);
-  }
+  assert.match((await pedirComo(b, a.studioId, socia, lunes)).error?.message ?? '', /STUDIO_MISMATCH/);
+  assert.match((await pedirComo(b, b.studioId, socia, lunes)).error?.message ?? '', /SOCIO_NO_PERTENECE_AL_STUDIO/);
   assert.equal(await saldoDe(socia), antes);
 });
