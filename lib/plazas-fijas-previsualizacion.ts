@@ -150,7 +150,7 @@ export function planificarClaseFija(e: EntradaPlan): PlanClaseFija {
 
 /** Qué cubre la cuota. Nunca presenta una tarifa de «N al mes» como si cubriera todas las semanas. */
 export function avisoDeCuota(cuota: CuotaDelPlan | null, fechas: FechaPlan[]): string | null {
-  if (!cuota) return 'Necesitas una cuota que incluya esta clase para tener clase fija.';
+  if (!cuota) return 'Para tener clase fija necesitas una cuota que incluya esta clase. Con una cuota repartida por actividad se reserva clase a clase.';
   if (cuota.limiteMensual == null) return `Tu cuota «${cuota.nombre}» no tiene máximo al mes: la clase fija se reserva todas las semanas.`;
   if (!cuota.respetaLimiteMensual) {
     return `Tu cuota «${cuota.nombre}» es de ${cuota.limiteMensual} al mes y, en tu estudio, la clase fija se reserva todas las semanas.`;

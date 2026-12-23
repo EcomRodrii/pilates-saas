@@ -203,7 +203,7 @@ export function MiClaseFija({ plazas, calendario, onCambio, tieneCuota }: {
               ) : <TituloClase plaza={plaza} />}
               <p data-testid="clase-fija-hasta" style={{ margin: '8px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--on-dark)' }}>{tieneCuota ? `${e.hasta} · ${TEXTOS_PLAZA_FIJA.vaConTuCuota}` : e.hasta}</p>
               <p data-testid="plaza-fija-reservada-sola" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, color: 'color-mix(in srgb, var(--accent-deep-foreground) 88%, transparent)' }}>
-                {e.frase}
+                {!tieneCuota && e.tono === 'activa' ? 'Ahora no se reserva sola: tu cuota no lo incluye. Reserva clase a clase.' : e.frase}
               </p>
               {cobertura && e.tono !== 'sin-clase' && (
                 <p data-testid="clase-fija-cobertura" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, fontWeight: 700, color: 'var(--on-dark)' }}>
