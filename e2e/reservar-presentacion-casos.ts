@@ -130,6 +130,11 @@ export function pruebasDePresentacion() {
       await expect(page.getByRole('banner').getByText('Estudio Alma', { exact: true })).toBeVisible();
     });
 
+    test('enlace directo a una clase: la descripción quitada de la lista se ve en su ficha', async ({ page }) => {
+      await abrir(page, 'tentare', { tamano: MOVIL, presentacion: TODO, q: '&sesion=s1' });
+      await expect(page.getByText(DESCRIPCION)).toBeVisible();
+    });
+
     test('incrustada en su web (embed=1): la lista igual, y sin cabecera', async ({ page }) => {
       await abrir(page, 'tentare', { tamano: MOVIL, presentacion: TODO, q: '&embed=1' });
       await expect(page.getByRole('banner')).toHaveCount(0);

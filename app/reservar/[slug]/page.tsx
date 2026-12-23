@@ -2609,6 +2609,8 @@ export default function ReservarPage() {
   }
 
   const bookingSesion = bookingSesionId ?sesionesRich.find(s => s.id === bookingSesionId) : null;
+  // Con la descripción fuera de la lista, se enseña al elegir la clase: sin sesión, el toque no pasa por la ficha.
+  const descripcionAlElegir = presentacionReservar.sinDescripcion ? bookingSesion?.tipo?.descripcion?.trim() || null : null;
 
   // Marca del estudio (white-label): inyectada como CSS var por <ThemeStyle>
   // server-side. PRIMARY_FG es el texto sobre la marca, autoderivado por
@@ -3591,6 +3593,7 @@ export default function ReservarPage() {
           return (
             <FichaClaseUnica
               claseNombre={s.tipo?.nombre ?? 'Clase'}
+              descripcion={presentacionReservar.sinDescripcion ? s.tipo?.descripcion : null}
               inicio={s.inicio}
               fin={s.fin}
               duracionMinutos={s.tipo?.duracionMinutos ?? null}
@@ -4658,6 +4661,12 @@ export default function ReservarPage() {
                 {!enlaceEnviado ? (
                   <>
                     <h2 className="text-[var(--portal-ink)] font-[var(--font-display),Georgia,serif] font-normal text-lg mb-1">Entra para reservar</h2>
+                    {descripcionAlElegir && (
+                      <div className="mb-3">
+                        <p className="text-[var(--portal-ink)] text-sm font-bold">{bookingSesion?.tipo?.nombre}</p>
+                        <p className="text-[var(--portal-muted)]" style={{ fontSize: 13, lineHeight: 1.55, marginTop: 4, whiteSpace: 'pre-line' }}>{descripcionAlElegir}</p>
+                      </div>
+                    )}
                     <p className="text-[var(--portal-muted-2)] text-sm mb-5">
                       Escribe tu contraseña si ya la tienes, o solo tu email y te enviamos un correo para entrar.
                     </p>
@@ -4977,6 +4986,9 @@ export default function ReservarPage() {
                     </p>
                   </div>
                 </div>
+                {descripcionAlElegir && (
+                  <p className="text-[var(--portal-muted)] mb-3" style={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-line' }}>{descripcionAlElegir}</p>
+                )}
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
