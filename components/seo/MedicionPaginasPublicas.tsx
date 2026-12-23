@@ -22,7 +22,8 @@ export function MedicionPaginasPublicas() {
       const destino = destinoDeEnlace(enlace.getAttribute('href'), window.location.origin);
       if (!destino) return;
       const pagina = window.location.pathname;
-      capturarEvento(destino === 'alta' ? EVENTOS_LANDING.clickAlta : EVENTOS_LANDING.clickWhatsapp, { ubicacion: 'pagina', pagina });
+      const ubicacion = enlace.closest('#coste-cambio') ? 'calculadora_cambio' : 'pagina';
+      capturarEvento(destino === 'alta' ? EVENTOS_LANDING.clickAlta : EVENTOS_LANDING.clickWhatsapp, { ubicacion, pagina });
       if (destino === 'alta') llevarOrigenAlAlta(e, enlace, pagina);
     }
     // Captura: un enlace que abre pestaña nueva no deja otra ocasión.

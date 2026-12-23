@@ -109,3 +109,31 @@ test('desde la comparativa se pueden revisar ejemplos de migración sin registro
     await page.close();
   }
 });
+
+test('la comparativa calcula la cuota con el límite gratuito, extras y coma decimal', async ({ page }) => {
+  await page.goto('/comparativa/tentare-vs-timp', { waitUntil: 'domcontentloaded' });
+  const zona = page.locator('#coste-cambio');
+  const reservas = zona.getByLabel(/Reservas de los últimos/);
+  const factura = zona.getByLabel(/Cuota actual/);
+  const total = zona.getByRole('status');
+  await reservas.fill('150');
+  await factura.fill('85,50');
+  await expect(total).toContainText('85,50 € menos');
+  await reservas.fill('151');
+  await expect(total).toContainText('56,50 € menos');
+  await zona.getByLabel(/Sustituciones automáticas/).check();
+  await expect(total).toContainText('44,50 € menos');
+  await factura.fill('10');
+  await expect(total).toContainText('31,00 € más');
+  await factura.fill('41');
+  await expect(total).toContainText('misma');
+  await zona.getByLabel(/Redacción con IA/).check();
+  await zona.getByLabel(/Oportunidades y Autopilot/).check();
+  await expect(total).toContainText('Estudio · 79,00 €');
+  await expect(zona.getByRole('link', { name: 'Crear mi estudio' })).toHaveAttribute('href', '/crear-estudio');
+  await factura.fill('-1');
+  await expect(total).not.toContainText('más');
+  await expect(zona.getByRole('link')).toHaveCount(0);
+  await reservas.fill('1.5');
+  await expect(total).toBeEmpty();
+});

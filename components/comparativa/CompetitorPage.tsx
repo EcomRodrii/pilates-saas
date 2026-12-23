@@ -1,3 +1,4 @@
+import { CosteCambio } from './CosteCambio';
 import Link from 'next/link';
 import { G2_NOTA, G2_RESENAS, G2_URL } from '@/lib/seo/g2';
 import { PageShell } from '@/components/recursos/PageShell';
@@ -11,7 +12,7 @@ import { LogoTentare } from '@/components/marca/logo-tentare';
 import { paginaDe, relacionadasDe } from '@/lib/seo/paginas';
 import { ID_ORGANIZACION } from '@/components/OrganizationStructuredData';
 import { LEGAL } from '@/lib/legal-info';
-import { SI_PASAS, CTA_ALTA, GRATIS_CON_LIMITES } from '@/lib/landing/founding-gratis';
+import { SI_PASAS, CTA_ALTA, GRATIS_CON_LIMITES, GRATIS_RESERVAS_MES } from '@/lib/landing/founding-gratis';
 
 export type Verdict = 'yes' | 'no' | 'partial';
 
@@ -210,9 +211,12 @@ export function CompetitorPage({
               </div>
             ))}
           </dl>
+          <p><a href="#coste-cambio" className="cmp1-btn cmp1-btn--sec">Calcular la diferencia con mi factura ↓</a></p>
           {revisadaTexto && <p className="cmp1-revision">Datos de {name} revisados en su web pública el {revisadaTexto}</p>}
         </div>
       </section>
+
+      <CosteCambio competidor={name} limite={GRATIS_RESERVAS_MES} />
 
       <section className="cmp1-zona">
         <div className="cmp1-porque">
