@@ -17,9 +17,23 @@ const ROL_LABEL: Record<string, string> = {
   MANAGER: 'responsable de sede',
 };
 
+// `propietariaNombre` es la persona que escribe (`quienFirma`); `null` si no se sabe, y la frase va sin ella.
+export function asuntoInvitacionEquipo(p: { propietariaNombre: string | null; estudioNombre: string; rol: string }): string {
+  const marca = nombreAppPorRol((p.rol as Rol) ?? 'INSTRUCTOR');
+  return p.propietariaNombre
+    ? `${p.propietariaNombre} te ha invitado a ${p.estudioNombre} en ${marca}`
+    : `Te han invitado al equipo de ${p.estudioNombre} en ${marca}`;
+}
+
+export function asuntoSolicitudDisponibilidad(p: { propietariaNombre: string | null; estudioNombre: string }): string {
+  return p.propietariaNombre
+    ? `${p.propietariaNombre} te pide tu disponibilidad — ${p.estudioNombre}`
+    : `${p.estudioNombre} te pide tu disponibilidad`;
+}
+
 export function correoInvitacionEquipo(p: {
   nombre: string;
-  propietariaNombre: string;
+  propietariaNombre: string | null;
   estudioNombre: string;
   rol: string;
   /** El enlace con el token que vincula su cuenta a esta ficha. */
@@ -31,11 +45,11 @@ export function correoInvitacionEquipo(p: {
   // panel: su enlace la lleva allí (`/invitacion` la reenvía).
   const esApp = p.rol === 'INSTRUCTOR';
   return correoTentare({
-    preheader: `${p.propietariaNombre} te ha invitado a ${p.estudioNombre}`,
+    preheader: p.propietariaNombre ? `${p.propietariaNombre} te ha invitado a ${p.estudioNombre}` : `Te han invitado al equipo de ${p.estudioNombre}`,
     antetitulo: p.estudioNombre,
     titular: 'Te han invitado al equipo',
     parrafos: [
-      `Hola ${p.nombre}, ${p.propietariaNombre} te ha dado de alta como ${rolLabel} en el equipo de ${p.estudioNombre} en ${marca}.`,
+      `Hola ${p.nombre}, ${p.propietariaNombre ? `${p.propietariaNombre} te ha` : 'te han'} dado de alta como ${rolLabel} en el equipo de ${p.estudioNombre} en ${marca}.`,
       // Quien trabaja con el dinero en el panel tiene que saber, ANTES de aceptar, que sus cambios quedan anotados.
       seAnotanSusCambios(p.rol) ? AVISO_PARA_LA_PERSONA : null,
     ],
@@ -43,25 +57,27 @@ export function correoInvitacionEquipo(p: {
       titulo: 'Este enlace es tuyo',
       texto: esApp
         ? `Te lleva a la app de ${p.estudioNombre}. Entra con la cuenta que ya tengas o créala allí —con Google o con un enlace a tu correo— y elige «Como instructor».`
-        : 'Al crear tu cuenta, o entrar con la que ya tienes, queda vinculada a tu ficha, uses el correo que uses. No hace falta ningún código.',
+        : 'Crea tu cuenta, o entra con la que ya tienes, usando este mismo correo. Quedará vinculada a tu ficha y, si ya tienes otro estudio, lo conservas y eliges en cuál entrar.',
     },
     boton: { href: p.url, texto: esApp ? 'Aceptar invitación' : 'Crear mi cuenta o entrar' },
     nota: 'Si no esperabas esta invitación, puedes ignorar este correo.',
-    motivo: `Te escribimos porque ${p.propietariaNombre} te ha añadido al equipo de ${p.estudioNombre}.`,
+    motivo: `Te escribimos porque ${p.propietariaNombre ? `${p.propietariaNombre} te ha` : 'te han'} añadido al equipo de ${p.estudioNombre}.`,
   });
 }
 
 export function correoSolicitudDisponibilidad(p: {
   nombre: string;
-  propietariaNombre: string;
+  propietariaNombre: string | null;
   estudioNombre: string;
   url: string;
 }): string {
   return correoTentare({
-    preheader: `${p.propietariaNombre} te pide tu disponibilidad`,
+    preheader: `${p.propietariaNombre ?? p.estudioNombre} te pide tu disponibilidad`,
     antetitulo: p.estudioNombre,
     titular: '¿Cuándo puedes cubrir clases?',
-    parrafos: [`Hola ${p.nombre}, ${p.propietariaNombre} necesita saber cuándo puedes cubrir una clase si hace falta una sustituta en ${p.estudioNombre}.`],
+    parrafos: [p.propietariaNombre
+      ? `Hola ${p.nombre}, ${p.propietariaNombre} necesita saber cuándo puedes cubrir una clase si hace falta una sustituta en ${p.estudioNombre}.`
+      : `Hola ${p.nombre}, en ${p.estudioNombre} necesitan saber cuándo puedes cubrir una clase si hace falta una sustituta.`],
     agenda: { titulo: 'Cómo se hace', filas: [
       { cuando: 'Desde el móvil', que: 'Sin contraseña ni instalar nada.' },
       { cuando: 'Un toque por franja', que: 'Menos de un minuto.' },

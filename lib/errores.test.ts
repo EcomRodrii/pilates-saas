@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { esMensajeTecnico, mensajeSeguro, mensajeHttp, mensajeDeFalloAlGuardar, ERROR_GENERICO } from './errores.ts';
+import { esMensajeTecnico, mensajeSeguro, mensajeHttp, mensajeDeFalloAlGuardar, quedaSinConfirmar, ERROR_GENERICO, ERROR_TARDANZA } from './errores.ts';
 
 // Los casos de "técnico" salen de fugas REALES que había en producción: cada
 // cadena de aquí llegó a mostrarse tal cual en la pantalla de una dueña de
@@ -20,6 +20,8 @@ const TECNICOS = [
   'NetworkError when attempting to fetch resource.',
   'TypeError: Cannot read properties of undefined (reading \'id\')',
   'PGRST116',
+  'canceling statement due to statement timeout',
+  'deadlock detected',
   '{"code":"23505","details":null}',
   'Error\n    at Object.<anonymous> (/app/route.ts:12:5)',
 ];
@@ -239,4 +241,31 @@ test('cambiar la fecha con una renovación completándose sola: se explica, no e
   const m = mensajeDeFalloAlGuardar({ code: '42501', message: 'ENTREGA_RENOVACION_PENDIENTE' });
   assert.match(m, /se está completando sola/);
   assert.notEqual(m, ERROR_GENERICO);
+});
+
+test('⚠️ un corte de la base por tardanza se dice en castellano y con qué hacer', () => {
+  const corte = { code: '57014', message: 'canceling statement due to statement timeout' };
+  assert.equal(mensajeDeFalloAlGuardar(corte), ERROR_TARDANZA);
+  assert.equal(mensajeDeFalloAlGuardar({ message: corte.message }), ERROR_TARDANZA); // sin código
+  for (const message of ['upstream request timeout', 'The upstream server is timing out', 'An invalid response was received from the upstream server']) {
+    assert.equal(mensajeDeFalloAlGuardar({ message }), ERROR_TARDANZA, message);
+    assert.equal(quedaSinConfirmar({ message }), true, message);
+  }
+  assert.match(ERROR_TARDANZA, /vuelve a intentarlo/);
+  // Los otros cortes no salen en inglés tampoco.
+  for (const m of ['deadlock detected', 'connection terminated unexpectedly', 'could not serialize access due to concurrent update',
+    'terminating connection due to administrator command', 'sorry, too many clients already', 'server closed the connection unexpectedly']) {
+    assert.equal(mensajeDeFalloAlGuardar({ message: m }), ERROR_GENERICO, m);
+  }
+});
+
+test('solo una conexión perdida deja la duda de si se guardó; si la base contesta, se sabe', () => {
+  for (const e of [new TypeError('Failed to fetch'), { message: 'TypeError: Load failed' }, { name: 'AbortError' },
+    { message: 'connection terminated unexpectedly' }, { message: 'upstream request timeout' }]) {
+    assert.equal(quedaSinConfirmar(e), true, JSON.stringify(e));
+  }
+  for (const e of [{ code: '57014', message: 'canceling statement due to statement timeout' },
+    { code: '23P01', message: 'conflicting key value violates exclusion constraint' }, { status: 403 }, null]) {
+    assert.equal(quedaSinConfirmar(e), false, JSON.stringify(e));
+  }
 });

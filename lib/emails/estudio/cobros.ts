@@ -21,6 +21,10 @@ export interface PropsImpago {
    * como no avisarla.
    */
   definitivo: boolean;
+  /** El banco pide que confirme el pago ella (3DS): reintentar solo no sirve. */
+  requiereAutenticacion?: boolean;
+  /** Puede confirmarlo desde la app: enlace y último día (`yyyy-mm-dd`). */
+  confirmar?: { url: string; hasta: string };
   marca: MarcaCorreo;
   intro?: string | null;
   personalizacion?: PersonalizacionCorreo | null;
@@ -38,19 +42,33 @@ export function correoImpago(p: PropsImpago): string {
     conPortada: p.personalizacion?.mostrarPortada ?? false,
     acento: p.definitivo ? ACENTO.alerta : ACENTO.aviso,
   };
-  const cuerpo = p.definitivo
+  // Solo antes del aviso definitivo, que ya pide hablar con el estudio.
+  const confirmar = !!p.requiereAutenticacion && !p.definitivo;
+  // Sin prometer un enlace: hoy el panel no genera enlaces de pago de un recibo.
+  const HABLA_CON_EL_ESTUDIO = 'Ponte en contacto con el estudio para regularizar el pago y no perder tu plaza.';
+  const enLaApp = confirmar ? p.confirmar : undefined;
+  const hasta = enLaApp ? new Date(`${enLaApp.hasta}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'Europe/Madrid' }) : '';
+  const COMO = enLaApp ? `Confírmalo en la app antes del ${hasta}, incluido, para no perder tu plaza.` : HABLA_CON_EL_ESTUDIO;
+  const cuerpo = confirmar
+    ? `tu banco pide que confirmes este pago tú, así que no se puede cobrar automáticamente. ${COMO}`
+    : p.definitivo
     ? 'hemos intentado cobrar tu cuota varias veces y no ha sido posible. Ponte en contacto con el estudio para regularizar el pago y no perder tu plaza.'
     : 'hemos intentado cobrar tu cuota y el pago no se ha completado. Lo volveremos a intentar automáticamente en los próximos días — no tienes que hacer nada, pero revisa que tu método de pago esté al día.';
   const preheader = (p.intro?.trim() || cuerpo).slice(0, 90);
-  if (p.personalizacion?.cuerpo) {
+  // Con 3DS manda la plantilla de serie: un cuerpo escrito para «lo reintentamos solo» mentiría.
+  if (p.personalizacion?.cuerpo && !confirmar) {
     return correoEstudioLibre({ ...base, preheader, titular: '', cuerpo: p.personalizacion.cuerpo });
   }
   return correoEstudio({
     ...base,
+    ...(enLaApp ? { boton: { texto: 'Confirmar pago', href: enLaApp.url } } : {}),
     preheader,
     titular: p.definitivo ? 'No hemos podido cobrar tu cuota' : 'Problema con tu pago',
     parrafos: [p.intro?.trim() || `Hola ${p.socioNombre}, ${cuerpo}`],
-    nota: p.definitivo
+    // La nota se mantiene aunque el estudio haya escrito su propia entradilla.
+    nota: confirmar
+      ? (p.intro?.trim() ? COMO : null)
+      : p.definitivo
       ? 'Si ya lo has resuelto o crees que es un error, avísanos y lo revisamos.'
       : 'Si tu tarjeta o cuenta bancaria ha cambiado, actualízala con el estudio para evitar más incidencias.',
   });

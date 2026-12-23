@@ -31,6 +31,7 @@
 //
 // Sin alias `@/`: lo leen `node --test`, `stripe-cobros.ts` y el conciliador.
 // ─────────────────────────────────────────────────────────────────────────────
+import { penalizacionDelRecibo } from './penalizacion-aprobar-reglas.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { puedeIntentarCobro, type MarcaTrasCancelarCuota, type MotivoSinCobro, type ViaCobro } from './cobro-permitido.ts';
 import { exigirCheckoutLeido } from './pago-online-al-cobrar-a-mano.ts';
@@ -332,6 +333,7 @@ export interface PiDeMarca {
   /** Segundos Unix, como lo da Stripe. */
   created: number;
   metadata: Record<string, string> | null | undefined;
+  last_payment_error?: { code?: string | null } | null;
 }
 
 export type DecisionMarcaHuerfana =
@@ -341,6 +343,8 @@ export type DecisionMarcaHuerfana =
   | { tipo: 'SOLTAR' }
   | { tipo: 'COBRADO'; paymentIntentId: string; metodo: 'TARJETA' | 'SEPA' }
   | { tipo: 'ADEUDO_EN_CURSO'; paymentIntentId: string }
+  /** El banco pide que lo confirme ella (3DS): no es un rechazo. */
+  | { tipo: 'POR_CONFIRMAR'; paymentIntentId: string }
   /** No se puede decidir sin mirar a mano (o aún no): se queda puesta. */
   | { tipo: 'MANTENER'; motivo: 'VARIOS_CARGOS' | 'CARGO_PROCESANDO' };
 
@@ -373,7 +377,12 @@ export function decidirMarcaHuerfana(
   const conDinero = suyos.filter(pi => CON_DINERO.has(pi.status));
   if (conDinero.length > 1) return { tipo: 'MANTENER', motivo: 'VARIOS_CARGOS' };
   const pi = conDinero[0];
-  if (!pi) return { tipo: 'SOLTAR' };
+  if (!pi) {
+    // Las penalizaciones no entran: tienen su propio ciclo.
+    const porConfirmar = recibo.estado === 'PENDIENTE' && !penalizacionDelRecibo(recibo.id) && suyos.find(x => x.metadata?.origen === 'tarjeta_recibo'
+      && (x.status === 'requires_action' || (x.status === 'requires_payment_method' && x.last_payment_error?.code === 'authentication_required')));
+    return porConfirmar ? { tipo: 'POR_CONFIRMAR', paymentIntentId: porConfirmar.id } : { tipo: 'SOLTAR' };
+  }
   const esSepa = pi.metadata?.origen === 'sepa_recibo';
   if (pi.status === 'succeeded') return { tipo: 'COBRADO', paymentIntentId: pi.id, metodo: esSepa ? 'SEPA' : 'TARJETA' };
   if (pi.status === 'processing' && esSepa) return { tipo: 'ADEUDO_EN_CURSO', paymentIntentId: pi.id };

@@ -353,6 +353,8 @@ export interface GamificacionVista {
 
 /** Plaza fija vigente de la alumna, ya con nombres (F2). */
 export interface PlazaFijaVista {
+  /** Ninguna cuota suya reserva ESTA clase: no se le promete que se reserve sola. */
+  sinCuota?: boolean;
   /** Para pedir una pausa de esta plaza. `null` si el payload no lo trae. */
   id: string | null;
   diaSemana: number; hora: string; sala: string; tipo: string | null; estado: 'ACTIVA' | 'PAUSADA';

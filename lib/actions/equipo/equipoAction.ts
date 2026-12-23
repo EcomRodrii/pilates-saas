@@ -6,6 +6,7 @@ import { puedeActivarAccesoDelRol, puedeGestionarClientas, puedeGuardarAccesoDeF
 import { leerSnapshotParaBaja, registrarBajaCartera } from '@/lib/instructor-dependency';
 import { obtenerOFirmarEnlace, marcarEnlaceEnviadoPorEmail } from '@/lib/sustituciones/enlaces';
 import { enviarEmailSolicitudDisponibilidad } from '@/lib/emails/solicitud-disponibilidad-server';
+import { quienFirma } from '@/lib/equipo/quien-firma';
 import * as Sentry from '@sentry/nextjs';
 import { ErrorAccion } from '@/lib/actions/errores';
 import { reiniciaAccesoAlCambiarEmail } from '@/lib/equipo/reinicio-acceso';
@@ -189,7 +190,7 @@ async function crearInstructora(
       const r = await enviarEmailSolicitudDisponibilidad({
         to: email,
         nombre,
-        propietariaNombre: sesion.nombre,
+        propietariaNombre: await quienFirma(admin, sesion, estudio?.nombre),
         estudioNombre: estudio?.nombre ?? 'tu estudio',
         colorPrimario: estudio?.color_primario,
         logoUrl: estudio?.logo_url,

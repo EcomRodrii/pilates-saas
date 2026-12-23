@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import { correoInvitacionEquipo } from '@/lib/emails/tentare/equipo';
+import { asuntoInvitacionEquipo, correoInvitacionEquipo } from '@/lib/emails/tentare/equipo';
 import { remitentePorMarca } from '@/lib/emails/remitente';
 import { nombreAppPorRol } from '@/lib/permisos-reglas';
 import type { Rol } from '@/lib/types';
@@ -11,7 +11,7 @@ import type { Rol } from '@/lib/types';
 export async function enviarEmailInvitacionEquipo(params: {
   to: string;
   nombre: string;
-  propietariaNombre: string;
+  propietariaNombre: string | null;
   estudioNombre: string;
   logoUrl?: string | null;
   colorPrimario?: string | null;
@@ -30,7 +30,7 @@ export async function enviarEmailInvitacionEquipo(params: {
     const { data, error } = await resend.emails.send({
       from: remitentePorMarca(marca),
       to: [params.to],
-      subject: `${params.propietariaNombre} te ha invitado a ${params.estudioNombre} en ${marca}`,
+      subject: asuntoInvitacionEquipo(params),
       html,
     });
     if (error) { console.error('[invitacion-equipo-server]', error); return { ok: false, error: error.message }; }

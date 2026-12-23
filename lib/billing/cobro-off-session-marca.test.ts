@@ -245,9 +245,10 @@ test('colgada con un adeudo SEPA en vuelo: EN_CURSO; una tarjeta procesando se q
   assert.deepEqual(huerfana([pi({ status: 'processing' })]), { tipo: 'MANTENER', motivo: 'CARGO_PROCESANDO' });
 });
 
-test('colgada sin ningún cargo con dinero: se suelta (3DS, rechazado, cancelado o nunca creado)', () => {
+test('colgada sin ningún cargo con dinero: se suelta (rechazado, cancelado o nunca creado); un 3DS queda por confirmar', () => {
   assert.deepEqual(huerfana([]), { tipo: 'SOLTAR' });
-  assert.deepEqual(huerfana([pi({ status: 'requires_action' }), pi({ id: 'pi_2', status: 'requires_payment_method' })]), { tipo: 'SOLTAR' });
+  assert.deepEqual(huerfana([pi({ status: 'requires_payment_method' }), pi({ id: 'pi_2', status: 'canceled' })]), { tipo: 'SOLTAR' });
+  assert.equal(huerfana([pi({ status: 'requires_action' })]).tipo, 'POR_CONFIRMAR');
 });
 
 test('solo cuenta un cargo de ESTE recibo, de su tarjeta o domiciliación guardada y dentro de la ventana del intento', () => {

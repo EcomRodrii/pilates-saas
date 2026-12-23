@@ -132,3 +132,28 @@ export async function prepararRenovacion(studioId: string): Promise<{ ok: true; 
   if ('error' in prep) return { ok: false, error: mensajeDe(prep.codigo, prep.error), codigo: prep.codigo };
   return { ok: true, reciboId: prep.reciboId };
 }
+
+export type RespuestaConfirmar =
+  | { ok: true; estado: 'confirmar'; clientSecret: string; paymentMethodId: string }
+  | { ok: true; estado: 'procesando' | 'otra_tarjeta' }
+  | { ok: false; error: string };
+
+/** El MISMO pago que el banco pidió confirmar (3DS). `otraTarjeta` lo descarta para poder pagar de nuevo. */
+export async function pedirConfirmacionDePago(studioId: string, reciboId: string, otraTarjeta = false): Promise<RespuestaConfirmar> {
+  try {
+    const auth = await portalAuthHeader();
+    const res = await fetch('/api/public/recibo/confirmar-pago', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ studioId, reciboId, otraTarjeta }),
+    });
+    const c = (await res.json().catch(() => null)) as { estado?: string; clientSecret?: string; paymentMethodId?: string; error?: string } | null;
+    if (res.ok && c?.estado === 'confirmar' && c.clientSecret && c.paymentMethodId) {
+      return { ok: true, estado: 'confirmar', clientSecret: c.clientSecret, paymentMethodId: c.paymentMethodId };
+    }
+    if (res.ok && (c?.estado === 'procesando' || c?.estado === 'otra_tarjeta')) return { ok: true, estado: c.estado };
+    return { ok: false, error: c?.error ?? 'No hemos podido preparar el pago.' };
+  } catch {
+    return { ok: false, error: 'No hemos podido conectar. Comprueba tu conexión y vuelve a intentarlo.' };
+  }
+}

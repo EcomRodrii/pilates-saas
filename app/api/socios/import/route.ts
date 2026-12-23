@@ -91,7 +91,8 @@ export async function POST(req: NextRequest) {
   const paraInsertar: Record<string, unknown>[] = [];
   const ahora = new Date().toISOString();
   const politica = await leerPoliticaEstudio(sesion.studioId);
-  let duplicadas = 0;
+  // Qué filas se omiten, no solo cuántas: sin eso la pantalla no sabe de quién hablar.
+  const filasDuplicadas: number[] = [];
   // Opt-in del estudio: con el control de menores activo, toda fila sin fecha válida exige que quien importa
   // confirme que son personas de 18 años o más (declaración del estudio, no verificación). Sin ella no se
   // importa NADA (422 antes de insertar) para que la pantalla pida la confirmación y reenvíe.
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest) {
     if (email
       ? emailsBD.has(email) || vistosEnLote.has(email) || nombres.sinEmail.has(clave)
       : nombres.todos.has(clave) || nombresSinEmailEnLote.has(clave)) {
-      duplicadas++;
+      filasDuplicadas.push(numFila);
       return;
     }
     if (email) vistosEnLote.add(email);
@@ -192,7 +193,7 @@ export async function POST(req: NextRequest) {
         + 'Suele deberse a un email repetido en el archivo. Revísalo y vuelve a subirlo: '
         + 'los que ya están importados se detectan y no se duplican.',
         500,
-        { importadas, duplicadas, errores },
+        { importadas, duplicadas: filasDuplicadas.length, filasDuplicadas, errores },
       );
     }
     importadas += lote.length;
@@ -211,7 +212,8 @@ export async function POST(req: NextRequest) {
     batchAviso,
     total: filas.length,
     importadas,
-    duplicadas,
+    duplicadas: filasDuplicadas.length,
+    filasDuplicadas,
     errores,
   });
 }

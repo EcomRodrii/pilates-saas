@@ -6,6 +6,7 @@ import { faqPageLd } from './faq-jsonld.ts';
 import { PLAN_INFO } from '../billing/entitlements.ts';
 import { CONDICIONES_FOUNDING_PUBLICAS, GRATIS_MARGEN_DIAS, GRATIS_RESERVAS_MES, PRECIO_FOUNDING_PAGO, SI_PASAS } from '../landing/founding-gratis.ts';
 import { BASE_URL, paginaDe, urlDe, RUTAS_REDIRECCION, esNoIndexable } from './paginas.ts';
+import { ARTICULOS_META } from '../recursos/articulos/meta.ts';
 import { articuloDe } from '../ayuda/registro.ts';
 import { APP_STORE_URL } from '../landing/app-store.ts';
 import { EVENTOS_NAVEGADOR } from '../analytics-navegador.ts';
@@ -47,6 +48,9 @@ function existeRutaPublica(ruta: string): boolean {
   if (ruta.startsWith('/ayuda/') && ruta.split('/').length === 4) {
     const [, , categoria, slug] = ruta.split('/');
     return articuloDe(categoria, slug)?.estado === 'publicado';
+  }
+  if (ruta.startsWith('/recursos/') && ARTICULOS_META.some((a) => ruta === '/recursos/' + a.slug)) {
+    return existsSync('app/recursos/[slug]/page.tsx') && paginaDe(ruta)?.path === ruta;
   }
   if (ruta === '/sitemap.xml') return existsSync('app/sitemap.ts');
   return ['', '/(legal)'].some((g) => existsSync(`app${g}${ruta}/page.tsx`) || existsSync(`app${g}${ruta}/route.ts`));
@@ -128,7 +132,7 @@ test('llms.txt sigue el formato de llmstxt.org: H1, resumen en cita y secciones 
   assert.deepEqual(secciones.map((x) => x.titulo), [
     'Producto y disciplinas', 'Reservas, calendario, plazas fijas y lista de espera', 'Membresías, bonos y recuperaciones',
     'Cobros y facturación', 'Clientes, app para iPhone y portal', 'Equipo y sedes', 'Automatización e informes',
-    'Migración y widgets', 'Precios y alta', 'Integraciones, seguridad y ayuda', 'API', 'Optional',
+    'Migración y widgets', 'Precios y alta', 'Integraciones, seguridad y ayuda', 'API', 'Comparar programas y elegir un plan', 'Optional',
   ]);
   for (const { titulo, cuerpo } of secciones) {
     assert.ok(/^- \[[^\]]+\]\(https:\/\/[^)\s]+\)/m.test(cuerpo), `la sección «${titulo}» es una lista de enlaces`);

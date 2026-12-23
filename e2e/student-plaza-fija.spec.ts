@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SESION_ID, SLUG, SOCIO_ID, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
+import { PLAN_MENSUAL, SESION_ID, SLUG, SOCIO_ID, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
 
 // Plaza fija + recuperaciones (F2, el caso canónico) en la Student PWA.
 // El backend las tenía enteras y el payload las traía; la app las ignoraba.
@@ -956,6 +956,9 @@ async function montarConClaseFija(page: Page, opts: {
     sesiones.push({ id: c.sesion, studioId: STUDIO_ID, tipoClaseId: 'tc-r', salaId: 'sala-1', instructorId: 'ins-1', inicio: c.inicio, fin: c.fin, aforoMaximo: 10, cancelada: false });
   }
   const socia = f.socia as Record<string, unknown>;
+  // Una clase fija se reserva con cuota: sin ella la app ya no promete que se reserve sola.
+  f.planesTarifa = [PLAN_MENSUAL];
+  socia.suscripciones = [{ id: 'sus-mes', studioId: STUDIO_ID, socioId: SOCIO_ID, planId: PLAN_MENSUAL.id, estado: 'ACTIVA', fechaInicio: '2026-01-01', fechaFin: null, sesionesRestantes: null }];
   // El reloj de `sembrarSociaLista` es el 2026-08-12: los jueves 13, 20 y 27 a las 10:00 (hora del fixture).
   socia.plazasFijas = [{ id: 'pf-1', studioId: STUDIO_ID, socioId: SOCIO_ID, diaSemana: 4, horaInicio: '10:00:00', salaId: 'sala-1', tipoClaseId: 'tc-r', spotId: null, vigenciaDesde: '2026-01-01', vigenciaHasta: null, estado: 'ACTIVA', creadaEn: '2026-01-01T00:00:00Z' }];
   socia.reservas = [

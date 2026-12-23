@@ -137,6 +137,10 @@ export const CODIGO_RENOVACION_LA_COBRA_OTRO = 'renovacion-la-cobra-otro';
  * `null` (la regla dice que no es deuda): tampoco, falla cerrado.
  */
 export function renovacionQuePagaElla(cobro: CobroDeReciboAlumna | null): RenovacionPorLaAlumna {
+  // Ya hay un pago a medias (3DS): se confirma ese desde Recibos, no se abre otro.
+  if (cobro?.como === 'CONFIRMAR') {
+    return { ok: false, codigo: CODIGO_RENOVACION_LA_COBRA_OTRO, error: 'Tu banco pide que confirmes este pago: hazlo con «Confirmar pago» en Recibos.' };
+  }
   if (leTocaPagarlaAElla(cobro)) return { ok: true };
   if (cobro?.como === 'EN_MARCHA') return { ok: false, codigo: CODIGO_RENOVACION_COBRANDOSE, error: MENSAJE_RENOVACION_COBRANDOSE };
   if (cobro?.como === 'ESTUDIO' && cobro.motivo === 'cuota-en-pausa') {

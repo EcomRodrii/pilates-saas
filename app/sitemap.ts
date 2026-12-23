@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { debeRedirigirPanelAAdmin } from '@/lib/auth/admin-host';
 import { PAGINAS, urlDe, BASE_URL } from '@/lib/seo/paginas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { ciudadesIndexables, slugCiudadUrl } from '@/lib/network/publico';
@@ -34,7 +35,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const ahora = Date.now();
   const aprobadas = aprobadasDe(process.env[VARIABLE_APROBADAS]);
   const visible = (path: string) => { const r = rutaGestionada(path); return !r || rutaPublica(r, ahora, aprobadas); };
-  const estaticas: MetadataRoute.Sitemap = PAGINAS.filter((p) => visible(p.path)).map((p) => {
+  // Las rutas de Network servidas por admin devuelven 307 en el dominio público.
+  // El registro también alimenta la navegación, donde deben seguir disponibles.
+  const hostPublico = new URL(BASE_URL).hostname;
+  const estaticas: MetadataRoute.Sitemap = PAGINAS.filter((p) =>
+    visible(p.path) && !debeRedirigirPanelAAdmin(hostPublico, p.path),
+  ).map((p) => {
     // La portada de cada guía de /recursos (sitemap de imágenes). Solo las
     // guías tienen: el resto de páginas no lleva una imagen propia que indexar.
     const images = imagenesSitemap(p.path);

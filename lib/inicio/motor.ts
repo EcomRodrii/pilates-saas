@@ -243,7 +243,7 @@ export function titularInicio(m: Momento, nombre: string, saludo: string): { tit
   switch (m) {
     case 'configurando': return { titulo: `Vamos a preparar ${nombre}`, subtitulo: '¿En qué quieres trabajar a continuación?' };
     case 'lista': return { titulo: `${nombre} está casi lista para abrir`, subtitulo: '¿En qué quieres trabajar a continuación?' };
-    case 'abierta': return { titulo: `¡${nombre} ya está abierta!`, subtitulo: '¿En qué quieres trabajar a continuación?' };
+    case 'abierta': return { titulo: `¡${nombre} ya está en marcha!`, subtitulo: '¿En qué quieres trabajar a continuación?' };
     default: return { titulo: saludo, subtitulo: '' };
   }
 }

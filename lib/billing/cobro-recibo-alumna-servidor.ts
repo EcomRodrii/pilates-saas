@@ -20,7 +20,7 @@ import { tipoPlanEmbebido } from './renovacion-adoptable.ts';
 export const COLUMNAS_RECIBO_COBRO_ALUMNA =
   'id, socio_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, es_renovacion, '
   + 'proximo_reintento, fecha_vencimiento, suscripcion_id, cobro_off_session_clave, cobro_mostrador_pi, tras_cancelar_cuota, '
-  + 'checkout_session_id, stripe_payment_intent_id';
+  + 'checkout_session_id, stripe_payment_intent_id, confirmacion_pendiente_desde';
 /** Sus métodos guardados: el MISMO dato con el que elige el cobro diario (`elegirMetodoCobro`). */
 export const COLUMNAS_SOCIO_METODO_COBRO = 'metodo_pago_preferido, stripe_payment_method_id, sepa_payment_method_id';
 /** Si cobra online (Stripe) y si hace remesas (datos de acreedor SEPA). */

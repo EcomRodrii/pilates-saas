@@ -512,7 +512,7 @@ function ResumenLimpio(props: ResumenNuevoProps & {
         gestionaClientas={props.gestionaClientas}
         sinVenir30d={props.sinVenir30d}
         avisos={props.avisos}
-        bandeja={props.bandeja}
+        verFinanzas={verFinanzas}
         centroDeControl={props.centroDeControl}
         tuPlan={conPrimerosPasos && altaNueva === true ? <div className="empty:hidden"><TuPlanTarjeta /></div> : null}
         masDetalle={masDetalle}

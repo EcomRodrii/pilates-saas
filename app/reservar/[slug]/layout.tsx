@@ -164,6 +164,15 @@ export default async function ReservarSlugLayout({ children, params }: { childre
   const kit = encendidaDeSerie(process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL);
   return (
     <StudioSlugGate slug={slug} initialStudioId={studio?.id ?? null} initialResuelto>
+      {studio && !studio.paginaOculta && (
+        <noscript>
+          <section aria-label="Reservas del estudio" style={{ maxWidth: 640, margin: '2rem auto', padding: '0 1rem' }}>
+            <h1>Reservas de {studio.nombre}</h1>
+            {studio.ciudad && <p>{studio.ciudad}</p>}
+            <p>Para consultar el horario actualizado, elegir una plaza y confirmar tu reserva, activa JavaScript y vuelve a cargar la página.</p>
+          </section>
+        </noscript>
+      )}
       {/* Negocio local, para que Google sepa que detrás de esta página de
           reservas hay un estudio con nombre, dirección y teléfono — lo que
           decide si aparece en el paquete local de «pilates cerca de mí».

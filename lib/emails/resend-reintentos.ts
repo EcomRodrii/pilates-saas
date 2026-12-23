@@ -18,6 +18,9 @@ const CODIGOS_TRANSITORIOS = new Set([
   'rate_limit_exceeded',
   'internal_server_error',
   'application_error',
+  // Dos peticiones a la vez con la misma clave de idempotencia (doble clic): al reintentar, Resend devuelve el envío
+  // que ya hizo en vez de mandar otro.
+  'concurrent_idempotent_requests',
 ]);
 
 export function esErrorTransitorioResend(nombreError: string | null | undefined): boolean {

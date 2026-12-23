@@ -70,3 +70,11 @@ export function clasificarErrorCobro(err: unknown): ClaseErrorCobro {
     || err instanceof Stripe.errors.StripeInvalidRequestError;
   return esVeredicto ? 'FALLO_COBRO' : 'ERROR_TRANSITORIO';
 }
+
+/**
+ * ¿El banco pide que confirme el pago quien lo hace (3DS)? En un cobro con la tarjeta guardada Stripe NO devuelve
+ * `requires_action`: lanza un error de tarjeta con este código. Reintentarlo solo no lo arregla.
+ */
+export function pideAutenticacion(err: unknown): boolean {
+  return (err as { code?: unknown } | null | undefined)?.code === 'authentication_required';
+}

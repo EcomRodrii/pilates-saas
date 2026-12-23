@@ -206,6 +206,17 @@ export function reservasPorDia(
   return dias.map(clave => ({ clave, valor: cuenta.get(clave) ?? 0 }));
 }
 
+/** Lo cobrado cada día (neto de reembolsos), los `n` últimos días con hoy incluido. */
+export function ingresosPorDia(recibos: readonly ReciboParaCifras[], hoy: string, n: number): PuntoSerie[] {
+  const claves = reservasPorDia([], hoy, n, d => d);
+  const cuenta = new Map(claves.map(c => [c.clave, 0]));
+  for (const r of recibos) {
+    const d = r.fechaCobro?.slice(0, 10);
+    if (d && cuenta.has(d)) cuenta.set(d, aCentimos((cuenta.get(d) ?? 0) + importeIngresado(r)));
+  }
+  return claves.map(c => ({ clave: c.clave, valor: cuenta.get(c.clave) ?? 0 }));
+}
+
 /** Altas de clientas por mes, los `n` últimos meses con el actual incluido. */
 export function altasPorMes(
   socios: readonly { fechaAlta?: string | null }[],

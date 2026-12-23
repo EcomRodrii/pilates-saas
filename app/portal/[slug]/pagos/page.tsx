@@ -90,7 +90,7 @@ function Pagos() {
           full={ancho} size={ancho ? undefined : 'sm'} loading={pago.preparando === p.id} disabled={!!pago.preparando}
           onClick={() => void pago.pagar(pagable)} data-testid="pagar-recibo"
         >
-          {pago.preparando === p.id ? 'Preparando el pago…' : `Pagar ${euros(p.importe)}`}
+          {pago.preparando === p.id ? 'Preparando el pago…' : pagable.confirmar ? 'Confirmar pago' : `Pagar ${euros(p.importe)}`}
         </Button>
       );
     }

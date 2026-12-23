@@ -2,6 +2,7 @@ import 'server-only';
 import * as Sentry from '@sentry/nextjs';
 import Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { cancelarPagoPorConfirmar } from '@/lib/billing/confirmacion-pago';
 import { contextoCobroDe } from '../pos/terminal.ts';
 import { anularCobroDelDatafono, desenlaceDeCobroSoltado } from '../pos/consulta-stripe.ts';
 import { esMismoIntentoVivo, estadoParaSoltar } from '../pos/referencia-cobro-recibo.ts';
@@ -261,6 +262,9 @@ export async function soltarCobroDeMostradorDelRecibo(
   return mostrador;
 }
 
+// El intento vive en la cuenta donde se creó: con otra conectada, Stripe no lo encuentra.
+const MENSAJE_PAGO_POR_CONFIRMAR_SIN_COMPROBAR = 'Tiene un pago con tarjeta sin confirmar que no hemos podido comprobar en Stripe. Inténtalo otra vez; si has cambiado de cuenta de Stripe, vuelve a conectar la anterior o escríbenos.';
+
 /**
  * El pago online (enlace o app) que el recibo tenga guardado se CIERRA en Stripe
  * antes de cobrarlo por otra vía, para que la clienta no pueda pagarlo también:
@@ -269,11 +273,29 @@ export async function soltarCobroDeMostradorDelRecibo(
  * después al compare-and-set de quien cobra (`exigirCheckoutLeido`).
  */
 export async function cerrarPagoOnlineDelRecibo(
-  _admin: SupabaseClient,
+  admin: SupabaseClient,
   p: { studioId: string; reciboId: string },
   checkoutLeido: string | null,
   prepararStripe: () => Promise<StripeDelEstudio>,
 ): Promise<PagosEnMarcha> {
+  // Un pago a medio confirmar (3DS) se cancela antes de cobrar por otra vía.
+  const { data: espera, error: errEspera } = await admin.from('recibos')
+    .select('stripe_payment_intent_id, confirmacion_pendiente_desde')
+    .eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+  // Sin poder leerlo no se sabe si hay un intento confirmable: no se cobra por otra vía.
+  if (errEspera) return { ok: false, motivo: 'SIN_LEER', mensaje: 'No se ha podido comprobar si tiene un cobro en marcha. Inténtalo otra vez.' };
+  if (espera?.confirmacion_pendiente_desde && espera.stripe_payment_intent_id) {
+    const s = await prepararStripe();
+    // Sin la cuenta no se puede anular ni saber si se cobró: no se acepta otro cobro.
+    if (s.tipo === 'sin-cuenta') {
+      return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: 'Tiene un pago con tarjeta sin confirmar y Stripe está desconectado. Vuelve a conectar la misma cuenta para anularlo antes de cobrarlo por otra vía; si no puedes, escríbenos.' };
+    }
+    const r = s.tipo === 'listo'
+      ? await cancelarPagoPorConfirmar(s.stripe, s.cuenta, espera.stripe_payment_intent_id as string)
+      : 'NO_SE_SABE';
+    if (r === 'CON_DINERO') return { ok: false, motivo: 'YA_PAGADO_ONLINE', mensaje: MENSAJE_YA_PAGADO_ONLINE };
+    if (r === 'NO_SE_SABE') return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: MENSAJE_PAGO_POR_CONFIRMAR_SIN_COMPROBAR };
+  }
   if (checkoutLeido) {
     const s = await prepararStripe();
     // Con la cuenta pero sin poder consultarla, el enlace puede seguir pagable: no se cobra.

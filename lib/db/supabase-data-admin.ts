@@ -5309,14 +5309,14 @@ export interface TextosPlazaFija { sinAutorizacion: string; sinCuota: string; du
 
 export const TEXTOS_PLAZA_FIJA_PANEL: TextosPlazaFija = {
   sinAutorizacion: 'Esta clase necesita autorización y este cliente no la tiene. Dásela en su ficha y vuelve a intentarlo.',
-  sinCuota: 'Para tener clase fija necesita una cuota activa que incluya esta clase. Con bono se reserva clase a clase.',
+  sinCuota: 'Para tener clase fija necesita una cuota activa que incluya esta clase. Con bono, o con una cuota repartida por actividad, se reserva clase a clase.',
   duplicada: 'Ya tiene una clase fija en esa clase',
   sitioOcupado: 'Ese sitio ya está asignado a otro cliente en esa clase',
 };
 
 export const TEXTOS_PLAZA_FIJA_ALUMNA: TextosPlazaFija = {
   sinAutorizacion: 'Esta clase necesita que el estudio te dé acceso. Escríbeles y te la abren.',
-  sinCuota: 'La clase fija es para quien tiene una cuota activa que incluya esta clase. Con bono, resérvala clase a clase.',
+  sinCuota: 'La clase fija es para quien tiene una cuota activa que incluya esta clase. Con bono, o con una cuota repartida por actividad, resérvala clase a clase.',
   duplicada: 'Ya tienes una clase fija en ese horario',
   sitioOcupado: 'Ese sitio ya no está libre en ese horario — contacta con el estudio',
 };

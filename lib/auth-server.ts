@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/db/supabase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { resolverSesionStaff, type EstudioPropio, type FichaEquipo, type SesionStaff } from '@/lib/auth/sesion-staff-reglas';
+import { fichaDeEquipoActiva, resolverSesionStaff, type EstudioPropio, type FichaEquipo, type SesionStaff } from '@/lib/auth/sesion-staff-reglas';
 import { factoresVerificados, faltaSegundoPaso, pasoDobleFactor, type FactorDeUsuario, type PasoDobleFactor } from '@/lib/auth/doble-factor-reglas';
 import { nivelAutenticacion } from '@/lib/interno/mfa';
 import { sesionDelToken } from '@/lib/auth/dispositivo-confianza-reglas';
@@ -147,9 +147,14 @@ type LecturasEquipo = {
   exigenPropios: { data: unknown; error: { message?: string } | null };
   exigenFichas: { data: unknown; error: { message?: string } | null };
 };
-const cacheEquipo = new Map<string, { hasta: number; p: Promise<LecturasEquipo & { fallo: boolean }> }>();
+// `sinSede`: la sede guardada que ya se ha vuelto a buscar y no es suya (ver `resolverConUsuario`).
+type EntradaEquipo = { hasta: number; p: Promise<LecturasEquipo & { fallo: boolean }>; sinSede?: string };
+const cacheEquipo = new Map<string, EntradaEquipo>();
 
-function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabaseAdmin>> | typeof supabase, userId: string): Promise<LecturasEquipo> {
+const sinNingunEstudio = (l: LecturasEquipo) =>
+  [l.instructores, l.studios].every(d => !Array.isArray(d) || d.length === 0);
+
+function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabaseAdmin>> | typeof supabase, userId: string): Promise<LecturasEquipo & { fallo: boolean }> {
   const ahora = Date.now();
   const hit = cacheEquipo.get(userId);
   if (hit && hit.hasta > ahora) return hit.p;
@@ -170,10 +175,12 @@ function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabase
     };
   })();
   if (cacheEquipo.size >= MAX_ENTRADAS_EQUIPO) cacheEquipo.clear();
-  const entrada = { hasta: ahora + TTL_EQUIPO_MS, p };
+  const entrada: EntradaEquipo = { hasta: ahora + TTL_EQUIPO_MS, p };
   cacheEquipo.set(userId, entrada);
-  // Un fallo (o una promesa que rechaza) no se queda en la caché.
-  p.then(r => { if (r.fallo && cacheEquipo.get(userId) === entrada) cacheEquipo.delete(userId); },
+  // Un fallo (o una promesa que rechaza) no se queda en la caché. Tampoco «sin ningún
+  // estudio»: puede unirse a uno ahora mismo, y el panel que se abre justo después
+  // recibiría un 401 hasta que caducara.
+  p.then(r => { if ((r.fallo || sinNingunEstudio(r)) && cacheEquipo.get(userId) === entrada) cacheEquipo.delete(userId); },
     () => { if (cacheEquipo.get(userId) === entrada) cacheEquipo.delete(userId); });
   return p;
 }
@@ -238,11 +245,29 @@ async function resolverConUsuario(
   // service-role: sin él no se puede leer y la sesión sigue sin verificar.
   const nivelToken = nivelAutenticacion(token);
   const admin = getSupabaseAdmin();
-  const [{ data: activa }, lecturas, listaFactores] = await Promise.all([
+  const pEquipo = lecturasDeEquipoCacheadas(db, user.id);
+  const [{ data: activa }, enCache, listaFactores] = await Promise.all([
     db.from('sesion_activa').select('studio_id').eq('auth_user_id', user.id).maybeSingle(),
-    lecturasDeEquipoCacheadas(db, user.id),
+    pEquipo,
     Promise.resolve(user.factors),
   ]);
+  // La sede elegida no sale en lo cacheado (acaba de aceptar una invitación): se
+  // vuelve a leer. Si no, el servidor resolvería OTRA sede que la base de datos
+  // durante lo que dura la caché. Una vez por entrada: quien tiene guardada una
+  // sede que ya no es suya no puede saltarse la caché en cada petición. Y una lista
+  // vacía nunca sale de la caché: acaba de leerse.
+  let lecturas = enCache;
+  const elegida = activa?.studio_id as string | undefined;
+  const esSuya = (l: LecturasEquipo) =>
+    !!(l.instructores as FichaEquipo[] | null)?.some(f => f.studio_id === elegida && fichaDeEquipoActiva(f.activo))
+    || !!(l.studios as EstudioPropio[] | null)?.some(s => s.id === elegida);
+  if (elegida && !enCache.fallo && !sinNingunEstudio(enCache) && !esSuya(enCache) && cacheEquipo.get(user.id)?.sinSede !== elegida) {
+    // Las peticiones simultáneas comparten la relectura: solo la primera suelta la entrada vieja.
+    if (cacheEquipo.get(user.id)?.p === pEquipo) cacheEquipo.delete(user.id);
+    lecturas = await lecturasDeEquipoCacheadas(db, user.id);
+    const entrada = cacheEquipo.get(user.id);
+    if (entrada && !esSuya(lecturas)) entrada.sinSede = elegida;
+  }
   const { instructores, studios, exigenPropios, exigenFichas } = lecturas;
   // Depende de cuántos factores tiene, así que va después de leerlos. Solo se
   // pregunta con la verificación activada y la sesión en `aal1`.
