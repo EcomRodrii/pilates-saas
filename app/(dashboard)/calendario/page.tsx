@@ -28,6 +28,7 @@ import { cn, cuandoEstudio, fechaLargaEstudio, formatEuro, franjaLocalDe, horaEs
 import { horaParedAInstante, fechaLocalDe } from '@/lib/citas/slots';
 import { calcularImpactoEdicionSerie, cambiosPorClase, type EdicionDeSerie, type ImpactoEdicionSerie } from '@/lib/series-impacto-edicion';
 import { DialogoImpactoEdicion, type CambioVisible } from '@/components/series/dialogo-impacto-edicion';
+import { enTandas } from '@/lib/en-tandas';
 import { enviarEmailCancelacionClase, avisarCambioClaseServidor, avisarCambioSerieServidor, avisarClaseCancelada, listarAusencias, decidirReservaPendiente, type AusenciaInstructora } from '@/lib/api-client';
 import { resultadoDecisionReserva } from '@/lib/reservas-por-aprobar';
 import { invalidarEstadoEstudio } from '@/lib/estado-estudio-cliente';
@@ -1492,12 +1493,12 @@ export default function Calendario() {
       // Se espera cada envío y se cuenta el resultado real: antes el
       // `.forEach` disparaba enviarEmailCancelacionClase sin await por cada
       // clienta y el toast decía "avisadas" pase lo que pase con el envío.
-      const resultados = await Promise.all(apuntadas.map(async r => {
+      const resultados = await enTandas(apuntadas, 4, async r => {
         const socia = socios.find(s => s.id === r.socioId);
         if (!socia?.email) return null;
         // Los datos de la clase los pone el servidor, que ya la ve cancelada.
         return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId });
-      }));
+      });
       for (const ok of resultados) {
         if (ok === null) continue; // sin email: no cuenta ni como avisada ni como fallo
         if (ok) avisadas++; else sinAvisar++;

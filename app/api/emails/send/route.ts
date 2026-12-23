@@ -12,6 +12,8 @@ import { resolverPlantilla, envioDesactivado, interpolar, interpolarPersonalizac
 import { validarDatosEmail } from '@/lib/emails/validar-datos';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from '@/lib/emails/remitente';
+import { conReintentoResend } from '@/lib/emails/resend-reintentos';
+import { claveEnvio } from '@/lib/emails/clave-envio';
 import { registrarComunicacion } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { escaparLike } from '@/lib/escapar-like';
@@ -96,6 +98,8 @@ export async function POST(req: NextRequest) {
   // importe, el concepto o una clase. Solo `bienvenida` y `automatizacion` usan
   // `data` tal cual llega.
   let datos: Record<string, unknown> = dataCliente;
+  // La reserva de la destinataria en la clase del aviso: el hecho que se notifica.
+  let reservaAvisada: string | null = null;
   if (tipo === 'recibo') {
     const reciboId = typeof dataCliente.reciboId === 'string' ? dataCliente.reciboId : null;
     if (!reciboId) return json('Falta el recibo del justificante.', 400);
@@ -131,6 +135,7 @@ export async function POST(req: NextRequest) {
     const { data: plaza } = await admin.from('reservas').select('id')
       .eq('sesion_id', clase.id).in('socio_id', socioIds).neq('estado', 'CANCELADA').limit(1);
     if (!plaza || plaza.length === 0) return json('Ese cliente no tiene plaza en esa clase.', 403);
+    reservaAvisada = plaza[0].id as string;
     datos = {
       claseNombre: clase.clase, fecha: clase.fecha, hora: clase.hora,
       sala: clase.sala, instructor: clase.instructor,
@@ -238,7 +243,12 @@ export async function POST(req: NextRequest) {
     subject = asuntoCustom ?? `Recordatorio — ${d.claseNombre}`;
   }
 
-  const { data, error } = await resend.emails.send({
+  // La cancelación de una reserva se avisa una sola vez: reintentar el borrado de la clase o la serie no repite el
+  // correo. El resto solo lleva clave para que el reintento de abajo no duplique.
+  const idempotencyKey = tipo === 'cancelacion' && reservaAvisada
+    ? claveEnvio('aviso-cancelacion', reservaAvisada, to.toLowerCase(), subject, html)
+    : crypto.randomUUID();
+  const { data, error } = await conReintentoResend(() => resend.emails.send({
     // Remitente con el nombre del estudio (misma dirección verificada de
     // siempre, ver lib/emails/remitente.ts) — sin nombre resuelto, cae a Tentare.
     from: remitentePorMarca(nombreEstudio || 'Tentare'),
@@ -249,7 +259,7 @@ export async function POST(req: NextRequest) {
     to: [to],
     subject,
     html,
-  });
+  }, { idempotencyKey }), 3);
 
   // Historial real de comunicaciones — best-effort (registrarComunicacion ya
   // captura sus propios errores internamente y nunca lanza): si el email SÍ

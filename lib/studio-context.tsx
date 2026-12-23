@@ -235,6 +235,7 @@ import {
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
+import { enTandas } from '@/lib/en-tandas';
 import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarPlanServidor, reactivarSuscripcionServidor, CODIGO_RESPUESTA_PERDIDA, type ReciboAsignado, type ResultadoReactivacion } from '@/lib/api-client';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
@@ -3951,15 +3952,16 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     sesionesCanceladas: Sesion[],
   ): Promise<{ avisadas: number; sinAvisar: number }> {
     // Clase, fecha, hora, sala e instructora las pone el servidor desde la BD.
-    const envios = sesionesCanceladas.flatMap(ses => reservas
-      .filter(r => r.sesionId === ses.id && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'))
-      .map(async r => {
-        const socia = socios.find(s => s.id === r.socioId);
-        if (!socia?.email) return null;
-        return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId: ses.id });
-      }));
+    const pendientes = sesionesCanceladas.flatMap(ses => reservas
+      .filter(r => r.sesionId === ses.id && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA')));
+    // De cuatro en cuatro: una serie entera a la vez pasaba del límite por segundo del proveedor de correo.
+    const envios = await enTandas(pendientes, 4, async r => {
+      const socia = socios.find(s => s.id === r.socioId);
+      if (!socia?.email) return null;
+      return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId: r.sesionId });
+    });
     let avisadas = 0, sinAvisar = 0;
-    for (const ok of await Promise.all(envios)) {
+    for (const ok of envios) {
       if (ok === null) continue;
       if (ok) avisadas++; else sinAvisar++;
     }
