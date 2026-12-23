@@ -100,6 +100,49 @@ test.describe('Student PWA · la hoja de reserva, sacada de la ficha', () => {
     await expect(page).toHaveURL(/\/mis-reservas/);
   });
 
+  test('con la reserva enviándose, gastar la última clase en vivo no abre la hoja de pago encima', async ({ page }) => {
+    const m = await montar(page, { conBono: true });
+    Object.assign(m.f.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+    const bono = (m.f.socia as { suscripciones: { sesionesRestantes: number }[] }).suscripciones[0];
+    bono.sesionesRestantes = 1;
+    // El canal en vivo, fingido: contesta a las suscripciones y deja avisar de que el aforo ha cambiado.
+    const canal: { avisar?: () => void } = {};
+    await page.routeWebSocket(/\/realtime\/v1\//, (ws) => {
+      ws.onMessage((msg) => {
+        if (typeof msg !== 'string') return;
+        const [joinRef, ref, topic, evento] = JSON.parse(msg) as [string | null, string | null, string, string];
+        if (evento !== 'phx_join' && evento !== 'heartbeat') return;
+        ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]));
+        if (topic !== `realtime:aforo:${STUDIO_ID}`) return;
+        canal.avisar = () => ws.send(JSON.stringify([null, null, topic, 'broadcast', { type: 'broadcast', event: 'aforo', payload: { sesionId: SESION_ID } }]));
+      });
+    });
+    let reservas = 0;
+    let contestar = () => {};
+    const respuesta = new Promise<void>((ok) => { contestar = ok; });
+    await page.route('**/api/public/reserva', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      reservas += 1;
+      await respuesta;
+      return r.fulfill(json({ ok: true, estado: 'CONFIRMADA', reservaId: 'res-1' }));
+    });
+    await abrirYConfirmar(page);
+    await expect.poll(() => reservas).toBe(1);
+    await expect.poll(() => !!canal.avisar, { timeout: 15_000 }).toBe(true);
+    // El servidor ya ha gastado la clase y el aviso en vivo llega antes que la respuesta.
+    bono.sesionesRestantes = 0;
+    canal.avisar!();
+    // Solo vale si la hoja, aún enviando, ya ofrece pagar: es desde ahí desde donde se abría la otra.
+    const verOpciones = page.getByTestId('ver-como-venir');
+    await expect(verOpciones).toBeVisible({ timeout: 15_000 });
+    await verOpciones.click();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('dialog', { name: /^Pagar y reservar / })).toHaveCount(0);
+    contestar();
+    await expect(page.getByText('Reserva confirmada')).toBeVisible({ timeout: 30_000 });
+    expect(reservas).toBe(1);
+  });
+
   test('tras reservar se ofrece avisar antes de la clase (si hay permiso por decidir), y activarlo manda la suscripción', async ({ page }) => {
     // Permiso por decidir y un navegador que concede: la frontera se finge (el Chromium de Playwright no tiene push real).
     await page.addInitScript(() => {
