@@ -163,6 +163,7 @@ begin
       join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
      where ss.id = new.sesion_id and ss.studio_id = new.studio_id and p.tipo = 'MENSUAL' and p.reparto_sesiones is null
        and (s.fecha_fin is null or s.fecha_fin >= public.hoy_estudio())
+       and (not coalesce(s.baja_al_vencer, false) or s.fecha_fin >= (ss.inicio at time zone 'Europe/Madrid')::date)
        and public.plan_cubre_tipo_clase(p.id, ss.tipo_clase_id)
   ) then
     return new;

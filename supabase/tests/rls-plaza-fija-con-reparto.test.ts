@@ -251,7 +251,7 @@ test('cambiar de plan con la baja programada no termina la clase fija', async ()
     // La misma RPC que usa el panel: cancela la antigua y da de alta la nueva en una transacción.
     const nueva = id('sus');
     const { error } = await admin.rpc('asignar_plan_completo', {
-      p_studio_id: c.s, p_socio_id: a.socio, p_recibo_cuota: null, p_matricula: 'NO', p_matricula_recibo_id: id('rec'), p_cancelar: [a.sus],
+      p_studio_id: c.s, p_socio_id: a.socio, p_recibo_cuota: null, p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: id('rec'), p_cancelar: [a.sus],
       p_suscripcion: { id: nueva, studio_id: c.s, socio_id: a.socio, plan_id: libre, estado: 'ACTIVA', fecha_inicio: '2028-01-01',
         fecha_fin: null, sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
       p_auditoria: { studio_id: c.s, actor_uid: c.studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones',
@@ -266,9 +266,10 @@ test('cambiar de plan con la baja programada no termina la clase fija', async ()
 test('una fecha sin saldo no se avisa como clase fija «sin cuota»', async () => {
   const c = await montar(10, 1);
   try {
-    // Dentro del horizonte del aviso: el primer lunes que viene y el siguiente, a las 13:00 de Madrid.
+    // Los dos primeros lunes del mes que viene, a las 13:00 de Madrid: comparten bolsa y caen dentro del horizonte.
     const hoy = new Date();
-    const lunes = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate() + ((8 - hoy.getUTCDay()) % 7 || 7), 12));
+    const lunes = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + 1, 1, 12));
+    lunes.setUTCDate(1 + (8 - lunes.getUTCDay()) % 7);
     await c.sesion(lunes);
     await c.sesion(new Date(lunes.getTime() + 7 * 86_400_000));
     const a = await c.clienta();
@@ -276,7 +277,8 @@ test('una fecha sin saldo no se avisa como clase fija «sin cuota»', async () =
     const pf = await c.plazaFija(a.socio);
     await admin.from('plazas_fijas').update({ vigencia_desde: '2026-01-01' }).eq('id', pf);
     await c.materializar();
-    const { data, error } = await admin.rpc('plazas_fijas_sin_materializar', { p_horizonte_dias: 30 });
+    assert.equal((await c.reservasDe(a.socio)).length, 1, 'una de las dos fechas queda sin saldo');
+    const { data, error } = await admin.rpc('plazas_fijas_sin_materializar', { p_horizonte_dias: 90 });
     assert.ok(!error, error?.message);
     assert.deepEqual((data as { studio_id: string; motivo: string }[]).filter(f => f.studio_id === c.s && f.motivo === 'sin_plan_vigente'), []);
   } finally { await c.fin(); }
