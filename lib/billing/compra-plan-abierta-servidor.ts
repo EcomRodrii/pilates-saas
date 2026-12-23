@@ -37,7 +37,8 @@ const SEGUNDOS_AVISO_SIN_ENTREGAR = 3600;
 export type PreparacionCompraPlan =
   | { tipo: 'crear'; fila: FilaCompraPlan }
   | { tipo: 'reutilizar'; fila: FilaCompraPlan; pi: Stripe.PaymentIntent }
-  | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string }
+  /** `yaPagada`: ese plan ya está pagado o pagándose; reintentar no es la salida. */
+  | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string; yaPagada?: true }
   | { tipo: 'sin-tabla' };
 
 const NO_SE_PUDO = 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.';
@@ -103,7 +104,7 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
             extra: { studioId: p.studioId, compraId: fila?.id, paymentIntentId: pi.id },
           });
         }
-        return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO };
+        return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO, yaPagada: true };
       case 'a-medias':
         return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_A_MEDIAS, error: MENSAJE_COMPRA_A_MEDIAS };
       case 'preparandose':
@@ -120,7 +121,7 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
       case 'cancelar-y-crear': {
         if (!fila) break;
         const cerrado = await cerrarCompraAnterior(admin, stripe, stripeAccount, p.studioId, fila, decision === 'cancelar-y-crear' ? pi : null);
-        if (cerrado === 'pagado') return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO };
+        if (cerrado === 'pagado') return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO, yaPagada: true };
         if (cerrado === 'no-se-sabe') {
           return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido cerrar el pago que ya tenías abierto. Inténtalo en un momento: no te hemos cobrado nada.' };
         }

@@ -323,7 +323,7 @@ export function HojaPagarYReservar({
         }
         // La plaza ya no está, o algo cambió: lo que diga el servidor, y nada de pago.
         return no('', () => setEstado({
-          fase: 'no-se-puede', titulo: r.codigo === 'pago-a-medias' ? 'Tienes un pago a medias' : 'No hemos podido cobrarte',
+          fase: 'no-se-puede', titulo: r.codigo === 'pago-a-medias' ? 'Tienes un pago a medias' : r.codigo === 'ya-pagado' ? 'Ya está pagado' : 'No hemos podido cobrarte',
           mensaje: r.mensaje, impago: r.codigo === 'impago',
         }));
       }

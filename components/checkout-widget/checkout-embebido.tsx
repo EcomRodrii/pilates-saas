@@ -482,7 +482,11 @@ function FormularioPago({
     // Cómo ha quedado el intento. Stripe lo suele mandar con el error; si no, se le pregunta.
     let estado = err?.payment_intent?.status;
     if (err && !estado && err.code === 'payment_intent_unexpected_state') {
-      estado = (await stripe.retrievePaymentIntent(clientSecret).catch(() => undefined))?.paymentIntent?.status;
+      const visto = await Promise.race([
+        stripe.retrievePaymentIntent(clientSecret).catch(() => undefined),
+        new Promise<undefined>((ok) => setTimeout(ok, 10_000)),
+      ]);
+      estado = visto?.paymentIntent?.status;
     }
     marcarEnVuelo(false);
     if (err) {

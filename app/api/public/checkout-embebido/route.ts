@@ -698,7 +698,7 @@ export async function POST(req: NextRequest) {
       contenido: { planId: body.planId, codigoDescuentoId, importeCentimos: Math.round(importe * 100), terminosHash: sello?.hash ?? null },
     });
     if (prepCompra.tipo === 'rechazo') {
-      return conCorsWidget(req, NextResponse.json({ error: prepCompra.error, codigo: prepCompra.codigo }, { status: prepCompra.status }));
+      return conCorsWidget(req, NextResponse.json({ error: prepCompra.error, codigo: prepCompra.codigo, ...(prepCompra.yaPagada ? { sinReintento: true } : {}) }, { status: prepCompra.status }));
     }
     if (prepCompra.tipo === 'reutilizar') {
       // La matrícula va en el mismo cargo: lo que el cobro lleva por encima del precio de la compra.

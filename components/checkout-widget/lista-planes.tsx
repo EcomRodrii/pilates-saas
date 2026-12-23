@@ -31,7 +31,7 @@ export function ListaPlanes({
   socioId: string | null;
   publishableKey: string;
   stripeAccountId: string | null;
-  onCrearIntento: (plan: PlanTarifa, pagoAnterior?: string) => Promise<(ResultadoEscritura & { datos?: unknown }) | undefined>;
+  onCrearIntento: (plan: PlanTarifa, pagoAnterior?: string) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
   onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
   onCerrar: () => void;
   /** Refresca bonos/suscripciones tras una compra confirmada. */
@@ -64,6 +64,8 @@ export function ListaPlanes({
     setEstado({ fase: 'creando', planId: plan.id });
     const r = await onCrearIntento(plan, cobroCerrado.current?.planId === plan.id ? cobroCerrado.current.clientSecret : undefined);
     if (!r || !r.ok) {
+      // Ya se lo ha dicho: si vuelve a pulsar «Comprar» es otra compra, a propósito.
+      if (r?.codigo === 'ya-pagado') cobroCerrado.current = null;
       setError((r && !r.ok && r.error) || 'No se ha podido iniciar la compra.');
       setEstado({ fase: 'lista' });
       return;

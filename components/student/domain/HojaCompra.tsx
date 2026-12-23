@@ -178,6 +178,7 @@ export function HojaCompra({ textosLegales,
       return;
     }
     if (r.segundoPaso && onSegundoPaso) { onSegundoPaso(); return; }
+    if (r.sinReintento) cobroCerrado.current = null;
     setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada, cuotaCompleta: r.cuotaCompleta === true, sinReintento: r.sinReintento === true });
   }, [plan, studioId, socioId, codigo, onSegundoPaso]);
 

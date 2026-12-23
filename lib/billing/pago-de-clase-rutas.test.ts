@@ -41,6 +41,8 @@ test('checkout-embebido: un bono SIN clase reutiliza su compra viva antes de mat
   const f = leer(ruta);
   // Solo con socia del token: a una invitada (email escrito) no se le entrega un cobro abierto ajeno.
   assert.match(f, /if \(!body\.sesionId && socioId\) \{\s*const prepCompra = await prepararCompraDePlan\(/);
+  // Con el cobro anterior cerrado, antes se mira si ya se pagó: si no, abriría una fila y otro cobro.
+  antes(f, 'pagadaTrasCobroCerrado(admin', ['prepararCompraDePlan(admin', 'stripe.paymentIntents.create('], ruta);
   antes(f, 'prepararCompraDePlan(admin', ['reservarMatricula(', 'stripe.customers.create(', 'stripe.paymentIntents.create(', 'reservarPlazaEtapa('], ruta);
   antes(f, 'anclarCobroDeCompra(admin, compraPlan.id, paymentIntent.id', ['clientSecret: paymentIntent.client_secret'], ruta);
   // Si no llega a tener cobro, su fila se cierra en los mismos puntos que la de una clase.

@@ -121,7 +121,7 @@ export async function iniciarCompra(
     const cuerpo = (await res.json().catch(() => null)) as {
       clientSecret?: string; error?: string; codigo?: string; espera?: boolean;
       importe?: number; descuento?: number; codigoAplicado?: boolean; matricula?: number; total?: number;
-      customerSessionClientSecret?: string; motivoCodigo?: string; cuotaFrase?: string;
+      customerSessionClientSecret?: string; motivoCodigo?: string; cuotaFrase?: string; sinReintento?: boolean;
     } | null;
 
     if (res.status === 401) {
@@ -143,7 +143,7 @@ export async function iniciarCompra(
         // avisos apagados no se promete un aviso que no va a salir.
         ...(res.status === 409 && cuerpo?.codigo === 'CUPO_ALTAS_LLENO' && cuerpo.espera === true ? { cuotaCompleta: true as const } : {}),
         // Ya pagada o pagándose: «Intentar de nuevo» abriría otra compra en cuanto la primera se entregue.
-        ...(res.status === 409 && (cuerpo?.codigo === 'ya-pagado' || cuerpo?.codigo === 'pago-en-curso') ? { sinReintento: true as const } : {}),
+        ...(res.status === 409 && (cuerpo?.codigo === 'ya-pagado' || cuerpo?.sinReintento === true) ? { sinReintento: true as const } : {}),
       };
     }
     if (!cuerpo?.clientSecret) {

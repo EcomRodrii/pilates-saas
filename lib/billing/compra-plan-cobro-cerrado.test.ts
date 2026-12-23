@@ -13,7 +13,7 @@ const pi = (id: string, status: string, extra: Partial<Stripe.PaymentIntent> = {
   metadata: { origen: 'plan_web_embebido', studioId: 'st-1', socioId: 'so-1', planId: 'pl-1' }, latest_charge: null, ...extra,
 }) as unknown as Stripe.PaymentIntent;
 
-function escenario(cobros: Stripe.PaymentIntent[], filas: string[], errorFilas: unknown = null) {
+function escenario(cobros: Stripe.PaymentIntent[], filas: string[], errorFilas: unknown = null, filtros: unknown[][] = []) {
   const stripe = {
     paymentIntents: {
       retrieve: async (id: string) => {
@@ -24,7 +24,9 @@ function escenario(cobros: Stripe.PaymentIntent[], filas: string[], errorFilas: 
     },
   } as unknown as Stripe;
   const consulta = {
-    select: () => consulta, eq: () => consulta, gte: () => consulta, order: () => consulta,
+    select: () => consulta, order: () => consulta,
+    eq: (...f: unknown[]) => { filtros.push(['eq', ...f]); return consulta; },
+    gte: (...f: unknown[]) => { filtros.push(['gte', ...f]); return consulta; },
     limit: async () => ({ data: errorFilas ? null : filas.map((payment_intent_id) => ({ payment_intent_id })), error: errorFilas }),
   };
   const admin = { from: () => consulta } as unknown as SupabaseClient;
@@ -58,4 +60,13 @@ test('solo cuenta el cobro cerrado de esta persona y este plan, con su secreto',
 test('sin poder mirarlo, no se crea otro', async () => {
   assert.equal(await escenario([pi('pi_1', 'canceled')], ['pi_2'])(), 'no-se-sabe');
   assert.equal(await escenario([pi('pi_1', 'canceled')], [], { code: 'XX000', message: 'caída' })(), 'no-se-sabe');
+});
+
+test('mira las compras de ese estudio, pagador y plan abiertas desde el cobro cerrado', async () => {
+  const filtros: unknown[][] = [];
+  await escenario([pi('pi_1', 'canceled')], [], null, filtros)();
+  assert.deepEqual(filtros, [
+    ['eq', 'studio_id', 'st-1'], ['eq', 'pagador', 'so-1'], ['eq', 'plan_id', 'pl-1'],
+    ['gte', 'creado_en', new Date((AHORA - 5) * 1000).toISOString()],
+  ]);
 });
