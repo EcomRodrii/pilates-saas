@@ -368,10 +368,11 @@ export function inferirOrdenFecha(valores: (string | null | undefined)[]): Orden
   for (const v of valores) {
     const m = (v ?? '').trim().match(RE_FECHA_NUM);
     if (!m) continue;
-    // Un 31/11/2026 no existe: no prueba que la columna sea española. Contarlo le daba la vuelta al resto de
-    // las fechas de un archivo americano, y un bono caducado de OTRA fila pasaba a estar vigente.
+    // Una fecha que no existe (31/11/2026, 25/13/2026) no prueba el formato de la columna. Contarla le daba la
+    // vuelta al resto de las fechas, y un bono caducado de OTRA fila pasaba a estar vigente. El 11/31/2026 sí
+    // cuenta como americana: en español no tiene lectura posible.
     if (+m[1] > 12 && parsearFecha(v, 'dma')) primeroSobre12 = true;
-    if (+m[2] > 12 && +m[2] <= 31 && +m[1] >= 1) segundoSobre12 = true;
+    if (+m[2] > 12 && +m[2] <= 31 && +m[1] >= 1 && +m[1] <= 12) segundoSobre12 = true;
   }
   // Solo se cambia a americano cuando la columna lo demuestra Y no se contradice.
   // Si aparecen las dos señales, el archivo mezcla formatos: no hay lectura
@@ -406,7 +407,7 @@ export function parsearFecha(
   // Fechas con nombre de mes, en cualquier orden razonable (día-mes-año o
   // mes-día-año). Se localiza el mes por palabra y se reparten los números.
   const norm = s.toLowerCase().normalize('NFD').replace(RE_DIACRITICOS, '');
-  m = norm.match(/^(\d{1,2})[-/.\s]+([a-z]{3,10})\.?[-/.\s]+(\d{4}|\d{2})(?!\d)/); // «30-nov-26», la fecha corta de Excel
+  m = norm.match(/^(\d{1,2})[-/.\s]+([a-z]{3,10})\.?[-/.\s]+(\d{4}|\d{2})(?=$|[\sT,])/i); // «30-nov-26», la fecha corta de Excel («15 mar 10:30» no lleva año)
   if (m && m[2] in MESES) return fechaValidaISO(m[3].length === 4 ? +m[3] : anioDe2Digitos(+m[3]), MESES[m[2]], +m[1]);
   const tokens = norm.split(/[\s,]+/).filter((t) => t && t !== 'de' && t !== 'del');
   let mes: number | null = null;
@@ -684,21 +685,28 @@ export function normalizarEstadoMembresia(celda: string): string | null {
   return null;
 }
 
+const RE_NO_SE_SABE = /^(?:\?+|no consta)$/i;
+
 /**
  * Por qué NO se importa un bono o una cuota con una fecha que no existe (31/11/2026) o no se entiende.
  *
  * ⚠️ Es dinero: leída como celda vacía, el servidor rellena el hueco (sin fin, la duración de la tarifa;
  * sin inicio, hoy) y un bono caducado volvía a entrar vigente y con todas sus sesiones. Lo comprueban la
- * pantalla y el servidor (`/api/suscripciones/import`).
+ * pantalla y el servidor (`/api/suscripciones/import`). «?» y «no consta» tampoco valen aquí como vacío: dicen
+ * que no se sabe, no que no caduque.
+ *
+ * Se pide la fecha en año-mes-día a propósito: escrita como 25/12/2026 en un archivo americano cambiaría cómo se
+ * leen las demás filas al volver a subirlo.
  */
 export function motivoFechaIlegible(
   inicio: string | null | undefined, fin: string | null | undefined, orden: OrdenFecha = 'dma',
 ): string | null {
-  if (seDescartaFecha(inicio, orden)) {
-    return `No entiendo la fecha de inicio «${inicio!.trim()}»: no existe o no es una fecha. Escríbela como 25/12/2026, o déjala vacía si empieza hoy.`;
+  const ilegible = (celda: string | null | undefined) => seDescartaFecha(celda, orden) || RE_NO_SE_SABE.test((celda ?? '').trim());
+  if (ilegible(inicio)) {
+    return `No entiendo la fecha de inicio «${inicio!.trim()}»: no existe o no es una fecha. Escríbela como 2026-12-25 (año-mes-día), o déjala vacía si empieza hoy.`;
   }
-  if (seDescartaFecha(fin, orden)) {
-    return `No entiendo la fecha de fin «${fin!.trim()}»: no existe o no es una fecha. Escríbela como 25/12/2026, o déjala vacía si dura lo que dice la tarifa.`;
+  if (ilegible(fin)) {
+    return `No entiendo la fecha de fin «${fin!.trim()}»: no existe o no es una fecha. Escríbela como 2026-12-25 (año-mes-día), o déjala vacía si dura lo que dice la tarifa.`;
   }
   return null;
 }

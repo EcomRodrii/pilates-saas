@@ -3,12 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { motivoFechaIlegible, parsearFecha, validarFilasMembresia, type CampoMembresia } from '../csv.ts';
+import { motivoFechaIlegible, parseCsv, parsearFecha, validarFilasMembresia, type CampoMembresia } from '../csv.ts';
 import * as XLSX from 'xlsx';
 import { cicloDeMembresiaImportada } from './membresias-ciclo.ts';
 import { analizarDeterminista } from './clasificador.ts';
 import { excelACsv } from './excel-a-csv.ts';
 import { filasSinImportar } from './incidencias.ts';
+import { aplicarMapeoPlanes, filasDelActa } from './planes.ts';
 
 const MAPEO: Record<CampoMembresia, number> = { email: 0, plan: 1, sesiones: 2, fecha_inicio: 3, fecha_fin: 4, estado: 5 };
 const HOY = '2026-12-23';
@@ -17,7 +18,7 @@ const PLANES = [
   { tipo: 'MENSUAL' as const, sesiones: null, validezDias: null },
   { tipo: 'PUNTUAL' as const, sesiones: 1, validezDias: 30 },
 ];
-const ILEGIBLES = ['31/11/2026', '31/02/2026', '2026-02-31', '00/11/2026', '30/11/22026', '30/11/20277', '2027-01-311', '30-novi-26', '31-nov-26', '46356', 'mañana', 'sin caducidad'];
+const ILEGIBLES = ['31/11/2026', '31/02/2026', '2026-02-31', '00/11/2026', '30/11/22026', '30/11/20277', '2027-01-311', '30-novi-26', '31-nov-26', '46356', 'mañana', 'sin caducidad', '?', 'No consta'];
 
 const revisar = (inicio: string, fin: string, estado = '') =>
   validarFilasMembresia([['ana@example.com', 'Bono 10', '', inicio, fin, estado]], MAPEO)[0];
@@ -46,7 +47,7 @@ test('da igual el estado que traiga el archivo: tampoco entra como cancelada o p
 });
 
 test('una celda vacía o de relleno sigue entrando como hasta ahora', () => {
-  for (const nada of ['', ' ', '-', '?', 'N/A', 'No consta', '0000-00-00', '00/01/1900']) {
+  for (const nada of ['', ' ', '-', 'N/A', '0000-00-00', '00/01/1900']) {
     const f = revisar('20/11/2026', nada);
     assert.equal(f.estado, 'ok', `«${nada}»`);
     assert.equal(f.datos.fechaFin, null);
@@ -80,33 +81,57 @@ test('⚠️ la errata de una fila no reactiva el bono caducado de OTRA', () => 
 });
 
 test('una fecha imposible tampoco vuelve americana una columna española', () => {
-  const filas = validarFilasMembresia([
-    ['ana@example.com', 'Bono 10', '', '10/12/2025', '10/02/2026', ''],
-    ['bea@example.com', 'Bono 10', '', '10/12/2025', '00/13/2026', ''],
+  for (const mala of ['00/13/2026', '25/13/2026', '31/31/2026', '13/13/2026']) {
+    const filas = validarFilasMembresia([
+      ['ana@example.com', 'Bono 10', '', '10/12/2025', '10/02/2026', ''],
+      ['bea@example.com', 'Bono 10', '', '10/12/2025', mala, ''],
+    ], MAPEO);
+    assert.equal(filas[0].datos.fechaFin, '2026-02-10', mala);
+    assert.equal(cicloDe(filas[0], '2026-08-15').estado, 'EXPIRADA', mala);
+    assert.equal(filas[1].estado, 'error', mala);
+  }
+});
+
+test('⚠️ corregir la fecha como dice el aviso y volver a subir el archivo no cambia las demás filas', () => {
+  const subir = (deEva: string) => validarFilasMembresia([
+    ['ana@example.com', 'Bono 10', '', '12/10/2025', '2/10/2026', ''],
+    ['eva@example.com', 'Bono 10', '', '12/10/2025', deEva, ''],
+    ['bea@example.com', 'Bono 10', '', '12/20/2025', '2/18/2026', ''], // la que prueba que el archivo es americano
   ], MAPEO);
-  assert.equal(filas[0].datos.fechaFin, '2026-02-10');
-  assert.equal(filas[1].estado, 'error');
+  const antes = subir('11/31/2026');
+  const ejemplo = antes[1].motivo!.match(/Escríbela como (\S+)/)![1];
+  const despues = subir(ejemplo.replace('2026-12-25', '2026-11-30'));
+  assert.deepEqual(despues.map((f) => f.estado), ['ok', 'ok', 'ok']);
+  assert.equal(despues[1].datos.fechaFin, '2026-11-30');
+  assert.deepEqual(despues[0].datos, antes[0].datos, 'mismas fechas: el servidor la reconoce como repetida');
+  assert.equal(cicloDe(despues[0], '2026-08-15').estado, 'EXPIRADA');
 });
 
 test('la fecha corta de un Excel llega sin ambigüedad: un bono caducado sigue caducado', async () => {
   const hoja = XLSX.utils.aoa_to_sheet([
     ['Email', 'Plan', 'Fecha de inicio', 'Fecha de fin'],
     ['ana@example.com', 'Bono 10', 46001, 46063], // 10/12/2025 y 10/02/2026
+    ['bea@example.com', 'Bono 10', 46001, 46063.375], // con hora: las 9:00
     ['eva@example.com', 'Bono 10', 46001, '31/11/2026'],
   ]);
-  for (const celda of ['C2', 'D2', 'C3']) hoja[celda].z = 'm/d/yy';
+  for (const celda of ['C2', 'D2', 'C3', 'C4']) hoja[celda].z = 'm/d/yy';
+  hoja.D3.z = 'm/d/yy h:mm';
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, hoja, 'Bonos');
   const [archivo] = await excelACsv('bonos.xlsx', XLSX.write(libro, { type: 'array', bookType: 'xlsx' }));
   assert.equal(archivo.nombre, 'bonos.xlsx');
-  assert.ok(archivo.contenido.includes('ana@example.com,Bono 10,2025-12-10,2026-02-10'), archivo.contenido);
+  const filas = validarFilasMembresia(parseCsv(archivo.contenido).rows, { ...MAPEO, sesiones: -1, fecha_inicio: 2, fecha_fin: 3, estado: -1 });
+  assert.deepEqual(filas.map((f) => f.datos.fechaFin), ['2026-02-10', '2026-02-10', null], archivo.contenido);
+  assert.deepEqual(filas.map((f) => f.estado), ['ok', 'ok', 'error']);
+  for (const f of filas.slice(0, 2)) assert.equal(cicloDe(f, '2026-08-15').estado, 'EXPIRADA', f.datos.email);
 });
 
 test('«30-nov-26», la fecha corta de Excel, se entiende', () => {
   for (const [escrita, iso] of [['30-nov-26', '2026-11-30'], ['30-Nov-2026', '2026-11-30'], ['10-Dec-25', '2025-12-10'], ['30 nov. 2026', '2026-11-30'], ['30/ago/2026', '2026-08-30']]) {
     assert.equal(revisar('20/11/2025', escrita).datos.fechaFin, iso, escrita);
   }
-  assert.equal(parsearFecha('mar 12-14'), null, 'un martes de 12 a 14 no es una fecha');
+  assert.equal(parsearFecha('30-nov-26 10:00'), '2026-11-30');
+  for (const sinAnio of ['mar 12-14', '15 mar 10:30', '12 ene 10-11', '24 dic 10.30']) assert.equal(parsearFecha(sinAnio), null, sinAnio);
 });
 
 const fin = (i: number, malas: number) => (i < malas ? '31/11/2026' : '2026-12-30');
@@ -135,6 +160,23 @@ test('lo que no entra se cuenta con la fila del archivo, no con la del envío', 
   ];
   assert.deepEqual(filasSinImportar(validadas, [{ fila: 2, email: 'eva@example.com', motivo: 'plan' }]).map((f) => [f.fila, f.motivo]), [[1, 'fecha'], [3, 'plan']]);
   assert.deepEqual(filasSinImportar([], []), []);
+});
+
+test('el acta no responde de lo que se decidió no traer, ni de las clientas sin bono', () => {
+  const validadas = validarFilasMembresia([
+    ['ana@example.com', 'Drop-in', '', '', '', ''],
+    ['bea@example.com', 'Drop-in', '', '', '31/11/2026', ''],
+    ['eva@example.com', '', '', '', '', ''],
+    ['sol@example.com', 'Bono X', '', '', '', ''],
+  ], MAPEO);
+  const mapeo = { 'drop-in': '' };
+  const delActa = filasDelActa(validadas, mapeo, true);
+  assert.deepEqual(delActa.map((f) => f.fila), [4]);
+  // Lo que se envía y lo que cuenta el acta son las mismas filas: el error del servidor cae en su fila.
+  assert.equal(aplicarMapeoPlanes(validadas.filter((f) => f.estado === 'ok').map((f) => f.datos), mapeo, []).length, 1);
+  assert.deepEqual(filasSinImportar(delActa, [{ fila: 1, email: 'sol@example.com', motivo: 'plan' }]).map((f) => f.fila), [4]);
+  // En un archivo solo de bonos, una fila sin plan sí es una incidencia.
+  assert.deepEqual(filasDelActa(validadas, mapeo, false).map((f) => f.fila), [3, 4]);
 });
 
 test('por qué se rechaza: rellenar el hueco lo dejaba vigente', () => {

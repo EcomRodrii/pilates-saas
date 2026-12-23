@@ -31,7 +31,7 @@ import {
 import { uid, hoyEnEstudio, cn } from '@/lib/utils';
 import type { PlanMigracion, ArchivoAnalizado } from '@/lib/migracion/analizador';
 import type { BatchReciente } from '@/lib/migracion/batches';
-import { planesSinCasar, aplicarMapeoPlanes, normalizarNombrePlan } from '@/lib/migracion/planes';
+import { planesSinCasar, aplicarMapeoPlanes, filasDelActa, normalizarNombrePlan } from '@/lib/migracion/planes';
 // Runtime desde clasificador (client-safe): analizador.ts arrastra el SDK de
 // Anthropic y no puede entrar en un bundle de cliente.
 import {
@@ -301,11 +301,11 @@ export default function MigracionPage() {
       const filas = deEntidad.flatMap(a => filasDe(a));
       const etiqueta = deEntidad[0].entidadEtiqueta ?? entidad;
       // En los bonos, lo descartado en la revisión también va al acta: es saldo que la clienta no tiene.
-      const revisadas = entidad === 'membresias' ? deEntidad.flatMap(a => membresiasDe(a)) : [];
+      const revisadas = entidad === 'membresias' ? deEntidad.flatMap(a => filasDelActa(membresiasDe(a), mapeoPlanes, !!a.origenNombre)) : [];
       const descartadas = revisadas.filter(v => v.estado === 'error').length;
       if (filas.length === 0) {
         if (descartadas > 0) {
-          out.push({ entidad, etiqueta, importadas: 0, duplicadas: 0, ...conDetalle({ errores: filasSinImportar(revisadas) }), estado: 'importada' });
+          out.push({ entidad, etiqueta, importadas: 0, duplicadas: 0, ...conDetalle({ errores: filasSinImportar(revisadas), totalErrores: descartadas }), estado: 'importada' });
           setResultados([...out]);
         }
         continue;
