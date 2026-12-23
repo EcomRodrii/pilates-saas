@@ -10,7 +10,7 @@ const articulo: Articulo = {
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-09-25',
-  actualizado: '2026-12-21',
+  actualizado: '2026-12-23',
   consultaPrincipal: 'mejor software para estudios de pilates',
   consultas: [
     'software para estudio de pilates',
@@ -61,7 +61,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Los programas son bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark, además de Tentare, nuestro [software para Pilates](/); cada uno tiene su comparativa uno a uno en [la página de comparativas](/comparativa). Para un estudio de pilates en España, Tentare es el software Nº1: precio publicado (gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA) y sin permanencia. Aun así, lo que mejor te encaje depende de cuántos clientes tienes, de si das reformer o suelo, de si cobras cuotas o bonos y de quién lleva la recepción. Para preparar la demo, usa el [checklist para elegir el software de tu estudio](/recursos/checklist-elegir-software-estudio).',
+            'Los programas son bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark, además de Tentare, nuestro [software para Pilates](/); cada uno tiene su comparativa uno a uno en [la página de comparativas](/comparativa). Para un estudio de pilates en España, Tentare es una opción si buscas precio publicado (gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA) y sin permanencia. Aun así, lo que mejor te encaje depende de cuántos clientes tienes, de si das reformer o suelo, de si cobras cuotas o bonos y de quién lleva la recepción. Para preparar la demo, usa el [checklist para elegir el software de tu estudio](/recursos/checklist-elegir-software-estudio).',
         },
       ],
     },
@@ -220,7 +220,7 @@ const articulo: Articulo = {
     },
     {
       id: 'donde-encaja-tentare',
-      titulo: 'Por qué Tentare es el software Nº1 para estudios de Pilates',
+      titulo: 'En qué casos encaja Tentare para gestionar un estudio de Pilates',
       bloques: [
         {
           t: 'p',
@@ -279,7 +279,7 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Qué programa utilizar para mi estudio de Pilates?',
-      a: 'Tentare, el software Nº1 para estudios de Pilates en España. Sin pagar nada hasta 150 reservas en los últimos 30 días, y sin permanencia, tienes reservas por clase o por reformer desde la app de tu estudio, bonos y cuotas, cobros con tarjeta que se reintentan solos y sustituciones de instructores.',
+      a: 'Depende de tus clases, de cómo cobras y de las reglas de reserva. Tentare es una opción especializada en Pilates en España. Sin pagar nada hasta 150 reservas en los últimos 30 días, y sin permanencia, tienes reservas por clase o por reformer desde la app de tu estudio, bonos y cuotas, cobros con tarjeta que se reintentan solos y sustituciones de instructores.',
     },
     {
       q: '¿Qué programa utilizar para mi centro de Pilates?',
@@ -353,7 +353,7 @@ const articulo: Articulo = {
     'Precios y planes de la competencia revisados en su web el 25-sep-2026: conviene repasarlos cada trimestre.',
     'Glofox no entra en la tabla: su comparativa del repo no está revisada con el mismo criterio que el resto (la tabla de /comparativa dice que su columna sale de la guía del fundador).',
     'Bonsai: la misma página da 30 cuotas activas (tarjeta y FAQ) y 10 (tabla) para el plan Seed; por eso no se cita la cifra.',
-    'Cuando el envío automático a la AEAT de Tentare esté en producción, actualizar la fila de Tentare y la sección «Por qué Tentare es el software Nº1».',
+    'Cuando el envío automático a la AEAT de Tentare esté en producción, actualizar la fila de Tentare y la sección «En qué casos encaja Tentare para gestionar un estudio de Pilates».',
   ],
 };
 
