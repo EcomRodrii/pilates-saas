@@ -65,3 +65,21 @@ test('sitemap público conserva Network sin los destinos que redirigen al panel'
     expect(rutas).not.toContain(ruta);
   }
 });
+
+test('las guías y el blog permiten vistas previas grandes en el HTML inicial', async ({ request }) => {
+  for (const ruta of [
+    '/recursos/mejor-software-para-estudios-de-pilates',
+    '/recursos/checklist-elegir-software-estudio',
+    '/blog',
+  ]) {
+    const res = await request.get(ruta, { maxRedirects: 0 });
+    expect(res.status(), ruta).toBe(200);
+    const html = await res.text();
+    const etiquetas = (html.match(/<meta\b[^>]+>/gi) ?? [])
+      .filter((tag) => /\bname=["'](?:robots|googlebot)["']/i.test(tag))
+      .map((tag) => tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? '');
+    const reglas = [...etiquetas, res.headers()['x-robots-tag'] ?? ''].join(', ');
+    expect(reglas, ruta).toMatch(/\bmax-image-preview:\s*large\b/i);
+    expect(reglas, ruta).not.toMatch(/\b(?:noindex|noimageindex|none|nosnippet)\b|max-image-preview:\s*standard\b/i);
+  }
+});
