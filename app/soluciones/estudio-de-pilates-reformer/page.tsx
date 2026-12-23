@@ -114,6 +114,7 @@ export default function EstudioDePilatesReformerPage() {
         cada sala se respete solo, que la plaza que se libera pase a la lista de espera sin escribir un WhatsApp y que
         el reformer y el mat puedan tener reglas y precios distintos. Tentare hace todo eso, junto con los cobros, los
         bonos y las sustituciones de instructores, gratis hasta 150 reservas al mes, y sin permanencia.
+        {' '}Consulta cómo funciona el <Link href="/soluciones/programa-de-gestion-para-estudio-de-pilates">programa de gestión integral para estudios de Pilates</Link> si además necesitas gestionar el resto del negocio.
       </ResumenSolucion>
 
       <Situaciones
