@@ -304,10 +304,10 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
   // <CheckoutEmbebido> confirma dentro del Shadow Root. Requiere sesión —
   // igual que EXIGIR_REGISTRO ya exige en el servidor, el botón de compra en
   // <ListaPlanes> se gatea con `socia` antes de llegar aquí.
-  const crearCheckoutEmbebido = useCallback(async (plan: PlanTarifa) => {
+  const crearCheckoutEmbebido = useCallback(async (plan: PlanTarifa, pagoAnterior?: string) => {
     if (!socia?.socioId) return { ok: false as const, error: 'Inicia sesión para comprar.' };
     return postPublicoWidget(`${baseUrl}/api/public/checkout-embebido`, {
-      studioId: datos.studioId, planId: plan.id, socioId: socia.socioId, socioEmail: socia.email,
+      studioId: datos.studioId, planId: plan.id, socioId: socia.socioId, socioEmail: socia.email, pagoAnterior,
     }, { studioId: datos.studioId });
   }, [socia, datos.studioId, baseUrl]);
 

@@ -17,7 +17,7 @@ import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { claveDePagoDeClase, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
 import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
-import { anclarCobroDeCompra, cerrarCompraSinCobro, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
+import { anclarCobroDeCompra, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
 import { anclarCobroDePago, anotarMatriculaDePago, cerrarPagoDeClaseAbierto, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
@@ -681,13 +681,24 @@ export async function POST(req: NextRequest) {
   // client_secret, y dejaría reescribir sus datos, a cualquiera que sepa ese email (revisión de
   // dinero, 19-dic). La invitada sigue con la clave por minuto, como antes.
   let compraPlan: FilaCompraPlan | null = null;
+  // El intento de esta pantalla estaba cerrado: si ese plan ya se pagó desde otra, no se abre otro cobro.
+  if (!body.sesionId && socioId && typeof body.pagoAnterior === 'string') {
+    const previa = await pagadaTrasCobroCerrado(admin, stripe, stripeAccount, {
+      studioId: body.studioId, socioId, email: socioEmail, planId: body.planId, secreto: body.pagoAnterior,
+    });
+    if (previa !== 'no') {
+      return conCorsWidget(req, previa === 'si'
+        ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
+        : NextResponse.json({ error: MENSAJE_PAGO_SIN_COMPROBAR }, { status: 503 }));
+    }
+  }
   if (!body.sesionId && socioId) {
     const prepCompra = await prepararCompraDePlan(admin, stripe, stripeAccount, {
       studioId: body.studioId, socioId, email: socioEmail,
       contenido: { planId: body.planId, codigoDescuentoId, importeCentimos: Math.round(importe * 100), terminosHash: sello?.hash ?? null },
     });
     if (prepCompra.tipo === 'rechazo') {
-      return conCorsWidget(req, NextResponse.json({ error: prepCompra.error, codigo: prepCompra.codigo }, { status: prepCompra.status }));
+      return conCorsWidget(req, NextResponse.json({ error: prepCompra.error, codigo: prepCompra.codigo, ...(prepCompra.yaPagada ? { sinReintento: true } : {}) }, { status: prepCompra.status }));
     }
     if (prepCompra.tipo === 'reutilizar') {
       // La matrícula va en el mismo cargo: lo que el cobro lleva por encima del precio de la compra.

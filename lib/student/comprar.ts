@@ -50,7 +50,7 @@ export type InicioCobro =
       /** P16: la sesión para enseñar sus tarjetas guardadas (y la casilla para guardar). Solo en la app. */
       customerSessionClientSecret: string | null;
     }
-  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true };
+  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true; sinReintento?: true };
 
 /** Lo que dice el servidor de un código ANTES de pagar. */
 export type ComprobacionCodigo =
@@ -105,6 +105,8 @@ export async function iniciarCompra(
   socioId: string | null,
   /** El código que la alumna ha escrito, si escribió alguno. */
   codigoDescuento?: string | null,
+  /** El cobro anterior que Stripe dio por cerrado: con él el servidor mira si ya se pagó por otro lado. */
+  pagoAnterior?: string | null,
 ): Promise<InicioCobro> {
   try {
     const auth = await portalAuthHeader();
@@ -113,13 +115,13 @@ export async function iniciarCompra(
       headers: { 'Content-Type': 'application/json', ...auth },
       // Solo identificadores y el TEXTO del código. Ni el importe ni el
       // descuento viajan desde aquí: los dos los resuelve el servidor.
-      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined }),
+      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined, pagoAnterior: pagoAnterior || undefined }),
     });
 
     const cuerpo = (await res.json().catch(() => null)) as {
       clientSecret?: string; error?: string; codigo?: string; espera?: boolean;
       importe?: number; descuento?: number; codigoAplicado?: boolean; matricula?: number; total?: number;
-      customerSessionClientSecret?: string; motivoCodigo?: string; cuotaFrase?: string;
+      customerSessionClientSecret?: string; motivoCodigo?: string; cuotaFrase?: string; sinReintento?: boolean;
     } | null;
 
     if (res.status === 401) {
@@ -140,6 +142,8 @@ export async function iniciarCompra(
         // Cuota completa Y lista de espera con avisos activos (lo dice el servidor): solo entonces se ofrece apuntarse. Con los
         // avisos apagados no se promete un aviso que no va a salir.
         ...(res.status === 409 && cuerpo?.codigo === 'CUPO_ALTAS_LLENO' && cuerpo.espera === true ? { cuotaCompleta: true as const } : {}),
+        // Ya pagada o pagándose: «Intentar de nuevo» abriría otra compra en cuanto la primera se entregue.
+        ...(res.status === 409 && (cuerpo?.codigo === 'ya-pagado' || cuerpo?.sinReintento === true) ? { sinReintento: true as const } : {}),
       };
     }
     if (!cuerpo?.clientSecret) {
