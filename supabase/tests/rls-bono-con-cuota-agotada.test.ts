@@ -186,3 +186,22 @@ test('lista de espera: al promocionar, una cuota agotada gasta el bono', async (
     assert.equal(await c.saldo(bono), 0);
   });
 });
+
+test('cuota repartida: mover una reserva ya cobrada a un grupo agotado no la deja sin cobrar', async () => {
+  await conEstudio(async c => {
+    const clase1 = await c.clase(4);
+    const { data } = await admin.from('sesiones').select('tipo_clase_id').eq('id', clase1).single();
+    const reformer = (data as { tipo_clase_id: string }).tipo_clase_id;
+    const suelo = idUnico('tc');
+    await meter('tipos_clase', { id: suelo, studio_id: c.studioId, nombre: 'Suelo' });
+    await c.cuota({ reparto_sesiones: [{ id: 'r', sesiones: 1, tipos: [reformer] }, { id: 's', sesiones: 1, tipos: [suelo] }] });
+    await c.reservar(clase1);
+    const deSuelo = await c.clase(5);
+    await admin.from('sesiones').update({ tipo_clase_id: suelo }).eq('id', deSuelo);
+    const movida = await c.reservar(deSuelo);
+    assert.equal(movida.error, null);
+    await c.bono(1);
+    const { error } = await admin.from('reservas').update({ sesion_id: await c.clase(11) }).eq('id', movida.id);
+    assert.match(error?.message ?? 'movida', /LIMITE_MENSUAL/);
+  });
+});

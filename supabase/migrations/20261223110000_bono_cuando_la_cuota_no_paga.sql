@@ -213,7 +213,8 @@ begin
           $n$and p.cancelacion_tardia_gasta_clase and res.bono_suscripcion_id is null$n$, 1),
       (5, 'public.vincular_cuota_reparto()',
           $a$raise exception 'LIMITE_MENSUAL';$a$,
-          $n$if new.bono_consumo_rastreado is not true
+          -- Una reserva con el cobro ya decidido (movida, fusionada o reactivada) no la paga el trigger de después.
+          $n$if new.bono_consumo_rastreado is not true or new.bono_decidido_en is not null
        or public.bono_de_respaldo(new.studio_id, new.socio_id, v_tipo) is null then
       raise exception 'LIMITE_MENSUAL';
     end if;
