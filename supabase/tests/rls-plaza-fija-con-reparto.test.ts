@@ -386,3 +386,36 @@ test('dos clases fijas que se solapan no se reservan las dos, ni a la vez ni en 
     assert.deepEqual((await c.reservasDe(a.socio)).sort(), esperadas);
   } finally { await c.fin(); }
 });
+
+test('dos guardados a la vez de una clienta con cuota normal no dejan clases solapadas', async () => {
+  const c = await montar(10, 1);
+  try {
+    const [tipo2, sala2, plan] = ['tc', 'sala', 'plan'].map(id);
+    await meter('tipos_clase', { id: tipo2, studio_id: c.s, nombre: 'Fuerza' });
+    await meter('salas', { id: sala2, studio_id: c.s, nombre: 'Sala 2', capacidad: 10 });
+    await meter('planes_tarifa', { id: plan, studio_id: c.s, nombre: 'Libre', tipo: 'MENSUAL', precio: 90 });
+    const sesiones: { uno: string; otro: string }[] = [];
+    for (const inicio of LUNES) {
+      const uno = await c.sesion(inicio);
+      const otro = id('ses');
+      const media = new Date(inicio.getTime() + 30 * 60_000);
+      await meter('sesiones', { id: otro, studio_id: c.s, tipo_clase_id: tipo2, sala_id: sala2, aforo_maximo: 10,
+        inicio: media.toISOString(), fin: new Date(media.getTime() + 50 * 60_000).toISOString() });
+      sesiones.push({ uno, otro });
+    }
+    for (let intento = 0; intento < 5; intento++) {
+      const a = await c.clienta();
+      const cambio = await admin.from('suscripciones').update({ plan_id: plan }).eq('id', a.sus);
+      assert.ok(!cambio.error, cambio.error?.message);
+      const primera = await c.plazaFija(a.socio);
+      const segunda = id('pf');
+      await meter('plazas_fijas', { id: segunda, studio_id: c.s, socio_id: a.socio, sala_id: sala2, tipo_clase_id: tipo2, dia_semana: 1,
+        hora_inicio: '13:30', vigencia_desde: '2028-01-01', estado: 'ACTIVA' });
+      const resultados = await Promise.all([primera, segunda].map(pf =>
+        admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: 3000, p_plaza_id: pf })));
+      for (const r of resultados) assert.ok(!r.error, r.error?.message);
+      const suyas = await c.reservasDe(a.socio);
+      for (const s of sesiones) assert.equal(suyas.filter(x => x === s.uno || x === s.otro).length, 1);
+    }
+  } finally { await c.fin(); }
+});

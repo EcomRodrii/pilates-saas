@@ -96,6 +96,11 @@ language plpgsql
 set search_path to 'public', 'pg_temp'
 as $function$
 begin
+  -- El mismo candado por clienta que al reservar: dos operaciones a la vez no se ven entre sí. Sin esperar (la pasada de
+  -- cada noche ya tiene clases bloqueadas): si está ocupada, la fecha queda para la siguiente pasada.
+  if not pg_try_advisory_xact_lock(hashtext(new.studio_id || ':' || new.socio_id)) then
+    return null;
+  end if;
   if exists (
     select 1 from public.sesiones as s
      where s.id = new.sesion_id and s.studio_id = new.studio_id
@@ -266,7 +271,13 @@ begin
           $n$(p_plaza_id is null or pf.id = p_plaza_id or public.plaza_fija_mismo_reparto(p_plaza_id, pf.studio_id, pf.socio_id))$n$, 2),
       (10, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
           $a$(p_plaza_id is null or pf0.id = p_plaza_id)$a$,
-          $n$(p_plaza_id is null or pf0.id = p_plaza_id or public.plaza_fija_mismo_reparto(p_plaza_id, pf0.studio_id, pf0.socio_id))$n$, 2)
+          $n$(p_plaza_id is null or pf0.id = p_plaza_id or public.plaza_fija_mismo_reparto(p_plaza_id, pf0.studio_id, pf0.socio_id))$n$, 2),
+      -- Al guardar o reactivar una clase fija se espera a lo que la clienta tenga a medias, ANTES de bloquear ninguna clase
+      -- (mismo orden que al reservar). La pasada de cada noche no entra por aquí.
+      (11, 'public.materializar_plazas_fijas(integer,text)',
+          $a$return public.materializar_plazas_fijas_interno(p_horizonte_dias, p_plaza_id, null);$a$,
+          $n$perform pg_advisory_xact_lock(hashtext(pf.studio_id || ':' || pf.socio_id)) from public.plazas_fijas as pf where pf.id = p_plaza_id;
+  return public.materializar_plazas_fijas_interno(p_horizonte_dias, p_plaza_id, null);$n$, 1)
     ) as t(n, firma, antes, ahora, veces)
     order by n
   loop
