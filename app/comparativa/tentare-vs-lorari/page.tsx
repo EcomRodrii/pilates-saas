@@ -64,7 +64,7 @@ const ANALISIS: SeccionAnalisis[] = [
     cuerpo: (
       <>
         <p>Lorari cobra por alumnos activos y sus precios no incluyen IVA. Pagando el año: Starter 12 €/mes (hasta 50 alumnos), Pro 27 €/mes (hasta 150) y Business 51 €/mes (sin límite). Mes a mes: 16, 36 y 68 €.</p>
-        <p>Con 40 alumnos activos que reservan tres veces cada uno en 30 días, sumas 120 reservas. Con los mismos 40 alumnos y cuatro reservas por persona, sumas 160. Los dos casos caben en el límite de alumnos de Lorari Starter. En Tentare, Founding Studio pasa de gratis en el primer caso a 29 €/mes con IVA en el segundo.</p>
+        <p>Con 40 alumnos activos que reservan tres veces cada uno en 30 días, sumas 120 reservas. Con los mismos 40 alumnos y cuatro reservas por persona, sumas 160. Los dos casos caben en el límite de alumnos de Lorari Starter. En Tentare, Founding Studio es gratis hasta 150 reservas en los últimos 30 días y, si pasas de ahí, 29 €/mes con IVA. Solo el segundo caso supera ese límite.</p>
         <p>Si necesitas cubrir bajas, compara también el proceso. Llena una clase de seis reformers, apunta a una persona más en <Link href="/funcionalidades/lista-de-espera">lista de espera</Link> y cancela una reserva. Comprueba quién recibe el aviso y cuánto tiempo tiene para aceptar la plaza.</p>
         <p><a href="https://www.lorari.com/pricing/">Tarifas y límites de Lorari</a> · <Link href="/precios">Planes de Tentare</Link></p>
       </>
