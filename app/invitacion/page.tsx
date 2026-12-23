@@ -182,6 +182,7 @@ export default function PaginaInvitacion() {
           <h1 className="text-[17px] font-bold text-foreground">Invitación no disponible</h1>
           <p className="text-[13.5px] text-muted-foreground">{error}</p>
           <p className="text-[12.5px] text-muted-foreground">Pídele a tu estudio que te la envíe de nuevo.</p>
+          {botonMiPanel}
         </div>
       </main>
     );

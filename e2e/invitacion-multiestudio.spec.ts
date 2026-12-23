@@ -108,6 +108,15 @@ test('«ahora no» lleva al panel propio sin aceptar y sin dejar el enlace pendi
   expect(reclamos).toBe(0);
 });
 
+test('la invitación ya no está disponible: con la cuenta abierta se puede volver al panel propio', async ({ page }) => {
+  await montar(page, UNIDA);
+  await page.route('**/api/public/invitacion**', route => json(route, { error: 'Esta invitación ya no está disponible.' }, 404));
+  await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
+  await expect(page.getByRole('heading', { name: 'Invitación no disponible' })).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('invitacion-mi-panel').click();
+  await page.waitForURL(/\/dashboard/, { timeout: 60_000 });
+});
+
 test('si al entrar no se puede activar, se vuelve a la invitación en vez de seguir al estudio de siempre', async ({ page }) => {
   await montar(page, { status: 500, body: { error: 'x' } });
   await page.addInitScript((token) => sessionStorage.setItem('pending_invitacion', token), TOKEN);

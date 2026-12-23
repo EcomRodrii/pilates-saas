@@ -88,6 +88,12 @@ test('quien no tenía ningún estudio y se une a uno entra al momento', async ()
   assert.deepEqual([sesion?.studioId, sesion?.rol], ['studio-invita', 'RECEPCION']);
 });
 
+test('sin ningún estudio y con una sede guardada de antes no se lee dos veces por petición', async () => {
+  propios = []; elegida = 'studio-ajeno';
+  for (let i = 0; i < 3; i++) assert.equal(await entrar(), null);
+  assert.equal(lecturasDeFichas, 3);
+});
+
 test('una ficha de baja no da acceso aunque sea la sede guardada', async () => {
   fichas = [{ ...INVITA, activo: false }]; elegida = 'studio-invita';
   assert.equal((await entrar())?.studioId, 'studio-propio');

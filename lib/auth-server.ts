@@ -151,6 +151,9 @@ type LecturasEquipo = {
 type EntradaEquipo = { hasta: number; p: Promise<LecturasEquipo & { fallo: boolean }>; sinSede?: string };
 const cacheEquipo = new Map<string, EntradaEquipo>();
 
+const sinNingunEstudio = (l: LecturasEquipo) =>
+  [l.instructores, l.studios].every(d => !Array.isArray(d) || d.length === 0);
+
 function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabaseAdmin>> | typeof supabase, userId: string): Promise<LecturasEquipo & { fallo: boolean }> {
   const ahora = Date.now();
   const hit = cacheEquipo.get(userId);
@@ -177,8 +180,7 @@ function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabase
   // Un fallo (o una promesa que rechaza) no se queda en la caché. Tampoco «sin ningún
   // estudio»: puede unirse a uno ahora mismo, y el panel que se abre justo después
   // recibiría un 401 hasta que caducara.
-  const nada = (d: unknown) => !Array.isArray(d) || d.length === 0;
-  p.then(r => { if ((r.fallo || (nada(r.instructores) && nada(r.studios))) && cacheEquipo.get(userId) === entrada) cacheEquipo.delete(userId); },
+  p.then(r => { if ((r.fallo || sinNingunEstudio(r)) && cacheEquipo.get(userId) === entrada) cacheEquipo.delete(userId); },
     () => { if (cacheEquipo.get(userId) === entrada) cacheEquipo.delete(userId); });
   return p;
 }
@@ -252,13 +254,14 @@ async function resolverConUsuario(
   // La sede elegida no sale en lo cacheado (acaba de aceptar una invitación): se
   // vuelve a leer. Si no, el servidor resolvería OTRA sede que la base de datos
   // durante lo que dura la caché. Una vez por entrada: quien tiene guardada una
-  // sede que ya no es suya no puede saltarse la caché en cada petición.
+  // sede que ya no es suya no puede saltarse la caché en cada petición. Y una lista
+  // vacía nunca sale de la caché: acaba de leerse.
   let lecturas = enCache;
   const elegida = activa?.studio_id as string | undefined;
   const esSuya = (l: LecturasEquipo) =>
     !!(l.instructores as FichaEquipo[] | null)?.some(f => f.studio_id === elegida && fichaDeEquipoActiva(f.activo))
     || !!(l.studios as EstudioPropio[] | null)?.some(s => s.id === elegida);
-  if (elegida && !enCache.fallo && !esSuya(enCache) && cacheEquipo.get(user.id)?.sinSede !== elegida) {
+  if (elegida && !enCache.fallo && !sinNingunEstudio(enCache) && !esSuya(enCache) && cacheEquipo.get(user.id)?.sinSede !== elegida) {
     // Las peticiones simultáneas comparten la relectura: solo la primera suelta la entrada vieja.
     if (cacheEquipo.get(user.id)?.p === pEquipo) cacheEquipo.delete(user.id);
     lecturas = await lecturasDeEquipoCacheadas(db, user.id);
