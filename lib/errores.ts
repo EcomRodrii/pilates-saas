@@ -34,7 +34,9 @@ const HUELLAS_TECNICAS: RegExp[] = [
   /deadlock detected/i,
   /could not serialize access/i,
   /connection (?:terminated|refused|timed out|timeout)/i,
+  /timeout exceeded|terminating connection|too many clients|server closed the connection/i,
   /remaining connection slots/i,
+  /\bupstream\b/i,
   /\bPGRST\d+\b/,
   /\bJWT\b/,
   // Red / fetch
@@ -82,9 +84,23 @@ export const ERROR_TARDANZA =
   'El servidor ha tardado demasiado en responder. Espera unos segundos y vuelve a intentarlo.';
 
 /** Resultado de una escritura que la usuaria está esperando en pantalla. */
-export type ResultadoEscritura = { ok: true } | { ok: false; error: string };
+export type ResultadoEscritura =
+  | { ok: true }
+  /** `sinConfirmar`: se perdió la respuesta, así que puede haberse guardado. No afirmes que no. */
+  | { ok: false; error: string; sinConfirmar?: true };
 /** Lo mismo, para un alta: con el id de lo creado, para poder abrirlo al momento. */
 export type ResultadoAlta = { ok: true; id: string } | { ok: false; error: string };
+
+/**
+ * ¿Se cortó la conexión sin respuesta? Entonces no se sabe si llegó a guardarse. Un
+ * «canceling statement» NO cuenta: es la base de datos quien contesta, y ya lo ha deshecho.
+ */
+export function quedaSinConfirmar(error: unknown): boolean {
+  const e = (error ?? {}) as { name?: unknown; message?: unknown };
+  const msg = typeof error === 'string' ? error : typeof e.message === 'string' ? e.message : '';
+  return e.name === 'AbortError'
+    || /load failed|failed to fetch|networkerror|network request failed|operation was aborted|connection (?:terminated|timed out|timeout)|server closed the connection|upstream/i.test(msg);
+}
 
 /**
  * Traduce un fallo de escritura a una frase que la dueña pueda entender Y
@@ -219,7 +235,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
     return 'Esa sala o instructor ya tiene una clase a esa hora. Elige otro hueco.';
   }
   // 57014: la base de datos cortó la consulta por tardar demasiado. Reintentar suele bastar, y se dice.
-  if (code === '57014' || /canceling statement|connection (?:timed out|timeout)/i.test(msg)) return ERROR_TARDANZA;
+  if (code === '57014' || /canceling statement|connection (?:timed out|timeout)|timeout exceeded|upstream request timeout/i.test(msg)) return ERROR_TARDANZA;
   // Si el servidor mandó una frase apta para una persona, es mejor que la
   // nuestra — y eso vale TAMBIÉN con un 4xx. Este `if` estaba antes de la línea
   // de abajo, así que un 400 que decía «Necesitas un plan o bono activo para

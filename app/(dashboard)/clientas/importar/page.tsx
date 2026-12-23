@@ -66,8 +66,7 @@ export default function ImportarSociasPage() {
   const [pideMayoresDeEdad, setPideMayoresDeEdad] = useState(false);
   const [confirmaMayores, setConfirmaMayores] = useState(false);
   const [resultado, setResultado] = useState<ResultadoImport | null>(null);
-  // Se calcula al importar y se guarda: después, las recién importadas ya están
-  // en la lista y la revisión las daría por duplicadas.
+  // La foto de lo que se envió, cruzada con lo que contestó el servidor.
   const [resumen, setResumen] = useState<ReturnType<typeof resumirImportacion> | null>(null);
   // Se fija SOLO al terminar de cargar el archivo (con el mapeo recién
   // autodetectado, antes de que el usuario toque nada) — es la señal de "no
@@ -207,8 +206,7 @@ export default function ImportarSociasPage() {
     setImportando(false);
     if (r.codigo === 'CONFIRMA_MAYORES_DE_EDAD') { setPideMayoresDeEdad(true); return; }
     setResultado(r);
-    // Si falló, solo se enseña lo que diga el servidor: no hay nada importado que matizar.
-    setResumen(r.error ? { frase: '', problemas: r.errores } : resumirImportacion(validadas, r));
+    setResumen(resumirImportacion(validadas, r));
     setPaso(3);
   }
 
@@ -611,12 +609,19 @@ export default function ImportarSociasPage() {
               </div>
               <div className="max-h-52 overflow-y-auto text-[13px]">
                 {resumen.problemas.slice(0, 50).map((e, i) => (
-                  <div key={i} className="flex items-center gap-3 px-4 py-2 border-t border-border first:border-t-0">
+                  <div key={i} className="flex items-start gap-3 px-4 py-2 border-t border-border first:border-t-0">
                     <span className="text-muted-foreground w-12 shrink-0">#{e.fila}</span>
-                    <span className="text-foreground truncate flex-1 min-w-0">{e.email || '(sin email)'}</span>
-                    <span className="text-muted-foreground max-w-[65%] text-right">{e.motivo}</span>
+                    <div className="flex-1 min-w-0 sm:flex sm:justify-between sm:gap-3">
+                      <p className="text-foreground truncate">{e.email || '(sin email)'}</p>
+                      <p className="text-muted-foreground sm:max-w-[65%] sm:shrink-0 sm:text-right">{e.motivo}</p>
+                    </div>
                   </div>
                 ))}
+                {resumen.problemas.length > 50 && (
+                  <p className="px-4 py-2 border-t border-border text-muted-foreground">
+                    Y {resumen.problemas.length - 50} más: descarga la lista para verlas todas.
+                  </p>
+                )}
               </div>
             </div>
           )}

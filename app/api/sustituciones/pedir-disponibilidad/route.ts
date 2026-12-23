@@ -36,12 +36,12 @@ export async function POST(req: NextRequest) {
   // Acotado al estudio de quien pide: un id ajeno simplemente no aparece en
   // `instructoras` y su resultado sale como "no encontrada", nunca se le manda
   // nada a otro estudio.
-  const [{ data: instructoras }, { data: studio }, propietariaNombre] = await Promise.all([
+  const [{ data: instructoras }, { data: studio }] = await Promise.all([
     admin.from('instructores').select('id, nombre, email')
       .eq('studio_id', sesion.studioId).in('id', instructorIds),
     admin.from('studios').select('nombre, color_primario, logo_url').eq('id', sesion.studioId).maybeSingle(),
-    quienFirma(admin, sesion),
   ]);
+  const propietariaNombre = await quienFirma(admin, sesion, studio?.nombre);
   const porId = new Map((instructoras ?? []).map(i => [i.id as string, i]));
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3001';
 

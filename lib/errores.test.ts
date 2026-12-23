@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { esMensajeTecnico, mensajeSeguro, mensajeHttp, mensajeDeFalloAlGuardar, ERROR_GENERICO, ERROR_TARDANZA } from './errores.ts';
+import { esMensajeTecnico, mensajeSeguro, mensajeHttp, mensajeDeFalloAlGuardar, quedaSinConfirmar, ERROR_GENERICO, ERROR_TARDANZA } from './errores.ts';
 
 // Los casos de "técnico" salen de fugas REALES que había en producción: cada
 // cadena de aquí llegó a mostrarse tal cual en la pantalla de una dueña de
@@ -247,9 +247,22 @@ test('⚠️ un corte de la base por tardanza se dice en castellano y con qué h
   const corte = { code: '57014', message: 'canceling statement due to statement timeout' };
   assert.equal(mensajeDeFalloAlGuardar(corte), ERROR_TARDANZA);
   assert.equal(mensajeDeFalloAlGuardar({ message: corte.message }), ERROR_TARDANZA); // sin código
+  assert.equal(mensajeDeFalloAlGuardar({ message: 'upstream request timeout' }), ERROR_TARDANZA);
   assert.match(ERROR_TARDANZA, /vuelve a intentarlo/);
   // Los otros cortes no salen en inglés tampoco.
-  for (const m of ['deadlock detected', 'connection terminated unexpectedly', 'could not serialize access due to concurrent update']) {
+  for (const m of ['deadlock detected', 'connection terminated unexpectedly', 'could not serialize access due to concurrent update',
+    'terminating connection due to administrator command', 'sorry, too many clients already', 'server closed the connection unexpectedly']) {
     assert.equal(mensajeDeFalloAlGuardar({ message: m }), ERROR_GENERICO, m);
+  }
+});
+
+test('solo una conexión perdida deja la duda de si se guardó; si la base contesta, se sabe', () => {
+  for (const e of [new TypeError('Failed to fetch'), { message: 'TypeError: Load failed' }, { name: 'AbortError' },
+    { message: 'connection terminated unexpectedly' }, { message: 'upstream request timeout' }]) {
+    assert.equal(quedaSinConfirmar(e), true, JSON.stringify(e));
+  }
+  for (const e of [{ code: '57014', message: 'canceling statement due to statement timeout' },
+    { code: '23P01', message: 'conflicting key value violates exclusion constraint' }, { status: 403 }, null]) {
+    assert.equal(quedaSinConfirmar(e), false, JSON.stringify(e));
   }
 });

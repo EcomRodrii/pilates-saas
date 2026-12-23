@@ -190,7 +190,7 @@ async function crearInstructora(
       const r = await enviarEmailSolicitudDisponibilidad({
         to: email,
         nombre,
-        propietariaNombre: await quienFirma(admin, sesion),
+        propietariaNombre: await quienFirma(admin, sesion, estudio?.nombre),
         estudioNombre: estudio?.nombre ?? 'tu estudio',
         colorPrimario: estudio?.color_primario,
         logoUrl: estudio?.logo_url,

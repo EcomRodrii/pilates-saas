@@ -33,7 +33,7 @@ import type { CierreGuardado } from '@/lib/cierres/quitar-cierre';
 // porque decide el texto del aviso a la socia, no la política.
 import { idEstudioDe } from '@/lib/id-estudio';
 import { RESERVADAS as SLUGS_RESERVADOS, motivoSlugInvalido, slugify } from '@/lib/slug';
-import { mensajeDeFalloAlGuardar, mensajeSeguro, type ResultadoEscritura } from '@/lib/errores';
+import { mensajeDeFalloAlGuardar, mensajeSeguro, quedaSinConfirmar, type ResultadoEscritura } from '@/lib/errores';
 import { fotoSalaParaGuardar, salaCambiosToDb } from '@/lib/sala-cambios';
 import { saldoVivo } from '@/lib/creditos-caducidad';
 import { ordenarTipos } from '@/lib/tipos-clase/orden-y-archivo';
@@ -450,7 +450,7 @@ function falloEscritura(tag: string, error: unknown): ResultadoEscritura {
   // página (borraría el formulario que la usuaria estaba rellenando) — se
   // refresca la sesión en silencio y el mensaje le dice que reintente el clic.
   reportDbError(tag, error, { escrituraVisible: true });
-  return { ok: false, error: mensajeDeFalloAlGuardar(error) };
+  return { ok: false, error: mensajeDeFalloAlGuardar(error), ...(quedaSinConfirmar(error) ? { sinConfirmar: true as const } : {}) };
 }
 
 /**

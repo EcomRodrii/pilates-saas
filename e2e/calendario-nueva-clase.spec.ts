@@ -53,8 +53,8 @@ interface Opciones {
   falloAlRegistrar?: boolean;
   studio?: Record<string, unknown>;
   horario?: { dia_semana: number; abierto: boolean; hora_apertura: string | null; hora_cierre: string | null }[];
-  /** Cómo contesta la base de datos al crear. */
-  insert?: { status: number; body: unknown };
+  /** Cómo contesta la base de datos al crear; «corte»: la conexión se pierde sin respuesta. */
+  insert?: { status: number; body: unknown } | 'corte';
   /** Cómo contesta al guardar un tipo «desde cero». */
   insertTipo?: { status: number; body: unknown };
   /** Se queda en «Empezar», sin elegir tipo. */
@@ -114,6 +114,7 @@ async function montar(page: Page, o: Opciones = {}) {
     if (route.request().method() === 'GET') return json(route, [OCUPADA]);
     inserts.push(route.request().postDataJSON());
     orden.push('sesion');
+    if (o.insert === 'corte') return route.abort('connectionreset');
     const r = o.insert ?? { status: 201, body: [] };
     return json(route, r.body, r.status);
   });
@@ -176,6 +177,30 @@ test.describe('Nueva clase: se repite', () => {
     const filas = inserts[0] as { inicio: string; es_excepcion?: boolean }[];
     expect(filas).toHaveLength(4);
     expect(filas.filter(f => f.es_excepcion).map(f => f.inicio.slice(0, 10))).toEqual(['2026-08-19']);
+  });
+
+  test('la base de datos corta por tardanza: se dice en castellano, no el texto técnico', async ({ page }) => {
+    const { cajon, inserts } = await montar(page, {
+      insert: { status: 500, body: { code: '57014', message: 'canceling statement due to statement timeout', details: null, hint: null } },
+    });
+    await cajon.getByRole('radio', { name: 'Cada semana' }).click();
+    await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
+
+    await expect(cajon.getByRole('alert').filter({ hasText: 'No se ha creado' }))
+      .toHaveText('No se ha creado ninguna. El servidor ha tardado demasiado en responder. Espera unos segundos y vuelve a intentarlo.');
+    expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
+    await expect(page.getByText(/canceling statement/)).toHaveCount(0);
+    await expect(cajon.getByRole('button', { name: 'Crear 3 clases' })).toBeEnabled();
+  });
+
+  test('si se pierde la conexión no se afirma que no se ha creado: no se sabe', async ({ page }) => {
+    const { cajon, inserts } = await montar(page, { insert: 'corte' });
+    await cajon.getByRole('radio', { name: 'Cada semana' }).click();
+    await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
+
+    await expect(cajon.getByRole('alert').filter({ hasText: 'No sabemos si se ha creado: míralo en el calendario antes de repetirlo.' })).toBeVisible();
+    expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
+    await expect(cajon.getByText(/No se ha creado/)).toHaveCount(0);
   });
 
   test('si la base de datos dice que no, no se anuncia nada como creado', async ({ page }) => {

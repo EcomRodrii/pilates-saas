@@ -13,32 +13,42 @@ const NOMBRE_FECHA: Record<FechaDescartada['campo'], string> = {
   fecha_nacimiento: 'fecha de nacimiento',
 };
 
-/** Sin fecha de alta, la ficha queda con la del día en que se importa (`/api/socios/import`). */
+/**
+ * Sin fecha de alta, la ficha queda con la del día en que se importa (`/api/socios/import`). Se dice «una
+ * ficha nueva» porque el servidor puede omitir la fila por repetida, y no cuenta cuáles.
+ */
 export function motivoFechaDescartada(f: FechaDescartada): string {
   return `La ${NOMBRE_FECHA[f.campo]} «${f.valor}» no es válida: `
-    + (f.campo === 'fecha_alta' ? 'se pone la del día de la importación' : 'no se importa');
+    + (f.campo === 'fecha_alta' ? 'una ficha nueva lleva la del día de la importación' : 'no se importa');
 }
 
 export function resumirImportacion(
   revisadas: readonly FilaValidada[],
-  servidor: { duplicadas: number; errores: readonly ProblemaImportacion[] },
+  servidor: { importadas: number; duplicadas: number; errores: readonly ProblemaImportacion[] },
 ): { frase: string; problemas: ProblemaImportacion[] } {
   const enviadas = revisadas.filter((f) => f.estado === 'ok');
   const conError = revisadas.filter((f) => f.estado === 'error');
-  const conFechaPerdida = enviadas.filter((f) => f.fechasDescartadas?.length);
+  // Una fila que no ha entrado no ha perdido ninguna fecha.
+  const rechazadas = new Set(servidor.errores.map((e) => e.fila));
+  const conFechaPerdida = servidor.importadas === 0 ? []
+    : enviadas.filter((f, i) => f.fechasDescartadas?.length && !rechazadas.has(i + 1));
 
   // El servidor numera lo que recibió; en pantalla se dice la fila del archivo.
   const delServidor = servidor.errores.map((e) => ({ ...e, fila: enviadas[e.fila - 1]?.fila ?? e.fila }));
-  const problemas = [
+  // Primero lo que no ha entrado: la lista se corta en pantalla y es lo que hay que arreglar.
+  const noImportadas = [
     ...conError.map((f) => ({ fila: f.fila, email: f.datos.email, motivo: f.motivo ?? 'Error' })),
     ...delServidor,
+  ].sort((a, b) => a.fila - b.fila);
+  const problemas = [
+    ...noImportadas,
     ...conFechaPerdida.flatMap((f) => (f.fechasDescartadas ?? []).map((d) => ({
       fila: f.fila, email: f.datos.email, motivo: motivoFechaDescartada(d),
     }))),
-  ].sort((a, b) => a.fila - b.fila);
+  ];
 
   const omitidas = servidor.duplicadas + revisadas.filter((f) => f.estado === 'duplicada').length;
-  const errores = conError.length + delServidor.length;
+  const errores = noImportadas.length;
   const fechas = conFechaPerdida.length;
   const frases = [
     omitidas > 0 && (omitidas === 1

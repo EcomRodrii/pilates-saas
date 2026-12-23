@@ -420,8 +420,9 @@ export function parsearFecha(
   return null;
 }
 
-// Lo que otros programas escriben cuando NO hay fecha («-», «N/A», «0000-00-00»).
-const RE_SIN_FECHA = /^(?:[-–—./:\s0]+|n\/?[ad]|null|none|sin fecha)$/i;
+// Lo que otros programas escriben cuando NO hay fecha («-», «N/A», «0000-00-00»;
+// «00/01/1900» es lo que pinta Excel en una celda de fecha vacía).
+const RE_SIN_FECHA = /^(?:[-–—./:\s0?]+|0?0\/0?1\/(?:19)?00|n[./]?[ad]\.?|s\/[fd]|null|none|sin fecha|no consta)$/i;
 
 /**
  * ¿La celda traía una fecha y se va a perder? `parsearFecha` devuelve null tanto

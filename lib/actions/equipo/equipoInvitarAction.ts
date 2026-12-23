@@ -89,7 +89,7 @@ export async function equipoInvitarAction(input: Record<string, unknown>) {
   const envio = await enviarEmailInvitacionEquipo({
     to: instructor.email as string,
     nombre: instructor.nombre as string,
-    propietariaNombre: await quienFirma(admin, sesion),
+    propietariaNombre: await quienFirma(admin, sesion, studio?.nombre),
     estudioNombre: studio?.nombre ?? 'tu estudio',
     colorPrimario: studio?.color_primario,
     logoUrl: studio?.logo_url,
