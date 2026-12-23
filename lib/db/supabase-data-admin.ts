@@ -2253,6 +2253,11 @@ export async function materializarPlazasFijas(horizonteDias = HORIZONTE_MATERIAL
   } catch (e) {
     capturarExcepcion(e, { tags: { area: 'plazas-fijas' }, extra: { paso: 'soltar-sin-cuota' } });
   }
+  try {
+    await soltarReservasTrasBaja(admin);
+  } catch (e) {
+    capturarExcepcion(e, { tags: { area: 'bajas' }, extra: { paso: 'soltar-tras-baja' } });
+  }
   // Las pausas que sueltan o recuperan su sitio, antes del motor para que lo que
   // vuelve quede reservado en esta misma pasada. Mismo criterio: best-effort.
   try {
@@ -4988,6 +4993,7 @@ export async function ejecutarCancelacionReserva(
     // `reservas.cancelada_motivo` para que el barrido semanal no la compense y
     // la plaza pueda volver a reservarla si se reanuda (migr 20260915001236).
     motivoCancelacion?: 'plaza_fija_retirada';
+    motivoAviso?: 'baja_cuota';
   },
 ): Promise<{
   ok: true; tardia: boolean; bonoDevuelto: boolean; eraConfirmada: boolean;
@@ -5119,6 +5125,7 @@ export async function ejecutarCancelacionReserva(
       sesionId: cancelada.sesion_id as string,
       socioId: cancelada.socio_id as string,
       reservaId: params.reservaId,
+      motivo: params.motivoAviso,
     });
   }
 
@@ -5625,6 +5632,33 @@ export async function soltarReservasPlazaFijaSinCuota(
     if ('error' in r) {
       fallidas++;
       capturarExcepcion(new Error(r.error), { tags: { area: 'plazas-fijas' }, extra: { studioId: f.studio_id, reservaId: f.reserva_id } });
+    } else {
+      canceladas.push(f.reserva_id);
+    }
+  }
+  return { canceladas, fallidas };
+}
+
+/**
+ * Al hacerse efectiva una baja, cancela las reservas posteriores al último día de la cuota que nadie va a pagar
+ * (`reservas_sin_cuota_tras_baja`), sin penalización ni recuperación, y avisa a la clienta.
+ */
+export async function soltarReservasTrasBaja(
+  admin: SupabaseClient, filtro: { studioId?: string } = {},
+): Promise<{ canceladas: string[]; fallidas: number }> {
+  const { data, error } = await admin.rpc('reservas_sin_cuota_tras_baja', { p_studio_id: filtro.studioId ?? null });
+  if (error) throw new Error(`reservas_sin_cuota_tras_baja: ${error.message}`);
+  const canceladas: string[] = [];
+  let fallidas = 0;
+  // En serie: cada una puede promocionar la lista de espera de su clase.
+  for (const f of (data as { studio_id: string; reserva_id: string }[] | null) ?? []) {
+    const r = await ejecutarCancelacionReserva(admin, {
+      studioId: f.studio_id, reservaId: f.reserva_id, socioId: null, omitirPenalizacion: true,
+      otorgarRecuperacionPlazaFija: false, motivoAviso: 'baja_cuota',
+    });
+    if ('error' in r) {
+      fallidas++;
+      capturarExcepcion(new Error(r.error), { tags: { area: 'bajas' }, extra: { studioId: f.studio_id, reservaId: f.reserva_id } });
     } else {
       canceladas.push(f.reserva_id);
     }

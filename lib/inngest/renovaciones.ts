@@ -345,6 +345,13 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
     } catch (e) {
       console.error('[renovaciones] soltar plazas fijas sin cuota:', e instanceof Error ? e.message : e);
     }
+    // Y las reservas sueltas para después del último día. El repaso nocturno de plazas fijas lo reintenta.
+    try {
+      const { soltarReservasTrasBaja } = await import('@/lib/db/supabase-data-admin');
+      await soltarReservasTrasBaja(admin, { studioId });
+    } catch (e) {
+      console.error('[renovaciones] soltar reservas tras la baja:', e instanceof Error ? e.message : e);
+    }
   }
   if (vencidas.length === 0) return { creados: 0, extendidas: 0 };
 

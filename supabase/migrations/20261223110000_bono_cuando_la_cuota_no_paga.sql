@@ -327,3 +327,48 @@ begin
   end loop;
 end
 $mig$;
+
+-- Reservas que se quedan sin quien las pague al hacerse efectiva una baja: futuras, para un día posterior al último de la
+-- cuota, hechas mientras la cuota vivía y no pagadas con bono ni recuperación. Las de plaza fija (`res-pf-`) siguen la
+-- política del estudio y las suelta `reservas_plaza_fija_sin_cuota`.
+create or replace function public.reservas_sin_cuota_tras_baja(p_studio_id text default null)
+returns table(studio_id text, reserva_id text)
+language sql
+stable
+set search_path to 'public', 'pg_temp'
+as $function$
+  select r.studio_id, r.id
+    from public.reservas as r
+    join public.sesiones as se on se.id = r.sesion_id and se.studio_id = r.studio_id
+   where r.estado = 'CONFIRMADA'
+     and (p_studio_id is null or r.studio_id = p_studio_id)
+     and r.id not like 'res-pf-%'
+     and r.bono_consumo_rastreado is true
+     and (r.bono_suscripcion_id is null or r.bono_devuelto_en is not null)
+     and coalesce(se.cancelada, false) = false
+     and se.inicio > now()
+     and public.reserva_exige_plan(r.studio_id, se.tipo_clase_id)
+     and not exists (
+       select 1 from public.recuperaciones as rc
+        where rc.studio_id = r.studio_id and rc.usada_en_reserva_id = r.id and rc.estado = 'USADA')
+     and exists (
+       select 1
+         from public.suscripciones as s
+         join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+        where s.studio_id = r.studio_id and s.socio_id = r.socio_id and s.estado = 'CANCELADA'
+          and s.baja_al_vencer is true and p.tipo = 'MENSUAL'
+          and s.fecha_fin < (se.inicio at time zone 'Europe/Madrid')::date
+          and (r.creado_en at time zone 'Europe/Madrid')::date <= s.fecha_fin
+          and public.plan_cubre_tipo_clase(p.id, se.tipo_clase_id))
+     -- Otra cuota viva que cubra la clase (volvió a apuntarse) la mantiene.
+     and not exists (
+       select 1
+         from public.suscripciones as s
+         join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+        where s.studio_id = r.studio_id and s.socio_id = r.socio_id and s.estado = 'ACTIVA'
+          and p.tipo = 'MENSUAL'
+          and (s.fecha_fin is null or s.fecha_fin >= public.hoy_estudio())
+          and public.plan_cubre_tipo_clase(p.id, se.tipo_clase_id));
+$function$;
+revoke all on function public.reservas_sin_cuota_tras_baja(text) from public, anon, authenticated;
+grant execute on function public.reservas_sin_cuota_tras_baja(text) to service_role;

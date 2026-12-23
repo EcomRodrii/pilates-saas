@@ -205,3 +205,22 @@ test('cuota repartida: mover una reserva ya cobrada a un grupo agotado no la dej
     assert.match(error?.message ?? 'movida', /LIMITE_MENSUAL/);
   });
 });
+
+test('baja efectiva: se sueltan las reservas posteriores al último día, no las que pagó un bono', async () => {
+  await conEstudio(async c => {
+    const cuota = await c.cuota();
+    const despues = await c.reservar(await c.clase(11));
+    const conBono = await c.reservar(await c.clase(4));
+    assert.equal(despues.error, null);
+    const bono = await c.bono(1);
+    await admin.from('reservas').update({ bono_suscripcion_id: bono }).eq('id', conBono.id);
+    // Pidió la baja después de reservar, y ya se ha hecho efectiva.
+    const { error } = await admin.from('suscripciones')
+      .update({ estado: 'CANCELADA', baja_al_vencer: true, fecha_fin: new Date().toISOString().slice(0, 10) })
+      .eq('id', cuota);
+    assert.ok(!error, error?.message);
+    const { data, error: e2 } = await admin.rpc('reservas_sin_cuota_tras_baja', { p_studio_id: c.studioId });
+    assert.ok(!e2, e2?.message);
+    assert.deepEqual((data as { reserva_id: string }[]).map(f => f.reserva_id), [despues.id]);
+  });
+});
