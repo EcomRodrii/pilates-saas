@@ -18,7 +18,8 @@ export type EstadoCobertura =
   | { fase: 'lista'; cobertura: CoberturaReserva };
 
 export type VistaCobertura =
-  | { tipo: 'rechazo'; mensaje: string }
+  /** `codigo`: decide si, además de cerrar, se ofrece comprar. */
+  | { tipo: 'rechazo'; mensaje: string; codigo: string }
   /** `gratis`: se puede decir «0 €». `boton: null` = el texto de siempre. */
   | { tipo: 'como'; nombre: string; detalle: string; gratis: boolean; boton: string | null };
 
@@ -30,7 +31,7 @@ export function vistaCobertura(e: EstadoCobertura, p: { hora: string; nombre: st
   if (e.fase === 'comprobando') return { tipo: 'como', nombre: p.nombre, detalle: 'Comprobando con el estudio…', gratis: false, boton: null };
   if (e.fase === 'sin-comprobar') return { tipo: 'como', nombre: p.nombre, detalle: 'Se comprobará al confirmar.', gratis: false, boton: `Confirmar ${p.hora}` };
   const c = e.cobertura;
-  if (!c.puede) return { tipo: 'rechazo', mensaje: c.error };
+  if (!c.puede) return { tipo: 'rechazo', mensaje: c.error, codigo: c.codigo };
   const { origen, nombre = p.nombre, quedan } = c.paga;
   // Coincide con lo que ya enseña la hoja (o no hay nadie que pague, como en la espera): no se toca.
   if (origen === 'ninguno' || (origen === p.visto && (origen === 'recuperacion' || nombre === p.nombre))) return null;

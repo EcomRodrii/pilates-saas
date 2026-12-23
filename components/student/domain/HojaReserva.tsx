@@ -22,6 +22,7 @@ import { textoDonde } from '@/lib/student/ficha-clase-textos';
 import { textoEsperaConBono, textoListaEspera } from '@/lib/student/texto-espera';
 import { vistaCobertura } from '@/lib/student/cobertura-reserva';
 import { useCoberturaReserva } from '@/lib/student/use-cobertura-reserva';
+import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 
 /**
  * La hoja de reserva: la de la ficha de la clase, y la que abre «Reservar» desde la fila del horario. Una sola, para
@@ -135,7 +136,9 @@ export function HojaReserva({
     const vista = vistaCobertura(cobertura, {
       hora: clase.hora, nombre: como?.nombre ?? '', visto: bono ? (esCuota(bono) ? 'cuota' : 'bono') : 'recuperacion',
     });
-    const comoVisto = vista?.tipo === 'como' ? { nombre: vista.nombre, detalle: vista.detalle } : como;
+    const comoVisto = vista?.tipo === 'como' && vista.nombre ? { nombre: vista.nombre, detalle: vista.detalle } : como;
+    // Solo al revisar: con la reserva ya en curso manda su resultado.
+    const rechazo = vista?.tipo === 'rechazo' && bk === 'reviewing' ? vista : null;
     const comprobando = cobertura.fase === 'comprobando';
     return (
       <ConAlta onFicha={onFicha}>{(alta) => {
@@ -143,8 +146,12 @@ export function HojaReserva({
           <p role="status" className="note note--warn">Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.</p>
         ) : yaEmpezo && bk !== 'submitting' ? (
           <Button full disabled>La clase ya ha empezado</Button>
-        ) : vista?.tipo === 'rechazo' && bk === 'reviewing' ? (
-          <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+        ) : rechazo ? (
+          // Si se arregla comprando, se ofrece aquí lo mismo que ofrecía el rechazo al confirmar.
+          <div className="reserva__pie">
+            {seArreglaComprandoPorCodigo(rechazo.codigo) && <Button full data-testid="ver-opciones" onClick={irAPagar}>Ver opciones</Button>}
+            <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+          </div>
         ) : vaAPagar && caso?.caso === 'PAGA_AQUI' ? (
           <Button full loading={alta.ocupado} onClick={() => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco))} data-testid="ver-como-venir">
             {enEspera ? 'Ver bonos y apuntarme' : `Ver cómo venir · desde ${euros(caso.desde)}`}
@@ -198,8 +205,8 @@ export function HojaReserva({
                           : `Esta clase está llena. ${textoListaEspera(clase.plazoEsperaMin)}`}
                     </p>
                   )}
-                  {vista?.tipo === 'rechazo' && <p role="status" className="note note--warn" data-testid="reserva-no-puede">{vista.mensaje}</p>}
-                  {comoVisto && vista?.tipo !== 'rechazo' && (
+                  {rechazo && <p role="status" className="note note--warn" data-testid="reserva-no-puede">{rechazo.mensaje}</p>}
+                  {comoVisto && !rechazo && (
                     <section className="reserva__caja">
                       <h3>Cómo vienes</h3>
                       <div className="reserva__chips">

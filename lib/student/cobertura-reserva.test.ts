@@ -17,7 +17,7 @@ test('si paga un bono y no la cuota que se ve, se dice cuál, cuánto queda y el
 
 test('un tope, una pausa o una baja se dicen antes de confirmar, con el motivo del servidor', () => {
   assert.deepEqual(lista({ puede: false, codigo: 'limite-mensual', error: 'Has gastado las clases de este mes' }),
-    { tipo: 'rechazo', mensaje: 'Has gastado las clases de este mes' });
+    { tipo: 'rechazo', mensaje: 'Has gastado las clases de este mes', codigo: 'limite-mensual' });
 });
 
 test('sin respuesta o mientras pregunta no se promete que salga gratis', () => {

@@ -206,6 +206,14 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     await expect(hoja.getByRole('button', { name: 'Cerrar' }).last()).toBeVisible();
   });
 
+  test('cuota que no llega a ese día: el motivo y, como al confirmar, la puerta para comprar', async ({ page }) => {
+    await montar(page, { conCuota: true, cobertura: { puede: false, codigo: 'sin-plan', error: 'Tu cuota termina antes del día de esta clase' } });
+    const hoja = await abrirHoja(page);
+    await expect(hoja.getByTestId('reserva-no-puede')).toContainText('termina antes');
+    await expect(hoja.getByTestId('ver-opciones')).toBeVisible();
+    await expect(hoja.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
+  });
+
   test('paga un bono y no la cuota: se nombra, y la confirmación dice lo gastado', async ({ page }) => {
     const { reservas } = await montar(page, {
       conCuota: true,
