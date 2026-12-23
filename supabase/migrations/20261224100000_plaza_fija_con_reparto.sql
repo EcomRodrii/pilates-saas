@@ -54,7 +54,23 @@ begin
       (4, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
           $a$where rn <= huecos;$a$,
           $n$where rn <= huecos
-  order by (select s9.inicio from sesiones s9 where s9.id = candidatas.sesion_id);$n$, 1)
+  order by (select s9.inicio from sesiones s9 where s9.id = candidatas.sesion_id);$n$, 1),
+      -- Candados en el orden de `reservar_plaza`: primero la clienta, después la clase. El disparador lo volvería a pedir
+      -- con las clases ya bloqueadas, y dos pasadas cruzadas se interbloquearían.
+      (5, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
+          $a$perform 1 from sesiones s$a$,
+          $n$perform pg_advisory_xact_lock(hashtext(x.studio_id || ':' || x.socio_id))
+     from (
+       select distinct pf.studio_id, pf.socio_id
+         from plazas_fijas pf
+         join suscripciones su on su.studio_id = pf.studio_id and su.socio_id = pf.socio_id and su.estado = 'ACTIVA'
+         join planes_tarifa pt on pt.id = su.plan_id and pt.studio_id = su.studio_id
+        where pf.estado = 'ACTIVA' and (p_plaza_id is null or pf.id = p_plaza_id)
+          and (p_sesion_ids is null or pf.sala_id in (select s8.sala_id from sesiones s8 where s8.id = any(p_sesion_ids)))
+          and pt.reparto_sesiones is not null and pt.plaza_fija_con_reparto
+        order by 1, 2
+     ) x;
+  perform 1 from sesiones s$n$, 1)
     ) as t(n, firma, antes, ahora, veces)
     order by n
   loop

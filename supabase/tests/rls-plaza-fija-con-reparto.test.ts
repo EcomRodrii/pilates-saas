@@ -14,7 +14,8 @@ async function meter(tabla: string, fila: Record<string, unknown>) {
   assert.ok(!error, `${tabla}: ${error?.message}`);
 }
 
-async function escenario(encendido: boolean, aforo: number, prueba: (c: { reservadas: () => Promise<number[]>; bono: () => Promise<number> }) => Promise<void>) {
+async function escenario(encendido: boolean, aforo: number, prueba: (c: { reservadas: () => Promise<number[]>; bono: () => Promise<number>; cancelar: (i: number) => Promise<void>; materializar: () => Promise<void> }) => Promise<void>,
+  llena: number[] = []) {
   const studio = await crearStudioConPropietaria(admin);
   const s = studio.studioId;
   try {
@@ -34,6 +35,10 @@ async function escenario(encendido: boolean, aforo: number, prueba: (c: { reserv
       await meter('sesiones', { id: ses, studio_id: s, tipo_clase_id: tipo, sala_id: sala, aforo_maximo: aforo,
         inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 50 * 60_000).toISOString() });
     }
+    for (const i of llena) {
+      const otra = await crearSocia(admin, s);
+      await meter('reservas', { id: id('res'), studio_id: s, sesion_id: sesiones[i], socio_id: otra, estado: 'CONFIRMADA' });
+    }
     await meter('plazas_fijas', { id: pf, studio_id: s, socio_id: socio, sala_id: sala, tipo_clase_id: tipo, dia_semana: 1, hora_inicio: '13:00', vigencia_desde: '2028-01-01', estado: 'ACTIVA' });
     const materializar = async () => {
       const { error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: 3000, p_plaza_id: pf });
@@ -42,8 +47,14 @@ async function escenario(encendido: boolean, aforo: number, prueba: (c: { reserv
     await materializar();
     await materializar(); // la segunda pasada no duplica ni falla
     await prueba({
+      materializar,
+      cancelar: async i => {
+        const { data } = await admin.from('reservas').select('id').eq('studio_id', s).eq('socio_id', socio).eq('sesion_id', sesiones[i]).single();
+        const { error } = await admin.rpc('cancelar_reserva_plaza', { p_studio_id: s, p_reserva_id: data!.id, p_socio_id: socio, p_omitir_penalizacion: false });
+        assert.ok(!error, error?.message);
+      },
       reservadas: async () => {
-        const { data } = await admin.from('reservas').select('sesion_id').eq('studio_id', s).eq('estado', 'CONFIRMADA');
+        const { data } = await admin.from('reservas').select('sesion_id').eq('studio_id', s).eq('socio_id', socio).eq('estado', 'CONFIRMADA');
         return (data ?? []).map(r => sesiones.indexOf(r.sesion_id as string)).sort();
       },
       bono: async () => (await admin.from('suscripciones').select('sesiones_restantes').eq('id', bonoId).single()).data!.sesiones_restantes as number,
@@ -62,4 +73,17 @@ test('encendido: las dos primeras fechas gastan la bolsa, el resto queda sin res
     assert.deepEqual(await c.reservadas(), [0, 1]);
     assert.equal(await c.bono(), 10);
   });
+});
+
+test('cancelar a tiempo devuelve la clase a la bolsa y la gasta la siguiente fecha, sin reservar otra vez la cancelada', async () => {
+  await escenario(true, 10, async c => {
+    await c.cancelar(0);
+    await c.materializar();
+    assert.deepEqual(await c.reservadas(), [1, 2]);
+    assert.equal(await c.bono(), 10);
+  });
+});
+
+test('con la primera clase llena, la bolsa va a las dos siguientes', async () => {
+  await escenario(true, 1, async c => assert.deepEqual(await c.reservadas(), [1, 2]), [0]);
 });
