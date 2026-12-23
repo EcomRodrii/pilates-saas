@@ -724,7 +724,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/soluciones/programa-de-gestion-para-estudio-de-pilates',
     titulo: 'Programa de gestión para estudios de Pilates en España',
     descripcion:
-      'Gestiona plazas fijas de Reformer, clases de suelo, bonos y cuotas. Calcula con ejemplos si tu estudio entra en el plan gratuito de 150 reservas en 30 días.',
+      'Gestiona plazas fijas de Reformer, clases de suelo, bonos y cuotas. Calcula si superas las 150 reservas en los últimos 30 días. Empieza gratis, sin tarjeta.',
     grupo: 'soluciones',
     etiqueta: 'Programa de gestión',
     resumen: 'El programa que lleva el estudio entero: reservas, bonos, cobros, facturas y equipo.',
