@@ -179,6 +179,23 @@ test('baja programada: la clase posterior se puede comprar, con el resto de comp
     const comprada = await c.bono(1);
     assert.equal((await c.reservar(despues)).error, null);
     assert.equal(await c.saldo(comprada), 0);
+    // Con el bono ya gastado, no se le vuelve a cobrar la plaza que ya tiene.
+    const repetida = await antesDeCobrar(despues);
+    assert.equal(!repetida.ok && repetida.codigo, 'ya-reservada');
+  });
+});
+
+// Límite conocido: el tope de la cuota se mira aunque la clase ya no la pague ella.
+test('baja programada: con el tope del mes agotado, la clase posterior de ese mes no se vende; la del siguiente, sí', async () => {
+  await conEstudio(async c => {
+    await c.cuota({ limite_mensual: 1 }, { fecha_fin: '2028-01-15', baja_al_vencer: true });
+    assert.equal((await c.reservar(await c.clase(4))).error, null);
+    const antesDeCobrar = async (sesionId: string) => comprobarPlazaAntesDeCobrar(admin, {
+      studioId: c.studioId, sesionId, socioId: c.socio, email: null, spotId: null, conCompra: true,
+    });
+    const mismoMes = await antesDeCobrar(await c.clase(17));
+    assert.equal(!mismoMes.ok && mismoMes.codigo, 'limite-mensual');
+    assert.deepEqual(await antesDeCobrar(await c.clase(40)), { ok: true });
   });
 });
 

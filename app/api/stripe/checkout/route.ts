@@ -41,7 +41,7 @@ import { mapCodigoDescuento } from '@/lib/supabase-data';
 import type { RowCodigosDescuento } from '@/lib/db-types';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { cierreDeReserva, comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
-import { compraPagaLaClase } from '@/lib/reservas/plaza-antes-de-cobrar';
+import { compraPagaLaClase, MENSAJES_PLAZA } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { caducidadCheckoutDeClase } from '@/lib/billing/bizum-clase';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
@@ -627,8 +627,12 @@ export async function POST(req: NextRequest) {
       if (new Date(sesion.inicio as string).getTime() <= Date.now()) {
         return conCorsWidget(req, NextResponse.json({ error: 'Esta clase ya ha empezado' }, { status: 409 }));
       }
-      const { data: tiposDelPlan } = await admin
+      const { data: tiposDelPlan, error: errTiposDelPlan } = await admin
         .from('plan_tipos_clase').select('tipo_clase_id').eq('plan_id', body.planId);
+      // Sin poder leer qué cubre el plan no se cobra: podría venderse algo que no paga esta clase.
+      if (errTiposDelPlan) {
+        return conCorsWidget(req, NextResponse.json({ error: MENSAJES_PLAZA.error, codigo: 'error' }, { status: 503 }));
+      }
       if (tiposDelPlan && tiposDelPlan.length > 0 && !tiposDelPlan.some(t => t.tipo_clase_id === sesion.tipo_clase_id)) {
         return conCorsWidget(req, NextResponse.json({ error: 'Este plan no cubre el tipo de esta clase' }, { status: 400 }));
       }
