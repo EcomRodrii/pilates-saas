@@ -86,7 +86,7 @@ const COMPARATIVAS = [
 const FAQ = [
   {
     q: '¿En qué formato tengo que exportar mis datos?',
-    a: 'CSV — el importador detecta solas comas, punto y coma (el formato habitual de Excel en español) o tabuladores.',
+    a: 'CSV — el importador detecta comas, punto y coma (el formato habitual de Excel en español) o tabuladores.',
   },
   {
     q: '¿Se pierden las tarjetas guardadas de mis clientes?',
@@ -179,10 +179,10 @@ export default function CambiarDeSoftwarePage() {
         <div className="cs-ancho cs-heroe-rejilla">
           <div>
             <p className="cs-pildora">Cambiarte de software</p>
-            <h1 className="cs-h1">Cámbiate a Tentare, <span>sin perder nada.</span></h1>
+            <h1 className="cs-h1">Cámbiate a Tentare <span>con tus datos revisados.</span></h1>
             <p className="cs-entrada">
               Tu <strong>estudio de Pilates</strong> se lleva sus clientes, sus bonos, su calendario y su historial. Lo haces tú misma en
-              el panel, sin parar el estudio.
+              el panel. Revisa los saldos y las reservas antes de abrir la nueva agenda.
             </p>
             <div className="cs-acciones">
               <Link href="/crear-estudio" className="cs-boton cs-boton-oscuro">{CTA_ALTA} <ArrowRight size={16} /></Link>
@@ -274,6 +274,21 @@ export default function CambiarDeSoftwarePage() {
               </li>
             ))}
           </ol>
+          <fieldset id="comprobar-migracion" className="cs-revision">
+            <legend>Antes de cerrar tu programa anterior</legend>
+            {[
+              'He guardado la exportación original y revisado las filas duplicadas o pendientes.',
+              'He comparado el saldo y la caducidad de un bono, una cuota y una recuperación, si corresponde.',
+              'He cotejado las reservas de la próxima semana por sala y las plazas fijas de cada grupo.',
+              'He revisado las reservas y cancelaciones recibidas después de exportar los datos.',
+              'He confirmado en qué sistema se cobrará cada próxima cuota para evitar cargos duplicados.',
+              'He avisado a mis clientes del nuevo enlace de reservas y de que tendrán que volver a introducir la tarjeta.',
+            ].map((texto) => (
+              <label key={texto}><input type="checkbox" autoComplete="off" /><span>{texto}</span></label>
+            ))}
+            <p>Esta lista es para tu revisión manual. Marcarla no importa datos, no cambia cobros ni cancela tu contrato.</p>
+            <Link href="/ayuda/clientes/importar-clientes" className="cs-enlace">Revisar los pasos de importación <ArrowRight size={16} /></Link>
+          </fieldset>
         </div>
       </section>
 
@@ -419,6 +434,11 @@ export default function CambiarDeSoftwarePage() {
         .cs-acta li svg { color: var(--w-exito); }
         .cs-acta-boton { display: block; margin-top: 6px; padding: 12px; border-radius: 12px; background: var(--w-olive); color: var(--w-sand); text-align: center; font-size: 14px; font-weight: 600; }
 
+        .cs-revision { max-width: 760px; min-width: 0; margin: 56px auto 0; padding: clamp(16px, 4vw, 32px); border: 1px solid var(--w-linea-fuerte); border-radius: 20px; color: var(--w-texto); }
+        .cs-revision legend { padding: 0 8px; max-width: 100%; font-size: clamp(20px, 3vw, 26px); font-weight: 600; line-height: 1.2; }
+        .cs-revision label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; cursor: pointer; line-height: 1.5; }
+        .cs-revision input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--w-olive); }
+        .cs-revision p { margin: 12px 0 16px; font-size: 14px; color: var(--w-texto-2); }
         .cs-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 28px; counter-reset: paso; }
         .cs-pasos li { position: relative; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.5; color: var(--w-texto-2); }
         .cs-pasos li:not(:last-child)::after { content: ''; position: absolute; top: 18px; left: 52px; right: -16px; border-top: 1.5px dashed var(--w-linea-fuerte); }
