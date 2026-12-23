@@ -1327,7 +1327,7 @@ export async function fetchPublicStudioData(
       citas: (citasRes.data ?? []).map(mapCita),
       plazasFijas: (plazasRes.data ?? []).map(mapPlazaFija),
       saldoClaseFija: await saldoDeClaseFija(admin, {
-        studioId, socioId: socio.id,
+        studioId, socioId: sid,
         salaIds: [...new Set((plazasRes.data ?? []).map(mapPlazaFija).filter(p => p.estado === 'ACTIVA').map(p => p.salaId))],
       }),
       favoritos: (favRes.data ?? []).map((r) => mapFavoritoClase(r as RowFavoritosClase)),
