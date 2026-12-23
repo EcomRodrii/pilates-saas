@@ -41,7 +41,7 @@ const VISIBLES = 3;
 const VISIBLES_CONFIGURAR = 6;
 // Imágenes propias (`public/inicio`, 2:1). La tarjeta que no tiene una sigue con su ilustración de la guía.
 const IMAGEN_DE_TARJETA: Partial<Record<TarjetaInicio['id'], string>> = {
-  estudio: 'estudio', salas: 'sala', instructoras: 'equipo', tarifas: 'bono', cobros: 'cobros', marca: 'app',
+  estudio: 'estudio', salas: 'sala', instructoras: 'equipo', tarifas: 'bono', cobros: 'cobros', marca: 'app', alumnas: 'clientas',
 };
 const IMAGEN_DE_CONTEXTUAL: Partial<Record<string, string>> = { 'compartir-enlace': 'apertura' };
 
