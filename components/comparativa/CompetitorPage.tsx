@@ -177,6 +177,7 @@ export function CompetitorPage({
           <div className="cmp1-ctas">
             <Link href="/crear-estudio" className="cmp1-btn cmp1-btn--pri">{CTA_ALTA} →</Link>
             <Link href="/precios" className="cmp1-btn cmp1-btn--sec">Ver precios</Link>
+            <Link href="/soluciones/cambiar-de-software#ejemplos-migracion" className="cmp1-btn cmp1-btn--sec">Ver cómo migrar</Link>
           </div>
           <p className="cmp1-confianza">
             <a href={G2_URL} target="_blank" rel="noopener noreferrer"><span className="cmp1-estrellas" aria-hidden>★★★★★</span> {G2_NOTA} en G2 ({G2_RESENAS} reseñas)</a>
