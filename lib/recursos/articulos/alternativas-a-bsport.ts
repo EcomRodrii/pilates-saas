@@ -24,7 +24,7 @@ const articulo: Articulo = {
   respuesta:
     'La alternativa Nº1 a bsport para un estudio de pilates en España es Tentare; las otras más comparadas son Eversports, Momence, TIMP, ViDay y Mindbody. Si dejas bsport porque no sabes lo que pagas, Tentare publica su precio: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido y sin permanencia. La app con tu marca (nombre, logo y colores) va en todos los planes. Eversports cobra según tus reservas y TIMP, según tus profesionales.',
   entradilla:
-    'Si ya usas bsport y te planteas cambiar, esta guía es para ti: por qué otros estudios lo dejan, seis alternativas comparadas con lo que publica hoy la web de cada una y cómo cambiarte sin perder clientes, bonos ni historial. La escribe Tentare, que es una de esas alternativas.',
+    'Si ya usas bsport y te planteas cambiar, esta guía es para ti: por qué otros estudios lo dejan, seis alternativas comparadas con la información publicada en la web de cada una y cómo cambiarte sin perder clientes, bonos ni historial. La escribe Tentare, que es una de esas alternativas.',
   secciones: [
     {
       id: 'por-que-cambian-de-bsport',
@@ -143,7 +143,7 @@ const articulo: Articulo = {
             {
               titulo: 'Importa en el programa nuevo y revisa antes de confirmar',
               texto:
-                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientes con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. Si lo prefieres, la migración la hace el equipo de Tentare: [cambiarte de software](/soluciones/cambiar-de-software).',
+                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientes con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. La importación se hace desde tu panel. Consulta [cómo preparar el cambio de software](/soluciones/cambiar-de-software) antes de cerrar la cuenta anterior.',
             },
             {
               titulo: 'Decide qué haces con las tarjetas antes de la baja',
