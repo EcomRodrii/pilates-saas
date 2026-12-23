@@ -5,10 +5,16 @@ import { claveEnvio } from './clave-envio.ts';
 import { enviarEmailTransaccional } from './send-server.ts';
 import { enviarEmailesCambioClase } from './enviar-cambio-clase.ts';
 
+// El CI trae variables de base de datos de mentira: las consultas de plantilla y marca también pasan por `fetch`. Solo
+// lo que va a Resend cuenta como envío; el resto contesta vacío y no sale a la red.
+const esEnvio = (url: unknown) => new URL(url instanceof Request ? url.url : String(url)).hostname === 'api.resend.com';
+const sinFilas = () => new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+
 function proveedor(respuestas: Array<{ status: number; body: unknown }>) {
   const claves: (string | null)[] = [];
   const original = globalThis.fetch;
-  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    if (!esEnvio(url)) return sinFilas();
     claves.push(new Headers(init?.headers).get('idempotency-key'));
     const r = respuestas.shift() ?? { status: 200, body: { id: 'de-mas' } };
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } });
@@ -57,7 +63,8 @@ test('un aviso a muchas sale de cuatro en cuatro y un 429 no pierde a ninguna', 
   process.env.RESEND_API_KEY = 're_prueba';
   const original = globalThis.fetch;
   let enVuelo = 0, maximo = 0, llamadas = 0;
-  globalThis.fetch = (async () => {
+  globalThis.fetch = (async (url: unknown) => {
+    if (!esEnvio(url)) return sinFilas();
     const n = ++llamadas;
     maximo = Math.max(maximo, ++enVuelo);
     await new Promise((r) => setTimeout(r, 5));
