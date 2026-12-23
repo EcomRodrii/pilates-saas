@@ -78,6 +78,21 @@ export function agruparIncidencias(errores: readonly ErrorDeFila[]): GrupoIncide
   return [...grupos.values()].sort((a, b) => b.cuantas - a.cuantas);
 }
 
+/**
+ * Las filas que no han entrado, con su número en el ARCHIVO: las descartadas al revisarlo y las que rechaza el
+ * servidor, que numera solo las que recibe.
+ */
+export function filasSinImportar(
+  validadas: readonly { fila: number; estado: string; motivo?: string; datos: { email?: string } }[],
+  errores: readonly ErrorDeFila[] = [],
+): (ErrorDeFila & { email: string })[] {
+  const enviadas = validadas.filter(v => v.estado === 'ok');
+  return [
+    ...validadas.filter(v => v.estado === 'error').map(v => ({ fila: v.fila, email: v.datos.email ?? '', motivo: v.motivo ?? 'Error' })),
+    ...errores.map(e => ({ ...e, email: e.email ?? '', fila: enviadas[e.fila - 1]?.fila ?? e.fila })),
+  ].sort((a, b) => a.fila - b.fila);
+}
+
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 export function incidenciasDeImportacion(r: ResultadoParaIncidencias): IncidenciasDeEntidad {

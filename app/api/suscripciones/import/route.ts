@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { emailValido, parsearFecha, normalizarEstadoMembresia } from '@/lib/csv';
+import { emailValido, motivoFechaIlegible, parsearFecha, normalizarEstadoMembresia } from '@/lib/csv';
 import { uid, hoyEnEstudio } from '@/lib/utils';
 import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
@@ -140,6 +140,13 @@ export async function POST(req: NextRequest) {
     }
     if (planesConCupo.has(plan.id)) {
       errores.push({ fila: numFila, email: emailRaw, motivo: `«${planNombre}» tiene una etapa de lanzamiento con plazas limitadas en curso: véndelo desde el mostrador` });
+      return;
+    }
+
+    // ⚠️ Antes de rellenar ningún hueco: una fecha ilegible no es una celda vacía.
+    const fechaIlegible = motivoFechaIlegible(f.fechaInicio, f.fechaFin);
+    if (fechaIlegible) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: fechaIlegible });
       return;
     }
 

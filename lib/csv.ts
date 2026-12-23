@@ -370,8 +370,11 @@ export function inferirOrdenFecha(valores: (string | null | undefined)[]): Orden
   for (const v of valores) {
     const m = (v ?? '').trim().match(RE_FECHA_NUM);
     if (!m) continue;
-    if (+m[1] > 12) primeroSobre12 = true;
-    if (+m[2] > 12) segundoSobre12 = true;
+    // Una fecha que no existe (31/11/2026, 25/13/2026) no prueba el formato de la columna. Contarla le daba la
+    // vuelta al resto de las fechas, y un bono caducado de OTRA fila pasaba a estar vigente. El 11/31/2026 sí
+    // cuenta como americana: en español no tiene lectura posible.
+    if (+m[1] > 12 && parsearFecha(v, 'dma')) primeroSobre12 = true;
+    if (+m[2] > 12 && +m[2] <= 31 && +m[1] >= 1 && +m[1] <= 12) segundoSobre12 = true;
   }
   // Solo se cambia a americano cuando la columna lo demuestra Y no se contradice.
   // Si aparecen las dos señales, el archivo mezcla formatos: no hay lectura
@@ -390,9 +393,9 @@ export function parsearFecha(
 ): string | null {
   const s = (celda ?? '').trim();
   if (!s) return null;
-  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); // ISO: YYYY-MM-DD
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/); // ISO: YYYY-MM-DD
   if (m) return fechaValidaISO(+m[1], +m[2], +m[3]);
-  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); // DD/MM/YYYY o MM/DD/YYYY
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?!\d)/); // DD/MM/YYYY o MM/DD/YYYY («22026» no es un año)
   if (m) {
     const [dia, mes] = orden === 'mda' ? [+m[2], +m[1]] : [+m[1], +m[2]];
     return fechaValidaISO(+m[3], mes, dia);
@@ -406,6 +409,8 @@ export function parsearFecha(
   // Fechas con nombre de mes, en cualquier orden razonable (día-mes-año o
   // mes-día-año). Se localiza el mes por palabra y se reparten los números.
   const norm = s.toLowerCase().normalize('NFD').replace(RE_DIACRITICOS, '');
+  m = norm.match(/^(\d{1,2})[-/.\s]+([a-z]{3,10})\.?[-/.\s]+(\d{4}|\d{2})(?=$|[\sT,])/i); // «30-nov-26», la fecha corta de Excel («15 mar 10:30» no lleva año)
+  if (m && m[2] in MESES) return fechaValidaISO(m[3].length === 4 ? +m[3] : anioDe2Digitos(+m[3]), MESES[m[2]], +m[1]);
   const tokens = norm.split(/[\s,]+/).filter((t) => t && t !== 'de' && t !== 'del');
   let mes: number | null = null;
   const nums: number[] = [];
@@ -420,6 +425,19 @@ export function parsearFecha(
     if (dia != null) return fechaValidaISO(anio, mes, dia);
   }
   return null;
+}
+
+// Lo que otros programas escriben cuando NO hay fecha («-», «N/A», «0000-00-00»;
+// «00/01/1900» es lo que pinta Excel en una celda de fecha vacía).
+const RE_SIN_FECHA = /^(?:[-–—./:\s0?]+|0?0\/0?1\/(?:19)?00|n[./]?[ad]\.?|s\/[fd]|null|none|sin fecha|no consta)$/i;
+
+/**
+ * ¿La celda traía una fecha y se va a perder? `parsearFecha` devuelve null tanto
+ * para una celda vacía como para un 31/02, y solo lo segundo hay que avisarlo.
+ */
+export function seDescartaFecha(celda: string | null | undefined, orden: OrdenFecha = 'dma'): boolean {
+  const s = (celda ?? '').trim();
+  return s !== '' && !RE_SIN_FECHA.test(s) && parsearFecha(s, orden) === null;
 }
 
 /**
@@ -474,6 +492,14 @@ export interface FilaValidada {
   // motivo para descartar la fila (el teléfono no es obligatorio y los
   // exports viejos traen formatos raros de verdad). Solo estado 'ok' lo lleva.
   avisoTelefono?: boolean;
+  // Tampoco bloquea: la fila entra, pero esa fecha se pierde y hay que decirlo.
+  fechasDescartadas?: FechaDescartada[];
+}
+
+/** Una fecha que venía en el archivo y no se puede guardar: no existe (31/02) o no se entiende. */
+export interface FechaDescartada {
+  campo: 'fecha_alta' | 'fecha_nacimiento';
+  valor: string;
 }
 
 /**
@@ -554,7 +580,14 @@ export function validarFilas(
     if (email) emailsVistos.add(email);
     else nombresSinEmailVistos.add(clave);
     const avisoTelefono = !!telefono && !telefonoValido(telefono);
-    return { ...base, estado: 'ok' as const, ...(avisoTelefono ? { avisoTelefono: true } : {}) };
+    const fechasDescartadas = (['fecha_alta', 'fecha_nacimiento'] as const)
+      .map((campo) => ({ campo, valor: val(fila, mapeo[campo]) }))
+      .filter((f) => seDescartaFecha(f.valor, orden));
+    return {
+      ...base, estado: 'ok' as const,
+      ...(avisoTelefono ? { avisoTelefono: true } : {}),
+      ...(fechasDescartadas.length > 0 ? { fechasDescartadas } : {}),
+    };
   });
 }
 
@@ -655,11 +688,40 @@ export interface FilaMembresiaValidada {
   datos: FilaMembresia;
   estado: 'ok' | 'error';
   motivo?: string;
+  /** Es una membresía, solo que con una fecha que corregir: no se importa, pero cuenta para reconocer el archivo. */
+  fechaIlegible?: true;
 }
 
 /** El estado del CSV en el enum de suscripciones, o `null` si viene vacío o no se entiende (ver `leerEstadoMembresia`). */
 export function normalizarEstadoMembresia(celda: string): EstadoSuscripcion | null {
   return leerEstadoMembresia(celda).estado;
+}
+
+const RE_NO_SE_SABE = /^(?:(?=.*\?)[-–—./:\s0?]+|no consta)$/i; // «?», «??/??/????»
+
+/**
+ * Por qué NO se importa un bono o una cuota con una fecha que no existe (31/11/2026) o no se entiende.
+ *
+ * ⚠️ Es dinero: leída como celda vacía, el servidor rellena el hueco (sin fin, la duración de la tarifa;
+ * sin inicio, hoy) y un bono caducado volvía a entrar vigente y con todas sus sesiones. Lo comprueban la
+ * pantalla y el servidor (`/api/suscripciones/import`). «?» y «no consta» tampoco valen aquí como vacío: dicen
+ * que no se sabe, no que no caduque.
+ *
+ * El ejemplo no puede ser 25/12/2026: en un archivo americano cambiaría cómo se leen las demás filas al volver a
+ * subirlo. Ahí se pide mes/día/año, que además conserva la pista del formato.
+ */
+export function motivoFechaIlegible(
+  inicio: string | null | undefined, fin: string | null | undefined, orden: OrdenFecha = 'dma',
+): string | null {
+  const ilegible = (celda: string | null | undefined) => seDescartaFecha(celda, orden) || RE_NO_SE_SABE.test((celda ?? '').trim());
+  const ejemplo = orden === 'mda' ? '12/25/2026 (mes/día/año)' : '2026-12-25 (año-mes-día)';
+  if (ilegible(inicio)) {
+    return `No entiendo la fecha de inicio «${inicio!.trim()}»: no existe o no es una fecha. Escríbela como ${ejemplo}, o déjala vacía si empieza hoy.`;
+  }
+  if (ilegible(fin)) {
+    return `No entiendo la fecha de fin «${fin!.trim()}»: no existe o no es una fecha. Escríbela como ${ejemplo}, o déjala vacía si dura lo que dice la tarifa.`;
+  }
+  return null;
 }
 
 /** Aplica el mapeo y valida las filas de membresías (email y plan obligatorios). */
@@ -705,6 +767,8 @@ export function validarFilasMembresia(
         motivo: `No entiendo el saldo «${sesionesRaw}». Déjalo en un número (4) o vacío para dar el bono completo.`,
       };
     }
+    const fechaIlegible = motivoFechaIlegible(val(fila, mapeo.fecha_inicio), val(fila, mapeo.fecha_fin), orden);
+    if (fechaIlegible) return { ...base, estado: 'error' as const, motivo: fechaIlegible, fechaIlegible: true as const };
     return { ...base, estado: 'ok' as const };
   });
 }

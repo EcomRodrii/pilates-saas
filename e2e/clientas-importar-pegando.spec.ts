@@ -155,3 +155,21 @@ test('un cliente sin email también se importa, y viaja sin email', async ({ pag
   await expect.poll(() => importadas.length).toBe(1);
   expect(JSON.parse(importadas[0]).rows[0]).toMatchObject({ nombre: 'Ana', apellidos: 'Sin Correo', email: '' });
 });
+
+test('desde un archivo: un 31/02 se señala antes y después de importar, y no dice «Todo limpio»', async ({ page }) => {
+  const { importadas } = await montarCon(page, { encendido: false });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'clientes.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Nombre;Email;Fecha de nacimiento\nAna;ana.pegada@example.com;02/06/1990\nBea;bea.pegada@example.com;31/02/1988\n'),
+  });
+  const motivo = 'La fecha de nacimiento «31/02/1988» no es válida: no se importa';
+  await expect(page.getByTestId('fechas-descartadas')).toContainText(`#2 Bea · ${motivo}`, { timeout: 20_000 });
+  await expect(page.locator('table').getByText('Listo, sin la fecha')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Importar 2 clientes' }).click();
+  await expect(page.getByText('2 clientes importados')).toBeVisible({ timeout: 20_000 });
+  expect(importadas).toHaveLength(1);
+  await expect(page.getByText('1 con una fecha que no es válida.')).toBeVisible();
+  await expect(page.getByText(motivo)).toBeVisible();
+  await expect(page.getByText('Todo limpio.')).toHaveCount(0);
+});

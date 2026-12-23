@@ -258,6 +258,22 @@ test('validarFilas deja fechaAlta null si la columna no se mapea o es ilegible (
   assert.equal(f[0].datos.fechaAlta, null);
 });
 
+test('⚠️ una fecha que no existe no invalida la fila, pero queda señalada (31/02/1988)', () => {
+  const m = autoMapear(['Nombre', 'Email', 'Fecha de alta', 'Fecha de nacimiento']);
+  const [mala, buena, vacia, relleno, excel] = validarFilas([
+    ['Ana', 'ana@b.com', '15/03/2022', '31/02/1988'],
+    ['Bea', 'bea@b.com', '16/03/2022', '29/02/1988'], // bisiesto: existe
+    ['Eva', 'eva@b.com', '', ''],
+    ['Iris', 'iris@b.com', 'N/A', '0000-00-00'],
+    ['Olga', 'olga@b.com', 'No consta', '00/01/1900'], // Excel, celda de fecha vacía
+  ], m);
+  assert.equal(mala.estado, 'ok');
+  assert.equal(mala.datos.fechaNacimiento, null);
+  assert.deepEqual(mala.fechasDescartadas, [{ campo: 'fecha_nacimiento', valor: '31/02/1988' }]);
+  assert.equal(buena.datos.fechaNacimiento, '1988-02-29');
+  for (const f of [buena, vacia, relleno, excel]) assert.equal(f.fechasDescartadas, undefined, f.datos.nombre);
+});
+
 // ── Importación de membresías ────────────────────────────────────────────────
 
 test('autoMapearMembresia reconoce email, plan, saldo y fechas (ES/EN)', () => {

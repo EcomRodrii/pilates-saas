@@ -28,7 +28,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { IconoAviso } from '@/lib/iconos';
 import { franjasSemanales, nombreDiaSemana, numeroDeClientasFijas, plazaEnFranja, type FranjaSemanal } from '@/lib/plazas-fijas-slot';
 import { cn, fechaCortaEstudio, hoyEnEstudio } from '@/lib/utils';
-import { cuotaParaPlazaFija } from '@/lib/plazas-fijas-reglas';
+import { cuotaParaPlazaFija, frenaElReparto, MOTIVO_REPARTO } from '@/lib/plazas-fijas-reglas';
 import { avisoLimiteSemanal, enumerar, textoYaGuardadas, type ClaseFijaGuardada } from '@/lib/plazas-fijas-guardadas';
 import { DURACIONES_POR_DEFECTO, etiquetaDuracion, vigenciaHastaDeDuracion } from '@/lib/clases-fijas-reglas';
 import type { PlazaFija } from '@/lib/types';
@@ -235,7 +235,9 @@ export function DialogoPlazaFija({
         </p>
         {(sinNingunaCuota || noCubiertas.length > 0) && (
           <p role="status" className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs font-medium text-warning">
-            {sinNingunaCuota
+            {(sinNingunaCuota ? [null] : noCubiertas.map(f => f.tipoClaseId)).some(t => frenaElReparto(socioId, suscripciones, planesTarifa, hoy, t))
+              ? MOTIVO_REPARTO
+              : sinNingunaCuota
               ? 'No tiene ninguna cuota activa, así que no se le puede dar clase fija todavía. Asígnale primero una cuota.'
               : elegidas.length > 1
                 ? `Su cuota no incluye ${enumerar(noCubiertas.map(etiquetaFranja))}: elige clases que cubra, o cámbiale la cuota.`

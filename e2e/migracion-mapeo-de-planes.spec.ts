@@ -285,6 +285,36 @@ test.describe('Tenti en Analizar: piensa solo mientras analiza', () => {
     await expect(page.locator('[data-tenti-icono]')).toHaveCount(1);
   });
 
+  test('un bono con la fecha de fin mal escrita no se envía, y el acta lo cuenta con su motivo', async ({ page }) => {
+    await mockBackend(page);
+    await page.route('**/api/migracion/analizar**', route => json(route, {
+      ...ANALISIS,
+      archivos: [{
+        ...ANALISIS.archivos[0], columnas: ['email', 'membershipName', 'creditsRemaining', 'endDate'],
+        mapeo: { ...ANALISIS.archivos[0].mapeo, fecha_fin: 3 }, total: 2, ok: 1, errores: 1,
+      }],
+    }));
+    await seedSesionDeDuena(page);
+    const enviadas: { rows: { email: string }[] }[] = [];
+    await page.route('**/api/suscripciones/import**', route => {
+      enviadas.push(route.request().postDataJSON());
+      return json(route, { total: 1, importadas: 1, duplicadas: 0, errores: [] });
+    });
+    await subirYRevisar(page, [
+      'email,membershipName,creditsRemaining,endDate',
+      'maria@example.com,Bono 10 Reformer,4,31/11/2026',
+      'bego@example.com,Bono 10 Reformer,4,30/11/2026',
+    ].join('\n'));
+
+    await page.getByRole('button', { name: /^Importar 1 registro/ }).click();
+    await expect(page.getByText('Acta de migración')).toBeVisible({ timeout: 30_000 });
+    expect(enviadas).toHaveLength(1);
+    expect(enviadas[0].rows.map(f => f.email)).toEqual(['bego@example.com']);
+    await expect(page.getByText('1 importadas · 0 ya existían · 1 incidencias')).toBeVisible();
+    await expect(page.getByText(/No entiendo la fecha de fin «31\/11\/2026»/).first()).toBeVisible();
+    await expect(page.getByText(/¿Todo cuadra\? Ya está/)).toHaveCount(0);
+  });
+
   test('si una entidad falla, el acta lo dice con su cara: error, y la caja no es verde', async ({ page }) => {
     await mockBackend(page);
     await seedSesionDeDuena(page);

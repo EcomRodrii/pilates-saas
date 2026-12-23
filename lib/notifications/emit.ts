@@ -131,7 +131,7 @@ export async function emitirReservaAbandonada(
 // clase ya ha empezado", esta es "no aceptaste la plaza liberada a tiempo").
 export async function emitirReservaCancelada(
   admin: SupabaseClient,
-  p: { studioId: string; sesionId: string; socioId: string; reservaId: string; motivo?: 'rechazada' | 'expirada' | 'oferta_caducada' | 'plaza_ya_ocupada' | 'clase_ya_empezada' | 'clase_cancelada' | 'limite_semanal_propio' | 'limite_mensual_propio' | 'conflicto_horario_propio' | 'sin_entitlement_propio' },
+  p: { studioId: string; sesionId: string; socioId: string; reservaId: string; motivo?: 'rechazada' | 'expirada' | 'oferta_caducada' | 'plaza_ya_ocupada' | 'clase_ya_empezada' | 'clase_cancelada' | 'limite_semanal_propio' | 'limite_mensual_propio' | 'conflicto_horario_propio' | 'sin_entitlement_propio' | 'baja_cuota' },
 ): Promise<void> {
   try {
     const ctx = await ctxSesion(admin, p.studioId, p.sesionId);
@@ -172,7 +172,10 @@ export async function emitirReservaCancelada(
                     // mientras la oferta seguía abierta, no un fallo ajeno.
                     : p.motivo === 'sin_entitlement_propio'
                       ? ' Tu plan o bono ya no cubría esta clase, así que no hemos podido confirmarte esta plaza.'
-                      : '';
+                      // Baja efectiva: la clase era para después del último día de su cuota.
+                      : p.motivo === 'baja_cuota'
+                        ? ' Tu cuota está dada de baja y no cubre esta clase. Si tienes un bono, puedes volver a reservarla.'
+                        : '';
     await publish({
       type: EVENTOS.RESERVA_CANCELADA, studioId: p.studioId,
       data: { ...ctx, socioId: p.socioId, motivoTexto },
