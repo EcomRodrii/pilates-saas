@@ -94,7 +94,7 @@ globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = 
   return responder({});
 }) as typeof fetch;
 
-const { anotarConfirmacion, procesarConfirmacion } = await import('./cola-confirmacion.ts');
+const { anotarConfirmacion, cerrarSinEnviar, procesarConfirmacion } = await import('./cola-confirmacion.ts');
 const { barrerCorreosDeConfirmacion } = await import('@/lib/db/supabase-data-admin');
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, 'service', { auth: { persistSession: false } });
 
@@ -221,12 +221,12 @@ test('se agotan los reintentos: FALLIDA, no en bucle', async () => {
   assert.equal(fila().intentos, 7);
 });
 
-test('no se envía si está cancelada, en espera, la clase anulada, la reserva es de otro estudio o está apagado', async () => {
-  for (const caso of ['cancelada', 'espera', 'clase', 'otro-estudio', 'apagado']) {
+test('no se envía si está cancelada, la clase anulada, la reserva es de otro estudio o está apagado', async () => {
+  for (const caso of ['cancelada', 'clase', 'otro-estudio', 'apagado']) {
     preparar();
     await anotar();
     if (caso === 'otro-estudio') { reservar('CONFIRMADA', 'res-1', 'estudio-ajeno'); fila().creada_en = ahora(-20 * 60_000); }
-    else reservar(caso === 'cancelada' ? 'CANCELADA' : caso === 'espera' ? 'LISTA_ESPERA' : 'CONFIRMADA');
+    else reservar(caso === 'cancelada' ? 'CANCELADA' : 'CONFIRMADA');
     if (caso === 'clase') bd.sesiones[0].cancelada = true;
     if (caso === 'apagado') bd.plantillas_email.push({ studio_id: ESTUDIO, tipo: 'reserva', enviar: false });
     assert.deepEqual(await barrer(), { descartada: 1 }, caso);
@@ -279,6 +279,35 @@ test('pendiente de aprobación: espera sin gastar intentos y sale al aprobarla',
   assert.equal(fila().intentos, 0);
   bd.reservas[0].estado = 'CONFIRMADA';
   assert.deepEqual(await barrer(), { enviada: 1 });
+});
+
+test('en lista de espera aguarda: sale al aceptar la plaza y se cierra si la clase empieza antes', async () => {
+  preparar();
+  await anotar();
+  reservar('LISTA_ESPERA');
+  assert.deepEqual(await barrer(), { espera: 1 });
+  assert.equal(resend.llamadas, 0);
+  bd.reservas[0].estado = 'CONFIRMADA';
+  assert.deepEqual(await barrer(), { enviada: 1 });
+
+  preparar();
+  await anotar();
+  reservar('LISTA_ESPERA');
+  bd.sesiones[0].inicio = ahora(-1000);
+  assert.deepEqual(await barrer(), { descartada: 1 });
+  assert.equal(resend.llamadas, 0);
+});
+
+test('si sube sola de la lista de espera (que ya avisa) no se suma la confirmación', async () => {
+  preparar();
+  await anotar();
+  reservar('LISTA_ESPERA');
+  await barrer();
+  bd.reservas[0].estado = 'CONFIRMADA';
+  await cerrarSinEnviar(admin, { studioId: ESTUDIO, reservaId: 'res-1' }, 'avisada al subir de la lista de espera');
+  await barrer();
+  assert.equal(resend.llamadas, 0);
+  assert.equal(fila().estado, 'DESCARTADA');
 });
 
 test('sin intención anotada (mostrador, app, API) no hay correo ni al aprobar', async () => {

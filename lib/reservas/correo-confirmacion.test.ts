@@ -17,6 +17,8 @@ test('lo piden la web, el widget y el pago en línea, y nadie espera al proveedo
   assert.match(admin, /if \(p\.estado === 'CONFIRMADA' && \(p\.canal === 'pago' \|\| p\.correo\)\) \{\s*mandarCorreoReservaConfirmada\(admin, p, true\);/);
   // Aprobar u ofrecer no amplía canales: solo sale lo que ya estaba anotado.
   assert.ok(admin.includes('mandarCorreoReservaConfirmada(admin, p, false);'));
+  // La subida automática de la lista de espera tiene su propio correo: cierra la anotación.
+  assert.match(admin, /async function trasPromocionDeEspera[\s\S]{0,2000}await cerrarSinEnviar\(admin, \{ studioId: p\.studioId, reservaId \}/);
 });
 
 test('la web y el widget lo piden; la app de la alumna se identifica y no', () => {

@@ -65,11 +65,16 @@ async function vigente(admin: SupabaseClient, studioId: string, reservaId: strin
   const reserva = await leer<{ estado: string; sesion_id: string | null; socio_id: string | null }>(
     admin.from('reservas').select('estado, sesion_id, socio_id').eq('id', reservaId).eq('studio_id', studioId).maybeSingle());
   if (!reserva) return { que: 'sin-reserva' };
-  // Cuando el estudio la apruebe sale; si caduca, pasa a otro estado y se descarta.
-  if (reserva.estado === 'PENDIENTE_APROBACION') return { que: 'esperar' };
   const { estado, sesion_id: sesionId, socio_id: socioId } = reserva;
-  // La lista de espera tiene su propio correo al liberarse la plaza.
-  if (estado !== 'CONFIRMADA' || !sesionId || !socioId) return { que: 'descartar', motivo: `reserva ${estado}` };
+  // Aún puede confirmarse: cuando el estudio la apruebe o ella acepte la plaza que se le ofrezca, sale. Si sube sola
+  // desde la lista de espera, ese camino avisa por su cuenta y cierra la anotación (`cerrarSinEnviar`).
+  const pendiente = estado === 'PENDIENTE_APROBACION' || estado === 'LISTA_ESPERA';
+  if ((!pendiente && estado !== 'CONFIRMADA') || !sesionId || !socioId) return { que: 'descartar', motivo: `reserva ${estado}` };
+  if (pendiente) {
+    const clase = await leer<{ inicio: string; cancelada: boolean | null }>(admin.from('sesiones').select('inicio, cancelada').eq('id', sesionId).eq('studio_id', studioId).maybeSingle());
+    if (!clase || clase.cancelada || Date.parse(clase.inicio) <= Date.now()) return { que: 'descartar', motivo: `reserva ${estado}: la clase ya no admite confirmarla` };
+    return { que: 'esperar' };
+  }
   const [sesion, socia, ajuste] = await Promise.all([
     leer<{ inicio: string; cancelada: boolean | null }>(admin.from('sesiones').select('inicio, cancelada').eq('id', sesionId).eq('studio_id', studioId).maybeSingle()),
     leer<{ email: string | null }>(admin.from('socios').select('email').eq('id', socioId).eq('studio_id', studioId).maybeSingle()),
@@ -99,6 +104,16 @@ export async function anotarConfirmacion(
     avisar(new Error(`anotarConfirmacion: ${e instanceof Error ? e.message : String(e)}`), { studioId: p.studioId, reservaId: p.reservaId });
     return false;
   }
+}
+
+/** La plaza se ha avisado por otro correo: este ya no se debe. */
+export async function cerrarSinEnviar(
+  admin: SupabaseClient, p: { studioId: string; reservaId: string }, motivo: string,
+): Promise<void> {
+  try {
+    await admin.from(TABLA).update({ estado: 'DESCARTADA', ultimo_error: motivo, mensaje: null })
+      .eq('reserva_id', p.reservaId).eq('studio_id', p.studioId).eq('estado', 'PENDIENTE');
+  } catch { /* sin cola no hay nada que cerrar */ }
 }
 
 function conTope<T>(tarea: Promise<T>, ms: number): Promise<T> {

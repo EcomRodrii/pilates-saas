@@ -25,7 +25,7 @@ import { puertaPublica, catalogoPaginaOculta } from '@/lib/publico/acceso-pagina
 import { getThemePublicado } from '@/lib/theme-data';
 import { componerEmailTransaccional, enviarEmailTransaccional, entregarEmail, type DatosClaseEmail, type MensajeEmail } from '@/lib/emails/send-server';
 import { consultaMapa, textoCancelacion } from '@/lib/student/ficha-clase-textos';
-import { anotarConfirmacion, barrerConfirmaciones, procesarConfirmacion, type DepsConfirmacion } from '@/lib/reservas/cola-confirmacion';
+import { anotarConfirmacion, barrerConfirmaciones, cerrarSinEnviar, procesarConfirmacion, type DepsConfirmacion } from '@/lib/reservas/cola-confirmacion';
 import { uid, fechaLargaEstudio, horaEstudio, franjaLocalDe, hoyEnEstudio, inicioDelDiaEstudio, finDelDiaEstudio, masDias } from '@/lib/utils';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { escaparLike } from '@/lib/escapar-like';
@@ -2128,6 +2128,8 @@ async function trasPromocionDeEspera(admin: SupabaseClient, p: {
   const reservaId = (activa?.id as string | undefined) ?? null;
   let bonoConsumido = false;
   if (reservaId) {
+    // Subir sola ya tiene su correo («Se ha liberado tu plaza»): el de confirmación no se suma.
+    await cerrarSinEnviar(admin, { studioId: p.studioId, reservaId }, 'avisada al subir de la lista de espera');
     // La promoción ya lo decidió en su transacción (migr 20260930084105); si
     // no, como siempre.
     const d = await decisionDeLaConfirmacion(admin, p.studioId, reservaId);
