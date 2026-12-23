@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { esMensajeTecnico, mensajeSeguro, mensajeHttp, mensajeDeFalloAlGuardar, ERROR_GENERICO } from './errores.ts';
+import { esMensajeTecnico, mensajeSeguro, mensajeHttp, mensajeDeFalloAlGuardar, ERROR_GENERICO, ERROR_TARDANZA } from './errores.ts';
 
 // Los casos de "técnico" salen de fugas REALES que había en producción: cada
 // cadena de aquí llegó a mostrarse tal cual en la pantalla de una dueña de
@@ -20,6 +20,8 @@ const TECNICOS = [
   'NetworkError when attempting to fetch resource.',
   'TypeError: Cannot read properties of undefined (reading \'id\')',
   'PGRST116',
+  'canceling statement due to statement timeout',
+  'deadlock detected',
   '{"code":"23505","details":null}',
   'Error\n    at Object.<anonymous> (/app/route.ts:12:5)',
 ];
@@ -239,4 +241,15 @@ test('cambiar la fecha con una renovación completándose sola: se explica, no e
   const m = mensajeDeFalloAlGuardar({ code: '42501', message: 'ENTREGA_RENOVACION_PENDIENTE' });
   assert.match(m, /se está completando sola/);
   assert.notEqual(m, ERROR_GENERICO);
+});
+
+test('⚠️ un corte de la base por tardanza se dice en castellano y con qué hacer', () => {
+  const corte = { code: '57014', message: 'canceling statement due to statement timeout' };
+  assert.equal(mensajeDeFalloAlGuardar(corte), ERROR_TARDANZA);
+  assert.equal(mensajeDeFalloAlGuardar({ message: corte.message }), ERROR_TARDANZA); // sin código
+  assert.match(ERROR_TARDANZA, /vuelve a intentarlo/);
+  // Los otros cortes no salen en inglés tampoco.
+  for (const m of ['deadlock detected', 'connection terminated unexpectedly', 'could not serialize access due to concurrent update']) {
+    assert.equal(mensajeDeFalloAlGuardar({ message: m }), ERROR_GENERICO, m);
+  }
 });

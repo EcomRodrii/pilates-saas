@@ -12,6 +12,7 @@ import {
   type CampoSocia, type ParsedCsv, type FilaSocia,
 } from '@/lib/csv';
 import { esArchivoTabularValido, leerArchivoTabular, ACCEPT_ARCHIVO_TABULAR, MENSAJE_ARCHIVO_NO_VALIDO } from '@/lib/importar-archivo';
+import { motivoFechaDescartada, resumirImportacion } from '@/lib/importar-resumen';
 import { importarSocias, type ResultadoImport } from '@/lib/api-client';
 import {
   leerPegado, tablaPegada, mapeoPegado, mapeoConservado, columnasConFechaDeExcel, columnasDeSalud, camposConSalud,
@@ -65,6 +66,9 @@ export default function ImportarSociasPage() {
   const [pideMayoresDeEdad, setPideMayoresDeEdad] = useState(false);
   const [confirmaMayores, setConfirmaMayores] = useState(false);
   const [resultado, setResultado] = useState<ResultadoImport | null>(null);
+  // Se calcula al importar y se guarda: después, las recién importadas ya están
+  // en la lista y la revisión las daría por duplicadas.
+  const [resumen, setResumen] = useState<ReturnType<typeof resumirImportacion> | null>(null);
   // Se fija SOLO al terminar de cargar el archivo (con el mapeo recién
   // autodetectado, antes de que el usuario toque nada) — es la señal de "no
   // hemos sabido interpretar las columnas", no un estado que reaparezca cada
@@ -113,6 +117,10 @@ export default function ImportarSociasPage() {
   // Una columna de salud relacionada con un campo de la clienta saldría del
   // navegador (y unas etiquetas las ve todo el equipo): no se importa.
   const saludRelacionada = (avisosPegado?.saludRelacionada.length ?? 0) > 0;
+  // Las columnas con fechas de Excel ya se avisan enteras; aquí, las sueltas.
+  const conFechaPerdida = validadas.filter((f) => f.fechasDescartadas?.some(
+    (d) => !avisosPegado?.fechasDeExcel.includes(parsed?.headers[mapeo[d.campo]] || `Columna ${mapeo[d.campo] + 1}`),
+  ));
   const puedeImportar = obligatoriosMapeados && conteo.ok > 0 && !importando && !demasiadasPegadas && !saludRelacionada;
   // Al pasar al paso 2 tras pegar, el cuadro desaparece: el foco va al resumen
   // (si no, cae al `body` y un lector de pantalla no se entera del cambio).
@@ -199,6 +207,8 @@ export default function ImportarSociasPage() {
     setImportando(false);
     if (r.codigo === 'CONFIRMA_MAYORES_DE_EDAD') { setPideMayoresDeEdad(true); return; }
     setResultado(r);
+    // Si falló, solo se enseña lo que diga el servidor: no hay nada importado que matizar.
+    setResumen(r.error ? { frase: '', problemas: r.errores } : resumirImportacion(validadas, r));
     setPaso(3);
   }
 
@@ -209,6 +219,7 @@ export default function ImportarSociasPage() {
     setTextoPegado('');
     setNombreArchivo('');
     setResultado(null);
+    setResumen(null);
     setPideMayoresDeEdad(false);
     setConfirmaMayores(false);
     setErrorCarga(null);
@@ -473,6 +484,24 @@ export default function ImportarSociasPage() {
             <Contador color="#A8442A" valor={conteo.err} label="Con errores (se omiten)" Icon={AlertTriangle} />
           </div>
 
+          {conFechaPerdida.length > 0 && (
+            <ul className="text-[13px]" data-testid="fechas-descartadas">
+              <AvisoPegado>
+                {conFechaPerdida.length === 1
+                  ? '1 cliente trae una fecha que no existe o que no entendemos. Se importa igual, sin esa fecha:'
+                  : `${conFechaPerdida.length} clientes traen una fecha que no existe o que no entendemos. Se importan igual, sin esa fecha:`}
+                {conFechaPerdida.slice(0, 5).map((f) => (
+                  <span key={f.fila} className="block mt-1 text-muted-foreground">
+                    #{f.fila} {f.datos.nombre} {f.datos.apellidos} · {f.fechasDescartadas!.map(motivoFechaDescartada).join('. ')}.
+                  </span>
+                ))}
+                {conFechaPerdida.length > 5 && (
+                  <span className="block mt-1 text-muted-foreground">Y {conFechaPerdida.length - 5} más: al terminar podrás descargar la lista.</span>
+                )}
+              </AvisoPegado>
+            </ul>
+          )}
+
           {/* Previsualización */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden">
             <div className="px-4 py-2.5 border-b border-border text-[12px] font-semibold text-muted-foreground">
@@ -492,7 +521,7 @@ export default function ImportarSociasPage() {
                 <tbody>
                   {validadas.slice(0, 8).map((f) => (
                     <tr key={f.fila} className="border-t border-border">
-                      <td className="px-4 py-2"><EstadoBadge estado={f.estado} motivo={f.motivo} /></td>
+                      <td className="px-4 py-2"><EstadoBadge estado={f.estado} motivo={f.motivo ?? f.fechasDescartadas?.map(motivoFechaDescartada).join('. ')} /></td>
                       <td className="px-4 py-2 text-foreground">{f.datos.nombre || <span className="text-muted-foreground">—</span>}</td>
                       <td className="px-4 py-2 text-muted-foreground">{f.datos.apellidos || '—'}</td>
                       <td className="px-4 py-2 text-muted-foreground">{f.datos.email || '—'}</td>
@@ -564,30 +593,28 @@ export default function ImportarSociasPage() {
                 {resultado.importadas} {resultado.importadas === 1 ? 'cliente importado' : 'clientes importados'}
               </p>
               <p className="text-[13px] text-muted-foreground mt-1">
-                {resultado.duplicadas > 0 && `${resultado.duplicadas} omitidos por estar ya en tu lista. `}
-                {resultado.errores.length > 0 && `${resultado.errores.length} con errores.`}
-                {resultado.duplicadas === 0 && resultado.errores.length === 0 && 'Todo limpio.'}
+                {resumen?.frase}
               </p>
             </div>
           )}
 
-          {resultado.errores.length > 0 && (
+          {resumen && resumen.problemas.length > 0 && (
             <div className="bg-card border border-border rounded-2xl overflow-hidden">
               <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
                 <span className="text-[12px] font-semibold text-muted-foreground">Filas con problemas</span>
                 <button
-                  onClick={() => descargar('errores-import.csv', serializeCsv(['Fila', 'Email', 'Motivo'], resultado.errores.map((e) => [String(e.fila), e.email, e.motivo])))}
+                  onClick={() => descargar('errores-import.csv', serializeCsv(['Fila', 'Email', 'Motivo'], resumen.problemas.map((e) => [String(e.fila), e.email, e.motivo])))}
                   className="inline-flex items-center gap-1.5 text-[12px] text-primary font-medium hover:underline"
                 >
                   <Download size={14} /> Descargar
                 </button>
               </div>
               <div className="max-h-52 overflow-y-auto text-[13px]">
-                {resultado.errores.slice(0, 50).map((e, i) => (
+                {resumen.problemas.slice(0, 50).map((e, i) => (
                   <div key={i} className="flex items-center gap-3 px-4 py-2 border-t border-border first:border-t-0">
                     <span className="text-muted-foreground w-12 shrink-0">#{e.fila}</span>
-                    <span className="text-foreground truncate flex-1">{e.email || '(sin email)'}</span>
-                    <span className="text-muted-foreground shrink-0">{e.motivo}</span>
+                    <span className="text-foreground truncate flex-1 min-w-0">{e.email || '(sin email)'}</span>
+                    <span className="text-muted-foreground max-w-[65%] text-right">{e.motivo}</span>
                   </div>
                 ))}
               </div>
@@ -637,7 +664,9 @@ function Contador({ color, valor, label, Icon }: { color: string; valor: number;
 
 function EstadoBadge({ estado, motivo }: { estado: 'ok' | 'error' | 'duplicada'; motivo?: string }) {
   const cfg = {
-    ok: { color: '#35785A', texto: 'Listo', Icon: Check },
+    ok: motivo
+      ? { color: '#8F6215', texto: 'Listo, sin la fecha', Icon: AlertTriangle }
+      : { color: '#35785A', texto: 'Listo', Icon: Check },
     duplicada: { color: '#8F6215', texto: 'Duplicado', Icon: Copy },
     error: { color: '#A8442A', texto: motivo ?? 'Error', Icon: AlertTriangle },
   }[estado];

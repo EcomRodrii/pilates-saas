@@ -3,6 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { obtenerOFirmarEnlace, marcarEnlaceEnviadoPorEmail } from '@/lib/sustituciones/enlaces';
 import { enviarEmailSolicitudDisponibilidad } from '@/lib/emails/solicitud-disponibilidad-server';
+import { quienFirma } from '@/lib/equipo/quien-firma';
 import { puedeGestionarEquipo } from '@/lib/permisos-reglas';
 
 // P2-10. "Con 18 personas es inviable" copiar y reenviar un enlace uno a uno
@@ -35,10 +36,11 @@ export async function POST(req: NextRequest) {
   // Acotado al estudio de quien pide: un id ajeno simplemente no aparece en
   // `instructoras` y su resultado sale como "no encontrada", nunca se le manda
   // nada a otro estudio.
-  const [{ data: instructoras }, { data: studio }] = await Promise.all([
+  const [{ data: instructoras }, { data: studio }, propietariaNombre] = await Promise.all([
     admin.from('instructores').select('id, nombre, email')
       .eq('studio_id', sesion.studioId).in('id', instructorIds),
     admin.from('studios').select('nombre, color_primario, logo_url').eq('id', sesion.studioId).maybeSingle(),
+    quienFirma(admin, sesion),
   ]);
   const porId = new Map((instructoras ?? []).map(i => [i.id as string, i]));
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3001';
@@ -52,7 +54,7 @@ export async function POST(req: NextRequest) {
     const r = await enviarEmailSolicitudDisponibilidad({
       to: instructora.email as string,
       nombre: (instructora.nombre as string) ?? '',
-      propietariaNombre: sesion.nombre,
+      propietariaNombre,
       estudioNombre: studio?.nombre ?? 'tu estudio',
       colorPrimario: studio?.color_primario as string | null | undefined,
       logoUrl: studio?.logo_url as string | null | undefined,

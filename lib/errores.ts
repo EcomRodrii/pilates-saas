@@ -30,6 +30,11 @@ const HUELLAS_TECNICAS: RegExp[] = [
   /relation "[^"]+" does not exist/i,
   /column "[^"]+"/i,
   /function [\w.]+\([^)]*\) does not exist/i,
+  /canceling statement/i,
+  /deadlock detected/i,
+  /could not serialize access/i,
+  /connection (?:terminated|refused|timed out|timeout)/i,
+  /remaining connection slots/i,
   /\bPGRST\d+\b/,
   /\bJWT\b/,
   // Red / fetch
@@ -71,6 +76,10 @@ export const ERROR_GENERICO =
 /** Respaldo para fallos de red desde el navegador. */
 export const ERROR_RED =
   'No hay conexión con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.';
+
+/** Respaldo para cuando el servidor tarda tanto que la operación se corta. */
+export const ERROR_TARDANZA =
+  'El servidor ha tardado demasiado en responder. Espera unos segundos y vuelve a intentarlo.';
 
 /** Resultado de una escritura que la usuaria está esperando en pantalla. */
 export type ResultadoEscritura = { ok: true } | { ok: false; error: string };
@@ -209,6 +218,8 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   if (code === '23P01' || /exclusion constraint|conflicting key value/i.test(msg)) {
     return 'Esa sala o instructor ya tiene una clase a esa hora. Elige otro hueco.';
   }
+  // 57014: la base de datos cortó la consulta por tardar demasiado. Reintentar suele bastar, y se dice.
+  if (code === '57014' || /canceling statement|connection (?:timed out|timeout)/i.test(msg)) return ERROR_TARDANZA;
   // Si el servidor mandó una frase apta para una persona, es mejor que la
   // nuestra — y eso vale TAMBIÉN con un 4xx. Este `if` estaba antes de la línea
   // de abajo, así que un 400 que decía «Necesitas un plan o bono activo para
