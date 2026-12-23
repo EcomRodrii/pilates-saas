@@ -1,7 +1,8 @@
+import { analizarDeterminista } from '@/lib/migracion/clasificador';
+import { EJEMPLOS } from '@/lib/migracion/ejemplos';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, CalendarCheck, CalendarClock, Check, FileText, LayoutGrid, Lock, Receipt, Ticket, Users } from 'lucide-react';
-import { Reveal } from '@/components/landing/Reveal';
+import { ArrowRight, CalendarCheck, CalendarClock, Check, FileText, LayoutGrid, Receipt, Ticket, Users } from 'lucide-react';
 import { FOTOS, rutaFoto } from '@/components/landing/fotos';
 import { PageShell } from '@/components/recursos/PageShell';
 import { HubShell } from '@/components/web/hub/Hub';
@@ -38,7 +39,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: pagina.titulo,
-    description: 'Se hace tú misma en el panel. Nada se importa sin que lo revises antes.',
+    description: 'Lo haces tú misma en el panel. Nada se importa sin que lo revises antes.',
     url: urlDe(PATH),
   },
 };
@@ -86,7 +87,7 @@ const COMPARATIVAS = [
 const FAQ = [
   {
     q: '¿En qué formato tengo que exportar mis datos?',
-    a: 'CSV — el importador detecta solas comas, punto y coma (el formato habitual de Excel en español) o tabuladores.',
+    a: 'CSV — el importador detecta comas, punto y coma (el formato habitual de Excel en español) o tabuladores.',
   },
   {
     q: '¿Se pierden las tarjetas guardadas de mis clientes?',
@@ -102,53 +103,6 @@ const FAQ = [
   },
 ];
 
-// El portátil del héroe: el calendario del panel con el importador encima. Datos de muestra.
-const SEMANA = ['Lun 14', 'Mar 15', 'Mié 16', 'Jue 17', 'Vie 18'] as const;
-const BLOQUES: { dia: number; fila: number; clase: string; hora: string; tono: 'a' | 'b' | 'c' }[] = [
-  { dia: 0, fila: 0, clase: 'Mat Pilates', hora: '8:00 – 9:00', tono: 'a' },
-  { dia: 4, fila: 0, clase: 'Yin Pilates', hora: '8:00 – 9:00', tono: 'b' },
-  { dia: 0, fila: 1, clase: 'Reformer', hora: '9:00 – 10:00', tono: 'b' },
-  { dia: 2, fila: 1, clase: 'Reformer', hora: '9:00 – 10:00', tono: 'a' },
-  { dia: 4, fila: 1, clase: 'Mat Pilates', hora: '9:00 – 10:00', tono: 'c' },
-  { dia: 0, fila: 2, clase: 'Reformer', hora: '10:00 – 11:00', tono: 'c' },
-  { dia: 3, fila: 2, clase: 'Barre', hora: '10:00 – 11:00', tono: 'a' },
-];
-const IMPORTANDO = ['Clientes (1.248)', 'Bonos y membresías', 'Clases y calendario', 'Historial de pagos'] as const;
-
-function Portatil() {
-  return (
-    <div className="cs-portatil" aria-hidden="true">
-      <div className="cs-pantalla">
-        <div className="cs-lateral">{Array.from({ length: 6 }, (_, i) => <span key={i} />)}</div>
-        <div className="cs-cal">
-          <p className="cs-cal-tit">Clases de Pilates</p>
-          <div className="cs-cal-rejilla">
-            {SEMANA.map((d) => <span key={d} className="cs-cal-dia">{d}</span>)}
-            {BLOQUES.map((b) => (
-              <span key={`${b.dia}-${b.fila}`} className={`cs-cal-clase cs-tono-${b.tono}`} style={{ gridColumn: b.dia + 1, gridRow: b.fila + 2 }}>
-                <b>{b.clase}</b>{b.hora}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="cs-base" />
-      <div className="cs-ficha cs-ficha-importa">
-        <p className="cs-ficha-tit">Importando tus datos…</p>
-        <div className="cs-barra"><span className="cs-barra-pista"><span style={{ width: '78%' }} /></span><b>78 %</b></div>
-        <ul>
-          {IMPORTANDO.map((t) => <li key={t}><Check size={13} strokeWidth={2.6} />{t}</li>)}
-          <li className="cs-pendiente"><span />Listo para revisar</li>
-        </ul>
-      </div>
-      <div className="cs-ficha cs-ficha-segura">
-        <span className="cs-candado"><Lock size={16} /></span>
-        <span><b>Tus datos, aislados</b>Cada estudio ve solo los suyos.</span>
-      </div>
-    </div>
-  );
-}
-
 function ActaCsv() {
   const filas = [['Clientes', '1.248'], ['Bonos', '320'], ['Clases', '185'], ['Pagos', '2.341']] as const;
   return (
@@ -161,8 +115,44 @@ function ActaCsv() {
       <ul>
         {filas.map(([n, f]) => <li key={n}><span>{n}</span><span>{f} filas</span><Check size={14} strokeWidth={2.6} /></li>)}
       </ul>
-      <span className="cs-acta-boton">Confirmar e importar</span>
     </div>
+  );
+}
+
+// Solo fixtures. La página recibe los resultados del clasificador, nunca CSV de visitantes.
+function MuestrasMigracion() {
+  const formatos = [
+    ['excel', 'Excel · Clientes y bonos', 'Una sola hoja contiene tanto los datos de las alumnas como sus bonos. El número de fila excluye la cabecera.'],
+    ['timp', 'CSV en español · Dos archivos', 'Formato orientativo para estudios que salen de TIMP u otro programa. Las columnas de tu exportación pueden variar.'],
+    ['eversports', 'Eversports', 'Ejemplo con nombres de columna en inglés y archivos separados.'],
+    ['momence', 'Momence', 'Ejemplo basado en los campos de su API. Tu CSV puede tener otras cabeceras.'],
+  ] as const;
+
+  return (
+    <section className="cs-muestras" id="ejemplos-migracion" aria-labelledby="titulo-muestras">
+      <h2 className="cs-h3" id="titulo-muestras">¿Qué detecta el importador?</h2>
+      <p className="cs-lead">Elige un archivo de muestra. Verás qué filas acepta Tentare y cuáles necesitan revisión. Sin registro y con datos ficticios.</p>
+      {formatos.map(([id, titulo, nota]) => {
+        const ejemplo = EJEMPLOS.find((item) => item.id === id);
+        if (!ejemplo) return null;
+        const plan = analizarDeterminista(ejemplo.archivos);
+        return (
+          <details key={id}>
+            <summary>{titulo}</summary>
+            <p>{nota}</p>
+            {plan.archivos.map((archivo) => (
+              <div className="cs-resultado" key={archivo.nombre}>
+                <strong>{archivo.entidadEtiqueta ?? 'Sin clasificar'} · {archivo.ok} de {archivo.total} filas válidas</strong>
+                <p>Columnas del archivo · {archivo.columnas.join(' · ')}</p>
+                {archivo.cuarentena.map(({ fila, motivo }) => <p key={fila}>Fila {fila} · {motivo}</p>)}
+              </div>
+            ))}
+            {id === 'excel' && <p>Corrige el correo en la hoja original y vuelve a comprobar tanto la ficha como el bono antes de confirmar.</p>}
+          </details>
+        );
+      })}
+      <a href="#comprobar-migracion">Revisar saldos, reservas y cobros →</a>
+    </section>
   );
 }
 
@@ -179,14 +169,14 @@ export default function CambiarDeSoftwarePage() {
         <div className="cs-ancho cs-heroe-rejilla">
           <div>
             <p className="cs-pildora">Cambiarte de software</p>
-            <h1 className="cs-h1">Cámbiate a Tentare, <span>sin perder nada.</span></h1>
+            <h1 className="cs-h1">Cámbiate a Tentare <span>con tus datos revisados.</span></h1>
             <p className="cs-entrada">
               Tu <strong>estudio de Pilates</strong> se lleva sus clientes, sus bonos, su calendario y su historial. Lo haces tú misma en
-              el panel, sin parar el estudio.
+              el panel. Revisa los saldos y las reservas antes de abrir la nueva agenda.
             </p>
             <div className="cs-acciones">
               <Link href="/crear-estudio" className="cs-boton cs-boton-oscuro">{CTA_ALTA} <ArrowRight size={16} /></Link>
-              <Link href="/comparativa" className="cs-boton cs-boton-borde">Ver la comparativa</Link>
+              <a href="#ejemplos-migracion" className="cs-boton cs-boton-borde">Ver ejemplos CSV</a>
             </div>
             <ul className="cs-sellos">
               <li><Check size={14} />Sin parar tu estudio</li>
@@ -194,7 +184,7 @@ export default function CambiarDeSoftwarePage() {
               <li><Check size={14} />Te responde una persona</li>
             </ul>
           </div>
-          <Portatil />
+          <MuestrasMigracion />
         </div>
         <div className="cs-ancho cs-logos">
           <p>Trae el CSV que exporta tu programa actual</p>
@@ -212,8 +202,7 @@ export default function CambiarDeSoftwarePage() {
         <div className="cs-ancho cs-llevas">
           <div>
             <p className="cs-pildora">Todo lo que te llevas</p>
-            <h2 className="cs-h2">Misma información. <span>Más control.</span></h2>
-            <p className="cs-lead">Trae tus datos y empieza a trabajar desde el primer día.</p>
+            <h2 className="cs-h2">Qué puedes importar</h2>
             <ul className="cs-llevas-lista">
               {LO_QUE_TE_LLEVAS.map(({ titulo, texto, icono: Icono }) => (
                 <li key={titulo}>
@@ -247,7 +236,7 @@ export default function CambiarDeSoftwarePage() {
 
       <section className="cs-seccion cs-seccion-corta">
         <div className="cs-ancho">
-          <Reveal className="cs-panel">
+          <div className="cs-panel">
             <div>
               <h2 className="cs-h3">Tú misma, en el panel.</h2>
               <p>
@@ -257,14 +246,14 @@ export default function CambiarDeSoftwarePage() {
               <Link href="/ayuda/clientes/importar-clientes" className="cs-boton cs-boton-oscuro">Ver cómo funciona <ArrowRight size={16} /></Link>
             </div>
             <ActaCsv />
-          </Reveal>
+          </div>
         </div>
       </section>
 
       <section className="cs-seccion">
         <div className="cs-ancho">
-          <h2 className="cs-h2 cs-h2-medio">Un proceso simple, sin complicaciones.</h2>
-          <p className="cs-lead">Cuatro pasos, y tu estudio sigue abierto mientras tanto.</p>
+          <h2 className="cs-h2 cs-h2-medio">Cómo cambiar de programa</h2>
+          <p className="cs-lead">Puedes seguir usando tu agenda actual mientras revisas los datos.</p>
           <ol className="cs-pasos">
             {PASOS.map((p, i) => (
               <li key={p.titulo}>
@@ -274,6 +263,21 @@ export default function CambiarDeSoftwarePage() {
               </li>
             ))}
           </ol>
+          <fieldset id="comprobar-migracion" className="cs-revision">
+            <legend>Antes de cerrar tu programa anterior</legend>
+            {[
+              'He guardado la exportación original y revisado las filas duplicadas o pendientes.',
+              'He comparado el saldo y la caducidad de un bono, una cuota y una recuperación, si corresponde.',
+              'He cotejado las reservas de la próxima semana por sala y las plazas fijas de cada grupo.',
+              'He revisado las reservas y cancelaciones recibidas después de exportar los datos.',
+              'He confirmado en qué sistema se cobrará cada próxima cuota para evitar cargos duplicados.',
+              'He avisado a mis clientes del nuevo enlace de reservas y de que tendrán que volver a introducir la tarjeta.',
+            ].map((texto) => (
+              <label key={texto}><input type="checkbox" autoComplete="off" /><span>{texto}</span></label>
+            ))}
+            <p>Esta lista es para tu revisión manual. Marcarla no importa datos, no cambia cobros ni cancela tu contrato.</p>
+            <Link href="/ayuda/clientes/importar-clientes" className="cs-enlace">Revisar los pasos de importación <ArrowRight size={16} /></Link>
+          </fieldset>
         </div>
       </section>
 
@@ -332,8 +336,7 @@ export default function CambiarDeSoftwarePage() {
         .cs-ancho { max-width: 1180px; margin: 0 auto; padding: 0 var(--w-margen); }
         .cs-seccion { padding: clamp(56px,7vw,96px) 0; }
         .cs-seccion-corta { padding: clamp(28px,4vw,48px) 0; }
-        .cs-pildora { display: inline-block; margin: 0 0 18px; padding: 6px 13px; border-radius: 999px; background: var(--w-papel);
-          border: 1px solid var(--w-linea); font-size: 13px; font-weight: 600; color: var(--w-olive); }
+        .cs-pildora { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: var(--w-olive); }
         .cs-h1 { margin: 0 0 20px; font-weight: var(--w-peso-titular); font-size: clamp(38px,4.3vw,58px); line-height: 1.02; letter-spacing: var(--w-track-h1); color: var(--w-texto); }
         .cs-h1 span, .cs-h2 span { color: var(--w-olive); display: block; }
         .cs-h2 { margin: 0 0 14px; font-weight: var(--w-peso-titular); font-size: var(--w-fs-h2); line-height: 1.06; letter-spacing: var(--w-track-h2); color: var(--w-texto); }
@@ -343,47 +346,22 @@ export default function CambiarDeSoftwarePage() {
         .cs-entrada strong { color: var(--w-texto); }
         .cs-lead { margin-bottom: 34px; }
 
-        .cs-heroe { padding: clamp(112px,12vw,148px) 0 clamp(32px,4vw,48px); background: linear-gradient(180deg, #e3efe8, var(--w-cream) 90%); }
-        .cs-heroe-rejilla { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: clamp(28px,5vw,72px); align-items: center; }
-        .cs-acciones { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 22px; }
-        .cs-boton { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 999px; font-size: 15px;
+        .cs-heroe { padding: clamp(112px,12vw,148px) 0 clamp(32px,4vw,48px); background: var(--w-cream); }
+        .cs-heroe-rejilla { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: clamp(28px,5vw,72px); align-items: start; }
+        .cs-acciones { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 30px 0 22px; }
+        .cs-boton { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 20px; justify-content: center; border-radius: 8px; font-size: 15px;
           font-weight: 500; text-decoration: none; transition: background .2s, border-color .2s; }
         .cs-boton-oscuro { background: var(--w-olive); color: #fff; }
         .cs-boton-oscuro:hover { background: var(--w-olive-hondo); }
-        .cs-boton-borde { border: 1.5px solid var(--w-linea-fuerte); color: var(--w-texto); background: transparent; }
-        .cs-boton-borde:hover { border-color: var(--w-texto); }
+        .cs-boton-borde { padding: 10px 0; color: var(--w-olive); text-decoration: underline; text-underline-offset: 4px; }
+        .cs-boton-borde:hover { text-decoration-thickness: 2px; }
+        .cs-heroe :is(a, summary):focus-visible { outline: 3px solid var(--w-olive); outline-offset: 4px; }
         .cs-boton-claro { background: var(--w-cream); color: var(--w-olive); }
         .cs-sellos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; color: var(--w-texto-2); }
         .cs-sellos li { display: inline-flex; align-items: center; gap: 6px; }
         .cs-sellos svg { color: var(--w-olive); }
 
-        .cs-portatil { position: relative; padding: 40px 0 30px 18px; margin-right: calc(-1 * var(--w-margen) - 80px); }
-        .cs-heroe { overflow-x: clip; }
-        .cs-pantalla { display: grid; grid-template-columns: 44px minmax(0,1fr); aspect-ratio: 16 / 10.4; border: 10px solid #1F211C; border-bottom-width: 14px;
-          border-radius: 18px 18px 6px 6px; background: var(--w-papel); overflow: hidden; box-shadow: var(--w-sombra-suave); }
-        .cs-lateral { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0; border-right: 1px solid var(--w-linea); }
-        .cs-lateral span { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--w-texto-3); opacity: .55; }
-        .cs-lateral span:first-child { background: var(--w-olive); border-color: var(--w-olive); opacity: 1; }
-        .cs-cal { padding: 16px 16px 10px; min-width: 0; }
-        .cs-cal-tit { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--w-texto); }
-        .cs-cal-rejilla { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); grid-auto-rows: minmax(0, auto); gap: 6px; }
-        .cs-cal-dia { font-size: 10px; color: var(--w-texto-3); padding-bottom: 4px; border-bottom: 1px solid var(--w-linea); }
-        .cs-cal-clase { display: flex; flex-direction: column; gap: 2px; padding: 7px 8px; min-height: 44px; border-radius: 8px; font-size: 9.5px; color: var(--w-texto-2); }
-        .cs-cal-clase b { font-size: 10.5px; color: var(--w-texto); font-weight: 600; }
-        .cs-tono-a { background: #E3EEE8; } .cs-tono-b { background: #E9E3F1; } .cs-tono-c { background: #F4E6DC; }
-        .cs-base { height: 14px; margin: 0 -26px; border-radius: 0 0 22px 22px; background: linear-gradient(180deg, #C9C6BE, #A9A69E); }
-        .cs-ficha { position: absolute; background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: 16px; box-shadow: var(--w-sombra-suave); }
-        .cs-ficha-importa { top: 0; left: 26%; width: 240px; padding: 16px 18px; }
-        .cs-ficha-tit { margin: 0 0 10px; font-size: 13.5px; font-weight: 600; color: var(--w-texto); }
-        .cs-barra { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 12px; }
-        .cs-barra-pista { flex: 1; height: 6px; border-radius: 999px; background: var(--w-piedra); overflow: hidden; }
-        .cs-barra-pista span { display: block; height: 100%; border-radius: 999px; background: var(--w-olive); }
-        .cs-ficha ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 12px; color: var(--w-texto-2); }
-        .cs-ficha li { display: flex; align-items: center; gap: 7px; }
-        .cs-ficha li svg { flex-shrink: 0; width: 16px; height: 16px; padding: 2px; border-radius: 999px; background: #E3EEE8; color: var(--w-olive); }
-        .cs-pendiente span { width: 16px; height: 16px; border-radius: 999px; border: 1.5px solid var(--w-linea-fuerte); }
-        .cs-ficha-segura { right: -6px; bottom: 10px; display: flex; gap: 12px; align-items: center; max-width: 250px; padding: 14px 16px; font-size: 12px; color: var(--w-texto-2); }
-        .cs-ficha-segura b, .cs-foto-ficha b { display: block; font-size: 13.5px; color: var(--w-texto); margin-bottom: 2px; }
+        .cs-foto-ficha b { display: block; font-size: 13.5px; color: var(--w-texto); margin-bottom: 2px; }
         .cs-candado { flex-shrink: 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--w-olive); color: var(--w-sand); }
 
         .cs-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 40px; margin-top: clamp(36px,5vw,56px); }
@@ -417,13 +395,30 @@ export default function CambiarDeSoftwarePage() {
         .cs-acta li + li { border-top: 1px solid var(--w-linea); }
         .cs-acta li span:nth-child(2) { color: var(--w-texto-3); font-size: 12.5px; }
         .cs-acta li svg { color: var(--w-exito); }
-        .cs-acta-boton { display: block; margin-top: 6px; padding: 12px; border-radius: 12px; background: var(--w-olive); color: var(--w-sand); text-align: center; font-size: 14px; font-weight: 600; }
 
+        .cs-muestras, .cs-revision { scroll-margin-top: 120px; }
+        .cs-muestras { padding: clamp(18px, 3vw, 36px); border-top: 3px solid var(--w-olive); background: var(--w-papel); color: var(--w-texto); line-height: 1.55; overflow-wrap: anywhere; }
+        .cs-muestras details { border-top: 1px solid var(--w-linea-fuerte); }
+        .cs-muestras .cs-lead { font-size: 16px; margin-bottom: 20px; }
+        .cs-muestras summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; padding: 15px 0; font-size: 16px; font-weight: 600; }
+        .cs-muestras summary::-webkit-details-marker { display: none; }
+        .cs-muestras summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+        .cs-muestras details[open] summary::after { transform: rotate(225deg); }
+        .cs-muestras details:last-of-type { border-bottom: 1px solid var(--w-linea-fuerte); }
+        .cs-muestras details > p { margin: 0 0 16px; }
+        .cs-resultado { border-left: 3px solid var(--w-olive); padding: 0 14px; margin: 18px 0; }
+        .cs-resultado p { margin: 4px 0; font-size: 15px; color: var(--w-texto-2); }
+        .cs-muestras > a { display: inline-block; font-size: 15px; margin-top: 20px; text-decoration: underline; text-underline-offset: 4px; }
+        .cs-revision { max-width: 760px; min-width: 0; margin: 56px auto 0; padding: 16px 0; border: 0; color: var(--w-texto); }
+        .cs-revision legend { padding: 0 8px; max-width: 100%; font-size: clamp(20px, 3vw, 26px); font-weight: 600; line-height: 1.2; }
+        .cs-revision label { border-bottom: 1px solid var(--w-linea); display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; cursor: pointer; line-height: 1.5; }
+        .cs-revision input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--w-olive); }
+        .cs-revision p { margin: 12px 0 16px; font-size: 14px; color: var(--w-texto-2); }
         .cs-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 28px; counter-reset: paso; }
         .cs-pasos li { position: relative; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.5; color: var(--w-texto-2); }
         .cs-pasos li:not(:last-child)::after { content: ''; position: absolute; top: 18px; left: 52px; right: -16px; border-top: 1.5px dashed var(--w-linea-fuerte); }
         .cs-pasos b { margin-top: 12px; font-size: 16.5px; color: var(--w-texto); font-weight: 600; }
-        .cs-paso-n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: var(--w-sand-claro); color: var(--w-olive); font-weight: 600; }
+        .cs-paso-n { font-size: 24px; font-variant-numeric: tabular-nums; color: var(--w-olive); }
 
         .cs-faq-cab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
         .cs-enlace { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--w-olive); text-decoration: none; }
@@ -444,15 +439,13 @@ export default function CambiarDeSoftwarePage() {
 
         .cs-sigue { margin: 0 0 18px; font-size: 14px; font-weight: 600; color: var(--w-olive); }
         .cs-rel { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
-        .cs-rel-card { display: block; background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: 20px; padding: 20px; text-decoration: none;
-          transition: border-color .18s ease, box-shadow .18s ease; }
-        .cs-rel-card:hover { border-color: var(--w-linea-fuerte); box-shadow: var(--w-sombra-suave); }
+        .cs-rel-card { display: block; padding: 18px 0; border-top: 1px solid var(--w-linea-fuerte); text-decoration: none; }
+        .cs-rel-card:hover .cs-rel-nombre { text-decoration: underline; text-underline-offset: 4px; }
         .cs-rel-nombre { display: block; font-size: 15.5px; font-weight: 600; color: var(--w-texto); margin-bottom: 6px; }
         .cs-rel-resumen { display: block; font-size: 13.5px; line-height: 1.5; color: var(--w-texto-2); }
 
         @media (max-width: 960px) {
           .cs-heroe-rejilla, .cs-llevas, .cs-panel, .cs-final { grid-template-columns: minmax(0,1fr); }
-          .cs-portatil { padding-left: 0; margin-right: 0; }
           .cs-foto { max-width: 460px; }
           .cs-foto-ficha { left: 16px; right: 16px; }
           .cs-pasos { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -460,15 +453,14 @@ export default function CambiarDeSoftwarePage() {
           .cs-rel { grid-template-columns: minmax(0,1fr); }
         }
         @media (max-width: 600px) {
+          .cs-acciones { gap: 0 18px; margin: 18px 0; }
+          .cs-acciones .cs-boton-borde { font-size: 14px; }
+          .cs-heroe-rejilla { gap: 28px; }
           .cs-llevas-lista, .cs-pasos { grid-template-columns: minmax(0,1fr); }
-          .cs-ficha-importa { left: auto; right: 0; width: 210px; top: -6px; }
-          .cs-ficha-segura { display: none; }
-          .cs-cal-clase { font-size: 8px; min-height: 36px; padding: 5px; }
-          .cs-cal-clase b { font-size: 9px; }
           .cs-logos ul { gap: 16px 28px; }
           .cs-logos img { transform: scale(.85); transform-origin: left center; }
         }
-        @media (prefers-reduced-motion: reduce) { .cs-boton, .cs-rel-card { transition: none; } }
+        @media (prefers-reduced-motion: reduce) { .cs-boton { transition: none; } }
       `}</style>
     </PageShell>
   );

@@ -9,6 +9,8 @@ import { paginaDe, urlDe } from '@/lib/seo/paginas';
 const pagina = paginaDe('/recursos')!;
 
 export const metadata: Metadata = {
+  // Permitir vistas previas grandes solo en esta sección editorial.
+  robots: 'max-image-preview:large',
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: { canonical: urlDe('/recursos') },

@@ -10,6 +10,8 @@ import '@/components/blog/blog.css';
 // editorial propia: ver components/blog/blog.css. El layout pone lo común —armazón, Organization y el RSS—; cada página
 // declara su propio título, canonical y JSON-LD.
 export const metadata: Metadata = {
+  // Permitir vistas previas grandes solo en esta sección editorial.
+  robots: 'max-image-preview:large',
   alternates: { types: { 'application/rss+xml': `${URL_BLOG}/feed.xml` } },
 };
 

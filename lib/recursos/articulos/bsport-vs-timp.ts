@@ -3,14 +3,14 @@ import type { Articulo } from './tipos.ts';
 const articulo: Articulo = {
   slug: 'bsport-vs-timp',
   titulo: 'bsport vs TIMP: diferencias para un estudio de pilates boutique',
-  tituloSeo: 'bsport vs TIMP en 2026: precio, app y diferencias',
-  descripcion: 'bsport o TIMP para tu estudio de pilates: precio, permanencia, prueba, app, cobros, Veri*Factu y sustituciones, con lo que dice hoy la web de cada uno.',
+  tituloSeo: 'bsport vs TIMP para Pilates y yoga: bonos, reservas y precios',
+  descripcion: 'Compara bsport y TIMP para Pilates y yoga. Prueba en la demo si una cuota de dos clases de Reformer y dos de suelo respeta los límites al reservar y cancelar.',
   resumen:
-    'bsport y TIMP comparados para un estudio boutique de pilates con lo que publica hoy la web de cada uno: tabla lado a lado, para quién encaja cada uno y qué preguntar en la demo.',
+    'bsport y TIMP comparados para un estudio boutique de pilates con la información publicada en la web de cada uno: tabla lado a lado, para quién encaja cada uno y qué preguntar en la demo.',
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-09-25',
-  actualizado: '2026-10-07',
+  actualizado: '2026-12-23',
   consultaPrincipal: 'bsport vs timp',
   consultas: [
     'bsport o timp',
@@ -19,9 +19,9 @@ const articulo: Articulo = {
     'bsport o timp para un estudio de pilates',
   ],
   respuesta:
-    'bsport vs TIMP: los dos cubren reservas, bonos, cobros y app para tus clientes. bsport está hecho para estudios boutique: no publica precios y reserva la app con tu marca y las sustituciones automáticas a sus planes altos. TIMP sirve a muchos negocios de clases y citas: de 50 a 170 € al mes por centro, 3 meses mínimos en la mayoría de planes y 15 días de prueba. Como alternativa con precio publicado, Tentare es gratis hasta 150 reservas al mes, sin permanencia, y la app con tu marca va en todos los planes.',
+    'TIMP permite elegir qué tarifas dan acceso a cada servicio. En bsport puedes comprobar qué bonos admite una actividad y aplicar filtros por categoría. Para elegir entre los dos, pide una prueba con tu cuota más difícil: dos clases de Reformer y dos de suelo. Comprueba qué pasa cuando una alumna intenta gastar el saldo de suelo en una tercera clase de Reformer.',
   entradilla:
-    'Si estás evaluando bsport para tu estudio de pilates y te han hablado de TIMP, aquí tienes bsport vs TIMP lado a lado, con lo que consta hoy en la web de cada uno, para quién encaja cada uno y qué preguntar en la demo. Lo escribe Tentare, que no es ninguno de los dos.',
+    'Si estás evaluando bsport para tu estudio de pilates y te han hablado de TIMP, aquí tienes bsport vs TIMP lado a lado, con las fuentes y fechas de consulta de cada proveedor, para quién encaja cada uno y qué preguntar en la demo. Lo escribe Tentare, que no es ninguno de los dos.',
   secciones: [
     {
       id: 'bsport-vs-timp-dos-enfoques',
@@ -107,6 +107,24 @@ const articulo: Articulo = {
           texto:
             'TIMP enseña sus números (precio, permanencia y comisiones); bsport los deja para la demo, pero anuncia más funciones de estudio boutique en sus planes altos.',
         },
+      ],
+    },
+    {
+      id: 'prueba-bono-mixto',
+      titulo: 'Cómo probar un bono mixto de Reformer y suelo en bsport y TIMP',
+      bloques: [
+        { t: 'p', texto: 'Usa una alumna ficticia y una cuota mensual de cuatro sesiones. La tarifa debe incluir dos sesiones de Reformer y dos de suelo, sin intercambiarlas. Esta prueba evalúa tu regla de negocio. No presupone que los dos programas la resuelvan igual.' },
+        { t: 'tabla',
+          cabecera: ['Prueba en la demo', 'Resultado que debes comprobar'],
+          filas: [
+            ['Reserva dos clases de Reformer', 'Quedan dos sesiones de suelo y ninguna de Reformer.'],
+            ['Intenta reservar un tercer Reformer', 'La cuota no cubre esa reserva. El saldo de suelo sigue intacto.'],
+            ['Cancela un Reformer dentro del plazo de devolución', 'Se recupera una sesión de Reformer. Siguen disponibles las dos de suelo.'],
+            ['Reserva una clase de suelo desde el móvil', 'El panel y la app muestran el mismo saldo: una sesión de cada modalidad.'],
+          ],
+          nota: 'Ejemplo de prueba creado por Tentare. Comprueba por separado las reglas de cancelación tardía y caducidad.',
+        },
+        { t: 'p', texto: 'En TIMP, revisa las tarifas aplicadas al servicio. En bsport, comprueba los bonos compatibles y los filtros de actividad y categoría. Pregunta si necesitas una cuota o varias y cómo se verá el cargo en la cuenta de la alumna. Si comparas también Tentare, pide la misma prueba con sus [bonos y membresías](/funcionalidades/bonos-y-membresias).' },
       ],
     },
     {
@@ -233,7 +251,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Tentare es un software de gestión para estudios de pilates y yoga en España, con precio público (Founding Studio gratis hasta 150 reservas al mes (si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido), sin permanencia y sin pedir tarjeta. Tus clientes reservan y cancelan solas desde el móvil e instalan la app del estudio en su pantalla de inicio, con su nombre, su icono, su logo y sus colores, en todos los planes; en iPhone está además la app de Tentare en App Store. Las sustituciones de instructores son asistidas en todos los planes, y autónomas en el plan gratis, Estudio y Cadena o con un complemento de 12 €/mes. Lo que aún no tiene: el envío automático de facturas a la AEAT está en desarrollo y la app no está en las tiendas. Si vienes de bsport o de TIMP, el importador trae tus datos con acta y botón de deshacer; las tarjetas guardadas no se migran.',
+            'Tentare es un software de gestión para estudios de pilates y yoga en España, con precio público (Founding Studio gratis hasta 150 reservas en los últimos 30 días (si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido), sin permanencia y sin pedir tarjeta. Tus clientes reservan y cancelan desde el móvil e instalan la app del estudio en su pantalla de inicio, con su nombre, su icono, su logo y sus colores, en todos los planes; en iPhone está además la app de Tentare en App Store. Las sustituciones de instructores son asistidas en todos los planes, y autónomas en el plan gratis, Estudio y Cadena o con un complemento de 12 €/mes. Lo que aún no tiene: el envío automático de facturas a la AEAT está en desarrollo y la ficha de App Store lleva el nombre de Tentare, no el del estudio. Si vienes de bsport o de TIMP, el importador trae tus datos con acta y botón de deshacer; las tarjetas guardadas no se migran.',
         },
         {
           t: 'p',
@@ -270,6 +288,8 @@ const articulo: Articulo = {
     },
   ],
   fuentes: [
+    { titulo: 'TIMP: servicios y tarifa aplicada', url: 'https://help.timp.pro/es/articles/1801978-servicios', consultada: '2026-12-23' },
+    { titulo: 'bsport: compatibilidad de bonos y actividades', url: 'https://intercom.help/bsport-helpcenter/es/articles/14210031-como-configurar-bonos-en-bsport-para-casos-de-uso-frecuentes', consultada: '2026-12-23' },
     { titulo: 'bsport: tarifas y preguntas frecuentes', url: 'https://pro.bsport.io/es/precios', consultada: '2026-09-25' },
     { titulo: 'bsport: página principal', url: 'https://pro.bsport.io/es', consultada: '2026-09-25' },
     { titulo: 'bsport: software de gestión para estudios de pilates', url: 'https://pro.bsport.io/es/estudios/software-estudio-pilates', consultada: '2026-09-25' },
@@ -311,7 +331,7 @@ const articulo: Articulo = {
   cta: {
     titulo: 'Si ninguno te convence, empieza gratis en Tentare',
     texto:
-      'Tentare publica su precio: gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
+      'Tentare publica su precio: gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia.',
   },
   revision: [
     'Precios, planes y condiciones de bsport y TIMP revisados en su web el 25-sep-2026: repasarlos cada trimestre, sobre todo los de bsport, que no publica precio.',
