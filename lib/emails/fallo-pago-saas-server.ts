@@ -14,6 +14,7 @@ export async function enviarEmailFalloPagoSaas(params: {
   estudioNombre: string;
   plan: string;
   proximoIntento?: string;
+  alta?: boolean;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
@@ -22,7 +23,7 @@ export async function enviarEmailFalloPagoSaas(params: {
 
   try {
     const html = correoFalloPagoSaas({
-      estudioNombre: params.estudioNombre, plan: params.plan, proximoIntento: params.proximoIntento,
+      estudioNombre: params.estudioNombre, plan: params.plan, proximoIntento: params.proximoIntento, alta: params.alta,
       urlSuscripcion: `${process.env.NEXT_PUBLIC_APP_URL || LEGAL.url}/suscripcion`,
     });
     const resend = new Resend(apiKey);
@@ -31,7 +32,7 @@ export async function enviarEmailFalloPagoSaas(params: {
       // recompone el nombre visible sobre la dirección verificada.
       from: remitentePorMarca('Tentare'),
       to: [params.to],
-      subject: `No hemos podido cobrar tu suscripción — plan ${params.plan}`,
+      subject: params.alta ? `El primer pago no ha salido — plan ${params.plan}` : `No hemos podido cobrar tu suscripción — plan ${params.plan}`,
       html,
     });
     if (error) { console.error('[fallo-pago-saas-server]', error); return { ok: false, error: error.message }; }

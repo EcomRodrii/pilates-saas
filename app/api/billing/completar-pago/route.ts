@@ -4,7 +4,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
-import { decidirCompletarPago, olvidarPagoPendiente, type TablaPlan } from '@/lib/billing/pago-pendiente';
+import { conLaPrimeraFactura, decidirCompletarPago, olvidarPagoPendiente, type TablaPlan } from '@/lib/billing/pago-pendiente';
 
 // «Completar pago»: retoma la contratación que quedó con el primer pago a medias. No crea
 // ningún cobro: lleva a la factura de Stripe de esa suscripción, o la olvida si ya caducó.
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     }
 
     const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
-    const sub = await stripe.subscriptions.retrieve(subId, { expand: ['latest_invoice'] });
+    const sub = await conLaPrimeraFactura(admin, stripe, await stripe.subscriptions.retrieve(subId, { expand: ['latest_invoice'] }));
     const decision = decidirCompletarPago(sub, aplicadaId === subId);
     switch (decision.tipo) {
       case 'olvidar':

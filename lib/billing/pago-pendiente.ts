@@ -59,11 +59,12 @@ export async function anotarPagoPendiente(
   for (const tabla of tablas) {
     const id = tabla === 'cadenas' ? cadenaId : studioId;
     const { data, error } = await admin.from(tabla)
-      .select('id, subscription_id, suscripcion_pendiente_id')
+      .select('id, subscription_id, subscription_status, suscripcion_pendiente_id')
       .eq(id ? 'id' : 'stripe_customer_id', id ?? customerId).maybeSingle();
     if (error) throw new Error(`leer ${tabla}: ${error.message}`);
     if (!data) continue;
-    if (data.subscription_id === sub.id) return false;
+    // Suya ya. Una foto `incomplete` atrasada (llega tras activarse) no la pisa.
+    if (data.subscription_id === sub.id) return sub.status === 'incomplete' && data.subscription_status !== 'incomplete';
     if (pendienteTerminado(sub.status)) {
       await olvidarPagoPendiente(admin, tabla, sub.id);
       return true;
@@ -86,6 +87,28 @@ export async function anotarPagoPendiente(
     return true;
   }
   return true;
+}
+
+/**
+ * Mientras la suscripción siga anotada como pendiente manda su PRIMERA factura, aunque ya haya
+ * otra más nueva: una renovación no convierte en pagado un alta que nunca se cobró.
+ */
+export async function conLaPrimeraFactura(
+  admin: Pick<SupabaseClient, 'from'>,
+  stripe: Pick<Stripe, 'invoices'>,
+  sub: Stripe.Subscription,
+): Promise<Stripe.Subscription> {
+  for (const tabla of ['studios', 'cadenas'] as const) {
+    const { data, error } = await admin.from(tabla)
+      .select('factura_pendiente_id').eq('suscripcion_pendiente_id', sub.id).limit(1).maybeSingle();
+    if (error) throw new Error(`leer ${tabla}: ${error.message}`);
+    const id = data?.factura_pendiente_id as string | null | undefined;
+    if (!id) continue;
+    const actual = sub.latest_invoice;
+    if ((typeof actual === 'string' ? actual : actual?.id) === id) return sub;
+    return { ...sub, latest_invoice: await stripe.invoices.retrieve(id) } as Stripe.Subscription;
+  }
+  return sub;
 }
 
 export type DecisionCompletarPago =

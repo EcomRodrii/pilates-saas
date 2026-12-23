@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { anotarPagoPendiente, decidirCompletarPago, pendienteTerminado, primerPagoSinConfirmar } from './pago-pendiente.ts';
+import { anotarPagoPendiente, conLaPrimeraFactura, decidirCompletarPago, pendienteTerminado, primerPagoSinConfirmar } from './pago-pendiente.ts';
 
 const sub = (status: string, factura: unknown) => ({ status, latest_invoice: factura }) as never;
 
@@ -37,6 +37,7 @@ function bd(fila: Record<string, unknown>, antesDeEscribir?: () => void) {
         eq: (k: string, v: unknown) => { filtros.push(() => fila[k] === v); return q; },
         is: (k: string) => { filtros.push(() => fila[k] == null); return q; },
         or: (expr: string) => { const id = expr.split('neq.')[1]; filtros.push(() => fila.subscription_id !== id); return q; },
+        limit: () => q,
         maybeSingle: async () => ({ data: filtros.every((x) => x()) ? { ...fila } : null, error: null }),
         then: (ok: (r: unknown) => unknown) => {
           const vale = filtros.every((x) => x());
@@ -82,4 +83,16 @@ test('completar pago: cobrada sin aplicar no se olvida', () => {
   assert.equal(decidirCompletarPago(sub('incomplete_expired', null), false).tipo, 'olvidar');
   assert.equal(decidirCompletarPago(sub('active', { billing_reason: 'subscription_create', status: 'void' }), false).tipo, 'anulado');
   assert.deepEqual(decidirCompletarPago(sub('incomplete', { billing_reason: 'subscription_create', status: 'open', hosted_invoice_url: 'u' }), false), { tipo: 'pagar', url: 'u' });
+});
+
+test('una renovación posterior no activa un alta cuya primera factura se anuló', async () => {
+  const f = fila({ suscripcion_pendiente_id: 'sub_n', factura_pendiente_id: 'in_1' });
+  const stripe = { invoices: { retrieve: async () => ({ id: 'in_1', billing_reason: 'subscription_create', status: 'uncollectible' }) } } as never;
+  const renovada = { id: 'sub_n', status: 'active', latest_invoice: { id: 'in_2', billing_reason: 'subscription_cycle', status: 'open' } } as never;
+  assert.equal(primerPagoSinConfirmar(await conLaPrimeraFactura(bd(f), stripe, renovada)), true);
+});
+
+test('anotar: una foto `incomplete` atrasada no pisa un alta ya activada', async () => {
+  const f = fila({ subscription_id: 'sub_n', subscription_status: 'active' });
+  assert.equal(await anotarPagoPendiente(bd(f), stripeCon({ status: 'active', created: 1 }), nueva()), true);
 });
