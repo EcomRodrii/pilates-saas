@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mensajeTrasCancelar } from './cancelar-mensajes.ts';
+import { avisoAntesDeCancelar, mensajeTrasCancelar, pagoDeReserva } from './cancelar-mensajes.ts';
 
 const fechaCorta = (iso: string) => `el ${iso.slice(8)}/${iso.slice(5, 7)}`;
 const normal = { esClaseFija: false, fechaCorta };
@@ -47,4 +47,46 @@ test('«la semana es la ventana»: no hay recuperación, y se le dice que puede 
     'Cancelada solo esta semana · puedes reservar otra clase de esta semana, hasta el domingo ✓',
   );
   assert.doesNotMatch(normalConVentana, /recuperar ✓|tienes una clase/);
+});
+
+const pase = (id: string, o: Partial<Parameters<typeof pagoDeReserva>[1][number]> = {}) =>
+  ({ id, estado: 'activo' as const, tipoPlan: 'MENSUAL' as const, creditosTotales: Infinity, ...o });
+const bonoDe = (id: string) => pase(id, { tipoPlan: 'BONO', creditosTotales: 8 });
+
+test('con qué se pagó: manda lo que guarda la reserva', () => {
+  assert.equal(pagoDeReserva('b', [pase('c'), bonoDe('b')]), 'bono');
+  // El bono ya no viaja (borrado): si hay apunte, una sesión se gastó.
+  assert.equal(pagoDeReserva('otro', [pase('c')]), 'bono');
+  assert.equal(pagoDeReserva('c', [pase('c'), bonoDe('b')]), 'sin-sesion');
+});
+
+test('sin apunte no se habla del bono a quien tiene cuota', () => {
+  assert.equal(pagoDeReserva(null, [pase('c'), bonoDe('b')]), 'sin-sesion');
+  assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2 })]), 'cuota-con-tope');
+  assert.equal(pagoDeReserva(null, [pase('c', { limitePorTipo: { reformer: 1 } })]), 'cuota-con-tope');
+  // Dos cuotas y solo una con tope: no se sabe cuál la cubrió, así que no se afirma nada del cupo.
+  assert.equal(pagoDeReserva(null, [pase('c', { limiteMensual: 8 }), pase('d')]), 'sin-sesion');
+  // Solo bonos (reserva importada o antigua): como siempre.
+  assert.equal(pagoDeReserva(null, [bonoDe('b')]), 'bono');
+  assert.equal(pagoDeReserva(null, []), 'sin-sesion');
+});
+
+test('el aviso previo distingue ilimitada, cuota con tope y bono', () => {
+  for (const aTiempo of [true, false]) {
+    assert.match(avisoAntesDeCancelar('bono', aTiempo, 12).texto, /sesión/);
+    for (const pago of ['sin-sesion', 'cuota-con-tope'] as const) {
+      const a = avisoAntesDeCancelar(pago, aTiempo, 12);
+      assert.doesNotMatch(a.texto + a.boton, /bono|sesión/);
+    }
+    assert.match(avisoAntesDeCancelar('cuota-con-tope', aTiempo, 12).texto, /cupo/);
+    assert.doesNotMatch(avisoAntesDeCancelar('sin-sesion', aTiempo, 12).texto, /cupo/);
+  }
+  assert.match(avisoAntesDeCancelar('sin-sesion', false, 8).texto, /^Quedan menos de 8 h/);
+});
+
+test('tras cancelar, a quien no gasta sesiones no se le dice que «no se devuelve»', () => {
+  assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, { ...normal, pago: 'sin-sesion' }), 'Cancelada ✓');
+  assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, { ...normal, pago: 'bono' }), 'Cancelada — la sesión no se devuelve');
+  // Si el servidor sí devolvió una sesión, se dice aunque el cálculo previo fuera otro.
+  assert.equal(mensajeTrasCancelar({ eraConfirmada: true, bonoDevuelto: true }, { ...normal, pago: 'sin-sesion' }), 'Cancelada · sesión devuelta a tu bono ✓');
 });

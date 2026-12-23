@@ -7,6 +7,42 @@
 // una clase fija no descuenta ninguna sesión, así que no hay nada que devolver, y
 // quien la cancelaba creía haber perdido algo. Lógica pura y con tests.
 
+import { esCuota } from './bono-cubre.ts';
+import type { Bono } from './tipos';
+
+/** Con qué se pagó la reserva que se cancela, para no hablar de «tu bono» a quien tiene una cuota. */
+export type PagoDeReserva = 'bono' | 'cuota-con-tope' | 'sin-sesion';
+
+type PaseMin = Pick<Bono, 'id' | 'estado' | 'tipoPlan' | 'creditosTotales' | 'limiteSemanal' | 'limiteMensual' | 'reparto' | 'limitePorTipo'>;
+
+const conTope = (p: PaseMin) =>
+  !!(p.limiteSemanal || p.limiteMensual || p.reparto?.length || Object.keys(p.limitePorTipo ?? {}).length);
+
+export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly PaseMin[]): PagoDeReserva {
+  // Si la reserva guarda qué la pagó (`reservas.bono_suscripcion_id`), eso manda.
+  const suyo = pases.find((p) => p.id === bonoId);
+  if (bonoId && !esCuota(suyo)) return 'bono';
+  const cuotas = suyo ? [suyo] : pases.filter((p) => p.estado === 'activo' && esCuota(p));
+  // Sin apunte y sin cuota viva, pero con bonos: una reserva importada o antigua de un bono.
+  if (!cuotas.length) return pases.some((p) => !esCuota(p)) ? 'bono' : 'sin-sesion';
+  return cuotas.every(conTope) ? 'cuota-con-tope' : 'sin-sesion';
+}
+
+/** El aviso y el botón del diálogo, antes de cancelar. `horas` es la ventana ya resuelta (la del tipo o la del estudio). */
+export function avisoAntesDeCancelar(pago: PagoDeReserva, aTiempo: boolean, horas: number): { texto: string; boton: string } {
+  if (aTiempo) {
+    if (pago === 'bono') return { texto: 'Estás dentro del plazo: deberías recuperar la sesión de tu bono.', boton: 'Sí, cancelar y recuperar sesión' };
+    const texto = pago === 'cuota-con-tope'
+      ? 'Estás dentro del plazo: esta clase no debería contar en el cupo de tu cuota.'
+      : 'Estás dentro del plazo de cancelación.';
+    return { texto, boton: 'Sí, cancelar' };
+  }
+  const consecuencia = pago === 'bono' ? 'es probable que la sesión no se devuelva'
+    : pago === 'cuota-con-tope' ? 'según tu tarifa, esta clase puede contar igualmente en tu cupo'
+    : 'estás fuera del plazo';
+  return { texto: `Quedan menos de ${horas} h: ${consecuencia}.`, boton: 'Sí, cancelar igualmente' };
+}
+
 export interface RespuestaCancelar {
   eraConfirmada: boolean;
   recuperacionCreada?: boolean;
@@ -19,7 +55,7 @@ export interface RespuestaCancelar {
 /** `fechaCorta`: «vie 11 sep». Entra por parámetro para que esto no importe nada. */
 export function mensajeTrasCancelar(
   res: RespuestaCancelar,
-  opciones: { esClaseFija: boolean; fechaCorta: (iso: string) => string },
+  opciones: { esClaseFija: boolean; fechaCorta: (iso: string) => string; pago?: PagoDeReserva },
 ): string {
   if (!res.eraConfirmada) return 'Has salido de la lista de espera';
   const hasta = res.recuperacionCaducaEl ? ` hasta el ${opciones.fechaCorta(res.recuperacionCaducaEl)}` : '';
@@ -34,5 +70,6 @@ export function mensajeTrasCancelar(
   // Una clase fija nunca descontó una sesión: no hay nada que devolver ni que
   // perder, y lo que importa saber es que su clase fija sigue.
   if (opciones.esClaseFija) return `${prefijo} · tu clase fija sigue activa ✓`;
-  return res.bonoDevuelto ? 'Cancelada · sesión devuelta a tu bono ✓' : 'Cancelada — la sesión no se devuelve';
+  if (res.bonoDevuelto) return 'Cancelada · sesión devuelta a tu bono ✓';
+  return opciones.pago && opciones.pago !== 'bono' ? 'Cancelada ✓' : 'Cancelada — la sesión no se devuelve';
 }

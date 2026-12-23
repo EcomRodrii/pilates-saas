@@ -18,7 +18,7 @@ const base = `/portal/${SLUG}`;
 // La clase del fixture es a las 10:00 y el reloj está a las 08:00 del mismo día.
 const AHORA_MS = new Date(AHORA).getTime();
 
-async function montar(page: Page, o: { ventanaTipo: number | null; ventanaEstudio: number; horasAntes: number }) {
+async function montar(page: Page, o: { ventanaTipo: number | null; ventanaEstudio: number; horasAntes: number; cuotaIlimitada?: boolean }) {
   await page.clock.install({ time: new Date(new Date('2026-08-12T10:00:00').getTime() - o.horasAntes * 36e5) });
   await sembrarSociaLista(page);
   const f = fixtureSociaLista() as unknown as Record<string, unknown>;
@@ -27,6 +27,12 @@ async function montar(page: Page, o: { ventanaTipo: number | null; ventanaEstudi
   (f.socia as Record<string, unknown>).reservas = [
     { id: 'res-1', socioId: SOCIO_ID, sesionId: 'ses-10', estado: 'CONFIRMADA', creadoEn: '2026-08-01T09:00:00Z' },
   ];
+  if (o.cuotaIlimitada) {
+    f.planesTarifa = [{ id: 'plan-cuota', studioId: STUDIO_ID, nombre: 'Ilimitada', tipo: 'MENSUAL', sesiones: null, precio: 80, activo: true }];
+    (f.socia as Record<string, unknown>).suscripciones = [
+      { id: 'sus-c', socioId: SOCIO_ID, planId: 'plan-cuota', estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-08-01', fechaFin: null },
+    ];
+  }
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(f) }));
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], unread: 0 }) }));
   void STUDIO_ID; void AHORA_MS;
@@ -50,6 +56,16 @@ test.describe('Student PWA · la ventana de cancelación que se le dice', () => 
     await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /^Cancelar$/ }).first().click({ timeout: 30_000 });
     await expect(page.getByText('Quedan menos de 12 h')).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('con una cuota ilimitada no se habla de «la sesión de tu bono»', async ({ page }) => {
+    await montar(page, { ventanaTipo: null, ventanaEstudio: 12, horasAntes: 18, cuotaIlimitada: true });
+    await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: /^Cancelar$/ }).first().click({ timeout: 30_000 });
+    const dialogo = page.getByRole('dialog', { name: '¿Cancelar esta clase?' });
+    await expect(dialogo).toContainText('Estás dentro del plazo de cancelación.', { timeout: 15_000 });
+    await expect(dialogo.getByRole('button', { name: 'Sí, cancelar', exact: true })).toBeVisible();
+    expect(await dialogo.innerText()).not.toMatch(/bono|sesión/);
   });
 
   test('la ficha de la clase promete el plazo con la ventana resuelta', async ({ page }) => {
