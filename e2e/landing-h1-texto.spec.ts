@@ -83,3 +83,24 @@ test('las guías y el blog permiten vistas previas grandes en el HTML inicial', 
     expect(reglas, ruta).not.toMatch(/\b(?:noindex|noimageindex|none|nosnippet)\b|max-image-preview:\s*standard\b/i);
   }
 });
+
+test('desde la comparativa se pueden revisar ejemplos de migración sin registro ni JavaScript', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  try {
+    await page.goto('/comparativa/tentare-vs-timp');
+    await page.getByRole('link', { name: 'Ver cómo migrar', exact: true }).click();
+    const ejemplos = page.locator('#ejemplos-migracion');
+    await expect(ejemplos).toBeInViewport();
+    await expect(ejemplos.locator('details')).toHaveCount(4);
+    await ejemplos.locator('summary').first().click();
+    await expect(ejemplos.getByText('Fila 5 · Email no válido')).toHaveCount(2);
+    await expect(ejemplos.getByText(/4 de 5 filas válidas/).first()).toBeVisible();
+    await ejemplos.getByRole('link', { name: /Revisar saldos/ }).click();
+    const controles = page.locator('#comprobar-migracion input[type=checkbox]');
+    await expect(controles).toHaveCount(6);
+    await controles.first().check();
+    await expect(controles.first()).toBeChecked();
+  } finally {
+    await page.close();
+  }
+});
