@@ -3,14 +3,14 @@ import type { Articulo } from './tipos.ts';
 const articulo: Articulo = {
   slug: 'alternativas-a-timp',
   titulo: 'Alternativas a TIMP para estudios de pilates y yoga en España (2026)',
-  tituloSeo: 'Alternativas a TIMP en 2026: la Nº1 en pilates y 5 más',
+  tituloSeo: 'Alternativas a TIMP para Pilates y yoga: 6 opciones',
   descripcion: '¿Quieres dejar TIMP? Seis alternativas para estudios de pilates y yoga, con precio, permanencia, app y sustituciones, y cómo llevarte tus datos.',
   resumen:
     'Para estudios que quieren dejar TIMP: qué empuja a cambiar, seis alternativas lado a lado según su web pública y cómo llevarte clientes, bonos e historial sin perder nada.',
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-10-01',
-  actualizado: '2026-12-12',
+  actualizado: '2026-12-23',
   consultaPrincipal: 'alternativas a timp',
   consultas: [
     'alternativa a timp',
@@ -22,7 +22,7 @@ const articulo: Articulo = {
     'qué alternativas existen a timp para centros de pilates',
   ],
   respuesta:
-    'La alternativa Nº1 a TIMP para un estudio de pilates o yoga en España es Tentare; las otras más útiles son ViDay, Eversports, Lorari, GesYoga y bsport. Si dejas TIMP porque pagas más con cada instructor o por los 3 meses mínimos, Tentare no cobra por profesional ni tiene permanencia: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido. Con cuatro instructores, en TIMP estarías en el plan Pro (130 €/mes); en Tentare, gratis o 29 €/mes.',
+    'Para un estudio de pilates o yoga en España, seis alternativas a TIMP son Tentare (que firma esta comparativa), ViDay, Eversports, Lorari, GesYoga y bsport. Si dejas TIMP porque pagas más con cada instructor o por los 3 meses mínimos, Tentare no cobra por profesional ni tiene permanencia: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido. Con cuatro instructores, en TIMP estarías en el plan Pro (130 €/mes); en Tentare, gratis o 29 €/mes.',
   entradilla:
     'Si tu estudio usa TIMP y te estás planteando cambiar, aquí tienes por qué otros estudios lo dejan, seis alternativas comparadas con lo que publica hoy la web de cada una y cómo llevarte tus datos sin perder nada. La escribe Tentare, que es una de esas alternativas.',
   secciones: [
@@ -92,7 +92,7 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Tentare.** Hecho solo para estudios de pilates y yoga en España. Para un estudio de pilates que deja TIMP por el precio por profesional o por la permanencia, es la alternativa Nº1: el precio depende del plan, no de cuántos instructores tienes (Founding Studio, gratis hasta 150 reservas en los últimos 30 días, 29 €/mes si pasas de ahí, y con la app con tu marca; Estudio, 79 €/mes, y Cadena, 249 €/mes), con IVA incluido, sin permanencia y sin pedir tarjeta. Las sustituciones pueden ser asistidas (te propone candidatas y tú das el visto bueno) o autónomas (las contacta y cierra la sustitución sin ti); las autónomas, en el plan gratis, en Estudio y en Cadena, o con un complemento de 12 €/mes. Los cobros van a tu cuenta de Stripe y Tentare no añade comisión propia. Lo que conviene saber: no tiene TicketBAI, el envío a la AEAT aún no está activado y en G2 tiene un 4,8/5, pero con solo 2 reseñas. [Tentare frente a TIMP, punto por punto](/comparativa/tentare-vs-timp).',
+            '**Tentare.** Hecho solo para estudios de pilates y yoga en España. Para un estudio de pilates que deja TIMP por el precio por profesional o por la permanencia, es una opción que merece comparar: el precio depende del plan, no de cuántos instructores tienes (Founding Studio, gratis hasta 150 reservas en los últimos 30 días, 29 €/mes si pasas de ahí, y con la app con tu marca; Estudio, 79 €/mes, y Cadena, 249 €/mes), con IVA incluido, sin permanencia y sin pedir tarjeta. Las sustituciones pueden ser asistidas (te propone candidatas y tú das el visto bueno) o autónomas (las contacta y cierra la sustitución sin ti); las autónomas, en el plan gratis, en Estudio y en Cadena, o con un complemento de 12 €/mes. Los cobros van a tu cuenta de Stripe y Tentare no añade comisión propia. Lo que conviene saber: no tiene TicketBAI, el envío a la AEAT aún no está activado y en G2 tiene un 4,8/5, pero con solo 2 reseñas. [Tentare frente a TIMP, punto por punto](/comparativa/tentare-vs-timp).',
             '**ViDay.** La más cercana a TIMP en origen y en facturación: software de Valladolid de reservas y clases, con página para pilates. Individual desde 39 €/mes; con equipo, Estándar a 44 € con 2 profesionales y 5 € por cada una más, Pro a 75 € (10 € por cada una más) y Empresa a 129 € con 10 (15 € más por cada una), todo sin IVA. Sin permanencia, app con tu logo, VeriFactu desde el plan Pro, TicketBAI según su página de pilates y migración incluida y gratis. Las sustituciones no constan. [Comparativa con ViDay](/comparativa/tentare-vs-viday).',
             '**Eversports.** Cobra según las reservas al mes, no según las profesionales: con pago anual, de 33 € (hasta 49 reservas) a 151 € (1.500 o más), sin IVA; su página de precios enseña tachada una configuración de 99 €. Anuncia gestión de sustituciones, reserva de sitio en la sala y la extensión de Veri*factu y TicketBAI con fiskaly. [Comparativa con Eversports](/comparativa/tentare-vs-eversports).',
             '**Lorari.** Reservas para yoga y pilates, operada desde Barcelona. Cobra por alumnos activos: 16 €/mes + IVA hasta 50 (12 € pagando el año), 36 € o 68 € en los planes mayores. Sin permanencia, 14 días de prueba y app con el logo de tu centro. La lista de espera llega desde el plan Pro. Facturación electrónica y sustituciones no constan. [Comparativa con Lorari](/comparativa/tentare-vs-lorari).',
