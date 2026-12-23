@@ -129,10 +129,7 @@ export async function getPlazaFija(slug: string): Promise<{
   const hora = horaAhora(ahora);
   if (!d) return { plazas: [], recuperaciones: { disponibles: 0, proximaCaducidad: null, detalle: [] }, calendario: { plazas: [], sesiones: [], reservas: [] }, tieneCuota: false };
   return {
-    // La cobertura es POR CLASE: una cuota de otra actividad no reserva esta.
-    plazas: proyectarPlazasFijas(d, hoyISO(ahora), hora).map((p) => ({
-      ...p, sinCuota: !tieneCuotaQueCubre(d.socia?.suscripciones ?? [], d.planesTarifa ?? [], hoyISO(ahora), p.tipoClaseId),
-    })), recuperaciones: proyectarRecuperaciones(d, hoyISO(ahora)),
+    plazas: proyectarPlazasFijas(d, hoyISO(ahora), hora), recuperaciones: proyectarRecuperaciones(d, hoyISO(ahora)),
     calendario: proyectarCalendarioClaseFija(d),
     // Sin tipo de clase: «¿le cubre ALGUNA clase?», la misma regla que la ficha (`tieneCuotaQueCubre`).
     tieneCuota: tieneCuotaQueCubre(d.socia?.suscripciones ?? [], d.planesTarifa ?? [], hoyISO(ahora), null),

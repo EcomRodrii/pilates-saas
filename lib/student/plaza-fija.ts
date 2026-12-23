@@ -47,8 +47,6 @@ export interface PlazaFijaVista {
   salaId: string;
   tipoClaseId: string | null;
   estado: 'ACTIVA' | 'PAUSADA';
-  /** Ninguna cuota suya reserva ESTA clase (lo cuelga `getPlazaFija`): no se le promete que se reserve sola. */
-  sinCuota?: boolean;
   /** YYYY-MM-DD de la próxima clase de esta plaza (hoy incluido si la hora no ha pasado), saltándose la pausa. */
   proximaFecha: string | null;
   /**
