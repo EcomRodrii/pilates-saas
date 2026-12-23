@@ -36,6 +36,7 @@ async function montar(page: Page, o: { llena?: boolean; conBono?: boolean; reloj
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill(json({ items: [], unread: 0 })));
   const reservas: unknown[] = [];
   return {
+    f,
     pedidasDatos: () => datos,
     reservas,
     async responder(cuerpo: unknown, status = 200) {
@@ -69,6 +70,34 @@ test.describe('Student PWA · la hoja de reserva, sacada de la ficha', () => {
     await page.waitForTimeout(800);
     await expect(page.getByText('Reserva confirmada')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ver mis reservas' })).toBeVisible();
+  });
+
+  test('reservando con la última clase, la confirmación sigue hasta que la cierra ella', async ({ page }) => {
+    // Con pago online, al quedarse sin clases la ficha pasa a «directa a pagar» y desmontaba la hoja con la confirmación.
+    const m = await montar(page, { conBono: true });
+    Object.assign(m.f.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+    const bono = (m.f.socia as { suscripciones: { sesionesRestantes: number }[] }).suscripciones[0];
+    bono.sesionesRestantes = 1;
+    let reservas = 0;
+    let releidaSinSaldo = 0;
+    await page.route('**/api/public/reserva', (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      reservas += 1;
+      bono.sesionesRestantes = 0;
+      releidaSinSaldo = m.pedidasDatos();
+      return r.fulfill(json({ ok: true, estado: 'CONFIRMADA', reservaId: 'res-1' }));
+    });
+    await abrirYConfirmar(page);
+    await expect(page.getByText('Reserva confirmada')).toBeVisible({ timeout: 30_000 });
+    // Solo vale si ya se ha releído con el saldo a cero: es entonces cuando desaparecía.
+    await expect.poll(() => m.pedidasDatos(), { timeout: 15_000 }).toBeGreaterThan(releidaSinSaldo);
+    // Y la ficha de detrás ya ofrece cómo pagar: es el estado en el que la hoja se desmontaba.
+    await expect(page.getByTestId('opciones-de-clase')).toHaveCount(1, { timeout: 15_000 });
+    await page.waitForTimeout(800);
+    await expect(page.getByText('Reserva confirmada')).toBeVisible();
+    expect(reservas).toBe(1);
+    await page.getByRole('button', { name: 'Ver mis reservas' }).click();
+    await expect(page).toHaveURL(/\/mis-reservas/);
   });
 
   test('tras reservar se ofrece avisar antes de la clase (si hay permiso por decidir), y activarlo manda la suscripción', async ({ page }) => {

@@ -437,8 +437,9 @@ export default function FichaClasePage() {
         />
       )}
 
-      {/* Sin pasar ni un fotograma por la hoja cuando se va directa a pagar. */}
-      {!directoAPagar && <HojaReserva
+      {/* Sin pasar ni un fotograma por la hoja cuando se va directa a pagar. Pero con la reserva ya enviada se queda:
+          quien gasta su última clase pasa a `directoAPagar` al releer, y se desmontaba la confirmación antes de leerla. */}
+      {(!directoAPagar || (hoja.bk !== 'idle' && hoja.bk !== 'reviewing')) && <HojaReserva
         hoja={hoja}
         clase={clase}
         instructora={inst}
