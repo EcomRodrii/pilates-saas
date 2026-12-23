@@ -92,11 +92,11 @@ export async function POST(req: NextRequest) {
   const conCobroEnMarcha = new Set<string>();
   let sinLeerCobrosEnMarcha = false;
   if (peticion.lote && !porElBanco) {
-    const { data, error: errEnMarcha } = await admin.from('recibos').select(`id, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}`)
+    const { data, error: errEnMarcha } = await admin.from('recibos').select(`id, confirmacion_pendiente_desde, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}`)
       .eq('studio_id', sesion.studioId).in('id', peticion.reciboIds);
     sinLeerCobrosEnMarcha = !!errEnMarcha;
     for (const fila of (data ?? []) as unknown as Record<string, unknown>[]) {
-      if (COLUMNAS_COBRO_EN_MARCHA.some(col => col !== 'stripe_payment_intent_id' && !!fila[col])) conCobroEnMarcha.add(fila.id as string);
+      if (COLUMNAS_COBRO_EN_MARCHA.some(col => col !== 'stripe_payment_intent_id' && !!fila[col]) || fila.confirmacion_pendiente_desde) conCobroEnMarcha.add(fila.id as string);
     }
   }
   // Uno a uno en el mostrador (también «Cobrar X €» de la ficha): antes de cobrar cada

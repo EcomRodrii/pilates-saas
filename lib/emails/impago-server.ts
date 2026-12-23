@@ -17,6 +17,7 @@ export async function enviarEmailImpago(params: {
   importe: number;
   definitivo: boolean;
   requiereAutenticacion?: boolean;
+  confirmar?: { url: string; hasta: string };
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string; id?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
@@ -41,12 +42,14 @@ export async function enviarEmailImpago(params: {
       importe: params.importe,
       definitivo: params.definitivo,
       requiereAutenticacion: params.requiereAutenticacion,
+      confirmar: params.confirmar,
       intro,
       personalizacion: interpolarPersonalizacion(plantilla, vars),
     });
-    const subject = asuntoOverride ?? (params.definitivo
+    // Si hay que confirmar, el asunto del estudio (escrito para un reintento) no vale.
+    const subject = (params.confirmar ? undefined : asuntoOverride) ?? (params.definitivo
       ? `No hemos podido cobrar tu cuota — ${params.concepto}`
-      : `Problema con tu pago — ${params.concepto}`);
+      : params.confirmar ? `Confirma tu pago — ${params.concepto}` : `Problema con tu pago — ${params.concepto}`);
     const resend = new Resend(apiKey);
     const { data, error } = await resend.emails.send({
       from: remitentePorMarca(marca.nombre || params.estudioNombre || 'Tentare'),

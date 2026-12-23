@@ -5,6 +5,9 @@ import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { elegirMetodoCobro } from '@/lib/billing/metodo-cobro';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
+import { marcarPendienteConfirmar } from '@/lib/billing/confirmacion-pago';
+import { avisarPagoPorConfirmar } from '@/lib/billing/dunning-server';
+import { penalizacionDelRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { clasificarErrorCobro, pideAutenticacion } from '@/lib/billing/clasificar-error-cobro';
 import { puedeIntentarCobro, type CuotaParaCobrar, type MotivoSinCobro, type ReciboParaCobrar, type ViaCobro } from '@/lib/billing/cobro-permitido';
 import { PREFIJO_RECIBO_PENALIZACION } from '@/lib/billing/penalizacion-aprobar-reglas';
@@ -31,7 +34,7 @@ import { soltarCobroDeMostradorDelRecibo, soltarPagosEnMarchaAntesDeCobrar } fro
 // idempotencyKey de Stripe: un reintento del step de Inngest tras un fallo de
 // red nunca duplica el cargo.
 
-export type CobroErrorCode = 'NO_CONFIGURADO' | 'NO_ENCONTRADO' | 'NO_PENDIENTE' | 'SIN_TARJETA' | 'SIN_STRIPE_CONECTADO' | 'CUENTA_NO_LISTA' | 'FALLO_COBRO' | 'ERROR_TRANSITORIO' | 'SUSCRIPCION_PAUSADA' | 'MODO_STRIPE_CRUZADO'
+export type CobroErrorCode = 'PENDIENTE_CONFIRMAR' | 'NO_CONFIGURADO' | 'NO_ENCONTRADO' | 'NO_PENDIENTE' | 'SIN_TARJETA' | 'SIN_STRIPE_CONECTADO' | 'CUENTA_NO_LISTA' | 'FALLO_COBRO' | 'ERROR_TRANSITORIO' | 'SUSCRIPCION_PAUSADA' | 'MODO_STRIPE_CRUZADO'
   // Política de recibos al cancelar una cuota (migr 20260915215311, `cobro-permitido.ts`).
   | 'CUOTA_CANCELADA' | 'RECIBO_ANULADO' | 'SIN_REINTENTOS'
   // Otro cobro de este recibo está en vuelo (tarjeta guardada, datáfono o, en el
@@ -52,6 +55,9 @@ export interface ResultadoCobro {
   /** El banco exige que confirme el pago la clienta (3DS): se le dice, porque reintentar no lo arregla. */
   requiereAutenticacion?: boolean;
 }
+
+const MENSAJE_PIDE_CONFIRMAR_EN_LA_APP =
+  'El banco pide que confirme el pago. Se le ha pedido que lo haga desde la app; no se reintenta solo.';
 
 const MENSAJE_PIDE_AUTENTICACION =
   'El banco pidió autenticación adicional (3DS) que no se puede completar sin el cliente presente. Cóbraselo de otra forma (en el estudio o por transferencia).';
@@ -284,6 +290,23 @@ export async function cobrarReciboOffSession(params: {
         break;
     }
   }
+  // El banco exige confirmarlo (3DS): el recibo espera a que lo haga ella, sin contar intento.
+  // Solo tarjeta y cuotas o compras, no penalizaciones. `null` = no se pudo dejar así.
+  const dejarPorConfirmar = async (paymentIntentId: string | undefined): Promise<ResultadoCobro | null> => {
+    if (esSepa || !paymentIntentId || penalizacionDelRecibo(params.reciboId)) return null;
+    const r = await marcarPendienteConfirmar(admin, {
+      studioId: params.studioId, reciboId: params.reciboId, clave: marca.clave, paymentIntentId, ahoraISO: new Date().toISOString(),
+    });
+    if (!r.ok) return null;
+    if (r.nuevo) {
+      try {
+        await avisarPagoPorConfirmar(admin, { studioId: params.studioId, reciboId: params.reciboId });
+      } catch (e) {
+        Sentry.captureException(e, { level: 'warning', tags: { area: 'cobros', tipo: 'pendiente-confirmar' } });
+      }
+    }
+    return { ok: false, errorCode: 'PENDIENTE_CONFIRMAR', error: MENSAJE_PIDE_CONFIRMAR_EN_LA_APP, requiereAutenticacion: true };
+  };
   // Rechazo o 3DS: no entró dinero, el recibo vuelve a poder cobrarse. Si no se
   // puede soltar, la suelta el conciliador después de preguntar a Stripe.
   const soltarMarca = async () => {
@@ -398,6 +421,10 @@ export async function cobrarReciboOffSession(params: {
     // requires_action u otro estado no terminal: la tarjeta necesita
     // autenticación (3DS) que no se puede completar sin la socia presente. No ha
     // entrado dinero: el recibo se suelta para poder cobrarlo de otra forma.
+    if (!esSepa && paymentIntent.status === 'requires_action') {
+      const espera = await dejarPorConfirmar(paymentIntent.id);
+      if (espera) return espera;
+    }
     await soltarMarca();
     return {
       ok: false, status: paymentIntent.status, errorCode: 'FALLO_COBRO',
@@ -453,6 +480,10 @@ export async function cobrarReciboOffSession(params: {
       };
     }
     // Rechazo de la tarjeta o petición inválida: el cargo no se hizo.
+    if (pideAutenticacion(err)) {
+      const espera = await dejarPorConfirmar((err as { payment_intent?: { id?: string } }).payment_intent?.id);
+      if (espera) return espera;
+    }
     await soltarMarca();
     if (pideAutenticacion(err)) {
       return { ok: false, error: MENSAJE_PIDE_AUTENTICACION, errorCode: 'FALLO_COBRO', requiereAutenticacion: true };

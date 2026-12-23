@@ -326,7 +326,7 @@ export async function POST(req: NextRequest) {
   if (body.reciboId) {
     const { data: recibo, error } = await admin
       .from('recibos')
-      .select('importe, concepto, estado, studio_id, socio_id, checkout_session_id, cobro_off_session_clave, cobro_mostrador_pi, cobro_mostrador_checkout_session_id, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, entrega_tipo, suscripcion_id, es_renovacion')
+      .select('importe, concepto, estado, studio_id, socio_id, checkout_session_id, cobro_off_session_clave, cobro_mostrador_pi, stripe_payment_intent_id, confirmacion_pendiente_desde, cobro_mostrador_checkout_session_id, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, entrega_tipo, suscripcion_id, es_renovacion')
       .eq('id', body.reciboId)
       .maybeSingle();
     if (error || !recibo) {
@@ -356,6 +356,10 @@ export async function POST(req: NextRequest) {
     // 5-oct-2026; lib/billing/renovar-plan-reglas.ts). El estudio tampoco la cobra
     // con la cuota pausada (`puedeIntentarCobro`: CUOTA_PAUSADA). Sin poder leer la
     // cuota, no se abre el pago (503).
+    // Un pago a medio confirmar (3DS) se completa o se descarta antes de abrir otro.
+    if (recibo.estado === 'PENDIENTE' && recibo.confirmacion_pendiente_desde && recibo.stripe_payment_intent_id) {
+      return conCorsWidget(req, NextResponse.json({ error: 'Tienes este pago pendiente de confirmar: hazlo con «Confirmar pago» en la app.' }, { status: 409 }));
+    }
     if (recibo.es_renovacion === true && recibo.suscripcion_id) {
       const { data: cuota, error: errCuota } = await admin.from('suscripciones')
         .select('estado').eq('id', recibo.suscripcion_id as string).eq('studio_id', body.studioId).maybeSingle();
@@ -1240,6 +1244,8 @@ export async function POST(req: NextRequest) {
         .eq('studio_id', body.studioId)
         // Ni con un cobro con tarjeta guardada en vuelo (empezó tras la lectura de arriba).
         .is('cobro_off_session_clave', null)
+        // Ni con un pago que se quedó por confirmar (3DS) entre medias.
+        .is('confirmacion_pendiente_desde', null)
         // Ni una penalización marcada «sin reintentos» (su clase se canceló entre la lectura y este UPDATE).
         .or(FILTRO_PENALIZACION_NO_MARCADA)
         // Lo que se comprobó arriba, otra vez en el propio UPDATE: que siga

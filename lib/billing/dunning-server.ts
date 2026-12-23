@@ -4,6 +4,8 @@ import { planificarTrasFallo, debeAutoCancelarSuscripcion, type PlanReintento } 
 import { enviarEmailImpago } from '../emails/impago-server.ts';
 import { penalizacionDelRecibo } from './penalizacion-aprobar-reglas.ts';
 import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
+import { ultimoDiaParaConfirmar } from './confirmacion-plazo.ts';
+import { appUrl } from '../app-url.ts';
 
 // Registra un intento de cobro FALLIDO de un recibo y avanza su ciclo de dunning:
 // cuenta el intento, reprograma el siguiente reintento (día +3 / +7 del
@@ -27,6 +29,8 @@ export async function registrarFalloCobro(params: {
   ahoraISO: string;
   /** El banco pide que confirme la clienta: cambia lo que se le dice, no el ciclo de reintentos. */
   requiereAutenticacion?: boolean;
+  /** Venció la gracia para confirmarlo: impago definitivo ya, sin sumar un intento que no hubo. */
+  agotado?: boolean;
 }): Promise<{ estado: 'PENDIENTE' | 'FALLIDO'; intentos: number } | null> {
   const { admin, reciboId, studioId, esSepa, ahoraISO } = params;
 
@@ -38,7 +42,9 @@ export async function registrarFalloCobro(params: {
     .maybeSingle();
   if (!rec) return null;
 
-  const plan = planificarTrasFallo(rec.intentos_reintento ?? 0, rec.fecha_vencimiento, ahoraISO);
+  const plan: PlanReintento = params.agotado
+    ? { estado: 'FALLIDO', intentos: rec.intentos_reintento ?? 0, proximoReintento: null, esPrimerFallo: false, esDefinitivo: true }
+    : planificarTrasFallo(rec.intentos_reintento ?? 0, rec.fecha_vencimiento, ahoraISO);
 
   const { data: actualizado, error } = await admin
     .from('recibos')
@@ -239,4 +245,21 @@ async function notificarFalloCobro(params: {
   // El aviso in-app a la dueña al quedar FALLIDO lo emite ahora el Notification
   // Engine (evento pago.fallido, ver registrarFalloCobro) — ya no se escribe a la
   // tabla legacy `notificaciones`.
+}
+
+/** El aviso de «confírmalo desde la app», una vez. Best-effort. */
+export async function avisarPagoPorConfirmar(admin: SupabaseClient, p: { studioId: string; reciboId: string }): Promise<void> {
+  const { data: rec } = await admin.from('recibos')
+    .select('studio_id, socio_id, concepto, importe, fecha_vencimiento')
+    .eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+  if (!rec?.socio_id) return;
+  const socio = (await admin.from('socios').select('nombre, email').eq('id', rec.socio_id).maybeSingle()).data;
+  const estudio = (await admin.from('studios').select('nombre, slug').eq('id', p.studioId).maybeSingle()).data;
+  if (!socio?.email) return;
+  await enviarEmailImpago({
+    to: socio.email, toName: socio.nombre ?? 'cliente', estudioNombre: estudio?.nombre ?? undefined, studioId: p.studioId,
+    concepto: rec.concepto, importe: rec.importe, definitivo: false,
+    confirmar: estudio?.slug ? { url: `${appUrl()}/portal/${estudio.slug}/pagos`, hasta: ultimoDiaParaConfirmar(rec.fecha_vencimiento) } : undefined,
+    requiereAutenticacion: true,
+  });
 }

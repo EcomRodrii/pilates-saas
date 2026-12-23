@@ -41,6 +41,7 @@ export interface FilaReciboAlumna {
   fecha_vencimiento?: string | null;
   suscripcion_id?: string | null;
   cobro_off_session_clave?: string | null;
+  confirmacion_pendiente_desde?: string | null;
   cobro_mostrador_pi?: string | null;
   tras_cancelar_cuota?: string | null;
   /** Un pago que abrió ella (o un PaymentIntent suelto): ni el dunning ni la remesa lo tocan mientras esté puesto. */
@@ -58,6 +59,7 @@ export interface FilaReciboAlumna {
  */
 export type CobroDeReciboAlumna =
   | { como: 'APP' }
+  | { como: 'CONFIRMAR' }
   | { como: 'BANCO'; via: 'sepa' | 'remesa'; desde: string | null; cuandoVenza?: boolean }
   | { como: 'TARJETA'; desde: string | null }
   | { como: 'EN_MARCHA' }
@@ -111,6 +113,9 @@ export function cobroDeReciboAlumna(r: FilaReciboAlumna, ctx: ContextoCobroAlumn
   // la remesa (`COLUMNAS_COBRO_EN_MARCHA`) lo cobran: si se abandonó, la sesión se mantiene y nadie más lo va a cobrar. Lo
   // termina ella (el checkout decide si reutiliza o caduca esa sesión). Sin esto, «Lo cobrará tu banco» era falso para
   // siempre y `/api/public/renovar-plan` contestaba 409 a una renovación que solo podía pagar ella.
+  // El banco exige que lo confirme ella: se completa ESE pago, no se abre otro.
+  if (r.confirmacion_pendiente_desde && r.stripe_payment_intent_id && r.estado === 'PENDIENTE' && ctx.pagableOnline) return { como: 'CONFIRMAR' };
+
   if (r.checkout_session_id || r.stripe_payment_intent_id) return enLaApp(ctx);
 
   // Con reintento programado lo cobra el dunning, si corre (estudio con Stripe) y tiene con qué. Solo un PENDIENTE sin la
@@ -164,5 +169,5 @@ export function cobrosDeRecibosAlumna(
  */
 export function leTocaPagarlaAElla(c: CobroDeReciboAlumna | null | undefined): boolean {
   if (!c) return false;
-  return c.como === 'APP' || (c.como === 'ESTUDIO' && c.motivo === 'sin-pago-online');
+  return c.como === 'APP' || c.como === 'CONFIRMAR' || (c.como === 'ESTUDIO' && c.motivo === 'sin-pago-online');
 }

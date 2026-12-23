@@ -177,7 +177,7 @@ export function hayDeudaQueNoSePagaAqui(pagos: readonly Pago[], deudas: readonly
 
 /** Lo que puede pagar ella desde la app ahora mismo. */
 export function recibosPagables(pagos: readonly Pago[]): (Pago & { cobro: CobroDeReciboAlumna })[] {
-  return recibosQueDebe(pagos).filter((p) => p.cobro.como === 'APP');
+  return recibosQueDebe(pagos).filter((p) => p.cobro.como === 'APP' || p.cobro.como === 'CONFIRMAR');
 }
 
 /**
@@ -246,6 +246,8 @@ export interface PorPagar {
   reciboId: string; concepto: string; importe: number; vence: string | null;
   /** Es SU renovación sin cobro automático (`renovacionPorPagar` del servidor): se dice por qué no se cobró sola. */
   esRenovacion: boolean;
+  /** El banco pide que confirme un pago ya empezado (3DS): «Confirmar pago», no uno nuevo. */
+  confirmar?: true;
 }
 
 /**
@@ -259,6 +261,7 @@ export function porPagarEnLaApp(
 ): PorPagar[] {
   const lista: PorPagar[] = recibosPagables(pagos).map((p) => ({
     reciboId: p.id, concepto: p.concepto, importe: p.importe, vence: p.vence ?? null, esRenovacion: p.id === renovacion?.reciboId,
+    ...(p.cobro.como === 'CONFIRMAR' ? { confirmar: true as const } : {}),
   }));
   if (renovacion?.pagableOnline && !lista.some((x) => x.reciboId === renovacion.reciboId)) {
     const suyo = pagos.find((p) => p.id === renovacion.reciboId);
