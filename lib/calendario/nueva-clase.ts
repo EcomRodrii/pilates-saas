@@ -488,3 +488,29 @@ export function problemaTipoNuevo(
   }
   return null;
 }
+
+/**
+ * Lo que se dice cuando crear falla. Si se perdió la respuesta (`sinConfirmar`) no se sabe si llegó a
+ * guardarse, y no se afirma ni que sí ni que no: quien repite a ciegas acaba con dos.
+ *
+ * Con «desde cero» hay dos escrituras, el tipo y luego la clase, y cada una puede quedar en duda. Si la
+ * dudosa es la del tipo, la clase no se ha llegado a intentar.
+ */
+export function textoFalloAlCrear(f: {
+  error: string;
+  sinConfirmar?: boolean;
+  varias: boolean;
+  tipoNuevo?: { nombre: string; guardado: 'si' | 'no' | 'no-se-sabe' };
+}): string {
+  const clase = f.sinConfirmar
+    ? (f.varias
+      ? 'No sabemos si se han creado: míralas en el calendario antes de repetirlo.'
+      : 'No sabemos si se ha creado: mírala en el calendario antes de repetirlo.')
+    : `No se ha creado${f.varias ? ' ninguna' : ''}.`;
+  const tipo = f.tipoNuevo?.guardado === 'si'
+    ? `«${f.tipoNuevo.nombre}» sí está guardada como tipo de clase.`
+    : f.tipoNuevo?.guardado === 'no-se-sabe'
+      ? `No sabemos si «${f.tipoNuevo.nombre}» se ha guardado como tipo de clase: recarga la página y mira si ya sale en la lista antes de repetirlo.`
+      : null;
+  return [clase, tipo, f.error].filter(Boolean).join(' ');
+}

@@ -56,7 +56,7 @@ interface Opciones {
   /** Cómo contesta la base de datos al crear; «corte»: la conexión se pierde sin respuesta. */
   insert?: { status: number; body: unknown } | 'corte';
   /** Cómo contesta al guardar un tipo «desde cero». */
-  insertTipo?: { status: number; body: unknown };
+  insertTipo?: { status: number; body: unknown } | 'corte';
   /** Se queda en «Empezar», sin elegir tipo. */
   sinEmpezar?: boolean;
   tipos?: Record<string, unknown>[];
@@ -97,6 +97,7 @@ async function montar(page: Page, o: Opciones = {}) {
     if (route.request().method() === 'GET') return json(route, o.tipos ?? TIPOS);
     tiposInsertados.push(route.request().postDataJSON());
     orden.push('tipo');
+    if (o.insertTipo === 'corte') return route.abort('connectionreset');
     const r = o.insertTipo ?? { status: 201, body: [] };
     return json(route, r.body, r.status);
   });
@@ -198,7 +199,7 @@ test.describe('Nueva clase: se repite', () => {
     await cajon.getByRole('radio', { name: 'Cada semana' }).click();
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
 
-    await expect(cajon.getByRole('alert').filter({ hasText: 'No sabemos si se ha creado: míralo en el calendario antes de repetirlo.' })).toBeVisible();
+    await expect(cajon.getByRole('alert').filter({ hasText: 'No sabemos si se han creado: míralas en el calendario antes de repetirlo.' })).toBeVisible();
     expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
     await expect(cajon.getByText(/No se ha creado/)).toHaveCount(0);
   });
@@ -402,6 +403,31 @@ test.describe('Nueva clase: empezar como en Momence', () => {
     await expect(cajon.getByLabel('Nombre de la clase')).toBeFocused();
     await cajon.getByRole('button', { name: 'Usar uno que ya tengo' }).click();
     await expect(cajon.getByTestId('crear-clase-suelta'), 'vuelve a «Empezar»').toBeVisible();
+  });
+
+  test('desde cero: si se pierde la respuesta de la clase, no se afirma que «la clase no»', async ({ page }) => {
+    const { cajon, inserts } = await montar(page, { sinEmpezar: true, insert: 'corte' });
+    await cajon.getByTestId('crear-desde-cero').click();
+    await cajon.getByLabel('Nombre de la clase').fill('Barre');
+    await cajon.getByRole('button', { name: 'Crear clase', exact: true }).click();
+
+    await expect(cajon.getByRole('alert').filter({
+      hasText: 'No sabemos si se ha creado: mírala en el calendario antes de repetirlo. «Barre» sí está guardada como tipo de clase.',
+    })).toBeVisible();
+    expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
+    await expect(cajon.getByText(/No se ha creado|pero la clase no/)).toHaveCount(0);
+  });
+
+  test('desde cero: si se pierde la respuesta del tipo, se avisa de que puede estar ya guardado', async ({ page }) => {
+    const { cajon, inserts } = await montar(page, { sinEmpezar: true, insertTipo: 'corte' });
+    await cajon.getByTestId('crear-desde-cero').click();
+    await cajon.getByLabel('Nombre de la clase').fill('Barre');
+    await cajon.getByRole('button', { name: 'Crear clase', exact: true }).click();
+
+    await expect(cajon.getByRole('alert').filter({
+      hasText: 'No se ha creado. No sabemos si «Barre» se ha guardado como tipo de clase',
+    })).toBeVisible();
+    expect(inserts).toHaveLength(0);
   });
 
   test('desde cero: si el tipo no se guarda, no se intenta la clase y lo dice', async ({ page }) => {

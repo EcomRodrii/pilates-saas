@@ -4,7 +4,7 @@ import {
   MAX_DIAS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, finEscritoAMano, fraseAlLlenarse,
   instantesDe, minutosEntre, motivoSalto, planDeFechas, planesQueLaIncluyen, textoDuracion, tituloSaltos,
   PLAZOS_REPETICION, hastaConPlazo, plazoDe, vistaPreviaFechas, finAlMoverInicio,
-  detalleDeTipo, filtrarTipos, problemaTipoNuevo,
+  detalleDeTipo, filtrarTipos, problemaTipoNuevo, textoFalloAlCrear,
   fechasPorNumero, hastaSinFin, semanaDelMes, textoMensual,
 } from './nueva-clase.ts';
 import type { SlotSesion } from '../calendar-logic.ts';
@@ -377,4 +377,31 @@ test('horario por día, cambios de una fecha, omitir y horas pasadas', () => {
     ['2026-12-23', true, false],
     ['2027-01-06', false, true],
   ]);
+});
+
+// ── Qué se dice cuando crear falla ──────────────────────────────────────────
+
+test('si la base de datos contesta que no, se dice que no se ha creado', () => {
+  assert.equal(textoFalloAlCrear({ error: 'Motivo.', varias: false }), 'No se ha creado. Motivo.');
+  assert.equal(textoFalloAlCrear({ error: 'Motivo.', varias: true }), 'No se ha creado ninguna. Motivo.');
+  assert.equal(
+    textoFalloAlCrear({ error: 'Motivo.', varias: false, tipoNuevo: { nombre: 'Barre', guardado: 'si' } }),
+    'No se ha creado. «Barre» sí está guardada como tipo de clase. Motivo.',
+  );
+  assert.equal(textoFalloAlCrear({ error: 'Motivo.', varias: false, tipoNuevo: { nombre: 'Barre', guardado: 'no' } }), 'No se ha creado. Motivo.');
+});
+
+test('⚠️ sin respuesta no se afirma ni que sí ni que no, tampoco «desde cero»', () => {
+  const existente = textoFalloAlCrear({ error: 'Motivo.', varias: true, sinConfirmar: true });
+  assert.equal(existente, 'No sabemos si se han creado: míralas en el calendario antes de repetirlo. Motivo.');
+  const nuevo = textoFalloAlCrear({ error: 'Motivo.', varias: false, sinConfirmar: true, tipoNuevo: { nombre: 'Barre', guardado: 'si' } });
+  assert.equal(nuevo, 'No sabemos si se ha creado: mírala en el calendario antes de repetirlo. «Barre» sí está guardada como tipo de clase. Motivo.');
+  for (const t of [existente, nuevo]) assert.doesNotMatch(t, /No se ha creado|la clase no/);
+});
+
+test('si la duda es el tipo nuevo, la clase no se ha intentado y se avisa del posible duplicado', () => {
+  assert.equal(
+    textoFalloAlCrear({ error: 'Motivo.', varias: false, tipoNuevo: { nombre: 'Barre', guardado: 'no-se-sabe' } }),
+    'No se ha creado. No sabemos si «Barre» se ha guardado como tipo de clase: recarga la página y mira si ya sale en la lista antes de repetirlo. Motivo.',
+  );
 });

@@ -58,7 +58,7 @@ import {
   MAX_CADA_SEMANAS, MAX_DIAS_REPETICION, PLAZOS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, finEscritoAMano,
   fraseAlLlenarse, hastaConPlazo, instantesDe, minutosEntre, motivoSalto, planDeFechas,
   fechasPorNumero, hastaSinFin, semanaDelMes, textoMensual, type AjusteFecha,
-  detalleDeTipo, planesQueLaIncluyen, plazoDe, problemaTipoNuevo, textoDuracion, tituloSaltos, vistaPreviaFechas,
+  detalleDeTipo, planesQueLaIncluyen, plazoDe, problemaTipoNuevo, textoDuracion, textoFalloAlCrear, tituloSaltos, vistaPreviaFechas,
 } from '@/lib/calendario/nueva-clase';
 import type { CadaCuanto } from '@/lib/horario-fijo';
 import { DURACIONES_HABITUALES, camposParaGuardar, emptyClaseForm } from '@/lib/configuracion/tipo-clase-form';
@@ -192,8 +192,6 @@ export function FormularioNuevaClase({
   const [ahora] = useState(() => Date.now());
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Se perdió la respuesta: la clase puede estar creada.
-  const [sinConfirmar, setSinConfirmar] = useState(false);
   // Corta el doble toque antes de que React repinte el botón apagado.
   const guardandoRef = useRef(false);
 
@@ -450,7 +448,7 @@ export function FormularioNuevaClase({
     guardandoRef.current = true;
     setGuardando(true);
     setError(null);
-    setSinConfirmar(false);
+    const varias = repite && aCrear > 1;
     let idTipo = tipoClaseId;
     if (desdeCero && camposNuevo && onCrearTipo) {
       // El tipo va antes que la clase (la clase lo necesita). Si luego falla la
@@ -460,7 +458,9 @@ export function FormularioNuevaClase({
       if (!r.ok) {
         guardandoRef.current = false;
         setGuardando(false);
-        setError(r.error);
+        setError(textoFalloAlCrear({
+          error: r.error, varias, tipoNuevo: { nombre: camposNuevo.nombre, guardado: r.sinConfirmar ? 'no-se-sabe' : 'no' },
+        }));
         return;
       }
       setDesdeCero(null);
@@ -490,8 +490,12 @@ export function FormularioNuevaClase({
     });
     guardandoRef.current = false;
     setGuardando(false);
-    if (!res.ok) setSinConfirmar(!!res.sinConfirmar);
-    if (!res.ok) setError(idTipo !== tipoClaseId ? `«${camposNuevo?.nombre}» ya está guardada como tipo de clase, pero la clase no: ${res.error}` : res.error);
+    if (!res.ok) {
+      setError(textoFalloAlCrear({
+        error: res.error, sinConfirmar: res.sinConfirmar, varias,
+        ...(idTipo !== tipoClaseId && camposNuevo ? { tipoNuevo: { nombre: camposNuevo.nombre, guardado: 'si' as const } } : {}),
+      }));
+    }
   }
 
   const tituloCajon = !repite ? 'Nueva clase' : frecuencia === 'semanal' ? 'Nueva clase semanal' : 'Nueva clase que se repite';
@@ -1103,9 +1107,7 @@ export function FormularioNuevaClase({
         )}
         {error && paso === 'detalles' && (
           <p role="alert" className="mb-3 text-[13px] text-destructive">
-            {sinConfirmar
-              ? 'No sabemos si se ha creado: míralo en el calendario antes de repetirlo.'
-              : `No se ha creado${repite && aCrear > 1 ? ' ninguna' : ''}.`} {error}
+            {error}
           </p>
         )}
         <div className="flex gap-3">
