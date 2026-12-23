@@ -187,6 +187,33 @@ test.describe('Emparejar los planes del CSV con las tarifas del estudio', () => 
 
     await expect(panel(page)).toHaveCount(0);
   });
+
+  test('una columna «Activa» con Sí y No: solo se envía la del Sí', async ({ page }) => {
+    await mockBackend(page);
+    await page.route('**/api/migracion/analizar**', route => json(route, {
+      ...ANALISIS,
+      archivos: [{
+        ...ANALISIS.archivos[0], columnas: ['email', 'membershipName', 'creditsRemaining', 'Activa'],
+        mapeo: { ...ANALISIS.archivos[0].mapeo, estado: 3 }, total: 2, ok: 1, errores: 1,
+      }],
+    }));
+    await seedSesionDeDuena(page);
+    const enviadas: { rows: { email: string; estado: string | null }[] }[] = [];
+    await page.route('**/api/suscripciones/import**', route => {
+      enviadas.push(route.request().postDataJSON());
+      return json(route, { total: 1, importadas: 1, duplicadas: 0, errores: [] });
+    });
+    await subirYRevisar(page, [
+      'email,membershipName,creditsRemaining,Activa',
+      'maria@example.com,Bono 10 Reformer,4,Sí',
+      'bego@example.com,Bono 10 Reformer,4,No',
+    ].join('\n'));
+
+    await page.getByRole('button', { name: /^Importar 1 registro/ }).click();
+    await expect(page.getByText('Acta de migración')).toBeVisible({ timeout: 30_000 });
+    expect(enviadas).toHaveLength(1);
+    expect(enviadas[0].rows.map(f => [f.email, f.estado])).toEqual([['maria@example.com', 'ACTIVA']]);
+  });
 });
 
 // ── Tenti en «Analizar» (releva al Orb, 5-oct-2026) ─────────────────────────

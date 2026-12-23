@@ -8,7 +8,8 @@ import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { normalizarNombrePlan } from '@/lib/migracion/planes';
 import { catalogo } from '@/lib/migracion/catalogo';
-import { cicloDeMembresiaImportada } from '@/lib/migracion/membresias-ciclo';
+import { cicloDeMembresiaImportada, motivoPausaIncompleta } from '@/lib/migracion/membresias-ciclo';
+import { leerEstadoMembresia } from '@/lib/migracion/estado-membresia';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 // Una importación con miles de filas hace varios lotes secuenciales de INSERT;
@@ -130,6 +131,12 @@ export async function POST(req: NextRequest) {
       errores.push({ fila: numFila, email: emailRaw, motivo: `No existe el plan «${planNombre}» en tu catálogo` });
       return;
     }
+    // ⚠️ Un estado que no se entiende no es una celda vacía: vacía significa activa, y reactivaba bonos terminados.
+    const { motivo: estadoIlegible } = leerEstadoMembresia(f.estado);
+    if (estadoIlegible) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: estadoIlegible });
+      return;
+    }
     if (planesConCupo.has(plan.id)) {
       errores.push({ fila: numFila, email: emailRaw, motivo: `«${planNombre}» tiene una etapa de lanzamiento con plazas limitadas en curso: véndelo desde el mostrador` });
       return;
@@ -169,6 +176,11 @@ export async function POST(req: NextRequest) {
       saldoArchivo: sesionesCsv,
       hoy,
     });
+    const pausaIncompleta = motivoPausaIncompleta(plan as { tipo: 'MENSUAL' | 'BONO' | 'PUNTUAL'; sesiones: number | null }, ciclo);
+    if (pausaIncompleta) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: pausaIncompleta });
+      return;
+    }
     const { estado, fechaFin, sesionesRestantes } = ciclo;
     if (ciclo.caducada) caducadas++;
     if (ciclo.cuotaConRenovacion && ciclo.estado === 'ACTIVA') conRenovacion++;
