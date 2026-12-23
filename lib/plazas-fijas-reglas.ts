@@ -26,6 +26,12 @@ export interface DatosPlazaFija {
   confirmarLimite?: boolean;
 }
 
+/** Varias a la vez: las que se han guardado y, si una no se ha podido, cuál (posición en lo enviado) y por qué. */
+export interface ResultadoGuardarPlazasFijas {
+  guardadas: Extract<ResultadoGuardarPlazaFija, { ok: true }>[];
+  fallo?: { indice: number; error: string; codigo?: 'SUPERA_LIMITE' | 'SIN_CUPO' | 'SIN_CUPO_FIJO'; limite?: number };
+}
+
 export type ResultadoGuardarPlazaFija =
   | {
       ok: true;
@@ -34,6 +40,8 @@ export type ResultadoGuardarPlazaFija =
       creadas: number;
       /** Fecha (YYYY-MM-DD) de la próxima clase de la plaza si ya la tiene reservada. */
       primeraFecha: string | null;
+      /** La próxima clase no se ha reservado porque no le quedan sesiones de esa actividad en su cuota repartida. */
+      sinSaldo?: boolean;
       /** Reservas del horario anterior que no se cancelan por no saber de qué actividad son. */
       sinAtribuir?: number;
       /** No se pudieron comprobar las reservas del horario anterior: no se canceló ninguna. */

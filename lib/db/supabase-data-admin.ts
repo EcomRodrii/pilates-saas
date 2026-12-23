@@ -75,7 +75,7 @@ import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-
 import { retirarReservasDePlaza, type Retirada } from '@/lib/db/plazas-fijas-retirada-servidor';
 import { sesionEncajaEnPlaza, normalizarHoraInicio, HORIZONTE_MATERIALIZAR_DIAS, HORIZONTE_AVISOS_PLAZA_FIJA_DIAS } from '@/lib/plazas-fijas-slot';
 import {
-  avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT,
+  avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT, type ResultadoGuardarPlazasFijas,
   type AprobacionPlazaFija, type DatosPlazaFija, type ResultadoGuardarPlazaFija,
 } from '@/lib/plazas-fijas-reglas';
 import { agruparTerminanPronto, duracionPedida, etiquetaDuracion, plazasVencidasQueEstorban } from '@/lib/clases-fijas-reglas';
@@ -5440,6 +5440,8 @@ async function guardarPlazaFijaDesdeSesion(
    *  se hacen dentro de un candado de la base (`dar_plaza_fija_con_cupo`). Sin él (mostrador, aprobación manual) no hay tope. */
   params: { studioId: string; socioId: string; datos: Omit<DatosPlazaFija, 'socioId'>; plazaId?: string; cupo?: number },
   textos: TextosPlazaFija,
+  /** `sinReservar`: solo escribe la plaza; quien llama reserva y resume después, con todas ya guardadas. */
+  opciones: { sinReservar?: boolean } = {},
 ): Promise<ResultadoGuardarPlazaFija> {
   const { studioId, socioId, datos, plazaId, cupo } = params;
   // Las comprobaciones viven en `validarPlazaFijaDesdeSesion` (una sola copia, la
@@ -5535,18 +5537,26 @@ async function guardarPlazaFijaDesdeSesion(
     ({ canceladas, sinAtribuir, sinComprobar } = await retirarReservasFuturasPlazaFija(admin, studioId, anterior));
   }
 
-  // Mejor esfuerzo: si el motor fallara, la plaza ya está guardada y el cron de
-  // esta noche la recoge.
-  let creadas = 0;
-  if (plaza.estado === 'ACTIVA') {
-    const { data, error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: HORIZONTE_MATERIALIZAR_DIAS, p_plaza_id: plaza.id });
-    if (error) {
-      capturarExcepcion(new Error(error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
-    } else {
-      creadas = (data as number | null) ?? 0;
-    }
-  }
+  if (opciones.sinReservar) return { ok: true, plaza, creadas: 0, primeraFecha: null, hayClaseProgramada: false, canceladas, sinAtribuir, sinComprobar };
 
+  const creadas = await reservarPlazaGuardada(admin, studioId, plaza);
+  const proxima = await resumirProximaClase(admin, studioId, socioId, plaza);
+  return { ok: true, plaza, creadas, ...proxima, canceladas, sinAtribuir, sinComprobar };
+}
+
+// Mejor esfuerzo: si el motor fallara, la plaza ya está guardada y el cron de
+// esta noche la recoge.
+async function reservarPlazaGuardada(admin: SupabaseClient, studioId: string, plaza: PlazaFija): Promise<number> {
+  if (plaza.estado !== 'ACTIVA') return 0;
+  const { data, error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: HORIZONTE_MATERIALIZAR_DIAS, p_plaza_id: plaza.id });
+  if (error) {
+    capturarExcepcion(new Error(error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
+    return 0;
+  }
+  return (data as number | null) ?? 0;
+}
+
+async function resumirProximaClase(admin: SupabaseClient, studioId: string, socioId: string, plaza: PlazaFija) {
   // Lo que la pantalla tiene que poder decir de verdad: si la próxima clase ya
   // está reservada, o si no hay ninguna programada en ese horario.
   const { data: futuras } = await admin.from('sesiones').select('id, sala_id, tipo_clase_id, inicio, cancelada')
@@ -5556,13 +5566,64 @@ async function guardarPlazaFijaDesdeSesion(
     .map(s => ({ id: s.id as string, salaId: s.sala_id as string, tipoClaseId: (s.tipo_clase_id as string | null) ?? '', inicio: s.inicio as string, cancelada: Boolean(s.cancelada) }))
     .find(s => !s.cancelada && sesionEncajaEnPlaza(plaza, s) && !sesionEnPausa(plaza, s.inicio));
   let primeraFecha: string | null = null;
+  let sinSaldo = false;
   if (proxima) {
     const { data: reservada } = await admin.from('reservas').select('id')
       .eq('sesion_id', proxima.id).eq('socio_id', socioId).in('estado', ['CONFIRMADA', 'ASISTIDA']).maybeSingle();
     if (reservada) primeraFecha = hoyEnEstudio(new Date(proxima.inicio));
+    else {
+      // Con cuota repartida, lo que falta puede ser saldo y no sitio: se dice cuál.
+      const { data: falta } = await admin.rpc('plaza_fija_sin_saldo', {
+        p_studio_id: studioId, p_socio_id: socioId, p_tipo_clase_id: proxima.tipoClaseId, p_inicio: proxima.inicio,
+      });
+      sinSaldo = falta === true;
+    }
   }
 
-  return { ok: true, plaza, creadas, primeraFecha, hayClaseProgramada: Boolean(proxima), canceladas, sinAtribuir, sinComprobar };
+  return { primeraFecha, hayClaseProgramada: Boolean(proxima), sinSaldo };
+}
+
+/**
+ * Varias clases fijas de una clienta, elegidas a la vez. Primero se escriben TODAS
+ * y después se reserva: con cuota repartida el saldo se reparte por fecha entre
+ * ellas, y reservando según se guardan se lo quedaría entero la primera.
+ */
+export async function guardarPlazasFijasStaff(
+  admin: SupabaseClient,
+  params: { studioId: string; socioId: string; datos: Omit<DatosPlazaFija, 'socioId'>[] },
+): Promise<ResultadoGuardarPlazasFijas> {
+  const { studioId, socioId, datos } = params;
+  // El límite semanal se mira con todas juntas ANTES de escribir: pedir confirmación a mitad dejaría unas guardadas y
+  // reservadas sin contar las demás.
+  if (datos.length > 1 && !datos[0].confirmarLimite) {
+    const v = await validarPlazaFijaDesdeSesion(admin, { studioId, socioId, datos: datos[0] }, TEXTOS_PLAZA_FIJA_PANEL, { ignorarVencidas: true });
+    if (!v.ok) return { guardadas: [], fallo: { indice: 0, error: v.error } };
+    const exceso = superaLimiteSemanal(v.cuota, v.activas + datos.length - 1);
+    if (exceso) {
+      return { guardadas: [], fallo: { indice: 0, codigo: 'SUPERA_LIMITE', limite: exceso.limite,
+        error: `Su cuota es de ${exceso.limite} ${exceso.limite === 1 ? 'clase' : 'clases'} por semana y con estas serían ${v.activas + datos.length} clases fijas.` } };
+    }
+  }
+
+  const escritas: PlazaFija[] = [];
+  let fallo: ResultadoGuardarPlazasFijas['fallo'];
+  for (const [indice, d] of datos.entries()) {
+    const r = await guardarPlazaFijaDesdeSesion(admin, { studioId, socioId, datos: d }, TEXTOS_PLAZA_FIJA_PANEL, { sinReservar: true });
+    if (!r.ok) {
+      fallo = { indice, error: r.error, codigo: r.codigo, limite: r.limite };
+      break;
+    }
+    escritas.push(r.plaza);
+  }
+
+  // En serie y todas escritas: la primera llamada ya reparte la bolsa entre las de la clienta.
+  const creadas: number[] = [];
+  for (const plaza of escritas) creadas.push(await reservarPlazaGuardada(admin, studioId, plaza));
+  const guardadas = await Promise.all(escritas.map(async (plaza, i) => ({
+    ok: true as const, plaza, creadas: creadas[i], canceladas: [] as string[],
+    ...await resumirProximaClase(admin, studioId, socioId, plaza),
+  })));
+  return { guardadas, fallo };
 }
 
 // Panel: la ruta `app/api/plazas-fijas` ya ha comprobado el rol y saca el estudio

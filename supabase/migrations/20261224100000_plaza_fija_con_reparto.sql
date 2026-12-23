@@ -88,6 +88,24 @@ revoke all on function public.plaza_fija_saldo_fechas(text, text, text, timestam
 grant execute on function public.plaza_fija_sin_saldo(text, text, text, timestamptz) to service_role;
 grant execute on function public.plaza_fija_saldo_fechas(text, text, text, timestamptz[]) to service_role;
 
+-- Reservar UNA clase fija de una bolsa reserva a la vez todas las de esa clienta: así el saldo se reparte por fecha y no lo
+-- acapara la que se procesa primero. Sin bolsa no cambia nada.
+create or replace function public.plaza_fija_mismo_reparto(p_plaza_id text, p_studio_id text, p_socio_id text)
+returns boolean
+language sql
+stable
+set search_path to 'public', 'pg_temp'
+as $function$
+  select exists (
+    select 1 from public.plazas_fijas as h
+      join public.suscripciones as s on s.studio_id = h.studio_id and s.socio_id = h.socio_id and s.estado = 'ACTIVA'
+      join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+     where h.id = p_plaza_id and h.studio_id = p_studio_id and h.socio_id = p_socio_id
+       and p.reparto_sesiones is not null and p.plaza_fija_con_reparto);
+$function$;
+revoke all on function public.plaza_fija_mismo_reparto(text, text, text) from public, anon, authenticated;
+grant execute on function public.plaza_fija_mismo_reparto(text, text, text) to service_role;
+
 -- Al hacerse efectiva la baja de una cuota repartida con clase fija, y sin otra cuota, la clase fija termina el último día
 -- de la cuota y deja libre su sitio del cupo. Una baja revocada antes no toca nada. Reactivar después NO la recupera (su
 -- sitio puede ser ya de otra): se vuelve a dar. Las reservas ya hechas siguen la política del estudio para plaza sin cuota.
@@ -179,11 +197,11 @@ begin
           $a$where rn <= huecos;$a$,
           $n$where rn <= huecos
   order by (select s9.inicio from sesiones s9 where s9.id = candidatas.sesion_id);$n$, 1),
+      -- Parche 5 sin esperar: si la clienta está reservando ahora mismo, su clase fija se hace en la siguiente pasada.
       (5, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
           $a$and not public.socio_tiene_conflicto_horario(pf.studio_id, pf.socio_id, s.id, s.inicio, s.fin)$a$,
           $n$and not public.socio_tiene_conflicto_horario(pf.studio_id, pf.socio_id, s.id, s.inicio, s.fin)
       and not public.plaza_fija_sin_saldo(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)
-      -- Sin esperar: si la clienta está reservando ahora mismo, su clase fija se hace en la siguiente pasada.
       and (not exists (
              select 1 from suscripciones s7 join planes_tarifa p7 on p7.id = s7.plan_id and p7.studio_id = s7.studio_id
               where s7.studio_id = pf.studio_id and s7.socio_id = pf.socio_id and s7.estado = 'ACTIVA'
@@ -216,7 +234,13 @@ begin
                  select 1 from public.suscripciones as s join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
                   where s.studio_id = pf.studio_id and s.socio_id = pf.socio_id and s.estado = 'ACTIVA'
                     and p.tipo = 'MENSUAL' and p.reparto_sesiones is null
-                    and public.plan_cubre_tipo_clase(p.id, se.tipo_clase_id))))$n$, 1)
+                    and public.plan_cubre_tipo_clase(p.id, se.tipo_clase_id))))$n$, 1),
+      (9, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
+          $a$(p_plaza_id is null or pf.id = p_plaza_id)$a$,
+          $n$(p_plaza_id is null or pf.id = p_plaza_id or public.plaza_fija_mismo_reparto(p_plaza_id, pf.studio_id, pf.socio_id))$n$, 2),
+      (10, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
+          $a$(p_plaza_id is null or pf0.id = p_plaza_id)$a$,
+          $n$(p_plaza_id is null or pf0.id = p_plaza_id or public.plaza_fija_mismo_reparto(p_plaza_id, pf0.studio_id, pf0.socio_id))$n$, 2)
     ) as t(n, firma, antes, ahora, veces)
     order by n
   loop

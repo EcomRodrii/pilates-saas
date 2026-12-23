@@ -308,3 +308,47 @@ test('«vender solo si caben»: la clase fija de quien ya cuenta como demanda no
     }
   }
 });
+
+// Enero de 2028: lunes 3, miércoles 5, jueves 6 y los siguientes. Dos actividades, cada una con su bolsa.
+test('reservar una clase fija reparte la bolsa por fecha entre todas las de la clienta, sin mezclar actividades ni repetir', async () => {
+  const c = await montar(10, 2);
+  try {
+    const [tipo2, plan] = ['tc', 'plan'].map(id);
+    await meter('tipos_clase', { id: tipo2, studio_id: c.s, nombre: 'Barre' });
+    await meter('planes_tarifa', { id: plan, studio_id: c.s, nombre: 'Dos grupos', tipo: 'MENSUAL', precio: 90, plaza_fija_con_reparto: true,
+      reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: [c.tipo] }, { id: 'g2', sesiones: 1, tipos: [tipo2] }] });
+    const a = await c.clienta();
+    const cambio = await admin.from('suscripciones').update({ plan_id: plan }).eq('id', a.sus);
+    assert.ok(!cambio.error, cambio.error?.message);
+    const clase = async (dia: number, tipo: string) => {
+      const ses = id('ses');
+      const inicio = new Date(Date.UTC(2028, 0, dia, 12));
+      await meter('sesiones', { id: ses, studio_id: c.s, tipo_clase_id: tipo, sala_id: c.sala, aforo_maximo: 10,
+        inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 50 * 60_000).toISOString() });
+      return ses;
+    };
+    const lun3 = await clase(3, c.tipo);
+    const mie5 = await clase(5, tipo2);
+    const jue6 = await clase(6, c.tipo);
+    await clase(10, c.tipo);
+    await clase(12, tipo2);
+    await clase(13, c.tipo);
+    const fija = async (dia: number, tipo: string) => {
+      const pf = id('pf');
+      await meter('plazas_fijas', { id: pf, studio_id: c.s, socio_id: a.socio, sala_id: c.sala, tipo_clase_id: tipo, dia_semana: dia,
+        hora_inicio: '13:00', vigencia_desde: '2028-01-01', estado: 'ACTIVA' });
+      return pf;
+    };
+    const plazas = [await fija(1, c.tipo), await fija(3, tipo2), await fija(4, c.tipo)];
+    const reservar = async (pf: string) => {
+      const { error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: 3000, p_plaza_id: pf });
+      assert.ok(!error, error?.message);
+    };
+    // Primero la del jueves, que es la que antes se quedaba toda la bolsa (6 y 13).
+    await reservar(plazas[2]);
+    assert.deepEqual((await c.reservasDe(a.socio)).sort(), [lun3, mie5, jue6].sort());
+    // A la vez, como al dar una clase fija de grupo: nada se gasta dos veces.
+    await Promise.all(plazas.map(reservar));
+    assert.deepEqual((await c.reservasDe(a.socio)).sort(), [lun3, mie5, jue6].sort());
+  } finally { await c.fin(); }
+});

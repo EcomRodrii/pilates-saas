@@ -253,7 +253,7 @@ import { quienBajaria } from '@/lib/gamificacion/ritmo-niveles';
 import { calcularProgresoReto, retoVigente } from '@/lib/engines/challenge-engine';
 import { uid, uuidV4, hoyEnEstudio } from '@/lib/utils';
 import { ordenarTipos } from '@/lib/tipos-clase/orden-y-archivo';
-import type { DatosPlazaFija, ResultadoGuardarPlazaFija } from '@/lib/plazas-fijas-reglas';
+import type { DatosPlazaFija, ResultadoGuardarPlazaFija, ResultadoGuardarPlazasFijas } from '@/lib/plazas-fijas-reglas';
 import type { Pausa, ResultadoPausaPlazaFija } from '@/lib/plazas-fijas-pausa';
 import { DEFAULT_LAYOUT, type OrdenVisibilidad } from '@/lib/layout-runtime';
 import type { BloqueHome } from '@/lib/portal-home-bloques';
@@ -432,6 +432,8 @@ interface StudioContextValue {
   // reserva ya las próximas semanas. quitar = baja lógica (estado BAJA).
   asignarPlazaFija: (datos: DatosPlazaFija) => Promise<ResultadoGuardarPlazaFija>;
   moverPlazaFija: (id: string, datos: Omit<DatosPlazaFija, 'socioId'>) => Promise<ResultadoGuardarPlazaFija>;
+  // Varias de una vez: se guardan todas y después se reserva, para que un saldo compartido se reparta por fecha.
+  asignarPlazasFijas: (socioId: string, datos: Omit<DatosPlazaFija, 'socioId'>[]) => Promise<ResultadoGuardarPlazasFijas>;
   quitarPlazaFija: (id: string) => Promise<ResultadoEscritura & { canceladas?: number; mantenidas?: number; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean }>;
   // Pausa con fechas: sigue ACTIVA y con su sitio; `null` quita la pausa.
   pausarPlazaFija: (id: string, pausa: Pausa | null) => Promise<ResultadoPausaPlazaFija>;
@@ -1962,6 +1964,21 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   async function asignarPlazaFija(datos: DatosPlazaFija): Promise<ResultadoGuardarPlazaFija> {
     return guardarPlazaFijaEnServidor('POST', { ...datos });
+  }
+
+  async function asignarPlazasFijas(socioId: string, datos: Omit<DatosPlazaFija, 'socioId'>[]): Promise<ResultadoGuardarPlazasFijas> {
+    const respuesta = await fetch('/api/plazas-fijas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ ...datos[0], socioId, sesiones: datos.map(d => ({ sesionId: d.sesionId, spotId: d.spotId })) }),
+    }).catch(() => null);
+    const cuerpo = await respuesta?.json().catch(() => null) as (ResultadoGuardarPlazasFijas & { error?: string }) | null;
+    if (!respuesta?.ok || !cuerpo || !Array.isArray(cuerpo.guardadas)) {
+      return { guardadas: [], fallo: { indice: 0, error: cuerpo?.error ?? 'No se pudo guardar la clase fija' } };
+    }
+    const nuevas = cuerpo.guardadas.map(g => g.plaza);
+    setPlazasFijas(prev => [...prev.filter(p => !nuevas.some(n => n.id === p.id)), ...nuevas]);
+    return cuerpo;
   }
 
   async function moverPlazaFija(id: string, datos: Omit<DatosPlazaFija, 'socioId'>): Promise<ResultadoGuardarPlazaFija> {
@@ -6182,6 +6199,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     marcarAveria,
     quitarAveria,
     asignarPlazaFija,
+    asignarPlazasFijas,
     moverPlazaFija,
     quitarPlazaFija,
     pausarPlazaFija,

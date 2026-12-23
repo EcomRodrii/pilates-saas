@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { puedeGestionarCalendario, puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { guardarPlazaFijaStaff } from '@/lib/db/supabase-data-admin';
+import { guardarPlazaFijaStaff, guardarPlazasFijasStaff } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import type { DatosPlazaFija, ResultadoGuardarPlazaFija } from '@/lib/plazas-fijas-reglas';
@@ -55,7 +55,14 @@ async function manejar(req: NextRequest, metodo: 'POST' | 'PATCH') {
   }
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  const datos = leerDatos(body);
+  // Varias clases a la vez: mismas fechas para todas, cada una con su clase y su sitio.
+  const varias = metodo === 'POST' && Array.isArray(body?.sesiones) ? body.sesiones as Record<string, unknown>[] : null;
+  const lista = varias && varias.length >= 1 && varias.length <= 14
+    ? varias.map(s => leerDatos({ ...body, sesionId: s?.sesionId, spotId: s?.spotId })) : null;
+  if (varias && (!lista || lista.some(d => !d))) {
+    return NextResponse.json({ ok: false, error: 'Faltan la clase, el cliente o las fechas' }, { status: 400 });
+  }
+  const datos = lista ? lista[0] : leerDatos(body);
   const socioId = typeof body?.socioId === 'string' ? body.socioId : '';
   const plazaId = typeof body?.plazaId === 'string' ? body.plazaId : '';
   if (!datos || (metodo === 'POST' && !socioId) || (metodo === 'PATCH' && !plazaId)) {
@@ -66,6 +73,12 @@ async function manejar(req: NextRequest, metodo: 'POST' | 'PATCH') {
   if (!admin) return NextResponse.json({ ok: false, error: 'Servidor no configurado' }, { status: 503 });
 
   try {
+    if (lista) {
+      const r = await guardarPlazasFijasStaff(admin, {
+        studioId: sesion.studioId, socioId, datos: lista.filter(d => d !== null),
+      });
+      return NextResponse.json({ ok: true, ...r });
+    }
     const r = await guardarPlazaFijaStaff(admin, {
       studioId: sesion.studioId,
       datos: { ...datos, socioId },
