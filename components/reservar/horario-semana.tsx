@@ -13,6 +13,7 @@
 // columna de horas pegada a la izquierda, y al abrir se coloca en hoy.
 
 import { useEffect, useRef, type CSSProperties } from 'react';
+import { FiltroActividad } from './filtro-actividad';
 import { AlertCircle, CalendarX2, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReservaSlot } from '@/components/reserva/reserva-calendario';
 import { semantic } from '@/lib/portal-tokens';
@@ -44,6 +45,8 @@ interface Props {
   onCambiarSemana: (lunes: string) => void;
   onElegir: (slot: ReservaSlot) => void;
   filtros?: readonly FiltroChip[];
+  /** La actividad se elige en un desplegable en lugar de la fila de botones. */
+  filtroDesplegable?: boolean;
   cargando?: boolean;
   error?: { onReintentar: () => void };
   /** Lo que se dice cuando no hay NINGUNA clase (los textos del estudio). */
@@ -74,7 +77,7 @@ const tarjeta: CSSProperties = {
   borderRadius: 20, border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', overflow: 'hidden',
 };
 
-export function HorarioSemana({ slots, hoy, lunes, onCambiarSemana, onElegir, filtros, cargando = false, error, vacio }: Props) {
+export function HorarioSemana({ slots, hoy, lunes, onCambiarSemana, onElegir, filtros, filtroDesplegable = false, cargando = false, error, vacio }: Props) {
   const lunesVisible = lunes ?? semanaInicial(slots, hoy);
   const rejilla = rejillaSemana(slots, lunesVisible, hoy);
   // Sin datos todavía (o sin poder cargarlos) no hay semana a la que ir.
@@ -158,9 +161,11 @@ export function HorarioSemana({ slots, hoy, lunes, onCambiarSemana, onElegir, fi
         // Fila única con scroll, como la de la lista: con muchos tipos e
         // instructoras, envolver empujaría la semana varias líneas abajo.
         <div className="reserva-tabs-scroll" style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', marginBottom: 14 }}>
-          <div role="group" aria-label="Filtrar por tipo de clase" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-            {deTipo.map(c => <ChipFiltro key={c.id} chip={c} />)}
-          </div>
+          {filtroDesplegable ? <FiltroActividad chips={deTipo} /> : (
+            <div role="group" aria-label="Filtrar por tipo de clase" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+              {deTipo.map(c => <ChipFiltro key={c.id} chip={c} />)}
+            </div>
+          )}
           {deInstructora.length > 0 && (
             <>
               <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '6px 4px', background: 'var(--portal-line)', flexShrink: 0 }} />

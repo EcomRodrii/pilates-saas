@@ -43,6 +43,7 @@ import {
   agruparPorDia, etiquetaDiaClave, fechaDeClave,
 } from '@/lib/reserva-calendario-logic';
 import { SpotPicker } from './spot-picker';
+import { FiltroActividad } from '../reservar/filtro-actividad';
 import { TiraDias } from './tira-dias';
 import { imagenDeClase, alFallarImagen, alFallarImagenServida, fotoPropia, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
@@ -240,6 +241,8 @@ export interface ReservaCalendarioProps {
    * era clase y qué era persona (evaluación del 13-sep).
    */
   filtrosChips?: { id: string; label: string; activo: boolean; onClick: () => void; grupo?: 'tipo' | 'instructora' }[];
+  /** La actividad se elige en un desplegable, no en la fila de botones, y cada tarjeta enseña el nivel. */
+  filtroDesplegable?: boolean;
   /**
    * Fase 4 del rediseño: las clases de HOY que ya empezaron/terminaron, para
    * pintarlas en gris con "FINALIZADA" en la tarjeta del día — `slots`
@@ -573,7 +576,7 @@ export function ReservaCalendario({
   t, slots, onReservar, onCancelar, onAceptarOferta,
   variant = 'calendario', cancelacionVentanaHoras, ventanaPorTipo, vacio, error, fontFamily = FUENTE, densidadEsc = 1,
   radiosEsc = { tarjeta: radius.card, boton: radius.pill, input: radius.spot },
-  irADia, estiloDias = 'semana', finalizadasHoy, loading = false, filtrosChips,
+  irADia, estiloDias = 'semana', finalizadasHoy, loading = false, filtrosChips, filtroDesplegable = false,
   ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false, saltarFichaSiInvitada = false, vistaInicial = 'todo',
   enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '',
   estiloFicha = 'modal', abrirSlotExterno, onAntesDeAbrir,
@@ -898,9 +901,11 @@ export function ReservaCalendario({
                 {/* Dos grupos con su nombre, no `display: contents`: WebKit
                     ha perdido el rol de elementos así, y /reservar pasa por
                     WebKit en CI. */}
-                <div role="group" aria-label="Filtrar por tipo de clase" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                  {deTipo.map(pintarChip)}
-                </div>
+                {filtroDesplegable ? <FiltroActividad chips={deTipo} /> : (
+                  <div role="group" aria-label="Filtrar por tipo de clase" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    {deTipo.map(pintarChip)}
+                  </div>
+                )}
                 {deInstructora.length > 0 && (
                   <>
                     <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '4px 4px', background: t.line, flexShrink: 0 }} />
@@ -1120,7 +1125,7 @@ export function ReservaCalendario({
                           perder transparencia real sobre el coste, no solo
                           un paso de menos. */}
                       {g.items.map(slot => (
-                        <Tarjeta key={slot.id} t={t} slot={slot} onOpen={() => { if (saltarFichaSiInvitada && !slot.abreEl) void onReservar(slot, null); else abrirSlot(slot); }} ocultarPrecio={ocultarPrecio} origenTentare={origenTentare} fotoAncha={fotoAncha} sinDescripcion={sinDescripcion} />
+                        <Tarjeta key={slot.id} t={t} slot={slot} conNivel={filtroDesplegable && !ocultarNivel} onOpen={() => { if (saltarFichaSiInvitada && !slot.abreEl) void onReservar(slot, null); else abrirSlot(slot); }} ocultarPrecio={ocultarPrecio} origenTentare={origenTentare} fotoAncha={fotoAncha} sinDescripcion={sinDescripcion} />
                       ))}
                     </div>
                   </div>
@@ -1497,13 +1502,14 @@ const SlotRow = memo(SlotRowImpl);
 // className `reserva-slot-row`, role=button y el mismo aria-label que
 // `SlotRow`.
 export interface PropsTarjetaClase {
+  conNivel?: boolean;
   t: ModoTokens; slot: ReservaSlot; onOpen: () => void; ocultarPrecio: boolean; origenTentare?: string;
   /** El estudio quiere la foto de cada actividad a lo ancho. Solo con foto SUYA: nunca se amplía una de catálogo. */
   fotoAncha?: boolean;
   /** La descripción no sale en la lista; se lee al elegir la clase. */
   sinDescripcion?: boolean;
 }
-function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', fotoAncha = false }: PropsTarjetaClase) {
+function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', fotoAncha = false, conNivel = false }: PropsTarjetaClase) {
   const libres = Math.max(0, slot.aforoMaximo - slot.ocupadas);
   const ratio = ratioOcupacion(slot.ocupadas, slot.aforoMaximo);
   const capColor = colorOcupacion(ratio);
@@ -1585,6 +1591,7 @@ function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', 
           <span style={{ fontSize: 11.5, fontWeight: 700, color: plazasColor, whiteSpace: 'nowrap' }}>{plazasTxt}</span>
         </div>
         <p style={{ margin: '4px 0 0', fontSize: 14.5, fontWeight: 700, lineHeight: 1.25, color: t.ink }}>{slot.claseNombre}</p>
+        {conNivel && <p style={{ margin: '2px 0 0', fontSize: 12, color: t.muted }}>{NIVEL_LABEL[slot.nivel]}</p>}
         {slot.instructorNombre && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, minWidth: 0 }}>
             <RoundPhoto nombre={slot.instructorNombre} color={slot.instructorColor} fotoUrl={slot.instructorFotoUrl} size={20} />

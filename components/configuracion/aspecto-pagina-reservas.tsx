@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlignLeft, Image as ImagenIcono, RectangleHorizontal } from 'lucide-react';
+import { AlignLeft, Image as ImagenIcono, ListFilter, RectangleHorizontal, UserX } from 'lucide-react';
 import { fetchThemePublicado, publicarThemeApi } from '@/lib/api-client';
 import type { CamposPublicables } from '@/lib/theme-publicar-campos';
 import { FilaInterruptor, GrupoFilas } from '@/components/configuracion/shell/fila-ajuste';
@@ -10,7 +10,10 @@ import { FilaInterruptor, GrupoFilas } from '@/components/configuracion/shell/fi
 // sí/no se publica solo, sin arrastrar el borrador del tema (`/api/theme/publish` con `campos`). Solo afecta a
 // /reservar/[slug] (también incrustada en su web): la app de sus clientes no cambia.
 
-type Ajustes = { reservarLogoHorizontal: boolean; reservarFotoAncha: boolean; reservarSinDescripcion: boolean };
+type Ajustes = {
+  reservarLogoHorizontal: boolean; reservarFotoAncha: boolean; reservarSinDescripcion: boolean;
+  reservarSinInstructor: boolean; reservarFiltroDesplegable: boolean;
+};
 
 export function AspectoPaginaReservas({ showToast }: { showToast: (m: string) => void }) {
   const [ajustes, setAjustes] = useState<Ajustes | null>(null);
@@ -27,6 +30,8 @@ export function AspectoPaginaReservas({ showToast }: { showToast: (m: string) =>
           reservarLogoHorizontal: t.reservarLogoHorizontal === true,
           reservarFotoAncha: t.reservarFotoAncha === true,
           reservarSinDescripcion: t.reservarSinDescripcion === true,
+          reservarSinInstructor: t.reservarSinInstructor === true,
+          reservarFiltroDesplegable: t.reservarFiltroDesplegable === true,
         });
       })
       .catch(() => { if (vivo) setFallo(true); });
@@ -52,6 +57,8 @@ export function AspectoPaginaReservas({ showToast }: { showToast: (m: string) =>
         <FilaInterruptor id="reservas-logo-ancho" icono={RectangleHorizontal} on={ajustes?.reservarLogoHorizontal ?? null} onCambiar={v => cambiar('reservarLogoHorizontal', v)} />
         <FilaInterruptor id="reservas-foto-ancha" icono={ImagenIcono} on={ajustes?.reservarFotoAncha ?? null} onCambiar={v => cambiar('reservarFotoAncha', v)} />
         <FilaInterruptor id="reservas-sin-descripcion" icono={AlignLeft} on={ajustes?.reservarSinDescripcion ?? null} onCambiar={v => cambiar('reservarSinDescripcion', v)} />
+        <FilaInterruptor id="reservas-sin-instructor" icono={UserX} on={ajustes?.reservarSinInstructor ?? null} onCambiar={v => cambiar('reservarSinInstructor', v)} />
+        <FilaInterruptor id="reservas-filtro-desplegable" icono={ListFilter} on={ajustes?.reservarFiltroDesplegable ?? null} onCambiar={v => cambiar('reservarFiltroDesplegable', v)} />
       </GrupoFilas>
       {fallo && (
         <p role="alert" className="text-sm text-destructive">

@@ -31,6 +31,7 @@ import { featureDeEstudio } from '@/lib/billing/feature-estudio';
 const camposSchema = themeDraftSchema.pick({
   primary: true, secondary: true, faviconUrl: true, appAlumna: true,
   reservarLogoHorizontal: true, reservarFotoAncha: true, reservarSinDescripcion: true,
+  reservarSinInstructor: true, reservarFiltroDesplegable: true,
 }).strict();
 
 function responder(resultado: ResultadoPublicacion): NextResponse {

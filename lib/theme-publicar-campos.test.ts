@@ -72,6 +72,7 @@ test('se publica suelto el color, el favicon y la apariencia de la app', () => {
   assert.deepEqual([...CAMPOS_PUBLICABLES], [
     'primary', 'secondary', 'faviconUrl', 'appAlumna',
     'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
+    'reservarSinInstructor', 'reservarFiltroDesplegable',
   ]);
 });
 
