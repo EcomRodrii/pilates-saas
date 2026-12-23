@@ -20,7 +20,8 @@ export async function OPTIONS(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  return conCorsWidget(req, await responder(req));
+  const r = await responder(req);
+  return conCorsWidget(req, new NextResponse(r.body, r));
 }
 
 async function responder(req: NextRequest): Promise<Response> {

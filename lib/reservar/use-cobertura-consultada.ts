@@ -1,7 +1,7 @@
 'use client';
 
 // La consulta de «cómo se paga esta clase» mientras se mira, compartida por la hoja de la app y la ficha de la web.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mismoPago, type CoberturaReserva, type EstadoCobertura } from '../student/cobertura-reserva.ts';
 
 /** Pasado esto se deja confirmar sin la respuesta: la reserva no puede depender de una consulta informativa. */
@@ -34,17 +34,26 @@ export function useCoberturaConsultada(consultar: ConsultaCobertura | null, sesi
 
   const estado: EstadoCobertura = !clave ? { fase: 'no-procede' } : visto?.clave === clave ? visto.estado : { fase: 'comprobando' };
 
+  // Sube cada vez que se deja de mirar lo que se miraba: una recomprobación que llegue después ya no vale.
+  const tandaRef = useRef(0);
+  useEffect(() => () => { tandaRef.current += 1; }, [clave, consultar]);
+
   /**
    * Se llama al pulsar «Reservar»: entre abrir la clase y tocar puede haber cambiado quién paga (otra pestaña, un tope).
-   * `false` = ha cambiado, ya se enseña lo nuevo y hay que volver a confirmar. Sin respuesta no se retiene a nadie.
+   * `false` = no se sigue: ha cambiado, el servidor dice que no, o ya se mira otra clase. Sin respuesta no se retiene a
+   * nadie.
    */
   const recomprobar = async (): Promise<boolean> => {
     if (!clave || !consultar) return true;
     const corte = new AbortController();
     const reloj = setTimeout(() => corte.abort(), TOPE_MS);
+    const tanda = tandaRef.current;
     const nuevo = await pedir(consultar, clave, corte.signal);
     clearTimeout(reloj);
-    if (nuevo.fase === 'sin-comprobar' || mismoPago(estado, nuevo)) return true;
+    if (tandaRef.current !== tanda) return false;
+    if (nuevo.fase === 'sin-comprobar') return true;
+    // Un «no» que sigue siendo «no» tampoco deja seguir: hay atajos que no pasan por el botón bloqueado.
+    if (!(nuevo.fase === 'lista' && !nuevo.cobertura.puede) && mismoPago(estado, nuevo)) return true;
     setVisto({ clave, estado: nuevo });
     return false;
   };

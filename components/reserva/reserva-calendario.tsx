@@ -793,8 +793,9 @@ export function ReservaCalendario({
   // La clase en la que quien paga cambió al confirmar: hay que volver a tocar.
   const [revisada, setRevisada] = useState<string | null>(null);
   if (revisada && revisada !== openSlotId) setRevisada(null);
-  const abiertaRef = useRef<string | null>(null);
-  useEffect(() => { abiertaRef.current = openSlot?.id ?? null; }, [openSlot?.id]);
+  // Sube al cerrar, cambiar de clase o desmontar: lo que se pulsó antes ya no reserva, aunque se vuelva a abrir la misma.
+  const intentoRef = useRef(0);
+  useEffect(() => () => { intentoRef.current += 1; }, [openSlot?.id]);
 
   // Con tarjeta propia (la lista de la página de reservas) el día se rotula en gris, sin partirlo en mañana/tarde.
   const enLista = Tarjeta !== TarjetaClase;
@@ -1270,10 +1271,11 @@ export function ReservaCalendario({
             setErrorReserva(null);
             if (preguntar) {
               setEnviando(true);
+              const intento = intentoRef.current;
               const sigue = await recomprobar();
+              // Si mientras tanto cerró la ficha, no se reserva nada (ni se toca la que haya abierta ahora).
+              if (intentoRef.current !== intento) return;
               setEnviando(false);
-              // Si mientras tanto cerró la ficha, no se reserva nada.
-              if (abiertaRef.current !== openSlot.id) return;
               setRevisada(sigue ? null : openSlot.id);
               if (!sigue) return;
             }
@@ -2232,7 +2234,7 @@ function BookingSheet({
               <button
                 type="button"
                 onClick={() => { onSelectSpot(null); onReservar(); }}
-                disabled={enviando}
+                disabled={enviando || cobertura.comprobando || !!cobertura.rechazo}
                 style={{
                   fontSize: 11.5, fontWeight: 700, color: MARCA_TEXTO, background: 'none', border: 'none',
                   padding: 0, cursor: enviando ? 'default' : 'pointer', textDecoration: 'underline', textUnderlineOffset: 3,
