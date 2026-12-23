@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  decidirPlazaAntesDeCobrar, decidirPlazaInvitadaSinFicha, MENSAJES_PLAZA, type EvaluacionReserva,
+  compraPagaLaClase, decidirPlazaAntesDeCobrar, decidirPlazaInvitadaSinFicha, MENSAJES_PLAZA, type EvaluacionReserva,
 } from './plaza-antes-de-cobrar.ts';
 
 // P06 · Fase A: antes de cobrar una clase se pregunta lo mismo que preguntará la reserva.
@@ -100,4 +100,12 @@ test('⚠️ invitada sin ficha: las plazas apartadas para ClassPass también ll
   assert.equal(!llena.ok && llena.codigo, 'llena-con-espera');
   const sinEspera = decidirPlazaInvitadaSinFicha({ ...b, permiteListaEspera: false, apartadas: 2 });
   assert.equal(!sinEspera.ok && sinEspera.codigo, 'aforo-lleno');
+});
+
+test('solo un bono o una clase suelta con sesiones pagan la clase: una cuota o un plan vacío, no', () => {
+  assert.equal(compraPagaLaClase({ tipo: 'PUNTUAL', sesiones: null }), true, 'la suelta sin número es UNA clase');
+  assert.equal(compraPagaLaClase({ tipo: 'BONO', sesiones: 10 }), true);
+  assert.equal(compraPagaLaClase({ tipo: 'BONO', sesiones: null }), false);
+  assert.equal(compraPagaLaClase({ tipo: 'PUNTUAL', sesiones: 0 }), false);
+  assert.equal(compraPagaLaClase({ tipo: 'MENSUAL', sesiones: null }), false);
 });

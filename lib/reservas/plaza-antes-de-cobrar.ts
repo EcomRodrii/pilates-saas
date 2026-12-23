@@ -25,12 +25,15 @@
 // Puro: las evaluaciones llegan hechas (`-servidor.ts` las pide). Sin `@/`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { sesionesDeTarifa } from './clase-suelta.ts';
+
 /**
- * ¿Lo que compra dará con qué pagar la clase? Una cuota, o algo con sesiones (`bono_de_respaldo` necesita saldo).
- * Sin sesiones se cobraría y la reserva tras pagar la rechazaría.
+ * ¿Lo que compra dará con qué pagar la clase? Solo un bono o una clase suelta que se entregue con sesiones
+ * (`bono_de_respaldo` necesita saldo). Una cuota NO: esto solo cuenta con una cuota de baja todavía activa, y con ella
+ * otra cuota no se entrega (`CUOTA_YA_ACTIVA`): se cobraría sin dar nada.
  */
 export function compraPagaLaClase(plan: { tipo: string; sesiones?: number | null }): boolean {
-  return plan.tipo === 'MENSUAL' || (plan.sesiones ?? 0) > 0;
+  return (plan.tipo === 'BONO' || plan.tipo === 'PUNTUAL') && (sesionesDeTarifa(plan.tipo, plan.sesiones) ?? 0) > 0;
 }
 
 /** Lo que devuelve `evaluar_reserva` (jsonb). */
