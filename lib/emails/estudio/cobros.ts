@@ -42,14 +42,16 @@ export function correoImpago(p: PropsImpago): string {
   };
   // Solo antes del aviso definitivo, que ya pide hablar con el estudio.
   const confirmar = !!p.requiereAutenticacion && !p.definitivo;
-  const PIDE_ENLACE = 'Pide al estudio un enlace de pago para confirmarlo y no perder tu plaza.';
+  // Sin prometer un enlace: hoy el panel no genera enlaces de pago de un recibo.
+  const HABLA_CON_EL_ESTUDIO = 'Ponte en contacto con el estudio para regularizar el pago y no perder tu plaza.';
   const cuerpo = confirmar
-    ? `tu banco pide que confirmes este pago tú, así que no se puede cobrar automáticamente. ${PIDE_ENLACE}`
+    ? `tu banco pide que confirmes este pago tú, así que no se puede cobrar automáticamente. ${HABLA_CON_EL_ESTUDIO}`
     : p.definitivo
     ? 'hemos intentado cobrar tu cuota varias veces y no ha sido posible. Ponte en contacto con el estudio para regularizar el pago y no perder tu plaza.'
     : 'hemos intentado cobrar tu cuota y el pago no se ha completado. Lo volveremos a intentar automáticamente en los próximos días — no tienes que hacer nada, pero revisa que tu método de pago esté al día.';
   const preheader = (p.intro?.trim() || cuerpo).slice(0, 90);
-  if (p.personalizacion?.cuerpo) {
+  // Con 3DS manda la plantilla de serie: un cuerpo escrito para «lo reintentamos solo» mentiría.
+  if (p.personalizacion?.cuerpo && !confirmar) {
     return correoEstudioLibre({ ...base, preheader, titular: '', cuerpo: p.personalizacion.cuerpo });
   }
   return correoEstudio({
@@ -59,7 +61,7 @@ export function correoImpago(p: PropsImpago): string {
     parrafos: [p.intro?.trim() || `Hola ${p.socioNombre}, ${cuerpo}`],
     // La nota se mantiene aunque el estudio haya escrito su propia entradilla.
     nota: confirmar
-      ? PIDE_ENLACE
+      ? (p.intro?.trim() ? HABLA_CON_EL_ESTUDIO : null)
       : p.definitivo
       ? 'Si ya lo has resuelto o crees que es un error, avísanos y lo revisamos.'
       : 'Si tu tarjeta o cuenta bancaria ha cambiado, actualízala con el estudio para evitar más incidencias.',

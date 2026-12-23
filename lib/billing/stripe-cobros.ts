@@ -54,7 +54,7 @@ export interface ResultadoCobro {
 }
 
 const MENSAJE_PIDE_AUTENTICACION =
-  'El banco pidió autenticación adicional (3DS) que no se puede completar sin el cliente presente. Pídele que pague desde un enlace de cobro normal.';
+  'El banco pidió autenticación adicional (3DS) que no se puede completar sin el cliente presente. Cóbraselo de otra forma (en el estudio o por transferencia).';
 
 export async function cobrarReciboOffSession(params: {
   reciboId: string;
