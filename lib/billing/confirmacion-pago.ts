@@ -75,13 +75,13 @@ export interface DependenciasBarrido {
  */
 export async function barrerConfirmacionesPendientes(
   admin: Pick<SupabaseClient, 'from'>,
-  stripe: Pick<Stripe, 'paymentIntents'> | null,
+  stripe: Pick<Stripe, 'paymentIntents' | 'checkout'> | null,
   p: { studioId: string; cuenta: string | null; ahoraISO: string },
   deps: DependenciasBarrido,
 ): Promise<{ confirmados: number; agotados: number }> {
   const res = { confirmados: 0, agotados: 0 };
   const { data, error } = await admin.from('recibos')
-    .select('id, fecha_vencimiento, stripe_payment_intent_id, suscripcion_id, tras_cancelar_cuota')
+    .select('id, fecha_vencimiento, stripe_payment_intent_id, suscripcion_id, tras_cancelar_cuota, checkout_session_id, cobro_mostrador_pi, cobro_off_session_clave')
     .eq('studio_id', p.studioId).eq('estado', 'PENDIENTE')
     .not('confirmacion_pendiente_desde', 'is', null)
     .limit(200);
@@ -89,7 +89,7 @@ export async function barrerConfirmacionesPendientes(
     Sentry.captureMessage('[dunning] no se pudieron leer los pagos por confirmar', { level: 'warning', extra: { studioId: p.studioId, error: error.message } });
     return res;
   }
-  type Fila = { id: string; fecha_vencimiento: string; stripe_payment_intent_id: string | null; suscripcion_id?: string | null; tras_cancelar_cuota?: string | null };
+  type Fila = { id: string; fecha_vencimiento: string; stripe_payment_intent_id: string | null; suscripcion_id?: string | null; tras_cancelar_cuota?: string | null; checkout_session_id?: string | null; cobro_mostrador_pi?: string | null; cobro_off_session_clave?: string | null };
   const uno = async (r: Fila) => {
     let estado: string | null = null;
     if (r.stripe_payment_intent_id) {
@@ -120,6 +120,13 @@ export async function barrerConfirmacionesPendientes(
       const { data: cuota, error: errCuota } = await admin.from('suscripciones')
         .select('estado').eq('id', r.suscripcion_id).eq('studio_id', p.studioId).maybeSingle();
       if (errCuota || cuota?.estado === 'PAUSADA') return;
+    }
+    // Con otro pago en marcha (datáfono, tarjeta guardada o enlace) no hay impago todavía.
+    if (r.cobro_mostrador_pi || r.cobro_off_session_clave) return;
+    if (r.checkout_session_id) {
+      if (!stripe || !p.cuenta) return;
+      const sesion = await stripe.checkout.sessions.retrieve(r.checkout_session_id, undefined, { stripeAccount: p.cuenta });
+      if (sesion.status !== 'expired') return;
     }
     if (!(await cancelar())) return;
     await deps.agotar({ reciboId: r.id, studioId: p.studioId, ahoraISO: p.ahoraISO });

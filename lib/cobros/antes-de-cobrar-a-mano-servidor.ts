@@ -276,9 +276,11 @@ export async function cerrarPagoOnlineDelRecibo(
   prepararStripe: () => Promise<StripeDelEstudio>,
 ): Promise<PagosEnMarcha> {
   // Un pago a medio confirmar (3DS) se cancela antes de cobrar por otra vía.
-  const { data: espera } = await admin.from('recibos')
+  const { data: espera, error: errEspera } = await admin.from('recibos')
     .select('stripe_payment_intent_id, confirmacion_pendiente_desde')
     .eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+  // Sin poder leerlo no se sabe si hay un intento confirmable: no se cobra por otra vía.
+  if (errEspera) return { ok: false, motivo: 'SIN_LEER', mensaje: 'No se ha podido comprobar si tiene un cobro en marcha. Inténtalo otra vez.' };
   if (espera?.confirmacion_pendiente_desde && espera.stripe_payment_intent_id) {
     const s = await prepararStripe();
     if (s.tipo !== 'sin-cuenta') {

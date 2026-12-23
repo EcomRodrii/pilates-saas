@@ -76,7 +76,7 @@ for (const [status, ahora, esperado, cancela] of [
   ['processing', '2026-03-20', { confirmados: 0, agotados: 0 }, false],
 ] as const) {
   test(`barrido: ${status} el ${ahora}`, async () => {
-    const f = { ...recibo(), stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A' };
+    const f = { ...recibo(), cobro_off_session_clave: null, stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A' };
     const stripe = stripeCon(status);
     const res = await barrerConfirmacionesPendientes(bd(f), stripe as never, { studioId: 's1', cuenta: 'acct', ahoraISO: ahora },
       { confirmar: async () => {}, agotar: async () => {} });
@@ -111,4 +111,18 @@ test('barrido: con la cuota cancelada sin reintentos no hay impago; se cancela e
   assert.equal(stripe.cancelados.length, 1);
   assert.equal(f.confirmacion_pendiente_desde, null);
   assert.equal(f.estado, 'PENDIENTE');
+});
+
+test('barrido: con otro pago en marcha no hay impago; con el enlace caducado sí', async () => {
+  const agotados = async (extra: Record<string, unknown>, sesion = 'open') => {
+    const f = { ...recibo(), cobro_off_session_clave: null, confirmacion_pendiente_desde: 'A', ...extra };
+    const stripe = { ...stripeCon('requires_action'), checkout: { sessions: { retrieve: async () => ({ status: sesion }) } } };
+    return (await barrerConfirmacionesPendientes(bd(f), stripe as never, { studioId: 's1', cuenta: 'acct', ahoraISO: '2026-03-20' },
+      { confirmar: async () => {}, agotar: async () => {} })).agotados;
+  };
+  assert.equal(await agotados({ cobro_mostrador_pi: 'pi_m' }), 0);
+  assert.equal(await agotados({ cobro_off_session_clave: 'k2' }), 0);
+  assert.equal(await agotados({ checkout_session_id: 'cs' }, 'open'), 0);
+  assert.equal(await agotados({ checkout_session_id: 'cs' }, 'complete'), 0);
+  assert.equal(await agotados({ checkout_session_id: 'cs' }, 'expired'), 1);
 });
