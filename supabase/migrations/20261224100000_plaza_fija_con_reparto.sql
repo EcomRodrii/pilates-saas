@@ -210,6 +210,7 @@ begin
                exists (
                  select 1 from public.suscripciones as s join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
                   where s.studio_id = pf.studio_id and s.socio_id = pf.socio_id and s.estado in ('ACTIVA', 'PAUSADA')
+                    and s.fecha_fin is not null
                     and exists (select 1 from jsonb_array_elements(p.reparto_sesiones) as g where (g -> 'tipos') ? se.tipo_clase_id))
                and not exists (
                  select 1 from public.suscripciones as s join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id

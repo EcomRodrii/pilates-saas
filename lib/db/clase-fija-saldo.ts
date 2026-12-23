@@ -19,12 +19,14 @@ export async function saldoDeClaseFija(
   if (p.salaIds.length === 0) return NADA;
   try {
     const { data: cuotas, error } = await admin.from('suscripciones')
-      .select('planes_tarifa!inner(reparto_sesiones, plaza_fija_con_reparto)')
+      .select('fecha_inicio, planes_tarifa!inner(reparto_sesiones, plaza_fija_con_reparto)')
       .eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'ACTIVA')
       .eq('planes_tarifa.plaza_fija_con_reparto', true);
     if (error || !cuotas?.length) return NADA;
 
     const ahora = new Date();
+    // Antes de que empiece la cuota la base también dice 0 libres, pero el motivo no es el saldo: no se marca.
+    const empieza = (cuotas as { fecha_inicio?: string | null }[]).map(c => c.fecha_inicio?.slice(0, 10) ?? '').sort()[0] ?? '';
     const [ses, res] = await Promise.all([
       admin.from('sesiones').select('id, inicio, tipo_clase_id')
         .eq('studio_id', p.studioId).in('sala_id', p.salaIds).eq('cancelada', false)
@@ -48,7 +50,8 @@ export async function saldoDeClaseFija(
       if (r.error) continue;
       const agotadas = new Set(((r.data ?? []) as { inicio: string; libres: number }[])
         .filter(f => Number(f.libres) === 0).map(f => Date.parse(f.inicio)));
-      sinSaldo.push(...sesiones.filter(s => agotadas.has(Date.parse(s.inicio))).map(s => s.id));
+      sinSaldo.push(...sesiones.filter(s => agotadas.has(Date.parse(s.inicio))
+        && new Date(s.inicio).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }) >= empieza).map(s => s.id));
     }
     return { conBolsa: true, sinSaldo };
   } catch {
