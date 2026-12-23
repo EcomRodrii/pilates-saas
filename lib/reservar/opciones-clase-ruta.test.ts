@@ -34,8 +34,9 @@ test('lo que el cobro mira, aquí también: modo de Stripe, suscripción del est
 
 test('sin plaza, ninguna opción; sin pagos online, solo la prueba gratis', () => {
   assert.match(f, /const vendibles = plaza\.ok \? \(pagosOnline \? opciones\.filter\(.*\) : \[\]\) : paraLaEspera;/);
-  // Una cuota que ya tiene viva no se ofrece (el cobro la rechazaría).
-  assert.match(f, /!\(o\.tipo === 'cuota' && cuotasVivas\.has\(o\.planId\)\)/);
+  // Con una cuota mensual viva no se ofrece ninguna cuota (el cobro rechazaría la misma y cualquier otra).
+  assert.match(f, /conMensualViva = planes\.some\(\(p\) => p\.tipo === 'MENSUAL' && cuotasVivas\.has\(p\.id\)\)/);
+  assert.match(f, /!\(o\.tipo === 'cuota' && conMensualViva\)/);
   assert.match(f, /opciones: plaza\.ok \? \[\.\.\.opcionPrueba, \.\.\.vendibles\.map\(conSuMatricula\)\] : \[\]/);
   assert.match(f, /\(prueba\.gratis \|\| pagosOnline\)/);
 });
