@@ -1,4 +1,5 @@
 import 'server-only';
+import { saldoDeClaseFija } from '@/lib/db/clase-fija-saldo';
 import { after } from 'next/server';
 import { trocear } from '@/lib/trocear';
 import { renovacionPorPagar, type FilaReciboRenovacion } from '@/lib/billing/renovacion-sin-tarjeta';
@@ -1325,6 +1326,10 @@ export async function fetchPublicStudioData(
       creditTransactions: (txRes.data ?? []).map(mapCreditTransaction),
       citas: (citasRes.data ?? []).map(mapCita),
       plazasFijas: (plazasRes.data ?? []).map(mapPlazaFija),
+      saldoClaseFija: await saldoDeClaseFija(admin, {
+        studioId, socioId: socio.id,
+        salaIds: [...new Set((plazasRes.data ?? []).map(mapPlazaFija).filter(p => p.estado === 'ACTIVA').map(p => p.salaId))],
+      }),
       favoritos: (favRes.data ?? []).map((r) => mapFavoritoClase(r as RowFavoritosClase)),
       retosApuntados: (retoRes.data ?? []).map((r) => mapRetoParticipacion(r as RowRetoParticipaciones))
         .filter((p) => !p.bajaEn).map((p) => p.retoKey),

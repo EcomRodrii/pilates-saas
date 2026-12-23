@@ -283,3 +283,28 @@ test('una fecha sin saldo no se avisa como clase fija «sin cuota»', async () =
     assert.deepEqual((data as { studio_id: string; motivo: string }[]).filter(f => f.studio_id === c.s && f.motivo === 'sin_plan_vigente'), []);
   } finally { await c.fin(); }
 });
+
+test('«vender solo si caben»: la clase fija de quien ya cuenta como demanda no se resta además de la oferta', async () => {
+  for (const [encendido] of [[true], [false]] as const) {
+    const studio = await crearStudioConPropietaria(admin);
+    const s = studio.studioId;
+    try {
+      const [tipo, sala, plan] = ['tc', 'sala', 'plan'].map(id);
+      await meter('tipos_clase', { id: tipo, studio_id: s, nombre: 'Reformer' });
+      await meter('salas', { id: sala, studio_id: s, nombre: 'Sala', capacidad: 10 });
+      const socio = await crearSocia(admin, s);
+      await meter('planes_tarifa', { id: plan, studio_id: s, nombre: 'Mixta', tipo: 'MENSUAL', precio: 60, plaza_fija_con_reparto: encendido,
+        reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: [tipo] }] });
+      await meter('suscripciones', { id: id('sus'), studio_id: s, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: '2028-01-01' });
+      await meter('sesiones', { id: id('ses'), studio_id: s, tipo_clase_id: tipo, sala_id: sala, aforo_maximo: 10,
+        inicio: LUNES[0].toISOString(), fin: new Date(LUNES[0].getTime() + 50 * 60_000).toISOString() });
+      await meter('plazas_fijas', { id: id('pf'), studio_id: s, socio_id: socio, sala_id: sala, tipo_clase_id: tipo, dia_semana: 1,
+        hora_inicio: '13:00', vigencia_desde: '2028-01-01', estado: 'ACTIVA' });
+      const { data, error } = await admin.rpc('capacidad_sesiones', { p_studio_id: s, p_desde: '2028-01-01', p_hasta: '2028-01-31' });
+      assert.ok(!error, error?.message);
+      assert.deepEqual((data as { fijas: number }[]).map(f => f.fijas), [0]);
+    } finally {
+      await limpiarFixtures(admin, [studio]);
+    }
+  }
+});

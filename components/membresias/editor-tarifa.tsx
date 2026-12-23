@@ -1008,7 +1008,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                       </button>
                       {visible('reparto') && <p role="alert" className="text-[12px]" style={{ color: 'var(--destructive)' }}>{visible('reparto')}</p>}
                       <p className="text-[12px] text-muted-foreground leading-snug">
-                        Las actividades de una misma fila comparten sus sesiones. Cada periodo de cobro empieza de nuevo: lo que no use no se acumula. De momento no sirve para clases fijas.
+                        Las actividades de una misma fila comparten sus sesiones. Cada periodo de cobro empieza de nuevo: lo que no use no se acumula.
                       </p>
                     </div>
                   )}

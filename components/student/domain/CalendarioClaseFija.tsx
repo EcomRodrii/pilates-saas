@@ -58,7 +58,7 @@ function Marca({ marca, tamano = 24 }: { marca: MarcaDiaFijo; tamano?: number })
 function etiquetaDia(fecha: string, dia: DiaFijo[]): string {
   const col = (new Date(`${fecha}T12:00:00Z`).getUTCDay() + 6) % 7;
   const mes = nombreMes(fecha.slice(0, 7)).split(' de ')[0];
-  return `${DIAS_LARGOS[col]} ${Number(fecha.slice(8))} de ${mes}: ${dia.map((x) => `${x.hora}, ${NOMBRE[x.marca].toLowerCase()}`).join('; ')}`;
+  return `${DIAS_LARGOS[col]} ${Number(fecha.slice(8))} de ${mes}: ${dia.map((x) => `${x.hora}, ${(x.sinSaldo ? T.marcaPendienteSaldo : NOMBRE[x.marca]).toLowerCase()}`).join('; ')}`;
 }
 
 /** `suelto`: va en su propia tarjeta, sin la raya que lo separa de lo de arriba. */
@@ -70,7 +70,8 @@ export function CalendarioClaseFija({ datos, hoy, soportaListaEspera, suelto = f
   const mesReal = mes < primero ? primero : mes > ultimo ? ultimo : mes;
 
   if (datos.plazas.length === 0) return null;
-  const marcas = marcasDelMes(mesReal, datos.plazas, datos.sesiones, datos.reservas, hoy);
+  const marcas = marcasDelMes(mesReal, datos.plazas, datos.sesiones, datos.reservas, hoy, datos.sinSaldo);
+  const hayPendiente = [...marcas.values()].flat().some((x) => x.sinSaldo);
   const presentes = new Set([...marcas.values()].flat().map((x) => x.marca));
   const titulo = nombreMes(mesReal);
 
@@ -161,7 +162,8 @@ export function CalendarioClaseFija({ datos, hoy, soportaListaEspera, suelto = f
           ))}
         </ul>
       )}
-      {presentes.has('SIN_RESERVA') && <p className="t-meta" style={{ margin: 0 }}>{T.sinReservarAyuda}</p>}
+      {hayPendiente && <p className="t-meta" style={{ margin: 0 }}>{T.pendienteSaldoAyuda}</p>}
+      {[...marcas.values()].flat().some((x) => x.marca === 'SIN_RESERVA' && !x.sinSaldo) && <p className="t-meta" style={{ margin: 0 }}>{T.sinReservarAyuda}</p>}
 
       <div className="note" data-testid="clase-fija-cambios" style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 2, background: 'var(--muted)' }}>
         <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 800 }}>{T.cambiosTitulo}</p>

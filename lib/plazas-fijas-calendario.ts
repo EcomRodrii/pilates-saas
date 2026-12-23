@@ -37,7 +37,8 @@ export interface ReservaCalendario { sesionId: string; estado: string; asistenci
  * `sesionId`: la clase de ese día, para abrir su ficha. `sinComprobar`: la marca es NO_ASISTIO pero nadie pasó
  * lista (el panel lo enseña aparte; la app de la alumna no pasa el origen y no lo recibe).
  */
-export interface DiaFijo { hora: string; marca: MarcaDiaFijo; sesionId: string; sinComprobar?: true }
+/** `sinSaldo`: sin reservar porque no le quedan sesiones de esa actividad en ese periodo. */
+export interface DiaFijo { hora: string; marca: MarcaDiaFijo; sesionId: string; sinComprobar?: true; sinSaldo?: true }
 
 // Si en la misma clase hay varias reservas suyas (canceló y volvió a reservar),
 // manda la que dice lo que pasó al final.
@@ -59,6 +60,7 @@ function diasDelMes(mes: string): string[] {
  */
 export function marcasDelMes(
   mes: string, plazas: PlazaCalendario[], sesiones: SesionCalendario[], reservas: ReservaCalendario[], hoy: string,
+  sinSaldo: readonly string[] = [],
 ): Map<string, DiaFijo[]> {
   const salida = new Map<string, DiaFijo[]>();
   const vigentes = plazas.filter((p) => p.estado !== 'BAJA');
@@ -90,7 +92,7 @@ export function marcasDelMes(
       const lista = salida.get(fecha) ?? [];
       lista.push(marca === 'NO_ASISTIO' && esSinComprobar(estado, reserva?.asistenciaOrigen)
         ? { hora, marca, sesionId: s.id, sinComprobar: true }
-        : { hora, marca, sesionId: s.id });
+        : { hora, marca, sesionId: s.id, ...(marca === 'SIN_RESERVA' && sinSaldo.includes(s.id) ? { sinSaldo: true as const } : {}) });
       salida.set(fecha, lista.sort((a, b) => a.hora.localeCompare(b.hora)));
     }
   }

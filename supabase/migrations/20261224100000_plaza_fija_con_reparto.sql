@@ -200,7 +200,22 @@ begin
       and not ($a$,
           $n$where pf.estado = 'ACTIVA'
       and not public.plaza_fija_sin_saldo(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)
-      and not ($n$, 1)
+      and not ($n$, 1),
+      -- «Vender solo si caben»: quien tiene cuota repartida ya cuenta como demanda; su clase fija no se resta además de la
+      -- oferta (contarla dos veces cerraba ventas que sí caben). Con cuota normal que cubra, sí ocupa: se resta.
+      (8, 'public.capacidad_sesiones(text,date,date)',
+          $a$or pf.vigencia_hasta >= (se.inicio at time zone 'Europe/Madrid')::date))$a$,
+          $n$or pf.vigencia_hasta >= (se.inicio at time zone 'Europe/Madrid')::date)
+             and not (
+               exists (
+                 select 1 from public.suscripciones as s join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+                  where s.studio_id = pf.studio_id and s.socio_id = pf.socio_id and s.estado in ('ACTIVA', 'PAUSADA')
+                    and exists (select 1 from jsonb_array_elements(p.reparto_sesiones) as g where (g -> 'tipos') ? se.tipo_clase_id))
+               and not exists (
+                 select 1 from public.suscripciones as s join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+                  where s.studio_id = pf.studio_id and s.socio_id = pf.socio_id and s.estado = 'ACTIVA'
+                    and p.tipo = 'MENSUAL' and p.reparto_sesiones is null
+                    and public.plan_cubre_tipo_clase(p.id, se.tipo_clase_id))))$n$, 1)
     ) as t(n, firma, antes, ahora, veces)
     order by n
   loop

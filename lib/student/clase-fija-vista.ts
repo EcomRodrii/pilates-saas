@@ -49,6 +49,8 @@ export function estadoTarjetaFija(
 }
 
 export const FRASE_ACTIVA = 'Se reserva sola cada semana. Tú solo avisa si un día no vas.';
+/** Con cuota repartida no se promete cada semana: depende de las sesiones de esa actividad. */
+export const FRASE_CON_BOLSA = 'Se reserva sola mientras te queden sesiones de esa actividad. Avisa si un día no vas.';
 
 // ── Las próximas semanas, como píldoras ──────────────────────────────────────
 
@@ -65,9 +67,11 @@ export interface SemanaFija {
   fecha: string; hora: string; sesionId: string; estado: EstadoSemana;
   /** Solo en `va`: la reserva de su clase fija de ese día. */
   reservaId: string | null;
+  /** Solo en `sin-reservar`: no le quedan sesiones de esa actividad ese periodo. */
+  sinSaldo?: true;
 }
 
-export interface DatosCalendarioFija { plazas: PlazaCalendario[]; sesiones: SesionCalendario[]; reservas: ReservaCalendario[] }
+export interface DatosCalendarioFija { plazas: PlazaCalendario[]; sesiones: SesionCalendario[]; reservas: ReservaCalendario[]; sinSaldo?: string[] }
 
 const ESTADO_POR_MARCA: Record<MarcaDiaFijo, EstadoSemana | null> = {
   RESERVADA: 'va', ASISTIDA: null, NO_ASISTIO: null, NO_VA: 'no-va', PAUSA: 'pausa', SIN_RESERVA: 'sin-reservar',
@@ -101,7 +105,7 @@ export function proximasSemanas(
   for (const fecha of fechas) {
     if (salida.length >= n) break;
     const mes = fecha.slice(0, 7);
-    if (!porMes.has(mes)) porMes.set(mes, marcasDelMes(mes, [suya], datos.sesiones, datos.reservas, hoy));
+    if (!porMes.has(mes)) porMes.set(mes, marcasDelMes(mes, [suya], datos.sesiones, datos.reservas, hoy, datos.sinSaldo));
     const dia = porMes.get(mes)?.get(fecha)?.find((d) => d.hora === plaza.hora);
     if (!dia) continue;
     const estado = ESTADO_POR_MARCA[dia.marca];
@@ -111,6 +115,7 @@ export function proximasSemanas(
       fecha, hora: dia.hora, sesionId: dia.sesionId,
       estado: estado === 'va' && !reservaId ? 'va-a-mano' : estado,
       reservaId: estado === 'va' ? reservaId : null,
+      ...(dia.sinSaldo ? { sinSaldo: true as const } : {}),
     });
   }
   return salida;
