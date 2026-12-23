@@ -4455,7 +4455,8 @@ export default function ReservarPage() {
                     <div className="flex items-baseline justify-between gap-3 px-3.5 py-2.5">
                       <dt className="text-[var(--portal-muted-2)] text-xs font-semibold shrink-0">Pago</dt>
                       <dd className="text-[var(--portal-ink)] text-[13px] font-semibold text-right">
-                        {pagoEnProceso ? 'En proceso' : 'Recibido'}{datosPlan ? ` · ${datosPlan.precio} €` : ''}
+                        {/* Con la plaza ya confirmada por el servidor, el cobro está hecho aunque el banco tardara. */}
+                        {pagoEnProceso && (confirmacionPago === 'confirmando' || confirmacionPago === 'tardando') ? 'En proceso' : 'Recibido'}{datosPlan ? ` · ${datosPlan.precio} €` : ''}
                       </dd>
                     </div>
                     {/* La referencia sirve para una sola cosa, y es la que
