@@ -27,5 +27,5 @@ test('el aviso de la lista de espera tampoco escribe', () => {
   const aviso = readFileSync(join(raiz, 'lib/reservar/aviso-lista-espera.ts'), 'utf8');
   assert.doesNotMatch(aviso, /\.(insert|update|upsert|delete)\(/);
   assert.deepEqual([...aviso.matchAll(/rpc\('([a-z_]+)'/g)].map((m) => m[1]),
-    ['calcular_excede_limite_mensual', 'calcular_excede_limite_semanal', 'bono_de_respaldo']);
+    ['cuota_de_baja_ese_dia', 'calcular_excede_limite_mensual', 'calcular_excede_limite_semanal', 'bono_de_respaldo', 'reserva_exige_plan']);
 });

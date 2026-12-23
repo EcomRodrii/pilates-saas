@@ -1403,6 +1403,8 @@ export default function ReservarPage() {
   // Lo que se avisó al apuntarse a la espera: la pantalla de después no puede prometer lo contrario.
   const [avisoApuntada, setAvisoApuntada] = useState<string | null>(null);
   const revisandoRef = useRef(false);
+  // El «vuelve a confirmar» es de esa apertura: al cerrar o cambiar de clase se olvida.
+  if (revisadaConfirm && revisadaConfirm !== bookingSesionId) setRevisadaConfirm(null);
   const ofertasPrueba = useMemo(
     () => (modoPrueba ? planesTarifa.filter(p => p.activo && p.esPrueba === true).sort((a, b) => a.precio - b.precio) : []),
     [modoPrueba, planesTarifa],
@@ -5218,7 +5220,8 @@ export default function ReservarPage() {
                     // puede prometer una plaza confirmada cuando en realidad
                     // apunta a lista de espera. Ver docs/cro-analytics-widget-diseno.md §5.3.
                     : bookingSesion.ocupadas >= bookingSesion.aforoMaximo
-                      ? 'Avísame si se libera un hueco'
+                      // Con aviso puede que no haya plaza que ofrecerle: el botón no promete avisar.
+                      ? (avisoEsperaConfirm ? 'Apuntarme a la lista de espera' : 'Avísame si se libera un hueco')
                       : 'Confirmar reserva'}
                 </button>
               </div>
