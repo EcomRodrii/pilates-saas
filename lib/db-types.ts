@@ -1274,6 +1274,10 @@ export interface RowStudios {
   recepcion_da_cortesias: boolean | null;
   // migr 20261221130000.
   penalizar_no_show_automatico: boolean | null;
+  // migr 20261223090000.
+  suscripcion_pendiente_id: string | null;
+  // migr 20261223090000.
+  factura_pendiente_id: string | null;
 }
 
 export interface RowSuscripciones {
@@ -1873,6 +1877,10 @@ export interface RowCadenas {
   layout_config: any | null;
   // migr 20260923020149.
   subscription_evento_en: string | null;
+  // migr 20261223090000.
+  suscripcion_pendiente_id: string | null;
+  // migr 20261223090000.
+  factura_pendiente_id: string | null;
 }
 
 export interface RowSesionActiva {
@@ -6992,6 +7000,8 @@ export type StudiosInsert = {
   sepa_iban_ultimos4?: string | null | null;
   recepcion_da_cortesias?: boolean | null | null;
   penalizar_no_show_automatico?: boolean | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7193,6 +7203,8 @@ export type StudiosUpdate = {
   sepa_iban_ultimos4?: string | null | null;
   recepcion_da_cortesias?: boolean | null | null;
   penalizar_no_show_automatico?: boolean | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -8183,6 +8195,8 @@ export type CadenasInsert = {
   creado_en?: string | null;
   layout_config?: any | null | null;
   subscription_evento_en?: string | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type CadenasUpdate = {
@@ -8197,6 +8211,8 @@ export type CadenasUpdate = {
   creado_en?: string | null;
   layout_config?: any | null | null;
   subscription_evento_en?: string | null | null;
+  suscripcion_pendiente_id?: string | null | null;
+  factura_pendiente_id?: string | null | null;
 }
 
 export type SesionActivaInsert = {
