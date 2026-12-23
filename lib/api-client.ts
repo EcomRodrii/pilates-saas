@@ -1806,6 +1806,8 @@ export interface ResultadoImport {
   total: number;
   importadas: number;
   duplicadas: number;
+  /** Cuáles se han omitido por repetidas, con la fila de lo ENVIADO (solo clientes). */
+  filasDuplicadas?: number[];
   /** Membresías que entraron ya caducadas por su fecha de fin (solo bonos y membresías). */
   caducadas?: number;
   /** Cuotas activas sin fecha de fin en el archivo: entraron con el final de su ciclo y se renuevan solas desde ahí. */
@@ -1832,6 +1834,7 @@ export async function importarSocias(rows: FilaSocia[], batchId?: string, confir
         total: 0,
         importadas: data.importadas ?? 0,
         duplicadas: data.duplicadas ?? 0,
+        filasDuplicadas: data.filasDuplicadas,
         errores: data.errores ?? [],
         error: mensajeSeguro(data.error, mensajeHttp(res.status)),
       };

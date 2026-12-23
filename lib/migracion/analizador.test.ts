@@ -32,6 +32,14 @@ test('filas malas van a cuarentena con motivo, nunca se descartan en silencio', 
   assert.ok(a.cuarentena.every(c => c.motivo.length > 0));
 });
 
+test('⚠️ «Traer mis datos» también avisa de una fecha de nacimiento que no existe', async () => {
+  const csv = 'Nombre;Email;Fecha de nacimiento\nMaría;maria@test.com;31/02/1988\nNora;nora@test.com;02/06/1990\n';
+  const a = (await analizarArchivos([{ nombre: 'clientas.csv', contenido: csv }], CTX)).archivos[0];
+  assert.equal(a.entidad, 'socias');
+  assert.equal(a.ok, 2); // entra igual
+  assert.ok(a.avisos.some(av => av.startsWith('1 cliente trae') && av.includes('fila 1') && av.includes('31/02/1988')), a.avisos.join(' | '));
+});
+
 test('membresías con plan inexistente generan aviso de contexto', async () => {
   const csv = 'Email;Plan;Sesiones\nmaria@test.com;Bono 20;20\n';
   const plan = await analizarArchivos([{ nombre: 'bonos.csv', contenido: csv }], CTX);

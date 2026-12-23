@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import { correoSolicitudDisponibilidad } from '@/lib/emails/tentare/equipo';
+import { asuntoSolicitudDisponibilidad, correoSolicitudDisponibilidad } from '@/lib/emails/tentare/equipo';
 import { remitentePorMarca } from '@/lib/emails/remitente';
 
 // Envío del email de "pedir disponibilidad" (P2-10, app/api/sustituciones/pedir-disponibilidad).
@@ -9,7 +9,7 @@ import { remitentePorMarca } from '@/lib/emails/remitente';
 export async function enviarEmailSolicitudDisponibilidad(params: {
   to: string;
   nombre: string;
-  propietariaNombre: string;
+  propietariaNombre: string | null;
   estudioNombre: string;
   logoUrl?: string | null;
   colorPrimario?: string | null;
@@ -25,7 +25,7 @@ export async function enviarEmailSolicitudDisponibilidad(params: {
     const { data, error } = await resend.emails.send({
       from: remitentePorMarca('Tentare'),
       to: [params.to],
-      subject: `${params.propietariaNombre} te pide tu disponibilidad — ${params.estudioNombre}`,
+      subject: asuntoSolicitudDisponibilidad(params),
       html,
     });
     if (error) { console.error('[solicitud-disponibilidad-server]', error); return { ok: false, error: error.message }; }

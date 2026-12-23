@@ -6,6 +6,7 @@ import { puedeActivarAccesoDelRol, puedeGestionarEquipo, rolesQuePuedeAsignar } 
 import type { Rol } from '@/lib/types';
 import { enviarEmailInvitacionEquipo } from '@/lib/emails/invitacion-equipo-server';
 import { emitirInvitacion } from '@/lib/sustituciones/enlaces';
+import { quienFirma } from '@/lib/equipo/quien-firma';
 import * as Sentry from '@sentry/nextjs';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import { ErrorAccion } from '@/lib/actions/errores';
@@ -88,7 +89,7 @@ export async function equipoInvitarAction(input: Record<string, unknown>) {
   const envio = await enviarEmailInvitacionEquipo({
     to: instructor.email as string,
     nombre: instructor.nombre as string,
-    propietariaNombre: sesion.nombre,
+    propietariaNombre: await quienFirma(admin, sesion, studio?.nombre),
     estudioNombre: studio?.nombre ?? 'tu estudio',
     colorPrimario: studio?.color_primario,
     logoUrl: studio?.logo_url,
