@@ -453,7 +453,8 @@ export default function FichaClasePage() {
         sinBono={sinBono?.caso ?? null}
         pagaRecuperacion={pagaRecuperacion}
         onFicha={refrescar}
-        onVerOpciones={(spotId) => { hoja.cerrar(); setPagar({ spotId }); }}
+        // Con la reserva de camino no se abre la de pagar encima (el aforo en vivo puede dar su bono por gastado antes).
+        onVerOpciones={(spotId) => { if (hoja.bk === 'submitting') return; hoja.cerrar(); setPagar({ spotId }); }}
       />}
 
       {pagar && (
