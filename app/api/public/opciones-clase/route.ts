@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
     const ventana = await comprobarVentanaReserva(admin, { studioId, tipoClaseId, inicioISO: ses.inicio as string });
     const plaza = ventana
       ? { ok: false as const, codigo: ventana.codigo, error: ventana.error, posicionEspera: null }
-      : await comprobarPlazaAntesDeCobrar(admin, { studioId, sesionId, socioId, email: null, spotId: body.spotId ?? null });
+      : await comprobarPlazaAntesDeCobrar(admin, { studioId, sesionId, socioId, email: null, spotId: body.spotId ?? null, conCompra: true });
 
     const { data: planRows } = await admin.from('planes_tarifa').select('*').eq('studio_id', studioId);
     const planes = await hidratarTiposDePlanes(admin as never, studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa));

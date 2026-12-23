@@ -41,6 +41,7 @@ import { mapCodigoDescuento } from '@/lib/supabase-data';
 import type { RowCodigosDescuento } from '@/lib/db-types';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { cierreDeReserva, comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
+import { compraPagaLaClase } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { caducidadCheckoutDeClase } from '@/lib/billing/bizum-clase';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
@@ -451,7 +452,7 @@ export async function POST(req: NextRequest) {
     if (cerrada) return conCorsWidget(req, cerrada);
     const { data: plan, error } = await admin
       .from('planes_tarifa')
-      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses')
+      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses, sesiones')
       .eq('id', body.planId)
       .maybeSingle();
     if (error || !plan) {
@@ -655,6 +656,7 @@ export async function POST(req: NextRequest) {
       // matrícula o crear la sesión de Stripe (P06 · Fase A).
       const plazaClase = await comprobarPlazaAntesDeCobrar(admin, {
         studioId: body.studioId, sesionId: body.sesionId, socioId, email: socioEmail, spotId: body.spotId ?? null,
+        conCompra: compraPagaLaClase({ tipo: plan.tipo as string, sesiones: plan.sesiones as number | null }),
       });
       if (!plazaClase.ok) {
         return conCorsWidget(req, NextResponse.json(

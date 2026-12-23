@@ -15,6 +15,7 @@ import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
+import { compraPagaLaClase } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { claveDePagoDeClase, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
 import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
 import { anclarCobroDeCompra, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
@@ -300,7 +301,7 @@ export async function POST(req: NextRequest) {
 
   const { data: plan, error: errPlan } = await admin
     .from('planes_tarifa')
-    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses')
+    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses, sesiones')
     .eq('id', body.planId)
     .maybeSingle();
   if (errPlan || !plan) {
@@ -575,6 +576,7 @@ export async function POST(req: NextRequest) {
     // matrícula, crear Customer o PaymentIntent (P06 · Fase A). Si no, 409 sin nada creado.
     const plazaClase = await comprobarPlazaAntesDeCobrar(admin, {
       studioId: body.studioId, sesionId: body.sesionId, socioId, email: socioEmail, spotId: body.spotId ?? null,
+      conCompra: compraPagaLaClase({ tipo: plan.tipo as string, sesiones: plan.sesiones as number | null }),
     });
     if (!plazaClase.ok) {
       return conCorsWidget(req, NextResponse.json(
