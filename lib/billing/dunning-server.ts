@@ -4,6 +4,8 @@ import { planificarTrasFallo, debeAutoCancelarSuscripcion, type PlanReintento } 
 import { enviarEmailImpago } from '../emails/impago-server.ts';
 import { penalizacionDelRecibo } from './penalizacion-aprobar-reglas.ts';
 import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
+import { plazoConfirmacionAgotado, ultimoDiaParaConfirmar } from './confirmacion-plazo.ts';
+import { appUrl } from '../app-url.ts';
 
 // Registra un intento de cobro FALLIDO de un recibo y avanza su ciclo de dunning:
 // cuenta el intento, reprograma el siguiente reintento (día +3 / +7 del
@@ -25,6 +27,12 @@ export async function registrarFalloCobro(params: {
   studioId: string;
   esSepa: boolean;
   ahoraISO: string;
+  /** El banco pide que confirme la clienta: cambia lo que se le dice, no el ciclo de reintentos. */
+  requiereAutenticacion?: boolean;
+  /** Venció la gracia para confirmarlo: impago definitivo ya, sin sumar un intento que no hubo. */
+  agotado?: boolean;
+  /** Con `agotado`: la sesión y el pago leídos. Si desde entonces hay otro cobro en marcha, no se escribe. */
+  siSigue?: { checkoutSessionId: string | null; paymentIntentId: string | null };
 }): Promise<{ estado: 'PENDIENTE' | 'FALLIDO'; intentos: number } | null> {
   const { admin, reciboId, studioId, esSepa, ahoraISO } = params;
 
@@ -36,15 +44,19 @@ export async function registrarFalloCobro(params: {
     .maybeSingle();
   if (!rec) return null;
 
-  const plan = planificarTrasFallo(rec.intentos_reintento ?? 0, rec.fecha_vencimiento, ahoraISO);
+  const plan: PlanReintento = params.agotado
+    ? { estado: 'FALLIDO', intentos: rec.intentos_reintento ?? 0, proximoReintento: null, esPrimerFallo: false, esDefinitivo: true }
+    : planificarTrasFallo(rec.intentos_reintento ?? 0, rec.fecha_vencimiento, ahoraISO);
 
-  const { data: actualizado, error } = await admin
+  const escritura = admin
     .from('recibos')
     .update({
       estado: plan.estado,
       intentos_reintento: plan.intentos,
       proximo_reintento: plan.proximoReintento,
       ...(esSepa ? { sepa_estado: 'failed' } : {}),
+      // Desde aquí manda el impago de siempre, no la espera de una confirmación.
+      confirmacion_pendiente_desde: null,
     })
     .eq('id', reciboId)
     .eq('studio_id', studioId)
@@ -64,8 +76,16 @@ export async function registrarFalloCobro(params: {
     // puede ser el reenvio de un evento viejo. DEVUELTO nunca se resucita.
     .in('estado', esSepa
       ? ['PENDIENTE', 'FALLIDO', 'EN_CURSO', 'COBRADO']
-      : ['PENDIENTE', 'FALLIDO', 'EN_CURSO'])
-    .select('id');
+      : ['PENDIENTE', 'FALLIDO', 'EN_CURSO']);
+  const sigue = params.siSigue;
+  if (sigue) {
+    escritura.is('cobro_mostrador_pi', null).is('cobro_off_session_clave', null);
+    if (sigue.checkoutSessionId) escritura.eq('checkout_session_id', sigue.checkoutSessionId);
+    else escritura.is('checkout_session_id', null);
+    if (sigue.paymentIntentId) escritura.eq('stripe_payment_intent_id', sigue.paymentIntentId);
+    else escritura.is('stripe_payment_intent_id', null);
+  }
+  const { data: actualizado, error } = await escritura.select('id');
   if (error) throw new Error(error.message);
   // 0 filas = el recibo existe (se leyó arriba) pero su estado ya no admite
   // reintento. No es un error, pero tampoco es normal: se reporta para poder
@@ -162,7 +182,7 @@ export async function registrarFalloCobro(params: {
   if (plan.esPrimerFallo || plan.esDefinitivo) {
     // Best-effort: un fallo notificando no debe tirar el registro del fallo de cobro.
     try {
-      await notificarFalloCobro({ admin, rec, plan });
+      await notificarFalloCobro({ admin, rec, plan, requiereAutenticacion: params.requiereAutenticacion });
       // Notification Engine: solo al quedar FALLIDO (requiere acción manual) se
       // avisa a la propietaria + socia in-app/push. El email a la socia (1.er
       // fallo informativo o definitivo) lo sigue enviando notificarFalloCobro.
@@ -210,6 +230,7 @@ async function notificarFalloCobro(params: {
   admin: SupabaseClient;
   rec: { id: string; studio_id: string; socio_id: string | null; concepto: string; importe: number };
   plan: PlanReintento;
+  requiereAutenticacion?: boolean;
 }) {
   const { admin, rec, plan } = params;
 
@@ -229,10 +250,30 @@ async function notificarFalloCobro(params: {
       concepto: rec.concepto,
       importe: rec.importe,
       definitivo: plan.esDefinitivo,
+      requiereAutenticacion: params.requiereAutenticacion,
     });
   }
 
   // El aviso in-app a la dueña al quedar FALLIDO lo emite ahora el Notification
   // Engine (evento pago.fallido, ver registrarFalloCobro) — ya no se escribe a la
   // tabla legacy `notificaciones`.
+}
+
+/** El aviso de «confírmalo desde la app», una vez. Best-effort. */
+export async function avisarPagoPorConfirmar(admin: SupabaseClient, p: { studioId: string; reciboId: string }): Promise<void> {
+  const { data: rec } = await admin.from('recibos')
+    .select('studio_id, socio_id, concepto, importe, fecha_vencimiento')
+    .eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+  if (!rec?.socio_id) return;
+  const socio = (await admin.from('socios').select('nombre, email').eq('id', rec.socio_id).maybeSingle()).data;
+  const estudio = (await admin.from('studios').select('nombre, slug').eq('id', p.studioId).maybeSingle()).data;
+  if (!socio?.email) return;
+  await enviarEmailImpago({
+    to: socio.email, toName: socio.nombre ?? 'cliente', estudioNombre: estudio?.nombre ?? undefined, studioId: p.studioId,
+    concepto: rec.concepto, importe: rec.importe, definitivo: false,
+    // Con la gracia ya pasada no se promete una fecha: que hable con el estudio.
+    confirmar: estudio?.slug && !plazoConfirmacionAgotado(rec.fecha_vencimiento, new Date().toISOString())
+      ? { url: `${appUrl()}/portal/${estudio.slug}/pagos`, hasta: ultimoDiaParaConfirmar(rec.fecha_vencimiento) } : undefined,
+    requiereAutenticacion: true,
+  });
 }

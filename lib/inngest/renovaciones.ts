@@ -72,6 +72,7 @@ export const renovacionesDispatcher = inngest.createFunction(
             .is('proximo_reintento', null)
             .not('suscripcion_id', 'is', null)
             .eq('es_renovacion', true)
+            .is('confirmacion_pendiente_desde', null)
             .is('checkout_session_id', null)
             .order('id')
             .range(from, to)),
@@ -183,6 +184,7 @@ async function adoptarRecibosCliente(studioId: string, nowISO: string, conMetodo
     // cobrar para siempre. Por eso la cuota solo se adopta ya VENCIDA (más
     // abajo, `renovacionAdoptable`): lo que ella pidió renovar antes de tiempo
     // y no pagó espera a su día, nunca se cobra adelantado.
+    .is('confirmacion_pendiente_desde', null)
     .is('checkout_session_id', null);
   if (candErr) throw new Error(candErr.message);
   // Baja programada a fin de periodo (migr 20260913215533): nunca se adopta
@@ -247,6 +249,7 @@ async function adoptarRecibosCliente(studioId: string, nowISO: string, conMetodo
       .in('id', ids)
       .eq('studio_id', studioId)
       .eq('estado', 'PENDIENTE')
+      .is('confirmacion_pendiente_desde', null)
       .is('proximo_reintento', null)
       .is('checkout_session_id', null)
       .is('tras_cancelar_cuota', null)

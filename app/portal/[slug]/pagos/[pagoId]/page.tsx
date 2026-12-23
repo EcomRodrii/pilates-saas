@@ -134,7 +134,7 @@ export default function ReciboPage() {
           )}
           {data.estado === 'failed' && (
             <p className="note note--danger" style={{ marginTop: 'var(--s-3)', textAlign: 'left' }}>
-              El pago no se completó y no se ha hecho ningún cargo. {data.cobro?.como === 'APP' ? 'Puedes pagarlo desde Recibos.' : 'Habla con el estudio para volver a intentarlo.'}
+              El pago no se completó y no se ha hecho ningún cargo. {data.cobro?.como === 'APP' || data.cobro?.como === 'CONFIRMAR' ? 'Puedes pagarlo desde Recibos.' : 'Habla con el estudio para volver a intentarlo.'}
             </p>
           )}
           {/* ⚠️ `refunded` NO es «te devolvimos el dinero»: sale de

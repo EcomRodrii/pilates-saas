@@ -87,7 +87,7 @@ export function useDatosCobros(): DatosCobros {
       return m;
     };
     const reintentoDe = (r: Recibo) => reintentoAutomatico({
-      recibo: { estado: r.estado, proximoReintento: r.proximoReintento ?? null, trasCancelarCuota: r.trasCancelarCuota ?? null },
+      recibo: { estado: r.estado, proximoReintento: r.proximoReintento ?? null, trasCancelarCuota: r.trasCancelarCuota ?? null, confirmacionPendienteDesde: r.confirmacionPendienteDesde ?? null },
       cuota: r.suscripcionId ? (cuotaPorId.get(r.suscripcionId) ?? null) : null,
       estudioConStripe, clienta: pagoDe(r.socioId), ahora,
     });

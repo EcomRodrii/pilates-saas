@@ -53,7 +53,7 @@ test('la ruta: «El banco lo ha cobrado» solo para lo que pudo salir en una rem
   assert.match(ruta, /if \(sinLeerCobrosEnMarcha\)/, 'sin poder leer los cobros en marcha, el lote no cobra');
   assert.match(ruta, /sinCobroEnMarcha: peticion\.lote && !porElBanco/, 'y el propio UPDATE lo vuelve a exigir');
   // La lectura del lote va acotada al estudio de la sesión.
-  assert.match(ruta, /select\(`id, \$\{COLUMNAS_COBRO_EN_MARCHA\.join\(', '\)\}`\)\s*\.eq\('studio_id', sesion\.studioId\)/);
+  assert.match(ruta, /select\(`id, confirmacion_pendiente_desde, \$\{COLUMNAS_COBRO_EN_MARCHA\.join\(', '\)\}`\)\s*\.eq\('studio_id', sesion\.studioId\)/);
 });
 
 test('el panel: solo «Cobrar varias» y «Cobrar todos» mandan el lote; el cobro de uno no', () => {

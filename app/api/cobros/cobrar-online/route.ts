@@ -19,6 +19,7 @@ export const dynamic = 'force-dynamic';
 // ya deja el recibo escrito, no hace falta un log de automatización para un
 // cobro disparado a mano desde Cobros).
 const STATUS_POR_ERROR: Record<CobroErrorCode, number> = {
+  PENDIENTE_CONFIRMAR: 409,
   NO_CONFIGURADO: 503,
   NO_ENCONTRADO: 404,
   NO_PENDIENTE: 409,

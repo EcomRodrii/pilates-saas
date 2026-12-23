@@ -16,6 +16,7 @@ import { anotarCobroManual, leerReciboAntesDeCobrar } from '@/lib/auditoria/cobr
 // Lógica de cobro en lib/billing/stripe-cobros.ts (compartida con el ejecutor del
 // Decision OS, DECISION-OS-ARQUITECTURA.md §12 punto 7).
 const STATUS_POR_ERROR: Record<CobroErrorCode, number> = {
+  PENDIENTE_CONFIRMAR: 409,
   NO_CONFIGURADO: 503,
   NO_ENCONTRADO: 404,
   NO_PENDIENTE: 409,

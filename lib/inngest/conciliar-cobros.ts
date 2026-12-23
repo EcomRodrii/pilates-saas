@@ -38,6 +38,8 @@ import { repararEntregasPendientes } from '../billing/entregas-pendientes.ts';
 import {
   decidirMarcaHuerfana, marcarAdeudoEnCurso, MINUTOS_HUERFANA, soltarMarcaCobroOffSession, ventanaDelIntento,
 } from '../billing/cobro-off-session-marca.ts';
+import { marcarPendienteConfirmar } from '@/lib/billing/confirmacion-pago';
+import { avisarPagoPorConfirmar } from '@/lib/billing/dunning-server';
 import { metodoRealDeSesion } from '../billing/metodo-real-sesion.ts';
 import { barrerPacksSinAcreditar } from '../asistente/packs-conciliar.ts';
 import { reservarClasePagada } from '../billing/reservar-clase-pagada.ts';
@@ -350,6 +352,14 @@ async function resolverCobrosConMetodoGuardadoColgados(
             paymentIntentId: decision.paymentIntentId, fuente: 'conciliador',
           });
           if (!res.ok) throw new Error(`no se pudo cerrar el recibo de un cargo cobrado: ${res.error}`);
+          break;
+        }
+        case 'POR_CONFIRMAR': {
+          // Si no se puede escribir, la marca se queda y lo intenta el siguiente barrido.
+          const r2 = await marcarPendienteConfirmar(admin, {
+            studioId: studio.id, reciboId: r.id, clave: marca.clave, paymentIntentId: decision.paymentIntentId, ahoraISO: ahora.toISOString(),
+          });
+          if (r2.ok && r2.nuevo) await avisarPagoPorConfirmar(admin, { studioId: studio.id, reciboId: r.id });
           break;
         }
         case 'ADEUDO_EN_CURSO': {

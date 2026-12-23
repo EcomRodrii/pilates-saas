@@ -77,3 +77,10 @@ test('cuota cancelada con «seguir reintentando»: sí se cobra sola', () => {
 test('sin sus datos de pago no se afirma nada', () => {
   assert.deepEqual(reintentoAutomatico({ ...base, clienta: null }), { tipo: 'NO_SE_SABE' });
 });
+
+test('por confirmar con Stripe desconectado: dice cómo resolverlo y no ofrece cobrarlo solo', () => {
+  const recibo = { ...RECIBO, confirmacionPendienteDesde: '2026-10-05T00:00:00Z' };
+  const r = reintentoAutomatico({ ...base, recibo, estudioConStripe: false });
+  assert.equal(r?.tipo, 'NO_SE_COBRA_SOLO');
+  assert.match(r?.tipo === 'NO_SE_COBRA_SOLO' ? r.motivo : '', /misma cuenta de Stripe/);
+});
