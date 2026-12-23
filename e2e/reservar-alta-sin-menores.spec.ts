@@ -31,7 +31,7 @@ function fixture() {
   };
 }
 
-async function llegarAAceptarTerminos(page: Page, sinMenores: boolean) {
+async function llegarAAceptarTerminos(page: Page, sinMenores: boolean, consulta = 'tab=clases&acceso=1') {
   await page.clock.install({ time: new Date('2026-08-12T08:00:00') });
   await page.route('**/rest/v1/**', r => json(r, { id: STUDIO_ID }));
   await page.route('**/api/theme**', r => json(r, { primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }));
@@ -49,7 +49,7 @@ async function llegarAAceptarTerminos(page: Page, sinMenores: boolean) {
     }));
   });
 
-  await page.goto(`/reservar/${SLUG}?tab=clases&acceso=1`);
+  await page.goto(`/reservar/${SLUG}?${consulta}`);
   await expect(page.getByRole('heading', { name: '¿Cómo te llamas?' })).toBeVisible({ timeout: 30_000 });
   await page.getByPlaceholder('Tu nombre completo').fill('Ana');
   await page.getByPlaceholder(/Tu teléfono/).fill('+34 600 000 000');
@@ -68,9 +68,19 @@ for (const [nombre, viewport] of [['móvil', { width: 390, height: 844 }], ['esc
     });
 
     const boton = page.getByRole('button', { name: /Aceptar y continuar/ });
-    await page.getByRole('checkbox', { name: /términos de servicio/ }).check();
+    const terminos = page.getByRole('checkbox', { name: /términos de servicio/ });
+    const edad = page.getByRole('checkbox', { name: /18 años o más/ });
+    await expect(page.getByRole('checkbox', { name: /novedades y ofertas/ })).not.toBeChecked();
+    await expect(edad).not.toBeChecked();
     await expect(boton).toBeDisabled();
-    await page.getByRole('checkbox', { name: /18 años o más/ }).check();
+    // Ni solo la edad ni solo los términos dan de alta.
+    await edad.check();
+    await expect(boton).toBeDisabled();
+    await edad.uncheck();
+    await terminos.check();
+    await expect(boton).toBeDisabled();
+    expect(cuerpos).toHaveLength(0);
+    await edad.check();
     await boton.dblclick();
 
     await expect(page.getByRole('heading', { name: 'Acepta los términos' })).toBeHidden();
@@ -79,6 +89,30 @@ for (const [nombre, viewport] of [['móvil', { width: 390, height: 844 }], ['esc
     expect(cuerpos[0]).not.toHaveProperty('marketing');
   });
 }
+
+test('sin menores, reservando una clase: el paso de términos lleva a confirmar y el alta sale con la edad', async ({ page }) => {
+  await llegarAAceptarTerminos(page, true, 'tab=clases&paso=contrato&clase=ses-r');
+  const cuerpos: Record<string, unknown>[] = [];
+  await page.route('**/api/public/socio', async route => {
+    cuerpos.push(route.request().postDataJSON() as Record<string, unknown>);
+    return json(route, { ok: true });
+  });
+  await page.route('**/api/public/reserva', r => json(r, { estado: 'CONFIRMADA' }));
+
+  await page.getByRole('checkbox', { name: /términos de servicio/ }).check();
+  await page.getByRole('checkbox', { name: /18 años o más/ }).check();
+  await page.getByRole('button', { name: /Aceptar y continuar/ }).click();
+  // Con clase elegida el alta espera a «Confirmar»: en este paso no se ha creado nada.
+  const confirmar = page.getByRole('button', { name: 'Confirmar reserva' });
+  await expect(confirmar).toBeVisible();
+  expect(cuerpos).toHaveLength(0);
+  await confirmar.click();
+
+  await expect.poll(() => cuerpos.length).toBe(1);
+  expect(cuerpos[0].accion).toBe('registrar');
+  expect(cuerpos[0].mayorDeEdad).toBe(true);
+  expect(cuerpos[0]).not.toHaveProperty('marketing');
+});
 
 test('si el servidor rechaza el alta, el motivo se ve en el propio paso', async ({ page }) => {
   await llegarAAceptarTerminos(page, false);
