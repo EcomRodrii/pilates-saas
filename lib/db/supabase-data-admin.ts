@@ -1775,7 +1775,8 @@ async function datosClaseParaEmail(
     instructor: inst?.nombre ?? '',
     estudioNombre: studio?.nombre ?? 'Tentare',
     zoomJoinUrl: (ses.zoom_join_url as string | null) ?? null,
-    direccion: consultaMapa(studio?.direccion as string | null, studio?.ciudad as string | null),
+    // Sin calle no hay dirección: la ciudad sola no dice dónde es.
+    direccion: (studio?.direccion as string | null)?.trim() ? consultaMapa(studio?.direccion as string, studio?.ciudad as string | null) : null,
     tipoClaseId: (ses.tipo_clase_id as string | null) ?? null,
   };
 }
@@ -1801,7 +1802,17 @@ async function notificarPromocionEspera(
 }
 
 // «Reserva confirmada» por correo: la que hace ella desde la web o el widget (o pagando online) y la que se confirma
-// más tarde. Nunca con la reserva pendiente o en lista de espera. Best-effort: la plaza ya es suya aunque falle.
+// más tarde por aprobación u oferta, venga de donde venga. Nunca con la reserva pendiente o en lista de espera.
+// Sin esperarlo: un Resend lento no puede retener la reserva ni el webhook del pago.
+function mandarCorreoReservaConfirmada(
+  admin: SupabaseClient, p: { studioId: string; socioId: string; sesionId: string; reservaId: string },
+): void {
+  const tarea = enviarCorreoReservaConfirmada(admin, p);
+  // Sin esto Vercel puede congelar la función en cuanto responde.
+  try { after(tarea); } catch { /* fuera de una petición: el envío ya está en marcha */ }
+}
+
+// Best-effort: la plaza ya es suya aunque falle.
 async function enviarCorreoReservaConfirmada(
   admin: SupabaseClient, p: { studioId: string; socioId: string; sesionId: string; reservaId: string },
 ): Promise<void> {
@@ -1811,15 +1822,23 @@ async function enviarCorreoReservaConfirmada(
       datosClaseParaEmail(admin, p.studioId, p.sesionId),
     ]);
     if (!socia?.email || !datos || new Date(datos.inicioISO).getTime() <= Date.now()) return;
-    const pol = await cargarPoliticaEstudio(admin, p.studioId);
-    const horas = await resolverVentanaCancelacion(admin, p.studioId, datos.tipoClaseId, pol.ventanaHoras);
-    const aTiempo = new Date(datos.inicioISO).getTime() - Date.now() >= horas * 3_600_000;
+    // Si el plazo no se puede leer, no se afirma ninguno.
+    let politica: string | null = null;
+    try {
+      const [pol, tipo] = await Promise.all([
+        cargarPoliticaEstudio(admin, p.studioId, true),
+        admin.from('tipos_clase').select('ventana_cancelacion_horas').eq('id', datos.tipoClaseId ?? '').eq('studio_id', p.studioId).maybeSingle(),
+      ]);
+      if (tipo.error) throw new Error(tipo.error.message);
+      const horas = (tipo.data?.ventana_cancelacion_horas as number | null | undefined) ?? pol.ventanaHoras;
+      const aTiempo = new Date(datos.inicioISO).getTime() - Date.now() >= horas * 3_600_000;
+      if (horas > 0) politica = textoCancelacion({ devolveriaCredito: aTiempo, horasVentana: horas }, { gastaSesion: false });
+    } catch (e) {
+      capturarExcepcion(e instanceof Error ? e : new Error(String(e)), { tags: { area: 'reservas', op: 'correo-confirmacion' } });
+    }
     await enviarEmailTransaccional({
       tipo: 'reserva', to: socia.email, toName: socia.nombre ?? 'Cliente',
-      data: {
-        ...datos,
-        politica: horas > 0 ? textoCancelacion({ devolveriaCredito: aTiempo, horasVentana: horas }, { gastaSesion: false }) : null,
-      },
+      data: { ...datos, politica },
       studioId: p.studioId,
       // Un correo por reserva, aunque el camino se repita (Resend descarta la misma clave durante 24 h).
       idempotencyKey: `reserva-${p.reservaId}`,
@@ -1953,7 +1972,7 @@ async function trasReservaCreada(admin: SupabaseClient, p: {
     await emitirReservaPendienteAprobacion(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId });
   }
   if (p.estado === 'CONFIRMADA' && (p.canal === 'pago' || p.correo)) {
-    await enviarCorreoReservaConfirmada(admin, p);
+    mandarCorreoReservaConfirmada(admin, p);
   }
   return true;
 }
@@ -2037,7 +2056,8 @@ async function trasPlazaConfirmada(admin: SupabaseClient, p: {
   if (!efectosTrasConsumo('CONFIRMADA', consumo, p.reintento ?? false)) return;
   const { emitirReserva } = await import('@/lib/notifications/emit');
   await emitirReserva(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId, estado: 'CONFIRMADA' });
-  await enviarCorreoReservaConfirmada(admin, p);
+  // Un reintento (reparación de bono, mostrador) no es la clienta esperando su confirmación.
+  if (!p.reintento) mandarCorreoReservaConfirmada(admin, p);
 }
 
 /**

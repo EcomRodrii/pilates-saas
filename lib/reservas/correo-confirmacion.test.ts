@@ -10,8 +10,11 @@ const leer = (ruta: string) => readFileSync(join(process.cwd(), ruta), 'utf8').r
 
 test('solo sale con la reserva CONFIRMADA: de la web o el widget, pagada en línea, o confirmada más tarde', () => {
   const admin = leer('lib/db/supabase-data-admin.ts');
-  assert.equal(admin.split('await enviarCorreoReservaConfirmada(').length - 1, 2);
-  assert.match(admin, /if \(p\.estado === 'CONFIRMADA' && \(p\.canal === 'pago' \|\| p\.correo\)\) \{\s*await enviarCorreoReservaConfirmada\(admin, p\);/);
+  // Dos llamadas y la definición; y ninguna esperando al proveedor de correo.
+  assert.equal(admin.split('mandarCorreoReservaConfirmada(').length - 1, 3);
+  assert.ok(!admin.includes('await mandarCorreoReservaConfirmada') && !admin.includes('await enviarCorreoReservaConfirmada'));
+  assert.ok(admin.includes('if (!p.reintento) mandarCorreoReservaConfirmada(admin, p);'));
+  assert.match(admin, /if \(p\.estado === 'CONFIRMADA' && \(p\.canal === 'pago' \|\| p\.correo\)\) \{\s*mandarCorreoReservaConfirmada\(admin, p\);/);
   // Un correo por reserva aunque el camino se repita.
   assert.ok(admin.includes('idempotencyKey: `reserva-${p.reservaId}`'));
 });
