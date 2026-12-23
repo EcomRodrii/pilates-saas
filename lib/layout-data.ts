@@ -31,31 +31,35 @@ import type { BloqueHome, PantallaId } from '@/lib/portal-home-bloques';
 // sedes) o en la propia sede si no pertenece a ninguna cadena.
 type Alcance = { tipo: 'cadena'; id: string } | { tipo: 'estudio'; id: string };
 
-async function alcanceDe(admin: SupabaseClient, studioId: string): Promise<Alcance> {
-  const { data } = await admin
+async function alcanceDe(admin: SupabaseClient, studioId: string, estricto = false): Promise<Alcance> {
+  const { data, error } = await admin
     .from('studios')
     .select('cadena_id')
     .eq('id', studioId)
     .maybeSingle();
+  if (estricto && error) throw new Error(`LAYOUT_LEER: ${error.message}`);
   return data?.cadena_id
     ? { tipo: 'cadena', id: data.cadena_id }
     : { tipo: 'estudio', id: studioId };
 }
 
-async function leerConfig(admin: SupabaseClient, alcance: Alcance): Promise<unknown> {
+// `estricto`: para escribir. Sin él, un fallo de lectura cae a la config de fábrica (bien para pintar, fatal para guardar).
+async function leerConfig(admin: SupabaseClient, alcance: Alcance, estricto = false): Promise<unknown> {
   if (alcance.tipo === 'cadena') {
-    const { data } = await admin
+    const { data, error } = await admin
       .from('cadenas')
       .select('layout_config')
       .eq('id', alcance.id)
       .maybeSingle();
+    if (estricto && error) throw new Error(`LAYOUT_LEER: ${error.message}`);
     return data?.layout_config ?? null;
   }
-  const { data } = await admin
+  const { data, error } = await admin
     .from('studio_layout')
     .select('config')
     .eq('studio_id', alcance.id)
     .maybeSingle();
+  if (estricto && error) throw new Error(`LAYOUT_LEER: ${error.message}`);
   return data?.config ?? null;
 }
 
@@ -126,6 +130,36 @@ export async function guardarLayout(studioId: string, parche: LayoutDraft): Prom
   // cacheado queda obsoleto en el mismo instante en que se escribe.
   invalidarCatalogoPublico(...(await sedesDelAlcance(admin, alcance)));
   return final;
+}
+
+/**
+ * Pospone o descarta (o devuelve) una tarjeta del Inicio de UNA sede. Va en la misma
+ * fila que el resto del layout (jsonb, sin migración); en una cadena, la clave lleva
+ * el estudio, así que aparcar en una sede no la esconde en las demás.
+ */
+export async function aparcarTarjetaInicio(
+  studioId: string,
+  tarjetaId: string,
+  aparcada: { hasta: string | null; por: string; en: string } | null,
+): Promise<void> {
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error('LAYOUT_SIN_ADMIN');
+  const alcance = await alcanceDe(admin, studioId, true);
+  const actual = resolveLayout(await leerConfig(admin, alcance, true));
+  const aparcadas = { ...actual.inicio.aparcadas };
+  const clave = `${studioId}:${tarjetaId}`;
+  if (aparcada) aparcadas[clave] = aparcada;
+  else delete aparcadas[clave];
+  await escribirConfig(admin, alcance, { ...actual, inicio: { aparcadas } });
+}
+
+/** Las aparcadas de esta sede, ya sin el prefijo del estudio. */
+export async function aparcadasDelInicio(studioId: string) {
+  const { inicio } = await getLayout(studioId);
+  const prefijo = `${studioId}:`;
+  return Object.fromEntries(
+    Object.entries(inicio.aparcadas).filter(([k]) => k.startsWith(prefijo)).map(([k, v]) => [k.slice(prefijo.length), v]),
+  );
 }
 
 // ── Constructor de bloques del portal (Fase 3, generalizado a todas las

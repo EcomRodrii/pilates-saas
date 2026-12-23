@@ -40,6 +40,8 @@ export interface LayoutConfigShape {
   // que se añaden), y darle forma propia sería un tercer dialecto para lo
   // mismo. Las reglas viven en lib/reservar/secciones.ts.
   reservar: OrdenVisibilidad;
+  /** Tarjetas del Inicio pospuestas o descartadas (lib/inicio/motor.ts). Clave: `<studioId>:<idTarjeta>`. */
+  inicio: { aparcadas: Record<string, { hasta: string | null; por: string; en: string }> };
   // Constructor de bloques (Fase 3, generalizado a Clases/Bonos en la Fase 1
   // del Theme Builder). El de Home sustituye a `portalHome` como fuente de
   // verdad en cuanto el estudio guarda un borrador ahí — hasta entonces,
@@ -56,6 +58,7 @@ export const DEFAULT_LAYOUT: LayoutConfigShape = {
   home: { orden: [], ocultos: [] },
   portalHome: { orden: [], ocultos: [] },
   reservar: { orden: [], ocultos: [] },
+  inicio: { aparcadas: {} },
   bloques: DEFAULT_BLOQUES_SHAPE,
 };
 
@@ -65,6 +68,19 @@ function resolveOrdenVis(raw: unknown): OrdenVisibilidad {
     orden: Array.isArray(obj.orden) ? obj.orden.filter((x): x is string => typeof x === 'string') : [],
     ocultos: Array.isArray(obj.ocultos) ? obj.ocultos.filter((x): x is string => typeof x === 'string') : [],
   };
+}
+
+function resolveInicio(raw: unknown): LayoutConfigShape['inicio'] {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const origen = obj.aparcadas && typeof obj.aparcadas === 'object' ? (obj.aparcadas as Record<string, unknown>) : {};
+  const aparcadas: LayoutConfigShape['inicio']['aparcadas'] = {};
+  for (const [k, v] of Object.entries(origen)) {
+    const a = v as { hasta?: unknown; por?: unknown; en?: unknown } | null;
+    if (!a || typeof a.por !== 'string' || typeof a.en !== 'string') continue;
+    if (a.hasta !== null && typeof a.hasta !== 'string') continue;
+    aparcadas[k] = { hasta: a.hasta, por: a.por, en: a.en };
+  }
+  return { aparcadas };
 }
 
 /** Fallback robusto: cualquier valor crudo → LayoutConfig válido completo. */
@@ -96,6 +112,7 @@ export function resolveLayout(raw: unknown): LayoutConfigShape {
     home: resolveOrdenVis(obj.home),
     portalHome,
     reservar,
+    inicio: resolveInicio(obj.inicio),
     bloques,
   };
 }

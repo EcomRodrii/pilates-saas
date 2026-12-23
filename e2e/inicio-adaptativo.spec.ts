@@ -1,0 +1,83 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+import { montar, ir } from './panel-sembrado';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// El Inicio adaptativo (`INICIO_ADAPTATIVO`): una portada que cambia con el momento del estudio. Con el interruptor apagado
+// no existe (lo cubre `resumen-nuevo.spec.ts`). Aquí: estudio en marcha, estudio vacío que se está preparando, y que aparcar
+// una tarjeta la quita solo si el servidor la guarda.
+// ─────────────────────────────────────────────────────────────────────────────
+
+test.use({ timezoneId: 'Europe/Madrid' });
+
+const json = (r: Route, b: unknown, status = 200) =>
+  r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+
+async function preparar(page: Page, o: { vacio?: boolean; falla?: boolean; puedeReservar?: unknown; edicion?: Record<string, string> } = {}) {
+  await montar(page);
+  // Después de `montar`: ganan a sus comodines.
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, {
+    filtrosClientas: false, importarPegando: false, invitarWhatsApp: false, horarioDesdeImagen: false,
+    nivelesConRitmo: false, tarjetaClase: false, panelNuevo: true, inicioAdaptativo: true,
+  }));
+  await page.route((u) => u.pathname === '/api/onboarding/puede-reservar', (r) => json(r, o.puedeReservar ?? { estado: 'SI' }));
+  const aparcadas: Record<string, unknown> = {};
+  await page.route((u) => u.pathname === '/api/inicio', (r) => {
+    if (r.request().method() === 'GET') {
+      return json(r, { aparcadas, edicion: o.edicion ?? { slug: 'invierno-26', nombre: 'Edición de prueba', href: '/edicion/invierno-26', marca: 'Tentare Edición', periodo: 'de prueba', lema: 'Novedades de prueba' } });
+    }
+    if (o.falla) return json(r, { error: 'no' }, 500);
+    const { tarjeta, accion } = r.request().postDataJSON() as { tarjeta: string; accion: string };
+    aparcadas[tarjeta] = { hasta: null, por: 'e2e', en: new Date().toISOString() };
+    return json(r, { ok: true, accion });
+  });
+  // La vista de la app es el portal de verdad en un marco: aquí basta con que responda.
+  await page.route((u) => u.pathname.startsWith('/portal/'), (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><body style="margin:0;font:16px sans-serif;padding:24px">App del estudio</body>' }));
+  if (o.vacio) {
+    for (const t of ['instructores', 'socios', 'planes_tarifa', 'suscripciones', 'tipos_clase', 'sesiones', 'reservas', 'recibos']) {
+      await page.route(`**/rest/v1/${t}**`, (r) => json(r, []));
+    }
+    await page.route((u) => u.pathname === '/api/calendario', (r) => json(r, { sesiones: [], reservas: [], salas: [], instructores: [] }));
+  }
+}
+
+const home = (page: Page) => page.locator('[data-inicio-adaptativo]');
+
+test('estudio en marcha: saludo, el día de hoy y el detalle plegado, sin vista de la app', async ({ page }) => {
+  await preparar(page);
+  await ir(page, 'dashboard');
+  await expect(home(page)).toHaveAttribute('data-momento', 'en-marcha');
+  await expect(home(page).getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(home(page).getByRole('region', { name: 'Hoy en el estudio' })).toBeVisible();
+  await expect(page.getByTestId('vista-de-tu-app')).toHaveCount(0);
+  await expect(home(page).locator('[data-resumen-mas]')).not.toHaveAttribute('open', '');
+});
+
+test('estudio vacío: enseña su app y lo que falta, tres tarjetas y «Ver las N»', async ({ page }) => {
+  await preparar(page, { vacio: true, puedeReservar: { estado: 'NO', motivo: 'SIN_PLANES' } });
+  await ir(page, 'dashboard');
+  await expect(home(page)).toHaveAttribute('data-momento', 'configurando');
+  await expect(page.getByTestId('vista-de-tu-app').locator('iframe')).toHaveAttribute('name', 'tentare-solo-mirar');
+  const configurar = home(page).getByRole('region', { name: 'Continúa configurando' });
+  await expect(configurar).toBeVisible();
+  await expect(configurar.getByRole('listitem')).toHaveCount(3);
+  await configurar.getByRole('button', { name: /^Ver las \d+$/ }).click();
+  expect(await configurar.getByRole('listitem').count()).toBeGreaterThan(3);
+});
+
+test('descartar una tarjeta la quita', async ({ page }) => {
+  await preparar(page);
+  await ir(page, 'dashboard');
+  const tarjeta = home(page).locator('[data-bloque-edicion="invierno-26"]');
+  await expect(tarjeta).toBeVisible();
+  await tarjeta.getByRole('button', { name: /^Descartar/ }).click();
+  await expect(tarjeta).toHaveCount(0);
+});
+
+test('si el servidor no la guarda, la tarjeta vuelve y se dice', async ({ page }) => {
+  await preparar(page, { falla: true });
+  await ir(page, 'dashboard');
+  const tarjeta = home(page).locator('[data-bloque-edicion="invierno-26"]');
+  await tarjeta.getByRole('button', { name: /^Descartar/ }).click();
+  await expect(home(page).getByRole('alert')).toBeVisible();
+  await expect(tarjeta).toBeVisible();
+});

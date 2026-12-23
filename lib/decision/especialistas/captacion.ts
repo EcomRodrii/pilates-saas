@@ -38,7 +38,7 @@ function reglaC1(socio: SnapshotEstudio['socios'][number], estado: ResultadoEsta
     especialista: 'CAPTACION',
     tipo: 'CONTACTAR_LEAD',
     dedupeKey: `CAPTACION:CONTACTAR_LEAD:${socio.id}`,
-    tituloMotor: `${socio.nombre} sigue en el aire — yo la contactaría`,
+    tituloMotor: `${socio.nombre} aún no ha venido: conviene escribirle`,
     motivoMotor,
     datosUsados: { nombre: socio.nombre, estado: 'INTERESADA', diasAntiguedad, diasSinContacto: diasContacto ?? -1 },
     riesgo: 'PERDIDA',

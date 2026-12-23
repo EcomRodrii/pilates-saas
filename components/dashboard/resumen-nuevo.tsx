@@ -31,7 +31,8 @@ import {
   MessageCircle, Package, RefreshCw, UserPlus, Users, Zap,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
-import { useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
+import { useInicioAdaptativo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
+import { InicioAdaptativo } from '@/components/dashboard/inicio/inicio-adaptativo';
 import { PageHeader } from '@/components/ui/page-header';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { HoyEnElEstudio } from '@/components/dashboard/hoy-en-el-estudio';
@@ -466,6 +467,60 @@ function ResumenLimpio(props: ResumenNuevoProps & {
   // El Inicio de configuración: mientras la guía de puesta en marcha no esté terminada, la pantalla es la de Shopify antes de
   // configurar la tienda (saludo, caja de Tenti y tarjetas de pasos) y nada más; al terminarla vuelve la de siempre.
   const guia = useGuiaPasoAPaso();
+  const adaptativo = useInicioAdaptativo();
+  const masDetalle = (
+      <details data-resumen-mas className="group rounded-[20px] bg-card shadow-[0_0_2px_#0000003d,0_2px_12px_#00000005,0_4px_16px_#00000005,0_4px_48px_#00000005] open:pb-5">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
+          <span>Más detalle del estudio</span>
+          <span aria-hidden className="text-muted-foreground transition-transform duration-300 ease-(--pn-ease-out-emphasized) group-open:rotate-90"><ArrowRight size={14} /></span>
+        </summary>
+        <div className="mx-auto mb-5 w-full max-w-[620px] px-5 empty:hidden"><CompositorInicio /></div>
+        <div className="flex flex-col gap-5 px-5 pb-5">
+          {kpis && <SeccionLimpia titulo="Tu estudio de un vistazo">{kpis}</SeccionLimpia>}
+          <SeccionLimpia titulo="Atajos"><AccesosRapidos {...props} slug={slug} /></SeccionLimpia>
+        </div>
+        <div className="grid grid-cols-1 items-start gap-5 px-5 xl:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-5">
+            {verFinanzas && visible('principal') && (
+              props.pendientesTotal > 0 ? props.pagosPendientes : recibos.some(x => x.estado === 'FALLIDO') ? null : (
+                <VacioPositivo titulo="Cobros al día" texto="Nadie te debe nada ahora mismo. Cuando un recibo quede pendiente, lo cobrarás desde aquí." />
+              )
+            )}
+            {verFinanzas && visible('ingresos') && <GraficaIngresos recibos={recibos} hoy={hoy} alDia={alDia} href={props.puedeIr('/informes') ? '/informes' : null} />}
+            {conGraficas && <GraficaAltas socios={socios} hoy={hoy} href={props.puedeIr('/clientas') ? '/clientas' : null} />}
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            {conGraficas && <GraficaReservas reservas={reservas} hoy={hoy} href={props.puedeIr('/calendario') ? '/calendario' : null} />}
+            {verFinanzas && visible('principal') && <Renovaciones renovaciones={props.renovaciones} hoy={hoy} />}
+            {verFinanzas && visible('ingresos') && props.ventasRecientes}
+            {visible('crecimiento') && props.crecimiento}
+            {visible('principal') && <Actividad actividad={props.actividad} verTodo={props.puedeIr('/notificaciones')} />}
+          </div>
+        </div>
+        {visible('graficos') && <div className="px-5 pt-5">{props.graficos}</div>}
+      </details>
+  );
+  if (adaptativo === true) {
+    return (
+      <InicioAdaptativo
+        saludo={props.titulo}
+        fecha={props.fecha}
+        ahora={props.ahora}
+        visible={visible}
+        puedeIr={props.puedeIr}
+        verPrimerosPasos={conPrimerosPasos}
+        gestionaClientas={props.gestionaClientas}
+        sinVenir30d={props.sinVenir30d}
+        avisos={props.avisos}
+        bandeja={props.bandeja}
+        centroDeControl={props.centroDeControl}
+        tuPlan={conPrimerosPasos && altaNueva === true ? <div className="empty:hidden"><TuPlanTarjeta /></div> : null}
+        masDetalle={masDetalle}
+      />
+    );
+  }
+  // Sin saber aún qué portada toca, nada: pintar la vieja y saltar a la nueva es el parpadeo que se quita.
+  if (adaptativo === null) return null;
   if (guia.activo === true && guia.ruta && !guia.ruta.terminada && conPrimerosPasos) {
     return (
       <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-8 pb-12 pt-1" data-testid="resumen-nuevo" data-resumen-limpio data-inicio-configuracion data-bienvenida={bienvenida ? 'on' : undefined}>
@@ -502,36 +557,7 @@ function ResumenLimpio(props: ResumenNuevoProps & {
       {conPrimerosPasos && altaNueva === true && <div className="empty:hidden"><TuPlanTarjeta /></div>}
       {conPrimerosPasos && altaNueva === false && <PrimerosPasosTarjeta />}
 
-      <details data-resumen-mas className="group rounded-[20px] bg-card shadow-[0_0_2px_#0000003d,0_2px_12px_#00000005,0_4px_16px_#00000005,0_4px_48px_#00000005] open:pb-5">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
-          <span>Más detalle del estudio</span>
-          <span aria-hidden className="text-muted-foreground transition-transform duration-300 ease-(--pn-ease-out-emphasized) group-open:rotate-90"><ArrowRight size={14} /></span>
-        </summary>
-        <div className="mx-auto mb-5 w-full max-w-[620px] px-5 empty:hidden"><CompositorInicio /></div>
-        <div className="flex flex-col gap-5 px-5 pb-5">
-          {kpis && <SeccionLimpia titulo="Tu estudio de un vistazo">{kpis}</SeccionLimpia>}
-          <SeccionLimpia titulo="Atajos"><AccesosRapidos {...props} slug={slug} /></SeccionLimpia>
-        </div>
-        <div className="grid grid-cols-1 items-start gap-5 px-5 xl:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-5">
-            {verFinanzas && visible('principal') && (
-              props.pendientesTotal > 0 ? props.pagosPendientes : (
-                <VacioPositivo titulo="Cobros al día" texto="Nadie te debe nada ahora mismo. Cuando un recibo quede pendiente, lo cobrarás desde aquí." />
-              )
-            )}
-            {verFinanzas && visible('ingresos') && <GraficaIngresos recibos={recibos} hoy={hoy} alDia={alDia} href={props.puedeIr('/informes') ? '/informes' : null} />}
-            {conGraficas && <GraficaAltas socios={socios} hoy={hoy} href={props.puedeIr('/clientas') ? '/clientas' : null} />}
-          </div>
-          <div className="flex min-w-0 flex-col gap-5">
-            {conGraficas && <GraficaReservas reservas={reservas} hoy={hoy} href={props.puedeIr('/calendario') ? '/calendario' : null} />}
-            {verFinanzas && visible('principal') && <Renovaciones renovaciones={props.renovaciones} hoy={hoy} />}
-            {verFinanzas && visible('ingresos') && props.ventasRecientes}
-            {visible('crecimiento') && props.crecimiento}
-            {visible('principal') && <Actividad actividad={props.actividad} verTodo={props.puedeIr('/notificaciones')} />}
-          </div>
-        </div>
-        {visible('graficos') && <div className="px-5 pt-5">{props.graficos}</div>}
-      </details>
+      {masDetalle}
     </div>
   );
 }

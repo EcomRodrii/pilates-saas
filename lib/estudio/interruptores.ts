@@ -89,6 +89,12 @@ export const INTERRUPTORES = {
    * esos; sin variable o `off`, todo como antes.
    */
   guiaPasoAPaso: 'GUIA_PASO_A_PASO',
+  /**
+   * El Inicio adaptativo (23-dic-2026): una sola portada que cambia con el momento del estudio y reúne
+   * el chat, la agenda, la bandeja, la puesta en marcha y las recomendaciones. Encendido de serie;
+   * `INICIO_ADAPTATIVO=off` devuelve el Inicio anterior (chat o resumen).
+   */
+  inicioAdaptativo: 'INICIO_ADAPTATIVO',
 } as const;
 
 export type Interruptor = keyof typeof INTERRUPTORES;
@@ -111,6 +117,7 @@ export const ENCENDIDOS_DE_SERIE: readonly Interruptor[] = [
   'shellNuevo',
   'miWebNueva',
   'miWebShopify',
+  'inicioAdaptativo',
 ];
 
 export function interruptoresDe(studioId: string, entorno: Record<string, string | undefined>): Record<Interruptor, boolean> {
