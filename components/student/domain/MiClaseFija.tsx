@@ -58,10 +58,8 @@ type Resultado = { plazaClave: string; fecha: string; sesionId: string; texto: s
 const clave = (p: PlazaFijaVista) => `${p.diaSemana}-${p.hora}-${p.sala}`;
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function MiClaseFija({ plazas, calendario, onCambio, tieneCuota }: {
+export function MiClaseFija({ plazas, calendario, onCambio }: {
   plazas: PlazaFijaVista[]; calendario: DatosCalendario;
-  /** Tiene una cuota que cubra sus clases: solo entonces se dice «va con tu cuota». */
-  tieneCuota: boolean;
   /** Tras un cambio que el servidor ha confirmado: la pantalla vuelve a leer sus datos SIN desmontar esto. */
   onCambio: () => void;
 }) {
@@ -201,9 +199,9 @@ export function MiClaseFija({ plazas, calendario, onCambio, tieneCuota }: {
                   <TituloClase plaza={plaza} />
                 </Link>
               ) : <TituloClase plaza={plaza} />}
-              <p data-testid="clase-fija-hasta" style={{ margin: '8px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--on-dark)' }}>{tieneCuota ? `${e.hasta} · ${TEXTOS_PLAZA_FIJA.vaConTuCuota}` : e.hasta}</p>
+              <p data-testid="clase-fija-hasta" style={{ margin: '8px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--on-dark)' }}>{plaza.sinCuota ? e.hasta : `${e.hasta} · ${TEXTOS_PLAZA_FIJA.vaConTuCuota}`}</p>
               <p data-testid="plaza-fija-reservada-sola" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, color: 'color-mix(in srgb, var(--accent-deep-foreground) 88%, transparent)' }}>
-                {!tieneCuota && e.tono === 'activa' ? 'Ahora no se reserva sola: tu cuota no lo incluye. Reserva clase a clase.' : e.frase}
+                {plaza.sinCuota && e.tono === 'activa' ? 'Ahora no se reserva sola: reserva cada semana desde el horario o pregunta a tu estudio.' : e.frase}
               </p>
               {cobertura && e.tono !== 'sin-clase' && (
                 <p data-testid="clase-fija-cobertura" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, fontWeight: 700, color: 'var(--on-dark)' }}>
