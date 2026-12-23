@@ -75,6 +75,9 @@ async function montar(studioId: string) {
         p_studio_id: studioId, p_reserva_id: reservaId, p_socio_id: null, p_omitir_penalizacion: false,
       });
       assert.ok(!error, error?.message);
+      // La devolución del bono es un segundo paso (lo da la app).
+      const { error: e2 } = await admin.rpc('devolver_sesion_bono_por_reserva', { p_studio_id: studioId, p_reserva_id: reservaId });
+      assert.ok(!e2, e2?.message);
     },
   };
 }
@@ -90,6 +93,22 @@ test('mes agotado: paga el bono, se informa como descontado ahora, y sin saldo v
     assert.equal(segunda.bono, 'CONSUMIDA');
     assert.equal(await c.saldo(bono), 0);
     assert.match((await c.reservar(await c.clase(18))).error ?? 'entró', /LIMITE_MENSUAL/);
+  });
+});
+
+test('con una clase suelta recién pagada se gasta esa, no un bono que ya tenía', async () => {
+  await conEstudio(async c => {
+    await c.cuota({ limite_mensual: 1 });
+    const antiguo = await c.bono(3);
+    await c.reservar(await c.clase(4));
+    const comprada = await c.bono(1);
+    const { error } = await admin.rpc('reservar_plaza', {
+      p_studio_id: c.studioId, p_sesion_id: await c.clase(11), p_socio_id: c.socio, p_reserva_id: idUnico('res'),
+      p_spot_id: null, p_consumir_suscripcion_id: comprada,
+    });
+    assert.ok(!error, error?.message);
+    assert.equal(await c.saldo(comprada), 0);
+    assert.equal(await c.saldo(antiguo), 3);
   });
 });
 

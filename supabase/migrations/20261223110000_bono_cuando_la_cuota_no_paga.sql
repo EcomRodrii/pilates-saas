@@ -109,6 +109,10 @@ begin
   if tg_op = 'UPDATE' and old.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO') then
     return new;
   end if;
+  -- Un `on conflict do nothing` (restaurar una copia) pasa por aquí sin llegar a insertar: no se cobra.
+  if tg_op = 'INSERT' and exists (select 1 from public.reservas as r where r.id = new.id) then
+    return new;
+  end if;
 
   select ss.tipo_clase_id, ss.inicio into v_tipo, v_inicio
     from public.sesiones as ss where ss.id = new.sesion_id and ss.studio_id = new.studio_id;
@@ -122,7 +126,7 @@ begin
     return new;
   end if;
 
-  perform pg_advisory_xact_lock(hashtext(new.studio_id || ':' || new.socio_id));
+  -- Sin candado propio: los caminos que confirman ya tienen el de la alumna, y el descuento de abajo es atómico.
   -- Una bolsa de la cuota repartida ya asignada paga ella, salvo que la cuota acabe antes de la clase.
   if new.cuota_suscripcion_id is not null then
     if not public.cuota_de_baja_ese_dia(new.studio_id, new.socio_id, v_tipo, v_inicio) then
@@ -132,7 +136,15 @@ begin
     return new;
   end if;
 
-  v_bono := public.bono_de_respaldo(new.studio_id, new.socio_id, v_tipo);
+  -- Si la reserva viene de un pago recién entregado (clase suelta, bono), se gasta ESE y no otro más antiguo.
+  select s.id into v_bono
+    from public.suscripciones as s
+    join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
+   where s.id = nullif(current_setting('tentare.consumir_suscripcion', true), '')
+     and s.studio_id = new.studio_id and s.socio_id = new.socio_id and s.estado = 'ACTIVA'
+     and s.sesiones_restantes > 0 and p.tipo in ('BONO', 'PUNTUAL')
+     and public.plan_cubre_tipo_clase(p.id, v_tipo);
+  v_bono := coalesce(v_bono, public.bono_de_respaldo(new.studio_id, new.socio_id, v_tipo));
   if v_bono is null then
     return new;
   end if;
@@ -180,6 +192,13 @@ begin
       (2, 'public.calcular_excede_limite_semanal(text,text,text,timestamp with time zone)',
           $a$r.cuota_suscripcion_id is null and (r.estado in ($a$,
           $n$r.cuota_suscripcion_id is null and r.bono_suscripcion_id is null and (r.estado in ($n$, 2),
+      -- Una cancelada tarde sigue gastando la clase aunque se vuelva a la misma sesión pagando con bono.
+      (17, 'public.calcular_excede_limite_mensual(text,text,text,timestamp with time zone)',
+          $a$otra.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO')$a$,
+          $n$(otra.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO') and otra.bono_suscripcion_id is null)$n$, 1),
+      (18, 'public.calcular_excede_limite_semanal(text,text,text,timestamp with time zone)',
+          $a$otra.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO')$a$,
+          $n$(otra.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO') and otra.bono_suscripcion_id is null)$n$, 2),
       -- Con el mes agotado y bono, el semanal no aplica (ni gasta una recuperación).
       (3, 'public.calcular_excede_limite_semanal(text,text,text,timestamp with time zone)',
           $a$  v_semana_ini := date_trunc('week', p_inicio at time zone 'Europe/Madrid') at time zone 'Europe/Madrid';$a$,
@@ -201,13 +220,25 @@ begin
     new.cuota_suscripcion_id := null;
     new.cuota_grupo_id := null;$n$, 1),
 
+      (19, 'public.vincular_cuota_reparto()',
+          $a$if tg_op = 'INSERT' and new.id like 'res-pf-%' then$a$,
+          $n$if new.bono_suscripcion_id is not null and new.bono_devuelto_en is null then
+    new.cuota_suscripcion_id := null;
+    new.cuota_grupo_id := null;
+    return new;
+  end if;
+  if tg_op = 'INSERT' and new.id like 'res-pf-%' then$n$, 1),
+
+      -- Baja antes del día de la clase = sin plan para esa clase: entra en la misma puerta que «sin plan», con las
+      -- mismas excepciones (recuperación, `exigir_entitlement`, clases que no exigen plan).
+      (20, 'public.evaluar_reserva(text,text,text,jsonb)',
+          $a$if not public.socio_tiene_entitlement_activo(p_studio_id, p_socio_id, v_tipo_clase_id, public.hoy_estudio()) then$a$,
+          $n$if not public.socio_tiene_entitlement_activo(p_studio_id, p_socio_id, v_tipo_clase_id, public.hoy_estudio())
+       or (public.cuota_de_baja_ese_dia(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
+           and public.bono_de_respaldo(p_studio_id, p_socio_id, v_tipo_clase_id) is null) then$n$, 1),
       (6, 'public.evaluar_reserva(text,text,text,jsonb)',
           $a$    if public.calcular_excede_limite_mensual(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio) then$a$,
-          $n$    if public.cuota_de_baja_ese_dia(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
-       and public.bono_de_respaldo(p_studio_id, p_socio_id, v_tipo_clase_id) is null then
-      return jsonb_build_object('puede', false, 'codigo', 'sin-plan', 'detalle', 'SIN_ENTITLEMENT');
-    end if;
-    if public.calcular_excede_limite_mensual(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
+          $n$    if public.calcular_excede_limite_mensual(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
        and public.bono_de_respaldo(p_studio_id, p_socio_id, v_tipo_clase_id) is null then$n$, 1),
       (7, 'public.evaluar_reserva(text,text,text,jsonb)',
           $a$      if v_recuperacion is null then$a$,
@@ -226,7 +257,8 @@ begin
 
       (10, 'public.resolver_reserva_pendiente(text,text,boolean)',
           $a$if public.calcular_excede_limite_mensual(p_studio_id, v_socio_id, v_tipo_clase_id, v_inicio) then$a$,
-          $n$if public.cuota_de_baja_ese_dia(p_studio_id, v_socio_id, v_tipo_clase_id, v_inicio)
+          $n$if public.reserva_exige_plan(p_studio_id, v_tipo_clase_id)
+       and public.cuota_de_baja_ese_dia(p_studio_id, v_socio_id, v_tipo_clase_id, v_inicio)
        and public.bono_de_respaldo(p_studio_id, v_socio_id, v_tipo_clase_id) is null then
       raise exception 'SIN_ENTITLEMENT';
     end if;
@@ -239,7 +271,8 @@ begin
 
       (12, 'public.promocionar_siguiente_espera(text,text,integer)',
           $a$if public.calcular_excede_limite_mensual(p_studio_id, v_cand.socio_id, v_tipo, v_inicio) then$a$,
-          $n$if public.cuota_de_baja_ese_dia(p_studio_id, v_cand.socio_id, v_tipo, v_inicio)
+          $n$if v_exige_plan
+         and public.cuota_de_baja_ese_dia(p_studio_id, v_cand.socio_id, v_tipo, v_inicio)
          and public.bono_de_respaldo(p_studio_id, v_cand.socio_id, v_tipo) is null then
         continue;
       end if;
@@ -252,7 +285,8 @@ begin
 
       (14, 'public.aceptar_oferta_lista_espera(text,text,text)',
           $a$if public.calcular_excede_limite_mensual(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio) then$a$,
-          $n$if public.cuota_de_baja_ese_dia(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
+          $n$if public.reserva_exige_plan(p_studio_id, v_tipo_clase_id)
+     and public.cuota_de_baja_ese_dia(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
      and public.bono_de_respaldo(p_studio_id, p_socio_id, v_tipo_clase_id) is null then
     update reservas set estado='CANCELADA', posicion_espera=null, oferta_expira_en=null where id = p_reserva_id;
     perform public.renumerar_lista_espera(v_sesion_id);
@@ -266,6 +300,10 @@ begin
           $n$and not public.intentar_consumir_recuperacion_semanal(p_studio_id, p_socio_id, p_reserva_id)
      and public.bono_de_respaldo(p_studio_id, p_socio_id, v_tipo_clase_id) is null then$n$, 1),
 
+      (21, 'public.reservar_plaza(text,text,text,text,boolean,boolean,text,boolean,boolean,text,text)',
+          $a$perform public.validar_studio_mismatch(p_studio_id);$a$,
+          $n$perform public.validar_studio_mismatch(p_studio_id);
+  perform set_config('tentare.consumir_suscripcion', coalesce(p_consumir_suscripcion_id, ''), true);$n$, 1),
       -- La reserva se acaba de insertar en esta llamada: un «ya consumida» solo puede venir del trigger, y la app
       -- necesita saber que se ha descontado AHORA (avisos, créditos y «bono agotado»).
       (16, 'public.reservar_plaza(text,text,text,text,boolean,boolean,text,boolean,boolean,text,text)',
@@ -275,7 +313,6 @@ begin
   end if;
   return query select v_estado, v_pos, v_bono_resultado, v_bono_saldo, v_bono_sus_id;$n$, 1)
     ) as t(n, firma, antes, ahora, veces)
-    order by n
   loop
     v_def := pg_get_functiondef(c.firma::regprocedure);
     if position(c.ahora in v_def) > 0 then
