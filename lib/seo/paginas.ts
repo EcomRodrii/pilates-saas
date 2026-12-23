@@ -751,7 +751,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/soluciones',
     titulo: 'Soluciones: Pilates, yoga y barre | Tentare',
     descripcion:
-      'Gestión para estudios de Pilates Reformer, yoga y barre: reservas, aforos, bonos y cuotas. Consulta cómo configurarlo, sus requisitos y el precio público.',
+      'Gestión para estudios de Pilates (Reformer, Mat o suelo), yoga, barre y wellness: reservas, aforos, bonos y cuotas. Cómo configurarlo y precio público.',
     grupo: 'soluciones',
     etiqueta: 'Soluciones',
     resumen: 'Tentare según el tipo de estudio.',
@@ -858,7 +858,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/sobre-tentare',
     titulo: 'Qué es Tentare: producto, funciones y empresa',
     descripcion:
-      'Tentare es un software para estudios de Pilates y yoga en España. Conoce sus funciones, precios, integraciones disponibles y quién está detrás.',
+      'Tentare es un software para estudios boutique de Pilates (Reformer, Mat o suelo), yoga, barre y wellness en España. Conoce sus funciones, precios, integraciones y quién está detrás.',
     grupo: 'software',
     etiqueta: 'Sobre Tentare',
     resumen: 'Quién hay detrás y cómo trabajamos.',
