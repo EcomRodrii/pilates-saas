@@ -1,3 +1,5 @@
+import { analizarDeterminista } from '@/lib/migracion/clasificador';
+import { EJEMPLOS } from '@/lib/migracion/ejemplos';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, CalendarCheck, CalendarClock, Check, FileText, LayoutGrid, Lock, Receipt, Ticket, Users } from 'lucide-react';
@@ -38,7 +40,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: pagina.titulo,
-    description: 'Se hace tú misma en el panel. Nada se importa sin que lo revises antes.',
+    description: 'Lo haces tú misma en el panel. Nada se importa sin que lo revises antes.',
     url: urlDe(PATH),
   },
 };
@@ -166,6 +168,43 @@ function ActaCsv() {
   );
 }
 
+// Solo fixtures. La página recibe los resultados del clasificador, nunca CSV de visitantes.
+function MuestrasMigracion() {
+  const formatos = [
+    ['excel', 'Hoja de cálculo con un correo incorrecto', 'Una sola hoja contiene tanto los datos de las alumnas como sus bonos. El número de fila excluye la cabecera.'],
+    ['timp', 'CSV en español', 'Formato orientativo para estudios que salen de TIMP u otro programa. Las columnas de tu exportación pueden variar.'],
+    ['eversports', 'Eversports', 'Ejemplo con nombres de columna en inglés y archivos separados.'],
+    ['momence', 'Momence', 'Ejemplo basado en los campos de su API. Tu CSV puede tener otras cabeceras.'],
+  ] as const;
+
+  return (
+    <section className="cs-ancho cs-muestras" id="ejemplos-migracion" aria-labelledby="titulo-muestras">
+      <h2 className="cs-h3" id="titulo-muestras">¿Qué detecta el importador?</h2>
+      <p className="cs-lead">Abre un ejemplo para ver qué filas pasan la revisión y cuáles tendrías que corregir. Son datos ficticios analizados por el clasificador de Tentare. No hace falta registrarse ni subir archivos.</p>
+      {formatos.map(([id, titulo, nota]) => {
+        const ejemplo = EJEMPLOS.find((item) => item.id === id);
+        if (!ejemplo) return null;
+        const plan = analizarDeterminista(ejemplo.archivos);
+        return (
+          <details key={id}>
+            <summary>{titulo}</summary>
+            <p>{nota}</p>
+            {plan.archivos.map((archivo) => (
+              <div className="cs-resultado" key={archivo.nombre}>
+                <strong>{archivo.entidadEtiqueta ?? 'Sin clasificar'} · {archivo.ok} de {archivo.total} filas válidas</strong>
+                <p>Columnas del archivo · {archivo.columnas.join(' · ')}</p>
+                {archivo.cuarentena.map(({ fila, motivo }) => <p key={fila}>Fila {fila} · {motivo}</p>)}
+              </div>
+            ))}
+            {id === 'excel' && <p>Corrige el correo en la hoja original y vuelve a comprobar tanto la ficha como el bono antes de confirmar.</p>}
+          </details>
+        );
+      })}
+      <a href="#comprobar-migracion">Revisar saldos, reservas y cobros antes del cambio →</a>
+    </section>
+  );
+}
+
 export default function CambiarDeSoftwarePage() {
   const relacionadas = relacionadasDe(PATH);
   return (
@@ -186,7 +225,7 @@ export default function CambiarDeSoftwarePage() {
             </p>
             <div className="cs-acciones">
               <Link href="/crear-estudio" className="cs-boton cs-boton-oscuro">{CTA_ALTA} <ArrowRight size={16} /></Link>
-              <Link href="/comparativa" className="cs-boton cs-boton-borde">Ver la comparativa</Link>
+              <a href="#ejemplos-migracion" className="cs-boton cs-boton-borde">Ver ejemplos de importación</a>
             </div>
             <ul className="cs-sellos">
               <li><Check size={14} />Sin parar tu estudio</li>
@@ -207,6 +246,8 @@ export default function CambiarDeSoftwarePage() {
           </ul>
         </div>
       </header>
+
+      <MuestrasMigracion />
 
       <section className="cs-seccion">
         <div className="cs-ancho cs-llevas">
@@ -434,6 +475,14 @@ export default function CambiarDeSoftwarePage() {
         .cs-acta li svg { color: var(--w-exito); }
         .cs-acta-boton { display: block; margin-top: 6px; padding: 12px; border-radius: 12px; background: var(--w-olive); color: var(--w-sand); text-align: center; font-size: 14px; font-weight: 600; }
 
+        .cs-muestras, .cs-revision { scroll-margin-top: 120px; }
+        .cs-muestras { max-width: 860px; color: var(--w-texto); line-height: 1.55; overflow-wrap: anywhere; }
+        .cs-muestras details { border-top: 1px solid var(--w-linea-fuerte); }
+        .cs-muestras summary { display: list-item; cursor: pointer; padding: 18px 0; font-size: 18px; font-weight: 600; }
+        .cs-muestras details > p { margin: 0 0 16px; }
+        .cs-resultado { border-left: 3px solid var(--w-olive); padding: 0 14px; margin: 18px 0; }
+        .cs-resultado p { margin: 4px 0; font-size: 15px; color: var(--w-texto-2); }
+        .cs-muestras > a { display: inline-block; margin-top: 20px; text-decoration: underline; text-underline-offset: 4px; }
         .cs-revision { max-width: 760px; min-width: 0; margin: 56px auto 0; padding: clamp(16px, 4vw, 32px); border: 1px solid var(--w-linea-fuerte); border-radius: 20px; color: var(--w-texto); }
         .cs-revision legend { padding: 0 8px; max-width: 100%; font-size: clamp(20px, 3vw, 26px); font-weight: 600; line-height: 1.2; }
         .cs-revision label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; cursor: pointer; line-height: 1.5; }
