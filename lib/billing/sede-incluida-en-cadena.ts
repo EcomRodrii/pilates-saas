@@ -95,7 +95,7 @@ export async function leerCadenaDeLaSede(
   return fila ? { estado: fila.subscription_status, clienteStripe: fila.stripe_customer_id } : null;
 }
 
-export type DecisionIndividualEnCadena = { accion: 'bloquear' } | { accion: 'seguir'; expirar: string[] };
+export type DecisionIndividualEnCadena = { accion: 'bloquear'; pendiente?: true } | { accion: 'seguir'; expirar: string[] };
 
 /**
  * Plan individual para una sede de cadena, según lo que Stripe tiene en el
@@ -109,6 +109,7 @@ export function decidirIndividualEnCadena(p: {
   sesionesAbiertas: readonly { id: string }[];
 }): DecisionIndividualEnCadena {
   if (p.suscripciones.some(s => ESTADOS_VIVOS.includes(s.status))) return { accion: 'bloquear' };
+  if (p.suscripciones.some(s => s.status === 'incomplete')) return { accion: 'bloquear', pendiente: true };
   return { accion: 'seguir', expirar: p.sesionesAbiertas.map(s => s.id) };
 }
 
@@ -130,10 +131,12 @@ export async function checkoutsAbiertosDeLasSedes(
   stripe: Pick<Stripe, 'subscriptions' | 'checkout'>,
   cadenaId: string,
   clienteCadena: string,
-): Promise<string[]> {
+): Promise<string[] | null> {
   const ids: string[] = [];
   for (const cliente of await clientesDeLasSedes(admin, cadenaId, clienteCadena)) {
-    const { sesionesAbiertas } = await leerPagosDelCliente(stripe, cliente);
+    const { suscripciones, sesionesAbiertas } = await leerPagosDelCliente(stripe, cliente);
+    // Una sede con el primer pago a medio cobrar: `null`, no se abre el de la cadena.
+    if (suscripciones.some(s => s.status === 'incomplete')) return null;
     ids.push(...sesionesAbiertas.map(s => s.id));
   }
   return ids;

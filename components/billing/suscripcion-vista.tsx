@@ -12,7 +12,7 @@ import { usoDelTope } from '@/lib/billing/uso-tope';
 import { useEstadosClientas } from '@/lib/clientas/use-estados-clientas';
 import { DIAS_VINO_HACE_POCO } from '@/lib/clientas/estado';
 import { TRIAL_DIAS } from '@/lib/billing/trial';
-import { estadoBilling, iniciarSuscripcion, gestionarSuscripcion, intervaloSuscripcion, registrarVisitaPlanes, type EstadoBilling } from '@/lib/api-client';
+import { estadoBilling, iniciarSuscripcion, gestionarSuscripcion, completarPagoSuscripcion, intervaloSuscripcion, registrarVisitaPlanes, type EstadoBilling } from '@/lib/api-client';
 import { AyudaDePantalla } from '@/components/ayuda/AyudaDePantalla';
 import { SelectorPlan } from '@/components/planes/selector-plan';
 import { SelectorIntervalo } from '@/components/planes/selector-intervalo';
@@ -227,6 +227,15 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
     else { setError(r.error); setAccion(null); }
   }
 
+  async function completarPago() {
+    setError(null);
+    setAccion('completar');
+    const r = await completarPagoSuscripcion();
+    if ('url' in r) window.location.assign(r.url);
+    else if ('terminado' in r) window.location.reload();
+    else { setError(r.error); setAccion(null); }
+  }
+
   async function abrirPortal(flujo?: 'metodo_pago') {
     setError(null);
     setAccion('portal');
@@ -356,6 +365,20 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
             </div>
           )}
         </div>
+
+        {!cargando && estado?.pagoPendiente && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
+            <span>Tienes una contratación con el primer pago sin completar. Tu plan no cambia hasta que se cobre.</span>
+            <button
+              type="button"
+              onClick={() => void completarPago()}
+              disabled={accion !== null}
+              className="rounded-lg border border-current px-3 py-1.5 font-semibold disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {accion === 'completar' ? 'Abriendo…' : 'Completar pago'}
+            </button>
+          </div>
+        )}
 
         {!cargando && !stripeListo && !activo && (
           <div className="mb-5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">

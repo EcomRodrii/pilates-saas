@@ -13,6 +13,7 @@ import { desplazadaPorSuCadena } from '@/lib/billing/suscripcion-desplazada-por-
 import { cancelarSueltasDeLasSedes } from '@/lib/billing/sede-incluida-en-cadena';
 import { ESTADOS_VIVOS } from '@/lib/billing/checkout-saas-previo';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { olvidarPagoPendiente, pendienteTerminado, primerPagoSinConfirmar } from '@/lib/billing/pago-pendiente';
 import { decidirAcreditacion, disputaRetiraElPack, efectoDelReembolso, esDePack, idDeReferencia } from '@/lib/asistente/packs-stripe';
 import { acreditarPack, retirarPackPorPago } from '@/lib/asistente/packs-libro';
 import { apuntarEnElLibro, type ResultadoLibro } from '@/lib/billing/libro/servidor';
@@ -103,7 +104,16 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    if (event.type.startsWith('customer.subscription.')) {
+    // El primer pago confirmado activa el plan aquí: con un adeudo la suscripción ya
+    // figuraba `active` y no tiene por qué llegar otro `customer.subscription.updated`.
+    const primera = event.type === 'invoice.paid' ? (event.data.object as Stripe.Invoice) : null;
+    const suscripcionPagada = primera?.billing_reason === 'subscription_create'
+      ? primera.parent?.subscription_details?.subscription
+      : null;
+    if (suscripcionPagada) {
+      const id = typeof suscripcionPagada === 'string' ? suscripcionPagada : suscripcionPagada.id;
+      await actualizarSuscripcion(admin, stripe, { id } as Stripe.Subscription, event.created);
+    } else if (event.type.startsWith('customer.subscription.')) {
       await actualizarSuscripcion(admin, stripe, event.data.object as Stripe.Subscription, event.created);
     } else if (
       (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded')
@@ -196,7 +206,8 @@ export async function POST(req: NextRequest) {
       const r = libroEscrito ? await atenderFalloDePago(admin, stripe, invoice.id as string) : 'sin_incidente';
       // Sin incidente (el libro no pudo abrirlo) se avisa como siempre: un fallo del libro no
       // puede dejar a una propietaria sin enterarse de que no se le cobra.
-      if (r === 'sin_incidente') await avisarFalloPagoSaas(admin, invoice);
+      // El primer pago de un alta no es un impago: se completa o caduca solo.
+      if (r === 'sin_incidente' && invoice.billing_reason !== 'subscription_create') await avisarFalloPagoSaas(admin, invoice);
     } else if (libro.incidenteCerrado === 'recuperado' && libro.facturaId) {
       const inc = await leerIncidente(admin, libro.facturaId);
       if (inc) await avisarRecuperacion(admin, inc);
@@ -365,7 +376,8 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   // `.updated` de antes de activar un complemento, entregado tarde, lo borraría.
   // Se lee la suscripción de AHORA; si Stripe no contesta, el webhook falla y
   // Stripe lo reintenta.
-  let sub: Stripe.Subscription = await stripe.subscriptions.retrieve(subDelEvento.id);
+  let sub: Stripe.Subscription = await stripe.subscriptions.retrieve(subDelEvento.id, { expand: ['latest_invoice'] });
+  if (primerPagoSinConfirmar(sub) && await anotarSinActivar(admin, sub)) return;
   sub = await quitarComplementosFueraDeFounding(stripe, sub);
   // Plan CADENA: una sola suscripción cubre varias sedes (studios.cadena_id).
   // metadata.cadenaId la puso el checkout (ver app/api/billing/checkout).
@@ -418,6 +430,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
     // TODAS sus sedes en la misma transacción. No tocar `studios` aquí.
     const resultado = await aplicarSiNoDesordenado(admin, 'cadenas', 'id', cadenaId, update, eventoEn);
     if (resultado === 'desordenado') return;
+    await olvidarPagoPendiente(admin, 'cadenas', sub.id);
     // Fila inexistente ≠ fallo transitorio: lanzar aquí haría que Stripe
     // reintentara ~3 días un evento que NUNCA va a poder aplicarse (cadena
     // borrada, o metadata con un id viejo), y una tasa de fallo sostenida puede
@@ -470,6 +483,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
     if (await ignorarPorLaCadena(admin, 'id', studioId, sub)) return;
     const resultado = await aplicarSiNoDesordenado(admin, 'studios', 'id', studioId, updateEstudio, eventoEn);
     if (resultado === 'desordenado') return;
+    await olvidarPagoPendiente(admin, 'studios', sub.id);
     // Mismo criterio que la rama de `cadenas`: Sentry y seguir, no reintentar
     // para siempre algo que ningún reintento arregla.
     if (resultado === 'no_encontrado') {
@@ -506,6 +520,38 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
       level: 'error', tags: { area: 'billing' }, extra: { customerId, estado: sub.status },
     });
   }
+}
+
+/**
+ * Primer pago sin confirmar: se anota como pendiente y no se toca plan, estado,
+ * complementos ni `subscription_evento_en`. Devuelve `false` si la fila ya tenía
+ * esta suscripción como suya (escrita antes de este cambio): esa sigue el flujo normal.
+ */
+async function anotarSinActivar(admin: SupabaseClient, sub: Stripe.Subscription): Promise<boolean> {
+  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
+  const cadenaId = sub.metadata?.cadenaId ?? null;
+  const studioId = sub.metadata?.studioId ?? null;
+  const tablas = cadenaId ? ['cadenas'] as const : studioId ? ['studios'] as const : ['studios', 'cadenas'] as const;
+  const factura = sub.latest_invoice;
+  for (const tabla of tablas) {
+    const id = tabla === 'cadenas' ? cadenaId : studioId;
+    const columna = id ? 'id' : 'stripe_customer_id';
+    const { data, error } = await admin.from(tabla).select('id, subscription_id').eq(columna, id ?? customerId).maybeSingle();
+    if (error) throw new Error(`leer ${tabla}: ${error.message}`);
+    if (!data) continue;
+    if (data.subscription_id === sub.id) return false;
+    if (pendienteTerminado(sub.status)) {
+      await olvidarPagoPendiente(admin, tabla, sub.id);
+      return true;
+    }
+    const { error: e2 } = await admin.from(tabla).update({
+      suscripcion_pendiente_id: sub.id,
+      factura_pendiente_id: typeof factura === 'string' ? factura : factura?.id ?? null,
+    }).eq('id', data.id);
+    if (e2) Sentry.captureException(new Error(`anotar pago pendiente: ${e2.message}`), { tags: { area: 'billing' } });
+    return true;
+  }
+  return true;
 }
 
 // La sede de una cadena viva la gobierna la cadena (ver

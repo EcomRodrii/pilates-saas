@@ -46,7 +46,7 @@ export interface SesionAbiertaPrevia {
 }
 
 export type DecisionCheckoutPrevio =
-  | { accion: 'bloquear'; motivo: 'suscripcion-viva'; expirar: string[] }
+  | { accion: 'bloquear'; motivo: 'suscripcion-viva' | 'pago-pendiente'; expirar: string[] }
   | { accion: 'reutilizar'; url?: string; secreto?: string; expirar: string[] }
   | { accion: 'crear'; expirar: string[] };
 
@@ -61,6 +61,10 @@ export function decidirCheckoutPrevio(p: {
 }): DecisionCheckoutPrevio {
   if (p.suscripciones.some(s => ESTADOS_VIVOS.includes(s.status))) {
     return { accion: 'bloquear', motivo: 'suscripcion-viva', expirar: [] };
+  }
+  // El primer pago aún se puede cobrar: no se abre otra contratación ni se caduca nada.
+  if (p.suscripciones.some(s => s.status === 'incomplete')) {
+    return { accion: 'bloquear', motivo: 'pago-pendiente', expirar: [] };
   }
   const delMismoPlan = p.sesionesAbiertas.filter(s => s.plan === p.plan);
   // Sirve la que se puede abrir tal como se pide: con `url` (página de Stripe) o con

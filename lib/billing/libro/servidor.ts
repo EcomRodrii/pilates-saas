@@ -146,7 +146,8 @@ async function apuntarFactura(admin: SupabaseClient, event: Stripe.Event): Promi
 
   // La factura primero, el incidente después: `billing_abrir_incidente` mira la fila
   // para no abrir uno de una factura que ya consta pagada (un fallo entregado tarde).
-  if (event.type === 'invoice.payment_failed') {
+  // El primer pago de un alta sin completar no abre incidente de impago: nadie tenía plan.
+  if (event.type === 'invoice.payment_failed' && min.billing_reason !== 'subscription_create') {
     const { error: e2 } = await admin.rpc('billing_abrir_incidente', { p: filaDeIncidente(min, contexto) });
     if (e2) throw new Error(`billing_abrir_incidente: ${e2.message}`);
   } else if (event.type === 'invoice.paid' || event.type === 'invoice.voided' || event.type === 'invoice.marked_uncollectible') {

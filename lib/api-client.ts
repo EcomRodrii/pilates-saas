@@ -1576,6 +1576,8 @@ export interface EstadoBilling {
    * `null` si no se pudo leer.
    */
   opcionesDePlan?: OpcionesDePlan | null;
+  /** Hay una contratación con el primer pago sin completar (solo se le dice a la propietaria). */
+  pagoPendiente?: boolean;
   /** El pago anual se puede contratar ya (están los tres Price anuales). Ausente con un servidor anterior. */
   anual?: boolean;
   /** Complementos de Founding (`ADDONS`). Ausente con un servidor anterior. */
@@ -1613,6 +1615,18 @@ export async function iniciarSuscripcion(
     return data as { url: string };
   } catch {
     return { error: 'No se pudo iniciar la suscripción' };
+  }
+}
+
+/** Retoma el primer pago que quedó a medias. `terminado`: ya caducó y se puede contratar de nuevo. */
+export async function completarPagoSuscripcion(): Promise<{ url: string } | { terminado: true } | { error: string }> {
+  try {
+    const res = await fetch('/api/billing/completar-pago', { method: 'POST', headers: { ...(await authHeader()) } });
+    const data = await res.json();
+    if (!res.ok) return { error: mensajeSeguro(data.error, mensajeHttp(res.status)) };
+    return data as { url: string } | { terminado: true };
+  } catch {
+    return { error: 'No se ha podido recuperar el pago' };
   }
 }
 

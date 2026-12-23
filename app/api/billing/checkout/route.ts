@@ -12,6 +12,7 @@ import { pagaPlan } from '@/lib/billing/plan-gratis';
 import { planSueltoACancelarAlPasarACadena } from '@/lib/billing/cancelar-suscripcion-anterior';
 import { errorInterno } from '@/lib/errores-servidor';
 import { capturar } from '@/lib/analytics';
+import { MENSAJE_PAGO_PENDIENTE } from '@/lib/billing/pago-pendiente';
 import { claveDePlan, consultarCheckoutPrevio } from '@/lib/billing/checkout-saas-previo';
 import { claveCheckoutLock, reclamarCheckoutLock, liberarCheckoutLock } from '@/lib/billing/checkout-lock';
 import {
@@ -146,12 +147,16 @@ export async function POST(req: NextRequest) {
     };
     // PAY-5: se pregunta a STRIPE, no a `studio.subscription_id` (que solo escribe
     // el webhook, minutos después). Ver lib/billing/checkout-saas-previo.ts.
+    function pagoPendiente(): NextResponse {
+      return NextResponse.json({ error: MENSAJE_PAGO_PENDIENTE, codigo: 'pago_pendiente' }, { status: 409 });
+    }
     async function checkoutPrevio(customerId: string): Promise<NextResponse | null> {
       const previo = await consultarCheckoutPrevio(stripe, customerId, clavePlan, Boolean(recompensa), incrustado);
       caducadas = previo.expirar;
       // Caducar lo que sobra (best-effort: si una ya estaba completada o caducada
       // Stripe lo rechaza, y en el peor caso queda como estaba antes de este arreglo).
       for (const id of previo.expirar) await stripe.checkout.sessions.expire(id).catch(() => {});
+      if (previo.accion === 'bloquear' && previo.motivo === 'pago-pendiente') return pagoPendiente();
       if (previo.accion === 'bloquear') {
         return NextResponse.json(
           { error: 'Ya tienes una suscripción activa. Gestiónala desde Suscripción.' },
@@ -256,6 +261,7 @@ export async function POST(req: NextRequest) {
       // cadena, para que no queden dos formas de pagar lo mismo. Si alguno no se
       // deja caducar (lo normal: se acaba de pagar), no se abre este.
       const deLasSedes = await checkoutsAbiertosDeLasSedes(admin, stripe, cadena.id, customerId);
+      if (!deLasSedes) return pagoPendiente();
       if (!(await caducarCheckouts(stripe, deLasSedes))) {
         return NextResponse.json({ error: MENSAJE_PAGO_DE_SEDE_A_MEDIAS }, { status: 409 });
       }
@@ -345,6 +351,7 @@ export async function POST(req: NextRequest) {
       if (cadena?.stripeCustomerId && cadena.stripeCustomerId !== studio.stripe_customer_id) {
         const enStripe = await consultarCadenaAntesDeIndividual(stripe, cadena.stripeCustomerId);
         if (enStripe.accion === 'bloquear') {
+          if (enStripe.pendiente) return pagoPendiente();
           return NextResponse.json({ error: MENSAJE_SEDE_INCLUIDA_EN_CADENA }, { status: 409 });
         }
         if (!(await caducarCheckouts(stripe, enStripe.expirar))) {

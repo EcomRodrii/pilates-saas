@@ -124,3 +124,13 @@ test('un incrustado abierto con otros métodos no se reutiliza: solo el de solo 
   assert.deepEqual(await consultarCheckoutPrevio(con(sesion('cs_tarjeta', ['card'])), 'cus_1', 'ESTUDIO', false, true),
     { accion: 'reutilizar', secreto: 'cs_tarjeta_secret', expirar: [] });
 });
+
+test('con el primer pago a medias no se abre otra contratación, ni de otro plan ni con descuento', () => {
+  const d = decidirCheckoutPrevio({
+    plan: 'ESTUDIO', suscripciones: [{ id: 'sub_1', status: 'incomplete' }],
+    sesionesAbiertas: [{ id: 'cs_1', url: 'u', plan: 'ESTUDIO' }], hayDescuentoNuevo: true,
+  });
+  assert.deepEqual(d, { accion: 'bloquear', motivo: 'pago-pendiente', expirar: [] });
+  const caducada = decidirCheckoutPrevio({ plan: 'ESTUDIO', suscripciones: [{ id: 'sub_1', status: 'incomplete_expired' }], sesionesAbiertas: [], hayDescuentoNuevo: false });
+  assert.equal(caducada.accion, 'crear');
+});
