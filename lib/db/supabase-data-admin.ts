@@ -1402,16 +1402,20 @@ async function resolverBonoParaSesion(admin: SupabaseClient, p: {
 // Lo que tiene la socia para ESTA clase, leído ahora: sus suscripciones, los
 // planes del estudio con los tipos que cubren y el tipo de la clase. De aquí
 // salen el bono que se descuenta y, en el mostrador, si traía con qué venir.
-async function carteraParaSesion(admin: SupabaseClient, p: {
+export async function carteraParaSesion(admin: SupabaseClient, p: {
   studioId: string; socioId: string; sesionId: string;
+  /** Un fallo de lectura lanza, en vez de parecer «no tiene nada» (lo usa Manager para no invitar a cobrar de más). */
+  estricta?: boolean;
 }): Promise<{ tipoClaseId: string | null; suscripciones: Suscripcion[]; planes: PlanTarifa[] }> {
   const { studioId, socioId, sesionId } = p;
-  const { data: ses } = await admin.from('sesiones').select('tipo_clase_id').eq('id', sesionId).maybeSingle();
+  const { data: ses, error: errSes } = await admin.from('sesiones').select('tipo_clase_id').eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
   const tipoClaseId = (ses?.tipo_clase_id as string | null) ?? null;
-  const [{ data: susRows }, { data: planRows }] = await Promise.all([
+  const [{ data: susRows, error: errSus }, { data: planRows, error: errPlan }] = await Promise.all([
     admin.from('suscripciones').select('*').eq('studio_id', studioId).eq('socio_id', socioId),
     admin.from('planes_tarifa').select('*').eq('studio_id', studioId),
   ]);
+  const fallo = errSes ?? errSus ?? errPlan;
+  if (p.estricta && fallo) throw fallo;
   const suscripciones = (susRows ?? []).map(mapSuscripcion);
   // Los tipos que cubre cada plan viven aparte (0111): sin hidratarlos se
   // descontaría de un bono que no cubre esta clase.
@@ -3909,6 +3913,8 @@ export async function crearReservaMostrador(params: {
    * botón del mostrador: si el servidor calcula otro precio, no se vende.
    */
   claseSuelta?: { importeEsperado: number } | null;
+  /** No apuntar si no la cubre un bono o una cuota (Manager móvil). Ver `parametrosCoberturaMostrador`. */
+  soloConCobertura?: boolean;
 }): Promise<
   | {
     ok: true; estado: string; posicionEspera: number | null; reservaId: string; repetida: boolean;
@@ -4107,7 +4113,15 @@ export async function crearReservaMostrador(params: {
       venta: { reciboId, importe: Number(rec.importe), concepto: rec.concepto as string },
     };
   };
-  const { data, error } = await admin.rpc('reservar_plaza', {
+  const estricto = params.soloConCobertura === true && !params.claseSuelta;
+  // Sin tipo de clase la base de datos no puede exigir nada: esa se apunta desde el panel.
+  if (estricto && !cartera.tipoClaseId) return { ok: false, status: 409, error: 'Esta clase se apunta desde el panel.' };
+  // Con `soloConCobertura` la garantía es de la base: `reservar_plaza_con_cobertura` deshace la reserva si no queda
+  // comprobado quién la paga.
+  const { data, error } = estricto ? await admin.rpc('reservar_plaza_con_cobertura', {
+    p_studio_id: params.studioId, p_sesion_id: params.sesionId,
+    p_socio_id: params.socioId, p_reserva_id: params.reservaId,
+  }) : await admin.rpc('reservar_plaza', {
     p_studio_id: params.studioId, p_sesion_id: params.sesionId,
     p_socio_id: params.socioId, p_reserva_id: params.reservaId,
     p_saltar_gate_impago: true,
@@ -4135,11 +4149,14 @@ export async function crearReservaMostrador(params: {
     // Lo mismo con un error SIN traducir (un 504 de la pasarela con la
     // transacción ya hecha): la reserva pudo crearse y gastar la clase suelta, y
     // anularla dejaría la plaza sin pagar y mandaría a «eliminar» un recibo bueno.
-    if (esCodigoReserva(error.message, 'YA_RESERVADA') || !traducido) {
+    // En estricto la base mira la cobertura antes que el duplicado: reintentar tras gastar el último crédito da esto.
+    if (esCodigoReserva(error.message, 'YA_RESERVADA') || (estricto && esCodigoReserva(error.message, 'SIN_ENTITLEMENT')) || !traducido) {
       const { data: existente } = await admin
         .from('reservas').select('estado, posicion_espera, socio_id, sesion_id')
         .eq('id', params.reservaId).eq('studio_id', params.studioId).maybeSingle();
-      if (existente && existente.socio_id === params.socioId && existente.sesion_id === params.sesionId) {
+      if (existente && existente.socio_id === params.socioId && existente.sesion_id === params.sesionId
+        // Móvil: una reserva ya cancelada no se da por hecha.
+        && !(estricto && existente.estado === 'CANCELADA')) {
         const completada = await trasReservaCreada(admin, {
           studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
           estado: existente.estado as string, spotAsignado: null, canal: 'mostrador',

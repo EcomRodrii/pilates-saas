@@ -35,7 +35,7 @@ export function clase(id: string, desdeAhoraMin: number, extra: Record<string, u
 
 function capacidades(rol: Rol) {
   const equipo = rol !== 'INSTRUCTOR';
-  return { equipo, noVino: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', abrirPanel: equipo, llegadas: rol === 'RECEPCION' };
+  return { equipo, noVino: equipo, clientes: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', abrirPanel: equipo, llegadas: rol === 'RECEPCION' };
 }
 
 export async function foto(page: Page, nombre: string) {

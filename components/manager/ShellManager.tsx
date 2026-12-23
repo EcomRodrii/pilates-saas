@@ -12,13 +12,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarDays, DoorOpen, Ellipsis, Sun } from 'lucide-react';
+import { CalendarDays, DoorOpen, Ellipsis, Sun, Users } from 'lucide-react';
 import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { leerSesionGestion, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
+import { anotarPantalla, pestanaDe } from './recorrido';
 import { Contexto, type ContextoManager } from './contexto';
 
 type Arranque =
@@ -163,21 +164,24 @@ export function ShellManager({ children }: { children: ReactNode }) {
     <Contexto.Provider value={contexto}>
       <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol}>
         <div className="gm-contenido">{children}</div>
-        <BarraManager llegadas={contexto.sesion.capacidades.llegadas} />
+        <BarraManager llegadas={contexto.sesion.capacidades.llegadas} clientes={contexto.sesion.capacidades.clientes} />
       </div>
     </Contexto.Provider>
   );
 }
 
-function BarraManager({ llegadas }: { llegadas: boolean }) {
+function BarraManager({ llegadas, clientes }: { llegadas: boolean; clientes: boolean }) {
   const ruta = usePathname();
+  useEffect(() => { anotarPantalla(ruta); }, [ruta]);
+  const actual = pestanaDe(ruta);
   // Escanear es una tarea a pantalla completa, como la cámara: sin pestañas debajo de la hoja del resultado.
   if (ruta.startsWith('/manager/escanear')) return null;
   const pestanas = [
     // Recepción vive en la puerta: su «Hoy» son las llegadas.
-    { href: INICIO_MANAGER, texto: llegadas ? 'Llegadas' : 'Hoy', Icono: llegadas ? DoorOpen : Sun, activa: ruta === INICIO_MANAGER || ruta.startsWith('/manager/clase/') },
-    { href: '/manager/agenda', texto: 'Agenda', Icono: CalendarDays, activa: ruta === '/manager/agenda' },
-    { href: '/manager/mas', texto: 'Más', Icono: Ellipsis, activa: ruta === '/manager/mas' },
+    { href: INICIO_MANAGER, texto: llegadas ? 'Llegadas' : 'Hoy', Icono: llegadas ? DoorOpen : Sun, activa: actual === INICIO_MANAGER },
+    { href: '/manager/agenda', texto: 'Agenda', Icono: CalendarDays, activa: actual === '/manager/agenda' },
+    ...(clientes ? [{ href: '/manager/clientes', texto: 'Clientes', Icono: Users, activa: actual === '/manager/clientes' }] : []),
+    { href: '/manager/mas', texto: 'Más', Icono: Ellipsis, activa: actual === '/manager/mas' },
   ];
   return (
     <nav className="gm-barra" aria-label="Secciones">
