@@ -9,12 +9,15 @@
 // No calcula nada por su cuenta: qué está hecho lo dice la ruta de puesta en marcha, las recomendaciones el Decision OS y qué tarjetas tocan `lib/inicio/motor.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { ChevronRight, Eye, Lock, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
+import { escucharAncla } from '@/lib/estado-estudio-cliente';
+import { pantallaDeAncla } from '@/lib/estado-estudio';
 import { puedeAbrirEnConfiguracion } from '@/lib/configuracion/destino';
 import { puedeMoverDinero, useRol } from '@/lib/permisos';
 import { cn, hoyEnEstudio } from '@/lib/utils';
@@ -75,6 +78,16 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
   const hoy = hoyEnEstudio(p.ahora);
   const studioId = studio?.id ?? null;
   const [compartir, setCompartir] = useState(false);
+  const router = useRouter();
+  // Los avisos y correos ya enviados apuntan a `/dashboard#decidir-…`: se llevan a la pantalla donde ahora se decide.
+  useEffect(() => {
+    const llevar = (ancla: string, peticion: string | null) => {
+      const pantalla = pantallaDeAncla(ancla);
+      if (pantalla) router.replace(`${pantalla}${peticion ? `?peticion=${encodeURIComponent(peticion)}` : ''}#${ancla}`);
+    };
+    llevar(window.location.hash.slice(1), new URLSearchParams(window.location.search).get('peticion'));
+    return escucharAncla(llevar);
+  }, [router]);
   const rol = useRol();
   // Aparcar una tarjeta es cosa de quien dirige el estudio (el servidor lo comprueba igual).
   const dirige = rol === 'PROPIETARIO' || rol === 'MANAGER';

@@ -20,12 +20,13 @@ import { NavItemConHijos } from './nav-item-con-hijos';
 import { SubListaMenu } from './nav-sublista';
 import { SUBMENUS, submenuDe } from '@/lib/nav-submenus';
 import { seccionesDelMenu } from '@/lib/nav-panel-nuevo';
-import { usePanelNuevo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
+import { usePanelNuevo, useShellNuevo, useInicioAdaptativo } from '@/lib/estudio/panel-nuevo-cliente';
 import { EVENTO_ABRIR_BUSCADOR } from '@/lib/buscador-evento';
 import { useAtajoBuscar } from '@/lib/use-atajo-buscar';
 import { useMenuNovedades } from '@/lib/menu-novedades-cliente';
 import { useMensajesSinLeerStaff } from '@/lib/mensajeria/use-sin-leer-staff';
 import { useEstadoEstudio } from '@/lib/estado-estudio-cliente';
+import { PANTALLA_DE_DECIDIR } from '@/lib/estado-estudio';
 import { fetchLayout } from '@/lib/api-client';
 import { filtrarItemsMenu, ordenarItemsMenu, type MenuPosicion } from '@/lib/layout-runtime';
 import { SedeActiva } from '@/components/layout/sede-activa';
@@ -683,12 +684,13 @@ function BotonOjoPrivacidad() {
   );
 }
 
-const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, collapsed, sangre, conNovedad, sinLeerMensajes, porDecidir, rol, puedeVer }: {
+const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, collapsed, sangre, conNovedad, sinLeerMensajes, porDecidir, enCobros, enCalendario, enMensajeria, rol, puedeVer }: {
   secciones: typeof navSections;
   /** A sangre, «Configuración» va FUERA de la lista que se desplaza: `lista` la deja fuera y `anclado` pinta solo ella. */
   parte?: 'lista' | 'anclado';
   horizontal: boolean; collapsed: boolean; sangre: boolean;
   conNovedad: ReadonlySet<string>; sinLeerMensajes: number; porDecidir: number;
+  enCobros: number; enCalendario: number; enMensajeria: number;
   rol: Parameters<typeof submenuDe>[1]; puedeVer: (ruta: string) => boolean;
 }) {
   return (
@@ -720,7 +722,7 @@ const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, 
               <NavItemAcordeon
                 key={item.href} item={item} rol={rol} puedeVer={puedeVer}
                 nuevo={conNovedad.has(item.href)}
-                contador={item.href === '/mensajeria' ? sinLeerMensajes : undefined}
+                contador={item.href === '/mensajeria' ? sinLeerMensajes + enMensajeria : item.href === '/cobros' ? enCobros : item.href === '/calendario' ? enCalendario : undefined}
               />
             ) : item.hijos && !(sangre && collapsed && !horizontal) ? (
               <NavItemConHijos
@@ -737,8 +739,8 @@ const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, 
               // una preferencia de la columna, no de la barra.
               collapsed={horizontal ? false : collapsed}
               nuevo={conNovedad.has(item.href)}
-              contador={item.href === '/mensajeria' ? sinLeerMensajes : item.href === '/dashboard' ? porDecidir : undefined}
-              contadorEtiqueta={item.href === '/dashboard' ? 'por decidir' : undefined}
+              contador={item.href === '/mensajeria' ? sinLeerMensajes + enMensajeria : item.href === '/dashboard' ? porDecidir : item.href === '/cobros' ? enCobros : item.href === '/calendario' ? enCalendario : undefined}
+              contadorEtiqueta={['/dashboard', '/cobros', '/calendario'].includes(item.href) ? 'por decidir' : undefined}
             />
             );
             // Plegado a sangre: al lado sale la tarjeta con sus vistas o, si no tiene, su nombre.
@@ -779,7 +781,18 @@ export function Sidebar() {
   // Lo que espera el visto bueno de quien mira (lib/estado-estudio.ts), sobre
   // Inicio: sin esto, para saber si tenía algo pendiente había que abrir la
   // home. Misma carga que la bandeja de la home, no una segunda petición.
-  const porDecidir = useEstadoEstudio()?.nDecidir ?? 0;
+  const estadoEstudio = useEstadoEstudio();
+  const adaptativo = useInicioAdaptativo() === true;
+  // Con el Inicio adaptativo cada decisión cuenta en su pantalla; con el anterior, todo sobre Inicio.
+  const decidirEn = (href: string): number => {
+    if (!adaptativo) return href === '/dashboard' ? estadoEstudio?.nDecidir ?? 0 : 0;
+    const claves: readonly string[] = (PANTALLA_DE_DECIDIR as Record<string, readonly string[]>)[href] ?? [];
+    return estadoEstudio?.decidir.filter(l => claves.includes(l.id)).reduce((t, l) => t + l.n, 0) ?? 0;
+  };
+  const porDecidir = decidirEn('/dashboard');
+  const enCobros = decidirEn('/cobros');
+  const enCalendario = decidirEn('/calendario');
+  const enMensajeria = decidirEn('/mensajeria');
   const [masOpen, setMasOpen] = useState(false);
   const [size, setSize] = useState<SidebarSize>('normal');
   const [sizeMenuOpen, setSizeMenuOpen] = useState(false);
@@ -1068,7 +1081,7 @@ export function Sidebar() {
       <FilasDelMenu
         parte={sangre && !horizontal ? 'lista' : undefined}
         secciones={seccionesVisibles} horizontal={horizontal} collapsed={collapsed} sangre={sangre}
-        conNovedad={conNovedad} sinLeerMensajes={sinLeerMensajes} porDecidir={porDecidir} rol={rol} puedeVer={puedeVer}
+        conNovedad={conNovedad} sinLeerMensajes={sinLeerMensajes} porDecidir={porDecidir} enCobros={enCobros} enCalendario={enCalendario} enMensajeria={enMensajeria} rol={rol} puedeVer={puedeVer}
       />
     </nav>
   );
@@ -1115,7 +1128,7 @@ export function Sidebar() {
         {bottomNavVisibles.map(item => (
           <BottomNavItem
             key={item.href} href={item.href} label={item.label} Icon={item.icon}
-            contador={item.href === '/dashboard' ? porDecidir : undefined}
+            contador={item.href === '/dashboard' ? porDecidir : item.href === '/calendario' ? enCalendario : undefined}
             contadorEtiqueta="por decidir"
           />
         ))}
@@ -1280,7 +1293,7 @@ export function Sidebar() {
                 )}
                 <FilasDelMenu
                   parte="anclado" secciones={seccionesVisibles} horizontal={false} collapsed={collapsed} sangre
-                  conNovedad={conNovedad} sinLeerMensajes={sinLeerMensajes} porDecidir={porDecidir} rol={rol} puedeVer={puedeVer}
+                  conNovedad={conNovedad} sinLeerMensajes={sinLeerMensajes} porDecidir={porDecidir} enCobros={enCobros} enCalendario={enCalendario} enMensajeria={enMensajeria} rol={rol} puedeVer={puedeVer}
                 />
               </nav>
             )}

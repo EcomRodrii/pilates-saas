@@ -115,6 +115,17 @@ export function avisarAncla(href: string): void {
   }));
 }
 
+/** Para quien tiene que reaccionar a un aviso aunque no sea la tarjeta (abrir un plegado, cambiar de pantalla). */
+export function escucharAncla(alAvisar: (ancla: string, peticion: string | null) => void): () => void {
+  const oir = (ev: Event) => {
+    const d = (ev as CustomEvent<{ ancla: string; peticion: string | null }>).detail;
+    if (d) alAvisar(d.ancla, d.peticion);
+  };
+  // En captura: corre antes que las tarjetas, que necesitan el plegado ya abierto para llegar.
+  window.addEventListener(EVENTO_ANCLA, oir, { capture: true });
+  return () => window.removeEventListener(EVENTO_ANCLA, oir, { capture: true });
+}
+
 /** `true` si llegó a la fila pedida (o a la tarjeta, si no se pidió fila). */
 function irAAncla(ancla: string, peticion: string | null): boolean {
   const tarjeta = document.getElementById(ancla);

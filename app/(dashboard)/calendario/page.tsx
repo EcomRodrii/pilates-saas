@@ -11,6 +11,7 @@ import { supabase } from '@/lib/db/supabase';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
 import { queImparten, paraAsignar } from '@/lib/equipo';
+import { DecisionesPendientes } from '@/components/dashboard/decisiones-pendientes';
 import { useRol, puedeVer, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeCrearClasesPropias, puedeGestionarCalendario } from '@/lib/permisos';
 import { semaforo, alertaPreClase, adaptacionPreClase, resumenSaludClase, RESPUESTAS_ORDEN, RESPUESTA_META, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { authHeader } from '@/lib/api-client';
@@ -3526,6 +3527,7 @@ export default function Calendario() {
         />
       ) : null}>
       <div className="shrink-0 space-y-3 px-4 pt-4 pb-3 lg:px-6 lg:pt-5 escritorio-bajo:space-y-2 escritorio-bajo:pt-3 escritorio-bajo:pb-2">
+        <DecisionesPendientes en="/calendario" plegado />
         <CabeceraCalendario
           // Su tutorial enseña los bloques de las clases: con el Calendario vacío (o
           // con «Tu primera clase» delante) no se abre solo. Fundador, 21-oct: lo

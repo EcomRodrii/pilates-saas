@@ -154,6 +154,27 @@ export const ANCLA_DECIDIR: Partial<Record<ClaveConteo, string>> = {
   denunciasPorRevisar: 'decidir-denuncias',
 };
 
+/**
+ * Con el Inicio adaptativo, cada decisión se toma en la pantalla de su tema y no en el Inicio (23-dic-2026).
+ * Aquí se dice cuál: lo usan las tarjetas de esas pantallas, los avisos antiguos que apuntan a
+ * `/dashboard#decidir-…` y los contadores del menú.
+ */
+export const PANTALLA_DE_DECIDIR = {
+  '/cobros': ['penalizacionesPorAprobar', 'devolucionesPorRevisar', 'doblesCobrosPorRevisar', 'reconciliacionesPorRevisar', 'canjesPorEntregar'],
+  '/calendario': ['reservasPorAprobar', 'clasesSinInstructora', 'festivosPorDecidir', 'seriesPorRenovar', 'plazasFijasPorDecidir', 'bajasPorRevisar'],
+  '/mensajeria': ['denunciasPorRevisar'],
+} as const satisfies Record<string, readonly ClaveConteo[]>;
+
+export type PantallaDecidir = keyof typeof PANTALLA_DE_DECIDIR;
+
+/** La pantalla donde se decide lo que señala un ancla `decidir-…`, o `null` si sigue en el Inicio. */
+export function pantallaDeAncla(ancla: string): PantallaDecidir | null {
+  for (const [pantalla, claves] of Object.entries(PANTALLA_DE_DECIDIR)) {
+    if (claves.some(c => ANCLA_DECIDIR[c] === ancla)) return pantalla as PantallaDecidir;
+  }
+  return null;
+}
+
 export interface LineaEstado {
   id: ClaveConteo;
   n: number;
