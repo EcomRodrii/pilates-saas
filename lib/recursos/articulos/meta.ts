@@ -79,8 +79,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/soluciones/cambiar-de-software",
       "/precios"
     ],
-    "palabras": 3198,
-    "actualizado": "2026-12-23"
+    "palabras": 3185,
+    "actualizado": "2026-12-21"
   },
   {
     "slug": "bsport-vs-timp",
@@ -104,7 +104,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   {
     "slug": "alternativas-a-bsport",
     "titulo": "Alternativas a bsport para tu estudio de pilates en España (2026)",
-    "tituloSeo": "Alternativas a bsport para Pilates: 6 opciones",
+    "tituloSeo": "Alternativas a bsport en 2026: la Nº1 en pilates y 5 más",
     "descripcion": "¿Quieres dejar bsport? Seis alternativas para estudios de pilates en España, con precio, permanencia, app con tu marca y qué pasa con tus datos.",
     "resumen": "Para estudios que quieren dejar bsport: por qué cambian, seis alternativas lado a lado según su web pública y cómo cambiarte sin perder clientes, bonos ni historial.",
     "categoria": "software",
@@ -124,7 +124,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   {
     "slug": "alternativas-a-timp",
     "titulo": "Alternativas a TIMP para estudios de pilates y yoga en España (2026)",
-    "tituloSeo": "Alternativas a TIMP para Pilates y yoga: 6 opciones",
+    "tituloSeo": "Alternativas a TIMP en 2026: la Nº1 en pilates y 5 más",
     "descripcion": "¿Quieres dejar TIMP? Seis alternativas para estudios de pilates y yoga, con precio, permanencia, app y sustituciones, y cómo llevarte tus datos.",
     "resumen": "Para estudios que quieren dejar TIMP: qué empuja a cambiar, seis alternativas lado a lado según su web pública y cómo llevarte clientes, bonos e historial sin perder nada.",
     "categoria": "software",
@@ -139,7 +139,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/sustituciones"
     ],
     "palabras": 2512,
-    "actualizado": "2026-12-23"
+    "actualizado": "2026-12-12"
   },
   {
     "slug": "cuanto-cuesta-abrir-un-estudio-de-pilates",
