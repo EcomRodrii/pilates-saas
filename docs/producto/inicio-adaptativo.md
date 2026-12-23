@@ -18,7 +18,7 @@ interruptor (global o por estudio): vuelve el comportamiento anterior sin desple
 |---|---|
 | Inicio de Tenti (chat a pantalla completa) | caja de Tenti en la cabecera; `/asistente` y ⌘J |
 | Guía «Pon en marcha» / tarjetas de empezar / primeros pasos | «Continúa preparando tu estudio» |
-| «Hoy en el estudio» y próximas clases | igual, «Hoy» |
+| «Hoy en el estudio» y próximas clases | fuera de esta portada (decisión del 23-dic); la agenda está en Calendario |
 | Bandeja | «Requiere tu atención» |
 | Centro de control (Decision OS) | junto a «Oportunidades» |
 | Tu plan (alta nueva) | debajo de «Oportunidades» |

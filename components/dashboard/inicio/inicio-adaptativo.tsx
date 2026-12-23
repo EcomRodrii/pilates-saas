@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // El Inicio adaptativo (23-dic-2026, `INICIO_ADAPTATIVO`): una sola portada que cambia con el momento
 // del estudio. Arriba, la app del estudio de verdad (mientras se prepara) o el saludo (ya en marcha) y
-// la caja de Tenti; debajo, y SOLO si tienen algo que decir: lo que pide atención, el día de hoy, lo que
+// la caja de Tenti; debajo, y SOLO si tienen algo que decir: lo que pide atención, lo que
 // falta por configurar, oportunidades y lo que aún no usa. El resto del resumen sigue en «Más detalle».
 //
 // No calcula nada por su cuenta: qué está hecho lo dice la ruta de puesta en marcha, lo que espera una
@@ -27,8 +27,6 @@ import {
 import { ESTILOS_ILUSTRACION, IlustracionInicio } from '@/components/ilustraciones/inicio-configuracion';
 import { BloqueEdicion } from './bloque-edicion';
 import { CompositorTenti } from '@/components/asistente/compositor-tenti';
-import { HoyEnElEstudio } from '@/components/dashboard/hoy-en-el-estudio';
-import { ProximasClases } from '@/components/dashboard/proximas-clases';
 import { NOMBRE_MARCO_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { usePreferenciasInicio, usePuedeReservar } from './use-datos-inicio';
 
@@ -178,13 +176,6 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
         <Contextuales titulo="Requiere tu atención" tarjetas={atencion} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />
         {p.bandeja}
       </div>
-
-      {p.visible('hoy') && sesiones.length > 0 && (
-        <div className="flex flex-col gap-4">
-          <HoyEnElEstudio nueva />
-          {p.visible('proximas') && <div className="empty:hidden"><ProximasClases nueva /></div>}
-        </div>
-      )}
 
       {configurar.length > 0 && <Configurar tarjetas={configurar} onSaltar={rol === 'PROPIETARIO' ? saltar : null} onCompartir={() => setCompartir(true)} />}
 
