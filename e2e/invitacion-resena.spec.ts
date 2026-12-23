@@ -202,6 +202,23 @@ test.describe('Invitación a reseñar Tentare', () => {
     await comprobarQueNoSale(otra, s, 0);
   });
 
+  test.describe('en la app Tentare Manager', () => {
+    test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 TentareManager' });
+
+    test('no se ven ni la tarjeta ni los enlaces de la Ayuda, y no cuenta como vista', async ({ page }) => {
+      const s = await montarInvitacion(page);
+      await ir(page, 'clientas');
+      await expect(tarjeta(page)).toBeAttached({ timeout: 30_000 });
+      await expect(tarjeta(page)).toBeHidden();
+      await page.getByTestId('boton-ayuda').click();
+      const enAyuda = page.locator('section[aria-labelledby="ayuda-resena"]');
+      await expect(enAyuda).toBeAttached();
+      await expect(enAyuda).toBeHidden();
+      await page.waitForTimeout(1_000);
+      expect(s.acciones).toEqual([]);
+    });
+  });
+
   test('sin cumplir los mínimos no sale, y a quien no es titular ni se le pregunta', async ({ page, context }) => {
     const s = await montarInvitacion(page, { elegible: false });
     await ir(page, 'clientas');

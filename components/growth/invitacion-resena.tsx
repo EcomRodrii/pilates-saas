@@ -134,6 +134,7 @@ export function InvitacionResena() {
       ref={raiz}
       aria-labelledby="invitacion-resena"
       data-testid="invitacion-resena"
+      data-fuera-manager
       className="mb-4 rounded-2xl border border-border bg-card px-4 py-4 text-left sm:px-5 print:hidden"
     >
       {abierta ? (

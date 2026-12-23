@@ -24,7 +24,7 @@ export function ResenaPublica() {
   const destinos = destinosActivos();
   if (!destinos.length) return null;
   return (
-    <section aria-labelledby="ayuda-resena" className="rounded-2xl border border-border bg-card px-3.5 py-3">
+    <section data-fuera-manager aria-labelledby="ayuda-resena" className="rounded-2xl border border-border bg-card px-3.5 py-3">
       <h3 id="ayuda-resena" className="flex items-center gap-2 text-[14px] font-semibold">
         <Star size={16} aria-hidden /> Publicar una reseña de Tentare
       </h3>
