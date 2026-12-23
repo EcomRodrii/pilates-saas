@@ -28,7 +28,13 @@ async function montar(page: Page, o: {
   ventanaTipo?: number | null;
   ventanaEstudio?: number;
   conBono?: boolean;
+  /** Una cuota mensual viva que cubre la clase. */
+  conCuota?: boolean;
+  /** Lo que contesta `/api/public/cobertura-reserva` (`null` = falla). Sin darlo, lo mismo que ya enseña la app. */
+  cobertura?: Record<string, unknown> | null;
   llena?: boolean;
+  /** Lo que la reserva dice que ha gastado. */
+  gastado?: { nombre: string; quedan: number };
   /** `studio.reservaExigirPlan` (la fixture trae `true`, como producción). */
   exigirPlan?: boolean | null;
   /** Hay un bono a la venta (con el plan exigido, ya hay «algo que contratar» y bloquea). */
@@ -63,7 +69,20 @@ async function montar(page: Page, o: {
       { id: 'sus-1', socioId: SOCIO_ID, planId: 'plan-bono', estado: 'ACTIVA', sesionesRestantes: 5, fechaInicio: '2026-08-01', fechaFin: '2026-12-31' },
     ];
   }
+  if (o.conCuota) {
+    f.planesTarifa = [
+      ...(f.planesTarifa as unknown[] ?? []),
+      { id: 'plan-cuota', studioId: STUDIO_ID, nombre: 'Mix 4', tipo: 'MENSUAL', sesiones: null, precio: 69, activo: true },
+    ];
+    (f.socia as Record<string, unknown>).suscripciones = [
+      { id: 'sus-cuota', socioId: SOCIO_ID, planId: 'plan-cuota', estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-08-01', fechaFin: '2026-12-31' },
+    ];
+  }
   const json = (b: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+  if (o.cobertura !== undefined) {
+    const c = o.cobertura;
+    await page.route('**/api/public/cobertura-reserva', (r) => r.fulfill(c ? json(c) : { status: 500, contentType: 'application/json', body: '{}' }));
+  }
   if (llena) {
     // El aforo llega por dos vías y las dos tienen que decir lo mismo: el
     // payload (`aforoReservas`) y `/api/public/aforo`, que la ficha pide aparte.
@@ -75,7 +94,7 @@ async function montar(page: Page, o: {
   }
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
   let reservas = 0;
-  await page.route('**/api/public/reserva', (r) => { reservas++; return r.fulfill(json({ estado: 'CONFIRMADA', reservaId: 'res-1' })); });
+  await page.route('**/api/public/reserva', (r) => { reservas++; return r.fulfill(json({ ok: true, estado: 'CONFIRMADA', reservaId: 'res-1', ...(o.gastado ? { gastado: o.gastado } : {}) })); });
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill(json({ items: [], unread: 0 })));
   return { reservas: () => reservas };
 }
@@ -176,5 +195,37 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     await expect(hoja).toContainText('Sin coste');
     await expect(hoja.locator('.note--warn, .note--danger'), 'la lista de espera no cobra nada: ni aviso de coste ni muro').toHaveCount(0);
     expect(await hoja.innerText(), 'le niega la clase a quien tiene bono').not.toContain('solo se reserva con bono');
+  });
+
+  test('tope agotado: el motivo antes de confirmar, sin «0 €» ni un botón que va a fallar', async ({ page }) => {
+    await montar(page, { conCuota: true, cobertura: { puede: false, codigo: 'limite-mensual', error: 'Ya has usado las 4 clases de este mes de tu cuota' } });
+    const hoja = await abrirHoja(page);
+    await expect(hoja.getByTestId('reserva-no-puede')).toContainText('las 4 clases de este mes');
+    await expect(hoja.locator('.reserva__chip')).toHaveCount(0);
+    await expect(hoja.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
+    await expect(hoja.getByRole('button', { name: 'Cerrar' }).last()).toBeVisible();
+  });
+
+  test('paga un bono y no la cuota: se nombra, y la confirmación dice lo gastado', async ({ page }) => {
+    const { reservas } = await montar(page, {
+      conCuota: true,
+      cobertura: { puede: true, estado: 'CONFIRMADA', paga: { origen: 'bono', nombre: 'Bono 4', quedan: 4 } },
+      gastado: { nombre: 'Bono 4', quedan: 3 },
+    });
+    const hoja = await abrirHoja(page);
+    await expect(hoja.locator('.reserva__chip')).toContainText('Bono 4');
+    await expect(hoja).toContainText('Tu cuota no paga esta clase. Gastas 1 clase de este bono: te quedarán 3 clases.');
+    await hoja.getByRole('button', { name: 'Confirmar y gastar 1 de tu Bono 4' }).click();
+    await expect(page.getByText('Has gastado 1 clase de Bono 4. Te quedan 3 clases.')).toBeVisible({ timeout: 15_000 });
+    expect(reservas()).toBe(1);
+  });
+
+  test('si no se puede comprobar, se dice y no se promete que salga gratis', async ({ page }) => {
+    await montar(page, { conCuota: true, cobertura: null });
+    const hoja = await abrirHoja(page);
+    await expect(hoja).toContainText('Se comprobará al confirmar.');
+    await expect(hoja.getByLabel(/^A pagar hoy/)).toHaveCount(0);
+    await expect(hoja.locator('.reserva__chip-precio')).toHaveCount(0);
+    await expect(hoja.getByRole('button', { name: 'Confirmar 10:00', exact: true })).toBeEnabled();
   });
 });

@@ -7,6 +7,7 @@ import { mensajeConfirmarReserva } from '../reserva-confirmacion-mensaje.ts';
 import type { BookingState } from './tipos.ts';
 import type { DesenlaceReserva } from './reserva-codigos.ts';
 import type { TipoAccion } from './reserva-acciones.ts';
+import { textoGastado } from './cobertura-reserva.ts';
 
 export interface DesenlaceHoja {
   state: BookingState;
@@ -55,7 +56,7 @@ export function desenlaceDeLaHoja(r: DesenlaceReserva, spotPedido: string | null
     : null;
   return {
     state: r.state,
-    mensaje: [avisoSitio, avisoRecuperacion].filter(Boolean).join(' ') || r.mensaje,
+    mensaje: [avisoSitio, avisoRecuperacion, r.state === 'confirmed' ? textoGastado(r.gastado) : null].filter(Boolean).join(' ') || r.mensaje,
     acciones: r.acciones,
     // «spot-ocupado» (le cogieron el sitio) sigue como hoy: vuelve a la revisión para elegir otro.
     ofreceEspera: r.state === 'full',
