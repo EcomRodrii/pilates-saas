@@ -1,6 +1,6 @@
 # Tentare
 
-> Tentare es un software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España. Reúne reservas, calendario por salas, clientes, bonos y cuotas, cobros, facturación y equipo en un panel, y ofrece a las clientas del estudio un portal y una app para iPhone con la marca del estudio. La interfaz y el soporte están en español.
+> Tentare es un software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España. Reúne reservas, calendario por salas, clientes, bonos y cuotas, cobros, facturación y equipo en un panel, y ofrece a las clientas del estudio un portal con la marca del estudio y la app Tentare para iPhone. La interfaz y el soporte están en español.
 
 Tentare tiene dos públicos. Los estudios, independientes o de varias sedes, contratan el software y gestionan su negocio desde el panel. Sus clientes reservan, pagan y consultan sus clases en el portal o en la app; las reglas de reserva, los bonos y las políticas de cada clase las define el estudio concreto. Cada disciplina se configura como un tipo de clase, y otras disciplinas pueden configurarse igual cuando encajan en el motor de reservas. La base principal de datos está en la Unión Europea.
 
@@ -93,9 +93,16 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 - [API v1](https://www.tentare.app/desarrolladores): autenticación, permisos, sedes, identificadores y paginación.
 - [Contrato OpenAPI 3.1](https://www.tentare.app/api/v1/openapi.json): operaciones implementadas; los datos de un estudio requieren credenciales y permisos.
 
-## Optional
+## Comparar programas y elegir un plan
 
 - [Comparativa con otros programas](https://www.tentare.app/comparativa): precio publicado, permanencia y funciones de otros programas, con fuente y fecha.
+- [Comparar 13 programas de Pilates](https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates): tabla y guion de prueba para evaluar clases, cuotas y reservas. La guía está escrita por Tentare. Comprueba las fechas de consulta de cada proveedor.
+- [Alternativas a TIMP](https://www.tentare.app/recursos/alternativas-a-timp): diferencias en el cobro por profesional, permanencia y exportación de datos.
+- [Alternativas a bsport](https://www.tentare.app/recursos/alternativas-a-bsport): diferencias entre el portal con marca del estudio y una app publicada en las tiendas, condiciones y migración.
+- [Software de Pilates gratis](https://www.tentare.app/recursos/software-pilates-gratis): diferencias entre planes gratuitos y pruebas temporales. Para los límites y tarifas vigentes de Tentare, consulta la página de precios.
+
+## Optional
+
 - [Recursos](https://www.tentare.app/recursos): guías para propietarios de estudios de Pilates y yoga.
 - [Glosario](https://www.tentare.app/glosario): definiciones de los términos del sector.
 - [Estudios donde reservar online](https://www.tentare.app/estudios): dirección, horario y precios de cada estudio.
