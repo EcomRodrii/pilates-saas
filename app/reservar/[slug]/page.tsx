@@ -1258,6 +1258,8 @@ export default function ReservarPage() {
   // si el banco confirmó, la reserva llega por email en cuanto el webhook (o
   // el conciliador) la procese.
   const [avisoPagoRetorno, setAvisoPagoRetorno] = useState(false);
+  // El banco aún no ha confirmado el cobro (`processing`): no se le llama «recibido».
+  const [pagoEnProceso, setPagoEnProceso] = useState(false);
   useEffect(() => {
     if (searchParams.get('tentare_pago') !== 'retorno') return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el parámetro de retorno una sola vez y limpia la URL a continuación; depende de la URL, no de props ni estado.
@@ -2190,7 +2192,8 @@ export default function ReservarPage() {
   // usar para pagar, mismo mecanismo que el resto de esta página
   // (enviarEnlace → signInWithOtp). Misma respuesta exista ya cuenta con ese
   // email o no (portal-puerta-unica-acceso): nunca se revela cuál de las dos.
-  async function handlePagoExitoso() {
+  async function handlePagoExitoso({ enProceso }: { enProceso: boolean }) {
+    setPagoEnProceso(enProceso);
     // `booking_completed` de una compra lo anota el servidor al entregarla
     // (lib/reservar/compra-en-embudo.ts): aquí contaría dos veces.
     const token = await pedirToken();
@@ -2265,7 +2268,7 @@ export default function ReservarPage() {
       ? (reservaPrevia === 'lista_espera' ? 'Ya estabas en la lista de espera'
         : reservaPrevia === 'pendiente_aprobacion' ? 'Ya tenías esta clase pendiente'
         : 'Ya tenías plaza en esta clase')
-    : '¡Pago recibido!';
+    : pagoEnProceso ? 'Pago en proceso' : '¡Pago recibido!';
   // Ya tenía plaza CONFIRMADA en la clase: sí tiene a qué ir (calendario incluido).
   const yaTeniaPlazaConfirmada = confirmacionPago === 'ya_tenia_plaza' && reservaPrevia === 'confirmada';
 
@@ -4501,7 +4504,7 @@ export default function ReservarPage() {
                         confirmación en cuanto la aprueben.</>
                       )}
                       {confirmacionPago === 'tardando' && (
-                        <>El pago está recibido, pero la confirmación de tu plaza está
+                        <>{pagoEnProceso ? 'Tu banco todavía está procesando el pago, así que' : 'El pago está recibido, pero'} la confirmación de tu plaza está
                         tardando más de lo normal. Te llegará por email a{' '}
                         <span className="font-semibold">{loginForm.email}</span>; si no
                         llega en unos minutos, escribe al estudio y te lo resuelven.</>

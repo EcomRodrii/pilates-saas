@@ -46,7 +46,8 @@ export function CheckoutEmbebido({
   clientSecret: string;
   publishableKey: string;
   stripeAccountId: string;
-  onExito: () => void;
+  /** Stripe aceptó el pago. `enProceso`: el banco aún no lo ha confirmado. Los derechos los da el servidor, nunca esto. */
+  onExito: (pago: { enProceso: boolean }) => void;
   /**
    * El cobro ya no se puede pagar (cancelado). Con esto, quien monta el formulario vuelve a preguntar al servidor, que
    * dirá si hay plaza; sin ello se enseña `MENSAJE_PAGO_CERRADO`.
@@ -384,7 +385,7 @@ function FormularioPago({
   textosLegales, clientSecret, onPagoCerrado,
 }: {
   clientSecret: string; onPagoCerrado?: () => void;
-  t: ModoTokens; plan: PlanTarifa; onExito: () => void; onBizum?: (aceptaCondiciones: boolean) => void; onCerrar: () => void;
+  t: ModoTokens; plan: PlanTarifa; onExito: (pago: { enProceso: boolean }) => void; onBizum?: (aceptaCondiciones: boolean) => void; onCerrar: () => void;
   /** Condiciones y privacidad del estudio, para leerlas junto al botón de pago. */
   textosLegales?: { politicaPrivacidad: string; terminosServicio: string } | null;
   textoBoton?: string; ventanaCancelacionHoras?: number;
@@ -501,7 +502,7 @@ function FormularioPago({
         type: err.type, code: err.code, declineCode: err.decline_code,
       });
       const desenlace = desenlaceDeErrorDePago(estado);
-      if (desenlace === 'pagado') { onExito(); return; }
+      if (desenlace === 'pagado') { onExito({ enProceso: estado === 'processing' }); return; }
       if (desenlace === 'cerrado') {
         if (onPagoCerrado) { onPagoCerrado(); return; }
         setCerrado(true);
@@ -512,7 +513,7 @@ function FormularioPago({
       return;
     }
     if (paymentIntent && (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing')) {
-      onExito();
+      onExito({ enProceso: paymentIntent.status === 'processing' });
     }
   }
 

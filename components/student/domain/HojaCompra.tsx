@@ -36,15 +36,15 @@ type Estado =
   | { fase: 'listo' }
   | { fase: 'preparando' }
   | { fase: 'pagando'; clientSecret: string; importe: number; descuento: number; matricula: number; total: number; customerSessionClientSecret: string | null; cuotaFrase: string | null; trasCobroCerrado?: boolean }
-  | { fase: 'error'; mensaje: string; sesionCaducada?: boolean; cuotaCompleta?: boolean }
+  | { fase: 'error'; mensaje: string; sesionCaducada?: boolean; cuotaCompleta?: boolean; sinReintento?: boolean }
   // Cuota completa y ya apuntada: no hay reserva de plaza ni cobro, solo un aviso cuando se libere.
   | { fase: 'en-espera'; posicion: number }
   // Stripe ha dicho que cobró; el bono lo entrega el SERVIDOR (webhook o
   // conciliador). Hasta que `estado-pago` no lo confirma, NO se dice «ya está».
-  | { fase: 'confirmando' }
+  | { fase: 'confirmando'; enProceso: boolean }
   | { fase: 'hecho'; compra: CompraEntregada }
   // Se agotó la espera razonable: el pago está hecho, el bono llegará.
-  | { fase: 'tarda' };
+  | { fase: 'tarda'; enProceso: boolean };
 
 export function HojaCompra({ textosLegales,
   plan, cobertura, studioId, socioId, socioEmail, stripeAccountId, onCerrar, onComprado, onSesionCaducada,
@@ -112,19 +112,19 @@ export function HojaCompra({ textosLegales,
 
   // Stripe dice que cobró (o que está en proceso): desde aquí manda el
   // servidor. Se arranca desde el gesto (`onExito`), no desde un efecto.
-  const confirmarEntrega = useCallback(async (clientSecret: string) => {
-    setEstado({ fase: 'confirmando' });
+  const confirmarEntrega = useCallback(async (clientSecret: string, enProceso: boolean) => {
+    setEstado({ fase: 'confirmando', enProceso });
     const pi = piDeClientSecret(clientSecret);
-    if (!pi) { setEstado({ fase: 'tarda' }); return; }
+    if (!pi) { setEstado({ fase: 'tarda', enProceso }); return; }
     const r = await esperarCompraEntregada(studioId, pi, () => viva.current);
     if (r.tipo === 'cancelado') return;
     if (r.tipo === 'entregada') { setEstado({ fase: 'hecho', compra: r.compra }); return; }
     if (r.tipo === 'dos-pasos' && onSegundoPaso) { onSegundoPaso(); return; }
     if (r.tipo === 'sesion' || r.tipo === 'dos-pasos') {
-      setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu pago está hecho y no se pierde.', sesionCaducada: true });
+      setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: tu pago no se pierde, no vuelvas a pagar.', sesionCaducada: true });
       return;
     }
-    setEstado({ fase: 'tarda' });
+    setEstado({ fase: 'tarda', enProceso });
   }, [studioId, onSegundoPaso]);
 
   // ── Código de descuento ───────────────────────────────────────────────
@@ -145,11 +145,16 @@ export function HojaCompra({ textosLegales,
       : { ok: false, texto: r.motivo });
   }, [plan, codigo, comprobando, studioId, socioId]);
 
-  const arrancar = useCallback(async (trasCobroCerrado = false) => {
+  const cobroCerrado = useRef<string | null>(null);
+  const arrancar = useCallback(async (cerrado?: string) => {
     if (!plan) return;
+    // Se guarda hasta tener cobro nuevo: «Intentar de nuevo» tras un fallo tiene que volver a mandarlo.
+    if (cerrado) cobroCerrado.current = cerrado;
+    const trasCobroCerrado = !!cobroCerrado.current;
     setEstado({ fase: 'preparando' });
-    const r = await iniciarCompra(studioId, plan.id, socioId, codigo.trim() || null);
+    const r = await iniciarCompra(studioId, plan.id, socioId, codigo.trim() || null, cobroCerrado.current);
     if (r.ok) {
+      cobroCerrado.current = null;
       // El importe con el que el servidor creó el cobro. Si un código dejó de
       // valer entre comprobarlo y pagar, aquí llega el precio entero y eso es
       // lo que se enseña — sin sorpresa en el extracto.
@@ -173,7 +178,7 @@ export function HojaCompra({ textosLegales,
       return;
     }
     if (r.segundoPaso && onSegundoPaso) { onSegundoPaso(); return; }
-    setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada, cuotaCompleta: r.cuotaCompleta === true });
+    setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada, cuotaCompleta: r.cuotaCompleta === true, sinReintento: r.sinReintento === true });
   }, [plan, studioId, socioId, codigo, onSegundoPaso]);
 
   // Cuota completa: apuntarse a la lista. No reserva plaza ni cobra; el servidor saca a la socia del token.
@@ -336,7 +341,7 @@ export function HojaCompra({ textosLegales,
                 ? <Button full onClick={onSesionCaducada}>Volver a entrar</Button>
                 : estado.cuotaCompleta
                   ? <Button full onClick={() => void avisarme()} disabled={apuntando}>{apuntando ? 'Apuntándote…' : 'Avisarme cuando haya plaza'}</Button>
-                  : <Button full onClick={() => void arrancar()}>Intentar de nuevo</Button>}
+                  : !estado.sinReintento && <Button full onClick={() => void arrancar()}>Intentar de nuevo</Button>}
               <Button variant="secondary" onClick={onCerrar}>Cerrar</Button>
             </div>
           </>
@@ -353,16 +358,18 @@ export function HojaCompra({ textosLegales,
           // servidor cuando lo ha entregado de verdad.
           <div role="status" aria-live="polite" style={{ textAlign: 'center', padding: '12px 0 4px' }}>
             <span aria-hidden style={{ display: 'inline-block', width: 22, height: 22, borderRadius: 'var(--radius-round)', border: '2px solid var(--border-strong)', borderTopColor: 'var(--accent)', animation: 'apSpin .7s linear infinite' }} />
-            <h3 className="t-title" style={{ marginTop: 12 }}>Pago recibido. Activando {loQueCompra}…</h3>
-            <p className="t-meta" style={{ marginTop: 6 }}>Tarda unos segundos; no tienes que hacer nada.</p>
+            <h3 className="t-title" style={{ marginTop: 12 }}>{estado.enProceso ? 'Tu banco está procesando el pago…' : `Pago recibido. Activando ${loQueCompra}…`}</h3>
+            <p className="t-meta" style={{ marginTop: 6 }}>{estado.enProceso ? 'Puede tardar. No vuelvas a pagar.' : 'Tarda unos segundos; no tienes que hacer nada.'}</p>
           </div>
         ) : estado.fase === 'tarda' ? (
           // Sin ✓ y sin prometer minutos: si el aviso de Stripe se pierde, el
           // conciliador lo entrega en la siguiente pasada (cada hora).
           <div role="status" style={{ padding: '8px 0 4px' }}>
-            <h3 className="t-title">El pago está hecho</h3>
+            <h3 className="t-title">{estado.enProceso ? 'El pago está en proceso' : 'El pago está hecho'}</h3>
             <p className="t-meta" style={{ marginTop: 6, lineHeight: 1.55 }}>
-              Pero {loQueCompra} tarda más de lo normal en aparecer. Te avisamos en cuanto esté; si en un rato no lo ves, escribe al estudio. No vuelvas a pagar.
+              {estado.enProceso
+                ? `Tu banco todavía no lo ha confirmado: ${loQueCompra} aparecerá cuando lo confirme. No vuelvas a pagar.`
+                : `Pero ${loQueCompra} tarda más de lo normal en aparecer. Te avisamos en cuanto esté; si en un rato no lo ves, escribe al estudio. No vuelvas a pagar.`}
             </p>
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
               {enlaceEstudio && (
@@ -465,8 +472,8 @@ export function HojaCompra({ textosLegales,
             customerSessionClientSecret={estado.customerSessionClientSecret}
             onProcesando={setConfirmando}
             // Cobro cancelado (su plaza apartada caducó u otro intento lo sustituyó): el servidor dice qué hay ahora.
-            onPagoCerrado={() => void arrancar(true)}
-            onExito={() => { setConfirmando(false); void confirmarEntrega(estado.clientSecret); }}
+            onPagoCerrado={() => void arrancar(estado.clientSecret)}
+            onExito={({ enProceso }) => { setConfirmando(false); void confirmarEntrega(estado.clientSecret, enProceso); }}
             onBizum={plan && bizumPermitidoPara(plan.tipo) ? manejarBizum : undefined}
             onCerrar={onCerrar}
             />
