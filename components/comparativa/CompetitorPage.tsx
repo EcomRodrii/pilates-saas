@@ -180,7 +180,7 @@ export function CompetitorPage({
             <Link href="/soluciones/cambiar-de-software#ejemplos-migracion" className="cmp1-btn cmp1-btn--sec">Ver cómo migrar</Link>
           </div>
           <p className="cmp1-confianza">
-            <a href={G2_URL} target="_blank" rel="noopener noreferrer"><span className="cmp1-estrellas" aria-hidden>★★★★★</span> {G2_NOTA} en G2 ({G2_RESENAS} reseñas)</a>
+            <a href={G2_URL} target="_blank" rel="noopener noreferrer">{G2_NOTA} en G2 ({G2_RESENAS} reseñas)</a>
             <span aria-hidden>·</span> Sin tarjeta <span aria-hidden>·</span> Sin permanencia
           </p>
         </div>
@@ -356,7 +356,6 @@ export function CompetitorPage({
         .cmp1-confianza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; font-size: 13.5px; color: var(--w-texto-2); }
         .cmp1-confianza a { color: var(--w-texto); font-weight: 600; text-decoration: none; }
         .cmp1-confianza a:hover { text-decoration: underline; text-underline-offset: 3px; }
-        .cmp1-estrellas { color: var(--w-aviso); letter-spacing: 1px; }
 
         .cmp1-zona { padding: 0 clamp(16px,4vw,44px) clamp(36px,5vw,60px); }
         .cmp1-ancho { max-width: 960px; margin: 0 auto; }
