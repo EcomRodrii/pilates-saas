@@ -2217,7 +2217,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       {pendientesDeGolpe(pendientes).length > 0 && (
                         <BotonCobrarConMetodo
                           detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
-                            {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen cobro automático programado no entran: cóbralos desde su fila</>}</>}
+                            {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen un cobro programado o en marcha no entran: míralos en su fila</>}</>}
                           onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
                             // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
                             (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
