@@ -36,7 +36,7 @@ import { debeObservar } from '@/lib/analitica/hitos';
 import { cn, finDelDiaEstudio, hoyEnEstudio, inicioDelDiaEstudio } from '@/lib/utils';
 import { seccionesDelMenu } from '@/lib/nav-panel-nuevo';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
-import { useAltaNueva, useShellNuevoConEspera } from '@/lib/estudio/panel-nuevo-cliente';
+import { useAltaNueva, useInicioAdaptativo, useShellNuevoConEspera } from '@/lib/estudio/panel-nuevo-cliente';
 import { AvisoEdicion } from '@/components/edicion/aviso-edicion';
 import { ColumnaAsistenteProvider, useColumnaAsistente } from '@/lib/asistente-columna';
 import { ColumnaAsistente, PildoraAsistente } from '@/components/asistente/columna-asistente';
@@ -145,6 +145,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // qué bienvenida se enseña (más abajo), y con `null` se espera con el esqueleto
   // en vez de pintar un instante la de siempre.
   const altaNueva = useAltaNueva();
+  // Con el Inicio adaptativo, la edición es una tarjeta de «Descubre Tentare»: no un banner delante de lo del día.
+  const inicioAdaptativo = useInicioAdaptativo();
   // Viene de «Tu estudio ya existe»: la espera es oscura y neutra, no el esqueleto del panel (lib/alta/alta-en-curso.ts).
   const enAlta = useAltaEnCurso();
 
@@ -549,7 +551,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                         aquí?» encima de un esqueleto de carga es hablarle a
                         una pantalla que todavía no existe. */}
                     {conSiguientePaso && <SiguientePaso key={studio?.id} />}
-                    {shellNuevo && <AvisoEdicion />}
+                    {shellNuevo && inicioAdaptativo === false && <AvisoEdicion />}
                     {rolResuelto && rol === 'PROPIETARIO' && PANTALLAS_CON_INVITACION.has(pathname) && <InvitacionResena />}
                     {conPrimeraVez && <PrimeraVezAqui />}
                     <AyudaDeSeccion />

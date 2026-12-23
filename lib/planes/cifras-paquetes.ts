@@ -142,6 +142,8 @@ export interface PlanParaTarjeta {
   sesiones: number | null;
   validezDias?: number | null;
   limiteSemanal?: number | null;
+  /** Máximo de clases del mes natural (`PlanTarifa.limiteMensual`). */
+  limiteMensual?: number | null;
   /** Cuota combinada: tope semanal por tipo de clase (`PlanTarifa.limitePorTipo`). */
   limitePorTipo?: Record<string, number | null>;
   periodicidadMeses?: number | null;
@@ -169,8 +171,11 @@ export function datosDeTarjeta(plan: PlanParaTarjeta): DatosDeTarjeta {
     }
     // Sin tope total puede tenerlo por tipo («2 de Máquina + 1 de Gyrotonic»): entonces no es «sin límite».
     const porTipo = Object.values(plan.limitePorTipo ?? {}).some(v => v != null && v > 0);
+    const mes = plan.limiteMensual && plan.limiteMensual > 0 ? plan.limiteMensual : null;
+    const semana = tope ? `${plural(tope, 'clase', 'clases')} por semana` : null;
+    const texto = semana && mes ? `${semana}, ${mes} al mes` : semana ?? (mes ? `${plural(mes, 'clase', 'clases')} al mes` : null);
     return {
-      sesiones: tope ? `${plural(tope, 'clase', 'clases')} por semana` : porTipo ? 'Con tope semanal por tipo de clase' : 'Clases sin límite',
+      sesiones: texto ?? (porTipo ? 'Con tope semanal por tipo de clase' : 'Clases sin límite'),
       caducidad: `Se renueva cada ${nombrePeriodo(plan)}`,
       porSesion: null,
     };

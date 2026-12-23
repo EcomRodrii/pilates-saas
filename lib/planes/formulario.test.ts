@@ -1,3 +1,4 @@
+import { planTarifaToDb } from '../supabase-data.ts';
 import { datosDeTarjeta } from './cifras-paquetes.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,6 +72,8 @@ test('editar y volver a guardar sin tocar nada no cambia el plan', () => {
     matriculaGratisHasta: null, matriculaGratisCupos: null,
     // Igual: siempre se emite (en la edición, lo `undefined` no se escribe).
     esPrueba: false,
+    // Lo de cuotas viaja siempre (así se vacía al pasar a bono), y así lo entrega también la base.
+    maxAltasActivas: null, bajaPreavisoDias: null, controlaCapacidad: false,
   } as PlanTarifa;
 
   const vuelta = formularioAPlan(planAFormulario(guardado));
@@ -576,4 +579,21 @@ test('reparto por actividad: la lista de tarifas no la llama «sin límite»', (
     datosDeTarjeta({ tipo: 'MENSUAL', precio: 69, sesiones: null, repartoSesiones: [{ sesiones: 2 }, { sesiones: 2 }] }).sesiones,
     '4 sesiones al mes, por actividad',
   );
+});
+
+test('pasar una cuota a bono o clase suelta vacía lo que solo vale en cuotas', () => {
+  const base = { ...planVacio(), nombre: 'X', precio: '10', maxAltasActivas: '5', bajaPreavisoDias: '7', controlaCapacidad: true };
+  for (const tipo of ['BONO', 'PUNTUAL'] as const) {
+    const p = formularioAPlan({ ...base, tipo });
+    assert.deepEqual([p.maxAltasActivas, p.bajaPreavisoDias, p.controlaCapacidad], [null, null, false]);
+  }
+});
+
+test('el alta conserva los interruptores encendidos y apaga solo los ausentes', () => {
+  const on = planTarifaToDb({ id: 'p', controlaCapacidad: true, cancelacionTardiaGastaClase: true, plazaFijaRespetaLimiteMensual: true, esPrueba: true } as never);
+  const off = planTarifaToDb({ id: 'p' } as never);
+  for (const c of ['controla_capacidad', 'cancelacion_tardia_gasta_clase', 'plaza_fija_respeta_limite_mensual', 'es_prueba']) {
+    assert.equal(on[c], true, c);
+    assert.equal(off[c], false, c);
+  }
 });

@@ -79,11 +79,21 @@ export interface GuiaPasoAPaso {
 
 export function useGuiaPasoAPaso(): GuiaPasoAPaso {
   const base = useGuiaActiva();
+  const ruta = useRutaDelEstudio(base.activo === true, base.studioId, base.estado);
+  return { ...base, ...ruta };
+}
+
+/**
+ * La ruta de puesta en marcha de CUALQUIER estudio: la usan la guía (solo los del alta nueva) y el
+ * Inicio adaptativo (todos). `estado` es lo que sabe el servidor del alta; `null` = este estudio no
+ * lo tiene y deciden los datos del panel; `undefined` = aún se está preguntando.
+ */
+export function useRutaDelEstudio(habilitada: boolean, studioId: string | null, estado: EstadoAlta | null | undefined) {
   const {
     studio, instructores, tiposClase, sesiones, socios, reservas,
     salas, planesTarifa, suscripciones, automationRules, bannersPortal, dataLoaded, datosIncompletos, updateStudio,
   } = useStudio();
-  const enEsteNavegador = useSaltados(base.studioId);
+  const enEsteNavegador = useSaltados(studioId);
   const delEstudio = studio?.guiaPasosSaltados;
   const tocadas = useMemo(() => pasosDeReglasTocados(studio), [studio]);
   const saltados = useMemo(
@@ -94,13 +104,13 @@ export function useGuiaPasoAPaso(): GuiaPasoAPaso {
   const ruta = useMemo(() => {
     // Con la carga a medias una lista vacía no quiere decir «no lo tiene», y sin la
     // respuesta del servidor (`undefined`) mejor esperar que marcar mal.
-    if (base.activo !== true || !studio || !dataLoaded || datosIncompletos.length > 0 || base.estado === undefined) return null;
+    if (!habilitada || !studio || !dataLoaded || datosIncompletos.length > 0 || estado === undefined) return null;
     const datos = datosOnboardingDelEstudio({
       studio, instructores, tiposClase, sesiones, socios, reservas,
       salas, planesTarifa, suscripciones, automationRules, bannersPortal,
     });
     const hecho = new Map(calcularOnboarding(datos).categorias.flatMap(c => c.pasos).map(p => [p.id, p.done]));
-    const e = base.estado;
+    const e = estado;
     return rutaPuestaEnMarcha({
       // Hitos de arranque: existen de verdad si estás dentro con tu estudio y tiene nombre y dirección.
       cuenta: true,
@@ -120,10 +130,9 @@ export function useGuiaPasoAPaso(): GuiaPasoAPaso {
       primeraReserva: estudioActivado(datos) || e?.primeraReserva === true,
       saltados,
     });
-  }, [base.activo, base.estado, studio, instructores, tiposClase, sesiones, socios, reservas, salas, planesTarifa,
+  }, [habilitada, estado, studio, instructores, tiposClase, sesiones, socios, reservas, salas, planesTarifa,
     suscripciones, automationRules, bannersPortal, dataLoaded, datosIncompletos, saltados]);
 
-  const studioId = base.studioId;
   const ultimos = useRef<string[]>([]);
   useEffect(() => { ultimos.current = delEstudio ?? []; }, [delEstudio]);
   // Cada marca va a la copia del navegador (al momento) y al estudio (se confirma con el servidor).
@@ -136,5 +145,5 @@ export function useGuiaPasoAPaso(): GuiaPasoAPaso {
     ultimos.current = [...previos, id].slice(0, 20);
     void updateStudio({ guiaPasosSaltados: ultimos.current });
   }, [studioId, updateStudio]);
-  return { ...base, ruta, ocultada: !!studio?.onboardingDescartadoEn, saltar };
+  return { ruta, ocultada: !!studio?.onboardingDescartadoEn, saltar };
 }
