@@ -40,7 +40,7 @@ test.describe('Recorrido comercial en HTML sin JavaScript', () => {
       const respuesta = await page.goto(ruta, { waitUntil: 'domcontentloaded' });
       expect(respuesta?.status()).toBe(200);
       expect(respuesta?.headers()['x-robots-tag'] ?? '').not.toMatch(/\b(noindex|none)\b/i);
-      await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', 'https://www.tentare.app' + ruta);
+      await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', ruta === '/' ? 'https://www.tentare.app' : 'https://www.tentare.app' + ruta);
       await expect(page.locator('h1')).toHaveCount(1);
       await expect(page.locator('h1')).toHaveText(/\S/);
       const directivas = await page.locator('meta[name="robots" i], meta[name="googlebot" i]').evaluateAll(
