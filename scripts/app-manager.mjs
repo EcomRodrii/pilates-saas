@@ -62,7 +62,8 @@ function sinLineas(texto, patron, cuantas) {
 async function componerImagenes() {
   const svg = leer('docs/marca/productos/manager/tentare-manager-icono-app.svg').replace(' rx="26"', '').replace('width="120" height="120"', 'width="1024" height="1024"');
   const fuente = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
-  const navegador = await chromium.launch();
+  // Sin el navegador de Playwright descargado, vale el Chrome del Mac.
+  const navegador = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
   try {
     const pagina = await navegador.newPage();
     const componer = async (lado, fondo, tam, esquina) => {
