@@ -14,6 +14,9 @@ create table if not exists public.correo_confirmacion_reserva (
   estado             text not null default 'PENDIENTE'
     check (estado in ('PENDIENTE', 'ENVIADA', 'DESCARTADA', 'FALLIDA')),
   intentos           integer not null default 0,
+  -- 'plaza-liberada': subió sola desde la lista de espera y lo que se manda es ese aviso.
+  motivo             text not null default 'reserva' check (motivo in ('reserva', 'plaza-liberada')),
+  bono_consumido     boolean not null default false,
   -- Dos minutos de margen: el primer intento lo hace la propia petición.
   proximo_intento_en timestamptz not null default (now() + interval '2 minutes'),
   mensaje            jsonb,
@@ -46,7 +49,7 @@ select cron.schedule(
       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'supabase_cron_secret')
     ),
     body := '{}'::jsonb,
-    timeout_milliseconds := 30000
+    timeout_milliseconds := 55000
   )
   where exists (
     select 1 from public.correo_confirmacion_reserva c

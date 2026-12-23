@@ -46,12 +46,14 @@ function postgrest(url: URL, init: RequestInit): Response {
   let salida: Fila[] = [];
   if (metodo === 'POST') {
     const nueva: Fila = tabla === TABLA
-      ? { estado: 'PENDIENTE', intentos: 0, mensaje: null, primer_envio_en: null, envio_id: null, ultimo_error: null, creada_en: ahora(), proximo_intento_en: ahora(120_000), ...cuerpo }
+      ? { estado: 'PENDIENTE', intentos: 0, motivo: 'reserva', bono_consumido: false, mensaje: null, primer_envio_en: null, envio_id: null, ultimo_error: null, creada_en: ahora(), proximo_intento_en: ahora(120_000), ...cuerpo }
       : { ...cuerpo };
     if (!(tabla === TABLA && filas.some((f) => f.reserva_id === nueva.reserva_id))) filas.push(nueva);
     salida = [nueva];
   } else {
     salida = filas.filter((f) => casa(f, url.searchParams));
+    const tope = Number(url.searchParams.get('limit') ?? 0);
+    if (metodo === 'GET' && tope) salida = salida.slice(0, tope);
     if (metodo === 'PATCH') for (const f of salida) Object.assign(f, structuredClone(cuerpo));
     if (metodo === 'DELETE') bd[tabla] = filas.filter((f) => !salida.includes(f));
   }
@@ -68,6 +70,8 @@ const resend = {
   llamadas: 0,
   /** `caido`: no acepta nada. `mudo`: acepta y entrega, pero la respuesta nunca llega. */
   modo: 'bien' as 'bien' | 'caido' | 'mudo',
+  /** Cuántos envíos acepta antes de contestar «demasiadas peticiones». */
+  cupo: Infinity,
 };
 
 function proveedor(init: RequestInit): Response {
@@ -76,6 +80,7 @@ function proveedor(init: RequestInit): Response {
   const cuerpo = String(init.body);
   const clave = new Headers(init.headers).get('idempotency-key')!;
   let envio = resend.claves.get(clave);
+  if (!envio && resend.claves.size >= resend.cupo) return responder({ name: 'rate_limit_exceeded', message: 'demasiadas peticiones', statusCode: 429 }, 429);
   if (envio && envio.cuerpo !== cuerpo) return responder({ name: 'invalid_idempotent_request', message: 'otro cuerpo', statusCode: 409 }, 409);
   if (!envio) {
     envio = { cuerpo, id: `envio-${resend.claves.size + 1}` };
@@ -94,7 +99,7 @@ globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = 
   return responder({});
 }) as typeof fetch;
 
-const { anotarConfirmacion, cerrarSinEnviar, procesarConfirmacion } = await import('./cola-confirmacion.ts');
+const { anotarConfirmacion, anunciarPlazaLiberada, procesarConfirmacion } = await import('./cola-confirmacion.ts');
 const { barrerCorreosDeConfirmacion } = await import('@/lib/db/supabase-data-admin');
 const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, 'service', { auth: { persistSession: false } });
 
@@ -113,10 +118,10 @@ function preparar() {
     plantillas_email: [], reservas: [], [TABLA]: [],
   });
   falla = () => false;
-  resend.entregas = []; resend.claves.clear(); resend.llamadas = 0; resend.modo = 'bien';
+  resend.entregas = []; resend.claves.clear(); resend.llamadas = 0; resend.modo = 'bien'; resend.cupo = Infinity;
 }
-const reservar = (estado = 'CONFIRMADA', id = 'res-1', studio = ESTUDIO) =>
-  bd.reservas.push({ id, studio_id: studio, estado, sesion_id: 'ses-1', socio_id: 'socia-1' });
+const reservar = (estado = 'CONFIRMADA', id = 'res-1', studio = ESTUDIO, sesion = 'ses-1') =>
+  bd.reservas.push({ id, studio_id: studio, estado, sesion_id: sesion, socio_id: 'socia-1' });
 const anotar = (id = 'res-1') => anotarConfirmacion(admin, { studioId: ESTUDIO, reservaId: id }, () => {});
 const fila = () => bd[TABLA][0];
 /** El barrido, como si ya hubiera llegado la hora del siguiente intento. */
@@ -298,16 +303,101 @@ test('en lista de espera aguarda: sale al aceptar la plaza y se cierra si la cla
   assert.equal(resend.llamadas, 0);
 });
 
-test('si sube sola de la lista de espera (que ya avisa) no se suma la confirmación', async () => {
+/** Alguien de la web que esperaba y acaba de subir sola. */
+async function subeSola() {
   preparar();
   await anotar();
   reservar('LISTA_ESPERA');
   await barrer();
   bd.reservas[0].estado = 'CONFIRMADA';
-  await cerrarSinEnviar(admin, { studioId: ESTUDIO, reservaId: 'res-1' }, 'avisada al subir de la lista de espera');
+}
+const anunciar = () => anunciarPlazaLiberada(admin, { studioId: ESTUDIO, reservaId: 'res-1', bonoConsumido: true });
+const claves = () => resend.entregas.map((e) => e.clave);
+
+test('sube sola: un único correo, el de la plaza liberada, por la cola', async () => {
+  await subeSola();
+  assert.equal(await anunciar(), true);
+  assert.deepEqual(await barrer(), { enviada: 1 });
   await barrer();
-  assert.equal(resend.llamadas, 0);
-  assert.equal(fila().estado, 'DESCARTADA');
+  assert.deepEqual(claves(), ['plaza-res-1']);
+  assert.match(resend.entregas[0].html, /liberado/i);
+});
+
+test('sube sola con el proveedor caído: el barrido lo recupera, una sola vez', async () => {
+  await subeSola();
+  resend.modo = 'caido';
+  await anunciar();
+  assert.deepEqual(await barrer(), { reintentara: 1 });
+  resend.modo = 'bien';
+  assert.deepEqual(await barrer(), { enviada: 1 });
+  assert.deepEqual(claves(), ['plaza-res-1']);
+});
+
+test('sube sola y la función muere antes de avisar: sale la confirmación y luego no se añade otra', async () => {
+  await subeSola();
+  assert.deepEqual(await barrer(), { enviada: 1 });
+  assert.equal(await anunciar(), true);
+  await barrer();
+  assert.deepEqual(claves(), ['reserva-res-1']);
+});
+
+test('sube sola: mandan los interruptores del estudio', async () => {
+  for (const [apagados, sale] of [[['promocion'], ['reserva-res-1']], [['reserva'], ['plaza-res-1']], [['promocion', 'reserva'], []]] as const) {
+    await subeSola();
+    bd.plantillas_email = apagados.map((tipo) => ({ studio_id: ESTUDIO, tipo, enviar: false }));
+    await anunciar();
+    await barrer();
+    assert.deepEqual(claves(), [...sale], `apagados: ${apagados.join(' y ')}`);
+  }
+});
+
+test('sin anotación de la web, o sin la tabla, avisa el camino de siempre', async () => {
+  preparar();
+  reservar();
+  assert.equal(await anunciar(), false);
+  falla = (tabla) => tabla === TABLA;
+  assert.equal(await anunciar(), false);
+});
+
+/** `n` reservas anotadas de la web sobre una clase. */
+async function llenar(n: number, prefijo: string, sesion: string) {
+  for (let i = 0; i < n; i++) {
+    await anotar(`${prefijo}-${i}`);
+    reservar('CONFIRMADA', `${prefijo}-${i}`, ESTUDIO, sesion);
+  }
+}
+
+test('pico: una cancelación masiva y el proveedor saturado no pierden ni repiten nada', async () => {
+  preparar();
+  bd.sesiones.push({ ...bd.sesiones[0], id: 'ses-anulada', cancelada: true });
+  // 101 como las que anuló de golpe un estudio, y 40 confirmaciones vivas detrás.
+  await llenar(101, 'anulada', 'ses-anulada');
+  await llenar(40, 'viva', 'ses-1');
+  resend.cupo = 10;
+  for (const f of bd[TABLA]) f.proximo_intento_en = ahora(-1000);
+  const primero = await barrerCorreosDeConfirmacion(admin, { tandaMs: 0 });
+  // Lo anulado se cierra sin gastar envíos; al primer «demasiadas peticiones» el barrido se para.
+  assert.equal(primero.descartada, 101);
+  assert.equal(primero.enviada, 10);
+  assert.ok((primero.limitada ?? 0) >= 1);
+  const pendientes = bd[TABLA].filter((f) => f.estado === 'PENDIENTE');
+  assert.equal(pendientes.length, 30);
+  assert.ok(pendientes.every((f) => f.intentos === 0), 'un 429 no gasta reintentos');
+
+  resend.cupo = Infinity;
+  for (const f of bd[TABLA]) f.proximo_intento_en = ahora(-1000);
+  assert.deepEqual(await barrerCorreosDeConfirmacion(admin, { tandaMs: 0 }), { enviada: 30 });
+  assert.equal(resend.entregas.length, 40);
+  assert.equal(new Set(claves()).size, 40);
+});
+
+test('el barrido no pasa de 4 envíos cada 800 ms', async () => {
+  preparar();
+  await llenar(12, 'viva', 'ses-1');
+  for (const f of bd[TABLA]) f.proximo_intento_en = ahora(-1000);
+  const desde = Date.now();
+  assert.deepEqual(await barrerCorreosDeConfirmacion(admin), { enviada: 12 });
+  assert.ok(Date.now() - desde >= 2_300, 'tres tandas, con su pausa cada una');
 });
 
 test('sin intención anotada (mostrador, app, API) no hay correo ni al aprobar', async () => {

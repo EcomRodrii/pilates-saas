@@ -25,7 +25,7 @@ import { puertaPublica, catalogoPaginaOculta } from '@/lib/publico/acceso-pagina
 import { getThemePublicado } from '@/lib/theme-data';
 import { componerEmailTransaccional, enviarEmailTransaccional, entregarEmail, type DatosClaseEmail, type MensajeEmail } from '@/lib/emails/send-server';
 import { consultaMapa, textoCancelacion } from '@/lib/student/ficha-clase-textos';
-import { anotarConfirmacion, barrerConfirmaciones, cerrarSinEnviar, procesarConfirmacion, type DepsConfirmacion } from '@/lib/reservas/cola-confirmacion';
+import { anotarConfirmacion, anunciarPlazaLiberada, barrerConfirmaciones, procesarConfirmacion, type DepsConfirmacion, type TipoAviso } from '@/lib/reservas/cola-confirmacion';
 import { uid, fechaLargaEstudio, horaEstudio, franjaLocalDe, hoyEnEstudio, inicioDelDiaEstudio, finDelDiaEstudio, masDias } from '@/lib/utils';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { escaparLike } from '@/lib/escapar-like';
@@ -1815,7 +1815,7 @@ const avisarConfirmacion = (e: Error, extra: Record<string, string>) =>
   capturarExcepcion(e, { tags: { area: 'reservas', op: 'correo-confirmacion' }, extra });
 
 async function componerCorreoConfirmacion(
-  admin: SupabaseClient, p: { studioId: string; socioId: string; sesionId: string },
+  admin: SupabaseClient, p: { studioId: string; socioId: string; sesionId: string; tipo: TipoAviso; bonoConsumido: boolean },
 ) {
   const [socia, datos] = await Promise.all([
     admin.from('socios').select('nombre, email').eq('id', p.socioId).eq('studio_id', p.studioId).maybeSingle(),
@@ -1824,9 +1824,10 @@ async function componerCorreoConfirmacion(
   if (socia.error) throw new Error(socia.error.message);
   const email = socia.data?.email as string | null | undefined;
   if (!email || !datos) return null;
+  const liberada = p.tipo === 'plaza-liberada';
   // Si el plazo no se puede leer, no se afirma ninguno.
   let politica: string | null = null;
-  try {
+  if (!liberada) try {
     const [pol, tipo] = await Promise.all([
       cargarPoliticaEstudio(admin, p.studioId, true),
       admin.from('tipos_clase').select('ventana_cancelacion_horas').eq('id', datos.tipoClaseId ?? '').eq('studio_id', p.studioId).maybeSingle(),
@@ -1839,8 +1840,8 @@ async function componerCorreoConfirmacion(
     avisarConfirmacion(e instanceof Error ? e : new Error(String(e)), { studioId: p.studioId });
   }
   const compuesto = await componerEmailTransaccional({
-    tipo: 'reserva', to: email, toName: (socia.data?.nombre as string | null) ?? 'Cliente',
-    data: { ...datos, politica }, studioId: p.studioId,
+    tipo: liberada ? 'promocion' : 'reserva', to: email, toName: (socia.data?.nombre as string | null) ?? 'Cliente',
+    data: liberada ? { ...datos, bonoConsumido: p.bonoConsumido } : { ...datos, politica }, studioId: p.studioId,
   });
   if (compuesto.ok) return compuesto.mensaje;
   // Dirección de ejemplo o inválida: no hay correo que escribir. Lo demás se reintenta.
@@ -1857,8 +1858,8 @@ function depsConfirmacion(admin: SupabaseClient): DepsConfirmacion<MensajeEmail>
 }
 
 /** El barrido del cron: lo que no salió a la primera. */
-export function barrerCorreosDeConfirmacion(admin: SupabaseClient) {
-  return barrerConfirmaciones(admin, depsConfirmacion(admin));
+export function barrerCorreosDeConfirmacion(admin: SupabaseClient, opciones: Parameters<typeof barrerConfirmaciones>[2] = {}) {
+  return barrerConfirmaciones(admin, depsConfirmacion(admin), opciones);
 }
 
 // Primer intento, sin esperarlo: un Resend lento no puede retener la reserva ni el webhook del pago.
@@ -2128,8 +2129,6 @@ async function trasPromocionDeEspera(admin: SupabaseClient, p: {
   const reservaId = (activa?.id as string | undefined) ?? null;
   let bonoConsumido = false;
   if (reservaId) {
-    // Subir sola ya tiene su correo («Se ha liberado tu plaza»): el de confirmación no se suma.
-    await cerrarSinEnviar(admin, { studioId: p.studioId, reservaId }, 'avisada al subir de la lista de espera');
     // La promoción ya lo decidió en su transacción (migr 20260930084105); si
     // no, como siempre.
     const d = await decisionDeLaConfirmacion(admin, p.studioId, reservaId);
@@ -2152,7 +2151,12 @@ async function trasPromocionDeEspera(admin: SupabaseClient, p: {
   // verdad ocurrió) + push. Cierra la mentira "te avisaremos si se libera una
   // plaza", da igual quién la liberase: una cancelación, el mostrador con
   // «Ofrecer plaza» o una oferta que caducó sin aceptar.
-  await notificarPromocionEspera(admin, p.studioId, p.socioId, p.sesionId, bonoConsumido);
+  // Si la reserva es de la web, ese correo sale por la cola (con reintentos) y no se escribe otro.
+  if (reservaId && await anunciarPlazaLiberada(admin, { studioId: p.studioId, reservaId, bonoConsumido })) {
+    mandarCorreoReservaConfirmada(admin, { studioId: p.studioId, reservaId }, false);
+  } else {
+    await notificarPromocionEspera(admin, p.studioId, p.socioId, p.sesionId, bonoConsumido);
+  }
   const { emitirPlazaLiberada } = await import('@/lib/notifications/emit');
   await emitirPlazaLiberada(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId });
   return { bonoConsumido };

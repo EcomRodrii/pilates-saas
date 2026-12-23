@@ -5405,6 +5405,8 @@ export interface RowCorreoConfirmacionReserva {
   studio_id: string;
   estado: string;
   intentos: number;
+  motivo: string;
+  bono_consumido: boolean;
   proximo_intento_en: string;
   mensaje: any | null;
   primer_envio_en: string | null;
@@ -14937,6 +14939,8 @@ export type CorreoConfirmacionReservaInsert = {
   studio_id?: string | null;
   estado?: string | null;
   intentos?: number | null;
+  motivo?: string | null;
+  bono_consumido?: boolean | null;
   proximo_intento_en?: string | null;
   mensaje?: any | null | null;
   primer_envio_en?: string | null | null;
@@ -14950,6 +14954,8 @@ export type CorreoConfirmacionReservaUpdate = {
   studio_id?: string | null;
   estado?: string | null;
   intentos?: number | null;
+  motivo?: string | null;
+  bono_consumido?: boolean | null;
   proximo_intento_en?: string | null;
   mensaje?: any | null | null;
   primer_envio_en?: string | null | null;
