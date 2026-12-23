@@ -57,3 +57,9 @@ export function useAltaNueva(): boolean | null {
   const { studio } = useCore();
   return useInterruptorConEspera('altaNueva', studio?.id);
 }
+
+/** ¿Ve este estudio el Inicio adaptativo (`INICIO_ADAPTATIVO`, 23-dic-2026)? `null` = todavía no se sabe. */
+export function useInicioAdaptativo(): boolean | null {
+  const { studio } = useCore();
+  return useInterruptorConEspera('inicioAdaptativo', studio?.id);
+}

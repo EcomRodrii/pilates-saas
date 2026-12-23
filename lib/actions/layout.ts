@@ -10,7 +10,8 @@ import { ErrorAccion } from '@/lib/actions/errores';
  */
 export async function getLayoutAction() {
   const sesion = await requireAuthInServerAction();
-  return await getLayout(sesion.studioId);
+  // Las tarjetas aparcadas del Inicio (con quién las aparcó, y de todas las sedes) no salen por aquí: van por /api/inicio.
+  return { ...(await getLayout(sesion.studioId)), inicio: { aparcadas: {} } };
 }
 
 /**

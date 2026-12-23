@@ -27,6 +27,8 @@ test('resolveLayout: config válida se respeta', () => {
     // se añadió, que es justo para lo que está.
     reservar: { orden: [], ocultos: [] },
     bloques: DEFAULT_BLOQUES_SHAPE,
+    // Tarjetas del Inicio pospuestas o descartadas (23-dic-2026).
+    inicio: { aparcadas: {} },
   });
 });
 
