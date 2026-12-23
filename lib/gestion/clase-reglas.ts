@@ -12,6 +12,32 @@ export function mensajeSolapeEquipo(detalle: string): string {
 
 export interface ResumenCancelacion {
   reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number;
+  /** Asistencias ya registradas que se corrigieron al cancelar (ASISTIDA / «No vino»), y qué quedó por revisar a mano. */
+  asistenciasCorregidas?: number; noVinoCorregidas?: number; penalizacionesAnuladas?: number;
+  /** Con detalle SOLO para quien mueve dinero (propietaria, recepción): lo demás recibe `cobrosPorRevisar`. */
+  penalizacionesARevisar?: number;
+  /** Hay cobros de penalización que una persona con permiso de dinero debe revisar (sin cifras: la gerencia no ve el dinero). */
+  cobrosPorRevisar?: boolean;
+  /** Asistencias que no se pudieron corregir (siguen como estaban). */
+  asistenciasSinCorregir?: number;
+  /** Reservas de plataforma con la visita ya validada allí: la plataforma la conserva. */
+  plataformaConVisita?: number;
+}
+
+/** Lo que se pide confirmar antes de cancelar una clase futura que ya tiene asistencias registradas. Dice lo que pasa de verdad. */
+export function textoConfirmarCorreccion(c: { asistidas: number; noVino: number; penalizacionesConRecibo?: number; cobroEnCurso?: number }): string {
+  const partes: string[] = [];
+  if (c.asistidas > 0) partes.push(c.asistidas === 1 ? '1 asistencia registrada' : `${c.asistidas} asistencias registradas`);
+  if (c.noVino > 0) partes.push(c.noVino === 1 ? '1 «No vino»' : `${c.noVino} «No vino»`);
+  const base = `Esta clase tiene ${partes.join(' y ')}. Al cancelarla se corrigen: pasan a canceladas, la sesión vuelve al bono según la política del estudio, las penalizaciones sin cobrar se anulan y el historial se conserva. Las clientas reciben el aviso de cancelación.`;
+  // Solo lo ve quien mueve dinero. Nunca se devuelve dinero solo ni se anula un recibo con rastro de cobro.
+  if ((c.cobroEnCurso ?? 0) > 0) {
+    return `${base} Hay ${c.cobroEnCurso === 1 ? 'una penalización con un cobro en curso' : `${c.cobroEnCurso} penalizaciones con un cobro en curso`} (enlace de pago, datáfono, tarjeta guardada o remesa): no se anula ni se reembolsa nada automáticamente y no se podrá iniciar otro cargo; si la clienta ya lo ha pagado o lo paga, queda en Cobros para que lo revises.`;
+  }
+  if ((c.penalizacionesConRecibo ?? 0) > 0) {
+    return `${base} ${c.penalizacionesConRecibo === 1 ? 'Una penalización tiene' : `${c.penalizacionesConRecibo} penalizaciones tienen`} recibo: se conserva y no se vuelve a cobrar; si alguno ya estaba cobrado, queda en Cobros para que lo revises.`;
+  }
+  return base;
 }
 
 /**
@@ -30,6 +56,25 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
       ? 'A 1 clienta no le ha llegado el correo: avísala.'
       : `A ${r.correoFallido} clientas no les ha llegado el correo: avísalas.`);
   }
+  if ((r.asistenciasSinCorregir ?? 0) > 0) {
+    pendiente.push(r.asistenciasSinCorregir === 1
+      ? 'No hemos podido corregir 1 asistencia registrada: sigue como estaba, revísala. Abre la clase y pulsa «Completar la cancelación» para reintentarlo.'
+      : `No hemos podido corregir ${r.asistenciasSinCorregir} asistencias registradas: siguen como estaban, revísalas. Abre la clase y pulsa «Completar la cancelación» para reintentarlo.`);
+  }
+  if ((r.plataformaConVisita ?? 0) > 0) {
+    pendiente.push(r.plataformaConVisita === 1
+      ? 'Una reserva de Wellhub tenía la visita ya validada allí: la plataforma conserva el check-in, avísala.'
+      : `${r.plataformaConVisita} reservas de Wellhub tenían la visita ya validada allí: la plataforma conserva el check-in, avísala.`);
+  }
+  // Una penalización con un cobro hecho, en marcha o devuelto por el banco no se anula ni se devuelve sola: se dice y se manda a Cobros.
+  if ((r.penalizacionesARevisar ?? 0) > 0) {
+    pendiente.push(r.penalizacionesARevisar === 1
+      ? 'Una penalización de «No vino» tenía un cobro hecho, en marcha o devuelto por el banco: no se ha tocado, revísala en Cobros.'
+      : `${r.penalizacionesARevisar} penalizaciones de «No vino» tenían un cobro hecho, en marcha o devuelto por el banco: no se han tocado, revísalas en Cobros.`);
+  } else if (r.cobrosPorRevisar) {
+    // La gerencia no mueve dinero: no ve cifras ni decide el recibo; se le dice a quién avisar.
+    pendiente.push('Hay penalizaciones de «No vino» con un cobro por revisar: avisa a recepción o a la propietaria.');
+  }
   if (pendiente.length > 0) return { texto: `${pendiente.join(' ')} La clase sí está cancelada.`, error: true };
   if (r.reservasCanceladas === 0) return { texto: 'Clase cancelada · nadie tenía reserva.', error: false };
   const reservas = r.reservasCanceladas === 1 ? '1 reserva cancelada' : `${r.reservasCanceladas} reservas canceladas`;
@@ -37,5 +82,7 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
     r.porCorreo > 0 ? `${r.porCorreo} por correo` : '',
     r.sinCorreo > 0 ? `${r.sinCorreo} sin correo` : '',
   ].filter(Boolean);
-  return { texto: `Clase cancelada · ${reservas}${canales.length ? ` · avisos: ${canales.join(', ')}` : ''}`, error: false };
+  const corregidas = (r.asistenciasCorregidas ?? 0) + (r.noVinoCorregidas ?? 0);
+  const correccion = corregidas > 0 ? ` · ${corregidas === 1 ? '1 asistencia corregida' : `${corregidas} asistencias corregidas`}` : '';
+  return { texto: `Clase cancelada · ${reservas}${correccion}${canales.length ? ` · avisos: ${canales.join(', ')}` : ''}`, error: false };
 }

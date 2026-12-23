@@ -11,6 +11,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 import { enCurso } from '@/lib/gestion/agenda-reglas';
+import { hayPantallaAnterior } from './recorrido';
 import type { ClaseGestion } from '@/lib/gestion/cliente';
 
 export function Cabecera({ titulo, sub, atras, accion }: {
@@ -23,7 +24,7 @@ export function Cabecera({ titulo, sub, atras, accion }: {
         <button
           type="button"
           className="gm-atras"
-          onClick={() => (window.history.length > 1 ? router.back() : router.replace(INICIO_MANAGER))}
+          onClick={() => (hayPantallaAnterior() ? router.back() : router.replace(INICIO_MANAGER))}
         >
           <ChevronLeft aria-hidden size={22} strokeWidth={2.2} />
           Atrás

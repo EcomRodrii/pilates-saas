@@ -111,7 +111,7 @@ export default function FuncionalidadesPage() {
         etiqueta={<Etiqueta icono={<Compass size={16} strokeWidth={1.6} />}>Producto</Etiqueta>}
         categoria="Funcionalidades del software para estudios de Pilates"
         titulo={<>Todo lo que hace Tentare, sin adjetivos.</>}
-        texto={<>{funcionalidades().length} guías de funcionalidades en cinco áreas: reservas por reformer, plazas fijas, lista de espera, bonos, cuotas, cobros, equipo y app para estudios de Pilates, yoga y barre. Cada una explica qué resuelve, cómo se configura y sus límites.</>}
+        texto={<>{funcionalidades().length} guías de funcionalidades en cinco áreas: reservas por sala y por reformer, plazas fijas, lista de espera, bonos, cuotas, cobros, equipo y app para estudios de Pilates (Reformer, Mat o suelo), yoga, barre y wellness. Cada una explica qué resuelve, cómo se configura y sus límites.</>}
         indice={INDICE}
       />
 

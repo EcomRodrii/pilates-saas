@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { montar, ir } from './panel-sembrado';
+import { montar, ir, instanteDeHoy } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Nueva clase semanal» (la que se repite cada semana) cabe en un móvil.
@@ -23,7 +23,9 @@ import { montar, ir } from './panel-sembrado';
 test.use({ timezoneId: 'Europe/Madrid' });
 test.describe.configure({ timeout: 120_000 });
 
-async function abrir(page: Page): Promise<Locator> {
+async function abrir(page: Page, ahora?: Date): Promise<Locator> {
+  // Con `ahora`, el reloj del navegador queda fijo: el formulario decide el día que ofrece según la hora de Madrid.
+  if (ahora) await page.clock.setFixedTime(ahora);
   await montar(page);
   await ir(page, 'calendario');
   await page.getByRole('button', { name: 'Crear clase', exact: true }).click({ timeout: 60_000 });
@@ -84,11 +86,12 @@ for (const vista of VISTAS) {
       if (vista.tactil) {
         for (const c of cajas) expect(c!.height, 'alto de un día').toBeGreaterThanOrEqual(44);
       }
-      // El formulario preselecciona el día de HOY (en Madrid): se prueba con uno que no lo esté, sea cual sea la fecha
-      // del CI (un «Martes» fijo fallaba cada martes).
-      const hoy = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'Europe/Madrid' }).format(new Date());
-      const otro = hoy.toLowerCase() === 'martes' ? 'Miércoles' : 'Martes';
-      const dia = dialogo.getByRole('button', { name: otro });
+      // El formulario preselecciona UN día: hoy, o mañana cuando en Madrid ya pasan de las 21:00 y no queda hora de hoy
+      // (un «Martes» fijo fallaba cada martes, y «el que no sea hoy» fallaba cada noche tras las 21:00). Se lee cuál
+      // ha dejado marcado y se prueba con otro, sea cual sea la fecha y la hora del CI.
+      const estados = await Promise.all((await dias.all()).map(async (d) => ({ d, marcado: (await d.getAttribute('aria-pressed')) === 'true' })));
+      expect(estados.filter((e) => e.marcado), 'el formulario preselecciona un único día').toHaveLength(1);
+      const dia = estados.find((e) => !e.marcado)!.d;
       await expect(dia).toHaveAttribute('aria-pressed', 'false');
       await dia.click();
       await expect(dia).toHaveAttribute('aria-pressed', 'true');
@@ -119,3 +122,31 @@ for (const vista of VISTAS) {
     }
   });
 }
+
+// La frontera de las 21:00 de Madrid, con el reloj del navegador FIJO (no depende de la hora del CI): hasta las 20:59 la
+// siguiente hora en punto aún es de hoy (21:00) y el formulario ofrece el día de hoy; desde las 21:00 la siguiente sería
+// las 22:00, que no se ofrece, y pasa a mañana. Es lo que rompía el test de arriba cada noche.
+test.describe('Clases recurrentes: el día que ofrece el formulario cruza las 21:00 de Madrid', () => {
+  test.use(VISTAS[0].uso);
+  const diaDeLaSemana = (d: Date) => {
+    const nombre = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'Europe/Madrid' }).format(d);
+    return nombre.charAt(0).toUpperCase() + nombre.slice(1);
+  };
+  const CASOS = [
+    { cuando: '20:59', ahora: instanteDeHoy(20, 59), ofrece: 'hoy', esperado: diaDeLaSemana(instanteDeHoy(20, 59)) },
+    { cuando: '21:00', ahora: instanteDeHoy(21, 0), ofrece: 'mañana', esperado: diaDeLaSemana(new Date(instanteDeHoy(21, 0).getTime() + 24 * 3_600_000)) },
+  ];
+  for (const c of CASOS) {
+    test(`a las ${c.cuando} ofrece ${c.ofrece} (${c.esperado}), y el test elige otro día`, async ({ page }) => {
+      const dialogo = await abrir(page, c.ahora);
+      const dias = dialogo.getByRole('group', { name: 'Días de la semana' }).getByRole('button');
+      await expect(dias).toHaveCount(7);
+      await expect(dialogo.getByRole('group', { name: 'Días de la semana' }).locator('[aria-pressed="true"]')).toHaveCount(1);
+      await expect(dialogo.getByRole('button', { name: c.esperado, exact: true })).toHaveAttribute('aria-pressed', 'true');
+      const libre = dialogo.getByRole('button', { name: c.esperado === 'Lunes' ? 'Martes' : 'Lunes', exact: true });
+      await expect(libre).toHaveAttribute('aria-pressed', 'false');
+      await libre.click();
+      await expect(libre).toHaveAttribute('aria-pressed', 'true');
+    });
+  }
+});

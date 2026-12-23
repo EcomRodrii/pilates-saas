@@ -69,7 +69,7 @@ export default function SolucionesPage() {
         etiqueta={<Etiqueta icono={<Store size={16} strokeWidth={1.6} />}>Soluciones</Etiqueta>}
         categoria="Software para cada tipo de estudio"
         titulo={<>Tentare, según tu estudio.</>}
-        texto="Es el mismo producto y el mismo precio para todos. Lo que cambia es por dónde empezar: un estudio de Pilates, uno de reformer, uno de yoga, varias sedes o venir de otro programa."
+        texto="Es el mismo producto y el mismo precio para todos. Lo que cambia es por dónde empezar: un estudio de Pilates (Reformer, Mat o suelo), uno de yoga, de barre o de wellness, varias sedes o venir de otro programa."
       />
 
       <div className="hx-sol">

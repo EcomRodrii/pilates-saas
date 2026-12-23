@@ -711,7 +711,7 @@ export async function emitirClaseCreadaPorInstructor(
 // Clase cancelada: a cada socia apuntada. Lo usa la cancelación desde el
 // calendario (vía ruta), además del flujo de sustituciones (avisarAlumnas).
 export async function emitirClaseCancelada(
-  admin: SupabaseClient, p: { studioId: string; sesionId: string },
+  admin: SupabaseClient, p: { studioId: string; sesionId: string; conAsistencias?: boolean },
 ): Promise<void> {
   try {
     const ctx = await ctxSesion(admin, p.studioId, p.sesionId);
@@ -719,7 +719,8 @@ export async function emitirClaseCancelada(
       // ctx entero (incluye sesionId): la audiencia 'socias-de-la-sesion' lo lee
       // de data. Sin él no resolvía a nadie y el aviso se perdía en silencio.
       type: EVENTOS.CLASE_CANCELADA, studioId: p.studioId,
-      data: { ...ctx },
+      // `conAsistencias`: solo la cancelación que CORRIGE las asistencias ya registradas avisa también a esas clientas.
+      data: { ...ctx, ...(p.conAsistencias ? { conAsistencias: true } : {}) },
       resource: { type: 'sesion', id: p.sesionId },
       dedupKey: `clase-cancelada:${p.sesionId}`,
     });

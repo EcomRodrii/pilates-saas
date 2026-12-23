@@ -305,11 +305,19 @@ export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; 
   escribirClase({ accion: 'mover', ...c });
 
 export type ResultadoCancelar =
-  | { ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number }
-  | { ok: false; error: string; sesionCaducada?: boolean; claseCancelada?: boolean };
+  | {
+    ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number;
+    asistenciasCorregidas: number; noVinoCorregidas: number; penalizacionesAnuladas: number; penalizacionesARevisar: number;
+    cobrosPorRevisar: boolean; asistenciasSinCorregir: number; plataformaConVisita: number;
+  }
+  | {
+    ok: false; error: string; sesionCaducada?: boolean; claseCancelada?: boolean;
+    /** La clase tiene asistencias registradas: no se ha tocado nada hasta que se confirme. */
+    requiereConfirmacion?: { asistidas: number; noVino: number; penalizacionesConRecibo?: number; cobroEnCurso?: number };
+  };
 
 /** Cancela UNA clase (solo el equipo). Lo que se enseña después es lo que el servidor contesta, no lo pedido. */
-export async function cancelarClaseGestionCliente(c: { sesionId: string }): Promise<ResultadoCancelar> {
+export async function cancelarClaseGestionCliente(c: { sesionId: string; confirmarCorreccion?: boolean }): Promise<ResultadoCancelar> {
   let res: Response;
   try {
     res = await post('/api/gestion/clase', { accion: 'cancelar', ...c });
@@ -321,12 +329,74 @@ export async function cancelarClaseGestionCliente(c: { sesionId: string }): Prom
   const d = await res.json().catch(() => ({})) as {
     ok?: boolean; sesionId?: string; reservasCanceladas?: number; porCorreo?: number; sinCorreo?: number; correoFallido?: number;
     bonosSinDevolver?: number; claseCancelada?: boolean; error?: unknown;
+    asistenciasCorregidas?: number; noVinoCorregidas?: number; penalizacionesAnuladas?: number; penalizacionesARevisar?: number;
+    cobrosPorRevisar?: boolean; asistenciasSinCorregir?: number; plataformaConVisita?: number;
+    requiereConfirmacion?: { asistidas?: number; noVino?: number; penalizacionesConRecibo?: number; cobroEnCurso?: number };
   };
   if (!res.ok || !d.ok) {
-    return { ok: false, error: mensajeSeguro(d.error, 'No se ha cancelado. Vuelve a intentarlo.'), ...(d.claseCancelada ? { claseCancelada: true } : {}) };
+    const rc = d.requiereConfirmacion;
+    return {
+      ok: false, error: mensajeSeguro(d.error, 'No se ha cancelado. Vuelve a intentarlo.'),
+      ...(d.claseCancelada ? { claseCancelada: true } : {}),
+      ...(rc ? { requiereConfirmacion: {
+        asistidas: rc.asistidas ?? 0, noVino: rc.noVino ?? 0,
+        ...(rc.penalizacionesConRecibo ? { penalizacionesConRecibo: rc.penalizacionesConRecibo } : {}),
+        ...(rc.cobroEnCurso ? { cobroEnCurso: rc.cobroEnCurso } : {}),
+      } } : {}),
+    };
   }
   return {
     ok: true, sesionId: d.sesionId ?? '', reservasCanceladas: d.reservasCanceladas ?? 0, porCorreo: d.porCorreo ?? 0,
     sinCorreo: d.sinCorreo ?? 0, correoFallido: d.correoFallido ?? 0, bonosSinDevolver: d.bonosSinDevolver ?? 0,
+    asistenciasCorregidas: d.asistenciasCorregidas ?? 0, noVinoCorregidas: d.noVinoCorregidas ?? 0,
+    penalizacionesAnuladas: d.penalizacionesAnuladas ?? 0, penalizacionesARevisar: d.penalizacionesARevisar ?? 0,
+    cobrosPorRevisar: d.cobrosPorRevisar === true,
+    asistenciasSinCorregir: d.asistenciasSinCorregir ?? 0, plataformaConVisita: d.plataformaConVisita ?? 0,
   };
+}
+
+export interface ClientaEnLista { id: string; nombre: string }
+export interface FichaDeClienta extends ClientaEnLista {
+  email: string | null;
+  telefono: string | null;
+  proximas: { sesionId: string; inicio: string; clase: string; enEspera: boolean }[];
+}
+
+export async function leerClientas(q: string): Promise<ClientaEnLista[]> {
+  const res = await post('/api/gestion/clientes', { q });
+  comprobar(res, 'clientes');
+  return ((await res.json()) as { clientes: ClientaEnLista[] }).clientes;
+}
+
+export async function leerFichaClienta(id: string): Promise<FichaDeClienta> {
+  const res = await post('/api/gestion/clientes', { id });
+  comprobar(res, 'ficha');
+  return ((await res.json()) as { ficha: FichaDeClienta }).ficha;
+}
+
+export interface ClientaParaApuntar extends ClientaEnLista { cobertura: { texto: string; sinCobertura: boolean } }
+
+export async function leerClientasParaClase(sesionId: string, q: string): Promise<ClientaParaApuntar[]> {
+  const res = await post('/api/gestion/clientes', { q, sesionId });
+  comprobar(res, 'clientes');
+  return ((await res.json()) as { clientes: ClientaParaApuntar[] }).clientes;
+}
+
+/**
+ * Apunta a una clienta por la misma ruta que el panel. Nunca vende ni cobra nada (`claseSuelta` no se manda).
+ * `reservaId` lo pone quien llama y lo repite al reintentar: el servidor no duplica la reserva.
+ */
+export async function apuntarEnClase(c: { sesionId: string; socioId: string; reservaId: string }):
+  Promise<{ ok: true; enEspera: boolean } | { ok: false; error: string; sesionCaducada?: boolean }> {
+  let res: Response;
+  try {
+    res = await post('/api/reservas/crear', { ...c, avisar: true, soloConCobertura: true });
+  } catch (e) {
+    const caducada = e instanceof ErrorGestion && e.tipo === 'sin-sesion';
+    return { ok: false, error: caducada ? SESION_CADUCADA : SIN_RED_AL_MARCAR, ...(caducada ? { sesionCaducada: true } : {}) };
+  }
+  if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+  const d = await res.json().catch(() => ({})) as { ok?: boolean; estado?: string; error?: unknown };
+  if (!res.ok || !d.ok) return { ok: false, error: mensajeSeguro(d.error, 'No se ha apuntado. Vuelve a intentarlo.') };
+  return { ok: true, enEspera: d.estado === 'LISTA_ESPERA' };
 }

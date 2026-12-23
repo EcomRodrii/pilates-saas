@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/nextjs';
 import { usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
 import { cerrarPagoDeClaseAbierto } from '@/lib/billing/pago-de-clase-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { FILTRO_PENALIZACION_NO_MARCADA } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { bloqueoCobroManualDePenalizacion } from '@/lib/billing/penalizacion-recibo-server';
 import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { comprobarModoStripe, comprobarParDeClaves } from '@/lib/billing/modo-stripe';
@@ -1239,6 +1240,8 @@ export async function POST(req: NextRequest) {
         .eq('studio_id', body.studioId)
         // Ni con un cobro con tarjeta guardada en vuelo (empezó tras la lectura de arriba).
         .is('cobro_off_session_clave', null)
+        // Ni una penalización marcada «sin reintentos» (su clase se canceló entre la lectura y este UPDATE).
+        .or(FILTRO_PENALIZACION_NO_MARCADA)
         // Lo que se comprobó arriba, otra vez en el propio UPDATE: que siga
         // siendo deuda (la misma regla que `esReciboCobrable`, menos el
         // `importe_devuelto >= importe`, que PostgREST no compara), y que la sesión

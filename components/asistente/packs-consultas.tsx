@@ -119,7 +119,7 @@ export function PacksEnVenta({ desde, compacto = false, claseBoton }: { desde: D
 /** Dentro del chat, cuando se acaban: comprar (propietaria) o pedírselo a ella (gerente). */
 export function TarjetaSinConsultas({ puedeComprar }: { puedeComprar: boolean }) {
   return (
-    <div data-testid="sin-consultas" className="mt-3 rounded-2xl bg-card p-4 ring-1 ring-black/[0.06] dark:ring-white/[0.08] sm:p-5">
+    <div data-fuera-manager data-testid="sin-consultas" className="mt-3 rounded-2xl bg-card p-4 ring-1 ring-black/[0.06] dark:ring-white/[0.08] sm:p-5">
       <p className="text-[15px] font-semibold text-foreground">¿Necesitas más consultas?</p>
       {puedeComprar ? (
         <>

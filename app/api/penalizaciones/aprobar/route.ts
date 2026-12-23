@@ -54,9 +54,9 @@ export async function POST(req: NextRequest) {
 
   const leerRecibo = async (): Promise<LecturaRecibo> => {
     const { data, error } = await admin
-      .from('recibos').select('estado')
+      .from('recibos').select('estado, tras_cancelar_cuota')
       .eq('id', pen.recibo_id).eq('studio_id', sesion.studioId).maybeSingle();
-    return error ? { ok: false } : { ok: true, estado: (data?.estado as string | undefined) ?? null };
+    return error ? { ok: false } : { ok: true, estado: (data?.estado as string | undefined) ?? null, sinReintentos: data?.tras_cancelar_cuota === 'SIN_REINTENTOS' };
   };
 
   // Para el libro de auditoría, lo que pasó DE VERDAD y no lo que el plan pretendía:
@@ -197,6 +197,8 @@ export async function POST(req: NextRequest) {
   // dunning no lo recogería si se terminalizara aquí).
   const resultado = await cobrarReciboOffSession({
     reciboId: pen.recibo_id, socioId: pen.socio_id, studioId: sesion.studioId,
+    // Una clase cancelada con el recibo ya marcado «sin reintentos»: ni aprobándola a mano se cobra.
+    rechazarSinReintentos: true,
   });
 
   // Antes de decidir un «no se ha cobrado», cómo está el recibo DE VERDAD: si

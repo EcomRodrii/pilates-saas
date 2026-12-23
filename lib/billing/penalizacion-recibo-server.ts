@@ -10,7 +10,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import {
-  cobroManualDeRecibo, hayQueRevisarLiquidacion, motivoRevisionPorRecibo, penalizacionDelRecibo, seguirAlRecibo,
+  ALUMNA_NO_PENDIENTE, MENSAJE_CLASE_CANCELADA, cobroManualDeRecibo, hayQueRevisarLiquidacion, motivoRevisionPorRecibo, penalizacionDelRecibo, seguirAlRecibo,
   type ContextoCobroManual, type EstadoPenalizacion, type LecturaPenalizacion, type Seguimiento, type VeredictoCobroManual,
 } from '@/lib/billing/penalizacion-aprobar-reglas';
 import {
@@ -85,7 +85,31 @@ export async function bloqueoCobroManualDePenalizacion(
     }
   }
   const veredicto = cobroManualDeRecibo(p.reciboId, lectura, p.contexto);
-  return veredicto.ok ? null : veredicto;
+  if (!veredicto.ok) return veredicto;
+  // Su clase se canceló y el recibo quedó marcado «sin reintentos»: no se cobra desde Cobros, ni con el cargo manual, ni la alumna lo
+  // paga desde su enlace. Lo revisa una persona autorizada. Sin poder leer la marca, no se cobra (como con la penalización).
+  const sinReintentos = await reciboMarcadoSinReintentos(admin, p);
+  if (sinReintentos === 'NO_SE_PUDO_LEER') {
+    return { ok: false, http: 503, mensaje: 'No hemos podido comprobar el estado del recibo. No se ha cobrado; inténtalo de nuevo en un momento.' };
+  }
+  if (sinReintentos === 'MARCADO') {
+    return { ok: false, http: 409, mensaje: p.contexto === 'checkout_alumna' ? ALUMNA_NO_PENDIENTE : MENSAJE_CLASE_CANCELADA };
+  }
+  return null;
+}
+
+async function reciboMarcadoSinReintentos(
+  admin: SupabaseClient | null, p: { studioId: string; reciboId: string },
+): Promise<'MARCADO' | 'LIBRE' | 'NO_SE_PUDO_LEER'> {
+  if (!admin) return 'NO_SE_PUDO_LEER';
+  try {
+    const { data, error } = await admin.from('recibos').select('tras_cancelar_cuota')
+      .eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+    if (error) return 'NO_SE_PUDO_LEER';
+    return data?.tras_cancelar_cuota === 'SIN_REINTENTOS' ? 'MARCADO' : 'LIBRE';
+  } catch {
+    return 'NO_SE_PUDO_LEER';
+  }
 }
 
 /**
@@ -119,7 +143,16 @@ export async function bloqueoCobroEnMostradorDePenalizacion(
       extra: { reciboId: p.reciboId, studioId: p.studioId, origen: p.origen },
     });
   }
-  return veredicto.ok ? null : veredicto;
+  if (!veredicto.ok) return veredicto;
+  // Esta puerta INICIA un cobro nuevo (datáfono o Bizum): una penalización marcada «sin reintentos» (su clase se canceló) no lo admite.
+  // No confundir con registrar dinero ya recibido (`marcar-cobrado`, conciliación), que no pasa por aquí y se conserva. Si no se puede
+  // leer la marca, no se inicia el cobro.
+  const sinReintentos = await reciboMarcadoSinReintentos(admin, p);
+  if (sinReintentos === 'NO_SE_PUDO_LEER') {
+    return { ok: false, http: 503, mensaje: 'No hemos podido comprobar el estado del recibo. No se ha cobrado; inténtalo de nuevo en un momento.' };
+  }
+  if (sinReintentos === 'MARCADO') return { ok: false, http: 409, mensaje: MENSAJE_CLASE_CANCELADA };
+  return null;
 }
 
 /**

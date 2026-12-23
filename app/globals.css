@@ -2761,3 +2761,8 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-config-raiz] [data-tarjeta-ajuste] > li > :is(a, button):active,
   .panel-app[data-shell-nuevo] [data-config-raiz] [data-config-card] button:active { transform: none; }
 }
+
+/* La app Tentare Manager (iOS) no vende ni da de alta: Apple no lo permite (lib/app-manager/reglas.ts). */
+html[data-app-manager] :is([data-fuera-manager], a[href^="/suscripcion"], a[href^="/precios"], a[href^="/crear-estudio"], a[href="/configuracion?tab=plan"], a[href^="/network"]) {
+  display: none !important;
+}
