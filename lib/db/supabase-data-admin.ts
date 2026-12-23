@@ -5030,16 +5030,21 @@ export async function ejecutarCancelacionReserva(
     seguiaActiva = previa?.estado === 'CONFIRMADA' || previa?.estado === 'LISTA_ESPERA';
   }
 
-  const { data, error } = await conReintentoPorInterbloqueo(() => admin.rpc('cancelar_reserva_plaza', {
-    p_studio_id: params.studioId, p_reserva_id: params.reservaId, p_socio_id: params.socioId,
-    p_omitir_penalizacion: params.omitirPenalizacion ?? false
-  }));
+  // Tras una baja, la base vuelve a mirar la cobertura en la misma transacción que cancela.
+  const trasBaja = params.motivoAviso === 'baja_cuota';
+  const { data, error } = await conReintentoPorInterbloqueo(() => trasBaja
+    ? admin.rpc('cancelar_reserva_tras_baja', { p_studio_id: params.studioId, p_reserva_id: params.reservaId })
+    : admin.rpc('cancelar_reserva_plaza', {
+      p_studio_id: params.studioId, p_reserva_id: params.reservaId, p_socio_id: params.socioId,
+      p_omitir_penalizacion: params.omitirPenalizacion ?? false
+    }));
   if (error) {
     if (error.message.includes('NO_AUTORIZADO')) return { error: 'No autorizado' as const };
     if (error.message.includes('RESERVA_NO_ENCONTRADA')) return { error: 'Reserva no encontrada' as const };
     return { error: error.message };
   }
   const row = Array.isArray(data) ? data[0] : data;
+  if (trasBaja && !row) return { error: 'YA_NO_PROCEDE' };
 
   // El motivo va DESPUÉS de la RPC, solo si la reserva seguía activa antes de
   // llamarla y solo sobre una fila ya CANCELADA sin motivo: si la cancelación no
@@ -5674,6 +5679,7 @@ export async function soltarReservasTrasBaja(
       otorgarRecuperacionPlazaFija: false, motivoAviso: 'baja_cuota',
     });
     if ('error' in r) {
+      if (r.error === 'YA_NO_PROCEDE') continue;
       fallidas++;
       capturarExcepcion(new Error(r.error), { tags: { area: 'bajas' }, extra: { studioId: f.studio_id, reservaId: f.reserva_id } });
     } else {

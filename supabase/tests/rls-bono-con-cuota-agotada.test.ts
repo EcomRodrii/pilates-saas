@@ -5,8 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures,
+  clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal,
 } from '../../lib/db/rls-test-helpers.ts';
+import { soltarReservasTrasBaja } from '../../lib/db/supabase-data-admin.ts';
 
 const admin = clienteAdminLocal();
 let contador = 0;
@@ -237,5 +238,78 @@ test('recepción (sin exigir plan) no confirma contra una cuota de baja; con un 
     const bono = await c.bono(1);
     assert.equal((await mostrador(await c.clase(12))).error, null);
     assert.equal(await c.saldo(bono), 0);
+  });
+});
+
+const hoyMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+
+async function darDeBaja(cuota: string) {
+  const { error } = await admin.from('suscripciones')
+    .update({ estado: 'CANCELADA', baja_al_vencer: true, fecha_fin: hoyMadrid() }).eq('id', cuota);
+  assert.ok(!error, error?.message);
+}
+
+const estadoDe = async (reservaId: string) =>
+  (await admin.from('reservas').select('estado, cancelada_tardia, oferta_expira_en').eq('id', reservaId).single()).data as
+    { estado: string; cancelada_tardia: boolean | null; oferta_expira_en: string | null };
+
+test('entre la lista y la cancelación vuelve a haber cuota: no se cancela, ni con la reactivación a medio confirmar', async () => {
+  await conEstudio(async c => {
+    const cuota = await c.cuota();
+    const reserva = await c.reservar(await c.clase(11));
+    await darDeBaja(cuota);
+    const { data: lista } = await admin.rpc('reservas_sin_cuota_tras_baja', { p_studio_id: c.studioId });
+    assert.equal((lista as unknown[]).length, 1);
+
+    const sql = sqlLocal();
+    try {
+      let cancelacion: PromiseLike<{ data: unknown; error: unknown }> | null = null;
+      await sql.begin(async tx => {
+        await tx`update suscripciones set estado = 'ACTIVA', baja_al_vencer = false, fecha_fin = null where id = ${cuota}`;
+        cancelacion = admin.rpc('cancelar_reserva_tras_baja', { p_studio_id: c.studioId, p_reserva_id: reserva.id }).then(r => r);
+        await new Promise(r => setTimeout(r, 500));
+      });
+      const r = await cancelacion!;
+      assert.equal(r.error, null);
+      assert.equal(r.data, null);
+    } finally {
+      await sql.end();
+    }
+    assert.equal((await estadoDe(reserva.id)).estado, 'CONFIRMADA');
+  });
+});
+
+test('barrido completo de la app: libera la plaza, sube la lista de espera, sin penalización ni saldo, y no repite', async () => {
+  await conEstudio(async c => {
+    const cuota = await c.cuota();
+    const sesion = await c.clase(11, 1);
+    const reserva = await c.reservar(sesion);
+    const conBono = await c.reservar(await c.clase(4));
+    const bonoSuyo = await c.bono(3);
+    await admin.from('reservas').update({ bono_suscripcion_id: bonoSuyo }).eq('id', conBono.id);
+    const otra = await crearSocia(admin, c.studioId);
+    const bonoDeOtra = await c.bono(2, otra);
+    const enEspera = await c.reservar(sesion, otra);
+    assert.equal(enEspera.estado, 'LISTA_ESPERA');
+    await darDeBaja(cuota);
+
+    const primera = await soltarReservasTrasBaja(admin, { studioId: c.studioId });
+    assert.deepEqual(primera, { canceladas: [reserva.id], fallidas: 0 });
+    const soltada = await estadoDe(reserva.id);
+    assert.equal(soltada.estado, 'CANCELADA');
+    assert.equal(soltada.cancelada_tardia, false);
+    assert.equal((await estadoDe(conBono.id)).estado, 'CONFIRMADA');
+    assert.equal(await c.saldo(bonoSuyo), 3);
+    const subida = await estadoDe(enEspera.id);
+    assert.ok(subida.estado === 'CONFIRMADA' || subida.oferta_expira_en, 'sube o recibe la oferta');
+    if (subida.estado === 'CONFIRMADA') assert.equal(await c.saldo(bonoDeOtra), 1);
+    const contar = async (tabla: string) =>
+      (await admin.from(tabla).select('*', { count: 'exact', head: true }).eq('studio_id', c.studioId)).count;
+    assert.equal(await contar('penalizaciones'), 0);
+    assert.equal(await contar('recuperaciones'), 0);
+    const avisos = await contar('notification');
+
+    assert.deepEqual(await soltarReservasTrasBaja(admin, { studioId: c.studioId }), { canceladas: [], fallidas: 0 });
+    assert.equal(await contar('notification'), avisos);
   });
 });

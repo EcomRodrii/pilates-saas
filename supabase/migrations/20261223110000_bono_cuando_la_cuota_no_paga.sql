@@ -382,3 +382,32 @@ as $function$
 $function$;
 revoke all on function public.reservas_sin_cuota_tras_baja(text) from public, anon, authenticated;
 grant execute on function public.reservas_sin_cuota_tras_baja(text) to service_role;
+
+-- Cancela UNA de esas reservas volviendo a mirar, ya con los candados, que sigue sin cobertura: entre la lista y la
+-- cancelación la clienta puede haber reactivado o contratado otra cuota. `null` = ya no procede.
+create or replace function public.cancelar_reserva_tras_baja(p_studio_id text, p_reserva_id text)
+returns jsonb
+language plpgsql
+set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_socio text;
+begin
+  select r.socio_id into v_socio from public.reservas as r where r.id = p_reserva_id and r.studio_id = p_studio_id;
+  if v_socio is null then
+    return null;
+  end if;
+  -- El mismo candado por clienta que al reservar; su fila (una cuota nueva la referencia) y sus cuotas.
+  perform pg_advisory_xact_lock(hashtext(p_studio_id || ':' || v_socio));
+  perform 1 from public.socios as so where so.id = v_socio and so.studio_id = p_studio_id for update;
+  perform 1 from public.suscripciones as s where s.studio_id = p_studio_id and s.socio_id = v_socio for update;
+  if not exists (
+    select 1 from public.reservas_sin_cuota_tras_baja(p_studio_id) as f where f.reserva_id = p_reserva_id
+  ) then
+    return null;
+  end if;
+  return (select to_jsonb(c) from public.cancelar_reserva_plaza(p_studio_id, p_reserva_id, null, true) as c);
+end;
+$function$;
+revoke all on function public.cancelar_reserva_tras_baja(text, text) from public, anon, authenticated;
+grant execute on function public.cancelar_reserva_tras_baja(text, text) to service_role;
