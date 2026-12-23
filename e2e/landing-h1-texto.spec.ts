@@ -49,8 +49,19 @@ test.describe('Recorrido comercial en HTML sin JavaScript', () => {
       expect(directivas).not.toMatch(/\b(noindex|none)\b/i);
       const href = ruta === destino ? '/precios' : destino;
       const zona = ruta === guia ? 'aside ' : '';
-      await expect(page.locator(zona + 'a[href="' + href + '"]').first()).toHaveText(/\S/);
+      await expect(page.locator(zona + 'a[href="' + href + '"]:not(nav a, footer a, header a)').first()).toHaveText(/\S/);
       await expect(page.locator('body')).not.toContainText('](' + destino + ')');
     });
+  }
+});
+
+test('sitemap público conserva Network sin los destinos que redirigen al panel', async ({ request }) => {
+  const res = await request.get('/sitemap.xml', { maxRedirects: 0 });
+  expect(res.status()).toBe(200);
+  const rutas = [...(await res.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+  expect(rutas).toContain('/network');
+  expect(rutas).toContain('/network/instructoras');
+  for (const ruta of ['/network/crear-perfil', '/network/terminos', '/network/privacidad']) {
+    expect(rutas).not.toContain(ruta);
   }
 });
