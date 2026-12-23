@@ -85,9 +85,9 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   {
     "slug": "bsport-vs-timp",
     "titulo": "bsport vs TIMP: diferencias para un estudio de pilates boutique",
-    "tituloSeo": "bsport vs TIMP en 2026: precio, app y diferencias",
-    "descripcion": "bsport o TIMP para tu estudio de pilates: precio, permanencia, prueba, app, cobros, Veri*Factu y sustituciones, con lo que dice hoy la web de cada uno.",
-    "resumen": "bsport y TIMP comparados para un estudio boutique de pilates con lo que publica hoy la web de cada uno: tabla lado a lado, para quién encaja cada uno y qué preguntar en la demo.",
+    "tituloSeo": "bsport vs TIMP para Pilates y yoga: bonos, reservas y precios",
+    "descripcion": "Compara bsport y TIMP para Pilates y yoga. Prueba en la demo si una cuota de dos clases de Reformer y dos de suelo respeta los límites al reservar y cancelar.",
+    "resumen": "bsport y TIMP comparados para un estudio boutique de pilates con la información publicada en la web de cada uno: tabla lado a lado, para quién encaja cada uno y qué preguntar en la demo.",
     "categoria": "software",
     "seccion": "Elegir software",
     "publicado": "2026-09-25",
@@ -98,8 +98,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/checklist-elegir-software-estudio",
       "/soluciones/cambiar-de-software"
     ],
-    "palabras": 1979,
-    "actualizado": "2026-10-07"
+    "palabras": 2162,
+    "actualizado": "2026-12-23"
   },
   {
     "slug": "alternativas-a-bsport",
@@ -118,7 +118,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/app-para-alumnas"
     ],
-    "palabras": 2616,
+    "palabras": 2622,
     "actualizado": "2026-12-23"
   },
   {
@@ -138,8 +138,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/sustituciones"
     ],
-    "palabras": 2512,
-    "actualizado": "2026-12-12"
+    "palabras": 2516,
+    "actualizado": "2026-12-23"
   },
   {
     "slug": "cuanto-cuesta-abrir-un-estudio-de-pilates",
