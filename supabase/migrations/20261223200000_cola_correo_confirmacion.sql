@@ -34,6 +34,11 @@ create index if not exists correo_confirmacion_reserva_studio_idx
 alter table public.correo_confirmacion_reserva enable row level security;
 revoke all on table public.correo_confirmacion_reserva from public, anon, authenticated;
 grant all on table public.correo_confirmacion_reserva to service_role;
+-- Regla del repo (supabase/tests/rls-doble-factor.test.ts): toda tabla con RLS lleva la restrictiva, aunque hoy
+-- `authenticated` no tenga permisos sobre ella.
+drop policy if exists exige_doble_factor on public.correo_confirmacion_reserva;
+create policy exige_doble_factor on public.correo_confirmacion_reserva as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 
 -- Mismo patrón que el resto de crons: sin nada pendiente no se llama a Vercel.
 select cron.unschedule('correo-confirmacion-reserva')

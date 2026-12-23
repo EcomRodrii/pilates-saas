@@ -13,6 +13,8 @@ select 'columnas que se leen', count(*) = 9
      ('sesiones', 'inicio'), ('sesiones', 'cancelada'), ('socios', 'email'),
      ('plantillas_email', 'tipo'), ('plantillas_email', 'enviar'))
 union all
+select 'función de doble factor', to_regprocedure('public.nivel_acceso_suficiente()') is not null
+union all
 select 'extensiones', count(*) = 2 from pg_extension where extname in ('pg_cron', 'pg_net')
 union all
 select 'nombre de cron libre', not exists (select 1 from cron.job where jobname = 'correo-confirmacion-reserva')
