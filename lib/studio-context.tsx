@@ -419,7 +419,7 @@ interface StudioContextValue {
   // significa «usa el de fábrica», nunca «no muestres nada».
   textosReservar: { titular: string; subtitulo: string; cta: string; sobreTitulo: string; sobreTexto: string; avisoQuiz: string; vacioTitulo: string; vacioTexto: string; confirmacion: string; listaEspera: string; ayuda: string; comoFunciona: string };
   /** Lo que el estudio ha elegido para su página de reservas (Configuración › Mi web). Apagado = como siempre. */
-  presentacionReservar: { logoHorizontal: boolean; fotoAncha: boolean; sinDescripcion: boolean };
+  presentacionReservar: { logoHorizontal: boolean; fotoAncha: boolean; sinDescripcion: boolean; sinInstructor: boolean; filtroDesplegable: boolean };
   /** Apariencia GUARDADA del widget incrustado. Los `?params=` la pisan. */
   aparienciaWidget: { fondo: string | null; fuente: string | null; ocultarPie: boolean; soloPestana: boolean; texto: 'auto' | 'claro' | 'oscuro' };
   /** Orden/visibilidad CRUDOS de las secciones de /reservar. Se guardan tal
@@ -1035,7 +1035,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     titular: '', subtitulo: '', cta: '', sobreTitulo: '', sobreTexto: '',
     avisoQuiz: '', vacioTitulo: '', vacioTexto: '', confirmacion: '', listaEspera: '', ayuda: '', comoFunciona: '',
   });
-  const [presentacionReservar, setPresentacionReservar] = useState({ logoHorizontal: false, fotoAncha: false, sinDescripcion: false });
+  const [presentacionReservar, setPresentacionReservar] = useState({ logoHorizontal: false, fotoAncha: false, sinDescripcion: false, sinInstructor: false, filtroDesplegable: false });
   // `radio`/`radioInput`(el legacy de radio de tarjeta) no viajan aquí a
   // propósito: hoy solo existen como parámetro de URL (`?radio=`), sin campo
   // persistido — mismo estado que tenía antes de esta fase. `forma`/
@@ -1350,11 +1350,13 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         linea: colorOn(p2.widgetLinea),
         relleno: colorOn(p2.widgetRelleno),
       });
-      const presentacion = pub as { reservarLogoHorizontal?: unknown; reservarFotoAncha?: unknown; reservarSinDescripcion?: unknown };
+      const presentacion = pub as { reservarLogoHorizontal?: unknown; reservarFotoAncha?: unknown; reservarSinDescripcion?: unknown; reservarSinInstructor?: unknown; reservarFiltroDesplegable?: unknown };
       setPresentacionReservar({
         logoHorizontal: presentacion.reservarLogoHorizontal === true,
         fotoAncha: presentacion.reservarFotoAncha === true,
         sinDescripcion: presentacion.reservarSinDescripcion === true,
+        sinInstructor: presentacion.reservarSinInstructor === true,
+        filtroDesplegable: presentacion.reservarFiltroDesplegable === true,
       });
       setTextosReservar({
         sobreTitulo: texto((pub as { reservarSobreTitulo?: unknown }).reservarSobreTitulo),

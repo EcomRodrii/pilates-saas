@@ -136,7 +136,8 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
         sesiones: pub.sesiones ?? [],
         tiposClase: pub.tiposClase ?? [],
         salas: pub.salas ?? [],
-        instructores: pub.instructores ?? [],
+        // El estudio puede no querer nombres de instructor en lo público (Configuración › Mi web).
+        instructores: pub.reservarSinInstructor === true ? [] : pub.instructores ?? [],
         spots: pub.spots ?? [],
         reservas: aforo.map(r => miasById.get(r.id) ?? r),
         planesTarifa: pub.planesTarifa ?? [],

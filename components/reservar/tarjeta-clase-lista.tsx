@@ -15,7 +15,9 @@ import { alFallarImagenServida, fotoPropia, imagenDeClase } from '@/lib/imagenes
 import { urlServida } from '@/lib/student/imagen-servida';
 import './tarjeta-clase-lista.css';
 
-export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentare = '', fotoAncha = false, sinDescripcion = false }: PropsTarjetaClase) {
+const NIVEL = { TODOS: 'Todos los niveles', PRINCIPIANTE: 'Iniciación', MEDIO: 'Intermedio', AVANZADO: 'Avanzado' } as const;
+
+export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentare = '', fotoAncha = false, sinDescripcion = false, conNivel = false }: PropsTarjetaClase) {
   const [entera, setEntera] = useState(false);
   const libres = Math.max(0, slot.aforoMaximo - slot.ocupadas);
   const lleno = libres <= 0;
@@ -56,6 +58,7 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
         <div className="tarjeta-lista__titulo">
           <p className="tarjeta-lista__rotulo">Clase</p>
           <h3>{slot.claseNombre}</h3>
+          {conNivel && <p className="tarjeta-lista__rotulo">{NIVEL[slot.nivel]}</p>}
         </div>
         <div className="tarjeta-lista__cuerpo">
           {nombre && (

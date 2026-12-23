@@ -1068,6 +1068,8 @@ export async function fetchPublicStudioData(
     reservarLogoHorizontal: temaPublicado?.reservarLogoHorizontal === true,
     reservarFotoAncha: temaPublicado?.reservarFotoAncha === true,
     reservarSinDescripcion: temaPublicado?.reservarSinDescripcion === true,
+    reservarSinInstructor: temaPublicado?.reservarSinInstructor === true,
+    reservarFiltroDesplegable: temaPublicado?.reservarFiltroDesplegable === true,
     reservarTitular: temaPublicado?.reservarTitular ?? null,
     reservarSubtitulo: temaPublicado?.reservarSubtitulo ?? null,
     reservarCta: temaPublicado?.reservarCta ?? null,

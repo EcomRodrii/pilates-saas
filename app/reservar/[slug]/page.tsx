@@ -192,7 +192,7 @@ function makeGoogleCalUrl(s: SesionRich, estudioNombre: string, estudioDireccion
     action: 'TEMPLATE',
     text: s.tipo?.nombre ?? 'Clase Pilates',
     dates: `${aFechaCal(s.inicio)}/${aFechaCal(s.fin)}`,
-    details: `Instructor: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
+    details: [s.instructor && `Instructor: ${s.instructor.nombre}`, s.sala && `Sala: ${s.sala.nombre}`].filter(Boolean).join(' · '),
     location: `${estudioNombre} · ${estudioDireccion}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -691,7 +691,13 @@ export default function ReservarPage() {
   // Chips de instructora — mismo criterio que "El equipo" (`queImparten`):
   // solo quien de verdad da clases (quita recepción/gerencia y bajas), para
   // no ofrecer un filtro que siempre da cero resultados.
-  const instructoresVisibles = useMemo(() => queImparten(instructores), [instructores]);
+  // Lo público sin nombres de instructor, si el estudio lo pide: las asignaciones siguen igual, solo no se enseñan.
+  // Las citas no: ahí se elige con quién.
+  const instructoresPublicos = useMemo(
+    () => (presentacionReservar.sinInstructor ? [] : instructores),
+    [instructores, presentacionReservar.sinInstructor],
+  );
+  const instructoresVisibles = useMemo(() => queImparten(instructoresPublicos), [instructoresPublicos]);
   // Chips combinados tipo+instructora del bloque sticky (diseño "Tentare
   // Portal Reservas"): "Todas" + un chip por tipo + un chip por instructora,
   // en una sola fila — dos filtros independientes (`filtroTipo`/
@@ -1278,7 +1284,7 @@ export default function ReservarPage() {
   const sesionesRich = useMemo(() => {
     const tiposById = new Map(tiposClase.map(t => [t.id, t]));
     const salasById = new Map(salas.map(x => [x.id, x]));
-    const instrById = new Map(instructores.map(i => [i.id, i]));
+    const instrById = new Map(instructoresPublicos.map(i => [i.id, i]));
     const ocupadasPorSesion = new Map<string, number>();
     for (const r of reservas) {
       if (r.estado === 'CANCELADA') continue;
@@ -1301,7 +1307,7 @@ export default function ReservarPage() {
       instructorOriginalNombre: instrById.get(originalPorSesion.get(s.id) ?? '')?.nombre ?? null,
       ocupadas: ocupadasPorSesion.get(s.id) ?? 0,
     }));
-  }, [sesiones, tiposClase, salas, instructores, reservas, sustitucionesConfirmadas, aforoApartadas]);
+  }, [sesiones, tiposClase, salas, instructoresPublicos, reservas, sustitucionesConfirmadas, aforoApartadas]);
 
   // La banda de cifras. Solo se cuentan datos que YA viajan en la carga
   // pública — nada se escribe a mano, y lo que no se puede contar no se pinta
@@ -3721,6 +3727,7 @@ export default function ReservarPage() {
                   onCambiarSemana={setLunesHorarioSemana}
                   onElegir={elegirClaseSemana}
                   filtros={filtrosChipsClases}
+                  filtroDesplegable={presentacionReservar.filtroDesplegable}
                   cargando={!dataLoaded}
                   error={dataLoaded && errorPublico ? { onReintentar: recargarPublico } : undefined}
                   vacio={{
@@ -3750,6 +3757,7 @@ export default function ReservarPage() {
                 // tira de 10 días.
                 estiloDias={configWidget?.diseno === 'ligero' ? 'grid' : 'dias'}
                 filtrosChips={filtrosChipsClases}
+                filtroDesplegable={presentacionReservar.filtroDesplegable}
                 vistaInicial={configWidget?.vistaInicial ?? 'todo'}
                 ocultarPrecio={configWidget?.ocultarPrecio ?? false}
                 ocultarNivel={configWidget?.ocultarNivel ?? false}
@@ -3985,10 +3993,10 @@ export default function ReservarPage() {
                 de diseño) — solo foto, nombre y lo que imparte; una tarjeta
                 pensada para escanear el equipo de un vistazo, no para leerlo.
                 El mismo carrusel que el widget «Instructoras». */}
-            {queImparten(instructores).length > 0 && (
+            {queImparten(instructoresPublicos).length > 0 && (
               <div style={{ marginTop: 38 }}>
                 <EquipoPublico
-                  instructores={instructores} sesiones={sesiones} tiposClase={tiposClase}
+                  instructores={instructoresPublicos} sesiones={sesiones} tiposClase={tiposClase}
                   etiqueta="El equipo" cabecera={<div style={eyebrow(9)}>EL EQUIPO</div>} compacta
                 />
               </div>
@@ -4045,7 +4053,7 @@ export default function ReservarPage() {
                 return (
                   <MiCuenta
                     t={tokensCalendario} secciones={['bonos', 'perfil']} socio={socioCompleto}
-                    reservas={reservas} sesiones={sesiones} tiposClase={tiposClase} salas={salas} instructores={instructores}
+                    reservas={reservas} sesiones={sesiones} tiposClase={tiposClase} salas={salas} instructores={instructoresPublicos}
                     suscripciones={suscripciones} planesTarifa={planesTarifa}
                     onCancelar={cancelarReserva} onAceptarOferta={aceptarOfertaEspera}
                     onActualizarPerfil={(cambios) => updateSocio(socia.socioId, cambios)}
@@ -4083,8 +4091,9 @@ export default function ReservarPage() {
         {tab === 'equipo' && (
           <div style={{ padding: `${cq(28, 3.4, 44)} 0 ${cq(36, 5, 64)}` }}>
             <EquipoPublico
-              instructores={instructores} sesiones={sesiones} tiposClase={tiposClase}
+              instructores={instructoresPublicos} sesiones={sesiones} tiposClase={tiposClase}
               etiqueta="Nuestro equipo"
+              vacio={presentacionReservar.sinInstructor ? 'El estudio no publica su equipo.' : undefined}
               cabecera={<h2 style={{ fontFamily: serif, fontWeight: pesoTitular('normal'), fontSize: cq(28, 6.5, 34), lineHeight: 1 }}>Nuestro equipo</h2>}
             />
           </div>
