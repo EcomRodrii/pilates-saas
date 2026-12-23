@@ -82,7 +82,10 @@ export async function POST(req: NextRequest) {
   if (!url || !anonKey) {
     return NextResponse.json({ error: 'Servicio no configurado.', errorCode: 'INVALIDO' }, { status: 503 });
   }
-  const auth = createClient(url, anonKey, { auth: { persistSession: false } });
+  // Sin `autoRefreshToken: false`, este cliente se queda en memoria renovando la
+  // sesión que se entrega abajo, y a la segunda renovación el testigo del móvil ya
+  // no vale: la app pedía entrar otra vez a las pocas horas (I-006).
+  const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
   // `email`, no `signup`: con `signup` gotrue solo mira el código de ALTA
   // (`confirmation_token`), y una cuenta que ya existe no recibe ese correo sino
