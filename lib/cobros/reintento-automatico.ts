@@ -73,6 +73,10 @@ export function reintentoAutomatico(p: {
 }): ReintentoAutomatico | null {
   const { recibo, cuota, clienta, ahora } = p;
   if (recibo.confirmacionPendienteDesde && recibo.estado === 'PENDIENTE') {
+    // Sin la cuenta no se puede saber si se cobró: se resuelve al reconectarla, no a mano.
+    if (!p.estudioConStripe) {
+      return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'Pago con tarjeta sin confirmar y Stripe desconectado. Vuelve a conectar la misma cuenta de Stripe para resolverlo; si no puedes, escríbenos.' };
+    }
     return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'Pendiente de confirmar: su banco pide que confirme el pago en la app. No se reintenta solo.' };
   }
   if (!recibo.proximoReintento) return null;

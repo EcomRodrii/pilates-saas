@@ -262,6 +262,9 @@ export async function soltarCobroDeMostradorDelRecibo(
   return mostrador;
 }
 
+// El intento vive en la cuenta donde se creó: con otra conectada, Stripe no lo encuentra.
+const MENSAJE_PAGO_POR_CONFIRMAR_SIN_COMPROBAR = 'Tiene un pago con tarjeta sin confirmar que no hemos podido comprobar en Stripe. Inténtalo otra vez; si has cambiado de cuenta de Stripe, vuelve a conectar la anterior o escríbenos.';
+
 /**
  * El pago online (enlace o app) que el recibo tenga guardado se CIERRA en Stripe
  * antes de cobrarlo por otra vía, para que la clienta no pueda pagarlo también:
@@ -285,13 +288,13 @@ export async function cerrarPagoOnlineDelRecibo(
     const s = await prepararStripe();
     // Sin la cuenta no se puede anular ni saber si se cobró: no se acepta otro cobro.
     if (s.tipo === 'sin-cuenta') {
-      return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: 'Tiene un pago con tarjeta sin confirmar y Stripe está desconectado. Vuelve a conectar la cuenta para anularlo antes de cobrarlo por otra vía.' };
+      return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: 'Tiene un pago con tarjeta sin confirmar y Stripe está desconectado. Vuelve a conectar la misma cuenta para anularlo antes de cobrarlo por otra vía; si no puedes, escríbenos.' };
     }
     const r = s.tipo === 'listo'
       ? await cancelarPagoPorConfirmar(s.stripe, s.cuenta, espera.stripe_payment_intent_id as string)
       : 'NO_SE_SABE';
     if (r === 'CON_DINERO') return { ok: false, motivo: 'YA_PAGADO_ONLINE', mensaje: MENSAJE_YA_PAGADO_ONLINE };
-    if (r === 'NO_SE_SABE') return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: MENSAJE_PAGO_ONLINE_SIN_COMPROBAR };
+    if (r === 'NO_SE_SABE') return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: MENSAJE_PAGO_POR_CONFIRMAR_SIN_COMPROBAR };
   }
   if (checkoutLeido) {
     const s = await prepararStripe();
