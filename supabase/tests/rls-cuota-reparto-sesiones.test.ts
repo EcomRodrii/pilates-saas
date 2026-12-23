@@ -197,15 +197,18 @@ test('la reserva queda vinculada a la cuota y al grupo que la paga', async () =>
   });
 });
 
-test('con el grupo agotado no se le gasta un bono que también cubre la clase', async () => {
+test('con el grupo agotado, la clase la paga un bono que la cubra (el tope es de la cuota, no del bono)', async () => {
   await conEstudio(A_TIEMPO, async c => {
     await c.cuota({ grupos: MIX4 });
-    const bono = await c.bono(5);
+    const bono = await c.bono(1);
     await c.si('reformer', '2028-01-19');
     await c.si('reformer', '2028-01-20');
-    await c.no('reformer', '2028-01-21');
+    const tercera = await c.si('reformer', '2028-01-21');
+    const { data: res } = await admin.from('reservas').select('cuota_suscripcion_id, bono_suscripcion_id').eq('id', tercera).single();
+    assert.deepEqual(res, { cuota_suscripcion_id: null, bono_suscripcion_id: bono });
     const { data } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', bono).single();
-    assert.equal(data?.sesiones_restantes, 5);
+    assert.equal(data?.sesiones_restantes, 0);
+    await c.no('reformer', '2028-01-22');
   });
 });
 

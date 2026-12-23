@@ -6,7 +6,7 @@ import { AlertTriangle, CalendarPlus } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useStudio } from '@/lib/studio-context';
 import { decidirReservaNueva, plazasOcupadas } from '@/lib/booking-logic';
-import { tieneEntitlementActivo } from '@/lib/bono-logic';
+import { cuotaDeBajaParaEsaClase, exigePlanAlReservar, tieneEntitlementActivo, ultimoDiaSinCoberturaPorBaja } from '@/lib/bono-logic';
 import { enPausaElDia, type PausaMembresia } from '@/lib/pausas/reglas';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import type { Socio } from '@/lib/types';
@@ -38,7 +38,7 @@ export function ReservarClase({ socio, lo = 'la', pausa = null, abierto, onCerra
 }
 
 function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: string; pausa: Pick<PausaMembresia, 'desde' | 'vuelveEl'> | null; onCerrar: () => void; onHecho: (texto: string) => void }) {
-  const { sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, addReserva } = useStudio();
+  const { sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, recuperaciones, studio, addReserva } = useStudio();
   // La hora se fija al abrir (React Compiler: nada de leer el reloj en render).
   const [ahora] = useState(() => new Date());
   const [elegida, setElegida] = useState<string | null>(null);
@@ -57,20 +57,24 @@ function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: 
         const tipo = tiposClase.find(t => t.id === s.tipoClaseId);
         const ocupadas = plazasOcupadas(s.id, reservas);
         const aforo = s.aforoMaximo ?? null;
+        // Con la baja pedida, la cuota no cubre las clases de después: solo un bono (que se dice) la paga.
+        const baja = cuotaDeBajaParaEsaClase(socio.id, suscripciones, planesTarifa, hoy, hoyEnEstudio(new Date(s.inicio)), s.tipoClaseId);
         return {
           sesion: s,
+          baja,
           tipo: tipo?.nombre ?? 'Clase',
           color: tipo?.color ?? 'var(--muted-foreground)',
           sala: salas.find(x => x.id === s.salaId)?.nombre ?? null,
           instructora: instructores.find(x => x.id === s.instructorId)?.nombre ?? null,
           libres: aforo === null ? null : Math.max(0, aforo - ocupadas),
           yaLaTiene: suyas.has(s.id),
-          cubre: tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy, s.tipoClaseId),
+          cubre: baja ? ultimoDiaSinCoberturaPorBaja(socio.id, suscripciones, planesTarifa, recuperaciones, hoy, hoyEnEstudio(new Date(s.inicio)), s.tipoClaseId,
+            exigePlanAlReservar(tipo?.reservaExigirPlan ?? studio?.reservaExigirPlan ?? true, planesTarifa)) === null : tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy, s.tipoClaseId),
           dia: hoyEnEstudio(new Date(s.inicio)),
           enPausa: pausa !== null && enPausaElDia(pausa, hoyEnEstudio(new Date(s.inicio))),
         };
       });
-  }, [sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, socio.id, ahora, hoy, pausa]);
+  }, [sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, recuperaciones, studio, socio.id, ahora, hoy, pausa]);
 
   const porDia = useMemo(() => {
     const m = new Map<string, typeof clases>();
@@ -152,7 +156,7 @@ function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: 
                           </span>
                         </span>
                         <span className={cn('shrink-0 text-right text-[12px]', c.libres === 0 ? 'text-warning' : 'text-muted-foreground')}>
-                          {c.yaLaTiene ? 'Ya la tiene' : c.enPausa ? 'En pausa' : !c.cubre ? 'Su plan no la cubre' : c.libres === null ? 'Sin límite' : c.libres === 0 ? 'Llena' : `${c.libres} ${c.libres === 1 ? 'libre' : 'libres'}`}
+                          {c.yaLaTiene ? 'Ya la tiene' : c.enPausa ? 'En pausa' : !c.cubre ? (c.baja ? `Su cuota acaba el ${fechaCorta(c.baja.ultimoDia)}` : 'Su plan no la cubre') : c.libres === null ? 'Sin límite' : c.libres === 0 ? 'Llena' : `${c.libres} ${c.libres === 1 ? 'libre' : 'libres'}`}
                         </span>
                       </button>
                     </li>
@@ -168,6 +172,12 @@ function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: 
             <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
               <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden />{error}
             </p>
+          )}
+          {seleccion?.baja?.bono && (
+            <p className="text-[12.5px] text-foreground">Su cuota acaba el {fechaCorta(seleccion.baja.ultimoDia)}: esta clase gasta su bono «{seleccion.baja.bono.plan.nombre}».</p>
+          )}
+          {clases.some(c => c.baja && !c.cubre) && (
+            <p className="text-[12.5px] text-muted-foreground">Las clases posteriores a su baja necesitan un bono, una clase suelta o una cuota nueva.</p>
           )}
           {seleccion && decision?.estado === 'LISTA_ESPERA' && (
             <p className="text-[12.5px] text-foreground">Está llena: entra en la lista de espera, en el puesto {decision.posicionEspera}. Si se libera una plaza, se le avisa.</p>
@@ -190,6 +200,10 @@ function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: 
       </DialogContent>
     </Dialog>
   );
+}
+
+function fechaCorta(dia: string): string {
+  return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${dia}T12:00:00Z`));
 }
 
 function hora(iso: string): string {

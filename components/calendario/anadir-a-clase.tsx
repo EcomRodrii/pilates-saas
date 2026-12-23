@@ -55,7 +55,7 @@ export interface ClientaElegible {
 
 export function AnadirAClase({
   sesionId, confirmadas, aforo, apartadas, onLiberarApartada, plataformas, clientas, avisar, onAvisar, hrefQr, showToast, onPlazaPlataforma,
-  coberturaDe, precio, sinPrecio, onAnadir, onCobrarYAnadir, onAnadirYCobrarDespues, onCortesia, hrefVenderBono,
+  coberturaDe, precio, sinPrecio, onAnadir, onCobrarYAnadir, onAnadirYCobrarDespues, onCortesia, sinCortesiaPorBaja, hrefVenderBono,
   cuotas, cuotaQueYaTiene, onDarCuota,
 }: {
   sesionId: string;
@@ -87,6 +87,8 @@ export function AnadirAClase({
   /** Apuntarla y dejarle el recibo pendiente para cobrarlo después (lo de antes). Mismo permiso que cobrar. */
   onAnadirYCobrarDespues: ((socioId: string) => Promise<boolean>) | null;
   onCortesia: (socioId: string) => void;
+  /** Su último día si la baja impide darle esta clase sin cobro: no se ofrece la cortesía. */
+  sinCortesiaPorBaja: (socioId: string) => string | null;
   /** A la caja con ella ya elegida; null si quien mira no cobra en caja. */
   hrefVenderBono: ((socioId: string) => string) | null;
   /** Las cuotas que cubren esta clase (`cuotasQueCubren`), para dársela a quien viene sin nada. */
@@ -400,10 +402,16 @@ export function AnadirAClase({
                             <Ticket size={14} aria-hidden />Venderle un bono
                           </Link>
                         )}
-                        <button type="button" onClick={() => { onCortesia(c.id); cerrar(); }}
-                          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted">
-                          <Gift size={14} aria-hidden />Cortesía, sin cargo
-                        </button>
+                        {sinCortesiaPorBaja(c.id) === null ? (
+                          <button type="button" onClick={() => { onCortesia(c.id); cerrar(); }}
+                            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted">
+                            <Gift size={14} aria-hidden />Cortesía, sin cargo
+                          </button>
+                        ) : (
+                          <p className="w-full text-[12.5px] text-muted-foreground" data-testid="sin-cortesia-baja">
+                            Su cuota acaba el {sinCortesiaPorBaja(c.id)!.split('-').reverse().join('/')}: esta clase no se puede dar sin cobro.
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}

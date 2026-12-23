@@ -88,6 +88,7 @@ import {
 import { hechosDeAsistencia, tieneHistorialPrevio } from '@/lib/clientas/estado';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { idReciboDeClaseSuelta } from '@/lib/cobros/recibo-de-cita';
+import { exigePlanAlReservar, ultimoDiaSinCoberturaPorBaja } from '@/lib/bono-logic';
 import { avisoClaseSueltaAlQuitar, clasesSueltasQueCubreSuCuota, cuotaQueYaTiene, cuotasQueCubren, importeDeClaseSuelta, motivoSinClaseSuelta, planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { esError, ventasPorAsignarDePlan } from '@/lib/pos/cliente';
 import { cicloYCobroDeAlta } from '@/lib/billing/prorrateo';
@@ -2890,7 +2891,7 @@ export default function Calendario() {
             marca: marca === 'fija' || marca === 'recuperacion' ? marca : null,
             // La clase suelta del mostrador lleva el id de la reserva (`crearReservaMostrador`).
             claseSuelta: suscripciones.some(x => x.id === `sus-suelta-${r.id}`),
-            cobertura: coberturaDeClase({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId, precioClaseSuelta: null }),
+            cobertura: coberturaDeClase({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId, precioClaseSuelta: null, diaClaseISO: hoyEnEstudio(new Date(sesionActual.inicio)) }),
             pagoCon: pagoConocido(r.bonoSuscripcionId, suscripciones, planesTarifa, todayStr),
             bonoAgotado: bonoAgotadoQueCubre({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId }),
           })
@@ -3358,6 +3359,7 @@ export default function Calendario() {
                   coberturaDe={socioId => lineaCoberturaMostrador(coberturaDeClase({
                     socioId, suscripciones, planesTarifa, hoyISO: hoyEnEstudio(),
                     tipoClaseId: sesionActual.tipoClaseId, precioClaseSuelta: precioSueltaDe(sesionActual.id),
+                    diaClaseISO: hoyEnEstudio(new Date(sesionActual.inicio)),
                   }))}
                   precio={precioSueltaDe(sesionActual.id)}
                   sinPrecio={sinPrecioSueltaDe(sesionActual.id)}
@@ -3365,6 +3367,9 @@ export default function Calendario() {
                   onCobrarYAnadir={mueveDinero ? ((socioId, metodo) => cobrarSueltaYAnadir(sesionActual.id, socioId, metodo)) : null}
                   onAnadirYCobrarDespues={mueveDinero ? (socioId => anadirYCobrarDespues(sesionActual.id, socioId)) : null}
                   onCortesia={socioId => void anadirCortesia(sesionActual.id, socioId)}
+                  sinCortesiaPorBaja={socioId => ultimoDiaSinCoberturaPorBaja(socioId, suscripciones, planesTarifa, recuperaciones, hoyEnEstudio(),
+                    hoyEnEstudio(new Date(sesionActual.inicio)), sesionActual.tipoClaseId,
+                    exigePlanAlReservar(tiposClase.find(t => t.id === sesionActual.tipoClaseId)?.reservaExigirPlan ?? studio?.reservaExigirPlan ?? true, planesTarifa))}
                   hrefVenderBono={puedeVer(rolActual, '/pos') ? (socioId => `/pos?clienta=${encodeURIComponent(socioId)}`) : null}
                   cuotas={cuotasQueCubren(planesTarifa, sesionActual.tipoClaseId).map(p => ({ id: p.id, nombre: p.nombre, precio: Number(p.precio) }))}
                   cuotaQueYaTiene={socioId => cuotaQueYaTiene(socioId, suscripciones, planesTarifa, hoyEnEstudio(), sesionActual.tipoClaseId)}
