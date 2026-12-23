@@ -156,6 +156,13 @@ test('⚠️ el mismo bono con la misma fecha de inicio, activo en una fila y te
   }
 });
 
+test('⚠️ dos activos de la misma tarifa con fechas distintas: solo entra uno', async () => {
+  for (const filas of enOrden(fila(0, 'Activa', { sesiones: 7 }), fila(0, 'Activa', { sesiones: 4, fechaInicio: '2098-12-01' }))) {
+    const r = await importar(filas);
+    assert.deepEqual([insertadas.length, insertadas[0].estado, r.duplicadas], [1, 'ACTIVA', 1]);
+  }
+});
+
 test('la misma fila repetida en el archivo entra una sola vez, activa o terminada', async () => {
   for (const f of [fila(0, 'Activa', { sesiones: 7 }), fila(0, 'Activa', { fechaInicio: null }), fila(0, 'Vencida'), fila(0, 'Baja', { fechaInicio: null })]) {
     const r = await importar([f, f]);

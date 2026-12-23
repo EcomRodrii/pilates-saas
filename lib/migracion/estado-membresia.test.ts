@@ -103,6 +103,16 @@ test('⚠️ una columna dudosa solo cuenta con una palabra clara: su «Baja» n
   for (const c of ['Fecha de alta', 'Provincia']) assert.equal(elegida(c), null, c);
 });
 
+test('⚠️ un «No» en la columna que pregunta si sigue activo no entra activo, se pregunte como se pregunte', () => {
+  for (const c of ['Activo o no', 'Activo (Sí o No)', 'Activo/No activo', 'Vigente o no', 'Paquete activo', 'Mensualidad activa', 'Activo a fecha de hoy', 'Activo 2026']) {
+    for (const v of ['No', 'N', 'False', '0']) for (const f of [una(c, v), una(`Estado;${c}`, `;${v}`)]) assert.ok(!entraActiva(f), `${c} = ${v}`);
+    assert.ok(entraActiva(una(c, 'Sí')), c);
+  }
+  // Lo que pregunta por otra cosa no cuenta, ni contradice a la del bono.
+  for (const c of ['Desactivado', 'Pausa activa', 'Descuento activo', 'Acceso activo']) assert.ok(entraActiva(una(c, 'No')), c);
+  assert.ok(entraActiva(una('Estado;Taquilla activa', 'Activo;No')));
+});
+
 test('una columna dudosa nunca le gana a la del estado ni la contradice', () => {
   for (const c of DUDOSAS) {
     for (const otra of ['Estado', 'Estado actual', 'Activa', 'Estado cliente', 'Estado de pago']) assert.equal(elegida(c, otra), otra, `${otra} antes que ${c}`);

@@ -67,6 +67,10 @@ const RE_SI_ESTA_ACTIVA = new RegExp(
 const RE_SI_ESTA_INACTIVA = /^((es|esta|is) |is)?inactiv[aeo]$/;
 /** «Activo/Baja», «¿Activa o caducada?»: no preguntan sí o no, pero sus valores son el estado. */
 const RE_ACTIVA_U_OTRO = /^(in)?activ[aeo]( [ao])? ((in)?activ[aeo]|bajas?|cancelad[ao]|cancell?ed|caducad[ao]|expirad[ao]|expired|vencid[ao]|finalizad[ao]|pausad[ao]|paused)( |$)/;
+/** Lo «activo» es otra cosa, o un recuento: ahí un «No» o un «0» no dicen nada del bono. */
+const RE_ACTIVO_DE_OTRA_COSA = palabra(
+  'pausa|congelacion|descuento|promocion|promo|cupon|acceso|app|last|centro|activ[ao]s|(des|re)?activad[ao]|(de)?activated',
+);
 const RE_NEGADA = /^(no|non|not|sin|nunca|never) /;
 
 /** El nombre de una columna en palabras sueltas: «isActive» = «is active», «Status (updated)» = «status updated». */
@@ -115,7 +119,9 @@ export function leerEstadoMembresia(celda: string | null | undefined, cabecera?:
   const dudoso = RE_COMPLETADO.test(texto) && (claras || confianza === 2 || confianza === 4);
   const estado = (dudoso ? null : POR_PALABRA.get(texto)) ?? (respondeQueSigueActiva(texto, columna) ? 'ACTIVA' : null);
   if (estado) return { estado };
-  if (claras && !RE_DICE_INACTIVA.test(texto)) return { estado: null };
+  // «Paquete activo: No» o «Activo o no: No» sí dicen que no sigue activo, aunque la pregunta no sea de las conocidas.
+  const niega = confianza === 3 && RE_NO.test(texto) && !RE_ACTIVO_DE_OTRA_COSA.test(columna);
+  if (claras && !niega && !RE_DICE_INACTIVA.test(texto)) return { estado: null };
   return {
     estado: null,
     motivo: `No sé qué hacer con el estado «${original.slice(0, 40)}»: no dice si está activa, en pausa, cancelada o caducada. ` +
@@ -152,7 +158,7 @@ function confianzaComoEstado(cabecera: string): Confianza | null {
   return /^(estado|status|estatus|situacion)$/.test(h) ? 1 : 2;
 }
 
-/** «Pausa activa», «Activado» o «Activa en el centro» quizá no hablen del bono: su «No» no dice nada, pero su «Baja» sí. */
+/** «Pausa activa», «Activado» o «Activa en el centro» quizá no hablen del bono: solo cuenta lo que se entienda. */
 const soloPalabrasClaras = (confianza: Confianza | null, columna: string) =>
   confianza === 6 || (confianza === 3 && ![RE_SI_ESTA_ACTIVA, RE_SI_ESTA_INACTIVA, RE_ACTIVA_U_OTRO, RE_NEGADA].some((re) => re.test(columna)));
 
@@ -184,7 +190,12 @@ export function lectorDeEstado(cabeceras: string[], mapeo: Readonly<Record<strin
     const contraria = otras.find(({ i, orden }) => {
       const otra = leerEstadoMembresia(fila[i], cabeceras[i]);
       if (otra.estado) return otra.estado !== 'ACTIVA' && (leido.estado === null || orden <= tope);
-      if (orden === 3) return otra.motivo !== undefined && respondeQueNoSigueActiva(limpia(fila[i]), nombreDeColumna(cabeceras[i]));
+      if (orden === 3) {
+        const [texto, columna] = [limpia(fila[i]), nombreDeColumna(cabeceras[i])];
+        // Con la del bono en «Activo», el «No» de una pregunta que no se conoce («Taquilla activa») no la contradice.
+        const pregunta = leido.estado === null || RE_DICE_INACTIVA.test(texto) || !soloPalabrasClaras(orden, columna);
+        return otra.motivo !== undefined && pregunta && respondeQueNoSigueActiva(texto, columna);
+      }
       return otra.motivo !== undefined && leido.estado === null;
     });
     if (!contraria) return leido;
