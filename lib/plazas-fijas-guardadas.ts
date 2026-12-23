@@ -26,7 +26,7 @@ export function enumerar(partes: readonly string[]): string {
 
 const motivo = (r: PlazaFijaGuardada) => r.sinSaldo
   ? 'no le quedan sesiones de esa actividad en su cuota'
-  : 'llena o cerrada';
+  : r.solapada ? 'se solapa con otra clase que ya tiene' : 'llena o cerrada';
 
 const fecha = (ymd: string) => fechaCortaEstudio(`${ymd}T12:00:00Z`);
 

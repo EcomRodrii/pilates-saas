@@ -352,3 +352,37 @@ test('reservar una clase fija reparte la bolsa por fecha entre todas las de la c
     assert.deepEqual((await c.reservasDe(a.socio)).sort(), [lun3, mie5, jue6].sort());
   } finally { await c.fin(); }
 });
+
+test('dos clases fijas que se solapan no se reservan las dos, ni a la vez ni en la pasada de cada noche', async () => {
+  const c = await montar(10, 2);
+  try {
+    const [tipo2, sala2, plan] = ['tc', 'sala', 'plan'].map(id);
+    await meter('tipos_clase', { id: tipo2, studio_id: c.s, nombre: 'Fuerza' });
+    await meter('salas', { id: sala2, studio_id: c.s, nombre: 'Sala 2', capacidad: 10 });
+    await meter('planes_tarifa', { id: plan, studio_id: c.s, nombre: 'Dos grupos', tipo: 'MENSUAL', precio: 90, plaza_fija_con_reparto: true,
+      reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: [c.tipo] }, { id: 'g2', sesiones: 2, tipos: [tipo2] }] });
+    const a = await c.clienta();
+    const cambio = await admin.from('suscripciones').update({ plan_id: plan }).eq('id', a.sus);
+    assert.ok(!cambio.error, cambio.error?.message);
+    const una: string[] = [];
+    const otra: string[] = [];
+    for (const inicio of LUNES.slice(0, 4)) {
+      una.push(await c.sesion(inicio));
+      const ses = id('ses');
+      otra.push(ses);
+      const media = new Date(inicio.getTime() + 30 * 60_000);
+      await meter('sesiones', { id: ses, studio_id: c.s, tipo_clase_id: tipo2, sala_id: sala2, aforo_maximo: 10,
+        inicio: media.toISOString(), fin: new Date(media.getTime() + 50 * 60_000).toISOString() });
+    }
+    const primera = await c.plazaFija(a.socio);
+    await meter('plazas_fijas', { id: id('pf'), studio_id: c.s, socio_id: a.socio, sala_id: sala2, tipo_clase_id: tipo2, dia_semana: 1,
+      hora_inicio: '13:30', vigencia_desde: '2028-01-01', estado: 'ACTIVA' });
+    const esperadas = [una[0], una[1], otra[2], otra[3]].sort();
+    const { error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: 3000, p_plaza_id: primera });
+    assert.ok(!error, error?.message);
+    assert.deepEqual((await c.reservasDe(a.socio)).sort(), esperadas);
+    const pasada = await admin.rpc('materializar_plazas_fijas_interno', { p_horizonte_dias: 3000, p_plaza_id: null, p_sesion_ids: [...una, ...otra] });
+    assert.ok(!pasada.error, pasada.error?.message);
+    assert.deepEqual((await c.reservasDe(a.socio)).sort(), esperadas);
+  } finally { await c.fin(); }
+});

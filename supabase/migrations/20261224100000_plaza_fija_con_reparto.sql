@@ -88,6 +88,32 @@ revoke all on function public.plaza_fija_saldo_fechas(text, text, text, timestam
 grant execute on function public.plaza_fija_sin_saldo(text, text, text, timestamptz) to service_role;
 grant execute on function public.plaza_fija_saldo_fechas(text, text, text, timestamptz[]) to service_role;
 
+-- Dos clases fijas que se solapan no se reservan las dos. El motor mira las reservas que ya existen, no las de su propia
+-- operación; fila a fila sí se ven. Va por orden de fecha y antes del disparador del reparto (orden alfabético).
+create or replace function public.saltar_plaza_fija_solapada()
+returns trigger
+language plpgsql
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  if exists (
+    select 1 from public.sesiones as s
+     where s.id = new.sesion_id and s.studio_id = new.studio_id
+       and public.socio_tiene_conflicto_horario(new.studio_id, new.socio_id, s.id, s.inicio, s.fin))
+  then
+    return null;
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.saltar_plaza_fija_solapada() from public, anon, authenticated;
+
+drop trigger if exists trg_plaza_fija_sin_solape on public.reservas;
+create trigger trg_plaza_fija_sin_solape
+  before insert on public.reservas
+  for each row when (new.id like 'res-pf-%')
+  execute function public.saltar_plaza_fija_solapada();
+
 -- Reservar UNA clase fija de una bolsa reserva a la vez todas las de esa clienta: así el saldo se reparte por fecha y no lo
 -- acapara la que se procesa primero. Sin bolsa no cambia nada.
 create or replace function public.plaza_fija_mismo_reparto(p_plaza_id text, p_studio_id text, p_socio_id text)

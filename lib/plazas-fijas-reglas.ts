@@ -42,6 +42,8 @@ export type ResultadoGuardarPlazaFija =
       primeraFecha: string | null;
       /** La próxima clase no se ha reservado porque no le quedan sesiones de esa actividad en su cuota repartida. */
       sinSaldo?: boolean;
+      /** La próxima clase no se ha reservado porque se solapa con otra que ya tiene. */
+      solapada?: boolean;
       /** Reservas del horario anterior que no se cancelan por no saber de qué actividad son. */
       sinAtribuir?: number;
       /** No se pudieron comprobar las reservas del horario anterior: no se canceló ninguna. */

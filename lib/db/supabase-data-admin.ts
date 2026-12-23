@@ -5567,6 +5567,7 @@ async function resumirProximaClase(admin: SupabaseClient, studioId: string, soci
     .find(s => !s.cancelada && sesionEncajaEnPlaza(plaza, s) && !sesionEnPausa(plaza, s.inicio));
   let primeraFecha: string | null = null;
   let sinSaldo = false;
+  let solapada = false;
   if (proxima) {
     const { data: reservada } = await admin.from('reservas').select('id')
       .eq('sesion_id', proxima.id).eq('socio_id', socioId).in('estado', ['CONFIRMADA', 'ASISTIDA']).maybeSingle();
@@ -5577,10 +5578,17 @@ async function resumirProximaClase(admin: SupabaseClient, studioId: string, soci
         p_studio_id: studioId, p_socio_id: socioId, p_tipo_clase_id: proxima.tipoClaseId, p_inicio: proxima.inicio,
       });
       sinSaldo = falta === true;
+      if (!sinSaldo) {
+        const { data: fin } = await admin.from('sesiones').select('fin').eq('id', proxima.id).eq('studio_id', studioId).maybeSingle();
+        const { data: choca } = await admin.rpc('socio_tiene_conflicto_horario', {
+          p_studio_id: studioId, p_socio_id: socioId, p_sesion_id: proxima.id, p_inicio: proxima.inicio, p_fin: fin?.fin ?? null,
+        });
+        solapada = choca === true;
+      }
     }
   }
 
-  return { primeraFecha, hayClaseProgramada: Boolean(proxima), sinSaldo };
+  return { primeraFecha, hayClaseProgramada: Boolean(proxima), sinSaldo, solapada };
 }
 
 /**
