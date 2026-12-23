@@ -201,6 +201,10 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     }
 
     let rechazo: string | null = null;
+    // Con una invitación, a dónde va después: a elegir estudio si ha entrado, o
+    // de vuelta a la invitación si no se ha podido (verificación en dos pasos,
+    // red…). Sin esto acababa en SU estudio de siempre sin saber que no se había unido.
+    let trasInvitacion: string | null = null;
     (async () => {
       // Ver lib/auth/normalizar-nombre-google.ts — se llama también desde
       // /network/acceso, que desde 2026-08-19 tiene su propio retorno de
@@ -317,6 +321,11 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           }
         }
         if (r.rechazo) rechazo = r.rechazo;
+        else if (r.vinculadas > 0 || r.yaEra) {
+          trasInvitacion = r.estudioId ? `/invitacion?estudio=${encodeURIComponent(r.estudioId)}` : null;
+        } else {
+          trasInvitacion = `/invitacion?token=${encodeURIComponent(token)}`;
+        }
       }
     })().finally(async () => {
       // La invitación no ha valido: se dice, y no se deja abierta una sesión que
@@ -339,6 +348,12 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       // acota a esos dos prefijos a propósito: aceptar cualquier destino
       // convertiría el login en un redirector abierto que se puede usar
       // para phishing con nuestro propio dominio.
+      if (trasInvitacion) {
+        if (session?.access_token) await confiarAntesDeEntrar(session.access_token);
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: el estado del panel tiene que rehacerse.
+        window.location.href = trasInvitacion;
+        return;
+      }
       const destino = new URLSearchParams(window.location.search).get('destino');
       const seguro = destino === '/interno' || destino?.startsWith('/interno/')
         || destino === '/oauth/authorize' || destino?.startsWith('/oauth/authorize?');

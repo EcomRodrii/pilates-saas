@@ -132,8 +132,9 @@ async function sesionAbierta(page: import('@playwright/test').Page, opciones: { 
         app_metadata: {}, user_metadata: { nombre: 'Otra' }, created_at: '2026-01-01T00:00:00Z',
       },
     }));
-    // Lo que deja «Crear mi cuenta» / «Ya tengo cuenta» al pulsarlo en /invitacion.
-    if (guardado) sessionStorage.setItem('pending_invitacion', token as string);
+    // Lo que deja «Crear mi cuenta» / «Ya tengo cuenta» al pulsarlo en /invitacion. Solo al
+    // llegar a /login: esto corre en CADA carga, y después de unirse se pasa a /invitacion.
+    if (guardado && location.pathname === '/login') sessionStorage.setItem('pending_invitacion', token as string);
   }, [STORAGE_KEY, TOKEN, opciones.tokenGuardado ?? false] as const);
 }
 
@@ -170,14 +171,14 @@ test.describe('Invitación: una sesión ya abierta no se une sola', () => {
     await sesionAbierta(page, { tokenGuardado: true });
     await page.route('**/api/**', route => json(route, {}));
     await page.route('**/rest/v1/**', route => json(route, []));
-    // Sin destino resuelto, /login no navega y se puede mirar lo que pasó.
-    await page.route('**/api/auth/destino-post-login**', () => new Promise(() => {}));
     const reclamos = await contarReclamos(page, { status: 200, body: { vinculadas: 1, estudioId: 'studio-test' } });
 
     await page.goto('/login');
 
     await expect.poll(() => reclamos.length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect(JSON.parse(reclamos[0])).toEqual({ token: TOKEN });
+    // Y va a elegir estudio, no al panel de siempre.
+    await expect(page).toHaveURL(/\/invitacion\?estudio=studio-test/, { timeout: 30_000 });
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('pending_invitacion'))).toBeNull();
   });
 
