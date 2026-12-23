@@ -70,6 +70,7 @@ import {
 import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
 import { mensajeDeFalloAlGuardar, mensajeHttp, mensajeSeguro, type ResultadoEscritura, type ResultadoAlta } from '@/lib/errores';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from '@/lib/reservar/vista-previa-sin-escrituras';
+import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 
 /**
  * Lo que de verdad ha pasado al intentar reservar.
@@ -5099,7 +5100,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // el día anterior) y el sellado de cada factura sin esperar.
     // Fuera lo que el cobro automático ya tiene programado (se cobraría dos veces);
     // y el servidor, como lote, deja fuera lo que tenga otro cobro en marcha.
-    const pendientes = recibos.filter(r => r.estado === 'PENDIENTE' && !r.proximoReintento && (!socioId || r.socioId === socioId));
+    const pendientes = pendientesDeGolpe(recibos, socioId);
     const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true);
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
     return { ...resumenDeLote(desenlaces), saltados: pendientes.filter(r => anulados.has(r.id)) };

@@ -21,3 +21,13 @@ export function entraEnCobroEnLote(r: ReciboParaCifras & { socioId?: string | nu
   if (s !== 'POR_COBRAR' && s !== 'IMPAGADO') return false;
   return !r.proximoReintento;
 }
+
+/**
+ * «Cobrar todos» / «Cobrar pendientes»: LA lista que se cuenta en el botón, se suma en el diálogo y se manda a cobrar.
+ * Fuera lo que tiene un cobro automático programado (se cobra solo, o desde su fila).
+ */
+export function pendientesDeGolpe<T extends { estado: string; socioId?: string | null; proximoReintento?: string | null }>(
+  recibos: T[], socioId?: string,
+): T[] {
+  return recibos.filter(r => r.estado === 'PENDIENTE' && !r.proximoReintento && (!socioId || r.socioId === socioId));
+}

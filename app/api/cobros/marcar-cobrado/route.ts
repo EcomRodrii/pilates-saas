@@ -90,13 +90,16 @@ export async function POST(req: NextRequest) {
   // En un cobro de varios, lo que tiene un cobro en marcha no se cobra (y el
   // propio UPDATE lo vuelve a exigir, por si cambia entre medias).
   const conCobroEnMarcha = new Set<string>();
+  // Y lo que tiene un cobro automático programado: la pantalla no lo manda, pero puede llevar datos viejos.
+  const conReintento = new Set<string>();
   let sinLeerCobrosEnMarcha = false;
   if (peticion.lote && !porElBanco) {
-    const { data, error: errEnMarcha } = await admin.from('recibos').select(`id, confirmacion_pendiente_desde, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}`)
+    const { data, error: errEnMarcha } = await admin.from('recibos').select(`id, confirmacion_pendiente_desde, proximo_reintento, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}`)
       .eq('studio_id', sesion.studioId).in('id', peticion.reciboIds);
     sinLeerCobrosEnMarcha = !!errEnMarcha;
     for (const fila of (data ?? []) as unknown as Record<string, unknown>[]) {
       if (COLUMNAS_COBRO_EN_MARCHA.some(col => col !== 'stripe_payment_intent_id' && !!fila[col]) || fila.confirmacion_pendiente_desde) conCobroEnMarcha.add(fila.id as string);
+      if (fila.proximo_reintento) conReintento.add(fila.id as string);
     }
   }
   // Uno a uno en el mostrador (también «Cobrar X €» de la ficha): antes de cobrar cada
@@ -124,6 +127,10 @@ export async function POST(req: NextRequest) {
     }
     if (conCobroEnMarcha.has(reciboId)) {
       resultados.push(resultadoNoCobrable(reciboId, MENSAJE_COBRO_EN_MARCHA_LOTE));
+      continue;
+    }
+    if (conReintento.has(reciboId)) {
+      resultados.push(resultadoNoCobrable(reciboId, 'Tiene un cobro automático programado: no entra en el cobro de varios. Cóbralo desde su fila.'));
       continue;
     }
     // La guardia de penalizaciones se lee JUSTO antes de cobrar cada recibo, no una vez al
