@@ -14,7 +14,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
-import { recordarTokenInvitacion } from '@/lib/equipo/invitacion-pendiente';
+import { CLAVE_INVITACION, olvidarTokenInvitacion, recordarTokenInvitacion } from '@/lib/equipo/invitacion-pendiente';
+import { ElegirEstudio } from '@/components/equipo/elegir-estudio';
+import { dbReclamarAccesoEquipo } from '@/lib/supabase-data';
+import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
+import { supabase } from '@/lib/db/supabase';
 
 interface Invitacion {
   yaVinculada: boolean;
@@ -35,14 +39,20 @@ function rutaApp(inv: Invitacion): string | null {
 }
 
 export default function PaginaInvitacion() {
-  const { user, signOut } = useAuth();
+  const { user, session, signOut } = useAuth();
+  // El estudio al que acaba de unirse (o `?estudio=` al volver de /login).
+  const [unido, setUnido] = useState<string | null>(null);
+  const [rechazo, setRechazo] = useState<string | null>(null);
   const [inv, setInv] = useState<Invitacion | null>(null);
   const [error, setError] = useState<string | null>(null);
   // FE-07: protección contra el doble clic (ver `continuar`).
   const [yendo, setYendo] = useState(false);
 
   const cargar = useCallback(async () => {
-    const token = new URLSearchParams(window.location.search).get('token');
+    const params = new URLSearchParams(window.location.search);
+    const estudio = params.get('estudio');
+    if (estudio) { setUnido(estudio); return; }
+    const token = params.get('token');
     if (!token) { setError('Falta el enlace de invitación.'); return; }
     try {
       const res = await fetch(`/api/public/invitacion?token=${encodeURIComponent(token)}`);
@@ -98,6 +108,54 @@ export default function PaginaInvitacion() {
     window.location.href = destino;
   }
 
+  // El enlace deja de estar pendiente: si se quedara guardado, cada entrada en esta
+  // pestaña volvería a intentar unirse con él.
+  async function olvidarEnlace() {
+    olvidarTokenInvitacion();
+    if (user?.user_metadata?.[CLAVE_INVITACION]) await supabase.auth.updateUser({ data: { [CLAVE_INVITACION]: null } }).catch(() => undefined);
+  }
+
+  // Seguir con lo suyo sin aceptar. El enlace del correo sigue valiendo.
+  async function irAMiPanel() {
+    if (yendo) return;
+    setYendo(true);
+    await olvidarEnlace();
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: el estado del panel tiene que rehacerse.
+    window.location.assign('/dashboard');
+  }
+
+  // Aceptar con la cuenta que ya está abierta: sin cerrar sesión para volver a
+  // entrar en la misma. El correo lo comprueba el servidor.
+  async function aceptar() {
+    const token = new URLSearchParams(window.location.search).get('token');
+    if (!token || !session || yendo) return;
+    setYendo(true); setRechazo(null);
+    let r = await dbReclamarAccesoEquipo(token);
+    if (!r.vinculadas && !r.yaEra && !r.rechazo) {
+      const paso = await pasoDobleFactorDelPanel(session.access_token);
+      // Navegador recordado: la sesión acaba de contar como verificada, así que ahora sí.
+      if (paso === 'recargar') r = await dbReclamarAccesoEquipo(token);
+      else if (paso !== 'ok') {
+        const volver = encodeURIComponent(`/invitacion?token=${encodeURIComponent(token)}`);
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: el estado del panel tiene que rehacerse.
+        window.location.assign(`/verificar-acceso?${paso === 'activar' ? 'activar=1&' : ''}volver=${volver}`);
+        return;
+      }
+    }
+    // Aceptada, o un «no» definitivo: en los dos casos ya no hay nada pendiente (igual que en /login).
+    if (r.vinculadas > 0 || r.yaEra || r.rechazo) await olvidarEnlace();
+    if (r.vinculadas > 0 || r.yaEra) {
+      if (r.estudioId) { window.history.replaceState(null, '', `/invitacion?estudio=${encodeURIComponent(r.estudioId)}`); setUnido(r.estudioId); }
+      else {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: el estado del panel tiene que rehacerse.
+        window.location.assign('/dashboard');
+      }
+      return;
+    }
+    setRechazo(r.rechazo ?? 'No hemos podido activar tu acceso. Inténtalo de nuevo en unos segundos.');
+    setYendo(false);
+  }
+
   function irALaApp(base: string) {
     const token = new URLSearchParams(window.location.search).get('token');
     window.location.href = token
@@ -105,7 +163,17 @@ export default function PaginaInvitacion() {
       : base;
   }
 
+  const botonMiPanel = user && (
+    <button
+      type="button" onClick={() => void irAMiPanel()} disabled={yendo} data-testid="invitacion-mi-panel"
+      className="text-[13px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-60"
+    >
+      Ahora no, ir a mi panel
+    </button>
+  );
   const caja = 'w-full max-w-sm rounded-2xl border border-border bg-card px-6 py-7 text-center flex flex-col gap-3';
+
+  if (unido) return <ElegirEstudio estudioInvitado={unido} />;
 
   if (error) {
     return (
@@ -114,6 +182,7 @@ export default function PaginaInvitacion() {
           <h1 className="text-[17px] font-bold text-foreground">Invitación no disponible</h1>
           <p className="text-[13.5px] text-muted-foreground">{error}</p>
           <p className="text-[12.5px] text-muted-foreground">Pídele a tu estudio que te la envíe de nuevo.</p>
+          {botonMiPanel}
         </div>
       </main>
     );
@@ -137,9 +206,33 @@ export default function PaginaInvitacion() {
           <p className="text-[13.5px] text-muted-foreground">
             Tu cuenta de <strong className="text-foreground">{inv.estudio}</strong> ya está activa. Entra normalmente.
           </p>
-          <a href={app ?? '/login'} className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold">
-            {app ? `Abrir la app de ${inv.estudio}` : 'Iniciar sesión'}
-          </a>
+          {rechazo && <p role="alert" data-testid="invitacion-no-aceptada" className="text-[12.5px] text-destructive">{rechazo}</p>}
+          {app ? (
+            <a href={app} className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold">
+              Abrir la app de {inv.estudio}
+            </a>
+          ) : (
+            // Con el enlace, no a secas: quien tiene además otro estudio acabaría en ese sin que nada lo dijera.
+            <>
+              {user && (
+                <button
+                  type="button" onClick={() => void aceptar()} disabled={yendo} data-testid="invitacion-entrar"
+                  className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold break-all disabled:opacity-60"
+                >
+                  Entrar con {user.email}
+                </button>
+              )}
+              <button
+                type="button" onClick={() => void continuar(true)} disabled={yendo} data-testid="invitacion-ya-tengo-cuenta"
+                className={user
+                  ? 'px-4 py-2.5 rounded-xl border border-border text-[13.5px] font-semibold text-foreground hover:bg-muted disabled:opacity-60'
+                  : 'mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold disabled:opacity-60'}
+              >
+                {user ? 'Entrar con otra cuenta' : 'Iniciar sesión'}
+              </button>
+              {botonMiPanel}
+            </>
+          )}
         </div>
       </main>
     );
@@ -194,15 +287,27 @@ export default function PaginaInvitacion() {
           </div>
         )}
 
+        {rechazo && <p role="alert" data-testid="invitacion-no-aceptada" className="text-[12.5px] text-destructive">{rechazo}</p>}
+
         {user && (
-          <p className="text-[12.5px] text-warning">
-            Ahora mismo hay otra sesión abierta ({user.email}). Se cerrará al continuar.
-          </p>
+          <>
+            <button
+              type="button" onClick={() => void aceptar()} disabled={yendo} data-testid="invitacion-aceptar"
+              className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold break-all disabled:opacity-60"
+            >
+              Aceptar con {user.email}
+            </button>
+            <p className="text-[12.5px] text-muted-foreground">
+              ¿No es ese el correo de la invitación? Al crear otra cuenta o iniciar sesión se cierra esta.
+            </p>
+          </>
         )}
 
         <button
           type="button" onClick={() => void continuar()} disabled={yendo}
-          className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold disabled:opacity-60"
+          className={user
+            ? 'px-4 py-2.5 rounded-xl border border-border text-[13.5px] font-semibold text-foreground hover:bg-muted disabled:opacity-60'
+            : 'mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold disabled:opacity-60'}
         >
           {user ? 'Cerrar sesión y crear mi cuenta' : 'Crear mi cuenta'}
         </button>
@@ -212,6 +317,7 @@ export default function PaginaInvitacion() {
         >
           Ya tengo cuenta: iniciar sesión
         </button>
+        {botonMiPanel}
       </div>
     </main>
   );
