@@ -653,6 +653,8 @@ export const DEFAULT_THEME: ThemeConfig = {
  */
 export const CAMPOS_DEL_ESTUDIO = [
   'faviconUrl', 'navPortal', 'redesSociales',
+  // Cómo se enseña SU página de reservas: instalar otro tema no puede volver a publicar lo que ocultó.
+  'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion', 'reservarSinInstructor', 'reservarFiltroDesplegable',
   'seoTitulo', 'seoDescripcion', 'seoImagenUrl',
   // Mismo motivo: el titular que el estudio escribe para SU web no es aspecto,
   // y cambiar de tema no puede borrárselo.

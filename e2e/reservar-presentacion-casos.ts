@@ -152,6 +152,9 @@ export function pruebasDePresentacion() {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(tamano.width);
         await captura(page, `sobria-${nombre}`);
         await fila(page, 'Reformer').click();
+        // Se espera a la pantalla siguiente (la lista se quita) antes de buscar el nombre en ella.
+        await expect(fila(page, 'Mat')).toBeHidden();
+        await expect(page.locator('text=Reformer >> visible=true').first()).toBeVisible();
         await expect(page.getByText(/\bAna\b/)).toHaveCount(0);
       });
     }

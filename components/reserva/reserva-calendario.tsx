@@ -859,7 +859,9 @@ export function ReservaCalendario({
             }}
           />
           {filtrosChips && filtrosChips.length > 0 && (() => {
-            const deTipo = filtrosChips.filter(c => c.grupo !== 'instructora');
+            const actividades = filtrosChips.filter(c => c.grupo !== 'instructora');
+            // Desplegable con una sola actividad: no hay nada que elegir, ni separador que pintar.
+            const deTipo = filtroDesplegable && actividades.length < 3 ? [] : actividades;
             const deInstructora = filtrosChips.filter(c => c.grupo === 'instructora');
             const pintarChip = (chip: (typeof filtrosChips)[number]) => (
                 <button
@@ -908,7 +910,7 @@ export function ReservaCalendario({
                 )}
                 {deInstructora.length > 0 && (
                   <>
-                    <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '4px 4px', background: t.line, flexShrink: 0 }} />
+                    {deTipo.length > 0 && <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '4px 4px', background: t.line, flexShrink: 0 }} />}
                     <div role="group" aria-label="Filtrar por instructor" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                       {deInstructora.map(pintarChip)}
                     </div>

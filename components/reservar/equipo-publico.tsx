@@ -29,6 +29,8 @@ interface Props {
   etiqueta: string;
   /** La cabecera es un rótulo pequeño y no un titular: menos aire debajo. */
   compacta?: boolean;
+  /** Qué se dice cuando no hay a quién enseñar. */
+  vacio?: string;
 }
 
 const marca = 'var(--portal-brand)';
@@ -115,7 +117,7 @@ const flecha: CSSProperties = {
   cursor: 'pointer', transition: 'background .15s ease, opacity .15s ease',
 };
 
-export function EquipoPublico({ instructores, sesiones, tiposClase, cabecera, etiqueta, compacta = false }: Props) {
+export function EquipoPublico({ instructores, sesiones, tiposClase, cabecera, etiqueta, compacta = false, vacio = 'Pronto conocerás a nuestro equipo.' }: Props) {
   const equipo = queImparten(instructores);
   const tiposPorPersona = tiposQueImparte(sesiones, tiposClase);
   const idLista = useId();
@@ -159,7 +161,7 @@ export function EquipoPublico({ instructores, sesiones, tiposClase, cabecera, et
       <div>
         {cabecera}
         <p role="status" style={{ fontSize: 14, color: 'var(--portal-muted)', marginTop: 14 }}>
-          Pronto conocerás a nuestro equipo.
+          {vacio}
         </p>
       </div>
     );

@@ -192,7 +192,7 @@ function makeGoogleCalUrl(s: SesionRich, estudioNombre: string, estudioDireccion
     action: 'TEMPLATE',
     text: s.tipo?.nombre ?? 'Clase Pilates',
     dates: `${aFechaCal(s.inicio)}/${aFechaCal(s.fin)}`,
-    details: `Instructor: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
+    details: [s.instructor && `Instructor: ${s.instructor.nombre}`, s.sala && `Sala: ${s.sala.nombre}`].filter(Boolean).join(' · '),
     location: `${estudioNombre} · ${estudioDireccion}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -4090,6 +4090,7 @@ export default function ReservarPage() {
             <EquipoPublico
               instructores={instructoresPublicos} sesiones={sesiones} tiposClase={tiposClase}
               etiqueta="Nuestro equipo"
+              vacio={presentacionReservar.sinInstructor ? 'El estudio no publica su equipo.' : undefined}
               cabecera={<h2 style={{ fontFamily: serif, fontWeight: pesoTitular('normal'), fontSize: cq(28, 6.5, 34), lineHeight: 1 }}>Nuestro equipo</h2>}
             />
           </div>

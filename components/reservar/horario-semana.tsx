@@ -110,7 +110,9 @@ export function HorarioSemana({ slots, hoy, lunes, onCambiarSemana, onElegir, fi
     anteriorRef.current?.focus();
   }, [lunesVisible]);
 
-  const deTipo = (filtros ?? []).filter(c => c.grupo !== 'instructora');
+  const actividades = (filtros ?? []).filter(c => c.grupo !== 'instructora');
+  // Desplegable con una sola actividad: no hay nada que elegir, ni separador que pintar.
+  const deTipo = filtroDesplegable && actividades.length < 3 ? [] : actividades;
   const deInstructora = (filtros ?? []).filter(c => c.grupo === 'instructora');
 
   return (
@@ -168,7 +170,7 @@ export function HorarioSemana({ slots, hoy, lunes, onCambiarSemana, onElegir, fi
           )}
           {deInstructora.length > 0 && (
             <>
-              <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '6px 4px', background: 'var(--portal-line)', flexShrink: 0 }} />
+              {deTipo.length > 0 && <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '6px 4px', background: 'var(--portal-line)', flexShrink: 0 }} />}
               <div role="group" aria-label="Filtrar por instructor" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                 {deInstructora.map(c => <ChipFiltro key={c.id} chip={c} />)}
               </div>
