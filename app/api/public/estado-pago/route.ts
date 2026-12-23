@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { textoTopes } from '@/lib/student/saldo-bono';
+import { topesDeCompra } from '@/lib/student/saldo-bono';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit, rateLimit } from '@/lib/rate-limit';
 import { retryAfterSeconds, tooManyRequestsResponse } from '@/lib/rate-limit-core';
@@ -215,10 +215,22 @@ async function compraDelPago(
       .from('planes_tarifa').select('*').eq('id', sus.plan_id as string).eq('studio_id', studioId).maybeSingle();
     nombre = (plan?.nombre as string | null | undefined) ?? null;
     reparto = plan?.reparto_sesiones ?? null;
-    topes = textoTopes({
+    // Los topes por actividad viven aparte; sin ellos una cuota solo limitada por tipo se anunciaba ilimitada.
+    const { data: porTipo } = await admin.from('plan_tipos_clase')
+      .select('tipo_clase_id, limite_semanal').eq('plan_id', sus.plan_id as string).eq('studio_id', studioId);
+    const limitePorTipo = Object.fromEntries((porTipo ?? [])
+      .filter(f => Number(f.limite_semanal) > 0).map(f => [f.tipo_clase_id as string, Number(f.limite_semanal)]));
+    const nombres: Record<string, string> = {};
+    if (Object.keys(limitePorTipo).length > 0) {
+      const { data: tipos } = await admin.from('tipos_clase')
+        .select('id, nombre').eq('studio_id', studioId).in('id', Object.keys(limitePorTipo));
+      for (const t of tipos ?? []) nombres[t.id as string] = t.nombre as string;
+    }
+    topes = topesDeCompra({
       limiteSemanal: plan?.limite_semanal as number | null | undefined,
       limiteMensual: plan?.limite_mensual as number | null | undefined,
-    }, {});
+      limitePorTipo,
+    }, nombres);
   }
   return compraDeSuscripcion(
     sus as { estado: string | null; sesiones_restantes: number | null; fecha_fin: string | null },

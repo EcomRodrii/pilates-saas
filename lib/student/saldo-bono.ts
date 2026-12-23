@@ -95,3 +95,9 @@ export function textoTopes(
   }
   return partes.length > 0 ? partes.join(' · ') : null;
 }
+
+/** Lo que dice la confirmación de una compra: con algún tope, nunca queda en `null` (se leería «ilimitadas»). */
+export function topesDeCompra(b: Parameters<typeof textoTopes>[0], nombresTipo: Record<string, string>): string | null {
+  const hayPorTipo = Object.values(b.limitePorTipo ?? {}).some(n => n > 0);
+  return textoTopes(b, nombresTipo) ?? (hayPorTipo ? 'con máximo semanal por actividad' : null);
+}

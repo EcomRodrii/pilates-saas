@@ -1,3 +1,4 @@
+import { topesDeCompra } from './saldo-bono.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { esperaAntesDe, leerEstadoCompra, resumenDeCompra } from './estado-compra-reglas.ts';
@@ -68,4 +69,10 @@ test('recibo: «pagado» solo con el recibo COBRADO leído por el servidor', () 
 test('una cuota recién comprada con máximo dice su máximo, no «ilimitadas»', () => {
   const c = { entregada: true as const, plan: 'Mensual', sesionesRestantes: null, fechaFin: null, topes: '8 clases al mes' };
   assert.equal(resumenDeCompra(c), 'Mensual activo · 8 clases al mes');
+});
+
+test('una cuota con tope solo por actividad no se confirma como ilimitada, tampoco sin el nombre del tipo', () => {
+  assert.equal(topesDeCompra({ limitePorTipo: { a: 2 } }, { a: 'Yoga' }), 'Yoga: 2 a la semana');
+  assert.equal(topesDeCompra({ limitePorTipo: { a: 2 } }, {}), 'con máximo semanal por actividad');
+  assert.equal(topesDeCompra({ limitePorTipo: {} }, {}), null);
 });
