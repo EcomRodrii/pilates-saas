@@ -918,6 +918,8 @@ export default function ReservarPage() {
   // Estudio sin menores: declaración «18 años o más» de la invitada (sí/no; no se guarda).
   const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const [mayorDeEdadDecl, setMayorDeEdadDecl] = useState(false);
+  // Solo al dar de alta: quien ya tiene ficha firma los términos sin declarar la edad.
+  const pideEdadEnContrato = exigeMayorDeEdad && !socia?.socioId;
 
   // Documento legal a mostrar en modal (texto renderizado por React → escapado;
   // sustituye al document.write con HTML sin escapar, que era un vector XSS).
@@ -2300,6 +2302,7 @@ export default function ReservarPage() {
     if (firmando || firmandoRef.current) return;
     firmandoRef.current = true;
     setFirmando(true);
+    setGateError('');
     try {
       if (socia?.socioId) {
         const res = await updateSocio(socia.socioId, {
@@ -4940,6 +4943,20 @@ export default function ReservarPage() {
                     He leído y acepto los términos de servicio y la política de privacidad.
                   </span>
                 </label>
+                {/* Sin esta casilla, el alta de un estudio sin menores se rechazaba siempre. */}
+                {pideEdadEnContrato && (
+                  <label className="flex items-start gap-2.5 mb-4 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={mayorDeEdadDecl}
+                      onChange={e => setMayorDeEdadDecl(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--portal-ink)]"
+                    />
+                    <span className="text-[var(--portal-ink)] text-xs leading-relaxed">
+                      Tengo 18 años o más. {studio?.nombre ?? 'El estudio'} no admite menores; es una declaración tuya, no te pedimos ningún documento.
+                    </span>
+                  </label>
+                )}
                 <label className="flex items-start gap-2.5 mb-1 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -4955,12 +4972,17 @@ export default function ReservarPage() {
                   <summary className="cursor-pointer text-[var(--portal-ink)] font-medium">Qué acepto</summary>
                   {textoConsentimientoMarketing({ nombre: studio?.nombre })}
                 </details>
+                {gateError && (
+                  <div role="alert" className="mb-3 px-4 py-3 rounded-xl text-sm text-destructive bg-destructive/10 border border-destructive/30" style={{ color: colorPeligro }}>
+                    {gateError}
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button onClick={() => setLoginStep('login')}
                     className={`${BOTON_SECUNDARIO} flex-1`}>
                     Volver
                   </button>
-                  <button onClick={handleSignContract} disabled={!terminosAceptados || firmando}
+                  <button onClick={handleSignContract} disabled={!terminosAceptados || (pideEdadEnContrato && !mayorDeEdadDecl) || firmando}
                     className={`${BOTON_PRIMARIO} flex-[2]`}
                     style={{ backgroundColor: PRIMARY }}>
                     {firmando ? 'Guardando…' : 'Aceptar y continuar →'}
