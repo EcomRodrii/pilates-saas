@@ -7,6 +7,7 @@ import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from './remitente.ts';
 import { conReintentoResend } from './resend-reintentos.ts';
 import { enTandas } from '../en-tandas.ts';
+import { AVISOS_A_LA_VEZ } from './ritmo.ts';
 
 // Envío server-side del email de "cambio de clase" (instructora y/o
 // hora/sala) a un lote de socias ya resueltas por el servidor (sociasDeSesion,
@@ -50,9 +51,8 @@ export async function enviarEmailesCambioClase(
   // Asunto según qué cambió de verdad — mismo criterio que /api/emails/send.
   const motivoAsunto = datos.cambioHora || datos.cambioSala ? 'Cambio de horario' : 'Cambio de instructor';
 
-  // De cuatro en cuatro: Resend admite 10 peticiones por segundo para toda la cuenta (también las de acceso), y un
-  // cambio de serie con decenas de destinatarias a la vez perdía las que pasaran de ahí.
-  const resultados = await enTandas(validas, 4, async d => {
+  // Por tandas y no todas a la vez (ver `AVISOS_A_LA_VEZ`).
+  const resultados = await enTandas(validas, AVISOS_A_LA_VEZ, async d => {
     // Una que falle no puede dejar sin avisar a las siguientes.
     try {
       const varsPlantilla = { nombre: d.nombre, clase: datos.claseNombre };

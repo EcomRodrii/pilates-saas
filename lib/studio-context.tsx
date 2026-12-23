@@ -236,6 +236,7 @@ import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
 import { enTandas } from '@/lib/en-tandas';
+import { AVISOS_A_LA_VEZ } from '@/lib/emails/ritmo';
 import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarPlanServidor, reactivarSuscripcionServidor, CODIGO_RESPUESTA_PERDIDA, type ReciboAsignado, type ResultadoReactivacion } from '@/lib/api-client';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
@@ -3954,8 +3955,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Clase, fecha, hora, sala e instructora las pone el servidor desde la BD.
     const pendientes = sesionesCanceladas.flatMap(ses => reservas
       .filter(r => r.sesionId === ses.id && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA')));
-    // De cuatro en cuatro: una serie entera a la vez pasaba del límite por segundo del proveedor de correo.
-    const envios = await enTandas(pendientes, 4, async r => {
+    // Por tandas y no la serie entera a la vez (ver `AVISOS_A_LA_VEZ`).
+    const envios = await enTandas(pendientes, AVISOS_A_LA_VEZ, async r => {
       const socia = socios.find(s => s.id === r.socioId);
       if (!socia?.email) return null;
       return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId: r.sesionId });
