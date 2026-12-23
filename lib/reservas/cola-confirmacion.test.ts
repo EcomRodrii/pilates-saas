@@ -359,6 +359,27 @@ test('sin anotación de la web, o sin la tabla, avisa el camino de siempre', asy
   assert.equal(await anunciar(), false);
 });
 
+test('si no se puede anotar que subió sola, sale un solo correo: el directo', async () => {
+  await subeSola();
+  falla = (tabla, metodo, cuerpo) => tabla === TABLA && metodo === 'PATCH' && cuerpo?.motivo === 'plaza-liberada';
+  assert.equal(await anunciar(), false);
+  falla = () => false;
+  for (const f of bd[TABLA]) f.proximo_intento_en = ahora(-1000);
+  await barrer();
+  assert.deepEqual(claves(), []);
+});
+
+test('cuota del proveedor agotada hasta que empieza la clase: incidencia, no descarte mudo', async () => {
+  preparar();
+  await anotar('res-1');
+  reservar();
+  bd.sesiones[0].inicio = ahora(-1000);
+  for (const f of bd[TABLA]) f.proximo_intento_en = ahora(-1000);
+  await barrer();
+  assert.equal(fila().estado, 'FALLIDA');
+  assert.match(String(fila().ultimo_error), /sin haberlo enviado/);
+});
+
 /** `n` reservas anotadas de la web sobre una clase. */
 async function llenar(n: number, prefijo: string, sesion: string) {
   for (let i = 0; i < n; i++) {

@@ -30,7 +30,9 @@ const fichero = (ruta: string) => readFileSync(new URL(`../${ruta}`, import.meta
 
 test('ensayo: la vuelta atrás quita tabla y cron, el preflight da limpio y la migración vuelve a entrar', async () => {
   const deshacer = new Error('solo es un ensayo');
-  await sql.begin(async (tx) => {
+  const ensayar = () => sql.begin(async (tx) => {
+    // Otros ficheros usan `studios` a la vez: se cede antes de que salte el interbloqueo y se repite.
+    await tx.unsafe(`set local lock_timeout = '250ms'`);
     await tx.unsafe(fichero('verificacion/correo-confirmacion/revertir.sql'));
     const [{ tabla }] = await tx<{ tabla: string | null }[]>`select to_regclass('public.correo_confirmacion_reserva')::text as tabla`;
     assert.equal(tabla, null);
@@ -42,5 +44,15 @@ test('ensayo: la vuelta atrás quita tabla y cron, el preflight da limpio y la m
     const [{ vuelve }] = await tx<{ vuelve: string | null }[]>`select to_regclass('public.correo_confirmacion_reserva')::text as vuelve`;
     assert.equal(vuelve, 'correo_confirmacion_reserva');
     throw deshacer;
-  }).catch((e) => { if (e !== deshacer) throw e; });
+  });
+  for (let intento = 0; ; intento++) {
+    try {
+      await ensayar();
+    } catch (e) {
+      if (e === deshacer) return;
+      const codigo = (e as { code?: string }).code;
+      if ((codigo !== '55P03' && codigo !== '40P01') || intento >= 60) throw e;
+      await new Promise((r) => setTimeout(r, 50 + Math.random() * 150));
+    }
+  }
 });

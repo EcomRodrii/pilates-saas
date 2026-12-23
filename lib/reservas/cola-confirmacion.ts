@@ -60,6 +60,10 @@ type Vigente =
   | { que: 'esperar' }
   | { que: 'descartar'; motivo: string };
 
+// Confirmada, sin correo y con la clase empezada: no es un descarte, es un correo que se ha perdido (p. ej. la cuota
+// del proveedor agotada toda la tarde). Queda FALLIDA y avisa.
+const SIN_ENVIAR_A_TIEMPO = 'la clase empezó sin haberlo enviado';
+
 const iso = (ms: number) => new Date(ms).toISOString();
 
 async function leer<T>(consulta: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T | null> {
@@ -91,7 +95,7 @@ async function vigente(admin: SupabaseClient, studioId: string, reservaId: strin
   const tipo = ([motivo, 'reserva'] as TipoAviso[]).find((t) => !apagados.has(INTERRUPTOR[t]));
   if (!tipo) return { que: 'descartar', motivo: 'apagado por el estudio' };
   if (!sesion || sesion.cancelada) return { que: 'descartar', motivo: 'clase cancelada' };
-  if (Date.parse(sesion.inicio) <= Date.now()) return { que: 'descartar', motivo: 'la clase ya empezó' };
+  if (Date.parse(sesion.inicio) <= Date.now()) return { que: 'descartar', motivo: SIN_ENVIAR_A_TIEMPO };
   if (!socia?.email) return { que: 'descartar', motivo: 'sin correo al que escribir' };
   return { que: 'enviar', socioId, sesionId, inicio: sesion.inicio, email: socia.email, tipo, apagados };
 }
@@ -123,9 +127,16 @@ export async function anunciarPlazaLiberada(
   admin: SupabaseClient, p: { studioId: string; reservaId: string; bonoConsumido: boolean },
 ): Promise<boolean> {
   try {
-    const marcada = await admin.from(TABLA).update({ motivo: 'plaza-liberada', bono_consumido: p.bonoConsumido })
+    const marcar = () => admin.from(TABLA).update({ motivo: 'plaza-liberada', bono_consumido: p.bonoConsumido })
       .eq('reserva_id', p.reservaId).eq('studio_id', p.studioId).eq('estado', 'PENDIENTE').select('reserva_id');
-    if (marcada.error) return false;
+    let marcada = await marcar();
+    if (marcada.error) marcada = await marcar();
+    if (marcada.error) {
+      // Se avisará por la vía directa: que el barrido no mande después un segundo correo. Sin la tabla no hace nada.
+      await admin.from(TABLA).update({ estado: 'DESCARTADA', ultimo_error: 'avisada sin la cola', mensaje: null })
+        .eq('reserva_id', p.reservaId).eq('studio_id', p.studioId).eq('estado', 'PENDIENTE');
+      return false;
+    }
     if (marcada.data?.length) {
       // Si hay un envío en curso no se toca su arriendo: saldrá ese, y solo ese.
       await admin.from(TABLA).update({ proximo_intento_en: iso(Date.now()) })
@@ -180,7 +191,7 @@ export async function procesarConfirmacion<M extends { to: string }>(
   };
   // Lo que no es «enviar»: mismo trato antes de reclamar y justo antes de enviar.
   const sinEnviar = async (v: Exclude<Vigente, { que: 'enviar' }>): Promise<Desenlace> => {
-    if (v.que === 'descartar') return cerrar('DESCARTADA', v.motivo);
+    if (v.que === 'descartar') return cerrar(v.motivo === SIN_ENVIAR_A_TIEMPO ? 'FALLIDA' : 'DESCARTADA', v.motivo);
     if (v.que === 'sin-reserva' && Date.now() - Date.parse(fila.creada_en) > GRACIA_SIN_RESERVA_MS) return cerrar('DESCARTADA', 'sin-reserva');
     await aplazar(v.que === 'esperar' ? 30 : 5, null);
     return 'espera';
