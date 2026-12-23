@@ -337,7 +337,7 @@ export default function MisReservasPage() {
             // `refrescar` y no `reintentar`: `reintentar` pasa por `loading` y desmontaría la tarjeta
             // justo cuando enseña lo que contestó el servidor al decir «no voy».
             <MiClaseFija
-              plazas={data.plazaFija.plazas} calendario={data.plazaFija.calendario} tieneCuota={data.plazaFija.tieneCuota}
+              plazas={data.plazaFija.plazas} calendario={data.plazaFija.calendario}
               onCambio={() => void refrescar()}
             />
           )

@@ -684,6 +684,8 @@ export function proyectarPlazasFijas(d: PayloadMin, hoyISO: string, horaAhora = 
   }));
   return plazasFijasDe(d.socia?.plazasFijas ?? [], hoyISO, horaAhora, sesiones, d.socia?.peticionesPlazaFija ?? []).map((p) => ({
     id: p.id, diaSemana: p.diaSemana, hora: p.hora, salaId: p.salaId,
+    // Por la clase de ESTA plaza: una cuota de otra actividad no la reserva.
+    sinCuota: !tieneCuotaQueCubre(d.socia?.suscripciones ?? [], d.planesTarifa ?? [], hoyISO, p.tipoClaseId),
     sala: (d.salas ?? []).find((s) => s.id === p.salaId)?.nombre ?? 'Sala',
     tipo: p.tipoClaseId ? ((d.tiposClase ?? []).find((t) => t.id === p.tipoClaseId)?.nombre ?? null) : null,
     estado: p.estado, proximaFecha: p.proximaFecha, sinClase: p.sinClase, vigenciaHasta: p.vigenciaHasta, pausa: p.pausa,
