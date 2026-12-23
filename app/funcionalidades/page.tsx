@@ -129,7 +129,7 @@ export default function FuncionalidadesPage() {
           <Etiqueta icono={<Compass size={15} strokeWidth={1.6} />}>Y para el trabajo diario</Etiqueta>
           <h2 id="herramientas-titulo">Tu web, tus datos y tus herramientas conectadas.</h2>
           <p>Además de las guías de arriba, puedes revisar cómo traer tus clientes, mostrar las reservas en tu web y conectar un programa propio. Los pasos están en la ayuda pública.</p>
-          <p>Para comparar opciones, usa la <Link href="/recursos/mejor-software-para-estudios-de-pilates">guía para elegir software de Pilates</Link> y revisa <Link href="/precios">los planes y condiciones</Link>.</p>
+          <p>Si buscas gestionar el estudio entero, consulta el <Link href="/soluciones/programa-de-gestion-para-estudio-de-pilates">programa de gestión para estudios de Pilates</Link>. Para comparar opciones, usa la <Link href="/recursos/mejor-software-para-estudios-de-pilates">guía para elegir software de Pilates</Link> y revisa <Link href="/precios">los planes y condiciones</Link>.</p>
         </div>
         <ul>
           <li><div><h3>Importar tus clientes</h3><p>Sube un CSV o Excel, revisa las columnas y corrige las filas marcadas antes de importar. Los bonos y las clases fijas tienen importadores separados. <Link href="/ayuda/clientes/importar-clientes">Ver qué se importa y cómo revisarlo</Link>.</p></div></li>

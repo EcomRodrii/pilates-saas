@@ -107,7 +107,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/cancelaciones-y-politicas', '/funcionalidades/calendario-y-salas'],
+    relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/cancelaciones-y-politicas', '/funcionalidades/calendario-y-salas', '/funcionalidades/plazas-fijas', '/funcionalidades/automatizaciones-y-avisos'],
   },
   {
     path: '/funcionalidades/calendario-y-salas',
@@ -133,7 +133,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/sustituciones', '/funcionalidades/calendario-y-salas', '/funcionalidades/informes-y-rentabilidad', '/recursos/cuanto-cobra-una-instructora-de-pilates'],
+    relacionadas: ['/funcionalidades/sustituciones', '/funcionalidades/calendario-y-salas', '/funcionalidades/informes-y-rentabilidad', '/recursos/cuanto-cobra-una-instructora-de-pilates', '/funcionalidades/control-horario'],
   },
   {
     path: '/funcionalidades/sustituciones',
@@ -185,7 +185,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: ACTUALIZADO_1_03,
-    relacionadas: ['/funcionalidades/calendario-y-salas', '/funcionalidades/plazas-fijas', '/funcionalidades/reservas-online'],
+    relacionadas: ['/funcionalidades/calendario-y-salas', '/funcionalidades/plazas-fijas', '/funcionalidades/reservas-online', '/funcionalidades/citas'],
   },
   {
     path: '/funcionalidades/cobros-recurrentes',
@@ -198,7 +198,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/facturacion', '/funcionalidades/bonos-y-membresias', '/precios'],
+    relacionadas: ['/funcionalidades/facturacion', '/funcionalidades/bonos-y-membresias', '/precios', '/funcionalidades/tpv-y-caja'],
   },
   {
     path: '/funcionalidades/facturacion',
@@ -216,7 +216,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/cobros-recurrentes', '/recursos/facturacion-electronica-verifactu', '/recursos/iva-clases-de-pilates', '/seguridad'],
+    relacionadas: ['/funcionalidades/cobros-recurrentes', '/recursos/facturacion-electronica-verifactu', '/recursos/iva-clases-de-pilates', '/seguridad', '/funcionalidades/cierre-de-ano'],
   },
   {
     path: '/funcionalidades/ficha-de-clienta',
@@ -229,7 +229,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/automatizaciones-y-avisos', '/funcionalidades/bonos-y-membresias', '/seguridad'],
+    relacionadas: ['/funcionalidades/automatizaciones-y-avisos', '/funcionalidades/bonos-y-membresias', '/seguridad', '/funcionalidades/citas', '/funcionalidades/clase-de-prueba'],
   },
   {
     path: '/funcionalidades/automatizaciones-y-avisos',
@@ -253,7 +253,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/ficha-de-clienta', '/funcionalidades/lista-de-espera', '/funcionalidades/cobros-recurrentes'],
+    relacionadas: ['/funcionalidades/ficha-de-clienta', '/funcionalidades/lista-de-espera', '/funcionalidades/cobros-recurrentes', '/funcionalidades/multi-centro'],
   },
   {
     path: '/funcionalidades/informes-y-rentabilidad',
@@ -266,7 +266,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/calendario-y-salas', '/funcionalidades/bonos-y-membresias', '/recursos/rentabilidad-estudio-de-pilates'],
+    relacionadas: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/calendario-y-salas', '/funcionalidades/bonos-y-membresias', '/recursos/rentabilidad-estudio-de-pilates', '/funcionalidades/cierre-de-ano'],
   },
 
   {
@@ -293,7 +293,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/ficha-de-clienta', '/funcionalidades/bonos-y-membresias'],
+    relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/ficha-de-clienta', '/funcionalidades/bonos-y-membresias', '/funcionalidades/clase-de-prueba'],
   },
 
   {
@@ -307,7 +307,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     prioridad: 0.8,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
-    relacionadas: ['/funcionalidades/cancelaciones-y-politicas', '/funcionalidades/calendario-y-salas', '/funcionalidades/ficha-de-clienta', '/recursos/plantilla-control-de-asistencia-pilates'],
+    relacionadas: ['/funcionalidades/cancelaciones-y-politicas', '/funcionalidades/calendario-y-salas', '/funcionalidades/ficha-de-clienta', '/recursos/plantilla-control-de-asistencia-pilates', '/funcionalidades/control-horario'],
   },
   {
     path: '/funcionalidades/multi-centro',
@@ -724,13 +724,13 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/soluciones/programa-de-gestion-para-estudio-de-pilates',
     titulo: 'Programa de gestión para estudios de Pilates en España',
     descripcion:
-      'Reservas, calendario con salas, bonos, cobros con tarjeta o remesa SEPA, facturas y sustituciones para estudios de Pilates en España. Empieza gratis.',
+      'Gestiona plazas fijas de Reformer, clases de suelo, bonos y cuotas. Calcula si superas las 150 reservas en los últimos 30 días. Empieza gratis, sin tarjeta.',
     grupo: 'soluciones',
     etiqueta: 'Programa de gestión',
     resumen: 'El programa que lleva el estudio entero: reservas, bonos, cobros, facturas y equipo.',
     prioridad: 0.8,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-16',
+    actualizado: '2026-12-23',
     relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion', '/recursos/checklist-elegir-software-estudio'],
   },
   // Índice de /soluciones: hasta el 23-sep era un 404 aunque colgaran de él

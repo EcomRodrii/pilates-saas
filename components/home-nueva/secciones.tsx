@@ -351,6 +351,7 @@ export function Preguntas() {
           <Link href="/funcionalidades/cobros-recurrentes">cobros recurrentes</Link>, el{' '}
           <Link href="/funcionalidades/calendario-y-salas">calendario</Link> y el equipo. Está hecho para estudios de Pilates (
           <Link href="/soluciones/estudio-de-pilates-reformer">reformer</Link> y mat) y de <Link href="/soluciones/estudio-de-yoga">yoga</Link>, no para gimnasios generalistas.
+          {' '}Consulta el <Link href="/soluciones/programa-de-gestion-para-estudio-de-pilates">programa de gestión para estudios de Pilates</Link> para ver cómo se conectan las reservas, los cobros y el equipo.
         </p>
         <dl className="lf-faq-datos">
           <div><dt>Para quién</dt><dd>Estudios y centros de Pilates y yoga, independientes o con varias sedes</dd></div>

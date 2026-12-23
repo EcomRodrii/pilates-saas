@@ -66,8 +66,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
   {
     "slug": "mejor-software-para-estudios-de-pilates",
     "titulo": "Mejor software para estudios y centros de Pilates en 2026",
-    "tituloSeo": "Mejor software de Pilates: compara y prepara tu prueba",
-    "descripcion": "Compara 13 programas de gestión para Pilates y prepara una demo con aforo, bonos, cuotas, lista de espera y app. Guión de prueba descargable, con fuentes.",
+    "tituloSeo": "Mejor software para estudios de Pilates: 13 opciones",
+    "descripcion": "Compara precios, reservas por reformer, bonos y cuotas de 13 programas, entre ellos TIMP, bsport y Tentare. Descarga el guion para probarlos en una demo.",
     "resumen": "Guía comparativa escrita por Tentare: lo que necesita un estudio de pilates, una tabla con 13 programas según su web pública y una ficha breve de cada uno.",
     "categoria": "software",
     "seccion": "Elegir software",
@@ -118,8 +118,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/app-para-alumnas"
     ],
-    "palabras": 2605,
-    "actualizado": "2026-12-12"
+    "palabras": 2616,
+    "actualizado": "2026-12-23"
   },
   {
     "slug": "alternativas-a-timp",
