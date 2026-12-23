@@ -201,7 +201,9 @@ export async function cobrarReciboOffSession(params: {
   // veces mientras el de antes siga sin saberse es la marca (`reservarCobroOffSession`).
   const idempotencyKey = claveCobroOffSession(params.reciboId, intentosLeidos, {
     paymentMethodId: metodo.paymentMethodId, importeCentimos: amountCents,
-  });
+  }) + (recibo.confirmacion_pendiente_desde
+    // Tras un 3DS descartado no se sumó intento: sin esto, Stripe devolvería la respuesta del viejo.
+    ? `-3ds-${recibo.stripe_payment_intent_id ?? recibo.confirmacion_pendiente_desde}` : '');
   // R2: take-rate de plataforma (apagado por defecto; ver lib/billing/stripe-fees.ts).
   const fee = applicationFeeAmount(amountCents);
   const esSepa = metodo.metodo === 'SEPA';

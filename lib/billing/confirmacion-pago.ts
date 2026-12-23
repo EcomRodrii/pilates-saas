@@ -71,7 +71,7 @@ export interface DependenciasBarrido {
 
 /**
  * Barrido diario: cierra los que se pagaron y no llegó el webhook, y aplica el impago a
- * los que vencieron la gracia. Sin la migración, no hace nada.
+ * los que vencieron la gracia. ⚠️ La migración va ANTES que el código.
  */
 export async function barrerConfirmacionesPendientes(
   admin: Pick<SupabaseClient, 'from'>,
@@ -81,7 +81,7 @@ export async function barrerConfirmacionesPendientes(
 ): Promise<{ confirmados: number; agotados: number }> {
   const res = { confirmados: 0, agotados: 0 };
   const { data, error } = await admin.from('recibos')
-    .select('id, fecha_vencimiento, stripe_payment_intent_id')
+    .select('id, fecha_vencimiento, stripe_payment_intent_id, suscripcion_id, tras_cancelar_cuota')
     .eq('studio_id', p.studioId).eq('estado', 'PENDIENTE')
     .not('confirmacion_pendiente_desde', 'is', null)
     .limit(200);
@@ -89,26 +89,48 @@ export async function barrerConfirmacionesPendientes(
     Sentry.captureMessage('[dunning] no se pudieron leer los pagos por confirmar', { level: 'warning', extra: { studioId: p.studioId, error: error.message } });
     return res;
   }
-  for (const r of (data ?? []) as { id: string; fecha_vencimiento: string; stripe_payment_intent_id: string | null }[]) {
+  type Fila = { id: string; fecha_vencimiento: string; stripe_payment_intent_id: string | null; suscripcion_id?: string | null; tras_cancelar_cuota?: string | null };
+  const uno = async (r: Fila) => {
     let estado: string | null = null;
     if (r.stripe_payment_intent_id) {
       // Sin poder preguntar a Stripe no se da por impagado: mañana otra vez.
-      if (!stripe || !p.cuenta) continue;
-      try {
-        estado = (await stripe.paymentIntents.retrieve(r.stripe_payment_intent_id, {}, { stripeAccount: p.cuenta })).status;
-      } catch {
-        continue;
-      }
+      if (!stripe || !p.cuenta) return;
+      estado = (await stripe.paymentIntents.retrieve(r.stripe_payment_intent_id, {}, { stripeAccount: p.cuenta })).status;
     }
     if (estado === 'succeeded') {
       await deps.confirmar({ reciboId: r.id, studioId: p.studioId, paymentIntentId: r.stripe_payment_intent_id as string });
       res.confirmados++;
-    } else if (estado !== 'processing' && plazoConfirmacionAgotado(r.fecha_vencimiento, p.ahoraISO)) {
-      // Se cancela el intento antes, para que no pueda completarse después del impago.
-      if (r.stripe_payment_intent_id && estado !== 'canceled'
-        && await cancelarPagoPorConfirmar(stripe!, p.cuenta!, r.stripe_payment_intent_id) !== 'CANCELADO') continue;
-      await deps.agotar({ reciboId: r.id, studioId: p.studioId, ahoraISO: p.ahoraISO });
-      res.agotados++;
+      return;
+    }
+    // Se cancela el intento antes de soltar nada, para que no pueda completarse después.
+    const cancelar = async () => !r.stripe_payment_intent_id || estado === 'canceled'
+      || await cancelarPagoPorConfirmar(stripe!, p.cuenta!, r.stripe_payment_intent_id) === 'CANCELADO';
+    if (estado === 'processing') return;
+    // Cuota cancelada sin reintentos: no es un impago. Queda pendiente, sin espera.
+    if (r.tras_cancelar_cuota === 'SIN_REINTENTOS') {
+      if (await cancelar()) {
+        await admin.from('recibos').update({ confirmacion_pendiente_desde: null, stripe_payment_intent_id: null })
+          .eq('id', r.id).eq('studio_id', p.studioId).eq('estado', 'PENDIENTE');
+      }
+      return;
+    }
+    if (!plazoConfirmacionAgotado(r.fecha_vencimiento, p.ahoraISO)) return;
+    // Cuota en pausa: congelada, no se le aplica impago.
+    if (r.suscripcion_id) {
+      const { data: cuota, error: errCuota } = await admin.from('suscripciones')
+        .select('estado').eq('id', r.suscripcion_id).eq('studio_id', p.studioId).maybeSingle();
+      if (errCuota || cuota?.estado === 'PAUSADA') return;
+    }
+    if (!(await cancelar())) return;
+    await deps.agotar({ reciboId: r.id, studioId: p.studioId, ahoraISO: p.ahoraISO });
+    res.agotados++;
+  };
+  // Uno que falle no puede tumbar el barrido ni los cobros del día.
+  for (const r of (data ?? []) as Fila[]) {
+    try {
+      await uno(r);
+    } catch (e) {
+      Sentry.captureException(e, { level: 'warning', tags: { area: 'cobros', tipo: 'pendiente-confirmar' }, extra: { reciboId: r.id } });
     }
   }
   return res;

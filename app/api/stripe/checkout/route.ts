@@ -1244,8 +1244,8 @@ export async function POST(req: NextRequest) {
         .eq('studio_id', body.studioId)
         // Ni con un cobro con tarjeta guardada en vuelo (empezó tras la lectura de arriba).
         .is('cobro_off_session_clave', null)
-        // Ni con un pago que se quedó por confirmar (3DS) entre medias.
-        .is('confirmacion_pendiente_desde', null)
+        // Ni con un pago por confirmar (3DS) que siga vivo. Descartado (sin PI) o ya FALLIDO, sí.
+        .or('confirmacion_pendiente_desde.is.null,stripe_payment_intent_id.is.null,estado.neq.PENDIENTE')
         // Ni una penalización marcada «sin reintentos» (su clase se canceló entre la lectura y este UPDATE).
         .or(FILTRO_PENALIZACION_NO_MARCADA)
         // Lo que se comprobó arriba, otra vez en el propio UPDATE: que siga

@@ -4,7 +4,7 @@ import { planificarTrasFallo, debeAutoCancelarSuscripcion, type PlanReintento } 
 import { enviarEmailImpago } from '../emails/impago-server.ts';
 import { penalizacionDelRecibo } from './penalizacion-aprobar-reglas.ts';
 import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
-import { ultimoDiaParaConfirmar } from './confirmacion-plazo.ts';
+import { plazoConfirmacionAgotado, ultimoDiaParaConfirmar } from './confirmacion-plazo.ts';
 import { appUrl } from '../app-url.ts';
 
 // Registra un intento de cobro FALLIDO de un recibo y avanza su ciclo de dunning:
@@ -53,6 +53,8 @@ export async function registrarFalloCobro(params: {
       intentos_reintento: plan.intentos,
       proximo_reintento: plan.proximoReintento,
       ...(esSepa ? { sepa_estado: 'failed' } : {}),
+      // Desde aquí manda el impago de siempre, no la espera de una confirmación.
+      confirmacion_pendiente_desde: null,
     })
     .eq('id', reciboId)
     .eq('studio_id', studioId)
@@ -259,7 +261,9 @@ export async function avisarPagoPorConfirmar(admin: SupabaseClient, p: { studioI
   await enviarEmailImpago({
     to: socio.email, toName: socio.nombre ?? 'cliente', estudioNombre: estudio?.nombre ?? undefined, studioId: p.studioId,
     concepto: rec.concepto, importe: rec.importe, definitivo: false,
-    confirmar: estudio?.slug ? { url: `${appUrl()}/portal/${estudio.slug}/pagos`, hasta: ultimoDiaParaConfirmar(rec.fecha_vencimiento) } : undefined,
+    // Con la gracia ya pasada no se promete una fecha: que hable con el estudio.
+    confirmar: estudio?.slug && !plazoConfirmacionAgotado(rec.fecha_vencimiento, new Date().toISOString())
+      ? { url: `${appUrl()}/portal/${estudio.slug}/pagos`, hasta: ultimoDiaParaConfirmar(rec.fecha_vencimiento) } : undefined,
     requiereAutenticacion: true,
   });
 }
