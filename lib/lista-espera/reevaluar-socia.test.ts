@@ -63,6 +63,19 @@ test('con una clase suelta sin usar no se toca nada: se la gastaría en otra cla
   }
 });
 
+test('una suelta caducada no bloquea el repaso', async () => {
+  let llamadas = 0;
+  const sueltas = [{ sesiones_restantes: 1, fecha_fin: '2000-01-01', planes_tarifa: { tipo: 'PUNTUAL', sesiones: 1 } }];
+  await reevaluarEsperaDeSocia(admin({ cola: ['a'], ofertas: [], sueltas }), P, async () => { llamadas++; return false; });
+  assert.equal(llamadas, 1);
+});
+
+test('una compra hecha para una clase no repasa las colas: le quitaría el hueco antes de reservarla', () => {
+  const compra = readFileSync(new URL('../billing/entregar-plan-comprado.ts', import.meta.url), 'utf8');
+  assert.equal(compra.match(/repasarEspera: !compra\.sesionClaseId/g)?.length, 2);
+  assert.match(readFileSync(new URL('../billing/confirmar-cobro.ts', import.meta.url), 'utf8'), /if \(p\.repasarEspera !== false\) await d\.reevaluarEspera\(/);
+});
+
 test('las clases que ofrecen la plaza con plazo se quedan como estaban', async () => {
   const vistas: string[] = [];
   const e: Estado = { cola: ['a', 'b'], ofertas: [], plazoEstudio: 30, plazoClase: { b: 0 } };

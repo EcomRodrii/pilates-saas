@@ -233,6 +233,8 @@ export interface ParamsEfectosCobro {
   /** `false` cuando la entrega ya la hizo el llamador (compra web). */
   renovar?: boolean;
   notificar?: boolean;
+  /** `false` en una compra hecha PARA una clase: una subida de la espera le quitaría el hueco antes de reservarla. */
+  repasarEspera?: boolean;
   /** «Hacerle factura»: factura aunque el método no la saque sola (ver `efectosEnOrden`). */
   conFactura?: boolean;
   /** Reparación de un cobro que ya estaba: un sellado fallido no se re-reporta a Sentry. */
@@ -385,7 +387,7 @@ export async function aplicarEfectosCobro(
   }
 
   // El pago puede haber devuelto el derecho a reservar: se repasan las colas en las que esperaba.
-  await d.reevaluarEspera(admin, { studioId: p.studioId, socioId: recibo.socioId });
+  if (p.repasarEspera !== false) await d.reevaluarEspera(admin, { studioId: p.studioId, socioId: recibo.socioId });
 
   return {
     pasos, selladoOk, ...(numeroFactura ? { numeroFactura } : {}),

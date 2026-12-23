@@ -5,6 +5,7 @@
 //  · tiene una clase suelta sin usar: la compró para una clase concreta y una subida aquí se la gastaría en otra;
 //  · la clase ofrece la plaza con plazo (no la confirma): dos repasos a la vez podrían ofrecerla a dos personas.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { hoyEnEstudio } from '../utils.ts';
 
 export type PromoverSesion = (admin: SupabaseClient, p: { studioId: string; sesionId: string }) => Promise<boolean>;
 
@@ -60,10 +61,13 @@ type Admin = SupabaseClient;
 
 async function tieneSueltaSinUsar(admin: Admin, p: { studioId: string; socioId: string }): Promise<boolean> {
   const { data, error } = await admin.from('suscripciones')
-    .select('sesiones_restantes, planes_tarifa!inner(tipo, sesiones)')
+    .select('sesiones_restantes, fecha_fin, planes_tarifa!inner(tipo, sesiones)')
     .eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'ACTIVA').gt('sesiones_restantes', 0);
   if (error) throw new Error(error.message);
+  const hoy = hoyEnEstudio();
   return (data ?? []).some(s => {
+    const caducada = (s as { fecha_fin?: string | null }).fecha_fin;
+    if (caducada && caducada < hoy) return false;
     const plan = [(s as { planes_tarifa?: unknown }).planes_tarifa].flat()[0] as { tipo?: string; sesiones?: number | null } | undefined;
     return plan?.tipo === 'PUNTUAL' || plan?.sesiones === 1;
   });

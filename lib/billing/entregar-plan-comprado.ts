@@ -555,7 +555,7 @@ export async function entregarPlanComprado(
   await aplicarEfectosCobro(admin, {
     studioId: compra.studioId, reciboId: ids.reciboId, metodo: compra.metodoCobro ?? 'TARJETA',
     origen: compra.fuente, facturaId: facturaIdCheckout(ids.reciboId),
-    avisarSocia: !errRec, renovar: false,
+    avisarSocia: !errRec, renovar: false, repasarEspera: !compra.sesionClaseId,
     recibo: { socioId, esRenovacion: false },
   }, deps);
 
@@ -618,7 +618,7 @@ export async function entregarPlanComprado(
       await aplicarEfectosCobro(admin, {
         studioId: compra.studioId, reciboId: ids.reciboMatriculaId, metodo: compra.metodoCobro ?? 'TARJETA',
         origen: compra.fuente, facturaId: facturaIdCheckout(ids.reciboMatriculaId),
-        avisarSocia: false, renovar: false, notificar: false,
+        avisarSocia: false, renovar: false, notificar: false, repasarEspera: !compra.sesionClaseId,
         recibo: { socioId, esRenovacion: false },
       }, deps);
     }
