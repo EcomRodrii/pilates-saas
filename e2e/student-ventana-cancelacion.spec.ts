@@ -59,8 +59,9 @@ test.describe('Student PWA · la ventana de cancelación que se le dice', () => 
   });
 
   test('con una cuota con tope se habla del cupo, no de «la sesión de tu bono»', async ({ page }) => {
-    // `sembrarSociaLista` reinstala el reloj en `AHORA`, así que aquí faltan unas 2 h: con ventana de 1 h, a tiempo.
-    await montar(page, { ventanaTipo: null, ventanaEstudio: 1, horasAntes: 2, cuotaConTope: true });
+    // `sembrarSociaLista` reinstala el reloj en `AHORA`, así que faltan unas 2 h. La ventana de 1 h (a tiempo) va en el
+    // TIPO: la del estudio que pone `montar` no llega a este diálogo, que se queda con la de serie.
+    await montar(page, { ventanaTipo: 1, ventanaEstudio: 12, horasAntes: 2, cuotaConTope: true });
     await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /^Cancelar$/ }).first().click({ timeout: 30_000 });
     const dialogo = page.getByRole('dialog', { name: '¿Cancelar esta clase?' });
