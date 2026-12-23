@@ -64,3 +64,8 @@ test('recibo: «pagado» solo con el recibo COBRADO leído por el servidor', () 
   assert.deepEqual(leerEstadoRecibo(401, null, {}), { tipo: 'sesion' });
   assert.deepEqual(leerEstadoRecibo(401, null, { codigo: 'doble_factor_requerido' }), { tipo: 'dos-pasos' });
 });
+
+test('una cuota recién comprada con máximo dice su máximo, no «ilimitadas»', () => {
+  const c = { entregada: true as const, plan: 'Mensual', sesionesRestantes: null, fechaFin: null, topes: '8 clases al mes' };
+  assert.equal(resumenDeCompra(c), 'Mensual activo · 8 clases al mes');
+});

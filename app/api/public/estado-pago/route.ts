@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { textoTopes } from '@/lib/student/saldo-bono';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit, rateLimit } from '@/lib/rate-limit';
 import { retryAfterSeconds, tooManyRequestsResponse } from '@/lib/rate-limit-core';
@@ -207,17 +208,23 @@ async function compraDelPago(
   if (!sus) return null;
   let nombre: string | null = null;
   let reparto: unknown = null;
+  let topes: string | null = null;
   if (sus.plan_id) {
     // `*` y no la columna: así esta lectura no falla si el código llega antes que la migración.
     const { data: plan } = await admin
       .from('planes_tarifa').select('*').eq('id', sus.plan_id as string).eq('studio_id', studioId).maybeSingle();
     nombre = (plan?.nombre as string | null | undefined) ?? null;
     reparto = plan?.reparto_sesiones ?? null;
+    topes = textoTopes({
+      limiteSemanal: plan?.limite_semanal as number | null | undefined,
+      limiteMensual: plan?.limite_mensual as number | null | undefined,
+    }, {});
   }
   return compraDeSuscripcion(
     sus as { estado: string | null; sesiones_restantes: number | null; fecha_fin: string | null },
     nombre,
     reparto,
+    topes,
   );
 }
 

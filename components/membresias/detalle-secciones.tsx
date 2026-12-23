@@ -103,7 +103,7 @@ export function LibroDeSaldo({ suscripcionId, saldoVigente }: { suscripcionId: s
       <div className="mb-3 flex items-baseline justify-between rounded-xl border border-border px-3 py-2" data-testid="saldo-vigente">
         <span className="text-[13px] font-semibold text-foreground">Saldo vigente</span>
         <span className="text-[13px] tabular-nums text-foreground">
-          {saldoVigente === null ? 'Sin límite de sesiones' : `${saldoVigente} ${saldoVigente === 1 ? 'sesión' : 'sesiones'}`}
+          {saldoVigente === null ? 'No lleva saldo de sesiones' : `${saldoVigente} ${saldoVigente === 1 ? 'sesión' : 'sesiones'}`}
         </span>
       </div>
       <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><ListOrdered size={14} aria-hidden /> Historial registrado</h3>

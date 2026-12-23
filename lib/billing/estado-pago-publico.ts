@@ -101,6 +101,8 @@ export function reciboIdValido(id: string | null | undefined): id is string {
 export interface CompraEntregada {
   /** Solo en una cuota con sesiones por actividad: cuántas incluye al mes. */
   sesionesAlMes?: number;
+  /** Solo en una cuota con topes: «2 clases a la semana · 8 clases al mes». */
+  topes?: string;
   entregada: true;
   /** Nombre del plan comprado. */
   plan: string;
@@ -120,6 +122,8 @@ export function compraDeSuscripcion(
   nombrePlan: string | null | undefined,
   /** `planes_tarifa.reparto_sesiones`: con él, se dice cuántas sesiones al mes en vez de «ilimitadas». */
   reparto?: unknown,
+  /** «8 clases al mes», si la cuota tiene topes: tampoco son «ilimitadas». */
+  topes?: string | null,
 ): CompraEntregada | null {
   if (!sus || sus.estado !== 'ACTIVA') return null;
   const alMes = Array.isArray(reparto)
@@ -127,6 +131,7 @@ export function compraDeSuscripcion(
     : 0;
   return {
     ...(alMes > 0 ? { sesionesAlMes: alMes } : {}),
+    ...(topes ? { topes } : {}),
     entregada: true,
     plan: nombrePlan?.trim() || 'Tu bono',
     sesionesRestantes: typeof sus.sesiones_restantes === 'number' ? sus.sesiones_restantes : null,

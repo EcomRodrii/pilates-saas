@@ -7,7 +7,7 @@
 // progreso que miente sobre el saldo de un bono pagado es de las peores cosas
 // que puede hacer esta pantalla.
 
-import { textoReparto } from './planes/reparto-texto.ts';
+import { textoTopes } from './student/saldo-bono.ts';
 import type { PlanTarifa, PlazaFija, Sala, Suscripcion, TipoClase } from './types.ts';
 import { calcularEstadoSuscripcion, textoCaducidad } from './suscripcion-estado.ts';
 
@@ -210,7 +210,13 @@ export function bonoActivo(
         ? tiposClase.find(tc => tc.id === tiposB[0])?.nombre ?? null
         : null;
       const estadoB = calcularEstadoSuscripcion(b, p);
-      const incluye = textoReparto(p!.repartoSesiones, Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre])));
+      // Con sesiones por actividad, o sin saldo que contar pero con topes: se dicen, para no llamarlo «sin límite».
+      const incluye = p!.repartoSesiones?.length || b.sesionesRestantes === null
+        ? textoTopes({
+            limiteSemanal: p!.limiteSemanal, limiteMensual: p!.limiteMensual,
+            limitePorTipo: p!.limitePorTipo as Record<string, number> | undefined, reparto: p!.repartoSesiones,
+          }, Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre])))
+        : null;
       return {
         ...(incluye ? { incluye } : {}),
         nombre: nombreTipoB ? `${p!.nombre} · ${nombreTipoB}` : p!.nombre,

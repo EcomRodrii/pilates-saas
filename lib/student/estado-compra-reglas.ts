@@ -76,7 +76,7 @@ export function resumenDeCompra(c: CompraEntregada, fechaLegible?: (iso: string)
   const sesiones = c.sesionesAlMes
     ? `${c.sesionesAlMes} ${c.sesionesAlMes === 1 ? 'sesión' : 'sesiones'} al mes`
     : c.sesionesRestantes == null
-    ? 'clases ilimitadas'
+    ? c.topes ?? 'clases ilimitadas'
     : c.sesionesRestantes === 1 ? 'te queda 1 clase' : `te quedan ${c.sesionesRestantes} clases`;
   const hasta = c.fechaFin && fechaLegible ? ` hasta el ${fechaLegible(c.fechaFin)}` : '';
   return `${c.plan} activo · ${sesiones}${hasta}`;
