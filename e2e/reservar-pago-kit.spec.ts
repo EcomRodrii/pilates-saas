@@ -99,3 +99,42 @@ test('en escritorio, «Contratar» y «Reservar cita» salen con el radio del ki
   await expect(cita).toHaveCSS('border-top-left-radius', '8px');
   await expect(contratar).toHaveCSS('border-top-left-radius', '8px');
 });
+
+// El mapa de la sede bajo «sala · dirección». En CI no hay token de Apple: se ve el recuadro con el pin, y «Cómo llegar»
+// apunta a la dirección de ESTA sede. El mapa de Apple de verdad solo carga en tentare.app.
+for (const caso of [
+  { nombre: 'en móvil', ancho: 390, alto: 844, consulta: '', direccion: 'Calle Larios 1', ciudad: 'Marbella' },
+  { nombre: 'en escritorio, otra sede', ancho: 1280, alto: 800, consulta: '', direccion: 'Paseo de Almería 7', ciudad: 'Almería' },
+  { nombre: 'en el widget incrustado', ancho: 390, alto: 700, consulta: '&embed=1', direccion: 'Calle Larios 1', ciudad: 'Marbella' },
+  { nombre: 'sin dirección escrita', ancho: 390, alto: 844, consulta: '', direccion: '', ciudad: 'Marbella' },
+]) {
+  test(`el mapa de la sede al reservar ${caso.nombre}`, async ({ page }) => {
+    await page.setViewportSize({ width: caso.ancho, height: caso.alto });
+    await page.clock.install({ time: new Date('2026-08-12T08:00:00+02:00') });
+    await page.route('**/api/**', (r) => r.fulfill(json({})));
+    await page.route('**/rest/v1/**', (r) => r.fulfill(json({ id: S })));
+    await page.route('**/auth/v1/**', (r) => r.fulfill(json({})));
+    await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
+    await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ ...datos, studio: { ...datos.studio, direccion: caso.direccion, ciudad: caso.ciudad } })));
+
+    await page.goto(`/reservar/${SLUG}?tab=clases${caso.consulta}`);
+    await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 90_000 });
+    await expect(page.getByRole('heading', { name: 'Asegura tu plaza' })).toBeVisible({ timeout: 30_000 });
+
+    const mapa = page.locator('.ficha-mapa-web');
+    if (!caso.direccion) {
+      await expect(mapa).toHaveCount(0);
+      return;
+    }
+    await expect(mapa.locator('.ficha__pin')).toBeVisible();
+    await expect(mapa.locator('.ficha__mapa--vivo')).toHaveCount(0);
+    const enlace = mapa.getByRole('link', { name: /Cómo llegar/ });
+    await expect(enlace).toBeVisible();
+    const destino = decodeURIComponent((await enlace.getAttribute('href'))!.replace(/\+/g, ' '));
+    expect(destino).toContain(caso.direccion);
+    expect(destino).toContain(caso.ciudad);
+    const caja = (await mapa.boundingBox())!;
+    expect(caja.x).toBeGreaterThanOrEqual(0);
+    expect(caja.x + caja.width).toBeLessThanOrEqual(caso.ancho);
+  });
+}
