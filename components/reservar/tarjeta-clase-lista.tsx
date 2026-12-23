@@ -43,8 +43,8 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
     <div className="reserva-slot-row tarjeta-lista kit-tarjeta" onClick={onOpen}
       style={{ background: t.surface, borderColor: yaMia ? 'var(--portal-brand)' : t.line, color: t.ink }}>
       <div className={'tarjeta-lista__rejilla' + (ancha ? ' es-foto-ancha' : '')} style={{ ['--linea' as string]: t.line, ['--apagado' as string]: t.muted }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- la foto es del estudio (URL externa), como en el resto de la página */}
         {/* `key`: la miniatura y el banner son imágenes distintas, cada una con sus reintentos. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- la foto es del estudio (URL externa), como en el resto de la página */}
         <img className="tarjeta-lista__foto" key={ancha ? 'ancha' : 'miniatura'} alt="" decoding="async" loading={ancha ? 'lazy' : undefined}
           src={ancha ? urlServida(slot.claseFotoUrl!, 780) : (slot.claseFotoUrl && fotoRota !== slot.claseFotoUrl ? slot.claseFotoUrl : deCatalogo)}
           onError={slot.claseFotoUrl ? (e) => {
