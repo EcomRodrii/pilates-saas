@@ -66,7 +66,7 @@ export async function cancelarPagoPorConfirmar(
 
 export interface DependenciasBarrido {
   confirmar: (p: { reciboId: string; studioId: string; paymentIntentId: string }) => Promise<unknown>;
-  agotar: (p: { reciboId: string; studioId: string; ahoraISO: string }) => Promise<unknown>;
+  agotar: (p: { reciboId: string; studioId: string; ahoraISO: string; siSigue: { checkoutSessionId: string | null; paymentIntentId: string | null } }) => Promise<unknown>;
 }
 
 /**
@@ -129,8 +129,11 @@ export async function barrerConfirmacionesPendientes(
       if (sesion.status !== 'expired') return;
     }
     if (!(await cancelar())) return;
-    await deps.agotar({ reciboId: r.id, studioId: p.studioId, ahoraISO: p.ahoraISO });
-    res.agotados++;
+    const hecho = await deps.agotar({
+      reciboId: r.id, studioId: p.studioId, ahoraISO: p.ahoraISO,
+      siSigue: { checkoutSessionId: r.checkout_session_id ?? null, paymentIntentId: r.stripe_payment_intent_id },
+    });
+    if (hecho !== null) res.agotados++;
   };
   // Uno que falle no puede tumbar el barrido ni los cobros del día.
   for (const r of (data ?? []) as Fila[]) {

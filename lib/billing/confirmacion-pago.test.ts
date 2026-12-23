@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { barrerConfirmacionesPendientes, cancelarPagoPorConfirmar, marcarPendienteConfirmar } from './confirmacion-pago.ts';
 import { plazoConfirmacionAgotado, ultimoDiaParaConfirmar } from './confirmacion-plazo.ts';
+import { registrarFalloCobro } from './dunning-server.ts';
 import { decidirMarcaHuerfana } from './cobro-off-session-marca.ts';
 
 // Un recibo en memoria con los filtros que usa el código (eq / is / not).
@@ -16,6 +17,8 @@ function bd(fila: Record<string, unknown>) {
       is: (k: string) => { filtros.push(() => fila[k] == null); return q; },
       not: (k: string) => { filtros.push(() => fila[k] != null); return q; },
       limit: () => q,
+      in: (k: string, v: unknown[]) => { filtros.push(() => v.includes(fila[k])); return q; },
+      maybeSingle: async () => ({ data: filtros.every((f) => f()) ? { ...fila } : null, error: null }),
       then: (ok: (r: unknown) => unknown) => {
         const vale = filtros.every((f) => f());
         if (vale && cambios) Object.assign(fila, cambios);
@@ -125,4 +128,19 @@ test('barrido: con otro pago en marcha no hay impago; con el enlace caducado sí
   assert.equal(await agotados({ checkout_session_id: 'cs' }, 'open'), 0);
   assert.equal(await agotados({ checkout_session_id: 'cs' }, 'complete'), 0);
   assert.equal(await agotados({ checkout_session_id: 'cs' }, 'expired'), 1);
+});
+
+test('barrido: un enlace abierto o un cobro del mostrador que empieza mientras se cancela no acaba en impago', async () => {
+  for (const nuevo of [{ checkout_session_id: 'cs_nueva' }, { cobro_mostrador_pi: 'pi_m' }]) {
+    const f: Record<string, unknown> = { ...recibo(), socio_id: null, suscripcion_id: null, cobro_off_session_clave: null, cobro_mostrador_pi: null,
+      checkout_session_id: null, stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A' };
+    const stripe = { paymentIntents: { retrieve: async () => ({ status: 'requires_action' }), cancel: async () => { Object.assign(f, nuevo); } } };
+    const db = bd(f);
+    const res = await barrerConfirmacionesPendientes(db, stripe as never, { studioId: 's1', cuenta: 'acct', ahoraISO: '2026-03-20' },
+      { confirmar: async () => {}, agotar: (p) => registrarFalloCobro({ admin: db, ...p, esSepa: false, agotado: true })
+        // Bajo `node --test` Sentry no carga: llegar a su aviso es haber escrito 0 filas.
+        .catch((e) => { assert.match(String(e), /captureMessage is not a function/); return null; }) });
+    assert.equal(f.estado, 'PENDIENTE', JSON.stringify(nuevo));
+    assert.equal(res.agotados, 0);
+  }
 });

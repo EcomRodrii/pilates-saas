@@ -283,13 +283,15 @@ export async function cerrarPagoOnlineDelRecibo(
   if (errEspera) return { ok: false, motivo: 'SIN_LEER', mensaje: 'No se ha podido comprobar si tiene un cobro en marcha. Inténtalo otra vez.' };
   if (espera?.confirmacion_pendiente_desde && espera.stripe_payment_intent_id) {
     const s = await prepararStripe();
-    if (s.tipo !== 'sin-cuenta') {
-      const r = s.tipo === 'listo'
-        ? await cancelarPagoPorConfirmar(s.stripe, s.cuenta, espera.stripe_payment_intent_id as string)
-        : 'NO_SE_SABE';
-      if (r === 'CON_DINERO') return { ok: false, motivo: 'YA_PAGADO_ONLINE', mensaje: MENSAJE_YA_PAGADO_ONLINE };
-      if (r === 'NO_SE_SABE') return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: MENSAJE_PAGO_ONLINE_SIN_COMPROBAR };
+    // Sin la cuenta no se puede anular ni saber si se cobró: no se acepta otro cobro.
+    if (s.tipo === 'sin-cuenta') {
+      return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: 'Tiene un pago con tarjeta sin confirmar y Stripe está desconectado. Vuelve a conectar la cuenta para anularlo antes de cobrarlo por otra vía.' };
     }
+    const r = s.tipo === 'listo'
+      ? await cancelarPagoPorConfirmar(s.stripe, s.cuenta, espera.stripe_payment_intent_id as string)
+      : 'NO_SE_SABE';
+    if (r === 'CON_DINERO') return { ok: false, motivo: 'YA_PAGADO_ONLINE', mensaje: MENSAJE_YA_PAGADO_ONLINE };
+    if (r === 'NO_SE_SABE') return { ok: false, motivo: 'PAGO_ONLINE_SIN_COMPROBAR', mensaje: MENSAJE_PAGO_ONLINE_SIN_COMPROBAR };
   }
   if (checkoutLeido) {
     const s = await prepararStripe();

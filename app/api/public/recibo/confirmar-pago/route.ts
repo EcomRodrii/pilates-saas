@@ -65,16 +65,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ estado: 'otra_tarjeta' });
     };
     if (pi.status === 'canceled') return soltar();
-    // El recibo cambió de importe: ese intento ya no vale.
-    if (body?.otraTarjeta === true || pi.amount !== Math.round(Number(recibo.importe) * 100)) {
+    const metodo = pi.payment_method ?? pi.last_payment_error?.payment_method ?? null;
+    const paymentMethodId = typeof metodo === 'string' ? metodo : metodo?.id;
+    // Se cancela antes de soltarlo si cambió de importe, pide otra tarjeta o no se puede
+    // confirmar desde aquí: un intento vivo sin referencia podría cobrarse dos veces.
+    if (body?.otraTarjeta === true || pi.amount !== Math.round(Number(recibo.importe) * 100)
+      || !paymentMethodId || !pi.client_secret) {
       const r = await cancelarPagoPorConfirmar(stripe, cuenta, piId);
       if (r === 'CON_DINERO') return NextResponse.json({ estado: 'procesando' });
       if (r !== 'CANCELADO') return NextResponse.json({ error: 'No hemos podido preparar el pago. Inténtalo en un momento.' }, { status: 503 });
       return soltar();
     }
-    const metodo = pi.payment_method ?? pi.last_payment_error?.payment_method ?? null;
-    const paymentMethodId = typeof metodo === 'string' ? metodo : metodo?.id;
-    if (!paymentMethodId || !pi.client_secret) return soltar();
     return NextResponse.json({ estado: 'confirmar', clientSecret: pi.client_secret, paymentMethodId });
   } catch (err) {
     return errorInterno('public/recibo/confirmar-pago', err, 'No hemos podido preparar el pago. Inténtalo en un momento.');

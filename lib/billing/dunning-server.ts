@@ -31,6 +31,8 @@ export async function registrarFalloCobro(params: {
   requiereAutenticacion?: boolean;
   /** Venció la gracia para confirmarlo: impago definitivo ya, sin sumar un intento que no hubo. */
   agotado?: boolean;
+  /** Con `agotado`: la sesión y el pago leídos. Si desde entonces hay otro cobro en marcha, no se escribe. */
+  siSigue?: { checkoutSessionId: string | null; paymentIntentId: string | null };
 }): Promise<{ estado: 'PENDIENTE' | 'FALLIDO'; intentos: number } | null> {
   const { admin, reciboId, studioId, esSepa, ahoraISO } = params;
 
@@ -46,7 +48,7 @@ export async function registrarFalloCobro(params: {
     ? { estado: 'FALLIDO', intentos: rec.intentos_reintento ?? 0, proximoReintento: null, esPrimerFallo: false, esDefinitivo: true }
     : planificarTrasFallo(rec.intentos_reintento ?? 0, rec.fecha_vencimiento, ahoraISO);
 
-  const { data: actualizado, error } = await admin
+  const escritura = admin
     .from('recibos')
     .update({
       estado: plan.estado,
@@ -74,8 +76,16 @@ export async function registrarFalloCobro(params: {
     // puede ser el reenvio de un evento viejo. DEVUELTO nunca se resucita.
     .in('estado', esSepa
       ? ['PENDIENTE', 'FALLIDO', 'EN_CURSO', 'COBRADO']
-      : ['PENDIENTE', 'FALLIDO', 'EN_CURSO'])
-    .select('id');
+      : ['PENDIENTE', 'FALLIDO', 'EN_CURSO']);
+  const sigue = params.siSigue;
+  if (sigue) {
+    escritura.is('cobro_mostrador_pi', null).is('cobro_off_session_clave', null);
+    if (sigue.checkoutSessionId) escritura.eq('checkout_session_id', sigue.checkoutSessionId);
+    else escritura.is('checkout_session_id', null);
+    if (sigue.paymentIntentId) escritura.eq('stripe_payment_intent_id', sigue.paymentIntentId);
+    else escritura.is('stripe_payment_intent_id', null);
+  }
+  const { data: actualizado, error } = await escritura.select('id');
   if (error) throw new Error(error.message);
   // 0 filas = el recibo existe (se leyó arriba) pero su estado ya no admite
   // reintento. No es un error, pero tampoco es normal: se reporta para poder
