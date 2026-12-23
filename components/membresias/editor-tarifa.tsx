@@ -271,7 +271,7 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
                 className="text-sm font-medium text-foreground cursor-pointer select-none">Permitir clase fija</span>
               <p className="text-[12px] text-muted-foreground mt-0.5">
                 {form.plazaFijaConReparto
-                  ? 'Cada fecha gasta una sesión de su actividad, por orden de fecha. Sin sesiones ese periodo, la fecha queda pendiente: no ocupa sitio y no se gasta ningún bono.'
+                  ? 'Cada fecha gasta una sesión de su actividad, por orden de fecha. Sin sesiones ese periodo, la fecha queda pendiente: no ocupa sitio y no se gasta ningún bono. Si se da de baja, la clase fija termina; al reactivarla hay que dársela otra vez.'
                   : 'Apagado: con esta cuota se reserva clase a clase. Al encenderlo, las clases fijas que ya tengan sus clientas empiezan a reservarse y a gastar sesiones.'}
               </p>
             </div>

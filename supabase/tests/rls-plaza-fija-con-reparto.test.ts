@@ -238,3 +238,46 @@ test('materializar a la vez que ella reserva no pasa de la bolsa', async () => {
     assert.equal((await c.reservasDe(a.socio)).length, 2);
   } finally { await c.fin(); }
 });
+
+test('cambiar de plan con la baja programada no termina la clase fija', async () => {
+  const c = await montar(10, 4);
+  try {
+    const a = await c.clienta();
+    const pf = await c.plazaFija(a.socio);
+    const libre = id('plan');
+    await meter('planes_tarifa', { id: libre, studio_id: c.s, nombre: 'Libre', tipo: 'MENSUAL', precio: 80 });
+    const baja = await admin.from('suscripciones').update({ baja_al_vencer: true, fecha_fin: '2028-01-20' }).eq('id', a.sus);
+    assert.ok(!baja.error, baja.error?.message);
+    // La misma RPC que usa el panel: cancela la antigua y da de alta la nueva en una transacción.
+    const nueva = id('sus');
+    const { error } = await admin.rpc('asignar_plan_completo', {
+      p_studio_id: c.s, p_socio_id: a.socio, p_recibo_cuota: null, p_matricula: 'NO', p_matricula_recibo_id: id('rec'), p_cancelar: [a.sus],
+      p_suscripcion: { id: nueva, studio_id: c.s, socio_id: a.socio, plan_id: libre, estado: 'ACTIVA', fecha_inicio: '2028-01-01',
+        fecha_fin: null, sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
+      p_auditoria: { studio_id: c.s, actor_uid: c.studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones',
+        fila_id: nueva, operacion: 'INSERT', socio_id: a.socio, cambios: null, contexto: { accion: 'PLAN_ASIGNADO' }, antes: null, despues: null, motivo: null },
+    });
+    assert.ok(!error, error?.message);
+    const { data } = await admin.from('plazas_fijas').select('estado, vigencia_hasta').eq('id', pf).single();
+    assert.deepEqual(data, { estado: 'ACTIVA', vigencia_hasta: null });
+  } finally { await c.fin(); }
+});
+
+test('una fecha sin saldo no se avisa como clase fija «sin cuota»', async () => {
+  const c = await montar(10, 1);
+  try {
+    // Dentro del horizonte del aviso: el primer lunes que viene y el siguiente, a las 13:00 de Madrid.
+    const hoy = new Date();
+    const lunes = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate() + ((8 - hoy.getUTCDay()) % 7 || 7), 12));
+    await c.sesion(lunes);
+    await c.sesion(new Date(lunes.getTime() + 7 * 86_400_000));
+    const a = await c.clienta();
+    await admin.from('suscripciones').update({ fecha_inicio: '2026-01-01' }).eq('id', a.sus);
+    const pf = await c.plazaFija(a.socio);
+    await admin.from('plazas_fijas').update({ vigencia_desde: '2026-01-01' }).eq('id', pf);
+    await c.materializar();
+    const { data, error } = await admin.rpc('plazas_fijas_sin_materializar', { p_horizonte_dias: 30 });
+    assert.ok(!error, error?.message);
+    assert.deepEqual((data as { studio_id: string; motivo: string }[]).filter(f => f.studio_id === c.s && f.motivo === 'sin_plan_vigente'), []);
+  } finally { await c.fin(); }
+});

@@ -25,6 +25,7 @@ as $function$
        where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'ACTIVA'
          and p.tipo = 'MENSUAL' and p.reparto_sesiones is null
          and (s.fecha_fin is null or s.fecha_fin >= public.hoy_estudio())
+         and (not coalesce(s.baja_al_vencer, false) or s.fecha_fin >= (p_inicio at time zone 'Europe/Madrid')::date)
          and public.plan_cubre_tipo_clase(p.id, p_tipo_clase_id))
     and exists (
       select 1 from public.elegir_grupo_de_cuota(p_studio_id, p_socio_id, p_tipo_clase_id, p_inicio) as e
@@ -42,14 +43,15 @@ set search_path to 'public', 'pg_temp'
 as $function$
   with cuota as (
     select s.id, s.fecha_inicio::date as desde, s.fecha_fin::date as hasta, s.cuota_ventana_desde as v_desde,
-           s.cuota_ventana_hasta as v_hasta, g.fila ->> 'id' as grupo, (g.fila ->> 'sesiones')::int as sesiones
+           s.cuota_ventana_hasta as v_hasta, g.fila ->> 'id' as grupo, (g.fila ->> 'sesiones')::int as sesiones,
+           p.plaza_fija_con_reparto as con_fija
       from public.suscripciones as s
       join public.planes_tarifa as p on p.id = s.plan_id and p.studio_id = s.studio_id
       cross join lateral (
         select e as fila from jsonb_array_elements(p.reparto_sesiones) as e where (e -> 'tipos') ? p_tipo_clase_id limit 1
       ) as g
      where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'ACTIVA'
-       and p.tipo = 'MENSUAL' and p.reparto_sesiones is not null and p.plaza_fija_con_reparto
+       and p.tipo = 'MENSUAL' and p.reparto_sesiones is not null
        and (s.fecha_fin is null or s.fecha_fin >= public.hoy_estudio())
        and not exists (
          select 1 from public.suscripciones as o
@@ -57,11 +59,13 @@ as $function$
           where o.studio_id = p_studio_id and o.socio_id = p_socio_id and o.estado = 'ACTIVA'
             and po.tipo = 'MENSUAL' and po.reparto_sesiones is null
             and (o.fecha_fin is null or o.fecha_fin >= public.hoy_estudio())
+            and not coalesce(o.baja_al_vencer, false)
             and public.plan_cubre_tipo_clase(po.id, p_tipo_clase_id))
      order by s.fecha_fin asc nulls last, s.id collate "C"
      limit 1
   )
   select f.inicio, d.periodo,
+         case when c.desde is not null and (f.inicio at time zone 'Europe/Madrid')::date < c.desde then 0 else
          greatest(0, c.sesiones - (
            select count(distinct r.sesion_id)::int
              from public.reservas as r
@@ -70,12 +74,13 @@ as $function$
               and r.studio_id = p_studio_id and r.socio_id = p_socio_id
               and (r.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO') or (r.estado = 'CANCELADA' and r.gasta_clase_cuota))
               and coalesce(ss.cancelada, false) = false
-              and public.fin_periodo_de_cuota(c.desde, c.hasta, (ss.inicio at time zone 'Europe/Madrid')::date, c.v_desde, c.v_hasta) = d.periodo))
+              and public.fin_periodo_de_cuota(c.desde, c.hasta, (ss.inicio at time zone 'Europe/Madrid')::date, c.v_desde, c.v_hasta) = d.periodo)) end
     from cuota as c
     cross join unnest(p_inicios) as f(inicio)
     cross join lateral (
       select public.fin_periodo_de_cuota(c.desde, c.hasta, (f.inicio at time zone 'Europe/Madrid')::date, c.v_desde, c.v_hasta) as periodo
-    ) as d;
+    ) as d
+   where c.con_fija;
 $function$;
 
 revoke all on function public.plaza_fija_sin_saldo(text, text, text, timestamptz) from public, anon, authenticated;
@@ -84,7 +89,8 @@ grant execute on function public.plaza_fija_sin_saldo(text, text, text, timestam
 grant execute on function public.plaza_fija_saldo_fechas(text, text, text, timestamptz[]) to service_role;
 
 -- Al hacerse efectiva la baja de una cuota repartida con clase fija, y sin otra cuota, la clase fija termina el último día
--- de la cuota y deja libre su sitio del cupo. Una baja revocada antes no toca nada.
+-- de la cuota y deja libre su sitio del cupo. Una baja revocada antes no toca nada. Reactivar después NO la recupera (su
+-- sitio puede ser ya de otra): se vuelve a dar. Las reservas ya hechas siguen la política del estudio para plaza sin cuota.
 create or replace function public.cerrar_plazas_fijas_tras_baja()
 returns trigger
 language plpgsql
@@ -92,7 +98,8 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $function$
 begin
-  if new.estado = 'CANCELADA' and old.estado is distinct from 'CANCELADA'
+  if exists (select 1 from public.suscripciones as s where s.id = new.id and s.estado = 'CANCELADA')
+     and new.estado = 'CANCELADA' and old.estado is distinct from 'CANCELADA'
      and new.baja_al_vencer is true and new.fecha_fin is not null
      and exists (
        select 1 from public.planes_tarifa as p
@@ -120,8 +127,9 @@ $function$;
 revoke all on function public.cerrar_plazas_fijas_tras_baja() from public, anon, authenticated;
 
 drop trigger if exists trg_cerrar_plazas_fijas_tras_baja on public.suscripciones;
-create trigger trg_cerrar_plazas_fijas_tras_baja
+create constraint trigger trg_cerrar_plazas_fijas_tras_baja
   after update of estado on public.suscripciones
+  deferrable initially deferred
   for each row execute function public.cerrar_plazas_fijas_tras_baja();
 
 do $mig$
@@ -170,26 +178,28 @@ begin
           $a$where rn <= huecos;$a$,
           $n$where rn <= huecos
   order by (select s9.inicio from sesiones s9 where s9.id = candidatas.sesion_id);$n$, 1),
-      -- Candados en el orden de `reservar_plaza`: primero la clienta, después la clase. El disparador lo volvería a pedir
-      -- con las clases ya bloqueadas, y dos pasadas cruzadas se interbloquearían.
       (5, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
-          $a$perform 1 from sesiones s$a$,
-          $n$perform pg_advisory_xact_lock(hashtext(x.studio_id || ':' || x.socio_id))
-     from (
-       select distinct pf.studio_id, pf.socio_id
-         from plazas_fijas pf
-         join suscripciones su on su.studio_id = pf.studio_id and su.socio_id = pf.socio_id and su.estado = 'ACTIVA'
-         join planes_tarifa pt on pt.id = su.plan_id and pt.studio_id = su.studio_id
-        where pf.estado = 'ACTIVA' and (p_plaza_id is null or pf.id = p_plaza_id)
-          and (p_sesion_ids is null or pf.sala_id in (select s8.sala_id from sesiones s8 where s8.id = any(p_sesion_ids)))
-          and pt.reparto_sesiones is not null and pt.plaza_fija_con_reparto
-        order by 1, 2
-     ) x;
-  perform 1 from sesiones s$n$, 1),
-      (6, 'public.materializar_plazas_fijas_interno(integer,text,text[])',
           $a$and not public.socio_tiene_conflicto_horario(pf.studio_id, pf.socio_id, s.id, s.inicio, s.fin)$a$,
           $n$and not public.socio_tiene_conflicto_horario(pf.studio_id, pf.socio_id, s.id, s.inicio, s.fin)
-      and not public.plaza_fija_sin_saldo(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)$n$, 1)
+      and not public.plaza_fija_sin_saldo(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)
+      -- Sin esperar: si la clienta está reservando ahora mismo, su clase fija se hace en la siguiente pasada.
+      and (not exists (
+             select 1 from suscripciones s7 join planes_tarifa p7 on p7.id = s7.plan_id and p7.studio_id = s7.studio_id
+              where s7.studio_id = pf.studio_id and s7.socio_id = pf.socio_id and s7.estado = 'ACTIVA'
+                and p7.reparto_sesiones is not null and p7.plaza_fija_con_reparto)
+           or pg_try_advisory_xact_lock(hashtext(pf.studio_id || ':' || pf.socio_id)))$n$, 1),
+      -- (1) El aviso de «clase fija sin reservar»: con la clase fija permitida su cuota SÍ cubre, y lo que queda sin
+      -- saldo no se anuncia como «sin cuota» (el motivo lo explica la vista previa).
+      (6, 'public.plazas_fijas_sin_materializar(integer)',
+          $a$and pt.reparto_sesiones is null$a$,
+          $n$and (pt.reparto_sesiones is null or (pt.plaza_fija_con_reparto and exists (
+          select 1 from jsonb_array_elements(pt.reparto_sesiones) as g where (g -> 'tipos') ? s.tipo_clase_id)))$n$, 1),
+      (7, 'public.plazas_fijas_sin_materializar(integer)',
+          $a$where pf.estado = 'ACTIVA'
+      and not ($a$,
+          $n$where pf.estado = 'ACTIVA'
+      and not public.plaza_fija_sin_saldo(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)
+      and not ($n$, 1)
     ) as t(n, firma, antes, ahora, veces)
     order by n
   loop
