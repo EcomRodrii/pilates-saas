@@ -34,7 +34,7 @@ export function BloqueSuscripcion() {
   const proximo = fechaLarga(b.enPrueba ? b.pruebaTermina : b.periodoTermina);
 
   return (
-    <div className={`${cardCls} p-5`} data-testid="bloque-suscripcion">
+    <div data-fuera-manager className={`${cardCls} p-5`} data-testid="bloque-suscripcion">
       <h3 className="text-[15px] font-semibold">Tu suscripción</h3>
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[22px] font-semibold">{gratis ? `${info.nombre} gratis` : info.nombre}</span>

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useManager } from './contexto';
 import { Cabecera, Seccion } from './piezas';
+import { BloqueoManager } from '@/components/app-manager/BloqueoManager';
 import { guardarSedeActiva, leerSedes, type SedeGestion } from '@/lib/gestion/cliente';
 import { vaciarCache } from '@/lib/gestion/cache-lectura';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
@@ -74,11 +75,16 @@ export function Mas() {
       )}
       {error && <p role="alert" className="gm-nota" data-error>{error}</p>}
 
+      {/* En la app de iOS no se salta al panel: allí hay pantallas de compra que Apple no deja enseñar. */}
       {sesion.capacidades.abrirPanel && (
-        <Seccion etiqueta="Panel">
-          <li><a href="/dashboard" className="gm-fila gm-fila-boton"><span className="gm-fila-centro"><span className="gm-fila-titulo">Abrir el panel completo</span></span></a></li>
-        </Seccion>
+        <div data-fuera-manager>
+          <Seccion etiqueta="Panel">
+            <li><a href="/dashboard" className="gm-fila gm-fila-boton"><span className="gm-fila-centro"><span className="gm-fila-titulo">Abrir el panel completo</span></span></a></li>
+          </Seccion>
+        </div>
       )}
+
+      <BloqueoManager />
 
       <Seccion etiqueta="Sesión">
         <li>

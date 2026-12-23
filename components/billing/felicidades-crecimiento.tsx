@@ -16,6 +16,7 @@
 //    panel (`unaVez`): esto no añade ninguna llamada.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PartyPopper } from 'lucide-react';
@@ -40,6 +41,7 @@ function marcarVista(cierraEl: string) {
 }
 
 export function FelicidadesCrecimiento() {
+  const enAppManager = useAppManager();
   const [estado, setEstado] = useState<EstadoBilling | null>(null);
   const [abierto, setAbierto] = useState(false);
   const [contratando, setContratando] = useState(false);
@@ -93,6 +95,7 @@ export function FelicidadesCrecimiento() {
   }
 
   const precio = PLAN_INFO.BASE.precioMes;
+  if (enAppManager) return null;
 
   return (
     <Dialog open={abierto} onOpenChange={(v) => { if (!v) cerrar(); }}>
