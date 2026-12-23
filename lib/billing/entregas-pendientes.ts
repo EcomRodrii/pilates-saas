@@ -12,6 +12,7 @@
 // el bono con `renovar_bono_idempotente`, la mensual con
 // `extender_cuota_por_recibo` (extensión + snapshot en una transacción), y los
 // créditos con `sincronizar_creditos_renovacion` (bloqueo y `ref_id` del recibo).
+import { reevaluarPorRecibo } from '../lista-espera/reevaluar-sin-romper.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { aplicarRenovacionServidor, type ResultadoRenovacion } from './renovacion-server.ts';
 
@@ -100,7 +101,10 @@ export async function repararEntregasPendientes(
     await quitarMarca(admin, fila);
     if (r.fallo) out.fallidas.push(fila.id);
     else if (r.yaDecidida) out.yaDecididas++;
-    else if (r.aplicada) out.entregadas++;
+    else if (r.aplicada) {
+      out.entregadas++;
+      await reevaluarPorRecibo(admin, fila.studio_id, fila.id);
+    }
     else out.cerradas++;
   }
   return out;

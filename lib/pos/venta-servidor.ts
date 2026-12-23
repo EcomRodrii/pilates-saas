@@ -1,4 +1,5 @@
 import 'server-only';
+import { reevaluarSinRomper } from '../lista-espera/reevaluar-sin-romper.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -250,6 +251,8 @@ export async function entregarVentaPOS(
   }
 
   void ahora;
+  if (suscripcionesCreadas > 0) await reevaluarSinRomper(admin, studioId, venta.socio_id as string | null);
+
   return { suscripcionesCreadas, reciboId, facturaSellada, creditos, avisos };
 }
 
