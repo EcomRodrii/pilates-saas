@@ -11,6 +11,7 @@ import { supabase } from '@/lib/db/supabase';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
 import { queImparten, paraAsignar } from '@/lib/equipo';
+import { DecisionesPendientes } from '@/components/dashboard/decisiones-pendientes';
 import { useRol, puedeVer, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeCrearClasesPropias, puedeGestionarCalendario } from '@/lib/permisos';
 import { semaforo, alertaPreClase, adaptacionPreClase, resumenSaludClase, RESPUESTAS_ORDEN, RESPUESTA_META, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { authHeader } from '@/lib/api-client';
@@ -3593,11 +3594,13 @@ export default function Calendario() {
             onElegir={irAFecha}
           />
         )}
+        {!(vista !== 'horario' && datosVista && !sinNingunaClase) && <DecisionesPendientes en="/calendario" />}
         {vista !== 'horario' && datosVista && !sinNingunaClase && (
           <ResumenCalendario
             resumen={resumen}
             activo={filtroResumenVivo}
             onFiltro={setFiltroResumen}
+            junto={<DecisionesPendientes en="/calendario" />}
             enlace={plazasLibresOk ? { href: '/calendario/plazas-libres', texto: 'Plazas libres', titulo: 'Cuántas plazas quedan en cada clase y dónde cabe otro cliente con clase fija' } : null}
             extra={esHoyEnDia && siguienteHoyId ? (() => {
               const t = tarjetasPorId.get(siguienteHoyId);

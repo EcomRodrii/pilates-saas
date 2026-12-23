@@ -42,13 +42,15 @@ async function preparar(page: Page, o: { vacio?: boolean; falla?: boolean; puede
 
 const home = (page: Page) => page.locator('[data-inicio-adaptativo]');
 
-test('estudio en marcha: saludo y el detalle plegado, sin agenda del día, sin vista de la app', async ({ page }) => {
+test('estudio en marcha: cifras, su app y el detalle plegado; sin agenda ni bandeja', async ({ page }) => {
   await preparar(page);
   await ir(page, 'dashboard');
   await expect(home(page)).toHaveAttribute('data-momento', 'en-marcha');
   await expect(home(page).getByRole('heading', { level: 1 })).toBeVisible();
   await expect(home(page).getByRole('region', { name: 'Hoy en el estudio' })).toHaveCount(0);
-  await expect(page.getByTestId('vista-de-tu-app')).toHaveCount(0);
+  await expect(home(page).getByRole('region', { name: 'Últimos 30 días' })).toBeVisible();
+  await expect(page.getByTestId('vista-de-tu-app')).toBeVisible();
+  await expect(home(page).getByRole('region', { name: 'Requiere tu atención' })).toHaveCount(0);
   await expect(home(page).locator('[data-resumen-mas]')).not.toHaveAttribute('open', '');
 });
 
@@ -90,4 +92,39 @@ test('la recomendación se anuncia en grande y se puede descartar', async ({ pag
   const id = await anuncio.getAttribute('data-recomendacion');
   await anuncio.getByRole('button', { name: /^Descartar/ }).click();
   await expect(home(page).locator(`[data-recomendacion="${id}"]`)).toHaveCount(0);
+});
+
+const BAJA = { id: 'bi-1', instructora: 'Laura Martín', clase: 'Reformer', inicio: '2026-09-18T08:00:00Z', antelacionMinutos: 180, motivo: 'Un imprevisto' };
+
+async function sembrarPendiente(page: Page, id: string) {
+  await page.route((u) => u.pathname === '/api/equipo/bajas-instructora', (r) => json(r, { bajas: [BAJA] }));
+  await page.route((u) => u.pathname === '/api/estado-estudio', (r) => json(r, {
+    aplica: true, nDecidir: 1, titulo: 'Una cosa espera tu visto bueno', decidir: [{ id, n: 1, texto: 'x', href: null }], enMarcha: [], resuelto: [],
+  }));
+}
+
+test('lo pendiente se decide en su pantalla: un aviso antiguo al Inicio lleva a Calendario y abre el lateral', async ({ page }) => {
+  await preparar(page);
+  await sembrarPendiente(page, 'bajasPorRevisar');
+  await ir(page, 'dashboard#decidir-bajas-equipo');
+  await expect(page).toHaveURL(/\/calendario/);
+  await expect(page.getByRole('dialog', { name: 'Por decidir' }).getByTestId('bajas-por-revisar')).toContainText('Laura Martín');
+});
+
+test('en Calendario solo hay un aviso pequeño; las decisiones salen al pulsarlo', async ({ page }) => {
+  await preparar(page);
+  await sembrarPendiente(page, 'bajasPorRevisar');
+  await ir(page, 'calendario');
+  await expect(page.getByTestId('bajas-por-revisar')).toHaveCount(0);
+  await page.locator('[data-decisiones="/calendario"]').click();
+  await expect(page.getByRole('dialog', { name: 'Por decidir' }).getByTestId('bajas-por-revisar')).toBeVisible();
+});
+
+test('en Cobros, lo mismo con las de dinero', async ({ page }) => {
+  await preparar(page);
+  await sembrarPendiente(page, 'penalizacionesPorAprobar');
+  await page.route('**/rest/v1/penalizaciones**', (r) => json(r, [{ id: 'pen-1', socio_id: 'soc-1', importe: 12, tipo: 'NO_SHOW', detectada_en: '2026-09-10T09:00:00Z' }]));
+  await ir(page, 'cobros');
+  await page.locator('[data-decisiones="/cobros"]').click();
+  await expect(page.getByRole('dialog', { name: 'Por decidir' })).toContainText('1 penalización pendiente de aprobar');
 });

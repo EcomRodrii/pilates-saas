@@ -68,8 +68,12 @@ export function tarjetasDeConfiguracion(ruta: RutaPuestaEnMarcha): TarjetaInicio
     const boton: BotonPaso = p.estado === 'hecho' && p.boton && 'href' in p.boton
       ? { label: BOTON_HECHO, href: p.boton.href }
       : p.estado === 'bloqueado' ? { label: 'Ver qué falta', href: hrefPaso(p.id) } : p.boton ?? { label: 'Empezar', href: hrefPaso(p.id) };
+    // Una tarjeta que depende de otros pasos (o de los datos básicos) los cuenta: «Tareas completadas: 1 de 4».
+    const previos = ruta.pasos.filter(x => (p.requiere ?? []).includes(x.id) && !IDS_HITOS.includes(x.id)
+      || (p.id === 'estudio' && x.id === 'datos-basicos'));
     tarjetas.push({
       id: p.id as IdTarjetaInicio,
+      tareas: previos.length ? { hechas: [...previos, p].filter(x => x.estado === 'hecho').length, total: previos.length + 1 } : undefined,
       titulo: p.titulo,
       texto: p.que,
       estado: estadoDe(p),
