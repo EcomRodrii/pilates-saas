@@ -69,7 +69,10 @@ test('la versión que se escribe supera siempre a la leída, aunque el reloj vay
 });
 
 test('se publica suelto el color, el favicon y la apariencia de la app', () => {
-  assert.deepEqual([...CAMPOS_PUBLICABLES], ['primary', 'secondary', 'faviconUrl', 'appAlumna']);
+  assert.deepEqual([...CAMPOS_PUBLICABLES], [
+    'primary', 'secondary', 'faviconUrl', 'appAlumna',
+    'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
+  ]);
 });
 
 // La app nueva solo pinta lo elegido en «Apariencia» si lo PUBLICÓ esta versión del servidor: un corte por fecha dejaba

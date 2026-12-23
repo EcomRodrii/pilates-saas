@@ -11,10 +11,11 @@ import { CalendarDays, Clock, MapPin } from 'lucide-react';
 import type { PropsTarjetaClase } from '@/components/reserva/reserva-calendario';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { fmtLong, fmtTime } from '@/lib/reservar/formato';
-import { imagenDeClase } from '@/lib/imagenes-por-defecto';
+import { alFallarImagenServida, fotoPropia, imagenDeClase } from '@/lib/imagenes-por-defecto';
+import { urlServida } from '@/lib/student/imagen-servida';
 import './tarjeta-clase-lista.css';
 
-export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentare = '' }: PropsTarjetaClase) {
+export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentare = '', fotoAncha = false, sinDescripcion = false }: PropsTarjetaClase) {
   const [entera, setEntera] = useState(false);
   const libres = Math.max(0, slot.aforoMaximo - slot.ocupadas);
   const lleno = libres <= 0;
@@ -32,15 +33,26 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
     : slot.abreEl ? etiquetaSeAbre(slot.abreEl)
     : lleno || slot.miEstado === 'LISTA_ESPERA' ? 'Completa'
     : libres === 1 ? 'Queda 1 plaza' : `${libres} plazas libres`;
-  const descripcion = slot.descripcion?.trim();
+  const descripcion = sinDescripcion ? '' : slot.descripcion?.trim();
+  // A lo ancho solo la foto PROPIA: la de catálogo (aunque esté guardada en el tipo) se queda de miniatura, igual que
+  // si la propia no carga.
+  const [fotoRota, setFotoRota] = useState<string | null>(null);
+  const ancha = fotoAncha && !!fotoPropia(slot.claseFotoUrl) && fotoRota !== slot.claseFotoUrl;
+  const deCatalogo = `${origenTentare}${imagenDeClase({ nombre: slot.claseNombre })}`;
 
   return (
     <div className="reserva-slot-row tarjeta-lista kit-tarjeta" onClick={onOpen}
       style={{ background: t.surface, borderColor: yaMia ? 'var(--portal-brand)' : t.line, color: t.ink }}>
-      <div className="tarjeta-lista__rejilla" style={{ ['--linea' as string]: t.line, ['--apagado' as string]: t.muted }}>
+      <div className={'tarjeta-lista__rejilla' + (ancha ? ' es-foto-ancha' : '')} style={{ ['--linea' as string]: t.line, ['--apagado' as string]: t.muted }}>
+        {/* `key`: la miniatura y el banner son imágenes distintas, cada una con sus reintentos. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- la foto es del estudio (URL externa), como en el resto de la página */}
-        <img className="tarjeta-lista__foto" alt="" decoding="async"
-          src={slot.claseFotoUrl || `${origenTentare}${imagenDeClase({ nombre: slot.claseNombre })}`} />
+        <img className="tarjeta-lista__foto" key={ancha ? 'ancha' : 'miniatura'} alt="" decoding="async" loading={ancha ? 'lazy' : undefined}
+          src={ancha ? urlServida(slot.claseFotoUrl!, 780) : (slot.claseFotoUrl && fotoRota !== slot.claseFotoUrl ? slot.claseFotoUrl : deCatalogo)}
+          onError={slot.claseFotoUrl ? (e) => {
+            // A lo ancho se pide redimensionada: antes de darla por rota, se prueba el original.
+            if (ancha && e.currentTarget.dataset.originalPuesto !== '1') alFallarImagenServida(slot.claseFotoUrl!)(e);
+            else setFotoRota(slot.claseFotoUrl ?? null);
+          } : undefined} />
         <div className="tarjeta-lista__titulo">
           <p className="tarjeta-lista__rotulo">Clase</p>
           <h3>{slot.claseNombre}</h3>

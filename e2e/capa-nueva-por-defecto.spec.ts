@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { SLUG } from './socia-completa';
 import { montarReferencia } from './referencia-datos';
 import { sembrarSociaCompleta } from './socia-completa';
+import { pruebasDePresentacion } from './reservar-presentacion-casos';
 
 // Lo que ve una alumna sin nada en el móvil: la app tiene un solo diseño.
 
@@ -35,3 +36,7 @@ test('un estudio con un tema publicado antes del corte no cambia de aspecto', as
   expect(aplicado[0]).not.toBe('');
   expect(aplicado[3]).not.toBe('');
 });
+
+// La tarjeta de clase de /reservar con la capa nueva (la de producción) y la presentación que elige el estudio.
+// Fuera de este job ya corren desde `reservar-presentacion.spec.ts`.
+if (process.env.E2E_CAPA_DEFECTO === '1') pruebasDePresentacion();

@@ -27,3 +27,13 @@
   .tarjeta-lista__cuerpo { margin-top: 8px; padding-top: 0; border-top: 0; }
   .tarjeta-lista__accion { flex-direction: column; align-items: flex-end; justify-content: flex-end; margin-top: 0; padding-top: 0; border-top: 0; border-left: 1px solid var(--linea); padding-left: 16px; }
 }
+
+/* «Foto a lo ancho» (lo elige el estudio): el banner de la actividad entero, en su 16:9, sin recortar a cuadrado. */
+.tarjeta-lista__rejilla.es-foto-ancha { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'foto' 'titulo' 'cuerpo' 'accion'; }
+.tarjeta-lista__rejilla.es-foto-ancha .tarjeta-lista__foto { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.tarjeta-lista__rejilla.es-foto-ancha .tarjeta-lista__titulo { margin-top: 12px; }
+@container (min-width: 560px) {
+  .tarjeta-lista__rejilla.es-foto-ancha { grid-template-columns: 220px minmax(0, 1fr) 140px; grid-template-areas: 'foto titulo accion' 'foto cuerpo accion'; }
+  .tarjeta-lista__rejilla.es-foto-ancha .tarjeta-lista__foto { width: 220px; }
+  .tarjeta-lista__rejilla.es-foto-ancha .tarjeta-lista__titulo { margin-top: 0; }
+}

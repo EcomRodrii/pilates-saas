@@ -351,7 +351,7 @@ export default function ReservarPage() {
     sesiones, reservas, socios, tiposClase, salas, instructores, spots,
     planesTarifa, suscripciones, studioConfig, studio, redesSociales, dataLoaded, errorPublico, recargarPublico,
     refrescarAforo, aforoApartadas,
-    addReserva, updateSocio, cancelarReserva, aceptarOfertaEspera, addSocioFromPortal, darConsentimientoMarketingPublico, planMasElegidoId, sustitucionesConfirmadas, textosReservar, bloquesReservar,
+    addReserva, updateSocio, cancelarReserva, aceptarOfertaEspera, addSocioFromPortal, darConsentimientoMarketingPublico, planMasElegidoId, sustitucionesConfirmadas, textosReservar, presentacionReservar, bloquesReservar,
     citasServicios, citasDisponibilidad, citas, reservarCitaPublica, cancelarCita,
   } = useStudio();
 
@@ -2609,6 +2609,8 @@ export default function ReservarPage() {
   }
 
   const bookingSesion = bookingSesionId ?sesionesRich.find(s => s.id === bookingSesionId) : null;
+  // Con la descripción fuera de la lista, se enseña al elegir la clase: sin sesión, el toque no pasa por la ficha.
+  const descripcionAlElegir = presentacionReservar.sinDescripcion ? bookingSesion?.tipo?.descripcion?.trim() || null : null;
 
   // Marca del estudio (white-label): inyectada como CSS var por <ThemeStyle>
   // server-side. PRIMARY_FG es el texto sobre la marca, autoderivado por
@@ -3242,6 +3244,7 @@ export default function ReservarPage() {
       nombre={estudioNombre}
       ciudad={studio?.ciudad}
       logoUrl={estudioLogo}
+      logoHorizontal={presentacionReservar.logoHorizontal}
       sobreFoto={sobreFoto}
       // Mientras se ve una reserva, ni el menú ni «Mis reservas»: lo de siempre
       // (e2e/reservar-p6-callejones-y-doble-alta.spec.ts, caso A).
@@ -3590,6 +3593,7 @@ export default function ReservarPage() {
           return (
             <FichaClaseUnica
               claseNombre={s.tipo?.nombre ?? 'Clase'}
+              descripcion={presentacionReservar.sinDescripcion ? s.tipo?.descripcion : null}
               inicio={s.inicio}
               fin={s.fin}
               duracionMinutos={s.tipo?.duracionMinutos ?? null}
@@ -3724,6 +3728,8 @@ export default function ReservarPage() {
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
                 Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
+                fotoAncha={presentacionReservar.fotoAncha}
+                sinDescripcion={presentacionReservar.sinDescripcion}
                 t={tokensCalendario}
                 slots={slots}
                 variant="calendario"
@@ -4655,6 +4661,12 @@ export default function ReservarPage() {
                 {!enlaceEnviado ? (
                   <>
                     <h2 className="text-[var(--portal-ink)] font-[var(--font-display),Georgia,serif] font-normal text-lg mb-1">Entra para reservar</h2>
+                    {descripcionAlElegir && (
+                      <div className="mb-3">
+                        <p className="text-[var(--portal-ink)] text-sm font-bold">{bookingSesion?.tipo?.nombre}</p>
+                        <p className="text-[var(--portal-muted)]" style={{ fontSize: 13, lineHeight: 1.55, marginTop: 4, whiteSpace: 'pre-line' }}>{descripcionAlElegir}</p>
+                      </div>
+                    )}
                     <p className="text-[var(--portal-muted-2)] text-sm mb-5">
                       Escribe tu contraseña si ya la tienes, o solo tu email y te enviamos un correo para entrar.
                     </p>
@@ -4974,6 +4986,9 @@ export default function ReservarPage() {
                     </p>
                   </div>
                 </div>
+                {descripcionAlElegir && (
+                  <p className="text-[var(--portal-muted)] mb-3" style={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-line' }}>{descripcionAlElegir}</p>
+                )}
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
