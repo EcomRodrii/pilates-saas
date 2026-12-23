@@ -37,10 +37,11 @@ test('tras confirmar se dice lo gastado, y nada si no consta', () => {
 });
 
 test('al confirmar: cambia el pagador o el saldo y se enseña antes de enviar; el aforo solo, no', () => {
-  const de = (paga: { origen: 'bono' | 'cuota'; nombre: string; quedan?: number }, estado = 'CONFIRMADA') =>
+  const de = (paga: { origen: 'bono' | 'cuota' | 'ninguno'; nombre?: string; quedan?: number }, estado = 'CONFIRMADA') =>
     ({ fase: 'lista' as const, cobertura: { puede: true as const, estado, paga } });
   const cuota = de({ origen: 'cuota', nombre: 'Mix 4' });
-  assert.equal(mismoPago(cuota, de({ origen: 'cuota', nombre: 'Mix 4' }, 'LISTA_ESPERA')), true);
+  assert.equal(mismoPago(cuota, de({ origen: 'cuota', nombre: 'Mix 4' })), true);
+  assert.equal(mismoPago(cuota, de({ origen: 'ninguno' }, 'LISTA_ESPERA')), true); // se llenó: nada nuevo que enseñar
   assert.equal(mismoPago(cuota, de({ origen: 'bono', nombre: 'Bono 4', quedan: 4 })), false);
   assert.equal(mismoPago(de({ origen: 'bono', nombre: 'Bono 4', quedan: 4 }), de({ origen: 'bono', nombre: 'Bono 4', quedan: 3 })), false);
   assert.equal(mismoPago(cuota, { fase: 'lista', cobertura: { puede: false, codigo: 'limite-mensual', error: 'x' } }), false);

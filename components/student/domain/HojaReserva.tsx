@@ -87,6 +87,8 @@ export function HojaReserva({
   // Antes de enviar se vuelve a preguntar; mientras, la hoja no se cierra (la reserva saldría igual).
   const [revisando, setRevisando] = useState(false);
   const [pagoCambiado, setPagoCambiado] = useState(false);
+  // La hoja se reutiliza entre clases: el aviso es de esta.
+  if (pagoCambiado && bk === 'idle') setPagoCambiado(false);
   const confirmar = async (spot: string | null) => {
     setRevisando(true);
     const sigue = await recomprobar();

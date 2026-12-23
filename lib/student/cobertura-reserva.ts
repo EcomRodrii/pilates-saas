@@ -26,10 +26,11 @@ export type VistaCobertura =
 const clases = (n: number) => (n === 1 ? '1 clase' : `${n} clases`);
 
 /**
- * ¿Sigue valiendo lo que la hoja enseñaba? Se compara quién paga y con qué saldo (o por qué no puede), no si ya es
- * lista de espera: eso lo dice el aforo en vivo.
+ * ¿Sigue valiendo lo que la hoja enseñaba? Se compara quién paga y con qué saldo (o por qué no puede). Si la respuesta
+ * no nombra pagador (clase ya llena) no hay nada nuevo que enseñar: el aforo lo dice en vivo y lo decide el servidor.
  */
 export function mismoPago(a: EstadoCobertura, b: EstadoCobertura): boolean {
+  if (b.fase === 'lista' && b.cobertura.puede && b.cobertura.paga.origen === 'ninguno') return true;
   const clave = (e: EstadoCobertura) => e.fase !== 'lista' ? e.fase
     : e.cobertura.puede ? `si|${e.cobertura.paga.origen}|${e.cobertura.paga.nombre ?? ''}|${e.cobertura.paga.quedan ?? ''}`
       : `no|${e.cobertura.codigo}`;
