@@ -1057,7 +1057,11 @@ export default function Calendario() {
       return { ok: true };
     } : undefined) : null;
     const res = resSerie ?? await addSesion(nuevas[0]);
-    if (!res.ok) return res;
+    if (!res.ok) {
+      // Puede haberse creado: el aviso manda a mirarlo aquí, así que el calendario se vuelve a pedir.
+      if (res.sinConfirmar) { invalidarHorario(); cacheVistaRef.current.clear(); void refrescarVista(); }
+      return res;
+    }
 
     if (nuevas.length > 1) invalidarHorario();
     const { navego: otraSemana } = invalidarCacheSerieYNavegarSiHaceFalta(nuevas.map(s => new Date(s.inicio)));

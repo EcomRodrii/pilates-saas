@@ -247,7 +247,10 @@ test('⚠️ un corte de la base por tardanza se dice en castellano y con qué h
   const corte = { code: '57014', message: 'canceling statement due to statement timeout' };
   assert.equal(mensajeDeFalloAlGuardar(corte), ERROR_TARDANZA);
   assert.equal(mensajeDeFalloAlGuardar({ message: corte.message }), ERROR_TARDANZA); // sin código
-  assert.equal(mensajeDeFalloAlGuardar({ message: 'upstream request timeout' }), ERROR_TARDANZA);
+  for (const message of ['upstream request timeout', 'The upstream server is timing out', 'An invalid response was received from the upstream server']) {
+    assert.equal(mensajeDeFalloAlGuardar({ message }), ERROR_TARDANZA, message);
+    assert.equal(quedaSinConfirmar({ message }), true, message);
+  }
   assert.match(ERROR_TARDANZA, /vuelve a intentarlo/);
   // Los otros cortes no salen en inglés tampoco.
   for (const m of ['deadlock detected', 'connection terminated unexpectedly', 'could not serialize access due to concurrent update',

@@ -504,8 +504,8 @@ export function textoFalloAlCrear(f: {
 }): string {
   const clase = f.sinConfirmar
     ? (f.varias
-      ? 'No sabemos si se han creado: míralas en el calendario antes de repetirlo.'
-      : 'No sabemos si se ha creado: mírala en el calendario antes de repetirlo.')
+      ? 'No sabemos si se han creado: recarga la página y míralas en el calendario antes de repetirlo.'
+      : 'No sabemos si se ha creado: recarga la página y mírala en el calendario antes de repetirlo.')
     : `No se ha creado${f.varias ? ' ninguna' : ''}.`;
   const tipo = f.tipoNuevo?.guardado === 'si'
     ? `«${f.tipoNuevo.nombre}» sí está guardada como tipo de clase.`

@@ -235,7 +235,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
     return 'Esa sala o instructor ya tiene una clase a esa hora. Elige otro hueco.';
   }
   // 57014: la base de datos cortó la consulta por tardar demasiado. Reintentar suele bastar, y se dice.
-  if (code === '57014' || /canceling statement|connection (?:timed out|timeout)|timeout exceeded|upstream request timeout/i.test(msg)) return ERROR_TARDANZA;
+  if (code === '57014' || /canceling statement|connection (?:timed out|timeout)|timeout exceeded|upstream (?:request timeout|server)/i.test(msg)) return ERROR_TARDANZA;
   // Si el servidor mandó una frase apta para una persona, es mejor que la
   // nuestra — y eso vale TAMBIÉN con un 4xx. Este `if` estaba antes de la línea
   // de abajo, así que un 400 que decía «Necesitas un plan o bono activo para

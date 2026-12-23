@@ -393,9 +393,9 @@ test('si la base de datos contesta que no, se dice que no se ha creado', () => {
 
 test('⚠️ sin respuesta no se afirma ni que sí ni que no, tampoco «desde cero»', () => {
   const existente = textoFalloAlCrear({ error: 'Motivo.', varias: true, sinConfirmar: true });
-  assert.equal(existente, 'No sabemos si se han creado: míralas en el calendario antes de repetirlo. Motivo.');
+  assert.equal(existente, 'No sabemos si se han creado: recarga la página y míralas en el calendario antes de repetirlo. Motivo.');
   const nuevo = textoFalloAlCrear({ error: 'Motivo.', varias: false, sinConfirmar: true, tipoNuevo: { nombre: 'Barre', guardado: 'si' } });
-  assert.equal(nuevo, 'No sabemos si se ha creado: mírala en el calendario antes de repetirlo. «Barre» sí está guardada como tipo de clase. Motivo.');
+  assert.equal(nuevo, 'No sabemos si se ha creado: recarga la página y mírala en el calendario antes de repetirlo. «Barre» sí está guardada como tipo de clase. Motivo.');
   for (const t of [existente, nuevo]) assert.doesNotMatch(t, /No se ha creado|la clase no/);
 });
 

@@ -197,9 +197,12 @@ test.describe('Nueva clase: se repite', () => {
   test('si se pierde la conexión no se afirma que no se ha creado: no se sabe', async ({ page }) => {
     const { cajon, inserts } = await montar(page, { insert: 'corte' });
     await cajon.getByRole('radio', { name: 'Cada semana' }).click();
+    // El aviso manda a mirar el calendario: tiene que haberse vuelto a pedir.
+    const repedido = page.waitForRequest(r => new URL(r.url()).pathname === '/api/calendario' && inserts.length > 0);
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
+    await repedido;
 
-    await expect(cajon.getByRole('alert').filter({ hasText: 'No sabemos si se han creado: míralas en el calendario antes de repetirlo.' })).toBeVisible();
+    await expect(cajon.getByRole('alert').filter({ hasText: 'No sabemos si se han creado: recarga la página y míralas en el calendario antes de repetirlo.' })).toBeVisible();
     expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
     await expect(cajon.getByText(/No se ha creado/)).toHaveCount(0);
   });
@@ -412,7 +415,7 @@ test.describe('Nueva clase: empezar como en Momence', () => {
     await cajon.getByRole('button', { name: 'Crear clase', exact: true }).click();
 
     await expect(cajon.getByRole('alert').filter({
-      hasText: 'No sabemos si se ha creado: mírala en el calendario antes de repetirlo. «Barre» sí está guardada como tipo de clase.',
+      hasText: 'No sabemos si se ha creado: recarga la página y mírala en el calendario antes de repetirlo. «Barre» sí está guardada como tipo de clase.',
     })).toBeVisible();
     expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
     await expect(cajon.getByText(/No se ha creado|pero la clase no/)).toHaveCount(0);
