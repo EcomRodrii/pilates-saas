@@ -134,3 +134,11 @@ test('con el primer pago a medias no se abre otra contratación, ni de otro plan
   const caducada = decidirCheckoutPrevio({ plan: 'ESTUDIO', suscripciones: [{ id: 'sub_1', status: 'incomplete_expired' }], sesionesAbiertas: [], hayDescuentoNuevo: false });
   assert.equal(caducada.accion, 'crear');
 });
+
+test('un adeudo en curso (activa, primera factura abierta) cuenta como pendiente, no como pagada', () => {
+  const d = decidirCheckoutPrevio({
+    plan: 'ESTUDIO', suscripciones: [{ id: 'sub_1', status: 'active', primerPagoEnCurso: true }],
+    sesionesAbiertas: [], hayDescuentoNuevo: false,
+  });
+  assert.equal(d.accion === 'bloquear' && d.motivo, 'pago-pendiente');
+});

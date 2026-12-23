@@ -20,7 +20,7 @@
 // de una sede así abre el cliente de la cadena, que es el que cobra.
 import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ESTADOS_VIVOS, leerPagosDelCliente, type SuscripcionPrevia } from './checkout-saas-previo.ts';
+import { ESTADOS_VIVOS, aMedias, leerPagosDelCliente, type SuscripcionPrevia } from './checkout-saas-previo.ts';
 import { cancelarSuscripciones, type ResultadoCancelaciones, type PlanSueltoQueCancelaCadena } from './cancelar-suscripcion-anterior.ts';
 
 export const MENSAJE_SEDE_INCLUIDA_EN_CADENA =
@@ -108,8 +108,8 @@ export function decidirIndividualEnCadena(p: {
   suscripciones: readonly SuscripcionPrevia[];
   sesionesAbiertas: readonly { id: string }[];
 }): DecisionIndividualEnCadena {
+  if (p.suscripciones.some(aMedias)) return { accion: 'bloquear', pendiente: true };
   if (p.suscripciones.some(s => ESTADOS_VIVOS.includes(s.status))) return { accion: 'bloquear' };
-  if (p.suscripciones.some(s => s.status === 'incomplete')) return { accion: 'bloquear', pendiente: true };
   return { accion: 'seguir', expirar: p.sesionesAbiertas.map(s => s.id) };
 }
 
@@ -136,7 +136,7 @@ export async function checkoutsAbiertosDeLasSedes(
   for (const cliente of await clientesDeLasSedes(admin, cadenaId, clienteCadena)) {
     const { suscripciones, sesionesAbiertas } = await leerPagosDelCliente(stripe, cliente);
     // Una sede con el primer pago a medio cobrar: `null`, no se abre el de la cadena.
-    if (suscripciones.some(s => s.status === 'incomplete')) return null;
+    if (suscripciones.some(aMedias)) return null;
     ids.push(...sesionesAbiertas.map(s => s.id));
   }
   return ids;

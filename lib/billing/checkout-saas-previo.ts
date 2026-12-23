@@ -17,6 +17,7 @@
 // dos llamadas a Stripe.
 
 import type Stripe from 'stripe';
+import { primerPagoSinConfirmar } from './pago-pendiente.ts';
 
 // Los estados en que una suscripción de STRIPE sigue viva: 'past_due' incluido
 // (Stripe sigue reintentando el cobro), y 'unpaid' porque sigue siendo una
@@ -24,7 +25,11 @@ import type Stripe from 'stripe';
 // (Founding Studio gratis) da acceso pero no es una suscripción, y no va aquí.
 export const ESTADOS_VIVOS = ['active', 'trialing', 'past_due', 'unpaid'];
 
-export interface SuscripcionPrevia { id: string; status: string }
+export interface SuscripcionPrevia {
+  id: string; status: string;
+  /** La primera factura aún se está cobrando aunque figure viva (un adeudo). */
+  primerPagoEnCurso?: true;
+}
 /**
  * La «clave» con la que se compara un Checkout abierto: el plan y, si es anual,
  * `:anual`. Un Checkout mensual abierto NO se reutiliza para quien ahora pide el
@@ -50,6 +55,9 @@ export type DecisionCheckoutPrevio =
   | { accion: 'reutilizar'; url?: string; secreto?: string; expirar: string[] }
   | { accion: 'crear'; expirar: string[] };
 
+/** Con el primer pago aún cobrable. */
+export const aMedias = (s: SuscripcionPrevia) => s.status === 'incomplete' || s.primerPagoEnCurso === true;
+
 export function decidirCheckoutPrevio(p: {
   plan: string;
   suscripciones: readonly SuscripcionPrevia[];
@@ -59,12 +67,12 @@ export function decidirCheckoutPrevio(p: {
   /** Quien pide quiere el pago dentro de la pantalla de reactivación, no la página de Stripe. */
   incrustado?: boolean;
 }): DecisionCheckoutPrevio {
+  // El primer pago aún se puede cobrar: no se abre otra contratación ni se caduca nada.
+  if (p.suscripciones.some(aMedias)) {
+    return { accion: 'bloquear', motivo: 'pago-pendiente', expirar: [] };
+  }
   if (p.suscripciones.some(s => ESTADOS_VIVOS.includes(s.status))) {
     return { accion: 'bloquear', motivo: 'suscripcion-viva', expirar: [] };
-  }
-  // El primer pago aún se puede cobrar: no se abre otra contratación ni se caduca nada.
-  if (p.suscripciones.some(s => s.status === 'incomplete')) {
-    return { accion: 'bloquear', motivo: 'pago-pendiente', expirar: [] };
   }
   const delMismoPlan = p.sesionesAbiertas.filter(s => s.plan === p.plan);
   // Sirve la que se puede abrir tal como se pide: con `url` (página de Stripe) o con
@@ -90,11 +98,14 @@ export async function leerPagosDelCliente(
   customerId: string,
 ): Promise<{ suscripciones: SuscripcionPrevia[]; sesionesAbiertas: SesionAbiertaPrevia[] }> {
   const [subs, sesiones] = await Promise.all([
-    stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20 }),
+    stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20, expand: ['data.latest_invoice'] }),
     stripe.checkout.sessions.list({ customer: customerId, status: 'open', limit: 20 }),
   ]);
   return {
-    suscripciones: subs.data.map(s => ({ id: s.id, status: s.status })),
+    suscripciones: subs.data.map(s => ({
+      id: s.id, status: s.status,
+      ...(ESTADOS_VIVOS.includes(s.status) && primerPagoSinConfirmar(s) ? { primerPagoEnCurso: true as const } : {}),
+    })),
     sesionesAbiertas: sesiones.data
       .filter(s => s.mode === 'subscription')
       .map(s => ({

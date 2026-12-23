@@ -15,7 +15,10 @@ export const MENSAJE_PAGO_PENDIENTE = 'Tienes un primer pago sin completar. Term
 export function primerPagoSinConfirmar(sub: Pick<Stripe.Subscription, 'status' | 'latest_invoice'>): boolean {
   const factura = sub.latest_invoice;
   if (factura && typeof factura === 'object') {
-    return factura.billing_reason === 'subscription_create' && factura.status !== 'paid';
+    if (factura.billing_reason !== 'subscription_create' || factura.status === 'paid') return false;
+    // Anulada o dada por perdida con la suscripción viva: alguien lo decidió en Stripe; no se retiene el plan.
+    if (factura.status !== 'open' && factura.status !== 'draft' && ['active', 'trialing', 'past_due'].includes(sub.status)) return false;
+    return true;
   }
   return sub.status === 'incomplete' || sub.status === 'incomplete_expired';
 }

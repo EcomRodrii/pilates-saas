@@ -14,3 +14,10 @@ test('solo la PRIMERA factura sin cobrar deja la suscripción sin activar', () =
   assert.equal(pendienteTerminado('incomplete_expired'), true);
   assert.equal(pendienteTerminado('incomplete'), false);
 });
+
+test('una factura anulada con la suscripción viva no retiene el plan; cancelada o caducada no activa nada', () => {
+  const anulada = { billing_reason: 'subscription_create', status: 'void' };
+  assert.equal(primerPagoSinConfirmar(sub('active', anulada)), false);
+  assert.equal(primerPagoSinConfirmar(sub('canceled', anulada)), true);
+  assert.equal(primerPagoSinConfirmar(sub('incomplete_expired', anulada)), true);
+});

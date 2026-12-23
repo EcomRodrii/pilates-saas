@@ -4,7 +4,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
-import { olvidarPagoPendiente, pendienteTerminado, type TablaPlan } from '@/lib/billing/pago-pendiente';
+import { olvidarPagoPendiente, pendienteTerminado, primerPagoSinConfirmar, type TablaPlan } from '@/lib/billing/pago-pendiente';
 
 // «Completar pago»: retoma la contratación que quedó con el primer pago a medias. No crea
 // ningún cobro: lleva a la factura de Stripe de esa suscripción, o la olvida si ya caducó.
@@ -21,23 +21,33 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { data: studio, error } = await admin.from('studios')
-      .select('cadena_id, suscripcion_pendiente_id').eq('id', sesion.studioId).single();
+    const { data: propio, error } = await admin.from('studios')
+      .select('cadena_id, subscription_id, subscription_status, suscripcion_pendiente_id').eq('id', sesion.studioId).single();
     if (error) throw new Error(error.message);
     let tabla: TablaPlan = 'studios';
-    let subId = studio.suscripcion_pendiente_id as string | null;
-    if (!subId && studio.cadena_id) {
+    let subId = propio.suscripcion_pendiente_id as string | null;
+    if (!subId && propio.cadena_id) {
       const { data: cadena, error: e2 } = await admin.from('cadenas')
-        .select('suscripcion_pendiente_id').eq('id', studio.cadena_id).maybeSingle();
+        .select('suscripcion_pendiente_id').eq('id', propio.cadena_id).maybeSingle();
       if (e2) throw new Error(e2.message);
-      tabla = 'cadenas';
       subId = (cadena?.suscripcion_pendiente_id as string | null) ?? null;
+      if (subId) tabla = 'cadenas';
+      else {
+        // La pendiente puede ser de otra sede de la misma cadena.
+        const { data: sedes, error: e3 } = await admin.from('studios')
+          .select('suscripcion_pendiente_id').eq('cadena_id', propio.cadena_id).not('suscripcion_pendiente_id', 'is', null).limit(1);
+        if (e3) throw new Error(e3.message);
+        subId = (sedes?.[0]?.suscripcion_pendiente_id as string | null) ?? null;
+      }
     }
+    // Filas escritas antes de este cambio: la pendiente es la propia suscripción.
+    if (!subId && propio.subscription_status === 'incomplete') subId = propio.subscription_id as string | null;
     if (!subId) return NextResponse.json({ terminado: true });
 
     const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
     const sub = await stripe.subscriptions.retrieve(subId, { expand: ['latest_invoice'] });
-    if (pendienteTerminado(sub.status)) {
+    // Ya cobrada (la marca quedó atrás) o caducada: en los dos casos no hay nada que completar.
+    if (pendienteTerminado(sub.status) || !primerPagoSinConfirmar(sub)) {
       await olvidarPagoPendiente(admin, tabla, subId);
       return NextResponse.json({ terminado: true });
     }
