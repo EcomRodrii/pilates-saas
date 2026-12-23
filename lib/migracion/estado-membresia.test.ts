@@ -36,8 +36,8 @@ test('una celda vacía no es un estado ilegible: no hay nada que explicar', () =
 });
 
 test('«Sí» solo es activa en una columna que lo pregunta; «No» no lo es en ninguna', () => {
-  for (const c of ['Activa', 'ACTIVO', '¿Activa?', 'Bono activo', 'Active', 'isActive', 'is_active', 'Vigente']) {
-    for (const si of ['Sí', 'si', 'Yes', 'TRUE', 'Verdadero', '1']) assert.equal(leer(si, c), 'ACTIVA', `${c}: ${si}`);
+  for (const c of ['Activa', 'ACTIVO', '¿Activa?', 'Bono activo', 'Active', 'isActive', 'is_active', 'Vigente', 'Activa S/N', 'Activo/a', 'Sigue activa', 'Tiene bono activo']) {
+    for (const si of ['Sí', 'si', 'S', 'Y', 'Yes', 'TRUE', 'Verdadero', '1']) assert.equal(leer(si, c), 'ACTIVA', `${c}: ${si}`);
     for (const no of ['No', 'FALSE', '0']) assert.ok(leerEstadoMembresia(no, c).motivo, `${c}: ${no}`);
   }
   for (const c of [undefined, 'Inactivo', 'Inactiva', 'No activo', 'Non-active', 'Nunca activa', 'Sin bono activo', 'Meses activo', 'Cancelada', 'Estado', 'Pagado']) assert.ok(leerEstadoMembresia('Sí', c).motivo, String(c));
@@ -51,24 +51,56 @@ const elegida = (...cabeceras: string[]) => {
 test('⚠️ la columna del estado: la del bono, luego «Estado» a secas, y la de la persona o la del pago las últimas', () => {
   for (const [mejor, peor] of [
     ['Membership Status', 'Status'], ['Estado del bono', 'Estado'], ['Estado', 'Estado actual'], ['Estado', 'Activa'], ['Activa', 'Cliente activo'],
-    ['Estado', 'Cliente activo'], ['Estado', 'Estado cliente'], ['Estado', 'Renovación activa'], ['Status', 'Account Status'], ['Estado', 'Estado de pago'], ['Estado cliente', 'paymentStatus'],
+    ['Estado', 'Cliente activo'], ['Estado', 'Estado cliente'], ['Estado', 'Renovación activa'], ['Estado', 'Estado cuota'], ['Estado', 'Estado del pedido'], ['Status', 'Account Status'], ['Estado', 'Estado de pago'], ['Estado cliente', 'paymentStatus'],
   ]) {
     assert.equal(elegida(mejor, peor), mejor, `${mejor} antes que ${peor}`);
     assert.equal(elegida(peor, mejor), mejor, `${mejor} aunque ${peor} vaya delante`);
   }
 });
 
-test('⚠️ un estado con una fecha o una aclaración en el nombre sigue siendo el estado', () => {
-  for (const c of ['Estado a fecha de hoy', 'Status (updated)', 'Estado de activación', 'Activation status', 'membership_status', 'Situación', 'Active', 'isActive', '¿Vigente?', 'Activa (sí/no)', 'Inactivo']) assert.equal(elegida(c), c);
-  for (const c of ['Activation Date', 'Fecha de activación', 'Fecha de estado', 'Status date', 'Activo hasta', 'Estado civil', 'Email status', 'Meses activo', 'Bonos activos', 'Renovación activa']) assert.equal(elegida(c), null, c);
+// Nombres con los que un archivo puede traer el estado del bono, del más claro al más raro.
+const COLUMNAS_DE_ESTADO = [
+  'Estado', 'Status', 'Estatus', 'Situación', 'Estado del bono', 'Membership Status', 'membership_status', 'Estado actual', 'Último estado', 'Estado a fecha de hoy',
+  'Estado a la fecha', 'Status as of date', 'Status (updated)', 'Estado de activación', 'Activation status', 'Estado cuota', 'Activa', 'Activo', 'Active', 'isActive',
+  '¿Vigente?', 'Activa (sí/no)', 'Activa S/N', 'Activo/a', 'Activo/Baja', 'Activa/Cancelada', 'Activo / Inactivo', 'Sigue activa', 'Tiene bono activo', 'Currently active', 'Inactivo',
+];
+const DE_LA_PERSONA = ['Cliente activo', 'Estado cliente', 'Account Status', 'Customer Status'];
+const NO_SIGUE_ACTIVO = ['Baja', 'Cancelada', 'Caducado', 'Vencida', 'Expired', 'Congelada', 'Inactiva', 'Impagada'];
+const una = (cabeceras: string, valores: string) => revisar(`Email;Bono;${cabeceras}\nana@example.com;Bono 10;${valores}\n`)[0];
+const entraActiva = (f: ReturnType<typeof una>) => f.estado === 'ok' && (f.datos.estado ?? 'ACTIVA') === 'ACTIVA';
+
+test('⚠️ se llame como se llame la columna, lo que no sigue activo nunca entra activo', () => {
+  for (const c of [...COLUMNAS_DE_ESTADO, ...DE_LA_PERSONA]) for (const v of NO_SIGUE_ACTIVO) assert.ok(!entraActiva(una(c, v)), `${c} = ${v}`);
 });
 
-test('⚠️ la columna del pago no se interpreta: «Completado» es pagado, no terminado', () => {
-  assert.equal(elegida('Estado de pago'), 'Estado de pago'); // si es la única, se ve y se explica; no se ignora
-  for (const t of ['Completado', 'Completed', 'Vencido', 'Activo', 'Pagado']) {
-    const [f] = revisar(`Email;Bono;Estado de pago\nana@example.com;Bono 10;${t}\n`);
-    assert.deepEqual([f.estado, f.datos.estado, f.estadoIlegible], ['error', null, true], t);
-    assert.match(f.motivo!, /«Estado de pago» habla del pago/);
+test('⚠️ con dos columnas del estado del bono, basta con que una diga que no sigue activo', () => {
+  for (const a of COLUMNAS_DE_ESTADO) for (const b of COLUMNAS_DE_ESTADO) if (a !== b) {
+    for (const v of NO_SIGUE_ACTIVO.slice(0, 6)) for (const otra of ['Activo', '']) {
+      assert.ok(!entraActiva(una(`${a};${b}`, `${otra};${v}`)), `${a} = «${otra}», ${b} = ${v}`);
+    }
+  }
+});
+
+test('⚠️ si la del bono viene vacía, lo que diga la de la persona es lo único que hay', () => {
+  for (const c of DE_LA_PERSONA) for (const v of NO_SIGUE_ACTIVO) for (const f of [una(`${c};Estado del bono`, `${v};`), una(`Estado;${c}`, `;${v}`)]) assert.ok(!entraActiva(f), `${c} = ${v}`);
+  // Pero si la del bono dice que está activo, la persona puede estar de baja o deber algo.
+  assert.ok(entraActiva(una('Estado;Estado cliente;Estado de pago', 'Activo;Baja;Vencido')));
+});
+
+test('lo que no es un estado no se toma por él', () => {
+  for (const c of ['Activation Date', 'Fecha de activación', 'Fecha de estado', 'Status date', 'Activo hasta', 'Active since', 'Estado civil', 'Email status', 'Estado suscripción newsletter', 'Meses activo', 'Días activa', 'Bonos activos', 'Renovación activa']) {
+    assert.equal(elegida(c), null, c);
+  }
+});
+
+test('⚠️ la columna del pago o de otra cosa no se interpreta: «Completado» es pagado, no terminado', () => {
+  for (const c of ['Estado de pago', 'paymentStatus', 'Estado del pedido', 'Order status', 'Purchase status', 'Transaction Status', 'Estado de la compra', 'Estado facturación', 'Estado recibo', 'Estado reserva']) {
+    assert.equal(elegida(c), c); // si es la única, se ve y se explica; no se ignora
+    for (const t of ['Completado', 'Completed', 'Vencido', 'Activo', 'Pagado']) {
+      const f = una(c, t);
+      assert.deepEqual([f.estado, f.datos.estado, f.estadoIlegible], ['error', null, true], `${c} = ${t}`);
+      assert.ok(f.motivo!.includes(`«${c}» no habla`), f.motivo);
+    }
   }
 });
 
@@ -79,11 +111,9 @@ test('⚠️ si dos columnas del bono no dicen lo mismo, no se elige la que lo d
   );
   assert.deepEqual(filas.map((f) => [f.estado, f.datos.estado]), [['error', null], ['error', null], ['ok', 'ACTIVA'], ['ok', 'EXPIRADA'], ['ok', 'ACTIVA']]);
   assert.match(filas[0].motivo!, /«Status» dice «Expired»/);
-  for (const [a, b, fila] of [['Estado', 'Active', 'Activo;false'], ['Cliente activo', 'Estado cliente', 'Sí;Baja'], ['Estado actual', 'Último estado', ';Caducado']]) {
-    assert.equal(revisar(`Email;Bono;${a};${b}\nana@example.com;Bono 10;${fila}\n`)[0].estado, 'error', `${a} / ${b}: ${fila}`);
-  }
-  // La de la persona o la del pago pueden decir otra cosa sin contradecir al bono.
-  assert.equal(revisar('Email;Bono;Estado;Estado cliente;Estado de pago\nana@example.com;Bono 10;Activo;Baja;Vencido\n')[0].datos.estado, 'ACTIVA');
+  // «No» en «Activa» también lo dice, y «Sí» en «Inactivo». El nombre de un plan en «Plan activo» no contesta nada.
+  for (const [cabeceras, valores] of [['Estado;Active', 'Activo;false'], ['Estado;Activa', ';Inactiva'], ['Estado;Inactivo', 'Activo;Sí']]) assert.ok(!entraActiva(una(cabeceras, valores)), valores);
+  for (const [cabeceras, valores] of [['Estado;Inactivo', 'Activo;No'], ['Estado;Plan activo', 'Activo;Bono 10'], ['Estado;Plan activo', ';Bono 10'], ['Inactivo', 'No']]) assert.ok(entraActiva(una(cabeceras, valores)), valores);
 });
 
 test('las filas buenas se quedan y las otras dicen qué estado traían', () => {
