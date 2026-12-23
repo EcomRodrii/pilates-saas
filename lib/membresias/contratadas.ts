@@ -99,6 +99,7 @@ export function saldoDe(s: Pick<Suscripcion, 'sesionesRestantes'>, plan: PlanTar
   if (reparto > 0) return `${plural(reparto, 'sesión', 'sesiones')} al mes`;
   if (plan.limiteMensual) return `Hasta ${plural(plan.limiteMensual, 'clase', 'clases')} al mes`;
   if (plan.limiteSemanal) return `Hasta ${plural(plan.limiteSemanal, 'clase', 'clases')} por semana`;
+  if (Object.values(plan.limitePorTipo ?? {}).some(v => v != null && v > 0)) return 'Con máximo semanal por actividad';
   return 'Clases sin límite';
 }
 
