@@ -12,6 +12,8 @@ export const BUNDLE_MANAGER = 'app.tentare.manager';
 export const MARCA_UA_MANAGER = 'TentareManager';
 export const URL_ARRANQUE_MANAGER = 'https://admin.tentare.app/manager';
 export const RUTA_NO_EN_LA_APP = '/en-la-app';
+/** El alta de un estudio, que desde la app se abre en Safari. */
+export const URL_ALTA_WEB = 'https://admin.tentare.app/crear-estudio';
 
 export function esAppManager(userAgent: string | null | undefined): boolean {
   return !!userAgent && userAgent.includes(MARCA_UA_MANAGER);
