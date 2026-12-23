@@ -22,7 +22,7 @@
 -- Datos: ni nombre, ni email, ni nota, ni texto. `titular_id` y `studio_id` pasan a NULL
 -- si se borra la cuenta o el estudio, cada uno el suyo: borrados los dos, queda solo la cifra.
 --
--- Solo servidor (service_role): RLS activa sin políticas y sin permisos para el navegador.
+-- Solo servidor (service_role): RLS activa sin ninguna política que abra y sin permisos para el navegador.
 --
 -- REVERSIÓN: drop function public.resenas_saas_invitar_elegibles(integer, integer, integer);
 --            drop table public.resenas_saas_recuentos, public.resenas_saas_invitaciones;
@@ -79,6 +79,11 @@ comment on table public.resenas_saas_recuentos is
 
 alter table public.resenas_saas_invitaciones enable row level security;
 alter table public.resenas_saas_recuentos enable row level security;
+-- La restrictiva de doble factor que lleva toda tabla del repo. Sin ninguna permisiva, no abre nada.
+create policy exige_doble_factor on public.resenas_saas_invitaciones as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
+create policy exige_doble_factor on public.resenas_saas_recuentos as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 -- También a service_role: por defecto lo tiene todo, y un recuento no se edita ni se borra, se apunta otro.
 revoke all on table public.resenas_saas_invitaciones, public.resenas_saas_recuentos from public, anon, authenticated, service_role;
 grant select, insert, update, delete on table public.resenas_saas_invitaciones to service_role;

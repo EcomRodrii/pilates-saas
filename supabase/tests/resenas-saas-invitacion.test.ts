@@ -110,7 +110,8 @@ test('dos titulares de prueba, una cuenta sin uso y los estudios sin acceso no e
   await sql`insert into public.plataforma_admin (auth_user_id, nombre) values (${equipo.authUserId}, 'Equipo de prueba')`;
   await sql`update public.studios set creado_en = now() - interval '5 days' where id = ${reciente.studioId}`;
   await sql`update public.studios set suspendido_en = now() where id = ${suspendido.studioId}`;
-  await sql`update public.studios set contrato_terminado_en = now() where id = ${terminado.studioId}`;
+  // `contrato_terminado_en` lo fija un trigger al cancelar: escrito a mano, lo borra.
+  await sql`update public.studios set subscription_status = 'canceled' where id = ${terminado.studioId}`;
   await sql`update public.studios set subscription_status = 'trial_expirado' where id = ${caducado.studioId}`;
 
   await invitar();
