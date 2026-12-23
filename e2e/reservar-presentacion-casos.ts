@@ -154,7 +154,7 @@ export function pruebasDePresentacion() {
         await fila(page, 'Reformer').click();
         // Se espera a la pantalla siguiente (la lista se quita) antes de buscar el nombre en ella.
         await expect(fila(page, 'Mat')).toBeHidden();
-        await expect(page.locator('text=Reformer >> visible=true').first()).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Entra para reservar' })).toBeVisible();
         await expect(page.getByText(/\bAna\b/)).toHaveCount(0);
       });
     }
