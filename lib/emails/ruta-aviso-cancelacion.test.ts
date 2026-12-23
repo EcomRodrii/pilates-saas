@@ -56,6 +56,9 @@ async function resend(init: RequestInit): Promise<Response> {
   return responder({ id: envio.id });
 }
 
+// Las reservas de la clase ya canceladas: la consulta de plaza viva no devuelve nada.
+let reservasCanceladas = false;
+
 function filas(tabla: string, q: URLSearchParams): unknown[] {
   const de = (columna: string) => q.get(columna) ?? '';
   switch (tabla) {
@@ -65,7 +68,7 @@ function filas(tabla: string, q: URLSearchParams): unknown[] {
     case 'sesiones': return [{ id: 'ses-1', inicio: '2027-01-06T09:00:00Z', instructor_id: 'ins-1', cancelada: true, tipo_clase_id: 'tipo-1', sala_id: 'sala-1' }];
     case 'tipos_clase': return [{ id: 'tipo-1', nombre: 'Reformer' }];
     case 'salas': return [{ id: 'sala-1', nombre: 'Sala 1' }];
-    case 'reservas': return [{ id: `reserva-${/socia-([a-z0-9]+)/.exec(de('socio_id'))?.[1]}` }];
+    case 'reservas': return reservasCanceladas ? [] : [{ id: `reserva-${/socia-([a-z0-9]+)/.exec(de('socio_id'))?.[1]}` }];
     default: return [];
   }
 }
@@ -82,13 +85,13 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
 
 const destinataria = (i: number) => `clienta${i}@estudio-prueba.es`;
 
-async function cancelar(para: string): Promise<{ status: number; cuerpo: { id?: string; omitido?: string; error?: string } }> {
+async function cancelar(para: string, comprobante?: string): Promise<{ status: number; cuerpo: { id?: string; omitido?: string; error?: string } }> {
   const { POST } = await import('@/app/api/emails/send/route');
   const { NextRequest } = await import('next/server');
   const res = await POST(new NextRequest('https://tentare.test/api/emails/send', {
     method: 'POST',
     headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ tipo: 'cancelacion', to: para, toName: 'Clienta', data: { sesionId: 'ses-1' } }),
+    body: JSON.stringify({ tipo: 'cancelacion', to: para, toName: 'Clienta', data: { sesionId: 'ses-1', comprobante } }),
   }));
   return { status: res.status, cuerpo: await res.json() };
 }
@@ -114,7 +117,7 @@ test('se corta la respuesta después de aceptarlo, y luego se repite la cancelac
 test('una serie con 429: todas reciben uno y nunca hay más de AVISOS_A_LA_VEZ en curso', async () => {
   correo.reiniciar('limite');
   const todas = Array.from({ length: 9 }, (_, i) => destinataria(i));
-  const r = await enTandas(todas, AVISOS_A_LA_VEZ, cancelar);
+  const r = await enTandas(todas, AVISOS_A_LA_VEZ, (p) => cancelar(p));
   assert.ok(r.every((x) => x.status === 200 && x.cuerpo.id), JSON.stringify(r.find((x) => x.status !== 200)?.cuerpo));
   assert.deepEqual([...correo.entregas].sort(), [...todas].sort());
   assert.equal(correo.llamadas, 18);
@@ -124,7 +127,29 @@ test('una serie con 429: todas reciben uno y nunca hay más de AVISOS_A_LA_VEZ e
 test('la misma serie lanzada dos veces a la vez: cada destinataria, un correo', async () => {
   correo.reiniciar('corte');
   const todas = Array.from({ length: 9 }, (_, i) => destinataria(i));
-  const [a, b] = await Promise.all([enTandas(todas, AVISOS_A_LA_VEZ, cancelar), enTandas(todas, AVISOS_A_LA_VEZ, cancelar)]);
+  const [a, b] = await Promise.all([enTandas(todas, AVISOS_A_LA_VEZ, (p) => cancelar(p)), enTandas(todas, AVISOS_A_LA_VEZ, (p) => cancelar(p))]);
   assert.ok([...a, ...b].every((x) => x.status === 200), JSON.stringify([...a, ...b].find((x) => x.status !== 200)?.cuerpo));
   assert.deepEqual([...correo.entregas].sort(), [...todas].sort());
+});
+
+test('con las reservas ya canceladas, sale el correo de quien trae su comprobante y de nadie más', async () => {
+  const { firmarPlaza } = await import('./comprobante-plaza.ts');
+  const plaza = { studioId: ESTUDIO, sesionId: 'ses-1', socioId: 'socia-clienta2', reservaId: 'reserva-clienta2' };
+  const bueno = firmarPlaza(plaza);
+  correo.reiniciar();
+  reservasCanceladas = true;
+  try {
+    const no = [
+      undefined,
+      `${bueno}x`,
+      firmarPlaza({ ...plaza, studioId: 'otro-estudio' }),
+      firmarPlaza({ ...plaza, sesionId: 'otra-clase' }),
+      firmarPlaza({ ...plaza, socioId: 'socia-otra' }),
+      firmarPlaza(plaza, Date.now() - 16 * 60_000),
+    ];
+    for (const c of no) assert.equal((await cancelar(destinataria(2), c)).status, 403);
+    assert.deepEqual(correo.entregas, []);
+    assert.equal((await cancelar(destinataria(2), bueno)).status, 200);
+    assert.deepEqual(correo.entregas, [destinataria(2)]);
+  } finally { reservasCanceladas = false; }
 });

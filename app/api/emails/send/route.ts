@@ -14,6 +14,7 @@ import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from '@/lib/emails/remitente';
 import { conReintentoResend } from '@/lib/emails/resend-reintentos';
 import { claveEnvio } from '@/lib/emails/clave-envio';
+import { comprobarPlaza } from '@/lib/emails/comprobante-plaza';
 import { registrarComunicacion } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { escaparLike } from '@/lib/escapar-like';
@@ -130,12 +131,19 @@ export async function POST(req: NextRequest) {
     if ((tipo === 'cancelacion') !== clase.cancelada) {
       return json(tipo === 'cancelacion' ? 'Esa clase no está cancelada.' : 'Esa clase está cancelada.', 409);
     }
-    // Y a quien tenga plaza en ella. Quien cancela avisa ANTES de cancelar las
-    // reservas, así que en ese momento siguen vivas.
-    const { data: plaza } = await admin.from('reservas').select('id')
-      .eq('sesion_id', clase.id).in('socio_id', socioIds).neq('estado', 'CANCELADA').limit(1);
-    if (!plaza || plaza.length === 0) return json('Ese cliente no tiene plaza en esa clase.', 403);
-    reservaAvisada = plaza[0].id as string;
+    // Y a quien tenga plaza en ella. Una cancelación puede llegar con el comprobante
+    // que se firmó cuando la plaza seguía viva; sin él, la reserva tiene que estarlo.
+    const firmada = tipo === 'cancelacion'
+      ? comprobarPlaza(dataCliente.comprobante, { studioId: sesion.studioId, sesionId: clase.id })
+      : null;
+    if (firmada && socioIds.includes(firmada.socioId)) {
+      reservaAvisada = firmada.reservaId;
+    } else {
+      const { data: plaza } = await admin.from('reservas').select('id')
+        .eq('sesion_id', clase.id).in('socio_id', socioIds).neq('estado', 'CANCELADA').order('id').limit(1);
+      if (!plaza || plaza.length === 0) return json('Ese cliente no tiene plaza en esa clase.', 403);
+      reservaAvisada = plaza[0].id as string;
+    }
     datos = {
       claseNombre: clase.clase, fecha: clase.fecha, hora: clase.hora,
       sala: clase.sala, instructor: clase.instructor,

@@ -14,6 +14,7 @@ import { queImparten, paraAsignar } from '@/lib/equipo';
 import { useRol, puedeVer, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeCrearClasesPropias, puedeGestionarCalendario } from '@/lib/permisos';
 import { semaforo, alertaPreClase, adaptacionPreClase, resumenSaludClase, RESPUESTAS_ORDEN, RESPUESTA_META, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { authHeader } from '@/lib/api-client';
+import { cancelarYAvisar } from '@/lib/emails/cancelar-y-avisar';
 import type { ReservaEnriquecida, Sesion } from '@/lib/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -28,8 +29,6 @@ import { cn, cuandoEstudio, fechaLargaEstudio, formatEuro, franjaLocalDe, horaEs
 import { horaParedAInstante, fechaLocalDe } from '@/lib/citas/slots';
 import { calcularImpactoEdicionSerie, cambiosPorClase, type EdicionDeSerie, type ImpactoEdicionSerie } from '@/lib/series-impacto-edicion';
 import { DialogoImpactoEdicion, type CambioVisible } from '@/components/series/dialogo-impacto-edicion';
-import { enTandas } from '@/lib/en-tandas';
-import { AVISOS_A_LA_VEZ } from '@/lib/emails/ritmo';
 import { enviarEmailCancelacionClase, avisarCambioClaseServidor, avisarCambioSerieServidor, avisarClaseCancelada, listarAusencias, decidirReservaPendiente, type AusenciaInstructora } from '@/lib/api-client';
 import { resultadoDecisionReserva } from '@/lib/reservas-por-aprobar';
 import { invalidarEstadoEstudio } from '@/lib/estado-estudio-cliente';
@@ -1487,40 +1486,28 @@ export default function Calendario() {
     const guardado = await updateSesion(sesionId, { cancelada: true });
     if (!guardado.ok) { showToastError(guardado.error); return; }
     const sesion = sesionesEnriquecidas.find(s => s.id === sesionId);
-    let avisadas = 0;
-    let sinAvisar = 0;
-    if (sesion) {
-      const apuntadas = reservas.filter(r => r.sesionId === sesionId && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'));
-      // Se espera cada envío y se cuenta el resultado real: antes el
-      // `.forEach` disparaba enviarEmailCancelacionClase sin await por cada
-      // clienta y el toast decía "avisadas" pase lo que pase con el envío.
-      const resultados = await enTandas(apuntadas, AVISOS_A_LA_VEZ, async r => {
+    const apuntadas = sesion
+      ? reservas.filter(r => r.sesionId === sesionId && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'))
+      : [];
+    // Se espera el aviso in-app ANTES de cancelar las reservas: resuelve destinatarios en servidor
+    // filtrando por estado = 'CONFIRMADA'. Devuelve además los comprobantes de plaza del correo.
+    const { comprobantes } = await avisarClaseCancelada(sesionId);
+    // La clase no va a ocurrir: sus reservas activas dejan de estarlo. Sin esto quedaban CONFIRMADA
+    // apuntando a una sesión cancelada — la socia veía en su portal una plaza "confirmada" para una
+    // clase que nunca iba a pasar, y esa reserva fantasma le seguía comiendo el tope de reservas
+    // simultáneas del plan. (El cupo SEMANAL se cuenta en SQL dentro de reservar_plaza, que también
+    // excluye las clases canceladas.) Se ESPERA y se cuenta el resultado, igual que cada correo: el
+    // toast no puede dar por hecho ni una cosa ni la otra. Cancelar no espera a los correos.
+    const { cancelacion: resReservas, avisadas, sinAvisar } = await cancelarYAvisar(apuntadas, {
+      comprobante: r => comprobantes[r.socioId],
+      enviar: async (r, comprobante) => {
         const socia = socios.find(s => s.id === r.socioId);
         if (!socia?.email) return null;
         // Los datos de la clase los pone el servidor, que ya la ve cancelada.
-        return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId });
-      });
-      for (const ok of resultados) {
-        if (ok === null) continue; // sin email: no cuenta ni como avisada ni como fallo
-        if (ok) avisadas++; else sinAvisar++;
-      }
-    }
-    // Se espera el aviso ANTES de cancelar las reservas: avisarClaseCancelada
-    // resuelve destinatarios en servidor filtrando por estado = 'CONFIRMADA',
-    // así que cancelarlas primero dejaría el push/in-app sin nadie a quien ir.
-    await avisarClaseCancelada(sesionId);
-    // La clase no va a ocurrir: sus reservas activas dejan de estarlo. Sin esto
-    // quedaban CONFIRMADA apuntando a una sesión cancelada — la socia veía en
-    // su portal una plaza "confirmada" para una clase que nunca iba a pasar, y
-    // esa reserva fantasma le seguía comiendo el tope de reservas simultáneas
-    // del plan. Es el mismo tratamiento que ya recibía
-    // cancelar una SERIE; el camino de clase suelta (el habitual) no lo tenía.
-    // (El cupo SEMANAL se cuenta en SQL dentro de reservar_plaza, que también
-    // excluye las clases canceladas de ese conteo.)
-    // Se ESPERA: antes era fire-and-forget y el toast daba por buena la
-    // cancelación de las reservas pasara lo que pasara, así que un fallo del
-    // UPDATE reintroducía las reservas fantasma sin que nadie se enterara.
-    const resReservas = await cancelarReservasDeSesiones([sesionId], 'cancelarSesion');
+        return enviarEmailCancelacionClase({ to: socia.email, toName: socia.nombre, sesionId, comprobante });
+      },
+      cancelar: () => cancelarReservasDeSesiones([sesionId], 'cancelarSesion'),
+    });
     setSesionId(null);
     // F-32: si alguna socia no recuperó su sesión de bono, el toast base
     // ("clientas avisadas") ya no puede quedarse tan tranquilo — se añade el
@@ -1551,7 +1538,7 @@ export default function Calendario() {
     if (!res.ok) { showToastError(res.error); return; }
     invalidarHorario();
     // El toast cuenta lo que de verdad salió. Antes decía «clientas avisadas»
-    // siempre: `notificarCancelacionSesiones` disparaba los emails sin esperar
+    // siempre: `cancelarSerieDesde` disparaba los emails sin esperar
     // el resultado, exactamente el fallo que ya se cerró en `cancelarSesion`
     // (clase suelta) y que su gemelo de serie se había quedado sin heredar.
     const avisadas = res.avisadas ?? 0, sinAvisar = res.sinAvisar ?? 0;
