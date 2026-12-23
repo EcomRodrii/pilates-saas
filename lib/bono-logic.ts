@@ -621,3 +621,27 @@ export function seArreglaComprando(mensajeError: string): boolean {
 export function avisaBonoAgotado(plan: { tipo: TipoPlan }): boolean {
   return plan.tipo === 'BONO';
 }
+
+/**
+ * Todas las cuotas que cubren la clase tienen la baja antes de ese día: su último día y el bono que la pagaría, si hay.
+ * `null` = no es ese caso. Espejo de `cuota_de_baja_ese_dia`: la que manda es la base de datos.
+ */
+export function cuotaDeBajaParaEsaClase(
+  socioId: string,
+  suscripciones: Suscripcion[],
+  planesTarifa: PlanTarifa[],
+  hoyISO: string,
+  diaClaseISO: string,
+  tipoClaseId?: string | null,
+): { ultimoDia: string; bono: ReturnType<typeof bonoConsumible> } | null {
+  if (!tipoClaseId) return null;
+  const esCuota = (s: Suscripcion) => planesTarifa.some(p => p.id === s.planId && p.tipo === 'MENSUAL');
+  const cuotas = suscripciones.filter(s => s.socioId === socioId && s.estado === 'ACTIVA' && esCuota(s)
+    && (!s.fechaFin || s.fechaFin >= hoyISO)
+    && planesTarifa.some(p => p.id === s.planId && planCubreTipoClase(p, tipoClaseId)));
+  if (cuotas.length === 0 || !cuotas.every(s => s.bajaAlVencer && s.fechaFin && s.fechaFin < diaClaseISO)) return null;
+  return {
+    ultimoDia: cuotas.map(s => s.fechaFin as string).sort().reverse()[0],
+    bono: bonoConsumible(socioId, suscripciones.filter(s => !esCuota(s)), planesTarifa, hoyISO, tipoClaseId),
+  };
+}

@@ -69,7 +69,7 @@ import {
   clasificarCodigo, idReservaDeIntento, ocurrenciasDeLaFranja, resumirLote,
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
-import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE } from '@/lib/bono-logic';
+import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
 import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
 import { retirarReservasDePlaza, type Retirada } from '@/lib/db/plazas-fijas-retirada-servidor';
 import { sesionEncajaEnPlaza, normalizarHoraInicio, HORIZONTE_MATERIALIZAR_DIAS, HORIZONTE_AVISOS_PLAZA_FIJA_DIAS } from '@/lib/plazas-fijas-slot';
@@ -3972,7 +3972,11 @@ export async function crearReservaMostrador(params: {
   const cartera = await carteraParaSesion(admin, {
     studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
   });
-  const consumibleBono = bonoConsumible(params.socioId, cartera.suscripciones, cartera.planes, undefined, cartera.tipoClaseId);
+  // Baja antes del día de la clase: la cuota no la cubre, y si hay bono es el que paga.
+  const baja = cuotaDeBajaParaEsaClase(params.socioId, cartera.suscripciones, cartera.planes, hoyEnEstudio(),
+    hoyEnEstudio(new Date(ses.inicio as string)), cartera.tipoClaseId);
+  const consumibleBono = baja ? baja.bono
+    : bonoConsumible(params.socioId, cartera.suscripciones, cartera.planes, undefined, cartera.tipoClaseId);
   // ⚠️ El mostrador decide cobrar la clase suelta con lo que tiene en MEMORIA,
   // y eso puede ser viejo: un bono renovado desde la app o vendido en otro
   // dispositivo no está aún en el iPad de recepción. Entonces la reserva
@@ -3985,7 +3989,10 @@ export async function crearReservaMostrador(params: {
       socioId: params.socioId, suscripciones: cartera.suscripciones, planesTarifa: cartera.planes,
       hoyISO: hoyEnEstudio(), tipoClaseId: cartera.tipoClaseId, precioClaseSuelta: null,
     });
-    if (c.estado === 'MENSUAL') return { tipo: 'MENSUAL', plan: c.planNombre };
+    if (c.estado === 'MENSUAL') {
+      if (!baja) return { tipo: 'MENSUAL', plan: c.planNombre };
+      return consumibleBono ? { tipo: 'BONO', plan: consumibleBono.plan.nombre } : null;
+    }
     if (c.estado === 'BONO') return { tipo: 'BONO', plan: c.planNombre };
     return consumibleBono ? { tipo: 'BONO', plan: consumibleBono.plan.nombre } : null;
   })();
@@ -4186,6 +4193,10 @@ export async function crearReservaMostrador(params: {
     }
     // La plaza no salió: la clase suelta vendida para ella sobra.
     const queda = quedaTrasAnular(await anularVenta());
+    if (baja && !baja.bono && esCodigoReserva(error.message, 'SIN_ENTITLEMENT')) {
+      const dia = baja.ultimoDia.split('-').reverse().join('/');
+      return { ok: false, status: 409, error: `Su cuota acaba el ${dia} y esta clase es después. Para apuntarle necesita un bono, una clase suelta o una cuota nueva.`, queda };
+    }
     if (traducido) return { ok: false, status: 400, error: traducido, queda };
     reportDbError('[crearReservaMostrador]', error);
     return { ok: false, status: 500, error: 'No se ha podido apuntar. Inténtalo otra vez.', queda };

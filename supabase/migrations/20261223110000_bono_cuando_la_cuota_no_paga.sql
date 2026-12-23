@@ -237,6 +237,14 @@ begin
           $n$if not public.socio_tiene_entitlement_activo(p_studio_id, p_socio_id, v_tipo_clase_id, public.hoy_estudio())
        or (public.cuota_de_baja_ese_dia(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
            and public.bono_de_respaldo(p_studio_id, p_socio_id, v_tipo_clase_id) is null) then$n$, 1),
+      -- Recepción apunta sin exigir plan, pero eso no autoriza a confirmar contra una cuota que ya habrá acabado: esa
+      -- clase la paga un bono o una recuperación, o no se confirma. Quien no tiene cuota de baja sigue como estaba.
+      (22, 'public.evaluar_reserva(text,text,text,jsonb)',
+          $a$if v_exigir_entitlement and v_tipo_clase_id is not null then$a$,
+          $n$if v_tipo_clase_id is not null and (v_exigir_entitlement or (
+       public.reserva_exige_plan(p_studio_id, v_tipo_clase_id)
+       and public.cuota_de_baja_ese_dia(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)
+       and public.bono_de_respaldo(p_studio_id, p_socio_id, v_tipo_clase_id) is null)) then$n$, 1),
       (6, 'public.evaluar_reserva(text,text,text,jsonb)',
           $a$    if public.calcular_excede_limite_mensual(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio) then$a$,
           $n$    if public.calcular_excede_limite_mensual(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio)

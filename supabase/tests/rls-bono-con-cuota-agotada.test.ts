@@ -224,3 +224,18 @@ test('baja efectiva: se sueltan las reservas posteriores al último día, no las
     assert.deepEqual((data as { reserva_id: string }[]).map(f => f.reserva_id), [despues.id]);
   });
 });
+
+test('recepción (sin exigir plan) no confirma contra una cuota de baja; con un bono sí, y lo gasta', async () => {
+  await conEstudio(async c => {
+    await c.cuota({}, { baja_al_vencer: true, fecha_fin: ENE(8).toISOString().slice(0, 10) });
+    const mostrador = async (sesionId: string) => admin.rpc('reservar_plaza', {
+      p_studio_id: c.studioId, p_sesion_id: sesionId, p_socio_id: c.socio, p_reserva_id: idUnico('res'),
+      p_spot_id: null, p_saltar_gate_impago: true, p_exigir_entitlement: false,
+    });
+    assert.match((await mostrador(await c.clase(11))).error?.message ?? 'confirmada', /SIN_ENTITLEMENT/);
+    assert.equal((await mostrador(await c.clase(4))).error, null);
+    const bono = await c.bono(1);
+    assert.equal((await mostrador(await c.clase(12))).error, null);
+    assert.equal(await c.saldo(bono), 0);
+  });
+});
