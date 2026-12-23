@@ -47,7 +47,7 @@ const TODO = { reservarLogoHorizontal: true, reservarFotoAncha: true, reservarSi
 const MOVIL = { width: 390, height: 844 };
 const ESCRITORIO = { width: 1280, height: 800 };
 
-async function abrir(page: Page, slug: string, opts: { tamano: { width: number; height: number }; presentacion?: Record<string, boolean>; q?: string; logoRoto?: boolean }) {
+async function abrir(page: Page, slug: string, opts: { tamano: { width: number; height: number }; presentacion?: Record<string, boolean>; q?: string; logoRoto?: boolean; enFicha?: boolean }) {
   await page.setViewportSize(opts.tamano);
   await page.clock.install({ time: new Date('2026-08-12T08:00:00+02:00') });
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
@@ -64,7 +64,9 @@ async function abrir(page: Page, slug: string, opts: { tamano: { width: number; 
     });
   });
   await page.goto(`/reservar/${slug}?tab=clases${opts.q ?? ''}`);
-  await page.locator('.reserva-slot-row').first().waitFor({ timeout: 150_000 });
+  // El enlace directo a una clase desmonta la lista: se espera a su ficha.
+  const listo = opts.enFicha ? page.getByText('TE HAN INVITADO A ESTA CLASE') : page.locator('.reserva-slot-row').first();
+  await listo.waitFor({ timeout: 150_000 });
   await page.waitForTimeout(900);
 }
 
@@ -131,7 +133,7 @@ export function pruebasDePresentacion() {
     });
 
     test('enlace directo a una clase: la descripción quitada de la lista se ve en su ficha', async ({ page }) => {
-      await abrir(page, 'tentare', { tamano: MOVIL, presentacion: TODO, q: '&sesion=s1' });
+      await abrir(page, 'tentare', { tamano: MOVIL, presentacion: TODO, q: '&sesion=s1', enFicha: true });
       await expect(page.getByText(DESCRIPCION)).toBeVisible();
     });
 
