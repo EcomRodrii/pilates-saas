@@ -35,7 +35,7 @@ import { Sello } from '@/components/student/ui/Sello';
 type Estado =
   | { fase: 'listo' }
   | { fase: 'preparando' }
-  | { fase: 'pagando'; clientSecret: string; importe: number; descuento: number; matricula: number; total: number; customerSessionClientSecret: string | null; cuotaFrase: string | null }
+  | { fase: 'pagando'; clientSecret: string; importe: number; descuento: number; matricula: number; total: number; customerSessionClientSecret: string | null; cuotaFrase: string | null; trasCobroCerrado?: boolean }
   | { fase: 'error'; mensaje: string; sesionCaducada?: boolean; cuotaCompleta?: boolean }
   // Cuota completa y ya apuntada: no hay reserva de plaza ni cobro, solo un aviso cuando se libere.
   | { fase: 'en-espera'; posicion: number }
@@ -145,7 +145,7 @@ export function HojaCompra({ textosLegales,
       : { ok: false, texto: r.motivo });
   }, [plan, codigo, comprobando, studioId, socioId]);
 
-  const arrancar = useCallback(async () => {
+  const arrancar = useCallback(async (trasCobroCerrado = false) => {
     if (!plan) return;
     setEstado({ fase: 'preparando' });
     const r = await iniciarCompra(studioId, plan.id, socioId, codigo.trim() || null);
@@ -155,6 +155,7 @@ export function HojaCompra({ textosLegales,
       // lo que se enseña — sin sorpresa en el extracto.
       setEstado({
         fase: 'pagando',
+        trasCobroCerrado,
         clientSecret: r.clientSecret,
         importe: Number.isFinite(r.importe) ? r.importe : Number(plan.precio),
         descuento: r.descuento,
@@ -446,6 +447,12 @@ export function HojaCompra({ textosLegales,
                 </div>
               </div>
             )}
+            {estado.trasCobroCerrado && (
+              // Sin esto el formulario reaparecería vacío sin explicar nada, y podría pagar dos veces lo mismo.
+              <p role="status" className="note note--warn" style={{ marginBottom: 'var(--s-3)' }}>
+                El intento anterior ya no estaba abierto. Revisa Mi plan antes de volver a pagar.
+              </p>
+            )}
             <CheckoutEmbebido
           textosLegales={textosLegales}
             t={tokensDePago()}
@@ -458,7 +465,7 @@ export function HojaCompra({ textosLegales,
             customerSessionClientSecret={estado.customerSessionClientSecret}
             onProcesando={setConfirmando}
             // Cobro cancelado (su plaza apartada caducó u otro intento lo sustituyó): el servidor dice qué hay ahora.
-            onPagoCerrado={() => void arrancar()}
+            onPagoCerrado={() => void arrancar(true)}
             onExito={() => { setConfirmando(false); void confirmarEntrega(estado.clientSecret); }}
             onBizum={plan && bizumPermitidoPara(plan.tipo) ? manejarBizum : undefined}
             onCerrar={onCerrar}

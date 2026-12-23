@@ -2,7 +2,8 @@
 // persona: no cobra, no cancela ni entrega nada.
 export type DesenlaceErrorDePago = 'pagado' | 'cerrado' | 'rechazado';
 
-export const MENSAJE_PAGO_CERRADO = 'Este pago ya no está abierto y no se te ha cobrado nada. Vuelve a empezar para ver si sigue disponible.';
+// «Con él»: si otra pestaña pagó la misma compra, este intento no cobró pero la compra sí puede estar hecha.
+export const MENSAJE_PAGO_CERRADO = 'Este intento de pago ya no está abierto y con él no se te ha cobrado nada. Si no has pagado ya por otro lado, vuelve a empezar para ver si sigue disponible.';
 
 export function desenlaceDeErrorDePago(estado: string | null | undefined): DesenlaceErrorDePago {
   // Cobrado o cobrándose (otra pestaña del mismo intento): decir «no se ha cobrado» sería falso.
