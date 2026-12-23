@@ -206,7 +206,7 @@ interface DisponibilidadPanel {
  */
 function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
   form: FormularioPlan;
-  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad', v: string | boolean) => void;
+  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad' | 'plazaFijaConReparto', v: string | boolean) => void;
   planId?: string;
   uid: string;
   visible: string | undefined;
