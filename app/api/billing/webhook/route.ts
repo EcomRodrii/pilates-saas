@@ -13,7 +13,7 @@ import { desplazadaPorSuCadena } from '@/lib/billing/suscripcion-desplazada-por-
 import { cancelarSueltasDeLasSedes } from '@/lib/billing/sede-incluida-en-cadena';
 import { ESTADOS_VIVOS } from '@/lib/billing/checkout-saas-previo';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { olvidarPagoPendiente, pendienteTerminado, primerPagoSinConfirmar } from '@/lib/billing/pago-pendiente';
+import { anotarPagoPendiente, olvidarPagoPendiente, primerPagoSinConfirmar } from '@/lib/billing/pago-pendiente';
 import { decidirAcreditacion, disputaRetiraElPack, efectoDelReembolso, esDePack, idDeReferencia } from '@/lib/asistente/packs-stripe';
 import { acreditarPack, retirarPackPorPago } from '@/lib/asistente/packs-libro';
 import { apuntarEnElLibro, type ResultadoLibro } from '@/lib/billing/libro/servidor';
@@ -206,8 +206,12 @@ export async function POST(req: NextRequest) {
       const r = libroEscrito ? await atenderFalloDePago(admin, stripe, invoice.id as string) : 'sin_incidente';
       // Sin incidente (el libro no pudo abrirlo) se avisa como siempre: un fallo del libro no
       // puede dejar a una propietaria sin enterarse de que no se le cobra.
-      // El primer pago de un alta no es un impago: se completa o caduca solo.
-      if (r === 'sin_incidente' && invoice.billing_reason !== 'subscription_create') await avisarFalloPagoSaas(admin, invoice);
+      // El primer pago de un alta a medias (3DS, abandono) no es un impago: se completa o caduca
+      // solo. Un adeudo que falla días después sí hay que contarlo.
+      if (r === 'sin_incidente') {
+        const alta = invoice.billing_reason === 'subscription_create' ? await altaDiferidaFallida(stripe, invoice) : null;
+        if (invoice.billing_reason !== 'subscription_create' || alta) await avisarFalloPagoSaas(admin, invoice, alta?.plan);
+      }
     } else if (libro.incidenteCerrado === 'recuperado' && libro.facturaId) {
       const inc = await leerIncidente(admin, libro.facturaId);
       if (inc) await avisarRecuperacion(admin, inc);
@@ -377,7 +381,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   // Se lee la suscripción de AHORA; si Stripe no contesta, el webhook falla y
   // Stripe lo reintenta.
   let sub: Stripe.Subscription = await stripe.subscriptions.retrieve(subDelEvento.id, { expand: ['latest_invoice'] });
-  if (primerPagoSinConfirmar(sub) && await anotarSinActivar(admin, sub)) return;
+  if (primerPagoSinConfirmar(sub) && await anotarPagoPendiente(admin, stripe, sub)) return;
   sub = await quitarComplementosFueraDeFounding(stripe, sub);
   // Plan CADENA: una sola suscripción cubre varias sedes (studios.cadena_id).
   // metadata.cadenaId la puso el checkout (ver app/api/billing/checkout).
@@ -522,38 +526,6 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   }
 }
 
-/**
- * Primer pago sin confirmar: se anota como pendiente y no se toca plan, estado,
- * complementos ni `subscription_evento_en`. Devuelve `false` si la fila ya tenía
- * esta suscripción como suya (escrita antes de este cambio): esa sigue el flujo normal.
- */
-async function anotarSinActivar(admin: SupabaseClient, sub: Stripe.Subscription): Promise<boolean> {
-  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-  const cadenaId = sub.metadata?.cadenaId ?? null;
-  const studioId = sub.metadata?.studioId ?? null;
-  const tablas = cadenaId ? ['cadenas'] as const : studioId ? ['studios'] as const : ['studios', 'cadenas'] as const;
-  const factura = sub.latest_invoice;
-  for (const tabla of tablas) {
-    const id = tabla === 'cadenas' ? cadenaId : studioId;
-    const columna = id ? 'id' : 'stripe_customer_id';
-    const { data, error } = await admin.from(tabla).select('id, subscription_id').eq(columna, id ?? customerId).maybeSingle();
-    if (error) throw new Error(`leer ${tabla}: ${error.message}`);
-    if (!data) continue;
-    if (data.subscription_id === sub.id) return false;
-    if (pendienteTerminado(sub.status)) {
-      await olvidarPagoPendiente(admin, tabla, sub.id);
-      return true;
-    }
-    const { error: e2 } = await admin.from(tabla).update({
-      suscripcion_pendiente_id: sub.id,
-      factura_pendiente_id: typeof factura === 'string' ? factura : factura?.id ?? null,
-    }).eq('id', data.id);
-    if (e2) Sentry.captureException(new Error(`anotar pago pendiente: ${e2.message}`), { tags: { area: 'billing' } });
-    return true;
-  }
-  return true;
-}
-
 // La sede de una cadena viva la gobierna la cadena (ver
 // lib/billing/suscripcion-desplazada-por-cadena.ts): un evento de su
 // suscripción individual —el `deleted` que llega al cancelarla tras pasarse a
@@ -579,7 +551,16 @@ async function ignorarPorLaCadena(
   return true;
 }
 
-async function avisarFalloPagoSaas(admin: SupabaseClient, invoice: Stripe.Invoice): Promise<void> {
+/** La suscripción ya no esperaba al titular (`incomplete`): el banco rechazó un cobro en curso. */
+async function altaDiferidaFallida(stripe: Stripe, invoice: Stripe.Invoice): Promise<{ plan?: string } | null> {
+  const ref = invoice.parent?.subscription_details?.subscription;
+  if (!ref) return null;
+  const sub = await stripe.subscriptions.retrieve(typeof ref === 'string' ? ref : ref.id);
+  if (sub.status === 'incomplete' || sub.status === 'incomplete_expired') return null;
+  return { plan: sub.metadata?.plan };
+}
+
+async function avisarFalloPagoSaas(admin: SupabaseClient, invoice: Stripe.Invoice, planDelAlta?: string): Promise<void> {
   const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
   if (!customerId) return;
   const proximoIntento = invoice.next_payment_attempt
@@ -596,7 +577,7 @@ async function avisarFalloPagoSaas(admin: SupabaseClient, invoice: Stripe.Invoic
   if (studio?.owner_auth_user_id) {
     const { data: userRes } = await admin.auth.admin.getUserById(studio.owner_auth_user_id as string);
     if (userRes?.user?.email) {
-      await enviarEmailFalloPagoSaas({ to: userRes.user.email, estudioNombre: (studio.nombre as string) ?? 'tu estudio', plan: (studio.plan as string) ?? 'actual', proximoIntento });
+      await enviarEmailFalloPagoSaas({ to: userRes.user.email, estudioNombre: (studio.nombre as string) ?? 'tu estudio', plan: planDelAlta ?? (studio.plan as string) ?? 'actual', proximoIntento });
     }
     return;
   }
@@ -604,6 +585,6 @@ async function avisarFalloPagoSaas(admin: SupabaseClient, invoice: Stripe.Invoic
   if (!cadena?.owner_auth_user_id) return;
   const { data: userRes } = await admin.auth.admin.getUserById(cadena.owner_auth_user_id as string);
   if (userRes?.user?.email) {
-    await enviarEmailFalloPagoSaas({ to: userRes.user.email, estudioNombre: (cadena.nombre as string) ?? 'tu cadena', plan: (cadena.plan as string) ?? 'actual', proximoIntento });
+    await enviarEmailFalloPagoSaas({ to: userRes.user.email, estudioNombre: (cadena.nombre as string) ?? 'tu cadena', plan: planDelAlta ?? (cadena.plan as string) ?? 'actual', proximoIntento });
   }
 }

@@ -4,7 +4,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
-import { olvidarPagoPendiente, pendienteTerminado, primerPagoSinConfirmar, type TablaPlan } from '@/lib/billing/pago-pendiente';
+import { decidirCompletarPago, olvidarPagoPendiente, type TablaPlan } from '@/lib/billing/pago-pendiente';
 
 // «Completar pago»: retoma la contratación que quedó con el primer pago a medias. No crea
 // ningún cobro: lleva a la factura de Stripe de esa suscripción, o la olvida si ya caducó.
@@ -26,35 +26,56 @@ export async function POST(req: NextRequest) {
     if (error) throw new Error(error.message);
     let tabla: TablaPlan = 'studios';
     let subId = propio.suscripcion_pendiente_id as string | null;
+    let aplicadaId = propio.subscription_id as string | null;
+    // Quién es titular de la fila que la tiene, si no es la sede de esta sesión.
+    let titular: string | null = null;
+    let ajena = false;
     if (!subId && propio.cadena_id) {
       const { data: cadena, error: e2 } = await admin.from('cadenas')
-        .select('suscripcion_pendiente_id').eq('id', propio.cadena_id).maybeSingle();
+        .select('suscripcion_pendiente_id, subscription_id, owner_auth_user_id').eq('id', propio.cadena_id).maybeSingle();
       if (e2) throw new Error(e2.message);
-      subId = (cadena?.suscripcion_pendiente_id as string | null) ?? null;
-      if (subId) tabla = 'cadenas';
+      let fila = cadena;
+      if (cadena?.suscripcion_pendiente_id) tabla = 'cadenas';
       else {
         // La pendiente puede ser de otra sede de la misma cadena.
         const { data: sedes, error: e3 } = await admin.from('studios')
-          .select('suscripcion_pendiente_id').eq('cadena_id', propio.cadena_id).not('suscripcion_pendiente_id', 'is', null).limit(1);
+          .select('suscripcion_pendiente_id, subscription_id, owner_auth_user_id')
+          .eq('cadena_id', propio.cadena_id).not('suscripcion_pendiente_id', 'is', null).limit(1);
         if (e3) throw new Error(e3.message);
-        subId = (sedes?.[0]?.suscripcion_pendiente_id as string | null) ?? null;
+        fila = sedes?.[0] ?? null;
+      }
+      if (fila?.suscripcion_pendiente_id) {
+        subId = fila.suscripcion_pendiente_id as string;
+        aplicadaId = fila.subscription_id as string | null;
+        titular = fila.owner_auth_user_id as string | null;
+        ajena = true;
       }
     }
     // Filas escritas antes de este cambio: la pendiente es la propia suscripción.
-    if (!subId && propio.subscription_status === 'incomplete') subId = propio.subscription_id as string | null;
+    if (!subId && propio.subscription_status === 'incomplete') { subId = aplicadaId; aplicadaId = null; }
     if (!subId) return NextResponse.json({ terminado: true });
+    if (ajena && titular !== sesion.userId) {
+      return NextResponse.json({ error: 'Ese pago es de otra sede: lo tiene que completar su titular.' }, { status: 403 });
+    }
 
     const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
     const sub = await stripe.subscriptions.retrieve(subId, { expand: ['latest_invoice'] });
-    // Ya cobrada (la marca quedó atrás) o caducada: en los dos casos no hay nada que completar.
-    if (pendienteTerminado(sub.status) || !primerPagoSinConfirmar(sub)) {
-      await olvidarPagoPendiente(admin, tabla, subId);
-      return NextResponse.json({ terminado: true });
+    const decision = decidirCompletarPago(sub, aplicadaId === subId);
+    switch (decision.tipo) {
+      case 'olvidar':
+        await olvidarPagoPendiente(admin, tabla, subId);
+        return NextResponse.json({ terminado: true });
+      case 'pagar':
+        return NextResponse.json({ url: decision.url });
+      case 'activando':
+        // Tocar la metadata hace que Stripe mande `customer.subscription.updated`: el webhook aplica el plan.
+        await stripe.subscriptions.update(subId, { metadata: { reconciliar: new Date().toISOString() } });
+        return NextResponse.json({ error: 'Tu pago ha llegado y estamos activando el plan. Vuelve a mirar en un minuto.' }, { status: 409 });
+      case 'anulado':
+        return NextResponse.json({ error: 'Ese pago se anuló sin cobrarse. Escríbenos para dejarlo resuelto.' }, { status: 409 });
+      default:
+        return NextResponse.json({ error: 'El pago se está procesando. Vuelve a mirar en unos minutos.' }, { status: 409 });
     }
-    const factura = sub.latest_invoice;
-    const url = factura && typeof factura === 'object' && factura.status === 'open' ? factura.hosted_invoice_url : null;
-    if (!url) return NextResponse.json({ error: 'El pago se está procesando. Vuelve a mirar en unos minutos.' }, { status: 409 });
-    return NextResponse.json({ url });
   } catch (err) {
     return errorInterno('billing/completar-pago', err, 'No se ha podido recuperar el pago. Inténtalo de nuevo.');
   }
