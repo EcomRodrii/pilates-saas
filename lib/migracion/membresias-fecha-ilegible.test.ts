@@ -18,7 +18,7 @@ const PLANES = [
   { tipo: 'MENSUAL' as const, sesiones: null, validezDias: null },
   { tipo: 'PUNTUAL' as const, sesiones: 1, validezDias: 30 },
 ];
-const ILEGIBLES = ['31/11/2026', '31/02/2026', '2026-02-31', '00/11/2026', '30/11/22026', '30/11/20277', '2027-01-311', '30-novi-26', '31-nov-26', '46356', 'mañana', 'sin caducidad', '?', 'No consta'];
+const ILEGIBLES = ['31/11/2026', '31/02/2026', '2026-02-31', '00/11/2026', '30/11/22026', '30/11/20277', '2027-01-311', '30-novi-26', '31-nov-26', '46356', 'mañana', 'sin caducidad', '?', '??/??/????', '? ?', '-?', 'No consta'];
 
 const revisar = (inicio: string, fin: string, estado = '') =>
   validarFilasMembresia([['ana@example.com', 'Bono 10', '', inicio, fin, estado]], MAPEO)[0];
@@ -93,15 +93,16 @@ test('una fecha imposible tampoco vuelve americana una columna española', () =>
 });
 
 test('⚠️ corregir la fecha como dice el aviso y volver a subir el archivo no cambia las demás filas', () => {
+  // La de Eva es la ÚNICA pista de que el archivo es americano: el ejemplo del aviso tiene que conservarla.
   const subir = (deEva: string) => validarFilasMembresia([
     ['ana@example.com', 'Bono 10', '', '12/10/2025', '2/10/2026', ''],
     ['eva@example.com', 'Bono 10', '', '12/10/2025', deEva, ''],
-    ['bea@example.com', 'Bono 10', '', '12/20/2025', '2/18/2026', ''], // la que prueba que el archivo es americano
   ], MAPEO);
   const antes = subir('11/31/2026');
   const ejemplo = antes[1].motivo!.match(/Escríbela como (\S+)/)![1];
-  const despues = subir(ejemplo.replace('2026-12-25', '2026-11-30'));
-  assert.deepEqual(despues.map((f) => f.estado), ['ok', 'ok', 'ok']);
+  assert.equal(ejemplo, '12/25/2026');
+  const despues = subir('11/30/2026');
+  assert.deepEqual(despues.map((f) => f.estado), ['ok', 'ok']);
   assert.equal(despues[1].datos.fechaFin, '2026-11-30');
   assert.deepEqual(despues[0].datos, antes[0].datos, 'mismas fechas: el servidor la reconoce como repetida');
   assert.equal(cicloDe(despues[0], '2026-08-15').estado, 'EXPIRADA');
@@ -124,6 +125,30 @@ test('la fecha corta de un Excel llega sin ambigüedad: un bono caducado sigue c
   assert.deepEqual(filas.map((f) => f.datos.fechaFin), ['2026-02-10', '2026-02-10', null], archivo.contenido);
   assert.deepEqual(filas.map((f) => f.estado), ['ok', 'ok', 'error']);
   for (const f of filas.slice(0, 2)) assert.equal(cicloDe(f, '2026-08-15').estado, 'EXPIRADA', f.datos.email);
+});
+
+test('en un archivo español el aviso pide año-mes-día', () => {
+  assert.ok(revisar('20/11/2026', '31/11/2026').motivo?.includes('Escríbela como 2026-12-25 (año-mes-día)'));
+});
+
+test('un número que Excel no puede pintar como fecha no llega vacío', async () => {
+  const hoja = XLSX.utils.aoa_to_sheet([['Email', 'Plan', 'Fecha de fin'], ['ana@example.com', 'Bono 10', 20261130], ['eva@example.com', 'Bono 10', -5]]);
+  hoja.C2.z = 'm/d/yy'; hoja.C3.z = 'm/d/yy h:mm';
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, hoja, 'Bonos');
+  const [archivo] = await excelACsv('bonos.xlsx', XLSX.write(libro, { type: 'array', bookType: 'xlsx' }));
+  const filas = validarFilasMembresia(parseCsv(archivo.contenido).rows, { ...MAPEO, sesiones: -1, fecha_inicio: -1, fecha_fin: 2, estado: -1 });
+  assert.deepEqual(filas.map((f) => f.estado), ['error', 'error'], archivo.contenido);
+});
+
+test('un Excel con el calendario de 1904 (Mac antiguos) no pierde cuatro años', async () => {
+  const hoja = XLSX.utils.aoa_to_sheet([['Email', 'Plan', 'Fecha de fin'], ['ana@example.com', 'Bono 10', 46063.375 - 1462]]);
+  hoja.C2.z = 'm/d/yy h:mm';
+  const libro = XLSX.utils.book_new();
+  libro.Workbook = { WBProps: { date1904: true } };
+  XLSX.utils.book_append_sheet(libro, hoja, 'Bonos');
+  const [archivo] = await excelACsv('bonos.xlsx', XLSX.write(libro, { type: 'array', bookType: 'xlsx' }));
+  assert.ok(archivo.contenido.includes('2026-02-10 09:00'), archivo.contenido);
 });
 
 test('«30-nov-26», la fecha corta de Excel, se entiende', () => {

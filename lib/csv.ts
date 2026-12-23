@@ -685,7 +685,7 @@ export function normalizarEstadoMembresia(celda: string): string | null {
   return null;
 }
 
-const RE_NO_SE_SABE = /^(?:\?+|no consta)$/i;
+const RE_NO_SE_SABE = /^(?:(?=.*\?)[-–—./:\s0?]+|no consta)$/i; // «?», «??/??/????»
 
 /**
  * Por qué NO se importa un bono o una cuota con una fecha que no existe (31/11/2026) o no se entiende.
@@ -695,18 +695,19 @@ const RE_NO_SE_SABE = /^(?:\?+|no consta)$/i;
  * pantalla y el servidor (`/api/suscripciones/import`). «?» y «no consta» tampoco valen aquí como vacío: dicen
  * que no se sabe, no que no caduque.
  *
- * Se pide la fecha en año-mes-día a propósito: escrita como 25/12/2026 en un archivo americano cambiaría cómo se
- * leen las demás filas al volver a subirlo.
+ * El ejemplo no puede ser 25/12/2026: en un archivo americano cambiaría cómo se leen las demás filas al volver a
+ * subirlo. Ahí se pide mes/día/año, que además conserva la pista del formato.
  */
 export function motivoFechaIlegible(
   inicio: string | null | undefined, fin: string | null | undefined, orden: OrdenFecha = 'dma',
 ): string | null {
   const ilegible = (celda: string | null | undefined) => seDescartaFecha(celda, orden) || RE_NO_SE_SABE.test((celda ?? '').trim());
+  const ejemplo = orden === 'mda' ? '12/25/2026 (mes/día/año)' : '2026-12-25 (año-mes-día)';
   if (ilegible(inicio)) {
-    return `No entiendo la fecha de inicio «${inicio!.trim()}»: no existe o no es una fecha. Escríbela como 2026-12-25 (año-mes-día), o déjala vacía si empieza hoy.`;
+    return `No entiendo la fecha de inicio «${inicio!.trim()}»: no existe o no es una fecha. Escríbela como ${ejemplo}, o déjala vacía si empieza hoy.`;
   }
   if (ilegible(fin)) {
-    return `No entiendo la fecha de fin «${fin!.trim()}»: no existe o no es una fecha. Escríbela como 2026-12-25 (año-mes-día), o déjala vacía si dura lo que dice la tarifa.`;
+    return `No entiendo la fecha de fin «${fin!.trim()}»: no existe o no es una fecha. Escríbela como ${ejemplo}, o déjala vacía si dura lo que dice la tarifa.`;
   }
   return null;
 }

@@ -300,8 +300,10 @@ export default function MigracionPage() {
       const deEntidad = archivosEfectivos.filter(a => a.entidad === entidad);
       const filas = deEntidad.flatMap(a => filasDe(a));
       const etiqueta = deEntidad[0].entidadEtiqueta ?? entidad;
+      const traeClientes = (a: ArchivoAnalizado) => archivosEfectivos.some(b =>
+        b.entidad === 'socias' && (b.origenNombre ?? b.nombre) === (a.origenNombre ?? a.nombre));
       // En los bonos, lo descartado en la revisión también va al acta: es saldo que la clienta no tiene.
-      const revisadas = entidad === 'membresias' ? deEntidad.flatMap(a => filasDelActa(membresiasDe(a), mapeoPlanes, !!a.origenNombre)) : [];
+      const revisadas = entidad === 'membresias' ? deEntidad.flatMap(a => filasDelActa(membresiasDe(a), mapeoPlanes, traeClientes(a))) : [];
       const descartadas = revisadas.filter(v => v.estado === 'error').length;
       if (filas.length === 0) {
         if (descartadas > 0) {
