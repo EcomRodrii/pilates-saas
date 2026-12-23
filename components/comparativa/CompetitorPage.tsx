@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { G2_NOTA, G2_RESENAS, G2_URL } from '@/lib/seo/g2';
-import { Reveal } from '@/components/landing/Reveal';
 import { PageShell } from '@/components/recursos/PageShell';
 import { IslaWeb } from '@/components/web/IslaWeb';
 import { PieWeb } from '@/components/web/PieWeb';
@@ -34,7 +33,7 @@ function Mark({ v, label }: { v: Verdict; label: string }) {
  */
 const POR_QUE = [
   { titulo: 'Pensado para Pilates y yoga', texto: 'Plaza por reformer, plazas fijas, bonos y lista de espera pensados para tu estudio, no para un gimnasio.' },
-  { titulo: 'Si falla un instructor, Tentare busca quién la cubre', texto: 'Propone sustituta y, con tu visto bueno, la contacta y avisa a tus clientes. Sin llamadas ni grupos de WhatsApp.' },
+  { titulo: 'Si falta una instructora, Tentare busca quién la sustituya', texto: 'Propone una sustituta y, con tu visto bueno, la contacta y avisa a tus clientes. Sin llamadas ni grupos de WhatsApp.' },
   { titulo: 'Cobras tú, sin comisión', texto: 'La tarjeta, directa a tu cuenta con Stripe; la domiciliación, con la remesa SEPA para tu banco. Tentare no se queda nada de cada cobro.' },
 ];
 
@@ -171,7 +170,7 @@ export function CompetitorPage({
               <img src={logo.src} alt={logo.alt} height={logo.height} width={logo.width} style={{ height: logo.height, width: 'auto', maxWidth: 160, display: 'block' }} />
             </div>
           </div>
-          <p className="cmp1-kicker"><span aria-hidden>★</span> El software Nº1 para estudios de Pilates</p>
+          <p className="cmp1-kicker">El software Nº1 para estudios de Pilates</p>
           <h1 className="cmp1-h1">{name}: precios, funciones y la alternativa para tu estudio de Pilates</h1>
           <p className="cmp1-intro">{intro}</p>
           <div className="cmp1-ctas">
@@ -190,7 +189,7 @@ export function CompetitorPage({
           que se comparan antes de cualquier otra cosa. `aria-label="En resumen"`
           es el mismo ancla que usan las guías de /recursos. */}
       <section className="cmp1-zona" aria-label="En resumen">
-        <Reveal className="cmp1-resumen">
+        <div className="cmp1-resumen">
           <div className="cmp1-resumen-cab">
             <p className="cmp1-etiqueta">En resumen</p>
             <h2 className="cmp1-resumen-h2">¿Merece la pena {name} para un estudio de Pilates?</h2>
@@ -212,17 +211,17 @@ export function CompetitorPage({
             ))}
           </dl>
           {revisadaTexto && <p className="cmp1-revision">Datos de {name} revisados en su web pública el {revisadaTexto}</p>}
-        </Reveal>
+        </div>
       </section>
 
       <section className="cmp1-zona">
         <div className="cmp1-porque">
           {POR_QUE.map((p, i) => (
-            <Reveal key={p.titulo} delay={i * 60} className="cmp1-porque-card">
-              <span className="cmp1-porque-num" aria-hidden>{i + 1}</span>
+            <div key={p.titulo} className="cmp1-porque-card">
+              <span className="cmp1-porque-num" aria-hidden>{String(i + 1).padStart(2, '0')}</span>
               <h2 className="cmp1-porque-titulo">{p.titulo}</h2>
               <p className="cmp1-porque-texto">{p.texto}</p>
-            </Reveal>
+            </div>
           ))}
         </div>
       </section>
@@ -230,7 +229,7 @@ export function CompetitorPage({
       <section className="cmp1-zona">
         <div className="cmp1-ancho">
           <h2 className="cmp1-h2">Tentare frente a {name}, punto por punto</h2>
-          <Reveal className="cmp1-tabla-marco">
+          <div className="cmp1-tabla-marco">
             <table className="cmp1-tabla">
               <thead>
                 <tr>
@@ -249,7 +248,7 @@ export function CompetitorPage({
                 ))}
               </tbody>
             </table>
-          </Reveal>
+          </div>
           <p className="cmp1-nota">{footnote}</p>
           <div className="cmp1-mitad">
             <p>¿Lo ves claro? Compruébalo con tu estudio: empieza gratis, sin tarjeta.</p>
@@ -277,12 +276,12 @@ export function CompetitorPage({
       )}
 
       <section style={{ background: 'var(--w-noche)', color: 'var(--w-sobre-noche)', padding: 'clamp(56px,7vw,88px) clamp(20px,4vw,44px)' }}>
-        <Reveal style={{ maxWidth: 720, margin: '0 auto', textAlign: 'center' }}>
+        <div style={{ maxWidth: 720, margin: '0 auto', textAlign: 'center' }}>
           <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--w-sand)', margin: '0 0 16px' }}>Nuestro veredicto</p>
           <h2 style={{ fontWeight: 600, fontSize: 'clamp(28px,4.2vw,46px)', lineHeight: 1.08, letterSpacing: 'var(--w-track-h2)', margin: '0 0 18px', color: 'var(--w-sobre-noche)' }}>Tentare, el Nº1 para tu estudio de Pilates.</h2>
           <p style={{ fontSize: 'clamp(16px,1.4vw,18px)', lineHeight: 1.6, color: 'var(--w-sobre-noche-2)', margin: '0 0 28px' }}>{veredicto}</p>
           <Link href="/crear-estudio" className="cmp1-btn cmp1-btn--claro">{CTA_ALTA} →</Link>
-        </Reveal>
+        </div>
       </section>
 
       {relacionadas.length > 0 && (
@@ -320,29 +319,35 @@ export function CompetitorPage({
 
       <style>{`
         .cmp1-heroe { position: relative; padding: clamp(28px,4vw,40px) clamp(20px,4vw,44px) clamp(28px,4vw,40px); }
-        .cmp1-heroe-in { max-width: 820px; margin: 0 auto; }
+        .cmp1-heroe-in { max-width: 960px; margin: 0 auto; }
         .cmp1-miga { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 clamp(26px,4vw,40px);
           font-size: var(--w-fs-mini); color: var(--w-texto-3); }
         .cmp1-miga a { color: var(--w-texto-2); text-decoration: none; }
         .cmp1-miga a:hover { color: var(--w-texto); text-decoration: underline; text-underline-offset: 3px; }
         .cmp1-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 24px; }
         .cmp1-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        .cmp1-logo { background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: 16px; padding: 13px 19px; display: flex;
-          align-items: center; box-shadow: 0 14px 30px -18px rgba(26,26,26,.22); }
-        .cmp1-vs { font-size: 13px; color: var(--w-texto-3); }
-        .cmp1-kicker { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 18px; padding: 7px 14px;
-          border-radius: 999px; background: var(--w-olive); color: var(--w-sobre-noche); font-size: 13px; font-weight: 600; letter-spacing: .01em; }
-        .cmp1-kicker span { color: var(--w-sand); }
+        .cmp1-logo { display: flex; align-items: center; padding: 6px 0; }
+        .cmp1-logo[style] { padding: 8px 12px; border-radius: 6px; }
+        .cmp1-vs { font-size: 13px; color: var(--w-texto-2); }
+        .cmp1-kicker { margin: 0 0 14px; color: var(--w-olive); font-size: 14px; font-weight: 600; }
         .cmp1-h1 { font-weight: 600; font-size: clamp(32px,4.8vw,54px); line-height: 1.04; letter-spacing: var(--w-track-h1);
           margin: 0 0 20px; text-wrap: balance; }
         .cmp1-intro { font-size: clamp(17px,1.5vw,19.5px); line-height: 1.58; color: var(--w-texto-2); max-width: 640px; margin: 0; }
-        .cmp1-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 0; }
-        .cmp1-btn { display: inline-block; font-size: 16px; font-weight: 600; padding: 15px 28px; border-radius: 999px;
-          text-decoration: none; transition: transform .18s ease, filter .18s ease; }
-        .cmp1-btn:hover { transform: translateY(-2px); }
-        .cmp1-btn--pri { background: var(--w-olive); color: var(--w-sobre-noche); box-shadow: 0 14px 28px -12px rgba(52,56,37,.55); }
-        .cmp1-btn--pri:hover { filter: brightness(1.12); }
-        .cmp1-btn--sec { background: var(--w-papel); color: var(--w-texto); border: 1px solid var(--w-linea-fuerte); }
+        .cmp1-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-top: 24px; }
+        .cmp1-btn { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; padding: 12px 20px; border-radius: 8px; text-decoration: none; }
+        .cmp1-btn:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+        .cmp1-btn--pri { background: var(--w-olive); color: var(--w-sobre-noche); }
+        .cmp1-btn--pri:hover { background: var(--w-olive-hondo); }
+        .cmp1-btn--sec { padding: 10px 0; color: var(--w-olive); font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
+        .cmp1-btn--sec:focus-visible { outline-offset: 2px; }
+        .cmp1-btn--sec:hover { text-decoration-thickness: 2px; }
+        @media (max-width: 520px) {
+          .cmp1-ctas { justify-content: center; }
+          .cmp1-ctas .cmp1-btn--pri { width: 100%; }
+          .cmp1-logos { gap: 8px; margin-bottom: 14px; }
+          .cmp1-logo { max-width: 42%; }
+          .cmp1-logo img { max-width: 100% !important; height: auto !important; }
+        }
         .cmp1-btn--claro { background: var(--w-papel); color: var(--w-olive); }
         .cmp1-confianza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; font-size: 13.5px; color: var(--w-texto-2); }
         .cmp1-confianza a { color: var(--w-texto); font-weight: 600; text-decoration: none; }
@@ -355,9 +360,8 @@ export function CompetitorPage({
         .cmp1-etiqueta { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--w-olive); }
 
         /* ── El resumen ───────────────────────────────────────────────── */
-        .cmp1-resumen { max-width: 960px; margin: 0 auto; background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: var(--w-r-tarjeta);
-          overflow: hidden; box-shadow: 0 40px 80px -56px rgba(26,26,26,.38); }
-        .cmp1-resumen-cab { padding: clamp(24px,3.4vw,38px) clamp(22px,3.4vw,40px) clamp(20px,2.6vw,28px); }
+        .cmp1-resumen { max-width: 960px; margin: 0 auto; border-top: 2px solid var(--w-olive); }
+        .cmp1-resumen-cab { padding: 26px 0; }
         .cmp1-resumen-h2 { font-weight: 600; font-size: clamp(22px,2.6vw,28px); line-height: 1.15; letter-spacing: var(--w-track-h2); margin: 0 0 12px; }
         .cmp1-resumen-resp { margin: 0; max-width: 70ch; font-size: 16.5px; line-height: 1.62; color: var(--w-texto); }
         .cmp1-cifras { margin: 0; }
@@ -380,18 +384,18 @@ export function CompetitorPage({
         }
 
         /* ── Por qué ─────────────────────────────────────────────────── */
-        .cmp1-porque { max-width: 960px; margin: 0 auto; display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
-        .cmp1-porque-card { background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: var(--w-r-tarjeta); padding: 22px;
-          box-shadow: 0 20px 40px -34px rgba(26,26,26,.35); }
-        .cmp1-porque-num { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
-          border-radius: 50%; background: var(--w-sand-claro); color: var(--w-olive); font-weight: 600; font-size: 14px; margin-bottom: 12px; }
-        .cmp1-porque-titulo { font-size: 17px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; margin: 0 0 8px; color: var(--w-texto); }
-        .cmp1-porque-texto { font-size: 14px; line-height: 1.55; color: var(--w-texto-2); margin: 0; }
-        @media (max-width: 760px) { .cmp1-porque { grid-template-columns: 1fr; } }
+        .cmp1-porque { max-width: 960px; margin: 0 auto; }
+        .cmp1-porque-card { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.65fr); gap: 8px 24px; border-top: 1px solid var(--w-linea-fuerte); padding: 24px 0; }
+        .cmp1-porque-num { color: var(--w-olive); font-size: 16px; font-variant-numeric: tabular-nums; }
+        .cmp1-porque-titulo { font-size: 19px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; margin: 0; color: var(--w-texto); }
+        .cmp1-porque-texto { font-size: 16px; line-height: 1.55; color: var(--w-texto-2); margin: 0; }
+        @media (max-width: 760px) {
+          .cmp1-porque-card { grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; }
+          .cmp1-porque-texto { grid-column: 2; }
+        }
 
         /* ── La tabla: en el móvil cada fila es una tarjeta, sin scroll lateral ── */
-        .cmp1-tabla-marco { background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: var(--w-r-tarjeta); overflow: hidden;
-          box-shadow: 0 30px 60px -44px rgba(26,26,26,.3); }
+        .cmp1-tabla-marco { border-block: 1px solid var(--w-linea-fuerte); }
         .cmp1-tabla { width: 100%; border-collapse: separate; border-spacing: 0; }
         .cmp1-tabla thead th { text-align: left; padding: 16px 18px; font-size: 12.5px; font-weight: 600; color: var(--w-texto-2);
           background: var(--w-cream); border-bottom: 1px solid var(--w-linea); }
@@ -432,9 +436,8 @@ export function CompetitorPage({
 
         @media (prefers-reduced-motion: reduce) { .cmp1-btn { transition: none; } }
         .cmp1-rel { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
-        .cmp1-rel-card { display: block; background: var(--w-papel); border: 1px solid var(--w-linea);
-          border-radius: 16px; padding: 20px; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease; }
-        .cmp1-rel-card:hover { transform: translateY(-4px); box-shadow: 0 28px 52px -32px rgba(26,26,26,.3); }
+        .cmp1-rel-card { display: block; padding: 18px 0; border-top: 1px solid var(--w-linea-fuerte); text-decoration: none; }
+        .cmp1-rel-card:hover .cmp1-rel-nombre { text-decoration: underline; text-underline-offset: 4px; }
         .cmp1-rel-nombre { display: block; font-size: 15.5px; font-weight: 600; color: var(--w-texto); margin-bottom: 6px; }
         .cmp1-rel-resumen { display: block; font-size: 13px; line-height: 1.5; color: var(--w-texto-2); }
         @media (max-width: 760px) { .cmp1-rel { grid-template-columns: 1fr; } }
