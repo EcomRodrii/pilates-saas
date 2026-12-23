@@ -28,8 +28,8 @@ export function textoPlazaFijaSinCuota(
   terminaConLaCuota = false,
 ): string {
   if (terminaConLaCuota && cuando !== 'ahora') {
-    const alFinal = `su clase fija termina ${fechaFin ? `el ${fechaFin}, ` : ''}con la cuota, y deja libre su sitio.`;
-    if (cuando === 'al-final') return `Al final del periodo ${alFinal}`;
+    const alFinal = `su clase fija termina ${fechaFin ? `el ${fechaFin}, ` : ''}con la cuota.`;
+    if (cuando === 'al-final') return `S${alFinal.slice(1)}`;
     const ahora = textoPlazaFijaSinCuota(politica, 'ahora');
     return `Si le das de baja al final del periodo, ${alFinal} Si la cancelas ahora, ${ahora.charAt(0).toLowerCase()}${ahora.slice(1)}`;
   }

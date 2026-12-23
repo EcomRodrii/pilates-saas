@@ -913,7 +913,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                     ? `: ${textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'ahora').replace('No se generarán cobros nuevos de esta cuota. ', '')}`
                     : '.'}
                   {tienePlazaFija && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : null, claseFijaTerminaConLaCuota)}</>
+                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', vistaPreaviso?.aplica && vistaPreaviso.fechaEfectiva ? fecha(vistaPreaviso.fechaEfectiva) : suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : null, claseFijaTerminaConLaCuota)}</>
                   )}
                 </p>
               ) : (
@@ -924,7 +924,10 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                     <> Le quedan <strong className="text-destructive">{suscripcion!.sesionesRestantes} {suscripcion!.sesionesRestantes === 1 ? 'sesión' : 'sesiones'} sin usar</strong> que ya ha pagado, y las pierde.</>
                   )}
                   {tienePlazaFija && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'ahora')}</>
+                    <> {claseFijaTerminaConLaCuota && suscripcion?.bajaAlVencer && suscripcion.fechaFin
+                      // Con la baja ya programada, cancelar no la guarda: termina en la fecha de la baja.
+                      ? textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'al-final', fecha(suscripcion.fechaFin), true)
+                      : textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'ahora')}</>
                   )}
                   {' '}Puedes volver a activarla después con «Reactivar».
                 </p>
