@@ -107,3 +107,16 @@ export function aplicarMapeoPlanes<T extends { plan?: string | null }>(
   }
   return out;
 }
+
+/**
+ * Las filas de bonos de las que responde el acta. No cuentan las de un plan que se decidió no traer (tampoco se
+ * envían) ni, si los bonos salen del archivo de clientes, las de quien no tenía ninguno.
+ */
+export function filasDelActa<T extends { datos: { plan?: string | null } }>(
+  filas: readonly T[], mapeo: Record<string, string>, delArchivoDeClientes: boolean,
+): T[] {
+  return filas.filter((f) => {
+    const plan = (f.datos.plan ?? '').trim();
+    return plan ? mapeo[normalizarNombrePlan(plan)] !== '' : !delArchivoDeClientes;
+  });
+}

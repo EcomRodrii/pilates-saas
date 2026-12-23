@@ -32,6 +32,7 @@ export interface FilaValidadaComun {
   datos: Record<string, unknown>;
   estado: 'ok' | 'error' | 'duplicada';
   motivo?: string;
+  fechaIlegible?: true;
 }
 
 interface DefEntidad {
@@ -173,6 +174,7 @@ const MAX_MUESTRA = 5;
 export interface EvalMapeo {
   obligatoriosCubiertos: boolean;
   validadas: FilaValidadaComun[];
+  /** Parte de las filas que encajan en la entidad. Las que solo tienen mal una fecha encajan, aunque no se importen. */
   tasaOk: number;
   columnasReconocidas: number;
 }
@@ -184,7 +186,9 @@ export function evaluarMapeo(def: DefEntidad, headers: string[], rows: string[][
     return { obligatoriosCubiertos, validadas: [], tasaOk: 0, columnasReconocidas: 0 };
   }
   const validadas = def.validar(rows, mapeo);
-  const ok = validadas.filter(v => v.estado === 'ok').length;
+  // Con unas cuantas fechas mal, el archivo sigue siendo de bonos: descartarlo entero dejaba fuera también las
+  // filas buenas, sin decir por qué.
+  const ok = validadas.filter(v => v.estado === 'ok' || v.fechaIlegible).length;
   // "Columnas reconocidas" mide si las cabeceras hablan el idioma de la entidad
   // (señal de CLASIFICACIÓN); la tasa de filas válidas mide la CALIDAD (→
   // cuarentena) y no debe impedir clasificar un archivo claro pero sucio.
@@ -354,8 +358,8 @@ export function clasificarArchivoDeterminista(archivo: ArchivoEntrada, ctx: Cont
   const mejor = mejorMapeoDeterminista(headers, rows);
   if (mejor && (mejor.tasaOk >= UMBRAL_CONFIANZA || mejor.columnasReconocidas >= 0.6)) {
     const analisis = construirAnalisis(archivo.nombre, headers, rows, mejor.entidad, 'auto', mejor.mapeo, mejor.validadas, ctx);
-    if (mejor.tasaOk < UMBRAL_CONFIANZA) {
-      analisis.avisos.unshift(`Solo ${Math.round(mejor.tasaOk * 100)}% de las filas son válidas — revisa la cuarentena antes de ejecutar.`);
+    if (analisis.confianza < UMBRAL_CONFIANZA) {
+      analisis.avisos.unshift(`Solo ${Math.round(analisis.confianza * 100)}% de las filas son válidas — revisa la cuarentena antes de ejecutar.`);
     }
     return { tipo: 'ok', analisis };
   }
