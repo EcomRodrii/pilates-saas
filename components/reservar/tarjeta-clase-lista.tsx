@@ -11,7 +11,7 @@ import { CalendarDays, Clock, MapPin } from 'lucide-react';
 import type { PropsTarjetaClase } from '@/components/reserva/reserva-calendario';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { fmtLong, fmtTime } from '@/lib/reservar/formato';
-import { alFallarImagenServida, imagenDeClase } from '@/lib/imagenes-por-defecto';
+import { alFallarImagenServida, fotoPropia, imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
 import './tarjeta-clase-lista.css';
 
@@ -34,9 +34,10 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
     : lleno || slot.miEstado === 'LISTA_ESPERA' ? 'Completa'
     : libres === 1 ? 'Queda 1 plaza' : `${libres} plazas libres`;
   const descripcion = sinDescripcion ? '' : slot.descripcion?.trim();
-  // Si la foto ancha no carga, vuelve la miniatura: la de catálogo nunca va a lo ancho.
+  // A lo ancho solo la foto PROPIA: la de catálogo (aunque esté guardada en el tipo) se queda de miniatura, igual que
+  // si la propia no carga.
   const [fotoRota, setFotoRota] = useState<string | null>(null);
-  const ancha = fotoAncha && !!slot.claseFotoUrl && fotoRota !== slot.claseFotoUrl;
+  const ancha = fotoAncha && !!fotoPropia(slot.claseFotoUrl) && fotoRota !== slot.claseFotoUrl;
   const deCatalogo = `${origenTentare}${imagenDeClase({ nombre: slot.claseNombre })}`;
 
   return (

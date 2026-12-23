@@ -44,7 +44,7 @@ import {
 } from '@/lib/reserva-calendario-logic';
 import { SpotPicker } from './spot-picker';
 import { TiraDias } from './tira-dias';
-import { imagenDeClase, alFallarImagen, alFallarImagenServida, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
+import { imagenDeClase, alFallarImagen, alFallarImagenServida, fotoPropia, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
 import { franjaLocalDe, horaEstudio, fechaLargaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
@@ -1538,9 +1538,9 @@ function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', 
     : lleno ? 'Lista de espera'
     : 'Reservar';
 
-  // Si la foto ancha no carga, vuelve la miniatura de siempre.
+  // A lo ancho solo la foto PROPIA (la de catálogo guardada en el tipo, no); si no carga, la miniatura de siempre.
   const [fotoRota, setFotoRota] = useState<string | null>(null);
-  const fotoBanner = fotoAncha && slot.claseFotoUrl && fotoRota !== slot.claseFotoUrl ? slot.claseFotoUrl : null;
+  const fotoBanner = fotoAncha && fotoPropia(slot.claseFotoUrl) && fotoRota !== slot.claseFotoUrl ? slot.claseFotoUrl : null;
 
   return (
     <div
@@ -1576,7 +1576,7 @@ function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', 
           }}
           style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block', background: slot.claseColor, filter: lleno && !yaMia ? 'grayscale(1)' : undefined }}
         />
-      ) : <FotoClase nombre={slot.claseNombre} color={slot.claseColor} fotoUrl={slot.claseFotoUrl} ancho={104} alto="100%" radio={0} conFotoPorDefecto origenTentare={origenTentare} desaturar={lleno && !yaMia} />}
+      ) : <FotoClase nombre={slot.claseNombre} color={slot.claseColor} fotoUrl={fotoRota === slot.claseFotoUrl ? null : slot.claseFotoUrl} ancho={104} alto="100%" radio={0} conFotoPorDefecto origenTentare={origenTentare} desaturar={lleno && !yaMia} />}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', padding: `${densidadCss(13)} ${densidadCss(15)} ${densidadCss(13)} ${densidadCss(16)}` }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
           <p style={{ margin: 0, fontSize: 15, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>

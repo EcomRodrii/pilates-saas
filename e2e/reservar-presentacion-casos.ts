@@ -11,6 +11,7 @@ const S = 'studio-test';
 const ALMACEN = 'https://almacen.invalid/storage/v1/object/public/avatars';
 const LOGO = `${ALMACEN}/logo-e2e.svg`;
 const FOTO = `${ALMACEN}/clase-e2e.svg`;
+const CATALOGO = '/por-defecto/clase-yoga.webp';
 const DESCRIPCION = 'Máquina, muelles y control: grupos pequeños para corregirte.';
 
 const svg = (w: number, h: number, texto: string, fondo: string, tinta: string) =>
@@ -30,10 +31,13 @@ const datos = (slug: string, presentacion: Record<string, boolean>) => ({
   tiposClase: [
     { id: 'tc-r', studioId: S, nombre: 'Reformer', color: '#7C6A52', nivel: 'TODOS', ventanaCancelacionHoras: null, fotoUrl: FOTO, descripcion: DESCRIPCION },
     { id: 'tc-m', studioId: S, nombre: 'Mat', color: '#5B6B7A', nivel: 'TODOS', ventanaCancelacionHoras: null },
+    // La de catálogo GUARDADA en el tipo (así están casi todos los estudios) y una propia que ya no carga.
+    { id: 'tc-c', studioId: S, nombre: 'Yoga', color: '#5B7A6B', nivel: 'TODOS', ventanaCancelacionHoras: null, fotoUrl: CATALOGO },
+    { id: 'tc-x', studioId: S, nombre: 'Barre', color: '#7A5B6B', nivel: 'TODOS', ventanaCancelacionHoras: null, fotoUrl: `${ALMACEN}/rota-e2e.svg` },
   ],
   salas: [{ id: 'sala-1', studioId: S, nombre: 'Sala 1', capacidad: 10 }],
   instructores: [{ id: 'ins-1', studioId: S, nombre: 'Ana', rol: 'INSTRUCTOR' }],
-  spots: [], planesTarifa: [], sesiones: [sesion('s1', 'tc-r', '10'), sesion('s2', 'tc-m', '18')],
+  spots: [], planesTarifa: [], sesiones: [sesion('s1', 'tc-r', '10'), sesion('s2', 'tc-m', '18'), sesion('s3', 'tc-c', '19'), sesion('s4', 'tc-x', '20')],
   videosOnDemand: [], rewardRules: [], rewardCatalog: [], levelDefinitions: [], achievementDefinitions: [],
   challengeDefinitions: [], citasServicios: [], citasDisponibilidad: [], aforoReservas: [], socia: null,
   ...presentacion,
@@ -53,7 +57,7 @@ async function abrir(page: Page, slug: string, opts: { tamano: { width: number; 
   await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'no' }, 404)));
   await page.route('**/storage/v1/**', (r) => {
     const url = r.request().url();
-    if (url.includes('logo-e2e') && opts.logoRoto) return r.fulfill({ status: 404, body: '' });
+    if (url.includes('rota-e2e') || (url.includes('logo-e2e') && opts.logoRoto)) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({
       status: 200, contentType: 'image/svg+xml',
       body: url.includes('logo-e2e') ? svg(400, 100, 'ESTUDIO ALMA', '#FFFFFF', '#2C352C') : svg(1600, 900, 'REFORMER', '#7C6A52', '#FFFFFF'),
@@ -102,9 +106,15 @@ export function pruebasDePresentacion() {
         const caja = (await banner.boundingBox())!;
         expect(caja.width).toBeGreaterThanOrEqual(218);
         expect(caja.width / caja.height).toBeCloseTo(16 / 9, 1);
-        // Sin foto propia no se amplía la de catálogo.
-        const sinFoto = (await fila(page, 'Mat').locator('img').first().boundingBox())!;
-        expect(sinFoto.width).toBeLessThanOrEqual(110);
+        // Sin foto propia no se amplía la de catálogo: ni ausente, ni guardada en el tipo, ni con la propia rota.
+        for (const actividad of ['Mat', 'Yoga', 'Barre']) {
+          const foto = fila(page, actividad).locator('img').first();
+          await foto.scrollIntoViewIfNeeded();
+          await expect(foto).toHaveAttribute('src', /\/por-defecto\//);
+          await expect.poll(() => foto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+          expect((await foto.boundingBox())!.width).toBeLessThanOrEqual(110);
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
 
         await expect(page.getByText(DESCRIPCION)).toHaveCount(0);
         await captura(page, `despues-${nombre}`);
