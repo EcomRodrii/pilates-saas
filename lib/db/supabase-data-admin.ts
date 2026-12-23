@@ -1406,9 +1406,9 @@ export async function carteraParaSesion(admin: SupabaseClient, p: {
   studioId: string; socioId: string; sesionId: string;
   /** Un fallo de lectura lanza, en vez de parecer «no tiene nada» (lo usa Manager para no invitar a cobrar de más). */
   estricta?: boolean;
-}): Promise<{ tipoClaseId: string | null; suscripciones: Suscripcion[]; planes: PlanTarifa[] }> {
+}): Promise<{ tipoClaseId: string | null; diaClaseISO: string | null; suscripciones: Suscripcion[]; planes: PlanTarifa[] }> {
   const { studioId, socioId, sesionId } = p;
-  const { data: ses, error: errSes } = await admin.from('sesiones').select('tipo_clase_id').eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
+  const { data: ses, error: errSes } = await admin.from('sesiones').select('tipo_clase_id, inicio').eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
   const tipoClaseId = (ses?.tipo_clase_id as string | null) ?? null;
   const [{ data: susRows, error: errSus }, { data: planRows, error: errPlan }] = await Promise.all([
     admin.from('suscripciones').select('*').eq('studio_id', studioId).eq('socio_id', socioId),
@@ -1420,7 +1420,7 @@ export async function carteraParaSesion(admin: SupabaseClient, p: {
   // Los tipos que cubre cada plan viven aparte (0111): sin hidratarlos se
   // descontaría de un bono que no cubre esta clase.
   const planes = await hidratarTiposDePlanes(admin as never, studioId, (planRows ?? []).map(mapPlanTarifa));
-  return { tipoClaseId, suscripciones, planes };
+  return { tipoClaseId, diaClaseISO: ses?.inicio ? hoyEnEstudio(new Date(ses.inicio as string)) : null, suscripciones, planes };
 }
 
 // Efectos tras SABER el resultado del cobro (venga de `reservar_plaza` en la
@@ -3988,11 +3988,9 @@ export async function crearReservaMostrador(params: {
     const c = coberturaDeClase({
       socioId: params.socioId, suscripciones: cartera.suscripciones, planesTarifa: cartera.planes,
       hoyISO: hoyEnEstudio(), tipoClaseId: cartera.tipoClaseId, precioClaseSuelta: null,
+      diaClaseISO: hoyEnEstudio(new Date(ses.inicio as string)),
     });
-    if (c.estado === 'MENSUAL') {
-      if (!baja) return { tipo: 'MENSUAL', plan: c.planNombre };
-      return consumibleBono ? { tipo: 'BONO', plan: consumibleBono.plan.nombre } : null;
-    }
+    if (c.estado === 'MENSUAL') return { tipo: 'MENSUAL', plan: c.planNombre };
     if (c.estado === 'BONO') return { tipo: 'BONO', plan: c.planNombre };
     return consumibleBono ? { tipo: 'BONO', plan: consumibleBono.plan.nombre } : null;
   })();

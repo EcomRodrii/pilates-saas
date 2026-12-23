@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cuotaDeBajaParaEsaClase } from './bono-logic.ts';
+import { coberturaDeClase } from './reservar/cobertura.ts';
 import type { PlanTarifa, Suscripcion } from './types';
 
 const planes = [
@@ -23,4 +24,13 @@ test('con un bono se dice cuál paga; con otra cuota que sigue, no hay baja', ()
   const bono = sus('bono', { sesionesRestantes: 2, fechaFin: null });
   assert.equal(mirar([cuota, bono], '2027-03-02')?.bono?.plan.nombre, 'Bono 5');
   assert.equal(mirar([cuota, sus('cuota', { id: 'otra' })], '2027-03-02'), null);
+});
+
+test('la hoja del calendario no da por cubierta una clase posterior a la baja', () => {
+  const cuota = sus('cuota', { bajaAlVencer: true });
+  const cubre = (dia: string) => coberturaDeClase({
+    socioId: 's', suscripciones: [cuota], planesTarifa: planes, hoyISO: '2027-02-20', tipoClaseId: 'reformer', precioClaseSuelta: null, diaClaseISO: dia,
+  }).estado;
+  assert.equal(cubre('2027-02-28'), 'MENSUAL');
+  assert.notEqual(cubre('2027-03-02'), 'MENSUAL');
 });

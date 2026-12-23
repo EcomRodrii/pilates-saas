@@ -81,6 +81,8 @@ export function coberturaDeClase(params: {
   hoyISO: string;
   tipoClaseId: string | null;
   precioClaseSuelta: number | null;
+  /** Día de la clase. Con él, una cuota con la baja antes de ese día no la cubre. */
+  diaClaseISO?: string | null;
 }): Cobertura {
   const { socioId, suscripciones, planesTarifa, hoyISO, tipoClaseId, precioClaseSuelta } = params;
   if (!socioId) return { estado: 'ANONIMA', precio: precioClaseSuelta };
@@ -108,6 +110,7 @@ export function coberturaDeClase(params: {
     if (!utilizable) continue;
     teniaAlgunPlanActivo = true;
     if (!planCubreTipoClase(plan, tipoClaseId)) continue;
+    if (plan.tipo === 'MENSUAL' && sus.bajaAlVencer && sus.fechaFin && params.diaClaseISO && sus.fechaFin < params.diaClaseISO) continue;
 
     // La mensual gana: si la cubre, no se le descuenta ninguna sesión de bono, y
     // decirle "te quedan 3" cuando no se le va a restar nada sería mentira.

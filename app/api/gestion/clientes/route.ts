@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
           const cartera = await carteraParaSesion(admin, { studioId, socioId: c.id, sesionId, estricta: true });
           const cobertura = lineaCoberturaMostrador(coberturaDeClase({
             socioId: c.id, suscripciones: cartera.suscripciones, planesTarifa: cartera.planes,
-            hoyISO: hoyEnEstudio(), tipoClaseId: cartera.tipoClaseId, precioClaseSuelta: null,
+            hoyISO: hoyEnEstudio(), tipoClaseId: cartera.tipoClaseId, precioClaseSuelta: null, diaClaseISO: cartera.diaClaseISO,
           }));
           return { ...c, cobertura };
         })),
