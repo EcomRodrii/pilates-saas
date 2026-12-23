@@ -43,7 +43,7 @@ export function correoInvitacionEquipo(p: {
       titulo: 'Este enlace es tuyo',
       texto: esApp
         ? `Te lleva a la app de ${p.estudioNombre}. Entra con la cuenta que ya tengas o créala allí —con Google o con un enlace a tu correo— y elige «Como instructor».`
-        : 'Al crear tu cuenta, o entrar con la que ya tienes, queda vinculada a tu ficha, uses el correo que uses. No hace falta ningún código.',
+        : 'Crea tu cuenta, o entra con la que ya tienes, usando este mismo correo. Quedará vinculada a tu ficha y, si ya tienes otro estudio, lo conservas y eliges en cuál entrar.',
     },
     boton: { href: p.url, texto: esApp ? 'Aceptar invitación' : 'Crear mi cuenta o entrar' },
     nota: 'Si no esperabas esta invitación, puedes ignorar este correo.',

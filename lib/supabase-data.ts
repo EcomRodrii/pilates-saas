@@ -5186,19 +5186,19 @@ export async function dbUpdateInstructor(id: string, changes: Partial<Instructor
 // siguiente acceso con el token que se conserva.
 export async function dbReclamarAccesoEquipo(
   token: string,
-): Promise<{ vinculadas: number; yaEra?: boolean; rechazo?: string }> {
+): Promise<{ vinculadas: number; yaEra?: boolean; rechazo?: string; estudioId?: string }> {
   try {
     const res = await fetch('/api/equipo/reclamar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) },
       body: JSON.stringify({ token }),
     });
-    const cuerpo = await res.json().catch(() => null) as { vinculadas?: number; yaEra?: boolean; error?: string } | null;
+    const cuerpo = await res.json().catch(() => null) as { vinculadas?: number; yaEra?: boolean; error?: string; estudioId?: string } | null;
     if ([400, 403, 404, 409].includes(res.status)) {
       return { vinculadas: 0, rechazo: mensajeSeguro(cuerpo?.error, 'Esta invitación ya no vale. Pídele a tu estudio que te la envíe de nuevo.') };
     }
     if (!res.ok) { reportDbError('[dbReclamarAccesoEquipo]', { ...cuerpo, status: res.status }); return { vinculadas: 0 }; }
-    return { vinculadas: cuerpo?.vinculadas ?? 0, yaEra: cuerpo?.yaEra === true };
+    return { vinculadas: cuerpo?.vinculadas ?? 0, yaEra: cuerpo?.yaEra === true, estudioId: cuerpo?.estudioId };
   } catch (e) {
     reportDbError('[dbReclamarAccesoEquipo]', e);
     return { vinculadas: 0 };
