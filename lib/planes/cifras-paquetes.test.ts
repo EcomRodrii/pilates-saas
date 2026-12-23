@@ -97,3 +97,13 @@ test('el precio grande no redondea los céntimos', () => {
   assert.equal(precioCorto(55.5), '55,50 €');
   assert.equal(precioCorto(33.33), '33,33 €');
 });
+
+test('la tarjeta dice el máximo al mes, solo o junto al semanal: con un tope nunca es «sin límite»', () => {
+  const cuota = { tipo: 'MENSUAL', precio: 60, sesiones: null };
+  assert.equal(datosDeTarjeta({ ...cuota, limiteMensual: 8 }).sesiones, '8 clases al mes');
+  assert.equal(datosDeTarjeta({ ...cuota, limiteMensual: 1 }).sesiones, '1 clase al mes');
+  assert.equal(datosDeTarjeta({ ...cuota, limiteSemanal: 2 }).sesiones, '2 clases por semana');
+  assert.equal(datosDeTarjeta({ ...cuota, limiteSemanal: 2, limiteMensual: 8 }).sesiones, '2 clases por semana, 8 al mes');
+  assert.equal(datosDeTarjeta({ ...cuota, limiteSemanal: null, limiteMensual: null }).sesiones, 'Clases sin límite');
+  assert.equal(datosDeTarjeta({ ...cuota, limiteMensual: 8, limitePorTipo: { maquina: 2 } }).sesiones, '8 clases al mes');
+});

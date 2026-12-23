@@ -356,3 +356,14 @@ test('hayALaVentaQueCubra: un plan del escaparate que cubra el tipo, y nada más
   assert.equal(hayALaVentaQueCubra([], 'tc-ref'), false);
   assert.equal(hayALaVentaQueCubra(null, 'tc-ref'), false);
 });
+
+test('la tienda no llama «ilimitada» a una cuota con máximo al mes o a la semana', () => {
+  const resumen = (topes: { limiteMensual?: number; limiteSemanal?: number; periodicidadMeses?: number }) =>
+    resumenProducto(catalogoTienda([{ id: 'c', nombre: 'Cuota', precio: 60, tipo: 'MENSUAL', sesiones: null, ...topes }], [])[0]);
+  assert.equal(resumen({ limiteMensual: 8 }), '8 clases al mes');
+  // El máximo es por mes natural aunque se cobre por trimestres.
+  assert.equal(resumen({ limiteMensual: 8, periodicidadMeses: 3 }), '8 clases al mes');
+  assert.equal(resumen({ limiteSemanal: 2 }), 'máx. 2/semana');
+  assert.equal(resumen({ limiteSemanal: 2, limiteMensual: 8 }), '8 clases al mes · máx. 2/semana');
+  assert.equal(resumen({}), 'Clases ilimitadas');
+});

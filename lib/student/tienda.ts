@@ -56,6 +56,8 @@ export interface ProductoTienda {
   duracionMin: number | null;
   /** Máximo de clases por semana que permite el plan. `null` = sin tope. */
   limiteSemanal: number | null;
+  /** Máximo de clases del mes natural que permite la cuota. Ausente o `null` = sin tope. */
+  limiteMensual?: number | null;
   /**
    * Foto, solo en productos físicos. `null` = sin foto, que hoy es lo normal.
    *
@@ -105,6 +107,7 @@ export interface PlanTienda {
   activo?: boolean | null;
   validezDias?: number | null;
   limiteSemanal?: number | null;
+  limiteMensual?: number | null;
   periodicidadMeses?: number | null;
   tiposClaseIds?: string[] | null;
   /** La «clase de prueba» no se vende en la tienda (lib/billing/clase-prueba.ts). */
@@ -181,6 +184,7 @@ export function catalogoTienda(
         validezDias: p.validezDias ?? null,
         duracionMin: null,
         limiteSemanal: p.limiteSemanal ?? null,
+        limiteMensual: familia === 'suscripcion' ? (p.limiteMensual ?? null) : null,
         // Solo los topes de verdad: el formulario del panel escribe `null` en
         // los tipos sin tope (lib/planes/formulario.ts), y anunciar «0 de
         // Gyrotonic» sería peor que no decir nada.
@@ -317,7 +321,13 @@ export function resumenProducto(
   const partes: string[] = [];
   if (p.familia === 'suscripcion') {
     const periodo = nombrePeriodo({ periodicidadMeses: p.periodicidadMeses });
-    partes.push(textoReparto(p.reparto, nombresTipo ?? {}) ?? (p.sesiones === null ? 'Clases ilimitadas' : `${p.sesiones} clases al ${periodo}`));
+    const reparto = textoReparto(p.reparto, nombresTipo ?? {});
+    // El máximo es del mes natural, se cobre la cuota cada lo que se cobre. Con cualquier tope ya no son «ilimitadas».
+    const conTope = !!p.limiteMensual || !!p.limiteSemanal || Object.keys(p.limitePorTipo).length > 0;
+    if (reparto) partes.push(reparto);
+    else if (p.sesiones !== null) partes.push(`${p.sesiones} clases al ${periodo}`);
+    else if (p.limiteMensual) partes.push(`${p.limiteMensual} ${p.limiteMensual === 1 ? 'clase' : 'clases'} al mes`);
+    else if (!conTope) partes.push('Clases ilimitadas');
   }
   else if (p.sesiones !== null) partes.push(`${p.sesiones} ${p.sesiones === 1 ? 'clase' : 'clases'}`);
   if (p.duracionMin) partes.push(`${p.duracionMin} min`);

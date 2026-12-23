@@ -1694,7 +1694,8 @@ const COLUMNAS_PLAN = {
 
 const CAMPOS_PLAN = Object.entries(COLUMNAS_PLAN) as [keyof typeof COLUMNAS_PLAN, string][];
 
-function planTarifaToDb(plan: PlanTarifa) {
+// Exportada para `supabase/tests/alta-de-tarifas.test.ts`, que mete en una base real lo mismo que manda el panel.
+export function planTarifaToDb(plan: PlanTarifa) {
   const db: Record<string, unknown> = {
     id: plan.id,
     studio_id: plan.studioId ?? STUDIO_ID,
@@ -1702,8 +1703,12 @@ function planTarifaToDb(plan: PlanTarifa) {
   // El alta escribe TODAS las columnas: lo ausente se guarda como null, que es
   // lo que hacía la lista literal de antes.
   for (const [campo, columna] of CAMPOS_PLAN) db[columna] = plan[campo] ?? null;
-  // `es_prueba` es NOT NULL: lo ausente es «no es una prueba», nunca null.
+  // Los interruptores son NOT NULL y un `null` explícito NO toma el default de la base: lo ausente es «apagado».
+  // El formulario solo emite algunos en cuotas, así que un bono o una clase suelta no se podían crear.
   db.es_prueba = plan.esPrueba === true;
+  db.controla_capacidad = plan.controlaCapacidad === true;
+  db.cancelacion_tardia_gasta_clase = plan.cancelacionTardiaGastaClase === true;
+  db.plaza_fija_respeta_limite_mensual = plan.plazaFijaRespetaLimiteMensual === true;
   return db;
 }
 
