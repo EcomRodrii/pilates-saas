@@ -58,6 +58,14 @@ export default function ImportarMembresiasPage() {
     return { ok, err };
   }, [validadas]);
 
+  // Lo que no ha entrado, con la fila del ARCHIVO: las descartadas en la revisión y las que rechaza el
+  // servidor, que numera solo las que recibe.
+  const enviadas = validadas.filter((f) => f.estado === 'ok');
+  const problemas = [
+    ...validadas.filter((f) => f.estado === 'error').map((f) => ({ fila: f.fila, email: f.datos.email, motivo: f.motivo ?? 'Error' })),
+    ...(resultado?.errores ?? []).map((e) => ({ ...e, fila: enviadas[e.fila - 1]?.fila ?? e.fila })),
+  ].sort((a, b) => a.fila - b.fila);
+
   const obligatoriosMapeados = mapeo.email >= 0 && mapeo.plan >= 0;
   const puedeImportar = obligatoriosMapeados && conteo.ok > 0 && !importando;
 
@@ -92,7 +100,7 @@ export default function ImportarMembresiasPage() {
 
   async function ejecutarImport() {
     setImportando(true);
-    const filas: FilaMembresia[] = validadas.filter((f) => f.estado === 'ok').map((f) => f.datos);
+    const filas: FilaMembresia[] = enviadas.map((f) => f.datos);
     setResultado(await importarMembresias(filas));
     setImportando(false);
     setPaso(3);
@@ -305,31 +313,38 @@ export default function ImportarMembresiasPage() {
               </p>
               <p className="text-[13px] text-muted-foreground mt-1">
                 {resultado.duplicadas > 0 && `${resultado.duplicadas} omitidas por existir ya (mismo cliente y plan). `}
-                {resultado.errores.length > 0 && `${resultado.errores.length} con errores.`}
-                {resultado.duplicadas === 0 && resultado.errores.length === 0 && 'Todo limpio.'}
+                {problemas.length > 0 && `${problemas.length} sin importar por errores.`}
+                {resultado.duplicadas === 0 && problemas.length === 0 && 'Todo limpio.'}
               </p>
             </div>
           )}
 
-          {resultado.errores.length > 0 && (
+          {problemas.length > 0 && (
             <div className="bg-card border border-border rounded-2xl overflow-hidden">
               <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
                 <span className="text-[12px] font-semibold text-muted-foreground">Filas con problemas</span>
                 <button
-                  onClick={() => descargar('errores-membresias.csv', serializeCsv(['Fila', 'Email', 'Motivo'], resultado.errores.map((e) => [String(e.fila), e.email, e.motivo])))}
+                  onClick={() => descargar('errores-membresias.csv', serializeCsv(['Fila', 'Email', 'Motivo'], problemas.map((e) => [String(e.fila), e.email, e.motivo])))}
                   className="inline-flex items-center gap-1.5 text-[12px] text-primary font-medium hover:underline"
                 >
                   <Download size={14} /> Descargar
                 </button>
               </div>
               <div className="max-h-52 overflow-y-auto text-[13px]">
-                {resultado.errores.slice(0, 50).map((e, i) => (
-                  <div key={i} className="flex items-center gap-3 px-4 py-2 border-t border-border first:border-t-0">
+                {problemas.slice(0, 50).map((e, i) => (
+                  <div key={i} className="flex items-start gap-3 px-4 py-2 border-t border-border first:border-t-0">
                     <span className="text-muted-foreground w-12 shrink-0">#{e.fila}</span>
-                    <span className="text-foreground truncate flex-1">{e.email || '(sin email)'}</span>
-                    <span className="text-muted-foreground shrink-0">{e.motivo}</span>
+                    <div className="flex-1 min-w-0 sm:flex sm:justify-between sm:gap-3">
+                      <p className="text-foreground truncate">{e.email || '(sin email)'}</p>
+                      <p className="text-muted-foreground sm:max-w-[65%] sm:shrink-0 sm:text-right">{e.motivo}</p>
+                    </div>
                   </div>
                 ))}
+                {problemas.length > 50 && (
+                  <p className="px-4 py-2 border-t border-border text-muted-foreground">
+                    Y {problemas.length - 50} más: descarga la lista para verlas todas.
+                  </p>
+                )}
               </div>
             </div>
           )}

@@ -420,6 +420,19 @@ export function parsearFecha(
   return null;
 }
 
+// Lo que otros programas escriben cuando NO hay fecha («-», «N/A», «0000-00-00»;
+// «00/01/1900» es lo que pinta Excel en una celda de fecha vacía).
+const RE_SIN_FECHA = /^(?:[-–—./:\s0]+|0?0\/0?1\/(?:19)?00|n[./]?[ad]\.?|s\/[fd]|null|none|sin fecha)$/i;
+
+/**
+ * ¿La celda traía una fecha y se va a perder? `parsearFecha` devuelve null tanto
+ * para una celda vacía como para un 31/02, y solo lo segundo hay que avisarlo.
+ */
+export function seDescartaFecha(celda: string | null | undefined, orden: OrdenFecha = 'dma'): boolean {
+  const s = (celda ?? '').trim();
+  return s !== '' && !RE_SIN_FECHA.test(s) && parsearFecha(s, orden) === null;
+}
+
 /**
  * Separa un nombre completo en {nombre, apellidos}. Reconoce el formato
  * "Apellidos, Nombre" (coma) y el habitual "Nombre Apellido1 Apellido2"
@@ -665,6 +678,21 @@ export function normalizarEstadoMembresia(celda: string): string | null {
   return null;
 }
 
+/**
+ * Por qué NO se importa un bono o una cuota con una fecha que no existe (31/11/2026) o no se entiende.
+ *
+ * ⚠️ Es dinero: leída como celda vacía, el servidor rellena el hueco (sin fin, la duración de la tarifa;
+ * sin inicio, hoy) y un bono caducado volvía a entrar vigente y con todas sus sesiones. Lo comprueban la
+ * pantalla y el servidor (`/api/suscripciones/import`).
+ */
+export function motivoFechaIlegible(
+  inicio: string | null | undefined, fin: string | null | undefined, orden: OrdenFecha = 'dma',
+): string | null {
+  const cual = seDescartaFecha(inicio, orden) ? 'inicio' : seDescartaFecha(fin, orden) ? 'fin' : null;
+  if (!cual) return null;
+  return `No entiendo la fecha de ${cual} «${(cual === 'inicio' ? inicio : fin)!.trim()}»: no existe o no es una fecha. Corrígela y vuelve a subirla.`;
+}
+
 /** Aplica el mapeo y valida las filas de membresías (email y plan obligatorios). */
 export function validarFilasMembresia(
   rows: string[][],
@@ -703,6 +731,8 @@ export function validarFilasMembresia(
         motivo: `No entiendo el saldo «${sesionesRaw}». Déjalo en un número (4) o vacío para dar el bono completo.`,
       };
     }
+    const fechaIlegible = motivoFechaIlegible(val(fila, mapeo.fecha_inicio), val(fila, mapeo.fecha_fin), orden);
+    if (fechaIlegible) return { ...base, estado: 'error' as const, motivo: fechaIlegible };
     return { ...base, estado: 'ok' as const };
   });
 }
