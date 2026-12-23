@@ -5546,7 +5546,7 @@ async function guardarPlazaFijaDesdeSesion(
 
 // Mejor esfuerzo: si el motor fallara, la plaza ya está guardada y el cron de
 // esta noche la recoge.
-async function reservarPlazaGuardada(admin: SupabaseClient, studioId: string, plaza: PlazaFija): Promise<number> {
+async function reservarPlazaGuardada(admin: SupabaseClient, studioId: string, plaza: PlazaFijaServidor): Promise<number> {
   if (plaza.estado !== 'ACTIVA') return 0;
   const { data, error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: HORIZONTE_MATERIALIZAR_DIAS, p_plaza_id: plaza.id });
   if (error) {
@@ -5556,7 +5556,7 @@ async function reservarPlazaGuardada(admin: SupabaseClient, studioId: string, pl
   return (data as number | null) ?? 0;
 }
 
-async function resumirProximaClase(admin: SupabaseClient, studioId: string, socioId: string, plaza: PlazaFija) {
+async function resumirProximaClase(admin: SupabaseClient, studioId: string, socioId: string, plaza: PlazaFijaServidor) {
   // Lo que la pantalla tiene que poder decir de verdad: si la próxima clase ya
   // está reservada, o si no hay ninguna programada en ese horario.
   const { data: futuras } = await admin.from('sesiones').select('id, sala_id, tipo_clase_id, inicio, cancelada')
@@ -5605,7 +5605,7 @@ export async function guardarPlazasFijasStaff(
     }
   }
 
-  const escritas: PlazaFija[] = [];
+  const escritas: PlazaFijaServidor[] = [];
   let fallo: ResultadoGuardarPlazasFijas['fallo'];
   for (const [indice, d] of datos.entries()) {
     const r = await guardarPlazaFijaDesdeSesion(admin, { studioId, socioId, datos: d }, TEXTOS_PLAZA_FIJA_PANEL, { sinReservar: true });

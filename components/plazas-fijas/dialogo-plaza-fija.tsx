@@ -191,17 +191,18 @@ export function DialogoPlazaFija({
       nuevas.push({ resultado: r, clase: etiquetaFranja(f) });
       hechas.push(f.clave);
     };
-    const anotarFallo = (f: FranjaSemanal, r: { error: string; codigo?: string; limite?: number }) => {
-      fallo = { f, error: r.error, limite: r.codigo === 'SUPERA_LIMITE' ? r.limite ?? 0 : null };
-    };
+    const falloDe = (f: FranjaSemanal, r: { error: string; codigo?: string; limite?: number }) =>
+      ({ f, error: r.error, limite: r.codigo === 'SUPERA_LIMITE' ? r.limite ?? 0 : null });
     if (elegidas.length > 1) {
       const r = await asignarPlazasFijas(socioId, elegidas.map(datosDe));
       r.guardadas.forEach((g, i) => anotar(elegidas[i], g));
-      if (r.fallo) anotarFallo(elegidas[r.fallo.indice], r.fallo);
+      if (r.fallo) fallo = falloDe(elegidas[r.fallo.indice], r.fallo);
     } else {
       for (const f of elegidas) {
         const r = await asignarPlazaFija({ ...datosDe(f), socioId });
-        if (r.ok) anotar(f, r); else anotarFallo(f, r);
+        if (r.ok) { anotar(f, r); continue; }
+        fallo = falloDe(f, r);
+        break;
       }
     }
     const todas = [...guardadas, ...nuevas];
