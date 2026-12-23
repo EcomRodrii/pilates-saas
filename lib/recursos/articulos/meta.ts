@@ -118,8 +118,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/app-para-alumnas"
     ],
-    "palabras": 2605,
-    "actualizado": "2026-12-12"
+    "palabras": 2616,
+    "actualizado": "2026-12-23"
   },
   {
     "slug": "alternativas-a-timp",
