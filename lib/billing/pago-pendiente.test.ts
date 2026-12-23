@@ -65,7 +65,8 @@ test('anotar: si `invoice.paid` activa entre leer y escribir, no reaparece la ma
   const db = bd(f, () => { f.subscription_id = 'sub_n'; });
   await assert.rejects(anotarPagoPendiente(db, stripeCon({ status: 'active', created: 1 }), nueva()));
   assert.equal(f.suscripcion_pendiente_id, null);
-  assert.equal(await anotarPagoPendiente(bd(f), stripeCon({ status: 'active', created: 1 }), nueva()), false);
+  // En el reintento Stripe ya la da `active`: es la suya y sigue el flujo normal.
+  assert.equal(await anotarPagoPendiente(bd(f), stripeCon({ status: 'active', created: 1 }), nueva('active')), false);
 });
 
 test('anotar: un evento tardío de una anterior no pisa la marca de otra más nueva', async () => {
