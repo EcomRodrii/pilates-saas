@@ -30,6 +30,10 @@ import { semantic } from '@/lib/portal-tokens';
 import { colorOcupacion, ratioOcupacion, etiquetaOcupacion, OCUPACION_COLOR } from '@/lib/ocupacion';
 import { cuandoSeAbre, etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
+import { useCoberturaConsultada, type ConsultaCobertura } from '@/lib/reservar/use-cobertura-consultada';
+import type { PagoPrevisto } from '@/lib/reservar/cobertura';
+import { vistaCobertura } from '@/lib/student/cobertura-reserva';
+import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 import { useBloquearScrollFondo } from '@/components/ui/use-dialog-a11y';
 import { anfitrionPortal } from '@/lib/panel-portal';
 import { serif, sans, mono, cq, radius, shadow, EASE, densidadCss, paletaOscura, textoSemantico } from '@/lib/reservar-publico-tokens';
@@ -130,9 +134,15 @@ export interface ReservaSlot {
   /** Misma cobertura, en futuro condicional — solo para cuando `lleno` (lista
    *  de espera): ver el docblock de `textoCoberturaListaEspera`. */
   coberturaTextoListaEspera?: string | null;
+  /** Con qué cree el navegador que se paga. Con él y `consultarCobertura`, la ficha lo contrasta con el servidor. */
+  pagoPrevisto?: PagoPrevisto | null;
 }
 
 export interface ReservaCalendarioProps {
+  /** Solo con sesión y ficha. Estable entre renders. Sin él, la ficha enseña lo que sabe el navegador. */
+  consultarCobertura?: ConsultaCobertura;
+  /** Dónde comprar cuando el motivo del rechazo se arregla comprando. */
+  hrefOpciones?: string;
   /** La tarjeta de la lista. La página de reservas pasa la de la app de la alumna; el widget nativo, ninguna. */
   Tarjeta?: ComponentType<PropsTarjetaClase>;
   fotoAncha?: boolean;
@@ -578,7 +588,7 @@ export function ReservaCalendario({
   radiosEsc = { tarjeta: radius.card, boton: radius.pill, input: radius.spot },
   irADia, estiloDias = 'semana', finalizadasHoy, loading = false, filtrosChips, filtroDesplegable = false,
   ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false, saltarFichaSiInvitada = false, vistaInicial = 'todo',
-  enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '',
+  enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '', consultarCobertura, hrefOpciones,
   estiloFicha = 'modal', abrirSlotExterno, onAntesDeAbrir,
   avisoRequisitoCompra = null, direccionEstudio = null,
 }: ReservaCalendarioProps) {
@@ -768,6 +778,23 @@ export function ReservaCalendario({
   useEffect(() => {
     alCambiarFicha?.(hayFichaAbierta, openSlotId);
   }, [hayFichaAbierta, openSlotId, alCambiarFicha]);
+
+  // «Incluida en tu plan» sale de lo que sabe el navegador, que no cuenta topes, reparto, pausa ni baja: con la ficha
+  // abierta se pregunta al servidor qué pagaría de verdad.
+  const previsto = openSlot?.pagoPrevisto ?? null;
+  const preguntar = !!consultarCobertura && !!previsto && !resultado
+    && openSlot?.miEstado !== 'CONFIRMADA' && openSlot?.miEstado !== 'LISTA_ESPERA';
+  const { estado: coberturaServidor, recomprobar } = useCoberturaConsultada(
+    preguntar ? consultarCobertura : null, openSlot?.id ?? '',
+  );
+  const vista = openSlot && previsto
+    ? vistaCobertura(coberturaServidor, { hora: horaEstudio(openSlot.inicio), nombre: previsto.nombre, visto: previsto.origen, quedan: previsto.quedan })
+    : null;
+  // La clase en la que quien paga cambió al confirmar: hay que volver a tocar.
+  const [revisada, setRevisada] = useState<string | null>(null);
+  if (revisada && revisada !== openSlotId) setRevisada(null);
+  const abiertaRef = useRef<string | null>(null);
+  useEffect(() => { abiertaRef.current = openSlot?.id ?? null; }, [openSlot?.id]);
 
   // Con tarjeta propia (la lista de la página de reservas) el día se rotula en gris, sin partirlo en mañana/tarde.
   const enLista = Tarjeta !== TarjetaClase;
@@ -1183,7 +1210,21 @@ export function ReservaCalendario({
       {openSlot && (
         <BookingSheet
           t={t}
-          slot={openSlot}
+          slot={vista ? {
+            ...openSlot,
+            coberturaCorta: null,
+            coberturaTexto: vista.tipo === 'como' ? vista.detalle : null,
+            coberturaTextoListaEspera: vista.tipo === 'como' ? vista.detalle : null,
+          } : openSlot}
+          cobertura={{
+            rechazo: vista?.tipo === 'rechazo' ? {
+              mensaje: vista.mensaje,
+              href: hrefOpciones && seArreglaComprandoPorCodigo(vista.codigo) ? hrefOpciones : null,
+            } : null,
+            boton: coberturaServidor.fase === 'lista' && vista?.tipo === 'como' ? vista.boton : null,
+            comprobando: coberturaServidor.fase === 'comprobando',
+            revisar: revisada === openSlot.id && vista?.tipo !== 'rechazo',
+          }}
           variantePresentacion={estiloFicha}
           selectedSpot={selectedSpot}
           onSelectSpot={setSelectedSpot}
@@ -1227,6 +1268,15 @@ export function ReservaCalendario({
           onReservar={async () => {
             if (enviando) return;
             setErrorReserva(null);
+            if (preguntar) {
+              setEnviando(true);
+              const sigue = await recomprobar();
+              setEnviando(false);
+              // Si mientras tanto cerró la ficha, no se reserva nada.
+              if (abiertaRef.current !== openSlot.id) return;
+              setRevisada(sigue ? null : openSlot.id);
+              if (!sigue) return;
+            }
             // ⚠️ `onReservar(openSlot, selectedSpot)` puede devolver DE VERDAD
             // undefined en el mismo tick síncrono: es lo que hace
             // `handleReservarCalendario` cuando delega al modal de acceso
@@ -1639,7 +1689,7 @@ function BookingSheet({
   fontFamily, ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false,
   enIframe = false, franjaVisible = null, origenTentare = '', direccionEstudio = null, radioBoton = radius.pill,
   avisoRequisitoCompra = null,
-  onClose, onReservar, onCancelar, onAceptarOferta,
+  cobertura, onClose, onReservar, onCancelar, onAceptarOferta,
 }: {
   t: ModoTokens;
   slot: ReservaSlot;
@@ -1681,6 +1731,8 @@ function BookingSheet({
    * `null` cuando no aplica (no se exige plan, o quien mira ya tiene uno).
    */
   avisoRequisitoCompra?: { texto: string; href: string; cta: string } | null;
+  /** Lo que ha contestado el servidor sobre cómo se paga esta clase. */
+  cobertura: { rechazo: { mensaje: string; href: string | null } | null; boton: string | null; comprobando: boolean; revisar: boolean };
   onClose: () => void;
   onReservar: () => void;
   onCancelar: () => void;
@@ -1748,7 +1800,7 @@ function BookingSheet({
       // ⚠️ Auditoría de conversión (2026-08-31): `!= null` trataba un
       // `precio: 0` explícito como un importe real — "Reservar por 0 €" en
       // vez de "Reservar" (o "Gratis", más honesto con lo que va a pasar).
-      : (slot.precio && !ocultarPrecio ? `Reservar por ${slot.precio} €` : 'Reservar');
+      : cobertura.boton ?? (slot.precio && !ocultarPrecio ? `Reservar por ${slot.precio} €` : 'Reservar');
 
   const esCancelar = tieneReserva;
   // Aún no se abre: el botón espera, y se enciende SOLO a la hora exacta (un
@@ -1873,6 +1925,13 @@ function BookingSheet({
   const accion: ReactNode = (
     <>
       {errorReserva && <Banner t={t} tipo="warn" texto={errorReserva} />}
+      {cobertura.rechazo && <Banner t={t} tipo="warn" texto={cobertura.rechazo.mensaje} />}
+      {cobertura.rechazo?.href && (
+        <a href={cobertura.rechazo.href} style={{ color: MARCA_TEXTO, fontSize: 13, fontWeight: 800, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Ver opciones
+        </a>
+      )}
+      {cobertura.revisar && <Banner t={t} tipo="warn" texto="Revisa cómo vienes y vuelve a confirmar." />}
       {resultado === 'CONFIRMADA' && <Banner t={t} tipo="ok" texto="¡Reserva confirmada! Te esperamos en clase." />}
       {resultado === 'LISTA_ESPERA' && <Banner t={t} tipo="warn" texto="Estás en lista de espera. Te avisaremos si se libera una plaza." />}
       {resultado === 'CANCELADA' && <Banner t={t} tipo="warn" texto="Reserva cancelada." />}
@@ -1893,8 +1952,8 @@ function BookingSheet({
       <button
         type="button"
         onClick={esCancelar ? onCancelar : onReservar}
-        disabled={resultado === 'CANCELADA' || enviando || !!aunNoAbre}
-        aria-busy={enviando}
+        disabled={resultado === 'CANCELADA' || enviando || !!aunNoAbre || cobertura.comprobando || !!cobertura.rechazo}
+        aria-busy={enviando || cobertura.comprobando}
         className="reserva-cta-btn"
         // El botón de la app: píldora (o la forma de botón del estudio) de 52,
         // a todo el ancho, en la marca. Sin versales: «RESERVAR» gritaba al

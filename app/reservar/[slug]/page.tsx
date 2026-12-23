@@ -29,7 +29,8 @@ import { useSociaSession } from '@/lib/use-socia-session';
 import { PlanTarifa, type Reserva, type TipoPlan } from '@/lib/types';
 import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
-import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera } from '@/lib/reservar/cobertura';
+import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
+import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import {
   contarReservasActivasFuturas,
   aperturaPendiente, heredaOverride, instanteDeApertura, puedeReservarPorAntelacionMaxima, puedeReservarPorVentanaMinima,
@@ -1057,6 +1058,10 @@ export default function ReservarPage() {
     }
   }, [overlayEmbebidoAbierto, slug]);
   // Callback estable para el calendario (su efecto interno lo lleva en deps).
+  const consultarCobertura = useCallback(
+    (sesionId: string) => consultarCoberturaPublica('', studio?.id ?? '', sesionId),
+    [studio?.id],
+  );
   const alCambiarFicha = useCallback(
     (abierta: boolean, slotId: string | null) => setFichaAbiertaSlotId(abierta ? slotId : null),
     [],
@@ -1501,6 +1506,7 @@ export default function ReservarPage() {
             : notaCobertura(cobertura(s.tipoClaseId)),
           coberturaCorta: modoPrueba ? null : textoCoberturaCorto(cobertura(s.tipoClaseId)),
           coberturaTextoListaEspera: textoCoberturaListaEspera(cobertura(s.tipoClaseId)),
+          pagoPrevisto: modoPrueba ? null : pagoPrevisto(cobertura(s.tipoClaseId)),
         } satisfies ReservaSlot;
       });
   }, [sesionesRich, nowMs, configWidget, modoPrueba, ofertaPruebaPara, filtroTipo, filtroNivel, filtroHorario, filtroDias, filtroInstructor, filtroSala, busqueda, filtroObjetivo, miReservaPorSesion, ocupadasPorSesion, spotsActivosPorSala, spotsOcupadosPorSesion, cobertura, studio?.reservaAntelacionMaximaDias, studio?.reservaAntelacionHora]);
@@ -3788,6 +3794,8 @@ export default function ReservarPage() {
                 direccionEstudio={studio?.direccion ?? null}
                 loading={!dataLoaded}
                 onReservar={handleReservarCalendario}
+                consultarCobertura={autenticado && socia ? consultarCobertura : undefined}
+                hrefOpciones={`/portal/${slug}/comprar`}
                 onCancelar={cancelarReserva}
                 onAceptarOferta={aceptarOfertaEspera}
                 cancelacionVentanaHoras={studio?.cancelacionVentanaHoras}
