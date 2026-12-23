@@ -20,6 +20,9 @@ import { TarjetaClase } from '@/components/student/domain/ReservaKit';
 import { saldoBono } from '@/lib/student/saldo-bono';
 import { textoDonde } from '@/lib/student/ficha-clase-textos';
 import { textoEsperaConBono, textoListaEspera } from '@/lib/student/texto-espera';
+import { vistaCobertura } from '@/lib/student/cobertura-reserva';
+import { useCoberturaReserva } from '@/lib/student/use-cobertura-reserva';
+import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 
 /**
  * La hoja de reserva: la de la ficha de la clase, y la que abre «Reservar» desde la fila del horario. Una sola, para
@@ -76,6 +79,24 @@ export function HojaReserva({
   const enEspera = modo === 'espera';
   const abierta = bk !== 'idle';
   const esFinal = abierta && bk !== 'reviewing' && bk !== 'submitting';
+  // La app cree que algo la cubre: se le pregunta al servidor qué pagaría de verdad (topes, pausa, baja, bono de respaldo).
+  // Sin mirar la sesión del navegador: un bono solo llega con datos autenticados, y quién es lo decide el servidor.
+  const { estado: cobertura, recomprobar } = useCoberturaReserva({
+    activa: (bk === 'reviewing' || bk === 'submitting') && !desaparecida && !yaEmpezo && (!!bono || pagaRecuperacion),
+    studioId: estudio.id, sesionId: clase.id,
+  });
+  // Antes de enviar se vuelve a preguntar; mientras, la hoja no se cierra (la reserva saldría igual).
+  const [revisando, setRevisando] = useState(false);
+  const [pagoCambiado, setPagoCambiado] = useState(false);
+  // La hoja se reutiliza entre clases: el aviso es de esta.
+  if (pagoCambiado && bk === 'idle') setPagoCambiado(false);
+  const confirmar = async (spot: string | null) => {
+    setRevisando(true);
+    const sigue = await recomprobar();
+    setRevisando(false);
+    setPagoCambiado(!sigue);
+    if (sigue) await hoja.confirmar(clase.id, spot, modo);
+  };
   // Solo cuenta si NADA cubre la clase: con bono o cuota, la hoja de siempre.
   const caso = bono ? null : sinBono;
   const nota = !bono && pagaRecuperacion && !enEspera
@@ -125,12 +146,26 @@ export function HojaReserva({
         : caso?.caso === 'PAGA_EN_ESTUDIO' ? { nombre: 'En el estudio', detalle: `Pagas ${euros(caso.importe)} al llegar` }
           : caso?.caso === 'RESERVA_SIN_PAGAR' ? { nombre: 'Sin pagar ahora', detalle: 'Reservas sin pagar nada' }
             : null;
+    const vista = vistaCobertura(cobertura, {
+      hora: clase.hora, nombre: como?.nombre ?? '', visto: bono ? (esCuota(bono) ? 'cuota' : 'bono') : 'recuperacion',
+      quedan: saldo && !saldo.ilimitado ? saldo.quedan : null,
+    });
+    const comoVisto = vista?.tipo === 'como' && vista.nombre ? { nombre: vista.nombre, detalle: vista.detalle } : como;
+    // Solo al revisar: con la reserva ya en curso manda su resultado.
+    const rechazo = vista?.tipo === 'rechazo' && bk === 'reviewing' ? vista : null;
+    const comprobando = cobertura.fase === 'comprobando';
     return (
       <ConAlta onFicha={onFicha}>{(alta) => {
         const accion = desaparecida ? (
           <p role="status" className="note note--warn">Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.</p>
         ) : yaEmpezo && bk !== 'submitting' ? (
           <Button full disabled>La clase ya ha empezado</Button>
+        ) : rechazo ? (
+          // Si se arregla comprando, se ofrece aquí lo mismo que ofrecía el rechazo al confirmar.
+          <div className="reserva__pie">
+            {seArreglaComprandoPorCodigo(rechazo.codigo) && <Button full data-testid="ver-opciones" onClick={irAPagar}>Ver opciones</Button>}
+            <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+          </div>
         ) : vaAPagar && caso?.caso === 'PAGA_AQUI' ? (
           <Button full loading={alta.ocupado} onClick={() => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco))} data-testid="ver-como-venir">
             {enEspera ? 'Ver bonos y apuntarme' : `Ver cómo venir · desde ${euros(caso.desde)}`}
@@ -140,19 +175,20 @@ export function HojaReserva({
         ) : soloConPlan ? (
           <div className="reserva__pie">
             <Button full data-testid="ver-opciones" onClick={irAPagar}>Ver opciones</Button>
-            <Button full variant="secondary" loading={alta.ocupado || bk === 'submitting'} onClick={() => void alta.conFicha(() => hoja.confirmar(clase.id, hueco, modo))}>
+            <Button full variant="secondary" loading={alta.ocupado || bk === 'submitting' || revisando} onClick={() => void alta.conFicha(() => confirmar(hueco))}>
               {`Confirmar ${clase.hora} igualmente`}
             </Button>
           </div>
         ) : (
           <div className="reserva__pie-fila">
-            {mostrarImporte && <span className="reserva__precio t-num" aria-label={`${rotuloImporte}: ${importe}`}>{importe}</span>}
+            {mostrarImporte && !(vista?.tipo === 'como' && !vista.gratis) && <span className="reserva__precio t-num" aria-label={`${rotuloImporte}: ${importe}`}>{importe}</span>}
             <Button
-              loading={alta.ocupado || bk === 'submitting'}
-              onClick={() => void alta.conFicha(() => hoja.confirmar(clase.id, enEspera ? null : hueco, modo))}
+              loading={alta.ocupado || bk === 'submitting' || comprobando || revisando}
+              onClick={() => void alta.conFicha(() => confirmar(enEspera ? null : hueco))}
             >
               {enEspera
                 ? 'Unirme a la lista de espera'
+                : vista?.tipo === 'como' && vista.boton ? vista.boton
                 : caso?.caso === 'PAGA_EN_ESTUDIO'
                   ? 'Reservar · pagas en el estudio'
                   : caso?.caso === 'RESERVA_SIN_PAGAR'
@@ -163,8 +199,8 @@ export function HojaReserva({
         );
         return (
           <Sheet
-            open={abierta} onClose={hoja.cerrar} label="Reservar clase"
-            completa={{ titulo: 'Reserva', sinCerrar: bk === 'submitting', pie: bk === 'reviewing' || bk === 'submitting' ? accion : undefined }}
+            open={abierta} onClose={revisando ? () => {} : hoja.cerrar} label="Reservar clase"
+            completa={{ titulo: 'Reserva', sinCerrar: bk === 'submitting' || revisando, pie: bk === 'reviewing' || bk === 'submitting' ? accion : undefined }}
           >
             <div className="reserva">
               <TarjetaClase clase={{
@@ -183,16 +219,22 @@ export function HojaReserva({
                           : `Esta clase está llena. ${textoListaEspera(clase.plazoEsperaMin)}`}
                     </p>
                   )}
-                  {como && (
+                  {rechazo && <p role="status" className="note note--warn" data-testid="reserva-no-puede">{rechazo.mensaje}</p>}
+                  {pagoCambiado && !rechazo && bk === 'reviewing' && (
+                    <p role="status" className="note note--warn" data-testid="reserva-pago-cambiado">Revisa cómo vienes y vuelve a confirmar.</p>
+                  )}
+                  {comoVisto && !rechazo && (
                     <section className="reserva__caja">
                       <h3>Cómo vienes</h3>
                       <div className="reserva__chips">
                         <span className="reserva__chip" data-elegida="">
-                          <span className="reserva__chip-nombre">{como.nombre}</span>
-                          <span className="reserva__chip-precio t-num">{bono || pagaRecuperacion || caso?.caso === 'RESERVA_SIN_PAGAR' ? '0 €' : importe}</span>
+                          <span className="reserva__chip-nombre">{comoVisto.nombre}</span>
+                          {!(vista?.tipo === 'como' && !vista.gratis) && (
+                            <span className="reserva__chip-precio t-num">{bono || pagaRecuperacion || caso?.caso === 'RESERVA_SIN_PAGAR' ? '0 €' : importe}</span>
+                          )}
                         </span>
                       </div>
-                      <p className="t-small t-dim reserva__detalle">{como.detalle}</p>
+                      <p className="t-small t-dim reserva__detalle">{comoVisto.detalle}</p>
                     </section>
                   )}
                   {/* Sin el dato de «exigir plan»: se dice igual que esta clase solo se reserva con bono. */}
