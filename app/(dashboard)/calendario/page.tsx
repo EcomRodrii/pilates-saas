@@ -86,6 +86,7 @@ import {
 import { hechosDeAsistencia, tieneHistorialPrevio } from '@/lib/clientas/estado';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { idReciboDeClaseSuelta } from '@/lib/cobros/recibo-de-cita';
+import { exigePlanAlReservar, ultimoDiaSinCoberturaPorBaja } from '@/lib/bono-logic';
 import { avisoClaseSueltaAlQuitar, clasesSueltasQueCubreSuCuota, cuotaQueYaTiene, cuotasQueCubren, importeDeClaseSuelta, motivoSinClaseSuelta, planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { esError, ventasPorAsignarDePlan } from '@/lib/pos/cliente';
 import { cicloYCobroDeAlta } from '@/lib/billing/prorrateo';
@@ -3372,6 +3373,9 @@ export default function Calendario() {
                   onCobrarYAnadir={mueveDinero ? ((socioId, metodo) => cobrarSueltaYAnadir(sesionActual.id, socioId, metodo)) : null}
                   onAnadirYCobrarDespues={mueveDinero ? (socioId => anadirYCobrarDespues(sesionActual.id, socioId)) : null}
                   onCortesia={socioId => void anadirCortesia(sesionActual.id, socioId)}
+                  sinCortesiaPorBaja={socioId => ultimoDiaSinCoberturaPorBaja(socioId, suscripciones, planesTarifa, recuperaciones, hoyEnEstudio(),
+                    hoyEnEstudio(new Date(sesionActual.inicio)), sesionActual.tipoClaseId,
+                    exigePlanAlReservar(tiposClase.find(t => t.id === sesionActual.tipoClaseId)?.reservaExigirPlan ?? studio?.reservaExigirPlan ?? true, planesTarifa))}
                   hrefVenderBono={puedeVer(rolActual, '/pos') ? (socioId => `/pos?clienta=${encodeURIComponent(socioId)}`) : null}
                   cuotas={cuotasQueCubren(planesTarifa, sesionActual.tipoClaseId).map(p => ({ id: p.id, nombre: p.nombre, precio: Number(p.precio) }))}
                   cuotaQueYaTiene={socioId => cuotaQueYaTiene(socioId, suscripciones, planesTarifa, hoyEnEstudio(), sesionActual.tipoClaseId)}

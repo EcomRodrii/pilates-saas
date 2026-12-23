@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cuotaDeBajaParaEsaClase } from './bono-logic.ts';
+import { cuotaDeBajaParaEsaClase, ultimoDiaSinCoberturaPorBaja } from './bono-logic.ts';
 import { coberturaDeClase } from './reservar/cobertura.ts';
 import type { PlanTarifa, Suscripcion } from './types';
 
@@ -33,4 +33,14 @@ test('la hoja del calendario no da por cubierta una clase posterior a la baja', 
   }).estado;
   assert.equal(cubre('2027-02-28'), 'MENSUAL');
   assert.notEqual(cubre('2027-03-02'), 'MENSUAL');
+});
+
+test('sin cobro solo se niega si la clase exige plan y no hay bono ni recuperación', () => {
+  const cuota = sus('cuota', { bajaAlVencer: true });
+  const mirarlo = (lista: Suscripcion[], exige: boolean, recup: { socioId: string; estado: string; caducaEl: string }[] = []) =>
+    ultimoDiaSinCoberturaPorBaja('s', lista, planes, recup, '2027-02-20', '2027-03-02', 'reformer', exige);
+  assert.equal(mirarlo([cuota], true), '2027-02-28');
+  assert.equal(mirarlo([cuota], false), null);
+  assert.equal(mirarlo([cuota, sus('bono', { sesionesRestantes: 1, fechaFin: null })], true), null);
+  assert.equal(mirarlo([cuota], true, [{ socioId: 's', estado: 'DISPONIBLE', caducaEl: '2027-03-31' }]), null);
 });

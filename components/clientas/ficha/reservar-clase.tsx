@@ -6,7 +6,7 @@ import { AlertTriangle, CalendarPlus } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useStudio } from '@/lib/studio-context';
 import { decidirReservaNueva, plazasOcupadas } from '@/lib/booking-logic';
-import { cuotaDeBajaParaEsaClase, tieneEntitlementActivo } from '@/lib/bono-logic';
+import { cuotaDeBajaParaEsaClase, exigePlanAlReservar, tieneEntitlementActivo, ultimoDiaSinCoberturaPorBaja } from '@/lib/bono-logic';
 import { enPausaElDia, type PausaMembresia } from '@/lib/pausas/reglas';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import type { Socio } from '@/lib/types';
@@ -38,7 +38,7 @@ export function ReservarClase({ socio, lo = 'la', pausa = null, abierto, onCerra
 }
 
 function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: string; pausa: Pick<PausaMembresia, 'desde' | 'vuelveEl'> | null; onCerrar: () => void; onHecho: (texto: string) => void }) {
-  const { sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, addReserva } = useStudio();
+  const { sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, recuperaciones, studio, addReserva } = useStudio();
   // La hora se fija al abrir (React Compiler: nada de leer el reloj en render).
   const [ahora] = useState(() => new Date());
   const [elegida, setElegida] = useState<string | null>(null);
@@ -68,12 +68,13 @@ function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: 
           instructora: instructores.find(x => x.id === s.instructorId)?.nombre ?? null,
           libres: aforo === null ? null : Math.max(0, aforo - ocupadas),
           yaLaTiene: suyas.has(s.id),
-          cubre: baja ? baja.bono !== null : tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy, s.tipoClaseId),
+          cubre: baja ? ultimoDiaSinCoberturaPorBaja(socio.id, suscripciones, planesTarifa, recuperaciones, hoy, hoyEnEstudio(new Date(s.inicio)), s.tipoClaseId,
+            exigePlanAlReservar(tipo?.reservaExigirPlan ?? studio?.reservaExigirPlan ?? true, planesTarifa)) === null : tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy, s.tipoClaseId),
           dia: hoyEnEstudio(new Date(s.inicio)),
           enPausa: pausa !== null && enPausaElDia(pausa, hoyEnEstudio(new Date(s.inicio))),
         };
       });
-  }, [sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, socio.id, ahora, hoy, pausa]);
+  }, [sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, recuperaciones, studio, socio.id, ahora, hoy, pausa]);
 
   const porDia = useMemo(() => {
     const m = new Map<string, typeof clases>();

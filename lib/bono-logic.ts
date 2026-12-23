@@ -645,3 +645,23 @@ export function cuotaDeBajaParaEsaClase(
     bono: bonoConsumible(socioId, suscripciones.filter(s => !esCuota(s)), planesTarifa, hoyISO, tipoClaseId),
   };
 }
+
+/**
+ * Su último día, cuando esa clase NO se puede dar sin cobro: la cuota acaba antes, la clase exige plan y no hay bono ni
+ * recuperación. Es el caso que la base rechaza (`evaluar_reserva`): ahí no se ofrece «Cortesía» ni se deja apuntar.
+ */
+export function ultimoDiaSinCoberturaPorBaja(
+  socioId: string,
+  suscripciones: Suscripcion[],
+  planesTarifa: PlanTarifa[],
+  recuperaciones: { socioId: string; estado: string; caducaEl: string }[],
+  hoyISO: string,
+  diaClaseISO: string,
+  tipoClaseId: string | null | undefined,
+  exigePlan: boolean,
+): string | null {
+  const baja = cuotaDeBajaParaEsaClase(socioId, suscripciones, planesTarifa, hoyISO, diaClaseISO, tipoClaseId);
+  if (!baja || baja.bono || !exigePlan) return null;
+  if (recuperaciones.some(r => r.socioId === socioId && r.estado === 'DISPONIBLE' && r.caducaEl >= hoyISO)) return null;
+  return baja.ultimoDia;
+}
