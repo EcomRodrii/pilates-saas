@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Stripe from 'stripe';
-import { clasificarErrorCobro } from './clasificar-error-cobro.ts';
+import { clasificarErrorCobro, pideAutenticacion } from './clasificar-error-cobro.ts';
 
 // D-5 (auditoría 20-ago): esta es la línea que separa "el dunning avanza su
 // ciclo" de "reintenta con la MISMA Idempotency-Key". Equivocarse hacia
@@ -67,4 +67,10 @@ test('un error que ni siquiera es de Stripe (fetch caído, bug nuestro): transit
   assert.equal(clasificarErrorCobro(new TypeError('fetch failed')), 'ERROR_TRANSITORIO');
   assert.equal(clasificarErrorCobro('cadena rara'), 'ERROR_TRANSITORIO');
   assert.equal(clasificarErrorCobro(undefined), 'ERROR_TRANSITORIO');
+});
+
+test('el 3DS de un cobro con tarjeta guardada llega como error de tarjeta con su código (visto en Stripe de prueba)', () => {
+  assert.equal(pideAutenticacion({ type: 'StripeCardError', code: 'authentication_required' }), true);
+  assert.equal(pideAutenticacion({ code: 'card_declined' }), false);
+  assert.equal(pideAutenticacion(undefined), false);
 });

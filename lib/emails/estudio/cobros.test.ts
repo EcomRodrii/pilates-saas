@@ -77,3 +77,11 @@ test('el impago admite la personalización del estudio; el justificante no', () 
   // `correoRecibo` ni siquiera acepta personalización: su contenido es fiscal.
   assert.ok(!('personalizacion' in correoRecibo));
 });
+
+test('si el banco pide confirmar, no se le dice que no haga nada: se le pide el enlace, con o sin entradilla del estudio', () => {
+  const base = { socioNombre: 'Ana', concepto: 'Cuota', importe: 45, definitivo: false, requiereAutenticacion: true, marca: MARCA };
+  for (const html of [correoImpago(base), correoImpago({ ...base, intro: 'Hola de parte del estudio.' })]) {
+    assert.doesNotMatch(html, /no tienes que hacer nada/);
+    assert.match(html, /enlace de pago/);
+  }
+});

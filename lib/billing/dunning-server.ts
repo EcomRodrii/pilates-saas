@@ -25,6 +25,8 @@ export async function registrarFalloCobro(params: {
   studioId: string;
   esSepa: boolean;
   ahoraISO: string;
+  /** El banco pide que confirme la clienta: cambia lo que se le dice, no el ciclo de reintentos. */
+  requiereAutenticacion?: boolean;
 }): Promise<{ estado: 'PENDIENTE' | 'FALLIDO'; intentos: number } | null> {
   const { admin, reciboId, studioId, esSepa, ahoraISO } = params;
 
@@ -162,7 +164,7 @@ export async function registrarFalloCobro(params: {
   if (plan.esPrimerFallo || plan.esDefinitivo) {
     // Best-effort: un fallo notificando no debe tirar el registro del fallo de cobro.
     try {
-      await notificarFalloCobro({ admin, rec, plan });
+      await notificarFalloCobro({ admin, rec, plan, requiereAutenticacion: params.requiereAutenticacion });
       // Notification Engine: solo al quedar FALLIDO (requiere acción manual) se
       // avisa a la propietaria + socia in-app/push. El email a la socia (1.er
       // fallo informativo o definitivo) lo sigue enviando notificarFalloCobro.
@@ -210,6 +212,7 @@ async function notificarFalloCobro(params: {
   admin: SupabaseClient;
   rec: { id: string; studio_id: string; socio_id: string | null; concepto: string; importe: number };
   plan: PlanReintento;
+  requiereAutenticacion?: boolean;
 }) {
   const { admin, rec, plan } = params;
 
@@ -229,6 +232,7 @@ async function notificarFalloCobro(params: {
       concepto: rec.concepto,
       importe: rec.importe,
       definitivo: plan.esDefinitivo,
+      requiereAutenticacion: params.requiereAutenticacion,
     });
   }
 

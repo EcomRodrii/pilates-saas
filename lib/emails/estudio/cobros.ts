@@ -21,6 +21,8 @@ export interface PropsImpago {
    * como no avisarla.
    */
   definitivo: boolean;
+  /** El banco pide que confirme el pago ella (3DS): reintentar solo no sirve. */
+  requiereAutenticacion?: boolean;
   marca: MarcaCorreo;
   intro?: string | null;
   personalizacion?: PersonalizacionCorreo | null;
@@ -38,7 +40,12 @@ export function correoImpago(p: PropsImpago): string {
     conPortada: p.personalizacion?.mostrarPortada ?? false,
     acento: p.definitivo ? ACENTO.alerta : ACENTO.aviso,
   };
-  const cuerpo = p.definitivo
+  // Solo antes del aviso definitivo, que ya pide hablar con el estudio.
+  const confirmar = !!p.requiereAutenticacion && !p.definitivo;
+  const PIDE_ENLACE = 'Pide al estudio un enlace de pago para confirmarlo y no perder tu plaza.';
+  const cuerpo = confirmar
+    ? `tu banco pide que confirmes este pago tú, así que no se puede cobrar automáticamente. ${PIDE_ENLACE}`
+    : p.definitivo
     ? 'hemos intentado cobrar tu cuota varias veces y no ha sido posible. Ponte en contacto con el estudio para regularizar el pago y no perder tu plaza.'
     : 'hemos intentado cobrar tu cuota y el pago no se ha completado. Lo volveremos a intentar automáticamente en los próximos días — no tienes que hacer nada, pero revisa que tu método de pago esté al día.';
   const preheader = (p.intro?.trim() || cuerpo).slice(0, 90);
@@ -50,7 +57,10 @@ export function correoImpago(p: PropsImpago): string {
     preheader,
     titular: p.definitivo ? 'No hemos podido cobrar tu cuota' : 'Problema con tu pago',
     parrafos: [p.intro?.trim() || `Hola ${p.socioNombre}, ${cuerpo}`],
-    nota: p.definitivo
+    // La nota se mantiene aunque el estudio haya escrito su propia entradilla.
+    nota: confirmar
+      ? PIDE_ENLACE
+      : p.definitivo
       ? 'Si ya lo has resuelto o crees que es un error, avísanos y lo revisamos.'
       : 'Si tu tarjeta o cuenta bancaria ha cambiado, actualízala con el estudio para evitar más incidencias.',
   });

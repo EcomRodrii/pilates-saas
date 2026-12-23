@@ -16,6 +16,7 @@ export async function enviarEmailImpago(params: {
   concepto: string;
   importe: number;
   definitivo: boolean;
+  requiereAutenticacion?: boolean;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string; id?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
@@ -39,6 +40,7 @@ export async function enviarEmailImpago(params: {
       concepto: params.concepto,
       importe: params.importe,
       definitivo: params.definitivo,
+      requiereAutenticacion: params.requiereAutenticacion,
       intro,
       personalizacion: interpolarPersonalizacion(plantilla, vars),
     });

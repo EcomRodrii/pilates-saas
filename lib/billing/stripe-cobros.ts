@@ -5,7 +5,7 @@ import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { elegirMetodoCobro } from '@/lib/billing/metodo-cobro';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
-import { clasificarErrorCobro } from '@/lib/billing/clasificar-error-cobro';
+import { clasificarErrorCobro, pideAutenticacion } from '@/lib/billing/clasificar-error-cobro';
 import { puedeIntentarCobro, type CuotaParaCobrar, type MotivoSinCobro, type ReciboParaCobrar, type ViaCobro } from '@/lib/billing/cobro-permitido';
 import { PREFIJO_RECIBO_PENALIZACION } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { tipoPlanEmbebido } from '@/lib/billing/renovacion-adoptable';
@@ -49,7 +49,12 @@ export interface ResultadoCobro {
   // Cobro correcto en Stripe cuya persistencia falló: ok=true, pero el llamante
   // NO debe darlo por cerrado — el recibo requiere reconciliación manual.
   aviso?: 'COBRADO_SIN_PERSISTIR';
+  /** El banco exige que confirme el pago la clienta (3DS): se le dice, porque reintentar no lo arregla. */
+  requiereAutenticacion?: boolean;
 }
+
+const MENSAJE_PIDE_AUTENTICACION =
+  'El banco pidió autenticación adicional (3DS) que no se puede completar sin el cliente presente. Pídele que pague desde un enlace de cobro normal.';
 
 export async function cobrarReciboOffSession(params: {
   reciboId: string;
@@ -398,7 +403,7 @@ export async function cobrarReciboOffSession(params: {
       ok: false, status: paymentIntent.status, errorCode: 'FALLO_COBRO',
       error: esSepa
         ? `El adeudo SEPA no se pudo iniciar (estado: ${paymentIntent.status}). Revisa el mandato del cliente.`
-        : 'El banco pidió autenticación adicional (3DS) que no se puede completar sin el cliente presente. Pídele que pague desde un enlace de cobro normal.',
+        : MENSAJE_PIDE_AUTENTICACION,
     };
   } catch (err) {
     // El mensaje de Stripe/JS es para el log, nunca para la socia ni para quien
@@ -449,6 +454,9 @@ export async function cobrarReciboOffSession(params: {
     }
     // Rechazo de la tarjeta o petición inválida: el cargo no se hizo.
     await soltarMarca();
+    if (pideAutenticacion(err)) {
+      return { ok: false, error: MENSAJE_PIDE_AUTENTICACION, errorCode: 'FALLO_COBRO', requiereAutenticacion: true };
+    }
     return { ok: false, error: 'No se pudo completar el cobro. Inténtalo de nuevo más tarde.', errorCode: 'FALLO_COBRO' };
   }
 }
