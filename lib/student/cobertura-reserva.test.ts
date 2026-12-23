@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { textoGastado, vistaCobertura, type CoberturaReserva } from './cobertura-reserva.ts';
+import { textoGastado, mismoPago, vistaCobertura, type CoberturaReserva } from './cobertura-reserva.ts';
 
 const p = { hora: '10:00', nombre: 'Mix 4', visto: 'cuota' as const };
 const lista = (cobertura: CoberturaReserva) => vistaCobertura({ fase: 'lista', cobertura }, p);
@@ -35,3 +35,14 @@ test('tras confirmar se dice lo gastado, y nada si no consta', () => {
   assert.equal(textoGastado({ nombre: 'Bono 4', quedan: null }), 'Has gastado 1 clase de Bono 4.');
   assert.equal(textoGastado(null), null);
 });
+
+test('al confirmar: cambia el pagador o el saldo y se enseña antes de enviar; el aforo solo, no', () => {
+  const de = (paga: { origen: 'bono' | 'cuota'; nombre: string; quedan?: number }, estado = 'CONFIRMADA') =>
+    ({ fase: 'lista' as const, cobertura: { puede: true as const, estado, paga } });
+  const cuota = de({ origen: 'cuota', nombre: 'Mix 4' });
+  assert.equal(mismoPago(cuota, de({ origen: 'cuota', nombre: 'Mix 4' }, 'LISTA_ESPERA')), true);
+  assert.equal(mismoPago(cuota, de({ origen: 'bono', nombre: 'Bono 4', quedan: 4 })), false);
+  assert.equal(mismoPago(de({ origen: 'bono', nombre: 'Bono 4', quedan: 4 }), de({ origen: 'bono', nombre: 'Bono 4', quedan: 3 })), false);
+  assert.equal(mismoPago(cuota, { fase: 'lista', cobertura: { puede: false, codigo: 'limite-mensual', error: 'x' } }), false);
+});
+

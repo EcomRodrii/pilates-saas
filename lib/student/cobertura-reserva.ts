@@ -25,8 +25,19 @@ export type VistaCobertura =
 
 const clases = (n: number) => (n === 1 ? '1 clase' : `${n} clases`);
 
+/**
+ * ¿Sigue valiendo lo que la hoja enseñaba? Se compara quién paga y con qué saldo (o por qué no puede), no si ya es
+ * lista de espera: eso lo dice el aforo en vivo.
+ */
+export function mismoPago(a: EstadoCobertura, b: EstadoCobertura): boolean {
+  const clave = (e: EstadoCobertura) => e.fase !== 'lista' ? e.fase
+    : e.cobertura.puede ? `si|${e.cobertura.paga.origen}|${e.cobertura.paga.nombre ?? ''}|${e.cobertura.paga.quedan ?? ''}`
+      : `no|${e.cobertura.codigo}`;
+  return clave(a) === clave(b);
+}
+
 /** `null` = la hoja enseña lo suyo (no hay nada del servidor que la corrija). */
-export function vistaCobertura(e: EstadoCobertura, p: { hora: string; nombre: string; visto: Exclude<OrigenPago, 'ninguno'> }): VistaCobertura | null {
+export function vistaCobertura(e: EstadoCobertura, p: { hora: string; nombre: string; visto: Exclude<OrigenPago, 'ninguno'>; quedan?: number | null }): VistaCobertura | null {
   if (e.fase === 'no-procede') return null;
   if (e.fase === 'comprobando') return { tipo: 'como', nombre: p.nombre, detalle: 'Comprobando con el estudio…', gratis: false, boton: null };
   if (e.fase === 'sin-comprobar') return { tipo: 'como', nombre: p.nombre, detalle: 'Se comprobará al confirmar.', gratis: false, boton: `Confirmar ${p.hora}` };
@@ -34,7 +45,8 @@ export function vistaCobertura(e: EstadoCobertura, p: { hora: string; nombre: st
   if (!c.puede) return { tipo: 'rechazo', mensaje: c.error, codigo: c.codigo };
   const { origen, nombre = p.nombre, quedan } = c.paga;
   // Coincide con lo que ya enseña la hoja (o no hay nadie que pague, como en la espera): no se toca.
-  if (origen === 'ninguno' || (origen === p.visto && (origen === 'recuperacion' || nombre === p.nombre))) return null;
+  const otroSaldo = quedan != null && p.quedan != null && quedan !== p.quedan;
+  if (origen === 'ninguno' || (origen === p.visto && (origen === 'recuperacion' || (nombre === p.nombre && !otroSaldo)))) return null;
   if (origen === 'bono') {
     const despues = quedan == null ? null : Math.max(0, quedan - 1);
     return {

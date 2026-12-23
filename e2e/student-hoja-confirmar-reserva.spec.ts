@@ -228,6 +228,23 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     expect(reservas()).toBe(1);
   });
 
+  test('el pagador cambia entre abrir y confirmar (otra pestaña): se enseña y no se envía hasta volver a confirmar', async ({ page }) => {
+    const { reservas } = await montar(page, { conCuota: true });
+    let consultas = 0;
+    await page.route('**/api/public/cobertura-reserva', (r) => {
+      consultas++;
+      const paga = consultas === 1 ? { origen: 'cuota', nombre: 'Mix 4' } : { origen: 'bono', nombre: 'Bono 4', quedan: 4 };
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ puede: true, estado: 'CONFIRMADA', paga }) });
+    });
+    const hoja = await abrirHoja(page);
+    await hoja.getByRole('button', { name: 'Confirmar 10:00 con tu cuota' }).click();
+    await expect(hoja.getByTestId('reserva-pago-cambiado')).toBeVisible();
+    await expect(hoja).toContainText('Tu cuota no paga esta clase');
+    expect(reservas()).toBe(0);
+    await hoja.getByRole('button', { name: 'Confirmar y gastar 1 de tu Bono 4' }).click();
+    await expect.poll(reservas).toBe(1);
+  });
+
   test('si no se puede comprobar, se dice y no se promete que salga gratis', async ({ page }) => {
     await montar(page, { conCuota: true, cobertura: null });
     const hoja = await abrirHoja(page);
