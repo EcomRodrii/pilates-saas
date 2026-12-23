@@ -28,7 +28,7 @@ const ficha = (prueba: Prueba) => ({
   suspension: { suspendido: false, desde: null, motivo: null },
   uso: { socias: 0, clases: 0, reservas30d: 0, facturacionPropia30d: 0 },
   equipo: [],
-  reviewBoost: { elegibleEn: null, mostradoEn: null, feedback: null, recompensaCanjeada: false },
+  reviewBoost: { feedback: null, recompensaCanjeada: false },
   prueba,
 });
 

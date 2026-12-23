@@ -25,14 +25,17 @@ export type EventoAnalitica =
   // conversión del embudo de reserva — sin socioId ni sesionId: eso ya
   // identificaría a una socia/clase concreta, y el distinct_id es el tenant.
   | { nombre: 'reserva_completada'; props: { con_spot_elegido: boolean } }
-  // Review Boost — opinión privada, igual con cualquier nota. `platform_clicked`
-  // es del enlace público de la ayuda: un toque NO es una reseña publicada.
+  // Reseñas de Tentare. Desde el 22-dic-2026 `eligible`, `shown` y `dismissed` son de
+  // la INVITACIÓN a reseñar (antes, del modal de opinión, que ya no sale solo);
+  // `platform_clicked` es un toque, NO una reseña publicada. El embudo bueno está
+  // en `resenas_saas_invitaciones`: aquí falta quien no acepta la analítica.
   // `reward_claimed` y `converted_to_paid` solo cuentan los descuentos que ya
   // estaban concedidos el 22-dic-2026: no se conceden más (ver tentare-os.md).
   | { nombre: 'review_boost_eligible'; props: Record<string, never> }
-  | { nombre: 'review_boost_shown'; props: Record<string, never> }
+  | { nombre: 'review_boost_shown'; props: { fase: 'INVITACION' | 'RECORDATORIO' } }
+  | { nombre: 'review_boost_dismissed'; props: { respuesta: 'ahora-no' | 'no-volver' } }
   | { nombre: 'review_boost_feedback_submitted'; props: { rating: number } }
-  | { nombre: 'review_boost_platform_clicked'; props: { plataforma: 'capterra' | 'getapp' } }
+  | { nombre: 'review_boost_platform_clicked'; props: { plataforma: string; origen: 'invitacion' | 'ayuda' } }
   | { nombre: 'review_boost_reward_claimed'; props: Record<string, never> }
   | { nombre: 'review_boost_converted_to_paid'; props: Record<string, never> }
   // ── Embudo de activación ───────────────────────────────────────────────────
@@ -94,9 +97,10 @@ export const PROPS_PERMITIDAS = {
   ia_pack_comprado: ['unidades'],
   reserva_completada: ['con_spot_elegido'],
   review_boost_eligible: [],
-  review_boost_shown: [],
+  review_boost_shown: ['fase'],
+  review_boost_dismissed: ['respuesta'],
   review_boost_feedback_submitted: ['rating'],
-  review_boost_platform_clicked: ['plataforma'],
+  review_boost_platform_clicked: ['plataforma', 'origen'],
   review_boost_reward_claimed: [],
   review_boost_converted_to_paid: [],
   onboarding_completado: ['salas', 'tipos_clase', 'planes', 'instructora', 'horario', 'origen'],

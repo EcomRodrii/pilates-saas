@@ -26,7 +26,7 @@ export function AccionesEstudio({ id, plan, suspendido, motivo, reviewBoost, api
   prueba: FichaEstudio['prueba'];
   /** Recarga la ficha: es de cliente, así que `router.refresh()` no la repinta. */
   alTerminar?: () => void;
-  reviewBoost: { elegibleEn: string | null; mostradoEn: string | null; feedback: { rating: number; creadoEn: string } | null; recompensaCanjeada: boolean };
+  reviewBoost: { feedback: { rating: number; creadoEn: string } | null; recompensaCanjeada: boolean };
   /** Opcional: sin el dato (respuesta de una versión anterior) el bloque no se pinta, en vez de tumbar la ficha. */
   apiPublica?: FichaEstudio['apiPublica'] | null;
   wellhub?: FichaEstudio['wellhub'] | null;
@@ -182,29 +182,13 @@ export function AccionesEstudio({ id, plan, suspendido, motivo, reviewBoost, api
         </div>
 
         <div className="border-t border-border/60 pt-3">
-          <p className="text-[12.5px] font-semibold text-foreground mb-1">Review Boost</p>
-          {reviewBoost.feedback ? (
-            <p className="text-[12.5px] text-muted-foreground">
-              Ya dio su feedback: {reviewBoost.feedback.rating}★{reviewBoost.recompensaCanjeada ? ' · descuento canjeado' : ''}.
-              No tiene sentido volver a activarlo.
-            </p>
-          ) : reviewBoost.elegibleEn ? (
-            <p className="text-[12.5px] text-muted-foreground">
-              Activado {reviewBoost.mostradoEn ? '— ya se le mostró el modal, esperando respuesta.' : '— aún no ha entrado al panel desde entonces.'}
-            </p>
-          ) : (
-            <>
-              <p className="text-[12px] text-muted-foreground mb-2">
-                Normalmente lo activa solo el cron diario, cuando el estudio lleva 14 días y tiene uso real. Esto lo
-                salta para este estudio en concreto. Es una opinión privada, sin premio.
-              </p>
-              <button type="button" disabled={ocupado}
-                onClick={() => ejecutar({ accion: 'activar-review-boost' }, 'Review Boost activado: verá el modal la próxima vez que entre.')}
-                className="px-3 py-1.5 rounded-lg text-[12.5px] font-bold bg-brand text-brand-foreground disabled:opacity-50">
-                Activar manualmente
-              </button>
-            </>
-          )}
+          <p className="text-[12.5px] font-semibold text-foreground mb-1">Opinión privada sobre Tentare</p>
+          <p className="text-[12.5px] text-muted-foreground">
+            {reviewBoost.feedback
+              ? `Dio su opinión: ${reviewBoost.feedback.rating}★${reviewBoost.recompensaCanjeada ? ' · descuento antiguo canjeado' : ''}.`
+              : 'No la ha dado. La tiene en la Ayuda del panel.'}
+            {' '}La invitación a publicar una reseña sale sola por uso, igual para todos: no se activa a mano.
+          </p>
         </div>
 
         {apiPublica && (
