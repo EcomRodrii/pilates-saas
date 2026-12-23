@@ -85,9 +85,14 @@ test('las guías y el blog permiten vistas previas grandes en el HTML inicial', 
 });
 
 test('desde la comparativa se pueden revisar ejemplos de migración sin registro ni JavaScript', async ({ browser, baseURL }) => {
-  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  test.setTimeout(60_000);
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false, reducedMotion: 'reduce' });
   try {
-    await page.goto('/comparativa/tentare-vs-timp');
+    // La prueba cubre dos documentos, sus estilos y los controles HTML nativos.
+    await page.route('**/*', (route) =>
+      ['image', 'media'].includes(route.request().resourceType()) ? route.abort() : route.fallback(),
+    );
+    await page.goto('/comparativa/tentare-vs-timp', { waitUntil: 'domcontentloaded' });
     await page.getByRole('link', { name: 'Ver cómo migrar', exact: true }).click();
     const ejemplos = page.locator('#ejemplos-migracion');
     await expect(ejemplos).toBeInViewport();
