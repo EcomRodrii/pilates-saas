@@ -11,6 +11,7 @@ import {
   type CampoMembresia, type ParsedCsv, type FilaMembresia,
 } from '@/lib/csv';
 import { importarMembresias, type ResultadoImport } from '@/lib/api-client';
+import { filasSinImportar } from '@/lib/migracion/incidencias';
 import { PageHeader } from '@/components/ui/page-header';
 
 type Paso = 1 | 2 | 3;
@@ -58,13 +59,7 @@ export default function ImportarMembresiasPage() {
     return { ok, err };
   }, [validadas]);
 
-  // Lo que no ha entrado, con la fila del ARCHIVO: las descartadas en la revisión y las que rechaza el
-  // servidor, que numera solo las que recibe.
-  const enviadas = validadas.filter((f) => f.estado === 'ok');
-  const problemas = [
-    ...validadas.filter((f) => f.estado === 'error').map((f) => ({ fila: f.fila, email: f.datos.email, motivo: f.motivo ?? 'Error' })),
-    ...(resultado?.errores ?? []).map((e) => ({ ...e, fila: enviadas[e.fila - 1]?.fila ?? e.fila })),
-  ].sort((a, b) => a.fila - b.fila);
+  const problemas = filasSinImportar(validadas, resultado?.errores);
 
   const obligatoriosMapeados = mapeo.email >= 0 && mapeo.plan >= 0;
   const puedeImportar = obligatoriosMapeados && conteo.ok > 0 && !importando;
@@ -100,7 +95,7 @@ export default function ImportarMembresiasPage() {
 
   async function ejecutarImport() {
     setImportando(true);
-    const filas: FilaMembresia[] = enviadas.map((f) => f.datos);
+    const filas: FilaMembresia[] = validadas.filter((f) => f.estado === 'ok').map((f) => f.datos);
     setResultado(await importarMembresias(filas));
     setImportando(false);
     setPaso(3);
@@ -385,8 +380,8 @@ function EstadoBadge({ estado, motivo }: { estado: 'ok' | 'error'; motivo?: stri
     ? { color: '#35785A', texto: 'Lista', Icon: Check }
     : { color: '#A8442A', texto: motivo ?? 'Error', Icon: AlertTriangle };
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md whitespace-nowrap" style={{ backgroundColor: cfg.color + '1A', color: cfg.color }} title={motivo}>
-      <cfg.Icon size={10} /> {cfg.texto}
+    <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md ${estado === 'ok' ? 'whitespace-nowrap' : 'w-56'}`} style={{ backgroundColor: cfg.color + '1A', color: cfg.color }} title={motivo}>
+      <cfg.Icon size={10} className="shrink-0" /> {cfg.texto}
     </span>
   );
 }

@@ -368,8 +368,10 @@ export function inferirOrdenFecha(valores: (string | null | undefined)[]): Orden
   for (const v of valores) {
     const m = (v ?? '').trim().match(RE_FECHA_NUM);
     if (!m) continue;
-    if (+m[1] > 12) primeroSobre12 = true;
-    if (+m[2] > 12) segundoSobre12 = true;
+    // Un 31/11/2026 no existe: no prueba que la columna sea española. Contarlo le daba la vuelta al resto de
+    // las fechas de un archivo americano, y un bono caducado de OTRA fila pasaba a estar vigente.
+    if (+m[1] > 12 && parsearFecha(v, 'dma')) primeroSobre12 = true;
+    if (+m[2] > 12 && +m[2] <= 31 && +m[1] >= 1) segundoSobre12 = true;
   }
   // Solo se cambia a americano cuando la columna lo demuestra Y no se contradice.
   // Si aparecen las dos señales, el archivo mezcla formatos: no hay lectura
@@ -388,9 +390,9 @@ export function parsearFecha(
 ): string | null {
   const s = (celda ?? '').trim();
   if (!s) return null;
-  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); // ISO: YYYY-MM-DD
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/); // ISO: YYYY-MM-DD
   if (m) return fechaValidaISO(+m[1], +m[2], +m[3]);
-  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/); // DD/MM/YYYY o MM/DD/YYYY
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?!\d)/); // DD/MM/YYYY o MM/DD/YYYY («22026» no es un año)
   if (m) {
     const [dia, mes] = orden === 'mda' ? [+m[2], +m[1]] : [+m[1], +m[2]];
     return fechaValidaISO(+m[3], mes, dia);
@@ -404,6 +406,8 @@ export function parsearFecha(
   // Fechas con nombre de mes, en cualquier orden razonable (día-mes-año o
   // mes-día-año). Se localiza el mes por palabra y se reparten los números.
   const norm = s.toLowerCase().normalize('NFD').replace(RE_DIACRITICOS, '');
+  m = norm.match(/^(\d{1,2})[-/.\s]+([a-z]{3,10})\.?[-/.\s]+(\d{4}|\d{2})(?!\d)/); // «30-nov-26», la fecha corta de Excel
+  if (m && m[2] in MESES) return fechaValidaISO(m[3].length === 4 ? +m[3] : anioDe2Digitos(+m[3]), MESES[m[2]], +m[1]);
   const tokens = norm.split(/[\s,]+/).filter((t) => t && t !== 'de' && t !== 'del');
   let mes: number | null = null;
   const nums: number[] = [];
@@ -422,7 +426,7 @@ export function parsearFecha(
 
 // Lo que otros programas escriben cuando NO hay fecha («-», «N/A», «0000-00-00»;
 // «00/01/1900» es lo que pinta Excel en una celda de fecha vacía).
-const RE_SIN_FECHA = /^(?:[-–—./:\s0]+|0?0\/0?1\/(?:19)?00|n[./]?[ad]\.?|s\/[fd]|null|none|sin fecha)$/i;
+const RE_SIN_FECHA = /^(?:[-–—./:\s0?]+|0?0\/0?1\/(?:19)?00|n[./]?[ad]\.?|s\/[fd]|null|none|sin fecha|no consta)$/i;
 
 /**
  * ¿La celda traía una fecha y se va a perder? `parsearFecha` devuelve null tanto
@@ -662,6 +666,8 @@ export interface FilaMembresiaValidada {
   datos: FilaMembresia;
   estado: 'ok' | 'error';
   motivo?: string;
+  /** Es una membresía, solo que con una fecha que corregir: no se importa, pero cuenta para reconocer el archivo. */
+  fechaIlegible?: true;
 }
 
 const ESTADOS_MEMBRESIA = ['ACTIVA', 'PAUSADA', 'CANCELADA', 'EXPIRADA'];
@@ -688,9 +694,13 @@ export function normalizarEstadoMembresia(celda: string): string | null {
 export function motivoFechaIlegible(
   inicio: string | null | undefined, fin: string | null | undefined, orden: OrdenFecha = 'dma',
 ): string | null {
-  const cual = seDescartaFecha(inicio, orden) ? 'inicio' : seDescartaFecha(fin, orden) ? 'fin' : null;
-  if (!cual) return null;
-  return `No entiendo la fecha de ${cual} «${(cual === 'inicio' ? inicio : fin)!.trim()}»: no existe o no es una fecha. Corrígela y vuelve a subirla.`;
+  if (seDescartaFecha(inicio, orden)) {
+    return `No entiendo la fecha de inicio «${inicio!.trim()}»: no existe o no es una fecha. Escríbela como 25/12/2026, o déjala vacía si empieza hoy.`;
+  }
+  if (seDescartaFecha(fin, orden)) {
+    return `No entiendo la fecha de fin «${fin!.trim()}»: no existe o no es una fecha. Escríbela como 25/12/2026, o déjala vacía si dura lo que dice la tarifa.`;
+  }
+  return null;
 }
 
 /** Aplica el mapeo y valida las filas de membresías (email y plan obligatorios). */
@@ -732,7 +742,7 @@ export function validarFilasMembresia(
       };
     }
     const fechaIlegible = motivoFechaIlegible(val(fila, mapeo.fecha_inicio), val(fila, mapeo.fecha_fin), orden);
-    if (fechaIlegible) return { ...base, estado: 'error' as const, motivo: fechaIlegible };
+    if (fechaIlegible) return { ...base, estado: 'error' as const, motivo: fechaIlegible, fechaIlegible: true as const };
     return { ...base, estado: 'ok' as const };
   });
 }
