@@ -700,7 +700,8 @@ function FormularioPago({
           Volver a empezar
         </button>
       )}
-      {!sinFormulario && <button
+      {/* Solo se quita si «Volver a empezar» ocupa su sitio; si no, se queda apagado, como siempre. */}
+      {!(sinFormulario === 'cancelado' && onPagoCerrado) && <button
         type="button" disabled={!stripe || !elementoListo || bloqueado} onClick={pagar}
         aria-busy={enviando}
         style={{
