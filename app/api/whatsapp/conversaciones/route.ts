@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
+import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { contactoEnmascarado } from '@/lib/whatsapp-chat/pausadas';
 
@@ -10,6 +11,7 @@ import { contactoEnmascarado } from '@/lib/whatsapp-chat/pausadas';
 export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!puedeGestionarClientas(sesion.rol)) return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
   const { data, error } = await admin.from('whatsapp_conversaciones').select('contacto_ref, humano_hasta')
@@ -25,6 +27,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!puedeGestionarClientas(sesion.rol)) return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
   const body = (await req.json().catch(() => null)) as { n?: number; todas?: boolean } | null;

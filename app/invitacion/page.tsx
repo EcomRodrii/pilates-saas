@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { CLAVE_INVITACION, olvidarTokenInvitacion, recordarTokenInvitacion } from '@/lib/equipo/invitacion-pendiente';
 import { ElegirEstudio } from '@/components/equipo/elegir-estudio';
+import { EntrarConCodigo } from '@/components/auth/entrar-con-codigo';
 import { dbReclamarAccesoEquipo } from '@/lib/supabase-data';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { supabase } from '@/lib/db/supabase';
@@ -26,20 +27,10 @@ interface Invitacion {
   email?: string | null;
   estudio: string;
   rol?: string | null;
-  slug?: string | null;
-}
-
-/**
- * La invitación de una INSTRUCTORA va a la app del estudio (15-sep-2026): es
- * donde trabaja desde que se retiró Tentare Core, y allí entra con la cuenta que
- * ya tenga o la crea, sin el «ya existe una cuenta con ese email» del panel.
- */
-function rutaApp(inv: Invitacion): string | null {
-  return inv.rol === 'INSTRUCTOR' && inv.slug ? `/portal/${encodeURIComponent(inv.slug)}` : null;
 }
 
 export default function PaginaInvitacion() {
-  const { user, session, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   // El estudio al que acaba de unirse (o `?estudio=` al volver de /login).
   const [unido, setUnido] = useState<string | null>(null);
   const [rechazo, setRechazo] = useState<string | null>(null);
@@ -47,6 +38,8 @@ export default function PaginaInvitacion() {
   const [error, setError] = useState<string | null>(null);
   // FE-07: protección contra el doble clic (ver `continuar`).
   const [yendo, setYendo] = useState(false);
+  // Con el código ya enviado, su pantalla se queda aunque la sesión llegue antes de «verificado».
+  const [conCodigo, setConCodigo] = useState(false);
 
   const cargar = useCallback(async () => {
     const params = new URLSearchParams(window.location.search);
@@ -128,11 +121,14 @@ export default function PaginaInvitacion() {
   // entrar en la misma. El correo lo comprueba el servidor.
   async function aceptar() {
     const token = new URLSearchParams(window.location.search).get('token');
-    if (!token || !session || yendo) return;
+    if (!token || yendo) return;
     setYendo(true); setRechazo(null);
+    // La sesión se lee aquí: tras escribir el código, este render aún no la tiene.
+    const { data: { session: actual } } = await supabase.auth.getSession();
+    if (!actual) { setYendo(false); setConCodigo(false); return; }
     let r = await dbReclamarAccesoEquipo(token);
     if (!r.vinculadas && !r.yaEra && !r.rechazo) {
-      const paso = await pasoDobleFactorDelPanel(session.access_token);
+      const paso = await pasoDobleFactorDelPanel(actual.access_token);
       // Navegador recordado: la sesión acaba de contar como verificada, así que ahora sí.
       if (paso === 'recargar') r = await dbReclamarAccesoEquipo(token);
       else if (paso !== 'ok') {
@@ -154,13 +150,7 @@ export default function PaginaInvitacion() {
     }
     setRechazo(r.rechazo ?? 'No hemos podido activar tu acceso. Inténtalo de nuevo en unos segundos.');
     setYendo(false);
-  }
-
-  function irALaApp(base: string) {
-    const token = new URLSearchParams(window.location.search).get('token');
-    window.location.href = token
-      ? `${base}/acceso/invitacion?token=${encodeURIComponent(token)}`
-      : base;
+    setConCodigo(false);
   }
 
   const botonMiPanel = user && (
@@ -182,6 +172,11 @@ export default function PaginaInvitacion() {
           <h1 className="text-[17px] font-bold text-foreground">Invitación no disponible</h1>
           <p className="text-[13.5px] text-muted-foreground">{error}</p>
           <p className="text-[12.5px] text-muted-foreground">Pídele a tu estudio que te la envíe de nuevo.</p>
+          {!user && (
+            <a href="/login" className="text-[13px] font-semibold text-foreground underline underline-offset-2">
+              ¿Ya activaste tu acceso? Entrar
+            </a>
+          )}
           {botonMiPanel}
         </div>
       </main>
@@ -196,7 +191,57 @@ export default function PaginaInvitacion() {
     );
   }
 
-  const app = rutaApp(inv);
+  // Instructor: entra en el panel con su correo y un código, sin contraseña y sin elegir
+  // nada. El estudio y el rol salen de la invitación firmada y de su ficha; quién puede
+  // unirse lo decide el servidor (lib/equipo/reclamar-reglas.ts).
+  if (inv.rol === 'INSTRUCTOR') {
+    return (
+      <main className="min-h-dvh grid place-items-center px-6">
+        <div className={caja} data-testid="invitacion-instructor">
+          <p className="text-[12px] font-bold uppercase tracking-wide text-brand-medio">Invitación</p>
+          <h1 className="text-[19px] font-bold text-foreground leading-tight">
+            {inv.yaVinculada ? `Tu acceso a ${inv.estudio} ya está activo` : `${inv.nombre}, te han dado de alta en ${inv.estudio}`}
+          </h1>
+          <p className="text-[13.5px] text-muted-foreground">
+            Entra con {inv.email ? <strong className="text-foreground break-all">{inv.email}</strong> : 'tu correo'} y un código que te mandamos. No hace falta contraseña.
+          </p>
+          {rechazo && <p role="alert" data-testid="invitacion-no-aceptada" className="text-[12.5px] text-destructive">{rechazo}</p>}
+          {user && !conCodigo ? (
+            <>
+              <button
+                type="button" onClick={() => void aceptar()} disabled={yendo} data-testid="invitacion-aceptar"
+                className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold break-all disabled:opacity-60"
+              >
+                Entrar con {user.email}
+              </button>
+              <button
+                type="button" onClick={() => void signOut()} disabled={yendo} data-testid="invitacion-otro-correo"
+                className="px-4 py-2.5 rounded-xl border border-border text-[13.5px] font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+              >
+                Usar otro correo
+              </button>
+              {botonMiPanel}
+            </>
+          ) : (
+            <>
+              <EntrarConCodigo
+                crearCuenta={!inv.yaVinculada}
+                correoEsperado={inv.email}
+                onCodigoEnviado={() => { setRechazo(null); setConCodigo(true); }}
+                onEntrado={() => void aceptar()}
+              />
+              <button
+                type="button" onClick={() => void continuar(true)} disabled={yendo} data-testid="invitacion-ya-tengo-cuenta"
+                className="text-[13px] font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground disabled:opacity-60"
+              >
+                Entrar con contraseña, Google o Apple
+              </button>
+            </>
+          )}
+        </div>
+      </main>
+    );
+  }
 
   if (inv.yaVinculada) {
     return (
@@ -207,57 +252,24 @@ export default function PaginaInvitacion() {
             Tu cuenta de <strong className="text-foreground">{inv.estudio}</strong> ya está activa. Entra normalmente.
           </p>
           {rechazo && <p role="alert" data-testid="invitacion-no-aceptada" className="text-[12.5px] text-destructive">{rechazo}</p>}
-          {app ? (
-            <a href={app} className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold">
-              Abrir la app de {inv.estudio}
-            </a>
-          ) : (
-            // Con el enlace, no a secas: quien tiene además otro estudio acabaría en ese sin que nada lo dijera.
-            <>
-              {user && (
-                <button
-                  type="button" onClick={() => void aceptar()} disabled={yendo} data-testid="invitacion-entrar"
-                  className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold break-all disabled:opacity-60"
-                >
-                  Entrar con {user.email}
-                </button>
-              )}
-              <button
-                type="button" onClick={() => void continuar(true)} disabled={yendo} data-testid="invitacion-ya-tengo-cuenta"
-                className={user
-                  ? 'px-4 py-2.5 rounded-xl border border-border text-[13.5px] font-semibold text-foreground hover:bg-muted disabled:opacity-60'
-                  : 'mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold disabled:opacity-60'}
-              >
-                {user ? 'Entrar con otra cuenta' : 'Iniciar sesión'}
-              </button>
-              {botonMiPanel}
-            </>
+          {/* Con el enlace, no a secas: quien tiene además otro estudio acabaría en ese sin que nada lo dijera. */}
+          {user && (
+            <button
+              type="button" onClick={() => void aceptar()} disabled={yendo} data-testid="invitacion-entrar"
+              className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold break-all disabled:opacity-60"
+            >
+              Entrar con {user.email}
+            </button>
           )}
-        </div>
-      </main>
-    );
-  }
-
-  if (app) {
-    return (
-      <main className="min-h-dvh grid place-items-center px-6">
-        <div className={caja}>
-          <p className="text-[12px] font-bold uppercase tracking-wide text-brand-medio">Invitación</p>
-          <h1 className="text-[19px] font-bold text-foreground leading-tight">
-            {inv.nombre}, te han dado de alta en {inv.estudio}
-          </h1>
-          <p className="text-[13.5px] text-muted-foreground">
-            Tu agenda, tus clientes y tus horarios están en la app de {inv.estudio}.
-            {inv.email
-              ? <> Entra con tu correo <strong className="text-foreground break-all">{inv.email}</strong> (o crea allí tu cuenta con él) y elige «Como instructor».</>
-              : ' Entra con tu correo, o crea allí tu cuenta, y elige «Como instructor».'}
-          </p>
           <button
-            type="button" onClick={() => irALaApp(app)} data-testid="invitacion-ir-a-la-app"
-            className="mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold"
+            type="button" onClick={() => void continuar(true)} disabled={yendo} data-testid="invitacion-ya-tengo-cuenta"
+            className={user
+              ? 'px-4 py-2.5 rounded-xl border border-border text-[13.5px] font-semibold text-foreground hover:bg-muted disabled:opacity-60'
+              : 'mt-1 px-4 py-2.5 rounded-xl bg-brand text-brand-foreground text-[13.5px] font-bold disabled:opacity-60'}
           >
-            Entrar en la app de {inv.estudio}
+            {user ? 'Entrar con otra cuenta' : 'Iniciar sesión'}
           </button>
+          {botonMiPanel}
         </div>
       </main>
     );
