@@ -240,6 +240,7 @@ import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida
 import { cancelarYAvisar } from '@/lib/emails/cancelar-y-avisar';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
+import { crearOrdenDeRespuestas } from '@/lib/student/orden-respuestas';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
 import { estadosDeClientas } from '@/lib/clientas/estado';
 import { tieneConsentimientoMarketingAlgunaVez } from '@/lib/marketing/consentimiento';
@@ -897,6 +898,11 @@ interface StudioContextValue {
   // Recarga los datos en ruta pública (tras el login de la socia).
   recargarPublico: () => void;
   /**
+   * Ha cambiado (o cerrado sesión) la cuenta: fuera YA lo personal de la
+   * anterior, sin esperar a la red, y se vuelve a pedir.
+   */
+  olvidarSociaPublica: () => void;
+  /**
    * Refresca SOLO el aforo de las clases próximas. Es lo que usa el tic de
    * REFRESCO_ACTIVO_MS; `recargarPublico` se reserva para el montaje y la
    * vuelta a primer plano.
@@ -1279,6 +1285,43 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // consumido directamente por app/(dashboard)/chat/page.tsx, para que enviar un
   // mensaje no re-renderice todo el dashboard y se cargue bajo demanda.
 
+  // Solo la última carga pública manda (lib/student/orden-respuestas.ts).
+  const ordenPublicoRef = useRef(crearOrdenDeRespuestas());
+  const slugPedidoRef = useRef(publicSlug);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- la misma forma sin tipar que devuelve cargarDatosPublicos
+  function aplicarSociaPublica(socia: any) {
+    setSocios(socia ? [socia.socio] : []);
+    setSuscripciones(socia?.suscripciones ?? []);
+    // Su plaza fija: la pantalla de Bonos la enseña, y en la vía pública solo
+    // llegan las suyas (el servidor las acota por socio_id).
+    setPlazasFijas(socia?.plazasFijas ?? []);
+    // Feature #1: sus créditos de recuperación (generados al cancelar una
+    // ocurrencia de plaza fija). Antes solo se cargaban en el snapshot de
+    // staff — la socia nunca sabía que los tenía.
+    setRecuperaciones(socia?.recuperaciones ?? []);
+    setRecibos(socia?.recibos ?? []);
+    setFacturas(socia?.facturas ?? []);
+    setMemberCredits(socia?.memberCredits ?? []);
+    setRewardHistory(socia?.rewardHistory ?? []);
+    setRewardRedemptions(socia?.rewardRedemptions ?? []);
+    setAchievementProgress(socia?.achievementProgress ?? []);
+    setChallengeProgress(socia?.challengeProgress ?? []);
+    setCreditTransactions(socia?.creditTransactions ?? []);
+    setCitas(socia?.citas ?? []);
+    setFavoritos(socia?.favoritos ?? []);
+    setRetosApuntados(socia?.retosApuntados ?? []);
+  }
+
+  function olvidarSociaPublica() {
+    if (!publicSlug) return;
+    ordenPublicoRef.current.olvidar();
+    aplicarSociaPublica(null);
+    // El aforo se queda (es de todas); lo que se quita es de quién era cada plaza.
+    setReservas(prev => prev.map(r => (r.socioId ? { ...r, socioId: '' } : r)));
+    cargarPublico();
+  }
+
   // Carga (o recarga) los datos en ruta pública desde el proxy scopeado. Se
   // llama al montar y de nuevo tras el login de la socia (recargarPublico), para
   // traer sus datos una vez identificada.
@@ -1294,8 +1337,13 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // app/portal/[slug] sigue pidiendo el catálogo completo (mismo criterio
     // que `shadowedByPublicRoute` arriba, basado en el pathname real).
     const liviano = (pathname ?? '').startsWith('/reservar/');
+    // Otro estudio: lo que siga en vuelo del anterior ya no vale, llegue cuando llegue.
+    if (slugPedidoRef.current !== publicSlug) { slugPedidoRef.current = publicSlug; ordenPublicoRef.current.olvidar(); }
+    const turno = ordenPublicoRef.current.empezar();
     cargarDatosPublicos(publicSlug, { liviano }).then(pub => {
+      if (!ordenPublicoRef.current.vale(turno)) return;
       if (!pub || pub.error) { setErrorPublico(true); setDataLoaded(true); return; }
+      ordenPublicoRef.current.aplicar(turno);
       // El horario de apertura viaja aparte (sale de `studio_horario`, no de
       // una columna de `studios`) y se pega aquí para que el portal lo lea
       // donde ya lo espera: `studio.horarioSemana`, la misma forma que usa el
@@ -1406,28 +1454,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       const socia = pub.socia;
       const miasById = new Map<string, Reserva>((socia?.reservas ?? []).map((r: Reserva) => [r.id, r]));
       setReservas(aforo.map((r: Reserva) => miasById.get(r.id) ?? r));
-      setSocios(socia ? [socia.socio] : []);
-      setSuscripciones(socia?.suscripciones ?? []);
-      // Su plaza fija: la pantalla de Bonos la enseña, y en la vía pública solo
-      // llegan las suyas (el servidor las acota por socio_id).
-      setPlazasFijas(socia?.plazasFijas ?? []);
-      // Feature #1: sus créditos de recuperación (generados al cancelar una
-      // ocurrencia de plaza fija). Antes solo se cargaban en el snapshot de
-      // staff — la socia nunca sabía que los tenía.
-      setRecuperaciones(socia?.recuperaciones ?? []);
-      setRecibos(socia?.recibos ?? []);
-      setFacturas(socia?.facturas ?? []);
-      setMemberCredits(socia?.memberCredits ?? []);
-      setRewardHistory(socia?.rewardHistory ?? []);
-      setRewardRedemptions(socia?.rewardRedemptions ?? []);
-      setAchievementProgress(socia?.achievementProgress ?? []);
-      setChallengeProgress(socia?.challengeProgress ?? []);
-      setCreditTransactions(socia?.creditTransactions ?? []);
-      setCitas(socia?.citas ?? []);
-      setFavoritos(socia?.favoritos ?? []);
-      setRetosApuntados(socia?.retosApuntados ?? []);
+      aplicarSociaPublica(socia ?? null);
       setDataLoaded(true);
-    }).catch(err => { console.error('Error cargando datos públicos:', err); setErrorPublico(true); setDataLoaded(true); });
+    }).catch(err => {
+      if (!ordenPublicoRef.current.vale(turno)) return;
+      console.error('Error cargando datos públicos:', err); setErrorPublico(true); setDataLoaded(true);
+    });
   }
 
   /**
@@ -1557,7 +1589,6 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // servidor scopeado (service-role), NO del acceso anónimo directo. Solo el
     // catálogo del estudio + los datos de la socia en sesión.
     if (publicSlug) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Carga de datos públicos: el estado viene de la red (o de un reintento explícito vía recargarPublico). No hay nada que sincronizar sin llamarla.
       cargarPublico();
       return;
     }
@@ -1573,6 +1604,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // como un toast de error real a cualquier visitante de la home pública.
     if (!studioIdOverride && !authUserId) {
       setCurrentStudioId('');
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Sin nadie autenticado no hay nada que cargar: se da por cargado una sola vez.
       setDataLoaded(true);
       return;
     }
@@ -6464,6 +6496,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     planMasElegidoId,
     sustitucionesConfirmadas,
     recargarPublico: cargarPublico,
+    olvidarSociaPublica,
     refrescarAforo,
     refrescarTrasVentaPOS,
     refrescarTrasPausa,

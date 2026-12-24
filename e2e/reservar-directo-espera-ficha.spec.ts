@@ -55,6 +55,14 @@ test('enlace directo a una clase: espera a la ficha y abre «Confirma tu plaza»
 
 const DIRECTO = `/reservar/${SLUG}?sesion=${SESION_ID}&directo=1`;
 const titulo = (page: Page, t: string) => page.getByRole('heading', { name: t });
+/** Otra pestaña entra como Berta: auth-js lo reparte por este canal. */
+async function entrarEnOtraPestana(page: Page) {
+  await page.evaluate((user) => {
+    const session = { access_token: 'e2e-token-b', refresh_token: 'e2e-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user };
+    localStorage.setItem('sb-portal-auth', JSON.stringify(session));
+    new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session });
+  }, usuario('auth-b', 'berta@example.com'));
+}
 const usuario = (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
 
 test('entrar con contraseña a mitad de reservar: ni el nombre ni el contrato que ya aceptó', async ({ page }) => {
@@ -145,12 +153,7 @@ test('cambio de cuenta con la primera respuesta en vuelo: manda la última cuent
   await page.goto(DIRECTO);
   await expect(titulo(page, 'Comprobando tu cuenta…')).toBeVisible({ timeout: 150_000 });
   expect(pedidas).toContain('A');
-  // Otra pestaña entra con otra cuenta: auth-js lo reparte por este canal.
-  await page.evaluate((user) => {
-    const session = { access_token: 'e2e-token-b', refresh_token: 'e2e-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user };
-    localStorage.setItem('sb-portal-auth', JSON.stringify(session));
-    new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session });
-  }, usuario('auth-b', 'berta@example.com'));
+  await entrarEnOtraPestana(page);
 
   await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Berta Otra/).first()).toBeVisible();
@@ -193,4 +196,45 @@ test('tocar una clase de pago antes de que llegue la ficha: con bono no se le co
 
   await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
   expect(await vioPago(), 'se le ofreció pagar como invitada').toBe(false);
+});
+
+test('dos cargas de datos cruzadas al cambiar de cuenta: la tardía de la anterior no pisa la ficha de la nueva', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  const base = fixtureSociaLista();
+  const esDeB = (cabeceras: Record<string, string>) => cabeceras['authorization'] === 'Bearer e2e-token-b';
+  await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esDeB(r.request().headers())
+    ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
+    : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
+  let soltarA = () => {};
+  const sueltaA = new Promise<void>((ok) => { soltarA = ok; });
+  let deA = 0; let deB = 0; let tardiasDeA = 0;
+  await page.route('**/api/public/studio-data', async (r) => {
+    const b = esDeB(r.request().headers());
+    if (b) deB += 1; else deA += 1;
+    // La primera de Ana pinta la página; las siguientes (al saber quién es) se quedan en vuelo.
+    const tarde = !b && deA > 1;
+    if (tarde) await sueltaA;
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b
+      ? { ...base, socia: { ...base.socia, socio: { ...base.socia.socio, id: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' } } }
+      : base) });
+    if (tarde) tardiasDeA += 1;
+  });
+  let reservas = 0;
+  await page.route('**/api/public/reserva', (r) => { reservas += 1; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, estado: 'CONFIRMADA' }) }); });
+
+  await page.goto(`/reservar/${SLUG}?tab=clases`);
+  await expect(page.getByRole('button', { name: /Reformer a las 10:00/ })).toBeVisible({ timeout: 150_000 });
+  await expect.poll(() => deA, { timeout: 30_000 }).toBeGreaterThan(1);
+  await entrarEnOtraPestana(page);
+  await expect.poll(() => deB, { timeout: 30_000 }).toBeGreaterThan(1);
+  await page.waitForTimeout(500);
+  soltarA();
+  await expect.poll(() => tardiasDeA, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+
+  // Con la ficha de Ana encima, Berta no tendría la suya y se le pediría aceptar otra vez el contrato.
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
+  await page.getByRole('button', { name: /^Reservar$/ }).last().click();
+  await expect.poll(() => reservas, { timeout: 30_000 }).toBe(1);
+  await expect(page.getByRole('heading', { name: 'Acepta los términos' })).toHaveCount(0);
 });

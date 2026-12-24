@@ -45,17 +45,18 @@ export function useSociaSession(slug: string) {
   // ref mientras se renderiza rompe si React descarta ese render. El
   // `useRef(...)` ya deja puesto el primer valor, y solo se lee dentro de
   // callbacks asíncronos posteriores al montaje.
-  const { recargarPublico } = useStudio();
+  const { recargarPublico, olvidarSociaPublica } = useStudio();
   const recargarRef = useRef(recargarPublico);
-  useEffect(() => { recargarRef.current = recargarPublico; }, [recargarPublico]);
+  const olvidarRef = useRef(olvidarSociaPublica);
+  useEffect(() => { recargarRef.current = recargarPublico; olvidarRef.current = olvidarSociaPublica; }, [recargarPublico, olvidarSociaPublica]);
 
   // Dos resoluciones pueden cruzarse (entrar mientras se renueva la sesión,
   // cambiar de cuenta en otra pestaña): solo escribe la última que empezó.
   const turnoRef = useRef(0);
   /** La cuenta de la que ya contestó el servidor, con ficha o sin ella. */
   const conocidaRef = useRef<string | null>(null);
-  /** La cuenta cuyos datos (ficha, bonos, reservas) tiene cargados el estudio. */
-  const datosDeRef = useRef<string | null>(null);
+  /** La última cuenta con sesión, haya contestado o no: de ella pueden ser los datos ya cargados. */
+  const vistaRef = useRef<string | null>(null);
 
   const resolver = useCallback(async () => {
     const turno = ++turnoRef.current;
@@ -68,10 +69,7 @@ export function useSociaSession(slug: string) {
       setSegundoPaso(extra?.segundoPaso === true); setErrorSesion(extra?.error === true);
       setIsLoading(false);
       if (!ficha) { try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ } }
-      // Con ficha, a por sus datos; y si los cargados son de otra cuenta, fuera.
-      const deOtra = datosDeRef.current !== null && datosDeRef.current !== conocidaRef.current;
-      datosDeRef.current = ficha ? conocidaRef.current : null;
-      if (ficha || deOtra) recargarRef.current?.();
+      if (ficha) recargarRef.current?.();
     };
 
     const leida = await supabasePortal.auth.getSession().catch((error: unknown) => ({ data: { session: null }, error }));
@@ -79,13 +77,17 @@ export function useSociaSession(slug: string) {
     const sb = leida.data.session;
     if (!sb?.access_token) {
       // Sin poder renovarla por la red tampoco se sabe si ha entrado.
+      const error = esFalloTransitorioDeRefresh(leida.error);
       conocidaRef.current = null;
-      fijar(null, null, { error: esFalloTransitorioDeRefresh(leida.error) });
+      if (!error && vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
+      fijar(null, null, { error });
       return;
     }
     const cuenta = sb.user?.id ?? sb.access_token;
     const correo = sb.user?.email ?? null;
     // Otra cuenta: lo de la anterior no se enseña ni un momento con la sesión nueva.
+    if (vistaRef.current !== null && vistaRef.current !== cuenta) olvidarRef.current();
+    vistaRef.current = cuenta;
     // Y mientras no se sepa quién es, `isLoading`: quien decide un paso, espera.
     if (conocidaRef.current !== cuenta) { conocidaRef.current = null; setUsuarioEmail(null); setSocia(null); setIsLoading(true); }
 
@@ -210,6 +212,7 @@ export function useSociaSession(slug: string) {
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
     turnoRef.current += 1; conocidaRef.current = null;
+    if (vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
     setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setErrorSesion(false); setIsLoading(false);
   }, []);
 
