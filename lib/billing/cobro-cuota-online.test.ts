@@ -91,7 +91,7 @@ test('cancelar → volver a comprar el mismo mes: no se cobra dos veces el mismo
 test('el periodo ya cobrado no se busca por el email de una invitada: eso diría si un correo tiene cuota', async () => {
   const sub = { id: 's-vieja', socio_id: 'soc-9', plan_id: 'p-m', estado: 'CANCELADA', fecha_fin: '2026-10-31' };
   const r = await cobroCuotaOnline(fakeAdmin({
-    studios: ACTIVO, suscripciones: [sub],
+    studios: ACTIVO, socios: [{ id: 'soc-9' }], suscripciones: [sub],
     recibos: [{ suscripcion_id: 's-vieja', estado: 'COBRADO' }], planes: [{ id: 'p-m', tipo: 'MENSUAL', periodicidad_meses: 1 }],
   }).admin, { ...BASE, socioId: null, email: 'nueva@example.com' });
   assert.equal(r.tipo, 'prorrateo');
@@ -107,10 +107,13 @@ test('una cuota que ya está viva no se compra otra vez, con o sin prorrateo y c
       }
     }
   }
-  // Caducada, un bono, pagar un recibo que se debe o una invitada sin ficha: se cobra como siempre.
+  // Pasada de fecha pero sin dar de baja (renovación en curso): la base tampoco admite otra, así que no se cobra.
+  const enRenovacion = await cobroCuotaOnline(fakeAdmin({ suscripciones: [sub('ACTIVA', '2026-09-30')] }).admin, BASE);
+  assert.equal(enRenovacion.tipo === 'rechazo' && enRenovacion.codigo, 'cuota-ya-activa');
+  // Dada de baja, un bono, pagar un recibo que se debe o una invitada sin ficha: se cobra como siempre.
   const viva = sub('ACTIVA', '2026-10-31');
   for (const [suscripciones, extra] of [
-    [[sub('ACTIVA', '2026-09-30')], {}], [[viva], { plan: { tipo: 'BONO', precio: 100 } }], [[viva], { conRecibo: true }], [[viva], { socioId: null, email: 'nueva@example.com' }],
+    [[sub('CANCELADA', '2026-09-30')], {}], [[viva], { plan: { tipo: 'BONO', precio: 100 } }], [[viva], { conRecibo: true }], [[viva], { socioId: null, email: 'nueva@example.com' }],
   ] as const) {
     const r = await cobroCuotaOnline(fakeAdmin({ suscripciones: [...suscripciones] }).admin, { ...BASE, ...extra });
     assert.equal(r.tipo, 'normal');
@@ -124,6 +127,8 @@ test('sin sesión: una cuota que la ficha de ese correo no admite no se cobra, y
   const casos = [
     { suscripciones: [{ estado: 'ACTIVA', fecha_fin: '2026-10-31', plan_id: 'p-m' }] },
     { suscripciones: [{ estado: 'PAUSADA', fecha_fin: null, plan_id: 'p-otra' }] },
+    { suscripciones: [{ estado: 'ACTIVA', fecha_fin: '2026-09-30', plan_id: 'p-m' }] },
+    { ventas: [{ id: 'v-1' }], lineas: [{ venta_id: 'v-1', referencia_id: 'p-m', tipo: 'PLAN', suscripcion_id: null }] },
     { suscripciones: [{ id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-09-30', plan_id: 'p-otra' }], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 50 }] },
   ];
   const respuestas = new Set<string>();
@@ -231,16 +236,17 @@ test('una cuota comprada en la Caja y aún sin entregar también cuenta; una de 
 });
 
 // I-021: la cuota vencida no cuenta como vigente, y se vendía la misma otra vez con la anterior sin pagar.
-test('cuota vencida con su recibo sin pagar: se rechaza la compra, también del mismo plan; sin deuda, se puede', async () => {
+test('cuota vencida con su recibo sin pagar: el motivo es la deuda; sin deuda y sin dar de baja, ya la tiene', async () => {
   const vencida = { id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-10-01', plan_id: 'p-m' };
   const planes = [{ id: 'p-m', tipo: 'MENSUAL' }];
   const con = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 50 }], planes }).admin, BASE);
   assert.equal(con.tipo === 'rechazo' && con.codigo, 'cuota-sin-pagar');
   const sin = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [], planes }).admin, BASE);
-  assert.equal(sin.tipo, 'normal');
+  // Sin deuda no es «sin pagar», pero sigue de alta y la base no admite otra: no se cobra.
+  assert.equal(sin.tipo === 'rechazo' && sin.codigo, 'cuota-ya-activa');
   // Reembolsado entero: no es deuda. Dada de baja por agotar reintentos: sí.
   const devuelto = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [{ suscripcion_id: 's-1', estado: 'DEVUELTO', importe: 50, importe_devuelto: 50 }], planes }).admin, BASE);
-  assert.equal(devuelto.tipo, 'normal');
+  assert.equal(devuelto.tipo === 'rechazo' && devuelto.codigo, 'cuota-ya-activa');
   const baja = { ...vencida, estado: 'CANCELADA' };
   const porImpago = await cobroCuotaOnline(fakeAdmin({ suscripciones: [baja], recibos: [{ suscripcion_id: 's-1', estado: 'FALLIDO', importe: 50 }], planes }).admin, BASE);
   assert.equal(porImpago.tipo === 'rechazo' && porImpago.codigo, 'cuota-sin-pagar');
