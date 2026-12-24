@@ -135,6 +135,7 @@ export default function AsistenciaPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Empieza sin escanear nada"
         body="Deja el marcado automático puesto y empieza a escanear QR el día que tengas a alguien en la puerta."
       />

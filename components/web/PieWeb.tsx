@@ -59,12 +59,8 @@ function IconoLinkedIn({ size = 18 }: { size?: number }) {
 
 export function PieWeb() {
   const enlaceWa = enlaceWhatsApp(WHATSAPP_SOPORTE, 'Hola, tengo una duda sobre Tentare:') ?? `https://wa.me/${WHATSAPP_SOPORTE.replace(/\D/g, '')}`;
-  // Las etiquetas salen del mapa completo (una sola fuente); en «Alternativas» solo el nombre del programa.
+  // Las etiquetas salen del mapa completo (una sola fuente).
   const etiqueta = new Map(PIE_PUBLICO.flatMap((c) => c.enlaces.map((e) => [e.href, e.label] as const)));
-  const nombre = (href: string, titulo: string) => {
-    const l = etiqueta.get(href) ?? href;
-    return titulo === 'Alternativas' ? l.replace(/^Alternativa a /, '') : l;
-  };
   const legal = PIE_PUBLICO.find((c) => c.titulo === 'Legal')?.enlaces ?? [];
   const mapa = PIE_PUBLICO.filter((c) => c.titulo !== 'Legal');
 
@@ -77,10 +73,8 @@ export function PieWeb() {
               <LogoTentare formato="horizontal" tinta="negativo" alto={28} decorativo />
             </Link>
             <p className="w-pie-lema">
-              Software para estudios de Pilates y yoga. Reservas, app con tu marca, bonos y cobros, con precio
-              público y sin permanencia.
+              Software de gestión para estudios de Pilates, Yoga y Barre.
             </p>
-            <p style={{ margin: '0 0 16px' }}><BadgeAppStore alto={40} /></p>
             <ul className="w-pie-contacto">
               <li><a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a></li>
               <li><a href={enlaceWa} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
@@ -91,6 +85,7 @@ export function PieWeb() {
                   <Icono />
                 </a>
               ))}
+              <BadgeAppStore alto={40} />
             </div>
           </div>
           {PIE_RESUMIDO.map((col) => (
@@ -98,7 +93,7 @@ export function PieWeb() {
               <p className="w-pie-titulo">{col.titulo}</p>
               <ul>
                 {col.hrefs.map((href) => (
-                  <li key={href}><Link href={href}>{nombre(href, col.titulo)}</Link></li>
+                  <li key={href}><Link href={href}>{etiqueta.get(href) ?? href}</Link></li>
                 ))}
               </ul>
             </div>
@@ -123,7 +118,7 @@ export function PieWeb() {
         </details>
 
         <div className="w-pie-base">
-          <p>© 2026 {LEGAL.marca} · Software de gestión para estudios de Pilates y yoga · Hecho en España</p>
+          <p>© 2026 {LEGAL.marca} · Hecho en España</p>
           <div className="w-pie-base-der">
             <p className="w-pie-legal">
               {legal.map((l, i) => (

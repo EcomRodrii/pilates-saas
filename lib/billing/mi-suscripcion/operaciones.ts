@@ -18,12 +18,39 @@ export interface SuscripcionStripe {
   cancel_at_period_end?: boolean | null;
   cancel_at?: number | null;
   current_period_end?: number | null;
+  /** Expandido hasta `discounts.source.coupon.applies_to`; sin expandir son ids y no se descuenta nada. */
+  discounts?: Array<string | { source?: { coupon?: string | CuponStripe | null } | null }> | null;
   items: { data: Array<{
     id: string;
     quantity?: number | null;
     current_period_end?: number | null;
-    price?: { id?: string | null; unit_amount?: number | null; currency?: string | null; recurring?: { interval?: string | null; interval_count?: number | null } | null } | null;
+    price?: { id?: string | null; product?: unknown; unit_amount?: number | null; currency?: string | null; recurring?: { interval?: string | null; interval_count?: number | null } | null } | null;
   }> };
+}
+
+interface CuponStripe {
+  duration?: string | null; percent_off?: number | null; amount_off?: number | null;
+  applies_to?: { products?: string[] | null } | null;
+}
+
+/** Los descuentos que duran siempre (el de fin de año). Los de una vez no cambian la cuota. */
+const cuponesParaSiempre = (sub: SuscripcionStripe): CuponStripe[] => (sub.discounts ?? []).flatMap((d) => {
+  const cupon = typeof d === 'object' ? d.source?.coupon : null;
+  return cupon && typeof cupon === 'object' && cupon.duration === 'forever' ? [cupon] : [];
+});
+
+const cubre = (cupon: CuponStripe, producto: unknown) =>
+  !cupon.applies_to?.products?.length || cupon.applies_to.products.includes(String(producto));
+
+/** Lo que se paga cada periodo con esos descuentos. */
+function importeConDescuentos(sub: SuscripcionStripe): number {
+  const lineas = sub.items.data.map((l) => ({ producto: l.price?.product, cents: (l.price?.unit_amount ?? 0) * (l.quantity ?? 1) }));
+  const total = lineas.reduce((t, l) => t + l.cents, 0);
+  const rebaja = cuponesParaSiempre(sub).reduce((t, cupon) => {
+    const base = lineas.filter((l) => cubre(cupon, l.producto)).reduce((s, l) => s + l.cents, 0);
+    return t + (cupon.percent_off ? Math.round((base * cupon.percent_off) / 100) : Math.min(cupon.amount_off ?? 0, base));
+  }, 0);
+  return Math.max(total - rebaja, 0);
 }
 
 /** El trozo del SDK que usan estas operaciones. */
@@ -52,7 +79,8 @@ export function leerSuscripcion(sub: SuscripcionStripe) {
     /** Cuándo se acaba el acceso pagado si hay baja: `cancel_at` si está puesto, si no el fin del periodo. */
     bajaEl: bajaProgramada ? (sub.cancel_at ?? finUnix) : null,
     finPeriodoUnix: finUnix,
-    importePeriodoCents: lineas.reduce((t, l) => t + (l.price?.unit_amount ?? 0) * (l.quantity ?? 1), 0),
+    importePeriodoCents: importeConDescuentos(sub),
+    rebajaPlanPct: cuponesParaSiempre(sub).filter((c) => cubre(c, lineaPlan?.price?.product)).reduce((t, c) => t + (c.percent_off ?? 0), 0),
     moneda: (lineas[0]?.price?.currency ?? 'eur').toLowerCase(),
   };
 }

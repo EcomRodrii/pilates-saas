@@ -37,7 +37,7 @@ export function CalculadoraPlazasVacias() {
   return (
     <div className="sol-calc" role="group" aria-labelledby={`${id}-t`}>
       <div className="sol-calc-campos">
-        <p id={`${id}-t`} className="lp-mono sol-calc-titulo">Tu estudio · los números de partida son un ejemplo</p>
+        <p id={`${id}-t`} className="sol-calc-titulo">Tu estudio · los números de partida son un ejemplo</p>
         {CAMPOS.map((c) => (
           <label key={c.clave} htmlFor={`${id}-${c.clave}`} className="sol-calc-campo">
             <span className="sol-calc-etiqueta">{c.etiqueta}{c.sufijo ? ` (${c.sufijo})` : ''}</span>
@@ -56,7 +56,7 @@ export function CalculadoraPlazasVacias() {
         ))}
       </div>
       <div className="sol-calc-resultado" aria-live="polite">
-        <p className="lp-mono sol-calc-titulo sol-calc-titulo-claro">Lo que se queda sin vender</p>
+        <p className="sol-calc-titulo sol-calc-titulo-claro">Lo que se queda sin vender</p>
         <p className="sol-calc-cifra">{euros(r.ingresoNoVendidoMes)}<span> al mes</span></p>
         <p className="sol-calc-sub">{entero(r.plazasVaciasMes)} plazas vacías de {entero(r.plazasOfertadasMes)} al mes · {euros(r.ingresoNoVendidoAno)} al año</p>
         <p className="sol-calc-nota">Cálculo orientativo con 52 semanas al año. Es el valor de las plazas que salen y no se reservan; cuántas recuperas depende de tu horario y de tus clientes.</p>

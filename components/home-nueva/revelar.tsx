@@ -3,9 +3,9 @@
 import { useEffect } from 'react';
 
 // Entrada al hacer scroll: lo que está por debajo del pliegue se prepara (`lf-rv-pre`: transparente y algo más abajo) y entra una vez
-// (`lf-rv-ok`) al acercarse a la pantalla, escalonado entre hermanos. Al terminar se quitan las clases, para que el hover de tarjetas y
+// (`lf-rv-ok`) al acercarse a la pantalla, escalonado entre hermanos. Al terminar se quitan las clases, para que el hover de los
 // planes use su propio `transform`. Lo que ya se ve al cargar no se toca, y sin JS o con «reducir movimiento» no se esconde nada.
-const OBJETIVOS = '.lf-confianza, .lf-cabeza, .lf-tarjeta, .lf-beneficios-foto, .lf-beneficios-texto, .lf-cta, .lf-plan, .lf-faq-izq, .lf-faq-lista details, .lf-contacto-texto, .lf-form, .lf-pie-rejilla';
+const OBJETIVOS = '.lf-confianza, .lf-dia-cab, .lf-dia-fila, .lf-cabeza, .lf-producto .wh-tabs, .lf-cambio-texto, .lf-cambio-foto, .lf-cta, .lf-plan, .lf-faq-izq, .lf-faq-lista details, .lf-contacto-texto, .lf-form, .lf-pie-rejilla';
 
 export function Revelar() {
   useEffect(() => {

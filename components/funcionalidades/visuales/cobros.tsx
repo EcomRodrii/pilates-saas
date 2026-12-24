@@ -26,7 +26,7 @@ export function CadenciaDeReintentos() {
         {PASOS.map((p, i) => (
           <div key={p.d} style={{ display: 'flex', gap: 14 }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0, width: 62 }}>
-              <span className="lp-mono" style={{ fontSize: 11, color: COLOR[p.estado], fontWeight: 500, whiteSpace: 'nowrap' }}>{p.d}</span>
+              <span style={{ fontSize: 11, color: COLOR[p.estado], fontWeight: 500, whiteSpace: 'nowrap' }}>{p.d}</span>
               <span style={{ width: 10, height: 10, borderRadius: '50%', background: COLOR[p.estado], marginTop: 6 }} />
               {i < PASOS.length - 1 && <span style={{ flex: 1, width: 2, minHeight: 16, background: '#DCE8E1', marginTop: 2 }} />}
             </div>

@@ -152,7 +152,7 @@ export function ArticuloDatos({ a }: { a: Articulo }) {
         actualizado={fechaArticulo(a)}
         toc={toc}
       >
-        {portadaArticulo(a.slug) && <PortadaCabecera portada={portadaArticulo(a.slug)!} />}
+        {portadaArticulo(a.slug) && <PortadaCabecera portada={portadaArticulo(a.slug)!} titulo={a.titulo} />}
 
         {/* La respuesta directa, arriba del todo: es lo que citan los fragmentos
             destacados y las IA. Sin caja ni etiqueta: un primer párrafo. */}

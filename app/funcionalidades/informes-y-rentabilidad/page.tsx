@@ -4,7 +4,6 @@ import { FeatureShell } from '@/components/funcionalidades/FeatureShell';
 import { CierreCta, Entradilla, FeatureFaq, Limite, Rejilla, Seccion, Tabla } from '@/components/funcionalidades/bloques';
 import { ComoSeCalculaElMargen, LoQueNoEntraEnElMargen } from '@/components/funcionalidades/visuales/informes';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
-import { PanelInformes } from '@/components/web/home/piezas';
 
 const PATH = '/funcionalidades/informes-y-rentabilidad';
 const pagina = paginaDe(PATH)!;
@@ -51,7 +50,6 @@ export default function InformesPage() {
       h1={<>¿Qué clases te dan dinero?</>}
       intro={<>Piensas en meses porque tu software te da informes mensuales. Pero tu negocio ocurre por clases — y hay franjas que llevan un año costándote dinero sin que nadie lo haya mirado.</>}
       chips={['Margen por clase concreta', 'Ocupación por tipo', 'Retención por cohorte']}
-      pieza={{ descripcion: 'Ejemplo de los informes de Tentare: lo que deja cada clase y la ocupación por tipo.', contenido: <PanelInformes completo /> }}
     >
       <Seccion id="problema" titulo="El mes cuadra. La clase de las 10:00 no">
         <Entradilla>
@@ -171,6 +169,7 @@ export default function InformesPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Deja de decidir a ojo"
         body="Pon las tarifas de tu equipo y mira el margen de cada clase, por tipo y por franja."
       />

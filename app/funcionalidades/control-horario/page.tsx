@@ -127,6 +127,7 @@ export default function ControlHorarioPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Empieza con un instructor"
         body="Marca su relación con el estudio, deja que empiece su primera clase desde la app y mira el mes en Tiempo trabajado."
       />

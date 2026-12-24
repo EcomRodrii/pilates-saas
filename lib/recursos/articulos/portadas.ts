@@ -99,8 +99,8 @@ export const PORTADAS_ARTICULOS: Record<string, PortadaRecursos> = {
   // con datos de demostración). `fuente: 'Tentare'` hace que el pie diga «Captura
   // del panel de Tentare» en vez de «Foto: … en …».
   'como-gestionar-un-estudio-de-pilates': conCredito('calendario-semanal-panel-gestionar-estudio-pilates', '29-como-gestionar-un-estudio-de-pilates.jpg',
-    'Calendario semanal de un estudio de pilates en el panel de Tentare, con la ocupación media de la semana y las clases de reformer, mat y prenatal',
-    { autor: 'Tentare', fuente: 'Tentare', url: `${LEGAL.url}/funcionalidades/calendario-y-salas`, licencia: 'Captura propia', fechaDescarga: '2026-10-07' }),
+    'Calendario semanal de un estudio de pilates en el panel de Tentare, con la ocupación de cada día y las clases de reformer, mat, yoga y barre',
+    { autor: 'Tentare', fuente: 'Tentare', url: `${LEGAL.url}/funcionalidades/calendario-y-salas`, licencia: 'Captura propia', fechaDescarga: '2026-12-24' }),
   'precios-reformer-mat': conCredito('reformers-tapizado-negro-precios-reformer-mat', '30-precios-reformer-mat.jpg',
     'Fila de reformers de madera con tapizado negro en un estudio de pilates con columnas iluminadas',
     PAULINA_VARGAS('modern-pilates-studio-with-reformers-36833354')),

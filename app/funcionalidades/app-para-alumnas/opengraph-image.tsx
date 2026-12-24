@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Tu estudio, en su pantalla de inicio.', 'Reservar, comprar y ver su progreso en una app con tu nombre.');
+  return generarOgImage('Tu estudio, en su pantalla de inicio.', 'Reservar, comprar y ver su progreso en una app con tu nombre.', '/funcionalidades/app-para-alumnas');
 }

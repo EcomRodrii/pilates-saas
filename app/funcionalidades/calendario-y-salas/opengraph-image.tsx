@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Tu semana cuadrada, puesto a puesto.', 'Series recurrentes, varias salas y capacidad contada por máquina.');
+  return generarOgImage('Tu semana cuadrada, puesto a puesto.', 'Series recurrentes, varias salas y capacidad contada por máquina.', '/funcionalidades/calendario-y-salas');
 }

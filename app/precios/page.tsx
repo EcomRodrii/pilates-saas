@@ -1,20 +1,20 @@
 import type { Metadata } from 'next';
-import type { CSSProperties } from 'react';
 import Link from 'next/link';
-import { PildoraBusqueda } from '@/components/recursos/PildoraBusqueda';
-import { PageShell } from '@/components/recursos/PageShell';
-import { IslaWeb } from '@/components/web/IslaWeb';
-import { PieWeb } from '@/components/web/PieWeb';
+import { Check } from 'lucide-react';
+import { HubShell } from '@/components/web/hub/Hub';
 import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
-import { FeatureFaq } from '@/components/funcionalidades/bloques';
+import { CierreCta, FeatureFaq } from '@/components/funcionalidades/bloques';
+import { MiniaturaFuncion } from '@/components/funcionalidades/PortadaFuncion';
 import { ComparativaPlanes } from '@/components/planes/comparativa-planes';
 import { PLAN_INFO } from '@/lib/billing/entitlements';
 import { anualDisponible } from '@/lib/billing/billing';
 import { TarjetasPrecios } from '@/components/precios/tarjetas-precios';
-import { COMPLEMENTOS_DE_PAGO, GRATIS_MARGEN_DIAS, GRATIS_RESERVAS_MES, LIMITES_GRATIS, PRECIO_FOUNDING_PAGO, SI_PASAS } from '@/lib/landing/founding-gratis';
+import { COMPLEMENTOS_DE_PAGO, GRATIS_CON_LIMITES, GRATIS_MARGEN_DIAS, GRATIS_RESERVAS_MES, LIMITES_GRATIS, PRECIO_FOUNDING_PAGO, SI_PASAS } from '@/lib/landing/founding-gratis';
 import { funcionalidades, paginaDe, urlDe } from '@/lib/seo/paginas';
 import { softwareApplicationLd } from '@/lib/seo/software-application';
+import '@/components/funcionalidades/funcion.css';
+import '@/components/web/pagina.css';
 
 const PATH = '/precios';
 const pagina = paginaDe(PATH)!;
@@ -79,132 +79,125 @@ export default function PreciosPage() {
   const ofertaLd = softwareApplicationLd();
 
   return (
-    <PageShell>
+    <HubShell fija="precios">
       <OrganizationStructuredData />
       <PageBreadcrumb path={PATH} name="Precios" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ofertaLd).replace(/</g, '\\u003c') }} />
-      <IslaWeb />
 
-      <header style={{ position: 'relative', padding: 'clamp(44px,6.5vw,84px) clamp(20px,4vw,44px) clamp(26px,3.5vw,38px)', textAlign: 'center' }}>
-        <div style={{ position: 'relative', maxWidth: 720, margin: '0 auto' }}>
-          <h1 style={{ fontWeight: 600, fontSize: 'clamp(36px,5.2vw,60px)', lineHeight: 1.04, letterSpacing: 'var(--w-track-display)', margin: '0 0 18px', color: 'var(--w-texto)' }}>
-            <PildoraBusqueda centrada>Precios del software para estudios de Pilates</PildoraBusqueda>
-            Precio público.<br />Sin permanencia.
+      <header className="hx-hero pre-cab">
+        <div className="hx-hero-in">
+          <h1 className="hx-h1">
+            <span className="hx-h1-cat">Precios del software para estudios de Pilates</span>{' '}
+            <span className="hx-h1-promesa">Precio público.<br />Sin permanencia.</span>
           </h1>
-          <p style={{ fontSize: 'clamp(17px,1.5vw,20px)', lineHeight: 1.55, color: 'var(--w-texto-2)', margin: '0 auto', maxWidth: 560 }}>
+          <p className="hx-lead">
             Tres planes, publicados. Sin «solicita una demo para saber el precio», sin comisión sobre tus cobros y sin
             permanencia (también si pagas por años).
           </p>
-          <p style={{ display: 'inline-block', marginTop: 20, padding: '8px 16px', borderRadius: 999, background: 'var(--w-olive)', color: 'var(--w-sand)', fontSize: 14, fontWeight: 600 }}>
-            Empieza gratis · Sin tarjeta de crédito
-          </p>
+          <ul className="ft-lista">
+            {['Empieza gratis', 'Sin tarjeta de crédito'].map((t) => <li key={t}><Check size={17} strokeWidth={2.2} aria-hidden />{t}</li>)}
+          </ul>
         </div>
       </header>
 
-      <div style={{ maxWidth: 1120, margin: '0 auto', padding: '0 clamp(20px,4vw,44px) clamp(52px,7vw,84px)' }}>
+      <div className="pg-zona pre-planes">
+        <h2 className="hx-oculto">Los tres planes</h2>
         <TarjetasPrecios anualDisponible={anualDisponible()} />
+      </div>
 
+      <div className="pg-zona">
         {/* Respuesta directa a la pregunta que se hace quien compara: pasaje
             autocontenido de ~130 palabras, con las cifras de entitlements.ts
             (nunca escritas a mano). Lo lee igual una persona que un buscador. */}
-        <section style={{ marginTop: 'clamp(48px,6vw,72px)' }}>
-          <h2 style={{ fontWeight: 600, fontSize: 'clamp(24px,2.8vw,34px)', letterSpacing: 'var(--w-track-h2)', color: 'var(--w-texto)', margin: '0 0 12px' }}>¿Cuánto cuesta un software de gestión para un estudio de Pilates?</h2>
-          <p style={{ fontSize: 16, lineHeight: 1.65, color: 'var(--w-texto-2)', margin: 0, maxWidth: 820 }}>
-            Tentare es gratis en el plan {PLAN_INFO.BASE.nombre} (todas las funcionalidades menos varias sedes,{' '}
-            {LIMITES_GRATIS}; {SI_PASAS}, y con ese plan {COMPLEMENTOS_DE_PAGO} van aparte), cuesta {PLAN_INFO.ESTUDIO.precioMes} € al mes en el plan{' '}
-            {PLAN_INFO.ESTUDIO.nombre}, que los incluye, y{' '}
-            {PLAN_INFO.CADENA.precioMes} € en el plan {PLAN_INFO.CADENA.nombre} (dos o más centros bajo la misma marca).
-            Los precios son públicos, con IVA incluido y sin permanencia. Tentare no añade ninguna comisión sobre lo que
-            cobras a tus clientes: solo pagas la de Stripe por procesar cada cobro con tarjeta, que es de Stripe. Traer
-            tus datos desde otra plataforma no se cobra aparte.
-          </p>
+        <section className="ft-sec">
+          <h2>¿Cuánto cuesta un software de gestión para un estudio de Pilates?</h2>
+          <div className="ft-sec-c">
+            <p className="ft-entradilla">
+              Tentare es gratis en el plan {PLAN_INFO.BASE.nombre} (todas las funcionalidades menos varias sedes,{' '}
+              {LIMITES_GRATIS}; {SI_PASAS}, y con ese plan {COMPLEMENTOS_DE_PAGO} van aparte), cuesta {PLAN_INFO.ESTUDIO.precioMes} € al mes en el plan{' '}
+              {PLAN_INFO.ESTUDIO.nombre}, que los incluye, y{' '}
+              {PLAN_INFO.CADENA.precioMes} € en el plan {PLAN_INFO.CADENA.nombre} (dos o más centros bajo la misma marca).
+            </p>
+            <p>
+              Los precios son públicos, con IVA incluido y sin permanencia. Tentare no añade ninguna comisión sobre lo que
+              cobras a tus clientes: solo pagas la de Stripe por procesar cada cobro con tarjeta, que es de Stripe. Traer
+              tus datos desde otra plataforma no se cobra aparte.
+            </p>
+          </div>
         </section>
 
-        <section style={{ marginTop: 'clamp(44px,5.5vw,68px)' }}>
-          <h2 style={{ fontWeight: 600, fontSize: 'clamp(24px,2.8vw,34px)', letterSpacing: 'var(--w-track-h2)', color: 'var(--w-texto)', margin: '0 0 8px' }}>Todo lo que incluye Tentare</h2>
-          <p style={{ fontSize: 16, color: 'var(--w-texto-2)', margin: '0 0 22px' }}>
+        <section className="pg-bloque">
+          <h2 className="pg-h2">Todo lo que incluye Tentare</h2>
+          <p className="pg-intro">
             Lo esencial —reservas, cobros, facturación y fichas— está en los tres. Lo que cambia es cuánto se automatiza y se
             controla —las oportunidades y el Autopilot de Rendimiento, sustituciones autónomas, IA— y las sedes; y en {PLAN_INFO.BASE.nombre} de pago, {COMPLEMENTOS_DE_PAGO} van aparte.
           </p>
-          {/* La isla de navegación va pegada arriba: la cabecera de la tabla se queda justo debajo. */}
-          <div style={{ '--cmp-tope': '80px' } as CSSProperties}>
+          {/* La cabecera va pegada arriba: la de la tabla se queda justo debajo (`--cmp-tope`). */}
+          <div className="pre-tabla">
             <ComparativaPlanes todoAbierto destacado="ESTUDIO" foundingGratis />
           </div>
-          <p style={{ fontSize: 14, color: 'var(--w-texto-3)', margin: '14px 0 0' }}>
-            Cada funcionalidad tiene su página con el detalle: <Link href="/funcionalidades" style={{ color: 'var(--w-olive)', textDecoration: 'underline', textUnderlineOffset: 3 }}>ver todas</Link>
+          <p className="pg-nota">
+            Cada funcionalidad tiene su página con el detalle: <Link href="/funcionalidades">ver todas</Link>
           </p>
         </section>
 
-        <section style={{ marginTop: 'clamp(44px,5.5vw,68px)' }}>
-          <h2 style={{ fontWeight: 600, fontSize: 'clamp(24px,2.8vw,34px)', letterSpacing: 'var(--w-track-h2)', color: 'var(--w-texto)', margin: '0 0 8px' }}>Qué se paga aparte y qué no</h2>
-          <p style={{ fontSize: 16, color: 'var(--w-texto-2)', margin: '0 0 22px' }}>Dicho antes de que lo preguntes, porque es donde el sector suele esconder cosas.</p>
-          <div className="pre-dos">
-            <div style={{ background: 'var(--w-papel)', border: '1px solid var(--w-linea)', borderRadius: 'var(--w-r-tarjeta)', padding: '24px 26px' }}>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--w-exito)', marginBottom: 14 }}>Incluido en la cuota</div>
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 10 }}>
-                {['Todas las funcionalidades de tu plan', 'Actualizaciones y funciones nuevas', 'Importación de tus datos desde otra plataforma', 'Soporte en español', 'Facturas con numeración legal correlativa', 'Exportación de tus datos cuando quieras'].map((t) => (
-                  <li key={t} style={{ display: 'flex', gap: 9, fontSize: 14.5, lineHeight: 1.5, color: 'var(--w-texto)' }}>
-                    <span style={{ color: 'var(--w-exito)', flexShrink: 0 }}>✓</span>{t}
+        <section className="ft-sec">
+          <h2>Qué se paga aparte y qué no</h2>
+          <div className="ft-sec-c">
+            <p className="ft-entradilla">Dicho antes de que lo preguntes, porque es donde el sector suele esconder cosas.</p>
+            <div className="pg-dos">
+              <div>
+                <h3>Incluido en la cuota</h3>
+                <ul className="pg-lista">
+                  {['Todas las funcionalidades de tu plan', 'Actualizaciones y funciones nuevas', 'Importación de tus datos desde otra plataforma', 'Soporte en español', 'Facturas con numeración legal correlativa', 'Exportación de tus datos cuando quieras'].map((t) => (
+                    <li key={t}><Check size={17} strokeWidth={2.2} aria-hidden />{t}</li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3>No lo cobramos nosotros</h3>
+                <ul className="pg-lista">
+                  <li>
+                    <span><strong>La comisión de Stripe</strong> por procesar cada cobro con tarjeta. Es de Stripe, la ves en su
+                    panel y Tentare no añade nada encima.</span>
                   </li>
-                ))}
-              </ul>
-            </div>
-            <div style={{ background: 'var(--w-papel)', border: '1px solid var(--w-linea)', borderRadius: 'var(--w-r-tarjeta)', padding: '24px 26px' }}>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--w-aviso)', marginBottom: 14 }}>No lo cobramos nosotros</div>
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 10 }}>
-                <li style={{ fontSize: 14.5, lineHeight: 1.5, color: 'var(--w-texto)' }}>
-                  <strong>La comisión de Stripe</strong> por procesar cada cobro con tarjeta. Es de Stripe, la ves en su
-                  panel y Tentare no añade nada encima.
-                </li>
-                <li style={{ fontSize: 14.5, lineHeight: 1.5, color: 'var(--w-texto)' }}>
-                  <strong>Tu número de WhatsApp Business</strong>, si quieres enviar por ese canal: se conecta tu propia
-                  cuenta de Meta, no una compartida.
-                </li>
-                <li style={{ fontSize: 14.5, lineHeight: 1.5, color: 'var(--w-texto)' }}>
-                  <strong>Lo que te cobre tu banco</strong> por presentar remesas SEPA, si cobras por domiciliación.
-                </li>
-              </ul>
+                  <li>
+                    <span><strong>Tu número de WhatsApp Business</strong>, si quieres enviar por ese canal: se conecta tu propia
+                    cuenta de Meta, no una compartida.</span>
+                  </li>
+                  <li>
+                    <span><strong>Lo que te cobre tu banco</strong> por presentar remesas SEPA, si cobras por domiciliación.</span>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
         </section>
 
-        <section style={{ marginTop: 'clamp(44px,5.5vw,68px)' }}>
-          <h2 style={{ fontWeight: 600, fontSize: 'clamp(24px,2.8vw,34px)', letterSpacing: 'var(--w-track-h2)', color: 'var(--w-texto)', margin: '0 0 18px' }}>Preguntas sobre el precio</h2>
-          <FeatureFaq items={FAQ} />
+        <section className="ft-sec">
+          <h2>Preguntas sobre el precio</h2>
+          <div className="ft-sec-c"><FeatureFaq items={FAQ} /></div>
         </section>
 
-        <section style={{ marginTop: 'clamp(44px,5.5vw,68px)' }}>
-          <h2 style={{ fontWeight: 600, fontSize: 'clamp(24px,2.8vw,34px)', letterSpacing: 'var(--w-track-h2)', color: 'var(--w-texto)', margin: '0 0 8px' }}>Antes de decidir</h2>
-          <p style={{ fontSize: 16, color: 'var(--w-texto-2)', margin: '0 0 20px' }}>Mira en detalle lo que vas a usar cada día.</p>
-          <div className="pre-links">
+        <section className="pg-bloque">
+          <h2 className="pg-h2">Antes de decidir</h2>
+          <p className="pg-intro">
+            Mira en detalle lo que vas a usar cada día. Y si vienes de otra plataforma, la <Link href="/comparativa">comparativa</Link> va punto
+            por punto.
+          </p>
+          <div className="st-datos">
             {funcionalidades().slice(0, 6).map((f) => (
-              <Link key={f.path} href={f.path} style={{ display: 'block', background: 'var(--w-papel)', border: '1px solid var(--w-linea)', borderRadius: 16, padding: '15px 17px', textDecoration: 'none', color: 'inherit', fontSize: 14.5, fontWeight: 600 }}>
-                {f.etiqueta}
+              <Link key={f.path} href={f.path} className="hx-rel-card">
+                <MiniaturaFuncion path={f.path} />
+                <b>{f.etiqueta}</b>
+                <span>{f.resumen ?? f.descripcion}</span>
               </Link>
             ))}
           </div>
-          <p style={{ fontSize: 15, color: 'var(--w-texto-2)', margin: '18px 0 0' }}>
-            Y si vienes de otra plataforma, la <Link href="/comparativa" style={{ color: 'var(--w-olive)', textDecoration: 'underline', textUnderlineOffset: 3 }}>comparativa</Link> va punto
-            por punto.
-          </p>
         </section>
+
+        <CierreCta path={PATH} titulo="Empieza sin poner la tarjeta." body={`${GRATIS_CON_LIMITES}, sin permanencia.`} enlace={{ href: '/soluciones/cambiar-de-software', texto: 'Vengo de otro programa' }} />
       </div>
-
-      <PieWeb />
-
-      <style>{`
-        .pre-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; align-items: start; }
-        .pre-card-rec { transform: translateY(-14px); }
-        .pre-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-        .pre-links { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
-        @media (max-width: 900px) {
-          .pre-card-rec { transform: none; }
-          .pre-grid { grid-template-columns: 1fr; max-width: 440px; margin: 0 auto; }
-          .pre-dos { grid-template-columns: 1fr; }
-          .pre-links { grid-template-columns: 1fr 1fr; }
-        }
-        @media (max-width: 560px) { .pre-links { grid-template-columns: 1fr; } }
-      `}</style>
-    </PageShell>
+    </HubShell>
   );
 }

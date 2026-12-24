@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { PageShell } from '@/components/recursos/PageShell';
-import { IslaWeb } from '@/components/web/IslaWeb';
-import { PieWeb } from '@/components/web/PieWeb';
-import { CtaBlock } from '@/components/recursos/ArticlePrimitives';
-import { CTA_ALTA, GRATIS_CON_LIMITES } from '@/lib/landing/founding-gratis';
+import { HubShell } from '@/components/web/hub/Hub';
+import { Foto } from '@/components/home-nueva/foto';
+import { CierreCta } from '@/components/funcionalidades/bloques';
+import { MiniaturaFuncion } from '@/components/funcionalidades/PortadaFuncion';
+import { GRATIS_CON_LIMITES } from '@/lib/landing/founding-gratis';
 import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
 import { ID_ORGANIZACION, OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { LEGAL } from '@/lib/legal-info';
@@ -13,6 +12,8 @@ import { G2_URL } from '@/lib/seo/g2';
 import { FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { RESUMEN_PRODUCTO } from '@/lib/seo/resumen-producto';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
+import '@/components/funcionalidades/funcion.css';
+import '@/components/web/pagina.css';
 
 // «Sobre Tentare» (fase 5b del rediseño, 23-sep): la página de entidad. Es lo
 // primero que un buscador —y una persona— busca para saber quién hay detrás y si
@@ -83,138 +84,114 @@ export default function SobreTentarePage() {
   };
 
   return (
-    <PageShell>
+    <HubShell fija="otra">
       <OrganizationStructuredData />
       <FaqStructuredData items={RESUMEN_PRODUCTO.map(({ q, a }) => ({ q, a }))} />
       <PageBreadcrumb path={PATH} name="Sobre Tentare" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
-      <IslaWeb />
 
       <header className="st-cab">
-        <div className="st-ancho">
-          <h1 className="st-h1">Sobre Tentare.</h1>
+        <div className="st-cab-in">
+          <h1>Sobre Tentare.</h1>
           <p className="st-entrada">
             Tentare es un software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España: reservas, cobros, bonos y sustituciones de instructores, en un solo panel y con una app con la marca de cada estudio para sus clientes.
           </p>
         </div>
       </header>
 
-      <div className="st-ancho st-cuerpo">
-        <section id="producto" className="st-bloque" aria-labelledby="resumen-tentare">
+      <div className="pg-zona">
+        <figure className="ft-pantalla">
+          <Foto nombre="panel" alt="El inicio del panel de Tentare con datos de ejemplo: el estado del estudio y lo que hay que atender" sizes="(max-width: 1240px) 94vw, 1200px" prioridad />
+          <figcaption>El inicio del panel, con datos de ejemplo.</figcaption>
+        </figure>
+      </div>
+
+      <div className="pg-zona">
+        <section id="producto" className="ft-sec" aria-labelledby="resumen-tentare">
           <h2 id="resumen-tentare">Tentare: producto, condiciones y disponibilidad</h2>
-          <p>Resumen del producto revisado el <time dateTime="2026-12-12">12 de diciembre de 2026</time>. Cada respuesta enlaza la página que explica sus reglas.</p>
-          <div className="st-respuestas">
+          <div className="ft-sec-c">
+            <p>Resumen del producto revisado el <time dateTime="2026-12-12">12 de diciembre de 2026</time>. Cada respuesta enlaza la página que explica sus reglas.</p>
             {RESUMEN_PRODUCTO.map((item) => (
-              <section key={item.id} id={item.id} className="st-respuesta">
+              <div key={item.id} id={item.id} className="st-respuesta">
                 <h3>{item.q}</h3>
                 <p>{item.a}</p>
                 <ul aria-label={`Más información: ${item.q}`}>
                   {item.fuentes.map((fuente) => <li key={fuente.href}><Link href={fuente.href}>{fuente.texto}</Link></li>)}
                 </ul>
-              </section>
+              </div>
             ))}
           </div>
         </section>
-        <section id="quien" className="st-bloque">
+
+        <section id="quien" className="ft-sec">
           <h2>Quién está detrás</h2>
-          <p>
-            Tentare la fundó y la mantiene <strong><Link href="/blog/marcos-roca">{LEGAL.titular}</Link></strong>, desde {LEGAL.domicilio}. Es también quien firma las guías de{' '}
-            <Link href="/recursos">recursos</Link>. Los datos del titular, tal como exige la ley, están en el <Link href="/legal">aviso legal</Link>.
-          </p>
-          <p className="st-enlaces">
-            <a href="https://www.linkedin.com/company/tentare/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-            <span aria-hidden> · </span>
-            <a href="https://www.instagram.com/tentareapp/" target="_blank" rel="noopener noreferrer">Instagram</a>
-            <span aria-hidden> · </span>
-            <a href={G2_URL} target="_blank" rel="noopener noreferrer">Reseñas en G2</a>
-          </p>
+          <div className="ft-sec-c">
+            <p className="ft-entradilla">
+              Tentare la fundó y la mantiene <strong><Link href="/blog/marcos-roca">{LEGAL.titular}</Link></strong>, desde {LEGAL.domicilio}. Es también quien firma las guías de{' '}
+              <Link href="/recursos">recursos</Link>. Los datos del titular, tal como exige la ley, están en el <Link href="/legal">aviso legal</Link>.
+            </p>
+            <p>
+              <a href="https://www.linkedin.com/company/tentare/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+              <span aria-hidden> · </span>
+              <a href="https://www.instagram.com/tentareapp/" target="_blank" rel="noopener noreferrer">Instagram</a>
+              <span aria-hidden> · </span>
+              <a href={G2_URL} target="_blank" rel="noopener noreferrer">Reseñas en G2</a>
+            </p>
+          </div>
         </section>
 
-        <section className="st-bloque">
+        <section className="ft-sec">
           <h2>Cómo trabajamos</h2>
-          <ul className="st-principios">
-            {PRINCIPIOS.map((p) => (
-              <li key={p.titulo}>
-                <strong>{p.titulo}</strong>
-                <span>{p.texto}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="ft-sec-c">
+            <dl className="ft-rej">
+              {PRINCIPIOS.map((p) => (
+                <div key={p.titulo}>
+                  <dt>{p.titulo}</dt>
+                  <dd>{p.texto}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </section>
 
-        <section id="como-escribimos" className="st-bloque">
+        <section id="como-escribimos" className="ft-sec">
           <h2>Cómo escribimos las guías y las comparativas</h2>
-          <p>Las guías de recursos y las comparativas siguen las mismas reglas:</p>
-          <ol className="st-metodo">
-            {METODO.map((m) => <li key={m}>{m}</li>)}
-          </ol>
-          <p>
-            Si ves un dato desactualizado o un error, escríbenos a <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> y lo corregimos.
-          </p>
+          <div className="ft-sec-c">
+            <p>Las guías de recursos y las comparativas siguen las mismas reglas:</p>
+            <ol className="st-metodo">
+              {METODO.map((m) => <li key={m}><span>{m}</span></li>)}
+            </ol>
+            <p>
+              Si ves un dato desactualizado o un error, escríbenos a <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> y lo corregimos.
+            </p>
+          </div>
         </section>
 
-        <section className="st-bloque">
-          <h2>Datos y herramientas que publicamos</h2>
-          <div className="st-datos">
+        <section className="pg-bloque">
+          <h2 className="pg-h2">Datos y herramientas que publicamos</h2>
+          <div className="st-datos" style={{ marginTop: 'clamp(24px, 3vw, 40px)' }}>
             {DATOS_PROPIOS.map((d) => (
-              <Link key={d.href} href={d.href} className="st-dato">
-                <span className="st-dato-tit">{d.titulo}</span>
-                <span className="st-dato-txt">{d.texto}</span>
-                <span className="st-dato-ir" aria-hidden><ArrowRight size={15} /></span>
+              <Link key={d.href} href={d.href} className="hx-rel-card">
+                <MiniaturaFuncion path={d.href} />
+                <b>{d.titulo}</b>
+                <span>{d.texto}</span>
               </Link>
             ))}
           </div>
         </section>
 
-        <section className="st-bloque">
+        <section className="ft-sec">
           <h2>Contacto</h2>
-          <p>
-            Escríbenos a <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> o por WhatsApp desde el botón de la web. Para la seguridad de tus datos, mira{' '}
-            <Link href="/seguridad">cómo los protegemos</Link>.
-          </p>
+          <div className="ft-sec-c">
+            <p className="ft-entradilla">
+              Escríbenos a <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a> o por WhatsApp desde el botón de la web. Para la seguridad de tus datos, mira{' '}
+              <Link href="/seguridad">cómo los protegemos</Link>.
+            </p>
+          </div>
         </section>
+
+        <CierreCta path={PATH} titulo="Pruébalo con tu estudio de verdad." body={`${GRATIS_CON_LIMITES}, sin tarjeta y sin permanencia.`} />
       </div>
-
-      <section style={{ padding: '0 var(--w-margen) clamp(64px,8vw,110px)' }}>
-        <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <CtaBlock title="Pruébalo con tu estudio de verdad." body={`${GRATIS_CON_LIMITES}, sin tarjeta y sin permanencia.`} cta={CTA_ALTA} />
-        </div>
-      </section>
-
-      <PieWeb />
-
-      <style>{`
-        .st-ancho { max-width: 760px; margin: 0 auto; padding: 0 var(--w-margen); }
-        .st-cab { padding: clamp(48px,7vw,88px) 0 clamp(28px,4vw,40px); }
-        .st-h1 { font-weight: var(--w-peso-titular); font-size: var(--w-fs-h1); line-height: 1.04; letter-spacing: var(--w-track-h1); margin: 0 0 20px; color: var(--w-texto); }
-        .st-entrada { font-size: clamp(17px,1.5vw,20px); line-height: 1.55; color: var(--w-texto-2); margin: 0; }
-        .st-cuerpo { padding-bottom: clamp(48px,6vw,72px); }
-        .st-bloque { padding: clamp(26px,3.4vw,36px) 0; border-top: 1px solid var(--w-linea); scroll-margin-top: 90px; }
-        .st-bloque h2 { margin: 0 0 14px; font-size: clamp(22px,2.6vw,28px); font-weight: var(--w-peso-titular); letter-spacing: var(--w-track-h2); line-height: 1.15; color: var(--w-texto); }
-        .st-bloque p { margin: 0 0 12px; font-size: 16.5px; line-height: 1.65; color: var(--w-texto); }
-        .st-bloque a { color: var(--w-olive); font-weight: var(--w-peso-enfasis); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-        .st-bloque a:hover { color: var(--w-olive-hondo); }
-        .st-enlaces { font-size: 15px !important; }
-        .st-principios { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
-        .st-principios li { background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: 20px; padding: 20px 22px; }
-        .st-principios strong { display: block; margin-bottom: 6px; font-size: 16px; font-weight: var(--w-peso-enfasis); color: var(--w-texto); }
-        .st-principios span { font-size: 15px; line-height: 1.55; color: var(--w-texto-2); }
-        .st-respuesta { padding: 18px 0; scroll-margin-top: 100px; }
-        .st-respuesta + .st-respuesta { border-top: 1px solid var(--w-linea); }
-        .st-respuesta h3 { margin: 0 0 10px; font-size: 19px; line-height: 1.4; font-weight: var(--w-peso-enfasis); }
-        .st-respuesta ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.65; }
-        .st-metodo { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; }
-        .st-metodo li { font-size: 16px; line-height: 1.6; color: var(--w-texto); }
-        .st-metodo li::marker { color: var(--w-texto-3); }
-        .st-datos { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-        .st-dato { position: relative; display: block; background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: 20px; padding: 18px 44px 18px 20px;
-          text-decoration: none !important; transition: border-color var(--motion-normal) var(--motion-ease), box-shadow var(--motion-normal) var(--motion-ease); }
-        .st-dato:hover { border-color: var(--w-linea-fuerte); box-shadow: var(--w-sombra-suave); }
-        .st-dato-tit { display: block; font-size: 16px; font-weight: var(--w-peso-enfasis); color: var(--w-texto); margin-bottom: 4px; }
-        .st-dato-txt { display: block; font-size: 14px; line-height: 1.5; font-weight: 400; color: var(--w-texto-2); }
-        .st-dato-ir { position: absolute; right: 18px; top: 20px; color: var(--w-olive); }
-        @media (max-width: 640px) { .st-principios, .st-datos { grid-template-columns: minmax(0,1fr); } }
-      `}</style>
-    </PageShell>
+    </HubShell>
   );
 }

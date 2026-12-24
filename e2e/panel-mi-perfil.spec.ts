@@ -53,6 +53,26 @@ test.describe('Panel · Mi perfil', () => {
     await expect(page.getByRole('dialog').getByLabel('Nuevo email')).toBeVisible();
   });
 
+  // Decía «79 €/mes» (el de tarifa) también a quien paga con descuento o por años.
+  test('«Tu suscripción» enseña lo que se cobra de verdad; si no se puede leer, el precio del plan', async ({ page }) => {
+    let responde = true;
+    await montar(page);
+    await page.route((u) => u.pathname === '/api/billing/status', (r) => r.fulfill({ json: {
+      plan: 'ESTUDIO', subscriptionStatus: 'active', activo: true, configurado: true, esPropietaria: true, bloqueado: false,
+      enPrueba: false, pruebaTermina: null, periodoTermina: '2027-12-28T10:00:00+00:00',
+    } }));
+    await page.route((u) => u.pathname === '/api/billing/mi-suscripcion', (r) => (responde
+      ? r.fulfill({ json: { importePeriodoCents: 67150, intervalo: 'anual', acciones: {}, facturas: [] } })
+      : r.fulfill({ status: 502, json: { error: 'Stripe no responde' } })));
+    await ir(page, 'mi-perfil');
+    const bloque = page.getByTestId('bloque-suscripcion');
+    await expect(bloque).toContainText('671,50 €/año', { timeout: 30_000 });
+    await expect(bloque).not.toContainText('79 €');
+    responde = false;
+    await page.reload();
+    await expect(bloque).toContainText('79 €/mes', { timeout: 30_000 });
+  });
+
   // Todo ficticio: se mira con qué sesión sale cada llamada a Supabase Auth.
   test('cambiar la contraseña no sustituye la sesión, y cerrar las demás nunca cierra esta', async ({ page }) => {
     const llamadas: string[] = [];

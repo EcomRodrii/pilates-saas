@@ -7,6 +7,7 @@ import { slugsEstudiosIndexables } from '@/lib/seo/estudio-indexable-servidor';
 import { directorioDeEstudios } from '@/lib/descubrir/servidor';
 import { ARTICULOS, CATEGORIAS, ultimaActualizacion, urlArticulo } from '@/lib/ayuda/registro';
 import { imagenesSitemap } from '@/lib/recursos/schema';
+import { imagenesDePagina } from '@/lib/seo/imagenes-web';
 import { aprobadasDe, rutaGestionada, rutaPublica, VARIABLE_APROBADAS } from '@/lib/editions/publicacion';
 
 // Refrescar altas y cambios de publicación sin esperar al siguiente despliegue.
@@ -41,9 +42,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const estaticas: MetadataRoute.Sitemap = PAGINAS.filter((p) =>
     visible(p.path) && !debeRedirigirPanelAAdmin(hostPublico, p.path),
   ).map((p) => {
-    // La portada de cada guía de /recursos (sitemap de imágenes). Solo las
-    // guías tienen: el resto de páginas no lleva una imagen propia que indexar.
-    const images = imagenesSitemap(p.path);
+    // Sitemap de imágenes: la portada de cada guía de /recursos y las imágenes
+    // propias de la home, de cada función y de cada solución.
+    const images = [...imagenesSitemap(p.path), ...imagenesDePagina(p.path).map((i) => i.url)];
     return {
       url: urlDe(p.path),
       changeFrequency: p.changeFrequency,

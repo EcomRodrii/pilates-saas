@@ -5,6 +5,7 @@ import { Cabecera } from '@/components/home-nueva/cabecera';
 import { MedicionPaginasPublicas } from '@/components/seo/MedicionPaginasPublicas';
 import { RevelarWeb } from '@/components/web/revelar-web';
 import { PieWeb } from '@/components/web/PieWeb';
+import { FranjaOferta } from '@/components/web/FranjaOferta';
 import { FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { CTA_ALTA } from '@/lib/landing/founding-gratis';
 import '@/components/home-nueva/figma.css';
@@ -37,11 +38,12 @@ export function Boton({ href, children, tipo = 'verde' }: { href: string; childr
 }
 
 /** `piezas`: la página lleva piezas de producto de la home (`.wh`, components/web/home/piezas.tsx); `hub.css` les pone la paleta menta. */
-export function HubShell({ fija, piezas, children }: { fija: 'producto' | 'soluciones'; piezas?: boolean; children: ReactNode }) {
+export function HubShell({ fija, piezas, children }: { fija: 'producto' | 'soluciones' | 'precios' | 'otra'; piezas?: boolean; children: ReactNode }) {
   return (
     <div className={piezas ? 'lf hx wh' : 'lf hx'}>
       <RevelarWeb />
       <MedicionPaginasPublicas />
+      <FranjaOferta />
       <Cabecera fija={fija} />
       <main>{children}</main>
       <PieWeb />

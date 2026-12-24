@@ -16,8 +16,8 @@ import { MUTED } from '@/components/landing/theme';
  */
 export function PanelOscuro({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <div style={{ background: '#1A1D14', border: '1px solid rgba(255,255,255,.1)', borderRadius: 20, padding: 'clamp(18px,2.2vw,24px)' }}>
-      <div style={{ fontWeight: 600, fontSize: 11.5, color: 'rgba(255,255,255,.5)', marginBottom: 16 }}>{titulo}</div>
+    <div style={{ background: '#0A2014', borderRadius: 24, padding: 'clamp(20px,3vw,36px)' }}>
+      <div style={{ fontWeight: 500, fontSize: 17, letterSpacing: '-.012em', color: '#fff', marginBottom: 18 }}>{titulo}</div>
       {children}
     </div>
   );
@@ -27,9 +27,9 @@ export function PanelOscuro({ titulo, children }: { titulo: string; children: Re
 export function PanelClaro({ titulo, nota, children }: { titulo: string; nota?: string; children: React.ReactNode }) {
   return (
     <figure style={{ margin: '28px 0', background: '#fff', border: '1px solid #DCE8E1', borderRadius: 20, padding: 'clamp(20px,2.6vw,28px)', overflow: 'hidden' }}>
-      <figcaption style={{ fontWeight: 600, fontSize: 11.5, color: '#62736A', marginBottom: 18 }}>{titulo}</figcaption>
+      <figcaption style={{ fontWeight: 500, fontSize: 18, letterSpacing: '-.012em', color: '#0B1A12', marginBottom: 18 }}>{titulo}</figcaption>
       {children}
-      {nota && <p style={{ margin: '18px 0 0', fontSize: 12.5, lineHeight: 1.5, color: MUTED }}>{nota}</p>}
+      {nota && <p style={{ margin: '18px 0 0', fontSize: 14, lineHeight: 1.5, color: MUTED }}>{nota}</p>}
     </figure>
   );
 }
@@ -44,12 +44,12 @@ export function PasoVertical({
   return (
     <div style={{ display: 'flex', gap: 14 }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-        <span className="lp-mono" style={{ width: 28, height: 28, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 500, color: oscuro ? '#0A2014' : '#fff', background: oscuro ? '#BFDCCB' : color }}>{indice}</span>
+        <span style={{ width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, color: oscuro ? '#0A2014' : '#fff', background: oscuro ? '#BFDCCB' : color }}>{indice}</span>
         {!ultimo && <span style={{ flex: 1, width: 2, minHeight: 18, background: oscuro ? 'rgba(255,255,255,.16)' : '#DCE8E1', marginTop: 4 }} />}
       </div>
       <div style={{ paddingBottom: ultimo ? 0 : 18, minWidth: 0 }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, letterSpacing: '-.01em', color: oscuro ? '#fff' : '#0B1A12', marginBottom: children ? 4 : 0 }}>{titulo}</div>
-        {children && <div style={{ fontSize: 13.5, lineHeight: 1.5, color: oscuro ? 'rgba(255,255,255,.66)' : MUTED }}>{children}</div>}
+        <div style={{ fontSize: 16, fontWeight: 500, letterSpacing: '-.01em', color: oscuro ? '#fff' : '#0B1A12', marginBottom: children ? 4 : 0 }}>{titulo}</div>
+        {children && <div style={{ fontSize: 14.5, lineHeight: 1.5, color: oscuro ? 'rgba(255,255,255,.66)' : MUTED }}>{children}</div>}
       </div>
     </div>
   );

@@ -139,6 +139,7 @@ export default function TpvYCajaPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Empieza con efectivo y Bizum"
         body="Abre la caja con un fondo de prueba, vende un bono y cierra el día. El datáfono de Stripe lo conectas cuando quieras."
       />
