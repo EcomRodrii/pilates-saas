@@ -109,6 +109,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       identificarEnSentry(session);
       identificarEnPosthogSiHaySesion(session);
       if (session) { setSinConexion(false); setLoading(false); }
+      // Sin `await` y sin volver a pedir la sesión: dentro de este callback se bloquearía.
+      if (session) void import('@/lib/notifications/push-client').then((m) => m.reconciliarPushPanel(session.access_token)).catch(() => {});
     });
 
     return () => subscription.unsubscribe();

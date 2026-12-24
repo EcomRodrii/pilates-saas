@@ -8,7 +8,7 @@ const falso = (codigo: string) => `data:text/javascript,${encodeURIComponent(cod
 const DOBLES: Record<string, string> = {
   '@/lib/nativo/puente': falso(`export const esAppNativa = () => globalThis.nativa;`),
   '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => ({});`),
-  '@/lib/notifications/push-client': falso(`export const confirmarSuscripcion = 0, esIOS = 0, esStandalone = 0, estadoPermiso = 0, pushSoportado = 0, urlBase64ToUint8Array = 0;
+  '@/lib/notifications/push-client': falso(`export const confirmarSuscripcion = 0, esIOS = 0, esStandalone = 0, estadoPermiso = 0, pushSoportado = 0, suscripcionRegistradaEnServidor = 0, urlBase64ToUint8Array = 0;
     export const soltarDispositivoEnServidor = () => globalThis.bajaWeb();`),
   '@/lib/student/push-estado': falso(`export const tocaRenovarPush = 0;`),
   '@/lib/student/push-nativo': falso(`export const activarPushNativo = 0, contextoPushNativo = 0, desactivarPushNativo = 0, renovarPushNativo = 0;

@@ -100,3 +100,11 @@ test('tras reinstalar no hay registro guardado: se quita en el iPhone y no se bo
   assert.deepEqual(pasos, ['quitar-en-iphone']);
   assert.deepEqual(bajas, []);
 });
+
+test('si entra OTRA cuenta, el iPhone pasa a ella ya, sin esperar a la renovación diaria', async () => {
+  empezar();
+  guardado.set('tentare:push-nativo:endpoint', 'apns://app.tentare/abc');
+  guardado.set('tentare:push-nativo:renovado', `otra|${Date.now()}`);
+  await push.renovarPushNativo('estudio');
+  assert.equal(altas, 1);
+});

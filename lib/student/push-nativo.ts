@@ -8,6 +8,7 @@
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { datosRegistroToken, permisoPushNativo, quitarPushNativo, registrarPushNativo } from '@/lib/nativo/puente';
+import { usuarioDe } from '@/lib/notifications/push-dueno';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
 
 /** El endpoint con el que el servidor guardó ESTE dispositivo (`apns://…`). Uno por app y aparato. */
@@ -30,15 +31,16 @@ async function registrar(studioId: string): Promise<Resultado> {
     if ('error' in t) return { ok: false, motivo: t.error === 'permiso-denegado' ? 'denied' : 'error', detalle: t.error };
     const nativo = await datosRegistroToken(t.token);
     if (!nativo) return { ok: false, motivo: 'error', detalle: 'sin identificador de la app' };
+    const cabeceras = await portalAuthHeader();
     const res = await fetch('/api/notifications/subscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
+      headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, nativo, userAgent: 'TentareApp iOS' }),
     });
     const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
     if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
     escribir(CLAVE_ENDPOINT, datos.endpoint);
-    escribir(CLAVE_RENOVADO, String(Date.now()));
+    escribir(CLAVE_RENOVADO, `${usuarioDe(cabeceras) ?? ''}|${Date.now()}`);
     return { ok: true };
   } catch {
     return { ok: false, motivo: 'error', detalle: 'No se ha podido registrar este iPhone. Inténtalo de nuevo.' };
@@ -123,10 +125,12 @@ export async function soltarPushNativo(esperaMs = ESPERA_BAJA_MS): Promise<void>
  */
 export async function renovarPushNativo(studioId: string): Promise<void> {
   if (avisosNativosApagados() || (await permisoPushNativo()) !== 'granted') return;
+  const auth = await portalAuthHeader();
+  if (!auth.Authorization) return;
   if (leer(CLAVE_ENDPOINT)) {
-    const ultima = Number(leer(CLAVE_RENOVADO) ?? 'NaN');
-    if (!tocaRenovarPush(Number.isFinite(ultima) ? ultima : null, Date.now())) return;
+    // La marca es de UNA cuenta: si entra otra, el token pasa a ella ya, no mañana.
+    const [de, hora] = (leer(CLAVE_RENOVADO) ?? '').split('|');
+    if (de === (usuarioDe(auth) ?? '') && hora && !tocaRenovarPush(Number(hora), Date.now())) return;
   }
-  if (!(await portalAuthHeader()).Authorization) return;
   await registrar(studioId).catch(() => undefined);
 }

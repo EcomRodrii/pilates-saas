@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ContextoPush } from '../student/push-estado.ts';
+import { anotarDueno, anular, duenoDe, enAmbito, reconciliarPush, usuarioDe, type AmbitoPush } from './push-dueno.ts';
 
 type Headers = () => Promise<Record<string, string>>;
 
@@ -55,12 +56,14 @@ export async function activarPush(studioId: string, getHeaders: Headers): Promis
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(clave) as BufferSource,
     });
+    const cabeceras = await getHeaders();
     const res = await fetch('/api/notifications/subscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await getHeaders()) },
+      headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
     });
     if (!res.ok) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
+    anotarDueno(reg, usuarioDe(cabeceras));
     return { ok: true };
   } catch (e) {
     return { ok: false, motivo: 'error', detalle: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
@@ -141,9 +144,16 @@ export async function confirmarSuscripcion(
   if (!sub) return false;
   const enServidor = await suscripcionRegistradaEnServidor(sub.endpoint, getHeaders);
   if (enServidor === null) return false; // No afirmar «activado» sin poder verificarlo.
-  if (enServidor) return true;
-  if (!studioId) return false;
-  return registrarSuscripcionEnServidor(studioId, sub, getHeaders);
+  if (!enServidor && !(studioId && await registrarSuscripcionEnServidor(studioId, sub, getHeaders))) return false;
+  if (reg) anotarDueno(reg, usuarioDe(await getHeaders()));
+  return true;
+}
+
+/** Al entrar en el panel o Manager: fuera las suscripciones que dejó otra cuenta. */
+export async function reconciliarPushPanel(token: string): Promise<void> {
+  const cabeceras = { Authorization: `Bearer ${token}` };
+  const usuario = usuarioDe(cabeceras);
+  if (usuario) await reconciliarPush('panel', usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras));
 }
 
 /** Contexto para el PANEL (service worker de scope raíz). */
@@ -158,24 +168,30 @@ export async function contextoPushPanel(studioId: string, getHeaders: Headers): 
 
 /**
  * Al cerrar sesión: este dispositivo deja de recibir los avisos de esa cuenta.
- * Se borra la fila del servidor (no la suscripción del navegador, para que al
- * volver a entrar no haya que pedir permiso otra vez). Hay que llamarla ANTES de
- * `signOut`: sin sesión el servidor no sabría de quién es la fila. Best-effort.
+ * Se borra la fila del servidor y la suscripción del navegador se conserva, para
+ * no volver a pedir permiso. Si el servidor no la borra (sin red, sesión ya
+ * muerta), se anula en el navegador. Hay que llamarla ANTES de `signOut`.
  */
-export async function soltarDispositivoEnServidor(getHeaders: Headers): Promise<void> {
+export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: AmbitoPush = 'panel'): Promise<void> {
   if (!pushSoportado()) return;
   try {
-    const cabeceras = await getHeaders();
-    if (!cabeceras.Authorization) return;
-    const regs = await navigator.serviceWorker.getRegistrations();
-    for (const reg of regs) {
-      const sub = await reg.pushManager.getSubscription();
-      if (!sub) continue;
-      await fetch('/api/notifications/subscribe', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json', ...cabeceras },
-        body: JSON.stringify({ endpoint: sub.endpoint }),
-      });
+    const cabeceras = await getHeaders().catch((): Record<string, string> => ({}));
+    const usuario = usuarioDe(cabeceras);
+    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+      try {
+        const sub = await reg.pushManager.getSubscription();
+        if (!sub) continue;
+        const borrada = !!cabeceras.Authorization && await fetch('/api/notifications/subscribe', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', ...cabeceras },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+          signal: AbortSignal.timeout(4000),
+        }).then((r) => r.ok, () => false);
+        // Lo de la otra app (panel ↔ alumna) puede ser de otra cuenta: solo si consta que es suyo.
+        if (!enAmbito(reg, ambito) && !(usuario && duenoDe(reg) === usuario)) continue;
+        if (borrada) anotarDueno(reg, '');
+        else await anular(reg, sub);
+      } catch { /* uno no puede dejar sin soltar a los demás */ }
     }
   } catch { /* cerrar sesión no puede depender de esto */ }
 }
