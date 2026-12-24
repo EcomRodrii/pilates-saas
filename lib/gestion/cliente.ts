@@ -64,7 +64,7 @@ async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+export const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
 
 export type EstadoSesionGestion =
   | { tipo: 'ok'; sesion: SesionGestion }
@@ -113,7 +113,7 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
   };
 }
 
-function comprobar(res: Response, que: string): void {
+export function comprobar(res: Response, que: string): void {
   if (res.status === 401) throw new ErrorGestion('sin-sesion');
   if (!res.ok) throw new ErrorGestion('servidor', `${que} ${res.status}`);
 }

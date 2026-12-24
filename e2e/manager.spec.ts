@@ -167,6 +167,59 @@ test('instructor: su agenda y, aparte, el calendario de todo el estudio en solo 
   expect(registro.sinSembrar).toEqual([]);
 });
 
+test('instructor: sus clientes, la ficha y la salud solo cuando la pide', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR' });
+  const acciones: string[] = [];
+  await page.route('**/api/portal/instructora/alumnas', (r) => {
+    const b = r.request().postDataJSON() as { accion: string; slug: string };
+    acciones.push(`${b.accion}:${b.slug}`);
+    const json = (body: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    if (b.accion === 'listar') return json({ alumnas: [{ socioId: 's1', nombre: 'Laura M.', fotoUrl: null, primeraClase: true, proxima: null }] });
+    if (b.accion === 'ficha') return json({ socioId: 's1', nombre: 'Laura M.', fotoUrl: null, primeraClase: true, tieneCuenta: false, proximas: [], pasadas: [] });
+    return json({ consentimiento: 'VIGENTE', semaforo: 'AMBAR', avisos: [{ etiqueta: 'Lumbalgia', zona: null, severidad: 'MEDIA', restricciones: [] }], notas: [] });
+  });
+  await page.goto('/manager/clientes');
+  await page.getByTestId('mi-cliente').tap({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Laura M.', level: 1 })).toBeVisible();
+  expect(acciones).not.toContain('salud:pilates-centro');
+
+  await page.getByRole('button', { name: 'Ver sus avisos de salud' }).tap();
+  await expect(page.getByTestId('aviso-salud')).toContainText('Lumbalgia');
+  expect(acciones).toContain('salud:pilates-centro');
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('instructor: desde «Más» ficha, apunta una ausencia y marca su disponibilidad', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR' });
+  const escrito: string[] = [];
+  const responder = (ruta: string, respuesta: (accion: string) => unknown) =>
+    page.route(`**/api/portal/instructora/${ruta}`, (r) => {
+      const { accion } = r.request().postDataJSON() as { accion: string };
+      escrito.push(`${ruta}:${accion}`);
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(respuesta(accion)) });
+    });
+  await responder('fichaje', (accion) => ({
+    estado: { abierta: accion === 'entrada' ? { id: 'j1', checkInAt: new Date().toISOString(), requiereRevision: false } : null, proxima: null, ventanaMinutos: 10, hoy: { minutosCerrados: 0, jornadasCerradas: 0 }, relacion: 'CONTRATADA' },
+  }));
+  await responder('ausencias', (accion) => (accion === 'leer' ? { items: [] } : { ok: true, clasesAfectadas: 0 }));
+  await responder('disponibilidad', (accion) => (accion === 'leer' ? { celdas: [] } : { ok: true, guardadas: 1 }));
+
+  await page.goto('/manager/mas');
+  await page.getByRole('link', { name: 'Fichar' }).tap({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Fichar entrada' }).tap();
+  await expect(page.getByTestId('fichaje-estado')).toHaveAttribute('data-abierta', 'true');
+
+  await page.goto('/manager/ausencias');
+  await page.getByRole('button', { name: 'Guardar ausencia' }).tap({ timeout: 60_000 });
+  await expect.poll(() => escrito).toContain('ausencias:crear');
+
+  await page.goto('/manager/disponibilidad');
+  await page.locator('[data-celda]').first().tap({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Guardar disponibilidad' }).tap();
+  await expect.poll(() => escrito).toContain('disponibilidad:guardar');
+  expect(registro.sinSembrar).toEqual([]);
+});
+
 test('sin red: abre con lo último leído, dice desde cuándo y no ofrece marcar', async ({ page, context }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');

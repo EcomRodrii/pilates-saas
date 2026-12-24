@@ -164,7 +164,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
     <Contexto.Provider value={contexto}>
       <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol}>
         <div className="gm-contenido">{children}</div>
-        <BarraManager llegadas={contexto.sesion.capacidades.llegadas} clientes={contexto.sesion.capacidades.clientes} />
+        <BarraManager llegadas={contexto.sesion.capacidades.llegadas} clientes={contexto.sesion.capacidades.clientes || contexto.sesion.rol === 'INSTRUCTOR'} />
       </div>
     </Contexto.Provider>
   );

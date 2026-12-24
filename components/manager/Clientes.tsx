@@ -8,40 +8,20 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { useManager } from './contexto';
+import { Fallo, useServidor } from './use-servidor';
+import { MiCliente, MisClientes } from './MisClientes';
 import { Cabecera, Esqueleto, Seccion, Vacio } from './piezas';
-import { ErrorGestion, leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
+import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
 import { fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 
-/** Lee del servidor y repite al pulsar «Reintentar». Una respuesta atrasada no pisa a la nueva. */
-function useServidor<T>(cargar: () => Promise<T>) {
-  const { alCaducar } = useManager();
-  const [estado, setEstado] = useState<{ de: () => Promise<T>; datos?: T; error?: 'sin-red' | 'servidor' } | null>(null);
-  const [vuelta, setVuelta] = useState(0);
-  useEffect(() => {
-    let vivo = true;
-    cargar().then(
-      (datos) => { if (vivo) setEstado({ de: cargar, datos }); },
-      (e) => {
-        if (!vivo) return;
-        if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') { alCaducar(); return; }
-        setEstado({ de: cargar, error: e instanceof ErrorGestion && e.tipo === 'sin-red' ? 'sin-red' : 'servidor' });
-      },
-    );
-    return () => { vivo = false; };
-  }, [cargar, vuelta, alCaducar]);
-  return { datos: estado?.datos, error: estado?.de === cargar ? estado.error : undefined, reintentar: () => { setEstado(null); setVuelta((v) => v + 1); } };
-}
-
-function Fallo({ error, reintentar }: { error: 'sin-red' | 'servidor'; reintentar: () => void }) {
-  return (
-    <Vacio titulo={error === 'sin-red' ? 'Sin conexión' : 'No hemos podido cargarlo'}>
-      <button type="button" className="gm-boton" onClick={reintentar}>Reintentar</button>
-    </Vacio>
-  );
-}
-
+/** El instructor ve solo a los clientes de sus clases, por su propia ruta. */
 export function Clientes() {
+  const { sesion } = useManager();
+  return sesion.capacidades.clientes ? <ClientesDelEquipo /> : <MisClientes />;
+}
+
+function ClientesDelEquipo() {
   const [texto, setTexto] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -77,7 +57,12 @@ export function Clientes() {
 }
 
 export function FichaClienta() {
+  const { sesion } = useManager();
   const { id } = useParams<{ id: string }>();
+  return sesion.capacidades.clientes ? <FichaDelEquipo id={id} /> : <MiCliente socioId={id} />;
+}
+
+function FichaDelEquipo({ id }: { id: string }) {
   const cargar = useCallback(() => leerFichaClienta(id), [id]);
   const { datos, error, reintentar } = useServidor(cargar);
   const fila = (texto: string, detalle: string, href: string) => (
