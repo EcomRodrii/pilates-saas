@@ -179,7 +179,10 @@ export default function FichaClasePage() {
   // Cuota vencida sin pagar (I-021): se le pide pagar esa y no se le ofrece NINGUNA cuota; la clase suelta y los
   // bonos siguen siendo suyos.
   const cuotaPendiente = clase && !bono && !pagaRecuperacion ? cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy, clase.tipoClaseId) : null;
-  const planesQueSeLeVenden = (data?.planesTarifa ?? []).filter((p) => !cuotaPendiente || p.tipo !== 'MENSUAL');
+  // Qué se le vende se decide SIN mirar la clase, como el servidor: debiendo una cuota no se le cobra ninguna, cubra o
+  // no esta clase la que debe. El aviso y el botón de pagar sí son de la que la cubre.
+  const debeCuota = !!cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy);
+  const planesQueSeLeVenden = (data?.planesTarifa ?? []).filter((p) => !debeCuota || p.tipo !== 'MENSUAL');
   // La tarjeta «Cómo vienes» afirma que algo suyo la cubre: se le pregunta al servidor, como hace la hoja.
   const { estado: coberturaFicha } = useCoberturaReserva({
     activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa' || (disp === 'lista-espera' && !empezada)),
