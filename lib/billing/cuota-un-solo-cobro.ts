@@ -65,6 +65,20 @@ export const MENSAJE_BONO_PAGADO_SIN_ENTREGAR =
   'Ya has pagado este bono y lo estamos terminando de entregar. No vuelvas a pagarlo: podrás usarlo en cuanto aparezca en tus bonos. Si no aparece, escribe al estudio.';
 
 /**
+ * ¿Este bono exige que quien no tiene ficha confirme su correo? Sin cuenta se sigue pagando la clase suelta (PUNTUAL, o
+ * un bono de una sesión que paga esa clase) y la de prueba.
+ */
+export function bonoExigeCorreo(
+  plan: { tipo: string; sesiones?: number | null; es_prueba?: boolean | null }, sesionClaseId: unknown,
+): boolean {
+  return plan.tipo === 'BONO' && plan.es_prueba !== true && !(sesionClaseId && plan.sesiones === 1);
+}
+export const BONO_SIN_CORREO = {
+  error: 'Para comprar un bono, confirma tu correo: entra con él y te mandamos un código de 6 cifras. No te hemos cobrado nada.',
+  codigo: 'confirma-correo',
+};
+
+/**
  * Qué se le contesta a quien va a pagar un bono que ya pagó y aún no tiene; `null` = puede seguir. Si el pago es el de
  * la app para ESTA clase, se devuelve su `pi` y la pantalla pasa a confirmar la plaza. Nunca otro cobro ni «agotado».
  */

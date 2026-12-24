@@ -282,7 +282,7 @@ test('1c · Recibos: con una sesión anterior abierta por otro importe, la cierr
 const PLANES = [
   { id: 'plan-bono', studio_id: STUDIO, nombre: 'Bono 10', precio: 90, activo: true, tipo: 'BONO', matricula: 0, es_prueba: false },
   { id: 'plan-mensual', studio_id: STUDIO, nombre: 'Mensual', precio: 60, activo: true, tipo: 'MENSUAL', matricula: 0, es_prueba: false },
-  { id: 'plan-suelta', studio_id: STUDIO, nombre: 'Clase suelta', precio: 15, activo: true, tipo: 'BONO', matricula: 0, es_prueba: false },
+  { id: 'plan-suelta', studio_id: STUDIO, nombre: 'Clase suelta', precio: 15, activo: true, tipo: 'BONO', sesiones: 1, matricula: 0, es_prueba: false },
 ];
 
 for (const caso of [
@@ -572,9 +572,25 @@ test('2n · Bono sin clase de una INVITADA (solo email): no usa el ancla, nadie 
     method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioEmail: 'invitada-bono@example.com', socioNombre: 'Invitada' },
   });
   sinRechazos(r, db);
+  assert.equal(r.status, 409, contexto(r, db));
+  assert.equal(r.json.codigo, 'confirma-correo', 'un bono pide antes confirmar el correo');
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 0);
+});
+
+test('2r · Bono sin ficha con el correo confirmado (app): se cobra a ese correo y mirando sus otros cobros', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  db.tablas.socios.length = 0;
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  cobrosConEstado({});
+  const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+  const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioEmail: USUARIO.email, socioNombre: 'Cliente', mayorDeEdad: true }, headers: BEARER,
+  });
+  sinRechazos(r, db);
   assert.equal(r.status, 200, contexto(r, db));
-  assert.deepEqual(filasCompra(db), [], 'sin socia del token no hay fila de compra');
-  assert.match(peticiones('POST', '/v1/payment_intents')[0].idempotencia ?? '', /^checkout-embebido-v2-/, 'la invitada sigue con su clave de siempre');
+  unaPeticion('POST', '/v1/payment_intents', r, db);
+  assert.ok(peticiones('GET', '/v1/checkout/sessions').length >= 1, 'mira los cobros web de ese correo');
 });
 
 test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior antes de abrir otro', { skip: omitir }, async () => {
@@ -598,7 +614,7 @@ test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior 
   assert.equal(peticiones('POST', '/v1/payment_intents').length, 2);
 });
 
-async function comprarBonoEnLaWebSinFicha(headers: Record<string, string>, socioEmail?: string) {
+async function comprarBonoEnLaWebSinFicha(headers: Record<string, string>, socioEmail?: string, estado = 200) {
   const db = baseEstudio({ planes_tarifa: PLANES });
   db.tablas.socios.length = 0;
   db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
@@ -609,7 +625,12 @@ async function comprarBonoEnLaWebSinFicha(headers: Record<string, string>, socio
     method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioNombre: 'Cliente', mayorDeEdad: true, ...(socioEmail ? { socioEmail } : {}) }, headers,
   });
   sinRechazos(r, db);
-  assert.equal(r.status, 200, contexto(r, db));
+  assert.equal(r.status, estado, contexto(r, db));
+  if (estado !== 200) {
+    assert.equal(r.json.codigo, 'confirma-correo');
+    assert.equal(peticiones('POST', '/v1/checkout/sessions').length, 0);
+    return null as never;
+  }
   return unaPeticion('POST', '/v1/checkout/sessions', r, db);
 }
 
@@ -620,10 +641,9 @@ test('2o · Bono en la web con sesión y sin ficha: va a su correo, con clave y 
   assert.ok(peticiones('GET', '/v1/checkout/sessions').length >= 2, 'la guarda lista antes y después de crear');
 });
 
-test('2p · Bono en la web sin sesión, o con otro correo escrito: no se usa el de nadie', { skip: omitir }, async () => {
-  assert.equal(parametrosDe(await comprarBonoEnLaWebSinFicha({})).customer_email, undefined);
-  assert.equal(peticiones('GET', '/v1/checkout/sessions').length, 0);
-  assert.equal(parametrosDe(await comprarBonoEnLaWebSinFicha(BEARER, 'otra@example.com')).customer_email, 'otra@example.com');
+test('2p · Bono en la web sin sesión, o con otro correo escrito: primero se confirma, sin cobro', { skip: omitir }, async () => {
+  await comprarBonoEnLaWebSinFicha({}, 'otra@example.com', 409);
+  await comprarBonoEnLaWebSinFicha(BEARER, 'otra@example.com', 409);
   assert.equal(peticiones('GET', '/v1/checkout/sessions').length, 0);
 });
 

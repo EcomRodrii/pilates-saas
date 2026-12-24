@@ -22,7 +22,7 @@ import {
   type PeticionCheckout,
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
-import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
+import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
@@ -528,13 +528,15 @@ export async function POST(req: NextRequest) {
         ));
       }
     }
-    // Primer bono con la sesión abierta y aún sin ficha: la web no manda el correo, y sin él no había ni clave ni
-    // guarda de un solo cobro (dos pestañas, dos cargos). El correo de su sesión ya está demostrado.
+    // Un bono sin ficha solo se vende al correo demostrado (el de su sesión): con él hay clave y guarda de un solo cobro.
+    // Sin confirmar solo pasa lo que es una clase suelta o de prueba (`bonoExigeCorreo`).
     if (!socioId && plan.tipo === 'BONO') {
       const correo = (await verificarUsuarioSupabase(req))?.email.toLowerCase() ?? null;
       if (correo && (!socioEmail || socioEmail === correo)) {
         socioEmail = correo;
         emailConfirmadoDeCuota = correo;
+      } else if (bonoExigeCorreo(plan, body.sesionId)) {
+        return conCorsWidget(req, NextResponse.json(BONO_SIN_CORREO, { status: 409 }));
       }
     }
     // Gemelo de checkout-embebido: un bono ya cobrado y sin entregar se dice antes que nada de lo que daría otra

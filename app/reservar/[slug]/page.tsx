@@ -844,6 +844,8 @@ export default function ReservarPage() {
   const campoCodigoRef = useRef<HTMLInputElement>(null);
   const [datosCobro, setDatosCobro] = useState<{ total: number | null; motivoCodigo: string | null }>({ total: null, motivoCodigo: null });
   const [datosError, setDatosError] = useState('');
+  // Un bono sin cuenta pide antes el código del correo (lo decide el servidor, `confirma-correo`).
+  const [bonoPorConfirmar, setBonoPorConfirmar] = useState(false);
   const [datosCargando, setDatosCargando] = useState(false);
   // "Información adicional" (diseño "Tentare Portal Reservas"): datos de perfil
   // opcionales del checkout sin login — conflicto aprobado ("con migración",
@@ -1926,6 +1928,7 @@ export default function ReservarPage() {
     setDatosPlan(null);
     setDatosClientSecret(null);
     setDatosError('');
+    setBonoPorConfirmar(false);
     setDatosInfoAdicional({ genero: '', comoConociste: '', codigoPostal: '', fechaNacimiento: '' });
     setPagoWebSinLogin(false);
     if (!autenticado) {
@@ -2089,8 +2092,9 @@ export default function ReservarPage() {
   // elegido de `planesComprablesParaReservar` (clase suelta o bono); no existe
   // un camino "reservar gratis sin cuenta" para clases que no exigen plan —
   // deferred a propósito, fuera del alcance de esta pieza.
-  async function handleDatosContinuar() {
+  async function handleDatosContinuar(correoConfirmado?: string) {
     if (!bookingSesionId || !datosPlan || !studio?.id || datosCargando) return;
+    const correo = correoConfirmado ?? loginForm.email.trim();
     // Diseño "Tentare Portal Reservas": UN solo campo "Nombre y apellido", no
     // Nombre/Apellidos por separado — `loginForm.apellidos` ya no se usa en
     // este flujo (se queda en el tipo/estado compartido, vacío, sin romper el
@@ -2107,12 +2111,13 @@ export default function ReservarPage() {
     try {
       const res = await fetch('/api/public/checkout-embebido', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // La sesión solo viaja al comprar un bono: es como el servidor sabe que el correo está confirmado.
+        headers: { 'Content-Type': 'application/json', ...(datosPlan.tipo === 'BONO' && !datosPlan.esPrueba ? await portalAuthHeader() : {}) },
         body: JSON.stringify({
           studioId: studio.id,
           planId: datosPlan.id,
           sesionId: bookingSesionId,
-          socioEmail: loginForm.email.trim(),
+          socioEmail: correo,
           socioNombre: loginForm.nombre.trim(),
           // Antes se validaba y se TIRABA: la ficha que crea el webhook
           // quedaba sin teléfono aunque la persona lo acabara de escribir.
@@ -2141,8 +2146,10 @@ export default function ReservarPage() {
           ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
-      const data = await res.json() as { clientSecret?: string; error?: string; total?: number; motivoCodigo?: string };
+      const data = await res.json() as { clientSecret?: string; error?: string; codigo?: string; total?: number; motivoCodigo?: string };
+      if (data.codigo === 'confirma-correo') { setBonoPorConfirmar(true); return; }
       if (!data.clientSecret) { setDatosError(data.error ?? 'No se ha podido iniciar el pago.'); return; }
+      setBonoPorConfirmar(false);
       setDatosClientSecret(data.clientSecret);
       setDatosCobro({
         total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
@@ -2180,7 +2187,7 @@ export default function ReservarPage() {
     try {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(datosPlan.tipo === 'BONO' && !datosPlan.esPrueba ? await portalAuthHeader() : {}) },
         body: JSON.stringify({
           studioId: studio.id,
           planId: datosPlan.id,
@@ -2233,8 +2240,11 @@ export default function ReservarPage() {
     setPagoEnProceso(enProceso);
     // `booking_completed` de una compra lo anota el servidor al entregarla
     // (lib/reservar/compra-en-embudo.ts): aquí contaría dos veces.
-    const token = await pedirToken();
-    await enviarEnlace(loginForm.email, bookingSesionId || undefined, token || undefined);
+    // Quien ya confirmó su correo para comprar el bono no necesita otro código.
+    if (!autenticado) {
+      const token = await pedirToken();
+      await enviarEnlace(loginForm.email, bookingSesionId || undefined, token || undefined);
+    }
     setPagoWebSinLogin(true);
     // Auditoría 22-ago: se ponía 'confirmando' a ciegas. El efecto de polling
     // de abajo sale sin hacer nada si falta el PaymentIntent, el email o el
@@ -2560,8 +2570,8 @@ export default function ReservarPage() {
           studioId: studio?.id,
           planId: plan.id,
           socioId: socia?.socioId ?? null,
-          // Sin ficha, el correo solo viaja en la cuota y es el de la sesión: el servidor compara los dos.
-          socioEmail: socia?.email ?? (plan.tipo === 'MENSUAL' ? correoConfirmado ?? usuarioEmail : null),
+          // Sin ficha, el correo solo viaja en cuotas y bonos y es el de la sesión: el servidor compara los dos.
+          socioEmail: socia?.email ?? (plan.tipo !== 'PUNTUAL' ? correoConfirmado ?? usuarioEmail : null),
           ...(!socia && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
           socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
@@ -4883,7 +4893,7 @@ export default function ReservarPage() {
                 matricula={Number(datosPlan.matricula) || 0}
                 fase={loginStep === 'pago' ? 'pago' : 'datos'}
                 loginForm={loginForm}
-                onChangeLoginForm={patch => { setLoginForm(f => ({ ...f, ...patch })); if (patch.email !== undefined) setDatosError(''); }}
+                onChangeLoginForm={patch => { setLoginForm(f => ({ ...f, ...patch })); if (patch.email !== undefined) { setDatosError(''); setBonoPorConfirmar(false); } }}
                 datosError={datosError}
                 datosCargando={datosCargando}
                 privacidadAceptada={privacidadAceptada}
@@ -4897,7 +4907,16 @@ export default function ReservarPage() {
                 onMostrarCodigo={() => setMostrarCodigo(true)}
                 codigoDescuento={codigoDescuento}
                 onChangeCodigo={setCodigoDescuento}
-                onContinuar={handleDatosContinuar}
+                onContinuar={() => { void handleDatosContinuar(); }}
+                confirmarCorreo={bonoPorConfirmar && datosPlan.tipo === 'BONO' && (
+                  <ConfirmarCorreoCuota
+                    planNombre={datosPlan.nombre}
+                    correoInicial={loginForm.email}
+                    radio={R.pillBtnXs}
+                    enviar={(correo, captchaToken) => enviarEnlace(correo, bookingSesionId || undefined, captchaToken)}
+                    onConfirmado={correo => { setBonoPorConfirmar(false); setLoginForm(f => ({ ...f, email: correo })); void handleDatosContinuar(correo); }}
+                  />
+                )}
                 // "Bonos y mensualidades del estudio" — diseño "Tentare Portal
                 // Reservas": SIEMPRE visible cuando hay al menos un plan PUNTUAL
                 // que cubre la clase (aunque sea uno solo, "Clase suelta" a su

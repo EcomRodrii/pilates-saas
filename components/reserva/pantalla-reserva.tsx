@@ -48,7 +48,7 @@
 // ya resuelta de esa hoja para el iframe embebido (franja visible, safe-area).
 // Este fichero NO lo compila el bundle del widget nativo: sí puede usar las
 // clases `pantalla-reserva-*` de app/globals.css.
-import { useState, useEffect, useId, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useState, useEffect, useId, useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronLeft, Tag, Lock, ShieldCheck, RotateCcw, Check, X, Loader2 } from 'lucide-react';
 import type { PlanTarifa } from '@/lib/types';
 import type { ModoTokens } from '@/lib/portal-modo';
@@ -115,7 +115,7 @@ export function PantallaReserva({
   privacidadAceptada, onTogglePrivacidad, onAbrirPrivacidad,
   exigeMayorDeEdad = false, altaMinima = false, mayorDeEdad = false, onToggleMayorDeEdad,
   mostrarCodigo, onMostrarCodigo, codigoDescuento, onChangeCodigo,
-  onContinuar, pago,
+  onContinuar, pago, confirmarCorreo,
   planesOpciones, planSeleccionadoId, onCambiarPlan, sinCodigo = false,
   spotPicker, infoAdicional, onChangeInfoAdicional,
   ventanaCancelacionHoras = null, radios = RADIOS_POR_DEFECTO, densidadEsc = 1, momence = false,
@@ -168,6 +168,8 @@ export function PantallaReserva({
   codigoDescuento: string;
   onChangeCodigo: (v: string) => void;
   onContinuar: () => void;
+  /** El paso del código por correo, cuando lo que se compra lo exige. */
+  confirmarCorreo?: ReactNode;
   /** Solo se necesita cuando `fase === 'pago'`. */
   pago?: {
     plan: PlanTarifa;
@@ -511,6 +513,7 @@ export function PantallaReserva({
                   {datosError && (
                     <p role="alert" style={{ margin: 0, color: colorError, fontSize: 13 }}>{datosError}</p>
                   )}
+                  {confirmarCorreo}
                 </div>
 
                 {/* "Información adicional" — cerrada por defecto (ver
