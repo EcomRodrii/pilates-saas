@@ -85,6 +85,7 @@ import { estadoParaReservarPublico, piDeClientSecret, RETARDOS_POLL_MS, type Res
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { FichaClaseUnica } from '@/components/reserva/ficha-clase-unica';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
+import { ConfirmarCorreoCuota } from '@/components/reserva/confirmar-correo-cuota';
 import { esApple } from '@/lib/student/enlaces-clase';
 import { cuandoCorto } from '@/lib/reservar/ficha-clase';
 import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
@@ -1156,6 +1157,10 @@ export default function ReservarPage() {
   // aplica el descuento al crear el checkout; aquí solo viaja el texto.
   const [mostrarCodigo, setMostrarCodigo] = useState(false);
   const [codigoDescuento, setCodigoDescuento] = useState('');
+  // Comprar un plan sin ficha, lo que el servidor pide antes de cobrar. La edad, si el estudio no admite menores.
+  const [edadPorDeclarar, setEdadPorDeclarar] = useState<PlanTarifa | null>(null);
+  // Cuota comprada sin ficha: antes de cobrar se confirma el correo, para no vender una que no se puede entregar.
+  const [cuotaPorConfirmar, setCuotaPorConfirmar] = useState<PlanTarifa | null>(null);
 
   // `now` es estable entre ticks del reloj (viene de estado), así que esto no
   // necesita memo: solo cambia de identidad cuando cambia de verdad la hora.
@@ -2513,7 +2518,7 @@ export default function ReservarPage() {
     setAbrirFichaExterna(v => ({ slotId: slot.id, nonce: v.nonce + 1 }));
   }
 
-  async function handleContratarPlan(plan: PlanTarifa) {
+  async function handleContratarPlan(plan: PlanTarifa, correoConfirmado?: string) {
     setStripeError(null);
     // La vista previa del panel no vende: sin esto, `window.top` sacaba el PANEL
     // entero a Stripe (lib/reservar/vista-previa-sin-escrituras.ts).
@@ -2554,7 +2559,9 @@ export default function ReservarPage() {
           studioId: studio?.id,
           planId: plan.id,
           socioId: socia?.socioId ?? null,
-          socioEmail: socia?.email ?? null,
+          // Sin ficha, el correo solo viaja en la cuota y es el de la sesión: el servidor compara los dos.
+          socioEmail: socia?.email ?? (plan.tipo === 'MENSUAL' ? correoConfirmado ?? usuarioEmail : null),
+          ...(!socia && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
           socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
           // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
@@ -2578,7 +2585,7 @@ export default function ReservarPage() {
           bizum: true,
         }),
       });
-      const data = await res.json() as { url?: string; error?: string };
+      const data = await res.json() as { url?: string; error?: string; codigo?: string };
       if (data.url) {
         // Escapa del <iframe> del widget embebido: navegar la propia ventana
         // (window.location) mandaría el checkout de Stripe DENTRO del iframe
@@ -2591,6 +2598,11 @@ export default function ReservarPage() {
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
         (window.top ?? window).location.href = data.url;
+      } else if (data.codigo === 'confirma-correo') {
+        setEdadPorDeclarar(null);
+        setCuotaPorConfirmar(plan);
+      } else if (data.codigo === 'EDAD_NO_DECLARADA') {
+        setEdadPorDeclarar(plan);
       } else {
         setStripeError(data.error ?? 'Error al procesar el pago');
       }
@@ -2931,6 +2943,35 @@ export default function ReservarPage() {
         >
           {stripeError}
         </div>
+      )}
+      {edadPorDeclarar && !socia && (
+        <form
+          key={edadPorDeclarar.id}
+          onSubmit={e => { e.preventDefault(); void handleContratarPlan(edadPorDeclarar); }}
+          style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center' }}
+        >
+          <label style={{ width: '100%', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'flex-start', fontSize: 12, color: 'var(--portal-ink)', cursor: 'pointer' }}>
+            <input type="checkbox" required autoFocus checked={mayorDeEdadDecl} onChange={e => setMayorDeEdadDecl(e.target.checked)} />
+            <span style={{ maxWidth: 360 }}>
+              Tengo 18 años o más. {studio?.nombre ?? 'El estudio'} no admite menores; es una declaración tuya, no te pedimos ningún documento.
+            </span>
+          </label>
+          <button
+            type="submit"
+            disabled={stripeLoading !== null}
+            style={{ height: 40, padding: '0 16px', borderRadius: R.pillBtnXs, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)' }}
+          >
+            Continuar al pago
+          </button>
+        </form>
+      )}
+      {cuotaPorConfirmar && !socia && (
+        <ConfirmarCorreoCuota
+          planNombre={cuotaPorConfirmar.nombre}
+          radio={R.pillBtnXs}
+          enviar={(correo, captchaToken) => enviarEnlace(correo, undefined, captchaToken)}
+          onConfirmado={correo => { setCuotaPorConfirmar(null); void handleContratarPlan(cuotaPorConfirmar, correo); }}
+        />
       )}
       {/* Auditoría vs Momence: código de descuento, plegado por defecto.
           El precio final que se cobra siempre lo decide el servidor al

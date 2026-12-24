@@ -7,6 +7,7 @@ import {
   ChevronRight, ExternalLink, Image as ImageIcon, ImagePlus, Megaphone, Palette, PenLine, ScrollText, Smartphone,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
+import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { pasosMiApp, type DatosMiApp, type IdPasoMiApp, type PasoMiApp } from '@/lib/configuracion/mi-app-pasos';
 import { hrefDeLugar } from '@/lib/configuracion/destino';
 import { Barra, BotonAccion, Etiqueta, Fila, Telefono, Tema, type Accion, type Tono } from './piezas';
@@ -28,6 +29,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
   hrefPresentacion: string;
 }) {
   const { studio, tiposClase, instructores } = useStudio();
+  const conEditor = useInterruptor('editorWeb', studio?.id);
   const pasos = useMemo(() => pasosMiApp(datos), [datos]);
   const paso = (id: IdPasoMiApp) => pasos.find(p => p.id === id)!;
   const url = slug ? `/portal/${encodeURIComponent(slug)}` : null;
@@ -45,11 +47,11 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
     <div className={e.raiz} data-testid="mi-app-escaparate" data-escaparate>
       <Barra titulo="Mi app" Icono={Smartphone} ruta={hrefDeLugar({ tab: 'marca' })}>
         {datos.sinPublicar && <Etiqueta tono="falta">Cambios sin publicar</Etiqueta>}
-        {/* Lo primero: verla, editarla y compartirla. «Editar app» va al editor guiado de hoy, en el paso de la entrada. */}
+        {/* Lo primero: verla, editarla y compartirla. «Editar app» va al mismo editor que «Editar mi página» si está encendido; si no, al guiado. */}
         {url && (
           <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Vista previa</a>
         )}
-        <Link href="/configuracion/apariencia?paso=entrada" className={e.boton}><PenLine size={14} aria-hidden />Editar app</Link>
+        <Link href={conEditor ? '/configuracion/editor-web?pagina=app' : '/configuracion/apariencia?paso=entrada'} className={e.boton}><PenLine size={14} aria-hidden />Editar app</Link>
         {acciones.compartir && <BotonAccion accion={acciones.compartir} clase={e.boton} texto="Compartir enlace" />}
         {datos.appEnTienda && (
           <Link href="/configuracion/apariencia?paso=instalar" className={e.boton}><Smartphone size={14} aria-hidden />Publicar en la App Store</Link>

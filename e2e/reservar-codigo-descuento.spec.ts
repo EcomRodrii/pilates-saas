@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { tokenDeSesion } from './enlace-de-correo';
 import { abrirClaseSinSesion, AHORA, fixtureClaseConPlanPuntual, SLUG, STUDIO_ID } from './reservar-sin-cuenta';
 
 test.use({ timezoneId: 'Europe/Madrid' });
@@ -63,19 +64,18 @@ test('un servidor que no manda el total: el botón sigue con el precio del plan 
 
 // ── La pestaña de planes (el widget «Planes y precios») ─────────────────────
 
-async function abrirPlanes(page: Page) {
+const BONO_10 = { id: 'plan-bono', studioId: STUDIO_ID, nombre: 'Bono 10 clases', tipo: 'BONO', precio: 150, sesiones: 10, activo: true };
+
+async function abrirPlanes(page: Page, soloEste?: { nombre: string } & Record<string, unknown>) {
   await page.clock.install({ time: new Date(`${AHORA}+02:00`) });
   const fixture = fixtureClaseConPlanPuntual();
-  fixture.planesTarifa = [
-    ...fixture.planesTarifa,
-    { id: 'plan-bono', studioId: STUDIO_ID, nombre: 'Bono 10 clases', tipo: 'BONO', precio: 150, sesiones: 10, activo: true },
-  ];
+  fixture.planesTarifa = (soloEste ? [soloEste] : [...fixture.planesTarifa, BONO_10]) as typeof fixture.planesTarifa;
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: STUDIO_ID }) }));
   await page.route('**/api/theme**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }) }));
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) }));
   await page.route('**/api/public/session', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sin sesión' }) }));
   await page.goto(`/reservar/${SLUG}?tab=planes&embed=1`);
-  await expect(page.getByText('Bono 10 clases')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(soloEste?.nombre ?? BONO_10.nombre)).toBeVisible({ timeout: 60_000 });
 }
 
 test('planes: un código caducado se dice ANTES de ir a Stripe, y no se sale a pagar', async ({ page }) => {
@@ -207,3 +207,63 @@ test('con matrícula y céntimos: el botón es el total del servidor (33,76 €)
   await expect(page.getByRole('button', { name: 'Pagar 33,76 € y reservar' })).toBeVisible({ timeout: 15_000 });
 });
 
+test('planes: una cuota sin sesión confirma el correo con un código y sigue al cobro con esa sesión (I-033)', async ({ page }) => {
+  await abrirPlanes(page, { id: 'plan-cuota', studioId: STUDIO_ID, nombre: 'Cuota mensual', tipo: 'MENSUAL', precio: 49, sesiones: null, activo: true });
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+  const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(b) });
+  const usuario = { id: 'auth-p', email: 'persona@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-10-01T10:00:00Z' };
+  let envios = 0;
+  await page.route('**/auth/v1/otp*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    envios++;
+    return r.fulfill(json({}));
+  });
+  await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill(json(usuario)));
+  await page.route('**/api/auth/otp/verificar', (r) => r.fulfill(json({ ok: true, session: { access_token: tokenDeSesion('auth-p'), refresh_token: 'e2e-refresh' } })));
+  // Con sesión y sin ficha: no es alumna todavía.
+  await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin ficha' }, 404)));
+  const checkouts: { socioEmail: unknown; conSesion: boolean }[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    const conSesion = !!r.request().headers().authorization;
+    checkouts.push({ socioEmail: (r.request().postDataJSON() as Record<string, unknown>).socioEmail, conSesion });
+    return r.fulfill(conSesion
+      ? json({ codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa. No te hemos cobrado nada.' }, 409)
+      : json({ codigo: 'confirma-correo', error: 'Confirma tu correo.' }, 409));
+  });
+
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  const correo = page.getByLabel('Para contratar Cuota mensual, confirma tu correo');
+  await expect(correo).toBeVisible({ timeout: 15_000 });
+  await correo.fill('persona@example.com');
+  await page.getByRole('button', { name: 'Mandarme el código' }).click();
+  // Con las seis cifras puestas se comprueba solo.
+  await page.getByLabel(/Escribe el código de 6 cifras/).fill('482913');
+
+  await expect.poll(() => checkouts.length, { timeout: 15_000 }).toBe(2);
+  expect(envios).toBe(1);
+  expect(checkouts[0]).toEqual({ socioEmail: null, conSesion: false });
+  expect(checkouts[1]).toEqual({ socioEmail: 'persona@example.com', conSesion: true });
+  await expect(page.getByText('Ya tienes esta cuota activa. No te hemos cobrado nada.')).toBeVisible({ timeout: 15_000 });
+});
+
+test('planes: un estudio sin menores pide declarar la edad y sigue al pago (I-038)', async ({ page }) => {
+  await abrirPlanes(page);
+  const checkouts: Record<string, unknown>[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    checkouts.push(body);
+    return r.fulfill(body.mayorDeEdad === true
+      ? { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Stripe de prueba' }) }
+      : { status: 422, contentType: 'application/json', body: JSON.stringify({ codigo: 'EDAD_NO_DECLARADA', error: 'Para darte de alta confirma que tienes 18 años o más.' }) });
+  });
+
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  const casilla = page.getByRole('checkbox', { name: /Tengo 18 años o más/ });
+  await expect(casilla).toBeVisible({ timeout: 15_000 });
+  expect(checkouts[0].mayorDeEdad).toBeUndefined();
+
+  await casilla.check();
+  await page.getByRole('button', { name: 'Continuar al pago' }).click();
+  await expect(page.getByText('Stripe de prueba')).toBeVisible({ timeout: 15_000 });
+  expect(checkouts[1].mayorDeEdad).toBe(true);
+});
