@@ -58,7 +58,7 @@ import { euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
 import { cuandoCorto, filasFicha, rolInstructora } from '@/lib/reservar/ficha-clase';
-import { FichaClaseMomence, CAJA_MOMENCE } from '@/components/reserva/ficha-clase-momence';
+import { FichaClaseMomence, CAJA_MOMENCE, type SedeEnElMapa } from '@/components/reserva/ficha-clase-momence';
 import { HeroeClase, estiloChipSobreFoto } from '@/components/reserva/heroe-clase';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
@@ -110,7 +110,7 @@ const etiqueta: CSSProperties = {
 };
 
 export function PantallaReserva({
-  t, onVolver, estudioNombre, ocultarNombreEstudio, estudioDireccion, studioId, clase, precio, matricula = 0, fase,
+  t, onVolver, estudioNombre, ocultarNombreEstudio, estudioDireccion, sede = null, studioId, clase, precio, matricula = 0, fase,
   loginForm, onChangeLoginForm, datosError, datosCargando,
   privacidadAceptada, onTogglePrivacidad, onAbrirPrivacidad,
   exigeMayorDeEdad = false, altaMinima = false, mayorDeEdad = false, onToggleMayorDeEdad,
@@ -132,6 +132,8 @@ export function PantallaReserva({
    * Vacía = solo la sala.
    */
   estudioDireccion: string;
+  /** La sede de esta clase, para el mapa bajo la sala. */
+  sede?: SedeEnElMapa | null;
   /** Solo para validar el código promocional en vivo (`/api/public/validar-codigo-descuento`). */
   studioId: string;
   clase: ClaseParaPantallaReserva;
@@ -432,7 +434,7 @@ export function PantallaReserva({
           {momence ? (
             <FichaClaseMomence
               foto={foto} nombre={clase.nombre} nivel={clase.nivel} inicio={clase.inicio}
-              duracionMinutos={clase.duracionMinutos} sala={clase.salaNombre} direccion={estudioDireccion}
+              duracionMinutos={clase.duracionMinutos} sala={clase.salaNombre} direccion={estudioDireccion} sede={sede}
               filas={filas.filter(f => f.clave !== 'Cuándo' && f.clave !== 'Dónde')} descripcion={clase.descripcion}
             />
           ) : (

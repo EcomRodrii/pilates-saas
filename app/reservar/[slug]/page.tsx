@@ -4812,6 +4812,7 @@ export default function ReservarPage() {
                 estudioNombre={estudioNombre}
                 ocultarNombreEstudio={!embedMode}
                 estudioDireccion={studio?.direccion ?? ''}
+                sede={studio ? { slug, nombre: studio.nombre, direccion: studio.direccion ?? '', ciudad: studio.ciudad ?? '' } : null}
                 studioId={studio?.id ?? ''}
                 clase={{
                   nombre: bookingSesion.tipo?.nombre ?? '',
