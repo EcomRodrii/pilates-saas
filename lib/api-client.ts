@@ -93,6 +93,13 @@ export async function fetchThemePublicado(): Promise<ThemeConfig> {
   });
 }
 
+/** El publicado para un formulario que va a guardar encima: un fallo de lectura es un error, no el tema de fábrica. */
+export async function fetchThemeParaEditar(): Promise<ThemeConfig> {
+  const res = await fetch('/api/theme?estricto=1', { headers: await authHeader() });
+  if (!res.ok) throw new Error('No se pudo cargar el tema publicado');
+  return res.json() as Promise<ThemeConfig>;
+}
+
 export async function guardarThemeBorrador(parche: ThemeDraft): Promise<ThemeConfig> {
   const res = await fetch('/api/theme', {
     method: 'PUT',
@@ -317,8 +324,8 @@ export async function fetchBloquesBorradorTodas(): Promise<Record<PantallaId, Bl
  * Mismo tratamiento que el borrador —`resolverBloques` + `conFijos`— por el
  * mismo motivo: quien lo lea tiene que ver EXACTAMENTE lo que ve el render.
  */
-export async function fetchBloquesPublicado(pantalla: PantallaId): Promise<BloqueHome[]> {
-  const res = await fetch(`/api/portal-bloques?pantalla=${pantalla}&estado=publicado`, { headers: await authHeader() });
+export async function fetchBloquesPublicado(pantalla: PantallaId, estricto = false): Promise<BloqueHome[]> {
+  const res = await fetch(`/api/portal-bloques?pantalla=${pantalla}&estado=publicado${estricto ? '&estricto=1' : ''}`, { headers: await authHeader() });
   if (!res.ok) throw new Error('No se pudieron cargar los bloques publicados del portal');
   return conFijos(resolverBloques(await res.json()), pantalla);
 }

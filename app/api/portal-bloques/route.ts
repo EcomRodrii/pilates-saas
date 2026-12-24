@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
-import { getBloquesBorrador, getBloquesPublicado, guardarBloquesBorrador } from '@/lib/layout-data';
+import { getBloquesBorrador, getBloquesPublicado, getBloquesPublicadoEstricto, guardarBloquesBorrador } from '@/lib/layout-data';
 import { bloqueHomeSchema } from '@/lib/layout-schema';
 import { puedeGestionarPortalHome } from '@/lib/permisos-reglas';
 import { PANTALLA_IDS, type PantallaId } from '@/lib/portal-home-bloques';
@@ -34,6 +34,13 @@ export async function GET(req: NextRequest) {
   const pantalla = pantallaDe(req);
   if (!pantalla) return NextResponse.json({ error: 'Pantalla desconocida' }, { status: 400 });
   const publicado = req.nextUrl.searchParams.get('estado') === 'publicado';
+  if (publicado && req.nextUrl.searchParams.get('estricto') === '1') {
+    try {
+      return NextResponse.json(await getBloquesPublicadoEstricto(sesion.studioId, pantalla));
+    } catch (e) {
+      return errorInterno('portal-bloques:leer', e, 'No se han podido leer los bloques. Vuelve a intentarlo.');
+    }
+  }
   return NextResponse.json(publicado
     ? await getBloquesPublicado(sesion.studioId, pantalla)
     : await getBloquesBorrador(sesion.studioId, pantalla));

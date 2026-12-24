@@ -7,7 +7,7 @@ import { getThemeAction, guardarThemeAction } from '@/lib/actions/theme';
 export async function GET(req: NextRequest) {
   try {
     const draft = req.nextUrl.searchParams.get('draft') === '1';
-    const result = await getThemeAction(draft);
+    const result = await getThemeAction(draft, req.nextUrl.searchParams.get('estricto') === '1');
     return NextResponse.json(result);
   } catch (e) {
     return respuestaDeErrorAccion('theme:GET', e);

@@ -36,33 +36,32 @@ import { tieneFeature } from '@/lib/billing/entitlements';
 import { fetchThemePublicado, publicarThemeApi } from '@/lib/api-client';
 import { mensajeSeguro, ERROR_RED } from '@/lib/errores';
 import type { ThemeConfig } from '@/lib/theme-schema';
-import { subirImagenBienvenida, eliminarImagenBienvenida } from '@/lib/portal-storage';
-import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
-import { CampoImagen } from '@/components/ui/campo-imagen';
 import { btnPrimary, btnSecondary, cardCls, inputCls } from '@/components/configuracion/estilos';
 import {
   ESTILOS, TIPOGRAFIAS, resolverApariencia, temaAppCssText, colorCorregido,
   type AparienciaApp, type EncuadrePortada,
 } from '@/lib/student/apariencia';
 import { hexToHsl, hslToHex } from '@/lib/color-utils';
-import { TITULO_ACCESO_POR_DEFECTO } from '@/lib/student/titulo-acceso';
 import { TEXTO_RESERVAS_Y_WIDGET, TEXTO_SECUNDARIO } from '@/lib/student/textos-apariencia';
 import { MuestraEstilo } from './muestra-estilo';
 import { AppEnElMovil } from './app-en-el-movil';
 import { MiAppDeTienda } from './mi-app-de-tienda';
+import { PortadaApp, TituloEntrada } from './guardado-al-momento';
+import { Segmentado } from './segmentado';
+export { Segmentado };
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { PALETAS } from '@/lib/apariencia/paletas';
 import { pintarBorrador } from '@/lib/apariencia/borrador-en-marco';
 
-const HEX = /^#[0-9a-fA-F]{6}$/;
+export const HEX = /^#[0-9a-fA-F]{6}$/;
 
-interface Borrador { primary: string; secondary: string; app: AparienciaApp }
+export interface Borrador { primary: string; secondary: string; app: AparienciaApp }
 
-function borradorDe(t: ThemeConfig): Borrador {
+export function borradorDe(t: ThemeConfig): Borrador {
   return { primary: t.primary, secondary: t.secondary, app: resolverApariencia(t.appAlumna) };
 }
 
-const mismaApp = (a: AparienciaApp, b: AparienciaApp) =>
+export const mismaApp = (a: AparienciaApp, b: AparienciaApp) =>
   a.estilo === b.estilo && a.tipografia === b.tipografia && a.marca === b.marca && a.boton === b.boton && a.encuadre === b.encuadre && a.acento === b.acento && a.botonColor === b.botonColor;
 
 // El borrador se pinta dentro de la app del iframe con `pintarBorrador`
@@ -131,34 +130,7 @@ function NavegacionEditor({ pasos, paso, onPaso }: { pasos: typeof PASOS; paso: 
   </nav>;
 }
 
-function Segmentado<T extends string>({ etiqueta, valor, opciones, onChange }: {
-  etiqueta: string;
-  valor: T;
-  opciones: readonly { valor: T; texto: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={etiqueta} className="inline-flex w-fit max-w-full flex-wrap rounded-lg border border-border bg-muted/60 p-0.5">
-      {opciones.map(o => (
-        <button
-          key={o.valor}
-          type="button"
-          role="radio"
-          aria-checked={valor === o.valor}
-          onClick={() => onChange(o.valor)}
-          className={cn(
-            'relative min-h-9 rounded-md px-3 text-[13px] font-medium transition-[color,transform] duration-200 active:scale-[.97]',
-            valor === o.valor ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {o.texto}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function CampoColor({ etiqueta, valor, onChange }: { etiqueta: string; valor: string; onChange: (v: string) => void }) {
+export function CampoColor({ etiqueta, valor, onChange }: { etiqueta: string; valor: string; onChange: (v: string) => void }) {
   const valido = HEX.test(valor);
   return (
     <div className="flex items-center gap-3">
@@ -184,7 +156,7 @@ function CampoColor({ etiqueta, valor, onChange }: { etiqueta: string; valor: st
 }
 
 /** Un color a mano para la app, avisando cuando hay que corregirlo para que se lea. */
-function ColorPropio({ etiqueta, valor, app, onChange }: { etiqueta: string; valor: string; app: AparienciaApp; onChange: (v: string) => void }) {
+export function ColorPropio({ etiqueta, valor, app, onChange }: { etiqueta: string; valor: string; app: AparienciaApp; onChange: (v: string) => void }) {
   // Contra el mismo color pasado por HSL: así un redondeo no cuenta como ajuste.
   const hsl = HEX.test(valor) ? hexToHsl(valor) : null;
   const corregido = !!hsl && colorCorregido(valor, app).accent !== hslToHex(hsl);
@@ -202,7 +174,7 @@ const PANTALLAS = [
   { id: 'inicio', texto: 'Inicio', ruta: '' },
   { id: 'entrada', texto: 'Entrada', ruta: '/acceso' },
 ] as const;
-type PantallaId = (typeof PANTALLAS)[number]['id'];
+export type PantallaId = (typeof PANTALLAS)[number]['id'];
 
 /**
  * Con la página oculta, la app del iframe enseña el cartel «Estamos preparando
@@ -231,7 +203,7 @@ function AvisoPaginaOculta() {
   );
 }
 
-function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false }: {
+export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false }: {
   slug: string; css: string; recarga: number; pantalla: PantallaId; onPantalla: (p: PantallaId) => void; paginaOculta?: boolean;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -282,7 +254,7 @@ function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = 
 // ── Pantalla ─────────────────────────────────────────────────────────────────
 
 export function EditorAparienciaApp() {
-  const { studio, updateStudio } = useStudio();
+  const { studio } = useStudio();
   // «Pedir mi app»: apagado de serie (`APP_PROPIA_PEDIR`); sin él, la sección no existe.
   const pedirApp = useInterruptor('pedirApp', studio?.id);
   const rol = useRol();
@@ -294,10 +266,7 @@ export function EditorAparienciaApp() {
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const [recarga, setRecarga] = useState(0);
   const [reciénPublicado, setReciénPublicado] = useState(false);
-  const [subiendo, setSubiendo] = useState(false);
   const [pantalla, setPantalla] = useState<PantallaId>('inicio');
-  const [tituloAcceso, setTituloAcceso] = useState<string | null>(null);
-  const [guardandoTitulo, setGuardandoTitulo] = useState(false);
   const panelNuevo = usePanelNuevo();
   const [paso, setPasoEstado] = useState<PasoAsistente>('estilo');
   // En el paso de la entrada, el móvil enseña la entrada; en el resto, el inicio.
@@ -395,24 +364,6 @@ export function EditorAparienciaApp() {
     } finally {
       setPublicando(false);
     }
-  }
-
-  async function subirPortada(file: File) {
-    setSubiendo(true);
-    const r = await subirImagenBienvenida(studio!.id, file);
-    setSubiendo(false);
-    return r;
-  }
-
-  async function cambiarPortada(url: string | null) {
-    setSubiendo(true);
-    if (url === null) await eliminarImagenBienvenida(studio!.id);
-    const res = await updateStudio({ imagenBienvenidaUrl: url });
-    setSubiendo(false);
-    setAviso(res.ok // toast-no-es-error: el aviso lleva `tipo` y el error se pinta como alert en rojo
-      ? { tipo: 'ok', texto: url ? 'Portada cambiada. Ya la ven tus clientes.' : 'Portada quitada: vuelve la foto por defecto.' }
-      : { tipo: 'error', texto: res.error });
-    if (res.ok) setRecarga(n => n + 1);
   }
 
   const encuadre: EncuadrePortada = borrador.app.encuadre;
@@ -623,44 +574,15 @@ export function EditorAparienciaApp() {
             titulo="La entrada" orden={3}
             detalle="La primera pantalla, donde tus clientes entran o se registran. La foto es la de portada; el titular lo escribes tú."
           >
-            <div className="flex flex-col gap-3">
-              <label htmlFor="titulo-acceso" className="text-[13px] font-medium text-foreground">
-                Titular de la entrada
-              </label>
-              <textarea
-                id="titulo-acceso"
-                rows={3}
-                maxLength={120}
-                value={tituloAcceso ?? studio.tituloAcceso ?? ''}
-                placeholder={TITULO_ACCESO_POR_DEFECTO}
-                onChange={e => { setAviso(null); setTituloAcceso(e.target.value); }}
-                className={cn(inputCls, 'min-h-24 resize-y leading-relaxed')}
-              />
-              <p className="text-[12px] leading-relaxed text-muted-foreground">
-                Una frase corta, en tres renglones como mucho: cada salto de línea se respeta. Si lo dejas vacío,
-                se lee «{TITULO_ACCESO_POR_DEFECTO.replace(/\n/g, ' ')}».
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className={btnSecondary}
-                  disabled={guardandoTitulo || tituloAcceso === null || tituloAcceso === (studio.tituloAcceso ?? '')}
-                  onClick={async () => {
-                    if (tituloAcceso === null) return;
-                    setGuardandoTitulo(true);
-                    const res = await updateStudio({ tituloAcceso: tituloAcceso.trim() || null });
-                    setGuardandoTitulo(false);
-                    setAviso(res.ok // toast-no-es-error: el aviso lleva `tipo` y el error se pinta como alert en rojo
-                      ? { tipo: 'ok', texto: 'Titular guardado. Ya se lee en tu entrada.' }
-                      : { tipo: 'error', texto: res.error });
-                    if (res.ok) { setTituloAcceso(null); setPantalla('entrada'); setRecarga(n => n + 1); }
-                  }}
-                >
-                  {guardandoTitulo ? 'Guardando…' : 'Guardar el titular'}
-                </button>
-                <span className="text-[12px] text-muted-foreground">Se guarda al momento, sin esperar a «Publicar».</span>
-              </div>
-            </div>
+            <TituloEntrada
+              onEditar={() => setAviso(null)}
+              onGuardado={r => {
+                setAviso(r.ok // toast-no-es-error: el aviso lleva `tipo` y el error se pinta como alert en rojo
+                  ? { tipo: 'ok', texto: 'Titular guardado. Ya se lee en tu entrada.' }
+                  : { tipo: 'error', texto: r.error });
+                if (r.ok) { setPantalla('entrada'); setRecarga(n => n + 1); }
+              }}
+            />
           </Seccion>}
 
           {(!panelNuevo || paso === 'fotos') && <Seccion enAsistente={panelNuevo}
@@ -669,39 +591,12 @@ export function EditorAparienciaApp() {
             detalle="Las fotos se guardan al subirlas, sin esperar a «Publicar»: tus clientes las ven al momento."
           >
             <div className="flex flex-col gap-5">
-              <div>
-                <p className="mb-2 text-[13px] font-medium text-foreground">Portada</p>
-                <CampoImagen
-                  etiqueta="portada"
-                  valor={studio.imagenBienvenidaUrl}
-                  respaldo={imagenDeEstudio('portada', null, studio.slug)}
-                  onSubir={subirPortada}
-                  onCambiar={cambiarPortada}
-                  ocupado={subiendo}
-                  clasePreview="w-40 h-24"
-                  textoSubir="Subir portada"
-                  textoCambiar="Cambiar portada"
-                  ayuda={
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      La primera imagen que ven al abrir la app y al entrar. Horizontal, de tu sala o de una clase; mejor sin texto encima.
-                    </p>
-                  }
-                />
-                <div className="mt-4 flex flex-col gap-2">
-                  <p className="text-[13px] font-medium text-foreground">Qué parte de la foto se ve</p>
-                  <Segmentado
-                    etiqueta="Encuadre de la portada"
-                    valor={encuadre ?? 'auto'}
-                    opciones={[
-                      { valor: 'auto', texto: 'Automático' },
-                      { valor: 'arriba', texto: 'Arriba' },
-                      { valor: 'centro', texto: 'Centro' },
-                      { valor: 'abajo', texto: 'Abajo' },
-                    ]}
-                    onChange={v => setApp({ encuadre: v === 'auto' ? null : v })}
-                  />
-                </div>
-              </div>
+              <PortadaApp
+                encuadre={encuadre}
+                onEncuadre={v => setApp({ encuadre: v })}
+                onAviso={setAviso}
+                onCambiada={() => setRecarga(n => n + 1)}
+              />
               <ul className="divide-y divide-border rounded-xl border border-border">
                 {[
                   { href: '/configuracion?tab=marca#logo-y-favicon', titulo: 'Logo', detalle: 'En la cabecera de la app y en el icono del móvil' },
