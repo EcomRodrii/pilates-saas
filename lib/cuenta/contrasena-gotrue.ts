@@ -38,6 +38,8 @@ export async function cambiarContrasenaConSuSesion(p: ConSuSesion & { contrasena
     headers: cabeceras(p),
     body: JSON.stringify({ password: p.contrasena, ...(p.nonce ? { nonce: p.nonce } : {}) }),
     cache: 'no-store',
+    // Colgada no sirve: quien tiene un respaldo necesita que falle para usarlo.
+    signal: AbortSignal.timeout(10_000),
   });
   if (res.ok) return { resultado: 'ok' };
   const codigo = await codigoDeError(res);

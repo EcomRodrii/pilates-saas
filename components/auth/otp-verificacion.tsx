@@ -149,7 +149,7 @@ export function OtpVerificacion({
                 id={idContrasena} type="password" autoComplete="new-password" autoFocus value={contrasena}
                 onChange={(e) => setContrasena(e.target.value)} disabled={estado === 'verificando' || estado === 'exito'}
               />
-              <p className="mt-1.5 text-[12.5px] text-[#8E8E86]">La que acabas de elegir (8 caracteres o más). Si no la recuerdas, escribe una nueva.</p>
+              <p className="mt-1.5 text-[12.5px] text-[#8E8E86]">La que acabas de elegir (8 caracteres o más). Si no la recuerdas, escribe otra que sea segura; si luego no entra, créala desde «¿Olvidaste tu contraseña?».</p>
             </div>
           )}
           <OtpInput
