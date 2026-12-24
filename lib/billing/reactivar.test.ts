@@ -55,3 +55,8 @@ test('el pago incrustado no gasta un descuento al abrir la pantalla, ni vale par
   assert.ok(ruta.includes('-dentro-${caducadas[0] ?? \'\'}'), 'la clave de idempotencia distingue el pago incrustado');
   assert.ok(ruta.includes("payment_method_types: ['card' as const]"), 'dentro de la pantalla, solo tarjeta (con Apple Pay y Google Pay)');
 });
+
+test('con impago definitivo no se ofrece contratar: a /suscripcion, donde están las facturas', () => {
+  assert.deepEqual(decidirReactivacion({ ...BLOQUEADA, subscriptionStatus: 'unpaid' }, 'studio-a'), { accion: 'ir', a: '/suscripcion' });
+  assert.deepEqual(decidirReactivacion({ ...BLOQUEADA, subscriptionStatus: 'canceled' }, 'studio-a'), { accion: 'pagar', plan: 'BASE' });
+});

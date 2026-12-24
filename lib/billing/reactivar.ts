@@ -14,6 +14,7 @@ export interface EstadoParaReactivar {
   esPropietaria: boolean;
   bloqueado: boolean;
   plan: string;
+  subscriptionStatus?: string | null;
   gratis?: unknown;
   opcionesDePlan?: { soloCadena: boolean } | null;
 }
@@ -32,6 +33,9 @@ export function decidirReactivacion(estado: EstadoParaReactivar | null, estudioD
   if (!estado.bloqueado) return { accion: 'ir', a: '/dashboard' };
   if (!estado.esPropietaria || !estado.estudioId) return { accion: 'ir', a: RUTA_TODOS_LOS_PLANES };
   if (estudioDeLaUrl !== null && estudioDeLaUrl !== estado.estudioId) return { accion: 'ir', a: rutaReactivar(estado.estudioId) };
+  // Impago definitivo: la suscripción sigue ahí y contratar otra daría «ya tienes una». Se recupera
+  // pagando la factura, desde «Ver mis facturas» en /suscripcion.
+  if (estado.subscriptionStatus === 'unpaid') return { accion: 'ir', a: '/suscripcion' };
   // Una sede secundaria solo puede contratar Cadena, y Cadena avisa antes de lo que cancela.
   if (estado.opcionesDePlan?.soloCadena) return { accion: 'ir', a: RUTA_TODOS_LOS_PLANES };
   // Quien viene del plan gratis pasa a Founding Studio de pago (fundador, 15-oct-2026).
