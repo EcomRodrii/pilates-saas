@@ -218,7 +218,8 @@ export function HojaReserva({
                   <h3 className="sr-only">{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
                   {enEspera && (
                     <p role="status" className="note" data-testid="reserva-espera">
-                      {avisoEspera ? `Esta clase está llena. ${avisoEspera}`
+                      {rechazo ? 'Esta clase está llena.'
+                        : avisoEspera ? `Esta clase está llena. ${avisoEspera}`
                         : vaAPagar
                         ? `Esta clase está llena. Con un bono te apuntamos a su lista de espera. ${textoEsperaConBono(clase.plazoEsperaMin)}`
                         : exigePlanSinBono

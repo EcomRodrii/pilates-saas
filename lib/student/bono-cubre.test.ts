@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bonoParaClase, cubreTipo, esCuota, tieneBonoQueNoCubre, type BonoMin } from './bono-cubre.ts';
+import { bonoParaClase, bonoParaVariasSemanas, cubreTipo, esCuota, tieneBonoQueNoCubre, type BonoMin } from './bono-cubre.ts';
 
 const bono = (o: Partial<BonoMin> = {}): BonoMin => ({ estado: 'activo', creditosUsados: 0, creditosTotales: 10, ...o });
 
@@ -206,4 +206,15 @@ test('paridad ejecutada: la app anuncia lo mismo que descontaría el servidor', 
       }
     }
   }
+});
+
+test('varias semanas de una vez: solo con un bono; si la clase la cubre una cuota, no se ofrece', () => {
+  const cuota = bono({ id: 'mix', tipoPlan: 'MENSUAL', creditosTotales: Infinity, tiposClaseIds: ['tc-yoga'] });
+  const suelto = bono({ id: 'b4', tipoPlan: 'BONO', creditosTotales: 4, tiposClaseIds: ['tc-yoga'] });
+  // La app no sabe si el cupo de la cuota está agotado, y el servidor contesta «sin-bono» igualmente.
+  assert.equal(bonoParaVariasSemanas([cuota, suelto], 'tc-yoga'), 'cuota');
+  assert.equal(bonoParaVariasSemanas([suelto], 'tc-yoga'), suelto);
+  // La cuota que no cubre esta clase no estorba.
+  assert.equal(bonoParaVariasSemanas([{ ...cuota, tiposClaseIds: ['tc-mat'] }, suelto], 'tc-yoga'), suelto);
+  assert.equal(bonoParaVariasSemanas([], 'tc-yoga'), null);
 });
