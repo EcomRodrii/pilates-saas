@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { entregarPlanComprado as entregarConEfectos, idsDe, type CompraPlan } from './entregar-plan-comprado.ts';
+import { readFileSync } from 'node:fs';
+import { avisarCobroEscapado, entregarPlanComprado as entregarConEfectos, idsDe, type CompraPlan } from './entregar-plan-comprado.ts';
 import type { DependenciasEfectos } from './confirmar-cobro.ts';
 import { hoyEnEstudio, masDias } from '../utils.ts';
 
@@ -593,4 +594,41 @@ test('sin ficha posible o sin plan también se avisa; un fallo que se reintenta,
   await entregarConEfectos(fakeAdmin({ fallaEn: 'suscripciones' }).admin, COMPRA, deps);
   await entregarConEfectos(fakeAdmin().admin, COMPRA, deps);
   assert.equal(cobros.length, 2);
+});
+
+// I-033: pasadas las 12 h solo queda el repaso diario; el estudio tiene que enterarse, con la misma clave por pago.
+function adminDeAvisos(recibo: { estado: string; concepto: string } | null) {
+  return {
+    from: (tabla: string) => ({
+      select() { return this; },
+      eq() { return this; },
+      maybeSingle: async () => ({ data: tabla === 'recibos' ? recibo : { nombre: 'Cuota mensual' }, error: null }),
+    }),
+  } as never;
+}
+
+async function escapado(p: Parameters<typeof avisarCobroEscapado>[1], recibo: { estado: string; concepto: string } | null = null) {
+  const dados: Array<Record<string, unknown>> = [];
+  await avisarCobroEscapado(adminDeAvisos(recibo), p, 5500, { avisarSinEntregar: async (_a, x) => { dados.push(x); } });
+  return dados;
+}
+
+test('cobro escapado: la cuota sin entregar y el recibo pagado sin apuntar dejan aviso al estudio', async () => {
+  const plan = await escapado({ sesionId: 'cs_1', tipo: 'plan', studioId: 'st', planId: 'pl', socioId: null, origenLead: null });
+  assert.deepEqual(plan, [{ studioId: 'st', pago: 'cs_1', importe: 55, concepto: 'Cuota mensual', reciboId: null }]);
+  const recibo = await escapado({ sesionId: 'cs_2', tipo: 'recibo', studioId: 'st', reciboId: 'r1' }, { estado: 'PENDIENTE', concepto: 'Cuota de enero' });
+  assert.deepEqual(recibo, [{ studioId: 'st', pago: 'cs_2', importe: 55, concepto: 'Cuota de enero', reciboId: 'r1' }]);
+});
+
+test('cobro escapado: un recibo ya devuelto no avisa; uno anulado o borrado, sí', async () => {
+  const p = { sesionId: 'cs_3', tipo: 'recibo' as const, studioId: 'st', reciboId: 'r1' };
+  assert.deepEqual(await escapado(p, { estado: 'DEVUELTO', concepto: 'x' }), []);
+  assert.equal((await escapado(p, { estado: 'ANULADO', concepto: 'x' })).length, 1);
+  assert.equal((await escapado(p, null))[0].reciboId, null);
+});
+
+test('el repaso diario avisa al estudio de cada cobro fuera de la ventana', () => {
+  const fuente = readFileSync(new URL('../inngest/conciliar-cobros.ts', import.meta.url), 'utf8');
+  const vigilar = fuente.slice(fuente.indexOf('async function vigilarEstudio('), fuente.indexOf('return escapados.length;'));
+  assert.match(vigilar, /for \(const p of escapados\)[\s\S]*await avisarCobroEscapado\(admin, p,/);
 });

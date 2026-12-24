@@ -14,6 +14,7 @@
 // se ignora en vez de duplicar el bono o la factura.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { Pendiente } from './conciliar-sesiones.ts';
 import { sesionesDeTarifa } from '../reservas/clase-suelta.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // Relativo y con `.ts` explícita: el alias `@/` no lo resuelve el runner de
@@ -261,7 +262,8 @@ export const falloDeEntregaPersistente = (cobradoEnS: number | null | undefined,
 
 /** Aviso interno de un cobro confirmado sin entrega. Nunca lanza: la entrega ya ha contestado lo que hay. */
 export async function avisarCobroSinEntregar(
-  admin: SupabaseClient, compra: CompraPlan, r: Extract<ResultadoEntrega, { ok: false }>, deps: DependenciasEntrega = {},
+  admin: SupabaseClient, compra: Pick<CompraPlan, 'studioId' | 'planId' | 'sessionId' | 'importeCobradoCentimos'>,
+  r: Extract<ResultadoEntrega, { ok: false }>, deps: DependenciasEntrega = {},
 ): Promise<void> {
   try {
     const avisar = deps.avisarSinEntregar ?? (await import('../notifications/emit.ts')).emitirPagoSinEntregar;
@@ -274,6 +276,31 @@ export async function avisarCobroSinEntregar(
     });
   } catch (e) {
     console.error('[entregarPlanComprado] sin aviso de cobro no entregado:', e instanceof Error ? e.message : e);
+  }
+}
+
+/**
+ * Lo que el repaso diario encuentra sin entregar fuera de las 12 h: sin recibo «para revisar» que lo recuerde, el
+ * aviso es su rastro en el panel (uno por pago, la misma clave que el del conciliador). No entrega ni devuelve nada.
+ */
+export async function avisarCobroEscapado(
+  admin: SupabaseClient, p: Pendiente, centimos: number | null, deps: DependenciasEntrega = {},
+): Promise<void> {
+  if (p.tipo === 'plan') {
+    await avisarCobroSinEntregar(admin, { studioId: p.studioId, planId: p.planId, sessionId: p.sesionId, importeCobradoCentimos: centimos }, { ok: false, motivo: 'error' }, deps);
+    return;
+  }
+  try {
+    const { data, error } = await admin.from('recibos').select('estado, concepto').eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+    // Sin poder leerlo, mañana otra vez. Devuelto o cobrado: ya no hay nada pendiente.
+    if (error || data?.estado === 'DEVUELTO' || data?.estado === 'COBRADO') return;
+    const avisar = deps.avisarSinEntregar ?? (await import('../notifications/emit.ts')).emitirPagoSinEntregar;
+    await avisar(admin, {
+      studioId: p.studioId, pago: p.sesionId, importe: centimos != null ? centimos / 100 : null,
+      concepto: (data?.concepto as string | undefined) ?? 'un cobro online', reciboId: data ? p.reciboId : null,
+    });
+  } catch (e) {
+    console.error('[avisarCobroEscapado]', e instanceof Error ? e.message : e);
   }
 }
 
