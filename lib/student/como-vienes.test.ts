@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comoVienes } from './como-vienes.ts';
+import { comoVienes, conLoQueDiceElServidor, pagoCortoSobra } from './como-vienes.ts';
 import { notaSinBono } from './como-se-paga.ts';
 import type { Bono } from './tipos.ts';
 
@@ -170,4 +170,33 @@ test('sin plan y con recuperaciones: viene con una de ellas, sin precio ni tiend
   assert.equal(vista({ recuperaciones: 1 })!.detalle, 'Es la última que te queda');
   // Con bono o cuota, paga lo suyo: la recuperación no se gasta.
   assert.equal(vista({ recuperaciones: 2, bonos: [cuota()] })!.caso, 'cuota');
+});
+
+test('«Incluida en tu cuota» solo se afirma si el servidor no dice otra cosa', () => {
+  const v = vista({ bonos: [cuota()] })!;
+  assert.equal(v.titulo, 'Incluida en tu cuota');
+  const contesta = (cobertura: Record<string, unknown>) => conLoQueDiceElServidor(v, { fase: 'lista', cobertura } as never)!;
+
+  for (const e of [{ fase: 'comprobando' }, { fase: 'sin-comprobar' }] as const) {
+    assert.doesNotMatch(conLoQueDiceElServidor(v, e)!.titulo, /Incluida/);
+  }
+  // En la espera no hay nada que confirmar.
+  assert.equal(conLoQueDiceElServidor(v, { fase: 'sin-comprobar' }, true)!.titulo, 'No hemos podido comprobarlo');
+  const no = contesta({ puede: false, codigo: 'limite-mensual', error: 'Ya has usado las 4 clases de este mes' });
+  assert.deepEqual([no.titulo, no.detalle, no.tono], ['Ya has usado las 4 clases de este mes', null, 'bloqueo']);
+  // La fila corta diría «Incluida en tu cuota»: sigue sin salir.
+  assert.equal(pagoCortoSobra(no), true);
+  assert.equal(contesta({ puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, avisoEspera: 'No se te asignará.' }).titulo, 'No se te asignará.');
+  assert.equal(contesta({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'bono', nombre: 'Bono 4' } }).titulo, 'Bono 4');
+  const recu = contesta({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'recuperacion' } });
+  assert.deepEqual([recu.titulo, recu.enlace, pagoCortoSobra(recu)], ['Con una de tus recuperaciones', undefined, true]);
+  // La tarjeta nombraba un bono y paga otro, o la cuota.
+  const conBono = vista({ bonos: [bono()] })!;
+  const de = (paga: Record<string, unknown>) => conLoQueDiceElServidor(conBono, { fase: 'lista', cobertura: { puede: true, estado: 'CONFIRMADA', paga } } as never)!;
+  assert.equal(de({ origen: 'bono', nombre: 'Bono 4' }).titulo, 'Bono 4');
+  assert.equal(de({ origen: 'bono', nombre: conBono.titulo }), conBono);
+  assert.equal(de({ origen: 'cuota', nombre: 'Mix 4' }).titulo, 'Incluida en tu cuota');
+  // Sin nada que corregir, o sin consulta, queda como estaba.
+  assert.equal(contesta({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'cuota' } }), v);
+  assert.equal(conLoQueDiceElServidor(v, { fase: 'no-procede' }), v);
 });

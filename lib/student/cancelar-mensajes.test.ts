@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoAntesDeCancelar, mensajeTrasCancelar, pagoDeReserva } from './cancelar-mensajes.ts';
+import { admiteDevolucion, avisoAntesDeCancelar, gastaClaseSiEsTarde, mensajeTrasCancelar, pagoDeReserva } from './cancelar-mensajes.ts';
+import { pierdeBonoAlCancelar } from '../reservar/mis-reservas.ts';
+import { bonoDeSuscripcion } from './mapeo.ts';
 
 const fechaCorta = (iso: string) => `el ${iso.slice(8)}/${iso.slice(5, 7)}`;
 const normal = { esClaseFija: false, fechaCorta };
@@ -80,17 +82,58 @@ test('el cupo solo se menciona con cuotas vivas, con tope y que cubren esa clase
   assert.equal(pagoDeReserva(null, [pase('c', { limiteMensual: 8 }), pase('d')], 'reformer'), 'sin-sesion');
 });
 
+const NI_UNA = { devuelveBono: false, gastaClase: false, devolucionPosible: true };
+const LAS_DOS = { devuelveBono: true, gastaClase: true, devolucionPosible: true };
+
 test('el aviso previo distingue ilimitada, cuota con tope y bono', () => {
   for (const aTiempo of [true, false]) {
-    assert.match(avisoAntesDeCancelar('bono', aTiempo, 12).texto, /sesión/);
+    assert.match(avisoAntesDeCancelar('bono', aTiempo, 12, NI_UNA).texto, /sesión/);
     for (const pago of ['sin-sesion', 'cuota-con-tope'] as const) {
-      const a = avisoAntesDeCancelar(pago, aTiempo, 12);
+      const a = avisoAntesDeCancelar(pago, aTiempo, 12, NI_UNA);
       assert.doesNotMatch(a.texto + a.boton, /bono|sesión/);
     }
-    assert.match(avisoAntesDeCancelar('cuota-con-tope', aTiempo, 12).texto, /cupo/);
-    assert.doesNotMatch(avisoAntesDeCancelar('sin-sesion', aTiempo, 12).texto, /cupo/);
+    assert.match(avisoAntesDeCancelar('cuota-con-tope', aTiempo, 12, NI_UNA).texto, /cupo/);
+    assert.doesNotMatch(avisoAntesDeCancelar('sin-sesion', aTiempo, 12, NI_UNA).texto, /cupo/);
   }
-  assert.match(avisoAntesDeCancelar('sin-sesion', false, 8).texto, /^Quedan menos de 8 h/);
+  assert.match(avisoAntesDeCancelar('sin-sesion', false, 8, NI_UNA).texto, /^Quedan menos de 8 h/);
+});
+
+test('con la regla decidida no se habla de probabilidades, y cada estudio oye la suya (I-017)', () => {
+  const tarde = (pago: 'bono' | 'cuota-con-tope', regla: typeof NI_UNA) => avisoAntesDeCancelar(pago, false, 8, regla).texto;
+  assert.equal(tarde('bono', NI_UNA), 'Quedan menos de 8 h: la sesión de tu bono no se devuelve.');
+  assert.equal(tarde('bono', LAS_DOS), 'Quedan menos de 8 h, pero la sesión se devuelve a tu bono.');
+  assert.equal(tarde('cuota-con-tope', NI_UNA), 'Quedan menos de 8 h: esta clase no cuenta en el cupo de tu cuota.');
+  assert.equal(tarde('cuota-con-tope', LAS_DOS), 'Quedan menos de 8 h: esta clase cuenta igualmente en el cupo de tu cuota.');
+  for (const pago of ['bono', 'cuota-con-tope'] as const) {
+    for (const aTiempo of [true, false]) assert.doesNotMatch(avisoAntesDeCancelar(pago, aTiempo, 8, NI_UNA).texto, /probable|deber|puede/);
+  }
+  // Para el bono, la misma respuesta que la web (`pierdeBonoAlCancelar`).
+  const inicio = '2026-11-05T18:00:00Z';
+  for (const horasAntes of [1, 7.9, 9, 30]) {
+    for (const devuelve of [true, false]) {
+      const ahora = new Date(Date.parse(inicio) - horasAntes * 36e5);
+      const texto = avisoAntesDeCancelar('bono', horasAntes >= 8, 8, { ...NI_UNA, devuelveBono: devuelve }).texto;
+      assert.equal(/no se devuelve/.test(texto), pierdeBonoAlCancelar('CONFIRMADA', inicio, ahora, 8, devuelve), `${horasAntes} h, devuelve ${devuelve}`);
+    }
+  }
+});
+
+test('gasta cupo solo la cuota que lo tiene puesto, y nunca lo que pagó un bono o una recuperación', () => {
+  const gasta = pase('c', { gastaClaseSiCancelaTarde: true } as never);
+  assert.equal(gastaClaseSiEsTarde(null, [gasta], 'reformer'), true);
+  assert.equal(gastaClaseSiEsTarde(null, [pase('c')], 'reformer'), false);
+  assert.equal(gastaClaseSiEsTarde('b', [gasta], 'reformer'), false);
+  // Pagada con recuperación: no se habla de cupo ni de bono.
+  assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2 })], 'reformer', true), 'sin-sesion');
+  assert.equal(pagoDeReserva('b', [bonoDe('b')], 'reformer', true), 'bono');
+  assert.equal(gastaClaseSiEsTarde(null, [{ ...gasta, tiposClaseIds: ['yoga'] }], 'reformer'), false);
+  assert.equal(gastaClaseSiEsTarde(null, [{ ...gasta, estado: 'expirado' as const }], 'reformer'), false);
+  // El ajuste de la tarifa llega hasta el pase de la app.
+  const sus = { id: 's', socioId: 'so', studioId: 'st', planId: 'p', estado: 'ACTIVA', fechaInicio: '2026-01-01', fechaFin: null, sesionesRestantes: null };
+  const plan = { id: 'p', nombre: 'Mix 4', sesiones: null, precio: 60, tipo: 'MENSUAL', limiteMensual: 4 };
+  const de = (extra: object) => bonoDeSuscripcion(sus as never, { ...plan, ...extra } as never, Date.parse('2026-09-01'));
+  assert.equal(gastaClaseSiEsTarde(null, [de({ cancelacionTardiaGastaClase: true })], 'reformer'), true);
+  assert.equal(gastaClaseSiEsTarde(null, [de({})], 'reformer'), false);
 });
 
 test('tras cancelar, a quien no gasta sesiones no se le dice que «no se devuelve»', () => {
@@ -98,4 +141,28 @@ test('tras cancelar, a quien no gasta sesiones no se le dice que «no se devuelv
   assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, { ...normal, pago: 'bono' }), 'Cancelada — la sesión no se devuelve');
   // Si el servidor sí devolvió una sesión, se dice aunque el cálculo previo fuera otro.
   assert.equal(mensajeTrasCancelar({ eraConfirmada: true, bonoDevuelto: true }, { ...normal, pago: 'sin-sesion' }), 'Cancelada · sesión devuelta a tu bono ✓');
+});
+
+test('no se promete la devolución que el servidor no va a hacer: bono renovado, caducado o borrado', () => {
+  const b = (o: object = {}) => [{ id: 'b', estado: 'activo' as const, tipoPlan: 'BONO' as const, creditosTotales: 10, creditosUsados: 8, sesionesDelPlan: 10, ...o }];
+  assert.equal(admiteDevolucion('b', b()), true);
+  assert.equal(admiteDevolucion('b', b({ estado: 'agotado', creditosUsados: 10 })), true);
+  // Renovado: quedan 12 de un plan de 10, y `devolver_sesion_bono_por_reserva` no suma.
+  assert.equal(admiteDevolucion('b', b({ creditosTotales: 12, creditosUsados: 0 })), false);
+  assert.equal(admiteDevolucion('b', b({ creditosUsados: 0 })), false);
+  assert.equal(admiteDevolucion('b', b({ estado: 'expirado' })), false);
+  assert.equal(admiteDevolucion('b', b({ tipoPlan: null })), false);
+  assert.equal(admiteDevolucion('otro', b()), false);
+  const sin = { ...NI_UNA, devolucionPosible: false };
+  assert.equal(avisoAntesDeCancelar('bono', true, 8, sin).texto, 'Estás dentro del plazo de cancelación.');
+  assert.equal(avisoAntesDeCancelar('bono', false, 8, { ...sin, devuelveBono: true }).texto, 'Quedan menos de 8 h: estás fuera del plazo.');
+  assert.equal(avisoAntesDeCancelar('bono', false, 8, sin).texto, 'Quedan menos de 8 h: la sesión de tu bono no se devuelve.');
+});
+
+test('con una cuota repartida y otra que no coinciden no se sabe cuál se apuntó', () => {
+  const gasta = pase('c', { limiteSemanal: 2, gastaClaseSiCancelaTarde: true } as never);
+  const repartida = pase('r', { reparto: [{ id: 'g', sesiones: 4, tipos: ['reformer'] }] } as never);
+  assert.equal(gastaClaseSiEsTarde(null, [gasta, repartida], 'reformer'), null);
+  assert.equal(gastaClaseSiEsTarde(null, [gasta, pase('d')], 'reformer'), true);
+  assert.equal(avisoAntesDeCancelar('cuota-con-tope', false, 8, { ...NI_UNA, gastaClase: null }).texto, 'Quedan menos de 8 h: estás fuera del plazo.');
 });

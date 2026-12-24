@@ -18,6 +18,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hoyEnEstudio } from '../utils.ts';
+import { ESTADOS_COBRABLES, esReciboCobrable } from './deuda-recibo.ts';
 import { normalizarDiasMinimos, periodoDeCuotaAnterior, prorrateoDeAlta, type ProrrateoAlta } from './prorrateo.ts';
 import { ventaCajaConPlanSinEntregar } from './primer-plan.ts';
 
@@ -38,6 +39,35 @@ export interface EntradaCobroCuotaOnline {
   hoyISO?: string;
 }
 
+/**
+ * ¿Tiene una cuota mensual vencida y sin pagar? Con ella se paga ESA, no se compra otra (I-021): la de fecha pasada no
+ * cuenta como vigente y se vendía de nuevo, con la anterior todavía debiéndose. La comparten el cobro y las opciones que
+ * se ofrecen en la app. `null` = no se ha podido comprobar.
+ *
+ * `suyas` = sus suscripciones ACTIVA, PAUSADA y CANCELADA. Un recibo con disputa no cuenta. Una CANCELADA solo si la dio
+ * de baja el cobro automático: FALLIDO y sin `tras_cancelar_cuota` (una baja pedida marca sus recibos vivos, y esa no
+ * impide contratar de nuevo; pagarlo, en la automática, la reactiva).
+ */
+export async function tieneCuotaSinPagar(
+  admin: SupabaseClient, studioId: string,
+  suyas: ReadonlyArray<Record<string, unknown>>, hoy: string,
+): Promise<boolean | null> {
+  const vencidas = suyas.filter(s => !!s.fecha_fin && (s.fecha_fin as string) < hoy);
+  if (vencidas.length === 0) return false;
+  const { data: recibos, error: errDeudas } = await admin.from('recibos')
+    .select('suscripcion_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, disputa_estado, tras_cancelar_cuota')
+    .eq('studio_id', studioId).in('suscripcion_id', vencidas.map(s => s.id as string)).in('estado', [...ESTADOS_COBRABLES]);
+  if (errDeudas) return null;
+  const conDeuda = new Set((recibos ?? []).filter(r => esReciboCobrable(r) && !r.disputa_estado
+    && ((r.estado === 'FALLIDO' && !r.tras_cancelar_cuota) || vencidas.some(s => s.id === r.suscripcion_id && s.estado !== 'CANCELADA')))
+    .map(r => r.suscripcion_id as string));
+  const planIds = [...new Set(vencidas.filter(s => conDeuda.has(s.id as string)).map(s => s.plan_id as string))];
+  if (planIds.length === 0) return false;
+  const { data: tipos, error } = await admin.from('planes_tarifa').select('id, tipo').eq('studio_id', studioId).in('id', planIds);
+  if (error) return null;
+  return (tipos ?? []).some(t => planIds.includes(t.id as string) && t.tipo === 'MENSUAL');
+}
+
 export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuotaOnline): Promise<CobroCuotaOnline> {
   if (e.conRecibo) return { tipo: 'normal' };
   const hoy = e.hoyISO ?? hoyEnEstudio();
@@ -47,14 +77,23 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
   if (e.plan.tipo === 'MENSUAL' && e.socioId) {
     // Y tampoco una segunda cuota mensual de OTRO plan (20-dic-2026): la misma regla que el panel y la
     // Caja (nunca dos cuotas mensuales; cambiarla es cosa del estudio, que da de baja la anterior).
-    const { data: vivas, error } = await admin.from('suscripciones')
-      .select('estado, fecha_fin, plan_id').eq('studio_id', e.studioId).eq('socio_id', e.socioId).in('estado', ['ACTIVA', 'PAUSADA']);
+    const { data: suyas, error } = await admin.from('suscripciones')
+      .select('id, estado, fecha_fin, plan_id').eq('studio_id', e.studioId).eq('socio_id', e.socioId).in('estado', ['ACTIVA', 'PAUSADA', 'CANCELADA']);
     if (error) {
       return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
     }
-    const vigentes = (vivas ?? []).filter(s => (s.estado === 'ACTIVA' || s.estado === 'PAUSADA') && (!s.fecha_fin || (s.fecha_fin as string) >= hoy));
+    const vivas = (suyas ?? []).filter(s => s.estado !== 'CANCELADA');
+    const vigentes = vivas.filter(s => (s.estado === 'ACTIVA' || s.estado === 'PAUSADA') && (!s.fecha_fin || (s.fecha_fin as string) >= hoy));
     if (vigentes.some(s => s.plan_id === e.planId)) {
       return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa: no hace falta que la pagues otra vez.' };
+    }
+    // Antes que «ya tienes otra»: si lo que tiene es la cuota vencida sin pagar, ese es el motivo que se le dice.
+    const debe = await tieneCuotaSinPagar(admin, e.studioId, suyas ?? [], hoy);
+    if (debe === null) {
+      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+    }
+    if (debe) {
+      return { tipo: 'rechazo', status: 409, codigo: 'cuota-sin-pagar', error: 'Tienes tu cuota sin pagar. Págala desde Pagos en tu app o habla con el estudio: no te hemos cobrado nada.' };
     }
     // De OTRO plan cuenta cualquier activa o pausada (también una en renovación), como el panel y la Caja.
     const otros = [...new Set((vivas ?? []).filter(s => s.plan_id !== e.planId).map(s => s.plan_id as string | null).filter((x): x is string => Boolean(x)))];

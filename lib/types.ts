@@ -797,6 +797,8 @@ export interface PlanTarifa {
   cancelacionTardiaGastaClase?: boolean;
   // Cuota MENSUAL con las sesiones repartidas por actividad (migr 20261217010000). Ausente o null = cuota normal.
   repartoSesiones?: GrupoSesiones[] | null;
+  // Cuota repartida cuyas clientas pueden tener clase fija: cada fecha gasta de la bolsa de su actividad (migr 20261224100000).
+  plazaFijaConReparto?: boolean;
   // Cuota MENSUAL con máximo al mes: la clase fija se deja de reservar sola al llegar a él (migr 20261216233000).
   plazaFijaRespetaLimiteMensual?: boolean;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
@@ -1385,6 +1387,8 @@ export interface Recibo {
   // está en vuelo. Sin esto, entre pulsar y confirmar no se veía nada, y una
   // que se quedara a medias parecía que no había pasado.
   reembolsoSolicitadoEn?: string | null;
+  /** Estado de la disputa en Stripe, si la hubo. */
+  disputaEstado?: string | null;
   /** Id del refund de Stripe (`re_…`), para seguir una que se atasque. */
   reembolsoStripeId?: string | null;
   /** D-8: cuándo FALLÓ la devolución (la clienta NO recibió el dinero). */

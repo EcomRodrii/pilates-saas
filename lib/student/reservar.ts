@@ -59,6 +59,7 @@ export async function confirmarReserva(
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({
         accion: 'crear',
+        origen: 'app',
         studioId,
         sesionId: claseId,
         spotId: opts.spotId ?? null,

@@ -22,9 +22,11 @@ test.use({ timezoneId: 'Europe/Madrid' });
 //   2. Con plan que cubre, el botón decía "Reservar" a secas: ni de qué bono
 //      sale, ni cuántas sesiones quedan después.
 //
-// Son assertions de DISPLAY, no de escritura, así que aquí no aplica la regla
-// del contador de intentos (no se pulsa "Reservar" en ningún momento): lo que
-// se comprueba es lo que la alumna LEE antes de decidir.
+// Lo que se comprueba es lo que la alumna LEE antes de decidir. Donde se pulsa
+// «Reservar» se cuenta además cuántas reservas salen (ninguna).
+//
+//   3. La ficha decía «Incluida» con la cuota o el bono ya sin sesiones: eso solo
+//      lo sabe el servidor (`/api/public/cobertura-reserva`).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SESION_REFORMER = 'ses-ref';
@@ -60,7 +62,13 @@ function fixtureBonoSoloReformer() {
   };
 }
 
-async function sembrar(page: Page) {
+const PAGA_EL_BONO = { puede: true, estado: 'CONFIRMADA', paga: { origen: 'bono', nombre: 'Bono 10 Reformer', quedan: 5 } };
+
+/** `respuestas`: lo que contesta el servidor a cada consulta de cobertura; la última se repite. */
+async function sembrar(page: Page, ...respuestas: object[]) {
+  const cola = respuestas.length ? respuestas : [PAGA_EL_BONO];
+  let consultas = 0;
+  await page.route('**/api/public/cobertura-reserva**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cola[Math.min(consultas++, cola.length - 1)]) }));
   await page.clock.install({ time: new Date(`${AHORA}+02:00`) });
   await page.addInitScript(() => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
@@ -114,6 +122,31 @@ test('la clase que el bono NO cubre conserva su precio (el bug de la cobertura c
   await expect(page.getByRole('button', { name: /^Reservar por 15 €$/ })).toBeVisible();
 });
 
+test('si el servidor dice que no quedan sesiones, se dice antes de pulsar y no se puede reservar', async ({ page }) => {
+  const motivo = 'Tu cuota no tiene sesiones disponibles para esta clase';
+  await sembrar(page, { puede: false, codigo: 'limite-mensual', error: motivo });
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
+
+  await expect(page.getByText(motivo)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /^Reservar$/ })).toBeDisabled();
+  await expect(page.getByText(/Descuenta 1 sesión/)).toHaveCount(0);
+  await expect(page.getByText('Con tu bono · 1 sesión', { exact: true })).toHaveCount(0);
+});
+
+test('si al confirmar ha cambiado cómo se paga, lo enseña y no reserva sin un segundo toque', async ({ page }) => {
+  let reservas = 0;
+  await sembrar(page, PAGA_EL_BONO, { ...PAGA_EL_BONO, paga: { ...PAGA_EL_BONO.paga, quedan: 1 } });
+  await page.route('**/api/public/reserva**', (r) => { reservas += 1; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'CONFIRMADA' }) }); });
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
+  await expect(page.getByText(/te quedarán 4/)).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole('button', { name: /^Reservar$/ }).click();
+
+  await expect(page.getByText('Revisa cómo vienes y vuelve a confirmar.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Confirmar y gastar 1 de tu Bono 10 Reformer' })).toBeEnabled();
+  expect(reservas).toBe(0);
+});
+
 test('sin sesión no se afirma nada sobre el saldo de nadie', async ({ page }) => {
   await page.clock.install({ time: new Date(`${AHORA}+02:00`) });
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: STUDIO_ID }) }));
@@ -139,4 +172,33 @@ test('sin sesión no se afirma nada sobre el saldo de nadie', async ({ page }) =
   await expect(page.getByText(/te quedarán/)).toHaveCount(0);
   await expect(page.getByText(/tu Bono/)).toHaveCount(0);
   await expect(page.getByText(/15\s?€/)).toHaveCount(0);
+});
+
+// «Confirma tu plaza»: la otra puerta (enlace directo, alta recién aceptada), que no pasa por la ficha.
+async function abrirConfirmar(page: Page) {
+  await page.goto(`/reservar/${SLUG}?sesion=${SESION_REFORMER}&directo=1`);
+  await expect(page.getByText('Confirma tu plaza')).toBeVisible({ timeout: 150_000 });
+}
+
+test('confirmar: si el servidor dice que no, se lee el motivo antes de pulsar y no se puede reservar', async ({ page }) => {
+  const motivo = 'Tu cuota no tiene sesiones disponibles para esta clase';
+  await sembrar(page, { puede: false, codigo: 'limite-mensual', error: motivo });
+  await abrirConfirmar(page);
+
+  await expect(page.getByTestId('confirmar-no-puede')).toContainText(motivo, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Confirmar reserva' })).toBeDisabled();
+});
+
+test('lista de espera con la cuota agotada: se avisa antes de apuntarse y no se promete después', async ({ page }) => {
+  const aviso = 'Tu cuota no tiene clases disponibles para esta: si se libera una plaza, no se te asignará.';
+  await sembrar(page, { puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, avisoEspera: aviso });
+  await page.route('**/api/public/reserva**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'LISTA_ESPERA' }) }));
+  await abrirConfirmar(page);
+  await expect(page.getByText(aviso)).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+
+  await expect(page.getByText(/Eres la nº 1 en la lista/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(aviso)).toBeVisible();
+  await expect(page.getByText(/te avisaremos/i)).toHaveCount(0);
 });

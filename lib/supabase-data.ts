@@ -911,6 +911,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     cancelacionTardiaGastaClase: r.cancelacion_tardia_gasta_clase ?? false,
     ...(r.reparto_sesiones ? { repartoSesiones: r.reparto_sesiones as PlanTarifa['repartoSesiones'] } : {}),
     plazaFijaRespetaLimiteMensual: r.plaza_fija_respeta_limite_mensual ?? false,
+    ...(r.plaza_fija_con_reparto ? { plazaFijaConReparto: true } : {}),
     activo: r.activo,
     archivadoEn: r.archivado_en ?? null,
     ofertaHasta: r.oferta_hasta ?? null,
@@ -1208,6 +1209,7 @@ export function mapRecibo(r: FilaReciboPanel): Recibo {
     reembolsoFallidoEn: r.reembolso_fallido_en ?? null,
     reembolsoFalloMotivo: r.reembolso_fallo_motivo ?? null,
     reembolsoStripeId: r.reembolso_stripe_id ?? null,
+    disputaEstado: r.disputa_estado ?? null,
     // Acumulado devuelto (parciales incluidos). Sin él ninguna cifra del panel
     // podía restar un reembolso parcial: el recibo sigue COBRADO y solo esta
     // columna dice que parte del dinero volvió (lib/billing/situacion-recibo.ts).
@@ -1675,6 +1677,7 @@ const COLUMNAS_PLAN = {
   limiteMensual: 'limite_mensual',
   cancelacionTardiaGastaClase: 'cancelacion_tardia_gasta_clase',
   repartoSesiones: 'reparto_sesiones',
+  plazaFijaConReparto: 'plaza_fija_con_reparto',
   plazaFijaRespetaLimiteMensual: 'plaza_fija_respeta_limite_mensual',
   activo: 'activo',
   archivadoEn: 'archivado_en',
@@ -1710,6 +1713,9 @@ export function planTarifaToDb(plan: PlanTarifa) {
   db.controla_capacidad = plan.controlaCapacidad === true;
   db.cancelacion_tardia_gasta_clase = plan.cancelacionTardiaGastaClase === true;
   db.plaza_fija_respeta_limite_mensual = plan.plazaFijaRespetaLimiteMensual === true;
+  // Solo se manda encendido: apagado es el default de la base, y así el alta no depende de que la columna ya exista.
+  if (plan.plazaFijaConReparto === true) db.plaza_fija_con_reparto = true;
+  else delete db.plaza_fija_con_reparto;
   return db;
 }
 

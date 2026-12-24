@@ -19,6 +19,8 @@ export interface ReciboPendienteDeLaCuota {
   pagoEnMarcha: boolean;
 }
 
+export const SIN_COBROS_NUEVOS = 'No se generarán cobros nuevos de esta cuota.';
+
 const recibos = (n: number) => (n === 1 ? '1 recibo pendiente' : `${n} recibos pendientes`);
 
 /**
@@ -31,7 +33,7 @@ export function textoCobrosAlCancelar(
   pendientes: readonly ReciboPendienteDeLaCuota[],
   cuando: 'ahora' | 'al-final' = 'ahora',
 ): string {
-  const base = 'No se generarán cobros nuevos de esta cuota.';
+  const base = SIN_COBROS_NUEVOS;
   if (pendientes.length === 0) return base;
 
   const total = euros(pendientes.reduce((s, r) => s + r.importe, 0));

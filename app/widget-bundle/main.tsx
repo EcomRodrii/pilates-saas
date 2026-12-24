@@ -134,7 +134,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
 }) {
   const {
     slots, cargando, error, paginaOculta, studioId, socia, autenticado, sesionCargando, segundoPaso, refrescarSesion,
-    politicaPrivacidad, terminosServicio, nombreEstudio, onReservar, onCancelar, onAceptarOferta,
+    politicaPrivacidad, terminosServicio, nombreEstudio, onReservar, onCancelar, onAceptarOferta, consultarCobertura,
     sesiones, tiposClase, salas, instructores, misReservas, suscripciones, planesTarifa, socio,
     stripeAccountId, onActualizarPerfil, logout, crearCheckoutEmbebido, comprarConBizum, recargar,
     colorEstudio, estiloWidget, cancelacionVentanaHoras, devolverBonoTardia,
@@ -463,6 +463,8 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
         densidadEsc={estilo?.densidadEsc ?? undefined}
         slots={slots}
         onReservar={onReservar}
+        consultarCobertura={socia ? consultarCobertura : undefined}
+        hrefOpciones={`${ORIGEN_TENTARE}/portal/${slug}/comprar`}
         onAntesDeAbrir={irAPaginaDeTentare}
         onCancelar={onCancelar}
         onAceptarOferta={onAceptarOferta}

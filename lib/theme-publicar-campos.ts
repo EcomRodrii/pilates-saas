@@ -20,12 +20,22 @@ export const CAMPOS_PUBLICABLES = [
   'primary', 'secondary', 'faviconUrl', 'appAlumna',
   'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
   'reservarSinInstructor', 'reservarFiltroDesplegable',
+  // Los textos y redes de la página de reservas (editor de la página).
+  'reservarTitular', 'reservarSubtitulo', 'reservarCta', 'reservarSobreTitulo', 'reservarSobreTexto',
+  'reservarComoFunciona', 'reservarVacioTitulo', 'reservarVacioTexto', 'reservarConfirmacion',
+  'reservarListaEspera', 'reservarAyuda', 'redesSociales',
+  'seoTitulo', 'seoDescripcion', 'seoImagenUrl',
 ] as const;
 
 export type CamposPublicables = Partial<{
   primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna;
   reservarLogoHorizontal: boolean; reservarFotoAncha: boolean; reservarSinDescripcion: boolean;
   reservarSinInstructor: boolean; reservarFiltroDesplegable: boolean;
+  reservarTitular: string; reservarSubtitulo: string; reservarCta: string; reservarSobreTitulo: string;
+  reservarSobreTexto: string; reservarComoFunciona: string; reservarVacioTitulo: string;
+  reservarVacioTexto: string; reservarConfirmacion: string; reservarListaEspera: string; reservarAyuda: string;
+  redesSociales: { instagram: string; facebook: string; tiktok: string; whatsapp: string };
+  seoTitulo: string; seoDescripcion: string; seoImagenUrl: string | null;
 }>;
 
 /**

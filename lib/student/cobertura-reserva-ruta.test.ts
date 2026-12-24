@@ -22,3 +22,10 @@ test('la consulta es de solo lectura', () => {
   assert.doesNotMatch(cuerpo, /\.(insert|update|upsert|delete)\(/);
   assert.deepEqual([...cuerpo.matchAll(/rpc\('([a-z_]+)'/g)].map((m) => m[1]), ['evaluar_reserva', 'cuota_de_baja_ese_dia']);
 });
+
+test('el aviso de la lista de espera tampoco escribe', () => {
+  const aviso = readFileSync(join(raiz, 'lib/reservar/aviso-lista-espera.ts'), 'utf8');
+  assert.doesNotMatch(aviso, /\.(insert|update|upsert|delete)\(/);
+  assert.deepEqual([...aviso.matchAll(/rpc\('([a-z_]+)'/g)].map((m) => m[1]),
+    ['cuota_de_baja_ese_dia', 'calcular_excede_limite_mensual', 'calcular_excede_limite_semanal', 'bono_de_respaldo', 'reserva_exige_plan']);
+});

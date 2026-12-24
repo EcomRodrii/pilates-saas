@@ -67,7 +67,10 @@ test('el navegador ya no escribe los dominios del widget', () => {
   for (const f of ['components/widgets/constructor-widgets.tsx', 'components/widgets/usar-constructor.tsx', 'components/widgets/dominios.tsx', 'components/configuracion/tab-api.tsx']) {
     assert.doesNotMatch(leer(f), /updateStudio\(\{\s*widgetDominiosAutorizados/, f);
   }
-  assert.match(leer('components/widgets/usar-constructor.tsx'), /\/api\/estudio\/widget-dominios/);
+  // La petición vive en un solo sitio, que comparten el constructor y «Preferencias».
+  assert.match(leer('lib/widgets/guardar-dominios.ts'), /\/api\/estudio\/widget-dominios/);
+  assert.match(leer('components/widgets/usar-constructor.tsx'), /guardarDominiosWidget\(/);
+  assert.doesNotMatch(leer('components/editor-web/preferencias.tsx'), /updateStudio\(\{\s*widgetDominiosAutorizados/);
 
   const ruta = leer('app/api/estudio/widget-dominios/route.ts');
   assert.match(ruta, /verificarSesionStaff\(req\)/);

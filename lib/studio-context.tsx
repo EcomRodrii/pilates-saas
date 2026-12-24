@@ -254,7 +254,7 @@ import { quienBajaria } from '@/lib/gamificacion/ritmo-niveles';
 import { calcularProgresoReto, retoVigente } from '@/lib/engines/challenge-engine';
 import { uid, uuidV4, hoyEnEstudio } from '@/lib/utils';
 import { ordenarTipos } from '@/lib/tipos-clase/orden-y-archivo';
-import type { DatosPlazaFija, ResultadoGuardarPlazaFija } from '@/lib/plazas-fijas-reglas';
+import type { DatosPlazaFija, ResultadoGuardarPlazaFija, ResultadoGuardarPlazasFijas } from '@/lib/plazas-fijas-reglas';
 import type { Pausa, ResultadoPausaPlazaFija } from '@/lib/plazas-fijas-pausa';
 import { DEFAULT_LAYOUT, type OrdenVisibilidad } from '@/lib/layout-runtime';
 import type { BloqueHome } from '@/lib/portal-home-bloques';
@@ -263,6 +263,8 @@ import { redesSocialesCompletas, type RedSocialId } from '@/lib/canales-estudio'
 import { DEFAULT_NAV_CONFIG, resolveNavConfig, type NavConfigShape } from '@/lib/portal-nav';
 import { DEFAULT_VARIANTES, resolveVariantes, type VariantesResueltas } from '@/lib/theme-variantes';
 import { MENSAJE_TEMA_PREVIEW, resolveTemaJs, type TemaJs } from '@/lib/theme-preview-puente';
+import { MENSAJE_LISTO } from '@/lib/editor-web/borrador';
+import { leerBorradorEditor, type BorradorEditor } from '@/lib/editor-web/leer-borrador';
 // `debeDevolverBono` ya no se importa aquí: la decisión de devolver la sesión
 // del bono al cancelar la toma la BD (migr 0129) y este contexto la obedece.
 // La función sigue viva en booking-logic para el portal público y sus tests.
@@ -435,6 +437,8 @@ interface StudioContextValue {
   // reserva ya las próximas semanas. quitar = baja lógica (estado BAJA).
   asignarPlazaFija: (datos: DatosPlazaFija) => Promise<ResultadoGuardarPlazaFija>;
   moverPlazaFija: (id: string, datos: Omit<DatosPlazaFija, 'socioId'>) => Promise<ResultadoGuardarPlazaFija>;
+  // Varias de una vez: se guardan todas y después se reserva, para que un saldo compartido se reparta por fecha.
+  asignarPlazasFijas: (socioId: string, datos: Omit<DatosPlazaFija, 'socioId'>[]) => Promise<ResultadoGuardarPlazasFijas>;
   quitarPlazaFija: (id: string) => Promise<ResultadoEscritura & { canceladas?: number; mantenidas?: number; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean }>;
   // Pausa con fechas: sigue ACTIVA y con su sitio; `null` quita la pausa.
   pausarPlazaFija: (id: string, pausa: Pausa | null) => Promise<ResultadoPausaPlazaFija>;
@@ -1172,6 +1176,23 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       if (tema) setTemaJsPreview(tema);
     }
     window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  // El editor de la página de reservas (components/editor-web): lo que se está
+  // editando pisa a lo publicado SOLO en la vista previa. Exige iframe, mismo
+  // origen, que hable la ventana que nos contiene y `vista-previa=1`.
+  const [borradorEditor, setBorradorEditor] = useState<BorradorEditor | null>(null);
+  useEffect(() => {
+    if (window.self === window.top) return;
+    if (new URLSearchParams(window.location.search).get('vista-previa') !== '1') return;
+    function onMsg(e: MessageEvent) {
+      if (e.origin !== window.location.origin || e.source !== window.parent) return;
+      const borrador = leerBorradorEditor(e.data);
+      if (borrador) setBorradorEditor(borrador);
+    }
+    window.addEventListener('message', onMsg);
+    window.parent.postMessage({ type: MENSAJE_LISTO }, window.location.origin);
     return () => window.removeEventListener('message', onMsg);
   }, []);
 
@@ -1974,6 +1995,21 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   async function asignarPlazaFija(datos: DatosPlazaFija): Promise<ResultadoGuardarPlazaFija> {
     return guardarPlazaFijaEnServidor('POST', { ...datos });
+  }
+
+  async function asignarPlazasFijas(socioId: string, datos: Omit<DatosPlazaFija, 'socioId'>[]): Promise<ResultadoGuardarPlazasFijas> {
+    const respuesta = await fetch('/api/plazas-fijas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ ...datos[0], socioId, sesiones: datos.map(d => ({ sesionId: d.sesionId, spotId: d.spotId })) }),
+    }).catch(() => null);
+    const cuerpo = await respuesta?.json().catch(() => null) as (ResultadoGuardarPlazasFijas & { error?: string }) | null;
+    if (!respuesta?.ok || !cuerpo || !Array.isArray(cuerpo.guardadas)) {
+      return { guardadas: [], fallo: { indice: 0, error: cuerpo?.error ?? 'No se pudo guardar la clase fija' } };
+    }
+    const nuevas = cuerpo.guardadas.map(g => g.plaza);
+    setPlazasFijas(prev => [...prev.filter(p => !nuevas.some(n => n.id === p.id)), ...nuevas]);
+    return cuerpo;
   }
 
   async function moverPlazaFija(id: string, datos: Omit<DatosPlazaFija, 'socioId'>): Promise<ResultadoGuardarPlazaFija> {
@@ -6147,16 +6183,16 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     homeBloques,
     bloquesClases,
     bloquesBonos,
-    bloquesReservar,
+    bloquesReservar: borradorEditor?.bloques ?? bloquesReservar,
     tabBarStyle: tabBarStyleEfectivo,
     barraClasica: barraClasicaEfectiva,
     barraFlotante: barraFlotanteEfectiva,
     variantes: variantesEfectivas,
     navPortal,
     themeIdPublicado,
-    redesSociales,
-    textosReservar,
-    presentacionReservar,
+    redesSociales: borradorEditor?.redes ?? redesSociales,
+    textosReservar: borradorEditor?.textos ?? textosReservar,
+    presentacionReservar: borradorEditor?.presentacion ?? presentacionReservar,
     aparienciaWidget,
     ordenReservar,
     favoritos,
@@ -6195,6 +6231,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     marcarAveria,
     quitarAveria,
     asignarPlazaFija,
+    asignarPlazasFijas,
     moverPlazaFija,
     quitarPlazaFija,
     pausarPlazaFija,
@@ -6446,7 +6483,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // notara.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
-    planesTarifa, salas, tiposClase, contenidoPortal, bannersPortal, novedadesEstudio, portalHome, homeBloques, bloquesClases, bloquesBonos, bloquesReservar, tabBarStyleEfectivo, barraClasicaEfectiva, barraFlotanteEfectiva, variantesEfectivas, navPortal, themeIdPublicado, redesSociales, favoritos, retosApuntados, retoConteos, aforoApartadas, valoracionEstudio, instructores, spots,
+    planesTarifa, salas, tiposClase, contenidoPortal, bannersPortal, novedadesEstudio, portalHome, homeBloques, bloquesClases, bloquesBonos, bloquesReservar, textosReservar, presentacionReservar, borradorEditor, tabBarStyleEfectivo, barraClasicaEfectiva, barraFlotanteEfectiva, variantesEfectivas, navPortal, themeIdPublicado, redesSociales, favoritos, retosApuntados, retoConteos, aforoApartadas, valoracionEstudio, instructores, spots,
     bloqueosMaquina, plazasFijas, recuperaciones, socioExcepciones, mandatosSepa, estadoMandatosSepa,
     camposPersonalizados, camposPersonalizadosCargados, etiquetas, etiquetasCargadas, segmentosClientes, plantillasEmail, dependencySnapshots,
     socios, suscripciones, sesiones, reservas, recibos, facturas, notasInternas,

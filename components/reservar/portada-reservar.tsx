@@ -50,6 +50,7 @@ export function PortadaReservar({ foto, titular, subtitulo, cta, onCta, cabecera
   useTintaSobreFoto(ref, fondoOscuro);
   return (
     <div
+      data-editor-seccion="portada"
       ref={ref}
       className="reservar-portada"
       style={{

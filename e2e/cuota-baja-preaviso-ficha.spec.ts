@@ -88,6 +88,10 @@ test('fuera de plazo: dice que se aplica el siguiente ciclo, con un cobro más y
   await expect(dialogo).toContainText('Fuera de plazo: el último día para avisar era el 25 de enero de 2027', { timeout: 30_000 });
   await expect(dialogo).toContainText('se cobra una vez más el 1 de febrero de 2027 y la baja es efectiva el 28 de febrero de 2027');
   await expect(dialogo).toContainText('Sin cobros extra ni segunda renovación');
+  // I-039: la cabecera y el botón dicen la misma fecha, y no prometen que no habrá cobros.
+  await expect(dialogo).toContainText(/reservando hasta el 28/);
+  await expect(dialogo).not.toContainText('No se generarán cobros nuevos');
+  await expect(dialogo.getByRole('button', { name: /^Dar de baja el 28/ })).toBeEnabled();
   expect(acciones).toEqual(['previsualizar:sus-1']);
 });
 

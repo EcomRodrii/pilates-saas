@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal,
 } from '../../lib/db/rls-test-helpers.ts';
-import { comprobarPlazaAntesDeCobrar, soltarReservasTrasBaja } from '../../lib/db/supabase-data-admin.ts';
+import { comprobarPlazaAntesDeCobrar, previsualizarReservaPublica, soltarReservasTrasBaja } from '../../lib/db/supabase-data-admin.ts';
 
 const admin = clienteAdminLocal();
 let contador = 0;
@@ -230,6 +230,34 @@ test('lista de espera: al promocionar, una cuota agotada gasta el bono', async (
     const { data } = await admin.from('reservas').select('estado, bono_suscripcion_id').eq('sesion_id', llena).eq('socio_id', c.socio).single();
     assert.deepEqual(data, { estado: 'CONFIRMADA', bono_suscripcion_id: bono });
     assert.equal(await c.saldo(bono), 0);
+  });
+});
+
+test('ficha de quien ya está en espera con la cuota agotada: lo dice, y no escribe nada', async () => {
+  await conEstudio(async c => {
+    await c.cuota({ limite_mensual: 1 });
+    const gastada = await c.clase(4);
+    await c.reservar(gastada);
+    const otra = await crearSocia(admin, c.studioId);
+    await c.bono(1, otra);
+    const llena = await c.clase(11, 1);
+    await c.reservar(llena, otra);
+    assert.equal((await c.reservar(llena)).estado, 'LISTA_ESPERA');
+    const ver = (sesionId: string) => previsualizarReservaPublica(admin, { studioId: c.studioId, socioId: c.socio, sesionId });
+    const filas = async () => (await admin.from('reservas').select('id', { count: 'exact', head: true }).eq('studio_id', c.studioId)).count;
+    const antes = await filas();
+    assert.deepEqual(await ver(llena), {
+      puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' },
+      avisoEspera: 'Tu cuota no tiene clases disponibles para esta: si se libera una plaza, no se te asignará.',
+    });
+    // Con la plaza ya suya, como hasta ahora.
+    assert.deepEqual(await ver(gastada), { puede: true, estado: 'CONFIRMADA', paga: { origen: 'ninguno' } });
+    assert.equal(await filas(), antes);
+    // Con la plaza ya ofrecida (el cupo se le agotó después), no se le habla de «si se libera».
+    await admin.from('reservas').update({ oferta_expira_en: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq('studio_id', c.studioId).eq('sesion_id', llena).eq('socio_id', c.socio);
+    assert.equal((await ver(llena) as { avisoEspera?: string }).avisoEspera,
+      'Tienes una plaza ofrecida: al aceptarla se comprobará si tu cuota o tu bono la cubren.');
   });
 });
 

@@ -7,13 +7,24 @@ import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { previsualizarReservaPublica, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { errorInterno } from '@/lib/errores-servidor';
+import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 
 // Cómo se pagaría UNA clase si confirmara ahora, o por qué no puede. SOLO LECTURA: no reserva, no gasta, no cobra.
 // Quién es sale de la sesión, nunca del cuerpo. La decisión de verdad la toma `reservar_plaza` al confirmar.
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
+// CORS: el widget incrustado la llama desde el dominio del estudio. Quién es sigue saliendo del token.
+export async function OPTIONS(req: NextRequest) {
+  return respuestaPreflightWidget(req);
+}
+
 export async function POST(req: NextRequest) {
+  const r = await responder(req);
+  return conCorsWidget(req, new NextResponse(r.body, r));
+}
+
+async function responder(req: NextRequest): Promise<Response> {
   const limited = await enforceRateLimit(req, 'cobertura-reserva', { max: 60, windowSeconds: 60 });
   if (limited) return limited;
 

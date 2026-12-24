@@ -100,7 +100,7 @@ export async function renderPlantillaMuestra(
         subject: asuntoOverride ?? `¡Bienvenida a ${estudioNombre}!`,
       };
     case 'reserva':
-      return { html: correoReserva(conClaseEstudio), subject: asuntoOverride ?? `Reserva confirmada — ${CLASE_MUESTRA}` };
+      return { html: correoReserva({ ...conClaseEstudio, direccion: 'Calle de ejemplo 12, Madrid', politica: 'Cancelación gratis hasta 12 h antes' }), subject: asuntoOverride ?? `Reserva confirmada — ${CLASE_MUESTRA}` };
     case 'recordatorio':
       return { html: correoRecordatorio(conClaseEstudio), subject: asuntoOverride ?? `Recordatorio — ${CLASE_MUESTRA}` };
     case 'cancelacion':

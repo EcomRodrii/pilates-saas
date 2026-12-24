@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { textoGastado, mismoPago, vistaCobertura, type CoberturaReserva } from './cobertura-reserva.ts';
+import { textoGastado, mismoPago, vistaCobertura, avisoDeEspera, type CoberturaReserva } from './cobertura-reserva.ts';
 
 const p = { hora: '10:00', nombre: 'Mix 4', visto: 'cuota' as const };
 const lista = (cobertura: CoberturaReserva) => vistaCobertura({ fase: 'lista', cobertura }, p);
@@ -47,3 +47,11 @@ test('al confirmar: cambia el pagador o el saldo y se enseña antes de enviar; e
   assert.equal(mismoPago(cuota, { fase: 'lista', cobertura: { puede: false, codigo: 'limite-mensual', error: 'x' } }), false);
 });
 
+
+test('lista de espera con la cuota agotada: se dice, y pide un segundo toque si aparece al confirmar', () => {
+  const aviso: CoberturaReserva = { puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, avisoEspera: 'no se te asignará' };
+  assert.equal((lista(aviso) as { detalle: string }).detalle, 'no se te asignará');
+  assert.equal(mismoPago({ fase: 'lista', cobertura: { ...aviso, avisoEspera: undefined } }, { fase: 'lista', cobertura: aviso }), false);
+  assert.equal(avisoDeEspera({ fase: 'lista', cobertura: aviso }), 'no se te asignará');
+  assert.equal(avisoDeEspera({ fase: 'sin-comprobar' }), null);
+});

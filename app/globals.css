@@ -1280,6 +1280,14 @@ body:has(.config-tactil) .panel-wa-fab .animate-wa-fab-ring { display: none; }
   .pantalla-reserva-detalles { grid-area: detalles; }
 }
 
+/* El mapa de la sede bajo la sala (el mismo de la app de la alumna, aquí sin sus estilos). */
+.ficha-mapa-web { display: flex; flex-direction: column; gap: 8px; }
+.ficha-mapa-web a { align-self: flex-start; font-size: 13.5px; font-weight: 700; color: var(--portal-ink); text-decoration: underline; text-underline-offset: 3px; }
+.ficha-mapa-web .ficha__mapa { display: flex; align-items: center; justify-content: center; height: 184px; border-radius: 8px; background: color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface)); cursor: pointer; }
+.ficha-mapa-web .ficha__mapa--vivo { position: relative; overflow: hidden; }
+.ficha-mapa-web .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
+.ficha-mapa-web .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--portal-ink); color: var(--portal-surface); }
+
 /* Composición de Momence: una sola tarjeta de clase a la izquierda y quién la da encima de las dos columnas. */
 .pantalla-reserva-anfitriona { display: flex; align-items: center; gap: 12px; max-width: 1040px; margin-inline: auto; padding-top: 16px; }
 @container (min-width: 760px) {

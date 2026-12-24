@@ -7,7 +7,7 @@ import { useAsync } from '@/lib/student/useAsync';
 import { useOnline } from '@/lib/student/useOnline';
 import { getBonos, getClasesFijas } from '@/lib/student/datos';
 import { autoReservableDe, trasAnularla, trasDejarla, trasPedirla, type EstadoAutoReservable } from '@/lib/student/auto-reservable';
-import { bonoParaClase } from '@/lib/student/bono-cubre';
+import { bonoParaVariasSemanas } from '@/lib/student/bono-cubre';
 import { saldoBono } from '@/lib/student/saldo-bono';
 import { anularPeticionPlazaFija, pedirPlazaFija, previsualizarClaseFijaAlumna, type ResultadoPrevisualizacion } from '@/lib/student/plaza-fija-peticion';
 import { TEXTOS_PLAZA_FIJA as T } from '@/lib/student/plaza-fija-textos';
@@ -256,6 +256,7 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
 /**
  * Sin cuota que cubra la clase. Con un bono que la cubra y al menos dos sesiones: reservar varias semanas de una vez (N reservas
  * normales, cada una descontando su sesión). Sin eso, solo una frase: qué haría falta para tenerla fija.
+ * Con una cuota que la cubre (y sin clase fija que ofrecerle), nada: ni varias con bono ni «con una cuota podrías».
  */
 function VariasSemanas({ claseId, tipoClaseId, ventanaCancelacionHoras, onReservadas, embebido }: {
   claseId: string; tipoClaseId: string; ventanaCancelacionHoras: number; onReservadas?: () => void; embebido: boolean;
@@ -264,10 +265,10 @@ function VariasSemanas({ claseId, tipoClaseId, ventanaCancelacionHoras, onReserv
   const cargar = useCallback(() => getBonos(estudio.slug), [estudio.slug]);
   const { data } = useAsync(cargar, () => false);
   // El bono que de VERDAD cubre esta clase (la misma regla que el servidor), si le quedan al menos dos sesiones.
-  const bono = data ? bonoParaClase(data, tipoClaseId) : null;
+  const bono = data ? bonoParaVariasSemanas(data, tipoClaseId) : null;
+  if (!data || bono === 'cuota') return null;
   // El saldo de `saldoBono` (el mismo de Mi plan), no una resta suelta.
   const saldo = bono ? saldoBono(bono).quedan : 0;
-  if (!data) return null;
   if (!bono || saldo < 2) {
     return <p data-testid="clase-fija-solo-cuota" className="t-meta" style={{ margin: embebido ? '10px 0 0' : 0 }}>{T.autoSoloConCuota}</p>;
   }

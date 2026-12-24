@@ -1,0 +1,228 @@
+'use client';
+
+// La app de la alumna dentro del editor: estilo, color y tipografía sobre la app
+// real, con las mismas piezas que «Apariencia de tu app». Fotos, título de
+// entrada y lo demás siguen en esa pantalla (se guardan al momento).
+
+import { useEffect, useMemo, useState } from 'react';
+import { Check, ExternalLink } from 'lucide-react';
+import {
+  CampoColor, ColorPropio, Segmentado, VistaPrevia, borradorDe, mismaApp,
+  type Borrador, type PantallaId,
+} from '@/components/apariencia/editor-apariencia-app';
+import { MuestraEstilo } from '@/components/apariencia/muestra-estilo';
+import { PortadaApp, TituloEntrada } from '@/components/apariencia/guardado-al-momento';
+import { AppEnElMovil } from '@/components/apariencia/app-en-el-movil';
+import { MiAppDeTienda } from '@/components/apariencia/mi-app-de-tienda';
+import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
+import { useStudio } from '@/lib/studio-context';
+import { tieneFeature } from '@/lib/billing/entitlements';
+import { fetchThemeParaEditar, publicarThemeApi } from '@/lib/api-client';
+import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
+import { ESTILOS, TIPOGRAFIAS, temaAppCssText, type AparienciaApp } from '@/lib/student/apariencia';
+import { PALETAS } from '@/lib/apariencia/paletas';
+import { crearHistorial, deshacer, registrar, rehacer, type Historial } from '@/lib/editor-web/borrador';
+import { mensajeSeguro, ERROR_RED } from '@/lib/errores';
+import { cn } from '@/lib/utils';
+import type { ThemeConfig } from '@/lib/theme-schema';
+import { Marco, type PropsPagina } from './marco';
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const rotulo = 'text-[13px] font-semibold';
+const OTRAS_FOTOS = [
+  { href: '/configuracion?tab=marca#logo-y-favicon', titulo: 'Logo' },
+  { href: '/configuracion?tab=clases', titulo: 'Fotos de tus clases' },
+  { href: '/equipo', titulo: 'Fotos de tu equipo' },
+];
+
+export function PaginaApp({ slug, onPagina }: PropsPagina) {
+  const { studio } = useStudio();
+  const pedirApp = useInterruptor('pedirApp', studio?.id);
+  const [publicado, setPublicado] = useState<ThemeConfig | null>(null);
+  const [hist, setHist] = useState<Historial<Borrador> | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
+  const [publicando, setPublicando] = useState(false);
+  const [recarga, setRecarga] = useState(0);
+  const [pantalla, setPantalla] = useState<PantallaId>('inicio');
+  const [paginaOculta, setPaginaOculta] = useState(false);
+  const [tituloPendiente, setTituloPendiente] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    fetchThemeParaEditar()
+      .then((t) => { if (vivo) { setPublicado(t); setHist(crearHistorial(borradorDe(t))); } })
+      .catch(() => { if (vivo) setAviso({ texto: 'No hemos podido leer la apariencia de tu app.', error: true }); }); // toast-no-es-error: se pinta en rojo por `error`
+    void leerPaginaPublica().then((e) => { if (vivo) setPaginaOculta(e?.oculta === true); });
+    return () => { vivo = false; };
+  }, []);
+
+  const b = hist?.presente ?? null;
+  const inicial = useMemo(() => (publicado ? borradorDe(publicado) : null), [publicado]);
+  const hayCambios = !!b && !!inicial && (b.primary !== inicial.primary || b.secondary !== inicial.secondary || !mismaApp(b.app, inicial.app));
+  const coloresValidos = !!b && [b.primary, b.secondary, b.app.acento, b.app.botonColor].every((c) => c === undefined || HEX.test(c));
+  const incluidoEnPlan = !!studio && tieneFeature(studio, 'marca');
+  const css = useMemo(
+    () => (b ? temaAppCssText(HEX.test(b.primary) ? b.primary : publicado?.primary, b.app, '.student-app.student-app', { completo: true }) : ''),
+    [b, publicado],
+  );
+
+  function cambiar(cambio: (x: Borrador) => Borrador, clave?: string) {
+    setAviso(null);
+    setHist((h) => (h ? registrar(h, cambio(h.presente), clave) : h));
+  }
+  const setApp = (c: Partial<AparienciaApp>, clave?: string) => cambiar((x) => ({ ...x, app: { ...x.app, ...c } }), clave);
+
+  async function publicar() {
+    if (!b || !publicado || !inicial) return;
+    setPublicando(true);
+    setAviso(null);
+    try {
+      const res = await publicarThemeApi({
+        ...(b.primary !== publicado.primary ? { primary: b.primary } : {}),
+        ...(b.secondary !== publicado.secondary ? { secondary: b.secondary } : {}),
+        ...(!mismaApp(b.app, inicial.app) ? { appAlumna: b.app } : {}),
+      });
+      if (!res.ok) throw new Error(res.errores[0]?.mensaje ?? 'Ese color no tiene contraste suficiente para leerse encima.');
+      setPublicado(res.theme);
+      setHist(crearHistorial(borradorDe(res.theme)));
+      window.dispatchEvent(new CustomEvent('tentare-theme-changed'));
+      setRecarga((n) => n + 1);
+      setAviso({ texto: 'Guardado. Tus clientes ya ven tu app así.', error: false });
+    } catch (e) {
+      setAviso({ texto: mensajeSeguro((e as Error).message, ERROR_RED), error: true });
+    } finally {
+      setPublicando(false);
+    }
+  }
+
+  return (
+    <Marco
+      pagina="app" onPagina={onPagina}
+      historia={{
+        puedeDeshacer: !!hist?.pasado.length, puedeRehacer: !!hist?.futuro.length,
+        deshacer: () => setHist((h) => h && deshacer(h)), rehacer: () => setHist((h) => h && rehacer(h)),
+      }}
+      verHref={`/portal/${slug}`}
+      guardar={{ onClick: publicar, disabled: !hayCambios || !coloresValidos || !incluidoEnPlan || publicando, guardando: publicando }}
+      hayCambios={hayCambios || tituloPendiente}
+      aviso={aviso}
+      izquierda={!b ? <p className="p-4 text-sm text-muted-foreground">Cargando…</p> : (
+        <div className="space-y-6 p-4">
+          {!incluidoEnPlan && (
+            <p className="rounded-lg border border-border bg-muted p-3 text-[12.5px]">
+              Puedes probarlo todo. Para guardarlo necesitas una suscripción activa: la app con tu marca va incluida en todos los planes.
+            </p>
+          )}
+          <section className="space-y-2">
+            <h2 className={rotulo}>Estilo</h2>
+            <div role="radiogroup" aria-label="Estilo de la app" className="grid grid-cols-2 gap-3">
+              {ESTILOS.map((e) => (
+                <MuestraEstilo key={e.id} app={{ ...b.app, estilo: e.id }} primary={b.primary} activo={b.app.estilo === e.id} onElegir={() => setApp({ estilo: e.id })} />
+              ))}
+            </div>
+          </section>
+          <section className="space-y-3 border-t border-border pt-4">
+            <h2 className={rotulo}>Colores</h2>
+            <div role="radiogroup" aria-label="Paletas" className="flex flex-wrap gap-2">
+              {PALETAS.map((p) => (
+                <button
+                  key={p.nombre} type="button" role="radio" aria-label={p.nombre} title={p.nombre}
+                  aria-checked={b.primary.toLowerCase() === p.color.toLowerCase()}
+                  onClick={() => cambiar((x) => ({ ...x, primary: p.color }))}
+                  className="grid size-8 place-items-center rounded-full border border-black/10 text-white" style={{ background: p.color }}
+                >
+                  {b.primary.toLowerCase() === p.color.toLowerCase() && <Check size={14} aria-hidden />}
+                </button>
+              ))}
+            </div>
+            <CampoColor etiqueta="Color de tu marca" valor={b.primary} onChange={(v) => cambiar((x) => ({ ...x, primary: v }), 'primary')} />
+            <CampoColor etiqueta="Color secundario" valor={b.secondary} onChange={(v) => cambiar((x) => ({ ...x, secondary: v }), 'secondary')} />
+            <p className="text-[12.5px]">Intensidad</p>
+            <Segmentado etiqueta="Intensidad del color" valor={b.app.marca} opciones={[{ valor: 'suave', texto: 'Suave' }, { valor: 'fiel', texto: 'Tal cual' }]} onChange={(marca) => setApp({ marca })} />
+            <p className="text-[12.5px]">Botón principal</p>
+            <Segmentado
+              etiqueta="Color del botón principal" valor={b.app.boton}
+              opciones={[{ valor: 'tinta', texto: 'Oscuro' }, { valor: 'marca', texto: 'En tu color' }, { valor: 'propio', texto: 'Otro' }]}
+              onChange={(boton) => setApp(boton === 'propio' ? { boton, botonColor: b.app.botonColor ?? b.primary } : { boton, botonColor: undefined })}
+            />
+            {b.app.boton === 'propio' && b.app.botonColor !== undefined && (
+              <ColorPropio etiqueta="Color de los botones" valor={b.app.botonColor} app={b.app} onChange={(botonColor) => setApp({ botonColor }, 'botonColor')} />
+            )}
+            <p className="text-[12.5px]">Detalles de tu app</p>
+            <Segmentado
+              etiqueta="Color de los detalles" valor={b.app.acento === undefined ? 'marca' : 'propio'}
+              opciones={[{ valor: 'marca', texto: 'En tu color' }, { valor: 'propio', texto: 'Otro' }]}
+              onChange={(v) => setApp({ acento: v === 'propio' ? b.app.acento ?? b.primary : undefined })}
+            />
+            {b.app.acento !== undefined && (
+              <ColorPropio etiqueta="Color de los detalles de tu app" valor={b.app.acento} app={b.app} onChange={(acento) => setApp({ acento }, 'acento')} />
+            )}
+          </section>
+          <section className="space-y-2 border-t border-border pt-4">
+            <h2 className={rotulo}>Tipografía</h2>
+            <div role="radiogroup" aria-label="Tipografía de la app" className="grid gap-2">
+              {TIPOGRAFIAS.map((t) => (
+                <button
+                  key={t.id} type="button" role="radio" aria-checked={b.app.tipografia === t.id} onClick={() => setApp({ tipografia: t.id })}
+                  className={cn('rounded-lg border px-3 py-2 text-left', b.app.tipografia === t.id ? 'border-[#005bd3] ring-1 ring-[#005bd3]' : 'border-border')}
+                >
+                  <span className="block text-[16px]" style={{ fontFamily: t.titulos, fontWeight: t.pesoTitulo }}>{t.nombre}</span>
+                  <span className="block text-[12px] text-muted-foreground" style={{ fontFamily: t.texto }}>{t.familias}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="space-y-4 border-t border-border pt-4">
+            <h2 className={rotulo}>Fotos</h2>
+            <PortadaApp
+              encuadre={b.app.encuadre}
+              onEncuadre={(encuadre) => setApp({ encuadre })}
+              onAviso={(a) => setAviso({ texto: a.texto, error: a.tipo === 'error' })}
+              onCambiada={() => setRecarga((n) => n + 1)}
+            />
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {OTRAS_FOTOS.map((f) => (
+                <li key={f.href}>
+                  <a href={f.href} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-2 px-3 py-2 text-[13px] hover:bg-muted">
+                    {f.titulo} <ExternalLink size={13} aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="space-y-3 border-t border-border pt-4">
+            <h2 className={rotulo}>Pantalla de entrada</h2>
+            <TituloEntrada
+              onEditar={() => setAviso(null)}
+              onPendiente={setTituloPendiente}
+              onGuardado={(r) => {
+                setAviso(r.ok ? { texto: 'Titular guardado. Ya se lee en tu entrada.', error: false } : { texto: r.error, error: true }); // toast-no-es-error: se pinta en rojo por `error`
+                if (r.ok) { setPantalla('entrada'); setRecarga((n) => n + 1); }
+              }}
+            />
+          </section>
+          {studio && publicado && (
+            <section className="space-y-3 border-t border-border pt-4">
+              <h2 className={rotulo}>Instalar en el móvil</h2>
+              <AppEnElMovil
+                studioId={studio.id} nombre={studio.nombre} slug={slug}
+                colorPrimario={publicado.primary ?? studio.colorPrimario}
+                faviconUrl={publicado.faviconUrl ?? null} logoUrl={studio.logoUrl}
+              />
+            </section>
+          )}
+          {pedirApp && studio?.id && (
+            <section className="space-y-3 border-t border-border pt-4">
+              <h2 className={rotulo}>Tu app en la App Store</h2>
+              <MiAppDeTienda studioId={studio.id} />
+            </section>
+          )}
+        </div>
+      )}
+    >
+      <div className="flex w-full items-start justify-center overflow-y-auto py-3">
+        {b && <VistaPrevia slug={slug} css={css} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />}
+      </div>
+    </Marco>
+  );
+}

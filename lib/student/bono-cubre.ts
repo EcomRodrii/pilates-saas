@@ -78,6 +78,15 @@ export function bonoParaClase<T extends BonoMin>(bonos: T[], tipoClaseId: string
 }
 
 /**
+ * Con qué se pueden reservar varias semanas de una vez: un bono. `'cuota'` = la clase la cubre una cuota, y entonces no
+ * se ofrece: la mensual gana (`elegirBono`) y el servidor contesta «sin-bono», también con su cupo agotado.
+ */
+export function bonoParaVariasSemanas<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined): T | 'cuota' | null {
+  const b = bonoParaClase(bonos, tipoClaseId);
+  return b && esCuota(b) ? 'cuota' : b;
+}
+
+/**
  * LA MENSUAL GANA: si una cuota vigente cubre esta clase, la paga ella y no se descuenta ningún bono. Es la regla de
  * `elegirBono` (lib/bono-logic.ts, `cubiertaPorMensual`) y de su gemela en SQL, y no una tercera: misma vigencia (la
  * proyección ya la deja en `activo`), misma cobertura y el mismo silencio sin tipo de clase — sin saber DE QUÉ clase se

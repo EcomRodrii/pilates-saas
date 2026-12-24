@@ -20,6 +20,8 @@ export interface StudioConfig {
   fotoPortada: string;
   telefono: string; email: string; disciplinas: Disciplina[];
   politicaCancelacionHoras: number; soportaListaEspera: boolean;
+  /** El estudio devuelve la sesión del bono también a quien cancela fuera de plazo. */
+  devuelveBonoTarde: boolean;
   /** El estudio deja pedir plaza fija / una pausa desde la app. Solo decide si se enseña el botón:
    *  la puerta de verdad es `/api/public/plaza-fija`. Ausente = no. */
   puedePedirPlazaFija?: boolean;
@@ -282,8 +284,12 @@ export interface Bono {
    * (> 0): un tipo sin tope no aparece. Vacío/ausente = sin topes por actividad.
    */
   limitePorTipo?: Record<string, number>;
+  /** Cuota cuya tarifa hace que cancelar fuera de plazo gaste la clase. Ausente = no la gasta. */
+  gastaClaseSiCancelaTarde?: boolean;
   /** Tipo de su plan. `null`/ausente = no se sabe (sin plan o un tipo desconocido): ver `esCuota`. */
   tipoPlan?: TipoPlanBono | null;
+  /** La suscripción está cancelada, también si además ya venció (`estado` entonces dice «expirado»). */
+  cancelada?: boolean;
   /** Sesiones que trae su plan (`planes_tarifa.sesiones`). `null`/ausente = sin límite o sin plan. */
   sesionesDelPlan?: number | null;
   /**
@@ -307,6 +313,10 @@ export interface Bono {
 export type EstadoPago = 'pending' | 'processing' | 'success' | 'failed' | 'cancelled' | 'refunded' | 'reimbursed';
 export interface Pago {
   id: string; concepto: string; importe: number; fecha: string; estado: EstadoPago; metodo: string; bonoId?: string;
+  /** El cargo tuvo una disputa: no cuenta como cuota sin pagar. */
+  disputado?: boolean;
+  /** La cuota la dio de baja alguien con este recibo vivo: no es la baja automática por impago. */
+  trasBaja?: boolean;
   /**
    * Quién cobra este recibo, si lo debe (`lib/billing/cobro-recibo-alumna.ts`, lo decide el servidor): `APP` = lo puede
    * pagar ella desde la app. Ausente = no lo debe, o el servidor no lo ha podido saber: no se ofrece pagar nada.

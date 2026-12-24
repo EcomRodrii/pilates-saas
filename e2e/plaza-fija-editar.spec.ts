@@ -124,8 +124,22 @@ async function montar(page: Page, opts: {
   const guardados: { metodo: string; cuerpo: Record<string, unknown> }[] = [];
   const respuestas = opts.guardar ?? [{ body: guardadaOk() }];
   await page.route('**/api/plazas-fijas', route => {
-    const r = respuestas[Math.min(guardados.length, respuestas.length - 1)];
-    guardados.push({ metodo: route.request().method(), cuerpo: route.request().postDataJSON() });
+    const cuerpo = route.request().postDataJSON() as Record<string, unknown>;
+    const siguiente = () => respuestas[Math.min(guardados.length, respuestas.length - 1)];
+    // Varias a la vez: una petición; se contesta juntando las respuestas preparadas hasta la primera que falla.
+    if (Array.isArray(cuerpo.sesiones)) {
+      const guardadas: unknown[] = [];
+      let fallo: Record<string, unknown> | undefined;
+      for (const [indice, s] of (cuerpo.sesiones as Record<string, unknown>[]).entries()) {
+        const r = siguiente();
+        guardados.push({ metodo: route.request().method(), cuerpo: { ...cuerpo, ...s } });
+        if ((r.body as { ok?: boolean }).ok) guardadas.push(r.body);
+        else { fallo = { ...(r.body as Record<string, unknown>), indice }; break; }
+      }
+      return json(route, { ok: true, guardadas, fallo });
+    }
+    const r = siguiente();
+    guardados.push({ metodo: route.request().method(), cuerpo });
     return json(route, r.body, r.status ?? 200);
   });
   const cambiosEstado: Record<string, unknown>[] = [];

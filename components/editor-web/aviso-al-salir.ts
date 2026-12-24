@@ -1,0 +1,46 @@
+'use client';
+
+// Avisa antes de perder cambios: al cerrar o recargar (`beforeunload`) y con
+// «atrás» del navegador, que en una navegación interna no lo dispara. Para
+// «atrás» se añade una entrada igual a la actual: al volver a ella se pregunta.
+
+import { useEffect, useRef } from 'react';
+
+const MARCA = 'editorConCambios';
+const PREGUNTA = 'Tienes cambios sin guardar. ¿Salir sin guardarlos?';
+
+export function useAvisoAlSalir(pendiente: boolean) {
+  const hayPendiente = useRef(pendiente);
+  const conEntrada = useRef(false);
+
+  const anadirEntrada = () => {
+    window.history.pushState({ ...window.history.state, [MARCA]: true }, '');
+    conEntrada.current = true;
+  };
+
+  useEffect(() => {
+    hayPendiente.current = pendiente;
+    if (!pendiente) return;
+    if (!conEntrada.current && !window.history.state?.[MARCA]) anadirEntrada();
+    conEntrada.current = true;
+    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [pendiente]);
+
+  useEffect(() => {
+    conEntrada.current ||= !!window.history.state?.[MARCA];
+    function alVolver() {
+      if (!conEntrada.current || window.history.state?.[MARCA]) return;
+      conEntrada.current = false;
+      // Sin cambios, la entrada de más no se nota: se sigue hacia atrás.
+      if (!hayPendiente.current || window.confirm(PREGUNTA)) window.history.back();
+      else anadirEntrada();
+    }
+    window.addEventListener('popstate', alVolver);
+    return () => window.removeEventListener('popstate', alVolver);
+  }, []);
+
+  /** Para los enlaces y botones de la propia pantalla. */
+  return () => !hayPendiente.current || window.confirm(PREGUNTA);
+}
