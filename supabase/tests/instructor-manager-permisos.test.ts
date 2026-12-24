@@ -140,8 +140,19 @@ test('salud: solo de sus clientes, solo con consentimiento y, si el estudio la e
     id: `res-${randomUUID()}`, studio_id: A.studioId, sesion_id: mia, socio_id: suyo, estado: 'CONFIRMADA',
   })).error);
   const nota = { textoLibre: 'Bien', progreso: '', alertas: '', planProximaSesion: '', sesionId: null };
+  // El ajeno es cliente de la clase de un compañero y ha dado su consentimiento: lo que
+  // lo deja fuera es que la clase no es suya, no que le falte nada.
+  assert.ifError((await admin.from('reservas').insert({
+    id: `res-${randomUUID()}`, studio_id: A.studioId, sesion_id: await clase(A.studioId, otra.instructorId), socio_id: ajeno, estado: 'CONFIRMADA',
+  })).error);
+  assert.ifError((await admin.from('socios').update({ consentimiento_salud_fecha: new Date().toISOString() }).eq('id', ajeno)).error);
 
-  assert.equal((await cliente({ accion: 'salud', socioId: ajeno })).status, 404);
+  for (const accion of ['salud', 'ficha', 'nota']) {
+    assert.equal((await cliente({ accion, socioId: ajeno, nota })).status, 404, accion);
+  }
+  const mios = ((await cliente({ accion: 'listar' })).body.alumnas as { socioId: string }[]).map((a) => a.socioId);
+  assert.ok(mios.includes(suyo));
+  assert.ok(!mios.includes(ajeno));
   const sinConsentimiento = await cliente({ accion: 'salud', socioId: suyo });
   assert.equal(sinConsentimiento.status, 200);
   assert.notEqual(sinConsentimiento.body.consentimiento, 'VIGENTE');
