@@ -31,6 +31,8 @@ export interface FechaCandidata {
   conflictoHorario: boolean;
   /** Sitios libres de la fecha (aforo real menos reservas vivas, ya sin plazas apartadas). */
   plazasLibres: number;
+  /** Cuota repartida: sesiones que quedan de su actividad en el periodo de esta fecha. Ausente = no paga una bolsa. */
+  saldo?: { periodo: string; libres: number } | null;
 }
 
 /** La cuota que paga las fechas, tal y como la lee `cuotaParaPlazaFija`. `null` = no hay cuota que cubra la clase. */
@@ -40,6 +42,8 @@ export interface CuotaDelPlan {
   limiteMensual: number | null;
   /** Ajuste de la TARIFA (`plaza_fija_respeta_limite_mensual`): con él la clase fija se queda en el máximo del mes. Sin él, todas las semanas. */
   respetaLimiteMensual: boolean;
+  /** La tarifa reparte las sesiones por actividad. */
+  reparto?: boolean;
 }
 
 export type EstadoFecha = 'CONFIRMADA' | 'PENDIENTE' | 'SIN_PLAZA';
@@ -57,6 +61,7 @@ export type MotivoFecha =
   | 'CONFLICTO_HORARIO'
   | 'CLASE_LLENA'
   | 'FUERA_DE_CUOTA'
+  | 'SIN_SALDO'
   | 'SIN_CUOTA';
 
 export interface FechaPlan {
@@ -106,6 +111,7 @@ const TEXTO: Record<MotivoFecha, string> = {
   CONFLICTO_HORARIO: 'Se solapa con otra clase tuya',
   CLASE_LLENA: 'Clase llena: no se ocupa plaza ni se gasta una clase de tu cuota',
   FUERA_DE_CUOTA: 'No incluida en tu cuota: no se reserva ni se cobra',
+  SIN_SALDO: 'Pendiente de saldo: no quedan sesiones de esta actividad en ese periodo. No ocupa sitio ni gasta un bono',
   SIN_CUOTA: 'Sin cuota que cubra esta clase',
 };
 
@@ -116,6 +122,7 @@ const TEXTO: Record<MotivoFecha, string> = {
 export function planificarClaseFija(e: EntradaPlan): PlanClaseFija {
   const nuevasPorMes: Record<string, number> = {};
   const respeta = !!e.cuota && e.cuota.respetaLimiteMensual && e.cuota.limiteMensual != null;
+  const gastadas: Record<string, number> = {};
   const fechas = [...e.fechas].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.sesionId.localeCompare(b.sesionId)).map((f): FechaPlan => {
     const fin = (estado: EstadoFecha, motivo: MotivoFecha, incluidaEnCuota = false): FechaPlan => ({
       sesionId: f.sesionId, fecha: f.fecha, estado, motivo, texto: TEXTO[motivo], incluidaEnCuota,
@@ -137,6 +144,11 @@ export function planificarClaseFija(e: EntradaPlan): PlanClaseFija {
       if (ocupadas + 1 > (e.cuota!.limiteMensual as number)) return fin('SIN_PLAZA', 'FUERA_DE_CUOTA');
       nuevasPorMes[mes] = (nuevasPorMes[mes] ?? 0) + 1;
     }
+    if (f.saldo) {
+      const usadas = gastadas[f.saldo.periodo] ?? 0;
+      if (usadas >= f.saldo.libres) return fin('PENDIENTE', 'SIN_SALDO');
+      gastadas[f.saldo.periodo] = usadas + 1;
+    }
     return e.aprobacion === 'ESTUDIO' ? fin('PENDIENTE', 'ESPERA_APROBACION', true) : fin('CONFIRMADA', 'SE_RESERVA', true);
   });
 
@@ -151,6 +163,9 @@ export function planificarClaseFija(e: EntradaPlan): PlanClaseFija {
 /** Qué cubre la cuota. Nunca presenta una tarifa de «N al mes» como si cubriera todas las semanas. */
 export function avisoDeCuota(cuota: CuotaDelPlan | null, fechas: FechaPlan[]): string | null {
   if (!cuota) return 'Necesitas una cuota que incluya esta clase para tener clase fija. Con una cuota repartida por actividad se reserva clase a clase.';
+  if (cuota.reparto) {
+    return `Tu cuota «${cuota.nombre}» reparte las sesiones por actividad: cada fecha gasta una de la suya. Sin sesiones, queda pendiente y no se gasta ningún bono.`;
+  }
   if (cuota.limiteMensual == null) return `Tu cuota «${cuota.nombre}» no tiene máximo al mes: la clase fija se reserva todas las semanas.`;
   if (!cuota.respetaLimiteMensual) {
     return `Tu cuota «${cuota.nombre}» es de ${cuota.limiteMensual} al mes y, en tu estudio, la clase fija se reserva todas las semanas.`;

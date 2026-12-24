@@ -80,3 +80,10 @@ test('límite semanal: avisa antes de guardar solo si lo elegido se pasa', () =>
     'Su cuota es de 1 clase por semana, ya tiene 1 y con estas serían 2: te pediremos confirmarlo al asignar.',
   );
 });
+
+test('sin saldo lo dice así, no como si la clase estuviera llena', () => {
+  const r = { ok: true as const, plaza: {} as never, creadas: 0, primeraFecha: null, hayClaseProgramada: true, canceladas: [], sinSaldo: true };
+  const texto = textoClasesFijasGuardadas([{ resultado: r, clase: 'lunes 10:00' }], false);
+  assert.match(texto, /no le quedan sesiones/);
+  assert.doesNotMatch(texto, /llena/);
+});

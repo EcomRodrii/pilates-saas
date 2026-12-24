@@ -510,6 +510,8 @@ export interface RowPlanesTarifa {
   baja_preaviso_dias: number | null;
   // migr 20261218130000.
   controla_capacidad: boolean | null;
+  // migr 20261224100000.
+  plaza_fija_con_reparto: boolean | null;
 }
 
 export interface RowPostsComunidad {
@@ -6230,6 +6232,7 @@ export type PlanesTarifaInsert = {
   max_altas_activas?: number | null | null;
   baja_preaviso_dias?: number | null | null;
   controla_capacidad?: boolean | null | null;
+  plaza_fija_con_reparto?: boolean | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -6258,6 +6261,7 @@ export type PlanesTarifaUpdate = {
   max_altas_activas?: number | null | null;
   baja_preaviso_dias?: number | null | null;
   controla_capacidad?: boolean | null | null;
+  plaza_fija_con_reparto?: boolean | null | null;
 }
 
 export type PostsComunidadInsert = {

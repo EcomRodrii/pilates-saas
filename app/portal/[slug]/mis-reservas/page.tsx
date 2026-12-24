@@ -462,7 +462,7 @@ export default function MisReservasPage() {
         {sel && selEsFija && aviso && (
           <div data-testid="cancelar-clase-fija-aviso" style={{ background: 'var(--accent-soft)', borderRadius: 'var(--radius-sm)', padding: '11px 14px', marginTop: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--accent-soft-foreground)' }}>
-              {TEXTOS_PLAZA_FIJA.noPuedoSolo(diaSemanaDe(sel.c.fecha))}
+              {TEXTOS_PLAZA_FIJA.noPuedoSolo(diaSemanaDe(sel.c.fecha), data?.plazaFija.calendario.conBolsa)}
             </p>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--accent-soft-foreground)' }}>
               {aviso.devolveriaCredito ? TEXTOS_PLAZA_FIJA.noPuedoATiempo : TEXTOS_PLAZA_FIJA.noPuedoTarde(aviso.horasVentana)}

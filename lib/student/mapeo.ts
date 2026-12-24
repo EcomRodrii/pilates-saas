@@ -32,7 +32,7 @@ import type { PlazaCalendario, ReservaCalendario, SesionCalendario } from '../pl
 import type { RenovacionPorPagar } from '../billing/renovacion-sin-tarjeta.ts';
 import type { CobroDeReciboAlumna } from '../billing/cobro-recibo-alumna.ts';
 
-export interface CalendarioClaseFija { plazas: PlazaCalendario[]; sesiones: SesionCalendario[]; reservas: ReservaCalendario[] }
+export interface CalendarioClaseFija { plazas: PlazaCalendario[]; sesiones: SesionCalendario[]; reservas: ReservaCalendario[]; sinSaldo?: string[]; conBolsa?: boolean }
 
 // Traducción PURA entre el vocabulario del backend y el del paquete de diseño.
 //
@@ -369,6 +369,8 @@ export interface PayloadMin {
     /** Tipos de clase marcados como favoritos (`favoritos_clase`). */
     favoritos?: { tipoClaseId: string }[];
     plazasFijas?: PlazaFijaMin[];
+    /** Cuota repartida con clase fija: qué clases suyas esperan saldo (`lib/db/clase-fija-saldo.ts`). */
+    saldoClaseFija?: { conBolsa: boolean; sinSaldo: string[] };
     /** Su pausa de membresía abierta o programada. */
     pausa?: PausaDeAlumna | null;
     /** Sus peticiones de plaza fija sin contestar (solo las que pidió ella). */
@@ -771,7 +773,8 @@ export function proyectarCalendarioClaseFija(d: PayloadMin): CalendarioClaseFija
     && new Date(`${s.fecha}T12:00:00Z`).getUTCDay() === p.diaSemana));
   const ids = new Set(sesiones.map((s) => s.id));
   const reservas = (d.socia?.reservas ?? []).filter((r) => ids.has(r.sesionId)).map((r) => ({ sesionId: r.sesionId, estado: r.estado }));
-  return { plazas, sesiones, reservas };
+  const saldo = d.socia?.saldoClaseFija;
+  return { plazas, sesiones, reservas, ...(saldo?.conBolsa ? { conBolsa: true, sinSaldo: saldo.sinSaldo } : {}) };
 }
 
 /** Si en la ficha de esta clase se le ofrece pedir plaza fija. Las fechas, en la zona del estudio. */

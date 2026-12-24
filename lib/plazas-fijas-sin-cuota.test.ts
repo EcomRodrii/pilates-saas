@@ -40,3 +40,14 @@ test('AVISAR_Y_LIBERAR (de serie desde el 20-oct-2026): dice el aviso, el plazo 
   assert.match(t, /sin penalización/);
   assert.match(t, /no se le cobra/);
 });
+
+test('cuota repartida: la baja al final del periodo termina la clase fija; cancelar ahora la guarda', () => {
+  const t = textoPlazaFijaSinCuota('AVISAR_Y_LIBERAR', 'elegir', '30 abr 2027', true);
+  assert.match(t, /al final del periodo, su clase fija termina el 30 abr 2027/);
+  assert.match(t, /Si la cancelas ahora, su clase fija se guarda/);
+  assert.equal(textoPlazaFijaSinCuota('MANTENER', 'ahora', null, true), textoPlazaFijaSinCuota('MANTENER', 'ahora'));
+});
+
+test('cuota repartida con la baja ya programada: la clase fija termina en esa fecha', () => {
+  assert.equal(textoPlazaFijaSinCuota('MANTENER', 'al-final', '30 abr 2027', true), 'Su clase fija termina el 30 abr 2027, con la cuota.');
+});

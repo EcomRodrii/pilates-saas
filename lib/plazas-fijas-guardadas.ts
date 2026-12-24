@@ -24,6 +24,10 @@ export function enumerar(partes: readonly string[]): string {
   return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
 }
 
+const motivo = (r: PlazaFijaGuardada) => r.sinSaldo
+  ? 'no le quedan sesiones de esa actividad en su cuota'
+  : r.solapada ? 'se solapa con otra clase que ya tiene' : 'llena o cerrada';
+
 const fecha = (ymd: string) => fechaCortaEstudio(`${ymd}T12:00:00Z`);
 
 /** Lo que ha pasado de verdad al guardar UNA, con las cifras del servidor. */
@@ -34,7 +38,7 @@ export function textoPlazaGuardada(r: PlazaFijaGuardada, movida: boolean): strin
   } else if (!r.hayClaseProgramada) {
     partes.push('en cuanto haya una clase programada en ese horario, se le reservará sola');
   } else {
-    partes.push('la próxima clase no se le ha podido reservar (llena o cerrada)');
+    partes.push(`la próxima clase no se le ha podido reservar (${motivo(r)})`);
   }
   if (r.canceladas.length > 0) {
     partes.push(r.canceladas.length === 1
@@ -67,7 +71,7 @@ export function textoClasesFijasGuardadas(guardadas: readonly ClaseFijaGuardada[
   for (const g of guardadas) {
     if (g.resultado.primeraFecha) continue;
     partes.push(g.resultado.hayClaseProgramada
-      ? `${g.clase}: la próxima clase no se le ha podido reservar (llena o cerrada)`
+      ? `${g.clase}: la próxima clase no se le ha podido reservar (${motivo(g.resultado)})`
       : `${g.clase}: se le reservará sola en cuanto haya una clase programada en ese horario`);
   }
   const canceladas = guardadas.reduce((n, g) => n + g.resultado.canceladas.length, 0);

@@ -10,7 +10,7 @@ import { etiquetaDia, euros, fechaCorta, fechaLarga, horaAhora } from '@/lib/stu
 import { nombreDia } from '@/lib/student/plaza-fija';
 import { TEXTOS_PLAZA_FIJA, losDias } from '@/lib/student/plaza-fija-textos';
 import {
-  avisoPenalizacionTardia, comoConseguirla, estadoTarjetaFija, proximasSemanas, resumenDelMes, trasNoIr,
+  FRASE_ACTIVA, FRASE_CON_BOLSA, avisoPenalizacionTardia, comoConseguirla, estadoTarjetaFija, proximasSemanas, resumenDelMes, trasNoIr,
   type EstadoSemana, type SemanaFija,
 } from '@/lib/student/clase-fija-vista';
 import { coberturaPlazaFija, fechasDeLaPlaza, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
@@ -201,7 +201,7 @@ export function MiClaseFija({ plazas, calendario, onCambio }: {
               ) : <TituloClase plaza={plaza} />}
               <p data-testid="clase-fija-hasta" style={{ margin: '8px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--on-dark)' }}>{plaza.sinCuota ? e.hasta : `${e.hasta} · ${TEXTOS_PLAZA_FIJA.vaConTuCuota}`}</p>
               <p data-testid="plaza-fija-reservada-sola" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, color: 'color-mix(in srgb, var(--accent-deep-foreground) 88%, transparent)' }}>
-                {plaza.sinCuota && e.tono === 'activa' ? 'Ahora no se reserva sola: reserva cada semana desde el horario o pregunta a tu estudio.' : e.frase}
+                {plaza.sinCuota && e.tono === 'activa' ? 'Ahora no se reserva sola: reserva cada semana desde el horario o pregunta a tu estudio.' : calendario.conBolsa && e.frase === FRASE_ACTIVA ? FRASE_CON_BOLSA : e.frase}
               </p>
               {cobertura && e.tono !== 'sin-clase' && (
                 <p data-testid="clase-fija-cobertura" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, fontWeight: 700, color: 'var(--on-dark)' }}>
@@ -340,7 +340,7 @@ export function MiClaseFija({ plazas, calendario, onCambio }: {
         {noVoy && avisoNoVoy && (
           <div data-testid="no-puedo-aviso" style={{ background: 'var(--accent-soft)', borderRadius: 'var(--radius-sm)', padding: '11px 14px', marginTop: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--accent-soft-foreground)' }}>
-              {TEXTOS_PLAZA_FIJA.noPuedoSolo(noVoy.plaza.diaSemana)}
+              {TEXTOS_PLAZA_FIJA.noPuedoSolo(noVoy.plaza.diaSemana, calendario.conBolsa)}
             </p>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--accent-soft-foreground)' }}>
               {avisoNoVoy.devolveriaCredito ? TEXTOS_PLAZA_FIJA.noPuedoATiempo : TEXTOS_PLAZA_FIJA.noPuedoTarde(avisoNoVoy.horasVentana)}
@@ -421,7 +421,7 @@ function Pildora({ semana, hrefFicha, puedeNoIr, onNoVoy }: {
       <span className="t-num" style={{ display: 'block', fontSize: 21, fontWeight: 800, lineHeight: 1.1, textDecoration: semana.estado === 'no-va' ? 'line-through' : 'none' }}>{t.dia}</span>
       <span style={{ display: 'inline-flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 2, maxWidth: '100%', fontSize: 10.5, fontWeight: 800, lineHeight: 1.15 }}>
         {va && <Icono nombre="hecho" tamano={11} grosor={2.6} />}
-        {TEXTO_SEMANA[semana.estado]}
+        {semana.sinSaldo ? 'Pendiente' : TEXTO_SEMANA[semana.estado]}
       </span>
     </>
   );
@@ -443,7 +443,7 @@ function Pildora({ semana, hrefFicha, puedeNoIr, onNoVoy }: {
   return (
     <Link
       href={hrefFicha} data-testid="semana-clase-fija" data-estado={semana.estado}
-      aria-label={`${mayuscula(largo)}, ${semana.hora}: ${semana.estado === 'no-va' ? 'no vas' : semana.estado === 'sin-reservar' ? 'sin reservar' : 'vas (reservada a mano)'}. Ver la clase`}
+      aria-label={`${mayuscula(largo)}, ${semana.hora}: ${semana.estado === 'no-va' ? 'no vas' : semana.estado === 'sin-reservar' ? (semana.sinSaldo ? 'pendiente de saldo' : 'sin reservar') : 'vas (reservada a mano)'}. Ver la clase`}
       style={estilo}
     >
       {dentro}

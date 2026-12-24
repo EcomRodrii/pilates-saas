@@ -206,7 +206,7 @@ interface DisponibilidadPanel {
  */
 function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
   form: FormularioPlan;
-  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad', v: string | boolean) => void;
+  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad' | 'plazaFijaConReparto', v: string | boolean) => void;
   planId?: string;
   uid: string;
   visible: string | undefined;
@@ -261,6 +261,23 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
           </div>
         )}
       </div>
+
+      {conReparto && (
+        <div>
+          <div className="flex items-start gap-2.5">
+            <InterruptorUI on={!!form.plazaFijaConReparto} onChange={v => set('plazaFijaConReparto', v)} labelledBy={`${uid}-fija-tx`} />
+            <div>
+              <span id={`${uid}-fija-tx`} onClick={() => set('plazaFijaConReparto', !form.plazaFijaConReparto)}
+                className="text-sm font-medium text-foreground cursor-pointer select-none">Permitir clase fija</span>
+              <p className="text-[12px] text-muted-foreground mt-0.5">
+                {form.plazaFijaConReparto
+                  ? 'Cada fecha gasta una sesión de su actividad, por orden de fecha. Sin sesiones ese periodo, la fecha queda pendiente: no ocupa sitio y no se gasta ningún bono. Si se da de baja, la clase fija termina; al reactivarla hay que dársela otra vez.'
+                  : 'Apagado: con esta cuota se reserva clase a clase. Al encenderlo, las clases fijas que ya tengan sus clientas empiezan a reservarse y a gastar sesiones.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {conReparto && (
         <div>
@@ -991,7 +1008,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                       </button>
                       {visible('reparto') && <p role="alert" className="text-[12px]" style={{ color: 'var(--destructive)' }}>{visible('reparto')}</p>}
                       <p className="text-[12px] text-muted-foreground leading-snug">
-                        Las actividades de una misma fila comparten sus sesiones. Cada periodo de cobro empieza de nuevo: lo que no use no se acumula. De momento no sirve para clases fijas.
+                        Las actividades de una misma fila comparten sus sesiones. Cada periodo de cobro empieza de nuevo: lo que no use no se acumula.
                       </p>
                     </div>
                   )}

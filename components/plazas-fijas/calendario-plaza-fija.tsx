@@ -9,7 +9,8 @@
 // el que el motor NO le ha reservado sitio (sin cuota, clase llena, otra clase a
 // esa hora). Para el estudio es un aviso, no un detalle.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { saldoClaseFijaDeSocia } from '@/lib/api-client';
 import { Check, ChevronLeft, ChevronRight, Minus, Pause, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { horaEstudio, hoyEnEstudio } from '@/lib/utils';
@@ -61,7 +62,7 @@ function Marca({ marca, tamano = 22 }: { marca: MarcaVista; tamano?: number }) {
 function etiquetaDia(fecha: string, dia: DiaFijo[]): string {
   const col = (new Date(`${fecha}T12:00:00Z`).getUTCDay() + 6) % 7;
   const mes = nombreMes(fecha.slice(0, 7)).split(' de ')[0];
-  return `${DIAS_LARGOS[col]} ${Number(fecha.slice(8))} de ${mes}: ${dia.map(x => `${x.hora}, ${NOMBRE[vista(x)].toLowerCase()}`).join('; ')}`;
+  return `${DIAS_LARGOS[col]} ${Number(fecha.slice(8))} de ${mes}: ${dia.map(x => `${x.hora}, ${(x.sinSaldo ? 'Pendiente de saldo' : NOMBRE[vista(x)]).toLowerCase()}`).join('; ')}`;
 }
 
 export function CalendarioPlazaFija({ socioId, plazas, hoy }: { socioId: string; plazas: PlazaFija[]; hoy: string }) {
@@ -93,7 +94,16 @@ export function CalendarioPlazaFija({ socioId, plazas, hoy }: { socioId: string;
   const [mes, setMes] = useState(hoy.slice(0, 7));
   const mesReal = mes < primero ? primero : mes > ultimo ? ultimo : mes;
 
-  const marcas = useMemo(() => marcasDelMes(mesReal, datos.plazas, datos.sesiones, datos.reservas, hoy), [mesReal, datos, hoy]);
+  const [sinSaldo, setSinSaldo] = useState<string[]>([]);
+  const salas = [...new Set(plazas.filter(p => p.estado === 'ACTIVA').map(p => p.salaId))].sort().join(',');
+  useEffect(() => {
+    let vivo = true;
+    if (salas) void saldoClaseFijaDeSocia(socioId, salas.split(',')).then(r => { if (vivo) setSinSaldo(r.sinSaldo); });
+    return () => { vivo = false; };
+  }, [socioId, salas]);
+
+  const marcas = useMemo(() => marcasDelMes(mesReal, datos.plazas, datos.sesiones, datos.reservas, hoy, sinSaldo), [mesReal, datos, hoy, sinSaldo]);
+  const delMes = [...marcas.values()].flat();
   const presentes = new Set<MarcaVista>([...marcas.values()].flat().map(vista));
   const titulo = nombreMes(mesReal);
 
@@ -169,7 +179,12 @@ export function CalendarioPlazaFija({ socioId, plazas, hoy }: { socioId: string;
           ))}
         </ul>
       )}
-      {presentes.has('SIN_RESERVA') && (
+      {delMes.some(x => x.sinSaldo) && (
+        <p role="status" className="text-[11px] font-medium text-warning mt-2">
+          Hay días pendientes de saldo: su cuota no tiene más sesiones de esa actividad en ese periodo. No ocupan sitio ni gastan bono.
+        </p>
+      )}
+      {delMes.some(x => x.marca === 'SIN_RESERVA' && !x.sinSaldo) && (
         <p role="status" className="text-[11px] font-medium text-warning mt-2">
           Hay días de su horario sin reservar: la clase puede estar llena, o su cuota no la cubre.
         </p>
