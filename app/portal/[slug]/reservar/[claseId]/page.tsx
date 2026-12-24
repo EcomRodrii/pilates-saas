@@ -176,7 +176,7 @@ export default function FichaClasePage() {
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
   // La tarjeta «Cómo vienes» afirma que algo suyo la cubre: se le pregunta al servidor, como hace la hoja.
   const { estado: coberturaFicha } = useCoberturaReserva({
-    activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa'),
+    activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa' || (disp === 'lista-espera' && !empezada)),
     studioId: estudio.id, sesionId: claseId,
   });
   const sinBono = !!clase && !bono && !pagaRecuperacion
@@ -246,7 +246,7 @@ export default function FichaClasePage() {
     planesTarifa: data?.planesTarifa, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
     recuperaciones: pagaRecuperacion ? recuperacionesVivas : 0,
   });
-  const vienes = conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha);
+  const vienes = conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha, disp === 'lista-espera');
   // Con bono, el interruptor/«Reservar las próximas» va dentro de su tarjeta; si no, suelto como siempre.
   const autoEnElBono = vienes?.caso === 'bono';
   const autoReservable = (embebido: boolean) => (

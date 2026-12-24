@@ -151,11 +151,12 @@ function unir(...partes: Array<string | null | undefined>): string | null {
  * tarjeta afirma que algo suyo la cubre, manda lo que conteste el servidor (la misma consulta que la hoja); si no
  * contesta, no se afirma. La fila corta, que diría lo mismo, sigue sin salir.
  */
-export function conLoQueDiceElServidor(v: ComoVienesVista | null, e: EstadoCobertura): ComoVienesVista | null {
+export function conLoQueDiceElServidor(v: ComoVienesVista | null, e: EstadoCobertura, enEspera = false): ComoVienesVista | null {
   if (!v || e.fase === 'no-procede' || (v.caso !== 'cuota' && v.caso !== 'ilimitado' && v.caso !== 'bono')) return v;
   const enVez = (titulo: string, tono: TonoPago): ComoVienesVista => ({ ...v, titulo, detalle: null, tono });
   if (e.fase === 'comprobando') return enVez('Comprobando con el estudio…', 'coste');
-  if (e.fase === 'sin-comprobar') return enVez('Se comprobará al confirmar', 'coste');
+  // En la espera no le queda nada que confirmar.
+  if (e.fase === 'sin-comprobar') return enVez(enEspera ? 'No hemos podido comprobarlo' : 'Se comprobará al confirmar', 'coste');
   const c = e.cobertura;
   if (!c.puede) return enVez(c.error, 'bloqueo');
   if (c.avisoEspera) return enVez(c.avisoEspera, 'coste');

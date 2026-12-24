@@ -3283,6 +3283,19 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
   ]);
   if (error) throw new Error(`evaluar_reserva: ${error.message}`);
   const ev = data as EvaluacionReserva & { max_por_dia?: { tiene: number; maximo: number } };
+  const avisoDeEspera = async () => tipoClaseId
+    ? avisoDeListaDeEspera(admin, { studioId: p.studioId, socioId: p.socioId, tipoClaseId, inicioISO }, {
+      tieneRecuperacion: () => tieneRecuperacionDisponible(admin, p.studioId, p.socioId),
+      nombreDePlan: async (id) => (await planYSaldo(admin, p.studioId, id))?.nombre ?? null,
+    })
+    : null;
+
+  // Ya está en la espera de ESTA clase: no va a reservar, mira con qué entraría. Va antes del tope de reservas a la vez
+  // (ese es para reservar) y del `ya-reservada`, que acababa en «sin datos» y la ficha afirmaba «Incluida en tu cuota».
+  if (!ev.puede && ev.codigo === 'ya-reservada' && await estaEnEspera(admin, p.studioId, p.sesionId, p.socioId)) {
+    const avisoEspera = await avisoDeEspera();
+    return { puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, ...(avisoEspera ? { avisoEspera } : {}) };
+  }
   if (topes?.excede === 'max-simultaneas') return no('max-simultaneas', `Has alcanzado el máximo de ${reglas.maxSimultaneas} reservas activas`);
 
   if (!ev.puede) {
@@ -3307,18 +3320,20 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
   }
   const origen = ev.pagador?.origen ?? 'ninguno';
   const de = ev.pagador?.suscripcion_id ? await planYSaldo(admin, p.studioId, ev.pagador.suscripcion_id) : null;
-  const avisoEspera = ev.estado === 'LISTA_ESPERA' && tipoClaseId
-    ? await avisoDeListaDeEspera(admin, { studioId: p.studioId, socioId: p.socioId, tipoClaseId, inicioISO }, {
-      tieneRecuperacion: () => tieneRecuperacionDisponible(admin, p.studioId, p.socioId),
-      nombreDePlan: async (id) => (await planYSaldo(admin, p.studioId, id))?.nombre ?? null,
-    })
-    : null;
+  const avisoEspera = ev.estado === 'LISTA_ESPERA' ? await avisoDeEspera() : null;
   return { puede: true, estado: ev.estado ?? 'CONFIRMADA', paga: { origen, ...(de ?? {}) }, ...(avisoEspera ? { avisoEspera } : {}) };
 }
 
 // Crea una reserva respetando aforo/lista de espera (booking-logic) y consume
 // bono si queda CONFIRMADA. Valida identidad de la socia y el derecho a reservar
 // (C-4: plan/bono activo y tope de reservas simultáneas, si el estudio lo exige).
+
+async function estaEnEspera(admin: SupabaseClient, studioId: string, sesionId: string, socioId: string): Promise<boolean> {
+  const { count, error } = await admin.from('reservas').select('id', { count: 'exact', head: true })
+    .eq('studio_id', studioId).eq('sesion_id', sesionId).eq('socio_id', socioId).eq('estado', 'LISTA_ESPERA');
+  if (error) throw new Error(`reservas en espera: ${error.message}`);
+  return (count ?? 0) > 0;
+}
 
 /** ¿Le queda alguna recuperación sin usar y sin caducar? Mismo criterio que `evaluar_reserva` (el día del estudio). */
 async function tieneRecuperacionDisponible(admin: SupabaseClient, studioId: string, socioId: string): Promise<boolean> {
