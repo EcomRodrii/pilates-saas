@@ -942,7 +942,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
               )}
               {suscripcion && confirmarCancelarSus === 'elegir' && !alFinal.calculada ? (
                 <p className="mt-3 text-left text-sm text-muted-foreground" role="status">
-                  {falloPreaviso ? `${falloPreaviso}. Cierra y vuelve a intentarlo.` : 'Calculando la fecha de la baja y los cobros…'}
+                  {falloPreaviso ? `${falloPreaviso.replace(/\.+$/, '')}. Cierra y vuelve a intentarlo.` : 'Calculando la fecha de la baja y los cobros…'}
                 </p>
               ) : null}
               {suscripcion && confirmarCancelarSus === 'elegir' && vistaPreaviso?.aplica ? (
