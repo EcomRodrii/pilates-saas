@@ -267,9 +267,9 @@ export const ARTICULOS: ArticuloAyuda[] = [
   {
     slug: 'la-app-de-tus-instructoras', categoria: 'instructores', tipo: 'guia',
     titulo: 'La app de tus instructores',
-    descripcion: 'Tu equipo trabaja desde el móvil: su agenda, pasar lista, su disponibilidad, sus clientes y los mensajes. Cómo entran la primera vez y qué ve cada una.',
+    descripcion: 'Tu equipo trabaja en Tentare Manager: su agenda, pasar lista, su disponibilidad y sus clientes. Cómo entran la primera vez y qué ve cada una.',
     terminos: ['app instructor', 'equipo', 'pasar lista', 'agenda', 'móvil', 'invitación', 'cómo entra'],
-    actualizado: '2026-09-21',
+    actualizado: '2026-12-24',
     relacionados: ['instructores/dar-de-alta-una-instructora', 'instructores/permisos-por-rol', 'instructores/disponibilidad-y-tarifas', 'instructores/sustituciones'],
     estado: 'publicado',
   },

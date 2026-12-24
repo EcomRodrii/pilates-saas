@@ -24,7 +24,8 @@ import { cuando, saludIntegracion, type FilaSalud, type SaludIntegracion } from 
 import { fraseCaducidadRecuperacion, fraseSeAbre, type ReglasReserva, type TarjetaReglasId } from './reglas-reserva.ts';
 import { nifEmisorValido, nifValido } from '../nif.ts';
 import { PLAN_INFO, tieneFeature, type Plan } from '../billing/entitlements.ts';
-import { urlAppInstructora } from '../avisos/app-instructora.ts';
+import { origenDeAcceso } from '../auth/admin-host.ts';
+import { INICIO_MANAGER } from '../gestion/rutas.ts';
 import type { FaseTrial } from '../billing/trial.ts';
 import { SECCIONES, seccionDeTarjeta, tarjetaVisible, type HerramientaId, type RolConfiguracion, type SeccionId, type TarjetaId } from './secciones.ts';
 import { nombreCreditos } from '../creditos-nombre.ts';
@@ -1389,11 +1390,13 @@ export function resumenAvisarAlumnas(avisar: boolean | null | undefined): string
   return null;
 }
 
-/** «tentare.es/portal/pilates-centro/equipo»: donde entran tus instructoras. `null` = sin dirección. */
-export function resumenAppInstructoras(e: { slug: string | null | undefined; origen: string }): string | null {
-  const slug = limpio(e.slug);
-  if (!slug) return null;
-  return `${hostCorto(e.origen)}${urlAppInstructora(slug)}`;
+/** Por dónde entra el equipo que da clases: Tentare Manager, en el host del panel. */
+export function enlaceAccesoInstructores(origen: string): string {
+  return `${origenDeAcceso(origen)}${INICIO_MANAGER}`;
+}
+
+export function resumenAppInstructoras(origen: string | null | undefined): string | null {
+  return limpio(origen) ? hostCorto(enlaceAccesoInstructores(origen as string)) : null;
 }
 
 // ─── Motivación ──────────────────────────────────────────────────────────────
