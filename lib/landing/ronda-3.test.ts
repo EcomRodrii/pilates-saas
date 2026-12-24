@@ -94,14 +94,31 @@ for (const b of BLOQUES_CON_BOTON) {
   });
 }
 
-test('el orden de la home nueva: héroe, logos, funciones, ventajas, llamada, planes, preguntas y contacto', () => {
+test('el orden de la home: héroe, logos, el día, el panel, la app, el cambio, llamada, planes, preguntas y contacto', () => {
   const l = leer('app/page.tsx');
   const pos = (x: string) => l.indexOf(x);
-  const orden = ['<Heroe demoHref', '<Confianza logos', '<Funciones />', '<Beneficios />', '<AppTentare />', '<LlamadaFinal />', '<Precios />', '<Preguntas />', '<Contacto />'];
+  const orden = ['<Heroe demoHref', '<Confianza logos', '<UnDia />', '<Producto />', '<AppTentare />', '<Cambio />', '<LlamadaFinal />', '<Precios />', '<Preguntas />', '<Contacto />'];
   for (const x of orden) assert.ok(pos(x) > 0, `falta ${x}`);
   for (let i = 1; i < orden.length; i++) assert.ok(pos(orden[i - 1]) < pos(orden[i]), `${orden[i - 1]} debe ir antes que ${orden[i]}`);
   // Lo que salió no vuelve de rebote.
-  for (const x of ['<SeisVerbos', '<BentoProducto', '<FilasEditoriales', '<BandaComparador', '<GuiasHome']) assert.equal(pos(x), -1, `${x} volvió a la home`);
+  for (const x of ['<SeisVerbos', '<BentoProducto', '<FilasEditoriales', '<BandaComparador', '<GuiasHome', '<Funciones', '<Beneficios']) assert.equal(pos(x), -1, `${x} volvió a la home`);
+});
+
+// La home nueva (dic-2026): todo su texto está en contenido.ts.
+test('la home no habla de bajas del equipo ni de quién cubre una clase (orden del fundador)', () => {
+  const textos = [...leer('components/home-nueva/contenido.ts').replace(/^\s*\/\/.*$/gm, '').matchAll(/'([^'\n]+)'/g)].map((m) => m[1]);
+  assert.ok(textos.length > 100, `solo se han leído ${textos.length} textos: el test no está mirando la home`);
+  for (const t of textos) assert.doesNotMatch(t, BAJA_CUBIERTA, t);
+});
+const BAJA_CUBIERTA = /sustituci|sustitut|\bcubr(?:e|ir|en)\b|\bbajas?\b|falta un instructor/i;
+
+test('la home conserva los enlaces a las páginas de función y al cambio de programa, y todos existen', () => {
+  const hrefs = [...leer('components/home-nueva/contenido.ts').matchAll(/href: '(\/(?:funcionalidades|soluciones)\/[^']+)'/g)].map((m) => m[1]);
+  for (const h of ['calendario-y-salas', 'plazas-fijas', 'bonos-y-membresias', 'lista-de-espera', 'cobros-recurrentes', 'informes-y-rentabilidad', 'app-para-alumnas']) {
+    assert.ok(hrefs.includes(`/funcionalidades/${h}`), `la home ya no enlaza /funcionalidades/${h}`);
+  }
+  assert.ok(hrefs.includes('/soluciones/cambiar-de-software'));
+  for (const h of hrefs) assert.ok(rutaExiste(h), `${h} no existe`);
 });
 
 // ── Controles ───────────────────────────────────────────────────────────────
@@ -113,6 +130,13 @@ test('CONTROL: el detector de cifras caza lo que debe y deja pasar lo que no lo 
   assert.match('en tres días', CIFRA);
   assert.doesNotMatch('Reservan desde tu app, con tu nombre y tu logo.', CIFRA);
   assert.doesNotMatch('Si una tarjeta falla, se reintenta solo.', CIFRA);
+});
+
+test('CONTROL: el detector de «baja cubierta» caza lo que salió de la home', () => {
+  assert.match('Si falta un instructor, tienes un proceso.', BAJA_CUBIERTA);
+  assert.match('una cancelación, una baja del equipo', BAJA_CUBIERTA);
+  assert.match('propone quién puede cubrir', BAJA_CUBIERTA);
+  assert.doesNotMatch('La lista de espera ofrece el hueco por orden.', BAJA_CUBIERTA);
 });
 
 test('CONTROL: una ruta inventada no existe, una verdadera sí', () => {

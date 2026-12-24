@@ -45,6 +45,12 @@ imprescindible para Connect, pero conviene fijar `NEXT_PUBLIC_APP_URL`.
 Flujo aparte (`/suscripcion`), con la clave de plataforma y estos precios:
 `STRIPE_PRICE_BASE`, `STRIPE_PRICE_ESTUDIO`, `STRIPE_PRICE_CADENA` (`price_…`).
 
+**Oferta de fin de año** (`STRIPE_CUPON_FIN_DE_ANO`, `lib/billing/oferta-fin-de-ano.ts`): cupón de la cuenta de la
+plataforma con 15 % (el `porcentaje` de ese fichero), duración *para siempre* y limitado a los productos de los tres planes (los complementos no llevan
+descuento), **sin fecha de caducidad ni límite de usos**. La variable y el despliegue van juntos: sin ella no sale el anuncio
+ni se aplica nada, y el 7-ene-2027 a las 00:00 (Madrid) deja de anunciarse sola. ⚠️ Después de esa fecha NO se quita la
+variable ni se borra el cupón: quien abrió su cuenta durante la oferta la conserva para cuando empiece a pagar.
+
 ## Google Calendar — sincronización de clases
 
 Una sola app OAuth de Google para toda la plataforma. Para que aparezca el botón

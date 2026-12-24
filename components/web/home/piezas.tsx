@@ -1,3 +1,4 @@
+import { CAPTURAS_APP } from './capturas-app';
 import type { ReactNode } from 'react';
 import { MarcoIphone } from '@/components/ui/marco-iphone';
 import { LogoTentare } from '@/components/marca/logo-tentare';
@@ -72,31 +73,8 @@ export function Iniciales({ t, tono = 'a' }: { t: string; tono?: 'a' | 'b' | 'c'
 }
 
 // ── Capturas reales de la app de la alumna ──────────────────────────────────
-// Las de public/landing/capturas, hechas con e2e/landing-capturas.spec.ts sobre
-// el estudio de muestra «Estudio Alma» (datos 100 % inventados del andamiaje de
-// los e2e) y optimizadas con scripts/capturas-landing.mjs.
-export const CAPTURAS_APP = {
-  inicio: {
-    n: 'app-alumna-inicio-v3',
-    alt: 'Inicio de la app del cliente: la marca de su estudio, el botón de mensaje, su próxima clase y accesos a su actividad, su bono y su perfil',
-    tinta: 'oscura',
-  },
-  reservar: {
-    n: 'app-alumna-reservar-v3',
-    alt: 'Clases en la app del cliente: las clases de mañana con su hora, su sala, su instructor y las plazas que quedan',
-    tinta: 'oscura',
-  },
-  miPlan: {
-    n: 'app-alumna-mi-plan-v3',
-    alt: 'Bonos en la app del cliente: las sesiones que le quedan y hasta cuándo, su próxima clase, la tienda y sus recibos',
-    tinta: 'oscura',
-  },
-  elegirReformer: {
-    n: 'app-alumna-elegir-reformer-v3',
-    alt: 'El cliente confirma su plaza en la app: la clase, la sesión que gasta de su bono, la cancelación gratuita y el mapa de la sala para elegir su reformer',
-    tinta: 'clara',
-  },
-} as const;
+// Los datos (fichero, texto alternativo y título) viven en ./capturas-app.ts.
+export { CAPTURAS_APP };
 
 // ── Escenas del producto ────────────────────────────────────────────────────
 
@@ -250,7 +228,8 @@ export function AppAlumna({ captura = 'inicio', escala = 0.5 }: { captura?: keyo
             sizes={ancho}
             width={780}
             height={1696}
-            alt=""
+            alt={c.alt}
+            title={c.titulo}
             loading="lazy"
             decoding="async"
             style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 0' }}

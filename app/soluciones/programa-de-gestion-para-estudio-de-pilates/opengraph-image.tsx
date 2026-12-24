@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Un programa para llevar tu estudio de Pilates entero.', 'Reservas, bonos, cobros, facturas y sustituciones, en un solo panel, para estudios de Pilates en España.');
+  return generarOgImage('Un programa para llevar tu estudio de Pilates entero.', 'Reservas, bonos, cobros, facturas y sustituciones, en un solo panel, para estudios de Pilates en España.', '/soluciones/programa-de-gestion-para-estudio-de-pilates');
 }

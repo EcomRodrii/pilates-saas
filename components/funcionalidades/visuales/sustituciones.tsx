@@ -54,7 +54,7 @@ export function ComoSeEligeLaCandidata() {
           <div style={{ display: 'grid', gap: 9 }}>
             {ELEGIBILIDAD.map((e, i) => (
               <div key={e.t} style={{ display: 'flex', gap: 12, background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 12, padding: '13px 15px' }}>
-                <span className="lp-mono" style={{ flexShrink: 0, fontSize: 11, color: '#A9BDB0', paddingTop: 2 }}>0{i + 1}</span>
+                <span style={{ flexShrink: 0, fontSize: 11, color: '#A9BDB0', paddingTop: 2 }}>0{i + 1}</span>
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 3 }}>{e.t}</div>
                   <div style={{ fontSize: 13.5, lineHeight: 1.5, color: MUTED }}>{e.d}</div>
@@ -94,16 +94,16 @@ export function EscaladoEnElTiempo() {
       nota="Las esperas se calculan sobre lo que falta para la clase, no con un temporizador fijo: dos tramos de un tercio del tiempo restante, con un suelo de 2 minutos y un techo de 45. Una baja a tres días escala con calma; una a dos horas, comprimida."
     >
       <div style={{ display: 'grid', gap: 0 }}>
-        <PasoVertical indice="→" titulo="Se avisa a la primera candidata" color="#3E6B52">
+        <PasoVertical indice="→" titulo="Se avisa a la primera candidata">
           Por email, con un enlace para aceptar o rechazar de un toque.
         </PasoVertical>
-        <PasoVertical indice="⏱" titulo="Pasada la primera ventana, recordatorio" color="#62736A">
+        <PasoVertical indice="⏱" titulo="Pasada la primera ventana, recordatorio">
           Y esta vez también por WhatsApp, si tu estudio lo tiene conectado y ella tiene teléfono. Un email a las 23:00 no se lee; un WhatsApp sí.
         </PasoVertical>
-        <PasoVertical indice="⏱" titulo="Pasada la segunda, se pasa a la siguiente" color="#62736A">
+        <PasoVertical indice="⏱" titulo="Pasada la segunda, se pasa a la siguiente">
           En autónomo, la anterior deja de ser la candidata activa y se avisa a la siguiente. En asistido, te avisa a ti para que decidas.
         </PasoVertical>
-        <PasoVertical indice="!" titulo="Si se agota el top 3, avisa al propietario" color="#C2503A" ultimo>
+        <PasoVertical indice="!" titulo="Si se agota el top 3, avisa al propietario" ultimo>
           Con las opciones sobre la mesa: volver a buscar, reprogramar o cancelar avisando a los clientes. Nunca te enteras al llegar al estudio.
         </PasoVertical>
       </div>
@@ -135,7 +135,7 @@ export function NivelesDeAutonomia() {
             <div style={{ fontWeight: 600, fontSize: 11.5, color: i >= 2 ? '#8FB8A0' : '#A9BDB0', marginBottom: 8 }}>{m.nivel}</div>
             <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.02em', color: i >= 2 ? '#fff' : '#0B1A12', marginBottom: 6 }}>{m.n}</div>
             <div style={{ fontSize: 13.5, lineHeight: 1.5, color: i >= 2 ? 'rgba(255,255,255,.7)' : MUTED, marginBottom: 10 }}>{m.body}</div>
-            <div className="lp-mono" style={{ fontSize: 10.5, color: i >= 2 ? 'rgba(255,255,255,.45)' : '#A9BDB0' }}>{m.quien}</div>
+            <div style={{ fontSize: 10.5, color: i >= 2 ? 'rgba(255,255,255,.45)' : '#A9BDB0' }}>{m.quien}</div>
           </div>
         ))}
       </div>

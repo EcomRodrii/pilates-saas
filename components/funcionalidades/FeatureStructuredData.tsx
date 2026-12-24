@@ -1,5 +1,5 @@
 import { paginaDe, urlDe, BASE_URL } from '@/lib/seo/paginas';
-import { LEGAL } from '@/lib/legal-info';
+import { paginaLd } from '@/lib/seo/imagenes-web';
 
 // JSON-LD de una página de /funcionalidades: miga de pan de tres niveles +
 // WebPage.
@@ -28,17 +28,7 @@ export function FeatureStructuredData({ path }: { path: string }) {
     ],
   };
 
-  const webPageLd = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name: pagina.titulo,
-    description: pagina.descripcion,
-    url,
-    inLanguage: 'es-ES',
-    isPartOf: { '@type': 'WebSite', name: LEGAL.marca, url: BASE_URL },
-    about: { '@type': 'SoftwareApplication', name: LEGAL.marca, url: BASE_URL },
-    ...(pagina.actualizado ? { dateModified: pagina.actualizado } : {}),
-  };
+  const webPageLd = paginaLd(path);
 
   return (
     <>

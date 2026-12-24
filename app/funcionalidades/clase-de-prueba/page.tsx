@@ -99,6 +99,7 @@ export default function ClaseDePruebaPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Crea tu plan de prueba"
         body="Marca un plan como clase de prueba, ponle precio cero o el que quieras y mira el mes siguiente cuántas acaban comprando."
       />

@@ -53,7 +53,6 @@ export default function SustitucionesPage() {
       h1={<>Tentare busca quién cubre la baja.</>}
       intro={<>Un instructor avisa de que no puede dar su clase. Antes de que llegues a leer el mensaje, el sistema ya sabe quién puede cubrirla y te la propone. Con tu visto bueno —o solo, si lo dejas en autónomo— le escribe y le insiste.</>}
       chips={['Candidatas por disponibilidad real', 'Escalado automático', 'Cuatro niveles de autonomía']}
-      foto={{ src: '/disciplinas/pilates.jpg', alt: 'Sala de reformers de un estudio de Pilates', encuadre: 'center 42%' }}
       pieza={{ descripcion: 'Ejemplo de una sustitución en Tentare: la clase sin instructor, las candidatas por orden y en qué punto está el contacto.', contenido: <PanelSustitucion completo /> }}
     >
       <Seccion id="problema" titulo="El problema no es la baja. Es todo lo que cuelga de ella">
@@ -175,6 +174,7 @@ export default function SustitucionesPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Deja de perder noches por una clase"
         body="Da de alta a tu equipo con su disponibilidad y el sistema hace el resto. Empieza en modo asistido y sube el nivel cuando te fíes."
       />

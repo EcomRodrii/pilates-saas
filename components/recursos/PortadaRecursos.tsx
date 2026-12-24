@@ -16,6 +16,7 @@ export function PortadaRecursos({
   portada,
   sizes,
   prioritaria = false,
+  titulo,
   decorativa = false,
   className,
 }: {
@@ -23,6 +24,8 @@ export function PortadaRecursos({
   sizes: string;
   /** Solo la que está en el primer pantallazo: `eager` + `fetchpriority=high`. */
   prioritaria?: boolean;
+  /** El `title` de la imagen: el de la guía. No se pone si es decorativa. */
+  titulo?: string;
   /**
    * Con `alt=""`: la foto va DENTRO de un enlace que ya se nombra con su título,
    * y su descripción haría que el nombre del enlace empezara por «Una mujer
@@ -41,6 +44,7 @@ export function PortadaRecursos({
         width={ANCHO_MAX_PORTADA}
         height={altoPortada(portada, ANCHO_MAX_PORTADA)}
         alt={decorativa ? '' : portada.alt}
+        title={decorativa ? undefined : titulo}
         className={className}
         loading={prioritaria ? 'eager' : 'lazy'}
         fetchPriority={prioritaria ? 'high' : undefined}

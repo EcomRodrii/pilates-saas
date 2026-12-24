@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { loadStripe, type Stripe, type StripeCheckoutExpressCheckoutElementOptions, type StripeElementsUpdateOptions, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { BillingAddressElement, CheckoutElementsProvider, ExpressCheckoutElement, PaymentElement, useCheckoutElements } from '@stripe/react-stripe-js/checkout';
 import { iniciarSuscripcion, prepararPagoIncrustado } from '@/lib/api-client';
+import { CONDICIONES_OFERTA, eurosConOferta, OFERTA_FIN_DE_ANO } from '@/lib/billing/oferta-fin-de-ano';
 import { PLAN_INFO } from '@/lib/billing/entitlements';
 import estilos from './reactivar.module.css';
 
@@ -46,15 +47,21 @@ type Preparado =
   | { paso: 'fuera'; url?: string; porque: 'descuento' | 'sin-formulario' }
   | { paso: 'error'; mensaje: string };
 
-export function PagoReactivar({ plan, email, complementosAparte }: { plan: Plan; email: string; complementosAparte: boolean }) {
+export function PagoReactivar({ plan, email, complementosAparte, oferta = false, onOfertaAcabada }: {
+  plan: Plan; email: string; complementosAparte: boolean;
+  /** Le toca el descuento de por vida: siempre se paga en la página de Stripe (el servidor contesta `alojado`). */
+  oferta?: boolean;
+  /** El servidor ya no aplica la oferta: la pantalla vuelve a enseñar el precio normal. */
+  onOfertaAcabada?: () => void;
+}) {
   const [preparado, setPreparado] = useState<Preparado>({ paso: 'preparando' });
   const pedido = useRef(false);
 
   const preparar = useCallback(async () => {
     const clave = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
     if (!clave?.startsWith('pk_')) { setPreparado({ paso: 'fuera', porque: 'sin-formulario' }); return; }
-    const r = await prepararPagoIncrustado(plan);
-    if ('error' in r) { setPreparado({ paso: 'error', mensaje: r.error }); return; }
+    const r = await prepararPagoIncrustado(plan, oferta);
+    if ('error' in r) { if (r.ofertaAcabada) onOfertaAcabada?.(); setPreparado({ paso: 'error', mensaje: r.error }); return; }
     if ('alojado' in r) { setPreparado({ paso: 'fuera', porque: 'descuento' }); return; }
     if ('url' in r) { setPreparado({ paso: 'fuera', url: r.url, porque: 'descuento' }); return; }
     // `loadStripe` falla de dos maneras (lanzando o rechazando la promesa): ver checkout-embebido.tsx.
@@ -66,7 +73,7 @@ export function PagoReactivar({ plan, email, complementosAparte }: { plan: Plan;
     } catch {
       setPreparado({ paso: 'fuera', porque: 'sin-formulario' });
     }
-  }, [plan]);
+  }, [plan, oferta, onOfertaAcabada]);
 
   // Una sola vez por visita: cada llamada abre un pago en Stripe.
   useEffect(() => {
@@ -88,7 +95,8 @@ export function PagoReactivar({ plan, email, complementosAparte }: { plan: Plan;
       </div>
     );
   }
-  if (preparado.paso === 'fuera') return <PagoEnStripe plan={plan} url={preparado.url} porque={preparado.porque} complementosAparte={complementosAparte} />;
+  if (preparado.paso === 'fuera') return <PagoEnStripe plan={plan} url={preparado.url} porque={preparado.porque} complementosAparte={complementosAparte} oferta={oferta}
+    onOfertaAcabada={(mensaje) => { onOfertaAcabada?.(); setPreparado({ paso: 'error', mensaje }); }} />;
   return (
     <CheckoutElementsProvider
       stripe={preparado.stripe}
@@ -110,24 +118,29 @@ function Cargando() {
 }
 
 /** Qué se acepta al pagar. Va SIEMPRE junto al botón, se pague dentro o en Stripe. */
-function Condiciones({ plan, complementosAparte }: { plan: Plan; complementosAparte: boolean }) {
+function Condiciones({ plan, complementosAparte, oferta = false }: { plan: Plan; complementosAparte: boolean; oferta?: boolean }) {
   return (
     <p className={estilos.condiciones}>
-      Cuando te suscribas, aceptas pagar {PLAN_INFO[plan].precioMes}&nbsp;€/mes ({PLAN_INFO[plan].nombre}), IVA incluido, a partir
+      Cuando te suscribas, aceptas pagar {oferta ? eurosConOferta(PLAN_INFO[plan].precioMes) : PLAN_INFO[plan].precioMes}&nbsp;€/mes ({PLAN_INFO[plan].nombre}), IVA incluido, a partir
       de hoy, y autorizas a Tentare a cobrarlo de tu tarjeta cada mes hasta que canceles. {complementosAparte && 'Oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA se contratan aparte. '}
+      {oferta && `${OFERTA_FIN_DE_ANO.nombre}, ${OFERTA_FIN_DE_ANO.porcentaje} % de por vida: ${CONDICIONES_OFERTA} `}
       Cancela cuando quieras en Configuración → Plan. <Link href="/terminos" target="_blank">Condiciones</Link>
     </p>
   );
 }
 
-function PagoEnStripe({ plan, url, porque, complementosAparte }: { plan: Plan; url?: string; porque: 'descuento' | 'sin-formulario'; complementosAparte: boolean }) {
+function PagoEnStripe({ plan, url, porque, complementosAparte, oferta, onOfertaAcabada }: {
+  plan: Plan; url?: string; porque: 'descuento' | 'sin-formulario'; complementosAparte: boolean; oferta: boolean;
+  onOfertaAcabada: (mensaje: string) => void;
+}) {
   const [abriendo, setAbriendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function ir() {
     setAbriendo(true);
     setError(null);
-    const r = url ? { url } : await iniciarSuscripcion(plan);
+    const r = url ? { url } : await iniciarSuscripcion(plan, 'mensual', oferta);
     if ('url' in r) window.location.assign(r.url);
+    else if (r.ofertaAcabada) onOfertaAcabada(r.error);
     else { setError(r.error); setAbriendo(false); }
   }
   return (
@@ -141,7 +154,7 @@ function PagoEnStripe({ plan, url, porque, complementosAparte }: { plan: Plan; u
       <button type="button" className={estilos.pagar} disabled={abriendo} onClick={() => void ir()}>
         {abriendo ? 'Abriendo…' : 'Continuar al pago'}
       </button>
-      <Condiciones plan={plan} complementosAparte={complementosAparte} />
+      <Condiciones plan={plan} complementosAparte={complementosAparte} oferta={oferta} />
     </div>
   );
 }

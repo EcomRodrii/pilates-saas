@@ -131,6 +131,7 @@ export default function ListaEsperaPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Que ninguna plaza se quede sin cubrir"
         body="Activa la lista de espera y decide, clase por clase, si prefieres velocidad o confirmación."
       />

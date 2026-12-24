@@ -11,7 +11,7 @@ const srcSet = (p: Portada, formato: FormatoPortada) =>
 
 const SIZES = '(max-width: 760px) calc(100vw - 40px), 720px';
 
-export function PortadaCabecera({ portada }: { portada: Portada }) {
+export function PortadaCabecera({ portada, titulo }: { portada: Portada; titulo?: string }) {
   const mayor = Math.max(...anchosPortada(portada));
   const { autor, fuente, url } = portada.credito;
   return (
@@ -25,6 +25,7 @@ export function PortadaCabecera({ portada }: { portada: Portada }) {
           width={mayor}
           height={altoPortada(portada, mayor)}
           alt={portada.alt}
+          title={titulo}
           loading="eager"
           fetchPriority="high"
           style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 16, background: '#E9EBDF' }}

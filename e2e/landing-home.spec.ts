@@ -27,7 +27,7 @@ for (const [nombre, ancho, alto] of [['móvil', 390, 844], ['tableta', 820, 1180
     const r = await page.goto('/', { waitUntil: 'load' });
     expect(r?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Tu estudio sigue funcionando aunque sueltes el móvil.');
-    for (const sel of ['.lf-heroe', '#funciones', '.lf-beneficios', '.lf-cta', '#precio', '#faq', '#contacto', 'footer.w-pie']) {
+    for (const sel of ['.lf-heroe', '#funciones', '#producto', '#app', '#cambiar', '.lf-cta', '#precio', '#faq', '#contacto', 'footer.w-pie']) {
       await expect(page.locator(sel).first(), sel).toBeAttached();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'se sale de lado').toBeLessThanOrEqual(0);
@@ -38,7 +38,7 @@ for (const [nombre, ancho, alto] of [['móvil', 390, 844], ['tableta', 820, 1180
 
 test('el <h1> empieza por texto en el HTML del servidor: la categoría en pequeño y la promesa dentro', async ({ page }) => {
   const html = await (await page.request.get('/')).text();
-  expect(html).toMatch(/<h1[^>]*>\s*<span class="lf-h1-categoria">Software de gestión para estudios de Pilates y yoga<\/span>/);
+  expect(html).toMatch(/<h1[^>]*>\s*<span class="lf-h1-categoria">Software de gestión para estudios de Pilates, Yoga y Barre<\/span>/);
   expect(html).toContain('Tu estudio sigue funcionando');
 });
 
@@ -78,13 +78,39 @@ test('móvil: el menú abre, se cierra con Esc y las fotos cargan', async ({ pag
   await expect(page.getByRole('navigation', { name: 'Principal (móvil)' }).getByRole('link', { name: 'Soluciones' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Abrir el menú' })).toHaveAttribute('aria-expanded', 'false');
-  // Todas las fotos (hierba, panel, alumnas, cobros, postura, meditación, retrato) salen de public/landing-nueva, con alt y cargadas.
+  // Todas las fotos (hierba, panel, las del día, las capturas del producto, comunidad, retrato) salen de public/landing-nueva, con alt y cargadas.
   // Las fotos de más abajo son `loading="lazy"`: se piden todas, para no depender de cuánto tarda el recorrido.
   await page.$$eval('.lf picture img', ims => ims.forEach(i => { (i as HTMLImageElement).loading = 'eager'; }));
   await expect.poll(() => page.$$eval('.lf picture img', ims => ims.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.currentSrc || i.src)), { message: 'fotos que no cargan', timeout: 30_000 }).toEqual([]);
   expect(await page.$$eval('.lf picture img', ims => ims.length)).toBeGreaterThanOrEqual(9);
   expect(await page.$$eval('.lf picture img', ims => ims.filter(i => !i.hasAttribute('alt')).length)).toBe(0);
   expect(errores).toEqual([]);
+});
+
+test('el panel por dentro: cada pestaña enseña su captura, también con el teclado', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/', { waitUntil: 'load' });
+  await hidratada(page);
+  const seccion = page.locator('#producto');
+  await seccion.scrollIntoViewIfNeeded();
+  const visible = seccion.locator('[role="tabpanel"]:not([hidden])');
+  await expect(visible).toHaveCount(1);
+  await seccion.getByRole('tab', { name: 'Cobros' }).click();
+  await expect(visible.locator('img')).toHaveAttribute('src', /cobros-cuotas-software-/);
+  await expect.poll(() => visible.locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await page.keyboard.press('ArrowRight');
+  await expect(seccion.getByRole('tab', { name: 'Clientes' })).toHaveAttribute('aria-selected', 'true');
+  await expect(visible.locator('img')).toHaveAttribute('src', /clientes-bonos-software-/);
+});
+
+test('móvil: el día se desliza dentro de su fila, sin mover la página, y el panel enseña la pantalla del móvil', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'load' });
+  const fila = page.locator('.lf-dia-fila');
+  expect(await fila.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.locator('#producto .lf-captura').first().scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('#producto .lf-captura img').first().evaluate((i: HTMLImageElement) => i.currentSrc)).toMatch(/calendario-clases-software-estudio-pilates-movil-/);
 });
 
 test('el héroe: la foto carga con prioridad, el botón principal es empezar gratis y la demo lleva a un sitio que existe', async ({ page }) => {
@@ -121,9 +147,9 @@ test('el héroe pide la foto que le toca: en móvil el recorte vertical, en escr
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'load' });
   const fondo = page.locator('.lf-heroe .lf-fondo img');
-  await expect.poll(() => fondo.evaluate((i: HTMLImageElement) => i.currentSrc), { message: 'foto del héroe en móvil' }).toMatch(/hierba-movil-(400|600)\.(avif|webp)/);
+  await expect.poll(() => fondo.evaluate((i: HTMLImageElement) => i.currentSrc), { message: 'foto del héroe en móvil' }).toMatch(/textura-hierba-verde-movil-(400|600)\.(avif|webp)/);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(() => fondo.evaluate((i: HTMLImageElement) => i.currentSrc), { message: 'foto del héroe en escritorio' }).toMatch(/hierba-2400\.(avif|webp)/);
+  await expect.poll(() => fondo.evaluate((i: HTMLImageElement) => i.currentSrc), { message: 'foto del héroe en escritorio' }).toMatch(/textura-hierba-verde-2400\.(avif|webp)/);
 });
 
 // La home anterior decía «sin tarjeta, sin permanencia» bajo los botones y la nueva lo perdió (auditoría de visibilidad, 13-nov-2026):

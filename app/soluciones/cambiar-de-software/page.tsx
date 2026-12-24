@@ -3,7 +3,9 @@ import { EJEMPLOS } from '@/lib/migracion/ejemplos';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, CalendarCheck, CalendarClock, Check, FileText, LayoutGrid, Receipt, Ticket, Users } from 'lucide-react';
-import { FOTOS, rutaFoto } from '@/components/landing/fotos';
+import { FotoCuadrada, Relacionadas } from '@/components/funcionalidades/PortadaFuncion';
+import { solucionDe } from '@/components/funcionalidades/portadas';
+import '@/components/funcionalidades/funcion.css';
 import { PageShell } from '@/components/recursos/PageShell';
 import { HubShell } from '@/components/web/hub/Hub';
 import { ArticleFaq } from '@/components/recursos/ArticleFaq';
@@ -12,7 +14,8 @@ import { OrganizationStructuredData } from '@/components/OrganizationStructuredD
 import { CTA_ALTA } from '@/lib/landing/founding-gratis';
 import { WHATSAPP_SOPORTE } from '@/components/landing/enlaces';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
-import { paginaDe, relacionadasDe, urlDe } from '@/lib/seo/paginas';
+import { paginaDe, urlDe } from '@/lib/seo/paginas';
+import { paginaLd } from '@/lib/seo/imagenes-web';
 import { SE_LLEVA } from '@/lib/landing/migracion';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -30,6 +33,7 @@ import { SE_LLEVA } from '@/lib/landing/migracion';
 
 const PATH = '/soluciones/cambiar-de-software';
 const pagina = paginaDe(PATH)!;
+const FOTO = solucionDe(PATH)!.imagen;
 
 export const metadata: Metadata = {
   title: pagina.titulo,
@@ -157,10 +161,10 @@ function MuestrasMigracion() {
 }
 
 export default function CambiarDeSoftwarePage() {
-  const relacionadas = relacionadasDe(PATH);
   return (
     <PageShell>
       <OrganizationStructuredData />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(paginaLd(PATH)).replace(/</g, '\\u003c') }} />
       <FaqStructuredData items={FAQ} />
       <PageBreadcrumb path={PATH} name="Cambiarte de software" />
       <HubShell fija="soluciones">
@@ -201,7 +205,6 @@ export default function CambiarDeSoftwarePage() {
       <section className="cs-seccion">
         <div className="cs-ancho cs-llevas">
           <div>
-            <p className="cs-pildora">Todo lo que te llevas</p>
             <h2 className="cs-h2">Qué puedes importar</h2>
             <ul className="cs-llevas-lista">
               {LO_QUE_TE_LLEVAS.map(({ titulo, texto, icono: Icono }) => (
@@ -213,19 +216,7 @@ export default function CambiarDeSoftwarePage() {
             </ul>
           </div>
           <figure className="cs-foto">
-            <picture>
-              <source type="image/avif" srcSet={`${rutaFoto(FOTOS.anoche, 'movil', 828, 'avif')} 828w, ${rutaFoto(FOTOS.anoche, 'movil', 480, 'avif')} 480w`} sizes="(max-width: 900px) 92vw, 420px" />
-              <img
-                src={rutaFoto(FOTOS.anoche, 'movil', 828, 'webp')}
-                srcSet={`${rutaFoto(FOTOS.anoche, 'movil', 828, 'webp')} 828w, ${rutaFoto(FOTOS.anoche, 'movil', 480, 'webp')} 480w`}
-                sizes="(max-width: 900px) 92vw, 420px"
-                width={828}
-                height={1035}
-                alt={FOTOS.anoche.alt}
-                loading="lazy"
-                decoding="async"
-              />
-            </picture>
+            <FotoCuadrada archivo={FOTO.archivo} alt={FOTO.alt} titulo={pagina.etiqueta} sizes="(max-width: 900px) 92vw, 460px" />
             <figcaption className="cs-foto-ficha">
               <span className="cs-candado"><Check size={16} strokeWidth={2.6} /></span>
               <span><b>Nada se importa sin tu visto bueno</b>Primero ves la muestra; luego confirmas.</span>
@@ -283,7 +274,6 @@ export default function CambiarDeSoftwarePage() {
 
       <section className="cs-seccion cs-seccion-corta">
         <div className="cs-ancho">
-          <p className="cs-pildora">Preguntas frecuentes</p>
           <div className="cs-faq-cab">
             <h2 className="cs-h2 cs-h2-medio">Resolvemos tus dudas.</h2>
             <a href={ENLACE_WA} target="_blank" rel="noopener noreferrer" className="cs-enlace">¿Tienes otra pregunta? Escríbenos <ArrowRight size={15} /></a>
@@ -314,21 +304,7 @@ export default function CambiarDeSoftwarePage() {
         </div>
       </section>
 
-      {relacionadas.length > 0 && (
-        <section className="cs-seccion-corta">
-          <div className="cs-ancho">
-            <h2 className="cs-sigue">Sigue por aquí</h2>
-            <div className="cs-rel">
-              {relacionadas.map((r) => (
-                <Link key={r.path} href={r.path} className="cs-rel-card">
-                  <span className="cs-rel-nombre">{r.etiqueta}</span>
-                  <span className="cs-rel-resumen">{r.resumen ?? r.descripcion}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      <Relacionadas path={PATH} />
 
       </HubShell>
 
@@ -337,11 +313,11 @@ export default function CambiarDeSoftwarePage() {
         .cs-seccion { padding: clamp(56px,7vw,96px) 0; }
         .cs-seccion-corta { padding: clamp(28px,4vw,48px) 0; }
         .cs-pildora { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: var(--w-olive); }
-        .cs-h1 { margin: 0 0 20px; font-weight: var(--w-peso-titular); font-size: clamp(38px,4.3vw,58px); line-height: 1.02; letter-spacing: var(--w-track-h1); color: var(--w-texto); }
+        .cs-h1 { margin: 0 0 20px; font-weight: 500; font-size: clamp(38px,4.3vw,58px); line-height: 1.02; letter-spacing: var(--w-track-h1); color: var(--w-texto); }
         .cs-h1 span, .cs-h2 span { color: var(--w-olive); display: block; }
-        .cs-h2 { margin: 0 0 14px; font-weight: var(--w-peso-titular); font-size: var(--w-fs-h2); line-height: 1.06; letter-spacing: var(--w-track-h2); color: var(--w-texto); }
+        .cs-h2 { margin: 0 0 14px; font-weight: 500; font-size: var(--w-fs-h2); line-height: 1.06; letter-spacing: var(--w-track-h2); color: var(--w-texto); }
         .cs-h2-medio { font-size: clamp(26px,2.8vw,38px); }
-        .cs-h3 { margin: 0 0 12px; font-weight: var(--w-peso-titular); font-size: clamp(24px,2.4vw,32px); letter-spacing: -.025em; color: var(--w-texto); }
+        .cs-h3 { margin: 0 0 12px; font-weight: 500; font-size: clamp(24px,2.4vw,32px); letter-spacing: -.025em; color: var(--w-texto); }
         .cs-entrada, .cs-lead { margin: 0; font-size: clamp(17px,1.4vw,19px); line-height: 1.55; color: var(--w-texto-2); max-width: 560px; }
         .cs-entrada strong { color: var(--w-texto); }
         .cs-lead { margin-bottom: 34px; }
@@ -349,7 +325,7 @@ export default function CambiarDeSoftwarePage() {
         .cs-heroe { padding: clamp(112px,12vw,148px) 0 clamp(32px,4vw,48px); background: var(--w-cream); }
         .cs-heroe-rejilla { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: clamp(28px,5vw,72px); align-items: start; }
         .cs-acciones { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 30px 0 22px; }
-        .cs-boton { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 20px; justify-content: center; border-radius: 8px; font-size: 15px;
+        .cs-boton { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 24px; justify-content: center; border-radius: 999px; font-size: 15px;
           font-weight: 500; text-decoration: none; transition: background .2s, border-color .2s; }
         .cs-boton-oscuro { background: var(--w-olive); color: #fff; }
         .cs-boton-oscuro:hover { background: var(--w-olive-hondo); }
@@ -378,7 +354,7 @@ export default function CambiarDeSoftwarePage() {
           border: 1px solid var(--w-linea); color: var(--w-olive); }
         .cs-foto { position: relative; margin: 0; }
         .cs-foto picture, .cs-foto img { display: block; width: 100%; height: auto; border-radius: var(--w-r-tarjeta); }
-        .cs-foto img { aspect-ratio: 4 / 5; object-fit: cover; }
+        .cs-foto img { aspect-ratio: 1 / 1; object-fit: cover; }
         .cs-foto-ficha { position: absolute; left: -24px; right: 24px; bottom: -28px; display: flex; gap: 12px; align-items: center; padding: 16px 18px;
           background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: 18px; box-shadow: var(--w-sombra-suave); font-size: 13px; color: var(--w-texto-2); }
 
@@ -426,7 +402,7 @@ export default function CambiarDeSoftwarePage() {
 
         .cs-final-zona { padding-bottom: clamp(48px,6vw,80px); }
         .cs-final { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(28px,5vw,64px); align-items: center;
-          padding: clamp(32px,5vw,56px); border-radius: 28px; background: var(--w-olive); color: var(--w-sobre-noche); }
+          padding: clamp(32px,5vw,56px); border-radius: 32px; background: #0A2014; color: var(--w-sobre-noche); }
         .cs-final .cs-h2 { color: var(--w-sobre-noche); }
         .cs-final p { margin: 0 0 26px; font-size: 17px; line-height: 1.55; color: var(--w-sobre-noche-2); }
         .cs-comparativas { list-style: none; margin: 0; padding: 8px; border-radius: 20px; background: var(--w-papel); }
@@ -437,20 +413,12 @@ export default function CambiarDeSoftwarePage() {
         .cs-comparativas li + li { border-top: 1px solid var(--w-linea); }
         .cs-comparativas svg { color: var(--w-olive); }
 
-        .cs-sigue { margin: 0 0 18px; font-size: 14px; font-weight: 600; color: var(--w-olive); }
-        .cs-rel { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
-        .cs-rel-card { display: block; padding: 18px 0; border-top: 1px solid var(--w-linea-fuerte); text-decoration: none; }
-        .cs-rel-card:hover .cs-rel-nombre { text-decoration: underline; text-underline-offset: 4px; }
-        .cs-rel-nombre { display: block; font-size: 15.5px; font-weight: 600; color: var(--w-texto); margin-bottom: 6px; }
-        .cs-rel-resumen { display: block; font-size: 13.5px; line-height: 1.5; color: var(--w-texto-2); }
-
         @media (max-width: 960px) {
           .cs-heroe-rejilla, .cs-llevas, .cs-panel, .cs-final { grid-template-columns: minmax(0,1fr); }
           .cs-foto { max-width: 460px; }
           .cs-foto-ficha { left: 16px; right: 16px; }
           .cs-pasos { grid-template-columns: repeat(2,minmax(0,1fr)); }
           .cs-pasos li::after { display: none; }
-          .cs-rel { grid-template-columns: minmax(0,1fr); }
         }
         @media (max-width: 600px) {
           .cs-acciones { gap: 0 18px; margin: 18px 0; }

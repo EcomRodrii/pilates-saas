@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Saber quién es antes de que entre por la puerta.', 'Historial, bonos, asistencia y ficha de salud operativa.');
+  return generarOgImage('Saber quién es antes de que entre por la puerta.', 'Historial, bonos, asistencia y ficha de salud operativa.', '/funcionalidades/ficha-de-clienta');
 }

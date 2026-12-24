@@ -35,6 +35,8 @@ import {
 const SCROLL_MINIMO = 0.5;
 /** Intención de salida (escritorio): solo tras este rato en la página. */
 const SEGUNDOS_ANTES_DE_SALIDA = 10;
+/** Sin moverse este rato, la persona ha llegado a donde iba. */
+const PAUSA_DE_SCROLL_MS = 180;
 /**
  * Solo si la página no marca su CTA final (`data-cta-final`): a partir de aquí
  * se da por hecho que ya está en él.
@@ -49,7 +51,8 @@ const SCROLL_DEMASIADO = 0.9;
 
 /** ¿Tiene ya el CTA final a la vista (o lo ha pasado)? */
 function enElCtaFinal(recorrido: number): boolean {
-  const cta = document.querySelector('[data-cta-final]');
+  // La portada termina en su formulario de contacto (`#contacto`): tampoco se tapa a quien está escribiendo.
+  const cta = document.querySelector('[data-cta-final], #contacto');
   if (!cta) return recorrido >= SCROLL_DEMASIADO;
   // Media pantalla, no «asoma»: desde el 23-sep el popup salta al dejar atrás
   // el precio, y con la home más corta el cierre ya asoma por abajo en las
@@ -101,7 +104,7 @@ export function PopupEmpezar() {
     if (loading || session) return;
     const entrada = Date.now();
 
-    const alHacerScroll = () => {
+    const mirar = () => {
       const alto = document.documentElement.scrollHeight - window.innerHeight;
       if (alto <= 0) return;
       const recorrido = window.scrollY / alto;
@@ -111,6 +114,13 @@ export function PopupEmpezar() {
         ? precio.getBoundingClientRect().bottom < window.innerHeight * 0.5
         : recorrido >= SCROLL_MINIMO;
       if (pasado) abrir();
+    };
+    // Se decide con la página quieta: el salto de un enlace interno («Contacto») se desliza y cruza las preguntas de
+    // camino, y mirando en cada fotograma el popup salía a mitad del viaje, encima del sitio al que iba la persona.
+    let quieta: ReturnType<typeof setTimeout> | undefined;
+    const alHacerScroll = () => {
+      clearTimeout(quieta);
+      quieta = setTimeout(mirar, PAUSA_DE_SCROLL_MS);
     };
     window.addEventListener('scroll', alHacerScroll, { passive: true });
 
@@ -125,6 +135,7 @@ export function PopupEmpezar() {
     if (punteroFino) document.addEventListener('mouseout', alSalir);
 
     return () => {
+      clearTimeout(quieta);
       window.removeEventListener('scroll', alHacerScroll);
       document.removeEventListener('mouseout', alSalir);
     };
@@ -158,14 +169,19 @@ export function PopupEmpezar() {
         aria-labelledby={tituloId}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-[26rem] overflow-hidden rounded-3xl bg-card p-6 text-center shadow-[0_30px_70px_-20px_rgba(26,26,26,.5)] sm:p-8"
-        style={{ animation: `${cerrando ? 'pop-hoja-fuera' : 'pop-hoja-dentro'} var(--motion-medium) var(--motion-ease) both` }}
+        // El aviso vive fuera de la portada, así que lleva aquí su verde: con los
+        // tokens de la app el botón salía del oliva antiguo.
+        style={{
+          animation: `${cerrando ? 'pop-hoja-fuera' : 'pop-hoja-dentro'} var(--motion-medium) var(--motion-ease) both`,
+          '--brand': '#214e36', '--brand-foreground': '#ffffff', '--foreground': '#0b1a12', '--muted-foreground': '#4d6157', '--muted': '#edf3f0',
+        } as React.CSSProperties}
       >
         {/* Halo de marca detrás del contenido. Decorativo y muy suave: lo que
             tiene que destacar es el botón, no el fondo. */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-28 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full"
-          style={{ background: 'radial-gradient(circle, rgba(90,97,66,.16), transparent 65%)' }}
+          style={{ background: 'radial-gradient(circle, rgba(33,78,54,.16), transparent 65%)' }}
         />
 
         <button

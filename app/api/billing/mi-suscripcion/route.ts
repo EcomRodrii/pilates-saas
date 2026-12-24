@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
 import type Stripe from 'stripe';
 import { errorInterno } from '@/lib/errores-servidor';
 import { estadoVisible, MENSAJE_SIN_CAMBIOS, TEXTO_ESTADO } from '@/lib/billing/mi-suscripcion/reglas';
@@ -16,7 +17,12 @@ export async function GET(req: NextRequest) {
 
   try {
     const [sub, cliente, facturas] = await Promise.all([
-      stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method'] }),
+      // Si no se puede leer el descuento, la pantalla sale igual, con el precio de tarifa: peor sería no enseñarla a nadie.
+      stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method', 'discounts.source.coupon.applies_to'] })
+        .catch((err) => {
+          Sentry.captureException(err, { tags: { ruta: 'billing/mi-suscripcion', motivo: 'sin-descuentos' } });
+          return stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method'] });
+        }),
       stripe.customers.retrieve(customerId, { expand: ['invoice_settings.default_payment_method'] }),
       stripe.invoices.list({ customer: customerId, limit: 24 }),
     ]);
@@ -39,6 +45,7 @@ export async function GET(req: NextRequest) {
       complementos: lectura.addons,
       intervalo: lectura.intervalo,
       importePeriodoCents: lectura.importePeriodoCents,
+      rebajaPlanPct: lectura.rebajaPlanPct,
       moneda: lectura.moneda,
       proximaRenovacion: lectura.bajaProgramada ? null : isoDe(lectura.finPeriodoUnix),
       accesoHasta: isoDe(lectura.bajaEl),

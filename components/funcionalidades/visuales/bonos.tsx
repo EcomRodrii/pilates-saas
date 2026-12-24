@@ -10,31 +10,27 @@ import { PanelClaro, PanelOscuro } from './comunes';
 const MODELOS = [
   {
     n: 'Cuota mensual',
-    tipo: 'MENSUAL',
+    tipo: 'Mensual',
     quien: 'El cliente que viene siempre',
     detalle: ['Se renueva y se cobra sola', 'Tope semanal opcional', 'Se puede congelar sin perder días'],
-    color: '#214E36',
   },
   {
     n: 'Bono de sesiones',
-    tipo: 'BONO',
+    tipo: 'Bono',
     quien: 'La que viene cuando puede',
     detalle: ['Número de sesiones cerrado', 'Caducidad opcional en días', 'Aviso cuando le queda una'],
-    color: '#3E7C86',
   },
   {
     n: 'Clase suelta',
-    tipo: 'PUNTUAL',
+    tipo: 'Puntual',
     quien: 'La que prueba, o la visita',
     detalle: ['Un pago, una clase', 'Sin compromiso', 'Puerta de entrada al bono'],
-    color: '#3E6B52',
   },
   {
     n: 'Plaza fija',
-    tipo: 'CON CUOTA',
+    tipo: 'Con cuota',
     quien: 'La de los martes a las 19:00',
     detalle: ['Su hueco, su sala, su reformer', 'Requiere una cuota activa', 'Recuperaciones según tus reglas'],
-    color: '#C2503A',
   },
 ];
 
@@ -46,14 +42,14 @@ export function CuatroModelos() {
     >
       <div className="bon-modelos" style={{ display: 'grid', gap: 12 }}>
         {MODELOS.map((m) => (
-          <div key={m.n} style={{ background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 14, padding: '16px 17px', borderTop: `3px solid ${m.color}` }}>
-            <div style={{ fontWeight: 600, fontSize: 11.5, color: m.color, marginBottom: 7 }}>{m.tipo}</div>
-            <div style={{ fontSize: 15.5, fontWeight: 800, letterSpacing: '-.02em', marginBottom: 4 }}>{m.n}</div>
-            <div style={{ fontSize: 12.5, color: '#62736A', marginBottom: 11, fontStyle: 'italic' }}>{m.quien}</div>
+          <div key={m.n} style={{ background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 14, padding: '16px 17px' }}>
+            <div style={{ fontWeight: 600, fontSize: 11.5, color: '#3E6B52', marginBottom: 7 }}>{m.tipo}</div>
+            <div style={{ fontSize: 15.5, fontWeight: 600, letterSpacing: '-.012em', marginBottom: 4 }}>{m.n}</div>
+            <div style={{ fontSize: 12.5, color: '#62736A', marginBottom: 11 }}>{m.quien}</div>
             <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 6 }}>
               {m.detalle.map((d) => (
                 <li key={d} style={{ display: 'flex', gap: 7, fontSize: 13, lineHeight: 1.4, color: MUTED }}>
-                  <span style={{ color: m.color, flexShrink: 0 }}>·</span>{d}
+                  <span style={{ color: '#214E36', flexShrink: 0 }}>·</span>{d}
                 </li>
               ))}
             </ul>
@@ -77,7 +73,7 @@ export function PlazaFijaYRecuperacion() {
     >
       <div style={{ display: 'grid', gap: 12 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', background: '#E8F1EC', border: '1px solid #D3E4DA', borderRadius: 12, padding: '14px 16px', flexWrap: 'wrap' }}>
-          <span className="lp-mono" style={{ fontSize: 11, color: '#3E6B52' }}>MARTES · 19:00 · SALA REFORMER · PUESTO 4</span>
+          <span style={{ fontSize: 11, color: '#3E6B52' }}>Martes · 19:00 · Sala Reformer · Puesto 4</span>
           <span style={{ fontSize: 13, color: MUTED, marginLeft: 'auto' }}>Su sitio, cada semana</span>
         </div>
         <div style={{ display: 'grid', gap: 9, paddingLeft: 12, borderLeft: '2px solid #DCE8E1' }}>

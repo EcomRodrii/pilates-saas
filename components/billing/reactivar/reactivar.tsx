@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useStudio } from '@/lib/studio-context';
 import { estadoBilling, registrarVisitaPlanes, type EstadoBilling } from '@/lib/api-client';
+import { eurosConOferta } from '@/lib/billing/oferta-fin-de-ano';
 import { PLAN_INFO } from '@/lib/billing/entitlements';
 import { decidirReactivacion, RUTA_TODOS_LOS_PLANES } from '@/lib/billing/reactivar';
 import { PagoReactivar } from './pago-reactivar';
@@ -55,6 +56,9 @@ export function Reactivar({ estudio }: { estudio: string }) {
   // Los complementos van aparte solo si Founding se vende así (los tres con precio).
   const complementosAparte = plan === 'BASE' && (estado?.complementos?.disponibles.length ?? 0) >= 3;
 
+  const oferta = estado?.ofertaFinDeAno === true;
+  const quitarOferta = useCallback(() => setEstado(e => (e ? { ...e, ofertaFinDeAno: false } : e)), []);
+
   return (
     <main className={estilos.fondo} data-reactivar>
       {session && <MenuCuenta email={email} onSalir={signOut} />}
@@ -67,7 +71,7 @@ export function Reactivar({ estudio }: { estudio: string }) {
               <div className={estilos.contenido}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- imagen fija, ya en su tamaño y formato */}
                 <img src="/marcas/moneda-tentare.webp" alt="" width={126} height={126} className={estilos.moneda} />
-                <h1 className={estilos.titulo}>Retoma tu estudio por {PLAN_INFO[plan].precioMes}&nbsp;€</h1>
+                <h1 className={estilos.titulo}>Retoma tu estudio por {oferta ? eurosConOferta(PLAN_INFO[plan].precioMes) : PLAN_INFO[plan].precioMes}&nbsp;€</h1>
                 <p className={estilos.frase}>
                   {TEXTOS[plan].map(linea => <span key={linea}>{linea}</span>)}
                 </p>
@@ -79,7 +83,7 @@ export function Reactivar({ estudio }: { estudio: string }) {
               <Link href={RUTA_TODOS_LOS_PLANES} className={estilos.planes}>Ver todos los planes</Link>
             </section>
             <section className={estilos.panel} aria-label="Pago">
-              <PagoReactivar plan={plan} email={email} complementosAparte={complementosAparte} />
+              <PagoReactivar plan={plan} email={email} complementosAparte={complementosAparte} oferta={oferta} onOfertaAcabada={quitarOferta} />
             </section>
           </div>
           <p className={estilos.pie}>

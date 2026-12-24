@@ -147,6 +147,7 @@ export default function ReservasPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Que reservar deje de pasar por ti"
         body="Publica tu horario, define tus reglas una vez y recupera las tardes de contestar mensajes."
       />

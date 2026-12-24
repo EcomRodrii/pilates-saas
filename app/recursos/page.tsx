@@ -156,7 +156,7 @@ export default function RecursosPage() {
                   la ampliaría por encima de su original. */}
               <div className="rec-feat-media" style={{ background: FONDO_SIN_FOTO }}>
                 <div className="rec-feat-foto">
-                  <PortadaRecursos portada={FEATURED.portada} sizes={SIZES_DESTACADA} prioritaria className="rec-portada" />
+                  <PortadaRecursos portada={FEATURED.portada} titulo={FEATURED.title} sizes={SIZES_DESTACADA} prioritaria className="rec-portada" />
                   <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', display: 'flex', alignItems: 'flex-end', padding: 18, background: 'linear-gradient(to top, rgba(15,15,15,.62), transparent 60%)' }}>
                     <div>
                       <span style={{ display: 'inline-block', fontSize: 13, fontWeight: 600, color: 'var(--w-ink)', background: 'rgba(255,255,255,.88)', padding: '5px 12px', borderRadius: 999 }}>Guía destacada</span>
@@ -184,7 +184,7 @@ export default function RecursosPage() {
             const card = (
               <>
                 <div style={{ position: 'relative', aspectRatio: '2/1', background: FONDO_SIN_FOTO, overflow: 'hidden' }}>
-                  {a.portada && <PortadaRecursos portada={a.portada} sizes={SIZES_TARJETA} className="rec-portada" />}
+                  {a.portada && <PortadaRecursos portada={a.portada} titulo={a.title} sizes={SIZES_TARJETA} className="rec-portada" />}
                   {!a.href && (
                     <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', padding: 14 }}>
                       <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--w-ink)', background: 'rgba(255,255,255,.88)', padding: '4px 10px', borderRadius: 999 }}>Próximamente</span>
