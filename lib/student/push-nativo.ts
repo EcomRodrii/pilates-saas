@@ -31,7 +31,7 @@ async function registrar(studioId: string): Promise<Resultado> {
   const dueno = leer(CLAVE_DUENO);
   const r = await intentarRegistro(studioId);
   // No ha pasado a esta cuenta: el iPhone deja APNs para no entregar lo de la anterior.
-  if (!r.ok && dueno && dueno !== usuarioDe(await portalAuthHeader())) await quitarPushNativo();
+  if (!r.ok && (!dueno || dueno !== usuarioDe(await portalAuthHeader()))) await quitarPushNativo();
   return r;
 }
 
@@ -56,6 +56,16 @@ async function intentarRegistro(studioId: string): Promise<Resultado> {
   } catch {
     return { ok: false, motivo: 'error', detalle: 'No se ha podido registrar este iPhone. Inténtalo de nuevo.' };
   }
+}
+
+/**
+ * Ha entrado `usuario` y el registro de este iPhone no consta como suyo (de otra cuenta, o anterior a
+ * apuntar el dueño): sale de APNs, que funciona sin red. Al abrir la app de su estudio se registra de nuevo.
+ */
+export async function cortarPushNativoAjeno(usuario: string): Promise<void> {
+  if (!leer(CLAVE_ENDPOINT) || leer(CLAVE_DUENO) === usuario) return;
+  escribir(CLAVE_RENOVADO, null);
+  await quitarPushNativo();
 }
 
 /** Si los apagó en este iPhone, nada los enciende solo: solo ella, a mano. */
@@ -142,8 +152,8 @@ export async function renovarPushNativo(studioId: string): Promise<void> {
   const auth = await portalAuthHeader();
   if (!auth.Authorization) return;
   const dueno = leer(CLAVE_DUENO);
-  // Otra cuenta: el token pasa a ella ya, no mañana.
-  if (leer(CLAVE_ENDPOINT) && !(dueno && dueno !== usuarioDe(auth))) {
+  // Otra cuenta, o sin dueño apuntado: se registra ya, no mañana.
+  if (leer(CLAVE_ENDPOINT) && dueno && dueno === usuarioDe(auth)) {
     const ultima = Number(leer(CLAVE_RENOVADO) ?? 'NaN');
     if (!tocaRenovarPush(Number.isFinite(ultima) ? ultima : null, Date.now())) return;
   }

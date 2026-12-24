@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconciliarPush, duenoDe, anotarDueno, anularSinSesion, sesionDe } from './push-dueno.ts';
+import { reconciliarPush, duenoDe, anotarDueno } from './push-dueno.ts';
 import { soltarDispositivoEnServidor } from './push-client.ts';
 
 // Un navegador de mentira con un registro por app; las reglas son las de verdad.
@@ -39,29 +39,40 @@ const montar = () => {
   return { panel: regs[0], ana: regs[1], bea: regs[2] };
 };
 
-test('otra cuenta en la app: se anulan las de todos los estudios, no la del panel, y sin hablar con el servidor', async () => {
+const nadie = async () => false;
+
+test('otra cuenta entra: fuera las de las dos apps, aunque la anterior siga con sesión, sin hablar con el servidor', async () => {
   const { panel, ana, bea } = montar();
-  await reconciliarPush('alumna', 'nueva');
-  assert.deepEqual([panel.viva, ana.viva, bea.viva], [true, false, false]);
+  anotarDueno(panel, 'propietaria');
+  await reconciliarPush('nueva', nadie);
+  assert.deepEqual([panel.viva, ana.viva, bea.viva], [false, false, false]);
   assert.deepEqual(bajas, []);
 });
 
-test('la misma cuenta, o una soltada ya en el servidor, se dejan', async () => {
-  const { ana, bea } = montar();
+test('la misma identidad (sus roles y estudios) o una soltada ya en el servidor, se dejan', async () => {
+  const { panel, ana, bea } = montar();
   anotarDueno(bea, '');
-  await reconciliarPush('alumna', 'vieja');
-  await reconciliarPush('alumna', 'nueva', async () => false);
-  assert.deepEqual([ana.viva, bea.viva], [false, true]);
+  await reconciliarPush('vieja', nadie);
+  assert.deepEqual([panel.viva, ana.viva, bea.viva], [true, true, true]);
+  await reconciliarPush('nueva', nadie);
+  assert.equal(bea.viva, true);
 });
 
-test('sin dueño apuntado en el panel manda el servidor: ajena se anula, sin respuesta no se toca', async () => {
-  for (const [respuesta, viva] of [[false, false], [null, true], [true, true]] as const) {
+test('sin dueño apuntado solo la salva un «es tuya» del servidor: sin respuesta también se anula', async () => {
+  for (const respuesta of [false, null, true]) {
     const { panel } = montar();
     guardado.clear();
-    await reconciliarPush('panel', 'nueva', async () => respuesta);
-    assert.equal(panel.viva, viva, String(respuesta));
+    await reconciliarPush('nueva', async () => respuesta);
+    assert.equal(panel.viva, respuesta === true, String(respuesta));
     assert.equal(duenoDe(panel), respuesta ? 'nueva' : null);
   }
+});
+
+test('la que se va a reasignar a continuación no se anula', async () => {
+  const { ana, bea } = montar();
+  guardado.clear();
+  await reconciliarPush('nueva', nadie, 'https://push.test/portal/ana/');
+  assert.deepEqual([ana.viva, bea.viva], [true, false]);
 });
 
 test('cerrar sesión con servidor: borra las filas y conserva la suscripción como soltada', async () => {
@@ -99,47 +110,6 @@ test('con la sesión ya muerta (sin token) se anulan las de esa app', async () =
 test('un alta que llega mientras se pregunta al servidor no se anula', async () => {
   const { panel } = montar();
   guardado.clear();
-  await reconciliarPush('panel', 'nueva', async () => { anotarDueno(panel, 'nueva'); return false; });
+  await reconciliarPush('nueva', async () => { anotarDueno(panel, 'nueva'); return false; });
   assert.equal(panel.viva, true);
-});
-
-// La propietaria dejó avisos del panel; en el mismo navegador entra una clienta.
-const conPanel = () => { const r = montar(); anotarDueno(r.panel, 'propietaria'); return r; };
-const sigue = (v: boolean | null) => async () => v;
-
-test('panel caducado o cerrado y entra otra persona en clientes: se anulan sus avisos del panel', async () => {
-  for (const sesion of [null, 'tercera']) {
-    const { panel, ana } = conPanel();
-    await anularSinSesion('panel', 'clienta', async () => sesion, sigue(false));
-    assert.deepEqual([panel.viva, ana.viva], [false, true], String(sesion));
-  }
-});
-
-test('con la sesión del panel viva, o sin poder saberlo (sin red), se quedan', async () => {
-  for (const sesion of ['propietaria', undefined]) {
-    const { panel } = conPanel();
-    await anularSinSesion('panel', 'clienta', async () => sesion, sigue(false));
-    assert.equal(panel.viva, true, String(sesion));
-  }
-});
-
-test('sin dueño apuntado: solo se anula sin sesión en la otra app y si el servidor dice que no es suya', async () => {
-  for (const [sesion, respuesta, viva] of [[null, false, false], [null, true, true], [null, null, true], ['alguien', false, true]] as const) {
-    const { panel } = montar();
-    guardado.clear();
-    await anularSinSesion('panel', 'clienta', async () => sesion, sigue(respuesta));
-    assert.equal(panel.viva, viva, `${sesion} ${respuesta}`);
-  }
-});
-
-test('el error al leer la sesión es «no se sabe», no «nadie»', async () => {
-  const auth = (error: unknown, id?: string) => ({ getSession: async () => ({ data: { session: id ? { user: { id } } : null }, error }) });
-  assert.equal(await sesionDe(auth(new Error('sin red')))(), undefined);
-  assert.equal(await sesionDe(auth(null))(), null);
-  assert.equal(await sesionDe(auth(null, 'x'))(), 'x');
-});
-
-test('sin «Recordar», no ver la sesión de clientes desde otra pestaña no es «nadie»', async () => {
-  const nadie = { getSession: async () => ({ data: { session: null }, error: null }) };
-  assert.equal(await sesionDe(nadie, () => false)(), undefined);
 });

@@ -11,7 +11,7 @@ const DOBLES: Record<string, string> = {
   '@/lib/notifications/push-client': falso(`export const confirmarSuscripcion = 0, esIOS = 0, esStandalone = 0, estadoPermiso = 0, pushSoportado = 0, suscripcionRegistradaEnServidor = 0, urlBase64ToUint8Array = 0;
     export const soltarDispositivoEnServidor = () => globalThis.bajaWeb();`),
   '@/lib/student/push-estado': falso(`export const tocaRenovarPush = 0;`),
-  '@/lib/student/push-nativo': falso(`export const activarPushNativo = 0, contextoPushNativo = 0, desactivarPushNativo = 0, renovarPushNativo = 0;
+  '@/lib/student/push-nativo': falso(`export const activarPushNativo = 0, contextoPushNativo = 0, desactivarPushNativo = 0, renovarPushNativo = 0, cortarPushNativoAjeno = 0;
     export const soltarPushNativo = async () => { globalThis.pasos.push('nativo'); };`),
 };
 registerHooks({ resolve: (e, c, sig) => (DOBLES[e] ? { url: DOBLES[e], shortCircuit: true } : sig(e, c)) });

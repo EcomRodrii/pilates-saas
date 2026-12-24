@@ -110,11 +110,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       identificarEnPosthogSiHaySesion(session);
       if (session) { setSinConexion(false); setLoading(false); }
       // Sin `await` y sin volver a pedir la sesión: dentro de este callback se bloquearía.
-      if (session) {
-        void Promise.all([
-          import('@/lib/notifications/push-client'), import('@/lib/notifications/push-dueno'), import('@/lib/db/supabase-portal'),
-          import('@/lib/db/portal-almacen-sesion'),
-        ]).then(([m, d, p, a]) => m.reconciliarPushPanel(session.access_token, d.sesionDe(p.supabasePortal.auth, a.recuerdaSesion))).catch(() => {});
+      // Entrar, no renovar el token: una pestaña vieja en segundo plano no «entra».
+      if (session && _event !== 'TOKEN_REFRESHED') {
+        void Promise.all([import('@/lib/notifications/push-client'), import('@/lib/student/push-nativo'), import('@/lib/notifications/push-dueno')])
+          .then(([m, n, d]) => Promise.all([
+            m.reconciliarPushPanel(session.access_token),
+            n.cortarPushNativoAjeno(d.usuarioDe({ Authorization: `Bearer ${session.access_token}` }) ?? ''),
+          ])).catch(() => {});
       }
     });
 

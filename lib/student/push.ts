@@ -14,10 +14,10 @@
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
-import { anotarDueno, anular, anularSinSesion, duenoDe, reconciliarPush, sesionDe, usuarioDe } from '@/lib/notifications/push-dueno';
+import { anotarDueno, anular, duenoDe, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
-import { activarPushNativo, contextoPushNativo, desactivarPushNativo, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
+import { activarPushNativo, contextoPushNativo, desactivarPushNativo, cortarPushNativoAjeno, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
 
 export type ResultadoPush =
   | { ok: true }
@@ -209,20 +209,18 @@ async function desactivarSinMarca(slug: string): Promise<boolean> {
 
 const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
 
-/** Fuera lo de otra cuenta: los demás estudios y el panel cuya sesión ya no está. */
+/** Fuera lo que no sea de quien ha entrado (lib/notifications/push-dueno.ts). */
 async function soltarLoAjeno(usuario: string, auth: Record<string, string>, propia?: string): Promise<void> {
-  const suya = (endpoint: string) => suscripcionRegistradaEnServidor(endpoint, async () => auth);
-  await reconciliarPush('alumna', usuario, async (endpoint) => (endpoint === propia ? null : suya(endpoint)));
-  const sesionDelPanel = async () => sesionDe((await import('@/lib/db/supabase')).supabase.auth)();
-  await anularSinSesion('panel', usuario, sesionDelPanel, suya);
+  await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => auth), propia);
 }
 
-/** Para las entradas de clientes sin app de estudio (/reservar). */
+/** Para las entradas de clientes sin app de estudio (/reservar, /app). */
 export async function alEntrarEnClientes(): Promise<void> {
-  if (esAppNativa()) return;
   const auth = await portalAuthHeader();
   const usuario = usuarioDe(auth);
-  if (usuario) await soltarLoAjeno(usuario, auth);
+  if (!usuario) return;
+  if (esAppNativa()) await cortarPushNativoAjeno(usuario);
+  else await soltarLoAjeno(usuario, auth);
 }
 
 /** La marca es de UNA cuenta (`usuaria|hora`): la de otra no vale. */
@@ -243,7 +241,11 @@ function ultimaRenovacion(slug: string, usuario: string | null): number | null {
  * toque de la alumna puede fallar, y la dejaría sin avisos.
  */
 export async function renovarSuscripcionPush(studioId: string, slug: string): Promise<void> {
-  if (esAppNativa()) { if (!avisosApagadosAposta(slug)) await renovarPushNativo(studioId); return; }
+  if (esAppNativa()) {
+    await alEntrarEnClientes().catch(() => {});
+    if (!avisosApagadosAposta(slug)) await renovarPushNativo(studioId);
+    return;
+  }
   if (!pushSoportado() || estadoPermiso() !== 'granted') return;
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return;
   try {
@@ -266,12 +268,12 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
-    });
-    // No se ha podido pasar a esta cuenta y no es suya: puede ser de la anterior.
-    if (!res.ok && duenoDe(reg) === null && await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth) === false) {
+    }).catch(() => null);
+    // No se ha podido pasar a esta cuenta y no consta que sea suya: puede ser de la anterior.
+    if (!res?.ok && duenoDe(reg) === null && await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth) !== true) {
       await anular(reg, sub);
     }
-    if (res.ok) {
+    if (res?.ok) {
       anotarDueno(reg, usuario);
       try { localStorage.setItem(claveRenovado(slug), `${usuario ?? ''}|${Date.now()}`); } catch { /* da igual */ }
     }

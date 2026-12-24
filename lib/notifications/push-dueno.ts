@@ -41,66 +41,30 @@ export async function anular(reg: { scope: string }, sub: { unsubscribe(): Promi
 }
 
 /**
- * Con `usuario` dentro: anula en este navegador las suscripciones de otra cuenta.
- * `sigueSiendoSuya` resuelve las anteriores a apuntar dueño (null = no se sabe,
- * no se toca); sin ella se dejan, y la renovación las reasigna.
+ * Con `usuario` dentro: anula en este navegador TODAS las suscripciones que no
+ * consten como suyas, de las dos apps, aunque la otra cuenta siga con sesión.
+ * Los roles y estudios de una misma cuenta comparten id y se quedan.
+ * `sigueSiendoSuya` resuelve las que no tienen dueño apuntado: solo un `true`
+ * las salva (volver a activarlas es un toque; entregar lo ajeno no se deshace).
+ * `omitir`: la que quien llama va a reasignar a continuación.
  */
 export async function reconciliarPush(
-  ambito: AmbitoPush, usuario: string, sigueSiendoSuya?: (endpoint: string) => Promise<boolean | null>,
+  usuario: string, sigueSiendoSuya: (endpoint: string) => Promise<boolean | null>, omitir?: string,
 ): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   try {
     for (const reg of await navigator.serviceWorker.getRegistrations()) {
-      if (!enAmbito(reg, ambito)) continue;
       const dueno = duenoDe(reg);
       if (dueno === usuario || dueno === '') continue;
       const sub = await reg.pushManager?.getSubscription();
       if (!sub) continue;
       if (dueno !== null) { await anular(reg, sub); continue; }
-      const suya = await sigueSiendoSuya?.(sub.endpoint);
+      if (sub.endpoint === omitir) continue;
+      const suya = await sigueSiendoSuya(sub.endpoint);
       // Mientras se preguntaba, un alta puede haberla hecho suya: no se pisa.
       if (duenoDe(reg) !== null) continue;
       if (suya === true) anotarDueno(reg, usuario);
-      else if (suya === false) await anular(reg, sub);
+      else await anular(reg, sub);
     }
   } catch { /* los avisos nunca tumban la entrada */ }
 }
-
-/** La cuenta con sesión en la otra app de este navegador: id, null = nadie, undefined = no se sabe. */
-export type SesionDeLaOtraApp = () => Promise<string | null | undefined>;
-
-/**
- * Entra `usuario` en una app y la otra (panel ↔ clientes) tiene avisos de una
- * cuenta que ya no tiene sesión aquí (caducada o cerrada): se anulan. Con su
- * sesión viva se quedan, porque es la misma persona con dos cuentas o quien
- * puede abrir esa app de todos modos.
- */
-export async function anularSinSesion(
-  otra: AmbitoPush, usuario: string, sesionDeLaOtra: SesionDeLaOtraApp,
-  sigueSiendoSuya: (endpoint: string) => Promise<boolean | null>,
-): Promise<void> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  try {
-    for (const reg of await navigator.serviceWorker.getRegistrations()) {
-      if (!enAmbito(reg, otra)) continue;
-      const dueno = duenoDe(reg);
-      if (dueno === usuario || dueno === '') continue;
-      const sub = await reg.pushManager?.getSubscription();
-      if (!sub) continue;
-      const conSesion = await sesionDeLaOtra();
-      if (conSesion === undefined || (dueno !== null && conSesion === dueno)) continue;
-      const ajena = dueno !== null || (conSesion === null && await sigueSiendoSuya(sub.endpoint) === false);
-      if (ajena && duenoDe(reg) === dueno) await anular(reg, sub);
-    }
-  } catch { /* los avisos nunca tumban la entrada */ }
-}
-
-/** `getSession` de Supabase como `SesionDeLaOtraApp`: con error (sin red) no se sabe. */
-export const sesionDe = (auth: {
-  getSession(): Promise<{ data: { session: { user: { id: string } } | null }; error: unknown }>;
-}, nadieEsNadie: () => boolean = () => true): SesionDeLaOtraApp => async () => {
-  const { data, error } = await auth.getSession();
-  if (error) return undefined;
-  // La sesión de clientes sin «Recordar» vive en la pestaña: desde otra no verla no significa nada.
-  return data.session?.user.id ?? (nadieEsNadie() ? null : undefined);
-};

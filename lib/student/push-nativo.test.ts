@@ -9,7 +9,7 @@ const DOBLES: Record<string, string> = {
     export const quitarPushNativo = async () => { globalThis.pasos.push('quitar-en-iphone'); };
     export const registrarPushNativo = async () => ({ token: 'abc' });
     export const datosRegistroToken = async (token) => ({ token, plataforma: 'ios', bundleId: 'app.tentare' });`),
-  '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => ({ Authorization: 'Bearer x' });`),
+  '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => ({ Authorization: 'Bearer a.eyJzdWIiOiJ5byJ9.c' });`),
   '@/lib/student/push-estado': new URL('./push-estado.ts', import.meta.url).href,
 };
 registerHooks({ resolve: (e, c, sig) => (DOBLES[e] ? { url: DOBLES[e], shortCircuit: true } : sig(e, c)) });
@@ -117,6 +117,29 @@ test('salir sin red y entrar otra cuenta cuya alta falla: el iPhone deja APNs', 
   bajaSinRed = 'lanza';
   await push.soltarPushNativo(10);
   assert.equal(guardado.get('tentare:push-nativo:dueno'), 'anterior');
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}', { status: 403 });
+  pasos.length = 0;
+  await push.renovarPushNativo('estudio');
+  globalThis.fetch = original;
+  assert.deepEqual(pasos, ['quitar-en-iphone']);
+});
+
+test('entra otra cuenta sin abrir ningún estudio: el iPhone sale de APNs; la misma cuenta, no', async () => {
+  for (const [dueno, esperado] of [['anterior', ['quitar-en-iphone']], [null, ['quitar-en-iphone']], ['yo', []]] as const) {
+    empezar();
+    guardado.set('tentare:push-nativo:endpoint', 'apns://app.tentare/abc');
+    if (dueno) guardado.set('tentare:push-nativo:dueno', dueno);
+    pasos.length = 0;
+    await push.cortarPushNativoAjeno('yo');
+    assert.deepEqual(pasos, esperado, String(dueno));
+  }
+});
+
+test('iPhone registrado antes (sin dueño) con alta fallida: sale de APNs sin esperar a mañana', async () => {
+  empezar();
+  guardado.set('tentare:push-nativo:endpoint', 'apns://app.tentare/abc');
+  guardado.set('tentare:push-nativo:renovado', String(Date.now()));
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response('{}', { status: 403 });
   pasos.length = 0;

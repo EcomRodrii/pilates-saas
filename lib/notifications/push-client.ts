@@ -7,7 +7,7 @@
 
 import type { ContextoPush } from '../student/push-estado.ts';
 import { senalConLimite } from '../senal-con-limite.ts';
-import { anotarDueno, anular, anularSinSesion, duenoDe, enAmbito, reconciliarPush, usuarioDe, type AmbitoPush, type SesionDeLaOtraApp } from './push-dueno.ts';
+import { anotarDueno, anular, duenoDe, enAmbito, reconciliarPush, usuarioDe, type AmbitoPush } from './push-dueno.ts';
 
 type Headers = () => Promise<Record<string, string>>;
 
@@ -151,13 +151,10 @@ export async function confirmarSuscripcion(
 }
 
 /** Al entrar en el panel o Manager: fuera las suscripciones que dejó otra cuenta. */
-export async function reconciliarPushPanel(token: string, sesionClientes: SesionDeLaOtraApp): Promise<void> {
+export async function reconciliarPushPanel(token: string): Promise<void> {
   const cabeceras = { Authorization: `Bearer ${token}` };
   const usuario = usuarioDe(cabeceras);
-  if (!usuario) return;
-  const suya = (endpoint: string) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras);
-  await reconciliarPush('panel', usuario, suya);
-  await anularSinSesion('alumna', usuario, sesionClientes, suya);
+  if (usuario) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras));
 }
 
 /** Contexto para el PANEL (service worker de scope raíz). */
