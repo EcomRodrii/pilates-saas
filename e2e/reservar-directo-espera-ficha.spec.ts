@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { STRIPE_STUB } from './stripe-stub';
 import { SLUG, SESION_ID, SOCIO_ID, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -466,4 +467,53 @@ test('los avisos de otra pestaña se adelantan al almacén: ni se queda Ana al s
   }), usuario('auth-b', 'berta@example.com'));
   await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Ana Test/)).toHaveCount(0);
+});
+
+test('cierra sesión mientras el banco decide: Berta no ve nada de ese pago; Ana, al volver, que lo compruebe', async ({ page, context }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  const base = fixtureSociaLista();
+  const socio = { ...base.socia.socio, telefono: '+34 611 111 111' };
+  const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
+  await page.route('**/js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+  await page.addInitScript(() => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = 'pending'; });
+  await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
+    ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
+    : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
+  await page.route('**/api/public/studio-data', (r) => {
+    const h = r.request().headers();
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      ...base, studio: { ...base.studio, stripeAccountId: 'acct_e2e' },
+      planesTarifa: [{ id: 'p-prueba', studioId: STUDIO_ID, nombre: 'Tu primera clase', tipo: 'PUNTUAL', precio: 10, sesiones: 1, activo: true, esPrueba: true }],
+      socia: h['authorization'] ? { ...base.socia, socio: esB(h) ? { ...socio, id: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' } : socio } : null,
+    }) });
+  });
+  await page.route('**/api/public/checkout-embebido', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: 'pi_deAna_secret_deAna', total: 10 }) }));
+  const aviso = page.getByText(/Dejaste un pago a medias/);
+
+  await page.goto(`/reservar/${SLUG}?tab=clases&prueba=1&sesion=${SESION_ID}&directo=1`);
+  await expect(page.getByPlaceholder('Email')).toHaveValue('socia-e2e@test.com', { timeout: 150_000 });
+  await page.getByRole('checkbox', { name: /política de privacidad/i }).check();
+  await page.getByRole('button', { name: /Continuar al pago/ }).click();
+  await page.getByRole('button', { name: /Pagar 10 € y reservar/ }).click({ timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_LLAMADAS?: number }).__TENTARE_CONFIRM_LLAMADAS ?? 0), { timeout: 30_000 }).toBe(1);
+
+  const otra = await context.newPage();
+  await otra.goto('/robots.txt');
+  const enLaOtra = (event: string, session: unknown) => otra.evaluate(({ event, session }) => {
+    if (session) localStorage.setItem('sb-portal-auth', JSON.stringify(session)); else localStorage.removeItem('sb-portal-auth');
+    new BroadcastChannel('sb-portal-auth').postMessage({ event, session });
+  }, { event, session });
+  const sesion = (token: string, user: unknown) => ({ access_token: token, refresh_token: 'e2e-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user });
+
+  await enLaOtra('SIGNED_OUT', null);
+  await expect(page.getByRole('button', { name: /Pagar 10 € y reservar/ })).toHaveCount(0, { timeout: 30_000 });
+  await enLaOtra('SIGNED_IN', sesion('e2e-token-b', usuario('auth-b', 'berta@example.com')));
+  await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+  await expect(aviso).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toMatch(/Ana Test|socia-e2e@test\.com|pi_deAna|auth-e2e/);
+
+  await enLaOtra('SIGNED_IN', sesion('e2e-fake-token', usuario('auth-e2e', 'socia-e2e@test.com')));
+  await expect(aviso).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Comprobar ahora' })).toBeVisible();
 });

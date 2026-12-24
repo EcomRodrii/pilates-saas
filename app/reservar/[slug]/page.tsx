@@ -31,6 +31,8 @@ import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaC
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
+import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias } from '@/lib/reservar/pago-a-medias';
+import { cuentaPrevista } from '@/lib/student/cuenta-prevista';
 import { CLAVE_DATOS_INVITADA, olvidarDatosInvitada } from '@/lib/reservar/datos-invitada';
 import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
 import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
@@ -1323,6 +1325,28 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // si el banco confirmó, la reserva llega por email en cuanto el webhook (o
   // el conciliador) la procese.
   const [avisoPagoRetorno, setAvisoPagoRetorno] = useState(false);
+  // Un pago que se quedó cobrándose (cerró sesión, recargó) es solo de quien lo
+  // hizo (lib/reservar/pago-a-medias.ts): a otra persona, ni este aviso ni el de
+  // la vuelta del banco.
+  const [pagoPendiente, setPagoPendiente] = useState<'suyo' | 'ajeno' | null>(null);
+  useEffect(() => {
+    if (sesionCargando || errorSesion) return;
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el almacén del navegador cuando ya se sabe quién es; no es estado derivable.
+      setPagoPendiente(pagoAMedias(autenticado ? cuentaPrevista() : null, localStorage, Date.now()));
+    } catch { /* almacén inaccesible: sin aviso */ }
+  }, [sesionCargando, errorSesion, autenticado]);
+  function marcarPagoEnMarcha(enVuelo: boolean) {
+    // Si la página ya es de otra persona, el banco sigue decidiendo sobre ESE pago: la nota se queda.
+    if (!vivaRef.current) return;
+    try {
+      if (enVuelo) apuntarPagoEnMarcha(cuentaPrevista(), localStorage, Date.now()); else olvidarPagoEnMarcha(localStorage);
+    } catch { /* almacén inaccesible: el pago sigue igual */ }
+  }
+  function cerrarAvisoPago() {
+    setAvisoPagoRetorno(false); setPagoPendiente(null);
+    try { olvidarPagoEnMarcha(localStorage); } catch { /* ídem */ }
+  }
   // El banco aún no ha confirmado el cobro (`processing`): no se le llama «recibido».
   const [pagoEnProceso, setPagoEnProceso] = useState(false);
   useEffect(() => {
@@ -3696,14 +3720,21 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           pero antes nadie la leía aquí — ver el comentario de `avisoPagoRetorno`
           más arriba). Mismo lugar/orden que el aviso de arriba, deliberadamente
           neutro: no hay estado de React que resumir tras la navegación. */}
-      {avisoPagoRetorno && (
+      {((avisoPagoRetorno && pagoPendiente !== 'ajeno' && !sesionCargando) || pagoPendiente === 'suyo') && (
         <div style={{ order: orden('horario'), padding: `12px ${cq(20, 3.8, 48)} 0`, maxWidth: 1280, marginInline: 'auto' }}>
           <div
             className="text-[var(--portal-muted)] bg-[var(--portal-surface-2)] border-[var(--portal-line)]"
             style={{ border: '1px solid', borderRadius: 14, padding: '10px 16px', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
           >
-            <span>Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.</span>
-            <button onClick={() => setAvisoPagoRetorno(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
+            <span role="status">
+              {pagoPendiente === 'suyo' && !avisoPagoRetorno
+                ? 'Dejaste un pago a medias. Si tu banco lo aceptó, tu plaza saldrá en «Mis reservas» y te llegará por email. Compruébalo antes de volver a pagar.'
+                : 'Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.'}
+              {pagoPendiente === 'suyo' && (
+                <button type="button" onClick={recargarPublico} className="font-semibold underline" style={{ marginLeft: 8 }}>Comprobar ahora</button>
+              )}
+            </span>
+            <button onClick={cerrarAvisoPago} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
           </div>
         </div>
       )}
@@ -5025,6 +5056,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                   // `resolverTokensReservar`.
                   radioInput: radiosDe(apariencia, radiosBase).input,
                   onExito: handlePagoExitoso,
+                  onProcesando: marcarPagoEnMarcha,
                   onVolverADatos: () => setLoginStep('datos'),
                   // Cuota (mensual, trimestral, anual): sin Bizum, que no deja
                   // tarjeta para la renovación. Ver lib/billing/bizum-permitido.ts.
