@@ -27,7 +27,7 @@ import { marcarAltaEnCurso } from '@/lib/alta/alta-en-curso';
 import { cn } from '@/lib/utils';
 import { useIntencionPlan } from '@/components/alta/use-intencion-plan';
 import { textoPlanElegido } from '@/components/alta/texto-plan-elegido';
-import { olvidarIntencion, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
+import { METADATO_PLAN, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
 import { useEscalaIphone } from '@/components/ui/marco-iphone';
 import { AppDeMuestra } from '@/components/alta-nueva/app-de-muestra';
 import { useDireccion } from '@/components/alta-nueva/use-direccion';
@@ -191,8 +191,8 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   useEffect(() => {
     if (iniciada.current) return;
     iniciada.current = true;
-    capturarEvento('alta_estudio_iniciada', { desde: leerLlegada() ?? 'directo', version, origen_ia: leerOrigenIA() ?? 'ninguno' });
-  }, [version]);
+    capturarEvento('alta_estudio_iniciada', { desde: leerLlegada() ?? 'directo', version, origen_ia: leerOrigenIA() ?? 'ninguno', plan_elegido: intencion?.plan ?? 'gratis' });
+  }, [version, intencion]);
 
   // ¿Llega con la sesión abierta? Con estudio, a su panel; sin él, solo falta el
   // nombre. La misma pregunta que hace /login, con el mismo contexto.
@@ -352,7 +352,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
       const { error: errorAlta, needsConfirmation, yaRegistrado, userId } = await signUp(
         emailUsado,
         datos.contrasena,
-        { ...metadataDelAlta({ nombre: datos.nombre, version, llegada: leerLlegada(), condicionesVersion: VERSION_TEXTOS_LEGALES, slug: eleccionValida }) },
+        { ...metadataDelAlta({ nombre: datos.nombre, version, llegada: leerLlegada(), condicionesVersion: VERSION_TEXTOS_LEGALES, slug: eleccionValida }), ...(elegido ? { [METADATO_PLAN]: elegido } : {}) },
         token ?? undefined,
       );
       if (yaRegistrado) {
@@ -468,7 +468,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   if (fase === 'codigo' && emailOtp && foco) {
     return (
       <MarcoFoco
-        etiqueta="crear-estudio" claveHoja="codigo" onSalir={() => router.push('/login')}
+        etiqueta="crear-estudio" claveHoja="codigo" onSalir={() => router.push(rutaLogin(elegido))}
         textoSalir={{ corto: 'Entrar', largo: 'Ya tengo cuenta' }} nombreEstudio={nombreVisible}
       >
         <BarrasFoco total={5} actual={2} />
@@ -793,7 +793,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
           </p>
           {!conSesion && !foco && (
             <p className="mt-3.5 text-[14px] text-t-secondary">
-              ¿Ya tienes cuenta? <Link href="/login" className="text-t-link underline underline-offset-2">Entrar</Link>
+              ¿Ya tienes cuenta? <Link href={rutaLogin(elegido)} className="text-t-link underline underline-offset-2">Entrar</Link>
             </p>
           )}
     </>
@@ -802,7 +802,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   if (foco) {
     return (
       <MarcoFoco
-        etiqueta="crear-estudio" claveHoja="formulario" onSalir={() => router.push('/login')}
+        etiqueta="crear-estudio" claveHoja="formulario" onSalir={() => router.push(rutaLogin(elegido))}
         textoSalir={{ corto: 'Entrar', largo: 'Ya tengo cuenta' }} nombreEstudio={nombreVisible}
       >
         <BarrasFoco total={5} actual={1} />

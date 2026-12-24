@@ -40,7 +40,7 @@ import { avisarProgresoAlta } from '@/lib/alta/progreso-cliente';
 //
 import { useIntencionPlan } from '@/components/alta/use-intencion-plan';
 import { textoPlanElegido } from '@/components/alta/texto-plan-elegido';
-import { olvidarIntencion, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
+import { METADATO_PLAN, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
 
 // Con FOUNDING_GRATIS encendido para todos (`foundingGratis`, lo lee page.tsx en
 // el servidor; lib/alta/founding-gratis-alta.ts), no hay prueba: el estudio nace
@@ -182,7 +182,8 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
     let desde: string | null = null;
     let origenIa: string | null = null;
     try { desde = window.sessionStorage.getItem(CLAVE_ORIGEN_ALTA); origenIa = window.sessionStorage.getItem(CLAVE_ORIGEN_IA); } catch { /* sin sessionStorage */ }
-    capturarEvento('alta_estudio_iniciada', { desde: desde ?? 'directo', origen_ia: origenIa ?? 'ninguno' });
+    capturarEvento('alta_estudio_iniciada', { desde: desde ?? 'directo', origen_ia: origenIa ?? 'ninguno', plan_elegido: intencion?.plan ?? 'gratis' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una sola vez, al entrar.
   }, []);
   useEffect(() => {
     if (fase !== 'formulario' || paso === 1 || embudo.current.pasos.has(paso)) return;
@@ -361,7 +362,7 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
       const { error: errorAlta, needsConfirmation, yaRegistrado, userId } = await signUp(
         emailUsado,
         datos.contrasena,
-        { nombre: datos.persona.trim(), pending_studio: pendiente },
+        { nombre: datos.persona.trim(), pending_studio: pendiente, ...(elegido ? { [METADATO_PLAN]: elegido } : {}) },
         token ?? undefined,
       );
 
@@ -808,7 +809,7 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
 
       <p className="mt-4 text-center text-[13px] text-muted-foreground">
         ¿Ya tienes cuenta?{' '}
-        <Link href="/login" className="font-semibold text-brand-medio hover:underline">Inicia sesión</Link>
+        <Link href={rutaLogin(elegido)} className="font-semibold text-brand-medio hover:underline">Inicia sesión</Link>
       </p>
 
       <HojaComparativa

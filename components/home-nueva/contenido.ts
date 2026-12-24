@@ -18,7 +18,7 @@ export const NAV = {
   enlaces: [
     { texto: 'Inicio', href: '/' },
     { texto: 'Producto', href: '/funcionalidades' },
-    { texto: 'Precios', href: '#precio' },
+    { texto: 'Precios', href: '/precios' },
     { texto: 'Soluciones', href: '/soluciones' },
   ],
   login: { texto: 'Entrar', href: '/login' },
@@ -160,7 +160,7 @@ export const FAQ = {
   etiqueta: 'Preguntas frecuentes',
   titulo: '¿Tienes dudas? Tenemos respuestas.',
   texto: '¿Quieres saber más sobre Tentare? Aquí tienes algunas respuestas para empezar.',
-  boton: { texto: 'Ver planes', href: '#precio' },
+  boton: { texto: 'Ver planes', href: '/precios' },
   preguntas: [
     { q: '¿Pueden mis clientes reservar clases online?', a: 'Sí. Reservan desde la página de tu estudio o desde su propia app, a cualquier hora del día.' },
     { q: '¿Cómo se gestionan los pagos?', a: 'Puedes consultar el estado de los pagos y de las cuotas desde tu panel. Las opciones de pago disponibles dependen de cómo tengas configurado tu estudio.' },

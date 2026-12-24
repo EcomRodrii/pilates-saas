@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardarIntencion, intencionDe, leerIntencion, olvidarIntencion, rutaAlta, rutaPago } from './intencion-plan.ts';
+import { guardarIntencion, intencionDe, leerIntencion, olvidarIntencion, rutaAlta, rutaPago, rutaLogin, destinoConIntencion, intencionDelMetadato, guardarParaVolver, recogerAlVolver } from './intencion-plan.ts';
 
 function memoria() {
   const m = new Map<string, string>();
@@ -35,4 +35,31 @@ test('basura guardada o sin almacenamiento no rompe', () => {
   assert.equal(leerIntencion(0, d), null);
   assert.equal(leerIntencion(0, null), null);
   assert.doesNotThrow(() => guardarIntencion({ plan: 'ESTUDIO', intervalo: 'mensual' }, 0, null));
+});
+
+test('pasando por /login el plan sigue: en la URL, en la vuelta de Google y en la cuenta', () => {
+  const i = { plan: 'ESTUDIO', intervalo: 'anual' } as const;
+  assert.equal(rutaLogin(i), '/login?plan=ESTUDIO&intervalo=anual');
+  assert.equal(rutaLogin(null), '/login');
+  assert.equal(destinoConIntencion(undefined, i), rutaPago(i));
+  assert.equal(destinoConIntencion('/dashboard', i), rutaPago(i));
+  assert.equal(destinoConIntencion('/invitacion?token=x', i), '/invitacion?token=x');
+  assert.equal(destinoConIntencion(undefined, null), '/dashboard');
+  assert.deepEqual(intencionDelMetadato({ plan: 'ESTUDIO', intervalo: 'anual' }), i);
+  assert.equal(intencionDelMetadato({ plan: 'BASE' }), null);
+  assert.equal(intencionDelMetadato(null), null);
+});
+
+test('la vuelta de Google es de un solo uso, caduca y entrar sin plan borra la anterior', () => {
+  const m = new Map<string, string>();
+  const donde = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } };
+  const i = { plan: 'ESTUDIO', intervalo: 'mensual' } as const;
+  guardarParaVolver(i, 1000, donde);
+  assert.deepEqual(recogerAlVolver(2000, donde), i);
+  assert.equal(recogerAlVolver(2000, donde), null);
+  guardarParaVolver(i, 1000, donde);
+  assert.equal(recogerAlVolver(1000 + 16 * 60_000, donde), null);
+  guardarParaVolver(i, 1000, donde);
+  guardarParaVolver(null, 1000, donde);
+  assert.equal(recogerAlVolver(2000, donde), null);
 });

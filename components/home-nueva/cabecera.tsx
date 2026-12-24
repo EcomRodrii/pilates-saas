@@ -11,8 +11,7 @@ import { NAV } from './contenido';
 // blanco) y «Entrar» + «Empezar gratis», pegada arriba y flotando sobre el héroe. Se comporta como la isla de la web actual: al
 // BAJAR se encoge a logo + botón y al SUBIR se alarga (mismo oyente que la home: `useIslaCompacta`, que pone `data-compacta`).
 // Cliente por eso, por la marca de «dónde estoy» (Inicio / Precios) y por el menú del móvil (≤ 1100 px).
-// `fija` es la página interior en la que está (Producto, Soluciones, Precios): ahí no hay sección #precio que vigilar, «Precios» lleva a
-// /precios y la marca de «dónde estoy» es la de la página («otra»: ninguna del menú). Sin `fija` es la home, como siempre.
+// `fija` es la página interior en la que está (Producto, Soluciones, Precios): ahí no hay sección #precio que vigilar y la marca de «dónde estoy» es la de la página («otra»: ninguna del menú). Sin `fija` es la home, como siempre.
 export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios' | 'otra' } = {}) {
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState<'inicio' | 'precios'>('inicio');
@@ -43,11 +42,11 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
     return () => { document.removeEventListener('keydown', esc); document.removeEventListener('pointerdown', fuera); };
   }, [abierto]);
 
-  const enlaces = NAV.enlaces.map(e => (fija && e.href === '#precio' ? { ...e, href: '/precios' } : e));
+  const enlaces = NAV.enlaces;
   const DE_LA_PAGINA = { producto: '/funcionalidades', soluciones: '/soluciones', precios: '/precios', otra: '' } as const;
   const esActivo = (href: string) => {
     if (fija) return href === DE_LA_PAGINA[fija];
-    return href === '#precio' ? activo === 'precios' : href === '/' ? activo === 'inicio' : false;
+    return href === '/precios' ? activo === 'precios' : href === '/' ? activo === 'inicio' : false;
   };
 
   return (

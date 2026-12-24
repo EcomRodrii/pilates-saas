@@ -162,6 +162,7 @@ export async function POST(req: NextRequest) {
         throw err;
       }
       if (canjeadaEn) capturar(studio.id, { nombre: 'review_boost_reward_claimed', props: {} });
+      capturar(studio.id, { nombre: 'suscripcion_checkout_iniciado', props: { plan, intervalo, oferta: oferta !== null } });
       return NextResponse.json(incrustado ? { clientSecret: session.client_secret } : { url: session.url });
     };
     // PAY-5: se pregunta a STRIPE, no a `studio.subscription_id` (que solo escribe

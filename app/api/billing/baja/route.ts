@@ -5,7 +5,8 @@ import { cambiarBaja, type StripeMinimo } from '@/lib/billing/mi-suscripcion/ope
 import { cargarContexto } from '@/lib/billing/mi-suscripcion/servidor';
 import { motivoDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
 import { capturar } from '@/lib/analytics';
-import { enviarEmailBajaProgramada } from '@/lib/emails/baja-programada-server';
+import { avisarBajaDeSuscripcion } from '@/lib/emails/baja-programada-server';
+import * as Sentry from '@sentry/nextjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   const c = await cargarContexto(req, 'billing-baja', { max: 5, cobra: false });
   if (!c.ok) return c.respuesta;
-  const { admin, stripe, studioId, subscriptionId, esCadena, cadenaId, titularCadena, email } = c.ctx;
+  const { admin, stripe, studioId, subscriptionId, esCadena, cadenaId, titularCadena } = c.ctx;
 
   const body = await req.json().catch(() => null) as { accion?: unknown; motivo?: unknown } | null;
   const accion = body?.accion;
@@ -36,11 +37,16 @@ export async function POST(req: NextRequest) {
       // «Prefiero no responder» no se apunta en Stripe.
       motivo: motivo.codigo === 'sin_respuesta' ? undefined : motivo.texto,
     });
-    if (r.status === 200 && accion === 'programar') {
-      const { plan, intervalo, accesoHasta } = r.body as { plan: string | null; intervalo: string | null; accesoHasta: string | null };
-      capturar(studioId, { nombre: 'baja_programada', props: { plan, intervalo, motivo: motivo.codigo } });
-      const { data: estudio } = await admin.from('studios').select('nombre').eq('id', studioId).maybeSingle();
-      if (email) await enviarEmailBajaProgramada({ to: email, estudioNombre: (estudio?.nombre as string | undefined) ?? 'tu estudio', cadena: esCadena, accesoHasta });
+    if (r.status === 200) {
+      const { plan, intervalo } = r.body as { plan: string | null; intervalo: string | null };
+      if (accion === 'reactivar') capturar(studioId, { nombre: 'baja_reactivada', props: { plan, intervalo } });
+      else {
+        capturar(studioId, { nombre: 'baja_programada', props: { plan, intervalo, motivo: motivo.codigo } });
+        // La baja ya está hecha: si el correo falla aquí, lo reintenta el webhook de ese mismo cambio.
+        await avisarBajaDeSuscripcion(admin, stripe, subscriptionId).catch((err) => {
+          Sentry.captureException(err, { tags: { area: 'billing', tipo: 'correo-baja' } });
+        });
+      }
     }
     return NextResponse.json(r.body, { status: r.status });
   } catch (err) {

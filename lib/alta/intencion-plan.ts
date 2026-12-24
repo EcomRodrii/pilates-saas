@@ -34,6 +34,9 @@ export function rutaPago(i: IntencionPlan): string {
 // Todo en try: sin almacenamiento (modo privado) el alta sigue igual.
 
 type Almacen = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const pestana = (): Almacen | null => {
+  try { return typeof window === 'undefined' ? null : window.sessionStorage; } catch { return null; }
+};
 const almacen = (): Almacen | null => {
   try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
 };
@@ -54,4 +57,52 @@ export function leerIntencion(ahora = Date.now(), donde = almacen()): IntencionP
 
 export function olvidarIntencion(donde = almacen()): void {
   try { donde?.removeItem(CLAVE); } catch { /* sin almacenamiento */ }
+}
+
+// ── Pasando por /login ─────────────────────────────────────────────────────
+// Tres caminos pierden los parámetros: el enlace «Entrar», la vuelta de Google o Apple y el enlace
+// de confirmación del correo (vuelve a /login, quizá en otro dispositivo).
+
+export function rutaLogin(i: IntencionPlan | null): string {
+  return i ? `/login?plan=${i.plan}&intervalo=${i.intervalo}` : '/login';
+}
+
+/** El pago solo sustituye a la entrada normal al panel; una invitación o un destino concreto mandan. */
+export function destinoConIntencion(destino: string | null | undefined, i: IntencionPlan | null): string {
+  if (i && (!destino || destino === '/dashboard')) return rutaPago(i);
+  return destino ?? '/dashboard';
+}
+
+/** Lo que se guarda en la cuenta con el alta pendiente (`user_metadata`), para el enlace del correo. */
+export const METADATO_PLAN = 'plan_elegido';
+export function intencionDelMetadato(v: unknown): IntencionPlan | null {
+  const d = v as { plan?: string; intervalo?: string } | null | undefined;
+  return d ? intencionDe(d.plan, d.intervalo) : null;
+}
+
+const CLAVE_VUELTA = 'tentare:plan-vuelta-oauth';
+const CADUCA_VUELTA_MS = 15 * 60_000;
+
+/** Justo antes de irse a Google o Apple. De un solo uso y de la misma pestaña. */
+export function guardarParaVolver(i: IntencionPlan | null, ahora = Date.now(), donde = pestana()): void {
+  try {
+    if (i) donde?.setItem(CLAVE_VUELTA, JSON.stringify({ ...i, guardado: ahora }));
+    else donde?.removeItem(CLAVE_VUELTA);
+  } catch { /* sin almacenamiento */ }
+}
+
+export function recogerAlVolver(ahora = Date.now(), donde = pestana()): IntencionPlan | null {
+  try {
+    const d = JSON.parse(donde?.getItem(CLAVE_VUELTA) ?? 'null') as { plan?: string; intervalo?: string; guardado?: number } | null;
+    donde?.removeItem(CLAVE_VUELTA);
+    if (!d || typeof d.guardado !== 'number' || ahora - d.guardado > CADUCA_VUELTA_MS) return null;
+    return intencionDe(d.plan, d.intervalo);
+  } catch {
+    return null;
+  }
+}
+
+/** La salida de /login hacia el alta: con el plan si venía con uno. */
+export function alAlta(i: IntencionPlan | null): string {
+  return i ? rutaAlta(i.plan, i.intervalo) : '/crear-estudio';
 }
