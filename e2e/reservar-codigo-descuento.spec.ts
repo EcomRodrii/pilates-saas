@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { tokenDeSesion } from './enlace-de-correo';
 import { abrirClaseSinSesion, AHORA, fixtureClaseConPlanPuntual, SLUG, STUDIO_ID } from './reservar-sin-cuenta';
 
 test.use({ timezoneId: 'Europe/Madrid' });
@@ -206,24 +207,41 @@ test('con matrícula y céntimos: el botón es el total del servidor (33,76 €)
   await expect(page.getByRole('button', { name: 'Pagar 33,76 € y reservar' })).toBeVisible({ timeout: 15_000 });
 });
 
-test('planes: una cuota sin sesión pide el correo antes de ir a pagar, y lo manda (I-033)', async ({ page }) => {
+test('planes: una cuota sin sesión confirma el correo con un código y sigue al cobro con esa sesión (I-033)', async ({ page }) => {
   await abrirPlanes(page, { id: 'plan-cuota', studioId: STUDIO_ID, nombre: 'Cuota mensual', tipo: 'MENSUAL', precio: 49, sesiones: null, activo: true });
-  const checkouts: Record<string, unknown>[] = [];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+  const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(b) });
+  const usuario = { id: 'auth-p', email: 'persona@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-10-01T10:00:00Z' };
+  let envios = 0;
+  await page.route('**/auth/v1/otp*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    envios++;
+    return r.fulfill(json({}));
+  });
+  await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill(json(usuario)));
+  await page.route('**/api/auth/otp/verificar', (r) => r.fulfill(json({ ok: true, session: { access_token: tokenDeSesion('auth-p'), refresh_token: 'e2e-refresh' } })));
+  // Con sesión y sin ficha: no es alumna todavía.
+  await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin ficha' }, 404)));
+  const checkouts: { socioEmail: unknown; conSesion: boolean }[] = [];
   await page.route('**/api/stripe/checkout', (r) => {
-    const body = r.request().postDataJSON() as Record<string, unknown>;
-    checkouts.push(body);
-    return r.fulfill(body.socioEmail
-      ? { status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: 'inicia-sesion', error: 'Para continuar con este correo, inicia sesión. No te hemos cobrado nada.' }) }
-      : { status: 400, contentType: 'application/json', body: JSON.stringify({ codigo: 'falta-correo', error: 'Escribe tu correo para contratar la cuota.' }) });
+    const conSesion = !!r.request().headers().authorization;
+    checkouts.push({ socioEmail: (r.request().postDataJSON() as Record<string, unknown>).socioEmail, conSesion });
+    return r.fulfill(conSesion
+      ? json({ codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa. No te hemos cobrado nada.' }, 409)
+      : json({ codigo: 'confirma-correo', error: 'Confirma tu correo.' }, 409));
   });
 
   await page.getByRole('button', { name: 'Contratar' }).first().click();
-  const correo = page.getByLabel('Escribe tu correo para contratar Cuota mensual');
+  const correo = page.getByLabel('Para contratar Cuota mensual, confirma tu correo');
   await expect(correo).toBeVisible({ timeout: 15_000 });
-  expect(checkouts[0].socioEmail).toBeNull();
-
   await correo.fill('persona@example.com');
-  await page.getByRole('button', { name: 'Continuar al pago' }).click();
-  await expect(page.getByText('Para continuar con este correo, inicia sesión. No te hemos cobrado nada.')).toBeVisible({ timeout: 15_000 });
-  expect(checkouts[1].socioEmail).toBe('persona@example.com');
+  await page.getByRole('button', { name: 'Mandarme el código' }).click();
+  // Con las seis cifras puestas se comprueba solo.
+  await page.getByLabel(/Escribe el código de 6 cifras/).fill('482913');
+
+  await expect.poll(() => checkouts.length, { timeout: 15_000 }).toBe(2);
+  expect(envios).toBe(1);
+  expect(checkouts[0]).toEqual({ socioEmail: null, conSesion: false });
+  expect(checkouts[1]).toEqual({ socioEmail: 'persona@example.com', conSesion: true });
+  await expect(page.getByText('Ya tienes esta cuota activa. No te hemos cobrado nada.')).toBeVisible({ timeout: 15_000 });
 });

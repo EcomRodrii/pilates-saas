@@ -88,13 +88,17 @@ test('cancelar → volver a comprar el mismo mes: no se cobra dos veces el mismo
   assert.equal(sinCobro.tipo, 'prorrateo');
 });
 
-test('el periodo ya cobrado no se busca por el email de una invitada: eso diría si un correo tiene cuota', async () => {
+test('el periodo ya cobrado no se busca por un correo sin confirmar: eso diría si tiene cuota', async () => {
   const sub = { id: 's-vieja', socio_id: 'soc-9', plan_id: 'p-m', estado: 'CANCELADA', fecha_fin: '2026-10-31' };
-  const r = await cobroCuotaOnline(fakeAdmin({
+  const datos = {
     studios: ACTIVO, socios: [{ id: 'soc-9' }], suscripciones: [sub],
     recibos: [{ suscripcion_id: 's-vieja', estado: 'COBRADO' }], planes: [{ id: 'p-m', tipo: 'MENSUAL', periodicidad_meses: 1 }],
-  }).admin, { ...BASE, socioId: null, email: 'nueva@example.com' });
-  assert.equal(r.tipo, 'prorrateo');
+  };
+  const invitada = { ...BASE, socioId: null, email: 'alguien@example.com' };
+  const sin = await cobroCuotaOnline(fakeAdmin(datos).admin, invitada);
+  assert.equal(sin.tipo === 'rechazo' && sin.codigo, 'confirma-correo');
+  const con = await cobroCuotaOnline(fakeAdmin(datos).admin, { ...invitada, emailVerificado: true });
+  assert.equal(con.tipo === 'rechazo' && con.codigo, 'periodo_ya_cobrado');
 });
 
 test('una cuota que ya está viva no se compra otra vez, con o sin prorrateo y con o sin clase', async () => {
@@ -113,48 +117,67 @@ test('una cuota que ya está viva no se compra otra vez, con o sin prorrateo y c
   // Dada de baja, un bono, pagar un recibo que se debe o una invitada sin ficha: se cobra como siempre.
   const viva = sub('ACTIVA', '2026-10-31');
   for (const [suscripciones, extra] of [
-    [[sub('CANCELADA', '2026-09-30')], {}], [[viva], { plan: { tipo: 'BONO', precio: 100 } }], [[viva], { conRecibo: true }], [[viva], { socioId: null, email: 'nueva@example.com' }],
+    [[sub('CANCELADA', '2026-09-30')], {}], [[viva], { plan: { tipo: 'BONO', precio: 100 } }], [[viva], { conRecibo: true }], [[viva], { socioId: null, email: 'nueva@example.com', emailVerificado: true }],
   ] as const) {
     const r = await cobroCuotaOnline(fakeAdmin({ suscripciones: [...suscripciones] }).admin, { ...BASE, ...extra });
     assert.equal(r.tipo, 'normal');
   }
 });
 
-test('sin sesión: una cuota que la ficha de ese correo no admite no se cobra, y la respuesta no dice por qué (I-033)', async () => {
-  const invitada = { ...BASE, socioId: null, email: ' Alguien@example.com ' };
-  const socios = [{ id: 'soc-1' }];
-  const planes = [{ id: 'p-m', tipo: 'MENSUAL' }, { id: 'p-otra', tipo: 'MENSUAL' }];
-  const casos = [
-    { suscripciones: [{ estado: 'ACTIVA', fecha_fin: '2026-10-31', plan_id: 'p-m' }] },
-    { suscripciones: [{ estado: 'PAUSADA', fecha_fin: null, plan_id: 'p-otra' }] },
-    { suscripciones: [{ estado: 'ACTIVA', fecha_fin: '2026-09-30', plan_id: 'p-m' }] },
-    { ventas: [{ id: 'v-1' }], lineas: [{ venta_id: 'v-1', referencia_id: 'p-m', tipo: 'PLAN', suscripcion_id: null }] },
-    { suscripciones: [{ id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-09-30', plan_id: 'p-otra' }], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 50 }] },
-  ];
+const INVITADA = { ...BASE, socioId: null, email: ' Alguien@example.com ' };
+const PLANES_I033 = [{ id: 'p-m', tipo: 'MENSUAL' }, { id: 'p-otra', tipo: 'MENSUAL' }];
+/** Lo que la ficha de ese correo puede tener para que no se le venda otra cuota. */
+const IMPEDIMENTOS = [
+  { codigo: 'cuota-ya-activa', suscripciones: [{ estado: 'ACTIVA', fecha_fin: '2026-10-31', plan_id: 'p-m' }] },
+  { codigo: 'cuota-ya-activa', suscripciones: [{ estado: 'PAUSADA', fecha_fin: null, plan_id: 'p-otra' }] },
+  { codigo: 'cuota-ya-activa', suscripciones: [{ estado: 'ACTIVA', fecha_fin: '2026-09-30', plan_id: 'p-m' }] },
+  { codigo: 'cuota-ya-activa', ventas: [{ id: 'v-1' }], lineas: [{ venta_id: 'v-1', referencia_id: 'p-m', tipo: 'PLAN', suscripcion_id: null }] },
+  { codigo: 'cuota-sin-pagar', suscripciones: [{ id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-09-30', plan_id: 'p-otra' }], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 50 }] },
+];
+
+test('I-033: sin el correo confirmado no se consulta ninguna ficha y la respuesta es la misma para cualquiera', async () => {
   const respuestas = new Set<string>();
+  const casos = [{ socios: [] as Fila[] }, ...IMPEDIMENTOS.map(c => ({ socios: [{ id: 'soc-1' }], ...c }))];
   for (const caso of casos) {
-    for (const conSesion of [false, true]) {
-      const r = await cobroCuotaOnline(fakeAdmin({ socios, planes, ...caso }).admin, { ...invitada, conSesion });
-      assert.equal(r.tipo, 'rechazo');
-      respuestas.add(JSON.stringify(r));
+    for (const [email, emailVerificado] of [[INVITADA.email, false], [INVITADA.email, undefined], [null, true], ['  ', true]] as const) {
+      for (const conSesion of [false, true]) {
+        const f = fakeAdmin({ planes: PLANES_I033, ...caso });
+        const r = await cobroCuotaOnline(f.admin, { ...INVITADA, email, emailVerificado, conSesion });
+        respuestas.add(JSON.stringify(r));
+        assert.deepEqual(f.lecturas, [], 'ni ficha, ni cuotas, ni nada');
+      }
     }
   }
-  assert.equal(respuestas.size, 1, 'una sola respuesta para todos los motivos');
-  assert.match([...respuestas][0], /"status":409,"codigo":"inicia-sesion"/);
-  assert.doesNotMatch([...respuestas][0], /cuota|deuda|ficha|ya tienes/i);
+  assert.equal(respuestas.size, 1);
+  assert.match([...respuestas][0], /"status":409,"codigo":"confirma-correo"/);
 });
 
-test('sin sesión y sin correo no se cobra una cuota; con bono o recibo no cambia nada (I-033)', async () => {
-  for (const email of [null, '', '  ', '*@example.com']) {
-    const r = await cobroCuotaOnline(fakeAdmin({}).admin, { ...BASE, socioId: null, email });
-    assert.equal(r.tipo === 'rechazo' && r.codigo, 'falta-correo');
+test('I-033: con el correo confirmado, la ficha de ese correo manda; la visitante nueva compra', async () => {
+  const invitada = { ...INVITADA, emailVerificado: true };
+  for (const caso of IMPEDIMENTOS) {
+    const r = await cobroCuotaOnline(fakeAdmin({ socios: [{ id: 'soc-1' }], planes: PLANES_I033, ...caso }).admin, invitada);
+    assert.equal(r.tipo === 'rechazo' && r.codigo, caso.codigo);
   }
+  assert.equal((await cobroCuotaOnline(fakeAdmin({ socios: [] }).admin, invitada)).tipo, 'normal');
+  const comodin = await cobroCuotaOnline(fakeAdmin({}).admin, { ...invitada, email: '*@example.com' });
+  assert.equal(comodin.tipo === 'rechazo' && comodin.status, 503);
+});
+
+test('I-033: bonos, clases sueltas y recibos no piden confirmar nada', async () => {
   for (const extra of [{ plan: { tipo: 'BONO', precio: 100 } }, { plan: { tipo: 'PUNTUAL', precio: 15 } }, { conRecibo: true }]) {
     const f = fakeAdmin({});
-    const r = await cobroCuotaOnline(f.admin, { ...BASE, socioId: null, email: null, ...extra });
+    const r = await cobroCuotaOnline(f.admin, { ...INVITADA, email: null, ...extra });
     assert.equal(r.tipo, 'normal');
     assert.ok(!f.lecturas.includes('socios'));
   }
+});
+
+test('I-033: solo cuenta como confirmado el correo de la sesión que compra', () => {
+  const hospedado = leer('app/api/stripe/checkout/route.ts');
+  assert.match(hospedado, /\(await verificarUsuarioSupabase\(req\)\)\?\.email\.toLowerCase\(\) === socioEmail/);
+  assert.match(hospedado, /socioId, email: socioEmail, emailVerificado,/);
+  // El incrustado exige ficha cuando hay sesión: su invitada nunca está confirmada.
+  assert.doesNotMatch(leer('app/api/public/checkout-embebido/route.ts'), /emailVerificado/);
 });
 
 // ── Idempotencia del cobro: otro importe o fin de ciclo es OTRO cobro; sin prorrateo, la clave de siempre ──

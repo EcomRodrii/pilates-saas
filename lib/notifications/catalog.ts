@@ -157,6 +157,7 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.BAJA_REVISADA]:         { category: 'sustituciones', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'instructora-del-evento' },
   // Sin EMAIL: el dunning ya manda su propio correo a la socia (1.er aviso).
   [EVENTOS.PAGO_FALLIDO]:          { category: 'pagos',    priority: 'ALTA',   canales: ['PUSH'], audiencia: 'mostrador-y-socia' },
+  [EVENTOS.PAGO_SIN_ENTREGAR]:     { category: 'pagos',    priority: 'ALTA',   canales: ['PUSH'], audiencia: 'mostrador' },
   [EVENTOS.PAGO_MENSUAL_PENDIENTE]: { category: 'pagos',   priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
   [EVENTOS.PAGO_REALIZADO]:        { category: 'pagos',    priority: 'BAJA',   canales: [],       audiencia: 'socia-del-evento' },
   // Solo in-app a propósito: el canal que importa aquí es el toast+sonido en
@@ -829,6 +830,12 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     body: '{instructora} no puede cubrir {clase} del {cuando}. {siguiente}',
     deepLink: () => `/sustituciones`,
   },
+  // Cobrado online y sin entregar → dueña y mostrador
+  ...paraRoles(EVENTOS.PAGO_SIN_ENTREGAR, ROLES_POR_AUDIENCIA.mostrador, {
+    title: 'Cobro sin entregar',
+    body: 'Se han cobrado {importe} por {concepto} y no se ha entregado. Revísalo y decide si lo aplicas o lo devuelves.{referencia}',
+    deepLink: () => `/cobros`,
+  }),
   // Pago fallido → dueña, mostrador y socia (mismo evento, textos por rol)
   ...paraRoles(EVENTOS.PAGO_FALLIDO, ROLES_POR_AUDIENCIA.mostrador, {
     title: 'Pago fallido',

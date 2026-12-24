@@ -22,6 +22,7 @@ import {
   type PeticionCheckout,
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
+import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
@@ -316,6 +317,8 @@ export async function POST(req: NextRequest) {
   // Con clase concreta (P06): cuándo caduca la sesión, sacado del cierre de la reserva de la clase.
   let expiraPorClase: number | null = null;
   const metadata: Record<string, string> = { studioId: body.studioId };
+  /** El correo de una invitada que ha confirmado que es suyo, para su cuota. */
+  let emailConfirmadoDeCuota: string | null = null;
   // Lo que el formulario puede cambiar sin ser otro intento (teléfono, sitio, la
   // pestaña del widget, el `?ref=`…). NO va al crear la sesión: con la misma clave
   // de idempotencia, Stripe exige parámetros idénticos y contestaba
@@ -538,9 +541,13 @@ export async function POST(req: NextRequest) {
     // Cobro proporcional del primer mes (opción del estudio, apagada de serie): el MISMO motor que el
     // panel. El servidor recalcula; lo que la alumna vio solo se compara. Va ANTES del código de descuento
     // (que se aplica sobre la parte que de verdad se cobra) y de la matrícula (que no se prorratea).
+    // Sin ficha, una cuota solo se vende al correo que ha demostrado ser suyo: la sesión tiene que ser de ESE correo.
+    const emailVerificado = !socioId && plan.tipo === 'MENSUAL' && !!socioEmail
+      && (await verificarUsuarioSupabase(req))?.email.toLowerCase() === socioEmail;
+    if (emailVerificado) emailConfirmadoDeCuota = socioEmail;
     const cobroCuota = await cobroCuotaOnline(admin, {
       studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
-      socioId, email: socioEmail, conSesion: !!body.sesionId, conRecibo: !!body.reciboId,
+      socioId, email: socioEmail, emailVerificado, conSesion: !!body.sesionId, conRecibo: !!body.reciboId,
     });
     if (cobroCuota.tipo === 'rechazo') {
       return conCorsWidget(req, NextResponse.json(
@@ -763,6 +770,20 @@ export async function POST(req: NextRequest) {
     .single();
   if (!studio?.stripe_account_id) {
     return conCorsWidget(req, NextResponse.json({ error: 'Conecta tu cuenta de Stripe desde Configuración → Integraciones antes de cobrar.' }, { status: 409 }));
+  }
+
+  // Una cuota, un solo cobro abierto (I-033): la sesión anterior de esta persona se caduca, y una ya pagada y sin
+  // entregar no deja abrir otra. Antes de reservar matrícula o plaza.
+  if (!body.reciboId && body.planId && tipoPlanCobrado === 'MENSUAL') {
+    const previo = await cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
+      cuenta: studio.stripe_account_id, studioId: body.studioId, planId: body.planId, socioId: socioId ?? null, emailVerificado: emailConfirmadoDeCuota,
+    });
+    if (previo === 'ya-pagada') {
+      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 }));
+    }
+    if (previo === 'no-se-sabe') {
+      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
+    }
   }
 
   // P-1 (auditoría 26ª pasada): la matrícula se cobra la PRIMERA vez que esta
