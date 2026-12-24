@@ -38,22 +38,54 @@ export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly
 /**
  * ¿Cancelarla tarde le gasta una clase del cupo? La misma regla que `cancelacion_gasta_clase_de_cuota`: una cuota que
  * cubra la clase con ese ajuste en su tarifa, y nunca si la reserva la pagó un bono (la que pagó una recuperación no
- * llega aquí: `pagoDeReserva` la da como `sin-sesion`).
+ * llega aquí: `pagoDeReserva` la da como `sin-sesion`). `null` = no se puede saber: hay una cuota repartida y las que
+ * cubren la clase no coinciden, y el servidor mira solo la que quedó apuntada en la reserva (no viaja).
  */
 export function gastaClaseSiEsTarde(
   bonoId: string | null | undefined,
   pases: readonly (PaseMin & Pick<Bono, 'gastaClaseSiCancelaTarde'>)[],
   tipoClaseId?: string | null,
-): boolean {
+): boolean | null {
   if (bonoId) return false;
-  return pases.some((p) => p.estado === 'activo' && esCuota(p) && cubreTipo(p, tipoClaseId) && p.gastaClaseSiCancelaTarde === true);
+  const cubren = pases.filter((p) => p.estado === 'activo' && esCuota(p) && cubreTipo(p, tipoClaseId));
+  const gasta = cubren.some((p) => p.gastaClaseSiCancelaTarde === true);
+  if (gasta && cubren.some((p) => p.reparto?.length) && cubren.some((p) => p.gastaClaseSiCancelaTarde !== true)) return null;
+  return gasta;
+}
+
+/**
+ * ¿Puede el servidor devolver la sesión a ese bono? Lo de `devolver_sesion_bono_por_reserva`: no suma si ya tiene tantas
+ * como trae su plan (un bono renovado acumula sobre el mismo), y a uno caducado o cancelado la sesión no le sirve.
+ */
+export function admiteDevolucion(
+  bonoId: string | null | undefined,
+  pases: readonly Pick<Bono, 'id' | 'estado' | 'tipoPlan' | 'creditosTotales' | 'creditosUsados' | 'sesionesDelPlan'>[],
+): boolean {
+  const bono = pases.find((p) => p.id === bonoId);
+  if (!bono || bono.tipoPlan == null || (bono.estado !== 'activo' && bono.estado !== 'agotado')) return false;
+  const quedan = bono.creditosTotales - bono.creditosUsados;
+  return Number.isFinite(quedan) && (bono.sesionesDelPlan == null || quedan < bono.sesionesDelPlan);
 }
 
 /** Lo que el estudio y la tarifa tienen decidido para quien cancela fuera de plazo. */
-export interface ReglaTarde { devuelveBono: boolean; gastaClase: boolean }
+export interface ReglaTarde {
+  devuelveBono: boolean;
+  /** `null` = no se puede saber: no se afirma nada del cupo. */
+  gastaClase: boolean | null;
+  /** `admiteDevolucion`: sin ella no se promete que la sesión vuelva. */
+  devolucionPosible: boolean;
+}
 
 /** El aviso y el botón del diálogo, antes de cancelar. `horas` es la ventana ya resuelta (la del tipo o la del estudio). */
 export function avisoAntesDeCancelar(pago: PagoDeReserva, aTiempo: boolean, horas: number, tarde: ReglaTarde): { texto: string; boton: string } {
+  // Lo que no se sabe no se afirma: ni que vuelve la sesión ni si cuenta en el cupo.
+  const sinAfirmar = (pago === 'bono' && !tarde.devolucionPosible && (aTiempo || tarde.devuelveBono))
+    || (pago === 'cuota-con-tope' && !aTiempo && tarde.gastaClase === null);
+  if (sinAfirmar) {
+    return aTiempo
+      ? { texto: 'Estás dentro del plazo de cancelación.', boton: 'Sí, cancelar' }
+      : { texto: `Quedan menos de ${horas} h: estás fuera del plazo.`, boton: 'Sí, cancelar igualmente' };
+  }
   if (aTiempo) {
     if (pago === 'bono') return { texto: 'Estás dentro del plazo: recuperas la sesión de tu bono.', boton: 'Sí, cancelar y recuperar sesión' };
     const texto = pago === 'cuota-con-tope'

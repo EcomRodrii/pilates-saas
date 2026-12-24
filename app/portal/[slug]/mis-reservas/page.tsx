@@ -22,7 +22,7 @@ import { etiquetaDia, euros, fechaCorta, hoyISO, horaFin } from '@/lib/student/f
 import { avisoPenalizacionTardia } from '@/lib/student/clase-fija-vista';
 import { acotarFijasProximas, diaSemanaDe, plazaDeLaReserva } from '@/lib/student/plaza-fija';
 import { TEXTOS_PLAZA_FIJA } from '@/lib/student/plaza-fija-textos';
-import { avisoAntesDeCancelar, gastaClaseSiEsTarde, mensajeTrasCancelar, pagoDeReserva } from '@/lib/student/cancelar-mensajes';
+import { admiteDevolucion, avisoAntesDeCancelar, gastaClaseSiEsTarde, mensajeTrasCancelar, pagoDeReserva } from '@/lib/student/cancelar-mensajes';
 import { alCalendario } from '@/lib/student/calendario-dispositivo';
 import { Badge, EnCursoBadge } from '@/components/student/ui/Badge';
 import { useAhoraConPlazos } from '@/lib/student/use-ahora';
@@ -149,6 +149,7 @@ export default function MisReservasPage() {
   const pago = sel ? pagoDeReserva(sel.r.bonoId, data?.bonos ?? [], sel.c.tipoClaseId, data?.conRecuperacion.includes(sel.r.id)) : undefined;
   const antes = sel && pago && aviso ? avisoAntesDeCancelar(pago, aviso.devolveriaCredito, aviso.horasVentana, {
     devuelveBono: estudio.devuelveBonoTarde === true,
+    devolucionPosible: admiteDevolucion(sel.r.bonoId, data?.bonos ?? []),
     gastaClase: gastaClaseSiEsTarde(sel.r.bonoId, data?.bonos ?? [], sel.c.tipoClaseId),
   }) : null;
   // «Cancelar esta clase» y «Dejar el grupo» son cosas distintas: la plaza fija a la que pertenece esta reserva, por su día y su hora.
