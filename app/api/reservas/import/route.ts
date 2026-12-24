@@ -75,7 +75,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { rows?: FilaReserva[]; batchId?: string; aforo?: unknown } | null;
   const ampliarAforo = body?.aforo === 'ampliar';
   // Migración Mágica: registrar los ids creados para poder deshacer el lote.
-  const batchId = typeof body?.batchId === 'string' && RE_BATCH_ID.test(body.batchId) ? body.batchId : null;
+  // Siempre hay lote: es la única prueba de que una reserva entró importada (no cuenta para el límite del plan gratis).
+  const batchId = typeof body?.batchId === 'string' && RE_BATCH_ID.test(body.batchId) ? body.batchId : `mig-${uid()}`;
   const filas = body?.rows;
   if (!Array.isArray(filas)) {
     return NextResponse.json({ error: 'Formato inválido: falta el array "rows"' }, { status: 400 });
@@ -281,7 +282,7 @@ export async function POST(req: NextRequest) {
         usarLegado = true; // función aún sin crear en esta base
         error = null;
       } else if (/AFORO_CAMBIO|SESION_CANCELADA|SOCIO_NO_ENCONTRADO|SESION_NO_ENCONTRADA/.test(error.message ?? '')) {
-        if (batchId && idsCreados.length > 0) {
+        if (idsCreados.length > 0) {
           await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
         }
         // Error llano (sin `necesitaConfirmacion`): la pantalla de confirmar aforo espera cifras de clases que aquí no hay.
@@ -309,7 +310,7 @@ export async function POST(req: NextRequest) {
       }
     }
     if (error) {
-      if (batchId && idsCreados.length > 0) {
+      if (idsCreados.length > 0) {
         await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
       }
       return errorInterno('reservas:import', error,
@@ -320,7 +321,7 @@ export async function POST(req: NextRequest) {
     idsCreados.push(...lote.map(l => l.id));
     importadas += lote.length;
   }
-  const batchAviso = batchId && idsCreados.length > 0
+  const batchAviso = idsCreados.length > 0
     ? (await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados })) ? null : 'No se pudo registrar el lote para deshacer'
     : null;
 

@@ -18,8 +18,9 @@
 //   · Cuenta lo que mueve el estudio de verdad, no fichas: alumnas con el chip
 //     «Activa» (lib/clientas/estado.ts, el mismo número que el Resumen) y
 //     reservas de clases que se dieron (sin canceladas, lista de espera ni
-//     pendientes de aprobar; las de clase fija, sí). Importar fichas viejas no
-//     suma, y cobrar fuera de Tentare no lo esquiva.
+//     pendientes de aprobar; las de clase fija, sí). Ni las fichas ni las
+//     reservas importadas suman (fundador, 24-dic-2026), y cobrar fuera de
+//     Tentare no lo esquiva.
 //   · Las reservas se cuentan en los ÚLTIMOS 30 DÍAS (por la fecha de la
 //     clase), no por mes natural: no se reinicia todo el día 1 (pasarse el 28
 //     y volver a cero el 1 sería una trampa), y si de verdad vuelve a bajar, se ve.

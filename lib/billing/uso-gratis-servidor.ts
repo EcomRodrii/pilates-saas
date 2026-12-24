@@ -19,6 +19,9 @@ import { detectarVinculosGratis, estudiosVinculadosGratis } from './vinculos-gra
 //   clase, desde el principio de ese día en Madrid hasta ahora), sin canceladas,
 //   lista de espera ni pendientes de aprobar. Las de clase fija cuentan; una
 //   falta (NO_ASISTIO) también: la plaza se ocupó.
+// · Las reservas importadas, no. Se sabe cuáles son por `migracion_batches`,
+//   que solo escribe el servidor al importar: ni el id de la reserva ni sus
+//   columnas valen de prueba. También vale para lo importado antes.
 // · Se suman TODOS los estudios gratis de la misma dueña (también uno que se
 //   quedó con `cadena_id` de un Checkout de Cadena abandonado): trocear el
 //   estudio no lo hace gratis.
@@ -45,6 +48,8 @@ const HORAS_SIN_MEDIR_AVISO = 24;
 export const DIAS_VENTANA_RESERVAS = 30;
 /** Las que no son uso: no ocupan plaza. */
 const RESERVAS_QUE_NO_CUENTAN = '(CANCELADA,LISTA_ESPERA,PENDIENTE_APROBACION)';
+/** Ids por consulta: caben de sobra en la URL. */
+const IDS_POR_CONSULTA = 150;
 
 export interface FilaUso {
   studio_id: string;
@@ -81,6 +86,30 @@ async function grupoDeLaDuena(
   return { propios, vinculados: await estudiosVinculadosGratis(admin, propios) };
 }
 
+/** Las reservas de la ventana: un recuento (HEAD), no las filas, que un estudio grande tiene miles al mes. */
+function reservasDeLaVentana(admin: SupabaseClient, studioId: string, desde: string, hasta: string) {
+  return admin.from('reservas')
+    .select('id, sesiones!inner(inicio)', { count: 'exact', head: true })
+    .eq('studio_id', studioId)
+    .not('estado', 'in', RESERVAS_QUE_NO_CUENTAN)
+    .gte('sesiones.inicio', desde).lte('sesiones.inicio', hasta);
+}
+
+/** Cuántas de las que cuentan en la ventana entraron con el importador (lotes sin deshacer). `null` si no se puede leer. */
+async function importadasEnLaVentana(admin: SupabaseClient, studioId: string, desde: string, hasta: string): Promise<number | null> {
+  const { data, error } = await admin.from('migracion_batches').select('ids_creados')
+    .eq('studio_id', studioId).is('deshecho_en', null);
+  if (error) return null;
+  const ids = [...new Set(((data ?? []) as { ids_creados: { reservas?: string[] } | null }[]).flatMap(l => l.ids_creados?.reservas ?? []))];
+  let total = 0;
+  for (let i = 0; i < ids.length; i += IDS_POR_CONSULTA) {
+    const { count, error: e } = await reservasDeLaVentana(admin, studioId, desde, hasta).in('id', ids.slice(i, i + IDS_POR_CONSULTA));
+    if (e || count === null) return null;
+    total += count;
+  }
+  return total;
+}
+
 /** Mide alumnas y reservas de cada estudio. `null` si cualquier lectura falla. Solo lee. */
 export async function medirUsoGratis(admin: SupabaseClient, ids: string[], ahora: Date): Promise<Map<string, UsoGratis> | null> {
   const hoy = hoyEnEstudio(ahora);
@@ -96,14 +125,11 @@ export async function medirUsoGratis(admin: SupabaseClient, ids: string[], ahora
     for (const e of estados.values()) if (e.estado === 'ACTIVA') activas++;
     usos.get(id)!.alumnasActivas = activas;
 
-    // Un recuento (HEAD), no las filas: un estudio grande tiene miles al mes.
-    const { count, error } = await admin.from('reservas')
-      .select('id, sesiones!inner(inicio)', { count: 'exact', head: true })
-      .eq('studio_id', id)
-      .not('estado', 'in', RESERVAS_QUE_NO_CUENTAN)
-      .gte('sesiones.inicio', desde).lte('sesiones.inicio', hasta);
+    const { count, error } = await reservasDeLaVentana(admin, id, desde, hasta);
     if (error || count === null) return null;
-    usos.get(id)!.reservas30Dias = count;
+    const importadas = count > 0 ? await importadasEnLaVentana(admin, id, desde, hasta) : 0;
+    if (importadas === null) return null;
+    usos.get(id)!.reservas30Dias = Math.max(0, count - importadas);
   }
   return usos;
 }
