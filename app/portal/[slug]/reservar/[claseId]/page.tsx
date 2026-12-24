@@ -257,8 +257,10 @@ export default function FichaClasePage() {
     />
   );
   // Viene con su cuota, con un plan sin límite o con su clase fija: ninguna sesión que devolver al cancelar.
-  const pagaUnBono = coberturaFicha.fase === 'lista' && coberturaFicha.cobertura.puede && coberturaFicha.cobertura.paga.origen === 'bono';
-  const noGastaSesion = !pagaUnBono && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
+  // En la espera el servidor no nombra pagador: si trae aviso, puede que se descuente de un bono.
+  const cubre = coberturaFicha.fase === 'lista' && coberturaFicha.cobertura.puede ? coberturaFicha.cobertura : null;
+  const puedeGastarSesion = cubre?.paga.origen === 'bono' || !!cubre?.avisoEspera;
+  const noGastaSesion = !puedeGastarSesion && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
     || (!!bono && !Number.isFinite(bono.creditosTotales)));
   const donde = textoDonde(estudio, clase.sala);
   const abrirReserva = () => { if (directoAPagar) { hoja.cerrar(); setPagar({ spotId: null }); } else hoja.abrir(); };

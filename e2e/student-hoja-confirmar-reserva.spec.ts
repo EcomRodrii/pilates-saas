@@ -207,15 +207,16 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
   });
 
   test('la ficha no dice «Incluida en tu cuota» si el servidor dice que no, ni la hoja invita a la espera', async ({ page }) => {
-    await montar(page, { conCuota: true, llena: true, cobertura: { puede: false, codigo: 'limite-mensual', error: 'Ya has usado las 4 clases de este mes de tu cuota' } });
+    // Con la clase llena los topes no rechazan (dan aviso); la cuota de baja sí.
+    await montar(page, { conCuota: true, llena: true, cobertura: { puede: false, codigo: 'sin-plan', error: 'Tu cuota termina antes de esta clase' } });
     await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
     const tarjeta = page.getByTestId('como-vienes');
-    await expect(tarjeta).toContainText('las 4 clases de este mes', { timeout: 30_000 });
+    await expect(tarjeta).toContainText('termina antes', { timeout: 30_000 });
     await expect(tarjeta).not.toContainText('Incluida en tu cuota');
     await expect(page.getByTestId('pago-corto')).toHaveCount(0);
     await page.getByRole('button', { name: /lista de espera/i }).first().click();
     const hoja = page.locator('[role="dialog"]').last();
-    await expect(hoja.getByTestId('reserva-no-puede')).toContainText('las 4 clases de este mes');
+    await expect(hoja.getByTestId('reserva-no-puede')).toContainText('termina antes');
     await expect(hoja.getByTestId('reserva-espera')).toHaveText('Esta clase está llena.');
   });
 

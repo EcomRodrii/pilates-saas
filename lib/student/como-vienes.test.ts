@@ -186,6 +186,14 @@ test('«Incluida en tu cuota» solo se afirma si el servidor no dice otra cosa',
   assert.equal(pagoCortoSobra(no), true);
   assert.equal(contesta({ puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, avisoEspera: 'No se te asignará.' }).titulo, 'No se te asignará.');
   assert.equal(contesta({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'bono', nombre: 'Bono 4' } }).titulo, 'Bono 4');
+  const recu = contesta({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'recuperacion' } });
+  assert.deepEqual([recu.titulo, recu.enlace, pagoCortoSobra(recu)], ['Con una de tus recuperaciones', undefined, true]);
+  // La tarjeta nombraba un bono y paga otro, o la cuota.
+  const conBono = vista({ bonos: [bono()] })!;
+  const de = (paga: Record<string, unknown>) => conLoQueDiceElServidor(conBono, { fase: 'lista', cobertura: { puede: true, estado: 'CONFIRMADA', paga } } as never)!;
+  assert.equal(de({ origen: 'bono', nombre: 'Bono 4' }).titulo, 'Bono 4');
+  assert.equal(de({ origen: 'bono', nombre: conBono.titulo }), conBono);
+  assert.equal(de({ origen: 'cuota', nombre: 'Mix 4' }).titulo, 'Incluida en tu cuota');
   // Sin nada que corregir, o sin consulta, queda como estaba.
   assert.equal(contesta({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'cuota' } }), v);
   assert.equal(conLoQueDiceElServidor(v, { fase: 'no-procede' }), v);

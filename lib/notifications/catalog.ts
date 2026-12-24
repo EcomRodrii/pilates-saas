@@ -632,7 +632,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   [`${EVENTOS.RESERVA_LISTA_ESPERA}#SOCIA`]: {
     title: 'Estás en lista de espera',
-    body: '{clase} del {cuando} está completa. La plaza es tuya si queda libre y tu plan la cubre.',
+    body: '{clase} del {cuando} está completa. Apuntarte no garantiza la plaza.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   [`${EVENTOS.RESERVA_PLAZA_LIBERADA}#SOCIA`]: {
