@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  deudaDeLaCuota, etiquetaCaducidad, lineaRecibo, recibosPagables, recibosQueDebe, resumenClaseFija, subtituloTienda, textoCobro, textoHasta,
+  cuotaSinPagar, deudaDeLaCuota, etiquetaCaducidad, lineaRecibo, recibosPagables, recibosQueDebe, resumenClaseFija, subtituloTienda, textoCobro, textoHasta,
   hayDeudaQueNoSePagaAqui, porPagarEnLaApp, textoQuedaSemana, textoRecuperaciones, textoRenovacionCuota, textoSaldoDe, verLoQueEs,
   cuotaConTope, topeDeCuota,
 } from './mi-plan-vista.ts';
@@ -164,4 +164,14 @@ test('el tope de la cuota, UNA frase para «Lo tuyo» y la tarjeta de Perfil', (
   assert.equal(topeDeCuota({ limiteSemanal: 0, limitePorTipo: {} }), 'sin máximo semanal');
   assert.equal(cuotaConTope({ limiteSemanal: 0, limitePorTipo: { 'tc-r': 2 } }), true);
   assert.equal(cuotaConTope({}), false);
+});
+
+// I-021: con la renovación rechazada, la app decía «no tienes ninguna membresía» y ofrecía comprar la misma.
+test('cuota vencida con la renovación sin pagar: es su cuota, no «sin membresía»; activa, cancelada o pagada, no', () => {
+  const cuota = { id: 'sus-1', nombre: 'Ilimitada', estado: 'expirado', tipoPlan: 'MENSUAL', creditosTotales: Infinity, tiposClaseIds: ['t1'] } as unknown as Parameters<typeof cuotaSinPagar>[1][number];
+  const deuda = pago({ id: 'r1', bonoId: 'sus-1', estado: 'pending', importe: 90, cobro: { como: 'APP' } } as never);
+  assert.deepEqual(cuotaSinPagar([deuda], [cuota], '2026-02-01'), { nombre: 'Ilimitada', reciboId: 'r1', importe: 90, pagaElla: true, aviso: null });
+  assert.equal(cuotaSinPagar([deuda], [cuota], '2026-02-01', 'otro-tipo'), null);
+  for (const estado of ['activo', 'cancelado', 'pausado']) assert.equal(cuotaSinPagar([deuda], [{ ...cuota, estado } as typeof cuota], '2026-02-01'), null);
+  assert.equal(cuotaSinPagar([], [cuota], '2026-02-01'), null);
 });

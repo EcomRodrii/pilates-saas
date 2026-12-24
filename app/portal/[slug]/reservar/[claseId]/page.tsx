@@ -12,7 +12,8 @@ import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useOnline } from '@/lib/student/useOnline';
-import { getBonos, getClases, getClasesFrescas, getInstructoras, getReservas } from '@/lib/student/datos';
+import { getBonos, getClases, getClasesFrescas, getInstructoras, getReservas, getPagos } from '@/lib/student/datos';
+import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import { getFavoritos } from '@/lib/student/favoritos';
 import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
 import { catalogo } from '@/lib/student/catalogo';
@@ -103,16 +104,17 @@ export default function FichaClasePage() {
   const cargar = useCallback(async () => {
     // `getClases` sale del MISMO payload que `getClase`: la ficha de la
     // instructora enseña sus próximas clases sin una petición más.
-    const [clase, reservas, bonos, instructoras, favoritos, clases, payload] = await Promise.all([
+    const [clase, reservas, bonos, instructoras, favoritos, clases, payload, pagos] = await Promise.all([
       getClasesFrescas(estudio.slug).then((cs) => cs.find((c) => c.id === claseId) ?? null), getReservas(estudio.slug), getBonos(estudio.slug), getInstructoras(estudio.slug), getFavoritos(estudio.slug), getClases(estudio.slug),
       // Los huecos de la sala y quién los ocupa. Son los ÚNICOS dos campos que
       // esta pantalla necesita en crudo: no tienen proyección propia porque
       // hasta ahora nadie los usaba en la app de la alumna. `catalogo` está
       // cacheado, así que no es una petición más.
       catalogo(estudio.slug),
+      getPagos(estudio.slug),
     ]);
     return {
-      clase, reservas, bonos, instructoras, favoritos, clases,
+      clase, reservas, bonos, instructoras, favoritos, clases, pagos,
       spots: payload?.spots, aforoReservas: payload?.aforoReservas,
       // Del mismo payload, 0 peticiones: quién es (el enlace de compartir lleva quién invita), qué vende el estudio
       // («Ver bonos y cuotas» solo si algo la cubre) y los nombres de los tipos (los topes por actividad).
@@ -173,9 +175,13 @@ export default function FichaClasePage() {
   // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
   const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
-  const sinBono = !!clase && !bono && !pagaRecuperacion
+  const casoSinBono = !!clase && !bono && !pagaRecuperacion
     ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
     : null;
+  // Cuota vencida sin pagar (I-021): donde se le vendería otra, se le pide pagar esa. Si el estudio la deja venir sin
+  // comprar (paga allí o reserva sin pagar), eso no cambia.
+  const cuotaPendiente = clase && !bono && !pagaRecuperacion ? cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy, clase.tipoClaseId) : null;
+  const sinBono = cuotaPendiente && (casoSinBono?.caso.caso === 'PAGA_AQUI' || casoSinBono?.caso.caso === 'PIDE_BONO_EN_ESTUDIO') ? null : casoSinBono;
   // Sin nada con qué venir y pagable aquí: directamente la «Reserva» de pagar (plaza → cobro → reserva), también con la
   // clase llena (bono + lista de espera). Con sitio que elegir en la sala, o sin ficha en el estudio todavía, primero la
   // hoja de siempre (elige el sitio / crea la ficha) y de ahí a pagar.
@@ -452,6 +458,7 @@ export default function FichaClasePage() {
         contexto="ficha"
         sinBono={sinBono?.caso ?? null}
         pagaRecuperacion={pagaRecuperacion}
+        cuotaPendiente={cuotaPendiente}
         onFicha={refrescar}
         // Con la reserva de camino no se abre la de pagar encima (el aforo en vivo puede dar su bono por gastado antes).
         onVerOpciones={(spotId) => { if (hoja.bk === 'submitting') return; hoja.cerrar(); setPagar({ spotId }); }}
