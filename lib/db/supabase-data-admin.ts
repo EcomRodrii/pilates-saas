@@ -4739,6 +4739,7 @@ export async function aceptarOfertaListaEspera(params: {
   }));
   if (error) {
     if (error.message.includes('OFERTA_CADUCADA')) return { error: 'Esta oferta ya ha caducado' };
+    if (error.message.includes('RESERVA_BLOQUEADA_IMPAGO')) return { error: TEXTO_RECHAZO_RESERVA['impago'] };
     if (error.message.includes('OFERTA_NO_ENCONTRADA') || error.message.includes('SIN_OFERTA_ACTIVA')) {
       // Reintento de una aceptación que sí entró: se completa lo que faltara.
       await completarConfirmacionTrasReintento(admin, {
