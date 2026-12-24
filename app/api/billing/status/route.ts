@@ -21,6 +21,7 @@ import { hoyEnEstudio } from '@/lib/utils';
 import { COOKIE_DISPOSITIVO, enDiasDeAlta, huellaAltaActiva } from '@/lib/billing/vinculos-gratis';
 import { apuntarHuellaAlta } from '@/lib/billing/vinculos-gratis-servidor';
 import { apuntarPaso } from '@/lib/alta/embudo-servidor';
+import { gestionDelCobro, type GestionDelCobro } from '@/lib/billing/gestion-del-cobro';
 import { ofertaDelEstudio } from '@/lib/billing/oferta-fin-de-ano';
 
 /**
@@ -199,7 +200,29 @@ export async function GET(req: NextRequest) {
     after(() => apuntarHuellaAlta(admin, sesion.studioId, ip === 'unknown' ? null : ip, dispositivo));
   }
 
+  // Si hay cobro que gestionar y si es de quien mira (lib/billing/gestion-del-cobro.ts). Sin poder
+  // leer la cadena no se dice nada y la pantalla sigue como siempre: el portal y la baja se protegen solos.
+  let gestionCobro: GestionDelCobro | undefined;
+  if (studio && sesion.rol === 'PROPIETARIO') {
+    const cadenaId = (studio.cadena_id as string | null | undefined) ?? null;
+    const fila = cadenaId
+      ? await admin.from('cadenas').select('subscription_id, stripe_customer_id, subscription_status, owner_auth_user_id').eq('id', cadenaId).maybeSingle()
+      : null;
+    if (!fila?.error) {
+      gestionCobro = gestionDelCobro({
+        estado: subscriptionStatus,
+        userId: sesion.userId,
+        sede: { subscriptionId: studio.subscription_id ?? null, customerId: studio.stripe_customer_id ?? null },
+        cadena: fila?.data ? {
+          subscriptionId: fila.data.subscription_id, customerId: fila.data.stripe_customer_id,
+          estado: fila.data.subscription_status, titular: fila.data.owner_auth_user_id,
+        } : null,
+      });
+    }
+  }
+
   const respuesta = NextResponse.json({
+    ...(gestionCobro ? { gestionCobro } : {}),
     pagoPendiente,
     // El estudio de ESTA sesión: forma parte de la dirección de la pantalla de reactivación.
     estudioId: sesion.studioId,
