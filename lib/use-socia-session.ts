@@ -7,6 +7,7 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
 import { esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
+import { alCambiarDeCuenta, fijarCuentaPrevista } from './student/cuenta-prevista.ts';
 import { senalConLimite } from './senal-con-limite.ts';
 import { sessionIdWidget } from './reservar/eventos.ts';
 import { origenDeVisita } from './reservar/origen-sesion.ts';
@@ -79,6 +80,7 @@ export function useSociaSession(slug: string) {
     if (!sb?.access_token) {
       // Sin poder renovarla por la red tampoco se sabe si ha entrado.
       const error = esFalloTransitorioDeRefresh(leida.error);
+      fijarCuentaPrevista(null);
       conocidaRef.current = null;
       if (!error && vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
       fijar(null, null, { error });
@@ -87,6 +89,7 @@ export function useSociaSession(slug: string) {
     const cuenta = sb.user?.id ?? sb.access_token;
     const correo = sb.user?.email ?? null;
     // Otra cuenta: lo de la anterior no se enseña ni un momento con la sesión nueva.
+    if (conocidaRef.current !== cuenta) fijarCuentaPrevista(null); // antes de volver a pedir nada
     if (vistaRef.current !== null && vistaRef.current !== cuenta) olvidarRef.current();
     vistaRef.current = cuenta;
     // Y mientras no se sepa quién es, `isLoading`: quien decide un paso, espera.
@@ -108,6 +111,8 @@ export function useSociaSession(slug: string) {
         const data = await res.json() as SociaSesion;
         if (atrasada()) return;
         conocidaRef.current = cuenta;
+        // Lo que salga de esta pantalla es de esta cuenta, y el servidor lo comprueba.
+        fijarCuentaPrevista(sb.user?.id ?? null);
         fijar(correo, data);
         try { localStorage.setItem('ps_portal_socia', JSON.stringify(data)); } catch { /* ignore */ }
         return;
@@ -123,6 +128,7 @@ export function useSociaSession(slug: string) {
         if (atrasada()) return;
         // Autenticada pero aún no es socia de este estudio (walk-in).
         conocidaRef.current = cuenta;
+        fijarCuentaPrevista(sb.user?.id ?? null);
         fijar(correo, null);
         return;
       }
@@ -144,7 +150,14 @@ export function useSociaSession(slug: string) {
     // Volver con Atrás (p. ej. desde el pago) puede devolver la página congelada, sin avisar de que la sesión cambió.
     const alVolver = (e: PageTransitionEvent) => { if (e.persisted) resolver(); };
     window.addEventListener('pageshow', alVolver);
-    return () => { turnoRef.current += 1; sub.subscription.unsubscribe(); window.removeEventListener('pageshow', alVolver); };
+    const dejarDeEscuchar = alCambiarDeCuenta(() => { resolver(); });
+    return () => {
+      turnoRef.current += 1;
+      sub.subscription.unsubscribe();
+      window.removeEventListener('pageshow', alVolver);
+      dejarDeEscuchar();
+      fijarCuentaPrevista(null);
+    };
   }, [resolver]);
 
   // `sesionId` opcional: si la socia venía de pulsar "Reservar" en una clase
@@ -218,6 +231,7 @@ export function useSociaSession(slug: string) {
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
     turnoRef.current += 1; conocidaRef.current = null;
+    fijarCuentaPrevista(null);
     if (vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
     setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setErrorSesion(false); setIsLoading(false);
   }, []);

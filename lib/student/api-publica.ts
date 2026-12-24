@@ -6,6 +6,8 @@
 // que la app no lo descargue entero en cada pantalla por una cabecera.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { CABECERA_CUENTA_PREVISTA } from '@/lib/auth/cuenta-prevista';
+import { avisarSiEsOtraCuenta, cuentaPrevista } from '@/lib/student/cuenta-prevista';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 
 // Cabecera Authorization con el JWT de la SOCIA (portal, magic link). La validan
@@ -13,7 +15,10 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 // exigen sesión real. Devuelve {} si no hay sesión de socia.
 export async function portalAuthHeader(): Promise<Record<string, string>> {
   const { data: { session } } = await supabasePortal.auth.getSession();
-  return session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+  if (!session?.access_token) return {};
+  const prevista = cuentaPrevista();
+  avisarSiEsOtraCuenta(session.user?.id);
+  return { Authorization: `Bearer ${session.access_token}`, ...(prevista ? { [CABECERA_CUENTA_PREVISTA]: prevista } : {}) };
 }
 
 // ── Datos públicos (proxy scopeado) ─────────────────────────────────────────

@@ -374,3 +374,41 @@ test('Ana confirma, y antes de que termine su alta entra Berta: no se reserva na
   await page.waitForTimeout(1_500);
   expect(reservas, 'la confirmación de Ana reservó como Berta').toBe(0);
 });
+
+test('la sesión cambia sin que esta pestaña se entere: confirmar no reserva como la otra persona', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  const base = fixtureSociaLista();
+  const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
+  await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
+    ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
+    : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
+  await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
+    ? { ...base, socia: { ...base.socia, socio: { ...base.socia.socio, id: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' } } } : base) }));
+  // Como la puerta del servidor (lib/auth/cuenta-prevista.test.ts): la pantalla y el token tienen que ser de la misma.
+  const recibidas: { prevista?: string; token?: string }[] = []; let aceptadas = 0;
+  await page.route('**/api/public/reserva', (r) => {
+    const h = r.request().headers();
+    recibidas.push({ prevista: h['x-cuenta-prevista'], token: h['authorization'] });
+    const duena = esB(h) ? 'auth-b' : 'auth-e2e';
+    if (h['x-cuenta-prevista'] && h['x-cuenta-prevista'] !== duena) return r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'No autorizado' }) });
+    aceptadas += 1;
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, estado: 'CONFIRMADA' }) });
+  });
+
+  await page.goto(DIRECTO);
+  await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByRole('button', { name: 'Confirmar reserva' })).toBeEnabled({ timeout: 30_000 });
+  // Safari antiguo o una pestaña congelada: el almacén cambia y no llega ningún aviso.
+  await page.evaluate((user) => localStorage.setItem('sb-portal-auth', JSON.stringify({
+    access_token: 'e2e-token-b', refresh_token: 'e2e-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user,
+  })), usuario('auth-b', 'berta@example.com'));
+  await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+
+  // Y la pantalla deja de ser la de Ana.
+  await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Ana Test/)).toHaveCount(0);
+  await page.waitForTimeout(1_000);
+  expect(aceptadas, 'se reservó como Berta').toBe(0);
+  // Si llegó a salir, dijo de quién era.
+  for (const p of recibidas) expect(p).toEqual({ prevista: 'auth-e2e', token: 'Bearer e2e-token-b' });
+});
