@@ -61,7 +61,7 @@ export interface CobroPagado {
 }
 
 export const MENSAJE_BONO_PAGADO_SIN_ENTREGAR =
-  'Ya has pagado este bono y lo estamos terminando de entregar. No vuelvas a pagarlo: podrás usarlo en cuanto aparezca en tus bonos.';
+  'Ya has pagado este bono y lo estamos terminando de entregar. No vuelvas a pagarlo: podrás usarlo en cuanto aparezca en tus bonos. Si no aparece, escribe al estudio.';
 
 /**
  * Qué se le contesta a quien va a pagar un bono que ya pagó y aún no tiene; `null` = puede seguir. Si el pago es el de
