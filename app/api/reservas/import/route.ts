@@ -259,7 +259,6 @@ export async function POST(req: NextRequest) {
   };
   let importadas = 0;
   const idsCreados: string[] = [];
-  const origenReservas: OrigenReserva[] = [];
   for (let i = 0; i < pendientes.length; i += LOTE) {
     const lote = pendientes.slice(i, i + LOTE).map(p => ({
       id: `res-${uid()}`, studio_id: studioId, sesion_id: p.sesionId, socio_id: p.socioId,
@@ -267,6 +266,12 @@ export async function POST(req: NextRequest) {
       check_in_en: p.estado === 'ASISTIDA' ? new Date().toISOString() : null,
       creado_en: new Date().toISOString(),
     }));
+    // Se apunta ANTES de escribirlas: si la petición muere a medias, o se mide el plan gratis mientras tanto, lo que ya
+    // entró sigue constando como importado. Apuntar una que luego no entra no descuenta nada. Si falla, contarán.
+    await registrarIdsBatch(admin, {
+      studioId, batchId, entidad: 'reservas', ids: [],
+      origenReservas: lote.map((l): OrigenReserva => [l.id, l.sesion_id, l.socio_id]),
+    });
     let error: { code?: string | null; message?: string } | null = null;
     if (!usarLegado) {
       // Un interbloqueo (40P01) lo revierte todo: repetir el lote una vez es seguro (los ids son fijos).
@@ -284,7 +289,7 @@ export async function POST(req: NextRequest) {
         error = null;
       } else if (/AFORO_CAMBIO|SESION_CANCELADA|SOCIO_NO_ENCONTRADO|SESION_NO_ENCONTRADA/.test(error.message ?? '')) {
         if (idsCreados.length > 0) {
-          await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados, origenReservas });
+          await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
         }
         // Error llano (sin `necesitaConfirmacion`): la pantalla de confirmar aforo espera cifras de clases que aquí no hay.
         // Vale también para una clase cancelada o un cliente borrado mientras se importaba.
@@ -312,7 +317,7 @@ export async function POST(req: NextRequest) {
     }
     if (error) {
       if (idsCreados.length > 0) {
-        await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados, origenReservas });
+        await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
       }
       return errorInterno('reservas:import', error,
         `Se han importado ${importadas} reservas y el proceso se ha detenido ahí. `
@@ -320,11 +325,10 @@ export async function POST(req: NextRequest) {
         500, { importadas });
     }
     idsCreados.push(...lote.map(l => l.id));
-    origenReservas.push(...lote.map((l): OrigenReserva => [l.id, l.sesion_id, l.socio_id]));
     importadas += lote.length;
   }
   const batchAviso = idsCreados.length > 0
-    ? (await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados, origenReservas })) ? null : 'No se pudo registrar el lote para deshacer'
+    ? (await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados })) ? null : 'No se pudo registrar el lote para deshacer'
     : null;
 
   return NextResponse.json({

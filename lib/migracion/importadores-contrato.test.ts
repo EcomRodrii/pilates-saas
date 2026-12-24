@@ -92,3 +92,9 @@ test('clases/import: un instructor de nombre de pila se empareja con la única f
   assert.ok(s.indexOf('emparejarPorNombreDePila(') < s.indexOf('nuevasInstructoras.push('));
   assert.match(s, /MAX_INSTRUCTORAS_NUEVAS/);
 });
+
+test('reservas: el origen de cada lote se apunta antes de insertarlo', () => {
+  const s = readFileSync(new URL('../../app/api/reservas/import/route.ts', import.meta.url), 'utf8');
+  const apunte = s.indexOf('origenReservas: lote.map');
+  assert.ok(apunte > 0 && apunte < s.indexOf("rpc('importar_reservas_lote'") && apunte < s.indexOf("from('reservas').insert"));
+});

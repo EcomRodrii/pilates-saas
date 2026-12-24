@@ -49,8 +49,8 @@ const HORAS_SIN_MEDIR_AVISO = 24;
 export const DIAS_VENTANA_RESERVAS = 30;
 /** Las que no son uso: no ocupan plaza. */
 const RESERVAS_QUE_NO_CUENTAN = '(CANCELADA,LISTA_ESPERA,PENDIENTE_APROBACION)';
-/** Ids por consulta: caben de sobra en la URL. */
-const IDS_POR_CONSULTA = 150;
+/** Filas por página. PostgREST puede cortar antes: se pagina por id hasta que no quede ninguna. */
+const FILAS_POR_PAGINA = 1000;
 
 export interface FilaUso {
   studio_id: string;
@@ -87,31 +87,61 @@ async function grupoDeLaDuena(
   return { propios, vinculados: await estudiosVinculadosGratis(admin, propios) };
 }
 
-/**
- * Cuántas de las que cuentan en la ventana entraron con el importador (lotes sin deshacer) y siguen siendo la misma:
- * mismo id, misma clase y mismo cliente. Una movida o reasignada es uso nuevo. `null` si no se puede leer.
- */
-async function importadasEnLaVentana(admin: SupabaseClient, studioId: string, desde: string, hasta: string): Promise<number | null> {
-  const { data, error } = await admin.from('migracion_batches').select('ids_creados')
-    .eq('studio_id', studioId).is('deshecho_en', null);
-  if (error) return null;
-  const origen = new Map(((data ?? []) as { ids_creados: { reservas_origen?: OrigenReserva[] } | null }[])
-    .flatMap(l => l.ids_creados?.reservas_origen ?? [])
-    .map(([id, sesion, socio]) => [id, `${sesion} ${socio}`]));
-  const ids = [...origen.keys()];
-  let total = 0;
-  for (let i = 0; i < ids.length; i += IDS_POR_CONSULTA) {
-    const { data: filas, error: e } = await admin.from('reservas')
-      .select('id, sesion_id, socio_id, sesiones!inner(inicio)')
-      .eq('studio_id', studioId)
-      .not('estado', 'in', RESERVAS_QUE_NO_CUENTAN)
-      .gte('sesiones.inicio', desde).lte('sesiones.inicio', hasta)
-      .in('id', ids.slice(i, i + IDS_POR_CONSULTA));
-    if (e || !filas) return null;
-    total += (filas as { id: string; sesion_id: string; socio_id: string }[])
-      .filter(f => origen.get(f.id) === `${f.sesion_id} ${f.socio_id}`).length;
+/** Todas las filas de una consulta, por páginas de id creciente (no se salta ni repite si entran filas nuevas). `null` si falla. */
+async function todasPorId<T extends { id: string }>(
+  pagina: (despuesDe: string) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<T[] | null> {
+  const filas: T[] = [];
+  for (let ultimo = '';;) {
+    const { data, error } = await pagina(ultimo);
+    if (error || !data) return null;
+    const lote = data as T[];
+    if (lote.length === 0) return filas;
+    filas.push(...lote);
+    ultimo = lote[lote.length - 1].id;
   }
-  return total;
+}
+
+/** id → «clase cliente» de cada reserva importada (lotes sin deshacer). */
+async function origenDeImportadas(admin: SupabaseClient, studioId: string): Promise<Map<string, string> | null> {
+  const lotes = await todasPorId<{ id: string; origen: OrigenReserva[] | null }>(despuesDe => admin.from('migracion_batches')
+    .select('id, origen:ids_creados->reservas_origen')
+    .eq('studio_id', studioId).is('deshecho_en', null)
+    .not('ids_creados->reservas_origen', 'is', null)
+    .gt('id', despuesDe).order('id').limit(FILAS_POR_PAGINA));
+  if (!lotes) return null;
+  return new Map(lotes.flatMap(l => l.origen ?? []).map(([id, sesion, socio]) => [id, `${sesion} ${socio}`]));
+}
+
+/**
+ * Las reservas de la ventana que cuentan para el límite. Las importadas no, mientras sigan siendo la misma (mismo id,
+ * clase y cliente): una movida o reasignada es uso nuevo. `null` si algo no se puede leer.
+ *
+ * Sin importaciones, un recuento. Con ellas, se leen las filas de la ventana (no las de todo lo importado nunca) y se
+ * descuenta sobre esas mismas filas: restar dos recuentos hechos en momentos distintos podía contar de menos. El
+ * registro se lee DESPUÉS de las reservas, y el importador lo escribe ANTES de insertar.
+ */
+export async function reservasQueCuentan(
+  admin: SupabaseClient, studioId: string, desde: string, hasta: string,
+): Promise<number | null> {
+  const consulta = (columnas: string, opciones?: { count: 'exact'; head: true }) => admin.from('reservas')
+    .select(columnas, opciones)
+    .eq('studio_id', studioId)
+    .not('estado', 'in', RESERVAS_QUE_NO_CUENTAN)
+    .gte('sesiones.inicio', desde).lte('sesiones.inicio', hasta);
+
+  const { count, error } = await consulta('id, sesiones!inner(inicio)', { count: 'exact', head: true });
+  if (error || count === null) return null;
+  if (count === 0) return 0;
+  const hay = await origenDeImportadas(admin, studioId);
+  if (!hay) return null;
+  if (hay.size === 0) return count;
+
+  const filas = await todasPorId<{ id: string; sesion_id: string; socio_id: string }>(despuesDe =>
+    consulta('id, sesion_id, socio_id, sesiones!inner(inicio)').gt('id', despuesDe).order('id').limit(FILAS_POR_PAGINA));
+  const origen = filas && await origenDeImportadas(admin, studioId);
+  if (!filas || !origen) return null;
+  return filas.filter(f => origen.get(f.id) !== `${f.sesion_id} ${f.socio_id}`).length;
 }
 
 /** Mide alumnas y reservas de cada estudio. `null` si cualquier lectura falla. Solo lee. */
@@ -129,16 +159,9 @@ export async function medirUsoGratis(admin: SupabaseClient, ids: string[], ahora
     for (const e of estados.values()) if (e.estado === 'ACTIVA') activas++;
     usos.get(id)!.alumnasActivas = activas;
 
-    // Un recuento (HEAD), no las filas: un estudio grande tiene miles al mes.
-    const { count, error } = await admin.from('reservas')
-      .select('id, sesiones!inner(inicio)', { count: 'exact', head: true })
-      .eq('studio_id', id)
-      .not('estado', 'in', RESERVAS_QUE_NO_CUENTAN)
-      .gte('sesiones.inicio', desde).lte('sesiones.inicio', hasta);
-    if (error || count === null) return null;
-    const importadas = count > 0 ? await importadasEnLaVentana(admin, id, desde, hasta) : 0;
-    if (importadas === null) return null;
-    usos.get(id)!.reservas30Dias = Math.max(0, count - importadas);
+    const reservas = await reservasQueCuentan(admin, id, desde, hasta);
+    if (reservas === null) return null;
+    usos.get(id)!.reservas30Dias = reservas;
   }
   return usos;
 }

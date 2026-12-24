@@ -45,7 +45,7 @@ export async function registrarIdsBatch(
   params: { studioId: string; batchId: string; entidad: EntidadBatch; ids: string[]; origenReservas?: OrigenReserva[] },
 ): Promise<boolean> {
   const { studioId, batchId, entidad, ids, origenReservas } = params;
-  if (ids.length === 0) return true;
+  if (ids.length === 0 && !origenReservas?.length) return true;
   if (!RE_BATCH_ID.test(batchId)) return false;
   try {
     const { data: existente, error: selErr } = await admin
