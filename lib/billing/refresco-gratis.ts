@@ -8,26 +8,33 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ESTADO_GRATIS } from './plan-gratis.ts';
 import { leerUsoGratis, refrescarUsoGratis } from './uso-gratis-servidor.ts';
 
-/** Cada estudio caduca a las 12 h: con 10 por hora caben 240 al día. */
+/** Cada estudio caduca a las 12 h: con 10 por hora caben 120 estudios; por encima hay que subirlo. */
 export const MEDICIONES_POR_PASADA = 10;
+/** Con las que fallan incluidas: si falla todo, no se recorren todos los estudios. */
+export const INTENTOS_POR_PASADA = 20;
+/** Va delante de otras tareas del cron, que tiene 120 s: no puede comérselos. */
+export const MS_POR_PASADA = 25_000;
 
 export type ResumenRefresco = { apagado: true } | { medidos: number; fallidos: number; pendientes: boolean };
 
 export async function refrescarGratisCaducados(
   admin: SupabaseClient, ahora: Date,
-  deps = { encendido: process.env.REFRESCO_USO_GRATIS === 'on', leer: leerUsoGratis, medir: refrescarUsoGratis },
+  deps = { encendido: process.env.REFRESCO_USO_GRATIS === 'on', leer: leerUsoGratis, medir: refrescarUsoGratis, reloj: Date.now },
 ): Promise<ResumenRefresco> {
   if (!deps.encendido) return { apagado: true };
   const { data, error } = await admin.from('studios').select('id, owner_auth_user_id')
-    .eq('subscription_status', ESTADO_GRATIS).order('id').limit(1000);
+    .eq('subscription_status', ESTADO_GRATIS)
+    // Los mismos a los que el aviso del margen no escribe.
+    .not('es_demo', 'is', true).is('supresion_pedida_en', null).is('suspendido_en', null)
+    .order('id').limit(1000);
   if (error) throw new Error(`leer estudios gratis: ${error.message}`);
   const resumen = { medidos: 0, fallidos: 0, pendientes: false };
-  // Las más atrasadas no van primero a propósito: la que se mide deja de estar caducada y la
-  // siguiente pasada llega a las demás.
+  const inicio = deps.reloj();
   for (const e of (data ?? []) as { id: string; owner_auth_user_id: string | null }[]) {
     try {
       if (!(await deps.leer(admin, e.id, e.owner_auth_user_id, ahora)).caducado) continue;
-      if (resumen.medidos >= MEDICIONES_POR_PASADA) { resumen.pendientes = true; break; }
+      if (resumen.medidos >= MEDICIONES_POR_PASADA || resumen.medidos + resumen.fallidos >= INTENTOS_POR_PASADA
+        || deps.reloj() - inicio >= MS_POR_PASADA) { resumen.pendientes = true; break; }
       // `false` también es «alguien la está midiendo o falló hace poco»: la coge otra pasada.
       if (await deps.medir(admin, e.id, e.owner_auth_user_id, ahora)) resumen.medidos++;
       else resumen.fallidos++;
