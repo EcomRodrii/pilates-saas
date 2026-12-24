@@ -275,8 +275,8 @@ export function estadosDeClientas(
 
 /**
  * ¿Lleva más de `DIAS_SIN_VENIR` días sin venir? Desde su última clase, o desde
- * su alta si nunca ha venido. Las interesadas no cuentan: nunca han venido y no
- * es su caso. Una sola regla para el filtro de Clientas y para la cifra de
+ * su alta si nunca ha venido. Solo las ACTIVAS: la cifra va junto a «Clientes
+ * activos» y contar bajas daba más «sin venir» que activos. Una sola regla para el filtro de Clientas y para la cifra de
  * Resumen, que enlaza a ese filtro: con dos, enseñaría un número y llevaría a otro.
  */
 export function sinVenir(
@@ -285,7 +285,7 @@ export function sinVenir(
   fechaAlta: string | null | undefined,
   ahora: Date,
 ): boolean {
-  if (estado?.estado === 'INTERESADA') return false;
+  if (estado?.estado !== 'ACTIVA') return false;
   const desde = hechos?.ultimaAsistencia ?? fechaAlta ?? null;
   // Sin ninguna fecha (ni clase ni alta), como siempre: cuenta.
   if (!desde) return true;
