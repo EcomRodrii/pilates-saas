@@ -237,6 +237,35 @@ test.describe('Invitación: una sesión ya abierta no se une sola', () => {
 });
 
 test.describe('Invitación: un enlace que ya no vale', () => {
+  test('caducada: se dice y no se puede pedir ningún código', async ({ page }) => {
+    await page.route('**/api/**', route => json(route, {}));
+    await page.route('**/api/public/invitacion**', route => json(route, { error: 'Enlace no válido o caducado' }, 401));
+
+    await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
+
+    await expect(page.getByRole('heading', { name: 'Invitación no disponible' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Enlace no válido o caducado')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mandarme un código' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: '¿Ya activaste tu acceso? Entrar' })).toHaveAttribute('href', '/login');
+  });
+
+  test('ya canjeada por un instructor: entra con código a la cuenta que hay, sin crear otra', async ({ page }) => {
+    await page.route('**/api/**', route => json(route, {}));
+    await page.route('**/api/public/invitacion**', route => json(route, {
+      yaVinculada: true, estudio: 'Studio Carmen', rol: 'INSTRUCTOR', slug: 'studio-carmen',
+    }));
+    const pedidos: string[] = [];
+    await page.route('**/auth/v1/otp**', route => { pedidos.push(route.request().postData() ?? ''); return json(route, {}); });
+
+    await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
+    const pantalla = page.getByTestId('invitacion-instructor');
+    await expect(pantalla.getByRole('heading', { name: 'Tu acceso a Studio Carmen ya está activo' })).toBeVisible({ timeout: 30_000 });
+    await pantalla.getByLabel('Tu correo').fill('marta@example.com');
+    await pantalla.getByRole('button', { name: 'Mandarme un código' }).click();
+    await expect(page.getByRole('heading', { name: 'Verifica tu correo' })).toBeVisible();
+    expect(JSON.parse(pedidos[0])).toMatchObject({ email: 'marta@example.com', create_user: false });
+  });
+
   test('si la ruta pública dice que ya no está disponible, se dice (y lo dijo de verdad)', async ({ page }) => {
     await page.route('**/api/**', route => json(route, {}));
     let consultas = 0;

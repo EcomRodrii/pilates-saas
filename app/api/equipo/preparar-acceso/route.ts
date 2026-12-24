@@ -27,16 +27,22 @@ export async function POST(req: NextRequest) {
 
   try {
     const { data: ficha, error } = await admin
-      .from('instructores').select('activo, auth_user_id, email')
+      // `*`: `acceso_bloqueado` puede no existir aún en la base de datos.
+      .from('instructores').select('*')
       .eq('id', claim.instructorId).eq('studio_id', claim.studioId)
       .maybeSingle();
     if (error) throw error;
-    if (!ficha || ficha.activo === false || await enlaceRevocado(admin, claim.instructorId, 'invitacion', token)) {
+    if (!ficha || ficha.activo === false || ficha.acceso_bloqueado === true) {
+      return NextResponse.json({ error: ENLACE_NO_VALIDO }, { status: 400 });
+    }
+    // Con cuenta ya unida no hay nada que preparar. Antes de mirar la revocación: canjear el enlace
+    // lo gasta, y quien vuelve a abrirlo tiene que poder pedir su código.
+    if (ficha.auth_user_id) return NextResponse.json({ ok: true });
+    if (await enlaceRevocado(admin, claim.instructorId, 'invitacion', token)) {
       return NextResponse.json({ error: ENLACE_NO_VALIDO }, { status: 400 });
     }
     const email = (ficha.email as string | null)?.trim();
-    // Con cuenta ya unida no hay nada que preparar.
-    if (!ficha.auth_user_id && email) await prepararCuentaParaCodigo(depsDeGoTrue(admin), email);
+    if (email) await prepararCuentaParaCodigo(depsDeGoTrue(admin), email);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return errorInterno('equipo/preparar-acceso:POST', err, ERROR_SISTEMA);

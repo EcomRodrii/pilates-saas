@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { puedeGestionarEquipo } from '@/lib/permisos-reglas';
 import { errorDeAcceso } from '@/lib/usuarios/errores';
+import { gastarInvitacion } from '@/lib/sustituciones/enlaces';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +35,14 @@ export async function POST(req: NextRequest) {
     const r = errorDeAcceso(error.message);
     if (r.http >= 500) console.error('[usuarios/acceso]', error);
     return NextResponse.json({ error: r.error }, { status: r.http });
+  }
+  // Una invitación pendiente muere con el acceso: devolverlo no la resucita, se envía otra.
+  if (accion === 'quitar') {
+    try {
+      await gastarInvitacion(admin, sesion.studioId, instructorId);
+    } catch (e) {
+      console.error('[usuarios/acceso] no se pudo anular la invitación pendiente', e);
+    }
   }
   return NextResponse.json({ ok: true });
 }
