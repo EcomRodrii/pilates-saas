@@ -23,14 +23,17 @@ export function anotarDueno(reg: { scope: string }, usuario: string | null): voi
   try { localStorage.setItem(PREFIJO + rutaDe(reg), usuario); } catch { /* sin almacenamiento */ }
 }
 
-/** El `sub` del token con el que se habla con el servidor. No valida nada: eso es cosa suya. */
-export function usuarioDe(headers: Record<string, string>): string | null {
+function claims(headers: Record<string, string>): { sub?: unknown; session_id?: unknown } {
   try {
     const cuerpo = headers.Authorization?.split('.')[1];
-    if (!cuerpo) return null;
-    const { sub } = JSON.parse(atob(cuerpo.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown };
-    return typeof sub === 'string' && sub ? sub : null;
-  } catch { return null; }
+    return cuerpo ? JSON.parse(atob(cuerpo.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown; session_id?: unknown } : {};
+  } catch { return {}; }
+}
+
+/** El `sub` del token con el que se habla con el servidor. No valida nada: eso es cosa suya. */
+export function usuarioDe(headers: Record<string, string>): string | null {
+  const { sub } = claims(headers);
+  return typeof sub === 'string' && sub ? sub : null;
 }
 
 /** Anula la suscripción en el navegador (funciona sin red). */
@@ -69,14 +72,15 @@ export async function reconciliarPush(
   } catch { /* los avisos nunca tumban la entrada */ }
 }
 
-// Quién entró por última vez EN ESTA PESTAÑA, por app. Al volver el foco, Supabase
-// repite `SIGNED_IN` con la misma cuenta: eso no es entrar, y contarlo dejaba que
-// una pestaña vieja quitara los avisos de quien entró después.
+// La sesión que entró por última vez EN ESTA PESTAÑA, por app. Al volver el foco,
+// Supabase repite `SIGNED_IN` con la misma: eso no es entrar, y contarlo dejaba
+// que una pestaña vieja quitara los avisos de quien entró después. Renovar el
+// token conserva `session_id`; volver a iniciar sesión lo cambia.
 const entradas = new Map<AmbitoPush, string>();
-export function entraAhora(ambito: AmbitoPush, usuario: string): boolean {
-  if (entradas.get(ambito) === usuario) return false;
-  entradas.set(ambito, usuario);
+export function entraAhora(ambito: AmbitoPush, headers: Record<string, string>): boolean {
+  const { sub, session_id: sesion } = claims(headers);
+  const clave = `${String(sub)}|${String(sesion)}`;
+  if (entradas.get(ambito) === clave) return false;
+  entradas.set(ambito, clave);
   return true;
 }
-/** Cerró la sesión o caducó: la próxima vez vuelve a ser una entrada. */
-export const olvidarEntrada = (ambito: AmbitoPush) => { entradas.delete(ambito); };

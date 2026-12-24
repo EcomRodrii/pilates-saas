@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconciliarPush, duenoDe, anotarDueno, entraAhora, olvidarEntrada } from './push-dueno.ts';
+import { reconciliarPush, duenoDe, anotarDueno, entraAhora } from './push-dueno.ts';
 import { soltarDispositivoEnServidor } from './push-client.ts';
 
 // Un navegador de mentira con un registro por app; las reglas son las de verdad.
@@ -114,8 +114,12 @@ test('un alta que llega mientras se pregunta al servidor no se anula', async () 
   assert.equal(panel.viva, true);
 });
 
-test('volver el foco a una pestaña no es entrar; otra cuenta, o la misma tras salir, sí', () => {
-  assert.deepEqual([entraAhora('panel', 'a'), entraAhora('panel', 'a'), entraAhora('alumna', 'a'), entraAhora('panel', 'b')], [true, false, true, true]);
-  olvidarEntrada('panel');
-  assert.equal(entraAhora('panel', 'b'), true);
+const sesion = (sub: string, id: string) => ({ Authorization: `Bearer a.${Buffer.from(JSON.stringify({ sub, session_id: id })).toString('base64url')}.c` });
+
+test('volver el foco no es entrar; otra cuenta, o la misma iniciando sesión de nuevo, sí', () => {
+  assert.deepEqual(
+    [sesion('a', '1'), sesion('a', '1'), sesion('b', '2'), sesion('b', '3')].map((h) => entraAhora('panel', h)),
+    [true, false, true, true],
+  );
+  assert.equal(entraAhora('alumna', sesion('b', '3')), true);
 });

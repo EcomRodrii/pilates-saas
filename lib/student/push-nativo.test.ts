@@ -168,3 +168,19 @@ test('un corte que coincide con el alta de la cuenta nueva no la deja fuera de A
   globalThis.fetch = original;
   assert.deepEqual(pasos, []);
 });
+
+test('un alta colgada no retiene el corte de la cuenta anterior', async () => {
+  empezar();
+  guardado.set('tentare:push-nativo:endpoint', 'apns://app.tentare/abc');
+  guardado.set('tentare:push-nativo:dueno', 'anterior');
+  const original = globalThis.fetch;
+  let enElServidor = () => {};
+  const llego = new Promise<void>((ok) => { enElServidor = ok; });
+  globalThis.fetch = async (u, o) => { if (o?.method === 'POST') { enElServidor(); return new Promise<Response>(() => {}); } return original(u, o); };
+  void push.renovarPushNativo('estudio');
+  await llego;
+  pasos.length = 0;
+  await push.cortarPushNativoAjeno('yo', 10);
+  globalThis.fetch = original;
+  assert.deepEqual(pasos, ['quitar-en-iphone']);
+});

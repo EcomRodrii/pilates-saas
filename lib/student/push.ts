@@ -14,7 +14,7 @@
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
-import { anotarDueno, anular, duenoDe, entraAhora, olvidarEntrada, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
+import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
 import { activarPushNativo, contextoPushNativo, desactivarPushNativo, cortarPushNativoAjeno, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
@@ -211,7 +211,7 @@ const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
 
 /** Fuera lo que no sea de quien ha entrado (lib/notifications/push-dueno.ts). */
 async function soltarLoAjeno(usuario: string, auth: Record<string, string>, propia?: string): Promise<void> {
-  if (!entraAhora('alumna', usuario)) return;
+  if (!entraAhora('alumna', auth)) return;
   await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => auth), propia);
 }
 
@@ -219,7 +219,7 @@ async function soltarLoAjeno(usuario: string, auth: Record<string, string>, prop
 export async function alEntrarEnClientes(): Promise<void> {
   const auth = await portalAuthHeader();
   const usuario = usuarioDe(auth);
-  if (!usuario) { olvidarEntrada('alumna'); return; }
+  if (!usuario) return;
   if (esAppNativa()) await cortarPushNativoAjeno(usuario);
   else await soltarLoAjeno(usuario, auth);
 }

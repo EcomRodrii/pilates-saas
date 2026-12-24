@@ -70,8 +70,11 @@ async function intentarRegistro(studioId: string): Promise<Resultado> {
  * Ha entrado `usuario` y el registro de este iPhone no consta como suyo (de otra cuenta, o anterior a
  * apuntar el dueño): sale de APNs, que funciona sin red. Al abrir la app de su estudio se registra de nuevo.
  */
-export async function cortarPushNativoAjeno(usuario: string): Promise<void> {
-  await altaEnCurso;
+export async function cortarPushNativoAjeno(usuario: string, esperaMs = ESPERA_BAJA_MS): Promise<void> {
+  // Con plazo: un alta colgada no puede dejar entregando lo de la otra cuenta.
+  let plazo: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([altaEnCurso, new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })]);
+  clearTimeout(plazo);
   if (!leer(CLAVE_ENDPOINT) || leer(CLAVE_DUENO) === usuario) return;
   escribir(CLAVE_RENOVADO, null);
   await quitarPushNativo();
