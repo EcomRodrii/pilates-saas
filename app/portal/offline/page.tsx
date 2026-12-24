@@ -38,8 +38,7 @@ export default function OfflinePage() {
         {/* `t-small t-dim`, como el cuerpo de `OfflineState`, y no un 13 px a
             mano entre dos escalones de la escala. */}
         <p className="t-small t-dim" style={{ marginTop: 10, lineHeight: 1.6 }}>
-          No hemos podido cargar esta pantalla. Lo que ya habías visto sigue disponible;
-          para reservar o pagar hace falta conexión.
+          No hemos podido cargar esta pantalla. Vuelve a intentarlo cuando tengas conexión.
         </p>
       </div>
     </div>

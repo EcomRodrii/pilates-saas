@@ -21,6 +21,8 @@ export interface Contexto {
   cadenaId: string | null;
   /** Quien pide contrató la cadena. */
   titularCadena: boolean;
+  /** La suscripción es de una cadena que contrató otra persona: ni su tarjeta ni sus facturas. */
+  cadenaDeOtro: boolean;
   /** Email de la cuenta que pide: a quién se le escribe. */
   email: string | null;
 }
@@ -66,6 +68,7 @@ export async function cargarContexto(
     ok: true,
     ctx: { admin, stripe: new Stripe(key, { apiVersion: '2026-06-24.dahlia' }), studioId: sesion.studioId, subscriptionId, customerId, esCadena,
       cadenaId: (estudio.cadena_id as string | null) ?? null, titularCadena: esCadena && cadena?.owner_auth_user_id === sesion.userId,
+      cadenaDeOtro: esCadena && !!cadena?.owner_auth_user_id && cadena.owner_auth_user_id !== sesion.userId,
       email: sesion.email ?? null },
   };
 }
