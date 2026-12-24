@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { renovarSuscripcionPush } from '@/lib/student/push';
+import { scopeDe } from '@/lib/student/sw-registro';
 import { enVistaPreviaDelPanel } from '@/lib/student/vista-previa-panel';
 import { AVISOS_CONCEDIDOS, esAppNativa } from '@/lib/nativo/puente';
 import { capturarInstalacion } from '@/lib/student/instalar-prompt';
@@ -53,7 +54,7 @@ export function RegistroSW({ slug, studioId }: { slug: string; studioId: string 
     // podría servirle la versión de antes mientras prueba estilos.
     if (enVistaPreviaDelPanel()) return;
 
-    const scope = `/portal/${encodeURIComponent(slug)}/`;
+    const scope = scopeDe(slug);
     navigator.serviceWorker.register('/sw.js', { scope })
       // Con el SW listo, se renueva la suscripción de este dispositivo si
       // la tiene (lib/student/push.ts). Vale para la alumna y la instructora:
