@@ -13,7 +13,7 @@ export const ANCHO = 'mx-auto w-[min(1130px,calc(100%-32px))]';
 const TITULAR = '[font-family:var(--font-titular,var(--font-figtree))]';
 const H2 = `text-[26px] font-medium leading-[39px] ${TITULAR}`;
 const CHIP = 'inline-flex h-[42px] items-center rounded-[8px] border border-[#4d4d4d] bg-[rgba(20,20,20,.7)] px-3 text-[16px] text-[#f2f2f2] hover:bg-[rgba(20,20,20,.85)] focus-visible:outline-2 focus-visible:outline-white aria-[current]:border-white aria-[current]:bg-white aria-[current]:text-black';
-const CAMPO = 'block min-w-0 px-4 py-4 focus-within:bg-[#f7faf8] sm:px-[30px]';
+const CAMPO = 'block min-w-0 px-4 py-4 focus-within:bg-[#f7faf8] focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-[var(--w-olive)] sm:px-[30px]';
 const ROTULO = 'flex items-center gap-1.5 text-[14px] font-semibold';
 // El verde de la portada y el brillo de abajo a la izquierda, con los colores de Tentare.
 const FONDO = 'bg-[color-mix(in_srgb,var(--w-olive)_72%,var(--w-olive-hondo))]';
@@ -48,11 +48,11 @@ export function Heroe({ filtro, disciplinas, lugares }: { filtro: FiltroDirector
           <form id="buscador-principal" action="/estudios#resultados" role="search" className="group relative -mt-4 grid overflow-hidden rounded-[8px] border border-[#c4c4c4] bg-white text-[var(--w-texto)] sm:grid-cols-[2fr_3fr] lg:mt-0 lg:w-[min(600px,56%)]">
             <label className={`${CAMPO} border-b border-[#c4c4c4] sm:border-b-0 sm:border-r`}>
               <span className={ROTULO}><MapPin size={13} aria-hidden />Ubicación</span>
-              <input name="donde" list="estudios-lugares" defaultValue={filtro.donde} placeholder="Ciudad o provincia" autoComplete="off" className={ENTRADA} />
+              <input key={filtro.donde} name="donde" list="estudios-lugares" defaultValue={filtro.donde} placeholder="Ciudad o provincia" autoComplete="off" className={ENTRADA} />
             </label>
-            <label className={CAMPO}>
+            <label className={`${CAMPO} pr-14 sm:pr-16`}>
               <span className={ROTULO}><Search size={13} aria-hidden />Disciplina o estudio</span>
-              <input name="que" list="estudios-que" defaultValue={filtro.que || pedida} placeholder="Buscar disciplina o estudio" autoComplete="off" className={ENTRADA} />
+              <input key={filtro.que || pedida} name="que" list="estudios-que" defaultValue={filtro.que || pedida} placeholder="Buscar disciplina o estudio" autoComplete="off" className={ENTRADA} />
             </label>
             {/* Como la referencia, en reposo no hay botón: asoma al escribir. Intro busca siempre. */}
             <button type="submit" aria-label="Buscar" className="pointer-events-none absolute bottom-3.5 right-3 flex h-11 w-11 items-center justify-center rounded-[8px] bg-[var(--w-olive)] text-white opacity-0 hover:bg-[var(--w-olive-hondo)] group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-has-[input:not(:placeholder-shown)]:pointer-events-auto group-has-[input:not(:placeholder-shown)]:opacity-100">
@@ -78,7 +78,7 @@ export function Heroe({ filtro, disciplinas, lugares }: { filtro: FiltroDirector
         </div>
         <div className="absolute inset-x-4 bottom-3 lg:inset-x-0 lg:bottom-4">
           <div className="lg:mx-auto lg:w-[min(1130px,calc(100%-32px))]">
-            <Link href="#publicar-tu-estudio" className={`relative z-10 block rounded-[8px] border border-[color-mix(in_srgb,var(--w-sand)_35%,var(--w-olive))] px-4 py-2 text-[13px] leading-5 text-white/85 hover:border-white/70 lg:w-[358px] ${FONDO}`}>
+            <Link href="#publicar-tu-estudio" className={`relative z-10 block rounded-[8px] border border-[color-mix(in_srgb,var(--w-sand)_35%,var(--w-olive))] px-4 py-2 text-[13px] leading-5 text-white/85 hover:border-white/70 focus-visible:outline-2 focus-visible:outline-white lg:w-[358px] ${FONDO}`}>
               <b className="block font-semibold text-white">¿Quieres publicar tu estudio aquí?</b>
               Créalo en Tentare y sal en este directorio.
             </Link>
@@ -120,7 +120,7 @@ export function QuePuedesHacer() {
 
 const REJILLA = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
-export function Resultados({ filtro, estudios }: { filtro: FiltroDirectorio; estudios: EstudioEnDirectorio[] }) {
+export function Resultados({ filtro, estudios, sinClases }: { filtro: FiltroDirectorio; estudios: EstudioEnDirectorio[]; sinClases: boolean }) {
   return (
     <section className={`${ANCHO} py-[46px]`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6">
@@ -129,7 +129,7 @@ export function Resultados({ filtro, estudios }: { filtro: FiltroDirectorio; est
       </div>
       {estudios.length
         ? <ul className={`${REJILLA} pt-4`}>{estudios.map((e) => <li key={e.slug}><TarjetaEstudio e={e} marcada={filtro.disciplina} /></li>)}</ul>
-        : <p className="pt-2 text-[var(--w-texto-2)]">No hay ningún estudio con esa búsqueda. Prueba con otra ciudad o disciplina.</p>}
+        : <p className="pt-2 text-[var(--w-texto-2)]">{sinClases ? 'Ahora mismo no podemos buscar por tipo de clase. Vuelve en un rato.' : 'No hay ningún estudio con esa búsqueda. Prueba con otra ciudad o disciplina.'}</p>}
     </section>
   );
 }
@@ -142,7 +142,7 @@ const DENTRO = ['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 lg:grid-cols-3'];
 export function EstudiosEnTuCiudad({ estudios, provincias }: { estudios: EstudioEnDirectorio[]; provincias: string[] }) {
   return (
     <section className={`${ANCHO} pb-[60px] pt-5`}>
-      <h2 className={H2}>Estudios en tu ciudad</h2>
+      <h2 className={H2}>Estudios por provincia</h2>
       <p className="text-[16px] text-[var(--w-texto-2)]">Elige tu provincia o desliza para ver más.</p>
       <ul className="flex gap-2 overflow-x-auto pb-1 pt-4 lg:flex-wrap">
         {provincias.map((p) => (
@@ -213,7 +213,7 @@ export function PublicaTuEstudio() {
   );
 }
 
-const SELECTOR = 'h-9 rounded-[8px] border border-[#d9d9d9] bg-white px-3 text-[14px]';
+const SELECTOR = 'h-11 rounded-[8px] border border-[#d9d9d9] bg-white px-3 text-[16px] sm:h-9 sm:text-[14px]';
 
 export function ProbarAlgoNuevo({ disciplinas, lugares, conFoto }: { disciplinas: Disciplina[]; lugares: string[]; conFoto: EstudioEnDirectorio[] }) {
   return (
@@ -263,7 +263,7 @@ export function ProbarAlgoNuevo({ disciplinas, lugares, conFoto }: { disciplinas
 
 // Capturas reales de la app de la alumna con datos de muestra (las de la web de Tentare).
 const DESDE_LA_APP = [
-  { captura: 'reservar', encuadre: 'object-[50%_52%]', Icono: CalendarCheck, titulo: 'Reserva en un momento', texto: 'Elige día y hora. Si la clase está completa, apúntate a la lista de espera.' },
+  { captura: 'reservar', encuadre: 'object-[50%_52%]', Icono: CalendarCheck, titulo: 'Reserva en un momento', texto: 'Elige día y hora. Si está completa y tu estudio tiene lista de espera, apúntate.' },
   { captura: 'elegir-reformer', encuadre: 'object-[50%_72%]', Icono: Armchair, titulo: 'Elige tu sitio', texto: 'En los estudios que lo tienen activado, escoges tu reformer antes de llegar.' },
   { captura: 'mi-plan', encuadre: 'object-[50%_40%]', Icono: Ticket, titulo: 'Tu bono, a la vista', texto: 'Cuántas clases te quedan, hasta cuándo sirven y para qué clases.' },
 ];

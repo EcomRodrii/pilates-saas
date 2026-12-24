@@ -28,28 +28,46 @@ export interface EstudioPortal {
   /** Nombres de sus clases con sesiones por delante: solo sirven para buscar. */
   clases: readonly string[];
   categorias: readonly CategoriaDirectorio[];
+  /** No se han podido leer sus clases: no se sabe qué disciplinas da. */
+  sinClasesLeidas?: boolean;
 }
 
-export interface FiltroDirectorio { donde: string; que: string; disciplina: CategoriaDirectorio | null }
+export interface FiltroDirectorio {
+  donde: string;
+  que: string;
+  disciplina: CategoriaDirectorio | null;
+  /** La disciplina tal como se escribió en «Qué»: también encuentra a quien la lleva en el nombre. */
+  escrita?: string;
+}
+
+// Sin esto, «pilates mat» encontraría «Pilates Maternidad» y «mat», «Clase matinal».
+const ESCRITAS: Record<CategoriaDirectorio, readonly string[]> = {
+  reformer: ['reformer', 'pilates reformer'],
+  mat: ['mat', 'suelo', 'mat o suelo', 'pilates mat', 'pilates suelo', 'pilates en suelo', 'pilates mat o suelo'],
+  yoga: ['yoga'],
+  barre: ['barre'],
+};
 
 type Consulta = Record<string, string | string[] | undefined>;
+
+const palabras = (t: string) => sinTildes(t).split(/[^a-z0-9]+/).filter(Boolean);
 
 export function leerFiltro(consulta: Consulta): FiltroDirectorio {
   const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v ?? '').trim().slice(0, 60);
   const pedida = uno(consulta.disciplina);
   const que = uno(consulta.que);
   // El campo «Qué» llega con el nombre de la disciplina elegida: es esa disciplina, no un texto libre.
-  const escrita = CATEGORIAS.find((c) => sinTildes(c.nombre) === sinTildes(que))?.id;
+  const escrita = CATEGORIAS.find((c) => ESCRITAS[c.id].includes(palabras(que).join(' ')))?.id;
   return {
     donde: uno(consulta.donde),
     que: escrita ? '' : que,
     disciplina: escrita ?? CATEGORIAS.find((c) => c.id === pedida)?.id ?? null,
+    ...(escrita && { escrita: que }),
   };
 }
 
 export const hayFiltro = (f: FiltroDirectorio) => Boolean(f.donde || f.que || f.disciplina);
 
-const palabras = (t: string) => sinTildes(t).split(/[^a-z0-9]+/).filter(Boolean);
 /** Cada palabra buscada empieza alguna palabra del texto. */
 const contiene = (texto: string, buscado: string) => {
   const suyas = palabras(texto);
@@ -62,7 +80,10 @@ export function filtrarDirectorio<T extends EstudioPortal>(estudios: readonly T[
   // «bilbao» o «Vizcaya» valen como provincia aunque el estudio ponga otra ciudad de ella.
   const provincia = f.donde ? lugarDe(null, f.donde).provincia : null;
   return estudios.filter((e) => {
-    if (f.disciplina && !e.categorias.includes(f.disciplina)) return false;
+    if (f.disciplina && !e.categorias.includes(f.disciplina)) {
+      const enSuNombre = f.escrita && palabras(f.escrita).every((p) => palabras(e.nombre).includes(p));
+      if (!enSuNombre) return false;
+    }
     if (f.donde) {
       // Si lo escrito es una provincia manda la provincia: «Palma» no es «Las Palmas».
       const esta = provincia && e.provincia

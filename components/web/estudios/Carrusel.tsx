@@ -10,7 +10,7 @@ export function Carrusel({ etiqueta, flechas, children }: { etiqueta: string; fl
   const mueve = (sentido: 1 | -1) => fila.current?.scrollBy({ left: sentido * fila.current.clientWidth, behavior: 'smooth' });
   return (
     <div className="relative">
-      <ul ref={fila} aria-label={etiqueta} className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 [scrollbar-width:thin]">{children}</ul>
+      <ul ref={fila} aria-label={etiqueta} className="-m-1 flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto p-1 pb-3 [scrollbar-width:thin]">{children}</ul>
       {flechas && (
         <>
           <button type="button" aria-label="Estudios anteriores" onClick={() => mueve(-1)} className={`${FLECHA} -left-5`}><ChevronLeft size={20} aria-hidden /></button>

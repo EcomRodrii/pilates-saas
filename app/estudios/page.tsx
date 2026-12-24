@@ -26,7 +26,8 @@ const SIN_PROVINCIA = 'Otros';
 export default async function PaginaEstudios({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const consulta = await searchParams;
   const filtro = leerFiltro(consulta);
-  const verTodos = !hayFiltro(filtro) && consulta.ver === 'todos';
+  // Mandar un buscador en blanco (lleva `donde` vacío) también es pedir la lista entera.
+  const verTodos = !hayFiltro(filtro) && (consulta.ver === 'todos' || consulta.donde !== undefined);
   const estudios = await directorioDeEstudios().catch((e) => {
     Sentry.captureException(e);
     return [] as EstudioEnDirectorio[];
@@ -53,14 +54,14 @@ export default async function PaginaEstudios({ searchParams }: { searchParams: P
 
   return (
     <div className={`${variablesEstudios} [--font-titular:var(--fe-bricolage-latin),var(--fe-bricolage-ext),var(--font-figtree)]`}>
-      <MarcoEstudios portada>
+      <MarcoEstudios portada busqueda={{ donde: filtro.donde, que: filtro.que || disciplinas.find((c) => c.id === filtro.disciplina)?.nombre }}>
         <PageBreadcrumb path="/estudios" name="Estudios" />
         {lista && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(lista).replace(/</g, '\\u003c') }} />}
         <Heroe filtro={filtro} disciplinas={disciplinas} lugares={lugares} />
         {/* El ancla está siempre: «Buscar» con los campos vacíos también baja a la lista. */}
         <div id="resultados" className="scroll-mt-16">
           {!estudios.length && <p className={`${ANCHO} py-14 text-[var(--w-texto-2)]`}>Ahora mismo no podemos enseñar la lista. Vuelve en un rato.</p>}
-          {encontrados && estudios.length > 0 && <Resultados filtro={filtro} estudios={encontrados} />}
+          {encontrados && estudios.length > 0 && <Resultados filtro={filtro} estudios={encontrados} sinClases={Boolean(filtro.disciplina || filtro.que) && estudios.some((e) => e.sinClasesLeidas)} />}
           {encontrados && !encontrados.length && estudios.length > 0 && enTuCiudad}
           {verTodos && estudios.length > 0 && <TodosLosEstudios grupos={ordenados} />}
         </div>

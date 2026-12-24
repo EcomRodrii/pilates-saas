@@ -16,14 +16,14 @@ const ENLACE_PIE = 'inline-flex min-h-[29px] items-center text-[14px] text-white
 
 // El marco de /estudios: lo lee quien busca dónde ir a clase, así que no lleva la cabecera comercial.
 // `portada` es la del portal (/estudios), a todo lo ancho; las fichas usan la estrecha.
-export function MarcoEstudios({ children, portada = false }: { children: React.ReactNode; portada?: boolean }) {
+export function MarcoEstudios({ children, portada = false, busqueda }: { children: React.ReactNode; portada?: boolean; busqueda?: { donde?: string; que?: string } }) {
   if (portada) {
     const legal = PIE_PUBLICO.find((c) => c.titulo === 'Legal')?.enlaces ?? [];
     return (
       <div className="min-h-screen bg-white text-[var(--w-texto)] [color-scheme:light] [font-family:var(--font-figtree),var(--w-fuente)]">
-        <CabeceraEstudios />
+        <CabeceraEstudios {...busqueda} />
         <main>{children}</main>
-        <footer className="bg-[var(--w-olive-hondo)] px-4 pb-10 pt-6 text-white">
+        <footer className="bg-[var(--w-olive-hondo)] px-4 pb-10 pt-6 text-white [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-white">
           <Link href="/crear-estudio" className="block w-full max-w-[358px] rounded-[8px] border border-white/30 bg-[var(--w-olive)] px-4 py-2.5 text-[13px] leading-5 hover:border-white/60">
             <b className="block text-[14px] font-semibold">¿Quieres publicar tu estudio aquí?</b>
             Créalo en Tentare: con la dirección, un instructor y clases programadas sale en esta lista.

@@ -168,23 +168,25 @@ export interface EstudioEnDirectorio {
   foto: string | null; color: string | null; icono: string;
   categorias: CategoriaDirectorio[];
   clases: string[];
+  sinClasesLeidas: boolean;
 }
 
 /** Los tipos de clase con alguna sesión por delante: de ellos salen las disciplinas y las fotos de /estudios. */
 async function tiposQueSeDan(ids: string[], ahora: Date) {
-  if (!ids.length) return [];
-  const { data, error } = await fetchAllRows<{ studio_id: string; nombre: string; foto_url: string | null }>('descubrir', 'tipos_clase', (de, a) =>
-    admin().from('tipos_clase').select('id, studio_id, nombre, foto_url, sesiones!inner(id)').in('studio_id', ids)
-      .gt('sesiones.inicio', ahora.toISOString())
-      .not('sesiones.cancelada', 'is', true)
-      .limit(1, { referencedTable: 'sesiones' })
-      .order('id').range(de, a));
+  const tandas = await Promise.all(trocear(ids, 200).map((tanda) =>
+    fetchAllRows<{ studio_id: string; nombre: string; foto_url: string | null }>('descubrir', 'tipos_clase', (de, a) =>
+      admin().from('tipos_clase').select('id, studio_id, nombre, foto_url, sesiones!inner(id)').in('studio_id', tanda)
+        .gt('sesiones.inicio', ahora.toISOString())
+        .not('sesiones.cancelada', 'is', true)
+        .limit(1, { referencedTable: 'sesiones' })
+        .order('id').range(de, a))));
   // Sin ellos el directorio sale igual, solo que sin disciplinas: no vale la pena dejarlo en blanco.
-  if (error) {
-    console.error('[descubrir:directorio]', error.message);
-    return [];
+  const fallo = tandas.find((t) => t.error)?.error;
+  if (fallo) {
+    console.error('[descubrir:directorio]', fallo.message);
+    return null;
   }
-  return data;
+  return tandas.flatMap((t) => t.data ?? []);
 }
 
 /** Los del buscador, sin horario: lo que necesita /estudios para enlazar sus fichas. */
@@ -192,7 +194,7 @@ export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioE
   const estudios = await estudiosPublicos(undefined, ahora);
   const tipos = await tiposQueSeDan(estudios.map((e) => e.id), ahora);
   const lista = await Promise.all(estudios.map(async (e) => {
-    const suyos = tipos.filter((t) => t.studio_id === e.id);
+    const suyos = tipos?.filter((t) => t.studio_id === e.id) ?? [];
     return {
       slug: e.slug,
       nombre: e.nombre ?? e.slug,
@@ -203,6 +205,7 @@ export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioE
       recomendado: planDePagoActivo(e.subscription_status),
       clases: suyos.map((t) => t.nombre),
       categorias: categoriasDe(suyos.map((t) => t.nombre)),
+      sinClasesLeidas: !tipos,
     };
   }));
   // Los que pagan, primero (el orden se mantiene dentro de cada provincia en /estudios).

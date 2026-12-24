@@ -75,8 +75,20 @@ test('aguanta parámetros raros o repetidos', () => {
 });
 
 test('el nombre de la disciplina en «Qué» es la disciplina', () => {
-  assert.deepEqual(leerFiltro({ donde: 'madrid', que: 'Yoga' }), { donde: 'madrid', que: '', disciplina: 'yoga' });
-  assert.equal(leerFiltro({ que: 'mat o suelo' }).disciplina, 'mat');
+  assert.deepEqual(leerFiltro({ donde: 'madrid', que: 'Yoga' }), { donde: 'madrid', que: '', disciplina: 'yoga', escrita: 'Yoga' });
+  for (const que of ['mat o suelo', 'mat', 'Pilates Mat', 'suelo']) assert.equal(leerFiltro({ que }).disciplina, 'mat', que);
+});
+
+test('escribir una disciplina no tira de trozos de palabra, y sí encuentra a quien la lleva en el nombre', () => {
+  const salas = [
+    estudio('Sala Mamá', { clases: ['Pilates Maternidad', 'Clase matinal'], categorias: ['reformer'] }),
+    estudio('Yoga Shala', { clases: ['Kundalini'] }),
+  ];
+  const de = (q: Record<string, string>) => filtrarDirectorio(salas, leerFiltro(q)).map((e) => e.nombre);
+  assert.deepEqual(de({ que: 'mat' }), []);
+  assert.deepEqual(de({ que: 'pilates mat' }), []);
+  assert.deepEqual(de({ que: 'yoga' }), ['Yoga Shala']);
+  assert.deepEqual(de({ disciplina: 'yoga' }), []);
 });
 
 test('solo se ofrecen las disciplinas que da alguien, en orden fijo', () => {
