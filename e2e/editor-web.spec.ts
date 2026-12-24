@@ -48,7 +48,8 @@ test('lo que se edita se ve en la vista previa y «Guardar» publica solo eso', 
   const guardar = editor.getByRole('button', { name: 'Guardar' });
   await expect(guardar).toBeDisabled();
 
-  await editor.getByRole('button', { name: 'Ajustes de la página' }).click();
+  await editor.getByRole('button', { name: 'Portada', exact: true }).click();
+  await expect(editor.getByRole('button', { name: /(Subir|Cambiar) portada/ })).toBeVisible();
   await editor.getByLabel('Titular').fill('Tu primera clase');
   await expect(vista.locator('h1')).toHaveText('Tu primera clase');
   await page.screenshot({ path: 'test-results/editor-web-ajustes.png' });
@@ -57,7 +58,6 @@ test('lo que se edita se ve en la vista previa y «Guardar» publica solo eso', 
   await expect(vista.locator('h1')).toHaveText('Reserva tu clase');
   await editor.getByRole('button', { name: 'Rehacer' }).click();
 
-  await editor.getByRole('button', { name: 'Secciones' }).click();
   await editor.getByRole('button', { name: 'Agregar sección' }).click();
   await editor.getByRole('button', { name: 'Con título' }).click();
   await editor.getByLabel('Título (opcional)').fill('Sobre las clases');
@@ -145,7 +145,7 @@ test('«atrás» del navegador pregunta si hay cambios sin guardar', async ({ pa
   await preparar(page);
   await ir(page, 'configuracion/editor-web');
   const editor = page.getByTestId('editor-web');
-  await editor.getByRole('button', { name: 'Ajustes de la página' }).click({ timeout: 30_000 });
+  await editor.getByRole('button', { name: 'Portada', exact: true }).click({ timeout: 30_000 });
   await editor.getByLabel('Titular').fill('Otro titular');
 
   const preguntas: string[] = [];
@@ -153,4 +153,32 @@ test('«atrás» del navegador pregunta si hay cambios sin guardar', async ({ pa
   await page.evaluate(() => window.history.back());
   await expect.poll(() => preguntas.length).toBe(1);
   await expect(editor.getByLabel('Titular')).toHaveValue('Otro titular');
+});
+
+test('cada sección fija enseña lo suyo', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await preparar(page);
+  await ir(page, 'configuracion/editor-web');
+  const editor = page.getByTestId('editor-web');
+  const panel = (nombre: string) => editor.getByRole('complementary', { name: `Ajustes de ${nombre}` });
+
+  await expect(page.frameLocator('iframe[title="Vista previa de la página de reservas"]').locator('h1')).toHaveText('Reserva tu clase', { timeout: 45_000 });
+  await editor.getByRole('button', { name: 'Horario y reservas', exact: true }).click();
+  await expect(panel('Horario y reservas').getByText('Fotos de actividad grandes')).toBeVisible();
+  await page.screenshot({ path: 'test-results/editor-web-horario.png' });
+  await editor.getByRole('button', { name: 'Bonos y membresías', exact: true }).click();
+  await expect(panel('Bonos y membresías').getByRole('link', { name: 'Editar bonos y precios' })).toHaveAttribute('href', '/productos');
+  await editor.getByRole('button', { name: 'Contacto y pie', exact: true }).click();
+  await expect(panel('Contacto y pie').getByLabel('Instagram')).toBeVisible();
+  await editor.getByRole('button', { name: 'Portada', exact: true }).click();
+  await expect(panel('Portada').getByLabel('Titular')).toBeVisible();
+  await page.screenshot({ path: 'test-results/editor-web-portada.png' });
+});
+
+test('con el editor encendido, «Editar app» abre este mismo editor', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await montar(page);
+  await page.route('**/api/estudio/interruptores**', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, miWebNueva: true, miWebShopify: true, editorWeb: true })));
+  await ir(page, 'configuracion?tab=marca');
+  await expect(page.getByRole('link', { name: 'Editar app' })).toHaveAttribute('href', '/configuracion/editor-web?pagina=app', { timeout: 90_000 });
 });

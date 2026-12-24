@@ -7,6 +7,8 @@ import { ajustesDe, MENSAJE_BORRADOR } from './borrador.ts';
 
 export interface BorradorEditor {
   bloques: BloqueHome[];
+  /** La portada del estudio tal como la tiene el editor. `undefined` = no la manda: manda la publicada. */
+  foto?: string | null;
   redes: Record<RedSocialId, string>;
   textos: {
     titular: string; subtitulo: string; cta: string; sobreTitulo: string; sobreTexto: string; avisoQuiz: string;
@@ -16,12 +18,13 @@ export interface BorradorEditor {
 }
 
 export function leerBorradorEditor(data: unknown): BorradorEditor | null {
-  const d = data as { type?: unknown; bloques?: unknown; ajustes?: unknown } | null;
+  const d = data as { type?: unknown; bloques?: unknown; ajustes?: unknown; foto?: unknown } | null;
   if (!d || d.type !== MENSAJE_BORRADOR || !Array.isArray(d.bloques) || !d.ajustes || typeof d.ajustes !== 'object') return null;
   const a = ajustesDe(d.ajustes);
   return {
     bloques: conFijos(resolverBloques(d.bloques), 'reservar'),
     redes: redesSocialesCompletas(a.redesSociales),
+    foto: d.foto === null ? null : typeof d.foto === 'string' && d.foto.startsWith('https://') ? d.foto : undefined,
     textos: {
       titular: a.reservarTitular.trim(), subtitulo: a.reservarSubtitulo.trim(), cta: a.reservarCta.trim(),
       sobreTitulo: a.reservarSobreTitulo.trim(), sobreTexto: a.reservarSobreTexto.trim(), avisoQuiz: '',

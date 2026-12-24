@@ -35,7 +35,7 @@ export const DISCIPLINAS: readonly { id: Disciplina; nombre: string; foto: strin
   { id: 'embarazo', nombre: 'Embarazo', foto: '/por-defecto/estudio-banner.webp' },
 ];
 
-const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+export const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
 /** La disciplina por el nombre de la clase; `null` si no se sabe («Pilates» a secas). */
 export function disciplinaDe(nombre: string | null | undefined): Disciplina | null {
@@ -90,7 +90,7 @@ export interface EstudioDescubrir {
 // Otras formas de escribir una provincia, para quien no puso código postal.
 const ALIAS: Record<string, string> = {
   vizcaya: '48', bilbao: '48', guipuzcoa: '20', 'san sebastian': '20', donostia: '20', vitoria: '01', araba: '01',
-  gerona: '17', lerida: '25', orense: '32', 'la coruna': '15', coruna: '15', baleares: '07', mallorca: '07',
+  gerona: '17', lerida: '25', orense: '32', 'la coruna': '15', coruna: '15', baleares: '07', 'islas baleares': '07', mallorca: '07',
   'palma de mallorca': '07', palma: '07', ibiza: '07', menorca: '07', tenerife: '38', 'gran canaria': '35',
   'las palmas de gran canaria': '35', lanzarote: '35', fuerteventura: '35', alacant: '03', castello: '12', pamplona: '31',
   oviedo: '33', gijon: '33', santander: '39', logrono: '26',
@@ -109,7 +109,8 @@ export function lugarDe(codigoPostal: string | null | undefined, ciudad: string 
   const limpia = ciudadLimpia(ciudad);
   if (provinciaDeCp(codigoPostal)) return { ciudad: limpia, provincia: (codigoPostal as string).trim().slice(0, 2) };
   for (const trozo of (ciudad ?? '').split(/[,()]/).map(sinTildes).filter(Boolean)) {
-    const provincia = ALIAS[trozo] ?? Object.keys(PROVINCIAS).find((c) => sinTildes(PROVINCIAS[c].nombre) === trozo);
+    // `hasOwn`: el texto puede venir del buscador, y «constructor» no es una provincia.
+    const provincia = (Object.hasOwn(ALIAS, trozo) ? ALIAS[trozo] : undefined) ?? Object.keys(PROVINCIAS).find((c) => sinTildes(PROVINCIAS[c].nombre) === trozo);
     if (provincia) return { ciudad: limpia, provincia };
   }
   return { ciudad: limpia, provincia: null };
