@@ -66,10 +66,11 @@ const oferta = (cuerpo: Record<string, unknown>, slug = slugA) => llamar(ofertas
 const cliente = (cuerpo: Record<string, unknown>) => llamar(alumnas, '/api/portal/instructora/alumnas', { slug: slugA, ...cuerpo });
 
 const DIA = 24 * 60 * 60 * 1000;
-/** Una clase dentro de tres días. */
+/** Una clase dentro de tres días. Cada una en su hueco: un instructor no puede tener dos solapadas. */
+let hueco = 0;
 async function clase(studioId: string, instructorId: string | null) {
   const id = `ses-${randomUUID()}`;
-  const inicio = new Date(Date.now() + 3 * DIA);
+  const inicio = new Date(Date.now() + 3 * DIA + hueco++ * 2 * 60 * 60_000);
   assert.ifError((await admin.from('sesiones').insert({
     id, studio_id: studioId, instructor_id: instructorId, aforo_maximo: 8, cancelada: false,
     inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 50 * 60_000).toISOString(),
