@@ -79,6 +79,9 @@ async function rellenarTusDatos(page: Page) {
 
 test.describe('Alta de cliente con el código del correo', () => {
   test.describe.configure({ timeout: 120_000 });
+  // En el build, las navegaciones pasan por el service worker y `page.route` no
+  // las ve: sin esto no se puede retrasar la de /acceso/verificar.
+  test.use({ serviceWorkers: 'block' });
 
   test('pide el código, escribe sus datos y queda dada de alta en el estudio', async ({ page }) => {
     const c = await montar(page);
