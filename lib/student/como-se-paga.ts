@@ -166,7 +166,7 @@ export function notaSinBono(c: ComoVieneSinBono, bonoNoCubre: boolean): { texto:
         ? { texto: `${necesita} Este estudio no vende online: pídelo en recepción.`, tono: 'bloqueo' }
         : { texto: `${necesita} Desde la app no se vende ninguno que sirva para esta clase: pídelo en recepción.`, tono: 'bloqueo' };
     case 'PAGA_AQUI':
-      if (cuota) return { texto: `${necesita} Puedes contratarla aquí, desde ${precioDeCuota(c.desde, cuota)}.`, tono: 'coste' };
+      if (cuota) return { texto: `${necesita} Puedes contratar${bonoNoCubre ? ' una cuota' : 'la'} aquí, desde ${precioDeCuota(c.desde, cuota)}.`, tono: 'coste' };
       return { texto: `${necesita} Puedes pagarla aquí: ${c.soloBono ? 'bono' : 'clase suelta o bono'}, desde ${euros(c.desde)}.`, tono: 'coste' };
     case 'PAGA_EN_ESTUDIO':
       return { texto: `Pagas ${euros(c.importe)} en el estudio, el día de la clase.`, tono: 'coste' };

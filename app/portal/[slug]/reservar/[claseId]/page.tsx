@@ -19,7 +19,7 @@ import { catalogo } from '@/lib/student/catalogo';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { hoyISO } from '@/lib/student/formato';
 import { textoPagoCorto } from '@/lib/student/como-se-paga';
-import { planesQueSeLePuedenVender, sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
+import { sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
 import { clavePublicableStripe } from '@/lib/student/comprar';
 import { comoVienes, pagoCortoSobra } from '@/lib/student/como-vienes';
 import {
@@ -119,7 +119,8 @@ export default function FichaClasePage() {
       socioId: payload?.socia?.socio?.id ?? null,
       // Cómo premia el estudio (sus reglas activas): la fila de invitar dice lo que gana, o no sale.
       formasDeGanar: formasDeGanar(payload?.rewardRules ?? []),
-      planesTarifa: planesQueSeLePuedenVender(payload?.planesTarifa ?? [], bonos, clase?.plazasLibres),
+      planesTarifa: payload?.planesTarifa ?? [],
+      suscripciones: payload?.socia?.suscripciones ?? [],
       // ¿Puede pagar aquí? Cuenta conectada del estudio (la clave pública se mira al pintar).
       stripeAccountId: payload?.studio?.stripeAccountId ?? null,
       // Las condiciones del estudio SOLO si las reescribió (el mismo criterio que la tienda y que el servidor,
@@ -174,7 +175,7 @@ export default function FichaClasePage() {
   const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
   const sinBono = !!clase && !bono && !pagaRecuperacion
-    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
+    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe(), { suscripciones: data?.suscripciones ?? [], hoy })
     : null;
   // Sin nada con qué venir y pagable aquí: directamente la «Reserva» de pagar (plaza → cobro → reserva), también con la
   // clase llena (bono + lista de espera). Con sitio que elegir en la sala, o sin ficha en el estudio todavía, primero la
@@ -273,8 +274,8 @@ export default function FichaClasePage() {
           {suave && <p style={{ fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--foreground)', margin: 0 }}>{suave}</p>}
 
           {/* Lo que ya dice «Cómo vienes» no se repite (`pagoCortoSobra`). Sin plan exigido y sin nada que cobrar
-              (`RESERVA_SIN_PAGAR`) tampoco: «Solo con bono» mentiría. */}
-          {!pagoCortoSobra(vienes) && sinBono?.caso.caso !== 'RESERVA_SIN_PAGAR' && (
+              (`RESERVA_SIN_PAGAR`) tampoco: «Solo con bono» mentiría. Ni donde lo que se vende es una cuota. */}
+          {!pagoCortoSobra(vienes) && sinBono?.caso.caso !== 'RESERVA_SIN_PAGAR' && !sinBono?.opciones.cuota && (
             <p data-testid="pago-corto" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--muted-foreground)' }}>
               {textoPagoCorto(clase, bono)}
             </p>
