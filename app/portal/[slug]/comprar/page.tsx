@@ -23,7 +23,7 @@ import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { proyectarBonos, proyectarClases, proyectarPagos } from '@/lib/student/mapeo';
 import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
-import { opcionesParaClase } from '@/lib/student/como-viene-sin-bono';
+import { cuotaSinPagarDeLaClase, opcionesParaClase, textoCuotaSinPagar } from '@/lib/student/como-viene-sin-bono';
 import { etiquetaDia, euros, hoyISO } from '@/lib/student/formato';
 import type { PlanTarifa } from '@/lib/types';
 import { configLegalDe } from '@/lib/legal-textos';
@@ -119,16 +119,14 @@ function Comprar() {
         };
         // Con una cuota sin pagar el cobro rechaza TODA cuota (`cuota-sin-pagar`, I-021), cubra o no esta clase: por eso
         // sin `tipoClaseId`.
-        const deuda = cuotaSinPagar(proyectarPagos(d), proyectarBonos(d, Date.now()), hoy);
-        const r = opcionesParaClase(deuda ? { ...que, planes: que.planes.filter((p) => p.tipo !== 'MENSUAL') } : que);
+        const pagos = proyectarPagos(d);
+        const bonos = proyectarBonos(d, Date.now());
+        const r = opcionesParaClase(cuotaSinPagar(pagos, bonos, hoy) ? { ...que, planes: que.planes.filter((p) => p.tipo !== 'MENSUAL') } : que);
         const planIds = new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId));
         return {
           id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`, planIds,
-          // Lo único que la cubría era una cuota: decir que no se vende nada sería falso. Quién cobra ese recibo lo dice
-          // la misma regla que la hoja: «págalo» solo si es ella quien lo paga.
-          avisoDeuda: deuda && planIds.size === 0 && opcionesParaClase(que).cuota
-            ? (deuda.pagaElla ? 'Págalo en Mi plan o habla con el estudio.' : deuda.aviso ?? 'Habla con el estudio.')
-            : null,
+          // Si lo que la deja sin nada es la deuda, decir que no se vende nada sería falso.
+          deuda: planIds.size === 0 && !r.precioEspecial ? cuotaSinPagarDeLaClase(pagos, bonos, hoy, c, que.planes) : null,
         };
       })(),
     };
@@ -221,9 +219,9 @@ function Comprar() {
         {filtrando && data && productos.length === 0 ? (
           <EmptyState
             ilustracion="tienda"
-            titulo={claseDestino!.avisoDeuda ? 'Tienes tu cuota sin pagar' : 'Para esta clase no se vende nada aquí'}
-            cuerpo={claseDestino!.avisoDeuda
-              ? `Con un recibo pendiente no puedes contratar otra cuota. ${claseDestino!.avisoDeuda}`
+            titulo={claseDestino!.deuda ? 'Tienes tu cuota sin pagar' : 'Para esta clase no se vende nada aquí'}
+            cuerpo={claseDestino!.deuda
+              ? textoCuotaSinPagar(claseDestino!.deuda, { conPago: true })
               : 'Pídelo en recepción, o mira el resto del catálogo.'}
             accion="Ver todo el catálogo"
             onAccion={() => setVerTodo(true)}

@@ -20,7 +20,7 @@ import { catalogo } from '@/lib/student/catalogo';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { hoyISO } from '@/lib/student/formato';
 import { textoPagoCorto } from '@/lib/student/como-se-paga';
-import { sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
+import { cuotaSinPagarDeLaClase, sinBonoDeClase, textoCuotaSinPagar } from '@/lib/student/como-viene-sin-bono';
 import { clavePublicableStripe } from '@/lib/student/comprar';
 import { comoVienes, conLoQueDiceElServidor, pagoCortoSobra } from '@/lib/student/como-vienes';
 import { useCoberturaReserva } from '@/lib/student/use-cobertura-reserva';
@@ -179,7 +179,8 @@ export default function FichaClasePage() {
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
   // Cuota vencida sin pagar (I-021): se le pide pagar esa y no se le ofrece NINGUNA cuota; la clase suelta y los
   // bonos siguen siendo suyos.
-  const cuotaPendiente = clase && !bono && !pagaRecuperacion ? cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy, clase.tipoClaseId) : null;
+  const cuotaPendiente = clase && !bono && !pagaRecuperacion
+    ? cuotaSinPagarDeLaClase(data?.pagos ?? [], data?.bonos ?? [], hoy, clase, data?.planesTarifa ?? []) : null;
   // Qué se le vende se decide SIN mirar la clase, como el servidor: debiendo una cuota no se le cobra ninguna, cubra o
   // no esta clase la que debe. El aviso y el botón de pagar sí son de la que la cubre.
   const debeCuota = !!cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy);
@@ -256,7 +257,12 @@ export default function FichaClasePage() {
     planesTarifa: planesQueSeLeVenden, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
     recuperaciones: pagaRecuperacion ? recuperacionesVivas : 0,
   });
-  const vienes = conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha, disp === 'lista-espera');
+  // Sin nada que comprar y con una cuota sin pagar, el motivo es la deuda: ni «se consigue en recepción» ni «solo con bono».
+  const deudaEnFicha = cuotaPendiente && !yaNoSeReserva
+    && sinBono?.caso.caso === 'PIDE_BONO_EN_ESTUDIO' && sinBono.caso.motivo !== 'precio-especial' ? cuotaPendiente : null;
+  const vienes = deudaEnFicha
+    ? { caso: 'sin-nada' as const, titulo: 'Tienes tu cuota sin pagar', detalle: textoCuotaSinPagar(deudaEnFicha, { conPago: true }), tono: 'bloqueo' as const }
+    : conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha, disp === 'lista-espera');
   // Con bono, el interruptor/«Reservar las próximas» va dentro de su tarjeta; si no, suelto como siempre.
   const autoEnElBono = vienes?.caso === 'bono';
   const autoReservable = (embebido: boolean) => (
@@ -295,7 +301,7 @@ export default function FichaClasePage() {
 
           {/* Lo que ya dice «Cómo vienes» no se repite (`pagoCortoSobra`). Sin plan exigido y sin nada que cobrar
               (`RESERVA_SIN_PAGAR`) tampoco: «Solo con bono» mentiría. Ni donde lo que se vende es una cuota. */}
-          {!pagoCortoSobra(vienes) && sinBono?.caso.caso !== 'RESERVA_SIN_PAGAR' && !sinBono?.opciones.cuota && (
+          {!pagoCortoSobra(vienes) && sinBono?.caso.caso !== 'RESERVA_SIN_PAGAR' && !sinBono?.opciones.cuota && !deudaEnFicha && (
             <p data-testid="pago-corto" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--muted-foreground)' }}>
               {textoPagoCorto(clase, bono)}
             </p>

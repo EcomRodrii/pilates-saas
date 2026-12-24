@@ -7,7 +7,9 @@ import { comoVieneSinBono, type ComoVieneSinBono } from './como-se-paga.ts';
 import { desdeImporte, opcionesDeClase, type OpcionDeClase, type OpcionesDeClase } from '../reservar/opciones-de-clase.ts';
 import { importeDeClaseSuelta, planDeClaseSuelta } from '../reservas/clase-suelta.ts';
 import type { PlanTarifa } from '../types.ts';
-import type { Clase } from './tipos.ts';
+import type { Bono, Clase, Pago } from './tipos.ts';
+import { cuotaSinPagar, type CuotaSinPagar } from './mi-plan-vista.ts';
+import { euros } from './formato.ts';
 
 export interface SinBonoDeClase {
   caso: ComoVieneSinBono;
@@ -44,6 +46,40 @@ export function opcionesParaClase(o: {
   const conCuotas = opcionesDeClase({ ...o, planes, conCuotas: true });
   const cuota = conCuotas.opciones.find((x) => x.tipo === 'cuota' && !x.noPagable);
   return cuota ? { ...conCuotas, cuota } : base;
+}
+
+/**
+ * La deuda que hay que contarle mirando ESTA clase. Si la cuota que debe la cubre, esa. Si no la cubre pero la única
+ * forma de venir sería otra cuota, también: con un recibo pendiente no se le cobra ninguna, y «no se vende nada» sería
+ * falso (I-018). Con clase suelta o bono a la venta, o sin cuota que la cubra, no hay nada que explicar.
+ */
+export function cuotaSinPagarDeLaClase(
+  pagos: readonly Pago[], bonos: readonly Bono[], hoy: string,
+  clase: Pick<Clase, 'tipoClaseId' | 'precioPuntual'> & { plazasLibres?: number },
+  planes: readonly PlanTarifa[],
+): CuotaSinPagar | null {
+  const suya = cuotaSinPagar(pagos, bonos, hoy, clase.tipoClaseId);
+  if (suya) return suya;
+  const otra = cuotaSinPagar(pagos, bonos, hoy);
+  if (!otra) return null;
+  const soloConCuota = !!opcionesParaClase({
+    planes, tipoClaseId: clase.tipoClaseId, precioPuntualSesion: clase.precioPuntual, plazasLibres: clase.plazasLibres,
+  }).cuota;
+  return soloConCuota ? { ...otra, noCubre: true } : null;
+}
+
+/**
+ * La misma frase en la hoja, la ficha y la tienda. `conPago`: dice dónde se paga (la hoja no, lleva su botón), y solo si
+ * es ella quien lo paga. Sin prometer que pagando entre en una clase que esa cuota no cubre.
+ */
+export function textoCuotaSinPagar(c: CuotaSinPagar, { conPago = false }: { conPago?: boolean } = {}): string {
+  return [
+    `Tu ${c.nombre} está sin pagar (${euros(c.importe)})${c.noCubre
+      ? ' y no cubre esta clase. Con un recibo pendiente no puedes contratar otra cuota.'
+      : '. Hasta que se pague no puedes reservar con ella.'}`,
+    c.pagaElla ? (conPago ? 'Puedes pagarlo en Pagos.' : null) : c.aviso,
+    c.noCubre ? 'Para venir a esta clase, habla con el estudio.' : null,
+  ].filter(Boolean).join(' ');
 }
 
 /**
