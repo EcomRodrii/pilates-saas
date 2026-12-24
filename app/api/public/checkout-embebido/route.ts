@@ -526,7 +526,7 @@ export async function POST(req: NextRequest) {
   // cupo o la matrícula: darían «agotado» a quien ya ha pagado.
   if (socioId && plan.tipo === 'BONO') {
     const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
-      studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailDeSesion, sesionClaseId: body.sesionId ?? null,
+      studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailDeSesion, sesionClaseId: body.sesionId ?? null, compraSinClase: !body.sesionId,
     });
     if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
   }

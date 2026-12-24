@@ -22,6 +22,7 @@ import { sesionNoExisteEnStripe } from './pago-online-al-cobrar-a-mano.ts';
 import { CODIGO_PAGO_EN_CURSO } from './pago-en-curso.ts';
 import { MENSAJE_PAGO_DE_CLASE_EN_CURSO } from './pago-de-clase.ts';
 import { MENSAJE_PAGO_SIN_COMPROBAR } from './pago-anterior.ts';
+import { MENSAJE_COMPRA_EN_CURSO } from './compra-plan-abierta.ts';
 
 export type CobroPrevio = 'libre' | 'ya-pagada' | 'no-se-sabe';
 
@@ -67,13 +68,20 @@ export const MENSAJE_BONO_PAGADO_SIN_ENTREGAR =
  * Qué se le contesta a quien va a pagar un bono que ya pagó y aún no tiene; `null` = puede seguir. Si el pago es el de
  * la app para ESTA clase, se devuelve su `pi` y la pantalla pasa a confirmar la plaza. Nunca otro cobro ni «agotado».
  */
-export function respuestaBonoYaPagado(previo: CobroPrevio, pagado: CobroPagado | null, sesionClaseId: string | null): {
+export function respuestaBonoYaPagado(
+  previo: CobroPrevio, pagado: CobroPagado | null, sesionClaseId: string | null,
+  /** La app comprando SIN clase: ahí su propia compra ya se contestaba como `pago-en-curso`, y así sigue. */
+  compraSinClase = false,
+): {
   status: 409 | 503; cuerpo: { error: string; codigo?: string; pi?: string; sinReintento?: true };
 } | null {
   if (previo === 'libre') return null;
   if (previo === 'no-se-sabe') return { status: 503, cuerpo: { error: MENSAJE_PAGO_SIN_COMPROBAR } };
   if (pagado?.canal === 'clase' && sesionClaseId && pagado.sesionClaseId === sesionClaseId) {
     return { status: 409, cuerpo: { error: MENSAJE_PAGO_DE_CLASE_EN_CURSO, codigo: CODIGO_PAGO_EN_CURSO, pi: pagado.referencia, sinReintento: true } };
+  }
+  if (compraSinClase && pagado?.canal === 'compra') {
+    return { status: 409, cuerpo: { error: MENSAJE_COMPRA_EN_CURSO, codigo: CODIGO_PAGO_EN_CURSO, sinReintento: true } };
   }
   return { status: 409, cuerpo: { error: MENSAJE_BONO_PAGADO_SIN_ENTREGAR, codigo: 'ya-pagado', sinReintento: true } };
 }

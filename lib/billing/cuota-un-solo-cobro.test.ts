@@ -379,6 +379,13 @@ test('bono procesándose también corta, sin darlo por cobrado; entregado o sin 
   assert.equal(abierto.previo, 'libre');
 });
 
+test('bono de la app sin clase: conserva la respuesta de siempre; desde la web o con clase, aviso de bono', async () => {
+  const { previo, pagado } = await loPagado(dosCanales({ compras: [bonoApp()], status: 'succeeded' }));
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, null, true)?.cuerpo.codigo, 'pago-en-curso');
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, null)?.cuerpo.codigo, 'ya-pagado');
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, 'ses-1')?.cuerpo.codigo, 'ya-pagado');
+});
+
 test('bono: si Stripe o la base fallan no se vende ni se afirma que esté pagado', async () => {
   const { previo, pagado } = await loPagado(dosCanales({ compras: [bonoApp()], rota: 'recibos' }));
   assert.equal(previo, 'no-se-sabe');

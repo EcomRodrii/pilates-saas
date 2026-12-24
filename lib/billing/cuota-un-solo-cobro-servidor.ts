@@ -34,6 +34,7 @@ const SEGUNDOS_AVISO_SIN_ENTREGAR = 3600;
  */
 export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Stripe, p: {
   studioId: string; planId: string; socioId: string; emailVerificado: string | null; sesionClaseId: string | null;
+  compraSinClase?: boolean;
 }) {
   const { data, error } = await admin.from('studios').select('stripe_account_id').eq('id', p.studioId).maybeSingle();
   if (error) return { status: 503 as const, cuerpo: { error: MENSAJE_PAGO_SIN_COMPROBAR } };
@@ -47,10 +48,11 @@ export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Str
   });
   const pagado = encontrados[0] ?? null;
   if (pagado?.cobrado && pagado.creadoS && Date.now() / 1000 - pagado.creadoS > SEGUNDOS_AVISO_SIN_ENTREGAR) {
-    Sentry.captureMessage('[un-solo-cobro] cobro pagado sin entregar bloquea la compra', {
+    // `?.`: un aviso que no se puede mandar nunca tumba la respuesta.
+    Sentry.captureMessage?.('[un-solo-cobro] cobro pagado sin entregar bloquea la compra', {
       level: 'warning', tags: { modulo: 'un-solo-cobro', paso: 'sin-entregar' },
       extra: { studioId: p.studioId, planId: p.planId, canal: pagado.canal, referencia: pagado.referencia },
     });
   }
-  return respuestaBonoYaPagado(previo, pagado, p.sesionClaseId);
+  return respuestaBonoYaPagado(previo, pagado, p.sesionClaseId, p.compraSinClase);
 }
