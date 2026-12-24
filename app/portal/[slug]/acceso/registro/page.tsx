@@ -72,10 +72,16 @@ export default function RegistroPage() {
     if (!isLoading && autenticado && socia) r.replace(href('/acceso/verificar'));
   }, [isLoading, autenticado, socia, r, href]);
 
-  // «Tus datos» en cuanto hay sesión, aunque no venga `?firma=1` (la app Tentare
-  // manda aquí a quien ya ha entrado): pedirle otra vez correo sería pedirle
-  // una cuenta que ya tiene.
-  const tusDatos = sp.get('firma') === '1' || autenticado;
+  // Si llegó SIN sesión, la que aparezca después la abre la puerta de esta misma
+  // pantalla (código, contraseña, Apple o Google en la app), que ya navega a su
+  // destino: cambiarla por «Tus datos» haría parpadear un formulario.
+  const [llegoSinSesion, setLlegoSinSesion] = useState(false);
+  if (!llegoSinSesion && !isLoading && !autenticado) setLlegoSinSesion(true);
+
+  // «Tus datos» a quien llega con sesión, aunque no venga `?firma=1` (la app
+  // Tentare manda aquí a quien ya ha entrado): pedirle otra vez correo sería
+  // pedirle una cuenta que ya tiene.
+  const tusDatos = sp.get('firma') === '1' || (autenticado && !llegoSinSesion);
 
   if (!tusDatos) {
     // Mientras se sabe si hay sesión, nada: la puerta asomaría un instante a

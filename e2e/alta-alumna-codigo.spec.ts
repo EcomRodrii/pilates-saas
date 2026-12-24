@@ -135,6 +135,44 @@ test.describe('Alta de cliente con el código del correo', () => {
     expect(visto.entrando, 'el rato de espera tiene que decir que está entrando').toBe(true);
   });
 
+  test('tras el código no asoma «Tus datos» a quien va a mirar Inicio', async ({ page }) => {
+    // La sesión se abre con la pantalla aún en /registro y el formulario se
+    // pintaba mientras se navegaba. Se retrasa esa navegación para que el rato exista.
+    const c = await montar(page);
+    let retrasadas = 0;
+    await page.route((u) => u.pathname.endsWith('/acceso/verificar'), async (r) => {
+      retrasadas++;
+      await new Promise((fin) => setTimeout(fin, 2_500));
+      await r.continue();
+    });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __vioTusDatos?: boolean };
+      new MutationObserver(() => {
+        if ([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Tus datos')) w.__vioTusDatos = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const codigo = await pedirCodigo(page, '/acceso/registro');
+    await codigo.fill(CODIGO_BUENO);
+
+    await expect(page).not.toHaveURL(/\/acceso\//, { timeout: 30_000 });
+    // Sin esto, el rojo podría no llegar nunca: la espera tiene que haber ocurrido.
+    expect(retrasadas, 'la navegación tenía que retrasarse').toBeGreaterThan(0);
+    expect(await page.evaluate(() => !!(window as unknown as { __vioTusDatos?: boolean }).__vioTusDatos)).toBe(false);
+    expect(c.fichas).toHaveLength(0);
+  });
+
+  test('quien ya tenía sesión y no tiene ficha sigue viendo «Tus datos»', async ({ page }) => {
+    await montar(page);
+    await page.addInitScript((token) => {
+      localStorage.setItem('sb-portal-auth', JSON.stringify({
+        access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 999999999,
+        user: { id: 'auth-nueva', email: 'nueva@example.com', aud: 'authenticated', role: 'authenticated' },
+      }));
+    }, tokenDeSesion('auth-nueva'));
+    await page.goto(`${base}/acceso/registro?ref=socio-quien-invita`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+  });
+
   test('un código equivocado lo dice y no da de alta a nadie', async ({ page }) => {
     const c = await montar(page);
     const codigo = await pedirCodigo(page, '/acceso/registro');
