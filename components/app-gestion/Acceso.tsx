@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/db/supabase';
+import { entrarConCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { captchaGastado } from '@/lib/auth/captcha-usado';
 import { LogoTentare } from '@/components/marca/logo-tentare';
@@ -33,8 +34,9 @@ export function Acceso() {
 
   const entrar = async () => {
     setOcupado(true); setError('');
-    const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: codigo.trim(), type: 'email' });
-    if (e) { setOcupado(false); setError('Ese código no vale. Revísalo o pide otro.'); return; }
+    // Por nuestra ruta y no con `verifyOtp` directo: el mismo límite de intentos que el resto de entradas.
+    const r = await entrarConCodigoDelCorreo(email.trim(), codigo.trim(), supabase.auth);
+    if ('error' in r) { setOcupado(false); setError(r.error); return; }
     try { localStorage.setItem(MARCA_GESTION, '1'); } catch { /* modo privado */ }
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: los datos del estudio se leen al arrancar.
     window.location.assign('/app/gestion');

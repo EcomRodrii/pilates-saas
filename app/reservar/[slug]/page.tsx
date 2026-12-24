@@ -914,7 +914,7 @@ export default function ReservarPage() {
     const token = await pedirToken();
     if (token === null) return { error: ERROR_CAPTCHA };
     return enviarEnlace(loginForm.email, bookingSesionId || undefined, token || undefined);
-  });
+  }, undefined, { contrasena: loginPassword });
 
   // Aceptación del contrato (clickwrap: checkbox + fecha + versión).
   const [terminosAceptados, setTerminosAceptados] = useState(false);

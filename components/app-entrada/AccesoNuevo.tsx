@@ -84,7 +84,7 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
   const alFallar = useCallback(() => setDigitos(VACIO()), []);
   const codigo = useCodigoDelCorreo(email, reenviar, () => {
     if (motivo === 'olvido') { setPass(''); setPaso('clave'); } else alEntrar();
-  }, { alFallar });
+  }, { alFallar, contrasena: pass });
 
   const abrirCodigo = (para: Motivo) => {
     setError(''); setMotivo(para); setDigitos(VACIO());

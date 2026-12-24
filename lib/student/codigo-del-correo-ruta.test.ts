@@ -20,7 +20,7 @@ test('acepta el código de ALTA y el de ENTRAR: tipo `email`, nunca `signup`', (
 test('los intentos que quedan solo salen si el limitador los ha contado de verdad', () => {
   // Sin recuento (fail-open) `remaining` vale el máximo: decir «te quedan 6»
   // sería inventarlo.
-  assert.match(ruta, /porEmail\.resetAt \? \{ intentosRestantes: porEmail\.remaining \} : \{\}/);
+  assert.match(ruta, /porOrigen\.resetAt \? \{ intentosRestantes: Math\.min\(porOrigen\.remaining, porEmail\.remaining\) \} : \{\}/);
 });
 
 test('el servidor no renueva la sesión que entrega (I-006)', async (t) => {
@@ -59,6 +59,8 @@ test('el servidor no renueva la sesión que entrega (I-006)', async (t) => {
       case '/rest/v1/rpc/rate_limit_hit':
         return Response.json([{ allowed: true, remaining: 5, reset_at: new Date(Date.now() + 900_000).toISOString() }]);
       case '/rest/v1/rate_limits': return new Response(null, { status: 204 });
+      // Sin cuenta sin confirmar para este correo: no hay contraseña que tocar.
+      case '/rest/v1/rpc/plataforma_uid_por_email': return Response.json(null);
       default: throw new Error(`Petición inesperada: ${url}`);
     }
   });
