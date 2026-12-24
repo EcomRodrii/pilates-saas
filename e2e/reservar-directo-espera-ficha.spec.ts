@@ -263,8 +263,8 @@ test('iba a pagar como invitada y entra en otra pestaña: se vuelve a decidir y 
 });
 
 // Un dispositivo compartido: Ana está pagando, se cierra su sesión y lo coge Berta.
-for (const [caso, tardio] of [['con el pago ya preparado', false], ['con el cobro creándose', true]] as const) {
-  test(`cierre de sesión en pleno pago (${caso}): nada de Ana queda para Berta, ni al recargar`, async ({ page }) => {
+for (const [caso, tardio] of [['pago preparado, y recarga', false], ['cobro creándose, sin recargar', true]] as const) {
+  test(`cierre de sesión en pleno pago (${caso}): nada de Ana queda para Berta`, async ({ page }) => {
     await sembrarSociaLista(page, { relojMadrid: true });
     const base = fixtureSociaLista();
     const ana = { ...base.socia.socio, telefono: '+34 611 111 111' };
@@ -316,9 +316,11 @@ for (const [caso, tardio] of [['con el pago ya preparado', false], ['con el cobr
     expect(await rastro()).not.toMatch(DE_ANA);
     expect(new URL(page.url()).searchParams.get('paso')).not.toBe('pago');
 
-    // Sin quitar la siembra, recargar volvería a entrar como Ana.
-    await page.addInitScript(() => localStorage.removeItem('sb-portal-auth'));
-    await page.reload();
+    if (!tardio) {
+      // Sin quitar la siembra, recargar volvería a entrar como Ana.
+      await page.addInitScript(() => localStorage.removeItem('sb-portal-auth'));
+      await page.reload();
+    }
     await expect(page.getByPlaceholder('Email')).toHaveValue('', { timeout: 150_000 });
     expect(await rastro()).not.toMatch(DE_ANA);
 
@@ -333,3 +335,42 @@ for (const [caso, tardio] of [['con el pago ya preparado', false], ['con el cobr
     expect(JSON.stringify(cobros[1])).not.toMatch(DE_ANA);
   });
 }
+
+test('Ana confirma, y antes de que termine su alta entra Berta: no se reserva nada a nombre de Berta', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  const base = fixtureSociaLista();
+  // Ana es nueva en el estudio; Berta ya es alumna.
+  const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
+  await page.route('**/api/public/session', (r) => (esB(r.request().headers())
+    ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }) })
+    : r.fulfill({ status: 404, contentType: 'application/json', body: '{}' })));
+  await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+    ...base, socia: esB(r.request().headers()) ? { ...base.socia, socio: { ...base.socia.socio, id: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' } } : null,
+  }) }));
+  let soltarAlta = () => {};
+  const alta = new Promise<void>((ok) => { soltarAlta = ok; });
+  let altas = 0; let altasContestadas = 0; let reservas = 0;
+  await page.route('**/api/public/socio', async (r) => {
+    altas += 1;
+    await alta;
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    altasContestadas += 1;
+  });
+  await page.route('**/api/public/reserva', (r) => { reservas += 1; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, estado: 'CONFIRMADA' }) }); });
+
+  await page.goto(DIRECTO);
+  await page.getByPlaceholder(/tu nombre completo/i).fill('Ana Nueva', { timeout: 150_000 });
+  await page.getByPlaceholder(/tu teléfono/i).fill('+34 600 111 222');
+  await page.getByRole('button', { name: /^continuar/i }).click();
+  await page.getByRole('checkbox', { name: /términos de servicio/ }).check();
+  await page.getByRole('button', { name: /aceptar y continuar/i }).click();
+  await page.getByRole('button', { name: /confirmar reserva/i }).click();
+  await expect.poll(() => altas, { timeout: 30_000 }).toBe(1);
+
+  await entrarEnOtraPestana(page);
+  await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 30_000 });
+  soltarAlta();
+  await expect.poll(() => altasContestadas, { timeout: 30_000 }).toBe(1);
+  await page.waitForTimeout(1_500);
+  expect(reservas, 'la confirmación de Ana reservó como Berta').toBe(0);
+});

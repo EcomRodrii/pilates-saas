@@ -141,7 +141,10 @@ export function useSociaSession(slug: string) {
     const { data: sub } = supabasePortal.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'MFA_CHALLENGE_VERIFIED') resolver();
     });
-    return () => { turnoRef.current += 1; sub.subscription.unsubscribe(); };
+    // Volver con Atrás (p. ej. desde el pago) puede devolver la página congelada, sin avisar de que la sesión cambió.
+    const alVolver = (e: PageTransitionEvent) => { if (e.persisted) resolver(); };
+    window.addEventListener('pageshow', alVolver);
+    return () => { turnoRef.current += 1; sub.subscription.unsubscribe(); window.removeEventListener('pageshow', alVolver); };
   }, [resolver]);
 
   // `sesionId` opcional: si la socia venía de pulsar "Reservar" en una clase

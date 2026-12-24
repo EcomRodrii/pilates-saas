@@ -31,7 +31,7 @@ import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaC
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
-import { CLAVE_DATOS_INVITADA } from '@/lib/reservar/datos-invitada';
+import { CLAVE_DATOS_INVITADA, olvidarDatosInvitada } from '@/lib/reservar/datos-invitada';
 import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
 import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
@@ -360,10 +360,10 @@ const ID_CONTENIDO = 'reservar-contenido';
  */
 export default function ReservarPage() {
   const { epocaSociaPublica } = useStudio();
-  return <PaginaReservar key={epocaSociaPublica} />;
+  return <PaginaReservar key={epocaSociaPublica} epoca={epocaSociaPublica} />;
 }
 
-function PaginaReservar() {
+function PaginaReservar({ epoca }: { epoca: number }) {
   const {
     sesiones, reservas, socios, tiposClase, salas, instructores, spots,
     planesTarifa, suscripciones, studioConfig, studio, redesSociales, dataLoaded, errorPublico, recargarPublico,
@@ -835,7 +835,10 @@ function PaginaReservar() {
   // Persiste nombre/email/móvil mientras escribe, SOLO para invitadas (una
   // socia autenticada ya trae sus datos de `socia`, no necesita este caché).
   useEffect(() => {
-    if (autenticado || sesionCargando) return;
+    // Ha entrado: ya no hay nada de invitada que recordar, y si cierra sesión en
+    // otra pantalla (la app del estudio) esta clave se quedaría para la siguiente.
+    if (autenticado) { olvidarDatosInvitada(); return; }
+    if (sesionCargando) return;
     if (!loginForm.nombre && !loginForm.email && !loginForm.telefono) return;
     try {
       sessionStorage.setItem(CLAVE_DATOS_INVITADA, JSON.stringify({
@@ -845,8 +848,9 @@ function PaginaReservar() {
   }, [autenticado, sesionCargando, loginForm.nombre, loginForm.email, loginForm.telefono]);
   const [loginStep, setLoginStep] = useState<Step>('login');
   // Falso en cuanto esta página deja de ser la que se ve (otra cuenta, cierre de
-  // sesión): una redirección al pago que llegue tarde llevaría a la siguiente
-  // persona al cobro de la anterior.
+  // sesión). Se mira tras cada espera antes de escribir o de irse a pagar: la
+  // petición siguiente llevaría la sesión NUEVA, y la confirmación de una persona
+  // reservaría (y gastaría el bono) de la otra, o la mandaría a su cobro.
   const vivaRef = useRef(true);
   useEffect(() => { vivaRef.current = true; return () => { vivaRef.current = false; }; }, []);
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §3/§4).
@@ -1214,6 +1218,11 @@ function PaginaReservar() {
       trackEventoWidget(studio.id, 'lead_completed', {});
     }
     if (!mounted || deepLinkHecho.current) return;
+    // Tras cerrar sesión, el enlace con el que entró la anterior no se repite solo.
+    if (epoca > 0 && !autenticado) {
+      if (!sesionCargando) deepLinkHecho.current = true;
+      return;
+    }
     const sesionDeepLink = searchParams.get('sesion');
     if (sesionDeepLink) {
       if (!sesiones.some(s => s.id === sesionDeepLink)) return; // esperar a que carguen
@@ -1242,7 +1251,7 @@ function PaginaReservar() {
       openBooking('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, autenticado, errorSesion, sesiones, searchParams]);
+  }, [mounted, autenticado, sesionCargando, errorSesion, sesiones, searchParams]);
 
   // Login con contraseña (loginConPassword, sin viaje de email): a diferencia
   // del magic link, no navega la página ni añade ?sesion=/?acceso=1 a la URL,
@@ -1321,7 +1330,8 @@ function PaginaReservar() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el parámetro de retorno una sola vez y limpia la URL a continuación; depende de la URL, no de props ni estado.
     setAvisoPagoRetorno(true);
     const limpio = new URLSearchParams(searchParams.toString());
-    limpio.delete('tentare_pago');
+    // Lo que añade Stripe al volver lleva el secreto del cobro: fuera de la dirección.
+    for (const p of ['tentare_pago', 'payment_intent', 'payment_intent_client_secret', 'redirect_status']) limpio.delete(p);
     router.replace(`/reservar/${slug}${limpio.toString() ? `?${limpio.toString()}` : ''}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -2399,6 +2409,7 @@ function PaginaReservar() {
         // Sin consentimiento guardado no se sigue: avanzar dejaría al estudio
         // creyendo que lo tiene.
         if (!res.ok) { setGateError(res.error); return; }
+        if (!vivaRef.current) return;
         // El de marketing es aparte y opcional: si no se guarda, la reserva
         // sigue (RGPD art. 7.4) y no se le dice que quedó apuntada.
         if (marketingAceptado) void darConsentimientoMarketingPublico();
@@ -2410,6 +2421,7 @@ function PaginaReservar() {
         // hay nada más que pueda rechazarla, así que se crea ya.
         const nuevoId = `soc-${Date.now()}`;
         const altaRes = await crearAltaWalkIn(nuevoId);
+        if (!vivaRef.current) return;
         if (!altaRes.ok) { setGateError(altaRes.error); return; }
         await refrescar();
         closeBooking();
@@ -2461,8 +2473,10 @@ function PaginaReservar() {
         // Antes este resultado se descartaba: un rechazo del servidor (tope de
         // plan, red, timeout) se trataba como éxito silencioso y el flujo se
         // quedaba colgado con el botón inerte, sin ficha ni aviso alguno.
+        if (!vivaRef.current) return;
         if (!altaRes.ok) { setGateError(altaRes.error); return; }
         await refrescar(); // re-resuelve la socia recién creada (por auth_user_id)
+        if (!vivaRef.current) return;
         socioIdParaReserva = nuevoId;
       }
 
@@ -2494,6 +2508,7 @@ function PaginaReservar() {
     revisandoRef.current = true;
     try {
       const sigue = await recomprobarConfirm();
+      if (!vivaRef.current) return;
       setRevisadaConfirm(sigue ? null : bookingSesionId);
       if (!sigue) return;
       setAvisoApuntada(avisoEsperaConfirm);
@@ -2594,6 +2609,7 @@ function PaginaReservar() {
       // validó su token, así que la sesión existe. Sin esta cabecera, toda
       // socia logueada comprando un plan desde este widget recibía 401.
       const authHeader = await portalAuthHeader();
+      if (!vivaRef.current) return;
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader },
