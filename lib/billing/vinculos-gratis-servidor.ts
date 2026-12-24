@@ -94,7 +94,12 @@ export async function leerVinculadosGratis(admin: SupabaseClient, grupo: readonl
   if (otros.length === 0) return [];
   const { data: filas, error: eFilas } = await admin.from('studios')
     .select('id, owner_auth_user_id, subscription_status').in('id', otros);
-  if (eFilas) return null;
+  if (eFilas) {
+    Sentry.captureMessage('[plan gratis] no se han podido leer los estudios vinculados', {
+      level: 'warning', tags: { area: 'billing' }, extra: { grupo, error: eFilas.message },
+    });
+    return null;
+  }
   const gratis = new Set([ESTADO_GRATIS, ESTADO_GRATIS_CERRADO]);
   const ids = new Set<string>();
   const duenas = new Set<string>();
@@ -106,7 +111,12 @@ export async function leerVinculadosGratis(admin: SupabaseClient, grupo: readonl
   if (duenas.size > 0) {
     const { data: hermanos, error: eHermanos } = await admin.from('studios').select('id')
       .in('owner_auth_user_id', [...duenas]).in('subscription_status', [ESTADO_GRATIS, ESTADO_GRATIS_CERRADO]);
-    if (eHermanos) return null;
+    if (eHermanos) {
+      Sentry.captureMessage('[plan gratis] no se han podido leer los estudios vinculados', {
+        level: 'warning', tags: { area: 'billing' }, extra: { grupo, error: eHermanos.message },
+      });
+      return null;
+    }
     for (const h of (hermanos ?? []) as { id: string }[]) ids.add(h.id);
   }
   for (const g of grupo) ids.delete(g);
