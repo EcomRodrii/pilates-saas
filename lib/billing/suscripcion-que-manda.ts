@@ -19,16 +19,32 @@ export function suscripcionQueManda(
   return { ...sede, esCadena: false };
 }
 
+export interface SuscripcionDelCliente { id: string; status: string }
+
+/** Cobrando o a punto: `unpaid` e `incomplete` no sostienen a nadie. */
+const SOSTIENEN = ['active', 'trialing', 'past_due'];
+
 /**
- * ¿Este aviso de Stripe es la muerte de una suscripción que NO es la del estudio, y la suya sigue viva?
- * Entonces no se toca el estado: cancelar la duplicada dejaba el estudio como cancelado.
+ * Qué hacer cuando Stripe avisa de una suscripción que ya no está viva.
+ *   · `ignorar`: es otra, y la guardada sigue viva (se canceló una repetida).
+ *   · `{ sustituta }`: queda otra viva del mismo (la repetida pisó la guardada): manda esa.
+ *   · `aplicar`: no queda ninguna.
  */
-export async function esBajaDeUnaDuplicada(
-  estadoDe: (id: string) => Promise<string | null>,
+export async function queHacerConUnaMuerte(
+  stripe: {
+    /** `null` = esa suscripción no existe en Stripe. */
+    estadoDe: (id: string) => Promise<string | null>;
+    /** Las del mismo cliente que además son del mismo estudio o cadena. */
+    otrasDelMismo: () => Promise<readonly SuscripcionDelCliente[]>;
+  },
   guardadaId: string | null,
   sub: { id: string; status: string },
-): Promise<boolean> {
-  if (!guardadaId || guardadaId === sub.id || ESTADOS_VIVOS.includes(sub.status)) return false;
-  const estado = await estadoDe(guardadaId);
-  return estado !== null && ESTADOS_VIVOS.includes(estado);
+): Promise<'aplicar' | 'ignorar' | { sustituta: string }> {
+  if (ESTADOS_VIVOS.includes(sub.status)) return 'aplicar';
+  if (guardadaId && guardadaId !== sub.id) {
+    const estado = await stripe.estadoDe(guardadaId);
+    if (estado !== null && ESTADOS_VIVOS.includes(estado)) return 'ignorar';
+  }
+  const otra = (await stripe.otrasDelMismo()).find((o) => o.id !== sub.id && SOSTIENEN.includes(o.status));
+  return otra ? { sustituta: otra.id } : 'aplicar';
 }

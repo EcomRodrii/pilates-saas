@@ -235,7 +235,8 @@ test('reactivar: quita la baja y, si estaba puesta con fecha concreta, borra tam
   const conFecha = falso(suscripcion(['base_m'], { cancel_at: FIN - 86_400 }));
   const r2 = await cambiarBaja(conFecha.stripe, { ...E, accion: 'reactivar' });
   assert.equal(r2.status, 200);
-  assert.deepEqual(conFecha.updates, [{ cancel_at_period_end: false, cancel_at: '' }]);
+  // Con fecha concreta solo se borra la fecha: Stripe no admite los dos parámetros juntos.
+  assert.deepEqual(conFecha.updates, [{ cancel_at: '' }]);
   assert.equal(conFecha.sub.cancel_at, null);
 });
 

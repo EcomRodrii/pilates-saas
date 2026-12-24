@@ -97,6 +97,9 @@ export function MiSuscripcion({
   const plan = d.plan && d.plan in PLAN_INFO ? PLAN_INFO[d.plan as Plan].nombre : 'Tu plan';
   const complementos = d.complementos.filter((a): a is Addon => a in ADDONS).map((a) => ADDONS[a].nombre);
   const periodo = d.intervalo === 'anual' ? 'al año' : 'al mes';
+  // Para el diálogo de baja: lo último que se cobró de verdad y lo que quede por pagar.
+  const ultimoCobro = d.facturas.find((f) => f.estado === 'paid' && f.importeCents > 0);
+  const pendiente = d.facturas.find((f) => f.estado === 'open');
 
   async function abrirTarjeta() {
     setError(null); setTrabajando('tarjeta');
@@ -239,6 +242,12 @@ export function MiSuscripcion({
         onConfirm={() => void aplicarBaja('programar')}
       >
         {d.esCadena && <p className="text-[13.5px] font-semibold text-foreground">La baja es de toda la cadena: afecta a todas tus sedes.</p>}
+        {ultimoCobro && (
+          <p className="text-[13.5px] text-foreground">Último cobro: <strong>{dinero(ultimoCobro.importeCents, ultimoCobro.moneda)}</strong> el {dia(ultimoCobro.fecha)}.</p>
+        )}
+        {pendiente && (
+          <p role="alert" className="text-[13.5px] text-warning">Tienes una factura sin pagar de {dinero(pendiente.importeCents, pendiente.moneda)}: la baja no la anula.</p>
+        )}
         <fieldset className="text-[13.5px]">
           <legend className="font-semibold text-foreground">¿Por qué te vas? (opcional)</legend>
           {MOTIVOS_BAJA.map((m) => (

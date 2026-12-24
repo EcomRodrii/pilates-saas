@@ -279,7 +279,8 @@ export async function POST(req: NextRequest) {
           metadata: { cadenaId: cadena.id },
         });
         customerId = customer.id;
-        await admin.from('cadenas').update({ stripe_customer_id: customerId }).eq('id', cadena.id);
+        const guardado = await admin.from('cadenas').update({ stripe_customer_id: customerId }).eq('id', cadena.id);
+        if (guardado.error) return errorInterno('billing/checkout:guardar-cliente-cadena', guardado.error, 'No se ha podido preparar el pago. Vuelve a intentarlo.');
       }
 
       // Y al revés que en la rama individual: un Checkout de plan individual que

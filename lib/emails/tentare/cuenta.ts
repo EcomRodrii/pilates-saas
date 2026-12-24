@@ -6,6 +6,8 @@ import { correoTentare, TENTARE } from './plantilla.ts';
 
 export function correoBajaProgramada(p: {
   estudioNombre: string;
+  /** La suscripción es de una cadena: la baja afecta a todas sus sedes. */
+  cadena?: boolean;
   /** Ya formateada. Ausente = Stripe no la ha dado. */
   fecha: string | null;
   urlSuscripcion: string;
@@ -16,7 +18,9 @@ export function correoBajaProgramada(p: {
     antetitulo: 'Tu suscripción',
     titular: 'Baja programada',
     parrafos: [
-      `Has programado la baja de la suscripción de ${p.estudioNombre}. Sigues teniendo todo ${hasta}.`,
+      p.cadena
+        ? `Has programado la baja de la suscripción de tu cadena: afecta a todas sus sedes. Sigues teniendo todo ${hasta}.`
+        : `Has programado la baja de la suscripción de ${p.estudioNombre}. Sigues teniendo todo ${hasta}.`,
       'No habrá más renovaciones. Si queda algún importe pendiente (una factura sin pagar o un cambio de plan o complemento de este periodo), se cobrará igualmente.',
       'Puedes reactivarla sin coste antes de esa fecha.',
     ],

@@ -194,7 +194,7 @@ export async function cambiarBaja(
     e.accion === 'programar'
       ? { cancel_at_period_end: true, ...(e.motivo ? { cancellation_details: { comment: e.motivo } } : {}) }
       // `cancel_at: ''` borra una baja puesta con fecha concreta (desde el portal o el dashboard).
-      : { cancel_at_period_end: false, ...(sub.cancel_at ? { cancel_at: '' } : {}) },
+      : (sub.cancel_at && !sub.cancel_at_period_end ? { cancel_at: '' } : { cancel_at_period_end: false }),
   );
 
   const despues = leerSuscripcion(await stripe.subscriptions.retrieve(e.subscriptionId));

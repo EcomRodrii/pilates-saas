@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       const { plan, intervalo, accesoHasta } = r.body as { plan: string | null; intervalo: string | null; accesoHasta: string | null };
       capturar(studioId, { nombre: 'baja_programada', props: { plan, intervalo, motivo: motivo.codigo } });
       const { data: estudio } = await admin.from('studios').select('nombre').eq('id', studioId).maybeSingle();
-      if (email) await enviarEmailBajaProgramada({ to: email, estudioNombre: (estudio?.nombre as string | undefined) ?? 'tu estudio', accesoHasta });
+      if (email) await enviarEmailBajaProgramada({ to: email, estudioNombre: (estudio?.nombre as string | undefined) ?? 'tu estudio', cadena: esCadena, accesoHasta });
     }
     return NextResponse.json(r.body, { status: r.status });
   } catch (err) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { esBajaDeUnaDuplicada, suscripcionQueManda } from './suscripcion-que-manda.ts';
+import { queHacerConUnaMuerte, suscripcionQueManda } from './suscripcion-que-manda.ts';
 
 const sede = { subscriptionId: 'sub_sede', customerId: 'cus_sede' };
 const cadena = { subscriptionId: 'sub_cad', customerId: 'cus_cad' };
@@ -16,12 +16,26 @@ test('sede sin suscripción propia: se sigue viendo la de la cadena aunque esté
   assert.deepEqual(suscripcionQueManda(sinNada, { ...cadena, estado: 'canceled' }), { ...cadena, esCadena: true });
 });
 
-test('solo se ignora la muerte de OTRA suscripción con la del estudio viva', async () => {
-  const viva = async () => 'active';
-  const muerta = async () => 'canceled';
-  assert.equal(await esBajaDeUnaDuplicada(viva, 'sub_a', { id: 'sub_b', status: 'canceled' }), true);
-  assert.equal(await esBajaDeUnaDuplicada(muerta, 'sub_a', { id: 'sub_b', status: 'canceled' }), false);
-  assert.equal(await esBajaDeUnaDuplicada(viva, 'sub_a', { id: 'sub_a', status: 'canceled' }), false);
-  assert.equal(await esBajaDeUnaDuplicada(viva, 'sub_a', { id: 'sub_b', status: 'active' }), false);
-  assert.equal(await esBajaDeUnaDuplicada(viva, null, { id: 'sub_b', status: 'canceled' }), false);
+const stripe = (guardada: string | null, otras: { id: string; status: string }[] = []) => ({
+  estadoDe: async () => guardada,
+  otrasDelMismo: async () => otras,
+});
+
+test('cancelar la repetida no toca el estado si la guardada sigue viva', async () => {
+  assert.equal(await queHacerConUnaMuerte(stripe('active'), 'sub_a', { id: 'sub_b', status: 'canceled' }), 'ignorar');
+});
+
+test('si la repetida había pisado la guardada, al morir manda la que sigue viva', async () => {
+  const s = stripe(null, [{ id: 'sub_a', status: 'active' }, { id: 'sub_b', status: 'canceled' }]);
+  assert.deepEqual(await queHacerConUnaMuerte(s, 'sub_b', { id: 'sub_b', status: 'canceled' }), { sustituta: 'sub_a' });
+});
+
+test('sin ninguna otra viva se aplica, también si la guardada no existe en Stripe', async () => {
+  assert.equal(await queHacerConUnaMuerte(stripe(null), 'sub_no_existe', { id: 'sub_b', status: 'canceled' }), 'aplicar');
+  assert.equal(await queHacerConUnaMuerte(stripe('canceled', [{ id: 'sub_c', status: 'incomplete' }]), 'sub_a', { id: 'sub_b', status: 'canceled' }), 'aplicar');
+});
+
+test('el aviso de una suscripción viva se aplica sin preguntar nada', async () => {
+  const s = { estadoDe: async () => assert.fail(), otrasDelMismo: async () => assert.fail() };
+  assert.equal(await queHacerConUnaMuerte(s, 'sub_a', { id: 'sub_b', status: 'active' }), 'aplicar');
 });

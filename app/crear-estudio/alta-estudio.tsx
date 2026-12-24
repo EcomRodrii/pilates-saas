@@ -564,6 +564,7 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
           >
             {elegido ? 'Seguir al pago' : 'Entrar en mi estudio'} <ArrowRight size={16} aria-hidden="true" />
           </a>
+          {elegido && <a href="/dashboard" className="mt-3 block text-[13.5px] font-semibold text-muted-foreground underline-offset-2 hover:underline">Prefiero ir a mi panel</a>}
         </div>
       </Marco>
     );
