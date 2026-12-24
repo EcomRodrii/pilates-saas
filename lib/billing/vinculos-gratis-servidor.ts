@@ -74,6 +74,11 @@ export async function borrarRastroDeAlumna(admin: SupabaseClient, studioId: stri
  * y a Sentry: sin vínculos se mide como antes, nunca se deja de medir.
  */
 export async function estudiosVinculadosGratis(admin: SupabaseClient, grupo: readonly string[]): Promise<string[]> {
+  return (await leerVinculadosGratis(admin, grupo)) ?? [];
+}
+
+/** Lo mismo, pero `null` si algo no se lee: para MEDIR, donde un grupo a medias guardaría una cifra baja. */
+export async function leerVinculadosGratis(admin: SupabaseClient, grupo: readonly string[]): Promise<string[] | null> {
   // Solo los vínculos en los que un estudio del grupo es el NUEVO (`studio_id`):
   // el viejo nunca carga con el uso de quien lo copia.
   const { data, error } = await admin.from('vinculos_cuentas_gratis')
@@ -83,13 +88,18 @@ export async function estudiosVinculadosGratis(admin: SupabaseClient, grupo: rea
     Sentry.captureMessage('[plan gratis] no se han podido leer las cuentas vinculadas', {
       level: 'warning', tags: { area: 'billing' }, extra: { grupo, error: error.message },
     });
-    return [];
+    return null;
   }
   const otros = vinculadosDelGrupo(grupo, (data ?? []) as FilaVinculo[]);
   if (otros.length === 0) return [];
   const { data: filas, error: eFilas } = await admin.from('studios')
     .select('id, owner_auth_user_id, subscription_status').in('id', otros);
-  if (eFilas) return [];
+  if (eFilas) {
+    Sentry.captureMessage('[plan gratis] no se han podido leer los estudios vinculados', {
+      level: 'warning', tags: { area: 'billing' }, extra: { grupo, error: eFilas.message },
+    });
+    return null;
+  }
   const gratis = new Set([ESTADO_GRATIS, ESTADO_GRATIS_CERRADO]);
   const ids = new Set<string>();
   const duenas = new Set<string>();
@@ -99,8 +109,14 @@ export async function estudiosVinculadosGratis(admin: SupabaseClient, grupo: rea
     if (f.owner_auth_user_id) duenas.add(f.owner_auth_user_id);
   }
   if (duenas.size > 0) {
-    const { data: hermanos } = await admin.from('studios').select('id')
+    const { data: hermanos, error: eHermanos } = await admin.from('studios').select('id')
       .in('owner_auth_user_id', [...duenas]).in('subscription_status', [ESTADO_GRATIS, ESTADO_GRATIS_CERRADO]);
+    if (eHermanos) {
+      Sentry.captureMessage('[plan gratis] no se han podido leer los estudios vinculados', {
+        level: 'warning', tags: { area: 'billing' }, extra: { grupo, error: eHermanos.message },
+      });
+      return null;
+    }
     for (const h of (hermanos ?? []) as { id: string }[]) ids.add(h.id);
   }
   for (const g of grupo) ids.delete(g);
