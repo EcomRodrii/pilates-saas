@@ -1157,6 +1157,8 @@ export default function ReservarPage() {
   // aplica el descuento al crear el checkout; aquí solo viaja el texto.
   const [mostrarCodigo, setMostrarCodigo] = useState(false);
   const [codigoDescuento, setCodigoDescuento] = useState('');
+  // Comprar un plan sin ficha, lo que el servidor pide antes de cobrar. La edad, si el estudio no admite menores.
+  const [edadPorDeclarar, setEdadPorDeclarar] = useState<PlanTarifa | null>(null);
   // Cuota comprada sin ficha: antes de cobrar se confirma el correo, para no vender una que no se puede entregar.
   const [cuotaPorConfirmar, setCuotaPorConfirmar] = useState<PlanTarifa | null>(null);
 
@@ -2559,6 +2561,7 @@ export default function ReservarPage() {
           socioId: socia?.socioId ?? null,
           // Sin ficha, el correo solo viaja en la cuota y es el de la sesión: el servidor compara los dos.
           socioEmail: socia?.email ?? (plan.tipo === 'MENSUAL' ? correoConfirmado ?? usuarioEmail : null),
+          ...(!socia && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
           socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
           // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
@@ -2596,7 +2599,10 @@ export default function ReservarPage() {
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
         (window.top ?? window).location.href = data.url;
       } else if (data.codigo === 'confirma-correo') {
+        setEdadPorDeclarar(null);
         setCuotaPorConfirmar(plan);
+      } else if (data.codigo === 'EDAD_NO_DECLARADA') {
+        setEdadPorDeclarar(plan);
       } else {
         setStripeError(data.error ?? 'Error al procesar el pago');
       }
@@ -2937,6 +2943,27 @@ export default function ReservarPage() {
         >
           {stripeError}
         </div>
+      )}
+      {edadPorDeclarar && !socia && (
+        <form
+          key={edadPorDeclarar.id}
+          onSubmit={e => { e.preventDefault(); void handleContratarPlan(edadPorDeclarar); }}
+          style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center' }}
+        >
+          <label style={{ width: '100%', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'flex-start', fontSize: 12, color: 'var(--portal-ink)', cursor: 'pointer' }}>
+            <input type="checkbox" required autoFocus checked={mayorDeEdadDecl} onChange={e => setMayorDeEdadDecl(e.target.checked)} />
+            <span style={{ maxWidth: 360 }}>
+              Tengo 18 años o más. {studio?.nombre ?? 'El estudio'} no admite menores; es una declaración tuya, no te pedimos ningún documento.
+            </span>
+          </label>
+          <button
+            type="submit"
+            disabled={stripeLoading !== null}
+            style={{ height: 40, padding: '0 16px', borderRadius: R.pillBtnXs, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)' }}
+          >
+            Continuar al pago
+          </button>
+        </form>
       )}
       {cuotaPorConfirmar && !socia && (
         <ConfirmarCorreoCuota
