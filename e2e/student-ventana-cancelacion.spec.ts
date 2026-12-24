@@ -66,7 +66,7 @@ test.describe('Student PWA · la ventana de cancelación que se le dice', () => 
     await page.getByRole('button', { name: /^Cancelar$/ }).first().click({ timeout: 30_000 });
     const dialogo = page.getByRole('dialog', { name: '¿Cancelar esta clase?' });
     // La frase del cupo solo sale si los planes de la socia han llegado a la pantalla.
-    await expect(dialogo).toContainText('Estás dentro del plazo: esta clase no debería contar en el cupo de tu cuota.', { timeout: 15_000 });
+    await expect(dialogo).toContainText('Estás dentro del plazo: esta clase no cuenta en el cupo de tu cuota.', { timeout: 15_000 });
     await expect(dialogo.getByRole('button', { name: 'Sí, cancelar', exact: true })).toBeVisible();
     expect(await dialogo.innerText()).not.toMatch(/bono|sesión/);
   });

@@ -12,7 +12,7 @@ import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useOnline } from '@/lib/student/useOnline';
 import { useToast } from '@/components/student/ui/Toast';
-import { getClasesConLasMias, getInstructoras, getPlazaFija, getReservas, getBonos } from '@/lib/student/datos';
+import { getClasesConLasMias, getInstructoras, getPlazaFija, getReservas, getReservasConRecuperacion, getBonos } from '@/lib/student/datos';
 import { ClaseFijaVacia, MiClaseFija } from '@/components/student/domain/MiClaseFija';
 import { Button } from '@/components/student/ui/Button';
 import { DialogoDejarClaseFija, type PlazaADejar } from '@/components/student/domain/DialogoDejarClaseFija';
@@ -22,7 +22,7 @@ import { etiquetaDia, euros, fechaCorta, hoyISO, horaFin } from '@/lib/student/f
 import { avisoPenalizacionTardia } from '@/lib/student/clase-fija-vista';
 import { acotarFijasProximas, diaSemanaDe, plazaDeLaReserva } from '@/lib/student/plaza-fija';
 import { TEXTOS_PLAZA_FIJA } from '@/lib/student/plaza-fija-textos';
-import { avisoAntesDeCancelar, mensajeTrasCancelar, pagoDeReserva } from '@/lib/student/cancelar-mensajes';
+import { admiteDevolucion, avisoAntesDeCancelar, gastaClaseSiEsTarde, mensajeTrasCancelar, pagoDeReserva } from '@/lib/student/cancelar-mensajes';
 import { alCalendario } from '@/lib/student/calendario-dispositivo';
 import { Badge, EnCursoBadge } from '@/components/student/ui/Badge';
 import { useAhoraConPlazos } from '@/lib/student/use-ahora';
@@ -77,10 +77,11 @@ export default function MisReservasPage() {
   const [cancelando, setCancelando] = useState(false);
   const [aceptandoId, setAceptandoId] = useState<string | null>(null);
   const cargar = useCallback(async () => {
-    const [reservas, clases, instructoras, plazaFija, bonos] = await Promise.all([
+    const [reservas, clases, instructoras, plazaFija, bonos, conRecuperacion] = await Promise.all([
       getReservas(estudio.slug), getClasesConLasMias(estudio.slug), getInstructoras(estudio.slug), getPlazaFija(estudio.slug), getBonos(estudio.slug),
+      getReservasConRecuperacion(estudio.slug),
     ]);
-    return { reservas, clases, instructoras, plazaFija, bonos };
+    return { reservas, clases, instructoras, plazaFija, bonos, conRecuperacion };
   }, [estudio.slug]);
 
   const { data, estado, reintentar, refrescar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:mis-clases`);
@@ -145,8 +146,12 @@ export default function MisReservasPage() {
   const sel = items.find((x) => x.r.id === cancelId);
   const aviso = sel ? avisoCancelacion(sel.c, estudio.politicaCancelacionHoras) : null;
   const selEsFija = !!sel && sel.r.estado !== 'en-espera' && esClaseFija(sel.r.id);
-  const pago = sel ? pagoDeReserva(sel.r.bonoId, data?.bonos ?? [], sel.c.tipoClaseId) : undefined;
-  const antes = pago && aviso ? avisoAntesDeCancelar(pago, aviso.devolveriaCredito, aviso.horasVentana) : null;
+  const pago = sel ? pagoDeReserva(sel.r.bonoId, data?.bonos ?? [], sel.c.tipoClaseId, data?.conRecuperacion.includes(sel.r.id)) : undefined;
+  const antes = sel && pago && aviso ? avisoAntesDeCancelar(pago, aviso.devolveriaCredito, aviso.horasVentana, {
+    devuelveBono: estudio.devuelveBonoTarde === true,
+    devolucionPosible: admiteDevolucion(sel.r.bonoId, data?.bonos ?? []),
+    gastaClase: gastaClaseSiEsTarde(sel.r.bonoId, data?.bonos ?? [], sel.c.tipoClaseId),
+  }) : null;
   // «Cancelar esta clase» y «Dejar el grupo» son cosas distintas: la plaza fija a la que pertenece esta reserva, por su día y su hora.
   const plazaDeSel = selEsFija && data
     ? plazaDeLaReserva(data.plazaFija.plazas, sel!.c)
@@ -509,10 +514,9 @@ export default function MisReservasPage() {
                 con 24 h propias y 12 del estudio, cancelar 18 h antes pintaba
                 este aviso ámbar —bien— y a la vez decía «quedan menos de 12 h»,
                 que es falso y se contradice solo.
-                Se conserva el «deberías» / «es probable»: el navegador aplica la
-                MISMA regla que el servidor, pero quien decide sigue siendo la
-                base de datos y lo que de verdad pasó se dice después, con su
-                respuesta. */}
+                Se dice lo que tienen decidido el estudio y la
+                tarifa (I-017); lo que de verdad pasó se dice después, con la
+                respuesta del servidor. */}
           </div>
         )}
       </ConfirmationDialog>

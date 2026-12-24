@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, SESION_ID, sembrarSociaCompleta, type OpcionesSocia } from './socia-completa';
+import { SLUG, SESION_ID, SOCIO_ID, sembrarSociaCompleta, type OpcionesSocia } from './socia-completa';
 import { encenderDisenoNuevo } from './diseno-nuevo';
 
 test.beforeEach(({ page }) => encenderDisenoNuevo(page));
@@ -114,6 +114,27 @@ test.describe('Student PWA · ficha de una clase', () => {
     await expect(cv).toContainText('Incluida en tu cuota');
     await expect(cv).toContainText('hasta 2 clases a la semana');
     await expect(cv).not.toContainText(/Te quedan|sesi/);
+  });
+
+  test('en lista de espera con la cuota agotada: lo dice, y salir de la lista no «pierde» ninguna sesión', async ({ page }) => {
+    const aviso = 'Tu cuota no tiene clases disponibles para esta: si se libera una plaza, no se te asignará.';
+    await sembrarSociaCompleta(page, {
+      relojMadrid: true, bono: null, cuota: true,
+      ajustar: (f) => {
+        conZona(f);
+        (f.socia as { reservas: unknown[] }).reservas = [{ id: 'res-2', socioId: SOCIO_ID, sesionId: SESION_ID, estado: 'LISTA_ESPERA', creadoEn: '2026-08-01T09:00:00Z' }];
+      },
+    });
+    // Después del andamiaje: la última ruta registrada es la que contesta.
+    await page.route('**/api/public/cobertura-reserva', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, avisoEspera: aviso }),
+    }));
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    const cv = page.getByTestId('como-vienes');
+    await expect(cv).toContainText(aviso, { timeout: 45_000 });
+    await expect(cv).not.toContainText('Incluida en tu cuota');
+    await expect(page.locator('[data-fila="cancelacion"]')).not.toContainText('sesión');
   });
 
   test('cuota + bono acotado a Reformer: la tarjeta y la hoja dicen CUOTA (la mensual gana), y una sola vez', async ({ page }) => {
