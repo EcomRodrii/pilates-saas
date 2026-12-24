@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { OtpInput } from '@/components/auth/otp-input';
+import { Input } from '@/components/ui/input';
 import { codigoCompleto, formatearCuentaAtras, LONGITUD_OTP } from '@/lib/otp-utils';
 
 // Coincide con `max_frequency` de supabase/config.toml (1 min) — el
@@ -14,7 +15,7 @@ const COOLDOWN_REENVIO_SEGUNDOS = 60;
 export interface OtpVerificacionProps {
   email: string;
   /** Verifica el código contra el servidor. `null` en errorCode = fallo de red/desconocido. */
-  onVerificar: (codigo: string) => Promise<{ error: string | null; errorCode: 'INVALIDO' | 'DEMASIADOS_INTENTOS' | null }>;
+  onVerificar: (codigo: string, contrasena?: string) => Promise<{ error: string | null; errorCode: 'INVALIDO' | 'DEMASIADOS_INTENTOS' | null }>;
   /** El padre ya tiene el captcha resuelto — aquí solo se orquesta el cooldown/feedback. */
   onReenviar: () => Promise<{ error: string | null }>;
   onCambiarEmail: () => void;
@@ -32,13 +33,17 @@ export interface OtpVerificacionProps {
    *  botón (el alta nueva: «al escribir la última, el estudio se monta solo»).
    *  El botón sigue ahí para quien lo busque. */
   verificarAlCompletar?: boolean;
+  /** La contraseña elegida ya no está en memoria (se recargó): se vuelve a pedir, para que siga siendo la suya. */
+  pedirContrasena?: boolean;
 }
 
 type Estado = 'rellenando' | 'verificando' | 'exito' | 'error';
 
 export function OtpVerificacion({
-  email, onVerificar, onReenviar, onCambiarEmail, onVerificado, sinTarjeta, sinCabecera, verificarAlCompletar,
+  email, onVerificar, onReenviar, onCambiarEmail, onVerificado, sinTarjeta, sinCabecera, verificarAlCompletar, pedirContrasena,
 }: OtpVerificacionProps) {
+  const [contrasena, setContrasena] = useState('');
+  const idContrasena = useId();
   const [digitos, setDigitos] = useState<string[]>(Array(LONGITUD_OTP).fill(''));
   const [estado, setEstado] = useState<Estado>('rellenando');
   const [errorMsg, setErrorMsg] = useState('');
@@ -66,11 +71,13 @@ export function OtpVerificacion({
 
   const codigo = codigoCompleto(digitos);
   const bloqueado = segundosBloqueo > 0;
+  // 8 es el mínimo del proyecto.
+  const faltaContrasena = !!pedirContrasena && contrasena.length < 8;
 
   async function verificar(codigoAVerificar: string) {
     setEstado('verificando');
     setErrorMsg('');
-    const r = await onVerificar(codigoAVerificar);
+    const r = await onVerificar(codigoAVerificar, pedirContrasena ? contrasena : undefined);
     if (!r.error) {
       setEstado('exito');
       // Feedback breve y ya — nada de pasos intermedios innecesarios.
@@ -90,7 +97,7 @@ export function OtpVerificacion({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!codigo || estado === 'verificando' || estado === 'exito' || bloqueado) return;
+    if (!codigo || faltaContrasena || estado === 'verificando' || estado === 'exito' || bloqueado) return;
     void verificar(codigo);
   }
 
@@ -135,6 +142,16 @@ export function OtpVerificacion({
         )}
 
         <form onSubmit={handleSubmit}>
+          {pedirContrasena && (
+            <div className="mb-4">
+              <label htmlFor={idContrasena} className="block text-[13px] font-semibold text-[#3A3A34] mb-1.5">Tu contraseña</label>
+              <Input
+                id={idContrasena} type="password" autoComplete="new-password" autoFocus value={contrasena}
+                onChange={(e) => setContrasena(e.target.value)} disabled={estado === 'verificando' || estado === 'exito'}
+              />
+              <p className="mt-1.5 text-[12.5px] text-[#8E8E86]">La que acabas de elegir (8 caracteres o más). Si no la recuerdas, escribe una nueva.</p>
+            </div>
+          )}
           <OtpInput
             valor={digitos}
             onCambiar={d => {
@@ -144,13 +161,13 @@ export function OtpVerificacion({
               // en este cambio (no si ya lo estaba), y nunca bloqueado ni con
               // una comprobación en marcha: el servidor cuenta los intentos.
               const completo = codigoCompleto(d);
-              if (verificarAlCompletar && completo && !codigo && !bloqueado && estado !== 'verificando' && estado !== 'exito') {
+              if (verificarAlCompletar && completo && !codigo && !faltaContrasena && !bloqueado && estado !== 'verificando' && estado !== 'exito') {
                 void verificar(completo);
               }
             }}
             disabled={estado === 'verificando' || estado === 'exito' || bloqueado}
             error={estado === 'error'}
-            autoFocus
+            autoFocus={!pedirContrasena}
           />
 
           <div className="mt-4 min-h-[20px]">
@@ -169,7 +186,7 @@ export function OtpVerificacion({
 
           <button
             type="submit"
-            disabled={!codigo || estado === 'verificando' || estado === 'exito' || bloqueado}
+            disabled={!codigo || faltaContrasena || estado === 'verificando' || estado === 'exito' || bloqueado}
             className="w-full mt-2 py-3 rounded-full text-[14px] font-bold text-white transition-all hover:brightness-110 disabled:opacity-40 flex items-center justify-center gap-2"
             style={{ background: estado === 'exito' ? 'var(--brand-medio, var(--brand))' : 'var(--brand)', color: 'var(--brand-foreground)', boxShadow: '0 10px 22px color-mix(in srgb, var(--brand) 28%, transparent)' }}
           >

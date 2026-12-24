@@ -62,7 +62,9 @@ type AuthContextType = {
   recuperarPassword: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
   establecerPassword: (nueva: string) => Promise<{ error: string | null }>;
   reenviarConfirmacion: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
-  verificarOtpSignup: (email: string, token: string) => Promise<{ error: string | null; errorCode: OtpErrorCode | null }>;
+  verificarOtpSignup: (email: string, token: string, contrasena?: string) => Promise<{ error: string | null; errorCode: OtpErrorCode | null }>;
+  /** ¿Sigue en memoria la contraseña escrita para este correo? Tras recargar, no: la pantalla del código la vuelve a pedir. */
+  recuerdaContrasena: (email: string) => boolean;
   signInWithGoogle: (redirectPath?: string) => Promise<{ error: string | null }>;
   /** «Continuar con Apple» en la web (proveedor `apple` de Supabase, Service ID propio). */
   signInWithApple: (redirectPath?: string) => Promise<{ error: string | null }>;
@@ -484,13 +486,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // hidratan con `setSession` — `onAuthStateChange` se dispara solo y
   // `session`/`user` de este contexto quedan al día, sin más código en cada
   // pantalla que use este flujo.
-  async function verificarOtpSignup(email: string, token: string) {
-    const escrita = contrasenaEscrita.current;
+  const escritaPara = (email: string) =>
+    contrasenaEscrita.current?.email === email.trim().toLowerCase() ? contrasenaEscrita.current.password : null;
+
+  function recuerdaContrasena(email: string) {
+    return escritaPara(email) !== null;
+  }
+
+  async function verificarOtpSignup(email: string, token: string, contrasena?: string) {
+    const suya = contrasena || escritaPara(email);
     const res = await fetch('/api/auth/otp/verificar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // Si este código confirma la cuenta, se queda con la contraseña que se acaba de escribir.
-      body: JSON.stringify({ email, token, ...(escrita?.email === email.trim().toLowerCase() ? { contrasena: escrita.password } : {}) }),
+      body: JSON.stringify({ email, token, ...(suya ? { contrasena: suya } : {}) }),
     });
     const data = await res.json().catch(() => null) as
       | { ok: true; session: { access_token: string; refresh_token: string } }
@@ -546,7 +555,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     session, user: session?.user ?? null, loading,
     signIn, signUp, signOut, updateProfile, updateEmail, updatePassword,
-    recuperarPassword, establecerPassword, reenviarConfirmacion, verificarOtpSignup,
+    recuperarPassword, establecerPassword, reenviarConfirmacion, verificarOtpSignup, recuerdaContrasena,
     signInWithGoogle, signInWithApple, linkGoogle, unlinkGoogle,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [session, loading]);

@@ -20,8 +20,9 @@ export const dynamic = 'force-dynamic';
 // POR EMAIL es fuerza-bruteable en ~10^5 intentos de media rotando IP. Esta
 // ruta añade ESE segundo cerrojo antes de reenviar la petición a gotrue, en dos
 // niveles: por email desde un mismo origen, para que quien se equivoca desde un
-// sitio no agote los intentos de los demás, y por email en total, para que no se
-// pueda probar a ciegas desde muchos. Usa la misma RPC atómica `rate_limit_hit`
+// sitio no agote los intentos de los demás, y por email en total, que limita lo
+// que se puede probar por esta ruta desde muchos (GoTrue tiene además su límite
+// por IP en su propio endpoint). Usa la misma RPC atómica `rate_limit_hit`
 // que el resto del proyecto (I14, lib/rate-limit.ts).
 //
 // El cliente de aquí usa la clave ANON (no service-role): verifyOtp es un
@@ -34,7 +35,7 @@ export const dynamic = 'force-dynamic';
 // aciertas". No se fabrica aquí una distinción que gotrue niega
 // deliberadamente por seguridad: un único mensaje honesto cubre ambos casos.
 const INTENTOS_POR_ORIGEN = { max: 6, windowSeconds: 900 };
-const INTENTOS_POR_EMAIL = { max: 20, windowSeconds: 900 };
+const INTENTOS_POR_EMAIL = { max: 12, windowSeconds: 900 };
 const claveEmail = (email: string) => `otp-verify-email:${email}`;
 const claveOrigen = (email: string, req: Request) => `otp-verify-origen:${email}|${clientIp(req)}`;
 
@@ -135,8 +136,7 @@ export async function POST(req: NextRequest) {
   // siga en pie unos minutos más para un email que ya no lo necesita.
   // La fila se guarda con la clave opaca (HMAC), no con el email en claro: hay
   // que recomponerla igual que la compuso `rateLimit` o el DELETE no toca nada.
-  await soltarCerrojo(email, req);
-
+  // La contraseña, lo primero: cada viaje de más antes de esto alarga el rato con la anterior puesta.
   if (sinConfirmar) {
     try {
       const puesta = await fijarContrasenaAlConfirmar({
@@ -147,6 +147,8 @@ export async function POST(req: NextRequest) {
       return errorInterno('auth/otp/verificar:contrasena', err, terminar);
     }
   }
+
+  await soltarCerrojo(email, req);
 
   // Solo lo estrictamente necesario para que el navegador rehidrate la
   // sesión con `setSession()` — nunca se registra el token en logs (Next.js

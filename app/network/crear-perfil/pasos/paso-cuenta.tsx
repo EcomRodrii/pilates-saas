@@ -18,6 +18,7 @@ import { PASOS_ONBOARDING as PASOS } from '@/lib/network/pasos-onboarding';
 
 export function PasoCuenta({
   emailOtp,
+  pedirContrasena,
   nombreCuenta, setNombreCuenta,
   emailCuenta, setEmailCuenta,
   passwordCuenta, setPasswordCuenta,
@@ -33,6 +34,7 @@ export function PasoCuenta({
   onVerificado,
 }: {
   emailOtp: string | null;
+  pedirContrasena: boolean;
   nombreCuenta: string; setNombreCuenta: (v: string) => void;
   emailCuenta: string; setEmailCuenta: (v: string) => void;
   passwordCuenta: string; setPasswordCuenta: (v: string) => void;
@@ -41,7 +43,7 @@ export function PasoCuenta({
   conectandoGoogle: boolean; conectarConGoogle: () => void;
   captcha: React.ReactNode;
   crearCuenta: (e: React.FormEvent) => void;
-  verificarOtpSignup: (email: string, token: string) => Promise<{ error: string | null; errorCode: 'INVALIDO' | 'DEMASIADOS_INTENTOS' | null }>;
+  verificarOtpSignup: (email: string, token: string, contrasena?: string) => Promise<{ error: string | null; errorCode: 'INVALIDO' | 'DEMASIADOS_INTENTOS' | null }>;
   pedirToken: () => Promise<string | null>;
   reenviarConfirmacion: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
   onCambiarEmail: () => void;
@@ -55,7 +57,8 @@ export function PasoCuenta({
         <Link href="/network" className="inline-flex mb-8"><LogoTentare formato="horizontal" tinta="tinta" producto="network" titulo="Tentare Network" alto={24} decorativo /></Link>
         <OtpVerificacion
           email={emailOtp}
-          onVerificar={codigo => verificarOtpSignup(emailOtp, codigo)}
+          pedirContrasena={pedirContrasena}
+          onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
           onReenviar={async () => {
             const token = await pedirToken();
             if (token === null) return { error: ERROR_CAPTCHA };

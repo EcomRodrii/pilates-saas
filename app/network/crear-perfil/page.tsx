@@ -63,7 +63,7 @@ import { PasoRevisar } from './pasos/paso-revisar';
 import { PasoPublicar } from './pasos/paso-publicar';
 
 export default function CrearPerfilNetworkPage() {
-  const { user, loading: cargandoSesion, signUp, signInWithGoogle, verificarOtpSignup, reenviarConfirmacion } = useAuth();
+  const { user, loading: cargandoSesion, signUp, signInWithGoogle, verificarOtpSignup, recuerdaContrasena, reenviarConfirmacion } = useAuth();
 
   // ── Paso 01: cuenta (sin sesión todavía) ──────────────────────────────
   const [nombreCuenta, setNombreCuenta] = useState('');
@@ -302,6 +302,7 @@ export default function CrearPerfilNetworkPage() {
     return (
       <PasoCuenta
         emailOtp={emailOtp}
+        pedirContrasena={!!emailOtp && !recuerdaContrasena(emailOtp)}
         nombreCuenta={nombreCuenta} setNombreCuenta={setNombreCuenta}
         emailCuenta={emailCuenta} setEmailCuenta={setEmailCuenta}
         passwordCuenta={passwordCuenta} setPasswordCuenta={setPasswordCuenta}

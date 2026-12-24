@@ -16,8 +16,12 @@ const admin = clienteAdminLocal();
 const ANTERIOR = 'Anterior-12345!';
 const creadas: string[] = [];
 let ruta: typeof import('../../app/api/auth/otp/verificar/route.ts');
+let anularContrasenaSinConfirmar: typeof import('../../lib/auth/primera-confirmacion.ts')['anularContrasenaSinConfirmar'];
 
-before(async () => { ruta = await import('../../app/api/auth/otp/verificar/route.ts'); });
+before(async () => {
+  ruta = await import('../../app/api/auth/otp/verificar/route.ts');
+  ({ anularContrasenaSinConfirmar } = await import('../../lib/auth/primera-confirmacion.ts'));
+});
 after(async () => { for (const id of creadas) await admin.auth.admin.deleteUser(id).catch(() => {}); });
 
 async function cuenta(confirmada: boolean) {
@@ -69,6 +73,20 @@ test('a una cuenta ya confirmada no se le toca la contraseña', async () => {
   assert.equal(await entraCon(email, 'Otra-cualquiera-789!'), false);
 });
 
+test('antes de un enlace del servidor, una cuenta sin confirmar se queda sin la contraseña anterior', async () => {
+  const email = await cuenta(false);
+  await anularContrasenaSinConfirmar(admin, email);
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
+  assert.ifError(error);
+  // El enlace sigue sirviendo y confirma la cuenta; la contraseña de antes ya no.
+  assert.ifError((await clienteAnonLocal().auth.verifyOtp({ token_hash: data.properties!.hashed_token, type: 'email' })).error);
+  assert.equal(await entraCon(email, ANTERIOR), false);
+
+  const confirmada = await cuenta(true);
+  await anularContrasenaSinConfirmar(admin, confirmada);
+  assert.equal(await entraCon(confirmada, ANTERIOR), true);
+});
+
 test('seis fallos desde un sitio no frenan a otro; el total del correo sí tiene techo', async () => {
   const email = await cuenta(true);
   const mal = (desde?: string) => verificar({ email, token: '000000' }, desde);
@@ -80,7 +98,7 @@ test('seis fallos desde un sitio no frenan a otro; el total del correo sí tiene
   assert.equal(otro.status, 400);
   assert.equal(otro.body.intentosRestantes, 5);
 
-  // Van 7 de los 20 del correo: 13 más, cada uno desde un sitio nuevo, y ahí se cierra para todos.
-  for (let i = 0; i < 13; i++) assert.equal((await mal()).status, 400);
+  // Van 7 de los 12 del correo: 5 más, cada uno desde un sitio nuevo, y ahí se cierra para todos.
+  for (let i = 0; i < 5; i++) assert.equal((await mal()).status, 400);
   assert.equal((await mal()).status, 429);
 });

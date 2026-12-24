@@ -195,6 +195,8 @@ test.describe('Cuando el código no cuela', () => {
 
     await expect(page.getByRole('heading', { name: /Escribe el código/ })).toBeVisible();
     await expect(page.getByText('ana@example.com').first()).toBeVisible();
+    // La contraseña no se guarda en el navegador: se pide otra vez.
+    await expect(page.getByLabel('Tu contraseña')).toBeVisible();
   });
 
   test('email ya registrado: no se promete ningún código', async ({ page }) => {

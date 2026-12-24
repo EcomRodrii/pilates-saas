@@ -115,7 +115,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const router = useRouter();
   // La piel nueva (marco oscuro, logo, una tarjeta; `LOGIN_NUEVO`, como el login): solo cambia cómo se pinta.
   const foco = piel;
-  const { signUp, verificarOtpSignup, reenviarConfirmacion, session, user, loading: cargandoSesion, signOut } = useAuth();
+  const { signUp, verificarOtpSignup, recuerdaContrasena, reenviarConfirmacion, session, user, loading: cargandoSesion, signOut } = useAuth();
   const { widget: captcha, pedirToken } = useCaptcha();
 
   const [datos, setDatos] = useState<DatosRegistro>({ nombre: '', email: '', contrasena: '' });
@@ -483,7 +483,8 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
         {/* El MISMO componente que /login y Network: el código, el reenvío, el cambio de email y el bloqueo. */}
         <OtpVerificacion
           email={emailOtp}
-          onVerificar={(codigo) => verificarOtpSignup(emailOtp, codigo)}
+          pedirContrasena={!recuerdaContrasena(emailOtp)}
+          onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
           onReenviar={async () => {
             const token = await pedirToken();
             if (token === null) return { error: ERROR_CAPTCHA };
@@ -541,7 +542,8 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                 escribir la sexta cifra. */}
             <OtpVerificacion
               email={emailOtp}
-              onVerificar={(codigo) => verificarOtpSignup(emailOtp, codigo)}
+              pedirContrasena={!recuerdaContrasena(emailOtp)}
+              onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
               onReenviar={async () => {
                 const token = await pedirToken();
                 if (token === null) return { error: ERROR_CAPTCHA };
