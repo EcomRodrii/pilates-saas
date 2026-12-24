@@ -454,7 +454,7 @@ export default function ReservarPage() {
   // con el slug de semilla: siempre la misma para cada estudio, y la misma que
   // en la app.
   const heroFoto = imagenDeEstudio('portada', studio?.imagenBienvenidaUrl, slug);
-  const { socia, usuarioEmail, autenticado, segundoPaso, enviarEnlace, loginConPassword, logout, refrescar } = useSociaSession(slug);
+  const { socia, usuarioEmail, autenticado, isLoading: sesionCargando, errorSesion, segundoPaso, enviarEnlace, loginConPassword, logout, refrescar } = useSociaSession(slug);
   // Con la verificación en dos pasos activada y sin pasarla, el código se
   // escribe en la app del estudio (misma sesión) y se vuelve aquí mismo. El
   // servidor no le daría nada personal hasta entonces.
@@ -1220,12 +1220,12 @@ export default function ReservarPage() {
       } else {
         setFichaSesionId(sesionDeepLink);
       }
-    } else if (autenticado && searchParams.get('acceso') === '1') {
+    } else if ((autenticado || errorSesion) && searchParams.get('acceso') === '1') {
       deepLinkHecho.current = true;
       openBooking('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, autenticado, sesiones, searchParams]);
+  }, [mounted, autenticado, errorSesion, sesiones, searchParams]);
 
   // Login con contraseña (loginConPassword, sin viaje de email): a diferencia
   // del magic link, no navega la página ni añade ?sesion=/?acceso=1 a la URL,
@@ -1233,11 +1233,27 @@ export default function ReservarPage() {
   // esto, tras un login con contraseña correcto el modal se quedaba clavado
   // en el paso 'login' (autenticado/socia se actualizan, pero nada vuelve a
   // llamar a openBooking() para decidir el siguiente paso).
+  //
+  // También cuando el paso se pidió SIN saber aún quién es (`pasoPendienteRef`):
+  // decidirlo entonces trataba a una alumna como nueva, o como invitada que paga
+  // teniendo bono. Y con el contrato: su ficha completa (`socios`) llega después
+  // que la sesión, y quien ya lo aceptó se quedaba en ese paso.
+  const pasoPendienteRef = useRef(false);
   useEffect(() => {
-    if (bookingSesionId === null || loginStep !== 'login' || !autenticado) return;
+    if (bookingSesionId === null || firmando || confirmando) return;
+    if (sesionCargando) {
+      // Otra cuenta a mitad de reserva: lo ya decidido era de la anterior.
+      if (loginStep === 'registro' || loginStep === 'contrato' || loginStep === 'confirm') openBooking(bookingSesionId);
+      return;
+    }
+    if (errorSesion) return;
+    const porDecidir = loginStep === 'login' && (autenticado || pasoPendienteRef.current);
+    const contratoYaAceptado = loginStep === 'contrato'
+      && !!socia && !!socios.find(s => s.id === socia.socioId)?.aceptacionContrato;
+    if (!porDecidir && !contratoYaAceptado) return;
     openBooking(bookingSesionId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autenticado, socia]);
+  }, [autenticado, socia, socios, sesionCargando, errorSesion, firmando, confirmando]);
 
   // Retorno de Stripe tras comprar un plan (ver lib/billing/origen-pago.ts,
   // urlsDeRetorno: `${appUrl}/reservar/${slug}?compra=ok|cancelada`). Antes
@@ -1928,7 +1944,15 @@ export default function ReservarPage() {
     setDatosError('');
     setDatosInfoAdicional({ genero: '', comoConociste: '', codigoPostal: '', fechaNacimiento: '' });
     setPagoWebSinLogin(false);
-    if (!autenticado) {
+    pasoPendienteRef.current = sesionCargando;
+    if (sesionCargando) {
+      setLoginStep('login'); // «Comprobando tu cuenta…»; lo decide el efecto de arriba
+    } else if (errorSesion) {
+      // Tiene sesión pero no se ha podido comprobar: ni nueva ni invitada. Se
+      // vuelve a preguntar; si contesta, el efecto de arriba la lleva a su paso.
+      setLoginStep('login');
+      void refrescar();
+    } else if (!autenticado) {
       // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md
       // §2/§3): si esta clase exige plan y hay algo comprable que la cubre
       // (clase suelta o bono, ver `planesComprablesParaReservar`), el pago
@@ -2042,6 +2066,7 @@ export default function ReservarPage() {
   // ("¿Ya tienes contraseña?"/"Prefiero el enlace"), lo que se leía como
   // dos pantallas de acceso en vez de una.
   async function handleContinuarAcceso() {
+    if (sesionCargando) return;
     if (loginPassword.trim()) {
       await handleLoginConPassword();
     } else {
@@ -4387,7 +4412,7 @@ export default function ReservarPage() {
           loginStep === 'done' ? (pagoWebSinLogin ? tituloPagoWeb : (textosReservar.confirmacion || '¡Reserva confirmada!'))
           : loginStep === 'espera' ? '¡En lista de espera!'
           : loginStep === 'pendiente' ? 'Pendiente de aprobación'
-          : loginStep === 'login' ? (enlaceEnviado ? 'Revisa tu email' : 'Entra para reservar')
+          : loginStep === 'login' ? (enlaceEnviado ? 'Revisa tu email' : sesionCargando ? 'Comprobando tu cuenta…' : 'Entra para reservar')
           : loginStep === 'datos' ? 'Tus datos'
           : loginStep === 'pago' ? 'Pagar y reservar'
           : loginStep === 'registro' ? '¿Cómo te llamas?'
@@ -4428,10 +4453,10 @@ export default function ReservarPage() {
         // lleva su propio CTA dentro de la tarjeta de pago.
         footer={
           loginStep === 'login' && !enlaceEnviado ? (
-            <button onClick={handleContinuarAcceso} disabled={!loginForm.email || enviandoEnlace || enviandoLoginPassword}
+            <button onClick={handleContinuarAcceso} disabled={!loginForm.email || enviandoEnlace || enviandoLoginPassword || sesionCargando}
               className={BOTON_PRIMARIO}
               style={{ backgroundColor: PRIMARY }}>
-              {enviandoLoginPassword ? 'Entrando…' : enviandoEnlace ? 'Enviando…' : loginPassword.trim() ? 'Iniciar sesión →' : 'Continuar →'}
+              {sesionCargando ? 'Comprobando tu cuenta…' : enviandoLoginPassword ? 'Entrando…' : enviandoEnlace ? 'Enviando…' : loginPassword.trim() ? 'Iniciar sesión →' : 'Continuar →'}
             </button>
           ) : loginStep === 'registro' ? (
             <button onClick={handleRegistroNombre} disabled={!loginForm.nombre.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)}
@@ -4757,13 +4782,14 @@ export default function ReservarPage() {
               <div className="paso-anim">
                 {!enlaceEnviado ? (
                   <>
-                    <h2 className="text-[var(--portal-ink)] font-[var(--font-display),Georgia,serif] font-normal text-lg mb-1">Entra para reservar</h2>
+                    <h2 className="text-[var(--portal-ink)] font-[var(--font-display),Georgia,serif] font-normal text-lg mb-1">{sesionCargando ? 'Comprobando tu cuenta…' : 'Entra para reservar'}</h2>
                     {descripcionAlElegir && (
                       <div className="mb-3">
                         <p className="text-[var(--portal-ink)] text-sm font-bold">{bookingSesion?.tipo?.nombre}</p>
                         <p className="text-[var(--portal-muted)]" style={{ fontSize: 13, lineHeight: 1.55, marginTop: 4, whiteSpace: 'pre-line' }}>{descripcionAlElegir}</p>
                       </div>
                     )}
+                    <div hidden={sesionCargando}>
                     <p className="text-[var(--portal-muted-2)] text-sm mb-5">
                       Escribe tu contraseña si ya la tienes, o solo tu email y te enviamos un correo para entrar.
                     </p>
@@ -4785,7 +4811,12 @@ export default function ReservarPage() {
                       autoComplete="current-password"
                       className="w-full rounded-xl px-4 py-3 text-base text-[var(--portal-ink)] placeholder:text-[var(--portal-muted)] outline-none border border-[var(--portal-line)] focus:border-[var(--portal-ink)] transition-colors mb-3"
                       style={{ backgroundColor: 'var(--portal-surface-2)' }} />
-                    {loginError && <p className="text-destructive text-sm mb-3" style={{ color: colorPeligro }}>{loginError}</p>}
+                    {(loginError || errorSesion) && (
+                      <p role="alert" className="text-destructive text-sm mb-3" style={{ color: colorPeligro }}>
+                        {loginError || 'No hemos podido comprobar tu cuenta. Vuelve a las clases y elígela otra vez, o entra de nuevo aquí.'}
+                      </p>
+                    )}
+                    </div>
                     {/* Sin margen propio: mide 0 px salvo que Cloudflare pida
                         resolver algo a mano. El CTA vive en el `footer` de
                         `PublicSheet`, anclado abajo del sheet. */}
@@ -4817,8 +4848,8 @@ export default function ReservarPage() {
                         className="w-full rounded-xl px-4 py-3 text-base text-center tracking-[0.3em] text-[var(--portal-ink)] placeholder:tracking-normal placeholder:text-[var(--portal-muted)] outline-none border border-[var(--portal-line)] focus:border-[var(--portal-ink)] transition-colors"
                         style={{ backgroundColor: 'var(--portal-surface-2)' }} />
                       {codigoCorreo.error && <p role="alert" className="text-destructive text-sm" style={{ color: colorPeligro }}>{codigoCorreo.error}</p>}
-                      <button type="submit" disabled={codigoCorreo.verificando} className={BOTON_PRIMARIO}>
-                        {codigoCorreo.verificando ? 'Comprobando…' : 'Entrar con el código'}
+                      <button type="submit" disabled={codigoCorreo.verificando || sesionCargando} className={BOTON_PRIMARIO}>
+                        {codigoCorreo.verificando || sesionCargando ? 'Comprobando…' : 'Entrar con el código'}
                       </button>
                       <p className="text-[var(--portal-muted-2)] text-sm text-center">
                         {codigoCorreo.reenviado && codigoCorreo.espera > 0

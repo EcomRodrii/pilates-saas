@@ -6,6 +6,7 @@ import { captchaGastado } from './auth/captcha-usado.ts';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
+import { esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 import { sessionIdWidget } from './reservar/eventos.ts';
 import { origenDeVisita } from './reservar/origen-sesion.ts';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from './reservar/vista-previa-sin-escrituras.ts';
@@ -37,6 +38,8 @@ export function useSociaSession(slug: string) {
   // pasado: la página la manda a la pantalla del código de la app del estudio
   // (misma sesión: `/reservar` y la app comparten `supabasePortal`).
   const [segundoPaso, setSegundoPaso] = useState(false);
+  // Hay sesión, pero no se ha podido preguntar de quién es (sin red, 5xx).
+  const [errorSesion, setErrorSesion] = useState(false);
 
   // El ref se actualiza en un efecto, no en el cuerpo del render: escribir un
   // ref mientras se renderiza rompe si React descarta ese render. El
@@ -46,18 +49,50 @@ export function useSociaSession(slug: string) {
   const recargarRef = useRef(recargarPublico);
   useEffect(() => { recargarRef.current = recargarPublico; }, [recargarPublico]);
 
+  // Dos resoluciones pueden cruzarse (entrar mientras se renueva la sesión,
+  // cambiar de cuenta en otra pestaña): solo escribe la última que empezó.
+  const turnoRef = useRef(0);
+  /** La cuenta de la que ya contestó el servidor, con ficha o sin ella. */
+  const conocidaRef = useRef<string | null>(null);
+  /** La cuenta cuyos datos (ficha, bonos, reservas) tiene cargados el estudio. */
+  const datosDeRef = useRef<string | null>(null);
+
   const resolver = useCallback(async () => {
-    const { data: { session: sb } } = await supabasePortal.auth.getSession();
+    const turno = ++turnoRef.current;
+    const atrasada = () => turno !== turnoRef.current;
+    // `usuarioEmail` es lo que hace `autenticado`: va SIEMPRE junto a `socia`,
+    // nunca antes. «Ha entrado» sin saber aún si tiene ficha se leía como «es
+    // nueva», y a una alumna del estudio se le pedía el nombre al reservar.
+    const fijar = (correo: string | null, ficha: SociaSesion | null, extra?: { segundoPaso?: boolean; error?: boolean }) => {
+      setUsuarioEmail(correo); setSocia(ficha);
+      setSegundoPaso(extra?.segundoPaso === true); setErrorSesion(extra?.error === true);
+      setIsLoading(false);
+      if (!ficha) { try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ } }
+      // Con ficha, a por sus datos; y si los cargados son de otra cuenta, fuera.
+      const deOtra = datosDeRef.current !== null && datosDeRef.current !== conocidaRef.current;
+      datosDeRef.current = ficha ? conocidaRef.current : null;
+      if (ficha || deOtra) recargarRef.current?.();
+    };
+
+    const leida = await supabasePortal.auth.getSession().catch((error: unknown) => ({ data: { session: null }, error }));
+    if (atrasada()) return;
+    const sb = leida.data.session;
     if (!sb?.access_token) {
-      setSocia(null); setUsuarioEmail(null); setIsLoading(false);
-      try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
+      // Sin poder renovarla por la red tampoco se sabe si ha entrado.
+      conocidaRef.current = null;
+      fijar(null, null, { error: esFalloTransitorioDeRefresh(leida.error) });
       return;
     }
+    const cuenta = sb.user?.id ?? sb.access_token;
+    const correo = sb.user?.email ?? null;
+    // Otra cuenta: lo de la anterior no se enseña ni un momento con la sesión nueva.
+    // Y mientras no se sepa quién es, `isLoading`: quien decide un paso, espera.
+    if (conocidaRef.current !== cuenta) { conocidaRef.current = null; setUsuarioEmail(null); setSocia(null); setIsLoading(true); }
+
     // Antes de dar la sesión por buena (sin la verificación activada, no va a la red).
     const paso = await pasoDelPortal(sb.access_token);
-    setUsuarioEmail(sb.user?.email ?? null);
-    if (paso === 'dos-pasos') { setSocia(null); setSegundoPaso(true); setIsLoading(false); return; }
-    setSegundoPaso(false);
+    if (atrasada()) return;
+    if (paso === 'dos-pasos') { fijar(correo, null, { segundoPaso: true }); return; }
     try {
       const res = await fetch('/api/public/session', {
         method: 'POST',
@@ -66,27 +101,37 @@ export function useSociaSession(slug: string) {
       });
       if (res.ok) {
         const data = await res.json() as SociaSesion;
-        setSocia(data);
+        if (atrasada()) return;
+        conocidaRef.current = cuenta;
+        fijar(correo, data);
         try { localStorage.setItem('ps_portal_socia', JSON.stringify(data)); } catch { /* ignore */ }
-        setIsLoading(false);
-        recargarRef.current?.();
-      } else {
-        if (res.status === 401) {
-          const r = await res.json().catch(() => null) as { codigo?: string } | null;
-          if (r?.codigo === CODIGO_SEGUNDO_PASO) { setSocia(null); setSegundoPaso(true); setIsLoading(false); return; }
-        }
-        // Autenticada pero aún no es socia de este estudio (walk-in).
-        setSocia(null);
-        try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
-        setIsLoading(false);
+        return;
       }
+      if (res.status === 401) {
+        const r = await res.json().catch(() => null) as { codigo?: string } | null;
+        if (atrasada()) return;
+        if (r?.codigo === CODIGO_SEGUNDO_PASO) { fijar(correo, null, { segundoPaso: true }); return; }
+        // Sin ese código es lo mismo que un 5xx: el servidor contesta 401 también
+        // cuando no ha podido preguntar por la sesión (`usuarioConToken`).
+      }
+      if (res.status === 404) {
+        if (atrasada()) return;
+        // Autenticada pero aún no es socia de este estudio (walk-in).
+        conocidaRef.current = cuenta;
+        fijar(correo, null);
+        return;
+      }
+      throw new Error(`public/session ${res.status}`);
     } catch {
-      setSocia(null); setIsLoading(false);
+      if (atrasada()) return;
+      // Sin red o con un fallo del servidor NO se sabe si tiene ficha: ni se la
+      // toma por nueva, ni se olvida lo que ya se sabía de esta misma cuenta.
+      if (conocidaRef.current === cuenta) { setIsLoading(false); return; }
+      fijar(null, null, { error: true });
     }
   }, [slug]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Se suscribe a onAuthStateChange de Supabase. Sistema externo.
     resolver();
     const { data: sub } = supabasePortal.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'MFA_CHALLENGE_VERIFIED') resolver();
@@ -164,8 +209,9 @@ export function useSociaSession(slug: string) {
   const logout = useCallback(async () => {
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
-    setSocia(null); setUsuarioEmail(null); setSegundoPaso(false);
+    turnoRef.current += 1; conocidaRef.current = null;
+    setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setErrorSesion(false); setIsLoading(false);
   }, []);
 
-  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, enviarEnlace, loginConPassword, establecerPassword, logout, refrescar: resolver };
+  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, errorSesion, segundoPaso, enviarEnlace, loginConPassword, establecerPassword, logout, refrescar: resolver };
 }

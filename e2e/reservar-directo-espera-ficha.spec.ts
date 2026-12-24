@@ -1,0 +1,196 @@
+import { test, expect, type Page } from '@playwright/test';
+import { SLUG, SESION_ID, SOCIO_ID, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Una alumna que YA es del estudio no puede acabar en «¿Cómo te llamas?».
+//
+// `useSociaSession` daba la sesión por buena (`autenticado`) antes de que
+// `/api/public/session` contestara si hay ficha. En ese hueco /reservar elegía
+// el primer paso con `socia === null`, lo tomaba por una alumna nueva y se
+// quedaba ahí: nada vuelve a decidir el paso cuando la ficha llega.
+//
+// El hueco suele durar milisegundos (en CI salía a ratos). Aquí la respuesta se
+// RETIENE hasta que el horario está pintado, que es el peor orden posible.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// La primera carga de /reservar en CI es larga; el límite no cambia lo que se comprueba.
+test.describe.configure({ timeout: 180_000 });
+test.use({ timezoneId: 'Europe/Madrid' });
+
+/** Retiene `/api/public/session` hasta `soltar()`; `pedidas()` dice si llegó a salir. */
+async function retenerFicha(page: Page) {
+  let pedidas = 0;
+  let soltar = () => {};
+  const suelta = new Promise<void>((r) => { soltar = r; });
+  await page.route('**/api/public/session', async (r) => { pedidas += 1; await suelta; await r.fallback(); });
+  return { soltar: () => soltar(), pedidas: () => pedidas };
+}
+
+/** Apunta si el título llega a pintarse aunque sea un instante. */
+async function vigilar(page: Page, titulo: string) {
+  await page.addInitScript((t) => {
+    const w = window as unknown as { __visto: boolean };
+    w.__visto = false;
+    new MutationObserver(() => {
+      if ([...document.querySelectorAll('h1, h2, h3')].some((h) => h.textContent?.trim() === t)) w.__visto = true;
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  }, titulo);
+  return () => page.evaluate(() => (window as unknown as { __visto: boolean }).__visto);
+}
+
+test('enlace directo a una clase: espera a la ficha y abre «Confirma tu plaza»', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  const ficha = await retenerFicha(page);
+  const vioRegistro = await vigilar(page, '¿Cómo te llamas?');
+
+  await page.goto(`/reservar/${SLUG}?sesion=${SESION_ID}&directo=1`);
+  // Este título solo sale con la clase ya cargada y la ficha sin contestar.
+  await expect(page.getByRole('heading', { name: 'Comprobando tu cuenta…' })).toBeVisible({ timeout: 150_000 });
+  expect(ficha.pedidas()).toBeGreaterThan(0);
+  ficha.soltar();
+
+  await expect(page.getByRole('heading', { name: 'Confirma tu plaza' })).toBeVisible({ timeout: 30_000 });
+  expect(await vioRegistro(), 'se le pidió el nombre a quien ya es alumna').toBe(false);
+});
+
+const DIRECTO = `/reservar/${SLUG}?sesion=${SESION_ID}&directo=1`;
+const titulo = (page: Page, t: string) => page.getByRole('heading', { name: t });
+const usuario = (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
+
+test('entrar con contraseña a mitad de reservar: ni el nombre ni el contrato que ya aceptó', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true, sinSesion: true });
+  // Como el servidor: su ficha solo viaja con su sesión. Y aquí tarda, que es cuando se quedaba en el contrato.
+  await page.route('**/api/public/studio-data', async (r) => {
+    const conSesion = !!r.request().headers()['authorization'];
+    if (conSesion) await new Promise((ok) => setTimeout(ok, 800));
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(conSesion ? fixtureSociaLista() : { ...fixtureSociaLista(), socia: null }) });
+  });
+  let entradas = 0;
+  await page.route('**/auth/v1/token**', (r) => {
+    if (r.request().method() === 'POST') entradas += 1;
+    return r.fulfill({
+      status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      body: JSON.stringify({ access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user: usuario('auth-e2e', 'socia-e2e@test.com') }),
+    });
+  });
+  const ficha = await retenerFicha(page);
+  const vioRegistro = await vigilar(page, '¿Cómo te llamas?');
+
+  await page.goto(DIRECTO);
+  await expect(titulo(page, 'Entra para reservar')).toBeVisible({ timeout: 150_000 });
+  await page.getByPlaceholder(/tu email/i).fill('socia-e2e@test.com');
+  await page.getByPlaceholder(/contraseña/i).fill('clave-de-prueba-e2e');
+  await page.getByRole('button', { name: /iniciar sesión/i }).dblclick();
+  await expect.poll(ficha.pedidas, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1_000);
+  ficha.soltar();
+
+  await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
+  expect(await vioRegistro(), 'se le pidió el nombre a quien ya es alumna').toBe(false);
+  expect(entradas, 'el doble clic entró dos veces').toBe(1);
+});
+
+// El 401 sin código es lo que contesta el servidor cuando no ha podido preguntar por la sesión.
+for (const estado of [500, 401]) test(`si no se puede comprobar la cuenta (${estado}), se dice; al reintentar sigue donde iba, y el doble clic reserva una vez`, async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  let falla = true;
+  let fallos = 0;
+  await page.route('**/api/public/session', (r) => {
+    if (!falla) return r.fallback();
+    fallos += 1;
+    return r.fulfill({ status: estado, contentType: 'application/json', body: JSON.stringify({ error: 'No se ha podido iniciar sesión.' }) });
+  });
+  let reservas = 0;
+  await page.route('**/api/public/reserva', async (r) => {
+    reservas += 1;
+    await new Promise((ok) => setTimeout(ok, 500));
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, estado: 'CONFIRMADA' }) });
+  });
+  const vioRegistro = await vigilar(page, '¿Cómo te llamas?');
+
+  await page.goto(DIRECTO);
+  await expect(page.getByText(/No hemos podido comprobar tu cuenta/)).toBeVisible({ timeout: 150_000 });
+  expect(fallos).toBeGreaterThan(0);
+  expect(await vioRegistro(), 'un fallo del servidor no es «eres nueva»').toBe(false);
+
+  falla = false;
+  await page.getByRole('button', { name: 'Volver a las clases' }).click();
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
+  await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Confirmar reserva' }).dblclick();
+  await expect.poll(() => reservas).toBeGreaterThan(0);
+  await page.waitForTimeout(1_000);
+  expect(reservas, 'el doble clic reservó dos veces').toBe(1);
+});
+
+test('cambio de cuenta con la primera respuesta en vuelo: manda la última cuenta', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  let soltarA = () => {};
+  const sueltaA = new Promise<void>((ok) => { soltarA = ok; });
+  const pedidas: string[] = [];
+  await page.route('**/api/public/session', async (r) => {
+    const esB = r.request().headers()['authorization'] === 'Bearer e2e-token-b';
+    pedidas.push(esB ? 'B' : 'A');
+    if (!esB) await sueltaA;
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB
+      ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
+      : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) });
+  });
+  const base = fixtureSociaLista();
+  await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(
+    r.request().headers()['authorization'] === 'Bearer e2e-token-b'
+      ? { ...base, socia: { ...base.socia, socio: { ...base.socia.socio, id: 'socio-b', studioId: STUDIO_ID, nombre: 'Berta Otra', email: 'berta@example.com' } } }
+      : base) }));
+
+  await page.goto(DIRECTO);
+  await expect(titulo(page, 'Comprobando tu cuenta…')).toBeVisible({ timeout: 150_000 });
+  expect(pedidas).toContain('A');
+  // Otra pestaña entra con otra cuenta: auth-js lo reparte por este canal.
+  await page.evaluate((user) => {
+    const session = { access_token: 'e2e-token-b', refresh_token: 'e2e-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user };
+    localStorage.setItem('sb-portal-auth', JSON.stringify(session));
+    new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session });
+  }, usuario('auth-b', 'berta@example.com'));
+
+  await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Berta Otra/).first()).toBeVisible();
+  soltarA();
+  await page.waitForTimeout(1_000);
+  expect(pedidas).toContain('B');
+  await expect(page.getByText(/Berta Otra/).first()).toBeVisible();
+  await expect(page.getByText(/Ana Test/)).toHaveCount(0);
+});
+
+test('sin sesión, el enlace directo sigue llevando a entrar', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true, sinSesion: true });
+  await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...fixtureSociaLista(), socia: null }) }));
+  await page.goto(DIRECTO);
+  await expect(titulo(page, 'Entra para reservar')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText(/No hemos podido comprobar tu cuenta/)).toHaveCount(0);
+});
+
+test('tocar una clase de pago antes de que llegue la ficha: con bono no se le cobra como invitada', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  // Lo que hace falta para que a una invitada se le ofrezca pagar sin entrar.
+  const base = fixtureSociaLista();
+  await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+    ...base,
+    studio: { ...base.studio, stripeAccountId: 'acct_e2e' },
+    planesTarifa: [
+      { id: 'p-suelta', studioId: STUDIO_ID, nombre: 'Clase suelta', tipo: 'PUNTUAL', precio: 15, sesiones: 1, activo: true },
+      { id: 'p-bono', studioId: STUDIO_ID, nombre: 'Bono 10', tipo: 'BONO', precio: 90, sesiones: 10, activo: true },
+    ],
+    socia: { ...base.socia, suscripciones: [{ id: 'sus-1', studioId: STUDIO_ID, socioId: SOCIO_ID, planId: 'p-bono', estado: 'ACTIVA', fechaInicio: '2026-08-01', fechaFin: null, sesionesRestantes: 5, stripeSubscriptionId: null }] },
+  }) }));
+  const ficha = await retenerFicha(page);
+  const vioPago = await vigilar(page, 'Tus datos');
+
+  await page.goto(`/reservar/${SLUG}?tab=clases`);
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 150_000 });
+  await expect(titulo(page, 'Comprobando tu cuenta…')).toBeVisible({ timeout: 30_000 });
+  expect(ficha.pedidas()).toBeGreaterThan(0);
+  ficha.soltar();
+
+  await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
+  expect(await vioPago(), 'se le ofreció pagar como invitada').toBe(false);
+});
