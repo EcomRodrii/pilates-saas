@@ -7,7 +7,7 @@ type Lote = { id: string; studio_id: string; creado_en: string; deshecho: boolea
 
 // Un cliente de mentira: filtra por estudio, pagina por id y, como PostgREST, corta en `tope` filas.
 type Fila = Record<string, unknown>;
-function falso(reservas: Reserva[], lotes: Lote[], tope = 2, duenos: Record<string, string> = { A: 'd1', B: 'd2' }, vinculos: Fila[] = []) {
+function falso(reservas: Reserva[], lotes: Lote[], tope = 2, duenos: Record<string, string> = { A: 'd1', B: 'd2' }, vinculos: Fila[] = [], rota = '') {
   const consultas: string[] = [];
   const estudios = Object.entries(duenos).map(([id, owner]) => ({ id, owner_auth_user_id: owner, subscription_status: 'gratis' }));
   const admin = {
@@ -28,6 +28,7 @@ function falso(reservas: Reserva[], lotes: Lote[], tope = 2, duenos: Record<stri
           let filas = (tabla === 'reservas' ? reservas : tabla === 'studios' ? estudios
             : tabla === 'vinculos_cuentas_gratis' ? vinculos : lotes.filter(l => !(soloVivos && l.deshecho))) as unknown as Fila[];
           for (const [c, v] of filtros) if (c === 'id' || c === 'studio_id' || c === 'owner_auth_user_id') filas = filas.filter(f => v.includes(f[c]));
+          if (tabla === rota) return ok({ data: null, error: { message: 'sin red' } });
           if (cabecera) return ok({ count: filas.length, error: null });
           if (unica) return ok({ data: filas[0] ?? null, error: null });
           const orden = porFecha ? 'creado_en' : 'id';
@@ -116,4 +117,22 @@ test('el corte es del grupo: otro estudio del titular, o el viejo al que se vinc
   assert.equal(await con({ A: 'd1', B: 'd2' }), 0);
   assert.equal(await con({ A: 'd1', B: 'd1' }), 1);
   assert.equal(await con({ A: 'd1', B: 'd2' }, [{ studio_id: 'B', vinculado_id: 'A', cuenta: true, descartado_en: null }]), 1);
+});
+
+test('si no se pueden leer los vínculos no hay cifra: queda la última medición buena', async () => {
+  const a = r('i1');
+  const f = falso([a], [lote('mig-1', [a])], 2, { A: 'd1' }, [], 'vinculos_cuentas_gratis');
+  assert.equal(await reservasQueCuentan(f.admin, 'A', 'd', 'h'), null);
+});
+
+test('la primera importación no borra consumo previo real: lo hecho en Tentare sigue contando', async () => {
+  const real = r('n1', 'c9', 's1', 'A', '2026-12-02T10:00:00+00:00');
+  const historial = r('i1');
+  assert.equal(await cuentan([real, historial], [lote('mig-1', [historial])]), 1);
+});
+
+test('cambiar de titular no renueva el corte del estudio', async () => {
+  const despues = r('i2', 'c2', 's1', 'A', '2026-12-15T10:00:00+00:00');
+  const lotes = [lote('mig-1', [r('x')]), lote('mig-2', [despues], { creado_en: '2026-12-20T09:00:00+00:00' })];
+  assert.equal(await reservasQueCuentan(falso([despues], lotes, 2, { A: 'otro' }).admin, 'A', 'd', 'h'), 1);
 });

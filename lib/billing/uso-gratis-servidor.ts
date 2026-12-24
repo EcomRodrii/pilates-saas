@@ -8,7 +8,7 @@ import {
   estadoDeLoGuardado, estadoGratis, medicionDelGrupo, ESTADO_GRATIS, ESTADO_GRATIS_CERRADO, type EstadoGratis, type UsoGratis,
 } from './plan-gratis.ts';
 import { hoyEnEstudio, inicioDelDiaEstudio, masDias } from '../utils.ts';
-import { detectarVinculosGratis, estudiosVinculadosGratis } from './vinculos-gratis-servidor.ts';
+import { detectarVinculosGratis, estudiosVinculadosGratis, leerVinculadosGratis } from './vinculos-gratis-servidor.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Cuánto usa el plan gratis una dueña (plan-gratis.ts): mide, guarda y lee.
@@ -74,7 +74,8 @@ export async function estudiosGratisDeLaDuena(admin: SupabaseClient, studioId: s
 
 /** El grupo, separado: los de la dueña y los de otras cuentas a los que se suma. */
 async function grupoDeLaDuena(
-  admin: SupabaseClient, studioId: string, ownerId: string | null,
+  admin: SupabaseClient, studioId: string, ownerId: string | null, vinculadosDe = estudiosVinculadosGratis as
+    (a: SupabaseClient, g: readonly string[]) => Promise<string[] | null>,
 ): Promise<{ propios: string[]; vinculados: string[] } | null> {
   let propios = [studioId];
   if (ownerId) {
@@ -85,7 +86,8 @@ async function grupoDeLaDuena(
   }
   // Y los de otras cuentas que son el mismo negocio (vinculos-gratis.ts): con un
   // correo nuevo no se empieza de cero.
-  return { propios, vinculados: await estudiosVinculadosGratis(admin, propios) };
+  const vinculados = await vinculadosDe(admin, propios);
+  return vinculados && { propios, vinculados };
 }
 
 /** Todas las filas de una consulta, por páginas de id creciente (no se salta ni repite si entran filas nuevas). `null` si falla. */
@@ -129,7 +131,9 @@ async function corteDeMigracion(admin: SupabaseClient, studioId: string): Promis
     if (e) return null;
     propios = [...new Set([studioId, ...((data ?? []) as { id: string }[]).map(s => s.id)])];
   }
-  const grupo = [...propios, ...await estudiosVinculadosGratis(admin, propios)];
+  const vinculados = await leerVinculadosGratis(admin, propios);
+  if (!vinculados) return null;
+  const grupo = [...propios, ...vinculados];
   const { data: primero, error: eLote } = await admin.from('migracion_batches').select('creado_en')
     .in('studio_id', grupo).not('ids_creados->reservas_origen', 'is', null)
     .order('creado_en').limit(1);
@@ -255,7 +259,8 @@ export async function refrescarUsoGratis(admin: SupabaseClient, studioId: string
   if (!(await reservarMedicion(admin, studioId, ahora))) return false;
   // Antes de medir, ¿es otra cuenta del mismo negocio? Nunca lanza.
   await detectarVinculosGratis(admin, studioId);
-  const grupo = await grupoDeLaDuena(admin, studioId, ownerId);
+  // Sin poder leer el grupo entero no se guarda nada: queda la última medición buena y se reintenta.
+  const grupo = await grupoDeLaDuena(admin, studioId, ownerId, leerVinculadosGratis);
   if (!grupo) return false;
   const ids = [...grupo.propios, ...grupo.vinculados];
   const usos = await medirUsoGratis(admin, ids, ahora);

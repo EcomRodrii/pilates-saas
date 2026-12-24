@@ -100,7 +100,10 @@ test('la detección: solo service_role, compara contra el historial de Stripe y 
 
 test('el gate suma los vinculados, detecta antes de medir y nunca escribe el margen de otra dueña', () => {
   const src = leer('lib/billing/uso-gratis-servidor.ts');
-  assert.match(src, /vinculados: await estudiosVinculadosGratis\(admin, propios\)/);
+  assert.match(src, /vinculadosDe = estudiosVinculadosGratis/);
+  assert.match(src, /await vinculadosDe\(admin, propios\)/);
+  // Al medir, la lectura estricta: sin los vínculos no se guarda una cifra a medias.
+  assert.match(src, /grupoDeLaDuena\(admin, studioId, ownerId, leerVinculadosGratis\)/);
   const refrescar = src.slice(src.indexOf('export async function refrescarUsoGratis'));
   assert.ok(refrescar.indexOf('detectarVinculosGratis') < refrescar.indexOf('grupoDeLaDuena'));
   // La fecha de exceso, solo en los propios; los vinculados, solo cifras.
