@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, TECHO_SESIONES_DE_CUOTA,
+  cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, TECHO_SESIONES_DE_CUOTA, DIAS_BONO_SIN_ENTREGAR, MENSAJE_BONO_ATASCADO,
   type CobroPagado, type CobrosDeApp, type SesionDeCuota, type SesionesStripe,
 } from './cuota-un-solo-cobro.ts';
 import { falloDeEntregaPersistente, idsDe } from './entregar-plan-comprado.ts';
@@ -29,6 +29,7 @@ function baseFalsa(tablas: Record<string, Fila[]>, rota?: string) {
         is: (c: string, v: unknown) => { filas = filas.filter((f) => (f[c] ?? null) === v); return q; },
         in: (c: string, v: unknown[]) => { filas = filas.filter((f) => v.includes(f[c])); return q; },
         ilike: (c: string, v: string) => { filas = filas.filter((f) => String(f[c]).toLowerCase() === v.replace(/\\/g, '')); return q; },
+        gte: (c: string, v: string) => { filas = filas.filter((f) => String(f[c]) >= v); return q; },
         limit: () => q,
         maybeSingle: async () => ({ data: filas[0] ?? null, error }),
         then: (ok: (r: unknown) => unknown) => ok({ data: error ? null : filas, error }),
@@ -405,4 +406,65 @@ test('las dos rutas miran el bono pagado antes de la plaza, el cupo y el cobro',
   }
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
   assert.ok(app.indexOf('await bonoYaPagadoSinEntregar(') < app.indexOf('await prepararPagoDeClase('));
+});
+
+// ── Bono cobrado en la web hace más de un día y sin entregar ──
+
+const HACE = (dias: number) => Math.floor(AHORA / 1000) - dias * 86_400;
+const viejo = (o: Partial<SesionDeCuota> = {}) => sesion('viejo', {
+  metadata: { studioId: 'st', planId: 'bono', socioId: 'so-1' }, payment_status: 'paid', created: HACE(3), amount_total: 5000, ...o,
+});
+
+async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripciones?: Fila[]; rota?: string; cobroActual?: string | null; soloEstePlan?: boolean; correo?: string } = {}) {
+  const s = o.s ?? viejo();
+  const pedidas: unknown[] = [];
+  const stripe: SesionesStripe = {
+    // Como Stripe: con fecha mínima, y con el filtro por correo si se pide.
+    async *list(params) {
+      pedidas.push(params);
+      const suyo = !params.customer_details || params.customer_details.email === s.customer_email;
+      if (params.status === 'complete' && s.created! >= params.created.gte && suyo) yield s;
+    },
+    expire: async () => ({}),
+    retrieve: async (id) => ({ id, status: 'open' }),
+  };
+  const admin = baseFalsa({
+    socios: [{ id: 'so-1', studio_id: 'st', email: o.correo ?? EMAIL }], recibos: o.recibos ?? [],
+    suscripciones: o.suscripciones ?? [], planes_tarifa: [], compras_plan_abiertas: [], pagos_clase: [],
+  }, o.rota);
+  const hallados: CobroPagado[] = [];
+  const previo = await cerrarCobrosAnterioresDeCuota(stripe, admin, {
+    cuenta: 'acct', studioId: 'st', planId: 'bono', socioId: 'so-1', emailVerificado: null, app: SIN_APP,
+    cobroActual: o.cobroActual ?? null, soloEstePlan: o.soloEstePlan ?? true, ahoraMs: AHORA,
+    alEncontrarPagado: (c) => hallados.push(c),
+  });
+  return { previo, pagado: hallados[0] ?? null, pedidas };
+}
+
+test('bono web pagado hace días y sin entregar: no se puede volver a comprar, y el texto no promete entrega', async () => {
+  const { previo, pagado, pedidas } = await mirarViejo();
+  assert.equal(previo, 'ya-pagada');
+  assert.equal(pagado?.atascado, true);
+  assert.equal(pagado?.importeCentimos, 5000);
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, null)?.cuerpo.error, MENSAJE_BONO_ATASCADO);
+  assert.deepEqual((pedidas.at(-1) as { customer_details: unknown }).customer_details, { email: EMAIL });
+});
+
+test('bono web atascado: lo sueltan la devolución, la entrega, dárselo a mano o que pasen los días', async () => {
+  const s = viejo();
+  const dado = (fecha_inicio: string, o: Fila = {}) => [{ id: 'su-1', studio_id: 'st', socio_id: 'so-1', plan_id: 'bono', fecha_inicio, ...o }];
+  assert.equal((await mirarViejo({ s: viejo({ payment_intent: { latest_charge: { refunded: true } } }) })).previo, 'libre');
+  assert.equal((await mirarViejo({ recibos: [{ id: idsDe(s.id).reciboId, studio_id: 'st' }] })).previo, 'libre');
+  assert.equal((await mirarViejo({ suscripciones: dado('2026-12-23') })).previo, 'libre');
+  assert.equal((await mirarViejo({ s: viejo({ created: HACE(DIAS_BONO_SIN_ENTREGAR + 1) }) })).previo, 'libre');
+  // Un bono anterior al pago, o de otro plan, no cuenta como entrega.
+  assert.equal((await mirarViejo({ suscripciones: dado('2026-12-01') })).previo, 'ya-pagada');
+  assert.equal((await mirarViejo({ suscripciones: dado('2026-12-23', { plan_id: 'otro' }) })).previo, 'ya-pagada');
+});
+
+test('bono web atascado: con el correo de la ficha, sin tocar cuotas ni repetirlo al cerrar', async () => {
+  assert.equal((await mirarViejo({ s: viejo({ customer_email: 'ficha@example.com' }), correo: 'Ficha@Example.com' })).previo, 'ya-pagada');
+  assert.equal((await mirarViejo({ soloEstePlan: false })).previo, 'libre');
+  assert.equal((await mirarViejo({ cobroActual: 'cs_test_nueva' })).previo, 'libre');
+  assert.equal((await mirarViejo({ rota: 'suscripciones' })).previo, 'no-se-sabe');
 });

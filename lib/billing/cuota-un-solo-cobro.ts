@@ -16,6 +16,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { idsDe } from './entregar-plan-comprado.ts';
+import { hoyEnEstudio } from '../utils.ts';
 import { escaparLike } from '../escapar-like.ts';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
 import { sesionNoExisteEnStripe } from './pago-online-al-cobrar-a-mano.ts';
@@ -33,11 +34,17 @@ export interface SesionDeCuota {
   created?: number;
   customer_email?: string | null;
   metadata?: Record<string, string> | null;
+  amount_total?: number | null;
+  /** Objeto solo si se pide expandido; con su cargo se sabe si ya se devolvió. */
+  payment_intent?: string | { latest_charge?: string | { refunded?: boolean } | null } | null;
 }
 
 export interface SesionesStripe {
   list(
-    params: { status: 'open' | 'complete'; created: { gte: number }; limit: number },
+    params: {
+      status: 'open' | 'complete'; created: { gte: number }; limit: number;
+      customer_details?: { email: string }; expand?: string[];
+    },
     opciones: { stripeAccount: string },
   ): AsyncIterable<SesionDeCuota>;
   expire(id: string, params: undefined, opciones: { stripeAccount: string }): PromiseLike<unknown>;
@@ -59,10 +66,15 @@ export interface CobroPagado {
   sesionClaseId: string | null;
   creadoS: number | null;
   cobrado: boolean;
+  /** Cobrado hace más de un día: ya no lo entrega nadie solo. */
+  atascado?: boolean;
+  importeCentimos?: number | null;
 }
 
 export const MENSAJE_BONO_PAGADO_SIN_ENTREGAR =
   'Ya has pagado este bono y lo estamos terminando de entregar. No vuelvas a pagarlo: podrás usarlo en cuanto aparezca en tus bonos. Si no aparece, escribe al estudio.';
+export const MENSAJE_BONO_ATASCADO =
+  'Ya has pagado este bono y todavía no se te ha entregado. No vuelvas a pagarlo: escribe al estudio para que te lo active o te devuelva el dinero.';
 
 /**
  * Qué se le contesta a quien va a pagar un bono que ya pagó y aún no tiene; `null` = puede seguir. Si el pago es el de
@@ -83,7 +95,8 @@ export function respuestaBonoYaPagado(
   if (compraSinClase && pagado?.canal === 'compra') {
     return { status: 409, cuerpo: { error: MENSAJE_COMPRA_EN_CURSO, codigo: CODIGO_PAGO_EN_CURSO, sinReintento: true } };
   }
-  return { status: 409, cuerpo: { error: MENSAJE_BONO_PAGADO_SIN_ENTREGAR, codigo: 'ya-pagado', sinReintento: true } };
+  const error = pagado?.atascado ? MENSAJE_BONO_ATASCADO : MENSAJE_BONO_PAGADO_SIN_ENTREGAR;
+  return { status: 409, cuerpo: { error, codigo: 'ya-pagado', sinReintento: true } };
 }
 
 // Una sesión de Checkout vive como mucho 24 h.
@@ -91,6 +104,8 @@ const VIDA_SESION_S = 25 * 3600;
 // Stripe las da de la más nueva a la más vieja: pasado el techo quedan sin mirar las antiguas, nunca las pestañas
 // recientes. No se corta la venta por volumen: un estudio con muchos pagos se quedaría sin vender cuotas.
 export const TECHO_SESIONES_DE_CUOTA = 1000;
+// Hasta cuándo un bono cobrado en la web y sin entregar impide volver a comprarlo.
+export const DIAS_BONO_SIN_ENTREGAR = 90;
 
 /** `null` = no se ha podido leer. `soloPlanId`: solo los cobros de ese plan (bono); sin él, los de cuota. */
 async function cobrosDeAppDe(admin: SupabaseClient, studioId: string, socioId: string, soloPlanId: string | null) {
@@ -133,7 +148,8 @@ export async function cerrarCobrosAnterioresDeCuota(
 ): Promise<CobroPrevio> {
   if (!p.socioId && !p.emailVerificado) return 'libre';
   const opciones = { stripeAccount: p.cuenta };
-  const created = { gte: Math.floor((p.ahoraMs ?? Date.now()) / 1000) - VIDA_SESION_S };
+  const ahoraS = Math.floor((p.ahoraMs ?? Date.now()) / 1000);
+  const created = { gte: ahoraS - VIDA_SESION_S };
   const email = p.emailVerificado?.toLowerCase() ?? null;
   let ficha = p.socioId;
   const esSuya = (s: SesionDeCuota) => {
@@ -187,6 +203,46 @@ export async function cerrarCobrosAnterioresDeCuota(
       if (!data) {
         p.alEncontrarPagado?.({ canal: 'web', referencia: s.id, sesionClaseId: s.metadata?.sesionId ?? null, creadoS: s.created ?? null, cobrado: true });
         return 'ya-pagada';
+      }
+    }
+
+    // Bono: el cobro web de hace más de un día ya no está en la lista de arriba y nadie lo va a entregar solo. Se
+    // busca solo en los pagos de sus correos. Lo suelta el estudio: devolviendo el dinero o dándole ese bono.
+    if (p.soloEstePlan && !p.cobroActual) {
+      const correos = new Set(email ? [email] : []);
+      if (ficha) {
+        const { data, error } = await admin.from('socios').select('email').eq('id', ficha).eq('studio_id', p.studioId).maybeSingle();
+        if (error) return 'no-se-sabe';
+        const suyo = (data as { email?: string | null } | null)?.email?.trim().toLowerCase();
+        if (suyo) correos.add(suyo);
+      }
+      for (const correo of correos) {
+        let vistas = 0;
+        for await (const s of sesiones.list({
+          status: 'complete', created: { gte: ahoraS - DIAS_BONO_SIN_ENTREGAR * 86_400 }, limit: 100,
+          customer_details: { email: correo }, expand: ['data.payment_intent.latest_charge'],
+        }, opciones)) {
+          if (++vistas > TECHO_SESIONES_DE_CUOTA) break;
+          if (s.payment_status !== 'paid' || !s.created || s.created >= created.gte || !esSuya(s)) continue;
+          const pi = typeof s.payment_intent === 'object' ? s.payment_intent : null;
+          if (typeof pi?.latest_charge === 'object' && pi.latest_charge?.refunded === true) continue;
+          const { data: recibo, error } = await admin.from('recibos').select('id')
+            .eq('id', idsDe(s.id).reciboId).eq('studio_id', p.studioId).maybeSingle();
+          if (error) return 'no-se-sabe';
+          if (recibo) continue;
+          if (ficha) {
+            const { data: dado, error: errDado } = await admin.from('suscripciones').select('id')
+              .eq('studio_id', p.studioId).eq('socio_id', ficha).eq('plan_id', p.planId)
+              .gte('fecha_inicio', hoyEnEstudio(new Date(s.created * 1000))).limit(1);
+            if (errDado) return 'no-se-sabe';
+            if (dado?.length) continue;
+          }
+          p.alEncontrarPagado?.({
+            canal: 'web', referencia: s.id, sesionClaseId: s.metadata?.sesionId ?? null, creadoS: s.created,
+            cobrado: true, atascado: true, importeCentimos: s.amount_total ?? null,
+          });
+          return 'ya-pagada';
+        }
       }
     }
     const deApp = ficha ? await cobrosDeAppDe(admin, p.studioId, ficha, p.soloEstePlan ? p.planId : null) : [];

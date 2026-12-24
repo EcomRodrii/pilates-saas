@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, type CobroPagado, type CobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro';
 import { MENSAJE_PAGO_SIN_COMPROBAR } from '@/lib/billing/pago-anterior';
+import { avisarCobroSinEntregar } from '@/lib/billing/entregar-plan-comprado';
 import { cerrarCompraAnterior } from '@/lib/billing/compra-plan-abierta-servidor';
 import { cerrarPagoDeClaseAbierto } from '@/lib/billing/pago-de-clase-servidor';
 import type { FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
@@ -53,6 +54,12 @@ export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Str
       level: 'warning', tags: { modulo: 'un-solo-cobro', paso: 'sin-entregar' },
       extra: { studioId: p.studioId, planId: p.planId, canal: pagado.canal, referencia: pagado.referencia },
     });
+  }
+  // Por si la vigilancia diaria no llegó a avisar (solo mira 72 h). La clave del aviso es la misma: no se repite.
+  if (pagado?.atascado) {
+    await avisarCobroSinEntregar(admin,
+      { studioId: p.studioId, planId: p.planId, sessionId: pagado.referencia, importeCobradoCentimos: pagado.importeCentimos ?? null },
+      { ok: false, motivo: 'error' });
   }
   return respuestaBonoYaPagado(previo, pagado, p.sesionClaseId, p.compraSinClase);
 }
