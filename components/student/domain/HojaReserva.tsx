@@ -20,7 +20,7 @@ import { TarjetaClase } from '@/components/student/domain/ReservaKit';
 import { saldoBono } from '@/lib/student/saldo-bono';
 import { textoDonde } from '@/lib/student/ficha-clase-textos';
 import { textoEsperaConBono, textoListaEspera } from '@/lib/student/texto-espera';
-import { vistaCobertura } from '@/lib/student/cobertura-reserva';
+import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
 import { useCoberturaReserva } from '@/lib/student/use-cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 
@@ -90,11 +90,15 @@ export function HojaReserva({
   const [pagoCambiado, setPagoCambiado] = useState(false);
   // La hoja se reutiliza entre clases: el aviso es de esta.
   if (pagoCambiado && bk === 'idle') setPagoCambiado(false);
+  // Lo que se avisó al apuntarse a la espera: el mensaje de después no puede prometer lo contrario.
+  const [avisoApuntada, setAvisoApuntada] = useState<string | null>(null);
+  if (avisoApuntada && bk === 'idle') setAvisoApuntada(null);
   const confirmar = async (spot: string | null) => {
     setRevisando(true);
     const sigue = await recomprobar();
     setRevisando(false);
     setPagoCambiado(!sigue);
+    setAvisoApuntada(sigue ? avisoDeEspera(cobertura) : null);
     if (sigue) await hoja.confirmar(clase.id, spot, modo);
   };
   // Solo cuenta si NADA cubre la clase: con bono o cuota, la hoja de siempre.
@@ -150,7 +154,9 @@ export function HojaReserva({
       hora: clase.hora, nombre: como?.nombre ?? '', visto: bono ? (esCuota(bono) ? 'cuota' : 'bono') : 'recuperacion',
       quedan: saldo && !saldo.ilimitado ? saldo.quedan : null,
     });
-    const comoVisto = vista?.tipo === 'como' && vista.nombre ? { nombre: vista.nombre, detalle: vista.detalle } : como;
+    // Con la plaza liberada saliendo distinta (bono, recuperación o sin plaza) lo dice la nota de la espera, no esta fila.
+    const avisoEspera = enEspera ? avisoDeEspera(cobertura) : null;
+    const comoVisto = avisoEspera ? null : vista?.tipo === 'como' && vista.nombre ? { nombre: vista.nombre, detalle: vista.detalle } : como;
     // Solo al revisar: con la reserva ya en curso manda su resultado.
     const rechazo = vista?.tipo === 'rechazo' && bk === 'reviewing' ? vista : null;
     const comprobando = cobertura.fase === 'comprobando';
@@ -212,7 +218,8 @@ export function HojaReserva({
                   <h3 className="sr-only">{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
                   {enEspera && (
                     <p role="status" className="note" data-testid="reserva-espera">
-                      {vaAPagar
+                      {avisoEspera ? `Esta clase está llena. ${avisoEspera}`
+                        : vaAPagar
                         ? `Esta clase está llena. Con un bono te apuntamos a su lista de espera. ${textoEsperaConBono(clase.plazoEsperaMin)}`
                         : exigePlanSinBono
                           ? 'Esta clase está llena, y para apuntarte a su lista de espera necesitas un bono o una cuota que la cubra.'
@@ -267,7 +274,7 @@ export function HojaReserva({
                   <BookingStatus
                     state={bk as Exclude<BookingState, 'idle' | 'reviewing' | 'submitting'>}
                     titulo={desenlace?.titulo}
-                    mensaje={desenlace?.mensaje}
+                    mensaje={bk === 'waitlisted' && avisoApuntada ? avisoApuntada : desenlace?.mensaje}
                     acciones={desenlace?.acciones}
                     contexto={contexto}
                     oferta={bk === 'confirmed' ? (

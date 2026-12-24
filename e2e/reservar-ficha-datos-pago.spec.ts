@@ -101,6 +101,8 @@ async function montar(page: Page, slug: string, tamano: Tamano, conSocia: boolea
   await page.route('**/rest/v1/**', (r) => r.fulfill({ ...json({ id: S }), headers: { 'access-control-allow-origin': '*' } }));
   await page.route('**/api/theme**', (r) => r.fulfill(json({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 })));
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+  // La ficha de una clase cubierta pregunta al servidor quién la paga: aquí, lo mismo que ya enseña.
+  await page.route('**/api/public/cobertura-reserva**', (r) => r.fulfill(json({ puede: true, estado: 'CONFIRMADA', paga: { origen: 'bono', nombre: 'Bono 8 sesiones', quedan: 5 } })));
   await page.route('**/api/public/aforo**', (r) => r.fulfill(json({ sesionIds: f.sesiones.map(s => s.id), aforoReservas: f.aforoReservas })));
   await page.route('**/api/public/checkout-embebido', (r) => r.fulfill(json({ clientSecret: 'pi_3QeXaMPLe000000000000_secret_ExAmPle0000000000000000' })));
   if (conSocia) {
