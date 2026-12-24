@@ -159,12 +159,13 @@ export function Cabecilla({ etiqueta, tono, Icono }: { etiqueta: string; tono: T
 }
 
 
-/** El número grande con su explicación AL LADO, en dos líneas («1/12» / «1 sesión»). */
+/** El número grande con su explicación AL LADO, en dos líneas («1/12» / «1 sesión»).
+ *  Sin `tabular-nums`: en esta fuente también ensancha la coma y salía «0 , 00 €». */
 export function NumeroConLado({ valor, arriba, abajo }: { valor: ReactNode; arriba?: ReactNode; abajo: ReactNode }) {
   return (
     // Si no cabe al lado (móvil), la explicación baja debajo del número.
     <div className="mt-auto flex flex-wrap items-end gap-x-2.5 gap-y-1 pt-3">
-      <p data-vivo="cifra-valor" className="whitespace-nowrap text-[34px] font-bold leading-[0.9] tracking-tight text-foreground tabular-nums sm:text-[40px]">{valor}</p>
+      <p data-vivo="cifra-valor" className="whitespace-nowrap text-[34px] font-bold leading-[0.9] tracking-tight text-foreground sm:text-[40px]">{valor}</p>
       <div className="min-w-0 pb-0.5 leading-tight">
         {arriba && <p className="truncate text-[13px] font-semibold text-foreground tabular-nums">{arriba}</p>}
         <p className="text-[12px] text-muted-foreground">{abajo}</p>

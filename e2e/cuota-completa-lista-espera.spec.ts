@@ -97,8 +97,39 @@ test.describe('Tienda · cuota completa', () => {
     const casilla = hoja.getByRole('checkbox');
     if (await casilla.count()) await casilla.check();
     await pagar.click();
-    await expect(hoja.getByText('El intento anterior ya no estaba abierto. Revisa Mi plan antes de volver a pagar.')).toBeVisible();
+    await expect(hoja.getByText('El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes Mi plan.', { exact: true })).toBeVisible();
     expect(intentos).toBe(2);
+  });
+
+  test('si el formulario llega ya cancelado, no se queda en gris: lo explica y deja volver a empezar', async ({ page }) => {
+    await montar(page, { espera: false });
+    await page.route(/js\.stripe\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    let intentos = 0;
+    await page.route('**/api/public/checkout-embebido', (r) => r.fulfill(json({ clientSecret: `pi_plaza${++intentos}_secret_x`, importe: 69 })));
+    // Solo el primer formulario falla, y su cobro está cancelado (lo cerró otra pantalla).
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_CARGA_FALLA: 1, __TENTARE_PI_ESTADO: 'canceled' }); });
+    await intentarContratar(page);
+    const hoja = page.getByRole('dialog');
+    await expect(hoja.getByText('con él no se te ha cobrado nada', { exact: false })).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: /^Pagar 69/ })).toHaveCount(0);
+    expect(intentos).toBe(1);
+    await hoja.getByRole('button', { name: 'Volver a empezar' }).click();
+    await expect(hoja.getByRole('button', { name: /^Pagar 69/ })).toBeVisible();
+    expect(intentos).toBe(2);
+  });
+
+  test('si el formulario no carga y no se sabe cómo quedó el cobro, no lo da por cerrado', async ({ page }) => {
+    await montar(page, { espera: false });
+    await page.route(/js\.stripe\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    await page.route('**/api/public/checkout-embebido', (r) => r.fulfill(json({ clientSecret: 'pi_plaza1_secret_x', importe: 69 })));
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_CARGA_FALLA: 1 }); });
+    await intentarContratar(page);
+    const hoja = page.getByRole('dialog');
+    await expect(hoja.getByText('No se ha podido cargar el formulario de pago y no sabemos cómo ha quedado este intento. No vuelvas a pagar todavía: pulsa «Cancelar» y revisa antes tu plan, bonos o reservas. Si tienes dudas, escribe al estudio.', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByText('No se ha podido cargar el pago', { exact: true })).toBeVisible();
+    await expect(hoja.getByRole('button', { name: 'Volver a empezar' })).toHaveCount(0);
+    await expect(hoja.getByRole('button', { name: /^Pagar 69/ })).toBeDisabled();
+    await expect(hoja.getByText(/no se (te )?ha (cobrado|realizado)|vuelve a intentarlo|No hemos podido procesar/i)).toHaveCount(0);
   });
 
   test('la ruta REAL, con el interruptor de avisos apagado, no apunta a nadie (409 ESPERA_DESACTIVADA, sin sesión)', async ({ request }) => {

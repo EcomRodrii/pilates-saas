@@ -3622,7 +3622,7 @@ export default function ReservarPage() {
           >
             <span>
               {pagoAviso === 'ok'
-                ? '¡Pago recibido! En unos segundos verás tu plan activo.'
+                ? '¡Pago recibido! Lo verás en tu cuenta cuando quede confirmado. Si no aparece, escribe al estudio antes de volver a pagar.'
                 : 'Pago cancelado — puedes intentarlo de nuevo cuando quieras.'}
             </span>
             <button onClick={() => setPagoAviso(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
