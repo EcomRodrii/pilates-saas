@@ -101,6 +101,11 @@ async function rechazoPorSusCuotas(
   if (debe) {
     return { tipo: 'rechazo', status: 409, codigo: 'cuota-sin-pagar', error: 'Tienes tu cuota sin pagar. Págala desde Pagos en tu app o habla con el estudio: no te hemos cobrado nada.' };
   }
+  // La misma, pasada de fecha pero sin dar de baja (renovación en curso, sin recibo…): la base no admite una segunda
+  // cuota activa mire la fecha que mire, así que la compra se cobraría sin entregarse.
+  if (vivas.some(s => s.plan_id === e.planId)) {
+    return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota dada de alta. Para renovarla, habla con el estudio: no te hemos cobrado nada.' };
+  }
   // De OTRO plan cuenta cualquier activa o pausada (también una en renovación), como el panel y la Caja.
   const otros = [...new Set((vivas ?? []).filter(s => s.plan_id !== e.planId).map(s => s.plan_id as string | null).filter((x): x is string => Boolean(x)))];
   if (otros.length > 0) {
