@@ -15,6 +15,7 @@ import { avisarEstudiosInactivos } from '@/lib/retencion/aviso-inactividad';
 import { recuperarEstudios } from '@/lib/activacion/recuperacion-servidor';
 import { enviarCorreoRecuperacion } from '@/lib/emails/recuperacion-server';
 import { medirGratisEnSeco } from '@/lib/retencion/gratis-en-seco-servidor';
+import { refrescarGratisCaducados } from '@/lib/billing/refresco-gratis';
 import { avisarMargenGratis } from '@/lib/billing/aviso-margen-gratis';
 import { avisarAntesDeLaPausa } from '@/lib/retencion/aviso-pausa';
 import { barrerImpagos } from '@/lib/billing/impagos/servidor';
@@ -112,6 +113,15 @@ export async function POST(req: NextRequest) {
     errorAvisos = err;
   }
 
+  // Las mediciones caducadas del plan gratis (solo con REFRESCO_USO_GRATIS), antes de avisar con ellas.
+  let refrescoGratis: unknown;
+  try {
+    refrescoGratis = await refrescarGratisCaducados(requireSupabaseAdmin(), new Date());
+  } catch (err) {
+    Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'billing' } });
+    refrescoGratis = { error: 'Error refrescando el uso del plan gratis.' };
+  }
+
   // El margen del plan gratis, por correo (solo con AVISO_MARGEN_GRATIS): al empezar y cuando quedan 2 días.
   // Antes que el de inactividad: tiene fecha y comparten el cupo diario de Resend. Solo lee el plan.
   let avisoMargenGratis: unknown;
@@ -175,5 +185,5 @@ export async function POST(req: NextRequest) {
   if (errorAvisos || !resumen) {
     return errorInterno('cron/notif-trial:POST', errorAvisos, 'Error avisando de prueba gratuita a punto de acabar.');
   }
-  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, plazasDeCuotas, appsSinPlan, impagosSaas, esperaDeCuotas, avisoMargenGratis, avisoPausa, avisoInactividad, recuperacion, situacionDiaria, gratisEnSeco });
+  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, plazasDeCuotas, appsSinPlan, impagosSaas, esperaDeCuotas, refrescoGratis, avisoMargenGratis, avisoPausa, avisoInactividad, recuperacion, situacionDiaria, gratisEnSeco });
 }
