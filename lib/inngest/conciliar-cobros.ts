@@ -628,7 +628,9 @@ async function vigilarEstudio(
       },
     });
     // Sentry lo ve quien mantiene Tentare; el estudio, que es quien tiene el dinero, por aquí.
-    await avisarCobroEscapado(admin, p, sesionPorId.get(p.sesionId)?.amount_total ?? piPorId.get(p.sesionId)?.amount_received ?? null);
+    const sesion = sesionPorId.get(p.sesionId);
+    await avisarCobroEscapado(admin, p, sesion?.amount_total ?? piPorId.get(p.sesionId)?.amount_received ?? null, {},
+      typeof sesion?.payment_intent === 'string' ? sesion.payment_intent : null);
   }
   await avisarRegalosEscapados(admin, studio.id, [...sesionPorId.values()], limite);
   return escapados.length;
