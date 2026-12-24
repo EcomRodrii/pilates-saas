@@ -122,15 +122,28 @@ test('equipo con la clase terminada: «No ha venido» desde «⋯» y corregirlo
   expect(registro.sinSembrar).toEqual([]);
 });
 
-test('agenda: la semana de lunes a domingo, puntos en los días con clase y tocar un día enseña las suyas', async ({ page }) => {
+// Con el reloj del CI, la clase «de hoy» (ahora + 30 min) caía en mañana entre las 23:30 y las 24:00 de Madrid y el
+// test fallaba cada noche sin que Manager tuviera nada mal. El reloj va FIJO, y se prueban los bordes: la medianoche del
+// estudio, que en UTC es otro día, y el domingo, en que «otro día de esta semana» es el anterior.
+const CASOS_AGENDA = [
+  { cuando: 'martes a mediodía', ahora: '2026-12-22T12:00:00+01:00', claseHoyEn: 30 },
+  { cuando: 'martes 23:45, con la clase ya empezada', ahora: '2026-12-22T23:45:00+01:00', claseHoyEn: -30 },
+  { cuando: 'miércoles 00:05, que en UTC aún es martes', ahora: '2026-12-23T00:05:00+01:00', claseHoyEn: 30 },
+  { cuando: 'domingo a mediodía', ahora: '2026-12-27T12:00:00+01:00', claseHoyEn: 30 },
+];
+
+for (const caso of CASOS_AGENDA) test(`agenda: la semana de lunes a domingo, puntos en los días con clase y tocar un día enseña las suyas (${caso.cuando})`, async ({ page }) => {
+  const ahoraMs = Date.parse(caso.ahora);
+  await page.clock.setFixedTime(ahoraMs);
   // Otro día de ESTA semana (de lunes a domingo, en la hora del estudio): mañana, o ayer si hoy es domingo.
-  const hoy = fmtDia.format(new Date());
+  const hoy = fmtDia.format(new Date(ahoraMs));
   const diaSemana = (new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 = lunes
   const salto = diaSemana === 6 ? -1 : 1;
   const { registro } = await montar(page, {
     rol: 'PROPIETARIO',
-    clases: [clase('c-hoy', 30), clase('c-otro', salto * 24 * 60, { tipo: 'Mat' })],
+    clases: [clase('c-hoy', caso.claseHoyEn, {}, ahoraMs), clase('c-otro', salto * 24 * 60, { tipo: 'Mat' }, ahoraMs)],
   });
+  expect(clase('c-hoy', caso.claseHoyEn, {}, ahoraMs).fecha, 'la clase de hoy tiene que ser de hoy').toBe(hoy);
   await page.goto('/manager/agenda');
   const semana = page.getByRole('group', { name: 'Semana' });
   await expect(semana.getByRole('button')).toHaveCount(7, { timeout: 60_000 });
