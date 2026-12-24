@@ -411,16 +411,22 @@ test('confirmarCobroExitoso: un cobro sobre un recibo ANULADO no renueva ni sell
   // que Stripe reintentara para siempre un evento que no se puede aplicar.
   const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'ANULADO', stripe_payment_intent_id: null } });
   const { orden, deps } = efectos();
-  const r = await confirmarCobroExitoso({ admin, ...EXITOSO, metodo: 'TARJETA' }, deps);
+  const sobrantes: Array<{ pago: string; concepto: string }> = [];
+  const r = await confirmarCobroExitoso({ admin, ...EXITOSO, metodo: 'TARJETA' }, { ...deps, avisarSobrante: async (_a, p) => { sobrantes.push(p); } });
   assert.deepEqual(r, { ok: true });
   assert.deepEqual(orden, []);
+  assert.equal(sobrantes.length, EXITOSO.paymentIntentId ? 1 : 0);
+  assert.match(sobrantes[0].concepto, /anulado/);
 });
 
 test('confirmarCobroExitoso: un SEGUNDO cargo sobre un recibo ya cobrado se avisa y no se reintenta', async () => {
   const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: 'pi_viejo' } });
   const { orden, deps } = efectos();
-  const r = await confirmarCobroExitoso({ admin, ...EXITOSO, paymentIntentId: 'pi_otro', metodo: 'TARJETA' }, deps);
+  const sobrantes: Array<{ pago: string; concepto: string }> = [];
+  const r = await confirmarCobroExitoso({ admin, ...EXITOSO, paymentIntentId: 'pi_otro', metodo: 'TARJETA' }, { ...deps, avisarSobrante: async (_a, p) => { sobrantes.push(p); } });
   assert.deepEqual(r, { ok: true });
+  assert.equal(sobrantes.length, 1, 'el estudio se entera del cargo que sobra, no solo Sentry');
+  assert.equal(sobrantes[0].pago, 'pi_otro');
   assert.deepEqual(orden, [], 'ni renovación ni factura sobre un cobro que no es el que cerró el recibo');
 });
 
