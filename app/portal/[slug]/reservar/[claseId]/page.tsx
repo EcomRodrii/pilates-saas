@@ -175,18 +175,18 @@ export default function FichaClasePage() {
   // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
   const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
-  const casoSinBono = !!clase && !bono && !pagaRecuperacion
-    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
-    : null;
-  // Cuota vencida sin pagar (I-021): donde se le vendería otra, se le pide pagar esa. Si el estudio la deja venir sin
-  // comprar (paga allí o reserva sin pagar), eso no cambia.
+  // Cuota vencida sin pagar (I-021): se le pide pagar esa y no se le ofrece NINGUNA cuota; la clase suelta y los
+  // bonos siguen siendo suyos.
   const cuotaPendiente = clase && !bono && !pagaRecuperacion ? cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy, clase.tipoClaseId) : null;
-  const sinBono = cuotaPendiente && (casoSinBono?.caso.caso === 'PAGA_AQUI' || casoSinBono?.caso.caso === 'PIDE_BONO_EN_ESTUDIO') ? null : casoSinBono;
+  const planesQueSeLeVenden = (data?.planesTarifa ?? []).filter((p) => !cuotaPendiente || p.tipo !== 'MENSUAL');
+  const sinBono = !!clase && !bono && !pagaRecuperacion
+    ? sinBonoDeClase(clase, planesQueSeLeVenden, !!data?.stripeAccountId && !!clavePublicableStripe())
+    : null;
   // Sin nada con qué venir y pagable aquí: directamente la «Reserva» de pagar (plaza → cobro → reserva), también con la
   // clase llena (bono + lista de espera). Con sitio que elegir en la sala, o sin ficha en el estudio todavía, primero la
   // hoja de siempre (elige el sitio / crea la ficha) y de ahí a pagar.
   const huecos = clase ? huecosDeClase(data?.spots, data?.aforoReservas, clase.salaId, clase.id) : null;
-  const directoAPagar = sinBono?.caso.caso === 'PAGA_AQUI' && !huecos && !!data?.socioId;
+  const directoAPagar = sinBono?.caso.caso === 'PAGA_AQUI' && !huecos && !!data?.socioId && !cuotaPendiente;
   // Lo que pide la URL al llegar (`alLlegar`), UNA sola vez y con los datos ya cargados. Se quita de la URL al hacerlo:
   // recargar no lo repite (y el servidor rechazaría igual una segunda reserva de la misma clase).
   const llegadaHecha = useRef(false);
@@ -243,7 +243,7 @@ export default function FichaClasePage() {
   const notaInst = inst ? partesNota(inst.rating, inst.valoraciones) : null;
   const vienes = comoVienes({
     clase, bonos: data?.bonos ?? [], disp, reservas: data?.reservas ?? [], yaNoSeReserva,
-    planesTarifa: data?.planesTarifa, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
+    planesTarifa: planesQueSeLeVenden, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
     recuperaciones: pagaRecuperacion ? recuperacionesVivas : 0,
   });
   // Con bono, el interruptor/«Reservar las próximas» va dentro de su tarjeta; si no, suelto como siempre.
@@ -320,7 +320,7 @@ export default function FichaClasePage() {
           {!online && <OfflineState cuerpo="Puedes ver la clase, pero reservar necesita conexión." />}
     </>
   );
-  const planes = (data?.planesTarifa ?? []).filter(tarifaALaVista);
+  const planes = planesQueSeLeVenden.filter(tarifaALaVista);
 
   return (
     // La foto sube hasta arriba (`headerTransparente`) y SIN la barra del
@@ -475,7 +475,7 @@ export default function FichaClasePage() {
             plazoEsperaMin: clase.plazoEsperaMin,
           }}
           spotId={pagar.spotId}
-          planes={data?.planesTarifa ?? []}
+          planes={planesQueSeLeVenden}
           stripeAccountId={data?.stripeAccountId ?? null}
           textosLegales={data?.textosLegales ?? null}
           onCerrar={() => setPagar(null)}

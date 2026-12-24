@@ -194,3 +194,13 @@ test('una cuota comprada en la Caja y aún sin entregar también cuenta; una de 
   }).admin, BASE);
   assert.equal(enRenovacion.tipo === 'rechazo' && enRenovacion.codigo, 'cuota-ya-activa');
 });
+
+// I-021: la cuota vencida no cuenta como vigente, y se vendía la misma otra vez con la anterior sin pagar.
+test('cuota vencida con su recibo sin pagar: se rechaza la compra, también del mismo plan; sin deuda, se puede', async () => {
+  const vencida = { id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-10-01', plan_id: 'p-m' };
+  const planes = [{ id: 'p-m', tipo: 'MENSUAL' }];
+  const con = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [{ suscripcion_id: 's-1' }], planes }).admin, BASE);
+  assert.equal(con.tipo === 'rechazo' && con.codigo, 'cuota-sin-pagar');
+  const sin = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [], planes }).admin, BASE);
+  assert.equal(sin.tipo, 'normal');
+});

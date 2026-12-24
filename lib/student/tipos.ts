@@ -284,6 +284,8 @@ export interface Bono {
   limitePorTipo?: Record<string, number>;
   /** Tipo de su plan. `null`/ausente = no se sabe (sin plan o un tipo desconocido): ver `esCuota`. */
   tipoPlan?: TipoPlanBono | null;
+  /** La suscripción está cancelada, también si además ya venció (`estado` entonces dice «expirado»). */
+  cancelada?: boolean;
   /** Sesiones que trae su plan (`planes_tarifa.sesiones`). `null`/ausente = sin límite o sin plan. */
   sesionesDelPlan?: number | null;
   /**

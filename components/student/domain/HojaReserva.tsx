@@ -127,12 +127,13 @@ export function HojaReserva({
 
   // Con la cuota sin pagar no se le vende otra igual: se le dice y paga la que debe.
   const debe = !bono && !pagaRecuperacion ? cuotaPendiente : null;
-  const pagarLaDebida = debe && (
+  const pagarLaDebida = (otras: (() => void) | null) => debe && (
     <div className="reserva__pie">
       <p role="status" className="note note--warn" data-testid="cuota-sin-pagar">
         {`Tu ${debe.nombre} está sin pagar (${euros(debe.importe)}). Hasta que se pague no puedes reservar con ella.`}{debe.aviso ? ` ${debe.aviso}` : ''}
       </p>
       {debe.pagaElla && <Button full onClick={() => { hoja.cerrar(); router.push(href('/pagos')); }}>Pagar mi cuota</Button>}
+      {otras && <Button full variant="secondary" onClick={otras}>Ver otras formas de venir</Button>}
       <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
     </div>
   );
@@ -181,8 +182,9 @@ export function HojaReserva({
           <p role="status" className="note note--warn">Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.</p>
         ) : yaEmpezo && bk !== 'submitting' ? (
           <Button full disabled>La clase ya ha empezado</Button>
-        ) : pagarLaDebida && (exigePlanSinBono || soloConPlan || (rechazo && seArreglaComprandoPorCodigo(rechazo.codigo))) ? (
-          pagarLaDebida
+        ) : debe && (clase.exigePlan === true || exigePlanSinBono || soloConPlan || (rechazo && seArreglaComprandoPorCodigo(rechazo.codigo))) ? (
+          // Lo demás (suelta, bonos) solo desde la ficha, donde las opciones ya van sin ninguna cuota.
+          pagarLaDebida(vaAPagar ? () => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco)) : null)
         ) : rechazo ? (
           // Si se arregla comprando, se ofrece aquí lo mismo que ofrecía el rechazo al confirmar.
           <div className="reserva__pie">

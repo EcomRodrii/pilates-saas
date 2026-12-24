@@ -259,6 +259,7 @@ export function bonoDeSuscripcion(
     limitePorTipo: topesPorTipoDe(plan),
     ...(plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
     tipoPlan,
+    ...(s.estado === 'CANCELADA' ? { cancelada: true } : {}),
     sesionesDelPlan: delPlan,
     renovado: opciones.renovado === true,
     bajaAlVencer: s.bajaAlVencer === true,

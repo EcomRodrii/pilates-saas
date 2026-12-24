@@ -261,7 +261,7 @@ export function cuotaSinPagar(
 ): CuotaSinPagar | null {
   if (bonos.some((b) => b.estado === 'activo' && esCuota(b) && cubreTipo(b, tipoClaseId))) return null;
   for (const b of bonos) {
-    if (b.estado !== 'expirado' || !esCuota(b) || !cubreTipo(b, tipoClaseId)) continue;
+    if (b.estado !== 'expirado' || b.cancelada || !esCuota(b) || !cubreTipo(b, tipoClaseId)) continue;
     const d = deudaDeLaCuota(pagos, b.id, hoy);
     if (d) return { nombre: b.nombre, reciboId: d.reciboId, importe: d.importe, pagaElla: d.pagaElla, aviso: d.aviso };
   }
