@@ -157,7 +157,8 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.BAJA_REVISADA]:         { category: 'sustituciones', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'instructora-del-evento' },
   // Sin EMAIL: el dunning ya manda su propio correo a la socia (1.er aviso).
   [EVENTOS.PAGO_FALLIDO]:          { category: 'pagos',    priority: 'ALTA',   canales: ['PUSH'], audiencia: 'mostrador-y-socia' },
-  [EVENTOS.PAGO_SIN_ENTREGAR]:     { category: 'pagos',    priority: 'ALTA',   canales: ['PUSH'], audiencia: 'mostrador' },
+  // CRITICA: es dinero cobrado sin entregar; apagar los avisos de pagos no puede esconderlo.
+  [EVENTOS.PAGO_SIN_ENTREGAR]:     { category: 'pagos',    priority: 'CRITICA',  canales: ['PUSH'], audiencia: 'mostrador' },
   [EVENTOS.PAGO_MENSUAL_PENDIENTE]: { category: 'pagos',   priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
   [EVENTOS.PAGO_REALIZADO]:        { category: 'pagos',    priority: 'BAJA',   canales: [],       audiencia: 'socia-del-evento' },
   // Solo in-app a propósito: el canal que importa aquí es el toast+sonido en

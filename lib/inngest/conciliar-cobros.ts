@@ -32,7 +32,8 @@ import * as Sentry from '@sentry/nextjs';
 import { inngest } from './client.ts';
 import { getSupabaseAdmin } from '../db/supabase-admin.ts';
 import { fetchAllRows } from '../supabase-data.ts';
-import { avisarCobroEscapado, avisarCobroSinEntregar, entregarPlanComprado, falloDeEntregaPersistente, idsDe, type CompraPlan } from '../billing/entregar-plan-comprado.ts';
+import { avisarCobroEscapado, avisarRegalosEscapados } from '../billing/cobros-escapados.ts';
+import { avisarCobroSinEntregar, entregarPlanComprado, falloDeEntregaPersistente, idsDe, type CompraPlan } from '../billing/entregar-plan-comprado.ts';
 import { confirmarCobroRecibo, confirmarCobroExitoso, reintentarFacturasPendientesDeSellar, consumirCodigoDescuentoSiAplica } from '../billing/confirmar-cobro.ts';
 import { repararEntregasPendientes } from '../billing/entregas-pendientes.ts';
 import {
@@ -629,6 +630,7 @@ async function vigilarEstudio(
     // Sentry lo ve quien mantiene Tentare; el estudio, que es quien tiene el dinero, por aquí.
     await avisarCobroEscapado(admin, p, sesionPorId.get(p.sesionId)?.amount_total ?? piPorId.get(p.sesionId)?.amount_received ?? null);
   }
+  await avisarRegalosEscapados(admin, studio.id, [...sesionPorId.values()], limite);
   return escapados.length;
 }
 
