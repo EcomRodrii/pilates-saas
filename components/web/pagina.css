@@ -1,0 +1,63 @@
+/* /precios, /sobre-tentare y /seguridad. Usan las piezas de las funciones (components/funcionalidades/funcion.css, `ft-`) y los planes de la
+   home (`lf-plan`, components/home-nueva/figma.css); aquí, solo lo que es suyo (`pg-`). */
+.pg-zona { max-width: 1240px; margin: 0 auto; padding: 0 20px clamp(48px, 6vw, 88px); }
+.pg-zona .ft-sec:last-child { padding-bottom: 0; }
+.pg-h2 { margin: 0; max-width: 16em; font-size: clamp(1.85rem, 1.2rem + 1.9vw, 2.85rem); font-weight: 500; line-height: 1.12; letter-spacing: -.022em; text-wrap: balance; }
+.pg-intro { max-width: 46em; margin: 14px 0 clamp(24px, 3vw, 40px); font-size: 17px; line-height: 1.6; color: var(--hx-suave); text-wrap: pretty; }
+.pg-zona a.pg-enlace, .pg-intro a, .pg-nota a { color: var(--lf-verde); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.pg-nota { margin: 16px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--hx-suave); }
+.pg-bloque { padding: clamp(48px, 6vw, 88px) 0; border-top: 1px solid var(--hx-linea); }
+
+/* Lista con marca (✓ / ✗) y raya fina entre filas. */
+.pg-lista li { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--hx-linea); font-size: 16.5px; line-height: 1.5; }
+.pg-lista li:first-child { border-top: 0; padding-top: 0; }
+.pg-lista svg { flex: none; margin-top: 4px; color: var(--lf-verde); }
+.pg-lista--no svg { color: var(--w-error); }
+.pg-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px clamp(32px, 4vw, 64px); }
+.pg-dos h3 { margin: 0 0 20px; font-size: 20px; font-weight: 500; letter-spacing: -.012em; }
+
+/* ── /precios ── */
+.pre-cab { padding-bottom: 28px; background: linear-gradient(180deg, #e3efe8 0%, #f9fdfc 92%); }
+.pre-cab .ft-lista { justify-content: center; margin-top: 0; }
+.pre-planes { padding-top: 24px; }
+.pre-planes .lf-planes { margin-top: 28px; }
+.pre-planes .lf-plan-precio { margin: 32px 0 10px; }
+.pre-planes .lf-plan-lista li { align-items: flex-start; font-size: 15.5px; line-height: 1.4; }
+.pre-planes .lf-plan-lista li svg { margin-top: 1px; }
+.pre-condicion { font-size: 14.5px; line-height: 1.45; color: var(--hx-suave); }
+.pre-condicion b { font-weight: 500; color: var(--lf-tinta); }
+.pre-condicion + .pre-condicion { margin-top: 6px; }
+.pre-frase { margin-top: 12px; font-size: 19px; line-height: 1.3; }
+.pre-planes .lf-plan-boton { margin-top: 24px; }
+.pre-pie { margin-top: 12px; text-align: center; font-size: 13.5px; line-height: 1.4; color: var(--hx-suave); }
+.pre-suma { padding: 22px 22px 0; font-size: 15px; font-weight: 500; }
+.lf-plan--destacado .pre-suma { padding-top: 26px; background: linear-gradient(180deg, #e6fbef 0, #fff 56px); }
+.lf-plan--destacado .pre-suma + .lf-plan-lista { padding-top: 18px; background: #fff; }
+.pre-suma + .lf-plan-lista { padding-top: 18px; }
+.pre-seguro { margin: 28px 0 0; text-align: center; font-size: 14.5px; color: var(--hx-suave); }
+/* La tabla es la misma del alta y del panel; aquí solo cambia de tinta, a la de la web. */
+.pre-tabla { --cmp-tope: 80px; --muted: #edf3f0; --border: #dce8e1; --muted-foreground: #4d6157; --foreground: #0b1a12; --brand-medio: #214e36; }
+
+/* ── /sobre-tentare ── */
+.st-cab { padding: 148px 20px clamp(40px, 5vw, 72px); background: linear-gradient(180deg, #e3efe8 0%, #f9fdfc 82%); }
+.st-cab-in { display: grid; gap: 24px; max-width: 1200px; margin: 0 auto; }
+.st-cab h1 { font-size: clamp(2.6rem, 1.2rem + 5vw, 5.4rem); font-weight: 500; line-height: 1.02; letter-spacing: -.035em; }
+.st-cab .st-entrada { max-width: 34em; font-size: clamp(1.25rem, 1rem + .9vw, 1.7rem); line-height: 1.4; letter-spacing: -.012em; color: var(--lf-tinta); text-wrap: pretty; }
+.st-respuesta { padding: 28px 0; border-top: 1px solid var(--hx-linea); scroll-margin-top: 112px; }
+.st-respuesta h3 { margin: 0 0 10px; font-size: 20px; font-weight: 500; line-height: 1.3; letter-spacing: -.012em; }
+.st-respuesta p { max-width: 42em; font-size: 16.5px; line-height: 1.6; color: var(--hx-suave); text-wrap: pretty; }
+.st-respuesta ul { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 15px; }
+.st-metodo { counter-reset: m; }
+.st-metodo li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); padding: 14px 0; border-top: 1px solid var(--hx-linea); font-size: 16.5px; line-height: 1.55; }
+.st-metodo li::before { counter-increment: m; content: counter(m); font-weight: 500; color: var(--lf-verde); font-variant-numeric: tabular-nums; }
+.st-metodo + p { margin-top: 20px; }
+.st-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.st-dato { display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 1000px) {
+  .st-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .pg-dos, .st-datos { grid-template-columns: minmax(0, 1fr); }
+  .st-cab { padding-top: 124px; }
+}

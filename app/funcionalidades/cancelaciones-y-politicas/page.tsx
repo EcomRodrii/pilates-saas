@@ -181,6 +181,7 @@ export default function CancelacionesPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Empieza solo por la ventana"
         body="Fija las horas de cancelación y decide si la sesión vuelve o no. Lo demás lo activas si te hace falta."
       />

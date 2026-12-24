@@ -4,6 +4,7 @@ import { G2_NOTA, G2_RESENAS, G2_URL } from '@/lib/seo/g2';
 import { PageShell } from '@/components/recursos/PageShell';
 import { IslaWeb } from '@/components/web/IslaWeb';
 import { PieWeb } from '@/components/web/PieWeb';
+import { FranjaOferta } from '@/components/web/FranjaOferta';
 import { CtaBlock } from '@/components/recursos/ArticlePrimitives';
 import { ArticleFaq } from '@/components/recursos/ArticleFaq';
 import { ComparativaBreadcrumb, FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
@@ -41,7 +42,7 @@ const POR_QUE = [
 /** La columna de Tentare del resumen: la misma en las trece comparativas.
  *  Founding Studio es gratis desde el 15-oct-2026 y ya no hay prueba de 7 días. */
 const TENTARE_RESUMEN = {
-  queEs: 'Software de gestión para estudios de Pilates y yoga, hecho en España',
+  queEs: 'Software de gestión para estudios de Pilates, Yoga y Barre, hecho en España',
   precio: `${GRATIS_CON_LIMITES}; ${SI_PASAS} con IVA`,
   permanencia: 'Sin permanencia: mes a mes',
   prueba: 'Sin prueba: se empieza gratis, sin tarjeta',
@@ -150,6 +151,7 @@ export function CompetitorPage({
       <ComparativaBreadcrumb slug={slug} name={`Tentare vs ${name}`} />
       {webPageLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webPageLd).replace(/</g, '\\u003c') }} />}
       {faq && faq.length > 0 && <FaqStructuredData items={faq} />}
+      <FranjaOferta />
       <IslaWeb />
 
       <header className="cmp1-heroe">

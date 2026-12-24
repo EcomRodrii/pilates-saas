@@ -93,6 +93,13 @@ export async function fetchThemePublicado(): Promise<ThemeConfig> {
   });
 }
 
+/** El publicado para un formulario que va a guardar encima: un fallo de lectura es un error, no el tema de fábrica. */
+export async function fetchThemeParaEditar(): Promise<ThemeConfig> {
+  const res = await fetch('/api/theme?estricto=1', { headers: await authHeader() });
+  if (!res.ok) throw new Error('No se pudo cargar el tema publicado');
+  return res.json() as Promise<ThemeConfig>;
+}
+
 export async function guardarThemeBorrador(parche: ThemeDraft): Promise<ThemeConfig> {
   const res = await fetch('/api/theme', {
     method: 'PUT',
@@ -317,8 +324,8 @@ export async function fetchBloquesBorradorTodas(): Promise<Record<PantallaId, Bl
  * Mismo tratamiento que el borrador —`resolverBloques` + `conFijos`— por el
  * mismo motivo: quien lo lea tiene que ver EXACTAMENTE lo que ve el render.
  */
-export async function fetchBloquesPublicado(pantalla: PantallaId): Promise<BloqueHome[]> {
-  const res = await fetch(`/api/portal-bloques?pantalla=${pantalla}&estado=publicado`, { headers: await authHeader() });
+export async function fetchBloquesPublicado(pantalla: PantallaId, estricto = false): Promise<BloqueHome[]> {
+  const res = await fetch(`/api/portal-bloques?pantalla=${pantalla}&estado=publicado${estricto ? '&estricto=1' : ''}`, { headers: await authHeader() });
   if (!res.ok) throw new Error('No se pudieron cargar los bloques publicados del portal');
   return conFijos(resolverBloques(await res.json()), pantalla);
 }
@@ -1576,6 +1583,8 @@ export interface EstadoBilling {
    * `null` si no se pudo leer.
    */
   opcionesDePlan?: OpcionesDePlan | null;
+  /** Le toca el descuento de por vida de fin de año si contrata ahora (lib/billing/oferta-fin-de-ano.ts). */
+  ofertaFinDeAno?: boolean;
   /** Hay una contratación con el primer pago sin completar (solo se le dice a la propietaria). */
   pagoPendiente?: boolean;
   /** El pago anual se puede contratar ya (están los tres Price anuales). Ausente con un servidor anterior. */
@@ -1598,20 +1607,26 @@ export async function estadoBilling(): Promise<EstadoBilling | null> {
   });
 }
 
+function errorDeContratacion(data: { error?: string; codigo?: string }, status: number): { error: string; ofertaAcabada?: true } {
+  return { error: mensajeSeguro(data.error, mensajeHttp(status)), ...(data.codigo === 'oferta_acabada' ? { ofertaAcabada: true as const } : {}) };
+}
+
 // Abre el Checkout de Stripe para suscribir el estudio al plan elegido.
 export async function iniciarSuscripcion(
   plan: 'BASE' | 'ESTUDIO' | 'CADENA',
   /** Sin él, mensual (lo de siempre). */
   intervalo: 'mensual' | 'anual' = 'mensual',
-): Promise<{ url: string } | { error: string }> {
+  /** La pantalla ha enseñado el precio con la oferta: si el servidor ya no la aplica, contesta un error en vez de cobrar el entero. */
+  conOferta = false,
+): Promise<{ url: string } | { error: string; ofertaAcabada?: true }> {
   try {
     const res = await fetch('/api/billing/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify(intervalo === 'anual' ? { plan, intervalo } : { plan }),
+      body: JSON.stringify({ plan, ...(intervalo === 'anual' ? { intervalo } : {}), ...(conOferta ? { conOferta } : {}) }),
     });
     const data = await res.json();
-    if (!res.ok) return { error: mensajeSeguro(data.error, mensajeHttp(res.status)) };
+    if (!res.ok) return errorDeContratacion(data, res.status);
     return data as { url: string };
   } catch {
     return { error: 'No se pudo iniciar la suscripción' };
@@ -1636,15 +1651,16 @@ export async function completarPagoSuscripcion(): Promise<{ url: string } | { te
  */
 export async function prepararPagoIncrustado(
   plan: 'BASE' | 'ESTUDIO',
-): Promise<{ clientSecret: string } | { url: string } | { alojado: true } | { error: string }> {
+  conOferta = false,
+): Promise<{ clientSecret: string } | { url: string } | { alojado: true } | { error: string; ofertaAcabada?: true }> {
   try {
     const res = await fetch('/api/billing/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ plan, incrustado: true }),
+      body: JSON.stringify({ plan, incrustado: true, ...(conOferta ? { conOferta } : {}) }),
     });
     const data = await res.json();
-    if (!res.ok) return { error: mensajeSeguro(data.error, mensajeHttp(res.status)) };
+    if (!res.ok) return errorDeContratacion(data, res.status);
     return data as { clientSecret: string } | { url: string } | { alojado: true };
   } catch {
     return { error: 'No se pudo preparar el pago' };
@@ -1729,6 +1745,8 @@ export interface MiSuscripcionApi {
   complementos: string[];
   intervalo: 'mensual' | 'anual';
   importePeriodoCents: number;
+  /** Descuento para siempre sobre el plan (no sobre los complementos), en %. 0 si no hay. */
+  rebajaPlanPct: number;
   moneda: string;
   proximaRenovacion: string | null;
   /** Con baja programada: hasta cuándo sigue el acceso pagado. */

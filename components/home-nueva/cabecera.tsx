@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { LogoTentare } from '@/components/marca/logo-tentare';
@@ -12,8 +12,8 @@ import { NAV } from './contenido';
 // BAJAR se encoge a logo + botón y al SUBIR se alarga (mismo oyente que la home: `useIslaCompacta`, que pone `data-compacta`).
 // Cliente por eso, por la marca de «dónde estoy» (Inicio / Precios) y por el menú del móvil (≤ 1100 px).
 // `fija` es la página interior en la que está (Producto, Soluciones, Precios): ahí no hay sección #precio que vigilar, «Precios» lleva a
-// /precios y la marca de «dónde estoy» es la de la página. Sin `fija` es la home, como siempre.
-export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios' } = {}) {
+// /precios y la marca de «dónde estoy» es la de la página («otra»: ninguna del menú). Sin `fija` es la home, como siempre.
+export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios' | 'otra' } = {}) {
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState<'inicio' | 'precios'>('inicio');
   const idMenu = useId();
@@ -44,7 +44,7 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
   }, [abierto]);
 
   const enlaces = NAV.enlaces.map(e => (fija && e.href === '#precio' ? { ...e, href: '/precios' } : e));
-  const DE_LA_PAGINA = { producto: '/funcionalidades', soluciones: '/soluciones', precios: '/precios' } as const;
+  const DE_LA_PAGINA = { producto: '/funcionalidades', soluciones: '/soluciones', precios: '/precios', otra: '' } as const;
   const esActivo = (href: string) => {
     if (fija) return href === DE_LA_PAGINA[fija];
     return href === '#precio' ? activo === 'precios' : href === '/' ? activo === 'inicio' : false;
@@ -60,14 +60,14 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
 
         <div className="lf-col lf-col-menu">
           <nav className="lf-menu" aria-label="Principal">
-            {enlaces.map(e => (
-              <Link key={e.texto} href={e.href} aria-current={esActivo(e.href) ? 'page' : undefined} className={esActivo(e.href) ? 'lf-menu-activo' : undefined}>{e.texto}</Link>
+            {enlaces.map((e, i) => (
+              <Link key={e.texto} href={e.href} style={{ '--n': i } as CSSProperties} aria-current={esActivo(e.href) ? 'page' : undefined} className={esActivo(e.href) ? 'lf-menu-activo' : undefined}>{e.texto}</Link>
             ))}
           </nav>
         </div>
 
         <div className="lf-col lf-col-entrar">
-          <a href={NAV.login.href} className="lf-acceso-login">{NAV.login.texto}</a>
+          <a href={NAV.login.href} className="lf-acceso-login" style={{ '--n': enlaces.length } as CSSProperties}>{NAV.login.texto}</a>
         </div>
         <a href={NAV.empezar.href} className="lf-acceso-empezar">{NAV.empezar.texto}</a>
 

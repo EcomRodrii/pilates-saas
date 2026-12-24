@@ -46,7 +46,11 @@ test('quien monta la isla monta también el pie: un solo armazón, cabeza y pie 
   // 13 desde el 22-nov-2026: el Centro de ayuda (portada, categorías y artículos) dejó la isla por su propio marco, `AyudaMarco`,
   // con la forma del de Shopify (decisión del fundador). El pie sigue siendo el mismo (ver la comprobación de abajo).
   // 12 desde el 23-nov-2026: las novedades (/ayuda/novedades) también pasan al marco de la ayuda, con el banner de la edición.
-  assert.ok(conIsla.length >= 12, `solo ${conIsla.length} ficheros montan la isla: ¿cambió la forma de la etiqueta?`);
+  // 9 desde el 24-dic-2026: /precios, /sobre-tentare y /seguridad pasan al armazón de la home nueva (`HubShell`), que se comprueba aquí mismo.
+  const hub = FUENTES.find(({ f }) => f === 'components/web/hub/Hub.tsx')!.s;
+  assert.match(hub, /<Cabecera fija=\{fija\} \/>[\s\S]*<PieWeb \/>/);
+  for (const p of ['precios', 'sobre-tentare', 'seguridad']) assert.match(FUENTES.find(({ f }) => f === `app/${p}/page.tsx`)!.s, /<HubShell fija=/, p);
+  assert.ok(conIsla.length >= 9, `solo ${conIsla.length} ficheros montan la isla: ¿cambió la forma de la etiqueta?`);
   assert.deepEqual(conIsla.filter(({ s }) => !/<PieWeb\b/.test(s)).map(({ f }) => f), []);
   // El marco de la ayuda no es una cabecera más por tipo de página que se libre del pie: lo monta él mismo.
   const marcoAyuda = FUENTES.find(({ f }) => f === 'components/ayuda/AyudaMarco.tsx')!.s;

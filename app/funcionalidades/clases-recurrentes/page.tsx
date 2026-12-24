@@ -183,6 +183,7 @@ export default function ClasesRecurrentesPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Que tu horario no se acabe por sorpresa"
         body="Programa tus clases una vez y deja que Tentare te avise antes del final."
       />

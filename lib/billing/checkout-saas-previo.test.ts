@@ -85,7 +85,8 @@ test('⚠️ PAY-5-cadena: las DOS claves de idempotencia del checkout SaaS dist
   const ruta = readFileSync(new URL('../../app/api/billing/checkout/route.ts', import.meta.url), 'utf8');
   const claves = ruta.split('\n').filter(l => l.includes('idempotencyKey: `billing-checkout-'));
   assert.equal(claves.length, 2, 'una por rama (CADENA y BASE/ESTUDIO)');
-  for (const c of claves) assert.match(c, /discounts \?/, `la clave no distingue el descuento: ${c.trim()}`);
+  for (const c of claves) assert.match(c, /discounts \? claveDescuento\(\) : 'sin'/, `la clave no distingue el descuento: ${c.trim()}`);
+  assert.match(ruta, /claveDescuento = \(\) => \(oferta \? `d\$\{oferta\}-\$\{caducadas\[0\] \?\? ''\}` : `d\$\{recompensa\?\.cupon \?\? 'si'\}`\)/);
 });
 
 // El pago dentro de la pantalla de reactivación (26-nov-2026).

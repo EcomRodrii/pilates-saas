@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
-import { authHeader } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { LEGAL, origenPublico } from '@/lib/legal-info';
 import { widgetPorId, esDisponible, type MetodoIntegracion, type WidgetDisponible, WIDGETS } from '@/lib/widgets/catalogo';
@@ -42,6 +41,7 @@ import { PreviewNativa } from './preview-nativa';
 import { estaArchivado, tiposActivos, tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 import type { MostrarToast } from '@/components/ui/toast';
 import { queImparten } from '@/lib/equipo';
+import { guardarDominiosWidget } from '@/lib/widgets/guardar-dominios';
 
 // El estado y las reglas del constructor de widgets, sin su pantalla (16-oct-2026).
 //
@@ -387,19 +387,10 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   // Los dominios del widget los valida y guarda el servidor (solo la
   // propietaria, migr 20260914011356); aquí se pinta lo que devolvió.
   async function guardarDominios(dominios: string[]): Promise<{ ok: boolean; error?: string }> {
-    try {
-      const res = await fetch('/api/estudio/widget-dominios', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ dominios }),
-      });
-      const data = await res.json().catch(() => null) as { dominios?: unknown; error?: string } | null;
-      if (!res.ok || !Array.isArray(data?.dominios)) return { ok: false, error: data?.error ?? 'No se han podido guardar los dominios' };
-      reflejarStudioGuardado({ widgetDominiosAutorizados: data.dominios as string[] });
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'No se han podido guardar los dominios. Revisa tu conexión.' };
-    }
+    const r = await guardarDominiosWidget(dominios);
+    if (!r.ok) return r;
+    reflejarStudioGuardado({ widgetDominiosAutorizados: r.dominios });
+    return { ok: true };
   }
   const dominiosAutorizados = studio?.widgetDominiosAutorizados ?? [];
   const direccionWeb = web.direccion ?? direccionLegible(studio?.sitioWeb);

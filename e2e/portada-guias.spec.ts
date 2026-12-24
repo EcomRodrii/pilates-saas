@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// La portada enlaza las guías de /recursos. Desde la home v2 (20-oct-2026) no hay
-// banda de guías (el blog está en el menú): las enlazan la etapa «Voy a abrir mi
-// estudio», el panel «Recursos» de la isla y el pie.
+// La portada enlaza las guías de /recursos. No hay banda de guías: en la portada
+// las enlaza el pie (las guías, dentro del desplegable del mapa del sitio).
 //  · Esos enlaces y el del listado están en el HTML del SERVIDOR: es lo que
 //    rastrea Google, y la portada es la página con más autoridad del dominio.
 //  · Y el texto de los artículos NO viaja en el JavaScript de la home ni del
@@ -33,7 +32,8 @@ for (const ruta of ['/', '/recursos']) {
       if (r.request().resourceType() === 'script' && r.ok()) scripts.push(await r.text().catch(() => ''));
     });
     await page.goto(ruta, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('link', { name: /abrir un estudio/i }).first()).toBeVisible();
+    // La página está pintada: hay un enlace a /recursos a la vista (sin depender de su texto).
+    await expect(page.locator('a[href^="/recursos"]:visible').first()).toBeVisible();
     expect(scripts.length).toBeGreaterThan(0);
     for (const frase of FRASES_DEL_CUERPO) {
       expect(scripts.some((s) => s.includes(frase)), `«${frase}» está en el JS de ${ruta}`).toBe(false);

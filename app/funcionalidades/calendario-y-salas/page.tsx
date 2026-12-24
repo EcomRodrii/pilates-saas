@@ -4,7 +4,6 @@ import { FeatureShell } from '@/components/funcionalidades/FeatureShell';
 import { CierreCta, Entradilla, FeatureFaq, Limite, Rejilla, Seccion, Tabla } from '@/components/funcionalidades/bloques';
 import { RejillaDeSala, SemanaEnSalas } from '@/components/funcionalidades/visuales/calendario';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
-import { AgendaDia } from '@/components/web/home/piezas';
 
 const PATH = '/funcionalidades/calendario-y-salas';
 const pagina = paginaDe(PATH)!;
@@ -47,7 +46,6 @@ export default function CalendarioPage() {
       h1={<>Tu semana cuadrada, puesto a puesto.</>}
       intro={<>Series recurrentes, varias salas a la vez y capacidad contada por máquina — no un número de aforo que hay que corregir a mano cada vez que algo se rompe.</>}
       chips={['Series recurrentes', 'Multi-sala', 'Capacidad por reformer']}
-      pieza={{ descripcion: 'Ejemplo del día en el calendario de Tentare: tres clases con su ocupación y una llena con dos clientes en lista de espera.', contenido: <AgendaDia /> }}
     >
       <Seccion id="problema" titulo="El aforo de un estudio de Pilates no es un número">
         <Entradilla>
@@ -140,6 +138,7 @@ export default function CalendarioPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Monta tu horario una vez"
         body="Salas, series y capacidad real. Y cuando algo se rompa, lo apuntas en la máquina y el resto se ajusta solo."
       />

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import {
@@ -32,7 +33,18 @@ const camposSchema = themeDraftSchema.pick({
   primary: true, secondary: true, faviconUrl: true, appAlumna: true,
   reservarLogoHorizontal: true, reservarFotoAncha: true, reservarSinDescripcion: true,
   reservarSinInstructor: true, reservarFiltroDesplegable: true,
+  reservarTitular: true, reservarSubtitulo: true, reservarCta: true, reservarSobreTitulo: true,
+  reservarSobreTexto: true, reservarComoFunciona: true, reservarVacioTitulo: true, reservarVacioTexto: true,
+  reservarConfirmacion: true, reservarListaEspera: true, reservarAyuda: true, redesSociales: true,
+  seoTitulo: true, seoDescripcion: true, seoImagenUrl: true,
 }).strict();
+
+const red = z.string().max(200);
+/** Más estrecho que el schema del tema, y solo al escribir: lo ya guardado se sigue leyendo. */
+const limitesSchema = z.object({
+  redesSociales: z.object({ instagram: red, facebook: red, tiktok: red, whatsapp: red }).partial().optional(),
+  seoImagenUrl: z.string().max(600).regex(/^https:\/\//).nullable().optional(),
+});
 
 function responder(resultado: ResultadoPublicacion): NextResponse {
   return resultado.ok
@@ -56,7 +68,7 @@ export async function POST(req: NextRequest) {
     // Solo lo que ha llegado: zod rellenaría `faviconUrl: null` al publicar los
     // colores y lo quitaría (ver `soloLoEnviado`).
     const enviados = parsed.success ? soloLoEnviado(cuerpo.campos, parsed.data) : {};
-    if (!parsed.success || Object.keys(enviados).length === 0)
+    if (!parsed.success || !limitesSchema.safeParse(enviados).success || Object.keys(enviados).length === 0)
       return NextResponse.json({ error: 'Los cambios de marca no son válidos.' }, { status: 400 });
     if (!faviconPermitido(enviados.faviconUrl, sesion.studioId))
       return NextResponse.json({ error: MENSAJE_FAVICON_AJENO }, { status: 400 });

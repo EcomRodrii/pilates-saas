@@ -77,19 +77,19 @@ export function CicloDeLaOferta() {
       nota="Sin plazo configurado, la primera de la cola entra directamente y se acabó. Con plazo, el sistema le abre una oferta y espera — y si no responde, la pierde y se la ofrece a la siguiente."
     >
       <div style={{ display: 'grid', gap: 0 }}>
-        <PasoVertical indice="1" titulo="Alguien cancela" color="#C2503A">
+        <PasoVertical indice="1" titulo="Alguien cancela">
           Queda un hueco en una clase que estaba llena.
         </PasoVertical>
-        <PasoVertical indice="2" titulo="Se busca a la primera de la lista" color="#3E6B52">
+        <PasoVertical indice="2" titulo="Se busca a la primera de la lista">
           Por orden de apuntada. No es una rifa.
         </PasoVertical>
-        <PasoVertical indice="3" titulo="Se le abre una oferta con plazo" color="#C79A2E">
+        <PasoVertical indice="3" titulo="Se le abre una oferta con plazo">
           Recibe el aviso en el móvil con el tiempo que tiene para aceptar. Su sitio en la cola no se toca todavía.
         </PasoVertical>
-        <PasoVertical indice="4a" titulo="Acepta → plaza confirmada" color="#4E9E7F">
+        <PasoVertical indice="4a" titulo="Acepta → plaza confirmada">
           Se le descuenta el bono en ese momento, no antes.
         </PasoVertical>
-        <PasoVertical indice="4b" titulo="No responde → pierde el sitio" color="#62736A" ultimo>
+        <PasoVertical indice="4b" titulo="No responde → pierde el sitio" ultimo>
           Y la oferta pasa a la siguiente. Es duro a propósito: si volviera al final de la cola, la clase se quedaría vacía
           mientras la lista da vueltas.
         </PasoVertical>

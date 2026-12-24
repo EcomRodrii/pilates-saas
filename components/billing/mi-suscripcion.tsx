@@ -38,13 +38,17 @@ const ESTADO_FACTURA: Record<string, string> = { paid: 'Pagada', open: 'Pendient
 
 type Cambio = 'anual' | 'estudio';
 
+export type ImporteSegunStripe = Pick<MiSuscripcionApi, 'importePeriodoCents' | 'rebajaPlanPct' | 'intervalo'>;
+
 export function MiSuscripcion({
-  ocultarEstudio = false, onCambio, className,
+  ocultarEstudio = false, onCambio, onImporte, className,
 }: {
   /** Quien paga complementos aparte ya tiene su propio «Pasar a Estudio» (components/billing/complementos). */
   ocultarEstudio?: boolean;
   /** Tras un cambio confirmado por el servidor: la pantalla vuelve a leer su estado. */
   onCambio?: () => void;
+  /** Lo que se paga cada periodo según Stripe, con sus descuentos (estable: es dependencia de la carga). */
+  onImporte?: (importe: ImporteSegunStripe) => void;
   className?: string;
 }) {
   const [d, setD] = useState<MiSuscripcionApi | null>(null);
@@ -64,7 +68,8 @@ export function MiSuscripcion({
       return;
     }
     setSinDatos(false); setSinSuscripcion(false); setD(r);
-  }, []);
+    onImporte?.(r);
+  }, [onImporte]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void cargar(); }, [cargar]);

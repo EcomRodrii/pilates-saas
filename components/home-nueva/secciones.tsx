@@ -1,8 +1,5 @@
 import Link from 'next/link';
-import {
-  ArrowUpRight, BadgeCheck, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, Code2, Contact, GitFork, Layers, Lock,
-  Minus, MousePointerClick, Play, Plus, ShieldCheck, Star, Users,
-} from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Check, CircleDollarSign, Contact, GitFork, Minus, MousePointerClick, Plus, ShieldCheck } from 'lucide-react';
 import { FAQ_ITEMS } from '@/components/landing/data';
 import { FRASE_FOUNDING, GRATIS_CON_LIMITES, LIMITES_GRATIS, SI_PASAS, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
 import { PLAN_INFO, precioAnual } from '@/lib/billing/entitlements';
@@ -11,13 +8,16 @@ import { anualDisponible } from '@/lib/billing/billing';
 import { SelectorPreciosHome } from './selector-precios-home';
 import type { LogoCliente } from '@/lib/landing/logos-clientes';
 import { BadgeAppStore } from '@/components/web/BadgeAppStore';
-import { ALT, APP, BENEFICIOS, CONFIANZA, CONTACTO, CTA, FAQ, FUNCIONES, HERO, PRECIOS } from './contenido';
+import { PestanasCliente } from '@/components/web/home/PestanasCliente';
+import { NO_SE_LLEVA, SE_LLEVA } from '@/lib/landing/migracion';
+import { APP, CAMBIO, CONFIANZA, CONTACTO, CTA, DIA, FAQ, HERO, PRECIOS, PRODUCTO } from './contenido';
+import { AppAlumna, CAPTURAS_APP } from '@/components/web/home/piezas';
 import { Foto } from './foto';
 import { FormularioContacto } from './formulario-contacto';
 
 // La maqueta del diseño de Figma, sección a sección y SIN reinterpretar: misma estructura, mismos saltos de línea, mismos colores
-// (verde del diseño y fondo menta) y misma tipografía. Texto en ./contenido.ts; fotos en ./foto.tsx (las del escritorio del
-// fundador). Las únicas diferencias con el Figma están listadas arriba en ./contenido.ts.
+// (verde del diseño y fondo menta) y misma tipografía. Texto en ./contenido.ts; fotos en ./foto.tsx (las que aportó el
+// fundador). Las diferencias con el Figma están listadas arriba en ./contenido.ts: la mayor, UnDia, Producto y Cambio.
 
 function Etiqueta({ icono, children, oscuro }: { icono: React.ReactNode; children: React.ReactNode; oscuro?: boolean }) {
   return <span className={oscuro ? 'lf-etiqueta lf-etiqueta--oscura' : 'lf-etiqueta'}>{icono}{children}</span>;
@@ -48,8 +48,8 @@ export function Heroe({ demoHref }: { demoHref: string }) {
     <section className="lf-heroe" aria-labelledby="lf-h1">
       <div className="lf-fondo" aria-hidden="true">
         {/* Escritorio: con object-fit: cover sobre un héroe alto la foto se muestra a ~2100 px de ancho, así que va la grande.
-            Móvil (≤ 600 px): recorte vertical de 40 KB en vez de la de 389 KB (lo decide <Foto>, `movil`). */}
-        <Foto nombre="hierba" alt={ALT.hierba} sizes="2400px" prioridad />
+            Móvil (≤ 600 px): recorte vertical de 40 KB (lo decide <Foto>, `movil`). */}
+        <Foto nombre="hierba" sizes="2400px" prioridad />
       </div>
       <div className="lf-heroe-texto">
         <Etiqueta icono={<GitFork size={16} strokeWidth={1.6} />} oscuro>{HERO.etiqueta}</Etiqueta>
@@ -67,7 +67,7 @@ export function Heroe({ demoHref }: { demoHref: string }) {
       </div>
       <div className="lf-ordenador" role="img" aria-label={HERO.panel}>
         <div className="lf-ordenador-pantalla">
-          <Foto nombre="panel" alt="" sizes="(max-width: 1100px) 96vw, 1160px" prioridad />
+          <Foto nombre="panel" sizes="(max-width: 1100px) 96vw, 1160px" prioridad />
         </div>
       </div>
     </section>
@@ -89,7 +89,7 @@ export function Confianza({ logos }: { logos: readonly LogoCliente[] }) {
               {logos.map(l => (
                 <li key={l.logoUrl}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- logos de Supabase Storage de forma libre */}
-                  <img src={l.logoUrl} alt={g === 0 ? l.nombre : ''} width={170} height={70} loading="lazy" fetchPriority="low" decoding="async" />
+                  <img src={l.logoUrl} alt={g === 0 ? l.nombre : ''} width={182} height={88} loading="lazy" fetchPriority="low" decoding="async" />
                 </li>
               ))}
             </ul>
@@ -100,144 +100,127 @@ export function Confianza({ logos }: { logos: readonly LogoCliente[] }) {
   );
 }
 
-function Chips({ lista }: { lista: readonly string[] }) {
+/** Lo que hace Tentare en cada momento del día, dibujado con los textos del producto. Decorativo: lo mismo está escrito debajo de la foto. */
+function Pieza({ momento }: { momento: (typeof DIA.momentos)[number]['id'] }) {
+  if (momento === 'reserva') {
+    const p = DIA.piezas.reserva;
+    const ocupados: readonly number[] = p.ocupados;
+    return (
+      <div className="lf-pieza">
+        <p className="lf-pieza-cab"><b>{p.clase}</b><span>{p.pie}</span></p>
+        <div className="lf-puestos">
+          {Array.from({ length: p.puestos }, (_, i) => i + 1).map(n => (
+            <span key={n} className={n === p.elegido ? 'lf-puesto--elegido' : ocupados.includes(n) ? 'lf-puesto--ocupado' : undefined}>{n}</span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (momento === 'lista') {
+    const p = DIA.piezas.lista;
+    return (
+      <div className="lf-pieza">
+        <p className="lf-pieza-cab"><b>{p.clase}</b><span>{p.cuenta}</span></p>
+        <ul className="lf-lista">
+          {p.filas.map(f => <li key={f.nombre}><span>{f.nombre}</span><small>{f.plan}</small><Check size={16} strokeWidth={2.4} /></li>)}
+        </ul>
+      </div>
+    );
+  }
+  if (momento === 'bono') {
+    const p = DIA.piezas.bono;
+    return (
+      <div className="lf-pieza">
+        <p className="lf-pieza-cab"><b>{p.nombre}</b><span>{p.caduca}</span></p>
+        <p className="lf-bono"><b>{p.quedan}</b> sesiones por usar</p>
+        <div className="lf-sesiones">{Array.from({ length: p.total }, (_, i) => <span key={i} className={i < p.quedan ? 'lf-sesion--queda' : undefined} />)}</div>
+      </div>
+    );
+  }
+  const p = DIA.piezas.espera;
   return (
-    <ul className="lf-chips">
-      {lista.map((c, i) => <li key={`${c}-${i}`}>{c}</li>)}
-      <li className="lf-chips-mas" aria-hidden="true"><span /><span /><span /></li>
-    </ul>
+    <div className="lf-pieza">
+      <p className="lf-pieza-cab"><b>{p.clase}</b><span>{p.estado}</span></p>
+      <p className="lf-aviso"><Check size={16} strokeWidth={2.4} />{p.texto}</p>
+    </div>
   );
 }
 
-export function Funciones() {
-  const f = FUNCIONES;
-  const maxBarra = Math.max(...f.datos.barras.map(b => b.v));
+/** Conserva el ancla `#funciones`: es a donde baja «Ver cómo funciona» del héroe. */
+export function UnDia() {
   return (
-    <section id="funciones" className="lf-funciones" aria-labelledby="lf-funciones-t">
-      <div className="lf-cabeza">
-        <Etiqueta icono={<Star size={15} strokeWidth={1.6} />}>{f.etiqueta}</Etiqueta>
-        <h2 id="lf-funciones-t">{f.titulo}</h2>
+    <section id="funciones" className="lf-dia" aria-labelledby="lf-dia-t">
+      <div className="lf-dia-cab">
+        <h2 id="lf-dia-t">{DIA.titulo}</h2>
+        <p>{DIA.texto}</p>
       </div>
-
-      <div className="lf-rejilla-3">
-        <article className="lf-tarjeta">
-          <h3>{f.reservas.titulo}</h3>
-          <p>{f.reservas.texto}</p>
-          <Chips lista={f.reservas.chips} />
-          <Link className="lf-enlace-funcion" href={f.reservas.enlace.href}>{f.reservas.enlace.texto}</Link>
-          <div className="lf-v-calendario" aria-hidden="true">
-            <span className="lf-flota lf-flota--arriba"><CalendarDays size={20} strokeWidth={1.6} />{f.reservas.instantanea}</span>
-            <div className="lf-calendario">
-              <div className="lf-calendario-cab"><ChevronLeft size={16} /><b>{f.reservas.mes}</b><ChevronRight size={16} /></div>
-              <div className="lf-calendario-dias">{f.reservas.dias.map(d => <span key={d}>{d}</span>)}</div>
-              <div className="lf-calendario-nums">
-                {f.reservas.numeros.map(n => <span key={n} className={n === f.reservas.elegido ? 'lf-dia-elegido' : undefined}>{n}</span>)}
-              </div>
+      {/* En móvil se desliza en horizontal; dentro hay enlaces, así que con el teclado se recorre sin hacerla enfocable. */}
+      <ol className="lf-dia-fila">
+        {DIA.momentos.map(m => (
+          <li key={m.id} className="lf-momento">
+            <p className="lf-momento-hora"><time dateTime={m.hora}>{m.hora}</time></p>
+            <div className="lf-momento-foto">
+              <Foto nombre={m.foto} sizes="(max-width: 720px) 80vw, (max-width: 1100px) 46vw, 320px" />
+              <div aria-hidden="true"><Pieza momento={m.id} /></div>
             </div>
-            <span className="lf-flota lf-flota--abajo"><CalendarDays size={20} strokeWidth={1.6} />{f.reservas.recordatorios}</span>
-          </div>
-        </article>
-
-        <article className="lf-tarjeta">
-          <h3>{f.clases.titulo}</h3>
-          <p>{f.clases.texto}</p>
-          <Chips lista={f.clases.chips} />
-          <Link className="lf-enlace-funcion" href={f.clases.enlace.href}>{f.clases.enlace.texto}</Link>
-          <div className="lf-v-clases" aria-hidden="true">
-            <b>{f.clases.panel}</b>
-            <div className="lf-pestanas">{f.clases.pestanas.map((p, i) => <span key={p} className={i === 0 ? 'lf-pestana-activa' : undefined}>{p}</span>)}</div>
-            <ul>
-              {f.clases.filas.map((c, i) => (
-                <li key={c.nombre}>
-                  <span className="lf-fila-icono">{i === 0 ? <Play size={15} fill="currentColor" /> : i === 1 ? <Code2 size={15} /> : <Layers size={15} />}</span>
-                  <span>{c.nombre}</span>
-                  <em className={c.hoy ? 'lf-hoy' : undefined}>{c.cuando}</em>
-                </li>
-              ))}
-            </ul>
-            <span className="lf-mas">{f.clases.mas}</span>
-          </div>
-        </article>
-
-        <article className="lf-tarjeta">
-          <h3>{f.clientes.titulo}</h3>
-          <p>{f.clientes.texto}</p>
-          <Chips lista={f.clientes.chips} />
-          <Link className="lf-enlace-funcion" href={f.clientes.enlace.href}>{f.clientes.enlace.texto}</Link>
-          <div className="lf-v-clientes">
-            <div className="lf-cliente lf-cliente--izq"><Foto nombre="alumna1" alt={ALT.alumna1} sizes="140px" /><span>{f.clientes.lateral}</span></div>
-            <div className="lf-cliente lf-cliente--der"><Foto nombre="alumna3" alt={ALT.alumna3} sizes="140px" /><span>{f.clientes.lateral}</span></div>
-            <div className="lf-cliente lf-cliente--centro"><Foto nombre="alumna2" alt={ALT.alumna2} sizes="176px" /><span>{f.clientes.central}</span></div>
-            <span className="lf-v-clientes-icono" aria-hidden="true"><Users size={26} strokeWidth={1.8} /></span>
-          </div>
-        </article>
-      </div>
-
-      <div className="lf-rejilla-2">
-        <article className="lf-tarjeta lf-tarjeta--pagos">
-          <h3>{f.pagos.titulo}</h3>
-          <p>{f.pagos.texto}</p>
-          <Chips lista={f.pagos.chips} />
-          <Link className="lf-enlace-funcion" href={f.pagos.enlace.href}>{f.pagos.enlace.texto}</Link>
-          <div className="lf-v-pagos">
-            <div className="lf-v-pagos-foto"><Foto nombre="cobros" alt={ALT.cobros} sizes="(max-width: 720px) 80vw, 340px" /></div>
-            <div className="lf-recibido" aria-hidden="true">
-              <span className="lf-recibido-candado"><Lock size={22} strokeWidth={1.8} /></span>
-              <span><small>{f.pagos.recibido}</small><b>{f.pagos.importe}</b></span>
-              <span className="lf-recibido-ok"><CircleCheck size={24} fill="currentColor" stroke="#fff" /></span>
-            </div>
-            <div className="lf-ingresos" aria-hidden="true"><small>{f.pagos.ingresos}</small><b>{f.pagos.total}</b><em>{f.pagos.variacion}</em></div>
-          </div>
-        </article>
-
-        <article className="lf-tarjeta lf-tarjeta--datos">
-          <h3>{f.datos.titulo}</h3>
-          <p>{f.datos.texto}</p>
-          <Chips lista={f.datos.chips} />
-          <Link className="lf-enlace-funcion" href={f.datos.enlace.href}>{f.datos.enlace.texto}</Link>
-          <div className="lf-v-datos" aria-hidden="true">
-            <div className="lf-grafica">
-              <div className="lf-grafica-cab"><b>{f.datos.panel}</b><span>{f.datos.periodo} <ChevronDown size={14} /></span></div>
-              <div className="lf-barras">
-                {f.datos.barras.map((b, i) => (
-                  <div key={b.h} className={i === 3 ? 'lf-barra lf-barra--alta' : 'lf-barra'}>
-                    <span style={{ height: `${Math.round((b.v / maxBarra) * 100)}%` }}><em>{b.v}</em></span>
-                    <small>{b.h}</small>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="lf-actividad">
-              <span className="lf-anillo" />
-              <span><b>{f.datos.actividad}</b><small>{f.datos.actividadEtiqueta}</small></span>
-            </div>
-          </div>
-        </article>
-      </div>
-      <p className="lf-ejemplos">Los importes y gráficos de estas tarjetas son ejemplos ilustrativos.</p>
+            <h3>{m.titulo}</h3>
+            <p>{m.texto}</p>
+            <Link className="lf-enlace-funcion" href={m.enlace.href}>{m.enlace.texto}</Link>
+          </li>
+        ))}
+      </ol>
+      <p className="lf-ejemplos">{DIA.nota}</p>
     </section>
   );
 }
 
-export function Beneficios() {
+export function Producto() {
   return (
-    <section className="lf-beneficios" aria-labelledby="lf-beneficios-t">
-      <div className="lf-beneficios-foto">
-        <Foto nombre="postura" alt={ALT.postura} sizes="(max-width: 1100px) 92vw, 650px" />
+    <section id="producto" className="lf-producto" aria-labelledby="lf-producto-t">
+      <div className="lf-cabeza">
+        <h2 id="lf-producto-t">{PRODUCTO.titulo}</h2>
+        <p>{PRODUCTO.texto}</p>
       </div>
-      <div className="lf-beneficios-texto">
-        <Etiqueta icono={<BadgeCheck size={16} strokeWidth={1.6} />}>{BENEFICIOS.etiqueta}</Etiqueta>
-        <h2 id="lf-beneficios-t">{BENEFICIOS.titulo}</h2>
-        <p>{BENEFICIOS.texto}</p>
-        <ul>
-          {BENEFICIOS.lista.map(b => (
-            <li key={b.titulo}>
-              <span className="lf-check" aria-hidden="true"><CircleCheck size={18} strokeWidth={1.6} /></span>
-              <div><h3>{b.titulo}</h3><p>{b.detalle}</p><Link className="lf-enlace-funcion" href={b.href}>{b.enlace}</Link></div>
-            </li>
-          ))}
-        </ul>
+      <PestanasCliente
+        etiqueta={PRODUCTO.etiqueta}
+        pestanas={PRODUCTO.pestanas.map((p, i) => ({
+          id: p.id,
+          etiqueta: p.etiqueta,
+          panel: (
+            <>
+              <div className="lf-captura"><Foto nombre={p.foto} sizes="(max-width: 1320px) 92vw, 1200px" oculta={i > 0} /></div>
+              <div className="lf-producto-texto">
+                <h3>{p.titulo}</h3>
+                <ul>{p.puntos.map(x => <li key={x}>{x}</li>)}</ul>
+                <Link className="lf-enlace-funcion" href={p.enlace.href}>{p.enlace.texto}</Link>
+              </div>
+            </>
+          ),
+        }))}
+      />
+    </section>
+  );
+}
+
+export function Cambio() {
+  return (
+    <section id="cambiar" className="lf-cambio" aria-labelledby="lf-cambio-t">
+      <div className="lf-cambio-texto">
+        <h2 id="lf-cambio-t">{CAMBIO.titulo}</h2>
+        <p>{CAMBIO.texto}</p>
+        <dl>
+          <div>
+            <dt>{CAMBIO.llevas}</dt>
+            {SE_LLEVA.map(x => <dd key={x}><Check size={17} strokeWidth={2.2} aria-hidden="true" />{x.replace(' — ', ', ')}</dd>)}
+          </div>
+          <div>
+            <dt>{CAMBIO.noLlevas}</dt>
+            <dd><Minus size={17} strokeWidth={2.2} aria-hidden="true" /><span>{NO_SE_LLEVA.titulo}. {NO_SE_LLEVA.texto}</span></dd>
+          </div>
+        </dl>
+        <Link className="lf-enlace-funcion" href={CAMBIO.enlace.href}>{CAMBIO.enlace.texto}</Link>
       </div>
+      <div className="lf-cambio-foto"><Foto nombre="traerDatos" sizes="(max-width: 1100px) 88vw, 640px" /></div>
     </section>
   );
 }
@@ -249,14 +232,12 @@ export function AppTentare() {
         <h2 id="lf-app-t">{APP.titulo}</h2>
         <p>{APP.texto}</p>
         <BadgeAppStore alto={52} />
+        <Link className="lf-enlace-funcion" href={APP.enlace.href}>{APP.enlace.texto}</Link>
       </div>
       {/* En móvil se desliza en horizontal: por eso es enfocable y tiene nombre. */}
       <ul className="lf-app-fila" tabIndex={0} aria-label="Pantallas de la app">
         {APP.pantallas.map(p => (
-          <li key={p.n}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- ya optimizada, dos anchos */}
-            <img src={`/landing/app-store/${p.n}-480.webp`} srcSet={`/landing/app-store/${p.n}-480.webp 480w, /landing/app-store/${p.n}-720.webp 720w`} sizes="232px" width={480} height={1043} alt={p.alt} loading="lazy" decoding="async" />
-          </li>
+          <li key={p} role="img" aria-label={CAPTURAS_APP[p].alt}><AppAlumna captura={p} escala={0.54} /></li>
         ))}
       </ul>
     </section>
@@ -276,7 +257,7 @@ export function LlamadaFinal() {
         <Garantia />
       </div>
       <div className="lf-cta-foto">
-        <Foto nombre="meditacion" alt={ALT.meditacion} sizes="(max-width: 1100px) 92vw, 560px" />
+        <Foto nombre="comunidad" sizes="(max-width: 1100px) 92vw, 560px" />
       </div>
     </section>
   );
@@ -344,17 +325,17 @@ export function Preguntas() {
         <Etiqueta icono={<ShieldCheck size={15} strokeWidth={1.6} />}>{FAQ.etiqueta}</Etiqueta>
         <h2 id="lf-faq-t">{FAQ.titulo}</h2>
         <h3 className="lf-faq-que">¿Qué es Tentare?</h3>
-        <p>
-          Tentare es el software para estudios y centros de Pilates y yoga en España que reúne en un solo panel las{' '}
+        <p id="que-es-tentare">
+          Tentare es el software de gestión para estudios y centros de Pilates, yoga y barre en España que reúne en un solo panel las{' '}
           <Link href="/funcionalidades/reservas-online">reservas online</Link> con lista de espera, la{' '}
           <Link href="/funcionalidades/app-para-alumnas">app de tus clientes</Link>, los bonos y los{' '}
           <Link href="/funcionalidades/cobros-recurrentes">cobros recurrentes</Link>, el{' '}
           <Link href="/funcionalidades/calendario-y-salas">calendario</Link> y el equipo. Está hecho para estudios de Pilates (
-          <Link href="/soluciones/estudio-de-pilates-reformer">reformer</Link> y mat) y de <Link href="/soluciones/estudio-de-yoga">yoga</Link>, no para gimnasios generalistas.
+          <Link href="/soluciones/estudio-de-pilates-reformer">reformer</Link> y mat), de <Link href="/soluciones/estudio-de-yoga">yoga</Link> y de barre, no para gimnasios generalistas.
           {' '}Consulta el <Link href="/soluciones/programa-de-gestion-para-estudio-de-pilates">programa de gestión para estudios de Pilates</Link> para ver cómo se conectan las reservas, los cobros y el equipo.
         </p>
         <dl className="lf-faq-datos">
-          <div><dt>Para quién</dt><dd>Estudios y centros de Pilates y yoga, independientes o con varias sedes</dd></div>
+          <div><dt>Para quién</dt><dd>Estudios y centros de Pilates, yoga y barre, independientes o con varias sedes</dd></div>
           <div><dt>Dónde</dt><dd>España: interfaz y soporte en español, base de datos en la Unión Europea</dd></div>
           <div><dt>Cuánto</dt><dd><Link href="/precios">Gratis</Link> {LIMITES_GRATIS}, sin permanencia</dd></div>
         </dl>
@@ -379,7 +360,7 @@ export function Contacto() {
   return (
     <section id="contacto" className="lf-contacto" aria-labelledby="lf-contacto-t">
       <div className="lf-fondo" aria-hidden="true">
-        <Foto nombre="retrato" alt={ALT.retrato} sizes="100vw" />
+        <Foto nombre="retrato" sizes="100vw" />
       </div>
       <div className="lf-contacto-texto">
         <Etiqueta icono={<Contact size={15} strokeWidth={1.6} />} oscuro>{CONTACTO.etiqueta}</Etiqueta>

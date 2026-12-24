@@ -2,7 +2,7 @@
 // crudos que deja e2e/landing-capturas.spec.ts.
 //
 //   1. Arranca el servidor de desarrollo con el estudio de muestra:
-//        E2E_COLOR_PRIMARIO=#4A3F8C E2E_PORTADA_URL=/landing/fotos/sala-pilates-reformers-madera-cierre-1280.webp \
+//        E2E_COLOR_PRIMARIO=#214E36 E2E_PORTADA_URL=/landing/fotos/sala-pilates-reformers-madera-cierre-1280.webp \
 //        E2E_PORT=3219 npm run dev   (con las variables de e2e de playwright.config.ts)
 //   2. CAPTURAS_LANDING=<carpeta> E2E_PORT=3219 npx playwright test e2e/landing-capturas.spec.ts --project=chromium --workers=1
 //   3. node scripts/capturas-landing.mjs <carpeta>
@@ -24,29 +24,23 @@ const MOVIL = [390, 780];
 // del iPhone 17 Pro menos los 59 pt de la barra de estado. Aquí se le añade ese hueco
 // arriba para que queden a 402 × 874, la pantalla entera, y el marco
 // (components/ui/marco-iphone.tsx) pinte la hora y la isla sin tapar la cabecera.
-// `barra`: 'fondo' rellena con el color de la app; 'foto' prolonga la foto en espejo
-// (como en un iPhone, la foto de la clase sube por debajo de la barra).
 const BARRA_ESTADO = 59 * 3;
-const FONDO_APP = { r: 255, g: 255, b: 255 };
 
-// Las que usan las páginas (components/web/home/piezas.tsx, CAPTURAS_APP). Se arranca
-// con E2E_COLOR_PRIMARIO=#4A3F8C: el mismo estudio de muestra que la ficha del App Store.
+// Las que usan las páginas (components/web/home/piezas.tsx, CAPTURAS_APP). v4: 24-dic-2026, la app con el buscador arriba, la reserva en su
+// propia pantalla y el verde de Tentare (E2E_COLOR_PRIMARIO=#214E36). El hueco de la barra de estado se rellena con el color de arriba de cada pantalla.
 export const CAPTURAS = {
-  'app-alumna-inicio-v3': { crudo: 'app-inicio', anchos: MOVIL, barra: 'fondo' },
-  'app-alumna-reservar-v3': { crudo: 'app-horario-manana', anchos: MOVIL, barra: 'fondo' },
-  'app-alumna-mi-plan-v3': { crudo: 'app-plan-al-dia', anchos: MOVIL, barra: 'fondo' },
-  'app-alumna-elegir-reformer-v3': { crudo: 'app-elegir-reformer-4', anchos: MOVIL, barra: 'foto' },
+  'app-alumna-inicio-v4': { crudo: 'app-inicio', anchos: MOVIL },
+  'app-alumna-reservar-v4': { crudo: 'app-horario-manana', anchos: MOVIL },
+  'app-alumna-mi-plan-v4': { crudo: 'app-plan-al-dia', anchos: MOVIL },
+  'app-alumna-elegir-reformer-v4': { crudo: 'app-elegir-reformer-4', anchos: MOVIL },
+  'app-alumna-perfil-v4': { crudo: 'app-perfil', anchos: MOVIL },
 };
 
 await mkdir(SALIDA, { recursive: true });
-for (const [nombre, { crudo, recorte, anchos, barra }] of Object.entries(CAPTURAS)) {
-  let base = sharp(join(ENTRADA, `${crudo}.png`));
-  if (recorte) base = base.extract(recorte);
-  if (barra) {
-    base = sharp(await base.png().toBuffer()).extend(barra === 'foto'
-      ? { top: BARRA_ESTADO, extendWith: 'mirror' }
-      : { top: BARRA_ESTADO, background: FONDO_APP });
-  }
+for (const [nombre, { crudo, anchos }] of Object.entries(CAPTURAS)) {
+  const origen = sharp(join(ENTRADA, `${crudo}.png`)).removeAlpha();
+  const [r0, g0, b0] = await origen.clone().extract({ left: 600, top: 2, width: 1, height: 1 }).raw().toBuffer();
+  const base = origen.extend({ top: BARRA_ESTADO, background: { r: r0, g: g0, b: b0 } });
   const buf = await base.png().toBuffer();
   for (const ancho of anchos) {
     const r = sharp(buf).resize({ width: ancho, withoutEnlargement: true });

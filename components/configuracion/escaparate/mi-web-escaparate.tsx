@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { BarChart3, Copy, ExternalLink, Eye, EyeOff, Globe, PenLine, Plus } from 'lucide-react';
+import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useStudio } from '@/lib/studio-context';
 import { hrefDeHerramienta, hrefDeLugar, hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { pasosMiWeb, type DatosMiWeb, type IdPasoMiWeb } from '@/lib/configuracion/mi-web-pasos';
@@ -68,6 +69,7 @@ function Vista({ datos: base, acciones, showToast, slug, puestos, nombres, aviso
   veResultados: boolean;
 }) {
   const { studio } = useStudio();
+  const conEditor = useInterruptor('editorWeb', studio?.id);
   const datos: DatosMiWeb = { ...base, widgets: { nombres, aviso: avisoWidgets } };
   const pasos = pasosMiWeb(datos);
   const paso = (id: IdPasoMiWeb) => pasos.find(p => p.id === id)!;
@@ -113,6 +115,8 @@ function Vista({ datos: base, acciones, showToast, slug, puestos, nombres, aviso
           <div className={e.pieDerecha}>
             {/* El estilo de tus widgets vive en el constructor: el de la app (Apariencia) es de otra pantalla. */}
             <Link href={widgetsHref} className={e.boton}>Estilo de tus widgets</Link>
+            {conEditor && <Link href="/configuracion/editor-web" className={e.boton}><PenLine size={14} aria-hidden />Editar mi página</Link>}
+            {conEditor && <Link href="/configuracion/preferencias-web" className={e.boton}>Preferencias</Link>}
           </div>
         </div>
       </div>

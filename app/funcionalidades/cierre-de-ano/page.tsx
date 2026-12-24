@@ -97,6 +97,7 @@ export default function CierreDeAnoPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Mira cómo queda tu primer trimestre"
         body="Abre el cierre de año con tus facturas del trimestre, descárgalo en CSV y enséñaselo a tu gestoría."
       />

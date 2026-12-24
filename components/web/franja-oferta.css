@@ -1,0 +1,21 @@
+/* La franja de la oferta (FranjaOferta.tsx): una línea de lado a lado, por encima de la cabecera flotante. */
+.fo { position: relative; display: flex; align-items: center; justify-content: center; gap: 20px; min-height: 52px; padding: 8px 60px; background: #214e36; color: #fff; font-family: var(--font-inter-tight), system-ui, sans-serif; font-size: 15px; line-height: 1.35; letter-spacing: normal; }
+html[data-sin-franja] .fo { display: none; }
+.fo-texto { margin: 0; text-wrap: balance; }
+.fo-regalo { margin-right: 10px; font-weight: 600; white-space: nowrap; }
+.fo-regalo svg { display: inline-block; margin-right: 7px; vertical-align: -2px; }
+.fo-boton { flex: none; padding: 8px 16px; border-radius: 999px; background: #fff; color: #214e36; font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background-color .2s ease; }
+.fo-boton:hover { background: #dcebe2; }
+.fo-cerrar { position: absolute; right: 10px; top: 50%; width: 40px; height: 40px; margin-top: -20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; }
+.fo-cerrar:hover { background: rgba(255, 255, 255, .12); }
+.fo :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 1100px) { .fo-larga { display: none; } }
+@media (max-width: 860px) { .fo { gap: 14px; padding-inline: 20px 56px; } .fo-regalo { margin-right: 6px; } .fo-frase { font-size: 14px; } }
+@media (max-width: 720px) {
+  .fo { gap: 12px; padding: 10px 50px 10px 16px; font-size: 13.5px; }
+  .fo-regalo { display: block; margin: 0 0 1px; }
+  .fo-texto { flex: 1; text-wrap: pretty; }
+  .fo-boton { padding: 8px 13px; font-size: 13px; }
+  .fo-boton span { display: none; }
+  .fo-cerrar { right: 5px; }
+}

@@ -26,25 +26,21 @@ const VIAS = [
     n: 'Enseña su QR',
     d: 'Lo lleva en su app. Lo leéis con la cámara del mostrador y Tentare comprueba su reserva al momento.',
     pie: 'Con Kisi, la puerta la abre quien mira',
-    c: '#214E36',
   },
   {
     n: 'El instructor pasa lista',
     d: 'Desde la app del estudio, en su clase: marca quién ha venido en el móvil.',
     pie: 'Solo en sus clases',
-    c: '#3E7C86',
   },
   {
     n: 'Lo marcáis a mano',
     d: 'Desde la lista de asistentes de la clase, como toda la vida.',
     pie: 'Siempre disponible',
-    c: '#3E6B52',
   },
   {
     n: 'No hacéis nada',
     d: 'Si confías en que quien reserva viene, al terminar la clase se marca sola.',
     pie: 'Para estudios sin mostrador',
-    c: '#4E9E7F',
   },
 ];
 
@@ -56,11 +52,11 @@ export function CuatroFormasDeMarcar() {
     >
       <div className="asi-vias" style={{ display: 'grid', gap: 12 }}>
         {VIAS.map((v, i) => (
-          <div key={v.n} style={{ background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 14, padding: '16px 17px', borderTop: `3px solid ${v.c}` }}>
-            <div className="lp-mono" style={{ fontSize: 9.5, letterSpacing: '.12em', color: v.c, marginBottom: 7 }}>0{i + 1}</div>
-            <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.02em', marginBottom: 6 }}>{v.n}</div>
+          <div key={v.n} style={{ background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 14, padding: '16px 17px' }}>
+            <div style={{ fontSize: 14, fontWeight: 500, color: '#214E36', marginBottom: 7 }}>{i + 1}</div>
+            <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-.012em', marginBottom: 6 }}>{v.n}</div>
             <div style={{ fontSize: 13.5, lineHeight: 1.5, color: MUTED, marginBottom: 10 }}>{v.d}</div>
-            <div className="lp-mono" style={{ fontSize: 10.5, color: '#A9BDB0', lineHeight: 1.4 }}>{v.pie}</div>
+            <div style={{ fontSize: 13, color: '#62736A', lineHeight: 1.4 }}>{v.pie}</div>
           </div>
         ))}
       </div>
@@ -116,7 +112,7 @@ export function RiesgoDePlanton() {
           <div key={c.q}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5, gap: 12, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 14, fontWeight: 600 }}>{c.q}</span>
-              <span className="lp-mono" style={{ fontSize: 11.5, color: c.c, whiteSpace: 'nowrap' }}>{c.r}</span>
+              <span style={{ fontSize: 11.5, color: c.c, whiteSpace: 'nowrap' }}>{c.r}</span>
             </div>
             <div style={{ height: 7, borderRadius: 4, background: '#EAF2EE', overflow: 'hidden' }}>
               <div style={{ width: `${Math.max(c.pct, 2)}%`, height: '100%', borderRadius: 4, background: c.pct === 0 ? '#DDDDD5' : `linear-gradient(90deg, ${c.c}, ${c.c}99)` }} />
