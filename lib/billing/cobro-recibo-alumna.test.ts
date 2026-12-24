@@ -138,3 +138,18 @@ test('la renovación que acaba de crear el cron para una domiciliada sin tarjeta
   assert.equal(leTocaPagarlaAElla(cobroDeReciboAlumna(recienCreada, ctx())), true);
   assert.equal(leTocaPagarlaAElla(cobroDeReciboAlumna(recienCreada, ctx({ pagableOnline: false }))), true);
 });
+
+// I-021: rechazada la tarjeta y cambiada el mismo día, la app le decía «se cobrará el día 3» y no la dejaba pagar.
+test('un cobro ya rechazado con reintento programado lo puede pagar ella ya, sea tarjeta o banco', () => {
+  const r = recibo({ proximo_reintento: '2026-11-01T00:00:00Z', intentos_reintento: 1 });
+  for (const socio of [{ stripe_payment_method_id: 'pm_card' }, { sepa_payment_method_id: 'pm_sepa' }]) {
+    const c = cobroDeReciboAlumna(r, ctx({ socio }));
+    assert.deepEqual(c, { como: 'APP' });
+    assert.equal(leTocaPagarlaAElla(c), true);
+  }
+});
+
+test('rechazado antes, pero con un cobro ya en marcha: no se abre otro', () => {
+  const r = recibo({ proximo_reintento: '2026-11-01T00:00:00Z', intentos_reintento: 2, cobro_off_session_clave: 'k' });
+  assert.deepEqual(cobroDeReciboAlumna(r, ctx({ socio: { stripe_payment_method_id: 'pm_card' } })), { como: 'EN_MARCHA' });
+});

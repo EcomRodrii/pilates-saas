@@ -30,6 +30,16 @@ test('la reserva dice lo que hay que decir y lleva los datos de la clase', () =>
   assert.match(html, /Casa Pilates/);
 });
 
+test('la confirmación dice dónde es, hasta cuándo se cancela y desde dónde se gestiona', () => {
+  const html = correoReserva({ ...BASE, url: 'https://app.example.com/portal/casa', direccion: 'Calle de Ejemplo 12, Madrid', politica: 'Cancelación gratis hasta 12 h antes' });
+  for (const dato of ['Calle de Ejemplo 12, Madrid', 'Cancelación gratis hasta 12 h antes', 'Gestionar mi reserva']) {
+    assert.ok(html.includes(dato), `falta «${dato}»`);
+  }
+  // Sin dirección ni política no se pinta una fila vacía ni se inventa.
+  const pelado = correoReserva(BASE);
+  assert.ok(!pelado.includes('>Dirección<') && !pelado.includes('>Cancelación<'));
+});
+
 test('el recordatorio NO es el mismo correo que la reserva', () => {
   // Suena obvio; el fallo real que evita es un `case` mal copiado en el emisor,
   // que manda «tu plaza está reservada» 24 h antes de la clase.
@@ -54,7 +64,7 @@ test('la clase online enseña su enlace de Zoom', () => {
 test('sin url no se pinta un botón que no lleva a ninguna parte', () => {
   const html = correoReserva({ ...BASE, url: null });
   assert.ok(!html.includes('mso-padding-alt'));
-  assert.ok(!html.includes('Ver mis clases'));
+  assert.ok(!html.includes('Gestionar mi reserva'));
 });
 
 test('la intro del propietario sustituye al párrafo de fábrica', () => {

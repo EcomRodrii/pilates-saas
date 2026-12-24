@@ -18,7 +18,8 @@ const COLUMNAS_ESTABLES =
 const COLUMNAS_JOVENES =
   'creditos_nombre, lema, frase_heroe, frase_manuscrita, subtitulo_heroe, titulo_acceso, imagen_bienvenida_url, '
   + 'plaza_fija_solicitar_desde_app, plaza_fija_pausa_desde_app, apertura_suave, fecha_apertura, preguntas_alta_activas, '
-  + 'control_acceso_qr, ondemand_activo, plaza_fija_aprobacion, normas_texto, aviso_legal, politica_devoluciones, app_muestra_progreso, app_pide_valoracion';
+  + 'control_acceso_qr, ondemand_activo, plaza_fija_aprobacion, normas_texto, aviso_legal, politica_devoluciones, '
+  + 'cancelacion_devolver_bono_tardia, app_muestra_progreso, app_pide_valoracion';
 
 /** La fila tal y como la lee esta función: las jóvenes pueden no venir. */
 interface FilaStudio {
@@ -42,6 +43,7 @@ interface FilaStudio {
   politica_devoluciones?: string | null;
   app_muestra_progreso?: boolean | null;
   app_pide_valoracion?: boolean | null;
+  cancelacion_devolver_bono_tardia?: boolean | null;
 }
 
 /**
@@ -111,6 +113,8 @@ export interface StudioSeo {
   fotoUrl: string | null;
   /** Horas antes de la clase en las que cancelar aún devuelve la sesión. */
   cancelacionVentanaHoras: number;
+  /** El estudio devuelve la sesión del bono aunque se cancele fuera de plazo. Solo decide qué se le DICE antes de cancelar. */
+  cancelacionDevolverBonoTardia: boolean;
   /** Si el estudio admite apuntarse a una clase completa. */
   permiteListaEspera: boolean;
   /** El estudio deja pedir plaza fija o una pausa desde la app (migr 20260915231920).
@@ -248,6 +252,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       // un iPhone. Con esto, el guardia de `student-iphone` puede fallar.
       fotoUrl: 'https://ejemplo.supabase.co/storage/v1/object/public/avatars/admin-studio-1',
       cancelacionVentanaHoras: 12, permiteListaEspera: true,
+      cancelacionDevolverBonoTardia: false,
       // Apagado como en producción; la spec que prueba pedir plaza o pausa lo enciende.
       plazaFijaSolicitarDesdeApp: process.env.E2E_PLAZA_FIJA_APP === '1',
       plazaFijaPausaDesdeApp: process.env.E2E_PLAZA_FIJA_APP === '1',
@@ -393,6 +398,8 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     // usa el servidor al resolver la cancelación.
     cancelacionVentanaHoras: (data.cancelacion_ventana_horas as number | null) ?? 12,
     permiteListaEspera: (data.permite_lista_espera as boolean | null) ?? true,
+    // Sin la columna o sin ponerla, el defecto de la base: no se devuelve.
+    cancelacionDevolverBonoTardia: data.cancelacion_devolver_bono_tardia === true,
     // Sin la columna todavía aplicada, «no sé» es «no se puede pedir»: enseñar el
     // botón sin que el servidor lo acepte sería prometerle algo que da 403.
     plazaFijaSolicitarDesdeApp: (data.plaza_fija_solicitar_desde_app as boolean | null) === true,

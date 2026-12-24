@@ -4,9 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import type { CuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import type { Bono, BookingState, Clase, Disponibilidad, Instructora } from '@/lib/student/tipos';
 import type { HojaReservaControl, ModoHoja } from '@/lib/student/use-hoja-reserva';
 import { comoSePaga, esCuota, notaSinBono, type ComoVieneSinBono } from '@/lib/student/como-se-paga';
+import { textoCuotaSinPagar } from '@/lib/student/como-viene-sin-bono';
 import { euros, precioClaseTexto } from '@/lib/student/formato';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
@@ -20,7 +22,7 @@ import { TarjetaClase } from '@/components/student/domain/ReservaKit';
 import { saldoBono } from '@/lib/student/saldo-bono';
 import { textoDonde } from '@/lib/student/ficha-clase-textos';
 import { textoEsperaConBono, textoListaEspera } from '@/lib/student/texto-espera';
-import { vistaCobertura } from '@/lib/student/cobertura-reserva';
+import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
 import { useCoberturaReserva } from '@/lib/student/use-cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 
@@ -33,7 +35,7 @@ import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
  */
 export function HojaReserva({
   hoja, clase, desaparecida = false, instructora, disp, bono, bonoNoCubre, politicaHoras, huecos = null, yaEmpezo, contexto,
-  sinBono = null, onVerOpciones, pagaRecuperacion = false, onFicha,
+  sinBono = null, onVerOpciones, pagaRecuperacion = false, onFicha, cuotaPendiente = null,
 }: {
   hoja: HojaReservaControl;
   /** La clase que se pinta: la de los datos vivos o, si ha desaparecido, la última conocida. */
@@ -63,6 +65,8 @@ export function HojaReserva({
    * ficha abre la hoja de pagar y reservar (P06), que comprueba la plaza CON ese sitio antes de cobrar.
    */
   onVerOpciones?: (spotId: string | null) => void;
+  /** Su cuota vencida y sin pagar (`cuotaSinPagar`): donde se ofrecería comprar, se ofrece pagar ESA. */
+  cuotaPendiente?: CuotaSinPagar | null;
   /** Se acaba de crear su ficha en el estudio: la pantalla relee sus datos. */
   onFicha?: () => unknown;
 }) {
@@ -90,11 +94,15 @@ export function HojaReserva({
   const [pagoCambiado, setPagoCambiado] = useState(false);
   // La hoja se reutiliza entre clases: el aviso es de esta.
   if (pagoCambiado && bk === 'idle') setPagoCambiado(false);
+  // Lo que se avisó al apuntarse a la espera: el mensaje de después no puede prometer lo contrario.
+  const [avisoApuntada, setAvisoApuntada] = useState<string | null>(null);
+  if (avisoApuntada && bk === 'idle') setAvisoApuntada(null);
   const confirmar = async (spot: string | null) => {
     setRevisando(true);
     const sigue = await recomprobar();
     setRevisando(false);
     setPagoCambiado(!sigue);
+    setAvisoApuntada(sigue ? avisoDeEspera(cobertura) : null);
     if (sigue) await hoja.confirmar(clase.id, spot, modo);
   };
   // Solo cuenta si NADA cubre la clase: con bono o cuota, la hoja de siempre.
@@ -117,6 +125,19 @@ export function HojaReserva({
   const mostrarImporte = !desaparecida && !yaEmpezo && !exigePlanSinBono && !soloConPlan;
   const importe = sinCargo ? euros(0) : precioClaseTexto(clase);
   const rotuloImporte = sinCargo ? 'A pagar hoy' : caso?.caso === 'PAGA_EN_ESTUDIO' ? 'A pagar en el estudio' : 'Precio de la clase';
+
+  // Con la cuota sin pagar no se le vende otra igual: se le dice y paga la que debe.
+  const debe = !bono && !pagaRecuperacion ? cuotaPendiente : null;
+  const pagarLaDebida = (otras: (() => void) | null) => debe && (
+    <div className="reserva__pie">
+      <p role="status" className="note note--warn" data-testid="cuota-sin-pagar">
+        {textoCuotaSinPagar(debe)}
+      </p>
+      {debe.pagaElla && <Button full onClick={() => { hoja.cerrar(); router.push(href('/pagos')); }}>Pagar mi cuota</Button>}
+      {otras && <Button full variant="secondary" onClick={otras}>Ver otras formas de venir</Button>}
+      <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+    </div>
+  );
 
   // «Comprar» tras un «necesitas un plan» del servidor: a la pantalla de pagar ESTA clase (desde la ficha, la de encima;
   // desde el horario, la ficha con `?pagar=1`), no a la tienda.
@@ -150,7 +171,9 @@ export function HojaReserva({
       hora: clase.hora, nombre: como?.nombre ?? '', visto: bono ? (esCuota(bono) ? 'cuota' : 'bono') : 'recuperacion',
       quedan: saldo && !saldo.ilimitado ? saldo.quedan : null,
     });
-    const comoVisto = vista?.tipo === 'como' && vista.nombre ? { nombre: vista.nombre, detalle: vista.detalle } : como;
+    // Con la plaza liberada saliendo distinta (bono, recuperación o sin plaza) lo dice la nota de la espera, no esta fila.
+    const avisoEspera = enEspera ? avisoDeEspera(cobertura) : null;
+    const comoVisto = avisoEspera ? null : vista?.tipo === 'como' && vista.nombre ? { nombre: vista.nombre, detalle: vista.detalle } : como;
     // Solo al revisar: con la reserva ya en curso manda su resultado.
     const rechazo = vista?.tipo === 'rechazo' && bk === 'reviewing' ? vista : null;
     const comprobando = cobertura.fase === 'comprobando';
@@ -160,6 +183,9 @@ export function HojaReserva({
           <p role="status" className="note note--warn">Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.</p>
         ) : yaEmpezo && bk !== 'submitting' ? (
           <Button full disabled>La clase ya ha empezado</Button>
+        ) : debe && (clase.exigePlan === true || exigePlanSinBono || soloConPlan || (rechazo && seArreglaComprandoPorCodigo(rechazo.codigo))) ? (
+          // Lo demás (suelta, bonos) solo desde la ficha, donde las opciones ya van sin ninguna cuota.
+          pagarLaDebida(vaAPagar ? () => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco)) : null)
         ) : rechazo ? (
           // Si se arregla comprando, se ofrece aquí lo mismo que ofrecía el rechazo al confirmar.
           <div className="reserva__pie">
@@ -212,7 +238,9 @@ export function HojaReserva({
                   <h3 className="sr-only">{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
                   {enEspera && (
                     <p role="status" className="note" data-testid="reserva-espera">
-                      {vaAPagar
+                      {rechazo ? 'Esta clase está llena.'
+                        : avisoEspera ? `Esta clase está llena. ${avisoEspera}`
+                        : vaAPagar
                         ? `Esta clase está llena. Con un bono te apuntamos a su lista de espera. ${textoEsperaConBono(clase.plazoEsperaMin)}`
                         : exigePlanSinBono
                           ? 'Esta clase está llena, y para apuntarte a su lista de espera necesitas un bono o una cuota que la cubra.'
@@ -239,7 +267,7 @@ export function HojaReserva({
                   )}
                   {/* Sin el dato de «exigir plan»: se dice igual que esta clase solo se reserva con bono. */}
                   {soloConPlan && <p role="status" className="note note--warn">{comoSePaga(clase, bono, bonoNoCubre).texto}</p>}
-                  {!como && nota && !vaAPagar && <p role="status" className={`note${nota.tono === 'ok' ? '' : ' note--warn'}`}>{nota.texto}</p>}
+                  {!como && nota && !vaAPagar && !(debe && exigeSinPago) && <p role="status" className={`note${nota.tono === 'ok' ? '' : ' note--warn'}`}>{nota.texto}</p>}
                   {huecos && !enEspera && (
                     <section className="reserva__caja">
                       <ElegirHueco spots={huecos.spots} ocupados={huecos.ocupados} elegido={hueco} onElegir={setHueco} />
@@ -267,7 +295,7 @@ export function HojaReserva({
                   <BookingStatus
                     state={bk as Exclude<BookingState, 'idle' | 'reviewing' | 'submitting'>}
                     titulo={desenlace?.titulo}
-                    mensaje={desenlace?.mensaje}
+                    mensaje={bk === 'waitlisted' && avisoApuntada ? avisoApuntada : desenlace?.mensaje}
                     acciones={desenlace?.acciones}
                     contexto={contexto}
                     oferta={bk === 'confirmed' ? (

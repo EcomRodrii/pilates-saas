@@ -36,7 +36,7 @@ test('sin plaza, ninguna opción; sin pagos online, solo la prueba gratis', () =
   assert.match(f, /const vendibles = plaza\.ok \? \(pagosOnline \? opciones\.filter\(.*\) : \[\]\) : paraLaEspera;/);
   // Con una cuota mensual viva no se ofrece ninguna cuota (el cobro rechazaría la misma y cualquier otra).
   assert.match(f, /conMensualViva = planes\.some\(\(p\) => p\.tipo === 'MENSUAL' && cuotasVivas\.has\(p\.id\)\)/);
-  assert.match(f, /!\(o\.tipo === 'cuota' && conMensualViva\)/);
+  assert.match(f, /!\(o\.tipo === 'cuota' && \(conMensualViva \|\| debeCuota\)\)/);
   assert.match(f, /opciones: plaza\.ok \? \[\.\.\.opcionPrueba, \.\.\.vendibles\.map\(conSuMatricula\)\] : \[\]/);
   assert.match(f, /\(prueba\.gratis \|\| pagosOnline\)/);
 });

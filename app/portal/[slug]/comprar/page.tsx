@@ -21,9 +21,10 @@ import { useSesionStudent } from '@/lib/student/sesion';
 import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { proyectarClases } from '@/lib/student/mapeo';
-import { opcionesDeClase } from '@/lib/reservar/opciones-de-clase';
-import { etiquetaDia, euros } from '@/lib/student/formato';
+import { proyectarBonos, proyectarClases, proyectarPagos } from '@/lib/student/mapeo';
+import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
+import { cuotaSinPagarDeLaClase, opcionesParaClase, textoCuotaSinPagar } from '@/lib/student/como-viene-sin-bono';
+import { etiquetaDia, euros, hoyISO } from '@/lib/student/formato';
 import type { PlanTarifa } from '@/lib/types';
 import { configLegalDe } from '@/lib/legal-textos';
 
@@ -111,10 +112,23 @@ function Comprar() {
         if (!para || !d) return null;
         const c = proyectarClases(d).find((x) => x.id === para);
         if (!c) return null;
-        const r = opcionesDeClase({ planes: d.planesTarifa ?? [], tipoClaseId: c.tipoClaseId, precioPuntualSesion: c.precioPuntual });
+        const hoy = hoyISO();
+        const que = {
+          planes: d.planesTarifa ?? [], tipoClaseId: c.tipoClaseId, precioPuntualSesion: c.precioPuntual,
+          plazasLibres: c.plazasLibres, suscripciones: d.socia?.suscripciones ?? [], hoy,
+        };
+        // Con una cuota sin pagar el cobro rechaza TODA cuota (`cuota-sin-pagar`, I-021), cubra o no esta clase: por eso
+        // sin `tipoClaseId`.
+        const pagos = proyectarPagos(d);
+        const bonos = proyectarBonos(d, Date.now());
+        const r = opcionesParaClase(cuotaSinPagar(pagos, bonos, hoy) ? { ...que, planes: que.planes.filter((p) => p.tipo !== 'MENSUAL') } : que);
+        const planIds = new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId));
+        const deuda = planIds.size === 0 && !r.precioEspecial ? cuotaSinPagarDeLaClase(pagos, bonos, hoy, c, que.planes) : null;
         return {
-          id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`,
-          planIds: new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId)),
+          id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`, planIds,
+          // Si lo que la deja sin nada es la deuda, decir que no se vende nada sería falso.
+          // Sin plan exigido la reserva igual desde la app: «para venir, habla con el estudio» no sería verdad.
+          deuda: deuda?.noCubre && c.exigePlan === false ? null : deuda,
         };
       })(),
     };
@@ -207,8 +221,10 @@ function Comprar() {
         {filtrando && data && productos.length === 0 ? (
           <EmptyState
             ilustracion="tienda"
-            titulo="Para esta clase no se vende nada aquí"
-            cuerpo="Pídelo en recepción, o mira el resto del catálogo."
+            titulo={claseDestino!.deuda ? 'Tienes tu cuota sin pagar' : 'Para esta clase no se vende nada aquí'}
+            cuerpo={claseDestino!.deuda
+              ? textoCuotaSinPagar(claseDestino!.deuda, { conPago: true })
+              : 'Pídelo en recepción, o mira el resto del catálogo.'}
             accion="Ver todo el catálogo"
             onAccion={() => setVerTodo(true)}
           />

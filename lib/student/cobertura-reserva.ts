@@ -7,7 +7,8 @@
 export type OrigenPago = 'bono' | 'cuota' | 'recuperacion' | 'ninguno';
 
 export type CoberturaReserva =
-  | { puede: true; estado: string; paga: { origen: OrigenPago; nombre?: string; quedan?: number | null } }
+  /** `avisoEspera`: clase llena y la plaza liberada no saldrá como la app cree (bono, recuperación o sin plaza). */
+  | { puede: true; estado: string; paga: { origen: OrigenPago; nombre?: string; quedan?: number | null }; avisoEspera?: string }
   | { puede: false; codigo: string; error: string };
 
 export type EstadoCobertura =
@@ -30,9 +31,9 @@ const clases = (n: number) => (n === 1 ? '1 clase' : `${n} clases`);
  * no nombra pagador (clase ya llena) no hay nada nuevo que enseñar: el aforo lo dice en vivo y lo decide el servidor.
  */
 export function mismoPago(a: EstadoCobertura, b: EstadoCobertura): boolean {
-  if (b.fase === 'lista' && b.cobertura.puede && b.cobertura.paga.origen === 'ninguno') return true;
+  if (b.fase === 'lista' && b.cobertura.puede && b.cobertura.paga.origen === 'ninguno' && !b.cobertura.avisoEspera) return true;
   const clave = (e: EstadoCobertura) => e.fase !== 'lista' ? e.fase
-    : e.cobertura.puede ? `si|${e.cobertura.paga.origen}|${e.cobertura.paga.nombre ?? ''}|${e.cobertura.paga.quedan ?? ''}`
+    : e.cobertura.puede ? `si|${e.cobertura.paga.origen}|${e.cobertura.paga.nombre ?? ''}|${e.cobertura.paga.quedan ?? ''}|${e.cobertura.avisoEspera ?? ''}`
       : `no|${e.cobertura.codigo}`;
   return clave(a) === clave(b);
 }
@@ -44,6 +45,7 @@ export function vistaCobertura(e: EstadoCobertura, p: { hora: string; nombre: st
   if (e.fase === 'sin-comprobar') return { tipo: 'como', nombre: p.nombre, detalle: 'Se comprobará al confirmar.', gratis: false, boton: `Confirmar ${p.hora}` };
   const c = e.cobertura;
   if (!c.puede) return { tipo: 'rechazo', mensaje: c.error, codigo: c.codigo };
+  if (c.avisoEspera) return { tipo: 'como', nombre: p.nombre, detalle: c.avisoEspera, gratis: false, boton: null };
   const { origen, nombre = p.nombre, quedan } = c.paga;
   // Coincide con lo que ya enseña la hoja (o no hay nadie que pague, como en la espera): no se toca.
   const otroSaldo = quedan != null && p.quedan != null && quedan !== p.quedan;
@@ -58,6 +60,11 @@ export function vistaCobertura(e: EstadoCobertura, p: { hora: string; nombre: st
   }
   if (origen === 'cuota') return { tipo: 'como', nombre, detalle: 'Incluida en tu cuota', gratis: true, boton: `Confirmar ${p.hora} con tu cuota` };
   return { tipo: 'como', nombre: 'Una recuperación', detalle: 'Usas una de tus recuperaciones: no pagas nada', gratis: true, boton: `Confirmar ${p.hora}` };
+}
+
+/** El aviso de la lista de espera, para no prometer después de apuntarse lo que no se va a cumplir. */
+export function avisoDeEspera(e: EstadoCobertura): string | null {
+  return e.fase === 'lista' && e.cobertura.puede ? e.cobertura.avisoEspera ?? null : null;
 }
 
 /** Tras confirmar: lo que se ha gastado de verdad, leído por el servidor de la reserva ya creada. */

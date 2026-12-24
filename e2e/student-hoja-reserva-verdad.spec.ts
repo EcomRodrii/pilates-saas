@@ -48,6 +48,20 @@ async function montar(page: Page, o: { exige: boolean; stripe: boolean }) {
   };
 }
 
+/** Debe una cuota de Yoga y mira una clase que solo cubre otra cuota (I-018). */
+async function conDeudaDeYoga(page: Page, reservas: unknown[] = []) {
+  await montar(page, { exige: true, stripe: true });
+  const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown>>;
+  Object.assign(f.studio, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+  const YOGA = { ...MENSUAL, id: 'plan-yoga', nombre: 'Cuota Yoga', tiposClaseIds: ['tc-yoga'] };
+  (f as Record<string, unknown>).planesTarifa = [YOGA, MENSUAL];
+  f.socia.suscripciones = [{ id: 'sus-yoga', socioId: 'socio-e2e-1', planId: YOGA.id, estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-07-01', fechaFin: '2026-08-01' }];
+  f.socia.recibos = [{ id: 'rec-1', socioId: 'socio-e2e-1', suscripcionId: 'sus-yoga', concepto: 'Cuota Yoga', importe: 89, estado: 'FALLIDO', fechaVencimiento: '2026-08-01' }];
+  (f.socia as Record<string, unknown>).cobroRecibos = { 'rec-1': { como: 'APP' } };
+  if (reservas.length) (f.socia as Record<string, unknown>).reservas = reservas;
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+}
+
 async function abrirHoja(page: Page) {
   await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
@@ -142,6 +156,56 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     await page.getByRole('button', { name: 'Ver todo el catálogo' }).click();
     await expect(page.getByRole('button', { name: /^Contratar por / })).toBeVisible();
     expect(m.reservas, 'no se reserva nada antes de pagar').toHaveLength(0);
+  });
+
+  // Quién cobra el recibo lo decide el servidor (`cobroRecibos`): «págalo» solo cuando es ella quien lo paga.
+  for (const [quien, cobro, dice] of [
+    ['ella', { como: 'APP' }, 'Puedes pagarlo en Pagos.'],
+    ['el banco', { como: 'BANCO', via: 'remesa', desde: null }, 'Tu estudio lo pasará a tu banco. No tienes que hacer nada.'],
+  ] as const) test(`con la cuota sin pagar y la cobra ${quien}: la tienda de la clase no ofrece cuota y dice por qué (I-021)`, async ({ page }) => {
+    await montar(page, { exige: true, stripe: true });
+    const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown>>;
+    Object.assign(f.studio, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+    (f as Record<string, unknown>).planesTarifa = [MENSUAL];
+    // Vencida y con su renovación sin cobrar. Es la MISMA tarifa que vendería: sin la regla de la deuda, saldría.
+    f.socia.suscripciones = [{ id: 'sus-mes', socioId: 'socio-e2e-1', planId: MENSUAL.id, estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-07-01', fechaFin: '2026-08-01' }];
+    f.socia.recibos = [{ id: 'rec-1', socioId: 'socio-e2e-1', suscripcionId: 'sus-mes', concepto: 'Mensual ilimitado', importe: 89, estado: 'FALLIDO', fechaVencimiento: '2026-08-01' }];
+    (f.socia as Record<string, unknown>).cobroRecibos = { 'rec-1': cobro };
+    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+    await page.goto(`${base}/comprar?para=${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Tienes tu cuota sin pagar')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(`Hasta que se pague no puedes reservar con ella. ${dice}`)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Contratar por / })).toHaveCount(0);
+  });
+
+  test('debe una cuota que no cubre la clase: ficha, hoja y tienda lo explican y no ofrecen ninguna cuota (I-018)', async ({ page }) => {
+    await conDeudaDeYoga(page);
+    const motivo = /Tu Cuota Yoga está sin pagar .* y no cubre esta clase\. Con un recibo pendiente no puedes contratar otra cuota\./;
+
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    const ficha = page.getByTestId('como-vienes');
+    await expect(ficha).toContainText('Tienes tu cuota sin pagar', { timeout: 45_000 });
+    await expect(ficha).toContainText(motivo);
+    await expect(page.getByTestId('opciones-de-clase')).toHaveCount(0);
+
+    await page.getByRole('button', { name: /^Reservar clase$/ }).first().click();
+    const hoja = page.locator('[role="dialog"]').last();
+    await expect(hoja.getByTestId('cuota-sin-pagar')).toContainText(motivo, { timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Pagar mi cuota' })).toBeVisible();
+    await expect(hoja.getByText(/pídelo en recepción|Ver cómo venir/)).toHaveCount(0);
+
+    await page.goto(`${base}/comprar?para=${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(motivo)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Contratar por / })).toHaveCount(0);
+  });
+
+  test('debe una cuota pero ya tiene la plaza: la ficha no le dice que no puede venir (I-018)', async ({ page }) => {
+    // De su clase fija: es la reserva ya hecha que sí pinta tarjeta, y la deuda no puede ocupar su sitio.
+    await conDeudaDeYoga(page, [{ id: 'res-pf-e2e', socioId: 'socio-e2e-1', sesionId: SESION_ID, estado: 'CONFIRMADA', creadoEn: '2026-08-01T09:00:00Z' }]);
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('como-vienes')).toContainText('Tu clase fija', { timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Reservar clase$/ })).toHaveCount(0);
+    await expect(page.getByText(/cuota sin pagar|habla con el estudio/)).toHaveCount(0);
   });
 
   test('comprado para la clase: «Reservar Reformer» solo cuando el servidor confirma, y la reserva se hace sola con ese bono', async ({ page }) => {

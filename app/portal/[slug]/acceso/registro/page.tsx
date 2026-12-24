@@ -72,10 +72,15 @@ export default function RegistroPage() {
     if (!isLoading && autenticado && socia) r.replace(href('/acceso/verificar'));
   }, [isLoading, autenticado, socia, r, href]);
 
-  // «Tus datos» en cuanto hay sesión, aunque no venga `?firma=1` (la app Tentare
-  // manda aquí a quien ya ha entrado): pedirle otra vez correo sería pedirle
-  // una cuenta que ya tiene.
-  const tusDatos = sp.get('firma') === '1' || autenticado;
+  // La puerta de esta pantalla avisa cuando es ELLA quien abre la sesión: ya navega
+  // a su destino, y cambiarla por «Tus datos» haría parpadear un formulario. Una
+  // sesión que llega de fuera (otra pestaña) no avisa, y sí lo enseña.
+  const [abriendoAqui, setAbriendoAqui] = useState(false);
+
+  // «Tus datos» a quien tiene sesión, aunque no venga `?firma=1` (la app
+  // Tentare manda aquí a quien ya ha entrado): pedirle otra vez correo sería
+  // pedirle una cuenta que ya tiene.
+  const tusDatos = sp.get('firma') === '1' || (autenticado && !abriendoAqui);
 
   if (!tusDatos) {
     // Mientras se sabe si hay sesión, nada: la puerta asomaría un instante a
@@ -86,6 +91,7 @@ export default function RegistroPage() {
         titulo={`Únete a ${estudio.nombre}`}
         subtitulo="Tu primer paso: un código en tu correo. Después, tu nombre para que el estudio te reconozca."
         destino={href()}
+        alAbrirSesion={setAbriendoAqui}
       />
     );
   }

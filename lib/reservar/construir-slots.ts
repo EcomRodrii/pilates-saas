@@ -5,7 +5,7 @@ import type {
 } from '@/lib/types';
 import type { ReservaSlot } from '@/components/reserva/reserva-calendario';
 import type { SociaSesion } from '@/lib/use-socia-session';
-import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto } from './cobertura.ts';
+import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, pagoPrevisto } from './cobertura.ts';
 import { claseSirvePara } from './objetivos.ts';
 
 import { franjaLocalDe } from '../utils.ts';
@@ -190,6 +190,7 @@ export function construirSlots(entrada: EntradaConstruirSlots): ReservaSlot[] {
         // largo solo cuando añade algo (ver `notaCobertura`).
         coberturaCorta: textoCoberturaCorto(cobertura(s.tipoClaseId)),
         coberturaTexto: notaCobertura(cobertura(s.tipoClaseId)),
+        pagoPrevisto: pagoPrevisto(cobertura(s.tipoClaseId)),
       } satisfies ReservaSlot;
     });
 }

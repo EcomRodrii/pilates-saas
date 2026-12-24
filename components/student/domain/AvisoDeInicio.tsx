@@ -20,7 +20,7 @@ export function useInvitaciones(studioId: string): Invitacion[] {
 function textos(a: Exclude<AvisoInicio, { tipo: 'pago' }>, href: (ruta: string) => string): { icono: NombreIcono; titulo: string; sub: string; a: string } {
   if (a.tipo === 'plaza') return { icono: 'plaza', titulo: 'Tienes una plaza', sub: 'Acéptala antes de que caduque.', a: href('/mis-reservas') };
   if (a.tipo === 'qr') return { icono: 'calendario', titulo: 'Tu clase es en un rato', sub: 'Ten a mano tu QR de acceso.', a: href('/perfil/qr') };
-  if (a.tipo === 'espera') return { icono: 'plaza', titulo: 'Estás en lista de espera', sub: 'Te avisamos si se libera tu plaza.', a: href('/mis-reservas') };
+  if (a.tipo === 'espera') return { icono: 'plaza', titulo: 'Estás en lista de espera', sub: 'Apuntarte no garantiza la plaza.', a: href('/mis-reservas') };
   if (a.tipo === 'recuperacion') {
     const c = a.dias === 0 ? 'hoy' : a.dias === 1 ? 'mañana' : `en ${a.dias} días`;
     return { icono: 'racha', titulo: `Una recuperación caduca ${c}`, sub: a.cuantas === 1 ? 'Úsala reservando una clase.' : `Tienes ${a.cuantas} por usar.`, a: href('/reservar') };

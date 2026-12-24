@@ -24,7 +24,15 @@ export function textoPlazaFijaSinCuota(
   politica: PoliticaPlazaFijaSinCuota,
   cuando: 'ahora' | 'al-final' | 'elegir',
   fechaFin?: string | null,
+  // Cuota repartida con clase fija: la baja al final del periodo la TERMINA (migr 20261224100000), no la guarda.
+  terminaConLaCuota = false,
 ): string {
+  if (terminaConLaCuota && cuando !== 'ahora') {
+    const alFinal = `su clase fija termina ${fechaFin ? `el ${fechaFin}, ` : ''}con la cuota.`;
+    if (cuando === 'al-final') return `S${alFinal.slice(1)}`;
+    const ahora = textoPlazaFijaSinCuota(politica, 'ahora');
+    return `Si le das de baja al final del periodo, ${alFinal} Si la cancelas ahora, ${ahora.charAt(0).toLowerCase()}${ahora.slice(1)}`;
+  }
   const despues = fechaFin ? `después del ${fechaFin}` : 'después del final del periodo';
   switch (politica) {
     case 'AVISAR_Y_LIBERAR':

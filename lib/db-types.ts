@@ -510,6 +510,8 @@ export interface RowPlanesTarifa {
   baja_preaviso_dias: number | null;
   // migr 20261218130000.
   controla_capacidad: boolean | null;
+  // migr 20261224100000.
+  plaza_fija_con_reparto: boolean | null;
 }
 
 export interface RowPostsComunidad {
@@ -5400,6 +5402,21 @@ export interface RowResenasSaasRecuentos {
   comprobado_por: string | null;
 }
 
+export interface RowCorreoConfirmacionReserva {
+  reserva_id: string;
+  studio_id: string;
+  estado: string;
+  intentos: number;
+  motivo: string;
+  bono_consumido: boolean;
+  proximo_intento_en: string;
+  mensaje: any | null;
+  primer_envio_en: string | null;
+  envio_id: string | null;
+  ultimo_error: string | null;
+  creada_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6215,6 +6232,7 @@ export type PlanesTarifaInsert = {
   max_altas_activas?: number | null | null;
   baja_preaviso_dias?: number | null | null;
   controla_capacidad?: boolean | null | null;
+  plaza_fija_con_reparto?: boolean | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -6243,6 +6261,7 @@ export type PlanesTarifaUpdate = {
   max_altas_activas?: number | null | null;
   baja_preaviso_dias?: number | null | null;
   controla_capacidad?: boolean | null | null;
+  plaza_fija_con_reparto?: boolean | null | null;
 }
 
 export type PostsComunidadInsert = {
@@ -14919,6 +14938,36 @@ export type ResenasSaasRecuentosUpdate = {
   comprobado_por?: string | null | null;
 }
 
+export type CorreoConfirmacionReservaInsert = {
+  reserva_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  motivo?: string | null;
+  bono_consumido?: boolean | null;
+  proximo_intento_en?: string | null;
+  mensaje?: any | null | null;
+  primer_envio_en?: string | null | null;
+  envio_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type CorreoConfirmacionReservaUpdate = {
+  reserva_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  motivo?: string | null;
+  bono_consumido?: boolean | null;
+  proximo_intento_en?: string | null;
+  mensaje?: any | null | null;
+  primer_envio_en?: string | null | null;
+  envio_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16611,6 +16660,11 @@ export type Database = {
         Row: RowResenasSaasRecuentos;
         Insert: ResenasSaasRecuentosInsert;
         Update: ResenasSaasRecuentosUpdate;
+      };
+      correo_confirmacion_reserva: {
+        Row: RowCorreoConfirmacionReserva;
+        Insert: CorreoConfirmacionReservaInsert;
+        Update: CorreoConfirmacionReservaUpdate;
       };
     };
   };

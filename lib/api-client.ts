@@ -4444,3 +4444,15 @@ export function simularPausa(
 ) {
   return pedirSimulacion(`/api/socios/${encodeURIComponent(socioId)}/pausa`, { ...datos, simular: true }, modificar ? 'PATCH' : 'POST');
 }
+
+/** Las fechas de la clase fija de una clienta que esperan saldo (cuota repartida). Sin poder saberlo, ninguna. */
+export async function saldoClaseFijaDeSocia(socioId: string, salaIds: string[]): Promise<{ conBolsa: boolean; sinSaldo: string[] }> {
+  try {
+    const q = new URLSearchParams({ socioId, salas: salaIds.join(',') });
+    const res = await fetch(`/api/plazas-fijas/sin-saldo?${q}`, { headers: await authHeader() });
+    if (!res.ok) return { conBolsa: false, sinSaldo: [] };
+    return await res.json();
+  } catch {
+    return { conBolsa: false, sinSaldo: [] };
+  }
+}

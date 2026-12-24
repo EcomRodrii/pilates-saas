@@ -6,7 +6,7 @@
 // «Lo cobrará tu banco» solo cuando el servidor dice que lo cobra el banco.
 
 import { addDias, etiquetaDia, euros, fechaCorta } from './formato.ts';
-import { esCuota } from './bono-cubre.ts';
+import { cubreTipo, esCuota } from './bono-cubre.ts';
 import { primerDiaDeCobro } from '../billing/renovacion-adoptable.ts';
 import type { CobroDeReciboAlumna } from '../billing/cobro-recibo-alumna.ts';
 import type { FamiliaProducto } from './tienda.ts';
@@ -243,6 +243,35 @@ export function deudaDeLaCuota(
   if (!p) return null;
   const pagaElla = sePagaAqui(p.cobro);
   return { reciboId: p.id, concepto: p.concepto, importe: p.importe, pagaElla, aviso: p.cobro && !pagaElla ? textoCobro(p.cobro, hoy) : null };
+}
+
+export interface CuotaSinPagar {
+  nombre: string; reciboId: string; importe: number; pagaElla: boolean;
+  /** Quién lo cobra, si no es ella (la misma frase que Recibos). */
+  aviso: string | null;
+  /** La que debe no cubre la clase que está mirando: pagarla no la mete en ella (`cuotaSinPagarDeLaClase`). */
+  noCubre?: true;
+}
+
+/**
+ * Su cuota ha vencido y la renovación sigue sin pagar: no es «no tiene membresía», y comprar otra igual no es la salida
+ * (I-021; el servidor la rechaza). Ni una cancelada ni una en pausa: ahí comprar sí puede tocar, o ya se dice.
+ * Con `tipoClaseId`, solo si esa cuota cubre la clase.
+ */
+export function cuotaSinPagar(
+  pagos: readonly Pago[], bonos: readonly Bono[], hoy: string, tipoClaseId?: string | null,
+): CuotaSinPagar | null {
+  if (bonos.some((b) => b.estado === 'activo' && esCuota(b) && cubreTipo(b, tipoClaseId))) return null;
+  for (const b of bonos) {
+    if (b.estado !== 'expirado' || !esCuota(b) || !cubreTipo(b, tipoClaseId)) continue;
+    // Dada de baja: solo la que dio de baja el cobro automático tras agotar los reintentos (pagarlo la reactiva). Una
+    // baja que pidió alguien no impide contratar de nuevo (`tras_cancelar_cuota` marca los recibos de esas).
+    const suyos = pagos.filter((p) => !p.disputado);
+    if (b.cancelada && !suyos.some((p) => p.bonoId === b.id && p.estado === 'failed' && !p.trasBaja)) continue;
+    const d = deudaDeLaCuota(suyos, b.id, hoy);
+    if (d) return { nombre: b.nombre, reciboId: d.reciboId, importe: d.importe, pagaElla: d.pagaElla, aviso: d.aviso };
+  }
+  return null;
 }
 
 export interface PorPagar {

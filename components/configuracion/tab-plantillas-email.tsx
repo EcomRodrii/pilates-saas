@@ -72,7 +72,7 @@ const PLANTILLAS_META: {
     botonLabel: 'Botón de acceso a su portal',
   },
   {
-    tipo: 'reserva', label: 'Reserva confirmada', cuando: 'Se envía cuando un cliente reserva una clase.',
+    tipo: 'reserva', label: 'Reserva confirmada', cuando: 'Se envía al confirmarse una reserva hecha en tu página de reservas o tu widget, o pagada en línea.',
     asuntoDefault: 'Reserva confirmada — {clase}',
     introDefault: 'Hola {nombre}, tu plaza está reservada.',
     variables: [{ token: '{nombre}', que: 'el nombre del cliente' }, { token: '{clase}', que: 'el nombre de la clase' }],

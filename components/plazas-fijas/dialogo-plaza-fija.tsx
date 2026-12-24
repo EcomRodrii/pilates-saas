@@ -29,7 +29,7 @@ import { IconoAviso } from '@/lib/iconos';
 import { franjasSemanales, nombreDiaSemana, numeroDeClientasFijas, plazaEnFranja, type FranjaSemanal } from '@/lib/plazas-fijas-slot';
 import { cn, fechaCortaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { cuotaParaPlazaFija, frenaElReparto, MOTIVO_REPARTO } from '@/lib/plazas-fijas-reglas';
-import { avisoLimiteSemanal, enumerar, textoYaGuardadas, type ClaseFijaGuardada } from '@/lib/plazas-fijas-guardadas';
+import { avisoLimiteSemanal, enumerar, textoYaGuardadas, type ClaseFijaGuardada, type PlazaFijaGuardada } from '@/lib/plazas-fijas-guardadas';
 import { DURACIONES_POR_DEFECTO, etiquetaDuracion, vigenciaHastaDeDuracion } from '@/lib/clases-fijas-reglas';
 import type { PlazaFija } from '@/lib/types';
 import { previsualizarClaseFijaStaff } from '@/lib/api-client';
@@ -60,7 +60,7 @@ export interface DialogoPlazaFijaProps {
 export function DialogoPlazaFija({
   socioId, plaza = null, claveInicial = null, spotInicial = null, onClose, onGuardada,
 }: DialogoPlazaFijaProps) {
-  const { sesiones, plazasFijas, salas, tiposClase, spots, asignarPlazaFija, moverPlazaFija, suscripciones, planesTarifa } = useStudio();
+  const { sesiones, plazasFijas, salas, tiposClase, spots, asignarPlazaFija, asignarPlazasFijas, moverPlazaFija, suscripciones, planesTarifa } = useStudio();
   const uid = useId();
   const varias = !plaza;
 
@@ -183,18 +183,27 @@ export function DialogoPlazaFija({
       return;
     }
 
-    // Una detrás de otra: cada una cuenta las anteriores para el límite semanal.
+    // Varias van juntas al servidor: reservando según se guardan, la primera se quedaría todo el saldo compartido.
     const nuevas: ClaseFijaGuardada[] = [];
     const hechas: string[] = [];
     let fallo: { f: FranjaSemanal; error: string; limite: number | null } | null = null;
-    for (const f of elegidas) {
-      const r = await asignarPlazaFija({ ...datosDe(f), socioId });
-      if (!r.ok) {
-        fallo = { f, error: r.error, limite: r.codigo === 'SUPERA_LIMITE' ? r.limite ?? 0 : null };
-        break;
-      }
+    const anotar = (f: FranjaSemanal, r: PlazaFijaGuardada) => {
       nuevas.push({ resultado: r, clase: etiquetaFranja(f) });
       hechas.push(f.clave);
+    };
+    const falloDe = (f: FranjaSemanal, r: { error: string; codigo?: string; limite?: number }) =>
+      ({ f, error: r.error, limite: r.codigo === 'SUPERA_LIMITE' ? r.limite ?? 0 : null });
+    if (elegidas.length > 1) {
+      const r = await asignarPlazasFijas(socioId, elegidas.map(datosDe));
+      r.guardadas.forEach((g, i) => anotar(elegidas[i], g));
+      if (r.fallo) fallo = falloDe(elegidas[r.fallo.indice], r.fallo);
+    } else {
+      for (const f of elegidas) {
+        const r = await asignarPlazaFija({ ...datosDe(f), socioId });
+        if (r.ok) { anotar(f, r); continue; }
+        fallo = falloDe(f, r);
+        break;
+      }
     }
     const todas = [...guardadas, ...nuevas];
     setGuardadas(todas);
