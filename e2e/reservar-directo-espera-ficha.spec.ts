@@ -488,7 +488,7 @@ test('cierra sesión mientras el banco decide: Berta no ve nada de ese pago; Ana
     }) });
   });
   await page.route('**/api/public/checkout-embebido', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: 'pi_deAna_secret_deAna', total: 10 }) }));
-  const aviso = page.getByText(/Dejaste un pago a medias/);
+  const aviso = page.getByText(/Empezaste un pago/);
 
   await page.goto(`/reservar/${SLUG}?tab=clases&prueba=1&sesion=${SESION_ID}&directo=1`);
   await expect(page.getByPlaceholder('Email')).toHaveValue('socia-e2e@test.com', { timeout: 150_000 });
@@ -527,6 +527,14 @@ test('cierra sesión mientras el banco decide: Berta no ve nada de ese pago; Ana
     await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 150_000 });
     await expect.poll(() => page.url(), { timeout: 30_000 }).not.toMatch(/compra=|tentare_pago|client_secret/);
     await page.waitForTimeout(500);
-    await expect(page.getByText(/Pago recibido|confirmado el pago con tu banco|pago a medias/)).toHaveCount(0);
+    await expect(page.getByText(/Pago recibido|confirmado el pago con tu banco|Empezaste un pago/)).toHaveCount(0);
   }
+
+  // Quien pagó sí lo ve al volver; y al cerrarlo no le sale después que quizá no pagó.
+  await page.addInitScript((s) => localStorage.setItem('sb-portal-auth', JSON.stringify(s)), sesion('e2e-fake-token', usuario('auth-e2e', 'socia-e2e@test.com')));
+  await page.goto(`/reservar/${SLUG}?tab=clases&compra=ok`);
+  await expect(page.getByText(/Pago recibido/)).toBeVisible({ timeout: 150_000 });
+  await page.getByRole('button', { name: 'Cerrar aviso' }).click();
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/Pago recibido|Empezaste un pago/)).toHaveCount(0);
 });

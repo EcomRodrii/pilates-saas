@@ -9,7 +9,7 @@
  * email, ni el identificador del cobro. Sin cuenta no hay forma de reconocer a
  * nadie, así que la nota vive solo en su pestaña.
  */
-const CLAVE = 'reservar-pago-a-medias';
+export const CLAVE_PAGO_A_MEDIAS = 'reservar-pago-a-medias';
 const VIGENCIA_MS = 24 * 60 * 60 * 1000;
 const SIN_CUENTA = 'invitada';
 
@@ -25,14 +25,14 @@ function huella(cuenta: string): string {
 
 function leer(a: Almacen, ahora: number): Record<string, number> {
   try {
-    const notas = JSON.parse(a.getItem(CLAVE) ?? '{}') as Record<string, unknown> | null;
+    const notas = JSON.parse(a.getItem(CLAVE_PAGO_A_MEDIAS) ?? '{}') as Record<string, unknown> | null;
     return Object.fromEntries(Object.entries(notas ?? {})
       .filter((n): n is [string, number] => typeof n[1] === 'number' && ahora - n[1] <= VIGENCIA_MS));
   } catch { return {}; }
 }
 
 function escribir(a: Almacen, notas: Record<string, number>) {
-  if (Object.keys(notas).length) a.setItem(CLAVE, JSON.stringify(notas)); else a.removeItem(CLAVE);
+  if (Object.keys(notas).length) a.setItem(CLAVE_PAGO_A_MEDIAS, JSON.stringify(notas)); else a.removeItem(CLAVE_PAGO_A_MEDIAS);
 }
 
 const sitio = (cuenta: string | null, s: Almacenes): [Almacen, string] => (cuenta ? [s.dispositivo, huella(cuenta)] : [s.pestana, SIN_CUENTA]);

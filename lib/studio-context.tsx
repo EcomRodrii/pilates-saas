@@ -241,7 +241,7 @@ import { cancelarYAvisar } from '@/lib/emails/cancelar-y-avisar';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { crearOrdenDeRespuestas } from '@/lib/student/orden-respuestas';
-import { olvidarDatosInvitada } from '@/lib/reservar/datos-invitada';
+import { olvidarRastroDeInvitada } from '@/lib/reservar/datos-invitada';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
 import { estadosDeClientas } from '@/lib/clientas/estado';
 import { tieneConsentimientoMarketingAlgunaVez } from '@/lib/marketing/consentimiento';
@@ -1321,7 +1321,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (!publicSlug) return;
     ordenPublicoRef.current.olvidar();
     aplicarSociaPublica(null);
-    olvidarDatosInvitada();
+    olvidarRastroDeInvitada();
     setEpocaSociaPublica(n => n + 1);
     // El aforo se queda (es de todas); lo que se quita es de quién era cada plaza.
     setReservas(prev => prev.map(r => (r.socioId ? { ...r, socioId: '' } : r)));

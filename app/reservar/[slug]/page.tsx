@@ -3721,7 +3721,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 ? '¡Pago recibido! Lo verás en tu cuenta cuando quede confirmado. Si no aparece, escribe al estudio antes de volver a pagar.'
                 : 'Pago cancelado — puedes intentarlo de nuevo cuando quieras.'}
             </span>
-            <button onClick={() => setPagoAviso(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
+            <button onClick={() => { setPagoAviso(null); setPagoPendiente(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
           </div>
         </div>
       )}
@@ -3738,7 +3738,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           >
             <span role="status">
               {pagoPendiente === 'suyo' && !avisoPagoRetorno
-                ? 'Dejaste un pago a medias. Si tu banco lo aceptó, te llegará por email. Compruébalo antes de volver a pagar.'
+                ? 'Empezaste un pago y no sabemos si llegó a completarse. Si tu banco lo aceptó, te llegará por email. Compruébalo antes de volver a pagar.'
                 : 'Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.'}
               {/* Sin cuenta no hay reservas que enseñar: su confirmación es el email. */}
               {pagoPendiente === 'suyo' && !!socia && !embedMode && (
