@@ -110,7 +110,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       identificarEnPosthogSiHaySesion(session);
       if (session) { setSinConexion(false); setLoading(false); }
       // Sin `await` y sin volver a pedir la sesión: dentro de este callback se bloquearía.
-      // Entrar, no renovar el token: una pestaña vieja en segundo plano no «entra».
+      // Entrar, no renovar el token ni volver al foco (push-dueno.ts).
+      if (_event === 'SIGNED_OUT') void import('@/lib/notifications/push-dueno').then((d) => d.olvidarEntrada('panel')).catch(() => {});
       if (session && _event !== 'TOKEN_REFRESHED') {
         void Promise.all([import('@/lib/notifications/push-client'), import('@/lib/student/push-nativo'), import('@/lib/notifications/push-dueno')])
           .then(([m, n, d]) => Promise.all([

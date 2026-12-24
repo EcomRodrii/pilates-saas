@@ -27,7 +27,15 @@ const escribir = (k: string, v: string | null) => {
 type Resultado = { ok: true } | { ok: false; motivo: 'unsupported' | 'denied' | 'sin-clave' | 'error'; detalle?: string };
 
 /** Registra el token en APNs y lo guarda en el servidor para ESTE estudio. */
-async function registrar(studioId: string): Promise<Resultado> {
+/** El alta que está en marcha: un corte que llega a la vez decide DESPUÉS de ella, no encima. */
+let altaEnCurso: Promise<unknown> = Promise.resolve();
+function registrar(studioId: string): Promise<Resultado> {
+  const alta = registrarYCortarSiFalla(studioId);
+  altaEnCurso = alta.catch(() => {});
+  return alta;
+}
+
+async function registrarYCortarSiFalla(studioId: string): Promise<Resultado> {
   const dueno = leer(CLAVE_DUENO);
   const r = await intentarRegistro(studioId);
   // No ha pasado a esta cuenta: el iPhone deja APNs para no entregar lo de la anterior.
@@ -63,6 +71,7 @@ async function intentarRegistro(studioId: string): Promise<Resultado> {
  * apuntar el dueño): sale de APNs, que funciona sin red. Al abrir la app de su estudio se registra de nuevo.
  */
 export async function cortarPushNativoAjeno(usuario: string): Promise<void> {
+  await altaEnCurso;
   if (!leer(CLAVE_ENDPOINT) || leer(CLAVE_DUENO) === usuario) return;
   escribir(CLAVE_RENOVADO, null);
   await quitarPushNativo();

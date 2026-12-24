@@ -7,7 +7,7 @@
 
 import type { ContextoPush } from '../student/push-estado.ts';
 import { senalConLimite } from '../senal-con-limite.ts';
-import { anotarDueno, anular, duenoDe, enAmbito, reconciliarPush, usuarioDe, type AmbitoPush } from './push-dueno.ts';
+import { anotarDueno, anular, duenoDe, enAmbito, entraAhora, olvidarEntrada, reconciliarPush, usuarioDe, type AmbitoPush } from './push-dueno.ts';
 
 type Headers = () => Promise<Record<string, string>>;
 
@@ -154,7 +154,7 @@ export async function confirmarSuscripcion(
 export async function reconciliarPushPanel(token: string): Promise<void> {
   const cabeceras = { Authorization: `Bearer ${token}` };
   const usuario = usuarioDe(cabeceras);
-  if (usuario) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras));
+  if (usuario && entraAhora('panel', usuario)) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras));
 }
 
 /** Contexto para el PANEL (service worker de scope raíz). */
@@ -174,6 +174,7 @@ export async function contextoPushPanel(studioId: string, getHeaders: Headers): 
  * muerta), se anula en el navegador. Hay que llamarla ANTES de `signOut`.
  */
 export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: AmbitoPush = 'panel'): Promise<void> {
+  olvidarEntrada(ambito);
   if (!pushSoportado()) return;
   try {
     const cabeceras = await getHeaders().catch((): Record<string, string> => ({}));

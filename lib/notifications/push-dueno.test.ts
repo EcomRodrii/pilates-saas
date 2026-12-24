@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconciliarPush, duenoDe, anotarDueno } from './push-dueno.ts';
+import { reconciliarPush, duenoDe, anotarDueno, entraAhora, olvidarEntrada } from './push-dueno.ts';
 import { soltarDispositivoEnServidor } from './push-client.ts';
 
 // Un navegador de mentira con un registro por app; las reglas son las de verdad.
@@ -112,4 +112,10 @@ test('un alta que llega mientras se pregunta al servidor no se anula', async () 
   guardado.clear();
   await reconciliarPush('nueva', async () => { anotarDueno(panel, 'nueva'); return false; });
   assert.equal(panel.viva, true);
+});
+
+test('volver el foco a una pestaña no es entrar; otra cuenta, o la misma tras salir, sí', () => {
+  assert.deepEqual([entraAhora('panel', 'a'), entraAhora('panel', 'a'), entraAhora('alumna', 'a'), entraAhora('panel', 'b')], [true, false, true, true]);
+  olvidarEntrada('panel');
+  assert.equal(entraAhora('panel', 'b'), true);
 });

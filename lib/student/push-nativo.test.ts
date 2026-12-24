@@ -147,3 +147,24 @@ test('iPhone registrado antes (sin dueño) con alta fallida: sale de APNs sin es
   globalThis.fetch = original;
   assert.deepEqual(pasos, ['quitar-en-iphone']);
 });
+
+test('un corte que coincide con el alta de la cuenta nueva no la deja fuera de APNs', async () => {
+  empezar();
+  guardado.set('tentare:push-nativo:endpoint', 'apns://app.tentare/abc');
+  guardado.set('tentare:push-nativo:dueno', 'anterior');
+  pasos.length = 0;
+  // El corte llega con el alta a medias (el servidor aún no ha contestado).
+  const original = globalThis.fetch;
+  let contestar = () => {};
+  const esperando = new Promise<void>((ok) => { contestar = ok; });
+  let enElServidor = () => {};
+  const llego = new Promise<void>((ok) => { enElServidor = ok; });
+  globalThis.fetch = async (u, o) => { if (o?.method === 'POST') { enElServidor(); await esperando; } return original(u, o); };
+  const alta = push.renovarPushNativo('estudio');
+  await llego;
+  const corte = push.cortarPushNativoAjeno('yo');
+  contestar();
+  await Promise.all([alta, corte]);
+  globalThis.fetch = original;
+  assert.deepEqual(pasos, []);
+});

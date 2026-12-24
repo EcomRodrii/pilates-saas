@@ -68,3 +68,15 @@ export async function reconciliarPush(
     }
   } catch { /* los avisos nunca tumban la entrada */ }
 }
+
+// Quién entró por última vez EN ESTA PESTAÑA, por app. Al volver el foco, Supabase
+// repite `SIGNED_IN` con la misma cuenta: eso no es entrar, y contarlo dejaba que
+// una pestaña vieja quitara los avisos de quien entró después.
+const entradas = new Map<AmbitoPush, string>();
+export function entraAhora(ambito: AmbitoPush, usuario: string): boolean {
+  if (entradas.get(ambito) === usuario) return false;
+  entradas.set(ambito, usuario);
+  return true;
+}
+/** Cerró la sesión o caducó: la próxima vez vuelve a ser una entrada. */
+export const olvidarEntrada = (ambito: AmbitoPush) => { entradas.delete(ambito); };
