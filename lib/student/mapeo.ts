@@ -364,7 +364,7 @@ export interface PayloadMin {
       asistenciaOrigen?: string | null;
       /** `reservas.gasta_clase_cuota` (`mapReserva`). */
       gastaClaseCuota?: boolean }[];
-    recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null;
+    recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null; disputaEstado?: string | null; trasCancelarCuota?: string | null;
       /** Es la renovación de su plan (`recibos.es_renovacion`, `mapRecibo`): decide si «de M» sigue siendo verdad. */
       esRenovacion?: boolean | null }[];
     /** Tipos de clase marcados como favoritos (`favoritos_clase`). */
@@ -897,6 +897,8 @@ export function proyectarPagos(d: PayloadMin): Pago[] {
       // Solo los que debe, y solo si el servidor lo dijo: sin entrada no se ofrece pagar nada.
       cobro: socia.cobroRecibos?.[r.id] ?? undefined,
       vence: r.fechaVencimiento ? r.fechaVencimiento.slice(0, 10) : null,
+      ...(r.disputaEstado ? { disputado: true } : {}),
+      ...(r.trasCancelarCuota ? { trasBaja: true } : {}),
     }))
     // Más reciente primero: es como los lee cualquiera.
     .sort((a, b) => b.fecha.localeCompare(a.fecha));

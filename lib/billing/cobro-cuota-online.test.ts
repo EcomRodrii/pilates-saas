@@ -211,4 +211,8 @@ test('cuota vencida con su recibo sin pagar: se rechaza la compra, también del 
   assert.equal(porImpago.tipo === 'rechazo' && porImpago.codigo, 'cuota-sin-pagar');
   const voluntaria = await cobroCuotaOnline(fakeAdmin({ suscripciones: [baja], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 50 }], planes }).admin, BASE);
   assert.equal(voluntaria.tipo, 'normal');
+  for (const marca of [{ tras_cancelar_cuota: 'REINTENTAR' }, { disputa_estado: 'lost' }]) {
+    const r = await cobroCuotaOnline(fakeAdmin({ suscripciones: [baja], recibos: [{ suscripcion_id: 's-1', estado: 'FALLIDO', importe: 50, ...marca }], planes }).admin, BASE);
+    assert.equal(r.tipo, 'normal');
+  }
 });

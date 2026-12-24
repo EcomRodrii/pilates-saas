@@ -1209,6 +1209,7 @@ export function mapRecibo(r: FilaReciboPanel): Recibo {
     reembolsoFallidoEn: r.reembolso_fallido_en ?? null,
     reembolsoFalloMotivo: r.reembolso_fallo_motivo ?? null,
     reembolsoStripeId: r.reembolso_stripe_id ?? null,
+    disputaEstado: r.disputa_estado ?? null,
     // Acumulado devuelto (parciales incluidos). Sin él ninguna cifra del panel
     // podía restar un reembolso parcial: el recibo sigue COBRADO y solo esta
     // columna dice que parte del dinero volvió (lib/billing/situacion-recibo.ts).

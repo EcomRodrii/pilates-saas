@@ -75,10 +75,12 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
     const vencidas = (suyas ?? []).filter(s => !!s.fecha_fin && (s.fecha_fin as string) < hoy);
     if (vencidas.length > 0) {
       const { data: recibos, error: errDeudas } = await admin.from('recibos')
-        .select('suscripcion_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en')
+        .select('suscripcion_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, disputa_estado, tras_cancelar_cuota')
         .eq('studio_id', e.studioId).in('suscripcion_id', vencidas.map(s => s.id as string)).in('estado', [...ESTADOS_COBRABLES]);
-      const conDeuda = new Set((recibos ?? []).filter(r => esReciboCobrable(r)
-        && (r.estado === 'FALLIDO' || vencidas.some(s => s.id === r.suscripcion_id && s.estado !== 'CANCELADA')))
+      // Un recibo con disputa no cuenta. Una cuota CANCELADA solo si la dio de baja el cobro automático: FALLIDO y
+      // sin `tras_cancelar_cuota` (una baja pedida marca sus recibos vivos, y esa no impide contratar de nuevo).
+      const conDeuda = new Set((recibos ?? []).filter(r => esReciboCobrable(r) && !r.disputa_estado
+        && ((r.estado === 'FALLIDO' && !r.tras_cancelar_cuota) || vencidas.some(s => s.id === r.suscripcion_id && s.estado !== 'CANCELADA')))
         .map(r => r.suscripcion_id as string));
       const planIds = [...new Set(vencidas.filter(s => conDeuda.has(s.id as string)).map(s => s.plan_id as string))];
       const { data: tiposDeuda, error: errTiposDeuda } = planIds.length > 0

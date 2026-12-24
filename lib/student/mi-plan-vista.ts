@@ -262,9 +262,11 @@ export function cuotaSinPagar(
   if (bonos.some((b) => b.estado === 'activo' && esCuota(b) && cubreTipo(b, tipoClaseId))) return null;
   for (const b of bonos) {
     if (b.estado !== 'expirado' || !esCuota(b) || !cubreTipo(b, tipoClaseId)) continue;
-    // Dada de baja: solo cuenta si fue por un cobro rechazado (pagarlo la reactiva).
-    if (b.cancelada && !pagos.some((p) => p.bonoId === b.id && p.estado === 'failed')) continue;
-    const d = deudaDeLaCuota(pagos, b.id, hoy);
+    // Dada de baja: solo la que dio de baja el cobro automático tras agotar los reintentos (pagarlo la reactiva). Una
+    // baja que pidió alguien no impide contratar de nuevo (`tras_cancelar_cuota` marca los recibos de esas).
+    const suyos = pagos.filter((p) => !p.disputado);
+    if (b.cancelada && !suyos.some((p) => p.bonoId === b.id && p.estado === 'failed' && !p.trasBaja)) continue;
+    const d = deudaDeLaCuota(suyos, b.id, hoy);
     if (d) return { nombre: b.nombre, reciboId: d.reciboId, importe: d.importe, pagaElla: d.pagaElla, aviso: d.aviso };
   }
   return null;

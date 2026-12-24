@@ -1387,6 +1387,8 @@ export interface Recibo {
   // está en vuelo. Sin esto, entre pulsar y confirmar no se veía nada, y una
   // que se quedara a medias parecía que no había pasado.
   reembolsoSolicitadoEn?: string | null;
+  /** Estado de la disputa en Stripe, si la hubo. */
+  disputaEstado?: string | null;
   /** Id del refund de Stripe (`re_…`), para seguir una que se atasque. */
   reembolsoStripeId?: string | null;
   /** D-8: cuándo FALLÓ la devolución (la clienta NO recibió el dinero). */

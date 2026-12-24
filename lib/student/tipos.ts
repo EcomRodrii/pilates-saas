@@ -309,6 +309,10 @@ export interface Bono {
 export type EstadoPago = 'pending' | 'processing' | 'success' | 'failed' | 'cancelled' | 'refunded' | 'reimbursed';
 export interface Pago {
   id: string; concepto: string; importe: number; fecha: string; estado: EstadoPago; metodo: string; bonoId?: string;
+  /** El cargo tuvo una disputa: no cuenta como cuota sin pagar. */
+  disputado?: boolean;
+  /** La cuota la dio de baja alguien con este recibo vivo: no es la baja automática por impago. */
+  trasBaja?: boolean;
   /**
    * Quién cobra este recibo, si lo debe (`lib/billing/cobro-recibo-alumna.ts`, lo decide el servidor): `APP` = lo puede
    * pagar ella desde la app. Ausente = no lo debe, o el servidor no lo ha podido saber: no se ofrece pagar nada.
