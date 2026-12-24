@@ -119,13 +119,16 @@ function Comprar() {
         };
         // Con una cuota sin pagar el cobro rechaza TODA cuota (`cuota-sin-pagar`, I-021), cubra o no esta clase: por eso
         // sin `tipoClaseId`.
-        const debe = cuotaSinPagar(proyectarPagos(d), proyectarBonos(d, Date.now()), hoy) != null;
-        const r = opcionesParaClase(debe ? { ...que, planes: que.planes.filter((p) => p.tipo !== 'MENSUAL') } : que);
+        const deuda = cuotaSinPagar(proyectarPagos(d), proyectarBonos(d, Date.now()), hoy);
+        const r = opcionesParaClase(deuda ? { ...que, planes: que.planes.filter((p) => p.tipo !== 'MENSUAL') } : que);
         const planIds = new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId));
         return {
           id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`, planIds,
-          // Lo único que la cubría era una cuota: decir que no se vende nada sería falso.
-          porDeuda: debe && planIds.size === 0 && !!opcionesParaClase(que).cuota,
+          // Lo único que la cubría era una cuota: decir que no se vende nada sería falso. Quién cobra ese recibo lo dice
+          // la misma regla que la hoja: «págalo» solo si es ella quien lo paga.
+          avisoDeuda: deuda && planIds.size === 0 && opcionesParaClase(que).cuota
+            ? (deuda.pagaElla ? 'Págalo en Mi plan o habla con el estudio.' : deuda.aviso ?? 'Habla con el estudio.')
+            : null,
         };
       })(),
     };
@@ -218,9 +221,9 @@ function Comprar() {
         {filtrando && data && productos.length === 0 ? (
           <EmptyState
             ilustracion="tienda"
-            titulo={claseDestino!.porDeuda ? 'Tienes tu cuota sin pagar' : 'Para esta clase no se vende nada aquí'}
-            cuerpo={claseDestino!.porDeuda
-              ? 'Con un recibo pendiente no puedes contratar otra cuota. Págalo en Mi plan o habla con el estudio.'
+            titulo={claseDestino!.avisoDeuda ? 'Tienes tu cuota sin pagar' : 'Para esta clase no se vende nada aquí'}
+            cuerpo={claseDestino!.avisoDeuda
+              ? `Con un recibo pendiente no puedes contratar otra cuota. ${claseDestino!.avisoDeuda}`
               : 'Pídelo en recepción, o mira el resto del catálogo.'}
             accion="Ver todo el catálogo"
             onAccion={() => setVerTodo(true)}
