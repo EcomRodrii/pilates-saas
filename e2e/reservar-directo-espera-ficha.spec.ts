@@ -261,3 +261,75 @@ test('iba a pagar como invitada y entra en otra pestaña: se vuelve a decidir y 
   await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
   await expect(titulo(page, 'Tus datos')).toHaveCount(0);
 });
+
+// Un dispositivo compartido: Ana está pagando, se cierra su sesión y lo coge Berta.
+for (const [caso, tardio] of [['con el pago ya preparado', false], ['con el cobro creándose', true]] as const) {
+  test(`cierre de sesión en pleno pago (${caso}): nada de Ana queda para Berta, ni al recargar`, async ({ page }) => {
+    await sembrarSociaLista(page, { relojMadrid: true });
+    const base = fixtureSociaLista();
+    const ana = { ...base.socia.socio, telefono: '+34 611 111 111' };
+    await page.route('**/api/public/studio-data', (r) => {
+      const quien = r.request().headers()['authorization'];
+      const socio = quien === 'Bearer e2e-token-b' ? { ...ana, id: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com', telefono: '+34 622 222 222' } : quien ? ana : null;
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        ...base, studio: { ...base.studio, stripeAccountId: 'acct_e2e' },
+        planesTarifa: [{ id: 'p-prueba', studioId: STUDIO_ID, nombre: 'Tu primera clase', tipo: 'PUNTUAL', precio: 10, sesiones: 1, activo: true, esPrueba: true }],
+        socia: socio && { ...base.socia, socio },
+      }) });
+    });
+    await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().headers()['authorization'] === 'Bearer e2e-token-b'
+      ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
+      : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
+    let soltarCobro = () => {};
+    const cobro = new Promise<void>((ok) => { soltarCobro = ok; });
+    const cobros: Record<string, unknown>[] = [];
+    let cobrosContestados = 0;
+    await page.route('**/api/public/checkout-embebido', async (r) => {
+      cobros.push(r.request().postDataJSON() as Record<string, unknown>);
+      if (tardio) await cobro;
+      await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: 'pi_deAna_secret_deAna', total: 10 }) });
+      cobrosContestados += 1;
+    });
+    // Todo lo que podría delatar a Ana: texto, campos, dirección y almacenamiento.
+    const rastro = () => page.evaluate(() => [
+      document.body.innerText, location.href,
+      ...[...document.querySelectorAll('input')].map((i) => i.value),
+      JSON.stringify({ ...sessionStorage }), JSON.stringify({ ...localStorage }),
+    ].join('\n'));
+    const DE_ANA = /Ana Test|socia-e2e@test\.com|611 ?111 ?111|pi_deAna/;
+
+    await page.goto(`/reservar/${SLUG}?tab=clases&prueba=1&sesion=${SESION_ID}&directo=1`);
+    await expect(page.getByPlaceholder('Email')).toHaveValue('socia-e2e@test.com', { timeout: 150_000 });
+    await page.getByRole('checkbox', { name: /política de privacidad/i }).check();
+    await page.getByRole('button', { name: /Continuar al pago/ }).click();
+    await expect.poll(() => cobros.length, { timeout: 30_000 }).toBe(1);
+    if (!tardio) await expect.poll(() => new URL(page.url()).searchParams.get('paso'), { timeout: 30_000 }).toBe('pago');
+
+    await page.evaluate(() => {
+      localStorage.removeItem('sb-portal-auth');
+      new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_OUT', session: null });
+    });
+    await expect.poll(rastro, { timeout: 30_000 }).not.toMatch(DE_ANA);
+    soltarCobro();
+    await expect.poll(() => cobrosContestados, { timeout: 30_000 }).toBe(1);
+    await page.waitForTimeout(500);
+    expect(await rastro()).not.toMatch(DE_ANA);
+    expect(new URL(page.url()).searchParams.get('paso')).not.toBe('pago');
+
+    // Sin quitar la siembra, recargar volvería a entrar como Ana.
+    await page.addInitScript(() => localStorage.removeItem('sb-portal-auth'));
+    await page.reload();
+    await expect(page.getByPlaceholder('Email')).toHaveValue('', { timeout: 150_000 });
+    expect(await rastro()).not.toMatch(DE_ANA);
+
+    await entrarEnOtraPestana(page);
+    await expect(page.getByPlaceholder('Email')).toHaveValue('berta@example.com', { timeout: 30_000 });
+    expect(await rastro()).not.toMatch(DE_ANA);
+    await page.getByRole('checkbox', { name: /política de privacidad/i }).check();
+    await page.getByRole('button', { name: /Continuar al pago/ }).click();
+    await expect.poll(() => cobros.length, { timeout: 30_000 }).toBe(2);
+    // El cobro de Berta es suyo y no arrastra el PaymentIntent de Ana.
+    expect(cobros[1]).toMatchObject({ socioEmail: 'berta@example.com' });
+    expect(JSON.stringify(cobros[1])).not.toMatch(DE_ANA);
+  });
+}

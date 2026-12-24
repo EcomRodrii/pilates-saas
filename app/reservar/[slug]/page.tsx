@@ -31,6 +31,7 @@ import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaC
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
+import { CLAVE_DATOS_INVITADA } from '@/lib/reservar/datos-invitada';
 import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
 import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
@@ -351,7 +352,18 @@ const ID_CONTENIDO = 'reservar-contenido';
 // prefijo — el estudio contacta por WhatsApp/llamada, un formato demasiado
 // estricto rechazaría números correctos de otros países sin aportar nada.
 
+/**
+ * Al cambiar de cuenta o cerrar sesión, la página se monta de cero. Su estado
+ * (formulario, bono, pago preparado, sitio elegido) es de quien estaba, y lo que
+ * siguiera en vuelo —un cobro que se crea, una confirmación— ya no tiene dónde
+ * escribir. Limpiar campo a campo dejaría fuera el próximo que se añada.
+ */
 export default function ReservarPage() {
+  const { epocaSociaPublica } = useStudio();
+  return <PaginaReservar key={epocaSociaPublica} />;
+}
+
+function PaginaReservar() {
   const {
     sesiones, reservas, socios, tiposClase, salas, instructores, spots,
     planesTarifa, suscripciones, studioConfig, studio, redesSociales, dataLoaded, errorPublico, recargarPublico,
@@ -808,7 +820,7 @@ export default function ReservarPage() {
     const vacio = { nombre: '', apellidos: '', email: '', telefono: '' };
     if (typeof window === 'undefined') return vacio;
     try {
-      const guardado = JSON.parse(sessionStorage.getItem('reservar-datos-invitada') ?? 'null');
+      const guardado = JSON.parse(sessionStorage.getItem(CLAVE_DATOS_INVITADA) ?? 'null');
       if (guardado && typeof guardado === 'object') {
         return {
           nombre: typeof guardado.nombre === 'string' ? guardado.nombre : '',
@@ -826,27 +838,17 @@ export default function ReservarPage() {
     if (autenticado || sesionCargando) return;
     if (!loginForm.nombre && !loginForm.email && !loginForm.telefono) return;
     try {
-      sessionStorage.setItem('reservar-datos-invitada', JSON.stringify({
+      sessionStorage.setItem(CLAVE_DATOS_INVITADA, JSON.stringify({
         nombre: loginForm.nombre, email: loginForm.email, telefono: loginForm.telefono,
       }));
     } catch { /* sessionStorage inaccesible: el formulario sigue funcionando, solo sin recordar */ }
   }, [autenticado, sesionCargando, loginForm.nombre, loginForm.email, loginForm.telefono]);
   const [loginStep, setLoginStep] = useState<Step>('login');
-  // Lo escrito (o rellenado) con una cuenta no le sirve a la siguiente, ni a
-  // quien use el dispositivo tras cerrar sesión. Va después del efecto de
-  // arriba: en ese mismo render puede haber guardado los datos de la anterior.
-  // Con un pago en marcha se espera: ese email es con el que se pregunta por él.
-  const socioAnteriorRef = useRef<string | null>(null);
-  const vaciarFormularioRef = useRef(false);
-  useEffect(() => {
-    const actual = socia?.socioId ?? null;
-    if (socioAnteriorRef.current !== null && socioAnteriorRef.current !== actual) vaciarFormularioRef.current = true;
-    socioAnteriorRef.current = actual;
-    if (!vaciarFormularioRef.current || loginStep === 'pago' || loginStep === 'done') return;
-    vaciarFormularioRef.current = false;
-    setLoginForm({ nombre: '', apellidos: '', email: '', telefono: '' });
-    try { sessionStorage.removeItem('reservar-datos-invitada'); } catch { /* inaccesible: no había nada guardado */ }
-  }, [socia, loginStep]);
+  // Falso en cuanto esta página deja de ser la que se ve (otra cuenta, cierre de
+  // sesión): una redirección al pago que llegue tarde llevaría a la siguiente
+  // persona al cobro de la anterior.
+  const vivaRef = useRef(true);
+  useEffect(() => { vivaRef.current = true; return () => { vivaRef.current = false; }; }, []);
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §3/§4).
   const [datosPlan, setDatosPlan] = useState<PlanTarifa | null>(null);
   const [datosClientSecret, setDatosClientSecret] = useState<string | null>(null);
@@ -1257,11 +1259,10 @@ export default function ReservarPage() {
   useEffect(() => {
     if (bookingSesionId === null || firmando || confirmando) return;
     if (sesionCargando) {
-      // Otra cuenta a mitad de reserva: lo ya decidido era de la anterior.
-      // Y quien iba a pagar como invitada y entra, puede tener bono: se vuelve a
+      // Quien iba a pagar como invitada y entra, puede tener bono: se vuelve a
       // decidir, salvo que ya haya un cobro preparado.
       const pagoSinEmpezar = loginStep === 'datos' && !datosClientSecret && !datosCargando;
-      if (loginStep === 'registro' || loginStep === 'contrato' || loginStep === 'confirm' || pagoSinEmpezar) openBooking(bookingSesionId);
+      if (pagoSinEmpezar) openBooking(bookingSesionId);
       return;
     }
     if (errorSesion) return;
@@ -2249,6 +2250,7 @@ export default function ReservarPage() {
         }),
       });
       const data = await res.json() as { url?: string; error?: string };
+      if (!vivaRef.current) return;
       if (data.url) {
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
         // Escapa del <iframe> del widget embebido, mismo criterio que
@@ -2630,6 +2632,7 @@ export default function ReservarPage() {
         }),
       });
       const data = await res.json() as { url?: string; error?: string; codigo?: string };
+      if (!vivaRef.current) return;
       if (data.url) {
         // Escapa del <iframe> del widget embebido: navegar la propia ventana
         // (window.location) mandaría el checkout de Stripe DENTRO del iframe

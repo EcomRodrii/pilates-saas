@@ -141,7 +141,7 @@ export function useSociaSession(slug: string) {
     const { data: sub } = supabasePortal.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'MFA_CHALLENGE_VERIFIED') resolver();
     });
-    return () => sub.subscription.unsubscribe();
+    return () => { turnoRef.current += 1; sub.subscription.unsubscribe(); };
   }, [resolver]);
 
   // `sesionId` opcional: si la socia venía de pulsar "Reservar" en una clase

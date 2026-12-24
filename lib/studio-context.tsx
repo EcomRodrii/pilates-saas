@@ -241,6 +241,7 @@ import { cancelarYAvisar } from '@/lib/emails/cancelar-y-avisar';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { crearOrdenDeRespuestas } from '@/lib/student/orden-respuestas';
+import { olvidarDatosInvitada } from '@/lib/reservar/datos-invitada';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
 import { estadosDeClientas } from '@/lib/clientas/estado';
 import { tieneConsentimientoMarketingAlgunaVez } from '@/lib/marketing/consentimiento';
@@ -902,6 +903,8 @@ interface StudioContextValue {
    * anterior, sin esperar a la red, y se vuelve a pedir.
    */
   olvidarSociaPublica: () => void;
+  /** Sube con cada `olvidarSociaPublica`: la página pública la usa de `key` para empezar de cero. */
+  epocaSociaPublica: number;
   /**
    * Refresca SOLO el aforo de las clases próximas. Es lo que usa el tic de
    * REFRESCO_ACTIVO_MS; `recargarPublico` se reserva para el montaje y la
@@ -1288,6 +1291,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // Solo la última carga pública manda (lib/student/orden-respuestas.ts).
   const ordenPublicoRef = useRef(crearOrdenDeRespuestas());
   const slugPedidoRef = useRef(publicSlug);
+  const [epocaSociaPublica, setEpocaSociaPublica] = useState(0);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- la misma forma sin tipar que devuelve cargarDatosPublicos
   function aplicarSociaPublica(socia: any) {
@@ -1317,6 +1321,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (!publicSlug) return;
     ordenPublicoRef.current.olvidar();
     aplicarSociaPublica(null);
+    olvidarDatosInvitada();
+    setEpocaSociaPublica(n => n + 1);
     // El aforo se queda (es de todas); lo que se quita es de quién era cada plaza.
     setReservas(prev => prev.map(r => (r.socioId ? { ...r, socioId: '' } : r)));
     cargarPublico();
@@ -6498,6 +6504,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     sustitucionesConfirmadas,
     recargarPublico: cargarPublico,
     olvidarSociaPublica,
+    epocaSociaPublica,
     refrescarAforo,
     refrescarTrasVentaPOS,
     refrescarTrasPausa,
@@ -6537,7 +6544,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     backups,
     studioConfig, textosLegalesPropios,
     automationRules, automationLogs, progressNotesStore.notasProgreso,
-    dataLoaded, errorPublico, planMasElegidoId, sustitucionesConfirmadas,
+    dataLoaded, errorPublico, epocaSociaPublica, planMasElegidoId, sustitucionesConfirmadas,
     studio,
     authUserId, publicSlug, studioIdOverride,
   ]);
