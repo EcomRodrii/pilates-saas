@@ -110,7 +110,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       identificarEnPosthogSiHaySesion(session);
       if (session) { setSinConexion(false); setLoading(false); }
       // Sin `await` y sin volver a pedir la sesión: dentro de este callback se bloquearía.
-      if (session) void import('@/lib/notifications/push-client').then((m) => m.reconciliarPushPanel(session.access_token)).catch(() => {});
+      if (session) {
+        void Promise.all([
+          import('@/lib/notifications/push-client'), import('@/lib/notifications/push-dueno'), import('@/lib/db/supabase-portal'),
+        ]).then(([m, d, p]) => m.reconciliarPushPanel(session.access_token, d.sesionDe(p.supabasePortal.auth))).catch(() => {});
+      }
     });
 
     return () => subscription.unsubscribe();

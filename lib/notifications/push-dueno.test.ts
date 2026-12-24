@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconciliarPush, duenoDe, anotarDueno } from './push-dueno.ts';
+import { reconciliarPush, duenoDe, anotarDueno, anularSinSesion, sesionDe } from './push-dueno.ts';
 import { soltarDispositivoEnServidor } from './push-client.ts';
 
 // Un navegador de mentira con un registro por app; las reglas son las de verdad.
@@ -101,4 +101,40 @@ test('un alta que llega mientras se pregunta al servidor no se anula', async () 
   guardado.clear();
   await reconciliarPush('panel', 'nueva', async () => { anotarDueno(panel, 'nueva'); return false; });
   assert.equal(panel.viva, true);
+});
+
+// La propietaria dejó avisos del panel; en el mismo navegador entra una clienta.
+const conPanel = () => { const r = montar(); anotarDueno(r.panel, 'propietaria'); return r; };
+const sigue = (v: boolean | null) => async () => v;
+
+test('panel caducado o cerrado y entra otra persona en clientes: se anulan sus avisos del panel', async () => {
+  for (const sesion of [null, 'tercera']) {
+    const { panel, ana } = conPanel();
+    await anularSinSesion('panel', 'clienta', async () => sesion, sigue(false));
+    assert.deepEqual([panel.viva, ana.viva], [false, true], String(sesion));
+  }
+});
+
+test('con la sesión del panel viva, o sin poder saberlo (sin red), se quedan', async () => {
+  for (const sesion of ['propietaria', undefined]) {
+    const { panel } = conPanel();
+    await anularSinSesion('panel', 'clienta', async () => sesion, sigue(false));
+    assert.equal(panel.viva, true, String(sesion));
+  }
+});
+
+test('sin dueño apuntado: solo se anula sin sesión en la otra app y si el servidor dice que no es suya', async () => {
+  for (const [sesion, respuesta, viva] of [[null, false, false], [null, true, true], [null, null, true], ['alguien', false, true]] as const) {
+    const { panel } = montar();
+    guardado.clear();
+    await anularSinSesion('panel', 'clienta', async () => sesion, sigue(respuesta));
+    assert.equal(panel.viva, viva, `${sesion} ${respuesta}`);
+  }
+});
+
+test('el error al leer la sesión es «no se sabe», no «nadie»', async () => {
+  const auth = (error: unknown, id?: string) => ({ getSession: async () => ({ data: { session: id ? { user: { id } } : null }, error }) });
+  assert.equal(await sesionDe(auth(new Error('sin red')))(), undefined);
+  assert.equal(await sesionDe(auth(null))(), null);
+  assert.equal(await sesionDe(auth(null, 'x'))(), 'x');
 });

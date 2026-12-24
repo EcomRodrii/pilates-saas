@@ -55,6 +55,8 @@ export function useSociaSession(slug: string) {
     }
     // Antes de dar la sesión por buena (sin la verificación activada, no va a la red).
     const paso = await pasoDelPortal(sb.access_token);
+    // Quien entra por aquí no hereda los avisos de otra persona en este navegador.
+    void import('@/lib/student/push').then((m) => m.alEntrarEnClientes()).catch(() => {});
     setUsuarioEmail(sb.user?.email ?? null);
     if (paso === 'dos-pasos') { setSocia(null); setSegundoPaso(true); setIsLoading(false); return; }
     setSegundoPaso(false);

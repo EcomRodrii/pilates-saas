@@ -65,3 +65,40 @@ export async function reconciliarPush(
     }
   } catch { /* los avisos nunca tumban la entrada */ }
 }
+
+/** La cuenta con sesión en la otra app de este navegador: id, null = nadie, undefined = no se sabe. */
+export type SesionDeLaOtraApp = () => Promise<string | null | undefined>;
+
+/**
+ * Entra `usuario` en una app y la otra (panel ↔ clientes) tiene avisos de una
+ * cuenta que ya no tiene sesión aquí (caducada o cerrada): se anulan. Con su
+ * sesión viva se quedan, porque es la misma persona con dos cuentas o quien
+ * puede abrir esa app de todos modos.
+ */
+export async function anularSinSesion(
+  otra: AmbitoPush, usuario: string, sesionDeLaOtra: SesionDeLaOtraApp,
+  sigueSiendoSuya: (endpoint: string) => Promise<boolean | null>,
+): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+      if (!enAmbito(reg, otra)) continue;
+      const dueno = duenoDe(reg);
+      if (dueno === usuario || dueno === '') continue;
+      const sub = await reg.pushManager?.getSubscription();
+      if (!sub) continue;
+      const conSesion = await sesionDeLaOtra();
+      if (conSesion === undefined || (dueno !== null && conSesion === dueno)) continue;
+      const ajena = dueno !== null || (conSesion === null && await sigueSiendoSuya(sub.endpoint) === false);
+      if (ajena && duenoDe(reg) === dueno) await anular(reg, sub);
+    }
+  } catch { /* los avisos nunca tumban la entrada */ }
+}
+
+/** `getSession` de Supabase como `SesionDeLaOtraApp`: con error (sin red) no se sabe. */
+export const sesionDe = (auth: {
+  getSession(): Promise<{ data: { session: { user: { id: string } } | null }; error: unknown }>;
+}): SesionDeLaOtraApp => async () => {
+  const { data, error } = await auth.getSession();
+  return error ? undefined : data.session?.user.id ?? null;
+};

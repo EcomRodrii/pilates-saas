@@ -14,7 +14,7 @@
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
-import { anotarDueno, anular, duenoDe, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
+import { anotarDueno, anular, anularSinSesion, duenoDe, reconciliarPush, sesionDe, usuarioDe } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
 import { activarPushNativo, contextoPushNativo, desactivarPushNativo, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
@@ -209,6 +209,22 @@ async function desactivarSinMarca(slug: string): Promise<boolean> {
 
 const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
 
+/** Fuera lo de otra cuenta: los demás estudios y el panel cuya sesión ya no está. */
+async function soltarLoAjeno(usuario: string, auth: Record<string, string>, propia?: string): Promise<void> {
+  const suya = (endpoint: string) => suscripcionRegistradaEnServidor(endpoint, async () => auth);
+  await reconciliarPush('alumna', usuario, async (endpoint) => (endpoint === propia ? null : suya(endpoint)));
+  const sesionDelPanel = async () => sesionDe((await import('@/lib/db/supabase')).supabase.auth)();
+  await anularSinSesion('panel', usuario, sesionDelPanel, suya);
+}
+
+/** Para las entradas de clientes sin app de estudio (/reservar). */
+export async function alEntrarEnClientes(): Promise<void> {
+  if (esAppNativa()) return;
+  const auth = await portalAuthHeader();
+  const usuario = usuarioDe(auth);
+  if (usuario) await soltarLoAjeno(usuario, auth);
+}
+
 /** La marca es de UNA cuenta (`usuaria|hora`): la de otra no vale. */
 function ultimaRenovacion(slug: string, usuario: string | null): number | null {
   try {
@@ -239,11 +255,7 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
     // Antes de mirar la marca diaria: al cambiar de cuenta no se espera a mañana.
     // La de este estudio sin dueño apuntado se reasigna abajo; las de otros
     // estudios que no sean suyas se anulan.
-    if (usuario) {
-      const propia = (await reg?.pushManager.getSubscription())?.endpoint;
-      await reconciliarPush('alumna', usuario, async (endpoint) =>
-        (endpoint === propia ? null : suscripcionRegistradaEnServidor(endpoint, async () => auth)));
-    }
+    if (usuario) await soltarLoAjeno(usuario, auth, (await reg?.pushManager.getSubscription())?.endpoint);
     if (!reg || !tocaRenovarPush(ultimaRenovacion(slug, usuario), Date.now())) return;
     // Sin suscripción NO se rehace: con el permiso concedido, eso es que ella
     // apagó los avisos de este dispositivo, y volver a suscribirla sería
