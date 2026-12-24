@@ -18,6 +18,7 @@
 import { cache } from 'react';
 import { invalidarCatalogoPublico } from '@/lib/cache/catalogo-estudio';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { e2eSinBaseDeDatos } from '@/lib/e2e-sin-base';
 import {
   resolveTheme,
   themeDraftSchema,
@@ -75,9 +76,9 @@ function sanearFavicon(theme: ThemeConfig, studioId: string): ThemeConfig {
 
 /** Tema PUBLICADO de un estudio (runtime). Fallback: preset viejo → default. */
 export const getThemePublicado = cache(async (studioId: string): Promise<ThemeConfig> => {
-  // Con E2E_TEST=1 no se toca la red: el CI no tiene base de datos y el resultado ya era este mismo, pero tras
-  // los reintentos del cliente en las dos lecturas (~14 s por carga de /reservar). Igual que `appDeTiendaPublicada`.
-  if (process.env.E2E_TEST === '1') return DEFAULT_THEME;
+  // La suite E2E sin base de datos ya acababa en este mismo tema, pero tras los reintentos del cliente en las dos
+  // lecturas (~14 s por carga de /reservar). Con una base de verdad se lee siempre.
+  if (e2eSinBaseDeDatos({ E2E_TEST: process.env.E2E_TEST, NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL })) return DEFAULT_THEME;
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_THEME;
   const { data } = await admin
