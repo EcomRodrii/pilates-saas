@@ -15,6 +15,9 @@ import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from './reservar/vis
 import { pasoDelPortal } from '@/lib/student/doble-factor-portal';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 
+/** `storageKey` de `supabasePortal`: su evento `storage` dice que otra pestaña ha cambiado la sesión. */
+const CLAVE_SESION_PORTAL = 'sb-portal-auth';
+
 export interface SociaSesion {
   socioId: string;
   nombre: string;
@@ -59,6 +62,14 @@ export function useSociaSession(slug: string) {
   const conocidaRef = useRef<string | null>(null);
   /** La última cuenta con sesión, haya contestado o no: de ella pueden ser los datos ya cargados. */
   const vistaRef = useRef<string | null>(null);
+
+  /** Ya no hay sesión: fuera lo de quien estaba, sin volver a mirar el almacén. */
+  const salir = useCallback(() => {
+    turnoRef.current += 1; conocidaRef.current = null;
+    if (vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
+    setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setErrorSesion(false); setIsLoading(false);
+    try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
+  }, []);
 
   const resolver = useCallback(async () => {
     const turno = ++turnoRef.current;
@@ -120,8 +131,20 @@ export function useSociaSession(slug: string) {
         const r = await res.json().catch(() => null) as { codigo?: string } | null;
         if (atrasada()) return;
         if (r?.codigo === CODIGO_SEGUNDO_PASO) { fijar(correo, null, { segundoPaso: true }); return; }
-        // Sin ese código es lo mismo que un 5xx: el servidor contesta 401 también
-        // cuando no ha podido preguntar por la sesión (`usuarioConToken`).
+        // Sin ese código el 401 dice dos cosas distintas: que la sesión ha muerto, o
+        // que el servidor no ha podido preguntar por ella (`usuarioConToken`). Se
+        // pregunta: conservar a quien ya había salido dejaba su nombre a la vista.
+        const { data, error } = await supabasePortal.auth.getUser();
+        if (atrasada()) return;
+        const muerta = !!error && !esFalloTransitorioDeRefresh(error);
+        const esDeOtra = !!data.user && data.user.id !== sb.user?.id;
+        if (muerta || esDeOtra) {
+          // Si ya se enseñaba a alguien, la página empieza de cero. Si no, no hay a
+          // quién quitar: remontarla otra vez volvería a preguntar lo mismo, en bucle.
+          if (conocidaRef.current !== null) salir();
+          else { vistaRef.current = null; fijar(null, null, { error: esDeOtra }); }
+          return;
+        }
       }
       if (res.status === 404) {
         if (atrasada()) return;
@@ -139,13 +162,25 @@ export function useSociaSession(slug: string) {
       if (conocidaRef.current === cuenta) { setIsLoading(false); return; }
       fijar(null, null, { error: true });
     }
-  }, [slug]);
+  }, [slug, salir]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Se suscribe a onAuthStateChange de Supabase. Sistema externo.
     resolver();
     const { data: sub } = supabasePortal.auth.onAuthStateChange((event) => {
+      // El aviso de otra pestaña puede llegar unos ms ANTES de que aquí se vea el
+      // almacén ya borrado: releerlo devolvía la sesión que acababa de cerrarse.
+      if (event === 'SIGNED_OUT' && vistaRef.current !== null) { salir(); return; }
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'MFA_CHALLENGE_VERIFIED') resolver();
     });
+    // Y esta es la señal que no se adelanta: el almacén ya ha cambiado. Solo si es otra persona (renovar el token también escribe).
+    const alCambiarAlmacen = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== CLAVE_SESION_PORTAL) return;
+      let ahora: string | null = null;
+      try { ahora = (JSON.parse(e.newValue ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null; } catch { /* ilegible: se vuelve a mirar */ }
+      if (ahora === null || ahora !== vistaRef.current) resolver();
+    };
+    window.addEventListener('storage', alCambiarAlmacen);
     // Volver con Atrás (p. ej. desde el pago) puede devolver la página congelada, sin avisar de que la sesión cambió.
     const alVolver = (e: PageTransitionEvent) => { if (e.persisted) resolver(); };
     window.addEventListener('pageshow', alVolver);
@@ -154,10 +189,11 @@ export function useSociaSession(slug: string) {
       turnoRef.current += 1;
       sub.subscription.unsubscribe();
       window.removeEventListener('pageshow', alVolver);
+      window.removeEventListener('storage', alCambiarAlmacen);
       dejarDeEscuchar();
       fijarCuentaPrevista(null);
     };
-  }, [resolver]);
+  }, [resolver, salir]);
 
   // `sesionId` opcional: si la socia venía de pulsar "Reservar" en una clase
   // concreta, lo propagamos al enlace mágico (?sesion=…) para aterrizar directa
@@ -228,11 +264,8 @@ export function useSociaSession(slug: string) {
 
   const logout = useCallback(async () => {
     await supabasePortal.auth.signOut({ scope: 'local' });
-    try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
-    turnoRef.current += 1; conocidaRef.current = null;
-    if (vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
-    setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setErrorSesion(false); setIsLoading(false);
-  }, []);
+    salir();
+  }, [salir]);
 
   return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, errorSesion, segundoPaso, enviarEnlace, loginConPassword, establecerPassword, logout, refrescar: resolver };
 }

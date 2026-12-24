@@ -420,3 +420,50 @@ test('la sesión cambia sin que esta pestaña se entere: confirmar no reserva co
   // Y si la reserva llegó a salir, también.
   for (const p of recibidas) expect(p).toEqual({ prevista: 'auth-e2e', token: 'Bearer e2e-token-b' });
 });
+
+// Medido por el laboratorio con Stripe de prueba: el aviso entre pestañas llega a veces ANTES de que
+// en esta se vea el almacén cambiado. Aquí se separan 400 ms, y lo hace una segunda pestaña de verdad.
+test('los avisos de otra pestaña se adelantan al almacén: ni se queda Ana al salir, ni falta Berta al entrar', async ({ page, context }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  const base = fixtureSociaLista();
+  const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
+  let cerrada = false; let trasCerrar = 0;
+  await page.route('**/api/public/session', (r) => {
+    if (esB(r.request().headers())) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }) });
+    if (!cerrada) return r.fallback();
+    trasCerrar += 1;
+    return r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'No autorizado' }) });
+  });
+  // La sesión de Ana ya no existe para GoTrue.
+  await page.route('**/auth/v1/user**', (r) => r.fulfill({ status: 403, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ code: 'session_not_found', message: 'Session from session_id claim in JWT does not exist' }) }));
+  await page.route('**/api/public/studio-data', (r) => {
+    const h = r.request().headers();
+    const socia = esB(h) ? { ...base.socia, socio: { ...base.socia.socio, id: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' } } : h['authorization'] && !cerrada ? base.socia : null;
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...base, socia }) });
+  });
+
+  await page.goto(DIRECTO);
+  await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText(/Ana Test/).first()).toBeVisible();
+
+  const otra = await context.newPage();
+  await otra.goto('/robots.txt');
+  cerrada = true;
+  await otra.evaluate(() => new Promise<void>((ok) => {
+    new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_OUT', session: null });
+    setTimeout(() => { localStorage.removeItem('sb-portal-auth'); ok(); }, 400);
+  }));
+  await expect(page.getByText(/Ana Test/)).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(1_000);
+  await expect(page.getByText(/Ana Test/)).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('ps_portal_socia'))).toBeNull();
+  expect(trasCerrar, 'tenía que haberse preguntado con la sesión ya cerrada: si no, no es el orden malo').toBeGreaterThan(0);
+
+  await otra.evaluate((user) => new Promise<void>((ok) => {
+    const session = { access_token: 'e2e-token-b', refresh_token: 'e2e-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user };
+    new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session });
+    setTimeout(() => { localStorage.setItem('sb-portal-auth', JSON.stringify(session)); ok(); }, 400);
+  }), usuario('auth-b', 'berta@example.com'));
+  await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Ana Test/)).toHaveCount(0);
+});
