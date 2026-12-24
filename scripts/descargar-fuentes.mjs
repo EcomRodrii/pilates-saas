@@ -43,6 +43,8 @@ const FAMILIAS = [
   { familia: 'DM Mono', dir: 'dmmono', pesos: [400, 500] },
   // La web pública nueva (nov-2026, el diseño de Figma): titulares y cuerpo.
   { familia: 'Inter Tight', dir: 'intertight', pesos: [400, 500, 600] },
+  // Titulares del directorio /estudios.
+  { familia: 'Bricolage Grotesque', dir: 'bricolagegrotesque', pesos: [500, 700] },
 ];
 
 // `node scripts/descargar-fuentes.mjs schibstedgrotesk dmmono` baja solo esas

@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Más visibilidad para los estudios que pagan Tentare («Recomendado», 19-dic), sin inventar nada:
 //
-//   · /estudios: dentro de cada provincia salen primero y la página lleva un `ItemList` en ese orden
+//   · /estudios: salen primero (en la portada y en cada provincia) y la portada lleva un `ItemList` en ese orden
 //     (es el orden que leen Google y las IAs al resumir «estudios de Pilates en …»).
 //   · Su ficha: cada clase del horario visible (7 días, con día y hora) como `Event` — los resultados
 //     enriquecidos de eventos y lo que una IA puede citar con fecha. Misma regla dura que
@@ -16,7 +16,7 @@ export function ordenDirectorio<T extends EstudioListado>(xs: readonly T[]): T[]
   return [...xs].sort((a, b) => Number(b.recomendado) - Number(a.recomendado) || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-/** El `ItemList` de /estudios, en el orden en que se ven (recomendados primero en cada provincia). */
+/** El `ItemList` de /estudios, en el orden en que se ven (recomendados primero). */
 export function directorioJsonLd(estudios: readonly EstudioListado[], baseUrl: string): Record<string, unknown> | null {
   if (!estudios.length) return null;
   return {
