@@ -98,7 +98,9 @@ export async function anularSinSesion(
 /** `getSession` de Supabase como `SesionDeLaOtraApp`: con error (sin red) no se sabe. */
 export const sesionDe = (auth: {
   getSession(): Promise<{ data: { session: { user: { id: string } } | null }; error: unknown }>;
-}): SesionDeLaOtraApp => async () => {
+}, nadieEsNadie: () => boolean = () => true): SesionDeLaOtraApp => async () => {
   const { data, error } = await auth.getSession();
-  return error ? undefined : data.session?.user.id ?? null;
+  if (error) return undefined;
+  // La sesión de clientes sin «Recordar» vive en la pestaña: desde otra no verla no significa nada.
+  return data.session?.user.id ?? (nadieEsNadie() ? null : undefined);
 };

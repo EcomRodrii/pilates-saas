@@ -104,10 +104,23 @@ test('tras reinstalar no hay registro guardado: se quita en el iPhone y no se bo
 test('si entra OTRA cuenta, el iPhone pasa a ella ya, sin esperar a la renovación diaria', async () => {
   empezar();
   guardado.set('tentare:push-nativo:endpoint', 'apns://app.tentare/abc');
-  guardado.set('tentare:push-nativo:renovado', `otra|${Date.now()}`);
+  guardado.set('tentare:push-nativo:dueno', 'anterior');
+  guardado.set('tentare:push-nativo:renovado', String(Date.now()));
   await push.renovarPushNativo('estudio');
   assert.equal(altas, 1);
-  // Y la misma cuenta, el mismo día, no vuelve a registrarse.
+});
+
+test('salir sin red y entrar otra cuenta cuya alta falla: el iPhone deja APNs', async () => {
+  empezar();
+  guardado.set('tentare:push-nativo:endpoint', 'apns://app.tentare/abc');
+  guardado.set('tentare:push-nativo:dueno', 'anterior');
+  bajaSinRed = 'lanza';
+  await push.soltarPushNativo(10);
+  assert.equal(guardado.get('tentare:push-nativo:dueno'), 'anterior');
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}', { status: 403 });
+  pasos.length = 0;
   await push.renovarPushNativo('estudio');
-  assert.equal(altas, 1);
+  globalThis.fetch = original;
+  assert.deepEqual(pasos, ['quitar-en-iphone']);
 });

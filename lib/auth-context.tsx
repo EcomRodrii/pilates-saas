@@ -113,7 +113,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (session) {
         void Promise.all([
           import('@/lib/notifications/push-client'), import('@/lib/notifications/push-dueno'), import('@/lib/db/supabase-portal'),
-        ]).then(([m, d, p]) => m.reconciliarPushPanel(session.access_token, d.sesionDe(p.supabasePortal.auth))).catch(() => {});
+          import('@/lib/db/portal-almacen-sesion'),
+        ]).then(([m, d, p, a]) => m.reconciliarPushPanel(session.access_token, d.sesionDe(p.supabasePortal.auth, a.recuerdaSesion))).catch(() => {});
       }
     });
 

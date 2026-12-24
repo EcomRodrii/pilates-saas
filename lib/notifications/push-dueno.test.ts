@@ -138,3 +138,8 @@ test('el error al leer la sesión es «no se sabe», no «nadie»', async () => 
   assert.equal(await sesionDe(auth(null))(), null);
   assert.equal(await sesionDe(auth(null, 'x'))(), 'x');
 });
+
+test('sin «Recordar», no ver la sesión de clientes desde otra pestaña no es «nadie»', async () => {
+  const nadie = { getSession: async () => ({ data: { session: null }, error: null }) };
+  assert.equal(await sesionDe(nadie, () => false)(), undefined);
+});

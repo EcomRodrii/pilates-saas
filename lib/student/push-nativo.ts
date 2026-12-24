@@ -14,6 +14,8 @@ import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
 /** El endpoint con el que el servidor guardó ESTE dispositivo (`apns://…`). Uno por app y aparato. */
 const CLAVE_ENDPOINT = 'tentare:push-nativo:endpoint';
 const CLAVE_RENOVADO = 'tentare:push-nativo:renovado';
+/** De qué cuenta es la fila de este iPhone. No se borra al salir salvo que el servidor confirme la baja. */
+const CLAVE_DUENO = 'tentare:push-nativo:dueno';
 /** Los apagó ella desde la app: el permiso de iOS sigue concedido, pero no se la vuelve a registrar. */
 const CLAVE_APAGADOS = 'tentare:push-nativo:apagados';
 
@@ -26,6 +28,14 @@ type Resultado = { ok: true } | { ok: false; motivo: 'unsupported' | 'denied' | 
 
 /** Registra el token en APNs y lo guarda en el servidor para ESTE estudio. */
 async function registrar(studioId: string): Promise<Resultado> {
+  const dueno = leer(CLAVE_DUENO);
+  const r = await intentarRegistro(studioId);
+  // No ha pasado a esta cuenta: el iPhone deja APNs para no entregar lo de la anterior.
+  if (!r.ok && dueno && dueno !== usuarioDe(await portalAuthHeader())) await quitarPushNativo();
+  return r;
+}
+
+async function intentarRegistro(studioId: string): Promise<Resultado> {
   try {
     const t = await registrarPushNativo();
     if ('error' in t) return { ok: false, motivo: t.error === 'permiso-denegado' ? 'denied' : 'error', detalle: t.error };
@@ -40,7 +50,8 @@ async function registrar(studioId: string): Promise<Resultado> {
     const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
     if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
     escribir(CLAVE_ENDPOINT, datos.endpoint);
-    escribir(CLAVE_RENOVADO, `${usuarioDe(cabeceras) ?? ''}|${Date.now()}`);
+    escribir(CLAVE_DUENO, usuarioDe(cabeceras));
+    escribir(CLAVE_RENOVADO, String(Date.now()));
     return { ok: true };
   } catch {
     return { ok: false, motivo: 'error', detalle: 'No se ha podido registrar este iPhone. Inténtalo de nuevo.' };
@@ -114,7 +125,10 @@ export async function soltarPushNativo(esperaMs = ESPERA_BAJA_MS): Promise<void>
   const endpoint = leer(CLAVE_ENDPOINT);
   if (!endpoint) return;
   let plazo: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([borrarEnServidor(endpoint), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })]);
+  await Promise.race([
+    borrarEnServidor(endpoint).then((borrada) => { if (borrada) escribir(CLAVE_DUENO, null); }),
+    new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); }),
+  ]);
   clearTimeout(plazo);
 }
 
@@ -127,15 +141,11 @@ export async function renovarPushNativo(studioId: string): Promise<void> {
   if (avisosNativosApagados() || (await permisoPushNativo()) !== 'granted') return;
   const auth = await portalAuthHeader();
   if (!auth.Authorization) return;
-  if (leer(CLAVE_ENDPOINT)) {
-    // La marca es de UNA cuenta: si entra otra, el token pasa a ella ya, no mañana.
-    const [de, hora] = (leer(CLAVE_RENOVADO) ?? '').split('|');
-    const otra = !!hora && de !== (usuarioDe(auth) ?? '');
-    if (hora && !otra && !tocaRenovarPush(Number(hora), Date.now())) return;
-    const alta = await registrar(studioId).catch(() => null);
-    // No ha pasado a esta cuenta: el iPhone deja APNs para no entregar lo de la anterior.
-    if (otra && !alta?.ok) await quitarPushNativo();
-    return;
+  const dueno = leer(CLAVE_DUENO);
+  // Otra cuenta: el token pasa a ella ya, no mañana.
+  if (leer(CLAVE_ENDPOINT) && !(dueno && dueno !== usuarioDe(auth))) {
+    const ultima = Number(leer(CLAVE_RENOVADO) ?? 'NaN');
+    if (!tocaRenovarPush(Number.isFinite(ultima) ? ultima : null, Date.now())) return;
   }
   await registrar(studioId).catch(() => undefined);
 }
