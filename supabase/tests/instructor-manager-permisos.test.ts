@@ -26,6 +26,8 @@ let B: StudioFixture;
 let yo: InstructoraFixture;
 let otra: InstructoraFixture;
 let token: string;
+const sueltos: InstructoraFixture[] = [];
+const sedes: StudioFixture[] = [];
 const slugA = `st-${randomUUID()}`;
 const slugB = `st-${randomUUID()}`;
 
@@ -44,8 +46,8 @@ before(async () => {
   token = (await yo.comoInstructora.auth.getSession()).data.session!.access_token;
 });
 after(async () => {
-  for (const i of [yo, otra].filter(Boolean)) await limpiarInstructora(admin, i).catch(() => {});
-  await limpiarFixtures(admin, [A, B].filter(Boolean));
+  for (const i of [yo, otra, ...sueltos].filter(Boolean)) await limpiarInstructora(admin, i).catch(() => {});
+  await limpiarFixtures(admin, [...sedes, A, B].filter(Boolean));
 });
 
 let ip = 0;
@@ -161,6 +163,56 @@ test('salud: solo de sus clientes, solo con consentimiento y, si el estudio la e
   } finally {
     assert.ifError((await admin.from('studios').update({ exigir_doble_factor: false }).eq('id', A.studioId)).error);
   }
+});
+
+/** El calendario con la sesión de `quien`, con lo que un cliente manipulado podría añadir. */
+async function calendario(quien: string, extra: Record<string, unknown> = {}, cabeceras: Record<string, string> = {}) {
+  const dia = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(Date.now() + ms);
+  const r = await agenda.POST(new NextRequest('http://localhost/api/gestion/agenda', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${quien}`, 'x-forwarded-for': `10.8.1.${++ip}`, ...cabeceras },
+    body: JSON.stringify({ desde: dia(0), hasta: dia(6 * DIA), ...extra }),
+  }));
+  return { status: r.status, texto: await r.text() };
+}
+/** Un instructor nuevo del estudio A, con su sesión. Nuevo en cada caso: el servidor cachea las fichas unos segundos. */
+async function otroInstructor() {
+  const quien = await crearInstructora(admin, A.studioId);
+  sueltos.push(quien);
+  return { ...quien, token: (await quien.comoInstructora.auth.getSession()).data.session!.access_token };
+}
+
+test('el calendario no cambia de estudio ni de sede aunque se pida', async () => {
+  // Otra sede de la misma propietaria, donde este instructor no tiene ficha.
+  const sede = await crearStudioConPropietaria(admin);
+  sedes.push(sede);
+  assert.ifError((await admin.from('studios').update({ owner_auth_user_id: A.authUserId }).eq('id', sede.studioId)).error);
+  const deA = await clase(A.studioId, null);
+  const deOtroEstudio = await clase(B.studioId, null);
+  const deOtraSede = await clase(sede.studioId, null);
+  const quien = await otroInstructor();
+
+  for (const destino of [B.studioId, sede.studioId]) {
+    assert.ifError((await admin.from('sesion_activa').upsert({ auth_user_id: quien.authUserId, studio_id: destino })).error);
+    const r = await calendario(quien.token, { studioId: destino }, { 'x-studio-id': destino });
+    assert.equal(r.status, 200);
+    assert.ok(r.texto.includes(deA));
+    assert.ok(!r.texto.includes(deOtroEstudio));
+    assert.ok(!r.texto.includes(deOtraSede));
+  }
+});
+
+test('un instructor de baja o con el acceso quitado no ve el calendario', async () => {
+  const deBaja = await otroInstructor();
+  assert.ifError((await admin.from('instructores').update({ activo: false }).eq('id', deBaja.instructorId)).error);
+  assert.equal((await calendario(deBaja.token)).status, 401);
+
+  const sinAcceso = await otroInstructor();
+  assert.ifError((await admin.rpc('usuarios_cambiar_acceso', {
+    p_studio_id: A.studioId, p_instructor_id: sinAcceso.instructorId, p_actor_uid: A.authUserId,
+    p_actor_rol: 'PROPIETARIO', p_quitar: true,
+  })).error);
+  assert.equal((await calendario(sinAcceso.token)).status, 401);
 });
 
 test('de baja en el estudio, no entra a nada', async () => {
