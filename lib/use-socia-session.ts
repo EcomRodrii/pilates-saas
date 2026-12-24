@@ -7,7 +7,7 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
 import { esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
-import { alCambiarDeCuenta, fijarCuentaPrevista } from './student/cuenta-prevista.ts';
+import { alCambiarDeCuenta, cuentaPrevista, fijarCuentaPrevista } from './student/cuenta-prevista.ts';
 import { senalConLimite } from './senal-con-limite.ts';
 import { sessionIdWidget } from './reservar/eventos.ts';
 import { origenDeVisita } from './reservar/origen-sesion.ts';
@@ -17,6 +17,12 @@ import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 
 /** `storageKey` de `supabasePortal`: su evento `storage` dice que otra pestaña ha cambiado la sesión. */
 const CLAVE_SESION_PORTAL = 'sb-portal-auth';
+
+/** 429 (demasiadas peticiones) y 409 (otra pestaña renovó a la vez) son 4xx, pero la sesión sigue viva. */
+function noSeSabe(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return status === 429 || status === 409 || esFalloTransitorioDeRefresh(error);
+}
 
 export interface SociaSesion {
   socioId: string;
@@ -90,7 +96,7 @@ export function useSociaSession(slug: string) {
     const sb = leida.data.session;
     if (!sb?.access_token) {
       // Sin poder renovarla por la red tampoco se sabe si ha entrado.
-      const error = esFalloTransitorioDeRefresh(leida.error);
+      const error = noSeSabe(leida.error);
       conocidaRef.current = null;
       if (!error && vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
       fijar(null, null, { error });
@@ -134,14 +140,17 @@ export function useSociaSession(slug: string) {
         // Sin ese código el 401 dice dos cosas distintas: que la sesión ha muerto, o
         // que el servidor no ha podido preguntar por ella (`usuarioConToken`). Se
         // pregunta: conservar a quien ya había salido dejaba su nombre a la vista.
-        const { data, error } = await supabasePortal.auth.getUser();
+        const { data, error } = await Promise.race([
+          supabasePortal.auth.getUser(),
+          new Promise<never>((_, falla) => { setTimeout(() => falla(new Error('GoTrue no contesta')), 10_000); }),
+        ]);
         if (atrasada()) return;
-        const muerta = !!error && !esFalloTransitorioDeRefresh(error);
+        const muerta = !!error && !noSeSabe(error);
         const esDeOtra = !!data.user && data.user.id !== sb.user?.id;
         if (muerta || esDeOtra) {
           // Si ya se enseñaba a alguien, la página empieza de cero. Si no, no hay a
           // quién quitar: remontarla otra vez volvería a preguntar lo mismo, en bucle.
-          if (conocidaRef.current !== null) salir();
+          if (conocidaRef.current !== null || cuentaPrevista() !== null) salir();
           else { vistaRef.current = null; fijar(null, null, { error: esDeOtra }); }
           return;
         }

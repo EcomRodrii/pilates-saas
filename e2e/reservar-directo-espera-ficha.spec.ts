@@ -435,7 +435,7 @@ test('los avisos de otra pestaña se adelantan al almacén: ni se queda Ana al s
     return r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'No autorizado' }) });
   });
   // La sesión de Ana ya no existe para GoTrue.
-  await page.route('**/auth/v1/user**', (r) => r.fulfill({ status: 403, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ code: 'session_not_found', message: 'Session from session_id claim in JWT does not exist' }) }));
+  await page.route('**/auth/v1/user**', (r) => r.fulfill({ status: 403, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ code: 403, error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' }) }));
   await page.route('**/api/public/studio-data', (r) => {
     const h = r.request().headers();
     const socia = esB(h) ? { ...base.socia, socio: { ...base.socia.socio, id: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' } } : h['authorization'] && !cerrada ? base.socia : null;
