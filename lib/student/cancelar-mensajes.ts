@@ -19,7 +19,9 @@ type PaseMin = Pick<Bono, 'id' | 'estado' | 'tipoPlan' | 'tiposClaseIds' | 'cred
 const conTope = (p: PaseMin, tipoClaseId?: string | null) =>
   !!(p.limiteSemanal || p.limiteMensual || p.reparto?.length || (tipoClaseId && p.limitePorTipo?.[tipoClaseId]));
 
-export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly PaseMin[], tipoClaseId?: string | null): PagoDeReserva {
+export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly PaseMin[], tipoClaseId?: string | null, conRecuperacion?: boolean): PagoDeReserva {
+  // La pagó una recuperación: ni bono ni cupo. Si vuelve o no al cancelar tarde es otro ajuste, y no se afirma nada.
+  if (!bonoId && conRecuperacion) return 'sin-sesion';
   // Solo se habla de un bono si la reserva lo apunta (`reservas.bono_suscripcion_id`) y ese pase es de sesiones: sin
   // constancia no se deduce de los planes que tenga o haya tenido.
   if (bonoId) {
@@ -35,14 +37,15 @@ export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly
 
 /**
  * ¿Cancelarla tarde le gasta una clase del cupo? La misma regla que `cancelacion_gasta_clase_de_cuota`: una cuota que
- * cubra la clase con ese ajuste en su tarifa, y nunca si la reserva la pagó un bono o una recuperación.
+ * cubra la clase con ese ajuste en su tarifa, y nunca si la reserva la pagó un bono (la que pagó una recuperación no
+ * llega aquí: `pagoDeReserva` la da como `sin-sesion`).
  */
 export function gastaClaseSiEsTarde(
-  reserva: { bonoId?: string | null; conRecuperacion?: boolean },
+  bonoId: string | null | undefined,
   pases: readonly (PaseMin & Pick<Bono, 'gastaClaseSiCancelaTarde'>)[],
   tipoClaseId?: string | null,
 ): boolean {
-  if (reserva.bonoId || reserva.conRecuperacion) return false;
+  if (bonoId) return false;
   return pases.some((p) => p.estado === 'activo' && esCuota(p) && cubreTipo(p, tipoClaseId) && p.gastaClaseSiCancelaTarde === true);
 }
 

@@ -120,18 +120,20 @@ test('con la regla decidida no se habla de probabilidades, y cada estudio oye la
 
 test('gasta cupo solo la cuota que lo tiene puesto, y nunca lo que pagó un bono o una recuperación', () => {
   const gasta = pase('c', { gastaClaseSiCancelaTarde: true } as never);
-  assert.equal(gastaClaseSiEsTarde({}, [gasta], 'reformer'), true);
-  assert.equal(gastaClaseSiEsTarde({}, [pase('c')], 'reformer'), false);
-  assert.equal(gastaClaseSiEsTarde({ bonoId: 'b' }, [gasta], 'reformer'), false);
-  assert.equal(gastaClaseSiEsTarde({ conRecuperacion: true }, [gasta], 'reformer'), false);
-  assert.equal(gastaClaseSiEsTarde({}, [{ ...gasta, tiposClaseIds: ['yoga'] }], 'reformer'), false);
-  assert.equal(gastaClaseSiEsTarde({}, [{ ...gasta, estado: 'expirado' as const }], 'reformer'), false);
+  assert.equal(gastaClaseSiEsTarde(null, [gasta], 'reformer'), true);
+  assert.equal(gastaClaseSiEsTarde(null, [pase('c')], 'reformer'), false);
+  assert.equal(gastaClaseSiEsTarde('b', [gasta], 'reformer'), false);
+  // Pagada con recuperación: no se habla de cupo ni de bono.
+  assert.equal(pagoDeReserva(null, [pase('c', { limiteSemanal: 2 })], 'reformer', true), 'sin-sesion');
+  assert.equal(pagoDeReserva('b', [bonoDe('b')], 'reformer', true), 'bono');
+  assert.equal(gastaClaseSiEsTarde(null, [{ ...gasta, tiposClaseIds: ['yoga'] }], 'reformer'), false);
+  assert.equal(gastaClaseSiEsTarde(null, [{ ...gasta, estado: 'expirado' as const }], 'reformer'), false);
   // El ajuste de la tarifa llega hasta el pase de la app.
   const sus = { id: 's', socioId: 'so', studioId: 'st', planId: 'p', estado: 'ACTIVA', fechaInicio: '2026-01-01', fechaFin: null, sesionesRestantes: null };
   const plan = { id: 'p', nombre: 'Mix 4', sesiones: null, precio: 60, tipo: 'MENSUAL', limiteMensual: 4 };
   const de = (extra: object) => bonoDeSuscripcion(sus as never, { ...plan, ...extra } as never, Date.parse('2026-09-01'));
-  assert.equal(gastaClaseSiEsTarde({}, [de({ cancelacionTardiaGastaClase: true })], 'reformer'), true);
-  assert.equal(gastaClaseSiEsTarde({}, [de({})], 'reformer'), false);
+  assert.equal(gastaClaseSiEsTarde(null, [de({ cancelacionTardiaGastaClase: true })], 'reformer'), true);
+  assert.equal(gastaClaseSiEsTarde(null, [de({})], 'reformer'), false);
 });
 
 test('tras cancelar, a quien no gasta sesiones no se le dice que «no se devuelve»', () => {
