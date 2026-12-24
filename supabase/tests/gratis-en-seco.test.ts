@@ -79,7 +79,11 @@ test('gratis en seco: mide sin tocar el gate ni `studios`, deja fuera a quien pa
     const otraSesion = await crearSesion(admin, b);
     await ok('su clase', admin.from('sesiones').update({ inicio: '2099-03-06T10:00:00Z', fin: '2099-03-06T10:50:00Z' }).eq('id', otraSesion));
     await ok('la importada', admin.from('reservas').insert({ id: `res-importada-${sufijo}`, studio_id: b, sesion_id: otraSesion, socio_id: socia, estado: 'ASISTIDA' }));
-    await ok('su lote', admin.from('migracion_batches').insert({ id: `mig-${sufijo}`, studio_id: b, ids_creados: { reservas: [`res-importada-${sufijo}`] } }));
+    await ok('su lote', admin.from('migracion_batches').insert({ id: `mig-${sufijo}`, studio_id: b, ids_creados: {
+      reservas: [`res-importada-${sufijo}`],
+      // La segunda entrada apunta a la reserva de verdad con otra clase (como si le hubieran puesto un id importado): cuenta.
+      reservas_origen: [[`res-importada-${sufijo}`, otraSesion, socia], [reserva, otraSesion, socia]],
+    } }));
     // Lo que el gate ya tenía guardado de la abandonada (para que la huella mire una fila de verdad).
     await ok('medición vieja', admin.from('uso_plan_gratis').insert({ studio_id: abandonado, alumnas_activas: 0, reservas_30_dias: 0, medido_en: '2099-03-01T00:00:00Z' }));
 
