@@ -51,6 +51,12 @@ test('un recibo anulado o borrado sí avisa', async () => {
   assert.equal((await escapado(RECIBO))[0].reciboId, null);
 });
 
+test('el recibo se avisa con la clave del cargo, la misma que usa la confirmación: un aviso por cargo', async () => {
+  const { dados, deps } = registro();
+  await avisarCobroEscapado(admin({ recibo: { estado: 'ANULADO', concepto: 'x' } }), RECIBO, 5500, deps, 'pi_cargo');
+  assert.equal(dados[0].pago, 'pi_cargo');
+});
+
 test('tarjeta regalo pagada y sin tarjeta: avisa; con tarjeta, reciente o sin pagar, no', async () => {
   const s = { id: 'cs_regalo', created: 100, status: 'complete', payment_status: 'paid', amount_total: 3000, metadata: { origen: 'regalo' } };
   const avisos = async (sesiones: typeof s[], filas?: Parameters<typeof admin>[0]) => {
@@ -67,6 +73,6 @@ test('tarjeta regalo pagada y sin tarjeta: avisa; con tarjeta, reciente o sin pa
 test('el repaso diario avisa de cada cobro fuera de la ventana, regalos incluidos', () => {
   const fuente = readFileSync(new URL('../inngest/conciliar-cobros.ts', import.meta.url), 'utf8');
   const vigilar = fuente.slice(fuente.indexOf('async function vigilarEstudio('), fuente.indexOf('return escapados.length;'));
-  assert.match(vigilar, /for \(const p of escapados\)[\s\S]*await avisarCobroEscapado\(admin, p,/);
+  assert.match(vigilar, /for \(const p of escapados\)[\s\S]*await avisarCobroEscapado\(admin, p,[\s\S]*sesion\.payment_intent/);
   assert.match(vigilar, /await avisarRegalosEscapados\(admin, studio\.id, \[\.\.\.sesionPorId\.values\(\)\], limite\)/);
 });

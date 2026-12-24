@@ -16,6 +16,8 @@ async function avisar(admin: SupabaseClient, p: Parameters<NonNullable<Dependenc
 
 export async function avisarCobroEscapado(
   admin: SupabaseClient, p: Pendiente, centimos: number | null, deps: DependenciasEntrega = {},
+  /** El cargo de la sesión: es la clave con la que avisa la confirmación de un recibo anulado. */
+  paymentIntentId: string | null = null,
 ): Promise<void> {
   try {
     const reciboId = p.tipo === 'plan' ? idsDe(p.sesionId).reciboId : p.reciboId;
@@ -28,7 +30,7 @@ export async function avisarCobroEscapado(
     }
     if (data?.estado === 'DEVUELTO' || data?.estado === 'COBRADO') return;
     await avisar(admin, {
-      studioId: p.studioId, pago: p.sesionId, importe: centimos != null ? centimos / 100 : null,
+      studioId: p.studioId, pago: paymentIntentId ?? p.sesionId, importe: centimos != null ? centimos / 100 : null,
       concepto: (data?.concepto as string | undefined) ?? 'un cobro online', reciboId: data ? p.reciboId : null,
     }, deps);
   } catch (e) {
