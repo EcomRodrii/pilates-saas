@@ -180,6 +180,8 @@ test('«Incluida en tu cuota» solo se afirma si el servidor no dice otra cosa',
   for (const e of [{ fase: 'comprobando' }, { fase: 'sin-comprobar' }] as const) {
     assert.doesNotMatch(conLoQueDiceElServidor(v, e)!.titulo, /Incluida/);
   }
+  // En la espera no hay nada que confirmar.
+  assert.equal(conLoQueDiceElServidor(v, { fase: 'sin-comprobar' }, true)!.titulo, 'No hemos podido comprobarlo');
   const no = contesta({ puede: false, codigo: 'limite-mensual', error: 'Ya has usado las 4 clases de este mes' });
   assert.deepEqual([no.titulo, no.detalle, no.tono], ['Ya has usado las 4 clases de este mes', null, 'bloqueo']);
   // La fila corta diría «Incluida en tu cuota»: sigue sin salir.

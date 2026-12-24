@@ -176,7 +176,7 @@ export default function FichaClasePage() {
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
   // La tarjeta «Cómo vienes» afirma que algo suyo la cubre: se le pregunta al servidor, como hace la hoja.
   const { estado: coberturaFicha } = useCoberturaReserva({
-    activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa'),
+    activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa' || (disp === 'lista-espera' && !empezada)),
     studioId: estudio.id, sesionId: claseId,
   });
   const sinBono = !!clase && !bono && !pagaRecuperacion
@@ -246,7 +246,7 @@ export default function FichaClasePage() {
     planesTarifa: data?.planesTarifa, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
     recuperaciones: pagaRecuperacion ? recuperacionesVivas : 0,
   });
-  const vienes = conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha);
+  const vienes = conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha, disp === 'lista-espera');
   // Con bono, el interruptor/«Reservar las próximas» va dentro de su tarjeta; si no, suelto como siempre.
   const autoEnElBono = vienes?.caso === 'bono';
   const autoReservable = (embebido: boolean) => (
@@ -260,8 +260,9 @@ export default function FichaClasePage() {
   // En la espera el servidor no nombra pagador: si trae aviso, puede que se descuente de un bono.
   const cubre = coberturaFicha.fase === 'lista' && coberturaFicha.cobertura.puede ? coberturaFicha.cobertura : null;
   const puedeGastarSesion = cubre?.paga.origen === 'bono' || !!cubre?.avisoEspera;
-  const noGastaSesion = !puedeGastarSesion && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
-    || (!!bono && !Number.isFinite(bono.creditosTotales)));
+  // Ya en la lista no se ha gastado nada: salir de ella no puede «no devolver» ninguna sesión.
+  const noGastaSesion = disp === 'lista-espera' || (!puedeGastarSesion && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota'
+    || vienes?.caso === 'ilimitado' || (!!bono && !Number.isFinite(bono.creditosTotales))));
   const donde = textoDonde(estudio, clase.sala);
   const abrirReserva = () => { if (directoAPagar) { hoja.cerrar(); setPagar({ spotId: null }); } else hoja.abrir(); };
   // «Cómo llegar» abre Mapas con la MISMA búsqueda que la tarjeta de Inicio (`consultaMapa`). Sin dirección no se pinta.
