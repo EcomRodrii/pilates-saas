@@ -429,7 +429,8 @@ function FormularioPago({
   // specified Element" (Sentry JAVASCRIPT-NEXTJS-1S, tráfico real embebido).
   const [elementoListo, setElementoListo] = useState(false);
   // El formulario de Stripe no llegó a cargar: no habrá `ready` ni nada que pagar con él.
-  const [sinFormulario, setSinFormulario] = useState(false);
+  // 'cancelado' = Stripe confirma que ese cobro está anulado; 'no-se-sabe' = cualquier otra cosa.
+  const [sinFormulario, setSinFormulario] = useState<'cancelado' | 'no-se-sabe' | null>(null);
 
   // Lo típico: el cobro se canceló antes de montarse (lo cerró otra pantalla).
   // Sin esto quedaban los huecos grises y el botón apagado, sin una palabra.
@@ -437,10 +438,10 @@ function FormularioPago({
     const estado = stripe ? await estadoDelCobro(stripe, clientSecret) : undefined;
     const desenlace = desenlaceDeErrorDePago(estado);
     if (desenlace === 'pagado') { onExito({ enProceso: estado === 'processing' }); return; }
-    setSinFormulario(true);
+    setSinFormulario(desenlace === 'cerrado' ? 'cancelado' : 'no-se-sabe');
     // Sin coletillas de tarjeta: aquí nadie ha llegado a escribirla.
     setCerrado(true);
-    setError(desenlace === 'cerrado' ? MENSAJE_PAGO_CERRADO : 'No se ha podido cargar el formulario de pago. Cierra y vuelve a intentarlo.');
+    setError(desenlace === 'cerrado' ? MENSAJE_PAGO_CERRADO : 'No se ha podido cargar el formulario de pago. Pulsa «Cancelar» y vuelve a intentarlo.');
   }
 
   // Un solo sitio donde cambia «hay pago en vuelo». Tenerlo separado del
@@ -689,7 +690,8 @@ function FormularioPago({
           {legal.texto}
         </div>
       )}
-      {sinFormulario && onPagoCerrado && (
+      {sinFormulario === 'cancelado' && onPagoCerrado && (
+        // Solo con el cobro anulado: `onPagoCerrado` lo da por cerrado y lo dice en pantalla.
         // Lo pide la persona, no se reabre solo: si otra pantalla volviera a cerrarlo, no hay bucle.
         <button type="button" onClick={onPagoCerrado} style={{
           width: '100%', height: 52, borderRadius: radius.pillBtnSm, border: 'none', fontSize: 14, fontWeight: 800,

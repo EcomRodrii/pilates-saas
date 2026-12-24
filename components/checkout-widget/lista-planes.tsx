@@ -112,7 +112,7 @@ export function ListaPlanes({
         onExito={({ enProceso }) => { setEstado({ fase: 'exito', plan: estado.plan, enProceso }); onComprado?.(); }}
         onPagoCerrado={() => {
           cobroCerrado.current = { planId: estado.plan.id, clientSecret: estado.clientSecret };
-          setError('El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Revisa tus bonos y planes y, si aún no lo tienes, vuelve a elegirlo.');
+          setError('El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes tus bonos y planes.');
           setEstado({ fase: 'lista' });
         }}
         onBizum={bizumPermitidoPara(estado.plan.tipo) ? (acepta) => onBizum(estado.plan, acepta) : undefined}

@@ -118,6 +118,18 @@ test.describe('Tienda · cuota completa', () => {
     expect(intentos).toBe(2);
   });
 
+  test('si el formulario no carga y no se sabe cómo quedó el cobro, no lo da por cerrado', async ({ page }) => {
+    await montar(page, { espera: false });
+    await page.route(/js\.stripe\.com/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    await page.route('**/api/public/checkout-embebido', (r) => r.fulfill(json({ clientSecret: 'pi_plaza1_secret_x', importe: 69 })));
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_CARGA_FALLA: 1 }); });
+    await intentarContratar(page);
+    const hoja = page.getByRole('dialog');
+    await expect(hoja.getByText('No se ha podido cargar el formulario de pago', { exact: false })).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Volver a empezar' })).toHaveCount(0);
+    await expect(hoja.getByText('no se te ha cobrado nada', { exact: false })).toHaveCount(0);
+  });
+
   test('la ruta REAL, con el interruptor de avisos apagado, no apunta a nadie (409 ESPERA_DESACTIVADA, sin sesión)', async ({ request }) => {
     const r = await request.post('/api/public/cuota-espera', { data: { studioId: STUDIO_ID, planId: 'plan-mix4' } });
     expect(r.status()).toBe(409);

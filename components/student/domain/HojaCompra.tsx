@@ -458,7 +458,7 @@ export function HojaCompra({ textosLegales,
             {estado.trasCobroCerrado && (
               // Sin esto el formulario reaparecería vacío sin explicar nada, y podría pagar dos veces lo mismo.
               <p role="status" className="note note--warn" style={{ marginBottom: 'var(--s-3)' }}>
-                El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Revisa Mi plan y, si aún no lo tienes, vuelve a escribir tu tarjeta.
+                El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes Mi plan.
               </p>
             )}
             <CheckoutEmbebido
