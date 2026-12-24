@@ -128,7 +128,7 @@ export function MiSuscripcion({
 
   const a = d.acciones;
   const verEstudio = a.pasarAEstudio && !ocultarEstudio;
-  const ayuda = ayudaDeBaja(motivo, { cambiarAAnual: a.cambiarAAnual, esCadena: d.esCadena });
+  const ayuda = ayudaDeBaja(motivo, { cambiarAAnual: a.cambiarAAnual, plan: d.plan, impago: d.estado === 'impago', esCadena: d.esCadena });
   const previaLista = previa && !('error' in previa) ? previa : null;
 
   return (
@@ -260,7 +260,7 @@ export function MiSuscripcion({
         </fieldset>
         {ayuda && <p className="rounded-xl bg-muted px-3 py-2 text-[12.5px] text-foreground" aria-live="polite">{ayuda}</p>}
         <p className="text-[12.5px] text-muted-foreground">
-          <a href="/suscripcion#exportar-datos" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2">Descargar mis datos antes de irme</a> (se abre aparte). También puedes escribirnos a soporte@tentare.app.
+          <a href="/suscripcion#exportar-datos" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2">Descargar mis datos antes de irme</a> ({d.esCadena ? 'solo los de esta sede; ' : ''}se abre aparte). También puedes escribirnos a soporte@tentare.app.
         </p>
       </ConfirmDialog>
 
