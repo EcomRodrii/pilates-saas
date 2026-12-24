@@ -405,6 +405,21 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
           </div>
         )}
 
+        {/* Impago definitivo: ni contratar otra ni dar de baja se puede; el portal de Stripe es la salida. */}
+        {!cargando && estado?.subscriptionStatus === 'unpaid' && estado.esPropietaria && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
+            <span>No hemos podido cobrar tu suscripción. Paga la factura pendiente o cambia la tarjeta para recuperarla.</span>
+            <button
+              type="button"
+              onClick={() => void abrirPortal()}
+              disabled={accion !== null}
+              className="rounded-lg border border-current px-3 py-1.5 font-semibold disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {accion === 'portal' ? 'Abriendo…' : 'Ver mis facturas'}
+            </button>
+          </div>
+        )}
+
         {!cargando && !stripeListo && !activo && (
           <div className="mb-5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
             Todavía no se puede contratar desde aquí: estamos terminando de configurar los pagos por nuestro lado.

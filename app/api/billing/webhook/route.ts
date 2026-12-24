@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { esBajaDeUnaDuplicada } from '@/lib/billing/suscripcion-que-manda';
 import Stripe from 'stripe';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { planDePriceId, addonDePriceId } from '@/lib/billing/billing';
@@ -493,6 +494,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   }
 
   if (studioId) {
+    if (await ignorarPorDuplicada(admin, stripe, 'id', studioId, sub)) return;
     if (await ignorarPorLaCadena(admin, 'id', studioId, sub)) return;
     const resultado = await aplicarSiNoDesordenado(admin, 'studios', 'id', studioId, updateEstudio, eventoEn);
     if (resultado === 'desordenado') return;
@@ -521,6 +523,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   // Sin metadata (legacy, o edición manual en el dashboard de Stripe): el
   // mismo stripe_customer_id puede pertenecer a un estudio individual o a una
   // cadena — son dos tablas independientes, así que hay que probar ambas.
+  if (await ignorarPorDuplicada(admin, stripe, 'stripe_customer_id', customerId, sub)) return;
   if (await ignorarPorLaCadena(admin, 'stripe_customer_id', customerId, sub)) return;
   const enStudios = await aplicarSiNoDesordenado(admin, 'studios', 'stripe_customer_id', customerId, updateEstudio, eventoEn);
   if (enStudios === 'aplicado' || enStudios === 'desordenado') return;
@@ -541,6 +544,31 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
 // CADENA— no se escribe en `studios`. La lectura va antes del UPDATE y no en su
 // WHERE, y no hay carrera en el caso que importa: la individual solo se cancela
 // DESPUÉS de que la cadena haya quedado viva en la BD.
+/** Cancelar una suscripción repetida no puede dejar cancelado al estudio que sigue pagando la suya. */
+async function ignorarPorDuplicada(
+  admin: SupabaseClient,
+  stripe: Stripe,
+  columna: 'id' | 'stripe_customer_id',
+  valor: string,
+  sub: Stripe.Subscription,
+): Promise<boolean> {
+  // Los avisos de una suscripción viva se aplican siempre; solo se mira cuando muere una.
+  if (ESTADOS_VIVOS.includes(sub.status)) return false;
+  const { data, error } = await admin.from('studios').select('subscription_id').eq(columna, valor).maybeSingle();
+  if (error) throw new Error(`leer studios: ${error.message}`);
+  const duplicada = await esBajaDeUnaDuplicada(
+    async (id) => (await stripe.subscriptions.retrieve(id)).status,
+    (data?.subscription_id as string | null) ?? null,
+    sub,
+  );
+  if (duplicada) {
+    Sentry.captureMessage('[billing webhook] baja de una suscripción repetida: el estudio conserva la suya', {
+      level: 'warning', tags: { area: 'billing', tipo: 'suscripcion-duplicada' }, extra: { suscripcionId: sub.id, estado: sub.status },
+    });
+  }
+  return duplicada;
+}
+
 async function ignorarPorLaCadena(
   admin: SupabaseClient,
   columna: 'id' | 'stripe_customer_id',

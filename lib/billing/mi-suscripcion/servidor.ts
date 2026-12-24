@@ -6,6 +6,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
+import { suscripcionQueManda } from '@/lib/billing/suscripcion-que-manda';
 
 // Lo común de las rutas de «Mi suscripción»: solo la propietaria, Stripe configurado y en un modo
 // coherente, y de quién es la suscripción (la del estudio o la de su cadena).
@@ -45,18 +46,16 @@ export async function cargarContexto(
   if (error) return fallo('No se ha podido leer tu suscripción. Vuelve a intentarlo.', 500);
   if (!estudio) return fallo('Estudio no encontrado', 404);
 
-  let subscriptionId = (estudio.subscription_id as string | null) ?? null;
-  let customerId = (estudio.stripe_customer_id as string | null) ?? null;
-  let esCadena = false;
-  // Una cadena paga con UNA suscripción que vive en `cadenas`; si paga, manda sobre la de la sede.
+  let cadena: { subscription_id: string | null; stripe_customer_id: string | null; subscription_status: string | null } | null = null;
   if (estudio.cadena_id) {
-    const { data: cadena } = await admin.from('cadenas').select('subscription_id, stripe_customer_id').eq('id', estudio.cadena_id as string).maybeSingle();
-    if (cadena?.subscription_id) {
-      subscriptionId = cadena.subscription_id as string;
-      customerId = (cadena.stripe_customer_id as string | null) ?? customerId;
-      esCadena = true;
-    }
+    const r = await admin.from('cadenas').select('subscription_id, stripe_customer_id, subscription_status').eq('id', estudio.cadena_id as string).maybeSingle();
+    if (r.error) return fallo('No se ha podido leer tu suscripción. Vuelve a intentarlo.', 500);
+    cadena = r.data;
   }
+  const { subscriptionId, customerId, esCadena } = suscripcionQueManda(
+    { subscriptionId: (estudio.subscription_id as string | null) ?? null, customerId: (estudio.stripe_customer_id as string | null) ?? null },
+    cadena && { subscriptionId: cadena.subscription_id, customerId: cadena.stripe_customer_id, estado: cadena.subscription_status },
+  );
   if (!subscriptionId || !customerId) return fallo('Este estudio aún no tiene suscripción.', 409);
   return {
     ok: true,
