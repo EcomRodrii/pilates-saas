@@ -103,7 +103,7 @@ export function textoPagoFila(clase: ClaseMin, bono: BonoMin | null): string {
 
 export type ComoVieneSinBono =
   /** El estudio exige plan y vende online algo que cubre la clase: se paga aquí. */
-  | { caso: 'PAGA_AQUI'; desde: number; soloBono?: boolean }
+  | { caso: 'PAGA_AQUI'; desde: number; soloBono?: boolean; cuotaCadaMeses?: number }
   /** El estudio exige plan y aquí no se puede comprar nada que la cubra. Ni botón de reservar. */
   | { caso: 'PIDE_BONO_EN_ESTUDIO'; motivo: 'sin-pagos-online' | 'nada-a-la-venta' | 'precio-especial' }
   /** No exige plan y la clase tiene precio: se reserva y se paga en el estudio, el día de la clase. */
@@ -119,7 +119,9 @@ export type ComoVieneSinBono =
  * `desde`: lo más barato pagable online que cubre la clase (`desdeImporte`).
  * `importeEnEstudio`: lo que cobra el mostrador por la suelta (`importeDeClaseSuelta`).
  */
-export function comoVieneSinBono({ exigePlan, pagosOnline, desde, precioEspecial, importeEnEstudio, haySuelta = true }: {
+export function comoVieneSinBono({ exigePlan, pagosOnline, desde, precioEspecial, importeEnEstudio, haySuelta = true, cuotaCadaMeses = null }: {
+  /** Lo único que se vende para esta clase es una cuota, que se cobra cada tantos meses (`desde` es su importe). */
+  cuotaCadaMeses?: number | null;
   /** ¿Se vende online la clase suelta de ESTA clase? Sin ella no se la nombra: la tarifa puede estar archivada. */
   haySuelta?: boolean;
   exigePlan: boolean | null;
@@ -132,6 +134,7 @@ export function comoVieneSinBono({ exigePlan, pagosOnline, desde, precioEspecial
     if (precioEspecial) return { caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'precio-especial' };
     if (!pagosOnline) return { caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'sin-pagos-online' };
     if (desde == null) return { caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'nada-a-la-venta' };
+    if (cuotaCadaMeses) return { caso: 'PAGA_AQUI', desde, cuotaCadaMeses };
     return haySuelta ? { caso: 'PAGA_AQUI', desde } : { caso: 'PAGA_AQUI', desde, soloBono: true };
   }
   if (exigePlan === false && importeEnEstudio != null && importeEnEstudio > 0) {
@@ -147,9 +150,15 @@ export function comoVieneSinBono({ exigePlan, pagosOnline, desde, precioEspecial
  */
 const TEXTO_RESERVA_SIN_PAGAR = 'Reservas sin pagar nada ahora';
 
+/** «60 € al mes», «150 € cada 3 meses». */
+export function precioDeCuota(importe: number, meses: number): string {
+  return `${euros(importe)} ${meses > 1 ? `cada ${meses} meses` : 'al mes'}`;
+}
+
 /** La nota de la hoja para cada caso (el tono es el de `CARA`). */
 export function notaSinBono(c: ComoVieneSinBono, bonoNoCubre: boolean): { texto: string; tono: TonoPago } {
-  const necesita = bonoNoCubre ? 'Tu bono no incluye este tipo de clase.' : 'Para esta clase necesitas un bono.';
+  const cuota = c.caso === 'PAGA_AQUI' ? c.cuotaCadaMeses : undefined;
+  const necesita = bonoNoCubre ? 'Tu bono no incluye este tipo de clase.' : `Para esta clase necesitas ${cuota ? 'una cuota' : 'un bono'}.`;
   switch (c.caso) {
     case 'PIDE_BONO_EN_ESTUDIO':
       if (c.motivo === 'precio-especial') return { texto: 'Esta clase tiene un precio especial: resérvala en el estudio.', tono: 'bloqueo' };
@@ -157,6 +166,7 @@ export function notaSinBono(c: ComoVieneSinBono, bonoNoCubre: boolean): { texto:
         ? { texto: `${necesita} Este estudio no vende online: pídelo en recepción.`, tono: 'bloqueo' }
         : { texto: `${necesita} Desde la app no se vende ninguno que sirva para esta clase: pídelo en recepción.`, tono: 'bloqueo' };
     case 'PAGA_AQUI':
+      if (cuota) return { texto: `${necesita} Puedes contratarla aquí, desde ${precioDeCuota(c.desde, cuota)}.`, tono: 'coste' };
       return { texto: `${necesita} Puedes pagarla aquí: ${c.soloBono ? 'bono' : 'clase suelta o bono'}, desde ${euros(c.desde)}.`, tono: 'coste' };
     case 'PAGA_EN_ESTUDIO':
       return { texto: `Pagas ${euros(c.importe)} en el estudio, el día de la clase.`, tono: 'coste' };

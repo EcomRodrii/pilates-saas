@@ -21,8 +21,8 @@ import { useSesionStudent } from '@/lib/student/sesion';
 import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { proyectarClases } from '@/lib/student/mapeo';
-import { opcionesDeClase } from '@/lib/reservar/opciones-de-clase';
+import { proyectarBonos, proyectarClases } from '@/lib/student/mapeo';
+import { opcionesParaClase, planesQueSeLePuedenVender } from '@/lib/student/como-viene-sin-bono';
 import { etiquetaDia, euros } from '@/lib/student/formato';
 import type { PlanTarifa } from '@/lib/types';
 import { configLegalDe } from '@/lib/legal-textos';
@@ -111,7 +111,8 @@ function Comprar() {
         if (!para || !d) return null;
         const c = proyectarClases(d).find((x) => x.id === para);
         if (!c) return null;
-        const r = opcionesDeClase({ planes: d.planesTarifa ?? [], tipoClaseId: c.tipoClaseId, precioPuntualSesion: c.precioPuntual });
+        const planes = planesQueSeLePuedenVender(d.planesTarifa ?? [], proyectarBonos(d, Date.now()), c.plazasLibres);
+        const r = opcionesParaClase({ planes, tipoClaseId: c.tipoClaseId, precioPuntualSesion: c.precioPuntual });
         return {
           id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`,
           planIds: new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId)),

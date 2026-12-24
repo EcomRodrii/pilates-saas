@@ -10,7 +10,7 @@ import { bonoParaClase, esCuota, tieneBonoQueNoCubre } from './bono-cubre.ts';
 import { euros } from './formato.ts';
 import { textoSaldoBono, textoTopes } from './saldo-bono.ts';
 import { hayALaVentaQueCubra, type PlanTienda } from './tienda.ts';
-import { type ComoVieneSinBono, type TonoPago } from './como-se-paga.ts';
+import { precioDeCuota, type ComoVieneSinBono, type TonoPago } from './como-se-paga.ts';
 import type { Bono, Clase, Disponibilidad, Reserva } from './tipos.ts';
 
 import { esReservaPlazaFija } from '../reservas/plaza-fija-id.ts';
@@ -116,8 +116,10 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
     if (sinBono.caso === 'PAGA_AQUI') {
       return {
         caso: tieneBonoQueNoCubre(bonos, clase.tipoClaseId) ? 'bono-no-cubre' : 'sin-nada',
-        titulo: 'Sin bono para esta clase',
-        detalle: `${sinBono.soloBono ? 'Bono' : 'Clase suelta o bono'}, desde ${euros(sinBono.desde)}`,
+        titulo: sinBono.cuotaCadaMeses ? 'Sin cuota para esta clase' : 'Sin bono para esta clase',
+        detalle: sinBono.cuotaCadaMeses
+          ? `Cuota, desde ${precioDeCuota(sinBono.desde, sinBono.cuotaCadaMeses)}`
+          : `${sinBono.soloBono ? 'Bono' : 'Clase suelta o bono'}, desde ${euros(sinBono.desde)}`,
         enlace: { texto: 'Ver opciones', destino: 'tienda' },
         tono: 'coste',
       };

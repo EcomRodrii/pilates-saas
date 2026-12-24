@@ -19,7 +19,7 @@ import { catalogo } from '@/lib/student/catalogo';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { hoyISO } from '@/lib/student/formato';
 import { textoPagoCorto } from '@/lib/student/como-se-paga';
-import { sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
+import { planesQueSeLePuedenVender, sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
 import { clavePublicableStripe } from '@/lib/student/comprar';
 import { comoVienes, pagoCortoSobra } from '@/lib/student/como-vienes';
 import {
@@ -119,7 +119,7 @@ export default function FichaClasePage() {
       socioId: payload?.socia?.socio?.id ?? null,
       // Cómo premia el estudio (sus reglas activas): la fila de invitar dice lo que gana, o no sale.
       formasDeGanar: formasDeGanar(payload?.rewardRules ?? []),
-      planesTarifa: payload?.planesTarifa ?? [],
+      planesTarifa: planesQueSeLePuedenVender(payload?.planesTarifa ?? [], bonos, clase?.plazasLibres),
       // ¿Puede pagar aquí? Cuenta conectada del estudio (la clave pública se mira al pintar).
       stripeAccountId: payload?.studio?.stripeAccountId ?? null,
       // Las condiciones del estudio SOLO si las reescribió (el mismo criterio que la tienda y que el servidor,
