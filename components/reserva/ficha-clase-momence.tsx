@@ -4,15 +4,24 @@ import type { ReactNode } from 'react';
 import { CalendarDays, Clock, MapPin, Timer } from 'lucide-react';
 import { fmtLong, fmtTime } from '@/lib/reservar/formato';
 import { serif, pesoTitular } from '@/lib/reservar-publico-tokens';
+import { MapaFicha } from '@/components/student/domain/MapaFicha';
+import { consultaMapa } from '@/lib/student/ficha-clase-textos';
+import { urlComoLlegar } from '@/lib/student/enlaces-clase';
+
+export interface SedeEnElMapa { slug: string; nombre: string; direccion: string; ciudad: string }
 
 export const CAJA_MOMENCE = 'color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface))';
 
-export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos, sala, direccion, filas, descripcion }: {
+export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos, sala, direccion, sede, filas, descripcion }: {
   foto: ReactNode; nombre: string; nivel?: string | null; inicio: string; duracionMinutos?: number | null;
-  sala?: string | null; direccion: string; filas: { clave: string; valor: string }[]; descripcion?: string | null;
+  sala?: string | null; direccion: string; sede?: SedeEnElMapa | null; filas: { clave: string; valor: string }[]; descripcion?: string | null;
 }) {
   const dato = { display: 'flex', alignItems: 'center', gap: 8 } as const;
   const lugar = sala || direccion;
+  // Solo con dirección escrita: sin ella no se pinta mapa ni enlace (nunca se adivina dónde está).
+  const comoLlegar = sede?.direccion.trim()
+    ? urlComoLlegar(consultaMapa(sede.direccion, sede.ciudad), sede.nombre, typeof navigator === 'undefined' ? '' : navigator.userAgent)
+    : null;
   return (
     <div className="pantalla-reserva-heroe kit-tarjeta" style={{
       minWidth: 0, padding: 'calc(20px * var(--reservar-densidad-esc, 1))', background: 'var(--portal-surface)',
@@ -36,6 +45,12 @@ export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos
             <p style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>{lugar}</p>
             {sala && direccion && <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--portal-muted)' }}>{direccion}</p>}
           </div>
+        </div>
+      )}
+      {sede && comoLlegar && (
+        <div className="ficha-mapa-web">
+          <MapaFicha estudio={sede} alTocar={() => window.open(comoLlegar, '_blank', 'noopener')} />
+          <a href={comoLlegar} target="_blank" rel="noopener noreferrer">Cómo llegar<span className="sr-only"> a {sede.nombre} (abre Mapas)</span></a>
         </div>
       )}
       {filas.length > 0 && (

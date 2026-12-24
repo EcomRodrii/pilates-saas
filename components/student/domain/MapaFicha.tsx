@@ -19,11 +19,14 @@ export function MapaFicha({ estudio, alTocar }: {
   return (
     <div className={vivo ? 'ficha__mapa ficha__mapa--vivo' : 'ficha__mapa'} aria-hidden onClick={alTocar}>
       {vivo ? (
-        <MapaEstudios
-          clase="ficha__mapa-lienzo" estudios={lista} visibles={[slug]} yo={null}
-          alElegir={() => {}} alFallar={() => setSinMapa(true)}
-          alSituar={(sitios) => { if (!sitios[slug]) setSinMapa(true); }}
-        />
+        // `inert`: es una vista. Sin él, el enlace legal de Apple recibía el foco dentro de algo oculto a lectores.
+        <div inert>
+          <MapaEstudios
+            clase="ficha__mapa-lienzo" estudios={lista} visibles={[slug]} yo={null}
+            alElegir={() => {}} alFallar={() => setSinMapa(true)}
+            alSituar={(sitios) => { if (!sitios[slug]) setSinMapa(true); }}
+          />
+        </div>
       ) : (
         <span className="ficha__pin"><Icono nombre="ubicacion" tamano={20} /></span>
       )}

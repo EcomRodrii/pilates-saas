@@ -483,6 +483,8 @@ export const themeConfigSchema = z
     reservarLogoHorizontal: z.boolean().default(false),
     reservarFotoAncha: z.boolean().default(false),
     reservarSinDescripcion: z.boolean().default(false),
+    reservarSinInstructor: z.boolean().default(false),
+    reservarFiltroDesplegable: z.boolean().default(false),
     widgetFondo: widgetFondoSchema.default(null),
     widgetFuente: widgetFuenteSchema.default(null),
     widgetOcultarPie: z.boolean().default(false),
@@ -598,6 +600,8 @@ export const DEFAULT_THEME: ThemeConfig = {
   reservarLogoHorizontal: false,
   reservarFotoAncha: false,
   reservarSinDescripcion: false,
+  reservarSinInstructor: false,
+  reservarFiltroDesplegable: false,
   widgetFondo: null,
   widgetFuente: null,
   widgetOcultarPie: false,
@@ -649,6 +653,8 @@ export const DEFAULT_THEME: ThemeConfig = {
  */
 export const CAMPOS_DEL_ESTUDIO = [
   'faviconUrl', 'navPortal', 'redesSociales',
+  // Cómo se enseña SU página de reservas: instalar otro tema no puede volver a publicar lo que ocultó.
+  'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion', 'reservarSinInstructor', 'reservarFiltroDesplegable',
   'seoTitulo', 'seoDescripcion', 'seoImagenUrl',
   // Mismo motivo: el titular que el estudio escribe para SU web no es aspecto,
   // y cambiar de tema no puede borrárselo.
@@ -761,6 +767,8 @@ export function resolveTheme(raw: unknown): ThemeConfig {
     reservarLogoHorizontal: pick('reservarLogoHorizontal', z.boolean()),
     reservarFotoAncha: pick('reservarFotoAncha', z.boolean()),
     reservarSinDescripcion: pick('reservarSinDescripcion', z.boolean()),
+    reservarSinInstructor: pick('reservarSinInstructor', z.boolean()),
+    reservarFiltroDesplegable: pick('reservarFiltroDesplegable', z.boolean()),
     widgetFondo: pick('widgetFondo', widgetFondoSchema),
     widgetFuente: pick('widgetFuente', widgetFuenteSchema),
     widgetOcultarPie: pick('widgetOcultarPie', z.boolean()),

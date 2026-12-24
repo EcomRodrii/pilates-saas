@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // La presentación que un estudio elige para su página de reservas (Configuración › Mi web): el logo a lo ancho
-// en la cabecera, la foto de cada actividad a lo ancho y la descripción solo al elegir la clase. Apagado, la
+// en la cabecera, la foto de cada actividad a lo ancho, la descripción solo al elegir la clase, sin instructores y con
+// la actividad en un desplegable. Apagado, la
 // página se ve como siempre. Estudio y datos inventados.
 //
 // Se registran desde dos ficheros porque hay dos tarjetas de clase: la de `reservar-presentacion.spec.ts` (suite
@@ -44,7 +45,9 @@ const datos = (slug: string, presentacion: Record<string, boolean>) => ({
 });
 
 const TODO = { reservarLogoHorizontal: true, reservarFotoAncha: true, reservarSinDescripcion: true };
+const SOBRIA = { reservarSinInstructor: true, reservarFiltroDesplegable: true };
 const MOVIL = { width: 390, height: 844 };
+const TABLET = { width: 768, height: 1024 };
 const ESCRITORIO = { width: 1280, height: 800 };
 
 async function abrir(page: Page, slug: string, opts: { tamano: { width: number; height: number }; presentacion?: Record<string, boolean>; q?: string; logoRoto?: boolean; enFicha?: boolean }) {
@@ -86,6 +89,9 @@ export function pruebasDePresentacion() {
       await expect(page.getByRole('banner').getByText('Estudio Alma', { exact: true })).toBeVisible();
       const foto = (await fila(page, 'Reformer').locator('img').first().boundingBox())!;
       expect(foto.width).toBeLessThanOrEqual(110);
+      await expect(fila(page, 'Reformer')).toContainText('Ana');
+      await expect(page.getByRole('group', { name: 'Filtrar por tipo de clase' })).toBeVisible();
+      await expect(page.getByRole('combobox', { name: 'Filtrar por actividad' })).toHaveCount(0);
       await captura(page, 'antes-movil');
     });
 
@@ -123,6 +129,33 @@ export function pruebasDePresentacion() {
         await fila(page, 'Reformer').click();
         await expect(page.getByText(DESCRIPCION)).toBeVisible();
         await captura(page, `elegida-${nombre}`);
+      });
+    }
+
+    for (const [nombre, tamano, q] of [['movil', MOVIL, ''], ['tablet', TABLET, ''], ['escritorio', ESCRITORIO, ''], ['incrustada', MOVIL, '&embed=1']] as const) {
+      test(`${nombre}: sin instructores y con la actividad en un desplegable, todas las clases del día por hora`, async ({ page }) => {
+        await abrir(page, 'tentare', { tamano, presentacion: SOBRIA, q });
+        const filas = page.locator('.reserva-slot-row');
+        await expect(filas).toContainText(['Reformer', 'Mat', 'Yoga', 'Barre']);
+        await expect(fila(page, 'Reformer')).toContainText('Todos los niveles');
+        await expect(fila(page, 'Reformer')).toContainText('50 min');
+        await expect(fila(page, 'Reformer').getByText('Reservar', { exact: true })).toBeVisible();
+        await expect(page.getByText(/\bAna\b/)).toHaveCount(0);
+        await expect(page.getByRole('group', { name: 'Filtrar por instructor' })).toHaveCount(0);
+        await expect(page.getByRole('group', { name: 'Filtrar por tipo de clase' })).toHaveCount(0);
+
+        const actividad = page.getByRole('combobox', { name: 'Filtrar por actividad' });
+        await actividad.selectOption({ label: 'Mat' });
+        await expect(filas).toHaveCount(1);
+        await actividad.selectOption({ label: 'Todas las actividades' });
+        await expect(filas).toHaveCount(4);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(tamano.width);
+        await captura(page, `sobria-${nombre}`);
+        await fila(page, 'Reformer').click();
+        // Se espera a la pantalla siguiente (la lista se quita) antes de buscar el nombre en ella.
+        await expect(fila(page, 'Mat')).toBeHidden();
+        await expect(page.getByRole('heading', { name: 'Entra para reservar' })).toBeVisible();
+        await expect(page.getByText(/\bAna\b/)).toHaveCount(0);
       });
     }
 

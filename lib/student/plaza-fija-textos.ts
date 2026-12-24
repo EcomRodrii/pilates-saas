@@ -101,8 +101,8 @@ export const TEXTOS_PLAZA_FIJA = {
   vaConTuCuota: 'va con tu cuota',
   // ── «No puedo asistir esta semana» ──
   noPuedoTitulo: '¿No puedes asistir?',
-  noPuedoSolo: (diaSemana: number) =>
-    `Solo cancelas esta clase. Tu clase fija de ${losDias(diaSemana)} sigue activa y la semana que viene vuelve a estar reservada.`,
+  noPuedoSolo: (diaSemana: number, conBolsa = false) =>
+    `Solo cancelas esta clase. Tu clase fija de ${losDias(diaSemana)} sigue activa${conBolsa ? '.' : ' y la semana que viene vuelve a estar reservada.'}`,
   noPuedoATiempo: 'Si cancelas a tiempo y tu cuota limita las clases por semana, se te guarda una clase para recuperar.',
   noPuedoTarde: (horas: number) => `Quedan menos de ${horas} h: es una cancelación tardía y no se te guardará una clase para recuperar.`,
   noPuedoConfirmar: 'Sí, no puedo asistir',
@@ -143,6 +143,8 @@ export const TEXTOS_PLAZA_FIJA = {
   marcaNoVa: 'No vas',
   marcaPausa: 'En pausa',
   marcaSinReservar: 'Sin reservar',
+  marcaPendienteSaldo: 'Pendiente de saldo',
+  pendienteSaldoAyuda: 'Pendiente de saldo: no te quedan sesiones de esa actividad en ese periodo. Se reserva sola si se libera una; no ocupa sitio ni gasta un bono.',
   /** Un día de su horario con clase y sin reserva: no se promete nada, se dice a quién preguntar. */
   sinReservarAyuda: 'Si un día sale sin reservar, pregúntale a tu estudio: puede que la clase esté llena o que tu cuota no la cubra.',
   cambiosTitulo: '¿Un día no puedes venir?',

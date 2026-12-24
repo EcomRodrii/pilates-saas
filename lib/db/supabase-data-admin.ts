@@ -1,4 +1,6 @@
 import 'server-only';
+import { saldoDeClaseFija } from '@/lib/db/clase-fija-saldo';
+import { avisoDeListaDeEspera } from '@/lib/reservar/aviso-lista-espera';
 import { after } from 'next/server';
 import { trocear } from '@/lib/trocear';
 import { renovacionPorPagar, type FilaReciboRenovacion } from '@/lib/billing/renovacion-sin-tarjeta';
@@ -23,7 +25,9 @@ import { mapLimit } from '@/lib/concurrency';
 import { getLayout } from '@/lib/layout-data';
 import { puertaPublica, catalogoPaginaOculta } from '@/lib/publico/acceso-pagina';
 import { getThemePublicado } from '@/lib/theme-data';
-import { enviarEmailTransaccional, type DatosClaseEmail } from '@/lib/emails/send-server';
+import { componerEmailTransaccional, enviarEmailTransaccional, entregarEmail, type DatosClaseEmail, type MensajeEmail } from '@/lib/emails/send-server';
+import { consultaMapa, textoCancelacion } from '@/lib/student/ficha-clase-textos';
+import { anotarConfirmacion, anunciarPlazaLiberada, barrerConfirmaciones, procesarConfirmacion, type DepsConfirmacion, type TipoAviso } from '@/lib/reservas/cola-confirmacion';
 import { uid, fechaLargaEstudio, horaEstudio, franjaLocalDe, hoyEnEstudio, inicioDelDiaEstudio, finDelDiaEstudio, masDias } from '@/lib/utils';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { escaparLike } from '@/lib/escapar-like';
@@ -75,7 +79,7 @@ import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-
 import { retirarReservasDePlaza, type Retirada } from '@/lib/db/plazas-fijas-retirada-servidor';
 import { sesionEncajaEnPlaza, normalizarHoraInicio, HORIZONTE_MATERIALIZAR_DIAS, HORIZONTE_AVISOS_PLAZA_FIJA_DIAS } from '@/lib/plazas-fijas-slot';
 import {
-  avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT,
+  avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT, type ResultadoGuardarPlazasFijas,
   type AprobacionPlazaFija, type DatosPlazaFija, type ResultadoGuardarPlazaFija,
 } from '@/lib/plazas-fijas-reglas';
 import { agruparTerminanPronto, duracionPedida, etiquetaDuracion, plazasVencidasQueEstorban } from '@/lib/clases-fijas-reglas';
@@ -1068,6 +1072,8 @@ export async function fetchPublicStudioData(
     reservarLogoHorizontal: temaPublicado?.reservarLogoHorizontal === true,
     reservarFotoAncha: temaPublicado?.reservarFotoAncha === true,
     reservarSinDescripcion: temaPublicado?.reservarSinDescripcion === true,
+    reservarSinInstructor: temaPublicado?.reservarSinInstructor === true,
+    reservarFiltroDesplegable: temaPublicado?.reservarFiltroDesplegable === true,
     reservarTitular: temaPublicado?.reservarTitular ?? null,
     reservarSubtitulo: temaPublicado?.reservarSubtitulo ?? null,
     reservarCta: temaPublicado?.reservarCta ?? null,
@@ -1329,6 +1335,10 @@ export async function fetchPublicStudioData(
       creditTransactions: (txRes.data ?? []).map(mapCreditTransaction),
       citas: (citasRes.data ?? []).map(mapCita),
       plazasFijas: (plazasRes.data ?? []).map(mapPlazaFija),
+      saldoClaseFija: await saldoDeClaseFija(admin, {
+        studioId, socioId: sid,
+        salaIds: [...new Set((plazasRes.data ?? []).map(mapPlazaFija).filter(p => p.estado === 'ACTIVA').map(p => p.salaId))],
+      }),
       favoritos: (favRes.data ?? []).map((r) => mapFavoritoClase(r as RowFavoritosClase)),
       retosApuntados: (retoRes.data ?? []).map((r) => mapRetoParticipacion(r as RowRetoParticipaciones))
         .filter((p) => !p.bajaEn).map((p) => p.retoKey),
@@ -1747,20 +1757,25 @@ export async function cancelarReservasDeSesion(
 // fecha/hora en hora de España, sala e instructora, nombre del estudio). Formato
 // legible para la socia; devuelve null si la sesión no existe.
 
+// `estricto`: LANZA si algo no se puede leer, en vez de rellenar con huecos (la cola de correo reintenta).
 async function datosClaseParaEmail(
-  admin: SupabaseClient, studioId: string, sesionId: string,
-): Promise<(DatosClaseEmail & { inicioISO: string }) | null> {
-  const { data: ses } = await admin
+  admin: SupabaseClient, studioId: string, sesionId: string, estricto = false,
+): Promise<(DatosClaseEmail & { inicioISO: string; tipoClaseId: string | null }) | null> {
+  const { data: ses, error: errorSesion } = await admin
     .from('sesiones')
     .select('inicio, tipo_clase_id, sala_id, instructor_id, zoom_join_url')
     .eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
+  if (estricto && errorSesion) throw new Error(`datosClaseParaEmail: ${errorSesion.message}`);
   if (!ses) return null;
-  const [{ data: tipo }, { data: sala }, { data: inst }, { data: studio }] = await Promise.all([
+  const respuestas = await Promise.all([
     admin.from('tipos_clase').select('nombre').eq('id', ses.tipo_clase_id).maybeSingle(),
     ses.sala_id ? admin.from('salas').select('nombre').eq('id', ses.sala_id).maybeSingle() : Promise.resolve({ data: null }),
     ses.instructor_id ? admin.from('instructores').select('nombre').eq('id', ses.instructor_id).maybeSingle() : Promise.resolve({ data: null }),
-    admin.from('studios').select('nombre').eq('id', studioId).maybeSingle(),
+    admin.from('studios').select('nombre, direccion, ciudad').eq('id', studioId).maybeSingle(),
   ]);
+  const fallo = respuestas.map((r) => (r as { error?: { message: string } | null }).error).find(Boolean);
+  if (estricto && fallo) throw new Error(`datosClaseParaEmail: ${fallo.message}`);
+  const [{ data: tipo }, { data: sala }, { data: inst }, { data: studio }] = respuestas;
   const inicio = new Date(ses.inicio as string);
   const fecha = fechaLargaEstudio(inicio);
   const hora = horaEstudio(inicio);
@@ -1772,6 +1787,9 @@ async function datosClaseParaEmail(
     instructor: inst?.nombre ?? '',
     estudioNombre: studio?.nombre ?? 'Tentare',
     zoomJoinUrl: (ses.zoom_join_url as string | null) ?? null,
+    // Sin calle no hay dirección: la ciudad sola no dice dónde es.
+    direccion: (studio?.direccion as string | null)?.trim() ? consultaMapa(studio?.direccion as string, studio?.ciudad as string | null) : null,
+    tipoClaseId: (ses.tipo_clase_id as string | null) ?? null,
   };
 }
 
@@ -1793,6 +1811,72 @@ async function notificarPromocionEspera(
     // Una socia solo se promociona una vez por sesión: la clave la identifica.
     idempotencyKey: `promocion-${sesionId}-${socioId}`,
   });
+}
+
+// ─── «Reserva confirmada» por correo ────────────────────────────────────────
+// La cola y sus reglas, en `lib/reservas/cola-confirmacion.ts`. Aquí, qué se escribe y cuándo se intenta.
+type PeticionConfirmacion = { studioId: string; reservaId: string };
+
+const avisarConfirmacion = (e: Error, extra: Record<string, string>) =>
+  capturarExcepcion(e, { tags: { area: 'reservas', op: 'correo-confirmacion' }, extra });
+
+async function componerCorreoConfirmacion(
+  admin: SupabaseClient, p: { studioId: string; socioId: string; sesionId: string; tipo: TipoAviso; bonoConsumido: boolean },
+) {
+  const [socia, datos] = await Promise.all([
+    admin.from('socios').select('nombre, email').eq('id', p.socioId).eq('studio_id', p.studioId).maybeSingle(),
+    datosClaseParaEmail(admin, p.studioId, p.sesionId, true),
+  ]);
+  if (socia.error) throw new Error(socia.error.message);
+  const email = socia.data?.email as string | null | undefined;
+  if (!email || !datos) return null;
+  const liberada = p.tipo === 'plaza-liberada';
+  // Si el plazo no se puede leer, no se afirma ninguno.
+  let politica: string | null = null;
+  if (!liberada) try {
+    const [pol, tipo] = await Promise.all([
+      cargarPoliticaEstudio(admin, p.studioId, true),
+      admin.from('tipos_clase').select('ventana_cancelacion_horas').eq('id', datos.tipoClaseId ?? '').eq('studio_id', p.studioId).maybeSingle(),
+    ]);
+    if (tipo.error) throw new Error(tipo.error.message);
+    const horas = (tipo.data?.ventana_cancelacion_horas as number | null | undefined) ?? pol.ventanaHoras;
+    const aTiempo = new Date(datos.inicioISO).getTime() - Date.now() >= horas * 3_600_000;
+    if (horas > 0) politica = textoCancelacion({ devolveriaCredito: aTiempo, horasVentana: horas }, { gastaSesion: false });
+  } catch (e) {
+    avisarConfirmacion(e instanceof Error ? e : new Error(String(e)), { studioId: p.studioId });
+  }
+  const compuesto = await componerEmailTransaccional({
+    tipo: liberada ? 'promocion' : 'reserva', to: email, toName: (socia.data?.nombre as string | null) ?? 'Cliente',
+    data: liberada ? { ...datos, bonoConsumido: p.bonoConsumido } : { ...datos, politica }, studioId: p.studioId,
+  });
+  if (compuesto.ok) return compuesto.mensaje;
+  // Dirección de ejemplo o inválida: no hay correo que escribir. Lo demás se reintenta.
+  if ('codigo' in compuesto && compuesto.codigo === 'validation_error') return null;
+  throw new Error('skipped' in compuesto ? 'envío no disponible' : compuesto.error);
+}
+
+function depsConfirmacion(admin: SupabaseClient): DepsConfirmacion<MensajeEmail> {
+  return {
+    componer: (p) => componerCorreoConfirmacion(admin, p),
+    entregar: (mensaje, p) => entregarEmail(mensaje, p),
+    avisar: avisarConfirmacion,
+  };
+}
+
+/** El barrido del cron: lo que no salió a la primera. */
+export function barrerCorreosDeConfirmacion(admin: SupabaseClient, opciones: Parameters<typeof barrerConfirmaciones>[2] = {}) {
+  return barrerConfirmaciones(admin, depsConfirmacion(admin), opciones);
+}
+
+// Primer intento, sin esperarlo: un Resend lento no puede retener la reserva ni el webhook del pago.
+// `anotar`: la reserva es de la web, el widget o un pago; si no se pudo anotar antes de reservar, se anota ahora.
+function mandarCorreoReservaConfirmada(admin: SupabaseClient, p: PeticionConfirmacion, anotar: boolean): void {
+  const tarea = (async () => {
+    if (anotar) await anotarConfirmacion(admin, p, avisarConfirmacion);
+    await procesarConfirmacion(admin, p.reservaId, depsConfirmacion(admin), { inmediato: true });
+  })().catch((e) => avisarConfirmacion(e instanceof Error ? e : new Error(String(e)), { studioId: p.studioId, reservaId: p.reservaId }));
+  // Sin esto Vercel puede congelar la función en cuanto responde.
+  try { after(tarea); } catch { /* fuera de una petición: el envío ya está en marcha */ }
 }
 
 // ─── Hechos de reserva: un dueño por hecho ──────────────────────────────────
@@ -1821,6 +1905,8 @@ async function trasReservaCreada(admin: SupabaseClient, p: {
   spotAsignado: string | null; canal: CanalReserva;
   /** Solo el mostrador puede decir que no («Avisar a la alumna» desmarcado). */
   avisarSocia?: boolean;
+  /** Correo «Reserva confirmada»: la web y el widget lo piden; pagando online (`canal: 'pago'`) sale siempre. */
+  correo?: boolean;
   reservaId: string;
   /**
    * Reintento del MISMO intento (mismo id de reserva): la primera vez pudo morir
@@ -1914,6 +2000,9 @@ async function trasReservaCreada(admin: SupabaseClient, p: {
     const { emitirReservaPendienteAprobacion } = await import('@/lib/notifications/emit');
     await emitirReservaPendienteAprobacion(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId });
   }
+  if (p.estado === 'CONFIRMADA' && (p.canal === 'pago' || p.correo)) {
+    mandarCorreoReservaConfirmada(admin, p, true);
+  }
   return true;
 }
 
@@ -1996,6 +2085,8 @@ async function trasPlazaConfirmada(admin: SupabaseClient, p: {
   if (!efectosTrasConsumo('CONFIRMADA', consumo, p.reintento ?? false)) return;
   const { emitirReserva } = await import('@/lib/notifications/emit');
   await emitirReserva(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId, estado: 'CONFIRMADA' });
+  // Solo sale si la reserva se hizo desde la web o el widget: es la que está anotada en la cola.
+  mandarCorreoReservaConfirmada(admin, p, false);
 }
 
 /**
@@ -2066,7 +2157,12 @@ async function trasPromocionDeEspera(admin: SupabaseClient, p: {
   // verdad ocurrió) + push. Cierra la mentira "te avisaremos si se libera una
   // plaza", da igual quién la liberase: una cancelación, el mostrador con
   // «Ofrecer plaza» o una oferta que caducó sin aceptar.
-  await notificarPromocionEspera(admin, p.studioId, p.socioId, p.sesionId, bonoConsumido);
+  // Si la reserva es de la web, ese correo sale por la cola (con reintentos) y no se escribe otro.
+  if (reservaId && await anunciarPlazaLiberada(admin, { studioId: p.studioId, reservaId, bonoConsumido })) {
+    mandarCorreoReservaConfirmada(admin, { studioId: p.studioId, reservaId }, false);
+  } else {
+    await notificarPromocionEspera(admin, p.studioId, p.socioId, p.sesionId, bonoConsumido);
+  }
   const { emitirPlazaLiberada } = await import('@/lib/notifications/emit');
   await emitirPlazaLiberada(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId });
   return { bonoConsumido };
@@ -3055,6 +3151,8 @@ export async function topesDeReservaTS(admin: SupabaseClient, p: {
  */
 export async function comprobarPlazaAntesDeCobrar(admin: SupabaseClient, p: {
   studioId: string; sesionId: string; socioId: string | null; email: string | null; spotId: string | null;
+  /** Lo que va a comprar pagará esta clase (`compraPagaLaClase`): con la cuota de baja, es lo que le deja pagarla. */
+  conCompra: boolean;
 }): Promise<PlazaAntesDeCobrar> {
   try {
     const { data: ses } = await admin.from('sesiones').select('inicio, tipo_clase_id')
@@ -3112,7 +3210,7 @@ export async function comprobarPlazaAntesDeCobrar(admin: SupabaseClient, p: {
     };
     const [conDerecho, paraReservar, topes] = await Promise.all([
       evaluar({ exigir_entitlement: true, saltar_gate_impago: false, permite_lista_espera: permiteListaEspera, spot_id: p.spotId ?? null }),
-      evaluar({ exigir_entitlement: false, saltar_gate_impago: false, permite_lista_espera: permiteListaEspera, spot_id: p.spotId ?? null, requiere_aprobacion: false }),
+      evaluar({ exigir_entitlement: false, saltar_gate_impago: false, permite_lista_espera: permiteListaEspera, spot_id: p.spotId ?? null, requiere_aprobacion: false, con_compra: p.conCompra }),
       topesDeReservaTS(admin, {
         studioId: p.studioId, socioId, sesionId: p.sesionId, inicioISO: ses.inicio as string,
         maxSimultaneas: pol.maxSimultaneas, maxPorDia: pol.maxPorDia, pendientesCuentan: pol.pendientesCuentanParaTope,
@@ -3209,7 +3307,13 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
   }
   const origen = ev.pagador?.origen ?? 'ninguno';
   const de = ev.pagador?.suscripcion_id ? await planYSaldo(admin, p.studioId, ev.pagador.suscripcion_id) : null;
-  return { puede: true, estado: ev.estado ?? 'CONFIRMADA', paga: { origen, ...(de ?? {}) } };
+  const avisoEspera = ev.estado === 'LISTA_ESPERA' && tipoClaseId
+    ? await avisoDeListaDeEspera(admin, { studioId: p.studioId, socioId: p.socioId, tipoClaseId, inicioISO }, {
+      tieneRecuperacion: () => tieneRecuperacionDisponible(admin, p.studioId, p.socioId),
+      nombreDePlan: async (id) => (await planYSaldo(admin, p.studioId, id))?.nombre ?? null,
+    })
+    : null;
+  return { puede: true, estado: ev.estado ?? 'CONFIRMADA', paga: { origen, ...(de ?? {}) }, ...(avisoEspera ? { avisoEspera } : {}) };
 }
 
 // Crea una reserva respetando aforo/lista de espera (booking-logic) y consume
@@ -3232,6 +3336,8 @@ export async function crearReservaPublica(params: {
   reservaId?: string;
   /** `false`: no manda «reserva confirmada» (el lote ya le cuenta el resultado en pantalla). Sin él, avisa como siempre. */
   avisar?: boolean;
+  /** `true`: manda además el correo «Reserva confirmada» (web y widget). La app, WhatsApp y la API no lo piden. */
+  correo?: boolean;
   /**
    * Solo plaza real: con la clase llena la RPC rechaza (`aforo-lleno`) EN VEZ de apuntarla a la lista de espera. Para quien
    * reserva por un canal donde no se le puede preguntar a mitad de camino (WhatsApp: «¿te apunto a la espera?» es otro
@@ -3389,6 +3495,8 @@ export async function crearReservaPublica(params: {
   const consumibleBono = await resolverBonoParaSesion(admin, {
     studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
   });
+  // Antes de reservar: si esto muere a mitad, el barrido sabe que le debe el correo.
+  if (params.correo) await anotarConfirmacion(admin, { studioId: params.studioId, reservaId }, avisarConfirmacion);
   const { data, error } = await admin.rpc('reservar_plaza_con_max_diario', {
     p_studio_id: params.studioId, p_sesion_id: params.sesionId,
     p_socio_id: params.socioId, p_reserva_id: reservaId,
@@ -3553,7 +3661,7 @@ export async function crearReservaPublica(params: {
   // Bono, analítica, gamificación y avisos: dueño único (ver `trasReservaCreada`).
   await trasReservaCreada(admin, {
     studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
-    estado, spotAsignado, canal: 'alumna', reservaId, consumoBono, consumibleBono, avisarSocia: params.avisar,
+    estado, spotAsignado, canal: 'alumna', reservaId, consumoBono, consumibleBono, avisarSocia: params.avisar, correo: params.correo,
   });
   // Se lee DESPUÉS de todo lo que descuenta, para decir el saldo que queda de verdad.
   const gastado = estado === 'CONFIRMADA' ? await gastoDeReserva(admin, params.studioId, reservaId).catch(() => null) : null;
@@ -3827,6 +3935,7 @@ export async function reservarPlazaTrasPagoPublico(params: {
   const consumibleBono = await resolverBonoParaSesion(admin, {
     studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
   });
+  await anotarConfirmacion(admin, { studioId: params.studioId, reservaId }, avisarConfirmacion);
   const llamarReserva = (consumir: string | null) => admin.rpc('reservar_plaza', {
     p_studio_id: params.studioId, p_sesion_id: params.sesionId,
     p_socio_id: params.socioId, p_reserva_id: reservaId,
@@ -5535,6 +5644,8 @@ async function guardarPlazaFijaDesdeSesion(
    *  se hacen dentro de un candado de la base (`dar_plaza_fija_con_cupo`). Sin él (mostrador, aprobación manual) no hay tope. */
   params: { studioId: string; socioId: string; datos: Omit<DatosPlazaFija, 'socioId'>; plazaId?: string; cupo?: number },
   textos: TextosPlazaFija,
+  /** `sinReservar`: solo escribe la plaza; quien llama reserva y resume después, con todas ya guardadas. */
+  opciones: { sinReservar?: boolean } = {},
 ): Promise<ResultadoGuardarPlazaFija> {
   const { studioId, socioId, datos, plazaId, cupo } = params;
   // Las comprobaciones viven en `validarPlazaFijaDesdeSesion` (una sola copia, la
@@ -5630,18 +5741,26 @@ async function guardarPlazaFijaDesdeSesion(
     ({ canceladas, sinAtribuir, sinComprobar } = await retirarReservasFuturasPlazaFija(admin, studioId, anterior));
   }
 
-  // Mejor esfuerzo: si el motor fallara, la plaza ya está guardada y el cron de
-  // esta noche la recoge.
-  let creadas = 0;
-  if (plaza.estado === 'ACTIVA') {
-    const { data, error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: HORIZONTE_MATERIALIZAR_DIAS, p_plaza_id: plaza.id });
-    if (error) {
-      capturarExcepcion(new Error(error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
-    } else {
-      creadas = (data as number | null) ?? 0;
-    }
-  }
+  if (opciones.sinReservar) return { ok: true, plaza, creadas: 0, primeraFecha: null, hayClaseProgramada: false, canceladas, sinAtribuir, sinComprobar };
 
+  const creadas = await reservarPlazaGuardada(admin, studioId, plaza);
+  const proxima = await resumirProximaClase(admin, studioId, socioId, plaza);
+  return { ok: true, plaza, creadas, ...proxima, canceladas, sinAtribuir, sinComprobar };
+}
+
+// Mejor esfuerzo: si el motor fallara, la plaza ya está guardada y el cron de
+// esta noche la recoge.
+async function reservarPlazaGuardada(admin: SupabaseClient, studioId: string, plaza: PlazaFijaServidor): Promise<number> {
+  if (plaza.estado !== 'ACTIVA') return 0;
+  const { data, error } = await admin.rpc('materializar_plazas_fijas', { p_horizonte_dias: HORIZONTE_MATERIALIZAR_DIAS, p_plaza_id: plaza.id });
+  if (error) {
+    capturarExcepcion(new Error(error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
+    return 0;
+  }
+  return (data as number | null) ?? 0;
+}
+
+async function resumirProximaClase(admin: SupabaseClient, studioId: string, socioId: string, plaza: PlazaFijaServidor) {
   // Lo que la pantalla tiene que poder decir de verdad: si la próxima clase ya
   // está reservada, o si no hay ninguna programada en ese horario.
   const { data: futuras } = await admin.from('sesiones').select('id, sala_id, tipo_clase_id, inicio, cancelada')
@@ -5651,13 +5770,72 @@ async function guardarPlazaFijaDesdeSesion(
     .map(s => ({ id: s.id as string, salaId: s.sala_id as string, tipoClaseId: (s.tipo_clase_id as string | null) ?? '', inicio: s.inicio as string, cancelada: Boolean(s.cancelada) }))
     .find(s => !s.cancelada && sesionEncajaEnPlaza(plaza, s) && !sesionEnPausa(plaza, s.inicio));
   let primeraFecha: string | null = null;
+  let sinSaldo = false;
+  let solapada = false;
   if (proxima) {
     const { data: reservada } = await admin.from('reservas').select('id')
       .eq('sesion_id', proxima.id).eq('socio_id', socioId).in('estado', ['CONFIRMADA', 'ASISTIDA']).maybeSingle();
     if (reservada) primeraFecha = hoyEnEstudio(new Date(proxima.inicio));
+    else {
+      // Con cuota repartida, lo que falta puede ser saldo y no sitio: se dice cuál.
+      const { data: falta } = await admin.rpc('plaza_fija_sin_saldo', {
+        p_studio_id: studioId, p_socio_id: socioId, p_tipo_clase_id: proxima.tipoClaseId, p_inicio: proxima.inicio,
+      });
+      sinSaldo = falta === true;
+      if (!sinSaldo) {
+        const { data: fin } = await admin.from('sesiones').select('fin').eq('id', proxima.id).eq('studio_id', studioId).maybeSingle();
+        const { data: choca } = await admin.rpc('socio_tiene_conflicto_horario', {
+          p_studio_id: studioId, p_socio_id: socioId, p_sesion_id: proxima.id, p_inicio: proxima.inicio, p_fin: fin?.fin ?? null,
+        });
+        solapada = choca === true;
+      }
+    }
   }
 
-  return { ok: true, plaza, creadas, primeraFecha, hayClaseProgramada: Boolean(proxima), canceladas, sinAtribuir, sinComprobar };
+  return { primeraFecha, hayClaseProgramada: Boolean(proxima), sinSaldo, solapada };
+}
+
+/**
+ * Varias clases fijas de una clienta, elegidas a la vez. Primero se escriben TODAS
+ * y después se reserva: con cuota repartida el saldo se reparte por fecha entre
+ * ellas, y reservando según se guardan se lo quedaría entero la primera.
+ */
+export async function guardarPlazasFijasStaff(
+  admin: SupabaseClient,
+  params: { studioId: string; socioId: string; datos: Omit<DatosPlazaFija, 'socioId'>[] },
+): Promise<ResultadoGuardarPlazasFijas> {
+  const { studioId, socioId, datos } = params;
+  // El límite semanal se mira con todas juntas ANTES de escribir: pedir confirmación a mitad dejaría unas guardadas y
+  // reservadas sin contar las demás.
+  if (datos.length > 1 && !datos[0].confirmarLimite) {
+    const v = await validarPlazaFijaDesdeSesion(admin, { studioId, socioId, datos: datos[0] }, TEXTOS_PLAZA_FIJA_PANEL, { ignorarVencidas: true });
+    if (!v.ok) return { guardadas: [], fallo: { indice: 0, error: v.error } };
+    const exceso = superaLimiteSemanal(v.cuota, v.activas + datos.length - 1);
+    if (exceso) {
+      return { guardadas: [], fallo: { indice: 0, codigo: 'SUPERA_LIMITE', limite: exceso.limite,
+        error: `Su cuota es de ${exceso.limite} ${exceso.limite === 1 ? 'clase' : 'clases'} por semana y con estas serían ${v.activas + datos.length} clases fijas.` } };
+    }
+  }
+
+  const escritas: PlazaFijaServidor[] = [];
+  let fallo: ResultadoGuardarPlazasFijas['fallo'];
+  for (const [indice, d] of datos.entries()) {
+    const r = await guardarPlazaFijaDesdeSesion(admin, { studioId, socioId, datos: d }, TEXTOS_PLAZA_FIJA_PANEL, { sinReservar: true });
+    if (!r.ok) {
+      fallo = { indice, error: r.error, codigo: r.codigo, limite: r.limite };
+      break;
+    }
+    escritas.push(r.plaza);
+  }
+
+  // En serie y todas escritas: la primera llamada ya reparte la bolsa entre las de la clienta.
+  const creadas: number[] = [];
+  for (const plaza of escritas) creadas.push(await reservarPlazaGuardada(admin, studioId, plaza));
+  const guardadas = await Promise.all(escritas.map(async (plaza, i) => ({
+    ok: true as const, plaza, creadas: creadas[i], canceladas: [] as string[],
+    ...await resumirProximaClase(admin, studioId, socioId, plaza),
+  })));
+  return { guardadas, fallo };
 }
 
 // Panel: la ruta `app/api/plazas-fijas` ya ha comprobado el rol y saca el estudio

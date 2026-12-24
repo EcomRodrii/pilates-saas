@@ -157,3 +157,13 @@ test('sin tipo acotado la franja es sala + día + hora, y el día y la hora sigu
   ];
   assert.equal(sesionesDeLaFranja(ses, { salaId: 's', diaSemana: 5, hora: '10:00', tipoClaseId: null }).length, 1);
 });
+
+test('cuota repartida: cada periodo gasta su bolsa y lo que no cabe queda pendiente de saldo', () => {
+  const bolsa = (periodo: string) => ({ saldo: { periodo, libres: 2 } });
+  const e = entrada(
+    [...LUNES_DIC.map((f) => fecha(f, bolsa('dic'))), fecha('2027-01-04', bolsa('ene'))],
+    { cuota: { nombre: 'Mixta', limiteMensual: null, respetaLimiteMensual: false, reparto: true } },
+  );
+  assert.deepEqual(motivos(e), ['SE_RESERVA', 'SE_RESERVA', 'SIN_SALDO', 'SIN_SALDO', 'SE_RESERVA']);
+  assert.equal(planificarClaseFija(e).resumen.pendientes, 2);
+});

@@ -9,7 +9,7 @@ import { X } from 'lucide-react';
 import type { TarjetaContextual } from '@/lib/inicio/motor';
 
 const IMAGEN: Partial<Record<string, string>> = {
-  'compartir-enlace': 'apertura', 'clase-de-prueba': 'bono', 'recuperar-clientas': 'equipo', automatizaciones: 'app',
+  'compartir-enlace': 'apertura', 'clase-de-prueba': 'clase-prueba', 'recuperar-clientas': 'clientas', automatizaciones: 'mensajes',
 };
 const PRINCIPAL = 'zona-tactil inline-flex h-9 items-center rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition-opacity hover:opacity-90';
 

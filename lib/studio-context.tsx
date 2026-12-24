@@ -254,7 +254,7 @@ import { quienBajaria } from '@/lib/gamificacion/ritmo-niveles';
 import { calcularProgresoReto, retoVigente } from '@/lib/engines/challenge-engine';
 import { uid, uuidV4, hoyEnEstudio } from '@/lib/utils';
 import { ordenarTipos } from '@/lib/tipos-clase/orden-y-archivo';
-import type { DatosPlazaFija, ResultadoGuardarPlazaFija } from '@/lib/plazas-fijas-reglas';
+import type { DatosPlazaFija, ResultadoGuardarPlazaFija, ResultadoGuardarPlazasFijas } from '@/lib/plazas-fijas-reglas';
 import type { Pausa, ResultadoPausaPlazaFija } from '@/lib/plazas-fijas-pausa';
 import { DEFAULT_LAYOUT, type OrdenVisibilidad } from '@/lib/layout-runtime';
 import type { BloqueHome } from '@/lib/portal-home-bloques';
@@ -419,7 +419,7 @@ interface StudioContextValue {
   // significa «usa el de fábrica», nunca «no muestres nada».
   textosReservar: { titular: string; subtitulo: string; cta: string; sobreTitulo: string; sobreTexto: string; avisoQuiz: string; vacioTitulo: string; vacioTexto: string; confirmacion: string; listaEspera: string; ayuda: string; comoFunciona: string };
   /** Lo que el estudio ha elegido para su página de reservas (Configuración › Mi web). Apagado = como siempre. */
-  presentacionReservar: { logoHorizontal: boolean; fotoAncha: boolean; sinDescripcion: boolean };
+  presentacionReservar: { logoHorizontal: boolean; fotoAncha: boolean; sinDescripcion: boolean; sinInstructor: boolean; filtroDesplegable: boolean };
   /** Apariencia GUARDADA del widget incrustado. Los `?params=` la pisan. */
   aparienciaWidget: { fondo: string | null; fuente: string | null; ocultarPie: boolean; soloPestana: boolean; texto: 'auto' | 'claro' | 'oscuro' };
   /** Orden/visibilidad CRUDOS de las secciones de /reservar. Se guardan tal
@@ -435,6 +435,8 @@ interface StudioContextValue {
   // reserva ya las próximas semanas. quitar = baja lógica (estado BAJA).
   asignarPlazaFija: (datos: DatosPlazaFija) => Promise<ResultadoGuardarPlazaFija>;
   moverPlazaFija: (id: string, datos: Omit<DatosPlazaFija, 'socioId'>) => Promise<ResultadoGuardarPlazaFija>;
+  // Varias de una vez: se guardan todas y después se reserva, para que un saldo compartido se reparta por fecha.
+  asignarPlazasFijas: (socioId: string, datos: Omit<DatosPlazaFija, 'socioId'>[]) => Promise<ResultadoGuardarPlazasFijas>;
   quitarPlazaFija: (id: string) => Promise<ResultadoEscritura & { canceladas?: number; mantenidas?: number; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean }>;
   // Pausa con fechas: sigue ACTIVA y con su sitio; `null` quita la pausa.
   pausarPlazaFija: (id: string, pausa: Pausa | null) => Promise<ResultadoPausaPlazaFija>;
@@ -1035,7 +1037,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     titular: '', subtitulo: '', cta: '', sobreTitulo: '', sobreTexto: '',
     avisoQuiz: '', vacioTitulo: '', vacioTexto: '', confirmacion: '', listaEspera: '', ayuda: '', comoFunciona: '',
   });
-  const [presentacionReservar, setPresentacionReservar] = useState({ logoHorizontal: false, fotoAncha: false, sinDescripcion: false });
+  const [presentacionReservar, setPresentacionReservar] = useState({ logoHorizontal: false, fotoAncha: false, sinDescripcion: false, sinInstructor: false, filtroDesplegable: false });
   // `radio`/`radioInput`(el legacy de radio de tarjeta) no viajan aquí a
   // propósito: hoy solo existen como parámetro de URL (`?radio=`), sin campo
   // persistido — mismo estado que tenía antes de esta fase. `forma`/
@@ -1350,11 +1352,13 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         linea: colorOn(p2.widgetLinea),
         relleno: colorOn(p2.widgetRelleno),
       });
-      const presentacion = pub as { reservarLogoHorizontal?: unknown; reservarFotoAncha?: unknown; reservarSinDescripcion?: unknown };
+      const presentacion = pub as { reservarLogoHorizontal?: unknown; reservarFotoAncha?: unknown; reservarSinDescripcion?: unknown; reservarSinInstructor?: unknown; reservarFiltroDesplegable?: unknown };
       setPresentacionReservar({
         logoHorizontal: presentacion.reservarLogoHorizontal === true,
         fotoAncha: presentacion.reservarFotoAncha === true,
         sinDescripcion: presentacion.reservarSinDescripcion === true,
+        sinInstructor: presentacion.reservarSinInstructor === true,
+        filtroDesplegable: presentacion.reservarFiltroDesplegable === true,
       });
       setTextosReservar({
         sobreTitulo: texto((pub as { reservarSobreTitulo?: unknown }).reservarSobreTitulo),
@@ -1972,6 +1976,21 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   async function asignarPlazaFija(datos: DatosPlazaFija): Promise<ResultadoGuardarPlazaFija> {
     return guardarPlazaFijaEnServidor('POST', { ...datos });
+  }
+
+  async function asignarPlazasFijas(socioId: string, datos: Omit<DatosPlazaFija, 'socioId'>[]): Promise<ResultadoGuardarPlazasFijas> {
+    const respuesta = await fetch('/api/plazas-fijas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ ...datos[0], socioId, sesiones: datos.map(d => ({ sesionId: d.sesionId, spotId: d.spotId })) }),
+    }).catch(() => null);
+    const cuerpo = await respuesta?.json().catch(() => null) as (ResultadoGuardarPlazasFijas & { error?: string }) | null;
+    if (!respuesta?.ok || !cuerpo || !Array.isArray(cuerpo.guardadas)) {
+      return { guardadas: [], fallo: { indice: 0, error: cuerpo?.error ?? 'No se pudo guardar la clase fija' } };
+    }
+    const nuevas = cuerpo.guardadas.map(g => g.plaza);
+    setPlazasFijas(prev => [...prev.filter(p => !nuevas.some(n => n.id === p.id)), ...nuevas]);
+    return cuerpo;
   }
 
   async function moverPlazaFija(id: string, datos: Omit<DatosPlazaFija, 'socioId'>): Promise<ResultadoGuardarPlazaFija> {
@@ -6193,6 +6212,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     marcarAveria,
     quitarAveria,
     asignarPlazaFija,
+    asignarPlazasFijas,
     moverPlazaFija,
     quitarPlazaFija,
     pausarPlazaFija,

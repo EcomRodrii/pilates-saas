@@ -30,6 +30,10 @@ import { semantic } from '@/lib/portal-tokens';
 import { colorOcupacion, ratioOcupacion, etiquetaOcupacion, OCUPACION_COLOR } from '@/lib/ocupacion';
 import { cuandoSeAbre, etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
+import { useCoberturaConsultada, type ConsultaCobertura } from '@/lib/reservar/use-cobertura-consultada';
+import type { PagoPrevisto } from '@/lib/reservar/cobertura';
+import { vistaCobertura, avisoDeEspera } from '@/lib/student/cobertura-reserva';
+import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 import { useBloquearScrollFondo } from '@/components/ui/use-dialog-a11y';
 import { anfitrionPortal } from '@/lib/panel-portal';
 import { serif, sans, mono, cq, radius, shadow, EASE, densidadCss, paletaOscura, textoSemantico } from '@/lib/reservar-publico-tokens';
@@ -43,6 +47,7 @@ import {
   agruparPorDia, etiquetaDiaClave, fechaDeClave,
 } from '@/lib/reserva-calendario-logic';
 import { SpotPicker } from './spot-picker';
+import { FiltroActividad } from '../reservar/filtro-actividad';
 import { TiraDias } from './tira-dias';
 import { imagenDeClase, alFallarImagen, alFallarImagenServida, fotoPropia, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
@@ -129,9 +134,15 @@ export interface ReservaSlot {
   /** Misma cobertura, en futuro condicional — solo para cuando `lleno` (lista
    *  de espera): ver el docblock de `textoCoberturaListaEspera`. */
   coberturaTextoListaEspera?: string | null;
+  /** Con qué cree el navegador que se paga. Con él y `consultarCobertura`, la ficha lo contrasta con el servidor. */
+  pagoPrevisto?: PagoPrevisto | null;
 }
 
 export interface ReservaCalendarioProps {
+  /** Solo con sesión y ficha. Estable entre renders. Sin él, la ficha enseña lo que sabe el navegador. */
+  consultarCobertura?: ConsultaCobertura;
+  /** Dónde comprar cuando el motivo del rechazo se arregla comprando. */
+  hrefOpciones?: string;
   /** La tarjeta de la lista. La página de reservas pasa la de la app de la alumna; el widget nativo, ninguna. */
   Tarjeta?: ComponentType<PropsTarjetaClase>;
   fotoAncha?: boolean;
@@ -240,6 +251,8 @@ export interface ReservaCalendarioProps {
    * era clase y qué era persona (evaluación del 13-sep).
    */
   filtrosChips?: { id: string; label: string; activo: boolean; onClick: () => void; grupo?: 'tipo' | 'instructora' }[];
+  /** La actividad se elige en un desplegable, no en la fila de botones, y cada tarjeta enseña el nivel. */
+  filtroDesplegable?: boolean;
   /**
    * Fase 4 del rediseño: las clases de HOY que ya empezaron/terminaron, para
    * pintarlas en gris con "FINALIZADA" en la tarjeta del día — `slots`
@@ -573,9 +586,9 @@ export function ReservaCalendario({
   t, slots, onReservar, onCancelar, onAceptarOferta,
   variant = 'calendario', cancelacionVentanaHoras, ventanaPorTipo, vacio, error, fontFamily = FUENTE, densidadEsc = 1,
   radiosEsc = { tarjeta: radius.card, boton: radius.pill, input: radius.spot },
-  irADia, estiloDias = 'semana', finalizadasHoy, loading = false, filtrosChips,
+  irADia, estiloDias = 'semana', finalizadasHoy, loading = false, filtrosChips, filtroDesplegable = false,
   ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false, saltarFichaSiInvitada = false, vistaInicial = 'todo',
-  enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '',
+  enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '', consultarCobertura, hrefOpciones,
   estiloFicha = 'modal', abrirSlotExterno, onAntesDeAbrir,
   avisoRequisitoCompra = null, direccionEstudio = null,
 }: ReservaCalendarioProps) {
@@ -766,6 +779,26 @@ export function ReservaCalendario({
     alCambiarFicha?.(hayFichaAbierta, openSlotId);
   }, [hayFichaAbierta, openSlotId, alCambiarFicha]);
 
+  // «Incluida en tu plan» sale de lo que sabe el navegador, que no cuenta topes, reparto, pausa ni baja: con la ficha
+  // abierta se pregunta al servidor qué pagaría de verdad.
+  const previsto = openSlot?.pagoPrevisto ?? null;
+  const preguntar = !!consultarCobertura && !!previsto && !resultado
+    && openSlot?.miEstado !== 'CONFIRMADA' && openSlot?.miEstado !== 'LISTA_ESPERA';
+  const { estado: coberturaServidor, recomprobar } = useCoberturaConsultada(
+    preguntar ? consultarCobertura : null, openSlot?.id ?? '',
+  );
+  const vista = openSlot && previsto
+    ? vistaCobertura(coberturaServidor, { hora: horaEstudio(openSlot.inicio), nombre: previsto.nombre, visto: previsto.origen, quedan: previsto.quedan })
+    : null;
+  // Lo que se avisó al apuntarse a la espera: el mensaje de después no puede prometer lo contrario.
+  const [avisoApuntada, setAvisoApuntada] = useState<string | null>(null);
+  // La clase en la que quien paga cambió al confirmar: hay que volver a tocar.
+  const [revisada, setRevisada] = useState<string | null>(null);
+  if (revisada && revisada !== openSlotId) setRevisada(null);
+  // Sube al cerrar, cambiar de clase o desmontar: lo que se pulsó antes ya no reserva, aunque se vuelva a abrir la misma.
+  const intentoRef = useRef(0);
+  useEffect(() => () => { intentoRef.current += 1; }, [openSlot?.id]);
+
   // Con tarjeta propia (la lista de la página de reservas) el día se rotula en gris, sin partirlo en mañana/tarde.
   const enLista = Tarjeta !== TarjetaClase;
 
@@ -856,7 +889,9 @@ export function ReservaCalendario({
             }}
           />
           {filtrosChips && filtrosChips.length > 0 && (() => {
-            const deTipo = filtrosChips.filter(c => c.grupo !== 'instructora');
+            const actividades = filtrosChips.filter(c => c.grupo !== 'instructora');
+            // Desplegable con una sola actividad: no hay nada que elegir, ni separador que pintar.
+            const deTipo = filtroDesplegable && actividades.length < 3 ? [] : actividades;
             const deInstructora = filtrosChips.filter(c => c.grupo === 'instructora');
             const pintarChip = (chip: (typeof filtrosChips)[number]) => (
                 <button
@@ -898,12 +933,14 @@ export function ReservaCalendario({
                 {/* Dos grupos con su nombre, no `display: contents`: WebKit
                     ha perdido el rol de elementos así, y /reservar pasa por
                     WebKit en CI. */}
-                <div role="group" aria-label="Filtrar por tipo de clase" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                  {deTipo.map(pintarChip)}
-                </div>
+                {filtroDesplegable ? <FiltroActividad chips={deTipo} /> : (
+                  <div role="group" aria-label="Filtrar por tipo de clase" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    {deTipo.map(pintarChip)}
+                  </div>
+                )}
                 {deInstructora.length > 0 && (
                   <>
-                    <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '4px 4px', background: t.line, flexShrink: 0 }} />
+                    {deTipo.length > 0 && <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '4px 4px', background: t.line, flexShrink: 0 }} />}
                     <div role="group" aria-label="Filtrar por instructor" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                       {deInstructora.map(pintarChip)}
                     </div>
@@ -1120,7 +1157,7 @@ export function ReservaCalendario({
                           perder transparencia real sobre el coste, no solo
                           un paso de menos. */}
                       {g.items.map(slot => (
-                        <Tarjeta key={slot.id} t={t} slot={slot} onOpen={() => { if (saltarFichaSiInvitada && !slot.abreEl) void onReservar(slot, null); else abrirSlot(slot); }} ocultarPrecio={ocultarPrecio} origenTentare={origenTentare} fotoAncha={fotoAncha} sinDescripcion={sinDescripcion} />
+                        <Tarjeta key={slot.id} t={t} slot={slot} conNivel={filtroDesplegable && !ocultarNivel} onOpen={() => { if (saltarFichaSiInvitada && !slot.abreEl) void onReservar(slot, null); else abrirSlot(slot); }} ocultarPrecio={ocultarPrecio} origenTentare={origenTentare} fotoAncha={fotoAncha} sinDescripcion={sinDescripcion} />
                       ))}
                     </div>
                   </div>
@@ -1176,11 +1213,28 @@ export function ReservaCalendario({
       {openSlot && (
         <BookingSheet
           t={t}
-          slot={openSlot}
+          slot={vista ? {
+            ...openSlot,
+            coberturaCorta: null,
+            // El aviso de la lista de espera va aparte (abajo): se ve aunque el estudio oculte precios.
+            coberturaTexto: vista.tipo === 'como' && !avisoDeEspera(coberturaServidor) ? vista.detalle : null,
+            coberturaTextoListaEspera: vista.tipo === 'como' && !avisoDeEspera(coberturaServidor) ? vista.detalle : null,
+          } : openSlot}
+          cobertura={{
+            rechazo: vista?.tipo === 'rechazo' ? {
+              mensaje: vista.mensaje,
+              href: hrefOpciones && seArreglaComprandoPorCodigo(vista.codigo) ? hrefOpciones : null,
+            } : null,
+            boton: coberturaServidor.fase === 'lista' && vista?.tipo === 'como' ? vista.boton : null,
+            comprobando: coberturaServidor.fase === 'comprobando',
+            revisar: revisada === openSlot.id && vista?.tipo !== 'rechazo',
+            avisoEspera: avisoDeEspera(coberturaServidor),
+          }}
           variantePresentacion={estiloFicha}
           selectedSpot={selectedSpot}
           onSelectSpot={setSelectedSpot}
           resultado={resultado}
+          avisoApuntada={avisoApuntada}
           errorReserva={errorReserva}
           enviando={enviando}
           cancelacionVentanaHoras={cancelacionVentanaHoras}
@@ -1220,6 +1274,17 @@ export function ReservaCalendario({
           onReservar={async () => {
             if (enviando) return;
             setErrorReserva(null);
+            setAvisoApuntada(avisoDeEspera(coberturaServidor));
+            if (preguntar) {
+              setEnviando(true);
+              const intento = intentoRef.current;
+              const sigue = await recomprobar();
+              // Si mientras tanto cerró la ficha, no se reserva nada (ni se toca la que haya abierta ahora).
+              if (intentoRef.current !== intento) return;
+              setEnviando(false);
+              setRevisada(sigue ? null : openSlot.id);
+              if (!sigue) return;
+            }
             // ⚠️ `onReservar(openSlot, selectedSpot)` puede devolver DE VERDAD
             // undefined en el mismo tick síncrono: es lo que hace
             // `handleReservarCalendario` cuando delega al modal de acceso
@@ -1497,13 +1562,14 @@ const SlotRow = memo(SlotRowImpl);
 // className `reserva-slot-row`, role=button y el mismo aria-label que
 // `SlotRow`.
 export interface PropsTarjetaClase {
+  conNivel?: boolean;
   t: ModoTokens; slot: ReservaSlot; onOpen: () => void; ocultarPrecio: boolean; origenTentare?: string;
   /** El estudio quiere la foto de cada actividad a lo ancho. Solo con foto SUYA: nunca se amplía una de catálogo. */
   fotoAncha?: boolean;
   /** La descripción no sale en la lista; se lee al elegir la clase. */
   sinDescripcion?: boolean;
 }
-function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', fotoAncha = false }: PropsTarjetaClase) {
+function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', fotoAncha = false, conNivel = false }: PropsTarjetaClase) {
   const libres = Math.max(0, slot.aforoMaximo - slot.ocupadas);
   const ratio = ratioOcupacion(slot.ocupadas, slot.aforoMaximo);
   const capColor = colorOcupacion(ratio);
@@ -1585,6 +1651,7 @@ function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', 
           <span style={{ fontSize: 11.5, fontWeight: 700, color: plazasColor, whiteSpace: 'nowrap' }}>{plazasTxt}</span>
         </div>
         <p style={{ margin: '4px 0 0', fontSize: 14.5, fontWeight: 700, lineHeight: 1.25, color: t.ink }}>{slot.claseNombre}</p>
+        {conNivel && <p style={{ margin: '2px 0 0', fontSize: 12, color: t.muted }}>{NIVEL_LABEL[slot.nivel]}</p>}
         {slot.instructorNombre && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, minWidth: 0 }}>
             <RoundPhoto nombre={slot.instructorNombre} color={slot.instructorColor} fotoUrl={slot.instructorFotoUrl} size={20} />
@@ -1630,7 +1697,7 @@ function BookingSheet({
   fontFamily, ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false,
   enIframe = false, franjaVisible = null, origenTentare = '', direccionEstudio = null, radioBoton = radius.pill,
   avisoRequisitoCompra = null,
-  onClose, onReservar, onCancelar, onAceptarOferta,
+  cobertura, avisoApuntada = null, onClose, onReservar, onCancelar, onAceptarOferta,
 }: {
   t: ModoTokens;
   slot: ReservaSlot;
@@ -1672,6 +1739,10 @@ function BookingSheet({
    * `null` cuando no aplica (no se exige plan, o quien mira ya tiene uno).
    */
   avisoRequisitoCompra?: { texto: string; href: string; cta: string } | null;
+  /** Si al apuntarse a la espera se avisó de algo, el mensaje de después lo repite. */
+  avisoApuntada?: string | null;
+  /** Lo que ha contestado el servidor sobre cómo se paga esta clase. */
+  cobertura: { rechazo: { mensaje: string; href: string | null } | null; boton: string | null; comprobando: boolean; revisar: boolean; avisoEspera: string | null };
   onClose: () => void;
   onReservar: () => void;
   onCancelar: () => void;
@@ -1739,7 +1810,7 @@ function BookingSheet({
       // ⚠️ Auditoría de conversión (2026-08-31): `!= null` trataba un
       // `precio: 0` explícito como un importe real — "Reservar por 0 €" en
       // vez de "Reservar" (o "Gratis", más honesto con lo que va a pasar).
-      : (slot.precio && !ocultarPrecio ? `Reservar por ${slot.precio} €` : 'Reservar');
+      : cobertura.boton ?? (slot.precio && !ocultarPrecio ? `Reservar por ${slot.precio} €` : 'Reservar');
 
   const esCancelar = tieneReserva;
   // Aún no se abre: el botón espera, y se enciende SOLO a la hora exacta (un
@@ -1864,8 +1935,16 @@ function BookingSheet({
   const accion: ReactNode = (
     <>
       {errorReserva && <Banner t={t} tipo="warn" texto={errorReserva} />}
+      {cobertura.rechazo && <Banner t={t} tipo="warn" texto={cobertura.rechazo.mensaje} />}
+      {cobertura.rechazo?.href && (
+        <a href={cobertura.rechazo.href} style={{ color: MARCA_TEXTO, fontSize: 13, fontWeight: 800, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Ver opciones
+        </a>
+      )}
+      {cobertura.avisoEspera && <Banner t={t} tipo="warn" texto={cobertura.avisoEspera} />}
+      {cobertura.revisar && <Banner t={t} tipo="warn" texto="Revisa cómo vienes y vuelve a confirmar." />}
       {resultado === 'CONFIRMADA' && <Banner t={t} tipo="ok" texto="¡Reserva confirmada! Te esperamos en clase." />}
-      {resultado === 'LISTA_ESPERA' && <Banner t={t} tipo="warn" texto="Estás en lista de espera. Te avisaremos si se libera una plaza." />}
+      {resultado === 'LISTA_ESPERA' && <Banner t={t} tipo="warn" texto={`Estás en lista de espera. ${avisoApuntada ?? 'Te avisaremos si se libera una plaza.'}`} />}
       {resultado === 'CANCELADA' && <Banner t={t} tipo="warn" texto="Reserva cancelada." />}
       {!resultado && yaReservada && <Banner t={t} tipo="ok" texto="Ya tienes esta clase reservada." />}
       {!resultado && enEspera && !hayOferta && <Banner t={t} tipo="warn" texto="Estás en lista de espera para esta clase." />}
@@ -1884,8 +1963,8 @@ function BookingSheet({
       <button
         type="button"
         onClick={esCancelar ? onCancelar : onReservar}
-        disabled={resultado === 'CANCELADA' || enviando || !!aunNoAbre}
-        aria-busy={enviando}
+        disabled={resultado === 'CANCELADA' || enviando || !!aunNoAbre || cobertura.comprobando || !!cobertura.rechazo}
+        aria-busy={enviando || cobertura.comprobando}
         className="reserva-cta-btn"
         // El botón de la app: píldora (o la forma de botón del estudio) de 52,
         // a todo el ancho, en la marca. Sin versales: «RESERVAR» gritaba al
@@ -2164,7 +2243,7 @@ function BookingSheet({
               <button
                 type="button"
                 onClick={() => { onSelectSpot(null); onReservar(); }}
-                disabled={enviando}
+                disabled={enviando || cobertura.comprobando || !!cobertura.rechazo}
                 style={{
                   fontSize: 11.5, fontWeight: 700, color: MARCA_TEXTO, background: 'none', border: 'none',
                   padding: 0, cursor: enviando ? 'default' : 'pointer', textDecoration: 'underline', textUnderlineOffset: 3,

@@ -119,7 +119,7 @@ export async function reservarPruebaGratis(p: {
     const res = await fetch('/api/public/reserva', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
-      body: JSON.stringify({ accion: 'crear', studioId: p.studioId, sesionId: p.sesionId, spotId: p.spotId, pruebaPlanId: p.pruebaPlanId }),
+      body: JSON.stringify({ accion: 'crear', origen: 'app', studioId: p.studioId, sesionId: p.sesionId, spotId: p.spotId, pruebaPlanId: p.pruebaPlanId }),
     });
     const cuerpo = await res.json().catch(() => null);
     if ((cuerpo as { codigo?: unknown } | null)?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();

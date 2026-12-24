@@ -151,6 +151,8 @@ export type FormularioPlan = {
   cancelacionTardiaGastaClase: boolean;
   /** Solo cuotas MENSUALES con máximo al mes: la clase fija se para al llegar a él. */
   plazaFijaRespetaLimiteMensual: boolean;
+  /** Solo con reparto: sus clientas pueden tener clase fija. Ausente = apagado. */
+  plazaFijaConReparto?: boolean;
   /** «Repartir por actividad» (solo cuotas de un mes). null = cuota normal. `sesiones` en texto, como el resto. */
   reparto: FilaReparto[] | null;
   /** Vacío = el plan vale para todas las clases (lo de siempre). */
@@ -269,6 +271,7 @@ export function planAFormulario(p: PlanTarifa): FormularioPlan {
     limiteMensual: texto(p.limiteMensual),
     cancelacionTardiaGastaClase: p.cancelacionTardiaGastaClase ?? false,
     plazaFijaRespetaLimiteMensual: p.plazaFijaRespetaLimiteMensual ?? false,
+    plazaFijaConReparto: p.plazaFijaConReparto ?? false,
     reparto: p.repartoSesiones?.map(g => ({ id: g.id, sesiones: String(g.sesiones), tipos: [...g.tipos] })) ?? null,
     tiposClaseIds: p.tiposClaseIds ?? [],
     limitePorTipo: Object.fromEntries(
@@ -343,6 +346,8 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     plazaFijaRespetaLimiteMensual: f.tipo === 'MENSUAL' && !reparto && f.plazaFijaRespetaLimiteMensual && enteroPositivo(f.limiteMensual) !== null,
     // Siempre se emite: en la edición lo `undefined` no se escribe, y quitar el reparto tiene que borrarlo.
     repartoSesiones: reparto,
+    // Solo se emite con reparto: sin él no significa nada.
+    ...(reparto ? { plazaFijaConReparto: f.plazaFijaConReparto === true } : {}),
     // Con reparto, lo que cubre la tarifa es la unión de sus filas.
     tiposClaseIds: reparto ? reparto.flatMap(g => g.tipos) : f.tiposClaseIds,
     // Solo de los tipos MARCADOS: un número dejado atrás al desmarcar no puede

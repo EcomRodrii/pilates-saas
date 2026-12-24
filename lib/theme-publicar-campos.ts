@@ -19,11 +19,13 @@ import type { AppAlumna } from './theme-schema.ts';
 export const CAMPOS_PUBLICABLES = [
   'primary', 'secondary', 'faviconUrl', 'appAlumna',
   'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
+  'reservarSinInstructor', 'reservarFiltroDesplegable',
 ] as const;
 
 export type CamposPublicables = Partial<{
   primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna;
   reservarLogoHorizontal: boolean; reservarFotoAncha: boolean; reservarSinDescripcion: boolean;
+  reservarSinInstructor: boolean; reservarFiltroDesplegable: boolean;
 }>;
 
 /**

@@ -29,7 +29,11 @@ import { useSociaSession } from '@/lib/use-socia-session';
 import { PlanTarifa, type Reserva, type TipoPlan } from '@/lib/types';
 import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
-import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera } from '@/lib/reservar/cobertura';
+import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
+import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
+import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
+import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
+import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 import {
   contarReservasActivasFuturas,
   aperturaPendiente, heredaOverride, instanteDeApertura, puedeReservarPorAntelacionMaxima, puedeReservarPorVentanaMinima,
@@ -192,7 +196,7 @@ function makeGoogleCalUrl(s: SesionRich, estudioNombre: string, estudioDireccion
     action: 'TEMPLATE',
     text: s.tipo?.nombre ?? 'Clase Pilates',
     dates: `${aFechaCal(s.inicio)}/${aFechaCal(s.fin)}`,
-    details: `Instructor: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
+    details: [s.instructor && `Instructor: ${s.instructor.nombre}`, s.sala && `Sala: ${s.sala.nombre}`].filter(Boolean).join(' · '),
     location: `${estudioNombre} · ${estudioDireccion}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -691,7 +695,13 @@ export default function ReservarPage() {
   // Chips de instructora — mismo criterio que "El equipo" (`queImparten`):
   // solo quien de verdad da clases (quita recepción/gerencia y bajas), para
   // no ofrecer un filtro que siempre da cero resultados.
-  const instructoresVisibles = useMemo(() => queImparten(instructores), [instructores]);
+  // Lo público sin nombres de instructor, si el estudio lo pide: las asignaciones siguen igual, solo no se enseñan.
+  // Las citas no: ahí se elige con quién.
+  const instructoresPublicos = useMemo(
+    () => (presentacionReservar.sinInstructor ? [] : instructores),
+    [instructores, presentacionReservar.sinInstructor],
+  );
+  const instructoresVisibles = useMemo(() => queImparten(instructoresPublicos), [instructoresPublicos]);
   // Chips combinados tipo+instructora del bloque sticky (diseño "Tentare
   // Portal Reservas"): "Todas" + un chip por tipo + un chip por instructora,
   // en una sola fila — dos filtros independientes (`filtroTipo`/
@@ -918,6 +928,8 @@ export default function ReservarPage() {
   // Estudio sin menores: declaración «18 años o más» de la invitada (sí/no; no se guarda).
   const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const [mayorDeEdadDecl, setMayorDeEdadDecl] = useState(false);
+  // Solo al dar de alta: quien ya tiene ficha firma los términos sin declarar la edad.
+  const pideEdadEnContrato = exigeMayorDeEdad && !socia?.socioId;
 
   // Documento legal a mostrar en modal (texto renderizado por React → escapado;
   // sustituye al document.write con HTML sin escapar, que era un vector XSS).
@@ -1049,6 +1061,10 @@ export default function ReservarPage() {
     }
   }, [overlayEmbebidoAbierto, slug]);
   // Callback estable para el calendario (su efecto interno lo lleva en deps).
+  const consultarCobertura = useCallback(
+    (sesionId: string) => consultarCoberturaPublica('', studio?.id ?? '', sesionId),
+    [studio?.id],
+  );
   const alCambiarFicha = useCallback(
     (abierta: boolean, slotId: string | null) => setFichaAbiertaSlotId(abierta ? slotId : null),
     [],
@@ -1276,7 +1292,7 @@ export default function ReservarPage() {
   const sesionesRich = useMemo(() => {
     const tiposById = new Map(tiposClase.map(t => [t.id, t]));
     const salasById = new Map(salas.map(x => [x.id, x]));
-    const instrById = new Map(instructores.map(i => [i.id, i]));
+    const instrById = new Map(instructoresPublicos.map(i => [i.id, i]));
     const ocupadasPorSesion = new Map<string, number>();
     for (const r of reservas) {
       if (r.estado === 'CANCELADA') continue;
@@ -1299,7 +1315,7 @@ export default function ReservarPage() {
       instructorOriginalNombre: instrById.get(originalPorSesion.get(s.id) ?? '')?.nombre ?? null,
       ocupadas: ocupadasPorSesion.get(s.id) ?? 0,
     }));
-  }, [sesiones, tiposClase, salas, instructores, reservas, sustitucionesConfirmadas, aforoApartadas]);
+  }, [sesiones, tiposClase, salas, instructoresPublicos, reservas, sustitucionesConfirmadas, aforoApartadas]);
 
   // La banda de cifras. Solo se cuentan datos que YA viajan en la carga
   // pública — nada se escribe a mano, y lo que no se puede contar no se pinta
@@ -1375,6 +1391,20 @@ export default function ReservarPage() {
   // vista, y el servidor decide si la persona puede estrenarla
   // (lib/billing/clase-prueba.ts): aquí nada es la puerta, todo es escaparate.
   const modoPrueba = searchParams.get('prueba') === '1';
+
+  // «Confirma tu plaza» (quien llega por los pasos, no por la ficha): antes de gastar nada se dice quién paga, con la
+  // misma consulta. La prueba no se consulta: su bono se concede al reservar.
+  const { estado: coberturaConfirm, recomprobar: recomprobarConfirm } = useCoberturaConsultada(
+    loginStep === 'confirm' && socia && bookingSesionId && !modoPrueba ? consultarCobertura : null, bookingSesionId ?? '',
+  );
+  const avisoEsperaConfirm = avisoDeEspera(coberturaConfirm);
+  // La clase en la que quien paga cambió al confirmar: hay que volver a tocar.
+  const [revisadaConfirm, setRevisadaConfirm] = useState<string | null>(null);
+  // Lo que se avisó al apuntarse a la espera: la pantalla de después no puede prometer lo contrario.
+  const [avisoApuntada, setAvisoApuntada] = useState<string | null>(null);
+  const revisandoRef = useRef(false);
+  // El «vuelve a confirmar» es de esa apertura: al cerrar o cambiar de clase se olvida.
+  if (revisadaConfirm && revisadaConfirm !== bookingSesionId) setRevisadaConfirm(null);
   const ofertasPrueba = useMemo(
     () => (modoPrueba ? planesTarifa.filter(p => p.activo && p.esPrueba === true).sort((a, b) => a.precio - b.precio) : []),
     [modoPrueba, planesTarifa],
@@ -1493,6 +1523,7 @@ export default function ReservarPage() {
             : notaCobertura(cobertura(s.tipoClaseId)),
           coberturaCorta: modoPrueba ? null : textoCoberturaCorto(cobertura(s.tipoClaseId)),
           coberturaTextoListaEspera: textoCoberturaListaEspera(cobertura(s.tipoClaseId)),
+          pagoPrevisto: modoPrueba ? null : pagoPrevisto(cobertura(s.tipoClaseId)),
         } satisfies ReservaSlot;
       });
   }, [sesionesRich, nowMs, configWidget, modoPrueba, ofertaPruebaPara, filtroTipo, filtroNivel, filtroHorario, filtroDias, filtroInstructor, filtroSala, busqueda, filtroObjetivo, miReservaPorSesion, ocupadasPorSesion, spotsActivosPorSala, spotsOcupadosPorSesion, cobertura, studio?.reservaAntelacionMaximaDias, studio?.reservaAntelacionHora]);
@@ -2300,6 +2331,7 @@ export default function ReservarPage() {
     if (firmando || firmandoRef.current) return;
     firmandoRef.current = true;
     setFirmando(true);
+    setGateError('');
     try {
       if (socia?.socioId) {
         const res = await updateSocio(socia.socioId, {
@@ -2404,6 +2436,20 @@ export default function ReservarPage() {
     } finally {
       confirmandoRef.current = false;
       setConfirmando(false);
+    }
+  }
+
+  async function confirmarTrasRevisar() {
+    if (revisandoRef.current) return;
+    revisandoRef.current = true;
+    try {
+      const sigue = await recomprobarConfirm();
+      setRevisadaConfirm(sigue ? null : bookingSesionId);
+      if (!sigue) return;
+      setAvisoApuntada(avisoEsperaConfirm);
+      await handleConfirm();
+    } finally {
+      revisandoRef.current = false;
     }
   }
 
@@ -3718,6 +3764,7 @@ export default function ReservarPage() {
                   onCambiarSemana={setLunesHorarioSemana}
                   onElegir={elegirClaseSemana}
                   filtros={filtrosChipsClases}
+                  filtroDesplegable={presentacionReservar.filtroDesplegable}
                   cargando={!dataLoaded}
                   error={dataLoaded && errorPublico ? { onReintentar: recargarPublico } : undefined}
                   vacio={{
@@ -3747,6 +3794,7 @@ export default function ReservarPage() {
                 // tira de 10 días.
                 estiloDias={configWidget?.diseno === 'ligero' ? 'grid' : 'dias'}
                 filtrosChips={filtrosChipsClases}
+                filtroDesplegable={presentacionReservar.filtroDesplegable}
                 vistaInicial={configWidget?.vistaInicial ?? 'todo'}
                 ocultarPrecio={configWidget?.ocultarPrecio ?? false}
                 ocultarNivel={configWidget?.ocultarNivel ?? false}
@@ -3777,6 +3825,8 @@ export default function ReservarPage() {
                 direccionEstudio={studio?.direccion ?? null}
                 loading={!dataLoaded}
                 onReservar={handleReservarCalendario}
+                consultarCobertura={autenticado && socia ? consultarCobertura : undefined}
+                hrefOpciones={`/portal/${slug}/comprar`}
                 onCancelar={cancelarReserva}
                 onAceptarOferta={aceptarOfertaEspera}
                 cancelacionVentanaHoras={studio?.cancelacionVentanaHoras}
@@ -3982,10 +4032,10 @@ export default function ReservarPage() {
                 de diseño) — solo foto, nombre y lo que imparte; una tarjeta
                 pensada para escanear el equipo de un vistazo, no para leerlo.
                 El mismo carrusel que el widget «Instructoras». */}
-            {queImparten(instructores).length > 0 && (
+            {queImparten(instructoresPublicos).length > 0 && (
               <div style={{ marginTop: 38 }}>
                 <EquipoPublico
-                  instructores={instructores} sesiones={sesiones} tiposClase={tiposClase}
+                  instructores={instructoresPublicos} sesiones={sesiones} tiposClase={tiposClase}
                   etiqueta="El equipo" cabecera={<div style={eyebrow(9)}>EL EQUIPO</div>} compacta
                 />
               </div>
@@ -4042,7 +4092,7 @@ export default function ReservarPage() {
                 return (
                   <MiCuenta
                     t={tokensCalendario} secciones={['bonos', 'perfil']} socio={socioCompleto}
-                    reservas={reservas} sesiones={sesiones} tiposClase={tiposClase} salas={salas} instructores={instructores}
+                    reservas={reservas} sesiones={sesiones} tiposClase={tiposClase} salas={salas} instructores={instructoresPublicos}
                     suscripciones={suscripciones} planesTarifa={planesTarifa}
                     onCancelar={cancelarReserva} onAceptarOferta={aceptarOfertaEspera}
                     onActualizarPerfil={(cambios) => updateSocio(socia.socioId, cambios)}
@@ -4080,8 +4130,9 @@ export default function ReservarPage() {
         {tab === 'equipo' && (
           <div style={{ padding: `${cq(28, 3.4, 44)} 0 ${cq(36, 5, 64)}` }}>
             <EquipoPublico
-              instructores={instructores} sesiones={sesiones} tiposClase={tiposClase}
+              instructores={instructoresPublicos} sesiones={sesiones} tiposClase={tiposClase}
               etiqueta="Nuestro equipo"
+              vacio={presentacionReservar.sinInstructor ? 'El estudio no publica su equipo.' : undefined}
               cabecera={<h2 style={{ fontFamily: serif, fontWeight: pesoTitular('normal'), fontSize: cq(28, 6.5, 34), lineHeight: 1 }}>Nuestro equipo</h2>}
             />
           </div>
@@ -4633,7 +4684,7 @@ export default function ReservarPage() {
                   {esperaPos && (
                     <p className="text-[var(--portal-muted-2)] text-sm mt-1">Eres la <span className="font-bold text-[var(--portal-ink)]">nº {esperaPos}</span> en la lista.</p>
                   )}
-                  <p className="text-[var(--portal-muted-2)] text-sm mt-1">{textosReservar.listaEspera || 'Si se libera una plaza, te avisaremos por email.'}</p>
+                  <p className="text-[var(--portal-muted-2)] text-sm mt-1">{avisoApuntada ?? (textosReservar.listaEspera || 'Si se libera una plaza, te avisaremos por email.')}</p>
                 </div>
                 <button onClick={closeBooking}
                   className={BOTON_SECUNDARIO}>
@@ -4761,6 +4812,7 @@ export default function ReservarPage() {
                 estudioNombre={estudioNombre}
                 ocultarNombreEstudio={!embedMode}
                 estudioDireccion={studio?.direccion ?? ''}
+                sede={studio ? { slug, nombre: studio.nombre, direccion: studio.direccion ?? '', ciudad: studio.ciudad ?? '' } : null}
                 studioId={studio?.id ?? ''}
                 clase={{
                   nombre: bookingSesion.tipo?.nombre ?? '',
@@ -4940,6 +4992,20 @@ export default function ReservarPage() {
                     He leído y acepto los términos de servicio y la política de privacidad.
                   </span>
                 </label>
+                {/* Sin esta casilla, el alta de un estudio sin menores se rechazaba siempre. */}
+                {pideEdadEnContrato && (
+                  <label className="flex items-start gap-2.5 mb-4 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={mayorDeEdadDecl}
+                      onChange={e => setMayorDeEdadDecl(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--portal-ink)]"
+                    />
+                    <span className="text-[var(--portal-ink)] text-xs leading-relaxed">
+                      Tengo 18 años o más. {studio?.nombre ?? 'El estudio'} no admite menores; es una declaración tuya, no te pedimos ningún documento.
+                    </span>
+                  </label>
+                )}
                 <label className="flex items-start gap-2.5 mb-1 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -4955,12 +5021,17 @@ export default function ReservarPage() {
                   <summary className="cursor-pointer text-[var(--portal-ink)] font-medium">Qué acepto</summary>
                   {textoConsentimientoMarketing({ nombre: studio?.nombre })}
                 </details>
+                {gateError && (
+                  <div role="alert" className="mb-3 px-4 py-3 rounded-xl text-sm text-destructive bg-destructive/10 border border-destructive/30" style={{ color: colorPeligro }}>
+                    {gateError}
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button onClick={() => setLoginStep('login')}
                     className={`${BOTON_SECUNDARIO} flex-1`}>
                     Volver
                   </button>
-                  <button onClick={handleSignContract} disabled={!terminosAceptados || firmando}
+                  <button onClick={handleSignContract} disabled={!terminosAceptados || (pideEdadEnContrato && !mayorDeEdadDecl) || firmando}
                     className={`${BOTON_PRIMARIO} flex-[2]`}
                     style={{ backgroundColor: PRIMARY }}>
                     {firmando ? 'Guardando…' : 'Aceptar y continuar →'}
@@ -4996,7 +5067,7 @@ export default function ReservarPage() {
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
-                      Clase llena — lista de espera. {textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
+                      Clase llena — lista de espera. {avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
                     </p>
                   )}
                   {(() => {
@@ -5110,7 +5181,37 @@ export default function ReservarPage() {
                     })()}
                   </div>
                 )}
-                <button onClick={handleConfirm} disabled={confirmando}
+                {(() => {
+                  // Con la clase llena el aviso ya va arriba, en la línea de la lista de espera.
+                  if (avisoEsperaConfirm && bookingSesion.ocupadas >= bookingSesion.aforoMaximo) return null;
+                  const previsto = pagoPrevisto(cobertura(bookingSesion.tipoClaseId));
+                  const vista = vistaCobertura(coberturaConfirm, { hora: fmtTime(bookingSesion.inicio), nombre: '', visto: previsto?.origen ?? 'bono' });
+                  if (!vista) return null;
+                  if (vista.tipo === 'rechazo') {
+                    return (
+                      <div role="status" data-testid="confirmar-no-puede" className="mb-3 px-4 py-3 rounded-xl text-sm text-destructive bg-destructive/10 border border-destructive/30" style={{ color: colorPeligro }}>
+                        {vista.mensaje}
+                        {seArreglaComprandoPorCodigo(vista.codigo) && (
+                          <>
+                            {' '}
+                            <a href={`/portal/${slug}/comprar`} {...(embedMode ? { target: '_blank', rel: 'noopener' } : {})}
+                              className="font-semibold underline underline-offset-2">Comprar un bono</a>
+                          </>
+                        )}
+                      </div>
+                    );
+                  }
+                  return (
+                    <p role="status" data-testid="confirmar-como-pagas" className="mb-3 text-[var(--portal-ink)] text-sm font-medium text-center">
+                      {[vista.nombre, vista.detalle].filter(Boolean).join(' · ')}
+                    </p>
+                  );
+                })()}
+                {revisadaConfirm === bookingSesionId && !(coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede) && (
+                  <p role="status" className="mb-3 text-warning text-xs font-medium text-center">Revisa cómo vienes y vuelve a confirmar.</p>
+                )}
+                <button onClick={() => void confirmarTrasRevisar()}
+                  disabled={confirmando || coberturaConfirm.fase === 'comprobando' || (coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede)}
                   className={BOTON_PRIMARIO}
                   style={{ backgroundColor: PRIMARY }}>
                   {confirmando
@@ -5120,7 +5221,8 @@ export default function ReservarPage() {
                     // puede prometer una plaza confirmada cuando en realidad
                     // apunta a lista de espera. Ver docs/cro-analytics-widget-diseno.md §5.3.
                     : bookingSesion.ocupadas >= bookingSesion.aforoMaximo
-                      ? 'Avísame si se libera un hueco'
+                      // Con aviso puede que no haya plaza que ofrecerle: el botón no promete avisar.
+                      ? (avisoEsperaConfirm ? 'Apuntarme a la lista de espera' : 'Avísame si se libera un hueco')
                       : 'Confirmar reserva'}
                 </button>
               </div>
