@@ -92,7 +92,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
       const r = await leerSesionGestion();
       if (!vivo) return;
       if (r.tipo === 'sin-sesion') { irAlLogin(); return; }
-      if (r.tipo === 'ok' && (r.sesion.studioId !== sesion.studioId || r.sesion.rol !== sesion.rol)) {
+      const otra = r.tipo === 'ok'
+        && (r.sesion.userId !== sesion.userId || r.sesion.studioId !== sesion.studioId || r.sesion.rol !== sesion.rol);
+      if (otra) {
         vaciarCache(almacen());
         window.location.assign(INICIO_MANAGER);
       }

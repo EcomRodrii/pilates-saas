@@ -220,6 +220,12 @@ test('instructor: desde «Más» ficha, apunta una ausencia y marca su disponibi
   expect(registro.sinSembrar).toEqual([]);
 });
 
+test('las pantallas del instructor no son para el resto: vuelven a Hoy', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  await page.goto('/manager/fichar');
+  await expect(page).toHaveURL(/\/manager\/hoy/, { timeout: 60_000 });
+});
+
 test('sin red: abre con lo último leído, dice desde cuándo y no ofrece marcar', async ({ page, context }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');
