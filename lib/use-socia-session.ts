@@ -100,6 +100,8 @@ export function useSociaSession(slug: string) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sb.access_token}` },
         body: JSON.stringify({ slug }),
+        // Una red que no contesta acaba en el mismo aviso que un 5xx, no en «Comprobando…» para siempre.
+        signal: AbortSignal.timeout(15_000),
       });
       if (res.ok) {
         const data = await res.json() as SociaSesion;

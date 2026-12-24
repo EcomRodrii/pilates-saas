@@ -1344,6 +1344,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       if (!ordenPublicoRef.current.vale(turno)) return;
       if (!pub || pub.error) { setErrorPublico(true); setDataLoaded(true); return; }
       ordenPublicoRef.current.aplicar(turno);
+      setErrorPublico(false); // pudo fallar otra carga mientras esta venía
       // El horario de apertura viaja aparte (sale de `studio_horario`, no de
       // una columna de `studios`) y se pega aquí para que el portal lo lea
       // donde ya lo espera: `studio.horarioSemana`, la misma forma que usa el

@@ -823,14 +823,26 @@ export default function ReservarPage() {
   // Persiste nombre/email/móvil mientras escribe, SOLO para invitadas (una
   // socia autenticada ya trae sus datos de `socia`, no necesita este caché).
   useEffect(() => {
-    if (autenticado) return;
+    if (autenticado || sesionCargando) return;
     if (!loginForm.nombre && !loginForm.email && !loginForm.telefono) return;
     try {
       sessionStorage.setItem('reservar-datos-invitada', JSON.stringify({
         nombre: loginForm.nombre, email: loginForm.email, telefono: loginForm.telefono,
       }));
     } catch { /* sessionStorage inaccesible: el formulario sigue funcionando, solo sin recordar */ }
-  }, [autenticado, loginForm.nombre, loginForm.email, loginForm.telefono]);
+  }, [autenticado, sesionCargando, loginForm.nombre, loginForm.email, loginForm.telefono]);
+  // Lo escrito (o rellenado) con una cuenta no le sirve a la siguiente, ni a
+  // quien use el dispositivo tras cerrar sesión. Va después del efecto de
+  // arriba: en ese mismo render puede haber guardado los datos de la anterior.
+  const socioAnteriorRef = useRef<string | null>(null);
+  useEffect(() => {
+    const actual = socia?.socioId ?? null;
+    const anterior = socioAnteriorRef.current;
+    socioAnteriorRef.current = actual;
+    if (anterior === null || anterior === actual) return;
+    setLoginForm({ nombre: '', apellidos: '', email: '', telefono: '' });
+    try { sessionStorage.removeItem('reservar-datos-invitada'); } catch { /* inaccesible: no había nada guardado */ }
+  }, [socia]);
   const [loginStep, setLoginStep] = useState<Step>('login');
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §3/§4).
   const [datosPlan, setDatosPlan] = useState<PlanTarifa | null>(null);
@@ -1243,7 +1255,10 @@ export default function ReservarPage() {
     if (bookingSesionId === null || firmando || confirmando) return;
     if (sesionCargando) {
       // Otra cuenta a mitad de reserva: lo ya decidido era de la anterior.
-      if (loginStep === 'registro' || loginStep === 'contrato' || loginStep === 'confirm') openBooking(bookingSesionId);
+      // Y quien iba a pagar como invitada y entra, puede tener bono: se vuelve a
+      // decidir, salvo que ya haya un cobro preparado.
+      const pagoSinEmpezar = loginStep === 'datos' && !datosClientSecret && !datosCargando;
+      if (loginStep === 'registro' || loginStep === 'contrato' || loginStep === 'confirm' || pagoSinEmpezar) openBooking(bookingSesionId);
       return;
     }
     if (errorSesion) return;
@@ -1944,7 +1959,7 @@ export default function ReservarPage() {
     setDatosError('');
     setDatosInfoAdicional({ genero: '', comoConociste: '', codigoPostal: '', fechaNacimiento: '' });
     setPagoWebSinLogin(false);
-    pasoPendienteRef.current = sesionCargando;
+    pasoPendienteRef.current = sesionCargando || errorSesion;
     if (sesionCargando) {
       setLoginStep('login'); // «Comprobando tu cuenta…»; lo decide el efecto de arriba
     } else if (errorSesion) {
@@ -4847,7 +4862,11 @@ export default function ReservarPage() {
                         onChange={e => codigoCorreo.escribir(e.target.value)}
                         className="w-full rounded-xl px-4 py-3 text-base text-center tracking-[0.3em] text-[var(--portal-ink)] placeholder:tracking-normal placeholder:text-[var(--portal-muted)] outline-none border border-[var(--portal-line)] focus:border-[var(--portal-ink)] transition-colors"
                         style={{ backgroundColor: 'var(--portal-surface-2)' }} />
-                      {codigoCorreo.error && <p role="alert" className="text-destructive text-sm" style={{ color: colorPeligro }}>{codigoCorreo.error}</p>}
+                      {(codigoCorreo.error || (errorSesion && !sesionCargando)) && (
+                        <p role="alert" className="text-destructive text-sm" style={{ color: colorPeligro }}>
+                          {codigoCorreo.error || 'No hemos podido comprobar tu cuenta. Vuelve a las clases y elígela otra vez.'}
+                        </p>
+                      )}
                       <button type="submit" disabled={codigoCorreo.verificando || sesionCargando} className={BOTON_PRIMARIO}>
                         {codigoCorreo.verificando || sesionCargando ? 'Comprobando…' : 'Entrar con el código'}
                       </button>

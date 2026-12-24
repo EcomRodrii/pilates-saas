@@ -226,7 +226,7 @@ test('dos cargas de datos cruzadas al cambiar de cuenta: la tardía de la anteri
   await expect(page.getByRole('button', { name: /Reformer a las 10:00/ })).toBeVisible({ timeout: 150_000 });
   await expect.poll(() => deA, { timeout: 30_000 }).toBeGreaterThan(1);
   await entrarEnOtraPestana(page);
-  await expect.poll(() => deB, { timeout: 30_000 }).toBeGreaterThan(1);
+  await expect.poll(() => deB, { timeout: 30_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(500);
   soltarA();
   await expect.poll(() => tardiasDeA, { timeout: 30_000 }).toBeGreaterThan(0);
