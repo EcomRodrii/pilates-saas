@@ -63,19 +63,18 @@ test('un servidor que no manda el total: el botón sigue con el precio del plan 
 
 // ── La pestaña de planes (el widget «Planes y precios») ─────────────────────
 
-async function abrirPlanes(page: Page) {
+const BONO_10 = { id: 'plan-bono', studioId: STUDIO_ID, nombre: 'Bono 10 clases', tipo: 'BONO', precio: 150, sesiones: 10, activo: true };
+
+async function abrirPlanes(page: Page, soloEste?: { nombre: string } & Record<string, unknown>) {
   await page.clock.install({ time: new Date(`${AHORA}+02:00`) });
   const fixture = fixtureClaseConPlanPuntual();
-  fixture.planesTarifa = [
-    ...fixture.planesTarifa,
-    { id: 'plan-bono', studioId: STUDIO_ID, nombre: 'Bono 10 clases', tipo: 'BONO', precio: 150, sesiones: 10, activo: true },
-  ];
+  fixture.planesTarifa = (soloEste ? [soloEste] : [...fixture.planesTarifa, BONO_10]) as typeof fixture.planesTarifa;
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: STUDIO_ID }) }));
   await page.route('**/api/theme**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }) }));
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) }));
   await page.route('**/api/public/session', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sin sesión' }) }));
   await page.goto(`/reservar/${SLUG}?tab=planes&embed=1`);
-  await expect(page.getByText('Bono 10 clases')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(soloEste?.nombre ?? BONO_10.nombre)).toBeVisible({ timeout: 60_000 });
 }
 
 test('planes: un código caducado se dice ANTES de ir a Stripe, y no se sale a pagar', async ({ page }) => {
@@ -207,3 +206,24 @@ test('con matrícula y céntimos: el botón es el total del servidor (33,76 €)
   await expect(page.getByRole('button', { name: 'Pagar 33,76 € y reservar' })).toBeVisible({ timeout: 15_000 });
 });
 
+test('planes: una cuota sin sesión pide el correo antes de ir a pagar, y lo manda (I-033)', async ({ page }) => {
+  await abrirPlanes(page, { id: 'plan-cuota', studioId: STUDIO_ID, nombre: 'Cuota mensual', tipo: 'MENSUAL', precio: 49, sesiones: null, activo: true });
+  const checkouts: Record<string, unknown>[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    checkouts.push(body);
+    return r.fulfill(body.socioEmail
+      ? { status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: 'inicia-sesion', error: 'Para continuar con este correo, inicia sesión. No te hemos cobrado nada.' }) }
+      : { status: 400, contentType: 'application/json', body: JSON.stringify({ codigo: 'falta-correo', error: 'Escribe tu correo para contratar la cuota.' }) });
+  });
+
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  const correo = page.getByLabel('Escribe tu correo para contratar Cuota mensual');
+  await expect(correo).toBeVisible({ timeout: 15_000 });
+  expect(checkouts[0].socioEmail).toBeNull();
+
+  await correo.fill('persona@example.com');
+  await page.getByRole('button', { name: 'Continuar al pago' }).click();
+  await expect(page.getByText('Para continuar con este correo, inicia sesión. No te hemos cobrado nada.')).toBeVisible({ timeout: 15_000 });
+  expect(checkouts[1].socioEmail).toBe('persona@example.com');
+});

@@ -421,7 +421,7 @@ export async function POST(req: NextRequest) {
   // matrícula (que no se prorratea). «Pagar y reservar» una clase conserva su precio de siempre.
   const cobroCuota = await cobroCuotaOnline(admin, {
     studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
-    socioId, conSesion: !!body.sesionId, conRecibo: false,
+    socioId, email: socioEmail, conSesion: !!body.sesionId, conRecibo: false,
   });
   if (cobroCuota.tipo === 'rechazo') {
     return conCorsWidget(req, NextResponse.json(

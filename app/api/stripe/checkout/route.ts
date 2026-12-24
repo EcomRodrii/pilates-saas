@@ -540,7 +540,7 @@ export async function POST(req: NextRequest) {
     // (que se aplica sobre la parte que de verdad se cobra) y de la matrícula (que no se prorratea).
     const cobroCuota = await cobroCuotaOnline(admin, {
       studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
-      socioId, conSesion: !!body.sesionId, conRecibo: !!body.reciboId,
+      socioId, email: socioEmail, conSesion: !!body.sesionId, conRecibo: !!body.reciboId,
     });
     if (cobroCuota.tipo === 'rechazo') {
       return conCorsWidget(req, NextResponse.json(

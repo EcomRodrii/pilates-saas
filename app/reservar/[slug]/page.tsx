@@ -1156,6 +1156,9 @@ export default function ReservarPage() {
   // aplica el descuento al crear el checkout; aquí solo viaja el texto.
   const [mostrarCodigo, setMostrarCodigo] = useState(false);
   const [codigoDescuento, setCodigoDescuento] = useState('');
+  // Cuota comprada sin sesión: el servidor pide el correo antes de cobrar, para no vender una que no puede entregar.
+  const [cuotaSinCorreo, setCuotaSinCorreo] = useState<PlanTarifa | null>(null);
+  const [correoCuota, setCorreoCuota] = useState('');
 
   // `now` es estable entre ticks del reloj (viene de estado), así que esto no
   // necesita memo: solo cambia de identidad cuando cambia de verdad la hora.
@@ -2554,7 +2557,7 @@ export default function ReservarPage() {
           studioId: studio?.id,
           planId: plan.id,
           socioId: socia?.socioId ?? null,
-          socioEmail: socia?.email ?? null,
+          socioEmail: socia?.email ?? (plan.tipo === 'MENSUAL' ? correoCuota.trim() || null : null),
           socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
           // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
@@ -2578,7 +2581,7 @@ export default function ReservarPage() {
           bizum: true,
         }),
       });
-      const data = await res.json() as { url?: string; error?: string };
+      const data = await res.json() as { url?: string; error?: string; codigo?: string };
       if (data.url) {
         // Escapa del <iframe> del widget embebido: navegar la propia ventana
         // (window.location) mandaría el checkout de Stripe DENTRO del iframe
@@ -2591,6 +2594,8 @@ export default function ReservarPage() {
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
         (window.top ?? window).location.href = data.url;
+      } else if (data.codigo === 'falta-correo') {
+        setCuotaSinCorreo(plan);
       } else {
         setStripeError(data.error ?? 'Error al procesar el pago');
       }
@@ -2931,6 +2936,37 @@ export default function ReservarPage() {
         >
           {stripeError}
         </div>
+      )}
+      {cuotaSinCorreo && !socia && (
+        <form
+          onSubmit={e => { e.preventDefault(); void handleContratarPlan(cuotaSinCorreo); }}
+          style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center' }}
+        >
+          <label htmlFor="correo-cuota" style={{ width: '100%', textAlign: 'center', fontSize: 13, color: 'var(--portal-ink)' }}>
+            Escribe tu correo para contratar {cuotaSinCorreo.nombre}
+          </label>
+          <input
+            id="correo-cuota"
+            type="email"
+            required
+            autoFocus
+            autoComplete="email"
+            value={correoCuota}
+            onChange={e => { setCorreoCuota(e.target.value); setStripeError(null); }}
+            placeholder="tu@correo.com"
+            style={{
+              height: 40, minWidth: 220, padding: '0 12px', borderRadius: R.pillBtnXs, fontSize: 16,
+              border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)',
+            }}
+          />
+          <button
+            type="submit"
+            disabled={stripeLoading !== null}
+            style={{ height: 40, padding: '0 16px', borderRadius: R.pillBtnXs, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)' }}
+          >
+            Continuar al pago
+          </button>
+        </form>
       )}
       {/* Auditoría vs Momence: código de descuento, plegado por defecto.
           El precio final que se cobra siempre lo decide el servidor al

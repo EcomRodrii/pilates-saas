@@ -21,17 +21,21 @@ import { hoyEnEstudio } from '../utils.ts';
 import { ESTADOS_COBRABLES, esReciboCobrable } from './deuda-recibo.ts';
 import { normalizarDiasMinimos, periodoDeCuotaAnterior, prorrateoDeAlta, type ProrrateoAlta } from './prorrateo.ts';
 import { ventaCajaConPlanSinEntregar } from './primer-plan.ts';
+import { escaparLike } from '../escapar-like.ts';
 
 export type CobroCuotaOnline =
   | { tipo: 'normal' }
   | { tipo: 'prorrateo'; pr: ProrrateoAlta; importe: number }
-  | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string };
+  | { tipo: 'rechazo'; status: 400 | 409 | 503; codigo: string; error: string };
+type Rechazo = Extract<CobroCuotaOnline, { tipo: 'rechazo' }>;
 
 export interface EntradaCobroCuotaOnline {
   studioId: string;
   planId: string;
   plan: { tipo: string; precio: number; periodicidad_meses?: number | null };
   socioId: string | null;
+  /** Sin sesión: el correo con el que paga. Es como la entrega la casará con su ficha. */
+  email?: string | null;
   /** «Pagar y reservar» una clase concreta: no se prorratea. */
   conSesion: boolean;
   /** Pagar un recibo que ya se debe: no se prorratea. */
@@ -68,52 +72,88 @@ export async function tieneCuotaSinPagar(
   return (tipos ?? []).some(t => planIds.includes(t.id as string) && t.tipo === 'MENSUAL');
 }
 
+/**
+ * Lo que impide vender OTRA cuota mensual a una ficha: una viva (la misma u otra), una vencida sin pagar o una comprada
+ * en la Caja sin entregar. `null` = se le puede vender.
+ */
+async function rechazoPorSusCuotas(
+  admin: SupabaseClient, e: EntradaCobroCuotaOnline, socioId: string, hoy: string,
+): Promise<Rechazo | null> {
+  // Una cuota que ya tiene VIVA no se vuelve a comprar (19-dic-2026: se pagó dos veces, en la app y en la web).
+  // Siempre, con o sin prorrateo y con o sin clase.
+  // Y tampoco una segunda cuota mensual de OTRO plan (20-dic-2026): la misma regla que el panel y la
+  // Caja (nunca dos cuotas mensuales; cambiarla es cosa del estudio, que da de baja la anterior).
+  const { data: suyas, error } = await admin.from('suscripciones')
+    .select('id, estado, fecha_fin, plan_id').eq('studio_id', e.studioId).eq('socio_id', socioId).in('estado', ['ACTIVA', 'PAUSADA', 'CANCELADA']);
+  if (error) {
+    return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+  }
+  const vivas = (suyas ?? []).filter(s => s.estado !== 'CANCELADA');
+  const vigentes = vivas.filter(s => (s.estado === 'ACTIVA' || s.estado === 'PAUSADA') && (!s.fecha_fin || (s.fecha_fin as string) >= hoy));
+  if (vigentes.some(s => s.plan_id === e.planId)) {
+    return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa: no hace falta que la pagues otra vez.' };
+  }
+  // Antes que «ya tienes otra»: si lo que tiene es la cuota vencida sin pagar, ese es el motivo que se le dice.
+  const debe = await tieneCuotaSinPagar(admin, e.studioId, suyas ?? [], hoy);
+  if (debe === null) {
+    return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+  }
+  if (debe) {
+    return { tipo: 'rechazo', status: 409, codigo: 'cuota-sin-pagar', error: 'Tienes tu cuota sin pagar. Págala desde Pagos en tu app o habla con el estudio: no te hemos cobrado nada.' };
+  }
+  // De OTRO plan cuenta cualquier activa o pausada (también una en renovación), como el panel y la Caja.
+  const otros = [...new Set((vivas ?? []).filter(s => s.plan_id !== e.planId).map(s => s.plan_id as string | null).filter((x): x is string => Boolean(x)))];
+  if (otros.length > 0) {
+    const { data: tipos, error: errTipos } = await admin.from('planes_tarifa').select('id, tipo').eq('studio_id', e.studioId).in('id', otros);
+    if (errTipos) {
+      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+    }
+    if ((tipos ?? []).some(t => otros.includes(t.id as string) && t.tipo === 'MENSUAL')) {
+      return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes otra cuota mensual activa. Para cambiarla, habla con el estudio: no te hemos cobrado nada.' };
+    }
+  }
+  // Una cuota comprada en el estudio (Caja) y aún sin entregar también cuenta.
+  const enCaja = await ventaCajaConPlanSinEntregar(admin, e.studioId, socioId, { soloMensual: true });
+  if (enCaja === null) {
+    return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+  }
+  if (enCaja) {
+    return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes una cuota comprada en el estudio pendiente de activar. Habla con el estudio: no te hemos cobrado nada.' };
+  }
+  return null;
+}
+
+/**
+ * Sin sesión, la entrega casa el pago con la ficha de ese correo: si a esa ficha no se le puede vender otra cuota, se
+ * cobraría sin entregar. No se cobra, y la respuesta es la MISMA sea cual sea el motivo, para no contar a quien
+ * escribe un correo ajeno si hay ficha, cuota o deuda.
+ */
+async function rechazoAInvitada(admin: SupabaseClient, e: EntradaCobroCuotaOnline, hoy: string): Promise<Rechazo | null> {
+  const correo = e.email?.trim();
+  if (!correo || correo.includes('*')) {
+    return { tipo: 'rechazo', status: 400, codigo: 'falta-correo', error: 'Escribe tu correo para contratar la cuota.' };
+  }
+  const sinComprobar: Rechazo = { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar la compra. Inténtalo en un momento: no te hemos cobrado nada.' };
+  const { data, error } = await admin.from('socios')
+    .select('id').eq('studio_id', e.studioId).ilike('email', escaparLike(correo)).is('borrado_en', null).limit(1);
+  if (error) return sinComprobar;
+  const ficha = (data?.[0] as { id?: string } | undefined)?.id;
+  if (!ficha) return null;
+  const rechazo = await rechazoPorSusCuotas(admin, e, ficha, hoy);
+  if (!rechazo) return null;
+  if (rechazo.status === 503) return sinComprobar;
+  return { tipo: 'rechazo', status: 409, codigo: 'inicia-sesion', error: 'Para continuar con este correo, inicia sesión. No te hemos cobrado nada.' };
+}
+
 export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuotaOnline): Promise<CobroCuotaOnline> {
   if (e.conRecibo) return { tipo: 'normal' };
   const hoy = e.hoyISO ?? hoyEnEstudio();
 
-  // Una cuota que ya tiene VIVA no se vuelve a comprar (19-dic-2026: se pagó dos veces, en la app y en la web).
-  // Siempre, con o sin prorrateo y con o sin clase. Solo con la clienta identificada por su sesión (ver abajo).
-  if (e.plan.tipo === 'MENSUAL' && e.socioId) {
-    // Y tampoco una segunda cuota mensual de OTRO plan (20-dic-2026): la misma regla que el panel y la
-    // Caja (nunca dos cuotas mensuales; cambiarla es cosa del estudio, que da de baja la anterior).
-    const { data: suyas, error } = await admin.from('suscripciones')
-      .select('id, estado, fecha_fin, plan_id').eq('studio_id', e.studioId).eq('socio_id', e.socioId).in('estado', ['ACTIVA', 'PAUSADA', 'CANCELADA']);
-    if (error) {
-      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
-    }
-    const vivas = (suyas ?? []).filter(s => s.estado !== 'CANCELADA');
-    const vigentes = vivas.filter(s => (s.estado === 'ACTIVA' || s.estado === 'PAUSADA') && (!s.fecha_fin || (s.fecha_fin as string) >= hoy));
-    if (vigentes.some(s => s.plan_id === e.planId)) {
-      return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa: no hace falta que la pagues otra vez.' };
-    }
-    // Antes que «ya tienes otra»: si lo que tiene es la cuota vencida sin pagar, ese es el motivo que se le dice.
-    const debe = await tieneCuotaSinPagar(admin, e.studioId, suyas ?? [], hoy);
-    if (debe === null) {
-      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
-    }
-    if (debe) {
-      return { tipo: 'rechazo', status: 409, codigo: 'cuota-sin-pagar', error: 'Tienes tu cuota sin pagar. Págala desde Pagos en tu app o habla con el estudio: no te hemos cobrado nada.' };
-    }
-    // De OTRO plan cuenta cualquier activa o pausada (también una en renovación), como el panel y la Caja.
-    const otros = [...new Set((vivas ?? []).filter(s => s.plan_id !== e.planId).map(s => s.plan_id as string | null).filter((x): x is string => Boolean(x)))];
-    if (otros.length > 0) {
-      const { data: tipos, error: errTipos } = await admin.from('planes_tarifa').select('id, tipo').eq('studio_id', e.studioId).in('id', otros);
-      if (errTipos) {
-        return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
-      }
-      if ((tipos ?? []).some(t => otros.includes(t.id as string) && t.tipo === 'MENSUAL')) {
-        return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes otra cuota mensual activa. Para cambiarla, habla con el estudio: no te hemos cobrado nada.' };
-      }
-    }
-    // Una cuota comprada en el estudio (Caja) y aún sin entregar también cuenta.
-    const enCaja = await ventaCajaConPlanSinEntregar(admin, e.studioId, e.socioId, { soloMensual: true });
-    if (enCaja === null) {
-      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
-    }
-    if (enCaja) {
-      return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes una cuota comprada en el estudio pendiente de activar. Habla con el estudio: no te hemos cobrado nada.' };
-    }
+  if (e.plan.tipo === 'MENSUAL') {
+    const rechazo = e.socioId
+      ? await rechazoPorSusCuotas(admin, e, e.socioId, hoy)
+      : await rechazoAInvitada(admin, e, hoy);
+    if (rechazo) return rechazo;
   }
   if (e.conSesion) return { tipo: 'normal' };
 
