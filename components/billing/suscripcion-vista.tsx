@@ -1,5 +1,6 @@
 'use client';
 
+import { useSegundoPasoNetwork } from '@/lib/auth/segundo-paso-network';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -141,6 +142,8 @@ function AvisoAlPasarACadena({ opciones }: { opciones: OpcionesDePlan | null | u
  */
 export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   const { session, loading } = useAuth();
+  // Fuera del armazón del panel: con la verificación en dos pasos sin pasar, sus rutas darían 401.
+  useSegundoPasoNetwork();
   const router = useRouter();
   const [estado, setEstado] = useState<EstadoBilling | null>(null);
   const [cargando, setCargando] = useState(true);

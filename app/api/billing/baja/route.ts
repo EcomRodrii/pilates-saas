@@ -40,13 +40,12 @@ export async function POST(req: NextRequest) {
     if (r.status === 200) {
       const { plan, intervalo } = r.body as { plan: string | null; intervalo: string | null };
       if (accion === 'reactivar') capturar(studioId, { nombre: 'baja_reactivada', props: { plan, intervalo } });
-      else {
-        capturar(studioId, { nombre: 'baja_programada', props: { plan, intervalo, motivo: motivo.codigo } });
-        // La baja ya está hecha: si el correo falla aquí, lo reintenta el webhook de ese mismo cambio.
-        await avisarBajaDeSuscripcion(admin, stripe, subscriptionId).catch((err) => {
-          Sentry.captureException(err, { tags: { area: 'billing', tipo: 'correo-baja' } });
-        });
-      }
+      else capturar(studioId, { nombre: 'baja_programada', props: { plan, intervalo, motivo: motivo.codigo } });
+      // Envía el correo de la baja, o quita su constancia al reactivar. El cambio ya está hecho: si
+      // esto falla, lo reintenta el webhook de ese mismo cambio.
+      await avisarBajaDeSuscripcion(admin, stripe, subscriptionId).catch((err) => {
+        Sentry.captureException(err, { tags: { area: 'billing', tipo: 'correo-baja' } });
+      });
     }
     return NextResponse.json(r.body, { status: r.status });
   } catch (err) {

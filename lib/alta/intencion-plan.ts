@@ -75,9 +75,15 @@ export function destinoConIntencion(destino: string | null | undefined, i: Inten
 
 /** Lo que se guarda en la cuenta con el alta pendiente (`user_metadata`), para el enlace del correo. */
 export const METADATO_PLAN = 'plan_elegido';
-export function intencionDelMetadato(v: unknown): IntencionPlan | null {
-  const d = v as { plan?: string; intervalo?: string } | null | undefined;
-  return d ? intencionDe(d.plan, d.intervalo) : null;
+export function metadatoDe(i: IntencionPlan, ahora = Date.now()) {
+  return { ...i, guardado: ahora };
+}
+
+/** Caduca como el borrador: si no llegó a borrarse al montar el estudio, no persigue a nadie meses después. */
+export function intencionDelMetadato(v: unknown, ahora = Date.now()): IntencionPlan | null {
+  const d = v as { plan?: string; intervalo?: string; guardado?: unknown } | null | undefined;
+  if (!d || typeof d.guardado !== 'number' || ahora - d.guardado > CADUCA_MS) return null;
+  return intencionDe(d.plan, d.intervalo);
 }
 
 const CLAVE_VUELTA = 'tentare:plan-vuelta-oauth';

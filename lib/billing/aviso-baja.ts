@@ -1,10 +1,10 @@
 // El correo «has programado la baja», UNO por baja y venga de donde venga (nuestra pantalla, el
 // portal de Stripe, el panel o soporte). Sin red propia, para probarlo con `node --test`.
 //
-// La constancia de «ya avisado» vive en la propia suscripción de Stripe (`metadata.bajaAvisada`):
-// guarda cuándo se pidió ESA baja (`canceled_at`), así que reactivar y volver a cancelar avisa otra
-// vez sin tener que borrar nada. Mientras la marca no está puesta, la clave de idempotencia del
-// envío evita el duplicado entre la ruta y el webhook.
+// La constancia de «ya avisado» vive en la propia suscripción de Stripe (`metadata.bajaAvisada`), y se
+// quita al reactivar. No se compara con `canceled_at`: cualquier cambio de la suscripción, también el
+// de poner la marca, puede moverlo. Sí entra en la clave de idempotencia del envío, que solo cuenta
+// mientras no hay marca y distingue dos bajas del mismo periodo.
 
 export interface SubConBaja {
   id: string;
@@ -23,20 +23,25 @@ export interface DependenciasAviso<S extends SubConBaja> {
   destino(sub: S): Promise<DestinoAviso | null>;
   /** `descartado` = no va a salir nunca (sin clave, dirección no válida). Si conviene reintentar, lanza. */
   enviar(sub: S, destino: DestinoAviso, idempotencyKey: string): Promise<'enviado' | 'descartado'>;
-  marcar(id: string, marca: string): Promise<void>;
+  /** `true` pone la constancia; `false` la quita. */
+  marcar(id: string, avisada: boolean): Promise<void>;
 }
 
 export async function avisarBajaProgramada<S extends SubConBaja>(
   deps: DependenciasAviso<S>, id: string,
 ): Promise<'enviado' | 'ya' | 'sin-baja' | 'descartado'> {
   const sub = await deps.leer(id);
-  if (sub.status === 'canceled' || !(sub.cancel_at_period_end || sub.cancel_at)) return 'sin-baja';
-  const marca = String(sub.canceled_at ?? sub.cancel_at ?? 'sin-fecha');
-  if (sub.metadata?.bajaAvisada === marca) return 'ya';
+  if (sub.status === 'canceled') return 'sin-baja';
+  const avisada = Boolean(sub.metadata?.bajaAvisada);
+  if (!(sub.cancel_at_period_end || sub.cancel_at)) {
+    if (avisada) await deps.marcar(sub.id, false);
+    return 'sin-baja';
+  }
+  if (avisada) return 'ya';
   const destino = await deps.destino(sub);
   if (!destino) return 'descartado';
-  const r = await deps.enviar(sub, destino, `baja-${sub.id}-${marca}`);
-  if (r === 'enviado') await deps.marcar(sub.id, marca);
+  const r = await deps.enviar(sub, destino, `baja-${sub.id}-${sub.canceled_at ?? sub.cancel_at ?? 'sin-fecha'}`);
+  if (r === 'enviado') await deps.marcar(sub.id, true);
   return r;
 }
 

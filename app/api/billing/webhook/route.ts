@@ -118,11 +118,6 @@ export async function POST(req: NextRequest) {
       await actualizarSuscripcion(admin, stripe, { id } as Stripe.Subscription, event.created);
     } else if (event.type.startsWith('customer.subscription.')) {
       await actualizarSuscripcion(admin, stripe, event.data.object as Stripe.Subscription, event.created);
-      // La baja puesta fuera de nuestra pantalla (portal de Stripe, soporte) también deja constancia
-      // por correo. Va después de sincronizar: si el envío falla, Stripe reintenta el aviso entero.
-      if (event.type === 'customer.subscription.updated' && tocaLaBaja(event.data.previous_attributes)) {
-        await avisarBajaDeSuscripcion(admin, stripe, (event.data.object as Stripe.Subscription).id);
-      }
     } else if (
       (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded')
       && esDePack(event.data.object as Stripe.Checkout.Session)
@@ -226,6 +221,18 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     Sentry.captureException(err, { tags: { area: 'billing', tipo: 'impago-aviso' }, extra: { eventId: event.id, eventType: event.type } });
+  }
+
+  // La baja puesta fuera de nuestra pantalla (portal de Stripe, soporte) también deja constancia por
+  // correo. Lo último, para no dejar el libro sin apuntar: si el envío falla, Stripe reintenta el aviso.
+  if (event.type === 'customer.subscription.updated' && tocaLaBaja(event.data.previous_attributes)) {
+    try {
+      await avisarBajaDeSuscripcion(admin, stripe, (event.data.object as Stripe.Subscription).id);
+    } catch (err) {
+      Sentry.captureException(err, { tags: { area: 'billing', tipo: 'correo-baja' }, extra: { eventId: event.id } });
+      await fallarWebhookEvent(admin, claveEvento);
+      return NextResponse.json({ error: 'Error al procesar el webhook' }, { status: 500 });
+    }
   }
 
   // M10: marcar procesado solo si llegó aquí sin error (el catch devuelve 500 antes).

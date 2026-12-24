@@ -40,7 +40,7 @@ import { avisarProgresoAlta } from '@/lib/alta/progreso-cliente';
 //
 import { useIntencionPlan } from '@/components/alta/use-intencion-plan';
 import { textoPlanElegido } from '@/components/alta/texto-plan-elegido';
-import { METADATO_PLAN, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
+import { METADATO_PLAN, metadatoDe, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
 
 // Con FOUNDING_GRATIS encendido para todos (`foundingGratis`, lo lee page.tsx en
 // el servidor; lib/alta/founding-gratis-alta.ts), no hay prueba: el estudio nace
@@ -311,6 +311,8 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
         return;
       }
       setCurrentStudioId(estudio.id);
+      // Ya está montado: el plan deja de viajar en la cuenta, o un login de otro día iría a pagar.
+      if (elegido) void supabase.auth.updateUser({ data: { [METADATO_PLAN]: null } });
       setSlugCreado(estudio.slug);
       olvidarBorrador();
       olvidarIntencion();
@@ -362,7 +364,7 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
       const { error: errorAlta, needsConfirmation, yaRegistrado, userId } = await signUp(
         emailUsado,
         datos.contrasena,
-        { nombre: datos.persona.trim(), pending_studio: pendiente, ...(elegido ? { [METADATO_PLAN]: elegido } : {}) },
+        { nombre: datos.persona.trim(), pending_studio: pendiente, ...(elegido ? { [METADATO_PLAN]: metadatoDe(elegido) } : {}) },
         token ?? undefined,
       );
 

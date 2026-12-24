@@ -27,7 +27,7 @@ import { marcarAltaEnCurso } from '@/lib/alta/alta-en-curso';
 import { cn } from '@/lib/utils';
 import { useIntencionPlan } from '@/components/alta/use-intencion-plan';
 import { textoPlanElegido } from '@/components/alta/texto-plan-elegido';
-import { METADATO_PLAN, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
+import { METADATO_PLAN, metadatoDe, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
 import { useEscalaIphone } from '@/components/ui/marco-iphone';
 import { AppDeMuestra } from '@/components/alta-nueva/app-de-muestra';
 import { useDireccion } from '@/components/alta-nueva/use-direccion';
@@ -293,6 +293,8 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
         return;
       }
       setCurrentStudioId(estudio.id);
+      // Ya está montado: el plan deja de viajar en la cuenta, o un login de otro día iría a pagar.
+      if (elegido) void supabase.auth.updateUser({ data: { [METADATO_PLAN]: null } });
       olvidarBorradorAltaNueva();
       olvidarIntencion();
       olvidarEmailOtpPendiente();
@@ -352,7 +354,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
       const { error: errorAlta, needsConfirmation, yaRegistrado, userId } = await signUp(
         emailUsado,
         datos.contrasena,
-        { ...metadataDelAlta({ nombre: datos.nombre, version, llegada: leerLlegada(), condicionesVersion: VERSION_TEXTOS_LEGALES, slug: eleccionValida }), ...(elegido ? { [METADATO_PLAN]: elegido } : {}) },
+        { ...metadataDelAlta({ nombre: datos.nombre, version, llegada: leerLlegada(), condicionesVersion: VERSION_TEXTOS_LEGALES, slug: eleccionValida }), ...(elegido ? { [METADATO_PLAN]: metadatoDe(elegido) } : {}) },
         token ?? undefined,
       );
       if (yaRegistrado) {

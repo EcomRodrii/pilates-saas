@@ -13,7 +13,11 @@ function mundo(sub: SubConBaja, fallos = 0) {
       enviados.push(clave);
       return 'enviado';
     },
-    marcar: async (_id, marca) => { sub.metadata = { ...sub.metadata, bajaAvisada: marca }; },
+    // Como Stripe: tocar la suscripción puede mover `canceled_at`.
+    marcar: async (_id, avisada) => {
+      sub.metadata = { ...sub.metadata, bajaAvisada: avisada ? 'si' : '' };
+      if (sub.canceled_at) sub.canceled_at += 1;
+    },
   };
   return { deps, enviados };
 }

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardarIntencion, intencionDe, leerIntencion, olvidarIntencion, rutaAlta, rutaPago, rutaLogin, destinoConIntencion, intencionDelMetadato, guardarParaVolver, recogerAlVolver } from './intencion-plan.ts';
+import { readFileSync } from 'node:fs';
+import { guardarIntencion, intencionDe, leerIntencion, olvidarIntencion, rutaAlta, rutaPago, rutaLogin, destinoConIntencion, intencionDelMetadato, guardarParaVolver, recogerAlVolver, metadatoDe } from './intencion-plan.ts';
 
 function memoria() {
   const m = new Map<string, string>();
@@ -45,8 +46,10 @@ test('pasando por /login el plan sigue: en la URL, en la vuelta de Google y en l
   assert.equal(destinoConIntencion('/dashboard', i), rutaPago(i));
   assert.equal(destinoConIntencion('/invitacion?token=x', i), '/invitacion?token=x');
   assert.equal(destinoConIntencion(undefined, null), '/dashboard');
-  assert.deepEqual(intencionDelMetadato({ plan: 'ESTUDIO', intervalo: 'anual' }), i);
-  assert.equal(intencionDelMetadato({ plan: 'BASE' }), null);
+  assert.deepEqual(intencionDelMetadato(metadatoDe(i, 1000), 2000), i);
+  assert.equal(intencionDelMetadato(metadatoDe(i, 1000), 1000 + 8 * 86_400_000), null);
+  assert.equal(intencionDelMetadato({ plan: 'ESTUDIO', intervalo: 'anual' }), null);
+  assert.equal(intencionDelMetadato({ plan: 'BASE', guardado: 1000 }, 2000), null);
   assert.equal(intencionDelMetadato(null), null);
 });
 
@@ -62,4 +65,11 @@ test('la vuelta de Google es de un solo uso, caduca y entrar sin plan borra la a
   guardarParaVolver(i, 1000, donde);
   guardarParaVolver(null, 1000, donde);
   assert.equal(recogerAlVolver(2000, donde), null);
+});
+
+test('las dos altas borran el plan de la cuenta al montar el estudio', () => {
+  for (const f of ['../../app/crear-estudio/alta-nueva.tsx', '../../app/crear-estudio/alta-estudio.tsx']) {
+    const alta = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.match(alta, /setCurrentStudioId\(estudio\.id\);[\s\S]{0,200}updateUser\(\{ data: \{ \[METADATO_PLAN\]: null \} \}\)/, f);
+  }
 });

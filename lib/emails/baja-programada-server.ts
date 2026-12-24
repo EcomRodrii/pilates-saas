@@ -10,7 +10,7 @@ import { remitentePorMarca } from '@/lib/emails/remitente';
 import { LEGAL } from '@/lib/legal-info';
 
 // Los errores de Resend que se arreglan solos esperando; los demás no salen ni reintentando.
-const TRANSITORIOS = new Set(['rate_limit_exceeded', 'internal_server_error', 'application_error', 'concurrent_idempotent_requests']);
+const TRANSITORIOS = new Set(['rate_limit_exceeded', 'internal_server_error', 'application_error', 'concurrent_idempotent_requests', 'daily_quota_exceeded']);
 
 /**
  * Constancia a quien contrató (dueña del estudio o de la cadena) de que hay una baja programada.
@@ -28,6 +28,7 @@ export async function avisarBajaDeSuscripcion(admin: SupabaseClient, stripe: Str
       if (error) throw new Error(`leer ${tabla}: ${error.message}`);
       if (!data?.owner_auth_user_id) return null;
       const usuario = await admin.auth.admin.getUserById(data.owner_auth_user_id as string);
+      if (usuario.error?.status === 404) return null;
       if (usuario.error) throw new Error(`leer la cuenta: ${usuario.error.message}`);
       const to = usuario.data.user?.email;
       return to ? { to, estudioNombre: (data.nombre as string | null) ?? 'tu estudio', cadena: Boolean(cadenaId) } : null;
@@ -52,6 +53,7 @@ export async function avisarBajaDeSuscripcion(admin: SupabaseClient, stripe: Str
       Sentry.captureMessage('[baja programada] el correo no ha salido', { level: 'warning', tags: { area: 'billing' }, extra: { motivo: error.name } });
       return 'descartado';
     },
-    marcar: async (id, marca) => { await stripe.subscriptions.update(id, { metadata: { bajaAvisada: marca } }); },
+    // En Stripe, un valor vacío borra la clave.
+    marcar: async (id, avisada) => { await stripe.subscriptions.update(id, { metadata: { bajaAvisada: avisada ? 'si' : '' } }); },
   }, subscriptionId);
 }
