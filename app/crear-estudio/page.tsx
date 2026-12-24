@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { intencionDe } from '@/lib/alta/intencion-plan';
 import { AltaEstudio } from './alta-estudio';
 import { AltaNueva } from './alta-nueva';
 import { variablesTipografiaAltaNueva } from './fuentes-alta-nueva';
@@ -41,16 +42,17 @@ export default async function CrearEstudioPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { alta, login } = await searchParams;
+  const { alta, login, plan, intervalo } = await searchParams;
+  const intencion = intencionDe(plan, intervalo);
   const version = versionDelAlta(process.env.ALTA_NUEVA_REGISTRO, alta);
   const foundingGratis = foundingGratisEnAltas();
-  if (!version) return <AltaEstudio foundingGratis={foundingGratis} />;
+  if (!version) return <AltaEstudio foundingGratis={foundingGratis} intencion={intencion} />;
   // El alta nueva va con la marca (la maqueta aprobada): las letras y el
   // ámbito `.marca-panel`, como el panel al que lleva. `contents` para que el
   // envoltorio no cree caja.
   return (
     <div className={`${variablesTipografiaAltaNueva} marca-panel contents`}>
-      <AltaNueva version={version} foundingGratis={foundingGratis} piel={pielNueva(login)} />
+      <AltaNueva intencion={intencion} version={version} foundingGratis={foundingGratis} piel={pielNueva(login)} />
     </div>
   );
 }

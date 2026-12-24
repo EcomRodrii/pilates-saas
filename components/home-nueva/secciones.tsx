@@ -5,6 +5,7 @@ import { FRASE_FOUNDING, GRATIS_CON_LIMITES, LIMITES_GRATIS, SI_PASAS, TOPE_GRAT
 import { PLAN_INFO, precioAnual } from '@/lib/billing/entitlements';
 import { euros } from '@/lib/billing/intervalo-ui';
 import { anualDisponible } from '@/lib/billing/billing';
+import { rutaAlta } from '@/lib/alta/intencion-plan';
 import { SelectorPreciosHome } from './selector-precios-home';
 import type { LogoCliente } from '@/lib/landing/logos-clientes';
 import { BadgeAppStore } from '@/components/web/BadgeAppStore';
@@ -302,7 +303,14 @@ export function Precios() {
                 // Los límites y lo que pasa al superarlos, enteros (la regla de precios de la web: el gratis no se vende sin sus topes), y la frase del fundador.
                 <p className="lf-plan-limites">{TOPE_GRATIS}; {SI_PASAS}. <span>{FRASE_FOUNDING}</span></p>
               )}
-              <a href={p.nombre === 'Cadena' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></a>
+              {anual && p.nombre === 'Estudio' ? (
+                <>
+                  <a href={rutaAlta('ESTUDIO', 'mensual')} className={`${p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'} lf-boton-mes`}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></a>
+                  <a href={rutaAlta('ESTUDIO', 'anual')} className={`${p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'} lf-boton-anio`}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></a>
+                </>
+              ) : (
+                <a href={p.nombre === 'Cadena' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : rutaAlta(p.nombre === 'Estudio' ? 'ESTUDIO' : 'BASE', 'mensual')} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></a>
+              )}
             </div>
             <ul className="lf-plan-lista">
               {p.lista.map(l => (

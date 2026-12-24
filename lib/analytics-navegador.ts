@@ -27,7 +27,8 @@ export const EVENTOS_NAVEGADOR = {
   // `origen_ia`: el asistente de IA que trajo la visita (lib/landing/origen-ia.ts), si lo hubo.
   // `desde` y `version` también en cuenta_creada / email_confirmado / creada: PostHog no guarda nada en el dispositivo (`persistence: 'memory'`),
   // así que cada recarga del alta (volver del correo) es otra persona anónima y el embudo por origen no se puede unir por id.
-  alta_estudio_iniciada: ['desde', 'version', 'origen_ia'],
+  // `plan_elegido` ('ESTUDIO' | 'gratis'): con qué llegó desde la web.
+  alta_estudio_iniciada: ['desde', 'version', 'origen_ia', 'plan_elegido'],
   alta_estudio_paso: ['paso'],
   alta_estudio_con_sesion: [],
   alta_estudio_continuar: ['paso', 'valido'],

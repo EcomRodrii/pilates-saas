@@ -113,3 +113,10 @@ test('un importe negativo (crédito mayor que el cargo) se enseña como 0, nunca
   const v = resumenDeVistaPrevia({ amount_due: -500, total: -500, period_end: null, lines: { data: [] } }, 'ahora', null);
   assert.equal(v.importeCents, 0);
 });
+
+test('quien contrató la cadena sí puede darla de baja y reactivarla, pero no cambiar de plan', () => {
+  const a = accionesDisponibles({ ...base, esCadena: true, titularCadena: true, plan: 'CADENA' });
+  assert.deepEqual([a.cancelar, a.reactivar, a.cambiarAAnual, a.pasarAEstudio], [true, false, false, false]);
+  const b = accionesDisponibles({ ...base, esCadena: true, titularCadena: true, plan: 'CADENA', bajaProgramada: true });
+  assert.deepEqual([b.cancelar, b.reactivar], [false, true]);
+});

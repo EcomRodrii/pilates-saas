@@ -1759,6 +1759,7 @@ export interface MiSuscripcionApi {
   mensajeSinCambios: string | null;
   facturas: Array<{
     id: string; numero: string | null; fecha: string | null; importeCents: number; estado: string; moneda: string;
+    cobradoCents: number; pendienteCents: number;
     urlFactura: string | null; urlPdf: string | null;
   }>;
 }

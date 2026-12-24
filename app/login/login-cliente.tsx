@@ -1,5 +1,6 @@
 'use client';
 
+import { METADATO_PLAN, destinoConIntencion, guardarParaVolver, intencionDe, intencionDelMetadato, recogerAlVolver, alAlta, type IntencionPlan } from '@/lib/alta/intencion-plan';
 import { useState, useEffect, useId, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowLeftRight } from 'lucide-react';
@@ -100,6 +101,14 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   // mismo tick, antes del primer await, o dos disparos seguidos se cuelan igual.
   const yaArrancado = useRef(false);
 
+  // El plan elegido en la web antes de pasar por aquí (ver lib/alta/intencion-plan.ts).
+  const planElegido = useRef<IntencionPlan | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const vuelta = recogerAlVolver();
+    planElegido.current = intencionDe(q.get('plan'), q.get('intervalo')) ?? vuelta ?? planElegido.current;
+  }, []);
+
   // `?alta=1` lo pone /invitacion, que ya sabe que esta persona NO tiene cuenta.
   // Lo mandaba desde el principio y nadie lo leía: la invitada aterrizaba en
   // "Iniciar sesión" y tenía que encontrar sola el enlace de abajo. En un efecto
@@ -167,6 +176,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   async function conectarConGoogle() {
     setError(''); setInfo('');
     setConectandoGoogle(true);
+    guardarParaVolver(planElegido.current);
     const { error } = await signInWithGoogle();
     // Solo llegamos aquí si gotrue rechazó ANTES de redirigir a Google — en
     // el caso feliz esta pestaña ya ha navegado fuera.
@@ -176,6 +186,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   async function conectarConApple() {
     setError(''); setInfo('');
     setConectandoApple(true);
+    guardarParaVolver(planElegido.current);
     const { error } = await signInWithApple();
     if (error) {
       // Proveedor sin configurar en Supabase: se dice en cristiano, sin el JSON de gotrue.
@@ -222,6 +233,8 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       const pending = user.user_metadata?.pending_studio as
         | { nombre: string; ciudad?: string; telefono?: string; comoNosConocio?: string; plan?: 'BASE' | 'ESTUDIO' | 'CADENA' }
         | undefined;
+      // Con el alta pendiente, el plan puede venir solo en la cuenta (enlace del correo).
+      if (pending) planElegido.current ??= intencionDelMetadato(user.user_metadata?.[METADATO_PLAN]);
       if (pending) {
         const newStudio = await dbCreateStudio({ ...pending, ownerAuthUserId: user.id });
         // ⚠️ La metadata SOLO se limpia si el estudio se creó de verdad. Antes
@@ -234,7 +247,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         // debajo, desde que se corrigió allí.
         if (newStudio) {
           setCurrentStudioId(newStudio.id);
-          await supabase.auth.updateUser({ data: { pending_studio: null } });
+          await supabase.auth.updateUser({ data: { pending_studio: null, [METADATO_PLAN]: null } });
           // Mismo evento que `/crear-estudio` emite al crear el estudio en el
           // camino feliz — esta es la recuperación de una alta que se había
           // quedado a medias, y el embudo no debe distinguir por qué puerta
@@ -418,11 +431,10 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         setError('');
         setInfo('Esta cuenta todavía no tiene un estudio en Tentare. Te llevamos a crearlo…');
         await new Promise<void>(seguir => setTimeout(seguir, 1800));
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: tras autenticar, la página siguiente tiene que leer la sesión recién creada desde el servidor.
-        window.location.href = '/crear-estudio';
+        window.location.href = alAlta(planElegido.current);
         return;
       }
-      window.location.href = resultado?.destino ?? '/dashboard';
+      window.location.href = destinoConIntencion(resultado?.destino, planElegido.current);
     });
   }, [session, user, loading]);
 
@@ -468,8 +480,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         .then(j => (typeof j?.esDelEquipo === 'boolean' ? j.esDelEquipo : null))
         .catch(() => null);
       if (esDelEquipo === false) {
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- navegación completa, igual que el resto de salidas de esta pantalla.
-        window.location.href = '/crear-estudio';
+        window.location.href = alAlta(planElegido.current);
         return;
       }
     }

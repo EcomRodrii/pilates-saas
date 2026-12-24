@@ -85,10 +85,10 @@ export function leerSuscripcion(sub: SuscripcionStripe) {
   };
 }
 
-export function accionesDe(lectura: ReturnType<typeof leerSuscripcion>, esCadena: boolean): Acciones {
+export function accionesDe(lectura: ReturnType<typeof leerSuscripcion>, esCadena: boolean, titularCadena = false): Acciones {
   return accionesDisponibles({
     estado: lectura.estado, plan: lectura.plan, intervalo: lectura.intervalo, bajaProgramada: lectura.bajaProgramada,
-    esCadena, tieneComplementos: lectura.addons.length > 0,
+    esCadena, titularCadena, tieneComplementos: lectura.addons.length > 0,
     anualDisponible: anualDisponible() && (lectura.addons.length === 0 || complementosALaVenta('anual')),
   });
 }
@@ -177,12 +177,13 @@ export async function cambiarAAnual(
 
 /** Programar la baja al final del periodo pagado, o quitarla. Sin cobro: el acceso no se recorta antes. */
 export async function cambiarBaja(
-  stripe: StripeMinimo, e: { subscriptionId: string; esCadena: boolean; accion: 'programar' | 'reactivar'; motivo?: string },
+  stripe: StripeMinimo, e: { subscriptionId: string; esCadena: boolean; titularCadena?: boolean; accion: 'programar' | 'reactivar'; motivo?: string },
 ): Promise<Resultado> {
   const sub = await stripe.subscriptions.retrieve(e.subscriptionId);
-  const acciones = accionesDe(leerSuscripcion(sub), e.esCadena);
+  const antes = leerSuscripcion(sub);
+  const acciones = accionesDe(antes, e.esCadena, e.titularCadena);
   if (e.accion === 'programar' && !acciones.cancelar) {
-    return respuesta(409, { error: e.esCadena ? 'Tu sede va con el plan Cadena: la baja se gestiona desde la sede principal.' : 'Tu suscripción ya tiene la baja programada o no está activa.', codigo: 'no-aplica' });
+    return respuesta(409, { error: e.esCadena ? 'Tu sede va con el plan Cadena: la baja la gestiona quien contrató la cadena.' : 'Tu suscripción ya tiene la baja programada o no está activa.', codigo: 'no-aplica' });
   }
   if (e.accion === 'reactivar' && !acciones.reactivar) {
     return respuesta(409, { error: 'Tu suscripción no tiene ninguna baja programada.', codigo: 'no-aplica' });
@@ -193,10 +194,12 @@ export async function cambiarBaja(
     e.accion === 'programar'
       ? { cancel_at_period_end: true, ...(e.motivo ? { cancellation_details: { comment: e.motivo } } : {}) }
       // `cancel_at: ''` borra una baja puesta con fecha concreta (desde el portal o el dashboard).
-      : { cancel_at_period_end: false, ...(sub.cancel_at ? { cancel_at: '' } : {}) },
+      : (sub.cancel_at && !sub.cancel_at_period_end ? { cancel_at: '' } : { cancel_at_period_end: false }),
   );
 
   const despues = leerSuscripcion(await stripe.subscriptions.retrieve(e.subscriptionId));
   if (despues.bajaProgramada !== (e.accion === 'programar')) return respuesta(409, { error: SIN_CONFIRMAR });
-  return respuesta(200, { ok: true, bajaProgramada: despues.bajaProgramada, accesoHasta: isoDe(despues.bajaEl) });
+  return respuesta(200, {
+    ok: true, bajaProgramada: despues.bajaProgramada, accesoHasta: isoDe(despues.bajaEl), plan: antes.plan, intervalo: antes.intervalo,
+  });
 }

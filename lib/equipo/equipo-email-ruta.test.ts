@@ -45,5 +45,5 @@ test('/login: sin enlace de invitación comprueba antes de gastar el captcha, y 
   assert.match(login, /modo === 'crear' && !leerTokenInvitacion\(\)/);
   assert.match(login, /typeof j\?\.esDelEquipo === 'boolean' \? j\.esDelEquipo : null/);
   assert.match(login, /\.catch\(\(\) => null\)/);
-  assert.match(login, /if \(esDelEquipo === false\) \{[\s\S]*?window\.location\.href = '\/crear-estudio';[\s\S]*?return;/);
+  assert.match(login, /if \(esDelEquipo === false\) \{[\s\S]*?window\.location\.href = alAlta\(planElegido\.current\);[\s\S]*?return;/);
 });

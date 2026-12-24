@@ -25,6 +25,9 @@ import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { avisarProgresoAlta } from '@/lib/alta/progreso-cliente';
 import { marcarAltaEnCurso } from '@/lib/alta/alta-en-curso';
 import { cn } from '@/lib/utils';
+import { useIntencionPlan } from '@/components/alta/use-intencion-plan';
+import { textoPlanElegido } from '@/components/alta/texto-plan-elegido';
+import { METADATO_PLAN, metadatoDe, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
 import { useEscalaIphone } from '@/components/ui/marco-iphone';
 import { AppDeMuestra } from '@/components/alta-nueva/app-de-muestra';
 import { useDireccion } from '@/components/alta-nueva/use-direccion';
@@ -103,7 +106,11 @@ const RUTA_SIGUIENTE: readonly { que: string; cuanto: string; opcional?: boolean
 
 const ERROR_RED = 'No hemos podido crear tu estudio. Revisa tu conexión e inténtalo otra vez.';
 
-export function AltaNueva({ version, foundingGratis, piel = false }: { version: Version; foundingGratis: boolean; piel?: boolean }) {
+export function AltaNueva({ version, foundingGratis, piel = false, intencion = null }: { version: Version; foundingGratis: boolean; piel?: boolean; intencion?: IntencionPlan | null }) {
+  // Solo con el alta gratis: con prueba de días, el plan ya se elige en el formulario.
+  const recordada = useIntencionPlan(intencion);
+  const elegido = foundingGratis ? recordada : null;
+  const destino = elegido ? rutaPago(elegido) : '/dashboard';
   const uid = useId();
   const router = useRouter();
   // La piel nueva (marco oscuro, logo, una tarjeta; `LOGIN_NUEVO`, como el login): solo cambia cómo se pinta.
@@ -153,7 +160,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
   const slug = eleccionValida ?? direccion?.asignada ?? slugBase;
   const nombreVisible = datos.nombre.trim() || 'Tu estudio';
   const whatsapp = enlaceWhatsApp(SOPORTE_WHATSAPP, 'Hola, estoy creando mi estudio en Tentare y tengo una duda:') ?? undefined;
-  const lineaPlan = foundingGratis
+  const lineaPlan = elegido ? textoPlanElegido(elegido) : foundingGratis
     ? `${GRATIS_CON_LIMITES} · Sin tarjeta · Sin permanencia`
     : `${TRIAL_DIAS} días gratis · Sin tarjeta de crédito · Sin permanencia`;
 
@@ -184,8 +191,8 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
   useEffect(() => {
     if (iniciada.current) return;
     iniciada.current = true;
-    capturarEvento('alta_estudio_iniciada', { desde: leerLlegada() ?? 'directo', version, origen_ia: leerOrigenIA() ?? 'ninguno' });
-  }, [version]);
+    capturarEvento('alta_estudio_iniciada', { desde: leerLlegada() ?? 'directo', version, origen_ia: leerOrigenIA() ?? 'ninguno', plan_elegido: intencion?.plan ?? 'gratis' });
+  }, [version, intencion]);
 
   // ¿Llega con la sesión abierta? Con estudio, a su panel; sin él, solo falta el
   // nombre. La misma pregunta que hace /login, con el mismo contexto.
@@ -198,7 +205,11 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
         .then((x) => (x.ok ? x.json() : null))
         .catch(() => null);
       if (cancelado || cuentaNuevaAqui.current) return;
-      if (r?.tipo === 'entra') { window.location.href = r.destino ?? '/dashboard'; return; }
+      if (r?.tipo === 'entra') {
+        const aPagar = intencion && foundingGratis && (!r.destino || r.destino === '/dashboard');
+        window.location.href = aPagar ? rutaPago(intencion) : r.destino ?? '/dashboard';
+        return;
+      }
       // Sin respuesta, el alta de siempre: peor es montar un estudio sobre una
       // cuenta que quizá ya tiene uno.
       if (!r) return;
@@ -208,7 +219,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
       avisarProgresoAlta('inicio', undefined, { version });
     })();
     return () => { cancelado = true; };
-  }, [cargandoSesion, usuarioId, fase, version]);
+  }, [cargandoSesion, usuarioId, fase, version, intencion, foundingGratis]);
 
   // Guarda a medida que escribe (sin la contraseña). `yaMontado` evita pisar lo
   // recuperado con el primer render vacío.
@@ -282,7 +293,10 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
         return;
       }
       setCurrentStudioId(estudio.id);
+      // Ya está montado: el plan deja de viajar en la cuenta, o un login de otro día iría a pagar.
+      if (elegido) void supabase.auth.updateUser({ data: { [METADATO_PLAN]: null } });
       olvidarBorradorAltaNueva();
+      olvidarIntencion();
       olvidarEmailOtpPendiente();
       vincularEstudio(estudio.id);
       asociarEstudio(estudio.id);
@@ -340,7 +354,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
       const { error: errorAlta, needsConfirmation, yaRegistrado, userId } = await signUp(
         emailUsado,
         datos.contrasena,
-        { ...metadataDelAlta({ nombre: datos.nombre, version, llegada: leerLlegada(), condicionesVersion: VERSION_TEXTOS_LEGALES, slug: eleccionValida }) },
+        { ...metadataDelAlta({ nombre: datos.nombre, version, llegada: leerLlegada(), condicionesVersion: VERSION_TEXTOS_LEGALES, slug: eleccionValida }), ...(elegido ? { [METADATO_PLAN]: metadatoDe(elegido) } : {}) },
         token ?? undefined,
       );
       if (yaRegistrado) {
@@ -403,7 +417,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
         </ul>
         <div className="ob-nav">
           <div className="ob-nav-der">
-            <a href="/dashboard" className="ob-principal ob-pulsable">Configurar mi estudio <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
+            <a href={destino} className="ob-principal ob-pulsable">{elegido ? 'Seguir al pago' : 'Configurar mi estudio'} <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
           </div>
         </div>
       </MarcoFoco>
@@ -443,8 +457,8 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
           <div className="mt-[22px] flex flex-wrap items-center gap-x-4 gap-y-2.5">
             {/* Hasta que llegue la bienvenida nueva (PR-3), las dos van al panel,
                 que enseña la bienvenida de siempre. */}
-            <a href="/dashboard" className={BOTON_PRINCIPAL}>
-              Configurar mi estudio <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <a href={destino} className={BOTON_PRINCIPAL}>
+              {elegido ? 'Seguir al pago' : 'Configurar mi estudio'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>
             <a href="/dashboard" className={ENLACE}>Prefiero ir a mi panel</a>
           </div>
@@ -456,7 +470,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
   if (fase === 'codigo' && emailOtp && foco) {
     return (
       <MarcoFoco
-        etiqueta="crear-estudio" claveHoja="codigo" onSalir={() => router.push('/login')}
+        etiqueta="crear-estudio" claveHoja="codigo" onSalir={() => router.push(rutaLogin(elegido))}
         textoSalir={{ corto: 'Entrar', largo: 'Ya tengo cuenta' }} nombreEstudio={nombreVisible}
       >
         <BarrasFoco total={5} actual={2} />
@@ -781,7 +795,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
           </p>
           {!conSesion && !foco && (
             <p className="mt-3.5 text-[14px] text-t-secondary">
-              ¿Ya tienes cuenta? <Link href="/login" className="text-t-link underline underline-offset-2">Entrar</Link>
+              ¿Ya tienes cuenta? <Link href={rutaLogin(elegido)} className="text-t-link underline underline-offset-2">Entrar</Link>
             </p>
           )}
     </>
@@ -790,7 +804,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
   if (foco) {
     return (
       <MarcoFoco
-        etiqueta="crear-estudio" claveHoja="formulario" onSalir={() => router.push('/login')}
+        etiqueta="crear-estudio" claveHoja="formulario" onSalir={() => router.push(rutaLogin(elegido))}
         textoSalir={{ corto: 'Entrar', largo: 'Ya tengo cuenta' }} nombreEstudio={nombreVisible}
       >
         <BarrasFoco total={5} actual={1} />

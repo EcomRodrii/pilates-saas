@@ -162,6 +162,7 @@ export async function POST(req: NextRequest) {
         throw err;
       }
       if (canjeadaEn) capturar(studio.id, { nombre: 'review_boost_reward_claimed', props: {} });
+      capturar(studio.id, { nombre: 'suscripcion_checkout_iniciado', props: { plan, intervalo, oferta: oferta !== null } });
       return NextResponse.json(incrustado ? { clientSecret: session.client_secret } : { url: session.url });
     };
     // PAY-5: se pregunta a STRIPE, no a `studio.subscription_id` (que solo escribe
@@ -175,9 +176,13 @@ export async function POST(req: NextRequest) {
         { cupon: process.env.STRIPE_CUPON_FIN_DE_ANO?.trim() || null, toca: oferta !== null },
       );
       caducadas = [...caducadas, ...previo.expirar];
-      // Caducar lo que sobra (best-effort: si una ya estaba completada o caducada
-      // Stripe lo rechaza, y en el peor caso queda como estaba antes de este arreglo).
-      for (const id of previo.expirar) await stripe.checkout.sessions.expire(id).catch(() => {});
+      // Si no se deja caducar (se está pagando en otra pestaña) no se abre otra: serían dos suscripciones.
+      if (!(await caducarCheckouts(stripe, previo.expirar))) {
+        return NextResponse.json(
+          { error: 'Tienes un pago abierto en otra pestaña. Espera unos segundos y vuelve a intentarlo.' },
+          { status: 409 },
+        );
+      }
       if (previo.accion === 'bloquear' && previo.motivo === 'pago-pendiente') return pagoPendiente();
       if (previo.accion === 'bloquear') {
         return NextResponse.json(
@@ -275,7 +280,8 @@ export async function POST(req: NextRequest) {
           metadata: { cadenaId: cadena.id },
         });
         customerId = customer.id;
-        await admin.from('cadenas').update({ stripe_customer_id: customerId }).eq('id', cadena.id);
+        const guardado = await admin.from('cadenas').update({ stripe_customer_id: customerId }).eq('id', cadena.id);
+        if (guardado.error) return errorInterno('billing/checkout:guardar-cliente-cadena', guardado.error, 'No se ha podido preparar el pago. Vuelve a intentarlo.');
       }
 
       // Y al revés que en la rama individual: un Checkout de plan individual que
@@ -393,7 +399,9 @@ export async function POST(req: NextRequest) {
         metadata: { studioId: studio.id },
       });
       customerId = customer.id;
-      await admin.from('studios').update({ stripe_customer_id: customerId }).eq('id', studio.id);
+      const guardado = await admin.from('studios').update({ stripe_customer_id: customerId }).eq('id', studio.id);
+      // Sin el cliente guardado, el siguiente intento crearía otro y no vería lo que este deje abierto.
+      if (guardado.error) return errorInterno('billing/checkout:guardar-cliente', guardado.error, 'No se ha podido preparar el pago. Vuelve a intentarlo.');
     }
 
     // La factura de Stripe sale con el nombre y NIF del cliente: se ponen los de

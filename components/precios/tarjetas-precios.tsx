@@ -9,6 +9,7 @@ import { euros, importeDe, textoAhorro, type IntervaloUi } from '@/lib/billing/i
 import { CTA_ALTA, FRASE_FOUNDING, SI_PASAS_CON_COMPLEMENTOS, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
 import { NombrePlan } from '@/components/planes/nombre-plan';
 import { SelectorIntervalo } from '@/components/planes/selector-intervalo';
+import { rutaAlta } from '@/lib/alta/intencion-plan';
 
 // Las tres tarjetas de /precios, con el dibujo de los planes de la home (`lf-plan`), y el selector Mensual / Anual. Es cliente solo
 // por el selector: los precios, lo que añade cada plan y el ahorro salen de las
@@ -94,7 +95,7 @@ export function TarjetasPrecios({ anualDisponible }: { anualDisponible: boolean 
                   </>
                 )}
                 <Link
-                  href={p === 'CADENA' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'}
+                  href={p === 'CADENA' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : rutaAlta(p, intervalo)}
                   className={destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}
                 >
                   {RESUMEN[p].cta} <ArrowUpRight size={17} strokeWidth={1.8} aria-hidden="true" />
