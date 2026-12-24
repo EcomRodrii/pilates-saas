@@ -16,7 +16,7 @@ test('solo Estudio lleva intención, y el intervalo cae en mensual si no es anua
 
 test('las rutas conservan la elección; el plan gratis va al alta de siempre', () => {
   assert.equal(rutaAlta('ESTUDIO', 'anual'), '/crear-estudio?plan=ESTUDIO&intervalo=anual');
-  assert.equal(rutaAlta('BASE', 'anual'), '/crear-estudio');
+  assert.equal(rutaAlta('BASE', 'anual'), '/crear-estudio?plan=BASE');
   assert.equal(rutaPago({ plan: 'ESTUDIO', intervalo: 'mensual' }), '/suscripcion?elegir=ESTUDIO&intervalo=mensual');
 });
 

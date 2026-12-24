@@ -62,6 +62,8 @@ export async function GET(req: NextRequest) {
           numero: f.number ?? null,
           fecha: isoDe(f.created),
           importeCents: f.total,
+          cobradoCents: f.amount_paid,
+          pendienteCents: f.amount_remaining,
           estado: f.status as string,
           moneda: (f.currency ?? 'eur').toLowerCase(),
           urlFactura: f.hosted_invoice_url ?? null,

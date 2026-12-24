@@ -16,7 +16,8 @@ export function useIntencionPlan(deLaUrl: IntencionPlan | null): IntencionPlan |
     if (plan && intervalo) { guardarIntencion({ plan, intervalo }); return; }
     // Sin parámetros solo se recupera si se está a medias del código del correo: quien vuelve
     // otro día y pulsa «Empezar gratis» ha elegido gratis.
-    if (!leerEmailOtpPendiente()) { olvidarIntencion(); return; }
+    const eligeGratis = new URLSearchParams(window.location.search).get('plan') === 'BASE';
+    if (eligeGratis || !leerEmailOtpPendiente()) { olvidarIntencion(); return; }
     const t = setTimeout(() => setGuardada(leerIntencion()), 0);
     return () => clearTimeout(t);
   }, [plan, intervalo]);

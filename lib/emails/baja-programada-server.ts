@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import * as Sentry from '@sentry/nextjs';
 import { correoBajaProgramada } from '@/lib/emails/tentare/cuenta';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from '@/lib/emails/remitente';
@@ -19,8 +20,9 @@ export async function enviarEmailBajaProgramada(params: { to: string; estudioNom
       subject: 'Has programado la baja de tu suscripción',
       html: correoBajaProgramada({ estudioNombre: params.estudioNombre, cadena: params.cadena, fecha, urlSuscripcion: `${process.env.NEXT_PUBLIC_APP_URL || LEGAL.url}/suscripcion` }),
     });
-    if (error) console.error('[baja-programada-server]', error);
+    // Sin el email en el aviso: solo que no salió.
+    if (error) Sentry.captureMessage('[baja programada] el correo no ha salido', { level: 'warning', tags: { area: 'billing' }, extra: { motivo: error.message } });
   } catch (err) {
-    console.error('[baja-programada-server]', err);
+    Sentry.captureException(err, { tags: { area: 'billing', tipo: 'correo-baja' } });
   }
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { queHacerConUnaMuerte } from '@/lib/billing/suscripcion-que-manda';
+import { queHacerConUnAviso } from '@/lib/billing/suscripcion-que-manda';
 import Stripe from 'stripe';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { planDePriceId, addonDePriceId } from '@/lib/billing/billing';
@@ -546,7 +546,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
 // WHERE, y no hay carrera en el caso que importa: la individual solo se cancela
 // DESPUÉS de que la cadena haya quedado viva en la BD.
 /**
- * Una suscripción repetida no puede dejar cancelado a quien sigue pagando otra (ver `queHacerConUnaMuerte`).
+ * Una suscripción repetida no puede dejar cancelado a quien sigue pagando otra (ver `queHacerConUnAviso`).
  * `true` = este aviso ya está atendido.
  */
 async function atendidaPorOtraSuscripcion(
@@ -558,13 +558,13 @@ async function atendidaPorOtraSuscripcion(
   sub: Stripe.Subscription,
   eventCreated: number,
 ): Promise<boolean> {
-  // Los avisos de una suscripción viva se aplican siempre; solo se mira cuando muere una.
-  if (ESTADOS_VIVOS.includes(sub.status)) return false;
+  // Una que cobra bien se aplica siempre; solo se mira cuando falla o muere una.
+  if (sub.status === 'active' || sub.status === 'trialing') return false;
   const { data, error } = await admin.from(tabla).select('subscription_id').eq(columna, valor);
   if (error) throw new Error(`leer ${tabla}: ${error.message}`);
   const clave = tabla === 'studios' ? 'studioId' : 'cadenaId';
   const cliente = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
-  const decision = await queHacerConUnaMuerte(
+  const decision = await queHacerConUnAviso(
     {
       estadoDe: async (id) => {
         try {
@@ -577,8 +577,12 @@ async function atendidaPorOtraSuscripcion(
       },
       otrasDelMismo: async () => {
         if (!cliente) return [];
-        const lista = await stripe.subscriptions.list({ customer: cliente, status: 'all', limit: 20 });
-        return lista.data.filter((o) => columna === 'stripe_customer_id' || o.metadata?.[clave] === valor);
+        const lista = await stripe.subscriptions.list({ customer: cliente, status: 'all', limit: 100, expand: ['data.latest_invoice'] });
+        const suyas = lista.data.filter((o) => o.id !== sub.id && o.status !== 'canceled'
+          && (columna === 'stripe_customer_id' || o.metadata?.[clave] === valor));
+        // Una con el primer pago sin cobrar no sostiene a nadie, aunque figure como activa (adeudo en curso).
+        const pagadas = await Promise.all(suyas.map(async (o) => (primerPagoSinConfirmar(await conLaPrimeraFactura(admin, stripe, o)) ? null : o)));
+        return pagadas.filter((o) => o !== null);
       },
     },
     data?.length === 1 ? ((data[0].subscription_id as string | null) ?? null) : null,

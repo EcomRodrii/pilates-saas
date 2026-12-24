@@ -22,7 +22,7 @@ export function intencionDe(plan: Valor, intervalo: Valor): IntencionPlan | null
 }
 
 export function rutaAlta(plan: string, intervalo: IntervaloUi): string {
-  return plan === 'ESTUDIO' ? `/crear-estudio?plan=ESTUDIO&intervalo=${intervalo}` : '/crear-estudio';
+  return plan === 'ESTUDIO' ? `/crear-estudio?plan=ESTUDIO&intervalo=${intervalo}` : '/crear-estudio?plan=BASE';
 }
 
 export function rutaPago(i: IntencionPlan): string {
