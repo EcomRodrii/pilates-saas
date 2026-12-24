@@ -548,10 +548,12 @@ export async function POST(req: NextRequest) {
     const emailVerificado = !socioId && plan.tipo === 'MENSUAL' && !!socioEmail
       && (await verificarUsuarioSupabase(req))?.email.toLowerCase() === socioEmail;
     if (emailVerificado) emailConfirmadoDeCuota = socioEmail;
-    volverAMirarSusCuotas = () => cobroCuotaOnline(admin, {
+    // Fuera de la función: dentro, TypeScript deja de saber que studioId y planId vienen rellenos.
+    const entradaCuota = {
       studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
       socioId, email: socioEmail, emailVerificado, conSesion: !!body.sesionId, conRecibo: !!body.reciboId,
-    });
+    };
+    volverAMirarSusCuotas = () => cobroCuotaOnline(admin, entradaCuota);
     const cobroCuota = await volverAMirarSusCuotas();
     if (cobroCuota.tipo === 'rechazo') {
       return conCorsWidget(req, NextResponse.json(
