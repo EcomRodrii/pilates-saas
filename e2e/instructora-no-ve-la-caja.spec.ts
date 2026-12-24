@@ -120,14 +120,14 @@ test.describe('Quien no lleva la caja no ve la caja', () => {
     await expect(page.getByText(String(IMPORTE)).first()).toBeVisible();
   });
 
-  test('el instructor ya no llega al panel: acaba en la app de su estudio, sin ver la caja', async ({ page }) => {
-    // Tentare Core se retiró (14-sep-2026): el panel entero se sustituye por la
-    // puerta a la app, así que la caja ni siquiera llega a pintarse.
+  test('el instructor no llega al panel de la caja: entra en Tentare Manager, sin ver la caja', async ({ page }) => {
+    // Desde el 24-dic-2026 el instructor entra en admin y va directo a Manager: el panel de
+    // propietaria no se le pinta, así que la caja tampoco.
     await mockBackend(page, { verRecibos: false });
     await seedSesion(page, UID_INSTRUCTORA, 'marta@example.com');
     await page.goto('/dashboard');
 
-    await expect(page).toHaveURL(/\/portal\/pilates-centro\//, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/manager\/hoy/, { timeout: 30_000 });
     await expect(page.getByText('Ingresos cobrados este mes')).toHaveCount(0);
     await expect(page.getByText(String(IMPORTE))).toHaveCount(0);
   });
