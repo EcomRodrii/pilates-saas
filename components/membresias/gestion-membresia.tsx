@@ -37,7 +37,7 @@ import { textoPlazaFijaSinCuota } from '@/lib/plazas-fijas-sin-cuota';
 import { ERROR_GENERICO } from '@/lib/errores';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
 import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
-import { frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
+import { cabeceraBajaAlFinal, frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
 import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
 import { dbRecibosPendientesDeCuota, dbSocioTieneAlgunPlan } from '@/lib/supabase-data';
 import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
@@ -196,6 +196,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   // Los recibos pendientes de esa cuota, leídos al abrir la ventana (ver `abrirBaja`).
   const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
   const [vistaPreaviso, setVistaPreaviso] = useState<BajaPreaviso | null>(null);
+  const [falloPreaviso, setFalloPreaviso] = useState<string | null>(null);
 
   // Qué reservas se cancelan lo simula el servidor dentro del diálogo, con la misma lectura que la pausa.
   function abrirPausa() {
@@ -358,7 +359,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
     if (!suscripcion) return;
     // Tarifa con preaviso: se calcula antes de confirmar (plazo, fecha efectiva, último cobro).
     setVistaPreaviso(null);
-    if (plan?.bajaPreavisoDias) void consultarBajaPreaviso(suscripcion.id, 'previsualizar').then(r => { if (r.ok) setVistaPreaviso(r.baja); });
+    setFalloPreaviso(null);
+    if (plan?.bajaPreavisoDias) void consultarBajaPreaviso(suscripcion.id, 'previsualizar').then(r => { if (r.ok) setVistaPreaviso(r.baja); else setFalloPreaviso(r.error); });
     // Sus recibos pendientes, leídos al abrir: la ventana dice qué pasará con ellos según
     // la política del estudio (`textoCobrosAlCancelar`).
     setPendientesCuota([]);
@@ -475,6 +477,12 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   const textoProximoCargo = (sim: Simulacion, verbo: string) => (sim.proximo_cargo?.fecha && sim.proximo_cargo.importe !== null
     ? `: el ${fechaLarga(sim.proximo_cargo.fecha)} ${verbo} (${formatEuro(sim.proximo_cargo.importe)}).`
     : '.');
+
+  // La cabecera de «Cancelar la suscripción», con la misma fecha y el mismo cobro que las frases del preaviso (I-039).
+  const alFinal = cabeceraBajaAlFinal({
+    conPreaviso: !!plan?.bajaPreavisoDias, vista: vistaPreaviso, fechaFin: suscripcion?.fechaFin ?? null, fecha,
+    cobros: textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'al-final'),
+  });
 
   const dialogos = (
     <>
@@ -906,14 +914,14 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                 // Una cuota con fecha de renovación: lo normal es dejarla terminar el periodo pagado (evaluación del 13-sep).
                 <p className="text-sm text-muted-foreground">
                   Lo habitual es darla de baja <strong className="text-foreground">al final del periodo</strong>: {nombre} sigue
-                  reservando hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}.{' '}
-                  {textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'al-final')}{' '}
+                  reservando hasta {alFinal.hasta ? `el ${alFinal.hasta}` : alFinal.calculada ? 'el final del periodo' : 'que la baja sea efectiva'}.{' '}
+                  {alFinal.cobros}{alFinal.cobros ? ' ' : ''}
                   Si la cancelas ahora, deja de poder reservar desde hoy
                   {pendientesCuota.length > 0
                     ? `: ${textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'ahora').replace('No se generarán cobros nuevos de esta cuota. ', '')}`
                     : '.'}
                   {tienePlazaFija && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', vistaPreaviso?.aplica && vistaPreaviso.fechaEfectiva ? fecha(vistaPreaviso.fechaEfectiva) : suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : null, claseFijaTerminaConLaCuota)}</>
+                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', alFinal.hasta, claseFijaTerminaConLaCuota)}</>
                   )}
                 </p>
               ) : (
@@ -932,6 +940,11 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                   {' '}Puedes volver a activarla después con «Reactivar».
                 </p>
               )}
+              {suscripcion && confirmarCancelarSus === 'elegir' && !alFinal.calculada ? (
+                <p className="mt-3 text-left text-sm text-muted-foreground" role="status">
+                  {falloPreaviso ? `${falloPreaviso}. Cierra y vuelve a intentarlo.` : 'Calculando la fecha de la baja y los cobros…'}
+                </p>
+              ) : null}
               {suscripcion && confirmarCancelarSus === 'elegir' && vistaPreaviso?.aplica ? (
                 <ul className="mt-3 space-y-1 text-left text-sm text-foreground" aria-label="Baja con preaviso">
                   {frasesBajaPreaviso(vistaPreaviso).map(t => <li key={t}>{t}</li>)}
@@ -940,8 +953,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
             </div>
             {suscripcion && confirmarCancelarSus === 'elegir' ? (
               <div className="flex flex-col gap-2 w-full">
-                <button onClick={() => void programarBaja(true)} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
-                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${vistaPreaviso?.aplica && vistaPreaviso.fechaEfectiva ? fecha(vistaPreaviso.fechaEfectiva) : suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
+                <button onClick={() => void programarBaja(true)} disabled={cambiandoPlan || !alFinal.calculada} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
+                  {cambiandoPlan ? 'Guardando…' : !alFinal.calculada ? 'Dar de baja al final del periodo' : `Dar de baja el ${alFinal.hasta ?? 'final del periodo'}`}
                 </button>
                 <button onClick={() => void cancelarAhora()} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 transition-colors">
                   Cancelar ahora

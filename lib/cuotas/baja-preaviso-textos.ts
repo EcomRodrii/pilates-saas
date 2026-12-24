@@ -1,5 +1,7 @@
 // Lo que el panel dice de una baja con preaviso, a partir de lo que calcula la base (`baja_preaviso_evaluar`). Puro.
 
+import { SIN_COBROS_NUEVOS } from '../billing/texto-cancelar-cuota.ts';
+
 export interface BajaPreaviso {
   aplica: boolean;
   preavisoDias?: number;
@@ -38,4 +40,22 @@ export function frasesBajaPreaviso(b: BajaPreaviso): string[] {
 
 export function resumenBajaConfirmada(b: BajaPreaviso): string {
   return b.fechaEfectiva ? `Baja efectiva el ${fechaLarga(b.fechaEfectiva)}${b.enPlazo ? '' : ' (siguiente ciclo, fuera de plazo)'}` : 'Baja programada';
+}
+
+/**
+ * Lo que dice la cabecera de «Cancelar la suscripción» sobre la baja al final del periodo (I-039): la misma fecha y el
+ * mismo cobro que las frases del preaviso. Con preaviso, hasta que la base conteste no se da fecha ni se promete nada.
+ * `hasta` = null mientras no se sabe. `cobros` = la frase de `textoCobrosAlCancelar(…, 'al-final')`, que se queda sin
+ * «no se generarán cobros nuevos» cuando eso no es seguro; lo de los recibos pendientes se sigue diciendo.
+ */
+export function cabeceraBajaAlFinal(e: {
+  conPreaviso: boolean; vista: BajaPreaviso | null; fechaFin: string | null;
+  cobros: string; fecha: (iso: string) => string;
+}): { hasta: string | null; cobros: string; calculada: boolean } {
+  const soloPendientes = e.cobros.replace(SIN_COBROS_NUEVOS, '').trim();
+  if (e.conPreaviso && !e.vista) return { hasta: null, cobros: soloPendientes, calculada: false };
+  if (e.vista?.aplica && e.vista.fechaEfectiva) {
+    return { hasta: e.fecha(e.vista.fechaEfectiva), cobros: e.vista.enPlazo ? e.cobros : soloPendientes, calculada: true };
+  }
+  return { hasta: e.fechaFin ? e.fecha(e.fechaFin) : null, cobros: e.cobros, calculada: true };
 }
