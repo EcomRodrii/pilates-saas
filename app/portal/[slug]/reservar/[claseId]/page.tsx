@@ -260,8 +260,9 @@ export default function FichaClasePage() {
   // En la espera el servidor no nombra pagador: si trae aviso, puede que se descuente de un bono.
   const cubre = coberturaFicha.fase === 'lista' && coberturaFicha.cobertura.puede ? coberturaFicha.cobertura : null;
   const puedeGastarSesion = cubre?.paga.origen === 'bono' || !!cubre?.avisoEspera;
-  const noGastaSesion = !puedeGastarSesion && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
-    || (!!bono && !Number.isFinite(bono.creditosTotales)));
+  // Ya en la lista no se ha gastado nada: salir de ella no puede «no devolver» ninguna sesión.
+  const noGastaSesion = disp === 'lista-espera' || (!puedeGastarSesion && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota'
+    || vienes?.caso === 'ilimitado' || (!!bono && !Number.isFinite(bono.creditosTotales))));
   const donde = textoDonde(estudio, clase.sala);
   const abrirReserva = () => { if (directoAPagar) { hoja.cerrar(); setPagar({ spotId: null }); } else hoja.abrir(); };
   // «Cómo llegar» abre Mapas con la MISMA búsqueda que la tarjeta de Inicio (`consultaMapa`). Sin dirección no se pinta.
