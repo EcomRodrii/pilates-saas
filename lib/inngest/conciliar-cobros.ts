@@ -32,7 +32,7 @@ import * as Sentry from '@sentry/nextjs';
 import { inngest } from './client.ts';
 import { getSupabaseAdmin } from '../db/supabase-admin.ts';
 import { fetchAllRows } from '../supabase-data.ts';
-import { avisarCobroSinEntregar, entregarPlanComprado, falloDeEntregaPersistente, idsDe, type CompraPlan } from '../billing/entregar-plan-comprado.ts';
+import { avisarCobroEscapado, avisarCobroSinEntregar, entregarPlanComprado, falloDeEntregaPersistente, idsDe, type CompraPlan } from '../billing/entregar-plan-comprado.ts';
 import { confirmarCobroRecibo, confirmarCobroExitoso, reintentarFacturasPendientesDeSellar, consumirCodigoDescuentoSiAplica } from '../billing/confirmar-cobro.ts';
 import { repararEntregasPendientes } from '../billing/entregas-pendientes.ts';
 import {
@@ -626,6 +626,8 @@ async function vigilarEstudio(
         queHacer: 'El conciliador ya NO lo va a recuperar solo. Revisar por qué el webhook no lo entregó y entregarlo a mano.',
       },
     });
+    // Sentry lo ve quien mantiene Tentare; el estudio, que es quien tiene el dinero, por aquí.
+    await avisarCobroEscapado(admin, p, sesionPorId.get(p.sesionId)?.amount_total ?? piPorId.get(p.sesionId)?.amount_received ?? null);
   }
   return escapados.length;
 }
