@@ -176,4 +176,6 @@ test('cuota vencida con la renovación sin pagar: es su cuota, no «sin membres�
   assert.equal(cuotaSinPagar([], [cuota], '2026-02-01'), null);
   // Cancelada Y vencida llega como «expirado»: se dio de baja, no se le trata como impago.
   assert.equal(cuotaSinPagar([deuda], [{ ...cuota, cancelada: true }], '2026-02-01'), null);
+  // Salvo que la diera de baja un cobro rechazado.
+  assert.equal(cuotaSinPagar([{ ...deuda, estado: 'failed' }], [{ ...cuota, cancelada: true }], '2026-02-01')?.reciboId, 'r1');
 });
