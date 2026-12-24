@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reservasQueCuentan } from './uso-gratis-servidor.ts';
 
-type Reserva = { id: string; studio_id: string; sesion_id: string; socio_id: string };
-type Lote = { id: string; studio_id: string; deshecho: boolean; origen: [string, string, string][] };
+type Reserva = { id: string; studio_id: string; sesion_id: string; socio_id: string; sesiones: { inicio: string } };
+type Lote = { id: string; studio_id: string; creado_en: string; deshecho: boolean; origen: [string, string, string][] };
 
 // Un cliente de mentira: filtra por estudio, pagina por id y, como PostgREST, corta en `tope` filas.
 function falso(reservas: Reserva[], lotes: Lote[], tope = 2) {
@@ -32,9 +32,10 @@ function falso(reservas: Reserva[], lotes: Lote[], tope = 2) {
   return { admin: admin as never, consultas };
 }
 
-const r = (id: string, sesion = 'c1', socio = 's1', studio = 'A'): Reserva => ({ id, studio_id: studio, sesion_id: sesion, socio_id: socio });
+const r = (id: string, sesion = 'c1', socio = 's1', studio = 'A', inicio = '2026-12-01T10:00:00+00:00'): Reserva =>
+  ({ id, studio_id: studio, sesion_id: sesion, socio_id: socio, sesiones: { inicio } });
 const lote = (id: string, filas: Reserva[], extra: Partial<Lote> = {}): Lote =>
-  ({ id, studio_id: 'A', deshecho: false, origen: filas.map(f => [f.id, f.sesion_id, f.socio_id]), ...extra });
+  ({ id, studio_id: 'A', creado_en: '2026-12-10T09:00:00+00:00', deshecho: false, origen: filas.map(f => [f.id, f.sesion_id, f.socio_id]), ...extra });
 const cuentan = (reservas: Reserva[], lotes: Lote[], studio = 'A') => reservasQueCuentan(falso(reservas, lotes).admin, studio, 'd', 'h');
 
 test('sin importaciones basta el recuento: no se leen las filas', async () => {
@@ -73,4 +74,11 @@ test('cuenta vinculada: el registro de un estudio no descuenta nada en otro', as
   const a = r('i1'); const enB = r('i1', 'c1', 's1', 'B');
   assert.equal(await cuentan([a], [lote('mig-1', [a])]), 0);
   assert.equal(await cuentan([enB], [lote('mig-1', [a])], 'B'), 1);
+});
+
+test('solo el historial está exento: una clase posterior a la importación cuenta, también si se movió la fecha', async () => {
+  const despues = r('i1', 'c1', 's1', 'A', '2026-12-10T09:00:01+00:00');
+  assert.equal(await cuentan([despues], [lote('mig-1', [despues])]), 1);
+  const antes = r('i1', 'c1', 's1', 'A', '2026-12-10T08:59:59+00:00');
+  assert.equal(await cuentan([antes], [lote('mig-1', [antes])]), 0);
 });

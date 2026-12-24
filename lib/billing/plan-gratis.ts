@@ -19,7 +19,7 @@
 //     «Activa» (lib/clientas/estado.ts, el mismo número que el Resumen) y
 //     reservas de clases que se dieron (sin canceladas, lista de espera ni
 //     pendientes de aprobar; las de clase fija, sí). Ni las fichas ni las
-//     reservas importadas suman (fundador, 24-dic-2026), y cobrar fuera de
+//     reservas importadas de clases ya dadas suman (fundador, 24-dic-2026), y cobrar fuera de
 //     Tentare no lo esquiva.
 //   · Las reservas se cuentan en los ÚLTIMOS 30 DÍAS (por la fecha de la
 //     clase), no por mes natural: no se reinicia todo el día 1 (pasarse el 28

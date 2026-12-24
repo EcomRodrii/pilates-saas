@@ -79,7 +79,7 @@ test('gratis en seco: mide sin tocar el gate ni `studios`, deja fuera a quien pa
     const otraSesion = await crearSesion(admin, b);
     await ok('su clase', admin.from('sesiones').update({ inicio: '2099-03-06T10:00:00Z', fin: '2099-03-06T10:50:00Z' }).eq('id', otraSesion));
     await ok('la importada', admin.from('reservas').insert({ id: `res-importada-${sufijo}`, studio_id: b, sesion_id: otraSesion, socio_id: socia, estado: 'ASISTIDA' }));
-    await ok('su lote', admin.from('migracion_batches').insert({ id: `mig-${sufijo}`, studio_id: b, ids_creados: {
+    await ok('su lote', admin.from('migracion_batches').insert({ id: `mig-${sufijo}`, studio_id: b, creado_en: '2099-03-30T00:00:00Z', ids_creados: {
       reservas: [`res-importada-${sufijo}`],
       // La segunda entrada apunta a la reserva de verdad con otra clase (como si le hubieran puesto un id importado): cuenta.
       reservas_origen: [[`res-importada-${sufijo}`, otraSesion, socia], [reserva, otraSesion, socia]],

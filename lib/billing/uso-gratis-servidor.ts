@@ -20,7 +20,7 @@ import { detectarVinculosGratis, estudiosVinculadosGratis } from './vinculos-gra
 //   clase, desde el principio de ese día en Madrid hasta ahora), sin canceladas,
 //   lista de espera ni pendientes de aprobar. Las de clase fija cuentan; una
 //   falta (NO_ASISTIO) también: la plaza se ocupó.
-// · Las reservas importadas, no. Se sabe cuáles son por `migracion_batches`,
+// · Las reservas importadas de clases anteriores a la importación, no. Se sabe cuáles son por `migracion_batches`,
 //   que solo escribe el servidor al importar, con la clase y el cliente de
 //   cada una: el id de la reserva solo no vale de prueba.
 // · Se suman TODOS los estudios gratis de la misma dueña (también uno que se
@@ -102,20 +102,22 @@ async function todasPorId<T extends { id: string }>(
   }
 }
 
-/** id → «clase cliente» de cada reserva importada (lotes sin deshacer). */
-async function origenDeImportadas(admin: SupabaseClient, studioId: string): Promise<Map<string, string> | null> {
-  const lotes = await todasPorId<{ id: string; origen: OrigenReserva[] | null }>(despuesDe => admin.from('migracion_batches')
-    .select('id, origen:ids_creados->reservas_origen')
+/** Cada reserva importada (lotes sin deshacer): su «clase cliente» y cuándo se importó. */
+async function origenDeImportadas(admin: SupabaseClient, studioId: string): Promise<Map<string, { clave: string; importada: number }> | null> {
+  const lotes = await todasPorId<{ id: string; creado_en: string; origen: OrigenReserva[] | null }>(despuesDe => admin.from('migracion_batches')
+    .select('id, creado_en, origen:ids_creados->reservas_origen')
     .eq('studio_id', studioId).is('deshecho_en', null)
     .not('ids_creados->reservas_origen', 'is', null)
     .gt('id', despuesDe).order('id').limit(FILAS_POR_PAGINA));
   if (!lotes) return null;
-  return new Map(lotes.flatMap(l => l.origen ?? []).map(([id, sesion, socio]) => [id, `${sesion} ${socio}`]));
+  return new Map(lotes.flatMap(l => (l.origen ?? []).map(([id, sesion, socio]) =>
+    [id, { clave: `${sesion} ${socio}`, importada: Date.parse(l.creado_en) }] as const)));
 }
 
 /**
- * Las reservas de la ventana que cuentan para el límite. Las importadas no, mientras sigan siendo la misma (mismo id,
- * clase y cliente): una movida o reasignada es uso nuevo. `null` si algo no se puede leer.
+ * Las reservas de la ventana que cuentan para el límite. No cuentan las importadas de clases anteriores a la
+ * importación (historial), mientras sigan siendo la misma (mismo id, clase y cliente). Una clase que se da después de
+ * importar, o una reserva movida o reasignada, es uso en Tentare. `null` si algo no se puede leer.
  *
  * Sin importaciones, un recuento. Con ellas, se leen las filas de la ventana (no las de todo lo importado nunca) y se
  * descuenta sobre esas mismas filas: restar dos recuentos hechos en momentos distintos podía contar de menos. El
@@ -137,11 +139,14 @@ export async function reservasQueCuentan(
   if (!hay) return null;
   if (hay.size === 0) return count;
 
-  const filas = await todasPorId<{ id: string; sesion_id: string; socio_id: string }>(despuesDe =>
+  const filas = await todasPorId<{ id: string; sesion_id: string; socio_id: string; sesiones: { inicio: string } }>(despuesDe =>
     consulta('id, sesion_id, socio_id, sesiones!inner(inicio)').gt('id', despuesDe).order('id').limit(FILAS_POR_PAGINA));
   const origen = filas && await origenDeImportadas(admin, studioId);
   if (!filas || !origen) return null;
-  return filas.filter(f => origen.get(f.id) !== `${f.sesion_id} ${f.socio_id}`).length;
+  return filas.filter(f => {
+    const o = origen.get(f.id);
+    return !(o && o.clave === `${f.sesion_id} ${f.socio_id}` && Date.parse(f.sesiones.inicio) < o.importada);
+  }).length;
 }
 
 /** Mide alumnas y reservas de cada estudio. `null` si cualquier lectura falla. Solo lee. */
