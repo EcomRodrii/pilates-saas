@@ -66,10 +66,12 @@ export function TituloEntrada({ onEditar, onGuardado, onPendiente }: {
   );
 }
 
-export function PortadaApp({ encuadre, onEncuadre, onAviso, onCambiada }: {
-  encuadre: EncuadrePortada;
-  /** El encuadre va en el borrador: se publica con el resto del estilo. */
-  onEncuadre: (v: EncuadrePortada) => void;
+export function PortadaApp({ encuadre, onEncuadre, onAviso, onCambiada, nota }: {
+  encuadre?: EncuadrePortada;
+  /** El encuadre va en el borrador: se publica con el resto del estilo. Solo lo usa la app. */
+  onEncuadre?: (v: EncuadrePortada) => void;
+  /** Sustituye a la ayuda de la app cuando la portada se cambia desde otro sitio. */
+  nota?: string;
   onAviso: (a: { tipo: 'ok' | 'error'; texto: string }) => void;
   onCambiada: () => void;
 }) {
@@ -110,11 +112,11 @@ export function PortadaApp({ encuadre, onEncuadre, onAviso, onCambiada }: {
         textoCambiar="Cambiar portada"
         ayuda={
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            La primera imagen que ven al abrir la app y al entrar. Horizontal, de tu sala o de una clase; mejor sin texto encima.
+            {nota ?? 'La primera imagen que ven al abrir la app y al entrar. Horizontal, de tu sala o de una clase; mejor sin texto encima.'}
           </p>
         }
       />
-      <div className="mt-4 flex flex-col gap-2">
+      {onEncuadre && <div className="mt-4 flex flex-col gap-2">
         <p className="text-[13px] font-medium text-foreground">Qué parte de la foto se ve</p>
         <Segmentado
           etiqueta="Encuadre de la portada"
@@ -127,7 +129,7 @@ export function PortadaApp({ encuadre, onEncuadre, onAviso, onCambiada }: {
           ]}
           onChange={v => onEncuadre(v === 'auto' ? null : v)}
         />
-      </div>
+      </div>}
     </div>
   );
 }

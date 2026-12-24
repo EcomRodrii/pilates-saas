@@ -6467,7 +6467,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     refrescarAforo,
     refrescarTrasVentaPOS,
     refrescarTrasPausa,
-    studio,
+    studio: studio && borradorEditor?.foto !== undefined ? { ...studio, imagenBienvenidaUrl: borradorEditor.foto } : studio,
     updateAvatarAdmin,
     updateStudio,
     reflejarStudioGuardado,
