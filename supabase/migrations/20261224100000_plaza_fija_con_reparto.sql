@@ -238,6 +238,7 @@ begin
               where s7.studio_id = pf.studio_id and s7.socio_id = pf.socio_id and s7.estado = 'ACTIVA'
                 and p7.reparto_sesiones is not null and p7.plaza_fija_con_reparto)
            or pg_try_advisory_xact_lock(hashtext(pf.studio_id || ':' || pf.socio_id)))$n$, 1),
+      -- Entre el vencimiento y el cobro de la renovación (hasta 3 días) la cuota repartida no se anuncia como caída.
       -- (1) El aviso de «clase fija sin reservar»: con la clase fija permitida su cuota SÍ cubre, y lo que queda sin
       -- saldo no se anuncia como «sin cuota» (el motivo lo explica la vista previa).
       (6, 'public.plazas_fijas_sin_materializar(integer)',
@@ -249,6 +250,12 @@ begin
       and not ($a$,
           $n$where pf.estado = 'ACTIVA'
       and not public.plaza_fija_sin_saldo(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)
+      and not exists (
+        select 1 from suscripciones s8 join planes_tarifa p8 on p8.id = s8.plan_id and p8.studio_id = s8.studio_id
+         where s8.studio_id = pf.studio_id and s8.socio_id = pf.socio_id and s8.estado = 'ACTIVA'
+           and p8.reparto_sesiones is not null and p8.plaza_fija_con_reparto and not coalesce(s8.baja_al_vencer, false)
+           and s8.fecha_fin < public.hoy_estudio() and s8.fecha_fin >= public.hoy_estudio() - 3
+           and exists (select 1 from jsonb_array_elements(p8.reparto_sesiones) as g where (g -> 'tipos') ? s.tipo_clase_id))
       and not ($n$, 1),
       -- «Vender solo si caben»: quien tiene cuota repartida ya cuenta como demanda; su clase fija no se resta además de la
       -- oferta (contarla dos veces cerraba ventas que sí caben). Con cuota normal que cubra, sí ocupa: se resta.

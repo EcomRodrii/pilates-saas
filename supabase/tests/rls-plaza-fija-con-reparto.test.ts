@@ -419,3 +419,22 @@ test('dos guardados a la vez de una clienta con cuota normal no dejan clases sol
     }
   } finally { await c.fin(); }
 });
+
+test('entre el vencimiento y la renovación no se avisa de cuota caída; pasados unos días, sí', async () => {
+  const c = await montar(10, 2);
+  try {
+    await c.sesion(LUNES[0]);
+    const a = await c.clienta();
+    await c.plazaFija(a.socio);
+    const avisos = async (haceDias: number) => {
+      const fin = new Date(Date.now() - haceDias * 86_400_000).toISOString().slice(0, 10);
+      const cambio = await admin.from('suscripciones').update({ fecha_inicio: '2026-01-01', fecha_fin: fin }).eq('id', a.sus);
+      assert.ok(!cambio.error, cambio.error?.message);
+      const { data, error } = await admin.rpc('plazas_fijas_sin_materializar', { p_horizonte_dias: 3000 });
+      assert.ok(!error, error?.message);
+      return (data as { socio_id: string; motivo: string }[]).filter(f => f.socio_id === a.socio).map(f => f.motivo);
+    };
+    assert.deepEqual(await avisos(2), []);
+    assert.deepEqual(await avisos(10), ['sin_plan_vigente']);
+  } finally { await c.fin(); }
+});
