@@ -8,7 +8,7 @@
 // Es dinero: ningún cambio se anuncia hasta que el servidor lo confirma, y antes de pagar se
 // enseña lo que Stripe dice que se cobrará (vista previa) y cuándo.
 
-import { MOTIVOS_BAJA, LARGO_DETALLE_BAJA, ayudaDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
+import { MOTIVOS_BAJA, ayudaDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
 import { useCallback, useEffect, useState } from 'react';
 import { CreditCard, Download, Loader2 } from 'lucide-react';
 import {
@@ -60,7 +60,6 @@ export function MiSuscripcion({
   const [cancelar, setCancelar] = useState(false);
   // Sin elegir nada vale lo mismo que «Prefiero no responder».
   const [motivo, setMotivo] = useState('');
-  const [detalle, setDetalle] = useState('');
   const [cambio, setCambio] = useState<Cambio | null>(null);
   const [previa, setPrevia] = useState<VistaPreviaCambio | { error: string } | null>(null);
   const [aplicando, setAplicando] = useState(false);
@@ -111,7 +110,7 @@ export function MiSuscripcion({
 
   async function aplicarBaja(accion: 'programar' | 'reactivar') {
     setError(null); setTrabajando(accion);
-    const r = await cambiarBaja(accion, accion === 'programar' ? motivo : undefined, accion === 'programar' ? detalle.trim() : undefined);
+    const r = await cambiarBaja(accion, accion === 'programar' ? motivo : undefined);
     setTrabajando(null);
     if ('error' in r) { setError(r.error); return; }
     await cargar(); onCambio?.();
@@ -260,13 +259,6 @@ export function MiSuscripcion({
           ))}
         </fieldset>
         {ayuda && <p className="rounded-xl bg-muted px-3 py-2 text-[12.5px] text-foreground" aria-live="polite">{ayuda}</p>}
-        <label className="block text-[13.5px] font-semibold text-foreground">
-          ¿Algo más que quieras contarnos? (opcional)
-          <textarea
-            value={detalle} onChange={(e) => setDetalle(e.target.value)} rows={2} maxLength={LARGO_DETALLE_BAJA}
-            className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-[16px] font-normal text-foreground sm:text-[13.5px]"
-          />
-        </label>
         <p className="text-[12.5px] text-muted-foreground">
           <a href="/suscripcion#exportar-datos" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2">Descargar mis datos antes de irme</a> (se abre aparte). También puedes escribirnos a soporte@tentare.app.
         </p>

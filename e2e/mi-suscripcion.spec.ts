@@ -91,15 +91,15 @@ test.describe('Mi suscripción', () => {
     expect(m.baja).toEqual([{ accion: 'programar' }]);
   });
 
-  test('cancelar con motivo y detalle: enseña la ayuda y manda los dos', async ({ page }) => {
+  test('cancelar con motivo: enseña la ayuda, no pide texto libre y manda solo el código', async ({ page }) => {
     const m = await montar(page);
     await page.getByRole('button', { name: 'Cancelar suscripción' }).click();
     const dialogo = page.getByRole('dialog');
     await dialogo.getByRole('radio', { name: 'El precio' }).check();
     await expect(dialogo).toContainText('Con el pago anual te ahorras dos meses');
-    await dialogo.getByRole('textbox').fill('  En verano no abrimos  ');
+    await expect(dialogo.getByRole('textbox')).toHaveCount(0);
     await page.getByRole('button', { name: 'Sí, cancelar al final del periodo' }).click();
-    await expect.poll(() => m.baja).toEqual([{ accion: 'programar', motivo: 'precio', detalle: 'En verano no abrimos' }]);
+    await expect.poll(() => m.baja).toEqual([{ accion: 'programar', motivo: 'precio' }]);
   });
 
   test('cancelar con un «no» del servidor: lo dice y no da la baja por hecha', async ({ page }) => {

@@ -1,6 +1,6 @@
 // Motivos de baja. Opcionales: no elegir nada y «Prefiero no responder» valen igual.
-// El código es lo único que sale a analítica. El detalle (texto libre, opcional) solo va a la nota de
-// la baja en Stripe: ni analítica, ni logs, ni correo.
+// El código es lo único que sale a analítica; no hay texto libre (guardarlo pide un registro propio
+// de acceso restringido y con plazo de borrado, que todavía no existe).
 
 export const MOTIVOS_BAJA = [
   { codigo: 'precio', texto: 'El precio' },
@@ -17,16 +17,6 @@ export function motivoDeBaja(v: unknown): { codigo: CodigoMotivoBaja; texto: str
   return MOTIVOS_BAJA.find((m) => m.codigo === v) ?? MOTIVOS_BAJA[MOTIVOS_BAJA.length - 1];
 }
 
-export const LARGO_DETALLE_BAJA = 400;
-
-/** Lo que se guarda como nota de la baja en Stripe: el motivo elegido y, si lo escribieron, el detalle. */
-export function notaDeBaja(motivo: unknown, detalle: unknown): string | undefined {
-  const m = motivoDeBaja(motivo);
-  const texto = typeof detalle === 'string' ? detalle.trim().slice(0, LARGO_DETALLE_BAJA) : '';
-  const partes = [m.codigo === 'sin_respuesta' ? '' : m.texto, texto].filter(Boolean);
-  return partes.length ? partes.join(': ') : undefined;
-}
-
 /** Ayuda bajo el motivo elegido. Solo lo que ya se puede hacer hoy: ni ofertas ni descuentos. */
 export function ayudaDeBaja(codigo: string, o: { cambiarAAnual: boolean; esCadena?: boolean }): string | null {
   switch (codigo) {
@@ -35,7 +25,7 @@ export function ayudaDeBaja(codigo: string, o: { cambiarAAnual: boolean; esCaden
       return o.cambiarAAnual
         ? 'Con el pago anual te ahorras dos meses, y puedes bajar de plan desde «Facturas, tarjeta y cambio de plan».'
         : 'Puedes bajar de plan desde «Facturas, tarjeta y cambio de plan».';
-    case 'falta_funcion': return 'Cuéntanos abajo qué te falta: nos sirve para saber qué hacer primero.';
+    case 'falta_funcion': return 'Escríbenos a soporte@tentare.app qué te falta: nos sirve para saber qué hacer primero.';
     case 'dificil': return 'Te ayudamos a dejarlo configurado: escríbenos a soporte@tentare.app.';
     case 'otra_herramienta': return 'Descarga tus datos antes de irte para llevártelos.';
     case 'cierro': return 'Descarga tus datos y tus facturas antes de cerrar.';
