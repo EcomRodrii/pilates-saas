@@ -8,6 +8,7 @@ import type { CuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import type { Bono, BookingState, Clase, Disponibilidad, Instructora } from '@/lib/student/tipos';
 import type { HojaReservaControl, ModoHoja } from '@/lib/student/use-hoja-reserva';
 import { comoSePaga, esCuota, notaSinBono, type ComoVieneSinBono } from '@/lib/student/como-se-paga';
+import { textoCuotaSinPagar } from '@/lib/student/como-viene-sin-bono';
 import { euros, precioClaseTexto } from '@/lib/student/formato';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
@@ -130,7 +131,7 @@ export function HojaReserva({
   const pagarLaDebida = (otras: (() => void) | null) => debe && (
     <div className="reserva__pie">
       <p role="status" className="note note--warn" data-testid="cuota-sin-pagar">
-        {`Tu ${debe.nombre} está sin pagar (${euros(debe.importe)}). Hasta que se pague no puedes reservar con ella.`}{debe.aviso ? ` ${debe.aviso}` : ''}
+        {textoCuotaSinPagar(debe)}
       </p>
       {debe.pagaElla && <Button full onClick={() => { hoja.cerrar(); router.push(href('/pagos')); }}>Pagar mi cuota</Button>}
       {otras && <Button full variant="secondary" onClick={otras}>Ver otras formas de venir</Button>}
@@ -266,7 +267,7 @@ export function HojaReserva({
                   )}
                   {/* Sin el dato de «exigir plan»: se dice igual que esta clase solo se reserva con bono. */}
                   {soloConPlan && <p role="status" className="note note--warn">{comoSePaga(clase, bono, bonoNoCubre).texto}</p>}
-                  {!como && nota && !vaAPagar && <p role="status" className={`note${nota.tono === 'ok' ? '' : ' note--warn'}`}>{nota.texto}</p>}
+                  {!como && nota && !vaAPagar && !(debe && exigeSinPago) && <p role="status" className={`note${nota.tono === 'ok' ? '' : ' note--warn'}`}>{nota.texto}</p>}
                   {huecos && !enEspera && (
                     <section className="reserva__caja">
                       <ElegirHueco spots={huecos.spots} ocupados={huecos.ocupados} elegido={hueco} onElegir={setHueco} />

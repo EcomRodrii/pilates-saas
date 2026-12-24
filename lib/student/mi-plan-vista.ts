@@ -249,6 +249,8 @@ export interface CuotaSinPagar {
   nombre: string; reciboId: string; importe: number; pagaElla: boolean;
   /** Quién lo cobra, si no es ella (la misma frase que Recibos). */
   aviso: string | null;
+  /** La que debe no cubre la clase que está mirando: pagarla no la mete en ella (`cuotaSinPagarDeLaClase`). */
+  noCubre?: true;
 }
 
 /**

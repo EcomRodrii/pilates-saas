@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { comoVieneSinBono, notaSinBono } from './como-se-paga.ts';
-import { sinBonoDeClase } from './como-viene-sin-bono.ts';
+import { cuotaSinPagarDeLaClase, sinBonoDeClase, textoCuotaSinPagar } from './como-viene-sin-bono.ts';
+import type { Bono, Pago } from './tipos.ts';
 import { proyectarClases, type PayloadMin } from './mapeo.ts';
 import { seReservaSinNadaQueCobrar } from './formato.ts';
 import type { PlanTarifa } from '../types.ts';
@@ -93,4 +94,68 @@ test('paridad: la fila del horario dice «Sin pagar» EXACTAMENTE cuando la fich
       }
     }
   }
+});
+
+// I-018: una clase que solo cubren cuotas se decía «no se vende ninguno que sirva», con la tienda vendiéndolas.
+const CUOTA = { id: 'mensual', studioId: 'st', nombre: 'Fuerza 4', tipo: 'MENSUAL', sesiones: null, precio: 60, activo: true } as unknown as PlanTarifa;
+const TRIMESTRE = { ...CUOTA, id: 'trimestre', precio: 150, periodicidadMeses: 3 } as PlanTarifa;
+
+test('si solo se vende cuota, se dice cuota y desde cuánto', () => {
+  const [c] = proyectarClases(payload({ exigeEstudio: true, planes: [CUOTA] }));
+  const r = sinBonoDeClase(c, [TRIMESTRE, CUOTA], true)!;
+  assert.deepEqual(r.caso, { caso: 'PAGA_AQUI', desde: 60, cuotaCadaMeses: 1 });
+  assert.equal(notaSinBono(r.caso, false).texto, 'Para esta clase necesitas una cuota. Puedes contratarla aquí, desde 60 € al mes.');
+  assert.match(notaSinBono(r.caso, true).texto, /^Tu bono no incluye este tipo de clase\. Puedes contratar una cuota aquí/);
+  assert.deepEqual(r.opciones.opciones.map((o) => o.planId), ['mensual', 'trimestre']);
+  assert.match(notaSinBono(sinBonoDeClase(c, [TRIMESTRE], true)!.caso, false).texto, /desde 150 € cada 3 meses\.$/);
+});
+
+test('habiendo suelta o bono no cambia nada, y sin pago online o con precio especial tampoco', () => {
+  const [c] = proyectarClases(payload({ exigeEstudio: true }));
+  const con = sinBonoDeClase(c, [SUELTA, BONO, CUOTA], true)!;
+  assert.deepEqual(con.caso, { caso: 'PAGA_AQUI', desde: 15 });
+  assert.deepEqual(con.opciones.opciones.map((o) => o.planId), ['suelta', 'bono8']);
+  assert.deepEqual(sinBonoDeClase(c, [CUOTA], false)!.caso, { caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'sin-pagos-online' });
+  const [especial] = proyectarClases(payload({ exigeEstudio: true, precioPuntual: 25 }));
+  assert.deepEqual(sinBonoDeClase(especial, [CUOTA], true)!.caso, { caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'precio-especial' });
+});
+
+test('no se ofrece una cuota que el cobro rechazaría: otra viva o en pausa, o la clase llena', () => {
+  const [c] = proyectarClases(payload({ exigeEstudio: true, planes: [CUOTA] }));
+  const planes = [CUOTA, { ...CUOTA, id: 'otra', tiposClaseIds: ['yoga'] } as PlanTarifa];
+  const con = (planId: string, estado: string, fechaFin: string | null) =>
+    sinBonoDeClase(c, planes, true, { suscripciones: [{ planId, estado, fechaFin }], hoy: '2026-10-01' })!.caso.caso;
+  // Otra mensual activa o en pausa, también pasada de fecha: el cobro contesta `cuota-ya-activa`.
+  for (const [estado, fin] of [['ACTIVA', null], ['PAUSADA', null], ['ACTIVA', '2026-09-01']] as const) {
+    assert.equal(con('otra', estado, fin), 'PIDE_BONO_EN_ESTUDIO', `${estado} ${fin}`);
+  }
+  // La misma con la fecha pasada sí se puede volver a comprar; vigente, no.
+  assert.equal(con('mensual', 'ACTIVA', '2026-09-01'), 'PAGA_AQUI');
+  assert.equal(con('mensual', 'ACTIVA', '2026-10-31'), 'PIDE_BONO_EN_ESTUDIO');
+  assert.equal(con('otra', 'CANCELADA', null), 'PAGA_AQUI');
+  assert.equal(sinBonoDeClase({ ...c, plazasLibres: 0 }, planes, true)!.caso.caso, 'PIDE_BONO_EN_ESTUDIO');
+});
+
+test('cuota sin pagar que no cubre la clase: se cuenta solo si la única forma de venir era otra cuota (I-018)', () => {
+  const mensual = (id: string, tipo: string) => ({ id, studioId: 's', nombre: id, tipo: 'MENSUAL', sesiones: null, precio: 42, activo: true, tiposClaseIds: [tipo] } as PlanTarifa);
+  const planes = [mensual('yoga', 'tc-yoga'), mensual('fuerza', 'tc-fuerza')];
+  const bono = (estado: string) => ({ id: 'sus', nombre: 'Cuota Yoga', tipoPlan: 'MENSUAL', tiposClaseIds: ['tc-yoga'], estado }) as unknown as Bono;
+  const debido = [{ id: 'rec', bonoId: 'sus', estado: 'failed', importe: 42, concepto: 'Cuota', cobro: { como: 'APP' } }] as unknown as Pago[];
+  const fuerza = { tipoClaseId: 'tc-fuerza', precioPuntual: null };
+  const de = (o: { bonos?: Bono[]; pagos?: Pago[]; clase?: typeof fuerza & { plazasLibres?: number }; planes?: PlanTarifa[] } = {}) =>
+    cuotaSinPagarDeLaClase(o.pagos ?? debido, o.bonos ?? [bono('expirado')], '2026-10-01', o.clase ?? fuerza, o.planes ?? planes);
+
+  const c = de()!;
+  assert.equal(c.noCubre, true);
+  assert.equal(textoCuotaSinPagar(c, { conPago: true }).replace(/\s/g, ' '),
+    'Tu Cuota Yoga está sin pagar (42 €) y no cubre esta clase. Con un recibo pendiente no puedes contratar otra cuota. Puedes pagarlo en Pagos. Para venir a esta clase, habla con el estudio.');
+  assert.doesNotMatch(textoCuotaSinPagar(c), /Pagos/);
+  // La que cubre la clase: la de siempre.
+  const suya = de({ clase: { tipoClaseId: 'tc-yoga', precioPuntual: null } })!;
+  assert.equal(suya.noCubre, undefined);
+  assert.match(textoCuotaSinPagar(suya), /Hasta que se pague no puedes reservar con ella\.$/);
+  // Sin deuda (la otra cuota al día), con la clase llena o con suelta a la venta: nada que explicar.
+  assert.equal(de({ bonos: [bono('activo')], pagos: [] }), null);
+  assert.equal(de({ clase: { ...fuerza, plazasLibres: 0 } }), null);
+  assert.equal(de({ planes: [...planes, { id: 'suelta', studioId: 's', nombre: 'Suelta', tipo: 'PUNTUAL', sesiones: 1, precio: 15, activo: true } as PlanTarifa] }), null);
 });

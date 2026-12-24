@@ -10,7 +10,7 @@ import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { getBonos, getClasesFrescas, getRecuperacionesVivas, getInstructoras, getReservas, getPagos } from '@/lib/student/datos';
-import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
+import { cuotaSinPagarDeLaClase } from '@/lib/student/como-viene-sin-bono';
 import { getFavoritos } from '@/lib/student/favoritos';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { addDias, hoyISO } from '@/lib/student/formato';
@@ -32,7 +32,7 @@ import { Sheet } from '@/components/student/ui/Sheet';
 import { Icono } from '@/components/student/ui/Icono';
 import { TRANSICION_ATRAS } from '@/lib/student/transiciones';
 import { tiposDeLasClases } from '@/lib/student/mapeo';
-import { invalidarCatalogo } from '@/lib/student/catalogo';
+import { catalogo, invalidarCatalogo } from '@/lib/student/catalogo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
 
 // El día que estaba mirando, por estudio, para volver a él al cambiar de
@@ -134,11 +134,12 @@ export default function HorarioPage() {
   }, []);
 
   const cargar = useCallback(async () => {
-    const [clases, reservas, bonos, instructoras, favoritos, recuperaciones, pagos] = await Promise.all([
+    const [clases, reservas, bonos, instructoras, favoritos, recuperaciones, pagos, payload] = await Promise.all([
       getClasesFrescas(estudio.slug), getReservas(estudio.slug), getBonos(estudio.slug), getInstructoras(estudio.slug), getFavoritos(estudio.slug),
-      getRecuperacionesVivas(estudio.slug), getPagos(estudio.slug),
+      getRecuperacionesVivas(estudio.slug), getPagos(estudio.slug), catalogo(estudio.slug),
     ]);
-    return { clases, reservas, bonos, instructoras, favoritos, recuperaciones, pagos };
+    // Del mismo payload, 0 peticiones: qué vende el estudio (para contar la deuda en una clase que solo cubre cuota).
+    return { clases, reservas, bonos, instructoras, favoritos, recuperaciones, pagos, planesTarifa: payload?.planesTarifa ?? [] };
   }, [estudio.slug]);
 
   const { data, estado, reintentar, refrescar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:horario`);
@@ -440,7 +441,7 @@ export default function HorarioPage() {
           disp={dispElegida}
           bono={claseViva && data && !conRecuperacion ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
           pagaRecuperacion={conRecuperacion}
-          cuotaPendiente={claseViva && data ? cuotaSinPagar(data.pagos, data.bonos, hoy, claseViva.tipoClaseId) : null}
+          cuotaPendiente={claseViva && data ? cuotaSinPagarDeLaClase(data.pagos, data.bonos, hoy, claseViva, data.planesTarifa ?? []) : null}
           bonoNoCubre={claseViva && data ? tieneBonoQueNoCubre(data.bonos, claseViva.tipoClaseId) : false}
           politicaHoras={avisoCancelacion(claseViva ?? elegida, estudio.politicaCancelacionHoras).horasVentana}
           yaEmpezo={temporalElegida === 'en-curso' || temporalElegida === 'terminada'}
