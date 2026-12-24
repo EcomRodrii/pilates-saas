@@ -1,7 +1,9 @@
 // El uso del plan gratis solo se medía cuando la propietaria abría su panel: el de un estudio que no
 // entra se quedaba viejo, y de esa cifra salen el margen y su aviso. El cron horario rehace las
-// caducadas, pocas por pasada. Apagado salvo REFRESCO_USO_GRATIS=on: encenderlo puede hacer que
-// empiece el margen (y su correo) a quien ya se pasó sin abrir el panel.
+// caducadas, pocas por pasada. Apagado salvo REFRESCO_USO_GRATIS=on.
+//
+// Solo estudios con el margen YA abierto: nunca lo abre. A quien se pasó y no ha entrado no se le
+// escribe ni le corre ningún plazo; le empieza, entero, cuando abre su panel.
 
 import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -28,9 +30,15 @@ export async function refrescarGratisCaducados(
     .not('es_demo', 'is', true).is('supresion_pedida_en', null).is('suspendido_en', null)
     .order('id').limit(1000);
   if (error) throw new Error(`leer estudios gratis: ${error.message}`);
+  // El plazo del PROPIO estudio, no el del grupo: el de una cuenta vinculada no puede abrirle uno.
+  const { data: plazos, error: errPlazos } = await admin.from('uso_plan_gratis').select('studio_id')
+    .not('excedido_desde', 'is', null).limit(1000);
+  if (errPlazos) throw new Error(`leer márgenes abiertos: ${errPlazos.message}`);
+  const conPlazo = new Set(((plazos ?? []) as { studio_id: string }[]).map(p => p.studio_id));
   const resumen = { medidos: 0, fallidos: 0, pendientes: false };
   const inicio = deps.reloj();
   for (const e of (data ?? []) as { id: string; owner_auth_user_id: string | null }[]) {
+    if (!conPlazo.has(e.id)) continue;
     try {
       if (!(await deps.leer(admin, e.id, e.owner_auth_user_id, ahora)).caducado) continue;
       if (resumen.medidos >= MEDICIONES_POR_PASADA || resumen.medidos + resumen.fallidos >= INTENTOS_POR_PASADA

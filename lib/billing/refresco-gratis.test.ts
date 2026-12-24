@@ -5,9 +5,13 @@ import { INTENTOS_POR_PASADA, MEDICIONES_POR_PASADA, MS_POR_PASADA, refrescarGra
 
 const AHORA = new Date('2026-12-24T10:00:00Z');
 const estudios = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${String(i).padStart(2, '0')}`, owner_auth_user_id: `u${i}` }));
-function admin(filas: unknown[], error: { message: string } | null = null) {
-  const q = { select: () => q, eq: () => q, not: () => q, is: () => q, order: () => q, limit: async () => ({ data: filas, error }) };
-  return { from: () => q } as never;
+/** `conPlazo`: los estudios con el margen ya abierto (por defecto, todos). */
+function admin(filas: { id: string }[], error: { message: string } | null = null, conPlazo = filas.map(f => f.id)) {
+  const tabla = (data: unknown[]) => {
+    const q = { select: () => q, eq: () => q, not: () => q, is: () => q, order: () => q, limit: async () => ({ data, error }) };
+    return q;
+  };
+  return { from: (t: string) => tabla(t === 'uso_plan_gratis' ? conPlazo.map(studio_id => ({ studio_id })) : filas) } as never;
 }
 function dobles(frescos = new Set<string>(), falla = new Set<string>()) {
   const medidos: string[] = [];
@@ -36,6 +40,12 @@ test('solo mide las caducadas, con tope por pasada, y la siguiente sigue con las
   assert.deepEqual(await refrescarGratisCaducados(admin(filas), AHORA, d.deps), { medidos: MEDICIONES_POR_PASADA, fallidos: 0, pendientes: true });
   assert.ok(!d.medidos.includes('s00'));
   assert.deepEqual(await refrescarGratisCaducados(admin(filas), AHORA, d.deps), { medidos: 2, fallidos: 0, pendientes: false });
+});
+
+test('sin margen abierto no se mide: a quien no ha entrado no se le abre un plazo ni se le escribe', async () => {
+  const d = dobles();
+  assert.deepEqual(await refrescarGratisCaducados(admin(estudios(3), null, ['s01']), AHORA, d.deps), { medidos: 1, fallidos: 0, pendientes: false });
+  assert.deepEqual(d.medidos, ['s01']);
 });
 
 test('las que fallan no ocupan el cupo de las demás', async () => {
