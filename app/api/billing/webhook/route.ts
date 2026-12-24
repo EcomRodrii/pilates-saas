@@ -630,7 +630,9 @@ async function atendidaPorOtraSuscripcion(
         const suyas = [...todas.values()].filter((o) => o.id !== sub.id && o.status !== 'canceled'
           && (columna === 'stripe_customer_id' || o.metadata?.[clave] === valor
             // Antiguas sin identificador: cuentan las del mismo cliente.
-            || (!o.metadata?.studioId && !o.metadata?.cadenaId)));
+            || (!o.metadata?.studioId && !o.metadata?.cadenaId
+              // Para una cadena, además, del plan Cadena: la antigua de una sede no puede pasar a todas.
+              && (clave === 'studioId' || (o.items?.data ?? []).some((it) => planDePriceId(it.price?.id) === 'CADENA')))));
         // Una con el primer pago sin cobrar no sostiene a nadie, aunque figure como activa (adeudo en curso).
         const pagadas = await Promise.all(suyas.map(async (o) => (primerPagoSinConfirmar(await conLaPrimeraFactura(admin, stripe, o)) ? null : o)));
         return pagadas.filter((o) => o !== null);
