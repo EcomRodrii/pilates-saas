@@ -152,6 +152,21 @@ test('agenda: la semana de lunes a domingo, puntos en los días con clase y toca
   expect(registro.sinSembrar).toEqual([]);
 });
 
+test('instructor: su agenda y, aparte, el calendario de todo el estudio en solo lectura', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR', clases: [clase('c-hoy', 30)] });
+  await page.goto('/manager/agenda');
+  await expect(page.getByTestId('clase-manager')).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.getByTestId('clase-manager')).toHaveAttribute('href', '/manager/clase/c-hoy');
+  expect(registro.llamadas).not.toContain('agenda:gestion');
+
+  await page.getByRole('button', { name: 'Todo el estudio' }).tap();
+  await expect.poll(() => registro.llamadas).toContain('agenda:gestion');
+  await expect(page.getByTestId('clase-manager')).toHaveCount(1);
+  // Se ve, pero no se abre: puede no ser suya.
+  await expect(page.getByTestId('clase-manager')).not.toHaveAttribute('href', /.*/);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
 test('sin red: abre con lo último leído, dice desde cuándo y no ofrece marcar', async ({ page, context }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');

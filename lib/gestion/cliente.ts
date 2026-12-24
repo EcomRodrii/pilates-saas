@@ -119,8 +119,12 @@ function comprobar(res: Response, que: string): void {
 }
 
 /** Las clases entre dos días (YYYY-MM-DD, ambos incluidos), con recuentos y sin datos de clientas. */
-export async function leerAgenda(s: SesionGestion, desde: string, hasta: string): Promise<ClaseGestion[]> {
-  if (s.capacidades.equipo) {
+export async function leerAgenda(
+  s: SesionGestion, desde: string, hasta: string,
+  /** El instructor elige: sus clases o el calendario general del estudio (solo lectura). */
+  ambito: 'suyas' | 'estudio' = 'suyas',
+): Promise<ClaseGestion[]> {
+  if (s.capacidades.equipo || ambito === 'estudio') {
     const res = await post('/api/gestion/agenda', { desde, hasta });
     comprobar(res, 'gestion/agenda');
     const d = await res.json().catch(() => null) as { clases?: ClaseGestion[] } | null;
