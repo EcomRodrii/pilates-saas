@@ -53,7 +53,7 @@ async function coincideConSuContenido(page: Page) {
   await expect.poll(async () => {
     const contenido = await page.frameLocator(`#${ID}`).locator('body').evaluate(b => b.scrollHeight);
     return Math.abs((await alto(page)) - contenido);
-  }, { timeout: 30_000 }).toBeLessThanOrEqual(2);
+  }, { timeout: 15_000 }).toBeLessThanOrEqual(2);
 }
 
 test('pegado con un alto de más, el iframe baja hasta lo que mide su contenido', async ({ page }) => {
