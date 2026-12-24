@@ -17,13 +17,15 @@ import { capturarExcepcion } from '@/lib/sentry-cliente';
  *
  * Estilo según las guías de Apple: negro, su logo, «Iniciar sesión con Apple».
  */
-export function BotonApple({ onEntrado, onError, disabled, texto = 'Iniciar sesión con Apple', claro }: {
+export function BotonApple({ onEntrado, onError, onAbriendo, disabled, texto = 'Iniciar sesión con Apple', claro }: {
   /** Uno de los títulos que admite Apple («Iniciar sesión», «Continuar», «Registrarse» con Apple). */
   texto?: string;
   /** La variante blanca con borde, también de sus guías. */
   claro?: boolean;
   onEntrado: () => void;
   onError: (mensaje: string) => void;
+  /** Se va a abrir la sesión (`true`) o al final no se ha abierto (`false`). */
+  onAbriendo?: (abriendo: boolean) => void;
   disabled?: boolean;
 }) {
   const enApp = useAppNativa();
@@ -38,8 +40,9 @@ export function BotonApple({ onEntrado, onError, disabled, texto = 'Iniciar sesi
         if (r.error !== 'cancelado') onError('No se ha podido iniciar sesión con Apple. Inténtalo de nuevo.');
         return;
       }
+      onAbriendo?.(true);
       const { error } = await supabasePortal.auth.signInWithIdToken({ provider: 'apple', token: r.idToken, nonce: r.nonce });
-      if (error) { onError('No se ha podido iniciar sesión con Apple. Inténtalo de nuevo.'); return; }
+      if (error) { onAbriendo?.(false); onError('No se ha podido iniciar sesión con Apple. Inténtalo de nuevo.'); return; }
       // Apple solo da el nombre la PRIMERA vez: se guarda en la cuenta ya, antes
       // de seguir, para que ninguna pantalla de alta vuelva a pedírselo (revisión
       // de Apple, 4.0). Si la escritura falla, el login sigue; queda el aviso.

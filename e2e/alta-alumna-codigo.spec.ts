@@ -161,6 +161,28 @@ test.describe('Alta de cliente con el código del correo', () => {
     expect(c.fichas).toHaveLength(0);
   });
 
+  test('si la sesión se abre en OTRA pestaña, esta deja las casillas y pide «Tus datos»', async ({ page, context }) => {
+    await montar(page);
+    await page.route('**/auth/v1/token*', (r) => r.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials' }) }));
+    await pedirCodigo(page, '/acceso/registro');
+    // Antes, un intento con contraseña que falla: la puerta no puede quedarse
+    // creyendo que es ella quien está abriendo la sesión.
+    await page.getByRole('button', { name: 'Usar mi contraseña' }).click();
+    await page.getByLabel('Contraseña').fill('no-es-esta');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByTestId('error-acceso')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Entrar con un código' }).click();
+    await expect(page.getByTestId('codigo-correo')).toBeVisible();
+
+    const otra = await context.newPage();
+    await montar(otra);
+    const suCodigo = await pedirCodigo(otra, '/acceso/login');
+    await suCodigo.fill(CODIGO_BUENO);
+
+    await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('codigo-correo')).toHaveCount(0);
+  });
+
   test('quien ya tenía sesión y no tiene ficha sigue viendo «Tus datos»', async ({ page }) => {
     await montar(page);
     await page.addInitScript((token) => {
