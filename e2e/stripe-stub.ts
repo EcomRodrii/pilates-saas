@@ -30,6 +30,7 @@
 //
 // Y lo que cada test ELIGE:
 //
+//   · `__TENTARE_PI_TARDA` — milisegundos que tarda `retrievePaymentIntent`.
 //   · `__TENTARE_CARGA_FALLA` — cuántos formularios de pago fallan al cargar (`loaderror` en vez de `ready`).
 //   · `__TENTARE_CONFIRM` — qué devuelve `confirmPayment`:
 //       'succeeded' (por defecto) · 'processing' · 'requires_payment_method'
@@ -130,7 +131,8 @@ window.Stripe = function (pk, opcionesStripe) {
     createToken: function () { return Promise.resolve({}); },
     // Cómo quedó un cobro ya creado: por defecto, sin pagar; __TENTARE_PI_ESTADO elige otro.
     retrievePaymentIntent: function () {
-      return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: window.__TENTARE_PI_ESTADO || 'requires_payment_method' } });
+      var visto = { paymentIntent: { id: 'pi_stub', status: window.__TENTARE_PI_ESTADO || 'requires_payment_method' } };
+      return new Promise(function (ok) { setTimeout(function () { ok(visto); }, window.__TENTARE_PI_TARDA || 0); });
     },
     createPaymentMethod: function () { return Promise.resolve({}); },
     confirmCardPayment: function () { return Promise.resolve({}); },

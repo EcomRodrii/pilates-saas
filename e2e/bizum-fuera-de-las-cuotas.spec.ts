@@ -72,10 +72,14 @@ test.describe('Bizum fuera de las cuotas', () => {
   });
 
   // Si el formulario no carga y no se sabe cómo quedó el cobro, Bizum sería pagar a ciegas por otra vía.
-  test('un bono cuyo formulario no carga no ofrece Bizum', async ({ page }) => {
-    await page.addInitScript(() => { Object.assign(window, { __TENTARE_CARGA_FALLA: 1 }); });
+  test('un bono cuyo formulario no carga no ofrece Bizum, tampoco mientras se consulta el cobro', async ({ page }) => {
+    // La consulta tarda: sin bloquearlo, en ese rato se podría abrir otro cobro por Bizum.
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_CARGA_FALLA: 1, __TENTARE_PI_TARDA: 6000 }); });
     await montar(page, { id: 'p-bono', nombre: 'Bono Reformer', precio: 70, sesiones: 5, tipo: 'BONO' });
     await abrirPago(page, 'Bono Reformer', 'Comprar');
+    await expect(page.getByRole('button', { name: 'Pagar 70 €', exact: true })).toBeDisabled({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toHaveCount(0, { timeout: 2_000 });
+    await expect(page.getByText('No vuelvas a pagar todavía', { exact: false })).toHaveCount(0);
     await expect(page.getByText('No vuelvas a pagar todavía', { exact: false })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toHaveCount(0);
   });

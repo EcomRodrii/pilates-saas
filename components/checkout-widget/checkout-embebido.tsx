@@ -429,12 +429,14 @@ function FormularioPago({
   // specified Element" (Sentry JAVASCRIPT-NEXTJS-1S, tráfico real embebido).
   const [elementoListo, setElementoListo] = useState(false);
   // El formulario de Stripe no llegó a cargar: no habrá `ready` ni nada que pagar con él.
-  // 'cancelado' = Stripe confirma que ese cobro está anulado; 'no-se-sabe' = cualquier otra cosa.
-  const [sinFormulario, setSinFormulario] = useState<'cancelado' | 'no-se-sabe' | null>(null);
+  // 'consultando' = aún no se sabe; 'cancelado' = Stripe confirma que ese cobro está anulado; 'no-se-sabe' = lo demás.
+  const [sinFormulario, setSinFormulario] = useState<'consultando' | 'cancelado' | 'no-se-sabe' | null>(null);
 
   // Lo típico: el cobro se canceló antes de montarse (lo cerró otra pantalla).
   // Sin esto quedaban los huecos grises y el botón apagado, sin una palabra.
   async function alFallarLaCarga() {
+    // Antes de preguntar: la consulta puede tardar 10 s y en ese rato no se puede abrir otro cobro por Bizum.
+    setSinFormulario('consultando');
     const estado = stripe ? await estadoDelCobro(stripe, clientSecret) : undefined;
     const desenlace = desenlaceDeErrorDePago(estado);
     if (desenlace === 'pagado') { onExito({ enProceso: estado === 'processing' }); return; }
@@ -565,8 +567,8 @@ function FormularioPago({
           se pinta sobre un lienzo OPACO de su propio esquema: franjas blancas
           alrededor de los campos, con el texto claro de la paleta encima.
           Aquí dentro solo vive el iframe de Stripe; en claro no cambia nada. */}
-      <div style={{ position: 'relative', minHeight: elementoListo || sinFormulario ? undefined : 220, colorScheme: 'normal' }}>
-        {!elementoListo && !sinFormulario && (
+      <div style={{ position: 'relative', minHeight: elementoListo || (sinFormulario && sinFormulario !== 'consultando') ? undefined : 220, colorScheme: 'normal' }}>
+        {!elementoListo && (!sinFormulario || sinFormulario === 'consultando') && (
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[44, 44, 44].map((h, i) => (
               <div key={i} style={{
