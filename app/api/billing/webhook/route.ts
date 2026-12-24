@@ -613,7 +613,20 @@ async function atendidaPorOtraSuscripcion(
               return { data: [] as Stripe.Subscription[] };
             })).data
           : [];
-        const todas = new Map([...delCliente, ...porMetadata].map((o) => [o.id, o]));
+        // Y las de OTROS clientes que Stripe tiene a nombre de este estudio o cadena: una antigua puede no llevar el
+        // identificador en la suscripción y sí en su cliente.
+        const porCliente: Stripe.Subscription[] = [];
+        if (columna === 'id') {
+          try {
+            const clientes = await stripe.customers.search({ query: `metadata['${clave}']:'${valor.replace(/['\\]/g, '')}'`, limit: 20 });
+            for (const c of clientes.data.filter((c) => c.id !== cliente)) {
+              porCliente.push(...(await stripe.subscriptions.list({ customer: c.id, status: 'all', limit: 100, expand: ['data.latest_invoice'] })).data);
+            }
+          } catch (err) {
+            Sentry.captureException(err, { tags: { area: 'billing', tipo: 'suscripcion-duplicada' } });
+          }
+        }
+        const todas = new Map([...delCliente, ...porCliente, ...porMetadata].map((o) => [o.id, o]));
         const suyas = [...todas.values()].filter((o) => o.id !== sub.id && o.status !== 'canceled'
           && (columna === 'stripe_customer_id' || o.metadata?.[clave] === valor
             // Antiguas sin identificador: cuentan las del mismo cliente.
@@ -630,7 +643,16 @@ async function atendidaPorOtraSuscripcion(
   Sentry.captureMessage('[billing webhook] suscripción repetida: se conserva la que sigue viva', {
     level: 'warning', tags: { area: 'billing', tipo: 'suscripcion-duplicada' }, extra: { suscripcionId: sub.id, estado: sub.status },
   });
-  if (decision !== 'ignorar') await actualizarSuscripcion(admin, stripe, { id: decision.sustituta } as Stripe.Subscription, eventCreated);
+  if (decision !== 'ignorar') {
+    // Sin identificador, aplicarla buscaría al estudio por el cliente de la que se cae: se le pone antes.
+    if (columna === 'id') {
+      const otra = await stripe.subscriptions.retrieve(decision.sustituta);
+      if (!otra.metadata?.studioId && !otra.metadata?.cadenaId) {
+        await stripe.subscriptions.update(otra.id, { metadata: { [clave]: valor } });
+      }
+    }
+    await actualizarSuscripcion(admin, stripe, { id: decision.sustituta } as Stripe.Subscription, eventCreated);
+  }
   return true;
 }
 

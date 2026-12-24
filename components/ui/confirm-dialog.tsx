@@ -45,7 +45,8 @@ export function ConfirmDialog({
           {descripcion ? <DialogDescription>{descripcion}</DialogDescription> : null}
         </DialogHeader>
         {children}
-        <DialogFooter>
+        {/* Con textos largos los botones bajan de línea en vez de ensanchar el cuadro. */}
+        <DialogFooter className="sm:flex-wrap">
           <DialogClose render={<Button variant="outline" />}>{textoCancelar}</DialogClose>
           <Button
             variant={destructivo ? 'destructive' : 'default'}
