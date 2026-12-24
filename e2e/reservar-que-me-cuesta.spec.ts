@@ -88,6 +88,10 @@ async function sembrar(page: Page, ...respuestas: object[]) {
   await page.locator('#horario').waitFor({ timeout: 150_000 });
 }
 
+// Sin esto el límite de 30 s del test entero recorta las esperas largas de dentro (la primera carga de /reservar
+// bajo CI las pasa) y el caso falla a ratos. Las comprobaciones no cambian.
+test.describe.configure({ timeout: 180_000 });
+
 test('la clase cubierta dice de qué bono sale y cuánto queda después', async ({ page }) => {
   await sembrar(page);
   await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
