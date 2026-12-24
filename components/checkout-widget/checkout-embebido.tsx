@@ -618,6 +618,9 @@ function FormularioPago({
           }}
         />
       </div>
+      {sinFormulario === 'consultando' && (
+        <p role="status" style={{ fontSize: 12.5, color: t.muted, textAlign: 'center', margin: 0 }}>Comprobando cómo ha quedado el pago…</p>
+      )}
       {error && (
         // Pantalla 06 del handoff (pago fallido) — SIN prometer un hold de
         // plaza que este flujo no tiene: aquí no se ha reservado nada

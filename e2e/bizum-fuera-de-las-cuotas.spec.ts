@@ -78,6 +78,7 @@ test.describe('Bizum fuera de las cuotas', () => {
     await montar(page, { id: 'p-bono', nombre: 'Bono Reformer', precio: 70, sesiones: 5, tipo: 'BONO' });
     await abrirPago(page, 'Bono Reformer', 'Comprar');
     await expect(page.getByRole('button', { name: 'Pagar 70 €', exact: true })).toBeDisabled({ timeout: 30_000 });
+    await expect(page.getByText('Comprobando cómo ha quedado el pago…')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toHaveCount(0, { timeout: 2_000 });
     await expect(page.getByText('No vuelvas a pagar todavía', { exact: false })).toHaveCount(0);
     await expect(page.getByText('No vuelvas a pagar todavía', { exact: false })).toBeVisible({ timeout: 30_000 });
