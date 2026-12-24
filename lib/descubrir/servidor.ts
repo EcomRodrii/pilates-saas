@@ -17,6 +17,7 @@ import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
 import { tarifasPublicas } from './ficha-google';
 import { disciplinaDe, faltaParaSalir, fichaWebVisible, lugarDe, sinLosOcultos, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
+import { categoriasDe, type CategoriaDirectorio } from './portal';
 
 const DIAS_LISTA = 7;
 const DIAS_FICHA = 14;
@@ -162,20 +163,48 @@ export async function novedadesDe(ids: string[], cuantas = 20, miembroDe: readon
   }
 }
 
-export interface EstudioEnDirectorio { slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; foto: string | null; color: string | null; recomendado: boolean }
+export interface EstudioEnDirectorio {
+  slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; recomendado: boolean;
+  foto: string | null; color: string | null; icono: string;
+  categorias: CategoriaDirectorio[];
+  clases: string[];
+}
+
+/** Los tipos de clase con alguna sesión por delante: de ellos salen las disciplinas y las fotos de /estudios. */
+async function tiposQueSeDan(ids: string[], ahora: Date) {
+  if (!ids.length) return [];
+  const { data, error } = await fetchAllRows<{ studio_id: string; nombre: string; foto_url: string | null }>('descubrir', 'tipos_clase', (de, a) =>
+    admin().from('tipos_clase').select('id, studio_id, nombre, foto_url, sesiones!inner(id)').in('studio_id', ids)
+      .gt('sesiones.inicio', ahora.toISOString())
+      .not('sesiones.cancelada', 'is', true)
+      .limit(1, { referencedTable: 'sesiones' })
+      .order('id').range(de, a));
+  // Sin ellos el directorio sale igual, solo que sin disciplinas: no vale la pena dejarlo en blanco.
+  if (error) {
+    console.error('[descubrir:directorio]', error.message);
+    return [];
+  }
+  return data;
+}
 
 /** Los del buscador, sin horario: lo que necesita /estudios para enlazar sus fichas. */
 export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioEnDirectorio[]> {
   const estudios = await estudiosPublicos(undefined, ahora);
-  const lista = await Promise.all(estudios.map(async (e) => ({
-    slug: e.slug,
-    nombre: e.nombre ?? e.slug,
-    ...lugarDe(e.codigo_postal, e.ciudad),
-    direccion: e.direccion,
-    foto: fotoPropia(e.imagen_bienvenida_url),
-    color: (await marcaDe(e)).color,
-    recomendado: planDePagoActivo(e.subscription_status),
-  })));
+  const tipos = await tiposQueSeDan(estudios.map((e) => e.id), ahora);
+  const lista = await Promise.all(estudios.map(async (e) => {
+    const suyos = tipos.filter((t) => t.studio_id === e.id);
+    return {
+      slug: e.slug,
+      nombre: e.nombre ?? e.slug,
+      ...lugarDe(e.codigo_postal, e.ciudad),
+      ...await marcaDe(e),
+      direccion: e.direccion,
+      foto: fotoPropia(e.imagen_bienvenida_url, ...suyos.map((t) => t.foto_url)),
+      recomendado: planDePagoActivo(e.subscription_status),
+      clases: suyos.map((t) => t.nombre),
+      categorias: categoriasDe(suyos.map((t) => t.nombre)),
+    };
+  }));
   // Los que pagan, primero (el orden se mantiene dentro de cada provincia en /estudios).
   return lista.sort((a, b) => Number(b.recomendado) - Number(a.recomendado));
 }
