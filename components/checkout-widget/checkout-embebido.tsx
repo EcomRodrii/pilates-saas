@@ -441,7 +441,7 @@ function FormularioPago({
     setSinFormulario(desenlace === 'cerrado' ? 'cancelado' : 'no-se-sabe');
     // Sin coletillas de tarjeta: aquí nadie ha llegado a escribirla.
     setCerrado(true);
-    setError(desenlace === 'cerrado' ? MENSAJE_PAGO_CERRADO : 'No se ha podido cargar el formulario de pago. Pulsa «Cancelar» y vuelve a intentarlo.');
+    setError(desenlace === 'cerrado' ? MENSAJE_PAGO_CERRADO : 'No se ha podido cargar el formulario de pago y no sabemos cómo ha quedado este intento. No vuelvas a pagar todavía: pulsa «Cancelar» y revisa antes tu plan, bonos o reservas. Si tienes dudas, escribe al estudio.');
   }
 
   // Un solo sitio donde cambia «hay pago en vuelo». Tenerlo separado del
@@ -627,7 +627,7 @@ function FormularioPago({
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '10px 12px', borderRadius: radius.cardSmall, background: semantic.warning.soft }}>
           <AlertTriangle size={16} style={{ color: avisoColor, flexShrink: 0, marginTop: 1 }} />
           <div>
-            <p style={{ fontSize: 12.5, fontWeight: 700, color: avisoColor }}>No hemos podido procesar el pago</p>
+            <p style={{ fontSize: 12.5, fontWeight: 700, color: avisoColor }}>{sinFormulario ? 'No se ha podido cargar el pago' : 'No hemos podido procesar el pago'}</p>
             <p style={{ fontSize: 12, color: avisoColor, marginTop: 2 }}>{error}{!cerrado && ' No se ha realizado ningún cargo.'}</p>
             {/* Accionable, no solo diagnóstico: qué hacer ahora. El botón de
                 pagar ya vuelve solo a su estado normal (marcarEnVuelo(false)
@@ -730,7 +730,8 @@ function FormularioPago({
           {!!ventanaCancelacionHoras && ` · Cancelación gratuita hasta ${ventanaCancelacionHoras}h antes`}
         </span>
       </div>
-      {onBizum && (
+      {/* Sin formulario no se ofrece otra vía de pago: primero hay que saber cómo quedó este intento. */}
+      {onBizum && !sinFormulario && (
         // ⚠️ La MISMA guarda que el botón de tarjeta: con textos legales, hasta
         // que no se marca la casilla no se puede pagar. Bizum nació sin ella
         // (#1864/#1865) y era la única puerta que la esquivaba — y el servidor

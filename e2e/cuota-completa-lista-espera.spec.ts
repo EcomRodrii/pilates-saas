@@ -97,7 +97,7 @@ test.describe('Tienda · cuota completa', () => {
     const casilla = hoja.getByRole('checkbox');
     if (await casilla.count()) await casilla.check();
     await pagar.click();
-    await expect(hoja.getByText('El pago anterior se cerró antes de terminar', { exact: false })).toBeVisible();
+    await expect(hoja.getByText('El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes Mi plan.', { exact: true })).toBeVisible();
     expect(intentos).toBe(2);
   });
 
@@ -125,9 +125,11 @@ test.describe('Tienda · cuota completa', () => {
     await page.addInitScript(() => { Object.assign(window, { __TENTARE_CARGA_FALLA: 1 }); });
     await intentarContratar(page);
     const hoja = page.getByRole('dialog');
-    await expect(hoja.getByText('No se ha podido cargar el formulario de pago', { exact: false })).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByText('No se ha podido cargar el formulario de pago y no sabemos cómo ha quedado este intento. No vuelvas a pagar todavía: pulsa «Cancelar» y revisa antes tu plan, bonos o reservas. Si tienes dudas, escribe al estudio.', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByText('No se ha podido cargar el pago', { exact: true })).toBeVisible();
     await expect(hoja.getByRole('button', { name: 'Volver a empezar' })).toHaveCount(0);
-    await expect(hoja.getByText('no se te ha cobrado nada', { exact: false })).toHaveCount(0);
+    await expect(hoja.getByRole('button', { name: /^Pagar 69/ })).toBeDisabled();
+    await expect(hoja.getByText(/no se (te )?ha (cobrado|realizado)|vuelve a intentarlo|No hemos podido procesar/i)).toHaveCount(0);
   });
 
   test('la ruta REAL, con el interruptor de avisos apagado, no apunta a nadie (409 ESPERA_DESACTIVADA, sin sesión)', async ({ request }) => {
