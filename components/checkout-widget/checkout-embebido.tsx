@@ -10,7 +10,7 @@
 // no hace falta 3DS ni ningún método con redirect, Stripe NO navega y esta
 // promesa se resuelve en el propio Shadow Root.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { loadStripe, type StripeError, type PaymentIntent } from '@stripe/stripe-js';
+import { loadStripe, type Stripe, type StripeError, type PaymentIntent } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { Lock, AlertTriangle } from 'lucide-react';
 import type { ModoTokens } from '@/lib/portal-modo';
@@ -380,6 +380,15 @@ export function CheckoutEmbebido({
   );
 }
 
+// Cómo quedó un cobro ya creado, preguntándoselo a Stripe sin quedarse colgado.
+async function estadoDelCobro(stripe: Stripe, clientSecret: string) {
+  const visto = await Promise.race([
+    stripe.retrievePaymentIntent(clientSecret).catch(() => undefined),
+    new Promise<undefined>((ok) => setTimeout(ok, 10_000)),
+  ]);
+  return visto?.paymentIntent?.status;
+}
+
 function FormularioPago({
   t, plan, onExito, onBizum, onCerrar, textoBoton, ventanaCancelacionHoras, datosPago, onProcesando, importeTotal,
   textosLegales, clientSecret, onPagoCerrado,
@@ -419,6 +428,20 @@ function FormularioPago({
   // `confirmPayment` reventaba con "We could not retrieve data from the
   // specified Element" (Sentry JAVASCRIPT-NEXTJS-1S, tráfico real embebido).
   const [elementoListo, setElementoListo] = useState(false);
+  // El formulario de Stripe no llegó a cargar: no habrá `ready` ni nada que pagar con él.
+  const [sinFormulario, setSinFormulario] = useState(false);
+
+  // Lo típico: el cobro se canceló antes de montarse (lo cerró otra pantalla).
+  // Sin esto quedaban los huecos grises y el botón apagado, sin una palabra.
+  async function alFallarLaCarga() {
+    const estado = stripe ? await estadoDelCobro(stripe, clientSecret) : undefined;
+    const desenlace = desenlaceDeErrorDePago(estado);
+    if (desenlace === 'pagado') { onExito({ enProceso: estado === 'processing' }); return; }
+    setSinFormulario(true);
+    // Sin coletillas de tarjeta: aquí nadie ha llegado a escribirla.
+    setCerrado(true);
+    setError(desenlace === 'cerrado' ? MENSAJE_PAGO_CERRADO : 'No se ha podido cargar el formulario de pago. Cierra y vuelve a intentarlo.');
+  }
 
   // Un solo sitio donde cambia «hay pago en vuelo». Tenerlo separado del
   // `setEnviando` de cada rama era la forma de que una de las tres salidas se
@@ -482,11 +505,7 @@ function FormularioPago({
     // Cómo ha quedado el intento. Stripe lo suele mandar con el error; si no, se le pregunta.
     let estado = err?.payment_intent?.status;
     if (err && !estado && err.code === 'payment_intent_unexpected_state') {
-      const visto = await Promise.race([
-        stripe.retrievePaymentIntent(clientSecret).catch(() => undefined),
-        new Promise<undefined>((ok) => setTimeout(ok, 10_000)),
-      ]);
-      estado = visto?.paymentIntent?.status;
+      estado = await estadoDelCobro(stripe, clientSecret);
     }
     marcarEnVuelo(false);
     if (err) {
@@ -545,8 +564,8 @@ function FormularioPago({
           se pinta sobre un lienzo OPACO de su propio esquema: franjas blancas
           alrededor de los campos, con el texto claro de la paleta encima.
           Aquí dentro solo vive el iframe de Stripe; en claro no cambia nada. */}
-      <div style={{ position: 'relative', minHeight: elementoListo ? undefined : 220, colorScheme: 'normal' }}>
-        {!elementoListo && (
+      <div style={{ position: 'relative', minHeight: elementoListo || sinFormulario ? undefined : 220, colorScheme: 'normal' }}>
+        {!elementoListo && !sinFormulario && (
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
             {[44, 44, 44].map((h, i) => (
               <div key={i} style={{
@@ -561,6 +580,7 @@ function FormularioPago({
             y el teléfono que la persona acababa de escribir en el paso 1. */}
         <PaymentElement
           onReady={() => setElementoListo(true)}
+          onLoadError={() => void alFallarLaCarga()}
           options={{
             // ⚠️ Aquí estuvo `fields: { billingDetails: { address: 'never' } }`
             // durante unas horas, para quitar el campo de código postal que
@@ -669,7 +689,16 @@ function FormularioPago({
           {legal.texto}
         </div>
       )}
-      <button
+      {sinFormulario && onPagoCerrado && (
+        // Lo pide la persona, no se reabre solo: si otra pantalla volviera a cerrarlo, no hay bucle.
+        <button type="button" onClick={onPagoCerrado} style={{
+          width: '100%', height: 52, borderRadius: radius.pillBtnSm, border: 'none', fontSize: 14, fontWeight: 800,
+          background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)', cursor: 'pointer',
+        }}>
+          Volver a empezar
+        </button>
+      )}
+      {!sinFormulario && <button
         type="button" disabled={!stripe || !elementoListo || bloqueado} onClick={pagar}
         aria-busy={enviando}
         style={{
@@ -687,7 +716,7 @@ function FormularioPago({
             Procesando el pago…
           </span>
         ) : (textoBoton ?? `Pagar ${euros(importeTotal ?? plan.precio)}`)}
-      </button>
+      </button>}
       {/* Línea de confianza (pantalla 04) — candado + un hecho VERAZ (el pago
           lo procesa Stripe de verdad; nada de sellos ni "100% seguro") + la
           ventana de cancelación REAL de esta clase, nunca un genérico. */}
