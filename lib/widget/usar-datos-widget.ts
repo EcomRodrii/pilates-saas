@@ -303,6 +303,7 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
   }, [socia, datos.studioId, recargar, baseUrl]);
 
   const logout = useCallback(async () => {
+    await import('@/lib/student/push').then((m) => m.soltarPushDeLaCuenta()).catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
     refrescarSesion();
   }, [refrescarSesion]);

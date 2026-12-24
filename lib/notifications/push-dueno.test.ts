@@ -95,3 +95,10 @@ test('con la sesión ya muerta (sin token) se anulan las de esa app', async () =
   await soltarDispositivoEnServidor(async () => ({}), 'alumna');
   assert.deepEqual([panel.viva, ana.viva], [true, false]);
 });
+
+test('un alta que llega mientras se pregunta al servidor no se anula', async () => {
+  const { panel } = montar();
+  guardado.clear();
+  await reconciliarPush('panel', 'nueva', async () => { anotarDueno(panel, 'nueva'); return false; });
+  assert.equal(panel.viva, true);
+});

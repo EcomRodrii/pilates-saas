@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ContextoPush } from '../student/push-estado.ts';
+import { senalConLimite } from '../senal-con-limite.ts';
 import { anotarDueno, anular, duenoDe, enAmbito, reconciliarPush, usuarioDe, type AmbitoPush } from './push-dueno.ts';
 
 type Headers = () => Promise<Record<string, string>>;
@@ -177,21 +178,22 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
   try {
     const cabeceras = await getHeaders().catch((): Record<string, string> => ({}));
     const usuario = usuarioDe(cabeceras);
-    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+    // A la vez: con la red colgada, en serie cada registro esperaba su plazo entero.
+    await Promise.all((await navigator.serviceWorker.getRegistrations()).map(async (reg) => {
       try {
         const sub = await reg.pushManager.getSubscription();
-        if (!sub) continue;
+        if (!sub) return;
         const borrada = !!cabeceras.Authorization && await fetch('/api/notifications/subscribe', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json', ...cabeceras },
           body: JSON.stringify({ endpoint: sub.endpoint }),
-          signal: AbortSignal.timeout(4000),
+          signal: senalConLimite(4000),
         }).then((r) => r.ok, () => false);
         // Lo de la otra app (panel ↔ alumna) puede ser de otra cuenta: solo si consta que es suyo.
-        if (!enAmbito(reg, ambito) && !(usuario && duenoDe(reg) === usuario)) continue;
+        if (!enAmbito(reg, ambito) && !(usuario && duenoDe(reg) === usuario)) return;
         if (borrada) anotarDueno(reg, '');
         else await anular(reg, sub);
       } catch { /* uno no puede dejar sin soltar a los demás */ }
-    }
+    }));
   } catch { /* cerrar sesión no puede depender de esto */ }
 }

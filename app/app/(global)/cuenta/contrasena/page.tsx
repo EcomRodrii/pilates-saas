@@ -80,6 +80,7 @@ export default function CambiarContrasena() {
     setClave(''); setHecho(true);
     await new Promise((ok) => setTimeout(ok, res.reentrar || res.otras === false ? 3000 : 1500));
     if (res.reentrar) {
+      await import('@/lib/student/push').then((m) => m.soltarPushDeLaCuenta()).catch(() => undefined);
       await supabasePortal.auth.signOut({ scope: 'local' }).catch(() => undefined);
       r.replace('/app');
       return;

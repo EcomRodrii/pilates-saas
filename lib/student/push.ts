@@ -14,7 +14,7 @@
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
-import { anotarDueno, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
+import { anotarDueno, anular, duenoDe, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
 import { activarPushNativo, contextoPushNativo, desactivarPushNativo, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
@@ -255,6 +255,10 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
     });
+    // No se ha podido pasar a esta cuenta y no es suya: puede ser de la anterior.
+    if (!res.ok && duenoDe(reg) === null && await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth) === false) {
+      await anular(reg, sub);
+    }
     if (res.ok) {
       anotarDueno(reg, usuario);
       try { localStorage.setItem(claveRenovado(slug), `${usuario ?? ''}|${Date.now()}`); } catch { /* da igual */ }

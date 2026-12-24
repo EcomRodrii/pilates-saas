@@ -107,4 +107,7 @@ test('si entra OTRA cuenta, el iPhone pasa a ella ya, sin esperar a la renovaci√
   guardado.set('tentare:push-nativo:renovado', `otra|${Date.now()}`);
   await push.renovarPushNativo('estudio');
   assert.equal(altas, 1);
+  // Y la misma cuenta, el mismo d√≠a, no vuelve a registrarse.
+  await push.renovarPushNativo('estudio');
+  assert.equal(altas, 1);
 });

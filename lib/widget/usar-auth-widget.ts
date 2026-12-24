@@ -214,7 +214,10 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
     }, { studioId });
   }, [baseUrl]);
 
-  const logout = useCallback(async () => { await supabasePortal.auth.signOut({ scope: 'local' }); }, []);
+  const logout = useCallback(async () => {
+    await import('@/lib/student/push').then((m) => m.soltarPushDeLaCuenta()).catch(() => undefined);
+    await supabasePortal.auth.signOut({ scope: 'local' });
+  }, []);
 
   return { acceder, registrar, logout };
 }

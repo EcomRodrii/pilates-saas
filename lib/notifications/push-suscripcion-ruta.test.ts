@@ -44,3 +44,9 @@ test('ni se entera de que existe', async () => {
   const r = await ruta.GET(new NextRequest(`https://t.test/api/notifications/subscribe?endpoint=${encodeURIComponent(deAna.endpoint)}`));
   assert.equal((await r.json() as { registrada: boolean }).registrada, false);
 });
+
+test('su dueña sí la borra', async () => {
+  filas = [{ ...deAna, user_id: 'bea' }];
+  await ruta.DELETE(new NextRequest('https://t.test/api/notifications/subscribe', { method: 'DELETE', body: JSON.stringify({ endpoint: deAna.endpoint }) }));
+  assert.equal(filas.length, 0);
+});

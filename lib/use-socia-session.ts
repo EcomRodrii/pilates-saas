@@ -162,6 +162,7 @@ export function useSociaSession(slug: string) {
   }, []);
 
   const logout = useCallback(async () => {
+    await import('@/lib/student/push').then((m) => m.soltarPushDeLaCuenta()).catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
     setSocia(null); setUsuarioEmail(null); setSegundoPaso(false);

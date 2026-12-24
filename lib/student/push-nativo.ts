@@ -130,7 +130,12 @@ export async function renovarPushNativo(studioId: string): Promise<void> {
   if (leer(CLAVE_ENDPOINT)) {
     // La marca es de UNA cuenta: si entra otra, el token pasa a ella ya, no mañana.
     const [de, hora] = (leer(CLAVE_RENOVADO) ?? '').split('|');
-    if (de === (usuarioDe(auth) ?? '') && hora && !tocaRenovarPush(Number(hora), Date.now())) return;
+    const otra = !!hora && de !== (usuarioDe(auth) ?? '');
+    if (hora && !otra && !tocaRenovarPush(Number(hora), Date.now())) return;
+    const alta = await registrar(studioId).catch(() => null);
+    // No ha pasado a esta cuenta: el iPhone deja APNs para no entregar lo de la anterior.
+    if (otra && !alta?.ok) await quitarPushNativo();
+    return;
   }
   await registrar(studioId).catch(() => undefined);
 }

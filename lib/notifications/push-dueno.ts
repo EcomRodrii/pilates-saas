@@ -58,6 +58,8 @@ export async function reconciliarPush(
       if (!sub) continue;
       if (dueno !== null) { await anular(reg, sub); continue; }
       const suya = await sigueSiendoSuya?.(sub.endpoint);
+      // Mientras se preguntaba, un alta puede haberla hecho suya: no se pisa.
+      if (duenoDe(reg) !== null) continue;
       if (suya === true) anotarDueno(reg, usuario);
       else if (suya === false) await anular(reg, sub);
     }
