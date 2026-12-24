@@ -17,6 +17,7 @@ import { AyudaDePantalla } from '@/components/ayuda/AyudaDePantalla';
 import { SelectorPlan } from '@/components/planes/selector-plan';
 import { SelectorIntervalo } from '@/components/planes/selector-intervalo';
 import { euros, eurosExactos, importeDe, type IntervaloUi } from '@/lib/billing/intervalo-ui';
+import { intencionDe } from '@/lib/alta/intencion-plan';
 import { eurosConOferta } from '@/lib/billing/oferta-fin-de-ano';
 import { AvisoOferta } from './aviso-oferta';
 import { ComparativaPlanes } from '@/components/planes/comparativa-planes';
@@ -161,6 +162,12 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   // Se mira al montar: el efecto de abajo quita `?suscripcion=` de la URL en cuanto lo lee, y después ya no se vería.
   const [visitaASecas] = useState(() =>
     typeof window === 'undefined' ? false : !window.location.search && !window.location.hash);
+  // El plan elegido en la web (`?elegir=ESTUDIO&intervalo=anual`, ver lib/alta/intencion-plan.ts): solo preselecciona.
+  const [deLaWeb] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const q = new URLSearchParams(window.location.search);
+    return intencionDe(q.get('elegir'), q.get('intervalo'));
+  });
   const [confirmacionAgotada, setConfirmacionAgotada] = useState(false);
   // El botón «Actualizar la tarjeta» de los avisos de impago llega con ?tarjeta=1: abre derecho el
   // cambio de tarjeta (una vez), sin que la propietaria tenga que buscar el botón.
@@ -205,6 +212,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
       // Crecer desde el gratis es Founding Studio de pago, 29 €/mes (fundador, 15-oct-2026), pase lo que pase.
       // Una sede secundaria de una cadena solo puede contratar Cadena (`decidirPlanSuelto`).
       if (e?.opcionesDePlan?.soloCadena) setElegido('CADENA');
+      else if (deLaWeb) { setElegido(deLaWeb.plan); setIntervalo(deLaWeb.intervalo); }
       else if (e?.gratis) setElegido('BASE');
       else if (e?.plan === 'BASE' || e?.plan === 'ESTUDIO' || e?.plan === 'CADENA') setElegido(e.plan);
       setCargando(false);
@@ -214,7 +222,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
     });
     cargar();
     return () => { vivo = false; clearTimeout(espera); };
-  }, [session, retornoCheckout, embebida, router, visitaASecas]);
+  }, [session, retornoCheckout, embebida, router, visitaASecas, deLaWeb]);
 
   // Cómo paga hoy (mensual o anual): solo si ya paga y solo la propietaria. Se lee
   // de Stripe una vez por visita; ante un fallo, «mensual» (lo de siempre).
@@ -425,8 +433,8 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
           <div className="flex flex-col gap-4">
             <CabeceraPlanGratis />
             <UsoPlanGratis gratis={gratis} />
-            <section aria-label={seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'} className="rounded-t-card border border-border bg-card p-5 shadow-t-card sm:p-6">
-              <h2 className="text-[16px] font-semibold text-foreground">{seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'}</h2>
+            <section aria-label={deLaWeb ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'} className="rounded-t-card border border-border bg-card p-5 shadow-t-card sm:p-6">
+              <h2 className="text-[16px] font-semibold text-foreground">{deLaWeb ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'}</h2>
               <p className="text-[12.5px] text-muted-foreground">{seHaPasado ? 'Sin límites de reservas y sin permanencia. Mira qué incluye cada plan antes de elegir.' : 'Sin permanencia. Si un día pasas de los límites, te lo decimos antes.'}</p>
               {/* Crecer es Founding Studio de pago, 29 €/mes y lo mismo sin límites (fundador, 15-oct-2026:
                   «cuando pasa de esos limites cuesta 29€»): va el primero y elegido, también dentro del gratis.

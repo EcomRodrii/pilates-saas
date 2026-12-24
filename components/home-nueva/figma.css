@@ -228,6 +228,9 @@
 .lf-plan-precio b { font-size: 64px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
 .lf-plan-precio span { font-size: 16px; color: var(--lf-suave); }
 .lf-p-anio { display: none; }
+/* El botón lleva el intervalo elegido: se enseña uno de los dos enlaces (clases propias, para no pisar el `display` del botón). */
+.lf-planes:not([data-intervalo="anual"]) .lf-boton-anio { display: none; }
+.lf-planes[data-intervalo="anual"] .lf-boton-mes { display: none; }
 .lf-planes[data-intervalo="anual"] .lf-p-anio { display: inline; }
 .lf-planes[data-intervalo="anual"] .lf-p-mes { display: none; }
 .lf-selector-precios { display: flex; justify-content: center; margin-top: 32px; }
