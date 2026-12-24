@@ -34,8 +34,10 @@ export interface EntradaCobroCuotaOnline {
   planId: string;
   plan: { tipo: string; precio: number; periodicidad_meses?: number | null };
   socioId: string | null;
-  /** Sin sesión: el correo con el que paga. Es como la entrega la casará con su ficha. */
+  /** Sin ficha en sesión: el correo con el que paga. Es como la entrega la casará con su ficha. */
   email?: string | null;
+  /** Ese correo es de quien compra: trae una sesión abierta con ÉL (código de 6 cifras, Google o Apple). */
+  emailVerificado?: boolean;
   /** «Pagar y reservar» una clase concreta: no se prorratea. */
   conSesion: boolean;
   /** Pagar un recibo que ya se debe: no se prorratea. */
@@ -129,35 +131,40 @@ async function rechazoPorSusCuotas(
 }
 
 /**
- * Sin sesión, la entrega casa el pago con la ficha de ese correo: si a esa ficha no se le puede vender otra cuota, se
- * cobraría sin entregar. No se cobra, y la respuesta es la MISMA sea cual sea el motivo, para no contar a quien
- * escribe un correo ajeno si hay ficha, cuota o deuda.
+ * Sin ficha en sesión, la entrega casa el pago con la ficha de ese correo, y antes de cobrar hay que mirar sus cuotas.
+ * Solo se mira con el correo CONFIRMADO: sin confirmar se contesta siempre lo mismo y no se consulta nada, así que
+ * escribir un correo ajeno no cuenta (ni por el texto ni por el tiempo) si tiene ficha, cuota o deuda.
+ * Devuelve la ficha de ese correo (`null` = no hay) o el rechazo.
  */
-async function rechazoAInvitada(admin: SupabaseClient, e: EntradaCobroCuotaOnline, hoy: string): Promise<Rechazo | null> {
+async function fichaDeInvitada(admin: SupabaseClient, e: EntradaCobroCuotaOnline): Promise<{ ficha: string | null } | Rechazo> {
   const correo = e.email?.trim();
-  if (!correo || correo.includes('*')) {
-    return { tipo: 'rechazo', status: 400, codigo: 'falta-correo', error: 'Escribe tu correo para contratar la cuota.' };
+  if (!correo || e.emailVerificado !== true) {
+    return {
+      tipo: 'rechazo', status: 409, codigo: 'confirma-correo',
+      error: 'Para contratar una cuota, confirma tu correo: entra con él y te mandamos un código de 6 cifras. No te hemos cobrado nada.',
+    };
   }
   const sinComprobar: Rechazo = { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar la compra. Inténtalo en un momento: no te hemos cobrado nada.' };
+  // `*` es comodín de PostgREST y `escaparLike` no lo cubre.
+  if (correo.includes('*')) return sinComprobar;
   const { data, error } = await admin.from('socios')
     .select('id').eq('studio_id', e.studioId).ilike('email', escaparLike(correo)).is('borrado_en', null).limit(1);
   if (error) return sinComprobar;
-  const ficha = (data?.[0] as { id?: string } | undefined)?.id;
-  if (!ficha) return null;
-  const rechazo = await rechazoPorSusCuotas(admin, e, ficha, hoy);
-  if (!rechazo) return null;
-  if (rechazo.status === 503) return sinComprobar;
-  return { tipo: 'rechazo', status: 409, codigo: 'inicia-sesion', error: 'Para continuar con este correo, inicia sesión. No te hemos cobrado nada.' };
+  return { ficha: (data?.[0] as { id?: string } | undefined)?.id ?? null };
 }
 
 export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuotaOnline): Promise<CobroCuotaOnline> {
   if (e.conRecibo) return { tipo: 'normal' };
   const hoy = e.hoyISO ?? hoyEnEstudio();
 
+  let ficha = e.socioId;
   if (e.plan.tipo === 'MENSUAL') {
-    const rechazo = e.socioId
-      ? await rechazoPorSusCuotas(admin, e, e.socioId, hoy)
-      : await rechazoAInvitada(admin, e, hoy);
+    if (!ficha) {
+      const invitada = await fichaDeInvitada(admin, e);
+      if ('tipo' in invitada) return invitada;
+      ficha = invitada.ficha;
+    }
+    const rechazo = ficha ? await rechazoPorSusCuotas(admin, e, ficha, hoy) : null;
     if (rechazo) return rechazo;
   }
   if (e.conSesion) return { tipo: 'normal' };
@@ -174,9 +181,9 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
 
   // El mismo periodo no se cobra dos veces: una cuota CANCELADA suya cuyo ciclo llega a hoy y que se cobró
   // (o se debe) ya cubre estos días. La alumna lo arregla con el estudio, no pagando otra vez.
-  // Solo con la clienta ya identificada por su sesión y para ESE mismo plan: buscar por el email de una
-  // invitada revelaría a cualquiera si un email tiene cuota, y bloquear otro plan no evita ningún doble cobro.
-  const socios = e.socioId ? [e.socioId] : [];
+  // Solo con la ficha ya identificada (su sesión, o su correo confirmado) y para ESE mismo plan: mirar por un
+  // correo sin confirmar revelaría a cualquiera si tiene cuota, y bloquear otro plan no evita ningún doble cobro.
+  const socios = ficha ? [ficha] : [];
   if (socios.length > 0) {
     const { data: subs } = await admin.from('suscripciones')
       .select('id, socio_id, plan_id, estado, fecha_fin').eq('studio_id', e.studioId).in('socio_id', socios).eq('estado', 'CANCELADA').eq('plan_id', e.planId).gte('fecha_fin', hoy);

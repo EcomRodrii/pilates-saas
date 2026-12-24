@@ -224,6 +224,11 @@ const YA_EXISTIA = '23505';
 // función ya importa: importarlo desde aquí sería circular).
 export { idsDe };
 
+type DependenciasEntrega = Partial<DependenciasEfectos> & {
+  /** El aviso al estudio de un cobro sin entregar. Por defecto, `emitirPagoSinEntregar`. */
+  avisarSinEntregar?: (admin: SupabaseClient, p: { studioId: string; pago: string; importe: number | null; concepto: string; reciboId?: string | null }) => Promise<void>;
+};
+
 /**
  * Crea (si hace falta) la ficha, la suscripción y el recibo ya cobrado de una
  * compra hecha desde el enlace público.
@@ -237,7 +242,45 @@ export async function entregarPlanComprado(
   admin: SupabaseClient,
   compra: CompraPlan,
   /** Solo para tests: sustituir efectos que salen a la red (aviso, email). */
-  deps: Partial<DependenciasEfectos> = {},
+  deps: DependenciasEntrega = {},
+): Promise<ResultadoEntrega> {
+  // Una excepción es el mismo fallo que un `error`: el webhook reintenta (500) y el conciliador puede avisar.
+  const r = await entregar(admin, compra, deps).catch((e): ResultadoEntrega =>
+    ({ ok: false, motivo: 'error', detalle: e instanceof Error ? e.message : String(e) }));
+  // Cobrado y sin entregar de forma DEFINITIVA: el estudio se entera. Un fallo de escritura (`error`) se reintenta
+  // (500 a Stripe) y, si el conciliador tampoco puede, avisa él.
+  if (!r.ok && r.motivo !== 'error') await avisarCobroSinEntregar(admin, compra, r, deps);
+  return r;
+}
+
+// El conciliador repite la entrega cada hora (ventana de 12 h): un fallo pasajero se arregla solo, y avisar antes
+// pediría al estudio devolver un dinero que se va a entregar.
+const HORAS_ANTES_DE_AVISAR_UN_FALLO = 6;
+export const falloDeEntregaPersistente = (cobradoEnS: number | null | undefined, ahoraMs: number = Date.now()) =>
+  !!cobradoEnS && ahoraMs / 1000 - cobradoEnS >= HORAS_ANTES_DE_AVISAR_UN_FALLO * 3600;
+
+/** Aviso interno de un cobro confirmado sin entrega. Nunca lanza: la entrega ya ha contestado lo que hay. */
+export async function avisarCobroSinEntregar(
+  admin: SupabaseClient, compra: CompraPlan, r: Extract<ResultadoEntrega, { ok: false }>, deps: DependenciasEntrega = {},
+): Promise<void> {
+  try {
+    const avisar = deps.avisarSinEntregar ?? (await import('../notifications/emit.ts')).emitirPagoSinEntregar;
+    const { data: plan } = await admin.from('planes_tarifa').select('nombre').eq('id', compra.planId).eq('studio_id', compra.studioId).maybeSingle();
+    await avisar(admin, {
+      studioId: compra.studioId, pago: compra.sessionId,
+      importe: compra.importeCobradoCentimos != null ? compra.importeCobradoCentimos / 100 : null,
+      concepto: (plan?.nombre as string | undefined) ?? 'una compra online',
+      reciboId: r.motivo === 'cuota-duplicada' ? r.reciboId : null,
+    });
+  } catch (e) {
+    console.error('[entregarPlanComprado] sin aviso de cobro no entregado:', e instanceof Error ? e.message : e);
+  }
+}
+
+async function entregar(
+  admin: SupabaseClient,
+  compra: CompraPlan,
+  deps: Partial<DependenciasEfectos>,
 ): Promise<ResultadoEntrega> {
   const { data: plan, error: errPlan } = await admin
     .from('planes_tarifa')
