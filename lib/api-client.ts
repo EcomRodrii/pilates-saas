@@ -1809,9 +1809,9 @@ export const cambiarAPagoAnual = () =>
   postBilling<{ ok: true }>('/api/billing/cambio-periodo', { a: 'anual' }, 'No se ha podido cambiar a pago anual. Vuelve a intentarlo.');
 
 /** Baja al final del periodo pagado, o quitarla. El acceso no se corta antes. */
-export const cambiarBaja = (accion: 'programar' | 'reactivar', motivo?: string) =>
+export const cambiarBaja = (accion: 'programar' | 'reactivar', motivo?: string, detalle?: string) =>
   postBilling<{ ok: true; bajaProgramada: boolean; accesoHasta: string | null }>(
-    '/api/billing/baja', { accion, ...(motivo ? { motivo } : {}) }, 'No se ha podido cambiar la baja. Vuelve a intentarlo.',
+    '/api/billing/baja', { accion, ...(motivo ? { motivo } : {}), ...(detalle ? { detalle } : {}) }, 'No se ha podido cambiar la baja. Vuelve a intentarlo.',
   );
 
 // ── Importación de socias (CSV) ────────────────────────────────────────────────

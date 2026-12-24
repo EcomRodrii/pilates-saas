@@ -3,7 +3,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { claveCheckoutLock, liberarCheckoutLock, reclamarCheckoutLock } from '@/lib/billing/checkout-lock';
 import { cambiarBaja, type StripeMinimo } from '@/lib/billing/mi-suscripcion/operaciones';
 import { cargarContexto } from '@/lib/billing/mi-suscripcion/servidor';
-import { motivoDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
+import { motivoDeBaja, notaDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
 import { capturar } from '@/lib/analytics';
 import { avisarBajaDeSuscripcion } from '@/lib/emails/baja-programada-server';
 import * as Sentry from '@sentry/nextjs';
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   if (!c.ok) return c.respuesta;
   const { admin, stripe, studioId, subscriptionId, esCadena, cadenaId, titularCadena } = c.ctx;
 
-  const body = await req.json().catch(() => null) as { accion?: unknown; motivo?: unknown } | null;
+  const body = await req.json().catch(() => null) as { accion?: unknown; motivo?: unknown; detalle?: unknown } | null;
   const accion = body?.accion;
   if (accion !== 'programar' && accion !== 'reactivar') return NextResponse.json({ error: 'Acción no válida.' }, { status: 400 });
   const motivo = motivoDeBaja(body?.motivo);
@@ -34,8 +34,8 @@ export async function POST(req: NextRequest) {
   try {
     const r = await cambiarBaja(stripe as unknown as StripeMinimo, {
       subscriptionId, esCadena, titularCadena, accion,
-      // «Prefiero no responder» no se apunta en Stripe.
-      motivo: motivo.codigo === 'sin_respuesta' ? undefined : motivo.texto,
+      // «Prefiero no responder» no se apunta en Stripe. El detalle no sale de esta nota.
+      motivo: notaDeBaja(body?.motivo, body?.detalle),
     });
     if (r.status === 200) {
       const { plan, intervalo } = r.body as { plan: string | null; intervalo: string | null };

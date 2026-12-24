@@ -84,10 +84,22 @@ test.describe('Mi suscripción', () => {
     const m = await montar(page, { ficha: () => estado, baja: async (route) => { estado = BAJA; await json(route, { ok: true, bajaProgramada: true }); } });
     await page.getByRole('button', { name: 'Cancelar suscripción' }).click();
     await expect(page.getByRole('dialog')).toContainText('Seguirás teniendo todo hasta el 16 de diciembre de 2026');
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Descargar mis datos antes de irme' })).toHaveAttribute('href', '/suscripcion#exportar-datos');
     await page.getByRole('button', { name: 'Sí, cancelar al final del periodo' }).click();
     await expect(page.getByText(/Tu suscripción termina el/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reactivar mi suscripción' })).toBeVisible();
     expect(m.baja).toEqual([{ accion: 'programar' }]);
+  });
+
+  test('cancelar con motivo y detalle: enseña la ayuda y manda los dos', async ({ page }) => {
+    const m = await montar(page);
+    await page.getByRole('button', { name: 'Cancelar suscripción' }).click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByRole('radio', { name: 'El precio' }).check();
+    await expect(dialogo).toContainText('Con el pago anual te ahorras dos meses');
+    await dialogo.getByRole('textbox').fill('  En verano no abrimos  ');
+    await page.getByRole('button', { name: 'Sí, cancelar al final del periodo' }).click();
+    await expect.poll(() => m.baja).toEqual([{ accion: 'programar', motivo: 'precio', detalle: 'En verano no abrimos' }]);
   });
 
   test('cancelar con un «no» del servidor: lo dice y no da la baja por hecha', async ({ page }) => {
