@@ -831,19 +831,22 @@ export default function ReservarPage() {
       }));
     } catch { /* sessionStorage inaccesible: el formulario sigue funcionando, solo sin recordar */ }
   }, [autenticado, sesionCargando, loginForm.nombre, loginForm.email, loginForm.telefono]);
+  const [loginStep, setLoginStep] = useState<Step>('login');
   // Lo escrito (o rellenado) con una cuenta no le sirve a la siguiente, ni a
   // quien use el dispositivo tras cerrar sesión. Va después del efecto de
   // arriba: en ese mismo render puede haber guardado los datos de la anterior.
+  // Con un pago en marcha se espera: ese email es con el que se pregunta por él.
   const socioAnteriorRef = useRef<string | null>(null);
+  const vaciarFormularioRef = useRef(false);
   useEffect(() => {
     const actual = socia?.socioId ?? null;
-    const anterior = socioAnteriorRef.current;
+    if (socioAnteriorRef.current !== null && socioAnteriorRef.current !== actual) vaciarFormularioRef.current = true;
     socioAnteriorRef.current = actual;
-    if (anterior === null || anterior === actual) return;
+    if (!vaciarFormularioRef.current || loginStep === 'pago' || loginStep === 'done') return;
+    vaciarFormularioRef.current = false;
     setLoginForm({ nombre: '', apellidos: '', email: '', telefono: '' });
     try { sessionStorage.removeItem('reservar-datos-invitada'); } catch { /* inaccesible: no había nada guardado */ }
-  }, [socia]);
-  const [loginStep, setLoginStep] = useState<Step>('login');
+  }, [socia, loginStep]);
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §3/§4).
   const [datosPlan, setDatosPlan] = useState<PlanTarifa | null>(null);
   const [datosClientSecret, setDatosClientSecret] = useState<string | null>(null);

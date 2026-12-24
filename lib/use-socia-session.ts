@@ -7,6 +7,7 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
 import { esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
+import { senalConLimite } from './senal-con-limite.ts';
 import { sessionIdWidget } from './reservar/eventos.ts';
 import { origenDeVisita } from './reservar/origen-sesion.ts';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from './reservar/vista-previa-sin-escrituras.ts';
@@ -101,7 +102,7 @@ export function useSociaSession(slug: string) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sb.access_token}` },
         body: JSON.stringify({ slug }),
         // Una red que no contesta acaba en el mismo aviso que un 5xx, no en «Comprobando…» para siempre.
-        signal: AbortSignal.timeout(15_000),
+        signal: senalConLimite(15_000),
       });
       if (res.ok) {
         const data = await res.json() as SociaSesion;

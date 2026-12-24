@@ -56,12 +56,12 @@ test('enlace directo a una clase: espera a la ficha y abre «Confirma tu plaza»
 const DIRECTO = `/reservar/${SLUG}?sesion=${SESION_ID}&directo=1`;
 const titulo = (page: Page, t: string) => page.getByRole('heading', { name: t });
 /** Otra pestaña entra como Berta: auth-js lo reparte por este canal. */
-async function entrarEnOtraPestana(page: Page) {
-  await page.evaluate((user) => {
-    const session = { access_token: 'e2e-token-b', refresh_token: 'e2e-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user };
+async function entrarEnOtraPestana(page: Page, quien = usuario('auth-b', 'berta@example.com'), token = 'e2e-token-b') {
+  await page.evaluate(({ user, token }) => {
+    const session = { access_token: token, refresh_token: 'e2e-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer', user };
     localStorage.setItem('sb-portal-auth', JSON.stringify(session));
     new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session });
-  }, usuario('auth-b', 'berta@example.com'));
+  }, { user: quien, token });
 }
 const usuario = (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
 
@@ -172,9 +172,8 @@ test('sin sesión, el enlace directo sigue llevando a entrar', async ({ page }) 
   await expect(page.getByText(/No hemos podido comprobar tu cuenta/)).toHaveCount(0);
 });
 
-test('tocar una clase de pago antes de que llegue la ficha: con bono no se le cobra como invitada', async ({ page }) => {
-  await sembrarSociaLista(page, { relojMadrid: true });
-  // Lo que hace falta para que a una invitada se le ofrezca pagar sin entrar.
+/** Lo que hace falta para que a una invitada se le ofrezca pagar sin entrar; con sesión, Ana tiene bono. */
+async function claseDePagoYBono(page: Page) {
   const base = fixtureSociaLista();
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
     ...base,
@@ -183,8 +182,14 @@ test('tocar una clase de pago antes de que llegue la ficha: con bono no se le co
       { id: 'p-suelta', studioId: STUDIO_ID, nombre: 'Clase suelta', tipo: 'PUNTUAL', precio: 15, sesiones: 1, activo: true },
       { id: 'p-bono', studioId: STUDIO_ID, nombre: 'Bono 10', tipo: 'BONO', precio: 90, sesiones: 10, activo: true },
     ],
-    socia: { ...base.socia, suscripciones: [{ id: 'sus-1', studioId: STUDIO_ID, socioId: SOCIO_ID, planId: 'p-bono', estado: 'ACTIVA', fechaInicio: '2026-08-01', fechaFin: null, sesionesRestantes: 5, stripeSubscriptionId: null }] },
+    // Como el servidor: su ficha solo viaja con su sesión.
+    socia: !r.request().headers()['authorization'] ? null : { ...base.socia, suscripciones: [{ id: 'sus-1', studioId: STUDIO_ID, socioId: SOCIO_ID, planId: 'p-bono', estado: 'ACTIVA', fechaInicio: '2026-08-01', fechaFin: null, sesionesRestantes: 5, stripeSubscriptionId: null }] },
   }) }));
+}
+
+test('tocar una clase de pago antes de que llegue la ficha: con bono no se le cobra como invitada', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  await claseDePagoYBono(page);
   const ficha = await retenerFicha(page);
   const vioPago = await vigilar(page, 'Tus datos');
 
@@ -202,9 +207,14 @@ test('dos cargas de datos cruzadas al cambiar de cuenta: la tardía de la anteri
   await sembrarSociaLista(page, { relojMadrid: true });
   const base = fixtureSociaLista();
   const esDeB = (cabeceras: Record<string, string>) => cabeceras['authorization'] === 'Bearer e2e-token-b';
-  await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esDeB(r.request().headers())
-    ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
-    : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
+  let sesionesDeB = 0;
+  await page.route('**/api/public/session', async (r) => {
+    const b = esDeB(r.request().headers());
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b
+      ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
+      : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) });
+    if (b) sesionesDeB += 1;
+  });
   let soltarA = () => {};
   const sueltaA = new Promise<void>((ok) => { soltarA = ok; });
   let deA = 0; let deB = 0; let tardiasDeA = 0;
@@ -227,6 +237,7 @@ test('dos cargas de datos cruzadas al cambiar de cuenta: la tardía de la anteri
   await expect.poll(() => deA, { timeout: 30_000 }).toBeGreaterThan(1);
   await entrarEnOtraPestana(page);
   await expect.poll(() => deB, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(() => sesionesDeB, { timeout: 30_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(500);
   soltarA();
   await expect.poll(() => tardiasDeA, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -237,4 +248,16 @@ test('dos cargas de datos cruzadas al cambiar de cuenta: la tardía de la anteri
   await page.getByRole('button', { name: /^Reservar$/ }).last().click();
   await expect.poll(() => reservas, { timeout: 30_000 }).toBe(1);
   await expect(page.getByRole('heading', { name: 'Acepta los términos' })).toHaveCount(0);
+});
+
+test('iba a pagar como invitada y entra en otra pestaña: se vuelve a decidir y usa su bono', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true, sinSesion: true });
+  await claseDePagoYBono(page);
+
+  await page.goto(DIRECTO);
+  await expect(titulo(page, 'Tus datos')).toBeVisible({ timeout: 150_000 });
+  await entrarEnOtraPestana(page, usuario('auth-e2e', 'socia-e2e@test.com'), 'e2e-fake-token');
+
+  await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 30_000 });
+  await expect(titulo(page, 'Tus datos')).toHaveCount(0);
 });
