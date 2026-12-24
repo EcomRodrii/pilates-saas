@@ -177,7 +177,11 @@ test('I-033: solo cuenta como confirmado el correo de la sesión que compra', ()
   assert.match(hospedado, /\(await verificarUsuarioSupabase\(req\)\)\?\.email\.toLowerCase\(\) === socioEmail/);
   assert.match(hospedado, /socioId, email: socioEmail, emailVerificado,/);
   // El incrustado exige ficha cuando hay sesión: su invitada nunca está confirmada.
-  assert.doesNotMatch(leer('app/api/public/checkout-embebido/route.ts'), /emailVerificado/);
+  // (La guarda de un solo cobro sí recibe el correo, pero el de la sesión: nunca el que escribe el navegador.)
+  const incrustado = leer('app/api/public/checkout-embebido/route.ts');
+  assert.match(incrustado, /socioId, email: socioEmail, conSesion: !!body\.sesionId, conRecibo: false,/);
+  assert.match(incrustado, /emailVerificado: emailDeSesion,/);
+  assert.match(incrustado, /emailDeSesion = usuario\.email\?\.toLowerCase\(\) \?\? null;/);
 });
 
 // ── Idempotencia del cobro: otro importe o fin de ciclo es OTRO cobro; sin prorrateo, la clave de siempre ──

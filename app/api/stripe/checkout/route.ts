@@ -23,6 +23,7 @@ import {
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
 import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
+import { cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
@@ -479,6 +480,7 @@ export async function POST(req: NextRequest) {
         if (!usuario) {
           return conCorsWidget(req, NextResponse.json({ error: 'Inicia sesión para comprar.' }, { status: 401 }));
         }
+        emailConfirmadoDeCuota = usuario.email?.toLowerCase() ?? null;
         socioId = await socioAutenticado(usuario.userId, body.studioId);
         if (!socioId) {
           return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
@@ -779,7 +781,8 @@ export async function POST(req: NextRequest) {
   const esCobroDeCuota = !body.reciboId && !!body.planId && tipoPlanCobrado === 'MENSUAL';
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
-    emailVerificado: emailConfirmadoDeCuota, sesionActual,
+    emailVerificado: emailConfirmadoDeCuota, cobroActual: sesionActual,
+    app: cobrosDeApp(admin, stripe, studio.stripe_account_id!, body.studioId!),
   });
   const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
