@@ -216,3 +216,11 @@ test('cuota vencida con su recibo sin pagar: se rechaza la compra, también del 
     assert.equal(r.tipo, 'normal');
   }
 });
+
+test('con la cuota sin pagar, OTRA cuota se rechaza por la deuda, no por «ya tienes otra»', async () => {
+  const vencida = { id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-10-01', plan_id: 'p-otra' };
+  const r = await cobroCuotaOnline(fakeAdmin({
+    suscripciones: [vencida], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 69 }], planes: [{ id: 'p-otra', tipo: 'MENSUAL' }],
+  }).admin, BASE);
+  assert.equal(r.tipo === 'rechazo' && r.codigo, 'cuota-sin-pagar');
+});

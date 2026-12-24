@@ -15,6 +15,7 @@ import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { errorInterno } from '@/lib/errores-servidor';
 import { primeraVezConPlan } from '@/lib/billing/matricula-online';
+import { tieneCuotaSinPagar } from '@/lib/billing/cobro-cuota-online';
 import { hoyEnEstudio } from '@/lib/utils';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -112,16 +113,21 @@ export async function POST(req: NextRequest) {
     const paraLaEspera = !plaza.ok && plaza.codigo === 'llena-con-espera' && pagosOnline && !precioEspecial
       ? opciones.filter((o) => o.tipo === 'bono' && !o.noPagable) : [];
     // Con una cuota mensual viva no se le ofrece ninguna cuota: el cobro rechazaría la misma y cualquier otra (`cuota-ya-activa`).
+    // Ni con la cuota vencida y sin pagar (I-021): la misma regla que el cobro (`tieneCuotaSinPagar`).
+    let debeCuota = false;
     let cuotasVivas = new Set<string>();
     if (opciones.some((o) => o.tipo === 'cuota')) {
-      const { data: vivas, error } = await admin.from('suscripciones').select('plan_id, fecha_fin')
-        .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ['ACTIVA', 'PAUSADA']);
+      const { data: vivas, error } = await admin.from('suscripciones').select('id, estado, plan_id, fecha_fin')
+        .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ['ACTIVA', 'PAUSADA', 'CANCELADA']);
       if (error) throw error;
       const hoy = hoyEnEstudio();
-      cuotasVivas = new Set((vivas ?? []).filter((s) => !s.fecha_fin || (s.fecha_fin as string) >= hoy).map((s) => s.plan_id as string));
+      const debe = await tieneCuotaSinPagar(admin, studioId, vivas ?? [], hoy);
+      if (debe === null) throw new Error('no se ha podido comprobar la cuota sin pagar');
+      debeCuota = debe;
+      cuotasVivas = new Set((vivas ?? []).filter((s) => s.estado !== 'CANCELADA').filter((s) => !s.fecha_fin || (s.fecha_fin as string) >= hoy).map((s) => s.plan_id as string));
     }
     const conMensualViva = planes.some((p) => p.tipo === 'MENSUAL' && cuotasVivas.has(p.id));
-    const vendibles = plaza.ok ? (pagosOnline ? opciones.filter((o) => !(o.tipo === 'cuota' && conMensualViva)) : []) : paraLaEspera;
+    const vendibles = plaza.ok ? (pagosOnline ? opciones.filter((o) => !(o.tipo === 'cuota' && (conMensualViva || debeCuota))) : []) : paraLaEspera;
 
     // La matrícula PREVISTA de cada plan, si es su primera vez con uno (la misma regla que el cobro, que la decide al
     // crearlo). Solo lectura: no reserva ninguna plaza de la promoción.
