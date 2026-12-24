@@ -24,6 +24,7 @@ export function ConfirmDialog({
   textoCancelar = 'Volver',
   destructivo = false,
   onConfirm,
+  children,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -33,6 +34,8 @@ export function ConfirmDialog({
   textoCancelar?: string;
   destructivo?: boolean;
   onConfirm: () => void;
+  /** Contenido opcional entre la explicación y los botones. */
+  children?: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -41,6 +44,7 @@ export function ConfirmDialog({
           <DialogTitle>{titulo}</DialogTitle>
           {descripcion ? <DialogDescription>{descripcion}</DialogDescription> : null}
         </DialogHeader>
+        {children}
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>{textoCancelar}</DialogClose>
           <Button

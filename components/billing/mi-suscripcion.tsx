@@ -8,6 +8,7 @@
 // Es dinero: ningún cambio se anuncia hasta que el servidor lo confirma, y antes de pagar se
 // enseña lo que Stripe dice que se cobrará (vista previa) y cuándo.
 
+import { MOTIVOS_BAJA } from '@/lib/billing/mi-suscripcion/motivos';
 import { useCallback, useEffect, useState } from 'react';
 import { CreditCard, Download, Loader2 } from 'lucide-react';
 import {
@@ -38,7 +39,7 @@ const ESTADO_FACTURA: Record<string, string> = { paid: 'Pagada', open: 'Pendient
 
 type Cambio = 'anual' | 'estudio';
 
-export type ImporteSegunStripe = Pick<MiSuscripcionApi, 'importePeriodoCents' | 'rebajaPlanPct' | 'intervalo'>;
+export type ImporteSegunStripe = Pick<MiSuscripcionApi, 'importePeriodoCents' | 'rebajaPlanPct' | 'intervalo' | 'accesoHasta'>;
 
 export function MiSuscripcion({
   ocultarEstudio = false, onCambio, onImporte, className,
@@ -57,6 +58,8 @@ export function MiSuscripcion({
   const [trabajando, setTrabajando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cancelar, setCancelar] = useState(false);
+  // Sin elegir nada vale lo mismo que «Prefiero no responder».
+  const [motivo, setMotivo] = useState('');
   const [cambio, setCambio] = useState<Cambio | null>(null);
   const [previa, setPrevia] = useState<VistaPreviaCambio | { error: string } | null>(null);
   const [aplicando, setAplicando] = useState(false);
@@ -104,7 +107,7 @@ export function MiSuscripcion({
 
   async function aplicarBaja(accion: 'programar' | 'reactivar') {
     setError(null); setTrabajando(accion);
-    const r = await cambiarBaja(accion);
+    const r = await cambiarBaja(accion, accion === 'programar' ? motivo : undefined);
     setTrabajando(null);
     if ('error' in r) { setError(r.error); return; }
     await cargar(); onCambio?.();
@@ -158,9 +161,9 @@ export function MiSuscripcion({
         </div>
         <div>
           <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {d.estado === 'baja_programada' ? 'Acceso hasta' : 'Próxima renovación'}
+            {d.accesoHasta ? 'Acceso hasta' : 'Próxima renovación'}
           </dt>
-          <dd className="mt-1 text-[14.5px] font-semibold text-foreground">{dia(d.estado === 'baja_programada' ? d.accesoHasta : d.proximaRenovacion) ?? '—'}</dd>
+          <dd className="mt-1 text-[14.5px] font-semibold text-foreground">{dia(d.accesoHasta ?? d.proximaRenovacion) ?? '—'}</dd>
         </div>
         <div>
           <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Método de pago</dt>
@@ -231,10 +234,24 @@ export function MiSuscripcion({
       <ConfirmDialog
         open={cancelar} onOpenChange={setCancelar} destructivo
         titulo="¿Cancelar tu suscripción?"
-        descripcion={`Seguirás teniendo todo hasta el ${dia(d.proximaRenovacion) ?? 'final del periodo ya pagado'} y no se te cobrará más. Puedes reactivarla cuando quieras antes de esa fecha.`}
+        descripcion={`Seguirás teniendo todo hasta el ${dia(d.proximaRenovacion) ?? 'final del periodo ya pagado'} y no habrá más renovaciones. Si queda algún importe pendiente, se cobra igualmente. Puedes reactivarla antes de esa fecha.`}
         textoConfirmar="Sí, cancelar al final del periodo" textoCancelar="Mantener mi suscripción"
         onConfirm={() => void aplicarBaja('programar')}
-      />
+      >
+        {d.esCadena && <p className="text-[13.5px] font-semibold text-foreground">La baja es de toda la cadena: afecta a todas tus sedes.</p>}
+        <fieldset className="text-[13.5px]">
+          <legend className="font-semibold text-foreground">¿Por qué te vas? (opcional)</legend>
+          {MOTIVOS_BAJA.map((m) => (
+            <label key={m.codigo} className="mt-2 flex items-center gap-2 text-foreground">
+              <input type="radio" name="motivo-baja" value={m.codigo} checked={motivo === m.codigo} onChange={() => setMotivo(m.codigo)} />
+              {m.texto}
+            </label>
+          ))}
+        </fieldset>
+        <p className="text-[12.5px] text-muted-foreground">
+          Antes de irte puedes <a href="/suscripcion#exportar-datos" className="underline underline-offset-2">descargar tus datos</a> o escribirnos a soporte@tentare.app.
+        </p>
+      </ConfirmDialog>
 
       <Dialog open={cambio !== null} onOpenChange={(v) => { if (!v && !aplicando) setCambio(null); }}>
         <DialogContent className="max-w-md" showCloseButton={false}>

@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const c = await cargarContexto(req, 'billing-mi-suscripcion', { max: 30, cobra: false });
   if (!c.ok) return c.respuesta;
-  const { stripe, subscriptionId, customerId, esCadena } = c.ctx;
+  const { stripe, subscriptionId, customerId, esCadena, titularCadena } = c.ctx;
 
   try {
     const [sub, cliente, facturas] = await Promise.all([
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
       stripe.invoices.list({ customer: customerId, limit: 24 }),
     ]);
     const lectura = leerSuscripcion(sub);
-    const acciones = accionesDe(lectura, esCadena);
+    const acciones = accionesDe(lectura, esCadena, titularCadena);
     const visible = estadoVisible(lectura.estado, lectura.bajaProgramada);
 
     // La tarjeta de la suscripción, o la predeterminada del cliente.

@@ -519,7 +519,11 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                     tarjeta») y que su test fija. */}
                 <p className="mt-1 text-[13.5px] text-muted-foreground">{intervaloPagado === 'anual' ? 'al año, IVA incluido' : 'al mes, IVA incluido'} · sin permanencia</p>
               </div>
-              {enImpago ? (
+              {segunStripe?.accesoHasta ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1.5 text-[12.5px] font-bold text-warning">
+                  Baja programada
+                </span>
+              ) : enImpago ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1.5 text-[12.5px] font-bold text-warning">
                   Cobro pendiente
                 </span>
@@ -532,7 +536,11 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
 
             <UsoDelPlan estado={estado} className="mt-4 border-t border-border pt-4" />
 
-            {fecha(estado?.periodoTermina) && (
+            {segunStripe?.accesoHasta ? (
+              <p className="mt-4 border-t border-border pt-4 text-[13.5px] text-muted-foreground">
+                Tienes acceso hasta el <strong className="text-foreground">{fecha(segunStripe.accesoHasta)}</strong>. No habrá más renovaciones.
+              </p>
+            ) : fecha(estado?.periodoTermina) && (
               <p className="mt-4 border-t border-border pt-4 text-[13.5px] text-muted-foreground">
                 {primerCobro ? 'Primer cobro el ' : 'Próximo cobro el '}
                 <strong className="text-foreground">{fecha(estado?.periodoTermina)}</strong>

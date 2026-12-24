@@ -18,6 +18,11 @@ export interface Contexto {
   subscriptionId: string;
   customerId: string;
   esCadena: boolean;
+  cadenaId: string | null;
+  /** Quien pide contrató la cadena. */
+  titularCadena: boolean;
+  /** Email de la cuenta que pide: a quién se le escribe. */
+  email: string | null;
 }
 
 export type ResultadoContexto = { ok: true; ctx: Contexto } | { ok: false; respuesta: Response };
@@ -46,9 +51,9 @@ export async function cargarContexto(
   if (error) return fallo('No se ha podido leer tu suscripción. Vuelve a intentarlo.', 500);
   if (!estudio) return fallo('Estudio no encontrado', 404);
 
-  let cadena: { subscription_id: string | null; stripe_customer_id: string | null; subscription_status: string | null } | null = null;
+  let cadena: { subscription_id: string | null; stripe_customer_id: string | null; subscription_status: string | null; owner_auth_user_id: string | null } | null = null;
   if (estudio.cadena_id) {
-    const r = await admin.from('cadenas').select('subscription_id, stripe_customer_id, subscription_status').eq('id', estudio.cadena_id as string).maybeSingle();
+    const r = await admin.from('cadenas').select('subscription_id, stripe_customer_id, subscription_status, owner_auth_user_id').eq('id', estudio.cadena_id as string).maybeSingle();
     if (r.error) return fallo('No se ha podido leer tu suscripción. Vuelve a intentarlo.', 500);
     cadena = r.data;
   }
@@ -59,7 +64,9 @@ export async function cargarContexto(
   if (!subscriptionId || !customerId) return fallo('Este estudio aún no tiene suscripción.', 409);
   return {
     ok: true,
-    ctx: { admin, stripe: new Stripe(key, { apiVersion: '2026-06-24.dahlia' }), studioId: sesion.studioId, subscriptionId, customerId, esCadena },
+    ctx: { admin, stripe: new Stripe(key, { apiVersion: '2026-06-24.dahlia' }), studioId: sesion.studioId, subscriptionId, customerId, esCadena,
+      cadenaId: (estudio.cadena_id as string | null) ?? null, titularCadena: esCadena && cadena?.owner_auth_user_id === sesion.userId,
+      email: sesion.email ?? null },
   };
 }
 

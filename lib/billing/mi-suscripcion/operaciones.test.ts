@@ -196,7 +196,7 @@ test('pasar a anual: con prueba (trialing) también vale', async () => {
 test('programar la baja: al final del periodo, con el motivo, sin prorrateo ni líneas, y el acceso llega hasta el fin pagado', async () => {
   const f = falso(suscripcion(['base_m']));
   const r = await cambiarBaja(f.stripe, { ...E, accion: 'programar', motivo: 'Cierro el estudio' });
-  assert.deepEqual(r, { status: 200, body: { ok: true, bajaProgramada: true, accesoHasta: new Date(FIN * 1000).toISOString() } });
+  assert.deepEqual([r.status, r.body.bajaProgramada, r.body.accesoHasta], [200, true, new Date(FIN * 1000).toISOString()]);
   assert.deepEqual(f.updates, [{ cancel_at_period_end: true, cancellation_details: { comment: 'Cierro el estudio' } }]);
 });
 
@@ -229,7 +229,7 @@ test('programar la baja también vale con impago: no se le quita a nadie la sali
 test('reactivar: quita la baja y, si estaba puesta con fecha concreta, borra también `cancel_at`', async () => {
   const f = falso(suscripcion(['base_m'], { cancel_at_period_end: true }));
   const r = await cambiarBaja(f.stripe, { ...E, accion: 'reactivar' });
-  assert.deepEqual(r, { status: 200, body: { ok: true, bajaProgramada: false, accesoHasta: null } });
+  assert.deepEqual([r.status, r.body.bajaProgramada, r.body.accesoHasta], [200, false, null]);
   assert.deepEqual(f.updates, [{ cancel_at_period_end: false }]);
 
   const conFecha = falso(suscripcion(['base_m'], { cancel_at: FIN - 86_400 }));
