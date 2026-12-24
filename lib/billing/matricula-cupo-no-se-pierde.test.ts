@@ -61,7 +61,7 @@ test('⚠️ Checkout Session: si Stripe repite la sesión del mismo intento, la
 
 test('⚠️ Checkout Session: Bizum no activo corta la compra DESPUÉS de reservar — tiene que devolverla', () => {
   const src = fuente('../../app/api/stripe/checkout/route.ts');
-  const i = src.indexOf('if (conBizum && !(await bizumActivo(');
+  const i = src.indexOf('if (!conBizum && !incrustado && ofrecerBizum(body.bizum === true');
   assert.notEqual(i, -1);
   const bloque = src.slice(i, src.indexOf('return conCorsWidget', i));
   assert.match(bloque, /liberarCupoMatricula\(/, 'el 409 de Bizum no activo se queda con la plaza');

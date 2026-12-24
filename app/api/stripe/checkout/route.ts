@@ -150,6 +150,8 @@ export async function POST(req: NextRequest) {
     // este campo se IGNORA y se ofrece solo tarjeta — ver `tipoPlanCobrado` y
     // lib/billing/bizum-permitido.ts.
     bizum?: boolean;
+    /** «Ofrece Bizum si el estudio lo tiene»: nadie lo ha elegido, así que sin él se sigue con tarjeta. */
+    bizumSiHay?: boolean;
     // P-2 (auditoría 58ª): prueba de que la persona marcó la casilla legal
     // ANTES de pagar. Solo se exige (ver `exigeAceptacionExplicita`) cuando el
     // estudio reescribió su política de privacidad o sus términos -- para el
@@ -879,7 +881,10 @@ export async function POST(req: NextRequest) {
   // ocultan el botón (lib/billing/bizum-permitido.ts).
   // En la hoja incrustada no va Bizum: exige salir a la app del banco, y la hoja
   // es justo para no salir. Quien quiera Bizum tiene el enlace de siempre.
-  const conBizum = !incrustado && ofrecerBizum(body.bizum === true, tipoPlanCobrado);
+  // Se pregunta a Stripe solo si alguien lo pide: pedir Bizum sin tenerlo activo en la cuenta CONECTADA tumba
+  // la sesión ENTERA, tarjeta incluida (lib/billing/bizum-activo.ts).
+  const conBizum = !incrustado && ofrecerBizum(body.bizum === true || body.bizumSiHay === true, tipoPlanCobrado)
+    && await bizumActivo(stripe, studio.stripe_account_id);
   // P16: la tarjeta se guarda para cobros automáticos SOLO si hace falta (la cuota). Antes se pedía para todo.
   const guardado = usoFuturoCheckoutHospedado({ tipoPlan: tipoPlanCobrado, esReciboDeRenovacion: reciboEsRenovacion, tieneSuscripcion: reciboTieneSuscripcion });
   if (guardado.avisar) {
@@ -887,13 +892,9 @@ export async function POST(req: NextRequest) {
       level: 'warning', tags: { area: 'cobros' }, extra: { studioId: body.studioId, reciboId: body.reciboId ?? null },
     });
   }
-  // Pedir Bizum sin comprobar que la cuenta CONECTADA lo tiene `active` tumba
-  // la sesión ENTERA (Stripe rechaza el `create` si cualquier método pedido
-  // no está activo) -- también la tarjeta, que sí funcionaría. Confirmado en
-  // producción (2026-09-12): "The payment method type provided: bizum is
-  // invalid" dejaba a la alumna sin poder pagar de ninguna forma. Ver
-  // lib/billing/bizum-activo.ts.
-  if (conBizum && !(await bizumActivo(stripe, studio.stripe_account_id))) {
+  // Sin Bizum activo, quien ha pulsado «Pagar con Bizum» (`bizum`) lee por qué; quien solo venía a pagar
+  // (`bizumSiHay`) sigue con tarjeta. Antes las dos cosas llegaban igual y el estudio sin Bizum no vendía.
+  if (!conBizum && !incrustado && ofrecerBizum(body.bizum === true, tipoPlanCobrado)) {
     // La plaza de matrícula ya está reservada y aquí no nace ningún cobro.
     if (cupoMatriculaReservado) {
       await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);

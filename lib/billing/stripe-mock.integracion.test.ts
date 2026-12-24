@@ -1,5 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   arrancarArnes, baseEnMemoria, comoAlumna, comoEstudio, cuerpoParaLaVersionDeStripeMock, ecoAlCrear, esperarDespues, fueraDeLocal, parametrosDe, peticiones, rechazadas,
   reiniciar, resumen, retocar, stripeMockEnMarcha, usarBase, SECRETO_WEBHOOK_CONNECT,
@@ -346,6 +347,41 @@ test('2d · Tienda: pagar con Bizum (Checkout de Stripe con tarjeta y Bizum)', {
   assert.equal(r.status, 200, contexto(r, db));
   const p = unaPeticion('POST', '/v1/checkout/sessions', r, db);
   assert.deepEqual(parametrosDe(p).payment_method_types, ['card', 'bizum']);
+});
+
+// I-051: la pestaña de planes pedía Bizum sin que nadie lo eligiera, y un estudio sin Bizum no vendía.
+for (const caso of [
+  { nombre: '2o · Bizum si lo hay, y lo hay: tarjeta y Bizum', estado: 'active', cuerpo: { bizumSiHay: true }, metodos: ['card', 'bizum'] },
+  { nombre: '2p · Bizum si lo hay, y no está activo: se cobra con tarjeta', estado: 'inactive', cuerpo: { bizumSiHay: true }, metodos: ['card'] },
+  { nombre: '2q · «Pagar con Bizum» sin tenerlo activo: se le dice, y no se crea ningún cobro', estado: 'inactive', cuerpo: { bizum: true }, metodos: null },
+]) {
+  test(caso.nombre, { skip: omitir }, async () => {
+    const db = baseEstudio({ planes_tarifa: PLANES });
+    preparar(db);
+    retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: caso.estado } } : undefined));
+    const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+    const r = await llamar(POST as Manejador, '/api/stripe/checkout', {
+      method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA, socioEmail: USUARIO.email, origen: 'portal', ...caso.cuerpo }, headers: BEARER,
+    });
+    sinRechazos(r, db);
+    if (!caso.metodos) {
+      assert.equal(r.status, 409, contexto(r, db));
+      assert.equal(peticiones('POST', '/v1/checkout/sessions').length, 0, contexto(r, db));
+      return;
+    }
+    assert.equal(r.status, 200, contexto(r, db));
+    assert.deepEqual(parametrosDe(unaPeticion('POST', '/v1/checkout/sessions', r, db)).payment_method_types, caso.metodos);
+  });
+}
+
+test('I-051: quien elige Bizum lo pide con `bizum`; quien solo viene a pagar, con `bizumSiHay`', () => {
+  const leer = (ruta: string) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');
+  const pagina = leer('app/reservar/[slug]/page.tsx');
+  assert.equal(pagina.match(/^\s*bizum: true,/gm)?.length, 1, 'solo el botón «Pagar con Bizum» sin sesión');
+  assert.equal(pagina.match(/^\s*bizumSiHay: true,/gm)?.length, 1, 'la pestaña de planes');
+  assert.match(leer('lib/student/pagos-acciones.ts'), /origen: 'portal', bizumSiHay: true/);
+  assert.match(leer('lib/student/comprar.ts'), /bizum: true,/);
+  assert.match(leer('lib/widget/usar-datos-widget.ts'), /bizum: true,/);
 });
 
 test('2e · Tienda: un cliente sin Customer en el estudio (se crea, con su clave)', { skip: omitir }, async () => {

@@ -2579,10 +2579,11 @@ export default function ReservarPage() {
           // no cabe dentro de su Payment Element. Mismo criterio que ya usa
           // `comprarConBizum` (lib/widget/usar-datos-widget.ts) para Modo B:
           // se ofrece para bonos y clases sueltas. En una CUOTA el botón no se
-          // pinta y, aunque llegara `bizum: true`, el servidor lo ignora y ofrece
+          // pinta y, aunque se pida, el servidor lo ignora y ofrece
           // solo tarjeta: Bizum no la deja guardada y la renovación del ciclo
           // siguiente no se cobraría sola (lib/billing/bizum-permitido.ts).
-          bizum: true,
+          // `bizumSiHay` y no `bizum`: aquí nadie ha elegido Bizum, y un estudio sin él tiene que poder cobrar.
+          bizumSiHay: true,
         }),
       });
       const data = await res.json() as { url?: string; error?: string; codigo?: string };

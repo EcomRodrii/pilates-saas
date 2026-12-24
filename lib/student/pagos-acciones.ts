@@ -48,7 +48,7 @@ export async function renovarPlan(studioId: string): Promise<ResultadoRenovar> {
       // ofrece solo tarjeta, que queda guardada para la renovación siguiente.
       // Antes aquí se aceptaba que una cuota pagada con Bizum dejara la
       // siguiente sin cobrarse sola (ver lib/billing/bizum-permitido.ts).
-      body: JSON.stringify({ studioId, reciboId: prep.reciboId, origen: 'portal', bizum: true }),
+      body: JSON.stringify({ studioId, reciboId: prep.reciboId, origen: 'portal', bizumSiHay: true }),
     });
     const cuerpo = (await res.json().catch(() => null)) as { url?: string; error?: string; codigo?: string } | null;
     if (!res.ok || !cuerpo?.url) {
