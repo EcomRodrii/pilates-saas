@@ -253,6 +253,11 @@ test('ficha de quien ya está en espera con la cuota agotada: lo dice, y no escr
     // Con la plaza ya suya, como hasta ahora.
     assert.deepEqual(await ver(gastada), { puede: true, estado: 'CONFIRMADA', paga: { origen: 'ninguno' } });
     assert.equal(await filas(), antes);
+    // Con la plaza ya ofrecida (el cupo se le agotó después), no se le habla de «si se libera».
+    await admin.from('reservas').update({ oferta_expira_en: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq('studio_id', c.studioId).eq('sesion_id', llena).eq('socio_id', c.socio);
+    assert.equal((await ver(llena) as { avisoEspera?: string }).avisoEspera,
+      'Tienes una plaza ofrecida: al aceptarla se comprobará si tu cuota o tu bono la cubren.');
   });
 });
 

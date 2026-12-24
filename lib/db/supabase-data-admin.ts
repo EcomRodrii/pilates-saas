@@ -1,6 +1,6 @@
 import 'server-only';
 import { saldoDeClaseFija } from '@/lib/db/clase-fija-saldo';
-import { avisoDeListaDeEspera } from '@/lib/reservar/aviso-lista-espera';
+import { avisoDeListaDeEspera, OFERTA_POR_ACEPTAR } from '@/lib/reservar/aviso-lista-espera';
 import { after } from 'next/server';
 import { trocear } from '@/lib/trocear';
 import { renovacionPorPagar, type FilaReciboRenovacion } from '@/lib/billing/renovacion-sin-tarjeta';
@@ -3292,8 +3292,10 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
 
   // Ya está en la espera de ESTA clase: no va a reservar, mira con qué entraría. Va antes del tope de reservas a la vez
   // (ese es para reservar) y del `ya-reservada`, que acababa en «sin datos» y la ficha afirmaba «Incluida en tu cuota».
-  if (!ev.puede && ev.codigo === 'ya-reservada' && await estaEnEspera(admin, p.studioId, p.sesionId, p.socioId)) {
-    const avisoEspera = await avisoDeEspera();
+  const espera = !ev.puede && ev.codigo === 'ya-reservada' ? await esperaEnLaClase(admin, p.studioId, p.sesionId, p.socioId) : null;
+  if (espera) {
+    const aviso = await avisoDeEspera();
+    const avisoEspera = aviso && espera === 'con-oferta' ? OFERTA_POR_ACEPTAR : aviso;
     return { puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, ...(avisoEspera ? { avisoEspera } : {}) };
   }
   if (topes?.excede === 'max-simultaneas') return no('max-simultaneas', `Has alcanzado el máximo de ${reglas.maxSimultaneas} reservas activas`);
@@ -3328,11 +3330,14 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
 // bono si queda CONFIRMADA. Valida identidad de la socia y el derecho a reservar
 // (C-4: plan/bono activo y tope de reservas simultáneas, si el estudio lo exige).
 
-async function estaEnEspera(admin: SupabaseClient, studioId: string, sesionId: string, socioId: string): Promise<boolean> {
-  const { count, error } = await admin.from('reservas').select('id', { count: 'exact', head: true })
-    .eq('studio_id', studioId).eq('sesion_id', sesionId).eq('socio_id', socioId).eq('estado', 'LISTA_ESPERA');
+/** Su apunte en la lista de esa clase: esperando, o con una plaza ofrecida sin caducar. `null`: no está en la lista. */
+async function esperaEnLaClase(admin: SupabaseClient, studioId: string, sesionId: string, socioId: string): Promise<'esperando' | 'con-oferta' | null> {
+  const { data, error } = await admin.from('reservas').select('oferta_expira_en')
+    .eq('studio_id', studioId).eq('sesion_id', sesionId).eq('socio_id', socioId).eq('estado', 'LISTA_ESPERA').limit(1);
   if (error) throw new Error(`reservas en espera: ${error.message}`);
-  return (count ?? 0) > 0;
+  const fila = (data as { oferta_expira_en: string | null }[] | null)?.[0];
+  if (!fila) return null;
+  return fila.oferta_expira_en && new Date(fila.oferta_expira_en) > new Date() ? 'con-oferta' : 'esperando';
 }
 
 /** ¿Le queda alguna recuperación sin usar y sin caducar? Mismo criterio que `evaluar_reserva` (el día del estudio). */
