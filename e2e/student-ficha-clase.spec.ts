@@ -31,9 +31,11 @@ async function abrir(page: Page, o: OpcionesSocia = {}) {
  * La lista CERRADA de lo que puede pedir la ficha (medida en esta rama): el payload, la sesión, la campana, el interruptor
  * «Clase fija» y el aforo ligero (este depende del reloj: no se pide si el payload tiene menos de 5 s). «Cómo vienes»,
  * compartir y las filas salen del payload en caché: una petición nueva tiene que venir con su motivo y cambiar esta lista.
+ * La cobertura se pide cuando la tarjeta iba a afirmar que algo suyo cubre la clase: eso solo lo sabe el servidor.
  */
 const RUTAS_DE_LA_FICHA = new Set([
   '/api/notifications', '/api/public/aforo', '/api/public/clases-fijas', '/api/public/session', '/api/public/studio-data',
+  '/api/public/cobertura-reserva',
   // «Quién va» y el latido de amigas (dic-2026).
   '/api/public/social/amigas', '/api/public/social/clase/ses-10',
 ]);

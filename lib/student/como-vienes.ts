@@ -14,6 +14,7 @@ import { type ComoVieneSinBono, type TonoPago } from './como-se-paga.ts';
 import type { Bono, Clase, Disponibilidad, Reserva } from './tipos.ts';
 
 import { esReservaPlazaFija } from '../reservas/plaza-fija-id.ts';
+import type { EstadoCobertura } from './cobertura-reserva.ts';
 export type CasoComoVienes = 'clase-fija' | 'cuota' | 'ilimitado' | 'bono' | 'recuperacion' | 'bono-no-cubre' | 'sin-nada';
 
 export interface ComoVienesVista {
@@ -143,6 +144,30 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
 function unir(...partes: Array<string | null | undefined>): string | null {
   const v = partes.filter((p): p is string => !!p && p.trim() !== '');
   return v.length > 0 ? v.join(' · ') : null;
+}
+
+/**
+ * «Cómo vienes» lo calcula el navegador, que no cuenta la bolsa gastada, los topes, la pausa ni la baja. Cuando la
+ * tarjeta afirma que algo suyo la cubre, manda lo que conteste el servidor (la misma consulta que la hoja); si no
+ * contesta, no se afirma. La fila corta, que diría lo mismo, sigue sin salir.
+ */
+export function conLoQueDiceElServidor(v: ComoVienesVista | null, e: EstadoCobertura): ComoVienesVista | null {
+  if (!v || e.fase === 'no-procede' || (v.caso !== 'cuota' && v.caso !== 'ilimitado' && v.caso !== 'bono')) return v;
+  const enVez = (titulo: string, tono: TonoPago): ComoVienesVista => ({ ...v, titulo, detalle: null, tono });
+  if (e.fase === 'comprobando') return enVez('Comprobando con el estudio…', 'coste');
+  if (e.fase === 'sin-comprobar') return enVez('Se comprobará al confirmar', 'coste');
+  const c = e.cobertura;
+  if (!c.puede) return enVez(c.error, 'bloqueo');
+  if (c.avisoEspera) return enVez(c.avisoEspera, 'coste');
+  // Paga otra cosa que la que dice la tarjeta: se nombra la del servidor, sin «Ver» (apuntaba a la otra).
+  const { origen, nombre } = c.paga;
+  // `caso` se queda: con 'recuperacion' volvería a salir la fila corta, que aún diría «Incluida en tu cuota».
+  if (origen === 'recuperacion') return { ...enVez('Con una de tus recuperaciones', 'ok'), enlace: undefined };
+  if (origen === 'bono' && (v.caso !== 'bono' || (!!nombre && nombre !== v.titulo))) {
+    return { caso: 'bono', titulo: nombre ?? 'Con tu bono', detalle: 'Gastas 1 clase de este bono', tono: 'ok' };
+  }
+  if (origen === 'cuota' && v.caso === 'bono') return { caso: 'cuota', titulo: 'Incluida en tu cuota', detalle: nombre ?? null, tono: 'ok' };
+  return v;
 }
 
 /**

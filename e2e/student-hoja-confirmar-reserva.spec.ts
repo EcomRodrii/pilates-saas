@@ -206,6 +206,20 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     await expect(hoja.getByRole('button', { name: 'Cerrar' }).last()).toBeVisible();
   });
 
+  test('la ficha no dice «Incluida en tu cuota» si el servidor dice que no, ni la hoja invita a la espera', async ({ page }) => {
+    // Con la clase llena los topes no rechazan (dan aviso); la cuota de baja sí.
+    await montar(page, { conCuota: true, llena: true, cobertura: { puede: false, codigo: 'sin-plan', error: 'Tu cuota termina antes de esta clase' } });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    const tarjeta = page.getByTestId('como-vienes');
+    await expect(tarjeta).toContainText('termina antes', { timeout: 30_000 });
+    await expect(tarjeta).not.toContainText('Incluida en tu cuota');
+    await expect(page.getByTestId('pago-corto')).toHaveCount(0);
+    await page.getByRole('button', { name: /lista de espera/i }).first().click();
+    const hoja = page.locator('[role="dialog"]').last();
+    await expect(hoja.getByTestId('reserva-no-puede')).toContainText('termina antes');
+    await expect(hoja.getByTestId('reserva-espera')).toHaveText('Esta clase está llena.');
+  });
+
   test('cuota que no llega a ese día: el motivo y, como al confirmar, la puerta para comprar', async ({ page }) => {
     await montar(page, { conCuota: true, cobertura: { puede: false, codigo: 'sin-plan', error: 'Tu cuota termina antes del día de esta clase' } });
     const hoja = await abrirHoja(page);
@@ -230,13 +244,15 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
 
   test('el pagador cambia entre abrir y confirmar (otra pestaña): se enseña y no se envía hasta volver a confirmar', async ({ page }) => {
     const { reservas } = await montar(page, { conCuota: true });
-    let consultas = 0;
+    // Preguntan la ficha y la hoja: el cambio se marca a mano, no contando consultas.
+    let enOtraPestana = false;
     await page.route('**/api/public/cobertura-reserva', (r) => {
-      consultas++;
-      const paga = consultas === 1 ? { origen: 'cuota', nombre: 'Mix 4' } : { origen: 'bono', nombre: 'Bono 4', quedan: 4 };
+      const paga = !enOtraPestana ? { origen: 'cuota', nombre: 'Mix 4' } : { origen: 'bono', nombre: 'Bono 4', quedan: 4 };
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ puede: true, estado: 'CONFIRMADA', paga }) });
     });
     const hoja = await abrirHoja(page);
+    await expect(hoja.getByRole('button', { name: 'Confirmar 10:00 con tu cuota' })).toBeVisible();
+    enOtraPestana = true;
     await hoja.getByRole('button', { name: 'Confirmar 10:00 con tu cuota' }).click();
     await expect(hoja.getByTestId('reserva-pago-cambiado')).toBeVisible();
     await expect(hoja).toContainText('Tu cuota no paga esta clase');
