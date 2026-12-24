@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import * as Sentry from '@sentry/nextjs';
+import { variablesEstudios } from '@/app/_fuentes/fuentes-estudios';
 import { MarcoEstudios } from '@/components/web/estudios/MarcoEstudios';
+import { ANCHO, DesdeLaApp, EstudiosEnTuCiudad, Heroe, LaApp, ProbarAlgoNuevo, PublicaTuEstudio, QuePuedesHacer, Resultados, TodosLosEstudios } from '@/components/web/estudios/PortalEstudios';
 import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
 import { directorioDeEstudios, type EstudioEnDirectorio } from '@/lib/descubrir/servidor';
+import { disciplinasQueSeDan, filtrarDirectorio, hayFiltro, leerFiltro } from '@/lib/descubrir/portal';
 import { PROVINCIAS } from '@/lib/geo/provincias';
 import { BASE_URL, paginaDe, urlDe } from '@/lib/seo/paginas';
 import { directorioJsonLd, ordenDirectorio } from '@/lib/seo/recomendados-jsonld';
@@ -11,6 +13,7 @@ import { directorioJsonLd, ordenDirectorio } from '@/lib/seo/recomendados-jsonld
 export const dynamic = 'force-dynamic';
 const pagina = paginaDe('/estudios')!;
 
+// El canonical es siempre /estudios: las búsquedas (?donde=…) no son páginas aparte.
 export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
@@ -20,7 +23,10 @@ export const metadata: Metadata = {
 
 const SIN_PROVINCIA = 'Otros';
 
-export default async function PaginaEstudios() {
+export default async function PaginaEstudios({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const consulta = await searchParams;
+  const filtro = leerFiltro(consulta);
+  const verTodos = !hayFiltro(filtro) && consulta.ver === 'todos';
   const estudios = await directorioDeEstudios().catch((e) => {
     Sentry.captureException(e);
     return [] as EstudioEnDirectorio[];
@@ -30,34 +36,46 @@ export default async function PaginaEstudios() {
     const provincia = (e.provincia && PROVINCIAS[e.provincia]?.nombre) || SIN_PROVINCIA;
     grupos.set(provincia, [...(grupos.get(provincia) ?? []), e]);
   }
-  // Dentro de cada provincia, primero los que pagan Tentare («Recomendado»); el `ItemList` va en el mismo orden.
+  // Primero los que pagan Tentare («Recomendado»), tanto en la fila de la portada (y su `ItemList`) como en cada provincia.
   const ordenados = [...grupos].sort(([a], [b]) => Number(a === SIN_PROVINCIA) - Number(b === SIN_PROVINCIA) || a.localeCompare(b, 'es'))
     .map(([provincia, suyos]) => [provincia, ordenDirectorio(suyos)] as const);
-  const lista = directorioJsonLd(ordenados.flatMap(([, suyos]) => suyos), BASE_URL);
+  const todos = ordenados.flatMap(([, suyos]) => suyos);
+  const destacados = ordenDirectorio(todos);
+  const encontrados = hayFiltro(filtro) ? filtrarDirectorio(destacados, filtro) : null;
+  // El `ItemList` solo describe la portada, la de /estudios sin parámetros.
+  const lista = encontrados || verTodos ? null : directorioJsonLd(destacados, BASE_URL);
+
+  const disciplinas = disciplinasQueSeDan(todos);
+  const lugares = ordenados.map(([p]) => p).filter((p) => p !== SIN_PROVINCIA);
+  // Para las dos secciones de abajo que llevan fotos: solo de estudios, y sin repetir mientras haya.
+  const fotos = destacados.filter((e) => e.foto);
+  const enTuCiudad = <EstudiosEnTuCiudad estudios={destacados} provincias={lugares} />;
 
   return (
-    <MarcoEstudios>
-      <PageBreadcrumb path="/estudios" name="Estudios" />
-      {lista && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(lista).replace(/</g, '\\u003c') }} />}
-      <h1 className="pt-6 text-4xl font-semibold tracking-tight">Estudios de Pilates y yoga</h1>
-      <p className="pt-3 text-lg text-neutral-600">Mira el horario y los precios y reserva tu clase online.</p>
-      {!estudios.length && <p className="pt-10 text-neutral-600">Ahora mismo no podemos enseñar la lista. Vuelve en un rato.</p>}
-      {ordenados.map(([provincia, suyos]) => (
-        <section key={provincia} className="pt-10">
-          <h2 className="text-xl font-semibold">{provincia}</h2>
-          <ul className="grid gap-x-8 pt-3 sm:grid-cols-2">
-            {suyos.map((e) => (
-              <li key={e.slug} className="border-b border-neutral-200">
-                <Link href={`/estudios/${e.slug}`} className="block py-4 hover:underline">
-                  {e.recomendado && <span className="block pb-0.5 text-[11px] font-semibold uppercase tracking-[.08em] text-[#635cdf]">Recomendado</span>}
-                  <span className="block font-medium">{e.nombre}</span>
-                  <span className="block text-sm text-neutral-500">{e.direccion}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </MarcoEstudios>
+    <div className={`${variablesEstudios} [--font-titular:var(--fe-bricolage-latin),var(--fe-bricolage-ext),var(--font-figtree)]`}>
+      <MarcoEstudios portada>
+        <PageBreadcrumb path="/estudios" name="Estudios" />
+        {lista && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(lista).replace(/</g, '\\u003c') }} />}
+        <Heroe filtro={filtro} disciplinas={disciplinas} lugares={lugares} />
+        {/* El ancla está siempre: «Buscar» con los campos vacíos también baja a la lista. */}
+        <div id="resultados" className="scroll-mt-16">
+          {!estudios.length && <p className={`${ANCHO} py-14 text-[var(--w-texto-2)]`}>Ahora mismo no podemos enseñar la lista. Vuelve en un rato.</p>}
+          {encontrados && estudios.length > 0 && <Resultados filtro={filtro} estudios={encontrados} />}
+          {encontrados && !encontrados.length && estudios.length > 0 && enTuCiudad}
+          {verTodos && estudios.length > 0 && <TodosLosEstudios grupos={ordenados} />}
+        </div>
+        {(encontrados || verTodos) && <PublicaTuEstudio />}
+        {!encontrados && !verTodos && (
+          <>
+            <QuePuedesHacer />
+            {estudios.length > 0 && enTuCiudad}
+            <PublicaTuEstudio />
+            <ProbarAlgoNuevo disciplinas={disciplinas} lugares={lugares} conFoto={fotos.slice(0, 2)} />
+            <DesdeLaApp />
+            <LaApp estudio={fotos[2] ?? fotos[0]} />
+          </>
+        )}
+      </MarcoEstudios>
+    </div>
   );
 }

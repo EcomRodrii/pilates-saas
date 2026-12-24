@@ -30,7 +30,7 @@ import './armazon.css';
 // estudio, ver REDES_SOCIALES en /reservar/[slug]). X (@tentaresoftware) se
 // quitó el 1-oct-2026: la cuenta no tenía ni una publicación y enlazarla daba
 // imagen de abandono. Si se activa, vuelve aquí y a OrganizationStructuredData.
-const REDES_TENTARE = [
+export const REDES_TENTARE = [
   { href: 'https://www.instagram.com/tentareapp/', label: 'Instagram', Icono: IconoInstagram },
   { href: 'https://www.linkedin.com/company/tentare/', label: 'LinkedIn', Icono: IconoLinkedIn },
 ];
