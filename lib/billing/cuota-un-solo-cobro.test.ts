@@ -457,7 +457,9 @@ test('bono web atascado: lo sueltan la devolución, la entrega, dárselo a mano 
   assert.equal((await mirarViejo({ recibos: [{ id: idsDe(s.id).reciboId, studio_id: 'st' }] })).previo, 'libre');
   assert.equal((await mirarViejo({ suscripciones: dado('2026-12-23') })).previo, 'libre');
   assert.equal((await mirarViejo({ s: viejo({ created: HACE(DIAS_BONO_SIN_ENTREGAR + 1) }) })).previo, 'libre');
-  // Un bono anterior al pago, o de otro plan, no cuenta como entrega.
+  assert.equal((await mirarViejo({ suscripciones: dado('2026-12-23', { id: idsDe(s.id).suscripcionId }) })).previo, 'libre');
+  // La de otra compra online, un bono anterior al pago o de otro plan no cuentan como entrega.
+  assert.equal((await mirarViejo({ suscripciones: dado('2026-12-23', { id: idsDe('cs_test_otra').suscripcionId }) })).previo, 'ya-pagada');
   assert.equal((await mirarViejo({ suscripciones: dado('2026-12-01') })).previo, 'ya-pagada');
   assert.equal((await mirarViejo({ suscripciones: dado('2026-12-23', { plan_id: 'otro' }) })).previo, 'ya-pagada');
 });

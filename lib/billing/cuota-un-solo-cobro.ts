@@ -233,9 +233,11 @@ export async function cerrarCobrosAnterioresDeCuota(
           if (ficha) {
             const { data: dado, error: errDado } = await admin.from('suscripciones').select('id')
               .eq('studio_id', p.studioId).eq('socio_id', ficha).eq('plan_id', p.planId)
-              .gte('fecha_inicio', hoyEnEstudio(new Date(s.created * 1000))).limit(1);
+              .gte('fecha_inicio', hoyEnEstudio(new Date(s.created * 1000)));
             if (errDado) return 'no-se-sabe';
-            if (dado?.length) continue;
+            // La entrega de OTRA compra online (`sus-web-…`) es de su propio pago: no salda este.
+            const propia = idsDe(s.id).suscripcionId;
+            if (dado?.some((d) => d.id === propia || !String(d.id).startsWith('sus-web-'))) continue;
           }
           p.alEncontrarPagado?.({
             canal: 'web', referencia: s.id, sesionClaseId: s.metadata?.sesionId ?? null, creadoS: s.created,
