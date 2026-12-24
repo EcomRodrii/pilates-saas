@@ -220,6 +220,47 @@ test('instructor: desde «Más» ficha, apunta una ausencia y marca su disponibi
   expect(registro.sinSembrar).toEqual([]);
 });
 
+test('instructor: contesta en Hoy a una clase que le piden cubrir', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR' });
+  const pedido: string[] = [];
+  await page.route('**/api/portal/instructora/ofertas', (r) => {
+    const b = r.request().postDataJSON() as { accion: string; slug: string; sustitucionId?: string };
+    pedido.push(`${b.accion}:${b.slug}:${b.sustitucionId ?? ''}`);
+    const ofertas = pedido.some((p) => p.startsWith('aceptar')) ? [] : [{
+      sustitucionId: 'su1', sesionId: 'x1', inicio: '2030-01-07T09:00:00Z', fin: '2030-01-07T10:00:00Z',
+      fecha: '2030-01-07', hora: '10:00', horaFin: '11:00', tipo: 'Reformer', sala: 'Sala 1',
+    }];
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b.accion === 'listar' ? { ofertas } : { ok: true }) });
+  });
+  await page.goto('/manager/hoy');
+  await expect(page.getByTestId('oferta')).toContainText('Reformer', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'La cubro' }).tap();
+  await expect(page.getByText('La clase es tuya. Ya está en tu agenda.')).toBeVisible();
+  expect(pedido).toContain('aceptar:pilates-centro:su1');
+  await expect(page.getByTestId('oferta')).toHaveCount(0);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('instructor: desde la clase avisa de que no puede darla', async ({ page }) => {
+  const { registro, clases } = await montar(page, { rol: 'INSTRUCTOR' });
+  const pedido: { slug?: string; sesionId?: string; categoria?: string | null }[] = [];
+  await page.route('**/api/portal/instructora/baja', (r) => {
+    pedido.push(r.request().postDataJSON() as (typeof pedido)[number]);
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, yaAvisada: false }) });
+  });
+  // La clase sembrada es la de ahora; aquí hace falta una que no haya empezado.
+  await page.route('**/api/portal/instructora/lista', (r) => r.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ clase: { ...clases[0], inicio: '2030-01-07T09:00:00Z', fin: '2030-01-07T10:00:00Z', fecha: '2030-01-07' }, alumnas: [] }),
+  }));
+  await page.goto(`/manager/clase/${clases[0].id}`);
+  await page.getByRole('button', { name: 'No puedo dar esta clase' }).tap({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Asunto personal' }).tap();
+  await expect(page.getByText('La clase sigue a tu nombre hasta que alguien la cubra.')).toBeVisible();
+  expect(pedido).toEqual([{ slug: 'pilates-centro', sesionId: clases[0].id, categoria: 'PERSONAL' }]);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
 test('las pantallas del instructor no son para el resto: vuelven a Hoy', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/fichar');

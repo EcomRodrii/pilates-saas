@@ -604,3 +604,9 @@ html:has(.panel-app.gm[data-shell-nuevo]) { background-color: #f7f7f7; }
 .gm-rejilla-dia { min-height: 2.75rem; padding: 0; border: 0; background: none; font: inherit; font-size: 0.875rem; text-align: left; color: var(--pn-texto); cursor: pointer; }
 .gm-rejilla-celda { display: grid; place-items: center; min-height: 2.75rem; border: 1px solid var(--pn-borde); border-radius: var(--pn-radio-control); background: var(--pn-superficie); color: var(--pn-texto); cursor: pointer; }
 .gm-rejilla-celda[aria-pressed='true'] { background: var(--pn-superficie-3); border-color: var(--pn-texto); }
+
+/* Instructor: «Te piden cubrir» en Hoy y «No puedo dar esta clase» en la clase. */
+.gm-oferta { padding: 0.75rem var(--gm-margen); }
+.gm-oferta p { margin: 0; }
+.gm-oferta-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
+.gm-accion-clase { display: grid; margin: 0.75rem var(--gm-margen) 0; }

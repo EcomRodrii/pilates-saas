@@ -10,10 +10,12 @@ import { leerRespuestaFichaje, type RespuestaFichaje } from '@/lib/student/ficha
 import type { AlumnaResumen, FichaAlumna } from '@/lib/student/alumnas-instructora';
 import type { AusenciaVista, TipoAusencia } from '@/lib/student/perfil-instructora';
 import type { SaludAlumna } from '@/lib/datos-salud/salud-para-instructora';
+import type { OfertaSustitucion } from '@/lib/student/agenda-instructora';
+import type { CategoriaBaja } from '@/lib/student/baja-instructora';
 
 export type NotaDeSalud = Extract<SaludAlumna, { consentimiento: 'VIGENTE' }>['notas'][number];
 
-const ruta = (nombre: 'fichaje' | 'ausencias' | 'disponibilidad' | 'alumnas') => `/api/portal/instructora/${nombre}`;
+const ruta = (nombre: 'fichaje' | 'ausencias' | 'disponibilidad' | 'alumnas' | 'ofertas' | 'baja') => `/api/portal/instructora/${nombre}`;
 
 async function leer(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   const res = await post(ruta(nombre), { slug: s.slug, ...cuerpo });
@@ -111,4 +113,20 @@ export async function guardarNota(
   const d = await escribir(s, 'alumnas', { accion: 'nota', socioId, nota }, respaldo);
   if (!d.nota) throw new ErrorGestion('servidor', respaldo);
   return d.nota as NotaDeSalud;
+}
+
+/** Las clases que el motor de sustituciones le está pidiendo cubrir ahora. */
+export async function leerOfertas(s: SesionGestion): Promise<OfertaSustitucion[]> {
+  const d = await leer(s, 'ofertas', { accion: 'listar' });
+  return Array.isArray(d.ofertas) ? d.ofertas as OfertaSustitucion[] : [];
+}
+
+export async function responderOferta(s: SesionGestion, sustitucionId: string, accion: 'aceptar' | 'rechazar'): Promise<void> {
+  await escribir(s, 'ofertas', { accion, sustitucionId }, 'No hemos podido registrar tu respuesta. Vuelve a intentarlo.');
+}
+
+/** «No puedo dar esta clase»: no la cancela, pide al estudio quien la cubra. */
+export async function pedirBaja(s: SesionGestion, sesionId: string, categoria: CategoriaBaja | null): Promise<{ yaAvisada: boolean }> {
+  const d = await escribir(s, 'baja', { sesionId, categoria }, 'No hemos podido avisar al estudio. La clase sigue a tu nombre: inténtalo de nuevo.');
+  return { yaAvisada: d.yaAvisada === true };
 }
