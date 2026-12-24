@@ -565,6 +565,8 @@ export async function POST(req: NextRequest) {
     concepto = plan.nombre;
     tipoPlanCobrado = (plan.tipo as string | null | undefined) ?? null;
     metadata.planId = body.planId;
+    // Marca de cuota: al abrir un cobro de cuota se caducan las demás de la misma persona, sean del plan que sean.
+    if (plan.tipo === 'MENSUAL') metadata.cuota = '1';
 
     // Auditoría vs Momence: canje de código de descuento, solo en compra de
     // plan. El servidor SIEMPRE recalcula — el texto del código es lo único
@@ -772,18 +774,19 @@ export async function POST(req: NextRequest) {
     return conCorsWidget(req, NextResponse.json({ error: 'Conecta tu cuenta de Stripe desde Configuración → Integraciones antes de cobrar.' }, { status: 409 }));
   }
 
-  // Una cuota, un solo cobro abierto (I-033): la sesión anterior de esta persona se caduca, y una ya pagada y sin
-  // entregar no deja abrir otra. Antes de reservar matrícula o plaza.
-  if (!body.reciboId && body.planId && tipoPlanCobrado === 'MENSUAL') {
-    const previo = await cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
-      cuenta: studio.stripe_account_id, studioId: body.studioId, planId: body.planId, socioId: socioId ?? null, emailVerificado: emailConfirmadoDeCuota,
-    });
-    if (previo === 'ya-pagada') {
-      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 }));
-    }
-    if (previo === 'no-se-sabe') {
-      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
-    }
+  // Una cuota, un solo cobro (I-033). Aquí, antes de reservar matrícula o plaza: si ya pagó una y aún no se ha
+  // entregado, no se abre otra. Las demás abiertas se caducan al final, ya creada la que se devuelve.
+  const esCobroDeCuota = !body.reciboId && !!body.planId && tipoPlanCobrado === 'MENSUAL';
+  const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
+    cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
+    emailVerificado: emailConfirmadoDeCuota, sesionActual,
+  });
+  const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
+    ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
+    : NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
+  if (esCobroDeCuota) {
+    const previo = await otrosCobrosDeCuota(null);
+    if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
   }
 
   // P-1 (auditoría 26ª pasada): la matrícula se cobra la PRIMERA vez que esta
@@ -1336,6 +1339,25 @@ export async function POST(req: NextRequest) {
         return conCorsWidget(req, reciboDesaparecido
           ? NextResponse.json({ error: 'Este recibo ya no está pendiente de cobro, o se está cobrando ahora mismo.' }, { status: 409 })
           : NextResponse.json({ error: 'No se pudo iniciar el cobro. Inténtalo de nuevo.' }, { status: 500 }));
+      }
+    }
+
+    if (esCobroDeCuota) {
+      const previo = await otrosCobrosDeCuota(session.id);
+      if (previo !== 'libre') {
+        // Su URL no llega a entregarse; se cierra además para devolver ya la plaza y la matrícula.
+        try {
+          const e = await stripe.checkout.sessions.expire(session.id, undefined, {
+            stripeAccount: studio.stripe_account_id, idempotencyKey: `checkout-expirar-${session.id}`,
+          });
+          if (e.status === 'expired') {
+            if (plaza) await liberarPlazaPorRef(admin, session.id);
+            await devolverMatriculaDeSesion(session.id);
+          }
+        } catch (errExpirar) {
+          console.error('[stripe/checkout] no se pudo cerrar la sesión de cuota descartada', session.id, errExpirar);
+        }
+        return respuestaCuotaSinCobro(previo);
       }
     }
 

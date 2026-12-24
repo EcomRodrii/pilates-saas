@@ -244,12 +244,20 @@ export async function entregarPlanComprado(
   /** Solo para tests: sustituir efectos que salen a la red (aviso, email). */
   deps: DependenciasEntrega = {},
 ): Promise<ResultadoEntrega> {
-  const r = await entregar(admin, compra, deps);
+  // Una excepción es el mismo fallo que un `error`: el webhook reintenta (500) y el conciliador puede avisar.
+  const r = await entregar(admin, compra, deps).catch((e): ResultadoEntrega =>
+    ({ ok: false, motivo: 'error', detalle: e instanceof Error ? e.message : String(e) }));
   // Cobrado y sin entregar de forma DEFINITIVA: el estudio se entera. Un fallo de escritura (`error`) se reintenta
   // (500 a Stripe) y, si el conciliador tampoco puede, avisa él.
   if (!r.ok && r.motivo !== 'error') await avisarCobroSinEntregar(admin, compra, r, deps);
   return r;
 }
+
+// El conciliador repite la entrega cada hora (ventana de 12 h): un fallo pasajero se arregla solo, y avisar antes
+// pediría al estudio devolver un dinero que se va a entregar.
+const HORAS_ANTES_DE_AVISAR_UN_FALLO = 6;
+export const falloDeEntregaPersistente = (cobradoEnS: number | null | undefined, ahoraMs: number = Date.now()) =>
+  !!cobradoEnS && ahoraMs / 1000 - cobradoEnS >= HORAS_ANTES_DE_AVISAR_UN_FALLO * 3600;
 
 /** Aviso interno de un cobro confirmado sin entrega. Nunca lanza: la entrega ya ha contestado lo que hay. */
 export async function avisarCobroSinEntregar(

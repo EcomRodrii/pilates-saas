@@ -32,7 +32,7 @@ import * as Sentry from '@sentry/nextjs';
 import { inngest } from './client.ts';
 import { getSupabaseAdmin } from '../db/supabase-admin.ts';
 import { fetchAllRows } from '../supabase-data.ts';
-import { avisarCobroSinEntregar, entregarPlanComprado, idsDe, type CompraPlan } from '../billing/entregar-plan-comprado.ts';
+import { avisarCobroSinEntregar, entregarPlanComprado, falloDeEntregaPersistente, idsDe, type CompraPlan } from '../billing/entregar-plan-comprado.ts';
 import { confirmarCobroRecibo, confirmarCobroExitoso, reintentarFacturasPendientesDeSellar, consumirCodigoDescuentoSiAplica } from '../billing/confirmar-cobro.ts';
 import { repararEntregasPendientes } from '../billing/entregas-pendientes.ts';
 import {
@@ -1035,8 +1035,10 @@ async function entregar(
       tags: { area: 'cobros', tipo: 'conciliado-fallido' },
       extra: { sesionId: p.sesionId, studioId: p.studioId, motivo: entrega.motivo, detalle: entrega.detalle },
     });
-    // Los definitivos ya avisan dentro de la entrega; aquí, el que no se arregla solo: ni el webhook ni este barrido.
-    if (entrega.motivo === 'error') await avisarCobroSinEntregar(admin, compra, entrega);
+    // Los definitivos ya avisan dentro de la entrega; aquí, el que sigue sin entregarse horas después.
+    if (entrega.motivo === 'error' && falloDeEntregaPersistente(sesion?.created ?? pi?.created)) {
+      await avisarCobroSinEntregar(admin, compra, entrega);
+    }
     return;
   }
 

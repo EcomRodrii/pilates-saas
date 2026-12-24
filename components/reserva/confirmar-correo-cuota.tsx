@@ -1,7 +1,7 @@
 'use client';
 
 // Antes de cobrar una cuota a quien no tiene sesión: confirmar con el código de 6 cifras que el correo es suyo (I-033).
-// No es un registro: ni contraseña ni ficha. Hasta confirmarlo el servidor no mira ninguna ficha, así que la pantalla
+// No es un alta en el estudio: ni contraseña ni ficha (Auth sí guarda el correo confirmado). Hasta confirmarlo el servidor no mira ninguna ficha, así que la pantalla
 // hace lo mismo tenga o no tenga cuenta ese correo.
 
 import { useState, type CSSProperties } from 'react';
