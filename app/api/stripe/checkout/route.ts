@@ -23,7 +23,7 @@ import {
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
 import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
-import { cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
+import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
@@ -632,6 +632,14 @@ export async function POST(req: NextRequest) {
     // flujo): las dos puertas de cobro tienen que estar de acuerdo en qué
     // clase es reservable, porque el webhook de esta puerta (más abajo)
     // también va a intentar reservarla.
+    // Gemelo de checkout-embebido: un bono ya cobrado y sin entregar se dice antes de mirar plaza, cupo o matrícula.
+    // La web no confirma plazas con un `pi` ajeno: solo recibe el aviso.
+    if (socioId && plan.tipo === 'BONO') {
+      const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
+        studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailConfirmadoDeCuota, sesionClaseId: null,
+      });
+      if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
+    }
     if (body.sesionId) {
       if (!socioId && !socioEmail) {
         return conCorsWidget(req, NextResponse.json({ error: 'Falta el email' }, { status: 400 }));

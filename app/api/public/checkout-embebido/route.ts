@@ -28,7 +28,7 @@ import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
-import { cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
+import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import {
   metadataVolatilEmbebida, parametrosClienteInvitada, parametrosPaymentIntentEmbebido, type DatosCompraEmbebida,
 } from '@/lib/billing/pago-embebido-parametros';
@@ -521,6 +521,15 @@ export async function POST(req: NextRequest) {
 
   // Cuándo se comprobó la plaza (P06): la prioridad en la cola solo se da a quien pagó poco después.
   let plazaComprobadaEn: Date | null = null;
+
+  // Un bono ya cobrado y sin entregar (app o web, de esta clase o de otra) se dice aquí, antes de mirar la plaza, el
+  // cupo o la matrícula: darían «agotado» a quien ya ha pagado.
+  if (socioId && plan.tipo === 'BONO') {
+    const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
+      studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailDeSesion, sesionClaseId: body.sesionId ?? null,
+    });
+    if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
+  }
 
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §4.1):
   // si viene sesionId, comprobar que la clase sigue viva y que el plan la
