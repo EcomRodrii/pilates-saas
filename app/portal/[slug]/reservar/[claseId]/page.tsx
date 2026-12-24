@@ -299,7 +299,7 @@ export default function FichaClasePage() {
             
             {/* En vivo con el aforo. Con la clase empezada o terminada, solo el aforo (RES-11). */}
             <FilaDato icono="personas" fila="plazas">{textoPlazas(clase.capacidad, clase.plazasLibres, empezada)}</FilaDato>
-            {aviso && <FilaDato icono="reloj" fila="cancelacion">{textoCancelacion(aviso, { gastaSesion: !noGastaSesion })}</FilaDato>}
+            {aviso && <FilaDato icono="reloj" fila="cancelacion">{textoCancelacion(aviso, { gastaSesion: !noGastaSesion && !estudio.devuelveBonoTarde })}</FilaDato>}
             {/* Lo que da venir a ESTA clase, solo si el estudio premia la asistencia. Se gana al registrar la asistencia,
                 no al reservar. */}
             {clase.creditosAlAsistir != null && (

@@ -109,6 +109,12 @@ export async function getPagos(slug: string): Promise<Pago[]> {
 }
 
 /** Sus plazas fijas (todas) y recuperaciones (F2). Del mismo payload. */
+/** Ids de sus reservas pagadas con una recuperación. Del mismo payload. */
+export async function getReservasConRecuperacion(slug: string): Promise<string[]> {
+  const d = await catalogo(slug);
+  return (d?.socia?.recuperaciones ?? []).flatMap((r) => (r.estado === 'USADA' && r.usadaEnReservaId ? [r.usadaEnReservaId] : []));
+}
+
 /** Sus recuperaciones sin gastar y sin caducar (la misma regla que `evaluar_reserva`). Del mismo payload: 0 peticiones. */
 export async function getRecuperacionesVivas(slug: string): Promise<number> {
   const d = await catalogo(slug);
