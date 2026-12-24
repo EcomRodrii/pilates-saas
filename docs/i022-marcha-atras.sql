@@ -9,6 +9,7 @@ begin
   if position(v_nuevo in v_def) = 0 then
     raise exception 'rankear_candidatas no lleva el motivo de 20261224130000: no hay nada que deshacer';
   end if;
-  execute replace(v_def, v_nuevo, $a$CASE WHEN o.ult_sust IS NULL OR o.ult_sust < now() - interval '21 days' THEN ARRAY['hace semanas que no sustituye'] ELSE ARRAY[]::text[] END$a$);
+  execute replace(v_def, v_nuevo, $a$CASE WHEN o.ult_sust IS NULL OR o.ult_sust < now() - interval '21 days'
+               THEN ARRAY['hace semanas que no sustituye'] ELSE ARRAY[]::text[] END$a$);
 end
 $mig$;
