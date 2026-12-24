@@ -21,7 +21,8 @@ import { hoyISO } from '@/lib/student/formato';
 import { textoPagoCorto } from '@/lib/student/como-se-paga';
 import { sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
 import { clavePublicableStripe } from '@/lib/student/comprar';
-import { comoVienes, pagoCortoSobra } from '@/lib/student/como-vienes';
+import { comoVienes, conLoQueDiceElServidor, pagoCortoSobra } from '@/lib/student/como-vienes';
+import { useCoberturaReserva } from '@/lib/student/use-cobertura-reserva';
 import {
   antetituloClase, consultaMapa, textoCancelacion, textoCreditosAlAsistir, textoCuando, textoDonde, textoPlazas,
 } from '@/lib/student/ficha-clase-textos';
@@ -173,6 +174,11 @@ export default function FichaClasePage() {
   // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
   const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
+  // La tarjeta «Cómo vienes» afirma que algo suyo la cubre: se le pregunta al servidor, como hace la hoja.
+  const { estado: coberturaFicha } = useCoberturaReserva({
+    activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa'),
+    studioId: estudio.id, sesionId: claseId,
+  });
   const sinBono = !!clase && !bono && !pagaRecuperacion
     ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
     : null;
@@ -235,11 +241,12 @@ export default function FichaClasePage() {
   }
 
   const notaInst = inst ? partesNota(inst.rating, inst.valoraciones) : null;
-  const vienes = comoVienes({
+  const vienesSegunLaApp = comoVienes({
     clase, bonos: data?.bonos ?? [], disp, reservas: data?.reservas ?? [], yaNoSeReserva,
     planesTarifa: data?.planesTarifa, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
     recuperaciones: pagaRecuperacion ? recuperacionesVivas : 0,
   });
+  const vienes = conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha);
   // Con bono, el interruptor/«Reservar las próximas» va dentro de su tarjeta; si no, suelto como siempre.
   const autoEnElBono = vienes?.caso === 'bono';
   const autoReservable = (embebido: boolean) => (
@@ -250,8 +257,9 @@ export default function FichaClasePage() {
     />
   );
   // Viene con su cuota, con un plan sin límite o con su clase fija: ninguna sesión que devolver al cancelar.
-  const noGastaSesion = vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
-    || (!!bono && !Number.isFinite(bono.creditosTotales));
+  const pagaUnBono = coberturaFicha.fase === 'lista' && coberturaFicha.cobertura.puede && coberturaFicha.cobertura.paga.origen === 'bono';
+  const noGastaSesion = !pagaUnBono && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
+    || (!!bono && !Number.isFinite(bono.creditosTotales)));
   const donde = textoDonde(estudio, clase.sala);
   const abrirReserva = () => { if (directoAPagar) { hoja.cerrar(); setPagar({ spotId: null }); } else hoja.abrir(); };
   // «Cómo llegar» abre Mapas con la MISMA búsqueda que la tarjeta de Inicio (`consultaMapa`). Sin dirección no se pinta.

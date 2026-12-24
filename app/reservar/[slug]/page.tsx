@@ -5067,7 +5067,9 @@ export default function ReservarPage() {
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
-                      Clase llena — lista de espera. {avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
+                      {/* Si el servidor dice que no puede, no se le invita a la espera encima del motivo. */}
+                      {coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede ? 'Clase llena.'
+                        : `Clase llena — lista de espera. ${avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}`}
                     </p>
                   )}
                   {(() => {
