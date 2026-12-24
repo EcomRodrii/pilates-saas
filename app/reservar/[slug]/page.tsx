@@ -2969,7 +2969,7 @@ export default function ReservarPage() {
           )}
           {antesDePagar.edad && (
             <label style={{ width: '100%', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'flex-start', fontSize: 12, color: 'var(--portal-ink)', cursor: 'pointer' }}>
-              <input type="checkbox" required checked={mayorDeEdadDecl} onChange={e => setMayorDeEdadDecl(e.target.checked)} />
+              <input type="checkbox" required autoFocus={!antesDePagar.correo} checked={mayorDeEdadDecl} onChange={e => setMayorDeEdadDecl(e.target.checked)} />
               <span style={{ maxWidth: 360 }}>
                 Tengo 18 años o más. {studio?.nombre ?? 'El estudio'} no admite menores; es una declaración tuya, no te pedimos ningún documento.
               </span>
