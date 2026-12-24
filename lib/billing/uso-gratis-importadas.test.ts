@@ -6,24 +6,34 @@ type Reserva = { id: string; studio_id: string; sesion_id: string; socio_id: str
 type Lote = { id: string; studio_id: string; creado_en: string; deshecho: boolean; origen: [string, string, string][] };
 
 // Un cliente de mentira: filtra por estudio, pagina por id y, como PostgREST, corta en `tope` filas.
-function falso(reservas: Reserva[], lotes: Lote[], tope = 2) {
+type Fila = Record<string, unknown>;
+function falso(reservas: Reserva[], lotes: Lote[], tope = 2, duenos: Record<string, string> = { A: 'd1', B: 'd2' }, vinculos: Fila[] = []) {
   const consultas: string[] = [];
+  const estudios = Object.entries(duenos).map(([id, owner]) => ({ id, owner_auth_user_id: owner, subscription_status: 'gratis' }));
   const admin = {
     from(tabla: string) {
-      let studio = ''; let despues = ''; let cabecera = false; let soloVivos = false;
+      const filtros: [string, unknown[]][] = [];
+      let despues = ''; let cabecera = false; let soloVivos = false; let porFecha = false; let unica = false;
       const q = {
         select(_c: string, o?: { head?: boolean }) { cabecera = !!o?.head; return q; },
-        eq(_c: string, v: string) { studio = v; return q; },
-        is() { soloVivos = true; return q; },
+        eq(c: string, v: unknown) { filtros.push([c, [v]]); return q; },
+        in(c: string, v: unknown[]) { filtros.push([c, v]); return q; },
+        is(c: string) { if (c === 'deshecho_en') soloVivos = true; return q; },
         gt(_c: string, v: string) { despues = v; return q; },
-        not() { return q; }, gte() { return q; }, lte() { return q; }, order() { return q; }, limit() { return q; },
+        order(c: string) { porFecha = c === 'creado_en'; return q; },
+        maybeSingle() { unica = true; return q; },
+        not() { return q; }, gte() { return q; }, lte() { return q; }, limit() { return q; },
         then(ok: (r: unknown) => unknown) {
           consultas.push(`${tabla}${cabecera ? ':recuento' : ''}`);
-          const filas = tabla === 'reservas'
-            ? reservas.filter(r => r.studio_id === studio)
-            : lotes.filter(l => l.studio_id === studio && !(soloVivos && l.deshecho));
+          let filas = (tabla === 'reservas' ? reservas : tabla === 'studios' ? estudios
+            : tabla === 'vinculos_cuentas_gratis' ? vinculos : lotes.filter(l => !(soloVivos && l.deshecho))) as unknown as Fila[];
+          for (const [c, v] of filtros) if (c === 'id' || c === 'studio_id' || c === 'owner_auth_user_id') filas = filas.filter(f => v.includes(f[c]));
           if (cabecera) return ok({ count: filas.length, error: null });
-          return ok({ data: filas.filter(f => f.id > despues).sort((a, b) => a.id.localeCompare(b.id)).slice(0, tope), error: null });
+          if (unica) return ok({ data: filas[0] ?? null, error: null });
+          const orden = porFecha ? 'creado_en' : 'id';
+          const data = filas.filter(f => porFecha || !despues || String(f.id) > despues)
+            .sort((a, b) => String(a[orden]).localeCompare(String(b[orden]))).slice(0, porFecha ? 1 : tope);
+          return ok({ data, error: null });
         },
       };
       return q;
@@ -81,4 +91,29 @@ test('solo el historial está exento: una clase posterior a la importación cuen
   assert.equal(await cuentan([despues], [lote('mig-1', [despues])]), 1);
   const antes = r('i1', 'c1', 's1', 'A', '2026-12-10T08:59:59+00:00');
   assert.equal(await cuentan([antes], [lote('mig-1', [antes])]), 0);
+});
+
+test('el corte es la primera importación del titular: subir cada semana las clases ya dadas no lo renueva', async () => {
+  const historial = r('i1', 'c1', 's1', 'A', '2026-12-05T10:00:00+00:00');
+  const dadaDespues = r('i2', 'c2', 's1', 'A', '2026-12-15T10:00:00+00:00');
+  const semanal = lote('mig-2', [dadaDespues], { creado_en: '2026-12-20T09:00:00+00:00' });
+  assert.equal(await cuentan([historial, dadaDespues], [lote('mig-1', [historial]), semanal]), 1);
+  // Deshacer el primer lote no reinicia el corte.
+  assert.equal(await cuentan([dadaDespues], [lote('mig-1', [historial], { deshecho: true }), semanal]), 1);
+});
+
+test('una importación por etapas sigue eximiendo el historial anterior al corte, llegue cuando llegue', async () => {
+  const viejo = r('i2', 'c2', 's1', 'A', '2026-12-08T10:00:00+00:00');
+  assert.equal(await cuentan([viejo], [lote('mig-1', [r('x')]), lote('mig-2', [viejo], { creado_en: '2026-12-20T09:00:00+00:00' })]), 0);
+});
+
+test('el corte es del grupo: otro estudio del titular, o el viejo al que se vincula la copia', async () => {
+  const enB = r('i1', 'c1', 's1', 'B', '2026-12-15T10:00:00+00:00');
+  const delA = lote('mig-a', [r('x')]);
+  const delB = lote('mig-b', [enB], { studio_id: 'B', creado_en: '2026-12-20T09:00:00+00:00' });
+  const con = (duenos: Record<string, string>, vinculos: Record<string, unknown>[] = []) =>
+    reservasQueCuentan(falso([enB], [delA, delB], 2, duenos, vinculos).admin, 'B', 'd', 'h');
+  assert.equal(await con({ A: 'd1', B: 'd2' }), 0);
+  assert.equal(await con({ A: 'd1', B: 'd1' }), 1);
+  assert.equal(await con({ A: 'd1', B: 'd2' }, [{ studio_id: 'B', vinculado_id: 'A', cuenta: true, descartado_en: null }]), 1);
 });
