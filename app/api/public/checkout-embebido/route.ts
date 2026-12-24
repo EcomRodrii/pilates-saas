@@ -424,10 +424,11 @@ export async function POST(req: NextRequest) {
   // Cobro proporcional del primer mes (opción del estudio, apagada de serie): el MISMO motor que el panel.
   // El servidor recalcula; lo que la alumna vio solo se compara. Antes del código de descuento y de la
   // matrícula (que no se prorratea). «Pagar y reservar» una clase conserva su precio de siempre.
-  const cobroCuota = await cobroCuotaOnline(admin, {
+  const entradaCuota = {
     studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
     socioId, email: socioEmail, conSesion: !!body.sesionId, conRecibo: false,
-  });
+  };
+  const cobroCuota = await cobroCuotaOnline(admin, entradaCuota);
   if (cobroCuota.tipo === 'rechazo') {
     return conCorsWidget(req, NextResponse.json(
       { error: cobroCuota.error, codigo: cobroCuota.codigo },
@@ -634,14 +635,19 @@ export async function POST(req: NextRequest) {
   const descartarSiHayOtroCobroDeCuota = async (piId: string, propia: { canal: 'compra' | 'clase'; id: string } | null) => {
     if (!esCobroDeCuota) return null;
     const previo = await otrosCobrosDeCuota(piId);
-    if (previo === 'libre') return null;
+    // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
+    const yaTiene = previo === 'libre' ? await cobroCuotaOnline(admin, entradaCuota) : null;
+    if (previo === 'libre' && yaTiene?.tipo !== 'rechazo') return null;
     try {
       if (propia) await cobros.cerrar(propia.canal, propia.id, piId);
       else await stripe.paymentIntents.cancel(piId, undefined, { stripeAccount });
     } catch (errCerrar) {
       console.error('[checkout-embebido] no se pudo cerrar el cobro de cuota descartado', piId, errCerrar);
     }
-    return respuestaCuotaSinCobro(previo);
+    if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
+    return yaTiene?.tipo === 'rechazo'
+      ? conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }))
+      : null;
   };
   if (esCobroDeCuota) {
     const previo = await otrosCobrosDeCuota(null);

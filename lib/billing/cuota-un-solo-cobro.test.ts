@@ -62,7 +62,7 @@ const compra = (o: Fila = {}): Fila => ({ id: 'cpa-1', studio_id: 'st', socio_id
 
 function dosCanales(o: {
   compras?: Fila[]; clases?: Fila[]; recibos?: Fila[]; status?: string; reembolsado?: boolean; rota?: string;
-  alCerrar?: 'cerrado' | 'pagado' | 'no-se-sabe'; abiertas?: SesionDeCuota[];
+  alCerrar?: 'cerrado' | 'pagado' | 'no-se-sabe'; abiertas?: SesionDeCuota[]; alLeer?: { code: string };
 } = {}) {
   const caducadas: string[] = [];
   const cerrados: string[] = [];
@@ -74,7 +74,10 @@ function dosCanales(o: {
     retrieve: async (id) => ({ id, status: 'open' }),
   };
   const app: CobrosDeApp = {
-    leer: async () => ({ status: estadoPi, reembolsado: o.reembolsado === true }),
+    leer: async () => {
+      if (o.alLeer) throw Object.assign(new Error('Stripe'), o.alLeer);
+      return { status: estadoPi, reembolsado: o.reembolsado === true };
+    },
     cerrar: async (canal, filaId, pi) => {
       cerrados.push(`${canal}:${filaId}:${pi}`);
       if ((o.alCerrar ?? 'cerrado') === 'cerrado') estadoPi = 'canceled';
@@ -144,11 +147,28 @@ test('la app cierra las sesiones de la web: con su ficha y las que abrió sin en
   assert.deepEqual(c.caducadas, [conFicha.id, sinEntrar.id]);
 });
 
-test('los dos a la vez: cada uno cierra el del otro y nunca quedan dos pagables', async () => {
+test('en cualquier orden, quien mira el último cierra el del otro', async () => {
   const web = sesion('web', { metadata: { ...META, socioId: 'so-1' } });
-  const c = dosCanales({ abiertas: [web] });
-  await Promise.all([c.llamar({ cobroActual: web.id }), c.llamar({ cobroActual: PI })]);
-  assert.ok(!(c.vivas.has(web.id) && c.estadoPi() !== 'canceled'));
+  // La web mira antes de que la app haya anotado el suyo: no ve nada. La app, ya anotado, cierra la sesión.
+  const a = dosCanales({ compras: [], abiertas: [web] });
+  assert.equal(await a.llamar({ cobroActual: web.id }), 'libre');
+  assert.ok(a.vivas.has(web.id));
+  assert.equal(await a.llamar({ cobroActual: PI }), 'libre');
+  assert.ok(!a.vivas.has(web.id));
+  // Al revés: la app mira antes de que exista la sesión. La web, ya creada, cierra el PaymentIntent.
+  const b = dosCanales();
+  assert.equal(await b.llamar({ cobroActual: PI }), 'libre');
+  assert.deepEqual(b.cerrados, []);
+  assert.equal(await b.llamar({ cobroActual: web.id }), 'libre');
+  assert.deepEqual(b.cerrados, [`compra:cpa-1:${PI}`]);
+});
+
+test('un cobro antiguo de otra cuenta de Stripe no bloquea; otro fallo al leerlo, sí', async () => {
+  assert.equal(await dosCanales({ alLeer: { code: 'resource_missing' } }).llamar(), 'libre');
+  assert.equal(await dosCanales({ alLeer: { code: 'api_connection_error' } }).llamar(), 'no-se-sabe');
+  // Entregado: ni se pregunta a Stripe.
+  const entregada = dosCanales({ alLeer: { code: 'api_connection_error' }, recibos: [{ id: idsDe(PI).reciboId, studio_id: 'st' }] });
+  assert.equal(await entregada.llamar(), 'libre');
 });
 
 test('creada la nueva, se caducan todas las demás de cuota de esa persona y solo queda esa', async () => {
@@ -237,4 +257,11 @@ test('la app no da ningún client_secret de cuota sin mirar los dos canales', ()
     assert.ok(mira > 0 && mira < ruta.indexOf(secreto), secreto);
   }
   assert.equal(ruta.split('clientSecret: ').length - 1, 2, 'un punto nuevo que dé client_secret tiene que pasar por la guarda');
+});
+
+test('las dos rutas vuelven a mirar sus cuotas después de cerrar lo demás (webhook entre medias)', () => {
+  const web = readFileSync(new URL('../../app/api/stripe/checkout/route.ts', import.meta.url), 'utf8');
+  assert.ok(web.indexOf('await volverAMirarSusCuotas?.()') > web.indexOf('await otrosCobrosDeCuota(session.id)'));
+  const app = readFileSync(new URL('../../app/api/public/checkout-embebido/route.ts', import.meta.url), 'utf8');
+  assert.ok(app.indexOf("previo === 'libre' ? await cobroCuotaOnline(admin, entradaCuota)") > app.indexOf('await otrosCobrosDeCuota(piId)'));
 });

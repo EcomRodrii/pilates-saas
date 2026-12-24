@@ -320,6 +320,7 @@ export async function POST(req: NextRequest) {
   const metadata: Record<string, string> = { studioId: body.studioId };
   /** El correo de una invitada que ha confirmado que es suyo, para su cuota. */
   let emailConfirmadoDeCuota: string | null = null;
+  let volverAMirarSusCuotas: (() => ReturnType<typeof cobroCuotaOnline>) | null = null;
   // Lo que el formulario puede cambiar sin ser otro intento (teléfono, sitio, la
   // pestaña del widget, el `?ref=`…). NO va al crear la sesión: con la misma clave
   // de idempotencia, Stripe exige parámetros idénticos y contestaba
@@ -547,10 +548,11 @@ export async function POST(req: NextRequest) {
     const emailVerificado = !socioId && plan.tipo === 'MENSUAL' && !!socioEmail
       && (await verificarUsuarioSupabase(req))?.email.toLowerCase() === socioEmail;
     if (emailVerificado) emailConfirmadoDeCuota = socioEmail;
-    const cobroCuota = await cobroCuotaOnline(admin, {
+    volverAMirarSusCuotas = () => cobroCuotaOnline(admin, {
       studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
       socioId, email: socioEmail, emailVerificado, conSesion: !!body.sesionId, conRecibo: !!body.reciboId,
     });
+    const cobroCuota = await volverAMirarSusCuotas();
     if (cobroCuota.tipo === 'rechazo') {
       return conCorsWidget(req, NextResponse.json(
         { error: cobroCuota.error, codigo: cobroCuota.codigo },
@@ -1347,7 +1349,9 @@ export async function POST(req: NextRequest) {
 
     if (esCobroDeCuota) {
       const previo = await otrosCobrosDeCuota(session.id);
-      if (previo !== 'libre') {
+      // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
+      const yaTiene = previo === 'libre' ? await volverAMirarSusCuotas?.() : null;
+      if (previo !== 'libre' || yaTiene?.tipo === 'rechazo') {
         // Su URL no llega a entregarse; se cierra además para devolver ya la plaza y la matrícula.
         try {
           const e = await stripe.checkout.sessions.expire(session.id, undefined, {
@@ -1360,7 +1364,10 @@ export async function POST(req: NextRequest) {
         } catch (errExpirar) {
           console.error('[stripe/checkout] no se pudo cerrar la sesión de cuota descartada', session.id, errExpirar);
         }
-        return respuestaCuotaSinCobro(previo);
+        if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
+        if (yaTiene?.tipo === 'rechazo') {
+          return conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }));
+        }
       }
     }
 

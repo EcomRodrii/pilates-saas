@@ -15,6 +15,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { idsDe } from './entregar-plan-comprado.ts';
 import { escaparLike } from '../escapar-like.ts';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
+import { sesionNoExisteEnStripe } from './pago-online-al-cobrar-a-mano.ts';
 
 export type CobroPrevio = 'libre' | 'ya-pagada' | 'no-se-sabe';
 
@@ -140,15 +141,22 @@ export async function cerrarCobrosAnterioresDeCuota(
     if (!deApp) return 'no-se-sabe';
     for (const c of deApp) {
       if (c.payment_intent_id === p.cobroActual) continue;
-      const { status, reembolsado } = await p.app.leer(c.payment_intent_id);
-      if (status === 'canceled' || (status === 'succeeded' && reembolsado)) continue;
-      if (status === 'succeeded') {
-        const { data, error } = await admin.from('recibos').select('id')
-          .eq('id', idsDe(c.payment_intent_id).reciboId).eq('studio_id', p.studioId).maybeSingle();
-        if (error) return 'no-se-sabe';
-        if (!data) return 'ya-pagada';
-        continue;
+      // Entregado = nada que mirar. Sin preguntar a Stripe: la fila sigue ABIERTA hasta volver a comprar ese plan.
+      const { data, error } = await admin.from('recibos').select('id')
+        .eq('id', idsDe(c.payment_intent_id).reciboId).eq('studio_id', p.studioId).maybeSingle();
+      if (error) return 'no-se-sabe';
+      if (data) continue;
+      let cobro: { status: string; reembolsado: boolean };
+      try {
+        cobro = await p.app.leer(c.payment_intent_id);
+      } catch (e) {
+        // De una cuenta que ya no es la conectada (Stripe reconectado, prueba/real): desde aquí no se puede pagar.
+        if (sesionNoExisteEnStripe(e)) continue;
+        throw e;
       }
+      const { status, reembolsado } = cobro;
+      if (status === 'canceled' || (status === 'succeeded' && reembolsado)) continue;
+      if (status === 'succeeded') return 'ya-pagada';
       if (status === 'processing' || status === 'requires_capture') return 'ya-pagada';
       if (!p.cobroActual) continue;
       const cerrado = await p.app.cerrar(c.canal, c.id, c.payment_intent_id);
