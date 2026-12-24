@@ -102,6 +102,7 @@ export async function cargarEstudio(slug: string): Promise<EstudioStudent | null
     // puede tener la suya, y esa viaja en `Clase.ventanaCancelacionHoras` —, y
     // quien decide al cancelar es siempre el servidor.
     politicaCancelacionHoras: s.cancelacionVentanaHoras,
+    devuelveBonoTarde: s.cancelacionDevolverBonoTardia === true,
     // Igual: base del estudio; `permite_lista_espera` admite override por tipo
     // de clase y la disponibilidad real la devuelve `reservar_plaza`.
     soportaListaEspera: s.permiteListaEspera,

@@ -181,6 +181,8 @@ export interface PlanMin {
   limitePorTipo?: Record<string, number | null>;
   /** La oferta de prueba: no cuenta como «algo que contratar» para exigir plan (`hayAlgoQueContratar`). */
   esPrueba?: boolean | null;
+  /** «Si cancela fuera de plazo, pierde la clase» (cuotas con tope). */
+  cancelacionTardiaGastaClase?: boolean | null;
 }
 
 /** `planes_tarifa.tipo` → el del modelo. Un tipo que la app no conoce es `null`, no se adivina. */
@@ -257,6 +259,7 @@ export function bonoDeSuscripcion(
     limiteSemanal: plan?.limiteSemanal ?? null,
     limiteMensual: plan?.limiteMensual ?? null,
     limitePorTipo: topesPorTipoDe(plan),
+    ...(plan?.cancelacionTardiaGastaClase ? { gastaClaseSiCancelaTarde: true } : {}),
     ...(plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
     tipoPlan,
     sesionesDelPlan: delPlan,

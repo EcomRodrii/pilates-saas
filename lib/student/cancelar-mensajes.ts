@@ -33,17 +33,36 @@ export function pagoDeReserva(bonoId: string | null | undefined, pases: readonly
   return cuotas.length > 0 && cuotas.every((p) => conTope(p, tipoClaseId)) ? 'cuota-con-tope' : 'sin-sesion';
 }
 
+/**
+ * ¿Cancelarla tarde le gasta una clase del cupo? La misma regla que `cancelacion_gasta_clase_de_cuota`: una cuota que
+ * cubra la clase con ese ajuste en su tarifa, y nunca si la reserva la pagó un bono o una recuperación.
+ */
+export function gastaClaseSiEsTarde(
+  reserva: { bonoId?: string | null; conRecuperacion?: boolean },
+  pases: readonly (PaseMin & Pick<Bono, 'gastaClaseSiCancelaTarde'>)[],
+  tipoClaseId?: string | null,
+): boolean {
+  if (reserva.bonoId || reserva.conRecuperacion) return false;
+  return pases.some((p) => p.estado === 'activo' && esCuota(p) && cubreTipo(p, tipoClaseId) && p.gastaClaseSiCancelaTarde === true);
+}
+
+/** Lo que el estudio y la tarifa tienen decidido para quien cancela fuera de plazo. */
+export interface ReglaTarde { devuelveBono: boolean; gastaClase: boolean }
+
 /** El aviso y el botón del diálogo, antes de cancelar. `horas` es la ventana ya resuelta (la del tipo o la del estudio). */
-export function avisoAntesDeCancelar(pago: PagoDeReserva, aTiempo: boolean, horas: number): { texto: string; boton: string } {
+export function avisoAntesDeCancelar(pago: PagoDeReserva, aTiempo: boolean, horas: number, tarde: ReglaTarde): { texto: string; boton: string } {
   if (aTiempo) {
-    if (pago === 'bono') return { texto: 'Estás dentro del plazo: deberías recuperar la sesión de tu bono.', boton: 'Sí, cancelar y recuperar sesión' };
+    if (pago === 'bono') return { texto: 'Estás dentro del plazo: recuperas la sesión de tu bono.', boton: 'Sí, cancelar y recuperar sesión' };
     const texto = pago === 'cuota-con-tope'
-      ? 'Estás dentro del plazo: esta clase no debería contar en el cupo de tu cuota.'
+      ? 'Estás dentro del plazo: esta clase no cuenta en el cupo de tu cuota.'
       : 'Estás dentro del plazo de cancelación.';
     return { texto, boton: 'Sí, cancelar' };
   }
-  const consecuencia = pago === 'bono' ? 'es probable que la sesión no se devuelva'
-    : pago === 'cuota-con-tope' ? 'según tu tarifa, esta clase puede contar igualmente en tu cupo'
+  if (pago === 'bono' && tarde.devuelveBono) {
+    return { texto: `Quedan menos de ${horas} h, pero la sesión se devuelve a tu bono.`, boton: 'Sí, cancelar y recuperar sesión' };
+  }
+  const consecuencia = pago === 'bono' ? 'la sesión de tu bono no se devuelve'
+    : pago === 'cuota-con-tope' ? `esta clase ${tarde.gastaClase ? 'cuenta igualmente' : 'no cuenta'} en el cupo de tu cuota`
     : 'estás fuera del plazo';
   return { texto: `Quedan menos de ${horas} h: ${consecuencia}.`, boton: 'Sí, cancelar igualmente' };
 }

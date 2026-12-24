@@ -100,6 +100,7 @@ export function estudioDeMuestra(nombreEscrito: string | null | undefined, color
     disciplinas: [],
     // Los de serie de la columna (`studios`): solo se leen al reservar, y aquí no se reserva.
     politicaCancelacionHoras: 12,
+    devuelveBonoTarde: false,
     soportaListaEspera: true,
     creditosNombre: null,
     lema: null,

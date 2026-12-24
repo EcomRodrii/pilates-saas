@@ -20,6 +20,8 @@ export interface StudioConfig {
   fotoPortada: string;
   telefono: string; email: string; disciplinas: Disciplina[];
   politicaCancelacionHoras: number; soportaListaEspera: boolean;
+  /** El estudio devuelve la sesión del bono también a quien cancela fuera de plazo. */
+  devuelveBonoTarde: boolean;
   /** El estudio deja pedir plaza fija / una pausa desde la app. Solo decide si se enseña el botón:
    *  la puerta de verdad es `/api/public/plaza-fija`. Ausente = no. */
   puedePedirPlazaFija?: boolean;
@@ -282,6 +284,8 @@ export interface Bono {
    * (> 0): un tipo sin tope no aparece. Vacío/ausente = sin topes por actividad.
    */
   limitePorTipo?: Record<string, number>;
+  /** Cuota cuya tarifa hace que cancelar fuera de plazo gaste la clase. Ausente = no la gasta. */
+  gastaClaseSiCancelaTarde?: boolean;
   /** Tipo de su plan. `null`/ausente = no se sabe (sin plan o un tipo desconocido): ver `esCuota`. */
   tipoPlan?: TipoPlanBono | null;
   /** Sesiones que trae su plan (`planes_tarifa.sesiones`). `null`/ausente = sin límite o sin plan. */
