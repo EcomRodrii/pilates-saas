@@ -48,6 +48,20 @@ async function montar(page: Page, o: { exige: boolean; stripe: boolean }) {
   };
 }
 
+/** Debe una cuota de Yoga y mira una clase que solo cubre otra cuota (I-018). */
+async function conDeudaDeYoga(page: Page, reservas: unknown[] = []) {
+  await montar(page, { exige: true, stripe: true });
+  const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown>>;
+  Object.assign(f.studio, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+  const YOGA = { ...MENSUAL, id: 'plan-yoga', nombre: 'Cuota Yoga', tiposClaseIds: ['tc-yoga'] };
+  (f as Record<string, unknown>).planesTarifa = [YOGA, MENSUAL];
+  f.socia.suscripciones = [{ id: 'sus-yoga', socioId: 'socio-e2e-1', planId: YOGA.id, estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-07-01', fechaFin: '2026-08-01' }];
+  f.socia.recibos = [{ id: 'rec-1', socioId: 'socio-e2e-1', suscripcionId: 'sus-yoga', concepto: 'Cuota Yoga', importe: 89, estado: 'FALLIDO', fechaVencimiento: '2026-08-01' }];
+  (f.socia as Record<string, unknown>).cobroRecibos = { 'rec-1': { como: 'APP' } };
+  if (reservas.length) (f.socia as Record<string, unknown>).reservas = reservas;
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+}
+
 async function abrirHoja(page: Page) {
   await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
@@ -165,15 +179,7 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
   });
 
   test('debe una cuota que no cubre la clase: ficha, hoja y tienda lo explican y no ofrecen ninguna cuota (I-018)', async ({ page }) => {
-    await montar(page, { exige: true, stripe: true });
-    const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown>>;
-    Object.assign(f.studio, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
-    const YOGA = { ...MENSUAL, id: 'plan-yoga', nombre: 'Cuota Yoga', tiposClaseIds: ['tc-yoga'] };
-    (f as Record<string, unknown>).planesTarifa = [YOGA, MENSUAL];
-    f.socia.suscripciones = [{ id: 'sus-yoga', socioId: 'socio-e2e-1', planId: YOGA.id, estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-07-01', fechaFin: '2026-08-01' }];
-    f.socia.recibos = [{ id: 'rec-1', socioId: 'socio-e2e-1', suscripcionId: 'sus-yoga', concepto: 'Cuota Yoga', importe: 89, estado: 'FALLIDO', fechaVencimiento: '2026-08-01' }];
-    (f.socia as Record<string, unknown>).cobroRecibos = { 'rec-1': { como: 'APP' } };
-    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+    await conDeudaDeYoga(page);
     const motivo = /Tu Cuota Yoga está sin pagar .* y no cubre esta clase\. Con un recibo pendiente no puedes contratar otra cuota\./;
 
     await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
@@ -191,6 +197,15 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     await page.goto(`${base}/comprar?para=${SESION_ID}`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(motivo)).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('button', { name: /^Contratar por / })).toHaveCount(0);
+  });
+
+  test('debe una cuota pero ya tiene la plaza: la ficha no le dice que no puede venir (I-018)', async ({ page }) => {
+    // De su clase fija: es la reserva ya hecha que sí pinta tarjeta, y la deuda no puede ocupar su sitio.
+    await conDeudaDeYoga(page, [{ id: 'res-pf-e2e', socioId: 'socio-e2e-1', sesionId: SESION_ID, estado: 'CONFIRMADA', creadoEn: '2026-08-01T09:00:00Z' }]);
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('como-vienes')).toContainText('Tu clase fija', { timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Reservar clase$/ })).toHaveCount(0);
+    await expect(page.getByText(/cuota sin pagar|habla con el estudio/)).toHaveCount(0);
   });
 
   test('comprado para la clase: «Reservar Reformer» solo cuando el servidor confirma, y la reserva se hace sola con ese bono', async ({ page }) => {

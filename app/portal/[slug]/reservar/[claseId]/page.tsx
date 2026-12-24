@@ -258,7 +258,8 @@ export default function FichaClasePage() {
     recuperaciones: pagaRecuperacion ? recuperacionesVivas : 0,
   });
   // Sin nada que comprar y con una cuota sin pagar, el motivo es la deuda: ni «se consigue en recepción» ni «solo con bono».
-  const deudaEnFicha = cuotaPendiente && !yaNoSeReserva
+  // Con su plaza o su sitio en la espera ya no está intentando venir: la tarjeta cuenta lo que tiene.
+  const deudaEnFicha = cuotaPendiente && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera'
     && sinBono?.caso.caso === 'PIDE_BONO_EN_ESTUDIO' && sinBono.caso.motivo !== 'precio-especial' ? cuotaPendiente : null;
   const vienes = deudaEnFicha
     ? { caso: 'sin-nada' as const, titulo: 'Tienes tu cuota sin pagar', detalle: textoCuotaSinPagar(deudaEnFicha, { conPago: true }), tono: 'bloqueo' as const }

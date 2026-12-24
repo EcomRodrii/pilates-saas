@@ -123,10 +123,12 @@ function Comprar() {
         const bonos = proyectarBonos(d, Date.now());
         const r = opcionesParaClase(cuotaSinPagar(pagos, bonos, hoy) ? { ...que, planes: que.planes.filter((p) => p.tipo !== 'MENSUAL') } : que);
         const planIds = new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId));
+        const deuda = planIds.size === 0 && !r.precioEspecial ? cuotaSinPagarDeLaClase(pagos, bonos, hoy, c, que.planes) : null;
         return {
           id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`, planIds,
           // Si lo que la deja sin nada es la deuda, decir que no se vende nada sería falso.
-          deuda: planIds.size === 0 && !r.precioEspecial ? cuotaSinPagarDeLaClase(pagos, bonos, hoy, c, que.planes) : null,
+          // Sin plan exigido la reserva igual desde la app: «para venir, habla con el estudio» no sería verdad.
+          deuda: deuda?.noCubre && c.exigePlan === false ? null : deuda,
         };
       })(),
     };
