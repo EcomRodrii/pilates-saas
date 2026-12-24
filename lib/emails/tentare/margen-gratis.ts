@@ -40,7 +40,9 @@ export function correoMargenGratis(p: {
           p.variosEstudios
             ? `Entre ${estudio} y los demás estudios de tu negocio en Tentare habéis pasado de ${LIMITE_RESERVAS_MES} reservas en los últimos 30 días, el límite de Founding Studio gratis, que es para todos juntos.`
             : `${estudio} ha pasado de ${LIMITE_RESERVAS_MES} reservas en los últimos 30 días, el límite de Founding Studio gratis.`,
-          `Hasta el ${fecha} todo sigue igual. Ese día el panel se cierra hasta que te pases a ${planDePago}`,
+          p.variosEstudios
+            ? `Hasta el ${fecha} todo sigue igual. Ese día se cierra el panel de tus estudios gratis, y cada estudio se reabre cuando tiene su plan: ${planDePago}`
+            : `Hasta el ${fecha} todo sigue igual. Ese día el panel se cierra hasta que te pases a ${planDePago}`,
           `La app de tus clientes sigue funcionando. ${p.variosEstudios ? 'Si entre todos volvéis' : 'Si vuelves'} a ${LIMITE_RESERVAS_MES} o menos, entra en el panel antes de ese día para que lo contemos de nuevo y el plazo se quite.`,
         ],
       }
@@ -51,7 +53,9 @@ export function correoMargenGratis(p: {
           p.variosEstudios
             ? `En la última cuenta, ${estudio} y los demás estudios de tu negocio seguían sumando más de ${LIMITE_RESERVAS_MES} reservas en 30 días.`
             : `En la última cuenta, ${estudio} seguía por encima de ${LIMITE_RESERVAS_MES} reservas en 30 días.`,
-          `El ${fecha} se cierra el panel si no te has pasado a ${planDePago}`,
+          p.variosEstudios
+            ? `El ${fecha} se cierra el panel de los estudios gratis que no se hayan pasado a ${planDePago}`
+            : `El ${fecha} se cierra el panel si no te has pasado a ${planDePago}`,
           `No se borra nada y la app de tus clientes sigue funcionando. ${p.variosEstudios ? 'Si entre todos ya habéis bajado' : 'Si ya has bajado'} a ${LIMITE_RESERVAS_MES} o menos, entra en el panel antes de ese día para que lo contemos de nuevo.`,
         ],
       };

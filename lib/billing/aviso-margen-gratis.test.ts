@@ -229,6 +229,7 @@ test('el correo de varios estudios no afirma que uno solo se ha pasado', () => {
     assert.match(uno.html, tipo === 'inicio' ? /Norte ha pasado de 150/ : /Norte seguía por encima de 150/);
     assert.doesNotMatch(varios.html, /Norte ha pasado de 150|Norte seguía por encima/);
     assert.match(varios.html, /los demás estudios de tu negocio/);
+    assert.match(varios.html, tipo === 'inicio' ? /cada estudio se reabre cuando tiene su plan/ : /estudios gratis que no se hayan pasado/);
   }
 });
 

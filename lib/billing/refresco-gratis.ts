@@ -21,7 +21,11 @@ export type ResumenRefresco = { apagado: true } | { medidos: number; fallidos: n
 
 export async function refrescarGratisCaducados(
   admin: SupabaseClient, ahora: Date,
-  deps = { encendido: process.env.REFRESCO_USO_GRATIS === 'on', leer: leerUsoGratis, medir: refrescarUsoGratis, reloj: Date.now },
+  deps = {
+    encendido: process.env.REFRESCO_USO_GRATIS === 'on', leer: leerUsoGratis, reloj: Date.now,
+    // Sin buscar vínculos nuevos: uno con la fecha antigua podría cerrar a quien no ha entrado.
+    medir: (a: SupabaseClient, s: string, o: string | null, h: Date) => refrescarUsoGratis(a, s, o, h, { detectarVinculos: false }),
+  },
 ): Promise<ResumenRefresco> {
   if (!deps.encendido) return { apagado: true };
   const { data, error } = await admin.from('studios').select('id, owner_auth_user_id')
