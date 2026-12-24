@@ -12,7 +12,8 @@ import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useOnline } from '@/lib/student/useOnline';
-import { getBonos, getClases, getClasesFrescas, getInstructoras, getReservas } from '@/lib/student/datos';
+import { getBonos, getClases, getClasesFrescas, getInstructoras, getReservas, getPagos } from '@/lib/student/datos';
+import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import { getFavoritos } from '@/lib/student/favoritos';
 import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
 import { catalogo } from '@/lib/student/catalogo';
@@ -104,16 +105,17 @@ export default function FichaClasePage() {
   const cargar = useCallback(async () => {
     // `getClases` sale del MISMO payload que `getClase`: la ficha de la
     // instructora enseña sus próximas clases sin una petición más.
-    const [clase, reservas, bonos, instructoras, favoritos, clases, payload] = await Promise.all([
+    const [clase, reservas, bonos, instructoras, favoritos, clases, payload, pagos] = await Promise.all([
       getClasesFrescas(estudio.slug).then((cs) => cs.find((c) => c.id === claseId) ?? null), getReservas(estudio.slug), getBonos(estudio.slug), getInstructoras(estudio.slug), getFavoritos(estudio.slug), getClases(estudio.slug),
       // Los huecos de la sala y quién los ocupa. Son los ÚNICOS dos campos que
       // esta pantalla necesita en crudo: no tienen proyección propia porque
       // hasta ahora nadie los usaba en la app de la alumna. `catalogo` está
       // cacheado, así que no es una petición más.
       catalogo(estudio.slug),
+      getPagos(estudio.slug),
     ]);
     return {
-      clase, reservas, bonos, instructoras, favoritos, clases,
+      clase, reservas, bonos, instructoras, favoritos, clases, pagos,
       spots: payload?.spots, aforoReservas: payload?.aforoReservas,
       // Del mismo payload, 0 peticiones: quién es (el enlace de compartir lleva quién invita), qué vende el estudio
       // («Ver bonos y cuotas» solo si algo la cubre) y los nombres de los tipos (los topes por actividad).
@@ -174,19 +176,26 @@ export default function FichaClasePage() {
   // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
   const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
   const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
+  // Cuota vencida sin pagar (I-021): se le pide pagar esa y no se le ofrece NINGUNA cuota; la clase suelta y los
+  // bonos siguen siendo suyos.
+  const cuotaPendiente = clase && !bono && !pagaRecuperacion ? cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy, clase.tipoClaseId) : null;
+  // Qué se le vende se decide SIN mirar la clase, como el servidor: debiendo una cuota no se le cobra ninguna, cubra o
+  // no esta clase la que debe. El aviso y el botón de pagar sí son de la que la cubre.
+  const debeCuota = !!cuotaSinPagar(data?.pagos ?? [], data?.bonos ?? [], hoy);
+  const planesQueSeLeVenden = (data?.planesTarifa ?? []).filter((p) => !debeCuota || p.tipo !== 'MENSUAL');
   // La tarjeta «Cómo vienes» afirma que algo suyo la cubre: se le pregunta al servidor, como hace la hoja.
   const { estado: coberturaFicha } = useCoberturaReserva({
     activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa' || (disp === 'lista-espera' && !empezada)),
     studioId: estudio.id, sesionId: claseId,
   });
   const sinBono = !!clase && !bono && !pagaRecuperacion
-    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
+    ? sinBonoDeClase(clase, planesQueSeLeVenden, !!data?.stripeAccountId && !!clavePublicableStripe())
     : null;
   // Sin nada con qué venir y pagable aquí: directamente la «Reserva» de pagar (plaza → cobro → reserva), también con la
   // clase llena (bono + lista de espera). Con sitio que elegir en la sala, o sin ficha en el estudio todavía, primero la
   // hoja de siempre (elige el sitio / crea la ficha) y de ahí a pagar.
   const huecos = clase ? huecosDeClase(data?.spots, data?.aforoReservas, clase.salaId, clase.id) : null;
-  const directoAPagar = sinBono?.caso.caso === 'PAGA_AQUI' && !huecos && !!data?.socioId;
+  const directoAPagar = sinBono?.caso.caso === 'PAGA_AQUI' && !huecos && !!data?.socioId && !cuotaPendiente;
   // Lo que pide la URL al llegar (`alLlegar`), UNA sola vez y con los datos ya cargados. Se quita de la URL al hacerlo:
   // recargar no lo repite (y el servidor rechazaría igual una segunda reserva de la misma clase).
   const llegadaHecha = useRef(false);
@@ -243,7 +252,7 @@ export default function FichaClasePage() {
   const notaInst = inst ? partesNota(inst.rating, inst.valoraciones) : null;
   const vienesSegunLaApp = comoVienes({
     clase, bonos: data?.bonos ?? [], disp, reservas: data?.reservas ?? [], yaNoSeReserva,
-    planesTarifa: data?.planesTarifa, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
+    planesTarifa: planesQueSeLeVenden, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
     recuperaciones: pagaRecuperacion ? recuperacionesVivas : 0,
   });
   const vienes = conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha, disp === 'lista-espera');
@@ -325,7 +334,7 @@ export default function FichaClasePage() {
           {!online && <OfflineState cuerpo="Puedes ver la clase, pero reservar necesita conexión." />}
     </>
   );
-  const planes = (data?.planesTarifa ?? []).filter(tarifaALaVista);
+  const planes = planesQueSeLeVenden.filter(tarifaALaVista);
 
   return (
     // La foto sube hasta arriba (`headerTransparente`) y SIN la barra del
@@ -463,6 +472,7 @@ export default function FichaClasePage() {
         contexto="ficha"
         sinBono={sinBono?.caso ?? null}
         pagaRecuperacion={pagaRecuperacion}
+        cuotaPendiente={cuotaPendiente}
         onFicha={refrescar}
         // Con la reserva de camino no se abre la de pagar encima (el aforo en vivo puede dar su bono por gastado antes).
         onVerOpciones={(spotId) => { if (hoja.bk === 'submitting') return; hoja.cerrar(); setPagar({ spotId }); }}
@@ -479,7 +489,7 @@ export default function FichaClasePage() {
             plazoEsperaMin: clase.plazoEsperaMin,
           }}
           spotId={pagar.spotId}
-          planes={data?.planesTarifa ?? []}
+          planes={planesQueSeLeVenden}
           stripeAccountId={data?.stripeAccountId ?? null}
           textosLegales={data?.textosLegales ?? null}
           onCerrar={() => setPagar(null)}

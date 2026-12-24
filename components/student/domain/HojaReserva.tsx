@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import type { CuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import type { Bono, BookingState, Clase, Disponibilidad, Instructora } from '@/lib/student/tipos';
 import type { HojaReservaControl, ModoHoja } from '@/lib/student/use-hoja-reserva';
 import { comoSePaga, esCuota, notaSinBono, type ComoVieneSinBono } from '@/lib/student/como-se-paga';
@@ -33,7 +34,7 @@ import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
  */
 export function HojaReserva({
   hoja, clase, desaparecida = false, instructora, disp, bono, bonoNoCubre, politicaHoras, huecos = null, yaEmpezo, contexto,
-  sinBono = null, onVerOpciones, pagaRecuperacion = false, onFicha,
+  sinBono = null, onVerOpciones, pagaRecuperacion = false, onFicha, cuotaPendiente = null,
 }: {
   hoja: HojaReservaControl;
   /** La clase que se pinta: la de los datos vivos o, si ha desaparecido, la última conocida. */
@@ -63,6 +64,8 @@ export function HojaReserva({
    * ficha abre la hoja de pagar y reservar (P06), que comprueba la plaza CON ese sitio antes de cobrar.
    */
   onVerOpciones?: (spotId: string | null) => void;
+  /** Su cuota vencida y sin pagar (`cuotaSinPagar`): donde se ofrecería comprar, se ofrece pagar ESA. */
+  cuotaPendiente?: CuotaSinPagar | null;
   /** Se acaba de crear su ficha en el estudio: la pantalla relee sus datos. */
   onFicha?: () => unknown;
 }) {
@@ -122,6 +125,19 @@ export function HojaReserva({
   const importe = sinCargo ? euros(0) : precioClaseTexto(clase);
   const rotuloImporte = sinCargo ? 'A pagar hoy' : caso?.caso === 'PAGA_EN_ESTUDIO' ? 'A pagar en el estudio' : 'Precio de la clase';
 
+  // Con la cuota sin pagar no se le vende otra igual: se le dice y paga la que debe.
+  const debe = !bono && !pagaRecuperacion ? cuotaPendiente : null;
+  const pagarLaDebida = (otras: (() => void) | null) => debe && (
+    <div className="reserva__pie">
+      <p role="status" className="note note--warn" data-testid="cuota-sin-pagar">
+        {`Tu ${debe.nombre} está sin pagar (${euros(debe.importe)}). Hasta que se pague no puedes reservar con ella.`}{debe.aviso ? ` ${debe.aviso}` : ''}
+      </p>
+      {debe.pagaElla && <Button full onClick={() => { hoja.cerrar(); router.push(href('/pagos')); }}>Pagar mi cuota</Button>}
+      {otras && <Button full variant="secondary" onClick={otras}>Ver otras formas de venir</Button>}
+      <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+    </div>
+  );
+
   // «Comprar» tras un «necesitas un plan» del servidor: a la pantalla de pagar ESTA clase (desde la ficha, la de encima;
   // desde el horario, la ficha con `?pagar=1`), no a la tienda.
   const irAPagar = () => {
@@ -166,6 +182,9 @@ export function HojaReserva({
           <p role="status" className="note note--warn">Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.</p>
         ) : yaEmpezo && bk !== 'submitting' ? (
           <Button full disabled>La clase ya ha empezado</Button>
+        ) : debe && (clase.exigePlan === true || exigePlanSinBono || soloConPlan || (rechazo && seArreglaComprandoPorCodigo(rechazo.codigo))) ? (
+          // Lo demás (suelta, bonos) solo desde la ficha, donde las opciones ya van sin ninguna cuota.
+          pagarLaDebida(vaAPagar ? () => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco)) : null)
         ) : rechazo ? (
           // Si se arregla comprando, se ofrece aquí lo mismo que ofrecía el rechazo al confirmar.
           <div className="reserva__pie">

@@ -194,3 +194,33 @@ test('una cuota comprada en la Caja y aún sin entregar también cuenta; una de 
   }).admin, BASE);
   assert.equal(enRenovacion.tipo === 'rechazo' && enRenovacion.codigo, 'cuota-ya-activa');
 });
+
+// I-021: la cuota vencida no cuenta como vigente, y se vendía la misma otra vez con la anterior sin pagar.
+test('cuota vencida con su recibo sin pagar: se rechaza la compra, también del mismo plan; sin deuda, se puede', async () => {
+  const vencida = { id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-10-01', plan_id: 'p-m' };
+  const planes = [{ id: 'p-m', tipo: 'MENSUAL' }];
+  const con = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 50 }], planes }).admin, BASE);
+  assert.equal(con.tipo === 'rechazo' && con.codigo, 'cuota-sin-pagar');
+  const sin = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [], planes }).admin, BASE);
+  assert.equal(sin.tipo, 'normal');
+  // Reembolsado entero: no es deuda. Dada de baja por agotar reintentos: sí.
+  const devuelto = await cobroCuotaOnline(fakeAdmin({ suscripciones: [vencida], recibos: [{ suscripcion_id: 's-1', estado: 'DEVUELTO', importe: 50, importe_devuelto: 50 }], planes }).admin, BASE);
+  assert.equal(devuelto.tipo, 'normal');
+  const baja = { ...vencida, estado: 'CANCELADA' };
+  const porImpago = await cobroCuotaOnline(fakeAdmin({ suscripciones: [baja], recibos: [{ suscripcion_id: 's-1', estado: 'FALLIDO', importe: 50 }], planes }).admin, BASE);
+  assert.equal(porImpago.tipo === 'rechazo' && porImpago.codigo, 'cuota-sin-pagar');
+  const voluntaria = await cobroCuotaOnline(fakeAdmin({ suscripciones: [baja], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 50 }], planes }).admin, BASE);
+  assert.equal(voluntaria.tipo, 'normal');
+  for (const marca of [{ tras_cancelar_cuota: 'REINTENTAR' }, { disputa_estado: 'lost' }]) {
+    const r = await cobroCuotaOnline(fakeAdmin({ suscripciones: [baja], recibos: [{ suscripcion_id: 's-1', estado: 'FALLIDO', importe: 50, ...marca }], planes }).admin, BASE);
+    assert.equal(r.tipo, 'normal');
+  }
+});
+
+test('con la cuota sin pagar, OTRA cuota se rechaza por la deuda, no por «ya tienes otra»', async () => {
+  const vencida = { id: 's-1', estado: 'ACTIVA', fecha_fin: '2026-10-01', plan_id: 'p-otra' };
+  const r = await cobroCuotaOnline(fakeAdmin({
+    suscripciones: [vencida], recibos: [{ suscripcion_id: 's-1', estado: 'PENDIENTE', importe: 69 }], planes: [{ id: 'p-otra', tipo: 'MENSUAL' }],
+  }).admin, BASE);
+  assert.equal(r.tipo === 'rechazo' && r.codigo, 'cuota-sin-pagar');
+});

@@ -12,7 +12,7 @@ import { avisoBono, masParaCuota, reservadasConBono } from '@/lib/student/bonos-
 import { loQueTengo, tieneAlgo } from '@/lib/student/lo-que-tengo';
 import { textoPausaAlumna } from '@/lib/pausas/reglas';
 import { esCuota } from '@/lib/student/bono-cubre';
-import { deudaDeLaCuota, diaMes, hayDeudaQueNoSePagaAqui, porPagarEnLaApp, subtituloTienda, textoRecuperaciones } from '@/lib/student/mi-plan-vista';
+import { deudaDeLaCuota, diaMes, hayDeudaQueNoSePagaAqui, porPagarEnLaApp, subtituloTienda, textoRecuperaciones, cuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import { pagosPendientes } from '@/lib/student/pagos-agrupados';
 import { euros, hoyISO } from '@/lib/student/formato';
 import { useAhoraMs } from '@/lib/student/use-ahora';
@@ -129,6 +129,7 @@ function MiPlan() {
   const verAnteriores = verAnterioresElegido ?? sinNadaActivo;
   // «Renovar mi plan» reutiliza la renovación pendiente si la hay: con una deuda que cobra otro (el banco, su tarjeta…) o
   // de la que no se sabe quién la cobra, no se ofrece (se pagaría con tarjeta lo que el servidor dice que no).
+  const sinPagar = cargado && !cargado.pausa ? cuotaSinPagar(cargado.pagos, cargado.bonos, hoy) : null;
   const deudaAjena = !!cargado && hayDeudaQueNoSePagaAqui(cargado.pagos, pagosPendientes(cargado.pagos));
 
   return (
@@ -212,8 +213,17 @@ function MiPlan() {
               </section>
             )}
 
+            {/* Cuota vencida sin pagar (I-021): sigue siendo suya y se dice; nada de «no tienes ninguna» ni de vender otra. */}
+            {sinPagar && (
+              <section className="card card--pad stack" data-testid="mi-plan-cuota-sin-pagar" style={{ ['--gap' as string]: 'var(--s-2)', alignItems: 'center', textAlign: 'center' }}>
+                <p className="t-small" style={{ fontWeight: 800 }}>{`Tu ${sinPagar.nombre} está sin pagar`}</p>
+                <p className="t-meta">{`Debes ${euros(sinPagar.importe)}. Hasta que se pague no puedes reservar con ella.`}{sinPagar.aviso ? ` ${sinPagar.aviso}` : ''}</p>
+                {sinPagar.pagaElla && <Link href={href('/pagos')} className="btn btn--primary btn--sm tap">Pagar mi cuota</Link>}
+              </section>
+            )}
+
             {/* Sin nada activo: lo que había (renovar ESE plan), la cuota en pausa, o la recién llegada. */}
-            {sinNadaActivo && !cargado?.pausa && (
+            {sinNadaActivo && !sinPagar && !cargado?.pausa && (
               t.cuotaEnPausa ? (
                 <div className="card card--pad stack" data-testid="cuota-en-pausa" style={{ ['--gap' as string]: 'var(--s-2)', alignItems: 'center', textAlign: 'center' }}>
                   <Ilustracion nombre="bono" alto={76} />
