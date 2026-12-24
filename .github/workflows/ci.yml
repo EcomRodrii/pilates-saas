@@ -213,6 +213,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Lo primero del job: cuanto antes, menos conexiones salientes pueden
+      # quedarse el 54322 de la base de datos. El porqué, en el propio script.
+      - name: Reservar los puertos del Supabase local
+        run: scripts/ci/reservar-puertos.sh 54320-54329
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
