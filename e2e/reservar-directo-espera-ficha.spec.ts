@@ -515,5 +515,18 @@ test('cierra sesión mientras el banco decide: Berta no ve nada de ese pago; Ana
 
   await enLaOtra('SIGNED_IN', sesion('e2e-fake-token', usuario('auth-e2e', 'socia-e2e@test.com')));
   await expect(aviso).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('button', { name: 'Comprobar ahora' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver mis reservas' }).click();
+  await expect(page.getByText('No tienes reservas próximas')).toBeVisible({ timeout: 15_000 });
+
+  // Y la vuelta de Stripe, abierta por quien no pagó: ni «pago recibido» ni nada.
+  await enLaOtra('SIGNED_IN', sesion('e2e-token-b', usuario('auth-b', 'berta@example.com')));
+  await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 30_000 });
+  await page.addInitScript((s) => localStorage.setItem('sb-portal-auth', JSON.stringify(s)), sesion('e2e-token-b', usuario('auth-b', 'berta@example.com')));
+  for (const vuelta of ['compra=ok', 'tentare_pago=retorno&payment_intent_client_secret=pi_deAna_secret_deAna']) {
+    await page.goto(`/reservar/${SLUG}?tab=clases&${vuelta}`);
+    await expect(page.getByText(/Berta Otra/).first()).toBeVisible({ timeout: 150_000 });
+    await expect.poll(() => page.url(), { timeout: 30_000 }).not.toMatch(/compra=|tentare_pago|client_secret/);
+    await page.waitForTimeout(500);
+    await expect(page.getByText(/Pago recibido|confirmado el pago con tu banco|pago a medias/)).toHaveCount(0);
+  }
 });

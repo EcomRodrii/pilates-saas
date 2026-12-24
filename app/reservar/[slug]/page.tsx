@@ -31,7 +31,7 @@ import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaC
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
-import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias } from '@/lib/reservar/pago-a-medias';
+import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias, type Almacenes } from '@/lib/reservar/pago-a-medias';
 import { cuentaPrevista } from '@/lib/student/cuenta-prevista';
 import { CLAVE_DATOS_INVITADA, olvidarDatosInvitada } from '@/lib/reservar/datos-invitada';
 import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
@@ -1328,24 +1328,32 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // Un pago que se quedó cobrándose (cerró sesión, recargó) es solo de quien lo
   // hizo (lib/reservar/pago-a-medias.ts): a otra persona, ni este aviso ni el de
   // la vuelta del banco.
-  const [pagoPendiente, setPagoPendiente] = useState<'suyo' | 'ajeno' | null>(null);
+  // `undefined`: aún no se sabe quién es, y mientras tanto no se enseña ningún mensaje de pago.
+  const [pagoPendiente, setPagoPendiente] = useState<'suyo' | 'ajeno' | null | undefined>(undefined);
+  function conNotaDePago<T>(fn: (cuenta: string | null, almacenes: Almacenes, ahora: number) => T): T | null {
+    try { return fn(cuentaPrevista(), { dispositivo: localStorage, pestana: sessionStorage }, Date.now()); } catch { return null; }
+  }
   useEffect(() => {
     if (sesionCargando || errorSesion) return;
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el almacén del navegador cuando ya se sabe quién es; no es estado derivable.
-      setPagoPendiente(pagoAMedias(autenticado ? cuentaPrevista() : null, localStorage, Date.now()));
-    } catch { /* almacén inaccesible: sin aviso */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el almacén del navegador cuando ya se sabe quién es; no es estado derivable.
+    setPagoPendiente(conNotaDePago(pagoAMedias));
   }, [sesionCargando, errorSesion, autenticado]);
-  function marcarPagoEnMarcha(enVuelo: boolean) {
+  const mensajeDePagoEsSuyo = pagoPendiente !== undefined && pagoPendiente !== 'ajeno';
+  // Volvió del banco o de Stripe: ya se le dice, y no hace falta repetírselo otro día.
+  const haVuelto = avisoPagoRetorno || pagoAviso !== null;
+  useEffect(() => {
+    if (haVuelto && pagoPendiente === 'suyo') conNotaDePago(olvidarPagoEnMarcha);
+  }, [haVuelto, pagoPendiente]);
+  function marcarPagoEnMarcha(enVuelo: boolean, incierto = false) {
     // Si la página ya es de otra persona, el banco sigue decidiendo sobre ESE pago: la nota se queda.
-    if (!vivaRef.current) return;
-    try {
-      if (enVuelo) apuntarPagoEnMarcha(cuentaPrevista(), localStorage, Date.now()); else olvidarPagoEnMarcha(localStorage);
-    } catch { /* almacén inaccesible: el pago sigue igual */ }
+    // Y si se dejó de esperar sin respuesta, también: es cuando más falta hace.
+    if (!vivaRef.current || incierto) return;
+    conNotaDePago(enVuelo ? apuntarPagoEnMarcha : olvidarPagoEnMarcha);
+    setPagoPendiente(null);
   }
   function cerrarAvisoPago() {
     setAvisoPagoRetorno(false); setPagoPendiente(null);
-    try { olvidarPagoEnMarcha(localStorage); } catch { /* ídem */ }
+    conNotaDePago(olvidarPagoEnMarcha);
   }
   // El banco aún no ha confirmado el cobro (`processing`): no se le llama «recibido».
   const [pagoEnProceso, setPagoEnProceso] = useState(false);
@@ -2289,6 +2297,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
         // Escapa del <iframe> del widget embebido, mismo criterio que
         // handleContratarPlan.
+        marcarPagoEnMarcha(true);
         (window.top ?? window).location.href = data.url;
       } else {
         setDatosError(data.error ?? 'No se ha podido iniciar el pago.');
@@ -2684,6 +2693,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         // Antes de navegar fuera: booking_completed se mide en Stripe (importe
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
+        marcarPagoEnMarcha(true);
         (window.top ?? window).location.href = data.url;
       } else if (data.codigo === 'confirma-correo') {
         setEdadPorDeclarar(null);
@@ -3694,7 +3704,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           aviso y el contenido). Con el mismo valor, el navegador respeta entre
           ellos el orden del DOM, así que se mueven en bloque y sin cambiar de
           orden relativo. */}
-      {pagoAviso && (
+      {pagoAviso && mensajeDePagoEsSuyo && (
         <div style={{ order: orden('horario'), padding: `12px ${cq(20, 3.8, 48)} 0`, maxWidth: 1280, marginInline: 'auto' }}>
           {/* Con los tokens de la paleta que se ve, no `text-muted-foreground`
               `bg-muted/50` del PANEL: sobre Carbón daban ~1,5:1. Y el verde de
@@ -3720,7 +3730,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           pero antes nadie la leía aquí — ver el comentario de `avisoPagoRetorno`
           más arriba). Mismo lugar/orden que el aviso de arriba, deliberadamente
           neutro: no hay estado de React que resumir tras la navegación. */}
-      {((avisoPagoRetorno && pagoPendiente !== 'ajeno' && !sesionCargando) || pagoPendiente === 'suyo') && (
+      {((avisoPagoRetorno && mensajeDePagoEsSuyo) || (pagoPendiente === 'suyo' && !pagoAviso)) && (
         <div style={{ order: orden('horario'), padding: `12px ${cq(20, 3.8, 48)} 0`, maxWidth: 1280, marginInline: 'auto' }}>
           <div
             className="text-[var(--portal-muted)] bg-[var(--portal-surface-2)] border-[var(--portal-line)]"
@@ -3728,10 +3738,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           >
             <span role="status">
               {pagoPendiente === 'suyo' && !avisoPagoRetorno
-                ? 'Dejaste un pago a medias. Si tu banco lo aceptó, tu plaza saldrá en «Mis reservas» y te llegará por email. Compruébalo antes de volver a pagar.'
+                ? 'Dejaste un pago a medias. Si tu banco lo aceptó, te llegará por email. Compruébalo antes de volver a pagar.'
                 : 'Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.'}
-              {pagoPendiente === 'suyo' && (
-                <button type="button" onClick={recargarPublico} className="font-semibold underline" style={{ marginLeft: 8 }}>Comprobar ahora</button>
+              {/* Sin cuenta no hay reservas que enseñar: su confirmación es el email. */}
+              {pagoPendiente === 'suyo' && !!socia && !embedMode && (
+                <button type="button" onClick={() => { recargarPublico(); setFichaSesionId(null); setTab('misreservas'); }} className="font-semibold underline" style={{ marginLeft: 8 }}>Ver mis reservas</button>
               )}
             </span>
             <button onClick={cerrarAvisoPago} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>

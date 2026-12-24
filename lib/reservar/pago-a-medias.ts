@@ -5,33 +5,53 @@
  * nada: la persona volvía sin saber si había pagado, y lo natural era pagar otra
  * vez. Se apunta mientras el banco decide y se le dice a ELLA al volver.
  *
- * Solo se guarda una huella de la cuenta y la hora: ni nombre, ni email, ni el
- * identificador del cobro. A otra persona no se le enseña nada.
+ * De una cuenta se guarda en el dispositivo una huella y la hora: ni nombre, ni
+ * email, ni el identificador del cobro. Sin cuenta no hay forma de reconocer a
+ * nadie, así que la nota vive solo en su pestaña.
  */
 const CLAVE = 'reservar-pago-a-medias';
 const VIGENCIA_MS = 24 * 60 * 60 * 1000;
 const SIN_CUENTA = 'invitada';
 
 type Almacen = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export interface Almacenes { dispositivo: Almacen; pestana: Almacen }
 
 /** FNV-1a: no hace falta que sea secreta, solo no guardar el id tal cual. */
-function huella(cuenta: string | null): string {
-  if (!cuenta) return SIN_CUENTA;
+function huella(cuenta: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < cuenta.length; i++) h = Math.imul(h ^ cuenta.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);
 }
 
-export function apuntarPagoEnMarcha(cuenta: string | null, almacen: Almacen, ahora: number) {
-  almacen.setItem(CLAVE, JSON.stringify({ de: huella(cuenta), en: ahora }));
+function leer(a: Almacen, ahora: number): Record<string, number> {
+  try {
+    const notas = JSON.parse(a.getItem(CLAVE) ?? '{}') as Record<string, unknown> | null;
+    return Object.fromEntries(Object.entries(notas ?? {})
+      .filter((n): n is [string, number] => typeof n[1] === 'number' && ahora - n[1] <= VIGENCIA_MS));
+  } catch { return {}; }
 }
 
-export function olvidarPagoEnMarcha(almacen: Almacen) { almacen.removeItem(CLAVE); }
+function escribir(a: Almacen, notas: Record<string, number>) {
+  if (Object.keys(notas).length) a.setItem(CLAVE, JSON.stringify(notas)); else a.removeItem(CLAVE);
+}
 
-/** `suyo`: dejó un pago a medias esta misma cuenta. `ajeno`: lo dejó otra. */
-export function pagoAMedias(cuenta: string | null, almacen: Almacen, ahora: number): 'suyo' | 'ajeno' | null {
-  let nota: { de?: unknown; en?: unknown } | null = null;
-  try { nota = JSON.parse(almacen.getItem(CLAVE) ?? 'null') as typeof nota; } catch { return null; }
-  if (!nota || typeof nota.en !== 'number' || ahora - nota.en > VIGENCIA_MS) return null;
-  return nota.de === huella(cuenta) ? 'suyo' : 'ajeno';
+const sitio = (cuenta: string | null, s: Almacenes): [Almacen, string] => (cuenta ? [s.dispositivo, huella(cuenta)] : [s.pestana, SIN_CUENTA]);
+
+export function apuntarPagoEnMarcha(cuenta: string | null, s: Almacenes, ahora: number) {
+  const [a, quien] = sitio(cuenta, s);
+  escribir(a, { ...leer(a, ahora), [quien]: ahora });
+}
+
+/** Solo la suya: la de otra cuenta sigue esperándola. */
+export function olvidarPagoEnMarcha(cuenta: string | null, s: Almacenes, ahora: number) {
+  const [a, quien] = sitio(cuenta, s);
+  const { [quien]: _suya, ...resto } = leer(a, ahora);
+  escribir(a, resto);
+}
+
+/** `suyo`: dejó un pago a medias esta misma persona. `ajeno`: solo lo dejó otra. */
+export function pagoAMedias(cuenta: string | null, s: Almacenes, ahora: number): 'suyo' | 'ajeno' | null {
+  const [a, quien] = sitio(cuenta, s);
+  if (quien in leer(a, ahora)) return 'suyo';
+  return Object.keys({ ...leer(s.dispositivo, ahora), ...leer(s.pestana, ahora) }).length ? 'ajeno' : null;
 }
