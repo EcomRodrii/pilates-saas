@@ -198,9 +198,11 @@ export function HojaCompra({ textosLegales,
   // Stripe. Si falla, se enseña como el mismo estado de error que `arrancar`.
   const manejarBizum = useCallback(async (aceptaCondiciones: boolean) => {
     if (!plan) return;
-    const r = await comprarConBizum(studioId, plan.id, socioId, socioEmail, codigo.trim() || null, aceptaCondiciones);
+    // Si la hoja ya ha dicho que el código no entra, no viaja: la web no cobraría con él.
+    const conCodigo = codigoDicho?.ok === false ? null : codigo.trim() || null;
+    const r = await comprarConBizum(studioId, plan.id, socioId, socioEmail, conCodigo, aceptaCondiciones);
     if (!r.ok) setEstado({ fase: 'error', mensaje: r.error });
-  }, [plan, studioId, socioId, socioEmail, codigo]);
+  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho]);
 
   if (!plan) return null;
 

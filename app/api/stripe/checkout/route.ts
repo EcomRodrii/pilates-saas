@@ -596,9 +596,8 @@ export async function POST(req: NextRequest) {
     // Auditoría vs Momence: canje de código de descuento, solo en compra de
     // plan. El servidor SIEMPRE recalcula — el texto del código es lo único
     // que viaja del cliente, el importe final sale de aquí, nunca del body.
-    // Un código inválido/caducado/agotado no bloquea la compra: se ignora en
-    // silencio y se cobra el precio de catálogo (mismo criterio que el POS
-    // congelado, que tampoco impedía la venta por un código malo).
+    // Un código inválido/caducado/agotado no se cobra a precio entero sin decirlo: 409 `codigo-no-valido`, sin
+    // abrir nada, y quien paga decide si sigue sin él.
     // Sin códigos sobre una prueba: ya es la oferta de bienvenida.
     if (body.codigoDescuento && plan.es_prueba !== true) {
       const { data: codigosRaw } = await admin
