@@ -119,6 +119,17 @@ export default function PaginaInvitacion() {
 
   // Aceptar con la cuenta que ya está abierta: sin cerrar sesión para volver a
   // entrar en la misma. El correo lo comprueba el servidor.
+  /** Antes del código: la cuenta de este correo queda sin ninguna contraseña que no sea suya. */
+  async function prepararAcceso(): Promise<string | null> {
+    const token = new URLSearchParams(window.location.search).get('token');
+    const res = await fetch('/api/equipo/preparar-acceso', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+    }).catch(() => null);
+    if (res?.ok) return null;
+    const d = await res?.json().catch(() => null) as { error?: string } | null | undefined;
+    return d?.error ?? 'No hemos podido preparar tu acceso. Inténtalo de nuevo en unos segundos.';
+  }
+
   async function aceptar() {
     const token = new URLSearchParams(window.location.search).get('token');
     if (!token || yendo) return;
@@ -227,6 +238,7 @@ export default function PaginaInvitacion() {
               <EntrarConCodigo
                 crearCuenta={!inv.yaVinculada}
                 correoEsperado={inv.email}
+                antesDeEnviar={prepararAcceso}
                 onCodigoEnviado={() => { setRechazo(null); setConCodigo(true); }}
                 onEntrado={() => void aceptar()}
               />

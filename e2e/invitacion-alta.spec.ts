@@ -116,6 +116,23 @@ test.describe('Invitación: alta de la persona invitada', () => {
     expect(JSON.parse(pedidos[0])).toMatchObject({ email: 'marta@example.com', create_user: true });
   });
 
+  test('si el servidor no puede preparar el acceso, no se pide ningún código', async ({ page }) => {
+    await page.route('**/api/**', route => json(route, {}));
+    await page.route('**/api/public/invitacion**', route => json(route, {
+      yaVinculada: false, nombre: 'Marta', email: 'ma•••@example.com', estudio: 'Studio Carmen', rol: 'INSTRUCTOR', slug: 'studio-carmen',
+    }));
+    await page.route('**/api/equipo/preparar-acceso', route => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Este enlace ya no vale.' }) }));
+    const pedidos: string[] = [];
+    await page.route('**/auth/v1/otp**', route => { pedidos.push(route.request().url()); return json(route, {}); });
+
+    await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
+    const pantalla = page.getByTestId('invitacion-instructor');
+    await pantalla.getByLabel('Tu correo').fill('marta@example.com');
+    await pantalla.getByRole('button', { name: 'Mandarme un código' }).click();
+    await expect(pantalla.getByRole('alert')).toContainText('Este enlace ya no vale.');
+    expect(pedidos).toHaveLength(0);
+  });
+
   test('sin ?alta=1 el login sigue abriendo en "iniciar sesión"', async ({ page }) => {
     await page.route('**/api/**', route => json(route, {}));
     await page.goto('/login');

@@ -13,12 +13,14 @@ import { ERROR_CAPTCHA, useCaptcha } from '@/components/auth/turnstile-widget';
 import { OtpVerificacion } from '@/components/auth/otp-verificacion';
 import { enmascararCorreo } from '@/lib/student/entrada-codigo';
 
-export function EntrarConCodigo({ crearCuenta = false, correoEsperado, onCodigoEnviado, onEntrado }: {
+export function EntrarConCodigo({ crearCuenta = false, correoEsperado, antesDeEnviar, onCodigoEnviado, onEntrado }: {
   /** Solo desde una invitación: quien aún no tiene cuenta la crea con este mismo código. */
   crearCuenta?: boolean;
   /** El correo tapado de la invitación: evita mandar el código a una dirección mal escrita.
    *  No autoriza nada: quién puede unirse lo decide el servidor con el correo verificado. */
   correoEsperado?: string | null;
+  /** Lo que el servidor tiene que hacer antes de mandar el código. Si devuelve un error, no se manda. */
+  antesDeEnviar?: () => Promise<string | null>;
   onCodigoEnviado?: () => void;
   onEntrado: () => void;
 }) {
@@ -30,6 +32,8 @@ export function EntrarConCodigo({ crearCuenta = false, correoEsperado, onCodigoE
   const [error, setError] = useState('');
 
   async function mandarCodigo(): Promise<{ error: string | null }> {
+    const fallo = antesDeEnviar ? await antesDeEnviar() : null;
+    if (fallo) return { error: fallo };
     const token = await pedirToken();
     if (token === null) return { error: ERROR_CAPTCHA };
     const { error: e } = await supabase.auth.signInWithOtp({
