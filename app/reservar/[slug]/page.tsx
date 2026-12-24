@@ -1156,8 +1156,9 @@ export default function ReservarPage() {
   // aplica el descuento al crear el checkout; aquí solo viaja el texto.
   const [mostrarCodigo, setMostrarCodigo] = useState(false);
   const [codigoDescuento, setCodigoDescuento] = useState('');
-  // Cuota comprada sin sesión: el servidor pide el correo antes de cobrar, para no vender una que no puede entregar.
-  const [cuotaSinCorreo, setCuotaSinCorreo] = useState<PlanTarifa | null>(null);
+  // Comprar un plan sin ficha: lo que el servidor pide antes de cobrar (el correo en una cuota; la edad si el estudio
+  // no admite menores). Se pregunta solo cuando lo pide.
+  const [antesDePagar, setAntesDePagar] = useState<{ plan: PlanTarifa; correo?: boolean; edad?: boolean } | null>(null);
   const [correoCuota, setCorreoCuota] = useState('');
 
   // `now` es estable entre ticks del reloj (viene de estado), así que esto no
@@ -2558,6 +2559,7 @@ export default function ReservarPage() {
           planId: plan.id,
           socioId: socia?.socioId ?? null,
           socioEmail: socia?.email ?? (plan.tipo === 'MENSUAL' ? correoCuota.trim() || null : null),
+          ...(!socia && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
           socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
           // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
@@ -2594,8 +2596,9 @@ export default function ReservarPage() {
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
         (window.top ?? window).location.href = data.url;
-      } else if (data.codigo === 'falta-correo') {
-        setCuotaSinCorreo(plan);
+      } else if (data.codigo === 'falta-correo' || data.codigo === 'EDAD_NO_DECLARADA') {
+        const pide = data.codigo === 'falta-correo' ? { correo: true } : { edad: true };
+        setAntesDePagar(a => ({ ...(a?.plan.id === plan.id ? a : {}), plan, ...pide }));
       } else {
         setStripeError(data.error ?? 'Error al procesar el pago');
       }
@@ -2937,28 +2940,41 @@ export default function ReservarPage() {
           {stripeError}
         </div>
       )}
-      {cuotaSinCorreo && !socia && (
+      {antesDePagar && !socia && (
         <form
-          onSubmit={e => { e.preventDefault(); void handleContratarPlan(cuotaSinCorreo); }}
+          key={antesDePagar.plan.id}
+          onSubmit={e => { e.preventDefault(); void handleContratarPlan(antesDePagar.plan); }}
           style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center' }}
         >
-          <label htmlFor="correo-cuota" style={{ width: '100%', textAlign: 'center', fontSize: 13, color: 'var(--portal-ink)' }}>
-            Escribe tu correo para contratar {cuotaSinCorreo.nombre}
-          </label>
-          <input
-            id="correo-cuota"
-            type="email"
-            required
-            autoFocus
-            autoComplete="email"
-            value={correoCuota}
-            onChange={e => { setCorreoCuota(e.target.value); setStripeError(null); }}
-            placeholder="tu@correo.com"
-            style={{
-              height: 40, minWidth: 220, padding: '0 12px', borderRadius: R.pillBtnXs, fontSize: 16,
-              border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)',
-            }}
-          />
+          {antesDePagar.correo && (
+            <>
+              <label htmlFor="correo-cuota" style={{ width: '100%', textAlign: 'center', fontSize: 13, color: 'var(--portal-ink)' }}>
+                Escribe tu correo para contratar {antesDePagar.plan.nombre}
+              </label>
+              <input
+                id="correo-cuota"
+                type="email"
+                required
+                autoFocus
+                autoComplete="email"
+                value={correoCuota}
+                onChange={e => { setCorreoCuota(e.target.value); setStripeError(null); }}
+                placeholder="tu@correo.com"
+                style={{
+                  height: 40, minWidth: 220, padding: '0 12px', borderRadius: R.pillBtnXs, fontSize: 16,
+                  border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)',
+                }}
+              />
+            </>
+          )}
+          {antesDePagar.edad && (
+            <label style={{ width: '100%', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'flex-start', fontSize: 12, color: 'var(--portal-ink)', cursor: 'pointer' }}>
+              <input type="checkbox" required checked={mayorDeEdadDecl} onChange={e => setMayorDeEdadDecl(e.target.checked)} />
+              <span style={{ maxWidth: 360 }}>
+                Tengo 18 años o más. {studio?.nombre ?? 'El estudio'} no admite menores; es una declaración tuya, no te pedimos ningún documento.
+              </span>
+            </label>
+          )}
           <button
             type="submit"
             disabled={stripeLoading !== null}

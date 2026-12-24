@@ -227,3 +227,25 @@ test('planes: una cuota sin sesión pide el correo antes de ir a pagar, y lo man
   await expect(page.getByText('Para continuar con este correo, inicia sesión. No te hemos cobrado nada.')).toBeVisible({ timeout: 15_000 });
   expect(checkouts[1].socioEmail).toBe('persona@example.com');
 });
+
+test('planes: un estudio sin menores pide declarar la edad y sigue al pago (I-038)', async ({ page }) => {
+  await abrirPlanes(page);
+  const checkouts: Record<string, unknown>[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    checkouts.push(body);
+    return r.fulfill(body.mayorDeEdad === true
+      ? { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Stripe de prueba' }) }
+      : { status: 422, contentType: 'application/json', body: JSON.stringify({ codigo: 'EDAD_NO_DECLARADA', error: 'Para darte de alta confirma que tienes 18 años o más.' }) });
+  });
+
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  const casilla = page.getByRole('checkbox', { name: /Tengo 18 años o más/ });
+  await expect(casilla).toBeVisible({ timeout: 15_000 });
+  expect(checkouts[0].mayorDeEdad).toBeUndefined();
+
+  await casilla.check();
+  await page.getByRole('button', { name: 'Continuar al pago' }).click();
+  await expect(page.getByText('Stripe de prueba')).toBeVisible({ timeout: 15_000 });
+  expect(checkouts[1].mayorDeEdad).toBe(true);
+});
