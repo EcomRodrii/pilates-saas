@@ -651,7 +651,9 @@ export async function POST(req: NextRequest) {
       ? conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }))
       : null;
   };
-  if (unSoloCobro) {
+  // El bono no se corta aquí: `prepararPagoDeClase` y `prepararCompraDePlan` saben si lo ya pagado es este mismo intento
+  // (pasan a confirmar la plaza y avisan si lleva tiempo sin entregar). Se mira igual antes de dar el client_secret.
+  if (esCobroDeCuota) {
     const previo = await otrosCobrosDeCuota(null);
     if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
   }

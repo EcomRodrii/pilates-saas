@@ -329,4 +329,6 @@ test('las dos rutas protegen el bono solo con ficha, y la app no mira reglas de 
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
   assert.match(app, /const esCobroDeBono = !!socioId && plan\.tipo === 'BONO';/);
   assert.match(app, /previo === 'libre' && esCobroDeCuota \? await cobroCuotaOnline/);
+  assert.match(app, /if \(esCobroDeCuota\) \{\n    const previo = await otrosCobrosDeCuota\(null\);/, 'el bono deja que hablen antes sus propias comprobaciones');
+  assert.match(app, /if \(!unSoloCobro\) return null;/, 'pero no recibe client_secret sin mirar los dos canales');
 });
