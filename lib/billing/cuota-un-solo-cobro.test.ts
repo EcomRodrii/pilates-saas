@@ -325,9 +325,9 @@ test('bono: si no se puede saber, o el de la app se paga al cerrarlo, no se entr
   assert.equal(await paga.llamar({ ...BONO }), 'ya-pagada');
 });
 
-test('las dos rutas protegen el bono solo con ficha, y la app no mira reglas de cuota para un bono', () => {
+test('las dos rutas protegen el bono solo con identidad demostrada, y la app no mira reglas de cuota para un bono', () => {
   const web = readFileSync('app/api/stripe/checkout/route.ts', 'utf8');
-  assert.match(web, /const esCobroDeBono = !body\.reciboId && !!body\.planId && !!socioId && tipoPlanCobrado === 'BONO';/);
+  assert.match(web, /const esCobroDeBono = !body\.reciboId && !!body\.planId && !!\(socioId \|\| emailConfirmadoDeCuota\) && tipoPlanCobrado === 'BONO';/);
   assert.match(web, /soloEstePlan: esCobroDeBono,/);
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
   assert.match(app, /const esCobroDeBono = !!socioId && plan\.tipo === 'BONO';/);

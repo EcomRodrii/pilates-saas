@@ -598,6 +598,35 @@ test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior 
   assert.equal(peticiones('POST', '/v1/payment_intents').length, 2);
 });
 
+async function comprarBonoEnLaWebSinFicha(headers: Record<string, string>, socioEmail?: string) {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  db.tablas.socios.length = 0;
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  if (!headers.authorization) comoAlumna(null);
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  const r = await llamar(POST as Manejador, '/api/stripe/checkout', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioNombre: 'Cliente', mayorDeEdad: true, ...(socioEmail ? { socioEmail } : {}) }, headers,
+  });
+  sinRechazos(r, db);
+  assert.equal(r.status, 200, contexto(r, db));
+  return unaPeticion('POST', '/v1/checkout/sessions', r, db);
+}
+
+test('2o · Bono en la web con sesión y sin ficha: va a su correo, con clave y mirando sus otros cobros', { skip: omitir }, async () => {
+  const p = await comprarBonoEnLaWebSinFicha(BEARER);
+  assert.equal(parametrosDe(p).customer_email, USUARIO.email.toLowerCase());
+  assert.ok(p.idempotencia, 'dos pestañas mandan la misma clave');
+  assert.ok(peticiones('GET', '/v1/checkout/sessions').length >= 2, 'la guarda lista antes y después de crear');
+});
+
+test('2p · Bono en la web sin sesión, o con otro correo escrito: no se usa el de nadie', { skip: omitir }, async () => {
+  assert.equal(parametrosDe(await comprarBonoEnLaWebSinFicha({})).customer_email, undefined);
+  assert.equal(peticiones('GET', '/v1/checkout/sessions').length, 0);
+  assert.equal(parametrosDe(await comprarBonoEnLaWebSinFicha(BEARER, 'otra@example.com')).customer_email, 'otra@example.com');
+  assert.equal(peticiones('GET', '/v1/checkout/sessions').length, 0);
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 3 y 4. Guardar, cambiar y quitar la tarjeta
 // ─────────────────────────────────────────────────────────────────────────────

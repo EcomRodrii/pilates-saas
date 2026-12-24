@@ -244,7 +244,7 @@ export async function POST(req: NextRequest) {
   // Normalizado UNA vez y el MISMO en la clave de idempotencia (`claveCheckoutPlanModoA`
   // ya lo normalizaba) y en los parámetros de la sesión (`customer_email`): con otras
   // mayúsculas, el mismo intento iba con otros parámetros → `idempotency_error`.
-  const socioEmail = typeof body.socioEmail === 'string' && body.socioEmail.trim()
+  let socioEmail = typeof body.socioEmail === 'string' && body.socioEmail.trim()
     ? body.socioEmail.trim().toLowerCase()
     : null;
 
@@ -528,6 +528,15 @@ export async function POST(req: NextRequest) {
         ));
       }
     }
+    // Primer bono con la sesión abierta y aún sin ficha: la web no manda el correo, y sin él no había ni clave ni
+    // guarda de un solo cobro (dos pestañas, dos cargos). El correo de su sesión ya está demostrado.
+    if (!socioId && plan.tipo === 'BONO') {
+      const correo = (await verificarUsuarioSupabase(req))?.email.toLowerCase() ?? null;
+      if (correo && (!socioEmail || socioEmail === correo)) {
+        socioEmail = correo;
+        emailConfirmadoDeCuota = correo;
+      }
+    }
     // «Clase de prueba»: la MISMA puerta que su gemelo /api/public/checkout-embebido.
     const rechazoPrueba = await rechazoCompraPrueba(admin, {
       studioId: body.studioId, plan: { es_prueba: plan.es_prueba, precio: plan.precio },
@@ -793,9 +802,9 @@ export async function POST(req: NextRequest) {
   // Una cuota, un solo cobro (I-033). Aquí, antes de reservar matrícula o plaza: si ya pagó una y aún no se ha
   // entregado, no se abre otra. Las demás abiertas se caducan al final, ya creada la que se devuelve.
   const esCobroDeCuota = !body.reciboId && !!body.planId && tipoPlanCobrado === 'MENSUAL';
-  // Un bono con ficha, igual: un solo cobro pagable de ESE bono entre la app y la web. Sin ficha queda fuera: falta
-  // probar de quién es el correo, y un correo escrito sin más dejaría caducar el pago de otra persona.
-  const esCobroDeBono = !body.reciboId && !!body.planId && !!socioId && tipoPlanCobrado === 'BONO';
+  // Un bono, igual: un solo cobro pagable de ESE bono entre la app y la web, con ficha o con el correo de su sesión.
+  // Sin sesión queda fuera: un correo escrito sin más dejaría caducar el pago de otra persona.
+  const esCobroDeBono = !body.reciboId && !!body.planId && !!(socioId || emailConfirmadoDeCuota) && tipoPlanCobrado === 'BONO';
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     soloEstePlan: esCobroDeBono,
