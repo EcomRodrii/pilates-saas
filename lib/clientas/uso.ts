@@ -217,7 +217,7 @@ export const DEFINICION_FRECUENCIA =
 export const OPCIONES_CONSTANCIA: { id: Constancia; texto: string; definicion: string }[] = [
   {
     id: 'SIN_VENIR', texto: `Lleva ${SEMANAS_SIN_VENIR} semanas o más sin venir`,
-    definicion: `Vino en las últimas ${SEMANAS_USO} semanas, pero no en las ${SEMANAS_SIN_VENIR} últimas semanas completas (la semana en curso no cuenta hasta que acaba). Para quien hace más que no viene, «Sin venir en 30 días» en «Más filtros».`,
+    definicion: `Vino en las últimas ${SEMANAS_USO} semanas, pero no en las ${SEMANAS_SIN_VENIR} últimas semanas completas (la semana en curso no cuenta hasta que acaba). Para quien hace más que no viene, «Sin venir en 30 días» en «Más filtros» (solo activas); a quien ya no renueva, en «Sin renovar» o «Inactiva».`,
   },
   {
     id: 'TODAS', texto: 'Viene todas las semanas',

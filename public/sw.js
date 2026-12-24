@@ -5,13 +5,10 @@
    1. Web Push (Notification Engine, PR2) — lo de siempre, intacto: muestra la
       notificación al recibir un push y abre su deep link al pulsarla.
 
-   2. Caché de lectura de la Student PWA (app/portal/<slug>) — nuevo. Viene del
-      `public/sw.js` del paquete de diseño, FUSIONADO aquí en vez de sustituir
-      este fichero: reemplazarlo habría dejado sin avisos a todo el producto.
+   2. La pantalla de «sin conexión» de la Student PWA (app/portal/<slug>).
 
-   ⚠️ REGLA QUE NO SE TOCA: solo se cachean GET, y solo de la app de la alumna.
-   Nunca POST (reservar, cancelar, pagar), nunca `/api/`, nunca nada con
-   `Authorization`. Una reserva servida de caché sería una reserva inventada.
+   ⚠️ REGLA QUE NO SE TOCA: aquí no se guarda ninguna página ni respuesta de
+   nadie. Una reserva servida de caché sería una reserva inventada.
 */
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -91,15 +88,15 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // ───────────────────────────────────────────────────────────────────────────
-// 2. Caché de la Student PWA
+// 2. Sin conexión (Student PWA)
 //
-// Estrategia: network-first con respaldo de caché, y `/portal/offline` cuando
-// ni una ni otra. Network-first y no cache-first porque el horario y el aforo
-// cambian por minutos: servir una clase llena desde caché haría que la alumna
-// pulse «Reservar» para que el servidor la rechace.
+// Solo se guarda `/portal/offline`, que no lleva datos de nadie. Las páginas NO:
+// una portada con clave de acceso se vería sin red después de caducar el pase o
+// de cambiar de sesión, y guardadas no servían (sin `_next` ni datos).
 // ───────────────────────────────────────────────────────────────────────────
 
-const CACHE = 'tentare-student-v1';
+// Cambiar el nombre borra en `activate` lo que las versiones anteriores guardaron.
+const CACHE = 'tentare-student-v2';
 const OFFLINE_URL = '/portal/offline';
 
 self.addEventListener('install', (event) => {
@@ -119,47 +116,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/** ¿Esta petición se puede guardar? Lista blanca, no lista negra. */
-function cacheable(request) {
-  if (request.method !== 'GET') return false;
-
-  const url = new URL(request.url);
-  // Solo el propio origen: nada de terceros.
-  if (url.origin !== self.location.origin) return false;
-  // Solo la app de la alumna. El panel, la landing y /reservar quedan fuera:
-  // este SW no estaba en su camino y meterlo ahí sería un cambio de
-  // comportamiento que nadie ha pedido.
-  if (!url.pathname.startsWith('/portal/')) return false;
-  // Nunca las APIs: llevan datos de la socia y su frescura importa.
-  if (url.pathname.startsWith('/api/')) return false;
-  // Ni nada que viaje autenticado.
-  if (request.headers.has('authorization')) return false;
-
-  return true;
-}
-
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (!cacheable(request)) return;   // sin respondWith: va a la red tal cual
+  // Solo las navegaciones de la app de la alumna; todo lo demás va a la red tal cual.
+  if (request.method !== 'GET' || request.mode !== 'navigate') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith('/portal/')) return;
 
   event.respondWith(
-    fetch(request)
-      .then((respuesta) => {
-        // Solo se guardan respuestas completas y correctas. Un 404 o una
-        // respuesta parcial en caché es peor que no tener nada.
-        if (respuesta && respuesta.ok && respuesta.status === 200) {
-          const copia = respuesta.clone();
-          caches.open(CACHE).then((c) => c.put(request, copia));
-        }
-        return respuesta;
-      })
-      .catch(() =>
-        caches.match(request).then((guardada) => {
-          if (guardada) return guardada;
-          // Navegación sin red y sin copia: la pantalla de respaldo.
-          if (request.mode === 'navigate') return caches.match(OFFLINE_URL);
-          return Response.error();
-        }),
-      ),
+    fetch(request).catch(() => caches.match(OFFLINE_URL).then((r) => r || Response.error())),
   );
 });
