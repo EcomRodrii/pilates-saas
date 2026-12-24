@@ -197,3 +197,16 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
     }));
   } catch { /* cerrar sesión no puede depender de esto */ }
 }
+
+/**
+ * Lo mismo desde el widget de reservas, que comparte la sesión del portal. En la
+ * web de un estudio (otro origen) no hace nada: los registros y la ruta serían suyos.
+ * Va aquí, y no con `lib/student/push`, porque el bundle del widget no puede arrastrar Next.
+ */
+export async function soltarPushDelPortal(baseUrl: string, token: () => Promise<string | undefined>): Promise<void> {
+  if (typeof location === 'undefined' || (baseUrl && new URL(baseUrl, location.href).origin !== location.origin)) return;
+  await soltarDispositivoEnServidor(async (): Promise<Record<string, string>> => {
+    const t = await token();
+    return t ? { Authorization: `Bearer ${t}` } : {};
+  }, 'alumna');
+}

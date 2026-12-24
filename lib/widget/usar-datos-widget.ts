@@ -303,10 +303,11 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
   }, [socia, datos.studioId, recargar, baseUrl]);
 
   const logout = useCallback(async () => {
-    await import('@/lib/student/push').then((m) => m.soltarPushDeLaCuenta()).catch(() => undefined);
+    await import('@/lib/notifications/push-client').then((m) => m.soltarPushDelPortal(baseUrl,
+      async () => (await supabasePortal.auth.getSession()).data.session?.access_token)).catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
     refrescarSesion();
-  }, [refrescarSesion]);
+  }, [refrescarSesion, baseUrl]);
 
   // Fase 3 (Booking Engine — checkout embebido): crea el PaymentIntent que
   // <CheckoutEmbebido> confirma dentro del Shadow Root. Requiere sesión —

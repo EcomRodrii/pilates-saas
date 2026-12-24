@@ -215,9 +215,10 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
   }, [baseUrl]);
 
   const logout = useCallback(async () => {
-    await import('@/lib/student/push').then((m) => m.soltarPushDeLaCuenta()).catch(() => undefined);
+    await import('@/lib/notifications/push-client').then((m) => m.soltarPushDelPortal(baseUrl,
+      async () => (await supabasePortal.auth.getSession()).data.session?.access_token)).catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
-  }, []);
+  }, [baseUrl]);
 
   return { acceder, registrar, logout };
 }
