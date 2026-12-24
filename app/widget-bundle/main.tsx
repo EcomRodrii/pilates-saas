@@ -196,6 +196,17 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
   const [checkoutEstado, setCheckoutEstado] = useState<'idle' | 'cargando' | 'listo' | 'error'>('idle');
   const checkoutModRef = useRef<typeof import('./checkout-entry') | null>(null);
   const checkoutContainerRef = useRef<HTMLDivElement | null>(null);
+  // El desmontaje cuelga del propio `div`: cuando React lo quita, el `ref` ya es
+  // `null` para un efecto, y el checkout se quedaba vivo (con su formulario de
+  // Stripe colgando de la web del estudio).
+  const huecoCheckout = useCallback((el: HTMLDivElement | null) => {
+    checkoutContainerRef.current = el;
+    if (!el) return;
+    return () => {
+      checkoutContainerRef.current = null;
+      queueMicrotask(() => checkoutModRef.current?.unmountListaPlanes(el));
+    };
+  }, []);
   // Con la verificación en dos pasos activada y sin pasarla, no es un walk-in:
   // el formulario le pide el código de la app (ver `FormularioAccesoWidget`).
   const walkInSinFicha = autenticado && !socia && !segundoPaso;
@@ -312,12 +323,6 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
     };
     mod.mountListaPlanes(contenedor, props);
   });
-  useEffect(() => {
-    if (planesAbiertos) return;
-    const mod = checkoutModRef.current;
-    const contenedor = checkoutContainerRef.current;
-    if (mod && contenedor) mod.unmountListaPlanes(contenedor);
-  }, [planesAbiertos]);
 
   // 3DS forzado a salir (poco común, ver checkout-embebido.tsx): vuelve a la
   // MISMA página del estudio con este marcador — se lee una vez al montar y
@@ -428,7 +433,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
               Este `<div>` SIEMPRE está en el árbol mientras `planesAbiertos`
               (nunca condicionado a `checkoutEstado`): el efecto de arriba
               necesita el nodo montado ANTES de poder pintar dentro de él. */}
-          <div ref={checkoutContainerRef} />
+          <div ref={huecoCheckout} />
           {checkoutEstado === 'cargando' && (
             <p style={{ textAlign: 'center', fontSize: 12.5, color: t.muted, padding: '24px 0' }}>Cargando…</p>
           )}

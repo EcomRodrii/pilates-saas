@@ -53,3 +53,9 @@ test('el formulario de tarjeta del pago embebido se monta a través de este nodo
   const fuente = readFileSync(new URL('../../components/checkout-widget/checkout-embebido.tsx', import.meta.url), 'utf8');
   assert.match(fuente, /nodoTarjeta && createPortal\(\s*<PaymentElement/);
 });
+
+test('el widget desmonta el checkout cuando desaparece su contenedor, no desde un efecto con el ref ya vacío', () => {
+  const fuente = readFileSync(new URL('../../app/widget-bundle/main.tsx', import.meta.url), 'utf8');
+  assert.match(fuente, /<div ref=\{huecoCheckout\} \/>/);
+  assert.match(fuente, /queueMicrotask\(\(\) => checkoutModRef\.current\?\.unmountListaPlanes\(el\)\)/);
+});
