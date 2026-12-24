@@ -41,7 +41,7 @@ export function Jornada() {
       });
     } catch (e) {
       if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') { alCaducar(); return; }
-      setAviso({ mal: true, texto: e instanceof ErrorGestion ? e.message : 'No hemos podido registrarlo. Inténtalo de nuevo.' });
+      setAviso({ mal: true, texto: e instanceof ErrorGestion ? e.message : 'No hemos podido registrarlo. Inténtalo de nuevo.' }); // toast-no-es-error: es un aviso en pantalla, en rojo
     }
     setEnviando(false);
   };

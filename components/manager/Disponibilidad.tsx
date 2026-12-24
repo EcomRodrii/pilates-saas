@@ -50,7 +50,7 @@ export function Disponibilidad() {
       setAviso({ mal: false, texto: 'Disponibilidad guardada' });
     } catch (e) {
       if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') { alCaducar(); return; }
-      setAviso({ mal: true, texto: e instanceof ErrorGestion ? e.message : 'No hemos podido guardarla. Vuelve a intentarlo.' });
+      setAviso({ mal: true, texto: e instanceof ErrorGestion ? e.message : 'No hemos podido guardarla. Vuelve a intentarlo.' }); // toast-no-es-error: es un aviso en pantalla, en rojo
     }
     setGuardando(false);
   };

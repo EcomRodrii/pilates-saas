@@ -189,6 +189,27 @@ test('instructor: sus clientes, la ficha y la salud solo cuando la pide', async 
   expect(registro.sinSembrar).toEqual([]);
 });
 
+test('instructor: si el estudio exige la verificación en dos pasos, la salud pide activarla', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR' });
+  await page.route('**/api/portal/instructora/alumnas', (r) => {
+    const b = r.request().postDataJSON() as { accion: string };
+    const json = (body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (b.accion === 'listar') return json({ alumnas: [{ socioId: 's1', nombre: 'Laura M.', fotoUrl: null, primeraClase: false, proxima: null }] });
+    if (b.accion === 'ficha') return json({ socioId: 's1', nombre: 'Laura M.', fotoUrl: null, primeraClase: false, tieneCuenta: false, proximas: [], pasadas: [] });
+    return json({ error: 'Tu estudio pide la verificación en dos pasos.', codigo: 'doble_factor_requerido' }, 403);
+  });
+  await page.goto('/manager/clientes');
+  await page.getByTestId('mi-cliente').tap({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Ver sus avisos de salud' }).tap();
+
+  const seccion = page.getByTestId('salud-cliente');
+  await expect(seccion.getByRole('alert')).toContainText('verificación en dos pasos');
+  await expect(seccion.getByRole('link', { name: 'Activar la verificación' }))
+    .toHaveAttribute('href', '/verificar-acceso?activar=1&volver=/manager/clientes');
+  await expect(page.getByTestId('aviso-salud')).toHaveCount(0);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
 test('instructor: desde «Más» ficha, apunta una ausencia y marca su disponibilidad', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'INSTRUCTOR' });
   const escrito: string[] = [];

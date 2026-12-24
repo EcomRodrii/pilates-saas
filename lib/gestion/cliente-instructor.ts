@@ -6,6 +6,7 @@
 
 import { comprobar, ErrorGestion, post, type SesionGestion } from '@/lib/gestion/cliente';
 import { mensajeSeguro } from '@/lib/errores';
+import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { leerRespuestaFichaje, type RespuestaFichaje } from '@/lib/student/fichaje-respuesta';
 import type { AlumnaResumen, FichaAlumna } from '@/lib/student/alumnas-instructora';
 import type { AusenciaVista, TipoAusencia } from '@/lib/student/perfil-instructora';
@@ -19,6 +20,10 @@ const ruta = (nombre: 'fichaje' | 'ausencias' | 'disponibilidad' | 'alumnas' | '
 
 async function leer(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   const res = await post(ruta(nombre), { slug: s.slug, ...cuerpo });
+  if (res.status === 403) {
+    const d = await res.clone().json().catch(() => null) as { codigo?: string } | null;
+    if (d?.codigo === CODIGO_SEGUNDO_PASO) throw new ErrorGestion('servidor', CODIGO_SEGUNDO_PASO);
+  }
   comprobar(res, `instructora/${nombre}`);
   return await res.json().catch(() => ({})) as Record<string, unknown>;
 }

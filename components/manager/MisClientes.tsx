@@ -12,6 +12,7 @@ import { Cabecera, Esqueleto, Seccion, Vacio } from './piezas';
 import { Fallo, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
+import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { guardarNota, leerMiCliente, leerMisClientes, leerSaludDeCliente, type NotaDeSalud } from '@/lib/gestion/cliente-instructor';
 import { textoEstadoClaseAlumna, type ClaseConAlumna } from '@/lib/student/alumnas-instructora';
 import { TEXTO_SEVERIDAD, TEXTO_ZONA, type SaludAlumna } from '@/lib/datos-salud/salud-para-instructora';
@@ -107,6 +108,8 @@ function Salud({ socioId, clases }: { socioId: string; clases: ClaseConAlumna[] 
   const [salud, setSalud] = useState<SaludAlumna | null>(null);
   const [abriendo, setAbriendo] = useState(false);
   const [fallo, setFallo] = useState(false);
+  // El estudio exige la verificación en dos pasos y esta cuenta no la tiene: se ofrece activarla.
+  const [pideVerificacion, setPideVerificacion] = useState(false);
 
   const abrir = async () => {
     setAbriendo(true);
@@ -115,7 +118,8 @@ function Salud({ socioId, clases }: { socioId: string; clases: ClaseConAlumna[] 
       setSalud(await leerSaludDeCliente(sesion, socioId));
     } catch (e) {
       if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') { alCaducar(); return; }
-      setFallo(true);
+      if (e instanceof ErrorGestion && e.message === CODIGO_SEGUNDO_PASO) setPideVerificacion(true);
+      else setFallo(true);
     }
     setAbriendo(false);
   };
@@ -128,10 +132,15 @@ function Salud({ socioId, clases }: { socioId: string; clases: ClaseConAlumna[] 
         <h2 className="gm-seccion-titulo">Salud</h2>
         <p className="gm-nota">Sus avisos para adaptar la clase y tus notas. El estudio apunta que los has consultado.</p>
         {fallo && <p role="alert" className="gm-nota" data-error>No hemos podido abrir sus avisos de salud. Vuelve a intentarlo.</p>}
+        {pideVerificacion && <p role="alert" className="gm-nota">Tu estudio pide la verificación en dos pasos para ver datos de salud.</p>}
         <div className="gm-formulario-pie">
-          <button type="button" className="gm-boton-secundario" disabled={!enLinea || abriendo} onClick={() => void abrir()}>
-            {abriendo ? 'Abriendo…' : 'Ver sus avisos de salud'}
-          </button>
+          {pideVerificacion ? (
+            <Link className="gm-boton-secundario" href="/verificar-acceso?activar=1&volver=/manager/clientes">Activar la verificación</Link>
+          ) : (
+            <button type="button" className="gm-boton-secundario" disabled={!enLinea || abriendo} onClick={() => void abrir()}>
+              {abriendo ? 'Abriendo…' : 'Ver sus avisos de salud'}
+            </button>
+          )}
         </div>
       </section>
     );

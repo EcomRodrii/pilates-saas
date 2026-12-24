@@ -28,7 +28,7 @@ export function Ofertas({ alAceptar }: { alAceptar: () => void }) {
       if (accion === 'aceptar') alAceptar();
     } catch (e) {
       if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') { alCaducar(); return; }
-      setAviso({ mal: true, texto: e instanceof ErrorGestion ? e.message : 'No hemos podido registrar tu respuesta.' });
+      setAviso({ mal: true, texto: e instanceof ErrorGestion ? e.message : 'No hemos podido registrar tu respuesta.' }); // toast-no-es-error: es un aviso en pantalla, en rojo
     }
     setEnviando(false);
     reintentar();

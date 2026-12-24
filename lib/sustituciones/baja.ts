@@ -93,7 +93,14 @@ export async function crearBaja(
   const { data: existente } = await admin
     .from('sustituciones').select('*')
     .eq('sesion_id', sesionId).not('estado', 'in', ESTADOS_INACTIVOS).maybeSingle();
-  if (existente) return { ok: true, sustitucion: existente, yaExistia: true };
+  if (existente) {
+    // Quien aceptó cubrirla es ahora quien la da: su «no puedo» no es la baja de antes y no se puede
+    // registrar otra (una activa por clase). Decirle que «ya estaba avisado» dejaba la clase sin nadie.
+    if (params.soloSiInstructorEs && existente.estado === 'confirmada' && existente.sustituta_final_id === params.soloSiInstructorEs) {
+      return { ok: false, error: 'Te comprometiste a cubrir esta clase. Para dejarla, avisa directamente al estudio.', status: 409 };
+    }
+    return { ok: true, sustitucion: existente, yaExistia: true };
+  }
 
   // Modo de autonomía del estudio (0039), degradado por plan: autónomo y
   // vacaciones son del plan Estudio+ (lo que anuncia la página de precios). Si
