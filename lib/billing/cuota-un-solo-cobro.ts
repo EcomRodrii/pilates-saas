@@ -3,6 +3,9 @@
 // entregar (webhook que aún no ha llegado); después de crearla se caducan TODAS las demás de cuota de esa persona
 // —cualquier plan mensual, cualquier código—, así que solo queda pagable la que se devuelve.
 //
+// Con `soloEstePlan` la misma regla protege un BONO: nunca dos cobros pagables del MISMO bono. Otro bono, u otro igual
+// una vez entregado el anterior, sí se puede comprar: comprar dos a propósito es legítimo.
+//
 // Vale para los DOS canales: la web abre sesiones de Checkout y la app, PaymentIntents anotados en
 // `compras_plan_abiertas` / `pagos_clase`. Cada canal, ya creado y anotado el suyo, cierra todo lo demás: así al
 // menos uno de dos simultáneos ve al otro (en el peor caso se cierran los dos, nunca quedan dos pagables).
@@ -49,8 +52,8 @@ const VIDA_SESION_S = 25 * 3600;
 // recientes. No se corta la venta por volumen: un estudio con muchos pagos se quedaría sin vender cuotas.
 export const TECHO_SESIONES_DE_CUOTA = 1000;
 
-/** `null` = no se ha podido leer. */
-async function cobrosDeAppDe(admin: SupabaseClient, studioId: string, socioId: string) {
+/** `null` = no se ha podido leer. `soloPlanId`: solo los cobros de ese plan (bono); sin él, los de cuota. */
+async function cobrosDeAppDe(admin: SupabaseClient, studioId: string, socioId: string, soloPlanId: string | null) {
   const [compras, clases] = await Promise.all([
     admin.from('compras_plan_abiertas').select('id, plan_id, payment_intent_id')
       .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'ABIERTA'),
@@ -65,6 +68,7 @@ async function cobrosDeAppDe(admin: SupabaseClient, studioId: string, socioId: s
     ...((clases.data ?? []) as Fila[]).filter((f) => !f.referencia_stripe?.startsWith('cs_')).map((f) => ({ ...f, canal: 'clase' as const })),
   ].flatMap((f) => (f.payment_intent_id ? [{ ...f, payment_intent_id: f.payment_intent_id }] : []));
   if (filas.length === 0) return [];
+  if (soloPlanId) return filas.filter((f) => f.plan_id === soloPlanId);
   const { data, error } = await admin.from('planes_tarifa').select('id')
     .eq('studio_id', studioId).eq('tipo', 'MENSUAL').in('id', [...new Set(filas.map((f) => f.plan_id))]);
   if (error) return null;
@@ -81,6 +85,8 @@ export async function cerrarCobrosAnterioresDeCuota(
     /** El que se va a devolver a quien paga (`cs_…` o `pi_…`); `null` antes de crearlo (entonces no se cierra nada). */
     cobroActual: string | null;
     ahoraMs?: number;
+    /** Bono: «el mismo cobro» es solo el de `planId`, no el de cualquier cuota. */
+    soloEstePlan?: boolean;
   },
 ): Promise<CobroPrevio> {
   if (!p.socioId && !p.emailVerificado) return 'libre';
@@ -91,7 +97,8 @@ export async function cerrarCobrosAnterioresDeCuota(
   const esSuya = (s: SesionDeCuota) => {
     const m = s.metadata ?? {};
     // `planId`: las sesiones abiertas antes de marcar las cuotas con `cuota`.
-    if (s.id === p.cobroActual || m.studioId !== p.studioId || m.reciboId || (m.cuota !== '1' && m.planId !== p.planId)) return false;
+    const mismaCompra = m.planId === p.planId || (!p.soloEstePlan && m.cuota === '1');
+    if (s.id === p.cobroActual || m.studioId !== p.studioId || m.reciboId || !mismaCompra) return false;
     // Con ficha en la sesión manda la ficha; sin ella (la abrió sin entrar), su correo confirmado.
     return m.socioId ? m.socioId === ficha : !!email && s.customer_email?.toLowerCase() === email;
   };
@@ -137,7 +144,7 @@ export async function cerrarCobrosAnterioresDeCuota(
       if (error) return 'no-se-sabe';
       if (!data) return 'ya-pagada';
     }
-    const deApp = ficha ? await cobrosDeAppDe(admin, p.studioId, ficha) : [];
+    const deApp = ficha ? await cobrosDeAppDe(admin, p.studioId, ficha, p.soloEstePlan ? p.planId : null) : [];
     if (!deApp) return 'no-se-sabe';
     for (const c of deApp) {
       if (c.payment_intent_id === p.cobroActual) continue;

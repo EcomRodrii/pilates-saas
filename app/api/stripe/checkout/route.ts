@@ -785,7 +785,12 @@ export async function POST(req: NextRequest) {
   // Una cuota, un solo cobro (I-033). Aquí, antes de reservar matrícula o plaza: si ya pagó una y aún no se ha
   // entregado, no se abre otra. Las demás abiertas se caducan al final, ya creada la que se devuelve.
   const esCobroDeCuota = !body.reciboId && !!body.planId && tipoPlanCobrado === 'MENSUAL';
+  // Un bono con ficha, igual: un solo cobro pagable de ESE bono entre la app y la web. Sin ficha queda fuera: falta
+  // probar de quién es el correo, y un correo escrito sin más dejaría caducar el pago de otra persona.
+  const esCobroDeBono = !body.reciboId && !!body.planId && !!socioId && tipoPlanCobrado === 'BONO';
+  const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
+    soloEstePlan: esCobroDeBono,
     cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
     emailVerificado: emailConfirmadoDeCuota, cobroActual: sesionActual,
     app: cobrosDeApp(admin, stripe, studio.stripe_account_id!, body.studioId!),
@@ -793,7 +798,7 @@ export async function POST(req: NextRequest) {
   const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
     : NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
-  if (esCobroDeCuota) {
+  if (unSoloCobro) {
     const previo = await otrosCobrosDeCuota(null);
     if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
   }
@@ -1350,7 +1355,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (esCobroDeCuota) {
+    if (unSoloCobro) {
       const previo = await otrosCobrosDeCuota(session.id);
       // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
       const yaTiene = previo === 'libre' ? await volverAMirarSusCuotas?.() : null;

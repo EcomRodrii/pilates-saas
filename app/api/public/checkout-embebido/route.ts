@@ -623,20 +623,22 @@ export async function POST(req: NextRequest) {
   // Una cuota, un solo cobro entre la app y la web (I-033, lib/billing/cuota-un-solo-cobro.ts): si ya pagó una sin
   // entregar no se abre otra, y antes de dar un client_secret se cierra cualquier otro cobro de cuota suyo.
   const esCobroDeCuota = !!socioId && plan.tipo === 'MENSUAL';
+  const esCobroDeBono = !!socioId && plan.tipo === 'BONO';
+  const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   const cobros = cobrosDeApp(admin, stripe, stripeAccount, body.studioId);
   const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     cuenta: stripeAccount, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
-    emailVerificado: emailDeSesion, app: cobros, cobroActual,
+    emailVerificado: emailDeSesion, app: cobros, cobroActual, soloEstePlan: esCobroDeBono,
   });
   const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
     : NextResponse.json({ error: MENSAJE_PAGO_SIN_COMPROBAR }, { status: 503 }));
   // `null` = se puede entregar. Si no, el propio también se cierra (otra pantalla puede tener su client_secret).
   const descartarSiHayOtroCobroDeCuota = async (piId: string, propia: { canal: 'compra' | 'clase'; id: string } | null) => {
-    if (!esCobroDeCuota) return null;
+    if (!unSoloCobro) return null;
     const previo = await otrosCobrosDeCuota(piId);
     // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
-    const yaTiene = previo === 'libre' ? await cobroCuotaOnline(admin, entradaCuota) : null;
+    const yaTiene = previo === 'libre' && esCobroDeCuota ? await cobroCuotaOnline(admin, entradaCuota) : null;
     if (previo === 'libre' && yaTiene?.tipo !== 'rechazo') return null;
     try {
       if (propia) await cobros.cerrar(propia.canal, propia.id, piId);
@@ -649,7 +651,7 @@ export async function POST(req: NextRequest) {
       ? conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }))
       : null;
   };
-  if (esCobroDeCuota) {
+  if (unSoloCobro) {
     const previo = await otrosCobrosDeCuota(null);
     if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
   }
