@@ -2,7 +2,7 @@
 
 import { requireAuthInServerAction } from '@/lib/auth-server-action';
 import {
-  getThemePublicado,
+  getThemePublicado, getThemePublicadoEstricto,
   getThemeBorrador,
   guardarBorradorTheme,
   faviconPermitido,
@@ -18,11 +18,11 @@ import { ErrorAccion } from '@/lib/actions/errores';
 /**
  * Server Action: obtener tema PUBLICADO o BORRADOR del estudio autenticado.
  */
-export async function getThemeAction(draft: boolean = false) {
+export async function getThemeAction(draft: boolean = false, estricto = false) {
   const sesion = await requireAuthInServerAction();
   const theme = draft
     ? await getThemeBorrador(sesion.studioId)
-    : await getThemePublicado(sesion.studioId);
+    : await (estricto ? getThemePublicadoEstricto : getThemePublicado)(sesion.studioId);
   return theme;
 }
 

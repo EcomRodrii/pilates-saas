@@ -3425,7 +3425,7 @@ export default function ReservarPage() {
           La caja sigue siendo UNA, con el `order` del horario: la barra, la
           portada, la cabecera compacta del widget y las pestañas se mueven
           juntas. En el widget incrustado nada de esto cambia. */}
-      <div style={{ order: orden('horario'), position: 'relative', overflow: 'hidden', background: embedMode ? 'var(--portal-bg)' : undefined }}>
+      <div data-editor-seccion="horario" style={{ order: orden('horario'), position: 'relative', overflow: 'hidden', background: embedMode ? 'var(--portal-bg)' : undefined }}>
         {!embedMode && (portadaVisible ? (
           <PortadaReservar
             // Sin estudio todavía, sin foto: la de por defecto y luego la suya
@@ -4202,7 +4202,7 @@ export default function ReservarPage() {
       {/* Con `?prueba=1` tampoco en la página completa (enlace/botón): la
           clase suelta a su precio competiría con la oferta de al lado. */}
       {!enVistaReserva && haySeccionBonos && (
-        <div id="bonos-membresias" style={{ order: orden('bonos'), borderTop: '1px solid var(--portal-surface-2)', padding: `${cq(30, 3.6, 50)} ${cq(20, 3.8, 48)}` }}>
+        <div id="bonos-membresias" data-editor-seccion="bonos" style={{ order: orden('bonos'), borderTop: '1px solid var(--portal-surface-2)', padding: `${cq(30, 3.6, 50)} ${cq(20, 3.8, 48)}` }}>
           {contenidoPlanes}
         </div>
       )}
@@ -4219,7 +4219,7 @@ export default function ReservarPage() {
 
           El título solo no basta: un encabezado sobre nada es peor que nada. */}
       {!enVistaReserva && !vistaUnica && seccionVisible('sobre') && textosReservar.sobreTexto && (
-        <div style={{ order: orden('sobre'), borderTop: '1px solid var(--portal-surface-2)', padding: `${cq(30, 3.6, 50)} ${cq(20, 3.8, 48)}` }}>
+        <div data-editor-seccion="sobre" style={{ order: orden('sobre'), borderTop: '1px solid var(--portal-surface-2)', padding: `${cq(30, 3.6, 50)} ${cq(20, 3.8, 48)}` }}>
           <div style={{ maxWidth: 720, marginInline: 'auto', textAlign: 'center' }}>
             {textosReservar.sobreTitulo && (
               <h2 style={{ fontFamily: serif, fontWeight: pesoTitular('normal'), fontSize: cq(22, 2.6, 34), lineHeight: 1.15, marginBottom: 14 }}>
@@ -4239,7 +4239,7 @@ export default function ReservarPage() {
       )}
 
       {!enVistaReserva && !vistaUnica && seccionVisible('cifras') && mereceBanda(cifras) && (
-        <div style={{ order: orden('cifras'), borderTop: '1px solid var(--portal-surface-2)', padding: `${cq(26, 3, 38)} ${cq(20, 3.8, 48)} 0` }}>
+        <div data-editor-seccion="cifras" style={{ order: orden('cifras'), borderTop: '1px solid var(--portal-surface-2)', padding: `${cq(26, 3, 38)} ${cq(20, 3.8, 48)} 0` }}>
           <div style={{ maxWidth: 1280, marginInline: 'auto', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: cq(28, 4, 60) }}>
             {cifras.map(c => (
               <div key={c.id} style={{ textAlign: 'center' }}>
@@ -4254,7 +4254,7 @@ export default function ReservarPage() {
       {/* Bloques del catálogo añadidos desde el editor — cada uno en su propia
           posición de `order`, entre las 6 secciones de siempre. */}
       {!vistaUnica && bloquesCatalogo.map((b) => (
-        <div key={b.id} style={{ order: orden(b.id) }}>
+        <div key={b.id} data-editor-seccion={b.id} style={{ order: orden(b.id) }}>
           <BloqueReservarRender bloque={b} slug={slug} />
         </div>
       ))}
@@ -4263,7 +4263,7 @@ export default function ReservarPage() {
           así que la página suelta conserva su pie con los legales pase lo que
           pase. Ahí es el único sitio donde vive esa información. */}
       {!enVistaReserva && !vistaUnica && !apariencia.ocultarPie && seccionVisible('contacto') && (
-      <footer style={{ order: orden('contacto'), borderTop: '1px solid var(--portal-surface-2)', marginTop: 40, padding: `${cq(28, 3, 40)} ${cq(20, 3.8, 48)}` }}>
+      <footer data-editor-seccion="contacto" style={{ order: orden('contacto'), borderTop: '1px solid var(--portal-surface-2)', marginTop: 40, padding: `${cq(28, 3, 40)} ${cq(20, 3.8, 48)}` }}>
         <div style={{ maxWidth: 1280, marginInline: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, textAlign: 'center' }}>
           <EnlaceRegalo slug={slug} />
           {/* ¿Dudas? — teléfono y email del estudio. Cada uno se pinta SOLO si

@@ -95,6 +95,11 @@ export const INTERRUPTORES = {
    * `INICIO_ADAPTATIVO=off` devuelve el Inicio anterior (chat o resumen).
    */
   inicioAdaptativo: 'INICIO_ADAPTATIVO',
+  /**
+   * El editor de la página de reservas con la disposición del editor de temas de Shopify (24-dic-2026):
+   * árbol de secciones, vista previa real y ajustes a la derecha. Apagado de serie.
+   */
+  editorWeb: 'EDITOR_PAGINA_RESERVAS',
 } as const;
 
 export type Interruptor = keyof typeof INTERRUPTORES;

@@ -185,6 +185,14 @@ export const getBloquesPublicado = cache(async (studioId: string, pantalla: Pant
   return resolveLayout(await leerConfig(admin, alcance)).bloques[pantalla].publicado;
 });
 
+/** Los publicados, para el editor que va a guardar encima: un fallo de lectura lanza, no devuelve los de fábrica. */
+export async function getBloquesPublicadoEstricto(studioId: string, pantalla: PantallaId): Promise<BloqueHome[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin || !studioId) throw new Error('LAYOUT_SIN_ADMIN');
+  const alcance = await alcanceDe(admin, studioId, true);
+  return resolveLayout(await leerConfig(admin, alcance, true)).bloques[pantalla].publicado;
+}
+
 /** Guarda (reemplaza) el BORRADOR de bloques de una pantalla. No toca lo publicado ni las demás pantallas. */
 export async function guardarBloquesBorrador(studioId: string, pantalla: PantallaId, bloques: BloqueHome[]): Promise<BloqueHome[]> {
   const admin = getSupabaseAdmin();

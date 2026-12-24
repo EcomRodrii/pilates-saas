@@ -86,6 +86,18 @@ export const getThemePublicado = cache(async (studioId: string): Promise<ThemeCo
   return themeDesdePreset(admin, studioId);
 });
 
+/**
+ * El publicado, para un formulario que va a guardar encima: si la lectura falla,
+ * lanza. Devolver el de fábrica aquí haría que «Guardar» borrase lo del estudio.
+ */
+export async function getThemePublicadoEstricto(studioId: string): Promise<ThemeConfig> {
+  const admin = getSupabaseAdmin();
+  if (!admin || !studioId) throw new Error('TEMA_SIN_ADMIN');
+  const { error } = await admin.from('studio_theme').select('studio_id').eq('studio_id', studioId).maybeSingle();
+  if (error) throw new Error(`TEMA_LEER: ${error.message}`);
+  return getThemePublicado(studioId);
+}
+
 /** Tema BORRADOR de un estudio (editor/preview). Fallback: publicado → preset → default. */
 export const getThemeBorrador = cache(async (studioId: string): Promise<ThemeConfig> => {
   const admin = getSupabaseAdmin();
