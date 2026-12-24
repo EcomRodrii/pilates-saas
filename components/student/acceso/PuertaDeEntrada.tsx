@@ -44,11 +44,16 @@ const enlace = {
   border: 'none', background: 'none', padding: '6px 0', fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--accent)', cursor: 'pointer',
 } as const;
 
-export function PuertaDeEntrada({ titulo, subtitulo, destino }: {
+export function PuertaDeEntrada({ titulo, subtitulo, destino, alAbrirSesion }: {
   titulo: string;
   subtitulo: string;
   /** A dónde va tras entrar con contraseña, o tras el código si ya es alumna. Ya validado (ruta de ESTE estudio). */
   destino: string;
+  /**
+   * Avisa de que ESTA puerta está abriendo una sesión (`true`), o de que al final no (`false`).
+   * Con `true` ya navega ella: quien la pinta no debe cambiarla por otra pantalla. Estable entre renders.
+   */
+  alAbrirSesion?: (abriendo: boolean) => void;
 }) {
   const r = useRouter();
   const { online } = useOnline();
@@ -94,13 +99,14 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino }: {
     return enviarEnlace(email, token || undefined);
   }, [email, pedirToken, enviarEnlace]);
 
-  const alFallar = useCallback(() => { setDigitos(VACIO); setIntento((i) => i + 1); }, []);
+  const alFallar = useCallback(() => { alAbrirSesion?.(false); setDigitos(VACIO); setIntento((i) => i + 1); }, [alAbrirSesion]);
+  const abroConElCodigo = useCallback(() => alAbrirSesion?.(true), [alAbrirSesion]);
   const codigo = useCodigoDelCorreo(email, mandarCodigo, () => {
     guardarDestino();
     // `via=codigo` solo pinta la tira «Correo · Código · Tus datos» si resulta
     // que es nueva; la decisión sigue siendo de `/acceso/verificar`.
     r.replace(`${href('/acceso/verificar')}?via=codigo`);
-  }, { alFallar, reenviarSiCaduca: true });
+  }, { alFallar, reenviarSiCaduca: true, alAbrirSesion: abroConElCodigo });
 
   // En el marco de «solo mirar» del alta nueva la pantalla es la de siempre, pero
   // ni manda códigos ni entra: se dice al pulsar (la cerradura está en `fetch`,
@@ -146,9 +152,10 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino }: {
     if (token === null) { setCargando(false); setGlobal(ERROR_CAPTCHA); return; }
     // ⚠️ ANTES de autenticar: así el token se escribe ya en el almacén que toca.
     fijarRecordarSesion(recordar);
+    alAbrirSesion?.(true);
     const res = await loginConPassword(email, pass, token || undefined);
     setCargando(false);
-    if ('error' in res) { setGlobal(res.error); setSinConfirmar(res.codigo === 'sin-confirmar'); return; }
+    if ('error' in res) { alAbrirSesion?.(false); setGlobal(res.error); setSinConfirmar(res.codigo === 'sin-confirmar'); return; }
     r.push(destino);
   };
 
@@ -161,10 +168,12 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino }: {
     setYendoAGoogle(true);
     fijarRecordarSesion(recordar);
     if (enApp) {
+      alAbrirSesion?.(true);
       void entrarConGoogleEnLaApp().then((res) => {
         setYendoAGoogle(false);
-        if ('ok' in res) r.replace(href('/acceso/verificar'));
-        else if ('error' in res) setGlobal(res.error);
+        if ('ok' in res) { r.replace(href('/acceso/verificar')); return; }
+        alAbrirSesion?.(false);
+        if ('error' in res) setGlobal(res.error);
       });
       return;
     }
@@ -231,7 +240,7 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino }: {
           </div>
 
           {/* Apple solo en la app de iOS (el botón no se pinta fuera). */}
-          <BotonApple disabled={cargando} onEntrado={() => { guardarDestino(); r.replace(href('/acceso/verificar')); }} onError={setGlobal} />
+          <BotonApple disabled={cargando} onAbriendo={alAbrirSesion} onEntrado={() => { guardarDestino(); r.replace(href('/acceso/verificar')); }} onError={setGlobal} />
           <button
             type="button" onClick={irAGoogle} disabled={cargando || yendoAGoogle || !online}
             aria-busy={yendoAGoogle} data-testid="entrar-con-google" className="btn btn--secondary" style={{ width: '100%', gap: 8 }}

@@ -79,6 +79,9 @@ async function rellenarTusDatos(page: Page) {
 
 test.describe('Alta de cliente con el código del correo', () => {
   test.describe.configure({ timeout: 120_000 });
+  // En el build, las navegaciones pasan por el service worker y `page.route` no
+  // las ve: sin esto no se puede retrasar la de /acceso/verificar.
+  test.use({ serviceWorkers: 'block' });
 
   test('pide el código, escribe sus datos y queda dada de alta en el estudio', async ({ page }) => {
     const c = await montar(page);
@@ -133,6 +136,66 @@ test.describe('Alta de cliente con el código del correo', () => {
     expect(visto.elegir, 'no puede pedirle una contraseña que nadie le ha pedido').toBe(false);
     // Y mientras se firmaba el alta, decía lo que estaba pasando.
     expect(visto.entrando, 'el rato de espera tiene que decir que está entrando').toBe(true);
+  });
+
+  test('tras el código no asoma «Tus datos» a quien va a mirar Inicio', async ({ page }) => {
+    // La sesión se abre con la pantalla aún en /registro y el formulario se
+    // pintaba mientras se navegaba. Se retrasa esa navegación para que el rato exista.
+    const c = await montar(page);
+    let retrasadas = 0;
+    await page.route((u) => u.pathname.endsWith('/acceso/verificar'), async (r) => {
+      retrasadas++;
+      await new Promise((fin) => setTimeout(fin, 2_500));
+      await r.continue();
+    });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __vioTusDatos?: boolean };
+      new MutationObserver(() => {
+        if ([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Tus datos')) w.__vioTusDatos = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const codigo = await pedirCodigo(page, '/acceso/registro');
+    await codigo.fill(CODIGO_BUENO);
+
+    await expect(page).not.toHaveURL(/\/acceso\//, { timeout: 30_000 });
+    // Sin esto, el rojo podría no llegar nunca: la espera tiene que haber ocurrido.
+    expect(retrasadas, 'la navegación tenía que retrasarse').toBeGreaterThan(0);
+    expect(await page.evaluate(() => !!(window as unknown as { __vioTusDatos?: boolean }).__vioTusDatos)).toBe(false);
+    expect(c.fichas).toHaveLength(0);
+  });
+
+  test('si la sesión se abre en OTRA pestaña, esta deja las casillas y pide «Tus datos»', async ({ page, context }) => {
+    await montar(page);
+    await page.route('**/auth/v1/token*', (r) => r.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials' }) }));
+    await pedirCodigo(page, '/acceso/registro');
+    // Antes, un intento con contraseña que falla: la puerta no puede quedarse
+    // creyendo que es ella quien está abriendo la sesión.
+    await page.getByRole('button', { name: 'Usar mi contraseña' }).click();
+    await page.getByLabel('Contraseña').fill('no-es-esta');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByTestId('error-acceso')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Entrar con un código' }).click();
+    await expect(page.getByTestId('codigo-correo')).toBeVisible();
+
+    const otra = await context.newPage();
+    await montar(otra);
+    const suCodigo = await pedirCodigo(otra, '/acceso/login');
+    await suCodigo.fill(CODIGO_BUENO);
+
+    await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('codigo-correo')).toHaveCount(0);
+  });
+
+  test('quien ya tenía sesión y no tiene ficha sigue viendo «Tus datos»', async ({ page }) => {
+    await montar(page);
+    await page.addInitScript((token) => {
+      localStorage.setItem('sb-portal-auth', JSON.stringify({
+        access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 999999999,
+        user: { id: 'auth-nueva', email: 'nueva@example.com', aud: 'authenticated', role: 'authenticated' },
+      }));
+    }, tokenDeSesion('auth-nueva'));
+    await page.goto(`${base}/acceso/registro?ref=socio-quien-invita`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
   });
 
   test('un código equivocado lo dice y no da de alta a nadie', async ({ page }) => {

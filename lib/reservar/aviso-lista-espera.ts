@@ -7,6 +7,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export const SIN_PLAZA_POR_CUOTA = 'Tu cuota no tiene clases disponibles para esta: si se libera una plaza, no se te asignará.';
 export const SIN_PLAZA_POR_BAJA = 'Tu cuota termina antes de esta clase: si se libera una plaza, no se te asignará.';
 
+/** Con la plaza ya ofrecida no se puede hablar de «si se libera»: lo que la cubra lo decide el servidor al aceptarla. */
+export const OFERTA_POR_ACEPTAR = 'Tienes una plaza ofrecida: al aceptarla se comprobará si tu cuota o tu bono la cubren.';
+
 export async function avisoDeListaDeEspera(
   admin: SupabaseClient,
   p: { studioId: string; socioId: string; tipoClaseId: string; inicioISO: string },

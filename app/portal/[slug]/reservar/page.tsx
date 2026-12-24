@@ -9,7 +9,8 @@ import { dejarAccionPendiente } from '@/lib/student/accion-pendiente';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useAhoraMs } from '@/lib/student/use-ahora';
-import { getBonos, getClasesFrescas, getRecuperacionesVivas, getInstructoras, getReservas } from '@/lib/student/datos';
+import { getBonos, getClasesFrescas, getRecuperacionesVivas, getInstructoras, getReservas, getPagos } from '@/lib/student/datos';
+import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import { getFavoritos } from '@/lib/student/favoritos';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { addDias, hoyISO } from '@/lib/student/formato';
@@ -133,11 +134,11 @@ export default function HorarioPage() {
   }, []);
 
   const cargar = useCallback(async () => {
-    const [clases, reservas, bonos, instructoras, favoritos, recuperaciones] = await Promise.all([
+    const [clases, reservas, bonos, instructoras, favoritos, recuperaciones, pagos] = await Promise.all([
       getClasesFrescas(estudio.slug), getReservas(estudio.slug), getBonos(estudio.slug), getInstructoras(estudio.slug), getFavoritos(estudio.slug),
-      getRecuperacionesVivas(estudio.slug),
+      getRecuperacionesVivas(estudio.slug), getPagos(estudio.slug),
     ]);
-    return { clases, reservas, bonos, instructoras, favoritos, recuperaciones };
+    return { clases, reservas, bonos, instructoras, favoritos, recuperaciones, pagos };
   }, [estudio.slug]);
 
   const { data, estado, reintentar, refrescar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:horario`);
@@ -439,6 +440,7 @@ export default function HorarioPage() {
           disp={dispElegida}
           bono={claseViva && data && !conRecuperacion ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
           pagaRecuperacion={conRecuperacion}
+          cuotaPendiente={claseViva && data ? cuotaSinPagar(data.pagos, data.bonos, hoy, claseViva.tipoClaseId) : null}
           bonoNoCubre={claseViva && data ? tieneBonoQueNoCubre(data.bonos, claseViva.tipoClaseId) : false}
           politicaHoras={avisoCancelacion(claseViva ?? elegida, estudio.politicaCancelacionHoras).horasVentana}
           yaEmpezo={temporalElegida === 'en-curso' || temporalElegida === 'terminada'}

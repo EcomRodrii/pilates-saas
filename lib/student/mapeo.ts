@@ -181,6 +181,8 @@ export interface PlanMin {
   limitePorTipo?: Record<string, number | null>;
   /** La oferta de prueba: no cuenta como «algo que contratar» para exigir plan (`hayAlgoQueContratar`). */
   esPrueba?: boolean | null;
+  /** «Si cancela fuera de plazo, pierde la clase» (cuotas con tope). */
+  cancelacionTardiaGastaClase?: boolean | null;
 }
 
 /** `planes_tarifa.tipo` → el del modelo. Un tipo que la app no conoce es `null`, no se adivina. */
@@ -257,8 +259,10 @@ export function bonoDeSuscripcion(
     limiteSemanal: plan?.limiteSemanal ?? null,
     limiteMensual: plan?.limiteMensual ?? null,
     limitePorTipo: topesPorTipoDe(plan),
+    ...(plan?.cancelacionTardiaGastaClase ? { gastaClaseSiCancelaTarde: true } : {}),
     ...(plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
     tipoPlan,
+    ...(s.estado === 'CANCELADA' ? { cancelada: true } : {}),
     sesionesDelPlan: delPlan,
     renovado: opciones.renovado === true,
     bajaAlVencer: s.bajaAlVencer === true,
@@ -363,7 +367,7 @@ export interface PayloadMin {
       asistenciaOrigen?: string | null;
       /** `reservas.gasta_clase_cuota` (`mapReserva`). */
       gastaClaseCuota?: boolean }[];
-    recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null;
+    recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null; disputaEstado?: string | null; trasCancelarCuota?: string | null;
       /** Es la renovación de su plan (`recibos.es_renovacion`, `mapRecibo`): decide si «de M» sigue siendo verdad. */
       esRenovacion?: boolean | null }[];
     /** Tipos de clase marcados como favoritos (`favoritos_clase`). */
@@ -896,6 +900,8 @@ export function proyectarPagos(d: PayloadMin): Pago[] {
       // Solo los que debe, y solo si el servidor lo dijo: sin entrada no se ofrece pagar nada.
       cobro: socia.cobroRecibos?.[r.id] ?? undefined,
       vence: r.fechaVencimiento ? r.fechaVencimiento.slice(0, 10) : null,
+      ...(r.disputaEstado ? { disputado: true } : {}),
+      ...(r.trasCancelarCuota ? { trasBaja: true } : {}),
     }))
     // Más reciente primero: es como los lee cualquiera.
     .sort((a, b) => b.fecha.localeCompare(a.fecha));

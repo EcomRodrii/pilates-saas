@@ -21,7 +21,8 @@ import { useSesionStudent } from '@/lib/student/sesion';
 import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { proyectarClases } from '@/lib/student/mapeo';
+import { proyectarBonos, proyectarClases, proyectarPagos } from '@/lib/student/mapeo';
+import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import { opcionesParaClase } from '@/lib/student/como-viene-sin-bono';
 import { etiquetaDia, euros, hoyISO } from '@/lib/student/formato';
 import type { PlanTarifa } from '@/lib/types';
@@ -111,13 +112,20 @@ function Comprar() {
         if (!para || !d) return null;
         const c = proyectarClases(d).find((x) => x.id === para);
         if (!c) return null;
-        const r = opcionesParaClase({
+        const hoy = hoyISO();
+        const que = {
           planes: d.planesTarifa ?? [], tipoClaseId: c.tipoClaseId, precioPuntualSesion: c.precioPuntual,
-          plazasLibres: c.plazasLibres, suscripciones: d.socia?.suscripciones ?? [], hoy: hoyISO(),
-        });
+          plazasLibres: c.plazasLibres, suscripciones: d.socia?.suscripciones ?? [], hoy,
+        };
+        // Con una cuota sin pagar el cobro rechaza TODA cuota (`cuota-sin-pagar`, I-021), cubra o no esta clase: por eso
+        // sin `tipoClaseId`.
+        const debe = cuotaSinPagar(proyectarPagos(d), proyectarBonos(d, Date.now()), hoy) != null;
+        const r = opcionesParaClase(debe ? { ...que, planes: que.planes.filter((p) => p.tipo !== 'MENSUAL') } : que);
+        const planIds = new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId));
         return {
-          id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`,
-          planIds: new Set(r.opciones.filter((o) => !o.noPagable).map((o) => o.planId)),
+          id: c.id, nombre: c.nombre, cuando: `${etiquetaDia(c.fecha)} · ${c.hora}`, planIds,
+          // Lo único que la cubría era una cuota: decir que no se vende nada sería falso.
+          porDeuda: debe && planIds.size === 0 && !!opcionesParaClase(que).cuota,
         };
       })(),
     };
@@ -210,8 +218,10 @@ function Comprar() {
         {filtrando && data && productos.length === 0 ? (
           <EmptyState
             ilustracion="tienda"
-            titulo="Para esta clase no se vende nada aquí"
-            cuerpo="Pídelo en recepción, o mira el resto del catálogo."
+            titulo={claseDestino!.porDeuda ? 'Tienes tu cuota sin pagar' : 'Para esta clase no se vende nada aquí'}
+            cuerpo={claseDestino!.porDeuda
+              ? 'Con un recibo pendiente no puedes contratar otra cuota. Págalo en Mi plan o habla con el estudio.'
+              : 'Pídelo en recepción, o mira el resto del catálogo.'}
             accion="Ver todo el catálogo"
             onAccion={() => setVerTodo(true)}
           />

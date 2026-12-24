@@ -38,6 +38,8 @@ export interface FilaReciboAlumna {
   reembolso_solicitado_en?: string | null;
   es_renovacion?: boolean | null;
   proximo_reintento?: string | null;
+  /** Cobros ya rechazados de este recibo (dunning). */
+  intentos_reintento?: number | null;
   fecha_vencimiento?: string | null;
   suscripcion_id?: string | null;
   cobro_off_session_clave?: string | null;
@@ -118,12 +120,15 @@ export function cobroDeReciboAlumna(r: FilaReciboAlumna, ctx: ContextoCobroAlumn
 
   if (r.checkout_session_id || r.stripe_payment_intent_id) return enLaApp(ctx);
 
+  // Ya rechazado alguna vez: puede pagar ESTE recibo ya, sin esperar al reintento. No hay doble cobro: con un pago suyo
+  // abierto el cobro diario no carga, y con el cobro en marcha el checkout se niega (compare-and-set en los dos lados).
+  const rechazado = Number(r.intentos_reintento ?? 0) > 0;
   // Con reintento programado lo cobra el dunning, si corre (estudio con Stripe) y tiene con qué. Solo un PENDIENTE sin la
   // marca «sin reintentos»: lo mismo que exige `puedeIntentarCobro` (vía AUTOMATICO); lo demás no lo cobra solo nadie.
   if (r.proximo_reintento && r.estado === 'PENDIENTE' && r.tras_cancelar_cuota !== 'SIN_REINTENTOS') {
     if (!ctx.pagableOnline) return { como: 'ESTUDIO', motivo: 'sin-pago-online' };
     const m = elegirMetodoCobro(ctx.socio);
-    if (!m.ok) return { como: 'APP' };
+    if (!m.ok || rechazado) return { como: 'APP' };
     return m.metodo === 'SEPA'
       ? { como: 'BANCO', via: 'sepa', desde: dia(r.proximo_reintento) }
       : { como: 'TARJETA', desde: dia(r.proximo_reintento) };

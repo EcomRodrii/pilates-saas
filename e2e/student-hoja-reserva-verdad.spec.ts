@@ -144,6 +144,20 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     expect(m.reservas, 'no se reserva nada antes de pagar').toHaveLength(0);
   });
 
+  test('con la cuota sin pagar, la tienda de la clase no ofrece cuota y dice por qué (I-021)', async ({ page }) => {
+    await montar(page, { exige: true, stripe: true });
+    const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown>>;
+    Object.assign(f.studio, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+    (f as Record<string, unknown>).planesTarifa = [MENSUAL];
+    // Vencida y con su renovación sin cobrar. Es la MISMA tarifa que vendería: sin la regla de la deuda, saldría.
+    f.socia.suscripciones = [{ id: 'sus-mes', socioId: 'socio-e2e-1', planId: MENSUAL.id, estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-07-01', fechaFin: '2026-08-01' }];
+    f.socia.recibos = [{ id: 'rec-1', socioId: 'socio-e2e-1', suscripcionId: 'sus-mes', concepto: 'Mensual ilimitado', importe: 89, estado: 'FALLIDO', fechaVencimiento: '2026-08-01' }];
+    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+    await page.goto(`${base}/comprar?para=${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Tienes tu cuota sin pagar')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Contratar por / })).toHaveCount(0);
+  });
+
   test('comprado para la clase: «Reservar Reformer» solo cuando el servidor confirma, y la reserva se hace sola con ese bono', async ({ page }) => {
     const m = await montar(page, { exige: true, stripe: true });
     await m.responder({ cuerpo: { ok: true, estado: 'CONFIRMADA' } });
