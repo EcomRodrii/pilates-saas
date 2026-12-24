@@ -30,6 +30,8 @@
 //
 // Y lo que cada test ELIGE:
 //
+//   · `__TENTARE_PI_TARDA` — milisegundos que tarda `retrievePaymentIntent`.
+//   · `__TENTARE_CARGA_FALLA` — cuántos formularios de pago fallan al cargar (`loaderror` en vez de `ready`).
 //   · `__TENTARE_CONFIRM` — qué devuelve `confirmPayment`:
 //       'succeeded' (por defecto) · 'processing' · 'requires_payment_method'
 //       · 'card_error' (rechazo del banco, con `decline_code`) · 'throw'
@@ -75,6 +77,12 @@ window.Stripe = function (pk, opcionesStripe) {
         setTimeout(function () {
           // __TENTARE_EXPRESS_QUITADO: Stripe retira Apple Pay por el aviso de cambio, «antes» o «despues» de un ready que aún lo ofrece.
           var quitado = tipo === 'expressCheckout' && window.__TENTARE_EXPRESS_QUITADO;
+          // __TENTARE_CARGA_FALLA: este formulario no llega a cargar (p. ej. su cobro ya está cancelado).
+          if (tipo === 'payment' && window.__TENTARE_CARGA_FALLA > 0) {
+            window.__TENTARE_CARGA_FALLA -= 1;
+            (handlers['loaderror'] || []).forEach(function (f) { f({ elementType: 'payment', error: { type: 'invalid_request_error' } }); });
+            return;
+          }
           var quitar = function () { (handlers['availablepaymentmethodschange'] || []).forEach(function (f) { f({ elementType: 'expressCheckout', paymentMethods: undefined }); }); };
           if (quitado === 'antes') quitar();
           (handlers['ready'] || []).forEach(function (f) { f(listo); });
@@ -123,7 +131,8 @@ window.Stripe = function (pk, opcionesStripe) {
     createToken: function () { return Promise.resolve({}); },
     // Cómo quedó un cobro ya creado: por defecto, sin pagar; __TENTARE_PI_ESTADO elige otro.
     retrievePaymentIntent: function () {
-      return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: window.__TENTARE_PI_ESTADO || 'requires_payment_method' } });
+      var visto = { paymentIntent: { id: 'pi_stub', status: window.__TENTARE_PI_ESTADO || 'requires_payment_method' } };
+      return new Promise(function (ok) { setTimeout(function () { ok(visto); }, window.__TENTARE_PI_TARDA || 0); });
     },
     createPaymentMethod: function () { return Promise.resolve({}); },
     confirmCardPayment: function () { return Promise.resolve({}); },
