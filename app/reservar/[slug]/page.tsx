@@ -2190,7 +2190,8 @@ export default function ReservarPage() {
           socioTelefono: loginForm.telefono.trim(),
           origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
-          codigoDescuento: codigoDescuento.trim() || undefined,
+          // Si la pantalla ya ha avisado de que el código no entra, no viaja: el servidor no cobraría con él.
+          codigoDescuento: datosCobro?.motivoCodigo ? undefined : codigoDescuento.trim() || undefined,
           spotId: selectedSpot || undefined,
           genero: datosInfoAdicional.genero || undefined,
           comoConociste: datosInfoAdicional.comoConociste || undefined,

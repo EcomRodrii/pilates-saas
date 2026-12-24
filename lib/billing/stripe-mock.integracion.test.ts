@@ -627,6 +627,19 @@ test('2p · Bono en la web sin sesión, o con otro correo escrito: no se usa el 
   assert.equal(peticiones('GET', '/v1/checkout/sessions').length, 0);
 });
 
+test('2q · Bono en la web con un código que no entra: se dice y no se abre ningún cobro', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES, codigos_descuento: [] });
+  preparar(db);
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  const r = await llamar(POST as Manejador, '/api/stripe/checkout', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA, socioEmail: USUARIO.email, codigoDescuento: 'NOEXISTE' }, headers: BEARER,
+  });
+  sinRechazos(r, db);
+  assert.equal(r.status, 409, contexto(r, db));
+  assert.equal(r.json.codigo, 'codigo-no-valido');
+  assert.equal(peticiones('POST', '/v1/checkout/sessions').length, 0);
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 3 y 4. Guardar, cambiar y quitar la tarjeta
 // ─────────────────────────────────────────────────────────────────────────────

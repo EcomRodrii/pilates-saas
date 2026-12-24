@@ -537,6 +537,14 @@ export async function POST(req: NextRequest) {
         emailConfirmadoDeCuota = correo;
       }
     }
+    // Gemelo de checkout-embebido: un bono ya cobrado y sin entregar se dice antes que nada de lo que daría otra
+    // respuesta (código, plaza, cupo o matrícula). La web no confirma plazas con un `pi` ajeno: solo recibe el aviso.
+    if ((socioId || emailConfirmadoDeCuota) && plan.tipo === 'BONO') {
+      const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
+        studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailConfirmadoDeCuota, sesionClaseId: null,
+      });
+      if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
+    }
     // «Clase de prueba»: la MISMA puerta que su gemelo /api/public/checkout-embebido.
     const rechazoPrueba = await rechazoCompraPrueba(admin, {
       studioId: body.studioId, plan: { es_prueba: plan.es_prueba, precio: plan.precio },
@@ -607,11 +615,17 @@ export async function POST(req: NextRequest) {
       // Con la primera cuota ya prorrateada, un código que la dejara por debajo del mínimo de Stripe (o a 0 €)
       // tumbaría una compra que sin él sale: se ignora (como cualquier código que no vale) y se paga la cuota de hoy.
       const dejaMuyBajo = cuotaProrrateada !== null && Math.round((importe - (resultado.ok ? resultado.descuento : 0)) * 100) < 50;
-      if (resultado.ok && !dejaMuyBajo) {
-        importe = Math.max(0, Math.round((importe - resultado.descuento) * 100) / 100);
-        const codigoAplicado = codigos.find(c => c.codigo.trim().toUpperCase() === body.codigoDescuento!.trim().toUpperCase());
-        if (codigoAplicado) metadata.codigoDescuentoId = codigoAplicado.id;
+      // Aquí se salta a Stripe sin pantalla intermedia: ignorar el código era cobrar el precio entero sin decirlo.
+      if (!resultado.ok || dejaMuyBajo) {
+        const motivo = resultado.ok ? 'no se puede aplicar a una primera cuota con parte proporcional tan baja' : resultado.motivo;
+        return conCorsWidget(req, NextResponse.json(
+          { error: `${motivo}. Quita el código para pagar sin descuento: no te hemos cobrado nada.`, codigo: 'codigo-no-valido' },
+          { status: 409 },
+        ));
       }
+      importe = Math.max(0, Math.round((importe - resultado.descuento) * 100) / 100);
+      const codigoAplicado = codigos.find(c => c.codigo.trim().toUpperCase() === body.codigoDescuento!.trim().toUpperCase());
+      if (codigoAplicado) metadata.codigoDescuentoId = codigoAplicado.id;
     }
 
     // P-1 (auditoría 26ª pasada): la matrícula se cobra la PRIMERA vez que
@@ -641,14 +655,6 @@ export async function POST(req: NextRequest) {
     // flujo): las dos puertas de cobro tienen que estar de acuerdo en qué
     // clase es reservable, porque el webhook de esta puerta (más abajo)
     // también va a intentar reservarla.
-    // Gemelo de checkout-embebido: un bono ya cobrado y sin entregar se dice antes de mirar plaza, cupo o matrícula.
-    // La web no confirma plazas con un `pi` ajeno: solo recibe el aviso.
-    if (socioId && plan.tipo === 'BONO') {
-      const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
-        studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailConfirmadoDeCuota, sesionClaseId: null,
-      });
-      if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
-    }
     if (body.sesionId) {
       if (!socioId && !socioEmail) {
         return conCorsWidget(req, NextResponse.json({ error: 'Falta el email' }, { status: 400 }));

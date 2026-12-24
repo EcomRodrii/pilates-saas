@@ -403,6 +403,9 @@ test('las dos rutas miran el bono pagado antes de la plaza, el cupo y el cobro',
       assert.ok(antes < ruta.indexOf(despues), `${fichero}: ${despues}`);
     }
   }
+  // Solo la web rechaza por el código (la app avisa y sigue): a quien ya pagó no se le habla del código.
+  const web = readFileSync('app/api/stripe/checkout/route.ts', 'utf8');
+  assert.ok(web.indexOf('await bonoYaPagadoSinEntregar(') < web.indexOf('resolverDescuentoCheckout(codigos'));
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
   assert.ok(app.indexOf('await bonoYaPagadoSinEntregar(') < app.indexOf('await prepararPagoDeClase('));
 });
