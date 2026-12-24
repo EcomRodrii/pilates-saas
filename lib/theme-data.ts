@@ -75,6 +75,9 @@ function sanearFavicon(theme: ThemeConfig, studioId: string): ThemeConfig {
 
 /** Tema PUBLICADO de un estudio (runtime). Fallback: preset viejo → default. */
 export const getThemePublicado = cache(async (studioId: string): Promise<ThemeConfig> => {
+  // Con E2E_TEST=1 no se toca la red: el CI no tiene base de datos y el resultado ya era este mismo, pero tras
+  // los reintentos del cliente en las dos lecturas (~14 s por carga de /reservar). Igual que `appDeTiendaPublicada`.
+  if (process.env.E2E_TEST === '1') return DEFAULT_THEME;
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_THEME;
   const { data } = await admin
