@@ -58,7 +58,14 @@ export function RegistroSW({ slug, studioId }: { slug: string; studioId: string 
       // Con el SW listo, se renueva la suscripción de este dispositivo si
       // la tiene (lib/student/push.ts). Vale para la alumna y la instructora:
       // las dos usan esta misma app.
-      .then(() => renovarSuscripcionPush(studioId, slug))
+      .then(() => {
+        // La portada (`/portal/<slug>`, el `start_url` de la app instalada) queda
+        // FUERA del scope con barra: sin este segundo registro no abría sin
+        // conexión. Va después y aparte: la suscripción push sigue en el de la
+        // barra, que es el que encuentra `getRegistration` (scope más largo).
+        navigator.serviceWorker.register('/sw.js', { scope: scope.slice(0, -1) }).catch(() => {});
+        return renovarSuscripcionPush(studioId, slug);
+      })
       .catch(() => {
         // Un registro fallido no puede tumbar la app: sin SW simplemente no hay
         // caché ni push, y todo lo demás sigue funcionando contra la red.
