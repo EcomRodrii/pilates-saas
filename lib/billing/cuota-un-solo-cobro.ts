@@ -16,6 +16,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { idsDe } from './entregar-plan-comprado.ts';
+import { quienPaga } from './clave-checkout-embebido.ts';
 import { escaparLike } from '../escapar-like.ts';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
 import { sesionNoExisteEnStripe } from './pago-online-al-cobrar-a-mano.ts';
@@ -106,20 +107,32 @@ const VIDA_SESION_S = 25 * 3600;
 // recientes. No se corta la venta por volumen: un estudio con muchos pagos se quedaría sin vender cuotas.
 export const TECHO_SESIONES_DE_CUOTA = 1000;
 
-/** `null` = no se ha podido leer. `soloPlanId`: solo los cobros de ese plan (bono); sin él, los de cuota. */
-async function cobrosDeAppDe(admin: SupabaseClient, studioId: string, socioId: string, soloPlanId: string | null) {
-  const [compras, clases] = await Promise.all([
-    admin.from('compras_plan_abiertas').select('id, plan_id, payment_intent_id')
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'ABIERTA'),
-    admin.from('pagos_clase').select('id, plan_id, sesion_id, payment_intent_id, referencia_stripe')
-      .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ['ABIERTO', 'PAGADO']),
+/**
+ * `null` = no se ha podido leer. `soloPlanId`: solo los cobros de ese plan (bono); sin él, los de cuota.
+ * `email` (confirmado): además, lo que pagó con él sin ficha, que se guarda sin `socio_id`.
+ */
+async function cobrosDeAppDe(
+  admin: SupabaseClient, studioId: string, socioId: string | null, email: string | null, soloPlanId: string | null,
+) {
+  const nada = { data: [], error: null };
+  const clasesDe = (columna: 'socio_id' | 'pagador', valor: string) => admin.from('pagos_clase')
+    .select('id, plan_id, sesion_id, payment_intent_id, referencia_stripe')
+    .eq('studio_id', studioId).eq(columna, valor).in('estado', ['ABIERTO', 'PAGADO']);
+  const [compras, clases, sinFicha] = await Promise.all([
+    socioId
+      ? admin.from('compras_plan_abiertas').select('id, plan_id, payment_intent_id')
+        .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'ABIERTA')
+      : nada,
+    socioId ? clasesDe('socio_id', socioId) : nada,
+    email ? clasesDe('pagador', quienPaga(null, email)) : nada,
   ]);
-  if ((compras.error && !esTablaQueFalta(compras.error)) || (clases.error && !esTablaQueFalta(clases.error))) return null;
+  if ([compras, clases, sinFicha].some((r) => r.error && !esTablaQueFalta(r.error))) return null;
   type Fila = { id: string; plan_id: string; sesion_id?: string | null; payment_intent_id: string | null; referencia_stripe?: string | null };
   const filas = [
     ...((compras.data ?? []) as Fila[]).map((f) => ({ ...f, canal: 'compra' as const })),
     // Las de Checkout hospedado son sesiones: ya salen en la lista de Stripe.
-    ...((clases.data ?? []) as Fila[]).filter((f) => !f.referencia_stripe?.startsWith('cs_')).map((f) => ({ ...f, canal: 'clase' as const })),
+    ...([...(clases.data ?? []), ...(sinFicha.data ?? [])] as Fila[])
+      .filter((f) => !f.referencia_stripe?.startsWith('cs_')).map((f) => ({ ...f, canal: 'clase' as const })),
   ].flatMap((f) => (f.payment_intent_id ? [{ ...f, payment_intent_id: f.payment_intent_id }] : []));
   if (filas.length === 0) return [];
   if (soloPlanId) return filas.filter((f) => f.plan_id === soloPlanId);
@@ -203,7 +216,7 @@ export async function cerrarCobrosAnterioresDeCuota(
         return 'ya-pagada';
       }
     }
-    const deApp = ficha ? await cobrosDeAppDe(admin, p.studioId, ficha, p.soloEstePlan ? p.planId : null) : [];
+    const deApp = await cobrosDeAppDe(admin, p.studioId, ficha, email, p.soloEstePlan ? p.planId : null);
     if (!deApp) return 'no-se-sabe';
     for (const c of deApp) {
       if (c.payment_intent_id === p.cobroActual) continue;

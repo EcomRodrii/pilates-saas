@@ -1,4 +1,5 @@
 import { test, before } from 'node:test';
+import { quienPaga } from './clave-checkout-embebido.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -591,6 +592,22 @@ test('2r · Bono sin ficha con el correo confirmado (app): se cobra a ese correo
   assert.equal(r.status, 200, contexto(r, db));
   unaPeticion('POST', '/v1/payment_intents', r, db);
   assert.ok(peticiones('GET', '/v1/checkout/sessions').length >= 1, 'mira los cobros web de ese correo');
+});
+
+test('2s · Bono pagado sin cuenta desde la hoja y sin entregar: confirmado el correo, no se paga otra vez', { skip: omitir }, async () => {
+  const db = baseEstudio({
+    planes_tarifa: PLANES,
+    pagos_clase: [{ id: 'pc-invitada', studio_id: STUDIO, pagador: quienPaga(null, USUARIO.email), socio_id: null, sesion_id: 'ses-otra', plan_id: 'plan-bono', estado: 'ABIERTO', payment_intent_id: 'pi_ArnesCompra9' }],
+  });
+  db.tablas.socios.length = 0;
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  cobrosConEstado({ pi_ArnesCompra9: 'succeeded' });
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  const r = await llamar(POST as Manejador, '/api/stripe/checkout', { method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono' }, headers: BEARER });
+  assert.equal(r.status, 409, contexto(r, db));
+  assert.equal(r.json.codigo, 'ya-pagado');
+  assert.equal(peticiones('POST', '/v1/checkout/sessions').length, 0);
 });
 
 test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior antes de abrir otro', { skip: omitir }, async () => {
