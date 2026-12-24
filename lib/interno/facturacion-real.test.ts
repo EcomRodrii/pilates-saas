@@ -141,3 +141,23 @@ test('sin Stripe configurado se dice, no se enseña 0 € como si fuera un dato'
   const r = cruzarFacturacion([estudio({ id: 'e1' })], [], [], false);
   assert.equal(r.stripeDisponible, false);
 });
+
+test('el MRR resta el descuento para siempre, solo del plan; el de una vez no cambia nada', () => {
+  const antes = process.env.STRIPE_PRICE_BASE;
+  process.env.STRIPE_PRICE_BASE = 'price_base';
+  try {
+    const conCupon = (coupon: object | null) => ({
+      ...sub('cus_1', 'active', 2900),
+      discounts: coupon ? [{ source: { coupon } }] : [],
+      items: { data: [
+        { quantity: 1, price: { id: 'price_base', unit_amount: 2900, recurring: { interval: 'month', interval_count: 1 } } },
+        { quantity: 1, price: { id: 'price_complemento', unit_amount: 1000, recurring: { interval: 'month', interval_count: 1 } } },
+      ] },
+    }) as unknown as Sub;
+    assert.equal(eurosAlMes(conCupon(null)), 39);
+    assert.equal(eurosAlMes(conCupon({ duration: 'forever', percent_off: 20 })), 33.2);
+    assert.equal(eurosAlMes(conCupon({ duration: 'once', percent_off: 20 })), 39);
+  } finally {
+    if (antes === undefined) delete process.env.STRIPE_PRICE_BASE; else process.env.STRIPE_PRICE_BASE = antes;
+  }
+});

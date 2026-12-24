@@ -27,7 +27,7 @@ export function DelCobroALaFactura() {
           <div key={e.t} style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
               <span style={{ width: 9, height: 9, borderRadius: '50%', background: e.c, flexShrink: 0 }} />
-              <span className="lp-mono" style={{ fontSize: 10, color: '#A9BDB0' }}>0{i + 1}</span>
+              <span style={{ fontSize: 10, color: '#A9BDB0' }}>0{i + 1}</span>
               {i < ETAPAS.length - 1 && <span className="fac-linea" style={{ flex: 1, height: 1, background: '#DCE8E1' }} />}
             </div>
             <div>
@@ -61,11 +61,11 @@ export function CadenaDeHuellas() {
         {eslabones.map((e, i) => (
           <div key={e.num}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 12, padding: '13px 15px', flexWrap: 'wrap' }}>
-              <span className="lp-mono" style={{ fontSize: 12.5, fontWeight: 500, color: '#0B1A12' }}>{e.num}</span>
+              <span style={{ fontSize: 12.5, fontWeight: 500, color: '#0B1A12' }}>{e.num}</span>
               <span style={{ fontSize: 12.5, color: MUTED }}>Huella</span>
-              <span className="lp-mono" style={{ fontSize: 12.5, color: '#214E36', background: '#E8F1EC', padding: '3px 9px', borderRadius: 6 }}>{e.hash}</span>
+              <span style={{ fontSize: 12.5, color: '#214E36', background: '#E8F1EC', padding: '3px 9px', borderRadius: 6 }}>{e.hash}</span>
               {i > 0 && (
-                <span className="lp-mono" style={{ fontSize: 11, color: '#62736A', marginLeft: 'auto' }}>
+                <span style={{ fontSize: 11, color: '#62736A', marginLeft: 'auto' }}>
                   incluye {eslabones[i - 1].hash}
                 </span>
               )}

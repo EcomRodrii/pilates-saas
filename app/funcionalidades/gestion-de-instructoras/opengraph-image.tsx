@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Quién puede dar qué, y cuándo.', 'Disponibilidad, vacaciones, horas, tarifas y aviso de dependencia.');
+  return generarOgImage('Quién puede dar qué, y cuándo.', 'Disponibilidad, vacaciones, horas, tarifas y aviso de dependencia.', '/funcionalidades/gestion-de-instructoras');
 }

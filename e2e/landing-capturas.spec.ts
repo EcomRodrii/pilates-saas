@@ -13,12 +13,14 @@ import { montarPortal, SLUG } from './portal-mock';
 const DESTINO = process.env.CAPTURAS_LANDING;
 test.skip(!DESTINO, 'solo con CAPTURAS_LANDING=<carpeta>');
 
-const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+/** Un martes cualquiera de enero: con la fecha de hoy, una captura hecha en Navidad enseña clases el día 25. */
+const HOY = new Date(2027, 0, 19, 15, 48);
+const dia = (n: number) => new Date(HOY.getTime() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** El portal montado y con las fechas puestas en el presente (las del mock son de agosto). */
 async function portalDeMuestra(page: Page, { alDia = false }: { alDia?: boolean } = {}) {
   await page.addInitScript(() => { localStorage.setItem('tenti-traje', 'ninguno'); localStorage.setItem('tentare:capa-global', '1'); });
-  await page.clock.setFixedTime(new Date(new Date().setHours(15, 48, 0, 0)));
+  await page.clock.setFixedTime(HOY);
   await montarPortal(page, { conSesion: true, conTarjeta: true });
   // Se lee lo que el mock contesta, se ajusta y se vuelve a contestar.
   const lector = await page.context().newPage();
@@ -29,7 +31,7 @@ async function portalDeMuestra(page: Page, { alDia = false }: { alDia?: boolean 
   const socia = datos.socia;
   socia.suscripciones = [{ ...socia.suscripciones[0], fechaInicio: dia(-32), fechaFin: dia(58), sesionesRestantes: 6 }];
   socia.recibos = [
-    { ...socia.recibos[0], fechaVencimiento: dia(-34), fechaCobro: dia(-34), estado: 'COBRADO', cobro: undefined },
+    { ...socia.recibos[0], importe: 165, fechaVencimiento: dia(-34), fechaCobro: dia(-34), estado: 'COBRADO', cobro: undefined },
     { ...socia.recibos[1], concepto: 'Bono 10', importe: 120, fechaVencimiento: dia(2), estado: 'PENDIENTE', cobro: { como: 'APP' } },
   ];
   // «Al día»: Mi plan sin el recibo pendiente arriba (la web lo enseña como su plan, no como una deuda).
@@ -38,7 +40,7 @@ async function portalDeMuestra(page: Page, { alDia = false }: { alDia?: boolean 
   socia.cobroRecibos = alDia ? {} : { 'rec-2': { como: 'APP' } };
   datos.stripeAccountId = 'acct_muestra';
   // Las clases a horas de estudio: hoy a las 19:00 (el reloj, a las 15:48), mañana, pasado…
-  const a = (n: number, h: number, m = 0) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, m, 0, 0); return d; };
+  const a = (n: number, h: number, m = 0) => { const d = new Date(HOY); d.setDate(d.getDate() + n); d.setHours(h, m, 0, 0); return d; };
   const lugar: Record<string, [number, number, number]> = { 'ses-1': [0, 19, 0], 'ses-2': [1, 9, 30], 'ses-3': [1, 18, 0], 'ses-4': [1, 10, 15] };
   for (const s of datos.sesiones) {
     const l = lugar[s.id];
@@ -59,6 +61,7 @@ async function nombrar(page: Page) {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       if (n.textContent?.trim() === 'Tentare') n.textContent = 'Estudio Alma';
+      else if (n.textContent?.trim() === 'Buscar en Tentare') n.textContent = 'Buscar en Estudio Alma';
       else if (n.textContent?.includes(' · Tentare')) n.textContent = n.textContent.replace(' · Tentare', ' · Estudio Alma');
       else if (n.textContent?.trim() === 'Calle Test 1') n.textContent = 'Calle Larios 12';
       else if (n.textContent?.trim() === 'T' && n.parentElement?.closest('header')) n.textContent = 'A';
@@ -88,10 +91,14 @@ test.describe('app del cliente', () => {
     await page.waitForTimeout(3000);
     await nombrar(page);
     await page.screenshot({ path: `${DESTINO}/app-plan-al-dia.png` });
+    await page.goto(`/portal/${SLUG}/perfil`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForTimeout(3000);
+    await nombrar(page);
+    await page.screenshot({ path: `${DESTINO}/app-perfil.png` });
   });
   test('pantallas', async ({ page }) => {
     test.setTimeout(240_000);
-    await portalDeMuestra(page);
+    await portalDeMuestra(page, { alDia: true });
     for (const [nombre, ruta] of [['inicio', ''], ['bonos', '/bonos'], ['pagos', '/pagos'], ['reservar', '/reservar']] as const) {
       await page.goto(`/portal/${SLUG}${ruta}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
       await page.waitForTimeout(3000);
@@ -102,7 +109,7 @@ test.describe('app del cliente', () => {
     await page.goto(`/portal/${SLUG}/reservar`, { waitUntil: 'domcontentloaded' }).catch(() => {});
     await page.waitForTimeout(2500);
     // Mañana (las tres clases de muestra): la tira de días dice «Jue 22», ya no «MIÉ».
-    const manana = new Date(Date.now() + 86_400_000).getDate();
+    const manana = new Date(HOY.getTime() + 86_400_000).getDate();
     await page.locator('button').filter({ hasText: new RegExp(`^\\D*${manana}\\D*$`) }).first().click();
     await page.waitForTimeout(800);
     await nombrar(page);

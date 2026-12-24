@@ -11,7 +11,8 @@ function guardar(nombre: string, cuerpo: Buffer | string) {
 
 // Solo el build local de CI con datos ficticios. No consultar producción.
 const pages = [
-  { path: '/', answer: 'Cada reformer, una plaza' },
+  // «Cada reformer, una plaza» era un título de la portada anterior; desde dic-2026 lo cuenta el primer momento del día.
+  { path: '/', answer: 'Si numeras los puestos de la sala, cada cliente escoge el suyo.' },
   { path: '/funcionalidades', answer: 'Tu web, tus datos y tus herramientas conectadas.' },
   { path: '/funcionalidades/bonos-y-membresias', answer: 'no es un cuarto plan de cobro' },
   { path: '/funcionalidades/plazas-fijas', answer: 'En automático, se revisan las reglas' },
@@ -63,12 +64,13 @@ for (const width of [390, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     guardar(`cuotas-${width}.png`, await page.screenshot());
     await page.goto('/');
-    const benefits = page.locator('.lf-beneficios');
-    await benefits.scrollIntoViewIfNeeded();
-    await expect(benefits).toContainText('Por qué elegir Tentare para tu estudio en España.');
-    await expect(benefits.getByRole('link')).toHaveCount(4);
+    // «Ventajas» dejó su sitio al panel por dentro (dic-2026): las cuatro pestañas están en el HTML y cada una enlaza su página.
+    const producto = page.locator('#producto');
+    await producto.scrollIntoViewIfNeeded();
+    await expect(producto).toContainText('Antes de elegir el software de tu estudio en España');
+    await expect(producto.locator('[role="tabpanel"] a[href^="/funcionalidades/"]')).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    guardar(`home-${width}.png`, await benefits.screenshot());
+    guardar(`home-${width}.png`, await producto.screenshot());
     await page.goto('/funcionalidades#herramientas');
     const tools = page.locator('#herramientas');
     await tools.scrollIntoViewIfNeeded();

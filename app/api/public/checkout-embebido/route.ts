@@ -27,6 +27,8 @@ import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
+import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
+import { cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import {
   metadataVolatilEmbebida, parametrosClienteInvitada, parametrosPaymentIntentEmbebido, type DatosCompraEmbebida,
 } from '@/lib/billing/pago-embebido-parametros';
@@ -340,6 +342,8 @@ export async function POST(req: NextRequest) {
   // Con cabecera Authorization la identidad sale SIEMPRE del token, aunque el body no traiga
   // `socioId` (P06): quien entra con su sesión nunca paga como invitada (ni su compra acaba en
   // otra ficha por el email). Sin cabecera, el camino de invitada de siempre.
+  // El correo de su sesión: casa las sesiones de Checkout que abrió en la web sin entrar.
+  let emailDeSesion: string | null = null;
   if (body.socioId || req.headers.get('authorization')) {
     const conPaso = await usuarioSupabaseConPaso(req);
     if (!conPaso) {
@@ -351,6 +355,7 @@ export async function POST(req: NextRequest) {
       return conCorsWidget(req, NextResponse.json({ error: 'Falta el segundo paso de la verificación', codigo: CODIGO_SEGUNDO_PASO }, { status: 401 }));
     }
     const usuario = conPaso.usuario;
+    emailDeSesion = usuario.email?.toLowerCase() ?? null;
     socioId = await socioAutenticado(usuario.userId, body.studioId);
     if (!socioId) {
       return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
@@ -419,10 +424,11 @@ export async function POST(req: NextRequest) {
   // Cobro proporcional del primer mes (opción del estudio, apagada de serie): el MISMO motor que el panel.
   // El servidor recalcula; lo que la alumna vio solo se compara. Antes del código de descuento y de la
   // matrícula (que no se prorratea). «Pagar y reservar» una clase conserva su precio de siempre.
-  const cobroCuota = await cobroCuotaOnline(admin, {
+  const entradaCuota = {
     studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
-    socioId, conSesion: !!body.sesionId, conRecibo: false,
-  });
+    socioId, email: socioEmail, conSesion: !!body.sesionId, conRecibo: false,
+  };
+  const cobroCuota = await cobroCuotaOnline(admin, entradaCuota);
   if (cobroCuota.tipo === 'rechazo') {
     return conCorsWidget(req, NextResponse.json(
       { error: cobroCuota.error, codigo: cobroCuota.codigo },
@@ -614,6 +620,39 @@ export async function POST(req: NextRequest) {
   let pagoClaseRecreado = false;
   // El MISMO cobro, todavía pagable (el de `pagos_clase` o el de `compras_plan_abiertas`): su
   // client_secret, con lo que el formulario haya cambiado (teléfono, nombre…) escrito antes de devolverlo.
+  // Una cuota, un solo cobro entre la app y la web (I-033, lib/billing/cuota-un-solo-cobro.ts): si ya pagó una sin
+  // entregar no se abre otra, y antes de dar un client_secret se cierra cualquier otro cobro de cuota suyo.
+  const esCobroDeCuota = !!socioId && plan.tipo === 'MENSUAL';
+  const cobros = cobrosDeApp(admin, stripe, stripeAccount, body.studioId);
+  const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
+    cuenta: stripeAccount, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
+    emailVerificado: emailDeSesion, app: cobros, cobroActual,
+  });
+  const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
+    ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
+    : NextResponse.json({ error: MENSAJE_PAGO_SIN_COMPROBAR }, { status: 503 }));
+  // `null` = se puede entregar. Si no, el propio también se cierra (otra pantalla puede tener su client_secret).
+  const descartarSiHayOtroCobroDeCuota = async (piId: string, propia: { canal: 'compra' | 'clase'; id: string } | null) => {
+    if (!esCobroDeCuota) return null;
+    const previo = await otrosCobrosDeCuota(piId);
+    // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
+    const yaTiene = previo === 'libre' ? await cobroCuotaOnline(admin, entradaCuota) : null;
+    if (previo === 'libre' && yaTiene?.tipo !== 'rechazo') return null;
+    try {
+      if (propia) await cobros.cerrar(propia.canal, propia.id, piId);
+      else await stripe.paymentIntents.cancel(piId, undefined, { stripeAccount });
+    } catch (errCerrar) {
+      console.error('[checkout-embebido] no se pudo cerrar el cobro de cuota descartado', piId, errCerrar);
+    }
+    if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
+    return yaTiene?.tipo === 'rechazo'
+      ? conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }))
+      : null;
+  };
+  if (esCobroDeCuota) {
+    const previo = await otrosCobrosDeCuota(null);
+    if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
+  }
   const responderCobroReutilizado = async (r: {
     pi: Stripe.PaymentIntent; importeCentimos: number; matriculaCentimos: number; cupoMatricula: boolean;
     extra?: Record<string, unknown>; paso: string; ancla: Record<string, string>;
@@ -634,6 +673,9 @@ export async function POST(req: NextRequest) {
         });
       });
     }
+    const descartado = await descartarSiHayOtroCobroDeCuota(r.pi.id, r.ancla.pagoClaseId
+      ? { canal: 'clase', id: r.ancla.pagoClaseId } : { canal: 'compra', id: r.ancla.compraId });
+    if (descartado) return descartado;
     const sesionTarjetasReutilizada = await sesionDeTarjetas(req, stripe, stripeAccount, {
       socioId, customerId: typeof r.pi.customer === 'string' ? r.pi.customer : (r.pi.customer?.id ?? null),
       usoFuturo, studioId: body.studioId!,
@@ -1288,6 +1330,9 @@ export async function POST(req: NextRequest) {
     //
     // Con el importe del servidor no hay aritmética en el cliente que pueda
     // divergir: se enseña el número con el que se ha creado el PaymentIntent.
+    const descartado = await descartarSiHayOtroCobroDeCuota(paymentIntent.id, pagoClase
+      ? { canal: 'clase', id: pagoClase.id } : compraPlan ? { canal: 'compra', id: compraPlan.id } : null);
+    if (descartado) return descartado;
     // El Customer del COBRO (no el de la ficha: si era de otra cuenta, se cobró sin él).
     const sesionTarjetas = await sesionDeTarjetas(req, stripe, stripeAccount, {
       socioId, customerId: typeof paymentIntent.customer === 'string' ? paymentIntent.customer : (paymentIntent.customer?.id ?? null),

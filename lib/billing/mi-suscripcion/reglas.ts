@@ -142,6 +142,8 @@ export interface FacturaPrevia {
   /** `period_end` de la factura previa: el final del periodo que se cobra. */
   period_end: number | null;
   lines: { data: Array<{ description: string | null; amount: number }> };
+  /** Lo que restan los cupones (en positivo). Las líneas vienen sin descontar. */
+  total_discount_amounts?: Array<{ amount: number }> | null;
 }
 
 export interface VistaPrevia {
@@ -163,12 +165,16 @@ export function resumenDeVistaPrevia(
   cuando: VistaPrevia['cuando'],
   proximaFacturaEn: string | null,
 ): VistaPrevia {
+  const descuento = (f.total_discount_amounts ?? []).reduce((t, d) => t + d.amount, 0);
   return {
     cuando,
     fecha: cuando === 'ahora' ? null : proximaFacturaEn,
     importeCents: Math.max(f.amount_due, 0),
-    lineas: f.lines.data
-      .filter((l) => l.amount !== 0)
-      .map((l) => ({ descripcion: (l.description ?? 'Suscripción').slice(0, 140), importeCents: l.amount })),
+    lineas: [
+      ...f.lines.data
+        .filter((l) => l.amount !== 0)
+        .map((l) => ({ descripcion: (l.description ?? 'Suscripción').slice(0, 140), importeCents: l.amount })),
+      ...(descuento ? [{ descripcion: 'Tu descuento', importeCents: -descuento }] : []),
+    ],
   };
 }

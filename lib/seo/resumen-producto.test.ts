@@ -94,7 +94,7 @@ test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, y
 test('las páginas especializadas conservan su título y descripción: el cambio de identidad no las toca', () => {
   const ESPECIALIZADAS: Record<string, { titulo: string; descripcion?: string }> = {
     '/': {
-      titulo: 'Software de gestión para Pilates y yoga en España | Tentare',
+      titulo: 'Software de gestión para Pilates, Yoga y Barre | Tentare',
       descripcion: 'Software para estudios de Pilates Reformer, yoga y barre en España: reservas por sala, plazas fijas, bonos, cuotas, cobros y app con tu marca. Empieza gratis.',
     },
     '/soluciones/estudio-de-pilates-reformer': {

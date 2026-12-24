@@ -30,6 +30,7 @@
 // Solo el tipo: este módulo es puro (recibe las suscripciones ya listadas), así
 // que el test unitario corre sin cargar el SDK ni tocar la red.
 import type Stripe from 'stripe';
+import { planDePriceId } from '../billing/billing.ts';
 
 export type EstadoCobro =
   | 'pagando'      // suscripción activa en Stripe
@@ -82,9 +83,23 @@ const COBRANDO = new Set(['active']);
 const EN_PRUEBA = new Set(['trialing']);
 const IMPAGO = new Set(['past_due', 'unpaid', 'incomplete']);
 
+/**
+ * El tanto por ciento que se descuenta SIEMPRE (la oferta de fin de año). Los de una sola vez no cambian el MRR.
+ * Necesita `data.discounts.source.coupon` expandido; sin expandir no se inventa nada.
+ */
+function rebajaParaSiempre(sub: Stripe.Subscription): number {
+  return (sub.discounts ?? []).reduce((t, d) => {
+    const cupon = typeof d === 'object' ? d.source?.coupon : null;
+    return cupon && typeof cupon === 'object' && cupon.duration === 'forever' ? t + (cupon.percent_off ?? 0) : t;
+  }, 0);
+}
+
 /** Importe mensual real de una suscripción, en euros. */
 export function eurosAlMes(sub: Stripe.Subscription): number {
   let centimosMes = 0;
+  const rebaja = Math.min(rebajaParaSiempre(sub), 100) / 100;
+  // El descuento es del plan, no de los complementos (el cupón va limitado a esos productos).
+  const hayPlan = sub.items.data.some(i => planDePriceId(i.price?.id));
   for (const item of sub.items.data) {
     const precio = item.price;
     if (!precio?.unit_amount) continue;
@@ -97,7 +112,8 @@ export function eurosAlMes(sub: Stripe.Subscription): number {
       : intervalo === 'week' ? 52 / (12 * cuenta)
       : intervalo === 'day' ? 365 / (12 * cuenta)
       : 1 / cuenta;
-    centimosMes += precio.unit_amount * cantidad * factorAMes;
+    const pagado = !hayPlan || planDePriceId(precio.id) ? 1 - rebaja : 1;
+    centimosMes += precio.unit_amount * cantidad * factorAMes * pagado;
   }
   return Math.round(centimosMes) / 100;
 }

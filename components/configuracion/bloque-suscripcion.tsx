@@ -6,8 +6,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { estadoBilling, type EstadoBilling } from '@/lib/api-client';
+import { estadoBilling, miSuscripcion, type EstadoBilling } from '@/lib/api-client';
 import { PLAN_INFO, type Plan } from '@/lib/billing/entitlements';
+import { eurosExactos } from '@/lib/billing/intervalo-ui';
 import { cardCls } from '@/components/configuracion/estilos';
 
 const ORDEN: Plan[] = ['BASE', 'ESTUDIO', 'CADENA'];
@@ -17,9 +18,18 @@ const fechaLarga = (iso?: string | null) =>
 
 export function BloqueSuscripcion() {
   const [b, setB] = useState<EstadoBilling | null | undefined>(undefined);
+  // Lo que se cobra de verdad (descuento, complementos, pago anual), leído de Stripe. `null` = no se puede leer (plan puesto a
+  // mano, o un fallo): se enseña el de tarifa. Hasta saberlo, nada: mejor sin cifra que con una que no es.
+  const [cobro, setCobro] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let vivo = true;
-    void estadoBilling().then(r => { if (vivo) setB(r); });
+    void estadoBilling().then(async r => {
+      if (!vivo) return;
+      setB(r);
+      if (!r?.esPropietaria || r.gratis || r.enPrueba || r.subscriptionStatus !== 'active') return;
+      const s = await miSuscripcion();
+      if (vivo) setCobro('error' in s ? null : `${eurosExactos(s.importePeriodoCents / 100)} €/${s.intervalo === 'anual' ? 'año' : 'mes'}`);
+    });
     return () => { vivo = false; };
   }, []);
 
@@ -30,6 +40,7 @@ export function BloqueSuscripcion() {
   const i = ORDEN.indexOf(plan);
   const gratis = !!b.gratis;
   const paga = !gratis && !b.enPrueba && b.subscriptionStatus === 'active';
+  const precio = paga && cobro !== null ? cobro : `${info.precioMes} €/mes`;
   const estado = gratis ? 'Gratis' : b.enPrueba ? 'En prueba' : paga ? 'Activa' : 'Sin suscripción de pago';
   const proximo = fechaLarga(b.enPrueba ? b.pruebaTermina : b.periodoTermina);
 
@@ -39,7 +50,7 @@ export function BloqueSuscripcion() {
       <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[22px] font-semibold">{gratis ? `${info.nombre} gratis` : info.nombre}</span>
         <span className="rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">{estado}</span>
-        {!gratis && <span className="text-[13px] text-muted-foreground">{info.precioMes} €/mes</span>}
+        {!gratis && precio && <span className="text-[13px] text-muted-foreground">{precio}</span>}
       </div>
       <p className="mt-1.5 text-[13px] text-muted-foreground">{info.resumen}</p>
       {proximo && <p className="mt-1.5 text-[12.5px] text-muted-foreground">{b.enPrueba ? 'La prueba termina el' : 'Próximo cobro el'} {proximo}.</p>}

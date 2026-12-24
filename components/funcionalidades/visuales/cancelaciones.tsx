@@ -132,8 +132,8 @@ export function LaVentana() {
       <div style={{ position: 'relative', padding: '10px 0 4px' }}>
         <div style={{ height: 6, borderRadius: 3, background: 'linear-gradient(90deg, rgba(78,158,127,.55) 0%, rgba(78,158,127,.55) 62%, rgba(194,80,58,.6) 62%, rgba(194,80,58,.6) 100%)' }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10 }}>
-          <span className="lp-mono" style={{ fontSize: 10.5, color: '#8FB8A0' }}>SE ABRE LA RESERVA</span>
-          <span className="lp-mono" style={{ fontSize: 10.5, color: '#E0785F' }}>EMPIEZA LA CLASE</span>
+          <span style={{ fontSize: 10.5, color: '#8FB8A0' }}>Se abre la reserva</span>
+          <span style={{ fontSize: 10.5, color: '#E0785F' }}>Empieza la clase</span>
         </div>
       </div>
       <div style={{ display: 'grid', gap: 10, marginTop: 16 }}>

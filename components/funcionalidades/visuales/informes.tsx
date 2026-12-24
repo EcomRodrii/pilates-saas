@@ -37,8 +37,8 @@ export function ComoSeCalculaElMargen() {
           <div key={a.n} style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap', background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 11, padding: '11px 14px' }}>
             <span style={{ fontSize: 14, fontWeight: 700, minWidth: 52 }}>{a.n}</span>
             <span style={{ fontSize: 13, color: MUTED, flex: 1, minWidth: 190 }}>{a.plan}</span>
-            <span className="lp-mono" style={{ fontSize: 11.5, color: '#62736A' }}>{a.regla}</span>
-            <span className="lp-mono" style={{ fontSize: 13, fontWeight: 500, color: '#214E36', minWidth: 62, textAlign: 'right' }}>{eur(a.imputado)}</span>
+            <span style={{ fontSize: 11.5, color: '#62736A' }}>{a.regla}</span>
+            <span style={{ fontSize: 13, fontWeight: 500, color: '#214E36', minWidth: 62, textAlign: 'right' }}>{eur(a.imputado)}</span>
           </div>
         ))}
       </div>
@@ -46,11 +46,11 @@ export function ComoSeCalculaElMargen() {
       <div style={{ background: '#0A2014', borderRadius: 14, padding: '18px 20px', color: '#E1EBE6' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#A9BDB0', marginBottom: 7 }}>
           <span>Ingreso imputado · 6 asistentes</span>
-          <span className="lp-mono" style={{ color: '#fff' }}>{eur(INGRESO)}</span>
+          <span style={{ color: '#fff' }}>{eur(INGRESO)}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#A9BDB0', marginBottom: 12 }}>
           <span>Coste de instructor · 42 €/h × 1 h</span>
-          <span className="lp-mono" style={{ color: '#E0785F' }}>−{eur(COSTE)}</span>
+          <span style={{ color: '#E0785F' }}>−{eur(COSTE)}</span>
         </div>
         <div style={{ borderTop: '1px solid rgba(255,255,255,.12)', paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
           <span style={{ fontSize: 14, color: '#A9BDB0' }}>Margen sobre coste de instructor</span>
@@ -62,7 +62,7 @@ export function ComoSeCalculaElMargen() {
               clases con mezclas de plan distintas. Se dice en la etiqueta para
               que nadie intente cuadrarlo con las cifras de la tabla. */}
           <span>Punto de equilibrio · al precio medio por sesión del estudio</span>
-          <span className="lp-mono" style={{ whiteSpace: 'nowrap' }}>3 asistentes</span>
+          <span style={{ whiteSpace: 'nowrap' }}>3 asistentes</span>
         </div>
       </div>
     </PanelClaro>

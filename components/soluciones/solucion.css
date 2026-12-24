@@ -1,0 +1,111 @@
+/* Las páginas de soluciones (/soluciones/<slug>). La portada, las secciones en dos columnas, el cierre y las relacionadas son las de las
+   funciones (components/funcionalidades/funcion.css, `ft-`); aquí, solo lo que es suyo (`sol-`). */
+.sol-zona { max-width: 1240px; margin: 0 auto; padding: 0 20px clamp(64px, 8vw, 120px); }
+.sol-zona .ft-sec { padding-bottom: 0; }
+.sol-h2 { margin: 0; max-width: 16em; font-size: clamp(1.85rem, 1.2rem + 1.9vw, 2.85rem); font-weight: 500; line-height: 1.12; letter-spacing: -.022em; color: var(--lf-tinta); text-wrap: balance; }
+.sol-prosa p { margin: 0 0 14px; max-width: 36em; font-size: 17px; line-height: 1.6; color: var(--hx-suave); text-wrap: pretty; }
+.sol-prosa p:last-child { margin-bottom: 0; }
+.sol-prosa a, .sol-resumen a, .sol-situacion a { color: var(--lf-verde); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+/* ── La respuesta directa ── */
+.sol-resumen { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 20px clamp(32px, 6vw, 96px); padding-top: clamp(24px, 3vw, 40px); }
+.sol-resumen .sol-h2 { font-size: clamp(1.65rem, 1.2rem + 1.4vw, 2.35rem); }
+.sol-resumen > p { margin: 0; font-size: clamp(1.2rem, 1.05rem + .5vw, 1.45rem); line-height: 1.48; letter-spacing: -.01em; text-wrap: pretty; }
+.sol-datos { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px clamp(24px, 4vw, 56px); margin: clamp(24px, 4vw, 56px) 0 0; }
+.sol-datos > div { padding-top: 20px; border-top: 1px solid var(--lf-tinta); }
+.sol-datos dt { font-size: clamp(2.4rem, 1.4rem + 2.8vw, 4rem); font-weight: 500; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.sol-datos dd { margin: 12px 0 0; max-width: 20em; font-size: 16px; line-height: 1.45; color: var(--hx-suave); }
+
+/* ── Situaciones ── */
+.sol-situaciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(24px, 4vw, 56px); margin-top: clamp(28px, 4vw, 56px); }
+.sol-situacion { padding-top: 20px; border-top: 1px solid var(--hx-linea); }
+.sol-situacion-hora { margin: 0 0 20px; font-size: clamp(1.3rem, 1.1rem + .7vw, 1.7rem); font-weight: 500; letter-spacing: -.02em; color: var(--lf-verde); }
+.sol-situacion h3 { margin: 0 0 8px; font-size: 19px; font-weight: 500; line-height: 1.3; letter-spacing: -.012em; }
+.sol-situacion p:last-child { margin: 0; font-size: 16px; line-height: 1.55; color: var(--hx-suave); }
+
+/* ── Filas de producto ── */
+.sol-fila { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
+.sol-fila-inv { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.sol-fila-inv .sol-fila-texto { order: 2; }
+.sol-fila-texto { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.sol-puntos { width: 100%; }
+.sol-puntos li { display: flex; gap: 12px; align-items: flex-start; padding: 13px 0; border-top: 1px solid var(--hx-linea); font-size: 16px; line-height: 1.45; }
+.sol-puntos svg { flex: none; margin-top: 3px; color: var(--lf-verde); }
+.sol-enlace { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500; color: var(--lf-verde); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.sol-enlace svg { transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+.sol-enlace:hover svg { transform: translateX(4px); }
+.sol-visual { position: relative; display: grid; place-items: center; min-height: 440px; overflow: hidden; border-radius: 28px; background: var(--hx-escena); }
+/* La pantalla del panel, ampliada para que se lea: sin el menú de la izquierda y saliéndose por la derecha. */
+.sol-visual--pantalla { display: block; aspect-ratio: 6 / 5; min-height: 0; padding: 7% 0 0 7%; }
+.sol-visual--pantalla > div { height: 100%; overflow: hidden; border-radius: 16px 0 0 0; background: #fff; box-shadow: 0 30px 60px -30px rgba(10, 32, 20, .5); }
+.sol-visual--pantalla img { display: block; width: 178%; max-width: none; height: auto; margin-left: -30%; }
+.sol-visual--foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sol-visual .wh-escena { display: grid; place-items: center; width: 100%; padding: 32px 0; }
+.sol-visual .wh-escena-piezas { display: grid; place-items: center; width: auto; }
+
+/* ── Banda oscura y calculadora ── */
+.sol-oscura { margin-bottom: clamp(64px, 8vw, 120px); padding: clamp(56px, 8vw, 112px) 20px; background: var(--lf-verde-hondo); }
+.sol-oscura-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: center; max-width: 1200px; margin: 0 auto; }
+.sol-oscura .sol-h2 { margin-bottom: 20px; color: #fff; }
+.sol-oscura .sol-prosa p { color: rgba(255, 255, 255, .8); }
+.sol-oscura .sol-prosa a { color: #fff; }
+.sol-calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); overflow: hidden; border-radius: 24px; background: #fff; }
+.sol-calc-campos { display: grid; gap: 14px; padding: clamp(20px, 3vw, 28px); }
+.sol-calc-titulo { margin: 0 0 2px; font-size: 14px; font-weight: 500; color: var(--hx-suave); }
+.sol-calc-campo { display: block; }
+.sol-calc-etiqueta { display: block; font-size: 15px; font-weight: 500; color: var(--lf-tinta); }
+.sol-calc-ayuda { display: block; margin: 1px 0 6px; font-size: 13px; color: var(--hx-suave); }
+.sol-calc-campo input { width: 100%; padding: 10px 12px; border: 1px solid #b9c9bf; border-radius: 12px; background: #fff; color: var(--lf-tinta); font-size: 16px; }
+.sol-calc-campo input:focus-visible { outline: 2px solid var(--lf-verde); outline-offset: 1px; }
+.sol-calc-resultado { display: flex; flex-direction: column; justify-content: center; padding: clamp(20px, 3vw, 28px); background: var(--lf-verde); color: #fff; }
+.sol-calc-cifra { margin: 6px 0; font-size: clamp(2.3rem, 1.4rem + 2.4vw, 3.4rem); font-weight: 500; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.sol-calc-cifra span { font-size: 16px; letter-spacing: 0; }
+.sol-calc-titulo-claro, .sol-calc-cifra span, .sol-calc-sub, .sol-calc-nota { color: #dce8e1; }
+.sol-calc-sub { margin: 0 0 16px; font-size: 15px; line-height: 1.5; }
+.sol-calc-nota { margin: 0; font-size: 13px; line-height: 1.5; }
+
+/* ── Tabla ── */
+.sol-tabla { width: 100%; overflow: hidden; border: 1px solid var(--hx-linea); border-collapse: separate; border-spacing: 0; border-radius: 20px; background: #fff; font-size: 15.5px; line-height: 1.5; }
+.ft-sec-c > .sol-prosa + .sol-tabla { margin-top: 24px; }
+.sol-tabla th, .sol-tabla td { padding: 16px 18px; text-align: left; vertical-align: top; }
+.sol-tabla thead th { background: var(--lf-verde-hondo); color: #fff; font-size: 14px; font-weight: 500; }
+.sol-tabla tbody th { font-weight: 500; }
+.sol-tabla td { color: var(--hx-suave); }
+.sol-tabla tbody tr + tr > * { border-top: 1px solid var(--hx-linea); }
+
+/* ── Planes ── */
+.sol-planes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: clamp(28px, 4vw, 48px); }
+.sol-plan { padding: 28px; border-radius: 24px; background: var(--lf-tarjeta); }
+.sol-plan-destacado { background: #fff; box-shadow: 0 0 0 2px var(--lf-verde); }
+.sol-plan-nombre { margin: 0 0 20px; font-size: 18px; font-weight: 500; letter-spacing: -.012em; }
+.sol-plan-precio { margin: 0 0 14px; font-size: clamp(2.2rem, 1.6rem + 1.6vw, 3rem); font-weight: 500; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.sol-plan-precio span { margin-left: 4px; font-size: 15px; letter-spacing: 0; color: var(--hx-suave); }
+.sol-plan-resumen, .sol-planes-nota { margin: 0; font-size: 16px; line-height: 1.5; color: var(--hx-suave); }
+.sol-planes-nota { margin-top: 22px; }
+.sol-planes-nota a { color: var(--lf-verde); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Guías ── */
+.sol-guias { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: clamp(28px, 4vw, 48px); }
+.sol-zona > .sol-h2 + .sol-prosa { margin-top: 16px; }
+
+@media (max-width: 1000px) {
+  .sol-resumen, .sol-fila, .sol-fila-inv, .sol-oscura-in { grid-template-columns: minmax(0, 1fr); }
+  .sol-fila-inv .sol-fila-texto { order: 0; }
+  .sol-situaciones, .sol-planes, .sol-guias { grid-template-columns: minmax(0, 1fr); }
+}
+/* En el móvil la captura es la del móvil: entera de ancho y cortada por abajo. */
+@media (max-width: 600px) {
+  .sol-visual { min-height: 380px; border-radius: 24px; }
+  .sol-visual--pantalla { min-height: 0; aspect-ratio: 1 / 1; padding: 28px 11% 0; }
+  .sol-visual--pantalla > div { border-radius: 24px 24px 0 0; }
+  .sol-visual--pantalla img { width: 100%; margin-left: 0; }
+}
+@media (max-width: 640px) {
+  .sol-calc { grid-template-columns: minmax(0, 1fr); }
+  .sol-tabla, .sol-tabla tbody, .sol-tabla tr, .sol-tabla tbody th, .sol-tabla td { display: block; }
+  .sol-tabla thead { display: none; }
+  .sol-tabla tbody tr { padding: 14px 18px; }
+  .sol-tabla tbody tr + tr { border-top: 1px solid var(--hx-linea); }
+  .sol-tabla tbody tr > *, .sol-tabla tbody tr + tr > * { padding: 4px 0; border-top: 0; }
+  .sol-tabla td::before { content: attr(data-col) ': '; font-weight: 500; color: var(--lf-tinta); }
+}

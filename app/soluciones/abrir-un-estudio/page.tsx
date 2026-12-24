@@ -11,8 +11,7 @@ import {
   Situaciones,
   SolucionShell,
 } from '@/components/soluciones/LandingSolucion';
-import { AgendaDia, PanelCobros } from '@/components/web/home/piezas';
-import { FOTOS, rutaFoto } from '@/components/landing/fotos';
+import { MiniaturaFuncion } from '@/components/funcionalidades/PortadaFuncion';
 import { GRATIS_CON_LIMITES, GRATIS_MARGEN_DIAS, GRATIS_RESERVAS_MES, PRECIO_FOUNDING_PAGO } from '@/lib/landing/founding-gratis';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 
@@ -83,28 +82,19 @@ const FAQ = [
 ];
 
 export default function AbrirUnEstudioPage() {
-  // Una sala lista y vacía, a la espera de su primera clase (el registro: fotos.ts).
-  const foto = FOTOS.cierre;
   return (
     <SolucionShell path={PATH}>
       <HeroSolucion
+        path={PATH}
         miga="Abrir un estudio"
         busqueda="Software para abrir un estudio de Pilates o yoga"
         titular={<>Abre tu estudio con las reservas listas desde el primer día.</>}
         entrada={<>Antes de la primera clase ya tienes tu horario, tu página de reservas y la app con el nombre de tu estudio. Empiezas gratis y sin tarjeta, y solo pagas si el estudio crece.</>}
-        foto={{
-          src: rutaFoto(foto, 'movil', 1170, 'webp'),
-          srcAvif: rutaFoto(foto, 'movil', 1170, 'avif'),
-          alt: foto.alt,
-          ancho: 1170,
-          alto: 878,
-          encuadre: '58% 60%',
-        }}
         avisos={[
           { etiqueta: 'Primera semana · Lun 09:00', estado: 'Reservada', texto: 'Reservó desde tu página' },
           { etiqueta: 'Bono 10 clases', estado: 'Cobrado', texto: 'Con su tarjeta, en la app' },
         ]}
-        pieFoto="Una sala de Pilates con reformers de madera, lista para su primera clase, con dos avisos de ejemplo de Tentare: una reserva de la primera semana hecha desde la página del estudio y un bono cobrado con tarjeta en la app."
+        pieFoto="Una persona cuelga el cartel de abierto en la puerta de su estudio, con dos avisos de ejemplo de Tentare: una reserva de la primera semana hecha desde la página del estudio y un bono cobrado con tarjeta en la app."
       />
 
       <ResumenSolucion
@@ -130,9 +120,8 @@ export default function AbrirUnEstudioPage() {
       />
 
       <FilaProducto
-        eyebrow="Tu horario"
         titulo="Tu horario, listo en tu primera sesión"
-        pieza={{ descripcion: 'Ejemplo del día en el calendario de Tentare: tres clases con su ocupación y una llena con dos clientes en lista de espera.', contenido: <AgendaDia /> }}
+        pantalla={{ foto: 'productoCalendario', alt: 'Calendario semanal del panel de Tentare con datos de ejemplo: las clases de cada día con su instructor y sus plazas' }}
         puntos={[
           'Clases semanales que programas una vez',
           'Aforo por sala y lista de espera automática',
@@ -145,9 +134,8 @@ export default function AbrirUnEstudioPage() {
 
       <FilaProducto
         invertida
-        eyebrow="Tu app"
         titulo="Tu estudio, en el móvil de tus primeras clientes"
-        pieza={{ descripcion: 'La app de un cliente con la marca de su estudio, en un iPhone: su próxima clase, el botón para escribir al estudio y accesos a su actividad, su bono y su perfil.', contenido: <AppAlumna />, movil: true }}
+        pieza={{ descripcion: 'La app de un cliente con la marca de su estudio, en un iPhone: su próxima clase, el botón para escribir al estudio, las clases que ha completado y accesos a su actividad y su bono.', contenido: <AppAlumna /> }}
         puntos={[
           'Con tu nombre, tu icono y tus colores',
           'En todos los planes, también en el gratuito',
@@ -159,9 +147,8 @@ export default function AbrirUnEstudioPage() {
       </FilaProducto>
 
       <FilaProducto
-        eyebrow="Tus cobros"
         titulo="Cobrar sin perseguir a nadie, desde el primer bono"
-        pieza={{ descripcion: 'Ejemplo del resumen de cobros de Tentare: quién ha pagado, quién se reintenta solo y las próximas cuotas.', contenido: <PanelCobros completo /> }}
+        pantalla={{ foto: 'productoCobros', alt: 'Pantalla de cobros del panel de Tentare con datos de ejemplo: lo cobrado este mes, lo pendiente y las próximas cuotas' }}
         puntos={[
           'Clase suelta, bono y cuota mensual a la vez',
           'Tarjeta guardada o remesa SEPA para tu banco',
@@ -173,17 +160,17 @@ export default function AbrirUnEstudioPage() {
       </FilaProducto>
 
       <section className="sol-zona">
-        <div className="sol-ancho">
-          <p className="sol-eyebrow">Antes de firmar el local</p>
+        <div>
           <h2 className="sol-h2">Las guías para abrir tu estudio</h2>
           <div className="sol-prosa">
             <p>Lo que cuesta, lo que pide la ley y cuánto cobrar, con las fuentes a la vista. Escritas para estudios de Pilates y yoga en España.</p>
           </div>
-          <div className="sol-rel sol-rel-3">
+          <div className="sol-guias">
             {GUIAS.map((g) => (
-              <Link key={g.href} href={g.href} className="sol-rel-card">
-                <span className="sol-rel-nombre">{g.titulo}</span>
-                <span className="sol-rel-resumen">{g.resumen}</span>
+              <Link key={g.href} href={g.href} className="hx-rel-card">
+                <MiniaturaFuncion path={g.href} />
+                <b>{g.titulo}</b>
+                <span>{g.resumen}</span>
               </Link>
             ))}
           </div>
@@ -195,6 +182,7 @@ export default function AbrirUnEstudioPage() {
       <FaqSolucion titulo="Preguntas antes de abrir" items={FAQ} />
 
       <CierreSolucion
+        path={PATH}
         titulo="Monta tu estudio antes de abrirlo."
         texto="Tu horario, tus bonos y tu app, listos en tu primera sesión. Empieza gratis, sin tarjeta y sin permanencia."
       />

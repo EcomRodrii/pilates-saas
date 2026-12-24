@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Cuatro formas de cobrar, en el mismo estudio.', 'Cuota mensual, bono de sesiones, clase suelta y plaza fija semanal.');
+  return generarOgImage('Cuatro formas de cobrar, en el mismo estudio.', 'Cuota mensual, bono de sesiones, clase suelta y plaza fija semanal.', '/funcionalidades/bonos-y-membresias');
 }

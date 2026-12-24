@@ -220,14 +220,13 @@ export const PIE_PUBLICO: GrupoMenu[] = [
 
 
 /**
- * El pie VISIBLE de toda la web pública (nov-2026): cinco columnas cortas y ordenadas, en vez de la lista entera. Cada href tiene que
- * existir en `PIE_PUBLICO` (de ahí salen las etiquetas y el test de enlaces vivos); el mapa completo sigue en el HTML, plegado en «Ver
- * todo el mapa del sitio», así que ninguna página pierde enlaces internos. «Alternativas» enseña solo el nombre de cada programa.
+ * El pie VISIBLE de toda la web pública: cuatro columnas de hasta cinco enlaces (dic-2026: el fundador lo quería más corto). Cada href
+ * tiene que existir en `PIE_PUBLICO` (de ahí salen las etiquetas y el test de enlaces vivos); el mapa completo, comparativas incluidas,
+ * sigue en el HTML plegado en «Ver todo el mapa del sitio», así que ninguna página pierde enlaces internos.
  */
 export const PIE_RESUMIDO: { titulo: string; hrefs: string[] }[] = [
-  { titulo: 'Producto', hrefs: ['/funcionalidades/reservas-online', '/funcionalidades/bonos-y-membresias', '/funcionalidades/cobros-recurrentes', '/funcionalidades/app-para-alumnas', '/funcionalidades', '/precios'] },
-  { titulo: 'Soluciones', hrefs: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/soluciones/abrir-un-estudio', '/soluciones/cambiar-de-software', '/soluciones'] },
-  { titulo: 'Alternativas', hrefs: ['/comparativa/tentare-vs-bsport', '/comparativa/tentare-vs-eversports', '/comparativa/tentare-vs-momence', '/comparativa/tentare-vs-mindbody', '/comparativa/tentare-vs-timp', '/comparativa/tentare-vs-lorari'] },
-  { titulo: 'Recursos', hrefs: ['/recursos', '/recursos/cuanto-cuesta-abrir-un-estudio-de-pilates', '/recursos/rentabilidad-estudio-de-pilates', '/recursos/checklist-elegir-software-estudio', '/recursos/mejor-software-para-estudios-de-pilates', '/glosario', '/academy', '/ayuda'] },
+  { titulo: 'Producto', hrefs: ['/funcionalidades/reservas-online', '/funcionalidades/bonos-y-membresias', '/funcionalidades/app-para-alumnas', '/funcionalidades', '/precios'] },
+  { titulo: 'Soluciones', hrefs: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/soluciones/cambiar-de-software', '/soluciones'] },
+  { titulo: 'Recursos', hrefs: ['/recursos', '/comparativa', '/glosario', '/academy', '/ayuda'] },
   { titulo: 'Empresa', hrefs: ['/sobre-tentare', '/blog', '/seguridad', '/soporte'] },
 ];
