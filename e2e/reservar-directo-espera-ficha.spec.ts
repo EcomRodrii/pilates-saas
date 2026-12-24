@@ -395,6 +395,12 @@ test('la sesión cambia sin que esta pestaña se entere: confirmar no reserva co
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, estado: 'CONFIRMADA' }) });
   });
 
+  const coberturas: { prevista?: string; token?: string }[] = [];
+  await page.route('**/api/public/cobertura-reserva**', (r) => {
+    coberturas.push({ prevista: r.request().headers()['x-cuenta-prevista'], token: r.request().headers()['authorization'] });
+    return r.fallback();
+  });
+
   await page.goto(DIRECTO);
   await expect(titulo(page, 'Confirma tu plaza')).toBeVisible({ timeout: 150_000 });
   await expect(page.getByRole('button', { name: 'Confirmar reserva' })).toBeEnabled({ timeout: 30_000 });
@@ -409,6 +415,8 @@ test('la sesión cambia sin que esta pestaña se entere: confirmar no reserva co
   await expect(page.getByText(/Ana Test/)).toHaveCount(0);
   await page.waitForTimeout(1_000);
   expect(aceptadas, 'se reservó como Berta').toBe(0);
-  // Si llegó a salir, dijo de quién era.
+  // Al confirmar se pregunta antes la cobertura: salió con el token de Berta y dijo que la pantalla era de Ana.
+  expect(coberturas).toContainEqual({ prevista: 'auth-e2e', token: 'Bearer e2e-token-b' });
+  // Y si la reserva llegó a salir, también.
   for (const p of recibidas) expect(p).toEqual({ prevista: 'auth-e2e', token: 'Bearer e2e-token-b' });
 });

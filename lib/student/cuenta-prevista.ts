@@ -8,6 +8,6 @@ export function cuentaPrevista() { return prevista; }
 
 /** Otra pestaña ha cambiado la sesión y aquí no llegó el aviso. */
 export function alCambiarDeCuenta(fn: () => void) { avisar.add(fn); return () => { avisar.delete(fn); }; }
-export function avisarSiEsOtraCuenta(userId: string | undefined) {
-  if (prevista && userId && userId !== prevista) avisar.forEach((fn) => fn());
+export function avisarSiEsOtraCuenta(userId: string | null) {
+  if (prevista && userId !== prevista) avisar.forEach((fn) => fn());
 }

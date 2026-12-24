@@ -80,7 +80,6 @@ export function useSociaSession(slug: string) {
     if (!sb?.access_token) {
       // Sin poder renovarla por la red tampoco se sabe si ha entrado.
       const error = esFalloTransitorioDeRefresh(leida.error);
-      fijarCuentaPrevista(null);
       conocidaRef.current = null;
       if (!error && vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
       fijar(null, null, { error });
@@ -89,7 +88,7 @@ export function useSociaSession(slug: string) {
     const cuenta = sb.user?.id ?? sb.access_token;
     const correo = sb.user?.email ?? null;
     // Otra cuenta: lo de la anterior no se enseña ni un momento con la sesión nueva.
-    if (conocidaRef.current !== cuenta) fijarCuentaPrevista(null); // antes de volver a pedir nada
+    // La cuenta prevista NO se suelta aquí: hasta que esta página se desmonte, lo que le quedara por mandar es de la anterior.
     if (vistaRef.current !== null && vistaRef.current !== cuenta) olvidarRef.current();
     vistaRef.current = cuenta;
     // Y mientras no se sepa quién es, `isLoading`: quien decide un paso, espera.
@@ -231,7 +230,6 @@ export function useSociaSession(slug: string) {
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
     turnoRef.current += 1; conocidaRef.current = null;
-    fijarCuentaPrevista(null);
     if (vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
     setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setErrorSesion(false); setIsLoading(false);
   }, []);

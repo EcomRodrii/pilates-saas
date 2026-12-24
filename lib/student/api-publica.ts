@@ -14,10 +14,14 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 // verificarUsuarioSupabase + socioAutenticado en los endpoints públicos que ya
 // exigen sesión real. Devuelve {} si no hay sesión de socia.
 export async function portalAuthHeader(): Promise<Record<string, string>> {
-  const { data: { session } } = await supabasePortal.auth.getSession();
-  if (!session?.access_token) return {};
+  // Antes de esperar: de quién era la pantalla cuando se pidió, no cuando se envía.
   const prevista = cuentaPrevista();
-  avisarSiEsOtraCuenta(session.user?.id);
+  const { data: { session }, error } = await supabasePortal.auth.getSession();
+  if (!session?.access_token) {
+    if (!error) avisarSiEsOtraCuenta(null); // cerró sesión en otra pestaña; un fallo de red no es eso
+    return {};
+  }
+  avisarSiEsOtraCuenta(session.user?.id ?? null);
   return { Authorization: `Bearer ${session.access_token}`, ...(prevista ? { [CABECERA_CUENTA_PREVISTA]: prevista } : {}) };
 }
 
