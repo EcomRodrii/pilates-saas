@@ -415,6 +415,11 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
         )}
 
         {/* Impago definitivo: ni contratar otra ni dar de baja se puede; el portal de Stripe es la salida. */}
+        {!cargando && estado?.subscriptionStatus === 'unpaid' && deOtra && (
+          <p className="mb-5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
+            Hay un cobro pendiente del plan Cadena. Lo resuelve quien contrató la cadena.
+          </p>
+        )}
         {!cargando && estado?.subscriptionStatus === 'unpaid' && estado.esPropietaria && !deOtra && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
             <span>No hemos podido cobrar tu suscripción. Paga la factura pendiente o cambia la tarjeta para recuperarla.</span>
@@ -591,7 +596,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
               />
             )}
             {/* Los complementos de Founding, solo para quien los paga aparte. */}
-            {estado?.complementos?.pagaAparte && (
+            {estado?.complementos?.pagaAparte && !concedido && !deOtra && (
               <Complementos
                 className="mt-6"
                 contratados={estado.complementos.contratados}
