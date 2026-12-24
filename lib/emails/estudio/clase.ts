@@ -20,6 +20,9 @@ export interface PropsClase {
   personalizacion?: PersonalizacionCorreo | null;
   /** Solo si el tipo de clase es online y ya hay reunión creada (lib/zoom-sync.ts). */
   zoomJoinUrl?: string | null;
+  /** Dirección del estudio y frase de cancelación. Hoy solo las lleva la confirmación de reserva. */
+  direccion?: string | null;
+  politica?: string | null;
   /**
    * A dónde lleva el botón: la app de la alumna en su estudio
    * (`urlAppSocia`). Ausente = el correo no lleva botón, que es mejor que uno
@@ -34,6 +37,8 @@ function filas(p: PropsClase): FilaDetalle[] {
     { label: 'Hora', value: p.hora },
     { label: 'Sala', value: p.sala },
     { label: 'Instructor', value: p.instructor },
+    ...(p.direccion ? [{ label: 'Dirección', value: p.direccion }] : []),
+    ...(p.politica ? [{ label: 'Cancelación', value: p.politica }] : []),
     ...(p.zoomJoinUrl ? [{ label: 'Enlace de Zoom', value: p.zoomJoinUrl }] : []),
   ];
 }
@@ -87,7 +92,7 @@ export function botonConPersonalizacion(
 }
 
 export function correoReserva(p: PropsClase): string {
-  const base = comun(p, p.url ? { href: p.url, texto: 'Ver mis clases' } : null);
+  const base = comun(p, p.url ? { href: p.url, texto: 'Gestionar mi reserva' } : null);
   const preheader = `Tu plaza en ${p.claseNombre} está confirmada`;
   if (p.personalizacion?.cuerpo) {
     return correoEstudioLibre({ ...base, preheader, titular: '', cuerpo: p.personalizacion.cuerpo });
@@ -97,7 +102,7 @@ export function correoReserva(p: PropsClase): string {
     preheader,
     titular: 'Tu plaza está reservada',
     parrafos: [p.intro?.trim() || `Hola ${p.socioNombre}, ya tienes sitio en ${p.claseNombre}. Aquí tienes los detalles.`],
-    nota: 'Si al final no puedes venir, cancela tu plaza con antelación para que otra persona pueda aprovecharla.',
+    nota: p.politica ? undefined : 'Si al final no puedes venir, cancela tu plaza con antelación para que otra persona pueda aprovecharla.',
   });
 }
 

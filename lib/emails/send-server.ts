@@ -36,6 +36,9 @@ export interface DatosClaseEmail {
   // generó la reunión (lib/zoom-sync.ts). undefined = clase presencial, o
   // online pero la reunión aún no se ha creado (no bloquea el envío).
   zoomJoinUrl?: string | null;
+  // Solo para 'reserva': dirección del estudio y frase de cancelación de esa clase.
+  direccion?: string | null;
+  politica?: string | null;
 }
 
 // ⚠️ 'espera-sin-plaza' NO está en TIPOS_PLANTILLA_EDITABLES (plantillas-server)
@@ -48,7 +51,10 @@ export type TipoEmailTransaccional = 'promocion' | 'cancelacion' | 'recordatorio
 type Resultado =
   | { ok: true; id?: string }
   | { ok: false; skipped: true }
-  | { ok: false; error: string };
+  | { ok: false; error: string; codigo?: string };
+
+/** El correo ya compuesto. Guardarlo permite repetir un envío con exactamente el mismo contenido. */
+export interface MensajeEmail { from: string; replyTo?: string; to: string; subject: string; html: string }
 
 async function renderPorTipo(
   tipo: TipoEmailTransaccional,
@@ -79,7 +85,7 @@ async function renderPorTipo(
     case 'recordatorio':
       return { html: correoRecordatorio(clase), subject: asunto ?? `Recordatorio — ${d.claseNombre}` };
     case 'reserva':
-      return { html: correoReserva(clase), subject: asunto ?? `Reserva confirmada — ${d.claseNombre}` };
+      return { html: correoReserva({ ...clase, direccion: d.direccion, politica: d.politica }), subject: asunto ?? `Reserva confirmada — ${d.claseNombre}` };
     case 'espera-sin-plaza': {
       const sesiones = d.sesionesRestantes ?? 1;
       return {
@@ -92,7 +98,7 @@ async function renderPorTipo(
   }
 }
 
-export async function enviarEmailTransaccional(params: {
+type ParametrosEmail = {
   tipo: TipoEmailTransaccional;
   to: string;
   toName: string;
@@ -105,17 +111,19 @@ export async function enviarEmailTransaccional(params: {
   // reenvía a todas las socias ya avisadas en cada reintento. Debe ser
   // determinista a partir del hecho que se notifica (no un uid()).
   idempotencyKey?: string;
-}): Promise<Resultado> {
+};
+
+export async function componerEmailTransaccional(params: ParametrosEmail): Promise<{ ok: true; mensaje: MensajeEmail } | Exclude<Resultado, { ok: true }>> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
-  if (!params.to) return { ok: false, error: 'Sin destinatario' };
+  if (!params.to) return { ok: false, error: 'Sin destinatario', codigo: 'validation_error' };
   // Direcciones de ejemplo (RFC 2606): ni se intentan. Por aquí pasan justo los
   // envíos automáticos —recordatorio de 24 h, cancelación, promoción de lista de
   // espera—, que son los que más veces se disparan sobre datos de demo. No se
   // llama a `avisarFalloEmail`: no es que el correo esté roto, es que esa ficha
   // tiene una dirección inventada, y avisar a la dueña cada día de eso es ruido.
   if (esDominioReservado(params.to)) {
-    return { ok: false, error: `Email de ejemplo (${params.to}), no una dirección real` };
+    return { ok: false, error: `Email de ejemplo (${params.to}), no una dirección real`, codigo: 'validation_error' };
   }
 
   // La propietaria puede apagar este correo desde Configuración → Emails.
@@ -131,28 +139,42 @@ export async function enviarEmailTransaccional(params: {
       resolverMarcaEstudio(params.studioId),
     ]);
     const { html, subject } = await renderPorTipo(params.tipo, params.toName, params.data, plantilla, marca);
+    return {
+      ok: true,
+      mensaje: {
+        // Remitente con el nombre del estudio (misma dirección verificada de
+        // siempre, ver lib/emails/remitente.ts) — sin marca resuelta, cae a Tentare.
+        from: remitentePorMarca(marca.nombre || params.data.estudioNombre || 'Tentare'),
+        // Reply-To del estudio: si la clienta contesta, le contesta a SU estudio.
+        // La dirección que firma sigue siendo la verificada de la plataforma.
+        ...(marca.replyTo ? { replyTo: marca.replyTo } : {}),
+        to: params.to,
+        subject,
+        html,
+      },
+    };
+  } catch (err) {
+    console.error('[send-server]', err);
+    const msg = err instanceof Error ? err.message : 'Error al enviar el email';
+    await avisarFalloEmail(params.studioId, msg);
+    return { ok: false, error: msg };
+  }
+}
+
+export async function entregarEmail(mensaje: MensajeEmail, params: { studioId?: string; idempotencyKey?: string }): Promise<Resultado> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
+  try {
     const resend = new Resend(apiKey);
     // Un 429 o un fallo pasajero de Resend no puede perder el aviso. La clave (la del hecho, o una de usar y tirar)
     // hace que reintentar no duplique aunque Resend ya hubiera aceptado el primer intento.
     const idempotencyKey = params.idempotencyKey ?? crypto.randomUUID();
-    const { data, error } = await conReintentoResend(() => resend.emails.send(
-      {
-        // Remitente con el nombre del estudio (misma dirección verificada de
-        // siempre, ver lib/emails/remitente.ts) — sin marca resuelta, cae a Tentare.
-        from: remitentePorMarca(marca.nombre || params.data.estudioNombre || 'Tentare'),
-      // Reply-To del estudio: si la clienta contesta, le contesta a SU estudio.
-      // La dirección que firma sigue siendo la verificada de la plataforma.
-        ...(marca.replyTo ? { replyTo: marca.replyTo } : {}),
-        to: [params.to],
-        subject,
-        html,
-      },
-      { idempotencyKey },
-    ), 3);
+    const { to, ...resto } = mensaje;
+    const { data, error } = await conReintentoResend(() => resend.emails.send({ ...resto, to: [to] }, { idempotencyKey }), 3);
     if (error) {
       console.error('[send-server]', error);
       await avisarFalloEmail(params.studioId, error.message);
-      return { ok: false, error: error.message };
+      return { ok: false, error: error.message, codigo: error.name };
     }
     return { ok: true, id: data?.id };
   } catch (err) {
@@ -161,6 +183,12 @@ export async function enviarEmailTransaccional(params: {
     await avisarFalloEmail(params.studioId, msg);
     return { ok: false, error: msg };
   }
+}
+
+export async function enviarEmailTransaccional(params: ParametrosEmail): Promise<Resultado> {
+  const compuesto = await componerEmailTransaccional(params);
+  if (!compuesto.ok) return compuesto;
+  return entregarEmail(compuesto.mensaje, params);
 }
 
 // Notification Engine: avisa a la dueña de que los correos a sus clientas están

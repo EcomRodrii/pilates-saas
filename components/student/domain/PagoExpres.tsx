@@ -39,7 +39,8 @@ export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabili
   crearCobro: () => Promise<CobroCreado>;
   /** Desde que se crea el cobro hasta que Stripe responde: la pantalla no se puede cerrar. */
   onPagando: (activo: boolean) => void;
-  onPagado: (pi: string) => void;
+  /** `cobrado`: Stripe dice `succeeded`. Si no, el banco todavía lo está procesando. */
+  onPagado: (pi: string, cobrado: boolean) => void;
   /** El servidor cobraría otro total (la matrícula le sale gratis, el código caducó…): no se ha confirmado nada. */
   onTotalDistinto: (cobro: { total: number; matricula: number; descuento: number }) => void;
   onFallo: (mensaje: string) => void;
@@ -76,7 +77,8 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
   importe: number; deshabilitado?: boolean;
   crearCobro: () => Promise<CobroCreado>;
   onPagando: (activo: boolean) => void;
-  onPagado: (pi: string) => void;
+  /** `cobrado`: Stripe dice `succeeded`. Si no, el banco todavía lo está procesando. */
+  onPagado: (pi: string, cobrado: boolean) => void;
   onTotalDistinto: (cobro: { total: number; matricula: number; descuento: number }) => void;
   onFallo: (mensaje: string) => void;
   onDisponible: (cartera: 'Apple Pay' | 'Google Pay' | null) => void;
@@ -110,7 +112,7 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
       // Solo «cobrado» o «en proceso» es un pago: con cualquier otra cosa no se le dice que ha pagado.
       if (paymentIntent?.status !== 'succeeded' && paymentIntent?.status !== 'processing') { onFallo('El pago no se ha completado. No te hemos cobrado nada.'); return; }
       const pi = piDeClientSecret(cobro.clientSecret);
-      if (pi) onPagado(pi);
+      if (pi) onPagado(pi, paymentIntent.status === 'succeeded');
       else onFallo('Tu pago está hecho y la plaza se está confirmando: no vuelvas a pagar.');
     } catch {
       onFallo('El pago no se ha completado. Si ves el cargo, escribe al estudio: no vuelvas a pagar.');

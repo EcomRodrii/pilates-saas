@@ -268,6 +268,12 @@ export const SECCIONES = [
       // «Mi web» guiada (21-oct-2026, decisión 4 de «Mi app»): la descripción sale en tu página de
       // reservas y en Network, no en la app. El dato es el mismo que el de «Cómo te presentas» de «Mi app».
       { id: 'presentacion-web', titulo: 'Cómo te presentas', frase: 'Dos o tres frases sobre tu estudio. Salen en tu página de reservas y en el buscador de la app.', guardado: 'barra', condicion: 'miWebNueva', palabras: ['descripción', 'presentación', 'sobre nosotros'] },
+      // Presentación de la página de reservas: tres sí/no, apagados de fábrica (`components/configuracion/aspecto-pagina-reservas.tsx`).
+      { id: 'reservas-logo-ancho', titulo: 'Tu logo a lo ancho', frase: 'En la cabecera, en lugar de la inicial y el nombre. Actívalo si tu logo ya lleva el nombre escrito.', guardado: 'al-pulsar', palabras: ['logo', 'logotipo', 'cabecera', 'horizontal', 'marca'] },
+      { id: 'reservas-foto-ancha', titulo: 'Fotos de actividad grandes', frase: 'En la lista de clases, la foto de cada actividad se ve a lo ancho. Sin foto propia, como siempre.', guardado: 'al-pulsar', palabras: ['foto', 'banner', 'imagen', 'disciplina', 'actividad', 'horario'] },
+      { id: 'reservas-sin-descripcion', titulo: 'Descripción solo al elegir', frase: 'La lista de clases queda más corta y la descripción se lee al elegir la clase.', guardado: 'al-pulsar', palabras: ['descripción', 'lista', 'horario', 'ocultar', 'texto'] },
+      { id: 'reservas-sin-instructor', titulo: 'Ocultar instructores', frase: 'Sin nombres, filtro de instructor ni equipo en tu página. Las citas sí muestran con quién son.', guardado: 'al-pulsar', palabras: ['instructor', 'profesora', 'nombre', 'equipo', 'ocultar'] },
+      { id: 'reservas-filtro-desplegable', titulo: 'Filtro de actividad en un desplegable', frase: 'En lugar de la fila de botones, y cada clase de la lista enseña su nivel.', guardado: 'al-pulsar', palabras: ['filtro', 'actividad', 'disciplina', 'desplegable', 'horario', 'nivel'] },
       { id: 'pagina-publica', titulo: 'Ocultar tu página', frase: 'Mientras la preparas, tu página de reservas y la app de tus clientes enseñan un aviso en vez de tus clases.', guardado: 'barra', palabras: ['ocultar', 'privada', 'visible', 'esconder', 'clave'] },
       // El directorio NO mira si la página está oculta (lib/configuracion/pagina-publica.ts):
       // se dice aquí, que es donde las dos filas conviven, y no solo dentro del cajón de ocultarla.

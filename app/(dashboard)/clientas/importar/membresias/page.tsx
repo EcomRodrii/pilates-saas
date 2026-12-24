@@ -11,6 +11,7 @@ import {
   type CampoMembresia, type ParsedCsv, type FilaMembresia,
 } from '@/lib/csv';
 import { importarMembresias, type ResultadoImport } from '@/lib/api-client';
+import { filasSinImportar } from '@/lib/migracion/incidencias';
 import { PageHeader } from '@/components/ui/page-header';
 
 type Paso = 1 | 2 | 3;
@@ -49,7 +50,7 @@ export default function ImportarMembresiasPage() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const validadas = useMemo(
-    () => (parsed ? validarFilasMembresia(parsed.rows, mapeo) : []),
+    () => (parsed ? validarFilasMembresia(parsed.rows, mapeo, parsed.headers) : []),
     [parsed, mapeo],
   );
   const conteo = useMemo(() => {
@@ -57,6 +58,8 @@ export default function ImportarMembresiasPage() {
     for (const f of validadas) { if (f.estado === 'ok') ok++; else err++; }
     return { ok, err };
   }, [validadas]);
+
+  const problemas = filasSinImportar(validadas, resultado?.errores);
 
   const obligatoriosMapeados = mapeo.email >= 0 && mapeo.plan >= 0;
   const puedeImportar = obligatoriosMapeados && conteo.ok > 0 && !importando;
@@ -305,31 +308,38 @@ export default function ImportarMembresiasPage() {
               </p>
               <p className="text-[13px] text-muted-foreground mt-1">
                 {resultado.duplicadas > 0 && `${resultado.duplicadas} omitidas por existir ya (mismo cliente y plan). `}
-                {resultado.errores.length > 0 && `${resultado.errores.length} con errores.`}
-                {resultado.duplicadas === 0 && resultado.errores.length === 0 && 'Todo limpio.'}
+                {problemas.length > 0 && `${problemas.length} sin importar por errores.`}
+                {resultado.duplicadas === 0 && problemas.length === 0 && 'Todo limpio.'}
               </p>
             </div>
           )}
 
-          {resultado.errores.length > 0 && (
+          {problemas.length > 0 && (
             <div className="bg-card border border-border rounded-2xl overflow-hidden">
               <div className="px-4 py-2.5 border-b border-border flex items-center justify-between">
                 <span className="text-[12px] font-semibold text-muted-foreground">Filas con problemas</span>
                 <button
-                  onClick={() => descargar('errores-membresias.csv', serializeCsv(['Fila', 'Email', 'Motivo'], resultado.errores.map((e) => [String(e.fila), e.email, e.motivo])))}
+                  onClick={() => descargar('errores-membresias.csv', serializeCsv(['Fila', 'Email', 'Motivo'], problemas.map((e) => [String(e.fila), e.email, e.motivo])))}
                   className="inline-flex items-center gap-1.5 text-[12px] text-primary font-medium hover:underline"
                 >
                   <Download size={14} /> Descargar
                 </button>
               </div>
               <div className="max-h-52 overflow-y-auto text-[13px]">
-                {resultado.errores.slice(0, 50).map((e, i) => (
-                  <div key={i} className="flex items-center gap-3 px-4 py-2 border-t border-border first:border-t-0">
+                {problemas.slice(0, 50).map((e, i) => (
+                  <div key={i} className="flex items-start gap-3 px-4 py-2 border-t border-border first:border-t-0">
                     <span className="text-muted-foreground w-12 shrink-0">#{e.fila}</span>
-                    <span className="text-foreground truncate flex-1">{e.email || '(sin email)'}</span>
-                    <span className="text-muted-foreground shrink-0">{e.motivo}</span>
+                    <div className="flex-1 min-w-0 sm:flex sm:justify-between sm:gap-3">
+                      <p className="text-foreground truncate">{e.email || '(sin email)'}</p>
+                      <p className="text-muted-foreground sm:max-w-[65%] sm:shrink-0 sm:text-right">{e.motivo}</p>
+                    </div>
                   </div>
                 ))}
+                {problemas.length > 50 && (
+                  <p className="px-4 py-2 border-t border-border text-muted-foreground">
+                    Y {problemas.length - 50} más: descarga la lista para verlas todas.
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -370,8 +380,8 @@ function EstadoBadge({ estado, motivo }: { estado: 'ok' | 'error'; motivo?: stri
     ? { color: '#35785A', texto: 'Lista', Icon: Check }
     : { color: '#A8442A', texto: motivo ?? 'Error', Icon: AlertTriangle };
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md whitespace-nowrap" style={{ backgroundColor: cfg.color + '1A', color: cfg.color }} title={motivo}>
-      <cfg.Icon size={10} /> {cfg.texto}
+    <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md ${estado === 'ok' ? 'whitespace-nowrap' : 'w-56'}`} style={{ backgroundColor: cfg.color + '1A', color: cfg.color }} title={motivo}>
+      <cfg.Icon size={10} className="shrink-0" /> {cfg.texto}
     </span>
   );
 }

@@ -15,10 +15,18 @@
 
 import type { AppAlumna } from './theme-schema.ts';
 
-/** Lo que se puede publicar suelto, sin el borrador: el color y el favicon (Marca) y la apariencia de la app. */
-export const CAMPOS_PUBLICABLES = ['primary', 'secondary', 'faviconUrl', 'appAlumna'] as const;
+/** Lo que se puede publicar suelto, sin el borrador: el color y el favicon (Marca), la apariencia de la app y la presentación de la página de reservas (Mi web). */
+export const CAMPOS_PUBLICABLES = [
+  'primary', 'secondary', 'faviconUrl', 'appAlumna',
+  'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
+  'reservarSinInstructor', 'reservarFiltroDesplegable',
+] as const;
 
-export type CamposPublicables = Partial<{ primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna }>;
+export type CamposPublicables = Partial<{
+  primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna;
+  reservarLogoHorizontal: boolean; reservarFotoAncha: boolean; reservarSinDescripcion: boolean;
+  reservarSinInstructor: boolean; reservarFiltroDesplegable: boolean;
+}>;
 
 /**
  * Lo publicado y el borrador con SOLO `campos` cambiados. Lo que el borrador

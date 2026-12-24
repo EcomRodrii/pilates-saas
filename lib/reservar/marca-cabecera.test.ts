@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { caraDeLaMarca, esLogoApaisado } from './marca-cabecera.ts';
+import { caraDeLaMarca, esLogoAlargado, esLogoApaisado } from './marca-cabecera.ts';
 
 const LOGO = 'https://x.supabase.co/storage/v1/object/public/avatars/logo-studio-1?v=1';
 
@@ -30,4 +30,26 @@ test('esLogoApaisado: el lockup con el nombre al lado sí; un logo cuadrado o si
   assert.equal(esLogoApaisado(400, 100), true);
   assert.equal(esLogoApaisado(320, 100), false);
   assert.equal(esLogoApaisado(72, 0), false);
+});
+
+test('logo a lo ancho: solo si el estudio lo pide y el logo es alargado', () => {
+  const alargado = { src: LOGO, apaisado: true, alargado: true };
+  assert.equal(caraDeLaMarca({ logoUrl: LOGO, medido: alargado, fallo: null, aLoAncho: true }), 'horizontal');
+  // Sin pedirlo, como siempre: el apaisado se queda en la inicial.
+  assert.equal(caraDeLaMarca({ logoUrl: LOGO, medido: alargado, fallo: null }), 'inicial');
+  // Un logo cuadrado no sustituye al nombre aunque lo pida.
+  assert.equal(caraDeLaMarca({ logoUrl: LOGO, medido: { src: LOGO, apaisado: false, alargado: false }, fallo: null, aLoAncho: true }), 'logo');
+});
+
+test('logo a lo ancho: sin logo, roto o todavía llegando, la inicial y el nombre', () => {
+  assert.equal(caraDeLaMarca({ logoUrl: null, medido: null, fallo: null, aLoAncho: true }), 'inicial');
+  assert.equal(caraDeLaMarca({ logoUrl: LOGO, medido: null, fallo: LOGO, aLoAncho: true }), 'inicial');
+  assert.equal(caraDeLaMarca({ logoUrl: LOGO, medido: null, fallo: null, aLoAncho: true }), 'cargando');
+});
+
+test('esLogoAlargado', () => {
+  assert.equal(esLogoAlargado(400, 100), true);
+  assert.equal(esLogoAlargado(160, 100), true);
+  assert.equal(esLogoAlargado(100, 100), false);
+  assert.equal(esLogoAlargado(72, 0), false);
 });

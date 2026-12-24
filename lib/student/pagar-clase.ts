@@ -53,6 +53,8 @@ export async function iniciarPagoDeClase(p: {
   /** `null`: la compra del bono sin la clase (para apuntarse a su lista de espera): la de la tienda. */
   studioId: string; planId: string; socioId: string | null; sesionId: string | null; spotId: string | null;
   codigoDescuento: string | null; aceptaCondiciones: boolean;
+  /** El cobro anterior de esta hoja que Stripe dio por cerrado: el servidor mira si ya se pagó por otro lado. */
+  pagoAnterior?: string;
 }): Promise<InicioPagoClase> {
   try {
     const res = await fetch('/api/public/checkout-embebido', {
@@ -61,7 +63,7 @@ export async function iniciarPagoDeClase(p: {
       body: JSON.stringify({
         studioId: p.studioId, planId: p.planId, socioId: p.socioId,
         ...(p.sesionId ? { sesionId: p.sesionId, spotId: p.spotId } : {}),
-        codigoDescuento: p.codigoDescuento || undefined, aceptaCondiciones: p.aceptaCondiciones,
+        codigoDescuento: p.codigoDescuento || undefined, aceptaCondiciones: p.aceptaCondiciones, pagoAnterior: p.pagoAnterior,
       }),
     });
     const l = leerInicioPagoClase(res.status, await res.json().catch(() => null));
@@ -117,7 +119,7 @@ export async function reservarPruebaGratis(p: {
     const res = await fetch('/api/public/reserva', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
-      body: JSON.stringify({ accion: 'crear', studioId: p.studioId, sesionId: p.sesionId, spotId: p.spotId, pruebaPlanId: p.pruebaPlanId }),
+      body: JSON.stringify({ accion: 'crear', origen: 'app', studioId: p.studioId, sesionId: p.sesionId, spotId: p.spotId, pruebaPlanId: p.pruebaPlanId }),
     });
     const cuerpo = await res.json().catch(() => null);
     if ((cuerpo as { codigo?: unknown } | null)?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();

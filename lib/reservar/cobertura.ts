@@ -69,6 +69,15 @@ export function estaCubierta(c: Cobertura): c is CoberturaCubierta {
   return c.estado === 'MENSUAL' || c.estado === 'BONO';
 }
 
+/** Lo que la pantalla cree que va a pagar la clase, para contrastarlo con el servidor. `null` = hay que pagarla. */
+export function pagoPrevisto(c: Cobertura): PagoPrevisto | null {
+  if (c.estado === 'MENSUAL') return { origen: 'cuota', nombre: c.planNombre, quedan: null };
+  if (c.estado === 'BONO') return { origen: 'bono', nombre: c.planNombre, quedan: c.sesionesRestantes };
+  return null;
+}
+
+export type PagoPrevisto = { origen: 'cuota' | 'bono'; nombre: string; quedan: number | null };
+
 /**
  * Cobertura de UNA clase concreta. `tipoClaseId` es obligatorio a propósito —
  * pasarlo opcional es justo cómo se colaba el bug 1: sin él, la respuesta es

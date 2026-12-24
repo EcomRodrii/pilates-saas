@@ -100,6 +100,7 @@ import { repartirHistorial } from '@/lib/valoracion-inicial';
 import { Colores } from '@/components/etiquetas/etiquetas-ui';
 import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
+import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -2213,9 +2214,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       >
                         <Plus size={14} />Nuevo cobro
                       </button>
-                      {pendientes.length > 0 && (
+                      {pendientesDeGolpe(pendientes).length > 0 && (
                         <BotonCobrarConMetodo
-                          detalle={<>{pendientes.length} {pendientes.length === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(pendientes.reduce((t, r) => t + r.importe, 0))}</span></>}
+                          detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
+                            {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen un cobro programado o en marcha no entran: míralos en su fila</>}</>}
                           onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
                             // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
                             (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
@@ -2223,7 +2225,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition-colors"
                           style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
                         >
-                          <CheckCircle2 size={14} />Cobrar pendientes ({pendientes.length})
+                          <CheckCircle2 size={14} />Cobrar pendientes ({pendientesDeGolpe(pendientes).length})
                         </BotonCobrarConMetodo>
                       )}
                     </div>

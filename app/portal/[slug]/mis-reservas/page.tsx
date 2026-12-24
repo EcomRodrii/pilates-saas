@@ -12,7 +12,7 @@ import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useOnline } from '@/lib/student/useOnline';
 import { useToast } from '@/components/student/ui/Toast';
-import { getClasesConLasMias, getInstructoras, getPlazaFija, getReservas } from '@/lib/student/datos';
+import { getClasesConLasMias, getInstructoras, getPlazaFija, getReservas, getBonos } from '@/lib/student/datos';
 import { ClaseFijaVacia, MiClaseFija } from '@/components/student/domain/MiClaseFija';
 import { Button } from '@/components/student/ui/Button';
 import { DialogoDejarClaseFija, type PlazaADejar } from '@/components/student/domain/DialogoDejarClaseFija';
@@ -22,7 +22,7 @@ import { etiquetaDia, euros, fechaCorta, hoyISO, horaFin } from '@/lib/student/f
 import { avisoPenalizacionTardia } from '@/lib/student/clase-fija-vista';
 import { acotarFijasProximas, diaSemanaDe, plazaDeLaReserva } from '@/lib/student/plaza-fija';
 import { TEXTOS_PLAZA_FIJA } from '@/lib/student/plaza-fija-textos';
-import { mensajeTrasCancelar } from '@/lib/student/cancelar-mensajes';
+import { avisoAntesDeCancelar, mensajeTrasCancelar, pagoDeReserva } from '@/lib/student/cancelar-mensajes';
 import { alCalendario } from '@/lib/student/calendario-dispositivo';
 import { Badge, EnCursoBadge } from '@/components/student/ui/Badge';
 import { useAhoraConPlazos } from '@/lib/student/use-ahora';
@@ -77,10 +77,10 @@ export default function MisReservasPage() {
   const [cancelando, setCancelando] = useState(false);
   const [aceptandoId, setAceptandoId] = useState<string | null>(null);
   const cargar = useCallback(async () => {
-    const [reservas, clases, instructoras, plazaFija] = await Promise.all([
-      getReservas(estudio.slug), getClasesConLasMias(estudio.slug), getInstructoras(estudio.slug), getPlazaFija(estudio.slug),
+    const [reservas, clases, instructoras, plazaFija, bonos] = await Promise.all([
+      getReservas(estudio.slug), getClasesConLasMias(estudio.slug), getInstructoras(estudio.slug), getPlazaFija(estudio.slug), getBonos(estudio.slug),
     ]);
-    return { reservas, clases, instructoras, plazaFija };
+    return { reservas, clases, instructoras, plazaFija, bonos };
   }, [estudio.slug]);
 
   const { data, estado, reintentar, refrescar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:mis-clases`);
@@ -145,6 +145,8 @@ export default function MisReservasPage() {
   const sel = items.find((x) => x.r.id === cancelId);
   const aviso = sel ? avisoCancelacion(sel.c, estudio.politicaCancelacionHoras) : null;
   const selEsFija = !!sel && sel.r.estado !== 'en-espera' && esClaseFija(sel.r.id);
+  const pago = sel ? pagoDeReserva(sel.r.bonoId, data?.bonos ?? [], sel.c.tipoClaseId) : undefined;
+  const antes = pago && aviso ? avisoAntesDeCancelar(pago, aviso.devolveriaCredito, aviso.horasVentana) : null;
   // «Cancelar esta clase» y «Dejar el grupo» son cosas distintas: la plaza fija a la que pertenece esta reserva, por su día y su hora.
   const plazaDeSel = selEsFija && data
     ? plazaDeLaReserva(data.plazaFija.plazas, sel!.c)
@@ -179,7 +181,7 @@ export default function MisReservasPage() {
     void vibrar('aviso');
     // El mensaje sale de lo que dijo el SERVIDOR, no de lo que calculó el aviso
     // previo: la ventana real puede diferir (tipo de clase con la suya propia).
-    toast(mensajeTrasCancelar(res, { esClaseFija: !!sel && esClaseFija(sel.r.id), fechaCorta }));
+    toast(mensajeTrasCancelar(res, { esClaseFija: !!sel && esClaseFija(sel.r.id), fechaCorta, pago }));
     // Y se recarga: la plaza vuelve al aforo y puede haber promocionado a
     // alguien de la cola. Tachar la fila a mano enseñaría un estado inventado.
     reintentar();
@@ -449,7 +451,7 @@ export default function MisReservasPage() {
         confirmar={sel?.r.estado === 'en-espera'
           ? 'Sí, salir'
           : selEsFija ? TEXTOS_PLAZA_FIJA.noPuedoConfirmar
-          : aviso?.devolveriaCredito ? 'Sí, cancelar y recuperar sesión' : 'Sí, cancelar igualmente'}
+          : antes?.boton ?? 'Sí, cancelar igualmente'}
         cancelar={selEsFija ? TEXTOS_PLAZA_FIJA.noPuedoMantener : 'Mantener mi reserva'}
         tono="danger"
         loading={cancelando}
@@ -495,9 +497,7 @@ export default function MisReservasPage() {
             }}
           >
             <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: aviso?.devolveriaCredito ? 'var(--accent-soft-foreground)' : 'var(--warning-foreground)' }}>
-              {aviso?.devolveriaCredito
-                ? 'Estás dentro del plazo: deberías recuperar la sesión de tu bono.'
-                : `Quedan menos de ${aviso?.horasVentana ?? estudio.politicaCancelacionHoras} h: es probable que la sesión no se devuelva.`}
+              {antes?.texto}
             </p>
             {penalizacionSel && (
               <p data-testid="cancelar-penalizacion" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--warning-foreground)' }}>{penalizacionSel}</p>

@@ -70,6 +70,7 @@ import {
 import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
 import { mensajeDeFalloAlGuardar, mensajeHttp, mensajeSeguro, type ResultadoEscritura, type ResultadoAlta } from '@/lib/errores';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from '@/lib/reservar/vista-previa-sin-escrituras';
+import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 
 /**
  * Lo que de verdad ha pasado al intentar reservar.
@@ -417,6 +418,8 @@ interface StudioContextValue {
   // Los siete últimos son los textos de VOZ (ver `theme-schema.ts`): vacío
   // significa «usa el de fábrica», nunca «no muestres nada».
   textosReservar: { titular: string; subtitulo: string; cta: string; sobreTitulo: string; sobreTexto: string; avisoQuiz: string; vacioTitulo: string; vacioTexto: string; confirmacion: string; listaEspera: string; ayuda: string; comoFunciona: string };
+  /** Lo que el estudio ha elegido para su página de reservas (Configuración › Mi web). Apagado = como siempre. */
+  presentacionReservar: { logoHorizontal: boolean; fotoAncha: boolean; sinDescripcion: boolean; sinInstructor: boolean; filtroDesplegable: boolean };
   /** Apariencia GUARDADA del widget incrustado. Los `?params=` la pisan. */
   aparienciaWidget: { fondo: string | null; fuente: string | null; ocultarPie: boolean; soloPestana: boolean; texto: 'auto' | 'claro' | 'oscuro' };
   /** Orden/visibilidad CRUDOS de las secciones de /reservar. Se guardan tal
@@ -1034,6 +1037,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     titular: '', subtitulo: '', cta: '', sobreTitulo: '', sobreTexto: '',
     avisoQuiz: '', vacioTitulo: '', vacioTexto: '', confirmacion: '', listaEspera: '', ayuda: '', comoFunciona: '',
   });
+  const [presentacionReservar, setPresentacionReservar] = useState({ logoHorizontal: false, fotoAncha: false, sinDescripcion: false, sinInstructor: false, filtroDesplegable: false });
   // `radio`/`radioInput`(el legacy de radio de tarjeta) no viajan aquí a
   // propósito: hoy solo existen como parámetro de URL (`?radio=`), sin campo
   // persistido — mismo estado que tenía antes de esta fase. `forma`/
@@ -1347,6 +1351,14 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         textoSecundario: colorOn(p2.widgetTextoSecundario),
         linea: colorOn(p2.widgetLinea),
         relleno: colorOn(p2.widgetRelleno),
+      });
+      const presentacion = pub as { reservarLogoHorizontal?: unknown; reservarFotoAncha?: unknown; reservarSinDescripcion?: unknown; reservarSinInstructor?: unknown; reservarFiltroDesplegable?: unknown };
+      setPresentacionReservar({
+        logoHorizontal: presentacion.reservarLogoHorizontal === true,
+        fotoAncha: presentacion.reservarFotoAncha === true,
+        sinDescripcion: presentacion.reservarSinDescripcion === true,
+        sinInstructor: presentacion.reservarSinInstructor === true,
+        filtroDesplegable: presentacion.reservarFiltroDesplegable === true,
       });
       setTextosReservar({
         sobreTitulo: texto((pub as { reservarSobreTitulo?: unknown }).reservarSobreTitulo),
@@ -5116,7 +5128,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // el día anterior) y el sellado de cada factura sin esperar.
     // Fuera lo que el cobro automático ya tiene programado (se cobraría dos veces);
     // y el servidor, como lote, deja fuera lo que tenga otro cobro en marcha.
-    const pendientes = recibos.filter(r => r.estado === 'PENDIENTE' && !r.proximoReintento && (!socioId || r.socioId === socioId));
+    const pendientes = pendientesDeGolpe(recibos, socioId);
     const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true);
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
     return { ...resumenDeLote(desenlaces), saltados: pendientes.filter(r => anulados.has(r.id)) };
@@ -6161,6 +6173,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     themeIdPublicado,
     redesSociales,
     textosReservar,
+    presentacionReservar,
     aparienciaWidget,
     ordenReservar,
     favoritos,

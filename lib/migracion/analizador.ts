@@ -18,6 +18,7 @@ import {
   type EntidadMigracion, type ArchivoEntrada, type ArchivoAnalizado,
   type PlanMigracion, type ContextoEstudio,
 } from './clasificador.ts';
+import { columnaDeEstado } from './estado-membresia.ts';
 import { construirPromptClasificacion, NOTA_MUESTRAS_ANONIMAS } from './muestras-anonimas.ts';
 
 // Re-export de los tipos para no romper a los importadores existentes.
@@ -59,6 +60,8 @@ async function clasificarConIA(
       const idx = parsed.mapeo[c.campo];
       mapeo[c.campo] = Number.isInteger(idx) && idx >= 0 && idx < headers.length ? idx : -1;
     }
+    // Si la IA no ve la columna del estado, sin ella un bono terminado entraría activo: se busca por su nombre.
+    if (entidad === 'membresias' && mapeo.estado === -1) mapeo.estado = columnaDeEstado(headers, new Set(Object.values(mapeo)));
     return { entidad, mapeo };
   } catch {
     return null;
@@ -94,7 +97,7 @@ export async function analizarArchivos(archivos: ArchivoEntrada[], ctx: Contexto
       // Sin derivadas: si ni la principal es fiable, no toca proponer una segunda.
       if (ev.obligatoriosCubiertos && ev.tasaOk > 0) {
         const analisis = construirAnalisis(archivo.nombre, headers, rows, ia.entidad, 'ia', ia.mapeo, ev.validadas, ctx);
-        analisis.avisos.unshift(`Solo ${Math.round(ev.tasaOk * 100)}% de las filas pasan la validación con este mapeo — revísalo a mano antes de ejecutar.`);
+        analisis.avisos.unshift(`Solo ${Math.round(analisis.confianza * 100)}% de las filas pasan la validación con este mapeo — revísalo a mano antes de ejecutar.`);
         resultados.push(analisis);
         continue;
       }

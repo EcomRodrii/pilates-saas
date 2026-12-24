@@ -63,6 +63,7 @@ import { useInicioAdaptativo, useShellNuevoConEspera } from '@/lib/estudio/panel
 import { useAsistente, usePuertaAsistente } from '@/lib/asistente-context';
 import { useGuiaPasoAPaso } from '@/components/guia/use-guia-paso-a-paso';
 import { InicioTenti } from '@/components/dashboard/inicio-tenti';
+import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 
 // Code-split (mismo patrón que components/configuracion/shell/config-shell.tsx):
 // las tres se pintan solo en circunstancias que la mayoría de cargas de
@@ -607,7 +608,7 @@ function Dashboard() {
   // ven) menos los que el cobro automático ya tiene programados. Misma regla que
   // `cobrarTodosPendientes`, para que el diálogo diga lo que de verdad se cobra.
   const cobrarTodos = useMemo(() => {
-    const lista = recibos.filter(r => r.estado === 'PENDIENTE' && !r.proximoReintento);
+    const lista = pendientesDeGolpe(recibos);
     return { n: lista.length, importe: lista.reduce((t, r) => t + r.importe, 0) };
   }, [recibos]);
 
@@ -743,7 +744,7 @@ function Dashboard() {
             {pendientesTotal}
           </span>
         </div>
-        {pendientes.length > 1 && (
+        {pendientes.length > 1 && cobrarTodos.n > 0 && (
           // Pregunta cómo se ha cobrado, y eso es también la confirmación
           // (2-oct-2026): antes un toque cobraba TODO lo pendiente del
           // estudio —no solo los 5 que se ven— sin método, así que nada

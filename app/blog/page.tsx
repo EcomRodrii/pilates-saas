@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: alternatesBlog(RUTA_BLOG),
-  robots: hayArticulos ? undefined : { index: false, follow: true },
+  ...(hayArticulos ? {} : { robots: { index: false, follow: true } }),
   openGraph: {
     siteName: 'Tentare',
     type: 'website',

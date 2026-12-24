@@ -8,12 +8,12 @@
 // membresía entra como EXPIRADA, sin consumir nada.
 
 import { cicloInicialDe, mesesDeCiclo } from '../bono-logic.ts';
-import type { PlanTarifa } from '../types.ts';
+import type { EstadoSuscripcion, PlanTarifa } from '../types.ts';
 
 export interface ResultadoCicloImportado {
   fechaFin: string | null;
-  estado: string;
-  /** Saldo final: el del archivo; si falta, el del plan solo mientras sigue vigente. */
+  estado: EstadoSuscripcion;
+  /** Saldo final: el del archivo; si falta, el del plan solo si entra ACTIVA. */
   sesionesRestantes: number | null;
   /** Se ha dado por caducada por su fecha de fin (para contarlo en el acta). */
   caducada: boolean;
@@ -26,7 +26,8 @@ export function cicloDeMembresiaImportada(args: {
   /** YYYY-MM-DD */
   fechaInicio: string;
   fechaFinArchivo: string | null;
-  estadoArchivo: string | null;
+  /** `null` = el archivo no dice el estado. Un estado que no se entiende no llega aquí: su fila se rechaza antes. */
+  estadoArchivo: EstadoSuscripcion | null;
   /** Saldo del archivo (null = celda vacía). */
   saldoArchivo: number | null;
   /** Hoy en el día del estudio (YYYY-MM-DD), nunca el de UTC. */
@@ -34,6 +35,7 @@ export function cicloDeMembresiaImportada(args: {
 }): ResultadoCicloImportado {
   const { plan, fechaInicio, fechaFinArchivo, estadoArchivo, saldoArchivo, hoy } = args;
 
+  // Sin estado en el archivo, activa; y si su fecha de fin ya pasó, abajo se queda en EXPIRADA.
   const estadoBase = estadoArchivo ?? 'ACTIVA';
 
   // Cuotas (MENSUAL) sin fecha de fin. `cicloInicialDe` daría «inicio + 1 mes»,
@@ -52,12 +54,37 @@ export function cicloDeMembresiaImportada(args: {
   const estado = caducada ? 'EXPIRADA' : estadoBase;
 
   // Saldo: el del archivo manda. Si falta, el bono vigente entra entero (decisión
-  // vieja y documentada en la ruta), pero uno ya caducado no recibe un saldo inventado.
-  const saldoPlan = plan.tipo === 'BONO' && !caducada ? plan.sesiones : null;
+  // vieja y documentada en la ruta), pero uno caducado, cancelado o en pausa no recibe un saldo inventado.
+  const saldoPlan = plan.tipo === 'BONO' && estado === 'ACTIVA' ? plan.sesiones : null;
   const sesionesRestantes = saldoArchivo ?? saldoPlan;
 
   const cuotaConRenovacion = plan.tipo === 'MENSUAL' && fechaFinArchivo == null && fechaFin !== null;
   return { fechaFin, estado, sesionesRestantes, caducada, cuotaConRenovacion };
+}
+
+/**
+ * Lo que falta para poder reanudar algún día lo que entra en PAUSA, o `null` si no falta nada.
+ *
+ * Reanudar solo lo devuelve a ACTIVA, con lo que tenga: un bono sin saldo quedaría sin sesiones que contar, y una
+ * cuota sin fecha de fin no se renovaría ni se cobraría nunca. Y con la fecha ya pasada volvería vencida: a la cuota se
+ * le irían cobrando los meses atrasados. No se inventa ninguna de esas cosas: se piden.
+ */
+export function motivoPausaIncompleta(
+  plan: Pick<PlanTarifa, 'tipo' | 'sesiones'>, ciclo: Pick<ResultadoCicloImportado, 'estado' | 'fechaFin' | 'sesionesRestantes'>,
+  /** Hoy en el día del estudio (YYYY-MM-DD). */
+  hoy: string,
+): string | null {
+  if (ciclo.estado !== 'PAUSADA') return null;
+  if (plan.tipo === 'BONO' && plan.sesiones !== null && ciclo.sesionesRestantes === null) {
+    return 'Está en pausa y no dice cuántas sesiones le quedan. Escríbelas en el archivo: son las que tendrá al reanudarlo.';
+  }
+  if (plan.tipo === 'MENSUAL' && ciclo.fechaFin === null) {
+    return 'Está en pausa y no dice hasta cuándo está pagada. Escribe su fecha de fin en el archivo: sin ella, al reanudarla no se renovaría.';
+  }
+  if (ciclo.fechaFin !== null && ciclo.fechaFin < hoy) {
+    return `Está en pausa y su fecha de fin ya pasó (${ciclo.fechaFin.split('-').reverse().join('/')}). Escribe hasta cuándo le valdrá al reanudarla o, si ya terminó, ponla como caducada.`;
+  }
+  return null;
 }
 
 /** `YYYY-MM-DD` + n meses, sin desbordar al mes siguiente (31-ene + 1 mes = 28/29-feb). */

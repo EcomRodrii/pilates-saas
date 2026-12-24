@@ -5,7 +5,7 @@
 // ninguna superficie para esto en Modo B — el checkout embebido (mecanismo
 // de pago) necesitaba un sitio desde el que invocarse, así que esta lista es
 // la pieza mínima que lo hace alcanzable, no una decisión de diseño aparte.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ModoTokens } from '@/lib/portal-modo';
 import type { PlanTarifa } from '@/lib/types';
 import type { ResultadoEscritura } from '@/lib/errores';
@@ -19,7 +19,7 @@ type EstadoCompra =
   | { fase: 'creando'; planId: string }
   /** `total`: lo que cobra Stripe (con matrícula o código), dicho por el servidor. */
   | { fase: 'pagando'; plan: PlanTarifa; clientSecret: string; total?: number; cuotaFrase?: string | null }
-  | { fase: 'exito'; plan: PlanTarifa };
+  | { fase: 'exito'; plan: PlanTarifa; enProceso: boolean };
 
 export function ListaPlanes({
   t, planes, socioId, publishableKey, stripeAccountId,
@@ -31,7 +31,7 @@ export function ListaPlanes({
   socioId: string | null;
   publishableKey: string;
   stripeAccountId: string | null;
-  onCrearIntento: (plan: PlanTarifa) => Promise<(ResultadoEscritura & { datos?: unknown }) | undefined>;
+  onCrearIntento: (plan: PlanTarifa, pagoAnterior?: string) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
   onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
   onCerrar: () => void;
   /** Refresca bonos/suscripciones tras una compra confirmada. */
@@ -42,6 +42,8 @@ export function ListaPlanes({
 }) {
   const [estado, setEstado] = useState<EstadoCompra>({ fase: 'lista' });
   const [error, setError] = useState<string | null>(null);
+  // El cobro que Stripe dio por cerrado: el siguiente intento del plan lo manda y el servidor mira si ya se pagó.
+  const cobroCerrado = useRef<{ planId: string; clientSecret: string } | null>(null);
   // La «clase de prueba» no se vende aquí: solo junto a una clase, en su vista
   // (lib/billing/clase-prueba.ts). Listarla prometería algo que el servidor rechaza.
   const activos = planes.filter(p => p.activo && p.esPrueba !== true);
@@ -60,8 +62,10 @@ export function ListaPlanes({
     }
     setError(null);
     setEstado({ fase: 'creando', planId: plan.id });
-    const r = await onCrearIntento(plan);
+    const r = await onCrearIntento(plan, cobroCerrado.current?.planId === plan.id ? cobroCerrado.current.clientSecret : undefined);
     if (!r || !r.ok) {
+      // Ya se lo ha dicho: si vuelve a pulsar «Comprar» es otra compra, a propósito.
+      if (r?.codigo === 'ya-pagado') cobroCerrado.current = null;
       setError((r && !r.ok && r.error) || 'No se ha podido iniciar la compra.');
       setEstado({ fase: 'lista' });
       return;
@@ -74,6 +78,7 @@ export function ListaPlanes({
     }
     // El botón dice lo que se cobra: antes decía `plan.precio` y el cargo llevaba
     // además la matrícula de la primera vez (o un código aplicado).
+    cobroCerrado.current = null;
     const total = (r.datos as { total?: unknown } | null)?.total;
     const cuotaFrase = (r.datos as { cuotaFrase?: unknown } | null)?.cuotaFrase;
     setEstado({ fase: 'pagando', plan, clientSecret, total: typeof total === 'number' && Number.isFinite(total) ? total : undefined, cuotaFrase: typeof cuotaFrase === 'string' ? cuotaFrase : null });
@@ -82,8 +87,13 @@ export function ListaPlanes({
   if (estado.fase === 'exito') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontFamily: sans, textAlign: 'center', padding: '12px 0' }}>
-        <p style={{ fontSize: 16, fontWeight: 800, color: t.ink }}>¡Compra confirmada!</p>
-        <p style={{ fontSize: 13, color: t.muted }}>{estado.plan.nombre} ya está activo en tu cuenta.</p>
+        {/* Stripe ha aceptado el pago; lo comprado lo entrega el servidor después. Nunca «ya está activo» desde aquí. */}
+        <p role="status" style={{ fontSize: 16, fontWeight: 800, color: t.ink }}>{estado.enProceso ? 'Pago en proceso' : 'Pago recibido'}</p>
+        <p style={{ fontSize: 13, color: t.muted }}>
+          {estado.enProceso
+            ? `Tu banco todavía no lo ha confirmado. ${estado.plan.nombre} aparecerá en tu cuenta cuando lo confirme: no vuelvas a pagar.`
+            : `En unos momentos verás ${estado.plan.nombre} en tu cuenta. Si no aparece, escribe al estudio: no vuelvas a pagar.`}
+        </p>
         <button type="button" onClick={onCerrar} style={{
           width: '100%', height: 44, borderRadius: radius.pillBtnSm, border: 'none', fontSize: 13.5, fontWeight: 800,
           background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)', cursor: 'pointer',
@@ -99,7 +109,12 @@ export function ListaPlanes({
       <CheckoutEmbebido
         t={t} plan={estado.plan} clientSecret={estado.clientSecret} importeTotal={estado.total} cuotaFrase={estado.cuotaFrase}
         publishableKey={publishableKey} stripeAccountId={stripeAccountId}
-        onExito={() => { setEstado({ fase: 'exito', plan: estado.plan }); onComprado?.(); }}
+        onExito={({ enProceso }) => { setEstado({ fase: 'exito', plan: estado.plan, enProceso }); onComprado?.(); }}
+        onPagoCerrado={() => {
+          cobroCerrado.current = { planId: estado.plan.id, clientSecret: estado.clientSecret };
+          setError('El intento anterior ya no estaba abierto. Revisa tus bonos antes de volver a pagar.');
+          setEstado({ fase: 'lista' });
+        }}
         onBizum={bizumPermitidoPara(estado.plan.tipo) ? (acepta) => onBizum(estado.plan, acepta) : undefined}
         onCerrar={() => setEstado({ fase: 'lista' })}
         origenTentare={origenTentare}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cargarDatosPublicos } from '@/lib/api-client';
 import { postPublicoWidget } from '@/lib/reservar/api-publica';
+import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import { apartadasPorSesion, type AforoApartado } from '@/lib/booking-logic';
 import { construirSlots, type FiltrosSlots } from '@/lib/reservar/construir-slots';
 import { useSesionWidget } from '@/lib/widget/usar-sesion-widget';
@@ -136,7 +137,8 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
         sesiones: pub.sesiones ?? [],
         tiposClase: pub.tiposClase ?? [],
         salas: pub.salas ?? [],
-        instructores: pub.instructores ?? [],
+        // El estudio puede no querer nombres de instructor en lo público (Configuración › Mi web).
+        instructores: pub.reservarSinInstructor === true ? [] : pub.instructores ?? [],
         spots: pub.spots ?? [],
         reservas: aforo.map(r => miasById.get(r.id) ?? r),
         planesTarifa: pub.planesTarifa ?? [],
@@ -261,6 +263,11 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     return { ok: true, estado: estado === 'LISTA_ESPERA' ? 'LISTA_ESPERA' : 'CONFIRMADA' };
   }, [socia, datos.studioId, recargar, baseUrl]);
 
+  const consultarCobertura = useCallback(
+    (sesionId: string) => consultarCoberturaPublica(baseUrl, datos.studioId ?? '', sesionId),
+    [baseUrl, datos.studioId],
+  );
+
   const onCancelar = useCallback(async (reservaId: string) => {
     if (!socia?.socioId) return;
     const r = await postPublicoWidget(`${baseUrl}/api/public/reserva`, {
@@ -304,10 +311,10 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
   // <CheckoutEmbebido> confirma dentro del Shadow Root. Requiere sesión —
   // igual que EXIGIR_REGISTRO ya exige en el servidor, el botón de compra en
   // <ListaPlanes> se gatea con `socia` antes de llegar aquí.
-  const crearCheckoutEmbebido = useCallback(async (plan: PlanTarifa) => {
+  const crearCheckoutEmbebido = useCallback(async (plan: PlanTarifa, pagoAnterior?: string) => {
     if (!socia?.socioId) return { ok: false as const, error: 'Inicia sesión para comprar.' };
     return postPublicoWidget(`${baseUrl}/api/public/checkout-embebido`, {
-      studioId: datos.studioId, planId: plan.id, socioId: socia.socioId, socioEmail: socia.email,
+      studioId: datos.studioId, planId: plan.id, socioId: socia.socioId, socioEmail: socia.email, pagoAnterior,
     }, { studioId: datos.studioId });
   }, [socia, datos.studioId, baseUrl]);
 
@@ -331,6 +338,7 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
 
   return {
     slots, cargando, error, paginaOculta, socia, usuarioEmail, autenticado, sesionCargando, segundoPaso, refrescarSesion,
+    consultarCobertura,
     studioId: datos.studioId || null,
     politicaPrivacidad: datos.politicaPrivacidad, terminosServicio: datos.terminosServicio, nombreEstudio: datos.nombreEstudio,
     sesiones: datos.sesiones, tiposClase: datos.tiposClase, salas: datos.salas, instructores: datos.instructores,

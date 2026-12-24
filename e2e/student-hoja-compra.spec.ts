@@ -256,6 +256,39 @@ test.describe('Student PWA · hoja de compra · después de pagar (P01)', () => 
     expect(peticiones[0].url).not.toContain('email=');
   });
 
+  test('con el banco todavía procesando: ni «pago recibido» ni «el pago está hecho»', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = 'processing'; });
+    await pagarYEsperar(page, () => ({ status: 200, body: { estado: 'en_proceso' } }));
+    await expect(page.getByText('Tu banco está procesando el pago…')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Pago recibido. Activando tu bono…')).toHaveCount(0);
+    await adelantar(page, 8);
+    await expect(page.getByText('El pago está en proceso')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/No vuelvas a pagar/)).toBeVisible();
+    await expect(page.getByText('El pago está hecho')).toHaveCount(0);
+    await expect(page.getByText('Compra realizada')).toHaveCount(0);
+  });
+
+  test('intento cerrado y ya pagado desde otra pantalla: manda el cobro cerrado y no ofrece reintentar', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = 'canceled'; });
+    await montar(page);
+    await page.route('https://js.stripe.com/**', (r) =>
+      r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    const enviados: Array<{ pagoAnterior?: string }> = [];
+    await page.route((u) => u.pathname === '/api/public/checkout-embebido', (r) => {
+      enviados.push(r.request().postDataJSON());
+      return r.fulfill(enviados.length === 1
+        ? { status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: `${PI}_secret_x`, importe: 96 }) }
+        : { status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: 'ya-pagado', error: 'Ya has pagado esta compra: te llegará la confirmación por email. No hace falta que la pagues otra vez.' }) });
+    });
+    await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: /^Comprar por / }).first().click({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Continuar al pago' }).click();
+    await page.getByRole('button', { name: /^Pagar 96/ }).click({ timeout: 30_000 });
+    await expect(page.getByText(/Ya has pagado esta compra/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Intentar de nuevo' })).toHaveCount(0);
+    expect(enviados.map((e) => e.pagoAnterior)).toEqual([undefined, `${PI}_secret_x`]);
+  });
+
   test('cuando el servidor dice que está: «activo · te quedan N», y a Mis bonos comprobando', async ({ page }) => {
     const peticiones = await pagarYEsperar(page, (n) => (n < 2 ? { status: 200, body: { estado: 'en_proceso' } } : { status: 200, body: ENTREGADA }));
     await expect(page.getByText('Compra realizada')).toBeVisible({ timeout: 20_000 });
@@ -298,7 +331,7 @@ test.describe('Student PWA · hoja de compra · después de pagar (P01)', () => 
 
   test('sesión caducada al confirmar: vuelve a entrar, y el pago no se da por perdido', async ({ page }) => {
     const peticiones = await pagarYEsperar(page, () => ({ status: 401, body: { error: 'Tu sesión ha caducado' } }));
-    await expect(page.getByText(/tu pago está hecho y no se pierde/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/tu pago no se pierde, no vuelvas a pagar/)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Volver a entrar' })).toBeVisible();
     // Nunca «Intentar de nuevo»: crearía otro cobro.
     await expect(page.getByRole('button', { name: 'Intentar de nuevo' })).toHaveCount(0);

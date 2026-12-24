@@ -17,10 +17,12 @@ import { alFallarImagenServida } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
 
 export function FichaClaseUnica({
-  claseNombre, inicio, fin, duracionMinutos, instructorNombre, instructorFotoUrl,
+  claseNombre, descripcion, inicio, fin, duracionMinutos, instructorNombre, instructorFotoUrl,
   plazasLibres, precio, yaReservada, onReservar, onVerMisReservas, onVerHorario,
 }: {
   claseNombre: string;
+  /** Solo se pasa en el estudio que la quita de la lista: aquí es donde se conserva. */
+  descripcion?: string | null;
   inicio: string;
   fin: string;
   duracionMinutos: number | null;
@@ -49,6 +51,9 @@ export function FichaClaseUnica({
         TE HAN INVITADO A ESTA CLASE
       </div>
       <h2 style={{ fontFamily: serif, fontWeight: pesoTitular('normal'), fontSize: cq(26, 6, 32), lineHeight: 1.05, marginTop: 10 }}>{claseNombre}</h2>
+      {descripcion?.trim() && (
+        <p style={{ fontSize: 13.5, color: 'var(--portal-muted)', marginTop: 10, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{descripcion.trim()}</p>
+      )}
 
       <div style={{ marginTop: 22, borderRadius: radius.card, background: 'var(--portal-surface)', border: '1px solid var(--portal-line)', boxShadow: shadow.card }}>
         <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
