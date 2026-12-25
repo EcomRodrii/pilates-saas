@@ -80,9 +80,9 @@ export function fixtureSociaLista() {
 // runner (Node), no el navegador: en CI (UTC) eran las 08:00 UTC = las 10:00 de
 // Madrid. Los specs que miran horas en la zona del estudio (canal público, RES-7-f)
 // lo piden y el reloj queda a las 08:00 DE MADRID en cualquier máquina.
-export async function sembrarSociaLista(page: Page, opciones: { relojMadrid?: boolean } = {}) {
+export async function sembrarSociaLista(page: Page, opciones: { relojMadrid?: boolean; sinSesion?: boolean } = {}) {
   await page.clock.install({ time: new Date(opciones.relojMadrid ? `${AHORA}+02:00` : AHORA) });
-  await page.addInitScript(() => {
+  if (!opciones.sinSesion) await page.addInitScript(() => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh',
       expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',

@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const c = await cargarContexto(req, 'billing-mi-suscripcion', { max: 30, cobra: false });
   if (!c.ok) return c.respuesta;
-  const { stripe, subscriptionId, customerId, esCadena, titularCadena } = c.ctx;
+  const { stripe, subscriptionId, customerId, esCadena, titularCadena, cadenaDeOtro } = c.ctx;
 
   try {
     const [sub, cliente, facturas] = await Promise.all([
@@ -24,14 +24,15 @@ export async function GET(req: NextRequest) {
           return stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method'] });
         }),
       stripe.customers.retrieve(customerId, { expand: ['invoice_settings.default_payment_method'] }),
-      stripe.invoices.list({ customer: customerId, limit: 24 }),
+      // Las facturas llevan los datos fiscales de quien contrató: a otra persona no se le piden ni se le dan.
+      cadenaDeOtro ? { data: [] as Stripe.Invoice[] } : stripe.invoices.list({ customer: customerId, limit: 24 }),
     ]);
     const lectura = leerSuscripcion(sub);
     const acciones = accionesDe(lectura, esCadena, titularCadena);
     const visible = estadoVisible(lectura.estado, lectura.bajaProgramada);
 
     // La tarjeta de la suscripción, o la predeterminada del cliente.
-    const pm = (typeof sub.default_payment_method === 'object' ? sub.default_payment_method : null)
+    const pm = cadenaDeOtro ? null : (typeof sub.default_payment_method === 'object' ? sub.default_payment_method : null)
       ?? (!('deleted' in cliente) && typeof cliente.invoice_settings?.default_payment_method === 'object'
         ? cliente.invoice_settings.default_payment_method as Stripe.PaymentMethod : null);
     const metodoPago = pm?.card
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
       estadoTexto: TEXTO_ESTADO[visible],
       esCadena,
       metodoPago,
-      acciones: { ...acciones, motivoSinCambios: undefined },
+      acciones: { ...acciones, actualizarTarjeta: acciones.actualizarTarjeta && !cadenaDeOtro, motivoSinCambios: undefined },
       mensajeSinCambios: acciones.motivoSinCambios ? MENSAJE_SIN_CAMBIOS[acciones.motivoSinCambios] : null,
       facturas: facturas.data
         .filter((f) => f.status && f.status !== 'draft')

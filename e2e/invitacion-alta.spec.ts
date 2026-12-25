@@ -89,21 +89,48 @@ test.describe('Invitación: alta de la persona invitada', () => {
     expect(await page.evaluate(() => sessionStorage.getItem('pending_invitacion'))).toBe(TOKEN);
   });
 
-  test('la invitación de un instructor lleva a la app del estudio, no a crear cuenta de Tentare', async ({ page }) => {
+  test('la invitación de un instructor entra con código: sin contraseña, sin elegir y sin la app de alumnas', async ({ page }) => {
     await page.route('**/api/**', route => json(route, {}));
     await page.route('**/api/public/invitacion**', route => json(route, {
-      yaVinculada: false, nombre: 'Marta', email: 'marta@example.com', estudio: 'Studio Carmen', rol: 'INSTRUCTOR', slug: 'studio-carmen',
+      yaVinculada: false, nombre: 'Marta', email: 'ma•••@example.com', estudio: 'Studio Carmen', rol: 'INSTRUCTOR', slug: 'studio-carmen',
     }));
+    const pedidos: string[] = [];
+    await page.route('**/auth/v1/otp**', route => { pedidos.push(route.request().postData() ?? ''); return json(route, {}); });
 
     await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
-    const ir = page.getByTestId('invitacion-ir-a-la-app');
-    await expect(ir).toHaveText('Entrar en la app de Studio Carmen', { timeout: 30_000 });
+    const pantalla = page.getByTestId('invitacion-instructor');
+    await expect(pantalla).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Crear mi cuenta' })).toHaveCount(0);
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(pantalla.getByText(/app de Studio Carmen|Como instructor/i)).toHaveCount(0);
 
-    // El token viaja a la app del estudio, que es quien lo guarda y lo usa.
-    const destino = page.waitForURL(/\/portal\/studio-carmen\/acceso\/invitacion/, { timeout: 30_000 });
-    await ir.click();
-    await destino;
+    // Con otro correo no se pide ningún código.
+    await pantalla.getByLabel('Tu correo').fill('otra@example.com');
+    await pantalla.getByRole('button', { name: 'Mandarme un código' }).click();
+    await expect(pantalla.getByRole('alert')).toContainText('ma•••@example.com');
+    expect(pedidos).toHaveLength(0);
+
+    await pantalla.getByLabel('Tu correo').fill('marta@example.com');
+    await pantalla.getByRole('button', { name: 'Mandarme un código' }).click();
+    await expect(page.getByRole('heading', { name: 'Verifica tu correo' })).toBeVisible();
+    expect(JSON.parse(pedidos[0])).toMatchObject({ email: 'marta@example.com', create_user: true });
+  });
+
+  test('si el servidor no puede preparar el acceso, no se pide ningún código', async ({ page }) => {
+    await page.route('**/api/**', route => json(route, {}));
+    await page.route('**/api/public/invitacion**', route => json(route, {
+      yaVinculada: false, nombre: 'Marta', email: 'ma•••@example.com', estudio: 'Studio Carmen', rol: 'INSTRUCTOR', slug: 'studio-carmen',
+    }));
+    await page.route('**/api/equipo/preparar-acceso', route => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Este enlace ya no vale.' }) }));
+    const pedidos: string[] = [];
+    await page.route('**/auth/v1/otp**', route => { pedidos.push(route.request().url()); return json(route, {}); });
+
+    await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
+    const pantalla = page.getByTestId('invitacion-instructor');
+    await pantalla.getByLabel('Tu correo').fill('marta@example.com');
+    await pantalla.getByRole('button', { name: 'Mandarme un código' }).click();
+    await expect(pantalla.getByRole('alert')).toContainText('Este enlace ya no vale.');
+    expect(pedidos).toHaveLength(0);
   });
 
   test('sin ?alta=1 el login sigue abriendo en "iniciar sesión"', async ({ page }) => {
@@ -210,6 +237,35 @@ test.describe('Invitación: una sesión ya abierta no se une sola', () => {
 });
 
 test.describe('Invitación: un enlace que ya no vale', () => {
+  test('caducada: se dice y no se puede pedir ningún código', async ({ page }) => {
+    await page.route('**/api/**', route => json(route, {}));
+    await page.route('**/api/public/invitacion**', route => json(route, { error: 'Enlace no válido o caducado' }, 401));
+
+    await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
+
+    await expect(page.getByRole('heading', { name: 'Invitación no disponible' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Enlace no válido o caducado')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mandarme un código' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: '¿Ya activaste tu acceso? Entrar' })).toHaveAttribute('href', '/login');
+  });
+
+  test('ya canjeada por un instructor: entra con código a la cuenta que hay, sin crear otra', async ({ page }) => {
+    await page.route('**/api/**', route => json(route, {}));
+    await page.route('**/api/public/invitacion**', route => json(route, {
+      yaVinculada: true, estudio: 'Studio Carmen', rol: 'INSTRUCTOR', slug: 'studio-carmen',
+    }));
+    const pedidos: string[] = [];
+    await page.route('**/auth/v1/otp**', route => { pedidos.push(route.request().postData() ?? ''); return json(route, {}); });
+
+    await page.goto(`/invitacion?token=${encodeURIComponent(TOKEN)}`);
+    const pantalla = page.getByTestId('invitacion-instructor');
+    await expect(pantalla.getByRole('heading', { name: 'Tu acceso a Studio Carmen ya está activo' })).toBeVisible({ timeout: 30_000 });
+    await pantalla.getByLabel('Tu correo').fill('marta@example.com');
+    await pantalla.getByRole('button', { name: 'Mandarme un código' }).click();
+    await expect(page.getByRole('heading', { name: 'Verifica tu correo' })).toBeVisible();
+    expect(JSON.parse(pedidos[0])).toMatchObject({ email: 'marta@example.com', create_user: false });
+  });
+
   test('si la ruta pública dice que ya no está disponible, se dice (y lo dijo de verdad)', async ({ page }) => {
     await page.route('**/api/**', route => json(route, {}));
     let consultas = 0;

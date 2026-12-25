@@ -78,7 +78,7 @@ for (const vista of VISTAS) {
       const { lecturasTarifas } = await abrir(page, 'configuracion?tab=equipo');
       await expect(crearClases(page)).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
 
-      await expect(valor(page, 'app-de-tus-instructoras')).toHaveText(/\/portal\/pilates-centro\/equipo$/);
+      await expect(valor(page, 'app-de-tus-instructoras')).toHaveText(/\/manager\/hoy$/);
       await expect(copiar(page)).toBeVisible();
 
       await expect(valor(page, 'fila-sustituciones')).toHaveText('Asistido: tú apruebas con un toque');
@@ -98,7 +98,7 @@ for (const vista of VISTAS) {
       await expect(roles.nth(1)).toContainText('Responsable de sede');
       await expect(roles.nth(1)).toContainText('en Configuración su horario, sus salas y sus clases');
       await expect(roles.nth(2)).toContainText('Recepción');
-      await expect(roles.nth(3)).toContainText('No entra en el panel');
+      await expect(roles.nth(3)).toContainText('No ve el panel de gestión');
 
       // Nada que guardar con un botón: ni barra ni «Guardar» en reposo.
       await expect(barra(page)).toHaveCount(0);
@@ -166,7 +166,7 @@ test.describe('Lo que se lee de otras pantallas', () => {
     await expect(copiar(page)).toBeVisible({ timeout: 30_000 });
     await copiar(page).click();
     await expect(copiar(page)).toHaveText('Copiado');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/portal\/pilates-centro\/equipo$/);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/manager\/hoy$/);
   });
 
   test('si el navegador no deja copiar (Safari sin permiso), no dice «Copiado»', async ({ page }) => {

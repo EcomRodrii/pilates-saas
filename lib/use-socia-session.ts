@@ -7,11 +7,23 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
 import { alEntrarEnClientes, soltarPushDeLaCuenta } from '@/lib/student/push';
+import { esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
+import { alCambiarDeCuenta, cuentaPrevista, fijarCuentaPrevista } from './student/cuenta-prevista.ts';
+import { senalConLimite } from './senal-con-limite.ts';
 import { sessionIdWidget } from './reservar/eventos.ts';
 import { origenDeVisita } from './reservar/origen-sesion.ts';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from './reservar/vista-previa-sin-escrituras.ts';
 import { pasoDelPortal } from '@/lib/student/doble-factor-portal';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
+
+/** `storageKey` de `supabasePortal`: su evento `storage` dice que otra pestaña ha cambiado la sesión. */
+const CLAVE_SESION_PORTAL = 'sb-portal-auth';
+
+/** 429 (demasiadas peticiones) y 409 (otra pestaña renovó a la vez) son 4xx, pero la sesión sigue viva. */
+function noSeSabe(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return status === 429 || status === 409 || esFalloTransitorioDeRefresh(error);
+}
 
 export interface SociaSesion {
   socioId: string;
@@ -38,64 +50,162 @@ export function useSociaSession(slug: string) {
   // pasado: la página la manda a la pantalla del código de la app del estudio
   // (misma sesión: `/reservar` y la app comparten `supabasePortal`).
   const [segundoPaso, setSegundoPaso] = useState(false);
+  // Hay sesión, pero no se ha podido preguntar de quién es (sin red, 5xx).
+  const [errorSesion, setErrorSesion] = useState(false);
 
   // El ref se actualiza en un efecto, no en el cuerpo del render: escribir un
   // ref mientras se renderiza rompe si React descarta ese render. El
   // `useRef(...)` ya deja puesto el primer valor, y solo se lee dentro de
   // callbacks asíncronos posteriores al montaje.
-  const { recargarPublico } = useStudio();
+  const { recargarPublico, olvidarSociaPublica } = useStudio();
   const recargarRef = useRef(recargarPublico);
-  useEffect(() => { recargarRef.current = recargarPublico; }, [recargarPublico]);
+  const olvidarRef = useRef(olvidarSociaPublica);
+  useEffect(() => { recargarRef.current = recargarPublico; olvidarRef.current = olvidarSociaPublica; }, [recargarPublico, olvidarSociaPublica]);
+
+  // Dos resoluciones pueden cruzarse (entrar mientras se renueva la sesión,
+  // cambiar de cuenta en otra pestaña): solo escribe la última que empezó.
+  const turnoRef = useRef(0);
+  /** La cuenta de la que ya contestó el servidor, con ficha o sin ella. */
+  const conocidaRef = useRef<string | null>(null);
+  /** La última cuenta con sesión, haya contestado o no: de ella pueden ser los datos ya cargados. */
+  const vistaRef = useRef<string | null>(null);
+
+  /** Ya no hay sesión: fuera lo de quien estaba, sin volver a mirar el almacén. */
+  const salir = useCallback(() => {
+    turnoRef.current += 1; conocidaRef.current = null;
+    if (vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
+    setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setErrorSesion(false); setIsLoading(false);
+    try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
+  }, []);
 
   const resolver = useCallback(async () => {
-    const { data: { session: sb } } = await supabasePortal.auth.getSession();
+    const turno = ++turnoRef.current;
+    const atrasada = () => turno !== turnoRef.current;
+    // `usuarioEmail` es lo que hace `autenticado`: va SIEMPRE junto a `socia`,
+    // nunca antes. «Ha entrado» sin saber aún si tiene ficha se leía como «es
+    // nueva», y a una alumna del estudio se le pedía el nombre al reservar.
+    const fijar = (correo: string | null, ficha: SociaSesion | null, extra?: { segundoPaso?: boolean; error?: boolean }) => {
+      setUsuarioEmail(correo); setSocia(ficha);
+      setSegundoPaso(extra?.segundoPaso === true); setErrorSesion(extra?.error === true);
+      setIsLoading(false);
+      if (!ficha) { try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ } }
+      if (ficha) recargarRef.current?.();
+    };
+
+    const leida = await supabasePortal.auth.getSession().catch((error: unknown) => ({ data: { session: null }, error }));
+    if (atrasada()) return;
+    const sb = leida.data.session;
     if (!sb?.access_token) {
-      setSocia(null); setUsuarioEmail(null); setIsLoading(false);
-      try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
+      // Sin poder renovarla por la red tampoco se sabe si ha entrado.
+      const error = noSeSabe(leida.error);
+      conocidaRef.current = null;
+      if (!error && vistaRef.current !== null) { vistaRef.current = null; olvidarRef.current(); }
+      fijar(null, null, { error });
       return;
     }
+    const cuenta = sb.user?.id ?? sb.access_token;
+    const correo = sb.user?.email ?? null;
+    // Otra cuenta: lo de la anterior no se enseña ni un momento con la sesión nueva.
+    // La cuenta prevista NO se suelta aquí: hasta que esta página se desmonte, lo que le quedara por mandar es de la anterior.
+    if (vistaRef.current !== null && vistaRef.current !== cuenta) olvidarRef.current();
+    vistaRef.current = cuenta;
+    // Y mientras no se sepa quién es, `isLoading`: quien decide un paso, espera.
+    if (conocidaRef.current !== cuenta) { conocidaRef.current = null; setUsuarioEmail(null); setSocia(null); setIsLoading(true); }
+
     // Antes de dar la sesión por buena (sin la verificación activada, no va a la red).
     const paso = await pasoDelPortal(sb.access_token);
     // Quien entra por aquí no hereda los avisos de otra persona en este navegador.
     void alEntrarEnClientes().catch(() => {});
-    setUsuarioEmail(sb.user?.email ?? null);
-    if (paso === 'dos-pasos') { setSocia(null); setSegundoPaso(true); setIsLoading(false); return; }
-    setSegundoPaso(false);
+    if (atrasada()) return;
+    if (paso === 'dos-pasos') { fijar(correo, null, { segundoPaso: true }); return; }
     try {
       const res = await fetch('/api/public/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sb.access_token}` },
         body: JSON.stringify({ slug }),
+        // Una red que no contesta acaba en el mismo aviso que un 5xx, no en «Comprobando…» para siempre.
+        signal: senalConLimite(15_000),
       });
       if (res.ok) {
         const data = await res.json() as SociaSesion;
-        setSocia(data);
+        if (atrasada()) return;
+        conocidaRef.current = cuenta;
+        // Lo que salga de esta pantalla es de esta cuenta, y el servidor lo comprueba.
+        fijarCuentaPrevista(sb.user?.id ?? null);
+        fijar(correo, data);
         try { localStorage.setItem('ps_portal_socia', JSON.stringify(data)); } catch { /* ignore */ }
-        setIsLoading(false);
-        recargarRef.current?.();
-      } else {
-        if (res.status === 401) {
-          const r = await res.json().catch(() => null) as { codigo?: string } | null;
-          if (r?.codigo === CODIGO_SEGUNDO_PASO) { setSocia(null); setSegundoPaso(true); setIsLoading(false); return; }
-        }
-        // Autenticada pero aún no es socia de este estudio (walk-in).
-        setSocia(null);
-        try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
-        setIsLoading(false);
+        return;
       }
+      if (res.status === 401) {
+        const r = await res.json().catch(() => null) as { codigo?: string } | null;
+        if (atrasada()) return;
+        if (r?.codigo === CODIGO_SEGUNDO_PASO) { fijar(correo, null, { segundoPaso: true }); return; }
+        // Sin ese código el 401 dice dos cosas distintas: que la sesión ha muerto, o
+        // que el servidor no ha podido preguntar por ella (`usuarioConToken`). Se
+        // pregunta: conservar a quien ya había salido dejaba su nombre a la vista.
+        const { data, error } = await Promise.race([
+          supabasePortal.auth.getUser(),
+          new Promise<never>((_, falla) => { setTimeout(() => falla(new Error('GoTrue no contesta')), 10_000); }),
+        ]);
+        if (atrasada()) return;
+        const muerta = !!error && !noSeSabe(error);
+        const esDeOtra = !!data.user && data.user.id !== sb.user?.id;
+        if (muerta || esDeOtra) {
+          // Si ya se enseñaba a alguien, la página empieza de cero. Si no, no hay a
+          // quién quitar: remontarla otra vez volvería a preguntar lo mismo, en bucle.
+          if (conocidaRef.current !== null || cuentaPrevista() !== null) salir();
+          else { vistaRef.current = null; fijar(null, null, { error: esDeOtra }); }
+          return;
+        }
+      }
+      if (res.status === 404) {
+        if (atrasada()) return;
+        // Autenticada pero aún no es socia de este estudio (walk-in).
+        conocidaRef.current = cuenta;
+        fijarCuentaPrevista(sb.user?.id ?? null);
+        fijar(correo, null);
+        return;
+      }
+      throw new Error(`public/session ${res.status}`);
     } catch {
-      setSocia(null); setIsLoading(false);
+      if (atrasada()) return;
+      // Sin red o con un fallo del servidor NO se sabe si tiene ficha: ni se la
+      // toma por nueva, ni se olvida lo que ya se sabía de esta misma cuenta.
+      if (conocidaRef.current === cuenta) { setIsLoading(false); return; }
+      fijar(null, null, { error: true });
     }
-  }, [slug]);
+  }, [slug, salir]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Se suscribe a onAuthStateChange de Supabase. Sistema externo.
     resolver();
     const { data: sub } = supabasePortal.auth.onAuthStateChange((event) => {
+      // El aviso de otra pestaña puede llegar unos ms ANTES de que aquí se vea el
+      // almacén ya borrado: releerlo devolvía la sesión que acababa de cerrarse.
+      if (event === 'SIGNED_OUT' && vistaRef.current !== null) { salir(); return; }
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' || event === 'MFA_CHALLENGE_VERIFIED') resolver();
     });
-    return () => sub.subscription.unsubscribe();
-  }, [resolver]);
+    // Y esta es la señal que no se adelanta: el almacén ya ha cambiado. Solo si es otra persona (renovar el token también escribe).
+    const alCambiarAlmacen = (e: StorageEvent) => {
+      if (e.key !== null && e.key !== CLAVE_SESION_PORTAL) return;
+      let ahora: string | null = null;
+      try { ahora = (JSON.parse(e.newValue ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null; } catch { /* ilegible: se vuelve a mirar */ }
+      if (ahora === null || ahora !== vistaRef.current) resolver();
+    };
+    window.addEventListener('storage', alCambiarAlmacen);
+    // Volver con Atrás (p. ej. desde el pago) puede devolver la página congelada, sin avisar de que la sesión cambió.
+    const alVolver = (e: PageTransitionEvent) => { if (e.persisted) resolver(); };
+    window.addEventListener('pageshow', alVolver);
+    const dejarDeEscuchar = alCambiarDeCuenta(() => { resolver(); });
+    return () => {
+      turnoRef.current += 1;
+      sub.subscription.unsubscribe();
+      window.removeEventListener('pageshow', alVolver);
+      window.removeEventListener('storage', alCambiarAlmacen);
+      dejarDeEscuchar();
+      fijarCuentaPrevista(null);
+    };
+  }, [resolver, salir]);
 
   // `sesionId` opcional: si la socia venía de pulsar "Reservar" en una clase
   // concreta, lo propagamos al enlace mágico (?sesion=…) para aterrizar directa
@@ -167,9 +277,8 @@ export function useSociaSession(slug: string) {
   const logout = useCallback(async () => {
     await soltarPushDeLaCuenta().catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
-    try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
-    setSocia(null); setUsuarioEmail(null); setSegundoPaso(false);
-  }, []);
+    salir();
+  }, [salir]);
 
-  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, enviarEnlace, loginConPassword, establecerPassword, logout, refrescar: resolver };
+  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, errorSesion, segundoPaso, enviarEnlace, loginConPassword, establecerPassword, logout, refrescar: resolver };
 }

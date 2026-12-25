@@ -358,6 +358,7 @@ type Pausada = { n: number; contacto: string; hasta: string };
 /** Conversaciones que esperan a una persona del estudio («Hablar con el estudio»): se reanudan a mano o caducan solas. */
 function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
   const [lista, setLista] = useState<Pausada[] | null>(null);
+  const [falloAlLeer, setFalloAlLeer] = useState(false);
   const [ocupada, setOcupada] = useState(false);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -366,8 +367,10 @@ function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
       try {
         const res = await fetch('/api/whatsapp/conversaciones', { headers: await authHeader() });
         const d = (await res.json().catch(() => ({}))) as { pausadas?: Pausada[] };
-        if (vivo) setLista(res.ok ? d.pausadas ?? [] : []);
-      } catch { if (vivo) setLista([]); }
+        if (!vivo) return;
+        setFalloAlLeer(!res.ok);
+        setLista(res.ok ? d.pausadas ?? [] : []);
+      } catch { if (vivo) { setFalloAlLeer(true); setLista([]); } }
     })();
     return () => { vivo = false; };
   }, [version]);
@@ -376,10 +379,22 @@ function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
     try {
       const res = await fetch('/api/whatsapp/conversaciones', { method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
       if (res.ok) showToast('Respuestas automáticas reanudadas');
-      else showToast('No se ha podido reanudar', { variant: 'error' });
+      else {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(d.error ?? 'No se ha podido reanudar', { variant: 'error' });
+      }
     } catch { showToast('No hemos podido hablar con el servidor', { variant: 'error' }); }
     setOcupada(false);
     setVersion(v => v + 1);
+  }
+  // Sin esto, un fallo se veía igual que «no espera nadie».
+  if (falloAlLeer) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2.5">
+        <p className="text-sm text-foreground text-pretty">No hemos podido comprobar si alguien espera respuesta del estudio.</p>
+        <button type="button" onClick={() => setVersion(v => v + 1)} className={btnSecondary}>Reintentar</button>
+      </div>
+    );
   }
   if (!lista || lista.length === 0) return null;
   return (

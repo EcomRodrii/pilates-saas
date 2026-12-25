@@ -17,6 +17,15 @@ function coincidePrefijo(pathname: string, prefijo: string): boolean {
   return pathname === prefijo || pathname.startsWith(`${prefijo}/`);
 }
 
+/** El origen con el que un correo enlaza las pantallas de acceso: en producción, el del panel;
+ *  en local y en las previews, el que venga. */
+export function origenDeAcceso(appUrl: string): string {
+  try {
+    if (HOSTS_PUBLICOS_TENTARE.has(new URL(appUrl).hostname)) return 'https://admin.tentare.app';
+  } catch { /* sin una URL válida se deja como viene */ }
+  return appUrl.replace(/\/$/, '');
+}
+
 /** El panel y sus pantallas de acceso siempre viven en admin.tentare.app. */
 export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): boolean {
   const host = hostname.toLowerCase().replace(/:\d+$/, '');
