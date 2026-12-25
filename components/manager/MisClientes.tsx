@@ -135,7 +135,7 @@ function Salud({ socioId, clases }: { socioId: string; clases: ClaseConAlumna[] 
         {pideVerificacion && <p role="alert" className="gm-nota">Tu estudio pide la verificación en dos pasos para ver datos de salud.</p>}
         <div className="gm-formulario-pie">
           {pideVerificacion ? (
-            <Link className="gm-boton-secundario" href="/verificar-acceso?activar=1&volver=/manager/clientes">Activar la verificación</Link>
+            <Link className="gm-boton-secundario" href={`/verificar-acceso?activar=1&volver=/manager/clientes/${encodeURIComponent(socioId)}`}>Activar la verificación</Link>
           ) : (
             <button type="button" className="gm-boton-secundario" disabled={!enLinea || abriendo} onClick={() => void abrir()}>
               {abriendo ? 'Abriendo…' : 'Ver sus avisos de salud'}
