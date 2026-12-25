@@ -73,12 +73,21 @@ test('una ficha abierta directamente: «Atrás» se queda en Manager', async ({ 
   await expect(page).toHaveURL(/\/manager\/hoy$/);
 });
 
-test('instructora: sin pestaña de clientes ni «Añadir persona»', async ({ page }) => {
+test('instructora: «Clientes» son los de sus clases y no puede «Añadir persona»', async ({ page }) => {
   await montar(page, { rol: 'INSTRUCTOR', clases: [clase('c-futura', 180)] });
+  const pedido: string[] = [];
+  page.on('request', (p) => { pedido.push(new URL(p.url()).pathname); });
+  await page.route('**/api/portal/instructora/alumnas', (r) => json(r, { alumnas: [] }));
   await page.goto('/manager/clase/c-futura');
   await expect(page.getByTestId('resumen-lista').or(page.getByText('Nadie ha reservado'))).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('link', { name: 'Clientes' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Añadir persona' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Clientes' }).tap();
+  await expect(page.getByText('Los de tus clases')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Todavía no hay clientes en tus clases')).toBeVisible();
+  // Su lista sale de su ruta, acotada en el servidor; la del equipo no se pide.
+  expect(pedido).toContain('/api/portal/instructora/alumnas');
+  expect(pedido.filter((ruta) => ruta.startsWith('/api/gestion/clientes'))).toEqual([]);
 });
 
 test('añadir persona: solo con bono o cuota, sin vender nada, y un doble toque no duplica', async ({ page }) => {

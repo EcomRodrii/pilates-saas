@@ -41,9 +41,8 @@ export function correoInvitacionEquipo(p: {
 }): string {
   const rolLabel = ROL_LABEL[p.rol] ?? 'miembro del equipo';
   const marca = nombreAppPorRol((p.rol as Rol) ?? 'INSTRUCTOR');
-  // Desde el 15-sep-2026 la instructora trabaja en la app del estudio, no en el
-  // panel: su enlace la lleva allí (`/invitacion` la reenvía).
-  const esApp = p.rol === 'INSTRUCTOR';
+  // Desde el 24-dic-2026 el instructor vuelve al panel: entra con su correo y un código.
+  const conCodigo = p.rol === 'INSTRUCTOR';
   return correoTentare({
     preheader: p.propietariaNombre ? `${p.propietariaNombre} te ha invitado a ${p.estudioNombre}` : `Te han invitado al equipo de ${p.estudioNombre}`,
     antetitulo: p.estudioNombre,
@@ -55,11 +54,11 @@ export function correoInvitacionEquipo(p: {
     ],
     destacado: {
       titulo: 'Este enlace es tuyo',
-      texto: esApp
-        ? `Te lleva a la app de ${p.estudioNombre}. Entra con la cuenta que ya tengas o créala allí —con Google o con un enlace a tu correo— y elige «Como instructor».`
+      texto: conCodigo
+        ? `Abre tu acceso de equipo en Tentare. Entra con este mismo correo y el código que te mandamos: no hace falta contraseña. Funciona en el ordenador, el móvil y la tableta.`
         : 'Crea tu cuenta, o entra con la que ya tienes, usando este mismo correo. Quedará vinculada a tu ficha y, si ya tienes otro estudio, lo conservas y eliges en cuál entrar.',
     },
-    boton: { href: p.url, texto: esApp ? 'Aceptar invitación' : 'Crear mi cuenta o entrar' },
+    boton: { href: p.url, texto: conCodigo ? 'Aceptar invitación' : 'Crear mi cuenta o entrar' },
     nota: 'Si no esperabas esta invitación, puedes ignorar este correo.',
     motivo: `Te escribimos porque ${p.propietariaNombre ? `${p.propietariaNombre} te ha` : 'te han'} añadido al equipo de ${p.estudioNombre}.`,
   });

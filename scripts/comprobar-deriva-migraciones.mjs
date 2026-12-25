@@ -20,7 +20,8 @@
 // en PR esto daría rojo siempre.
 
 import { strictEqual as eq, deepStrictEqual as deep } from 'node:assert'
-import { readFileSync, readdirSync } from 'node:fs'
+import { appendFileSync, readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -99,6 +100,31 @@ const ACEPTADAS = {
   ],
 }
 
+// Migraciones mergeadas y SIN APLICAR a propósito, a la espera de que el fundador
+// las autorice. No es ACEPTADAS: allí el efecto ya está vivo en producción; aquí
+// NO existe, y el código que lo usa tiene que estar apagado.
+//
+// No se esconden: tienen su propio job («Pendiente de autorización»), que avisa en
+// cada ejecución. Y la excepción es estrecha y caduca: solo vale para ESE fichero
+// con ESE contenido, y desde el día `caduca` (incluido) vuelve a contar como deriva.
+//
+// Al aplicarla o retirarla, borra su entrada. Para ampliar el plazo, cambia la fecha
+// con el porqué: es una decisión, no un trámite.
+export const PENDIENTES_DE_AUTORIZACION = [
+  {
+    nombre: 'whatsapp_reservas',
+    fichero: '20261221100000_whatsapp_reservas.sql',
+    sha256: 'e59593ac14082e32cdc770d7e7b21190b35d0863c90e30a6ea61146c7e33002e',
+    pr: 3211,
+    motivo: 'reservas y pago por WhatsApp, apagadas (WHATSAPP_RESERVAS_ACTIVO); aplicarla requiere autorización expresa',
+    caduca: '2027-01-31',
+    // Si alguna existe sin que la migración conste, se aplicó a medias o a mano.
+    tablas: [
+      'whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas',
+    ],
+  },
+]
+
 // Quita los prefijos de versión. Repetido a propósito: algunos nombres del
 // registro llevan DOS ("20260730141838" con nombre "20260731102000_ausencias_…",
 // porque apply_migration sella con la hora de aplicarla, no la del fichero).
@@ -168,6 +194,51 @@ function nombresEnRepo() {
   return readdirSync(join(RAIZ, 'supabase', 'migrations'))
     .filter((f) => f.endsWith('.sql'))
     .map(normalizar)
+}
+
+/** Fichero → sha256 de su contenido, solo de los que comparten nombre con una pendiente. */
+function huellasEnRepo(pendientes) {
+  const dir = join(RAIZ, 'supabase', 'migrations')
+  const nombres = new Set(pendientes.map((p) => p.nombre))
+  return Object.fromEntries(readdirSync(dir)
+    .filter((f) => f.endsWith('.sql') && nombres.has(normalizar(f)))
+    .map((f) => [f, createHash('sha256').update(readFileSync(join(dir, f))).digest('hex')]))
+}
+
+/** El día en Madrid, `AAAA-MM-DD`. */
+const hoyEnMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+
+/**
+ * Por qué una pendiente YA NO vale como excepción; `null` si sigue valiendo. Dos ficheros con el mismo nombre la anulan: el
+ * cruce va por nombre y el segundo quedaría tapado por el permiso del primero.
+ */
+export function motivoInvalida(pendiente, huellas, hoy) {
+  const ficheros = Object.keys(huellas).filter((f) => normalizar(f) === pendiente.nombre)
+  if (!ficheros.includes(pendiente.fichero)) return `ya no está el fichero ${pendiente.fichero}`
+  if (ficheros.length > 1) return `hay más de un fichero con ese nombre: ${ficheros.sort().join(', ')}`
+  if (huellas[pendiente.fichero] !== pendiente.sha256) return 'el contenido del fichero ha cambiado desde que se anotó'
+  if (hoy >= pendiente.caduca) return `el plazo para decidir terminó el ${pendiente.caduca}`
+  return null
+}
+
+/** El job «Pendiente de autorización»: qué sigue esperando (avisos) y qué obliga a actuar (errores). */
+export function revisarPendientes(pendientes, { huellas, migraciones, tablas, hoy }) {
+  const avisos = []
+  const errores = []
+  for (const p of pendientes) {
+    if (migraciones.includes(p.nombre)) {
+      avisos.push(`${p.nombre}: ya consta aplicada. Borra su entrada de PENDIENTES_DE_AUTORIZACION.`)
+      continue
+    }
+    const invalida = motivoInvalida(p, huellas, hoy)
+    if (invalida) errores.push(`${p.nombre} (#${p.pr}): ${invalida}.`)
+    const aMedias = p.tablas.filter((t) => tablas.includes(t))
+    if (aMedias.length) errores.push(`${p.nombre} (#${p.pr}): no consta aplicada, pero en producción ya existe ${aMedias.join(', ')}.`)
+    if (!invalida && !aMedias.length) {
+      avisos.push(`${p.nombre} (#${p.pr}) sigue sin aplicar: ${p.motivo}. Hay que decidir antes del ${p.caduca}.`)
+    }
+  }
+  return { avisos, errores }
 }
 
 function autocomprobacion() {
@@ -276,7 +347,9 @@ const RECONCILIACIONES = {
 
 // Toda la decisión, sin red ni proceso: es lo único con lógica, así que es lo
 // único que hay que poder probar.
-export function veredicto(repo, prod, aceptadas = ACEPTADAS, enPRs = []) {
+// `pendientes`: nombres con una excepción VIGENTE (`motivoInvalida` = null). Solo
+// perdona «sin aplicar»; en el otro sentido no tiene efecto.
+export function veredicto(repo, prod, aceptadas = ACEPTADAS, enPRs = [], pendientes = []) {
   const { sinAplicar, sinFichero } = diferencia(repo, prod)
   const reconciliadas = Object.entries(RECONCILIACIONES)
     .filter(([historica, forward]) => sinAplicar.includes(historica) && prod.includes(forward))
@@ -289,7 +362,8 @@ export function veredicto(repo, prod, aceptadas = ACEPTADAS, enPRs = []) {
   // estar desplegado contra un esquema que no existe.
   const enVuelo = nuevas(sinFichero, aceptadas.sinFichero).filter((n) => enPRs.includes(n))
   return {
-    nuevasSinAplicar: nuevas(pendientesTrasReconciliar, aceptadas.sinAplicar),
+    nuevasSinAplicar: nuevas(pendientesTrasReconciliar, aceptadas.sinAplicar).filter((n) => !pendientes.includes(n)),
+    pendientesDeAutorizacion: pendientesTrasReconciliar.filter((n) => pendientes.includes(n)),
     nuevasSinFichero: nuevas(sinFichero, aceptadas.sinFichero).filter((n) => !enPRs.includes(n)),
     enVuelo,
     heredadas: sinAplicar.length + sinFichero.length,
@@ -303,15 +377,50 @@ export function veredicto(repo, prod, aceptadas = ACEPTADAS, enPRs = []) {
   }
 }
 
+// Entrada: `migracion:<nombre>` y `tabla:<nombre>`, una por línea.
+function mainPendientes() {
+  const lineas = readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean)
+  const de = (tipo) => lineas.filter((l) => l.startsWith(`${tipo}:`)).map((l) => l.slice(tipo.length + 1))
+  const migraciones = de('migracion').map(normalizar)
+  const tablas = de('tabla')
+  // Igual que en `nombresEnProduccion`: cero filas es que no se pudo leer, no que esté todo bien.
+  if (!migraciones.length || !tablas.length) throw new Error('producción no devolvió migraciones o tablas: no se pudo leer')
+
+  const { avisos, errores } = revisarPendientes(PENDIENTES_DE_AUTORIZACION, {
+    huellas: huellasEnRepo(PENDIENTES_DE_AUTORIZACION), migraciones, tablas, hoy: hoyEnMadrid(),
+  })
+  // `::warning::` y `::error::` salen en la portada del run, no solo en el log.
+  for (const a of avisos) console.log(`::warning title=Migración pendiente de autorización::${a}`)
+  for (const e of errores) console.log(`::error title=Migración pendiente de autorización::${e}`)
+  if (!avisos.length && !errores.length) console.log('Ninguna migración pendiente de autorización.')
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const lista = [...errores.map((e) => `- ❌ ${e}`), ...avisos.map((a) => `- ⚠️ ${a}`)]
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Migraciones pendientes de autorización\n\n${lista.join('\n') || 'Ninguna.'}\n`)
+  }
+  if (errores.length) process.exitCode = 1
+}
+
 async function main() {
   if (process.argv.includes('--autocomprobacion')) return autocomprobacion()
+  if (process.argv.includes('--pendientes')) return mainPendientes()
 
-  const { nuevasSinAplicar, nuevasSinFichero, heredadas, arregladas, enVuelo, reconciliadas } = veredicto(
+  const huellas = huellasEnRepo(PENDIENTES_DE_AUTORIZACION)
+  const hoy = hoyEnMadrid()
+  const {
+    nuevasSinAplicar, nuevasSinFichero, heredadas, arregladas, enVuelo, reconciliadas, pendientesDeAutorizacion,
+  } = veredicto(
     nombresEnRepo(),
     nombresEnProduccion(),
     ACEPTADAS,
     nombresEnPRsAbiertos(),
+    PENDIENTES_DE_AUTORIZACION.filter((p) => motivoInvalida(p, huellas, hoy) === null).map((p) => p.nombre),
   )
+
+  if (pendientesDeAutorizacion.length) {
+    console.log(
+      `Sin aplicar a propósito, pendientes de autorización (ver el job «Pendiente de autorización»):\n  ${pendientesDeAutorizacion.join('\n  ')}\n`,
+    )
+  }
 
   if (enVuelo.length) {
     console.log(

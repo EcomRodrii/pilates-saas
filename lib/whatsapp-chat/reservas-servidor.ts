@@ -29,13 +29,14 @@ import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
   type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ResultadoReserva,
 } from './motor.ts';
+import { reservasWhatsappAutorizadas } from './interruptor.ts';
 import { enviarUnaVez } from './salidas.ts';
 import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
 // Reservar por WhatsApp (menú, clases, pago, plaza fija) — la parte que habla con la base de datos. La lógica de qué se dice
 // vive en `motor.ts` (sin estado, probada con `node --test`); aquí solo se conectan los puertos con las MISMAS funciones que
-// usa la app de la alumna. Encendido solo si el estudio lo activó (`reservasMenu`) y la plataforma también
-// (`WHATSAPP_RESERVAS_ACTIVO=1`): ver `reservasWhatsappActivas`.
+// usa la app de la alumna. Encendido solo si el estudio lo activó (`reservasMenu`) y la plataforma lo autoriza
+// (`WHATSAPP_RESERVAS_ACTIVO`, ./interruptor.ts): ver `reservasWhatsappActivas`.
 //
 // MINIMIZACIÓN: no se guarda el texto de ningún mensaje, ni el nombre de perfil, ni nada de salud. En los logs, solo ids
 // internos. Nada de esto llega a una IA.
@@ -44,9 +45,9 @@ const HORIZONTE_DIAS = 7;
 const MAX_CANDIDATAS = 40;
 const HORAS_PAUSA_DEFECTO = 24;
 
-/** El interruptor de la plataforma: apagado salvo `WHATSAPP_RESERVAS_ACTIVO=1`. */
-export function reservasWhatsappActivas(config: { reservasMenu: boolean }): boolean {
-  return process.env.WHATSAPP_RESERVAS_ACTIVO === '1' && config.reservasMenu;
+/** Las dos condiciones: la plataforma autoriza a ESTE estudio y el estudio encendió el menú. */
+export function reservasWhatsappActivas(config: { reservasMenu: boolean }, studioId: string): boolean {
+  return config.reservasMenu && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId);
 }
 
 export interface EntradaReservas {
@@ -392,7 +393,7 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
  */
 export async function clasesParaFlow(admin: SupabaseClient, studioId: string, contactoRef: string): Promise<Clase[] | null> {
   const wa = whatsappDelEstudio(await dbGetIntegracionConfig(studioId, 'WHATSAPP'));
-  if (!wa || !reservasWhatsappActivas(wa)) return null;
+  if (!wa || !reservasWhatsappActivas(wa, studioId)) return null;
   let c: Contacto;
   if (contactoRef.startsWith('tel:+')) c = { ref: contactoRef, telefono: contactoRef.slice(4), bsuid: null, destino: contactoRef.slice(4) };
   else if (contactoRef.startsWith('bsuid:')) c = { ref: contactoRef, telefono: null, bsuid: contactoRef.slice(6), destino: contactoRef };
