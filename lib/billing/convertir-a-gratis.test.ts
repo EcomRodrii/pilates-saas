@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { convertirAGratisSiToca, cerrarPlanGratis, type FilaParaGratis } from './convertir-a-gratis.ts';
+import { convertirAGratisSiToca, cerrarPlanGratis, preguntarAStripe, type FilaParaGratis } from './convertir-a-gratis.ts';
 
 interface CadenaFalsa { subscription_status: string | null; subscription_id: string | null; stripe_customer_id: string | null }
 
 // Un cliente falso que anota cada escritura con sus filtros y contesta lo que se le diga.
 // Las lecturas: la cadena (`cadena`) y la sede más antigua de la cadena (`principal`).
-function adminFalso(opciones: { filasActualizadas?: number; cadena?: CadenaFalsa | null; principal?: string; otraGratis?: boolean; lecturaFalla?: boolean } = {}) {
+function adminFalso(opciones: { filasActualizadas?: number; cadena?: CadenaFalsa | null; principal?: string; otraGratis?: boolean; lecturaFalla?: boolean; facturaPendiente?: string } = {}) {
   const escrituras: { tabla: string; op: string; valores?: unknown; filtros: string[] }[] = [];
   const cadena = (tabla: string, op: string, valores?: unknown) => {
     const filtros: string[] = [];
@@ -32,11 +32,12 @@ function adminFalso(opciones: { filasActualizadas?: number; cadena?: CadenaFalsa
       in: (c: string) => { deGratis = c === 'subscription_status'; return q; },
       order: () => q,
       maybeSingle: async () => ({ data: error ? null : (opciones.cadena ?? null), error }),
-      limit: async () => {
-        if (error) return { data: null, error };
-        if (deGratis) return { data: opciones.otraGratis ? [{ id: 'st-gratis' }] : [], error: null };
-        return { data: opciones.principal ? [{ id: opciones.principal }] : [], error: null };
-      },
+      limit: () => ({
+        then: (r: (v: unknown) => void) => r(error ? { data: null, error }
+          : { data: deGratis ? (opciones.otraGratis ? [{ id: 'st-gratis' }] : []) : opciones.principal ? [{ id: opciones.principal }] : [], error: null }),
+        // La marca de «primer pago pendiente» de una suscripción (pago-pendiente.ts).
+        maybeSingle: async () => ({ data: opciones.facturaPendiente ? { factura_pendiente_id: opciones.facturaPendiente } : null, error }),
+      }),
     };
     return q;
   };
@@ -101,11 +102,63 @@ test('si Stripe tiene una suscripción viva (webhook perdido), no se convierte',
   assert.equal(escrituras.length, 0);
 });
 
+test('una suscripción impagada en Stripe tampoco se convierte, pero no cuenta como que paga', async () => {
+  const { admin, escrituras } = adminFalso();
+  const con = (estados: string[]) => convertirAGratisSiToca(admin, fila({ stripe_customer_id: 'cus_1' }), { entorno: encendido, stripe: stripeCon(estados) });
+  assert.equal(await con(['unpaid']), 'viva-sin-acceso');
+  assert.equal(await con(['unpaid', 'active']), 'paga-en-stripe', 'manda la que está al día');
+  assert.equal(await con(['past_due']), 'paga-en-stripe', 'Stripe sigue reintentando el cobro');
+  assert.equal(escrituras.length, 0);
+});
+
+test('de quién es la suscripción: un cliente de Stripe puede pagar por varios estudios', async () => {
+  process.env.STRIPE_PRICE_CADENA = 'precio-cadena';
+  const mirar = async (sub: Record<string, unknown>, o: Partial<FilaParaGratis> = {}) => (await preguntarAStripe(
+    adminFalso().admin, fila({ stripe_customer_id: 'cus_1', ...o }), o.cadena_id ? { stripeCustomerId: 'cus_1' } : null,
+    { stripe: { subscriptions: { list: async () => ({ data: [{ id: 'sub_1', status: 'active', ...sub }] }) }, checkout: { sessions: { list: async () => ({ data: [] }) } } } as never },
+  )).respuesta;
+  assert.equal(await mirar({ metadata: { studioId: 'st-1' } }), 'paga-en-stripe');
+  assert.equal(await mirar({ metadata: { studioId: 'st-otro' } }), 'viva-sin-acceso');
+  assert.equal(await mirar({}), 'paga-en-stripe', 'una antigua, sin metadata: es de su cliente');
+  // Una sede que comparte cliente con su cadena.
+  const sede = { cadena_id: 'cad-1' };
+  assert.equal(await mirar({ metadata: { cadenaId: 'cad-1' } }, sede), 'paga-en-stripe');
+  assert.equal(await mirar({ metadata: { cadenaId: 'cad-2' } }, sede), 'viva-sin-acceso');
+  assert.equal(await mirar({}, sede), 'viva-sin-acceso', 'la individual de otra sede no abre a esta');
+  assert.equal(await mirar({ items: { data: [{ price: { id: 'precio-cadena' } }] } }, sede), 'paga-en-stripe');
+});
+
+test('con el primer pago sin cobrar todavía no paga, aunque Stripe la dé por activa', async () => {
+  const con = async (factura: Record<string, unknown>) => (await preguntarAStripe(adminFalso().admin, fila({ stripe_customer_id: 'cus_1' }), null, {
+    stripe: { subscriptions: { list: async () => ({ data: [{ id: 'sub_1', status: 'active', latest_invoice: factura }] }) }, checkout: { sessions: { list: async () => ({ data: [] }) } } } as never,
+  })).respuesta;
+  assert.equal(await con({ billing_reason: 'subscription_create', status: 'open' }), 'viva-sin-acceso');
+  assert.equal(await con({ billing_reason: 'subscription_create', status: 'paid' }), 'paga-en-stripe');
+  assert.equal(await con({ billing_reason: 'subscription_cycle', status: 'open' }), 'paga-en-stripe', 'una renovación en cobro no quita nada');
+});
+
+test('una renovación no convierte en pagado un alta que nunca se cobró: manda su primera factura', async () => {
+  const con = async (primera: Record<string, unknown> | Error, metadata = {}, bd = adminFalso({ facturaPendiente: 'in_1' }).admin) => (await preguntarAStripe(bd, fila({ stripe_customer_id: 'cus_1' }), null, {
+    stripe: {
+      subscriptions: { list: async () => ({ data: [{ id: 'sub_1', status: 'past_due', metadata, latest_invoice: { id: 'in_2', billing_reason: 'subscription_cycle', status: 'open' } }] }) },
+      checkout: { sessions: { list: async () => ({ data: [] }) } },
+      invoices: { retrieve: async () => { if (primera instanceof Error) throw primera; return { id: 'in_1', billing_reason: 'subscription_create', ...primera }; } },
+    } as never,
+  })).respuesta;
+  assert.equal(await con({ status: 'uncollectible' }), 'viva-sin-acceso');
+  assert.equal(await con({ status: 'open' }), 'viva-sin-acceso');
+  assert.equal(await con({ status: 'paid' }), 'paga-en-stripe', 'cobrada, y el aviso no llegó');
+  assert.equal(await con(new Error('sin red')), 'sin-respuesta-de-stripe');
+  assert.equal(await con({ status: 'open' }, {}, adminFalso({ lecturaFalla: true }).admin), 'sin-respuesta-de-stripe');
+});
+
 test('si Stripe no contesta, tampoco: mejor un día más sin gratis que quitarle a alguien lo que paga', async () => {
   const { admin, escrituras } = adminFalso();
   const caido = { subscriptions: { list: async () => { throw new Error('caído'); } }, checkout: { sessions: { list: async () => ({ data: [] }) } } } as never;
   assert.equal(await convertirAGratisSiToca(admin, fila({ stripe_customer_id: 'cus_1' }), { entorno: encendido, stripe: caido }), 'sin-respuesta-de-stripe');
   assert.equal(await convertirAGratisSiToca(admin, fila({ stripe_customer_id: 'cus_1' }), { entorno: encendido, stripe: null }), 'sin-respuesta-de-stripe');
+  const ajeno = { subscriptions: { list: async () => { throw Object.assign(new Error('No such customer'), { code: 'resource_missing' }); } }, checkout: { sessions: { list: async () => ({ data: [] }) } } } as never;
+  assert.equal(await convertirAGratisSiToca(admin, fila({ stripe_customer_id: 'cus_1' }), { entorno: encendido, stripe: ajeno }), 'cliente-desconocido-en-stripe');
   assert.equal(escrituras.length, 0);
 });
 
@@ -177,7 +230,7 @@ test('si Stripe tiene viva la suscripción de la CADENA (webhook perdido), la pr
   const { admin, escrituras } = adminFalso({ cadena: cadenaSinPagar, principal: 'st-1' });
   const vistos: string[] = [];
   const stripe = {
-    subscriptions: { list: async ({ customer }: { customer: string }) => { vistos.push(customer); return { data: customer === 'cus_cadena' ? [{ id: 'sub_c', status: 'active' }] : [] }; } },
+    subscriptions: { list: async ({ customer }: { customer: string }) => { vistos.push(customer); return { data: customer === 'cus_cadena' ? [{ id: 'sub_c', status: 'active', metadata: { cadenaId: 'cad-1' } }] : [] }; } },
     checkout: { sessions: { list: async () => ({ data: [] }) } },
   } as never;
   const r = await convertirAGratisSiToca(admin, sede({ stripe_customer_id: 'cus_sede' }), { entorno: encendido, stripe });

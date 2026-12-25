@@ -20,6 +20,7 @@ import {
   type Denegacion,
 } from '@/lib/billing/billing-rules';
 import type { Entitlements } from '@/lib/billing/entitlements';
+import { panelCerrado } from '@/lib/billing/estado-panel';
 import { ESTADO_GRATIS } from '@/lib/billing/plan-gratis';
 import { topeEstricto } from '@/lib/rate-limit';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -36,6 +37,19 @@ function aRespuesta(denegacion: Denegacion | null): NextResponse | null {
 
 export async function bloqueoPorSuscripcion(studioId: string): Promise<NextResponse | null> {
   return aRespuesta(await evaluarSuscripcion(getSupabaseAdmin(), studioId));
+}
+
+/**
+ * El control de acceso del equipo (leer un QR, decidir, abrir la puerta) con el panel cerrado: no actúa, aunque la
+ * pantalla se quedara abierta desde antes. La misma regla que cierra el panel y Tentare Manager; sin poder leerla,
+ * sigue. La app de las clientas y la del instructor no pasan por aquí: a ellas no se les cierra nada.
+ */
+export async function bloqueoPanelCerrado(studioId: string): Promise<NextResponse | null> {
+  const admin = getSupabaseAdmin();
+  if (!admin || !(await panelCerrado(admin, studioId))) return null;
+  return NextResponse.json({
+    error: 'Este estudio tiene cerrado el acceso a Tentare: el QR y la puerta no funcionan desde aquí.', code: 'PANEL_CERRADO',
+  }, { status: 402 });
 }
 
 /** Para las rutas por las que paga la clienta: con el plan gratis cerrado, siguen (ver `evaluarCobroAClienta`). */

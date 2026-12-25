@@ -3,6 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { bloqueoPanelCerrado } from '@/lib/billing/billing-guard';
 import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
 import { abrirPuertaTrasEscaneo } from '@/lib/acceso/escanear-servidor';
 import { marcadoresDelPanel } from '@/lib/acceso/marcadores-panel';
@@ -23,6 +24,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { escaneoId?: unknown } | null;
   const escaneoId = typeof body?.escaneoId === 'number' && Number.isSafeInteger(body.escaneoId) ? body.escaneoId : null;
   if (!escaneoId) return errorPeticion('Faltan datos', 400);
+  const bloqueo = await bloqueoPanelCerrado(sesion.studioId);
+  if (bloqueo) return bloqueo;
 
   const admin = getSupabaseAdmin();
   if (!admin) return errorInterno('acceso/puerta', new Error('sin service-role'), 'No se ha podido abrir la puerta.');
