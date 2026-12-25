@@ -22,10 +22,10 @@ import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
 import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
-import { contactoDeMensaje, type ContactoWebhook } from '@/lib/whatsapp-chat/contacto';
+import { contactoDeMensaje, refsDeBusqueda, type ContactoWebhook } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappAutorizadas } from '@/lib/whatsapp-chat/interruptor';
 import { reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
-import { pausarPorEcos } from '@/lib/whatsapp-chat/pausa-servidor';
+import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import type { EcoMensaje } from '@/lib/whatsapp-chat/pausa';
 import { anotarEntregado } from '@/lib/whatsapp-chat/contador-servidor';
 
@@ -222,8 +222,14 @@ export async function POST(req: NextRequest) {
             // Quién escribe, por teléfono o por BSUID (Meta puede mandar solo el BSUID). Sin ninguno de los dos no hay a quién contestar.
             const contacto = contactoDeMensaje(mensaje, value.contacts);
             const conMenu = reservasWhatsappActivas(wa, studioId) && contacto
-              ? { contacto, numeroId: phoneNumberId, tope: wa.topeServicio } : undefined;
+              ? { contacto } : undefined;
             after(async () => {
+              // Vale para los dos chats (con menú y el anterior). Con el interruptor apagado no toca las tablas nuevas.
+              if (contacto && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)
+                && !(await puedeContestar(admin, studioId, refsDeBusqueda(contacto), phoneNumberId, wa.topeServicio))) {
+                await marcarWebhookProcesado(admin, clave);
+                return;
+              }
               await atenderMensajeWhatsApp(admin, {
                 studioId, creds: { token: wa.token, phoneId: wa.phoneId }, mensaje, baseUrl, saludoNuevas: wa.saludoNuevas,
                 nombrePerfil: value.contacts?.find((x) => x.wa_id === mensaje.from)?.profile?.name ?? null,

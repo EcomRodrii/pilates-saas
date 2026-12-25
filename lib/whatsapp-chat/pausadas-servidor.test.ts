@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { leerPausadas, reanudarPausadas } from './pausadas-servidor.ts';
 
@@ -24,8 +23,8 @@ function adminFalso(...respuestas: Respuesta[]) {
   } as unknown as SupabaseClient;
   return { admin, consultas };
 }
-const ID = createHash('sha256').update('tel:+34600000001').digest('hex');
-const FILAS = [{ contacto_ref: 'tel:+34600000001', humano_hasta: '2099-01-01T00:00:00Z' }];
+const ID = '11111111-2222-4333-8444-555555555555';
+const FILAS = [{ contacto_ref: 'tel:+34600000001', grupo: ID }, { contacto_ref: 'bsuid:ES.abc123', grupo: ID }];
 const FALLO = { message: 'relation "public.whatsapp_conversaciones" does not exist' };
 
 test('⚠️ sin autorizar: leer da lista vacía y reanudar se rechaza, sin tocar la base de datos', async () => {
@@ -42,29 +41,27 @@ test('⚠️ sin autorizar: leer da lista vacía y reanudar se rechaza, sin toca
   }
 });
 
-test('⚠️ autorizado y con error: 500 y el fallo sale para avisar, también al leer antes de reanudar', async () => {
+test('⚠️ autorizado y con error: 500 y el fallo sale para avisar', async () => {
   const leer = await leerPausadas(adminFalso({ error: FALLO }).admin, 'est-a', '1');
   assert.deepEqual([leer.status, leer.fallo?.error, leer.fallo?.paso], [500, FALLO, 'pausadas-leer']);
 
-  const antes = await reanudarPausadas(adminFalso({ error: FALLO }).admin, 'est-a', '1', { id: ID });
-  assert.deepEqual([antes.status, antes.fallo?.paso], [500, 'pausadas-leer'], 'antes contestaba 404 «ya no está pausada»');
-
-  const una = await reanudarPausadas(adminFalso({ data: FILAS }, { error: FALLO }).admin, 'est-a', '1', { id: ID });
+  const una = await reanudarPausadas(adminFalso({ error: FALLO }).admin, 'est-a', '1', { id: ID });
   assert.deepEqual([una.status, una.fallo?.paso], [500, 'pausadas-reanudar']);
 
   const todas = await reanudarPausadas(adminFalso({ error: FALLO }).admin, 'est-a', '1', { todas: true });
   assert.deepEqual([todas.status, todas.fallo?.paso], [500, 'pausadas-reanudar']);
 });
 
-test('autorizado: lista con el contacto enmascarado y reanuda, siempre dentro del estudio', async () => {
+test('autorizado: una entrada por persona, enmascarada, y reanuda sus dos referencias a la vez', async () => {
   const l = adminFalso({ data: FILAS });
   const r = await leerPausadas(l.admin, 'est-a', 'estudios:est-a');
   assert.deepEqual(r.body, { disponible: true, pausadas: [{ id: ID, contacto: '+34 ••• ••• 001' }] });
   assert.ok(!JSON.stringify(r.body).includes('600000001'));
 
-  const a = adminFalso({ data: FILAS }, {});
+  const a = adminFalso({ data: FILAS });
   assert.deepEqual(await reanudarPausadas(a.admin, 'est-a', 'estudios:est-a', { id: ID }), { status: 200, body: { ok: true } });
-  assert.equal(a.consultas.length, 2);
+  assert.equal(a.consultas.length, 1);
+  assert.ok(a.consultas[0].pasos.some(([k, v]) => k === 'eq' && v[0] === 'grupo' && v[1] === ID));
   for (const c of [...l.consultas, ...a.consultas]) {
     assert.ok(c.pasos.some(([k, v]) => k === 'eq' && v[0] === 'studio_id' && v[1] === 'est-a'), 'filtra por el estudio de la sesión');
   }

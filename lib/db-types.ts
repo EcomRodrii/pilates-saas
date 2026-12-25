@@ -5336,6 +5336,7 @@ export interface RowWhatsappConversaciones {
   studio_id: string;
   contacto_ref: string;
   humano_hasta: string | null;
+  grupo: string;
   actualizada_en: string;
 }
 
@@ -14810,6 +14811,7 @@ export type WhatsappConversacionesInsert = {
   studio_id?: string | null;
   contacto_ref?: string | null;
   humano_hasta?: string | null | null;
+  grupo?: string | null;
   actualizada_en?: string | null;
 }
 
@@ -14817,6 +14819,7 @@ export type WhatsappConversacionesUpdate = {
   studio_id?: string | null;
   contacto_ref?: string | null;
   humano_hasta?: string | null | null;
+  grupo?: string | null;
   actualizada_en?: string | null;
 }
 

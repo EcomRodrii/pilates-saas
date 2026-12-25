@@ -8,6 +8,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { hashToken, TOKEN_VALIDO } from '@/lib/whatsapp-chat/enlaces';
 import { enviarAcciones, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 
 // Vinculación segura de un solo uso: la alumna abre el enlace que le mandó el chat, entra con SU cuenta del estudio y esta
 // ruta une «este WhatsApp» con «esta ficha» dentro de ESE estudio. La ficha sale del JWT verificado (nunca del body) y el
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
       try {
         const wa = whatsappDelEstudio(await dbGetIntegracionConfig(studioId, 'WHATSAPP'));
         if (!wa || !reservasWhatsappActivas(wa, studioId)) return;
+        if (!(await puedeContestar(admin, studioId, [ref], wa.phoneId, wa.topeServicio))) return;
         await enviarAcciones(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, ref.startsWith('tel:') ? ref.slice(4) : ref, `vinc:${fila.id as string}`, [
           { t: 'botones', texto: '✅ Listo: ya sé quién eres. ¿Qué quieres hacer?', botones: [{ id: 'w:menu', titulo: 'Ver el menú' }] },
         ]);

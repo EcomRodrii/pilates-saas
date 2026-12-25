@@ -46,6 +46,9 @@ create table if not exists public.whatsapp_conversaciones (
   studio_id    text not null references public.studios(id) on delete cascade,
   contacto_ref text not null,
   humano_hasta timestamptz,
+  -- Las dos referencias de una misma persona (teléfono y BSUID) comparten grupo: se reanudan juntas. También es lo único
+  -- que viaja al panel para reanudar.
+  grupo        uuid not null default gen_random_uuid(),
   actualizada_en timestamptz not null default now(),
   primary key (studio_id, contacto_ref)
 );
@@ -275,6 +278,8 @@ begin
   ) then
     return null;
   end if;
+  delete from public.whatsapp_conversaciones c using public.whatsapp_identidades i
+   where i.studio_id = old.studio_id and i.socio_id = old.id and c.studio_id = i.studio_id and c.contacto_ref = i.contacto_ref;
   delete from public.whatsapp_identidades where studio_id = old.studio_id and socio_id = old.id;
   delete from public.whatsapp_enlaces_pago where studio_id = old.studio_id and socio_id = old.id;
   return null;
@@ -285,3 +290,7 @@ grant execute on function public.whatsapp_olvidar_socio() to service_role, postg
 drop trigger if exists trg_whatsapp_olvidar_socio on public.socios;
 create trigger trg_whatsapp_olvidar_socio after update on public.socios
   for each row execute function public.whatsapp_olvidar_socio();
+
+-- ── Retención ────────────────────────────────────────────────────────────────────────────────────
+select cron.unschedule('whatsapp-purga') where exists (select 1 from cron.job where jobname = 'whatsapp-purga');
+select cron.schedule('whatsapp-purga', '23 3 * * *', $$select public.purgar_whatsapp_reservas()$$);

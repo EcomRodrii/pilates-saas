@@ -30,9 +30,7 @@ import {
   type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva, type SaldoActividad,
 } from './motor.ts';
 import { controlesWhatsapp, reservasWhatsappAutorizadas } from './interruptor.ts';
-import { estadoContador } from './contador.ts';
-import { entregadosDelMes } from './contador-servidor.ts';
-import { enPausa, pausar } from './pausa-servidor.ts';
+import { pausar } from './pausa-servidor.ts';
 import { enviarUnaVez } from './salidas.ts';
 import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
@@ -60,9 +58,6 @@ export interface EntradaReservas {
   baseUrl: string;
   /** Lo que el webhook no pudo enviar al estudio: quién avisa del «hablar con el estudio». */
   avisarConsulta: (p: { contacto: Contacto; nombre: string }) => Promise<void>;
-  /** `phone_number_id` por el que entró y su tope de mensajes de servicio. */
-  numeroId: string;
-  tope: number;
 }
 
 type Socia = { id: string; nombre: string | null; authUserId: string | null };
@@ -409,13 +404,6 @@ export async function enviarAcciones(
 export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<boolean> {
   const claveMsg = `msg:${e.mensaje.id ?? uid()}`;
   try {
-    if (await enPausa(admin, e.studioId, refsDeBusqueda(e.contacto))) return true; // una persona atiende: silencio
-    // Con el cupo del mes gastado no se envía nada más: el chat pasa a una persona y sale en el panel.
-    if (estadoContador(await entregadosDelMes(admin, e.studioId, e.numeroId), e.tope).agotado) {
-      await pausar(admin, e.studioId, refsDeBusqueda(e.contacto));
-      return true;
-    }
-
     // Los botones que ya envió el chat anterior siguen por su camino.
     const esBotonAntiguo = e.mensaje.type === 'interactive' && !pasoDeMensaje(e.mensaje) && interpretarMensaje(e.mensaje).tipo !== 'menu';
     if (esBotonAntiguo) return false;

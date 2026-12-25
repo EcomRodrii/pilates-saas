@@ -505,7 +505,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
   return (
     <>
       <div className={CUERPO}>
-        {guardadas.reservasMenu === 'true' && <ConversacionesPausadas showToast={showToast} />}
+        {guardadas.chatReservas === 'true' && <ConversacionesPausadas showToast={showToast} />}
         {porMeta ? (
           <>
             <p className="text-sm font-medium text-foreground">Conectado a través de Meta</p>

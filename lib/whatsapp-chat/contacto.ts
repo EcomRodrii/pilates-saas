@@ -24,7 +24,7 @@ export interface Contacto {
   destino: string;
 }
 
-const BSUID_VALIDO = /^[A-Za-z0-9._:-]{4,120}$/;
+export const BSUID_VALIDO = /^[A-Za-z0-9._:-]{4,120}$/;
 
 export const refTelefono = (e164: string) => `tel:${e164}`;
 export const refBsuid = (id: string) => `bsuid:${id}`;
