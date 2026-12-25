@@ -132,4 +132,7 @@ test('cerrar sesión no depende de un trozo sin descargar (sin red, `import()` f
     assert.ok(salida, f);
     assert.doesNotMatch(salida.replace(/\/\/.*$/gm, ''), /import\(/, f);
   }
+  for (const f of ['lib/use-socia-session.ts', 'app/app/(global)/cuenta/contrasena/page.tsx']) {
+    assert.doesNotMatch(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /import\('@\/lib\/student\/push'\)/, f);
+  }
 });

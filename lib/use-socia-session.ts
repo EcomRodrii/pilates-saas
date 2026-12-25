@@ -6,6 +6,7 @@ import { captchaGastado } from './auth/captcha-usado.ts';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
+import { alEntrarEnClientes, soltarPushDeLaCuenta } from '@/lib/student/push';
 import { sessionIdWidget } from './reservar/eventos.ts';
 import { origenDeVisita } from './reservar/origen-sesion.ts';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from './reservar/vista-previa-sin-escrituras.ts';
@@ -56,7 +57,7 @@ export function useSociaSession(slug: string) {
     // Antes de dar la sesión por buena (sin la verificación activada, no va a la red).
     const paso = await pasoDelPortal(sb.access_token);
     // Quien entra por aquí no hereda los avisos de otra persona en este navegador.
-    void import('@/lib/student/push').then((m) => m.alEntrarEnClientes()).catch(() => {});
+    void alEntrarEnClientes().catch(() => {});
     setUsuarioEmail(sb.user?.email ?? null);
     if (paso === 'dos-pasos') { setSocia(null); setSegundoPaso(true); setIsLoading(false); return; }
     setSegundoPaso(false);
@@ -164,7 +165,7 @@ export function useSociaSession(slug: string) {
   }, []);
 
   const logout = useCallback(async () => {
-    await import('@/lib/student/push').then((m) => m.soltarPushDeLaCuenta()).catch(() => undefined);
+    await soltarPushDeLaCuenta().catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ }
     setSocia(null); setUsuarioEmail(null); setSegundoPaso(false);
