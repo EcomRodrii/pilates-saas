@@ -10,9 +10,9 @@ import { telefonoE164 } from '../decision/mensajes-socia.ts';
 import { rutaApp, rutaPaginaReservas, urlAbsoluta } from '../enlaces-estudio.ts';
 import { tarifasPublicas } from '../descubrir/ficha-google.ts';
 import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
-import { uid } from '../utils.ts';
+import { hoyEnEstudio, uid } from '../utils.ts';
 import {
-  comprobarPlazaAntesDeCobrar, crearReservaPublica, solicitarPlazaFijaAlumna,
+  cancelarReservaPublica, comprobarPlazaAntesDeCobrar, crearReservaPublica, previsualizarReservaPublica, solicitarPlazaFijaAlumna,
 } from '../db/supabase-data-admin.ts';
 import { bloqueoPorSuspension } from '../billing/billing-guard.ts';
 import { bloqueoPorPreguntasAlta } from '../db/preguntas-alta-admin.ts';
@@ -22,14 +22,15 @@ import { planDeClaseSuelta } from '../reservas/clase-suelta.ts';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '../reservar/opciones-de-clase.ts';
 import type { RowPlanesTarifa } from '../db-types.ts';
 import { CODIGO_FALTA_FIRMA } from '../firma-acuerdos.ts';
-import { interpretarMensaje, type MensajeEntrante } from './dialogo.ts';
-import { type Contacto, refsDeBusqueda, refTelefono } from './contacto.ts';
+import { type MensajeEntrante } from './dialogo.ts';
+import { type Contacto, refsDeBusqueda, refBsuid, vinculosFiables } from './contacto.ts';
 import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
 import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
-  type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ResultadoReserva,
+  type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva, type SaldoActividad,
 } from './motor.ts';
-import { reservasWhatsappAutorizadas } from './interruptor.ts';
+import { controlesWhatsapp, reservasWhatsappAutorizadas } from './interruptor.ts';
+import { pausar } from './pausa-servidor.ts';
 import { enviarUnaVez } from './salidas.ts';
 import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
@@ -43,7 +44,6 @@ import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
 const HORIZONTE_DIAS = 7;
 const MAX_CANDIDATAS = 40;
-const HORAS_PAUSA_DEFECTO = 24;
 
 /** Las dos condiciones: la plataforma autoriza a ESTE estudio y el estudio encendió el menú. */
 export function reservasWhatsappActivas(config: { reservasMenu: boolean }, studioId: string): boolean {
@@ -58,53 +58,68 @@ export interface EntradaReservas {
   baseUrl: string;
   /** Lo que el webhook no pudo enviar al estudio: quién avisa del «hablar con el estudio». */
   avisarConsulta: (p: { contacto: Contacto; nombre: string }) => Promise<void>;
-  pausaHoras?: number;
 }
 
 type Socia = { id: string; nombre: string | null; authUserId: string | null };
 
 // ── Identidad ────────────────────────────────────────────────────────────────────────────────────
+/** Días sin mensajes de un teléfono confirmado (sin BSUID) tras los que se vuelve a pedir el enlace. */
+export const DIAS_SIN_ESCRIBIR_CADUCA = 60;
+
 /**
- * Quién es, dentro de ESTE estudio. Primero lo que ya se vinculó (por BSUID o teléfono); si no, el teléfono contra las fichas:
- * UNA coincidencia = identificada; ninguna, varias o sin teléfono = vinculación segura. Nunca se adivina entre fichas.
+ * Quién es, dentro de ESTE estudio. Solo vale lo que la persona confirmó con un enlace de un solo uso y su sesión: el número
+ * por sí solo no enseña ni mueve nada, aunque esté en una única ficha.
+ *  - Con BSUID de Meta (es de la persona): solo su BSUID confirmado. Otro distinto vuelve a pedir el enlace.
+ *  - Sin BSUID: el teléfono confirmado, mientras el número siga en las mismas fichas que al confirmarlo (`fichas_numero`). Si
+ *    sale de la suya o aparece en otra, se vuelve a pedir; al confirmar se anota de nuevo, así que nunca se repite en bucle.
+ *    Y caduca tras `DIAS_SIN_ESCRIBIR_CADUCA` sin escribir: un número dado de baja puede acabar en otras manos.
  */
 export async function identificar(admin: SupabaseClient, studioId: string, c: Contacto): Promise<Socia | 'sin-identificar'> {
-  const refs = refsDeBusqueda(c);
-  if (refs.length) {
-    const { data, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref')
-      .eq('studio_id', studioId).in('contacto_ref', refs);
-    if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
-    const ids = [...new Set((data ?? []).map((d) => d.socio_id as string))];
-    // Si el BSUID y el teléfono vinculados apuntaran a fichas distintas, no se elige ninguna.
-    if (ids.length === 1) {
-      const s = await fichaVigente(admin, studioId, ids[0]);
-      if (s) {
-        // Aprende la otra referencia (llegó el teléfono tras un BSUID, o al revés) sin pasar por otra vinculación.
-        const tiene = new Set((data ?? []).map((d) => d.contacto_ref as string));
-        const faltan = refs.filter((r) => !tiene.has(r));
-        if (faltan.length) {
-          await admin.from('whatsapp_identidades').upsert(
-            faltan.map((contacto_ref) => ({ studio_id: studioId, contacto_ref, socio_id: s.id, origen: 'vinculacion' })),
-            { onConflict: 'studio_id,contacto_ref', ignoreDuplicates: true },
-          );
-        }
-        return s;
-      }
-    }
-    if (ids.length > 1) return 'sin-identificar';
-  }
-  if (!c.telefono) return 'sin-identificar';
-  const { data } = await admin.from('socios')
-    .select('id, nombre, telefono, auth_user_id')
-    .eq('studio_id', studioId).is('borrado_en', null).not('telefono', 'is', null).limit(5000);
-  const coinciden = (data ?? []).filter((s) => telefonoE164(s.telefono as string) === c.telefono);
-  if (coinciden.length !== 1) return 'sin-identificar';
-  const s = coinciden[0];
-  await admin.from('whatsapp_identidades').upsert(
-    { studio_id: studioId, contacto_ref: refTelefono(c.telefono), socio_id: s.id as string, origen: 'telefono-unico' },
-    { onConflict: 'studio_id,contacto_ref', ignoreDuplicates: true },
-  );
-  return { id: s.id as string, nombre: (s.nombre as string | null) ?? null, authUserId: (s.auth_user_id as string | null) ?? null };
+  const ref = refsDeBusqueda(c)[0];
+  if (!ref) return 'sin-identificar';
+  const { data: filas, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref, origen, fichas_numero, vista_en')
+    .eq('studio_id', studioId).in('contacto_ref', [ref]);
+  if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
+  const confirmada = vinculosFiables(filas ?? [])[0];
+  if (!confirmada) return 'sin-identificar';
+  const s = await fichaVigente(admin, studioId, confirmada.socio_id as string);
+  if (!s) return 'sin-identificar';
+  if (c.bsuid || !c.telefono) return s;
+  if (!(Date.now() - Date.parse(String(confirmada.vista_en)) <= DIAS_SIN_ESCRIBIR_CADUCA * 86_400_000)) return 'sin-identificar';
+
+  const ahora = await fichasConElNumero(admin, studioId, c.telefono);
+
+  const antes = confirmada.fichas_numero as string[] | null | undefined;
+  if (antes?.includes(s.id) && !ahora.includes(s.id)) return 'sin-identificar';
+  if (antes && ahora.some((id) => id !== s.id && !antes.includes(id))) return 'sin-identificar';
+  // Ha escrito: el plazo vuelve a contar (y la primera vez se anotan las fichas del número).
+  const { error: e } = await admin.from('whatsapp_identidades').update({ fichas_numero: antes ?? ahora, vista_en: new Date().toISOString() })
+    .eq('studio_id', studioId).eq('contacto_ref', ref);
+  if (e) throw new Error(`whatsapp: identidades: ${e.message}`);
+  return s;
+}
+
+/**
+ * Las fichas que tienen HOY este número. Se preseleccionan por sus 9 últimas cifras en orden (valga como esté escrito), así que
+ * la respuesta es corta aunque el estudio tenga miles de fichas; decide la comparación exacta del número normalizado. Con menos
+ * de 9 cifras no se busca: un patrón corto o vacío casaría con cualquiera.
+ */
+async function fichasConElNumero(admin: SupabaseClient, studioId: string, telefono: string): Promise<string[]> {
+  const cifras = telefono.replace(/\D/g, '').slice(-9);
+  if (cifras.length < 9) return [];
+  const patron = `%${cifras.split('').join('%')}%`;
+  const { data, error } = await admin.from('socios').select('id, telefono')
+    .eq('studio_id', studioId).is('borrado_en', null)
+    .ilike('telefono', patron);
+  if (error) throw new Error(`whatsapp: fichas: ${error.message}`);
+  return (data ?? []).filter((x) => telefonoE164(x.telefono as string) === telefono).map((x) => x.id as string);
+}
+
+/** Meta avisa de un cambio de número o de usuario: esas confirmaciones se borran y la próxima vez se pide el enlace. */
+export async function anularPorAvisoDeMeta(admin: SupabaseClient, studioId: string, refs: string[]): Promise<void> {
+  if (!refs.length) return;
+  const { error } = await admin.from('whatsapp_identidades').delete().eq('studio_id', studioId).in('contacto_ref', refs);
+  if (error) throw new Error(`whatsapp: anular identidades: ${error.message}`);
 }
 
 async function fichaVigente(admin: SupabaseClient, studioId: string, socioId: string): Promise<Socia | null> {
@@ -116,26 +131,34 @@ async function fichaVigente(admin: SupabaseClient, studioId: string, socioId: st
 async function crearVinculacion(admin: SupabaseClient, studioId: string, c: Contacto, baseUrl: string): Promise<string> {
   const token = nuevoToken();
   const { error } = await admin.from('whatsapp_vinculaciones').insert({
-    id: `wv-${uid()}`, studio_id: studioId, contacto_ref: c.ref, token_hash: hashToken(token),
+    // Se confirma el BSUID cuando Meta lo da: es de la persona, no del número.
+    id: `wv-${uid()}`, studio_id: studioId, contacto_ref: c.bsuid ? refBsuid(c.bsuid) : c.ref, token_hash: hashToken(token),
     expira_en: expiraEn(Date.now(), MINUTOS_VINCULACION).toISOString(),
   });
   if (error) throw new Error(`whatsapp: vinculación: ${error.message}`);
   return urlAbsoluta(baseUrl, rutaVincular(token));
 }
 
-// ── Pausa por «hablar con el estudio» ───────────────────────────────────────────────────────────
-async function enPausa(admin: SupabaseClient, studioId: string, ref: string): Promise<boolean> {
-  const { data } = await admin.from('whatsapp_conversaciones').select('humano_hasta')
-    .eq('studio_id', studioId).eq('contacto_ref', ref).maybeSingle();
-  return !!data?.humano_hasta && new Date(data.humano_hasta as string).getTime() > Date.now();
-}
-
-async function pausar(admin: SupabaseClient, studioId: string, ref: string, horas: number): Promise<void> {
-  const { error } = await admin.from('whatsapp_conversaciones').upsert({
-    studio_id: studioId, contacto_ref: ref, humano_hasta: new Date(Date.now() + horas * 3_600_000).toISOString(),
-    actualizada_en: new Date().toISOString(),
-  }, { onConflict: 'studio_id,contacto_ref' });
-  if (error) throw new Error(`whatsapp: pausa: ${error.message}`);
+/** Lo que queda por actividad en sus cuotas repartidas, con la MISMA cuenta que decide si puede reservar. */
+async function saldoReparto(admin: SupabaseClient, studioId: string, socioId: string): Promise<SaldoActividad[]> {
+  const { data: sus, error } = await admin.from('suscripciones').select('id')
+    .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'ACTIVA');
+  if (error) throw new Error(`whatsapp: cuotas: ${error.message}`);
+  const filas: { tipos: string[]; sesiones: number; usadas: number; hasta: string }[] = [];
+  for (const s of sus ?? []) {
+    const r = await admin.rpc('saldo_cuota_reparto', { p_studio_id: studioId, p_suscripcion_id: s.id as string });
+    if (r.error) throw new Error(`whatsapp: saldo: ${r.error.message}`);
+    filas.push(...((r.data ?? []) as typeof filas));
+  }
+  if (!filas.length) return [];
+  const { data: tipos, error: errorTipos } = await admin.from('tipos_clase').select('id, nombre')
+    .eq('studio_id', studioId).in('id', filas.flatMap((f) => f.tipos));
+  if (errorTipos) throw new Error(`whatsapp: tipos: ${errorTipos.message}`);
+  const nombre = new Map((tipos ?? []).map((t) => [t.id as string, t.nombre as string]));
+  return filas.map((f) => ({
+    actividad: f.tipos.map((id) => nombre.get(id)).filter(Boolean).join(' y ') || 'tus clases',
+    quedan: Math.max(0, f.sesiones - f.usadas), hasta: f.hasta,
+  }));
 }
 
 // ── Clases con plaza real ───────────────────────────────────────────────────────────────────────
@@ -226,9 +249,63 @@ async function ofrecerPago(admin: SupabaseClient, c: { studioId: string; socia: 
 }
 
 // ── Puertos ─────────────────────────────────────────────────────────────────────────────────────
-function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: string; slug: string | null }, socia: Socia, pausaHoras: number): Puertos {
+function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: string; slug: string | null }, socia: Socia): Puertos {
   const urlApp = estudio.slug ? urlAbsoluta(e.baseUrl, rutaApp(estudio.slug)) : null;
+  const misReservas = async (): Promise<ReservaMia[]> => {
+    const { data, error } = await admin.from('reservas').select('id, sesion_id, estado')
+      .eq('studio_id', e.studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+    if (error) throw new Error(`whatsapp: reservas: ${error.message}`);
+    const porSesion = new Map((data ?? []).map((r) => [r.sesion_id as string, r]));
+    if (!porSesion.size) return [];
+    return (await clasesDe(admin, e.studioId, [...porSesion.keys()]))
+      .sort((a, b) => a.inicioISO.localeCompare(b.inicioISO))
+      .map((clase) => {
+        const r = porSesion.get(clase.sesionId)!;
+        return { reservaId: r.id as string, clase, enEspera: r.estado === 'LISTA_ESPERA', porAprobar: r.estado === 'PENDIENTE_APROBACION' };
+      });
+  };
   return {
+    controles: controlesWhatsapp(process.env, e.studioId),
+    misReservas,
+    async anular(reservaId) {
+      const r = await cancelarReservaPublica({ studioId: e.studioId, reservaId, socioId: socia.id, authUserId: socia.authUserId });
+      if ('error' in r) return { ok: false, error: String(r.error) };
+      return { ok: true, tardia: r.tardia === true, bonoDevuelto: r.bonoDevuelto === true };
+    },
+    async bonos() {
+      const hoy = hoyEnEstudio();
+      const { data, error } = await admin.from('suscripciones')
+        .select('sesiones_restantes, fecha_fin, planes_tarifa(nombre, tipo, reparto_sesiones)')
+        .eq('studio_id', e.studioId).eq('socio_id', socia.id).eq('estado', 'ACTIVA');
+      if (error) throw new Error(`whatsapp: bonos: ${error.message}`);
+      return (data ?? []).flatMap((s) => {
+        const plan = [s.planes_tarifa].flat()[0] as { nombre?: string; tipo?: string; reparto_sesiones?: unknown[] | null } | undefined;
+        const fin = (s.fecha_fin as string | null) ?? null;
+        if (!plan?.nombre || (fin && fin.slice(0, 10) < hoy)) return [];
+        const cuota = plan.tipo === 'MENSUAL';
+        return [{
+          nombre: plan.nombre,
+          quedan: cuota ? null : (s.sesiones_restantes as number | null),
+          // En una cuota `fecha_fin` es el próximo cobro, no una caducidad.
+          caducaEl: cuota ? null : fin,
+          repartido: !!plan.reparto_sesiones?.length,
+        }];
+      });
+    },
+    saldoReparto: () => saldoReparto(admin, e.studioId, socia.id),
+    async detalle(sesionId) {
+      const [c, pol, ses, reparto] = await Promise.all([
+        previsualizarReservaPublica(admin, { studioId: e.studioId, socioId: socia.id, sesionId }),
+        admin.from('studios').select('cancelacion_ventana_horas').eq('id', e.studioId).maybeSingle(),
+        admin.from('sesiones').select('tipos_clase(ventana_cancelacion_horas)').eq('id', sesionId).eq('studio_id', e.studioId).maybeSingle(),
+        saldoReparto(admin, e.studioId, socia.id),
+      ]);
+      if (pol.error || ses.error) throw new Error(`whatsapp: plazo: ${(pol.error ?? ses.error)?.message}`);
+      const tipo = [ses.data?.tipos_clase].flat()[0] as { ventana_cancelacion_horas?: number | null } | undefined;
+      // Misma herencia que el motor: la del tipo de clase o, sin ella, la del estudio (12 h de serie).
+      const plazoHoras = tipo?.ventana_cancelacion_horas ?? (pol.data?.cancelacion_ventana_horas as number | null) ?? 12;
+      return { cobertura: c.puede ? { puede: true, ...c.paga } : c, plazoHoras, reparto };
+    },
     estudio: { nombre: estudio.nombre, urlApp },
     socia: { nombre: socia.nombre },
     async clasesConPlaza() {
@@ -242,7 +319,8 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
         studioId: e.studioId, sesionId, socioId: socia.id, authUserId: socia.authUserId, soloSiHayPlaza: !o.permitirEspera,
       });
       if ('error' in r) return { ok: false, codigo: String((r as { codigo?: string }).codigo ?? 'error'), error: String(r.error ?? 'error') };
-      return { ok: true, estado: String((r as { estado?: string }).estado ?? 'CONFIRMADA') };
+      const gastado = (r as { gastado?: { nombre: string; quedan: number | null } }).gastado;
+      return { ok: true, estado: String((r as { estado?: string }).estado ?? 'CONFIRMADA'), ...(gastado ? { gastado } : {}) };
     },
     ofrecerPago: (sesionId) => ofrecerPago(admin, { studioId: e.studioId, socia, contacto: e.contacto, baseUrl: e.baseUrl }, sesionId),
     async permiteEspera(sesionId) {
@@ -261,7 +339,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
       return esc;
     },
     async pausarParaHumano() {
-      await pausar(admin, e.studioId, e.contacto.ref, pausaHoras);
+      await pausar(admin, e.studioId, refsDeBusqueda(e.contacto));
       await e.avisarConsulta({ contacto: e.contacto, nombre: socia.nombre ?? 'Alumna' });
       return { avisado: true };
     },
@@ -269,8 +347,10 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
 }
 
 async function clasesDe(admin: SupabaseClient, studioId: string, ids: string[]): Promise<Clase[]> {
-  const { data: ses } = await admin.from('sesiones').select('id, inicio, tipo_clase_id, sala_id, cancelada')
+  const { data: ses, error } = await admin.from('sesiones').select('id, inicio, tipo_clase_id, sala_id, cancelada')
     .eq('studio_id', studioId).in('id', ids);
+  // Un fallo al leer no es «no tienes clases».
+  if (error) throw new Error(`whatsapp: clases: ${error.message}`);
   const filas = (ses ?? []).filter((s) => !s.cancelada && s.tipo_clase_id && new Date(s.inicio as string).getTime() > Date.now());
   if (!filas.length) return [];
   const [{ data: tipos }, { data: salas }, { data: st }] = await Promise.all([
@@ -331,37 +411,26 @@ export async function enviarAcciones(
 }
 
 // ── Punto de entrada ────────────────────────────────────────────────────────────────────────────
-const CANCELAR = /^(listar-cancelables|cancelar-confirmar|cancelar-ejecutar|mantener)$/;
-
 /**
- * Atiende UN mensaje con el menú de reservas. Nunca lanza (un 500 haría que Meta reintentara el mensaje). Devuelve `false`
- * cuando NO es cosa suya (cancelar sigue siendo del chat de siempre): quien llama sigue por el camino anterior.
+ * Atiende UN mensaje con el menú de reservas. Nunca lanza (un 500 haría que Meta reintentara el mensaje). Con el menú
+ * encendido NADA sigue por el chat anterior: sus botones viejos abren este menú.
  */
-export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<boolean> {
+export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<void> {
   const claveMsg = `msg:${e.mensaje.id ?? uid()}`;
   try {
-    if (await enPausa(admin, e.studioId, e.contacto.ref)) return true; // una persona atiende: silencio
-
-    // Cancelar (y los botones del chat anterior) siguen por el camino de siempre, solo para quien está identificada.
-    const antigua = interpretarMensaje(e.mensaje);
-    const esTextoDeCancelar = e.mensaje.type === 'text' && CANCELAR.test(antigua.tipo);
-    const esBotonAntiguo = e.mensaje.type === 'interactive' && !pasoDeMensaje(e.mensaje) && antigua.tipo !== 'menu';
-    if (esTextoDeCancelar || esBotonAntiguo) return false;
-
     const { data: st } = await admin.from('studios').select('nombre, slug').eq('id', e.studioId).maybeSingle();
     const estudio = { nombre: (st?.nombre as string | undefined) ?? 'tu estudio', slug: (st?.slug as string | null | undefined) ?? null };
     const paso: Paso = pasoDeMensaje(e.mensaje) ?? (e.mensaje.type === 'text' ? pasoDeTexto(e.mensaje.text?.body ?? '') : { t: 'menu' });
 
     const socia = await identificar(admin, e.studioId, e.contacto);
-    const pausaHoras = e.pausaHoras ?? HORAS_PAUSA_DEFECTO;
 
     if (socia === 'sin-identificar') {
       // Sin identificar: lo público (menú, horarios y tarifas) y hablar con el estudio. Nada de saldos ni reservas.
       let acciones: Accion[];
-      if (paso.t === 'menu') acciones = [menuAccion(null, estudio.nombre)];
+      if (paso.t === 'menu') acciones = [menuAccion(null, estudio.nombre, controlesWhatsapp(process.env, e.studioId))];
       else if (paso.t === 'info' || paso.t === 'humano') {
         const anonimo: Socia = { id: '', nombre: null, authUserId: null };
-        const p = puertos(admin, e, estudio, anonimo, pausaHoras);
+        const p = puertos(admin, e, estudio, anonimo);
         acciones = await responder(paso, p);
       } else {
         const url = await crearVinculacion(admin, e.studioId, e.contacto, e.baseUrl);
@@ -371,17 +440,15 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
         }];
       }
       await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, acciones);
-      return true;
+      return;
     }
 
-    const acciones = await responder(paso, puertos(admin, e, estudio, socia, pausaHoras));
+    const acciones = await responder(paso, puertos(admin, e, estudio, socia));
     await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, acciones);
-    return true;
   } catch (err) {
     // Nunca el cuerpo ni el número en el log: son datos personales de la alumna.
     Sentry.captureException(err, { tags: { area: 'whatsapp', paso: 'reservas-menu' } });
     await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, `${claveMsg}:fallo`, [{ t: 'texto', texto: T.fallo }]).catch(() => undefined);
-    return true;
   }
 }
 

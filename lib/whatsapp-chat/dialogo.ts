@@ -1,8 +1,8 @@
-// Reservar y cancelar por el chat de WhatsApp del estudio (la alumna escribe, Tentare contesta).
+// El chat de botones del WhatsApp del estudio (se escribe, Tentare contesta).
 //
 // PURO a propósito, sin base de datos ni red: `lib/db/supabase-data-admin.ts` importa `server-only`, que revienta bajo
-// `node --test`. Aquí solo se INTERPRETA lo que llega y se REDACTA lo que sale; lo que escribe (reservar, cancelar) vive en
-// `servidor.ts` y pasa por las mismas funciones que la app de la alumna, nunca por una regla paralela.
+// `node --test`. Aquí solo se INTERPRETA lo que llega y se REDACTA lo que sale; lo demás vive en `servidor.ts`. Este chat no
+// reserva ni cancela: para eso manda a la app del estudio.
 //
 // SIN ESTADO: cada botón lleva en su `id` lo que hace y sobre qué reserva o clase. Así no hay tabla de conversaciones que
 // caduque, y un botón antiguo pulsado tarde se vuelve a comprobar entero contra la base de datos (el id nunca autoriza nada).
@@ -183,5 +183,7 @@ export const textos = {
   enListaDeEspera: (c: ClaseResumen) => `La clase *${c.nombre}* · ${cuandoCorto(c.inicioISO)} está completa: te hemos puesto en la lista de espera.`,
   noSePuedeAqui: (enlaceApp: string | null) =>
     `Esto no lo puedo hacer por aquí.${enlaceApp ? ` Hazlo desde tu app: ${enlaceApp}` : ' Habla con el estudio.'}`,
+  enTuApp: (estudio: string) => `Si ya vienes a ${estudio}, para ver, reservar o cancelar tus clases entra en tu app con tu cuenta.`,
+  sinApp: (estudio: string) => `Si ya vienes a ${estudio}, para ver, reservar o cancelar tus clases habla con el estudio.`,
   fallo: 'Ahora mismo no he podido hacerlo. Inténtalo en unos minutos o escribe al estudio.',
 } as const;

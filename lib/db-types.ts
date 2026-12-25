@@ -5319,6 +5319,8 @@ export interface RowWhatsappIdentidades {
   contacto_ref: string;
   socio_id: string;
   origen: string;
+  fichas_numero: string[] | null;
+  vista_en: string;
   creada_en: string;
 }
 
@@ -5336,6 +5338,7 @@ export interface RowWhatsappConversaciones {
   studio_id: string;
   contacto_ref: string;
   humano_hasta: string | null;
+  grupo: string;
   actualizada_en: string;
 }
 
@@ -5365,6 +5368,14 @@ export interface RowWhatsappSalidas {
   provider_id: string | null;
   destino_hash: string | null;
   actualizada_en: string;
+}
+
+export interface RowWhatsappServicioEntregados {
+  studio_id: string;
+  wamid: string;
+  numero_id: string;
+  mes: string;
+  creado_en: string;
 }
 
 export interface RowActividadCuenta {
@@ -14767,6 +14778,8 @@ export type WhatsappIdentidadesInsert = {
   contacto_ref?: string | null;
   socio_id?: string | null;
   origen?: string | null;
+  fichas_numero?: string[] | null | null;
+  vista_en?: string | null;
   creada_en?: string | null;
 }
 
@@ -14775,6 +14788,8 @@ export type WhatsappIdentidadesUpdate = {
   contacto_ref?: string | null;
   socio_id?: string | null;
   origen?: string | null;
+  fichas_numero?: string[] | null | null;
+  vista_en?: string | null;
   creada_en?: string | null;
 }
 
@@ -14802,6 +14817,7 @@ export type WhatsappConversacionesInsert = {
   studio_id?: string | null;
   contacto_ref?: string | null;
   humano_hasta?: string | null | null;
+  grupo?: string | null;
   actualizada_en?: string | null;
 }
 
@@ -14809,6 +14825,7 @@ export type WhatsappConversacionesUpdate = {
   studio_id?: string | null;
   contacto_ref?: string | null;
   humano_hasta?: string | null | null;
+  grupo?: string | null;
   actualizada_en?: string | null;
 }
 
@@ -14866,6 +14883,22 @@ export type WhatsappSalidasUpdate = {
   provider_id?: string | null | null;
   destino_hash?: string | null | null;
   actualizada_en?: string | null;
+}
+
+export type WhatsappServicioEntregadosInsert = {
+  studio_id?: string | null;
+  wamid?: string | null;
+  numero_id?: string | null;
+  mes?: string | null;
+  creado_en?: string | null;
+}
+
+export type WhatsappServicioEntregadosUpdate = {
+  studio_id?: string | null;
+  wamid?: string | null;
+  numero_id?: string | null;
+  mes?: string | null;
+  creado_en?: string | null;
 }
 
 export type ActividadCuentaInsert = {
@@ -16645,6 +16678,11 @@ export type Database = {
         Row: RowWhatsappSalidas;
         Insert: WhatsappSalidasInsert;
         Update: WhatsappSalidasUpdate;
+      };
+      whatsapp_servicio_entregados: {
+        Row: RowWhatsappServicioEntregados;
+        Insert: WhatsappServicioEntregadosInsert;
+        Update: WhatsappServicioEntregadosUpdate;
       };
       actividad_cuenta: {
         Row: RowActividadCuenta;

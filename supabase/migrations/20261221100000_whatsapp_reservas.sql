@@ -12,7 +12,8 @@
 -- Supresión (RGPD): CONSERVAR en `anonimizar_socio` (la función no las toca; `whatsapp_identidades` y `whatsapp_enlaces_pago`
 -- se vacían por trigger, no por la función). Al suprimir/anonimizar la ficha (`borrado_en` o correo `borrado+…@anon.invalid`, mismo criterio que
 -- `api_eventos_olvidar_clienta`) un trigger BORRA sus identidades y sus enlaces de pago, sin tocar `anonimizar_socio`.
--- `whatsapp_vinculaciones`, `whatsapp_conversaciones` y `whatsapp_salidas` caducan solas (`purgar_whatsapp_reservas`, 30 días).
+-- `purgar_whatsapp_reservas` (diaria): vinculaciones, conversaciones NO pausadas y salidas a los 30 días; salidas inciertas, enlaces de
+-- pago y entregados a los 100. Las conversaciones pausadas no caducan.
 
 set local lock_timeout = '5s';
 
@@ -21,8 +22,13 @@ create table if not exists public.whatsapp_identidades (
   studio_id    text not null references public.studios(id) on delete cascade,
   contacto_ref text not null check (contacto_ref ~ '^(tel:\+[0-9]{6,15}|bsuid:[A-Za-z0-9._:-]{4,120})$'),
   socio_id     text not null references public.socios(id) on delete cascade,
-  -- 'telefono-unico': el número casaba con UNA sola ficha del estudio; 'vinculacion': la alumna lo confirmó con su sesión.
-  origen       text not null check (origen in ('telefono-unico', 'vinculacion')),
+  -- Solo vale 'vinculacion' (la alumna lo confirmó con su sesión), y es lo único que escribe la app.
+  origen       text not null check (origen in ('telefono-unico', 'vinculacion', 'aprendido')),
+  -- Solo teléfono: las fichas que tenían ese número al usarse por primera vez tras confirmar (null = aún sin anotar). Si
+  -- cambian, se vuelve a pedir el enlace.
+  fichas_numero text[],
+  -- Último mensaje (o la confirmación): la de solo teléfono caduca por inactividad.
+  vista_en     timestamptz not null default now(),
   creada_en    timestamptz not null default now(),
   primary key (studio_id, contacto_ref)
 );
@@ -46,6 +52,9 @@ create table if not exists public.whatsapp_conversaciones (
   studio_id    text not null references public.studios(id) on delete cascade,
   contacto_ref text not null,
   humano_hasta timestamptz,
+  -- Las dos referencias de una misma persona (teléfono y BSUID) comparten grupo: se reanudan juntas. También es lo único
+  -- que viaja al panel para reanudar.
+  grupo        uuid not null default gen_random_uuid(),
   actualizada_en timestamptz not null default now(),
   primary key (studio_id, contacto_ref)
 );
@@ -87,10 +96,22 @@ create table if not exists public.whatsapp_salidas (
 );
 create index if not exists whatsapp_salidas_pendientes on public.whatsapp_salidas (reservado_en) where estado in ('RESERVADO', 'INCIERTO');
 
+-- ── Mensajes de servicio entregados (cupo mensual por número) ────────────────────────────────────
+-- Una fila por mensaje: el mismo aviso repetido no suma. Sin texto; el id de Meta puede llevar codificado el número.
+create table if not exists public.whatsapp_servicio_entregados (
+  studio_id  text not null references public.studios(id) on delete cascade,
+  wamid      text not null check (length(wamid) between 1 and 200),
+  numero_id  text not null,
+  mes        text not null check (mes ~ '^[0-9]{4}-[0-9]{2}$'),
+  creado_en  timestamptz not null default now(),
+  primary key (studio_id, wamid)
+);
+create index if not exists whatsapp_servicio_por_mes on public.whatsapp_servicio_entregados (studio_id, numero_id, mes);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas'] loop
+  foreach t in array array['whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas', 'whatsapp_servicio_entregados'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists exige_doble_factor on public.%I', t);
     execute format('create policy exige_doble_factor on public.%I as restrictive for all to authenticated using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()))', t);
@@ -215,11 +236,18 @@ begin
   if not exists (select 1 from public.socios where id = p_socio_id and studio_id = p_studio_id and borrado_en is null) then
     return 'FICHA_OTRO_ESTUDIO';
   end if;
-  select socio_id into v_existente from public.whatsapp_identidades where studio_id = p_studio_id and contacto_ref = v.contacto_ref;
+  -- Un BSUID es de la persona: lo que OTRA ficha confirmó no se toca. Un teléfono cambia de manos: vale la última confirmación
+  -- (quien la hace tiene ese chat y entra con su cuenta); si no, quien hereda un número no podría vincularse nunca.
+  select socio_id into v_existente from public.whatsapp_identidades
+   where studio_id = p_studio_id and contacto_ref = v.contacto_ref and origen = 'vinculacion' and contacto_ref like 'bsuid:%';
   if v_existente is not null and v_existente <> p_socio_id then return 'CONTACTO_YA_VINCULADO'; end if;
   insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen)
   values (p_studio_id, v.contacto_ref, p_socio_id, 'vinculacion')
-  on conflict (studio_id, contacto_ref) do nothing;
+  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion', fichas_numero = null, vista_en = now(), creada_en = now()
+    where whatsapp_identidades.origen <> 'vinculacion' or whatsapp_identidades.socio_id = excluded.socio_id
+       or whatsapp_identidades.contacto_ref like 'tel:%';
+  -- Otra petición confirmó ese contacto para otra ficha entre la comprobación y aquí.
+  if not found then return 'CONTACTO_YA_VINCULADO'; end if;
   update public.whatsapp_vinculaciones set usada_en = now() where id = v.id;
   return 'OK';
 end;
@@ -232,8 +260,13 @@ as $function$
 declare n integer := 0; k integer;
 begin
   delete from public.whatsapp_vinculaciones where expira_en < now() - interval '30 days'; get diagnostics k = row_count; n := n + k;
-  delete from public.whatsapp_conversaciones where actualizada_en < now() - interval '30 days'; get diagnostics k = row_count; n := n + k;
+  -- Una conversación pausada NO se purga: borrarla devolvería el bot a un chat que atiende una persona.
+  delete from public.whatsapp_conversaciones
+   where actualizada_en < now() - interval '30 days' and (humano_hasta is null or humano_hasta <= now()); get diagnostics k = row_count; n := n + k;
   delete from public.whatsapp_salidas where actualizada_en < now() - interval '30 days' and estado <> 'INCIERTO'; get diagnostics k = row_count; n := n + k;
+  delete from public.whatsapp_salidas where actualizada_en < now() - interval '100 days'; get diagnostics k = row_count; n := n + k;
+  delete from public.whatsapp_enlaces_pago where expira_en < now() - interval '100 days'; get diagnostics k = row_count; n := n + k;
+  delete from public.whatsapp_servicio_entregados where creado_en < now() - interval '100 days'; get diagnostics k = row_count; n := n + k;
   return n;
 end;
 $function$;
@@ -260,6 +293,12 @@ begin
   ) then
     return null;
   end if;
+  -- Todo el grupo: la otra referencia de la misma persona puede no estar vinculada.
+  delete from public.whatsapp_conversaciones c
+   where c.studio_id = old.studio_id and c.grupo in (
+     select x.grupo from public.whatsapp_conversaciones x join public.whatsapp_identidades i
+       on i.studio_id = x.studio_id and i.contacto_ref = x.contacto_ref
+      where i.studio_id = old.studio_id and i.socio_id = old.id);
   delete from public.whatsapp_identidades where studio_id = old.studio_id and socio_id = old.id;
   delete from public.whatsapp_enlaces_pago where studio_id = old.studio_id and socio_id = old.id;
   return null;
@@ -270,3 +309,7 @@ grant execute on function public.whatsapp_olvidar_socio() to service_role, postg
 drop trigger if exists trg_whatsapp_olvidar_socio on public.socios;
 create trigger trg_whatsapp_olvidar_socio after update on public.socios
   for each row execute function public.whatsapp_olvidar_socio();
+
+-- ── Retención ────────────────────────────────────────────────────────────────────────────────────
+select cron.unschedule('whatsapp-purga') where exists (select 1 from cron.job where jobname = 'whatsapp-purga');
+select cron.schedule('whatsapp-purga', '23 3 * * *', $$select public.purgar_whatsapp_reservas()$$);

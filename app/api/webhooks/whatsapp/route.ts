@@ -22,16 +22,20 @@ import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
 import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
-import { contactoDeMensaje, type ContactoWebhook } from '@/lib/whatsapp-chat/contacto';
+import { contactoDeMensaje, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappAutorizadas } from '@/lib/whatsapp-chat/interruptor';
-import { reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { anularPorAvisoDeMeta, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
+import type { EcoMensaje } from '@/lib/whatsapp-chat/pausa';
+import { anotarEntregado } from '@/lib/whatsapp-chat/contador-servidor';
 
 interface CambioWhatsapp {
   field?: string;
   value?: {
     metadata?: { phone_number_id?: string };
-    statuses?: { id?: string; status?: string; timestamp?: string; recipient_id?: string }[];
+    statuses?: { id?: string; status?: string; timestamp?: string; recipient_id?: string; pricing?: { category?: string; type?: string } }[];
     messages?: MensajeEntrante[];
+    message_echoes?: EcoMensaje[];
     contacts?: ContactoWebhook[];
   };
 }
@@ -125,8 +129,25 @@ export async function POST(req: NextRequest) {
       if (!fila) continue;
       const studioId = fila.studio_id as string;
 
+      // El estudio contestó desde su móvil: el bot calla en ese chat. Antes de contestar el 200 y sin reclamar el evento:
+      // si falla, Meta lo repite, y repetirlo no cambia nada.
+      if (cambio.field === 'smb_message_echoes' && value.message_echoes?.length
+        && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
+        await pausarPorEcos(admin, studioId, value.message_echoes);
+      }
+
       for (const status of value.statuses ?? []) {
         if (!status.id || !status.status) continue;
+        // El cupo del mes, antes de reclamar el estado: la fila es única por mensaje, así que repetir no suma.
+        if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
+          try {
+            await anotarEntregado(admin, studioId, phoneNumberId, status);
+          } catch (e) {
+            Sentry.captureMessage('[whatsapp webhook] no se pudo anotar un mensaje entregado', {
+              level: 'error', extra: { error: e instanceof Error ? e.message : String(e) },
+            });
+          }
+        }
         // Idempotencia compartida con el resto del repo (0032/M10): un mismo
         // wamid pasa por varios estados (sent→delivered→read), así que la
         // clave incluye el estado, no solo el id del mensaje.
@@ -186,6 +207,16 @@ export async function POST(req: NextRequest) {
         await marcarWebhookProcesado(admin, clave);
       }
 
+      // Cambio de número o de usuario (aviso de sistema de Meta): la confirmación anterior deja de valer. Antes de contestar el
+      // 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se avisa y la caducidad sigue ahí.
+      if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
+        try {
+          await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => refsAnuladasPorAviso(m as MensajeSistema)));
+        } catch (e) {
+          Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
+        }
+      }
+
       // Mensajes entrantes: solo si el estudio encendió el chat de reservas. Cada mensaje se reclama por su id (Meta
       // repite entregas) y se atiende DESPUÉS de contestar, porque Meta espera el 200 en pocos segundos y reservar o
       // cancelar habla con la base de datos y con la API de WhatsApp.
@@ -201,8 +232,14 @@ export async function POST(req: NextRequest) {
             // Quién escribe, por teléfono o por BSUID (Meta puede mandar solo el BSUID). Sin ninguno de los dos no hay a quién contestar.
             const contacto = contactoDeMensaje(mensaje, value.contacts);
             const conMenu = reservasWhatsappActivas(wa, studioId) && contacto
-              ? { contacto, pausaHoras: wa.pausaHumanoHoras ?? undefined } : undefined;
+              ? { contacto } : undefined;
             after(async () => {
+              // Vale para los dos chats (con menú y el anterior). Con el interruptor apagado no toca las tablas nuevas.
+              if (contacto && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)
+                && !(await puedeContestar(admin, studioId, refsDeBusqueda(contacto), phoneNumberId, wa.topeServicio))) {
+                await marcarWebhookProcesado(admin, clave);
+                return;
+              }
               await atenderMensajeWhatsApp(admin, {
                 studioId, creds: { token: wa.token, phoneId: wa.phoneId }, mensaje, baseUrl, saludoNuevas: wa.saludoNuevas,
                 nombrePerfil: value.contacts?.find((x) => x.wa_id === mensaje.from)?.profile?.name ?? null,

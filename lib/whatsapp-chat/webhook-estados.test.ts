@@ -95,3 +95,27 @@ test('conversaciones en espera: sin sesión, 401 aunque esté apagado', async ()
     assert.equal(res.status, 401);
   }
 });
+
+test('firma que no casa: se rechaza y no se toca la base de datos', async () => {
+  const res = await POST(new NextRequestCtor('https://prueba.invalid/api/webhooks/whatsapp', {
+    method: 'POST', body: '{"object":"whatsapp_business_account","entry":[]}', headers: { 'x-hub-signature-256': 'sha256=00' },
+  }) as never);
+  assert.ok(res.status === 401 || res.status === 403, String(res.status));
+  assert.deepEqual(llamadas, []);
+});
+
+for (const autorizado of [true, false]) {
+  test(`aviso de cambio de usuario firmado: ${autorizado ? 'borra la confirmación y no contesta nada' : 'apagado, no toca la tabla'}`, async () => {
+    if (autorizado) process.env.WHATSAPP_RESERVAS_ACTIVO = `estudios:${STUDIO}`; else delete process.env.WHATSAPP_RESERVAS_ACTIVO;
+    const cuerpo = JSON.stringify({
+      object: 'whatsapp_business_account',
+      entry: [{ changes: [{ value: { metadata: { phone_number_id: 'tel-1' }, messages: [{ id: 'wamid.s', type: 'system', system: { type: 'user_changed_user_id', previous_user_id: 'ES.antes', user_id: 'ES.ahora' } }] } }] }],
+    });
+    const firma = `sha256=${createHmac('sha256', SECRETO).update(cuerpo).digest('hex')}`;
+    const res = await POST(new NextRequestCtor('https://prueba.invalid/api/webhooks/whatsapp', { method: 'POST', body: cuerpo, headers: { 'x-hub-signature-256': firma } }) as never);
+    assert.equal(res.status, 200);
+    const rutas = llamadas.map((l) => `${l.metodo} ${l.ruta}`);
+    assert.equal(rutas.includes('DELETE whatsapp_identidades'), autorizado, rutas.join('\n'));
+    assert.ok(!rutas.includes('POST rpc/reservar_salida_whatsapp'));
+  });
+}
