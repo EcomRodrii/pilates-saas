@@ -1,16 +1,9 @@
-// La instructora ya no trabaja en el panel: su sitio es la app del estudio.
+// El instructor no ve el panel de gestión: trabaja en Tentare Manager.
 //
-// Decisión del fundador (14-sep-2026): la app de la alumna es también la de la
-// instructora y Tentare Core se retira. El paso 1 fue un aviso en el panel; el
-// paso 2 (esto) es una puerta: quien entra al panel con rol INSTRUCTOR en la
-// sede activa acaba en «Hoy» de la app de su estudio.
+// Quien entra al panel con rol INSTRUCTOR en la sede activa acaba en Manager
+// (decisión del 24-dic-2026; del 14-sep al 24-dic acababa en la app del estudio).
 //
 // Reglas PURAS, sin imports: las prueba el runner de Node.
-
-/** «Hoy» de la instructora en la app de su estudio. */
-export function urlAppInstructora(slug: string): string {
-  return `/portal/${encodeURIComponent(slug)}/equipo`;
-}
 
 export type DestinoInstructoraEnPanel = 'app' | 'elegir' | 'sin-confirmar';
 

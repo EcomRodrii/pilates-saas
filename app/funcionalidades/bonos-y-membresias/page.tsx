@@ -150,6 +150,7 @@ export default function BonosPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Monta tu catálogo como vendes de verdad"
         body="Cuotas, bonos, sueltas y plazas fijas conviviendo, con las reglas de cada una."
       />

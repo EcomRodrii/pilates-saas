@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { queHacerConUnAviso } from '@/lib/billing/suscripcion-que-manda';
 import Stripe from 'stripe';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { planDePriceId, addonDePriceId } from '@/lib/billing/billing';
 import { esRegimenAddons, lecturaSuscripcion } from '@/lib/billing/lectura-suscripcion';
 import { capturar } from '@/lib/analytics';
+import { tocaLaBaja } from '@/lib/billing/aviso-baja';
+import { avisarBajaDeSuscripcion } from '@/lib/emails/baja-programada-server';
 import * as Sentry from '@sentry/nextjs';
 import { reclamarWebhookEvent, marcarWebhookProcesado, fallarWebhookEvent, claveWebhook } from '@/lib/webhook-idempotencia';
 import { enviarEmailFalloPagoSaas } from '@/lib/emails/fallo-pago-saas-server';
@@ -218,6 +221,18 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     Sentry.captureException(err, { tags: { area: 'billing', tipo: 'impago-aviso' }, extra: { eventId: event.id, eventType: event.type } });
+  }
+
+  // La baja puesta fuera de nuestra pantalla (portal de Stripe, soporte) también deja constancia por
+  // correo. Lo último, para no dejar el libro sin apuntar: si el envío falla, Stripe reintenta el aviso.
+  if (event.type === 'customer.subscription.updated' && tocaLaBaja(event.data.previous_attributes)) {
+    try {
+      await avisarBajaDeSuscripcion(admin, stripe, (event.data.object as Stripe.Subscription).id);
+    } catch (err) {
+      Sentry.captureException(err, { tags: { area: 'billing', tipo: 'correo-baja' }, extra: { eventId: event.id } });
+      await fallarWebhookEvent(admin, claveEvento);
+      return NextResponse.json({ error: 'Error al procesar el webhook' }, { status: 500 });
+    }
   }
 
   // M10: marcar procesado solo si llegó aquí sin error (el catch devuelve 500 antes).
@@ -438,6 +453,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   const eventoEn = new Date(eventCreated * 1000).toISOString();
 
   if (cadenaId) {
+    if (await atendidaPorOtraSuscripcion(admin, stripe, 'cadenas', 'id', cadenaId, sub, eventCreated)) return;
     // `cadenas` es la única fuente de verdad para el billing de una cadena —
     // el trigger propagar_plan_cadena (migración 0066) hace el fan-out a
     // TODAS sus sedes en la misma transacción. No tocar `studios` aquí.
@@ -493,6 +509,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   }
 
   if (studioId) {
+    if (await atendidaPorOtraSuscripcion(admin, stripe, 'studios', 'id', studioId, sub, eventCreated)) return;
     if (await ignorarPorLaCadena(admin, 'id', studioId, sub)) return;
     const resultado = await aplicarSiNoDesordenado(admin, 'studios', 'id', studioId, updateEstudio, eventoEn);
     if (resultado === 'desordenado') return;
@@ -521,6 +538,7 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
   // Sin metadata (legacy, o edición manual en el dashboard de Stripe): el
   // mismo stripe_customer_id puede pertenecer a un estudio individual o a una
   // cadena — son dos tablas independientes, así que hay que probar ambas.
+  if (await atendidaPorOtraSuscripcion(admin, stripe, 'studios', 'stripe_customer_id', customerId, sub, eventCreated)) return;
   if (await ignorarPorLaCadena(admin, 'stripe_customer_id', customerId, sub)) return;
   const enStudios = await aplicarSiNoDesordenado(admin, 'studios', 'stripe_customer_id', customerId, updateEstudio, eventoEn);
   if (enStudios === 'aplicado' || enStudios === 'desordenado') return;
@@ -541,6 +559,105 @@ async function actualizarSuscripcion(admin: SupabaseClient, stripe: Stripe, subD
 // CADENA— no se escribe en `studios`. La lectura va antes del UPDATE y no en su
 // WHERE, y no hay carrera en el caso que importa: la individual solo se cancela
 // DESPUÉS de que la cadena haya quedado viva en la BD.
+/**
+ * Una suscripción repetida no puede dejar cancelado a quien sigue pagando otra (ver `queHacerConUnAviso`).
+ * `true` = este aviso ya está atendido.
+ */
+async function atendidaPorOtraSuscripcion(
+  admin: SupabaseClient,
+  stripe: Stripe,
+  tabla: 'studios' | 'cadenas',
+  columna: 'id' | 'stripe_customer_id',
+  valor: string,
+  sub: Stripe.Subscription,
+  eventCreated: number,
+): Promise<boolean> {
+  const viva = sub.status === 'active' || sub.status === 'trialing';
+  const { data, error } = await admin.from(tabla).select('subscription_id').eq(columna, valor);
+  if (error) throw new Error(`leer ${tabla}: ${error.message}`);
+  const clave = tabla === 'studios' ? 'studioId' : 'cadenaId';
+  const cliente = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+  const guardadaId = data?.length === 1 ? ((data[0].subscription_id as string | null) ?? null) : null;
+  // Una que cobra bien se aplica siempre; si la guardada también cobra, son dos cobros y lo mira una persona.
+  if (viva) {
+    if (guardadaId && guardadaId !== sub.id) {
+      const otra = await stripe.subscriptions.retrieve(guardadaId).then((o) => o.status, () => null);
+      if (otra === 'active' || otra === 'trialing') {
+        Sentry.captureMessage('[billing webhook] dos suscripciones vivas a la vez: posible cobro doble', {
+          level: 'error', tags: { area: 'billing', tipo: 'suscripcion-duplicada' }, extra: { suscripcionId: sub.id, guardadaId },
+        });
+      }
+    }
+    return false;
+  }
+  const decision = await queHacerConUnAviso(
+    {
+      estadoDe: async (id) => {
+        try {
+          return (await stripe.subscriptions.retrieve(id)).status;
+        } catch (err) {
+          // Un id de otra cuenta o de pruebas no puede dejar el aviso reintentándose para siempre.
+          if ((err as { code?: string }).code === 'resource_missing') return null;
+          throw err;
+        }
+      },
+      otrasDelMismo: async () => {
+        const delCliente = cliente
+          ? (await stripe.subscriptions.list({ customer: cliente, status: 'all', limit: 100, expand: ['data.latest_invoice'] })).data
+          : [];
+        // Las del mismo estudio en OTRO cliente de Stripe solo se encuentran buscando por metadata.
+        const porMetadata = columna === 'id'
+          ? (await stripe.subscriptions.search({ query: `metadata['${clave}']:'${valor.replace(/['\\]/g, '')}'`, limit: 100, expand: ['data.latest_invoice'] }).catch((err) => {
+              // Sin el buscador se sigue con las del cliente: que no se quede el aviso sin atender.
+              Sentry.captureException(err, { tags: { area: 'billing', tipo: 'suscripcion-duplicada' } });
+              return { data: [] as Stripe.Subscription[] };
+            })).data
+          : [];
+        // Y las de OTROS clientes que Stripe tiene a nombre de este estudio o cadena: una antigua puede no llevar el
+        // identificador en la suscripción y sí en su cliente.
+        const porCliente: Stripe.Subscription[] = [];
+        if (columna === 'id') {
+          try {
+            const clientes = await stripe.customers.search({ query: `metadata['${clave}']:'${valor.replace(/['\\]/g, '')}'`, limit: 20 });
+            for (const c of clientes.data.filter((c) => c.id !== cliente)) {
+              porCliente.push(...(await stripe.subscriptions.list({ customer: c.id, status: 'all', limit: 100, expand: ['data.latest_invoice'] })).data);
+            }
+          } catch (err) {
+            Sentry.captureException(err, { tags: { area: 'billing', tipo: 'suscripcion-duplicada' } });
+          }
+        }
+        const todas = new Map([...delCliente, ...porCliente, ...porMetadata].map((o) => [o.id, o]));
+        const suyas = [...todas.values()].filter((o) => o.id !== sub.id && o.status !== 'canceled'
+          && (columna === 'stripe_customer_id' || o.metadata?.[clave] === valor
+            // Antiguas sin identificador: cuentan las del mismo cliente.
+            || (!o.metadata?.studioId && !o.metadata?.cadenaId
+              // Para una cadena, además, del plan Cadena: la antigua de una sede no puede pasar a todas.
+              && (clave === 'studioId' || (o.items?.data ?? []).some((it) => planDePriceId(it.price?.id) === 'CADENA')))));
+        // Una con el primer pago sin cobrar no sostiene a nadie, aunque figure como activa (adeudo en curso).
+        const pagadas = await Promise.all(suyas.map(async (o) => (primerPagoSinConfirmar(await conLaPrimeraFactura(admin, stripe, o)) ? null : o)));
+        return pagadas.filter((o) => o !== null);
+      },
+    },
+    guardadaId,
+    sub,
+  );
+  if (decision === 'aplicar') return false;
+  Sentry.captureMessage('[billing webhook] suscripción repetida: se conserva la que sigue viva', {
+    level: 'warning', tags: { area: 'billing', tipo: 'suscripcion-duplicada' }, extra: { suscripcionId: sub.id, estado: sub.status },
+  });
+  if (decision !== 'ignorar') {
+    // Sin identificador, aplicarla buscaría al estudio por el cliente de la que se cae: se le pone antes.
+    if (columna === 'id') {
+      const otra = await stripe.subscriptions.retrieve(decision.sustituta);
+      if (!otra.metadata?.studioId && !otra.metadata?.cadenaId) {
+        await stripe.subscriptions.update(otra.id, { metadata: { [clave]: valor } });
+      }
+    }
+    await actualizarSuscripcion(admin, stripe, { id: decision.sustituta } as Stripe.Subscription, eventCreated);
+  }
+  return true;
+}
+
 async function ignorarPorLaCadena(
   admin: SupabaseClient,
   columna: 'id' | 'stripe_customer_id',

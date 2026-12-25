@@ -95,6 +95,15 @@ test('la vista previa de un cambio de periodo cobra ahora y no inventa fecha', (
   assert.deepEqual(v.lineas.map((l) => l.importeCents), [-2600, 81600], 'las líneas a 0 no se enseñan');
 });
 
+test('con un descuento, el desglose lo dice y las líneas suman lo que se paga', () => {
+  const v = resumenDeVistaPrevia({
+    amount_due: 6320, total: 6320, period_end: null, lines: { data: [{ description: 'Estudio', amount: 7900 }] },
+    total_discount_amounts: [{ amount: 1580 }],
+  }, 'proxima_factura', null);
+  assert.deepEqual(v.lineas.at(-1), { descripcion: 'Tu descuento', importeCents: -1580 });
+  assert.equal(v.lineas.reduce((t, l) => t + l.importeCents, 0), v.importeCents);
+});
+
 test('subir de plan se suma a la próxima factura, con su fecha', () => {
   const v = resumenDeVistaPrevia({ amount_due: 7900, total: 7900, period_end: null, lines: { data: [{ description: 'Estudio', amount: 7900 }] } }, 'proxima_factura', '2026-12-16T00:00:00Z');
   assert.deepEqual([v.cuando, v.fecha, v.importeCents], ['proxima_factura', '2026-12-16T00:00:00Z', 7900]);
@@ -103,4 +112,11 @@ test('subir de plan se suma a la próxima factura, con su fecha', () => {
 test('un importe negativo (crédito mayor que el cargo) se enseña como 0, nunca como devolución', () => {
   const v = resumenDeVistaPrevia({ amount_due: -500, total: -500, period_end: null, lines: { data: [] } }, 'ahora', null);
   assert.equal(v.importeCents, 0);
+});
+
+test('quien contrató la cadena sí puede darla de baja y reactivarla, pero no cambiar de plan', () => {
+  const a = accionesDisponibles({ ...base, esCadena: true, titularCadena: true, plan: 'CADENA' });
+  assert.deepEqual([a.cancelar, a.reactivar, a.cambiarAAnual, a.pasarAEstudio], [true, false, false, false]);
+  const b = accionesDisponibles({ ...base, esCadena: true, titularCadena: true, plan: 'CADENA', bajaProgramada: true });
+  assert.deepEqual([b.cancelar, b.reactivar], [false, true]);
 });

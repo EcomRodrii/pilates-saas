@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Check, CircleHelp, CircleDollarSign, Layers, Percent, Store } from 'lucide-react';
-import { FOTOS, rutaFoto } from '@/components/landing/fotos';
+import { MiniaturaFuncion } from '@/components/funcionalidades/PortadaFuncion';
 import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { CierreHub, Etiqueta, FaqHub, HeroHub, HubShell } from '@/components/web/hub/Hub';
-import { EscenaCambio, EscenaPilates } from '@/components/web/hub/fragmentos';
+import { EscenaReservas } from '@/components/web/hub/fragmentos';
 import { GRATIS_CON_LIMITES, LIMITES_GRATIS } from '@/lib/landing/founding-gratis';
 import { paginaDe, relacionadasDe, urlDe } from '@/lib/seo/paginas';
 import { FAQ_SOLUCIONES } from '@/lib/seo/faq-hubs';
+import '@/components/funcionalidades/funcion.css';
 
 // Índice de /soluciones (fase 5 del rediseño, 23-sep). Hasta entonces la URL daba 404 aunque colgaran de ella tres páginas: un hueco
 // en las migas de pan y en el árbol que Google recorre. Las tarjetas salen del registro (`relacionadas` de esta página en
@@ -31,15 +32,6 @@ export const metadata: Metadata = {
   description: pagina.descripcion,
   alternates: { canonical: urlDe(PATH) },
   openGraph: { siteName: 'Tentare', type: 'website', locale: 'es_ES', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
-};
-
-/** La foto de cada tarjeta, si su tipo de estudio tiene una real (fotos.ts / fotos aportadas). */
-const FOTO: Record<string, { src: string; alt: string; pos?: string }> = {
-  '/soluciones/estudio-de-pilates-reformer': { src: '/landing/fotos/reformers-madera-tapizado-negro-plazas-640.webp', alt: 'Fila de reformers con tapizado negro en un estudio de Pilates' },
-  '/soluciones/programa-de-gestion-para-estudio-de-pilates': { src: '/landing/fotos/sala-pilates-espejos-arco-anoche-560.webp', alt: 'Sala de un estudio de Pilates con espejos y un arco iluminado por la noche' },
-  '/soluciones/estudio-de-yoga': { src: '/landing/fotos-aportadas/alumna-con-movil-y-esterilla-de-yoga-432.webp', alt: 'Cliente sonriendo con el móvil y una esterilla de yoga', pos: '50% 22%' },
-  '/soluciones/abrir-un-estudio': { src: rutaFoto(FOTOS.selfie, 'movil', 480, 'webp'), alt: FOTOS.selfie.alt },
-  '/funcionalidades/multi-centro': { src: '/landing/fotos/sala-pilates-reformers-madera-cierre-768.webp', alt: 'Sala de un estudio de Pilates con una fila de reformers de madera clara' },
 };
 
 /** Para quién es cada una y qué trae de concreto. */
@@ -87,22 +79,17 @@ export default function SolucionesPage() {
               <span className="lf-boton-flecha" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.8} /></span>
             </Link>
           </div>
-          <div className="hx-area-escena"><EscenaPilates /></div>
+          <div className="hx-area-escena"><EscenaReservas /></div>
         </section>
 
         <div className="hx-sol-malla">
           {soluciones.map(s => {
-            const f = FOTO[s.path];
             const para = PARA[s.path];
             return (
               <Link key={s.path} href={s.path} className="hx-sol-card">
                 <div className="hx-sol-visual">
-                  {f ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={f.src} alt={f.alt} loading="lazy" decoding="async" style={{ objectPosition: f.pos ?? 'center' }} />
-                  ) : (
-                    <EscenaCambio />
-                  )}
+                  {/* La de cambiarse de programa enseña lo que se revisa antes de tocar nada; las demás, la foto de su página. */}
+                  <MiniaturaFuncion path={s.path} sizes="(max-width: 1000px) 94vw, 640px" />
                 </div>
                 <div className="hx-sol-cuerpo">
                   <h3>{s.etiqueta}</h3>

@@ -8,7 +8,8 @@ import { hoyEnEstudio, masDias } from '../utils.ts';
 // resuelve: se sustituyen por un registro. El sellado de factura sigue siendo
 // el real (contra el Supabase de mentira de abajo).
 let avisos: Array<{ paso: 'notificacion' | 'email'; reciboId: string }> = [];
-const SIN_RED: Partial<DependenciasEfectos> = {
+const SIN_RED: Partial<DependenciasEfectos> & { avisarSinEntregar: () => Promise<void> } = {
+  avisarSinEntregar: async () => {},
   notificar: async (_admin, p) => { avisos.push({ paso: 'notificacion', reciboId: p.reciboId }); },
   enviarEmail: async (_admin, p) => { avisos.push({ paso: 'email', reciboId: p.reciboId }); },
 };
@@ -549,4 +550,47 @@ test('una clase suelta con las sesiones vacías se entrega con UNA clase', async
   const { admin, insertado } = fakeAdmin({ plan: { ...PLAN, nombre: 'Clase suelta', precio: 1, tipo: 'PUNTUAL', sesiones: null } });
   await entregarPlanComprado(admin, { ...COMPRA, importeCobradoCentimos: 100 });
   assert.equal(insertado.suscripciones[0].sesiones_restantes, 1);
+});
+
+// I-033: dos pestañas (o un webhook tardío) dejan una segunda cuota pagada que la base no admite.
+type Aviso = { pago: string; importe: number | null; concepto: string; reciboId?: string | null };
+function conCuotaYaActiva() {
+  const base = fakeAdmin();
+  const api = base.admin as unknown as { from(t: string): Record<string, unknown> };
+  const from = api.from.bind(api);
+  api.from = (tabla: string) => {
+    const t = from(tabla);
+    if (tabla === 'suscripciones') t.insert = () => Promise.resolve({ error: { code: 'P0001', message: 'CUOTA_YA_ACTIVA' } });
+    return t;
+  };
+  (api as unknown as { rpc(): Promise<unknown> }).rpc = () => Promise.resolve({ error: null });
+  return base;
+}
+
+test('cobrado y sin entregar: queda el recibo «REVISAR» y el estudio recibe el aviso, con la misma clave en cada reintento', async () => {
+  const cobros: Aviso[] = [];
+  const deps = { ...SIN_RED, avisarSinEntregar: async (_: unknown, a: Aviso) => { cobros.push(a); } };
+  const { admin, insertado } = conCuotaYaActiva();
+  for (let intento = 0; intento < 2; intento++) {
+    const r = await entregarConEfectos(admin, { ...COMPRA, socioId: 'socia-1' }, deps);
+    assert.equal(!r.ok && r.motivo, 'cuota-duplicada');
+  }
+  assert.match(String(insertado.recibos[0].concepto), /REVISAR/);
+  assert.equal(insertado.recibos[0].estado, 'COBRADO');
+  assert.equal(cobros.length, 2);
+  assert.deepEqual(cobros[0], cobros[1], 'misma clave: la base de avisos no lo duplica');
+  assert.equal(cobros[0].pago, COMPRA.sessionId);
+  assert.equal(cobros[0].importe, 130);
+  assert.equal(cobros[0].reciboId, idsDe(COMPRA.sessionId).reciboId);
+});
+
+test('sin ficha posible o sin plan también se avisa; un fallo que se reintenta, o una entrega buena, no', async () => {
+  const cobros: Aviso[] = [];
+  const deps = { ...SIN_RED, avisarSinEntregar: async (_: unknown, a: Aviso) => { cobros.push(a); } };
+  await entregarConEfectos(fakeAdmin().admin, { ...COMPRA, email: null }, deps);
+  await entregarConEfectos(fakeAdmin({ plan: null }).admin, COMPRA, deps);
+  assert.equal(cobros.length, 2);
+  await entregarConEfectos(fakeAdmin({ fallaEn: 'suscripciones' }).admin, COMPRA, deps);
+  await entregarConEfectos(fakeAdmin().admin, COMPRA, deps);
+  assert.equal(cobros.length, 2);
 });

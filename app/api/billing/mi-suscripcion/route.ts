@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
 import type Stripe from 'stripe';
 import { errorInterno } from '@/lib/errores-servidor';
 import { estadoVisible, MENSAJE_SIN_CAMBIOS, TEXTO_ESTADO } from '@/lib/billing/mi-suscripcion/reglas';
@@ -12,20 +13,26 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const c = await cargarContexto(req, 'billing-mi-suscripcion', { max: 30, cobra: false });
   if (!c.ok) return c.respuesta;
-  const { stripe, subscriptionId, customerId, esCadena } = c.ctx;
+  const { stripe, subscriptionId, customerId, esCadena, titularCadena, cadenaDeOtro } = c.ctx;
 
   try {
     const [sub, cliente, facturas] = await Promise.all([
-      stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method'] }),
+      // Si no se puede leer el descuento, la pantalla sale igual, con el precio de tarifa: peor sería no enseñarla a nadie.
+      stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method', 'discounts.source.coupon.applies_to'] })
+        .catch((err) => {
+          Sentry.captureException(err, { tags: { ruta: 'billing/mi-suscripcion', motivo: 'sin-descuentos' } });
+          return stripe.subscriptions.retrieve(subscriptionId, { expand: ['default_payment_method'] });
+        }),
       stripe.customers.retrieve(customerId, { expand: ['invoice_settings.default_payment_method'] }),
-      stripe.invoices.list({ customer: customerId, limit: 24 }),
+      // Las facturas llevan los datos fiscales de quien contrató: a otra persona no se le piden ni se le dan.
+      cadenaDeOtro ? { data: [] as Stripe.Invoice[] } : stripe.invoices.list({ customer: customerId, limit: 24 }),
     ]);
     const lectura = leerSuscripcion(sub);
-    const acciones = accionesDe(lectura, esCadena);
+    const acciones = accionesDe(lectura, esCadena, titularCadena);
     const visible = estadoVisible(lectura.estado, lectura.bajaProgramada);
 
     // La tarjeta de la suscripción, o la predeterminada del cliente.
-    const pm = (typeof sub.default_payment_method === 'object' ? sub.default_payment_method : null)
+    const pm = cadenaDeOtro ? null : (typeof sub.default_payment_method === 'object' ? sub.default_payment_method : null)
       ?? (!('deleted' in cliente) && typeof cliente.invoice_settings?.default_payment_method === 'object'
         ? cliente.invoice_settings.default_payment_method as Stripe.PaymentMethod : null);
     const metodoPago = pm?.card
@@ -39,6 +46,7 @@ export async function GET(req: NextRequest) {
       complementos: lectura.addons,
       intervalo: lectura.intervalo,
       importePeriodoCents: lectura.importePeriodoCents,
+      rebajaPlanPct: lectura.rebajaPlanPct,
       moneda: lectura.moneda,
       proximaRenovacion: lectura.bajaProgramada ? null : isoDe(lectura.finPeriodoUnix),
       accesoHasta: isoDe(lectura.bajaEl),
@@ -46,7 +54,7 @@ export async function GET(req: NextRequest) {
       estadoTexto: TEXTO_ESTADO[visible],
       esCadena,
       metodoPago,
-      acciones: { ...acciones, motivoSinCambios: undefined },
+      acciones: { ...acciones, actualizarTarjeta: acciones.actualizarTarjeta && !cadenaDeOtro, motivoSinCambios: undefined },
       mensajeSinCambios: acciones.motivoSinCambios ? MENSAJE_SIN_CAMBIOS[acciones.motivoSinCambios] : null,
       facturas: facturas.data
         .filter((f) => f.status && f.status !== 'draft')
@@ -55,6 +63,8 @@ export async function GET(req: NextRequest) {
           numero: f.number ?? null,
           fecha: isoDe(f.created),
           importeCents: f.total,
+          cobradoCents: f.amount_paid,
+          pendienteCents: f.amount_remaining,
           estado: f.status as string,
           moneda: (f.currency ?? 'eur').toLowerCase(),
           urlFactura: f.hosted_invoice_url ?? null,

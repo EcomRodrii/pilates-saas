@@ -34,11 +34,11 @@ export async function leerFacturacion(db: SupabaseClient): Promise<
       // son ingreso nuestro: no se listan aquí a propósito.
       //
       // `status: 'all'` porque las canceladas e impagadas son justo las que hay
-      // que ver. `expand` trae el precio para calcular el importe de verdad.
+      // que ver. `expand` trae el precio y los descuentos para calcular el importe de verdad.
       for await (const sub of stripe.subscriptions.list({
         status: 'all',
         limit: 100,
-        expand: ['data.items.data.price'],
+        expand: ['data.items.data.price', 'data.discounts.source.coupon'],
       })) {
         subs.push(sub);
       }

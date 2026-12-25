@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { horaParedAInstante } from '@/lib/citas/slots';
 import { uid, TZ_ESTUDIO } from '@/lib/utils';
 import type { FilaReserva } from '@/lib/csv';
-import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
+import { registrarIdsBatch, RE_BATCH_ID, type OrigenReserva } from '@/lib/migracion/batches';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { catalogo } from '@/lib/migracion/catalogo';
 import { aforoNecesario, averiasQueSolapan, resumirSobreAforo, type SesionAforo } from '@/lib/migracion/reservas-aforo';
@@ -75,7 +75,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { rows?: FilaReserva[]; batchId?: string; aforo?: unknown } | null;
   const ampliarAforo = body?.aforo === 'ampliar';
   // Migración Mágica: registrar los ids creados para poder deshacer el lote.
-  const batchId = typeof body?.batchId === 'string' && RE_BATCH_ID.test(body.batchId) ? body.batchId : null;
+  // Siempre hay lote: es la única prueba de que una reserva entró importada (no cuenta para el límite del plan gratis).
+  const batchId = typeof body?.batchId === 'string' && RE_BATCH_ID.test(body.batchId) ? body.batchId : `mig-${uid()}`;
   const filas = body?.rows;
   if (!Array.isArray(filas)) {
     return NextResponse.json({ error: 'Formato inválido: falta el array "rows"' }, { status: 400 });
@@ -265,6 +266,12 @@ export async function POST(req: NextRequest) {
       check_in_en: p.estado === 'ASISTIDA' ? new Date().toISOString() : null,
       creado_en: new Date().toISOString(),
     }));
+    // Se apunta ANTES de escribirlas: si la petición muere a medias, o se mide el plan gratis mientras tanto, lo que ya
+    // entró sigue constando como importado. Apuntar una que luego no entra no descuenta nada. Si falla, contarán.
+    await registrarIdsBatch(admin, {
+      studioId, batchId, entidad: 'reservas', ids: [],
+      origenReservas: lote.map((l): OrigenReserva => [l.id, l.sesion_id, l.socio_id]),
+    });
     let error: { code?: string | null; message?: string } | null = null;
     if (!usarLegado) {
       // Un interbloqueo (40P01) lo revierte todo: repetir el lote una vez es seguro (los ids son fijos).
@@ -281,7 +288,7 @@ export async function POST(req: NextRequest) {
         usarLegado = true; // función aún sin crear en esta base
         error = null;
       } else if (/AFORO_CAMBIO|SESION_CANCELADA|SOCIO_NO_ENCONTRADO|SESION_NO_ENCONTRADA/.test(error.message ?? '')) {
-        if (batchId && idsCreados.length > 0) {
+        if (idsCreados.length > 0) {
           await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
         }
         // Error llano (sin `necesitaConfirmacion`): la pantalla de confirmar aforo espera cifras de clases que aquí no hay.
@@ -309,7 +316,7 @@ export async function POST(req: NextRequest) {
       }
     }
     if (error) {
-      if (batchId && idsCreados.length > 0) {
+      if (idsCreados.length > 0) {
         await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
       }
       return errorInterno('reservas:import', error,
@@ -320,7 +327,7 @@ export async function POST(req: NextRequest) {
     idsCreados.push(...lote.map(l => l.id));
     importadas += lote.length;
   }
-  const batchAviso = batchId && idsCreados.length > 0
+  const batchAviso = idsCreados.length > 0
     ? (await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados })) ? null : 'No se pudo registrar el lote para deshacer'
     : null;
 

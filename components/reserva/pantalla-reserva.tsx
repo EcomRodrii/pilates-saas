@@ -184,6 +184,8 @@ export function PantallaReserva({
     fuentePago?: string;
     radioInput?: number;
     onExito: (pago: { enProceso: boolean }) => void;
+    /** Verdadero mientras el banco decide. */
+    onProcesando?: (enVuelo: boolean, incierto?: boolean) => void;
     onVolverADatos: () => void;
     // Bizum: fuera del Payment Element a propósito (redirect, no cabe en el
     // checkout embebido). Sin esta prop, `<CheckoutEmbebido>` no pinta el
@@ -682,14 +684,16 @@ export function PantallaReserva({
                         </button>
                       )}
                     </div>
-                    {codigoEstadoMostrado === 'valido' && (
-                      <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: colorOk, fontWeight: 700 }}>
-                        Código aplicado: −{euros(codigoDescuentoEur ?? 0)}
-                      </p>
-                    )}
-                    {codigoEstadoMostrado === 'invalido' && (
-                      <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: colorError }}>{codigoMotivo}</p>
-                    )}
+                    {/* Con su hueco ya reservado: la respuesta llega sola, medio segundo después de escribir, y
+                        si empuja lo de abajo la casilla de privacidad se va de debajo del dedo. */}
+                    <div role="status" style={{ marginTop: 6, minHeight: 19, fontSize: 12.5, lineHeight: '19px' }}>
+                      {codigoEstadoMostrado === 'valido' && (
+                        <p style={{ margin: 0, color: colorOk, fontWeight: 700 }}>
+                          Código aplicado: −{euros(codigoDescuentoEur ?? 0)}
+                        </p>
+                      )}
+                      {codigoEstadoMostrado === 'invalido' && <p style={{ margin: 0, color: colorError }}>{codigoMotivo}</p>}
+                    </div>
                   </div>
                 )}
 
@@ -835,6 +839,7 @@ export function PantallaReserva({
                   fuentePago={pago.fuentePago}
                   radioInput={pago.radioInput}
                   onExito={pago.onExito}
+                  onProcesando={pago.onProcesando}
                   onBizum={pago.onBizum}
                   onCerrar={pago.onVolverADatos}
                 />

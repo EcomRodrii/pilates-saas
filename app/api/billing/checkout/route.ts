@@ -21,6 +21,7 @@ import {
 } from '@/lib/billing/sede-incluida-en-cadena';
 import { leerCadenaParaGratis } from '@/lib/billing/convertir-a-gratis';
 import { leerRecompensaPendiente, canjearRecompensa, devolverRecompensa } from '@/lib/billing/recompensa-review-boost';
+import { MENSAJE_OFERTA_ACABADA, OFERTA_FIN_DE_ANO, ofertaDelEstudio } from '@/lib/billing/oferta-fin-de-ano';
 
 // Suscripción del ESTUDIO al SaaS (Stripe Billing). Solo la propietaria puede
 // suscribir su negocio. Crea (o reutiliza) el Customer de Stripe del estudio y
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Solo el propietario puede gestionar la suscripción' }, { status: 403 });
   }
 
-  const body = await req.json().catch(() => null) as { plan?: string; intervalo?: unknown; incrustado?: unknown } | null;
+  const body = await req.json().catch(() => null) as { plan?: string; intervalo?: unknown; incrustado?: unknown; conOferta?: unknown } | null;
   const plan = body?.plan as Plan | undefined;
   if (!plan || !PLANES.includes(plan)) {
     return NextResponse.json({ error: 'Plan no válido' }, { status: 400 });
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
   const regimenAddons = complementosALaVenta(intervalo);
 
   const { data: studio } = await admin
-    .from('studios').select('id, nombre, razon_social, nif, email, cadena_id, stripe_customer_id, subscription_id, subscription_status')
+    .from('studios').select('id, nombre, razon_social, nif, email, cadena_id, stripe_customer_id, subscription_id, subscription_status, owner_auth_user_id, creado_en')
     .eq('id', sesion.studioId).single();
   if (!studio) return NextResponse.json({ error: 'Estudio no encontrado' }, { status: 404 });
 
@@ -123,10 +124,28 @@ export async function POST(req: NextRequest) {
   try {
     // Review Boost (ver lib/billing/recompensa-review-boost.ts): se lee aquí y se
     // canjea justo antes de crear la sesión, nunca antes de un posible 409.
-    const recompensa = await leerRecompensaPendiente(admin, studio.id);
+    //
+    // La oferta de fin de año (lib/billing/oferta-fin-de-ano.ts) va antes y EN SU LUGAR: quien
+    // entra con el descuento de por vida no gasta ni suma la recompensa. Si no se puede leer, lanza:
+    // no se cobra el precio entero a quien se le ha prometido el descuento.
+    const oferta = await ofertaDelEstudio(admin, studio, process.env.STRIPE_CUPON_FIN_DE_ANO);
+    // La pantalla ha enseñado el precio rebajado y ya no toca (acabó el plazo con la pestaña abierta, o la propietaria
+    // ha pagado antes otro de sus estudios): se dice, en vez de abrir un pago por el precio entero. Quien ya paga (otra
+    // pestaña con el estado de antes) no la ha perdido: sigue y recibe el «ya tienes una suscripción activa» de abajo.
+    const yaPaga = pagaPlan({ subscriptionStatus: studio.subscription_status, subscriptionId: studio.subscription_id });
+    if (body?.conOferta === true && !oferta && !yaPaga) {
+      return NextResponse.json({ error: MENSAJE_OFERTA_ACABADA, codigo: 'oferta_acabada' }, { status: 409 });
+    }
+    const recompensa = oferta ? null : await leerRecompensaPendiente(admin, studio.id);
     // Abrir la pantalla de reactivación no gasta un descuento: con uno pendiente se
-    // contesta `alojado` y se canjea cuando la propietaria pulse para pagar.
-    if (incrustado && recompensa) return NextResponse.json({ alojado: true });
+    // contesta `alojado` y se canjea cuando la propietaria pulse para pagar. Con la
+    // oferta, igual: se termina en la página de Stripe, que enseña el precio rebajado.
+    if (incrustado && (recompensa || oferta)) return NextResponse.json({ alojado: true });
+    const metadataOferta: Record<string, string> = oferta ? { oferta: OFERTA_FIN_DE_ANO.id } : {};
+    // El descuento en la clave de idempotencia. La oferta no se gasta, así que elegir otro plan
+    // y volver en el mismo minuto repetiría la clave y Stripe devolvería el Checkout ya caducado:
+    // por eso lleva también el que se acaba de caducar (como el pago incrustado).
+    const claveDescuento = () => (oferta ? `d${oferta}-${caducadas[0] ?? ''}` : `d${recompensa?.cupon ?? 'si'}`);
     // Crea la sesión con la recompensa canjeada en ese momento; si Stripe falla,
     // se devuelve. `discounts` y `allow_promotion_codes` son mutuamente
     // excluyentes en la API de Stripe.
@@ -134,7 +153,7 @@ export async function POST(req: NextRequest) {
       crear: (discounts: Stripe.Checkout.SessionCreateParams['discounts'] | undefined) => Promise<Stripe.Checkout.Session>,
     ): Promise<NextResponse> => {
       const canjeadaEn = recompensa ? await canjearRecompensa(admin, recompensa) : null;
-      const discounts = recompensa && canjeadaEn ? [{ coupon: recompensa.cupon }] : undefined;
+      const discounts = oferta ? [{ coupon: oferta }] : recompensa && canjeadaEn ? [{ coupon: recompensa.cupon }] : undefined;
       let session: Stripe.Checkout.Session;
       try {
         session = await crear(discounts);
@@ -142,7 +161,8 @@ export async function POST(req: NextRequest) {
         if (recompensa && canjeadaEn) await devolverRecompensa(admin, recompensa, canjeadaEn);
         throw err;
       }
-      if (discounts) capturar(studio.id, { nombre: 'review_boost_reward_claimed', props: {} });
+      if (canjeadaEn) capturar(studio.id, { nombre: 'review_boost_reward_claimed', props: {} });
+      capturar(studio.id, { nombre: 'suscripcion_checkout_iniciado', props: { plan, intervalo, oferta: oferta !== null } });
       return NextResponse.json(incrustado ? { clientSecret: session.client_secret } : { url: session.url });
     };
     // PAY-5: se pregunta a STRIPE, no a `studio.subscription_id` (que solo escribe
@@ -151,11 +171,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: MENSAJE_PAGO_PENDIENTE, codigo: 'pago_pendiente' }, { status: 409 });
     }
     async function checkoutPrevio(customerId: string): Promise<NextResponse | null> {
-      const previo = await consultarCheckoutPrevio(stripe, customerId, clavePlan, Boolean(recompensa), incrustado);
-      caducadas = previo.expirar;
-      // Caducar lo que sobra (best-effort: si una ya estaba completada o caducada
-      // Stripe lo rechaza, y en el peor caso queda como estaba antes de este arreglo).
-      for (const id of previo.expirar) await stripe.checkout.sessions.expire(id).catch(() => {});
+      const previo = await consultarCheckoutPrevio(
+        stripe, customerId, clavePlan, Boolean(recompensa), incrustado,
+        { cupon: process.env.STRIPE_CUPON_FIN_DE_ANO?.trim() || null, toca: oferta !== null },
+      );
+      caducadas = [...caducadas, ...previo.expirar];
+      // Si no se deja caducar (se está pagando en otra pestaña) no se abre otra: serían dos suscripciones.
+      if (!(await caducarCheckouts(stripe, previo.expirar))) {
+        return NextResponse.json(
+          { error: 'Tienes un pago abierto en otra pestaña. Espera unos segundos y vuelve a intentarlo.' },
+          { status: 409 },
+        );
+      }
       if (previo.accion === 'bloquear' && previo.motivo === 'pago-pendiente') return pagoPendiente();
       if (previo.accion === 'bloquear') {
         return NextResponse.json(
@@ -253,7 +280,8 @@ export async function POST(req: NextRequest) {
           metadata: { cadenaId: cadena.id },
         });
         customerId = customer.id;
-        await admin.from('cadenas').update({ stripe_customer_id: customerId }).eq('id', cadena.id);
+        const guardado = await admin.from('cadenas').update({ stripe_customer_id: customerId }).eq('id', cadena.id);
+        if (guardado.error) return errorInterno('billing/checkout:guardar-cliente-cadena', guardado.error, 'No se ha podido preparar el pago. Vuelve a intentarlo.');
       }
 
       // Y al revés que en la rama individual: un Checkout de plan individual que
@@ -262,6 +290,7 @@ export async function POST(req: NextRequest) {
       // deja caducar (lo normal: se acaba de pagar), no se abre este.
       const deLasSedes = await checkoutsAbiertosDeLasSedes(admin, stripe, cadena.id, customerId);
       if (!deLasSedes) return pagoPendiente();
+      caducadas = deLasSedes;
       if (!(await caducarCheckouts(stripe, deLasSedes))) {
         return NextResponse.json({ error: MENSAJE_PAGO_DE_SEDE_A_MEDIAS }, { status: 409 });
       }
@@ -282,7 +311,7 @@ export async function POST(req: NextRequest) {
         subscription_data: {
           // PAY-2: leído por el webhook para cancelar la individual SOLO cuando
           // esta suscripción de cadena está confirmada — nunca antes.
-          metadata: { cadenaId: idCadena, plan, intervalo, ...(cancelarAlConfirmar ? { cancelarSuscripcionAnterior: cancelarAlConfirmar } : {}) },
+          metadata: { cadenaId: idCadena, plan, intervalo, ...metadataOferta, ...(cancelarAlConfirmar ? { cancelarSuscripcionAnterior: cancelarAlConfirmar } : {}) },
         },
         metadata: { cadenaId: idCadena, plan, intervalo },
         success_url: `${appUrl}/suscripcion?suscripcion=ok`,
@@ -305,8 +334,8 @@ export async function POST(req: NextRequest) {
         // primera petición canjea y crea la sesión CON `discounts`; una segunda del
         // mismo minuto ya no encuentra la recompensa, manda `allow_promotion_codes` con
         // la MISMA clave y parámetros distintos, Stripe la rechaza (500) y la propietaria
-        // ha perdido el 20 %. Mismo discriminante que la rama BASE/ESTUDIO.
-        idempotencyKey: `billing-checkout-cadena-${idCadena}-${clavePlan}-${discounts ? `d${recompensa?.cupon ?? 'si'}` : 'sin'}-${Math.floor(Date.now() / 60000)}`,
+        // ha perdido el descuento. Mismo discriminante que la rama BASE/ESTUDIO.
+        idempotencyKey: `billing-checkout-cadena-${idCadena}-${clavePlan}-${discounts ? claveDescuento() : 'sin'}-${Math.floor(Date.now() / 60000)}`,
       }));
     }
 
@@ -354,6 +383,7 @@ export async function POST(req: NextRequest) {
           if (enStripe.pendiente) return pagoPendiente();
           return NextResponse.json({ error: MENSAJE_SEDE_INCLUIDA_EN_CADENA }, { status: 409 });
         }
+        caducadas = enStripe.expirar;
         if (!(await caducarCheckouts(stripe, enStripe.expirar))) {
           return NextResponse.json({ error: MENSAJE_PAGO_DE_CADENA_A_MEDIAS }, { status: 409 });
         }
@@ -369,7 +399,9 @@ export async function POST(req: NextRequest) {
         metadata: { studioId: studio.id },
       });
       customerId = customer.id;
-      await admin.from('studios').update({ stripe_customer_id: customerId }).eq('id', studio.id);
+      const guardado = await admin.from('studios').update({ stripe_customer_id: customerId }).eq('id', studio.id);
+      // Sin el cliente guardado, el siguiente intento crearía otro y no vería lo que este deje abierto.
+      if (guardado.error) return errorInterno('billing/checkout:guardar-cliente', guardado.error, 'No se ha podido preparar el pago. Vuelve a intentarlo.');
     }
 
     // La factura de Stripe sale con el nombre y NIF del cliente: se ponen los de
@@ -398,7 +430,7 @@ export async function POST(req: NextRequest) {
       // lo pasa a `studios.regimen_addons`; las suscripciones de antes no lo
       // traen y conservan el Founding completo.
       subscription_data: {
-        metadata: { studioId: studio.id, plan, intervalo, ...(regimenAddons ? METADATA_REGIMEN : {}) },
+        metadata: { studioId: studio.id, plan, intervalo, ...metadataOferta, ...(regimenAddons ? METADATA_REGIMEN : {}) },
       },
       metadata: { studioId: studio.id, plan, intervalo, ...(regimenAddons ? METADATA_REGIMEN : {}) },
       ...(incrustado
@@ -427,7 +459,7 @@ export async function POST(req: NextRequest) {
       // Incrustado: otros parámetros, otra clave. Y lleva la sesión que se acaba de
       // caducar: sin ella, volver en el mismo minuto devolvería de la caché de Stripe
       // un Checkout que ya no sirve.
-      idempotencyKey: `billing-checkout-${studio.id}-${clavePlan}-${discounts ? `d${recompensa?.cupon ?? 'si'}` : 'sin'}-${Math.floor(Date.now() / 60000)}${incrustado ? `-dentro-${caducadas[0] ?? ''}` : ''}`,
+      idempotencyKey: `billing-checkout-${studio.id}-${clavePlan}-${discounts ? claveDescuento() : 'sin'}-${Math.floor(Date.now() / 60000)}${incrustado ? `-dentro-${caducadas[0] ?? ''}` : ''}`,
     }));
   } catch (err) {
     return errorInterno('billing/checkout:POST', err, 'No se pudo iniciar la suscripción. Inténtalo de nuevo más tarde.');

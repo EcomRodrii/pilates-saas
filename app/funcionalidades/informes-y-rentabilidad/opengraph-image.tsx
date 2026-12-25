@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('¿Qué clases te dan dinero?', 'Margen por clase cruzando lo que paga cada asistente con la tarifa real.');
+  return generarOgImage('¿Qué clases te dan dinero?', 'Margen por clase cruzando lo que paga cada asistente con la tarifa real.', '/funcionalidades/informes-y-rentabilidad');
 }

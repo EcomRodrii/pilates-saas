@@ -38,6 +38,16 @@ export async function POST(req: NextRequest) {
     if (!customerId) {
       return NextResponse.json({ error: 'Este estudio aún no tiene suscripción' }, { status: 409 });
     }
+    // En el portal de la cadena se puede cancelar: como la baja, solo quien la contrató.
+    if (customerId === cadena?.clienteStripe) {
+      const { data: fila, error } = await admin
+        .from('cadenas').select('owner_auth_user_id').eq('id', studio.cadena_id as string).maybeSingle();
+      if (error) throw new Error(`leer cadena: ${error.message}`);
+      const titular = (fila as { owner_auth_user_id: string | null } | null)?.owner_auth_user_id;
+      if (titular && titular !== sesion.userId) {
+        return NextResponse.json({ error: 'Tu sede va con el plan Cadena: la suscripción la gestiona quien contrató la cadena.' }, { status: 403 });
+      }
+    }
 
     const body = await req.json().catch(() => null) as { flujo?: unknown } | null;
     const parametros = { customer: customerId, return_url: `${appUrl}/suscripcion` };

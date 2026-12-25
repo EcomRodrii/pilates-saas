@@ -15,6 +15,7 @@ test('el límite del fundador (13-nov-2026): 150 reservas al mes y ningún tope 
 });
 
 test('justo en el límite no se ha pasado; uno más, sí', () => {
+  assert.deepEqual(limitesPasados(uso({ reservas30Dias: 149 })), []);
   assert.deepEqual(limitesPasados(uso({ reservas30Dias: 150 })), []);
   assert.deepEqual(limitesPasados(uso({ reservas30Dias: 151 })), ['reservas']);
   // Las alumnas ya no limitan, sean las que sean.

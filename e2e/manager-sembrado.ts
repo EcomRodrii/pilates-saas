@@ -105,6 +105,8 @@ export async function montar(page: Page, opciones: {
     registro.llamadas.push(`agenda:instructora:${b.slug}`);
     return json(r, { clases: clases.map(({ instructora: _i, ...c }) => ({ ...c, baja: null })), bajas: [], puedeCrearClases: false });
   });
+  // Lo que el motor le pide cubrir: por defecto, nada. El test que lo mira registra la suya encima.
+  await page.route((u) => u.pathname === '/api/portal/instructora/ofertas', (r) => json(r, { ofertas: [] }));
   await page.route('**/rest/v1/rpc/mis_estudios**', (r) => json(r, opciones.sedes ?? [{ id: STUDIO, nombre: 'Pilates Centro', rol: opciones.rol }]));
   await page.route('**/rest/v1/sesion_activa**', (r) => { registro.sedeGuardada.push(r.request().postDataJSON()); return json(r, [], 201); });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { LogoTentare } from '@/components/marca/logo-tentare';
@@ -11,12 +11,13 @@ import { NAV } from './contenido';
 // blanco) y «Entrar» + «Empezar gratis», pegada arriba y flotando sobre el héroe. Se comporta como la isla de la web actual: al
 // BAJAR se encoge a logo + botón y al SUBIR se alarga (mismo oyente que la home: `useIslaCompacta`, que pone `data-compacta`).
 // Cliente por eso, por la marca de «dónde estoy» (Inicio / Precios) y por el menú del móvil (≤ 1100 px).
-// `fija` es la página interior en la que está (Producto, Soluciones, Precios): ahí no hay sección #precio que vigilar, «Precios» lleva a
-// /precios y la marca de «dónde estoy» es la de la página. Sin `fija` es la home, como siempre.
-export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios' } = {}) {
+// `fija` es la página interior en la que está (Producto, Soluciones, Precios): ahí no hay sección #precio que vigilar y la marca de «dónde estoy» es la de la página («otra»: ninguna del menú). Sin `fija` es la home, como siempre.
+export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios' | 'otra' } = {}) {
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState<'inicio' | 'precios'>('inicio');
   const idMenu = useId();
+  // En la home, «Empezar gratis» espera a que el del héroe salga de la pantalla: dos botones iguales a la vez sobran.
+  const [heroeALaVista, setHeroeALaVista] = useState(!fija);
   const barra = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -32,6 +33,15 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
   }, [fija]);
 
   useEffect(() => {
+    if (fija) return;
+    const cta = document.querySelector('.lf-heroe-botones');
+    if (!cta || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => setHeroeALaVista(e.isIntersecting));
+    io.observe(cta);
+    return () => io.disconnect();
+  }, [fija]);
+
+  useEffect(() => {
     if (!abierto) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setAbierto(false); boton.current?.focus(); } };
     const fuera = (e: PointerEvent) => {
@@ -43,11 +53,11 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
     return () => { document.removeEventListener('keydown', esc); document.removeEventListener('pointerdown', fuera); };
   }, [abierto]);
 
-  const enlaces = NAV.enlaces.map(e => (fija && e.href === '#precio' ? { ...e, href: '/precios' } : e));
-  const DE_LA_PAGINA = { producto: '/funcionalidades', soluciones: '/soluciones', precios: '/precios' } as const;
+  const enlaces = NAV.enlaces;
+  const DE_LA_PAGINA = { producto: '/funcionalidades', soluciones: '/soluciones', precios: '/precios', otra: '' } as const;
   const esActivo = (href: string) => {
     if (fija) return href === DE_LA_PAGINA[fija];
-    return href === '#precio' ? activo === 'precios' : href === '/' ? activo === 'inicio' : false;
+    return href === '/precios' ? activo === 'precios' : href === '/' ? activo === 'inicio' : false;
   };
 
   return (
@@ -60,16 +70,18 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
 
         <div className="lf-col lf-col-menu">
           <nav className="lf-menu" aria-label="Principal">
-            {enlaces.map(e => (
-              <Link key={e.texto} href={e.href} aria-current={esActivo(e.href) ? 'page' : undefined} className={esActivo(e.href) ? 'lf-menu-activo' : undefined}>{e.texto}</Link>
+            {enlaces.map((e, i) => (
+              <Link key={e.texto} href={e.href} style={{ '--n': i } as CSSProperties} aria-current={esActivo(e.href) ? 'page' : undefined} className={esActivo(e.href) ? 'lf-menu-activo' : undefined}>{e.texto}</Link>
             ))}
           </nav>
         </div>
 
         <div className="lf-col lf-col-entrar">
-          <a href={NAV.login.href} className="lf-acceso-login">{NAV.login.texto}</a>
+          <a href={NAV.login.href} className="lf-acceso-login" style={{ '--n': enlaces.length } as CSSProperties}>{NAV.login.texto}</a>
         </div>
-        <a href={NAV.empezar.href} className="lf-acceso-empezar">{NAV.empezar.texto}</a>
+        <div className="lf-col-empezar" data-fuera={heroeALaVista || undefined}>
+          <a href={NAV.empezar.href} className="lf-acceso-empezar">{NAV.empezar.texto}</a>
+        </div>
 
         <button
           ref={boton}

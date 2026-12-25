@@ -47,11 +47,16 @@ test('sin la autorización dentro del formulario de Stripe, va junto al botón',
 test('el pago incrustado no gasta un descuento al abrir la pantalla, ni vale para Cadena', () => {
   const ruta = readFileSync(new URL('../../app/api/billing/checkout/route.ts', import.meta.url), 'utf8');
   const pos = (t: string) => { const i = ruta.indexOf(t); assert.ok(i >= 0, `falta «${t}»`); return i; };
-  const sale = pos('if (incrustado && recompensa) return NextResponse.json({ alojado: true });');
+  const sale = pos('if (incrustado && (recompensa || oferta)) return NextResponse.json({ alojado: true });');
   assert.ok(sale < pos('async function checkoutPrevio('), 'antes de tocar Stripe');
   assert.ok(sale < pos('canjearRecompensa(admin, recompensa)'));
   assert.ok(pos("if (incrustado && plan === 'CADENA') {") < pos("if (plan === 'CADENA') {\n      let cadenaId"));
   assert.ok(pos("if (sesion.rol !== 'PROPIETARIO') {") < sale, 'el secreto del pago solo llega al propietario');
   assert.ok(ruta.includes('-dentro-${caducadas[0] ?? \'\'}'), 'la clave de idempotencia distingue el pago incrustado');
   assert.ok(ruta.includes("payment_method_types: ['card' as const]"), 'dentro de la pantalla, solo tarjeta (con Apple Pay y Google Pay)');
+});
+
+test('con impago definitivo no se ofrece contratar: a /suscripcion, donde están las facturas', () => {
+  assert.deepEqual(decidirReactivacion({ ...BLOQUEADA, subscriptionStatus: 'unpaid' }, 'studio-a'), { accion: 'ir', a: '/suscripcion' });
+  assert.deepEqual(decidirReactivacion({ ...BLOQUEADA, subscriptionStatus: 'canceled' }, 'studio-a'), { accion: 'pagar', plan: 'BASE' });
 });

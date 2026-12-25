@@ -195,7 +195,7 @@ export async function pagadaTrasCobroCerrado(admin: SupabaseClient, stripe: Stri
  * cierra si Stripe confirma `canceled`: un cobro que se acaba de pagar NO se toca (`pagado`). Devuelve lo que
  * ese cobro retenía (plaza de etapa y matrícula gratis) con las claves del conciliador: una sola vez.
  */
-async function cerrarCompraAnterior(
+export async function cerrarCompraAnterior(
   admin: SupabaseClient, stripe: Stripe, stripeAccount: string, studioId: string,
   fila: FilaCompraPlan, aCancelar: Stripe.PaymentIntent | null,
 ): Promise<'cerrado' | 'pagado' | 'no-se-sabe'> {

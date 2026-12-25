@@ -10,6 +10,13 @@ export type EntidadBatch = 'socios' | 'suscripciones' | 'tipos_clase' | 'instruc
 // El cliente genera el batchId; se valida el formato para no aceptar basura.
 export const RE_BATCH_ID = /^mig-[A-Za-z0-9-]{6,48}$/;
 
+/**
+ * [id, clase, cliente] de cada reserva tal como se importó. Va en `ids_creados.reservas_origen`: no es una entidad que
+ * deshacer ni contar. El plan gratis solo descuenta una importada si la fila sigue siendo esa (el id solo no prueba
+ * nada: quien usa el panel puede ponérselo a otra).
+ */
+export type OrigenReserva = [id: string, sesionId: string, socioId: string];
+
 // Orden de BORRADO: primero lo que referencia, después lo referenciado.
 // pagos_historicos no referencia nada más que socios, así que va indiferente
 // respecto a citas/reservas/plazas_fijas — se pone junto a ellas por claridad.
@@ -35,10 +42,10 @@ const TABLA: Record<EntidadBatch, string> = {
  */
 export async function registrarIdsBatch(
   admin: SupabaseClient,
-  params: { studioId: string; batchId: string; entidad: EntidadBatch; ids: string[] },
+  params: { studioId: string; batchId: string; entidad: EntidadBatch; ids: string[]; origenReservas?: OrigenReserva[] },
 ): Promise<boolean> {
-  const { studioId, batchId, entidad, ids } = params;
-  if (ids.length === 0) return true;
+  const { studioId, batchId, entidad, ids, origenReservas } = params;
+  if (ids.length === 0 && !origenReservas?.length) return true;
   if (!RE_BATCH_ID.test(batchId)) return false;
   try {
     const { data: existente, error: selErr } = await admin
@@ -50,7 +57,11 @@ export async function registrarIdsBatch(
     if (selErr) throw new Error(selErr.message);
 
     const actual = (existente?.ids_creados ?? {}) as Partial<Record<EntidadBatch, string[]>>;
-    const fusionado = { ...actual, [entidad]: [...(actual[entidad] ?? []), ...ids] };
+    const previo = (actual as { reservas_origen?: OrigenReserva[] }).reservas_origen ?? [];
+    const fusionado = {
+      ...actual, [entidad]: [...(actual[entidad] ?? []), ...ids],
+      ...(origenReservas?.length ? { reservas_origen: [...previo, ...origenReservas] } : {}),
+    };
 
     if (existente) {
       const { error } = await admin
@@ -142,7 +153,7 @@ async function dependenciasExternas(
   // reservas del lote se verían como ajenas y bloquearían para siempre.
   const excluir: Record<string, string[]> = {};
   for (const [ent, lista] of Object.entries(todosLosIds) as [EntidadBatch, string[]][]) {
-    if (lista?.length) excluir[TABLA[ent]] = lista;
+    if (TABLA[ent] && lista?.length) excluir[TABLA[ent]] = lista;
   }
 
   const { data, error } = await admin.rpc('migracion_dependencias_bloqueantes', {
@@ -314,7 +325,7 @@ export async function listarBatchesRecientes(
       const ids = (fila.ids_creados ?? {}) as Partial<Record<EntidadBatch, string[]>>;
       const conteos: Partial<Record<EntidadBatch, number>> = {};
       let total = 0;
-      for (const entidad of Object.keys(ids) as EntidadBatch[]) {
+      for (const entidad of (Object.keys(ids) as EntidadBatch[]).filter(e => e in TABLA)) {
         const n = (ids[entidad] ?? []).length;
         if (n > 0) { conteos[entidad] = n; total += n; }
       }

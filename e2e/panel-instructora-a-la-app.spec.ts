@@ -1,14 +1,12 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tentare Core retirado (paso 2, decisión del fundador 14-sep-2026): quien
-// entra al panel con rol INSTRUCTOR en la sede activa acaba en la app de su
-// estudio. Lo que se fija aquí:
-//   · la instructora que abre el panel —o un enlace viejo a una pantalla suya—
-//     termina en `/portal/<slug>/…`;
+// Quien entra al panel con rol INSTRUCTOR en la sede activa va a Tentare Manager
+// (24-dic-2026), nunca a la app del estudio, que es la de las alumnas:
+//   · el instructor que abre el panel —o un enlace viejo— acaba en `/manager/hoy`;
 //   · recepción, que también da clases, se queda en el panel (el rol mínimo
 //     mientras carga también es INSTRUCTOR: no se la puede echar por eso);
-//   · si en otra sede gestiona, elige entre abrir la app o cambiar de sede.
+//   · si en otra sede gestiona, elige entre abrir Manager o cambiar de sede.
 //
 // Andamiaje: el mismo que `instructora-no-ve-la-caja.spec.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,23 +69,23 @@ async function mockBackend(page: Page, sedes: unknown[] = [SEDE_INSTRUCTORA]) {
   return intentos;
 }
 
-test.describe('Tentare Core retirado: el instructor va a la app del estudio', () => {
-  test('el instructor que abre el panel acaba en la app de su estudio', async ({ page }) => {
+test.describe('El instructor va a Tentare Manager, no a la app de las alumnas', () => {
+  test('el instructor que abre el panel acaba en Tentare Manager', async ({ page }) => {
     const intentos = await mockBackend(page);
     await seedSesion(page, UID_INSTRUCTORA, 'marta@example.com');
     await page.goto('/dashboard');
 
-    await expect(page).toHaveURL(/\/portal\/pilates-centro\//, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/manager\/hoy/, { timeout: 30_000 });
     // Decidió con sus sedes delante, no por defecto.
     expect(intentos.misEstudios).toBeGreaterThan(0);
   });
 
-  test('un enlace viejo a una pantalla suya del panel también la lleva a la app', async ({ page }) => {
+  test('un enlace viejo a una pantalla suya del panel también lo lleva a Manager', async ({ page }) => {
     await mockBackend(page);
     await seedSesion(page, UID_INSTRUCTORA, 'marta@example.com');
     await page.goto('/calendario?sesion=ses-1');
 
-    await expect(page).toHaveURL(/\/portal\/pilates-centro\//, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/manager\/hoy/, { timeout: 30_000 });
   });
 
   test('recepción, que también puede dar clases, se queda en el panel', async ({ page }) => {
@@ -100,7 +98,7 @@ test.describe('Tentare Core retirado: el instructor va a la app del estudio', ()
     await expect(page.getByTestId('puerta-app-instructora')).toHaveCount(0);
   });
 
-  test('si en otra sede lleva la gestión, elige entre abrir la app o cambiar de sede', async ({ page }) => {
+  test('si en otra sede lleva la gestión, elige entre abrir Manager o cambiar de sede', async ({ page }) => {
     const intentos = await mockBackend(page, [
       SEDE_INSTRUCTORA,
       { id: 'studio-norte', nombre: 'Pilates Norte', slug: 'pilates-norte', ciudad: null, rol: 'MANAGER' },
@@ -110,8 +108,8 @@ test.describe('Tentare Core retirado: el instructor va a la app del estudio', ()
 
     const puerta = page.getByTestId('puerta-app-instructora');
     await expect(puerta).toBeVisible({ timeout: 30_000 });
-    await expect(puerta.getByRole('link', { name: 'Abrir la app de Pilates Centro', exact: true }))
-      .toHaveAttribute('href', '/portal/pilates-centro/equipo');
+    await expect(puerta.getByRole('link', { name: 'Abrir Tentare Manager', exact: true }))
+      .toHaveAttribute('href', '/manager/hoy');
     await expect(puerta.getByRole('button', { name: /Sede activa: Pilates Centro/ })).toBeVisible();
     // No se la saca del panel sin dejarla elegir, ni se le enseña el panel.
     await expect(page).toHaveURL(/\/dashboard/);

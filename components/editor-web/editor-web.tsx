@@ -28,7 +28,7 @@ import {
 } from '@/lib/editor-web/borrador';
 import {
   DEFINICIONES_CATALOGO, definicionDe, esBloqueFijo, esBloqueOcultable, getBlockCatalogEntry,
-  type BloqueHome, type BloqueTipoCatalogo,
+  type BloqueHome, type BloqueSistemaId, type BloqueTipoCatalogo,
 } from '@/lib/portal-home-bloques';
 import {
   RESERVAR_AYUDA_MAX, RESERVAR_COMO_FUNCIONA_MAX, RESERVAR_CONFIRMACION_MAX, RESERVAR_CTA_MAX,
@@ -41,34 +41,64 @@ import { useStudio } from '@/lib/studio-context';
 import { Marco, PAGINAS, campo, icono, type PaginaEditor, type PropsPagina } from './marco';
 import { PaginaWidgets } from './pagina-widgets';
 import { PaginaApp } from './pagina-app';
+import { PortadaApp } from '@/components/apariencia/guardado-al-momento';
 
-const TEXTOS: { grupo: string; campos: { clave: ClaveTexto; etiqueta: string; max: number; largo?: boolean }[] }[] = [
-  { grupo: 'Portada', campos: [
-    { clave: 'reservarTitular', etiqueta: 'Titular', max: RESERVAR_TITULAR_MAX },
-    { clave: 'reservarSubtitulo', etiqueta: 'Subtítulo', max: RESERVAR_SUBTITULO_MAX, largo: true },
-    { clave: 'reservarCta', etiqueta: 'Texto del botón', max: RESERVAR_CTA_MAX },
-  ] },
-  { grupo: 'Sobre nosotros', campos: [
-    { clave: 'reservarSobreTitulo', etiqueta: 'Título', max: RESERVAR_SOBRE_TITULO_MAX },
-    { clave: 'reservarSobreTexto', etiqueta: 'Texto', max: RESERVAR_SOBRE_TEXTO_MAX, largo: true },
-  ] },
-  { grupo: 'Mensajes al reservar', campos: [
-    { clave: 'reservarComoFunciona', etiqueta: 'Rótulo de «Cómo funciona»', max: RESERVAR_COMO_FUNCIONA_MAX },
-    { clave: 'reservarVacioTitulo', etiqueta: 'Sin clases: título', max: RESERVAR_VACIO_TITULO_MAX },
-    { clave: 'reservarVacioTexto', etiqueta: 'Sin clases: texto', max: RESERVAR_VACIO_TEXTO_MAX },
-    { clave: 'reservarConfirmacion', etiqueta: 'Reserva confirmada', max: RESERVAR_CONFIRMACION_MAX },
-    { clave: 'reservarListaEspera', etiqueta: 'En lista de espera', max: RESERVAR_LISTA_ESPERA_MAX, largo: true },
-    { clave: 'reservarAyuda', etiqueta: 'Ayuda del pie', max: RESERVAR_AYUDA_MAX },
-  ] },
-];
+type CampoTexto = { clave: ClaveTexto; etiqueta: string; max: number; largo?: boolean };
 
-const PRESENTACION: { clave: ClavePresentacion; etiqueta: string }[] = [
-  { clave: 'reservarLogoHorizontal', etiqueta: 'Mi logo es horizontal' },
-  { clave: 'reservarFotoAncha', etiqueta: 'Foto de portada a todo el ancho' },
-  { clave: 'reservarSinDescripcion', etiqueta: 'Ocultar la descripción' },
-  { clave: 'reservarSinInstructor', etiqueta: 'Ocultar los instructores' },
-  { clave: 'reservarFiltroDesplegable', etiqueta: 'Filtro de actividad en un desplegable' },
-];
+/** Un interruptor con lo que hace de verdad: los mismos nombres que en Configuración. */
+type Opcion = { clave: ClavePresentacion; etiqueta: string; ayuda: string };
+
+/** Lo que se edita al seleccionar cada sección fija de la página. */
+const DE_SECCION: Partial<Record<BloqueSistemaId, {
+  textos?: CampoTexto[]; opciones?: Opcion[]; opcionesPrimero?: boolean; redes?: boolean; foto?: boolean;
+  nota?: string; enlace?: { href: string; texto: string };
+}>> = {
+  reservarPortada: {
+    foto: true,
+    textos: [
+      { clave: 'reservarTitular', etiqueta: 'Titular', max: RESERVAR_TITULAR_MAX },
+      { clave: 'reservarSubtitulo', etiqueta: 'Subtítulo', max: RESERVAR_SUBTITULO_MAX, largo: true },
+      { clave: 'reservarCta', etiqueta: 'Texto del botón', max: RESERVAR_CTA_MAX },
+    ],
+    opciones: [
+      { clave: 'reservarLogoHorizontal', etiqueta: 'Tu logo a lo ancho', ayuda: 'En lugar de la inicial y el nombre. Solo cambia algo si tu logo es alargado.' },
+    ],
+  },
+  reservarHorario: {
+    opcionesPrimero: true,
+    opciones: [
+      { clave: 'reservarFotoAncha', etiqueta: 'Fotos de actividad grandes', ayuda: 'En la lista de clases. Solo en las actividades que tienen foto propia.' },
+      { clave: 'reservarSinDescripcion', etiqueta: 'Descripción solo al elegir', ayuda: 'La lista queda más corta.' },
+      { clave: 'reservarSinInstructor', etiqueta: 'Ocultar instructores', ayuda: 'Sin nombres ni filtro de instructor.' },
+      { clave: 'reservarFiltroDesplegable', etiqueta: 'Filtro de actividad en un desplegable', ayuda: 'En lugar de la fila de botones.' },
+    ],
+    textos: [
+      { clave: 'reservarComoFunciona', etiqueta: 'Rótulo de «Cómo funciona»', max: RESERVAR_COMO_FUNCIONA_MAX },
+      { clave: 'reservarVacioTitulo', etiqueta: 'Sin clases: título', max: RESERVAR_VACIO_TITULO_MAX },
+      { clave: 'reservarVacioTexto', etiqueta: 'Sin clases: texto', max: RESERVAR_VACIO_TEXTO_MAX },
+      { clave: 'reservarConfirmacion', etiqueta: 'Reserva confirmada', max: RESERVAR_CONFIRMACION_MAX },
+      { clave: 'reservarListaEspera', etiqueta: 'En lista de espera', max: RESERVAR_LISTA_ESPERA_MAX, largo: true },
+    ],
+  },
+  reservarBonos: {
+    nota: 'Aquí salen tus bonos y cuotas a la venta. Nombres y precios se cambian en su pantalla.',
+    enlace: { href: '/productos', texto: 'Editar bonos y precios' },
+  },
+  reservarSobre: {
+    nota: 'Sin texto, esta sección no se ve.',
+    textos: [
+      { clave: 'reservarSobreTitulo', etiqueta: 'Título', max: RESERVAR_SOBRE_TITULO_MAX },
+      { clave: 'reservarSobreTexto', etiqueta: 'Texto', max: RESERVAR_SOBRE_TEXTO_MAX, largo: true },
+    ],
+  },
+  reservarCifras: { nota: 'Se calculan solas con tus clases y tu equipo. Puedes moverla u ocultarla.' },
+  reservarContacto: {
+    textos: [{ clave: 'reservarAyuda', etiqueta: 'Ayuda del pie', max: RESERVAR_AYUDA_MAX }],
+    redes: true,
+    nota: 'El teléfono, el correo y la dirección son los de tu estudio.',
+    enlace: { href: '/configuracion?tab=estudio', texto: 'Editar los datos del estudio' },
+  },
+};
 
 const REDES = [
   ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['whatsapp', 'WhatsApp'],
@@ -107,7 +137,10 @@ export function EditorWeb({ slug }: { slug: string }) {
 }
 
 function PaginaReservas({ slug, onPagina }: PropsPagina) {
-  const enCadena = !!useStudio().studio?.cadenaId;
+  const { studio } = useStudio();
+  const enCadena = !!studio?.cadenaId;
+  const foto = studio ? studio.imagenBienvenidaUrl ?? null : undefined;
+  const [avisoFoto, setAvisoFoto] = useState<{ texto: string; error: boolean } | null>(null);
   const [hist, setHist] = useState<Historial<Documento> | null>(null);
   const [publicado, setPublicado] = useState<Documento | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +175,7 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
   const editar = useCallback((cambio: (d: Documento) => Documento, clave?: string) => {
     setGuardado(false);
     setError(null);
+    setAvisoFoto(null);
     setHist((h) => (h ? registrar(h, cambio(h.presente), clave) : h));
   }, []);
   const editarBloques = (cambio: (b: BloqueHome[]) => BloqueHome[], clave?: string) =>
@@ -155,8 +189,8 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
   // ── Vista previa ─────────────────────────────────────────────────────────
   const enviar = useCallback(() => {
     if (!doc) return;
-    marco.current?.contentWindow?.postMessage({ type: MENSAJE_BORRADOR, ...doc }, window.location.origin);
-  }, [doc]);
+    marco.current?.contentWindow?.postMessage({ type: MENSAJE_BORRADOR, ...doc, foto }, window.location.origin);
+  }, [doc, foto]);
   useEffect(() => { enviar(); }, [enviar]);
   useEffect(() => {
     function onMsg(e: MessageEvent) {
@@ -259,6 +293,7 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
     editarBloques((b) => b.map((x) => (x.id === nuevo.id ? nuevo : x)), `${nuevo.id}:${clave}`);
 
   const definicion = elegido ? definicionDe(elegido) : undefined;
+  const deSeccion = elegido?.kind === 'sistema' ? DE_SECCION[elegido.sistemaId] : undefined;
 
   return (
     <Marco
@@ -277,7 +312,7 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
       verHref={`/reservar/${slug}`}
       guardar={{ onClick: guardar, disabled: !hayCambios || guardando, guardando }}
       hayCambios={hayCambios}
-      aviso={error ? { texto: error, error: true } : guardado ? { texto: 'Guardado. Tus clientas ya lo ven.', error: false } : null}
+      aviso={error ? { texto: error, error: true } : guardado ? { texto: 'Guardado. Tus clientas ya lo ven.', error: false } : avisoFoto}
       izquierda={(
         <>
           {!doc ? (
@@ -287,7 +322,7 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
               <h2 className="px-2 py-2 text-[13px] font-semibold">Página de reservas</h2>
               {enCadena && (
                 <p className="mx-2 mb-2 rounded-lg bg-muted p-2 text-[12px] text-muted-foreground">
-                  Las secciones se comparten con todas las sedes de tu cadena. Los textos y ajustes del engranaje son solo de esta.
+                  El orden y las secciones que añades son de todas las sedes de tu cadena. La foto, los textos y las opciones de las secciones fijas, solo de esta.
                 </p>
               )}
               <DndContext sensors={sensores} collisionDetection={closestCenter} onDragEnd={alSoltar}>
@@ -335,44 +370,9 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
           ) : (
             <div className="space-y-5 p-4">
               <h2 className="text-[13px] font-semibold">Ajustes de la página</h2>
-              <fieldset className="space-y-3">
-                <legend className="mb-2 text-[12px] font-bold text-muted-foreground">Presentación</legend>
-                {PRESENTACION.map((p) => (
-                  <label key={p.clave} className="flex items-center justify-between gap-3 text-[13px]">
-                    <span>{p.etiqueta}</span>
-                    <Interruptor on={doc.ajustes[p.clave]} onChange={(v) => editarAjuste(p.clave, v)} />
-                  </label>
-                ))}
-              </fieldset>
-              {TEXTOS.map((g) => (
-                <fieldset key={g.grupo} className="space-y-3">
-                  <legend className="mb-2 text-[12px] font-bold text-muted-foreground">{g.grupo}</legend>
-                  {g.campos.map((c) => {
-                    const Control = c.largo ? 'textarea' : 'input';
-                    return (
-                      <label key={c.clave} className="block text-[12.5px]">
-                        <span className="mb-1 block">{c.etiqueta}</span>
-                        <Control
-                          className={campo} maxLength={c.max} value={doc.ajustes[c.clave]} placeholder="El de siempre"
-                          onChange={(e) => editarAjuste(c.clave, e.target.value, c.clave)}
-                        />
-                      </label>
-                    );
-                  })}
-                </fieldset>
-              ))}
-              <fieldset className="space-y-3">
-                <legend className="mb-2 text-[12px] font-bold text-muted-foreground">Redes sociales</legend>
-                {REDES.map(([red, etiqueta]) => (
-                  <label key={red} className="block text-[12.5px]">
-                    <span className="mb-1 block">{etiqueta}</span>
-                    <input
-                      className={campo} value={doc.ajustes.redesSociales[red]}
-                      onChange={(e) => editarAjuste('redesSociales', { ...doc.ajustes.redesSociales, [red]: e.target.value }, red)}
-                    />
-                  </label>
-                ))}
-              </fieldset>
+              <p className="text-[12.5px] text-muted-foreground">
+                Los textos, la foto y las opciones de cada parte se editan al pinchar su sección, en la lista o en la vista previa.
+              </p>
               <div className="space-y-1 border-t border-border pt-3">
                 <p className="text-[12px] text-muted-foreground">Se cambian en su propia pantalla y se publican al momento:</p>
                 {EN_OTRA_PANTALLA.map((e) => (
@@ -392,7 +392,51 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
               <button type="button" onClick={() => setSeleccion(null)} className={icono} aria-label="Cerrar los ajustes"><X size={16} /></button>
             </div>
             <div className="space-y-4 p-4">
-              {definicion && definicion.campos.length > 0 ? (
+              {deSeccion?.foto && (
+                <PortadaApp
+                  nota="Es también la portada de tu app. Se guarda al subirla, sin esperar a «Guardar»."
+                  onAviso={(x) => setAvisoFoto({ texto: x.texto, error: x.tipo === 'error' })}
+                  onCambiada={() => setGuardado(false)}
+                />
+              )}
+              {/* En el horario mandan los interruptores; en el resto, los textos. */}
+              <div className={cn('flex gap-4', deSeccion?.opcionesPrimero ? 'flex-col-reverse' : 'flex-col')}>
+                <div className="space-y-4 empty:hidden">
+              {deSeccion?.textos?.map((c) => {
+                const Control = c.largo ? 'textarea' : 'input';
+                return (
+                  <label key={c.clave} className="block text-[12.5px]">
+                    <span className="mb-1 block">{c.etiqueta}</span>
+                    <Control
+                      className={campo} maxLength={c.max} value={doc!.ajustes[c.clave]} placeholder="El de siempre"
+                      onChange={(e) => editarAjuste(c.clave, e.target.value, c.clave)}
+                    />
+                  </label>
+                );
+              })}
+                </div>
+                <div className="space-y-4 empty:hidden">
+              {deSeccion?.opciones?.map((p) => (
+                <div key={p.clave} className="flex items-start justify-between gap-3 text-[13px]">
+                  <span>
+                    {p.etiqueta}
+                    <span className="block text-[12px] text-muted-foreground">{p.ayuda}</span>
+                  </span>
+                  <Interruptor on={doc!.ajustes[p.clave]} onChange={(v) => editarAjuste(p.clave, v)} ariaLabel={p.etiqueta} />
+                </div>
+              ))}
+                </div>
+              </div>
+              {deSeccion?.redes && REDES.map(([red, etiqueta]) => (
+                <label key={red} className="block text-[12.5px]">
+                  <span className="mb-1 block">{etiqueta}</span>
+                  <input
+                    className={campo} value={doc!.ajustes.redesSociales[red]}
+                    onChange={(e) => editarAjuste('redesSociales', { ...doc!.ajustes.redesSociales, [red]: e.target.value }, red)}
+                  />
+                </label>
+              ))}
+              {definicion && definicion.campos.length > 0 && (
                 <CamposForm
                   key={elegido.id}
                   campos={definicion.campos}
@@ -400,10 +444,12 @@ function PaginaReservas({ slug, onPagina }: PropsPagina) {
                   prefijoSubida={elegido.id}
                   onChange={(config, id) => cambiarBloque({ ...elegido, config } as BloqueHome, id)}
                 />
-              ) : (
-                <p className="text-[13px] text-muted-foreground">
-                  Esta sección no tiene ajustes propios. Sus textos están en el engranaje de arriba.
-                </p>
+              )}
+              {deSeccion?.nota && <p className="text-[12.5px] text-muted-foreground">{deSeccion.nota}</p>}
+              {deSeccion?.enlace && (
+                <a href={deSeccion.enlace.href} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-[13px] font-medium text-[#005bd3]">
+                  {deSeccion.enlace.texto} <ExternalLink size={13} />
+                </a>
               )}
               {!anclado(elegido) && elegido.kind !== 'sistema' && (
                 <button

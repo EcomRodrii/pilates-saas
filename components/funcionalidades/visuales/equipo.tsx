@@ -25,11 +25,11 @@ export function DisponibilidadSemanal() {
       <div style={{ display: 'grid', gridTemplateColumns: '46px repeat(6,1fr)', gap: 5, alignItems: 'center' }}>
         <span />
         {FRANJAS.map((d) => (
-          <span key={d} className="lp-mono" style={{ fontSize: 10, textAlign: 'center', color: 'rgba(255,255,255,.45)' }}>{d}</span>
+          <span key={d} style={{ fontSize: 10, textAlign: 'center', color: 'rgba(255,255,255,.45)' }}>{d}</span>
         ))}
         {REJILLA.map((fila) => (
           <Fragment key={fila.h}>
-            <span className="lp-mono" style={{ fontSize: 9.5, color: 'rgba(255,255,255,.45)' }}>{fila.h}</span>
+            <span style={{ fontSize: 9.5, color: 'rgba(255,255,255,.45)' }}>{fila.h}</span>
             {fila.d.map((v, i) => (
               <span
                 key={`${fila.h}-${FRANJAS[i]}`}
@@ -95,7 +95,7 @@ export function RiesgoDeConcentracion() {
           <div key={r.n}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 5 }}>
               <span style={{ fontSize: 14, fontWeight: 700 }}>{r.n}</span>
-              <span className="lp-mono" style={{ fontSize: 12, color: r.alerta ? '#C2503A' : '#62736A' }}>{r.pct} % de las clases</span>
+              <span style={{ fontSize: 12, color: r.alerta ? '#C2503A' : '#62736A' }}>{r.pct} % de las clases</span>
             </div>
             <div style={{ height: 8, borderRadius: 4, background: '#EAF2EE', overflow: 'hidden' }}>
               <div style={{ width: `${r.pct}%`, height: '100%', borderRadius: 4, background: r.alerta ? 'linear-gradient(90deg,#C2503A,#E0785F)' : '#C9CFB4' }} />

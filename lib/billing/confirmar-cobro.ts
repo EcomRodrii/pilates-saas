@@ -167,6 +167,27 @@ export interface DependenciasEfectos {
   otorgarCreditos: (admin: SupabaseClient, p: { studioId: string; reciboId: string; socioId: string }) => Promise<void>;
   notificar: (admin: SupabaseClient, p: { studioId: string; reciboId: string }) => Promise<void>;
   enviarEmail: (admin: SupabaseClient, p: { studioId: string; reciboId: string }) => Promise<void>;
+  /** El aviso al estudio de un cargo que no entrega nada. Por defecto, `emitirPagoSinEntregar`. */
+  avisarSobrante?: (admin: SupabaseClient, p: { studioId: string; pago: string; importe: number | null; concepto: string }) => Promise<void>;
+}
+
+// El segundo cargo de un recibo, o el de uno anulado, es dinero que no entrega nada y solo lo veía Sentry. Un aviso
+// por cargo; no devuelve nada. Nunca lanza: la confirmación ya ha contestado lo que hay.
+async function avisarCargoSobrante(
+  admin: SupabaseClient, p: { studioId: string; reciboId: string; paymentIntentId: string; porque: string },
+  deps: Partial<DependenciasEfectos>,
+): Promise<void> {
+  try {
+    const { data } = await admin.from('recibos').select('importe, concepto').eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+    const avisar = deps.avisarSobrante ?? (await import('../notifications/emit.ts')).emitirPagoSinEntregar;
+    await avisar(admin, {
+      studioId: p.studioId, pago: p.paymentIntentId,
+      importe: typeof data?.importe === 'number' ? data.importe : Number(data?.importe) || null,
+      concepto: `${(data?.concepto as string | undefined) ?? 'un recibo'} (${p.porque})`,
+    });
+  } catch (e) {
+    console.error('[confirmarCobro] sin aviso de cargo sobrante:', e instanceof Error ? e.message : e);
+  }
 }
 
 // El dinero pasó por el mostrador: que cuadre el arqueo. Idempotente por id
@@ -533,6 +554,12 @@ export async function confirmarCobro(
             paymentIntentCobrado: decision.anterior, paymentIntentDuplicado: p.paymentIntentId ?? p.cargoSumup ?? null,
           },
         });
+        if (p.origen !== 'manual' && p.paymentIntentId) {
+          await avisarCargoSobrante(admin, {
+            studioId: p.studioId, reciboId: p.reciboId, paymentIntentId: p.paymentIntentId,
+            porque: 'el recibo ya estaba cobrado: comprueba si hay dos cargos',
+          }, deps);
+        }
         return { ok: false, codigo: 'NO_COBRABLE', error: 'Este recibo ya estaba cobrado, o en cobro, con otro cargo: hay que devolver uno de los dos.', estado: fila?.estado as string | null };
       case 'no_cobrable':
         Sentry.captureMessage(decision.estado === 'ANULADO'
@@ -543,6 +570,11 @@ export async function confirmarCobro(
           level: p.origen === 'manual' ? 'warning' : 'error', tags: { area: 'cobros' },
           extra: { reciboId: p.reciboId, studioId: p.studioId, origen: p.origen, estado: decision.estado, paymentIntentId: p.paymentIntentId },
         });
+        if (p.origen !== 'manual' && p.paymentIntentId && decision.estado === 'ANULADO') {
+          await avisarCargoSobrante(admin, {
+            studioId: p.studioId, reciboId: p.reciboId, paymentIntentId: p.paymentIntentId, porque: 'el recibo estaba anulado',
+          }, deps);
+        }
         return { ok: false, codigo: 'NO_COBRABLE', error: `Este recibo no admite este cobro (estado: ${decision.estado ?? 'desconocido'}).`, estado: decision.estado };
     }
   }

@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Tu horario de siempre, programado una vez.', 'Series de varias semanas que avisan antes de acabarse y pueden renovarse solas.');
+  return generarOgImage('Tu horario de siempre, programado una vez.', 'Series de varias semanas que avisan antes de acabarse y pueden renovarse solas.', '/funcionalidades/clases-recurrentes');
 }

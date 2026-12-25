@@ -18,12 +18,39 @@ export interface SuscripcionStripe {
   cancel_at_period_end?: boolean | null;
   cancel_at?: number | null;
   current_period_end?: number | null;
+  /** Expandido hasta `discounts.source.coupon.applies_to`; sin expandir son ids y no se descuenta nada. */
+  discounts?: Array<string | { source?: { coupon?: string | CuponStripe | null } | null }> | null;
   items: { data: Array<{
     id: string;
     quantity?: number | null;
     current_period_end?: number | null;
-    price?: { id?: string | null; unit_amount?: number | null; currency?: string | null; recurring?: { interval?: string | null; interval_count?: number | null } | null } | null;
+    price?: { id?: string | null; product?: unknown; unit_amount?: number | null; currency?: string | null; recurring?: { interval?: string | null; interval_count?: number | null } | null } | null;
   }> };
+}
+
+interface CuponStripe {
+  duration?: string | null; percent_off?: number | null; amount_off?: number | null;
+  applies_to?: { products?: string[] | null } | null;
+}
+
+/** Los descuentos que duran siempre (el de fin de año). Los de una vez no cambian la cuota. */
+const cuponesParaSiempre = (sub: SuscripcionStripe): CuponStripe[] => (sub.discounts ?? []).flatMap((d) => {
+  const cupon = typeof d === 'object' ? d.source?.coupon : null;
+  return cupon && typeof cupon === 'object' && cupon.duration === 'forever' ? [cupon] : [];
+});
+
+const cubre = (cupon: CuponStripe, producto: unknown) =>
+  !cupon.applies_to?.products?.length || cupon.applies_to.products.includes(String(producto));
+
+/** Lo que se paga cada periodo con esos descuentos. */
+function importeConDescuentos(sub: SuscripcionStripe): number {
+  const lineas = sub.items.data.map((l) => ({ producto: l.price?.product, cents: (l.price?.unit_amount ?? 0) * (l.quantity ?? 1) }));
+  const total = lineas.reduce((t, l) => t + l.cents, 0);
+  const rebaja = cuponesParaSiempre(sub).reduce((t, cupon) => {
+    const base = lineas.filter((l) => cubre(cupon, l.producto)).reduce((s, l) => s + l.cents, 0);
+    return t + (cupon.percent_off ? Math.round((base * cupon.percent_off) / 100) : Math.min(cupon.amount_off ?? 0, base));
+  }, 0);
+  return Math.max(total - rebaja, 0);
 }
 
 /** El trozo del SDK que usan estas operaciones. */
@@ -52,15 +79,16 @@ export function leerSuscripcion(sub: SuscripcionStripe) {
     /** Cuándo se acaba el acceso pagado si hay baja: `cancel_at` si está puesto, si no el fin del periodo. */
     bajaEl: bajaProgramada ? (sub.cancel_at ?? finUnix) : null,
     finPeriodoUnix: finUnix,
-    importePeriodoCents: lineas.reduce((t, l) => t + (l.price?.unit_amount ?? 0) * (l.quantity ?? 1), 0),
+    importePeriodoCents: importeConDescuentos(sub),
+    rebajaPlanPct: cuponesParaSiempre(sub).filter((c) => cubre(c, lineaPlan?.price?.product)).reduce((t, c) => t + (c.percent_off ?? 0), 0),
     moneda: (lineas[0]?.price?.currency ?? 'eur').toLowerCase(),
   };
 }
 
-export function accionesDe(lectura: ReturnType<typeof leerSuscripcion>, esCadena: boolean): Acciones {
+export function accionesDe(lectura: ReturnType<typeof leerSuscripcion>, esCadena: boolean, titularCadena = false): Acciones {
   return accionesDisponibles({
     estado: lectura.estado, plan: lectura.plan, intervalo: lectura.intervalo, bajaProgramada: lectura.bajaProgramada,
-    esCadena, tieneComplementos: lectura.addons.length > 0,
+    esCadena, titularCadena, tieneComplementos: lectura.addons.length > 0,
     anualDisponible: anualDisponible() && (lectura.addons.length === 0 || complementosALaVenta('anual')),
   });
 }
@@ -149,12 +177,13 @@ export async function cambiarAAnual(
 
 /** Programar la baja al final del periodo pagado, o quitarla. Sin cobro: el acceso no se recorta antes. */
 export async function cambiarBaja(
-  stripe: StripeMinimo, e: { subscriptionId: string; esCadena: boolean; accion: 'programar' | 'reactivar'; motivo?: string },
+  stripe: StripeMinimo, e: { subscriptionId: string; esCadena: boolean; titularCadena?: boolean; accion: 'programar' | 'reactivar'; motivo?: string },
 ): Promise<Resultado> {
   const sub = await stripe.subscriptions.retrieve(e.subscriptionId);
-  const acciones = accionesDe(leerSuscripcion(sub), e.esCadena);
+  const antes = leerSuscripcion(sub);
+  const acciones = accionesDe(antes, e.esCadena, e.titularCadena);
   if (e.accion === 'programar' && !acciones.cancelar) {
-    return respuesta(409, { error: e.esCadena ? 'Tu sede va con el plan Cadena: la baja se gestiona desde la sede principal.' : 'Tu suscripción ya tiene la baja programada o no está activa.', codigo: 'no-aplica' });
+    return respuesta(409, { error: e.esCadena ? 'Tu sede va con el plan Cadena: la baja la gestiona quien contrató la cadena.' : 'Tu suscripción ya tiene la baja programada o no está activa.', codigo: 'no-aplica' });
   }
   if (e.accion === 'reactivar' && !acciones.reactivar) {
     return respuesta(409, { error: 'Tu suscripción no tiene ninguna baja programada.', codigo: 'no-aplica' });
@@ -165,10 +194,12 @@ export async function cambiarBaja(
     e.accion === 'programar'
       ? { cancel_at_period_end: true, ...(e.motivo ? { cancellation_details: { comment: e.motivo } } : {}) }
       // `cancel_at: ''` borra una baja puesta con fecha concreta (desde el portal o el dashboard).
-      : { cancel_at_period_end: false, ...(sub.cancel_at ? { cancel_at: '' } : {}) },
+      : (sub.cancel_at && !sub.cancel_at_period_end ? { cancel_at: '' } : { cancel_at_period_end: false }),
   );
 
   const despues = leerSuscripcion(await stripe.subscriptions.retrieve(e.subscriptionId));
   if (despues.bajaProgramada !== (e.accion === 'programar')) return respuesta(409, { error: SIN_CONFIRMAR });
-  return respuesta(200, { ok: true, bajaProgramada: despues.bajaProgramada, accesoHasta: isoDe(despues.bajaEl) });
+  return respuesta(200, {
+    ok: true, bajaProgramada: despues.bajaProgramada, accesoHasta: isoDe(despues.bajaEl), plan: antes.plan, intervalo: antes.intervalo,
+  });
 }

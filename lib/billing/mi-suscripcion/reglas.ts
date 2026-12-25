@@ -23,6 +23,8 @@ export interface EntradaAcciones {
   bajaProgramada: boolean;
   /** La suscripción es de una cadena: se gestiona desde la sede principal. */
   esCadena: boolean;
+  /** Quien pide es quien contrató la cadena: puede darla de baja (afecta a todas sus sedes). */
+  titularCadena?: boolean;
   /** Tiene complementos: para pasar a anual hacen falta también sus precios anuales. */
   tieneComplementos: boolean;
   /** Los precios anuales de los planes (y de los complementos si los tiene) están configurados. */
@@ -55,7 +57,8 @@ export function accionesDisponibles(e: EntradaAcciones): Acciones {
   const viva = !!e.estado && VIVA.has(e.estado);
   const sinSuscripcion = !viva;
   const impago = e.estado === 'past_due';
-  // Una cadena solo cambia la tarjeta (el cliente de Stripe es el de la cadena).
+  // Una cadena solo cambia la tarjeta (el cliente de Stripe es el de la cadena) y, su titular, la baja.
+  const gestionaBaja = !e.esCadena || e.titularCadena === true;
   const motivo: MotivoSinAccion | null = sinSuscripcion ? 'sin-suscripcion'
     : e.esCadena ? 'cadena'
     : impago ? 'impago'
@@ -67,8 +70,8 @@ export function accionesDisponibles(e: EntradaAcciones): Acciones {
     actualizarTarjeta: viva,
     cambiarAAnual: aAnual && e.anualDisponible,
     pasarAEstudio: sePuedeCambiar && e.plan === 'BASE',
-    cancelar: viva && !e.esCadena && !e.bajaProgramada,
-    reactivar: viva && !e.esCadena && e.bajaProgramada,
+    cancelar: viva && gestionaBaja && !e.bajaProgramada,
+    reactivar: viva && gestionaBaja && e.bajaProgramada,
     motivoSinCambios: aAnual && !e.anualDisponible && motivo === null ? 'anual-no-disponible' : motivo,
   };
 }
@@ -142,6 +145,8 @@ export interface FacturaPrevia {
   /** `period_end` de la factura previa: el final del periodo que se cobra. */
   period_end: number | null;
   lines: { data: Array<{ description: string | null; amount: number }> };
+  /** Lo que restan los cupones (en positivo). Las líneas vienen sin descontar. */
+  total_discount_amounts?: Array<{ amount: number }> | null;
 }
 
 export interface VistaPrevia {
@@ -163,12 +168,16 @@ export function resumenDeVistaPrevia(
   cuando: VistaPrevia['cuando'],
   proximaFacturaEn: string | null,
 ): VistaPrevia {
+  const descuento = (f.total_discount_amounts ?? []).reduce((t, d) => t + d.amount, 0);
   return {
     cuando,
     fecha: cuando === 'ahora' ? null : proximaFacturaEn,
     importeCents: Math.max(f.amount_due, 0),
-    lineas: f.lines.data
-      .filter((l) => l.amount !== 0)
-      .map((l) => ({ descripcion: (l.description ?? 'Suscripción').slice(0, 140), importeCents: l.amount })),
+    lineas: [
+      ...f.lines.data
+        .filter((l) => l.amount !== 0)
+        .map((l) => ({ descripcion: (l.description ?? 'Suscripción').slice(0, 140), importeCents: l.amount })),
+      ...(descuento ? [{ descripcion: 'Tu descuento', importeCents: -descuento }] : []),
+    ],
   };
 }

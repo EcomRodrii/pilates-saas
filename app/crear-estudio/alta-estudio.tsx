@@ -38,6 +38,10 @@ import { avisarProgresoAlta } from '@/lib/alta/progreso-cliente';
 // ─────────────────────────────────────────────────────────────────────────────
 // Alta pública de un estudio. Tres pasos, prueba de 7 días y sin tarjeta.
 //
+import { useIntencionPlan } from '@/components/alta/use-intencion-plan';
+import { textoPlanElegido } from '@/components/alta/texto-plan-elegido';
+import { METADATO_PLAN, metadatoDe, olvidarIntencion, rutaLogin, rutaPago, type IntencionPlan } from '@/lib/alta/intencion-plan';
+
 // Con FOUNDING_GRATIS encendido para todos (`foundingGratis`, lo lee page.tsx en
 // el servidor; lib/alta/founding-gratis-alta.ts), no hay prueba: el estudio nace
 // en Founding Studio gratis (decisión del fundador del 15-oct-2026), el paso
@@ -90,7 +94,10 @@ const PASOS_CON_SESION = PASOS.slice(0, 2);
 // Founding Studio gratis: el paso 2 no se prueba, se empieza.
 const PASOS_GRATIS = PASOS.map((p) => (p.n === 2 ? { ...p, sub: 'Empiezas gratis' } : p));
 
-export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
+export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGratis: boolean; intencion?: IntencionPlan | null }) {
+  // Solo con el alta gratis: con prueba de días, el plan ya se elige en el formulario.
+  const recordada = useIntencionPlan(intencion);
+  const elegido = foundingGratis ? recordada : null;
   const uid = useId();
   const { signUp, verificarOtpSignup, reenviarConfirmacion, session, user, loading: cargandoSesion, signOut } = useAuth();
   const { widget: captcha, pedirToken } = useCaptcha();
@@ -175,7 +182,8 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
     let desde: string | null = null;
     let origenIa: string | null = null;
     try { desde = window.sessionStorage.getItem(CLAVE_ORIGEN_ALTA); origenIa = window.sessionStorage.getItem(CLAVE_ORIGEN_IA); } catch { /* sin sessionStorage */ }
-    capturarEvento('alta_estudio_iniciada', { desde: desde ?? 'directo', origen_ia: origenIa ?? 'ninguno' });
+    capturarEvento('alta_estudio_iniciada', { desde: desde ?? 'directo', origen_ia: origenIa ?? 'ninguno', plan_elegido: intencion?.plan ?? 'gratis' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una sola vez, al entrar.
   }, []);
   useEffect(() => {
     if (fase !== 'formulario' || paso === 1 || embudo.current.pasos.has(paso)) return;
@@ -196,7 +204,11 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
         .then((x) => (x.ok ? x.json() : null))
         .catch(() => null);
       if (cancelado || cuentaNuevaAqui.current) return;
-      if (r?.tipo === 'entra') { window.location.href = r.destino ?? '/dashboard'; return; }
+      if (r?.tipo === 'entra') {
+        const aPagar = intencion && foundingGratis && (!r.destino || r.destino === '/dashboard');
+        window.location.href = aPagar ? rutaPago(intencion) : r.destino ?? '/dashboard';
+        return;
+      }
       // Sin respuesta (red, 5xx) se deja el alta de siempre: peor es mandar a
       // crear el estudio sobre una cuenta que quizá ya tiene uno.
       if (!r) return;
@@ -209,7 +221,7 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
       avisarProgresoAlta('inicio');
     })();
     return () => { cancelado = true; };
-  }, [cargandoSesion, usuarioId, fase]);
+  }, [cargandoSesion, usuarioId, fase, intencion, foundingGratis]);
 
   // Guarda a medida que escribe. `yaMontado` evita que el primer render
   // (con el borrador aún vacío) pise lo que acabamos de recuperar.
@@ -299,8 +311,11 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
         return;
       }
       setCurrentStudioId(estudio.id);
+      // Ya está montado: el plan deja de viajar en la cuenta, o un login de otro día iría a pagar.
+      if (elegido) void supabase.auth.updateUser({ data: { [METADATO_PLAN]: null } });
       setSlugCreado(estudio.slug);
       olvidarBorrador();
+      olvidarIntencion();
       olvidarEmailOtpPendiente();
       // Cierra el tramo pre-estudio del embudo — a partir de aquí ya existe
       // `studioId` y el resto de eventos de activación (onboarding_completado,
@@ -349,7 +364,7 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
       const { error: errorAlta, needsConfirmation, yaRegistrado, userId } = await signUp(
         emailUsado,
         datos.contrasena,
-        { nombre: datos.persona.trim(), pending_studio: pendiente },
+        { nombre: datos.persona.trim(), pending_studio: pendiente, ...(elegido ? { [METADATO_PLAN]: metadatoDe(elegido) } : {}) },
         token ?? undefined,
       );
 
@@ -545,12 +560,14 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
               )}
             </div>
           )}
+          {elegido && <p className="mt-3 text-[13.5px] text-muted-foreground">Te falta confirmar el pago del plan que elegiste.</p>}
           <a
-            href="/dashboard"
+            href={elegido ? rutaPago(elegido) : '/dashboard'}
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-[15px] font-bold text-brand-foreground transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
           >
-            Entrar en mi estudio <ArrowRight size={16} aria-hidden="true" />
+            {elegido ? 'Seguir al pago' : 'Entrar en mi estudio'} <ArrowRight size={16} aria-hidden="true" />
           </a>
+          {elegido && <a href="/dashboard" className="mt-3 block text-[13.5px] font-semibold text-muted-foreground underline-offset-2 hover:underline">Prefiero ir a mi panel</a>}
         </div>
       </Marco>
     );
@@ -678,6 +695,7 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
 
         {paso === 2 && (
           <div>
+            {elegido && <p className="mb-3 rounded-xl bg-muted px-4 py-3 text-[13.5px] text-foreground">{textoPlanElegido(elegido)}</p>}
             {foundingGratis ? (
               <PlanGratisAlta />
             ) : (
@@ -793,7 +811,7 @@ export function AltaEstudio({ foundingGratis }: { foundingGratis: boolean }) {
 
       <p className="mt-4 text-center text-[13px] text-muted-foreground">
         ¿Ya tienes cuenta?{' '}
-        <Link href="/login" className="font-semibold text-brand-medio hover:underline">Inicia sesión</Link>
+        <Link href={rutaLogin(elegido)} className="font-semibold text-brand-medio hover:underline">Inicia sesión</Link>
       </p>
 
       <HojaComparativa

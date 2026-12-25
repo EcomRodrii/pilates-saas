@@ -75,13 +75,13 @@ export function SemanaEnSalas() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6 }}>
         {SEMANA.map((d) => (
           <div key={d.dia}>
-            <div className="lp-mono" style={{ fontSize: 10, textAlign: 'center', color: 'rgba(255,255,255,.45)', marginBottom: 7 }}>{d.dia}</div>
+            <div style={{ fontSize: 10, textAlign: 'center', color: 'rgba(255,255,255,.45)', marginBottom: 7 }}>{d.dia}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minHeight: 70 }}>
               {d.clases.map((c) => {
                 const col = SALA_COLOR[c.sala as 'a' | 'b'];
                 return (
                   <div key={c.h} style={{ background: col.bg, border: `1px solid ${col.bd}`, borderRadius: 7, padding: '7px 4px', textAlign: 'center' }}>
-                    <span className="lp-mono" style={{ fontSize: 9.5, color: col.fg }}>{c.h}</span>
+                    <span style={{ fontSize: 9.5, color: col.fg }}>{c.h}</span>
                   </div>
                 );
               })}

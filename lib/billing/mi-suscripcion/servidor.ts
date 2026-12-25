@@ -6,6 +6,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
+import { suscripcionQueManda } from '@/lib/billing/suscripcion-que-manda';
 
 // Lo común de las rutas de «Mi suscripción»: solo la propietaria, Stripe configurado y en un modo
 // coherente, y de quién es la suscripción (la del estudio o la de su cadena).
@@ -17,6 +18,13 @@ export interface Contexto {
   subscriptionId: string;
   customerId: string;
   esCadena: boolean;
+  cadenaId: string | null;
+  /** Quien pide contrató la cadena. */
+  titularCadena: boolean;
+  /** La suscripción es de una cadena que contrató otra persona: ni su tarjeta ni sus facturas. */
+  cadenaDeOtro: boolean;
+  /** Email de la cuenta que pide: a quién se le escribe. */
+  email: string | null;
 }
 
 export type ResultadoContexto = { ok: true; ctx: Contexto } | { ok: false; respuesta: Response };
@@ -45,22 +53,23 @@ export async function cargarContexto(
   if (error) return fallo('No se ha podido leer tu suscripción. Vuelve a intentarlo.', 500);
   if (!estudio) return fallo('Estudio no encontrado', 404);
 
-  let subscriptionId = (estudio.subscription_id as string | null) ?? null;
-  let customerId = (estudio.stripe_customer_id as string | null) ?? null;
-  let esCadena = false;
-  // Una cadena paga con UNA suscripción que vive en `cadenas`; si paga, manda sobre la de la sede.
+  let cadena: { subscription_id: string | null; stripe_customer_id: string | null; subscription_status: string | null; owner_auth_user_id: string | null } | null = null;
   if (estudio.cadena_id) {
-    const { data: cadena } = await admin.from('cadenas').select('subscription_id, stripe_customer_id').eq('id', estudio.cadena_id as string).maybeSingle();
-    if (cadena?.subscription_id) {
-      subscriptionId = cadena.subscription_id as string;
-      customerId = (cadena.stripe_customer_id as string | null) ?? customerId;
-      esCadena = true;
-    }
+    const r = await admin.from('cadenas').select('subscription_id, stripe_customer_id, subscription_status, owner_auth_user_id').eq('id', estudio.cadena_id as string).maybeSingle();
+    if (r.error) return fallo('No se ha podido leer tu suscripción. Vuelve a intentarlo.', 500);
+    cadena = r.data;
   }
+  const { subscriptionId, customerId, esCadena } = suscripcionQueManda(
+    { subscriptionId: (estudio.subscription_id as string | null) ?? null, customerId: (estudio.stripe_customer_id as string | null) ?? null },
+    cadena && { subscriptionId: cadena.subscription_id, customerId: cadena.stripe_customer_id, estado: cadena.subscription_status },
+  );
   if (!subscriptionId || !customerId) return fallo('Este estudio aún no tiene suscripción.', 409);
   return {
     ok: true,
-    ctx: { admin, stripe: new Stripe(key, { apiVersion: '2026-06-24.dahlia' }), studioId: sesion.studioId, subscriptionId, customerId, esCadena },
+    ctx: { admin, stripe: new Stripe(key, { apiVersion: '2026-06-24.dahlia' }), studioId: sesion.studioId, subscriptionId, customerId, esCadena,
+      cadenaId: (estudio.cadena_id as string | null) ?? null, titularCadena: esCadena && cadena?.owner_auth_user_id === sesion.userId,
+      cadenaDeOtro: esCadena && !!cadena?.owner_auth_user_id && cadena.owner_auth_user_id !== sesion.userId,
+      email: sesion.email ?? null },
   };
 }
 

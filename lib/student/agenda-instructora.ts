@@ -196,7 +196,9 @@ function aMinutos(hhmm: string): number {
  * El día sale de `fecha` a mediodía UTC y no de `inicio`: `fecha` ya está en la
  * zona del estudio, e `inicio` a las 00:30 de Madrid cae el día anterior en UTC.
  */
-export function clasesLocalesDesdeAgenda(clases: readonly ClaseQueDa[]): Array<{ dow: number; inicioMin: number; finMin: number }> {
+export function clasesLocalesDesdeAgenda(
+  clases: ReadonlyArray<Pick<ClaseQueDa, 'cancelada' | 'fecha' | 'hora' | 'horaFin'>>,
+): Array<{ dow: number; inicioMin: number; finMin: number }> {
   return clases
     .filter((c) => !c.cancelada)
     .map((c) => ({

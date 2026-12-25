@@ -14,6 +14,7 @@
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
+import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
 import { activarPushNativo, contextoPushNativo, desactivarPushNativo, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
 
@@ -21,13 +22,7 @@ export type ResultadoPush =
   | { ok: true }
   | { ok: false; motivo: 'unsupported' | 'denied' | 'sin-clave' | 'error'; detalle?: string };
 
-// Mismo scope que RegistroSW: si cambia allí tiene que cambiar aquí.
-function scopeDe(slug: string): string {
-  return `/portal/${encodeURIComponent(slug)}/`;
-}
-
-// `navigator.serviceWorker.ready` no resuelve nunca si ningún SW va a controlar
-// la página (desarrollo, o registro fallido). Un interruptor que se queda en
+// Un service worker puede no llegar a activarse (desarrollo, o registro fallido). Un interruptor que se queda en
 // «activando…» para siempre es peor que un error: se acota.
 function conPlazo<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((res, rej) => {
@@ -38,7 +33,7 @@ function conPlazo<T>(p: Promise<T>, ms: number): Promise<T> {
 
 async function registroActivo(slug: string): Promise<ServiceWorkerRegistration | null> {
   const scope = scopeDe(slug);
-  let reg = await navigator.serviceWorker.getRegistration(scope);
+  let reg = await registroDelEstudio(navigator.serviceWorker, slug);
   if (!reg) {
     // En producción RegistroSW ya lo ha hecho al montar la app; en desarrollo no
     // se registra (cachearía el HTML de Next). Registrarlo aquí bajo demanda con
@@ -49,7 +44,13 @@ async function registroActivo(slug: string): Promise<ServiceWorkerRegistration |
       return null;
     }
   }
-  if (!reg.active) await conPlazo(navigator.serviceWorker.ready, 10_000);
+  // Se espera a ESTE registro: `serviceWorker.ready` puede ser el de la portada.
+  const obrero = reg.installing ?? reg.waiting;
+  if (!reg.active && obrero) {
+    await conPlazo(new Promise<void>((ok) => {
+      obrero.addEventListener('statechange', () => { if (obrero.state === 'activated') ok(); });
+    }), 10_000);
+  }
   return reg;
 }
 
@@ -65,7 +66,7 @@ export async function contextoPushStudent(slug: string, studioId?: string): Prom
   let suscrita = false;
   if (permiso === 'granted') {
     try {
-      const reg = await navigator.serviceWorker.getRegistration(scopeDe(slug));
+      const reg = await registroDelEstudio(navigator.serviceWorker, slug);
       suscrita = await confirmarSuscripcion(reg, studioId ?? null, portalAuthHeader);
     } catch {
       suscrita = false;
@@ -181,7 +182,7 @@ async function desactivarSinMarca(slug: string): Promise<boolean> {
   if (esAppNativa()) return desactivarPushNativo();
   if (!pushSoportado()) return true;
   try {
-    const reg = await navigator.serviceWorker.getRegistration(scopeDe(slug));
+    const reg = await registroDelEstudio(navigator.serviceWorker, slug);
     const sub = await reg?.pushManager.getSubscription();
     if (!sub) return true;
     const res = await fetch('/api/notifications/subscribe', {
@@ -222,7 +223,7 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
     const auth = await portalAuthHeader();
     // Sin sesión el servidor no sabría de quién es: no hay nada que renovar.
     if (!auth.Authorization) return;
-    const reg = await navigator.serviceWorker.getRegistration(scopeDe(slug));
+    const reg = await registroDelEstudio(navigator.serviceWorker, slug);
     if (!reg) return;
     // Sin suscripción NO se rehace: con el permiso concedido, eso es que ella
     // apagó los avisos de este dispositivo, y volver a suscribirla sería

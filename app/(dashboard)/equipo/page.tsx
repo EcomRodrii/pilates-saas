@@ -58,7 +58,7 @@ import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { BotonVivo, PantallaVacia, colorDeOcupacion } from '@/components/dashboard/vivo';
 import { BOTON_BORDE, BOTON_MENU, PestanasVivas } from '@/components/dashboard/vivo-seccion';
 import { CifrasEquipo, SemanaDelEquipo } from '@/components/equipo/resumen-equipo';
-import { queImparten } from '@/lib/equipo';
+import { fichaConEseCorreo, queImparten } from '@/lib/equipo';
 
 type FiltroEstadoEquipo = FiltroEstado;
 
@@ -464,25 +464,33 @@ export default function EquipoPage() {
     });
   }
 
+  // Alta con el correo de alguien que está de baja: no se crea una segunda ficha, se reactiva la suya.
+  const conEseCorreo = modal === 'nuevo' ? fichaConEseCorreo(instructores, form.email) : null;
+  const deBaja = conEseCorreo && conEseCorreo.activo === false ? conEseCorreo : null;
+
   async function guardar() {
     if (!form.nombre.trim()) return;
     const fields = fichaDesdeForm(form);
     if (modal === 'nuevo') {
       setGuardando(true);
       setErrorGuardar('');
-      const res = await addInstructor({ ...fields, authUserId: null }, form.tempId);
+      // Al reactivar va el rol elegido ahora, no el que tuviera antes. El nombre y los demás datos se
+      // quedan como estaban: el historial es de esa persona y el correo podría haberlo heredado otra.
+      const res = deBaja
+        ? await updateInstructor(deBaja.id, {
+          activo: true, rol: fields.rol,
+          ...(fields.rol === 'INSTRUCTOR' ? { daClases: true } : {}),
+        })
+        : await addInstructor({ ...fields, authUserId: null }, form.tempId);
       setGuardando(false);
       if (!res.ok) { setErrorGuardar(res.error); return; }
-      if (fields.email && invitarAhora) {
-        const inv = await invitarAlEquipo(form.tempId);
-        if ('ok' in inv) showToast(`${fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
+      if (deBaja && (deBaja.authUserId || !invitarAhora)) {
+        showToast(`${deBaja.nombre} vuelve a estar en tu equipo, con su historial`);
+      } else if (fields.email && invitarAhora) {
+        const inv = await invitarAlEquipo(deBaja?.id ?? form.tempId);
+        if ('ok' in inv) showToast(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
         // Medio fallo: la ficha sí, la invitación no. Hay algo que hacer: en rojo.
-        else showToastError(`${fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
-      } else if (fields.email && fields.rol === 'INSTRUCTOR') {
-        // Desde el 15-sep-2026 una instructora con correo no necesita la
-        // invitación: entrando en la app del estudio con ese correo verificado
-        // elige «Como instructora» (`/api/portal/instructora/unirse`).
-        showToast(`${fields.nombre} ya está en tu equipo — todavía sin invitar, pero puede entrar en la app del estudio con ${fields.email}`);
+        else showToastError(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
       } else if (fields.email) {
         showToast(`${fields.nombre} ya está en tu equipo — todavía sin invitar`);
       } else {
@@ -505,9 +513,7 @@ export default function EquipoPage() {
       const horasNuevas = horasContratoInput.trim() === '' ? null : Number(horasContratoInput);
       let mensaje = !reinicia ? 'Cambios guardados'
         : !fields.email ? `Cambios guardados — ${fields.nombre} se ha quedado sin acceso hasta que le pongas un correo`
-          : fields.rol === 'INSTRUCTOR'
-            ? `Cambios guardados — ${fields.nombre} tendrá que entrar con ${fields.email}: en la app del estudio o con la invitación`
-            : `Cambios guardados — ${fields.nombre} tendrá que entrar con ${fields.email}: envíale la invitación`;
+          : `Cambios guardados — ${fields.nombre} tendrá que entrar con ${fields.email}: envíale la invitación`;
       // Tarifa y horas viven en la misma fila, así que van en la MISMA llamada:
       // dos PATCH seguidos sobre `instructor_tarifas` se pisan el uno al otro
       // (el upsert manda la fila entera con lo que traiga cada uno).
@@ -854,7 +860,7 @@ export default function EquipoPage() {
               className={cn(botonPrincipal, 'sm:flex-none')}
             >
               {guardando ? <Loader2 size={14} className="animate-spin" /> : null}
-              {guardando ? 'Guardando…' : 'Guardar'}
+              {guardando ? 'Guardando…' : deBaja ? 'Reactivar su ficha' : 'Guardar'}
             </button>
           </>
         }
@@ -900,6 +906,12 @@ export default function EquipoPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo label="Email">
               <input id={`${uid}-2`} aria-label="Email" className={campoCls} value={form.email} placeholder="maria@tentare.es" onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+              {deBaja && (
+                <p role="status" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-4 text-warning">
+                  <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                  {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial y, si tenía cuenta, vuelve a entrar con ella. Si es otra persona, usa otro correo.
+                </p>
+              )}
               {modal === 'editar' && editId && accesoSeReinicia(editId, form.email.trim() || null) && (
                 <p role="note" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-4 text-warning">
                   <AlertTriangle size={12} className="mt-0.5 shrink-0" />
@@ -958,12 +970,10 @@ export default function EquipoPage() {
           {form.email.trim() && (
             <p className="flex items-start gap-1.5 text-[12px] leading-4 text-muted-foreground">
               <KeyRound size={12} className="mt-0.5 shrink-0" />
-              {/* Antes decía que la cuenta «quedará vinculada automáticamente» al
-                  entrar con el email: eso se retiró (#471) y solo une el enlace
-                  de invitación o, para una instructora, «Como instructora» en
-                  la app del estudio (15-sep-2026). */}
+              {/* La cuenta no se vincula sola con el correo (#471): la une el enlace de la invitación. Desde el
+                  24-dic-2026 el instructor entra por ahí en Tentare Manager, con un código. */}
               {form.rol === 'INSTRUCTOR'
-                ? <>Para entrar, que abra la invitación del correo o entre en la app del estudio con <strong className="text-foreground">{form.email.trim()}</strong> y elija «Como instructor».</>
+                ? <>Para entrar en Tentare Manager, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>. Entra con un código al correo, sin contraseña.</>
                 : <>Para acceder al panel, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>.</>}
             </p>
           )}

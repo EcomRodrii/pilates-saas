@@ -21,6 +21,8 @@ import { hoyEnEstudio } from '@/lib/utils';
 import { COOKIE_DISPOSITIVO, enDiasDeAlta, huellaAltaActiva } from '@/lib/billing/vinculos-gratis';
 import { apuntarHuellaAlta } from '@/lib/billing/vinculos-gratis-servidor';
 import { apuntarPaso } from '@/lib/alta/embudo-servidor';
+import { gestionDelCobro, type GestionDelCobro } from '@/lib/billing/gestion-del-cobro';
+import { ofertaDelEstudio } from '@/lib/billing/oferta-fin-de-ano';
 
 /**
  * Las opciones de plan de un estudio que no paga. Uno suelto no lee nada más (le
@@ -179,9 +181,12 @@ export async function GET(req: NextRequest) {
   // resto de cargas del panel no pagan estas lecturas.
   // `null`: no se pudo leer; la pantalla avisa en condicional antes de Cadena.
   let opciones: OpcionesDePlan | null | undefined;
+  // La oferta de fin de año, solo para ENSEÑARLA antes de pagar: quien decide es /api/billing/checkout.
+  let conOferta = false;
   if (studio && sesion.rol === 'PROPIETARIO' && !pagaPlan({ subscriptionStatus, subscriptionId: studio.subscription_id })) {
     opciones = await opcionesDePlan(admin, { ...studio, subscription_status: subscriptionStatus } as SedeConPlan & { cadena_id: string | null })
       .catch(() => null);
+    conOferta = Boolean(await ofertaDelEstudio(admin, studio, process.env.STRIPE_CUPON_FIN_DE_ANO).catch(() => null));
   }
 
   // La huella del alta (vinculos-gratis.ts), solo con HUELLA_ALTA y solo de la
@@ -195,7 +200,29 @@ export async function GET(req: NextRequest) {
     after(() => apuntarHuellaAlta(admin, sesion.studioId, ip === 'unknown' ? null : ip, dispositivo));
   }
 
+  // Si hay cobro que gestionar y si es de quien mira (lib/billing/gestion-del-cobro.ts). Sin poder
+  // leer la cadena no se dice nada y la pantalla sigue como siempre: el portal y la baja se protegen solos.
+  let gestionCobro: GestionDelCobro | undefined;
+  if (studio && sesion.rol === 'PROPIETARIO') {
+    const cadenaId = (studio.cadena_id as string | null | undefined) ?? null;
+    const fila = cadenaId
+      ? await admin.from('cadenas').select('subscription_id, stripe_customer_id, subscription_status, owner_auth_user_id').eq('id', cadenaId).maybeSingle()
+      : null;
+    if (!fila?.error) {
+      gestionCobro = gestionDelCobro({
+        estado: subscriptionStatus,
+        userId: sesion.userId,
+        sede: { subscriptionId: studio.subscription_id ?? null, customerId: studio.stripe_customer_id ?? null },
+        cadena: fila?.data ? {
+          subscriptionId: fila.data.subscription_id, customerId: fila.data.stripe_customer_id,
+          estado: fila.data.subscription_status, titular: fila.data.owner_auth_user_id,
+        } : null,
+      });
+    }
+  }
+
   const respuesta = NextResponse.json({
+    ...(gestionCobro ? { gestionCobro } : {}),
     pagoPendiente,
     // El estudio de ESTA sesión: forma parte de la dirección de la pantalla de reactivación.
     estudioId: sesion.studioId,
@@ -225,6 +252,7 @@ export async function GET(req: NextRequest) {
     },
     // Qué planes se le ofrecen y qué cancelaría Cadena. Ausente si ya paga.
     ...(opciones !== undefined ? { opcionesDePlan: opciones } : {}),
+    ...(conOferta ? { ofertaFinDeAno: true } : {}),
   });
   if (dispositivoNuevo) {
     respuesta.cookies.set(COOKIE_DISPOSITIVO, dispositivoNuevo, {

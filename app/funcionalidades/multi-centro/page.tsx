@@ -130,6 +130,7 @@ export default function MultiCentroPage() {
       </Seccion>
 
       <CierreCta
+        path={PATH}
         titulo="Abre la segunda sin duplicar el trabajo"
         body="Datos separados donde importan, configuración compartida donde no, y tu equipo entrando una sola vez."
       />

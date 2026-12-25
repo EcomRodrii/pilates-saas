@@ -9,15 +9,19 @@
 //   al momento de quién ha entrado.
 // - Desde «Hoy» o «Llegadas» (equipo): contra todas las de ahora. Si tiene reserva en dos, se elige.
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, DoorOpen, Loader2, XCircle } from 'lucide-react';
 import { useManager } from './contexto';
-import { useEnLinea } from './usos';
-import { Cabecera, Vacio } from './piezas';
+import { useAhora, useEnLinea } from './usos';
+import { Cabecera, Esqueleto, Vacio } from './piezas';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { useEscaneoAcceso } from '@/components/acceso/use-escaneo-acceso';
-import { transporteEscaneo } from '@/lib/gestion/cliente';
+import { leerAgenda, transporteEscaneo, type ClaseGestion } from '@/lib/gestion/cliente';
+import { useLectura } from '@/lib/gestion/use-lectura';
+import { clasesParaEscanear } from '@/lib/gestion/agenda-reglas';
+import { horaEnZona, ventanaLista } from '@/lib/student/agenda-instructora';
+import { hoyISO } from '@/lib/student/formato';
 import {
   ETIQUETA_ACCION_ACCESO, ETIQUETA_TIPO_ACCESO, detallesAcceso, explicacionAcceso, horaAcceso, tituloAcceso, tonoAcceso,
 } from '@/lib/acceso/textos-acceso';
@@ -117,20 +121,66 @@ export function Escaner({ sesionId, alMarcar }: {
   );
 }
 
+/** El instructor escanea contra una clase suya: la que toca ahora o, si hay varias, la que elija. */
+function EscanerDeMiClase() {
+  const { sesion, alCaducar } = useManager();
+  const ahora = useAhora();
+  const hoy = hoyISO(new Date(ahora));
+  const cargar = useCallback(() => leerAgenda(sesion, hoy, hoy), [sesion, hoy]);
+  const { datos, error, refrescar } = useLectura<ClaseGestion[]>({ sesion, que: `dia:${hoy}`, cargar, guardar: true, alCaducar });
+  const [elegida, setElegida] = useState<string | null>(null);
+
+  if (!datos) {
+    return error ? (
+      <Vacio titulo={error === 'sin-red' ? 'Sin conexión' : 'No hemos podido cargar tus clases'}>
+        <button type="button" className="gm-boton" onClick={() => void refrescar()}>Reintentar</button>
+      </Vacio>
+    ) : <Esqueleto />;
+  }
+
+  const { directa, abiertas, siguiente } = clasesParaEscanear(datos, ahora);
+  const terminada = (c: ClaseGestion) => ahora > Date.parse(c.fin);
+  const abierta = abiertas.find(c => c.id === elegida) ?? null;
+  // La elegida se queda mientras dure, aunque empiece otra; ya terminada, manda la que toca ahora.
+  if (directa && directa.id !== elegida && (!abierta || terminada(abierta))) setElegida(directa.id);
+  const clase = abierta ?? directa;
+
+  if (clase) {
+    return (
+      <>
+        <p className="gm-resumen gm-num" data-testid="clase-del-escaner">{clase.hora} · {clase.tipo}</p>
+        <Escaner key={clase.id} sesionId={clase.id} />
+      </>
+    );
+  }
+  const porElegir = abiertas.some(c => !terminada(c));
+  return (
+    <Vacio
+      titulo={porElegir ? '¿De qué clase?' : 'Ahora no tienes ninguna clase abierta'}
+      texto={porElegir ? undefined : siguiente
+        ? `El escáner se abre a las ${horaEnZona(new Date(ventanaLista(siguiente).abreMs).toISOString())}, para tu clase de las ${siguiente.hora}.`
+        : 'El escáner se abre una hora antes de cada clase tuya.'}
+    >
+      {abiertas.map(c => (
+        <button key={c.id} type="button" className="gm-boton" onClick={() => setElegida(c.id)}>
+          {c.hora} · {c.tipo}{terminada(c) ? ' (terminada)' : ''}
+        </button>
+      ))}
+      {!porElegir && <Link href={INICIO_MANAGER} className="gm-enlace">Ir a Hoy</Link>}
+    </Vacio>
+  );
+}
+
 /** `/manager/escanear`: el equipo, contra todas las clases de ahora (recepción, en la puerta). */
 export function PantallaEscanear() {
   const { sesion } = useManager();
   let cuerpo: React.ReactNode;
-  if (!sesion.capacidades.equipo) {
-    cuerpo = (
-      <Vacio titulo="Escanea desde tu clase" texto="Abre la clase y toca el QR de arriba.">
-        <Link href={INICIO_MANAGER} className="gm-enlace">Ir a Hoy</Link>
-      </Vacio>
-    );
-  } else if (!sesion.qrAcceso) {
+  if (!sesion.qrAcceso) {
     cuerpo = <Vacio titulo="El control de acceso con QR está desactivado" texto="Se activa en el panel, en Configuración." />;
-  } else {
+  } else if (sesion.capacidades.equipo) {
     cuerpo = <Escaner sesionId={null} />;
+  } else {
+    cuerpo = <EscanerDeMiClase />;
   }
   return (
     <main className="gm-pantalla">

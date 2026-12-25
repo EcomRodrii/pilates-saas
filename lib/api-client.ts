@@ -1565,6 +1565,8 @@ export interface EstadoBilling {
   bloqueado: boolean;
   /** El estudio de la sesión. Ausente con un servidor anterior. */
   estudioId?: string;
+  /** Si hay cobro que gestionar y de quién es (solo a la propietaria). */
+  gestionCobro?: 'propia' | 'concedido' | 'de-otra';
   // Trial: enPrueba = suscripción en periodo de prueba; pruebaTermina = ISO fin.
   enPrueba?: boolean;
   pruebaTermina?: string | null;
@@ -1583,6 +1585,8 @@ export interface EstadoBilling {
    * `null` si no se pudo leer.
    */
   opcionesDePlan?: OpcionesDePlan | null;
+  /** Le toca el descuento de por vida de fin de año si contrata ahora (lib/billing/oferta-fin-de-ano.ts). */
+  ofertaFinDeAno?: boolean;
   /** Hay una contratación con el primer pago sin completar (solo se le dice a la propietaria). */
   pagoPendiente?: boolean;
   /** El pago anual se puede contratar ya (están los tres Price anuales). Ausente con un servidor anterior. */
@@ -1605,20 +1609,26 @@ export async function estadoBilling(): Promise<EstadoBilling | null> {
   });
 }
 
+function errorDeContratacion(data: { error?: string; codigo?: string }, status: number): { error: string; ofertaAcabada?: true } {
+  return { error: mensajeSeguro(data.error, mensajeHttp(status)), ...(data.codigo === 'oferta_acabada' ? { ofertaAcabada: true as const } : {}) };
+}
+
 // Abre el Checkout de Stripe para suscribir el estudio al plan elegido.
 export async function iniciarSuscripcion(
   plan: 'BASE' | 'ESTUDIO' | 'CADENA',
   /** Sin él, mensual (lo de siempre). */
   intervalo: 'mensual' | 'anual' = 'mensual',
-): Promise<{ url: string } | { error: string }> {
+  /** La pantalla ha enseñado el precio con la oferta: si el servidor ya no la aplica, contesta un error en vez de cobrar el entero. */
+  conOferta = false,
+): Promise<{ url: string } | { error: string; ofertaAcabada?: true }> {
   try {
     const res = await fetch('/api/billing/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify(intervalo === 'anual' ? { plan, intervalo } : { plan }),
+      body: JSON.stringify({ plan, ...(intervalo === 'anual' ? { intervalo } : {}), ...(conOferta ? { conOferta } : {}) }),
     });
     const data = await res.json();
-    if (!res.ok) return { error: mensajeSeguro(data.error, mensajeHttp(res.status)) };
+    if (!res.ok) return errorDeContratacion(data, res.status);
     return data as { url: string };
   } catch {
     return { error: 'No se pudo iniciar la suscripción' };
@@ -1643,15 +1653,16 @@ export async function completarPagoSuscripcion(): Promise<{ url: string } | { te
  */
 export async function prepararPagoIncrustado(
   plan: 'BASE' | 'ESTUDIO',
-): Promise<{ clientSecret: string } | { url: string } | { alojado: true } | { error: string }> {
+  conOferta = false,
+): Promise<{ clientSecret: string } | { url: string } | { alojado: true } | { error: string; ofertaAcabada?: true }> {
   try {
     const res = await fetch('/api/billing/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ plan, incrustado: true }),
+      body: JSON.stringify({ plan, incrustado: true, ...(conOferta ? { conOferta } : {}) }),
     });
     const data = await res.json();
-    if (!res.ok) return { error: mensajeSeguro(data.error, mensajeHttp(res.status)) };
+    if (!res.ok) return errorDeContratacion(data, res.status);
     return data as { clientSecret: string } | { url: string } | { alojado: true };
   } catch {
     return { error: 'No se pudo preparar el pago' };
@@ -1736,6 +1747,8 @@ export interface MiSuscripcionApi {
   complementos: string[];
   intervalo: 'mensual' | 'anual';
   importePeriodoCents: number;
+  /** Descuento para siempre sobre el plan (no sobre los complementos), en %. 0 si no hay. */
+  rebajaPlanPct: number;
   moneda: string;
   proximaRenovacion: string | null;
   /** Con baja programada: hasta cuándo sigue el acceso pagado. */
@@ -1748,6 +1761,7 @@ export interface MiSuscripcionApi {
   mensajeSinCambios: string | null;
   facturas: Array<{
     id: string; numero: string | null; fecha: string | null; importeCents: number; estado: string; moneda: string;
+    cobradoCents: number; pendienteCents: number;
     urlFactura: string | null; urlPdf: string | null;
   }>;
 }

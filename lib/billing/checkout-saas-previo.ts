@@ -48,7 +48,12 @@ export interface SesionAbiertaPrevia {
   secreto?: string | null;
   /** Lleva un descuento aplicado: caducarlo se lo haría perder. */
   conDescuento?: boolean;
+  /** El cupón que lleva, si lleva uno. */
+  cupon?: string;
 }
+
+/** `cupon`: el configurado, siga o no en plazo. `toca`: si este estudio lo tiene ahora. */
+export interface OfertaEnCheckout { cupon: string | null; toca: boolean }
 
 export type DecisionCheckoutPrevio =
   | { accion: 'bloquear'; motivo: 'suscripcion-viva' | 'pago-pendiente'; expirar: string[] }
@@ -66,6 +71,11 @@ export function decidirCheckoutPrevio(p: {
   hayDescuentoNuevo: boolean;
   /** Quien pide quiere el pago dentro de la pantalla de reactivación, no la página de Stripe. */
   incrustado?: boolean;
+  /**
+   * La oferta de fin de año. Si le toca, solo sirve un Checkout abierto que ya lleve su cupón; si no le toca (acabó el
+   * plazo o ya no es nuevo), solo uno que NO lo lleve. Cualquier otro cobraría otra cosa de lo que se ha enseñado.
+   */
+  oferta?: OfertaEnCheckout | null;
 }): DecisionCheckoutPrevio {
   // El primer pago aún se puede cobrar: no se abre otra contratación ni se caduca nada.
   if (p.suscripciones.some(aMedias)) {
@@ -74,7 +84,9 @@ export function decidirCheckoutPrevio(p: {
   if (p.suscripciones.some(s => ESTADOS_VIVOS.includes(s.status))) {
     return { accion: 'bloquear', motivo: 'suscripcion-viva', expirar: [] };
   }
-  const delMismoPlan = p.sesionesAbiertas.filter(s => s.plan === p.plan);
+  const cuponDeOferta = p.oferta?.cupon;
+  const delMismoPlan = p.sesionesAbiertas.filter(s => s.plan === p.plan
+    && (!cuponDeOferta || (s.cupon === cuponDeOferta) === p.oferta?.toca));
   // Sirve la que se puede abrir tal como se pide: con `url` (página de Stripe) o con
   // secreto (dentro de la pantalla). Quien pide lo segundo y tiene abierta la página
   // de Stripe CON descuento sigue en ella: caducarla le haría perder el descuento.
@@ -91,6 +103,11 @@ export function decidirCheckoutPrevio(p: {
   }
   return { accion: 'crear', expirar: p.sesionesAbiertas.map(s => s.id) };
 }
+
+const cuponDe = (s: Stripe.Checkout.Session): string | undefined => {
+  const cupon = s.discounts?.[0]?.coupon;
+  return (typeof cupon === 'string' ? cupon : cupon?.id) ?? undefined;
+};
 
 /** Lo que el cliente ya tiene en Stripe: sus suscripciones y sus Checkout de suscripción abiertos. */
 export async function leerPagosDelCliente(
@@ -114,6 +131,7 @@ export async function leerPagosDelCliente(
         // métodos se caduca y se abre de nuevo.
         secreto: s.payment_method_types?.join() === 'card' ? s.client_secret ?? null : null,
         conDescuento: Boolean(s.discounts?.length),
+        ...(cuponDe(s) ? { cupon: cuponDe(s) } : {}),
       })),
   };
 }
@@ -124,6 +142,7 @@ export async function consultarCheckoutPrevio(
   plan: string,
   hayDescuentoNuevo: boolean,
   incrustado = false,
+  oferta: OfertaEnCheckout | null = null,
 ): Promise<DecisionCheckoutPrevio> {
-  return decidirCheckoutPrevio({ plan, ...(await leerPagosDelCliente(stripe, customerId)), hayDescuentoNuevo, incrustado });
+  return decidirCheckoutPrevio({ plan, ...(await leerPagosDelCliente(stripe, customerId)), hayDescuentoNuevo, incrustado, oferta });
 }

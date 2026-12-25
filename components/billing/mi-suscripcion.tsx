@@ -8,6 +8,7 @@
 // Es dinero: ningún cambio se anuncia hasta que el servidor lo confirma, y antes de pagar se
 // enseña lo que Stripe dice que se cobrará (vista previa) y cuándo.
 
+import { AYUDA_PLAN_Y_COSTE, MOTIVOS_BAJA, ayudaDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
 import { useCallback, useEffect, useState } from 'react';
 import { CreditCard, Download, Loader2 } from 'lucide-react';
 import {
@@ -38,13 +39,17 @@ const ESTADO_FACTURA: Record<string, string> = { paid: 'Pagada', open: 'Pendient
 
 type Cambio = 'anual' | 'estudio';
 
+export type ImporteSegunStripe = Pick<MiSuscripcionApi, 'importePeriodoCents' | 'rebajaPlanPct' | 'intervalo' | 'accesoHasta'>;
+
 export function MiSuscripcion({
-  ocultarEstudio = false, onCambio, className,
+  ocultarEstudio = false, onCambio, onImporte, className,
 }: {
   /** Quien paga complementos aparte ya tiene su propio «Pasar a Estudio» (components/billing/complementos). */
   ocultarEstudio?: boolean;
   /** Tras un cambio confirmado por el servidor: la pantalla vuelve a leer su estado. */
   onCambio?: () => void;
+  /** Lo que se paga cada periodo según Stripe, con sus descuentos (estable: es dependencia de la carga). */
+  onImporte?: (importe: ImporteSegunStripe) => void;
   className?: string;
 }) {
   const [d, setD] = useState<MiSuscripcionApi | null>(null);
@@ -53,6 +58,8 @@ export function MiSuscripcion({
   const [trabajando, setTrabajando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cancelar, setCancelar] = useState(false);
+  // Sin elegir nada vale lo mismo que «Prefiero no responder».
+  const [motivo, setMotivo] = useState('');
   const [cambio, setCambio] = useState<Cambio | null>(null);
   const [previa, setPrevia] = useState<VistaPreviaCambio | { error: string } | null>(null);
   const [aplicando, setAplicando] = useState(false);
@@ -64,7 +71,8 @@ export function MiSuscripcion({
       return;
     }
     setSinDatos(false); setSinSuscripcion(false); setD(r);
-  }, []);
+    onImporte?.(r);
+  }, [onImporte]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void cargar(); }, [cargar]);
@@ -89,6 +97,9 @@ export function MiSuscripcion({
   const plan = d.plan && d.plan in PLAN_INFO ? PLAN_INFO[d.plan as Plan].nombre : 'Tu plan';
   const complementos = d.complementos.filter((a): a is Addon => a in ADDONS).map((a) => ADDONS[a].nombre);
   const periodo = d.intervalo === 'anual' ? 'al año' : 'al mes';
+  // Para el diálogo de baja: lo último que se cobró de verdad y lo que quede por pagar.
+  const ultimoCobro = d.facturas.find((f) => f.estado === 'paid' && f.cobradoCents > 0);
+  const pendiente = d.facturas.find((f) => f.estado === 'open');
 
   async function abrirTarjeta() {
     setError(null); setTrabajando('tarjeta');
@@ -99,7 +110,7 @@ export function MiSuscripcion({
 
   async function aplicarBaja(accion: 'programar' | 'reactivar') {
     setError(null); setTrabajando(accion);
-    const r = await cambiarBaja(accion);
+    const r = await cambiarBaja(accion, accion === 'programar' ? motivo : undefined);
     setTrabajando(null);
     if ('error' in r) { setError(r.error); return; }
     await cargar(); onCambio?.();
@@ -117,6 +128,7 @@ export function MiSuscripcion({
 
   const a = d.acciones;
   const verEstudio = a.pasarAEstudio && !ocultarEstudio;
+  const ayuda = ayudaDeBaja(motivo);
   const previaLista = previa && !('error' in previa) ? previa : null;
 
   return (
@@ -153,9 +165,9 @@ export function MiSuscripcion({
         </div>
         <div>
           <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {d.estado === 'baja_programada' ? 'Acceso hasta' : 'Próxima renovación'}
+            {d.accesoHasta ? 'Acceso hasta' : 'Próxima renovación'}
           </dt>
-          <dd className="mt-1 text-[14.5px] font-semibold text-foreground">{dia(d.estado === 'baja_programada' ? d.accesoHasta : d.proximaRenovacion) ?? '—'}</dd>
+          <dd className="mt-1 text-[14.5px] font-semibold text-foreground">{dia(d.accesoHasta ?? d.proximaRenovacion) ?? '—'}</dd>
         </div>
         <div>
           <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Método de pago</dt>
@@ -190,7 +202,7 @@ export function MiSuscripcion({
       )}
       {error && <p role="alert" className="mt-3 text-[13px] text-destructive">{error}</p>}
       <p className="mt-3 text-[12.5px] text-muted-foreground">
-        Bajar de plan o pasar de anual a mensual se programa para el final del periodo desde «Facturas, tarjeta y cambio de plan», sin ningún cobro.
+        {AYUDA_PLAN_Y_COSTE}
       </p>
 
       <div className="mt-6 border-t border-border pt-5">
@@ -226,10 +238,31 @@ export function MiSuscripcion({
       <ConfirmDialog
         open={cancelar} onOpenChange={setCancelar} destructivo
         titulo="¿Cancelar tu suscripción?"
-        descripcion={`Seguirás teniendo todo hasta el ${dia(d.proximaRenovacion) ?? 'final del periodo ya pagado'} y no se te cobrará más. Puedes reactivarla cuando quieras antes de esa fecha.`}
+        descripcion={`Seguirás teniendo todo hasta el ${dia(d.proximaRenovacion) ?? 'final del periodo ya pagado'} y no habrá más renovaciones. Si queda algún importe pendiente, se cobra igualmente. Puedes reactivarla antes de esa fecha.`}
         textoConfirmar="Sí, cancelar al final del periodo" textoCancelar="Mantener mi suscripción"
         onConfirm={() => void aplicarBaja('programar')}
-      />
+      >
+        {d.esCadena && <p className="text-[13.5px] font-semibold text-foreground">La baja es de toda la cadena: afecta a todas tus sedes.</p>}
+        {ultimoCobro && (
+          <p className="text-[13.5px] text-foreground">Último cobro: <strong>{dinero(ultimoCobro.cobradoCents, ultimoCobro.moneda)}</strong> el {dia(ultimoCobro.fecha)}.</p>
+        )}
+        {pendiente && (
+          <p role="alert" className="text-[13.5px] text-warning">Tienes una factura sin pagar de {dinero(pendiente.pendienteCents, pendiente.moneda)}: la baja no la anula.</p>
+        )}
+        <fieldset className="text-[13.5px]">
+          <legend className="font-semibold text-foreground">¿Por qué te vas? (opcional)</legend>
+          {MOTIVOS_BAJA.map((m) => (
+            <label key={m.codigo} className="mt-2 flex items-center gap-2 text-foreground">
+              <input type="radio" name="motivo-baja" value={m.codigo} checked={motivo === m.codigo} onChange={() => setMotivo(m.codigo)} />
+              {m.texto}
+            </label>
+          ))}
+        </fieldset>
+        {ayuda && <p className="rounded-xl bg-muted px-3 py-2 text-[12.5px] text-foreground" aria-live="polite">{ayuda}</p>}
+        <p className="text-[12.5px] text-muted-foreground">
+          <a href="/suscripcion#exportar-datos" target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2">Descargar mis datos antes de irme</a> ({d.esCadena ? 'solo los de esta sede; ' : ''}se abre aparte). También puedes escribirnos a soporte@tentare.app.
+        </p>
+      </ConfirmDialog>
 
       <Dialog open={cambio !== null} onOpenChange={(v) => { if (!v && !aplicando) setCambio(null); }}>
         <DialogContent className="max-w-md" showCloseButton={false}>

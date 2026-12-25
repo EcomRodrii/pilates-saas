@@ -1,12 +1,13 @@
 'use client';
 
+import { useSegundoPasoNetwork } from '@/lib/auth/segundo-paso-network';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Check, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { PLAN_ENTITLEMENTS, PLAN_INFO, entitlementsDe, precioMensual, type Plan } from '@/lib/billing/entitlements';
-import { MiSuscripcion } from '@/components/billing/mi-suscripcion';
+import { MiSuscripcion, type ImporteSegunStripe } from '@/components/billing/mi-suscripcion';
 import { Complementos } from '@/components/billing/complementos';
 import { usoDelTope } from '@/lib/billing/uso-tope';
 import { useEstadosClientas } from '@/lib/clientas/use-estados-clientas';
@@ -16,7 +17,10 @@ import { estadoBilling, iniciarSuscripcion, gestionarSuscripcion, completarPagoS
 import { AyudaDePantalla } from '@/components/ayuda/AyudaDePantalla';
 import { SelectorPlan } from '@/components/planes/selector-plan';
 import { SelectorIntervalo } from '@/components/planes/selector-intervalo';
-import { euros, importeDe, type IntervaloUi } from '@/lib/billing/intervalo-ui';
+import { euros, eurosExactos, importeDe, type IntervaloUi } from '@/lib/billing/intervalo-ui';
+import { intencionDe } from '@/lib/alta/intencion-plan';
+import { eurosConOferta } from '@/lib/billing/oferta-fin-de-ano';
+import { AvisoOferta } from './aviso-oferta';
 import { ComparativaPlanes } from '@/components/planes/comparativa-planes';
 import { ExportarDatosEstudio } from '@/components/billing/exportar-datos-estudio';
 import { BorrarDatosEstudio } from '@/components/billing/borrar-datos-estudio';
@@ -125,6 +129,7 @@ function AvisoAlPasarACadena({ opciones }: { opciones: OpcionesDePlan | null | u
       ) : (
         <p className="text-pretty">Si alguna de tus sedes paga ahora Founding Studio o Estudio, ese plan se cancela al activar Cadena, y el mes que ya está pagado no se devuelve.</p>
       )}
+      <p className="mt-1 text-pretty">Si ese plan tenía un descuento de por vida, no pasa a Cadena.</p>
     </div>
   );
 }
@@ -137,10 +142,16 @@ function AvisoAlPasarACadena({ opciones }: { opciones: OpcionesDePlan | null | u
  */
 export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   const { session, loading } = useAuth();
+  // Fuera del armazón del panel: con la verificación en dos pasos sin pasar, sus rutas darían 401.
+  useSegundoPasoNetwork();
   const router = useRouter();
   const [estado, setEstado] = useState<EstadoBilling | null>(null);
   const [cargando, setCargando] = useState(true);
   const [elegido, setElegido] = useState<Plan>('ESTUDIO');
+  // Lo que paga según Stripe (lo trae «Mi suscripción»): con un descuento permanente no es el precio de tarifa.
+  const [segunStripe, setSegunStripe] = useState<Omit<ImporteSegunStripe, 'importePeriodoCents'> & { importePeriodoCents: number | null } | null>(null);
+  // Un cambio hecho en «Complementos» no pasa por «Mi suscripción»: al subir este número, se vuelve a leer de Stripe.
+  const [lecturaStripe, setLecturaStripe] = useState(0);
   // Mensual o anual (solo se ofrece si el servidor dice que el anual está disponible).
   const [intervalo, setIntervalo] = useState<IntervaloUi>('mensual');
   // Cómo paga HOY quien ya paga (lo dice Stripe, no la base de datos).
@@ -154,6 +165,12 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   // Se mira al montar: el efecto de abajo quita `?suscripcion=` de la URL en cuanto lo lee, y después ya no se vería.
   const [visitaASecas] = useState(() =>
     typeof window === 'undefined' ? false : !window.location.search && !window.location.hash);
+  // El plan elegido en la web (`?elegir=ESTUDIO&intervalo=anual`, ver lib/alta/intencion-plan.ts): solo preselecciona.
+  const [deLaWeb] = useState(() => {
+    if (typeof window === 'undefined') return null;
+    const q = new URLSearchParams(window.location.search);
+    return intencionDe(q.get('elegir'), q.get('intervalo'));
+  });
   const [confirmacionAgotada, setConfirmacionAgotada] = useState(false);
   // El botón «Actualizar la tarjeta» de los avisos de impago llega con ?tarjeta=1: abre derecho el
   // cambio de tarjeta (una vez), sin que la propietaria tenga que buscar el botón.
@@ -198,6 +215,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
       // Crecer desde el gratis es Founding Studio de pago, 29 €/mes (fundador, 15-oct-2026), pase lo que pase.
       // Una sede secundaria de una cadena solo puede contratar Cadena (`decidirPlanSuelto`).
       if (e?.opcionesDePlan?.soloCadena) setElegido('CADENA');
+      else if (deLaWeb) { setElegido(deLaWeb.plan); setIntervalo(deLaWeb.intervalo); }
       else if (e?.gratis) setElegido('BASE');
       else if (e?.plan === 'BASE' || e?.plan === 'ESTUDIO' || e?.plan === 'CADENA') setElegido(e.plan);
       setCargando(false);
@@ -207,7 +225,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
     });
     cargar();
     return () => { vivo = false; clearTimeout(espera); };
-  }, [session, retornoCheckout, embebida, router, visitaASecas]);
+  }, [session, retornoCheckout, embebida, router, visitaASecas, deLaWeb]);
 
   // Cómo paga hoy (mensual o anual): solo si ya paga y solo la propietaria. Se lee
   // de Stripe una vez por visita; ante un fallo, «mensual» (lo de siempre).
@@ -222,9 +240,16 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   async function suscribir() {
     setError(null);
     setAccion('suscribir');
-    const r = await iniciarSuscripcion(elegido, estado?.anual ? intervalo : 'mensual');
-    if ('url' in r) window.location.assign(r.url);
-    else { setError(r.error); setAccion(null); }
+    const r = await iniciarSuscripcion(elegido, estado?.anual ? intervalo : 'mensual', estado?.ofertaFinDeAno === true);
+    if ('url' in r) { window.location.assign(r.url); return; }
+    if (r.ofertaAcabada) setEstado((e) => (e ? { ...e, ofertaFinDeAno: false } : e));
+    setError(r.error); setAccion(null);
+  }
+
+  // El importe de antes ya no vale: hasta que llegue el nuevo se enseña el de tarifa. El descuento y el periodo no han cambiado.
+  function releerDeStripe() {
+    setSegunStripe((s) => (s ? { ...s, importePeriodoCents: null } : s));
+    setLecturaStripe((n) => n + 1);
   }
 
   async function completarPago() {
@@ -287,7 +312,12 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   // sede secundaria de una cadena: solo Cadena, y se dice por qué.
   const opciones = estado?.opcionesDePlan;
   const soloCadena = opciones?.soloCadena === true;
+  const conOferta = estado?.ofertaFinDeAno === true;
+  // El de «Mi suscripción» se relee tras cada cambio; el otro solo al entrar (al pasar a anual decía «290 € al mes»).
+  const intervaloPagado = segunStripe?.intervalo ?? intervaloActual;
 
+  const concedido = estado?.gestionCobro === 'concedido';
+  const deOtra = estado?.gestionCobro === 'de-otra';
   const fecha = fechaLarga;
 
   // Prueba terminada: la pantalla de bloqueo, con el marco de la de Shopify (#2958). Solo en la pantalla
@@ -296,6 +326,10 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
 
   const textoEstado = gratis
     ? 'Gratis mientras tu estudio crece. Cuando pase de los límites, eliges cómo seguir en un momento.'
+    : yaPaga && concedido
+    ? 'Plan concedido por Tentare: no se te cobra nada.'
+    : yaPaga && deOtra
+    ? 'Tu sede va con el plan Cadena: la suscripción la gestiona quien contrató la cadena.'
     : yaPaga && enImpago
     ? 'Tu último cobro no ha salido. Actualiza la tarjeta en «Facturas, tarjeta y cambio de plan» para ponerte al día.'
     : yaPaga
@@ -380,6 +414,26 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
           </div>
         )}
 
+        {/* Impago definitivo: ni contratar otra ni dar de baja se puede; el portal de Stripe es la salida. */}
+        {!cargando && estado?.subscriptionStatus === 'unpaid' && deOtra && (
+          <p className="mb-5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
+            Hay un cobro pendiente del plan Cadena. Lo resuelve quien contrató la cadena.
+          </p>
+        )}
+        {!cargando && estado?.subscriptionStatus === 'unpaid' && estado.esPropietaria && !deOtra && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
+            <span>No hemos podido cobrar tu suscripción. Paga la factura pendiente o cambia la tarjeta para recuperarla.</span>
+            <button
+              type="button"
+              onClick={() => void abrirPortal()}
+              disabled={accion !== null}
+              className="rounded-lg border border-current px-3 py-1.5 font-semibold disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {accion === 'portal' ? 'Abriendo…' : 'Ver mis facturas'}
+            </button>
+          </div>
+        )}
+
         {!cargando && !stripeListo && !activo && (
           <div className="mb-5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
             Todavía no se puede contratar desde aquí: estamos terminando de configurar los pagos por nuestro lado.
@@ -408,8 +462,8 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
           <div className="flex flex-col gap-4">
             <CabeceraPlanGratis />
             <UsoPlanGratis gratis={gratis} />
-            <section aria-label={seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'} className="rounded-t-card border border-border bg-card p-5 shadow-t-card sm:p-6">
-              <h2 className="text-[16px] font-semibold text-foreground">{seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'}</h2>
+            <section aria-label={deLaWeb ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'} className="rounded-t-card border border-border bg-card p-5 shadow-t-card sm:p-6">
+              <h2 className="text-[16px] font-semibold text-foreground">{deLaWeb ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'}</h2>
               <p className="text-[12.5px] text-muted-foreground">{seHaPasado ? 'Sin límites de reservas y sin permanencia. Mira qué incluye cada plan antes de elegir.' : 'Sin permanencia. Si un día pasas de los límites, te lo decimos antes.'}</p>
               {/* Crecer es Founding Studio de pago, 29 €/mes y lo mismo sin límites (fundador, 15-oct-2026:
                   «cuando pasa de esos limites cuesta 29€»): va el primero y elegido, también dentro del gratis.
@@ -439,6 +493,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                 ))}
               </div>
               {elegido === 'CADENA' && <div className="mt-4"><AvisoAlPasarACadena opciones={opciones} /></div>}
+              {conOferta && <div className="mt-4"><AvisoOferta importe={importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual')} cada={estado?.anual && intervalo === 'anual' ? 'año' : 'mes'} /></div>}
               {esPropietaria ? (
                 <>
                   <button
@@ -447,7 +502,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                     className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-[15px] font-bold text-brand-foreground transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:w-auto"
                   >
                     {accion === 'suscribir' && <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                    {accion === 'suscribir' ? 'Redirigiendo a Stripe…' : `Pasarme a ${PLAN_INFO[elegido].nombre} · ${euros(importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual'))} €/${estado?.anual && intervalo === 'anual' ? 'año' : 'mes'}`}
+                    {accion === 'suscribir' ? 'Redirigiendo a Stripe…' : `Pasarme a ${PLAN_INFO[elegido].nombre} · ${(conOferta ? eurosConOferta : euros)(importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual'))} €/${estado?.anual && intervalo === 'anual' ? 'año' : 'mes'}`}
                   </button>
                   <p className="mt-2 text-[12.5px] text-muted-foreground">Tus datos y tu app siguen igual. Puedes cancelar cuando quieras desde esta misma pantalla.</p>
                 </>
@@ -467,16 +522,24 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                   <span className="text-[26px] font-extrabold tracking-tight text-foreground">
                     <NombrePlan plan={(estado?.plan as Plan) ?? 'BASE'} />
                   </span>
-                  <span className="text-[15px] font-semibold text-muted-foreground tabular-nums">
-                    {euros(importeDe(precioMensual((estado?.plan as Plan) ?? 'BASE', estado?.complementos?.pagaAparte ? estado.complementos.contratados : []), intervaloActual))}€
-                  </span>
+                  {!concedido && !deOtra && <span className="text-[15px] font-semibold text-muted-foreground tabular-nums">
+                    {segunStripe && segunStripe.importePeriodoCents !== null
+                      ? eurosExactos(segunStripe.importePeriodoCents / 100)
+                      : euros(importeDe(precioMensual((estado?.plan as Plan) ?? 'BASE', estado?.complementos?.pagaAparte ? estado.complementos.contratados : []), intervaloPagado))}€
+                  </span>}
                 </div>
                 {/* «al mes, IVA incluido» literal: es la frase que pidió P2-20
                     («es mi factura mensual, quiero ver 249 €, la fecha y la
                     tarjeta») y que su test fija. */}
-                <p className="mt-1 text-[13.5px] text-muted-foreground">{intervaloActual === 'anual' ? 'al año, IVA incluido' : 'al mes, IVA incluido'} · sin permanencia</p>
+                {concedido
+                  ? <p className="mt-1 text-[13.5px] text-muted-foreground">Concedido por Tentare · sin cobros. Si ves un cargo, escríbenos a soporte@tentare.app.</p>
+                  : !deOtra && <p className="mt-1 text-[13.5px] text-muted-foreground">{intervaloPagado === 'anual' ? 'al año, IVA incluido' : 'al mes, IVA incluido'} · sin permanencia</p>}
               </div>
-              {enImpago ? (
+              {segunStripe?.accesoHasta ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1.5 text-[12.5px] font-bold text-warning">
+                  Baja programada
+                </span>
+              ) : enImpago ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/10 px-3 py-1.5 text-[12.5px] font-bold text-warning">
                   Cobro pendiente
                 </span>
@@ -489,14 +552,22 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
 
             <UsoDelPlan estado={estado} className="mt-4 border-t border-border pt-4" />
 
-            {fecha(estado?.periodoTermina) && (
+            {segunStripe?.accesoHasta ? (
+              <p className="mt-4 border-t border-border pt-4 text-[13.5px] text-muted-foreground">
+                Tienes acceso hasta el <strong className="text-foreground">{fecha(segunStripe.accesoHasta)}</strong>. No habrá más renovaciones.
+              </p>
+            ) : !concedido && fecha(estado?.periodoTermina) && (
               <p className="mt-4 border-t border-border pt-4 text-[13.5px] text-muted-foreground">
                 {primerCobro ? 'Primer cobro el ' : 'Próximo cobro el '}
                 <strong className="text-foreground">{fecha(estado?.periodoTermina)}</strong>
               </p>
             )}
 
-            {esPropietaria ? (
+            {concedido ? null : deOtra ? (
+              <p className="mt-5 rounded-xl bg-muted px-4 py-3 text-[13.5px] text-muted-foreground">
+                La suscripción la gestiona quien contrató la cadena.
+              </p>
+            ) : esPropietaria ? (
               <>
                 <button
                   onClick={() => abrirPortal()}
@@ -515,23 +586,29 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
             )}
           </div>
             {/* «Mi suscripción»: lo que paga, su tarjeta, sus facturas y lo que puede cambiar (Stripe, en vivo). */}
-            {esPropietaria && (
+            {esPropietaria && !concedido && !deOtra && (
               <MiSuscripcion
+                key={lecturaStripe}
                 className="mt-6"
+                onImporte={setSegunStripe}
                 ocultarEstudio={Boolean(estado?.complementos?.pagaAparte)}
                 onCambio={() => { void estadoBilling().then((e) => { if (e) setEstado(e); }); }}
               />
             )}
             {/* Los complementos de Founding, solo para quien los paga aparte. */}
-            {estado?.complementos?.pagaAparte && (
+            {estado?.complementos?.pagaAparte && !concedido && !deOtra && (
               <Complementos
                 className="mt-6"
                 contratados={estado.complementos.contratados}
                 disponibles={estado.complementos.disponibles}
                 esPropietaria={esPropietaria}
-                intervalo={intervaloActual}
-                onCambio={(addons) => setEstado((e) => (e && e.complementos ? { ...e, complementos: { ...e.complementos, contratados: addons } } : e))}
-                onPlanCambiado={() => { void estadoBilling().then((e) => { if (e) setEstado(e); }); }}
+                intervalo={intervaloPagado}
+                rebajaPlanPct={segunStripe?.rebajaPlanPct}
+                onCambio={(addons) => {
+                  setEstado((e) => (e && e.complementos ? { ...e, complementos: { ...e.complementos, contratados: addons } } : e));
+                  releerDeStripe();
+                }}
+                onPlanCambiado={() => { releerDeStripe(); void estadoBilling().then((e) => { if (e) setEstado(e); }); }}
               />
             )}
           </>
@@ -550,6 +627,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
 
             <div className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
               {elegido === 'CADENA' && <div className="mb-4"><AvisoAlPasarACadena opciones={opciones} /></div>}
+              {conOferta && <AvisoOferta importe={importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual')} cada={estado?.anual && intervalo === 'anual' ? 'año' : 'mes'} />}
               {esPropietaria ? (
                 <>
                   <button
@@ -558,7 +636,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-[15px] font-bold text-brand-foreground transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
                   >
                     {accion === 'suscribir' && <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                    {accion === 'suscribir' ? 'Redirigiendo a Stripe…' : `Continuar con ${PLAN_INFO[elegido].nombre} · ${euros(importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual'))}€/${estado?.anual && intervalo === 'anual' ? 'año' : 'mes'}`}
+                    {accion === 'suscribir' ? 'Redirigiendo a Stripe…' : `Continuar con ${PLAN_INFO[elegido].nombre} · ${(conOferta ? eurosConOferta : euros)(importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual'))}€/${estado?.anual && intervalo === 'anual' ? 'año' : 'mes'}`}
                   </button>
                   <p className="mt-2.5 text-center text-[12.5px] text-muted-foreground">
                     {enPrueba

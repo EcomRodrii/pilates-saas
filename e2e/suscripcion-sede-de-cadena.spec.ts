@@ -60,6 +60,9 @@ async function checkout(page: Page, respuesta: { status: number; body: unknown }
   return planes;
 }
 
+// La oferta de fin de año no se hereda (Cadena es otra suscripción): el aviso acaba siempre diciéndolo.
+const SIN_DESCUENTO = 'Si ese plan tenía un descuento de por vida, no pasa a Cadena.';
+
 test('sede secundaria: solo se ofrece Cadena, dice por qué, y es lo que se paga', async ({ page }) => {
   await andamiaje(page);
   await conEstado(page, { ...SIN_PLAN, opcionesDePlan: { soloCadena: true, sueltosQueCancelaCadena: [] } });
@@ -93,7 +96,7 @@ test('sede secundaria con la principal pagando Founding Studio: antes de pagar, 
   await expect(aviso).toBeVisible({ timeout: 30_000 });
   await expect(aviso).toHaveText(
     'El plan Founding Studio de tu sede «Sede Centro», de 29 €/mes, se cancela al activar Cadena: dejas de pagarlo desde ese momento, '
-    + 'y el mes que ya has pagado (hasta el 3 de noviembre de 2026) no se devuelve.',
+    + 'y el mes que ya has pagado (hasta el 3 de noviembre de 2026) no se devuelve.' + SIN_DESCUENTO,
   );
   // Va ANTES del botón de pagar.
   const caja = await aviso.boundingBox();
@@ -121,7 +124,7 @@ test('estudio en el plan gratis: el aviso sale solo al elegir Cadena, y con su p
   const aviso = page.getByRole('note', { name: 'Al activar Cadena' });
   await expect(aviso).toHaveText(
     'Tu plan Founding Studio, de 29 €/mes, se cancela al activar Cadena. Su primer pago todavía se está procesando '
-    + 'y cancelar no lo detiene: si llega a cobrarse, ese mes no se devuelve.',
+    + 'y cancelar no lo detiene: si llega a cobrarse, ese mes no se devuelve.' + SIN_DESCUENTO,
   );
   // Cancelar no para un cobro en vuelo: no se promete que deje de cobrarse.
   await expect(aviso).not.toContainText('dejas de pagarlo');
@@ -153,7 +156,7 @@ test('si el servidor no pudo leer las sedes, al elegir Cadena lo dice en condici
   await page.goto('/suscripcion#tu-plan');
   await page.getByRole('radio', { name: /^Plan Cadena/ }).click({ timeout: 30_000 });
   await expect(page.getByRole('note', { name: 'Al activar Cadena' })).toHaveText(
-    'Si alguna de tus sedes paga ahora Founding Studio o Estudio, ese plan se cancela al activar Cadena, y el mes que ya está pagado no se devuelve.',
+    'Si alguna de tus sedes paga ahora Founding Studio o Estudio, ese plan se cancela al activar Cadena, y el mes que ya está pagado no se devuelve.' + SIN_DESCUENTO,
   );
 });
 

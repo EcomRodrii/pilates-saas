@@ -1,5 +1,6 @@
 'use client';
 
+import { METADATO_PLAN, destinoConIntencion, guardarParaVolver, intencionDe, intencionDelMetadato, recogerAlVolver, alAlta, type IntencionPlan } from '@/lib/alta/intencion-plan';
 import { useState, useEffect, useId, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowLeftRight } from 'lucide-react';
@@ -14,6 +15,8 @@ import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { GoogleIcon } from '@/components/icons/brand-icons';
 import { EstilosLoginNuevo, LoginNuevoTarjeta } from '@/components/auth/login-nuevo-tarjeta';
 import { OtpVerificacion } from '@/components/auth/otp-verificacion';
+import { EntrarConCodigo } from '@/components/auth/entrar-con-codigo';
+import { MarcoAcceso } from '@/components/auth/marco-acceso';
 import { avisarProgresoAlta } from '@/lib/alta/progreso-cliente';
 import { recordarEmailOtpPendiente, leerEmailOtpPendiente, olvidarEmailOtpPendiente } from '@/lib/auth/otp-pendiente';
 import { normalizarNombreDeGoogle } from '@/lib/auth/normalizar-nombre-google';
@@ -34,6 +37,8 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   // campo del formulario) para poder volver a "cambiar correo" sin perder lo
   // que la persona ya había escrito antes de enviarlo.
   const [emailOtp, setEmailOtp] = useState<string | null>(null);
+  // Entrar sin contraseña: quien se dio de alta con un código (un instructor invitado) no tiene ninguna.
+  const [conCodigo, setConCodigo] = useState(false);
   // Autenticó bien, pero esta identidad no tiene NADA en Software — sí tiene
   // perfil de Network. Nunca se le concede el panel: se le dice la verdad y
   // se cierra la sesión que se acaba de abrir (ver el bloque de abajo).
@@ -99,6 +104,14 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   // La guarda va en un ref y no en estado: tiene que cerrar la puerta en el
   // mismo tick, antes del primer await, o dos disparos seguidos se cuelan igual.
   const yaArrancado = useRef(false);
+
+  // El plan elegido en la web antes de pasar por aquí (ver lib/alta/intencion-plan.ts).
+  const planElegido = useRef<IntencionPlan | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const vuelta = recogerAlVolver();
+    planElegido.current = intencionDe(q.get('plan'), q.get('intervalo')) ?? vuelta ?? planElegido.current;
+  }, []);
 
   // `?alta=1` lo pone /invitacion, que ya sabe que esta persona NO tiene cuenta.
   // Lo mandaba desde el principio y nadie lo leía: la invitada aterrizaba en
@@ -167,6 +180,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   async function conectarConGoogle() {
     setError(''); setInfo('');
     setConectandoGoogle(true);
+    guardarParaVolver(planElegido.current);
     const { error } = await signInWithGoogle();
     // Solo llegamos aquí si gotrue rechazó ANTES de redirigir a Google — en
     // el caso feliz esta pestaña ya ha navegado fuera.
@@ -176,6 +190,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   async function conectarConApple() {
     setError(''); setInfo('');
     setConectandoApple(true);
+    guardarParaVolver(planElegido.current);
     const { error } = await signInWithApple();
     if (error) {
       // Proveedor sin configurar en Supabase: se dice en cristiano, sin el JSON de gotrue.
@@ -222,6 +237,8 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       const pending = user.user_metadata?.pending_studio as
         | { nombre: string; ciudad?: string; telefono?: string; comoNosConocio?: string; plan?: 'BASE' | 'ESTUDIO' | 'CADENA' }
         | undefined;
+      // Con el alta pendiente, el plan puede venir solo en la cuenta (enlace del correo).
+      if (pending) planElegido.current ??= intencionDelMetadato(user.user_metadata?.[METADATO_PLAN]);
       if (pending) {
         const newStudio = await dbCreateStudio({ ...pending, ownerAuthUserId: user.id });
         // ⚠️ La metadata SOLO se limpia si el estudio se creó de verdad. Antes
@@ -234,7 +251,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         // debajo, desde que se corrigió allí.
         if (newStudio) {
           setCurrentStudioId(newStudio.id);
-          await supabase.auth.updateUser({ data: { pending_studio: null } });
+          await supabase.auth.updateUser({ data: { pending_studio: null, [METADATO_PLAN]: null } });
           // Mismo evento que `/crear-estudio` emite al crear el estudio en el
           // camino feliz — esta es la recuperación de una alta que se había
           // quedado a medias, y el embudo no debe distinguir por qué puerta
@@ -418,11 +435,10 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         setError('');
         setInfo('Esta cuenta todavía no tiene un estudio en Tentare. Te llevamos a crearlo…');
         await new Promise<void>(seguir => setTimeout(seguir, 1800));
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: tras autenticar, la página siguiente tiene que leer la sesión recién creada desde el servidor.
-        window.location.href = '/crear-estudio';
+        window.location.href = alAlta(planElegido.current);
         return;
       }
-      window.location.href = resultado?.destino ?? '/dashboard';
+      window.location.href = destinoConIntencion(resultado?.destino, planElegido.current);
     });
   }, [session, user, loading]);
 
@@ -468,8 +484,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         .then(j => (typeof j?.esDelEquipo === 'boolean' ? j.esDelEquipo : null))
         .catch(() => null);
       if (esDelEquipo === false) {
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- navegación completa, igual que el resto de salidas de esta pantalla.
-        window.location.href = '/crear-estudio';
+        window.location.href = alAlta(planElegido.current);
         return;
       }
     }
@@ -534,6 +549,25 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
 
   // Login nuevo: mientras se lee la sesión ya está el fondo oscuro (sin destello blanco); el logo y la tarjeta entran después.
   if (loading) return nuevo ? <div className="ln-marco"><EstilosLoginNuevo /></div> : null;
+
+  // Entrar con un código lleva el mismo marco que la invitación. Los avisos de cuenta siguen mandando.
+  if (conCodigo && !rechazoInvitacion && !cuentaDeNetwork && !emailOtp) {
+    return (
+      <MarcoAcceso>
+        <div className="tarjeta-acceso">
+          <h1 className="text-[17px] font-bold text-foreground">Entrar con un código</h1>
+          {/* Al verificar, el efecto de arriba ve la sesión y decide a dónde va la cuenta. */}
+          {/* Si la cuenta no sirve aquí, se dice y el formulario vuelve al principio para probar otra. */}
+          <EntrarConCodigo key={error} onEntrado={() => {}} />
+          {error && <p role="alert" className="text-[13px] text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
+          {info && <p role="status" className="text-[13px] bg-muted text-foreground rounded-lg px-3 py-2">{info}</p>}
+          <button type="button" onClick={() => setConCodigo(false)} className="text-[12.5px] text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            Volver a entrar con contraseña
+          </button>
+        </div>
+      </MarcoAcceso>
+    );
+  }
 
   return (
     <div
@@ -615,6 +649,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           />
         ) : (
         nuevo ? (
+        <>
         <LoginNuevoTarjeta
           modo={modo}
           paso={paso}
@@ -639,6 +674,13 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           onRecuperar={() => void pedirEnlaceDeRecuperacion()}
           onCambiarModo={(m) => { setModo(m); setPaso('correo'); setError(''); setInfo(''); }}
         />
+        {modo === 'entrar' && (
+          <button type="button" onClick={() => { setError(''); setInfo(''); setConCodigo(true); }} data-testid="login-con-codigo"
+            className="mt-4 w-full text-center text-[13.5px] font-medium text-white/85 hover:text-white hover:underline">
+            Entrar con un código al correo
+          </button>
+        )}
+        </>
         ) : (
         <>
         {/* Card */}
@@ -741,6 +783,13 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
             )}
           </form>
         </div>
+
+        {modo === 'entrar' && (
+          <button type="button" onClick={() => { setError(''); setInfo(''); setConCodigo(true); }} data-testid="login-con-codigo"
+            className="mt-4 w-full text-center text-[13px] font-semibold text-[#3A3A34] hover:underline">
+            Entrar con un código al correo
+          </button>
+        )}
 
         <p data-fuera-manager className="text-center text-[12px] text-[#A8A89F] mt-5">
           {modo === 'entrar' ? (

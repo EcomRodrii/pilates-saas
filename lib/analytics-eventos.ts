@@ -19,6 +19,11 @@ export type EventoAnalitica =
   | { nombre: 'pago_completado'; props: { importe_centimos: number; via: 'checkout' | 'off_session' | 'terminal' | 'sepa' | 'bizum' } }
   // El estado de la suscripción del estudio al SaaS cambió (alta/renovación/impago/baja).
   | { nombre: 'suscripcion_cambiada'; props: { plan: string | null; estado: string } }
+  // La propietaria programa la baja de su suscripción. `motivo` es un código cerrado (mi-suscripcion/motivos.ts).
+  | { nombre: 'baja_programada'; props: { plan: string | null; intervalo: string | null; motivo: string } }
+  | { nombre: 'baja_reactivada'; props: { plan: string | null; intervalo: string | null } }
+  // Se abre la pantalla de pago de la suscripción (sin cobro todavía). El cobrado es `suscripcion_cambiada`.
+  | { nombre: 'suscripcion_checkout_iniciado'; props: { plan: string; intervalo: string; oferta: boolean } }
   // Un pack de consultas del asistente pagado y acreditado (100/300/1000).
   | { nombre: 'ia_pack_comprado'; props: { unidades: number } }
   // Una reserva quedó CONFIRMADA (nunca lista de espera/pendiente). Señal de
@@ -94,6 +99,9 @@ type PropsDe<N extends EventoAnalitica['nombre']> = Extract<EventoAnalitica, { n
 export const PROPS_PERMITIDAS = {
   pago_completado: ['importe_centimos', 'via'],
   suscripcion_cambiada: ['plan', 'estado'],
+  baja_programada: ['plan', 'intervalo', 'motivo'],
+  baja_reactivada: ['plan', 'intervalo'],
+  suscripcion_checkout_iniciado: ['plan', 'intervalo', 'oferta'],
   ia_pack_comprado: ['unidades'],
   reserva_completada: ['con_spot_elegido'],
   review_boost_eligible: [],
