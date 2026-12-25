@@ -54,7 +54,7 @@ const AHORA = new Date('2026-09-29T09:55:00.000Z');
 const actor: Actor = { uid: 'u1', rol: 'PROPIETARIO', studioId: 'st', origen: 'PANEL', puedeAprobar: true };
 
 function montar(pasaLista: boolean, activa = true) {
-  const reserva: Fila = { id: 'res', studio_id: 'st', socio_id: 'soc', sesion_id: 'ses', estado: 'CONFIRMADA', check_in_en: null, creado_en: null, bono_suscripcion_id: null };
+  const reserva: Fila = { id: 'res', studio_id: 'st', socio_id: 'soc', sesion_id: 'ses', estado: 'CONFIRMADA', check_in_en: null, creado_en: null, bono_suscripcion_id: null, asistencia_correccion: null };
   const tablas: Record<string, Fila[]> = {
     studios: [{ id: 'st', control_acceso_qr: true, requiere_checkin_qr: pasaLista, bloquear_reserva_impago: false }],
     sesiones: [{ id: 'ses', studio_id: 'st', inicio: '2026-09-29T10:00:00.000Z', fin: '2026-09-29T11:00:00.000Z', cancelada: false, tipo_clase_id: null, sala_id: null, instructor_id: null }],
@@ -65,14 +65,16 @@ function montar(pasaLista: boolean, activa = true) {
   const roto = { historial: false, impago: false, puerta: false };
   const admin = baseFalsa(tablas, roto) as unknown as Parameters<typeof escanearQr>[0];
   const marcadas: string[] = [];
+  const alLeer: (boolean | undefined)[] = [];
   let falla = false;
   let aperturas = 0;
   const marcadores: Marcadores = {
     tienePuerta: async () => true,
     abrirPuerta: async () => { if (roto.puerta) return 'fallo'; aperturas += 1; return 'abierta'; },
-    marcar: async (id) => {
+    marcar: async (id, sinPulsar) => {
       if (falla) return { ok: false, error: 'no se pudo' };
       marcadas.push(id);
+      alLeer.push(sinPulsar);
       reserva.estado = 'ASISTIDA';
       return { ok: true };
     },
@@ -83,7 +85,7 @@ function montar(pasaLista: boolean, activa = true) {
     return r as RespuestaEscaneo;
   };
   return {
-    leer, marcadas,
+    leer, marcadas, alLeer,
     abrir: (escaneoId: number, como: Partial<Actor> = {}, ahora: Date = AHORA) =>
       abrirPuertaTrasEscaneo(admin, { ...actor, ...como }, marcadores, { escaneoId, ahora }),
     roto, tablas,
@@ -91,7 +93,7 @@ function montar(pasaLista: boolean, activa = true) {
     dejarPasar: (escaneoId: number) => decidirEscaneo(admin, actor, marcadores, { escaneoId, decision: 'DEJAR_PASAR', ahora: AHORA }),
     marcarDesdeLista: () => { reserva.estado = 'ASISTIDA'; },
     /** «Deshacer asistencia» (o quitarla desde la lista): la reserva vuelve a CONFIRMADA. */
-    deshacer: () => { reserva.estado = 'CONFIRMADA'; },
+    deshacer: () => { reserva.estado = 'CONFIRMADA'; reserva.asistencia_correccion = 'ASISTENCIA_QUITADA'; },
     fallar: (v: boolean) => { falla = v; },
   };
 }
@@ -106,7 +108,10 @@ test('tras «Deshacer asistencia», releer el mismo QR avisa y no vuelve a marca
   assert.equal(otra.motivo, 'YA_ENTRO');
   assert.ok(otra.yaEntroEn);
   assert.equal(otra.asistenciaMarcada, false);
+  assert.equal(otra.porMarcar, true);
   assert.deepEqual(m.marcadas, ['res']);
+  // La primera la marcó la lectura sola: se le dice al que marca, para que no reponga lo que alguien quite.
+  assert.deepEqual(m.alLeer, [true]);
   // Y las siguientes igual: la lectura que avisó no «libera» la reserva.
   assert.equal((await m.leer()).motivo, 'YA_ENTRO');
   assert.deepEqual(m.marcadas, ['res']);
@@ -138,6 +143,34 @@ test('asistencia puesta desde la lista, escaneada y quitada: el QR no la vuelve 
   m.deshacer();
   assert.equal((await m.leer()).motivo, 'YA_ENTRO');
   assert.deepEqual(m.marcadas, []);
+});
+
+test('marcada a mano y quitada sin haberla escaneado nunca: el QR tampoco la marca solo, ofrece confirmarlo', async () => {
+  for (const pasaLista of [true, false]) {
+    const m = montar(pasaLista);
+    m.marcarDesdeLista();
+    m.deshacer();
+    for (let vez = 0; vez < 3; vez += 1) {
+      const r = await m.leer();
+      assert.equal(r.veredicto, 'PERMITIDO');
+      assert.equal(r.porMarcar, true);
+      assert.equal(r.asistenciaMarcada, false);
+      assert.equal(r.asistenciaAlTerminar, false, 'no promete que se marcará sola');
+    }
+    assert.deepEqual(m.marcadas, []);
+  }
+});
+
+test('sin haber quitado nada no se ofrece «Marcar asistencia»; con un impago tras quitarla, se marca desde la lista', async () => {
+  const m = montar(true);
+  assert.equal((await m.leer()).porMarcar, undefined);
+  assert.equal((await m.leer()).porMarcar, undefined);
+  m.deshacer();
+  m.tablas.studios[0].bloquear_reserva_impago = true;
+  m.roto.impago = true;
+  const r = await m.leer();
+  assert.equal(r.motivo, 'YA_ENTRO');
+  assert.equal(r.porMarcar, undefined);
 });
 
 test('tras «Dejar pasar», releer dice que ya había entrado en vez de volver a pedir revisión', async () => {
@@ -199,6 +232,34 @@ test('una relectura deja de valer para abrir si la asistencia se marca después'
   const r = await m.abrir(otra.escaneoId!);
   assert.equal('error' in r && r.status, 409);
   assert.equal(m.aperturas(), 0);
+});
+
+test('reponer la asistencia desde la tarjeta no quita la puerta a quien la repone; a otra persona o por la lista sí', async () => {
+  const apuntar = (m: ReturnType<typeof montar>, actor_uid: string, ocurrido_en: string) => {
+    (m.tablas.auditoria_estudio ??= []).push({ studio_id: 'st', tabla: 'reservas', fila_id: 'res', actor_uid, ocurrido_en, contexto: { accion: 'ASISTENCIA_REPUESTA' } });
+  };
+  const releida = async () => {
+    const m = montar(true);
+    await m.leer();
+    m.deshacer();
+    const r = await m.leer();
+    assert.equal(r.porMarcar, true);
+    assert.equal(r.puerta, 'disponible');
+    m.marcarDesdeLista();
+    return { m, id: r.escaneoId! };
+  };
+
+  const suya = await releida();
+  apuntar(suya.m, 'u1', '2026-09-29T09:54:00.000Z');
+  assert.deepEqual(await suya.m.abrir(suya.id), { puerta: 'abierta' });
+  assert.equal(await estadoDe(suya.m.abrir(suya.id, { uid: 'otra' })), 409);
+  assert.equal(suya.m.aperturas(), 1);
+
+  // Una reposición anterior a esta lectura no cuenta.
+  const vieja = await releida();
+  apuntar(vieja.m, 'u1', '2026-09-29T09:00:00.000Z');
+  assert.equal(await estadoDe(vieja.m.abrir(vieja.id)), 409);
+  assert.equal(vieja.m.aperturas(), 0);
 });
 
 test('admitida y después desactivada o impagada: releer no ofrece la puerta', async () => {

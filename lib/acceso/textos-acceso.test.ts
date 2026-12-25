@@ -83,3 +83,8 @@ test('«ya había entrado» con la asistencia sin marcar: se dice, y que releer 
   assert.deepEqual(detallesAcceso('YA_ENTRO', { ...vacio, estadoReserva: 'CONFIRMADA', asistenciaAlTerminar: true }), []);
 });
 
+test('asistencia quitada: en ámbar y diciendo que hay que confirmarla, no que se marque desde la lista', () => {
+  assert.equal(tonoAcceso({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', porMarcar: true }), 'REVISAR');
+  const lineas = detallesAcceso('YA_ENTRO', { avisos: [], estadoReserva: 'CONFIRMADA', porMarcar: true } as unknown as Parameters<typeof detallesAcceso>[1]);
+  assert.deepEqual(lineas, ['Se le quitó la asistencia a esta clase. Márcala solo si está aquí.']);
+});

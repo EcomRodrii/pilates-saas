@@ -105,6 +105,14 @@ export default function ControlDeAccesoPage() {
       const d = await deshacerCheckin(r.reservaId!);
       return d.ok ? { ok: true, datos: null } : { ok: false, error: d.error };
     },
+    // Por la ruta de la lista: es la que deja apuntado quién la vuelve a marcar.
+    marcar: async (r) => {
+      if (!r.clase || !r.reservaId) return { ok: false, error: 'Márcala desde la lista de la clase.' };
+      return postAcceso<unknown>(
+        '/api/gestion/lista', { sesionId: r.clase.id, reservaId: r.reservaId, accion: 'asistio' },
+        'No se ha podido marcar la asistencia.', 'Sin conexión: no se ha guardado.',
+      );
+    },
   };
   const lector = useEscaneoAcceso({
     transporte,
@@ -189,6 +197,8 @@ export default function ControlDeAccesoPage() {
           onDecidir={a => void lector.decidir(a)}
           onElegirClase={id => { setFijada(id); lector.elegirClase(id); }}
           onDeshacer={() => void lector.deshacer()}
+          onMarcar={() => void lector.marcar()}
+          marcando={lector.marcando}
           deshaciendo={lector.deshaciendo}
           deshecha={lector.deshecha}
           onAbrirPuerta={() => void lector.abrirPuerta()}

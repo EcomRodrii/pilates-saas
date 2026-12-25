@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aplicarDecision, aplicarDeshacer, entradaPrevia, seCierraSolo } from './escaneo-reglas.ts';
+import { aplicarDecision, aplicarDeshacer, aplicarMarcado, entradaPrevia, seCierraSolo } from './escaneo-reglas.ts';
 import type { RespuestaDecision, RespuestaEscaneo } from './escanear-servidor.ts';
 
 const base: RespuestaEscaneo = {
@@ -84,3 +84,12 @@ test('entradaPrevia: sin lista vale cualquier entrada admitida; con lista, solo 
   assert.equal(entradaPrevia([fallida, marcada], true), marcada.ocurrido_en);
 });
 
+test('con la asistencia por marcar la tarjeta espera; al confirmarla queda marcada y la puerta como estaba', () => {
+  const r = { veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'sin-kisi', porMarcar: true, asistenciaMarcada: false, estadoReserva: 'CONFIRMADA' } as const;
+  assert.equal(seCierraSolo(r), false);
+  const tras = aplicarMarcado(r as unknown as Parameters<typeof aplicarMarcado>[0]);
+  assert.equal(tras.porMarcar, false);
+  assert.equal(tras.asistenciaMarcada, true);
+  assert.equal(tras.estadoReserva, 'ASISTIDA');
+  assert.equal(tras.puerta, 'sin-kisi');
+});

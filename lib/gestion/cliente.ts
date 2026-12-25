@@ -210,6 +210,11 @@ export function transporteEscaneo(s: SesionGestion, sesionId: string | null): Tr
     const t = await marcarEnLista(s, r.clase.id, r.reservaId, 'deshacer');
     return t.ok ? { ok: true, datos: t.estado } : t;
   };
+  const marcar = async (r: RespuestaEscaneo): Promise<RespuestaAcceso<unknown>> => {
+    if (!r.clase || !r.reservaId) return { ok: false, error: 'Márcala desde la lista de la clase.' };
+    const t = await marcarEnLista(s, r.clase.id, r.reservaId, 'asistio');
+    return t.ok ? { ok: true, datos: t.estado } : t;
+  };
   if (s.capacidades.equipo) {
     return {
       escanear: (lectura, clase) => pedirAcceso<RespuestaEscaneo>(
@@ -223,6 +228,7 @@ export function transporteEscaneo(s: SesionGestion, sesionId: string | null): Tr
         (d) => d.puerta === 'abierta' || d.puerta === 'fallo',
       ),
       deshacer,
+      marcar,
     };
   }
   const sinClase = { ok: false as const, error: 'Abre la clase para escanear.' };
