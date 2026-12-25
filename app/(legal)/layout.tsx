@@ -2,6 +2,7 @@ import { LEGAL } from '@/lib/legal-info';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { IslaWeb } from '@/components/web/IslaWeb';
 import { PieWeb } from '@/components/web/PieWeb';
+import { VolverEnApp } from '@/components/app-manager/VolverEnApp';
 
 // Armazón de las páginas legales públicas (/legal, /privacidad, /terminos,
 // /cookies, /soporte). Vive bajo el RootLayout (html/body/fuentes/providers).
@@ -16,14 +17,16 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
   return (
     <div className="legal-raiz">
       <OrganizationStructuredData />
-      <IslaWeb />
+      {/* En la app Tentare Manager, sin el menú ni el pie de la web comercial: solo el documento y cómo volver. */}
+      <VolverEnApp />
+      <div data-fuera-manager style={{ display: 'contents' }}><IslaWeb /></div>
 
       <main className="legal-doc">
         {children}
         <p className="legal-fecha">© 2026 {LEGAL.marca} · Última actualización: {LEGAL.actualizado}</p>
       </main>
 
-      <PieWeb />
+      <div data-fuera-manager style={{ display: 'contents' }}><PieWeb /></div>
 
       <style>{`
         .legal-raiz { background: var(--w-cream); color: var(--w-texto); min-height: 100vh; font-family: var(--w-fuente); }

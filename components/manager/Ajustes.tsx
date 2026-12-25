@@ -14,6 +14,7 @@ import { useManager } from './contexto';
 import { HojaAcciones } from './hojas';
 import { Cabecera, Pantalla, Seccion } from './piezas';
 
+/** En el navegador, en otra pestaña. En la app se abren dentro, con su «Volver» (`VolverEnApp`). */
 const LEGAL = [
   { href: '/soporte', texto: 'Soporte' },
   { href: '/privacidad', texto: 'Política de privacidad' },
@@ -29,7 +30,7 @@ export function Ajustes() {
       <Seccion titulo="Ayuda y legal" plana>
         {LEGAL.map(({ href, texto }) => (
           <li key={href}>
-            <Link href={href} className="gm-fila gm-fila-boton">
+            <Link href={href} target="_blank" className="gm-fila gm-fila-boton">
               <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
               <ChevronRight aria-hidden size={18} className="gm-chevron" />
             </Link>

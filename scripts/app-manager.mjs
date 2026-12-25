@@ -2,12 +2,15 @@
 //
 //   npm run app:manager                  → compila para el simulador (no necesita cuenta de Apple)
 //   npm run app:manager -- --abrir       → deja el proyecto preparado y lo abre en Xcode; Intro al acabar
+//   npm run app:manager -- --archivar    → la compilación para la App Store, firmada y comprobada, en build/app-manager
+//   npm run app:manager -- --archivar --subir → además la sube a App Store Connect (TestFlight)
 //
 // Toca ficheros VERSIONADOS de ios/ y los devuelve como estaban al terminar, salga bien o mal.
-// ⚠️ No firma, no sube y no envía nada a Apple.
+// ⚠️ `--archivar` firma con la cuenta de Apple y, la primera vez, crea allí el App ID. `--subir` necesita la ficha de
+// la app ya creada. Nada de esto envía la app a revisión: eso se hace a mano en App Store Connect.
 //
 // Lo que quita respecto a «Tentare», porque es de la alumna: el widget de la próxima clase, sus atajos
-// de Siri, Entrar con Apple, los enlaces universales y las notificaciones (el panel aún no las registra).
+// de Siri, Entrar con Apple y los enlaces universales. Los avisos se quedan: son los del equipo.
 
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -17,7 +20,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { pngRgb } from './lib/png-rgb.mjs';
 import { BUNDLE_MANAGER } from '../lib/app-manager/reglas.ts';
-import { equipoDeXcconfig } from '../lib/nativo/compilar-estudio.ts';
+import { entitlementsDeManager, equipoDeXcconfig, manifiestoDeManager, numeroDeBuild, opcionesDeExport } from '../lib/nativo/compilar-estudio.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NOMBRE = 'Manager';
@@ -26,9 +29,21 @@ const PLIST = 'ios/App/App/Info.plist';
 const PERMISOS = 'ios/App/App/App.entitlements';
 const PROYECTO = 'ios/App/App.xcodeproj/project.pbxproj';
 const PAQUETE_SPM = 'ios/App/CapApp-SPM/Package.swift';
-const TOCADOS = [ASSETS, PLIST, PERMISOS, PROYECTO, PAQUETE_SPM];
+const PRIVACIDAD = 'ios/App/App/PrivacyInfo.xcprivacy';
+const TOCADOS = [ASSETS, PLIST, PERMISOS, PROYECTO, PAQUETE_SPM, PRIVACIDAD];
 const XCCONFIG = path.join(REPO, 'ios/identidad.local.xcconfig');
 const ABRIR = process.argv.includes('--abrir');
+const ARCHIVAR = process.argv.includes('--archivar');
+const SUBIR = process.argv.includes('--subir');
+/** La versión que se ve en la App Store. Manager lleva la suya: la del proyecto es la de «Tentare». */
+const VERSION = '1.0';
+const SALIDA = path.join(REPO, 'build/app-manager');
+
+/** Lo que la app de la alumna recoge y Manager no: aquí nadie paga, compra, hace su valoración ni chatea. */
+const DATOS_QUE_NO_RECOGE = [
+  'NSPrivacyCollectedDataTypePaymentInfo', 'NSPrivacyCollectedDataTypePurchaseHistory',
+  'NSPrivacyCollectedDataTypeFitness', 'NSPrivacyCollectedDataTypeEmailsOrTextMessages',
+];
 
 const TEXTOS_DE_PERMISO = {
   NSFaceIDUsageDescription: 'Para desbloquear la app con Face ID si activas el bloqueo.',
@@ -60,7 +75,9 @@ function sinLineas(texto, patron, cuantas) {
 
 /** El icono de Manager del kit de marca, a 1024 sin transparencia, y el arranque con él en el centro. */
 async function componerImagenes() {
-  const svg = leer('docs/marca/productos/manager/tentare-manager-icono-app.svg').replace(' rx="26"', '').replace('width="120" height="120"', 'width="1024" height="1024"');
+  const svg = leer('docs/marca/productos/manager/tentare-manager-icono-app.svg').replace(/(<rect [^>]*?) rx="[\d.]+"/, '$1');
+  // Las esquinas las redondea iOS: si el dibujo las trae, asoman en la App Store.
+  if (!/^<svg [^>]*width="1024" height="1024"/.test(svg) || /<rect [^>]*rx=/.test(svg)) throw new Error('El icono de Manager ha cambiado de forma.');
   const fuente = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
   // Sin el navegador de Playwright descargado, vale el Chrome del Mac.
   const navegador = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
@@ -89,13 +106,47 @@ async function componerImagenes() {
       return pngRgb(Buffer.from(base64, 'base64'), lado, lado);
     };
     return {
-      icono: await componer(1024, '#F8FAFC', 1024, 0),
-      splash: await componer(2732, '#F8FAFC', 400, 0),
+      icono: await componer(1024, '#FFFFFF', 1024, 0),
+      splash: await componer(2732, '#FFFFFF', 400, 0),
       splashOscuro: await componer(2732, '#111827', 400, 90),
     };
   } finally {
     await navegador.close();
   }
+}
+
+/** Archiva, exporta el IPA a disco y COMPRUEBA lo firmado; solo entonces, y si se pide, lo sube. */
+function archivar() {
+  const build = numeroDeBuild();
+  const archivo = path.join(SALIDA, `Manager-${build}.xcarchive`);
+  ejecutar('xcodebuild', [
+    'archive', '-project', 'ios/App/App.xcodeproj', '-scheme', 'App', '-configuration', 'Release',
+    '-destination', 'generic/platform=iOS', '-archivePath', archivo, '-allowProvisioningUpdates', '-quiet',
+    `MARKETING_VERSION=${VERSION}`, `CURRENT_PROJECT_VERSION=${build}`,
+  ]);
+  const exportar = (destino) => {
+    const opciones = path.join(SALIDA, `ExportOptions-${destino}.plist`);
+    const carpeta = path.join(SALIDA, `${destino}-${build}`);
+    fs.writeFileSync(opciones, opcionesDeExport(equipo, destino));
+    ejecutar('xcodebuild', ['-exportArchive', '-archivePath', archivo, '-exportOptionsPlist', opciones, '-exportPath', carpeta, '-allowProvisioningUpdates']);
+    return carpeta;
+  };
+  const carpeta = exportar('export');
+  const ipa = fs.readdirSync(carpeta).find((f) => f.endsWith('.ipa'));
+  if (!ipa) throw new Error('La exportación no dejó ningún .ipa.');
+  ejecutar('unzip', ['-q', path.join(carpeta, ipa), '-d', path.join(carpeta, 'ipa')]);
+  const app = path.join(carpeta, 'ipa/Payload/App.app');
+  const dato = (clave) => spawnSync('plutil', ['-extract', clave, 'raw', path.join(app, 'Info.plist')], { encoding: 'utf8' }).stdout.trim();
+  const firma = spawnSync('codesign', ['-d', '--entitlements', ':-', app], { encoding: 'utf8' });
+  const { problemas } = entitlementsDeManager(`${firma.stdout}\n${firma.stderr}`);
+  if (dato('CFBundleIdentifier') !== BUNDLE_MANAGER) problemas.push(`es la app ${dato('CFBundleIdentifier')}, no ${BUNDLE_MANAGER}`);
+  if (dato('CFBundleShortVersionString') !== VERSION || dato('CFBundleVersion') !== build) problemas.push('la versión no es la pedida');
+  if (fs.existsSync(path.join(app, 'PlugIns'))) problemas.push('lleva el widget de la alumna');
+  if (problemas.length) throw new Error(`El IPA no está bien: ${problemas.join('; ')}. No se sube.`);
+  console.log(`\n✔ Manager ${VERSION} (${build}) firmada y comprobada: ${path.join(carpeta, ipa)}`);
+  if (!SUBIR) return;
+  exportar('upload');
+  console.log(`\n✔ Subida a App Store Connect: ${BUNDLE_MANAGER} ${VERSION} (${build}). Aparece en TestFlight al procesarse.`);
 }
 
 const sucio = spawnSync('git', ['status', '--porcelain', '--', ...TOCADOS], { cwd: REPO, encoding: 'utf8' }).stdout.trim();
@@ -108,6 +159,10 @@ const xcconfigAnterior = fs.existsSync(XCCONFIG) ? fs.readFileSync(XCCONFIG, 'ut
 const equipo = process.env.TENTARE_APPLE_TEAM_ID || equipoDeXcconfig(xcconfigAnterior ?? '') || '';
 const env = { ...process.env, TENTARE_APP_ID: BUNDLE_MANAGER, TENTARE_APP_NAME: NOMBRE, TENTARE_APPLE_TEAM_ID: equipo };
 let bien = false;
+if (ARCHIVAR && !/^[A-Z0-9]{10}$/.test(equipo)) {
+  console.error('✖ Falta el equipo de Apple (TENTARE_APPLE_TEAM_ID).');
+  process.exit(1);
+}
 
 try {
   const imagenes = await componerImagenes();
@@ -122,7 +177,8 @@ try {
     plist = plist.replace(patron, `$1${texto}$2`);
   }
   escribir(PLIST, plist);
-  escribir(PERMISOS, leer(PERMISOS).replace(/<dict>[\s\S]*<\/dict>/, '<dict/>'));
+  escribir(PERMISOS, leer(PERMISOS).replace(/<dict>[\s\S]*<\/dict>/, '<dict>\n\t<key>aps-environment</key>\n\t<string>development</string>\n</dict>'));
+  escribir(PRIVACIDAD, manifiestoDeManager(leer(PRIVACIDAD), DATOS_QUE_NO_RECOGE));
 
   let proyecto = leer(PROYECTO);
   proyecto = sinLineas(proyecto, /TentareWidget\.appex in Embed Foundation Extensions \*\/,/, 1);
@@ -143,11 +199,13 @@ try {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
     await rl.question('\nProyecto preparado. Cuando termines en Xcode, pulsa Intro para devolverlo a «Tentare». ');
     rl.close();
+  } else if (ARCHIVAR) {
+    archivar();
   } else {
     ejecutar('xcodebuild', [
       'build', '-project', 'ios/App/App.xcodeproj', '-scheme', 'App', '-configuration', 'Debug',
       '-sdk', 'iphonesimulator', '-destination', 'generic/platform=iOS Simulator',
-      '-derivedDataPath', 'build/app-manager', '-quiet',
+      '-derivedDataPath', 'build/app-manager', '-quiet', `MARKETING_VERSION=${VERSION}`,
     ]);
     console.log('\n✔ build/app-manager/Build/Products/Debug-iphonesimulator/App.app');
   }
