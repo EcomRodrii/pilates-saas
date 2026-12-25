@@ -22,7 +22,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 // estudio que quisiera. Ahora quién escribe, desde qué estudio y a dónde se
 // contesta salen de la SESIÓN, nunca del body.
 
-const TIPOS: Record<string, string> = { DUDA: 'Duda', MEJORA: 'Mejora', BUG: 'Problema' };
+const TIPOS: Record<string, string> = { DUDA: 'Duda', MEJORA: 'Mejora', BUG: 'Problema', BAJA: 'Borrar mi cuenta' };
 
 function esc(s: string): string {
   return s.replace(/[<>&]/g, (c) => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&amp;'));

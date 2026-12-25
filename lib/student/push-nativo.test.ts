@@ -342,3 +342,23 @@ for (const final of ['contesta', 'falla'] as const) {
     assert.equal(g.apns, false);
   });
 }
+
+// La última: a partir de aquí el módulo habla con la sesión del equipo.
+test('en Tentare Manager se registra con la sesión del equipo, no con la de la alumna', async () => {
+  empezar();
+  const vistas: { auth: string | null; agente?: string }[] = [];
+  const antes = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    vistas.push({ auth: new Headers(o?.headers).get('authorization'), agente: (JSON.parse(String(o?.body ?? '{}')) as { userAgent?: string }).userAgent });
+    return antes(url, o);
+  };
+  const equipo = `Bearer a.${btoa(JSON.stringify({ sub: 'equipo' }))}.c`;
+  push.usarSesionDelEquipo(async () => ({ Authorization: equipo }));
+  await push.activarPushNativo('estudio');
+  await push.contextoPushNativo('estudio');
+  await push.soltarPushNativo();
+  globalThis.fetch = antes;
+  assert.ok(vistas.length >= 3);
+  assert.deepEqual([...new Set(vistas.map((v) => v.auth))], [equipo]);
+  assert.equal(vistas[0].agente, 'TentareManager iOS');
+});

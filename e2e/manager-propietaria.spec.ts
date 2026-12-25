@@ -198,6 +198,42 @@ test('en la app de iPhone se dice que está cerrado, sin ofrecer pagar; al estar
   await expect(cifra(page, 'Cobrado hoy')).toHaveText(/^128\s€$/, { timeout: 15_000 });
 });
 
+test('Ajustes: lo legal, y pedir que se borre la cuenta', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  const pedidas: unknown[] = [];
+  let estado = 502;
+  await page.route((u) => u.pathname === '/api/soporte', (r) => {
+    pedidas.push(r.request().postDataJSON());
+    return json(r, estado === 200 ? { ok: true } : { error: 'x' }, estado);
+  });
+  await page.goto('/manager/mas');
+  await page.getByRole('link', { name: 'Ajustes' }).click();
+  await expect(page).toHaveURL(/\/manager\/ajustes$/);
+  await expect(page.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad');
+  await expect(page.getByRole('link', { name: 'Condiciones' })).toHaveAttribute('href', '/terminos');
+  await expect(page.getByRole('link', { name: 'Soporte' })).toHaveAttribute('href', '/soporte');
+  // Los avisos del iPhone y Face ID son de la app: en el navegador no se ofrecen.
+  await expect(page.getByRole('switch')).toHaveCount(0);
+
+  const pedir = async () => {
+    await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+    await page.getByRole('dialog', { name: '¿Borrar tu cuenta?' }).getByRole('button', { name: 'Pedir el borrado' }).click();
+  };
+  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await page.getByRole('dialog', { name: '¿Borrar tu cuenta?' }).getByRole('button', { name: 'Cancelar' }).click();
+  expect(pedidas).toEqual([]);
+
+  // Si no ha llegado a nadie no se dice que sí.
+  await pedir();
+  await expect(page.getByText('No se ha podido enviar')).toBeVisible();
+  estado = 200;
+  await pedir();
+  await expect(page.getByText('Petición enviada')).toBeVisible();
+  await expect(page.getByText('No se ha podido enviar')).toHaveCount(0);
+  expect(pedidas).toHaveLength(2);
+  expect(pedidas[1]).toMatchObject({ tipo: 'BAJA' });
+});
+
 test('cerrado no pide dinero, clases ni personas; quien se queda abierto se cierra al volver', async ({ page }) => {
   await page.clock.install({ time: new Date() });
   const opciones = { rol: 'PROPIETARIO' as const, bloqueado: false, sedes: DOS_ESTUDIOS('PROPIETARIO') };

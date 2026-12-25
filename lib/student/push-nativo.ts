@@ -11,6 +11,14 @@ import { datosRegistroToken, permisoPushNativo, quitarPushNativo, registrarPushN
 import { usuarioDe } from '@/lib/notifications/push-dueno';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
 
+/** Con qué sesión se habla con el servidor: la de la alumna, salvo en Tentare Manager, que pone la del equipo. */
+let cabecerasDeSesion: () => Promise<Record<string, string>> = portalAuthHeader;
+let agente = 'TentareApp iOS';
+export function usarSesionDelEquipo(cabeceras: () => Promise<Record<string, string>>): void {
+  cabecerasDeSesion = cabeceras;
+  agente = 'TentareManager iOS';
+}
+
 /** El endpoint con el que el servidor guardó ESTE dispositivo (`apns://…`). Uno por app y aparato. */
 const CLAVE_ENDPOINT = 'tentare:push-nativo:endpoint';
 const CLAVE_RENOVADO = 'tentare:push-nativo:renovado';
@@ -38,7 +46,7 @@ async function registrarYCortarSiFalla(studioId: string): Promise<Resultado> {
   const r = await intentarRegistro(studioId);
   const dueno = leer(CLAVE_DUENO);
   // No ha pasado a esta cuenta: el iPhone deja APNs para no entregar lo de la anterior.
-  if (!r.ok && (!dueno || dueno !== usuarioDe(await portalAuthHeader()))) await quitarPushNativo();
+  if (!r.ok && (!dueno || dueno !== usuarioDe(await cabecerasDeSesion()))) await quitarPushNativo();
   return r;
 }
 
@@ -53,9 +61,9 @@ let turno = 0;
 async function intentarRegistro(studioId: string): Promise<Resultado> {
   try {
     const inicio = turno;
-    const cabeceras = await portalAuthHeader();
+    const cabeceras = await cabecerasDeSesion();
     const usuario = usuarioDe(cabeceras);
-    const sigue = async () => turno === inicio && usuarioDe(await portalAuthHeader()) === usuario;
+    const sigue = async () => turno === inicio && usuarioDe(await cabecerasDeSesion()) === usuario;
     let r: Resultado;
     try {
       r = await pasosDeRegistro(studioId, cabeceras, sigue);
@@ -120,7 +128,7 @@ async function guardarEnServidor(
   const res = await fetch('/api/notifications/subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...cabeceras },
-    body: JSON.stringify({ studioId, nativo, userAgent: 'TentareApp iOS' }),
+    body: JSON.stringify({ studioId, nativo, userAgent: agente }),
   });
   const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
   if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
@@ -153,7 +161,7 @@ export async function contextoPushNativo(studioId?: string): Promise<ContextoPus
   const endpoint = leer(CLAVE_ENDPOINT);
   if (permiso === 'granted' && endpoint && !avisosNativosApagados()) {
     try {
-      const res = await fetch(`/api/notifications/subscribe?endpoint=${encodeURIComponent(endpoint)}`, { headers: await portalAuthHeader() });
+      const res = await fetch(`/api/notifications/subscribe?endpoint=${encodeURIComponent(endpoint)}`, { headers: await cabecerasDeSesion() });
       const d = (await res.json().catch(() => null)) as { registrada?: boolean } | null;
       // El permiso de iOS no prueba que exista un registro válido en el servidor.
       suscrita = res.ok && d?.registrada === true;
@@ -175,7 +183,7 @@ async function borrarEnServidor(endpoint: string): Promise<boolean> {
   try {
     const res = await fetch('/api/notifications/subscribe', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
+      headers: { 'Content-Type': 'application/json', ...(await cabecerasDeSesion()) },
       body: JSON.stringify({ endpoint }),
     });
     return res.ok;
@@ -227,7 +235,7 @@ export async function soltarPushNativo(esperaMs = ESPERA_BAJA_MS): Promise<void>
  */
 export async function renovarPushNativo(studioId: string): Promise<void> {
   if (avisosNativosApagados() || (await permisoPushNativo()) !== 'granted') return;
-  const auth = await portalAuthHeader();
+  const auth = await cabecerasDeSesion();
   if (!auth.Authorization) return;
   const dueno = leer(CLAVE_DUENO);
   // Otra cuenta, o sin dueño apuntado: se registra ya, no mañana.

@@ -16,7 +16,8 @@ import { QrCode, Search, X } from 'lucide-react';
 import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion';
-import { callarDispositivo } from '@/lib/gestion/avisos-dispositivo';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { callarDispositivo, reanudarAvisos } from '@/lib/gestion/avisos-dispositivo';
 import { leerSesionGestion, leerSesionGuardada, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
@@ -135,6 +136,12 @@ export function ShellManager({ children }: { children: ReactNode }) {
     if (estaba.current && !enKiosco) void arrancar();
     estaba.current = enKiosco;
   }, [enKiosco, arrancar]);
+
+  // En la app de iOS el aparato se vuelve a registrar al abrir: Apple puede haberle cambiado el token. Nunca pregunta, y
+  // de kiosco en la puerta no recibe nada.
+  const enApp = useAppManager();
+  const avisarDe = enApp && sesion && !deCopia && !enKiosco && !cerrado ? sesion.studioId : null;
+  useEffect(() => { if (avisarDe) void reanudarAvisos(avisarDe); }, [avisarDe]);
 
   // Que está cerrado se dice sobre blanco, también desde la portada.
   const enNegro = SOBRE_NEGRO.includes(usePathname());

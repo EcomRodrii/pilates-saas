@@ -14,6 +14,7 @@ import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { setCurrentStudioId, setJwtCaducadoListener } from './supabase-data';
 import { vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
+import { soltarAvisosDeLaApp } from './app-manager/avisos.ts';
 import { decidirRecuperacionJwt, esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 
 // A-3: marca de la última recarga por sesión caducada (anti-bucle, ver
@@ -403,10 +404,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Antes de cerrar sesión (después el servidor no sabría de quién es): este
     // dispositivo deja de recibir los avisos de esta cuenta. Sin `import()`: sin
     // red, un trozo sin descargar falla y los avisos se quedaban vivos.
-    await soltarDispositivoEnServidor(async (): Promise<Record<string, string>> => {
+    const cabeceras = async (): Promise<Record<string, string>> => {
       const { data: { session } } = await supabase.auth.getSession();
       return session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-    });
+    };
+    await soltarDispositivoEnServidor(cabeceras);
+    await soltarAvisosDeLaApp(cabeceras);
     // Cerrar sesión cierra ESTE dispositivo (lib/auth/cerrar-sesion-local.test.ts).
     await supabase.auth.signOut({ scope: 'local' });
     // Multi-tenancy: don't let the next session (anonymous browsing, or a

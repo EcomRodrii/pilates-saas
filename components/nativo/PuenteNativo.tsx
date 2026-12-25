@@ -9,6 +9,8 @@ import { useEscalaTexto } from './use-escala-texto';
 import { marcarNavegacionDesdeFuera } from '@/lib/nativo/navegacion-desde-fuera';
 import { accionDeBotonIos } from '@/lib/notifications/acciones-ios';
 import { dejarAccionPendiente } from '@/lib/student/accion-pendiente';
+import { esAppManager } from '@/lib/app-manager/reglas';
+import { rutaDeManagerDelAviso } from '@/lib/gestion/destino-aviso';
 
 /**
  * Lo que la app de iOS necesita en TODAS sus pantallas, y que en la web no hace
@@ -73,6 +75,8 @@ export function PuenteNativo({ fondoOscuro = false }: { fondoOscuro?: boolean } 
     // memoria —nunca en la URL— y la ejecuta Mis clases con la sesión de la alumna.
     // `marcarNavegacionDesdeFuera`: en un arranque en frío, `/app` no pisa este destino.
     void alPulsarAviso((aviso) => {
+      // Los avisos del equipo enlazan al panel o a la app del estudio: en Manager, a su pantalla de Manager.
+      if (esAppManager(navigator.userAgent)) { r.push(rutaDeManagerDelAviso(aviso.ruta)); return; }
       const boton = accionDeBotonIos(aviso.accion, aviso.datos);
       if (boton && 'nada' in boton) return;
       if (boton) { dejarAccionPendiente(boton.pendiente); marcarNavegacionDesdeFuera(); r.push(boton.ruta); return; }

@@ -16,6 +16,7 @@ import { conReintentoResend } from '../emails/resend-reintentos.ts';
 import { urlMonograma } from '../monograma-estudio.ts';
 import { configApns, enviarApns, esEndpointApns, leerEndpointApns } from './apns.ts';
 import { BUNDLE_TENTARE } from '../app-nativa/app-estudio.ts';
+import { BUNDLE_MANAGER } from '../app-manager/reglas.ts';
 import { estudioDeLaApp } from '../app-nativa/app-de-cadena.ts';
 
 export interface ResultadoCanal {
@@ -144,16 +145,18 @@ export function motivoApns(detalle: string | undefined): string | null {
  * cadena, de sus sedes (`sedesDeLaApp`)— y solo mientras esa app siga activa (`bundlesActivos`: los
  * de `apps_estudio` activos del dueño de la app). Sin esto, una alumna de dos estudios con la app de
  * uno recibía los avisos del otro con la marca del primero, y pausar una app no cortaba sus avisos.
- * La web y la app «Tentare» sirven a cualquier estudio.
+ * La web y la app «Tentare» sirven a cualquier estudio. «Tentare Manager» también, pero es del equipo: lo que le
+ * llega a alguien como clienta (`paraClienta`) no sale por ella.
  */
 export function suscripcionesDelAviso<T extends { endpoint: string; studio_id?: string | null }>(
-  subs: readonly T[], sedesDeLaApp: ReadonlySet<string>, bundlesActivos: ReadonlySet<string>,
+  subs: readonly T[], sedesDeLaApp: ReadonlySet<string>, bundlesActivos: ReadonlySet<string>, paraClienta = false,
 ): T[] {
   return subs.filter((s) => {
     const apns = leerEndpointApns(s.endpoint);
     if (!apns) return true;
     const bundle = apns.bundleId.toLowerCase();
     if (bundle === BUNDLE_TENTARE) return true;
+    if (bundle === BUNDLE_MANAGER) return !paraClienta;
     return !!s.studio_id && sedesDeLaApp.has(s.studio_id) && bundlesActivos.has(bundle);
   });
 }
@@ -236,7 +239,7 @@ const push: Canal = {
     // La app de un estudio solo lleva los avisos de su estudio, y solo si sigue activa.
     const hayAppsDeEstudio = todas.some((s) => {
       const e = leerEndpointApns(s.endpoint as string);
-      return !!e && e.bundleId.toLowerCase() !== BUNDLE_TENTARE;
+      return !!e && ![BUNDLE_TENTARE, BUNDLE_MANAGER].includes(e.bundleId.toLowerCase());
     });
     let bundlesActivos = new Set<string>();
     let sedesDeLaApp = new Set<string>([notificacion.studioId]);
@@ -253,7 +256,7 @@ const push: Canal = {
         console.warn('[push] no se pudieron leer las apps de estudio:', e instanceof Error ? e.message : e);
       }
     }
-    const delAviso = suscripcionesDelAviso(todas as { endpoint: string; studio_id: string | null }[], sedesDeLaApp, bundlesActivos);
+    const delAviso = suscripcionesDelAviso(todas as { endpoint: string; studio_id: string | null }[], sedesDeLaApp, bundlesActivos, destinatario.role === 'SOCIA');
     if (delAviso.length === 0) return { status: 'SKIPPED', error: 'sin suscripción push para este estudio en sus dispositivos' };
     // Solo las que este servidor sabe mandar: sin VAPID no hay web; sin clave de APNs, no hay iPhone.
     const subs = (delAviso as typeof todas).filter((s) => (esEndpointApns(s.endpoint as string) ? !!apns : vapidListo));

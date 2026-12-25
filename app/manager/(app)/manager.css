@@ -376,6 +376,7 @@ a.gm-boton { color: var(--pn-boton-texto); }
 /* Una fila a lo ancho no encoge al pulsarla (el panel encoge sus botones): solo cambia de fondo. */
 .panel-app.gm[data-shell-nuevo] :is(.gm-fila, .gm-menu-fila, .gm-panel-fila, .gm-hoja-accion, .gm-dia):not(:disabled):active { transform: none; }
 .gm-fila-boton:disabled { cursor: default; }
+.gm-fila-boton[data-peligro] { color: var(--pn-peligro-lleno); }
 .gm-fila-boton:focus-visible, a.gm-fila:focus-visible { outline-offset: -2px; border-radius: var(--gm-r-mosaico); }
 .gm-fila > svg { flex-shrink: 0; }
 

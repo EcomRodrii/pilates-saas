@@ -8,6 +8,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { useManager } from './contexto';
 import { HojaCompleta } from './hojas';
 import { Esqueleto, Vacio } from './piezas';
+import { useAvisosManager } from '@/components/app-manager/use-avisos-manager';
 import { ErrorGestion } from '@/lib/gestion/cliente';
 import { leerAvisos, marcarLeido } from '@/lib/gestion/avisos';
 import type { NotifItem } from '@/lib/notifications/client';
@@ -21,6 +22,7 @@ export function Avisos({ otraSede }: { otraSede: (studioId: string) => string | 
   const [items, setItems] = useState<NotifItem[] | null>(() => (copia?.userId === sesion.userId ? copia.items : null));
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState(false);
+  const enElMovil = useAvisosManager(sesion.studioId);
   const sinLeer = (items ?? []).filter((a) => !a.readAt).length;
 
   const poner = useCallback((nuevos: NotifItem[]) => {
@@ -76,6 +78,12 @@ export function Avisos({ otraSede }: { otraSede: (studioId: string) => string | 
         ) : null}
       >
         <div className="gm-hoja-cuerpo">
+          {enElMovil?.sinPreguntar && (
+            <p className="gm-aviso">
+              Recíbelos también con la app cerrada
+              <button type="button" className="gm-enlace" onClick={() => void enElMovil.cambiar()}>Activar</button>
+            </p>
+          )}
           {error && (
             <p className="gm-aviso" role="alert" data-error>
               {error}

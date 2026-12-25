@@ -237,6 +237,10 @@ test('la app de un estudio solo lleva los avisos de su estudio (o de su cadena),
   assert.deepEqual(suscripcionesDelAviso(subs, new Set(['s-otro']), new Set(['app.tentare.marta'])), [web, tentare]);
   // Aviso de Marta con su app activa: sí.
   assert.deepEqual(suscripcionesDelAviso(subs, new Set(['s-marta']), new Set(['app.tentare.marta'])), subs);
+  // «Tentare Manager» es del equipo: lleva lo del equipo de cualquier estudio, y nunca lo que le llega como clienta.
+  const manager = { endpoint: `apns://app.tentare.manager/${tok}`, studio_id: 'otro' };
+  assert.deepEqual(suscripcionesDelAviso([tentare, manager], new Set(['s-otro']), new Set()), [tentare, manager]);
+  assert.deepEqual(suscripcionesDelAviso([tentare, manager], new Set(['s-otro']), new Set(), true), [tentare]);
   // App pausada (no está entre las activas): ya no.
   assert.deepEqual(suscripcionesDelAviso(subs, new Set(['s-marta']), new Set()), [web, tentare]);
   // App de una cadena: el token se guardó en la sede norte y el aviso es de la sur: sí lo lleva.

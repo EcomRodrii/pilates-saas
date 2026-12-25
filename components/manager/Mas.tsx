@@ -5,14 +5,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, CalendarOff, CalendarCheck, Check, Clock3, LogOut, TabletSmartphone } from 'lucide-react';
+import { ArrowUpRight, CalendarOff, CalendarCheck, Check, Clock3, LogOut, Settings, TabletSmartphone } from 'lucide-react';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { Iniciales, Pantalla } from './piezas';
 import { MENU_MANAGER, pestanasDe, seccionesDelEstudio } from './pestanas';
 import { EMPUJE, FUNDIDO } from './recorrido';
 import { useSedes } from './use-sedes';
-import { BloqueoManager } from '@/components/app-manager/BloqueoManager';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 
 const TRABAJO = [
@@ -113,12 +112,12 @@ export function Mas() {
               ? <Link href="/manager/perfil" transitionTypes={EMPUJE} className="gm-menu-fila">{yo}<span className="gm-menu-detalle">Editar perfil</span></Link>
               : <div className="gm-menu-fila">{yo}</div>}
           </li>
+          <li><Link href="/manager/ajustes" transitionTypes={EMPUJE} className="gm-menu-fila"><Settings aria-hidden size={20} /><span className="gm-menu-texto">Ajustes</span></Link></li>
           {/* En la app de iOS no se salta al panel: allí hay pantallas de compra que Apple no deja enseñar. */}
           {sesion.capacidades.abrirPanel && (
             <li data-fuera-manager><a href="/dashboard" className="gm-menu-fila"><ArrowUpRight aria-hidden size={20} /><span className="gm-menu-texto">Abrir el panel completo</span></a></li>
           )}
         </ul>
-        <BloqueoManager />
         <button type="button" className="gm-menu-fila" onClick={() => setSaliendo(true)}><LogOut aria-hidden size={20} /><span className="gm-menu-texto">Cerrar sesión</span></button>
       </section>
       <ConfirmarSalida abierta={saliendo} alCerrar={() => setSaliendo(false)} salir={salir} />
