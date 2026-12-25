@@ -26,6 +26,13 @@ const PANTALLAS_DE_COMPRA = ['/suscripcion', '/precios'] as const;
 export const llevaAComprar = (ruta: string | null | undefined): boolean =>
   !!ruta && PANTALLAS_DE_COMPRA.some((p) => bajo(ruta.split(/[?#]/)[0], p));
 
+/**
+ * Dentro de la app, ¿la pantalla es oscura por detrás de la hora y la batería? `null`: la barra es cosa de
+ * `ShellManager` (cambia con el kiosco y con el estudio cerrado) y nadie más la toca.
+ */
+export const fondoOscuroEnManager = (ruta: string): boolean | null =>
+  ruta === '/manager' || ruta === '/login' ? true : bajo(ruta, '/manager') ? null : false;
+
 const APIS_DE_COMPRA = [
   '/api/billing/checkout', '/api/billing/addons', '/api/billing/cambiar-plan', '/api/billing/cambio-periodo',
   '/api/billing/intervalo', '/api/billing/portal', '/api/billing/vista-previa', '/api/asistente/packs',

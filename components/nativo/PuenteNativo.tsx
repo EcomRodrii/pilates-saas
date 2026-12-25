@@ -25,15 +25,15 @@ import { rutaDeManagerDelAviso } from '@/lib/gestion/destino-aviso';
  * - Al montarse, la página ya está pintada: quita el logo del arranque.
  * - La barra de estado, con letras que se lean sobre el fondo de la app
  *   (`fondoOscuro`: el estilo «Carbón» del estudio). Las pantallas con foto
- *   arriba la cambian ellas (`StudioHeader`).
+ *   arriba la cambian ellas (`StudioHeader`). Con `null` no se toca: la pone otro.
  *
  * Se monta en la app de cada estudio y en la entrada (`/app`).
  */
-export function PuenteNativo({ fondoOscuro = false }: { fondoOscuro?: boolean } = {}) {
+export function PuenteNativo({ fondoOscuro = false }: { fondoOscuro?: boolean | null } = {}) {
   const r = useRouter();
 
   useEffect(() => {
-    if (!esAppNativa()) return;
+    if (!esAppNativa() || fondoOscuro === null) return;
     void estiloBarraDeEstado(tintaBarraDeEstado({ fondoOscuro }));
   }, [fondoOscuro]);
 
