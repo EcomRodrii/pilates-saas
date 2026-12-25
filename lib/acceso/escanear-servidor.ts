@@ -75,7 +75,8 @@ export interface ClaseDetalle {
 export interface RespuestaEscaneo {
   escaneoId: number | null;
   veredicto: Veredicto;
-  motivo: MotivoAcceso | 'ESTADO_A_REVISAR';
+  /** `ENTRADA_REGISTRADA` no sale del servidor: lo pone la pantalla (`escaneo-reglas.ts`). */
+  motivo: MotivoAcceso | 'ESTADO_A_REVISAR' | 'ENTRADA_REGISTRADA';
   alumna: { nombre: string; foto: string | null } | null;
   clase: ClaseDetalle | null;
   otraClase: ClaseDetalle | null;

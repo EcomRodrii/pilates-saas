@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aplicarDecision, aplicarDeshacer, seCierraSolo } from './escaneo-reglas.ts';
+import { MARGEN_REPETICION_MS, aplicarDecision, aplicarDeshacer, comoRepeticionPropia, entradaApuntada, seCierraSolo } from './escaneo-reglas.ts';
 import type { RespuestaDecision, RespuestaEscaneo } from './escanear-servidor.ts';
 
 const base: RespuestaEscaneo = {
@@ -70,3 +70,22 @@ test('aplicarDecision: si no se pudo marcar, la tarjeta lo dice y la reserva sig
   assert.equal(r.estadoReserva, 'CONFIRMADA');
   assert.deepEqual(r.acciones, []);
 });
+
+test('releer el propio QR recién apuntado no alerta; otro aparato, otro QR, otra reserva o más tarde, sí', () => {
+  const base = { motivo: 'RESERVA_CONFIRMADA', reservaId: 'res-1', asistenciaMarcada: true } as Parameters<typeof entradaApuntada>[1];
+  const mia = entradaApuntada('QR-A', base, 1_000);
+  const ya = { motivo: 'YA_ENTRO', reservaId: 'res-1', veredicto: 'PERMITIDO' } as Parameters<typeof comoRepeticionPropia>[2];
+  assert.equal(comoRepeticionPropia(mia, 'QR-A', ya, 5_000).motivo, 'ENTRADA_REGISTRADA');
+  assert.equal(comoRepeticionPropia(null, 'QR-A', ya, 5_000).motivo, 'YA_ENTRO', 'otro aparato no la conoce');
+  assert.equal(comoRepeticionPropia(mia, 'QR-B', ya, 5_000).motivo, 'YA_ENTRO', 'otro QR');
+  assert.equal(comoRepeticionPropia(mia, 'QR-A', { ...ya, reservaId: 'res-2' }, 5_000).motivo, 'YA_ENTRO', 'otra reserva');
+  assert.equal(comoRepeticionPropia(mia, 'QR-A', ya, 1_001 + MARGEN_REPETICION_MS).motivo, 'YA_ENTRO', 'pasado el margen');
+  // Lo que el servidor niega no se suaviza: un QR sustituido sigue diciéndolo.
+  const revocado = { ...ya, motivo: 'QR_SUSTITUIDO', veredicto: 'DENEGADO' } as typeof ya;
+  assert.equal(comoRepeticionPropia(mia, 'QR-A', revocado, 5_000).motivo, 'QR_SUSTITUIDO');
+  // Lo que este aparato no apuntó no cuenta como suyo.
+  assert.equal(entradaApuntada('QR-A', { ...base, asistenciaMarcada: false }, 1_000), null);
+  assert.equal(entradaApuntada('QR-A', { ...base, motivo: 'YA_ENTRO' }, 1_000), null);
+  assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'ENTRADA_REGISTRADA', puerta: 'sin-kisi' }), true);
+});
+

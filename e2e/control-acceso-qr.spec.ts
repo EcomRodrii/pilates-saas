@@ -168,4 +168,51 @@ test.describe('Historial de accesos y QR de un cliente en el panel', () => {
     expect(regenerar).toHaveLength(2);
     await expect(bloque).toContainText('Su QR vale desde el 28 de septiembre');
   });
+
+  // Primero apunta la entrada; cualquier lectura posterior contesta «ya había entrado», como el servidor.
+  async function lectorQueApunta(page: Page) {
+    const marcada = respuesta({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', asistenciaMarcada: true, estadoReserva: 'ASISTIDA' });
+    const contador = await montarLector(page, { status: 200, body: marcada });
+    let lecturas = 0;
+    await page.route((u) => u.pathname === '/api/acceso/escanear', (route) => {
+      if (route.request().method() === 'GET') return json(route, { clases: [REFORMER] });
+      lecturas += 1;
+      return json(route, lecturas === 1 ? marcada : respuesta({ veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', yaEntroEn: '2026-09-29T15:52:00Z', estadoReserva: 'ASISTIDA' }));
+    });
+    return { contador, lecturas: () => lecturas };
+  }
+  const ocultarQr = (page: Page, oculto: boolean) => page.evaluate((v) => { (window as unknown as { __qrOculto?: boolean }).__qrOculto = v; }, oculto);
+
+  test('el móvil que sigue delante tras el 🟢 no se vuelve a leer', async ({ page }) => {
+    const { lecturas } = await lectorQueApunta(page);
+    await escanear(page);
+    const resultado = page.getByTestId('resultado-acceso');
+    await expect(resultado).toContainText('Acceso permitido', { timeout: 30_000 });
+    await expect(resultado).toHaveCount(0, { timeout: 15_000 });
+    await page.waitForTimeout(5_000); // más que la espera del lector (4 s)
+    expect(lecturas()).toBe(1);
+    await expect(resultado).toHaveCount(0);
+  });
+
+  test('si lo baja y lo vuelve a enseñar enseguida: «Entrada registrada», sin alerta', async ({ page }) => {
+    const { lecturas } = await lectorQueApunta(page);
+    await escanear(page);
+    const resultado = page.getByTestId('resultado-acceso');
+    await expect(resultado).toContainText('Acceso permitido', { timeout: 30_000 });
+    await ocultarQr(page, true);
+    await expect(resultado).toHaveCount(0, { timeout: 15_000 });
+    await page.waitForTimeout(4_500);
+    await ocultarQr(page, false);
+    await expect(resultado).toContainText('Entrada registrada', { timeout: 15_000 });
+    await expect(resultado).toContainText('No cuenta dos veces.');
+    await expect(resultado).not.toContainText('Ya había entrado');
+    expect(lecturas()).toBe(2);
+  });
+
+  test('un aparato que no la apuntó sí avisa de que ya había entrado', async ({ page }) => {
+    await montarLector(page, { status: 200, body: respuesta({ veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', yaEntroEn: '2026-09-29T15:52:00Z', estadoReserva: 'ASISTIDA' }) });
+    await escanear(page);
+    await expect(page.getByTestId('resultado-acceso')).toContainText('alguien puede estar usando su QR', { timeout: 30_000 });
+  });
 });
+

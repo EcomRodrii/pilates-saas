@@ -12,7 +12,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLectorQr } from './lector-qr';
 import { leerTokenQr } from '@/lib/acceso/qr-formato';
 import {
-  NO_ES_QR_DE_ACCESO, aplicarDecision, aplicarDeshacer, seCierraSolo, type RespuestaAcceso, type TransporteEscaneo,
+  NO_ES_QR_DE_ACCESO, aplicarDecision, aplicarDeshacer, comoRepeticionPropia, entradaApuntada, seCierraSolo,
+  type EntradaPropia, type RespuestaAcceso, type TransporteEscaneo,
 } from '@/lib/acceso/escaneo-reglas';
 import type { AccionAcceso, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
 
@@ -55,6 +56,7 @@ export function useEscaneoAcceso({
   /** El último error fue del servidor o de la red, con un QR de verdad: tiene sentido volver a mandarlo. */
   const [reintentable, setReintentable] = useState(false);
   const ultimaLectura = useRef('');
+  const entradaPropia = useRef<EntradaPropia | null>(null);
   /** Un envío a la vez: elegir clase dos veces seguidas no manda dos escaneos. */
   const enVuelo = useRef(false);
   // Lo que cambia en cada render (el transporte suele crearse en línea) se lee de aquí al usarlo.
@@ -81,7 +83,9 @@ export function useEscaneoAcceso({
     if (!r.ok) { setReintentable(!r.sesionCaducada); fallo(r, setError); return; }
     setRetenida(false);
     setDeshecha(false);
-    setResultado(r.datos);
+    const ahora = Date.now();
+    setResultado(comoRepeticionPropia(entradaPropia.current, lectura, r.datos, ahora));
+    entradaPropia.current = entradaApuntada(lectura, r.datos, ahora) ?? entradaPropia.current;
     vivo.current.alRegistrar?.(r.datos);
   }, [fallo]);
 
@@ -108,11 +112,11 @@ export function useEscaneoAcceso({
     setReintentable(false);
     setRetenida(false);
     setDeshecha(false);
-    // Tras quitarle la asistencia, si su QR sigue delante de la cámara no se vuelve a leer al instante: la
-    // espera cuenta desde que se cierra la tarjeta, no desde la lectura (que puede ser de hace un minuto).
-    if (deshecha) retenerUltimo();
+    // Tras un 🟢 (o tras quitarle la asistencia), mientras su QR siga delante de la cámara no se vuelve a
+    // leer: releerlo avisaba de «ya había entrado» por la propia entrada.
+    if (deshecha || resultado?.veredicto === 'PERMITIDO') retenerUltimo();
     else olvidarUltimo();
-  }, [olvidarUltimo, retenerUltimo, deshecha]);
+  }, [olvidarUltimo, retenerUltimo, deshecha, resultado]);
 
   // 🟢: se cierra solo para la siguiente de la cola, salvo que se haya tocado «Deshacer» (en curso, hecho o
   // fallido: lo que haya pasado se tiene que poder leer).
@@ -133,7 +137,9 @@ export function useEscaneoAcceso({
     if (!r.ok) { fallo(r, setErrorDecision); return; }
     // La decisión es un escaneo nuevo: la tarjeta cuenta lo que ha pasado de verdad.
     setResultado((x) => (x && x.escaneoId === antes.escaneoId ? aplicarDecision(x, r.datos) : x));
-    vivo.current.alRegistrar?.(aplicarDecision(antes, r.datos));
+    const decidido = aplicarDecision(antes, r.datos);
+    entradaPropia.current = entradaApuntada(ultimaLectura.current, decidido, Date.now()) ?? entradaPropia.current;
+    vivo.current.alRegistrar?.(decidido);
   }, [resultado, fallo]);
 
   const abrirPuerta = useCallback(async () => {
@@ -159,6 +165,7 @@ export function useEscaneoAcceso({
     setDeshaciendo(false);
     if (!r.ok) { fallo(r, setErrorDecision); return; }
     setDeshecha(true);
+    entradaPropia.current = null;
     setResultado((x) => (x && x.reservaId === antes.reservaId ? aplicarDeshacer(x) : x));
   }, [resultado, fallo]);
 

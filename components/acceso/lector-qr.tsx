@@ -37,7 +37,7 @@ const REPETIR_TRAS_MS = 4000;
 export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectura: (valor: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [camara, setCamara] = useState<EstadoCamara>('apagada');
-  const ultimo = useRef<{ valor: string; en: number }>({ valor: '', en: 0 });
+  const ultimo = useRef<{ valor: string; en: number; retenido?: boolean }>({ valor: '', en: 0 });
   const pausadoRef = useRef(pausado);
   const onLecturaRef = useRef(onLectura);
   useEffect(() => { pausadoRef.current = pausado; onLecturaRef.current = onLectura; });
@@ -58,8 +58,8 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
 
   /** Tras cerrar un resultado: el mismo QR puede volver a leerse ya. */
   const olvidarUltimo = useCallback(() => { ultimo.current = { valor: '', en: 0 }; }, []);
-  /** Lo contrario: el último QR no vuelve a contar hasta pasado `REPETIR_TRAS_MS` desde ahora. */
-  const retenerUltimo = useCallback(() => { ultimo.current = { ...ultimo.current, en: Date.now() }; }, []);
+  /** Lo contrario: el último QR no vuelve a contar hasta que lleve `REPETIR_TRAS_MS` sin verse. */
+  const retenerUltimo = useCallback(() => { ultimo.current = { ...ultimo.current, en: Date.now(), retenido: true }; }, []);
 
   // Bucle de lectura con `requestAnimationFrame` y UN detector reutilizado:
   // crear uno por fotograma es lo que convierte esto en un calentador de móvil.
@@ -99,6 +99,9 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
           if (valor && (valor !== ultimo.current.valor || ahora - ultimo.current.en > REPETIR_TRAS_MS)) {
             ultimo.current = { valor, en: ahora };
             onLecturaRef.current(valor);
+          } else if (valor && ultimo.current.retenido) {
+            // Retenido y sigue delante: la espera cuenta desde que deja de verse.
+            ultimo.current.en = ahora;
           }
         } catch { /* un fotograma ilegible no es un error */ }
       }

@@ -24,7 +24,8 @@ export async function camaraQueEnsena(page: Page, texto: string) {
         ctx.fillRect(0, 0, 640, 640);
         ctx.fillStyle = '#fff';
         ctx.fillRect(150, 150, 340, 340);
-        if (img.complete) ctx.drawImage(img, 170, 170, 300, 300);
+        // `__qrOculto` = quien lo enseñaba ha bajado el móvil.
+        if (img.complete && !(window as unknown as { __qrOculto?: boolean }).__qrOculto) ctx.drawImage(img, 170, 170, 300, 300);
         requestAnimationFrame(pintar);
       };
       pintar();
