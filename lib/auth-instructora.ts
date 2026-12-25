@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { resolverStudioPorSlug } from '@/lib/db/supabase-data-admin';
 import { escaparLike } from '@/lib/escapar-like';
 import { pasoDeLaSesion } from '@/lib/auth-server';
+import { factoresVerificados } from '@/lib/auth/doble-factor-reglas';
 
 // La instructora dentro de la app del estudio (`app/portal/[slug]`).
 //
@@ -39,6 +40,20 @@ export interface SesionInstructoraPortal extends InstructoraDelEstudio {
   userId: string;
   email: string | null;
   studioId: string;
+  /** La cuenta tiene activada la verificación en dos pasos (y, si la tiene, ya la ha pasado para llegar aquí). */
+  tieneDobleFactor: boolean;
+}
+
+/**
+ * ¿El estudio exige la verificación en dos pasos al equipo? El instructor está exento para ENTRAR
+ * (`doble-factor-reglas.ts`), no para leer o escribir datos de salud. Si no se puede saber, lanza.
+ */
+export async function estudioExigeDobleFactor(studioId: string): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error('Service role no configurada');
+  const { data, error } = await admin.from('studios').select('exigir_doble_factor').eq('id', studioId).single();
+  if (error) throw error;
+  return data.exigir_doble_factor === true;
 }
 
 /**
@@ -128,5 +143,8 @@ export async function verificarInstructoraEnEstudio(
   const instructora = await instructoraActivaEnEstudio(admin, user.id, studioId);
   if (!instructora) return null;
 
-  return { ...instructora, userId: user.id, email: user.email ?? null, studioId };
+  return {
+    ...instructora, userId: user.id, email: user.email ?? null, studioId,
+    tieneDobleFactor: factoresVerificados(user.factors) > 0,
+  };
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verificarInstructoraEnEstudio } from '@/lib/auth-instructora';
+import { estudioExigeDobleFactor, verificarInstructoraEnEstudio } from '@/lib/auth-instructora';
+import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { alumnasDeInstructora, fichaDeAlumna, guardarNotaDeSesion, saludDeAlumna } from '@/lib/portal-instructora/alumnas-servidor';
 import { leerNotaDeSesion } from '@/lib/portal-instructora/nota-sesion';
 import { enforceRateLimit, rateLimit } from '@/lib/rate-limit';
@@ -35,6 +36,14 @@ export async function POST(req: NextRequest) {
     const sesion = await verificarInstructoraEnEstudio(req, body.slug);
     if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     const suya = { studioId: sesion.studioId, instructorId: sesion.instructorId };
+
+    // Datos de salud: si el estudio exige la verificación en dos pasos, hay que tenerla activada.
+    if ((accion === 'salud' || accion === 'nota') && !sesion.tieneDobleFactor && await estudioExigeDobleFactor(sesion.studioId)) {
+      return NextResponse.json({
+        error: 'Tu estudio pide la verificación en dos pasos para los datos de salud. Actívala en Tentare Manager.',
+        codigo: CODIGO_SEGUNDO_PASO,
+      }, { status: 403 });
+    }
 
     if (accion === 'listar') {
       return NextResponse.json({ alumnas: await alumnasDeInstructora(suya) });

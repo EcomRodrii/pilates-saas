@@ -12,6 +12,7 @@ export interface FichaInvitada {
   auth_user_id: string | null;
   activo: boolean | null;
   rol: string | null;
+  acceso_bloqueado?: boolean | null;
 }
 
 export interface EstudioInvitante {
@@ -40,7 +41,9 @@ export function respuestaInvitacionPublica(
   estudio: EstudioInvitante | null,
   revocado: boolean,
 ): { status: 200 | 404; body: Record<string, unknown> } {
-  if (!ficha || ficha.activo === false) return { status: 404, body: { error: INVITACION_NO_DISPONIBLE } };
+  if (!ficha || ficha.activo === false || ficha.acceso_bloqueado === true) {
+    return { status: 404, body: { error: INVITACION_NO_DISPONIBLE } };
+  }
   // `rol` y `slug` (15-sep-2026): la invitación de una INSTRUCTORA lleva a la
   // app del estudio (`/portal/<slug>`), que es donde trabaja, y no al panel.
   const comun = {

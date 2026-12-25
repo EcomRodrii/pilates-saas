@@ -888,9 +888,10 @@ test('Mi equipo: el aviso a los clientes y la dirección de la app de tus instru
   assert.equal(resumenAvisarAlumnas(false), 'No avisa a los clientes');
   assert.equal(resumenAvisarAlumnas(null), null);
   assert.equal(resumenAvisarAlumnas(undefined), null);
-  assert.equal(resumenAppInstructoras({ slug: 'pilates-centro', origen: 'https://www.tentare.es/' }), 'tentare.es/portal/pilates-centro/equipo');
-  assert.equal(resumenAppInstructoras({ slug: '  ', origen: 'https://tentare.es' }), null);
-  assert.equal(resumenAppInstructoras({ slug: null, origen: 'https://tentare.es' }), null);
+  assert.equal(resumenAppInstructoras('https://www.tentare.app'), 'admin.tentare.app/manager/hoy');
+  assert.equal(resumenAppInstructoras('http://localhost:3000'), 'localhost:3000/manager/hoy');
+  assert.equal(resumenAppInstructoras(''), null);
+  assert.equal(resumenAppInstructoras(null), null);
 });
 
 test('las filas de Mi equipo caben en una línea del móvil y dicen «cliente» e «instructor»', () => {

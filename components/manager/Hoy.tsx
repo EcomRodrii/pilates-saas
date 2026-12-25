@@ -11,6 +11,7 @@ import { useCallback } from 'react';
 import Link from 'next/link';
 import { QrCode } from 'lucide-react';
 import { useManager } from './contexto';
+import { Ofertas } from './Ofertas';
 import { useAhora } from './usos';
 import { AvisoLectura, Cabecera, Esqueleto, FilaClase, Seccion, Vacio } from './piezas';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
@@ -77,6 +78,7 @@ export function Hoy() {
         ) : null}
       />
       <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
+      {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
       {cuerpo}
     </main>
   );

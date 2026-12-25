@@ -6,11 +6,10 @@ import {
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { leerTarifasEquipo, type TarifaInstructor } from '@/lib/api-client';
-import { urlAppInstructora } from '@/lib/avisos/app-instructora';
 import type { Rol } from '@/lib/types';
 import { QUE_HACE_CADA_ROL } from '@/lib/configuracion/que-hace-cada-rol';
 import {
-  resumenAppInstructoras, resumenAvisarAlumnas, resumenEquipo, resumenModoSustituciones, resumenTarifas,
+  enlaceAccesoInstructores, resumenAppInstructoras, resumenAvisarAlumnas, resumenEquipo, resumenModoSustituciones, resumenTarifas,
 } from '@/lib/configuracion/resumenes';
 import { FILAS_A_OTRA_PANTALLA, tarjetaPorId } from '@/lib/configuracion/secciones';
 import { BotonCopiar, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
@@ -151,13 +150,11 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
  * ancla (`#app-de-tus-instructoras`, desde el buscador) da el foco a «Copiar».
  */
 function FilaAppInstructoras({ showToast }: { showToast: (m: string) => void }) {
-  const { studio, dataLoaded } = useStudio();
   const origen = useOrigen();
   const tarjeta = tarjetaPorId('app-de-tus-instructoras');
-  const slug = dataLoaded ? studio?.slug?.trim() || null : null;
-  const corto = origen ? resumenAppInstructoras({ slug, origen }) : null;
-  // La misma dirección a la que la puerta del panel manda a una instructora.
-  const url = corto && slug ? `${origen}${urlAppInstructora(slug)}` : null;
+  const corto = resumenAppInstructoras(origen);
+  // La misma pantalla a la que la puerta del panel manda a un instructor.
+  const url = origen ? enlaceAccesoInstructores(origen) : null;
   return (
     <li id="app-de-tus-instructoras" className="flex min-h-16 scroll-mt-32 scroll-mb-32 items-center gap-3 px-4 py-3">
       <IconoFila icono={Smartphone} />

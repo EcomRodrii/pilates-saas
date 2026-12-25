@@ -9,7 +9,7 @@ import {
 } from '../permisos-reglas.ts';
 import { seccionesVisibles } from './destino.ts';
 import { tarjetaVisible } from './secciones.ts';
-import { urlAppInstructora } from '../avisos/app-instructora.ts';
+import { INICIO_MANAGER } from '../gestion/rutas.ts';
 import type { Rol } from '../types.ts';
 
 // Cada frase de «Qué puede hacer cada rol» es una afirmación sobre las reglas de
@@ -75,9 +75,9 @@ test('recepción: agenda, clientes y cobros; de la salud solo el semáforo; ni E
 
 test('instructor: ninguna pantalla del panel, y lo que dice de su app existe', () => {
   for (const ruta of ['/dashboard', '/calendario', '/clientas', '/configuracion']) assert.equal(puedeVer('INSTRUCTOR', ruta), false, ruta);
-  assert.equal(urlAppInstructora('pilates-centro'), '/portal/pilates-centro/equipo');
-  for (const pantalla of ['agenda', 'disponibilidad', 'alumnas']) {
-    assert.ok(existsSync(join(RAIZ, 'app/portal/[slug]/equipo', pantalla, 'page.tsx')), `falta la pantalla «${pantalla}» de su app`);
+  assert.equal(INICIO_MANAGER, '/manager/hoy');
+  for (const pantalla of ['hoy', 'agenda', 'disponibilidad', 'ausencias', 'clientes', 'fichar']) {
+    assert.ok(existsSync(join(RAIZ, 'app/manager/(app)', pantalla, 'page.tsx')), `falta la pantalla «${pantalla}» de Manager`);
   }
   assert.ok(existsSync(join(RAIZ, 'lib/student/baja-instructora.ts')), 'sus bajas en la app');
 });

@@ -10,6 +10,7 @@ import { quienFirma } from '@/lib/equipo/quien-firma';
 import * as Sentry from '@sentry/nextjs';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import { ErrorAccion } from '@/lib/actions/errores';
+import { origenDeAcceso } from '@/lib/auth/admin-host';
 
 /**
  * equipoInvitarAction
@@ -94,7 +95,7 @@ export async function equipoInvitarAction(input: Record<string, unknown>) {
     colorPrimario: studio?.color_primario,
     logoUrl: studio?.logo_url,
     rol: instructor.rol as string,
-    url: `${appUrl}/invitacion?token=${encodeURIComponent(token)}`,
+    url: `${origenDeAcceso(appUrl)}/invitacion?token=${encodeURIComponent(token)}`,
   });
   // Antes se contestaba «enviada» aunque el correo no saliera. Ahora además el
   // enlace anterior ya está revocado: decir la verdad para que se reintente.
