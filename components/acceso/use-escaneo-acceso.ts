@@ -113,8 +113,9 @@ export function useEscaneoAcceso({
     setRetenida(false);
     setDeshecha(false);
     // Tras un 🟢 (o tras quitarle la asistencia), mientras su QR siga delante de la cámara no se vuelve a
-    // leer: releerlo avisaba de «ya había entrado» por la propia entrada.
-    if (deshecha || resultado?.veredicto === 'PERMITIDO') retenerUltimo();
+    // leer: releerlo avisaba de «ya había entrado» por la propia entrada. Si la asistencia falló, sí se
+    // vuelve a leer: es como se reintenta.
+    if (deshecha || (resultado?.veredicto === 'PERMITIDO' && !resultado.errorAsistencia)) retenerUltimo();
     else olvidarUltimo();
   }, [olvidarUltimo, retenerUltimo, deshecha, resultado]);
 

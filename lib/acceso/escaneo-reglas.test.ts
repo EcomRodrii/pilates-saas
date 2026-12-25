@@ -88,4 +88,3 @@ test('releer el propio QR recién apuntado no alerta; otro aparato, otro QR, otr
   assert.equal(entradaApuntada('QR-A', { ...base, motivo: 'YA_ENTRO' }, 1_000), null);
   assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'ENTRADA_REGISTRADA', puerta: 'sin-kisi' }), true);
 });
-

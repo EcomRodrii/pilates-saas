@@ -73,4 +73,3 @@ export function comoRepeticionPropia(
     && propia.reservaId === r.reservaId && ahora - propia.en <= MARGEN_REPETICION_MS;
   return esMia ? { ...r, motivo: 'ENTRADA_REGISTRADA' } : r;
 }
-

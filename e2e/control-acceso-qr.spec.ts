@@ -215,4 +215,3 @@ test.describe('Historial de accesos y QR de un cliente en el panel', () => {
     await expect(page.getByTestId('resultado-acceso')).toContainText('alguien puede estar usando su QR', { timeout: 30_000 });
   });
 });
-
