@@ -2,14 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { abrirEnSafari } from '@/lib/nativo/puente';
 import { supabase } from '@/lib/db/supabase';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { navegoDesdeFueraHaceNada } from '@/lib/nativo/navegacion-desde-fuera';
-import { URL_ALTA_WEB } from '@/lib/app-manager/reglas';
 import { useAppManager } from './RaizAppManager';
 
-/** Las dos salidas de la portada. En la web son dos enlaces; en la app iOS se vuelve a Manager y el alta se abre en Safari. */
+/** Las salidas de la portada: entrar y, solo en la web, crear el estudio (en la app no hay alta: ver lib/app-manager/reglas.ts). */
 export function BotonesPortada() {
   const enApp = useAppManager();
 
@@ -24,9 +22,7 @@ export function BotonesPortada() {
   return (
     <>
       <Link href={enApp ? `/login?destino=${INICIO_MANAGER}` : '/login'} className="pm-boton pm-claro">Iniciar sesión</Link>
-      {enApp
-        ? <button type="button" className="pm-boton" onClick={() => void abrirEnSafari(URL_ALTA_WEB)}>Crear mi estudio</button>
-        : <Link href="/crear-estudio" className="pm-boton">Crear mi estudio</Link>}
+      {!enApp && <Link href="/crear-estudio" className="pm-boton">Crear mi estudio</Link>}
     </>
   );
 }
