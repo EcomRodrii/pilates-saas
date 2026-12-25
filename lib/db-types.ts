@@ -5367,6 +5367,14 @@ export interface RowWhatsappSalidas {
   actualizada_en: string;
 }
 
+export interface RowWhatsappServicioEntregados {
+  studio_id: string;
+  wamid: string;
+  numero_id: string;
+  mes: string;
+  creado_en: string;
+}
+
 export interface RowActividadCuenta {
   id: number;
   auth_user_id: string;
@@ -14868,6 +14876,22 @@ export type WhatsappSalidasUpdate = {
   actualizada_en?: string | null;
 }
 
+export type WhatsappServicioEntregadosInsert = {
+  studio_id?: string | null;
+  wamid?: string | null;
+  numero_id?: string | null;
+  mes?: string | null;
+  creado_en?: string | null;
+}
+
+export type WhatsappServicioEntregadosUpdate = {
+  studio_id?: string | null;
+  wamid?: string | null;
+  numero_id?: string | null;
+  mes?: string | null;
+  creado_en?: string | null;
+}
+
 export type ActividadCuentaInsert = {
   id?: number | null;
   auth_user_id?: string | null;
@@ -16645,6 +16669,11 @@ export type Database = {
         Row: RowWhatsappSalidas;
         Insert: WhatsappSalidasInsert;
         Update: WhatsappSalidasUpdate;
+      };
+      whatsapp_servicio_entregados: {
+        Row: RowWhatsappServicioEntregados;
+        Insert: WhatsappServicioEntregadosInsert;
+        Update: WhatsappServicioEntregadosUpdate;
       };
       actividad_cuenta: {
         Row: RowActividadCuenta;

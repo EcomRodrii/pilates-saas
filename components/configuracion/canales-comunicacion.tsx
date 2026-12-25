@@ -344,6 +344,11 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
           {CASILLA_MENU}
         </label>
       )}
+      {form.chatReservas === 'true' && form.reservasMenu === 'true' && (
+        <Campo label="Tope de mensajes de servicio al mes (1000 si lo dejas vacío)">
+          {id => <input id={id} className={inputCls} inputMode="numeric" maxLength={6} placeholder="1000" value={form.topeServicio ?? ''} onChange={e => { const v = e.target.value.replace(/\D/g, ''); setForm(f => ({ ...f, topeServicio: v })); }} />}
+        </Campo>
+      )}
       {form.chatReservas === 'true' && (
         <Campo label="Saludo a quien aún no viene (opcional)">
           {id => <textarea id={id} className={inputCls} rows={3} maxLength={MAX_SALUDO_NUEVAS} placeholder="¡Hola! Soy el asistente del estudio. ¿En qué te ayudo?" value={form.saludoNuevas ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, saludoNuevas: v })); }} />}
@@ -353,12 +358,14 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
   );
 }
 
-type Pausada = { n: number; contacto: string; hasta: string };
+type Pausada = { id: string; contacto: string };
+type Contador = { usados: number; tope: number; avisar: boolean; agotado: boolean };
 
-/** Conversaciones que esperan a una persona del estudio («Hablar con el estudio»): se reanudan a mano o caducan solas. */
+/** El cupo del mes y los chats que atiende una persona: solo se reanudan a mano. */
 function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
   const [lista, setLista] = useState<Pausada[] | null>(null);
   const [falloAlLeer, setFalloAlLeer] = useState(false);
+  const [contador, setContador] = useState<Contador | 'error' | null>(null);
   const [ocupada, setOcupada] = useState(false);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -366,15 +373,16 @@ function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
     (async () => {
       try {
         const res = await fetch('/api/whatsapp/conversaciones', { headers: await authHeader() });
-        const d = (await res.json().catch(() => ({}))) as { pausadas?: Pausada[] };
+        const d = (await res.json().catch(() => ({}))) as { pausadas?: Pausada[]; contador?: Contador | 'error' | null };
         if (!vivo) return;
+        setContador(d.contador ?? null);
         setFalloAlLeer(!res.ok);
         setLista(res.ok ? d.pausadas ?? [] : []);
       } catch { if (vivo) { setFalloAlLeer(true); setLista([]); } }
     })();
     return () => { vivo = false; };
   }, [version]);
-  async function reanudar(cuerpo: { n: number } | { todas: true }) {
+  async function reanudar(cuerpo: { id: string } | { todas: true }) {
     setOcupada(true);
     try {
       const res = await fetch('/api/whatsapp/conversaciones', { method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
@@ -396,16 +404,25 @@ function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
       </div>
     );
   }
-  if (!lista || lista.length === 0) return null;
+  const cupo = contador === 'error'
+    ? <p role="alert" className="text-sm text-muted-foreground">No hemos podido contar los mensajes de este mes.</p>
+    : contador && (
+      <p role={contador.avisar ? 'alert' : undefined} className={cn('text-sm text-pretty', contador.avisar ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
+        Mensajes de servicio entregados este mes: {contador.usados} de {contador.tope}.
+        {contador.agotado ? ' Se han acabado: las respuestas automáticas están paradas, contesta desde tu WhatsApp.' : contador.avisar ? ' Quedan pocos.' : ''}
+      </p>
+    );
+  if (!lista || lista.length === 0) return cupo || null;
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5">
+      {cupo}
       <p className="text-sm font-semibold text-foreground">Esperan a una persona del estudio ({lista.length})</p>
-      <p className="text-sm text-muted-foreground text-pretty">Mientras tanto Tentare no les contesta. Responde desde tu WhatsApp y reanuda cuando termines; si no, se reanuda solo.</p>
+      <p className="text-sm text-muted-foreground text-pretty">Mientras tanto Tentare no les contesta. Responde desde tu WhatsApp y reanuda cuando termines: no se reanudan solas.</p>
       <ul className="flex flex-col gap-1">
         {lista.map(c => (
-          <li key={c.n} className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground">
+          <li key={c.id} className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground">
             <span>{c.contacto}</span>
-            <button type="button" disabled={ocupada} onClick={() => { void reanudar({ n: c.n }); }} className={btnSecondary}>Reanudar</button>
+            <button type="button" disabled={ocupada} onClick={() => { void reanudar({ id: c.id }); }} className={btnSecondary}>Reanudar</button>
           </li>
         ))}
       </ul>

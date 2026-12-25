@@ -312,13 +312,13 @@ export async function atenderMensajeWhatsApp(admin: SupabaseClient, p: {
   studioId: string; creds: WhatsAppCredenciales; mensaje: MensajeEntrante; baseUrl: string;
   nombrePerfil?: string | null; saludoNuevas?: string | null;
   /** Reservas con menú (apagadas de serie): trae quién escribe, ya normalizado, y la configuración del estudio. */
-  reservasMenu?: { contacto: import('./contacto.ts').Contacto; pausaHoras?: number };
+  reservasMenu?: { contacto: import('./contacto.ts').Contacto; numeroId: string; tope: number };
 }): Promise<void> {
   if (p.reservasMenu) {
     const { atenderReservasWhatsApp } = await import('./reservas-servidor.ts');
     const { contacto } = p.reservasMenu;
     const lo_atendio = await atenderReservasWhatsApp(admin, {
-      studioId: p.studioId, creds: p.creds, mensaje: p.mensaje, contacto, baseUrl: p.baseUrl, pausaHoras: p.reservasMenu.pausaHoras,
+      studioId: p.studioId, creds: p.creds, mensaje: p.mensaje, contacto, baseUrl: p.baseUrl, numeroId: p.reservasMenu.numeroId, tope: p.reservasMenu.tope,
       avisarConsulta: ({ contacto: c, nombre }) => avisarHablarConEstudio(admin, { studioId: p.studioId, telefono: c.telefono, contactoRef: c.ref, nombre }),
     });
     if (lo_atendio) return;

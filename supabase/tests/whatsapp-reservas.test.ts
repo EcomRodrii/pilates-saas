@@ -200,7 +200,7 @@ test('permisos: anon y authenticated no pueden ejecutar las funciones ni tocar l
       has_function_privilege('authenticated', ${fn}, 'execute') as auth, has_function_privilege('service_role', ${fn}, 'execute') as servicio`;
     assert.deepEqual([r.anon, r.auth, r.servicio], [false, false, true], fn);
   }
-  for (const t of ['whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas']) {
+  for (const t of ['whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas', 'whatsapp_servicio_entregados']) {
     const [r] = await sql`select has_table_privilege('anon', ${'public.' + t}, 'select') as anon, has_table_privilege('authenticated', ${'public.' + t}, 'select') as auth,
       (select relrowsecurity from pg_class where oid = ${'public.' + t}::regclass) as rls`;
     assert.deepEqual([r.anon, r.auth, r.rls], [false, false, true], t);

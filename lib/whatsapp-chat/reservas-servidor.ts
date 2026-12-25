@@ -30,6 +30,9 @@ import {
   type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva,
 } from './motor.ts';
 import { controlesWhatsapp, reservasWhatsappAutorizadas } from './interruptor.ts';
+import { estadoContador } from './contador.ts';
+import { entregadosDelMes } from './contador-servidor.ts';
+import { enPausa, pausar } from './pausa-servidor.ts';
 import { enviarUnaVez } from './salidas.ts';
 import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
@@ -43,7 +46,6 @@ import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
 const HORIZONTE_DIAS = 7;
 const MAX_CANDIDATAS = 40;
-const HORAS_PAUSA_DEFECTO = 24;
 
 /** Las dos condiciones: la plataforma autoriza a ESTE estudio y el estudio encendió el menú. */
 export function reservasWhatsappActivas(config: { reservasMenu: boolean }, studioId: string): boolean {
@@ -58,7 +60,9 @@ export interface EntradaReservas {
   baseUrl: string;
   /** Lo que el webhook no pudo enviar al estudio: quién avisa del «hablar con el estudio». */
   avisarConsulta: (p: { contacto: Contacto; nombre: string }) => Promise<void>;
-  pausaHoras?: number;
+  /** `phone_number_id` por el que entró y su tope de mensajes de servicio. */
+  numeroId: string;
+  tope: number;
 }
 
 type Socia = { id: string; nombre: string | null; authUserId: string | null };
@@ -124,21 +128,6 @@ async function crearVinculacion(admin: SupabaseClient, studioId: string, c: Cont
   });
   if (error) throw new Error(`whatsapp: vinculación: ${error.message}`);
   return urlAbsoluta(baseUrl, rutaVincular(token));
-}
-
-// ── Pausa por «hablar con el estudio» ───────────────────────────────────────────────────────────
-async function enPausa(admin: SupabaseClient, studioId: string, ref: string): Promise<boolean> {
-  const { data } = await admin.from('whatsapp_conversaciones').select('humano_hasta')
-    .eq('studio_id', studioId).eq('contacto_ref', ref).maybeSingle();
-  return !!data?.humano_hasta && new Date(data.humano_hasta as string).getTime() > Date.now();
-}
-
-async function pausar(admin: SupabaseClient, studioId: string, ref: string, horas: number): Promise<void> {
-  const { error } = await admin.from('whatsapp_conversaciones').upsert({
-    studio_id: studioId, contacto_ref: ref, humano_hasta: new Date(Date.now() + horas * 3_600_000).toISOString(),
-    actualizada_en: new Date().toISOString(),
-  }, { onConflict: 'studio_id,contacto_ref' });
-  if (error) throw new Error(`whatsapp: pausa: ${error.message}`);
 }
 
 // ── Clases con plaza real ───────────────────────────────────────────────────────────────────────
@@ -229,7 +218,7 @@ async function ofrecerPago(admin: SupabaseClient, c: { studioId: string; socia: 
 }
 
 // ── Puertos ─────────────────────────────────────────────────────────────────────────────────────
-function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: string; slug: string | null }, socia: Socia, pausaHoras: number): Puertos {
+function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: string; slug: string | null }, socia: Socia): Puertos {
   const urlApp = estudio.slug ? urlAbsoluta(e.baseUrl, rutaApp(estudio.slug)) : null;
   const misReservas = async (): Promise<ReservaMia[]> => {
     const { data, error } = await admin.from('reservas').select('id, sesion_id, estado')
@@ -304,7 +293,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
       return esc;
     },
     async pausarParaHumano() {
-      await pausar(admin, e.studioId, e.contacto.ref, pausaHoras);
+      await pausar(admin, e.studioId, refsDeBusqueda(e.contacto));
       await e.avisarConsulta({ contacto: e.contacto, nombre: socia.nombre ?? 'Alumna' });
       return { avisado: true };
     },
@@ -383,7 +372,12 @@ export async function enviarAcciones(
 export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<boolean> {
   const claveMsg = `msg:${e.mensaje.id ?? uid()}`;
   try {
-    if (await enPausa(admin, e.studioId, e.contacto.ref)) return true; // una persona atiende: silencio
+    if (await enPausa(admin, e.studioId, refsDeBusqueda(e.contacto))) return true; // una persona atiende: silencio
+    // Con el cupo del mes gastado no se envía nada más: el chat pasa a una persona y sale en el panel.
+    if (estadoContador(await entregadosDelMes(admin, e.studioId, e.numeroId), e.tope).agotado) {
+      await pausar(admin, e.studioId, refsDeBusqueda(e.contacto));
+      return true;
+    }
 
     // Los botones que ya envió el chat anterior siguen por su camino.
     const esBotonAntiguo = e.mensaje.type === 'interactive' && !pasoDeMensaje(e.mensaje) && interpretarMensaje(e.mensaje).tipo !== 'menu';
@@ -394,7 +388,6 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
     const paso: Paso = pasoDeMensaje(e.mensaje) ?? (e.mensaje.type === 'text' ? pasoDeTexto(e.mensaje.text?.body ?? '') : { t: 'menu' });
 
     const socia = await identificar(admin, e.studioId, e.contacto);
-    const pausaHoras = e.pausaHoras ?? HORAS_PAUSA_DEFECTO;
 
     if (socia === 'sin-identificar') {
       // Sin identificar: lo público (menú, horarios y tarifas) y hablar con el estudio. Nada de saldos ni reservas.
@@ -402,7 +395,7 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
       if (paso.t === 'menu') acciones = [menuAccion(null, estudio.nombre, controlesWhatsapp(process.env, e.studioId))];
       else if (paso.t === 'info' || paso.t === 'humano') {
         const anonimo: Socia = { id: '', nombre: null, authUserId: null };
-        const p = puertos(admin, e, estudio, anonimo, pausaHoras);
+        const p = puertos(admin, e, estudio, anonimo);
         acciones = await responder(paso, p);
       } else {
         const url = await crearVinculacion(admin, e.studioId, e.contacto, e.baseUrl);
@@ -415,7 +408,7 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
       return true;
     }
 
-    const acciones = await responder(paso, puertos(admin, e, estudio, socia, pausaHoras));
+    const acciones = await responder(paso, puertos(admin, e, estudio, socia));
     await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, acciones);
     return true;
   } catch (err) {

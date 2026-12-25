@@ -9,7 +9,13 @@ Se activa solo con **las dos** condiciones:
 Con el estudio sin autorizar no se consulta ninguna tabla ni función de esta capa desde el webhook de estados ni desde las conversaciones en espera (la lectura contesta una lista vacía; reanudar, 409). Autorizado, los fallos sí avisan.
 Orden para encender: autorizar la migración, aplicarla, comprobarla y solo entonces poner la variable. Al apagar, un envío INCIERTO de las últimas 24 h puede quedarse sin conciliar (no se reenvía).
 
-Opcionales por estudio: `pausaHumanoHoras` (1–168; por defecto la del código).
+Opcional por estudio: `topeServicio` (mensajes de servicio entregados al mes por número; 1000 si está vacío).
+
+**Cuándo calla el bot.** En un chat concreto: si la persona pide hablar con el estudio, o si el estudio le contesta desde la app WhatsApp Business (`smb_message_echoes`). No se reanuda solo: hay que darle a «Reanudar» en el panel. En todos los chats del número: al llegar al tope del mes (cada chat que escriba pasa a la lista de espera).
+
+**Cupo del mes.** Se cuentan los avisos de entrega de categoría `service` (sin repetidos; las plantillas van aparte), se avisa en el panel a los 950 (o al 95 % de un tope menor). El aviso vive solo en el panel: no hay correo ni notificación. El recuento va por detrás de los envíos en vuelo, así que puede pasarse en unos pocos; el mensaje de resultado de un pago tampoco se frena. Meta regala 1.000 mensajes de servicio al mes por número desde el 1-10-2026 y cobra cada uno de más; el reinicio es en la zona horaria de la cuenta de mensajería (aquí se usa Europe/Madrid, sin verificar). La tarifa de España y los cambios del 1-1-2027 están sin confirmar. Fuente: https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/
+
+**Falta en Meta (no hecho):** suscribir la app al campo `smb_message_echoes` del webhook (App Dashboard → WhatsApp → Configuration) y comprobar con una cuenta real que el eco llega con `to`/`to_user_id`. Sin esa suscripción, la respuesta manual NO para al bot.
 
 ## Flujo
 Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Consultar mi bono · Hablar con el estudio. «Pedir plaza fija» solo aparece con su control encendido; horarios y tarifas se piden escribiendo.

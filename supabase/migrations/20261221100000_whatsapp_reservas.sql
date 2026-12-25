@@ -87,10 +87,22 @@ create table if not exists public.whatsapp_salidas (
 );
 create index if not exists whatsapp_salidas_pendientes on public.whatsapp_salidas (reservado_en) where estado in ('RESERVADO', 'INCIERTO');
 
+-- ── Mensajes de servicio entregados (cupo mensual por número) ────────────────────────────────────
+-- Una fila por mensaje: el mismo aviso repetido no suma. Sin teléfono ni texto.
+create table if not exists public.whatsapp_servicio_entregados (
+  studio_id  text not null references public.studios(id) on delete cascade,
+  wamid      text not null check (length(wamid) between 1 and 200),
+  numero_id  text not null,
+  mes        text not null check (mes ~ '^[0-9]{4}-[0-9]{2}$'),
+  creado_en  timestamptz not null default now(),
+  primary key (studio_id, wamid)
+);
+create index if not exists whatsapp_servicio_por_mes on public.whatsapp_servicio_entregados (studio_id, numero_id, mes);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas'] loop
+  foreach t in array array['whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas', 'whatsapp_servicio_entregados'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists exige_doble_factor on public.%I', t);
     execute format('create policy exige_doble_factor on public.%I as restrictive for all to authenticated using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()))', t);
@@ -232,8 +244,11 @@ as $function$
 declare n integer := 0; k integer;
 begin
   delete from public.whatsapp_vinculaciones where expira_en < now() - interval '30 days'; get diagnostics k = row_count; n := n + k;
-  delete from public.whatsapp_conversaciones where actualizada_en < now() - interval '30 days'; get diagnostics k = row_count; n := n + k;
+  -- Una conversación pausada NO se purga: borrarla devolvería el bot a un chat que atiende una persona.
+  delete from public.whatsapp_conversaciones
+   where actualizada_en < now() - interval '30 days' and (humano_hasta is null or humano_hasta <= now()); get diagnostics k = row_count; n := n + k;
   delete from public.whatsapp_salidas where actualizada_en < now() - interval '30 days' and estado <> 'INCIERTO'; get diagnostics k = row_count; n := n + k;
+  delete from public.whatsapp_servicio_entregados where creado_en < now() - interval '100 days'; get diagnostics k = row_count; n := n + k;
   return n;
 end;
 $function$;
