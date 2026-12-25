@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     after(async () => {
       try {
         const wa = whatsappDelEstudio(await dbGetIntegracionConfig(studioId, 'WHATSAPP'));
-        if (!wa || !reservasWhatsappActivas(wa)) return;
+        if (!wa || !reservasWhatsappActivas(wa, studioId)) return;
         await enviarAcciones(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, ref.startsWith('tel:') ? ref.slice(4) : ref, `vinc:${fila.id as string}`, [
           { t: 'botones', texto: '✅ Listo: ya sé quién eres. ¿Qué quieres hacer?', botones: [{ id: 'w:menu', titulo: 'Ver el menú' }] },
         ]);

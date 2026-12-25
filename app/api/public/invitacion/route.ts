@@ -23,13 +23,14 @@ export async function GET(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
   const [{ data: instructor }, { data: studio }] = await Promise.all([
-    admin.from('instructores').select('nombre, email, auth_user_id, activo, rol')
+    // `*`: `acceso_bloqueado` puede no existir aún. Lo que sale lo elige `respuestaInvitacionPublica`.
+    admin.from('instructores').select('*')
       .eq('id', claim.instructorId).eq('studio_id', claim.studioId).maybeSingle(),
     admin.from('studios').select('nombre, slug').eq('id', claim.studioId).maybeSingle(),
   ]);
 
   const ficha = (instructor as FichaInvitada | null) ?? null;
-  const pendiente = !!ficha && ficha.activo !== false && !ficha.auth_user_id;
+  const pendiente = !!ficha && ficha.activo !== false && ficha.acceso_bloqueado !== true && !ficha.auth_user_id;
   const revocado = pendiente && await enlaceRevocado(admin, claim.instructorId, 'invitacion', token);
 
   const { status, body } = respuestaInvitacionPublica(

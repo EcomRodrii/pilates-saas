@@ -320,7 +320,7 @@ export const CAPITULOS: readonly CapituloVisita[] = [
       {
         id: 'c7.1', ruta: '/equipo', selector: 'equipo-vista', tipo: 'mira',
         titulo: 'Tu equipo',
-        texto: 'Propietario, responsable de sede, recepción e instructores, cada una con lo que le toca ver. Los instructores no entran a este panel: trabajan desde la app de tu estudio.',
+        texto: 'Propietario, responsable de sede, recepción e instructores, cada una con lo que le toca ver. Los instructores no ven este panel: trabajan en Tentare Manager.',
         accion: 'Mira a quién tienes ahora en el equipo.',
       },
       {

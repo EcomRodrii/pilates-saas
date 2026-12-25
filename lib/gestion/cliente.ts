@@ -64,7 +64,7 @@ async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+export const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
 
 export type EstadoSesionGestion =
   | { tipo: 'ok'; sesion: SesionGestion }
@@ -113,14 +113,18 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
   };
 }
 
-function comprobar(res: Response, que: string): void {
+export function comprobar(res: Response, que: string): void {
   if (res.status === 401) throw new ErrorGestion('sin-sesion');
   if (!res.ok) throw new ErrorGestion('servidor', `${que} ${res.status}`);
 }
 
 /** Las clases entre dos días (YYYY-MM-DD, ambos incluidos), con recuentos y sin datos de clientas. */
-export async function leerAgenda(s: SesionGestion, desde: string, hasta: string): Promise<ClaseGestion[]> {
-  if (s.capacidades.equipo) {
+export async function leerAgenda(
+  s: SesionGestion, desde: string, hasta: string,
+  /** El instructor elige: sus clases o el calendario general del estudio (solo lectura). */
+  ambito: 'suyas' | 'estudio' = 'suyas',
+): Promise<ClaseGestion[]> {
+  if (s.capacidades.equipo || ambito === 'estudio') {
     const res = await post('/api/gestion/agenda', { desde, hasta });
     comprobar(res, 'gestion/agenda');
     const d = await res.json().catch(() => null) as { clases?: ClaseGestion[] } | null;

@@ -186,6 +186,8 @@ export function PantallaReserva({
     fuentePago?: string;
     radioInput?: number;
     onExito: (pago: { enProceso: boolean }) => void;
+    /** Verdadero mientras el banco decide. */
+    onProcesando?: (enVuelo: boolean, incierto?: boolean) => void;
     onVolverADatos: () => void;
     // Bizum: fuera del Payment Element a propósito (redirect, no cabe en el
     // checkout embebido). Sin esta prop, `<CheckoutEmbebido>` no pinta el
@@ -838,6 +840,7 @@ export function PantallaReserva({
                   fuentePago={pago.fuentePago}
                   radioInput={pago.radioInput}
                   onExito={pago.onExito}
+                  onProcesando={pago.onProcesando}
                   onBizum={pago.onBizum}
                   onCerrar={pago.onVolverADatos}
                 />

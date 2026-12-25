@@ -15,5 +15,7 @@ export function pestanaActiva(pila: readonly string[], ruta: string): string {
   for (const r of [ruta, ...[...pila].reverse()]) {
     if ((PESTANAS_MANAGER as readonly string[]).includes(r)) return r;
   }
-  return ruta.startsWith('/manager/clientes/') ? '/manager/clientes' : '/manager/hoy';
+  if (ruta.startsWith('/manager/clientes/')) return '/manager/clientes';
+  // Las pantallas que cuelgan de «Más».
+  return /^\/manager\/(fichar|disponibilidad|ausencias)$/.test(ruta) ? '/manager/mas' : '/manager/hoy';
 }

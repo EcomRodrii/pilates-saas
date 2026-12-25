@@ -84,22 +84,18 @@ export function Esqueleto({ filas = 4 }: { filas?: number }) {
  * Una clase en una lista: hora a la izquierda, qué y quién en medio, plazas a la derecha.
  * `ocupacion`: «6/8» (quien lleva el negocio y la instructora) o «6 reservas» (recepción, que no mira cifras).
  */
-export function FilaClase({ clase, ahoraMs, conInstructora, ocupacion }: {
+export function FilaClase({ clase, ahoraMs, conInstructora, ocupacion, soloLectura }: {
   clase: ClaseGestion; ahoraMs: number; conInstructora: boolean; ocupacion: 'plazas' | 'reservas';
+  /** Calendario general del instructor: se ve, pero no se abre (la clase puede no ser suya). */
+  soloLectura?: boolean;
 }) {
   const vivo = enCurso(clase, ahoraMs);
   const detalle = [conInstructora ? clase.instructora : null, clase.sala].filter(Boolean).join(' · ');
   const derecha = clase.cancelada ? 'Cancelada'
     : ocupacion === 'plazas' ? `${clase.confirmadas}/${clase.aforo}`
       : `${clase.confirmadas} ${clase.confirmadas === 1 ? 'reserva' : 'reservas'}`;
-  return (
-    <li>
-      <Link
-        href={`/manager/clase/${clase.id}`}
-        className="gm-fila gm-fila-clase"
-        data-cancelada={clase.cancelada || undefined}
-        data-testid="clase-manager"
-      >
+  const contenido = (
+    <>
         <span className="gm-hora">
           <span>{clase.hora}</span>
           <span className="gm-hora-fin">{clase.horaFin}</span>
@@ -121,8 +117,13 @@ export function FilaClase({ clase, ahoraMs, conInstructora, ocupacion }: {
           {derecha}
           {!clase.cancelada && clase.enEspera > 0 && <span className="gm-fila-espera">+{clase.enEspera} en espera</span>}
         </span>
-        <ChevronRight aria-hidden className="gm-chevron" size={18} />
-      </Link>
+        {!soloLectura && <ChevronRight aria-hidden className="gm-chevron" size={18} />}
+    </>
+  );
+  const props = { className: 'gm-fila gm-fila-clase', 'data-cancelada': clase.cancelada || undefined, 'data-testid': 'clase-manager' };
+  return (
+    <li>
+      {soloLectura ? <div {...props}>{contenido}</div> : <Link href={`/manager/clase/${clase.id}`} {...props}>{contenido}</Link>}
     </li>
   );
 }

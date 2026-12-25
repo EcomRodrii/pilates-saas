@@ -24,6 +24,8 @@ import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
 import { textoConfirmarCorreccion, textoTrasCancelar } from '@/lib/gestion/clase-reglas';
 import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
+import { pedirBaja } from '@/lib/gestion/cliente-instructor';
+import { CATEGORIAS_BAJA, type CategoriaBaja } from '@/lib/student/baja-instructora';
 import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
 import {
   DETALLE_AUTOMATICO, ETIQUETA_FILA, instructoraPuedeTocar, textoVinieron, textosExtra, vino,
@@ -54,6 +56,8 @@ export function ListaClase() {
   /** La clase tiene asistencias registradas: el servidor pide confirmar que se corrigen antes de cancelarla. */
   const [confirmarCorreccion, setConfirmarCorreccion] = useState<{ asistidas: number; noVino: number; penalizacionesConRecibo?: number; cobroEnCurso?: number } | null>(null);
   const [cancelando, setCancelando] = useState(false);
+  const [noPuedo, setNoPuedo] = useState(false);
+  const [avisando, setAvisando] = useState(false);
 
   const leer = useCallback(async () => {
     try {
@@ -122,6 +126,21 @@ export function ListaClase() {
     }
     setHecho(textoTrasCancelar(r));
     void refrescar();
+  }
+  // El instructor avisa de que no puede darla: no la cancela, se busca quién la cubra. Solo antes de que empiece.
+  const puedeAvisarBaja = sesion.rol === 'INSTRUCTOR' && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
+  async function avisarBaja(categoria: CategoriaBaja | null) {
+    if (avisando) return;
+    setAvisando(true);
+    setHecho(null);
+    try {
+      const r = await pedirBaja(sesion, sesionId, categoria);
+      setHecho({ texto: r.yaAvisada ? 'El estudio ya estaba avisado.' : 'Avisado. La clase sigue a tu nombre hasta que alguien la cubra.', error: false });
+    } catch (e) {
+      if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') { alCaducar(); return; }
+      setHecho({ texto: e instanceof ErrorGestion ? e.message : 'No hemos podido avisar al estudio. Inténtalo de nuevo.', error: true });
+    }
+    setAvisando(false);
   }
   const aviso = !enLinea ? 'Sin conexión: para marcar necesitas red.'
     : abierta ? null
@@ -252,6 +271,26 @@ export function ListaClase() {
 
       {equipo && sesion.capacidades.clientes && !clase.cancelada && enLinea && !terminada && (
         <AnadirPersona sesionId={sesionId} alApuntar={(texto) => { setHecho({ texto, error: false }); void refrescar(); }} />
+      )}
+
+      {puedeAvisarBaja && (
+        <div className="gm-accion-clase">
+          <button type="button" className="gm-boton-secundario" data-peligro disabled={avisando} aria-haspopup="dialog" onClick={() => setNoPuedo(true)}>
+            No puedo dar esta clase
+          </button>
+        </div>
+      )}
+      {sesion.rol === 'INSTRUCTOR' && (
+        <HojaAcciones
+          abierta={noPuedo}
+          titulo="No puedo dar esta clase"
+          sub="Avisamos al estudio para buscar quién la cubra. El motivo es opcional."
+          alCerrar={() => setNoPuedo(false)}
+          acciones={[
+            ...CATEGORIAS_BAJA.map((c): AccionHoja => ({ texto: c.etiqueta, alElegir: () => { void avisarBaja(c.valor); } })),
+            { texto: 'Avisar sin decir el motivo', alElegir: () => { void avisarBaja(null); } },
+          ]}
+        />
       )}
 
       {escaner && (

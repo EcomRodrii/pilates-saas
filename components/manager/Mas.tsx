@@ -4,7 +4,8 @@
 // avanzado se queda allí) y cerrar sesión.
 
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import Link from 'next/link';
+import { Check, ChevronRight } from 'lucide-react';
 import { useManager } from './contexto';
 import { Cabecera, Seccion } from './piezas';
 import { BloqueoManager } from '@/components/app-manager/BloqueoManager';
@@ -53,6 +54,19 @@ export function Mas() {
           </span>
         </li>
       </Seccion>
+
+      {sesion.rol === 'INSTRUCTOR' && (
+        <Seccion titulo="Tu trabajo">
+          {[['/manager/fichar', 'Fichar'], ['/manager/disponibilidad', 'Disponibilidad'], ['/manager/ausencias', 'Ausencias']].map(([href, texto]) => (
+            <li key={href}>
+              <Link href={href} className="gm-fila gm-fila-boton">
+                <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
+                <ChevronRight aria-hidden className="gm-chevron" size={18} />
+              </Link>
+            </li>
+          ))}
+        </Seccion>
+      )}
 
       {sedes.length > 1 && (
         <Seccion titulo="Sede">

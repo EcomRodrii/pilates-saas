@@ -407,15 +407,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Tentare Core retirado (paso 2, 14-sep-2026): quien tiene rol INSTRUCTOR en
-  // la sede activa no ve el panel, va a la app de su estudio. Solo con el rol
-  // RESUELTO: mientras carga, el rol mínimo también es INSTRUCTOR y mandaría a
-  // la app a la propietaria, la gerencia o recepción.
+  // Quien tiene rol INSTRUCTOR en la sede activa no ve el panel de escritorio: va
+  // a Tentare Manager. Solo con el rol RESUELTO: mientras carga, el rol mínimo
+  // también es INSTRUCTOR y sacaría a la propietaria, la gerencia o recepción.
   if (esInstructora && studio) {
     return (
       <PanelPrivacyProvider>
         <PanelThemeProvider className="panel-app min-h-dvh bg-background">
-          <PuertaAppInstructora studioId={studio.id} slug={studio.slug ?? null} nombre={studio.nombre} />
+          <PuertaAppInstructora studioId={studio.id} nombre={studio.nombre} />
         </PanelThemeProvider>
       </PanelPrivacyProvider>
     );

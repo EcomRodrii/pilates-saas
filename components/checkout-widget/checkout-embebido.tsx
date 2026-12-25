@@ -144,7 +144,8 @@ export function CheckoutEmbebido({
    * cerrar deja a la persona sin saber si le han cobrado. Opcional: los tres
    * callers que no lo pasan se comportan exactamente igual que antes.
    */
-  onProcesando?: (enVuelo: boolean) => void;
+  /** `incierto`: dejó de esperar sin saber si se cobró. */
+  onProcesando?: (enVuelo: boolean, incierto?: boolean) => void;
   /**
    * Lo que se va a cobrar DE VERDAD, dicho por el servidor.
    *
@@ -399,7 +400,8 @@ function FormularioPago({
   textosLegales?: { politicaPrivacidad: string; terminosServicio: string } | null;
   textoBoton?: string; ventanaCancelacionHoras?: number;
   datosPago?: { nombre?: string; email?: string; telefono?: string };
-  onProcesando?: (enVuelo: boolean) => void;
+  /** `incierto`: dejó de esperar sin saber si se cobró. */
+  onProcesando?: (enVuelo: boolean, incierto?: boolean) => void;
   /**
    * Lo que se va a cobrar DE VERDAD, dicho por el servidor.
    *
@@ -449,9 +451,9 @@ function FormularioPago({
   // Un solo sitio donde cambia «hay pago en vuelo». Tenerlo separado del
   // `setEnviando` de cada rama era la forma de que una de las tres salidas se
   // olvidara de avisar y dejara la hoja bloqueada para siempre.
-  function marcarEnVuelo(v: boolean) {
+  function marcarEnVuelo(v: boolean, incierto = false) {
     setEnviando(v);
-    onProcesando?.(v);
+    onProcesando?.(v, incierto);
   }
 
   async function pagar() {
@@ -496,7 +498,7 @@ function FormularioPago({
     } catch (e) {
       const esTimeout = e instanceof Error && e.message === 'TENTARE_TIMEOUT';
       console.error('[checkout-embebido] confirmPayment no resolvió', e);
-      marcarEnVuelo(false);
+      marcarEnVuelo(false, esTimeout);
       setError(esTimeout
         // Honesto: aquí NO sabemos si se cobró. Decir «no se ha realizado
         // ningún cargo» sería justo la mentira que este repo ya ha pagado cara
