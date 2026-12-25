@@ -288,7 +288,7 @@ const resumenCancelar = (c: Clase) => ({ sesionId: c.sesionId, nombre: c.tipo, i
 export const CODIGOS_NECESITA_PAGAR: readonly string[] = ['sin-plan', 'bono-no-cubre'];
 
 export function menuAccion(nombre: string | null, estudio: string, controles: Controles): Accion {
-  const filas = [...T.menu];
+  const filas: Extract<Accion, { t: 'lista' }>['filas'] = [...T.menu];
   if (controles.plazaFija) filas.splice(1, 0, T.filaPlazaFija);
   return { t: 'lista', texto: T.saludo(nombre, estudio), boton: 'Ver opciones', seccion: 'Opciones', filas };
 }
