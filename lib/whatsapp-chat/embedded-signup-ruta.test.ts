@@ -1,0 +1,63 @@
+// «Conectar WhatsApp» con la ruta de verdad y `fetch` interceptado (Meta y Supabase falsos): una conexión nueva que Meta no
+// confirma no pisa la que ya funciona, y si no se puede saber si hay una, tampoco se guarda nada.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec !== '@/lib/auth-server') return next(spec, ctx);
+    const codigo = "export const verificarSesionStaff = async () => ({ studioId: 'est-a', rol: 'PROPIETARIO' });";
+    return { url: `data:text/javascript,${encodeURIComponent(codigo)}`, shortCircuit: true };
+  },
+});
+
+const VARIABLES = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'META_APP_ID', 'META_APP_SECRET'];
+const previas = Object.fromEntries(VARIABLES.map((v) => [v, process.env[v]]));
+const fetchReal = globalThis.fetch;
+let actual: 'activa' | 'ilegible' = 'activa';
+let escrituras: string[] = [];
+let lecturas = 0;
+let POST: (req: never) => Promise<Response>;
+let Peticion: new (url: string, init: RequestInit) => unknown;
+
+before(async () => {
+  Object.assign(process.env, {
+    NEXT_PUBLIC_SUPABASE_URL: 'https://prueba.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'servicio',
+    META_APP_ID: 'app-1', META_APP_SECRET: 'secreto-de-prueba',
+  });
+  globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+    const metodo = init?.method ?? 'GET';
+    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
+    if (url.hostname === 'graph.facebook.com') {
+      if (url.pathname.endsWith('/oauth/access_token')) return json({ access_token: 'token-ficticio' });
+      // La cuenta no tiene nuestra app suscrita: la conexión nueva queda sin verificar.
+      if (url.pathname.endsWith('/subscribed_apps')) return metodo === 'GET' ? json({ data: [] }) : json({ success: false }, 400);
+      return json({ id: 'x', verified_name: 'Estudio ficticio' });
+    }
+    assert.equal(url.hostname, 'prueba.invalid', 'esta prueba no sale a la red');
+    if (metodo !== 'GET') escrituras.push(`${metodo} ${url.pathname}`);
+    else lecturas++;
+    return actual === 'ilegible' ? json({ message: 'caída' }, 500) : json([{ activo: true }]);
+  }) as typeof fetch;
+  Peticion = (await import('next/server.js')).NextRequest as never;
+  ({ POST } = (await import('../../app/api/integrations/whatsapp/embedded-signup/route.ts')) as never);
+});
+after(() => {
+  globalThis.fetch = fetchReal;
+  for (const v of VARIABLES) if (previas[v] === undefined) delete process.env[v]; else process.env[v] = previas[v];
+});
+
+for (const [caso, estado] of [['conexión actual activa', 'activa'], ['no se puede leer la conexión actual', 'ilegible']] as const) {
+  test(`nueva sin verificar y ${caso}: 409 y no se escribe nada`, async () => {
+    actual = estado; escrituras = []; lecturas = 0;
+    const res = await POST(new Peticion('https://prueba.invalid/api/integrations/whatsapp/embedded-signup', {
+      method: 'POST', body: JSON.stringify({ code: 'codigo', wabaId: '111', phoneNumberId: '222' }),
+    }) as never);
+    assert.equal(res.status, 409);
+    assert.match(((await res.json()) as { error: string }).error, /No hemos cambiado tu conexión actual/);
+    assert.ok(lecturas >= 1);
+    assert.deepEqual(escrituras, []);
+  });
+}

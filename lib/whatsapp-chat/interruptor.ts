@@ -18,3 +18,14 @@ export function reservasWhatsappAutorizadas(valor: string | undefined, studioId:
 export function reservasWhatsappEnAlguno(valor: string | undefined): boolean {
   return valor === '1' || !!estudiosDelInterruptor(valor)?.length;
 }
+
+/**
+ * Lo que va DETRÁS del menú de la primera fase, cada cosa con su interruptor y todas apagadas de serie: se encienden
+ * cuando superan sus pruebas. Mismo formato que arriba (`estudios:<id1>,<id2>` o `1`), y solo cuentan con el menú encendido.
+ */
+export function controlesWhatsapp(env: Record<string, string | undefined>, studioId: string): { pago: boolean; plazaFija: boolean } {
+  return {
+    pago: reservasWhatsappAutorizadas(env.WHATSAPP_PAGOS_ACTIVO, studioId),
+    plazaFija: reservasWhatsappAutorizadas(env.WHATSAPP_PLAZA_FIJA_ACTIVO, studioId),
+  };
+}

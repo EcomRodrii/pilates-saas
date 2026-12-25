@@ -14,6 +14,7 @@
 // recordatorios) y esto solo la interpreta — así la interpretación se puede
 // probar sin montar medio servidor.
 
+import { leerTope } from './whatsapp-chat/contador.ts';
 import type { WhatsAppCredenciales } from './whatsapp.ts';
 
 /** La fila de `integraciones` tal cual, en lo que a esto le importa. */
@@ -42,8 +43,8 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
    * de serie, y además exige `chatReservas` y que la plataforma autorice al estudio (`WHATSAPP_RESERVAS_ACTIVO`).
    */
   reservasMenu: boolean;
-  /** Horas que se silencia el chat tras «Hablar con el estudio». 1–168; sin valor, 24. */
-  pausaHumanoHoras: number | null;
+  /** Tope de mensajes de servicio entregados al mes desde este número; al llegar, contesta una persona. */
+  topeServicio: number;
 }
 
 /**
@@ -73,11 +74,6 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     chatReservas: config.chatReservas === 'true',
     saludoNuevas: config.saludoNuevas?.trim() || null,
     reservasMenu: config.chatReservas === 'true' && config.reservasMenu === 'true',
-    pausaHumanoHoras: horasValidas(config.pausaHumanoHoras),
+    topeServicio: leerTope(config.topeServicio),
   };
-}
-
-function horasValidas(v: string | undefined): number | null {
-  const n = Number(v);
-  return Number.isInteger(n) && n >= 1 && n <= 168 ? n : null;
 }

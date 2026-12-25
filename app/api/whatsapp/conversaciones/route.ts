@@ -3,9 +3,11 @@ import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { leerPausadas, reanudarPausadas, type RespuestaPausadas } from '@/lib/whatsapp-chat/pausadas-servidor';
+import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
+import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
+import { leerContador, leerPausadas, reanudarPausadas, type RespuestaPausadas } from '@/lib/whatsapp-chat/pausadas-servidor';
 
-// Conversaciones de WhatsApp pausadas por «Hablar con el estudio». Solo personal del estudio de la sesión (`studioId` siempre de
+// Conversaciones de WhatsApp que atiende una persona (y el cupo del mes). Solo personal del estudio de la sesión (`studioId` siempre de
 // la sesión, nunca del cuerpo). Solo se enseña el contacto enmascarado: el número entero no sale del servidor.
 // Qué se contesta, y qué pasa con la función apagada: lib/whatsapp-chat/pausadas-servidor.ts.
 
@@ -20,7 +22,17 @@ export async function GET(req: NextRequest) {
   if (!puedeGestionarClientas(sesion.rol)) return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
-  return responder(await leerPausadas(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO));
+  const r = await leerPausadas(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO);
+  if (r.status === 200) {
+    // Sin contador no se inventa un cero: el panel lo dice.
+    r.body.contador = await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP')
+      .then((cfg) => leerContador(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO, whatsappDelEstudio(cfg)))
+      .catch((e: unknown) => {
+        Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'contador' } });
+        return 'error';
+      });
+  }
+  return responder(r);
 }
 
 export async function POST(req: NextRequest) {
@@ -29,6 +41,6 @@ export async function POST(req: NextRequest) {
   if (!puedeGestionarClientas(sesion.rol)) return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
-  const cuerpo = (await req.json().catch(() => null)) as { n?: unknown; todas?: unknown } | null;
+  const cuerpo = (await req.json().catch(() => null)) as { id?: unknown; todas?: unknown } | null;
   return responder(await reanudarPausadas(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO, cuerpo));
 }

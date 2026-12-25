@@ -5156,7 +5156,7 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
 // (`recuperacion_auto_semanal`), no se crea aquí: la creará el barrido y solo si
 // no usa el hueco (ver lib/recuperaciones/otorgar-semanales.ts). Si no, se crea
 // al cancelar, como hasta ahora.
-async function otorgarRecuperacionPlazaFijaSiAplica(
+export async function otorgarRecuperacionPlazaFijaSiAplica(
   admin: SupabaseClient,
   params: { studioId: string; socioId: string; reservaId: string; eraConfirmada: boolean },
 ): Promise<{ recuperacionCreada: boolean; recuperacionCaducaEl: string | null; recuperacionAlCerrarSemana: boolean; recuperacionSoloEstaSemana: boolean }> {

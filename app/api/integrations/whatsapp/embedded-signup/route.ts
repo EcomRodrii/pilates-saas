@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import {
-  intercambiarCodigoWhatsApp, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas,
+  intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas,
 } from '@/lib/whatsapp';
 import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
 import { dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
@@ -32,18 +32,23 @@ export async function POST(req: NextRequest) {
   }
 
   const body = (await req.json().catch(() => null)) as
-    | { code?: string; wabaId?: string; phoneNumberId?: string; businessId?: string }
+    | { code?: string; wabaId?: string; phoneNumberId?: string; businessId?: string; coexistencia?: boolean }
     | null;
   const code = body?.code?.trim();
   const wabaId = body?.wabaId?.trim();
-  const phoneNumberId = body?.phoneNumberId?.trim();
-  if (!code || !wabaId || !phoneNumberId) {
+  let phoneNumberId = body?.phoneNumberId?.trim();
+  if (!code || !wabaId || (!phoneNumberId && body?.coexistencia !== true)) {
     return NextResponse.json({ ok: false, error: 'Faltan datos de la conexión con Meta' }, { status: 400 });
   }
 
   const cambio = await intercambiarCodigoWhatsApp(code);
   if (!cambio.ok) {
     return NextResponse.json({ ok: false, error: 'No hemos podido conectar tu WhatsApp. Vuelve a intentarlo.' }, { status: 400 });
+  }
+
+  phoneNumberId ||= (await unicoNumeroDeLaCuenta(cambio.token, wabaId)) ?? undefined;
+  if (!phoneNumberId) {
+    return NextResponse.json({ ok: false, error: 'Meta no nos ha dicho qué número conectar y tu cuenta no tiene exactamente uno. No hemos cambiado nada.' }, { status: 400 });
   }
 
   // La validación real: ¿el token que acabamos de obtener de verdad da
@@ -69,6 +74,15 @@ export async function POST(req: NextRequest) {
     numero: () => leerNumeroConCoexistencia(cambio.token, phoneNumberId),
     appsSuscritas: () => leerAppsSuscritas(cambio.token, wabaId),
   }, { appId: process.env.META_APP_ID ?? null });
+  // Una conexión nueva que no llega a verificarse NO pisa la que el estudio ya tiene funcionando.
+  if (!verificacion.conectado) {
+    // Si no se puede saber si hay una, tampoco se guarda.
+    const lectura = await getSupabaseAdmin()?.from('integraciones').select('activo')
+      .eq('studio_id', sesion.studioId).eq('tipo', 'WHATSAPP').maybeSingle();
+    if (!lectura || lectura.error || lectura.data?.activo) {
+      return NextResponse.json({ ok: false, error: 'No hemos cambiado tu conexión actual: Meta no ha confirmado la nueva. Vuelve a intentarlo.' }, { status: 409 });
+    }
+  }
   const guardado = await dbGuardarConexionWhatsappEmbeddedSignup(sesion.studioId, {
     token: cambio.token,
     phoneNumberId,
