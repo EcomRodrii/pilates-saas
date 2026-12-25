@@ -135,6 +135,7 @@ Quitar el estudio de `WHATSAPP_RESERVAS_ACTIVO` (o borrar la variable) y redespl
 
 - Las conversaciones pausadas no caducan (guardan teléfono o BSUID hasta que se reanudan o se suprime la ficha).
 - El id de mensaje de Meta (`wamid`) que guardan salidas y entregados puede llevar codificado el número; no se ha comprobado. La supresión de la ficha no lo borra: caduca por la purga.
+- Las fichas con el número se anotan en el primer mensaje sin BSUID tras confirmar, no al confirmar: un cambio de ficha hecho entre ambos momentos no se detecta. Antes de encender, anotarlo al confirmar.
 - La página de confirmación no dice qué número se vincula: antes de encender, mostrarlo en parte y avisar de que solo se confirme un enlace pedido por una misma.
 - Sin BSUID, un número reasignado que siga en la ficha de la anterior (o que no esté en ninguna) se reconoce como de ella hasta que el estudio lo corrija en otra ficha o la nueva tenga BSUID. Los nombres de los campos del BSUID están sin comprobar contra Meta.
 - Sin BSUID, un número compartido por dos personas es de quien lo confirmó la última vez: la otra, al confirmar, se lo queda.
