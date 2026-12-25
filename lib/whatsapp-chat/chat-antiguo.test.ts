@@ -8,6 +8,7 @@ import { atenderMensajeWhatsApp } from './servidor.ts';
 const fetchReal = globalThis.fetch;
 let tablas: string[] = [];
 let enviados: string[] = [];
+let escrituras: string[] = [];
 let consultaAbierta = false;
 let admin: ReturnType<typeof createClient>;
 
@@ -18,6 +19,7 @@ before(() => {
     if (url.hostname !== 'prueba.invalid') { enviados.push(String(init?.body)); return json({ messages: [{ id: 'wamid.x' }] }); }
     const ruta = url.pathname.replace('/rest/v1/', '');
     tablas.push(ruta);
+    if (init?.method && init.method !== 'GET') escrituras.push(`${init.method} ${ruta}`);
     const uno = new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object');
     const filas = (f: unknown[]) => json(uno ? f[0] ?? null : f);
     if (ruta === 'studios') return filas([{ nombre: 'Estudio', slug: 'estudio' }]);
@@ -29,7 +31,7 @@ before(() => {
 after(() => { globalThis.fetch = fetchReal; });
 
 async function escribe(mensaje: { text: string } | { boton: string }) {
-  tablas = []; enviados = [];
+  tablas = []; enviados = []; escrituras = [];
   await atenderMensajeWhatsApp(admin, {
     studioId: 'e', creds: { token: 't', phoneId: 'p' }, baseUrl: 'https://tentare.invalid',
     mensaje: 'text' in mensaje
@@ -57,9 +59,16 @@ test('saludar: la bienvenida pública, sin nombre', async () => {
   assert.match(await escribe({ text: 'hola' }), /Quiero probar/);
 });
 
-test('con una consulta abierta, un texto que dice «reserva» se guarda en ella', async () => {
+test('alguien nuevo que pregunta por «una plaza»: además del enlace, la bienvenida para probar', async () => {
+  const e = await escribe({ text: '¿queda plaza para probar?' });
+  assert.match(e, /cta_url/);
+  assert.match(e, /Quiero probar/);
+});
+
+test('con una consulta abierta, un texto que dice «cancelar» recibe el enlace Y se guarda en ella', async () => {
   consultaAbierta = true;
-  const e = await escribe({ text: 'tengo un problema con mi reserva' });
+  const e = await escribe({ text: 'quiero cancelar' });
   consultaAbierta = false;
-  assert.ok(!e.includes('cta_url'), e);
+  assert.match(e, /cta_url/);
+  assert.ok(escrituras.includes('PATCH consultas_contacto'), escrituras.join(' '));
 });

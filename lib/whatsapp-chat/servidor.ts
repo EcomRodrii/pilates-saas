@@ -190,14 +190,13 @@ export async function atenderMensajeWhatsApp(admin: SupabaseClient, p: {
       estudio: (st?.nombre as string | undefined) ?? 'tu estudio',
       urlApp: slug ? urlAbsoluta(p.baseUrl, rutaApp(slug)) : null,
     };
-    // «Cancelar», «reservar», un botón de antes o «Ya voy a clase»: a la app. Un texto suelto de quien ya está escribiendo una
-    // consulta se guarda en ella aunque diga «reserva».
-    const suClase = interpretarMensaje(p.mensaje).tipo !== 'menu'
-      && (p.mensaje.type === 'interactive' || !(await consultaAbierta(c, telefonoE164(de) ?? de.slice(0, 30))));
-    if (suClase || interpretarNueva(p.mensaje).tipo === 'ya-voy') {
+    // «Cancelar», «reservar», un botón de antes o «Ya voy a clase»: a la app. Si lo ha ESCRITO, además sigue lo de siempre:
+    // puede ser alguien que quiere probar (bienvenida) o que está escribiendo una consulta (se guarda en ella).
+    const boton = p.mensaje.type === 'interactive';
+    if (interpretarMensaje(p.mensaje).tipo !== 'menu' || interpretarNueva(p.mensaje).tipo === 'ya-voy') {
       if (c.urlApp) await enviarWhatsAppEnlace(c.creds, de, textos.enTuApp(c.estudio), 'Entrar en mi app', c.urlApp);
       else await enviarWhatsAppTexto(c.creds, de, textos.sinApp(c.estudio));
-      return;
+      if (boton) return;
     }
     return await atenderNueva(c, {
       mensaje: p.mensaje, slug, baseUrl: p.baseUrl, nombrePerfil: p.nombrePerfil ?? null, saludo: p.saludoNuevas ?? null,
