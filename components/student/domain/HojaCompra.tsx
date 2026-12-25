@@ -175,6 +175,8 @@ export function HojaCompra({ textosLegales,
         customerSessionClientSecret: r.customerSessionClientSecret,
         cuotaFrase: r.cuotaFrase ?? null,
       });
+      // El cobro sí lo ha aplicado: un «no vale» anterior ya no cuenta, y Bizum tiene que mandarlo.
+      if (r.codigoAplicado) setCodigoDicho(null);
       if (codigo.trim() && !r.codigoAplicado) {
         // El motivo del servidor (misma regla que el cobro): «ya ha caducado» le dice
         // qué pasa; «ya no se puede aplicar» la dejaba probando otra vez.
