@@ -44,6 +44,29 @@ async function hastaElPago(page: Page, respuesta: Record<string, unknown>, fixtu
   expect(pedidas[0].codigoDescuento).toBe('VERANO');
 }
 
+test('al llegar la respuesta del código, la casilla de privacidad no se mueve de debajo del dedo', async ({ page }) => {
+  await abrirClaseSinSesion(page);
+  await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+  let responder = () => {};
+  const permiso = new Promise<void>((ok) => { responder = ok; });
+  let preguntas = 0;
+  await page.route('**/api/public/validar-codigo-descuento', async (r) => {
+    preguntas += 1;
+    await permiso;
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, descuento: 3 }) });
+  });
+  await page.getByRole('button', { name: '¿Tienes un código promocional?' }).click();
+  await page.getByPlaceholder('Código promocional').fill('VERANO');
+  await expect.poll(() => preguntas, { timeout: 15_000 }).toBeGreaterThan(0);
+  // En la página, no en la ventana: que el navegador se desplace no es que la casilla se mueva.
+  const altura = () => page.getByRole('checkbox', { name: /política de privacidad/i })
+    .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const antes = await altura();
+  responder();
+  await expect(page.getByText(/Código aplicado/)).toBeVisible({ timeout: 15_000 });
+  expect(Math.abs((await altura()) - antes)).toBeLessThanOrEqual(1);
+});
+
 test('con el código aplicado, el botón dice lo que cobra Stripe, no el precio de catálogo', async ({ page }) => {
   await hastaElPago(page, { importe: 15, descuento: 3, codigoAplicado: true, matricula: 0, total: 15 });
   await expect(page.getByRole('button', { name: 'Pagar 15 € y reservar' })).toBeVisible({ timeout: 15_000 });
