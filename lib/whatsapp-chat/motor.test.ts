@@ -7,11 +7,16 @@ const clase = (id: string, tipoId = 'ref', tipo = 'Reformer', h = 17, dias = 1):
   ({ sesionId: id, tipoId, tipo, inicioISO: manana(h, dias), ubicacion: 'Sala 1 · Centro' });
 
 /** Un «motor» ficticio con las plazas compartidas: lo que hace `reservar_plaza` bajo su candado. */
-function mundo(opts: { plazas?: Record<string, number>; necesitaPagar?: boolean; aprobacion?: boolean; puerta?: 'firma' | 'preguntas' | 'cerrado' | null; espera?: boolean } = {}) {
+function mundo(opts: { plazas?: Record<string, number>; necesitaPagar?: boolean; aprobacion?: boolean; puerta?: 'firma' | 'preguntas' | 'cerrado' | null; espera?: boolean; controles?: Puertos['controles']; bonos?: Awaited<ReturnType<Puertos['bonos']>> } = {}) {
   const plazas = { ...(opts.plazas ?? { a: 1, b: 3 }) };
   const clases = [clase('a'), clase('b', 'ref', 'Reformer', 18), clase('c', 'mat', 'Mat', 10, 2)];
   const llamadas: string[] = [];
+  const mias = [{ reservaId: 'r-1', clase: clases[1], enEspera: false }];
   const puertos = (nombre: string): Puertos => ({
+    controles: opts.controles ?? { pago: true, plazaFija: true },
+    async misReservas() { return mias; },
+    async anular(id) { llamadas.push(`anular:${id}`); mias.splice(0, 1); return { ok: true, tardia: false, bonoDevuelto: true }; },
+    async bonos() { return opts.bonos ?? []; },
     estudio: { nombre: 'Estudio Ficticio', urlApp: 'https://t.test/portal/ficticio' },
     socia: { nombre },
     async clasesConPlaza() { return clases.filter((c) => (plazas[c.sesionId] ?? 0) > 0); },
@@ -57,10 +62,59 @@ test('un texto libre nunca ejecuta: reservar y plaza fija solo abren la lista; h
   assert.deepEqual(pasoDeTexto('hola'), { t: 'menu' });
 });
 
-test('el menú tiene las cuatro opciones en una lista interactiva', async () => {
-  const [a] = await responder({ t: 'menu' }, mundo().puertos('Ana'));
-  assert.equal(a.t, 'lista');
-  assert.deepEqual((a as Extract<Accion, { t: 'lista' }>).filas.map((f) => f.titulo), ['Reservar clase', 'Pedir plaza fija', 'Horarios y tarifas', 'Hablar con el estudio']);
+const APAGADOS = { pago: false, plazaFija: false };
+
+test('el menú de la primera fase: cuatro opciones; la plaza fija solo aparece con su control encendido', async () => {
+  const filas = async (controles: Puertos['controles']) =>
+    ((await responder({ t: 'menu' }, mundo({ controles }).puertos('Ana')))[0] as Extract<Accion, { t: 'lista' }>).filas.map((f) => f.titulo);
+  assert.deepEqual(await filas(APAGADOS), ['Reservar clase', 'Ver mis reservas', 'Consultar mi bono', 'Hablar con el estudio']);
+  assert.deepEqual(await filas({ pago: false, plazaFija: true }), ['Reservar clase', 'Pedir plaza fija', 'Ver mis reservas', 'Consultar mi bono', 'Hablar con el estudio']);
+});
+
+test('con la plaza fija apagada, un botón viejo o un Flow no piden nada', async () => {
+  const m = mundo({ controles: APAGADOS });
+  for (const paso of [{ t: 'inicio', modo: 'f' }, { t: 'sesion', modo: 'f', sesionId: 'b' }, { t: 'confirmar', modo: 'f', sesionId: 'b' }] as const) {
+    assert.match(textos(await responder(paso, m.puertos('Ana'))), /todavía no se pide por aquí/);
+  }
+  assert.deepEqual(m.llamadas, []);
+});
+
+test('con el pago apagado no se crea ningún enlace', async () => {
+  const m = mundo({ necesitaPagar: true, controles: APAGADOS });
+  const as = await responder({ t: 'confirmar', modo: 'r', sesionId: 'b' }, m.puertos('Ana'));
+  assert.match(textos(as), /por aquí no se cobra/);
+  assert.ok(!as.some((a) => a.t === 'enlace'));
+  assert.ok(!m.llamadas.includes('pago'));
+});
+
+test('ver y cancelar: se confirma antes, se cancela una vez y un segundo toque no cancela otra', async () => {
+  const m = mundo();
+  const [lista] = await responder({ t: 'reservas' }, m.puertos('Ana'));
+  assert.equal((lista as Extract<Accion, { t: 'lista' }>).filas[0].id, W.anular('r-1'));
+  assert.match(textos(await responder({ t: 'anular', reservaId: 'r-1' }, m.puertos('Ana'))), /¿Confirmas la cancelación\?/);
+  assert.deepEqual(m.llamadas, []);
+  assert.match(textos(await responder({ t: 'anular-ok', reservaId: 'r-1' }, m.puertos('Ana'))), /Cancelamos tu clase/);
+  assert.match(textos(await responder({ t: 'anular-ok', reservaId: 'r-1' }, m.puertos('Ana'))), /ya no está/);
+  assert.deepEqual(m.llamadas, ['anular:r-1']);
+});
+
+test('una reserva que no es suya no se cancela', async () => {
+  const m = mundo();
+  await responder({ t: 'anular-ok', reservaId: 'de-otra' }, m.puertos('Ana'));
+  assert.deepEqual(m.llamadas, []);
+});
+
+test('mi bono: sesiones y caducidad; una cuota repartida no inventa un saldo', async () => {
+  const bonos = [{ nombre: 'Bono 8', quedan: 1, caducaEl: '2027-02-03', repartido: false }, { nombre: 'Mix 4', quedan: 4, caducaEl: null, repartido: true }];
+  const t = textos(await responder({ t: 'bono' }, mundo({ bonos }).puertos('Ana')));
+  assert.match(t, /Te queda 1 sesión · caduca el 3 de febrero/);
+  assert.match(t, /repartidas por actividad/);
+  assert.doesNotMatch(t, /Te quedan 4/);
+});
+
+test('«cancelar mi reserva» y «cuántas sesiones me quedan» abren lo suyo sin ejecutar nada', () => {
+  assert.deepEqual(pasoDeTexto('quiero cancelar mi reserva'), { t: 'reservas' });
+  assert.deepEqual(pasoDeTexto('¿cuántas sesiones me quedan?'), { t: 'bono' });
 });
 
 test('solo se ofrecen clases con plaza real: la llena no sale ni como actividad ni como hora', async () => {

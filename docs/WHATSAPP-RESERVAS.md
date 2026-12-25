@@ -12,7 +12,9 @@ Orden para encender: autorizar la migración, aplicarla, comprobarla y solo ento
 Opcionales por estudio: `pausaHumanoHoras` (1–168; por defecto la del código).
 
 ## Flujo
-Menú (lista interactiva): Reservar clase · Pedir plaza fija · Horarios y tarifas · Hablar con el estudio.
+Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Consultar mi bono · Hablar con el estudio. «Pedir plaza fija» solo aparece con su control encendido; horarios y tarifas se piden escribiendo.
+
+**Controles aparte, apagados de serie** (mismo formato que el interruptor): `WHATSAPP_PAGOS_ACTIVO` (enlace de pago) y `WHATSAPP_PLAZA_FIJA_ACTIVO`. Se encienden cuando sus pruebas estén superadas.
 - El diálogo no guarda estado: cada botón lleva su acción (`w:…`) y el servidor lo revalida todo. Un id nunca autoriza nada.
 - Solo se ofrecen clases con plaza real (`comprobarPlazaAntesDeCobrar`).
 - Identificación por estudio (`whatsapp_identidades`): BSUID o teléfono único; si no, enlace de vinculación de un solo uso (30 min) con sesión de la alumna. Sin identificar solo ve menú/horarios/humano.

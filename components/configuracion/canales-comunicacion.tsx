@@ -316,7 +316,7 @@ const CASILLAS_WHATSAPP = [
   { key: 'plantillaSustitucionAprobada', label: 'Ya me aprobaron la plantilla «sustitucion_urgente» en Meta' },
 ] as const;
 
-const CASILLA_MENU = 'Menú de reservas por WhatsApp (reservar clase, plaza fija, horarios y tarifas, hablar con el estudio y pago por enlace). Apagado hasta que lo actives y Tentare lo tenga habilitado en tu cuenta';
+const CASILLA_MENU = 'Menú de reservas por WhatsApp (reservar clase, ver y cancelar reservas, consultar el bono y hablar con el estudio). Apagado hasta que lo actives y Tentare lo tenga habilitado en tu cuenta';
 
 const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este número: mis clientes reservan y cancelan, y quien aún no viene puede pedir probar';
 

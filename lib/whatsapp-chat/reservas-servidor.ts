@@ -10,9 +10,9 @@ import { telefonoE164 } from '../decision/mensajes-socia.ts';
 import { rutaApp, rutaPaginaReservas, urlAbsoluta } from '../enlaces-estudio.ts';
 import { tarifasPublicas } from '../descubrir/ficha-google.ts';
 import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
-import { uid } from '../utils.ts';
+import { hoyEnEstudio, uid } from '../utils.ts';
 import {
-  comprobarPlazaAntesDeCobrar, crearReservaPublica, solicitarPlazaFijaAlumna,
+  cancelarReservaPublica, comprobarPlazaAntesDeCobrar, crearReservaPublica, solicitarPlazaFijaAlumna,
 } from '../db/supabase-data-admin.ts';
 import { bloqueoPorSuspension } from '../billing/billing-guard.ts';
 import { bloqueoPorPreguntasAlta } from '../db/preguntas-alta-admin.ts';
@@ -27,9 +27,9 @@ import { type Contacto, refsDeBusqueda, refTelefono } from './contacto.ts';
 import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
 import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
-  type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ResultadoReserva,
+  type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva,
 } from './motor.ts';
-import { reservasWhatsappAutorizadas } from './interruptor.ts';
+import { controlesWhatsapp, reservasWhatsappAutorizadas } from './interruptor.ts';
 import { enviarUnaVez } from './salidas.ts';
 import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
@@ -228,7 +228,47 @@ async function ofrecerPago(admin: SupabaseClient, c: { studioId: string; socia: 
 // ── Puertos ─────────────────────────────────────────────────────────────────────────────────────
 function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: string; slug: string | null }, socia: Socia, pausaHoras: number): Puertos {
   const urlApp = estudio.slug ? urlAbsoluta(e.baseUrl, rutaApp(estudio.slug)) : null;
+  const misReservas = async (): Promise<ReservaMia[]> => {
+    const { data, error } = await admin.from('reservas').select('id, sesion_id, estado')
+      .eq('studio_id', e.studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA']);
+    if (error) throw new Error(`whatsapp: reservas: ${error.message}`);
+    const porSesion = new Map((data ?? []).map((r) => [r.sesion_id as string, r]));
+    if (!porSesion.size) return [];
+    return (await clasesDe(admin, e.studioId, [...porSesion.keys()]))
+      .sort((a, b) => a.inicioISO.localeCompare(b.inicioISO))
+      .map((clase) => {
+        const r = porSesion.get(clase.sesionId)!;
+        return { reservaId: r.id as string, clase, enEspera: r.estado === 'LISTA_ESPERA' };
+      });
+  };
   return {
+    controles: controlesWhatsapp(process.env, e.studioId),
+    misReservas,
+    async anular(reservaId) {
+      const r = await cancelarReservaPublica({ studioId: e.studioId, reservaId, socioId: socia.id, authUserId: socia.authUserId });
+      if ('error' in r) return { ok: false, error: String(r.error) };
+      return { ok: true, tardia: r.tardia === true, bonoDevuelto: r.bonoDevuelto === true };
+    },
+    async bonos() {
+      const hoy = hoyEnEstudio();
+      const { data, error } = await admin.from('suscripciones')
+        .select('sesiones_restantes, fecha_fin, planes_tarifa(nombre, tipo, reparto_sesiones)')
+        .eq('studio_id', e.studioId).eq('socio_id', socia.id).eq('estado', 'ACTIVA');
+      if (error) throw new Error(`whatsapp: bonos: ${error.message}`);
+      return (data ?? []).flatMap((s) => {
+        const plan = [s.planes_tarifa].flat()[0] as { nombre?: string; tipo?: string; reparto_sesiones?: unknown[] | null } | undefined;
+        const fin = (s.fecha_fin as string | null) ?? null;
+        if (!plan?.nombre || (fin && fin.slice(0, 10) < hoy)) return [];
+        const cuota = plan.tipo === 'MENSUAL';
+        return [{
+          nombre: plan.nombre,
+          quedan: cuota ? null : (s.sesiones_restantes as number | null),
+          // En una cuota `fecha_fin` es el próximo cobro, no una caducidad.
+          caducaEl: cuota ? null : fin,
+          repartido: !!plan.reparto_sesiones?.length,
+        }];
+      });
+    },
     estudio: { nombre: estudio.nombre, urlApp },
     socia: { nombre: socia.nombre },
     async clasesConPlaza() {
@@ -331,22 +371,18 @@ export async function enviarAcciones(
 }
 
 // ── Punto de entrada ────────────────────────────────────────────────────────────────────────────
-const CANCELAR = /^(listar-cancelables|cancelar-confirmar|cancelar-ejecutar|mantener)$/;
-
 /**
  * Atiende UN mensaje con el menú de reservas. Nunca lanza (un 500 haría que Meta reintentara el mensaje). Devuelve `false`
- * cuando NO es cosa suya (cancelar sigue siendo del chat de siempre): quien llama sigue por el camino anterior.
+ * cuando NO es cosa suya (un botón del chat anterior): quien llama sigue por el camino anterior.
  */
 export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<boolean> {
   const claveMsg = `msg:${e.mensaje.id ?? uid()}`;
   try {
     if (await enPausa(admin, e.studioId, e.contacto.ref)) return true; // una persona atiende: silencio
 
-    // Cancelar (y los botones del chat anterior) siguen por el camino de siempre, solo para quien está identificada.
-    const antigua = interpretarMensaje(e.mensaje);
-    const esTextoDeCancelar = e.mensaje.type === 'text' && CANCELAR.test(antigua.tipo);
-    const esBotonAntiguo = e.mensaje.type === 'interactive' && !pasoDeMensaje(e.mensaje) && antigua.tipo !== 'menu';
-    if (esTextoDeCancelar || esBotonAntiguo) return false;
+    // Los botones que ya envió el chat anterior siguen por su camino.
+    const esBotonAntiguo = e.mensaje.type === 'interactive' && !pasoDeMensaje(e.mensaje) && interpretarMensaje(e.mensaje).tipo !== 'menu';
+    if (esBotonAntiguo) return false;
 
     const { data: st } = await admin.from('studios').select('nombre, slug').eq('id', e.studioId).maybeSingle();
     const estudio = { nombre: (st?.nombre as string | undefined) ?? 'tu estudio', slug: (st?.slug as string | null | undefined) ?? null };
@@ -358,7 +394,7 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
     if (socia === 'sin-identificar') {
       // Sin identificar: lo público (menú, horarios y tarifas) y hablar con el estudio. Nada de saldos ni reservas.
       let acciones: Accion[];
-      if (paso.t === 'menu') acciones = [menuAccion(null, estudio.nombre)];
+      if (paso.t === 'menu') acciones = [menuAccion(null, estudio.nombre, controlesWhatsapp(process.env, e.studioId))];
       else if (paso.t === 'info' || paso.t === 'humano') {
         const anonimo: Socia = { id: '', nombre: null, authUserId: null };
         const p = puertos(admin, e, estudio, anonimo, pausaHoras);

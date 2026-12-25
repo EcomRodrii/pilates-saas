@@ -10,7 +10,7 @@
 //
 // PURO: sin base de datos ni red (se prueba con `node --test`).
 import type { MensajeEntrante } from './dialogo.ts';
-import { cuandoCorto } from './dialogo.ts';
+import { cuandoCorto, textos as textosCancelar } from './dialogo.ts';
 import { euros, horaCorta } from './enlaces.ts';
 
 // ── Intención ────────────────────────────────────────────────────────────────────────────────────
@@ -25,6 +25,10 @@ export type Paso =
   | { t: 'sesion'; modo: Modo; sesionId: string }
   | { t: 'confirmar'; modo: Modo; sesionId: string }
   | { t: 'espera'; sesionId: string }
+  | { t: 'reservas' }
+  | { t: 'anular'; reservaId: string }
+  | { t: 'anular-ok'; reservaId: string }
+  | { t: 'bono' }
   | { t: 'info' }
   | { t: 'humano' };
 
@@ -36,6 +40,10 @@ export const W = {
   sesion: (m: Modo, sesionId: string) => `w:ses:${m}:${sesionId}`,
   confirmar: (m: Modo, sesionId: string) => `w:ok:${m}:${sesionId}`,
   espera: (sesionId: string) => `w:esp:${sesionId}`,
+  reservas: 'w:res',
+  anular: (reservaId: string) => `w:an:${reservaId}`,
+  anularOk: (reservaId: string) => `w:anok:${reservaId}`,
+  bono: 'w:bono',
   info: 'w:info',
   humano: 'w:hum',
 } as const;
@@ -49,6 +57,8 @@ const RX = {
   ses: new RegExp(`^w:ses:([rf]):(${ID})$`),
   ok: new RegExp(`^w:ok:([rf]):(${ID})$`),
   esp: new RegExp(`^w:esp:(${ID})$`),
+  an: new RegExp(`^w:an:(${ID})$`),
+  anok: new RegExp(`^w:anok:(${ID})$`),
 };
 
 /** El `id` de lo que pulsó (botón o fila de lista), o el JSON de la respuesta de un WhatsApp Flow. */
@@ -64,6 +74,8 @@ export function pasoDeMensaje(m: MensajeEntrante & { interactive?: { nfm_reply?:
 
 export function pasoDeId(id: string): Paso | null {
   if (id === W.menu) return { t: 'menu' };
+  if (id === W.reservas) return { t: 'reservas' };
+  if (id === W.bono) return { t: 'bono' };
   if (id === W.info) return { t: 'info' };
   if (id === W.humano) return { t: 'humano' };
   let r: RegExpExecArray | null;
@@ -73,6 +85,8 @@ export function pasoDeId(id: string): Paso | null {
   if ((r = RX.ses.exec(id))) return { t: 'sesion', modo: r[1] as Modo, sesionId: r[2] };
   if ((r = RX.ok.exec(id))) return { t: 'confirmar', modo: r[1] as Modo, sesionId: r[2] };
   if ((r = RX.esp.exec(id))) return { t: 'espera', sesionId: r[1] };
+  if ((r = RX.an.exec(id))) return { t: 'anular', reservaId: r[1] };
+  if ((r = RX.anok.exec(id))) return { t: 'anular-ok', reservaId: r[1] };
   return null;
 }
 
@@ -94,6 +108,9 @@ export function pasoDeTexto(texto: string): Paso {
   const t = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   if (/\b(hablar|persona|humano|recepcion|llamar)/.test(t)) return { t: 'humano' };
   if (/\b(precio|tarifa|horario|cuanto cuesta)/.test(t)) return { t: 'info' };
+  // Antes que «reservar»: «cancelar mi reserva» lleva las dos palabras, y cancelar solo abre la lista.
+  if (/\b(cancel|anul|no voy|no puedo|no podre|no llego|mis reservas|mis clases)/.test(t)) return { t: 'reservas' };
+  if (/\b(bono|saldo|sesiones|cuantas me quedan)/.test(t)) return { t: 'bono' };
   if (/\b(plaza fija|clase fija)/.test(t)) return { t: 'inicio', modo: 'f' };
   if (/\b(reserv|apunt|quiero ir|hueco)/.test(t)) return { t: 'inicio', modo: 'r' };
   return { t: 'menu' };
@@ -119,7 +136,14 @@ export type OfertaPago =
 export type PuertaCerrada = 'cerrado' | 'firma' | 'preguntas';
 export type ResultadoFija = { ok: true; resuelta: boolean; mensaje?: string } | { ok: false; error: string };
 
+export interface ReservaMia { reservaId: string; clase: Clase; enEspera: boolean }
+export interface BonoMio { nombre: string; quedan: number | null; caducaEl: string | null; repartido: boolean }
+export type ResultadoAnular = { ok: true; tardia: boolean; bonoDevuelto: boolean } | { ok: false; error: string };
+/** Ver `controlesWhatsapp` (interruptor.ts). */
+export interface Controles { pago: boolean; plazaFija: boolean }
+
 export interface Puertos {
+  controles: Controles;
   estudio: { nombre: string; urlApp: string | null };
   socia: { nombre: string | null } | null;
   /** Clases de los próximos días CON plaza real para esta alumna (mismas reglas que reservar). */
@@ -134,6 +158,10 @@ export interface Puertos {
   ofrecerPago(sesionId: string): Promise<OfertaPago>;
   permiteEspera(sesionId: string): Promise<boolean>;
   solicitarFija(sesionId: string): Promise<ResultadoFija>;
+  /** Las próximas de ELLA en este estudio. Cancelar solo vale sobre una de estas. */
+  misReservas(): Promise<ReservaMia[]>;
+  anular(reservaId: string): Promise<ResultadoAnular>;
+  bonos(): Promise<BonoMio[]>;
   info(): Promise<{ proximas: Clase[]; tarifas: { nombre: string; precio: string; detalle: string | null }[]; enlace: string | null }>;
   pausarParaHumano(): Promise<{ avisado: boolean }>;
 }
@@ -151,10 +179,25 @@ export const T = {
     `¡Hola${nombre ? `, ${nombre}` : ''}! Soy el asistente de ${estudio}. ¿Qué quieres hacer?`,
   menu: [
     { id: W.inicio('r'), titulo: 'Reservar clase', descripcion: 'Elige actividad, día y hora' },
-    { id: W.inicio('f'), titulo: 'Pedir plaza fija', descripcion: 'Tu hueco fijo cada semana' },
-    { id: W.info, titulo: 'Horarios y tarifas', descripcion: 'Próximas clases y precios' },
+    { id: W.reservas, titulo: 'Ver mis reservas', descripcion: 'Tus próximas clases y cancelar' },
+    { id: W.bono, titulo: 'Consultar mi bono', descripcion: 'Lo que te queda' },
     { id: W.humano, titulo: 'Hablar con el estudio', descripcion: 'Te escribe una persona' },
   ],
+  filaPlazaFija: { id: W.inicio('f'), titulo: 'Pedir plaza fija', descripcion: 'Tu hueco fijo cada semana' },
+  sinReservas: 'No tienes ninguna clase próxima reservada.',
+  elegirReserva: 'Estas son tus próximas clases. Toca una si quieres cancelarla.',
+  noEsta: 'Esa reserva ya no está entre tus próximas clases.',
+  sinBono: 'No veo ningún bono ni cuota activos a tu nombre.',
+  bonos: (bs: BonoMio[]) => bs.map((b) => {
+    // Una cuota repartida por actividad no tiene UN contador: dar uno sería decir un saldo falso.
+    if (b.repartido) return `*${b.nombre}*\nSesiones repartidas por actividad: el detalle está en tu app.`;
+    if (b.quedan == null) return `*${b.nombre}*\nActiva.`;
+    const caduca = b.caducaEl ? ` · caduca el ${diaDeCaducidad(b.caducaEl)}` : '';
+    return `*${b.nombre}*\n${b.quedan === 1 ? 'Te queda 1 sesión' : `Te quedan ${b.quedan} sesiones`}${caduca}`;
+  }).join('\n\n'),
+  plazaFijaAqui: 'La plaza fija todavía no se pide por aquí.',
+  sinPagoAqui: (urlApp: string | null) =>
+    `No tienes bono ni cuota que cubra esta clase, y por aquí no se cobra.${urlApp ? ` Puedes verlo en tu app: ${urlApp}` : ' Habla con el estudio.'}`,
   sinClases: 'No hay clases con plaza en los próximos días. Si quieres, el estudio puede avisarte cuando se libere alguna: pulsa «Hablar con el estudio».',
   sinClasesFija: 'No encuentro clases para pedir plaza fija en los próximos días. Habla con el estudio.',
   elegirActividad: (modo: Modo) => (modo === 'r' ? '¿Qué clase quieres reservar?' : '¿De qué clase quieres tu plaza fija?'),
@@ -195,12 +238,19 @@ export const T = {
 } as const;
 
 const volver = [{ id: W.menu, titulo: 'Volver al menú' }];
+/** «3 de febrero», de una fecha sin hora (YYYY-MM-DD). */
+function diaDeCaducidad(fecha: string): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(new Date(`${fecha.slice(0, 10)}T12:00:00Z`));
+}
+const resumenCancelar = (c: Clase) => ({ sesionId: c.sesionId, nombre: c.tipo, inicioISO: c.inicioISO });
 
 /** Los códigos del motor que SOLO significan «necesitas pagar» (no hay bono ni cuota que cubra la clase). */
 export const CODIGOS_NECESITA_PAGAR: readonly string[] = ['sin-plan', 'bono-no-cubre'];
 
-export function menuAccion(nombre: string | null, estudio: string): Accion {
-  return { t: 'lista', texto: T.saludo(nombre, estudio), boton: 'Ver opciones', seccion: 'Opciones', filas: [...T.menu] };
+export function menuAccion(nombre: string | null, estudio: string, controles: Controles): Accion {
+  const filas = [...T.menu];
+  if (controles.plazaFija) filas.splice(1, 0, T.filaPlazaFija);
+  return { t: 'lista', texto: T.saludo(nombre, estudio), boton: 'Ver opciones', seccion: 'Opciones', filas };
 }
 
 /** Agrupa por día de Madrid conservando el orden. */
@@ -211,8 +261,41 @@ function agruparPorDia(cs: Clase[]): Map<string, Clase[]> {
 }
 
 export async function responder(paso: Paso, p: Puertos): Promise<Accion[]> {
+  // Con la plaza fija apagada no vale ni un botón antiguo ni la respuesta de un Flow.
+  if ('modo' in paso && paso.modo === 'f' && !p.controles.plazaFija) return [{ t: 'botones', texto: T.plazaFijaAqui, botones: volver }];
   switch (paso.t) {
-    case 'menu': return [menuAccion(p.socia?.nombre ?? null, p.estudio.nombre)];
+    case 'menu': return [menuAccion(p.socia?.nombre ?? null, p.estudio.nombre, p.controles)];
+    case 'reservas': {
+      const mias = await p.misReservas();
+      if (mias.length === 0) return [{ t: 'botones', texto: T.sinReservas, botones: [{ id: W.inicio('r'), titulo: 'Reservar clase' }, ...volver] }];
+      return [{
+        t: 'lista', texto: T.elegirReserva, boton: 'Ver mis clases', seccion: 'Mis clases',
+        filas: mias.slice(0, MAX_FILAS).map((r) => ({
+          id: W.anular(r.reservaId), titulo: recorta(r.clase.tipo, 24),
+          descripcion: recorta(`${cuandoCorto(r.clase.inicioISO)}${r.enEspera ? ' · en lista de espera' : ''}`, 72),
+        })),
+      }];
+    }
+    case 'anular': {
+      const r = (await p.misReservas()).find((x) => x.reservaId === paso.reservaId);
+      if (!r) return [{ t: 'botones', texto: T.noEsta, botones: volver }];
+      return [{
+        t: 'botones', texto: textosCancelar.confirmarCancelacion(resumenCancelar(r.clase)),
+        botones: [{ id: W.anularOk(r.reservaId), titulo: 'Sí, cancelar' }, { id: W.menu, titulo: 'No, mantenerla' }],
+      }];
+    }
+    case 'anular-ok': {
+      // Se vuelve a buscar entre las suyas: un doble toque o un botón viejo no cancela dos veces.
+      const r = (await p.misReservas()).find((x) => x.reservaId === paso.reservaId);
+      if (!r) return [{ t: 'botones', texto: T.noEsta, botones: volver }];
+      const res = await p.anular(r.reservaId);
+      if (!res.ok) return [{ t: 'botones', texto: res.error, botones: volver }];
+      return [{ t: 'botones', texto: textosCancelar.cancelada(resumenCancelar(r.clase), res), botones: volver }];
+    }
+    case 'bono': {
+      const bs = await p.bonos();
+      return [{ t: 'botones', texto: bs.length ? T.bonos(bs) : T.sinBono, botones: [{ id: W.inicio('r'), titulo: 'Reservar clase' }, ...volver] }];
+    }
     case 'info': {
       const i = await p.info();
       return [{ t: 'botones', texto: T.info({ estudio: p.estudio.nombre, ...i }), botones: [{ id: W.inicio('r'), titulo: 'Reservar clase' }, ...volver] }];
@@ -298,6 +381,7 @@ async function confirmarReserva(sesionId: string, p: Puertos, permitirEspera: bo
   }
   if (r.codigo === 'aforo-lleno') return alternativasTrasLlena(c, sesionId, p);
   if (CODIGOS_NECESITA_PAGAR.includes(r.codigo)) {
+    if (!p.controles.pago) return [{ t: 'botones', texto: T.sinPagoAqui(p.estudio.urlApp), botones: [{ id: W.humano, titulo: 'Hablar con el estudio' }, ...volver] }];
     const o = await p.ofrecerPago(sesionId);
     if (o.tipo === 'no-disponible') return [{ t: 'botones', texto: T.sinPagoOnline(o.motivo), botones: [{ id: W.humano, titulo: 'Hablar con el estudio' }, ...volver] }];
     return [

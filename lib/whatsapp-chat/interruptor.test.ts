@@ -36,3 +36,11 @@ test('la casilla del estudio no basta: hacen falta las dos condiciones', async (
     if (antes === undefined) delete process.env.WHATSAPP_RESERVAS_ACTIVO; else process.env.WHATSAPP_RESERVAS_ACTIVO = antes;
   }
 });
+
+test('pago y plaza fija: cada uno con su interruptor, apagados de serie', async () => {
+  const { controlesWhatsapp } = await import('./interruptor.ts');
+  assert.deepEqual(controlesWhatsapp({}, 'e1'), { pago: false, plazaFija: false });
+  assert.deepEqual(controlesWhatsapp({ WHATSAPP_RESERVAS_ACTIVO: '1' }, 'e1'), { pago: false, plazaFija: false });
+  assert.deepEqual(controlesWhatsapp({ WHATSAPP_PAGOS_ACTIVO: 'estudios:e1' }, 'e1'), { pago: true, plazaFija: false });
+  assert.deepEqual(controlesWhatsapp({ WHATSAPP_PAGOS_ACTIVO: 'estudios:e1' }, 'e2'), { pago: false, plazaFija: false });
+});
