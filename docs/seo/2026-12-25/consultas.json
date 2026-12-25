@@ -1,0 +1,302 @@
+[
+ {
+  "id": 1,
+  "grupo": "pilates",
+  "consulta": "software para estudios de Pilates Reformer en España",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 2,
+  "grupo": "pilates",
+  "consulta": "programa para gestionar plazas fijas y recuperaciones en Pilates",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 3,
+  "grupo": "pilates",
+  "consulta": "software de gestión para centros de Pilates con máquinas",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 4,
+  "grupo": "pilates",
+  "consulta": "software de reservas para un estudio de Pilates con grupos reducidos",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 5,
+  "grupo": "pilates",
+  "consulta": "programa para controlar bonos y cuotas de Pilates",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 6,
+  "grupo": "pilates",
+  "consulta": "mejor software para gestionar un estudio de Pilates en España",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 7,
+  "grupo": "pilates",
+  "consulta": "software de Pilates con lista de espera y cancelaciones",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 8,
+  "grupo": "pilates",
+  "consulta": "software para gestionar cuotas de Pilates en meses de cinco semanas",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 9,
+  "grupo": "yoga",
+  "consulta": "software de gestión para centros de yoga en España",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 10,
+  "grupo": "yoga",
+  "consulta": "programa de reservas de clases de yoga con bonos",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 11,
+  "grupo": "yoga",
+  "consulta": "software para escuela de yoga con gestión de alumnos y pagos",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 12,
+  "grupo": "yoga",
+  "consulta": "mejores programas de gestión de yoga en España y precios",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 13,
+  "grupo": "barre",
+  "consulta": "software de reservas para clases de barre en España",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 14,
+  "grupo": "barre",
+  "consulta": "software de gestión para un estudio de barre con bonos",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 15,
+  "grupo": "combinado",
+  "consulta": "programa de gestión para un centro de Pilates yoga y barre",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 16,
+  "grupo": "combinado",
+  "consulta": "software para gestionar plazas fijas y clases de prueba en un estudio",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 17,
+  "grupo": "combinado",
+  "consulta": "software de gestión de centros con grupos reducidos en España",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 18,
+  "grupo": "pilates",
+  "consulta": "programa para controlar pagos y cobros de clases de Pilates",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 19,
+  "grupo": "pilates",
+  "consulta": "software para gestionar varios estudios de Pilates en España",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 20,
+  "grupo": "pilates",
+  "consulta": "programa para gestionar un estudio de Pilates sin hojas de cálculo",
+  "linea_base_21_dic": true
+ },
+ {
+  "id": 21,
+  "grupo": "pilates",
+  "consulta": "programa para centro de Pilates",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 22,
+  "grupo": "pilates",
+  "consulta": "software para centros de Pilates",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 23,
+  "grupo": "pilates",
+  "consulta": "programa de gestión Pilates Reformer",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 24,
+  "grupo": "pilates",
+  "consulta": "programa de reservas Pilates",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 25,
+  "grupo": "pilates",
+  "consulta": "app de reservas para estudio de Pilates",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 26,
+  "grupo": "pilates",
+  "consulta": "mejor software Pilates España",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 27,
+  "grupo": "pilates",
+  "consulta": "software para reservar un reformer concreto",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 28,
+  "grupo": "pilates",
+  "consulta": "software de Pilates gratis",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 29,
+  "grupo": "yoga",
+  "consulta": "programa para centro de yoga",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 30,
+  "grupo": "yoga",
+  "consulta": "software para estudios de yoga",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 31,
+  "grupo": "yoga",
+  "consulta": "mejor programa para un estudio de yoga",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 32,
+  "grupo": "yoga",
+  "consulta": "app de reservas para clases de yoga",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 33,
+  "grupo": "yoga",
+  "consulta": "programa para gestionar bonos y mensualidades de yoga",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 34,
+  "grupo": "barre",
+  "consulta": "programa para estudio de barre",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 35,
+  "grupo": "barre",
+  "consulta": "software para centros de barre",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 36,
+  "grupo": "barre",
+  "consulta": "app de reservas para un estudio de barre",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 37,
+  "grupo": "barre",
+  "consulta": "mejor software para estudios de barre",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 38,
+  "grupo": "combinado",
+  "consulta": "software para estudios boutique en España",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 39,
+  "grupo": "combinado",
+  "consulta": "software para gestionar Pilates yoga y barre conjuntamente",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 40,
+  "grupo": "combinado",
+  "consulta": "app con la marca de mi estudio de Pilates o yoga",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 41,
+  "grupo": "alternativas",
+  "consulta": "alternativas a TIMP para Pilates",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 42,
+  "grupo": "alternativas",
+  "consulta": "alternativas a bsport",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 43,
+  "grupo": "alternativas",
+  "consulta": "alternativas a Momence en español",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 44,
+  "grupo": "alternativas",
+  "consulta": "alternativas a Mindbody en España",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 45,
+  "grupo": "alternativas",
+  "consulta": "alternativas a Eversports para un estudio de yoga",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 46,
+  "grupo": "precio",
+  "consulta": "cuánto cuesta un software para un estudio de Pilates",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 47,
+  "grupo": "precio",
+  "consulta": "software de gestión de estudio de Pilates sin permanencia",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 48,
+  "grupo": "migracion",
+  "consulta": "cambiar de software de reservas de Pilates sin perder los datos",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 49,
+  "grupo": "marca",
+  "consulta": "qué es Tentare software",
+  "linea_base_21_dic": false
+ },
+ {
+  "id": 50,
+  "grupo": "marca",
+  "consulta": "Tentare opiniones software Pilates",
+  "linea_base_21_dic": false
+ }
+]
