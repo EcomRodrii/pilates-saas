@@ -19,6 +19,8 @@ export interface Usuario {
   puedeCambiarAcceso: boolean;
   puedeCambiarRol: boolean;
   puedeInvitar: boolean;
+  /** Ya entra con una cuenta: al reactivar su ficha no hay que invitar. */
+  conCuenta?: boolean;
 }
 
 export interface DatosUsuarios {

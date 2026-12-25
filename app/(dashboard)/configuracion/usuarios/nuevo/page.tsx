@@ -10,6 +10,7 @@ import { ETIQUETA_ROL, puedeActivarAccesoDelRol, rolesQuePuedeAsignar } from '@/
 import { DESCRIPCION_ROL, ROLES_EN_ORDEN } from '@/lib/usuarios/roles';
 import { invitarAlEquipo } from '@/lib/api-client';
 import { ERROR_RED } from '@/lib/errores';
+import { fichaConEseCorreo } from '@/lib/equipo';
 import type { Rol } from '@/lib/types';
 import { cn, uid } from '@/lib/utils';
 
@@ -34,12 +35,23 @@ export default function NuevoUsuarioPage() {
   const puedeInvitar = rol !== null && puedeActivarAccesoDelRol(datos.yo.rol, rol);
   const completo = nombre.trim() !== '' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && rol !== null;
 
+  // Con el correo de alguien que está de baja no se crea otra ficha: se reactiva la suya.
+  const conEseCorreo = creada ? null : fichaConEseCorreo(datos.usuarios, email);
+  const deBaja = conEseCorreo?.estado === 'DE_BAJA' ? conEseCorreo : null;
+
   async function enviar() {
     if (!completo) return;
     setGuardando(true);
     setError(null);
     let ficha = creada;
-    if (!ficha) {
+    if (!ficha && deBaja) {
+      // Con el rol elegido ahora: no se le devuelve el que tuviera antes.
+      const r = await pedirUsuarios('/api/equipo', { method: 'PATCH', body: { id: deBaja.id, changes: { activo: true, rol } } });
+      if (!r.ok) { setGuardando(false); setError(r.error); return; }
+      if (deBaja.conCuenta) { router.push(`/configuracion/usuarios/${deBaja.id}`); return; }
+      ficha = deBaja.id;
+      setCreada(deBaja.id);
+    } else if (!ficha) {
       const nueva = `ins-${uid()}`;
       const r = await pedirUsuarios('/api/equipo', {
         method: 'POST',
@@ -103,10 +115,16 @@ export default function NuevoUsuarioPage() {
           </label>
         </div>
 
+        {deBaja && (
+          <p className={cn(TARJETA, 'p-4', TEXTO)} data-testid="ficha-de-baja">
+            {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Reactívala para conservar sus clases y su historial.
+          </p>
+        )}
+
         {error && <p role="alert" className="text-[length:var(--pn-letra,0.8125rem)] text-destructive">{error}</p>}
         <div className="flex justify-end">
           <button type="submit" className={BOTON_PRINCIPAL} disabled={!completo || guardando}>
-            {guardando ? 'Guardando…' : creada ? 'Reintentar invitación' : 'Agregar'}
+            {guardando ? 'Guardando…' : creada ? 'Reintentar invitación' : deBaja ? 'Reactivar su ficha' : 'Agregar'}
           </button>
         </div>
       </form>

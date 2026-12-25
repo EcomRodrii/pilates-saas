@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       daClases: f.da_clases !== false,
       esDuena,
       esYo,
+      conCuenta,
       color: (f.color as string | null) ?? null,
       avatar: (f.avatar as string | null) ?? null,
       fotoUrl: (f.foto_url as string | null) ?? null,

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
-import { KeyRound, Mail, MessageCircle, Pencil, ShieldCheck, ShieldOff, ShieldPlus, UserRound } from 'lucide-react';
+import { KeyRound, Mail, MessageCircle, Pencil, ShieldCheck, ShieldOff, ShieldPlus, UserCheck, UserRound } from 'lucide-react';
 import { Bloque, BOTON_SUAVE, Cargando, EtiquetaEstado, Fallo, PaginaUsuarios, TARJETA } from '@/components/usuarios/piezas';
 import { pedirUsuarios, useUsuarios } from '@/components/usuarios/use-usuarios';
 import { TablaActividad } from '@/components/usuarios/actividad';
@@ -50,6 +50,11 @@ export default function UsuarioPage() {
     else showError(r.error);
   }
 
+  async function reactivar() {
+    const r = await pedirUsuarios('/api/equipo', { method: 'PATCH', body: { id: u!.id, changes: { activo: true } } });
+    if (r.ok) hecho('Ficha reactivada'); else showError(r.error);
+  }
+
   async function invitar() {
     const res = await invitarAlEquipo(u!.id).catch(() => ({ error: ERROR_RED }));
     if ('ok' in res) { setInvitada(true); hecho(`Invitación enviada a ${res.email}`); }
@@ -66,6 +71,7 @@ export default function UsuarioPage() {
 
   const soyLaDuena = datos.yo.esDuena;
   const acciones: AccionMenu[] = [
+    ...(u.puedeCambiarRol && u.estado === 'DE_BAJA' ? [{ texto: 'Reactivar', icono: UserCheck, onClick: () => void reactivar() }] : []),
     ...(u.puedeCambiarRol ? [{ texto: 'Cambiar rol', icono: KeyRound, onClick: () => setDialogo('rol') }] : []),
     ...(u.puedeInvitar ? [{ texto: 'Enviar invitación', icono: Mail, onClick: () => void invitar() }] : []),
     ...(whatsApp ? [{ texto: 'Avisar por WhatsApp', icono: MessageCircle, onClick: () => { window.open(whatsApp, '_blank', 'noopener'); } }] : []),

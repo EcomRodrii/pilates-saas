@@ -173,7 +173,7 @@ async function crearInstructora(
 
   const { error } = await admin.from('instructores').insert(row);
   if (esEmailDuplicado(error)) {
-    throw new ErrorAccion('Ya hay alguien en tu equipo con ese email. Si volvió después de una baja, reactiva su ficha en vez de crear otra: así conserva su historial.', 409);
+    throw new ErrorAccion('Ya hay una ficha con ese correo en tu equipo. Si está de baja, reactívala; si se le quitó el acceso, devuélveselo en Usuarios y permisos. Así conserva su historial.', 409);
   }
   if (error?.message?.includes('CUENTA_BLOQUEADA')) {
     throw new ErrorAccion(errorDeAcceso(error.message).error, 409);
