@@ -8,7 +8,6 @@ import {
 } from './aviso-margen-gratis-reglas.ts';
 import { avisarMargenGratis, type OpcionesAvisoMargen } from './aviso-margen-gratis.ts';
 import type { EnvioAvisoMargen } from '../emails/aviso-margen-gratis-server.ts';
-import { correoMargenGratis } from '../emails/tentare/margen-gratis.ts';
 
 // ─── Reglas ──────────────────────────────────────────────────────────────────
 
@@ -151,7 +150,7 @@ test('al empezar el margen sale el primero, una sola vez; con 2 días, el últim
   const b = unEstudio();
   const primera = await pasada(b);
   assert.deepEqual(primera.enviados, [{
-    to: 'st-1@example.com', tipo: 'inicio', estudioNombre: 'Estudio st-1', cierraEl: '2026-12-08', diasRestantes: 7, variosEstudios: false,
+    to: 'st-1@example.com', tipo: 'inicio', estudioNombre: 'Estudio st-1', cierraEl: '2026-12-08', diasRestantes: 7,
   }]);
   assert.equal((await pasada(b)).enviados.length, 0);
   assert.equal((await pasada(b, { ahora: dia('2026-12-05') })).enviados.length, 0);
@@ -199,45 +198,34 @@ test('con el interruptor por estudios, solo los de la lista', async () => {
   assert.deepEqual(enviados.map(e => e.to), ['st-2@example.com']);
 });
 
-test('dueña cuyo límite lo suman varios estudios: un solo correo por aviso, que lo dice', async () => {
+test('si el límite lo suman varios estudios de la dueña, no sale un texto que hable de uno', async () => {
   const mismaDuena = { owner_auth_user_id: 'duena-1' };
   const b = base({
     studios: [estudio('st-1', mismaDuena), estudio('st-2', mismaDuena)],
     uso_plan_gratis: [uso('st-1', { reservas_30_dias: 90 }), uso('st-2', { reservas_30_dias: 90 })],
   });
-  const { enviados } = await pasada(b);
-  assert.deepEqual(enviados.map(e => [e.tipo, e.variosEstudios, e.cierraEl]), [['inicio', true, '2026-12-08']]);
-  assert.equal((await pasada(b)).enviados.length, 0);
-  assert.deepEqual((await pasada(b, { ahora: dia('2026-12-06') })).enviados.map(e => [e.tipo, e.variosEstudios]), [['ultimo', true]]);
-  assert.equal(b.tablas.avisos_margen_gratis.length, 2);
+  const { r, enviados } = await pasada(b);
+  assert.equal(enviados.length, 0);
+  assert.deepEqual(r, { candidatos: 0, enviados: 0, fallidos: 0, sinCorreo: 0, sinTexto: 1 });
+  assert.equal(b.escrituras.length, 0);
 });
 
-test('también con una cuenta vinculada que suma, aunque la dueña tenga un solo estudio', async () => {
+test('tampoco con una cuenta vinculada que suma, aunque la dueña tenga un solo estudio', async () => {
   const b = base({
     studios: [estudio('st-nuevo'), estudio('st-viejo')],
     uso_plan_gratis: [uso('st-nuevo', { reservas_30_dias: 90 }), uso('st-viejo', { reservas_30_dias: 90, excedido_desde: null })],
     vinculos_cuentas_gratis: [{ studio_id: 'st-nuevo', vinculado_id: 'st-viejo', cuenta: true, descartado_en: null }],
   });
-  const { enviados } = await pasada(b);
-  assert.deepEqual(enviados.map(e => [e.to, e.variosEstudios]), [['st-nuevo@example.com', true]]);
-});
-
-test('el correo de varios estudios no afirma que uno solo se ha pasado', () => {
-  for (const tipo of ['inicio', 'ultimo'] as const) {
-    const p = { tipo, estudioNombre: 'Norte', cierraEl: '2026-12-08', diasRestantes: 2, urlPlan: 'https://x' };
-    const uno = correoMargenGratis(p), varios = correoMargenGratis({ ...p, variosEstudios: true });
-    assert.match(uno.html, tipo === 'inicio' ? /Norte ha pasado de 150/ : /Norte seguía por encima de 150/);
-    assert.doesNotMatch(varios.html, /Norte ha pasado de 150|Norte seguía por encima/);
-    assert.match(varios.html, /los demás estudios de tu negocio/);
-    assert.match(varios.html, tipo === 'inicio' ? /cada estudio se reabre cuando tiene su plan/ : /estudios gratis que no se hayan pasado/);
-  }
+  const { r, enviados } = await pasada(b);
+  assert.equal(enviados.length, 0);
+  assert.ok('sinTexto' in r && r.sinTexto === 1);
 });
 
 test('si el envío falla se suelta la reclamación, sigue con las demás y se reintenta', async () => {
   const b = base({ studios: [estudio('st-1'), estudio('st-2')], uso_plan_gratis: [uso('st-1'), uso('st-2')] });
   const primera = await pasada(b, { falla: p => p.to === 'st-1@example.com' });
   assert.deepEqual(primera.enviados.map(e => e.to), ['st-2@example.com']);
-  assert.deepEqual(primera.r, { candidatos: 2, enviados: 1, fallidos: 1, sinCorreo: 0 });
+  assert.deepEqual(primera.r, { candidatos: 2, enviados: 1, fallidos: 1, sinCorreo: 0, sinTexto: 0 });
   assert.deepEqual((await pasada(b)).enviados.map(e => e.to), ['st-1@example.com']);
 });
 

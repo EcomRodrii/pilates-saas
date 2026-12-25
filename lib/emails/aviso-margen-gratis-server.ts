@@ -15,8 +15,6 @@ export interface EnvioAvisoMargen {
   estudioNombre: string;
   cierraEl: string;
   diasRestantes: number;
-  /** El límite lo suman varios estudios: cambia lo que dice el correo. */
-  variosEstudios?: boolean;
 }
 
 export async function enviarAvisoMargenGratis(params: EnvioAvisoMargen): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {

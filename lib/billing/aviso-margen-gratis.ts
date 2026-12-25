@@ -27,8 +27,9 @@ import { enviarAvisoMargenGratis, type EnvioAvisoMargen } from '../emails/aviso-
 // · La fase y la fecha salen de `leerUsoGratis`, la misma lectura del gate.
 // · Solo si el panel se va a cerrar de verdad (la misma condición que
 //   /api/billing/status): sin cierre, el correo mentiría.
-// · Si el uso lo suman varios estudios (de la misma dueña o de una cuenta
-//   vinculada), el correo lo dice así: el de un solo estudio sería falso.
+// · El texto aprobado habla de UN estudio. Si el uso lo suman varios (de la
+//   misma dueña o de una cuenta vinculada), no se manda nada: diría algo falso.
+//   Queda en `sinTexto` y en Sentry.
 // · Un correo por dueña, tipo y fecha de cierre. Se reclama la fila ANTES de enviar (clave primaria): dos pasadas a la vez no
 //   mandan dos. Si el envío falla, se suelta y se reintenta en la hora siguiente.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,6 +40,8 @@ export interface ResumenAvisoMargen {
   enviados: number;
   fallidos: number;
   sinCorreo: number;
+  /** En margen sumando varios estudios: el texto aprobado no vale para ellos. */
+  sinTexto: number;
 }
 
 export interface OpcionesAvisoMargen {
@@ -67,7 +70,7 @@ interface Ficha {
   suspendido_en: string | null;
 }
 
-interface Pendiente { ficha: Ficha; duena: string; cierraEl: string; diasRestantes: number; variosEstudios?: boolean }
+interface Pendiente { ficha: Ficha; duena: string; cierraEl: string; diasRestantes: number }
 
 const TROZO = 200;
 
@@ -99,7 +102,7 @@ export async function avisarMargenGratis(
   }
 
   // 2) Cuáles siguen en margen, con la lectura del gate. Una por dueña: el grupo comparte margen.
-  let sinCorreo = 0;
+  let sinCorreo = 0, sinTexto = 0;
   const porDuena = new Map<string, Pendiente>();
   for (const ficha of fichas.sort((a, b) => a.id.localeCompare(b.id))) {
     if (ficha.es_demo || ficha.supresion_pedida_en || ficha.suspendido_en) continue;
@@ -110,13 +113,19 @@ export async function avisarMargenGratis(
     if (estado.fase !== 'MARGEN' || !estado.cierraEl) continue;
     porDuena.set(duena, { ficha, duena, cierraEl: estado.cierraEl, diasRestantes: estado.diasRestantes });
   }
-  // Cuántos estudios suman, para decirlo en el correo. Sin poder leer el grupo no se decide: la hora siguiente.
+  // Solo a quien el texto aprobado le dice la verdad: un estudio cuyo grupo es él solo.
   for (const [duena, p] of porDuena) {
     const grupo = await estudiosGratisDeLaDuena(admin, p.ficha.id, duena);
-    if (!grupo) porDuena.delete(duena);
-    else p.variosEstudios = grupo.length > 1;
+    if (grupo?.length === 1) continue;
+    porDuena.delete(duena);
+    // Sin poder leer el grupo no se decide nada: la hora siguiente.
+    if (!grupo) continue;
+    sinTexto++;
+    Sentry.captureMessage('[aviso-margen-gratis] en margen sumando varios estudios: sin texto aprobado, no se le escribe', {
+      level: 'warning', tags: { area: 'billing' }, extra: { studioId: p.ficha.id, estudiosDelGrupo: grupo.length },
+    });
   }
-  if (porDuena.size === 0) return { candidatos: 0, enviados: 0, fallidos: 0, sinCorreo };
+  if (porDuena.size === 0) return { candidatos: 0, enviados: 0, fallidos: 0, sinCorreo, sinTexto };
 
   // 3) Lo ya enviado.
   const { data: previos, error: errPrevios } = await admin.from('avisos_margen_gratis')
@@ -150,7 +159,7 @@ export async function avisarMargenGratis(
 
     const r = await enviar({
       to: email, tipo: p.tipo, estudioNombre: p.ficha.nombre ?? 'tu estudio',
-      cierraEl: p.cierraEl, diasRestantes: p.diasRestantes, variosEstudios: p.variosEstudios,
+      cierraEl: p.cierraEl, diasRestantes: p.diasRestantes,
     });
     if (r.ok) { enviados++; continue; }
 
@@ -164,5 +173,5 @@ export async function avisarMargenGratis(
       extra: { studioId: p.ficha.id, tipo: p.tipo, soltado: !errSoltar, error: r.error ?? (r.skipped ? 'Resend sin configurar' : null) },
     });
   }
-  return { candidatos: tocan.length, enviados, fallidos, sinCorreo };
+  return { candidatos: tocan.length, enviados, fallidos, sinCorreo, sinTexto };
 }
