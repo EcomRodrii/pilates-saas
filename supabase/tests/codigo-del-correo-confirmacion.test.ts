@@ -57,6 +57,19 @@ test('al confirmar la cuenta, la contraseña es la que se escribe al confirmarla
   assert.equal(await entraCon(email, ANTERIOR), false);
 });
 
+test('el alta normal: la contraseña elegida al registrarse sigue valiendo al confirmar', async () => {
+  const email = `codigo-${randomUUID()}@example.test`;
+  const contrasena = 'Elegida-al-alta-123!';
+  // El alta de verdad: la cuenta nace con esta contraseña y al confirmar llega la misma (GoTrue: `same_password`).
+  const { data, error } = await admin.auth.admin.generateLink({ type: 'signup', email, password: contrasena });
+  assert.ifError(error);
+  creadas.push(data.user!.id);
+  const r = await verificar({ email, token: data.properties!.email_otp, contrasena });
+  assert.equal(r.status, 200);
+  assert.ifError((await clienteAnonLocal().auth.getUser(r.body.session!.access_token)).error);
+  assert.equal(await entraCon(email, contrasena), true);
+});
+
 test('al confirmar sin escribir contraseña, la anterior deja de valer', async () => {
   const email = await cuenta(false);
   const r = await verificar({ email, token: await codigoDe(email) });

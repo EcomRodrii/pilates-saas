@@ -81,8 +81,12 @@ test.describe('Después de registrarse se pide el CÓDIGO, no un enlace', () => 
 
   test('código correcto: crea el estudio y NO manda a nadie a /login', async ({ page }) => {
     let creado = false;
+    let enviado: unknown;
     await page.route('**/auth/v1/signup**', route => json(route, ALTA_PENDIENTE));
-    await page.route('**/api/auth/otp/verificar', route => json(route, SESION_OK));
+    await page.route('**/api/auth/otp/verificar', route => {
+      enviado = route.request().postDataJSON();
+      return json(route, SESION_OK);
+    });
     // ⚠️ Con un JWT que no puede validar, supabase-js intenta REFRESCAR la
     // sesión antes de nada. Sin este mock esa petición sale hacia
     // example.supabase.co, no vuelve nunca, y `getUser()` se queda colgado: la
@@ -111,6 +115,8 @@ test.describe('Después de registrarse se pide el CÓDIGO, no un enlace', () => 
     await page.getByRole('button', { name: 'Verificar correo' }).click();
 
     await expect.poll(() => creado, { timeout: 15_000 }).toBe(true);
+    // Con el código va la contraseña que se acaba de elegir.
+    expect(enviado).toMatchObject({ email: 'ana@example.com', token: '123456', contrasena: 'contrasena-larga' });
     await expect(page.getByRole('heading', { name: /ya está en marcha/ })).toBeVisible();
 
     // La dirección que se le da para compartir tiene que EXISTIR: decía
@@ -197,6 +203,30 @@ test.describe('Cuando el código no cuela', () => {
     await expect(page.getByText('ana@example.com').first()).toBeVisible();
     // La contraseña no se guarda en el navegador: se pide otra vez.
     await expect(page.getByLabel('Tu contraseña')).toBeVisible();
+  });
+
+  test('tras recargar, sin 8 caracteres no verifica; después manda la contraseña nueva', async ({ page }) => {
+    const enviados: unknown[] = [];
+    await page.route('**/auth/v1/signup**', route => json(route, ALTA_PENDIENTE));
+    await page.route('**/api/auth/otp/verificar', route => {
+      enviados.push(route.request().postDataJSON());
+      return json(route, { error: 'El código no es correcto o ha caducado.', errorCode: 'INVALIDO' }, 400);
+    });
+    await llegarAlCodigo(page);
+    await expect(page.getByRole('heading', { name: /Escribe el código/ })).toBeVisible();
+    await page.reload();
+
+    const campo = page.getByLabel('Tu contraseña');
+    const verificar = page.getByRole('button', { name: 'Verificar correo' });
+    await campo.fill('corta12');
+    await escribirCodigo(page, '123456');
+    await expect(verificar).toBeDisabled();
+    expect(enviados).toHaveLength(0);
+
+    await campo.fill('otra-contrasena-nueva');
+    await verificar.click();
+    await expect.poll(() => enviados.length).toBe(1);
+    expect(enviados[0]).toMatchObject({ token: '123456', contrasena: 'otra-contrasena-nueva' });
   });
 
   test('email ya registrado: no se promete ningún código', async ({ page }) => {
