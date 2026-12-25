@@ -387,6 +387,17 @@ export async function validarConexionEmbeddedSignup(
   }
 }
 
+/** El único número de la cuenta, o null si hay varios o ninguno: en coexistencia Meta puede no decir cuál se conectó. */
+export async function unicoNumeroDeLaCuenta(token: string, wabaId: string): Promise<string | null> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${wabaId}/phone_numbers?fields=id`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = (await res.json().catch(() => null)) as { data?: { id?: string }[] } | null;
+    return res.ok && data?.data?.length === 1 ? (data.data[0].id ?? null) : null;
+  } catch { return null; }
+}
+
 /**
  * `POST /{WABA_ID}/subscribed_apps` — sin esto, el webhook de la app
  * (app/api/webhooks/whatsapp) nunca recibe NADA de este WABA por mucho que

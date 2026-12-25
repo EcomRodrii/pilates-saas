@@ -15,6 +15,7 @@
 import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authHeader } from '@/lib/api-client';
+import { leerEventoRegistro } from '@/lib/whatsapp-chat/embedded-eventos';
 
 declare global {
   interface Window {
@@ -26,7 +27,7 @@ declare global {
           config_id: string;
           response_type: 'code';
           override_default_response_type: true;
-          extras: { setup: Record<string, never> };
+          extras: { setup: Record<string, never>; featureType?: string; sessionInfoVersion?: string };
         },
       ) => void;
     };
@@ -37,6 +38,8 @@ declare global {
 const APP_ID = process.env.NEXT_PUBLIC_META_APP_ID;
 const CONFIG_ID = process.env.NEXT_PUBLIC_META_CONFIG_ID;
 const API_VERSION = 'v21.0';
+// Apagado de serie: cambia lo que ofrece la ventana de Meta y está sin probar con una cuenta real.
+const COEXISTENCIA = process.env.NEXT_PUBLIC_META_COEXISTENCIA === '1';
 
 export function whatsappEmbeddedSignupConfigurado(): boolean {
   return !!(APP_ID && CONFIG_ID);
@@ -45,16 +48,6 @@ export function whatsappEmbeddedSignupConfigurado(): boolean {
 type ResultadoConexion =
   | { ok: true; verifiedName: string | null; displayPhoneNumber: string | null; conectado: boolean; aviso: string | null; coexistencia: 'si' | 'no' | 'desconocida' }
   | { ok: false; error: string };
-
-// Datos informativos que Meta manda por `postMessage` durante el popup — NO
-// son de confianza (ver lib/whatsapp.ts::validarConexionEmbeddedSignup, que
-// los revalida contra la Graph API real antes de guardar nada). Aquí solo se
-// capturan para poder mandarlos junto al `code` al backend.
-interface DatosPostMessage {
-  wabaId?: string;
-  phoneNumberId?: string;
-  businessId?: string;
-}
 
 export function useWhatsappEmbeddedSignup() {
   const [conectando, setConectando] = useState(false);
@@ -117,24 +110,15 @@ export function useWhatsappEmbeddedSignup() {
         return;
       }
 
-      let datos: DatosPostMessage = {};
+      // Informativos y sin confianza: el servidor los revalida contra Meta antes de guardar nada.
+      let datos: { wabaId?: string; phoneNumberId?: string; businessId?: string; coexistencia?: boolean } = {};
+      let motivo: string | null = null;
       const onMessage = (event: MessageEvent) => {
-        // Meta manda el evento desde su propio dominio — cualquier otro origen
-        // se ignora, no se intenta parsear.
+        // Meta manda el evento desde su propio dominio — cualquier otro origen se ignora.
         if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') return;
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload?.type === 'WA_EMBEDDED_SIGNUP' && payload?.event === 'FINISH') {
-            datos = {
-              wabaId: payload.data?.waba_id,
-              phoneNumberId: payload.data?.phone_number_id,
-              businessId: payload.data?.business_id,
-            };
-          }
-        } catch {
-          // No era el mensaje que esperábamos — no es un error, solo ruido de
-          // otros scripts embebidos en la misma página de Meta.
-        }
+        const ev = leerEventoRegistro(event.data);
+        if (ev?.tipo === 'fin') datos = { wabaId: ev.wabaId, phoneNumberId: ev.phoneNumberId, businessId: ev.businessId, coexistencia: ev.coexistencia };
+        else if (ev?.tipo === 'cancelado') motivo = ev.motivo;
       };
       window.addEventListener('message', onMessage);
 
@@ -145,13 +129,12 @@ export function useWhatsappEmbeddedSignup() {
           (async () => {
             const code = response?.authResponse?.code;
             if (!code) {
-              // La propietaria cerró el popup o canceló — no es un error que
-              // haya que enseñar en rojo, simplemente no pasó nada.
+              // Cerrar o cancelar no es un error. Si Meta dijo por qué no se puede, eso sí se enseña.
               setConectando(false);
-              resolve({ ok: false, error: '' });
+              resolve({ ok: false, error: motivo ? `No se ha podido conectar: ${motivo}. Tu conexión actual no ha cambiado.` : '' });
               return;
             }
-            if (!datos.wabaId || !datos.phoneNumberId) {
+            if (!datos.wabaId || (!datos.phoneNumberId && !datos.coexistencia)) {
               setConectando(false);
               resolve({ ok: false, error: 'No hemos podido conectar tu WhatsApp. Vuelve a intentarlo.' });
               return;
@@ -182,7 +165,7 @@ export function useWhatsappEmbeddedSignup() {
             }
           })();
         },
-        { config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true, extras: { setup: {} } },
+        { config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true, extras: { setup: {}, ...(COEXISTENCIA ? { featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } : {}) } },
       );
     });
   }, []);
