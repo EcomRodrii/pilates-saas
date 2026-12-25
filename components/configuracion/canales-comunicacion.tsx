@@ -318,7 +318,7 @@ const CASILLAS_WHATSAPP = [
 
 const CASILLA_MENU = 'Menú de reservas por WhatsApp (reservar clase, ver y cancelar reservas, consultar el bono y hablar con el estudio). Apagado hasta que lo actives y Tentare lo tenga habilitado en tu cuenta';
 
-const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este número: mis clientes reservan y cancelan, y quien aún no viene puede pedir probar';
+const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este número: quien aún no viene puede pedir probar, y para reservar o cancelar se manda el enlace a la app';
 
 /** La casilla del chat y su saludo: iguales se conecte el número a mano o por Meta. */
 function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev: Credenciales) => Credenciales) => void }) {

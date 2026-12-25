@@ -183,5 +183,7 @@ export const textos = {
   enListaDeEspera: (c: ClaseResumen) => `La clase *${c.nombre}* · ${cuandoCorto(c.inicioISO)} está completa: te hemos puesto en la lista de espera.`,
   noSePuedeAqui: (enlaceApp: string | null) =>
     `Esto no lo puedo hacer por aquí.${enlaceApp ? ` Hazlo desde tu app: ${enlaceApp}` : ' Habla con el estudio.'}`,
+  enTuApp: (estudio: string) => `Para ver, reservar o cancelar tus clases en ${estudio}, entra en tu app con tu cuenta.`,
+  sinApp: (estudio: string) => `Para ver, reservar o cancelar tus clases, habla con ${estudio}.`,
   fallo: 'Ahora mismo no he podido hacerlo. Inténtalo en unos minutos o escribe al estudio.',
 } as const;
