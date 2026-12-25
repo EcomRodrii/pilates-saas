@@ -136,7 +136,8 @@ export async function vistaPrevia(
   const previa = await stripe.invoices.createPreview({
     customer: e.customerId,
     subscription: e.subscriptionId,
-    subscription_details: { items, proration_behavior: 'create_prorations' },
+    // Los mismos valores que al aplicar el cambio, o la cifra enseñada no sería la cobrada.
+    subscription_details: { items, proration_behavior: e.cambio === 'anual' ? 'always_invoice' : 'create_prorations' },
   });
   return respuesta(200, { ...resumenDeVistaPrevia(previa, e.cambio === 'anual' ? 'ahora' : 'proxima_factura', isoDe(lectura.finPeriodoUnix)) });
 }
@@ -156,7 +157,8 @@ export async function cambiarAAnual(
     if (!items) return respuesta(409, { error: SIN_ITEMS, codigo: 'revisar' });
 
     await stripe.subscriptions.update(e.subscriptionId, {
-      items, proration_behavior: 'create_prorations', payment_behavior: 'error_if_incomplete',
+      // `always_invoice`: la diferencia se factura y se cobra ahora, no en la renovación.
+      items, proration_behavior: 'always_invoice', payment_behavior: 'error_if_incomplete',
     });
 
     // Lo que hay AHORA en Stripe, no lo que creemos haber hecho.
@@ -169,7 +171,7 @@ export async function cambiarAAnual(
     // Un cobro rechazado llega aquí (`error_if_incomplete`): el cambio no se ha aplicado.
     const rechazo = (err as { type?: string; code?: string }) ?? {};
     if (rechazo.type === 'StripeCardError' || rechazo.code === 'payment_intent_payment_attempt_failed' || rechazo.code === 'subscription_payment_intent_requires_action') {
-      return respuesta(402, { error: 'No hemos podido cobrar el año por adelantado, así que no se ha cambiado nada. Actualiza la tarjeta e inténtalo de nuevo.', codigo: 'cobro-rechazado' });
+      return respuesta(402, { error: 'No hemos podido cobrar el año por adelantado, así que no se ha cambiado nada. Actualiza la tarjeta e inténtalo de nuevo; si tu banco pide confirmar el pago, contacta con soporte.', codigo: 'cobro-rechazado' });
     }
     throw err;
   }
