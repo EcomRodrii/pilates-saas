@@ -43,3 +43,11 @@ export function contactoDeMensaje(m: MensajeConIdentidad, contactos: ContactoWeb
 export function refsDeBusqueda(c: Contacto): string[] {
   return [c.bsuid ? refBsuid(c.bsuid) : null, c.telefono ? refTelefono(c.telefono) : null].filter((x): x is string => !!x);
 }
+
+/**
+ * Los vínculos que valen solos: los que la persona confirmó con su cuenta. El que salió de «el teléfono está en una sola
+ * ficha» se comprueba contra las fichas en CADA mensaje: un número mal apuntado o que cambia de dueño no puede seguir
+ * enseñando las reservas de otra persona cuando el estudio ya lo ha corregido.
+ */
+export const vinculosFiables = <T extends { origen?: unknown }>(filas: readonly T[]): T[] =>
+  filas.filter((f) => f.origen !== 'telefono-unico');

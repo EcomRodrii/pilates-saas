@@ -23,7 +23,7 @@ import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '../reservar/opciones-de
 import type { RowPlanesTarifa } from '../db-types.ts';
 import { CODIGO_FALTA_FIRMA } from '../firma-acuerdos.ts';
 import { interpretarMensaje, type MensajeEntrante } from './dialogo.ts';
-import { type Contacto, refsDeBusqueda, refTelefono } from './contacto.ts';
+import { type Contacto, refsDeBusqueda, refTelefono, vinculosFiables } from './contacto.ts';
 import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
 import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
@@ -71,16 +71,17 @@ type Socia = { id: string; nombre: string | null; authUserId: string | null };
 export async function identificar(admin: SupabaseClient, studioId: string, c: Contacto): Promise<Socia | 'sin-identificar'> {
   const refs = refsDeBusqueda(c);
   if (refs.length) {
-    const { data, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref')
+    const { data, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref, origen')
       .eq('studio_id', studioId).in('contacto_ref', refs);
     if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
-    const ids = [...new Set((data ?? []).map((d) => d.socio_id as string))];
+    const fiables = vinculosFiables(data ?? []);
+    const ids = [...new Set(fiables.map((d) => d.socio_id as string))];
     // Si el BSUID y el teléfono vinculados apuntaran a fichas distintas, no se elige ninguna.
     if (ids.length === 1) {
       const s = await fichaVigente(admin, studioId, ids[0]);
       if (s) {
         // Aprende la otra referencia (llegó el teléfono tras un BSUID, o al revés) sin pasar por otra vinculación.
-        const tiene = new Set((data ?? []).map((d) => d.contacto_ref as string));
+        const tiene = new Set(fiables.map((d) => d.contacto_ref as string));
         const faltan = refs.filter((r) => !tiene.has(r));
         if (faltan.length) {
           await admin.from('whatsapp_identidades').upsert(
@@ -97,6 +98,8 @@ export async function identificar(admin: SupabaseClient, studioId: string, c: Co
   const { data } = await admin.from('socios')
     .select('id, nombre, telefono, auth_user_id')
     .eq('studio_id', studioId).is('borrado_en', null).not('telefono', 'is', null).limit(5000);
+  // La API corta en 1000 filas: con la lista cortada, un número repetido podría parecer único.
+  if ((data?.length ?? 0) >= 1000) return 'sin-identificar';
   const coinciden = (data ?? []).filter((s) => telefonoE164(s.telefono as string) === c.telefono);
   if (coinciden.length !== 1) return 'sin-identificar';
   const s = coinciden[0];
@@ -230,7 +233,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
   const urlApp = estudio.slug ? urlAbsoluta(e.baseUrl, rutaApp(estudio.slug)) : null;
   const misReservas = async (): Promise<ReservaMia[]> => {
     const { data, error } = await admin.from('reservas').select('id, sesion_id, estado')
-      .eq('studio_id', e.studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA']);
+      .eq('studio_id', e.studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
     if (error) throw new Error(`whatsapp: reservas: ${error.message}`);
     const porSesion = new Map((data ?? []).map((r) => [r.sesion_id as string, r]));
     if (!porSesion.size) return [];
@@ -238,7 +241,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
       .sort((a, b) => a.inicioISO.localeCompare(b.inicioISO))
       .map((clase) => {
         const r = porSesion.get(clase.sesionId)!;
-        return { reservaId: r.id as string, clase, enEspera: r.estado === 'LISTA_ESPERA' };
+        return { reservaId: r.id as string, clase, enEspera: r.estado === 'LISTA_ESPERA', porAprobar: r.estado === 'PENDIENTE_APROBACION' };
       });
   };
   return {
@@ -309,8 +312,10 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
 }
 
 async function clasesDe(admin: SupabaseClient, studioId: string, ids: string[]): Promise<Clase[]> {
-  const { data: ses } = await admin.from('sesiones').select('id, inicio, tipo_clase_id, sala_id, cancelada')
+  const { data: ses, error } = await admin.from('sesiones').select('id, inicio, tipo_clase_id, sala_id, cancelada')
     .eq('studio_id', studioId).in('id', ids);
+  // Un fallo al leer no es «no tienes clases».
+  if (error) throw new Error(`whatsapp: clases: ${error.message}`);
   const filas = (ses ?? []).filter((s) => !s.cancelada && s.tipo_clase_id && new Date(s.inicio as string).getTime() > Date.now());
   if (!filas.length) return [];
   const [{ data: tipos }, { data: salas }, { data: st }] = await Promise.all([

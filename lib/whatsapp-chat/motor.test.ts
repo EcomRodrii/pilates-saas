@@ -91,7 +91,9 @@ test('ver y cancelar: se confirma antes, se cancela una vez y un segundo toque n
   const m = mundo();
   const [lista] = await responder({ t: 'reservas' }, m.puertos('Ana'));
   assert.equal((lista as Extract<Accion, { t: 'lista' }>).filas[0].id, W.anular('r-1'));
-  assert.match(textos(await responder({ t: 'anular', reservaId: 'r-1' }, m.puertos('Ana'))), /¿Confirmas la cancelación\?/);
+  const antes = textos(await responder({ t: 'anular', reservaId: 'r-1' }, m.puertos('Ana')));
+  assert.match(antes, /¿Confirmas la cancelación\?/);
+  assert.match(antes, /penalización/);
   assert.deepEqual(m.llamadas, []);
   assert.match(textos(await responder({ t: 'anular-ok', reservaId: 'r-1' }, m.puertos('Ana'))), /Cancelamos tu clase/);
   assert.match(textos(await responder({ t: 'anular-ok', reservaId: 'r-1' }, m.puertos('Ana'))), /ya no está/);
@@ -221,4 +223,9 @@ test('«Hablar con el estudio» pausa las respuestas automáticas', async () => 
   assert.deepEqual(m.llamadas, ['humano']);
   assert.match(textos(as), /dejo de contestar automáticamente/);
   assert.equal(T.humano, textos(as));
+});
+
+test('el vínculo por «teléfono único» no vale solo: se comprueba en cada mensaje; el confirmado con su cuenta sí', async () => {
+  const { vinculosFiables } = await import('./contacto.ts');
+  assert.deepEqual(vinculosFiables([{ origen: 'telefono-unico', s: 1 }, { origen: 'vinculacion', s: 2 }]), [{ origen: 'vinculacion', s: 2 }]);
 });

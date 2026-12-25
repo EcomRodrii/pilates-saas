@@ -136,7 +136,7 @@ export type OfertaPago =
 export type PuertaCerrada = 'cerrado' | 'firma' | 'preguntas';
 export type ResultadoFija = { ok: true; resuelta: boolean; mensaje?: string } | { ok: false; error: string };
 
-export interface ReservaMia { reservaId: string; clase: Clase; enEspera: boolean }
+export interface ReservaMia { reservaId: string; clase: Clase; enEspera: boolean; porAprobar?: boolean }
 export interface BonoMio { nombre: string; quedan: number | null; caducaEl: string | null; repartido: boolean }
 export type ResultadoAnular = { ok: true; tardia: boolean; bonoDevuelto: boolean } | { ok: false; error: string };
 /** Ver `controlesWhatsapp` (interruptor.ts). */
@@ -195,6 +195,7 @@ export const T = {
     const caduca = b.caducaEl ? ` · caduca el ${diaDeCaducidad(b.caducaEl)}` : '';
     return `*${b.nombre}*\n${b.quedan === 1 ? 'Te queda 1 sesión' : `Te quedan ${b.quedan} sesiones`}${caduca}`;
   }).join('\n\n'),
+  avisoPlazo: 'Si ya ha pasado el plazo de cancelación del estudio, la sesión puede no devolverse o haber penalización.',
   plazaFijaAqui: 'La plaza fija todavía no se pide por aquí.',
   sinPagoAqui: (urlApp: string | null) =>
     `No tienes bono ni cuota que cubra esta clase, y por aquí no se cobra.${urlApp ? ` Puedes verlo en tu app: ${urlApp}` : ' Habla con el estudio.'}`,
@@ -272,7 +273,7 @@ export async function responder(paso: Paso, p: Puertos): Promise<Accion[]> {
         t: 'lista', texto: T.elegirReserva, boton: 'Ver mis clases', seccion: 'Mis clases',
         filas: mias.slice(0, MAX_FILAS).map((r) => ({
           id: W.anular(r.reservaId), titulo: recorta(r.clase.tipo, 24),
-          descripcion: recorta(`${cuandoCorto(r.clase.inicioISO)}${r.enEspera ? ' · en lista de espera' : ''}`, 72),
+          descripcion: recorta(`${cuandoCorto(r.clase.inicioISO)}${r.enEspera ? ' · en lista de espera' : ''}${r.porAprobar ? ' · por aprobar' : ''}`, 72),
         })),
       }];
     }
@@ -280,7 +281,7 @@ export async function responder(paso: Paso, p: Puertos): Promise<Accion[]> {
       const r = (await p.misReservas()).find((x) => x.reservaId === paso.reservaId);
       if (!r) return [{ t: 'botones', texto: T.noEsta, botones: volver }];
       return [{
-        t: 'botones', texto: textosCancelar.confirmarCancelacion(resumenCancelar(r.clase)),
+        t: 'botones', texto: `${textosCancelar.confirmarCancelacion(resumenCancelar(r.clase))}\n\n${T.avisoPlazo}`,
         botones: [{ id: W.anularOk(r.reservaId), titulo: 'Sí, cancelar' }, { id: W.menu, titulo: 'No, mantenerla' }],
       }];
     }
