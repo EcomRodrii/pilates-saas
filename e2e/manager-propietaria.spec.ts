@@ -179,7 +179,9 @@ test('en la app de iPhone se dice que está cerrado, sin ofrecer pagar; al estar
   await page.goto('/manager/hoy');
   await expect(page.getByRole('heading', { name: 'Pilates Centro está cerrado en Tentare' })).toBeVisible();
   await expect(page.getByText('tus datos siguen guardados')).toBeVisible();
-  await expect(page.getByRole('link')).toHaveCount(0);
+  // La única salida es «Ajustes»: borrar la cuenta tiene que poderse siempre.
+  await expect(page.getByRole('link')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/manager/ajustes');
   await expect(page.locator('main')).not.toContainText(/pag|plan|precio|suscrip|€/i);
 
   // Un fallo de paso no lo abre ni lo cambia; que el servidor no sepa si paga, tampoco.
