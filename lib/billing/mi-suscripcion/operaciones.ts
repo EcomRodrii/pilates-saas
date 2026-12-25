@@ -171,7 +171,7 @@ export async function cambiarAAnual(
     // Un cobro rechazado llega aquí (`error_if_incomplete`): el cambio no se ha aplicado.
     const rechazo = (err as { type?: string; code?: string }) ?? {};
     if (rechazo.type === 'StripeCardError' || rechazo.code === 'payment_intent_payment_attempt_failed' || rechazo.code === 'subscription_payment_intent_requires_action') {
-      return respuesta(402, { error: 'No hemos podido cobrar el año por adelantado, así que no se ha cambiado nada. Actualiza la tarjeta e inténtalo de nuevo.', codigo: 'cobro-rechazado' });
+      return respuesta(402, { error: 'No hemos podido cobrar el año por adelantado, así que no se ha cambiado nada. Actualiza la tarjeta e inténtalo de nuevo; si tu banco pide confirmar el pago, contacta con soporte.', codigo: 'cobro-rechazado' });
     }
     throw err;
   }
