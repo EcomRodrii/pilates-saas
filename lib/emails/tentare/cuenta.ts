@@ -70,7 +70,7 @@ export function correoFalloPagoSaas(p: {
       : null,
     boton: { href: p.urlSuscripcion, texto: 'Actualizar la tarjeta' },
     // ⚠️ La ruta de verdad. Antes decía «Ajustes → Facturación», que no existe.
-    nota: 'También desde tu panel: Suscripción → «Facturas, tarjeta y cambio de plan».',
+    nota: 'También desde tu panel: Suscripción → «Facturas y tarjeta».',
     acento: TENTARE.alerta,
     motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
@@ -135,7 +135,7 @@ export function correoImpagoSaas(p: {
         ] }
       : null,
     boton: { href: p.urlActualizar, texto: 'Actualizar la tarjeta' },
-    nota: 'También desde tu panel: Suscripción → «Facturas, tarjeta y cambio de plan».',
+    nota: 'También desde tu panel: Suscripción → «Facturas y tarjeta».',
     acento: TENTARE.alerta,
     motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });

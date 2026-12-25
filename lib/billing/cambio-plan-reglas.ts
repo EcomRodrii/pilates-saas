@@ -4,9 +4,9 @@
 // y un complemento por línea). Puro (lo prueba `node --test`); lo aplica
 // `app/api/billing/cambiar-plan/route.ts`.
 //
-// Solo hacia Estudio: es el único cambio que el portal no puede hacer. Bajar de
-// Estudio a Founding es una suscripción de una línea y el portal lo hace solo;
-// Cadena es otra suscripción (la de la cadena) y va por el checkout.
+// Solo hacia Estudio. El portal tal como está configurado no deja cambiar de
+// plan, así que bajar de Estudio a Founding pasa por soporte; Cadena es otra
+// suscripción (la de la cadena) y va por el checkout.
 import type { EstudioConPlan, Plan } from './entitlements.ts';
 
 export type MotivoNoCambioPlan = 'cadena' | 'sin-suscripcion' | 'impago' | 'ya-lo-tiene' | 'destino' | 'baja-programada' | 'revisar';
@@ -16,9 +16,9 @@ export const MENSAJE_NO_CAMBIO_PLAN: Record<MotivoNoCambioPlan, string> = {
   'sin-suscripcion': 'Primero elige tu plan.',
   impago: 'Tu último cobro no ha salido. Cuando esté al día podrás cambiar de plan.',
   'ya-lo-tiene': 'Ya tienes ese plan.',
-  destino: 'Desde aquí solo se puede pasar a Estudio. Para otros cambios, usa «Facturas, tarjeta y cambio de plan».',
+  destino: 'Desde aquí solo se puede pasar a Estudio. Para otros cambios, contacta con soporte.',
   // La diferencia iría a una factura que nunca llega: antes se reactiva.
-  'baja-programada': 'Tienes la baja programada. Reactiva tu suscripción en «Facturas, tarjeta y cambio de plan» y vuelve a intentarlo.',
+  'baja-programada': 'Tienes la baja programada. Reactiva tu suscripción y vuelve a intentarlo.',
   revisar: 'Tu suscripción tiene algo que no esperábamos. Escríbenos y te cambiamos de plan a mano.',
 };
 

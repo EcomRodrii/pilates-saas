@@ -79,6 +79,17 @@ test.describe('Mi suscripción', () => {
     await expect(enlaces.nth(1)).toHaveAttribute('href', 'https://example.invalid/f1');
   });
 
+  test('«Descargar mis datos» deja el bloque a la vista aunque «Mi suscripción» cargue después', async ({ page }) => {
+    await montar(page);
+    // La ficha llega tarde: lo de encima crece cuando el salto al ancla ya se ha hecho.
+    await page.route('**/api/billing/mi-suscripcion', async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await json(route, FICHA); });
+    await page.goto('about:blank');
+    await page.goto('/suscripcion#exportar-datos');
+    await expect(page.getByRole('heading', { name: 'Mi suscripción' })).toBeVisible({ timeout: 30_000 });
+    // Con proporción: un píxel asomando no vale.
+    await expect(page.locator('#exportar-datos')).toBeInViewport({ ratio: 0.25 });
+  });
+
   test('cancelar: confirma con la fecha de fin y solo cambia con lo que dice el servidor', async ({ page }) => {
     let estado: unknown = FICHA;
     const m = await montar(page, { ficha: () => estado, baja: async (route) => { estado = BAJA; await json(route, { ok: true, bajaProgramada: true }); } });
