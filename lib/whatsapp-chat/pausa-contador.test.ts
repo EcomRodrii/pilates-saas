@@ -35,3 +35,23 @@ test('el mes se corta en la zona de facturación, no en UTC', () => {
   assert.equal(mesFacturacion(new Date('2027-01-31T23:30:00Z')), '2027-02');
   assert.equal(mesFacturacion(new Date('2027-01-31T22:30:00Z')), '2027-01');
 });
+
+test('la puerta calla ante cualquier duda: pausado, cupo gastado o lectura fallida', async () => {
+  const { puedeContestar } = await import('./pausa-servidor.ts');
+  const admin = (porTabla: Record<string, unknown>) => ({
+    from(tabla: string) {
+      const q: unknown = new Proxy({}, {
+        get: (_, k: string) => (k === 'then'
+          ? (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], count: 0, error: null, ...(porTabla[tabla] as object) }).then(ok)
+          : () => q),
+      });
+      return q;
+    },
+  }) as never;
+  const puede = (t: Record<string, unknown>, tope = 1000) => puedeContestar(admin(t), 'e', ['tel:+34600000001'], '1', tope);
+  assert.equal(await puede({}), true);
+  assert.equal(await puede({ whatsapp_conversaciones: { data: [{ grupo: 'g', humano_hasta: '9999' }] } }), false);
+  assert.equal(await puede({ whatsapp_servicio_entregados: { count: 1000 } }), false);
+  assert.equal(await puede({ whatsapp_servicio_entregados: { error: { message: 'x' }, count: null } }), false);
+  assert.equal(await puede({ whatsapp_conversaciones: { error: { message: 'x' } } }), false);
+});

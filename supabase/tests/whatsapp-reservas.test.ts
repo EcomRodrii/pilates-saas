@@ -233,3 +233,97 @@ test('conciliar: un INCIERTO a ese destino pasa a ENVIADO cuando Meta avisa; con
     assert.equal(await conc('hash-C', 'wamid.3'), 'SIN_COINCIDENCIA');
   } finally { await limpiarFixtures(admin, [f]); }
 });
+
+// ── Pruebas obligatorias de la fase 1 sobre el motor que usan la app y el chat ───────────────────
+
+/** Una clase ficticia dentro de `dias` días. */
+async function clase(studioId: string, dias: number, aforo: number) {
+  const s = id('ses');
+  const inicio = new Date(Date.now() + dias * 86_400_000);
+  await sql`insert into public.sesiones (id, studio_id, aforo_maximo, inicio, fin)
+    values (${s}, ${studioId}, ${aforo}, ${inicio}, ${new Date(inicio.getTime() + 3_000_000)})`;
+  return s;
+}
+// El chat nunca apunta a una lista de espera sin preguntar: llama con `p_permite_lista_espera` = false.
+const plaza = (studioId: string, sesionId: string, socioId: string, reservaId: string, espera: boolean) =>
+  admin.rpc('reservar_plaza', {
+    p_studio_id: studioId, p_sesion_id: sesionId, p_socio_id: socioId, p_reserva_id: reservaId,
+    p_permite_lista_espera: espera, p_exigir_entitlement: false,
+  });
+const estados = async (sesionId: string) =>
+  (await sql`select socio_id, estado from public.reservas where sesion_id = ${sesionId}`) as unknown as { socio_id: string; estado: string }[];
+
+test('última plaza pedida a la vez por la app y por el chat: entra una sola y el chat no queda en espera sin pedirlo', async () => {
+  const f = await crearStudioConPropietaria(admin);
+  try {
+    for (let vuelta = 0; vuelta < 5; vuelta++) {
+      const sesion = await clase(f.studioId, 3 + vuelta, 1);
+      const [app, chat] = [await socio(f.studioId), await socio(f.studioId)];
+      await Promise.all([plaza(f.studioId, sesion, app, id('res'), true), plaza(f.studioId, sesion, chat, id('res'), false)]);
+      const filas = await estados(sesion);
+      assert.equal(filas.filter((r) => r.estado === 'CONFIRMADA').length, 1, 'nunca dos en una plaza');
+      assert.ok(!filas.some((r) => r.socio_id === chat && r.estado === 'LISTA_ESPERA'));
+    }
+  } finally { await limpiarFixtures(admin, [f]); }
+});
+
+test('el mismo botón «Sí, confirmar» dos veces a la vez: una sola reserva', async () => {
+  const f = await crearStudioConPropietaria(admin);
+  try {
+    const sesion = await clase(f.studioId, 3, 5);
+    const s = await socio(f.studioId);
+    await Promise.all([plaza(f.studioId, sesion, s, id('res'), false), plaza(f.studioId, sesion, s, id('res'), false)]);
+    assert.equal((await estados(sesion)).filter((r) => r.estado === 'CONFIRMADA').length, 1);
+  } finally { await limpiarFixtures(admin, [f]); }
+});
+
+test('cancelar UNA fecha de una plaza fija: la plaza y las demás fechas siguen, y la lista de espera avanza una sola vez', async () => {
+  const f = await crearStudioConPropietaria(admin);
+  const sala = id('sala');
+  try {
+    await sql`insert into public.salas (id, studio_id, nombre) values (${sala}, ${f.studioId}, 'Sala ficticia')`;
+    const fija = await socio(f.studioId);
+    const [primera, segunda] = [await socio(f.studioId), await socio(f.studioId)];
+    const plazaFija = id('pf');
+    await sql`insert into public.plazas_fijas (id, studio_id, socio_id, dia_semana, hora_inicio, sala_id, vigencia_desde)
+      values (${plazaFija}, ${f.studioId}, ${fija}, 1, '10:00', ${sala}, current_date)`;
+    const [hoy, otraSemana] = [await clase(f.studioId, 3, 1), await clase(f.studioId, 10, 1)];
+    const [r1, r2] = [id('res-pf'), id('res-pf')];
+    await plaza(f.studioId, hoy, fija, r1, false);
+    await plaza(f.studioId, otraSemana, fija, r2, false);
+    await plaza(f.studioId, hoy, primera, id('res'), true);
+    await plaza(f.studioId, hoy, segunda, id('res'), true);
+
+    const cancelar = () => admin.rpc('cancelar_reserva_plaza', { p_studio_id: f.studioId, p_reserva_id: r1, p_socio_id: fija });
+    await Promise.all([cancelar(), cancelar()]);
+
+    const dia = await estados(hoy);
+    assert.equal(dia.find((r) => r.socio_id === fija)?.estado, 'CANCELADA');
+    assert.equal(dia.find((r) => r.socio_id === primera)?.estado, 'CONFIRMADA');
+    assert.equal(dia.find((r) => r.socio_id === segunda)?.estado, 'LISTA_ESPERA');
+    assert.equal((await estados(otraSemana)).find((r) => r.socio_id === fija)?.estado, 'CONFIRMADA');
+    const [pf] = await sql`select estado from public.plazas_fijas where id = ${plazaFija}`;
+    assert.equal(pf.estado, 'ACTIVA');
+  } finally {
+    await sql`delete from public.plazas_fijas where studio_id = ${f.studioId}`;
+    await sql`delete from public.reservas where studio_id = ${f.studioId}`;
+    await sql`delete from public.salas where id = ${sala}`;
+    await limpiarFixtures(admin, [f]);
+  }
+});
+
+test('pausa: las dos referencias comparten grupo, la purga no la borra y suprimir la ficha sí', async () => {
+  const f = await crearStudioConPropietaria(admin);
+  try {
+    const s = await socio(f.studioId);
+    const grupo = '11111111-2222-4333-8444-555555555555';
+    await sql`insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen) values (${f.studioId}, 'bsuid:ES.ficticio', ${s}, 'vinculacion')`;
+    await sql`insert into public.whatsapp_conversaciones (studio_id, contacto_ref, grupo, humano_hasta, actualizada_en)
+      values (${f.studioId}, 'bsuid:ES.ficticio', ${grupo}, '9999-12-31', now() - interval '40 days')`;
+    await sql`select public.purgar_whatsapp_reservas()`;
+    const quedan = async () => Number((await sql`select count(*) as n from public.whatsapp_conversaciones where studio_id = ${f.studioId}`)[0].n);
+    assert.equal(await quedan(), 1);
+    await sql`update public.socios set borrado_en = now() where id = ${s}`;
+    assert.equal(await quedan(), 0);
+  } finally { await limpiarFixtures(admin, [f]); }
+});
