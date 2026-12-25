@@ -42,3 +42,23 @@ export function paraAsignar<T extends MiembroDeEquipo & { id: string }>(equipo: 
   const actual = equipo.find(i => i.id === actualId);
   return actual && !asignables.includes(actual) ? [actual, ...asignables] : asignables;
 }
+
+/**
+ * Añade a la lista quien se acaba de crear, sin repetirlo. El alta y el aviso en tiempo real de la base
+ * de datos escriben la misma lista, y el aviso suele llegar antes que la respuesta del alta (que todavía
+ * manda un correo): añadiendo a ciegas, la misma persona salía dos veces en los desplegables hasta
+ * recargar. Si ya está, gana la fila que vino de la base de datos.
+ */
+export function anadirSiFalta<T extends { id: string }>(lista: T[], ficha: T): T[] {
+  return lista.some(x => x.id === ficha.id) ? lista : [...lista, ficha];
+}
+
+/**
+ * La ficha que ya tiene ese correo en el estudio. El correo es único por estudio, también entre quienes
+ * están de baja: dar de alta otra vez no crea una segunda ficha, se reactiva la que hay.
+ */
+export function fichaConEseCorreo<T extends { email?: string | null }>(equipo: T[], correo: string | null | undefined): T | null {
+  const buscado = (correo ?? '').trim().toLowerCase();
+  if (!buscado) return null;
+  return equipo.find(m => (m.email ?? '').trim().toLowerCase() === buscado) ?? null;
+}

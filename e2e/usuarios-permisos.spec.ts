@@ -23,7 +23,7 @@ const DATOS = {
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-async function montar(page: Page, ruta: string) {
+async function montar(page: Page, ruta: string, datos = DATOS) {
   const llamadas: { ruta: string; cuerpo: string }[] = [];
   await page.addInitScript(([uid]) => {
     localStorage.setItem('sb-example-auth-token', JSON.stringify({
@@ -38,7 +38,7 @@ async function montar(page: Page, ruta: string) {
   await page.route('**/api/theme**', r => json(r, { primary: '#6D28D9', secondary: '#7C3AED', logoUrl: null, radius: 12 }));
   await page.route(u => u.pathname === '/api/estudio/interruptores', r => json(r, { panelNuevo: true, shellNuevo: true }));
   await page.route('**/api/estudio/doble-factor', r => json(r, { exigir: false }));
-  await page.route(u => u.pathname === '/api/usuarios', r => json(r, DATOS));
+  await page.route(u => u.pathname === '/api/usuarios', r => json(r, datos));
   await page.route('**/api/usuarios/actividad**', r => json(r, { entradas: [] }));
   for (const p of ['/api/usuarios/acceso', '/api/usuarios/propiedad', '/api/equipo', '/api/equipo/invitar']) {
     await page.route(u => u.pathname === p, r => {
@@ -113,6 +113,20 @@ test.describe('Usuarios y permisos', () => {
     await page.getByRole('button', { name: 'Agregar' }).click();
     await expect.poll(() => llamadas.length).toBe(2);
     expect(JSON.parse(llamadas[0].cuerpo)).toMatchObject({ nombre: 'Ana', rol: 'RECEPCION', daClases: false });
+    expect(llamadas[1].ruta).toBe('/api/equipo/invitar');
+  });
+
+  test('agregar con el correo de alguien de baja reactiva su ficha en vez de crear otra', async ({ page }) => {
+    const nora = persona({ id: 'ins-nora', nombre: 'Nora', email: 'nora@example.com', rol: 'INSTRUCTOR', estado: 'DE_BAJA', puedeCambiarAcceso: false, conCuenta: false });
+    const llamadas = await montar(page, '/configuracion/usuarios/nuevo', { ...DATOS, usuarios: [...DATOS.usuarios, nora] });
+    await page.getByLabel('Nombre').fill('Nora', { timeout: 60_000 });
+    await page.getByLabel('Correo electrónico').fill('Nora@Example.com');
+    await expect(page.getByTestId('ficha-de-baja')).toContainText('está de baja');
+    await page.getByRole('radio', { name: /Instructor/ }).check();
+    await page.getByRole('button', { name: 'Reactivar su ficha' }).click();
+    await expect.poll(() => llamadas.length).toBe(2);
+    expect(llamadas[0].ruta).toBe('/api/equipo');
+    expect(JSON.parse(llamadas[0].cuerpo)).toEqual({ id: 'ins-nora', changes: { activo: true, rol: 'INSTRUCTOR', daClases: true } });
     expect(llamadas[1].ruta).toBe('/api/equipo/invitar');
   });
 
