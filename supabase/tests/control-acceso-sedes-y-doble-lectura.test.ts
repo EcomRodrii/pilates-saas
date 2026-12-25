@@ -464,12 +464,19 @@ test('deshacer desde Manager y volver a escanear: avisa y no marca; marcada desd
   const r2 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
   assert.equal(r2.motivo, 'YA_ENTRO');
   assert.equal(r2.asistenciaMarcada, false);
-  assert.equal((await reserva(a.reservaId)).estado, 'CONFIRMADA');
+  const { data: sigue } = await admin.from('reservas').select('estado, asistencia_correccion').eq('id', a.reservaId).single();
+  assert.deepEqual(sigue, { estado: 'CONFIRMADA', asistencia_correccion: 'ASISTENCIA_QUITADA' }, 'la corrección se respeta');
   assert.deepEqual(await premios(A.studioId, a), { acciones: 0, saldo: 0, ganado: 0 });
 
-  // Si de verdad está, se marca desde la lista: el premio vuelve una vez y releer ya no cambia nada.
-  const m = await gestionLista.POST(req('/api/gestion/lista', tk.recA, { sesionId: claseA, reservaId: a.reservaId, accion: 'asistio' }));
-  assert.equal(m.status, 200);
+  // Si de verdad está, se marca desde la lista: el premio vuelve una vez, y ni repetirlo ni releer añade nada.
+  const marcarEnLista = async () => {
+    const r = await gestionLista.POST(req('/api/gestion/lista', tk.recA, { sesionId: claseA, reservaId: a.reservaId, accion: 'asistio' }));
+    assert.equal(r.status, 200);
+    return ((await r.json()) as { cambio: boolean }).cambio;
+  };
+  assert.equal(await marcarEnLista(), true);
+  assert.deepEqual(await premios(A.studioId, a), { acciones: 1, saldo: CREDITOS_POR_ASISTIR, ganado: CREDITOS_POR_ASISTIR });
+  assert.equal(await marcarEnLista(), false);
   const r3 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
   assert.equal(r3.motivo, 'YA_ENTRO');
   assert.equal((await reserva(a.reservaId)).estado, 'ASISTIDA');
