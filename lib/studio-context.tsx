@@ -1,5 +1,6 @@
 'use client';
 
+import { anadirSiFalta } from '@/lib/equipo';
 import { idReciboDeAlta, yaRenovadaDebiendoElAlta } from '@/lib/billing/renovacion-con-alta-pendiente';
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
@@ -2648,7 +2649,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Si el alta falla no la pintamos ni la registramos en actividad: antes se
     // anotaba "Fulanita añadió a Marta al equipo" aunque Marta no se guardara.
     if (!res.ok) return res;
-    setInstructores(prev => [...prev, nuevo]);
+    setInstructores(prev => anadirSiFalta(prev, nuevo));
     addActividadReciente('EQUIPO_ALTA', `${actorNombre ?? 'Alguien'} añadió a ${nuevo.nombre} al equipo (${nuevo.rol})`);
     return res;
   }

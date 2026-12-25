@@ -59,3 +59,23 @@ export function resumenDia(clases: ReadonlyArray<ClaseConHora & { confirmadas: n
 export function enCurso(c: ClaseConHora, ahoraMs: number): boolean {
   return !c.cancelada && ahoraMs >= Date.parse(c.inicio) && ahoraMs <= Date.parse(c.fin);
 }
+
+/**
+ * Contra qué clase escanea un instructor al tocar el QR en «Hoy». Solo sus clases con la lista abierta
+ * (la misma ventana que manda el servidor); si hay una sola en marcha o por empezar, se abre sin preguntar.
+ * `siguiente` es la primera que todavía no ha abierto, para poder decir a qué hora se podrá.
+ */
+export function clasesParaEscanear<T extends ClaseConHora>(clases: readonly T[], ahoraMs: number): { directa: T | null; abiertas: T[]; siguiente: T | null } {
+  const orden = clases.filter(c => !c.cancelada).sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+  const abiertas = orden.filter(c => {
+    const { abreMs, cierraMs } = ventanaLista(c);
+    return ahoraMs >= abreMs && ahoraMs <= cierraMs;
+  });
+  const sinTerminar = abiertas.filter(c => ahoraMs <= Date.parse(c.fin));
+  const siguiente = orden.find(c => ventanaLista(c).abreMs > ahoraMs) ?? null;
+  // Una clase ya terminada solo se abre sola si no queda ninguna por delante: si la hay, se dice a qué hora abre.
+  const directa = sinTerminar.length === 1 ? sinTerminar[0]
+    : sinTerminar.length === 0 && abiertas.length === 1 && !siguiente ? abiertas[0]
+      : null;
+  return { directa, abiertas, siguiente };
+}

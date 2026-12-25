@@ -71,7 +71,7 @@ export function Hoy() {
       <Cabecera
         titulo={titulo}
         sub={sub}
-        accion={equipo && sesion.qrAcceso ? (
+        accion={sesion.qrAcceso ? (
           <Link href="/manager/escanear" className="gm-icono" aria-label="Escanear QR">
             <QrCode aria-hidden size={22} />
           </Link>

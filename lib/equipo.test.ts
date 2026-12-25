@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { imparteClases, queImparten, paraAsignar } from './equipo.ts';
+import { imparteClases, queImparten, paraAsignar, anadirSiFalta, fichaConEseCorreo } from './equipo.ts';
 
 // `instructores` es la tabla del STAFF completo. Recepción es una fila más y
 // salía como instructora asignable — incluso en el portal público de socias.
@@ -47,4 +47,25 @@ test('quien no da clases no se ofrece, pero no desaparece de lo que ya tiene asi
   assert.deepEqual(queImparten(equipo).map(i => i.id), ['i1']);
   assert.deepEqual(paraAsignar(equipo).map(i => i.id), ['i1']);
   assert.deepEqual(paraAsignar(equipo, 'i2').map(i => i.id), ['i2', 'i1']);
+});
+
+test('alta: si el aviso en tiempo real llegó antes que la respuesta, no se repite a la persona', () => {
+  const deLaBaseDeDatos = { id: 'ins-1', nombre: 'Lucía', authUserId: 'u-1' };
+  const local = { id: 'ins-1', nombre: 'Lucía', authUserId: null };
+  const lista = anadirSiFalta([deLaBaseDeDatos], local);
+  assert.deepEqual(lista, [deLaBaseDeDatos]);
+});
+
+test('alta: sin aviso todavía, se añade una sola vez', () => {
+  const lista = anadirSiFalta([{ id: 'ins-1' }], { id: 'ins-2' });
+  assert.deepEqual(lista.map(x => x.id), ['ins-1', 'ins-2']);
+  assert.equal(anadirSiFalta(lista, { id: 'ins-2' }).length, 2);
+});
+
+test('correo repetido: se encuentra la ficha sin mirar mayúsculas ni espacios, también de baja', () => {
+  const equipo = [{ id: 'a', email: null }, { id: 'b', email: 'Lucia@Estudio.test', activo: false }];
+  assert.equal(fichaConEseCorreo(equipo, '  lucia@estudio.TEST ')?.id, 'b');
+  assert.equal(fichaConEseCorreo(equipo, 'otra@estudio.test'), null);
+  assert.equal(fichaConEseCorreo(equipo, ''), null);
+  assert.equal(fichaConEseCorreo(equipo, null), null);
 });
