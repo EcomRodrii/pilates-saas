@@ -211,6 +211,6 @@ export async function soltarPushDelPortal(baseUrl: string, token: () => Promise<
   await Promise.race([soltarDispositivoEnServidor(async (): Promise<Record<string, string>> => {
     const t = await token();
     return t ? { Authorization: `Bearer ${t}` } : {};
-  }, 'alumna', 1000), new Promise<void>((ok) => { plazo = setTimeout(ok, 1500); })]);
+  }, 'alumna', 1000), new Promise<void>((ok) => { plazo = setTimeout(ok, 2500); })]);
   clearTimeout(plazo);
 }

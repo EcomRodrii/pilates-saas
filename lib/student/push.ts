@@ -110,7 +110,7 @@ export async function soltarPushDeLaCuenta(esperaMs?: number): Promise<void> {
   // vuelva a registrar este navegador sin esperar 24 h.
   olvidarRenovaciones();
   let plazo: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader, 'alumna', 1000), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs ?? 1500); })]);
+  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader, 'alumna', 1000), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs ?? 2500); })]);
   clearTimeout(plazo);
 }
 
