@@ -283,7 +283,7 @@ test('la etapa antigua se traduce al estado; «En riesgo» se sigue leyendo de l
   assert.equal(estadosDeEtapa('EN_RIESGO'), 'COLUMNA_LEGADA');
 });
 
-test('«sin venir»: desde su última clase, o desde el alta si nunca vino; las interesadas no cuentan', () => {
+test('«sin venir»: desde su última clase, o desde el alta si nunca vino; solo cuentan las activas', () => {
   const activa = { estado: 'ACTIVA' as const, desde: null, nueva: false, derecho: true, primeraCompraReal: null };
   const interesada = { ...activa, estado: 'INTERESADA' as const, derecho: false };
   const hace = (dias: number) => new Date(AHORA.getTime() - dias * 86_400_000).toISOString();
@@ -296,6 +296,8 @@ test('«sin venir»: desde su última clase, o desde el alta si nunca vino; las 
   assert.equal(sinVenir(activa, undefined, hace(5), AHORA), false);
   // Interesada: ni nunca vino ni es su caso.
   assert.equal(sinVenir(interesada, undefined, hace(400), AHORA), false);
+  // Una baja tampoco, aunque lleve un año sin venir: no sale de «Clientes activos».
+  assert.equal(sinVenir({ ...activa, estado: 'DE_BAJA', derecho: false }, undefined, hace(400), AHORA), false);
 
   const estados = new Map([['a', activa], ['b', activa], ['c', interesada]]);
   const hechos = new Map([['a', { ultimaAsistencia: hace(45), primeraReserva: null }], ['b', { ultimaAsistencia: hace(3), primeraReserva: null }]]);

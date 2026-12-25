@@ -15,6 +15,7 @@ import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { GoogleIcon } from '@/components/icons/brand-icons';
 import { EstilosLoginNuevo, LoginNuevoTarjeta } from '@/components/auth/login-nuevo-tarjeta';
 import { OtpVerificacion } from '@/components/auth/otp-verificacion';
+import { EntrarConCodigo } from '@/components/auth/entrar-con-codigo';
 import { avisarProgresoAlta } from '@/lib/alta/progreso-cliente';
 import { recordarEmailOtpPendiente, leerEmailOtpPendiente, olvidarEmailOtpPendiente } from '@/lib/auth/otp-pendiente';
 import { normalizarNombreDeGoogle } from '@/lib/auth/normalizar-nombre-google';
@@ -35,6 +36,8 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
   // campo del formulario) para poder volver a "cambiar correo" sin perder lo
   // que la persona ya había escrito antes de enviarlo.
   const [emailOtp, setEmailOtp] = useState<string | null>(null);
+  // Entrar sin contraseña: quien se dio de alta con un código (un instructor invitado) no tiene ninguna.
+  const [conCodigo, setConCodigo] = useState(false);
   // Autenticó bien, pero esta identidad no tiene NADA en Software — sí tiene
   // perfil de Network. Nunca se le concede el panel: se le dice la verdad y
   // se cierra la sesión que se acaba de abrir (ver el bloque de abajo).
@@ -624,8 +627,18 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
             onCambiarEmail={() => { olvidarEmailOtpPendiente(); setEmailOtp(null); setError(''); setInfo(''); }}
             onVerificado={() => olvidarEmailOtpPendiente()}
           />
+        ) : conCodigo ? (
+          <div className="bg-white rounded-2xl p-6" style={{ border: '1px solid #E7E7E0', boxShadow: '0 30px 60px -30px rgba(26,26,26,.18)' }}>
+            <h2 className="text-[16px] font-semibold text-[#1A1A1A] mb-4">Entrar con un código</h2>
+            {/* Al verificar, el efecto de arriba ve la sesión y decide a dónde va la cuenta. */}
+            <EntrarConCodigo onEntrado={() => {}} />
+            <button type="button" onClick={() => setConCodigo(false)} className="mt-3 w-full text-center text-[12.5px] text-[#8E8E86] hover:text-[#3A3A34] hover:underline">
+              Volver a entrar con contraseña
+            </button>
+          </div>
         ) : (
         nuevo ? (
+        <>
         <LoginNuevoTarjeta
           modo={modo}
           paso={paso}
@@ -650,6 +663,13 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           onRecuperar={() => void pedirEnlaceDeRecuperacion()}
           onCambiarModo={(m) => { setModo(m); setPaso('correo'); setError(''); setInfo(''); }}
         />
+        {modo === 'entrar' && (
+          <button type="button" onClick={() => { setError(''); setInfo(''); setConCodigo(true); }} data-testid="login-con-codigo"
+            className="mt-4 w-full text-center text-[13.5px] font-medium text-white/85 hover:text-white hover:underline">
+            Entrar con un código al correo
+          </button>
+        )}
+        </>
         ) : (
         <>
         {/* Card */}
@@ -752,6 +772,13 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
             )}
           </form>
         </div>
+
+        {modo === 'entrar' && (
+          <button type="button" onClick={() => { setError(''); setInfo(''); setConCodigo(true); }} data-testid="login-con-codigo"
+            className="mt-4 w-full text-center text-[13px] font-semibold text-[#3A3A34] hover:underline">
+            Entrar con un código al correo
+          </button>
+        )}
 
         <p data-fuera-manager className="text-center text-[12px] text-[#A8A89F] mt-5">
           {modo === 'entrar' ? (

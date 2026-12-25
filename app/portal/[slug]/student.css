@@ -721,7 +721,11 @@
   .student-app .shell { max-width: 1040px; }
   .student-app .ancho-shell { max-width: 1040px; }
   .student-app .page { padding-bottom: var(--s-8); }
-  .student-app .grid-lg-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-5); align-items: start; }
+  /* `minmax(0, 1fr)` y no `1fr`: con `1fr` el mínimo de la columna es su contenido, y el carrusel de la tienda la
+     estiraba hasta sacar la pantalla por la derecha (I-058). */
+  .student-app .grid-lg-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-5); align-items: start; }
+  /* El filtro de la tienda va arriba a todo el ancho, no como una celda más. */
+  .student-app .grid-lg-2 > .chips-tienda { grid-column: 1 / -1; }
 }
 /* ── Dentro de la app de iOS ──────────────────────────────────────────────
    `PuenteNativo` marca `<html data-app-nativa>` solo dentro de la carcasa de

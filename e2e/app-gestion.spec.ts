@@ -23,7 +23,17 @@ async function contar(page: Page, tabla: string, falla = false) {
   return n;
 }
 
+/**
+ * El navegador, a las 10:30 UTC de hoy (mediodía en Madrid, invierno y verano). La clase se crea para las 23:55 y la app
+ * rechaza, con razón, una hora que ya ha pasado: con el reloj del CI, estas pruebas caían cada noche de 23:55 a 24:00.
+ */
+async function aMediodia(page: Page) {
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+  await page.clock.setFixedTime(new Date(`${hoy}T10:30:00Z`));
+}
+
 test('ve su ficha como los clientes y añade una clase desde ella', async ({ page }) => {
+  await aMediodia(page);
   await montar(page);
   const n = await contar(page, 'sesiones');
   await page.goto('/app/gestion');
@@ -38,6 +48,7 @@ test('ve su ficha como los clientes y añade una clase desde ella', async ({ pag
 });
 
 test('si el servidor rechaza la clase, no dice que está creada', async ({ page }) => {
+  await aMediodia(page);
   await montar(page);
   const n = await contar(page, 'sesiones', true);
   await page.goto('/app/gestion?v=nueva');

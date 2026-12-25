@@ -11,10 +11,12 @@ const conReglaAlerta = (html: string) => html.includes(`font-size:0;background:$
 
 const URL = 'https://app.example.com/x';
 
-test('la invitación de un instructor la lleva a la app; la del resto, al panel', () => {
+test('la invitación de un instructor entra con código; la del resto, con su cuenta', () => {
   const inst = correoInvitacionEquipo({ nombre: 'Marta', propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', rol: 'INSTRUCTOR', url: URL });
-  assert.match(inst, /te lleva a la app de Casa Pilates/i);
+  assert.match(inst, /no hace falta contraseña/i);
   assert.match(inst, /Aceptar invitación/);
+  assert.ok(!inst.includes('Como instructor'), 'el rol no se elige: lo pone la invitación');
+  assert.ok(!/app de Casa Pilates/i.test(inst), 'no manda a la app de las alumnas');
   assert.match(inst, /como instructora en el equipo de Casa Pilates en Tentare\./);
 
   const rec = correoInvitacionEquipo({ nombre: 'Lola', propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', rol: 'RECEPCION', url: URL });

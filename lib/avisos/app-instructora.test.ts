@@ -1,13 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { destinoInstructoraEnPanel, urlAppInstructora } from './app-instructora.ts';
+import { destinoInstructoraEnPanel } from './app-instructora.ts';
 
 const INSTRUCTORA_AQUI = { id: 'sede-a', rol: 'INSTRUCTOR' };
-
-test('el enlace lleva a «Hoy» de la app de su estudio', () => {
-  assert.equal(urlAppInstructora('pilates-centro'), '/portal/pilates-centro/equipo');
-  assert.equal(urlAppInstructora('con espacio'), '/portal/con%20espacio/equipo');
-});
 
 test('un instructor confirmado, sin otra sede que gestione, va directa a la app', () => {
   assert.equal(destinoInstructoraEnPanel([INSTRUCTORA_AQUI], 'sede-a'), 'app');

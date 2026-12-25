@@ -39,7 +39,7 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   saludoNuevas: string | null;
   /**
    * Menú de reservas por WhatsApp (reservar, plaza fija, horarios y tarifas, hablar con el estudio, pago por enlace). Apagado
-   * de serie, y además exige `chatReservas` y el interruptor de la plataforma (`WHATSAPP_RESERVAS_ACTIVO=1`).
+   * de serie, y además exige `chatReservas` y que la plataforma autorice al estudio (`WHATSAPP_RESERVAS_ACTIVO`).
    */
   reservasMenu: boolean;
   /** Horas que se silencia el chat tras «Hablar con el estudio». 1–168; sin valor, 24. */
