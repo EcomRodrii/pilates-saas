@@ -99,7 +99,7 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
   const recordada = useIntencionPlan(intencion);
   const elegido = foundingGratis ? recordada : null;
   const uid = useId();
-  const { signUp, verificarOtpSignup, reenviarConfirmacion, session, user, loading: cargandoSesion, signOut } = useAuth();
+  const { signUp, verificarOtpSignup, recuerdaContrasena, reenviarConfirmacion, session, user, loading: cargandoSesion, signOut } = useAuth();
   const { widget: captcha, pedirToken } = useCaptcha();
 
   const [paso, setPaso] = useState(1);
@@ -448,7 +448,8 @@ export function AltaEstudio({ foundingGratis, intencion = null }: { foundingGrat
             intentos. `sinTarjeta` porque `Marco` ya pinta la tarjeta. */}
         <OtpVerificacion
           email={emailOtp}
-          onVerificar={(codigo) => verificarOtpSignup(emailOtp, codigo)}
+          pedirContrasena={!recuerdaContrasena(emailOtp)}
+          onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
           onReenviar={async () => {
             const token = await pedirToken();
             if (token === null) return { error: ERROR_CAPTCHA };

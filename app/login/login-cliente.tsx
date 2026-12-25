@@ -29,7 +29,7 @@ import { esAppManager } from '@/lib/app-manager/reglas';
 export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean; apple?: boolean }) {
   const uid = useId();
   const {
-    signIn, signUp, session, user, loading, recuperarPassword, reenviarConfirmacion, signInWithGoogle, signInWithApple, verificarOtpSignup,
+    signIn, signUp, session, user, loading, recuperarPassword, reenviarConfirmacion, signInWithGoogle, signInWithApple, verificarOtpSignup, recuerdaContrasena,
   } = useAuth();
   const [modo, setModo] = useState<'entrar' | 'crear'>('entrar');
   // Alta recién creada, esperando el código de 6 dígitos — sustituye al viejo
@@ -638,7 +638,8 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         ) : emailOtp ? (
           <OtpVerificacion
             email={emailOtp}
-            onVerificar={codigo => verificarOtpSignup(emailOtp, codigo)}
+            pedirContrasena={!recuerdaContrasena(emailOtp)}
+            onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
             onReenviar={async () => {
               const token = await pedirToken();
               if (token === null) return { error: ERROR_CAPTCHA };

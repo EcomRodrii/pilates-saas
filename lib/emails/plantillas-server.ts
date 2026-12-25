@@ -5,6 +5,7 @@ import { marcaDesdeFila, type MarcaEstudio } from './marca.ts';
 import { colorMarcaDelEstudio, colorSecundarioDelEstudio } from './color-marca.ts';
 import { presetAThemeConfig } from '@/lib/theme-runtime';
 import { appUrl } from '@/lib/app-url';
+import { anularContrasenaSinConfirmar } from '@/lib/auth/primera-confirmacion';
 
 export { appUrl };
 
@@ -253,6 +254,12 @@ async function resolverRemitenteResend(
 export async function generarEnlaceAccesoSocia(slug: string, email: string): Promise<string | null> {
   const admin = getSupabaseAdmin();
   if (!admin) return null;
+  // El botón confirma la cuenta sin pasar por el código: sin poder garantizarlo, el correo sale sin botón.
+  try {
+    await anularContrasenaSinConfirmar(admin, email);
+  } catch {
+    return null;
+  }
   const { data, error } = await admin.auth.admin.generateLink({
     type: 'magiclink',
     email,

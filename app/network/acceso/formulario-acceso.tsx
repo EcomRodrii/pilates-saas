@@ -30,7 +30,7 @@ import { NW_FONDO, NW_TINTA, NW_MUTED, NW_SAGE, NW_VERDE_OSCURO, NW_PRODUCTO, NW
 
 export function FormularioAccesoNetwork() {
   const uid = useId();
-  const { signIn, signInWithGoogle, session, user, loading, verificarOtpSignup, reenviarConfirmacion, signOut } = useAuth();
+  const { signIn, signInWithGoogle, session, user, loading, verificarOtpSignup, recuerdaContrasena, reenviarConfirmacion, signOut } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mostrarPassword, setMostrarPassword] = useState(false);
@@ -225,7 +225,8 @@ export function FormularioAccesoNetwork() {
         ) : emailOtp ? (
           <OtpVerificacion
             email={emailOtp}
-            onVerificar={codigo => verificarOtpSignup(emailOtp, codigo)}
+            pedirContrasena={!recuerdaContrasena(emailOtp)}
+            onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
             onReenviar={async () => {
               const token = await pedirToken();
               if (token === null) return { error: ERROR_CAPTCHA };

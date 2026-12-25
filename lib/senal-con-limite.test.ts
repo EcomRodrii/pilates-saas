@@ -30,6 +30,8 @@ const SERVIDOR = new Set([
   'lib/auditoria/cobro-manual.ts',
   'lib/auditoria/registrar-servidor.ts',
   'lib/auth/captcha-servidor.ts',
+  // Solo lo importan rutas y módulos de servidor.
+  'lib/cuenta/contrasena-gotrue.ts',
   'lib/analytics.ts',
   'lib/notifications/engine.ts',
   'lib/plataformas/usc/cliente.ts',

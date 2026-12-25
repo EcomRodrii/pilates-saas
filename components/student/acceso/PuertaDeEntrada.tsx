@@ -106,7 +106,7 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino, alAbrirSesion }: {
     // `via=codigo` solo pinta la tira «Correo · Código · Tus datos» si resulta
     // que es nueva; la decisión sigue siendo de `/acceso/verificar`.
     r.replace(`${href('/acceso/verificar')}?via=codigo`);
-  }, { alFallar, reenviarSiCaduca: true, alAbrirSesion: abroConElCodigo });
+  }, { alFallar, reenviarSiCaduca: true, alAbrirSesion: abroConElCodigo, contrasena: pass });
 
   // En el marco de «solo mirar» del alta nueva la pantalla es la de siempre, pero
   // ni manda códigos ni entra: se dice al pulsar (la cerradura está en `fetch`,

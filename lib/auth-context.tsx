@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { fijarUsuario, capturarMensaje } from '@/lib/sentry-cliente';
 import { identificar as identificarEnPosthog, resetear as resetearPosthog } from '@/lib/posthog-cliente';
@@ -64,7 +64,9 @@ type AuthContextType = {
   recuperarPassword: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
   establecerPassword: (nueva: string) => Promise<{ error: string | null }>;
   reenviarConfirmacion: (email: string, captchaToken?: string) => Promise<{ error: string | null }>;
-  verificarOtpSignup: (email: string, token: string) => Promise<{ error: string | null; errorCode: OtpErrorCode | null }>;
+  verificarOtpSignup: (email: string, token: string, contrasena?: string) => Promise<{ error: string | null; errorCode: OtpErrorCode | null }>;
+  /** ¿Sigue en memoria la contraseña escrita para este correo? Tras recargar, no: la pantalla del código la vuelve a pedir. */
+  recuerdaContrasena: (email: string) => boolean;
   signInWithGoogle: (redirectPath?: string) => Promise<{ error: string | null }>;
   /** «Continuar con Apple» en la web (proveedor `apple` de Supabase, Service ID propio). */
   signInWithApple: (redirectPath?: string) => Promise<{ error: string | null }>;
@@ -88,6 +90,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [sinConexion, setSinConexion] = useState(false);
+  // La contraseña que se acaba de escribir, para el código que confirma la cuenta. Solo en memoria.
+  const contrasenaEscrita = useRef<{ email: string; password: string } | null>(null);
 
   // ⚠️ Sin red (o con un 5xx) `getSession()` da null aunque la sesión siga guardada y sea válida. Eso NO es «sin
   // sesión»: se sigue cargando y se reintenta, en vez de mandar a la propietaria a /login.
@@ -271,6 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function signIn(email: string, password: string, captchaToken?: string) {
+    contrasenaEscrita.current = { email: email.trim().toLowerCase(), password };
     const { error } = await supabase.auth.signInWithPassword({
       email, password,
       ...(captchaToken ? { options: { captchaToken } } : {}),
@@ -293,6 +298,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // de Tentare Network pasa '/network/mi-perfil' porque esa cuenta no tiene
     // ficha de instructora que vincular — /login no sabría qué hacer con ella.
     const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}${redirectPath}` : undefined;
+    contrasenaEscrita.current = { email: email.trim().toLowerCase(), password };
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -492,11 +498,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // hidratan con `setSession` — `onAuthStateChange` se dispara solo y
   // `session`/`user` de este contexto quedan al día, sin más código en cada
   // pantalla que use este flujo.
-  async function verificarOtpSignup(email: string, token: string) {
+  const escritaPara = (email: string) =>
+    contrasenaEscrita.current?.email === email.trim().toLowerCase() ? contrasenaEscrita.current.password : null;
+
+  function recuerdaContrasena(email: string) {
+    return escritaPara(email) !== null;
+  }
+
+  async function verificarOtpSignup(email: string, token: string, contrasena?: string) {
+    const suya = contrasena || escritaPara(email);
     const res = await fetch('/api/auth/otp/verificar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, token }),
+      // Si este código confirma la cuenta, se queda con la contraseña que se acaba de escribir.
+      body: JSON.stringify({ email, token, ...(suya ? { contrasena: suya } : {}) }),
     });
     const data = await res.json().catch(() => null) as
       | { ok: true; session: { access_token: string; refresh_token: string } }
@@ -552,7 +567,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     session, user: session?.user ?? null, loading,
     signIn, signUp, signOut, updateProfile, updateEmail, updatePassword,
-    recuperarPassword, establecerPassword, reenviarConfirmacion, verificarOtpSignup,
+    recuperarPassword, establecerPassword, reenviarConfirmacion, verificarOtpSignup, recuerdaContrasena,
     signInWithGoogle, signInWithApple, linkGoogle, unlinkGoogle,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [session, loading]);

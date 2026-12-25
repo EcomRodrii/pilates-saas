@@ -245,7 +245,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     detalle: 'Identidad, contacto, firma, tarjeta, SEPA, Stripe, campos extra, usuario, lead/referido, textos y firmantes de consentimiento (se quedan solo las fechas como prueba) y `visible_en_clase`. Marca `borrado_en`.',
   },
   email_rebotes: { accion: 'BORRAR', detalle: 'Por email, solo si ningún otro cliente activo, instructor o estudio usa ese email (la tabla es global).' },
-  rate_limits: { accion: 'BORRAR', detalle: 'Clave `otp-verify-email:<email>`. Las claves por IP no se pueden atribuir.' },
+  rate_limits: { accion: 'BORRAR', detalle: 'Claves `otp-verify-email:<email>` y `otp-verify-origen:<email>|<ip>`. Las claves por IP no se pueden atribuir.' },
   push_subscription: { accion: 'BORRAR', detalle: 'De su cuenta en este estudio, salvo que esa cuenta sea también staff del estudio.' },
   notification_preference: { accion: 'BORRAR', detalle: 'Ídem.' },
 

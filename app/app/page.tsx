@@ -269,7 +269,7 @@ export default function EntradaApp() {
     return error ? { error: traducirAuth(error.message) ?? mensajeSeguro(error.message, 'No hemos podido mandarte el código. Inténtalo de nuevo.') } : { ok: true };
   }, [email, pedirToken]);
 
-  const codigo = useCodigoDelCorreo(email, enviarCodigo, () => void cargarEstudios());
+  const codigo = useCodigoDelCorreo(email, enviarCodigo, () => void cargarEstudios(), { contrasena: pass });
 
   const continuar = async () => {
     if (!emailValido(email)) { setErrEmail('Escribe un email válido'); return; }
