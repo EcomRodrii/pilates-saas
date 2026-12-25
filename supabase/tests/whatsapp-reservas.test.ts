@@ -246,7 +246,7 @@ async function clase(studioId: string, dias: number, aforo: number) {
 }
 // El chat nunca apunta a una lista de espera sin preguntar: llama con `p_permite_lista_espera` = false.
 const plaza = (studioId: string, sesionId: string, socioId: string, reservaId: string, espera: boolean) =>
-  admin.rpc('reservar_plaza', {
+  admin.rpc('reservar_plaza_con_max_diario', {
     p_studio_id: studioId, p_sesion_id: sesionId, p_socio_id: socioId, p_reserva_id: reservaId,
     p_permite_lista_espera: espera, p_exigir_entitlement: false,
   });
@@ -319,10 +319,11 @@ test('pausa: las dos referencias comparten grupo, la purga no la borra y suprimi
     const grupo = '11111111-2222-4333-8444-555555555555';
     await sql`insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen) values (${f.studioId}, 'bsuid:ES.ficticio', ${s}, 'vinculacion')`;
     await sql`insert into public.whatsapp_conversaciones (studio_id, contacto_ref, grupo, humano_hasta, actualizada_en)
-      values (${f.studioId}, 'bsuid:ES.ficticio', ${grupo}, '9999-12-31', now() - interval '40 days')`;
+      values (${f.studioId}, 'bsuid:ES.ficticio', ${grupo}, '9999-12-31', now() - interval '40 days'),
+             (${f.studioId}, 'tel:+34600000009', ${grupo}, '9999-12-31', now() - interval '40 days')`;
     await sql`select public.purgar_whatsapp_reservas()`;
     const quedan = async () => Number((await sql`select count(*) as n from public.whatsapp_conversaciones where studio_id = ${f.studioId}`)[0].n);
-    assert.equal(await quedan(), 1);
+    assert.equal(await quedan(), 2);
     await sql`update public.socios set borrado_en = now() where id = ${s}`;
     assert.equal(await quedan(), 0);
   } finally { await limpiarFixtures(admin, [f]); }

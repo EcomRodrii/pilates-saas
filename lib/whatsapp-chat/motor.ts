@@ -279,7 +279,7 @@ export function textoCondiciones(c: Clase, d: DetalleReserva, ahora = new Date()
     ? 'Puedes cancelar hasta que empiece.'
     : limite > ahora
       ? `Puedes cancelar sin perderla hasta el ${cuandoCorto(limite.toISOString())} (${d.plazoHoras} h antes).`
-      : `Ya estás dentro del plazo de ${d.plazoHoras} h: si cancelas, puede que no se te devuelva.`);
+      : `Ya estás dentro del plazo de ${d.plazoHoras} h: si cancelas, puede que no se te devuelva o que haya penalización.`);
   return lineas.join('\n');
 }
 const resumenCancelar = (c: Clase) => ({ sesionId: c.sesionId, nombre: c.tipo, inicioISO: c.inicioISO });
@@ -425,9 +425,11 @@ async function confirmarReserva(sesionId: string, p: Puertos, permitirEspera: bo
     // Solo se confirma lo que el motor devolvió confirmado.
     if (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA') {
       // El saldo que devuelve el motor después de descontar. Si no se puede leer, la confirmación sale igual, sin saldo.
-      const reparto = textoSaldoReparto(delPeriodo(await p.saldoReparto().catch(() => []), c));
+      // Si se gastó de un bono, se dice ESE saldo; el reparto de la cuota solo cuando no salió de un bono.
       const g = r.gastado;
-      const saldo = reparto ?? (g && g.quedan != null ? `Te ${g.quedan === 1 ? 'queda 1 sesión' : `quedan ${g.quedan} sesiones`} en ${g.nombre}.` : null);
+      const saldo = g && g.quedan != null
+        ? `Te ${g.quedan === 1 ? 'queda 1 sesión' : `quedan ${g.quedan} sesiones`} en ${g.nombre}.`
+        : textoSaldoReparto(delPeriodo(await p.saldoReparto().catch(() => []), c));
       return [{ t: 'botones', texto: T.confirmada(c, saldo), botones: volver }];
     }
     if (r.estado === 'PENDIENTE_APROBACION') return [{ t: 'botones', texto: T.pendienteAprobacion(c), botones: volver }];

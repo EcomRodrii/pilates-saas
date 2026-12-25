@@ -52,7 +52,7 @@ Sin saldos ni reservas para no identificadas. Sin contenido de conversaciones gu
 - Migración `20261221100000_whatsapp_reservas.sql`: **sin aplicar en producción** (requiere autorización). El control de deriva la sigue en su propio job, «Pendiente de autorización», con fecha límite: al aplicarla o retirarla, borra su entrada de `PENDIENTES_DE_AUTORIZACION`.
 - Aviso por chat tras el pago: sale del webhook del Checkout alojado (metadata `whatsappPagoId`) y de los caminos de rescate (conciliador y barrido), que buscan el enlace por alumna + clase con `checkout_session_id` anotado. El pago incrustado no aplica: un enlace de WhatsApp nunca abre Checkout incrustado.
 - Salidas INCIERTAS: se concilian por el webhook de estados de Meta (`conciliar_salida_whatsapp`) solo si hay UNA coincidencia por destino (huella sha256, nunca el número) en 24 h; con varias o ninguna, siguen INCIERTAS y nunca se reenvían. Un destino BSUID solo concilia si Meta lo da en `recipient_id` (sin verificar).
-- Reanudar una conversación pausada: Configuración → WhatsApp (solo con el menú encendido) lista las pausadas con el contacto enmascarado y permite reanudarlas; si no, caducan solas.
+- Reanudar una conversación pausada: Configuración → WhatsApp lista las pausadas con el contacto enmascarado y permite reanudarlas (con el chat de reservas encendido). No se reanudan solas.
 - Piloto: un estudio de prueba con número de prueba y datos ficticios antes de activar nada.
 
 ## Meta: precios y requisitos (leído el 25-12-2026, web pública sin sesión)

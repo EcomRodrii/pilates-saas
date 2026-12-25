@@ -278,8 +278,12 @@ begin
   ) then
     return null;
   end if;
-  delete from public.whatsapp_conversaciones c using public.whatsapp_identidades i
-   where i.studio_id = old.studio_id and i.socio_id = old.id and c.studio_id = i.studio_id and c.contacto_ref = i.contacto_ref;
+  -- Todo el grupo: la otra referencia de la misma persona puede no estar vinculada.
+  delete from public.whatsapp_conversaciones c
+   where c.studio_id = old.studio_id and c.grupo in (
+     select x.grupo from public.whatsapp_conversaciones x join public.whatsapp_identidades i
+       on i.studio_id = x.studio_id and i.contacto_ref = x.contacto_ref
+      where i.studio_id = old.studio_id and i.socio_id = old.id);
   delete from public.whatsapp_identidades where studio_id = old.studio_id and socio_id = old.id;
   delete from public.whatsapp_enlaces_pago where studio_id = old.studio_id and socio_id = old.id;
   return null;
