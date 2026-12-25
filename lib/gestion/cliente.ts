@@ -50,14 +50,15 @@ async function token(): Promise<string | null> {
   return session?.access_token ?? null;
 }
 
-async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
+export async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
   const t = await token();
   if (!t) throw new ErrorGestion('sin-sesion');
   try {
     return await fetch(ruta, {
       ...init,
       cache: 'no-store',
-      headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${t}`, ...init.headers },
+      // Un fichero (FormData) pone su propio tipo: solo el texto se anuncia como JSON.
+      headers: { ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${t}`, ...init.headers },
     });
   } catch {
     throw new ErrorGestion('sin-red');

@@ -9,11 +9,14 @@ import { qrSvgMarkup } from '../lib/qr-svg';
 // se prueba el camino de jsQR, que es el que usan los iPad.
 //
 // Registrar ANTES de navegar: es un init script.
-export async function camaraQueEnsena(page: Page, texto: string) {
+export async function camaraQueEnsena(page: Page, texto: string, otro = texto) {
   const svg = qrSvgMarkup(texto);
-  await page.addInitScript((marcado: string) => {
-    const img = new Image();
-    img.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(marcado)))}`;
+  const svgOtro = qrSvgMarkup(otro);
+  // En la página, `__qrOculto` = quien lo enseñaba ha bajado el móvil; `__qrOtro` = se enseña el otro código.
+  await page.addInitScript(([marcado, marcadoOtro]: string[]) => {
+    const cargar = (m: string) => { const i = new Image(); i.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(m)))}`; return i; };
+    const img = cargar(marcado);
+    const imgOtro = cargar(marcadoOtro);
     navigator.mediaDevices.getUserMedia = async () => {
       const lienzo = document.createElement('canvas');
       lienzo.width = 640;
@@ -24,13 +27,15 @@ export async function camaraQueEnsena(page: Page, texto: string) {
         ctx.fillRect(0, 0, 640, 640);
         ctx.fillStyle = '#fff';
         ctx.fillRect(150, 150, 340, 340);
-        if (img.complete) ctx.drawImage(img, 170, 170, 300, 300);
+        const w = window as unknown as { __qrOculto?: boolean; __qrOtro?: boolean };
+        const actual = w.__qrOtro ? imgOtro : img;
+        if (actual.complete && !w.__qrOculto) ctx.drawImage(actual, 170, 170, 300, 300);
         requestAnimationFrame(pintar);
       };
       pintar();
       return lienzo.captureStream(15);
     };
-  }, svg);
+  }, [svg, svgOtro]);
 }
 
 /** Un QR de acceso con la forma real (`TNT1-` + 22). Opaco: no es de nadie. */

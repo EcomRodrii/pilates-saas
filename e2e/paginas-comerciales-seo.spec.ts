@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test';
 test.setTimeout(180_000);
 
 const PAGINAS = [
-  { path: '/', h1: /^Software de gestión para estudios de Pilates, Yoga y Barre/, resumen: false },
+  { path: '/', h1: /^El software de gestión para estudios de Pilates, yoga y barre\.$/, resumen: false },
   { path: '/comparativa/tentare-vs-bsport', h1: /^bsport: precios, funciones y la alternativa/, resumen: true },
   { path: '/comparativa/tentare-vs-eversports', h1: /^Eversports: precios/, resumen: true },
   { path: '/comparativa/tentare-vs-glofox', h1: /^Glofox: precios/, resumen: true },

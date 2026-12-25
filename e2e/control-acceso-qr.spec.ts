@@ -29,10 +29,11 @@ const FILA_HISTORIAL = {
   clase: { nombre: 'Reformer', inicio: '2026-09-29T16:00:00Z', sala: 'Sala 2' }, quien: 'Marta Ruiz',
 };
 
-async function montarLector(page: Page, escaneo: { status: number; body: unknown }) {
+async function montarLector(page: Page, escaneo: { status: number; body: unknown }, otroQr?: string) {
   const contador = { escanear: [] as Record<string, unknown>[], decidir: [] as Record<string, unknown>[], puerta: 0, historial: [] as string[] };
   await montar(page);
-  await camaraQueEnsena(page, QR_E2E);
+  // Una sola vez: Playwright no garantiza el orden entre dos `addInitScript`.
+  await camaraQueEnsena(page, QR_E2E, otroQr);
   // Después del andamiaje: en Playwright gana la última ruta registrada.
   await page.route((u) => u.pathname === '/api/acceso/escanear', (route) => {
     if (route.request().method() === 'GET') return json(route, { clases: [REFORMER] });
@@ -168,4 +169,46 @@ test.describe('Historial de accesos y QR de un cliente en el panel', () => {
     expect(regenerar).toHaveLength(2);
     await expect(bloque).toContainText('Su QR vale desde el 28 de septiembre');
   });
+
+  // Primero apunta la entrada; cualquier lectura posterior contesta «ya había entrado», como el servidor.
+  async function lectorQueApunta(page: Page) {
+    const marcada = respuesta({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', asistenciaMarcada: true, estadoReserva: 'ASISTIDA' });
+    await montarLector(page, { status: 200, body: marcada }, 'TNT1-otroQrDeAccesoDePrueba');
+    const lecturas: string[] = [];
+    await page.route((u) => u.pathname === '/api/acceso/escanear', (route) => {
+      if (route.request().method() === 'GET') return json(route, { clases: [REFORMER] });
+      lecturas.push((JSON.parse(route.request().postData() || '{}') as { lectura: string }).lectura);
+      return json(route, lecturas.length === 1 ? marcada : respuesta({ veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', yaEntroEn: '2026-09-29T15:52:00Z', estadoReserva: 'ASISTIDA' }));
+    });
+    await escanear(page);
+    const resultado = page.getByTestId('resultado-acceso');
+    await expect(resultado).toContainText('Acceso permitido', { timeout: 30_000 });
+    return { lecturas, resultado };
+  }
+  const enLaCamara = (page: Page, que: { __qrOculto?: boolean; __qrOtro?: boolean }) => page.evaluate((v) => { Object.assign(window, v); }, que);
+
+  test('el móvil que se queda delante no se vuelve a leer: una entrada y ningún aviso', async ({ page }) => {
+    const { lecturas, resultado } = await lectorQueApunta(page);
+    await expect(resultado).toHaveCount(0, { timeout: 15_000 });
+    await page.waitForTimeout(12_000); // de sobra frente a la espera del lector (4 s)
+    expect(lecturas).toHaveLength(1);
+    await expect(resultado).toHaveCount(0);
+  });
+
+  test('si el QR sale de la imagen y vuelve (el mismo móvil u otro con una copia), se avisa como siempre', async ({ page }) => {
+    const { lecturas, resultado } = await lectorQueApunta(page);
+    await enLaCamara(page, { __qrOculto: true }); // con la tarjeta todavía puesta
+    await expect(resultado).toHaveCount(0, { timeout: 15_000 });
+    await enLaCamara(page, { __qrOculto: false });
+    await expect(resultado).toContainText('alguien puede estar usando su QR', { timeout: 15_000 });
+    expect(lecturas).toHaveLength(2);
+  });
+
+  test('el QR de otra persona se lee enseguida', async ({ page }) => {
+    const { lecturas } = await lectorQueApunta(page);
+    await enLaCamara(page, { __qrOtro: true });
+    // La primera tarjeta se cierra sola y el otro código se lee al momento (su tarjeta se queda).
+    await expect.poll(() => lecturas, { timeout: 15_000 }).toEqual([QR_E2E, 'TNT1-otroQrDeAccesoDePrueba']);
+  });
 });
+

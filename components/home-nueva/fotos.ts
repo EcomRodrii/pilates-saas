@@ -27,8 +27,8 @@ const producto = (nombre: string, titulo: string, alt: string): DatosFoto => {
 const dia = (archivo: string, titulo: string, alt: string): DatosFoto => ({ archivo, anchos: [480, 900], ancho: 900, alto: 1125, alt, titulo });
 
 export const FOTOS = {
-  // El fondo del héroe. `movil`: recorte vertical (600×941 del centro) para pantallas de hasta 600 px.
-  hierba: { archivo: 'textura-hierba-verde', anchos: [1280, 1672, 2400], ancho: 1672, alto: 941, alt: 'Hierba verde peinada en ondas, vista desde arriba', titulo: 'Tentare, software para estudios de Pilates, yoga y barre', movil: { archivo: 'textura-hierba-verde-movil', anchos: [400, 600] } },
+  // El héroe (dic-2026): la foto, recortada sobre transparente. Lo que la rodea se dibuja en ./escena-heroe.tsx.
+  heroe: { archivo: 'mujer-manos-en-la-cintura-ropa-burdeos', anchos: [480, 860], ancho: 860, alto: 1045, alt: 'Una mujer con ropa de entrenar de color burdeos, de pie y con las manos en la cintura', titulo: 'Tentare, software para estudios de Pilates, yoga y barre' },
   // Las del día y la del cierre las aportó el fundador el 24-dic-2026 (recortadas a 4:5 y 6:5).
   diaAntes: dia('dos-amigas-abrazadas-reformer-estudio-pilates', 'Antes de la clase de reformer', 'Dos amigas se ríen abrazadas sobre un reformer, en un estudio de Pilates con mucha luz'),
   diaClase: dia('instructora-explica-ejercicio-clase-pilates', 'Al empezar la clase', 'Una instructora explica un ejercicio a dos personas antes de empezar la clase'),
@@ -40,7 +40,7 @@ export const FOTOS = {
   meditacion: { archivo: 'dos-mujeres-meditando-clase-de-yoga', anchos: [800, 1400], ancho: 1400, alto: 788, alt: 'Dos mujeres meditan sentadas en sus esterillas, con luz cálida de tarde', titulo: 'Clase de yoga al atardecer' },
   postura: { archivo: 'mujer-estirando-espalda-en-el-suelo', anchos: [640, 1100], ancho: 1100, alto: 1164, alt: 'Una mujer estira la espalda apoyada en las manos, sobre un fondo naranja', titulo: 'Estiramiento en el suelo' },
   alumna3: { archivo: 'selfie-espejo-reformer-estudio-pilates', anchos: [480, 761], ancho: 761, alto: 1280, alt: 'Una clienta se hace una foto en el espejo, de rodillas sobre un reformer', titulo: 'Foto en el espejo del estudio' },
-  // El Inicio del panel, en el héroe. La misma imagen en el móvil: ahí es un detalle de la portada, no algo que haya que leer.
+  // El Inicio del panel (/sobre-tentare y /comparativa).
   panel: { archivo: 'panel-software-gestion-estudio-pilates', anchos: [1000, 1800], ancho: 1440, alto: 800, titulo: 'El panel de Tentare', propia: true,
     alt: 'El Inicio del panel de Tentare, con datos de ejemplo: reservas, ingresos, clientes nuevos y ocupación de los últimos 30 días' },
   // Capturas del panel (e2e/landing-panel-capturas.spec.ts → scripts/landing-panel-capturas.mjs).

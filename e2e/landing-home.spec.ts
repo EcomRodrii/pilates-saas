@@ -26,8 +26,8 @@ for (const [nombre, ancho, alto] of [['móvil', 390, 844], ['tableta', 820, 1180
     await page.setViewportSize({ width: ancho, height: alto });
     const r = await page.goto('/', { waitUntil: 'load' });
     expect(r?.status()).toBe(200);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Tu estudio sigue funcionando aunque sueltes el móvil.');
-    for (const sel of ['.lf-heroe', '#funciones', '#producto', '#app', '#cambiar', '.lf-cta', '#precio', '#faq', '#contacto', 'footer.w-pie']) {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('El software de gestión para estudios de Pilates, yoga y barre.');
+    for (const sel of ['.lf-heroe', '#diferencia', '#funciones', '#producto', '#app', '#cambiar', '.lf-cta', '#precio', '#faq', '#contacto', 'footer.w-pie']) {
       await expect(page.locator(sel).first(), sel).toBeAttached();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'se sale de lado').toBeLessThanOrEqual(0);
@@ -36,17 +36,16 @@ for (const [nombre, ancho, alto] of [['móvil', 390, 844], ['tableta', 820, 1180
   });
 }
 
-test('el <h1> empieza por texto en el HTML del servidor: la categoría en pequeño y la promesa dentro', async ({ page }) => {
+test('el <h1> es texto en el HTML del servidor: la categoría, entera', async ({ page }) => {
   const html = await (await page.request.get('/')).text();
-  expect(html).toMatch(/<h1[^>]*>\s*<span class="lf-h1-categoria">Software de gestión para estudios de Pilates, Yoga y Barre<\/span>/);
-  expect(html).toContain('Tu estudio sigue funcionando');
+  expect(html).toMatch(/<h1[^>]*>El software de gestión para estudios de Pilates, yoga y barre\.<\/h1>/);
 });
 
 test('cabecera: logotipo oficial y navegación exacta, sin «Sobre nosotros»', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/', { waitUntil: 'load' });
   await expect(page.locator('.lf-cabecera a.lf-marca svg.t-logo')).toBeVisible();
-  expect(await page.locator('.lf-cabecera .lf-menu a').allInnerTexts()).toEqual(['Inicio', 'Producto', 'Precios', 'Soluciones']);
+  expect(await page.locator('.lf-cabecera .lf-menu a').allInnerTexts()).toEqual(['Producto', 'Precios', 'Soluciones']);
   expect((await page.locator('.lf-cabecera').innerText()).toLowerCase()).not.toContain('sobre nosotros');
   await expect(page.locator('.lf-cabecera-barra .lf-acceso-empezar')).toHaveAttribute('href', '/crear-estudio');
   await expect(page.locator('.lf-cabecera-barra .lf-acceso-login')).toHaveAttribute('href', '/login');
@@ -62,7 +61,8 @@ test('cabecera: al bajar se encoge a logo + botón y al subir se alarga', async 
   const abierta = await ancho();
   for (let i = 0; i < 6; i++) { await desplazar(page, 250); await page.waitForTimeout(120); }
   await expect(barra).toHaveAttribute('data-compacta', '');
-  await expect.poll(ancho).toBeLessThan(abierta * 0.6);
+  // Abierta mide unos 600 px (tres enlaces y «Entrar»); encogida, el logo y el botón: unos 370.
+  await expect.poll(ancho).toBeLessThan(abierta * 0.7);
   for (let i = 0; i < 4; i++) { await desplazar(page, -250); await page.waitForTimeout(120); }
   await expect(barra).not.toHaveAttribute('data-compacta', /.*/);
   await expect.poll(ancho).toBeGreaterThan(abierta * 0.95);
@@ -78,7 +78,7 @@ test('móvil: el menú abre, se cierra con Esc y las fotos cargan', async ({ pag
   await expect(page.getByRole('navigation', { name: 'Principal (móvil)' }).getByRole('link', { name: 'Soluciones' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Abrir el menú' })).toHaveAttribute('aria-expanded', 'false');
-  // Todas las fotos (hierba, panel, las del día, las capturas del producto, comunidad, retrato) salen de public/landing-nueva, con alt y cargadas.
+  // Todas las fotos (la del héroe, las del día, las capturas del producto, comunidad, retrato) salen de public/landing-nueva, con alt y cargadas.
   // Las fotos de más abajo son `loading="lazy"`: se piden todas, para no depender de cuánto tarda el recorrido.
   await page.$$eval('.lf picture img', ims => ims.forEach(i => { (i as HTMLImageElement).loading = 'eager'; }));
   await expect.poll(() => page.$$eval('.lf picture img', ims => ims.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.currentSrc || i.src)), { message: 'fotos que no cargan', timeout: 30_000 }).toEqual([]);
@@ -115,9 +115,9 @@ test('móvil: el día se desliza dentro de su fila, sin mover la página, y el p
 
 test('el héroe: la foto carga con prioridad, el botón principal es empezar gratis y la demo lleva a un sitio que existe', async ({ page }) => {
   await page.goto('/', { waitUntil: 'load' });
-  const fondo = page.locator('.lf-heroe .lf-fondo img');
-  await expect(fondo).toHaveAttribute('fetchpriority', 'high');
-  await expect(fondo).toHaveAttribute('loading', 'eager');
+  const foto = page.locator('.lf-escena-chica img');
+  await expect(foto).toHaveAttribute('fetchpriority', 'high');
+  await expect(foto).toHaveAttribute('loading', 'eager');
   await expect(page.locator('.lf-heroe-botones').getByRole('link').first()).toHaveAccessibleName('Empezar gratis');
   await expect(page.locator('.lf-heroe').getByRole('link', { name: 'Empezar gratis' })).toHaveAttribute('href', '/crear-estudio');
   const demo = page.locator('.lf-heroe').getByRole('link', { name: '¿Prefieres que te lo enseñe?' });
@@ -141,15 +141,45 @@ test('de la home al alta: el botón y la campaña viajan en la dirección y qued
     .toEqual(['hero', 'chatgpt']);
 });
 
-// El LCP de la home en móvil era la foto de 389 KB (ampliada a 2400 px) y salía a 11 s en laboratorio (4G lenta, CPU ×4): un móvil con
-// `object-fit: cover` solo enseña ~485 px de ancho del original. Ahora ≤ 600 px pide el recorte vertical de 40 KB.
-test('el héroe pide la foto que le toca: en móvil el recorte vertical, en escritorio la grande', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+// El LCP de la home en móvil llegó a ser una foto de 389 KB (11 s en laboratorio, 4G lenta y CPU ×4). La del héroe pesa 22 KB en el tamaño
+// pequeño y 40 en el grande (AVIF). La densidad va fijada a 1: el iPhone 13 del proyecto `webkit-publico` tiene 3 y pide, con razón, la grande.
+test.describe('la foto del héroe', () => {
+  test.use({ deviceScaleFactor: 1 });
+  for (const [nombre, ancho, alto, medida] of [['móvil', 390, 844, 480], ['escritorio', 1440, 900, 860]] as const) {
+    test(`${nombre}: pide la de ${medida} px`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await page.goto('/', { waitUntil: 'load' });
+      await expect.poll(() => page.locator('.lf-escena-chica img').evaluate((i: HTMLImageElement) => i.currentSrc))
+        .toMatch(new RegExp(`mujer-manos-en-la-cintura-ropa-burdeos-${medida}\\.(avif|webp)`));
+    });
+  }
+});
+
+// Dos botones iguales a la vez en la primera pantalla sobran (25-dic-2026): el de la cabecera espera a que el del héroe se vaya.
+for (const [nombre, ancho, alto] of [['móvil', 390, 844], ['escritorio', 1440, 900]] as const) {
+  test(`${nombre}: «Empezar gratis» sale en la cabecera cuando el del héroe ya no se ve, y al volver se va`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await page.goto('/', { waitUntil: 'load' });
+    await hidratada(page);
+    const arriba = page.locator('.lf-cabecera-barra .lf-acceso-empezar');
+    await expect(page.locator('.lf-heroe-botones a').first()).toBeInViewport();
+    await expect(arriba).toBeHidden();
+    await page.evaluate(() => window.scrollTo({ top: 1400, behavior: 'instant' }));
+    await expect(arriba).toBeVisible();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(arriba).toBeHidden();
+  });
+}
+
+// «La diferencia Tentare» (texto del fundador, 25-dic-2026): los seis pasos, y cada enlace lleva a una página que existe.
+test('«La diferencia Tentare» enseña los seis pasos y sus enlaces responden', async ({ page }) => {
   await page.goto('/', { waitUntil: 'load' });
-  const fondo = page.locator('.lf-heroe .lf-fondo img');
-  await expect.poll(() => fondo.evaluate((i: HTMLImageElement) => i.currentSrc), { message: 'foto del héroe en móvil' }).toMatch(/textura-hierba-verde-movil-(400|600)\.(avif|webp)/);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(() => fondo.evaluate((i: HTMLImageElement) => i.currentSrc), { message: 'foto del héroe en escritorio' }).toMatch(/textura-hierba-verde-2400\.(avif|webp)/);
+  await expect(page.locator('#diferencia h2')).toContainText('Un estudio más conectado. Un negocio que funciona mejor.');
+  const enlaces = page.locator('#diferencia .lf-paso a');
+  await expect(enlaces).toHaveCount(6);
+  for (const href of await enlaces.evaluateAll(as => as.map(a => a.getAttribute('href')!))) {
+    expect((await page.request.get(href)).status(), href).toBe(200);
+  }
 });
 
 // La home anterior decía «sin tarjeta, sin permanencia» bajo los botones y la nueva lo perdió (auditoría de visibilidad, 13-nov-2026):

@@ -6,17 +6,15 @@
 //     cada plan son las que el producto cumple hoy (y nada de «sustituciones» ni de lo congelado).
 //   · CONFIANZA: «Trusted by thousand of countries» y sus marcas (Puma, Nike…) eran de relleno: aquí van los logos de los
 //     estudios que ya trabajan con Tentare y dieron su consentimiento, o la sección no se pinta.
-//   · HÉROE: el panel que se veía en el ordenador era de otro producto (ofertas de licitaciones, en PLN): es una captura REAL
-//     del panel de Tentare.
+//   · HÉROE: ya no es el del diseño (desde el 25-dic-2026): la foto que eligió el fundador con el producto real alrededor.
 //   · FAQ: el diseño solo enseña la respuesta de «¿Cómo se gestionan los pagos?»; las otras cuatro son nuestras y dicen solo
 //     lo que el producto hace hoy.
 //
 // Dic-2026: «Funciones» y «Ventajas» (el mosaico de tarjetas del diseño) dejan su sitio a DIA, PRODUCTO y CAMBIO: el día de un estudio,
-// el panel de verdad y el paso desde otro programa. El héroe y la cabecera no se tocan.
+// el panel de verdad y el paso desde otro programa. El 25-dic-2026 cambian el héroe y la franja de logos, y entra DIFERENCIA.
 
 export const NAV = {
   enlaces: [
-    { texto: 'Inicio', href: '/' },
     { texto: 'Producto', href: '/funcionalidades' },
     { texto: 'Precios', href: '/precios' },
     { texto: 'Soluciones', href: '/soluciones' },
@@ -25,21 +23,58 @@ export const NAV = {
   empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
 } as const;
 
+// El héroe (25-dic-2026): qué es Tentare, dicho a la primera, y el producto a la vista. El <h1> es la categoría que se busca, entera y en
+// grande; la definición va en la frase de debajo. Fuera el césped, el lema «Más fácil que faltar a clase.» y el segundo botón.
 export const HERO = {
-  etiqueta: 'Más fácil que faltar a clase.',
-  // El <h1> ACTUAL de la home (components/web/home/Heroe.tsx): la categoría que se busca, en pequeño, y la promesa del fundador, en grande.
-  categoria: 'Software de gestión para estudios de Pilates, Yoga y Barre',
-  promesa: ['Tu estudio sigue funcionando', 'aunque sueltes el móvil.'],
-  texto: 'Reservas por reformer, plazas fijas, bonos, cuotas y cobros en un solo panel. Para estudios de Pilates Reformer, yoga y barre en España.',
-  // El botón principal es empezar gratis; la demo queda como enlace pequeño debajo.
+  titulo: 'El software de gestión para estudios de Pilates, yoga y barre.',
+  texto: 'Tentare reúne el calendario, las reservas por reformer, las clases fijas, los bonos y los cobros en un solo panel. Y tus clientes reservan en una app con tu marca.',
   empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
   demo: { texto: '¿Prefieres que te lo enseñe?', href: '#contacto' },
-  como: { texto: 'Ver cómo funciona', href: '#funciones' },
-  panel: 'El Inicio del panel de Tentare: reservas, ingresos, clientes nuevos y ocupación de los últimos 30 días, la app del estudio y las oportunidades del día',
+  // Lo que rodea a la foto (./escena-heroe.tsx). Todo inventado: el estudio de ejemplo de las capturas.
+  semana: [
+    { dia: 'MAR', numero: 19, hoy: true, clases: [['08:00', 'Mat', '8/12'], ['09:30', 'Reformer', '6/8'], ['11:00', 'Reformer', '7/8'], ['17:30', 'Barre', '12/12']] },
+    { dia: 'MIÉ', numero: 20, hoy: false, clases: [['08:00', 'Reformer', '5/8'], ['09:30', 'Barre', '8/12'], ['11:00', 'Reformer', '7/8'], ['17:30', 'Reformer', '8/8']] },
+    { dia: 'JUE', numero: 21, hoy: false, clases: [['08:00', 'Yoga', '9/12'], ['09:30', 'Reformer', '5/8'], ['11:00', 'Barre', '10/12'], ['17:30', 'Reformer', '8/8']] },
+  ],
+  app: {
+    titulo: 'Reserva', clase: 'Reformer', cuando: 'mié 20 ene · 11:00', con: 'Marta Ruiz', sitio: 'Elige tu sitio', boton: 'Confirmar 11:00',
+    puestos: ['ocupado', 'ocupado', 'ocupado', 'suyo', 'ocupado', 'ocupado', 'ocupado', 'libre'],
+  },
+  cobro: { iniciales: 'NM', nombre: 'Noelia Marín', plan: 'Reformer 2 por semana', importe: '119 €', estado: 'Cobrado' },
 } as const;
 
 export const CONFIANZA = {
-  titulo: 'Estudios que ya trabajan con Tentare',
+  titulo: 'Únete a los estudios que ya crecen con Tentare',
+} as const;
+
+// «La diferencia Tentare» (texto del fundador, 25-dic-2026). Las seis piezas siguen a la MISMA persona, del primer contacto a la vuelta: es lo
+// que quiere decir «conectado». Cada pieza copia lo que enseña el producto (los planes y el equipo son los de las capturas) y cada frase
+// consta en la página que enlaza.
+export const DIFERENCIA = {
+  etiqueta: 'La diferencia Tentare',
+  titulo: ['Un estudio más conectado.', 'Un negocio que funciona mejor.'],
+  texto: [
+    'Desde el primer contacto hasta la fidelización de tus clientes, Tentare conecta las reservas, los pagos, las membresías, el marketing y la gestión de tu equipo en una sola plataforma diseñada para estudios de Pilates, yoga y fitness boutique.',
+    'Automatiza las tareas del día a día y dedica más tiempo a tus clientes, a tu comunidad y al crecimiento de tu estudio.',
+  ],
+  ejemplo: 'Noelia y las cifras son un ejemplo.',
+  pasos: [
+    { id: 'prueba', titulo: 'Te descubre y prueba', texto: 'Reserva su clase de prueba desde tu web. Una por persona.', enlace: { href: '/funcionalidades/clase-de-prueba', texto: 'Clase de prueba' } },
+    { id: 'reserva', titulo: 'Reserva sin escribirte', texto: 'Su plaza aparece en tu calendario, con la sala y el instructor.', enlace: { href: '/funcionalidades/calendario-y-salas', texto: 'Calendario y salas' } },
+    { id: 'plan', titulo: 'Se queda con un plan', texto: 'Cuotas, bonos y clases sueltas, con tus precios y tus reglas.', enlace: { href: '/funcionalidades/bonos-y-membresias', texto: 'Bonos y membresías' } },
+    { id: 'pago', titulo: 'Paga sin que lo persigas', texto: 'Con Stripe conectado, la cuota se renueva y se cobra sola.', enlace: { href: '/funcionalidades/cobros-recurrentes', texto: 'Cobros recurrentes' } },
+    { id: 'mensaje', titulo: 'Vuelve si deja de venir', texto: 'Enciendes la regla una vez y le escribe con tus palabras.', enlace: { href: '/funcionalidades/automatizaciones-y-avisos', texto: 'Automatizaciones y avisos' } },
+    { id: 'equipo', titulo: 'Tu equipo, al tanto', texto: 'Cada instructor ve sus clases; tú, las horas y la liquidación.', enlace: { href: '/funcionalidades/gestion-de-instructoras', texto: 'Gestión de instructores' } },
+  ],
+  piezas: {
+    persona: { iniciales: 'NM', nombre: 'Noelia Marín' },
+    prueba: { titulo: 'Tu clase de prueba', clase: 'Reformer', cuando: 'Martes 19, 18:00', plazas: 'Quedan 2 plazas', boton: 'Reservar por 10 €' },
+    reserva: { hora: '18:00', clase: 'Reformer', con: 'Marta Ruiz', plazas: '7/8', otras: [{ hora: '17:30', clase: 'Barre', con: 'Hugo Sanz', plazas: '12/12' }, { hora: '19:00', clase: 'Yoga', con: 'Elena Vidal', plazas: '9/12' }] },
+    plan: [{ nombre: 'Reformer 2 por semana', precio: '119 € / mes' }, { nombre: 'Bono 10 Reformer', precio: '165 €' }, { nombre: 'Clase suelta', precio: '19 €' }],
+    pago: [{ mes: 'Marzo', importe: '119 €' }, { mes: 'Febrero', importe: '119 €' }, { mes: 'Enero', importe: '119 €' }],
+    mensaje: { regla: 'Cliente ausente', estado: 'Encendida', texto: 'Hola, Noelia. Hace unas semanas que no te vemos. ¿Te guardo sitio el martes?' },
+    equipo: [{ nombre: 'Elena Vidal', clases: 13 }, { nombre: 'Marta Ruiz', clases: 12 }, { nombre: 'Hugo Sanz', clases: 11 }],
+  },
 } as const;
 
 // Un día del estudio, en cuatro momentos (dic-2026). Sustituye al mosaico de «Funciones»: cada foto es una situación y la pieza de

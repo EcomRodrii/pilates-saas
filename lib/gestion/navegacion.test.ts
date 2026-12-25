@@ -14,4 +14,5 @@ test('una clase abierta desde la agenda deja marcada la agenda', () => {
   assert.equal(pestanaActiva(recorrer('/manager/hoy', '/manager/agenda', '/manager/clase/a'), '/manager/clase/a'), '/manager/agenda');
   assert.equal(pestanaActiva([], '/manager/clase/a'), '/manager/hoy');
   assert.equal(pestanaActiva([], '/manager/clientes/x'), '/manager/clientes');
+  assert.equal(pestanaActiva([], '/manager/perfil'), '/manager/mas');
 });

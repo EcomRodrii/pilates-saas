@@ -9,7 +9,8 @@
 // Checkout Session existente (§4 del diseño). `redirect: 'if_required'`: si
 // no hace falta 3DS ni ningún método con redirect, Stripe NO navega y esta
 // promesa se resuelve en el propio Shadow Root.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { loadStripe, type Stripe, type StripeError, type PaymentIntent } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { Lock, AlertTriangle } from 'lucide-react';
@@ -17,6 +18,7 @@ import type { ModoTokens } from '@/lib/portal-modo';
 import type { PlanTarifa } from '@/lib/types';
 import { sans, serif, radius, textoSemantico } from '@/lib/reservar-publico-tokens';
 import { fuenteDelPago } from '@/lib/widget/fuentes-nativa';
+import { nodoFueraDeLaSombra } from '@/lib/widget/fuera-de-la-sombra';
 import { semantic } from '@/lib/portal-tokens';
 // «15,3 €», no «15.3 €»: con códigos de porcentaje los céntimos son lo normal.
 // El mismo formato que la app de la alumna (lib/student/formato.ts).
@@ -430,6 +432,14 @@ function FormularioPago({
   // `confirmPayment` reventaba con "We could not retrieve data from the
   // specified Element" (Sentry JAVASCRIPT-NEXTJS-1S, tráfico real embebido).
   const [elementoListo, setElementoListo] = useState(false);
+  // Donde se monta el formulario de tarjeta: fuera de la sombra si la hay.
+  const [nodoTarjeta, setNodoTarjeta] = useState<HTMLElement | null>(null);
+  const huecoTarjeta = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const { nodo, quitar } = nodoFueraDeLaSombra(el);
+    setNodoTarjeta(nodo);
+    return () => { quitar(); setNodoTarjeta(null); };
+  }, []);
   // El formulario de Stripe no llegó a cargar: no habrá `ready` ni nada que pagar con él.
   // 'consultando' = aún no se sabe; 'cancelado' = Stripe confirma que ese cobro está anulado; 'no-se-sabe' = lo demás.
   const [sinFormulario, setSinFormulario] = useState<'consultando' | 'cancelado' | 'no-se-sabe' | null>(null);
@@ -583,42 +593,48 @@ function FormularioPago({
         )}
         {/* `defaultValues`: sin esto, el banner de Link volvía a pedir el email
             y el teléfono que la persona acababa de escribir en el paso 1. */}
-        <PaymentElement
-          onReady={() => setElementoListo(true)}
-          onLoadError={() => void alFallarLaCarga()}
-          options={{
-            // ⚠️ Aquí estuvo `fields: { billingDetails: { address: 'never' } }`
-            // durante unas horas, para quitar el campo de código postal que
-            // Stripe pinta por su cuenta cuando `fields` no se declara. Se ha
-            // RETIRADO, por dos motivos que solo se vieron con un pago real:
-            //
-            //  1. **No resolvía el caso reportado.** El error «el código postal
-            //     no coincide» salió pagando con Apple Pay, y un wallet aporta
-            //     SIEMPRE sus propios `billing_details` desde la tarjeta
-            //     guardada en el teléfono: `fields` no gobierna eso. El código
-            //     postal que el banco rechazaba venía del Apple Wallet, no de
-            //     ningún campo de nuestro formulario.
-            //  2. **Es el principal sospechoso de un cuelgue en producción.**
-            //     Poner `never` obliga a mandar la dirección a mano en
-            //     `confirmParams`, y el primer pago con Apple Pay tras
-            //     desplegarlo se quedó clavado sin resolver ni fallar.
-            //
-            // Se vuelve al comportamiento de siempre —el que funcionó en los
-            // cobros con tarjeta del 18-ago— hasta poder probar la variante en
-            // un iPhone de verdad. Si el campo de código postal molesta en el
-            // camino de TARJETA, la salida es que se vea y se entienda (rótulo
-            // permanente en ese bloque), no ocultarlo.
-            ...(datosPago ? {
-              defaultValues: {
-                billingDetails: {
-                  name: datosPago.nombre || undefined,
-                  email: datosPago.email || undefined,
-                  phone: datosPago.telefono || undefined,
+        {/* En el widget, el formulario de Stripe no carga dentro del Shadow DOM:
+            se monta en el DOM normal y se ve aquí (I-057). */}
+        <div ref={huecoTarjeta} />
+        {nodoTarjeta && createPortal(
+          <PaymentElement
+            onReady={() => setElementoListo(true)}
+            onLoadError={() => void alFallarLaCarga()}
+            options={{
+              // ⚠️ Aquí estuvo `fields: { billingDetails: { address: 'never' } }`
+              // durante unas horas, para quitar el campo de código postal que
+              // Stripe pinta por su cuenta cuando `fields` no se declara. Se ha
+              // RETIRADO, por dos motivos que solo se vieron con un pago real:
+              //
+              //  1. **No resolvía el caso reportado.** El error «el código postal
+              //     no coincide» salió pagando con Apple Pay, y un wallet aporta
+              //     SIEMPRE sus propios `billing_details` desde la tarjeta
+              //     guardada en el teléfono: `fields` no gobierna eso. El código
+              //     postal que el banco rechazaba venía del Apple Wallet, no de
+              //     ningún campo de nuestro formulario.
+              //  2. **Es el principal sospechoso de un cuelgue en producción.**
+              //     Poner `never` obliga a mandar la dirección a mano en
+              //     `confirmParams`, y el primer pago con Apple Pay tras
+              //     desplegarlo se quedó clavado sin resolver ni fallar.
+              //
+              // Se vuelve al comportamiento de siempre —el que funcionó en los
+              // cobros con tarjeta del 18-ago— hasta poder probar la variante en
+              // un iPhone de verdad. Si el campo de código postal molesta en el
+              // camino de TARJETA, la salida es que se vea y se entienda (rótulo
+              // permanente en ese bloque), no ocultarlo.
+              ...(datosPago ? {
+                defaultValues: {
+                  billingDetails: {
+                    name: datosPago.nombre || undefined,
+                    email: datosPago.email || undefined,
+                    phone: datosPago.telefono || undefined,
+                  },
                 },
-              },
-            } : {}),
-          }}
-        />
+              } : {}),
+            }}
+          />,
+          nodoTarjeta,
+        )}
       </div>
       {sinFormulario === 'consultando' && (
         <p role="status" style={{ fontSize: 12.5, color: t.muted, textAlign: 'center', margin: 0 }}>Comprobando cómo ha quedado el pago…</p>

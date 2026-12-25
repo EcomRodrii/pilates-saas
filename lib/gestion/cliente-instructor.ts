@@ -4,7 +4,7 @@
 // rutas que su parte de la app del estudio (`/api/portal/instructora/*`): sacan quién es del token y del
 // `slug`, y lo acotan a lo suyo en el servidor. Aquí solo cambia la sesión con la que se llama.
 
-import { comprobar, ErrorGestion, post, type SesionGestion } from '@/lib/gestion/cliente';
+import { comprobar, ErrorGestion, llamar, post, type SesionGestion } from '@/lib/gestion/cliente';
 import { mensajeSeguro } from '@/lib/errores';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { leerRespuestaFichaje, type RespuestaFichaje } from '@/lib/student/fichaje-respuesta';
@@ -13,10 +13,11 @@ import type { AusenciaVista, TipoAusencia } from '@/lib/student/perfil-instructo
 import type { SaludAlumna } from '@/lib/datos-salud/salud-para-instructora';
 import type { OfertaSustitucion } from '@/lib/student/agenda-instructora';
 import type { CategoriaBaja } from '@/lib/student/baja-instructora';
+import type { CambiosPerfil } from '@/lib/portal-instructora/editar-perfil';
 
 export type NotaDeSalud = Extract<SaludAlumna, { consentimiento: 'VIGENTE' }>['notas'][number];
 
-const ruta = (nombre: 'fichaje' | 'ausencias' | 'disponibilidad' | 'alumnas' | 'ofertas' | 'baja') => `/api/portal/instructora/${nombre}`;
+const ruta = (nombre: 'fichaje' | 'ausencias' | 'disponibilidad' | 'alumnas' | 'ofertas' | 'baja' | 'perfil/datos') => `/api/portal/instructora/${nombre}`;
 
 async function leer(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   const res = await post(ruta(nombre), { slug: s.slug, ...cuerpo });
@@ -29,10 +30,10 @@ async function leer(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo
 }
 
 /** Una escritura: solo se da por hecha si el servidor lo confirma; si no, lanza con su frase. */
-async function escribir(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo: Record<string, unknown>, respaldo: string): Promise<Record<string, unknown>> {
+async function escribir(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo: Record<string, unknown>, respaldo: string, method = 'POST'): Promise<Record<string, unknown>> {
   let res: Response;
   try {
-    res = await post(ruta(nombre), { slug: s.slug, ...cuerpo });
+    res = await llamar(ruta(nombre), { method, body: JSON.stringify({ slug: s.slug, ...cuerpo }) });
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') throw e;
     throw new ErrorGestion('sin-red', 'Sin conexión: no se ha guardado.');
@@ -134,4 +135,33 @@ export async function responderOferta(s: SesionGestion, sustitucionId: string, a
 export async function pedirBaja(s: SesionGestion, sesionId: string, categoria: CategoriaBaja | null): Promise<{ yaAvisada: boolean }> {
   const d = await escribir(s, 'baja', { sesionId, categoria }, 'No hemos podido avisar al estudio. La clase sigue a tu nombre: inténtalo de nuevo.');
   return { yaAvisada: d.yaAvisada === true };
+}
+
+/** Su ficha en esta sede. Con varias sedes tiene una por sede y no se copian entre sí. */
+export interface PerfilPropio { nombre: string; email: string | null; telefono: string | null; bio: string | null; fotoUrl: string | null }
+
+export async function leerPerfil(s: SesionGestion): Promise<PerfilPropio> {
+  const d = await leer(s, 'perfil/datos', {});
+  if (typeof d.nombre !== 'string') throw new ErrorGestion('servidor', 'instructora/perfil sin ficha');
+  return d as unknown as PerfilPropio;
+}
+
+export async function guardarPerfil(s: SesionGestion, cambios: CambiosPerfil): Promise<PerfilPropio> {
+  return await escribir(s, 'perfil/datos', { cambios }, 'No hemos podido guardar tus datos.', 'PATCH') as unknown as PerfilPropio;
+}
+
+export async function subirFoto(s: SesionGestion, foto: File): Promise<string> {
+  const cuerpo = new FormData();
+  cuerpo.set('foto', foto);
+  let res: Response;
+  try {
+    res = await llamar(`/api/portal/instructora/foto?slug=${encodeURIComponent(s.slug)}`, { method: 'POST', body: cuerpo });
+  } catch (e) {
+    if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') throw e;
+    throw new ErrorGestion('sin-red', 'Sin conexión: la foto no se ha guardado.');
+  }
+  if (res.status === 401) throw new ErrorGestion('sin-sesion');
+  const d = await res.json().catch(() => null) as { url?: string; error?: string } | null;
+  if (!res.ok || !d?.url) throw new ErrorGestion('servidor', mensajeSeguro(d?.error, 'No hemos podido guardar la foto.'));
+  return d.url;
 }

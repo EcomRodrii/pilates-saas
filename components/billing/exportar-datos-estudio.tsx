@@ -46,9 +46,26 @@ export function ExportarDatosEstudio({ id, className, sinCabecera = false }: {
 
   // El enlace del email llega a `#exportar-datos`, pero la página se pinta en
   // cliente tras cargar la sesión: cuando el navegador intentó saltar al ancla,
-  // este bloque aún no existía. Se hace el salto al montar.
+  // este bloque aún no existía. Se salta al montar y otra vez cada vez que lo de encima
+  // (que carga después, como «Mi suscripción») lo empuja. Se deja de seguir en cuanto
+  // la persona se mueve, o a los pocos segundos.
   useEffect(() => {
-    if (id && window.location.hash === `#${id}`) ref.current?.scrollIntoView({ block: 'start' });
+    const bloque = ref.current;
+    if (!id || !bloque?.parentElement || window.location.hash !== `#${id}`) return;
+    const saltar = () => bloque.scrollIntoView({ block: 'start' });
+    saltar();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observador = new ResizeObserver(saltar);
+    observador.observe(bloque.parentElement);
+    const gestos = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const parar = () => {
+      observador.disconnect();
+      clearTimeout(limite);
+      for (const g of gestos) window.removeEventListener(g, parar);
+    };
+    const limite = setTimeout(parar, 8000);
+    for (const g of gestos) window.addEventListener(g, parar, { passive: true });
+    return parar;
   }, [id]);
 
   async function exportarTabla(tabla: string) {
