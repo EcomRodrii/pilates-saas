@@ -26,7 +26,6 @@ const escribir = (k: string, v: string | null) => {
 
 type Resultado = { ok: true } | { ok: false; motivo: 'unsupported' | 'denied' | 'sin-clave' | 'error'; detalle?: string };
 
-/** Registra el token en APNs y lo guarda en el servidor para ESTE estudio. */
 /** El alta que está en marcha: un corte que llega a la vez decide DESPUÉS de ella, no encima. */
 let altaEnCurso: Promise<unknown> = Promise.resolve();
 function registrar(studioId: string): Promise<Resultado> {
@@ -43,27 +42,69 @@ async function registrarYCortarSiFalla(studioId: string): Promise<Resultado> {
   return r;
 }
 
+/** Sube cuando ella sale o apaga los avisos: un alta que ya iba en camino no vuelve a registrar el iPhone. */
+let turno = 0;
+
+/**
+ * El iPhone solo está en APNs cuando la fila del servidor es de quien está dentro. Si no consta que ya lo sea, sale
+ * de APNs, la fila cambia de cuenta y solo entonces vuelve a registrarse: un alta lenta, colgada o fallida deja el
+ * aparato sin avisos, nunca con los de otra persona.
+ */
 async function intentarRegistro(studioId: string): Promise<Resultado> {
   try {
-    const t = await registrarPushNativo();
-    if ('error' in t) return { ok: false, motivo: t.error === 'permiso-denegado' ? 'denied' : 'error', detalle: t.error };
-    const nativo = await datosRegistroToken(t.token);
-    if (!nativo) return { ok: false, motivo: 'error', detalle: 'sin identificador de la app' };
+    const inicio = turno;
     const cabeceras = await portalAuthHeader();
-    const res = await fetch('/api/notifications/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...cabeceras },
-      body: JSON.stringify({ studioId, nativo, userAgent: 'TentareApp iOS' }),
-    });
-    const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
-    if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
-    escribir(CLAVE_ENDPOINT, datos.endpoint);
-    escribir(CLAVE_DUENO, usuarioDe(cabeceras));
+    const usuario = usuarioDe(cabeceras);
+    const propia = !!usuario && leer(CLAVE_DUENO) === usuario;
+    const sigue = async () => turno === inicio && usuarioDe(await portalAuthHeader()) === usuario;
+    let guardado: string | null = null;
+    if (!propia) {
+      let token = leer(CLAVE_ENDPOINT)?.split('/').pop() || null;
+      if (!token) {
+        // Sin token conocido (primera vez o reinstalada) hay que pedirlo a Apple; se suelta antes de ir a la red.
+        const t = await registrarPushNativo();
+        if ('error' in t) return fallo(t.error);
+        token = t.token;
+      }
+      await quitarPushNativo();
+      const alta = await guardarEnServidor(studioId, token, cabeceras);
+      if (!alta.ok) return alta;
+      guardado = token;
+    }
+    if (!(await sigue())) return CAMBIO;
+    const t = await registrarPushNativo();
+    if ('error' in t) return fallo(t.error);
+    if (!(await sigue())) {
+      await quitarPushNativo();
+      return CAMBIO;
+    }
+    if (t.token !== guardado) {
+      const alta = await guardarEnServidor(studioId, t.token, cabeceras);
+      if (!alta.ok) return alta;
+    }
     escribir(CLAVE_RENOVADO, String(Date.now()));
     return { ok: true };
   } catch {
     return { ok: false, motivo: 'error', detalle: 'No se ha podido registrar este iPhone. Inténtalo de nuevo.' };
   }
+}
+
+const CAMBIO: Resultado = { ok: false, motivo: 'error', detalle: 'ha cambiado la sesión' };
+const fallo = (error: string): Resultado => ({ ok: false, motivo: error === 'permiso-denegado' ? 'denied' : 'error', detalle: error });
+
+async function guardarEnServidor(studioId: string, token: string, cabeceras: Record<string, string>): Promise<Resultado> {
+  const nativo = await datosRegistroToken(token);
+  if (!nativo) return { ok: false, motivo: 'error', detalle: 'sin identificador de la app' };
+  const res = await fetch('/api/notifications/subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...cabeceras },
+    body: JSON.stringify({ studioId, nativo, userAgent: 'TentareApp iOS' }),
+  });
+  const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
+  if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
+  escribir(CLAVE_ENDPOINT, datos.endpoint);
+  escribir(CLAVE_DUENO, usuarioDe(cabeceras));
+  return { ok: true };
 }
 
 /**
@@ -123,6 +164,7 @@ async function borrarEnServidor(endpoint: string): Promise<boolean> {
 /** Ella apaga los avisos de este dispositivo (el permiso de iOS no se retira desde aquí). */
 export async function desactivarPushNativo(): Promise<boolean> {
   escribir(CLAVE_APAGADOS, '1');
+  turno++;
   const endpoint = leer(CLAVE_ENDPOINT);
   if (!endpoint) return true;
   const ok = await borrarEnServidor(endpoint);
@@ -142,6 +184,7 @@ const ESPERA_BAJA_MS = 5000;
  * fila: esa la retira el servidor cuando Apple la rechaza.
  */
 export async function soltarPushNativo(esperaMs = ESPERA_BAJA_MS): Promise<void> {
+  turno++;
   escribir(CLAVE_RENOVADO, null);
   await quitarPushNativo();
   const endpoint = leer(CLAVE_ENDPOINT);
