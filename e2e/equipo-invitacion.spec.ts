@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { realtimeFalso } from './realtime-falso';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // P2-12. El email de invitación al equipo salía SOLO, al guardar la ficha. Sin
@@ -440,5 +441,47 @@ test.describe('Avisar por WhatsApp a quien está sin acceso', () => {
     expect(texto).toContain('te acabo de mandar a lu•••@example.com la invitación');
     expect(texto).not.toMatch(/https?:\/\//);
     expect(href).not.toMatch(/token|invitacion%3F/i);
+  });
+});
+
+test.describe('Alta, baja y vuelta de alguien del equipo', () => {
+  const LUCIA_DE_BAJA = { ...MARTA, id: 'ins-lucia', nombre: 'Lucía', email: 'lucia@example.com', activo: false };
+
+  test('dar de alta con el correo de alguien de baja reactiva su ficha, no crea otra', async ({ page }) => {
+    const { altas } = await montarEquipo(page, [MARTA, LUCIA_DE_BAJA]);
+    const dialogo = await rellenarAlta(page, 'Lucía', 'Lucia@Example.com');
+    await expect(dialogo.getByText(/ya tiene ficha con ese correo y está de baja/)).toBeVisible();
+    await dialogo.getByRole('button', { name: 'Reactivar su ficha' }).click();
+    await expect.poll(() => altas.length).toBe(1);
+    // Lo dejado en blanco (teléfono, bio, foto) no viaja: no puede borrar lo que ya tenía.
+    expect(JSON.parse(altas[0])).toEqual({ id: 'ins-lucia', changes: { activo: true, rol: 'INSTRUCTOR', daClases: true } });
+  });
+
+  test('si el aviso en tiempo real llega antes que la respuesta del alta, sale una sola vez en el desplegable', async ({ page }) => {
+    let falso: ReturnType<typeof realtimeFalso> | null = null;
+    await page.routeWebSocket(/\/realtime\/v1\//, ws => {
+      const servidor = realtimeFalso(texto => ws.send(texto));
+      falso = servidor;
+      ws.onMessage(m => servidor.recibir(String(m)));
+    });
+    await montarEquipo(page);
+    await page.route('**/api/equipo', async route => {
+      const b = route.request().postDataJSON() as Record<string, unknown>;
+      expect(falso!.avisarAlta('instructores', {
+        id: b.id, studio_id: STUDIO_ID, nombre: b.nombre, email: b.email, color: b.color, rol: b.rol, activo: true, auth_user_id: null,
+      })).toBe(true);
+      // El servidor de verdad todavía manda un correo antes de responder: el aviso gana.
+      await new Promise(r => setTimeout(r, 500));
+      await json(route, { ok: true });
+    });
+    await expect.poll(() => falso?.escucha('instructores') ?? false, { timeout: 30_000 }).toBe(true);
+
+    const dialogo = await rellenarAlta(page, 'Laura', 'laura@example.com');
+    await dialogo.getByRole('button', { name: 'Guardar' }).click();
+    await expect(dialogo).toHaveCount(0);
+
+    await abrirMenuDe(page, 'Marta');
+    await page.getByRole('button', { name: 'Pasar sus clases a otra' }).click();
+    await expect(page.locator('#reasig-destino option', { hasText: 'Laura' })).toHaveCount(1);
   });
 });
