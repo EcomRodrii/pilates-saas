@@ -8,13 +8,14 @@ import {
 
 /** `palabra`: solo el nombre en curvas, sin el símbolo (portadas donde el símbolo va aparte o no va). */
 export type FormatoMarca = 'isotipo' | 'horizontal' | 'vertical' | 'palabra';
-export type TintaMarca = 'auto' | 'color' | 'negativo' | 'tinta' | 'blanco';
+/** `manager` es el `color` de Tentare Manager: el mismo símbolo en verde azulado. */
+export type TintaMarca = 'auto' | 'color' | 'negativo' | 'tinta' | 'blanco' | 'manager';
 export type ProductoMarca = 'core' | 'manager' | 'network';
 
 export const TINTA_LOGO = '#060815';
 export const NEGRO = '#0B0B0F';
 
-type Acabado = 'rosa' | 'blanco' | 'negro';
+type Acabado = 'rosa' | 'blanco' | 'negro' | 'verde';
 
 /** Cada tinta: acabado del símbolo y color de la palabra. En `auto` el color lo
  *  pone globals.css (.marca-auto), para que el modo oscuro pueda cambiarlo. */
@@ -24,24 +25,28 @@ const TINTAS: Record<TintaMarca, { acabado: Acabado; palabra: string; producto: 
   negativo: { acabado: 'rosa', palabra: '#FFFFFF', producto: '#B9B6C2' },
   tinta: { acabado: 'negro', palabra: NEGRO, producto: '#5C5966' },
   blanco: { acabado: 'blanco', palabra: '#FFFFFF', producto: '#FFFFFF' },
+  manager: { acabado: 'verde', palabra: TINTA_LOGO, producto: '#5C5966' },
 };
 
-// El blanco y el negro con volumen son los MISMOS degradados del rosa, con cada
-// parada llevada a un gris según su luminosidad: [luminosidad, gris].
+const gris = (luz: number, v: number) => [luz, v - 1, v - 1, Math.min(255, v + 3)];
+
+// El blanco, el negro y el verde con volumen son los MISMOS degradados del rosa, con cada
+// parada llevada a otro color según su luminosidad: [luminosidad, r, g, b].
 const RAMPAS: Record<Exclude<Acabado, 'rosa'>, number[][]> = {
-  blanco: [[0, 92], [48, 128], [66, 160], [80, 204], [92, 232], [112, 244], [150, 252], [255, 255]],
-  negro: [[0, 112], [48, 98], [66, 70], [80, 36], [92, 17], [112, 20], [150, 40], [200, 58], [255, 70]],
+  blanco: [gris(0, 92), gris(48, 128), gris(66, 160), gris(80, 204), gris(92, 232), gris(112, 244), gris(150, 252), gris(255, 255)],
+  negro: [gris(0, 112), gris(48, 98), gris(66, 70), gris(80, 36), gris(92, 17), gris(112, 20), gris(150, 40), gris(200, 58), gris(255, 70)],
+  verde: [[0, 0, 48, 46], [36, 0, 62, 60], [48, 0, 76, 73], [66, 0, 104, 98], [80, 0, 134, 126], [92, 2, 158, 148], [112, 14, 182, 170], [150, 62, 212, 198], [190, 132, 234, 222], [255, 224, 255, 250]],
 };
 
-function aGris(hex: string, rampa: number[][]): string {
+function aRampa(hex: string, rampa: number[][]): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const luz = 0.299 * r + 0.587 * g + 0.114 * b;
   const k = Math.max(0, rampa.findIndex((p) => p[0] >= luz));
   const a = rampa[Math.max(0, k - 1)];
   const z = rampa[k];
-  const v = z[0] === a[0] ? z[1] : a[1] + ((luz - a[0]) / (z[0] - a[0])) * (z[1] - a[1]);
-  return '#' + [v - 1, v - 1, Math.min(255, v + 3)]
-    .map((n) => Math.max(0, Math.round(n)).toString(16).padStart(2, '0'))
+  const t = z[0] === a[0] ? 1 : (luz - a[0]) / (z[0] - a[0]);
+  return '#' + [1, 2, 3]
+    .map((i) => Math.max(0, Math.round(a[i] + t * (z[i] - a[i]))).toString(16).padStart(2, '0'))
     .join('');
 }
 
@@ -76,7 +81,7 @@ export function dibujoMarca({ formato, tinta, producto, uid, barrido = false }: 
   let defs = DEGRADADOS;
   if (t.acabado !== 'rosa') {
     const rampa = RAMPAS[t.acabado];
-    defs = defs.replace(/stop-color="(#[0-9a-fA-F]{6})"/g, (_, c: string) => `stop-color="${aGris(c, rampa)}"`);
+    defs = defs.replace(/stop-color="(#[0-9a-fA-F]{6})"/g, (_, c: string) => `stop-color="${aRampa(c, rampa)}"`);
   }
   defs = defs.replaceAll(' id="', ` id="${uid}-`);
   let piezas = SIMBOLO.replaceAll('url(#', `url(#${uid}-`);
