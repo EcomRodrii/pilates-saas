@@ -13,6 +13,8 @@ export interface EstadoParaReactivar {
   estudioId?: string;
   esPropietaria: boolean;
   bloqueado: boolean;
+  /** El servidor no ha podido saber si está cerrado (Stripe o la base sin contestar). */
+  sinDecidir?: boolean;
   plan: string;
   subscriptionStatus?: string | null;
   gratis?: unknown;
@@ -22,6 +24,15 @@ export interface EstadoParaReactivar {
 export type DecisionReactivar =
   | { accion: 'pagar'; plan: Extract<Plan, 'BASE' | 'ESTUDIO'> }
   | { accion: 'ir'; a: string };
+
+/**
+ * A dónde va quien abre un estudio con el acceso cerrado, desde el panel o desde Tentare Manager; `null` si no lo está.
+ * La propietaria, a reactivar; el resto del equipo (y un servidor sin `estudioId`), a /suscripcion.
+ */
+export function destinoSiBloqueado(estado: Pick<EstadoParaReactivar, 'bloqueado' | 'esPropietaria' | 'estudioId'> | null): string | null {
+  if (!estado?.bloqueado) return null;
+  return estado.esPropietaria && estado.estudioId ? rutaReactivar(estado.estudioId) : '/suscripcion';
+}
 
 /**
  * `estudioDeLaUrl` solo sirve para corregir la dirección: los datos y el cobro

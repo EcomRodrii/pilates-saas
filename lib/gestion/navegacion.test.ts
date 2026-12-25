@@ -15,4 +15,7 @@ test('una clase abierta desde la agenda deja marcada la agenda', () => {
   assert.equal(pestanaActiva([], '/manager/clase/a'), '/manager/hoy');
   assert.equal(pestanaActiva([], '/manager/clientes/x'), '/manager/clientes');
   assert.equal(pestanaActiva([], '/manager/perfil'), '/manager/mas');
+  for (const r of ['cobros', 'informes', 'equipo', 'equipo/x', 'kiosco']) assert.equal(pestanaActiva([], `/manager/${r}`), '/manager/mas');
+  // Una ficha abierta desde «Buscar» sigue siendo de la búsqueda.
+  assert.equal(pestanaActiva(recorrer('/manager/hoy', '/manager/buscar', '/manager/clientes/x'), '/manager/clientes/x'), '/manager/buscar');
 });

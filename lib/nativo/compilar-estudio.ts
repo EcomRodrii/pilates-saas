@@ -47,6 +47,31 @@ export function entitlementsCompletos(texto: string): { ok: boolean; faltan: str
   return { ok: faltan.length === 0, faltan };
 }
 
+/** Lo mismo para Tentare Manager: lleva avisos y nada más de la alumna (ni Entrar con Apple, ni enlaces, ni el grupo del widget). */
+export function entitlementsDeManager(texto: string): { ok: boolean; problemas: string[] } {
+  const problemas: string[] = [];
+  if (!/aps-environment[\s\S]*?production/.test(texto)) problemas.push('faltan las notificaciones en producción (aps-environment = production)');
+  for (const sobra of ['com.apple.developer.applesignin', 'com.apple.developer.associated-domains', 'com.apple.security.application-groups']) {
+    if (texto.includes(sobra)) problemas.push(`sobra ${sobra}`);
+  }
+  if (/get-task-allow<\/key>\s*<true\/>/.test(texto)) problemas.push('es una compilación de desarrollo (get-task-allow)');
+  return { ok: problemas.length === 0, problemas };
+}
+
+/**
+ * El manifiesto de privacidad de Tentare Manager, desde el de «Tentare»: quita los tipos de dato que Manager no recoge.
+ * Falla si alguno ya no estaba, para que un cambio en el original se mire también aquí.
+ */
+export function manifiestoDeManager(original: string, sobran: readonly string[]): string {
+  let texto = original;
+  for (const tipo of sobran) {
+    const antes = texto;
+    texto = texto.replace(new RegExp(`\\t\\t<dict>\\s*<key>NSPrivacyCollectedDataType</key>\\s*<string>${tipo}</string>[\\s\\S]*?\\n\\t\\t</dict>\\n`), '');
+    if (texto === antes) throw new Error(`El manifiesto de privacidad ya no declara ${tipo}.`);
+  }
+  return texto;
+}
+
 /**
  * `ExportOptions.plist` para exportar con la firma automática. `destino`: `export` deja el
  * IPA en disco (para comprobarlo) y `upload` lo sube a App Store Connect.

@@ -1,8 +1,47 @@
 // Las pantallas de Manager pisadas en este documento. En memoria: al recargar se empieza de cero.
 import { apilar, pestanaActiva } from '@/lib/gestion/navegacion';
+import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 
 let pila: string[] = [];
 
-export function anotarPantalla(ruta: string): void { pila = apilar(pila, ruta); }
-export const hayPantallaAnterior = () => pila.length > 1;
+/** Al montarse una pantalla: queda apuntada y, si se estaba volviendo a ella, ya se puede enseñar. */
+export function anotarPantalla(ruta: string): void {
+  pila = apilar(pila, ruta);
+  montada?.();
+}
 export const pestanaDe = (ruta: string) => pestanaActiva(pila, ruta);
+
+/** Entrar en una clase, una ficha o una pantalla de dentro: empuja desde la derecha (manager.css, `gm-entra`). */
+export const EMPUJE = ['gm-empuje'];
+/** Abrir el menú y saltar desde él, o de una sección del estudio a otra: una pantalla se funde con la siguiente. */
+export const FUNDIDO = ['gm-fundido'];
+
+// Volver con el historial no pasa por las transiciones de React: esta se lleva a mano sobre la página entera. La
+// pantalla que se deja sale por donde entró y la de antes vuelve a su sitio debajo. Donde el navegador no las tenga,
+// la pantalla que se monta justo después de «Atrás» entra con su propia animación (`data-vuelve`).
+let montada: (() => void) | null = null;
+let vueltaEn = 0;
+export const vieneDeVuelta = () => Date.now() - vueltaEn < 700;
+/** Lo que se espera a la pantalla de antes. Casi siempre ya está en memoria; si no llega, se sigue sin ella. */
+const ESPERA_MS = 500;
+
+/** «Atrás» y cerrar el menú: a la pantalla anterior de Manager, o a Hoy si se entró directo. Nunca fuera de la app. */
+export function volver(router: { back: () => void; replace: (ruta: string) => void }, como: 'atras' | 'fundido' = 'atras'): void {
+  const ir = () => { if (pila.length > 1) router.back(); else router.replace(INICIO_MANAGER); };
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (quieto || typeof document.startViewTransition !== 'function') {
+    vueltaEn = Date.now();
+    ir();
+    return;
+  }
+  const raiz = document.documentElement;
+  raiz.dataset.gmVuelta = como;
+  const t = document.startViewTransition(() => new Promise<void>((listo) => {
+    const fin = () => { montada = null; clearTimeout(tope); listo(); };
+    const tope = setTimeout(fin, ESPERA_MS);
+    montada = fin;
+    ir();
+  }));
+  // Una transición que empieza corta la anterior: `finished` se cumple igual, y la marca no se queda puesta.
+  void t.finished.catch(() => undefined).then(() => { delete raiz.dataset.gmVuelta; });
+}

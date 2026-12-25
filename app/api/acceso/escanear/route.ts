@@ -3,6 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { bloqueoPanelCerrado } from '@/lib/billing/billing-guard';
 import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
 import { clasesDeAhora, escanearQr, type Actor } from '@/lib/acceso/escanear-servidor';
 import { marcadoresDelPanel } from '@/lib/acceso/marcadores-panel';
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
   const lectura = typeof body?.lectura === 'string' ? body.lectura.slice(0, 200) : '';
   const sesionId = typeof body?.sesionId === 'string' && body.sesionId ? body.sesionId : null;
   if (!lectura) return errorPeticion('Falta el QR', 400);
+  const bloqueo = await bloqueoPanelCerrado(actor.studioId);
+  if (bloqueo) return bloqueo;
 
   const admin = getSupabaseAdmin();
   if (!admin) return errorInterno('acceso/escanear', new Error('sin service-role'), 'No hemos podido leer el QR.');

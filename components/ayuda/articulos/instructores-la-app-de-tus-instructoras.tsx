@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AyudaResultado, AyudaAntesDeEmpezar } from '@/components/ayuda/AyudaPasos';
 
-// Verificado contra: components/manager/ShellManager.tsx (las pestañas), components/manager/** (cada
+// Verificado contra: components/manager/ShellManager.tsx (la barra), components/manager/** (cada
 // pantalla), app/invitacion/page.tsx (la primera entrada), lib/configuracion/secciones.ts (dónde está el
 // enlace) y app/portal/[slug]/equipo/** (lo que todavía solo está en la app del estudio).
 
@@ -37,6 +37,11 @@ export default function Contenido() {
       </p>
 
       <h2 style={h2}>Qué tiene en Tentare Manager</h2>
+      <p>
+        Abajo tiene una barra con tres botones: la lupa, para <strong>buscar</strong> clientes y clases de los
+        próximos siete días; las secciones, en el centro; y, si tu estudio usa el control de acceso con QR,{' '}
+        <strong>escanear</strong>. En «Hoy», la campana de arriba enseña sus avisos.
+      </p>
       <ul style={lista}>
         <li>
           <strong>Hoy</strong> — sus clases del día. Aquí le llegan las ofertas de{' '}
@@ -44,7 +49,8 @@ export default function Contenido() {
           «La cubro» y «No puedo».
         </li>
         <li>
-          <strong>Agenda</strong> — sus clases y, aparte, el calendario de todo el estudio, solo para mirar.
+          <strong>Agenda</strong> — sus clases y, aparte, el calendario de todo el estudio, solo para mirar. Si lo
+          permites en Configuración &gt; Mi equipo, con «+» crea sus propias clases.
         </li>
         <li>
           <strong>Clientes</strong> — los de sus propias clases, del último mes y el mes que viene.
@@ -69,8 +75,8 @@ export default function Contenido() {
 
       <h2 style={h2}>Lo que sigue en la app del estudio</h2>
       <p>
-        Los mensajes con sus clientes, crear clases propias (si lo permites) y sus valoraciones todavía están en la
-        app de tu estudio, en la dirección de tu estudio terminada en <strong>/equipo</strong>.
+        Los mensajes con sus clientes y sus valoraciones todavía están en la app de tu estudio, en la dirección de tu
+        estudio terminada en <strong>/equipo</strong>.
       </p>
 
       <h2 style={h2}>Su tarifa la sigues poniendo tú</h2>

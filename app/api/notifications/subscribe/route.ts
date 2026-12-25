@@ -7,6 +7,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { sesionDelToken } from '@/lib/auth/dispositivo-confianza-reglas';
 import { endpointApns, endpointWebPushValido } from '@/lib/notifications/apns-endpoint';
 import { BUNDLE_TENTARE } from '@/lib/app-nativa/app-estudio';
+import { BUNDLE_MANAGER } from '@/lib/app-manager/reglas';
 import { estudioDeLaApp } from '@/lib/app-nativa/app-de-cadena';
 
 // Guarda / elimina la suscripción Web Push del usuario (propietaria/instructora/
@@ -56,8 +57,9 @@ export async function POST(req: NextRequest) {
   // cuenta podía registrar su dispositivo bajo el estudio de otro. Misma
   // comprobación de pertenencia que el endpoint hermano
   // (app/api/notifications/route.ts): socia de ese estudio, o staff con ese
-  // estudio activo.
-  const esSocia = !!(await socioAutenticado(user.userId, b.studioId));
+  // estudio activo. «Tentare Manager» es solo del equipo: ser clienta no basta.
+  const deManager = !!endpointNativo && bundleNativo === BUNDLE_MANAGER;
+  const esSocia = !deManager && !!(await socioAutenticado(user.userId, b.studioId));
   if (!esSocia) {
     const staff = await verificarSesionStaff(req);
     if (staff?.studioId !== b.studioId) {
@@ -70,7 +72,7 @@ export async function POST(req: NextRequest) {
   // el límite de seguridad (ese es la pertenencia de arriba): un bundle inventado solo
   // daría un token que Apple rechaza. La app «Tentare» sirve a cualquier estudio.
   // En una cadena la app es UNA (su fila va con la sede principal) y vale para todas sus sedes.
-  if (endpointNativo && bundleNativo && bundleNativo !== BUNDLE_TENTARE) {
+  if (endpointNativo && bundleNativo && bundleNativo !== BUNDLE_TENTARE && !deManager) {
     let duenaId: string;
     try { duenaId = (await estudioDeLaApp(admin, b.studioId)).studioId; }
     catch (e) { return errorInterno('notifications/subscribe:cadena', e, 'No se ha podido guardar la suscripción. Inténtalo de nuevo.'); }
@@ -104,7 +106,9 @@ export async function POST(req: NextRequest) {
   // confirma la suya cada día al abrirse (`renovarSuscripcionPush`), así que
   // una que lleva 7 días sin confirmarse ya no es de una instalación viva.
   // Best-effort: si falla, la suscripción nueva ya está guardada.
-  if (b.userAgent) {
+  // «Tentare Manager» no: su `userAgent` es el mismo en el iPhone y en el iPad de una persona, y el que solo se usa para
+  // leer avisos se quedaba sin ellos a la semana. Los tokens que ya no valen los retira el envío (Apple contesta 410).
+  if (b.userAgent && !deManager) {
     const haceUnaSemana = new Date(Date.now() - SUSCRIPCION_ABANDONADA_MS).toISOString();
     await admin.from('push_subscription').delete()
       .eq('user_id', user.userId).eq('studio_id', b.studioId).eq('user_agent', b.userAgent)

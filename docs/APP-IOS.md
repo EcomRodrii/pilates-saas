@@ -785,17 +785,34 @@ Comprobado en el simulador (iPhone 17) compilando con `server.url` apuntando a u
 
 Segunda app (`app.tentare.manager`, nombre bajo el icono «Manager») con la misma carcasa, abriendo
 `https://admin.tentare.app/manager`. La web la reconoce por `TentareManager` en el User-Agent
-(`lib/app-manager/reglas.ts`). No lleva compras ni precios (Apple no lo permite) y el alta se abre fuera, en Safari: el servidor
+(`lib/app-manager/reglas.ts`). No lleva compras ni precios (Apple no lo permite) ni alta: la portada solo ofrece iniciar sesión. El servidor
 contesta 403 a las rutas de compra, `/suscripcion`, `/precios` y la reactivación van a `/en-la-app`, y los
 botones se esconden. ⚠️ Una pantalla de compra NUEVA tiene que entrar en esas reglas.
 
 ```sh
 npm run app:manager              # compila para el simulador
 npm run app:manager -- --abrir   # deja el proyecto preparado en Xcode; Intro al terminar
+npm run app:manager -- --archivar          # la compilación de la App Store, firmada y comprobada, sin subirla
+npm run app:manager -- --archivar --subir  # además la sube a App Store Connect (TestFlight)
 ```
 
-Sin widget, atajos de Siri, Entrar con Apple, enlaces universales ni notificaciones. Lleva Face ID al abrir
-(Mi perfil). La app carga la web publicada: los cambios de la web tienen que estar desplegados.
+`--archivar` firma con la cuenta de Apple (`TENTARE_APPLE_TEAM_ID`) y la primera vez crea allí el App ID; `--subir`
+necesita la ficha ya creada. Ninguno la envía a revisión. La versión es la del script (`VERSION`), no la de «Tentare».
 
-Pendiente antes de enviarla: notificaciones, probar descargas de PDF y CSV, crear el App ID y la ficha en
-App Store Connect, y un estudio de demostración con cuenta para la revisión.
+Sin widget, atajos de Siri, Entrar con Apple ni enlaces universales. Lo propio de la app está en **Más → Ajustes**:
+
+- **Avisos**: APNs con la misma clave que «Tentare» y el circuito de `lib/student/push-nativo.ts`, con la sesión del
+  equipo (`lib/app-manager/avisos.ts`). Solo registra el aparato quien trabaja en ese estudio, y por aquí no sale lo que
+  alguien recibe como clienta (`suscripcionesDelAviso`). Al salir o en modo kiosco, ese aparato deja de recibirlos. Un
+  aviso pulsado abre su pantalla de Manager (`lib/gestion/destino-aviso.ts`), nunca la del panel.
+- **Face ID al abrir**.
+- **Borrar mi cuenta**: es una petición a soporte (`/api/soporte`, tipo `BAJA`). La cuenta de quien lleva o trabaja en un
+  estudio no se borra sola (`lib/cuenta/borrar-cuenta.ts`). Hay que contestarla en un mes como máximo.
+
+Su manifiesto de privacidad sale del de «Tentare» sin pagos, compras, valoración física ni mensajes
+(`DATOS_QUE_NO_RECOGE` en el script). ⚠️ Si Manager empieza a recoger algo de eso, se quita de esa lista y se cambia
+«App Privacy». PostHog no se carga dentro de la app.
+
+La app carga la web publicada: los cambios de la web tienen que estar desplegados antes de enviarla. Pendiente antes de
+enviarla: el App ID y la ficha en App Store Connect, un estudio de demostración con cuenta para la revisión y probarla en
+un iPhone y un iPad de verdad (avisos, Face ID y cámara no se prueban enteros en el simulador).

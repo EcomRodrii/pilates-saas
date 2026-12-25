@@ -5,7 +5,7 @@
 
 import { useCallback, useState } from 'react';
 import { useManager } from './contexto';
-import { Cabecera, Esqueleto, Seccion } from './piezas';
+import { Cabecera, Esqueleto, Pantalla, Seccion } from './piezas';
 import { Fallo, useServidor } from './use-servidor';
 import { useAhora, useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
@@ -54,7 +54,7 @@ export function Jornada() {
   const autonomo = actual?.relacion === 'AUTONOMA' && !abierta;
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera atras titulo="Fichar" sub={`Tu registro de jornada en ${sesion.estudio}`} />
       {error && !actual ? <Fallo error={error} reintentar={reintentar} /> : !actual ? <Esqueleto filas={2} /> : (
         <>
@@ -97,6 +97,6 @@ export function Jornada() {
           {!autonomo && <p className="gm-nota">El estudio ve la hora de entrada y de salida de cada día. Si te equivocas o se te olvida, avísale: lo corrige y queda constancia.</p>}
         </>
       )}
-    </main>
+    </Pantalla>
   );
 }

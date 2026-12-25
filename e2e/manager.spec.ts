@@ -1,11 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { clase, filaAlumna, fmtDia, foto, montar, STUDIO, UID } from './manager-sembrado';
 import { instanteDeHoy } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tentare Manager (Fase 2, 21-dic-2026), a tamaño de iPhone y con el dedo.
 //
-//   1. Propietaria: el día con la línea del negocio; abre una clase y marca una llegada.
+//   1. Propietaria: el día con las cifras del negocio; abre una clase y marca una llegada.
 //   2. Recepción: «Llegadas», reservas en vez de plazas, sin cifras de negocio.
 //   3. Instructora: va por SUS rutas (`/api/portal/instructora/*` con el slug), nunca por las del equipo,
 //      y en la lista solo toca «Ha venido».
@@ -24,23 +24,31 @@ const VIEWPORT = process.env.MANAGER_PEQUENO ? { width: 375, height: 667 } : { w
 test.use({ serviceWorkers: 'block', viewport: VIEWPORT, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
 
+/** Las cifras del negocio de la portada, una a una. */
+async function cifras(page: Page, esperadas: Record<string, string>) {
+  for (const [que, cuanto] of Object.entries(esperadas)) {
+    await expect(page.getByTestId('resumen-dia').locator('div').filter({ has: page.locator('dt', { hasText: que }) }).locator('dd')).toHaveText(cuanto);
+  }
+}
+const fondos = (page: Page, pieza: string) => page.evaluate((sel) => {
+  const de = (e: Element) => getComputedStyle(e).backgroundColor;
+  return { fondo: de(document.querySelector('.gm')!), lienzo: de(document.documentElement), pieza: de(document.querySelector(sel)!) };
+}, pieza);
+
 test('propietaria: el día con la línea del negocio, abre la clase de ahora y marca una llegada', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');
   await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('resumen-dia')).toHaveText('3 clases · 12 de 24 plazas ocupadas');
+  await cifras(page, { Clases: '3', 'Plazas ocupadas': '12 de 24', 'Ocupación': '50 %', 'En espera': '2' });
   await expect(page.getByRole('region', { name: 'Ahora' }).getByTestId('clase-manager')).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Más tarde' })).toContainText('6/8');
   await expect(page.getByRole('region', { name: 'Más tarde' })).toContainText('+2 en espera');
   await expect(page.getByRole('region', { name: 'Terminadas' })).toContainText('Mat');
   await expect(page.getByRole('region', { name: 'Ahora' })).toContainText('Ana Ferrer');
-  // El marco móvil del panel (fondo negro, <main> sin relleno) no se cuela en Manager.
-  const estilo = await page.evaluate(() => ({
-    fondo: getComputedStyle(document.querySelector('.gm')!).backgroundColor,
-    lienzo: getComputedStyle(document.documentElement).backgroundColor,
-    arriba: getComputedStyle(document.querySelector('main.gm-pantalla')!).paddingTop,
-  }));
-  expect(estilo).toEqual({ fondo: 'rgb(247, 247, 247)', lienzo: 'rgb(247, 247, 247)', arriba: '12px' });
+  // La portada va sobre negro y el día, en su lámina blanca.
+  const NEGRO = 'rgb(10, 10, 10)';
+  const BLANCO = 'rgb(255, 255, 255)';
+  expect(await fondos(page, '.gm-lamina')).toEqual({ fondo: NEGRO, lienzo: NEGRO, pieza: BLANCO });
   // Sin control de acceso con QR en el estudio, no se ofrece escanear.
   await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveCount(0);
   await foto(page, 'm1-hoy-propietaria');
@@ -49,6 +57,9 @@ test('propietaria: el día con la línea del negocio, abre la clase de ahora y m
   await expect(page).toHaveURL(/\/manager\/clase\/c-ahora$/);
   await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 han venido');
   await expect(page.getByRole('button', { name: 'Escanear QR' })).toHaveCount(0);
+  // Fuera de la portada, el marco móvil del panel (fondo negro, <main> sin relleno) no se cuela en Manager.
+  await expect.poll(() => fondos(page, 'main.gm-pantalla')).toEqual({ fondo: BLANCO, lienzo: BLANCO, pieza: BLANCO });
+  expect(await page.locator('.gm-cabecera').evaluate((e) => getComputedStyle(e).paddingTop)).toBe('12px');
   await foto(page, 'm2-lista');
   await filaAlumna(page, 'Laura M.').getByRole('button', { name: /Laura M\./ }).tap();
   await expect(page.getByTestId('resumen-lista')).toContainText('1 de 3 ha venido');
@@ -106,7 +117,8 @@ test('equipo con la clase terminada: «No ha venido» desde «⋯» y corregirlo
   await page.getByRole('button', { name: 'Más opciones para Laura M.' }).tap();
   const hoja = page.getByRole('dialog', { name: 'Laura M.' });
   await expect(hoja.getByRole('button', { name: 'No ha venido' })).toBeVisible();
-  await expect(hoja.getByRole('button', { name: 'Cancelar' })).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  // Es de cristal: no blanco del todo, pero con su propio fondo, separado de las opciones.
+  await expect(hoja.getByRole('button', { name: 'Cancelar' })).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await foto(page, 'm6-hoja');
   await hoja.getByRole('button', { name: 'No ha venido' }).tap();
   await expect(filaAlumna(page, 'Laura M.')).toHaveAttribute('data-fila', 'no-vino');
@@ -308,12 +320,13 @@ test('las pantallas del instructor no son para el resto: vuelven a Hoy', async (
 test('sin red: abre con lo último leído, dice desde cuándo y no ofrece marcar', async ({ page, context }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');
-  await expect(page.getByTestId('resumen-dia')).toBeVisible({ timeout: 60_000 });
+  // Con los datos, no solo el hueco: las rayas salen antes, y sin haber leído nada no hay nada guardado.
+  await expect(page.getByTestId('resumen-dia')).toContainText('12 de 24', { timeout: 60_000 });
 
   // Se cae la red: la sesión y la agenda no contestan.
   await page.route((u) => u.pathname === '/api/gestion/sesion' || u.pathname === '/api/gestion/agenda', (r) => r.abort('internetdisconnected'));
   await page.reload();
-  await expect(page.getByTestId('resumen-dia')).toHaveText('3 clases · 12 de 24 plazas ocupadas', { timeout: 60_000 });
+  await expect(page.getByTestId('resumen-dia')).toContainText('12 de 24', { timeout: 60_000 });
   await expect(page.getByRole('status').filter({ hasText: /^Sin conexión · datos de las \d\d:\d\d/ })).toBeVisible();
   await foto(page, 'm7-sin-red');
 
@@ -358,6 +371,13 @@ test('cambiar de sede guarda la nueva, vacía lo guardado y vuelve a Hoy; cerrar
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
   await page.route('**/auth/v1/logout**', (r) => r.fulfill({ status: 204 }));
   await page.getByRole('button', { name: 'Cerrar sesión' }).tap();
+  // Pide confirmación: «Cancelar» no cierra nada.
+  const salir = page.getByRole('dialog', { name: '¿Cerrar sesión?' });
+  await salir.getByRole('button', { name: 'Cancelar' }).tap();
+  await expect(salir).toBeHidden();
+  expect(await guardadas()).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Cerrar sesión' }).tap();
+  await salir.getByRole('button', { name: 'Salir' }).tap();
   await expect(page).toHaveURL(/\/login\?destino=%2Fmanager%2Fhoy$/, { timeout: 60_000 });
   expect(await guardadas()).toBe(0);
 });

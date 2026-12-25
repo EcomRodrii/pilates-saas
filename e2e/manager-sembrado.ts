@@ -33,10 +33,35 @@ export function clase(id: string, desdeAhoraMin: number, extra: Record<string, u
   };
 }
 
-function capacidades(rol: Rol) {
+export function capacidades(rol: Rol) {
   const equipo = rol !== 'INSTRUCTOR';
-  return { equipo, noVino: equipo, clientes: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', abrirPanel: equipo, llegadas: rol === 'RECEPCION' };
+  return { equipo, noVino: equipo, clientes: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', abrirPanel: equipo, llegadas: rol === 'RECEPCION',
+    negocio: rol === 'PROPIETARIO', personal: rol === 'PROPIETARIO' || rol === 'MANAGER' };
 }
+
+const HOY = fmtDia.format(new Date());
+const INGRESOS = { hoy: 128, mes: 3240, mesPasadoAlDia: 2700 };
+const RECIBO = { id: 'd1', concepto: 'Cuota mensual', importe: 79, fecha: '2026-01-05', metodo: null, estado: 'DEVUELTO_BANCO' };
+const NEGOCIO = {
+  portada: { hoy: HOY, ingresos: INGRESOS, porDia: [40, 0, 120, 90, 60, 0, 0, 200, 80, 110, 95, 0, 60, 128], teDeben: 97 },
+  cobros: {
+    hoy: HOY, ingresos: INGRESOS, acumulado: { este: [900, 1800, 3240], pasado: Array.from({ length: 30 }, (_, i) => 900 + i * 120) }, teDeben: 97, enElBanco: 62,
+    deudas: [{ clave: 's1', socioId: 's1', nombre: 'Laura Mena', total: 97, desde: '2026-01-05', estado: 'DEVUELTO_BANCO', recibos: [RECIBO, { ...RECIBO, id: 'd2', concepto: 'Clase suelta', importe: 18, estado: 'SIN_COBRAR' }] }],
+    ultimos: [{ id: 'u1', concepto: 'Bono 10 clases', importe: 110, fecha: '2026-01-20', metodo: 'TARJETA', estado: null, nombre: 'Carmen Rey' }],
+  },
+  informes: {
+    hoy: HOY, ingresos: INGRESOS, porDia: Array.from({ length: 30 }, (_, i) => (i * 37) % 210), mediaPorCliente: 62.5,
+    meses: ['ago', 'sep', 'oct', 'nov', 'dic', 'ene'].map((etiqueta, i) => ({ clave: `m${i}`, etiqueta, total: 2000 + i * 300, actual: i === 5 })),
+    semana: { ocupadas: 60, plazas: 80, clases: 10, porDia: [70, 80, 60, 90, 75, 0, 0] }, semanaPasada: { ocupadas: 48, plazas: 80, clases: 10 },
+    altas: { mes: 4, mesPasadoAlDia: 3, porDia: [1, 0, 2, 1] },
+  },
+};
+const miembro = (id: string, nombre: string, rol: string, extra: Record<string, unknown> = {}) => ({
+  id, nombre, rol, color: '#7c9a6d', avatar: null, fotoUrl: null, activo: true, conAcceso: true, esYo: false, email: `${id}@example.com`, telefono: '600000000', enClaseAhora: false, claseHoyLabel: null,
+  proximaClaseIso: null, ultimaClaseIso: null, clasesUltimos90Dias: 20, semana: [1, 0, 0, 0, 0, 0, 0], horasDia: ['10:00', null, null, null, null, null, null], ocupacionPct: 74,
+  valoracion: { media: 4.8, total: 12 }, horasMes: 38, costeMes: 900, coincideContigo: null, disponibilidadActualizadaEn: null, ...extra,
+});
+const EQUIPO = [miembro('m1', 'Ana Ferrer', 'INSTRUCTOR', { enClaseAhora: true }), miembro('m2', 'Noa Prieto', 'INSTRUCTOR'), miembro('m3', 'Antigua Pérez', 'INSTRUCTOR', { activo: false })];
 
 export async function foto(page: Page, nombre: string) {
   if (!CAPTURAS) return;
@@ -54,8 +79,19 @@ export async function montar(page: Page, opciones: {
   avisoAlQuitar?: string;
   /** El estudio usa el control de acceso con QR (se ofrece «Escanear»). */
   qrAcceso?: boolean;
+  /** El estudio deja que el instructor cree sus clases. Por defecto, no. */
+  creaClases?: boolean;
+  /** Los avisos del equipo (la campana de «Hoy»). Por defecto, ninguno. */
+  avisos?: Array<{ id: string; title: string; body?: string; readAt?: string | null; studioId?: string }>;
+  /** Lo que espera en «Para decidir». Por defecto, nada. */
+  decidir?: Array<{ id: string; n: number; texto: string; href: string | null }>;
+  /** Las clases sin quien las dé, como las manda `/api/sustituciones`. */
+  porCubrir?: unknown[];
+  /** El estudio tiene el acceso cerrado por no pagar. */
+  bloqueado?: boolean;
 }) {
-  const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[] };
+  let porCubrir = opciones.porCubrir ?? [];
+  const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[], avisos: [] as unknown[], sustituciones: [] as unknown[] };
   const clases = opciones.clases ?? [clase('c-ahora', -10), clase('c-tarde', 180, { confirmadas: 6, enEspera: 2 }), clase('c-antes', -240, { tipo: 'Mat' })];
   const alumnas = (opciones.alumnas ?? [
     { reservaId: 'r1', nombre: 'Laura M.', estado: 'por-marcar' },
@@ -70,14 +106,47 @@ export async function montar(page: Page, opciones: {
     return json(r, { error: 'sin sembrar' }, 404);
   });
   await page.route((u) => u.pathname === '/api/auth/doble-factor', (r) => json(r, { paso: 'ok' }));
+  // Si el estudio tiene el acceso cerrado por no pagar: lo mismo que mira el panel.
+  await page.route((u) => u.pathname === '/api/billing/status', (r) => {
+    registro.llamadas.push('billing');
+    return json(r, { bloqueado: opciones.bloqueado ?? false, esPropietaria: opciones.rol === 'PROPIETARIO', estudioId: STUDIO, plan: 'BASE', activo: !opciones.bloqueado, configurado: true, subscriptionStatus: null });
+  });
   await page.route((u) => u.pathname === '/api/gestion/sesion', (r) => {
     registro.llamadas.push('sesion');
     if (opciones.sesion === 'sin-sesion') return json(r, { error: 'No autorizado' }, 401);
     if (opciones.sesion === 'doble-factor') return json(r, { error: 'doble_factor_requerido' }, 403);
     return json(r, {
       rol: opciones.rol, studioId: STUDIO, slug: 'pilates-centro', estudio: 'Pilates Centro', nombre: 'Cloe Martín', capacidades: capacidades(opciones.rol),
-      qrAcceso: opciones.qrAcceso ?? false,
+      qrAcceso: opciones.qrAcceso ?? false, creaClases: opciones.rol !== 'INSTRUCTOR' || (opciones.creaClases ?? false),
     });
+  });
+  // La campana: leer y marcar como leído, siempre en el ámbito del equipo.
+  const avisos = (opciones.avisos ?? []).map((a) => ({
+    body: '', readAt: null, studioId: STUDIO, deepLink: null, category: 'reservas', priority: 'normal', eventType: 'prueba',
+    resourceType: null, resourceId: null, createdAt: new Date(Date.now() - 5 * 60_000).toISOString(), ...a,
+  }));
+  await page.route((u) => u.pathname === '/api/notifications', (r) => {
+    if (r.request().method() === 'GET') {
+      if (new URL(r.request().url()).searchParams.get('ambito') !== 'staff') return json(r, { error: 'ámbito' }, 400);
+      return json(r, { items: avisos, unread: avisos.filter((a) => !a.readAt).length });
+    }
+    const b = r.request().postDataJSON() as { action: string; id?: string; ambito: string };
+    registro.avisos.push(b);
+    for (const a of avisos) if (b.action === 'read-all' || a.id === b.id) a.readAt = new Date().toISOString();
+    return json(r, { ok: true });
+  });
+  // Lo de quien lleva el estudio. El dinero, solo a la propietaria: a cualquier otro, 403 como en el servidor.
+  await page.route((u) => u.pathname === '/api/gestion/negocio', (r) => {
+    const { que } = r.request().postDataJSON() as { que: 'portada' | 'cobros' | 'informes' };
+    registro.llamadas.push(`negocio:${que}`);
+    return opciones.rol === 'PROPIETARIO' ? json(r, { studioId: STUDIO, ...NEGOCIO[que] }) : json(r, { error: 'No tienes permiso para esto' }, 403);
+  });
+  await page.route((u) => u.pathname === '/api/estado-estudio', (r) => json(r, { aplica: true, decidir: opciones.decidir ?? [], enMarcha: [] }));
+  await page.route((u) => u.pathname === '/api/equipo/tarjetas', (r) => json(r, { items: EQUIPO }));
+  await page.route((u) => u.pathname === '/api/equipo/ausencias', (r) => json(r, { items: [] }));
+  await page.route((u) => u.pathname === '/api/sustituciones', (r) => {
+    if (r.request().method() === 'PATCH') { registro.sustituciones.push(r.request().postDataJSON()); porCubrir = []; return json(r, { ok: true }); }
+    return json(r, { sustituciones: porCubrir });
   });
   // getUser solo se pide para distinguir «sin equipo» de «sin sesión».
   await page.route('**/auth/v1/user**', (r) => json(r, { error: 'invalid' }, 401));

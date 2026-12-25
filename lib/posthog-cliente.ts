@@ -39,6 +39,7 @@
 //     email ni nombre.
 // ─────────────────────────────────────────────────────────────────────────────
 import { crearCola, type Destino } from '@/lib/sentry-cola';
+import { esAppManager } from '@/lib/app-manager/reglas';
 import { debeCargarseAnalitica, esVistaIncrustada, sanearEventoPosthog } from '@/lib/posthog-privacidad';
 import { aparcarEvento, recogerEventos } from '@/lib/posthog-diferidos';
 import { CLAVE_ORIGEN_IA, motorDeIA } from '@/lib/landing/origen-ia';
@@ -53,9 +54,9 @@ let sdk: PostHogSDK | null = null;
 let cargando: Promise<PostHogSDK | null> | null = null;
 const cola = crearCola();
 
-/** ¿Se puede medir en la vista actual? */
+/** ¿Se puede medir en la vista actual? En la app Tentare Manager, nunca: habría que declararlo ante Apple (PrivacyInfo). */
 function analiticaPermitidaAqui(): boolean {
-  return enNavegador && debeCargarseAnalitica(window.location.pathname, esVistaIncrustada());
+  return enNavegador && !esAppManager(navigator.userAgent) && debeCargarseAnalitica(window.location.pathname, esVistaIncrustada());
 }
 
 function envolverDestino(instancia: PostHogSDK): Destino {

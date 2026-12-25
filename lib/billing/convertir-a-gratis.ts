@@ -4,8 +4,11 @@ import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 // Rutas relativas: lo importan crons que también se cargan en `node --test`.
 import { encendidaPara } from '../interruptor-por-estudio.ts';
-import { ESTADOS_VIVOS, leerPagosDelCliente } from './checkout-saas-previo.ts';
+import { ESTADOS_VIVOS, leerPagosDelCliente, type SuscripcionPrevia } from './checkout-saas-previo.ts';
+import { accesoProducto } from './entitlements.ts';
+import { conLaPrimeraFactura, primerPagoSinConfirmar } from './pago-pendiente.ts';
 import { ESTADO_GRATIS, ESTADO_GRATIS_CERRADO, empiezaDeCeroAlConvertir, pasaAGratis, type CadenaParaGratis } from './plan-gratis.ts';
+import { hoyEnEstudio } from '../utils.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El ÚNICO sitio que pasa un estudio a Founding Studio gratis (y lo cierra al
@@ -46,8 +49,18 @@ export interface FilaParaGratis {
 
 export const COLUMNAS_PARA_GRATIS = 'id, subscription_status, subscription_id, cadena_id, stripe_customer_id, supresion_pedida_en';
 
+/** Lo que dice Stripe de un estudio que en la base no paga. */
+export type RespuestaDeStripe =
+  | 'no-paga' | 'sin-respuesta-de-stripe'
+  /** Tiene una suscripción que da acceso (al día, en prueba o reintentando el cobro) y la base no lo sabe. */
+  | 'paga-en-stripe'
+  /** Tiene una sin cancelar que no le da acceso: impagada del todo, con el primer pago aún sin cobrar, o de otra sede. */
+  | 'viva-sin-acceso'
+  /** Stripe contesta que ese cliente no existe en la cuenta: preguntar otra vez no lo cambia. */
+  | 'cliente-desconocido-en-stripe';
+
 export type ResultadoConversion =
-  | 'convertido' | 'no-toca' | 'paga-en-stripe' | 'sin-respuesta-de-stripe' | 'cambio-en-medio'
+  | 'convertido' | 'no-toca' | 'cambio-en-medio' | Exclude<RespuestaDeStripe, 'no-paga'>
   /** Una sede cuya cadena no se pudo leer: ni se convierte ni se da por decidido. */
   | 'sin-leer-la-cadena';
 
@@ -86,16 +99,96 @@ export async function leerCadenaParaGratis(admin: SupabaseClient, fila: Pick<Fil
   };
 }
 
-function stripePlataforma(): Stripe | null {
+function stripePlataforma(esperaMs?: number): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key || key.startsWith('sk_test_XXXX')) return null;
-  return new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
+  return new Stripe(key, { apiVersion: '2026-06-24.dahlia', ...(esperaMs ? { timeout: esperaMs, maxNetworkRetries: 0 } : {}) });
+}
+
+/** Un mismo aviso de un estudio, una vez al día por servidor: con el panel cerrado, Manager repite la pregunta. */
+const avisados = new Set<string>();
+export function avisarUnaVezAlDia(mensaje: string, extra: Record<string, unknown> & { studioId: string }): void {
+  const clave = `${hoyEnEstudio()}:${extra.studioId}:${mensaje}`;
+  if (avisados.has(clave)) return;
+  avisados.add(clave);
+  // El aviso no puede tumbar la decisión.
+  try { Sentry.captureMessage(mensaje, { level: 'warning', tags: { area: 'billing' }, extra }); } catch { /* sin Sentry, la decisión es la misma */ }
 }
 
 export interface OpcionesConversion {
   /** Para las pruebas; por defecto, el de la cuenta de plataforma. */
-  stripe?: Pick<Stripe, 'subscriptions' | 'checkout'> | null;
+  stripe?: Pick<Stripe, 'subscriptions' | 'checkout' | 'invoices'> | null;
+  /** Lo más que se espera a Stripe EN TOTAL, y a cada llamada, sin repetirla. Por defecto, lo del SDK. */
+  esperaStripeMs?: number;
   entorno?: Record<string, string | undefined>;
+}
+
+/**
+ * ¿Esa suscripción es de este estudio (o de su cadena)? Un cliente de Stripe puede pagar por varios: las sedes migradas en
+ * la 0066 comparten el de su cadena. Como el webhook: manda la metadata y, en una antigua que no la lleva, el cliente; pero
+ * lo que cuelga del cliente de una cadena solo vale para la sede si es del plan Cadena.
+ */
+function esSuya(s: SuscripcionPrevia, fila: FilaParaGratis, delClienteDeLaCadena: boolean): boolean {
+  if (s.cadenaId) return s.cadenaId === fila.cadena_id;
+  if (s.studioId) return s.studioId === fila.id;
+  return !delClienteDeLaCadena || s.planCadena === true;
+}
+
+type LoQueDiceStripe = { respuesta: RespuestaDeStripe; estado?: string };
+
+/**
+ * Qué dice Stripe de un estudio que en la base no paga. No escribe nada: ni en la base ni en Stripe. Por eso se puede
+ * cortar entera: son varias llamadas seguidas (dos clientes, primeras facturas), y con Stripe lento, que no caído,
+ * cada una dentro de su límite sumaba el de todas a quien espera delante de la puerta.
+ */
+export async function preguntarAStripe(
+  admin: SupabaseClient, fila: FilaParaGratis, cadena: Pick<CadenaLeida, 'stripeCustomerId'> | null, opciones: OpcionesConversion = {},
+): Promise<LoQueDiceStripe> {
+  const pregunta = leerEnStripe(admin, fila, cadena, opciones);
+  if (!opciones.esperaStripeMs) return pregunta;
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const tope = new Promise<LoQueDiceStripe>((corta) => {
+    reloj = setTimeout(() => corta({ respuesta: 'sin-respuesta-de-stripe' }), opciones.esperaStripeMs);
+  });
+  try { return await Promise.race([pregunta, tope]); } finally { clearTimeout(reloj); }
+}
+
+/** Se mira su cliente y, en una sede, el de su cadena. */
+async function leerEnStripe(
+  admin: SupabaseClient, fila: FilaParaGratis, cadena: Pick<CadenaLeida, 'stripeCustomerId'> | null, opciones: OpcionesConversion,
+): Promise<LoQueDiceStripe> {
+  const clientes = [...new Set([fila.stripe_customer_id, cadena?.stripeCustomerId].filter((c): c is string => !!c))];
+  if (clientes.length === 0) return { respuesta: 'no-paga' };
+  const stripe = opciones.stripe !== undefined ? opciones.stripe : stripePlataforma(opciones.esperaStripeMs);
+  if (!stripe) return { respuesta: 'sin-respuesta-de-stripe' };
+  let viva: SuscripcionPrevia | undefined;
+  let desconocido = false;
+  for (const cliente of clientes) {
+    let suscripciones: SuscripcionPrevia[];
+    try {
+      ({ suscripciones } = await leerPagosDelCliente(stripe, cliente));
+    } catch (err) {
+      if ((err as { code?: string } | null)?.code !== 'resource_missing') return { respuesta: 'sin-respuesta-de-stripe' };
+      desconocido = true;
+      continue;
+    }
+    // Manda la que da acceso: una impagada no tapa a otra al día, ni aquí ni en el cliente de la cadena. Con el primer
+    // pago sin cobrar no da nada todavía, aunque figure activa (pago-pendiente.ts) o ya le haya salido otra factura.
+    try {
+      for (const s of suscripciones) {
+        if (!accesoProducto({ subscriptionStatus: s.status }) || s.primerPagoEnCurso || !esSuya(s, fila, cliente === cadena?.stripeCustomerId)) continue;
+        const alta = await conLaPrimeraFactura(admin, stripe, {
+          id: s.id, status: s.status, latest_invoice: null, metadata: s.activarSinCobro ? { activarSinCobro: 'si' } : {},
+        } as unknown as Stripe.Subscription);
+        if (!primerPagoSinConfirmar(alta)) return { respuesta: 'paga-en-stripe', estado: s.status };
+      }
+    } catch {
+      return { respuesta: 'sin-respuesta-de-stripe' };
+    }
+    viva ??= suscripciones.find(s => ESTADOS_VIVOS.includes(s.status));
+  }
+  if (viva) return { respuesta: 'viva-sin-acceso', estado: viva.status };
+  return { respuesta: desconocido ? 'cliente-desconocido-en-stripe' : 'no-paga' };
 }
 
 /** Si toca, pasa el estudio a 'gratis' (plan BASE). Dice qué ha pasado. */
@@ -119,31 +212,12 @@ export async function convertirAGratisSiToca(admin: SupabaseClient, fila: FilaPa
 
   // El cliente del estudio y, en una sede, el de su cadena (las migradas en la
   // 0066 comparten uno): ninguno puede tener una suscripción viva.
-  const clientes = [...new Set([fila.stripe_customer_id, cadena?.stripeCustomerId].filter((c): c is string => !!c))];
-  if (clientes.length > 0) {
-    const stripe = opciones.stripe !== undefined ? opciones.stripe : stripePlataforma();
-    if (!stripe) return 'sin-respuesta-de-stripe';
-    let viva: { status: string } | undefined;
-    try {
-      for (const cliente of clientes) {
-        const { suscripciones } = await leerPagosDelCliente(stripe, cliente);
-        viva = suscripciones.find(s => ESTADOS_VIVOS.includes(s.status));
-        if (viva) break;
-      }
-    } catch {
-      return 'sin-respuesta-de-stripe';
-    }
-    if (viva) {
-      // El aviso no puede tumbar la decisión: fuera del try de Stripe y con el suyo.
-      try {
-        Sentry.captureMessage('[plan gratis] no se pasa a gratis: Stripe tiene una suscripción viva que la base no sabe', {
-          level: 'warning', tags: { area: 'billing' },
-          extra: { studioId: fila.id, cadenaId: fila.cadena_id, estadoEnBd: fila.subscription_status, estadoCadenaEnBd: cadena?.subscriptionStatus ?? null, estadoEnStripe: viva.status },
-        });
-      } catch { /* sin Sentry, la decisión es la misma */ }
-      return 'paga-en-stripe';
-    }
+  const { respuesta, estado } = await preguntarAStripe(admin, fila, cadena, opciones);
+  if (respuesta === 'paga-en-stripe' || respuesta === 'viva-sin-acceso') {
+    avisarUnaVezAlDia('[plan gratis] no se pasa a gratis: Stripe tiene una suscripción viva que la base no sabe',
+      { studioId: fila.id, cadenaId: fila.cadena_id, estadoEnBd: fila.subscription_status, estadoCadenaEnBd: cadena?.subscriptionStatus ?? null, estadoEnStripe: estado });
   }
+  if (respuesta !== 'no-paga') return respuesta;
 
   // Compare-and-set también contra la cadena leída: si la sede cambió de cadena
   // (o una suelta pasó a tener una) en medio, no se toca.

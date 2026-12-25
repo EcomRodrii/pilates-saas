@@ -12,3 +12,14 @@ test('la portada del manager dice su frase y lleva a entrar y a crear el estudio
   await expect(portada.getByRole('link', { name: 'Crear mi estudio' })).toHaveAttribute('href', '/crear-estudio');
   if (process.env.CAPTURA_PORTADA) await page.screenshot({ path: process.env.CAPTURA_PORTADA });
 });
+
+test.describe('dentro de la app de iPhone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 TentareApp TentareManager' });
+  test('la portada solo ofrece iniciar sesión', async ({ page }) => {
+    await page.goto('/manager', { waitUntil: 'domcontentloaded' });
+    const portada = page.getByTestId('portada-manager');
+    // Con el destino puesto, la página ya sabe que está en la app.
+    await expect(portada.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/login?destino=/manager/hoy', { timeout: 45_000 });
+    await expect(portada.getByText('Crear mi estudio')).toHaveCount(0);
+  });
+});

@@ -5,12 +5,12 @@
 // `cache-lectura.ts`: la agenda sí, nada con nombres de clientas. Por defecto no se guarda: olvidarse del
 // flag deja una pantalla sin copia offline, nunca nombres de clientas en un móvil compartido.
 //
-// - Al abrir: la copia guardada (si hay y no ha caducado) y, a la vez, la lectura de verdad.
+// - Al abrir: lo leído hace un momento (en memoria, solo con la app abierta) o la copia guardada, y a la vez la lectura de verdad.
 // - Sin red: se queda la copia y `error: 'sin-red'`, para decir desde cuándo es.
 // - Vuelve a leer al volver a la app y al recuperar la red. Nunca pinta una respuesta vieja encima de una nueva.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { claveCache, guardarCache, leerCache } from '@/lib/gestion/cache-lectura';
+import { claveCache, guardarCache, leerCache, reciente, recordar } from '@/lib/gestion/cache-lectura';
 import { ErrorGestion, type SesionGestion } from '@/lib/gestion/cliente';
 
 function almacen(): Storage | null {
@@ -40,7 +40,7 @@ export function useLectura<T>({ sesion, que, cargar, guardar = false, alCaducar 
   // La caducidad de la copia se mide en días: con la hora a la que se abrió la pantalla basta.
   const [abiertaEn] = useState(() => Date.now());
   const desdeCopia = (k: string) => {
-    const copia = guardar ? leerCache<T>(almacen(), k, abiertaEn) : null;
+    const copia = reciente<T>(k, abiertaEn) ?? (guardar ? leerCache<T>(almacen(), k, abiertaEn) : null);
     return { clave: k, datos: copia?.datos ?? null, leidoEn: copia?.en ?? null, cargando: true, error: null };
   };
   const [estado, setEstado] = useState<Omit<Lectura<T>, 'refrescar'> & { clave: string }>(() => desdeCopia(clave));
@@ -55,6 +55,7 @@ export function useLectura<T>({ sesion, que, cargar, guardar = false, alCaducar 
       const datos = await cargar();
       if (mio !== turno.current) return;
       const ahora = Date.now();
+      recordar(clave, datos, ahora);
       if (guardar) guardarCache(almacen(), clave, datos, ahora);
       setEstado({ clave, datos, leidoEn: ahora, cargando: false, error: null });
     } catch (e) {
@@ -73,6 +74,8 @@ export function useLectura<T>({ sesion, que, cargar, guardar = false, alCaducar 
     document.addEventListener('visibilitychange', alVolver);
     window.addEventListener('online', conRed);
     return () => {
+      // Lo que quede por llegar ya no es de nadie: al salir o cambiar de sede no puede volver a guardarse.
+      turno.current += 1;
       document.removeEventListener('visibilitychange', alVolver);
       window.removeEventListener('online', conRed);
     };

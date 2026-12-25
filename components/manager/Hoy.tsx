@@ -1,25 +1,34 @@
 'use client';
 
 // «Hoy» de Tentare Manager, distinto para cada quien:
-// - Propietaria y gerencia: el día entero con la línea del negocio (clases y plazas ocupadas).
+// - Propietaria y gerencia: lo que espera una decisión y el día entero con las cifras del negocio (la propietaria,
+//   también el dinero).
 // - Recepción («Llegadas»): lo que entra por la puerta ahora y después; reservas, no cifras de negocio.
 // - Instructora: sus clases de hoy.
 // En los tres, lo que se puede atender ya va primero, y cada clase abre su lista.
-// El equipo escanea desde aquí contra todas las clases de ahora; la instructora, desde su clase.
+// Arriba, sobre negro: tu cuenta, el estudio (con sus sedes, si lleva varias) y los avisos.
 
-import { useCallback } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { QrCode } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, LogOut, UserRound } from 'lucide-react';
 import { useManager } from './contexto';
+import { Avisos } from './Avisos';
+import { ConfirmarSalida } from './ConfirmarSalida';
+import { MiniLinea } from './graficas';
 import { Ofertas } from './Ofertas';
+import { ParaDecidir } from './ParaDecidir';
+import { PanelArriba } from './hojas';
 import { useAhora } from './usos';
-import { AvisoLectura, Cabecera, Esqueleto, FilaClase, Seccion, Vacio } from './piezas';
+import { useSedes } from './use-sedes';
+import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import { EMPUJE } from './recorrido';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
+import { leerPortada } from '@/lib/gestion/cliente-negocio';
 import { useLectura } from '@/lib/gestion/use-lectura';
 import { partirDia, resumenDia } from '@/lib/gestion/agenda-reglas';
+import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 import { fechaLarga, hoyISO } from '@/lib/student/formato';
-
-const mayuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+import { formatEuroCorto } from '@/lib/utils';
 
 export function Hoy() {
   const { sesion, sinRed, alCaducar } = useManager();
@@ -29,14 +38,11 @@ export function Hoy() {
   const { datos, leidoEn, error, refrescar } = useLectura<ClaseGestion[]>({ sesion, que: `dia:${hoy}`, cargar, guardar: true, alCaducar });
 
   const { equipo, llegadas } = sesion.capacidades;
-  const titulo = llegadas ? 'Llegadas' : 'Hoy';
-  const fecha = mayuscula(fechaLarga(hoy));
-  const sub = equipo ? `${fecha} · ${sesion.estudio}` : fecha;
   const fila = (c: ClaseGestion) => (
     <FilaClase key={c.id} clase={c} ahoraMs={ahora} conInstructora={equipo} ocupacion={llegadas ? 'reservas' : 'plazas'} />
   );
 
-  let cuerpo: React.ReactNode;
+  let cuerpo: ReactNode;
   if (!datos) {
     cuerpo = error ? (
       <Vacio titulo={error === 'sin-red' ? 'Sin conexión' : 'No hemos podido cargar el día'}>
@@ -51,35 +57,126 @@ export function Hoy() {
     );
   } else {
     const p = partirDia(datos, ahora);
-    const r = resumenDia(datos);
     cuerpo = (
       <>
-        {equipo && !llegadas && (
-          <p className="gm-resumen gm-num" data-testid="resumen-dia">
-            {r.clases} {r.clases === 1 ? 'clase' : 'clases'} · {r.ocupadas} de {r.plazas} plazas ocupadas
-          </p>
-        )}
-        {p.ahora.length > 0 && <Seccion titulo="Ahora">{p.ahora.map(fila)}</Seccion>}
-        {p.despues.length > 0 && <Seccion titulo={p.ahora.length || p.antes.length ? 'Más tarde' : undefined} etiqueta="Clases de hoy">{p.despues.map(fila)}</Seccion>}
-        {p.antes.length > 0 && <Seccion titulo="Terminadas">{p.antes.map(fila)}</Seccion>}
+        {p.ahora.length > 0 && <Seccion titulo="Ahora" contador={p.ahora.length}>{p.ahora.map(fila)}</Seccion>}
+        {p.despues.length > 0 && <Seccion titulo={p.ahora.length || p.antes.length ? 'Más tarde' : 'Clases de hoy'} contador={p.despues.length}>{p.despues.map(fila)}</Seccion>}
+        {p.antes.length > 0 && <Seccion titulo="Terminadas" contador={p.antes.length}>{p.antes.map(fila)}</Seccion>}
       </>
     );
   }
 
   return (
-    <main className="gm-pantalla">
-      <Cabecera
-        titulo={titulo}
-        sub={sub}
-        accion={sesion.qrAcceso ? (
-          <Link href="/manager/escanear" className="gm-icono" aria-label="Escanear QR">
-            <QrCode aria-hidden size={22} />
-          </Link>
-        ) : null}
-      />
-      <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
-      {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
-      {cuerpo}
-    </main>
+    <Pantalla clase="gm-portada">
+      <Cima />
+      {equipo && !llegadas && <Cifras clases={datos} dinero={sesion.capacidades.negocio} hoy={hoy} />}
+      <div className="gm-lamina">
+        <div className="gm-titular"><h1>{llegadas ? 'Llegadas de hoy' : 'Hoy'}, {fechaLarga(hoy)}</h1></div>
+        <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
+        {sesion.capacidades.personal && <ParaDecidir />}
+        {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
+        {cuerpo}
+      </div>
+    </Pantalla>
+  );
+}
+
+/** La línea del negocio. Mientras llega, el hueco está hecho: nada salta. */
+function Cifras({ clases, dinero, hoy }: { clases: ClaseGestion[] | null | undefined; dinero: boolean; hoy: string }) {
+  const r = clases ? resumenDia(clases) : null;
+  const espera = (clases ?? []).reduce((n, c) => n + (c.cancelada ? 0 : c.enEspera), 0);
+  const cifras: Array<[string, string]> = [
+    ['Clases', r ? String(r.clases) : '–'],
+    ['Plazas ocupadas', r ? `${r.ocupadas} de ${r.plazas}` : '–'],
+    ['Ocupación', r && r.plazas > 0 ? `${Math.round((r.ocupadas / r.plazas) * 100)} %` : '–'],
+    ['En espera', r ? String(espera) : '–'],
+  ];
+  return (
+    <dl className="gm-cifras" data-testid="resumen-dia">
+      {dinero && <CifrasDeDinero hoy={hoy} />}
+      {cifras.map(([que, cuanto]) => <div key={que} className="gm-cifra"><dt>{que}</dt><dd>{cuanto}</dd></div>)}
+    </dl>
+  );
+}
+
+/** Lo cobrado y lo que se debe, solo para la propietaria. Tocarlas abre Cobros. No se guarda en el dispositivo. */
+function CifrasDeDinero({ hoy }: { hoy: string }) {
+  const { sesion, alCaducar } = useManager();
+  const cargar = useCallback(() => leerPortada(sesion), [sesion]);
+  const leido = useLectura({ sesion, que: 'portada', cargar, alCaducar }).datos;
+  // Con la app abierta de ayer, lo de ayer no es «Cobrado hoy»: hasta que llega lo nuevo, la raya.
+  const datos = leido?.hoy === hoy ? leido : null;
+  const cifras: Array<[string, string, (readonly number[])?]> = [
+    ['Cobrado hoy', datos ? formatEuroCorto(datos.ingresos.hoy) : '–'],
+    ['Este mes', datos ? formatEuroCorto(datos.ingresos.mes) : '–', datos?.porDia],
+    ['Te deben', datos ? formatEuroCorto(datos.teDeben) : '–'],
+  ];
+  return cifras.map(([que, cuanto, linea]) => (
+    <div key={que} className="gm-cifra">
+      <dt>{que}</dt>
+      <dd><Link href="/manager/cobros" transitionTypes={EMPUJE} className="gm-cifra-enlace">{cuanto}</Link>{linea && <MiniLinea valores={linea} ancho={52} alto={20} />}</dd>
+    </div>
+  ));
+}
+
+function Cima() {
+  const { sesion, salir } = useManager();
+  const { sedes, cambiando, error, elegir } = useSedes();
+  const [panel, setPanel] = useState<'cuenta' | 'sede' | null>(null);
+  const [saliendo, setSaliendo] = useState(false);
+  const cerrar = () => setPanel(null);
+  const otraSede = (id: string) => (id === sesion.studioId ? null : sedes.find((s) => s.id === id)?.nombre ?? 'Otra sede');
+
+  return (
+    <>
+      <header className="gm-portada-fila">
+        <button type="button" className="gm-portada-boton" aria-label="Tu cuenta" aria-haspopup="dialog" onClick={() => setPanel('cuenta')}>
+          <Iniciales nombre={sesion.nombre || sesion.estudio} />
+        </button>
+        {sedes.length > 1 ? (
+          <button type="button" className="gm-portada-estudio" aria-label={`Cambiar de sede. Estás en ${sesion.estudio}`} aria-haspopup="dialog" onClick={() => setPanel('sede')}>
+            <span>{sesion.estudio}</span>
+            <ChevronDown aria-hidden size={18} />
+          </button>
+        ) : <p className="gm-portada-estudio"><span>{sesion.estudio}</span></p>}
+        <Avisos otraSede={otraSede} />
+      </header>
+
+      <PanelArriba abierta={panel === 'cuenta'} etiqueta="Tu cuenta" alCerrar={cerrar}>
+        <li className="gm-panel-fila" data-elegida="">
+          <Iniciales nombre={sesion.nombre || sesion.estudio} cuadrada />
+          <span className="gm-fila-centro">
+            <span className="gm-fila-titulo">{sesion.nombre || 'Tu cuenta'}</span>
+            <span className="gm-fila-detalle">{[ETIQUETA_ROL[sesion.rol]?.label, sesion.estudio].filter(Boolean).join(' · ')}</span>
+          </span>
+        </li>
+        {sesion.rol === 'INSTRUCTOR' && (
+          <li><Link href="/manager/perfil" transitionTypes={EMPUJE} className="gm-panel-fila"><span className="gm-panel-icono"><UserRound aria-hidden size={20} /></span>Editar perfil</Link></li>
+        )}
+        {/* En la app de iOS no se salta al panel: allí hay pantallas de compra que Apple no deja enseñar. */}
+        {sesion.capacidades.abrirPanel && (
+          <li data-fuera-manager><a href="/dashboard" className="gm-panel-fila"><span className="gm-panel-icono"><ArrowUpRight aria-hidden size={20} /></span>Abrir el panel completo</a></li>
+        )}
+        <li>
+          <button type="button" className="gm-panel-fila" data-peligro onClick={() => { cerrar(); setSaliendo(true); }}>
+            <span className="gm-panel-icono"><LogOut aria-hidden size={20} /></span>Cerrar sesión
+          </button>
+        </li>
+      </PanelArriba>
+
+      <PanelArriba abierta={panel === 'sede'} etiqueta="Cambiar de sede" alCerrar={cerrar}>
+        {sedes.map((s) => (
+          <li key={s.id}>
+            <button type="button" className="gm-panel-fila" aria-pressed={s.id === sesion.studioId} aria-busy={cambiando === s.id || undefined} disabled={cambiando != null} onClick={() => void elegir(s)}>
+              <Iniciales nombre={s.nombre} cuadrada />
+              <span className="gm-fila-centro"><span className="gm-fila-titulo">{s.nombre}</span></span>
+              {s.id === sesion.studioId && <Check aria-hidden size={20} className="gm-check" />}
+            </button>
+          </li>
+        ))}
+        {error && <li><p role="alert" className="gm-nota" data-error>{error}</p></li>}
+      </PanelArriba>
+      <ConfirmarSalida abierta={saliendo} alCerrar={() => setSaliendo(false)} salir={salir} />
+    </>
   );
 }

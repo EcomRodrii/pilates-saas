@@ -3,6 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { bloqueoPanelCerrado } from '@/lib/billing/billing-guard';
 import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
 import { decidirEscaneo, type AccionAcceso } from '@/lib/acceso/escanear-servidor';
 import { marcadoresDelPanel } from '@/lib/acceso/marcadores-panel';
@@ -23,6 +24,8 @@ export async function POST(req: NextRequest) {
   const escaneoId = typeof body?.escaneoId === 'number' && Number.isSafeInteger(body.escaneoId) ? body.escaneoId : null;
   const decision = DECISIONES.find(d => d === body?.decision) ?? null;
   if (!escaneoId || !decision) return errorPeticion('Faltan datos', 400);
+  const bloqueo = await bloqueoPanelCerrado(sesion.studioId);
+  if (bloqueo) return bloqueo;
 
   const admin = getSupabaseAdmin();
   if (!admin) return errorInterno('acceso/decidir', new Error('sin service-role'), 'No se ha podido guardar.');

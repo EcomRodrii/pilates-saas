@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
+import { bloqueoPanelCerrado } from '@/lib/billing/billing-guard';
 import { abrirPuertaDelEstudio } from '@/lib/kisi-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeOperarClase } from '@/lib/permisos-reglas';
@@ -60,6 +61,9 @@ export async function POST(req: NextRequest) {
   if ((fila as { estado: string }).estado !== 'ASISTIDA' || clase.cancelada || !enCurso) {
     return NextResponse.json({ ok: false, error: 'La puerta solo se abre al pasar lista en una clase en curso.' }, { status: 409 });
   }
+
+  const bloqueo = await bloqueoPanelCerrado(sesion.studioId);
+  if (bloqueo) return bloqueo;
 
   const r = await abrirPuertaDelEstudio(sesion.studioId);
   return r.ok

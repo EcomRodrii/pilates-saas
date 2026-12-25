@@ -20,6 +20,7 @@ import {
   type Denegacion,
 } from '@/lib/billing/billing-rules';
 import type { Entitlements } from '@/lib/billing/entitlements';
+import { panelCerrado } from '@/lib/billing/estado-panel';
 import { ESTADO_GRATIS } from '@/lib/billing/plan-gratis';
 import { topeEstricto } from '@/lib/rate-limit';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -36,6 +37,20 @@ function aRespuesta(denegacion: Denegacion | null): NextResponse | null {
 
 export async function bloqueoPorSuscripcion(studioId: string): Promise<NextResponse | null> {
   return aRespuesta(await evaluarSuscripcion(getSupabaseAdmin(), studioId));
+}
+
+/**
+ * Lo del equipo que no puede seguir con el panel cerrado, aunque la pantalla se quedara abierta desde antes o se llame
+ * a la ruta directamente: el control de acceso (leer un QR, decidir, abrir la puerta) y las cifras del negocio de
+ * Tentare Manager. La misma regla que cierra el panel y Manager; sin poder leerla, sigue. La app de las clientas y la
+ * del instructor no pasan por aquí: a ellas no se les cierra nada. Quién la usa es una lista cerrada (`panel-cerrado-rutas.test.ts`).
+ */
+export async function bloqueoPanelCerrado(studioId: string): Promise<NextResponse | null> {
+  const admin = getSupabaseAdmin();
+  if (!admin || !(await panelCerrado(admin, studioId))) return null;
+  return NextResponse.json({
+    error: 'Este estudio tiene cerrado el acceso a Tentare: esto no funciona hasta que se vuelva a abrir.', code: 'PANEL_CERRADO',
+  }, { status: 402 });
 }
 
 /** Para las rutas por las que paga la clienta: con el plan gratis cerrado, siguen (ver `evaluarCobroAClienta`). */

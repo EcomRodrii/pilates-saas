@@ -6,21 +6,32 @@
 // ⚠️ Apple no deja vender dentro de la app lo que Tentare cobra al estudio (suscripción,
 // complementos, packs), ni invitar a comprarlo fuera. Por eso aquí: las pantallas de compra no se
 // abren, sus rutas de escritura contestan 403 y los enlaces a ellas no se pintan. En la web no
-// cambia nada. Dentro de la app tampoco hay alta: la
-// portada la abre en el Safari del iPhone (URL_ALTA_WEB).
+// cambia nada. Dentro de la app tampoco hay alta ni se manda al navegador a hacerla: la portada
+// solo ofrece entrar, y `/crear-estudio` va al login.
 
 export const BUNDLE_MANAGER = 'app.tentare.manager';
 export const MARCA_UA_MANAGER = 'TentareManager';
 export const URL_ARRANQUE_MANAGER = 'https://admin.tentare.app/manager';
 export const RUTA_NO_EN_LA_APP = '/en-la-app';
-/** El alta de un estudio, que desde la app se abre en Safari. */
-export const URL_ALTA_WEB = 'https://admin.tentare.app/crear-estudio';
 
 export function esAppManager(userAgent: string | null | undefined): boolean {
   return !!userAgent && userAgent.includes(MARCA_UA_MANAGER);
 }
 
 const bajo = (ruta: string, prefijo: string) => ruta === prefijo || ruta.startsWith(`${prefijo}/`);
+
+/** Donde el estudio elige o cambia su plan de Tentare. */
+const PANTALLAS_DE_COMPRA = ['/suscripcion', '/precios'] as const;
+/** Un aviso que lleva ahí («elige un plan»): dentro de la app ni se manda ni se enseña. */
+export const llevaAComprar = (ruta: string | null | undefined): boolean =>
+  !!ruta && PANTALLAS_DE_COMPRA.some((p) => bajo(ruta.split(/[?#]/)[0], p));
+
+/**
+ * Dentro de la app, ¿la pantalla es oscura por detrás de la hora y la batería? `null`: la barra es cosa de
+ * `ShellManager` (cambia con el kiosco y con el estudio cerrado) y nadie más la toca.
+ */
+export const fondoOscuroEnManager = (ruta: string): boolean | null =>
+  ruta === '/manager' || ruta === '/login' ? true : bajo(ruta, '/manager') ? null : false;
 
 const APIS_DE_COMPRA = [
   '/api/billing/checkout', '/api/billing/addons', '/api/billing/cambiar-plan', '/api/billing/cambio-periodo',
@@ -37,7 +48,7 @@ export function decisionEnAppManager(ruta: string, metodo: string): DecisionMana
   if (APIS_DE_COMPRA.some((p) => bajo(ruta, p))) {
     return metodo === 'GET' || metodo === 'HEAD' ? null : { tipo: 'prohibido' };
   }
-  if (bajo(ruta, '/suscripcion') || bajo(ruta, '/precios') || /^\/studio\/[^/]+\/access_account(\/|$)/.test(ruta)) {
+  if (llevaAComprar(ruta) || /^\/studio\/[^/]+\/access_account(\/|$)/.test(ruta)) {
     return { tipo: 'ir', ruta: RUTA_NO_EN_LA_APP };
   }
   // `/app` es la entrada de la app de las alumnas: aquí llega el «Reintentar» de «Sin conexión».

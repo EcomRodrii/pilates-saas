@@ -1,0 +1,31 @@
+// A qué pantalla de Tentare Manager lleva un aviso del equipo. Sus enlaces son los del panel (`/calendario?sesion=…`) o
+// los de la app del estudio (`/portal/<slug>/equipo/…`), que dentro de la app Manager no se abren.
+// Puro y sin `@/` (destino-aviso.test.ts).
+
+import { INICIO_MANAGER } from './rutas.ts';
+
+const id = (valor: string | null | undefined) => (valor && /^[\w-]+$/.test(valor) ? valor : null);
+
+/** Lo que no tiene pantalla propia en Manager acaba en Hoy, donde está la campana con el aviso entero. */
+export function rutaDeManagerDelAviso(ruta: string | null): string {
+  if (!ruta) return INICIO_MANAGER;
+  const { pathname, searchParams } = new URL(ruta, 'https://admin.tentare.app');
+  const [seccion, segundo, ...resto] = pathname.split('/').filter(Boolean);
+  switch (seccion) {
+    case 'calendario': {
+      const clase = id(searchParams.get('sesion'));
+      return clase ? `/manager/clase/${clase}` : '/manager/agenda';
+    }
+    case 'clientas': {
+      const cliente = id(segundo);
+      return cliente ? `/manager/clientes/${cliente}` : '/manager/clientes';
+    }
+    case 'cobros': return '/manager/cobros';
+    // Una clase sin quien la dé: en Equipo se elige a la sustituta.
+    case 'sustituciones': return '/manager/equipo';
+    case 'equipo': return segundo ? INICIO_MANAGER : '/manager/equipo';
+    case 'rendimiento': return '/manager/informes';
+    case 'portal': return resto[0] === 'equipo' && resto[1] === 'agenda' ? '/manager/agenda' : INICIO_MANAGER;
+    default: return INICIO_MANAGER;
+  }
+}

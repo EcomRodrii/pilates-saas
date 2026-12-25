@@ -1,7 +1,8 @@
 // El recorrido dentro de Manager: para que «Atrás» no saque de la app y la pestaña activa sea de la que se viene.
 // Puro y sin `@/` (navegacion.test.ts).
 
-export const PESTANAS_MANAGER = ['/manager/hoy', '/manager/agenda', '/manager/clientes', '/manager/mas'] as const;
+/** Las secciones de la barra. «Buscar» es una más: su círculo se queda marcado en la ficha que se abre desde ahí. */
+export const PESTANAS_MANAGER = ['/manager/hoy', '/manager/agenda', '/manager/clientes', '/manager/mas', '/manager/buscar'] as const;
 
 /** La pila tras pasar a `ruta`: volver a la anterior la desapila; cualquier otra cosa apila. */
 export function apilar(pila: readonly string[], ruta: string): string[] {
@@ -17,5 +18,5 @@ export function pestanaActiva(pila: readonly string[], ruta: string): string {
   }
   if (ruta.startsWith('/manager/clientes/')) return '/manager/clientes';
   // Las pantallas que cuelgan de «Más».
-  return /^\/manager\/(fichar|disponibilidad|ausencias|perfil)$/.test(ruta) ? '/manager/mas' : '/manager/hoy';
+  return /^\/manager\/(fichar|disponibilidad|ausencias|perfil|ajustes|cobros|informes|equipo|kiosco)(\/|$)/.test(ruta) ? '/manager/mas' : '/manager/hoy';
 }

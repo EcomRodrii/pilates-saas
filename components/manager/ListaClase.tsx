@@ -13,10 +13,11 @@
 
 import { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CalendarClock, CalendarX, Check, Ellipsis, QrCode } from 'lucide-react';
+import { CalendarClock, CalendarX, Check, Ellipsis, Minus, QrCode, X } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
-import { Cabecera, Esqueleto, HojaAcciones, Vacio, type AccionHoja } from './piezas';
+import { HojaAcciones, type AccionHoja } from './hojas';
+import { Cabecera, Esqueleto, Pantalla, Vacio } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { AnadirPersona } from './AnadirPersona';
@@ -79,11 +80,11 @@ export function ListaClase() {
   const { data, estado, reintentar, refrescar, abierta, alumnas, filas, cifras, enCurso, nota, tocar, confirmar } = lista;
 
   if (estado === 'loading' && !data) {
-    return <main className="gm-pantalla"><Cabecera atras titulo="Lista" /><Esqueleto filas={6} /></main>;
+    return <Pantalla><Cabecera atras titulo="Lista" /><Esqueleto filas={6} /></Pantalla>;
   }
   if (!data) {
     return (
-      <main className="gm-pantalla">
+      <Pantalla>
         <Cabecera atras titulo="Lista" />
         <Vacio
           titulo={estado === 'empty' ? 'No encontramos esta clase' : 'No hemos podido cargar la lista'}
@@ -91,7 +92,7 @@ export function ListaClase() {
         >
           {estado !== 'empty' && <button type="button" className="gm-boton" onClick={reintentar}>Reintentar</button>}
         </Vacio>
-      </main>
+      </Pantalla>
     );
   }
 
@@ -156,39 +157,38 @@ export function ListaClase() {
   };
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera
         atras
         titulo={clase.tipo}
         sub={sub}
-        accion={(puedeEscanear || puedeMover) ? (
-          <div className="gm-acciones-cabecera">
-            {puedeMover && (
-              <button type="button" className="gm-icono" aria-label="Mover clase" onClick={() => setMover(true)}>
-                <CalendarClock aria-hidden size={22} />
-              </button>
-            )}
+        accion={puedeMover ? (
+          <>
+            <button type="button" className="gm-icono" aria-label="Mover clase" onClick={() => setMover(true)}>
+              <CalendarClock aria-hidden size={22} />
+            </button>
             {puedeCancelar && (
               <button type="button" className="gm-icono" aria-label="Cancelar clase" onClick={() => setConfirmarCancelar(true)}>
                 <CalendarX aria-hidden size={22} />
               </button>
             )}
-            {puedeEscanear && (
-              <button type="button" className="gm-icono" aria-label="Escanear QR" onClick={() => setEscaner(true)}>
-                <QrCode aria-hidden size={22} />
-              </button>
-            )}
-          </div>
+          </>
         ) : null}
       />
       {puedeCompletar && (
-        <button type="button" className="gm-boton" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
+        <button type="button" className="gm-boton gm-ancho" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
           Completar la cancelación
         </button>
       )}
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
+      {puedeEscanear && (
+        <button type="button" className="gm-boton gm-ancho" onClick={() => setEscaner(true)}>
+          <QrCode aria-hidden size={20} />
+          Escanear QR
+        </button>
+      )}
       {cifras.reservas === 0 ? (
         <Vacio titulo="Nadie ha reservado esta clase" />
       ) : (
@@ -213,19 +213,25 @@ export function ListaClase() {
               const notaFila = nota?.id === a.reservaId ? nota : null;
               const contenido = (
                 <>
+                  <span
+                    className="gm-marca"
+                    data-marcada={vino(fila) || undefined}
+                    data-no={fila === 'no-vino' || undefined}
+                    data-duda={fila === 'sin-comprobar' || undefined}
+                    data-esperando={esperando || undefined}
+                    aria-hidden
+                  >
+                    {vino(fila) ? <Check size={16} strokeWidth={3} /> : fila === 'no-vino' ? <X size={14} strokeWidth={3} /> : fila === 'sin-comprobar' ? <Minus size={14} strokeWidth={3} /> : null}
+                  </span>
                   <span className="gm-fila-centro">
                     <span className="gm-fila-titulo">{a.nombre}</span>
                     {detalle && (
                       <span className="gm-fila-detalle" title={fila === 'vino-auto' ? DETALLE_AUTOMATICO : undefined}>{detalle}</span>
                     )}
                   </span>
-                  {fila === 'no-vino' || fila === 'sin-comprobar' ? (
-                    <span className="gm-estado" data-fila={fila} title={fila === 'sin-comprobar' ? DETALLE_SIN_COMPROBAR : undefined}>
+                  {(fila === 'no-vino' || fila === 'sin-comprobar') && (
+                    <span className="gm-etiqueta" data-tono={fila === 'no-vino' ? 'peligro' : undefined} title={fila === 'sin-comprobar' ? DETALLE_SIN_COMPROBAR : undefined}>
                       {ETIQUETA_FILA[fila]}
-                    </span>
-                  ) : (
-                    <span className="gm-marca" data-marcada={vino(fila) || undefined} data-esperando={esperando || undefined} aria-hidden>
-                      {vino(fila) && <Check size={16} strokeWidth={3} />}
                     </span>
                   )}
                 </>
@@ -312,6 +318,7 @@ export function ListaClase() {
 
       {equipo && (
         <HojaAcciones
+          confirmar
           abierta={confirmarCancelar}
           titulo="¿Cancelar esta clase?"
           sub={`${clase.tipo} · ${sub}. Se cancelan las reservas activas, se avisa por correo a las clientas con correo y se devuelve la sesión del bono según la política del estudio. Solo esta clase: si es de una serie, las demás siguen.`}
@@ -323,6 +330,7 @@ export function ListaClase() {
 
       {equipo && (
         <HojaAcciones
+          confirmar
           abierta={confirmarCorreccion != null}
           titulo="Esta clase tiene asistencias registradas"
           sub={confirmarCorreccion ? textoConfirmarCorreccion(confirmarCorreccion) : undefined}
@@ -343,6 +351,6 @@ export function ListaClase() {
           alElegir: () => { if (hoja) void tocar(hoja.alumna.reservaId, accion); },
         }))}
       />
-    </main>
+    </Pantalla>
   );
 }

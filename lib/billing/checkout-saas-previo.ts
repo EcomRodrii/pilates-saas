@@ -17,6 +17,7 @@
 // dos llamadas a Stripe.
 
 import type Stripe from 'stripe';
+import { planDePriceId } from './billing.ts';
 import { primerPagoSinConfirmar } from './pago-pendiente.ts';
 
 // Los estados en que una suscripción de STRIPE sigue viva: 'past_due' incluido
@@ -29,6 +30,12 @@ export interface SuscripcionPrevia {
   id: string; status: string;
   /** La primera factura aún se está cobrando aunque figure viva (un adeudo). */
   primerPagoEnCurso?: true;
+  /** Concedida a mano sin cobrar su primera factura (pago-pendiente.ts). */
+  activarSinCobro?: true;
+  /** De quién es, según su metadata: un cliente de Stripe puede pagar por varios estudios. Las antiguas no lo llevan. */
+  studioId?: string; cadenaId?: string;
+  /** Es del plan Cadena, por su precio. */
+  planCadena?: true;
 }
 /**
  * La «clave» con la que se compara un Checkout abierto: el plan y, si es anual,
@@ -115,13 +122,17 @@ export async function leerPagosDelCliente(
   customerId: string,
 ): Promise<{ suscripciones: SuscripcionPrevia[]; sesionesAbiertas: SesionAbiertaPrevia[] }> {
   const [subs, sesiones] = await Promise.all([
-    stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 20, expand: ['data.latest_invoice'] }),
+    stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100, expand: ['data.latest_invoice'] }),
     stripe.checkout.sessions.list({ customer: customerId, status: 'open', limit: 20 }),
   ]);
   return {
     suscripciones: subs.data.map(s => ({
       id: s.id, status: s.status,
       ...(ESTADOS_VIVOS.includes(s.status) && primerPagoSinConfirmar(s) ? { primerPagoEnCurso: true as const } : {}),
+      ...(s.metadata?.activarSinCobro === 'si' ? { activarSinCobro: true as const } : {}),
+      ...(s.metadata?.studioId ? { studioId: s.metadata.studioId } : {}),
+      ...(s.metadata?.cadenaId ? { cadenaId: s.metadata.cadenaId } : {}),
+      ...(s.items?.data.some(i => planDePriceId(i.price?.id) === 'CADENA') ? { planCadena: true as const } : {}),
     })),
     sesionesAbiertas: sesiones.data
       .filter(s => s.mode === 'subscription')

@@ -6,9 +6,9 @@
 
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
 import { useManager } from './contexto';
-import { Cabecera, Esqueleto, Seccion, Vacio } from './piezas';
+import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import { EMPUJE } from './recorrido';
 import { Fallo, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
@@ -18,7 +18,7 @@ import { textoEstadoClaseAlumna, type ClaseConAlumna } from '@/lib/student/alumn
 import { TEXTO_SEVERIDAD, TEXTO_ZONA, type SaludAlumna } from '@/lib/datos-salud/salud-para-instructora';
 import { MAX_CAMPO_NOTA, MAX_TEXTO_NOTA } from '@/lib/portal-instructora/nota-sesion';
 import { SEMAFORO_META } from '@/lib/ficha-clinica';
-import { fechaLarga } from '@/lib/student/formato';
+import { fechaCorta, fechaLarga } from '@/lib/student/formato';
 import { fechaEnZona } from '@/lib/student/agenda-instructora';
 
 const cuando = (c: ClaseConAlumna) => `${fechaLarga(c.fecha)} · ${c.hora}`;
@@ -32,31 +32,29 @@ export function MisClientes() {
   const vistas = (datos ?? []).filter((a) => !q || a.nombre.toLocaleLowerCase('es').includes(q));
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera titulo="Clientes" sub="Los de tus clases" />
-      <label className="gm-buscar">
-        <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar" aria-label="Buscar clientes" autoComplete="off" />
-      </label>
+      <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar clientes" />
       {error ? <Fallo error={error} reintentar={reintentar} />
         : !datos ? <Esqueleto />
           : vistas.length === 0 ? <Vacio titulo={q ? 'Nadie con ese nombre' : 'Todavía no hay clientes en tus clases'} />
             : (
-              <Seccion etiqueta="Clientes">
+              <Seccion etiqueta="Clientes" plana>
                 {vistas.map((a) => (
                   <li key={a.socioId}>
-                    <Link href={`/manager/clientes/${a.socioId}`} className="gm-fila gm-fila-boton" data-testid="mi-cliente">
+                    <Link href={`/manager/clientes/${a.socioId}`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton" data-testid="mi-cliente">
+                      <Iniciales nombre={a.nombre} />
                       <span className="gm-fila-centro">
                         <span className="gm-fila-titulo">{a.nombre}</span>
-                        <span className="gm-fila-detalle">{a.proxima ? `${a.proxima.tipo} · ${cuando(a.proxima)}` : 'Sin próxima clase contigo'}</span>
+                        <span className="gm-fila-detalle">{a.proxima ? `${a.proxima.tipo} · ${fechaCorta(a.proxima.fecha)} · ${a.proxima.hora}` : 'Sin próxima clase contigo'}</span>
                       </span>
-                      {a.primeraClase && <span className="gm-fila-dato">Primera vez</span>}
-                      <ChevronRight aria-hidden className="gm-chevron" size={18} />
+                      {a.primeraClase && <span className="gm-etiqueta" data-tono="info">Primera vez</span>}
                     </Link>
                   </li>
                 ))}
               </Seccion>
             )}
-    </main>
+    </Pantalla>
   );
 }
 
@@ -78,14 +76,14 @@ export function MiCliente({ socioId }: { socioId: string }) {
     return (
       <li key={c.sesionId}>
         {enlace
-          ? <Link href={`/manager/clase/${c.sesionId}`} className="gm-fila gm-fila-boton">{contenido}</Link>
+          ? <Link href={`/manager/clase/${c.sesionId}`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">{contenido}</Link>
           : <div className="gm-fila">{contenido}</div>}
       </li>
     );
   };
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera atras titulo={datos?.nombre ?? 'Cliente'} sub={datos?.primeraClase ? 'Aún no ha venido a ninguna clase del estudio' : null} />
       {error ? <Fallo error={error} reintentar={reintentar} />
         : datos === undefined ? <Esqueleto />
@@ -97,7 +95,7 @@ export function MiCliente({ socioId }: { socioId: string }) {
                 {datos.pasadas.length > 0 && <Seccion titulo="Clases anteriores">{datos.pasadas.map((c) => filaClase(c, false))}</Seccion>}
               </>
             )}
-    </main>
+    </Pantalla>
   );
 }
 

@@ -1,12 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decidirReactivacion, rutaReactivar, RUTA_TODOS_LOS_PLANES, type EstadoParaReactivar } from './reactivar.ts';
+import { decidirReactivacion, destinoSiBloqueado, rutaReactivar, RUTA_TODOS_LOS_PLANES, type EstadoParaReactivar } from './reactivar.ts';
 
 const BLOQUEADA: EstadoParaReactivar = { estudioId: 'studio-a', esPropietaria: true, bloqueado: true, plan: 'BASE', gratis: null };
 
 test('la dirección es la pedida: /studio/<estudio>/access_account/reactivate', () => {
   assert.equal(rutaReactivar('studio-a'), '/studio/studio-a/access_account/reactivate');
+});
+
+test('estudio cerrado: la propietaria, a reactivar; el resto del equipo, a /suscripcion; abierto o sin saberlo, a ningún sitio', () => {
+  assert.equal(destinoSiBloqueado(BLOQUEADA), rutaReactivar('studio-a'));
+  assert.equal(destinoSiBloqueado({ ...BLOQUEADA, esPropietaria: false }), '/suscripcion');
+  assert.equal(destinoSiBloqueado({ ...BLOQUEADA, estudioId: undefined }), '/suscripcion');
+  assert.equal(destinoSiBloqueado({ ...BLOQUEADA, bloqueado: false }), null);
+  assert.equal(destinoSiBloqueado(null), null);
+});
+
+test('el panel y Tentare Manager cierran con la misma regla, y Manager lo mira en todas sus pantallas', () => {
+  const leer = (rel: string) => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+  for (const rel of ['components/layout/dashboard-shell.tsx', 'components/manager/use-bloqueo.ts']) assert.match(leer(rel), /destinoSiBloqueado\(/, rel);
+  assert.match(leer('components/manager/ShellManager.tsx'), /const cerrado = useBloqueo\(sesion\);/);
 });
 
 test('con el plazo pasado, el propietario paga ahí', () => {

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { entitlementsCompletos, equipoDeXcconfig, numeroDeBuild, opcionesDeExport, pngSinAlfa, urlIcono1024 } from './compilar-estudio.ts';
+import { readFileSync } from 'node:fs';
+import { entitlementsCompletos, entitlementsDeManager, equipoDeXcconfig, manifiestoDeManager, numeroDeBuild, opcionesDeExport, pngSinAlfa, urlIcono1024 } from './compilar-estudio.ts';
 
 test('el número de build es la fecha y hora UTC, y crece', () => {
   assert.equal(numeroDeBuild(new Date('2026-10-14T07:05:00Z')), '202610140705');
@@ -63,4 +64,24 @@ test('el equipo se lee del xcconfig local', () => {
   assert.equal(equipoDeXcconfig('TENTARE_BUNDLE_ID = app.tentare\nTENTARE_TEAM_ID = ABCDE12345\n'), 'ABCDE12345');
   assert.equal(equipoDeXcconfig('TENTARE_TEAM_ID =\n'), '');
   assert.equal(equipoDeXcconfig(''), '');
+});
+
+test('la compilación de Tentare Manager lleva avisos en producción y nada de la app de la alumna', () => {
+  const buena = '<dict><key>aps-environment</key><string>production</string><key>get-task-allow</key><false/></dict>';
+  assert.deepEqual(entitlementsDeManager(buena), { ok: true, problemas: [] });
+  assert.equal(entitlementsDeManager(buena.replace('production', 'development')).ok, false);
+  assert.equal(entitlementsDeManager(`${buena}<key>com.apple.developer.applesignin</key>`).ok, false);
+  assert.equal(entitlementsDeManager(buena.replace('<false/>', '<true/>')).ok, false);
+});
+
+test('el manifiesto de privacidad de Manager quita lo que no recoge y deja lo demás', () => {
+  const original = readFileSync(new URL('../../ios/App/App/PrivacyInfo.xcprivacy', import.meta.url), 'utf8');
+  const tipos = (s: string) => [...s.matchAll(/<string>(NSPrivacyCollectedDataType(?!Purpose)\w+)<\/string>/g)].map((m) => m[1]);
+  const sobran = ['NSPrivacyCollectedDataTypePaymentInfo', 'NSPrivacyCollectedDataTypeFitness'];
+  const queda = manifiestoDeManager(original, sobran);
+  assert.deepEqual(tipos(queda), tipos(original).filter((t) => !sobran.includes(t)));
+  assert.equal(queda.split('<dict>').length, queda.split('</dict>').length);
+  assert.match(queda, /CA92\.1/);
+  // Si el original deja de declararlo, hay que volver a mirarlo: no pasa en silencio.
+  assert.throws(() => manifiestoDeManager(queda, sobran), /ya no declara/);
 });

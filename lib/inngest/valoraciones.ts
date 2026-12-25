@@ -17,6 +17,7 @@ import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { emitirValorarClase } from '@/lib/notifications/emit';
 import { limitesDeBarrido } from '@/lib/valoraciones/momento';
 import { sociasQueYaRecibenElAviso } from '@/lib/valoraciones/sin-correo';
+import { BUNDLE_MANAGER } from '@/lib/app-manager/reglas';
 import { EVENTOS } from '@/lib/notifications/eventos';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
 
@@ -239,7 +240,8 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           const userIds = pedida.lista.map(a => authDe.get(a.socio_id) ?? null).filter((id): id is string => !!id);
           if (userIds.length === 0) return { creadas, conAviso: [] as string[] };
           const [subs, prefs, estudio] = await Promise.all([
-            admin.from('push_subscription').select('user_id').eq('studio_id', studioId).in('user_id', userIds),
+            // Tentare Manager no cuenta: por ella no sale lo que alguien recibe como clienta (`suscripcionesDelAviso`).
+            admin.from('push_subscription').select('user_id').eq('studio_id', studioId).in('user_id', userIds).not('endpoint', 'like', `apns://${BUNDLE_MANAGER}/%`),
             admin.from('notification_preference').select('user_id, push, push_eventos').eq('category', 'reservas').in('user_id', userIds),
             admin.from('studios').select('avisos_push_apagados').eq('id', studioId).maybeSingle(),
           ]);

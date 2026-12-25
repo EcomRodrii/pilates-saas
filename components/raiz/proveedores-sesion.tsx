@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { AuthProvider } from '@/lib/auth-context';
 import { StudioProvider } from '@/lib/studio-context';
+import { PuertaKiosco } from './puerta-kiosco';
 
 // Los providers de sesión del panel, en su propio módulo para que
 // `proveedores-raiz.tsx` pueda cargarlos con `next/dynamic`: así su código
@@ -11,7 +12,9 @@ import { StudioProvider } from '@/lib/studio-context';
 export default function ProveedoresSesion({ children }: { children: ReactNode }) {
   return (
     <AuthProvider>
-      <StudioProvider>{children}</StudioProvider>
+      <PuertaKiosco>
+        <StudioProvider>{children}</StudioProvider>
+      </PuertaKiosco>
     </AuthProvider>
   );
 }

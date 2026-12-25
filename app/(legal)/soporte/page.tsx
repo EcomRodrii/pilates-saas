@@ -48,6 +48,12 @@ export default function Soporte() {
         los Ajustes del iPhone, en tu cuenta de Apple → Iniciar sesión con Apple.
       </p>
 
+      <p>
+        Si trabajas en un estudio, desde Tentare Manager: <strong>Más → Ajustes → Borrar mi cuenta</strong>. Se
+        borra en un mes como máximo y te avisamos por correo. Si llevas el estudio, antes te escribimos para decidir qué
+        pasa con él. Las clases y los registros del estudio se quedan en el estudio.
+      </p>
+
       <h2>Que un estudio borre tus datos</h2>
       <p>
         Si además quieres que tu estudio borre los datos que tiene de ti, pídeselo desde la app:{' '}
