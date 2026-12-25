@@ -211,6 +211,7 @@ before(async () => {
 });
 
 after(async () => {
+  console.log(`Stripe simulado · llamadas sin modelar: ${sinModelar.join(' | ') || 'ninguna'}`);
   for (const s of fixtures) {
     for (const tabla of ['reservas', 'pagos_clase', 'compras_plan_abiertas', 'recibos', 'suscripciones', 'planes_tarifa', 'sesiones', 'salas', 'tipos_clase', 'socios']) {
       await admin.from(tabla).delete().eq('studio_id', s.studioId);
