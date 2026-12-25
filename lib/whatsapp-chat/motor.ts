@@ -425,7 +425,7 @@ async function confirmarReserva(sesionId: string, p: Puertos, permitirEspera: bo
     // Solo se confirma lo que el motor devolvió confirmado.
     if (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA') {
       // El saldo que devuelve el motor después de descontar. Si no se puede leer, la confirmación sale igual, sin saldo.
-      // Si se gastó de un bono, se dice ESE saldo; el reparto de la cuota solo cuando no salió de un bono.
+      // Si se gastó de un bono con saldo, se dice ESE saldo; si no, el reparto de la cuota.
       const g = r.gastado;
       const saldo = g && g.quedan != null
         ? `Te ${g.quedan === 1 ? 'queda 1 sesión' : `quedan ${g.quedan} sesiones`} en ${g.nombre}.`

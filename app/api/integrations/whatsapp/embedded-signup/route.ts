@@ -4,7 +4,7 @@ import {
   intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas,
 } from '@/lib/whatsapp';
 import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
-import { dbGetIntegracionConfig, dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
+import { dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import * as Sentry from '@sentry/nextjs';
@@ -76,9 +76,11 @@ export async function POST(req: NextRequest) {
   }, { appId: process.env.META_APP_ID ?? null });
   // Una conexión nueva que no llega a verificarse NO pisa la que el estudio ya tiene funcionando.
   if (!verificacion.conectado) {
-    const actual = await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP');
-    if (actual?.activo && actual.config.token) {
-      return NextResponse.json({ ok: false, error: `No hemos cambiado tu conexión actual. ${verificacion.aviso ?? 'Meta no ha confirmado la nueva.'}` }, { status: 409 });
+    // Si no se puede saber si hay una, tampoco se guarda.
+    const lectura = await getSupabaseAdmin()?.from('integraciones').select('activo')
+      .eq('studio_id', sesion.studioId).eq('tipo', 'WHATSAPP').maybeSingle();
+    if (!lectura || lectura.error || lectura.data?.activo) {
+      return NextResponse.json({ ok: false, error: 'No hemos cambiado tu conexión actual: Meta no ha confirmado la nueva. Vuelve a intentarlo.' }, { status: 409 });
     }
   }
   const guardado = await dbGuardarConexionWhatsappEmbeddedSignup(sesion.studioId, {
