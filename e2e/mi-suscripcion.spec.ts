@@ -86,7 +86,8 @@ test.describe('Mi suscripción', () => {
     await page.goto('about:blank');
     await page.goto('/suscripcion#exportar-datos');
     await expect(page.getByRole('heading', { name: 'Mi suscripción' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('#exportar-datos')).toBeInViewport();
+    // Con proporción: un píxel asomando no vale.
+    await expect(page.locator('#exportar-datos')).toBeInViewport({ ratio: 0.25 });
   });
 
   test('cancelar: confirma con la fecha de fin y solo cambia con lo que dice el servidor', async ({ page }) => {

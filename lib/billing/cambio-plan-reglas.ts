@@ -4,9 +4,9 @@
 // y un complemento por línea). Puro (lo prueba `node --test`); lo aplica
 // `app/api/billing/cambiar-plan/route.ts`.
 //
-// Solo hacia Estudio: es el único cambio que el portal no puede hacer. Bajar de
-// Estudio a Founding es una suscripción de una línea y el portal lo hace solo;
-// Cadena es otra suscripción (la de la cadena) y va por el checkout.
+// Solo hacia Estudio. El portal tal como está configurado no deja cambiar de
+// plan, así que bajar de Estudio a Founding pasa por soporte; Cadena es otra
+// suscripción (la de la cadena) y va por el checkout.
 import type { EstudioConPlan, Plan } from './entitlements.ts';
 
 export type MotivoNoCambioPlan = 'cadena' | 'sin-suscripcion' | 'impago' | 'ya-lo-tiene' | 'destino' | 'baja-programada' | 'revisar';

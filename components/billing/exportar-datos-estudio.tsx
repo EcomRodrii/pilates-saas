@@ -54,6 +54,7 @@ export function ExportarDatosEstudio({ id, className, sinCabecera = false }: {
     if (!id || !bloque?.parentElement || window.location.hash !== `#${id}`) return;
     const saltar = () => bloque.scrollIntoView({ block: 'start' });
     saltar();
+    if (typeof ResizeObserver === 'undefined') return;
     const observador = new ResizeObserver(saltar);
     observador.observe(bloque.parentElement);
     const gestos = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
