@@ -810,6 +810,16 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
               )}
             </button>
             <p className="mt-3 text-center text-[13px] leading-[18px] text-t-secondary">{lineaPlan}</p>
+            {/* Si el JavaScript no llega (mala red), el botón se quedaría mudo:
+                a los 15 s se dice. Solo CSS, porque en ese caso no hay React. */}
+            {!listo && (
+              <>
+                <style>{'@keyframes alta-tarda{to{visibility:visible}}'}</style>
+                <p className="fixed inset-x-4 bottom-4 z-50 rounded-lg bg-t-inverse px-4 py-3 text-center text-[13px] text-t-on-inverse" style={{ visibility: 'hidden', animation: 'alta-tarda 0s linear 15s forwards' }}>
+                  La página está tardando. Si no responde, <a href="" className="font-medium underline">recárgala</a>.
+                </p>
+              </>
+            )}
           </form>
 
           {/* Se abren aparte: lo escrito sigue aquí (la contraseña no se guarda en ningún sitio). */}
