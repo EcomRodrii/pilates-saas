@@ -1,8 +1,8 @@
 'use client';
 
 // Las hojas de Tentare Manager, todas sobre `<dialog>` nativo: foco dentro, Esc cierra y el fondo no se toca
-// mientras están abiertas. Cuatro formas: acciones de una fila, confirmación, hoja completa y panel de arriba.
-// Las que suben desde abajo se cierran también tirando de ellas; siempre hay además un botón.
+// mientras están abiertas. Cinco formas: acciones de una fila, confirmación, hoja completa, panel de arriba y el
+// menú que sale de un título. Las que suben desde abajo se cierran también tirando de ellas; siempre hay además un botón.
 
 import { Component, useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
@@ -13,7 +13,7 @@ class Quieto extends Component<{ vivo: boolean; children: ReactNode }> {
   render() { return this.props.children; }
 }
 
-type Forma = 'acciones' | 'alerta' | 'completa' | 'panel';
+type Forma = 'acciones' | 'alerta' | 'completa' | 'panel' | 'menu';
 
 function Dialogo({ abierta, forma, etiqueta, alCerrar, children }: {
   abierta: boolean; forma: Forma; etiqueta: string; alCerrar: () => void; children: ReactNode;
@@ -39,12 +39,15 @@ function Dialogo({ abierta, forma, etiqueta, alCerrar, children }: {
   );
 }
 
-/** Mueve la hoja con el dedo; `null` la devuelve a su sitio (o a donde la lleve su animación). */
+/** Mueve la hoja con el dedo (y el velo se aclara con ella); `null` la devuelve a su sitio, o a donde la lleve su animación. */
 function llevar(zona: HTMLElement, y: number | null): void {
   const hoja = zona.closest('dialog');
   if (!hoja) return;
   hoja.style.transition = y === null ? '' : 'none';
   hoja.style.translate = y === null ? '' : `0 ${y}px`;
+  hoja.toggleAttribute('data-tirando', y !== null);
+  if (y === null) hoja.style.removeProperty('--gm-tirado');
+  else hoja.style.setProperty('--gm-tirado', String(Math.min(1, y / Math.max(1, hoja.offsetHeight))));
 }
 
 /** La zona de la que se tira hacia abajo para cerrar. Sigue al dedo; un tirón corto y rápido también vale. */
@@ -81,8 +84,10 @@ export interface AccionHoja { texto: string; peligro?: boolean; icono?: ReactNod
  * Lo que se puede hacer con una fila, y «Cancelar». Con `confirmar`, la misma pregunta en el centro de la pantalla:
  * para lo que no tiene vuelta atrás.
  */
-export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar, textoCerrar = 'Cancelar', confirmar }: {
+export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar, textoCerrar = 'Cancelar', confirmar, children }: {
   abierta: boolean; titulo: string; sub?: string; acciones: AccionHoja[]; alCerrar: () => void;
+  /** El detalle de la fila, entre el título y lo que se puede hacer con ella. */
+  children?: ReactNode;
   /** Para cuando «Cancelar» sería ambiguo (la propia acción es cancelar algo). */
   textoCerrar?: string;
   confirmar?: boolean;
@@ -113,8 +118,9 @@ export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar, textoCe
             {sub && <p className="gm-hoja-sub">{sub}</p>}
           </div>
         </Agarre>
-        {acciones.map((a) => (
-          <button key={a.texto} type="button" className="gm-hoja-accion" data-peligro={a.peligro || undefined} onClick={() => elegir(a)}>
+        {children}
+        {acciones.map((a, i) => (
+          <button key={`${i}-${a.texto}`} type="button" className="gm-hoja-accion" data-peligro={a.peligro || undefined} onClick={() => elegir(a)}>
             {a.icono}
             {a.texto}
           </button>
@@ -154,6 +160,15 @@ export function PanelArriba({ abierta, etiqueta, alCerrar, children }: { abierta
   return (
     <Dialogo abierta={abierta} forma="panel" etiqueta={etiqueta} alCerrar={alCerrar}>
       <ul className="gm-panel">{children}</ul>
+    </Dialogo>
+  );
+}
+
+/** Sale del título de la pantalla y crece desde él: cambiar entre las secciones del estudio. */
+export function MenuDelTitulo({ abierta, etiqueta, alCerrar, children }: { abierta: boolean; etiqueta: string; alCerrar: () => void; children: ReactNode }) {
+  return (
+    <Dialogo abierta={abierta} forma="menu" etiqueta={etiqueta} alCerrar={alCerrar}>
+      <ul className="gm-menu-cristal">{children}</ul>
     </Dialogo>
   );
 }

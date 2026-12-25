@@ -7,20 +7,22 @@
 import { useLayoutEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, Search, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 import { enCurso } from '@/lib/gestion/agenda-reglas';
 import { iniciales } from '@/lib/mensajeria/presentacion';
-import { EMPUJE, vieneDeVuelta, volver } from './recorrido';
+import { MenuDelTitulo } from './hojas';
+import { EMPUJE, FUNDIDO, vieneDeVuelta, volver } from './recorrido';
+import type { Pestana } from './pestanas';
 import type { ClaseGestion } from '@/lib/gestion/cliente';
 
-/** Una pantalla. Al entrar con `EMPUJE` llega desde la derecha y la de antes se aparta; lo demás cambia en seco. */
+/** Una pantalla. Con `EMPUJE` llega desde la derecha y la de antes se aparta; con `FUNDIDO` se funden; lo demás cambia en seco. */
 export function Pantalla({ children, clase }: { children: ReactNode; clase?: string }) {
   const [vuelve] = useState(vieneDeVuelta);
   return (
     <ViewTransition
-      enter={{ [EMPUJE[0]]: 'gm-entra', default: 'none' }}
-      exit={{ [EMPUJE[0]]: 'gm-sale', default: 'none' }}
+      enter={{ [EMPUJE[0]]: 'gm-entra', [FUNDIDO[0]]: 'gm-aflora', default: 'none' }}
+      exit={{ [EMPUJE[0]]: 'gm-sale', [FUNDIDO[0]]: 'gm-se-funde', default: 'none' }}
       default="none"
     >
       <main className={clase ? `gm-pantalla ${clase}` : 'gm-pantalla'} data-vuelve={vuelve || undefined}>{children}</main>
@@ -28,9 +30,12 @@ export function Pantalla({ children, clase }: { children: ReactNode; clase?: str
   );
 }
 
-/** Título de la pantalla y, a la derecha, sus acciones juntas en una píldora. Con `atras`, la de dentro: flecha y título pequeño. */
-export function Cabecera({ titulo, sub, atras, accion }: {
-  titulo: string; sub?: string | null; atras?: boolean; accion?: ReactNode;
+/**
+ * Título de la pantalla y, a la derecha, sus acciones juntas en una píldora. Con `atras`, la de dentro: flecha y título
+ * pequeño. Con `secciones`, el título se pulsa y deja saltar a las otras.
+ */
+export function Cabecera({ titulo, sub, atras, accion, secciones }: {
+  titulo: string; sub?: string | null; atras?: boolean; accion?: ReactNode; secciones?: readonly Pestana[];
 }) {
   const router = useRouter();
   return (
@@ -41,11 +46,36 @@ export function Cabecera({ titulo, sub, atras, accion }: {
         </button>
       )}
       <div className="gm-cabecera-texto">
-        <h1 className="gm-titulo">{titulo}</h1>
+        {secciones && secciones.length > 1 ? <TituloConMenu titulo={titulo} secciones={secciones} /> : <h1 className="gm-titulo">{titulo}</h1>}
         {sub && <p className="gm-sub">{sub}</p>}
       </div>
       {accion && <div className="gm-capsula">{accion}</div>}
     </header>
+  );
+}
+
+function TituloConMenu({ titulo, secciones }: { titulo: string; secciones: readonly Pestana[] }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <>
+      <h1 className="gm-titulo">
+        <button type="button" className="gm-titulo-boton" aria-haspopup="dialog" aria-expanded={abierto} onClick={() => setAbierto(true)}>
+          <span>{titulo}</span>
+          <span className="gm-titulo-flecha" aria-hidden><ChevronDown size={16} strokeWidth={2.4} /></span>
+        </button>
+      </h1>
+      <MenuDelTitulo abierta={abierto} etiqueta="Cambiar de sección" alCerrar={() => setAbierto(false)}>
+        {secciones.map(({ href, texto, Icono }) => (
+          <li key={href}>
+            {texto === titulo ? (
+              <button type="button" className="gm-panel-fila" aria-pressed onClick={() => setAbierto(false)}>
+                <Icono aria-hidden size={20} /><span className="gm-fila-centro">{texto}</span><Check aria-hidden size={18} className="gm-check" />
+              </button>
+            ) : <Link href={href} transitionTypes={FUNDIDO} className="gm-panel-fila"><Icono aria-hidden size={20} /><span className="gm-fila-centro">{texto}</span></Link>}
+          </li>
+        ))}
+      </MenuDelTitulo>
+    </>
   );
 }
 

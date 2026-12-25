@@ -8,7 +8,8 @@
 // SIGUEN INTACTOS. Solo se desconectan del flujo principal para que el
 // usuario no sepa que existen.
 //
-//   · Kiosko    → /kiosk/*            (pantalla de check-in en tablet)
+//   · Kiosko    → /kiosk/*            (pantalla de check-in en tablet; el de ahora es el modo
+//                 kiosco de Manager, con QR y la sesión del equipo: components/manager/Kiosco.tsx)
 //   · VOD       → /ondemand  +  el "Vídeos" del portal de socias
 //   · Chat      → /chat               (chat de equipo — RLS roto D2 + no es la cuña)
 //   · Network   → /network/buscar, /vacantes, /favoritas, /mensajes, /comparar y

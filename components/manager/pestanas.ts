@@ -1,5 +1,5 @@
 // Las secciones de Manager para quien ha entrado: las mismas en la barra de abajo y en el menú.
-import { CalendarDays, DoorOpen, Menu, Sun, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, DoorOpen, IdCard, Menu, Sun, Users, Wallet, type LucideIcon } from 'lucide-react';
 import type { SesionGestion } from '@/lib/gestion/cliente';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 
@@ -15,5 +15,15 @@ export function pestanasDe(sesion: SesionGestion): Pestana[] {
     { href: '/manager/agenda', texto: 'Agenda', Icono: CalendarDays },
     ...(clientes || sesion.rol === 'INSTRUCTOR' ? [{ href: '/manager/clientes', texto: 'Clientes', Icono: Users }] : []),
     { href: MENU_MANAGER, texto: 'Más', Icono: Menu },
+  ];
+}
+
+/** Lo de quien lleva el estudio. Fuera de la barra (son de mirar, no de cada clase): en el menú y en el título de cada una. */
+export function seccionesDelEstudio(sesion: SesionGestion): Pestana[] {
+  const { negocio, personal } = sesion.capacidades;
+  return [
+    ...(negocio ? [{ href: '/manager/cobros', texto: 'Cobros', Icono: Wallet }] : []),
+    ...(personal ? [{ href: '/manager/equipo', texto: 'Equipo', Icono: IdCard }] : []),
+    ...(negocio ? [{ href: '/manager/informes', texto: 'Informes', Icono: ChartNoAxesColumn }] : []),
   ];
 }

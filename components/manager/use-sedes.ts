@@ -18,13 +18,17 @@ let copia: { userId: string; sedes: SedeGestion[] } | null = null;
 export function useSedes() {
   const { sesion } = useManager();
   const [sedes, setSedes] = useState<SedeGestion[]>(() => (copia?.userId === sesion.userId ? copia.sedes : []));
+  /** `fallo`: no se han podido leer. Nunca vienen vacías: la sede abierta está siempre. */
+  const [lectura, setLectura] = useState<'leyendo' | 'ok' | 'fallo'>('leyendo');
   const [cambiando, setCambiando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
     void leerSedes().then((s) => {
-      if (!vivo || s.length === 0) return;
+      if (!vivo) return;
+      setLectura(s.length > 0 ? 'ok' : 'fallo');
+      if (s.length === 0) return;
       copia = { userId: sesion.userId, sedes: s };
       setSedes(s);
     });
@@ -43,5 +47,5 @@ export function useSedes() {
     if (!ok) { setCambiando(null); setError('No se ha podido cambiar de sede. Vuelve a intentarlo.'); }
   };
 
-  return { sedes, cambiando, error, elegir };
+  return { sedes, lectura, cambiando, error, elegir };
 }

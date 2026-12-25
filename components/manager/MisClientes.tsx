@@ -18,7 +18,7 @@ import { textoEstadoClaseAlumna, type ClaseConAlumna } from '@/lib/student/alumn
 import { TEXTO_SEVERIDAD, TEXTO_ZONA, type SaludAlumna } from '@/lib/datos-salud/salud-para-instructora';
 import { MAX_CAMPO_NOTA, MAX_TEXTO_NOTA } from '@/lib/portal-instructora/nota-sesion';
 import { SEMAFORO_META } from '@/lib/ficha-clinica';
-import { fechaLarga } from '@/lib/student/formato';
+import { fechaCorta, fechaLarga } from '@/lib/student/formato';
 import { fechaEnZona } from '@/lib/student/agenda-instructora';
 
 const cuando = (c: ClaseConAlumna) => `${fechaLarga(c.fecha)} · ${c.hora}`;
@@ -46,7 +46,7 @@ export function MisClientes() {
                       <Iniciales nombre={a.nombre} />
                       <span className="gm-fila-centro">
                         <span className="gm-fila-titulo">{a.nombre}</span>
-                        <span className="gm-fila-detalle">{a.proxima ? `${a.proxima.tipo} · ${cuando(a.proxima)}` : 'Sin próxima clase contigo'}</span>
+                        <span className="gm-fila-detalle">{a.proxima ? `${a.proxima.tipo} · ${fechaCorta(a.proxima.fecha)} · ${a.proxima.hora}` : 'Sin próxima clase contigo'}</span>
                       </span>
                       {a.primeraClase && <span className="gm-etiqueta" data-tono="info">Primera vez</span>}
                     </Link>

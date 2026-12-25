@@ -1,8 +1,8 @@
 'use client';
 
 // La agenda de Tentare Manager: una semana arriba (como el Calendario de iOS) y las clases del día elegido.
-// El equipo ve la sede entera (y crea una clase puntual con «+»); el instructor, las suyas y, aparte,
-// el calendario general del estudio en solo lectura.
+// El equipo ve la sede entera (y crea una clase puntual con «+»); el instructor, las suyas (y crea la suya, si el estudio
+// le deja) y, aparte, el calendario general del estudio en solo lectura.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
@@ -45,6 +45,7 @@ export function Agenda() {
   const anio = dia.slice(0, 4) === hoy.slice(0, 4) ? '' : ` ${dia.slice(0, 4)}`;
   const { equipo, llegadas } = sesion.capacidades;
   const general = !equipo && ambito === 'estudio';
+  const crea = equipo || sesion.creaClases;
 
   const semana = (
     <div className="gm-semana" role="group" aria-label="Semana">
@@ -78,7 +79,7 @@ export function Agenda() {
             <button type="button" className="gm-icono" aria-label="Semana siguiente" onClick={() => setDia(addDias(lunes, 7))}>
               <ChevronRight aria-hidden size={22} />
             </button>
-            {equipo && (
+            {crea && (
               <button type="button" className="gm-icono" onClick={() => setNueva(true)}>
                 <Plus aria-hidden size={22} />
                 <span className="sr-only">Nueva clase</span>
@@ -115,7 +116,7 @@ export function Agenda() {
           ))}
         </Seccion>
       )}
-      {sesion.capacidades.equipo && (
+      {crea && (
         <HojaClase
           modo={nueva ? { tipo: 'crear', fecha: dia < hoy ? hoy : dia, ...(dia < hoy ? { nota: 'Ese día ya ha pasado: se propone hoy.' } : {}) } : null}
           alCerrar={() => setNueva(false)}

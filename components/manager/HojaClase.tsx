@@ -1,10 +1,11 @@
 'use client';
 
-// Crear una clase puntual o mover la hora/sala de una (solo el equipo). Una hoja inferior, sin pasos: los
-// campos justos y un botón. Las series, las plazas fijas, los precios y cancelar siguen en el panel.
+// Crear una clase puntual (el equipo; o el instructor la suya, si el estudio le deja) o mover la hora/sala de una (solo el
+// equipo). Una hoja inferior, sin pasos: los campos justos y un botón. Las series, las plazas fijas, los precios y cancelar siguen en el panel.
 // Lo que se enseña al terminar es lo que el servidor contesta (avisos por correo y en la app, por separado; si el aviso falló), no lo pedido.
 
 import { useEffect, useState } from 'react';
+import { useManager } from './contexto';
 import { HojaCompleta } from './hojas';
 import {
   crearClasePuntualGestion, leerOpcionesClase, moverClaseGestionCliente,
@@ -32,8 +33,10 @@ export function textoTrasGuardar(r: Extract<ResultadoClase, { ok: true }>, mover
 export function HojaClase({ modo, alCerrar, alGuardar }: {
   modo: Modo | null; alCerrar: () => void; alGuardar: (texto: string) => void;
 }) {
+  const { sesion } = useManager();
+  const { equipo } = sesion.capacidades;
   const [opciones, setOpciones] = useState<OpcionesClase | null>(null);
-  const [fallaOpciones, setFallaOpciones] = useState(false);
+  const [fallaOpciones, setFallaOpciones] = useState<string | null>(null);
   const [tipoId, setTipoId] = useState('');
   const [salaId, setSalaId] = useState('');
   const [instructorId, setInstructorId] = useState('');
@@ -63,18 +66,19 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
   useEffect(() => {
     if (!abierta || opciones) return;
     let vivo = true;
-    void leerOpcionesClase().then((o) => {
+    void leerOpcionesClase(sesion).then((o) => {
       if (!vivo) return;
-      if (!o) { setFallaOpciones(true); return; }
-      setFallaOpciones(false);
+      if (o === 'no-puede') { setFallaOpciones('Tu estudio no deja que los instructores creen clases.'); return; }
+      if (!o) { setFallaOpciones('No hemos podido cargar los datos. Cierra y vuelve a abrir.'); return; }
+      setFallaOpciones(null);
       setOpciones(o);
     });
     return () => { vivo = false; };
-  }, [abierta, opciones]);
+  }, [abierta, opciones, sesion]);
 
   const crear = modo?.tipo === 'crear';
   const listo = crear
-    ? Boolean(tipoId && salaId && instructorId && fecha && hora)
+    ? Boolean(tipoId && salaId && (instructorId || !equipo) && fecha && hora)
     : Boolean(fecha && hora);
 
   async function guardar() {
@@ -82,7 +86,7 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
     setGuardando(true);
     setError(null);
     const r = modo.tipo === 'crear'
-      ? await crearClasePuntualGestion({ tipoClaseId: tipoId, salaId, instructorId, fecha, hora })
+      ? await crearClasePuntualGestion(sesion, { tipoClaseId: tipoId, salaId, instructorId, fecha, hora })
       : await moverClaseGestionCliente({
         sesionId: modo.sesionId,
         ...(fecha !== modo.fecha || hora !== modo.hora ? { fecha, hora } : {}),
@@ -110,7 +114,7 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
     >
       <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
         {fallaOpciones && !opciones ? (
-          <p className="gm-aviso" role="alert">No hemos podido cargar los datos. Cierra y vuelve a abrir.</p>
+          <p className="gm-aviso" role="alert">{fallaOpciones}</p>
         ) : (
           <div className="gm-campos">
             {crear && (
@@ -121,12 +125,14 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
                     {opciones?.tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
                   </select>
                 </label>
-                <label className="gm-campo">Instructora
-                  <select value={instructorId} onChange={(e) => setInstructorId(e.target.value)} disabled={!opciones}>
-                    <option value="">Elige…</option>
-                    {opciones?.instructoras.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
-                  </select>
-                </label>
+                {equipo && (
+                  <label className="gm-campo">Instructora
+                    <select value={instructorId} onChange={(e) => setInstructorId(e.target.value)} disabled={!opciones}>
+                      <option value="">Elige…</option>
+                      {opciones?.instructoras.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                    </select>
+                  </label>
+                )}
               </>
             )}
             <label className="gm-campo">Sala

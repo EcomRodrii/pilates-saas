@@ -14,7 +14,7 @@
 //
 // Puro, sin I/O ni alias `@/`: lo prueba `node --test`.
 
-import { puedeGestionarCalendario, puedeGestionarClientas, puedeVerFinanzas } from '../permisos-reglas.ts';
+import { puedeGestionarCalendario, puedeGestionarClientas, puedeGestionarEquipo, puedeVer, puedeVerFinanzas } from '../permisos-reglas.ts';
 import { ventanaLista } from '../student/agenda-instructora.ts';
 import { instructoraPuedeTocar, type EstadoFila } from '../asistencia/lista-clase.ts';
 
@@ -37,6 +37,10 @@ export interface Capacidades {
   abrirPanel: boolean;
   /** Hoy en modo «Llegadas»: clase de ahora y siguiente, sin cifras de negocio. */
   llegadas: boolean;
+  /** Cobros e Informes: quien en el panel ve el dinero Y los informes, o sea la propietaria. */
+  negocio: boolean;
+  /** El equipo: quién trabaja, sus fichas y las clases por cubrir. Propietaria y gerencia. */
+  personal: boolean;
 }
 
 export function tipoDeActor(rol: RolGestion): TipoActor {
@@ -52,6 +56,8 @@ export function capacidadesDe(rol: RolGestion): Capacidades {
     verDinero: puedeVerFinanzas(rol),
     abrirPanel: equipo,
     llegadas: rol === 'RECEPCION',
+    negocio: puedeVerFinanzas(rol) && puedeVer(rol, '/informes'),
+    personal: puedeGestionarEquipo(rol),
   };
 }
 

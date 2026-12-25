@@ -46,8 +46,41 @@ export function guardarCache<T>(almacen: Escritor | null, clave: string, datos: 
   try { almacen.setItem(clave, JSON.stringify({ en: ahora, datos } satisfies Guardado<T>)); } catch { /* sin sitio */ }
 }
 
-/** Borra todo lo de Manager (de cualquier persona y sede). */
+/** Lo último leído mientras la app sigue abierta: volver a una pantalla la enseña al momento y se pone al día por detrás.
+ *  Vive en la memoria y nunca en el dispositivo, así que vale también para lo que no se guarda (nombres, dinero). */
+const recientes = new Map<string, Guardado<unknown>>();
+/** Pasado esto, mejor el hueco de carga que una cifra de hace rato. */
+export const RECIENTE_MS = 10 * 60_000;
+
+export function recordar<T>(clave: string, datos: T, ahora: number): void {
+  recientes.set(clave, { en: ahora, datos });
+}
+
+export function reciente<T>(clave: string, ahora: number): Guardado<T> | null {
+  const g = recientes.get(clave);
+  return g && ahora - g.en <= RECIENTE_MS ? g as Guardado<T> : null;
+}
+
+/** Donde supabase-js guarda la sesión del panel (la de la clienta, `sb-portal-auth`, no). */
+const CLAVE_AUTH = /^sb-[a-z0-9-]+-auth-token$/i;
+
+/** De quién es la sesión guardada, para cuando auth no la puede dar: caducada y sin red para renovarla. */
+export function usuarioDeLaSesion(almacen: (Pick<Storage, 'getItem'> & Recorrible) | null): string | null {
+  if (!almacen) return null;
+  try {
+    for (let i = 0; i < almacen.length; i++) {
+      const k = almacen.key(i);
+      if (!k || !CLAVE_AUTH.test(k)) continue;
+      const id = (JSON.parse(almacen.getItem(k) ?? 'null') as { user?: { id?: unknown } } | null)?.user?.id;
+      if (typeof id === 'string') return id;
+    }
+  } catch { /* modo privado, o no es lo que esperábamos */ }
+  return null;
+}
+
+/** Borra todo lo de Manager (de cualquier persona y sede), también lo de la memoria. */
 export function vaciarCache(almacen: Recorrible | null): void {
+  recientes.clear();
   if (!almacen) return;
   try {
     const claves: string[] = [];

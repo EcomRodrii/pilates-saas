@@ -49,7 +49,8 @@ export default function Contenido() {
           «La cubro» y «No puedo».
         </li>
         <li>
-          <strong>Agenda</strong> — sus clases y, aparte, el calendario de todo el estudio, solo para mirar.
+          <strong>Agenda</strong> — sus clases y, aparte, el calendario de todo el estudio, solo para mirar. Si lo
+          permites en Configuración &gt; Mi equipo, con «+» crea sus propias clases.
         </li>
         <li>
           <strong>Clientes</strong> — los de sus propias clases, del último mes y el mes que viene.
@@ -74,8 +75,8 @@ export default function Contenido() {
 
       <h2 style={h2}>Lo que sigue en la app del estudio</h2>
       <p>
-        Los mensajes con sus clientes, crear clases propias (si lo permites) y sus valoraciones todavía están en la
-        app de tu estudio, en la dirección de tu estudio terminada en <strong>/equipo</strong>.
+        Los mensajes con sus clientes y sus valoraciones todavía están en la app de tu estudio, en la dirección de tu
+        estudio terminada en <strong>/equipo</strong>.
       </p>
 
       <h2 style={h2}>Su tarifa la sigues poniendo tú</h2>

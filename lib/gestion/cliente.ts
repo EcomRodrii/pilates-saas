@@ -12,6 +12,8 @@
 // cliente del portal, y dos clientes de auth leyendo la misma URL ya dieron un fallo de acceso
 // intermitente (ver `lib/auth/rutas-retorno-auth-staff.ts`).
 
+import { isAuthRetryableFetchError } from '@supabase/auth-js';
+import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/db/supabase';
 import { mensajeSeguro } from '@/lib/errores';
 import type { Capacidades, RolGestion, AccionLista } from '@/lib/gestion/actor-reglas';
@@ -33,6 +35,8 @@ export interface SesionGestion {
   capacidades: Capacidades;
   /** El estudio usa el control de acceso con QR: se ofrece «Escanear». */
   qrAcceso: boolean;
+  /** Puede poner una clase en la agenda: el equipo, o el instructor si su estudio le deja. */
+  creaClases: boolean;
 }
 
 /** Por qué no se pudo leer: decide qué se enseña (entrar otra vez, sin conexión o «vuelve a intentarlo»). */
@@ -45,13 +49,18 @@ export class ErrorGestion extends Error {
 const SESION_CADUCADA = 'Tu sesión ha caducado. Vuelve a entrar.';
 const SIN_RED_AL_MARCAR = 'Sin conexión: no se ha guardado.';
 
-async function token(): Promise<string | null> {
-  const { data: { session } } = await supabase.auth.getSession();
-  return session?.access_token ?? null;
+/**
+ * La sesión de este dispositivo. ⚠️ Con el token caducado y sin red, auth contesta `null` aunque siga guardada y valga
+ * (como en `lib/auth-context.tsx`): eso no es «sin sesión», y mandar a entrar otra vez sería echar a quien está dentro.
+ */
+export async function leerSesionGuardada(): Promise<Session | null> {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (!session && isAuthRetryableFetchError(error)) throw new ErrorGestion('sin-red');
+  return session;
 }
 
 export async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
-  const t = await token();
+  const t = (await leerSesionGuardada())?.access_token;
   if (!t) throw new ErrorGestion('sin-sesion');
   try {
     return await fetch(ruta, {
@@ -62,6 +71,21 @@ export async function llamar(ruta: string, init: RequestInit = {}): Promise<Resp
     });
   } catch {
     throw new ErrorGestion('sin-red');
+  }
+}
+
+/** Con una red que no contesta, más es quedarse sin decir nada. */
+const ESPERA_MS = 15_000;
+
+/** Una petición y la lectura de su respuesta, con ese límite: pasado, es como no tener red. */
+async function conLimite<T>(ruta: string, init: RequestInit = {}): Promise<{ res: Response; d: T | null }> {
+  const abortar = new AbortController();
+  const corte = setTimeout(() => abortar.abort(), ESPERA_MS);
+  try {
+    const res = await llamar(ruta, { ...init, signal: abortar.signal });
+    return { res, d: await res.json().catch(() => null) as T | null };
+  } finally {
+    clearTimeout(corte);
   }
 }
 
@@ -78,11 +102,13 @@ export type EstadoSesionGestion =
 
 /** Quién ha entrado, en qué sede y qué puede hacer. Lo primero que lee la app. */
 export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return { tipo: 'sin-sesion' };
+  let session: Session | null;
   let res: Response;
+  let d: Partial<Omit<SesionGestion, 'userId'>> & { error?: string } | null;
   try {
-    res = await llamar('/api/gestion/sesion');
+    session = await leerSesionGuardada();
+    if (!session) return { tipo: 'sin-sesion' };
+    ({ res, d } = await conLimite('/api/gestion/sesion'));
   } catch (e) {
     return { tipo: e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? 'sin-sesion' : 'sin-red' };
   }
@@ -90,13 +116,15 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
     // El servidor dice lo mismo a un token caducado que a una cuenta sin equipo. Mandar al login a la
     // segunda sería un bucle (el login ve la sesión y la devuelve aquí): se pregunta a auth quién es.
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error } = await supabase.auth.getUser();
+      // Auth saturado o caído no es «sin sesión»: el login la vería viva y devolvería aquí, una y otra vez.
+      const estado = error?.status ?? 0;
+      if (!user && (isAuthRetryableFetchError(error) || estado === 429 || estado >= 500)) return { tipo: 'sin-red' };
       return { tipo: user ? 'sin-acceso' : 'sin-sesion' };
     } catch {
       return { tipo: 'sin-red' };
     }
   }
-  const d = await res.json().catch(() => null) as Partial<Omit<SesionGestion, 'userId'>> & { error?: string } | null;
   if (res.status === 403 && d?.error === 'doble_factor_requerido') return { tipo: 'doble-factor' };
   if (!res.ok || !d?.rol || !d.studioId || !d.capacidades) return { tipo: 'error' };
   return {
@@ -110,6 +138,7 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
       nombre: d.nombre ?? '',
       capacidades: d.capacidades,
       qrAcceso: d.qrAcceso === true,
+      creaClases: d.creaClases === true,
     },
   };
 }
@@ -177,19 +206,19 @@ export async function marcarEnLista(
   return { ok: true, estado: d.estado as EstadoEnLista, ...(typeof d.aviso === 'string' && d.aviso ? { aviso: d.aviso } : {}) };
 }
 
-/** Una petición del escáner: la sesión caducada y la falta de red se distinguen de un «no» del servidor. */
+/** Una petición del escáner: la sesión caducada y la falta de red (o que no conteste) se distinguen de un «no» del servidor. */
 async function pedirAcceso<T>(
   ruta: string, cuerpo: unknown, respaldo: string, sinRed: string, valida: (d: T) => boolean = () => true,
 ): Promise<RespuestaAcceso<T>> {
   let res: Response;
+  let d: (T & { error?: unknown }) | null;
   try {
-    res = await post(ruta, cuerpo);
+    ({ res, d } = await conLimite(ruta, { method: 'POST', body: JSON.stringify(cuerpo) }));
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
     return { ok: false, error: sinRed };
   }
   if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
-  const d = await res.json().catch(() => null) as (T & { error?: unknown }) | null;
   if (!res.ok || !d || !valida(d)) return { ok: false, error: mensajeSeguro(d?.error, respaldo) };
   return { ok: true, datos: d };
 }
@@ -271,21 +300,29 @@ export async function guardarSedeActiva(userId: string, studioId: string): Promi
   return !error;
 }
 
-// ── Clases: crear una puntual y mover hora o sala (solo el equipo; la ruta lo vuelve a comprobar) ──────────
+// ── Clases: crear una puntual (el equipo, la de cualquiera; el instructor, la suya si el estudio le deja) y mover
+// hora o sala (solo el equipo). La ruta de cada uno lo vuelve a comprobar ──────────
 
 export interface OpcionesClase {
   tipos: { id: string; nombre: string; duracionMin: number }[];
   salas: { id: string; nombre: string }[];
+  /** Vacío para el instructor: su clase va siempre a su nombre. */
   instructoras: { id: string; nombre: string }[];
 }
 
-export async function leerOpcionesClase(): Promise<OpcionesClase | null> {
+/** `no-puede`: el estudio ya no deja al instructor crear sus clases (al abrir la app sí). */
+export async function leerOpcionesClase(s: SesionGestion): Promise<OpcionesClase | 'no-puede' | null> {
+  const { equipo } = s.capacidades;
   try {
-    const res = await post('/api/gestion/clase', { accion: 'opciones' });
+    const res = await (equipo
+      ? post('/api/gestion/clase', { accion: 'opciones' })
+      : post('/api/portal/instructora/clases', { slug: s.slug, accion: 'opciones' }));
     if (!res.ok) return null;
-    const d = await res.json().catch(() => null) as Partial<OpcionesClase> | null;
-    if (!d || !Array.isArray(d.tipos) || !Array.isArray(d.salas) || !Array.isArray(d.instructoras)) return null;
-    return { tipos: d.tipos, salas: d.salas, instructoras: d.instructoras };
+    const d = await res.json().catch(() => null) as Partial<OpcionesClase> & { puedeCrear?: boolean } | null;
+    if (!equipo && d?.puedeCrear === false) return 'no-puede';
+    if (!d || !Array.isArray(d.tipos) || !Array.isArray(d.salas)) return null;
+    if (!equipo) return { tipos: d.tipos, salas: d.salas, instructoras: [] };
+    return Array.isArray(d.instructoras) ? { tipos: d.tipos, salas: d.salas, instructoras: d.instructoras } : null;
   } catch {
     return null;
   }
@@ -295,10 +332,10 @@ export type ResultadoClase =
   | { ok: true; sesionId: string; porCorreo: number; enApp: number; sinCorreo: number; avisoFallido: boolean; sinCambios: boolean }
   | { ok: false; error: string; sesionCaducada?: boolean };
 
-async function escribirClase(cuerpo: Record<string, unknown>): Promise<ResultadoClase> {
+async function escribirClase(cuerpo: Record<string, unknown>, ruta = '/api/gestion/clase'): Promise<ResultadoClase> {
   let res: Response;
   try {
-    res = await post('/api/gestion/clase', cuerpo);
+    res = await post(ruta, cuerpo);
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
     return { ok: false, error: SIN_RED_AL_MARCAR };
@@ -310,8 +347,12 @@ async function escribirClase(cuerpo: Record<string, unknown>): Promise<Resultado
   return { ok: true, sesionId: d.sesionId ?? '', porCorreo: d.porCorreo ?? 0, enApp: d.enApp ?? 0, sinCorreo: d.sinCorreo ?? 0, avisoFallido: d.avisoFallido === true, sinCambios: d.sinCambios === true };
 }
 
-export const crearClasePuntualGestion = (c: { tipoClaseId: string; salaId: string; instructorId: string; fecha: string; hora: string }) =>
-  escribirClase({ accion: 'crear', ...c });
+/** `instructorId`, solo el equipo: al instructor lo pone el servidor desde su sesión. */
+export const crearClasePuntualGestion = (
+  s: SesionGestion, { instructorId, ...c }: { tipoClaseId: string; salaId: string; instructorId: string; fecha: string; hora: string },
+) => (s.capacidades.equipo
+  ? escribirClase({ accion: 'crear', instructorId, ...c })
+  : escribirClase({ slug: s.slug, accion: 'crear', ...c }, '/api/portal/instructora/clases'));
 
 export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; hora?: string; salaId?: string }) =>
   escribirClase({ accion: 'mover', ...c });

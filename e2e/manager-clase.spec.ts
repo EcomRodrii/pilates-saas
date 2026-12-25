@@ -9,7 +9,8 @@ import { clase, fmtDia, foto, json, montar } from './manager-sembrado';
 //   2. Un rechazo del servidor (choque de sala) se enseña tal cual y la hoja sigue abierta con lo escrito.
 //   3. Mover una clase futura: sin cambios no manda hora; cambiando la hora manda día y hora; dice los avisos por canal (correo y app), sin sumarlos como personas.
 //   4. Si el aviso falló, lo dice (el cambio está guardado).
-//   5. Instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve.
+//   5. Instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve. Si el estudio le deja crear, «+» crea la suya por
+//      su ruta, sin elegir instructora.
 //   6. Teclado: se abre con Enter, se rellena y se envía con Enter, Escape cierra sin mandar nada.
 //   8. Cancelar (F3a-2): icono en la cabecera → hoja que dice qué pasa → solo «Cancelar la clase» manda la petición (una vez) y se dice lo que contesta el servidor; si queda algo por arreglar (bono, correo) va primero y en rojo;
 //      un rechazo se enseña tal cual; la instructora y una clase empezada no lo ofrecen.
@@ -296,4 +297,41 @@ test('cancelar: un rechazo del servidor se enseña tal cual y no se da la clase 
   await page.getByRole('dialog', { name: '¿Cancelar esta clase?' }).getByRole('button', { name: 'Cancelar la clase' }).tap();
   await expect(page.getByRole('alert').filter({ hasText: 'Esa clase ya está cancelada.' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Clase cancelada' })).toHaveCount(0);
+});
+
+test('instructora: si el estudio le deja, «+» crea su clase, por su ruta y sin elegir quién la da', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR', clases: [clase('c-hoy', 30)], creaClases: true });
+  await sembrarClase(page, () => ({ status: 403, body: { error: 'No autorizado' } }));
+  const delEquipo: string[] = [];
+  page.on('request', (p) => { if (new URL(p.url()).pathname === '/api/gestion/clase') delEquipo.push(p.postData() ?? ''); });
+  const suyas: Cuerpo[] = [];
+  let puedeCrear = true;
+  await page.route((u) => u.pathname === '/api/portal/instructora/clases', (r) => {
+    const b = r.request().postDataJSON() as Cuerpo;
+    if (b.accion === 'opciones') return json(r, puedeCrear ? { puedeCrear, tipos: OPCIONES.tipos, salas: OPCIONES.salas } : { puedeCrear, tipos: [], salas: [] });
+    suyas.push(b);
+    return json(r, { ok: true, sesionId: 'ses-suya', inicio: new Date().toISOString() });
+  });
+  await page.goto('/manager/agenda');
+  await page.getByRole('button', { name: 'Nueva clase' }).tap({ timeout: 60_000 });
+  const hoja = page.getByRole('dialog', { name: 'Nueva clase' });
+  await expect(hoja.getByLabel('Clase')).toBeEnabled();
+  await expect(hoja.getByLabel('Instructora')).toHaveCount(0);
+  await hoja.getByLabel('Clase').selectOption('t2');
+  await hoja.getByLabel('Sala').selectOption('s1');
+  await hoja.getByLabel('Hora').fill('10:30');
+  await hoja.getByRole('button', { name: 'Crear clase' }).tap();
+  await expect(page.getByRole('status').filter({ hasText: 'Clase creada.' })).toBeVisible();
+  expect(suyas).toHaveLength(1);
+  expect(suyas[0]).toMatchObject({ slug: 'pilates-centro', accion: 'crear', tipoClaseId: 't2', salaId: 's1', hora: '10:30' });
+  expect(suyas[0], 'quién la da lo pone el servidor').not.toHaveProperty('instructorId');
+  expect(delEquipo, 'ni las opciones se piden por la ruta del equipo').toEqual([]);
+  expect(registro.sinSembrar).toEqual([]);
+
+  // Se lo han quitado con la app abierta: lo dice, en vez de un formulario sin nada que elegir.
+  puedeCrear = false;
+  await page.goto('/manager/agenda');
+  await page.getByRole('button', { name: 'Nueva clase' }).tap({ timeout: 60_000 });
+  await expect(hoja.getByRole('alert')).toHaveText('Tu estudio no deja que los instructores creen clases.');
+  await expect(hoja.getByLabel('Clase')).toHaveCount(0);
 });

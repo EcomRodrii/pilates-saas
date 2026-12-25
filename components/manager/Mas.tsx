@@ -1,16 +1,16 @@
 'use client';
 
-// «Más» de Tentare Manager: el menú. Las secciones, lo propio del instructor, cambiar de sede, ir al panel
+// «Más» de Tentare Manager: el menú. Las secciones, lo de quien lleva el estudio, el kiosco de la puerta, lo propio del instructor, cambiar de sede, ir al panel
 // completo (lo estructural y avanzado se queda allí) y cerrar sesión.
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, CalendarOff, CalendarCheck, Check, Clock3, LogOut } from 'lucide-react';
+import { ArrowUpRight, CalendarOff, CalendarCheck, Check, Clock3, LogOut, TabletSmartphone } from 'lucide-react';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { Iniciales, Pantalla } from './piezas';
-import { MENU_MANAGER, pestanasDe } from './pestanas';
-import { EMPUJE } from './recorrido';
+import { MENU_MANAGER, pestanasDe, seccionesDelEstudio } from './pestanas';
+import { EMPUJE, FUNDIDO } from './recorrido';
 import { useSedes } from './use-sedes';
 import { BloqueoManager } from '@/components/app-manager/BloqueoManager';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
@@ -26,6 +26,7 @@ export function Mas() {
   const { sedes, cambiando, error, elegir } = useSedes();
   const [saliendo, setSaliendo] = useState(false);
   const instructor = sesion.rol === 'INSTRUCTOR';
+  const estudio = seccionesDelEstudio(sesion);
 
   const yo = (
     <>
@@ -43,10 +44,30 @@ export function Mas() {
       <nav className="gm-seccion" aria-label="Secciones">
         <ul className="gm-menu-lista">
           {pestanasDe(sesion).filter((p) => p.href !== MENU_MANAGER).map(({ href, texto, Icono }) => (
-            <li key={href}><Link href={href} className="gm-menu-fila"><Icono aria-hidden size={20} /><span className="gm-menu-texto">{texto}</span></Link></li>
+            <li key={href}><Link href={href} transitionTypes={FUNDIDO} className="gm-menu-fila"><Icono aria-hidden size={20} /><span className="gm-menu-texto">{texto}</span></Link></li>
           ))}
         </ul>
       </nav>
+
+      {estudio.length > 0 && (
+        <section className="gm-seccion" aria-label="Tu estudio">
+          <h2 className="gm-menu-titulo">Tu estudio</h2>
+          <ul className="gm-menu-lista">
+            {estudio.map(({ href, texto, Icono }) => (
+              <li key={href}><Link href={href} transitionTypes={FUNDIDO} className="gm-menu-fila"><Icono aria-hidden size={20} /><span className="gm-menu-texto">{texto}</span></Link></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {sesion.capacidades.equipo && sesion.qrAcceso && (
+        <section className="gm-seccion" aria-label="Recepción">
+          <h2 className="gm-menu-titulo">Recepción</h2>
+          <ul className="gm-menu-lista">
+            <li><Link href="/manager/kiosco" transitionTypes={EMPUJE} className="gm-menu-fila"><TabletSmartphone aria-hidden size={20} /><span className="gm-menu-texto">Modo kiosco</span></Link></li>
+          </ul>
+        </section>
+      )}
 
       {instructor && (
         <section className="gm-seccion" aria-label="Tu trabajo">

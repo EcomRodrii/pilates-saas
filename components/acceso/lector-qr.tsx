@@ -32,12 +32,15 @@ const REPETIR_TRAS_MS = 4000;
 /** Un QR retenido se da por fuera de la imagen tras estas lecturas seguidas sin verlo (~1,5 s). */
 const LECTURAS_SIN_VERLO = 12;
 
+const soltar = (stream: MediaStream | null | undefined) => stream?.getTracks().forEach(t => t.stop());
+
 /**
  * `pausado` = hay un resultado en pantalla: la cámara sigue encendida (volver a
  * leer es instantáneo) pero no dispara lecturas nuevas.
  */
 export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectura: (valor: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const montado = useRef(true);
   const [camara, setCamara] = useState<EstadoCamara>('apagada');
   /** La cámara se ve antes de que se lea nada: la primera detección puede tardar segundos. */
   const [leyendo, setLeyendo] = useState(false);
@@ -46,11 +49,17 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
   const onLecturaRef = useRef(onLectura);
   useEffect(() => { pausadoRef.current = pausado; onLecturaRef.current = onLectura; });
 
-  const encender = useCallback(async () => {
+  /** La de atrás, para quien escanea a otra persona; `frontal`, para quien enseña su móvil a la pantalla (el kiosco). */
+  const encender = useCallback(async (frontal = false) => {
     setCamara('pidiendo');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: frontal ? 'user' : 'environment' } });
+      // Se salió de la pantalla mientras se pedía el permiso: nadie la apagaría.
+      if (!montado.current) { soltar(stream); return; }
+      // Desenchufada, o se quitó el permiso: apagada, y no el último fotograma congelado.
+      stream.getVideoTracks()[0]?.addEventListener('ended', () => { if (videoRef.current?.srcObject === stream) setCamara('apagada'); });
       if (videoRef.current) {
+        soltar(videoRef.current.srcObject as MediaStream | null);
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
@@ -125,9 +134,10 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
   // escanea piensa que la estamos grabando — con razón.
   useEffect(() => {
     const video = videoRef.current;
+    montado.current = true;
     return () => {
-      const s = video?.srcObject as MediaStream | null;
-      s?.getTracks().forEach(t => t.stop());
+      montado.current = false;
+      soltar(video?.srcObject as MediaStream | null);
     };
   }, []);
 

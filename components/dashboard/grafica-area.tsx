@@ -176,7 +176,7 @@ export function GraficaArea({
 }
 
 /** Curva monótona (Fritsch–Carlson) por los puntos, como ruta SVG. */
-function curvaMonotona(p: readonly (readonly [number, number])[]): string {
+export function curvaMonotona(p: readonly (readonly [number, number])[]): string {
   const n = p.length;
   if (n === 0) return '';
   if (n === 1) return `M${p[0][0]},${p[0][1]}`;

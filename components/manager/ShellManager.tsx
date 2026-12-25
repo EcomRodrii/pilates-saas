@@ -9,22 +9,30 @@
 // Sin red al abrir: si esta persona ya entró en este dispositivo, se abre con su última sesión guardada y
 // cada pantalla enseña lo último que leyó, diciendo que puede no estar al día. Marcar necesita red.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { QrCode, Search, X } from 'lucide-react';
 import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
-import { leerSesionGestion, type SesionGestion } from '@/lib/gestion/cliente';
-import { claveCache, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
+import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion';
+import { callarDispositivo } from '@/lib/gestion/avisos-dispositivo';
+import { leerSesionGestion, leerSesionGuardada, type SesionGestion } from '@/lib/gestion/cliente';
+import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
+import { CLAVE_KIOSCO, leerMarca } from '@/lib/gestion/kiosco-reglas';
 import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
 import { estiloBarraDeEstado } from '@/lib/nativo/puente';
 import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
 import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
 import { MENU_MANAGER, pestanasDe } from './pestanas';
-import { anotarPantalla, pestanaDe, volver } from './recorrido';
+import { anotarPantalla, FUNDIDO, pestanaDe, volver } from './recorrido';
 import { Contexto, type ContextoManager } from './contexto';
+import { EstudioCerrado } from './EstudioCerrado';
+import { HojaAcciones } from './hojas';
+import { Kiosco } from './Kiosco';
+import { useBloqueo } from './use-bloqueo';
+import { useKiosco } from './use-kiosco';
 
 type Arranque =
   | { tipo: 'mirando' }
@@ -38,6 +46,12 @@ function almacen(): Storage | null {
 }
 /** La sesión de Manager (rol, sede, nombres) de esta persona, para abrir sin red. Sin datos de clientas. */
 const claveSesion = (userId: string) => claveCache(userId, '-', 'sesion');
+function ultimaSesion(): SesionGestion | null {
+  const userId = usuarioDeLaSesion(almacen());
+  return userId ? leerCache<SesionGestion>(almacen(), claveSesion(userId), Date.now())?.datos ?? null : null;
+}
+/** Lo que se queda en pantalla que no se ha podido cerrar la sesión: en el kiosco puede no haber nadie que lo quite. */
+const SIN_CERRAR_MS = 20_000;
 
 function aqui(): string {
   return esRutaDeManager(window.location.pathname) ? window.location.pathname : INICIO_MANAGER;
@@ -56,21 +70,28 @@ function irAlSegundoPaso(activar: boolean) {
 const SOBRE_NEGRO: readonly string[] = [INICIO_MANAGER, MENU_MANAGER];
 
 export function ShellManager({ children }: { children: ReactNode }) {
-  const negro = SOBRE_NEGRO.includes(usePathname());
   useEscalaTexto();
-  useEffect(() => {
-    void estiloBarraDeEstado(tintaBarraDeEstado({ fondoOscuro: negro }));
-    return () => { void estiloBarraDeEstado('oscura'); };
-  }, [negro]);
   const [arranque, setArranque] = useState<Arranque>({ tipo: 'mirando' });
 
-  const arrancar = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
+  const abrir = useCallback(async () => {
+    const conLoUltimo = (respaldo: 'sin-red' | 'error') => {
+      const copia = ultimaSesion();
+      setArranque(copia ? { tipo: 'listo', sesion: copia, sinRed: true } : { tipo: respaldo });
+    };
+    // El dispositivo ya sabe que no hay red: con la copia se abre sin esperar a que auth se canse de reintentar (~30 s).
+    if (!navigator.onLine && ultimaSesion()) { conLoUltimo('sin-red'); return; }
+    let session;
+    try { session = await leerSesionGuardada(); } catch { conLoUltimo('sin-red'); return; }
     if (!session) { irAlLogin(); return; }
+    // En la puerta no hay nadie que pueda pasar el segundo paso ni arreglar un acceso: sigue el kiosco, y se pide al salir de él.
+    const enLaPuerta = leerMarca(almacen()?.getItem(CLAVE_KIOSCO) ?? null)?.userId === session.user.id;
     // Sin red devuelve 'ok' y deja que lo diga el servidor: es una guardia de comodidad, no la cerradura.
     const paso = await pasoDobleFactorDelPanel(session.access_token);
     if (paso === 'recargar') { window.location.reload(); return; }
-    if (paso === 'verificar' || paso === 'activar') { irAlSegundoPaso(paso === 'activar'); return; }
+    if (paso === 'verificar' || paso === 'activar') {
+      if (enLaPuerta) conLoUltimo('error'); else irAlSegundoPaso(paso === 'activar');
+      return;
+    }
 
     const r = await leerSesionGestion();
     if (r.tipo === 'ok') {
@@ -79,14 +100,20 @@ export function ShellManager({ children }: { children: ReactNode }) {
       return;
     }
     if (r.tipo === 'sin-sesion') { irAlLogin(); return; }
+    if (r.tipo === 'sin-red') { conLoUltimo('sin-red'); return; }
+    if (enLaPuerta) { conLoUltimo('error'); return; }
     if (r.tipo === 'doble-factor') { irAlSegundoPaso(false); return; }
-    if (r.tipo === 'sin-red') {
-      const copia = leerCache<SesionGestion>(almacen(), claveSesion(session.user.id), Date.now());
-      setArranque(copia ? { tipo: 'listo', sesion: copia.datos, sinRed: true } : { tipo: 'sin-red' });
-      return;
-    }
     setArranque({ tipo: r.tipo });
   }, []);
+  /** Uno a la vez: sin red puede tardar más que lo que se espera entre dos intentos. */
+  const abriendo = useRef(false);
+  const arrancar = useCallback(async () => {
+    if (abriendo.current) return;
+    abriendo.current = true;
+    try { await abrir(); } finally { abriendo.current = false; }
+  }, [abrir]);
+  // Sin red o con el servidor caído se vuelve a probar solo: en un kiosco no hay nadie que toque «Reintentar».
+  useReintentarSinConexion(arranque.tipo === 'sin-red' || arranque.tipo === 'error', arrancar);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Arranque contra la sesión y el servidor: el estado llega después de cada `await`.
@@ -94,6 +121,29 @@ export function ShellManager({ children }: { children: ReactNode }) {
   }, [arrancar]);
 
   const sesion = arranque.tipo === 'listo' ? arranque.sesion : null;
+  const deCopia = arranque.tipo === 'listo' && arranque.sinRed;
+
+  const cerrado = useBloqueo(sesion);
+  // Sin lo guardado: un estudio con el acceso cerrado tampoco se abre después sin red.
+  useEffect(() => { if (cerrado) vaciarCache(almacen()); }, [cerrado]);
+
+  // Con el modo kiosco encendido no se pinta ninguna otra pantalla, se entre por donde se entre, hasta que se ponga el PIN.
+  const kiosco = useKiosco(sesion?.userId ?? null);
+  // Al salir de él se vuelve a preguntar todo: el segundo paso o un acceso que falte se habían quedado sin pedir.
+  const enKiosco = kiosco !== null;
+  const estaba = useRef(false);
+  useEffect(() => {
+    if (estaba.current && !enKiosco) void arrancar();
+    estaba.current = enKiosco;
+  }, [enKiosco, arrancar]);
+
+  // Que está cerrado se dice sobre blanco, también desde la portada.
+  const enNegro = SOBRE_NEGRO.includes(usePathname());
+  const negro = kiosco !== null || (enNegro && !cerrado);
+  useEffect(() => {
+    void estiloBarraDeEstado(tintaBarraDeEstado({ fondoOscuro: negro }));
+    return () => { void estiloBarraDeEstado('oscura'); };
+  }, [negro]);
 
   // La sede manda el servidor (`sesion_activa`). Si cambió en otra pestaña u otro dispositivo, Manager no
   // sigue enseñando la de antes: todo lo que pidiera iría a la otra sede.
@@ -110,34 +160,48 @@ export function ShellManager({ children }: { children: ReactNode }) {
       if (otra) {
         vaciarCache(almacen());
         window.location.assign(INICIO_MANAGER);
+        return;
+      }
+      // Lo demás (un permiso, el control de acceso con QR) se pone al día sin sacar a nadie de donde está.
+      if (r.tipo === 'ok' && (deCopia || JSON.stringify(r.sesion) !== JSON.stringify(sesion))) {
+        setArranque({ tipo: 'listo', sesion: r.sesion, sinRed: false });
       }
     };
     const alCambiarSede = (e: StorageEvent) => { if (e.key === CLAVE_CAMBIO_GLOBAL) void comprobar(); };
     document.addEventListener('visibilitychange', comprobar);
+    window.addEventListener('online', comprobar);
     window.addEventListener('storage', alCambiarSede);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => {
-      if (evento === 'SIGNED_OUT' && !saliendo) { vaciarCache(almacen()); irAlLogin(); }
+      if (evento === 'SIGNED_OUT' && !saliendo) { vaciarCache(almacen()); almacen()?.removeItem(CLAVE_KIOSCO); irAlLogin(); }
     });
     return () => {
       vivo = false;
       document.removeEventListener('visibilitychange', comprobar);
+      window.removeEventListener('online', comprobar);
       window.removeEventListener('storage', alCambiarSede);
       subscription.unsubscribe();
     };
-  }, [sesion]);
+  }, [sesion, deCopia]);
 
+  const [sinCerrar, setSinCerrar] = useState(false);
+  useEffect(() => {
+    if (!sinCerrar) return;
+    const id = setTimeout(() => setSinCerrar(false), SIN_CERRAR_MS);
+    return () => clearTimeout(id);
+  }, [sinCerrar]);
   const salir = useCallback(async () => {
     saliendo = true;
-    vaciarCache(almacen());
     // Como el panel: este dispositivo deja de recibir los avisos de la cuenta antes de cerrar.
-    try {
-      const { soltarDispositivoEnServidor } = await import('@/lib/notifications/push-client');
-      await soltarDispositivoEnServidor(async (): Promise<Record<string, string>> => {
-        const { data: { session } } = await supabase.auth.getSession();
-        return session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
-      });
-    } catch { /* cerrar sesión no puede depender de esto */ }
-    await supabase.auth.signOut({ scope: 'local' });
+    await callarDispositivo();
+    // ⚠️ Con el token caducado y sin red, `signOut` falla SIN quitar la sesión. Solo su aviso dice que ya no está: si
+    // se apagara el kiosco sin él, bastaría recargar para entrar en la app sin PIN ni contraseña.
+    let cerrada = false;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') cerrada = true; });
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    subscription.unsubscribe();
+    if (!cerrada) { saliendo = false; setSinCerrar(true); return; }
+    vaciarCache(almacen());
+    almacen()?.removeItem(CLAVE_KIOSCO);
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 
@@ -150,6 +214,17 @@ export function ShellManager({ children }: { children: ReactNode }) {
       ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarNombre }
       : null),
     [arranque, salir, cambiarNombre],
+  );
+
+  const hojaSinCerrar = (
+    <HojaAcciones
+      confirmar
+      abierta={sinCerrar}
+      titulo="No se ha cerrado la sesión"
+      sub="No hay conexión. Vuelve a intentarlo cuando la haya."
+      acciones={[{ texto: 'Reintentar', alElegir: () => { void salir(); } }]}
+      alCerrar={() => setSinCerrar(false)}
+    />
   );
 
   if (!contexto) {
@@ -172,9 +247,11 @@ export function ShellManager({ children }: { children: ReactNode }) {
               ) : (
                 <button type="button" className="gm-boton" onClick={() => { setArranque({ tipo: 'mirando' }); void arrancar(); }}>Reintentar</button>
               )}
+              {arranque.tipo === 'error' && <button type="button" className="gm-enlace" onClick={() => void salir()}>Cerrar sesión</button>}
             </div>
           )}
         </main>
+        {hojaSinCerrar}
       </div>
     );
   }
@@ -182,8 +259,16 @@ export function ShellManager({ children }: { children: ReactNode }) {
   return (
     <Contexto.Provider value={contexto}>
       <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol} data-negro={negro || undefined}>
-        <div className="gm-contenido">{children}</div>
-        <BarraManager sesion={contexto.sesion} />
+        {/* El kiosco, lo primero: tampoco un estudio cerrado lo saca de la puerta (daría a elegir sede, o iría al panel). */}
+        {kiosco ? <Kiosco marca={kiosco} cerrado={cerrado !== null} />
+          : cerrado ? <EstudioCerrado destino={cerrado} />
+            : (
+              <>
+                <div className="gm-contenido">{children}</div>
+                <BarraManager sesion={contexto.sesion} />
+              </>
+            )}
+        {hojaSinCerrar}
       </div>
     </Contexto.Provider>
   );
@@ -208,18 +293,22 @@ function BarraManager({ sesion }: { sesion: SesionGestion }) {
       <div className="gm-barra-fija" data-negro="">
         {buscar}
         {sesion.qrAcceso && <Link href="/manager/escanear" className="gm-barra-texto"><QrCode aria-hidden size={20} />Escanear QR</Link>}
-        <button type="button" className="gm-barra-circulo" aria-label="Cerrar el menú" onClick={() => volver(router)}><X aria-hidden size={22} /></button>
+        <button type="button" className="gm-barra-circulo" aria-label="Cerrar el menú" onClick={() => volver(router, 'fundido')}><X aria-hidden size={22} /></button>
       </div>
     );
   }
+  const pestanas = pestanasDe(sesion);
+  const donde = pestanas.findIndex((p) => p.href === actual);
   return (
     <div className="gm-barra-fija">
       {buscar}
-      <nav className="gm-barra" aria-label="Secciones">
-        {pestanasDe(sesion).map(({ href, texto, Icono }) => {
+      <nav className="gm-barra" aria-label="Secciones" style={{ '--gm-cuantas': pestanas.length, '--gm-donde': Math.max(0, donde) } as CSSProperties}>
+        {/* El círculo de dónde estás: uno solo, que se desliza de una pestaña a otra. */}
+        <span className="gm-indicador" data-visible={donde >= 0 || undefined} aria-hidden />
+        {pestanas.map(({ href, texto, Icono }) => {
           const activa = actual === href;
           return (
-            <Link key={href} href={href} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
+            <Link key={href} href={href} transitionTypes={href === MENU_MANAGER ? FUNDIDO : undefined} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
               <Icono aria-hidden size={22} strokeWidth={2} />
               <span className="sr-only">{texto}</span>
             </Link>

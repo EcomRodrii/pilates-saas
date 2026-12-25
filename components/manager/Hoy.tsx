@@ -1,7 +1,8 @@
 'use client';
 
 // «Hoy» de Tentare Manager, distinto para cada quien:
-// - Propietaria y gerencia: el día entero con las cifras del negocio (clases, plazas ocupadas, espera).
+// - Propietaria y gerencia: lo que espera una decisión y el día entero con las cifras del negocio (la propietaria,
+//   también el dinero).
 // - Recepción («Llegadas»): lo que entra por la puerta ahora y después; reservas, no cifras de negocio.
 // - Instructora: sus clases de hoy.
 // En los tres, lo que se puede atender ya va primero, y cada clase abre su lista.
@@ -13,17 +14,21 @@ import { ArrowUpRight, Check, ChevronDown, LogOut, UserRound } from 'lucide-reac
 import { useManager } from './contexto';
 import { Avisos } from './Avisos';
 import { ConfirmarSalida } from './ConfirmarSalida';
+import { MiniLinea } from './graficas';
 import { Ofertas } from './Ofertas';
+import { ParaDecidir } from './ParaDecidir';
 import { PanelArriba } from './hojas';
 import { useAhora } from './usos';
 import { useSedes } from './use-sedes';
 import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
+import { leerPortada } from '@/lib/gestion/cliente-negocio';
 import { useLectura } from '@/lib/gestion/use-lectura';
 import { partirDia, resumenDia } from '@/lib/gestion/agenda-reglas';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 import { fechaLarga, hoyISO } from '@/lib/student/formato';
+import { formatEuroCorto } from '@/lib/utils';
 
 export function Hoy() {
   const { sesion, sinRed, alCaducar } = useManager();
@@ -64,10 +69,11 @@ export function Hoy() {
   return (
     <Pantalla clase="gm-portada">
       <Cima />
-      {equipo && !llegadas && <Cifras clases={datos} />}
+      {equipo && !llegadas && <Cifras clases={datos} dinero={sesion.capacidades.negocio} hoy={hoy} />}
       <div className="gm-lamina">
         <div className="gm-titular"><h1>{llegadas ? 'Llegadas de hoy' : 'Hoy'}, {fechaLarga(hoy)}</h1></div>
         <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
+        {sesion.capacidades.personal && <ParaDecidir />}
         {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
         {cuerpo}
       </div>
@@ -76,7 +82,7 @@ export function Hoy() {
 }
 
 /** La línea del negocio. Mientras llega, el hueco está hecho: nada salta. */
-function Cifras({ clases }: { clases: ClaseGestion[] | null | undefined }) {
+function Cifras({ clases, dinero, hoy }: { clases: ClaseGestion[] | null | undefined; dinero: boolean; hoy: string }) {
   const r = clases ? resumenDia(clases) : null;
   const espera = (clases ?? []).reduce((n, c) => n + (c.cancelada ? 0 : c.enEspera), 0);
   const cifras: Array<[string, string]> = [
@@ -87,9 +93,30 @@ function Cifras({ clases }: { clases: ClaseGestion[] | null | undefined }) {
   ];
   return (
     <dl className="gm-cifras" data-testid="resumen-dia">
+      {dinero && <CifrasDeDinero hoy={hoy} />}
       {cifras.map(([que, cuanto]) => <div key={que} className="gm-cifra"><dt>{que}</dt><dd>{cuanto}</dd></div>)}
     </dl>
   );
+}
+
+/** Lo cobrado y lo que se debe, solo para la propietaria. Tocarlas abre Cobros. No se guarda en el dispositivo. */
+function CifrasDeDinero({ hoy }: { hoy: string }) {
+  const { sesion, alCaducar } = useManager();
+  const cargar = useCallback(() => leerPortada(sesion), [sesion]);
+  const leido = useLectura({ sesion, que: 'portada', cargar, alCaducar }).datos;
+  // Con la app abierta de ayer, lo de ayer no es «Cobrado hoy»: hasta que llega lo nuevo, la raya.
+  const datos = leido?.hoy === hoy ? leido : null;
+  const cifras: Array<[string, string, readonly number[]?]> = [
+    ['Cobrado hoy', datos ? formatEuroCorto(datos.ingresos.hoy) : '–'],
+    ['Este mes', datos ? formatEuroCorto(datos.ingresos.mes) : '–', datos?.porDia],
+    ['Te deben', datos ? formatEuroCorto(datos.teDeben) : '–'],
+  ];
+  return cifras.map(([que, cuanto, linea]) => (
+    <div key={que} className="gm-cifra">
+      <dt>{que}</dt>
+      <dd><Link href="/manager/cobros" transitionTypes={EMPUJE} className="gm-cifra-enlace">{cuanto}</Link>{linea && <MiniLinea valores={linea} ancho={52} alto={20} />}</dd>
+    </div>
+  ));
 }
 
 function Cima() {

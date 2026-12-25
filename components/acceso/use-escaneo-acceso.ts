@@ -2,7 +2,7 @@
 
 // Escanear un QR de acceso: cámara → servidor → 🟢/🟠/🔴 → decidir, abrir la puerta o deshacer. Una sola
 // máquina para las tres puertas que lo usan —el mostrador del panel (/calendario/pase), la lista de la
-// instructora en la app del estudio y Tentare Manager— y para el kiosco cuando llegue. Cada una pone su
+// instructora en la app del estudio y Tentare Manager— y para el kiosco de Manager. Cada una pone su
 // pantalla y su `transporte` (a qué ruta va y con qué sesión); lo que pasa con cada respuesta es lo mismo
 // en todas (`lib/acceso/escaneo-reglas.ts`).
 //
@@ -29,7 +29,7 @@ async function aSalvo<T>(p: () => Promise<RespuestaAcceso<T>>): Promise<Respuest
 }
 
 export function useEscaneoAcceso({
-  transporte, sesionId, cierreMs, textoNoEsQr = NO_ES_QR_DE_ACCESO, alRegistrar, alCaducar,
+  transporte, sesionId, cierreMs, textoNoEsQr = NO_ES_QR_DE_ACCESO, retenerSiempre = false, alRegistrar, alCaducar,
 }: {
   transporte: TransporteEscaneo;
   /** La clase contra la que se comprueba; `null` = cualquiera de las de ahora (solo el equipo). */
@@ -37,6 +37,8 @@ export function useEscaneoAcceso({
   /** Cuánto se queda un 🟢 en pantalla antes de dejar paso a la siguiente. */
   cierreMs: number;
   textoNoEsQr?: string;
+  /** Sin nadie que mire (el kiosco): tampoco un 🟠 o un 🔴 se relee mientras su QR siga delante. Cada lectura queda en el historial. */
+  retenerSiempre?: boolean;
   /** Tras cada escaneo o decisión guardados: refrescar el historial, apuntar la llegada en la lista… */
   alRegistrar?: (r: RespuestaEscaneo) => void;
   alCaducar?: () => void;
@@ -105,7 +107,7 @@ export function useEscaneoAcceso({
   // Tras un 🟢 su QR queda retenido: mientras siga delante no se relee, y así la propia entrada no
   // avisa de «ya había entrado». Si sale de la imagen y vuelve (el mismo móvil u otro con una copia),
   // cuenta como siempre. Si la asistencia falló no se retiene: releer es como se reintenta.
-  const retiene = resultado?.veredicto === 'PERMITIDO' && !resultado.errorAsistencia;
+  const retiene = resultado !== null && (retenerSiempre || (resultado.veredicto === 'PERMITIDO' && !resultado.errorAsistencia));
   useEffect(() => { if (retiene) retenerUltimo(); }, [retiene, retenerUltimo]);
 
   const cerrar = useCallback(() => {

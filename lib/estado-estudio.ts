@@ -209,7 +209,7 @@ const LINEAS: DefLinea[] = [
     uno: 'Una clase sin cubrir necesita que decidas', varios: n => `${n} clases sin cubrir necesitan que decidas` },
   // RES-8: hay alumnas apuntadas a clases que nadie va a dar. Se decide en su tarjeta.
   { id: 'clasesSinInstructora', bandeja: 'decidir', href: null,
-    uno: 'Una clase suya sin instructor: instructor/a no disponible', varios: n => `${n} clases sin instructor: instructor/a no disponible` },
+    uno: 'Una clase sin instructor: instructor/a no disponible', varios: n => `${n} clases sin instructor: instructor/a no disponible` },
   // Se aprueba o rechaza en su tarjeta de la bandeja; «Ver clase» sigue ahí
   // para quien quiera mirar la clase antes de decidir.
   { id: 'reservasPorAprobar', bandeja: 'decidir', href: null,

@@ -14,6 +14,8 @@ import { capacidadesDe } from '@/lib/gestion/actor-reglas';
 //
 // `qrAcceso`: si el estudio usa el control de acceso con QR, para enseñar o no «Escanear». Es solo eso:
 // quien escanea pasa por `escanearQr`, que vuelve a mirarlo.
+// `creaClases`: si puede poner una clase en la agenda. El equipo, siempre; el instructor, si el estudio le deja
+// (`crearClasePropia` lo vuelve a mirar).
 //
 // Sin el segundo paso que exige su cuenta o su estudio: 403 `doble_factor_requerido` (como
 // `/api/app/mis-estudios`), para que la app lo diga en vez de dejarla en una pantalla vacía.
@@ -28,7 +30,7 @@ export async function GET(req: NextRequest) {
 
     const admin = getSupabaseAdmin();
     if (!admin) return errorInterno('gestion/sesion', new Error('sin service-role'), 'No hemos podido abrir tu estudio.');
-    const { data: estudio, error } = await admin.from('studios').select('slug, nombre, control_acceso_qr').eq('id', sesion.studioId).maybeSingle();
+    const { data: estudio, error } = await admin.from('studios').select('slug, nombre, control_acceso_qr, instructoras_crean_clases').eq('id', sesion.studioId).maybeSingle();
     if (error) throw error;
     if (!estudio) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
@@ -40,6 +42,7 @@ export async function GET(req: NextRequest) {
       nombre: sesion.nombre,
       capacidades: capacidadesDe(sesion.rol),
       qrAcceso: estudio.control_acceso_qr !== false,
+      creaClases: sesion.rol !== 'INSTRUCTOR' || estudio.instructoras_crean_clases === true,
     });
   } catch (err) {
     return errorInterno('gestion/sesion', err, 'No hemos podido abrir tu estudio.');

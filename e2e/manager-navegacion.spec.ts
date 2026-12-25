@@ -224,7 +224,7 @@ test('lo que se toca mide 44 px o más, también en las hojas', async ({ page })
         ? [`${e.tagName} «${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)}» ${Math.round(r.width)}×${Math.round(alto)}`] : [];
     });
   });
-  for (const [ruta, listo] of [['hoy', 'Más tarde'], ['agenda', 'Buscar'], ['clientes', 'Noa P.'], ['clientes/s1', 'Llamar'], ['mas', 'Cerrar sesión'], ['buscar', 'Busca clientes'], ['clase/c-ahora', 'Laura M.']] as const) {
+  for (const [ruta, listo] of [['hoy', 'Más tarde'], ['agenda', 'Buscar'], ['clientes', 'Noa P.'], ['clientes/s1', 'Llamar'], ['mas', 'Cerrar sesión'], ['buscar', 'Busca clientes'], ['clase/c-ahora', 'Laura M.'], ['cobros', 'Laura Mena'], ['informes', 'Cobrado por mes'], ['equipo', 'Ana Ferrer'], ['equipo/m1', 'Llamar']] as const) {
     await page.goto(`/manager/${ruta}`);
     await expect(page.getByText(listo).or(page.getByLabel(listo)).first()).toBeVisible({ timeout: 60_000 });
     expect(await pequenos(), ruta).toEqual([]);
