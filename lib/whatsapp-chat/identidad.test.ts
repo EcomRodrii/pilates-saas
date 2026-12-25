@@ -112,3 +112,15 @@ test('aviso de Meta de cambio de número o de usuario: se borra la confirmación
   await anularPorAvisoDeMeta(falso(filas, []), 'e', refsAnuladasPorAviso(numero));
   assert.deepEqual(filas.map((f) => `${f.studio_id} ${f.socio_id}`), ['f ana', 'e berta']);
 });
+
+test('un número de menos de 9 cifras no busca fichas: su patrón casaría con cualquiera', async () => {
+  for (const telefono of ['+1234567', '+']) {
+    const filas = [fila(`tel:${telefono}`, 'ana')];
+    const real = falso(filas, [ficha('ana'), ficha('berta', '600000002')]);
+    let patrones = 0;
+    const admin = { from: (t: string) => { const q = (real.from as (t: string) => Record<string, unknown>)(t); if (t === 'socios') q.ilike = () => { patrones++; return q; }; return q; } } as unknown as typeof real;
+    await identificar(admin, 'e', { ref: `tel:${telefono}`, telefono, bsuid: null, destino: telefono });
+    assert.equal(patrones, 0);
+    assert.deepEqual((filas[0] as Fila).fichas_numero, []);
+  }
+});

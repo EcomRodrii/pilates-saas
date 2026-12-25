@@ -27,7 +27,9 @@ const CARPETAS = ['lib', 'app', 'components'];
 // Un `.ilike` cuyo patrón es una constante literal del propio código (no viene
 // de fuera) no necesita escaparse. Se listan con su motivo para que ampliar la
 // lista obligue a escribir por qué.
-const EXCEPCIONES: Record<string, string> = {};
+const EXCEPCIONES: Record<string, string> = {
+  'lib/whatsapp-chat/reservas-servidor.ts:113': 'El patrón lo arma el código con 9 cifras exactas (\\D fuera) separadas por %; con menos no se busca y el número se compara después exacto.',
+};
 
 function ficherosTs(dir: string, acc: string[] = []): string[] {
   for (const e of readdirSync(dir)) {

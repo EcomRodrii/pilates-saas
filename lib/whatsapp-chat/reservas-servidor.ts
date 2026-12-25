@@ -87,13 +87,7 @@ export async function identificar(admin: SupabaseClient, studioId: string, c: Co
   if (c.bsuid || !c.telefono) return s;
   if (!(Date.now() - Date.parse(String(confirmada.vista_en)) <= DIAS_SIN_ESCRIBIR_CADUCA * 86_400_000)) return 'sin-identificar';
 
-  // Las fichas que tienen HOY este número. Se piden por sus últimas cifras en orden (valga como esté escrito), así que la
-  // respuesta es corta aunque el estudio tenga miles de fichas.
-  const { data, error: errorFichas } = await admin.from('socios').select('id, telefono')
-    .eq('studio_id', studioId).is('borrado_en', null)
-    .ilike('telefono', `%${c.telefono.replace(/\D/g, '').slice(-9).split('').join('%')}%`);
-  if (errorFichas) throw new Error(`whatsapp: fichas: ${errorFichas.message}`);
-  const ahora = (data ?? []).filter((x) => telefonoE164(x.telefono as string) === c.telefono).map((x) => x.id as string);
+  const ahora = await fichasConElNumero(admin, studioId, c.telefono);
 
   const antes = confirmada.fichas_numero as string[] | null | undefined;
   if (antes?.includes(s.id) && !ahora.includes(s.id)) return 'sin-identificar';
@@ -103,6 +97,22 @@ export async function identificar(admin: SupabaseClient, studioId: string, c: Co
     .eq('studio_id', studioId).eq('contacto_ref', ref);
   if (e) throw new Error(`whatsapp: identidades: ${e.message}`);
   return s;
+}
+
+/**
+ * Las fichas que tienen HOY este número. Se preseleccionan por sus 9 últimas cifras en orden (valga como esté escrito), así que
+ * la respuesta es corta aunque el estudio tenga miles de fichas; decide la comparación exacta del número normalizado. Con menos
+ * de 9 cifras no se busca: un patrón corto o vacío casaría con cualquiera.
+ */
+async function fichasConElNumero(admin: SupabaseClient, studioId: string, telefono: string): Promise<string[]> {
+  const cifras = telefono.replace(/\D/g, '').slice(-9);
+  if (cifras.length < 9) return [];
+  const patron = `%${cifras.split('').join('%')}%`;
+  const { data, error } = await admin.from('socios').select('id, telefono')
+    .eq('studio_id', studioId).is('borrado_en', null)
+    .ilike('telefono', patron);
+  if (error) throw new Error(`whatsapp: fichas: ${error.message}`);
+  return (data ?? []).filter((x) => telefonoE164(x.telefono as string) === telefono).map((x) => x.id as string);
 }
 
 /** Meta avisa de un cambio de número o de usuario: esas confirmaciones se borran y la próxima vez se pide el enlace. */
