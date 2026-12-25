@@ -524,7 +524,7 @@ export async function decidirEscaneo(
 
 // ── Abrir la puerta tras un 🟢 ──────────────────────────────────────────────
 
-/** Cuánto vale un 🟢 para abrir la puerta con él. Pasado esto, se vuelve a escanear. */
+/** Cuánto vale un 🟢 para abrir la puerta con él. Pasado esto, se abre a mano. */
 const VIGENCIA_PUERTA_MIN = 10;
 
 /** Un «Ya había entrado» abre solo si ahora mismo podría entrar: sin marcar, clase en pie y nada que revisar. */
@@ -574,6 +574,7 @@ export async function abrirPuertaTrasEscaneo(
   if (ahoraMs - Date.parse(fila.ocurrido_en as string) > VIGENCIA_PUERTA_MIN * MIN) {
     return { error: 'Ha pasado demasiado rato. Abre la puerta a mano.', status: 409 };
   }
+  // No distingue si aquella lectura se hizo con la asistencia ya marcada: aceptado, solo recepción y con vigencia.
   if (relectura && !(await relecturaVigente(admin, actor.studioId, fila, ahoraMs))) {
     return { error: 'Su situación ha cambiado. Abre la puerta a mano.', status: 409 };
   }

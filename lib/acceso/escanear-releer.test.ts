@@ -62,14 +62,14 @@ function montar(pasaLista: boolean, activa = true) {
     socios: [{ id: 'soc', studio_id: 'st', nombre: 'Ana', apellidos: 'Prueba', foto_url: null, activo: activa, borrado_en: null }],
     reservas: [reserva],
   };
-  const roto = { historial: false, impago: false };
+  const roto = { historial: false, impago: false, puerta: false };
   const admin = baseFalsa(tablas, roto) as unknown as Parameters<typeof escanearQr>[0];
   const marcadas: string[] = [];
   let falla = false;
   let aperturas = 0;
   const marcadores: Marcadores = {
     tienePuerta: async () => true,
-    abrirPuerta: async () => { aperturas += 1; return 'abierta'; },
+    abrirPuerta: async () => { if (roto.puerta) return 'fallo'; aperturas += 1; return 'abierta'; },
     marcar: async (id) => {
       if (falla) return { ok: false, error: 'no se pudo' };
       marcadas.push(id);
@@ -241,7 +241,9 @@ test('la puerta no se abre desde la app de la instructora, desde otro estudio ni
 test('si la puerta falla, se reintenta con el mismo escaneo', async () => {
   const m = montar(false);
   const { escaneoId } = await m.leer();
-  assert.deepEqual(await m.abrir(escaneoId!), { puerta: 'abierta' });
+  m.roto.puerta = true;
+  assert.deepEqual(await m.abrir(escaneoId!), { puerta: 'fallo' });
+  m.roto.puerta = false;
   assert.deepEqual(await m.abrir(escaneoId!), { puerta: 'abierta' });
 });
 

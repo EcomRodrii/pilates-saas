@@ -442,7 +442,7 @@ test('la carrera, forzada: seis check-ins a la vez sobre la misma reserva escrib
   assert.deepEqual(await premios(A.studioId, a), { acciones: 1, saldo: CREDITOS_POR_ASISTIR, ganado: CREDITOS_POR_ASISTIR });
 });
 
-test('deshacer desde Manager y volver a escanear: la corrección queda, los créditos se retiran y vuelven UNA vez', async () => {
+test('deshacer desde Manager y volver a escanear: avisa y no marca; marcada desde la lista, el premio vuelve UNA vez', async () => {
   const a = await alumnaConReserva(A.studioId, claseA);
   const r1 = await cuerpo(await escanearEquipo(tk.recA, a.qr, null));
   assert.equal(r1.asistenciaMarcada, true);
@@ -460,10 +460,16 @@ test('deshacer desde Manager y volver a escanear: la corrección queda, los cré
   assert.equal(((await d2.json()) as { cambio: boolean }).cambio, false);
   assert.deepEqual(await premios(A.studioId, a), { acciones: 0, saldo: 0, ganado: 0 });
 
-  // Si de verdad está, se vuelve a escanear: marca una vez y el premio vuelve una vez.
+  // Releer el mismo QR no deshace esa corrección: avisa y no marca.
   const r2 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
-  assert.equal(r2.motivo, 'RESERVA_CONFIRMADA');
-  assert.equal(r2.asistenciaMarcada, true);
+  assert.equal(r2.motivo, 'YA_ENTRO');
+  assert.equal(r2.asistenciaMarcada, false);
+  assert.equal((await reserva(a.reservaId)).estado, 'CONFIRMADA');
+  assert.deepEqual(await premios(A.studioId, a), { acciones: 0, saldo: 0, ganado: 0 });
+
+  // Si de verdad está, se marca desde la lista: el premio vuelve una vez y releer ya no cambia nada.
+  const m = await gestionLista.POST(req('/api/gestion/lista', tk.recA, { sesionId: claseA, reservaId: a.reservaId, accion: 'asistio' }));
+  assert.equal(m.status, 200);
   const r3 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
   assert.equal(r3.motivo, 'YA_ENTRO');
   assert.equal((await reserva(a.reservaId)).estado, 'ASISTIDA');
