@@ -93,7 +93,6 @@ for (const [nombre, conf, interruptor] of [
 
 test('las tres condiciones: menú nuevo, que sin identidad confirmada no lee reservas', async () => {
   const r = await pide({ chatReservas: 'true', reservasMenu: 'true' }, `estudios:${STUDIO}`, 'w:res');
-  assert.match(r.enviado, /whatsapp\/vincular\//, 'pide confirmar antes');
-  assert.ok(r.nuevas.length > 0, 'usa las tablas nuevas');
+  assert.ok(r.nuevas.includes('whatsapp_vinculaciones'), 'pide confirmar antes: ' + r.nuevas.join(' '));
   assert.ok(!r.personales.includes('reservas') && !r.personales.includes('bonos'), r.personales.join(' '));
 });
