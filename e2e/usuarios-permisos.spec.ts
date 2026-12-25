@@ -126,7 +126,7 @@ test.describe('Usuarios y permisos', () => {
     await page.getByRole('button', { name: 'Reactivar su ficha' }).click();
     await expect.poll(() => llamadas.length).toBe(2);
     expect(llamadas[0].ruta).toBe('/api/equipo');
-    expect(JSON.parse(llamadas[0].cuerpo)).toEqual({ id: 'ins-nora', changes: { activo: true, rol: 'INSTRUCTOR' } });
+    expect(JSON.parse(llamadas[0].cuerpo)).toEqual({ id: 'ins-nora', changes: { activo: true, rol: 'INSTRUCTOR', nombre: 'Nora', daClases: true } });
     expect(llamadas[1].ruta).toBe('/api/equipo/invitar');
   });
 

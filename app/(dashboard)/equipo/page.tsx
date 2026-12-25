@@ -474,9 +474,16 @@ export default function EquipoPage() {
     if (modal === 'nuevo') {
       setGuardando(true);
       setErrorGuardar('');
-      // Al reactivar va el rol elegido ahora: no se le devuelve el que tuviera antes.
+      // Al reactivar va el rol elegido ahora, no el que tuviera antes, y lo que se haya escrito en el
+      // alta. Lo que se dejó en blanco no borra lo que ya había en su ficha.
       const res = deBaja
-        ? await updateInstructor(deBaja.id, { activo: true, rol: fields.rol })
+        ? await updateInstructor(deBaja.id, {
+          activo: true, rol: fields.rol, nombre: fields.nombre,
+          ...(fields.rol === 'INSTRUCTOR' ? { daClases: true } : {}),
+          ...(fields.telefono ? { telefono: fields.telefono } : {}),
+          ...(fields.bio ? { bio: fields.bio } : {}),
+          ...(fields.fotoUrl ? { fotoUrl: fields.fotoUrl } : {}),
+        })
         : await addInstructor({ ...fields, authUserId: null }, form.tempId);
       setGuardando(false);
       if (!res.ok) { setErrorGuardar(res.error); return; }

@@ -139,9 +139,11 @@ function EscanerDeMiClase() {
   }
 
   const { directa, abiertas, siguiente } = clasesParaEscanear(datos, ahora);
-  // Una vez elegida, se queda: que empiece otra clase no cambia contra cuál se está escaneando.
-  if (elegida === null && directa) setElegida(directa.id);
-  const clase = abiertas.find(c => c.id === elegida) ?? directa;
+  const terminada = (c: ClaseGestion) => ahora > Date.parse(c.fin);
+  const abierta = abiertas.find(c => c.id === elegida) ?? null;
+  // La elegida se queda mientras dure, aunque empiece otra; ya terminada, manda la que toca ahora.
+  if (directa && directa.id !== elegida && (!abierta || terminada(abierta))) setElegida(directa.id);
+  const clase = abierta ?? directa;
 
   if (clase) {
     return (
@@ -151,23 +153,20 @@ function EscanerDeMiClase() {
       </>
     );
   }
-  if (abiertas.length > 0) {
-    return (
-      <Vacio titulo="¿De qué clase?">
-        {abiertas.map(c => (
-          <button key={c.id} type="button" className="gm-boton" onClick={() => setElegida(c.id)}>{c.hora} · {c.tipo}</button>
-        ))}
-      </Vacio>
-    );
-  }
+  const porElegir = abiertas.some(c => !terminada(c));
   return (
     <Vacio
-      titulo="Ahora no tienes ninguna clase abierta"
-      texto={siguiente
+      titulo={porElegir ? '¿De qué clase?' : 'Ahora no tienes ninguna clase abierta'}
+      texto={porElegir ? undefined : siguiente
         ? `El escáner se abre a las ${horaEnZona(new Date(ventanaLista(siguiente).abreMs).toISOString())}, para tu clase de las ${siguiente.hora}.`
         : 'El escáner se abre una hora antes de cada clase tuya.'}
     >
-      <Link href={INICIO_MANAGER} className="gm-enlace">Ir a Hoy</Link>
+      {abiertas.map(c => (
+        <button key={c.id} type="button" className="gm-boton" onClick={() => setElegida(c.id)}>
+          {c.hora} · {c.tipo}{terminada(c) ? ' (terminada)' : ''}
+        </button>
+      ))}
+      {!porElegir && <Link href={INICIO_MANAGER} className="gm-enlace">Ir a Hoy</Link>}
     </Vacio>
   );
 }

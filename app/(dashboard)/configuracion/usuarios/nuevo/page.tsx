@@ -46,9 +46,12 @@ export default function NuevoUsuarioPage() {
     let ficha = creada;
     if (!ficha && deBaja) {
       // Con el rol elegido ahora: no se le devuelve el que tuviera antes.
-      const r = await pedirUsuarios('/api/equipo', { method: 'PATCH', body: { id: deBaja.id, changes: { activo: true, rol } } });
+      // Una ficha que fue de recepción nace sin dar clases: como instructor tiene que darlas.
+      const changes = { activo: true, rol, nombre: nombre.trim(), ...(rol === 'INSTRUCTOR' ? { daClases: true } : {}) };
+      const r = await pedirUsuarios('/api/equipo', { method: 'PATCH', body: { id: deBaja.id, changes } });
       if (!r.ok) { setGuardando(false); setError(r.error); return; }
-      if (deBaja.conCuenta) { router.push(`/configuracion/usuarios/${deBaja.id}`); return; }
+      // Con cuenta, o con el acceso quitado, no hay invitación que mandar: se sigue en su ficha.
+      if (deBaja.conCuenta || deBaja.accesoBloqueado) { router.push(`/configuracion/usuarios/${deBaja.id}`); return; }
       ficha = deBaja.id;
       setCreada(deBaja.id);
     } else if (!ficha) {

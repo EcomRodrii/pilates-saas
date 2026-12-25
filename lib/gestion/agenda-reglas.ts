@@ -72,7 +72,10 @@ export function clasesParaEscanear<T extends ClaseConHora>(clases: readonly T[],
     return ahoraMs >= abreMs && ahoraMs <= cierraMs;
   });
   const sinTerminar = abiertas.filter(c => ahoraMs <= Date.parse(c.fin));
-  const directa = sinTerminar.length === 1 ? sinTerminar[0] : sinTerminar.length === 0 && abiertas.length === 1 ? abiertas[0] : null;
   const siguiente = orden.find(c => ventanaLista(c).abreMs > ahoraMs) ?? null;
+  // Una clase ya terminada solo se abre sola si no queda ninguna por delante: si la hay, se dice a qué hora abre.
+  const directa = sinTerminar.length === 1 ? sinTerminar[0]
+    : sinTerminar.length === 0 && abiertas.length === 1 && !siguiente ? abiertas[0]
+      : null;
   return { directa, abiertas, siguiente };
 }
