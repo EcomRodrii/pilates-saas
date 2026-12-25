@@ -4,7 +4,8 @@
 // campos justos y un botón. Las series, las plazas fijas, los precios y cancelar siguen en el panel.
 // Lo que se enseña al terminar es lo que el servidor contesta (avisos por correo y en la app, por separado; si el aviso falló), no lo pedido.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { HojaCompleta } from './hojas';
 import {
   crearClasePuntualGestion, leerOpcionesClase, moverClaseGestionCliente,
   type OpcionesClase, type ResultadoClase,
@@ -31,7 +32,6 @@ export function textoTrasGuardar(r: Extract<ResultadoClase, { ok: true }>, mover
 export function HojaClase({ modo, alCerrar, alGuardar }: {
   modo: Modo | null; alCerrar: () => void; alGuardar: (texto: string) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [opciones, setOpciones] = useState<OpcionesClase | null>(null);
   const [fallaOpciones, setFallaOpciones] = useState(false);
   const [tipoId, setTipoId] = useState('');
@@ -60,13 +60,6 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
   }
 
   const abierta = modo != null;
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (!abierta) { if (d.open) d.close(); return; }
-    if (!d.open) d.showModal();
-  }, [abierta]);
-
   useEffect(() => {
     if (!abierta || opciones) return;
     let vivo = true;
@@ -103,19 +96,19 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
 
   const hoy = hoyISO(new Date());
   return (
-    <dialog
-      ref={ref}
-      className="gm-hoja"
-      aria-label={crear ? 'Nueva clase' : 'Mover clase'}
-      onClose={alCerrar}
-      onClick={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
-    >
-      <form className="gm-hoja-grupo gm-formulario" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
-        <div className="gm-hoja-cabecera">
-          <p className="gm-hoja-titulo">{crear ? 'Nueva clase puntual' : 'Mover clase'}</p>
-          {!crear && modo && <p className="gm-hoja-sub">{modo.titulo}</p>}
+    <HojaCompleta
+      abierta={abierta}
+      titulo={crear ? 'Nueva clase puntual' : 'Mover clase'}
+      etiqueta={crear ? 'Nueva clase' : 'Mover clase'}
+      alCerrar={alCerrar}
+      sub={(
+        <>
+          {modo?.tipo === 'mover' && <p className="gm-hoja-sub">{modo.titulo}</p>}
           {modo?.tipo === 'crear' && modo.nota && <p className="gm-hoja-sub" role="status">{modo.nota}</p>}
-        </div>
+        </>
+      )}
+    >
+      <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
         {fallaOpciones && !opciones ? (
           <p className="gm-aviso" role="alert">No hemos podido cargar los datos. Cierra y vuelve a abrir.</p>
         ) : (
@@ -159,7 +152,6 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
           </button>
         </div>
       </form>
-      <button type="button" className="gm-hoja-accion gm-hoja-cancelar" onClick={alCerrar}>Cancelar</button>
-    </dialog>
+    </HojaCompleta>
   );
 }

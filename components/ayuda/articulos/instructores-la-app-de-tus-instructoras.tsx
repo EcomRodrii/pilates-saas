@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AyudaResultado, AyudaAntesDeEmpezar } from '@/components/ayuda/AyudaPasos';
 
-// Verificado contra: components/manager/ShellManager.tsx (las pestañas), components/manager/** (cada
+// Verificado contra: components/manager/ShellManager.tsx (la barra), components/manager/** (cada
 // pantalla), app/invitacion/page.tsx (la primera entrada), lib/configuracion/secciones.ts (dónde está el
 // enlace) y app/portal/[slug]/equipo/** (lo que todavía solo está en la app del estudio).
 
@@ -37,6 +37,11 @@ export default function Contenido() {
       </p>
 
       <h2 style={h2}>Qué tiene en Tentare Manager</h2>
+      <p>
+        Abajo tiene una barra con tres botones: la lupa, para <strong>buscar</strong> clientes y clases de los
+        próximos siete días; las secciones, en el centro; y, si tu estudio usa el control de acceso con QR,{' '}
+        <strong>escanear</strong>. En «Hoy», la campana de arriba enseña sus avisos.
+      </p>
       <ul style={lista}>
         <li>
           <strong>Hoy</strong> — sus clases del día. Aquí le llegan las ofertas de{' '}

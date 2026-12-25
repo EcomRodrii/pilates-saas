@@ -11,15 +11,18 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { CalendarDays, DoorOpen, Ellipsis, Sun, Users } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { QrCode, Search, X } from 'lucide-react';
 import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { leerSesionGestion, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
-import { anotarPantalla, pestanaDe } from './recorrido';
+import { estiloBarraDeEstado } from '@/lib/nativo/puente';
+import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
+import { MENU_MANAGER, pestanasDe } from './pestanas';
+import { anotarPantalla, pestanaDe, volver } from './recorrido';
 import { Contexto, type ContextoManager } from './contexto';
 
 type Arranque =
@@ -48,7 +51,15 @@ function irAlSegundoPaso(activar: boolean) {
   window.location.replace(`/verificar-acceso?${activar ? 'activar=1&' : ''}volver=${encodeURIComponent(aqui())}`);
 }
 
+/** La portada del día y el menú van sobre negro: el lienzo, el arranque y la barra de estado del iPhone también. */
+const SOBRE_NEGRO: readonly string[] = [INICIO_MANAGER, MENU_MANAGER];
+
 export function ShellManager({ children }: { children: ReactNode }) {
+  const negro = SOBRE_NEGRO.includes(usePathname());
+  useEffect(() => {
+    void estiloBarraDeEstado(tintaBarraDeEstado({ fondoOscuro: negro }));
+    return () => { void estiloBarraDeEstado('oscura'); };
+  }, [negro]);
   const [arranque, setArranque] = useState<Arranque>({ tipo: 'mirando' });
 
   const arrancar = useCallback(async () => {
@@ -141,7 +152,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   if (!contexto) {
     return (
-      <div className="panel-app gm" data-shell-nuevo="">
+      <div className="panel-app gm" data-shell-nuevo="" data-negro={(negro && arranque.tipo === 'mirando') || undefined}>
         <main className="gm-arranque" aria-busy={arranque.tipo === 'mirando' || undefined}>
           {arranque.tipo === 'mirando' ? null : (
             <div className="gm-vacio">
@@ -168,35 +179,54 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   return (
     <Contexto.Provider value={contexto}>
-      <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol}>
+      <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol} data-negro={negro || undefined}>
         <div className="gm-contenido">{children}</div>
-        <BarraManager llegadas={contexto.sesion.capacidades.llegadas} clientes={contexto.sesion.capacidades.clientes || contexto.sesion.rol === 'INSTRUCTOR'} />
+        <BarraManager sesion={contexto.sesion} />
       </div>
     </Contexto.Provider>
   );
 }
 
-function BarraManager({ llegadas, clientes }: { llegadas: boolean; clientes: boolean }) {
+/** Tres piezas flotando: buscar, las secciones y escanear. En el menú, escanear y la ✕ que lo cierra. */
+function BarraManager({ sesion }: { sesion: SesionGestion }) {
   const ruta = usePathname();
+  const router = useRouter();
   useEffect(() => { anotarPantalla(ruta); }, [ruta]);
   const actual = pestanaDe(ruta);
-  // Escanear es una tarea a pantalla completa, como la cámara: sin pestañas debajo de la hoja del resultado.
+  // Escanear es una tarea a pantalla completa, como la cámara: sin barra debajo de la hoja del resultado.
   if (ruta.startsWith('/manager/escanear')) return null;
-  const pestanas = [
-    // Recepción vive en la puerta: su «Hoy» son las llegadas.
-    { href: INICIO_MANAGER, texto: llegadas ? 'Llegadas' : 'Hoy', Icono: llegadas ? DoorOpen : Sun, activa: actual === INICIO_MANAGER },
-    { href: '/manager/agenda', texto: 'Agenda', Icono: CalendarDays, activa: actual === '/manager/agenda' },
-    ...(clientes ? [{ href: '/manager/clientes', texto: 'Clientes', Icono: Users, activa: actual === '/manager/clientes' }] : []),
-    { href: '/manager/mas', texto: 'Más', Icono: Ellipsis, activa: actual === '/manager/mas' },
-  ];
+  const buscando = actual === '/manager/buscar';
+  const buscar = (
+    <Link href="/manager/buscar" className="gm-barra-circulo" aria-label="Buscar" aria-current={buscando ? 'page' : undefined} data-activa={buscando || undefined}>
+      <Search aria-hidden size={22} strokeWidth={buscando ? 2.4 : 2} />
+    </Link>
+  );
+  if (ruta === MENU_MANAGER) {
+    return (
+      <div className="gm-barra-fija" data-negro="">
+        {buscar}
+        {sesion.qrAcceso && <Link href="/manager/escanear" className="gm-barra-texto"><QrCode aria-hidden size={20} />Escanear QR</Link>}
+        <button type="button" className="gm-barra-circulo" aria-label="Cerrar el menú" onClick={() => volver(router)}><X aria-hidden size={22} /></button>
+      </div>
+    );
+  }
   return (
-    <nav className="gm-barra" aria-label="Secciones">
-      {pestanas.map(({ href, texto, Icono, activa }) => (
-        <Link key={href} href={href} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
-          <Icono aria-hidden size={24} strokeWidth={activa ? 2.2 : 1.8} />
-          <span>{texto}</span>
-        </Link>
-      ))}
-    </nav>
+    <div className="gm-barra-fija">
+      {buscar}
+      <nav className="gm-barra" aria-label="Secciones">
+        {pestanasDe(sesion).map(({ href, texto, Icono }) => {
+          const activa = actual === href;
+          return (
+            <Link key={href} href={href} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
+              <Icono aria-hidden size={22} strokeWidth={2} />
+              <span className="sr-only">{texto}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      {sesion.qrAcceso && (
+        <Link href="/manager/escanear" className="gm-barra-circulo" aria-label="Escanear QR"><QrCode aria-hidden size={22} /></Link>
+      )}
+    </div>
   );
 }

@@ -5,7 +5,7 @@
 import { Fragment, useCallback, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useManager } from './contexto';
-import { Cabecera, Esqueleto } from './piezas';
+import { Cabecera, Esqueleto, Pantalla } from './piezas';
 import { Fallo, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion, leerAgenda } from '@/lib/gestion/cliente';
@@ -58,7 +58,7 @@ export function Disponibilidad() {
   const resumen = textoResumenDisponibilidad(resumenDisponibilidad(actuales));
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera atras titulo="Disponibilidad" sub="Cuándo puedes cubrir una clase" />
       {error ? <Fallo error={error} reintentar={reintentar} /> : !datos ? <Esqueleto /> : (
         <>
@@ -96,6 +96,6 @@ export function Disponibilidad() {
           </div>
         </>
       )}
-    </main>
+    </Pantalla>
   );
 }

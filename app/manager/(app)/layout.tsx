@@ -14,7 +14,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#f7f7f7',
+  themeColor: '#ffffff',
 };
 
 export default function ManagerLayout({ children }: { children: React.ReactNode }) {

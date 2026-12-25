@@ -135,7 +135,7 @@ for (const ancho of [320, 375, 390, 430, 768]) {
       salas: [{ id: 'sa1', nombre: 'Sala grande de la planta de arriba' }],
       instructoras: [{ id: 'i1', nombre: NOMBRE_LARGO }],
     }));
-    for (const [ruta, listo] of [['hoy', 'Hoy'], ['agenda', 'Nueva clase'], ['clientes', NOMBRE_LARGO], ['clientes/s1', 'Llamar']] as const) {
+    for (const [ruta, listo] of [['hoy', 'Hoy'], ['agenda', 'Nueva clase'], ['clientes', NOMBRE_LARGO], ['clientes/s1', 'Llamar'], ['buscar', 'Busca clientes y clases'], ['mas', 'Abrir el panel completo']] as const) {
       await page.goto(`/manager/${ruta}`);
       await expect(page.getByText(listo).first()).toBeVisible({ timeout: 60_000 });
       await sinDesbordar(page, ruta);

@@ -4,7 +4,8 @@
 
 import { useCallback, useState } from 'react';
 import { useManager } from './contexto';
-import { Cabecera, Esqueleto, HojaAcciones, Seccion } from './piezas';
+import { HojaAcciones } from './hojas';
+import { Cabecera, Esqueleto, Pantalla, Seccion } from './piezas';
 import { Fallo, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
@@ -67,7 +68,7 @@ export function Ausencias() {
   };
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera atras titulo="Ausencias" sub="Mientras estés fuera no te pedirán cubrir clases" />
       <form className="gm-formulario gm-seccion" onSubmit={guardar} aria-label="Nueva ausencia">
         <div className="gm-campos">
@@ -108,12 +109,13 @@ export function Ausencias() {
       )}
 
       <HojaAcciones
+        confirmar
         abierta={quitar != null}
         titulo="¿Quitar esta ausencia?"
         sub={quitar ? `${fechaCorta(quitar.desde)} – ${fechaCorta(quitar.hasta)}` : undefined}
         acciones={[{ texto: 'Quitar ausencia', peligro: true, alElegir: () => { if (quitar) void confirmarQuitar(quitar); } }]}
         alCerrar={() => setQuitar(null)}
       />
-    </main>
+    </Pantalla>
   );
 }

@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
 import { HojaClase } from './HojaClase';
-import { AvisoLectura, Cabecera, Esqueleto, FilaClase, Seccion, Vacio } from './piezas';
+import { AvisoLectura, Cabecera, Esqueleto, FilaClase, Pantalla, Seccion, Vacio } from './piezas';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
 import { useLectura } from '@/lib/gestion/use-lectura';
 import { diasDeSemana, lunesDe } from '@/lib/gestion/agenda-reglas';
@@ -20,6 +20,8 @@ const LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 let diaVisto: string | null = null;
 let ambitoVisto: 'suyas' | 'estudio' = 'suyas';
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+const mayuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export function Agenda() {
   const { sesion, sinRed, alCaducar } = useManager();
@@ -65,34 +67,39 @@ export function Agenda() {
   );
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera
         titulo={`${mes}${anio}`}
-        accion={sesion.capacidades.equipo ? (
-          <button type="button" className="gm-boton gm-boton-corto" onClick={() => setNueva(true)}>
-            <Plus aria-hidden size={18} />
-            Nueva clase
-          </button>
-        ) : null}
+        accion={(
+          <>
+            <button type="button" className="gm-icono" aria-label="Semana anterior" onClick={() => setDia(addDias(lunes, -7))}>
+              <ChevronLeft aria-hidden size={22} />
+            </button>
+            <button type="button" className="gm-icono" aria-label="Semana siguiente" onClick={() => setDia(addDias(lunes, 7))}>
+              <ChevronRight aria-hidden size={22} />
+            </button>
+            {equipo && (
+              <button type="button" className="gm-icono" onClick={() => setNueva(true)}>
+                <Plus aria-hidden size={22} />
+                <span className="sr-only">Nueva clase</span>
+              </button>
+            )}
+          </>
+        )}
       />
-      <div className="gm-fechas" role="group" aria-label="Navegación de fechas">
-        <button type="button" className="gm-icono" aria-label="Semana anterior" onClick={() => setDia(addDias(lunes, -7))}>
-          <ChevronLeft aria-hidden size={22} />
-        </button>
-        {dia !== hoy && <button type="button" className="gm-enlace" onClick={() => setDia(hoy)}>Hoy</button>}
-        <button type="button" className="gm-icono" aria-label="Semana siguiente" onClick={() => setDia(addDias(lunes, 7))}>
-          <ChevronRight aria-hidden size={22} />
-        </button>
-      </div>
       {semana}
       {!equipo && (
-        <div className="gm-ambito" role="group" aria-label="Qué calendario">
-          <button type="button" className="gm-ambito-opcion" aria-pressed={ambito === 'suyas'} onClick={() => setAmbito('suyas')}>Mis clases</button>
-          <button type="button" className="gm-ambito-opcion" aria-pressed={ambito === 'estudio'} onClick={() => setAmbito('estudio')}>Todo el estudio</button>
+        <div className="gm-chips" role="group" aria-label="Qué calendario">
+          <button type="button" className="gm-chip" aria-pressed={ambito === 'suyas'} onClick={() => setAmbito('suyas')}>Mis clases</button>
+          <button type="button" className="gm-chip" aria-pressed={ambito === 'estudio'} onClick={() => setAmbito('estudio')}>Todo el estudio</button>
         </div>
       )}
       {hecho && <p className="gm-aviso" role="status">{hecho}</p>}
       <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
+      <div className="gm-seccion-cabecera" data-plana="">
+        <h2 className="gm-seccion-titulo">{mayuscula(fechaLarga(dia))}</h2>
+        {dia !== hoy && <button type="button" className="gm-enlace" onClick={() => setDia(hoy)}>Ir a hoy</button>}
+      </div>
       {!datos ? (
         error ? (
           <Vacio titulo={error === 'sin-red' ? 'Sin conexión' : 'No hemos podido cargar la agenda'}>
@@ -102,7 +109,7 @@ export function Agenda() {
       ) : delDia.length === 0 ? (
         <Vacio titulo={equipo || general ? 'Sin clases este día' : 'No das clase este día'} />
       ) : (
-        <Seccion titulo={fechaLarga(dia)}>
+        <Seccion etiqueta={fechaLarga(dia)} plana>
           {delDia.map((c) => (
             <FilaClase key={c.id} clase={c} ahoraMs={ahora} conInstructora={equipo || general} soloLectura={general} ocupacion={llegadas ? 'reservas' : 'plazas'} />
           ))}
@@ -115,6 +122,6 @@ export function Agenda() {
           alGuardar={(t) => { setHecho(t); void refrescar(); }}
         />
       )}
-    </main>
+    </Pantalla>
   );
 }

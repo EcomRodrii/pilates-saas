@@ -6,11 +6,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { useManager } from './contexto';
+import { HojaCompleta } from './hojas';
+import { Buscador, Iniciales } from './piezas';
 import { apuntarEnClase, ErrorGestion, leerClientasParaClase, type ClientaParaApuntar } from '@/lib/gestion/cliente';
 
 export function AnadirPersona({ sesionId, alApuntar }: { sesionId: string; alApuntar: (texto: string) => void }) {
   const { alCaducar } = useManager();
-  const ref = useRef<HTMLDialogElement>(null);
   const [abierta, setAbierta] = useState(false);
   const [texto, setTexto] = useState('');
   const [resultado, setResultado] = useState<{ q: string; clientes?: ClientaParaApuntar[] } | null>(null);
@@ -20,13 +21,6 @@ export function AnadirPersona({ sesionId, alApuntar }: { sesionId: string; alApu
   const ids = useRef(new Map<string, string>());
   const enMarcha = useRef(false);
   const q = texto.trim();
-
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (abierta && !d.open) d.showModal();
-    if (!abierta && d.open) d.close();
-  }, [abierta]);
 
   useEffect(() => {
     if (!abierta) return;
@@ -77,23 +71,15 @@ export function AnadirPersona({ sesionId, alApuntar }: { sesionId: string; alApu
   return (
     <>
       <div className="gm-anadir">
-        <button type="button" className="gm-boton" onClick={() => setAbierta(true)}>
+        <button type="button" className="gm-boton-secundario" onClick={() => setAbierta(true)}>
           <UserPlus aria-hidden size={18} />
           Añadir persona
         </button>
       </div>
-      <dialog
-        ref={ref}
-        className="gm-hoja"
-        aria-label="Añadir persona"
-        onClose={cerrar}
-        onClick={(e) => { if (e.target === e.currentTarget) cerrar(); }}
-      >
+      <HojaCompleta abierta={abierta} titulo="Añadir persona" alCerrar={cerrar}>
         {abierta && (
-          <div className="gm-hoja-grupo gm-anadir-hoja">
-            <label className="gm-buscar">
-              <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar" aria-label="Buscar persona" autoComplete="off" />
-            </label>
+          <div className="gm-anadir-hoja">
+            <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar persona" primero />
             <div>{error && <p className="gm-nota" role="alert" data-error>{error}</p>}</div>
             <ul className="gm-anadir-lista">
               {fallo ? <li className="gm-nota" role="alert">No hemos podido buscar. Escribe otra vez.</li>
@@ -108,6 +94,7 @@ export function AnadirPersona({ sesionId, alApuntar }: { sesionId: string; alApu
                           aria-busy={apuntando === c.id || undefined}
                           onClick={() => void apuntar(c)}
                         >
+                          <Iniciales nombre={c.nombre} />
                           <span className="gm-fila-centro">
                             <span className="gm-fila-titulo">{c.nombre}</span>
                             <span className="gm-fila-detalle">{c.cobertura.sinCobertura ? 'Sin bono ni cuota: cóbrale en el panel' : c.cobertura.texto}</span>
@@ -118,8 +105,7 @@ export function AnadirPersona({ sesionId, alApuntar }: { sesionId: string; alApu
             </ul>
           </div>
         )}
-        <button type="button" className="gm-hoja-accion gm-hoja-cancelar" onClick={cerrar}>Cancelar</button>
-      </dialog>
+      </HojaCompleta>
     </>
   );
 }

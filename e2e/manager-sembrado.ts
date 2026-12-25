@@ -54,8 +54,10 @@ export async function montar(page: Page, opciones: {
   avisoAlQuitar?: string;
   /** El estudio usa el control de acceso con QR (se ofrece «Escanear»). */
   qrAcceso?: boolean;
+  /** Los avisos del equipo (la campana de «Hoy»). Por defecto, ninguno. */
+  avisos?: Array<{ id: string; title: string; body?: string; readAt?: string | null; studioId?: string }>;
 }) {
-  const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[] };
+  const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[], avisos: [] as unknown[] };
   const clases = opciones.clases ?? [clase('c-ahora', -10), clase('c-tarde', 180, { confirmadas: 6, enEspera: 2 }), clase('c-antes', -240, { tipo: 'Mat' })];
   const alumnas = (opciones.alumnas ?? [
     { reservaId: 'r1', nombre: 'Laura M.', estado: 'por-marcar' },
@@ -78,6 +80,21 @@ export async function montar(page: Page, opciones: {
       rol: opciones.rol, studioId: STUDIO, slug: 'pilates-centro', estudio: 'Pilates Centro', nombre: 'Cloe Martín', capacidades: capacidades(opciones.rol),
       qrAcceso: opciones.qrAcceso ?? false,
     });
+  });
+  // La campana: leer y marcar como leído, siempre en el ámbito del equipo.
+  const avisos = (opciones.avisos ?? []).map((a) => ({
+    body: '', readAt: null, studioId: STUDIO, deepLink: null, category: 'reservas', priority: 'normal', eventType: 'prueba',
+    resourceType: null, resourceId: null, createdAt: new Date(Date.now() - 5 * 60_000).toISOString(), ...a,
+  }));
+  await page.route((u) => u.pathname === '/api/notifications', (r) => {
+    if (r.request().method() === 'GET') {
+      if (new URL(r.request().url()).searchParams.get('ambito') !== 'staff') return json(r, { error: 'ámbito' }, 400);
+      return json(r, { items: avisos, unread: avisos.filter((a) => !a.readAt).length });
+    }
+    const b = r.request().postDataJSON() as { action: string; id?: string; ambito: string };
+    registro.avisos.push(b);
+    for (const a of avisos) if (b.action === 'read-all' || a.id === b.id) a.readAt = new Date().toISOString();
+    return json(r, { ok: true });
   });
   // getUser solo se pide para distinguir «sin equipo» de «sin sesión».
   await page.route('**/auth/v1/user**', (r) => json(r, { error: 'invalid' }, 401));

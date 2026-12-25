@@ -1,40 +1,50 @@
 'use client';
 
-// Las piezas de Tentare Manager. Una sola jerarquía por pantalla: título grande, listas planas agrupadas
-// (como Ajustes de iOS) y nada de tarjetas dentro de tarjetas, iconos en cajas ni textos de ayuda fijos.
-// Colores, radios, sombras y tiempos: los del panel (Polaris 2, `app/estilos/panel-sistema.css`).
+// Las piezas de Tentare Manager. Una sola jerarquía por pantalla: título, listas de filas y, dentro de una
+// ficha, tarjetas muy redondas; nada de tarjetas dentro de tarjetas ni textos de ayuda fijos.
+// Colores, sombras y tiempos: los del panel (Polaris 2, `app/estilos/panel-sistema.css`). Las hojas, en hojas.tsx.
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { INICIO_MANAGER } from '@/lib/gestion/rutas';
+import { ChevronLeft, Search, X } from 'lucide-react';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 import { enCurso } from '@/lib/gestion/agenda-reglas';
-import { hayPantallaAnterior } from './recorrido';
+import { iniciales } from '@/lib/mensajeria/presentacion';
+import { EMPUJE, vieneDeVuelta, volver } from './recorrido';
 import type { ClaseGestion } from '@/lib/gestion/cliente';
 
+/** Una pantalla. Al entrar con `EMPUJE` llega desde la derecha y la de antes se aparta; lo demás cambia en seco. */
+export function Pantalla({ children, clase }: { children: ReactNode; clase?: string }) {
+  const [vuelve] = useState(vieneDeVuelta);
+  return (
+    <ViewTransition
+      enter={{ [EMPUJE[0]]: 'gm-entra', default: 'none' }}
+      exit={{ [EMPUJE[0]]: 'gm-sale', default: 'none' }}
+      default="none"
+    >
+      <main className={clase ? `gm-pantalla ${clase}` : 'gm-pantalla'} data-vuelve={vuelve || undefined}>{children}</main>
+    </ViewTransition>
+  );
+}
+
+/** Título de la pantalla y, a la derecha, sus acciones juntas en una píldora. Con `atras`, la de dentro: flecha y título pequeño. */
 export function Cabecera({ titulo, sub, atras, accion }: {
   titulo: string; sub?: string | null; atras?: boolean; accion?: ReactNode;
 }) {
   const router = useRouter();
   return (
-    <header className="gm-cabecera">
+    <header className="gm-cabecera" data-sub={atras || undefined}>
       {atras && (
-        <button
-          type="button"
-          className="gm-atras"
-          onClick={() => (hayPantallaAnterior() ? router.back() : router.replace(INICIO_MANAGER))}
-        >
+        <button type="button" className="gm-circulo" aria-label="Atrás" onClick={() => volver(router)}>
           <ChevronLeft aria-hidden size={22} strokeWidth={2.2} />
-          Atrás
         </button>
       )}
-      <div className="gm-cabecera-fila">
+      <div className="gm-cabecera-texto">
         <h1 className="gm-titulo">{titulo}</h1>
-        {accion}
+        {sub && <p className="gm-sub">{sub}</p>}
       </div>
-      {sub && <p className="gm-sub">{sub}</p>}
+      {accion && <div className="gm-capsula">{accion}</div>}
     </header>
   );
 }
@@ -46,25 +56,39 @@ export function AvisoLectura({ error, leidoEn, sinRed, alReintentar }: {
   if (!error && !sinRed) return null;
   const desde = leidoEn ? ` · datos de las ${horaEnZona(new Date(leidoEn).toISOString())}` : '';
   return (
-    <p className="gm-aviso" role="status">
+    <p className="gm-aviso" role="status" data-tono="aviso">
       {error === 'servidor' ? 'No se ha podido actualizar' : `Sin conexión${desde}`}
       <button type="button" className="gm-enlace" onClick={alReintentar}>Reintentar</button>
     </p>
   );
 }
 
-export function Seccion({ titulo, children, etiqueta }: { titulo?: string; children: ReactNode; etiqueta?: string }) {
+/** Un grupo de filas: en tarjeta o, si es la lista de la pantalla, sueltas (`plana`). */
+export function Seccion({ titulo, children, etiqueta, contador, accion, plana }: {
+  titulo?: string; children: ReactNode; etiqueta?: string;
+  /** Cuántas hay, junto al título. */
+  contador?: string | number;
+  accion?: ReactNode;
+  plana?: boolean;
+}) {
   return (
     <section className="gm-seccion" aria-label={titulo ?? etiqueta}>
-      {titulo && <h2 className="gm-seccion-titulo">{titulo}</h2>}
-      <ul className="gm-lista">{children}</ul>
+      {titulo && (
+        <div className="gm-seccion-cabecera" data-plana={plana || undefined}>
+          <h2 className="gm-seccion-titulo">{titulo}</h2>
+          {contador != null && <span className="gm-contador">{contador}</span>}
+          {accion}
+        </div>
+      )}
+      <ul className="gm-lista" data-plana={plana || undefined}>{children}</ul>
     </section>
   );
 }
 
-export function Vacio({ titulo, texto, children }: { titulo: string; texto?: string; children?: ReactNode }) {
+export function Vacio({ titulo, texto, icono, children }: { titulo: string; texto?: string; icono?: ReactNode; children?: ReactNode }) {
   return (
     <div className="gm-vacio">
+      {icono && <span className="gm-vacio-icono" aria-hidden>{icono}</span>}
       <p className="gm-vacio-titulo">{titulo}</p>
       {texto && <p className="gm-vacio-texto">{texto}</p>}
       {children}
@@ -74,104 +98,90 @@ export function Vacio({ titulo, texto, children }: { titulo: string; texto?: str
 
 export function Esqueleto({ filas = 4 }: { filas?: number }) {
   return (
-    <ul className="gm-lista gm-esqueleto" aria-hidden>
-      {Array.from({ length: filas }, (_, i) => <li key={i} className="gm-fila"><span /></li>)}
+    <ul className="gm-lista gm-esqueleto" data-plana="" aria-hidden>
+      {Array.from({ length: filas }, (_, i) => <li key={i} className="gm-fila"><span /><span /></li>)}
     </ul>
   );
 }
 
+/** Las iniciales de una persona (redondas) o de una sede (cuadradas). Adorno: el nombre va siempre al lado. */
+export function Iniciales({ nombre, cuadrada }: { nombre: string; cuadrada?: boolean }) {
+  return <span className="gm-iniciales" data-cuadrada={cuadrada || undefined} aria-hidden>{iniciales(nombre)}</span>;
+}
+
+/** Datos cortos de una fila, separados por una raya fina. Los vacíos no salen. */
+export function Datos({ children }: { children: Array<ReactNode> }) {
+  return <span className="gm-datos">{children}</span>;
+}
+
+/** El campo de buscar. Al escribir sale una ✕ que lo vacía y lo suelta. */
+export function Buscador({ valor, alCambiar, etiqueta, primero }: {
+  valor: string; alCambiar: (texto: string) => void; etiqueta: string;
+  /** Dentro de una hoja: al abrirla, el foco va al campo (`showModal` mira el atributo, que React no escribe). */
+  primero?: boolean;
+}) {
+  const campo = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => { if (primero) campo.current?.setAttribute('autofocus', ''); }, [primero]);
+  return (
+    <div className="gm-buscador" data-lleno={valor ? '' : undefined}>
+      <label className="gm-buscar">
+        <Search aria-hidden size={18} />
+        <input ref={campo} type="search" enterKeyHint="search" value={valor} onChange={(e) => alCambiar(e.target.value)} placeholder="Buscar" aria-label={etiqueta} autoComplete="off" />
+      </label>
+      <button
+        type="button"
+        className="gm-circulo gm-buscador-cerrar"
+        aria-label="Vaciar la búsqueda"
+        onClick={(e) => { alCambiar(''); campo.current?.blur(); e.currentTarget.blur(); }}
+      >
+        <X aria-hidden size={20} />
+      </button>
+    </div>
+  );
+}
+
 /**
- * Una clase en una lista: hora a la izquierda, qué y quién en medio, plazas a la derecha.
+ * Una clase en una lista: su hora en un mosaico del color de la clase, qué y quién, y a la derecha en qué está.
  * `ocupacion`: «6/8» (quien lleva el negocio y la instructora) o «6 reservas» (recepción, que no mira cifras).
  */
-export function FilaClase({ clase, ahoraMs, conInstructora, ocupacion, soloLectura }: {
+export function FilaClase({ clase, ahoraMs, conInstructora, ocupacion, soloLectura, dia }: {
   clase: ClaseGestion; ahoraMs: number; conInstructora: boolean; ocupacion: 'plazas' | 'reservas';
+  /** Qué día es, si en la lista hay varios. */
+  dia?: string;
   /** Calendario general del instructor: se ve, pero no se abre (la clase puede no ser suya). */
   soloLectura?: boolean;
 }) {
   const vivo = enCurso(clase, ahoraMs);
-  const detalle = [conInstructora ? clase.instructora : null, clase.sala].filter(Boolean).join(' · ');
-  const derecha = clase.cancelada ? 'Cancelada'
-    : ocupacion === 'plazas' ? `${clase.confirmadas}/${clase.aforo}`
-      : `${clase.confirmadas} ${clase.confirmadas === 1 ? 'reserva' : 'reservas'}`;
+  const quien = [conInstructora ? clase.instructora : null, clase.sala].filter(Boolean).join(' · ');
+  const cuantas = ocupacion === 'plazas' ? `${clase.confirmadas}/${clase.aforo}`
+    : `${clase.confirmadas} ${clase.confirmadas === 1 ? 'reserva' : 'reservas'}`;
+  const completa = ocupacion === 'plazas' && clase.aforo > 0 && clase.confirmadas >= clase.aforo;
   const contenido = (
     <>
-        <span className="gm-hora">
-          <span>{clase.hora}</span>
-          <span className="gm-hora-fin">{clase.horaFin}</span>
-        </span>
-        <span className="gm-fila-centro">
-          <span className="gm-fila-titulo">
-            {clase.color && <span className="gm-punto" style={{ background: clase.color }} aria-hidden />}
-            {clase.tipo}
-          </span>
-          {(detalle || vivo) && (
-            <span className="gm-fila-detalle">
-              {vivo && <span className="gm-en-curso">En curso</span>}
-              {vivo && detalle ? ' · ' : ''}
-              {detalle}
-            </span>
-          )}
-        </span>
-        <span className="gm-fila-dato gm-num">
-          {derecha}
-          {!clase.cancelada && clase.enEspera > 0 && <span className="gm-fila-espera">+{clase.enEspera} en espera</span>}
-        </span>
-        {!soloLectura && <ChevronRight aria-hidden className="gm-chevron" size={18} />}
+      <span className="gm-mosaico" data-neutro={!clase.color || undefined} style={clase.color ? { '--gm-tinte': clase.color } as CSSProperties : undefined}>
+        <span className="gm-mosaico-hora">{clase.hora}</span>
+        <span className="gm-mosaico-fin">{clase.horaFin}</span>
+      </span>
+      <span className="gm-fila-centro">
+        <span className="gm-fila-titulo">{clase.tipo}</span>
+        <Datos>
+          {[
+            dia && <span key="d" data-fuerte="">{dia}</span>,
+            !clase.cancelada && <span key="n" className="gm-num" data-fuerte="">{cuantas}</span>,
+            !clase.cancelada && clase.enEspera > 0 && <span key="e" className="gm-num" data-espera="">+{clase.enEspera} en espera</span>,
+            quien && <span key="q">{quien}</span>,
+          ]}
+        </Datos>
+      </span>
+      {clase.cancelada ? <span className="gm-etiqueta">Cancelada</span>
+        : vivo ? <span className="gm-etiqueta" data-tono="exito">En curso</span>
+          : completa ? <span className="gm-etiqueta" data-tono="info">Completa</span> : null}
     </>
   );
   const props = { className: 'gm-fila gm-fila-clase', 'data-cancelada': clase.cancelada || undefined, 'data-testid': 'clase-manager' };
   return (
     <li>
-      {soloLectura ? <div {...props}>{contenido}</div> : <Link href={`/manager/clase/${clase.id}`} {...props}>{contenido}</Link>}
+      {soloLectura ? <div {...props}>{contenido}</div> : <Link href={`/manager/clase/${clase.id}`} transitionTypes={EMPUJE} {...props}>{contenido}</Link>}
     </li>
-  );
-}
-
-export interface AccionHoja { texto: string; peligro?: boolean; alElegir: () => void }
-
-/**
- * Hoja de acciones de iOS: lo que se puede hacer con una fila, y «Cancelar». Con `<dialog>` nativo: foco
- * dentro, Esc cierra y el fondo no se toca mientras está abierta.
- */
-export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar, textoCerrar = 'Cancelar' }: {
-  abierta: boolean; titulo: string; sub?: string; acciones: AccionHoja[]; alCerrar: () => void;
-  /** Para cuando «Cancelar» sería ambiguo (la propia acción es cancelar algo). */
-  textoCerrar?: string;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (abierta && !d.open) d.showModal();
-    if (!abierta && d.open) d.close();
-  }, [abierta]);
-  return (
-    <dialog
-      ref={ref}
-      className="gm-hoja"
-      aria-label={titulo}
-      onClose={alCerrar}
-      onClick={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
-    >
-      <div className="gm-hoja-grupo">
-        <div className="gm-hoja-cabecera">
-          <p className="gm-hoja-titulo">{titulo}</p>
-          {sub && <p className="gm-hoja-sub">{sub}</p>}
-        </div>
-        {acciones.map((a) => (
-          <button
-            key={a.texto}
-            type="button"
-            className="gm-hoja-accion"
-            data-peligro={a.peligro || undefined}
-            onClick={() => { alCerrar(); a.alElegir(); }}
-          >
-            {a.texto}
-          </button>
-        ))}
-      </div>
-      <button type="button" className="gm-hoja-accion gm-hoja-cancelar" onClick={alCerrar}>{textoCerrar}</button>
-    </dialog>
   );
 }
