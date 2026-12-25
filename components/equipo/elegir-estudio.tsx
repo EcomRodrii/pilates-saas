@@ -10,7 +10,6 @@ import { fetchMisEstudios, type SedeSeleccionable } from '@/lib/supabase-data';
 import { irASede } from '@/components/layout/sede-activa';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 import type { Rol } from '@/lib/types';
-import { MarcoAcceso } from '@/components/auth/marco-acceso';
 
 export function ElegirEstudio({ estudioInvitado }: { estudioInvitado: string }) {
   const { user, loading } = useAuth();
@@ -43,7 +42,7 @@ export function ElegirEstudio({ estudioInvitado }: { estudioInvitado: string }) 
   const invitado = estudios?.find(s => s.id === estudioInvitado);
 
   return (
-    <MarcoAcceso>
+    <main className="min-h-dvh grid place-items-center px-6">
       {sinLista ? (
         <div className="w-full max-w-sm rounded-2xl border border-border bg-card px-6 py-7 text-center flex flex-col gap-3" data-testid="elegir-estudio-sin-lista">
           <h1 className="text-[17px] font-bold text-foreground">No hemos podido cargar tus estudios</h1>
@@ -82,6 +81,6 @@ export function ElegirEstudio({ estudioInvitado }: { estudioInvitado: string }) 
           {error && <p role="alert" className="text-[12.5px] text-destructive">No hemos podido cambiar de estudio. Inténtalo de nuevo.</p>}
         </div>
       )}
-    </MarcoAcceso>
+    </main>
   );
 }
