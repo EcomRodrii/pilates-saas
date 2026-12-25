@@ -32,11 +32,11 @@ Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Co
 | | Chat de botones (anterior) | Menú de reservas (nuevo) |
 | --- | --- | --- |
 | Se enciende con | la casilla del chat del estudio | la casilla del chat **y** la del menú **y** `WHATSAPP_RESERVAS_ACTIVO` |
-| Datos personales | ninguno: no lee fichas, reservas ni bonos, ni reconoce por el teléfono | solo tras confirmar con la cuenta |
+| Datos de la ficha | no los lee ni los enseña, ni reconoce por el teléfono | solo tras confirmar con la cuenta |
 | Reservar y cancelar | no: manda el enlace a la app del estudio | sí, ya identificada |
-| Público y consultas | horarios, tarifas, «quiero probar», otra consulta | horarios, tarifas, hablar con el estudio |
+| Público y consultas | «quiero probar» (con próximas clases y precios) y otra consulta, que se guardan con teléfono, nombre de perfil y texto | horarios, tarifas, hablar con el estudio |
 
-Si falta cualquiera de las tres condiciones del menú, contesta el chat de botones. Plaza fija y pago tienen además su propio interruptor.
+Si falta cualquiera de las tres condiciones del menú, contesta el chat de botones. Plaza fija y pago tienen además su propio interruptor. El de pago solo corta la creación de enlaces: uno ya enviado sirve hasta que caduca. «Ya voy a clase» del chat de botones manda a la app y ya no abre consulta. Los Flows piden lo mismo que el menú (y hoy nada los envía). «Conectar WhatsApp» (Embedded Signup) no depende de estos interruptores: aparece si el entorno tiene `NEXT_PUBLIC_META_APP_ID` y `NEXT_PUBLIC_META_CONFIG_ID`.
 - Con bono/cuota: `crearReservaPublica` (motor actual). "Reserva confirmada" solo si el motor devuelve CONFIRMADA; si queda pendiente de aprobación: "Solicitud enviada". Sin plaza: se ofrece otra hora o la lista de espera, nunca se apunta sola.
 - Con pago: enlace a `/whatsapp/pagar/<token>` (token aleatorio, solo se guarda su hash, caduca a los 30 min, atado a alumna+clase+tarifa) → `/api/stripe/checkout` existente. **La reserva la cierra el webhook de Stripe**, no el retorno del navegador. Pago tardío sin plaza: `pagos_clase` lo deja COMPENSADA (sin segundo cobro, aviso a recepción) y el chat dice la verdad ("no hemos podido confirmar tu plaza").
 - Firma/preguntas pendientes: enlace a la web y botón "Ya lo he hecho" que retoma la misma clase.

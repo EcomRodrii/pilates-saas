@@ -57,12 +57,12 @@ after(() => {
 });
 
 let n = 0;
-async function pide(conf: Record<string, string>, interruptor: string | undefined) {
+async function pide(conf: Record<string, string>, interruptor: string | undefined, boton: string = ids.listarCancelables) {
   casillas = conf;
   if (interruptor === undefined) delete process.env.WHATSAPP_RESERVAS_ACTIVO; else process.env.WHATSAPP_RESERVAS_ACTIVO = interruptor;
   const cuerpo = JSON.stringify({
     object: 'whatsapp_business_account',
-    entry: [{ changes: [{ value: { metadata: { phone_number_id: 'tel-1' }, messages: [{ id: `wamid.${n += 1}`, from: '34600000001', type: 'interactive', interactive: { button_reply: { id: ids.listarCancelables } } }] } }] }],
+    entry: [{ changes: [{ value: { metadata: { phone_number_id: 'tel-1' }, messages: [{ id: `wamid.${n += 1}`, from: '34600000001', type: 'interactive', interactive: { button_reply: { id: boton } } }] } }] }],
   });
   const firma = `sha256=${createHmac('sha256', SECRETO).update(cuerpo).digest('hex')}`;
   const res = await POST(new NextRequestCtor('https://prueba.invalid/api/webhooks/whatsapp', { method: 'POST', body: cuerpo, headers: { 'x-hub-signature-256': firma } }) as never);
@@ -92,7 +92,8 @@ for (const [nombre, conf, interruptor] of [
 }
 
 test('las tres condiciones: menú nuevo, que sin identidad confirmada no lee reservas', async () => {
-  const r = await pide({ chatReservas: 'true', reservasMenu: 'true' }, `estudios:${STUDIO}`);
+  const r = await pide({ chatReservas: 'true', reservasMenu: 'true' }, `estudios:${STUDIO}`, 'w:res');
+  assert.match(r.enviado, /whatsapp\/vincular\//, 'pide confirmar antes');
   assert.ok(r.nuevas.length > 0, 'usa las tablas nuevas');
   assert.ok(!r.personales.includes('reservas') && !r.personales.includes('bonos'), r.personales.join(' '));
 });
