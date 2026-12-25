@@ -142,15 +142,17 @@ test('de la home al alta: el botón y la campaña viajan en la dirección y qued
 });
 
 // El LCP de la home en móvil llegó a ser una foto de 389 KB (11 s en laboratorio, 4G lenta y CPU ×4). La del héroe pesa 22 KB en el tamaño
-// pequeño y 58 en el grande; un móvil de densidad 1 se queda con el pequeño.
-test('el héroe pide la foto que le toca: la pequeña en móvil y la grande en escritorio', async ({ page }) => {
-  const foto = page.locator('.lf-escena-chica img');
-  const pedida = () => foto.evaluate((i: HTMLImageElement) => i.currentSrc);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/', { waitUntil: 'load' });
-  await expect.poll(pedida, { message: 'foto del héroe en móvil' }).toMatch(/mujer-manos-en-la-cintura-ropa-burdeos-480\.(avif|webp)/);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(pedida, { message: 'foto del héroe en escritorio' }).toMatch(/mujer-manos-en-la-cintura-ropa-burdeos-860\.(avif|webp)/);
+// pequeño y 40 en el grande (AVIF). La densidad va fijada a 1: el iPhone 13 del proyecto `webkit-publico` tiene 3 y pide, con razón, la grande.
+test.describe('la foto del héroe', () => {
+  test.use({ deviceScaleFactor: 1 });
+  for (const [nombre, ancho, alto, medida] of [['móvil', 390, 844, 480], ['escritorio', 1440, 900, 860]] as const) {
+    test(`${nombre}: pide la de ${medida} px`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await page.goto('/', { waitUntil: 'load' });
+      await expect.poll(() => page.locator('.lf-escena-chica img').evaluate((i: HTMLImageElement) => i.currentSrc))
+        .toMatch(new RegExp(`mujer-manos-en-la-cintura-ropa-burdeos-${medida}\\.(avif|webp)`));
+    });
+  }
 });
 
 // Dos botones iguales a la vez en la primera pantalla sobran (25-dic-2026): el de la cabecera espera a que el del héroe se vaya.
