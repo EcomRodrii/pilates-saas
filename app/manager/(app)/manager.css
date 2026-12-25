@@ -610,3 +610,21 @@ html:has(.panel-app.gm[data-shell-nuevo]) { background-color: #f7f7f7; }
 .gm-oferta p { margin: 0; }
 .gm-oferta-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
 .gm-accion-clase { display: grid; margin: 0.75rem var(--gm-margen) 0; }
+
+/* «Tu perfil»: la foto y su botón. */
+.gm-perfil-foto { display: flex; align-items: center; gap: 0.875rem; padding: 0.875rem var(--gm-margen) 0; }
+.gm-perfil-foto img, .gm-perfil-foto > span {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex-shrink: 0;
+  border-radius: var(--pn-radio-pildora);
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--pn-superficie-3);
+  color: var(--pn-texto-2);
+  font-size: 1.25rem;
+  font-weight: var(--pn-peso-medio);
+}
+.gm-perfil-foto label { cursor: pointer; }
+.gm-perfil-foto label:focus-within { outline: 2px solid var(--pn-foco); outline-offset: 2px; }
