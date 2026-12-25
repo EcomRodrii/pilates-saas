@@ -40,7 +40,7 @@ test('cada foto lleva texto alternativo y un título más corto', () => {
 
 test('la home, cada función con foto y cada solución declaran sus imágenes', () => {
   const home = imagenesDePagina('/');
-  assert.match(home[0].url, /panel-software-gestion-estudio-pilates-1800\.webp$/);
+  assert.match(home[0].url, /calendario-clases-software-estudio-pilates-1800\.webp$/);
   assert.equal(new Set(home.map((i) => i.url)).size, home.length);
   for (const p of PAGINAS.filter((x) => /^\/(funcionalidades|soluciones)\//.test(x.path))) {
     const slug = p.path.split('/')[2];

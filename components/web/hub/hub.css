@@ -159,8 +159,8 @@
 .hx .wh-ini-a { background: #DCE8E1; } .hx .wh-ini-b { background: #E3EEE8; } .hx .wh-ini-c { background: #D5E3EA; }
 .hx .wh-pastilla-arena { background: rgba(191, 220, 203, .6); color: #26503A; }
 
-/* Títulos en el peso de la home (500) en todo el cuerpo de las hijas. */
-.hx .feat-body h2, .hx .feat-body h3 { font-weight: 500; }
+/* Títulos en el peso de la home (600) en todo el cuerpo de las hijas. */
+.hx .feat-body h2, .hx .feat-body h3 { font-weight: 600; }
 
 .hx-miga { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 14px; color: var(--hx-suave); }
 .hx-miga a { color: var(--hx-suave); }

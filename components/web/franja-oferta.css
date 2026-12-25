@@ -1,5 +1,5 @@
 /* La franja de la oferta (FranjaOferta.tsx): una línea de lado a lado, por encima de la cabecera flotante. */
-.fo { position: relative; display: flex; align-items: center; justify-content: center; gap: 20px; min-height: 52px; padding: 8px 60px; background: #214e36; color: #fff; font-family: var(--font-inter-tight), system-ui, sans-serif; font-size: 15px; line-height: 1.35; letter-spacing: normal; }
+.fo { position: relative; display: flex; align-items: center; justify-content: center; gap: 20px; min-height: 52px; padding: 8px 60px; background: #214e36; color: #fff; font-family: var(--w-fuente, var(--font-inter-tight)), system-ui, sans-serif; font-size: 15px; line-height: 1.35; letter-spacing: normal; }
 html[data-sin-franja] .fo { display: none; }
 .fo-texto { margin: 0; text-wrap: balance; }
 .fo-regalo { margin-right: 10px; font-weight: 600; white-space: nowrap; }

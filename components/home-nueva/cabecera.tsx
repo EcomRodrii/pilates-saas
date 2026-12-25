@@ -16,6 +16,8 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState<'inicio' | 'precios'>('inicio');
   const idMenu = useId();
+  // En la home, «Empezar gratis» espera a que el del héroe salga de la pantalla: dos botones iguales a la vez sobran.
+  const [heroeALaVista, setHeroeALaVista] = useState(!fija);
   const barra = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -27,6 +29,15 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
     if (!precios || !('IntersectionObserver' in window)) return;
     const io = new IntersectionObserver(([e]) => setActivo(e.isIntersecting ? 'precios' : 'inicio'), { rootMargin: '-35% 0px -45% 0px' });
     io.observe(precios);
+    return () => io.disconnect();
+  }, [fija]);
+
+  useEffect(() => {
+    if (fija) return;
+    const cta = document.querySelector('.lf-heroe-botones');
+    if (!cta || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => setHeroeALaVista(e.isIntersecting));
+    io.observe(cta);
     return () => io.disconnect();
   }, [fija]);
 
@@ -68,7 +79,9 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
         <div className="lf-col lf-col-entrar">
           <a href={NAV.login.href} className="lf-acceso-login" style={{ '--n': enlaces.length } as CSSProperties}>{NAV.login.texto}</a>
         </div>
-        <a href={NAV.empezar.href} className="lf-acceso-empezar">{NAV.empezar.texto}</a>
+        <div className="lf-col-empezar" data-fuera={heroeALaVista || undefined}>
+          <a href={NAV.empezar.href} className="lf-acceso-empezar">{NAV.empezar.texto}</a>
+        </div>
 
         <button
           ref={boton}
