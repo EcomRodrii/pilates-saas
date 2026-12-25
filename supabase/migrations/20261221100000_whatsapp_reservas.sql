@@ -12,7 +12,8 @@
 -- Supresión (RGPD): CONSERVAR en `anonimizar_socio` (la función no las toca; `whatsapp_identidades` y `whatsapp_enlaces_pago`
 -- se vacían por trigger, no por la función). Al suprimir/anonimizar la ficha (`borrado_en` o correo `borrado+…@anon.invalid`, mismo criterio que
 -- `api_eventos_olvidar_clienta`) un trigger BORRA sus identidades y sus enlaces de pago, sin tocar `anonimizar_socio`.
--- `whatsapp_vinculaciones`, `whatsapp_conversaciones` y `whatsapp_salidas` caducan solas (`purgar_whatsapp_reservas`, 30 días).
+-- `purgar_whatsapp_reservas` (diaria): vinculaciones, conversaciones NO pausadas y salidas a los 30 días; salidas inciertas, enlaces de
+-- pago y entregados a los 100. Las conversaciones pausadas no caducan.
 
 set local lock_timeout = '5s';
 
@@ -21,8 +22,9 @@ create table if not exists public.whatsapp_identidades (
   studio_id    text not null references public.studios(id) on delete cascade,
   contacto_ref text not null check (contacto_ref ~ '^(tel:\+[0-9]{6,15}|bsuid:[A-Za-z0-9._:-]{4,120})$'),
   socio_id     text not null references public.socios(id) on delete cascade,
-  -- 'telefono-unico': el número casaba con UNA sola ficha del estudio; 'vinculacion': la alumna lo confirmó con su sesión.
-  origen       text not null check (origen in ('telefono-unico', 'vinculacion')),
+  -- 'vinculacion': la alumna lo confirmó con su sesión (lo único que vale solo); 'telefono-unico': el número casaba con UNA sola
+  -- ficha del estudio; 'aprendido': la otra referencia que llegó junto a una ya reconocida (sirve para detectar un cambio de manos).
+  origen       text not null check (origen in ('telefono-unico', 'vinculacion', 'aprendido')),
   creada_en    timestamptz not null default now(),
   primary key (studio_id, contacto_ref)
 );
@@ -91,7 +93,7 @@ create table if not exists public.whatsapp_salidas (
 create index if not exists whatsapp_salidas_pendientes on public.whatsapp_salidas (reservado_en) where estado in ('RESERVADO', 'INCIERTO');
 
 -- ── Mensajes de servicio entregados (cupo mensual por número) ────────────────────────────────────
--- Una fila por mensaje: el mismo aviso repetido no suma. Sin teléfono ni texto.
+-- Una fila por mensaje: el mismo aviso repetido no suma. Sin texto; el id de Meta puede llevar codificado el número.
 create table if not exists public.whatsapp_servicio_entregados (
   studio_id  text not null references public.studios(id) on delete cascade,
   wamid      text not null check (length(wamid) between 1 and 200),
@@ -230,11 +232,13 @@ begin
   if not exists (select 1 from public.socios where id = p_socio_id and studio_id = p_studio_id and borrado_en is null) then
     return 'FICHA_OTRO_ESTUDIO';
   end if;
-  select socio_id into v_existente from public.whatsapp_identidades where studio_id = p_studio_id and contacto_ref = v.contacto_ref;
+  -- Solo estorba lo que OTRA ficha confirmó; lo deducido por el sistema lo sustituye la confirmación.
+  select socio_id into v_existente from public.whatsapp_identidades
+   where studio_id = p_studio_id and contacto_ref = v.contacto_ref and origen = 'vinculacion';
   if v_existente is not null and v_existente <> p_socio_id then return 'CONTACTO_YA_VINCULADO'; end if;
   insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen)
   values (p_studio_id, v.contacto_ref, p_socio_id, 'vinculacion')
-  on conflict (studio_id, contacto_ref) do nothing;
+  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion';
   update public.whatsapp_vinculaciones set usada_en = now() where id = v.id;
   return 'OK';
 end;
@@ -251,6 +255,8 @@ begin
   delete from public.whatsapp_conversaciones
    where actualizada_en < now() - interval '30 days' and (humano_hasta is null or humano_hasta <= now()); get diagnostics k = row_count; n := n + k;
   delete from public.whatsapp_salidas where actualizada_en < now() - interval '30 days' and estado <> 'INCIERTO'; get diagnostics k = row_count; n := n + k;
+  delete from public.whatsapp_salidas where actualizada_en < now() - interval '100 days'; get diagnostics k = row_count; n := n + k;
+  delete from public.whatsapp_enlaces_pago where expira_en < now() - interval '100 days'; get diagnostics k = row_count; n := n + k;
   delete from public.whatsapp_servicio_entregados where creado_en < now() - interval '100 days'; get diagnostics k = row_count; n := n + k;
   return n;
 end;

@@ -143,6 +143,20 @@ test('vinculación: caducada, inexistente, ficha de otro estudio y contacto ya v
   } finally { await limpiarFixtures(admin, [a, b]); }
 });
 
+test('confirmar sustituye lo deducido por el sistema: la fila pasa a «vinculacion» y a la ficha que confirma', async () => {
+  const f = await crearStudioConPropietaria(admin);
+  try {
+    const vieja = await socio(f.studioId);
+    const nueva = await socio(f.studioId, '600000009');
+    for (const [ref, origen] of [['tel:+34600000011', 'telefono-unico'], ['bsuid:ES.aprendido', 'aprendido']]) {
+      await sql`insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen) values (${f.studioId}, ${ref}, ${vieja}, ${origen})`;
+      assert.equal(await consumir(await vinculacion(f.studioId, ref), f.studioId, nueva), 'OK');
+      const [fila] = await sql`select socio_id, origen from public.whatsapp_identidades where studio_id = ${f.studioId} and contacto_ref = ${ref}`;
+      assert.deepEqual([fila.socio_id, fila.origen], [nueva, 'vinculacion']);
+    }
+  } finally { await limpiarFixtures(admin, [f]); }
+});
+
 test('el mismo teléfono en dos estudios: dos identidades independientes, cada una con SU ficha', async () => {
   const a = await crearStudioConPropietaria(admin);
   const b = await crearStudioConPropietaria(admin);

@@ -50,4 +50,4 @@ export function refsDeBusqueda(c: Contacto): string[] {
  * enseñando las reservas de otra persona cuando el estudio ya lo ha corregido.
  */
 export const vinculosFiables = <T extends { origen?: unknown }>(filas: readonly T[]): T[] =>
-  filas.filter((f) => f.origen !== 'telefono-unico');
+  filas.filter((f) => f.origen === 'vinculacion');
