@@ -44,6 +44,33 @@ async function hastaElPago(page: Page, respuesta: Record<string, unknown>, fixtu
   expect(pedidas[0].codigoDescuento).toBe('VERANO');
 }
 
+for (const caso of [
+  { nombre: 'código aplicado', status: 200, cuerpo: { ok: true, descuento: 3 }, texto: /Código aplicado/ },
+  { nombre: 'sin poder comprobarlo', status: 429, cuerpo: { error: 'Demasiadas peticiones' }, texto: /Sin comprobar/ },
+]) test(`al llegar la respuesta (${caso.nombre}), la casilla de privacidad no se mueve de debajo del dedo`, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await abrirClaseSinSesion(page);
+  await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+  let responder = () => {};
+  const permiso = new Promise<void>((ok) => { responder = ok; });
+  let preguntas = 0;
+  await page.route('**/api/public/validar-codigo-descuento', async (r) => {
+    preguntas += 1;
+    await permiso;
+    await r.fulfill({ status: caso.status, contentType: 'application/json', body: JSON.stringify(caso.cuerpo) });
+  });
+  await page.getByRole('button', { name: '¿Tienes un código promocional?' }).click();
+  await page.getByPlaceholder('Código promocional').fill('VERANO');
+  await expect.poll(() => preguntas, { timeout: 15_000 }).toBeGreaterThan(0);
+  // En la página, no en la ventana: que el navegador se desplace no es que la casilla se mueva.
+  const altura = () => page.getByRole('checkbox', { name: /política de privacidad/i })
+    .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const antes = await altura();
+  responder();
+  await expect(page.getByText(caso.texto)).toBeVisible({ timeout: 15_000 });
+  expect(Math.abs((await altura()) - antes)).toBeLessThanOrEqual(1);
+});
+
 test('con el código aplicado, el botón dice lo que cobra Stripe, no el precio de catálogo', async ({ page }) => {
   await hastaElPago(page, { importe: 15, descuento: 3, codigoAplicado: true, matricula: 0, total: 15 });
   await expect(page.getByRole('button', { name: 'Pagar 15 € y reservar' })).toBeVisible({ timeout: 15_000 });
@@ -281,7 +308,7 @@ test('tus datos: con el límite de peticiones se dice que no se ha podido compro
   await page.getByRole('button', { name: '¿Tienes un código promocional?' }).click();
   await page.getByPlaceholder('Código promocional').fill('VERANO');
   await expect.poll(() => validaciones, { timeout: 15_000 }).toBeGreaterThan(0);
-  await expect(page.getByRole('status').filter({ hasText: 'No hemos podido comprobar el código ahora.' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Sin comprobar.' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('Ese código no es válido')).toHaveCount(0);
 });
 

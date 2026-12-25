@@ -57,7 +57,7 @@ import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
-import { CODIGO_SIN_COMPROBAR, leerComprobacion } from '@/lib/billing/comprobacion-codigo';
+import { leerComprobacion } from '@/lib/billing/comprobacion-codigo';
 import { cuandoCorto, filasFicha, rolInstructora } from '@/lib/reservar/ficha-clase';
 import { FichaClaseMomence, CAJA_MOMENCE, type SedeEnElMapa } from '@/components/reserva/ficha-clase-momence';
 import { HeroeClase, estiloChipSobreFoto } from '@/components/reserva/heroe-clase';
@@ -689,19 +689,18 @@ export function PantallaReserva({
                         </button>
                       )}
                     </div>
-                    {codigoEstadoMostrado === 'valido' && (
-                      <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: colorOk, fontWeight: 700 }}>
-                        Código aplicado: −{euros(codigoDescuentoEur ?? 0)}
-                      </p>
-                    )}
-                    {codigoEstadoMostrado === 'invalido' && (
-                      <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: colorError }}>{codigoMotivo}</p>
-                    )}
-                    {codigoEstadoMostrado === 'sin-comprobar' && (
-                      <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: colorAviso }}>
-                        {`${CODIGO_SIN_COMPROBAR} Antes de pagar verás el total que te toca.`}
-                      </p>
-                    )}
+                    {/* Con su hueco ya reservado: la respuesta llega sola, medio segundo después de escribir, y
+                        si empuja lo de abajo la casilla de privacidad se va de debajo del dedo. */}
+                    <div role="status" style={{ marginTop: 6, minHeight: 19, fontSize: 12.5, lineHeight: '19px' }}>
+                      {codigoEstadoMostrado === 'valido' && (
+                        <p style={{ margin: 0, color: colorOk, fontWeight: 700 }}>
+                          Código aplicado: −{euros(codigoDescuentoEur ?? 0)}
+                        </p>
+                      )}
+                      {codigoEstadoMostrado === 'invalido' && <p style={{ margin: 0, color: colorError }}>{codigoMotivo}</p>}
+                      {/* Corto a propósito: en dos líneas volvería a empujar la casilla. */}
+                      {codigoEstadoMostrado === 'sin-comprobar' && <p style={{ margin: 0, color: colorAviso }}>Sin comprobar. Verás el total al pagar.</p>}
+                    </div>
                   </div>
                 )}
 
