@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { responder, pasoDeId, pasoDeFlow, pasoDeMensaje, pasoDeTexto, W, T, type Accion, type Clase, type Puertos, type ResultadoReserva } from './motor.ts';
+import { responder, pasoDeId, pasoDeFlow, pasoDeMensaje, pasoDeTexto, W, T, type Accion, type Clase, type Puertos, type ResultadoReserva, textoCondiciones, textoSaldoReparto } from './motor.ts';
 
 const manana = (h: number, dias = 1) => new Date(Date.UTC(2027, 0, 10 + dias, h, 0)).toISOString();
 const clase = (id: string, tipoId = 'ref', tipo = 'Reformer', h = 17, dias = 1): Clase =>
   ({ sesionId: id, tipoId, tipo, inicioISO: manana(h, dias), ubicacion: 'Sala 1 · Centro' });
 
 /** Un «motor» ficticio con las plazas compartidas: lo que hace `reservar_plaza` bajo su candado. */
-function mundo(opts: { plazas?: Record<string, number>; necesitaPagar?: boolean; aprobacion?: boolean; puerta?: 'firma' | 'preguntas' | 'cerrado' | null; espera?: boolean; controles?: Puertos['controles']; bonos?: Awaited<ReturnType<Puertos['bonos']>> } = {}) {
+function mundo(opts: { plazas?: Record<string, number>; necesitaPagar?: boolean; aprobacion?: boolean; puerta?: 'firma' | 'preguntas' | 'cerrado' | null; espera?: boolean; controles?: Puertos['controles']; detalle?: Awaited<ReturnType<Puertos['detalle']>>; reparto?: Awaited<ReturnType<Puertos['saldoReparto']>>; bonos?: Awaited<ReturnType<Puertos['bonos']>> } = {}) {
   const plazas = { ...(opts.plazas ?? { a: 1, b: 3 }) };
   const clases = [clase('a'), clase('b', 'ref', 'Reformer', 18), clase('c', 'mat', 'Mat', 10, 2)];
   const llamadas: string[] = [];
@@ -15,6 +15,8 @@ function mundo(opts: { plazas?: Record<string, number>; necesitaPagar?: boolean;
   const puertos = (nombre: string): Puertos => ({
     controles: opts.controles ?? { pago: true, plazaFija: true },
     async misReservas() { return mias; },
+    async detalle() { return opts.detalle ?? { cobertura: { puede: true, origen: 'bono', nombre: 'Bono 8', quedan: 5 }, plazoHoras: 12, reparto: [] }; },
+    async saldoReparto() { return opts.reparto ?? []; },
     async anular(id) { llamadas.push(`anular:${id}`); mias.splice(0, 1); return { ok: true, tardia: false, bonoDevuelto: true }; },
     async bonos() { return opts.bonos ?? []; },
     estudio: { nombre: 'Estudio Ficticio', urlApp: 'https://t.test/portal/ficticio' },
@@ -228,4 +230,22 @@ test('«Hablar con el estudio» pausa las respuestas automáticas', async () => 
 test('el vínculo por «teléfono único» no vale solo: se comprueba en cada mensaje; el confirmado con su cuenta sí', async () => {
   const { vinculosFiables } = await import('./contacto.ts');
   assert.deepEqual(vinculosFiables([{ origen: 'telefono-unico', s: 1 }, { origen: 'vinculacion', s: 2 }]), [{ origen: 'vinculacion', s: 2 }]);
+});
+
+test('caso ROOM 58 (ficticio): antes de confirmar, coste, saldo por actividad y plazo; después, el saldo que devuelve el motor', async () => {
+  const clase = { sesionId: 'x', tipoId: 't', tipo: 'Reformer', inicioISO: '2027-01-19T16:00:00Z' } as Parameters<typeof textoCondiciones>[0];
+  const fila = (actividad: string, quedan: number) => ({ actividad, quedan, hasta: '2027-01-31' });
+  const antes = textoCondiciones(clase, { cobertura: { puede: true, origen: 'cuota', nombre: 'Mix 4' }, plazoHoras: 24, reparto: [fila('Reformer', 1), fila('suelo', 2)] }, new Date('2027-01-15T10:00:00Z'));
+  assert.match(antes, /Incluida en Mix 4/);
+  assert.match(antes, /Te queda 1 sesión de Reformer y 2 de suelo \(hasta el 31 de enero\)/);
+  assert.match(antes, /sin perderla hasta el .*\(24 h antes\)/);
+  assert.equal(textoSaldoReparto([fila('Reformer', 0), fila('suelo', 2)]), 'Te quedan 0 sesiones de Reformer y 2 de suelo (hasta el 31 de enero).');
+  assert.equal(textoSaldoReparto([]), null);
+});
+
+test('un rechazo del motor se dice antes de pedir confirmación', async () => {
+  const m = mundo({ detalle: { cobertura: { puede: false, codigo: 'limite-semanal', error: 'Ya has usado tus clases de la semana.' }, plazoHoras: 12, reparto: [] } });
+  const as = await responder({ t: 'sesion', modo: 'r', sesionId: 'b' }, m.puertos('Ana'));
+  assert.match(textos(as), /Ya has usado tus clases/);
+  assert.doesNotMatch(textos(as), /¿Lo confirmo\?/);
 });

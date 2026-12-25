@@ -126,7 +126,7 @@ export type Accion =
 export interface Clase { sesionId: string; tipoId: string; tipo: string; inicioISO: string; ubicacion: string | null }
 
 export type ResultadoReserva =
-  | { ok: true; estado: string }
+  | { ok: true; estado: string; gastado?: { nombre: string; quedan: number | null } }
   | { ok: false; codigo: string; error: string };
 
 export type OfertaPago =
@@ -139,6 +139,13 @@ export type ResultadoFija = { ok: true; resuelta: boolean; mensaje?: string } | 
 export interface ReservaMia { reservaId: string; clase: Clase; enEspera: boolean; porAprobar?: boolean }
 export interface BonoMio { nombre: string; quedan: number | null; caducaEl: string | null; repartido: boolean }
 export type ResultadoAnular = { ok: true; tardia: boolean; bonoDevuelto: boolean } | { ok: false; error: string };
+/** Lo que queda de una actividad en una cuota repartida, hasta el fin del periodo (la cuenta que usa el motor). */
+export interface SaldoActividad { actividad: string; quedan: number; hasta: string }
+/** Con qué se pagaría, según el motor, ANTES de confirmar. */
+export type Cobertura =
+  | { puede: true; origen: string; nombre?: string; quedan?: number | null }
+  | { puede: false; codigo: string; error: string };
+export interface DetalleReserva { cobertura: Cobertura; plazoHoras: number; reparto: SaldoActividad[] }
 /** Ver `controlesWhatsapp` (interruptor.ts). */
 export interface Controles { pago: boolean; plazaFija: boolean }
 
@@ -161,6 +168,9 @@ export interface Puertos {
   /** Las próximas de ELLA en este estudio. Cancelar solo vale sobre una de estas. */
   misReservas(): Promise<ReservaMia[]>;
   anular(reservaId: string): Promise<ResultadoAnular>;
+  /** Solo lectura. */
+  detalle(sesionId: string): Promise<DetalleReserva>;
+  saldoReparto(): Promise<SaldoActividad[]>;
   bonos(): Promise<BonoMio[]>;
   info(): Promise<{ proximas: Clase[]; tarifas: { nombre: string; precio: string; detalle: string | null }[]; enlace: string | null }>;
   pausarParaHumano(): Promise<{ avisado: boolean }>;
@@ -206,7 +216,7 @@ export const T = {
   elegirHora: (tipo: string, dia: string) => `*${tipo}* · ${dia}. ¿A qué hora?`,
   resumen: (modo: Modo, c: Clase) =>
     `${modo === 'r' ? 'Vas a reservar' : 'Vas a pedir plaza fija en'}:\n\n${lineaClase(c)}\n\n¿Lo confirmo?`,
-  confirmada: (c: Clase) => `✅ Reserva confirmada\n\n${lineaClase(c)}`,
+  confirmada: (c: Clase, saldo: string | null = null) => `✅ Reserva confirmada\n\n${lineaClase(c)}${saldo ? `\n\n${saldo}` : ''}`,
   pendienteAprobacion: (c: Clase) =>
     `Solicitud enviada. El estudio tiene que aprobar esta reserva y te avisará. Todavía NO está confirmada.\n\n${lineaClase(c)}`,
   enEspera: (c: Clase) => `Estás en la lista de espera de:\n\n${lineaClase(c)}\n\nSi se libera una plaza te avisamos. Todavía NO tienes plaza.`,
@@ -242,6 +252,35 @@ const volver = [{ id: W.menu, titulo: 'Volver al menú' }];
 /** «3 de febrero», de una fecha sin hora (YYYY-MM-DD). */
 function diaDeCaducidad(fecha: string): string {
   return new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(new Date(`${fecha.slice(0, 10)}T12:00:00Z`));
+}
+const sesiones = (n: number) => (n === 1 ? '1 sesión' : `${n} sesiones`);
+
+/** «Te quedan 0 sesiones de Reformer y 2 de suelo». Sin filas, null: un saldo que no consta no se dice. */
+export function textoSaldoReparto(filas: SaldoActividad[]): string | null {
+  if (!filas.length) return null;
+  const partes = filas.map((f, i) => `${i === 0 ? sesiones(f.quedan) : f.quedan} de ${f.actividad}`);
+  const lista = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+  return `Te ${filas[0].quedan === 1 ? 'queda' : 'quedan'} ${lista} (hasta el ${diaDeCaducidad(filas[0].hasta)}).`;
+}
+
+/** El saldo es el del periodo de HOY: de una clase de un periodo posterior no dice nada. */
+const delPeriodo = (filas: SaldoActividad[], c: Clase) => filas.filter((f) => c.inicioISO.slice(0, 10) <= f.hasta);
+
+export function textoCondiciones(c: Clase, d: DetalleReserva, ahora = new Date()): string {
+  const lineas: string[] = [];
+  const x = d.cobertura;
+  if (x.puede && x.origen === 'recuperacion') lineas.push('Coste: una recuperación que tienes pendiente.');
+  else if (x.puede && x.nombre && x.quedan != null) lineas.push(`Coste: 1 sesión de ${x.nombre} (ahora te ${x.quedan === 1 ? 'queda 1' : `quedan ${x.quedan}`}).`);
+  else if (x.puede && x.nombre) lineas.push(`Incluida en ${x.nombre}.`);
+  const reparto = textoSaldoReparto(delPeriodo(d.reparto, c));
+  if (reparto) lineas.push(reparto);
+  const limite = new Date(new Date(c.inicioISO).getTime() - d.plazoHoras * 3_600_000);
+  lineas.push(d.plazoHoras <= 0
+    ? 'Puedes cancelar hasta que empiece.'
+    : limite > ahora
+      ? `Puedes cancelar sin perderla hasta el ${cuandoCorto(limite.toISOString())} (${d.plazoHoras} h antes).`
+      : `Ya estás dentro del plazo de ${d.plazoHoras} h: si cancelas, puede que no se te devuelva.`);
+  return lineas.join('\n');
 }
 const resumenCancelar = (c: Clase) => ({ sesionId: c.sesionId, nombre: c.tipo, inicioISO: c.inicioISO });
 
@@ -346,7 +385,16 @@ export async function responder(paso: Paso, p: Puertos): Promise<Accion[]> {
     case 'sesion': {
       const c = await p.clase(paso.sesionId);
       if (!c) return [{ t: 'botones', texto: T.noEncontrada, botones: [{ id: W.inicio(paso.modo), titulo: 'Ver otras clases' }, ...volver] }];
-      return [{ t: 'botones', texto: T.resumen(paso.modo, c), botones: [{ id: W.confirmar(paso.modo, c.sesionId), titulo: 'Sí, confirmar' }, { id: W.inicio(paso.modo), titulo: 'Elegir otra' }] }];
+      let texto = T.resumen(paso.modo, c);
+      if (paso.modo === 'r') {
+        const d = await p.detalle(c.sesionId);
+        // Sin plan que la cubra sigue el camino de siempre (pago o «habla con el estudio»); el resto de rechazos se dicen ya.
+        if (!d.cobertura.puede && !CODIGOS_NECESITA_PAGAR.includes(d.cobertura.codigo) && d.cobertura.codigo !== 'aforo-lleno') {
+          return [{ t: 'botones', texto: d.cobertura.error, botones: [{ id: W.inicio('r'), titulo: 'Ver otras clases' }, ...volver] }];
+        }
+        texto = texto.replace('\n\n¿Lo confirmo?', () => `\n\n${textoCondiciones(c, d)}\n\n¿Lo confirmo?`);
+      }
+      return [{ t: 'botones', texto, botones: [{ id: W.confirmar(paso.modo, c.sesionId), titulo: 'Sí, confirmar' }, { id: W.inicio(paso.modo), titulo: 'Elegir otra' }] }];
     }
     case 'confirmar':
       return paso.modo === 'r' ? confirmarReserva(paso.sesionId, p, false) : confirmarFija(paso.sesionId, p);
@@ -375,7 +423,13 @@ async function confirmarReserva(sesionId: string, p: Puertos, permitirEspera: bo
   const r = await p.reservar(sesionId, { permitirEspera });
   if (r.ok) {
     // Solo se confirma lo que el motor devolvió confirmado.
-    if (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA') return [{ t: 'botones', texto: T.confirmada(c), botones: volver }];
+    if (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA') {
+      // El saldo que devuelve el motor después de descontar. Si no se puede leer, la confirmación sale igual, sin saldo.
+      const reparto = textoSaldoReparto(delPeriodo(await p.saldoReparto().catch(() => []), c));
+      const g = r.gastado;
+      const saldo = reparto ?? (g && g.quedan != null ? `Te ${g.quedan === 1 ? 'queda 1 sesión' : `quedan ${g.quedan} sesiones`} en ${g.nombre}.` : null);
+      return [{ t: 'botones', texto: T.confirmada(c, saldo), botones: volver }];
+    }
     if (r.estado === 'PENDIENTE_APROBACION') return [{ t: 'botones', texto: T.pendienteAprobacion(c), botones: volver }];
     if (r.estado === 'LISTA_ESPERA') return [{ t: 'botones', texto: T.enEspera(c), botones: volver }];
     return [{ t: 'texto', texto: T.fallo }];

@@ -12,7 +12,7 @@ import { tarifasPublicas } from '../descubrir/ficha-google.ts';
 import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
 import { hoyEnEstudio, uid } from '../utils.ts';
 import {
-  cancelarReservaPublica, comprobarPlazaAntesDeCobrar, crearReservaPublica, solicitarPlazaFijaAlumna,
+  cancelarReservaPublica, comprobarPlazaAntesDeCobrar, crearReservaPublica, previsualizarReservaPublica, solicitarPlazaFijaAlumna,
 } from '../db/supabase-data-admin.ts';
 import { bloqueoPorSuspension } from '../billing/billing-guard.ts';
 import { bloqueoPorPreguntasAlta } from '../db/preguntas-alta-admin.ts';
@@ -27,7 +27,7 @@ import { type Contacto, refsDeBusqueda, refTelefono, vinculosFiables } from './c
 import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
 import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
-  type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva,
+  type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva, type SaldoActividad,
 } from './motor.ts';
 import { controlesWhatsapp, reservasWhatsappAutorizadas } from './interruptor.ts';
 import { estadoContador } from './contador.ts';
@@ -128,6 +128,28 @@ async function crearVinculacion(admin: SupabaseClient, studioId: string, c: Cont
   });
   if (error) throw new Error(`whatsapp: vinculación: ${error.message}`);
   return urlAbsoluta(baseUrl, rutaVincular(token));
+}
+
+/** Lo que queda por actividad en sus cuotas repartidas, con la MISMA cuenta que decide si puede reservar. */
+async function saldoReparto(admin: SupabaseClient, studioId: string, socioId: string): Promise<SaldoActividad[]> {
+  const { data: sus, error } = await admin.from('suscripciones').select('id')
+    .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'ACTIVA');
+  if (error) throw new Error(`whatsapp: cuotas: ${error.message}`);
+  const filas: { tipos: string[]; sesiones: number; usadas: number; hasta: string }[] = [];
+  for (const s of sus ?? []) {
+    const r = await admin.rpc('saldo_cuota_reparto', { p_studio_id: studioId, p_suscripcion_id: s.id as string });
+    if (r.error) throw new Error(`whatsapp: saldo: ${r.error.message}`);
+    filas.push(...((r.data ?? []) as typeof filas));
+  }
+  if (!filas.length) return [];
+  const { data: tipos, error: errorTipos } = await admin.from('tipos_clase').select('id, nombre')
+    .eq('studio_id', studioId).in('id', filas.flatMap((f) => f.tipos));
+  if (errorTipos) throw new Error(`whatsapp: tipos: ${errorTipos.message}`);
+  const nombre = new Map((tipos ?? []).map((t) => [t.id as string, t.nombre as string]));
+  return filas.map((f) => ({
+    actividad: f.tipos.map((id) => nombre.get(id)).filter(Boolean).join(' y ') || 'tus clases',
+    quedan: Math.max(0, f.sesiones - f.usadas), hasta: f.hasta,
+  }));
 }
 
 // ── Clases con plaza real ───────────────────────────────────────────────────────────────────────
@@ -261,6 +283,20 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
         }];
       });
     },
+    saldoReparto: () => saldoReparto(admin, e.studioId, socia.id),
+    async detalle(sesionId) {
+      const [c, pol, ses, reparto] = await Promise.all([
+        previsualizarReservaPublica(admin, { studioId: e.studioId, socioId: socia.id, sesionId }),
+        admin.from('studios').select('cancelacion_ventana_horas').eq('id', e.studioId).maybeSingle(),
+        admin.from('sesiones').select('tipos_clase(ventana_cancelacion_horas)').eq('id', sesionId).eq('studio_id', e.studioId).maybeSingle(),
+        saldoReparto(admin, e.studioId, socia.id),
+      ]);
+      if (pol.error || ses.error) throw new Error(`whatsapp: plazo: ${(pol.error ?? ses.error)?.message}`);
+      const tipo = [ses.data?.tipos_clase].flat()[0] as { ventana_cancelacion_horas?: number | null } | undefined;
+      // Misma herencia que el motor: la del tipo de clase o, sin ella, la del estudio (12 h de serie).
+      const plazoHoras = tipo?.ventana_cancelacion_horas ?? (pol.data?.cancelacion_ventana_horas as number | null) ?? 12;
+      return { cobertura: c.puede ? { puede: true, ...c.paga } : c, plazoHoras, reparto };
+    },
     estudio: { nombre: estudio.nombre, urlApp },
     socia: { nombre: socia.nombre },
     async clasesConPlaza() {
@@ -274,7 +310,8 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
         studioId: e.studioId, sesionId, socioId: socia.id, authUserId: socia.authUserId, soloSiHayPlaza: !o.permitirEspera,
       });
       if ('error' in r) return { ok: false, codigo: String((r as { codigo?: string }).codigo ?? 'error'), error: String(r.error ?? 'error') };
-      return { ok: true, estado: String((r as { estado?: string }).estado ?? 'CONFIRMADA') };
+      const gastado = (r as { gastado?: { nombre: string; quedan: number | null } }).gastado;
+      return { ok: true, estado: String((r as { estado?: string }).estado ?? 'CONFIRMADA'), ...(gastado ? { gastado } : {}) };
     },
     ofrecerPago: (sesionId) => ofrecerPago(admin, { studioId: e.studioId, socia, contacto: e.contacto, baseUrl: e.baseUrl }, sesionId),
     async permiteEspera(sesionId) {
