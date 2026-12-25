@@ -9,7 +9,7 @@ import { Search } from 'lucide-react';
 import { useManager } from './contexto';
 import { Fallo, useServidor } from './use-servidor';
 import { useAhora } from './usos';
-import { Buscador, Cabecera, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import { Buscador, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerAgenda, leerClientas } from '@/lib/gestion/cliente';
 import { leerMisClientes } from '@/lib/gestion/cliente-instructor';
@@ -55,8 +55,10 @@ export function Buscar() {
 
   return (
     <Pantalla>
-      <Cabecera titulo="Buscar" />
-      <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar" />
+      <header className="gm-cabecera gm-cabecera-buscar">
+        <h1 className="sr-only">Buscar</h1>
+        <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar" />
+      </header>
       {verClientes && (
         <div className="gm-chips" role="group" aria-label="Qué buscar">
           {CHIPS.map(([valor, nombre]) => (

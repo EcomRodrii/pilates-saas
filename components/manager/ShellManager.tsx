@@ -21,6 +21,7 @@ import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
 import { estiloBarraDeEstado } from '@/lib/nativo/puente';
 import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
+import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
 import { MENU_MANAGER, pestanasDe } from './pestanas';
 import { anotarPantalla, pestanaDe, volver } from './recorrido';
 import { Contexto, type ContextoManager } from './contexto';
@@ -56,6 +57,7 @@ const SOBRE_NEGRO: readonly string[] = [INICIO_MANAGER, MENU_MANAGER];
 
 export function ShellManager({ children }: { children: ReactNode }) {
   const negro = SOBRE_NEGRO.includes(usePathname());
+  useEscalaTexto();
   useEffect(() => {
     void estiloBarraDeEstado(tintaBarraDeEstado({ fondoOscuro: negro }));
     return () => { void estiloBarraDeEstado('oscura'); };
