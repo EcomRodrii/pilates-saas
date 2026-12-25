@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { clase, filaAlumna, fmtDia, foto, montar, STUDIO, UID } from './manager-sembrado';
+import { instanteDeHoy } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tentare Manager (Fase 2, 21-dic-2026), a tamaño de iPhone y con el dedo.
@@ -166,7 +167,10 @@ for (const caso of CASOS_AGENDA) test(`agenda: la semana de lunes a domingo, pun
 });
 
 test('instructor: su agenda y, aparte, el calendario de todo el estudio en solo lectura', async ({ page }) => {
-  const { registro } = await montar(page, { rol: 'INSTRUCTOR', clases: [clase('c-hoy', 30)] });
+  // Reloj fijo a mediodía: con el del CI, de 23:30 a 24:00 la clase «dentro de 30 min» ya era de mañana.
+  const ahoraMs = instanteDeHoy(12).getTime();
+  await page.clock.setFixedTime(ahoraMs);
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR', clases: [clase('c-hoy', 30, {}, ahoraMs)] });
   await page.goto('/manager/agenda');
   await expect(page.getByTestId('clase-manager')).toHaveCount(1, { timeout: 60_000 });
   await expect(page.getByTestId('clase-manager')).toHaveAttribute('href', '/manager/clase/c-hoy');
