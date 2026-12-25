@@ -65,16 +65,16 @@ function montar(pasaLista: boolean, activa = true) {
   const roto = { historial: false, impago: false, puerta: false };
   const admin = baseFalsa(tablas, roto) as unknown as Parameters<typeof escanearQr>[0];
   const marcadas: string[] = [];
-  const alLeer: (boolean | undefined)[] = [];
+  const respetadas: (boolean | undefined)[] = [];
   let falla = false;
   let aperturas = 0;
   const marcadores: Marcadores = {
     tienePuerta: async () => true,
     abrirPuerta: async () => { if (roto.puerta) return 'fallo'; aperturas += 1; return 'abierta'; },
-    marcar: async (id, sinPulsar) => {
+    marcar: async (id, respeta) => {
       if (falla) return { ok: false, error: 'no se pudo' };
       marcadas.push(id);
-      alLeer.push(sinPulsar);
+      respetadas.push(respeta);
       reserva.estado = 'ASISTIDA';
       return { ok: true };
     },
@@ -85,7 +85,7 @@ function montar(pasaLista: boolean, activa = true) {
     return r as RespuestaEscaneo;
   };
   return {
-    leer, marcadas, alLeer,
+    leer, marcadas, respetadas,
     abrir: (escaneoId: number, como: Partial<Actor> = {}, ahora: Date = AHORA) =>
       abrirPuertaTrasEscaneo(admin, { ...actor, ...como }, marcadores, { escaneoId, ahora }),
     roto, tablas,
@@ -111,7 +111,7 @@ test('tras «Deshacer asistencia», releer el mismo QR avisa y no vuelve a marca
   assert.equal(otra.porMarcar, true);
   assert.deepEqual(m.marcadas, ['res']);
   // La primera la marcó la lectura sola: se le dice al que marca, para que no reponga lo que alguien quite.
-  assert.deepEqual(m.alLeer, [true]);
+  assert.deepEqual(m.respetadas, [true]);
   // Y las siguientes igual: la lectura que avisó no «libera» la reserva.
   assert.equal((await m.leer()).motivo, 'YA_ENTRO');
   assert.deepEqual(m.marcadas, ['res']);
@@ -171,6 +171,24 @@ test('sin haber quitado nada no se ofrece «Marcar asistencia»; con un impago t
   const r = await m.leer();
   assert.equal(r.motivo, 'YA_ENTRO');
   assert.equal(r.porMarcar, undefined);
+});
+
+test('«Dejar pasar» con una asistencia quitada deja entrar sin reponerla y ofrece confirmarlo', async () => {
+  for (const pasaLista of [true, false]) {
+    const m = montar(pasaLista, false);
+    m.marcarDesdeLista();
+    m.deshacer();
+    const primera = await m.leer();
+    assert.equal(primera.veredicto, 'REVISAR');
+    assert.equal(primera.porMarcar, undefined);
+    const d = await m.dejarPasar(primera.escaneoId!);
+    assert.ok(!('error' in d), JSON.stringify(d));
+    assert.equal(d.veredicto, 'PERMITIDO');
+    assert.equal(d.asistenciaMarcada, false);
+    assert.equal(d.asistenciaAlTerminar, false);
+    assert.equal(d.porMarcar, true);
+    assert.deepEqual(m.marcadas, []);
+  }
 });
 
 test('tras «Dejar pasar», releer dice que ya había entrado en vez de volver a pedir revisión', async () => {
@@ -234,7 +252,7 @@ test('una relectura deja de valer para abrir si la asistencia se marca después'
   assert.equal(m.aperturas(), 0);
 });
 
-test('reponer la asistencia desde la tarjeta no quita la puerta a quien la repone; a otra persona o por la lista sí', async () => {
+test('quien repone la asistencia conserva la puerta; otra persona, o una reposición anterior a la lectura, no', async () => {
   const apuntar = (m: ReturnType<typeof montar>, actor_uid: string, ocurrido_en: string) => {
     (m.tablas.auditoria_estudio ??= []).push({ studio_id: 'st', tabla: 'reservas', fila_id: 'res', actor_uid, ocurrido_en, contexto: { accion: 'ASISTENCIA_REPUESTA' } });
   };

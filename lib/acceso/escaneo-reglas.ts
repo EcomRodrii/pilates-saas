@@ -18,7 +18,7 @@ export interface TransporteEscaneo {
   /** Quitar la asistencia que acaba de marcar el escaneo (un QR prestado, la alumna equivocada). */
   deshacer?(r: RespuestaEscaneo): Promise<RespuestaAcceso<unknown>>;
   /** Volver a marcar una asistencia que se quitó. Siempre lo confirma quien escanea; nunca abre la puerta. */
-  marcar?(r: RespuestaEscaneo): Promise<RespuestaAcceso<unknown>>;
+  marcar(r: RespuestaEscaneo): Promise<RespuestaAcceso<unknown>>;
 }
 
 /** Lo que contesta la cámara cuando ve un código que no es un QR de acceso (el de una caja, un cartel…). */

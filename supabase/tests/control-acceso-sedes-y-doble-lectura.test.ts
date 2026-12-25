@@ -39,6 +39,7 @@ let instructoraEscanear: typeof import('../../app/api/portal/instructora/escanea
 let gestionSesion: typeof import('../../app/api/gestion/sesion/route.ts');
 let gestionLista: typeof import('../../app/api/gestion/lista/route.ts');
 let marcadoresDelPanel: typeof import('../../lib/acceso/marcadores-panel.ts').marcadoresDelPanel;
+let abrirPuertaTrasEscaneo: typeof import('../../lib/acceso/escanear-servidor.ts').abrirPuertaTrasEscaneo;
 
 // Sede A: propietaria, recepción y dos instructoras. Sede B: propietaria e instructora.
 let A: StudioFixture;
@@ -130,6 +131,7 @@ async function escaneosDe(studioId: string, filtro: { reservaId?: string; ids?: 
 
 before(async () => {
   ({ marcadoresDelPanel } = await import('../../lib/acceso/marcadores-panel.ts'));
+  ({ abrirPuertaTrasEscaneo } = await import('../../lib/acceso/escanear-servidor.ts'));
   [escanear, decidir, puerta, instructoraEscanear, gestionSesion, gestionLista] = await Promise.all([
     import('../../app/api/acceso/escanear/route.ts'),
     import('../../app/api/acceso/decidir/route.ts'),
@@ -485,6 +487,15 @@ test('deshacer desde Manager y volver a escanear: avisa y no marca; marcada desd
   assert.equal(repuestas.length, 1, 'quién la volvió a marcar, una sola vez');
   assert.ok(repuestas[0].actor_uid);
   assert.equal(repuestas[0].actor_rol, 'RECEPCION');
+  // Marcar y abrir son botones aparte: quien la ha repuesto sigue pudiendo abrir desde esa tarjeta.
+  const { data: leida } = await admin.from('accesos_escaneos').select('actor_uid').eq('id', r2.escaneoId!).single();
+  const quien = { uid: leida!.actor_uid as string, rol: 'RECEPCION', studioId: A.studioId, origen: 'PANEL' as const, puedeAprobar: true };
+  const conPuerta = { ...marcadoresDelPanel(A.studioId), tienePuerta: async () => true, abrirPuerta: async () => 'abierta' as const };
+  const abrir = (uid: string) => abrirPuertaTrasEscaneo(
+    admin as unknown as Parameters<typeof abrirPuertaTrasEscaneo>[0], { ...quien, uid }, conPuerta, { escaneoId: r2.escaneoId! });
+  assert.deepEqual(await abrir(quien.uid), { puerta: 'abierta' });
+  const otraPersona = await abrir(A.studioId);
+  assert.equal('status' in otraPersona && otraPersona.status, 409);
   const r3 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
   assert.equal(r3.motivo, 'YA_ENTRO');
   assert.equal((await reserva(a.reservaId)).estado, 'ASISTIDA');

@@ -207,7 +207,7 @@ async function avisoDePenalizacion(admin: Admin, p: ClaseDeActor & { reservaId: 
  * El equipo, además: «no vino», quitarlo y marcar «Asistió» sobre una falta (corregir tras el cierre).
  */
 export async function marcarAsistencia(
-  p: ClaseDeActor & { reservaId: string; accion: AccionLista; alLeer?: boolean },
+  p: ClaseDeActor & { reservaId: string; accion: AccionLista; respetaCorreccion?: boolean },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoMarcar> {
   const admin = adminOLanza();
@@ -257,7 +257,7 @@ export async function marcarAsistencia(
     // Sobre una falta (solo el equipo): UN solo cambio NO_ASISTIO → ASISTIDA. La penalización se retira en la
     // misma transacción (trigger) y un segundo toque no encuentra ya la falta: no duplica nada.
     const sobreFalta = actual === 'NO_ASISTIO';
-    const r = await checkinPublico({ studioId: p.studioId, reservaId: p.reservaId, corrigeFalta: sobreFalta, respetaCorreccion: p.alLeer });
+    const r = await checkinPublico({ studioId: p.studioId, reservaId: p.reservaId, corrigeFalta: sobreFalta, respetaCorreccion: p.respetaCorreccion });
     if ('error' in r) {
       // Recepción la ha marcado entre nuestra lectura y la suya: no es un error, ya está.
       const { data: ahora } = await admin.from('reservas').select('estado')

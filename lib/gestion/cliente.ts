@@ -247,6 +247,7 @@ export function transporteEscaneo(s: SesionGestion, sesionId: string | null): Tr
       );
     },
     deshacer,
+    marcar,
   };
 }
 

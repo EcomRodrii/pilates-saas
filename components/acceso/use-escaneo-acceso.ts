@@ -169,12 +169,11 @@ export function useEscaneoAcceso({
   /** Solo desde la confirmación de la tarjeta: leer el QR, las veces que sea, no llega aquí. */
   const marcar = useCallback(async () => {
     const antes = resultado;
-    const poner = vivo.current.transporte.marcar;
-    if (!antes?.porMarcar || !antes.reservaId || !poner) return;
+    if (!antes?.porMarcar || !antes.reservaId) return;
     setRetenida(true);
     setMarcando(true);
     setErrorDecision(null);
-    const r = await aSalvo(() => poner(antes));
+    const r = await aSalvo(() => vivo.current.transporte.marcar(antes));
     setMarcando(false);
     if (!r.ok) { fallo(r, setErrorDecision); return; }
     setDeshecha(false);

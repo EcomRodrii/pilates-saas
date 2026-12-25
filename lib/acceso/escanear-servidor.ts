@@ -53,9 +53,9 @@ export interface Marcadores {
   /**
    * Marca ASISTIDA con el dueño de siempre de su puerta. `yaEstaba`: otra lectura u otra persona se adelantó
    * (dos lecturas a la vez). Para quien escanea está registrada, pero ESTA lectura no escribió nada.
-   * `alLeer`: la marca la lectura sola, sin que nadie pulse; entonces no repone una asistencia que alguien quitó.
+   * `respetaCorreccion`: no repone una asistencia que alguien quitó (todo lo que no sea «Marcar asistencia»).
    */
-  marcar(reservaId: string, alLeer?: boolean): Promise<{ ok: true; yaEstaba?: boolean } | { ok: false; error: string }>;
+  marcar(reservaId: string, respetaCorreccion?: boolean): Promise<{ ok: true; yaEstaba?: boolean } | { ok: false; error: string }>;
   /** Solo recepción: ¿hay puerta de Kisi? */
   tienePuerta?(): Promise<boolean>;
   /** Solo recepción, y solo cuando alguien pulsa «Abrir la puerta». */
@@ -439,6 +439,7 @@ export interface RespuestaDecision {
   asistenciaMarcada: boolean;
   asistenciaAlTerminar: boolean;
   errorAsistencia: string | null;
+  porMarcar?: boolean;
   puerta: EstadoPuerta;
 }
 
@@ -487,13 +488,14 @@ export async function decidirEscaneo(
     return { ...r, escaneoId: reg.id };
   };
   /** Dejar pasar y, si la clase pasa lista, marcarla. Devuelve la respuesta y si ESTA decisión la escribió. */
-  const dejarPasar = async (reservaId: string, estado: string): Promise<[Omit<RespuestaDecision, 'escaneoId'>, boolean]> => {
+  // Una asistencia quitada tampoco la repone esta decisión: se ofrece «Marcar asistencia», con su confirmación.
+  const dejarPasar = async (reservaId: string, estado: string, quitada = false): Promise<[Omit<RespuestaDecision, 'escaneoId'>, boolean]> => {
     const seLista = await pasaLista(admin, actor.studioId, sesion as FilaSesion, est.requiere_checkin_qr);
     let asistenciaMarcada = false;
     let marcoEsta = false;
     let errorAsistencia: string | null = null;
-    if (seLista && estado === 'CONFIRMADA') {
-      const r = await m.marcar(reservaId);
+    if (seLista && estado === 'CONFIRMADA' && !quitada) {
+      const r = await m.marcar(reservaId, true);
       if (r.ok) { asistenciaMarcada = true; marcoEsta = !r.yaEstaba; }
       else errorAsistencia = r.error;
     }
@@ -501,7 +503,7 @@ export async function decidirEscaneo(
     const puerta: EstadoPuerta = m.tienePuerta && await m.tienePuerta() ? 'disponible' : 'sin-kisi';
     return [{
       veredicto: 'PERMITIDO', motivo: esReservaPlazaFija(reservaId) ? 'PLAZA_FIJA' : 'RESERVA_CONFIRMADA',
-      asistenciaMarcada, asistenciaAlTerminar: !seLista, errorAsistencia, puerta,
+      asistenciaMarcada, asistenciaAlTerminar: !seLista && !quitada, errorAsistencia, puerta, ...(quitada ? { porMarcar: true } : {}),
     }, marcoEsta];
   };
   const denegar = (m2: MotivoAcceso): Omit<RespuestaDecision, 'escaneoId'> => ({
@@ -510,7 +512,7 @@ export async function decidirEscaneo(
 
   if (p.decision === 'NO_PERMITIR') return conRegistro(denegar('NO_PERMITIDO'));
 
-  const { data: reserva } = await admin.from('reservas').select('id, estado')
+  const { data: reserva } = await admin.from('reservas').select('id, estado, asistencia_correccion')
     .eq('id', fila.reserva_id as string).eq('studio_id', actor.studioId).maybeSingle();
   if (!reserva) return { error: 'Esa reserva ya no existe.', status: 404 };
   const estado = reserva.estado as string;
@@ -518,7 +520,8 @@ export async function decidirEscaneo(
   if (p.decision === 'DEJAR_PASAR') {
     if (motivo === 'PENDIENTE_APROBACION') return { error: 'Esta reserva hay que aprobarla antes.', status: 409 };
     if (estado !== 'CONFIRMADA' && estado !== 'ASISTIDA') return { error: 'Su reserva ha cambiado. Vuelve a escanear su QR.', status: 409 };
-    return conRegistro(...await dejarPasar(reserva.id as string, estado));
+    const quitada = estado === 'CONFIRMADA' && reserva.asistencia_correccion === 'ASISTENCIA_QUITADA';
+    return conRegistro(...await dejarPasar(reserva.id as string, estado, quitada));
   }
 
   // APROBAR: con la aprobación de siempre, que revalida plan, límite semanal,
@@ -537,7 +540,6 @@ export async function decidirEscaneo(
 /** Cuánto vale un 🟢 para abrir la puerta con él. Pasado esto, se abre a mano. */
 const VIGENCIA_PUERTA_MIN = 10;
 
-/** Un «Ya había entrado» abre solo si ahora mismo podría entrar: sin marcar, clase en pie y nada que revisar. */
 /** ¿Ha vuelto a poner esta persona, desde ese momento, la asistencia que se había quitado a la reserva? */
 async function laHaRepuesto(admin: Admin, studioId: string, reservaId: string, uid: string, desde: string): Promise<boolean> {
   const { data, error } = await admin.from('auditoria_estudio').select('contexto')
@@ -546,6 +548,7 @@ async function laHaRepuesto(admin: Admin, studioId: string, reservaId: string, u
   return ((data ?? []) as { contexto: { accion?: string } | null }[]).some(f => f.contexto?.accion === 'ASISTENCIA_REPUESTA');
 }
 
+/** Un «Ya había entrado» abre solo si ahora mismo podría entrar: sin marcar, clase en pie y nada que revisar. */
 async function relecturaVigente(
   admin: Admin, actor: Actor,
   f: { socio_id: string | null; sesion_id: string | null; reserva_id: string | null; ocurrido_en: string }, ahoraMs: number,
@@ -560,7 +563,7 @@ async function relecturaVigente(
   ]);
   const error = reserva.error ?? sesion.error ?? socia.error;
   if (error) throw error;
-  // Con la asistencia ya marcada no se abre, salvo que quien abre acabe de reponer desde esa tarjeta la que se
+  // Con la asistencia ya marcada no se abre, salvo que quien abre haya repuesto, después de esa lectura, la que se
   // había quitado: marcar y abrir son dos botones independientes.
   if (reserva.data?.estado !== 'CONFIRMADA'
     && !(reserva.data?.estado === 'ASISTIDA' && await laHaRepuesto(admin, studioId, f.reserva_id, actor.uid, f.ocurrido_en))) return false;
@@ -596,7 +599,6 @@ export async function abrirPuertaTrasEscaneo(
   if (ahoraMs - Date.parse(fila.ocurrido_en as string) > VIGENCIA_PUERTA_MIN * MIN) {
     return { error: 'Ha pasado demasiado rato. Abre la puerta a mano.', status: 409 };
   }
-  // No distingue si aquella lectura se hizo con la asistencia ya marcada: aceptado, solo recepción y con vigencia.
   if (relectura && !(await relecturaVigente(admin, actor, fila as Parameters<typeof relecturaVigente>[2], ahoraMs))) {
     return { error: 'Su situación ha cambiado. Abre la puerta a mano.', status: 409 };
   }
