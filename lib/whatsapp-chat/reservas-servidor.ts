@@ -413,7 +413,7 @@ export async function enviarAcciones(
 // ── Punto de entrada ────────────────────────────────────────────────────────────────────────────
 /**
  * Atiende UN mensaje con el menú de reservas. Nunca lanza (un 500 haría que Meta reintentara el mensaje). Con el menú
- * encendido NADA sigue por el chat anterior (que reconoce solo por el teléfono): sus botones viejos abren este menú.
+ * encendido NADA sigue por el chat anterior: sus botones viejos abren este menú.
  */
 export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<void> {
   const claveMsg = `msg:${e.mensaje.id ?? uid()}`;

@@ -38,7 +38,7 @@ async function escribe(mensaje: { text: string } | { boton: string }) {
       ? { id: 'm', from: '34600000001', type: 'text', text: { body: mensaje.text } }
       : { id: 'm', from: '34600000001', type: 'interactive', interactive: { button_reply: { id: mensaje.boton } } },
   });
-  const personales = tablas.filter((t) => ['socios', 'reservas', 'bonos', 'rpc/reservar_plaza'].includes(t));
+  const personales = tablas.filter((t) => ['socios', 'reservas', 'suscripciones', 'rpc/reservar_plaza'].includes(t));
   assert.deepEqual(personales, [], 'ni ficha ni reservas');
   return enviados.join('\n');
 }
@@ -52,6 +52,7 @@ for (const [nombre, mensaje] of [
     const e = await escribe(mensaje);
     assert.match(e, /cta_url/);
     assert.match(e, /https:\/\/tentare\.invalid\/portal\/estudio/);
+    if ('boton' in mensaje) assert.deepEqual(escrituras, [], 'un botón no abre consulta ni cambia nada');
   });
 }
 

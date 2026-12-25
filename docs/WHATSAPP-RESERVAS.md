@@ -27,6 +27,11 @@ Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Co
 - Solo se ofrecen clases con plaza real (`comprobarPlazaAntesDeCobrar`).
 - Identificación por estudio (`whatsapp_identidades`): el teléfono solo no basta, aunque esté en una única ficha. La primera vez se confirma con un enlace de un solo uso (30 min) y la sesión de la alumna; vinculada, no se repite. Se vuelve a pedir si Meta trae otro identificador (BSUID), o, sin él, si el número sale de su ficha, aparece en otra o pasan 60 días sin escribir. También si Meta avisa de un cambio de número o de identificador (aviso de sistema [documentado por Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/system), `user_changed_number` y `user_changed_user_id`, sin probar con una cuenta real; el cambio de nombre de usuario no genera aviso). Sin identificar: menú, horarios generales y hablar con el estudio. Con el menú encendido, los botones del chat anterior abren el menú nuevo.
 
+- Con bono/cuota: `crearReservaPublica` (motor actual). "Reserva confirmada" solo si el motor devuelve CONFIRMADA; si queda pendiente de aprobación: "Solicitud enviada". Sin plaza: se ofrece otra hora o la lista de espera, nunca se apunta sola.
+- Con pago: enlace a `/whatsapp/pagar/<token>` (token aleatorio, solo se guarda su hash, caduca a los 30 min, atado a alumna+clase+tarifa) → `/api/stripe/checkout` existente. **La reserva la cierra el webhook de Stripe**, no el retorno del navegador. Pago tardío sin plaza: `pagos_clase` lo deja COMPENSADA (sin segundo cobro, aviso a recepción) y el chat dice la verdad ("no hemos podido confirmar tu plaza").
+- Firma/preguntas pendientes: enlace a la web y botón "Ya lo he hecho" que retoma la misma clase.
+- "Hablar con el estudio": pausa las respuestas automáticas de esa conversación.
+
 ### Dos chats, y qué enciende cada uno
 
 | | Chat de botones (anterior) | Menú de reservas (nuevo) |
@@ -36,11 +41,7 @@ Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Co
 | Reservar y cancelar | no: manda el enlace a la app del estudio | sí, ya identificada |
 | Público y consultas | «quiero probar» (con próximas clases y precios) y otra consulta, que se guardan con teléfono, nombre de perfil y texto | horarios, tarifas, hablar con el estudio |
 
-Si falta cualquiera de las tres condiciones del menú, contesta el chat de botones. Plaza fija y pago tienen además su propio interruptor. El de pago solo corta la creación de enlaces: uno ya enviado sirve hasta que caduca. «Ya voy a clase» del chat de botones manda a la app y ya no abre consulta. Los Flows piden lo mismo que el menú (y hoy nada los envía). «Conectar WhatsApp» (Embedded Signup) no depende de estos interruptores: aparece si el entorno tiene `NEXT_PUBLIC_META_APP_ID` y `NEXT_PUBLIC_META_CONFIG_ID`.
-- Con bono/cuota: `crearReservaPublica` (motor actual). "Reserva confirmada" solo si el motor devuelve CONFIRMADA; si queda pendiente de aprobación: "Solicitud enviada". Sin plaza: se ofrece otra hora o la lista de espera, nunca se apunta sola.
-- Con pago: enlace a `/whatsapp/pagar/<token>` (token aleatorio, solo se guarda su hash, caduca a los 30 min, atado a alumna+clase+tarifa) → `/api/stripe/checkout` existente. **La reserva la cierra el webhook de Stripe**, no el retorno del navegador. Pago tardío sin plaza: `pagos_clase` lo deja COMPENSADA (sin segundo cobro, aviso a recepción) y el chat dice la verdad ("no hemos podido confirmar tu plaza").
-- Firma/preguntas pendientes: enlace a la web y botón "Ya lo he hecho" que retoma la misma clase.
-- "Hablar con el estudio": pausa las respuestas automáticas de esa conversación.
+Con la casilla del chat marcada, si falta la del menú o la autorización de plataforma, contesta el chat de botones; sin la casilla del chat no contesta ninguno. Plaza fija y pago tienen además su propio interruptor. El de pago solo corta la creación de enlaces: uno ya enviado sirve hasta que caduca. «Ya voy a clase» del chat de botones manda a la app y ya no abre consulta. Los Flows piden lo mismo que el menú (y hoy nada los envía). «Conectar WhatsApp» (Embedded Signup) no depende de estos interruptores: aparece si el entorno tiene `NEXT_PUBLIC_META_APP_ID` y `NEXT_PUBLIC_META_CONFIG_ID`.
 
 ## Envíos
 Cada mensaje sale por `enviarUnaVez` (tabla `whatsapp_salidas`, mismo patrón que campañas): un resultado incierto o una excepción queda INCIERTO y **no se reenvía**. Solo se reintenta un fallo claramente recuperable, con tope.
@@ -49,7 +50,7 @@ Cada mensaje sale por `enviarUnaVez` (tabla `whatsapp_salidas`, mismo patrón qu
 Embedded Signup: tras el intercambio se comprueba en servidor cuenta, número y suscripción del webhook a la app de Tentare antes de mostrar "Conectado". Coexistencia (`is_on_biz_app`) se guarda y se informa.
 
 ## Datos
-Sin saldos ni reservas para no identificadas. Sin contenido de conversaciones guardado. Ningún dato de salud va a IA. Teléfonos solo como `tel:+…`/`bsuid:…` por estudio. Borrar/anonimizar la ficha elimina identidades y enlaces (trigger). `purgar_whatsapp_reservas()` limpia caducados.
+Sin saldos ni reservas para no identificadas. El menú nuevo no guarda el contenido de las conversaciones; el chat de botones guarda el texto de las consultas en `consultas_contacto`. Ningún dato de salud va a IA. Teléfonos solo como `tel:+…`/`bsuid:…` por estudio. Borrar/anonimizar la ficha elimina identidades y enlaces (trigger). `purgar_whatsapp_reservas()` limpia caducados.
 
 ## Probado
 - Unitarios (`node --test`): motor con motor falso (cuota, pago, última plaza entre dos, lista de espera, pendiente de aprobación, firma), envío único/incierto, resultado de pago tardío, verificación de conexión, flags del estudio.

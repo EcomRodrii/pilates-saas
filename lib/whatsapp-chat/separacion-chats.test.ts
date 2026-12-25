@@ -68,7 +68,7 @@ async function pide(conf: Record<string, string>, interruptor: string | undefine
   const res = await POST(new NextRequestCtor('https://prueba.invalid/api/webhooks/whatsapp', { method: 'POST', body: cuerpo, headers: { 'x-hub-signature-256': firma } }) as never);
   await Promise.all(pendientes);
   assert.equal(res.status, 200);
-  return { nuevas: tablas.filter((t) => t.includes('whatsapp_') && !t.includes('campana')), personales: tablas.filter((t) => ['socios', 'reservas', 'bonos'].includes(t)), enviado: enviados.join('\n') };
+  return { nuevas: tablas.filter((t) => t.includes('whatsapp_') && !t.includes('campana')), personales: tablas.filter((t) => ['socios', 'reservas', 'suscripciones'].includes(t)), enviado: enviados.join('\n') };
 }
 
 test('sin la casilla del chat no contesta nada, aunque lo demás esté encendido', async () => {
@@ -94,5 +94,5 @@ for (const [nombre, conf, interruptor] of [
 test('las tres condiciones: menú nuevo, que sin identidad confirmada no lee reservas', async () => {
   const r = await pide({ chatReservas: 'true', reservasMenu: 'true' }, `estudios:${STUDIO}`, 'w:res');
   assert.ok(r.nuevas.includes('whatsapp_vinculaciones'), 'pide confirmar antes: ' + r.nuevas.join(' '));
-  assert.ok(!r.personales.includes('reservas') && !r.personales.includes('bonos'), r.personales.join(' '));
+  assert.ok(!r.personales.includes('reservas') && !r.personales.includes('suscripciones'), r.personales.join(' '));
 });
