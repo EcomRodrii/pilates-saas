@@ -339,3 +339,30 @@ test('planes: con el código sin comprobar y otro total, no se sale a pagar hast
   await expect.poll(() => checkouts.length, { timeout: 15_000 }).toBe(2);
   expect(checkouts[1]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 1500 });
 });
+
+test('planes: sin poder comprobar el código y con el cobro diciendo que no vale, se enseña el motivo y no se sale a pagar', async ({ page }) => {
+  await abrirPlanes(page, BONO_10);
+  let comprobaciones = 0;
+  await page.route('**/api/public/validar-codigo-descuento', (r) => {
+    comprobaciones++;
+    return r.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+  });
+  const motivo = 'Ese código ya ha caducado. Quita el código para pagar sin descuento: no te hemos cobrado nada.';
+  const checkouts: Record<string, unknown>[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    checkouts.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: motivo, codigo: 'codigo-no-valido' }) });
+  });
+  let salidas = 0;
+  await page.route('https://checkout.stripe.com/**', (r) => { salidas++; return r.abort(); });
+
+  await page.getByRole('button', { name: '¿Tienes un código de descuento?' }).click();
+  await page.getByPlaceholder('Código de descuento').fill('VERANO');
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+
+  await expect(page.getByText(motivo)).toBeVisible({ timeout: 15_000 });
+  expect(comprobaciones).toBeGreaterThan(0);
+  expect(checkouts).toHaveLength(1);
+  expect(checkouts[0]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 15000 });
+  expect(salidas).toBe(0);
+});
