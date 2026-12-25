@@ -161,7 +161,9 @@ for (const rol of ['PROPIETARIO', 'RECEPCION'] as const) {
 
     await page.getByRole('button', { name: 'Ir a Pilates Norte' }).click();
     await expect(page).toHaveURL(/\/manager\/hoy$/);
-    await expect(page.getByTestId('resumen-dia')).toBeVisible();
+    // La portada de cada uno: recepción abre en sus llegadas, sin las cifras del día.
+    await expect(page.getByRole('heading', { name: rol === 'RECEPCION' ? 'Llegadas' : 'Hoy', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('resumen-dia')).toHaveCount(rol === 'RECEPCION' ? 0 : 1);
     await expect(page.getByText('está cerrado en Tentare')).toHaveCount(0);
   });
 }

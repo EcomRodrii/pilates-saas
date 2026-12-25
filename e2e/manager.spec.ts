@@ -117,7 +117,8 @@ test('equipo con la clase terminada: «No ha venido» desde «⋯» y corregirlo
   await page.getByRole('button', { name: 'Más opciones para Laura M.' }).tap();
   const hoja = page.getByRole('dialog', { name: 'Laura M.' });
   await expect(hoja.getByRole('button', { name: 'No ha venido' })).toBeVisible();
-  await expect(hoja.getByRole('button', { name: 'Cancelar' })).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  // Es de cristal: no blanco del todo, pero con su propio fondo, separado de las opciones.
+  await expect(hoja.getByRole('button', { name: 'Cancelar' })).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await foto(page, 'm6-hoja');
   await hoja.getByRole('button', { name: 'No ha venido' }).tap();
   await expect(filaAlumna(page, 'Laura M.')).toHaveAttribute('data-fila', 'no-vino');
@@ -319,7 +320,8 @@ test('las pantallas del instructor no son para el resto: vuelven a Hoy', async (
 test('sin red: abre con lo último leído, dice desde cuándo y no ofrece marcar', async ({ page, context }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');
-  await expect(page.getByTestId('resumen-dia')).toBeVisible({ timeout: 60_000 });
+  // Con los datos, no solo el hueco: las rayas salen antes, y sin haber leído nada no hay nada guardado.
+  await expect(page.getByTestId('resumen-dia')).toContainText('12 de 24', { timeout: 60_000 });
 
   // Se cae la red: la sesión y la agenda no contestan.
   await page.route((u) => u.pathname === '/api/gestion/sesion' || u.pathname === '/api/gestion/agenda', (r) => r.abort('internetdisconnected'));
