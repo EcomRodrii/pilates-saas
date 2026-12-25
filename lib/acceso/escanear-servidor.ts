@@ -379,6 +379,9 @@ export async function escanearQr(
     // quien está mirando (`abrirPuertaTrasEscaneo`).
     if (m.tienePuerta && await m.tienePuerta()) puerta = 'disponible';
   }
+  // Releer no marca nada, pero la puerta la abre siempre una persona: mientras la reserva siga sin marcar
+  // (clase sin lista, o asistencia deshecha) se sigue ofreciendo, ya con el aviso de que había entrado.
+  if (ev.motivo === 'YA_ENTRO' && ev.reserva?.estado === 'CONFIRMADA' && m.tienePuerta && await m.tienePuerta()) puerta = 'disponible';
 
   const reg = await registrar(admin, actor, {
     socio_id: socioId, sesion_id: ev.clase?.id ?? elegida?.id ?? null, reserva_id: ev.reserva?.id ?? null,
@@ -521,9 +524,9 @@ const VIGENCIA_PUERTA_MIN = 10;
 
 /**
  * «Abrir la puerta»: solo con un escaneo 🟢 reciente de ESTE estudio (su fila
- * del historial es la prueba), con reserva confirmada o plaza fija — no con
- * «Ya había entrado» —, y solo para quien escanea en el panel. La instructora
- * no abre la puerta del estudio desde su app.
+ * del historial es la prueba), con reserva confirmada o plaza fija, y solo para
+ * quien escanea en el panel. Un «Ya había entrado» vale mientras la reserva siga
+ * sin marcar. La instructora no abre la puerta del estudio desde su app.
  */
 export async function abrirPuertaTrasEscaneo(
   admin: Admin, actor: Actor, m: Marcadores,
@@ -531,11 +534,18 @@ export async function abrirPuertaTrasEscaneo(
 ): Promise<{ puerta: 'abierta' | 'fallo' } | ErrorEscaneo> {
   if (actor.instructorId || !m.abrirPuerta) return { error: 'No puedes abrir la puerta desde aquí.', status: 403 };
   const { data: fila, error } = await admin.from('accesos_escaneos')
-    .select('id, ocurrido_en, resultado, motivo')
+    .select('id, ocurrido_en, resultado, motivo, reserva_id')
     .eq('id', p.escaneoId).eq('studio_id', actor.studioId).maybeSingle();
   if (error) throw error;
   if (!fila) return { error: 'No encontramos ese escaneo.', status: 404 };
-  if (fila.resultado !== 'PERMITIDO' || !(fila.motivo === 'RESERVA_CONFIRMADA' || fila.motivo === 'PLAZA_FIJA')) {
+  let admitido = fila.motivo === 'RESERVA_CONFIRMADA' || fila.motivo === 'PLAZA_FIJA';
+  if (fila.motivo === 'YA_ENTRO' && fila.reserva_id) {
+    const { data: reserva, error: eRes } = await admin.from('reservas').select('estado')
+      .eq('id', fila.reserva_id as string).eq('studio_id', actor.studioId).maybeSingle();
+    if (eRes) throw eRes;
+    admitido = reserva?.estado === 'CONFIRMADA';
+  }
+  if (fila.resultado !== 'PERMITIDO' || !admitido) {
     return { error: 'Solo se abre la puerta a quien tiene el acceso permitido.', status: 409 };
   }
   if ((p.ahora ?? new Date()).getTime() - Date.parse(fila.ocurrido_en as string) > VIGENCIA_PUERTA_MIN * MIN) {

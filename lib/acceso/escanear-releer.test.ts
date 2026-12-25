@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decidirEscaneo, escanearQr, type Actor, type Marcadores, type RespuestaEscaneo } from './escanear-servidor.ts';
+import { abrirPuertaTrasEscaneo, decidirEscaneo, escanearQr, type Actor, type Marcadores, type RespuestaEscaneo } from './escanear-servidor.ts';
 import { hashTokenQr } from './qr-token.ts';
 
 // El lector contra una base en memoria: lo que se prueba es qué pasa al releer un QR ya admitido.
@@ -63,7 +63,10 @@ function montar(pasaLista: boolean, activa = true) {
   const admin = baseFalsa(tablas) as unknown as Parameters<typeof escanearQr>[0];
   const marcadas: string[] = [];
   let falla = false;
+  let aperturas = 0;
   const marcadores: Marcadores = {
+    tienePuerta: async () => true,
+    abrirPuerta: async () => { aperturas += 1; return 'abierta'; },
     marcar: async (id) => {
       if (falla) return { ok: false, error: 'no se pudo' };
       marcadas.push(id);
@@ -78,6 +81,8 @@ function montar(pasaLista: boolean, activa = true) {
   };
   return {
     leer, marcadas,
+    abrir: (escaneoId: number) => abrirPuertaTrasEscaneo(admin, actor, marcadores, { escaneoId, ahora: AHORA }),
+    aperturas: () => aperturas,
     dejarPasar: (escaneoId: number) => decidirEscaneo(admin, actor, marcadores, { escaneoId, decision: 'DEJAR_PASAR', ahora: AHORA }),
     marcarDesdeLista: () => { reserva.estado = 'ASISTIDA'; },
     /** «Deshacer asistencia» (o quitarla desde la lista): la reserva vuelve a CONFIRMADA. */
@@ -143,3 +148,44 @@ test('tras «Dejar pasar», releer dice que ya había entrado en vez de volver a
   assert.deepEqual(m.marcadas, []);
 });
 
+test('sin pasar lista, releer avisa pero la puerta se puede seguir abriendo', async () => {
+  const m = montar(false);
+  assert.equal((await m.leer()).puerta, 'disponible');
+  const otra = await m.leer();
+  assert.equal(otra.motivo, 'YA_ENTRO');
+  assert.equal(otra.puerta, 'disponible');
+  assert.deepEqual(await m.abrir(otra.escaneoId!), { puerta: 'abierta' });
+  assert.equal(m.aperturas(), 1);
+  assert.deepEqual(m.marcadas, []);
+});
+
+test('tras «Deshacer», la relectura ofrece la puerta sin volver a marcar', async () => {
+  const m = montar(true);
+  await m.leer();
+  m.deshacer();
+  const otra = await m.leer();
+  assert.equal(otra.puerta, 'disponible');
+  assert.deepEqual(await m.abrir(otra.escaneoId!), { puerta: 'abierta' });
+  assert.deepEqual(m.marcadas, ['res']);
+});
+
+test('con la asistencia ya marcada, releer no ofrece ni abre la puerta', async () => {
+  const m = montar(true);
+  await m.leer();
+  const otra = await m.leer();
+  assert.equal(otra.motivo, 'YA_ENTRO');
+  assert.equal(otra.puerta, 'sin-kisi');
+  const r = await m.abrir(otra.escaneoId!);
+  assert.equal('error' in r && r.status, 409);
+  assert.equal(m.aperturas(), 0);
+});
+
+test('una relectura deja de valer para abrir si la asistencia se marca después', async () => {
+  const m = montar(false);
+  await m.leer();
+  const otra = await m.leer();
+  m.marcarDesdeLista();
+  const r = await m.abrir(otra.escaneoId!);
+  assert.equal('error' in r && r.status, 409);
+  assert.equal(m.aperturas(), 0);
+});
