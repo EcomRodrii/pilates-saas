@@ -2,7 +2,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
-import { ids, idsNueva } from './dialogo.ts';
+import { ids, idsNueva, textosNueva } from './dialogo.ts';
 import { atenderMensajeWhatsApp } from './servidor.ts';
 
 const fetchReal = globalThis.fetch;
@@ -70,5 +70,20 @@ test('con una consulta abierta, un texto que dice «cancelar» recibe el enlace 
   const e = await escribe({ text: 'quiero cancelar' });
   consultaAbierta = false;
   assert.match(e, /cta_url/);
+  assert.ok(escrituras.includes('PATCH consultas_contacto'), escrituras.join(' '));
+});
+
+test('lo público se conserva: «Quiero probar» contesta y queda como consulta', async () => {
+  const e = await escribe({ boton: idsNueva.probar });
+  assert.ok(e.includes('Le he pasado tu interés'), e);
+  assert.ok(escrituras.includes('POST consultas_contacto'), escrituras.join(' '));
+});
+
+test('lo público se conserva: «Otra consulta» la pide y el texto siguiente se guarda', async () => {
+  assert.ok((await escribe({ boton: idsNueva.otra })).includes(textosNueva.pideConsulta));
+  assert.ok(escrituras.includes('POST consultas_contacto'));
+  consultaAbierta = true;
+  await escribe({ text: 'vengo de fuera, ¿hay aparcamiento?' });
+  consultaAbierta = false;
   assert.ok(escrituras.includes('PATCH consultas_contacto'), escrituras.join(' '));
 });
