@@ -267,7 +267,7 @@ export function useAuthStudent(slug: string) {
   const logout = useCallback(async () => {
     // Antes de cerrar sesión (después el servidor no sabría de quién es): este
     // dispositivo deja de recibir los avisos de esta cuenta.
-    await soltarPushStudent(slug);
+    await soltarPushStudent();
     // El widget de la pantalla de inicio no puede seguir enseñando sus clases a quien venga después.
     // Sin `await`: cerrar sesión nunca espera al puente nativo.
     void borrarClasesDelWidget();

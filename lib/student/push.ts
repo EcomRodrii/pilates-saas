@@ -12,11 +12,13 @@
 // sistema de push.
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
-import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
+import { supabasePortal } from '@/lib/db/supabase-portal';
+import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
+import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
-import { activarPushNativo, contextoPushNativo, desactivarPushNativo, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
+import { activarPushNativo, contextoPushNativo, desactivarPushNativo, cortarPushNativoAjeno, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
 
 export type ResultadoPush =
   | { ok: true }
@@ -82,28 +84,33 @@ export async function contextoPushStudent(slug: string, studioId?: string): Prom
 }
 
 /** Al cerrar sesión: este dispositivo deja de recibir los avisos de esta cuenta. */
-export async function soltarPushStudent(slug: string): Promise<void> {
+export async function soltarPushStudent(): Promise<void> {
   if (esAppNativa()) { await soltarPushNativo(); return; }
-  await soltarDispositivoEnServidor(portalAuthHeader);
+  await soltarDispositivoEnServidor(portalAuthHeader, 'alumna');
   // La próxima cuenta que entre aquí tiene que volver a registrar el dispositivo
-  // sin esperar 24 h a la renovación diaria.
-  try { localStorage.removeItem(claveRenovado(slug)); } catch { /* da igual */ }
+  // sin esperar 24 h a la renovación diaria. En todos los estudios: la baja los suelta todos.
+  olvidarRenovaciones();
+}
+
+function olvidarRenovaciones(): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(claveRenovado(''))) localStorage.removeItem(k);
+  } catch { /* sin almacenamiento */ }
 }
 
 /**
  * Al cerrar la cuenta de Tentare (app global, sin estudio): lo mismo para este dispositivo. En la
  * web se borra la suscripción de este navegador; los demás dispositivos de la cuenta no se tocan.
- * No espera a la red más de `esperaMs`.
+ * No espera a la red más de `esperaMs`. En la web son plazos cortos: quien sale sigue en
+ * pantalla mientras tanto, y si el servidor no contesta se anula en el navegador.
  */
-export async function soltarPushDeLaCuenta(esperaMs = 5000): Promise<void> {
+export async function soltarPushDeLaCuenta(esperaMs?: number): Promise<void> {
   if (esAppNativa()) { await soltarPushNativo(esperaMs); return; }
-  // Sin estudio concreto: se olvida la marca de renovación de todos, para que quien entre después
+  // Se olvida la marca de renovación de todos, para que quien entre después
   // vuelva a registrar este navegador sin esperar 24 h.
-  try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith(claveRenovado(''))) localStorage.removeItem(k);
-  } catch { /* sin almacenamiento */ }
+  olvidarRenovaciones();
   let plazo: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })]);
+  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader, 'alumna', 1000), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs ?? 2500); })]);
   clearTimeout(plazo);
 }
 
@@ -153,9 +160,10 @@ async function activarSinMarca(studioId: string, slug: string): Promise<Resultad
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(clave) as BufferSource,
     });
+    const cabeceras = await portalAuthHeader();
     const res = await fetch('/api/notifications/subscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
+      headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
     });
     if (!res.ok) {
@@ -164,6 +172,7 @@ async function activarSinMarca(studioId: string, slug: string): Promise<Resultad
       try { await sub.unsubscribe(); } catch { /* da igual */ }
       return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
     }
+    anotarDueno(reg, usuarioDe(cabeceras));
     return { ok: true };
   } catch (e) {
     return { ok: false, motivo: 'error', detalle: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
@@ -202,6 +211,32 @@ async function desactivarSinMarca(slug: string): Promise<boolean> {
 
 const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
 
+/** Fuera lo que no sea de quien ha entrado (lib/notifications/push-dueno.ts). */
+async function soltarLoAjeno(usuario: string, auth: Record<string, string>, propia?: string): Promise<void> {
+  if (!entraAhora('alumna', auth)) return;
+  await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => auth), propia);
+}
+
+/** Para las entradas de clientes sin app de estudio (/reservar, /app). */
+export async function alEntrarEnClientes(): Promise<void> {
+  // La sesión, sin `portalAuthHeader`: ese avisa de «otra cuenta», en /reservar eso
+  // relanza a quien nos llama y la pantalla se quedaba cargando sin fin.
+  const { data: { session } } = await supabasePortal.auth.getSession();
+  const auth: Record<string, string> = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
+  const usuario = usuarioDe(auth);
+  if (!usuario) return;
+  if (esAppNativa()) await cortarPushNativoAjeno(usuario);
+  else await soltarLoAjeno(usuario, auth);
+}
+
+/** La marca es de UNA cuenta (`usuaria|hora`): la de otra no vale. */
+function ultimaRenovacion(slug: string, usuario: string | null): number | null {
+  try {
+    const [de, hora] = (localStorage.getItem(claveRenovado(slug)) ?? '').split('|');
+    return de === (usuario ?? '') && hora ? Number(hora) : null;
+  } catch { return null; }
+}
+
 /**
  * Al abrir la app, vuelve a mandar al servidor la suscripción de ESTE
  * dispositivo, como mucho una vez al día. El servidor, al recibirla, retira
@@ -212,19 +247,24 @@ const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
  * toque de la alumna puede fallar, y la dejaría sin avisos.
  */
 export async function renovarSuscripcionPush(studioId: string, slug: string): Promise<void> {
-  if (esAppNativa()) { if (!avisosApagadosAposta(slug)) await renovarPushNativo(studioId); return; }
+  if (esAppNativa()) {
+    await alEntrarEnClientes().catch(() => {});
+    if (!avisosApagadosAposta(slug)) await renovarPushNativo(studioId);
+    return;
+  }
   if (!pushSoportado() || estadoPermiso() !== 'granted') return;
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return;
-  let ultima: number | null = null;
-  try { ultima = Number(localStorage.getItem(claveRenovado(slug)) ?? 'NaN'); } catch { /* sin almacenamiento: se intenta */ }
-  if (!tocaRenovarPush(ultima, Date.now())) return;
-
   try {
     const auth = await portalAuthHeader();
     // Sin sesión el servidor no sabría de quién es: no hay nada que renovar.
+    const usuario = usuarioDe(auth);
     if (!auth.Authorization) return;
     const reg = await registroDelEstudio(navigator.serviceWorker, slug);
-    if (!reg) return;
+    // Antes de mirar la marca diaria: al cambiar de cuenta no se espera a mañana.
+    // La de este estudio sin dueño apuntado se reasigna abajo; las de otros
+    // estudios que no sean suyas se anulan.
+    if (usuario) await soltarLoAjeno(usuario, auth, (await reg?.pushManager.getSubscription())?.endpoint);
+    if (!reg || !tocaRenovarPush(ultimaRenovacion(slug, usuario), Date.now())) return;
     // Sin suscripción NO se rehace: con el permiso concedido, eso es que ella
     // apagó los avisos de este dispositivo, y volver a suscribirla sería
     // desobedecerla.
@@ -234,9 +274,14 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
-    });
-    if (res.ok) {
-      try { localStorage.setItem(claveRenovado(slug), String(Date.now())); } catch { /* da igual */ }
+    }).catch(() => null);
+    // No se ha podido pasar a esta cuenta y no consta que sea suya: puede ser de la anterior.
+    if (!res?.ok && duenoDe(reg) === null && await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth) !== true) {
+      await anular(reg, sub);
+    }
+    if (res?.ok) {
+      anotarDueno(reg, usuario);
+      try { localStorage.setItem(claveRenovado(slug), `${usuario ?? ''}|${Date.now()}`); } catch { /* da igual */ }
     }
   } catch {
     // Renovar es un extra: si falla, la próxima vez que abra la app se reintenta.

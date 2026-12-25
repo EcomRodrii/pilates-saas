@@ -13,6 +13,7 @@ import { LONGITUD_OTP } from '@/lib/otp-utils';
 import { MINIMO_PASSWORD, motivoClaveDeAlta } from '@/lib/student/password-regla';
 import { cambiarContrasena, pedirCodigo, useEspera, type Falta } from '@/lib/cuenta/cambio-acceso-cliente';
 import { verificarCodigoApp } from '@/lib/auth/codigo-app';
+import { soltarPushDeLaCuenta } from '@/lib/student/push';
 
 const VACIO = () => Array<string>(LONGITUD_OTP).fill('');
 
@@ -80,6 +81,7 @@ export default function CambiarContrasena() {
     setClave(''); setHecho(true);
     await new Promise((ok) => setTimeout(ok, res.reentrar || res.otras === false ? 3000 : 1500));
     if (res.reentrar) {
+      await soltarPushDeLaCuenta().catch(() => undefined);
       await supabasePortal.auth.signOut({ scope: 'local' }).catch(() => undefined);
       r.replace('/app');
       return;

@@ -6,6 +6,7 @@ import { captchaGastado } from './auth/captcha-usado.ts';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
+import { alEntrarEnClientes, soltarPushDeLaCuenta } from '@/lib/student/push';
 import { esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 import { alCambiarDeCuenta, cuentaPrevista, fijarCuentaPrevista } from './student/cuenta-prevista.ts';
 import { senalConLimite } from './senal-con-limite.ts';
@@ -113,6 +114,8 @@ export function useSociaSession(slug: string) {
 
     // Antes de dar la sesión por buena (sin la verificación activada, no va a la red).
     const paso = await pasoDelPortal(sb.access_token);
+    // Quien entra por aquí no hereda los avisos de otra persona en este navegador.
+    void alEntrarEnClientes().catch(() => {});
     if (atrasada()) return;
     if (paso === 'dos-pasos') { fijar(correo, null, { segundoPaso: true }); return; }
     try {
@@ -272,6 +275,7 @@ export function useSociaSession(slug: string) {
   }, []);
 
   const logout = useCallback(async () => {
+    await soltarPushDeLaCuenta().catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
     salir();
   }, [salir]);
