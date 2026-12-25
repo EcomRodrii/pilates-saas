@@ -5,8 +5,8 @@
 // (`/api/portal/instructora/perfil/datos` y `/api/portal/instructora/foto`).
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
-import { redimensionarImagen, LADO_AVATAR } from '@/lib/imagen-cliente';
-import { motivoFotoInvalida } from '@/lib/foto-perfil-regla';
+import { imagenLegible, redimensionarImagen, LADO_AVATAR } from '@/lib/imagen-cliente';
+import { motivoFotoInvalida, FOTO_ILEGIBLE } from '@/lib/foto-perfil-regla';
 import type { ResultadoFoto } from '@/lib/student/foto-perfil';
 
 export interface FichaInstructora {
@@ -73,6 +73,7 @@ export async function subirFotoInstructora(slug: string, file: File): Promise<Re
   const malo = motivoFotoInvalida(file.type, null);
   if (malo) return { ok: false, error: malo };
   try {
+    if (!(await imagenLegible(file))) return { ok: false, error: FOTO_ILEGIBLE };
     const img = await redimensionarImagen(file, LADO_AVATAR);
     const otroMalo = motivoFotoInvalida(img.type, img.size);
     if (otroMalo) return { ok: false, error: otroMalo };

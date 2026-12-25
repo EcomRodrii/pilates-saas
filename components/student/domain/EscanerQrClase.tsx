@@ -45,7 +45,7 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
       : decidirEscaneoEnClase<RespuestaDecision>(slug, sesionId, escaneoId, decision)),
   };
   const {
-    videoRef, camara, encender, resultado, error, errorDecision, enviando, decidiendo, decidir, cerrar: otra,
+    videoRef, camara, preparando, encender, resultado, error, errorDecision, enviando, decidiendo, decidir, cerrar: otra,
   } = useEscaneoAcceso({
     transporte,
     sesionId,
@@ -89,6 +89,11 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
             )}
           </div>
         )}
+        {preparando && !resultado && !enviando && (
+          <p role="status" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: 0, padding: '8px 0', textAlign: 'center', background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 'var(--t-small)', fontWeight: 700 }}>
+            Preparando el lector…
+          </p>
+        )}
         {enviando && (
           <p style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: 0, padding: '8px 0', textAlign: 'center', background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 'var(--t-small)', fontWeight: 700 }}>
             Comprobando…
@@ -109,7 +114,7 @@ function Resultado({ r, decidiendo, onDecidir, onOtra }: {
   // la pista de un QR prestado.
   const banda = BANDA[tonoAcceso(r)];
   const titulo = tituloAcceso(r);
-  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
+  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada, estadoReserva: r.estadoReserva, asistenciaAlTerminar: r.asistenciaAlTerminar };
   const detalles = detallesAcceso(r.motivo, datos);
   const acciones = r.acciones.filter((a): a is 'DEJAR_PASAR' | 'NO_PERMITIR' => a === 'DEJAR_PASAR' || a === 'NO_PERMITIR');
 

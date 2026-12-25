@@ -38,6 +38,12 @@ test('instructor: desde «Más» edita su perfil y su foto, y el nombre nuevo se
   // La foto viaja como fichero, no anunciada como JSON.
   expect(tipoSubida).toContain('multipart/form-data');
 
+  // Un archivo que no es una imagen no se da por guardado ni se sube.
+  tipoSubida = '';
+  await page.locator('input[type="file"]').setInputFiles({ name: 'rota.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('esto no es una imagen') });
+  await expect(page.getByRole('alert').filter({ hasText: 'No podemos leer esa imagen' })).toBeVisible();
+  expect(tipoSubida).toBe('');
+
   await page.getByRole('button', { name: 'Atrás' }).tap();
   await expect(page.getByRole('link', { name: /Editar perfil/ })).toContainText('Cloe M.');
   expect(registro.sinSembrar).toEqual([]);

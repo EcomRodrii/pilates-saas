@@ -85,7 +85,7 @@ export function useEscaneoAcceso({
     vivo.current.alRegistrar?.(r.datos);
   }, [fallo]);
 
-  const { videoRef, camara, encender, olvidarUltimo, retenerUltimo } = useLectorQr({
+  const { videoRef, camara, preparando, encender, olvidarUltimo, retenerUltimo } = useLectorQr({
     pausado: resultado !== null || enviando,
     onLectura: (valor) => {
       // Solo van al servidor los QR de acceso. Cualquier otro código que vea la cámara —el de una caja, el
@@ -174,7 +174,7 @@ export function useEscaneoAcceso({
   }, [escanear]);
 
   return {
-    videoRef, camara, encender,
+    videoRef, camara, preparando, encender,
     resultado, error, reintentable, enviando, decidiendo, errorDecision, abriendoPuerta, deshaciendo, deshecha,
     /** El 🟢 en pantalla se va a cerrar solo (para la cuenta atrás). */
     seCierra,

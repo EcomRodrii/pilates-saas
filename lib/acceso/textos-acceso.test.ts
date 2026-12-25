@@ -73,3 +73,13 @@ test('título y color de la tarjeta: «ya había entrado» en ámbar y «elige l
   assert.equal(tituloAcceso({ veredicto: 'DENEGADO', motivo: 'SIN_RESERVA' }), 'Acceso denegado');
   assert.equal(tituloAcceso({ veredicto: 'REVISAR', motivo: 'ESTADO_A_REVISAR' }), 'Revisar');
 });
+
+test('«ya había entrado» con la asistencia sin marcar: se dice, y que releer no la marca', () => {
+  const sin = detallesAcceso('YA_ENTRO', { ...vacio, estadoReserva: 'CONFIRMADA' });
+  assert.equal(sin.length, 1);
+  assert.match(sin[0], /no está marcada.*desde la lista/);
+  // Marcada, o de las que se marcan solas al terminar: no hay nada que hacer.
+  assert.deepEqual(detallesAcceso('YA_ENTRO', { ...vacio, estadoReserva: 'ASISTIDA' }), []);
+  assert.deepEqual(detallesAcceso('YA_ENTRO', { ...vacio, estadoReserva: 'CONFIRMADA', asistenciaAlTerminar: true }), []);
+});
+

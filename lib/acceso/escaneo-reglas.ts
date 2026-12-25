@@ -48,3 +48,13 @@ export function aplicarDecision(r: RespuestaEscaneo, d: RespuestaDecision): Resp
 export function aplicarDeshacer(r: RespuestaEscaneo): RespuestaEscaneo {
   return { ...r, asistenciaMarcada: false, estadoReserva: 'CONFIRMADA' };
 }
+
+/**
+ * ¿Ya se admitió antes a esta reserva aunque no figure como asistida? Pasa en las clases que no pasan
+ * lista y tras «Deshacer asistencia». `filas`: sus lecturas admitidas, de la más antigua a la más nueva.
+ * Una cuya asistencia falló no cuenta si la clase pasa lista: releer es como se reintenta.
+ */
+export function entradaPrevia(filas: { ocurrido_en: string; asistencia_marcada: boolean; motivo?: string | null }[], seLista: boolean): string | null {
+  // Un «ya había entrado» anterior (lista marcada a mano) cuenta igual: quitarla después no rearma el QR.
+  return filas.find((f) => !seLista || f.asistencia_marcada || f.motivo === 'YA_ENTRO')?.ocurrido_en ?? null;
+}

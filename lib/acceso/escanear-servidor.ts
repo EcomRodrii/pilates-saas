@@ -24,6 +24,7 @@ import {
   evaluarAcceso, MINUTOS_ANTES_DE_EMPEZAR,
   type AvisoRevisar, type ClaseEnPuerta, type MotivoAcceso, type ReservaEnPuerta, type TipoAcceso, type Veredicto,
 } from '@/lib/acceso/evaluar-acceso';
+import { entradaPrevia } from '@/lib/acceso/escaneo-reglas';
 import { sePasaLista } from '@/lib/checkin/pasar-lista';
 import { sesionEncajaEnPlaza } from '@/lib/plazas-fijas-slot';
 import { idSuscripcionPrueba } from '@/lib/billing/clase-prueba';
@@ -334,7 +335,7 @@ export async function escanearQr(
     esRecuperacion: recuperadas.has(r.id), esPrueba: r.bono_suscripcion_id === idSuscripcionPrueba(socioId),
   }));
 
-  const ev = evaluarAcceso({
+  let ev = evaluarAcceso({
     ahoraMs,
     claseElegida: elegida ? aClase(elegida) : null,
     clasesAhora: deAhora.map(aClase),
@@ -355,6 +356,17 @@ export async function escanearQr(
   let errorAsistencia: string | null = null;
   let puerta: EstadoPuerta = 'sin-kisi';
   const seLista = sesionDeLaClase ? await pasaLista(admin, actor.studioId, sesionDeLaClase, est.requiere_checkin_qr) : true;
+  // Sin lista, o tras «Deshacer», la reserva no queda ASISTIDA: que ya se la admitió solo lo sabe el historial.
+  // También lo que iba a «revisar» por su estado: si ya se la dejó pasar, lo que hay que decir es eso.
+  const porEstado = ev.motivo === 'IMPAGO' || ev.motivo === 'CLIENTA_DESACTIVADA';
+  if (((ev.veredicto === 'PERMITIDO' && ev.motivo !== 'YA_ENTRO') || porEstado) && ev.reserva) {
+    const { data, error } = await admin.from('accesos_escaneos').select('ocurrido_en, asistencia_marcada, motivo')
+      .eq('studio_id', actor.studioId).eq('socio_id', socioId).eq('reserva_id', ev.reserva.id).eq('resultado', 'PERMITIDO')
+      .order('ocurrido_en').limit(50);
+    if (error) throw error;
+    const antes = entradaPrevia((data ?? []) as { ocurrido_en: string; asistencia_marcada: boolean; motivo: string }[], seLista);
+    if (antes) ev = { ...ev, veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', yaEntroEn: antes };
+  }
   if (ev.veredicto === 'PERMITIDO' && ev.motivo !== 'YA_ENTRO' && ev.reserva) {
     if (seLista) {
       const r = await m.marcar(ev.reserva.id);

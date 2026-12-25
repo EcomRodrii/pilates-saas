@@ -52,7 +52,7 @@ export default function Contenido() {
         <li>
           <strong>Más</strong> — fichar su jornada (lo explica el{' '}
           <Link href="/ayuda/instructores/control-horario" style={enlace}>control horario</Link>), su
-          disponibilidad y sus ausencias.
+          disponibilidad, sus ausencias y <strong>Editar perfil</strong> (foto, nombre, teléfono y presentación).
         </li>
       </ul>
 
@@ -69,14 +69,14 @@ export default function Contenido() {
 
       <h2 style={h2}>Lo que sigue en la app del estudio</h2>
       <p>
-        Los mensajes con sus clientes, crear clases propias (si lo permites), su perfil y sus valoraciones todavía
-        están en la app de tu estudio, en la dirección de tu estudio terminada en <strong>/equipo</strong>.
+        Los mensajes con sus clientes, crear clases propias (si lo permites) y sus valoraciones todavía están en la
+        app de tu estudio, en la dirección de tu estudio terminada en <strong>/equipo</strong>.
       </p>
 
       <h2 style={h2}>Su tarifa la sigues poniendo tú</h2>
       <p>
-        En su perfil ve <strong>su tarifa por hora y su base mensual</strong>, pero solo las lee: las fijas tú desde
-        el panel.
+        En su perfil de la app del estudio ve <strong>su tarifa por hora y su base mensual</strong>, pero solo las
+        lee: las fijas tú desde el panel.
       </p>
 
       <h2 style={h2}>Qué no hace</h2>

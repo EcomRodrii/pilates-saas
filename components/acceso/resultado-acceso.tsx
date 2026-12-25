@@ -59,7 +59,7 @@ export function ResultadoAcceso({
   onCerrar: () => void;
 }) {
   const e = ESTILO[tonoAcceso(r)];
-  const datosTexto = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
+  const datosTexto = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada, estadoReserva: r.estadoReserva, asistenciaAlTerminar: r.asistenciaAlTerminar };
   const explicacion = explicacionAcceso(r.motivo, datosTexto);
   const detalles = detallesAcceso(r.motivo, datosTexto);
   const titulo = tituloAcceso(r);

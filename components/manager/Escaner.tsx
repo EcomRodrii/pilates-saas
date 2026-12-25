@@ -62,7 +62,7 @@ export function Escaner({ sesionId, alMarcar }: {
     alRegistrar: (r) => { if (r.asistenciaMarcada && r.reservaId) alMarcarRef.current?.(r.reservaId, 'asistio'); },
     alCaducar,
   });
-  const { videoRef, camara, encender, resultado, error, enviando } = lector;
+  const { videoRef, camara, preparando, encender, resultado, error, enviando } = lector;
 
   // Se llega aquí para escanear: la cámara se pide al entrar, sin un toque más. Si el navegador no la da
   // sin un gesto, queda el botón.
@@ -82,6 +82,7 @@ export function Escaner({ sesionId, alMarcar }: {
             {camara === 'sin-permiso' && <p>Sin permiso para la cámara. Actívalo en los ajustes del móvil, o márcala en la lista.</p>}
           </div>
         )}
+        {preparando && !resultado && !enviando && <p className="gm-visor-comprobando" role="status">Preparando el lector…</p>}
         {enviando && <p className="gm-visor-comprobando" role="status">Comprobando…</p>}
       </div>
 
@@ -139,10 +140,9 @@ function EscanerDeMiClase() {
   }
 
   const { directa, abiertas, siguiente } = clasesParaEscanear(datos, ahora);
-  const terminada = (c: ClaseGestion) => ahora > Date.parse(c.fin);
   const abierta = abiertas.find(c => c.id === elegida) ?? null;
-  // La elegida se queda mientras dure, aunque empiece otra; ya terminada, manda la que toca ahora.
-  if (directa && directa.id !== elegida && (!abierta || terminada(abierta))) setElegida(directa.id);
+  // La elegida se queda mientras dure, aunque empiece otra; ya terminada deja de estar entre las abiertas.
+  if (directa && directa.id !== elegida && !abierta) setElegida(directa.id);
   const clase = abierta ?? directa;
 
   if (clase) {
@@ -153,7 +153,7 @@ function EscanerDeMiClase() {
       </>
     );
   }
-  const porElegir = abiertas.some(c => !terminada(c));
+  const porElegir = abiertas.length > 0;
   return (
     <Vacio
       titulo={porElegir ? '¿De qué clase?' : 'Ahora no tienes ninguna clase abierta'}
@@ -163,7 +163,7 @@ function EscanerDeMiClase() {
     >
       {abiertas.map(c => (
         <button key={c.id} type="button" className="gm-boton" onClick={() => setElegida(c.id)}>
-          {c.hora} · {c.tipo}{terminada(c) ? ' (terminada)' : ''}
+          {c.hora} · {c.tipo}
         </button>
       ))}
       {!porElegir && <Link href={INICIO_MANAGER} className="gm-enlace">Ir a Hoy</Link>}
@@ -244,7 +244,7 @@ function Resultado({
 }) {
   const tono = tonoAcceso(r);
   const Icono = ICONO[tono];
-  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
+  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada, estadoReserva: r.estadoReserva, asistenciaAlTerminar: r.asistenciaAlTerminar };
   const detalles = detallesAcceso(r.motivo, datos);
   // La clase solo se dice si no es la que ya se sabe (se escanea desde su lista).
   const clase = r.clase && r.clase.id !== claseFija

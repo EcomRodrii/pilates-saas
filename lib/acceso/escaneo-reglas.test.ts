@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aplicarDecision, aplicarDeshacer, seCierraSolo } from './escaneo-reglas.ts';
+import { aplicarDecision, aplicarDeshacer, entradaPrevia, seCierraSolo } from './escaneo-reglas.ts';
 import type { RespuestaDecision, RespuestaEscaneo } from './escanear-servidor.ts';
 
 const base: RespuestaEscaneo = {
@@ -70,3 +70,15 @@ test('aplicarDecision: si no se pudo marcar, la tarjeta lo dice y la reserva sig
   assert.equal(r.estadoReserva, 'CONFIRMADA');
   assert.deepEqual(r.acciones, []);
 });
+
+test('entradaPrevia: sin lista vale cualquier entrada admitida; con lista, solo la que marcó asistencia', () => {
+  const fallida = { ocurrido_en: '2026-09-29T15:50:00Z', asistencia_marcada: false };
+  const marcada = { ocurrido_en: '2026-09-29T15:52:00Z', asistencia_marcada: true };
+  assert.equal(entradaPrevia([], false), null);
+  assert.equal(entradaPrevia([fallida, marcada], false), fallida.ocurrido_en);
+  // La asistencia falló: releer es como se reintenta.
+  assert.equal(entradaPrevia([fallida], true), null);
+  // Marcada y luego deshecha: la reserva vuelve a CONFIRMADA, pero ya entró.
+  assert.equal(entradaPrevia([fallida, marcada], true), marcada.ocurrido_en);
+});
+

@@ -113,7 +113,7 @@ export default function ControlDeAccesoPage() {
     textoNoEsQr: 'Ese código no es un QR de acceso de Tentare. Pídele que abra Perfil → QR de acceso en su app.',
     alRegistrar: () => setVersionHistorial(v => v + 1),
   });
-  const { videoRef, camara, encender, resultado, error, enviando } = lector;
+  const { videoRef, camara, preparando, encender, resultado, error, enviando } = lector;
 
   // Quien apunta la cámara puede tener la página bajada: el resultado se trae a la vista.
   useEffect(() => {
@@ -211,6 +211,9 @@ export default function ControlDeAccesoPage() {
             {camara === 'apagada' && <Button size="lg" onClick={() => void encender()}>Encender la cámara</Button>}
             {camara === 'pidiendo' && <p className="text-sm text-muted-foreground">Pidiendo permiso…</p>}
           </div>
+        )}
+        {preparando && !resultado && !enviando && (
+          <div role="status" className="absolute inset-x-0 bottom-0 bg-black/60 py-2 text-center text-sm font-semibold text-white">Preparando el lector…</div>
         )}
         {enviando && (
           <div className="absolute inset-x-0 bottom-0 bg-black/60 py-2 text-center text-sm font-semibold text-white">Comprobando…</div>
