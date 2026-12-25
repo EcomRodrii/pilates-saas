@@ -173,7 +173,7 @@ export async function contextoPushPanel(studioId: string, getHeaders: Headers): 
  * no volver a pedir permiso. Si el servidor no la borra (sin red, sesión ya
  * muerta), se anula en el navegador. Hay que llamarla ANTES de `signOut`.
  */
-export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: AmbitoPush = 'panel'): Promise<void> {
+export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: AmbitoPush = 'panel', plazoMs = 4000): Promise<void> {
   if (!pushSoportado()) return;
   try {
     const cabeceras = await getHeaders().catch((): Record<string, string> => ({}));
@@ -187,7 +187,7 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json', ...cabeceras },
           body: JSON.stringify({ endpoint: sub.endpoint }),
-          signal: senalConLimite(4000),
+          signal: senalConLimite(plazoMs),
         }).then((r) => r.ok, () => false);
         // Lo de la otra app (panel ↔ alumna) puede ser de otra cuenta: solo si consta que es suyo.
         if (!enAmbito(reg, ambito) && !(usuario && duenoDe(reg) === usuario)) return;
@@ -205,8 +205,12 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
  */
 export async function soltarPushDelPortal(baseUrl: string, token: () => Promise<string | undefined>): Promise<void> {
   if (typeof location === 'undefined' || (baseUrl && new URL(baseUrl, location.href).origin !== location.origin)) return;
-  await soltarDispositivoEnServidor(async (): Promise<Record<string, string>> => {
+  // Quien sale sigue en pantalla mientras tanto: plazos cortos, y si el servidor
+  // no contesta se anula en el navegador.
+  let plazo: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([soltarDispositivoEnServidor(async (): Promise<Record<string, string>> => {
     const t = await token();
     return t ? { Authorization: `Bearer ${t}` } : {};
-  }, 'alumna');
+  }, 'alumna', 1000), new Promise<void>((ok) => { plazo = setTimeout(ok, 1500); })]);
+  clearTimeout(plazo);
 }

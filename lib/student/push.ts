@@ -101,15 +101,16 @@ function olvidarRenovaciones(): void {
 /**
  * Al cerrar la cuenta de Tentare (app global, sin estudio): lo mismo para este dispositivo. En la
  * web se borra la suscripción de este navegador; los demás dispositivos de la cuenta no se tocan.
- * No espera a la red más de `esperaMs`.
+ * No espera a la red más de `esperaMs`. En la web son plazos cortos: quien sale sigue en
+ * pantalla mientras tanto, y si el servidor no contesta se anula en el navegador.
  */
-export async function soltarPushDeLaCuenta(esperaMs = 5000): Promise<void> {
+export async function soltarPushDeLaCuenta(esperaMs?: number): Promise<void> {
   if (esAppNativa()) { await soltarPushNativo(esperaMs); return; }
   // Se olvida la marca de renovación de todos, para que quien entre después
   // vuelva a registrar este navegador sin esperar 24 h.
   olvidarRenovaciones();
   let plazo: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader, 'alumna'), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })]);
+  await Promise.race([soltarDispositivoEnServidor(portalAuthHeader, 'alumna', 1000), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs ?? 1500); })]);
   clearTimeout(plazo);
 }
 
