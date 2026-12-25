@@ -28,7 +28,7 @@ import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
-import { cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
+import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import {
   metadataVolatilEmbebida, parametrosClienteInvitada, parametrosPaymentIntentEmbebido, type DatosCompraEmbebida,
 } from '@/lib/billing/pago-embebido-parametros';
@@ -522,6 +522,15 @@ export async function POST(req: NextRequest) {
   // Cuándo se comprobó la plaza (P06): la prioridad en la cola solo se da a quien pagó poco después.
   let plazaComprobadaEn: Date | null = null;
 
+  // Un bono ya cobrado y sin entregar (app o web, de esta clase o de otra) se dice aquí, antes de mirar la plaza, el
+  // cupo o la matrícula: darían «agotado» a quien ya ha pagado.
+  if (socioId && plan.tipo === 'BONO') {
+    const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
+      studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailDeSesion, sesionClaseId: body.sesionId ?? null, compraSinClase: !body.sesionId,
+    });
+    if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
+  }
+
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §4.1):
   // si viene sesionId, comprobar que la clase sigue viva y que el plan la
   // cubre ANTES de generar una intención de cobro — pagar por una clase que
@@ -623,20 +632,22 @@ export async function POST(req: NextRequest) {
   // Una cuota, un solo cobro entre la app y la web (I-033, lib/billing/cuota-un-solo-cobro.ts): si ya pagó una sin
   // entregar no se abre otra, y antes de dar un client_secret se cierra cualquier otro cobro de cuota suyo.
   const esCobroDeCuota = !!socioId && plan.tipo === 'MENSUAL';
+  const esCobroDeBono = !!socioId && plan.tipo === 'BONO';
+  const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   const cobros = cobrosDeApp(admin, stripe, stripeAccount, body.studioId);
   const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     cuenta: stripeAccount, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
-    emailVerificado: emailDeSesion, app: cobros, cobroActual,
+    emailVerificado: emailDeSesion, app: cobros, cobroActual, soloEstePlan: esCobroDeBono,
   });
   const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
     : NextResponse.json({ error: MENSAJE_PAGO_SIN_COMPROBAR }, { status: 503 }));
   // `null` = se puede entregar. Si no, el propio también se cierra (otra pantalla puede tener su client_secret).
   const descartarSiHayOtroCobroDeCuota = async (piId: string, propia: { canal: 'compra' | 'clase'; id: string } | null) => {
-    if (!esCobroDeCuota) return null;
+    if (!unSoloCobro) return null;
     const previo = await otrosCobrosDeCuota(piId);
     // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
-    const yaTiene = previo === 'libre' ? await cobroCuotaOnline(admin, entradaCuota) : null;
+    const yaTiene = previo === 'libre' && esCobroDeCuota ? await cobroCuotaOnline(admin, entradaCuota) : null;
     if (previo === 'libre' && yaTiene?.tipo !== 'rechazo') return null;
     try {
       if (propia) await cobros.cerrar(propia.canal, propia.id, piId);
@@ -649,6 +660,8 @@ export async function POST(req: NextRequest) {
       ? conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }))
       : null;
   };
+  // El bono no se corta aquí: `prepararPagoDeClase` y `prepararCompraDePlan` saben si lo ya pagado es este mismo intento
+  // (pasan a confirmar la plaza y avisan si lleva tiempo sin entregar). Se mira igual antes de dar el client_secret.
   if (esCobroDeCuota) {
     const previo = await otrosCobrosDeCuota(null);
     if (previo !== 'libre') return respuestaCuotaSinCobro(previo);

@@ -15,9 +15,14 @@ import * as Sentry from '@sentry/nextjs';
  * navegador".
  */
 export class ErrorAccion extends Error {
-  constructor(mensaje: string, readonly status: number) {
+  // Sin «parameter property»: `node --test` (strip-types) no la admite y las pruebas no podrían
+  // importar ninguna Server Action.
+  readonly status: number;
+
+  constructor(mensaje: string, status: number) {
     super(mensaje);
     this.name = 'ErrorAccion';
+    this.status = status;
   }
 }
 

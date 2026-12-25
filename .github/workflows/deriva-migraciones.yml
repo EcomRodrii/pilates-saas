@@ -11,7 +11,8 @@ name: Deriva de migraciones
 on:
   push:
     branches: [main]
-    paths: ['supabase/migrations/**']
+    # El propio check también: si no, un cambio en él no se probaría contra producción hasta el cron.
+    paths: ['supabase/migrations/**', 'scripts/comprobar-deriva-migraciones.mjs', '.github/workflows/deriva-migraciones.yml']
   schedule:
     # 07:17 UTC. Minuto raro a propósito: GitHub encola con retraso los crons en
     # punto, cuando los lanza todo el mundo.
@@ -100,6 +101,38 @@ jobs:
           psql "$DERIVA_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc \
             'select name from supabase_migrations.schema_migrations' \
             | node scripts/comprobar-deriva-migraciones.mjs
+
+  # Las migraciones mergeadas y sin aplicar A PROPÓSITO (PENDIENTES_DE_AUTORIZACION
+  # en el script). Van en su propio job para que se vean sin tener en rojo fijo el
+  # de arriba, que así solo se pone rojo por algo nuevo. Avisa en cada ejecución y
+  # FALLA si vence el plazo, cambia el fichero o aparece alguna de sus tablas.
+  pendientes:
+    name: Pendiente de autorización
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Revisar las migraciones pendientes
+        env:
+          DERIVA_DATABASE_URL: ${{ secrets.DERIVA_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          if [ -z "$DERIVA_DATABASE_URL" ]; then
+            echo "Falta el secreto DERIVA_DATABASE_URL (rol deriva_ci)." >&2
+            exit 1
+          fi
+          psql "$DERIVA_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "
+            select 'migracion:' || name from supabase_migrations.schema_migrations
+            union all
+            select 'tabla:' || c.relname from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind in ('r', 'p')
+          " | node scripts/comprobar-deriva-migraciones.mjs --pendientes
 
   # SEC-04 (auditoría 23-sep): `pg_default_acl` concede INSERT/SELECT/UPDATE/
   # DELETE a `authenticated` en TODA tabla nueva de `public` — no heredado de

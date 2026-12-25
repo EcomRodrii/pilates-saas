@@ -36,8 +36,9 @@ const socia = (id: string, nombre: string, extra: Record<string, unknown> = {}) 
   id, studio_id: STUDIO_ID, nombre, apellidos: 'Prueba', email: `${id}@example.com`, telefono: null, activo: true,
   fecha_alta: haceDias(300), campos_extra: {}, tags: [], lead_stage: 'ACTIVA', ...extra,
 });
-// Sin venir en 30 días: Bea (vino hace 45), Carla (paga y nunca ha venido) y
-// Eva (de baja; vino hace 200). NO: Ana (vino hace 5) ni Dani (interesada).
+// Sin venir en 30 días cuenta solo activas: Carla (paga y nunca ha venido).
+// NO: Ana (vino hace 5), Bea (sin plan, vino hace 45: se recupera en «Sin
+// renovar»), Dani (interesada) ni Eva (de baja).
 const SOCIOS = [
   socia('s1', 'Ana'), socia('s2', 'Bea'), socia('s3', 'Carla'),
   socia('s4', 'Dani', { lead_stage: 'LEAD' }), socia('s5', 'Eva', { activo: false }),
@@ -99,16 +100,22 @@ test.describe('Los números dicen lo mismo entre pantallas', () => {
     await montar(page, '/dashboard');
     const enResumen = page.getByRole('link', { name: /Sin venir 30d/ });
     await expect(enResumen).toBeVisible({ timeout: 30_000 });
-    await expect(enResumen).toContainText('3', { timeout: 30_000 });
+    // Exacto: «30d» de la etiqueta haría pasar cualquier `toContainText('3')`.
+    await expect(enResumen.getByText('1', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(enResumen).not.toContainText('99');
     await expect(enResumen).toHaveAttribute('href', '/clientas?mas=sin_venir_30d');
 
-    // La tarjeta lleva al filtro: las filas de destino tienen que ser las mismas 3.
+    // La tarjeta lleva al filtro: las filas de destino tienen que ser las mismas.
     await enResumen.click();
     await expect(page).toHaveURL(/\/clientas\?mas=sin_venir_30d$/);
-    await expect(page.getByText('Mostrando 3 de 3 (de 5) clientes')).toBeVisible({ timeout: 30_000 });
-    for (const quien of ['Bea Prueba', 'Carla Prueba', 'Eva Prueba']) await expect(page.getByText(quien).first()).toBeVisible();
-    for (const quien of ['Ana Prueba', 'Dani Prueba']) await expect(page.getByText(quien)).toHaveCount(0);
+    await expect(page.getByText('Mostrando 1 de 1 (de 5) clientes')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Carla Prueba').first()).toBeVisible();
+    for (const quien of ['Ana Prueba', 'Bea Prueba', 'Dani Prueba', 'Eva Prueba']) await expect(page.getByText(quien)).toHaveCount(0);
+
+    // La vía de recuperación, aparte del KPI.
+    await montar(page, '/clientas?estado=SIN_RENOVAR');
+    await expect(page.getByText('Bea Prueba').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Carla Prueba')).toHaveCount(0);
   });
 
   test('"Clientes activos" de Resumen es el chip «Activa» de Clientes', async ({ page }) => {

@@ -1565,6 +1565,8 @@ export interface EstadoBilling {
   bloqueado: boolean;
   /** El estudio de la sesión. Ausente con un servidor anterior. */
   estudioId?: string;
+  /** Si hay cobro que gestionar y de quién es (solo a la propietaria). */
+  gestionCobro?: 'propia' | 'concedido' | 'de-otra';
   // Trial: enPrueba = suscripción en periodo de prueba; pruebaTermina = ISO fin.
   enPrueba?: boolean;
   pruebaTermina?: string | null;

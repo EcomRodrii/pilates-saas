@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cerrarCobrosAnterioresDeCuota, TECHO_SESIONES_DE_CUOTA, type CobrosDeApp, type SesionDeCuota, type SesionesStripe } from './cuota-un-solo-cobro.ts';
+import {
+  cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, TECHO_SESIONES_DE_CUOTA,
+  type CobroPagado, type CobrosDeApp, type SesionDeCuota, type SesionesStripe,
+} from './cuota-un-solo-cobro.ts';
 import { falloDeEntregaPersistente, idsDe } from './entregar-plan-comprado.ts';
 
 const AHORA = Date.parse('2026-12-24T10:00:30Z');
@@ -48,7 +51,7 @@ function montar({ abiertas = [] as SesionDeCuota[], completas = [] as SesionDeCu
     retrieve: async (id) => ({ id, status: estadoAlFallar }),
   };
   const admin = baseFalsa({ recibos: entregadas.map((s) => ({ id: idsDe(s.id).reciboId, studio_id: 'st' })) });
-  const llamar = (p: Partial<{ socioId: string | null; emailVerificado: string | null; cobroActual: string | null }> = {}) =>
+  const llamar = (p: Partial<{ socioId: string | null; emailVerificado: string | null; cobroActual: string | null; planId: string; soloEstePlan: boolean; alEncontrarPagado: (c: CobroPagado) => void }> = {}) =>
     cerrarCobrosAnterioresDeCuota(stripe, admin, {
       cuenta: 'acct', studioId: 'st', planId: 'cuota', socioId: null, emailVerificado: EMAIL, app: SIN_APP, cobroActual: 'cs_test_nueva', ahoraMs: AHORA, ...p,
     });
@@ -91,7 +94,7 @@ function dosCanales(o: {
     socios: [{ id: 'so-1', studio_id: 'st', email: EMAIL }],
     recibos: o.recibos ?? [],
   }, o.rota);
-  const llamar = (p: Partial<{ socioId: string | null; emailVerificado: string | null; cobroActual: string | null }> = {}) =>
+  const llamar = (p: Partial<{ socioId: string | null; emailVerificado: string | null; cobroActual: string | null; planId: string; soloEstePlan: boolean; alEncontrarPagado: (c: CobroPagado) => void }> = {}) =>
     cerrarCobrosAnterioresDeCuota(stripe, admin, {
       cuenta: 'acct', studioId: 'st', planId: 'cuota', socioId: 'so-1', emailVerificado: EMAIL, app, cobroActual: 'cs_test_web', ahoraMs: AHORA, ...p,
     });
@@ -263,5 +266,143 @@ test('las dos rutas vuelven a mirar sus cuotas después de cerrar lo demás (web
   const web = readFileSync(new URL('../../app/api/stripe/checkout/route.ts', import.meta.url), 'utf8');
   assert.ok(web.indexOf('await volverAMirarSusCuotas?.()') > web.indexOf('await otrosCobrosDeCuota(session.id)'));
   const app = readFileSync(new URL('../../app/api/public/checkout-embebido/route.ts', import.meta.url), 'utf8');
-  assert.ok(app.indexOf("previo === 'libre' ? await cobroCuotaOnline(admin, entradaCuota)") > app.indexOf('await otrosCobrosDeCuota(piId)'));
+  assert.ok(app.indexOf("previo === 'libre' && esCobroDeCuota ? await cobroCuotaOnline(admin, entradaCuota)") > app.indexOf('await otrosCobrosDeCuota(piId)'));
+});
+
+// ── Bono con ficha: un solo cobro pagable de ESE bono entre la app y la web ──
+
+const BONO = { planId: 'bono', soloEstePlan: true, socioId: 'so-1' } as const;
+const deBono = (id: string, o: Partial<SesionDeCuota> = {}) => sesion(id, { metadata: { studioId: 'st', planId: 'bono', socioId: 'so-1' }, ...o });
+const bonoApp = (o: Fila = {}) => compra({ id: 'cpa-b', plan_id: 'bono', payment_intent_id: 'pi_bono000000000000000000', ...o });
+
+test('bono: la app cierra la sesión web abierta del mismo bono', async () => {
+  const m = dosCanales({ compras: [], abiertas: [deBono('web')] });
+  assert.equal(await m.llamar({ ...BONO, cobroActual: PI }), 'libre');
+  assert.deepEqual(m.caducadas, [deBono('web').id]);
+});
+
+test('bono: la web cierra el cobro que la app dejó abierto', async () => {
+  const m = dosCanales({ compras: [bonoApp()] });
+  assert.equal(await m.llamar({ ...BONO }), 'libre');
+  assert.deepEqual(m.cerrados, ['compra:cpa-b:pi_bono000000000000000000']);
+});
+
+test('bono: no toca otro bono ni una cuota, aunque sean de la misma persona', async () => {
+  const otraSesion = deBono('otro', { metadata: { studioId: 'st', planId: 'otro-bono', socioId: 'so-1' } });
+  const cuota = sesion('cuota', { metadata: { ...META, socioId: 'so-1' } });
+  const m = dosCanales({ compras: [compra(), bonoApp({ id: 'cpa-o', plan_id: 'otro-bono' })], abiertas: [otraSesion, cuota] });
+  assert.equal(await m.llamar({ ...BONO }), 'libre');
+  assert.deepEqual(m.caducadas, []);
+  assert.deepEqual(m.cerrados, []);
+});
+
+test('bono: pagado en la app y sin entregar no deja abrir otro', async () => {
+  const m = dosCanales({ compras: [bonoApp()], status: 'succeeded' });
+  assert.equal(await m.llamar({ ...BONO, cobroActual: null }), 'ya-pagada');
+});
+
+test('bono: ya entregado, comprar otro igual es legítimo y no se cierra nada', async () => {
+  const m = dosCanales({
+    compras: [bonoApp()], status: 'succeeded',
+    recibos: [{ id: idsDe('pi_bono000000000000000000').reciboId, studio_id: 'st' }],
+  });
+  assert.equal(await m.llamar({ ...BONO }), 'libre');
+  assert.deepEqual(m.cerrados, []);
+});
+
+test('bono: pagado en la web y sin entregar no deja abrir otro; antes de crear no se cierra nada', async () => {
+  const pagada = montar({ completas: [deBono('paga', { payment_status: 'paid' })] });
+  assert.equal(await pagada.llamar({ ...BONO, cobroActual: null }), 'ya-pagada');
+  const abierta = montar({ abiertas: [deBono('abierta')] });
+  assert.equal(await abierta.llamar({ ...BONO, cobroActual: null }), 'libre');
+  assert.deepEqual(abierta.caducadas, []);
+});
+
+test('bono: si no se puede saber, o el de la app se paga al cerrarlo, no se entrega otro', async () => {
+  const rota = dosCanales({ compras: [bonoApp()], rota: 'compras_plan_abiertas' });
+  assert.equal(await rota.llamar({ ...BONO }), 'no-se-sabe');
+  const paga = dosCanales({ compras: [bonoApp()], alCerrar: 'pagado' });
+  assert.equal(await paga.llamar({ ...BONO }), 'ya-pagada');
+});
+
+test('las dos rutas protegen el bono solo con ficha, y la app no mira reglas de cuota para un bono', () => {
+  const web = readFileSync('app/api/stripe/checkout/route.ts', 'utf8');
+  assert.match(web, /const esCobroDeBono = !body\.reciboId && !!body\.planId && !!socioId && tipoPlanCobrado === 'BONO';/);
+  assert.match(web, /soloEstePlan: esCobroDeBono,/);
+  const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
+  assert.match(app, /const esCobroDeBono = !!socioId && plan\.tipo === 'BONO';/);
+  assert.match(app, /previo === 'libre' && esCobroDeCuota \? await cobroCuotaOnline/);
+  assert.match(app, /if \(esCobroDeCuota\) \{\n    const previo = await otrosCobrosDeCuota\(null\);/, 'el bono deja que hablen antes sus propias comprobaciones');
+  assert.match(app, /if \(!unSoloCobro\) return null;/, 'pero no recibe client_secret sin mirar los dos canales');
+});
+
+// ── Bono ya cobrado y sin entregar: se sabe antes de crear nada, sea de la clase o el canal que sea ──
+
+async function loPagado(m: { llamar: (p: object) => Promise<string> }) {
+  const encontrados: CobroPagado[] = [];
+  const previo = await m.llamar({ ...BONO, cobroActual: null, alEncontrarPagado: (c: CobroPagado) => encontrados.push(c) });
+  return { previo, pagado: encontrados[0] ?? null };
+}
+const filaClase = (sesionId: string): Fila => ({
+  id: 'pc-1', studio_id: 'st', socio_id: 'so-1', plan_id: 'bono', sesion_id: sesionId, estado: 'ABIERTO', payment_intent_id: 'pi_clase00000000000000000',
+});
+
+test('bono pagado en la app para una clase: mismo intento → confirmar plaza; otra clase → aviso, sin pi', async () => {
+  const m = dosCanales({ compras: [], clases: [filaClase('ses-1')], status: 'succeeded' });
+  const { previo, pagado } = await loPagado(m);
+  assert.deepEqual([previo, pagado?.canal, pagado?.sesionClaseId, pagado?.cobrado], ['ya-pagada', 'clase', 'ses-1', true]);
+  assert.deepEqual(m.cerrados, []);
+  const mismo = respuestaBonoYaPagado(previo as 'ya-pagada', pagado, 'ses-1');
+  assert.deepEqual([mismo?.status, mismo?.cuerpo.codigo, mismo?.cuerpo.pi], [409, 'pago-en-curso', 'pi_clase00000000000000000']);
+  for (const otra of ['ses-2', null]) {
+    const r = respuestaBonoYaPagado(previo as 'ya-pagada', pagado, otra);
+    assert.deepEqual([r?.status, r?.cuerpo.codigo, r?.cuerpo.pi, r?.cuerpo.sinReintento], [409, 'ya-pagado', undefined, true]);
+    assert.doesNotMatch(r!.cuerpo.error, /agotad|plaza/i);
+  }
+});
+
+test('bono pagado en la web para otra clase: se detecta y no se ofrece confirmar con su referencia', async () => {
+  const paga = deBono('paga', { payment_status: 'paid', created: AHORA / 1000 - 7200, metadata: { studioId: 'st', planId: 'bono', socioId: 'so-1', sesionId: 'ses-1' } });
+  const { previo, pagado } = await loPagado(montar({ completas: [paga] }));
+  assert.deepEqual([pagado?.canal, pagado?.sesionClaseId, pagado?.creadoS], ['web', 'ses-1', AHORA / 1000 - 7200]);
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, 'ses-1')?.cuerpo.codigo, 'ya-pagado');
+});
+
+test('bono procesándose también corta, sin darlo por cobrado; entregado o sin pagar, no corta', async () => {
+  const enCurso = await loPagado(dosCanales({ compras: [bonoApp()], status: 'processing' }));
+  assert.deepEqual([enCurso.previo, enCurso.pagado?.cobrado], ['ya-pagada', false]);
+  const entregado = await loPagado(dosCanales({
+    compras: [bonoApp()], status: 'succeeded', recibos: [{ id: idsDe('pi_bono000000000000000000').reciboId, studio_id: 'st' }],
+  }));
+  assert.equal(respuestaBonoYaPagado(entregado.previo as 'libre', entregado.pagado, null), null);
+  const abierto = await loPagado(dosCanales({ compras: [bonoApp()] }));
+  assert.equal(abierto.previo, 'libre');
+});
+
+test('bono de la app sin clase: conserva la respuesta de siempre; desde la web o con clase, aviso de bono', async () => {
+  const { previo, pagado } = await loPagado(dosCanales({ compras: [bonoApp()], status: 'succeeded' }));
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, null, true)?.cuerpo.codigo, 'pago-en-curso');
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, null)?.cuerpo.codigo, 'ya-pagado');
+  assert.equal(respuestaBonoYaPagado(previo as 'ya-pagada', pagado, 'ses-1')?.cuerpo.codigo, 'ya-pagado');
+});
+
+test('bono: si Stripe o la base fallan no se vende ni se afirma que esté pagado', async () => {
+  const { previo, pagado } = await loPagado(dosCanales({ compras: [bonoApp()], rota: 'recibos' }));
+  assert.equal(previo, 'no-se-sabe');
+  const r = respuestaBonoYaPagado('no-se-sabe', pagado, null);
+  assert.equal(r?.status, 503);
+  assert.equal(r?.cuerpo.codigo, undefined);
+});
+
+test('las dos rutas miran el bono pagado antes de la plaza, el cupo y el cobro', () => {
+  for (const fichero of ['app/api/stripe/checkout/route.ts', 'app/api/public/checkout-embebido/route.ts']) {
+    const ruta = readFileSync(fichero, 'utf8');
+    const antes = ruta.indexOf('await bonoYaPagadoSinEntregar(admin, stripe');
+    assert.ok(antes > 0, fichero);
+    for (const despues of ['await comprobarPlazaAntesDeCobrar(', 'await reservarPlazaEtapa(']) {
+      assert.ok(antes < ruta.indexOf(despues), `${fichero}: ${despues}`);
+    }
+  }
+  const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
+  assert.ok(app.indexOf('await bonoYaPagadoSinEntregar(') < app.indexOf('await prepararPagoDeClase('));
 });

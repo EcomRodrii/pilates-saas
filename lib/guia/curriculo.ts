@@ -205,7 +205,7 @@ export const CAPITULOS: CapituloGuia[] = [
     apartados: [
       {
         titulo: 'Los cuatro roles',
-        texto: 'Propietario lo ve todo. Responsable de sede lleva lo operativo y el equipo, pero no el dinero ni la configuración. Recepción cobra y gestiona clientes, pero no ve informes ni configuración. El instructor no entra al panel: trabaja desde la app del estudio en su móvil, con sus clases, sus clientes y su disponibilidad. No es una cuestión de confianza: es que cada una vea lo suyo y no se pierda en lo demás.',
+        texto: 'Propietario lo ve todo. Responsable de sede lleva lo operativo y el equipo, pero no el dinero ni la configuración. Recepción cobra y gestiona clientes, pero no ve informes ni configuración. El instructor no ve el panel de gestión: trabaja en Tentare Manager desde su móvil, con sus clases, sus clientes y su disponibilidad. No es una cuestión de confianza: es que cada una vea lo suyo y no se pierda en lo demás.',
       },
       {
         titulo: 'Dar de alta a alguien',

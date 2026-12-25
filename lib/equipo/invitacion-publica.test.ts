@@ -44,3 +44,13 @@ test('activo nulo cuenta como activa, y sin correo en la ficha no se inventa uno
   assert.equal(body.email, null);
   assert.equal(body.estudio, 'tu estudio');
 });
+
+test('con el acceso quitado, la invitación ya no está disponible ni enseña nada', () => {
+  const { status, body } = respuestaInvitacionPublica(
+    { nombre: 'Marta', email: 'marta@example.com', auth_user_id: null, activo: true, rol: 'INSTRUCTOR', acceso_bloqueado: true },
+    { nombre: 'Studio Carmen', slug: 'studio-carmen' },
+    false,
+  );
+  assert.equal(status, 404);
+  assert.deepEqual(Object.keys(body), ['error']);
+});
