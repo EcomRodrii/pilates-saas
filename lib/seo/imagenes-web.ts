@@ -35,8 +35,8 @@ const deFoto = (nombre: NombreFoto, descripcion?: string): ImagenWeb => {
 const MEDIDAS_OBJETO = { ancho: 880, alto: 440 };
 
 const FOTOS_HOME: NombreFoto[] = [
-  'panel', 'diaAntes', 'diaClase', 'diaDespues', 'diaFuera',
-  'productoCalendario', 'productoCobros', 'productoClientes', 'productoInformes', 'traerDatos', 'comunidad',
+  'productoCalendario', 'diaAntes', 'diaClase', 'diaDespues', 'diaFuera',
+  'productoCobros', 'productoClientes', 'productoInformes', 'traerDatos', 'comunidad',
 ];
 
 /** La primera es la principal. Vacío si la página no tiene imágenes propias. */
