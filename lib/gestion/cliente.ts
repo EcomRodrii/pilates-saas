@@ -104,11 +104,12 @@ export type EstadoSesionGestion =
 export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
   let session: Session | null;
   let res: Response;
-  let d: Partial<Omit<SesionGestion, 'userId'>> & { error?: string } | null;
+  type Cuerpo = Partial<Omit<SesionGestion, 'userId'>> & { error?: string };
+  let d: Cuerpo | null;
   try {
     session = await leerSesionGuardada();
     if (!session) return { tipo: 'sin-sesion' };
-    ({ res, d } = await conLimite('/api/gestion/sesion'));
+    ({ res, d } = await conLimite<Cuerpo>('/api/gestion/sesion'));
   } catch (e) {
     return { tipo: e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? 'sin-sesion' : 'sin-red' };
   }
@@ -213,7 +214,7 @@ async function pedirAcceso<T>(
   let res: Response;
   let d: (T & { error?: unknown }) | null;
   try {
-    ({ res, d } = await conLimite(ruta, { method: 'POST', body: JSON.stringify(cuerpo) }));
+    ({ res, d } = await conLimite<T & { error?: unknown }>(ruta, { method: 'POST', body: JSON.stringify(cuerpo) }));
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
     return { ok: false, error: sinRed };

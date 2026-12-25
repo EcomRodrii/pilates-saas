@@ -106,7 +106,7 @@ function CifrasDeDinero({ hoy }: { hoy: string }) {
   const leido = useLectura({ sesion, que: 'portada', cargar, alCaducar }).datos;
   // Con la app abierta de ayer, lo de ayer no es «Cobrado hoy»: hasta que llega lo nuevo, la raya.
   const datos = leido?.hoy === hoy ? leido : null;
-  const cifras: Array<[string, string, readonly number[]?]> = [
+  const cifras: Array<[string, string, (readonly number[])?]> = [
     ['Cobrado hoy', datos ? formatEuroCorto(datos.ingresos.hoy) : '–'],
     ['Este mes', datos ? formatEuroCorto(datos.ingresos.mes) : '–', datos?.porDia],
     ['Te deben', datos ? formatEuroCorto(datos.teDeben) : '–'],

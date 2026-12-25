@@ -1,8 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Arnés para pasar las llamadas REALES del servidor a Stripe por `stripe-mock`
 // (el simulador oficial de Stripe, que valida cada petición contra su OpenAPI).
-// Solo para `lib/billing/stripe-mock.integracion.test.ts`: nada de producción lo
-// importa, y se niega a arrancar en producción o con una clave live.
+// Solo para `stripe-mock.integracion.test.ts` y `panel-cerrado-rutas.test.ts` (que no
+// necesita stripe-mock): nada de producción lo importa, y se niega a arrancar en
+// producción o con una clave live.
 //
 // Qué hace, sin tocar el código de producción:
 //   · Carga las rutas de `app/api/**` tal cual (resuelve `@/`, compila TS/TSX con
@@ -122,6 +123,7 @@ export async function esperarDespues(): Promise<void> {
 const SUSTITUIDOS: Record<string, string[]> = {
   'lib/db/supabase-admin.ts': ['getSupabaseAdmin'],
   'lib/auth-server.ts': ['verificarUsuarioSupabase', 'usuarioSupabaseConPaso', 'verificarSesionStaff'],
+  'lib/auth-instructora.ts': ['verificarInstructoraEnEstudio'],
   'lib/rate-limit.ts': ['enforceRateLimit', 'rateLimit'],
   'next/server.js': ['after'],
 };
@@ -379,6 +381,13 @@ export function comoEstudio(sesion: { userId: string; studioId: string; rol: str
     verificarUsuarioSupabase: async () => null,
     usuarioSupabaseConPaso: async () => null,
     verificarSesionStaff: async () => ({ email: 'estudio@example.com', ...sesion }),
+  });
+}
+
+/** El instructor que hace la petición desde la app del estudio (lo que en producción sale de su JWT y del slug). */
+export function comoInstructora(sesion: { userId: string; studioId: string; instructorId: string }): void {
+  falsear('lib/auth-instructora.ts', {
+    verificarInstructoraEnEstudio: async () => ({ email: 'instructor@example.com', nombre: 'Instructor', fotoUrl: null, tieneDobleFactor: false, ...sesion }),
   });
 }
 

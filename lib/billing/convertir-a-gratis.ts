@@ -118,7 +118,7 @@ export function avisarUnaVezAlDia(mensaje: string, extra: Record<string, unknown
 export interface OpcionesConversion {
   /** Para las pruebas; por defecto, el de la cuenta de plataforma. */
   stripe?: Pick<Stripe, 'subscriptions' | 'checkout' | 'invoices'> | null;
-  /** Lo más que se espera a cada pregunta a Stripe, sin repetirla. Por defecto, lo del SDK. */
+  /** Lo más que se espera a Stripe EN TOTAL, y a cada llamada, sin repetirla. Por defecto, lo del SDK. */
   esperaStripeMs?: number;
   entorno?: Record<string, string | undefined>;
 }
@@ -134,13 +134,29 @@ function esSuya(s: SuscripcionPrevia, fila: FilaParaGratis, delClienteDeLaCadena
   return !delClienteDeLaCadena || s.planCadena === true;
 }
 
+type LoQueDiceStripe = { respuesta: RespuestaDeStripe; estado?: string };
+
 /**
- * Qué dice Stripe de un estudio que en la base no paga. Se mira su cliente y, en una sede, el de su cadena.
- * No escribe nada: ni en la base ni en Stripe.
+ * Qué dice Stripe de un estudio que en la base no paga. No escribe nada: ni en la base ni en Stripe. Por eso se puede
+ * cortar entera: son varias llamadas seguidas (dos clientes, primeras facturas), y con Stripe lento, que no caído,
+ * cada una dentro de su límite sumaba el de todas a quien espera delante de la puerta.
  */
 export async function preguntarAStripe(
   admin: SupabaseClient, fila: FilaParaGratis, cadena: Pick<CadenaLeida, 'stripeCustomerId'> | null, opciones: OpcionesConversion = {},
-): Promise<{ respuesta: RespuestaDeStripe; estado?: string }> {
+): Promise<LoQueDiceStripe> {
+  const pregunta = leerEnStripe(admin, fila, cadena, opciones);
+  if (!opciones.esperaStripeMs) return pregunta;
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const tope = new Promise<LoQueDiceStripe>((corta) => {
+    reloj = setTimeout(() => corta({ respuesta: 'sin-respuesta-de-stripe' }), opciones.esperaStripeMs);
+  });
+  try { return await Promise.race([pregunta, tope]); } finally { clearTimeout(reloj); }
+}
+
+/** Se mira su cliente y, en una sede, el de su cadena. */
+async function leerEnStripe(
+  admin: SupabaseClient, fila: FilaParaGratis, cadena: Pick<CadenaLeida, 'stripeCustomerId'> | null, opciones: OpcionesConversion,
+): Promise<LoQueDiceStripe> {
   const clientes = [...new Set([fila.stripe_customer_id, cadena?.stripeCustomerId].filter((c): c is string => !!c))];
   if (clientes.length === 0) return { respuesta: 'no-paga' };
   const stripe = opciones.stripe !== undefined ? opciones.stripe : stripePlataforma(opciones.esperaStripeMs);

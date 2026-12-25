@@ -153,6 +153,24 @@ test('antes de cerrar se pregunta a Stripe, sea cual sea el motivo: si paga, no 
   }
 });
 
+test('el límite de espera es del total: con Stripe lento, no se suman las llamadas de dos clientes ni la de la factura', { timeout: 5_000 }, async () => {
+  const nunca = () => new Promise<never>(() => {});
+  const cadena = () => base((t, op) => (op === 'escribir' ? undefined
+    : t === 'cadenas' ? { data: { subscription_status: 'canceled', subscription_id: null, stripe_customer_id: 'cus_cadena' }, error: null }
+      : t === 'studios' ? { data: [{ id: 'st-principal' }], error: null } : undefined));
+  // La primera contesta; la segunda no llega nunca. Sin un límite del total, esto no terminaría.
+  const segundoCliente = { subscriptions: { list: ({ customer }: { customer: string }) => (customer === 'cus_1' ? Promise.resolve({ data: [] }) : nunca()) }, checkout: { sessions: { list: async () => ({ data: [] }) } } } as never;
+  const conFactura = base((t, op) => (t === 'studios' && op === 'leer' ? { data: { factura_pendiente_id: 'in_1' }, error: null } : undefined));
+  const factura = { ...(stripeCon(['active']) as object), invoices: { retrieve: nunca } } as never;
+  for (const [que, bd, o, stripe] of [
+    ['dos clientes', cadena(), { cadena_id: 'cad-1' }, segundoCliente], ['la primera factura', conFactura, {}, factura],
+  ] as const) {
+    const r = await estadoDelPanel(bd.admin, fila({ subscription_status: 'canceled', stripe_customer_id: 'cus_1', ...o }), AHORA, { entorno: {}, stripe, esperaStripeMs: 30 });
+    assert.deepEqual([r.bloqueado, r.sinDecidir], [false, true], que);
+    assert.deepEqual(bd.escrituras, [], `${que}: cortado, no deja nada a medias`);
+  }
+});
+
 test('una sede: la abre la suscripción de su cadena, no la de otra sede con el mismo cliente', async () => {
   const cadena = () => base((t, op) => (op === 'escribir' ? undefined
     : t === 'cadenas' ? { data: { subscription_status: 'canceled', subscription_id: null, stripe_customer_id: 'cus_1' }, error: null }

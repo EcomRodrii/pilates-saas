@@ -116,7 +116,6 @@ export function ShellManager({ children }: { children: ReactNode }) {
   useReintentarSinConexion(arranque.tipo === 'sin-red' || arranque.tipo === 'error', arrancar);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Arranque contra la sesión y el servidor: el estado llega después de cada `await`.
     void arrancar();
   }, [arrancar]);
 

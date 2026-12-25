@@ -23,7 +23,7 @@ test('la ruta pide sesión y rol, y corta, antes de leer nada', () => {
   const pasos = [
     'await verificarSesionStaff(req)', "if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })",
     "if (!capacidadesDe(sesion.rol).negocio) return NextResponse.json({ error: 'No tienes permiso para esto' }, { status: 403 })",
-    'await enforceRateLimit(', 'await LEER[body.que](sesion.studioId)',
+    'await enforceRateLimit(', 'const bloqueo = await bloqueoPanelCerrado(sesion.studioId);\n    if (bloqueo) return bloqueo;', 'await LEER[body.que](sesion.studioId)',
   ].map((t) => ({ t, en: RUTA.indexOf(t) }));
   for (const { t, en } of pasos) assert.ok(en > 0, `falta en la ruta: ${t}`);
   assert.deepEqual(pasos.map((p) => p.en), pasos.map((p) => p.en).toSorted((a, b) => a - b), 'el orden ha cambiado');

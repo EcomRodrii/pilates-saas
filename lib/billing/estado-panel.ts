@@ -168,7 +168,7 @@ export async function estadoDelPanel(
   return { plan, subscriptionStatus, trial, activo, configurado, bloqueado, sinDecidir: cerraria && sinDecidir, gratis, medir };
 }
 
-/** Lo más que se espera a Stripe con una persona delante de la puerta. */
+/** Lo más que se espera a Stripe, en total, con una persona delante de la puerta. */
 const ESPERA_STRIPE_MS = 3_000;
 
 /** ¿Está cerrado el panel de este estudio? Para las rutas de servidor. Si no se puede saber, no. */

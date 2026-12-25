@@ -40,15 +40,16 @@ export async function bloqueoPorSuscripcion(studioId: string): Promise<NextRespo
 }
 
 /**
- * El control de acceso del equipo (leer un QR, decidir, abrir la puerta) con el panel cerrado: no actúa, aunque la
- * pantalla se quedara abierta desde antes. La misma regla que cierra el panel y Tentare Manager; sin poder leerla,
- * sigue. La app de las clientas y la del instructor no pasan por aquí: a ellas no se les cierra nada.
+ * Lo del equipo que no puede seguir con el panel cerrado, aunque la pantalla se quedara abierta desde antes o se llame
+ * a la ruta directamente: el control de acceso (leer un QR, decidir, abrir la puerta) y las cifras del negocio de
+ * Tentare Manager. La misma regla que cierra el panel y Manager; sin poder leerla, sigue. La app de las clientas y la
+ * del instructor no pasan por aquí: a ellas no se les cierra nada. Quién la usa es una lista cerrada (`panel-cerrado-rutas.test.ts`).
  */
 export async function bloqueoPanelCerrado(studioId: string): Promise<NextResponse | null> {
   const admin = getSupabaseAdmin();
   if (!admin || !(await panelCerrado(admin, studioId))) return null;
   return NextResponse.json({
-    error: 'Este estudio tiene cerrado el acceso a Tentare: el QR y la puerta no funcionan desde aquí.', code: 'PANEL_CERRADO',
+    error: 'Este estudio tiene cerrado el acceso a Tentare: esto no funciona hasta que se vuelva a abrir.', code: 'PANEL_CERRADO',
   }, { status: 402 });
 }
 

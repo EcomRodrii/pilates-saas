@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
+import { bloqueoPanelCerrado } from '@/lib/billing/billing-guard';
 import { capacidadesDe } from '@/lib/gestion/actor-reglas';
 import { cobrosDelNegocio, informesDelNegocio, portadaDelNegocio } from '@/lib/gestion/negocio-servidor';
 
@@ -26,6 +27,9 @@ export async function POST(req: NextRequest) {
     if (!capacidadesDe(sesion.rol).negocio) return NextResponse.json({ error: 'No tienes permiso para esto' }, { status: 403 });
     const limited = await enforceRateLimit(req, 'gestion-negocio', { max: 40, windowSeconds: 60 }, sesion.userId);
     if (limited) return limited;
+    // Con el panel cerrado, tampoco llamando aquí directamente.
+    const bloqueo = await bloqueoPanelCerrado(sesion.studioId);
+    if (bloqueo) return bloqueo;
     // Con la sede de la que son: Manager no enseña cifras de una con el nombre de otra.
     return NextResponse.json({ studioId: sesion.studioId, ...await LEER[body.que](sesion.studioId) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
