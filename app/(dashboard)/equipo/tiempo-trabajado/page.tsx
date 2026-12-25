@@ -135,7 +135,7 @@ export default function TiempoTrabajadoPage() {
     <div className="space-y-5">
       <PageHeader
         title="Tiempo trabajado"
-        description="Las jornadas que fichan tus instructores y las clases que dan, desde la app del estudio. Corregir algo deja constancia del motivo."
+        description="Las jornadas que fichan tus instructores y las clases que dan. Corregir algo deja constancia del motivo."
         back={{ href: '/equipo', label: 'Volver a Equipo' }}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -192,7 +192,7 @@ export default function TiempoTrabajadoPage() {
             <div className="rounded-2xl border border-dashed border-border bg-card p-5 text-[13px]" data-testid="tiempo-vacio">
               <p className="font-semibold text-foreground">Todavía no hay nada de {MESES[mes - 1]}.</p>
               <p className="mt-1 text-muted-foreground">
-                Aquí verás dos cosas, las dos desde la app del estudio: las <strong>jornadas</strong> que fichan tus
+                Aquí verás dos cosas: las <strong>jornadas</strong> que fichan tus
                 instructores contratados (entrada al llegar, salida al irse) y las <strong>clases</strong> que da cada una,
                 que empiezan con «Empezar clase» o al pasar lista.
               </p>
@@ -326,7 +326,7 @@ export default function TiempoTrabajadoPage() {
           <details className="rounded-2xl border border-border bg-card px-5 py-3 text-[13px]" data-testid="tiempo-como-funciona">
             <summary className="cursor-pointer font-semibold text-foreground">¿Cómo funciona?</summary>
             <ul className="mt-2 mb-1 list-disc space-y-1.5 pl-5 text-muted-foreground">
-              <li>Cada instructor ficha desde la app del estudio (Hoy → Fichaje): la entrada al llegar y la salida al irse. Si trabaja mañana y tarde, son dos jornadas.</li>
+              <li>Cada instructor ficha en Tentare Manager (Más → Fichar): la entrada al llegar y la salida al irse. Si trabaja mañana y tarde, son dos jornadas.</li>
               <li>Las horas de una jornada solo cuentan cuando se cierra. Cada jornada cuenta en el mes en que empezó.</li>
               <li><strong>Por revisar</strong>: lleva abierta más horas de las normales, casi siempre porque olvidó fichar la salida. Corrígela con la hora real; el motivo es obligatorio y queda en el historial, con quién lo cambió.</li>
               <li><strong>Clases</strong>: el instructor empieza cada clase en la app («Empezar clase») o pasa lista. Termina sola a su hora. Si se le olvida, la app le pregunta después si la dio. Las contratadas que la dan dentro de su jornada no tienen que hacer nada.</li>

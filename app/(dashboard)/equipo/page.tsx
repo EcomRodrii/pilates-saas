@@ -478,11 +478,6 @@ export default function EquipoPage() {
         if ('ok' in inv) showToast(`${fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
         // Medio fallo: la ficha sí, la invitación no. Hay algo que hacer: en rojo.
         else showToastError(`${fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
-      } else if (fields.email && fields.rol === 'INSTRUCTOR') {
-        // Desde el 15-sep-2026 una instructora con correo no necesita la
-        // invitación: entrando en la app del estudio con ese correo verificado
-        // elige «Como instructora» (`/api/portal/instructora/unirse`).
-        showToast(`${fields.nombre} ya está en tu equipo — todavía sin invitar, pero puede entrar en la app del estudio con ${fields.email}`);
       } else if (fields.email) {
         showToast(`${fields.nombre} ya está en tu equipo — todavía sin invitar`);
       } else {
@@ -505,9 +500,7 @@ export default function EquipoPage() {
       const horasNuevas = horasContratoInput.trim() === '' ? null : Number(horasContratoInput);
       let mensaje = !reinicia ? 'Cambios guardados'
         : !fields.email ? `Cambios guardados — ${fields.nombre} se ha quedado sin acceso hasta que le pongas un correo`
-          : fields.rol === 'INSTRUCTOR'
-            ? `Cambios guardados — ${fields.nombre} tendrá que entrar con ${fields.email}: en la app del estudio o con la invitación`
-            : `Cambios guardados — ${fields.nombre} tendrá que entrar con ${fields.email}: envíale la invitación`;
+          : `Cambios guardados — ${fields.nombre} tendrá que entrar con ${fields.email}: envíale la invitación`;
       // Tarifa y horas viven en la misma fila, así que van en la MISMA llamada:
       // dos PATCH seguidos sobre `instructor_tarifas` se pisan el uno al otro
       // (el upsert manda la fila entera con lo que traiga cada uno).
@@ -958,12 +951,10 @@ export default function EquipoPage() {
           {form.email.trim() && (
             <p className="flex items-start gap-1.5 text-[12px] leading-4 text-muted-foreground">
               <KeyRound size={12} className="mt-0.5 shrink-0" />
-              {/* Antes decía que la cuenta «quedará vinculada automáticamente» al
-                  entrar con el email: eso se retiró (#471) y solo une el enlace
-                  de invitación o, para una instructora, «Como instructora» en
-                  la app del estudio (15-sep-2026). */}
+              {/* La cuenta no se vincula sola con el correo (#471): la une el enlace de la invitación. Desde el
+                  24-dic-2026 el instructor entra por ahí en Tentare Manager, con un código. */}
               {form.rol === 'INSTRUCTOR'
-                ? <>Para entrar, que abra la invitación del correo o entre en la app del estudio con <strong className="text-foreground">{form.email.trim()}</strong> y elija «Como instructor».</>
+                ? <>Para entrar en Tentare Manager, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>. Entra con un código al correo, sin contraseña.</>
                 : <>Para acceder al panel, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>.</>}
             </p>
           )}

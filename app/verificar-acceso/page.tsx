@@ -38,6 +38,7 @@ import Link from 'next/link';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/db/supabase';
 import { useAuth } from '@/lib/auth-context';
+import { MarcoAcceso } from '@/components/auth/marco-acceso';
 import { pasoMfa, puedeEnrolarFactor, type NivelAal, type PasoMfa } from '@/lib/interno/mfa';
 import { destinoTrasVerificar } from '@/lib/auth/doble-factor-reglas';
 import {
@@ -212,7 +213,7 @@ export default function PantallaVerificarAcceso() {
     }
   };
 
-  const tarjeta = 'w-full max-w-sm rounded-2xl border border-border bg-card px-5 py-5 flex flex-col gap-3';
+  const tarjeta = 'tarjeta-acceso';
   const botonPrincipal = 'px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-[13px] font-bold disabled:opacity-50 inline-flex items-center justify-center gap-1.5';
 
   const cabecera = (
@@ -359,7 +360,7 @@ export default function PantallaVerificarAcceso() {
   }
 
   return (
-    <main className="min-h-dvh grid place-items-center bg-background px-4 py-10">
+    <MarcoAcceso>
       <div className={tarjeta}>
         {cabecera}
         {cuerpo}
@@ -382,6 +383,6 @@ export default function PantallaVerificarAcceso() {
           </p>
         )}
       </div>
-    </main>
+    </MarcoAcceso>
   );
 }
