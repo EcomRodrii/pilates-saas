@@ -1,6 +1,6 @@
 // Quién es la que escribe, con un Supabase falso en memoria y datos ficticios. Lo que se fija: un número que cambia de manos no
 // enseña nada de la ficha anterior.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { identificar } from './reservas-servidor.ts';
 import { vinculosFiables } from './contacto.ts';
@@ -31,12 +31,16 @@ function falso(identidades: Fila[], socios: Fila[]) {
 
 const TEL = '+34600000001';
 const ficha = (id: string, telefono: string | null = '600000001') => ({ id, studio_id: 'e', nombre: id, telefono, auth_user_id: null });
-const fila = (contacto_ref: string, socio_id: string, origen: string) => ({ studio_id: 'e', contacto_ref, socio_id, origen });
+const fila = (contacto_ref: string, socio_id: string, origen: string, dias = 0) =>
+  ({ studio_id: 'e', contacto_ref, socio_id, origen, creada_en: new Date(Date.now() - dias * 86_400_000).toISOString() });
 const contacto = (bsuid: string | null) => ({ ref: `tel:${TEL}`, telefono: TEL, bsuid, destino: TEL });
 const quien = async (admin: never, bsuid: string | null) => {
   const r = await identificar(admin, 'e', contacto(bsuid));
   return r === 'sin-identificar' ? r : r.id;
 };
+
+process.env.WHATSAPP_IDENTIFICAR_POR_TELEFONO = '1';
+after(() => { delete process.env.WHATSAPP_IDENTIFICAR_POR_TELEFONO; });
 
 test('solo «vinculacion» vale por sí sola', () => {
   const filas = [{ origen: 'telefono-unico' }, { origen: 'aprendido' }, { origen: 'vinculacion' }];
@@ -82,4 +86,18 @@ test('quien confirma su BSUID entra, aunque el teléfono siga confirmado por la 
   const filas = [fila(`tel:${TEL}`, 'ana', 'vinculacion'), fila('bsuid:ES.nueva', 'berta', 'vinculacion')];
   assert.equal(await quien(falso(filas, [ficha('ana', null), ficha('berta', null)]), 'ES.nueva'), 'berta');
   assert.equal(await quien(falso([], [ficha('ana')]), 'ES.primera'), 'ana');
+});
+
+test('por defecto: el número solo no basta, hace falta el enlace; y la confirmación por teléfono caduca', async () => {
+  delete process.env.WHATSAPP_IDENTIFICAR_POR_TELEFONO;
+  try {
+    const sin: Fila[] = [];
+    assert.equal(await quien(falso(sin, [ficha('ana')]), null), 'sin-identificar');
+    assert.equal(await quien(falso(sin, [ficha('ana')]), 'ES.x'), 'sin-identificar');
+    assert.deepEqual(sin, [], 'no anota nada de quien no se ha confirmado');
+    assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana', 'vinculacion', 29)], [ficha('ana')]), null), 'ana');
+    assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana', 'vinculacion', 31)], [ficha('ana')]), null), 'sin-identificar');
+    assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana', 'telefono-unico')], [ficha('ana')]), null), 'sin-identificar');
+    assert.equal(await quien(falso([fila('bsuid:ES.a', 'ana', 'vinculacion', 400)], [ficha('ana', null)]), 'ES.a'), 'ana');
+  } finally { process.env.WHATSAPP_IDENTIFICAR_POR_TELEFONO = '1'; }
 });

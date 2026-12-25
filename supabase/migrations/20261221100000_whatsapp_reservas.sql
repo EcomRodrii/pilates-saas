@@ -25,6 +25,7 @@ create table if not exists public.whatsapp_identidades (
   -- 'vinculacion': la alumna lo confirmó con su sesión (lo único que vale solo); 'telefono-unico': el número casaba con UNA sola
   -- ficha del estudio; 'aprendido': la otra referencia que llegó junto a una ya reconocida (sirve para detectar un cambio de manos).
   origen       text not null check (origen in ('telefono-unico', 'vinculacion', 'aprendido')),
+  -- Cuándo se confirmó o se anotó: la confirmación por teléfono caduca.
   creada_en    timestamptz not null default now(),
   primary key (studio_id, contacto_ref)
 );
@@ -238,7 +239,7 @@ begin
   if v_existente is not null and v_existente <> p_socio_id then return 'CONTACTO_YA_VINCULADO'; end if;
   insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen)
   values (p_studio_id, v.contacto_ref, p_socio_id, 'vinculacion')
-  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion'
+  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion', creada_en = now()
     where whatsapp_identidades.origen <> 'vinculacion' or whatsapp_identidades.socio_id = excluded.socio_id;
   -- Otra petición confirmó ese contacto para otra ficha entre la comprobación y aquí.
   if not found then return 'CONTACTO_YA_VINCULADO'; end if;

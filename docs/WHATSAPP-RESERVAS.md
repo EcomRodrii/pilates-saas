@@ -25,7 +25,7 @@ Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Co
 **Controles aparte, apagados de serie** (mismo formato que el interruptor): `WHATSAPP_PAGOS_ACTIVO` (enlace de pago) y `WHATSAPP_PLAZA_FIJA_ACTIVO`. Se encienden cuando sus pruebas estén superadas.
 - El diálogo no guarda estado: cada botón lleva su acción (`w:…`) y el servidor lo revalida todo. Un id nunca autoriza nada.
 - Solo se ofrecen clases con plaza real (`comprobarPlazaAntesDeCobrar`).
-- Identificación por estudio (`whatsapp_identidades`): primero lo que la alumna confirmó con un enlace de un solo uso (30 min, con su sesión; manda el BSUID); si no, el teléfono en una sola ficha, salvo que de esa ficha ya se conozca otro BSUID; si no, enlace de vinculación. Sin identificar solo ve menú/horarios/humano.
+- Identificación por estudio (`whatsapp_identidades`): antes de enseñar reservas o saldo hace falta confirmar con un enlace de un solo uso (30 min, con la sesión de la alumna). Con identificador de Meta (BSUID) la confirmación se mantiene; solo con teléfono caduca a los 30 días. `WHATSAPP_IDENTIFICAR_POR_TELEFONO=1` (apagado) vuelve a reconocer por teléfono en una sola ficha.
 - Con bono/cuota: `crearReservaPublica` (motor actual). "Reserva confirmada" solo si el motor devuelve CONFIRMADA; si queda pendiente de aprobación: "Solicitud enviada". Sin plaza: se ofrece otra hora o la lista de espera, nunca se apunta sola.
 - Con pago: enlace a `/whatsapp/pagar/<token>` (token aleatorio, solo se guarda su hash, caduca a los 30 min, atado a alumna+clase+tarifa) → `/api/stripe/checkout` existente. **La reserva la cierra el webhook de Stripe**, no el retorno del navegador. Pago tardío sin plaza: `pagos_clase` lo deja COMPENSADA (sin segundo cobro, aviso a recepción) y el chat dice la verdad ("no hemos podido confirmar tu plaza").
 - Firma/preguntas pendientes: enlace a la web y botón "Ya lo he hecho" que retoma la misma clase.
@@ -133,7 +133,7 @@ Quitar el estudio de `WHATSAPP_RESERVAS_ACTIVO` (o borrar la variable) y redespl
 
 - Las conversaciones pausadas no caducan (guardan teléfono o BSUID hasta que se reanudan o se suprime la ficha).
 - El id de mensaje de Meta (`wamid`) que guardan salidas y entregados puede llevar codificado el número; no se ha comprobado. La supresión de la ficha no lo borra: caduca por la purga.
-- Sin BSUID en el mensaje, el número se reconoce como de la anterior mientras siga en su ficha, o mientras lo confirmara ella y no conste en otra. Con BSUID, mientras siga en su ficha y de ella no se conozca ninguno. **Decidir antes de encender**, con los campos del BSUID ya comprobados contra Meta.
+- **Decidir con Marcos antes de encender:** (1) pedir el enlace la primera vez (por defecto) o fiarse del teléfono en una sola ficha; (2) cada cuánto caduca la confirmación hecha solo por teléfono (30 días es una propuesta: reduce, no elimina, el riesgo de un número reasignado dentro del plazo); (3) comprobar contra Meta los nombres de los campos del BSUID.
 - Sin BSUID, un número compartido y confirmado por una persona no lo puede vincular la otra (solo se quita suprimiendo la ficha).
 - El aviso «ya sé quién eres» tras vincular va al BSUID (envío sin probar contra Meta) y solo mira la pausa de esa referencia.
 - El formulario de Flows reconstruye el contacto solo con el teléfono; hoy no se envía ningún Flow.
