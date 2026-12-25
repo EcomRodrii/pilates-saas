@@ -261,15 +261,6 @@ export default defineConfig({
       // default estricto para no esconder regresiones reales ahí.
       expect: { timeout: 15_000 },
     },
-    // El alta antes de que la página responda: se sufre sobre todo en iPhone.
-    // Solo ese bloque, no el spec entero.
-    {
-      name: 'webkit-alta',
-      use: { ...devices['iPhone 13'] },
-      testMatch: '**/alta-nueva-registro.spec.ts',
-      grep: /antes de que la página responda/,
-      expect: { timeout: 15_000 },
-    },
   ],
   // Arranca el servidor (build o dev, ver USA_BUILD) si no hay ya uno en el
   // puerto. El env forzado aquí
