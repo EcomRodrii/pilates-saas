@@ -3,6 +3,8 @@ import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
+import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { leerContador, leerPausadas, reanudarPausadas, type RespuestaPausadas } from '@/lib/whatsapp-chat/pausadas-servidor';
 
 // Conversaciones de WhatsApp que atiende una persona (y el cupo del mes). Solo personal del estudio de la sesión (`studioId` siempre de
@@ -23,10 +25,12 @@ export async function GET(req: NextRequest) {
   const r = await leerPausadas(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO);
   if (r.status === 200) {
     // Sin contador no se inventa un cero: el panel lo dice.
-    r.body.contador = await leerContador(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO).catch((e: unknown) => {
-      Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'contador' } });
-      return 'error';
-    });
+    r.body.contador = await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP')
+      .then((cfg) => leerContador(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO, whatsappDelEstudio(cfg)))
+      .catch((e: unknown) => {
+        Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'contador' } });
+        return 'error';
+      });
   }
   return responder(r);
 }

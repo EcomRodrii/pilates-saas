@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { estadoContador, leerTope, type EstadoContador } from './contador.ts';
+import { estadoContador, type EstadoContador } from './contador.ts';
 import { entregadosDelMes } from './contador-servidor.ts';
 import { reservasWhatsappAutorizadas } from './interruptor.ts';
 import { contactoEnmascarado } from './pausadas.ts';
@@ -67,13 +67,9 @@ export async function reanudarPausadas(
 }
 
 /** El cupo del mes del número de ESTE estudio, para el panel. null = apagado o sin número. Lanza si no se puede leer. */
-export async function leerContador(admin: SupabaseClient, studioId: string, interruptor: string | undefined): Promise<EstadoContador | null> {
-  if (!reservasWhatsappAutorizadas(interruptor, studioId)) return null;
-  const { data, error } = await admin.from('integraciones').select('phone_number_id, tope:config->>topeServicio')
-    .eq('studio_id', studioId).eq('tipo', 'WHATSAPP').eq('activo', true).maybeSingle();
-  if (error) throw new Error(`whatsapp: contador: ${error.message}`);
-  if (!data?.phone_number_id) return null;
-  // Solo el tope, sin traer el resto de la configuración (que lleva el token cifrado).
-  const tope = leerTope((data.tope as string | null) ?? undefined);
-  return estadoContador(await entregadosDelMes(admin, studioId, data.phone_number_id as string), tope);
+export async function leerContador(
+  admin: SupabaseClient, studioId: string, interruptor: string | undefined, wa: { phoneId: string; topeServicio: number } | null,
+): Promise<EstadoContador | null> {
+  if (!wa || !reservasWhatsappAutorizadas(interruptor, studioId)) return null;
+  return estadoContador(await entregadosDelMes(admin, studioId, wa.phoneId), wa.topeServicio);
 }
