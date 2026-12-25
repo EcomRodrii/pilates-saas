@@ -10,7 +10,7 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Un instructor puede avisar de que no puede dar su clase desde la app del estudio — no tiene que buscar
+        Un instructor puede avisar de que no puede dar su clase desde Tentare Manager — no tiene que buscar
         sustituta ella misma ni escribirte para que lo hagas tú.
       </AyudaAntesDeEmpezar>
 
@@ -25,7 +25,7 @@ export default function Contenido() {
         También puedes buscarla tú desde el <strong>Calendario</strong>: en la ficha de una clase sin cubrir,{' '}
         <strong>«Buscar sustituta»</strong> pone en marcha lo mismo (y antes de pulsar te dice a quién avisaría y en
         qué orden). Si ya sabes quién la da, <strong>«¿Ya sabes quién la da?»</strong> se la asigna directamente:
-        queda registrada como sustitución, a ella le llega el aviso en la app del estudio y, si quieres, a los
+        queda registrada como sustitución, a ella le llega un aviso y, si quieres, a los
         clientes apuntados también. En una clase que sí tiene instructor, lo mismo está en su «⋯» →{' '}
         «Buscar sustituta».
       </p>

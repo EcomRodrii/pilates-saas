@@ -218,7 +218,7 @@ test('instructor: si el estudio exige la verificación en dos pasos, la salud pi
   const seccion = page.getByTestId('salud-cliente');
   await expect(seccion.getByRole('alert')).toContainText('verificación en dos pasos');
   await expect(seccion.getByRole('link', { name: 'Activar la verificación' }))
-    .toHaveAttribute('href', '/verificar-acceso?activar=1&volver=/manager/clientes');
+    .toHaveAttribute('href', '/verificar-acceso?activar=1&volver=/manager/clientes/s1');
   await expect(page.getByTestId('aviso-salud')).toHaveCount(0);
   expect(registro.sinSembrar).toEqual([]);
 });

@@ -4,7 +4,7 @@ import type { Rol } from '../types';
 export const ROLES_EN_ORDEN: readonly Rol[] = ['PROPIETARIO', 'MANAGER', 'RECEPCION', 'INSTRUCTOR'];
 
 export const DONDE_TRABAJA: Record<Rol, string> = {
-  PROPIETARIO: 'Panel', MANAGER: 'Panel', RECEPCION: 'Panel', INSTRUCTOR: 'App del estudio',
+  PROPIETARIO: 'Panel', MANAGER: 'Panel', RECEPCION: 'Panel', INSTRUCTOR: 'Tentare Manager',
 };
 
 export const DESCRIPCION_ROL: Record<Rol, string> = {
