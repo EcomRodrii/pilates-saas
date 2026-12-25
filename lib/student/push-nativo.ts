@@ -55,46 +55,61 @@ async function intentarRegistro(studioId: string): Promise<Resultado> {
     const inicio = turno;
     const cabeceras = await portalAuthHeader();
     const usuario = usuarioDe(cabeceras);
-    const propia = !!usuario && leer(CLAVE_DUENO) === usuario;
     const sigue = async () => turno === inicio && usuarioDe(await portalAuthHeader()) === usuario;
-    let guardado: string | null = null;
-    if (!propia) {
-      let token = leer(CLAVE_ENDPOINT)?.split('/').pop() || null;
-      if (!token) {
-        // Sin token conocido (primera vez o reinstalada) hay que pedirlo a Apple; se suelta antes de ir a la red.
-        const t = await registrarPushNativo();
-        if ('error' in t) return fallo(t.error);
-        token = t.token;
-      }
-      await quitarPushNativo();
-      // Desde aquí el servidor puede cambiar la fila aunque no nos llegue la respuesta: no consta como de nadie.
-      escribir(CLAVE_DUENO, null);
-      const alta = await guardarEnServidor(studioId, token, cabeceras, sigue);
-      if (!alta.ok) return alta;
-      guardado = token;
+    let r: Resultado;
+    try {
+      r = await pasosDeRegistro(studioId, cabeceras, sigue);
+    } catch {
+      r = SIN_REGISTRO;
     }
-    if (!(await sigue())) return soltarPorCambio();
-    const t = await registrarPushNativo();
-    if ('error' in t) return fallo(t.error);
-    if (!(await sigue())) return soltarPorCambio();
-    // El plugin lo entrega en mayúsculas y el servidor lo guarda en minúsculas.
-    if (t.token.toLowerCase() !== guardado?.toLowerCase()) {
-      const alta = await guardarEnServidor(studioId, t.token, cabeceras, sigue);
-      if (!alta.ok) return alta;
-      // Apagó, salió o entró otra mientras se guardaba.
-      if (!(await sigue())) return soltarPorCambio();
-    }
-    escribir(CLAVE_RENOVADO, String(Date.now()));
-    return { ok: true };
+    // Termine como termine (bien, mal o sin respuesta), si ya salió, apagó o entró otra, el alta pudo cambiar la fila por
+    // detrás de quien está ahora: se suelta y no consta como de nadie, para que la siguiente vaya por el camino seguro.
+    if (await sigue()) return r;
+    escribir(CLAVE_DUENO, null);
+    escribir(CLAVE_RENOVADO, null);
+    await quitarPushNativo();
+    return { ok: false, motivo: 'error', detalle: 'ha cambiado la sesión' };
   } catch {
-    return { ok: false, motivo: 'error', detalle: 'No se ha podido registrar este iPhone. Inténtalo de nuevo.' };
+    return SIN_REGISTRO;
   }
 }
 
-async function soltarPorCambio(): Promise<Resultado> {
-  await quitarPushNativo();
-  return { ok: false, motivo: 'error', detalle: 'ha cambiado la sesión' };
+const SIN_REGISTRO: Resultado = { ok: false, motivo: 'error', detalle: 'No se ha podido registrar este iPhone. Inténtalo de nuevo.' };
+
+async function pasosDeRegistro(
+  studioId: string, cabeceras: Record<string, string>, sigue: () => Promise<boolean>,
+): Promise<Resultado> {
+  const usuario = usuarioDe(cabeceras);
+  const propia = !!usuario && leer(CLAVE_DUENO) === usuario;
+  let guardado: string | null = null;
+  if (!propia) {
+    let token = leer(CLAVE_ENDPOINT)?.split('/').pop() || null;
+    if (!token) {
+      // Sin token conocido (primera vez o reinstalada) hay que pedirlo a Apple; se suelta antes de ir a la red.
+      const t = await registrarPushNativo();
+      if ('error' in t) return fallo(t.error);
+      token = t.token;
+    }
+    await quitarPushNativo();
+    // Desde aquí el servidor puede cambiar la fila aunque no nos llegue la respuesta: no consta como de nadie.
+    escribir(CLAVE_DUENO, null);
+    const alta = await guardarEnServidor(studioId, token, cabeceras, sigue);
+    if (!alta.ok) return alta;
+    guardado = token;
+  }
+  if (!(await sigue())) return SIN_REGISTRO; // quien llama lo suelta
+  const t = await registrarPushNativo();
+  if ('error' in t) return fallo(t.error);
+  if (!(await sigue())) return SIN_REGISTRO;
+  // El plugin lo entrega en mayúsculas y el servidor lo guarda en minúsculas.
+  if (t.token.toLowerCase() !== guardado?.toLowerCase()) {
+    const alta = await guardarEnServidor(studioId, t.token, cabeceras, sigue);
+    if (!alta.ok) return alta;
+  }
+  escribir(CLAVE_RENOVADO, String(Date.now()));
+  return { ok: true };
 }
+
 const fallo = (error: string): Resultado => ({ ok: false, motivo: error === 'permiso-denegado' ? 'denied' : 'error', detalle: error });
 
 async function guardarEnServidor(

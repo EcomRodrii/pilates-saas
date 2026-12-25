@@ -311,3 +311,34 @@ test('el mismo token en mayúsculas no es otro token: un solo alta', async () =>
   assert.equal(altas, 1);
   assert.equal(g.apns, true);
 });
+
+for (const final of ['contesta', 'falla'] as const) {
+  test(`la primera completa su alta con la de la otra pendiente y después esa ${final}: no queda registrada con fila dudosa`, async () => {
+    filaDeOtra();
+    guardado.set('tentare:push-nativo:dueno', 'yo');
+    q.quien = 'berta';
+    const original = globalThis.fetch;
+    let terminar = () => {};
+    const pendiente = new Promise<void>((ok) => { terminar = ok; });
+    let enElServidor = () => {};
+    const llego = new Promise<void>((ok) => { enElServidor = ok; });
+    globalThis.fetch = async (u, o) => {
+      if (o?.method !== 'POST' || !String((o.headers as Record<string, string>).Authorization).includes(btoa('{"sub":"berta"}'))) return original(u, o);
+      enElServidor();
+      await pendiente;
+      if (final === 'falla') throw new TypeError('respuesta perdida');
+      return original(u, o);
+    };
+    const altaB = push.renovarPushNativo('estudio');
+    await llego;
+    delete q.quien;
+    await push.renovarPushNativo('estudio');
+    assert.equal(g.apns, true, 'la suya sí se completa');
+    terminar();
+    await altaB;
+    globalThis.fetch = async (u, o) => { if (o?.method === 'POST') return new Response('{}', { status: 500 }); return original(u, o); };
+    await push.renovarPushNativo('estudio');
+    globalThis.fetch = original;
+    assert.equal(g.apns, false);
+  });
+}
