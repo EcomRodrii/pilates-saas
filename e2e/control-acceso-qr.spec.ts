@@ -29,10 +29,11 @@ const FILA_HISTORIAL = {
   clase: { nombre: 'Reformer', inicio: '2026-09-29T16:00:00Z', sala: 'Sala 2' }, quien: 'Marta Ruiz',
 };
 
-async function montarLector(page: Page, escaneo: { status: number; body: unknown }) {
+async function montarLector(page: Page, escaneo: { status: number; body: unknown }, otroQr?: string) {
   const contador = { escanear: [] as Record<string, unknown>[], decidir: [] as Record<string, unknown>[], puerta: 0, historial: [] as string[] };
   await montar(page);
-  await camaraQueEnsena(page, QR_E2E);
+  // Una sola vez: Playwright no garantiza el orden entre dos `addInitScript`.
+  await camaraQueEnsena(page, QR_E2E, otroQr);
   // Después del andamiaje: en Playwright gana la última ruta registrada.
   await page.route((u) => u.pathname === '/api/acceso/escanear', (route) => {
     if (route.request().method() === 'GET') return json(route, { clases: [REFORMER] });
@@ -172,8 +173,7 @@ test.describe('Historial de accesos y QR de un cliente en el panel', () => {
   // Primero apunta la entrada; cualquier lectura posterior contesta «ya había entrado», como el servidor.
   async function lectorQueApunta(page: Page) {
     const marcada = respuesta({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', asistenciaMarcada: true, estadoReserva: 'ASISTIDA' });
-    await montarLector(page, { status: 200, body: marcada });
-    await camaraQueEnsena(page, QR_E2E, 'TNT1-otroQrDeAccesoDePrueba');
+    await montarLector(page, { status: 200, body: marcada }, 'TNT1-otroQrDeAccesoDePrueba');
     const lecturas: string[] = [];
     await page.route((u) => u.pathname === '/api/acceso/escanear', (route) => {
       if (route.request().method() === 'GET') return json(route, { clases: [REFORMER] });
