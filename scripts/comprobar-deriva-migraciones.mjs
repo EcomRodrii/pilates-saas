@@ -114,7 +114,7 @@ export const PENDIENTES_DE_AUTORIZACION = [
   {
     nombre: 'whatsapp_reservas',
     fichero: '20261221100000_whatsapp_reservas.sql',
-    sha256: '9bcb11801c1034730cfead1bc04320a5a597d96630c97ebbcb28a9d38802b881',
+    sha256: '74e8be99409aa4e2f03c5dc138d18fb3b761cae66834661a73fd3bffaa860c63',
     pr: 3211,
     motivo: 'reservas y pago por WhatsApp, apagadas (WHATSAPP_RESERVAS_ACTIVO); aplicarla requiere autorización expresa',
     caduca: '2027-01-31',

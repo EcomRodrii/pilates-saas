@@ -17,6 +17,8 @@ function falso(identidades: Fila[], socios: Fila[]) {
         in: (k: string, v: unknown[]) => { filas = filas.filter((f) => v.includes(f[k])); return q; },
         like: (k: string, v: string) => { filas = filas.filter((f) => String(f[k]).startsWith(v.replace('%', ''))); return q; },
         maybeSingle: () => { una = true; return q; },
+        ilike: (k: string, v: string) => { const re = new RegExp(`^${v.split('%').join('.*')}$`); filas = filas.filter((f) => re.test(String(f[k]))); return q; },
+        update: (cambio: Fila) => { const u = { eq: (k: string, v: unknown) => { filas = filas.filter((f) => f[k] === v); return u; }, then: (ok: (v: unknown) => unknown) => { for (const f of filas) Object.assign(f, cambio); return Promise.resolve({ error: null }).then(ok); } }; return u; },
         upsert: (f: Fila) => {
           if (!tablas[tabla].some((x) => x.studio_id === f.studio_id && x.contacto_ref === f.contacto_ref)) tablas[tabla].push(f);
           return Promise.resolve({ error: null });
@@ -55,12 +57,25 @@ test('vinculada por enlace: se reconoce sin volver a pedirlo, por BSUID o por te
   assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana')], [ficha('ana'), ficha('hija')]), null), 'ana'); // número compartido
 });
 
-test('el número cambia de dueña: ficha corregida u otro BSUID vuelven a pedir el enlace', async () => {
-  const filas = [fila(`tel:${TEL}`, 'ana'), fila('bsuid:ES.ana', 'ana')];
-  assert.equal(await quien(falso(filas, [ficha('ana', '600000002'), ficha('berta')]), null), 'sin-identificar');
-  assert.equal(await quien(falso(filas, [ficha('ana', null), ficha('berta')]), null), 'sin-identificar');
-  assert.equal(await quien(falso(filas, [ficha('ana')]), 'ES.nueva'), 'sin-identificar');
-  assert.equal(await quien(falso(filas, [ficha('ana', null), ficha('berta')]), 'ES.nueva'), 'sin-identificar');
+test('el número cambia de dueña: si sale de su ficha o aparece en otra, se vuelve a pedir el enlace', async () => {
+  for (const despues of [[ficha('ana', '600000002'), ficha('berta')], [ficha('ana', null)], [ficha('ana'), ficha('berta')]]) {
+    const filas = [fila(`tel:${TEL}`, 'ana')];
+    assert.equal(await quien(falso(filas, [ficha('ana')]), null), 'ana');
+    assert.equal(await quien(falso(filas, despues), null), 'sin-identificar');
+  }
+  const conBsuid = [fila('bsuid:ES.ana', 'ana'), fila(`tel:${TEL}`, 'ana')];
+  assert.equal(await quien(falso(conBsuid, [ficha('ana')]), 'ES.nueva'), 'sin-identificar');
+});
+
+test('confirmada una vez, el mensaje siguiente entra: número de un familiar y estudio con miles de fichas', async () => {
+  const familiar = [ficha('ana', null), ficha('madre', '+34 600 000 001')];
+  const muchas = [ficha('ana', null), ...Array.from({ length: 1500 }, (_, i) => ficha(`s${i}`, `7${String(i).padStart(8, '0')}`))];
+  for (const socios of [familiar, muchas]) {
+    const filas = [fila(`tel:${TEL}`, 'ana')];
+    const admin = falso(filas, socios);
+    assert.equal(await quien(admin, null), 'ana');
+    assert.equal(await quien(admin, null), 'ana');
+  }
 });
 
 test('mismo teléfono en dos estudios: lo confirmado en uno no vale en el otro', async () => {

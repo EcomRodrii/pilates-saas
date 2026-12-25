@@ -141,10 +141,11 @@ test('vinculación: caducada, inexistente, ficha de otro estudio y contacto ya v
     const sa2 = await socio(a.studioId, '600000009');
     assert.equal(await consumir(await vinculacion(a.studioId, 'bsuid:ES.persona'), a.studioId, sa), 'OK');
     assert.equal(await consumir(await vinculacion(a.studioId, 'bsuid:ES.persona'), a.studioId, sa2), 'CONTACTO_YA_VINCULADO');
-    // un teléfono cambia de manos: quien lo confirma ahora se lo queda
+    // un teléfono cambia de manos: quien lo confirma ahora se lo queda, y se olvida lo anotado de antes
+    await sql`update public.whatsapp_identidades set fichas_numero = array[${sa}] where studio_id = ${a.studioId} and contacto_ref = 'tel:+34600000002'`;
     assert.equal(await consumir(await vinculacion(a.studioId, 'tel:+34600000002'), a.studioId, sa2), 'OK');
-    const [fila] = await sql`select socio_id from public.whatsapp_identidades where studio_id = ${a.studioId} and contacto_ref = 'tel:+34600000002'`;
-    assert.equal(fila.socio_id, sa2);
+    const [fila] = await sql`select socio_id, fichas_numero from public.whatsapp_identidades where studio_id = ${a.studioId} and contacto_ref = 'tel:+34600000002'`;
+    assert.deepEqual([fila.socio_id, fila.fichas_numero], [sa2, null]);
   } finally { await limpiarFixtures(admin, [a, b]); }
 });
 

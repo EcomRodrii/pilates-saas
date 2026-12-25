@@ -67,36 +67,45 @@ type Socia = { id: string; nombre: string | null; authUserId: string | null };
  * Quién es, dentro de ESTE estudio. Solo vale lo que la persona confirmó con un enlace de un solo uso y su sesión: el número
  * por sí solo no enseña ni mueve nada, aunque esté en una única ficha.
  *  - Con BSUID de Meta (es de la persona): solo su BSUID confirmado. Otro distinto vuelve a pedir el enlace.
- *  - Sin BSUID: el teléfono confirmado, salvo que el número haya pasado a otra ficha y ya no esté en la suya.
+ *  - Sin BSUID: el teléfono confirmado, mientras el número siga en las mismas fichas que al confirmarlo (`fichas_numero`). Si
+ *    sale de la suya o aparece en otra, se vuelve a pedir; al confirmar se anota de nuevo, así que nunca se repite en bucle.
  */
 export async function identificar(admin: SupabaseClient, studioId: string, c: Contacto): Promise<Socia | 'sin-identificar'> {
   const ref = refsDeBusqueda(c)[0];
   if (!ref) return 'sin-identificar';
-  const { data: filas, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref, origen')
+  const { data: filas, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref, origen, fichas_numero')
     .eq('studio_id', studioId).in('contacto_ref', [ref]);
   if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
   const confirmada = vinculosFiables(filas ?? [])[0];
   if (!confirmada) return 'sin-identificar';
   const s = await fichaVigente(admin, studioId, confirmada.socio_id as string);
   if (!s) return 'sin-identificar';
-  if (c.bsuid || (s.telefono && telefonoE164(s.telefono) === c.telefono)) return s;
+  if (c.bsuid || !c.telefono) return s;
 
-  // Su ficha tiene otro número (o ninguno): vale mientras ninguna OTRA ficha tenga este.
-  const { data } = await admin.from('socios')
-    .select('id, telefono')
-    .eq('studio_id', studioId).is('borrado_en', null).not('telefono', 'is', null).limit(5000);
-  // La API corta en 1000 filas: con la lista cortada no se puede descartar que esté en otra.
-  if ((data?.length ?? 0) >= 1000 || (data ?? []).some((x) => telefonoE164(x.telefono as string) === c.telefono)) return 'sin-identificar';
+  // Las fichas que tienen HOY este número. Se piden por sus últimas cifras en orden (valga como esté escrito), así que la
+  // respuesta es corta aunque el estudio tenga miles de fichas.
+  const { data, error: errorFichas } = await admin.from('socios').select('id, telefono')
+    .eq('studio_id', studioId).is('borrado_en', null)
+    .ilike('telefono', `%${c.telefono.replace(/\D/g, '').slice(-9).split('').join('%')}%`);
+  if (errorFichas) throw new Error(`whatsapp: fichas: ${errorFichas.message}`);
+  const ahora = (data ?? []).filter((x) => telefonoE164(x.telefono as string) === c.telefono).map((x) => x.id as string);
+
+  const antes = confirmada.fichas_numero as string[] | null | undefined;
+  if (!antes) {
+    const { error: e } = await admin.from('whatsapp_identidades').update({ fichas_numero: ahora })
+      .eq('studio_id', studioId).eq('contacto_ref', ref);
+    if (e) throw new Error(`whatsapp: identidades: ${e.message}`);
+    return s;
+  }
+  if (antes.includes(s.id) && !ahora.includes(s.id)) return 'sin-identificar';
+  if (ahora.some((id) => id !== s.id && !antes.includes(id))) return 'sin-identificar';
   return s;
 }
 
-async function fichaVigente(admin: SupabaseClient, studioId: string, socioId: string): Promise<(Socia & { telefono: string | null }) | null> {
-  const { data } = await admin.from('socios').select('id, nombre, telefono, auth_user_id')
+async function fichaVigente(admin: SupabaseClient, studioId: string, socioId: string): Promise<Socia | null> {
+  const { data } = await admin.from('socios').select('id, nombre, auth_user_id')
     .eq('id', socioId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
-  return data ? {
-    id: data.id as string, nombre: (data.nombre as string | null) ?? null, telefono: (data.telefono as string | null) ?? null,
-    authUserId: (data.auth_user_id as string | null) ?? null,
-  } : null;
+  return data ? { id: data.id as string, nombre: (data.nombre as string | null) ?? null, authUserId: (data.auth_user_id as string | null) ?? null } : null;
 }
 
 async function crearVinculacion(admin: SupabaseClient, studioId: string, c: Contacto, baseUrl: string): Promise<string> {
