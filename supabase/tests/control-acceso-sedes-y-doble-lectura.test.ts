@@ -494,7 +494,7 @@ test('deshacer desde Manager y volver a escanear: avisa y no marca; marcada desd
   const abrir = (uid: string) => abrirPuertaTrasEscaneo(
     admin as unknown as Parameters<typeof abrirPuertaTrasEscaneo>[0], { ...quien, uid }, conPuerta, { escaneoId: r2.escaneoId! });
   assert.deepEqual(await abrir(quien.uid), { puerta: 'abierta' });
-  const otraPersona = await abrir(A.studioId);
+  const otraPersona = await abrir(randomUUID());
   assert.equal('status' in otraPersona && otraPersona.status, 409);
   const r3 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
   assert.equal(r3.motivo, 'YA_ENTRO');
