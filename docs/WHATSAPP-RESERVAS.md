@@ -127,13 +127,14 @@ Quitar el estudio de `WHATSAPP_RESERVAS_ACTIVO` (o borrar la variable) y redespl
 | Pago tardío | `whatsapp-pago-reintento.test.ts` «el aforo se agota entre el enlace y el pago…»; `lib/whatsapp-chat/pago-resultado.test.ts` «pago tardío sin plaza» (ya en #3211) | CI y local | Stripe de prueba |
 | Mismo teléfono en dos estudios | `whatsapp-reservas.test.ts` «el mismo teléfono en dos estudios…» (ya en #3211) | CI | — |
 | «Conectar WhatsApp»: nueva sin verificar no pisa la actual, ni con la lectura fallida | `lib/whatsapp-chat/embedded-signup-ruta.test.ts` | Local | Ventana real de Meta |
-| Número que cambia de manos, con otro BSUID o con la ficha corregida: no se enseña la ficha anterior | `lib/whatsapp-chat/identidad.test.ts`; `whatsapp-reservas.test.ts` «confirmar sustituye lo deducido…» | Local y CI | Con el número aún en la ficha anterior y sin BSUID conocido de ella, ver Pendiente |
+| Número que cambia de manos, con otro BSUID, o sin él cuando el número ya está en otra ficha: no se enseña la ficha anterior | `lib/whatsapp-chat/identidad.test.ts`; `whatsapp-reservas.test.ts` «confirmar sustituye lo deducido…» | Local y CI | Con el número aún en la ficha anterior y sin BSUID conocido de ella, ver Pendiente |
 
 ## Pendiente
 
 - Las conversaciones pausadas no caducan (guardan teléfono o BSUID hasta que se reanudan o se suprime la ficha).
 - El id de mensaje de Meta (`wamid`) que guardan salidas y entregados puede llevar codificado el número; no se ha comprobado. La supresión de la ficha no lo borra: caduca por la purga.
-- Mientras el número siga en la ficha de la anterior y de ella no se conozca ningún BSUID, quien lo tenga ahora se reconoce como ella (regla de ficha única).
+- Sin BSUID en el mensaje, el número se reconoce como de la anterior mientras siga en su ficha, o mientras lo confirmara ella y no conste en otra. Con BSUID, mientras siga en su ficha y de ella no se conozca ninguno. **Decidir antes de encender**, con los campos del BSUID ya comprobados contra Meta.
+- Sin BSUID, un número compartido y confirmado por una persona no lo puede vincular la otra (solo se quita suprimiendo la ficha).
 - El aviso «ya sé quién eres» tras vincular va al BSUID (envío sin probar contra Meta) y solo mira la pausa de esa referencia.
 - El formulario de Flows reconstruye el contacto solo con el teléfono; hoy no se envía ningún Flow.
 - Sin probar: los borrados a 100 días de la purga (salidas y enlaces de pago).
