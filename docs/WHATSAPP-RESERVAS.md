@@ -54,3 +54,57 @@ Sin saldos ni reservas para no identificadas. Sin contenido de conversaciones gu
 - Salidas INCIERTAS: se concilian por el webhook de estados de Meta (`conciliar_salida_whatsapp`) solo si hay UNA coincidencia por destino (huella sha256, nunca el número) en 24 h; con varias o ninguna, siguen INCIERTAS y nunca se reenvían. Un destino BSUID solo concilia si Meta lo da en `recipient_id` (sin verificar).
 - Reanudar una conversación pausada: Configuración → WhatsApp (solo con el menú encendido) lista las pausadas con el contacto enmascarado y permite reanudarlas; si no, caducan solas.
 - Piloto: un estudio de prueba con número de prueba y datos ficticios antes de activar nada.
+
+## Meta: precios y requisitos (leído el 25-12-2026, web pública sin sesión)
+
+**Precios** ([fuente](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/)):
+
+| Dato | Lo que dice Meta |
+| --- | --- |
+| Cupo | 1.000 mensajes de servicio gratis al mes **por número**, desde el 1-10-2026; no se acumulan. |
+| Reinicio | A las 00:00 de la zona horaria de la cuenta de mensajería (Messaging account). Tentare cuenta en `Europe/Madrid`: **comprobar la zona de cada cuenta**. |
+| A partir del 1.001 | Cada mensaje de servicio entregado se cobra (`pricing.type` = `regular`). |
+| Sin método de pago | Se entregan los del cupo; **los siguientes no se entregan**. |
+| Recibir | Los mensajes de la persona al negocio no se cobran. |
+| Tarifa de España en EUR | **No consta** en la página: está en los ficheros CSV/PDF de EUR enlazados, no descargados. |
+| 1-1-2027 | Cambios anunciados para USD, INR, IDR y Colombia. Hay una tarifa EUR con efecto 1-1-2027 (`.xlsx`) no leída: si cambia la de España, **no consta**. |
+
+**Coste por estudio**: 0 € de Meta hasta 1.000 mensajes de servicio al mes (el tope de serie de Tentare se para ahí). Por encima, la tarifa de España (pendiente) × mensajes. Las plantillas fuera de la ventana de 24 h se cobran aparte según su categoría.
+
+**Tech Provider** ([fuente](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers)): app de Meta con el caso de uso WhatsApp y portfolio de empresa; **verificación de la empresa**; **App Review** con acceso avanzado a `whatsapp_business_messaging` y `whatsapp_business_management`, con dos vídeos (enviar un mensaje desde la app y verlo recibido en WhatsApp; crear una plantilla), además de icono, política de privacidad y categoría. Plazos: **no constan**. Cada estudio tiene que poner su tarjeta en su cuenta de WhatsApp Business.
+
+**Coexistencia** ([fuente](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users), actualizada el 7-12-2026): requiere ser Tech Provider o Solution Partner y la app WhatsApp Business ≥ 2.24.17; suscribir `account_update`, `history`, `smb_app_state_sync` y `smb_message_echoes`; sincronizar contactos e historial en las 24 h siguientes o hay que desconectar; se desconecta desde la app del móvil (Ajustes > Cuenta > Plataforma de empresa) y también por inactividad (~14 días el móvil); no admite grupos; desactiva mensajes temporales, ubicación en vivo y listas de difusión.
+
+**Lo que aún no está en el código para coexistencia**: la ventana de Meta la ofrece solo con `NEXT_PUBLIC_META_COEXISTENCIA=1` (apagado); no se hace la sincronización de contactos/historial de las 24 h ni se atienden `account_update` (desconexiones), `history` ni `smb_app_state_sync`.
+
+## Inventario de nuestra cuenta de Meta (solo mirar, sin cambiar nada)
+
+1. `business.facebook.com` → Configuración → Centro de seguridad: ¿empresa **verificada**? Anota el estado y el nombre legal.
+2. `developers.facebook.com/apps` → la app de Tentare: modo (desarrollo o activo), caso de uso WhatsApp, portfolio vinculado.
+3. En la app → Casos de uso → WhatsApp → *Tech Provider onboarding*: qué pasos salen completados.
+4. Revisión de la app → Permisos: nivel (estándar o avanzado) de `whatsapp_business_messaging` y `whatsapp_business_management`.
+5. Facebook Login for Business → Configuraciones: que exista la de Embedded Signup (su ID es `NEXT_PUBLIC_META_CONFIG_ID`) y los dominios permitidos.
+6. WhatsApp → Configuración: URL del webhook y campos suscritos.
+7. WhatsApp Manager: cuentas, números, calidad, zona horaria y método de pago.
+8. En Vercel, qué variables existen (sin copiar valores): `NEXT_PUBLIC_META_APP_ID`, `NEXT_PUBLIC_META_CONFIG_ID`, `META_APP_ID`, `META_APP_SECRET`, token de verificación del webhook.
+
+## Pasos para Lab (después, con datos ficticios; nada de esto se ha probado)
+
+**Antes**: entorno que no sea producción, con la migración `20261221100000` aplicada en una base desechable; un número de prueba de Meta; Stripe en modo prueba.
+
+1. Todo apagado: un mensaje al número no produce reservas ni filas nuevas.
+2. Encender `WHATSAPP_RESERVAS_ACTIVO=estudios:<id>` y «Reservas con menú» en un estudio ficticio. Vincular un teléfono.
+3. Reservar: el resumen muestra coste, saldo y plazo; al confirmar, el saldo coincide con el de la app.
+4. Pulsar dos veces «Sí, confirmar» y reenviar el mismo webhook: una sola reserva y una sola respuesta.
+5. Firma del webhook mal: 401/403 y nada escrito.
+6. Cortar la respuesta de Meta al enviar: no se reenvía sola.
+7. «Hablar con el estudio»: el bot calla (también en botones antiguos); sale **una** entrada en el panel; reanudar y vuelve.
+8. Tope a 3: al cuarto mensaje calla y el chat aparece en el panel.
+9. Mismo teléfono en dos estudios: cada uno ve solo su ficha.
+10. Con `WHATSAPP_PAGOS_ACTIVO`, pago de prueba con Stripe test: una compra, un resultado.
+11. Con `WHATSAPP_PLAZA_FIJA_ACTIVO`, pedir plaza fija y cancelar una sola fecha: la serie sigue.
+12. Con cuenta Tech Provider y número real de pruebas: coexistencia, eco del móvil (¿trae teléfono, BSUID o ambos?), desconexión y número no apto.
+
+## Cómo se apaga
+
+Quitar el estudio de `WHATSAPP_RESERVAS_ACTIVO` (o borrar la variable) y redesplegar. Desde el panel, sin desplegar: desmarcar «Reservas con menú» o desconectar WhatsApp.
