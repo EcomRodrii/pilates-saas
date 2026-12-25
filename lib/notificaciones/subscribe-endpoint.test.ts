@@ -33,5 +33,5 @@ test('solo borra del mismo dispositivo, nunca la recién guardada ni una recient
 
 test('sin navegador en el cuerpo no se borra nada', () => {
   // Sin user_agent no se sabe qué es «el mismo dispositivo».
-  assert.match(post, /if \(b\.userAgent\) \{[\s\S]*\.delete\(\)/);
+  assert.match(post, /if \(b\.userAgent && !deManager\) \{[\s\S]*\.delete\(\)/);
 });
