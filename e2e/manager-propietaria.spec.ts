@@ -215,6 +215,17 @@ test('cerrado no pide dinero, clases ni personas; quien se queda abierto se cier
   expect(registro.llamadas.slice(hasta).filter((l) => l !== 'billing' && l !== 'sesion')).toEqual([]);
 });
 
+test('si el servidor contesta que está cerrado, se dice ya, sin esperar a la siguiente comprobación', async ({ page }) => {
+  const opciones = { rol: 'PROPIETARIO' as const, bloqueado: false, sedes: DOS_ESTUDIOS('PROPIETARIO') };
+  await montar(page, opciones);
+  await page.goto('/manager/hoy');
+  await expect(cifra(page, 'Cobrado hoy')).toHaveText(/^128\s€$/);
+  opciones.bloqueado = true;
+  await page.route((u) => u.pathname === '/api/gestion/negocio', (r) => json(r, { error: 'x', code: 'PANEL_CERRADO' }, 402));
+  await cifra(page, 'Cobrado hoy').getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'Pilates Centro está cerrado en Tentare' })).toBeVisible();
+});
+
 test('la respuesta de otra sede no cierra la que se ve', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', sedes: DOS_ESTUDIOS('PROPIETARIO') });
   let preguntas = 0;

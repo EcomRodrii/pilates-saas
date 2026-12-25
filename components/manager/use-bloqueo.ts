@@ -6,7 +6,7 @@
 // Como en el panel, no hace esperar a nadie para abrir y, si no se puede leer, no cierra (ni abre lo ya cerrado).
 
 import { useEffect, useState } from 'react';
-import { llamar, type SesionGestion } from '@/lib/gestion/cliente';
+import { AVISO_CERRADO, llamar, type SesionGestion } from '@/lib/gestion/cliente';
 import { destinoSiBloqueado, type EstadoParaReactivar } from '@/lib/billing/reactivar';
 
 /** Abierto: Manager se queda días en el móvil; al volver se mira otra vez, como mucho cada hora. */
@@ -55,15 +55,18 @@ export function useBloqueo(sesion: SesionGestion | null): string | null {
       espera = Math.min(espera * 2, TOPE_MS);
     };
     const alVolver = () => { espera = PRIMERA_MS; void mirar(); };
+    const alCerrar = () => { alDiaHasta = 0; alVolver(); };
 
     void mirar();
     document.addEventListener('visibilitychange', alVolver);
     window.addEventListener('online', alVolver);
+    window.addEventListener(AVISO_CERRADO, alCerrar);
     return () => {
       vivo = false;
       clearTimeout(reloj);
       document.removeEventListener('visibilitychange', alVolver);
       window.removeEventListener('online', alVolver);
+      window.removeEventListener(AVISO_CERRADO, alCerrar);
     };
   }, [sesion]);
 

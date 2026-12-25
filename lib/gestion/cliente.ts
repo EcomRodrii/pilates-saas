@@ -59,16 +59,21 @@ export async function leerSesionGuardada(): Promise<Session | null> {
   return session;
 }
 
+/** El servidor acaba de contestar que el estudio está cerrado: `use-bloqueo.ts` lo comprueba ya, sin esperar a su hora. */
+export const AVISO_CERRADO = 'tentare-manager:cerrado';
+
 export async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
   const t = (await leerSesionGuardada())?.access_token;
   if (!t) throw new ErrorGestion('sin-sesion');
   try {
-    return await fetch(ruta, {
+    const res = await fetch(ruta, {
       ...init,
       cache: 'no-store',
       // Un fichero (FormData) pone su propio tipo: solo el texto se anuncia como JSON.
       headers: { ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${t}`, ...init.headers },
     });
+    if (res.status === 402) window.dispatchEvent(new Event(AVISO_CERRADO));
+    return res;
   } catch {
     throw new ErrorGestion('sin-red');
   }

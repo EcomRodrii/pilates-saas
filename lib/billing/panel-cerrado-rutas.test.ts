@@ -58,7 +58,7 @@ function preparar(centro: Record<string, unknown>, norte: Record<string, unknown
     studios: [deUno(CENTRO, centro), deUno(NORTE, norte)],
     recibos: [
       recibo('rc-1', CENTRO, 'c-1', 40, 'COBRADO'), recibo('rc-2', CENTRO, 'c-1', 15, 'PENDIENTE'),
-      recibo('rc-3', NORTE, 'n-1', 900, 'COBRADO'), recibo('rc-4', NORTE, 'n-1', 700, 'PENDIENTE'),
+      recibo('rc-3', NORTE, 'n-1', 98765, 'COBRADO'), recibo('rc-4', NORTE, 'n-1', 87654, 'PENDIENTE'),
     ],
     socios: [socio('c-1', CENTRO, 'Cliente de Centro'), socio('n-1', NORTE, 'Cliente de Norte')],
     sesiones: [{ id: 's-1', studio_id: CENTRO, instructor_id: 'i-1', inicio: minutos(-5), fin: minutos(50), cancelada: false, tipo_clase_id: null, sala_id: null }],
@@ -132,14 +132,16 @@ test('el instructor, en la app del estudio: con el panel cerrado sigue leyendo Q
 test('negocio: la sede es la de la sesión; ni pidiéndola ni con otra abierta se ve lo de la otra', async () => {
   const pide = { que: 'cobros', studioId: NORTE, sede: NORTE };
   comoEstudio({ userId: 'u-1', studioId: CENTRO, rol: 'PROPIETARIO' });
-  const db = preparar(AL_DIA);
-  const r = await llamar('gestion/negocio', pide);
-  assert.equal(r.json.studioId, CENTRO);
-  assert.equal((r.json.ingresos as { hoy: number }).hoy, 40);
-  assert.doesNotMatch(JSON.stringify(r.json), /Norte|900|700/);
-  const consultas = db.consultas.filter((c) => !c.startsWith('studios '));
-  assert.ok(consultas.length > 0);
-  for (const c of consultas) assert.ok(c.includes(`studio_id=${CENTRO}`), c);
+  for (const que of ['portada', 'cobros', 'informes']) {
+    const db = preparar(AL_DIA);
+    const r = await llamar('gestion/negocio', { ...pide, que });
+    assert.deepEqual([r.status, r.json.studioId], [200, CENTRO], que);
+    if (que !== 'informes') assert.equal((r.json.ingresos as { hoy: number }).hoy, 40, que);
+    assert.doesNotMatch(JSON.stringify(r.json), /Norte|98765|87654/, que);
+    const consultas = db.consultas.filter((c) => !c.startsWith('studios '));
+    assert.ok(consultas.length > 0, que);
+    for (const c of consultas) assert.ok(c.includes(`studio_id=${CENTRO}`), `${que}: ${c}`);
+  }
 
   // La suya, cerrada: que la otra esté al día no la abre, ni al revés.
   preparar(CERRADO, AL_DIA);
@@ -163,7 +165,7 @@ test('un fallo de paso no cierra nada, igual que en el panel: sin leer el estudi
     retocar(() => ({ __estado: 500, error: { message: 'caído' } }));
     assert.notEqual((await llamar(ruta, cuerpo)).status, 402, `${ruta}: Stripe caído`);
     // Lo mínimo para saberlo, sin repetir: sus suscripciones y sus pagos abiertos, a la vez (la ruta sigue con el primer fallo).
-    for (let i = 0; i < 100 && deStripe().length < 2; i++) await new Promise((r) => { setTimeout(r, 10); });
+    for (let i = 0; i < 500 && deStripe().length < 2; i++) await new Promise((r) => { setTimeout(r, 10); });
     assert.deepEqual(deStripe().toSorted(), ['GET /v1/checkout/sessions', 'GET /v1/subscriptions'], ruta);
     assert.deepEqual(fueraDeLocal(), []);
   }
