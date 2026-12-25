@@ -35,6 +35,7 @@ import { MarcoFoco } from '@/components/alta-nueva/marco-foco';
 import { BarrasFoco, CabeceraPaso } from '@/components/alta-nueva/piezas';
 import { alternativasDireccion, direccionElegidaVale } from '@/lib/alta/direccion';
 import {
+  CAMPOS_REGISTRO,
   errorDeCampo,
   guardarBorradorAltaNueva,
   leerBorradorAltaNueva,
@@ -123,6 +124,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const [verContrasena, setVerContrasena] = useState(false);
   const [fase, setFase] = useState<Fase>('formulario');
   const [enviando, setEnviando] = useState(false);
+  const [listo, setListo] = useState(false);
   const [montando, setMontando] = useState(false);
   const [error, setError] = useState('');
   const [emailOtp, setEmailOtp] = useState<string | null>(null);
@@ -163,20 +165,6 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const lineaPlan = elegido ? textoPlanElegido(elegido) : foundingGratis
     ? `${GRATIS_CON_LIMITES} · Sin tarjeta · Sin permanencia`
     : `${TRIAL_DIAS} días gratis · Sin tarjeta de crédito · Sin permanencia`;
-
-  // ── Lo escrito antes de que la página respondiera ────────────────────────
-  // En un móvil lento los campos se ven segundos antes de que React tome el
-  // control. Al hidratar no los toca, pero el siguiente render los devolvía a
-  // vacío: se recogen del DOM aquí, antes de que haya otro.
-  useLayoutEffect(() => {
-    const escrito: Partial<DatosRegistro> = {};
-    if (refNombre.current?.value) escrito.nombre = refNombre.current.value;
-    if (refEmail.current?.value) escrito.email = refEmail.current.value;
-    if (refContrasena.current?.value) escrito.contrasena = refContrasena.current.value;
-    // El DOM es aquí la fuente externa: solo él sabe lo que se escribió.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (Object.keys(escrito).length > 0) setDatos((d) => ({ ...d, ...escrito }));
-  }, []);
 
   // ── Recuperar lo que dejó a medias ───────────────────────────────────────
   // En un efecto y no en el `useState`: localStorage no existe en el servidor y
@@ -262,6 +250,27 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
     medirCampo(campo, 'escribe');
     setDatos((d) => ({ ...d, [campo]: valor }));
   }
+
+  // ── Antes de que la página responda ──────────────────────────────────────
+  // En un móvil lento el formulario se ve segundos antes de que React tome el
+  // control. Lo escrito entonces está solo en el DOM y el siguiente render lo
+  // devolvía a vacío: se recoge aquí, antes de que haya otro. Y el botón sale
+  // del servidor desactivado: pulsarlo (o «Ir» en el teclado) hacía que el
+  // navegador enviara el formulario por su cuenta y recargara la página.
+  const escritoAntes = useRef<CampoRegistro[]>([]);
+  useLayoutEffect(() => {
+    escritoAntes.current = CAMPOS_REGISTRO.filter((c) => refs[c].current?.value);
+    const valores = Object.fromEntries(escritoAntes.current.map((c) => [c, refs[c].current?.value ?? '']));
+    // El DOM es aquí la fuente externa: solo él sabe lo que se escribió.
+    setDatos((d) => ({ ...d, ...valores }));
+    setListo(true);
+    // Solo al montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Aparte y en un efecto normal: así «escribe» sale detrás de «alta_estudio_iniciada».
+  useEffect(() => {
+    for (const campo of escritoAntes.current) medirCampo(campo, 'escribe');
+  }, []);
 
   // Al salir del campo se valida; desde ahí, mientras escribe (los errores se
   // calculan en cada render y se enseñan si el campo ya se tocó).
@@ -793,7 +802,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                 clic caería fuera (medido: el primer «Crear mi estudio» tras una
                 contraseña corta no hacía nada). Pulsar ya valida todo y lleva el
                 foco al primer campo con algo que arreglar. */}
-            <button type="submit" onMouseDown={(e) => e.preventDefault()} disabled={enviando || montando} className={cn(foco ? 'ob-principal ob-pulsable w-full' : BOTON_ALTA, 'mt-[18px]')}>
+            <button type="submit" onMouseDown={(e) => e.preventDefault()} disabled={!listo || enviando || montando} style={listo ? undefined : { opacity: 1, cursor: 'default' }} className={cn(foco ? 'ob-principal ob-pulsable w-full' : BOTON_ALTA, 'mt-[18px]')}>
               {enviando || montando ? (
                 <><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Creando tu estudio…</>
               ) : (

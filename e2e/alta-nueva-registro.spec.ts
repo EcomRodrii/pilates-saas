@@ -88,27 +88,59 @@ test.describe('Sin ?alta=nueva, el alta de siempre', () => {
   });
 });
 
-test.describe('Con el móvil lento, se escribe antes de que la página responda', () => {
+/** Retiene el JavaScript de la página: hasta soltarlo, lo que hay es el HTML del servidor. */
+async function retenerJs(page: Page) {
+  let soltar = () => {};
+  const puerta = new Promise<void>((ok) => { soltar = ok; });
+  await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => { await puerta; await route.continue(); });
+  return () => soltar();
+}
+
+async function escribirSinReact(page: Page) {
+  await nombre(page).fill('Estudio Alba');
+  await email(page).fill('prueba-tentare@example.com');
+  await contrasena(page).fill('mi perro come peras');
+  // Aún sin React: la dirección prevista no se ha movido.
+  await expect(page.getByTestId('direccion-prevista')).not.toContainText('estudio-alba');
+}
+
+async function sigueTodo(page: Page) {
+  // La dirección sale del estado: si cambia, React tiene lo escrito.
+  await expect(page.getByTestId('direccion-prevista')).toHaveText('tentare.app/portal/estudio-alba', { timeout: 20_000 });
+  await expect(nombre(page)).toHaveValue('Estudio Alba');
+  await expect(email(page)).toHaveValue('prueba-tentare@example.com');
+  await expect(contrasena(page)).toHaveValue('mi perro come peras');
+  await expect(crear(page)).toBeEnabled();
+}
+
+test.describe('Con el móvil lento, antes de que la página responda', () => {
   test('lo escrito antes de que React tome el control no se borra', async ({ page }) => {
     await silenciarApi(page);
-    let soltar = () => {};
-    const puerta = new Promise<void>((ok) => { soltar = ok; });
-    await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => { await puerta; await route.continue(); });
-
+    const soltar = await retenerJs(page);
     await page.goto(ALTA, { waitUntil: 'commit' });
-    await nombre(page).fill('Estudio Alba');
-    await email(page).fill('prueba-tentare@example.com');
-    await contrasena(page).fill('mi perro come peras');
-    // Aún sin React: la dirección prevista no se ha movido.
-    await expect(page.getByTestId('direccion-prevista')).not.toContainText('estudio-alba');
+    await escribirSinReact(page);
     soltar();
-
-    // La dirección sale del estado: si cambia, React tiene lo escrito.
-    await expect(page.getByTestId('direccion-prevista')).toHaveText('tentare.app/portal/estudio-alba', { timeout: 45_000 });
-    await expect(nombre(page)).toHaveValue('Estudio Alba');
-    await expect(email(page)).toHaveValue('prueba-tentare@example.com');
-    await expect(contrasena(page)).toHaveValue('mi perro come peras');
+    await sigueTodo(page);
   });
+
+  for (const [como, pulsar] of [
+    ['el botón', (page: Page) => crear(page).click({ force: true })],
+    ['Intro en el teclado', (page: Page) => contrasena(page).press('Enter')],
+  ] as const) {
+    test(`pulsar ${como} antes de tiempo no recarga ni borra nada`, async ({ page }) => {
+      await silenciarApi(page);
+      const soltar = await retenerJs(page);
+      await page.goto(`${ALTA}&desde=hero`, { waitUntil: 'commit' });
+      await escribirSinReact(page);
+      // Una recarga se llevaría esta marca.
+      await page.evaluate(() => { (window as unknown as { sinRecarga?: boolean }).sinRecarga = true; });
+      await expect(crear(page)).toBeDisabled();
+      await pulsar(page);
+      soltar();
+      await sigueTodo(page);
+      expect(await page.evaluate(() => (window as unknown as { sinRecarga?: boolean }).sinRecarga)).toBe(true);
+    });
+  }
 });
 
 test.describe('Validación en línea, campo a campo', () => {
