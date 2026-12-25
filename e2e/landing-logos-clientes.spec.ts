@@ -44,13 +44,13 @@ test('la home, sin ningún estudio con consentimiento: ni franja ni título ni h
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.lf-confianza')).toHaveCount(0);
-  await expect(page.getByText('Estudios que ya trabajan con Tentare')).toHaveCount(0);
-  // Sin hueco: «Funciones» empieza justo donde acaba el héroe, más el aire propio de su sección.
-  const [finHeroe, inicioFunciones] = await Promise.all([
+  await expect(page.getByText('Únete a los estudios que ya crecen con Tentare')).toHaveCount(0);
+  // Sin hueco: «La diferencia Tentare» empieza justo donde acaba el héroe, más el aire propio de su sección.
+  const [finHeroe, inicioDiferencia] = await Promise.all([
     page.locator('.lf-heroe').evaluate((e) => e.getBoundingClientRect().bottom + window.scrollY),
-    page.locator('#funciones').evaluate((e) => e.getBoundingClientRect().top + window.scrollY),
+    page.locator('#diferencia').evaluate((e) => e.getBoundingClientRect().top + window.scrollY),
   ]);
-  expect(Math.abs(inicioFunciones - finHeroe)).toBeLessThanOrEqual(1);
+  expect(Math.abs(inicioDiferencia - finHeroe)).toBeLessThanOrEqual(1);
 });
 
 test('/e2e-franja-logos sin logos no pinta nada', async ({ page }) => {

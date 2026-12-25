@@ -128,11 +128,15 @@ export function ShellManager({ children }: { children: ReactNode }) {
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 
+  const cambiarNombre = useCallback((nombre: string) => {
+    setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, nombre } } : a));
+  }, []);
+
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarNombre }
       : null),
-    [arranque, salir],
+    [arranque, salir, cambiarNombre],
   );
 
   if (!contexto) {

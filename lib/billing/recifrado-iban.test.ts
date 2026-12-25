@@ -10,6 +10,17 @@ const soloVieja = { actual: vieja, anterior: null, malformada: false };
 const rotando = { actual: nueva, anterior: vieja, malformada: false };
 const soloNueva = { actual: nueva, anterior: null, malformada: false };
 
+/**
+ * Cambia un bit del último byte: siempre es otro dato. Retocar el texto no basta, porque en base64url dos finales
+ * distintos pueden ser los mismos bytes.
+ */
+function conUnBitCambiado(cifrado: string): string {
+  const corte = cifrado.lastIndexOf(':') + 1;
+  const bytes = Buffer.from(cifrado.slice(corte), 'base64url');
+  bytes[bytes.length - 1]! ^= 1;
+  return cifrado.slice(0, corte) + bytes.toString('base64url');
+}
+
 function almacenDe(filas: FilaIban[], opts: { corrompeAlEscribir?: boolean; cambiaAntesDeEscribir?: string } = {}) {
   const datos = new Map(filas.map(f => [`${f.tabla}/${f.id}`, { ...f, ultimos4: null as string | null }]));
   const auditoria: RegistroRecifrado[] = [];
@@ -24,7 +35,7 @@ function almacenDe(filas: FilaIban[], opts: { corrompeAlEscribir?: boolean; camb
       if (opts.cambiaAntesDeEscribir === fila.id) f.valor = 'enc:v1:00000000:cambiado:por-otro';
       if (f.valor !== fila.valor) return 'CONFLICTO';
       escrituras++;
-      f.valor = opts.corrompeAlEscribir ? `${nuevoValor.slice(0, -2)}xx` : nuevoValor; f.ultimos4 = u4;
+      f.valor = opts.corrompeAlEscribir ? conUnBitCambiado(nuevoValor) : nuevoValor; f.ultimos4 = u4;
       return 'OK';
     },
     async restaurar(fila, nuevoValor) {
@@ -92,7 +103,7 @@ test('verificación: si lo escrito no se descifra, se restaura el valor anterior
   const r = await ejecutarRecifrado({ almacen: s.almacen, claves: rotando, modo: 'EJECUCION', ejecucionId: 'e7' });
   assert.deepEqual([r.errores, r.recifradas], [1, 0]);
   assert.equal(s.datos.get('mandatos_sepa/m1')!.valor, f.valor, 'queda el valor de antes');
-  assert.match(s.auditoria.at(-1)!.detalle ?? '', /restaurado/);
+  assert.match(s.auditoria.at(-1)!.detalle ?? '', /valor anterior restaurado$/);
 });
 
 test('errores: valor ilegible, IBAN de mandato en claro o sin clave actual → ERROR, nunca escritura', async () => {

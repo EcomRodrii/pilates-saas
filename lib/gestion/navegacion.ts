@@ -17,5 +17,5 @@ export function pestanaActiva(pila: readonly string[], ruta: string): string {
   }
   if (ruta.startsWith('/manager/clientes/')) return '/manager/clientes';
   // Las pantallas que cuelgan de «Más».
-  return /^\/manager\/(fichar|disponibilidad|ausencias)$/.test(ruta) ? '/manager/mas' : '/manager/hoy';
+  return /^\/manager\/(fichar|disponibilidad|ausencias|perfil)$/.test(ruta) ? '/manager/mas' : '/manager/hoy';
 }

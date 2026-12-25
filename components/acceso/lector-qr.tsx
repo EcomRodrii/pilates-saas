@@ -29,6 +29,8 @@ export type EstadoCamara = 'apagada' | 'pidiendo' | 'activa' | 'sin-permiso';
 
 /** El mismo QR vuelve a contar pasado este rato (otra alumna, o la misma otra vez). */
 const REPETIR_TRAS_MS = 4000;
+/** Un QR retenido se da por fuera de la imagen tras estas lecturas seguidas sin verlo (~1,5 s). */
+const LECTURAS_SIN_VERLO = 12;
 
 /**
  * `pausado` = hay un resultado en pantalla: la cámara sigue encendida (volver a
@@ -37,7 +39,7 @@ const REPETIR_TRAS_MS = 4000;
 export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectura: (valor: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [camara, setCamara] = useState<EstadoCamara>('apagada');
-  const ultimo = useRef<{ valor: string; en: number }>({ valor: '', en: 0 });
+  const ultimo = useRef<{ valor: string; en: number; retenido?: boolean; sinVerlo?: number }>({ valor: '', en: 0 });
   const pausadoRef = useRef(pausado);
   const onLecturaRef = useRef(onLectura);
   useEffect(() => { pausadoRef.current = pausado; onLecturaRef.current = onLectura; });
@@ -58,8 +60,8 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
 
   /** Tras cerrar un resultado: el mismo QR puede volver a leerse ya. */
   const olvidarUltimo = useCallback(() => { ultimo.current = { valor: '', en: 0 }; }, []);
-  /** Lo contrario: el último QR no vuelve a contar hasta pasado `REPETIR_TRAS_MS` desde ahora. */
-  const retenerUltimo = useCallback(() => { ultimo.current = { ...ultimo.current, en: Date.now() }; }, []);
+  /** Lo contrario: el último QR no vuelve a contar mientras no salga de la imagen, por mucho que tarde. */
+  const retenerUltimo = useCallback(() => { ultimo.current = { ...ultimo.current, retenido: true, sinVerlo: 0 }; }, []);
 
   // Bucle de lectura con `requestAnimationFrame` y UN detector reutilizado:
   // crear uno por fotograma es lo que convierte esto en un calentador de móvil.
@@ -87,7 +89,9 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
     const mirar = async (ts: number) => {
       if (!vivo) return;
       // Ocho lecturas por segundo bastan y dejan el resto al navegador.
-      if (!pausadoRef.current && ts - ultimoFotograma > 125 && videoRef.current && videoRef.current.readyState >= 2) {
+      // Con un resultado en pantalla no se lee nada nuevo, pero a un QR retenido se le sigue mirando:
+      // hay que saber si ha salido de la imagen.
+      if ((!pausadoRef.current || ultimo.current.retenido) && ts - ultimoFotograma > 125 && videoRef.current && videoRef.current.readyState >= 2) {
         ultimoFotograma = ts;
         try {
           const valor = detector
@@ -96,7 +100,13 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
           const ahora = Date.now();
           // El mismo QR sigue delante de la cámara muchos fotogramas seguidos:
           // sin esta guarda saldrían decenas de peticiones por lectura.
-          if (valor && (valor !== ultimo.current.valor || ahora - ultimo.current.en > REPETIR_TRAS_MS)) {
+          const u = ultimo.current;
+          if (u.retenido) {
+            if (valor === u.valor) u.sinVerlo = 0;
+            else if ((u.sinVerlo = (u.sinVerlo ?? 0) + 1) >= LECTURAS_SIN_VERLO) ultimo.current = { valor: '', en: 0 };
+          }
+          const cuenta = !!valor && (valor !== ultimo.current.valor || (!ultimo.current.retenido && ahora - ultimo.current.en > REPETIR_TRAS_MS));
+          if (!pausadoRef.current && valor && cuenta) {
             ultimo.current = { valor, en: ahora };
             onLecturaRef.current(valor);
           }
