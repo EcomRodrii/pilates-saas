@@ -22,7 +22,7 @@ import { planDeClaseSuelta } from '../reservas/clase-suelta.ts';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '../reservar/opciones-de-clase.ts';
 import type { RowPlanesTarifa } from '../db-types.ts';
 import { CODIGO_FALTA_FIRMA } from '../firma-acuerdos.ts';
-import { interpretarMensaje, type MensajeEntrante } from './dialogo.ts';
+import { type MensajeEntrante } from './dialogo.ts';
 import { type Contacto, refsDeBusqueda, refBsuid, vinculosFiables } from './contacto.ts';
 import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
 import {
@@ -383,16 +383,12 @@ export async function enviarAcciones(
 
 // ── Punto de entrada ────────────────────────────────────────────────────────────────────────────
 /**
- * Atiende UN mensaje con el menú de reservas. Nunca lanza (un 500 haría que Meta reintentara el mensaje). Devuelve `false`
- * cuando NO es cosa suya (un botón del chat anterior): quien llama sigue por el camino anterior.
+ * Atiende UN mensaje con el menú de reservas. Nunca lanza (un 500 haría que Meta reintentara el mensaje). Con el menú
+ * encendido NADA sigue por el chat anterior (que reconoce solo por el teléfono): sus botones viejos abren este menú.
  */
-export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<boolean> {
+export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaReservas): Promise<void> {
   const claveMsg = `msg:${e.mensaje.id ?? uid()}`;
   try {
-    // Los botones que ya envió el chat anterior siguen por su camino.
-    const esBotonAntiguo = e.mensaje.type === 'interactive' && !pasoDeMensaje(e.mensaje) && interpretarMensaje(e.mensaje).tipo !== 'menu';
-    if (esBotonAntiguo) return false;
-
     const { data: st } = await admin.from('studios').select('nombre, slug').eq('id', e.studioId).maybeSingle();
     const estudio = { nombre: (st?.nombre as string | undefined) ?? 'tu estudio', slug: (st?.slug as string | null | undefined) ?? null };
     const paso: Paso = pasoDeMensaje(e.mensaje) ?? (e.mensaje.type === 'text' ? pasoDeTexto(e.mensaje.text?.body ?? '') : { t: 'menu' });
@@ -415,17 +411,15 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
         }];
       }
       await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, acciones);
-      return true;
+      return;
     }
 
     const acciones = await responder(paso, puertos(admin, e, estudio, socia));
     await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, acciones);
-    return true;
   } catch (err) {
     // Nunca el cuerpo ni el número en el log: son datos personales de la alumna.
     Sentry.captureException(err, { tags: { area: 'whatsapp', paso: 'reservas-menu' } });
     await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, `${claveMsg}:fallo`, [{ t: 'texto', texto: T.fallo }]).catch(() => undefined);
-    return true;
   }
 }
 

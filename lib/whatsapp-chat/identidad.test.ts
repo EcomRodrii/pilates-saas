@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { identificar } from './reservas-servidor.ts';
-import { vinculosFiables } from './contacto.ts';
 
 type Fila = Record<string, unknown>;
 function falso(identidades: Fila[], socios: Fila[]) {

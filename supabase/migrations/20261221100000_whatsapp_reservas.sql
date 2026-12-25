@@ -231,14 +231,16 @@ begin
   if not exists (select 1 from public.socios where id = p_socio_id and studio_id = p_studio_id and borrado_en is null) then
     return 'FICHA_OTRO_ESTUDIO';
   end if;
-  -- Solo estorba lo que OTRA ficha confirmó; lo deducido por el sistema lo sustituye la confirmación.
+  -- Un BSUID es de la persona: lo que OTRA ficha confirmó no se toca. Un teléfono cambia de manos: vale la última confirmación
+  -- (quien la hace tiene ese chat y entra con su cuenta); si no, quien hereda un número no podría vincularse nunca.
   select socio_id into v_existente from public.whatsapp_identidades
-   where studio_id = p_studio_id and contacto_ref = v.contacto_ref and origen = 'vinculacion';
+   where studio_id = p_studio_id and contacto_ref = v.contacto_ref and origen = 'vinculacion' and contacto_ref like 'bsuid:%';
   if v_existente is not null and v_existente <> p_socio_id then return 'CONTACTO_YA_VINCULADO'; end if;
   insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen)
   values (p_studio_id, v.contacto_ref, p_socio_id, 'vinculacion')
   on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion', creada_en = now()
-    where whatsapp_identidades.origen <> 'vinculacion' or whatsapp_identidades.socio_id = excluded.socio_id;
+    where whatsapp_identidades.origen <> 'vinculacion' or whatsapp_identidades.socio_id = excluded.socio_id
+       or whatsapp_identidades.contacto_ref like 'tel:%';
   -- Otra petición confirmó ese contacto para otra ficha entre la comprobación y aquí.
   if not found then return 'CONTACTO_YA_VINCULADO'; end if;
   update public.whatsapp_vinculaciones set usada_en = now() where id = v.id;

@@ -317,11 +317,11 @@ export async function atenderMensajeWhatsApp(admin: SupabaseClient, p: {
   if (p.reservasMenu) {
     const { atenderReservasWhatsApp } = await import('./reservas-servidor.ts');
     const { contacto } = p.reservasMenu;
-    const lo_atendio = await atenderReservasWhatsApp(admin, {
+    await atenderReservasWhatsApp(admin, {
       studioId: p.studioId, creds: p.creds, mensaje: p.mensaje, contacto, baseUrl: p.baseUrl,
       avisarConsulta: ({ contacto: c, nombre }) => avisarHablarConEstudio(admin, { studioId: p.studioId, telefono: c.telefono, contactoRef: c.ref, nombre }),
     });
-    if (lo_atendio) return;
+    return;
   }
   const de = p.mensaje.from;
   if (!de) return;

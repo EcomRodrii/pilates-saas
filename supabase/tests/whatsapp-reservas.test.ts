@@ -137,9 +137,14 @@ test('vinculación: caducada, inexistente, ficha de otro estudio y contacto ya v
     assert.equal(await consumir(h, a.studioId, sb), 'FICHA_OTRO_ESTUDIO');
     assert.equal(await consumir(h, b.studioId, sb), 'FICHA_OTRO_ESTUDIO'); // el enlace es de A
     assert.equal(await consumir(h, a.studioId, sa), 'OK');
-    // el mismo contacto ya está con sa: otra ficha de A no puede quedárselo
+    // un BSUID ya confirmado es de esa persona: otra ficha de A no puede quedárselo
     const sa2 = await socio(a.studioId, '600000009');
-    assert.equal(await consumir(await vinculacion(a.studioId, 'tel:+34600000002'), a.studioId, sa2), 'CONTACTO_YA_VINCULADO');
+    assert.equal(await consumir(await vinculacion(a.studioId, 'bsuid:ES.persona'), a.studioId, sa), 'OK');
+    assert.equal(await consumir(await vinculacion(a.studioId, 'bsuid:ES.persona'), a.studioId, sa2), 'CONTACTO_YA_VINCULADO');
+    // un teléfono cambia de manos: quien lo confirma ahora se lo queda
+    assert.equal(await consumir(await vinculacion(a.studioId, 'tel:+34600000002'), a.studioId, sa2), 'OK');
+    const [fila] = await sql`select socio_id from public.whatsapp_identidades where studio_id = ${a.studioId} and contacto_ref = 'tel:+34600000002'`;
+    assert.equal(fila.socio_id, sa2);
   } finally { await limpiarFixtures(admin, [a, b]); }
 });
 
