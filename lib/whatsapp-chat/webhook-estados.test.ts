@@ -95,3 +95,11 @@ test('conversaciones en espera: sin sesión, 401 aunque esté apagado', async ()
     assert.equal(res.status, 401);
   }
 });
+
+test('firma que no casa: se rechaza y no se toca la base de datos', async () => {
+  const res = await POST(new NextRequestCtor('https://prueba.invalid/api/webhooks/whatsapp', {
+    method: 'POST', body: '{"object":"whatsapp_business_account","entry":[]}', headers: { 'x-hub-signature-256': 'sha256=00' },
+  }) as never);
+  assert.ok(res.status === 401 || res.status === 403, String(res.status));
+  assert.deepEqual(llamadas, []);
+});

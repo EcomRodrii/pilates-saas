@@ -66,7 +66,7 @@ Sin saldos ni reservas para no identificadas. Sin contenido de conversaciones gu
 | A partir del 1.001 | Cada mensaje de servicio entregado se cobra (`pricing.type` = `regular`). |
 | Sin método de pago | Se entregan los del cupo; **los siguientes no se entregan**. |
 | Recibir | Los mensajes de la persona al negocio no se cobran. |
-| Tarifa de España en EUR | **No consta** en la página: está en los ficheros CSV/PDF de EUR enlazados, no descargados. |
+| Tarifa de España en EUR | **No consta** en el texto de la página. Está en los ficheros enlazados en la [tabla de tarifas](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/#rate-cards-and-volume-tiers), fila **EUR**: «Tarifas en EUR» (CSV), «Tarifas y niveles de volumen en EUR» (PDF) y «Tarifas en EUR a partir del 1 de enero de 2027». Los enlaces directos son temporales: abrirlos desde esa tabla. No se han descargado. |
 | 1-1-2027 | Cambios anunciados para USD, INR, IDR y Colombia. Hay una tarifa EUR con efecto 1-1-2027 (`.xlsx`) no leída: si cambia la de España, **no consta**. |
 
 **Coste por estudio**: 0 € de Meta hasta 1.000 mensajes de servicio al mes (el tope de serie de Tentare se para ahí). Por encima, la tarifa de España (pendiente) × mensajes. Las plantillas fuera de la ventana de 24 h se cobran aparte según su categoría.
@@ -108,3 +108,22 @@ Sin saldos ni reservas para no identificadas. Sin contenido de conversaciones gu
 ## Cómo se apaga
 
 Quitar el estudio de `WHATSAPP_RESERVAS_ACTIVO` (o borrar la variable) y redesplegar. Desde el panel, sin desplegar: desmarcar «Reservas con menú» o desconectar WhatsApp.
+
+## Pruebas de la fase 1
+
+«CI» = las ejecuta la integración continua del PR (las de `supabase/tests`, contra una base desechable); el run se ve en los checks del PR. «Local» = `node --test`. Nada se ha probado contra Meta ni Stripe reales: eso es de Lab.
+
+| Prueba | Evidencia | Dónde | Lo que no cubre |
+| --- | --- | --- | --- |
+| Última plaza, app y chat a la vez | `supabase/tests/whatsapp-reservas.test.ts` «última plaza pedida a la vez…»; `lib/whatsapp-chat/motor.test.ts` «dos personas a por la última plaza» | CI y local | Carga real |
+| Webhook repetido | `lib/whatsapp-chat/salidas.test.ts` «un envío correcto sale una vez…» y «dos ejecuciones a la vez…»; `whatsapp-reservas.test.ts` «20 reservas simultáneas de la misma salida» (ya en #3211) | CI y local | Reentrega real de Meta |
+| Botón repetido | `whatsapp-reservas.test.ts` «el mismo botón…»; `motor.test.ts` «un segundo toque no cancela otra» | CI y local | Móvil real |
+| Firma | `lib/meta-firma.test.ts`; `lib/whatsapp-chat/webhook-estados.test.ts` «firma que no casa» | Local | Firma generada por Meta |
+| Envío incierto | `salidas.test.ts` «timeout con la llamada en vuelo…»; `whatsapp-reservas.test.ts` «resultado INCIERTO…» y «conciliar…» (ya en #3211) | CI y local | Corte real contra Meta |
+| Una fecha de plaza fija: serie intacta y lista de espera una vez | `whatsapp-reservas.test.ts` «cancelar UNA fecha de una plaza fija…» | CI | — |
+| Una fecha de plaza fija: recuperación según plazo | `lib/whatsapp-chat/plaza-fija-recuperacion.test.ts`; `lib/recuperaciones/semana-es-la-ventana-contrato.test.ts` | Local | Contra base de datos |
+| Pago duplicado | `supabase/tests/whatsapp-pago-reintento.test.ts` «el webhook reentregado…» y `reserva-tras-pago-ya-reservada.test.ts` (ya en #3211 o antes) | CI | Stripe de prueba |
+| Pago abandonado | `lib/billing/barrido-pagos-clase.test.ts` «ABIERTO abandonado…» (ya existía) | Local | Stripe de prueba |
+| Pago tardío | `whatsapp-pago-reintento.test.ts` «el aforo se agota entre el enlace y el pago…»; `lib/whatsapp-chat/pago-resultado.test.ts` «pago tardío sin plaza» (ya en #3211) | CI y local | Stripe de prueba |
+| Mismo teléfono en dos estudios | `whatsapp-reservas.test.ts` «el mismo teléfono en dos estudios…» (ya en #3211) | CI | — |
+| «Conectar WhatsApp»: nueva sin verificar no pisa la actual, ni con la lectura fallida | `lib/whatsapp-chat/embedded-signup-ruta.test.ts` | Local | Ventana real de Meta |
