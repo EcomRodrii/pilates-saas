@@ -22,10 +22,8 @@ create table if not exists public.whatsapp_identidades (
   studio_id    text not null references public.studios(id) on delete cascade,
   contacto_ref text not null check (contacto_ref ~ '^(tel:\+[0-9]{6,15}|bsuid:[A-Za-z0-9._:-]{4,120})$'),
   socio_id     text not null references public.socios(id) on delete cascade,
-  -- 'vinculacion': la alumna lo confirmó con su sesión (lo único que vale solo); 'telefono-unico': el número casaba con UNA sola
-  -- ficha del estudio; 'aprendido': la otra referencia que llegó junto a una ya reconocida (sirve para detectar un cambio de manos).
+  -- Solo vale 'vinculacion' (la alumna lo confirmó con su sesión), y es lo único que escribe la app.
   origen       text not null check (origen in ('telefono-unico', 'vinculacion', 'aprendido')),
-  -- Cuándo se confirmó o se anotó: la confirmación por teléfono caduca.
   creada_en    timestamptz not null default now(),
   primary key (studio_id, contacto_ref)
 );

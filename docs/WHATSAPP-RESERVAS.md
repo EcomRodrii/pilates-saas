@@ -25,7 +25,7 @@ Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Co
 **Controles aparte, apagados de serie** (mismo formato que el interruptor): `WHATSAPP_PAGOS_ACTIVO` (enlace de pago) y `WHATSAPP_PLAZA_FIJA_ACTIVO`. Se encienden cuando sus pruebas estén superadas.
 - El diálogo no guarda estado: cada botón lleva su acción (`w:…`) y el servidor lo revalida todo. Un id nunca autoriza nada.
 - Solo se ofrecen clases con plaza real (`comprobarPlazaAntesDeCobrar`).
-- Identificación por estudio (`whatsapp_identidades`): antes de enseñar reservas o saldo hace falta confirmar con un enlace de un solo uso (30 min, con la sesión de la alumna). Con identificador de Meta (BSUID) la confirmación se mantiene; solo con teléfono caduca a los 30 días. `WHATSAPP_IDENTIFICAR_POR_TELEFONO=1` (apagado) vuelve a reconocer por teléfono en una sola ficha.
+- Identificación por estudio (`whatsapp_identidades`): el teléfono solo no basta, aunque esté en una única ficha. La primera vez se confirma con un enlace de un solo uso (30 min) y la sesión de la alumna; vinculada, no se repite. Se vuelve a pedir si Meta trae otro identificador (BSUID), o si el número pasa a otra ficha y ya no está en la suya. Sin identificar: menú, horarios generales y hablar con el estudio.
 - Con bono/cuota: `crearReservaPublica` (motor actual). "Reserva confirmada" solo si el motor devuelve CONFIRMADA; si queda pendiente de aprobación: "Solicitud enviada". Sin plaza: se ofrece otra hora o la lista de espera, nunca se apunta sola.
 - Con pago: enlace a `/whatsapp/pagar/<token>` (token aleatorio, solo se guarda su hash, caduca a los 30 min, atado a alumna+clase+tarifa) → `/api/stripe/checkout` existente. **La reserva la cierra el webhook de Stripe**, no el retorno del navegador. Pago tardío sin plaza: `pagos_clase` lo deja COMPENSADA (sin segundo cobro, aviso a recepción) y el chat dice la verdad ("no hemos podido confirmar tu plaza").
 - Firma/preguntas pendientes: enlace a la web y botón "Ya lo he hecho" que retoma la misma clase.
@@ -127,13 +127,15 @@ Quitar el estudio de `WHATSAPP_RESERVAS_ACTIVO` (o borrar la variable) y redespl
 | Pago tardío | `whatsapp-pago-reintento.test.ts` «el aforo se agota entre el enlace y el pago…»; `lib/whatsapp-chat/pago-resultado.test.ts` «pago tardío sin plaza» (ya en #3211) | CI y local | Stripe de prueba |
 | Mismo teléfono en dos estudios | `whatsapp-reservas.test.ts` «el mismo teléfono en dos estudios…» (ya en #3211) | CI | — |
 | «Conectar WhatsApp»: nueva sin verificar no pisa la actual, ni con la lectura fallida | `lib/whatsapp-chat/embedded-signup-ruta.test.ts` | Local | Ventana real de Meta |
-| Número que cambia de manos, con otro BSUID, o sin él cuando el número ya está en otra ficha: no se enseña la ficha anterior | `lib/whatsapp-chat/identidad.test.ts`; `whatsapp-reservas.test.ts` «confirmar sustituye lo deducido…» | Local y CI | Con el número aún en la ficha anterior y sin BSUID conocido de ella, ver Pendiente |
+| Ficha única sin vincular: no se reconoce; vinculada, sí | `lib/whatsapp-chat/identidad.test.ts` | Local y CI | El recorrido del chat contra la base de datos: sin probar |
+| Número que cambia de dueña (ficha corregida u otro BSUID): se vuelve a pedir el enlace | `identidad.test.ts`; `whatsapp-reservas.test.ts` «confirmar sustituye lo deducido…» | Local y CI | Número aún en la ficha anterior y sin BSUID: ver Pendiente |
+| Mismo teléfono en dos estudios: lo confirmado en uno no vale en otro | `identidad.test.ts`; `whatsapp-reservas.test.ts` «el mismo teléfono en dos estudios» | Local y CI | — |
 
 ## Pendiente
 
 - Las conversaciones pausadas no caducan (guardan teléfono o BSUID hasta que se reanudan o se suprime la ficha).
 - El id de mensaje de Meta (`wamid`) que guardan salidas y entregados puede llevar codificado el número; no se ha comprobado. La supresión de la ficha no lo borra: caduca por la purga.
-- **Decidir con Marcos antes de encender:** (1) pedir el enlace la primera vez (por defecto) o fiarse del teléfono en una sola ficha; (2) cada cuánto caduca la confirmación hecha solo por teléfono (30 días es una propuesta: reduce, no elimina, el riesgo de un número reasignado dentro del plazo); (3) comprobar contra Meta los nombres de los campos del BSUID.
+- Sin BSUID, un número reasignado que siga en la ficha de la anterior (o que no esté en ninguna) se reconoce como de ella hasta que el estudio lo corrija en otra ficha o la nueva tenga BSUID. Los nombres de los campos del BSUID están sin comprobar contra Meta.
 - Sin BSUID, un número compartido y confirmado por una persona no lo puede vincular la otra (solo se quita suprimiendo la ficha).
 - El aviso «ya sé quién eres» tras vincular va al BSUID (envío sin probar contra Meta) y solo mira la pausa de esa referencia.
 - El formulario de Flows reconstruye el contacto solo con el teléfono; hoy no se envía ningún Flow.
