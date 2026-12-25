@@ -57,6 +57,7 @@ import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
+import { correoParaElPago } from '@/lib/billing/correo-del-pago';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import {
   MENSAJE_PAGO_ONLINE_COBRANDOSE_CON_METODO_GUARDADO, MENSAJE_RECIBO_YA_PAGADO_ONLINE,
@@ -1033,6 +1034,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Plan con ficha y sin correo en la petición: el de su sesión o, con enlace de WhatsApp (que no tiene), el de la
+  // ficha. La sesión nace con ese correo y la búsqueda de sus pagos lo encuentra.
+  let correoDelPago = socioEmail;
+  if (!correoDelPago && !body.reciboId && body.planId && socioId) {
+    const correo = enlaceWhatsapp
+      ? (await admin.from('socios').select('email').eq('id', socioId).eq('studio_id', body.studioId).maybeSingle()).data?.email
+      : emailConfirmadoDeCuota;
+    correoDelPago = correoParaElPago(correo as string | null | undefined);
+  }
+
   // D-3 (auditoría 20-ago): clave de idempotencia también para la compra de
   // PLAN. Antes existía solo para recibos y dos pestañas del mismo intento eran
   // dos `cs_` pagables → dos cargos, dos recibos COBRADOS y dos suscripciones,
@@ -1125,7 +1136,7 @@ export async function POST(req: NextRequest) {
           quantity: 1,
         }] : []),
       ],
-      customer_email: socioEmail ?? undefined,
+      customer_email: correoDelPago ?? undefined,
       // Siempre: sin Customer no hay dónde adjuntar la tarjeta, y esto vale
       // igual cuando se paga por Bizum (el Customer se queda sin método
       // reutilizable, que es lo correcto, en vez de no existir).

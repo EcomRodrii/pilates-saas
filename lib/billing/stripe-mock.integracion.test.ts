@@ -1,5 +1,6 @@
 import { test, before } from 'node:test';
 import { quienPaga } from './clave-checkout-embebido.ts';
+import { hashToken } from '../whatsapp-chat/enlaces.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -660,6 +661,50 @@ test('2p · Bono en la web sin sesión, o con otro correo escrito: primero se co
   await comprarBonoEnLaWebSinFicha({}, 'otra@example.com', 409);
   await comprarBonoEnLaWebSinFicha(BEARER, 'otra@example.com', 409);
   assert.equal(peticiones('GET', '/v1/checkout/sessions').length, 0);
+});
+
+// Sin correo en la sesión de Stripe lo escribe quien paga, y la búsqueda por correo no lo vuelve a encontrar.
+async function bonoConFicha(o: { socioEmail?: string; emailFicha?: string; enlace?: boolean }) {
+  const token = 'A'.repeat(43);
+  const db = baseEstudio(
+    {
+      planes_tarifa: PLANES,
+      ...(o.enlace ? {
+        sesiones: [{ id: 'ses-wa', studio_id: STUDIO, inicio: new Date(Date.now() + 86_400_000).toISOString(), cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
+        plan_tipos_clase: [],
+        whatsapp_enlaces_pago: [{ id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: 'ses-wa', plan_id: 'plan-bono', importe_centimos: 9000, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token) }],
+      } : {}),
+    },
+    o.emailFicha === undefined ? {} : { email: o.emailFicha },
+    o.enlace ? { aforo_efectivo: () => ({ data: 10, error: null }), evaluar_reserva: evaluarSinPlanConSitio } : {},
+  );
+  preparar(db);
+  if (o.enlace) comoAlumna(null);
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  const r = await llamar(POST as Manejador, '/api/stripe/checkout', {
+    method: 'POST',
+    body: o.enlace ? { whatsappPagoToken: token } : { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA, ...(o.socioEmail ? { socioEmail: o.socioEmail } : {}) },
+    headers: o.enlace ? {} : BEARER,
+  });
+  sinRechazos(r, db);
+  assert.equal(r.status, 200, contexto(r, db));
+  return parametrosDe(unaPeticion('POST', '/v1/checkout/sessions', r, db));
+}
+
+test('2w · Bono con ficha y sin correo en la petición: la sesión nace con el de su cuenta', { skip: omitir }, async () => {
+  assert.equal((await bonoConFicha({ emailFicha: 'otra-ficha@example.com' })).customer_email, USUARIO.email.toLowerCase());
+});
+
+test('2x · Bono con ficha y correo en la petición: se respeta ese', { skip: omitir }, async () => {
+  assert.equal((await bonoConFicha({ socioEmail: 'Elegido@Example.com' })).customer_email, 'elegido@example.com');
+});
+
+test('2y · Bono por enlace de WhatsApp: el correo de la ficha, en minúsculas', { skip: omitir }, async () => {
+  assert.equal((await bonoConFicha({ enlace: true, emailFicha: 'Ana.Ficha@Example.com' })).customer_email, 'ana.ficha@example.com');
+});
+
+test('2z · Bono por enlace de WhatsApp con el correo de la ficha mal escrito: se cobra sin correo, como antes', { skip: omitir }, async () => {
+  assert.equal((await bonoConFicha({ enlace: true, emailFicha: 'ana@example.com.' })).customer_email, undefined);
 });
 
 test('2q · Bono en la web con un código que no entra: se dice y no se abre ningún cobro', { skip: omitir }, async () => {
