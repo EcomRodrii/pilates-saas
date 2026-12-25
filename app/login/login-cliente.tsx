@@ -557,7 +557,10 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
         <div className="tarjeta-acceso">
           <h1 className="text-[17px] font-bold text-foreground">Entrar con un código</h1>
           {/* Al verificar, el efecto de arriba ve la sesión y decide a dónde va la cuenta. */}
-          <EntrarConCodigo onEntrado={() => {}} />
+          {/* Si la cuenta no sirve aquí, se dice y el formulario vuelve al principio para probar otra. */}
+          <EntrarConCodigo key={error} onEntrado={() => {}} />
+          {error && <p role="alert" className="text-[13px] text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
+          {info && <p role="status" className="text-[13px] bg-muted text-foreground rounded-lg px-3 py-2">{info}</p>}
           <button type="button" onClick={() => setConCodigo(false)} className="text-[12.5px] text-muted-foreground underline underline-offset-2 hover:text-foreground">
             Volver a entrar con contraseña
           </button>
