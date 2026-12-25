@@ -105,7 +105,7 @@ function BorrarCuenta() {
           </button>
         </li>
       </Seccion>
-      {resultado === 'enviada' && <p role="status" className="gm-nota">Petición enviada. Quedará borrada en un mes como máximo y te avisaremos por correo.</p>}
+      {resultado === 'enviada' && <p role="status" className="gm-nota">{sesion.rol === 'PROPIETARIO' ? 'Petición enviada. Te escribiremos al correo de tu cuenta.' : 'Petición enviada. Quedará borrada en un mes como máximo y te avisaremos por correo.'}</p>}
       {resultado === 'fallo' && <p role="alert" className="gm-nota" data-error>No se ha podido enviar. Inténtalo otra vez o escribe a soporte@tentare.app.</p>}
       <HojaAcciones
         confirmar

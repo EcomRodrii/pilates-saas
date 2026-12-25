@@ -22,6 +22,12 @@ export function esAppManager(userAgent: string | null | undefined): boolean {
 
 const bajo = (ruta: string, prefijo: string) => ruta === prefijo || ruta.startsWith(`${prefijo}/`);
 
+/** Donde el estudio elige o cambia su plan de Tentare. */
+const PANTALLAS_DE_COMPRA = ['/suscripcion', '/precios'] as const;
+/** Un aviso que lleva ahí («elige un plan»): dentro de la app ni se manda ni se enseña. */
+export const llevaAComprar = (ruta: string | null | undefined): boolean =>
+  !!ruta && PANTALLAS_DE_COMPRA.some((p) => bajo(ruta.split(/[?#]/)[0], p));
+
 const APIS_DE_COMPRA = [
   '/api/billing/checkout', '/api/billing/addons', '/api/billing/cambiar-plan', '/api/billing/cambio-periodo',
   '/api/billing/intervalo', '/api/billing/portal', '/api/billing/vista-previa', '/api/asistente/packs',
@@ -37,7 +43,7 @@ export function decisionEnAppManager(ruta: string, metodo: string): DecisionMana
   if (APIS_DE_COMPRA.some((p) => bajo(ruta, p))) {
     return metodo === 'GET' || metodo === 'HEAD' ? null : { tipo: 'prohibido' };
   }
-  if (bajo(ruta, '/suscripcion') || bajo(ruta, '/precios') || /^\/studio\/[^/]+\/access_account(\/|$)/.test(ruta)) {
+  if (llevaAComprar(ruta) || /^\/studio\/[^/]+\/access_account(\/|$)/.test(ruta)) {
     return { tipo: 'ir', ruta: RUTA_NO_EN_LA_APP };
   }
   // `/app` es la entrada de la app de las alumnas: aquí llega el «Reintentar» de «Sin conexión».

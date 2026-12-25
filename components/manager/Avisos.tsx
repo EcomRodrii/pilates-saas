@@ -9,6 +9,8 @@ import { useManager } from './contexto';
 import { HojaCompleta } from './hojas';
 import { Esqueleto, Vacio } from './piezas';
 import { useAvisosManager } from '@/components/app-manager/use-avisos-manager';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { llevaAComprar } from '@/lib/app-manager/reglas';
 import { ErrorGestion } from '@/lib/gestion/cliente';
 import { leerAvisos, marcarLeido } from '@/lib/gestion/avisos';
 import type { NotifItem } from '@/lib/notifications/client';
@@ -23,7 +25,9 @@ export function Avisos({ otraSede }: { otraSede: (studioId: string) => string | 
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState(false);
   const enElMovil = useAvisosManager(sesion.studioId);
-  const sinLeer = (items ?? []).filter((a) => !a.readAt).length;
+  const enApp = useAppManager();
+  const visibles = items && (enApp ? items.filter((a) => !llevaAComprar(a.deepLink)) : items);
+  const sinLeer = (visibles ?? []).filter((a) => !a.readAt).length;
 
   const poner = useCallback((nuevos: NotifItem[]) => {
     copia = { userId: sesion.userId, items: nuevos, en: Date.now() };
@@ -84,17 +88,18 @@ export function Avisos({ otraSede }: { otraSede: (studioId: string) => string | 
               <button type="button" className="gm-enlace" onClick={() => void enElMovil.cambiar()}>Activar</button>
             </p>
           )}
+          {enElMovil?.error && <p className="gm-aviso" role="alert" data-error>{enElMovil.error}</p>}
           {error && (
             <p className="gm-aviso" role="alert" data-error>
               {error}
               <button type="button" className="gm-enlace" onClick={() => void cargar()}>Reintentar</button>
             </p>
           )}
-          {!items ? !error && <Esqueleto />
-            : items.length === 0 ? <Vacio icono={<Bell size={28} />} titulo="Estás al día" texto="Aquí verás lo que pase en el estudio y te toque saber." />
+          {!visibles ? !error && <Esqueleto />
+            : visibles.length === 0 ? <Vacio icono={<Bell size={28} />} titulo="Estás al día" texto="Aquí verás lo que pase en el estudio y te toque saber." />
               : (
                 <ul className="gm-avisos">
-                  {items.map((a) => {
+                  {visibles.map((a) => {
                     const sede = a.studioId ? otraSede(a.studioId) : null;
                     return (
                       <li key={a.id} data-leido={a.readAt ? '' : undefined} data-testid="aviso-manager">

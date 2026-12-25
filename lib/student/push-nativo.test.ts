@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 const falso = (codigo: string) => `data:text/javascript,${encodeURIComponent(codigo)}`;
 const DOBLES: Record<string, string> = {
   '@/lib/nativo/puente': falso(`export const permisoPushNativo = async () => 'granted';
-    export const quitarPushNativo = async () => { globalThis.apns = false; globalThis.pasos.push('quitar-en-iphone'); };
+    export const quitarPushNativo = async () => { globalThis.apns = false; globalThis.pasos.push('quitar-en-iphone'); return true; };
     export const registrarPushNativo = async () => { globalThis.apns = true; return { token: globalThis.tokenApns ?? 'abc' }; };
     export const datosRegistroToken = async (token) => ({ token, plataforma: 'ios', bundleId: 'app.tentare' });`),
   '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => (globalThis.sinSesion ? {} : { Authorization: 'Bearer a.' + btoa(JSON.stringify({ sub: globalThis.quien ?? 'yo' })) + '.c' });`),
@@ -342,6 +342,52 @@ for (const final of ['contesta', 'falla'] as const) {
     assert.equal(g.apns, false);
   });
 }
+
+test('apagar sin red: el iPhone sale de APNs, así que está apagado de verdad', async () => {
+  empezar();
+  await push.activarPushNativo('estudio');
+  assert.equal(g.apns, true);
+  bajaSinRed = 'lanza';
+  assert.equal(await push.desactivarPushNativo(), true);
+  assert.equal(g.apns, false);
+});
+
+test('si ha salido (o ha empezado el kiosco) mientras se preguntaba por el registro, no se vuelve a registrar', async () => {
+  empezar();
+  await push.activarPushNativo('estudio');
+  const original = globalThis.fetch;
+  let contestar = () => {};
+  const espera = new Promise<void>((ok) => { contestar = ok; });
+  let preguntado = () => {};
+  const llego = new Promise<void>((ok) => { preguntado = ok; });
+  globalThis.fetch = async (u, o) => {
+    if (o?.method) return original(u, o);
+    preguntado();
+    await espera;
+    return Response.json({ registrada: false });
+  };
+  altas = 0;
+  const contexto = push.contextoPushNativo('estudio');
+  await llego;
+  await push.soltarPushNativo();
+  contestar();
+  assert.equal((await contexto).suscrita, false);
+  globalThis.fetch = original;
+  assert.equal(altas, 0);
+  assert.equal(g.apns, false);
+});
+
+test('sin poder preguntar al servidor no se da por apagado', async () => {
+  empezar();
+  await push.activarPushNativo('estudio');
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('sin red'); };
+  assert.equal((await push.contextoPushNativo('estudio')).sinRespuesta, true);
+  globalThis.fetch = async () => new Response('{}', { status: 500 });
+  assert.equal((await push.contextoPushNativo('estudio')).sinRespuesta, true);
+  globalThis.fetch = original;
+  assert.equal((await push.contextoPushNativo('estudio')).sinRespuesta, false);
+});
 
 // La última: a partir de aquí el módulo habla con la sesión del equipo.
 test('en Tentare Manager se registra con la sesión del equipo, no con la de la alumna', async () => {

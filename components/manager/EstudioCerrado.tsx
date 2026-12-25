@@ -6,9 +6,12 @@
 // - La app de iOS: Apple no deja enseñar ni ofrecer la compra, así que solo se dice que está cerrado.
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { useManager } from './contexto';
 import { useSedes } from './use-sedes';
+
+export const AJUSTES_MANAGER = '/manager/ajustes';
 
 export function EstudioCerrado({ destino }: { destino: string }) {
   const { sesion, salir } = useManager();
@@ -43,6 +46,7 @@ export function EstudioCerrado({ destino }: { destino: string }) {
           </ul>
         )}
         {error && <p role="alert" className="gm-nota" data-error>{error}</p>}
+        {enApp && <Link href={AJUSTES_MANAGER} className="gm-enlace">Ajustes</Link>}
         <button type="button" className="gm-enlace" disabled={saliendo} onClick={() => { setSaliendo(true); void salir().finally(() => setSaliendo(false)); }}>Entrar con otra cuenta</button>
       </div>
     </main>

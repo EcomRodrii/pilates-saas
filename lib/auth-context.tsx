@@ -14,7 +14,7 @@ import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { setCurrentStudioId, setJwtCaducadoListener } from './supabase-data';
 import { vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
-import { soltarAvisosDeLaApp } from './app-manager/avisos.ts';
+import { callarSinSesion, soltarAvisosDeLaApp } from './app-manager/avisos.ts';
 import { decidirRecuperacionJwt, esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 
 // A-3: marca de la última recarga por sesión caducada (anti-bucle, ver
@@ -195,6 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // `local`: solo este dispositivo. Sin el scope, signOut cierra la
           // sesión de la cuenta en TODOS (auth-js lo hace 'global' por defecto).
           try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* la sesión ya no vale */ }
+          await callarSinSesion();
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: con la sesión muerta no puede quedar en memoria nada de ella (contextos, cachés), y `router.push` lo conservaría todo.
           window.location.assign('/login?motivo=sesion-caducada');
           setTimeout(() => { recuperacionJwtEnCurso = false; }, 15_000);

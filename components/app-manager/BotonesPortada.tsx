@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { abrirEnSafari } from '@/lib/nativo/puente';
 import { supabase } from '@/lib/db/supabase';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
+import { navegoDesdeFueraHaceNada } from '@/lib/nativo/navegacion-desde-fuera';
 import { URL_ALTA_WEB } from '@/lib/app-manager/reglas';
 import { useAppManager } from './RaizAppManager';
 
@@ -12,11 +13,11 @@ import { useAppManager } from './RaizAppManager';
 export function BotonesPortada() {
   const enApp = useAppManager();
 
-  // Con la sesión ya puesta, la app no vuelve a preguntar.
+  // Con la sesión ya puesta, la app no vuelve a preguntar. Si la ha abierto un aviso, manda su pantalla.
   useEffect(() => {
     if (!enApp) return;
     void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) window.location.replace(INICIO_MANAGER);
+      if (data.session && !navegoDesdeFueraHaceNada()) window.location.replace(INICIO_MANAGER);
     });
   }, [enApp]);
 

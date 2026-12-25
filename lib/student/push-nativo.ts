@@ -155,9 +155,12 @@ export async function cortarPushNativoAjeno(usuario: string, esperaMs = ESPERA_B
 /** Si los apagó en este iPhone, nada los enciende solo: solo ella, a mano. */
 export const avisosNativosApagados = () => leer(CLAVE_APAGADOS) === '1';
 
-export async function contextoPushNativo(studioId?: string): Promise<ContextoPush> {
+/** `sinRespuesta`: hay un registro y no se ha podido preguntar por él. `suscrita: false` no significa entonces «apagados». */
+export async function contextoPushNativo(studioId?: string): Promise<ContextoPush & { sinRespuesta: boolean }> {
+  const inicio = turno;
   const permiso = await permisoPushNativo();
   let suscrita = false;
+  let sinRespuesta = false;
   const endpoint = leer(CLAVE_ENDPOINT);
   if (permiso === 'granted' && endpoint && !avisosNativosApagados()) {
     try {
@@ -165,13 +168,16 @@ export async function contextoPushNativo(studioId?: string): Promise<ContextoPus
       const d = (await res.json().catch(() => null)) as { registrada?: boolean } | null;
       // El permiso de iOS no prueba que exista un registro válido en el servidor.
       suscrita = res.ok && d?.registrada === true;
-      if (res.ok && !suscrita && studioId) suscrita = (await registrar(studioId)).ok;
+      sinRespuesta = !res.ok;
+      // Si mientras contestaba ha salido, los ha apagado o ha empezado el kiosco, no se vuelve a registrar.
+      if (res.ok && !suscrita && studioId && turno === inicio) suscrita = (await registrar(studioId)).ok;
     } catch {
       suscrita = false;
+      sinRespuesta = true;
     }
   }
   // Dentro de la app no hay «instálala» ni clave VAPID que falte: es la app.
-  return { permiso, esIOS: true, esStandalone: true, hayClave: true, suscrita };
+  return { permiso, esIOS: true, esStandalone: true, hayClave: true, suscrita, sinRespuesta };
 }
 
 export function activarPushNativo(studioId: string): Promise<Resultado> {
@@ -192,16 +198,20 @@ async function borrarEnServidor(endpoint: string): Promise<boolean> {
   }
 }
 
-/** Ella apaga los avisos de este dispositivo (el permiso de iOS no se retira desde aquí). */
+/**
+ * Ella apaga los avisos de este dispositivo (el permiso de iOS no se retira desde aquí). Primero sale de APNs, que
+ * funciona sin red: si después falla el servidor, aquí ya no llega nada y la fila la retira él cuando Apple la rechace.
+ */
 export async function desactivarPushNativo(): Promise<boolean> {
   escribir(CLAVE_APAGADOS, '1');
   turno++;
+  const fuera = await quitarPushNativo();
   const endpoint = leer(CLAVE_ENDPOINT);
   if (!endpoint) return true;
   const ok = await borrarEnServidor(endpoint);
   // Sin la marca local, la renovación diaria no lo vuelve a encender.
   if (ok) escribir(CLAVE_ENDPOINT, null);
-  return ok;
+  return ok || fuera;
 }
 
 /** Cerrar sesión no espera más que esto a la red. */
@@ -234,6 +244,7 @@ export async function soltarPushNativo(esperaMs = ESPERA_BAJA_MS): Promise<void>
  * una vez al día. Nunca pregunta, y respeta si ella los apagó.
  */
 export async function renovarPushNativo(studioId: string): Promise<void> {
+  const inicio = turno;
   if (avisosNativosApagados() || (await permisoPushNativo()) !== 'granted') return;
   const auth = await cabecerasDeSesion();
   if (!auth.Authorization) return;
@@ -243,5 +254,6 @@ export async function renovarPushNativo(studioId: string): Promise<void> {
     const ultima = Number(leer(CLAVE_RENOVADO) ?? 'NaN');
     if (!tocaRenovarPush(Number.isFinite(ultima) ? ultima : null, Date.now())) return;
   }
+  if (turno !== inicio) return; // ha salido, los ha apagado o ha empezado el kiosco mientras se miraba
   await registrar(studioId).catch(() => undefined);
 }

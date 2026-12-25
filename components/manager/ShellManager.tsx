@@ -17,6 +17,7 @@ import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { callarSinSesion } from '@/lib/app-manager/avisos';
 import { callarDispositivo, reanudarAvisos } from '@/lib/gestion/avisos-dispositivo';
 import { leerSesionGestion, leerSesionGuardada, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
@@ -29,7 +30,7 @@ import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
 import { MENU_MANAGER, pestanasDe } from './pestanas';
 import { anotarPantalla, FUNDIDO, pestanaDe, volver } from './recorrido';
 import { Contexto, type ContextoManager } from './contexto';
-import { EstudioCerrado } from './EstudioCerrado';
+import { AJUSTES_MANAGER, EstudioCerrado } from './EstudioCerrado';
 import { HojaAcciones } from './hojas';
 import { Kiosco } from './Kiosco';
 import { useBloqueo } from './use-bloqueo';
@@ -61,7 +62,8 @@ function aqui(): string {
 let saliendo = false;
 
 function irAlLogin() {
-  window.location.replace(`/login?destino=${encodeURIComponent(aqui())}`);
+  const login = `/login?destino=${encodeURIComponent(aqui())}`;
+  void callarSinSesion().finally(() => window.location.replace(login));
 }
 function irAlSegundoPaso(activar: boolean) {
   window.location.replace(`/verificar-acceso?${activar ? 'activar=1&' : ''}volver=${encodeURIComponent(aqui())}`);
@@ -141,10 +143,13 @@ export function ShellManager({ children }: { children: ReactNode }) {
   // de kiosco en la puerta no recibe nada.
   const enApp = useAppManager();
   const avisarDe = enApp && sesion && !deCopia && !enKiosco && !cerrado ? sesion.studioId : null;
-  useEffect(() => { if (avisarDe) void reanudarAvisos(avisarDe); }, [avisarDe]);
+  // Si no se ha podido cerrar la sesión (`sinCerrar`), al quitarse ese mensaje vuelve a recibirlos quien sigue dentro.
+  const [sinCerrar, setSinCerrar] = useState(false);
+  useEffect(() => { if (avisarDe && !sinCerrar) void reanudarAvisos(avisarDe); }, [avisarDe, sinCerrar]);
 
   // Que está cerrado se dice sobre blanco, también desde la portada.
-  const enNegro = SOBRE_NEGRO.includes(usePathname());
+  const ruta = usePathname();
+  const enNegro = SOBRE_NEGRO.includes(ruta);
   const negro = kiosco !== null || (enNegro && !cerrado);
   useEffect(() => {
     void estiloBarraDeEstado(tintaBarraDeEstado({ fondoOscuro: negro }));
@@ -189,7 +194,6 @@ export function ShellManager({ children }: { children: ReactNode }) {
     };
   }, [sesion, deCopia]);
 
-  const [sinCerrar, setSinCerrar] = useState(false);
   useEffect(() => {
     if (!sinCerrar) return;
     const id = setTimeout(() => setSinCerrar(false), SIN_CERRAR_MS);
@@ -267,7 +271,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
       <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol} data-negro={negro || undefined}>
         {/* El kiosco, lo primero: tampoco un estudio cerrado lo saca de la puerta (daría a elegir sede, o iría al panel). */}
         {kiosco ? <Kiosco marca={kiosco} cerrado={cerrado !== null} />
-          : cerrado ? <EstudioCerrado destino={cerrado} />
+          : cerrado
+            // En la app, borrar la cuenta tiene que poder pedirse también con el estudio cerrado: Ajustes no enseña nada de él.
+            ? enApp && ruta === AJUSTES_MANAGER ? <div className="gm-contenido">{children}</div> : <EstudioCerrado destino={cerrado} />
             : (
               <>
                 <div className="gm-contenido">{children}</div>

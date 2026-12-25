@@ -18,12 +18,14 @@ const consulta: Record<string, unknown> = new Proxy({}, {
   get: (_t, k) => (k === 'then' ? (ok: (r: unknown) => void) => ok({ error: null }) : k === 'maybeSingle' ? async () => ({ data: null, error: null }) : () => consulta),
 });
 const mundo = globalThis as unknown as { admin: unknown; equipo: { studioId: string } | null; clienta: { id: string } | null };
-mundo.admin = { from: () => ({ select: () => consulta, delete: () => consulta, upsert: async (f: (typeof guardadas)[number]) => { guardadas.push(f); return { error: null }; } }) };
+let retiradas = 0;
+mundo.admin = { from: () => ({ select: () => consulta, delete: () => { retiradas++; return consulta; }, upsert: async (f: (typeof guardadas)[number]) => { guardadas.push(f); return { error: null }; } }) };
 
 const { NextRequest } = await import('next/server');
 const ruta = await import('../../app/api/notifications/subscribe/route.ts');
 const registrar = async (bundleId: string, equipo: string | null, clienta: boolean) => {
   guardadas.length = 0;
+  retiradas = 0;
   mundo.equipo = equipo ? { studioId: equipo } : null;
   mundo.clienta = clienta ? { id: 'so-1' } : null;
   const r = await ruta.POST(new NextRequest('https://t.test/api/notifications/subscribe', {
@@ -45,4 +47,11 @@ test('una clienta no, aunque lo sea de ese estudio; ni el equipo de otro', async
 test('la app de las alumnas sigue igual, y la de un estudio sin app también', async () => {
   assert.deepEqual(await registrar('app.tentare', null, true), { estado: 200, guardadas: 1 });
   assert.deepEqual(await registrar('app.tentare.marta', 'centro', false), { estado: 403, guardadas: 0 });
+});
+
+test('registrar el iPad no retira el iPhone de la misma persona; en la app de las alumnas se retiran los abandonados', async () => {
+  await registrar('app.tentare.manager', 'centro', false);
+  assert.equal(retiradas, 0);
+  await registrar('app.tentare', null, true);
+  assert.equal(retiradas, 1);
 });

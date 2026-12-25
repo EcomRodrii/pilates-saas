@@ -106,7 +106,9 @@ export async function POST(req: NextRequest) {
   // confirma la suya cada día al abrirse (`renovarSuscripcionPush`), así que
   // una que lleva 7 días sin confirmarse ya no es de una instalación viva.
   // Best-effort: si falla, la suscripción nueva ya está guardada.
-  if (b.userAgent) {
+  // «Tentare Manager» no: su `userAgent` es el mismo en el iPhone y en el iPad de una persona, y el que solo se usa para
+  // leer avisos se quedaba sin ellos a la semana. Los tokens que ya no valen los retira el envío (Apple contesta 410).
+  if (b.userAgent && !deManager) {
     const haceUnaSemana = new Date(Date.now() - SUSCRIPCION_ABANDONADA_MS).toISOString();
     await admin.from('push_subscription').delete()
       .eq('user_id', user.userId).eq('studio_id', b.studioId).eq('user_agent', b.userAgent)

@@ -76,7 +76,14 @@ export function PuenteNativo({ fondoOscuro = false }: { fondoOscuro?: boolean } 
     // `marcarNavegacionDesdeFuera`: en un arranque en frío, `/app` no pisa este destino.
     void alPulsarAviso((aviso) => {
       // Los avisos del equipo enlazan al panel o a la app del estudio: en Manager, a su pantalla de Manager.
-      if (esAppManager(navigator.userAgent)) { r.push(rutaDeManagerDelAviso(aviso.ruta)); return; }
+      if (esAppManager(navigator.userAgent)) {
+        const destino = rutaDeManagerDelAviso(aviso.ruta);
+        marcarNavegacionDesdeFuera();
+        // En un arranque en frío la portada ya puede estar yéndose a Hoy: solo otra carga completa manda sobre esa.
+        if (window.location.pathname === '/manager') window.location.replace(destino);
+        else r.push(destino);
+        return;
+      }
       const boton = accionDeBotonIos(aviso.accion, aviso.datos);
       if (boton && 'nada' in boton) return;
       if (boton) { dejarAccionPendiente(boton.pendiente); marcarNavegacionDesdeFuera(); r.push(boton.ruta); return; }

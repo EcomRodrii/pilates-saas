@@ -248,3 +248,21 @@ test('la app de un estudio solo lleva los avisos de su estudio (o de su cadena),
   assert.deepEqual(suscripcionesDelAviso([cadena], new Set(['s-norte', 's-sur']), new Set(['app.tentare.cupo-001'])), [cadena]);
   assert.deepEqual(suscripcionesDelAviso([cadena], new Set(['s-sur']), new Set(['app.tentare.cupo-001'])), []);
 });
+
+test('canal PUSH: lo que invita a elegir plan no sale por Tentare Manager; lo demás del equipo, sí', async () => {
+  const vapid = webpush.generateVAPIDKeys();
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = vapid.publicKey; process.env.VAPID_PRIVATE_KEY = vapid.privateKey;
+  try {
+    const { db } = adminFalso([{ id: 'ipad', endpoint: `apns://app.tentare.manager/${'a'.repeat(64)}`, p256dh: '', auth: '', failure_count: 0 }]);
+    const motivo = async (deepLink: string) => (await CANALES.PUSH!.enviar({
+      admin: db as never,
+      notificacion: { id: 'n1', studioId: 's', priority: 'ALTA', title: 't', body: 'b', deepLink, eventType: 'x' } as never,
+      destinatario: { role: 'PROPIETARIO', userId: 'u' } as never,
+    })).error ?? '';
+    assert.match(await motivo('/suscripcion'), /sin suscripción push para este estudio/);
+    // Pasa el filtro: lo único que falta aquí es la clave de Apple.
+    assert.match(await motivo('/cobros'), /avisos de la app de iOS sin configurar/);
+  } finally {
+    delete process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY;
+  }
+});
