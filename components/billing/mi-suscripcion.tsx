@@ -8,7 +8,7 @@
 // Es dinero: ningún cambio se anuncia hasta que el servidor lo confirma, y antes de pagar se
 // enseña lo que Stripe dice que se cobrará (vista previa) y cuándo.
 
-import { MOTIVOS_BAJA, ayudaDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
+import { AYUDA_PLAN_Y_COSTE, MOTIVOS_BAJA, ayudaDeBaja } from '@/lib/billing/mi-suscripcion/motivos';
 import { useCallback, useEffect, useState } from 'react';
 import { CreditCard, Download, Loader2 } from 'lucide-react';
 import {
@@ -128,7 +128,7 @@ export function MiSuscripcion({
 
   const a = d.acciones;
   const verEstudio = a.pasarAEstudio && !ocultarEstudio;
-  const ayuda = ayudaDeBaja(motivo, { cambiarAAnual: a.cambiarAAnual, plan: d.plan, impago: d.estado === 'impago', esCadena: d.esCadena });
+  const ayuda = ayudaDeBaja(motivo);
   const previaLista = previa && !('error' in previa) ? previa : null;
 
   return (
@@ -202,7 +202,7 @@ export function MiSuscripcion({
       )}
       {error && <p role="alert" className="mt-3 text-[13px] text-destructive">{error}</p>}
       <p className="mt-3 text-[12.5px] text-muted-foreground">
-        Bajar de plan o pasar de anual a mensual se programa para el final del periodo desde «Facturas, tarjeta y cambio de plan», sin ningún cobro.
+        {AYUDA_PLAN_Y_COSTE}
       </p>
 
       <div className="mt-6 border-t border-border pt-5">

@@ -96,7 +96,10 @@ test.describe('Mi suscripción', () => {
     await page.getByRole('button', { name: 'Cancelar suscripción' }).click();
     const dialogo = page.getByRole('dialog');
     await dialogo.getByRole('radio', { name: 'El precio' }).check();
-    await expect(dialogo).toContainText('Con el pago anual te ahorras dos meses');
+    await expect(dialogo).toContainText('Si necesitas ajustar tu plan o resolver el coste, puedes contactar con soporte. También puedes continuar con la baja.');
+    await expect(dialogo).not.toContainText(/ahorras|bajar de plan/);
+    // La ayuda no frena la baja: el botón sigue disponible.
+    await expect(page.getByRole('button', { name: 'Sí, cancelar al final del periodo' })).toBeEnabled();
     await expect(dialogo.getByRole('textbox')).toHaveCount(0);
     await page.getByRole('button', { name: 'Sí, cancelar al final del periodo' }).click();
     await expect.poll(() => m.baja).toEqual([{ accion: 'programar', motivo: 'precio' }]);

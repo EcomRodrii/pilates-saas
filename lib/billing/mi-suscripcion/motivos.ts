@@ -17,18 +17,13 @@ export function motivoDeBaja(v: unknown): { codigo: CodigoMotivoBaja; texto: str
   return MOTIVOS_BAJA.find((m) => m.codigo === v) ?? MOTIVOS_BAJA[MOTIVOS_BAJA.length - 1];
 }
 
+/** Lo único que se promete sobre plan y precio: el portal de Stripe no deja cambiar de plan. */
+export const AYUDA_PLAN_Y_COSTE = 'Si necesitas ajustar tu plan o resolver el coste, puedes contactar con soporte.';
+
 /** Ayuda bajo el motivo elegido. Solo lo que ya se puede hacer hoy: ni ofertas ni descuentos. */
-export function ayudaDeBaja(
-  codigo: string, o: { cambiarAAnual: boolean; plan?: string | null; impago?: boolean; esCadena?: boolean },
-): string | null {
+export function ayudaDeBaja(codigo: string): string | null {
   switch (codigo) {
-    case 'precio': {
-      // BASE ya es el plan de pago más barato; con impago no se cambia de plan; una cadena no baja desde aquí.
-      const puedeBajar = !o.esCadena && !o.impago && !!o.plan && o.plan !== 'BASE';
-      const bajar = 'bajar de plan desde «Facturas, tarjeta y cambio de plan»';
-      if (o.cambiarAAnual) return `Con el pago anual te ahorras dos meses${puedeBajar ? `, y puedes ${bajar}` : ''}.`;
-      return puedeBajar ? `Puedes ${bajar}.` : null;
-    }
+    case 'precio': return `${AYUDA_PLAN_Y_COSTE} También puedes continuar con la baja.`;
     case 'falta_funcion': return 'Escríbenos a soporte@tentare.app qué te falta: nos sirve para saber qué hacer primero.';
     case 'dificil': return 'Te ayudamos a dejarlo configurado: escríbenos a soporte@tentare.app.';
     case 'otra_herramienta': return 'Descarga tus datos antes de irte para llevártelos.';
