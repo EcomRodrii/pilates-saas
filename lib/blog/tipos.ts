@@ -21,7 +21,9 @@ export type BloqueBlog =
   | { t: 'lista'; items: string[]; ordenada?: boolean }
   /** Frase destacada: una idea del texto, sin atribuirla a nadie más. */
   | { t: 'cita'; texto: string }
-  | { t: 'nota'; titulo: string; texto: string };
+  | { t: 'nota'; titulo: string; texto: string }
+  /** Una de las tres fotos de disciplina, con su texto alternativo (components/soluciones/disciplinas/fotos.ts). */
+  | { t: 'foto'; disciplina: 'pilates' | 'yoga' | 'barre' };
 
 export interface SeccionBlog {
   /** Ancla en kebab-case. Sale en el índice de contenidos. */

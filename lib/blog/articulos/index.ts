@@ -8,9 +8,10 @@ import porQue from './por-que-decidi-construir-tentare.ts';
 import barcelona from './construir-una-startup-tecnologica-desde-barcelona.ts';
 import retos from './los-retos-de-emprender-con-23-anos.ts';
 import saas from './como-construir-un-producto-saas-desde-cero.ts';
+import fitnessBoutique from './software-fitness-boutique-pilates-yoga-barre.ts';
 import pilates from './tecnologia-y-digitalizacion-en-el-sector-del-pilates.ts';
 
-export const ARTICULOS_BLOG_TODOS: readonly ArticuloBlog[] = [quienEs, porQue, barcelona, retos, saas, pilates];
+export const ARTICULOS_BLOG_TODOS: readonly ArticuloBlog[] = [quienEs, porQue, barcelona, retos, saas, pilates, fitnessBoutique];
 
 const esPublicado = (a: ArticuloBlog): a is ArticuloBlogPublicado => a.estado === 'publicado';
 const esBorrador = (a: ArticuloBlog): a is ArticuloBlogBorrador => a.estado === 'borrador';

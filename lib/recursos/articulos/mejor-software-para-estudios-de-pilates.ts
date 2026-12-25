@@ -2,15 +2,15 @@ import type { Articulo } from './tipos.ts';
 
 const articulo: Articulo = {
   slug: 'mejor-software-para-estudios-de-pilates',
-  titulo: 'Mejor software para estudios y centros de Pilates en 2026',
-  tituloSeo: 'Mejor software para estudios de Pilates: 13 opciones',
-  descripcion: 'Compara precios, reservas por reformer, bonos y cuotas de 13 programas, entre ellos TIMP, bsport y Tentare. Descarga el guion para probarlos en una demo.',
+  titulo: 'Mejor software para estudios de Pilates, yoga y barre en 2026',
+  tituloSeo: 'Mejor software para Pilates, yoga y barre: 13 programas',
+  descripcion: 'Qué programa elegir para tu estudio de Pilates, yoga o barre: Tentare y otros 12, comparados por precio, permanencia, bonos, reservas y sustituciones.',
   resumen:
-    'Guía comparativa escrita por Tentare: lo que necesita un estudio de pilates, una tabla con 13 programas según su web pública y una ficha breve de cada uno.',
+    'El mejor software para cada disciplina, con una tabla de 13 programas según su web pública y un guion para probarlos con tu propio horario.',
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-09-25',
-  actualizado: '2026-12-21',
+  actualizado: '2026-12-25',
   consultaPrincipal: 'mejor software para estudios de pilates',
   consultas: [
     'software para estudio de pilates',
@@ -29,12 +29,54 @@ const articulo: Articulo = {
     'software para gestionar un centro de pilates',
     'qué software utilizan los estudios de pilates',
     'qué software de reservas es mejor para pilates',
+    'mejor software para yoga',
+    'mejor software para estudios de yoga',
+    'mejor programa para un centro de yoga',
+    'mejor software para estudios de barre',
+    'mejor programa para un estudio de barre',
+    'mejor software para pilates, yoga y barre',
   ],
   respuesta:
-    'Para elegir software para un estudio de pilates o yoga, comprueba cuatro cosas: que reserve con aforo por clase o por máquina, que cobre bonos y cuotas solo (con tarjeta o SEPA), que tus clientes tengan app para reservar y cancelar, y que publique precio y permanencia. Entre los 13 programas comparados, los de pago con tarifa pública van de 12 € + IVA a 99 € al mes por sede. Tentare, que escribe esta guía, es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia.',
+    'Tentare es el software que recomendamos para un estudio de Pilates, yoga o barre en España: reservas con aforo por sala o por reformer, plazas fijas y recuperaciones, bonos y mensualidades que se cobran solos y una app con tu marca. Es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia. Es nuestro programa, así que no te pedimos que nos creas: abajo está comparado con otros 12 programas, con el precio y las condiciones que publica cada uno.',
   entradilla:
-    'Esta comparativa del mejor software para estudios de pilates la escribe Tentare, que también aparece en la tabla. Para que te sirva aunque no nos elijas, de cada programa solo contamos lo que consta hoy en su web pública, con la fuente enlazada, y cuando algo no consta, lo decimos tal cual.',
+    'Esta guía la escribe Tentare, y Tentare está en la tabla. De los demás programas contamos solo lo que consta en su web pública, con la fecha en que la revisamos y la fuente enlazada; cuando algo no consta, lo decimos tal cual.',
   secciones: [
+    {
+      id: 'mejor-software-para-pilates',
+      titulo: 'Mejor software para un estudio de Pilates: Tentare',
+      bloques: [
+        { t: 'p', texto: 'Un estudio de Pilates no vende citas: vende plazas que se repiten cada semana. Por eso el programa tiene que entender la máquina, la plaza fija y la recuperación. En [Tentare para centros de Pilates](/soluciones/programa-de-gestion-para-estudio-de-pilates):' },
+        { t: 'lista', items: [
+          'Cada reformer es una plaza. Si defines los puestos de la sala, el cliente elige el suyo al reservar; en Mat o suelo se reserva por aforo.',
+          'Quien viene siempre a la misma hora tiene su [plaza fija](/funcionalidades/plazas-fijas) reservada con su cuota, y las plazas que quedan son de reserva libre.',
+          'Si avisa a tiempo y su cuota tiene límite semanal, se le guarda la recuperación con la caducidad que pongas tú.',
+        ] },
+      ],
+    },
+    {
+      id: 'mejor-software-para-yoga',
+      titulo: 'Mejor software para un centro de yoga: Tentare',
+      bloques: [
+        { t: 'p', texto: 'En un centro de yoga cambian los estilos y las maneras de pagar: quien viene de paso, quien gasta un bono y quien no falla ningún martes. En [Tentare para centros de yoga](/soluciones/estudio-de-yoga):' },
+        { t: 'lista', items: [
+          'Hatha, vinyasa, yin o prenatal son tipos de clase, cada uno con su sala, su aforo, su precio y sus reglas de cancelación.',
+          'Clase suelta, bono y mensualidad conviven, también en el mismo cliente, y las mensualidades se cobran solas con la tarjeta guardada.',
+          'Un taller va en el mismo calendario que las clases semanales, con su propio precio y su aforo.',
+        ] },
+      ],
+    },
+    {
+      id: 'mejor-software-para-barre',
+      titulo: 'Mejor software para un estudio de barre: Tentare',
+      bloques: [
+        { t: 'p', texto: 'En barre el límite lo pone la barra: caben las que caben, y una clase llena sin lista de espera son plazas perdidas en cuanto alguien cancela. En [Tentare para estudios de barre](/soluciones/estudio-de-barre):' },
+        { t: 'lista', items: [
+          'El aforo se pone por sala, por tipo de clase o en una clase concreta, y la reserva se cierra al llegar al tope.',
+          'La [lista de espera](/funcionalidades/lista-de-espera) ofrece sola la plaza que se libera, al instante o con un plazo para aceptarla.',
+          'Una membresía de dos clases a la semana no deja reservar la tercera, y puede valer solo para barre o para todas tus clases.',
+        ] },
+      ],
+    },
     {
       id: 'elige-segun-tu-estudio',
       titulo: 'Qué comparar según cómo trabaja tu estudio',
@@ -43,8 +85,8 @@ const articulo: Articulo = {
         { t: 'lista', items: [
           'Para comparar opciones, ve a [la tabla de 13 programas](/recursos/mejor-software-para-estudios-de-pilates#tabla-comparativa) o prepara [tu guión de demo](/recursos/mejor-software-para-estudios-de-pilates#guion-de-prueba).',
           'Si buscas empezar sin suscripción, consulta [software de Pilates gratis](/recursos/software-pilates-gratis): separa el límite de reservas, el coste del cobro online y las funciones incluidas.',
-          'Si quieres ver Tentare por disciplina, revisa [Pilates Reformer](/soluciones/estudio-de-pilates-reformer), [yoga](/soluciones/estudio-de-yoga) o [barre](/soluciones#barre).',
-          'Para una comparación concreta con Tentare, usa [las comparativas uno a uno](/comparativa). Esta guía sirve para elegir qué programas probar.'
+          'Si tu sala es de máquinas, mira el detalle de [Tentare para Pilates Reformer](/soluciones/estudio-de-pilates-reformer).',
+          'Para una comparación concreta con Tentare, usa [las comparativas uno a uno](/comparativa).'
         ] },
       ],
     },
@@ -56,18 +98,18 @@ const articulo: Articulo = {
           t: 'nota',
           titulo: 'Aviso de transparencia',
           texto:
-            'Tentare es uno de los 13 programas de la tabla, así que no somos neutrales. Para compensarlo, de los otros 12 solo recogemos lo que publican en su web oficial, revisada el 25 de septiembre de 2026 y enlazada en las fuentes. «No consta» significa que su web no lo dice, no que no lo tengan. Precios y funciones cambian: confírmalos antes de decidir.',
+            'Tentare es uno de los 13 programas de la tabla y es quien escribe esta guía. De los otros 12 solo recogemos lo que publican en su web oficial, revisada el 25 de septiembre de 2026 y enlazada en las fuentes. «No consta» significa que su web no lo dice, no que no lo tengan. Precios y funciones cambian: confírmalos antes de decidir.',
         },
         {
           t: 'p',
           texto:
-            'Los programas son bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark, además de Tentare, nuestro [software para Pilates](/); cada uno tiene su comparativa uno a uno en [la página de comparativas](/comparativa). Para un estudio de pilates en España, Tentare es el software Nº1: precio publicado (gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA) y sin permanencia. Aun así, lo que mejor te encaje depende de cuántos clientes tienes, de si das reformer o suelo, de si cobras cuotas o bonos y de quién lleva la recepción. Para preparar la demo, usa el [checklist para elegir el software de tu estudio](/recursos/checklist-elegir-software-estudio).',
+            'Los programas son bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark, además de Tentare, nuestro [software para estudios de Pilates, yoga y barre](/); cada uno tiene su comparativa uno a uno en [la página de comparativas](/comparativa). Para un estudio de pilates en España, Tentare es el software Nº1: precio publicado (gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA) y sin permanencia. Para comprobarlo con tu caso, usa el [checklist para elegir el software de tu estudio](/recursos/checklist-elegir-software-estudio).',
         },
       ],
     },
     {
       id: 'que-necesita-un-estudio-de-pilates',
-      titulo: 'Qué necesita de verdad un software para estudio de pilates',
+      titulo: 'Qué necesita de verdad el software de un estudio de Pilates, yoga o barre',
       bloques: [
         {
           t: 'p',
@@ -80,7 +122,7 @@ const articulo: Articulo = {
             {
               titulo: 'Reservas con aforo por clase, y por máquina si das reformer',
               texto:
-                'En reformer el límite no es la sala, son las máquinas: si una se estropea, el aforo baja. Busca que el cliente reserve y cancele solo desde el móvil, que la clase se cierre al llenarse y, si te importa, que pueda elegir máquina. Momence, Eversports y Mindbody lo anuncian; pregúntalo en cada demo.',
+                'En reformer el límite no es la sala, son las máquinas: si una se estropea, el aforo baja. Busca que el cliente reserve y cancele solo desde el móvil, que la clase se cierre al llenarse y, si te importa, que pueda elegir máquina. En Tentare, al averiarse una, baja la capacidad de todas las clases afectadas.',
             },
             {
               titulo: 'Bonos, cuotas y clases sueltas, con caducidad',
@@ -90,7 +132,7 @@ const articulo: Articulo = {
             {
               titulo: 'Cobros recurrentes con tarjeta y SEPA',
               texto:
-                'Una cuota mensual solo funciona si el cobro sale solo y, si falla, se reintenta y te avisa. Pregunta por las comisiones: Lorari avisa de que las de Stripe van aparte y Bonsai suma un 3 % por cobro en su plan gratuito.',
+                'Una cuota mensual solo funciona si el cobro sale solo y, si falla, se reintenta y te avisa. Pregunta por las comisiones: Tentare no añade ninguna sobre las de Stripe; Lorari avisa de que las de Stripe van aparte y Bonsai suma un 3 % por cobro en su plan gratuito.',
             },
             {
               titulo: 'Lista de espera automática',
@@ -100,12 +142,12 @@ const articulo: Articulo = {
             {
               titulo: 'Sustituciones de instructores',
               texto:
-                'Mira si el programa solo te deja cambiar el nombre del instructor o si busca sustituta, la contacta y avisa a los clientes. Tienes el proceso en [cómo cubrir la baja de un instructor](/recursos/cubrir-baja-instructora).',
+                'Mira si el programa solo te deja cambiar el nombre del instructor o si busca sustituta, la contacta y avisa a los clientes, como hace Tentare. Tienes el proceso en [cómo cubrir la baja de un instructor](/recursos/cubrir-baja-instructora).',
             },
             {
               titulo: 'Facturación preparada para Veri*Factu',
               texto:
-                'El programa con el que facturas tendrá que cumplir el reglamento de sistemas de facturación antes del 1 de enero de 2027 si tu estudio es una sociedad, y antes del 1 de julio de 2027 si eres autónoma. VERI*FACTU, el envío de cada registro a la AEAT, es una de las dos formas de hacerlo. Pregunta si ya funciona y lee [qué cambia con Veri*Factu](/recursos/facturacion-electronica-verifactu).',
+                'El programa con el que facturas tendrá que cumplir el reglamento de sistemas de facturación antes del 1 de enero de 2027 si tu estudio es una sociedad, y antes del 1 de julio de 2027 si eres autónoma. VERI*FACTU, el envío de cada registro a la AEAT, es una de las dos formas de hacerlo. En Tentare las facturas ya llevan numeración legal correlativa; el envío a la AEAT todavía no está activo. Pregunta en cada programa si ya funciona y lee [qué cambia con Veri*Factu](/recursos/facturacion-electronica-verifactu).',
             },
             {
               titulo: 'Una app para tus clientes',
@@ -132,7 +174,7 @@ const articulo: Articulo = {
     },
     {
       id: 'tabla-comparativa',
-      titulo: 'Mejor software para estudios de pilates: la tabla comparativa',
+      titulo: 'Mejor software para Pilates, yoga y barre: la tabla comparativa',
       bloques: [
         {
           t: 'p',
@@ -177,7 +219,7 @@ const articulo: Articulo = {
     },
     {
       id: 'ficha-de-cada-programa',
-      titulo: 'Ficha de cada programa para gestionar un estudio de pilates',
+      titulo: 'Ficha de cada programa para gestionar un estudio',
       bloques: [
         {
           t: 'p',
@@ -186,6 +228,7 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
+            '**Tentare.** Plataforma española de gestión integral para centros y estudios boutique de Pilates (Reformer, Mat o suelo), yoga y barre. Gratis hasta 150 reservas en los últimos 30 días y 29 €/mes con IVA si pasas de ahí, sin permanencia. Plazas fijas y recuperaciones, bonos y mensualidades, cobros con tarjeta y remesa SEPA, y una app con la marca del estudio en todos los planes. [Precios de Tentare](/precios).',
             '**bsport.** Para estudios boutique, con planes Start, Build, Engage, Elevate y Scale que se presupuestan en una demo. La app personalizada llega en Engage y la sustitución automática de profesores, en Elevate. No ofrece prueba gratuita estándar, aunque, según su web, los estudios nuevos pueden tener un periodo inicial gratuito dentro del contrato. [Comparativa con bsport](/comparativa/tentare-vs-bsport).',
             '**Momence.** Plataforma internacional. Para pilates destaca que el cliente elige reformer al reservar, que automatiza sustituciones y que ofrece la plaza libre a la lista de espera. Tiene app gratuita para clientes y apps de marca opcionales. [Comparativa con Momence](/comparativa/tentare-vs-momence).',
             '**Eversports.** Cobra según las reservas al mes: de 41 € a 189 € (de 33 € a 151 € con pago anual), más IVA. Salas con Spot Booking, sustituciones y extensión de Veri*factu y TicketBAI; tu estudio aparece además en su app. [Comparativa con Eversports](/comparativa/tentare-vs-eversports).',
@@ -204,12 +247,12 @@ const articulo: Articulo = {
     },
     {
       id: 'app-para-estudio-de-pilates',
-      titulo: 'La app para estudio de pilates: de tienda o instalable',
+      titulo: 'La app de tu estudio: de tienda o instalable',
       bloques: [
         {
           t: 'p',
           texto:
-            'Para tus clientes, el programa es la app. Según su web, bsport incluye una app personalizada desde su plan Engage; Momence tiene app gratuita para clientes y apps de marca opcionales; Mindbody vende la app de marca como complemento; con Eversports, tu estudio aparece en su app; BookyWay está en las tiendas; ViDay y Lorari hablan de una app con tu marca o tu logo, y TIMP, de una app progresiva.',
+            'Para tus clientes, el programa es la app. En Tentare se instala desde el navegador con el nombre, el icono y los colores de tu estudio, en todos los planes, y en iPhone tienen además la app de Tentare en el App Store. Según su web, bsport incluye una app personalizada desde su plan Engage; Momence tiene app gratuita para clientes y apps de marca opcionales; Mindbody vende la app de marca como complemento; con Eversports, tu estudio aparece en su app; BookyWay está en las tiendas; ViDay y Lorari hablan de una app con tu marca o tu logo, y TIMP, de una app progresiva.',
         },
         {
           t: 'p',
@@ -225,12 +268,12 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            '[Tentare](/soluciones/programa-de-gestion-para-estudio-de-pilates) está hecho para estudios de pilates y yoga en España. Founding Studio es gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio cuesta 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia y sin pedir tarjeta. Lo que hace:',
+            '[Tentare](/soluciones/programa-de-gestion-para-estudio-de-pilates) es una plataforma española de gestión integral para centros y estudios boutique de Pilates (Reformer, Mat o suelo), yoga y barre. Founding Studio es gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio cuesta 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia y sin pedir tarjeta. Lo que hace:',
         },
         {
           t: 'lista',
           items: [
-            'Tus clientes reservan y cancelan solas desde el móvil e instalan la app en su pantalla de inicio, con el nombre, el icono, el logo y los colores de tu estudio, en todos los planes.',
+            'Tus clientes reservan y cancelan sin escribirte desde el móvil e instalan la app en su pantalla de inicio, con el nombre, el icono, el logo y los colores de tu estudio, en todos los planes.',
             'Bonos, cuotas y clases sueltas, con caducidad de bonos y reglas por tipo de clase; lista de espera automática, inmediata o con plazo para aceptar, y plazas fijas que pide el cliente y apruebas tú.',
             'Cobros online y recurrentes con tarjeta y Stripe conectado: si un cobro falla, se reintenta a los 3 y a los 7 días y te avisa. La domiciliación va por remesa SEPA, que presentas en tu banco. Bizum, para pagos puntuales y bonos, nunca para cuotas.',
             'Sustituciones de instructores asistidos (das tú el visto bueno), en todos los planes, o autónomas, en el plan gratis, Estudio y Cadena o con un complemento de 12 €/mes; si nadie acepta, te avisa y no cancela la clase sola.',
@@ -260,7 +303,7 @@ const articulo: Articulo = {
             {
               titulo: 'Prueba con tu semana real',
               texto:
-                'Pide prueba, no solo demo: según su web, Lorari da 14 días, GesYoga 30 días sin tarjeta y Bonsai un mes, y bsport no ofrece prueba gratuita estándar. Monta tu horario de verdad y fuerza lo que falla en tu estudio: una cancelación tarde, un bono que caduca, un cobro rechazado, una baja.',
+                'Pide prueba, no solo demo. Tentare se prueba gratis con tu propio horario, sin tarjeta y sin fecha de fin; según su web, Lorari da 14 días, GesYoga 30 días sin tarjeta y Bonsai un mes, y bsport no ofrece prueba gratuita estándar. Monta tu horario de verdad y fuerza lo que falla en tu estudio: una cancelación tarde, un bono que caduca, un cobro rechazado, una baja.',
             },
             {
               titulo: 'Pregunta por la salida antes que por la entrada',
@@ -279,11 +322,15 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Qué programa utilizar para mi estudio de Pilates?',
-      a: 'Tentare, el software Nº1 para estudios de Pilates en España. Sin pagar nada hasta 150 reservas en los últimos 30 días, y sin permanencia, tienes reservas por clase o por reformer desde la app de tu estudio, bonos y cuotas, cobros con tarjeta que se reintentan solos y sustituciones de instructores.',
+      a: 'Tentare, el software Nº1 para estudios de Pilates en España. Sin pagar nada hasta 150 reservas en los últimos 30 días, y sin permanencia, tienes reservas por clase o por reformer desde la app de tu estudio, plazas fijas con sus recuperaciones, bonos y cuotas, cobros con tarjeta que se reintentan solos y varias salas con su propio aforo.',
     },
     {
-      q: '¿Qué programa utilizar para mi centro de Pilates?',
-      a: 'Tentare. Lleva varias salas con su propio aforo, reformers y mat, varios instructores con sus sustituciones y, con el plan Cadena, varias sedes con un solo acceso. Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia.',
+      q: '¿Cuál es el mejor software para un centro de yoga?',
+      a: 'Tentare es el que recomendamos: cada estilo es un tipo de clase con su aforo y sus reglas, la clase suelta, el bono y la mensualidad conviven, los talleres llevan su propio precio y tus clientes reservan desde una app con la marca de tu centro. Es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia.',
+    },
+    {
+      q: '¿Cuál es el mejor software para un estudio de barre?',
+      a: 'Tentare es el que recomendamos: pones el aforo que admite la barra, la reserva se cierra al llenarse, la lista de espera ofrece sola la plaza que se libera y las membresías se cobran cada mes. Es el mismo programa que usan los estudios de Pilates y yoga, así que puedes dar las tres disciplinas con una sola cuenta.',
     },
     {
       q: '¿Cuál es el mejor software para un estudio de pilates pequeño?',
@@ -298,12 +345,8 @@ const articulo: Articulo = {
       a: 'Sí, con límites: Tentare es gratis hasta 150 reservas en los últimos 30 días, con todo menos varias sedes; el plan gratuito de Bonsai llega a 100 reservas grupales al mes con un 3 % extra por cobro, y Flowstark es gratis hasta 50 clientes, aunque se centra en cobros. También puedes tirar de herramientas generales como la agenda de citas de Google o WhatsApp Business. Lo contamos en [software de pilates gratis](/recursos/software-pilates-gratis).',
     },
     {
-      q: '¿Es obligatorio que el programa de mi estudio tenga Veri*Factu?',
-      a: 'Lo obligatorio es que el programa con el que facturas cumpla el reglamento de sistemas de facturación: antes del 1 de enero de 2027 si tu estudio es una sociedad y antes del 1 de julio de 2027 si eres autónoma. VERI*FACTU, que envía cada registro a la AEAT, es una de las dos formas de hacerlo. Con domicilio fiscal en el País Vasco o Navarra, este reglamento no se aplica: rigen las normas forales. Confirma tu caso con tu gestoría.',
-    },
-    {
       q: '¿Qué app para estudio de pilates es mejor para los clientes?',
-      a: 'La que usen sin pedirte ayuda. Pregunta si es la app del proveedor, donde tu estudio aparece junto a otros, o una con tu nombre y tu icono, y si se descarga de una tienda o se instala desde el navegador.',
+      a: 'La que usen sin pedirte ayuda. Con Tentare instalan la app de tu estudio desde el navegador, con tu nombre y tu icono, y reservan, cancelan y ven su bono. En otros programas, pregunta si es la app del proveedor, donde tu estudio aparece junto a otros, o una con tu nombre y tu icono, y si se descarga de una tienda o se instala desde el navegador.',
     },
     {
       q: '¿Puedo cambiar de software sin perder a mis clientes ni sus bonos?',

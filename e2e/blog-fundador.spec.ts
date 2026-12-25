@@ -33,7 +33,8 @@ test('/blog: el listado, su canonical, su RSS y el artículo destacado llevan al
   const nodos = await jsonLd(page);
   expect(nodos.map((n) => n['@type'])).toEqual(expect.arrayContaining(['Blog', 'BreadcrumbList']));
   const blog = nodos.find((n) => n['@type'] === 'Blog');
-  expect(blog.blogPost).toHaveLength(1);
+  expect(blog.blogPost.length).toBeGreaterThanOrEqual(1);
+  expect(blog.blogPost.some((p: any) => String(p.url).endsWith(SLUG))).toBe(true);
   await expect(page.getByRole('link', { name: 'Sobre el autor' })).toHaveAttribute('href', '/blog/marcos-roca');
   await page.getByRole('link', { name: /quién es el fundador de Tentare/ }).first().click();
   await expect(page).toHaveURL(new RegExp(`${SLUG}$`));

@@ -61,14 +61,14 @@ test('los borradores no se filtran: ni meta, ni registro SEO, ni ruta, y llevan 
     assert.equal(paginaDe(urlArticuloBlog(b.slug)), undefined, `${b.slug}: no debe estar en el sitemap`);
     assert.ok(!rssBlog(ARTICULOS_BLOG_META).includes(b.slug));
   }
-  // Los seis temas pedidos por el fundador están preparados (uno publicado y el resto en borrador).
-  assert.equal(ARTICULOS_BLOG_TODOS.length, 6);
+  // Los seis temas pedidos por el fundador (uno publicado y el resto en borrador) y el artículo de presentación al sector (25-dic-2026).
+  assert.equal(ARTICULOS_BLOG_TODOS.length, 7);
 });
 
 test('todo enlace interno de un artículo lleva a una página que existe', () => {
   const existentes = new Set([...PAGINAS.map((p) => p.path), '/legal', '/blog/feed.xml', '/crear-estudio']);
   for (const a of ARTICULOS_BLOG) {
-    const textos = [a.entradilla, ...a.secciones.flatMap((s) => s.bloques.flatMap((b) => (b.t === 'lista' ? b.items : [(b as { texto: string }).texto])))];
+    const textos = [a.entradilla, ...a.secciones.flatMap((s) => s.bloques.flatMap((b) => (b.t === 'lista' ? b.items : 'texto' in b ? [b.texto] : [])))];
     const rutas = textos.flatMap((t) => [...t.matchAll(/\]\((\/[^)#]*)/g)].map((m) => m[1]));
     for (const r of [...rutas, ...(a.enlaces ?? [])]) assert.ok(existentes.has(r), `${a.slug}: enlaza a ${r}, que no existe`);
   }

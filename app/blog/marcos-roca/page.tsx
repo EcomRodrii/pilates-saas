@@ -44,7 +44,7 @@ export default function AutorPage() {
               <p className="bl-kicker">{AUTOR_BLOG.cargo}</p>
               <h1 className="bl-h1">{AUTOR_BLOG.nombre}</h1>
               <p className="bl-dek">
-                Fundador de Tentare, un software de gestión para estudios de Pilates y yoga en España. Escribe sobre emprendimiento, tecnología y cómo se construye un producto desde cero.
+                Fundador de Tentare, una plataforma española de gestión para centros de Pilates, yoga y barre. Escribe sobre emprendimiento, tecnología y cómo se construye un producto desde cero.
               </p>
               <ul className="bl-datos">
                 <li>{AUTOR_BLOG.ciudad}, {AUTOR_BLOG.pais}</li>
@@ -82,7 +82,7 @@ export default function AutorPage() {
             <div>
               <div className="bl-prosa">
                 <p>
-                  Tentare es un software de gestión para estudios de Pilates y yoga en España: reservas, cobros, bonos y la gestión del equipo, en un solo panel y con una app con la marca de cada estudio para sus clientes.
+                  Tentare es una plataforma española de gestión integral para centros de Pilates, yoga y barre: reservas, cobros, bonos y la gestión del equipo, en un solo panel y con una app con la marca de cada estudio para sus clientes.
                 </p>
               </div>
               <ul className="bl-datos-lista">

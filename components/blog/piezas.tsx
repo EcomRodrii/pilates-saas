@@ -5,6 +5,7 @@ import { AUTOR_BLOG, RUTA_AUTOR } from '@/lib/blog/autor';
 import { categoriaBlog } from '@/lib/blog/categorias';
 import type { BloqueBlog } from '@/lib/blog/tipos';
 import { fechaLargaBlog, fechaArticuloBlog, urlArticuloBlog, type ArticuloBlogMeta } from '@/lib/blog/util';
+import { DISCIPLINAS, rutaDisciplina } from '@/components/soluciones/disciplinas/fotos';
 import { Avatar } from './Retrato';
 
 export function Ld({ data }: { data: object }) {
@@ -37,6 +38,17 @@ export function BloqueBlogVista({ b }: { b: BloqueBlog }) {
     }
     case 'cita':
       return <blockquote><TextoMarcado texto={b.texto} /></blockquote>;
+    case 'foto': {
+      const f = DISCIPLINAS[b.disciplina];
+      const [chico, grande] = f.anchos;
+      const srcset = (ext: 'avif' | 'webp') => `${rutaDisciplina(b.disciplina, chico, ext)} ${chico}w, ${rutaDisciplina(b.disciplina, grande, ext)} ${grande}w`;
+      return (
+        <picture className="bl-foto">
+          <source type="image/avif" srcSet={srcset('avif')} sizes="360px" />
+          <img src={rutaDisciplina(b.disciplina, chico, 'webp')} srcSet={srcset('webp')} sizes="360px" width={f.ancho} height={f.alto} alt={f.alt} loading="lazy" decoding="async" />
+        </picture>
+      );
+    }
     case 'nota':
       return <aside className="bl-nota"><p><strong>{b.titulo}</strong><TextoMarcado texto={b.texto} /></p></aside>;
   }

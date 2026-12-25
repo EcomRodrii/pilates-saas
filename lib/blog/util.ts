@@ -28,7 +28,7 @@ export function textoDeSecciones(secciones: readonly SeccionBlog[]): string {
     for (const b of s.bloques) {
       if (b.t === 'p' || b.t === 'cita') partes.push(textoPlanoBlog(b.texto));
       else if (b.t === 'lista') partes.push(...b.items.map(textoPlanoBlog));
-      else partes.push(b.titulo, textoPlanoBlog(b.texto));
+      else if (b.t === 'nota') partes.push(b.titulo, textoPlanoBlog(b.texto));
     }
   }
   return partes.join(' ');
