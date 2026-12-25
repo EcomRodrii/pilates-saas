@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reconciliarPush, duenoDe, anotarDueno, entraAhora } from './push-dueno.ts';
@@ -122,4 +123,13 @@ test('volver el foco no es entrar; otra cuenta, o la misma iniciando sesión de 
     [true, false, true, true],
   );
   assert.equal(entraAhora('alumna', sesion('b', '3')), true);
+});
+
+test('cerrar sesión no depende de un trozo sin descargar (sin red, `import()` falla)', () => {
+  for (const f of ['lib/auth-context.tsx', 'lib/widget/usar-auth-widget.ts', 'lib/widget/usar-datos-widget.ts']) {
+    const codigo = readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+    const salida = codigo.match(/(async function signOut\(\)|const logout = )[\s\S]*?\.auth\.signOut\(/)?.[0];
+    assert.ok(salida, f);
+    assert.doesNotMatch(salida.replace(/\/\/.*$/gm, ''), /import\(/, f);
+  }
 });

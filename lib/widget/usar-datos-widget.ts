@@ -6,6 +6,7 @@ import { apartadasPorSesion, type AforoApartado } from '@/lib/booking-logic';
 import { construirSlots, type FiltrosSlots } from '@/lib/reservar/construir-slots';
 import { useSesionWidget } from '@/lib/widget/usar-sesion-widget';
 import { supabasePortal } from '@/lib/db/supabase-portal';
+import { soltarPushDelPortal } from '@/lib/notifications/push-client';
 import type {
   Sesion, TipoClase, Sala, Instructor, Spot, Reserva, Suscripcion, PlanTarifa, Socio,
   SustitucionConfirmadaPublica,
@@ -303,8 +304,8 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
   }, [socia, datos.studioId, recargar, baseUrl]);
 
   const logout = useCallback(async () => {
-    await import('@/lib/notifications/push-client').then((m) => m.soltarPushDelPortal(baseUrl,
-      async () => (await supabasePortal.auth.getSession()).data.session?.access_token)).catch(() => undefined);
+    await soltarPushDelPortal(baseUrl,
+      async () => (await supabasePortal.auth.getSession()).data.session?.access_token).catch(() => undefined);
     await supabasePortal.auth.signOut({ scope: 'local' });
     refrescarSesion();
   }, [refrescarSesion, baseUrl]);
