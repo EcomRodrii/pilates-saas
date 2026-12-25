@@ -25,7 +25,7 @@ type Dpa = {
 };
 
 const AJUSTES: { clave: keyof Politica; titulo: string; detalle: string }[] = [
-  { clave: 'bloquearMenores', titulo: 'No admitir altas de menores de 18 años', detalle: 'Las altas piden la fecha de nacimiento o que se declare «tengo 18 años o más» (el equipo lo confirma en las altas manuales). Es una declaración: no se verifica ninguna identidad.' },
+  { clave: 'bloquearMenores', titulo: 'No admitir altas de menores de 18 años', detalle: 'Las altas piden la fecha de nacimiento o que se declare «tengo 18 años o más» (el equipo lo confirma en las altas manuales). Es una declaración: no se verifica ninguna identidad. Si lo desactivas, esa declaración deja de aparecer en el alta, la reserva y el portal; los términos y la privacidad se siguen aceptando igual.' },
   { clave: 'saludDesactivada', titulo: 'No guardar datos de salud', detalle: 'Se cierra el guardado de valoraciones, cuestionarios, condiciones y notas de progreso. El historial existente se conserva y se puede consultar y suprimir.' },
   { clave: 'iaDesactivada', titulo: 'No usar IA con datos de clientes', detalle: 'Se apagan el asistente, la redacción automática y el análisis de importaciones que envían datos a un proveedor de IA.' },
   { clave: 'exigirEvidenciaMandato', titulo: 'Exigir evidencia del mandato SEPA para remesar', detalle: 'No se genera la remesa mientras algún mandato vigente no tenga registrada la evidencia del mandato firmado ligada a sus datos actuales.' },
@@ -125,7 +125,7 @@ export default function ProteccionDatosPage() {
           {AJUSTES.map(a => (
             <div key={a.clave} className="flex items-start justify-between gap-4 border-t border-border pt-3 first-of-type:border-t-0 first-of-type:pt-0">
               <div className="min-w-0">
-                <p className="text-[14px] font-medium">{a.titulo}</p>
+                <p className="text-[14px] font-medium">{a.titulo}{pol[a.clave] && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Activado</span>}</p>
                 <p className="text-[12.5px] text-muted-foreground">{a.detalle}</p>
                 {a.clave === 'bloquearMenores' && !pol.bloquearMenores && (
                   <label className="mt-2 flex items-start gap-2 text-[12.5px]">
@@ -136,11 +136,10 @@ export default function ProteccionDatosPage() {
               </div>
               <Button
                 type="button" variant={pol[a.clave] ? 'default' : 'outline'}
-                aria-pressed={pol[a.clave]}
                 disabled={guardando === a.clave || (a.clave === 'bloquearMenores' && !pol.bloquearMenores && !confirmaEdad)}
                 onClick={() => void cambiar(a.clave, !pol[a.clave])}
               >
-                {pol[a.clave] ? 'Activado' : 'Activar'}
+                {pol[a.clave] ? 'Desactivar' : 'Activar'}
               </Button>
             </div>
           ))}
