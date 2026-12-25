@@ -49,9 +49,9 @@ export default function Soporte() {
       </p>
 
       <p>
-        Si trabajas en un estudio, desde Tentare Manager: <strong>Más → Ajustes → Borrar mi cuenta</strong>. Te
-        escribimos al correo de tu cuenta para confirmarlo y se borra en un mes como máximo. Las clases y los registros
-        del estudio se quedan en el estudio.
+        Si trabajas en un estudio, desde Tentare Manager: <strong>Más → Ajustes → Borrar mi cuenta</strong>. Se
+        borra en un mes como máximo y te avisamos por correo. Si llevas el estudio, antes te escribimos para decidir qué
+        pasa con él. Las clases y los registros del estudio se quedan en el estudio.
       </p>
 
       <h2>Que un estudio borre tus datos</h2>

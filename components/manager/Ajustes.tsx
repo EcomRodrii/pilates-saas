@@ -105,7 +105,7 @@ function BorrarCuenta() {
           </button>
         </li>
       </Seccion>
-      {resultado === 'enviada' && <p role="status" className="gm-nota">Petición enviada. Te escribiremos al correo de tu cuenta y quedará borrada en un mes como máximo.</p>}
+      {resultado === 'enviada' && <p role="status" className="gm-nota">Petición enviada. Quedará borrada en un mes como máximo y te avisaremos por correo.</p>}
       {resultado === 'fallo' && <p role="alert" className="gm-nota" data-error>No se ha podido enviar. Inténtalo otra vez o escribe a soporte@tentare.app.</p>}
       <HojaAcciones
         confirmar
@@ -113,7 +113,7 @@ function BorrarCuenta() {
         titulo="¿Borrar tu cuenta?"
         sub={sesion.rol === 'PROPIETARIO'
           ? `Llevas ${sesion.estudio}: antes hay que decidir qué pasa con el estudio. Te escribiremos al correo de tu cuenta para hacerlo contigo.`
-          : `Te escribiremos al correo de tu cuenta para confirmarlo. Las clases y los registros de ${sesion.estudio} se quedan en el estudio.`}
+          : `Quedará borrada en un mes como máximo y te avisaremos por correo. Las clases y los registros de ${sesion.estudio} se quedan en el estudio.`}
         acciones={[{ texto: 'Pedir el borrado', peligro: true, alElegir: () => { void pedir(); } }]}
         alCerrar={() => setAbierta(false)}
       />
