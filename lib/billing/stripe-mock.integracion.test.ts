@@ -578,7 +578,7 @@ test('2n · Bono sin clase de una INVITADA (solo email): no usa el ancla, nadie 
   assert.equal(peticiones('POST', '/v1/payment_intents').length, 0);
 });
 
-test('2r · Bono sin ficha con el correo confirmado (app): se cobra a ese correo y mirando sus otros cobros', { skip: omitir }, async () => {
+test('2r · Con sesión, sin ficha y sin clase: no se crea ningún cobro', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES });
   db.tablas.socios.length = 0;
   db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
@@ -588,10 +588,8 @@ test('2r · Bono sin ficha con el correo confirmado (app): se cobra a ese correo
   const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
     method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioEmail: USUARIO.email, socioNombre: 'Cliente', mayorDeEdad: true }, headers: BEARER,
   });
-  sinRechazos(r, db);
-  assert.equal(r.status, 200, contexto(r, db));
-  unaPeticion('POST', '/v1/payment_intents', r, db);
-  assert.ok(peticiones('GET', '/v1/checkout/sessions').length >= 1, 'mira los cobros web de ese correo');
+  assert.equal(r.status, 403, contexto(r, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 0);
 });
 
 test('2s · Bono pagado sin cuenta desde la hoja y sin entregar: confirmado el correo, no se paga otra vez', { skip: omitir }, async () => {

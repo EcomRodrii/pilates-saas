@@ -357,8 +357,9 @@ export async function POST(req: NextRequest) {
     const usuario = conPaso.usuario;
     emailDeSesion = usuario.email?.toLowerCase() ?? null;
     socioId = await socioAutenticado(usuario.userId, body.studioId);
-    // Sin ficha y sin `socioId` en el body es la visitante que acaba de confirmar su correo: sigue como invitada.
-    if (!socioId && body.socioId) {
+    // Sin ficha y sin `socioId` en el body, y CON clase, es la visitante que acaba de confirmar su correo: sigue
+    // como invitada. Sin clase no se admite.
+    if (!socioId && (body.socioId || !body.sesionId)) {
       return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
     }
     // Con ficha: si el estudio pide sus preguntas y le falta alguna, no se cobra.
