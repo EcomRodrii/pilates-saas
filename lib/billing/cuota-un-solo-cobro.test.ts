@@ -430,13 +430,14 @@ const viejo = (o: Partial<SesionDeCuota> = {}) => sesion('viejo', {
   metadata: { studioId: 'st', planId: 'bono', socioId: 'so-1' }, payment_status: 'paid', created: HACE(3), amount_total: 5000, ...o,
 });
 
-async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripciones?: Fila[]; rota?: string; cobroActual?: string | null; soloEstePlan?: boolean; correo?: string; socioId?: null; emailVerificado?: string } = {}) {
+async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripciones?: Fila[]; rota?: string; cobroActual?: string | null; soloEstePlan?: boolean; correo?: string; socioId?: null; emailVerificado?: string; rechaza?: { correo: string; code: string; param?: string } } = {}) {
   const s = o.s ?? viejo();
   const pedidas: unknown[] = [];
   const stripe: SesionesStripe = {
     // Como Stripe: con fecha mínima, y con el filtro por correo si se pide.
     async *list(params) {
       pedidas.push(params);
+      if (o.rechaza && params.customer_details?.email === o.rechaza.correo) throw Object.assign(new Error('Stripe'), o.rechaza);
       const suyo = !params.customer_details || params.customer_details.email === s.customer_email;
       if (params.status === 'complete' && s.created! >= params.created.gte && suyo) yield s;
     },
@@ -495,4 +496,17 @@ test('bono web atascado SIN ficha: el correo confirmado lo encuentra, otro corre
   assert.equal((await mirarViejo({ s, socioId: null, emailVerificado: 'otra@example.com' })).previo, 'libre');
   // Entregado (tiene su recibo): comprar un segundo bono es legítimo.
   assert.equal((await mirarViejo({ s, socioId: null, emailVerificado: EMAIL, recibos: [{ id: idsDe(s.id).reciboId, studio_id: 'st' }] })).previo, 'libre');
+});
+
+test('un correo de ficha que Stripe no admite no impide comprar; otro fallo del listado sigue sin dejar', async () => {
+  const mal = 'ana@example.com.';
+  const rechaza = { correo: mal, code: 'email_invalid', param: 'customer_details[email]' };
+  const s = viejo({ metadata: { studioId: 'st', planId: 'bono' }, customer_email: EMAIL });
+  // Sin nada pendiente en el correo bueno: se compra. Con un bono atascado en él: no.
+  assert.equal((await mirarViejo({ correo: mal, rechaza, emailVerificado: EMAIL, recibos: [{ id: idsDe(s.id).reciboId, studio_id: 'st' }] })).previo, 'libre');
+  assert.equal((await mirarViejo({ correo: mal, rechaza, emailVerificado: EMAIL })).previo, 'ya-pagada');
+  // Solo el correo de la ficha, y mal escrito: no hay pago que buscar con él.
+  assert.equal((await mirarViejo({ correo: mal, rechaza })).previo, 'libre');
+  assert.equal((await mirarViejo({ correo: mal, rechaza: { correo: mal, code: 'rate_limit' } })).previo, 'no-se-sabe');
+  assert.equal((await mirarViejo({ correo: mal, rechaza: { correo: mal, code: 'email_invalid', param: 'otro' } })).previo, 'no-se-sabe');
 });

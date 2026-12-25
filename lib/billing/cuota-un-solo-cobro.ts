@@ -245,32 +245,39 @@ export async function cerrarCobrosAnterioresDeCuota(
       }
       for (const correo of correos) {
         let vistas = 0;
-        for await (const s of sesiones.list({
-          status: 'complete', created: { gte: ahoraS - DIAS_BONO_SIN_ENTREGAR * 86_400 }, limit: 100,
-          customer_details: { email: correo }, expand: ['data.payment_intent.latest_charge'],
-        }, opciones)) {
-          if (++vistas > TECHO_SESIONES_DE_CUOTA) break;
-          if (s.payment_status !== 'paid' || !s.created || s.created >= created.gte || !esSuya(s)) continue;
-          const pi = typeof s.payment_intent === 'object' ? s.payment_intent : null;
-          if (typeof pi?.latest_charge === 'object' && pi.latest_charge?.refunded === true) continue;
-          const { data: recibo, error } = await admin.from('recibos').select('id')
-            .eq('id', idsDe(s.id).reciboId).eq('studio_id', p.studioId).maybeSingle();
-          if (error) return 'no-se-sabe';
-          if (recibo) continue;
-          if (ficha) {
-            const { data: dado, error: errDado } = await admin.from('suscripciones').select('id')
-              .eq('studio_id', p.studioId).eq('socio_id', ficha).eq('plan_id', p.planId)
-              .gte('fecha_inicio', hoyEnEstudio(new Date(s.created * 1000)));
-            if (errDado) return 'no-se-sabe';
-            // La entrega de OTRA compra online (`sus-web-…`) es de su propio pago: no salda este.
-            const propia = idsDe(s.id).suscripcionId;
-            if (dado?.some((d) => d.id === propia || !String(d.id).startsWith('sus-web-'))) continue;
+        try {
+          for await (const s of sesiones.list({
+            status: 'complete', created: { gte: ahoraS - DIAS_BONO_SIN_ENTREGAR * 86_400 }, limit: 100,
+            customer_details: { email: correo }, expand: ['data.payment_intent.latest_charge'],
+          }, opciones)) {
+            if (++vistas > TECHO_SESIONES_DE_CUOTA) break;
+            if (s.payment_status !== 'paid' || !s.created || s.created >= created.gte || !esSuya(s)) continue;
+            const pi = typeof s.payment_intent === 'object' ? s.payment_intent : null;
+            if (typeof pi?.latest_charge === 'object' && pi.latest_charge?.refunded === true) continue;
+            const { data: recibo, error } = await admin.from('recibos').select('id')
+              .eq('id', idsDe(s.id).reciboId).eq('studio_id', p.studioId).maybeSingle();
+            if (error) return 'no-se-sabe';
+            if (recibo) continue;
+            if (ficha) {
+              const { data: dado, error: errDado } = await admin.from('suscripciones').select('id')
+                .eq('studio_id', p.studioId).eq('socio_id', ficha).eq('plan_id', p.planId)
+                .gte('fecha_inicio', hoyEnEstudio(new Date(s.created * 1000)));
+              if (errDado) return 'no-se-sabe';
+              // La entrega de OTRA compra online (`sus-web-…`) es de su propio pago: no salda este.
+              const propia = idsDe(s.id).suscripcionId;
+              if (dado?.some((d) => d.id === propia || !String(d.id).startsWith('sus-web-'))) continue;
+            }
+            p.alEncontrarPagado?.({
+              canal: 'web', referencia: s.id, sesionClaseId: s.metadata?.sesionId ?? null, creadoS: s.created,
+              cobrado: true, atascado: true, importeCentimos: s.amount_total ?? null,
+            });
+            return 'ya-pagada';
           }
-          p.alEncontrarPagado?.({
-            canal: 'web', referencia: s.id, sesionClaseId: s.metadata?.sesionId ?? null, creadoS: s.created,
-            cobrado: true, atascado: true, importeCentimos: s.amount_total ?? null,
-          });
-          return 'ya-pagada';
+        } catch (e) {
+          // El correo de la ficha llega sin validar. Si Stripe no lo admite como correo, se pasa al siguiente: tumbar
+          // la comprobación dejaría sin poder comprar a quien ha entrado con uno bueno. Cualquier otro fallo, no.
+          const { code, param } = e as { code?: string; param?: string };
+          if (code !== 'email_invalid' || param !== 'customer_details[email]') throw e;
         }
       }
     }
