@@ -58,10 +58,14 @@
 
 /* ── Solución: tarjetas por tipo de estudio ── */
 .hx-sol { display: grid; gap: 20px; max-width: 1320px; margin: 0 auto; padding: 20px 20px 24px; }
-.hx-sol-destacada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: center; padding: clamp(28px, 4vw, 56px); border-radius: 32px; background: var(--lf-verde-hondo); color: #fff; }
-.hx-sol-destacada .hx-area-texto > p { color: rgba(255, 255, 255, .82); }
-.hx-sol-destacada h2 { font-size: clamp(2rem, 1.2rem + 2vw, 3rem); }
-.hx-sol-destacada .hx-area-escena { min-height: 400px; background: linear-gradient(155deg, #1f4b34, #17402b); }
+/* Las tres disciplinas: la foto entera sobre blanco, apoyada en el borde del texto. */
+.hx-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.hx-tres-foto { height: clamp(320px, 31vw, 430px); padding-top: 28px; background: #fff; border: 1px solid var(--lf-tarjeta); border-bottom: 0; border-radius: 28px 28px 0 0; overflow: hidden; }
+.hx-tres-foto img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: right bottom; transition: transform 1.2s cubic-bezier(.22, 1, .36, 1); transform-origin: right bottom; }
+.hx-tres-card--yoga .hx-tres-foto img { object-position: center bottom; transform-origin: center bottom; }
+.hx-tres-card:hover .hx-tres-foto img { transform: scale(1.03); }
+.hx-tres-mas { margin: clamp(36px, 5vw, 72px) 0 8px; font-size: clamp(1.9rem, 1.2rem + 1.8vw, 2.75rem); font-weight: 500; line-height: 1.12; letter-spacing: -.02em; }
+.hx-tres h2 { font-size: clamp(1.6rem, 1.1rem + 1.2vw, 2.1rem); font-weight: 500; line-height: 1.1; letter-spacing: -.022em; }
 .hx-sol-malla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .hx-sol-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; background: var(--lf-tarjeta); transition: transform .6s cubic-bezier(.22, 1, .36, 1), box-shadow .6s cubic-bezier(.22, 1, .36, 1); }
 .hx-sol-card:hover { transform: translateY(-5px); box-shadow: 0 28px 44px -28px rgba(20, 60, 40, .4); }
@@ -129,7 +133,7 @@
   .hx-faq-lista details[open] .hx-faq-mas { transform: rotate(180deg); }
 }
 @media (max-width: 1000px) {
-  .hx-area, .hx-sol-destacada, .hx-igual, .hx-faq { grid-template-columns: minmax(0, 1fr); }
+  .hx-area, .hx-tres, .hx-igual, .hx-faq { grid-template-columns: minmax(0, 1fr); }
   .hx-area--inversa .hx-area-escena { order: 0; }
   .hx-area-escena { min-height: 400px; }
   .hx-sol-malla { grid-template-columns: minmax(0, 1fr); }

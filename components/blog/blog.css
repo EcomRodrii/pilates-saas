@@ -112,6 +112,9 @@
 .bl-cuerpo strong { font-weight: 600; }
 .bl-cuerpo a { color: var(--w-olive); text-decoration: underline; text-underline-offset: 3px; }
 .bl-cuerpo blockquote { margin: 1.6em 0; padding: 2px 0 2px 22px; border-left: 3px solid var(--w-olive); font-size: clamp(1.25rem, 1.1rem + .6vw, 1.5rem); line-height: 1.4; letter-spacing: -.01em; font-weight: 500; }
+/* Las fotos ya van sobre blanco: sin marco ni fondo. `multiply` funde ese blanco con el casi blanco de la página. */
+.bl-foto { display: block; margin: 1.2em 0 1.6em; }
+.bl-foto img { display: block; width: auto; max-width: 100%; height: clamp(300px, 46vw, 420px); margin-inline: auto; mix-blend-mode: multiply; }
 .bl-cuerpo aside.bl-nota { margin: 1.6em 0; padding: 18px 22px; border-radius: var(--w-r-control, 14px); background: var(--w-sand-claro, #DCE8E1); }
 .bl-cuerpo aside.bl-nota p { margin: 0; font-size: 1rem; line-height: 1.6; }
 .bl-cuerpo aside.bl-nota strong { display: block; margin-bottom: 4px; }

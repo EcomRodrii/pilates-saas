@@ -52,7 +52,7 @@ export function softwareApplicationLd() {
     url: BASE_URL,
     publisher: { '@id': ID_ORGANIZACION },
     description:
-      'Software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España: reservas online y lista de espera, app con la marca del estudio para los clientes, bonos, cuotas y cobros, calendario por salas y gestión del equipo.',
+      'Tentare es una plataforma española de gestión integral para centros y estudios boutique de Pilates (Reformer, Mat o suelo), yoga y barre. Centraliza las reservas online, las plazas fijas, las recuperaciones, las membresías y los bonos, los cobros recurrentes, la facturación, el equipo y la app con la que reservan los clientes.',
     inLanguage: 'es-ES',
     image: `${BASE_URL}/compartir/software-gestion-estudios-pilates-yoga-barre.jpg`,
     screenshot: imagenLd(imagenesDePagina('/')[0]),
@@ -60,16 +60,18 @@ export function softwareApplicationLd() {
     // ni «próximamente»; ver lib/frozen-features.ts).
     featureList: [
       'Reservas online por clase y por reformer, con lista de espera',
-      'App con el nombre, el logo y los colores del estudio',
+      'Plazas fijas semanales y recuperaciones según las reglas del estudio',
       'Bonos, cuotas mensuales y cobros con tarjeta con reintento, y remesa SEPA para el banco',
+      'App con el nombre, el logo y los colores del estudio',
       'Facturas con numeración legal',
       'Calendario por salas',
       'Importación desde Excel y otros programas, con acta y botón de deshacer',
       'Asistente «Pregúntale a Tentare»: consulta datos y prepara clases, salas, eventos y citas con confirmación',
+      'Varias sedes con un solo acceso y los datos separados',
       'Gestión de instructores, disponibilidad y sustituciones con tu visto bueno',
     ],
-    keywords: 'software para estudios de Pilates, software para estudios de yoga, software para estudios de barre, programa para centros de Pilates, yoga y barre',
-    audience: { '@type': 'Audience', audienceType: 'Estudios y centros de Pilates, yoga y barre' },
+    keywords: 'programa para centros de Pilates, programa para centros de yoga, programa para estudios de barre, software de gestión para estudios de Pilates, yoga y barre',
+    audience: { '@type': 'Audience', audienceType: 'Centros y estudios boutique de Pilates, yoga y barre' },
 
     // TODO: añadir `aggregateRating` ({ '@type': 'AggregateRating', ratingValue,
     // reviewCount }) en cuanto haya reseñas reales del SOFTWARE Tentare

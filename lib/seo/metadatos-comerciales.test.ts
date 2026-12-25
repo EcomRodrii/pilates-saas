@@ -6,7 +6,7 @@ import { PAGINAS, paginaDe, type PaginaSeo } from './paginas.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Título y descripción de las páginas COMERCIALES (Ronda 1 de la revisión de la
-// landing, 19-oct-2026): la home, /funcionalidades y sus 17, /soluciones y sus 5,
+// landing, 19-oct-2026): la home, /funcionalidades y sus 17, /soluciones y sus 6,
 // /comparativa y sus 13, /precios, /glosario y el índice de /recursos.
 //
 // Lo que fija, y por qué:
@@ -83,7 +83,7 @@ test('hay páginas comerciales que medir (y son las que deben ser)', () => {
   }
   assert.equal(COMERCIALES.filter((p) => p.path.startsWith('/funcionalidades/')).length, 22);
   // La quinta, «Abrir un estudio», desde la fase 2.3 de la web (20-oct-2026).
-  assert.equal(COMERCIALES.filter((p) => p.path.startsWith('/soluciones/')).length, 5);
+  assert.equal(COMERCIALES.filter((p) => p.path.startsWith('/soluciones/')).length, 6);
   assert.equal(COMERCIALES.filter(esDeComparativa).length, 13);
 });
 
@@ -110,7 +110,7 @@ test('las páginas de conversión terminan la descripción en la acción real', 
   // verdad (Founding Studio es gratis y se empieza sin tarjeta). Solo donde la
   // página existe para que alguien empiece; las de detalle de función describen
   // lo que hacen y no llevan llamada.
-  for (const path of ['/', '/precios', '/funcionalidades/reservas-online', '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-pilates-reformer', '/soluciones/programa-de-gestion-para-estudio-de-pilates']) {
+  for (const path of ['/', '/precios', '/funcionalidades/reservas-online', '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-barre', '/soluciones/estudio-de-pilates-reformer', '/soluciones/programa-de-gestion-para-estudio-de-pilates']) {
     const p = paginaDe(path)!;
     assert.match(p.descripcion, /Empieza gratis(, sin tarjeta)?\.$/, `${path}: ${p.descripcion}`);
   }

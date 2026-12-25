@@ -41,7 +41,7 @@ export const AUTOR_BLOG = {
   especialidades: ['Emprendimiento', 'Tecnología', 'SaaS', 'Startups', 'Desarrollo de producto', 'Negocios'],
   /** Los temas del JSON-LD `knowsAbout`: solo lo que de verdad hace o escribe. */
   conoceDe: [
-    'Software de gestión para estudios de Pilates y yoga',
+    'Software de gestión para estudios de Pilates, yoga y barre',
     'Desarrollo de producto SaaS',
     'Emprendimiento',
     'Startups',

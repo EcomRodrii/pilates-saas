@@ -30,11 +30,11 @@ function Mark({ v, label }: { v: Verdict; label: string }) {
 
 /**
  * Lo que distingue a Tentare frente a cualquiera de la lista. Solo cosas que el
- * producto hace hoy. «Pilates y yoga», no «solo Pilates»: desde el 6-oct-2026 el
- * producto se presenta para las dos disciplinas (decisión del fundador).
+ * producto hace hoy. «Pilates, yoga y barre», no «solo Pilates»: desde el 25-dic-2026
+ * el producto se presenta para las tres disciplinas (decisión del fundador).
  */
 const POR_QUE = [
-  { titulo: 'Pensado para Pilates y yoga', texto: 'Plaza por reformer, plazas fijas, bonos y lista de espera pensados para tu estudio, no para un gimnasio.' },
+  { titulo: 'Pensado para Pilates, yoga y barre', texto: 'Plaza por reformer, plazas fijas, bonos y lista de espera pensados para tu estudio, no para un gimnasio.' },
   { titulo: 'Si falta una instructora, Tentare busca quién la sustituya', texto: 'Propone una sustituta y, con tu visto bueno, la contacta y avisa a tus clientes. Sin llamadas ni grupos de WhatsApp.' },
   { titulo: 'Cobras tú, sin comisión', texto: 'La tarjeta, directa a tu cuenta con Stripe; la domiciliación, con la remesa SEPA para tu banco. Tentare no se queda nada de cada cobro.' },
 ];
@@ -42,7 +42,7 @@ const POR_QUE = [
 /** La columna de Tentare del resumen: la misma en las trece comparativas.
  *  Founding Studio es gratis desde el 15-oct-2026 y ya no hay prueba de 7 días. */
 const TENTARE_RESUMEN = {
-  queEs: 'Software de gestión para estudios de Pilates, Yoga y Barre, hecho en España',
+  queEs: 'Plataforma española de gestión integral para centros de Pilates, yoga y barre',
   precio: `${GRATIS_CON_LIMITES}; ${SI_PASAS} con IVA`,
   permanencia: 'Sin permanencia: mes a mes',
   prueba: 'Sin prueba: se empieza gratis, sin tarjeta',

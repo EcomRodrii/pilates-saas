@@ -436,9 +436,9 @@ export const PAGINAS: PaginaSeo[] = [
   },
   {
     path: '/precios',
-    titulo: 'Precios: software para estudios de Pilates y yoga | Tentare',
+    titulo: 'Precios: software para Pilates, yoga y barre | Tentare',
     descripcion:
-      'Sin permanencia: Founding Studio gratis hasta 150 reservas al mes (si pasas, 29 €/mes), Estudio 79 € y Cadena 249 €. Empieza gratis.',
+      'Sin permanencia: Founding Studio gratis hasta 150 reservas en los últimos 30 días (si pasas, 29 €/mes), Estudio 79 € y Cadena 249 €. Empieza gratis.',
     grupo: 'software',
     etiqueta: 'Precios',
     resumen: 'Tres planes, precio público, sin permanencia y Founding Studio gratis.',
@@ -449,15 +449,15 @@ export const PAGINAS: PaginaSeo[] = [
   },
   {
     path: '/funcionalidades',
-    titulo: 'Funcionalidades: software para Pilates y yoga | Tentare',
+    titulo: 'Funciones: software para Pilates, yoga y barre | Tentare',
     descripcion:
-      'Todo lo que hace Tentare, área por área: reservas, lista de espera, salas, instructores, sustituciones, bonos, cobros, facturación, fichas e informes.',
+      'Todo lo que hace Tentare, área por área: reservas, plazas fijas, lista de espera, bonos, membresías, cobros, facturación, app con tu marca, equipo e informes.',
     grupo: 'funcionalidades',
     etiqueta: 'Funcionalidades',
     resumen: 'El mapa completo del producto, área por área.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: '2026-12-21',
+    actualizado: '2026-12-25',
     relacionadas: ['/precios', '/comparativa', '/recursos'],
   },
   ...FUNCIONALIDADES,
@@ -548,7 +548,7 @@ export const PAGINAS: PaginaSeo[] = [
     // decían «13 comparados» y competían por la misma búsqueda.
     titulo: 'Comparativa: 13 programas de software para Pilates | Tentare',
     descripcion:
-      'bsport, Eversports, Mindbody, TIMP, Lorari, Bonsai y 7 más frente a Tentare: precio publicado, permanencia, sustituciones y Veri*Factu, con fuente y fecha.',
+      'bsport, Eversports, Mindbody, TIMP, Lorari, Bonsai y 7 más frente a Tentare: precio publicado, permanencia, app con tu marca y funciones, con fuente y fecha.',
     grupo: 'software',
     etiqueta: 'Comparativa',
     resumen: 'Tentare frente a las trece plataformas con las que más se compara.',
@@ -568,19 +568,19 @@ export const PAGINAS: PaginaSeo[] = [
   // competidor concreto — ver docs/SEO-AI-MASTERPLAN.md §28.
   ...([
     ['tentare-vs-mindbody', 'Mindbody', ['/funcionalidades/cobros-recurrentes', '/seguridad'],
-      'Mindbody publica desde 99 € al mes por ubicación; el resto de planes, a consultar. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia), punto por punto.'],
+      'Mindbody publica desde 99 € al mes por ubicación; el resto de planes, a consultar. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia), punto por punto.'],
     ['tentare-vs-bsport', 'bsport', ['/funcionalidades/sustituciones', '/funcionalidades/facturacion'],
-      'bsport no publica precios: hay que pedir presupuesto. Compáralo con Tentare (gratis hasta 150 reservas al mes, sin permanencia) en sustituciones y funciones.'],
+      'bsport no publica precios: hay que pedir presupuesto. Compáralo con Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia), función por función.'],
     ['tentare-vs-momence', 'Momence', ['/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion'],
-      'Momence no publica precios: pide hablar con ellos. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia): cobros y funciones, punto por punto.'],
+      'Momence no publica precios: pide hablar con ellos. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia): cobros y funciones, punto por punto.'],
     ['tentare-vs-timp', 'TIMP', ['/funcionalidades/sustituciones', '/funcionalidades/cobros-recurrentes'],
-      'TIMP publica desde 50 €/mes para un profesional (no consta si incluye IVA). Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia), punto por punto.'],
+      'TIMP publica desde 50 €/mes para un profesional (no consta si incluye IVA). Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia), punto por punto.'],
     ['tentare-vs-eversports', 'Eversports', ['/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion'],
-      'Eversports publica desde 33 €/mes (anual) o 41 €/mes (mensual), sin IVA y según reservas. Frente a Tentare (gratis hasta 150 reservas al mes), punto por punto.'],
+      'Eversports publica desde 33 €/mes (anual) o 41 €/mes (mensual), sin IVA y según reservas. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días), punto por punto.'],
     ['tentare-vs-lorari', 'Lorari', ['/funcionalidades/sustituciones', '/funcionalidades/facturacion'],
-      'Lorari: 16 €/mes + IVA mes a mes, o 12 € pagando el año (hasta 50 alumnos). Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia).'],
+      'Lorari: 16 €/mes + IVA mes a mes, o 12 € pagando el año (hasta 50 alumnos). Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia).'],
     ['tentare-vs-bonsai', 'Bonsai', ['/funcionalidades/facturacion', '/funcionalidades/sustituciones'],
-      'Bonsai: plan gratis (con un 3 % extra por cobro) o desde 29 €/mes + IVA con pago anual. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia), punto por punto.'],
+      'Bonsai: plan gratis (con un 3 % extra por cobro) o desde 29 €/mes + IVA con pago anual. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia), punto por punto.'],
     // Estos 5 no salieron de una lista genérica de "competidores conocidos"
     // como los 8 de arriba — son los que de verdad aparecen en el SERP español
     // para "gestión pilates"/"gestión centros de pilates", las 2 únicas
@@ -589,15 +589,15 @@ export const PAGINAS: PaginaSeo[] = [
     // en su web pública — donde no se encontró un dato, la fila dice
     // "no encontrada"/"no especifica", nunca se asumió.
     ['tentare-vs-viday', 'ViDay', ['/funcionalidades/sustituciones', '/precios'],
-      'ViDay publica desde 39 €/mes (plan Individual), IVA no incluido. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia), punto por punto.'],
+      'ViDay publica desde 39 €/mes (plan Individual), IVA no incluido. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia), punto por punto.'],
     ['tentare-vs-gesyoga', 'GesYoga', ['/funcionalidades/sustituciones', '/precios'],
-      'GesYoga publica desde 12 €/mes (plan Personal), IVA no incluido. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia): funciones y límites.'],
+      'GesYoga publica desde 12 €/mes (plan Personal), IVA no incluido. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia): funciones y límites.'],
     ['tentare-vs-bookyway', 'BookyWay', ['/funcionalidades/sustituciones', '/funcionalidades/facturacion'],
-      'BookyWay no tiene suscripción: 1,50 € por usuario adicional tras 30 días. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia), punto por punto.'],
+      'BookyWay no tiene suscripción: 1,50 € por usuario adicional tras 30 días. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia), punto por punto.'],
     ['tentare-vs-deporweb', 'DeporWeb', ['/funcionalidades/sustituciones', '/precios'],
-      'DeporWeb no publica precios. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia): reservas por reformer, sustituciones y facturación.'],
+      'DeporWeb no publica precios. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia): plaza por reformer, aforos y app con tu marca.'],
     ['tentare-vs-flowstark', 'Flowstark', ['/funcionalidades/sustituciones', '/precios'],
-      'Flowstark es gratis hasta 50 clientes o 19 €/mes + impuestos. Frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia), punto por punto.'],
+      'Flowstark es gratis hasta 50 clientes o 19 €/mes + impuestos. Frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia), punto por punto.'],
   ] as const).map(([slug, nombre, relacionadasFuncionalidad, descripcion]): PaginaSeo => ({
     path: `/comparativa/${slug}`,
     // Lo que se busca de un competidor es su precio y su alternativa («bsport
@@ -638,7 +638,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/comparativa/tentare-vs-glofox',
     titulo: '¿Glofox merece la pena? Precios y alternativa para Pilates',
     descripcion:
-      'Glofox: precio publicado (en dólares), permanencia, plaza por reformer y sustitución de instructores, frente a Tentare (gratis hasta 150 reservas al mes, sin permanencia).',
+      'Glofox: precio publicado (en dólares), permanencia, plaza por reformer y app con tu marca, frente a Tentare (gratis hasta 150 reservas en los últimos 30 días, sin permanencia).',
     grupo: 'software',
     etiqueta: 'Tentare vs Glofox',
     prioridad: 0.7,
@@ -661,26 +661,37 @@ export const PAGINAS: PaginaSeo[] = [
     relacionadas: ['/comparativa', '/precios', '/recursos/checklist-elegir-software-estudio', '/recursos/mejor-software-para-estudios-de-pilates'],
   },
   {
-    // Página única, no un árbol de 15 funcionalidades en paralelo: nace sin
-    // ningún estudio de yoga real usando Tentare todavía y sin lógica de
-    // negocio específica de yoga (el motor de reservas/bonos/cobros es
-    // agnóstico de disciplina, verificado en `tipos_clase`; lo único
-    // yoga-específico que existe de verdad hoy es que Tentare Network ya
-    // trata 'yoga' como especialidad propia — `ESPECIALIDADES_NETWORK` en
-    // `lib/network/catalogo.ts`). Ampliar a más páginas cuando haya
-    // demanda real que lo justifique, no antes — mismo criterio que ya se
-    // aplicó a `/soluciones/cambiar-de-software`.
+    // Las TRES páginas principales por disciplina (decisión del fundador, 25-dic-2026):
+    // Pilates (`programa-de-gestion-para-estudio-de-pilates`), yoga (esta) y barre. Una
+    // por disciplina y no una por búsqueda: «programa», «software», «app de reservas» o
+    // «bonos» de cada disciplina las responde la misma página, no páginas casi iguales.
+    // El motor de reservas, bonos y cobros es el mismo para las tres (`tipos_clase`): las
+    // páginas no prometen funciones exclusivas de ninguna.
     path: '/soluciones/estudio-de-yoga',
-    titulo: 'Software para estudios de yoga: reservas y bonos | Tentare',
+    titulo: 'Programa para Centros y Estudios de Yoga | Tentare',
     descripcion:
-      'Reservas, bonos, mensualidades y cobros automáticos para tu estudio de yoga, con app con tu marca. Empieza gratis, sin tarjeta.',
+      'Organiza clases, talleres, bonos, membresías, reservas y pagos automáticos de tu centro de yoga, con una app con tu marca. Empieza gratis, sin tarjeta.',
     grupo: 'soluciones',
-    etiqueta: 'Estudio de Yoga',
-    resumen: 'Reservas, bonos y sustituciones para tu estudio de yoga.',
-    prioridad: 0.6,
+    etiqueta: 'Centro de yoga',
+    resumen: 'Clases, talleres, bonos y membresías de tu centro de yoga.',
+    prioridad: 0.8,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-07',
-    relacionadas: ['/funcionalidades/bonos-y-membresias', '/funcionalidades/app-para-alumnas', '/soluciones/estudio-de-pilates-reformer', '/recursos/como-abrir-un-estudio-de-yoga', '/recursos/checklist-elegir-software-estudio'],
+    actualizado: '2026-12-25',
+    relacionadas: ['/funcionalidades/bonos-y-membresias', '/soluciones/estudio-de-barre', '/soluciones/programa-de-gestion-para-estudio-de-pilates', '/recursos/como-abrir-un-estudio-de-yoga'],
+  },
+  {
+    // Antes barre era solo un apartado de /soluciones (`#barre`), que sigue y enlaza esta página.
+    path: '/soluciones/estudio-de-barre',
+    titulo: 'Programa para Centros y Estudios de Barre | Tentare',
+    descripcion:
+      'Controla el aforo de cada clase, la lista de espera, las membresías y las reservas online de tu estudio de barre, con tu marca. Empieza gratis, sin tarjeta.',
+    grupo: 'soluciones',
+    etiqueta: 'Estudio de barre',
+    resumen: 'El aforo de cada clase, la lista de espera y las membresías de tu estudio de barre.',
+    prioridad: 0.8,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-25',
+    relacionadas: ['/funcionalidades/lista-de-espera', '/funcionalidades/bonos-y-membresias', '/soluciones/estudio-de-yoga', '/soluciones/programa-de-gestion-para-estudio-de-pilates'],
   },
   // Para quien VA A ABRIR (fase 2.3 de la web, 20-oct-2026): la intención es la
   // del programa con el que abrir, no la de cómo se abre (eso es la guía de
@@ -719,20 +730,20 @@ export const PAGINAS: PaginaSeo[] = [
     relacionadas: ['/funcionalidades/calendario-y-salas', '/funcionalidades/lista-de-espera', '/funcionalidades/plazas-fijas', '/recursos/precios-reformer-mat'],
   },
   {
-    // La búsqueda «programa de gestión para un estudio de pilates en España»
-    // (11-oct-2026): hasta entonces ninguna página la respondía; la home se
-    // queda «software para estudios de Pilates».
+    // LA página de Pilates (25-dic-2026). Nació para «programa de gestión para un
+    // estudio de pilates en España» (11-oct-2026) y conserva su URL. La home es la
+    // marca y las tres disciplinas; la de Reformer, el detalle de las máquinas.
     path: '/soluciones/programa-de-gestion-para-estudio-de-pilates',
-    titulo: 'Programa de gestión para estudios de Pilates en España',
+    titulo: 'Programa para Centros de Pilates y Reformer | Tentare',
     descripcion:
-      'Gestiona plazas fijas de Reformer, clases de suelo, bonos y cuotas. Calcula si superas las 150 reservas en los últimos 30 días. Empieza gratis, sin tarjeta.',
+      'Reservas por reformer, plazas fijas, recuperaciones, mensualidades y cobros en una sola plataforma, con una app con tu marca. Empieza gratis, sin tarjeta.',
     grupo: 'soluciones',
-    etiqueta: 'Programa de gestión',
-    resumen: 'El programa que lleva el estudio entero: reservas, bonos, cobros, facturas y equipo.',
+    etiqueta: 'Centro de Pilates',
+    resumen: 'El centro entero: reservas, plazas fijas, recuperaciones, mensualidades y cobros.',
     prioridad: 0.8,
     changeFrequency: 'monthly',
-    actualizado: '2026-12-23',
-    relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion', '/recursos/checklist-elegir-software-estudio'],
+    actualizado: '2026-12-25',
+    relacionadas: ['/funcionalidades/plazas-fijas', '/funcionalidades/cobros-recurrentes', '/soluciones/estudio-de-pilates-reformer', '/comparativa'],
   },
   // Índice de /soluciones: hasta el 23-sep era un 404 aunque colgaran de él
   // tres páginas.
@@ -752,20 +763,20 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/soluciones',
     titulo: 'Soluciones: Pilates, yoga y barre | Tentare',
     descripcion:
-      'Gestión para estudios de Pilates (Reformer, Mat o suelo), yoga, barre y wellness: reservas, aforos, bonos y cuotas. Cómo configurarlo y precio público.',
+      'Un programa para tu centro de Pilates (Reformer, Mat o suelo), yoga o barre: reservas, plazas fijas, membresías y cobros. Elige tu caso y mira el precio.',
     grupo: 'soluciones',
     etiqueta: 'Soluciones',
     resumen: 'Tentare según el tipo de estudio.',
     prioridad: 0.6,
     changeFrequency: 'monthly',
-    actualizado: '2026-12-21',
-    relacionadas: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/soluciones/abrir-un-estudio', '/funcionalidades/multi-centro', '/soluciones/cambiar-de-software'],
+    actualizado: '2026-12-25',
+    relacionadas: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-barre', '/soluciones/estudio-de-pilates-reformer', '/soluciones/abrir-un-estudio', '/funcionalidades/multi-centro', '/soluciones/cambiar-de-software'],
   },
   {
     path: '/recursos',
     titulo: 'Guías: gestionar un estudio de Pilates y yoga | Tentare',
     descripcion:
-      'Guías prácticas para propietarios de estudios de Pilates y yoga: ocupación, precios, sustituciones, retención y la parte administrativa que nadie te contó.',
+      'Guías prácticas para estudios de Pilates, yoga y barre: ocupación, precios, sustituciones, retención y la parte administrativa que nadie te contó.',
     grupo: 'recursos',
     etiqueta: 'Recursos',
     resumen: 'Guías prácticas de gestión, sin humo.',
@@ -793,7 +804,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/blog',
     titulo: 'Blog del fundador de Tentare: emprendimiento y tecnología | Tentare',
     descripcion:
-      'El blog personal de Marcos Roca Rodríguez, fundador de Tentare: emprendimiento, tecnología, startups y cómo se construye un software para estudios de Pilates y yoga.',
+      'El blog personal de Marcos Roca Rodríguez, fundador de Tentare: emprendimiento, tecnología, startups y cómo se construye un software para Pilates, yoga y barre.',
     grupo: 'blog',
     etiqueta: 'Blog del fundador',
     resumen: 'Emprendimiento, tecnología y la construcción de Tentare, contados por su fundador.',
@@ -806,7 +817,7 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/blog/marcos-roca',
     titulo: 'Marcos Roca Rodríguez | Fundador de Tentare',
     descripcion:
-      'Marcos Roca Rodríguez es el fundador de Tentare, un software de gestión para estudios de Pilates y yoga en España. Tiene 23 años y trabaja desde Barcelona.',
+      'Marcos Roca Rodríguez es el fundador de Tentare, una plataforma de gestión para centros de Pilates, yoga y barre. Tiene 23 años y trabaja desde Barcelona.',
     grupo: 'blog',
     etiqueta: 'Marcos Roca Rodríguez',
     resumen: 'Quién es el fundador de Tentare y de qué escribe.',
@@ -859,13 +870,13 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/sobre-tentare',
     titulo: 'Qué es Tentare: producto, funciones y empresa',
     descripcion:
-      'Tentare es un software para estudios boutique de Pilates (Reformer, Mat o suelo), yoga, barre y wellness en España. Conoce sus funciones, precios, integraciones y quién está detrás.',
+      'Tentare es la plataforma española de gestión integral para centros de Pilates (Reformer, Mat o suelo), yoga y barre. Funciones, precios y quién está detrás.',
     grupo: 'software',
     etiqueta: 'Sobre Tentare',
     resumen: 'Quién hay detrás y cómo trabajamos.',
     prioridad: 0.5,
     changeFrequency: 'yearly',
-    actualizado: '2026-12-21',
+    actualizado: '2026-12-25',
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {

@@ -170,13 +170,13 @@ export const CTA = {
 } as const;
 
 // Los planes REALES (lib/billing/entitlements.ts → PLAN_INFO: Founding Studio 29 €, Estudio 79 €, Cadena 249 €). Founding Studio
-// es gratis hasta 150 reservas al mes. Las filas, solo lo que el producto cumple hoy.
+// es gratis hasta 150 reservas en los últimos 30 días. Las filas, solo lo que el producto cumple hoy.
 export const PRECIOS = {
   etiqueta: 'Planes y precios',
   titulo: 'Un plan para cada etapa de tu estudio.',
   planes: [
     {
-      nombre: 'Founding Studio', texto: 'Todo lo esencial, gratis hasta 150 reservas al mes.', precio: 'Gratis', periodo: '', boton: 'Empezar gratis', destacado: false,
+      nombre: 'Founding Studio', texto: 'Todo lo esencial, gratis hasta 150 reservas en los últimos 30 días.', precio: 'Gratis', periodo: '', boton: 'Empezar gratis', destacado: false,
       lista: ['Calendario de clases y salas', 'Reservas online con lista de espera', 'Cuotas, bonos y clases sueltas', 'Cobros con tarjeta', 'App de tus clientes con tu marca'],
     },
     {

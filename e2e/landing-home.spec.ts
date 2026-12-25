@@ -189,7 +189,7 @@ test('el héroe y la llamada final dicen lo que cuesta empezar: gratis hasta el 
   const lineas = page.locator('.lf-garantia');
   await expect(lineas).toHaveCount(2);
   for (const l of await lineas.all()) {
-    await expect(l).toContainText('Gratis hasta 150 reservas al mes');
+    await expect(l).toContainText('Gratis hasta 150 reservas en los últimos 30 días');
     await expect(l).toContainText('Sin tarjeta');
     await expect(l).toContainText('Sin permanencia');
   }

@@ -50,7 +50,7 @@ export default function BlogPage() {
               <p className="bl-kicker">Fundador de Tentare</p>
               <h1 className="bl-h1">Blog de {AUTOR_BLOG.nombre}</h1>
               <p className="bl-dek">
-                El blog del fundador de Tentare. Emprendimiento, tecnología, startups y cómo se construye un software para estudios de Pilates y yoga desde Barcelona.
+                El blog del fundador de Tentare. Emprendimiento, tecnología, startups y cómo se construye un software para estudios de Pilates, yoga y barre desde Barcelona.
               </p>
               <ul className="bl-datos">
                 <li><Link href={RUTA_AUTOR}>Sobre el autor</Link></li>

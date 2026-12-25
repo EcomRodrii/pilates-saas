@@ -1,5 +1,6 @@
 import { FOTOS, rutaFoto, type DatosFoto, type NombreFoto } from '../../components/home-nueva/fotos.ts';
 import { ANCHOS_PORTADA, portadaDe, rutaPortadaFuncion, solucionDe } from '../../components/funcionalidades/portadas.ts';
+import { DISCIPLINAS, disciplinaDe, rutaDisciplina, type Disciplina } from '../../components/soluciones/disciplinas/fotos.ts';
 import { CAPTURAS_APP, MEDIDAS_CAPTURA_APP, rutaCapturaApp } from '../../components/web/home/capturas-app.ts';
 import { BASE_URL, paginaDe, urlDe } from './paginas.ts';
 
@@ -31,6 +32,11 @@ const deFoto = (nombre: NombreFoto, descripcion?: string): ImagenWeb => {
   };
 };
 
+const deDisciplina = (d: Disciplina): ImagenWeb => {
+  const f = DISCIPLINAS[d];
+  return { url: `${BASE_URL}${rutaDisciplina(d, f.ancho, 'webp')}`, ancho: f.ancho, alto: f.alto, descripcion: f.alt, titulo: f.titulo, propia: false };
+};
+
 /** Los renders de public/producto/portadas/. */
 const MEDIDAS_OBJETO = { ancho: 880, alto: 440 };
 
@@ -49,6 +55,10 @@ export function imagenesDePagina(path: string): ImagenWeb[] {
       })),
     ];
   }
+  // Las páginas por disciplina: la foto de su portada, entera (la cuadrada es solo para tarjetas y miniaturas).
+  const disciplina = disciplinaDe(path);
+  if (disciplina) return [deDisciplina(disciplina)];
+  if (path === '/soluciones') return (Object.keys(DISCIPLINAS) as Disciplina[]).map(deDisciplina);
   const funcion = portadaDe(path);
   const imagen = (funcion ?? solucionDe(path))?.imagen;
   const lista: ImagenWeb[] = [];

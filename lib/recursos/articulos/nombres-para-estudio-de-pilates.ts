@@ -432,7 +432,7 @@ const articulo: Articulo = {
   cta: {
     titulo: 'Con el nombre elegido, abre tu estudio en Tentare',
     texto:
-      'Tus clientes reservan desde el móvil e instalan la app de tu estudio con tu nombre y tu icono. Gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
+      'Tus clientes reservan desde el móvil e instalan la app de tu estudio con tu nombre y tu icono. Gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia.',
   },
   revision: [
     'Antes de publicar, pasar las 117 ideas por el Localizador de Marcas de la OEPM para descartar coincidencias con marcas conocidas del sector.',
