@@ -1,6 +1,6 @@
 'use client';
 
-import { FileSignature, HeartPulse, ListChecks, ListPlus, PenLine, ShoppingBag, Sparkles, Tag } from 'lucide-react';
+import { FileSignature, HeartPulse, ListChecks, ListPlus, PenLine, ShieldCheck, ShoppingBag, Sparkles, Tag } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { hayPenalizacionConfigurada } from '@/lib/configuracion/penalizacion-activa';
 import {
@@ -15,7 +15,8 @@ import { TabCuestionarioSalud } from '@/components/configuracion/tab-cuestionari
 import { TabEtiquetas } from '@/components/configuracion/tab-etiquetas';
 import { listaDeEtiquetas, resumenDeEtiquetas } from '@/lib/etiquetas/etiquetas';
 import { CajonAjuste, useCajonAbierto } from '@/components/configuracion/shell/cajon-ajuste';
-import { FilaAjuste, FilaInterruptor, GrupoFilas } from '@/components/configuracion/shell/fila-ajuste';
+import { FilaAjuste, FilaExterna, FilaInterruptor, GrupoFilas } from '@/components/configuracion/shell/fila-ajuste';
+import { FILAS_EXTERNAS } from '@/lib/configuracion/secciones';
 
 // Alta de alumnas: lo que acepta y rellena una alumna nueva.
 //
@@ -85,6 +86,19 @@ export function SeccionAltas({ showToast }: { showToast: (m: string) => void }) 
           icono={PenLine}
           valor={cargado ? (cargado.firmaAcuerdosActiva ? (cargado.firmaAcuerdosModo === 'cada_vez' ? 'Firma en cada reserva' : 'Firma una sola vez') : 'Sin firma') : null}
           onAbrir={abrir}
+        />
+      </GrupoFilas>
+
+      {/* La comprobación «tengo 18 años o más» del alta no se activa aquí, sino en Protección de datos: sin este enlace
+          quien busca cómo quitarla desde «Alta de clientes» no la encontraba. */}
+      <GrupoFilas titulo="Menores de edad">
+        <FilaExterna
+          id="menores-de-edad"
+          icono={ShieldCheck}
+          titulo="Comprobación de edad y menores"
+          valor={null}
+          descripcion="Activa o desactiva la declaración «tengo 18 años o más» del alta y la autorización de madre, padre o tutor."
+          href={FILAS_EXTERNAS['proteccion-datos'].href}
         />
       </GrupoFilas>
 
