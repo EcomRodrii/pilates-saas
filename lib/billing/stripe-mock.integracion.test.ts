@@ -1,4 +1,5 @@
 import { test, before } from 'node:test';
+import { quienPaga } from './clave-checkout-embebido.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
@@ -282,7 +283,7 @@ test('1c · Recibos: con una sesión anterior abierta por otro importe, la cierr
 const PLANES = [
   { id: 'plan-bono', studio_id: STUDIO, nombre: 'Bono 10', precio: 90, activo: true, tipo: 'BONO', matricula: 0, es_prueba: false },
   { id: 'plan-mensual', studio_id: STUDIO, nombre: 'Mensual', precio: 60, activo: true, tipo: 'MENSUAL', matricula: 0, es_prueba: false },
-  { id: 'plan-suelta', studio_id: STUDIO, nombre: 'Clase suelta', precio: 15, activo: true, tipo: 'BONO', matricula: 0, es_prueba: false },
+  { id: 'plan-suelta', studio_id: STUDIO, nombre: 'Clase suelta', precio: 15, activo: true, tipo: 'BONO', sesiones: 1, matricula: 0, es_prueba: false },
 ];
 
 for (const caso of [
@@ -572,9 +573,39 @@ test('2n · Bono sin clase de una INVITADA (solo email): no usa el ancla, nadie 
     method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioEmail: 'invitada-bono@example.com', socioNombre: 'Invitada' },
   });
   sinRechazos(r, db);
-  assert.equal(r.status, 200, contexto(r, db));
-  assert.deepEqual(filasCompra(db), [], 'sin socia del token no hay fila de compra');
-  assert.match(peticiones('POST', '/v1/payment_intents')[0].idempotencia ?? '', /^checkout-embebido-v2-/, 'la invitada sigue con su clave de siempre');
+  assert.equal(r.status, 409, contexto(r, db));
+  assert.equal(r.json.codigo, 'confirma-correo', 'un bono pide antes confirmar el correo');
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 0);
+});
+
+test('2r · Con sesión, sin ficha y sin clase: no se crea ningún cobro', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  db.tablas.socios.length = 0;
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  cobrosConEstado({});
+  const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+  const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioEmail: USUARIO.email, socioNombre: 'Cliente', mayorDeEdad: true }, headers: BEARER,
+  });
+  assert.equal(r.status, 403, contexto(r, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 0);
+});
+
+test('2s · Bono pagado sin cuenta desde la hoja y sin entregar: confirmado el correo, no se paga otra vez', { skip: omitir }, async () => {
+  const db = baseEstudio({
+    planes_tarifa: PLANES,
+    pagos_clase: [{ id: 'pc-invitada', studio_id: STUDIO, pagador: quienPaga(null, USUARIO.email), socio_id: null, sesion_id: 'ses-otra', plan_id: 'plan-bono', estado: 'ABIERTO', payment_intent_id: 'pi_ArnesCompra9' }],
+  });
+  db.tablas.socios.length = 0;
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  cobrosConEstado({ pi_ArnesCompra9: 'succeeded' });
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  const r = await llamar(POST as Manejador, '/api/stripe/checkout', { method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono' }, headers: BEARER });
+  assert.equal(r.status, 409, contexto(r, db));
+  assert.equal(r.json.codigo, 'ya-pagado');
+  assert.equal(peticiones('POST', '/v1/checkout/sessions').length, 0);
 });
 
 test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior antes de abrir otro', { skip: omitir }, async () => {
@@ -596,6 +627,52 @@ test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior 
   assert.equal(b.status, 200, contexto(b, db));
   unaPeticion('POST', '/v1/payment_intents/pi_ArnesCompra1/cancel', b, db);
   assert.equal(peticiones('POST', '/v1/payment_intents').length, 2);
+});
+
+async function comprarBonoEnLaWebSinFicha(headers: Record<string, string>, socioEmail?: string, estado = 200) {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  db.tablas.socios.length = 0;
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  if (!headers.authorization) comoAlumna(null);
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  const r = await llamar(POST as Manejador, '/api/stripe/checkout', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioNombre: 'Cliente', mayorDeEdad: true, ...(socioEmail ? { socioEmail } : {}) }, headers,
+  });
+  sinRechazos(r, db);
+  assert.equal(r.status, estado, contexto(r, db));
+  if (estado !== 200) {
+    assert.equal(r.json.codigo, 'confirma-correo');
+    assert.equal(peticiones('POST', '/v1/checkout/sessions').length, 0);
+    return null as never;
+  }
+  return unaPeticion('POST', '/v1/checkout/sessions', r, db);
+}
+
+test('2o · Bono en la web con sesión y sin ficha: va a su correo, con clave y mirando sus otros cobros', { skip: omitir }, async () => {
+  const p = await comprarBonoEnLaWebSinFicha(BEARER);
+  assert.equal(parametrosDe(p).customer_email, USUARIO.email.toLowerCase());
+  assert.ok(p.idempotencia, 'dos pestañas mandan la misma clave');
+  assert.ok(peticiones('GET', '/v1/checkout/sessions').length >= 2, 'la guarda lista antes y después de crear');
+});
+
+test('2p · Bono en la web sin sesión, o con otro correo escrito: primero se confirma, sin cobro', { skip: omitir }, async () => {
+  await comprarBonoEnLaWebSinFicha({}, 'otra@example.com', 409);
+  await comprarBonoEnLaWebSinFicha(BEARER, 'otra@example.com', 409);
+  assert.equal(peticiones('GET', '/v1/checkout/sessions').length, 0);
+});
+
+test('2q · Bono en la web con un código que no entra: se dice y no se abre ningún cobro', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES, codigos_descuento: [] });
+  preparar(db);
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  const r = await llamar(POST as Manejador, '/api/stripe/checkout', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA, socioEmail: USUARIO.email, codigoDescuento: 'NOEXISTE' }, headers: BEARER,
+  });
+  sinRechazos(r, db);
+  assert.equal(r.status, 409, contexto(r, db));
+  assert.equal(r.json.codigo, 'codigo-no-valido');
+  assert.equal(peticiones('POST', '/v1/checkout/sessions').length, 0);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

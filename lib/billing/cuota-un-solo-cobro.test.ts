@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, TECHO_SESIONES_DE_CUOTA,
+  cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, TECHO_SESIONES_DE_CUOTA, bonoExigeCorreo,
   type CobroPagado, type CobrosDeApp, type SesionDeCuota, type SesionesStripe,
 } from './cuota-un-solo-cobro.ts';
 import { falloDeEntregaPersistente, idsDe } from './entregar-plan-comprado.ts';
@@ -325,12 +325,13 @@ test('bono: si no se puede saber, o el de la app se paga al cerrarlo, no se entr
   assert.equal(await paga.llamar({ ...BONO }), 'ya-pagada');
 });
 
-test('las dos rutas protegen el bono solo con ficha, y la app no mira reglas de cuota para un bono', () => {
+test('las dos rutas protegen el bono solo con identidad demostrada, y la app no mira reglas de cuota para un bono', () => {
   const web = readFileSync('app/api/stripe/checkout/route.ts', 'utf8');
-  assert.match(web, /const esCobroDeBono = !body\.reciboId && !!body\.planId && !!socioId && tipoPlanCobrado === 'BONO';/);
+  assert.match(web, /const esCobroDeBono = !body\.reciboId && !!body\.planId && !!\(socioId \|\| emailConfirmadoDeCuota\) && tipoPlanCobrado === 'BONO';/);
   assert.match(web, /soloEstePlan: esCobroDeBono,/);
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
-  assert.match(app, /const esCobroDeBono = !!socioId && plan\.tipo === 'BONO';/);
+  assert.match(app, /const bonoIdentificado = plan\.tipo === 'BONO' && !!\(socioId \|\| \(emailDeSesion && emailDeSesion === socioEmail\)\);/);
+  assert.match(app, /const esCobroDeBono = bonoIdentificado;/);
   assert.match(app, /previo === 'libre' && esCobroDeCuota \? await cobroCuotaOnline/);
   assert.match(app, /if \(esCobroDeCuota\) \{\n    const previo = await otrosCobrosDeCuota\(null\);/, 'el bono deja que hablen antes sus propias comprobaciones');
   assert.match(app, /if \(!unSoloCobro\) return null;/, 'pero no recibe client_secret sin mirar los dos canales');
@@ -403,6 +404,19 @@ test('las dos rutas miran el bono pagado antes de la plaza, el cupo y el cobro',
       assert.ok(antes < ruta.indexOf(despues), `${fichero}: ${despues}`);
     }
   }
+  // Solo la web rechaza por el código (la app avisa y sigue): a quien ya pagó no se le habla del código.
+  const web = readFileSync('app/api/stripe/checkout/route.ts', 'utf8');
+  assert.ok(web.indexOf('await bonoYaPagadoSinEntregar(') < web.indexOf('resolverDescuentoCheckout(codigos'));
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
   assert.ok(app.indexOf('await bonoYaPagadoSinEntregar(') < app.indexOf('await prepararPagoDeClase('));
+});
+
+test('sin ficha, el bono exige el correo confirmado; la clase suelta y la de prueba no', () => {
+  const bono = { tipo: 'BONO', sesiones: 10, es_prueba: false };
+  assert.equal(bonoExigeCorreo(bono, null), true);
+  assert.equal(bonoExigeCorreo(bono, 'ses-1'), true, 'un bono de varias, aunque pague esta clase');
+  assert.equal(bonoExigeCorreo({ ...bono, sesiones: 1 }, null), true, 'un bono de una sin clase sigue siendo un bono');
+  assert.equal(bonoExigeCorreo({ ...bono, sesiones: 1 }, 'ses-1'), false);
+  assert.equal(bonoExigeCorreo({ ...bono, es_prueba: true }, 'ses-1'), false);
+  assert.equal(bonoExigeCorreo({ tipo: 'PUNTUAL', sesiones: 1 }, null), false);
 });

@@ -48,7 +48,7 @@
 // ya resuelta de esa hoja para el iframe embebido (franja visible, safe-area).
 // Este fichero NO lo compila el bundle del widget nativo: sí puede usar las
 // clases `pantalla-reserva-*` de app/globals.css.
-import { useState, useEffect, useId, useMemo, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useState, useEffect, useId, useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronLeft, Tag, Lock, ShieldCheck, RotateCcw, Check, X, Loader2 } from 'lucide-react';
 import type { PlanTarifa } from '@/lib/types';
 import type { ModoTokens } from '@/lib/portal-modo';
@@ -57,6 +57,7 @@ import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
+import { leerComprobacion } from '@/lib/billing/comprobacion-codigo';
 import { cuandoCorto, filasFicha, rolInstructora } from '@/lib/reservar/ficha-clase';
 import { FichaClaseMomence, CAJA_MOMENCE, type SedeEnElMapa } from '@/components/reserva/ficha-clase-momence';
 import { HeroeClase, estiloChipSobreFoto } from '@/components/reserva/heroe-clase';
@@ -115,7 +116,7 @@ export function PantallaReserva({
   privacidadAceptada, onTogglePrivacidad, onAbrirPrivacidad,
   exigeMayorDeEdad = false, altaMinima = false, mayorDeEdad = false, onToggleMayorDeEdad,
   mostrarCodigo, onMostrarCodigo, codigoDescuento, onChangeCodigo,
-  onContinuar, pago,
+  onContinuar, pago, confirmarCorreo,
   planesOpciones, planSeleccionadoId, onCambiarPlan, sinCodigo = false,
   spotPicker, infoAdicional, onChangeInfoAdicional,
   ventanaCancelacionHoras = null, radios = RADIOS_POR_DEFECTO, densidadEsc = 1, momence = false,
@@ -168,6 +169,8 @@ export function PantallaReserva({
   codigoDescuento: string;
   onChangeCodigo: (v: string) => void;
   onContinuar: () => void;
+  /** El paso del código por correo, cuando lo que se compra lo exige. */
+  confirmarCorreo?: ReactNode;
   /** Solo se necesita cuando `fase === 'pago'`. */
   pago?: {
     plan: PlanTarifa;
@@ -250,7 +253,7 @@ export function PantallaReserva({
   // sin tocar) — un código inválido nunca bloquea la compra, esto solo evita
   // que la única forma de enterarse fuera mirar el importe ya dentro del
   // Payment Element.
-  const [codigoEstado, setCodigoEstado] = useState<'idle' | 'validando' | 'valido' | 'invalido'>('idle');
+  const [codigoEstado, setCodigoEstado] = useState<'idle' | 'validando' | 'valido' | 'invalido' | 'sin-comprobar'>('idle');
   const [codigoDescuentoEur, setCodigoDescuentoEur] = useState<number | null>(null);
   const [codigoMotivo, setCodigoMotivo] = useState('');
   const codigoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -275,19 +278,20 @@ export function PantallaReserva({
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ studioId, codigo: texto, subtotal: precio }),
       })
-        .then(r => r.json())
-        .then((data: { ok?: boolean; descuento?: number; motivo?: string }) => {
+        .then(async r => leerComprobacion(r.status, await r.json().catch(() => null)))
+        .then(data => {
           // Una respuesta tardía de una petición vieja (p.ej. si se sigue
           // escribiendo) no debe pisar el estado de la petición más reciente.
           if (miPeticion !== codigoPeticion.current) return;
-          if (data.ok) { setCodigoEstado('valido'); setCodigoDescuentoEur(data.descuento ?? 0); }
-          else { setCodigoEstado('invalido'); setCodigoMotivo(data.motivo ?? 'Ese código no es válido'); }
+          if (data.ok) { setCodigoEstado('valido'); setCodigoDescuentoEur(data.descuento); }
+          else if (data.sinRespuesta) setCodigoEstado('sin-comprobar');
+          else { setCodigoEstado('invalido'); setCodigoMotivo(data.motivo); }
         })
         .catch(() => {
           if (miPeticion !== codigoPeticion.current) return;
           // Fallo de red al validar: no se anuncia como "código inválido"
           // (sería falso) — el servidor lo resolverá igualmente al pagar.
-          setCodigoEstado('idle');
+          setCodigoEstado('sin-comprobar');
         });
     }, 500);
     return () => { if (codigoTimer.current) clearTimeout(codigoTimer.current); };
@@ -513,6 +517,7 @@ export function PantallaReserva({
                   {datosError && (
                     <p role="alert" style={{ margin: 0, color: colorError, fontSize: 13 }}>{datosError}</p>
                   )}
+                  {confirmarCorreo}
                 </div>
 
                 {/* "Información adicional" — cerrada por defecto (ver
@@ -693,6 +698,8 @@ export function PantallaReserva({
                         </p>
                       )}
                       {codigoEstadoMostrado === 'invalido' && <p style={{ margin: 0, color: colorError }}>{codigoMotivo}</p>}
+                      {/* Corto a propósito: en dos líneas volvería a empujar la casilla. */}
+                      {codigoEstadoMostrado === 'sin-comprobar' && <p style={{ margin: 0, color: colorAviso }}>Sin comprobar. Verás el total al pagar.</p>}
                     </div>
                   </div>
                 )}

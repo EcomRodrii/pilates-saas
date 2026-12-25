@@ -7,6 +7,7 @@ import { Button } from '@/components/student/ui/Button';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import { tokensDePago } from '@/lib/student/tokens-pago';
 import { apuntarseEnListaDeEspera, comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe } from '@/lib/student/comprar';
+import { avisoTotalBizum, codigoQueViaja } from '@/lib/billing/comprobacion-codigo';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
 import { esperarCompraEntregada } from '@/lib/student/estado-compra';
@@ -133,7 +134,7 @@ export function HojaCompra({ textosLegales,
   // divergir del cargo, y ese es justo el fallo que este bloque evita.
   const [codigo, setCodigo] = useState('');
   const [comprobando, setComprobando] = useState(false);
-  const [codigoDicho, setCodigoDicho] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [codigoDicho, setCodigoDicho] = useState<{ ok: boolean; texto: string; sinRespuesta?: boolean } | null>(null);
 
   const comprobar = useCallback(async () => {
     if (!plan || !codigo.trim() || comprobando) return;
@@ -142,8 +143,11 @@ export function HojaCompra({ textosLegales,
     setComprobando(false);
     setCodigoDicho(r.ok
       ? { ok: true, texto: `Código aplicado: −${euros(r.descuento)}` }
-      : { ok: false, texto: r.motivo });
+      : { ok: false, texto: r.sinRespuesta ? `${r.motivo} Antes de pagar verás el total que te toca.` : r.motivo, sinRespuesta: r.sinRespuesta });
   }, [plan, codigo, comprobando, studioId, socioId]);
+
+  // El total nuevo que hay que confirmar pulsando Bizum otra vez. La tarjeta sigue cobrando el de la pantalla.
+  const [bizumCambiado, setBizumCambiado] = useState<{ centimos: number; texto: string } | null>(null);
 
   const cobroCerrado = useRef<string | null>(null);
   const arrancar = useCallback(async (cerrado?: string) => {
@@ -152,6 +156,7 @@ export function HojaCompra({ textosLegales,
     if (cerrado) cobroCerrado.current = cerrado;
     const trasCobroCerrado = !!cobroCerrado.current;
     setEstado({ fase: 'preparando' });
+    setBizumCambiado(null);
     const r = await iniciarCompra(studioId, plan.id, socioId, codigo.trim() || null, cobroCerrado.current);
     if (r.ok) {
       cobroCerrado.current = null;
@@ -170,6 +175,8 @@ export function HojaCompra({ textosLegales,
         customerSessionClientSecret: r.customerSessionClientSecret,
         cuotaFrase: r.cuotaFrase ?? null,
       });
+      // El cobro sí lo ha aplicado: un «no vale» anterior ya no cuenta, y Bizum tiene que mandarlo.
+      if (r.codigoAplicado) setCodigoDicho(null);
       if (codigo.trim() && !r.codigoAplicado) {
         // El motivo del servidor (misma regla que el cobro): «ya ha caducado» le dice
         // qué pasa; «ya no se puede aplicar» la dejaba probando otra vez.
@@ -197,10 +204,17 @@ export function HojaCompra({ textosLegales,
   // `handleContratarPlan`/el widget — redirige fuera a la página hospedada de
   // Stripe. Si falla, se enseña como el mismo estado de error que `arrancar`.
   const manejarBizum = useCallback(async (aceptaCondiciones: boolean) => {
-    if (!plan) return;
-    const r = await comprarConBizum(studioId, plan.id, socioId, socioEmail, codigo.trim() || null, aceptaCondiciones);
-    if (!r.ok) setEstado({ fase: 'error', mensaje: r.error });
-  }, [plan, studioId, socioId, socioEmail, codigo]);
+    if (!plan || estado.fase !== 'pagando') return;
+    // Si la hoja ya ha dicho que el código no entra, no viaja. Si solo no se pudo comprobar, viaja y decide el servidor.
+    const r = await comprarConBizum(studioId, plan.id, socioId, socioEmail, codigoQueViaja(codigo, codigoDicho), aceptaCondiciones,
+      bizumCambiado?.centimos ?? Math.round(estado.total * 100));
+    if (r.ok) return;
+    if (r.totalCentimos !== undefined) {
+      setBizumCambiado({ centimos: r.totalCentimos, texto: avisoTotalBizum(r.totalCentimos) });
+      return;
+    }
+    setEstado({ fase: 'error', mensaje: r.error });
+  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho, estado, bizumCambiado]);
 
   if (!plan) return null;
 
@@ -459,6 +473,11 @@ export function HojaCompra({ textosLegales,
               // Sin esto el formulario reaparecería vacío sin explicar nada, y podría pagar dos veces lo mismo.
               <p role="status" className="note note--warn" style={{ marginBottom: 'var(--s-3)' }}>
                 El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes Mi plan.
+              </p>
+            )}
+            {bizumCambiado && (
+              <p role="alert" data-testid="bizum-total-cambiado" className="note note--warn" style={{ marginBottom: 'var(--s-3)' }}>
+                {bizumCambiado.texto}
               </p>
             )}
             <CheckoutEmbebido

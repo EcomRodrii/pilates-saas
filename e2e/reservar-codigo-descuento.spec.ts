@@ -44,7 +44,11 @@ async function hastaElPago(page: Page, respuesta: Record<string, unknown>, fixtu
   expect(pedidas[0].codigoDescuento).toBe('VERANO');
 }
 
-test('al llegar la respuesta del código, la casilla de privacidad no se mueve de debajo del dedo', async ({ page }) => {
+for (const caso of [
+  { nombre: 'código aplicado', status: 200, cuerpo: { ok: true, descuento: 3 }, texto: /Código aplicado/ },
+  { nombre: 'sin poder comprobarlo', status: 429, cuerpo: { error: 'Demasiadas peticiones' }, texto: /Sin comprobar/ },
+]) test(`al llegar la respuesta (${caso.nombre}), la casilla de privacidad no se mueve de debajo del dedo`, async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await abrirClaseSinSesion(page);
   await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
   let responder = () => {};
@@ -53,7 +57,7 @@ test('al llegar la respuesta del código, la casilla de privacidad no se mueve d
   await page.route('**/api/public/validar-codigo-descuento', async (r) => {
     preguntas += 1;
     await permiso;
-    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, descuento: 3 }) });
+    await r.fulfill({ status: caso.status, contentType: 'application/json', body: JSON.stringify(caso.cuerpo) });
   });
   await page.getByRole('button', { name: '¿Tienes un código promocional?' }).click();
   await page.getByPlaceholder('Código promocional').fill('VERANO');
@@ -63,7 +67,7 @@ test('al llegar la respuesta del código, la casilla de privacidad no se mueve d
     .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   const antes = await altura();
   responder();
-  await expect(page.getByText(/Código aplicado/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(caso.texto)).toBeVisible({ timeout: 15_000 });
   expect(Math.abs((await altura()) - antes)).toBeLessThanOrEqual(1);
 });
 
@@ -289,4 +293,76 @@ test('planes: un estudio sin menores pide declarar la edad y sigue al pago (I-03
   await page.getByRole('button', { name: 'Continuar al pago' }).click();
   await expect(page.getByText('Stripe de prueba')).toBeVisible({ timeout: 15_000 });
   expect(checkouts[1].mayorDeEdad).toBe(true);
+});
+
+// ── «No comprobado» no es «no vale», y nadie confirma un total que no ha visto ──
+
+test('tus datos: con el límite de peticiones se dice que no se ha podido comprobar, no que no valga', async ({ page }) => {
+  await abrirClaseSinSesion(page);
+  await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+  let validaciones = 0;
+  await page.route('**/api/public/validar-codigo-descuento', (r) => {
+    validaciones++;
+    return r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'Demasiadas peticiones' }) });
+  });
+  await page.getByRole('button', { name: '¿Tienes un código promocional?' }).click();
+  await page.getByPlaceholder('Código promocional').fill('VERANO');
+  await expect.poll(() => validaciones, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Sin comprobar.' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Ese código no es válido')).toHaveCount(0);
+});
+
+test('planes: con el código sin comprobar y otro total, no se sale a pagar hasta confirmarlo', async ({ page }) => {
+  await abrirPlanes(page, fixtureClaseConPlanPuntual().planesTarifa[0]);
+  let comprobaciones = 0;
+  await page.route('**/api/public/validar-codigo-descuento', (r) => {
+    comprobaciones++;
+    return r.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+  });
+  const checkouts: Record<string, unknown>[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    checkouts.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill(checkouts.length === 1
+      ? { status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: 'total-cambiado', totalCentimos: 1500, error: 'El total es ahora 15,00 €. No se te ha cobrado nada: vuelve a pulsar para confirmarlo.' }) }
+      : { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Stripe de prueba' }) });
+  });
+
+  await page.getByRole('button', { name: '¿Tienes un código de descuento?' }).click();
+  await page.getByPlaceholder('Código de descuento').fill('VERANO');
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  await expect(page.getByText('El total es ahora 15,00 €.')).toBeVisible({ timeout: 15_000 });
+  expect(comprobaciones).toBeGreaterThan(0);
+  expect(checkouts).toHaveLength(1);
+  expect(checkouts[0]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 1800 });
+
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  await expect.poll(() => checkouts.length, { timeout: 15_000 }).toBe(2);
+  expect(checkouts[1]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 1500 });
+});
+
+test('planes: sin poder comprobar el código y con el cobro diciendo que no vale, se enseña el motivo y no se sale a pagar', async ({ page }) => {
+  await abrirPlanes(page, BONO_10);
+  let comprobaciones = 0;
+  await page.route('**/api/public/validar-codigo-descuento', (r) => {
+    comprobaciones++;
+    return r.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+  });
+  const motivo = 'Ese código ya ha caducado. Quita el código para pagar sin descuento: no te hemos cobrado nada.';
+  const checkouts: Record<string, unknown>[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    checkouts.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: motivo, codigo: 'codigo-no-valido' }) });
+  });
+  let salidas = 0;
+  await page.route('https://checkout.stripe.com/**', (r) => { salidas++; return r.abort(); });
+
+  await page.getByRole('button', { name: '¿Tienes un código de descuento?' }).click();
+  await page.getByPlaceholder('Código de descuento').fill('VERANO');
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+
+  await expect(page.getByText(motivo)).toBeVisible({ timeout: 15_000 });
+  expect(comprobaciones).toBeGreaterThan(0);
+  expect(checkouts).toHaveLength(1);
+  expect(checkouts[0]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 15000 });
+  expect(salidas).toBe(0);
 });

@@ -33,7 +33,7 @@ const SEGUNDOS_AVISO_SIN_ENTREGAR = 3600;
  * matrícula y no crea ni cierra nada. La entrega la sacan el webhook y el conciliador, sin volver a cobrar.
  */
 export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Stripe, p: {
-  studioId: string; planId: string; socioId: string; emailVerificado: string | null; sesionClaseId: string | null;
+  studioId: string; planId: string; socioId: string | null; emailVerificado: string | null; sesionClaseId: string | null;
   compraSinClase?: boolean;
 }) {
   const { data, error } = await admin.from('studios').select('stripe_account_id').eq('id', p.studioId).maybeSingle();
