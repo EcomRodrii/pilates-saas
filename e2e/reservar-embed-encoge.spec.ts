@@ -45,14 +45,24 @@ ${scriptSnippetIframe({ origen: APP, slug: SLUG, iframeId: ID })}
 }
 const alto = (page: Page) => page.locator(`#${ID}`).evaluate(el => el.getBoundingClientRect().height);
 
+/**
+ * El marco mide lo que su contenido. Se ESPERA a que coincidan: el contenido aún puede crecer (fotos, tipografía) y el
+ * marco lo sigue un instante después; medido una sola vez, caía 1 de cada 4 en WebKit. Si no llegan a coincidir, falla.
+ */
+async function coincideConSuContenido(page: Page) {
+  await expect.poll(async () => {
+    const contenido = await page.frameLocator(`#${ID}`).locator('body').evaluate(b => b.scrollHeight);
+    return Math.abs((await alto(page)) - contenido);
+  }, { timeout: 15_000 }).toBeLessThanOrEqual(2);
+}
+
 test('pegado con un alto de más, el iframe baja hasta lo que mide su contenido', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 900 });
   await sembrarSociaLista(page, { relojMadrid: true });
   await montar(page, 4000);
   // Una clase, sin nada más largo: muy por debajo de los 4.000 px con los que se pegó.
   await expect.poll(() => alto(page), { timeout: 30_000 }).toBeLessThan(3000);
-  const contenido = await page.frameLocator(`#${ID}`).locator('body').evaluate(b => b.scrollHeight);
-  expect(Math.abs((await alto(page)) - contenido)).toBeLessThanOrEqual(2);
+  await coincideConSuContenido(page);
 });
 
 test('encoge al pasar a una pantalla más corta (la ficha de la clase) y vuelve a crecer al volver', async ({ page }) => {
@@ -69,9 +79,8 @@ test('encoge al pasar a una pantalla más corta (la ficha de la clase) y vuelve 
   await marco.getByRole('button', { name: /Reformer a las 10:00/ }).click();
   await expect(marco.getByRole('button', { name: /^Reservar$/ })).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => alto(page), { timeout: 15_000 }).toBeLessThan(horario - 40);
+  await coincideConSuContenido(page);
   const ficha = await alto(page);
-  const contenido = await marco.locator('body').evaluate(b => b.scrollHeight);
-  expect(Math.abs(ficha - contenido)).toBeLessThanOrEqual(2);
   // Y de vuelta al horario, crece otra vez.
   await marco.getByRole('button', { name: 'Volver a las clases' }).click();
   await expect.poll(() => alto(page), { timeout: 15_000 }).toBeGreaterThan(ficha + 40);
