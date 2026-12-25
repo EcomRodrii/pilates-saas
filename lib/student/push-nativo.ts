@@ -35,8 +35,8 @@ function registrar(studioId: string): Promise<Resultado> {
 }
 
 async function registrarYCortarSiFalla(studioId: string): Promise<Resultado> {
-  const dueno = leer(CLAVE_DUENO);
   const r = await intentarRegistro(studioId);
+  const dueno = leer(CLAVE_DUENO);
   // No ha pasado a esta cuenta: el iPhone deja APNs para no entregar lo de la anterior.
   if (!r.ok && (!dueno || dueno !== usuarioDe(await portalAuthHeader()))) await quitarPushNativo();
   return r;
@@ -67,20 +67,22 @@ async function intentarRegistro(studioId: string): Promise<Resultado> {
         token = t.token;
       }
       await quitarPushNativo();
-      const alta = await guardarEnServidor(studioId, token, cabeceras);
+      // Desde aquí el servidor puede cambiar la fila aunque no nos llegue la respuesta: no consta como de nadie.
+      escribir(CLAVE_DUENO, null);
+      const alta = await guardarEnServidor(studioId, token, cabeceras, sigue);
       if (!alta.ok) return alta;
       guardado = token;
     }
-    if (!(await sigue())) return CAMBIO;
+    if (!(await sigue())) return soltarPorCambio();
     const t = await registrarPushNativo();
     if ('error' in t) return fallo(t.error);
-    if (!(await sigue())) {
-      await quitarPushNativo();
-      return CAMBIO;
-    }
-    if (t.token !== guardado) {
-      const alta = await guardarEnServidor(studioId, t.token, cabeceras);
+    if (!(await sigue())) return soltarPorCambio();
+    // El plugin lo entrega en mayúsculas y el servidor lo guarda en minúsculas.
+    if (t.token.toLowerCase() !== guardado?.toLowerCase()) {
+      const alta = await guardarEnServidor(studioId, t.token, cabeceras, sigue);
       if (!alta.ok) return alta;
+      // Apagó, salió o entró otra mientras se guardaba.
+      if (!(await sigue())) return soltarPorCambio();
     }
     escribir(CLAVE_RENOVADO, String(Date.now()));
     return { ok: true };
@@ -89,10 +91,15 @@ async function intentarRegistro(studioId: string): Promise<Resultado> {
   }
 }
 
-const CAMBIO: Resultado = { ok: false, motivo: 'error', detalle: 'ha cambiado la sesión' };
+async function soltarPorCambio(): Promise<Resultado> {
+  await quitarPushNativo();
+  return { ok: false, motivo: 'error', detalle: 'ha cambiado la sesión' };
+}
 const fallo = (error: string): Resultado => ({ ok: false, motivo: error === 'permiso-denegado' ? 'denied' : 'error', detalle: error });
 
-async function guardarEnServidor(studioId: string, token: string, cabeceras: Record<string, string>): Promise<Resultado> {
+async function guardarEnServidor(
+  studioId: string, token: string, cabeceras: Record<string, string>, sigue: () => Promise<boolean>,
+): Promise<Resultado> {
   const nativo = await datosRegistroToken(token);
   if (!nativo) return { ok: false, motivo: 'error', detalle: 'sin identificador de la app' };
   const res = await fetch('/api/notifications/subscribe', {
@@ -103,7 +110,8 @@ async function guardarEnServidor(studioId: string, token: string, cabeceras: Rec
   const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
   if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
   escribir(CLAVE_ENDPOINT, datos.endpoint);
-  escribir(CLAVE_DUENO, usuarioDe(cabeceras));
+  // Una respuesta que llega tarde no apunta como dueña a quien ya no está.
+  if (await sigue()) escribir(CLAVE_DUENO, usuarioDe(cabeceras));
   return { ok: true };
 }
 

@@ -9,7 +9,7 @@ const DOBLES: Record<string, string> = {
     export const quitarPushNativo = async () => { globalThis.apns = false; globalThis.pasos.push('quitar-en-iphone'); };
     export const registrarPushNativo = async () => { globalThis.apns = true; return { token: globalThis.tokenApns ?? 'abc' }; };
     export const datosRegistroToken = async (token) => ({ token, plataforma: 'ios', bundleId: 'app.tentare' });`),
-  '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => (globalThis.sinSesion ? {} : { Authorization: 'Bearer a.eyJzdWIiOiJ5byJ9.c' });`),
+  '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => (globalThis.sinSesion ? {} : { Authorization: 'Bearer a.' + btoa(JSON.stringify({ sub: globalThis.quien ?? 'yo' })) + '.c' });`),
   '@/lib/student/push-estado': new URL('./push-estado.ts', import.meta.url).href,
 };
 registerHooks({ resolve: (e, c, sig) => (DOBLES[e] ? { url: DOBLES[e], shortCircuit: true } : sig(e, c)) });
@@ -122,6 +122,7 @@ test('salir sin red y entrar otra cuenta cuya alta falla: el iPhone deja APNs', 
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response('{}', { status: 403 });
   pasos.length = 0;
+  (globalThis as { apns?: boolean }).apns = true;
   await push.renovarPushNativo('estudio');
   globalThis.fetch = original;
   assert.equal((globalThis as { apns?: boolean }).apns, false);
@@ -145,6 +146,7 @@ test('iPhone registrado antes (sin dueño) con alta fallida: sale de APNs sin es
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response('{}', { status: 403 });
   pasos.length = 0;
+  (globalThis as { apns?: boolean }).apns = true;
   await push.renovarPushNativo('estudio');
   globalThis.fetch = original;
   assert.equal((globalThis as { apns?: boolean }).apns, false);
@@ -255,4 +257,57 @@ test('si Apple cambia el token al volver a registrarse, se guarda también el nu
   await push.renovarPushNativo('estudio');
   delete g.tokenApns;
   assert.equal(altas, 2);
+});
+
+const q = globalThis as { quien?: string };
+
+test('alta de otra cuenta sin respuesta: al volver la primera no se registra hasta que la fila vuelve a ser suya', async () => {
+  filaDeOtra();
+  guardado.set('tentare:push-nativo:dueno', 'yo'); // A = yo
+  q.quien = 'berta';
+  const original = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { if (o?.method === 'POST') throw new TypeError('respuesta perdida'); return original(u, o); };
+  await push.renovarPushNativo('estudio');
+  delete q.quien;
+  g.apns = false;
+  await push.renovarPushNativo('estudio');
+  globalThis.fetch = original;
+  assert.equal(g.apns, false);
+});
+
+test('alta de otra cuenta aún en camino: al volver la primera, la respuesta tardía no la deja registrada', async () => {
+  filaDeOtra();
+  guardado.set('tentare:push-nativo:dueno', 'yo');
+  q.quien = 'berta';
+  const r = altaRetenida();
+  const altaB = push.renovarPushNativo('estudio');
+  await r.llego;
+  delete q.quien; // vuelve «yo» con el alta de berta sin contestar
+  r.contestar();
+  await altaB;
+  r.soltar();
+  assert.equal(g.apns, false);
+  assert.equal(guardado.get('tentare:push-nativo:dueno'), undefined);
+});
+
+test('apagar mientras va el alta: al contestar no queda registrado', async () => {
+  empezar();
+  g.apns = false; g.sinSesion = false; delete g.tokenApns;
+  const r = altaRetenida();
+  const alta = push.activarPushNativo('estudio');
+  await r.llego;
+  await push.desactivarPushNativo();
+  r.contestar();
+  await alta;
+  r.soltar();
+  assert.equal(g.apns, false);
+});
+
+test('el mismo token en mayúsculas no es otro token: un solo alta', async () => {
+  filaDeOtra();
+  g.tokenApns = 'ABC';
+  await push.renovarPushNativo('estudio');
+  delete g.tokenApns;
+  assert.equal(altas, 1);
+  assert.equal(g.apns, true);
 });
