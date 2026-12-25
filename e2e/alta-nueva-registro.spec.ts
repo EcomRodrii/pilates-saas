@@ -88,6 +88,29 @@ test.describe('Sin ?alta=nueva, el alta de siempre', () => {
   });
 });
 
+test.describe('Con el móvil lento, se escribe antes de que la página responda', () => {
+  test('lo escrito antes de que React tome el control no se borra', async ({ page }) => {
+    await silenciarApi(page);
+    let soltar = () => {};
+    const puerta = new Promise<void>((ok) => { soltar = ok; });
+    await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => { await puerta; await route.continue(); });
+
+    await page.goto(ALTA, { waitUntil: 'commit' });
+    await nombre(page).fill('Estudio Alba');
+    await email(page).fill('prueba-tentare@example.com');
+    await contrasena(page).fill('mi perro come peras');
+    // Aún sin React: la dirección prevista no se ha movido.
+    await expect(page.getByTestId('direccion-prevista')).not.toContainText('estudio-alba');
+    soltar();
+
+    // La dirección sale del estado: si cambia, React tiene lo escrito.
+    await expect(page.getByTestId('direccion-prevista')).toHaveText('tentare.app/portal/estudio-alba', { timeout: 45_000 });
+    await expect(nombre(page)).toHaveValue('Estudio Alba');
+    await expect(email(page)).toHaveValue('prueba-tentare@example.com');
+    await expect(contrasena(page)).toHaveValue('mi perro come peras');
+  });
+});
+
 test.describe('Validación en línea, campo a campo', () => {
   test('al salir de cada campo dice qué falta, y mientras escribe se corrige solo', async ({ page }) => {
     let altas = 0;

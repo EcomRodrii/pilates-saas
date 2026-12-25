@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, Eye, EyeOff, Info, Loader2, Mail, MessageCircle, RotateCcw } from 'lucide-react';
@@ -164,6 +164,20 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
     ? `${GRATIS_CON_LIMITES} · Sin tarjeta · Sin permanencia`
     : `${TRIAL_DIAS} días gratis · Sin tarjeta de crédito · Sin permanencia`;
 
+  // ── Lo escrito antes de que la página respondiera ────────────────────────
+  // En un móvil lento los campos se ven segundos antes de que React tome el
+  // control. Al hidratar no los toca, pero el siguiente render los devolvía a
+  // vacío: se recogen del DOM aquí, antes de que haya otro.
+  useLayoutEffect(() => {
+    const escrito: Partial<DatosRegistro> = {};
+    if (refNombre.current?.value) escrito.nombre = refNombre.current.value;
+    if (refEmail.current?.value) escrito.email = refEmail.current.value;
+    if (refContrasena.current?.value) escrito.contrasena = refContrasena.current.value;
+    // El DOM es aquí la fuente externa: solo él sabe lo que se escribió.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (Object.keys(escrito).length > 0) setDatos((d) => ({ ...d, ...escrito }));
+  }, []);
+
   // ── Recuperar lo que dejó a medias ───────────────────────────────────────
   // En un efecto y no en el `useState`: localStorage no existe en el servidor y
   // el primer render de cliente tiene que coincidir con el HTML (hidratación).
@@ -172,8 +186,9 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
     const guardado = leerBorradorAltaNueva();
     if (!guardado && !otpPendiente) return;
     if (guardado) {
+      // Lo que se acaba de escribir gana al borrador.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDatos((d) => ({ ...d, nombre: guardado.nombre, email: guardado.email }));
+      setDatos((d) => ({ ...d, nombre: d.nombre || guardado.nombre, email: d.email || guardado.email }));
     }
     // La cuenta YA está creada y el código YA se mandó: se vuelve a él, no al
     // formulario (registrarse otra vez acabaría en «ya hay una cuenta»).
