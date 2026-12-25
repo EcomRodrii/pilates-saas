@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs BookyWay',
-    description: 'Modelo de precio, sustitución de instructores y elección de reformer — comparados con lo que consta en la web pública de BookyWay.',
+    description: 'Modelo de precio, elección de reformer y app con tu marca — comparados con lo que consta en la web pública de BookyWay.',
     url: urlDe(PATH),
   },
 };
@@ -33,7 +33,7 @@ const ROWS: ComparativaRow[] = [
   { feature: 'Aforo por sala individual', tentare: ['yes', 'Aforo propio por sala, no solo un aforo global por clase; en el reformer, capacidad por puesto'], them: ['partial', 'No consta en su web pública'] },
   { feature: 'Reglas de reserva/cancelación por tipo de clase', tentare: ['yes', 'Antelación, cancelación, bono exigido y lista de espera se fijan por tipo de clase; lo que no se toca hereda del estudio'], them: ['partial', 'Su web solo menciona límites de reservas semanales generales; no consta configuración por tipo de actividad'] },
   { feature: 'App instalable con la marca del estudio', tentare: ['yes', 'Instalable desde el navegador con el nombre, el icono y los colores del estudio. En App Store está la app de Tentare, con la marca del estudio dentro'], them: ['partial', 'App de reservas «para cualquier negocio», descargable en App Store y Google Play; no consta personalización de marca por estudio'] },
-  { feature: 'Empezar gratis, sin tarjeta', tentare: ['yes', 'Sí: Founding Studio es gratis hasta 150 reservas al mes, sin pedir tarjeta'], them: ['partial', '30 días de prueba, según su web («Prueba BookyWay gratis durante 30 días»); no consta si pide tarjeta de crédito'] },
+  { feature: 'Empezar gratis, sin tarjeta', tentare: ['yes', 'Sí: Founding Studio es gratis hasta 150 reservas en los últimos 30 días, sin pedir tarjeta'], them: ['partial', '30 días de prueba, según su web («Prueba BookyWay gratis durante 30 días»); no consta si pide tarjeta de crédito'] },
 ];
 
 
@@ -42,7 +42,7 @@ const ROWS: ComparativaRow[] = [
 const FAQ = [
   {
     q: '¿Cuánto cuesta BookyWay?',
-    a: 'No tiene suscripción: según su web, tras 30 días de prueba se paga un único pago de 1,50 € por cada usuario adicional. Tentare funciona por cuota mensual: Founding Studio gratis (hasta 150 reservas al mes; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido.',
+    a: 'No tiene suscripción: según su web, tras 30 días de prueba se paga un único pago de 1,50 € por cada usuario adicional. Tentare funciona por cuota mensual: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido.',
   },
 ];
 
@@ -54,7 +54,7 @@ const RESUMEN: ResumenCompetidor = {
   precio: 'Sin suscripción: 1,50 € por cada usuario adicional tras 30 días',
   permanencia: 'Sin suscripción ni cancelación',
   destacado: { etiqueta: 'Elegir reformer', suyo: 'No consta: «Reformer» es un tipo de actividad', nuestro: 'Sí: cada cliente elige su máquina' },
-  respuesta: <>BookyWay es una app de reservas para muchos tipos de negocio que cobra por usuario en lugar de por mes. Para un estudio de Pilates en España, con clientes que entran y salen cada temporada, un precio mensual fijo es más fácil de prever, y Tentare suma plaza por reformer, plazas fijas, cobros y sustituciones: gratis hasta 150 reservas al mes, sin permanencia.</>,
+  respuesta: <>BookyWay es una app de reservas para muchos tipos de negocio que cobra por usuario en lugar de por mes. Para un estudio de Pilates en España, con clientes que entran y salen cada temporada, un precio mensual fijo es más fácil de prever, y Tentare suma plaza por reformer, plazas fijas, cobros y sustituciones: gratis hasta 150 reservas en los últimos 30 días, sin permanencia.</>,
 };
 
 const ANALISIS: SeccionAnalisis[] = [
@@ -63,7 +63,7 @@ const ANALISIS: SeccionAnalisis[] = [
     cuerpo: (
       <>
         <p>BookyWay no tiene cuota mensual: según su web, tras 30 días de prueba pagas 1,50 € por cada usuario adicional. En un estudio que cada septiembre recibe a decenas de clientes nuevos, el coste depende de cuántas pasen por la puerta.</p>
-        <p>Tentare tiene un precio mensual fijo: gratis hasta 150 reservas al mes, y 29 €/mes con IVA si pasas de ahí. Y cuenta las reservas de las clases que se dan, no las canceladas ni las de la lista de espera. <Link href="/precios">Ver los planes</Link>.</p>
+        <p>Tentare tiene un precio mensual fijo: gratis hasta 150 reservas en los últimos 30 días, y 29 €/mes con IVA si pasas de ahí. Y cuenta las reservas de las clases que se dan, no las canceladas ni las de la lista de espera. <Link href="/precios">Ver los planes</Link>.</p>
       </>
     ),
   },

@@ -94,7 +94,7 @@ export default function SobreTentarePage() {
         <div className="st-cab-in">
           <h1>Sobre Tentare.</h1>
           <p className="st-entrada">
-            Tentare es un software de gestión para estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España: reservas, cobros, bonos y sustituciones de instructores, en un solo panel y con una app con la marca de cada estudio para sus clientes.
+            Tentare es una plataforma española de gestión integral para centros y estudios boutique de Pilates (Reformer, Mat o suelo), yoga y barre. Centraliza las reservas, las plazas fijas, las recuperaciones, las membresías, los cobros, la facturación y el equipo en un solo panel, con una app con la marca de cada estudio para sus clientes.
           </p>
         </div>
       </header>
@@ -110,7 +110,7 @@ export default function SobreTentarePage() {
         <section id="producto" className="ft-sec" aria-labelledby="resumen-tentare">
           <h2 id="resumen-tentare">Tentare: producto, condiciones y disponibilidad</h2>
           <div className="ft-sec-c">
-            <p>Resumen del producto revisado el <time dateTime="2026-12-12">12 de diciembre de 2026</time>. Cada respuesta enlaza la página que explica sus reglas.</p>
+            <p>Resumen del producto revisado el <time dateTime="2026-12-25">25 de diciembre de 2026</time>. Cada respuesta enlaza la página que explica sus reglas.</p>
             {RESUMEN_PRODUCTO.map((item) => (
               <div key={item.id} id={item.id} className="st-respuesta">
                 <h3>{item.q}</h3>

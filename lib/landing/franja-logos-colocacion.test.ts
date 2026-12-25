@@ -8,7 +8,8 @@ import { join } from 'node:path';
 // Home nueva (nov-2026, el diseño de Figma): la composición vive en app/page.tsx y la franja («Únete a los estudios que ya crecen con Tentare») va
 // justo debajo del héroe y antes de «La diferencia Tentare» (25-dic-2026). Antes iba dentro de la banda oscura del héroe.
 const pagina = readFileSync(join(process.cwd(), 'app/page.tsx'), 'utf8');
-const secciones = readFileSync(join(process.cwd(), 'components/home-nueva/secciones.tsx'), 'utf8');
+// En su propio fichero desde el 25-dic-2026: la usan también las páginas de solución, y así no arrastran el resto de la home.
+const confianza = readFileSync(join(process.cwd(), 'components/home-nueva/confianza.tsx'), 'utf8');
 
 test('la franja va justo tras el héroe y antes de «La diferencia Tentare»', () => {
   const heroe = pagina.indexOf('<Heroe demoHref={demoHref} />');
@@ -26,7 +27,7 @@ test('la home lee los logos en servidor, se regenera cada hora y pinta la franja
 });
 
 test('solo logos, sin el nombre escrito (fundador, 24-dic-2026), y sin movimiento se ven todos', () => {
-  const franja = secciones.slice(secciones.indexOf('export function Confianza'), secciones.indexOf('</section>', secciones.indexOf('export function Confianza')));
+  const franja = confianza.slice(confianza.indexOf('export function Confianza'), confianza.indexOf('</section>', confianza.indexOf('export function Confianza')));
   assert.match(franja, /alt=\{g === 0 \? l\.nombre : ''\}/, 'el nombre va solo como texto alternativo');
   assert.doesNotMatch(franja, />\s*\{l\.nombre\}\s*</, 'el nombre no se pinta');
   const css = readFileSync(join(process.cwd(), 'components/home-nueva/figma.css'), 'utf8');
@@ -35,7 +36,7 @@ test('solo logos, sin el nombre escrito (fundador, 24-dic-2026), y sin movimient
 });
 
 test('la franja no pinta nada con cero logos (ni título ni hueco)', () => {
-  assert.match(secciones, /if \(logos\.length === 0\) return null;/);
+  assert.match(confianza, /if \(logos\.length === 0\) return null;/);
   const franja = readFileSync(join(process.cwd(), 'components/landing/FranjaLogos.tsx'), 'utf8');
   assert.match(franja, /if \(logos\.length === 0\) return null;/);
 });

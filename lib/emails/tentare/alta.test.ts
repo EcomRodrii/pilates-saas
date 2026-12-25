@@ -41,8 +41,8 @@ test('el cuerpo: la APP de sus clientes (no la página de reservas), un solo bot
 
 test('el plan sale de las constantes que aplica el producto, y solo dice «gratis» si lo es', () => {
   assert.equal(textoPlanAlta(true),
-    `Founding Studio: gratis hasta ${GRATIS_RESERVAS_MES} reservas al mes. Sin tarjeta y sin permanencia.`);
-  assert.match(correoCuentaActiva(BASE).html, /gratis hasta 150 reservas al mes/);
+    `Founding Studio: gratis hasta ${GRATIS_RESERVAS_MES} reservas en los últimos 30 días. Sin tarjeta y sin permanencia.`);
+  assert.match(correoCuentaActiva(BASE).html, /gratis hasta 150 reservas en los últimos 30 días/);
   const prueba = textoPlanAlta(false);
   assert.doesNotMatch(prueba, /gratis hasta/);
   assert.match(prueba, new RegExp(`${TRIAL_DIAS} días de prueba`));

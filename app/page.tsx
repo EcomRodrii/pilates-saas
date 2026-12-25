@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { LandingCliente } from '@/components/landing/LandingCliente';
 import { Cabecera } from '@/components/home-nueva/cabecera';
+import { Confianza } from '@/components/home-nueva/confianza';
 import { Diferencia } from '@/components/home-nueva/diferencia';
 import { Revelar } from '@/components/home-nueva/revelar';
-import { AppTentare, Cambio, Confianza, Contacto, Heroe, LlamadaFinal, Preguntas, Precios, Producto, UnDia } from '@/components/home-nueva/secciones';
+import { AppTentare, Cambio, Contacto, Heroe, LlamadaFinal, Preguntas, Precios, Producto, UnDia } from '@/components/home-nueva/secciones';
 import { FranjaOferta } from '@/components/web/FranjaOferta';
 import { PieWeb } from '@/components/web/PieWeb';
 import { estadoDemo } from '@/lib/demo/interruptor';

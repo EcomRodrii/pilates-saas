@@ -20,6 +20,7 @@ test('mide la web pública, que es lo que existe para posicionar', () => {
     '/recursos',
     '/comparativa/tentare-vs-bsport',
     '/soluciones/estudio-de-yoga',
+    '/soluciones/estudio-de-barre',
     '/glosario',
     '/ayuda',
     '/network',

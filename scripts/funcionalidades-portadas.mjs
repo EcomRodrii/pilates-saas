@@ -28,8 +28,10 @@ const FOTOS = {
   'sala-reformers-madera-clara': { fichero: 'blog-imagenes-originales/33-ocupacion-clases-valle.jpg', x: .5, y: .5 },
   // Páginas de soluciones (components/soluciones/LandingSolucion.tsx).
   'clienta-ejercicio-brazos-reformer': { fichero: 'blog-imagenes-originales/23-como-ser-instructora-de-pilates.jpg', x: .42, y: .5 },
-  'sala-pilates-maquinas-madera-plantas': { publico: 'public/editions/2027/fotos/crecimiento-1600.webp', x: .5, y: .5 },
-  'mujeres-meditando-estudio-de-yoga': { publico: 'public/landing-nueva/dos-mujeres-meditando-clase-de-yoga-1400.webp', x: .5, y: .5 },
+  // Las tres de disciplina: fotos que dio el fundador (25-dic-2026), recortadas sobre blanco. Las de la portada, sin cuadrar, en public/producto/disciplinas/.
+  'gestion-estudio-pilates-reformer': { fichero: 'disciplinas/gestion-estudio-pilates-reformer.png', x: .5, y: .5 },
+  'gestion-estudio-yoga': { fichero: 'disciplinas/gestion-estudio-yoga.png', x: .5, y: .5 },
+  'gestion-estudio-barre': { fichero: 'disciplinas/gestion-estudio-barre.png', x: .5, y: .5 },
   'cartel-abierto-puerta-estudio-pilates-yoga-barre': { fichero: 'puerta.jpg', x: .57, y: .5 },
   'brindis-botellas-despues-de-entrenar': { fichero: '8.jpg', x: .5, y: .5 },
 };

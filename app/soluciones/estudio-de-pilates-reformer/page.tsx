@@ -100,13 +100,13 @@ export default function EstudioDePilatesReformerPage() {
         datos={[
           { cifra: '25 €', texto: 'Precio mediano de una clase suelta de reformer, de una muestra de 32 estudios españoles' },
           { cifra: '18,75 €', texto: 'Lo que sale cada sesión con una cuota de una clase a la semana' },
-          { cifra: 'Gratis', texto: 'Tentare Founding Studio, hasta 150 reservas al mes' },
+          { cifra: 'Gratis', texto: 'Tentare Founding Studio, hasta 150 reservas en los últimos 30 días' },
         ]}
       >
         Uno que trate cada reformer como una plaza: que el cliente reserve su máquina desde el móvil, que el aforo de
         cada sala se respete solo, que la plaza que se libera pase a la lista de espera sin escribir un WhatsApp y que
         el reformer y el mat puedan tener reglas y precios distintos. Tentare hace todo eso, junto con los cobros, los
-        bonos y las sustituciones de instructores, gratis hasta 150 reservas al mes, y sin permanencia.
+        bonos y las sustituciones de instructores, gratis hasta 150 reservas en los últimos 30 días, y sin permanencia.
         {' '}Consulta cómo funciona el <Link href="/soluciones/programa-de-gestion-para-estudio-de-pilates">programa de gestión integral para estudios de Pilates</Link> si además necesitas gestionar el resto del negocio.
       </ResumenSolucion>
 

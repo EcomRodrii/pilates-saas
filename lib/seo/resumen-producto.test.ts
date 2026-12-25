@@ -56,18 +56,18 @@ function existeRutaPublica(ruta: string): boolean {
   return ['', '/(legal)'].some((g) => existsSync(`app${g}${ruta}/page.tsx`) || existsSync(`app${g}${ruta}/route.ts`));
 }
 
-// La entidad es el estudio boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness; el nicho Reformer es
-// una página especializada, no la definición de toda la empresa. Todas las descripciones GENERALES dicen lo mismo, y las páginas
-// ESPECIALIZADAS (que captan «Pilates reformer», «yoga»…) no se tocan: sus títulos y descripciones están fijados aquí.
+// La entidad es la plataforma de gestión integral para centros y estudios boutique de Pilates (Reformer, Mat o suelo), yoga y barre
+// (decisión del fundador, 25-dic-2026; antes «software de gestión… y wellness»). El nicho Reformer es una página especializada, no la
+// definición de toda la empresa. Todas las descripciones GENERALES dicen lo mismo, y las ESPECIALIZADAS tienen su título y su descripción fijados aquí.
 const leer = (ruta: string) => readFileSync(ruta, 'utf8');
-const DISCIPLINAS = [/Reformer/, /Mat o suelo/, /yoga/, /barre/, /wellness/];
+const DISCIPLINAS = [/Pilates/, /Reformer/, /Mat o suelo/, /yoga/, /barre/];
 
 test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, yoga y barre, sin prometer módulos por disciplina', () => {
   const generales: Record<string, string> = {
     'resumen «¿Qué es Tentare?»': RESUMEN_PRODUCTO.find((q) => q.id === 'que-es')!.a,
     'llms.txt (cita)': LLMS.split('\n').find((l) => l.startsWith('> '))!,
     'schema SoftwareApplication': leer('lib/seo/software-application.ts').match(/description:\s*'([^']+)'/)![1],
-    'schema Organization': leer('components/OrganizationStructuredData.tsx').match(/description: '(Software de gestión[^']+)'/)![1],
+    'schema Organization': leer('components/OrganizationStructuredData.tsx').match(/description: '(Tentare es una plataforma[^']+)'/)![1],
     'schema Organization (desambiguación)': leer('components/OrganizationStructuredData.tsx').match(/disambiguatingDescription: '([^']+)'/)![1],
     'descripción de /sobre-tentare': paginaDe('/sobre-tentare')!.descripcion,
     'texto visible de /sobre-tentare': leer('app/sobre-tentare/page.tsx').match(/st-entrada">\s*([^<]+)</)![1],
@@ -79,10 +79,14 @@ test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, y
     for (const d of DISCIPLINAS) assert.match(texto, d, `${donde} debe nombrar ${d}`);
     assert.ok(!/(módulo|módulos) (específico|propio)s? (de|para) /i.test(texto), `${donde} no promete módulos por disciplina`);
   }
+  // Los buscadores con IA resumían Tentare como «startup de sustituciones de instructores»: ninguna descripción general las lleva, ni
+  // tampoco lo que heredan las páginas sin metadatos propios. Son una función más, con su página y su fila en las comparativas.
+  const heredados = { 'app/layout.tsx': leer('app/layout.tsx').match(/export const metadata[\s\S]*?\n};/)![0].replace(/^\s*\/\/.*$/gm, ''), 'app/manifest.ts': leer('app/manifest.ts').match(/description: '([^']+)'/)![1] };
+  for (const [donde, texto] of Object.entries({ ...generales, ...heredados })) assert.ok(!/sustituci/i.test(texto), `${donde} no define Tentare por las sustituciones`);
   // Las imágenes sociales de esas páginas dejaron de decir solo «Pilates y yoga».
   for (const og of ['app/sobre-tentare/opengraph-image.tsx', 'app/soluciones/opengraph-image.tsx']) assert.match(leer(og), /barre/, `${og} nombra barre`);
   // La definición completa (resumen, llms.txt, schemas y /sobre-tentare) es literalmente la misma frase.
-  const ENTIDAD = 'estudios boutique de Pilates (Reformer, Mat o suelo y otras modalidades), yoga, barre y wellness en España';
+  const ENTIDAD = 'plataforma española de gestión integral para centros y estudios boutique de Pilates (Reformer, Mat o suelo), yoga y barre';
   for (const donde of ['resumen «¿Qué es Tentare?»', 'llms.txt (cita)', 'schema SoftwareApplication', 'schema Organization', 'texto visible de /sobre-tentare']) {
     assert.ok(generales[donde].includes(ENTIDAD), `${donde} usa la definición de entidad`);
   }
@@ -91,7 +95,7 @@ test('las descripciones generales de la entidad nombran Reformer, Mat o suelo, y
   assert.match(LLMS, /otras disciplinas pueden configurarse igual cuando encajan en el motor de reservas/);
 });
 
-test('las páginas especializadas conservan su título y descripción: el cambio de identidad no las toca', () => {
+test('las páginas especializadas tienen fijados su título y su descripción', () => {
   const ESPECIALIZADAS: Record<string, { titulo: string; descripcion?: string }> = {
     '/': {
       titulo: 'Software de gestión para Pilates, Yoga y Barre | Tentare',
@@ -102,13 +106,13 @@ test('las páginas especializadas conservan su título y descripción: el cambio
       descripcion: 'Reservas por reformer, aforo por sala, plazas fijas y lista de espera automática para estudios de Pilates reformer. Empieza gratis, sin tarjeta.',
     },
     '/soluciones/estudio-de-yoga': {
-      titulo: 'Software para estudios de yoga: reservas y bonos | Tentare',
-      descripcion: 'Reservas, bonos, mensualidades y cobros automáticos para tu estudio de yoga, con app con tu marca. Empieza gratis, sin tarjeta.',
+      titulo: 'Programa para Centros y Estudios de Yoga | Tentare',
     },
-    // Su descripción menciona la remesa SEPA y se revisa aparte, con evidencia: aquí solo se fija el título.
-    '/soluciones/programa-de-gestion-para-estudio-de-pilates': { titulo: 'Programa de gestión para estudios de Pilates en España' },
+    // Las tres páginas comerciales por disciplina (títulos del encargo del fundador, 25-dic-2026).
+    '/soluciones/programa-de-gestion-para-estudio-de-pilates': { titulo: 'Programa para Centros de Pilates y Reformer | Tentare' },
+    '/soluciones/estudio-de-barre': { titulo: 'Programa para Centros y Estudios de Barre | Tentare' },
     '/soluciones': { titulo: 'Soluciones: Pilates, yoga y barre | Tentare' },
-    '/funcionalidades': { titulo: 'Funcionalidades: software para Pilates y yoga | Tentare' },
+    '/funcionalidades': { titulo: 'Funciones: software para Pilates, yoga y barre | Tentare' },
   };
   for (const [ruta, esperado] of Object.entries(ESPECIALIZADAS)) {
     const pagina = paginaDe(ruta)!;

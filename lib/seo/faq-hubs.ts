@@ -79,14 +79,14 @@ export const FAQ_SOLUCIONES: PreguntaFaq[] = [
     // Fuente: el entradilla de /soluciones («el mismo producto y el mismo precio
     // público») y la pregunta «¿Hay funciones pensadas solo para yoga?» de
     // /soluciones/estudio-de-yoga.
-    q: '¿Cambia el programa o el precio según sea Pilates, reformer o yoga?',
+    q: '¿Cambia el programa o el precio según sea Pilates, yoga o barre?',
     a: 'No. Es el mismo producto y el mismo precio público para todos los tipos de estudio. Lo que cambia es cómo lo configuras —tus tipos de clase, tus salas, tus bonos y tus reglas de reserva—, y cada página de esta sección cuenta Tentare desde lo que más le importa a ese estudio.',
   },
   {
     // Fuente: /soluciones/estudio-de-yoga y /soluciones/estudio-de-pilates-reformer
     // («cada disciplina es su propio tipo de clase»).
-    q: '¿Sirve para un estudio que combina Pilates reformer, mat y yoga?',
-    a: 'Sí, es lo más habitual. Cada disciplina es su propio tipo de clase, con su horario, su sala, su aforo, su precio y sus reglas de reserva, dentro del mismo estudio y la misma cuenta.',
+    q: '¿Sirve para un estudio que combina Pilates, yoga y barre?',
+    a: 'Sí. Cada disciplina —reformer, mat, yoga o barre— es su propio tipo de clase, con su horario, su sala, su aforo, su precio y sus reglas de reserva, dentro del mismo estudio y la misma cuenta.',
   },
   {
     // Fuente: /precios y lib/landing/founding-gratis.ts; «con IVA» y «sin

@@ -34,13 +34,13 @@ export const GRATIS_MARGEN_DIAS = MARGEN_DIAS;
 /** La frase del fundador, literal (con la tilde de «Tú»). */
 export const FRASE_FOUNDING = FRASE_PLAN_GRATIS;
 
-/** «hasta 150 reservas al mes» */
-export const LIMITES_GRATIS = `hasta ${GRATIS_RESERVAS_MES} reservas al mes`;
+/** «hasta 150 reservas en los últimos 30 días» */
+export const LIMITES_GRATIS = `hasta ${GRATIS_RESERVAS_MES} reservas en los últimos 30 días`;
 
-/** «Hasta 150 reservas al mes», para empezar frase. */
-export const TOPE_GRATIS = `Hasta ${GRATIS_RESERVAS_MES} reservas al mes`;
+/** «Hasta 150 reservas en los últimos 30 días», para empezar frase. */
+export const TOPE_GRATIS = `Hasta ${GRATIS_RESERVAS_MES} reservas en los últimos 30 días`;
 
-/** «Gratis hasta 150 reservas al mes»: el precio de entrada, dicho entero. */
+/** «Gratis hasta 150 reservas en los últimos 30 días»: el precio de entrada, dicho entero. */
 export const GRATIS_CON_LIMITES = `Gratis ${LIMITES_GRATIS}`;
 
 /**
