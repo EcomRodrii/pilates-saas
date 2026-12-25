@@ -117,20 +117,23 @@ Quitar el estudio de `WHATSAPP_RESERVAS_ACTIVO` (o borrar la variable) y redespl
 | --- | --- | --- | --- |
 | Última plaza: dos reservas a la vez por la función que usan app y chat | `supabase/tests/whatsapp-reservas.test.ts` «última plaza pedida a la vez…»; `lib/whatsapp-chat/motor.test.ts` «dos personas a por la última plaza» | CI y local | El recorrido completo del chat contra la base de datos: sin probar |
 | Webhook repetido | `lib/whatsapp-chat/salidas.test.ts` «un envío correcto sale una vez…» y «dos ejecuciones a la vez…»; `whatsapp-reservas.test.ts` «20 reservas simultáneas de la misma salida» (ya en #3211) | CI y local | Reentrega real de Meta |
-| Botón repetido: dos reservas simultáneas de la misma persona | `whatsapp-reservas.test.ts` «el mismo botón…»; `motor.test.ts` «un segundo toque no cancela otra» | CI y local | Móvil real |
+| Botón repetido: dos reservas simultáneas de la misma persona | `whatsapp-reservas.test.ts` «el mismo botón…»; `motor.test.ts` «un segundo toque no cancela otra» (seguidos, no a la vez) | CI y local | Móvil real |
 | Firma | `lib/meta-firma.test.ts`; `lib/whatsapp-chat/webhook-estados.test.ts` «firma que no casa» | Local | Firma generada por Meta |
 | Envío incierto | `salidas.test.ts` «timeout con la llamada en vuelo…»; `whatsapp-reservas.test.ts` «resultado INCIERTO…» y «conciliar…» (ya en #3211) | CI y local | Corte real contra Meta |
-| Cancelar una fecha: no toca la fila de la plaza fija ni otra semana, y la espera avanza una vez | `whatsapp-reservas.test.ts` «cancelar UNA fecha de una plaza fija…» | CI | Que el motor siga generando la serie: sin probar |
+| Cancelar una fecha: la plaza fija sigue activa y otra semana confirmada, y la espera avanza una vez | `whatsapp-reservas.test.ts` «cancelar UNA fecha de una plaza fija…» | CI | Que el motor siga generando la serie: sin probar |
 | Una fecha de plaza fija: recuperación según plazo | `lib/whatsapp-chat/plaza-fija-recuperacion.test.ts`; `lib/recuperaciones/semana-es-la-ventana-contrato.test.ts` | Local | Contra base de datos |
 | Pago duplicado | `supabase/tests/whatsapp-pago-reintento.test.ts` «el webhook reentregado…» y `reserva-tras-pago-ya-reservada.test.ts` (ya en #3211 o antes) | CI | Stripe de prueba |
 | Pago abandonado | `lib/billing/barrido-pagos-clase.test.ts` «ABIERTO abandonado…» (ya existía) | Local | Stripe de prueba |
 | Pago tardío | `whatsapp-pago-reintento.test.ts` «el aforo se agota entre el enlace y el pago…»; `lib/whatsapp-chat/pago-resultado.test.ts` «pago tardío sin plaza» (ya en #3211) | CI y local | Stripe de prueba |
 | Mismo teléfono en dos estudios | `whatsapp-reservas.test.ts` «el mismo teléfono en dos estudios…» (ya en #3211) | CI | — |
 | «Conectar WhatsApp»: nueva sin verificar no pisa la actual, ni con la lectura fallida | `lib/whatsapp-chat/embedded-signup-ruta.test.ts` | Local | Ventana real de Meta |
-| Número que cambia de manos: la nueva no ve nada de la anterior | `lib/whatsapp-chat/identidad.test.ts`; `whatsapp-reservas.test.ts` «confirmar sustituye lo deducido…» | Local y CI | Sin BSUID, con el número aún en la ficha anterior, la regla de ficha única la reconoce a ella: sin probar contra Meta |
+| Número que cambia de manos, con otro BSUID o con la ficha corregida: no se enseña la ficha anterior | `lib/whatsapp-chat/identidad.test.ts`; `whatsapp-reservas.test.ts` «confirmar sustituye lo deducido…» | Local y CI | Con el número aún en la ficha anterior y sin BSUID conocido de ella, ver Pendiente |
 
 ## Pendiente
 
 - Las conversaciones pausadas no caducan (guardan teléfono o BSUID hasta que se reanudan o se suprime la ficha).
 - El id de mensaje de Meta (`wamid`) que guardan salidas y entregados puede llevar codificado el número; no se ha comprobado. La supresión de la ficha no lo borra: caduca por la purga.
-- Un teléfono confirmado antes de que Meta diera BSUID sigue valiendo hasta que se conoce un BSUID de esa ficha.
+- Mientras el número siga en la ficha de la anterior y de ella no se conozca ningún BSUID, quien lo tenga ahora se reconoce como ella (regla de ficha única).
+- El aviso «ya sé quién eres» tras vincular va al BSUID (envío sin probar contra Meta) y solo mira la pausa de esa referencia.
+- El formulario de Flows reconstruye el contacto solo con el teléfono; hoy no se envía ningún Flow.
+- Sin probar: los borrados a 100 días de la purga (salidas y enlaces de pago).

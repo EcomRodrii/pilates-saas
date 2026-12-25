@@ -46,11 +46,31 @@ test('solo «vinculacion» vale por sí sola', () => {
 test('el número cambia de manos: con otro BSUID no se ve nada de la anterior, ni aunque la ficha siga con ese número', async () => {
   const filas = [fila('bsuid:ES.anterior', 'ana', 'vinculacion'), fila(`tel:${TEL}`, 'ana', 'aprendido')];
   assert.equal(await quien(falso(filas, [ficha('ana')]), 'ES.nueva'), 'sin-identificar');
-  // y con el teléfono confirmado antes de que Meta diera BSUID, en cuanto se conoce uno, otro distinto no entra
-  const porTel = [fila(`tel:${TEL}`, 'ana', 'vinculacion')];
-  const admin = falso(porTel, [ficha('ana', null)]);
+});
+
+test('si la desconocida escribió antes y quedó aprendida, al confirmar la titular deja de verse su ficha', async () => {
+  const filas: Fila[] = [];
+  const admin = falso(filas, [ficha('ana')]);
+  assert.equal(await quien(admin, 'ES.nueva'), 'ana'); // ficha única: todavía no se sabe de ningún BSUID
+  filas.push(fila('bsuid:ES.anterior', 'ana', 'vinculacion'));
   assert.equal(await quien(admin, 'ES.anterior'), 'ana');
   assert.equal(await quien(admin, 'ES.nueva'), 'sin-identificar');
+});
+
+test('con la ficha corregida, el teléfono confirmado por la anterior no enseña su ficha a la nueva titular', async () => {
+  const filas = [fila(`tel:${TEL}`, 'ana', 'vinculacion')];
+  const socios = [ficha('ana', '600000002'), ficha('berta')];
+  assert.equal(await quien(falso(filas, socios), 'ES.berta'), 'berta');
+  assert.equal(await quien(falso([...filas], socios), null), 'berta');
+  // y sin ficha que tenga el número, un BSUID desconocido no hereda la confirmación del teléfono
+  assert.equal(await quien(falso([...filas], [ficha('ana', null)]), 'ES.otra'), 'sin-identificar');
+  assert.equal(await quien(falso([...filas], [ficha('ana', null)]), null), 'ana');
+  assert.equal(await quien(falso([...filas], [ficha('ana'), ficha('hija')]), null), 'ana'); // número compartido: decide lo confirmado
+});
+
+test('un BSUID que consta en una ficha no entra en otra por el teléfono', async () => {
+  const filas = [fila('bsuid:ES.x', 'ana', 'aprendido')];
+  assert.equal(await quien(falso(filas, [ficha('ana', null), ficha('berta')]), 'ES.x'), 'sin-identificar');
 });
 
 test('lo aprendido no es una confirmación: corregido el número en la ficha, ya no identifica', async () => {

@@ -238,7 +238,10 @@ begin
   if v_existente is not null and v_existente <> p_socio_id then return 'CONTACTO_YA_VINCULADO'; end if;
   insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen)
   values (p_studio_id, v.contacto_ref, p_socio_id, 'vinculacion')
-  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion';
+  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion'
+    where whatsapp_identidades.origen <> 'vinculacion' or whatsapp_identidades.socio_id = excluded.socio_id;
+  -- Otra petición confirmó ese contacto para otra ficha entre la comprobación y aquí.
+  if not found then return 'CONTACTO_YA_VINCULADO'; end if;
   update public.whatsapp_vinculaciones set usada_en = now() where id = v.id;
   return 'OK';
 end;

@@ -64,9 +64,12 @@ type Socia = { id: string; nombre: string | null; authUserId: string | null };
 
 // ── Identidad ────────────────────────────────────────────────────────────────────────────────────
 /**
- * Quién es, dentro de ESTE estudio. Vale solo lo que la persona confirmó con un enlace de un uso, mandando el BSUID sobre el
- * teléfono (un número cambia de manos; el BSUID no). Si no, el teléfono contra las fichas en CADA mensaje: UNA coincidencia.
- * Y si de esa ficha ya se conoce OTRO BSUID, el teléfono no basta. Ante la duda, vinculación: nunca se adivina entre fichas.
+ * Quién es, dentro de ESTE estudio. Ante la duda, vinculación: nunca se adivina entre fichas.
+ *  1. Su BSUID confirmado con un enlace de un uso (es de la persona, no del número).
+ *  2. Sin BSUID, el teléfono confirmado, salvo que el número conste ya en OTRA ficha y no en la suya.
+ *  3. El teléfono en UNA sola ficha, comprobado en cada mensaje. Con BSUID, no basta si ese BSUID consta en otra ficha o si de
+ *     esta se conoce otro (los confirmados mandan sobre los aprendidos).
+ * Con BSUID en el mensaje, un teléfono confirmado no cuenta: no dice quién tiene hoy el número.
  */
 export async function identificar(admin: SupabaseClient, studioId: string, c: Contacto): Promise<Socia | 'sin-identificar'> {
   const refs = refsDeBusqueda(c);
@@ -76,46 +79,52 @@ export async function identificar(admin: SupabaseClient, studioId: string, c: Co
   if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
   const confirmadas = vinculosFiables(filas ?? []);
   const bsuid = c.bsuid ? refBsuid(c.bsuid) : null;
+  const tel = c.telefono ? refTelefono(c.telefono) : null;
   // La otra referencia se anota como «aprendida»: nunca vale por sí sola ni pisa nada.
   const aprender = async (socioId: string, contacto_ref: string | null, origen: 'aprendido' | 'telefono-unico') => {
     if (!contacto_ref) return;
-    await admin.from('whatsapp_identidades').upsert(
+    const { error: e } = await admin.from('whatsapp_identidades').upsert(
       { studio_id: studioId, contacto_ref, socio_id: socioId, origen }, { onConflict: 'studio_id,contacto_ref', ignoreDuplicates: true },
     );
+    if (e) throw new Error(`whatsapp: identidades: ${e.message}`);
   };
 
   const porBsuid = confirmadas.find((f) => f.contacto_ref === bsuid);
   if (porBsuid) {
     const s = await fichaVigente(admin, studioId, porBsuid.socio_id as string);
     if (s) {
-      await aprender(s.id, c.telefono ? refTelefono(c.telefono) : null, 'aprendido');
+      await aprender(s.id, tel, 'aprendido');
       return s;
     }
   }
   if (!c.telefono) return 'sin-identificar';
 
-  let s: Socia | null = null;
-  const porTelefono = confirmadas.find((f) => f.contacto_ref === refTelefono(c.telefono as string));
-  if (porTelefono) s = await fichaVigente(admin, studioId, porTelefono.socio_id as string);
-  if (!s) {
-    const { data } = await admin.from('socios')
-      .select('id, nombre, telefono, auth_user_id')
-      .eq('studio_id', studioId).is('borrado_en', null).not('telefono', 'is', null).limit(5000);
-    // La API corta en 1000 filas: con la lista cortada, un número repetido podría parecer único.
-    if ((data?.length ?? 0) >= 1000) return 'sin-identificar';
-    const coinciden = (data ?? []).filter((x) => telefonoE164(x.telefono as string) === c.telefono);
-    if (coinciden.length !== 1) return 'sin-identificar';
-    const x = coinciden[0];
-    s = { id: x.id as string, nombre: (x.nombre as string | null) ?? null, authUserId: (x.auth_user_id as string | null) ?? null };
+  const { data } = await admin.from('socios')
+    .select('id, nombre, telefono, auth_user_id')
+    .eq('studio_id', studioId).is('borrado_en', null).not('telefono', 'is', null).limit(5000);
+  const coinciden = (data ?? []).filter((x) => telefonoE164(x.telefono as string) === c.telefono);
+  // La API corta en 1000 filas: con la lista cortada, un número repetido podría parecer único.
+  const cortada = (data?.length ?? 0) >= 1000;
+
+  const porTel = bsuid ? undefined : confirmadas.find((f) => f.contacto_ref === tel);
+  if (porTel && (!coinciden.length || coinciden.some((x) => x.id === porTel.socio_id))) {
+    const s = await fichaVigente(admin, studioId, porTel.socio_id as string);
+    if (s) return s;
   }
+  if (cortada || coinciden.length !== 1) return 'sin-identificar';
+  const x = coinciden[0];
+  const s: Socia = { id: x.id as string, nombre: (x.nombre as string | null) ?? null, authUserId: (x.auth_user_id as string | null) ?? null };
 
   if (bsuid) {
-    const { data: suyas, error: errorSuyas } = await admin.from('whatsapp_identidades').select('contacto_ref')
+    if ((filas ?? []).some((f) => f.contacto_ref === bsuid && f.socio_id !== s.id)) return 'sin-identificar';
+    const { data: suyas, error: errorSuyas } = await admin.from('whatsapp_identidades').select('contacto_ref, origen')
       .eq('studio_id', studioId).eq('socio_id', s.id).like('contacto_ref', 'bsuid:%');
     if (errorSuyas) throw new Error(`whatsapp: identidades: ${errorSuyas.message}`);
-    if (suyas?.length && !suyas.some((f) => f.contacto_ref === bsuid)) return 'sin-identificar';
+    const firmes = vinculosFiables(suyas ?? []);
+    const conocidos = firmes.length ? firmes : suyas ?? [];
+    if (conocidos.length && !conocidos.some((f) => f.contacto_ref === bsuid)) return 'sin-identificar';
   }
-  if (!porTelefono) await aprender(s.id, refTelefono(c.telefono), 'telefono-unico');
+  await aprender(s.id, tel, 'telefono-unico');
   await aprender(s.id, bsuid, 'aprendido');
   return s;
 }
