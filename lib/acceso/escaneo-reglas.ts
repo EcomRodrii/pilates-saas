@@ -28,7 +28,7 @@ export const NO_ES_QR_DE_ACCESO = 'Ese código no es un QR de acceso. Pídele qu
  * - Con la puerta de Kisi por abrir: espera a que alguien pulse el botón.
  */
 export function seCierraSolo(r: Pick<RespuestaEscaneo, 'veredicto' | 'motivo' | 'puerta'>): boolean {
-  return r.veredicto === 'PERMITIDO' && r.motivo !== 'YA_ENTRO' && r.puerta !== 'disponible';
+  return r.veredicto === 'PERMITIDO' && r.motivo !== 'YA_ENTRO' && r.puerta !== 'disponible' && r.puerta !== 'fallo';
 }
 
 /**

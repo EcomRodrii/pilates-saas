@@ -15,6 +15,8 @@ test('seCierraSolo: solo un 🟢 sin «ya había entrado» y sin puerta por abri
   assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'abierta' }), true);
   assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', puerta: 'sin-kisi' }), false);
   assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'disponible' }), false);
+  // La puerta no respondió: hay que leerlo y poder reintentar.
+  assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'fallo' }), false);
   assert.equal(seCierraSolo({ veredicto: 'REVISAR', motivo: 'PENDIENTE_APROBACION', puerta: 'sin-kisi' }), false);
   assert.equal(seCierraSolo({ veredicto: 'DENEGADO', motivo: 'RESERVA_CANCELADA', puerta: 'sin-kisi' }), false);
 });

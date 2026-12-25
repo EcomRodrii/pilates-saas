@@ -325,11 +325,11 @@ function Resultado({
           </div>
         )}
         {/* La puerta de Kisi no se abre sola: la abre quien mira, cuando ha visto a la alumna. */}
-        {r.puerta === 'disponible' && r.escaneoId != null && onAbrirPuerta && (
+        {(r.puerta === 'disponible' || r.puerta === 'fallo') && r.escaneoId != null && onAbrirPuerta && (
           <div className="gm-resultado-acciones">
             <button type="button" className="gm-boton" disabled={abriendoPuerta} aria-busy={abriendoPuerta || undefined} onClick={onAbrirPuerta}>
               {abriendoPuerta ? <Loader2 aria-hidden size={18} className="gm-girando" /> : <DoorOpen aria-hidden size={18} />}
-              Abrir la puerta
+              {r.puerta === 'fallo' ? 'Reintentar la puerta' : 'Abrir la puerta'}
             </button>
           </div>
         )}

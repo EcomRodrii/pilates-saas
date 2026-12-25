@@ -137,10 +137,10 @@ export function ResultadoAcceso({
           </div>
         )}
         {/* La puerta de Kisi no se abre sola: la abre quien mira, cuando ha visto a la alumna. */}
-        {r.puerta === 'disponible' && onAbrirPuerta && (
+        {(r.puerta === 'disponible' || r.puerta === 'fallo') && r.escaneoId != null && onAbrirPuerta && (
           <Button size="lg" className="rounded-xl" disabled={abriendoPuerta} onClick={onAbrirPuerta}>
             {abriendoPuerta ? <Loader2 className="animate-spin" aria-hidden /> : <DoorOpen aria-hidden />}
-            Abrir la puerta
+            {r.puerta === 'fallo' ? 'Reintentar la puerta' : 'Abrir la puerta'}
           </Button>
         )}
         {errorDecision && <p role="alert" className="text-sm font-semibold text-destructive">{errorDecision}</p>}

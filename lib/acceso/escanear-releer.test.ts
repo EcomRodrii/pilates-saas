@@ -8,7 +8,7 @@ import { hashTokenQr } from './qr-token.ts';
 type Fila = Record<string, unknown>;
 
 /** Lo justo del cliente de Supabase que usa `escanearQr`. */
-function baseFalsa(tablas: Record<string, Fila[]>) {
+function baseFalsa(tablas: Record<string, Fila[]>, roto = { historial: false, impago: false }) {
   let ids = 0;
   const from = (tabla: string) => {
     const filas = (tablas[tabla] ??= []);
@@ -40,11 +40,13 @@ function baseFalsa(tablas: Record<string, Fila[]>) {
       single: uno,
       maybeSingle: uno,
       then: (bien: (v: { data: Fila[]; error: null }) => unknown, mal?: (e: unknown) => unknown) =>
-        Promise.resolve({ data: leer(), error: null }).then(bien, mal),
+        Promise.resolve(roto.historial && tabla === 'accesos_escaneos'
+          ? { data: null as unknown as Fila[], error: { message: 'sin historial' } as unknown as null }
+          : { data: leer(), error: null }).then(bien, mal),
     };
     return q;
   };
-  return { from, rpc: async () => ({ data: false, error: null }) };
+  return { from, rpc: async () => ({ data: roto.impago, error: null }) };
 }
 
 const TOKEN = 'TNT1-e2eQrDeAccesoDePrueba1';
@@ -60,7 +62,8 @@ function montar(pasaLista: boolean, activa = true) {
     socios: [{ id: 'soc', studio_id: 'st', nombre: 'Ana', apellidos: 'Prueba', foto_url: null, activo: activa, borrado_en: null }],
     reservas: [reserva],
   };
-  const admin = baseFalsa(tablas) as unknown as Parameters<typeof escanearQr>[0];
+  const roto = { historial: false, impago: false };
+  const admin = baseFalsa(tablas, roto) as unknown as Parameters<typeof escanearQr>[0];
   const marcadas: string[] = [];
   let falla = false;
   let aperturas = 0;
@@ -81,7 +84,9 @@ function montar(pasaLista: boolean, activa = true) {
   };
   return {
     leer, marcadas,
-    abrir: (escaneoId: number) => abrirPuertaTrasEscaneo(admin, actor, marcadores, { escaneoId, ahora: AHORA }),
+    abrir: (escaneoId: number, como: Partial<Actor> = {}, ahora: Date = AHORA) =>
+      abrirPuertaTrasEscaneo(admin, { ...actor, ...como }, marcadores, { escaneoId, ahora }),
+    roto, tablas,
     aperturas: () => aperturas,
     dejarPasar: (escaneoId: number) => decidirEscaneo(admin, actor, marcadores, { escaneoId, decision: 'DEJAR_PASAR', ahora: AHORA }),
     marcarDesdeLista: () => { reserva.estado = 'ASISTIDA'; },
@@ -90,6 +95,8 @@ function montar(pasaLista: boolean, activa = true) {
     fallar: (v: boolean) => { falla = v; },
   };
 }
+
+const estadoDe = async (p: Promise<object>) => { const r = await p; return 'error' in r ? (r as { status: number }).status : 200; };
 
 test('tras «Deshacer asistencia», releer el mismo QR avisa y no vuelve a marcar', async () => {
   const m = montar(true);
@@ -146,6 +153,10 @@ test('tras «Dejar pasar», releer dice que ya había entrado en vez de volver a
   assert.equal(otra.motivo, 'YA_ENTRO');
   assert.deepEqual(otra.acciones, []);
   assert.deepEqual(m.marcadas, []);
+  // Iba a pedir revisión: releer no da la puerta que antes exigía decidir.
+  assert.equal(otra.puerta, 'sin-kisi');
+  assert.equal(await estadoDe(m.abrir(otra.escaneoId!)), 409);
+  assert.equal(m.aperturas(), 0);
 });
 
 test('sin pasar lista, releer avisa pero la puerta se puede seguir abriendo', async () => {
@@ -188,4 +199,57 @@ test('una relectura deja de valer para abrir si la asistencia se marca después'
   const r = await m.abrir(otra.escaneoId!);
   assert.equal('error' in r && r.status, 409);
   assert.equal(m.aperturas(), 0);
+});
+
+test('admitida y después desactivada o impagada: releer no ofrece la puerta', async () => {
+  const m = montar(false);
+  await m.leer();
+  m.tablas.socios[0].activo = false;
+  const otra = await m.leer();
+  assert.equal(otra.motivo, 'YA_ENTRO');
+  assert.equal(otra.puerta, 'sin-kisi');
+  assert.equal(await estadoDe(m.abrir(otra.escaneoId!)), 409);
+});
+
+test('la relectura se comprueba de nuevo al abrir: clase, ficha e impago', async () => {
+  const casos: ((m: ReturnType<typeof montar>) => void)[] = [
+    (m) => { m.tablas.sesiones[0].cancelada = true; },
+    (m) => { m.tablas.sesiones[0].fin = '2026-09-29T09:54:00.000Z'; },
+    (m) => { m.tablas.socios[0].activo = false; },
+    (m) => { m.tablas.studios[0].bloquear_reserva_impago = true; m.roto.impago = true; },
+  ];
+  for (const estropear of casos) {
+    const m = montar(false);
+    await m.leer();
+    const otra = await m.leer();
+    assert.equal(otra.puerta, 'disponible');
+    estropear(m);
+    assert.equal(await estadoDe(m.abrir(otra.escaneoId!)), 409);
+    assert.equal(m.aperturas(), 0);
+  }
+});
+
+test('la puerta no se abre desde la app de la instructora, desde otro estudio ni pasados diez minutos', async () => {
+  const m = montar(false);
+  const { escaneoId } = await m.leer();
+  assert.equal(await estadoDe(m.abrir(escaneoId!, { instructorId: 'ins' })), 403);
+  assert.equal(await estadoDe(m.abrir(escaneoId!, { studioId: 'otro' })), 404);
+  assert.equal(await estadoDe(m.abrir(escaneoId!, {}, new Date('2026-09-29T10:05:00.000Z'))), 409);
+  assert.equal(m.aperturas(), 0);
+});
+
+test('si la puerta falla, se reintenta con el mismo escaneo', async () => {
+  const m = montar(false);
+  const { escaneoId } = await m.leer();
+  assert.deepEqual(await m.abrir(escaneoId!), { puerta: 'abierta' });
+  assert.deepEqual(await m.abrir(escaneoId!), { puerta: 'abierta' });
+});
+
+test('sin historial no se cierra la puerta a nadie: se lee como la primera vez', async () => {
+  const m = montar(false);
+  await m.leer();
+  m.roto.historial = true;
+  const otra = await m.leer();
+  assert.equal(otra.motivo, 'RESERVA_CONFIRMADA');
+  assert.equal(otra.puerta, 'disponible');
 });
