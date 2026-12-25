@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/auth-context';
 import { CLAVE_INVITACION, olvidarTokenInvitacion, recordarTokenInvitacion } from '@/lib/equipo/invitacion-pendiente';
 import { ElegirEstudio } from '@/components/equipo/elegir-estudio';
 import { EntrarConCodigo } from '@/components/auth/entrar-con-codigo';
+import { MarcoAcceso } from '@/components/auth/marco-acceso';
 import { dbReclamarAccesoEquipo } from '@/lib/supabase-data';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { supabase } from '@/lib/db/supabase';
@@ -172,13 +173,13 @@ export default function PaginaInvitacion() {
       Ahora no, ir a mi panel
     </button>
   );
-  const caja = 'w-full max-w-sm rounded-2xl border border-border bg-card px-6 py-7 text-center flex flex-col gap-3';
+  const caja = 'tarjeta-acceso text-center';
 
   if (unido) return <ElegirEstudio estudioInvitado={unido} />;
 
   if (error) {
     return (
-      <main className="min-h-dvh grid place-items-center px-6">
+      <MarcoAcceso>
         <div className={caja}>
           <h1 className="text-[17px] font-bold text-foreground">Invitación no disponible</h1>
           <p className="text-[13.5px] text-muted-foreground">{error}</p>
@@ -190,15 +191,15 @@ export default function PaginaInvitacion() {
           )}
           {botonMiPanel}
         </div>
-      </main>
+      </MarcoAcceso>
     );
   }
 
   if (!inv) {
     return (
-      <main className="min-h-dvh grid place-items-center px-6">
+      <MarcoAcceso>
         <p className="text-[13.5px] text-muted-foreground">Abriendo tu invitación…</p>
-      </main>
+      </MarcoAcceso>
     );
   }
 
@@ -207,7 +208,7 @@ export default function PaginaInvitacion() {
   // unirse lo decide el servidor (lib/equipo/reclamar-reglas.ts).
   if (inv.rol === 'INSTRUCTOR') {
     return (
-      <main className="min-h-dvh grid place-items-center px-6">
+      <MarcoAcceso>
         <div className={caja} data-testid="invitacion-instructor">
           <p className="text-[12px] font-bold uppercase tracking-wide text-brand-medio">Invitación</p>
           <h1 className="text-[19px] font-bold text-foreground leading-tight">
@@ -251,13 +252,13 @@ export default function PaginaInvitacion() {
             </>
           )}
         </div>
-      </main>
+      </MarcoAcceso>
     );
   }
 
   if (inv.yaVinculada) {
     return (
-      <main className="min-h-dvh grid place-items-center px-6">
+      <MarcoAcceso>
         <div className={caja}>
           <h1 className="text-[17px] font-bold text-foreground">Ya tienes cuenta</h1>
           <p className="text-[13.5px] text-muted-foreground">
@@ -283,12 +284,12 @@ export default function PaginaInvitacion() {
           </button>
           {botonMiPanel}
         </div>
-      </main>
+      </MarcoAcceso>
     );
   }
 
   return (
-    <main className="min-h-dvh grid place-items-center px-6">
+    <MarcoAcceso>
       <div className={caja}>
         <p className="text-[12px] font-bold uppercase tracking-wide text-brand-medio">Invitación</p>
         <h1 className="text-[19px] font-bold text-foreground leading-tight">
@@ -343,6 +344,6 @@ export default function PaginaInvitacion() {
         </button>
         {botonMiPanel}
       </div>
-    </main>
+    </MarcoAcceso>
   );
 }
