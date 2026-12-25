@@ -4,10 +4,11 @@ import { firmaMetaValida } from '@/lib/meta-firma';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { cifrarRespuestaFlow, descifrarPeticionFlow, type PeticionFlow } from '@/lib/whatsapp-chat/flows-cripto';
 import { leerFlowToken } from '@/lib/whatsapp-chat/flows-token';
+import { reservasWhatsappEnAlguno } from '@/lib/whatsapp-chat/interruptor';
 import { clasesParaFlow } from '@/lib/whatsapp-chat/reservas-servidor';
 import { cuandoCorto } from '@/lib/whatsapp-chat/dialogo';
 
-// Endpoint de datos de WhatsApp Flows (elegir clase). APAGADO por defecto: sin `WHATSAPP_RESERVAS_ACTIVO=1` y sin la clave privada
+// Endpoint de datos de WhatsApp Flows (elegir clase). APAGADO por defecto: sin `WHATSAPP_RESERVAS_ACTIVO` y sin la clave privada
 // `WHATSAPP_FLOWS_PRIVATE_KEY` (PEM) contesta 503 y no hace nada. No está registrado en Meta ni aprobado: ver docs/WHATSAPP-RESERVAS.md.
 //
 // Meta firma el cuerpo con el App Secret (`x-hub-signature-256`, 432 si no cuadra) y lo cifra (RSA-OAEP + AES-128-GCM; 421 si no se
@@ -23,7 +24,7 @@ const texto = (s: string, status = 200) => new NextResponse(s, { status, headers
 export async function POST(req: NextRequest) {
   const clavePrivada = process.env.WHATSAPP_FLOWS_PRIVATE_KEY;
   const appSecret = process.env.META_APP_SECRET;
-  if (process.env.WHATSAPP_RESERVAS_ACTIVO !== '1' || !clavePrivada || !appSecret) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
+  if (!reservasWhatsappEnAlguno(process.env.WHATSAPP_RESERVAS_ACTIVO) || !clavePrivada || !appSecret) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
 
   const crudo = await req.text();
   if (!firmaMetaValida(appSecret, crudo, req.headers.get('x-hub-signature-256'))) return NextResponse.json({ error: 'Firma no válida' }, { status: 432 });

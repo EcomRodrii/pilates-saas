@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { LandingCliente } from '@/components/landing/LandingCliente';
 import { Cabecera } from '@/components/home-nueva/cabecera';
+import { Confianza } from '@/components/home-nueva/confianza';
+import { Diferencia } from '@/components/home-nueva/diferencia';
 import { Revelar } from '@/components/home-nueva/revelar';
-import { AppTentare, Cambio, Confianza, Contacto, Heroe, LlamadaFinal, Preguntas, Precios, Producto, UnDia } from '@/components/home-nueva/secciones';
+import { AppTentare, Cambio, Contacto, Heroe, LlamadaFinal, Preguntas, Precios, Producto, UnDia } from '@/components/home-nueva/secciones';
 import { FranjaOferta } from '@/components/web/FranjaOferta';
 import { PieWeb } from '@/components/web/PieWeb';
 import { estadoDemo } from '@/lib/demo/interruptor';
@@ -69,8 +71,8 @@ export const metadata: Metadata = {
 // precios de `PLAN_INFO`, preguntas de `FAQ_ITEMS`, logos de estudios con consentimiento, el panel real en el héroe, el pie de la web
 // pública). Sustituye a la home anterior (héroe + «Lo que antes te llevaba la tarde» + producto por áreas + momentos + etapas…).
 //
-// ⚠️ El <h1> empieza por TEXTO (e2e/landing-h1-texto.spec.ts): la categoría que se busca («Software de gestión para estudios de Pilates,
-// Yoga y Barre») va primero y en pequeño; la promesa del fundador va dentro, en grande. Los datos estructurados (JSON-LD) y la medición siguen
+// ⚠️ El <h1> es TEXTO en el HTML del servidor (e2e/landing-h1-texto.spec.ts) y dice la categoría que se busca, entera: «El software de
+// gestión para estudios de Pilates, yoga y barre.». Los datos estructurados (JSON-LD) y la medición siguen
 // en LandingCliente; aquí solo cambia lo que se ve.
 //
 // El enlace de la demo del héroe abre la demo personalizada (/demo) cuando está abierta a todos (lib/demo/interruptor.ts); si no, baja al contacto.
@@ -87,6 +89,7 @@ export default async function HomePage() {
         <main>
           <Heroe demoHref={demoHref} />
           <Confianza logos={logos} />
+          <Diferencia />
           <UnDia />
           <Producto />
           <AppTentare />

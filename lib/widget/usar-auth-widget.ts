@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
+import { soltarPushDelPortal } from '@/lib/notifications/push-client';
 import { mensajeSeguro } from '@/lib/errores';
 import { postPublicoWidget } from '@/lib/reservar/api-publica';
 import {
@@ -214,7 +215,11 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
     }, { studioId });
   }, [baseUrl]);
 
-  const logout = useCallback(async () => { await supabasePortal.auth.signOut({ scope: 'local' }); }, []);
+  const logout = useCallback(async () => {
+    await soltarPushDelPortal(baseUrl,
+      async () => (await supabasePortal.auth.getSession()).data.session?.access_token).catch(() => undefined);
+    await supabasePortal.auth.signOut({ scope: 'local' });
+  }, [baseUrl]);
 
   return { acceder, registrar, logout };
 }

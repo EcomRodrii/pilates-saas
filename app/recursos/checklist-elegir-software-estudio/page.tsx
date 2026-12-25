@@ -59,7 +59,7 @@ const FAQ = [
   },
   {
     q: '¿Cuánto cuesta un software para un estudio de pilates o yoga?',
-    a: 'Depende del programa y de si publica precio. Mira siempre también las comisiones sobre tus cobros y la permanencia. Tentare publica sus planes en la página de precios, sin permanencia: Founding Studio es gratis hasta 150 reservas al mes y cuesta 29 € al mes si pasas de ahí, y Estudio, 79 €, con IVA. La guía de mejor software compara 13 programas con lo que dice la web de cada uno.',
+    a: 'Depende del programa y de si publica precio. Mira siempre también las comisiones sobre tus cobros y la permanencia. Tentare publica sus planes en la página de precios, sin permanencia: Founding Studio es gratis hasta 150 reservas en los últimos 30 días y cuesta 29 € al mes si pasas de ahí, y Estudio, 79 €, con IVA. La guía de mejor software compara 13 programas con lo que dice la web de cada uno.',
   },
   {
     q: '¿Un contrato anual es siempre una mala señal?',
@@ -152,7 +152,7 @@ export default function ChecklistSoftwarePage() {
           </table>
         </div>
         <p>
-          Si das clases de reformer, mira con calma <Link href="/soluciones/estudio-de-pilates-reformer">cómo lo resuelve Tentare en un estudio de Pilates reformer</Link>; si es yoga, <Link href="/soluciones/estudio-de-yoga">en uno de yoga</Link>. Y para ver las diferencias entre programas con lo que publica cada uno, la guía de <Link href="/recursos/mejor-software-para-estudios-de-pilates">mejor software para estudios de pilates</Link>.
+          Si das clases de reformer, mira con calma <Link href="/soluciones/estudio-de-pilates-reformer">cómo lo resuelve Tentare en un estudio de Pilates reformer</Link>; si es yoga, <Link href="/soluciones/estudio-de-yoga">en uno de yoga</Link>, y si es barre, <Link href="/soluciones/estudio-de-barre">en uno de barre</Link>. Y para ver las diferencias entre programas con lo que publica cada uno, la guía de <Link href="/recursos/mejor-software-para-estudios-de-pilates">mejor software para Pilates, yoga y barre</Link>.
         </p>
 
         <h2 id="s3">Las preguntas que hay que hacer en la demo</h2>
@@ -200,7 +200,7 @@ export default function ChecklistSoftwarePage() {
 
         <RelatedLinks
           items={[
-            { href: '/recursos/mejor-software-para-estudios-de-pilates', category: 'Elegir software', categoryColor: '#6E7650', title: 'Mejor software para estudios de pilates: 13 comparados' },
+            { href: '/recursos/mejor-software-para-estudios-de-pilates', category: 'Elegir software', categoryColor: '#6E7650', title: 'Mejor software para Pilates, yoga y barre: 13 programas comparados' },
             { href: '/precios', category: 'Precios', categoryColor: '#6E7650', title: 'Planes y precios, con Founding Studio gratis' },
             { href: '/soluciones/cambiar-de-software', category: 'Cambiarte de software', categoryColor: '#4E9E7F', title: 'Cambiarte a Tentare sin perder nada' },
             { href: '/recursos/cubrir-baja-instructora', category: 'Sustituciones y equipo', categoryColor: '#3E7C86', title: 'Cómo cubrir una baja de instructor sin hacer una llamada' },

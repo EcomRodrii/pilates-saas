@@ -11,6 +11,7 @@ import { useCallback } from 'react';
 import Link from 'next/link';
 import { QrCode } from 'lucide-react';
 import { useManager } from './contexto';
+import { Ofertas } from './Ofertas';
 import { useAhora } from './usos';
 import { AvisoLectura, Cabecera, Esqueleto, FilaClase, Seccion, Vacio } from './piezas';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
@@ -70,13 +71,14 @@ export function Hoy() {
       <Cabecera
         titulo={titulo}
         sub={sub}
-        accion={equipo && sesion.qrAcceso ? (
+        accion={sesion.qrAcceso ? (
           <Link href="/manager/escanear" className="gm-icono" aria-label="Escanear QR">
             <QrCode aria-hidden size={22} />
           </Link>
         ) : null}
       />
       <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
+      {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
       {cuerpo}
     </main>
   );

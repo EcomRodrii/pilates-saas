@@ -7,11 +7,13 @@ import { readFileSync } from 'node:fs';
 const falso = (codigo: string) => `data:text/javascript,${encodeURIComponent(codigo)}`;
 const DOBLES: Record<string, string> = {
   '@/lib/nativo/puente': falso(`export const esAppNativa = () => globalThis.nativa;`),
-  '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => ({});`),
-  '@/lib/notifications/push-client': falso(`export const confirmarSuscripcion = 0, esIOS = 0, esStandalone = 0, estadoPermiso = 0, pushSoportado = 0, urlBase64ToUint8Array = 0;
-    export const soltarDispositivoEnServidor = () => globalThis.bajaWeb();`),
+  '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => { globalThis.pasos?.push('cabecera-que-avisa'); return {}; };`),
+  '@/lib/db/supabase-portal': falso(`export const supabasePortal = { auth: { getSession: async () => ({ data: { session: { access_token: 'a.eyJzdWIiOiJ5byJ9.c' } } }) } };`),
+  '@/lib/notifications/push-client': falso(`export const confirmarSuscripcion = 0, esIOS = 0, esStandalone = 0, estadoPermiso = 0, pushSoportado = 0, suscripcionRegistradaEnServidor = 0, urlBase64ToUint8Array = 0;
+    export const soltarDispositivoEnServidor = (_h, _a, plazoMs) => { globalThis.plazoBaja = plazoMs; return globalThis.bajaWeb(); };`),
   '@/lib/student/push-estado': falso(`export const tocaRenovarPush = 0;`),
   '@/lib/student/push-nativo': falso(`export const activarPushNativo = 0, contextoPushNativo = 0, desactivarPushNativo = 0, renovarPushNativo = 0;
+    export const cortarPushNativoAjeno = async (usuario) => { globalThis.pasos.push('cortar:' + usuario); };
     export const soltarPushNativo = async () => { globalThis.pasos.push('nativo'); };`),
 };
 registerHooks({ resolve: (e, c, sig) => (DOBLES[e] ? { url: DOBLES[e], shortCircuit: true } : sig(e, c)) });
@@ -24,7 +26,7 @@ const g = Object.assign(globalThis, {
   bajaWeb: async (): Promise<void> => { pasos.push('web'); },
 });
 
-const { soltarPushDeLaCuenta } = await import('./push.ts');
+const { alEntrarEnClientes, soltarPushDeLaCuenta } = await import('./push.ts');
 
 test('en la app de iOS va por el circuito nativo', async () => {
   pasos.length = 0; g.nativa = true;
@@ -51,4 +53,16 @@ test('la entrada de la app («Salir», «Entrar con otra cuenta») suelta los av
   const salir = pagina.slice(pagina.indexOf('const salir = async'));
   const suelta = salir.indexOf('soltarPushDeLaCuenta()');
   assert.ok(suelta > 0 && suelta < salir.indexOf('signOut('));
+});
+
+test('entrar no pide la cabecera que avisa de «otra cuenta»: en /reservar relanzaba la comprobación sin fin', async () => {
+  pasos.length = 0; g.nativa = true;
+  await alEntrarEnClientes();
+  assert.deepEqual(pasos, ['cortar:yo']);
+});
+
+test('en la web la baja en el servidor tiene un plazo corto: quien sale sigue en pantalla mientras tanto', async () => {
+  g.nativa = false; g.bajaWeb = async () => {};
+  await soltarPushDeLaCuenta();
+  assert.equal((globalThis as unknown as { plazoBaja: number }).plazoBaja, 1000);
 });

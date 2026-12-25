@@ -11,3 +11,11 @@ disparando solo abrir el panel (cualquier rol, no solo la propietaria): un estud
 recibe correo, y el margen de uno que ya bajó no se quita hasta que alguien entra (por eso el correo lo pide).
 
 <!-- verified-notes -->
+- **25-dic-2026 · pendiente de decisión (aviso y plazo con varios estudios).** Sigue igual: a quien suma varios estudios o
+  una cuenta vinculada **no se le manda correo**, pero el plazo y el cierre le aplican igual al abrir el panel. No hay
+  aviso fuera del panel. Texto preparado y sin enviar ni aprobar como definitivo (no promete reapertura ni cierre):
+  «Tu negocio ha alcanzado el límite de 150 reservas en los últimos 30 días entre sus estudios vinculados. Consulta el uso
+  y las opciones de tu plan en Mi plan.» Falta decidir si ese aviso basta sin fecha y qué plazo corre.
+- **25-dic-2026 · refresco por cron** (`lib/billing/refresco-gratis.ts`, apagado salvo `REFRESCO_USO_GRATIS=on`): encendido,
+  vuelve a medir solo estudios con un plazo propio ya abierto, sin buscar vínculos nuevos; no abre plazos ni cierra nada.
+  Sustituye para esos estudios a «la medición solo la dispara abrir el panel».

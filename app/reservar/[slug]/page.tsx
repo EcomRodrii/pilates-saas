@@ -22,6 +22,7 @@ import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { portalAuthHeader } from '@/lib/api-client';
 import { comprobarCodigo } from '@/lib/student/comprar';
+import { avisoTotalBizum } from '@/lib/billing/comprobacion-codigo';
 import { euros } from '@/lib/student/formato';
 import { mensajeConfirmarReserva } from '@/lib/reserva-confirmacion-mensaje';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
@@ -31,6 +32,9 @@ import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaC
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
+import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias, type Almacenes } from '@/lib/reservar/pago-a-medias';
+import { cuentaPrevista } from '@/lib/student/cuenta-prevista';
+import { CLAVE_DATOS_INVITADA, olvidarDatosInvitada } from '@/lib/reservar/datos-invitada';
 import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
 import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
@@ -351,7 +355,18 @@ const ID_CONTENIDO = 'reservar-contenido';
 // prefijo — el estudio contacta por WhatsApp/llamada, un formato demasiado
 // estricto rechazaría números correctos de otros países sin aportar nada.
 
+/**
+ * Al cambiar de cuenta o cerrar sesión, la página se monta de cero. Su estado
+ * (formulario, bono, pago preparado, sitio elegido) es de quien estaba, y lo que
+ * siguiera en vuelo —un cobro que se crea, una confirmación— ya no tiene dónde
+ * escribir. Limpiar campo a campo dejaría fuera el próximo que se añada.
+ */
 export default function ReservarPage() {
+  const { epocaSociaPublica } = useStudio();
+  return <PaginaReservar key={epocaSociaPublica} epoca={epocaSociaPublica} />;
+}
+
+function PaginaReservar({ epoca }: { epoca: number }) {
   const {
     sesiones, reservas, socios, tiposClase, salas, instructores, spots,
     planesTarifa, suscripciones, studioConfig, studio, redesSociales, dataLoaded, errorPublico, recargarPublico,
@@ -454,7 +469,7 @@ export default function ReservarPage() {
   // con el slug de semilla: siempre la misma para cada estudio, y la misma que
   // en la app.
   const heroFoto = imagenDeEstudio('portada', studio?.imagenBienvenidaUrl, slug);
-  const { socia, usuarioEmail, autenticado, segundoPaso, enviarEnlace, loginConPassword, logout, refrescar } = useSociaSession(slug);
+  const { socia, usuarioEmail, autenticado, isLoading: sesionCargando, errorSesion, segundoPaso, enviarEnlace, loginConPassword, logout, refrescar } = useSociaSession(slug);
   // Con la verificación en dos pasos activada y sin pasarla, el código se
   // escribe en la app del estudio (misma sesión) y se vuelve aquí mismo. El
   // servidor no le daría nada personal hasta entonces.
@@ -808,7 +823,7 @@ export default function ReservarPage() {
     const vacio = { nombre: '', apellidos: '', email: '', telefono: '' };
     if (typeof window === 'undefined') return vacio;
     try {
-      const guardado = JSON.parse(sessionStorage.getItem('reservar-datos-invitada') ?? 'null');
+      const guardado = JSON.parse(sessionStorage.getItem(CLAVE_DATOS_INVITADA) ?? 'null');
       if (guardado && typeof guardado === 'object') {
         return {
           nombre: typeof guardado.nombre === 'string' ? guardado.nombre : '',
@@ -823,15 +838,24 @@ export default function ReservarPage() {
   // Persiste nombre/email/móvil mientras escribe, SOLO para invitadas (una
   // socia autenticada ya trae sus datos de `socia`, no necesita este caché).
   useEffect(() => {
-    if (autenticado) return;
+    // Ha entrado: ya no hay nada de invitada que recordar, y si cierra sesión en
+    // otra pantalla (la app del estudio) esta clave se quedaría para la siguiente.
+    if (autenticado) { olvidarDatosInvitada(); return; }
+    if (sesionCargando) return;
     if (!loginForm.nombre && !loginForm.email && !loginForm.telefono) return;
     try {
-      sessionStorage.setItem('reservar-datos-invitada', JSON.stringify({
+      sessionStorage.setItem(CLAVE_DATOS_INVITADA, JSON.stringify({
         nombre: loginForm.nombre, email: loginForm.email, telefono: loginForm.telefono,
       }));
     } catch { /* sessionStorage inaccesible: el formulario sigue funcionando, solo sin recordar */ }
-  }, [autenticado, loginForm.nombre, loginForm.email, loginForm.telefono]);
+  }, [autenticado, sesionCargando, loginForm.nombre, loginForm.email, loginForm.telefono]);
   const [loginStep, setLoginStep] = useState<Step>('login');
+  // Falso en cuanto esta página deja de ser la que se ve (otra cuenta, cierre de
+  // sesión). Se mira tras cada espera antes de escribir o de irse a pagar: la
+  // petición siguiente llevaría la sesión NUEVA, y la confirmación de una persona
+  // reservaría (y gastaría el bono) de la otra, o la mandaría a su cobro.
+  const vivaRef = useRef(true);
+  useEffect(() => { vivaRef.current = true; return () => { vivaRef.current = false; }; }, []);
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §3/§4).
   const [datosPlan, setDatosPlan] = useState<PlanTarifa | null>(null);
   const [datosClientSecret, setDatosClientSecret] = useState<string | null>(null);
@@ -842,8 +866,10 @@ export default function ReservarPage() {
   // valía, se ignoraba sin decir nada.
   // El campo del código de la pestaña de planes: si el código no vale, se lleva ahí la vista.
   const campoCodigoRef = useRef<HTMLInputElement>(null);
-  const [datosCobro, setDatosCobro] = useState<{ total: number | null; motivoCodigo: string | null }>({ total: null, motivoCodigo: null });
+  const [datosCobro, setDatosCobro] = useState<{ total: number | null; motivoCodigo: string | null; totalBizum?: number }>({ total: null, motivoCodigo: null });
   const [datosError, setDatosError] = useState('');
+  // Un bono sin cuenta pide antes el código del correo (lo decide el servidor, `confirma-correo`).
+  const [bonoPorConfirmar, setBonoPorConfirmar] = useState(false);
   const [datosCargando, setDatosCargando] = useState(false);
   // "Información adicional" (diseño "Tentare Portal Reservas"): datos de perfil
   // opcionales del checkout sin login — conflicto aprobado ("con migración",
@@ -1197,6 +1223,11 @@ export default function ReservarPage() {
       trackEventoWidget(studio.id, 'lead_completed', {});
     }
     if (!mounted || deepLinkHecho.current) return;
+    // Tras cerrar sesión, el enlace con el que entró la anterior no se repite solo.
+    if (epoca > 0 && !autenticado) {
+      if (!sesionCargando) deepLinkHecho.current = true;
+      return;
+    }
     const sesionDeepLink = searchParams.get('sesion');
     if (sesionDeepLink) {
       if (!sesiones.some(s => s.id === sesionDeepLink)) return; // esperar a que carguen
@@ -1220,12 +1251,12 @@ export default function ReservarPage() {
       } else {
         setFichaSesionId(sesionDeepLink);
       }
-    } else if (autenticado && searchParams.get('acceso') === '1') {
+    } else if ((autenticado || errorSesion) && searchParams.get('acceso') === '1') {
       deepLinkHecho.current = true;
       openBooking('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, autenticado, sesiones, searchParams]);
+  }, [mounted, autenticado, sesionCargando, errorSesion, sesiones, searchParams]);
 
   // Login con contraseña (loginConPassword, sin viaje de email): a diferencia
   // del magic link, no navega la página ni añade ?sesion=/?acceso=1 a la URL,
@@ -1233,11 +1264,29 @@ export default function ReservarPage() {
   // esto, tras un login con contraseña correcto el modal se quedaba clavado
   // en el paso 'login' (autenticado/socia se actualizan, pero nada vuelve a
   // llamar a openBooking() para decidir el siguiente paso).
+  //
+  // También cuando el paso se pidió SIN saber aún quién es (`pasoPendienteRef`):
+  // decidirlo entonces trataba a una alumna como nueva, o como invitada que paga
+  // teniendo bono. Y con el contrato: su ficha completa (`socios`) llega después
+  // que la sesión, y quien ya lo aceptó se quedaba en ese paso.
+  const pasoPendienteRef = useRef(false);
   useEffect(() => {
-    if (bookingSesionId === null || loginStep !== 'login' || !autenticado) return;
+    if (bookingSesionId === null || firmando || confirmando) return;
+    if (sesionCargando) {
+      // Quien iba a pagar como invitada y entra, puede tener bono: se vuelve a
+      // decidir, salvo que ya haya un cobro preparado.
+      const pagoSinEmpezar = loginStep === 'datos' && !datosClientSecret && !datosCargando;
+      if (pagoSinEmpezar) openBooking(bookingSesionId);
+      return;
+    }
+    if (errorSesion) return;
+    const porDecidir = loginStep === 'login' && (autenticado || pasoPendienteRef.current);
+    const contratoYaAceptado = loginStep === 'contrato'
+      && !!socia && !!socios.find(s => s.id === socia.socioId)?.aceptacionContrato;
+    if (!porDecidir && !contratoYaAceptado) return;
     openBooking(bookingSesionId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autenticado, socia]);
+  }, [autenticado, socia, socios, sesionCargando, errorSesion, firmando, confirmando]);
 
   // Retorno de Stripe tras comprar un plan (ver lib/billing/origen-pago.ts,
   // urlsDeRetorno: `${appUrl}/reservar/${slug}?compra=ok|cancelada`). Antes
@@ -1279,6 +1328,36 @@ export default function ReservarPage() {
   // si el banco confirmó, la reserva llega por email en cuanto el webhook (o
   // el conciliador) la procese.
   const [avisoPagoRetorno, setAvisoPagoRetorno] = useState(false);
+  // Un pago que se quedó cobrándose (cerró sesión, recargó) es solo de quien lo
+  // hizo (lib/reservar/pago-a-medias.ts): a otra persona, ni este aviso ni el de
+  // la vuelta del banco.
+  // `undefined`: aún no se sabe quién es, y mientras tanto no se enseña ningún mensaje de pago.
+  const [pagoPendiente, setPagoPendiente] = useState<'suyo' | 'ajeno' | null | undefined>(undefined);
+  function conNotaDePago<T>(fn: (cuenta: string | null, almacenes: Almacenes, ahora: number) => T): T | null {
+    try { return fn(cuentaPrevista(), { dispositivo: localStorage, pestana: sessionStorage }, Date.now()); } catch { return null; }
+  }
+  useEffect(() => {
+    if (sesionCargando || errorSesion) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el almacén del navegador cuando ya se sabe quién es; no es estado derivable.
+    setPagoPendiente(conNotaDePago(pagoAMedias));
+  }, [sesionCargando, errorSesion, autenticado]);
+  const mensajeDePagoEsSuyo = pagoPendiente !== undefined && pagoPendiente !== 'ajeno';
+  // Volvió del banco o de Stripe: ya se le dice, y no hace falta repetírselo otro día.
+  const haVuelto = avisoPagoRetorno || pagoAviso !== null;
+  useEffect(() => {
+    if (haVuelto && pagoPendiente === 'suyo') conNotaDePago(olvidarPagoEnMarcha);
+  }, [haVuelto, pagoPendiente]);
+  function marcarPagoEnMarcha(enVuelo: boolean, incierto = false) {
+    // Si la página ya es de otra persona, el banco sigue decidiendo sobre ESE pago: la nota se queda.
+    // Y si se dejó de esperar sin respuesta, también: es cuando más falta hace.
+    if (!vivaRef.current || incierto) return;
+    conNotaDePago(enVuelo ? apuntarPagoEnMarcha : olvidarPagoEnMarcha);
+    setPagoPendiente(null);
+  }
+  function cerrarAvisoPago() {
+    setAvisoPagoRetorno(false); setPagoPendiente(null);
+    conNotaDePago(olvidarPagoEnMarcha);
+  }
   // El banco aún no ha confirmado el cobro (`processing`): no se le llama «recibido».
   const [pagoEnProceso, setPagoEnProceso] = useState(false);
   useEffect(() => {
@@ -1286,7 +1365,8 @@ export default function ReservarPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el parámetro de retorno una sola vez y limpia la URL a continuación; depende de la URL, no de props ni estado.
     setAvisoPagoRetorno(true);
     const limpio = new URLSearchParams(searchParams.toString());
-    limpio.delete('tentare_pago');
+    // Lo que añade Stripe al volver lleva el secreto del cobro: fuera de la dirección.
+    for (const p of ['tentare_pago', 'payment_intent', 'payment_intent_client_secret', 'redirect_status']) limpio.delete(p);
     router.replace(`/reservar/${slug}${limpio.toString() ? `?${limpio.toString()}` : ''}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1926,9 +2006,18 @@ export default function ReservarPage() {
     setDatosPlan(null);
     setDatosClientSecret(null);
     setDatosError('');
+    setBonoPorConfirmar(false);
     setDatosInfoAdicional({ genero: '', comoConociste: '', codigoPostal: '', fechaNacimiento: '' });
     setPagoWebSinLogin(false);
-    if (!autenticado) {
+    pasoPendienteRef.current = sesionCargando || errorSesion;
+    if (sesionCargando) {
+      setLoginStep('login'); // «Comprobando tu cuenta…»; lo decide el efecto de arriba
+    } else if (errorSesion) {
+      // Tiene sesión pero no se ha podido comprobar: ni nueva ni invitada. Se
+      // vuelve a preguntar; si contesta, el efecto de arriba la lleva a su paso.
+      setLoginStep('login');
+      void refrescar();
+    } else if (!autenticado) {
       // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md
       // §2/§3): si esta clase exige plan y hay algo comprable que la cubre
       // (clase suelta o bono, ver `planesComprablesParaReservar`), el pago
@@ -2042,6 +2131,7 @@ export default function ReservarPage() {
   // ("¿Ya tienes contraseña?"/"Prefiero el enlace"), lo que se leía como
   // dos pantallas de acceso en vez de una.
   async function handleContinuarAcceso() {
+    if (sesionCargando) return;
     if (loginPassword.trim()) {
       await handleLoginConPassword();
     } else {
@@ -2089,8 +2179,9 @@ export default function ReservarPage() {
   // elegido de `planesComprablesParaReservar` (clase suelta o bono); no existe
   // un camino "reservar gratis sin cuenta" para clases que no exigen plan —
   // deferred a propósito, fuera del alcance de esta pieza.
-  async function handleDatosContinuar() {
+  async function handleDatosContinuar(correoConfirmado?: string) {
     if (!bookingSesionId || !datosPlan || !studio?.id || datosCargando) return;
+    const correo = correoConfirmado ?? loginForm.email.trim();
     // Diseño "Tentare Portal Reservas": UN solo campo "Nombre y apellido", no
     // Nombre/Apellidos por separado — `loginForm.apellidos` ya no se usa en
     // este flujo (se queda en el tipo/estado compartido, vacío, sin romper el
@@ -2107,12 +2198,13 @@ export default function ReservarPage() {
     try {
       const res = await fetch('/api/public/checkout-embebido', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // La sesión solo viaja al comprar un bono: es como el servidor sabe que el correo está confirmado.
+        headers: { 'Content-Type': 'application/json', ...(datosPlan.tipo === 'BONO' && !datosPlan.esPrueba ? await portalAuthHeader() : {}) },
         body: JSON.stringify({
           studioId: studio.id,
           planId: datosPlan.id,
           sesionId: bookingSesionId,
-          socioEmail: loginForm.email.trim(),
+          socioEmail: correo,
           socioNombre: loginForm.nombre.trim(),
           // Antes se validaba y se TIRABA: la ficha que crea el webhook
           // quedaba sin teléfono aunque la persona lo acabara de escribir.
@@ -2141,8 +2233,10 @@ export default function ReservarPage() {
           ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
-      const data = await res.json() as { clientSecret?: string; error?: string; total?: number; motivoCodigo?: string };
+      const data = await res.json() as { clientSecret?: string; error?: string; codigo?: string; total?: number; motivoCodigo?: string };
+      if (data.codigo === 'confirma-correo') { setBonoPorConfirmar(true); return; }
       if (!data.clientSecret) { setDatosError(data.error ?? 'No se ha podido iniciar el pago.'); return; }
+      setBonoPorConfirmar(false);
       setDatosClientSecret(data.clientSecret);
       setDatosCobro({
         total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
@@ -2180,7 +2274,7 @@ export default function ReservarPage() {
     try {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(datosPlan.tipo === 'BONO' && !datosPlan.esPrueba ? await portalAuthHeader() : {}) },
         body: JSON.stringify({
           studioId: studio.id,
           planId: datosPlan.id,
@@ -2190,13 +2284,16 @@ export default function ReservarPage() {
           socioTelefono: loginForm.telefono.trim(),
           origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
-          codigoDescuento: codigoDescuento.trim() || undefined,
+          // Si la pantalla ya ha avisado de que el código no entra, no viaja: el servidor no cobraría con él.
+          codigoDescuento: datosCobro?.motivoCodigo ? undefined : codigoDescuento.trim() || undefined,
           spotId: selectedSpot || undefined,
           genero: datosInfoAdicional.genero || undefined,
           comoConociste: datosInfoAdicional.comoConociste || undefined,
           codigoPostal: datosInfoAdicional.codigoPostal.trim() || undefined,
           fechaNacimiento: fechaNacimientoISO(datosInfoAdicional.fechaNacimiento) ?? undefined,
           bizum: true,
+          // Lo que enseña el botón (o el total nuevo que ya se ha avisado): si el servidor calcula otro, no abre nada.
+          totalMostradoCentimos: datosCobro.totalBizum ?? Math.round(Number(datosCobro.total ?? datosPlan.precio) * 100),
           // P-2 (auditoría 58ª): ya se comprueba en el `if` de arriba antes de
           // llamar (`if (!privacidadAceptada) return;`), pero el SERVIDOR es
           // quien tiene que exigirlo — no basta con que el navegador no deje
@@ -2205,11 +2302,20 @@ export default function ReservarPage() {
           ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
-      const data = await res.json() as { url?: string; error?: string };
+      const data = await res.json() as { url?: string; error?: string; codigo?: string; totalCentimos?: number };
+      if (!vivaRef.current) return;
+      // Con Bizum el total es otro: el botón de tarjeta sigue diciendo lo suyo y este se confirma pulsando otra vez.
+      if (data.codigo === 'total-cambiado' && typeof data.totalCentimos === 'number') {
+        const totalBizum = data.totalCentimos;
+        setDatosCobro(c => ({ ...c, totalBizum }));
+        setDatosError(avisoTotalBizum(totalBizum));
+        return;
+      }
       if (data.url) {
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
         // Escapa del <iframe> del widget embebido, mismo criterio que
         // handleContratarPlan.
+        marcarPagoEnMarcha(true);
         (window.top ?? window).location.href = data.url;
       } else {
         setDatosError(data.error ?? 'No se ha podido iniciar el pago.');
@@ -2232,8 +2338,11 @@ export default function ReservarPage() {
     setPagoEnProceso(enProceso);
     // `booking_completed` de una compra lo anota el servidor al entregarla
     // (lib/reservar/compra-en-embudo.ts): aquí contaría dos veces.
-    const token = await pedirToken();
-    await enviarEnlace(loginForm.email, bookingSesionId || undefined, token || undefined);
+    // Quien ya confirmó su correo para comprar el bono no necesita otro código.
+    if (!autenticado) {
+      const token = await pedirToken();
+      await enviarEnlace(loginForm.email, bookingSesionId || undefined, token || undefined);
+    }
     setPagoWebSinLogin(true);
     // Auditoría 22-ago: se ponía 'confirmando' a ciegas. El efecto de polling
     // de abajo sale sin hacer nada si falta el PaymentIntent, el email o el
@@ -2354,6 +2463,7 @@ export default function ReservarPage() {
         // Sin consentimiento guardado no se sigue: avanzar dejaría al estudio
         // creyendo que lo tiene.
         if (!res.ok) { setGateError(res.error); return; }
+        if (!vivaRef.current) return;
         // El de marketing es aparte y opcional: si no se guarda, la reserva
         // sigue (RGPD art. 7.4) y no se le dice que quedó apuntada.
         if (marketingAceptado) void darConsentimientoMarketingPublico();
@@ -2365,6 +2475,7 @@ export default function ReservarPage() {
         // hay nada más que pueda rechazarla, así que se crea ya.
         const nuevoId = `soc-${Date.now()}`;
         const altaRes = await crearAltaWalkIn(nuevoId);
+        if (!vivaRef.current) return;
         if (!altaRes.ok) { setGateError(altaRes.error); return; }
         await refrescar();
         closeBooking();
@@ -2416,8 +2527,10 @@ export default function ReservarPage() {
         // Antes este resultado se descartaba: un rechazo del servidor (tope de
         // plan, red, timeout) se trataba como éxito silencioso y el flujo se
         // quedaba colgado con el botón inerte, sin ficha ni aviso alguno.
+        if (!vivaRef.current) return;
         if (!altaRes.ok) { setGateError(altaRes.error); return; }
         await refrescar(); // re-resuelve la socia recién creada (por auth_user_id)
+        if (!vivaRef.current) return;
         socioIdParaReserva = nuevoId;
       }
 
@@ -2449,6 +2562,7 @@ export default function ReservarPage() {
     revisandoRef.current = true;
     try {
       const sigue = await recomprobarConfirm();
+      if (!vivaRef.current) return;
       setRevisadaConfirm(sigue ? null : bookingSesionId);
       if (!sigue) return;
       setAvisoApuntada(avisoEsperaConfirm);
@@ -2518,6 +2632,9 @@ export default function ReservarPage() {
     setAbrirFichaExterna(v => ({ slotId: slot.id, nonce: v.nonce + 1 }));
   }
 
+  // El total que el servidor ha dicho y que se confirma con la siguiente pulsación (ver `handleContratarPlan`).
+  const totalPorConfirmar = useRef<{ clave: string; centimos: number } | null>(null);
+
   async function handleContratarPlan(plan: PlanTarifa, correoConfirmado?: string) {
     setStripeError(null);
     // La vista previa del panel no vende: sin esto, `window.top` sacaba el PANEL
@@ -2533,8 +2650,13 @@ export default function ReservarPage() {
       // se sigue a pagar como siempre: el cobro decide el código igual que antes.
       // Bloquear ahí costaría ventas por un fallo que no es de la alumna.
       const codigo = codigoDescuento.trim();
+      // Con un código sin comprobar, la pantalla enseña el precio de catálogo: se manda, y si el total es otro el
+      // servidor lo dice y no abre el pago hasta que se pulse otra vez.
+      const claveTotal = `${plan.id}|${codigo.toUpperCase()}`;
+      let totalMostrado = totalPorConfirmar.current?.clave === claveTotal ? totalPorConfirmar.current.centimos : undefined;
       if (codigo && studio?.id && plan.esPrueba !== true) {
         const r = await comprobarCodigo(studio.id, codigo, Number(plan.precio), socia?.socioId ?? null);
+        if (!r.ok && r.sinRespuesta) totalMostrado ??= Math.round(Number(plan.precio) * 100);
         if (!r.ok && !r.sinRespuesta) {
           setStripeError(`${r.motivo.replace(/\.$/, '')}. Bórralo para pagar sin descuento o prueba otro.`);
           // En el móvil el error sale arriba, lejos del plan que se pulsó: se lleva
@@ -2549,6 +2671,7 @@ export default function ReservarPage() {
       // validó su token, así que la sesión existe. Sin esta cabecera, toda
       // socia logueada comprando un plan desde este widget recibía 401.
       const authHeader = await portalAuthHeader();
+      if (!vivaRef.current) return;
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader },
@@ -2559,8 +2682,8 @@ export default function ReservarPage() {
           studioId: studio?.id,
           planId: plan.id,
           socioId: socia?.socioId ?? null,
-          // Sin ficha, el correo solo viaja en la cuota y es el de la sesión: el servidor compara los dos.
-          socioEmail: socia?.email ?? (plan.tipo === 'MENSUAL' ? correoConfirmado ?? usuarioEmail : null),
+          // Sin ficha, el correo solo viaja en cuotas y bonos y es el de la sesión: el servidor compara los dos.
+          socioEmail: socia?.email ?? (plan.tipo !== 'PUNTUAL' ? correoConfirmado ?? usuarioEmail : null),
           ...(!socia && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
           socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
@@ -2572,6 +2695,7 @@ export default function ReservarPage() {
           origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
+          totalMostradoCentimos: totalMostrado,
           // Pagos España: el checkout hospedado de Stripe ya sabe pintar su
           // propio selector de método (tarjeta/Bizum) cuando se ofrecen los
           // dos — no hace falta UI propia aquí, a diferencia del checkout
@@ -2586,7 +2710,12 @@ export default function ReservarPage() {
           bizumSiHay: true,
         }),
       });
-      const data = await res.json() as { url?: string; error?: string; codigo?: string };
+      const data = await res.json() as { url?: string; error?: string; codigo?: string; totalCentimos?: number };
+      if (!vivaRef.current) return;
+      if (data.codigo === 'total-cambiado' && typeof data.totalCentimos === 'number') {
+        totalPorConfirmar.current = { clave: claveTotal, centimos: data.totalCentimos };
+        campoCodigoRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
       if (data.url) {
         // Escapa del <iframe> del widget embebido: navegar la propia ventana
         // (window.location) mandaría el checkout de Stripe DENTRO del iframe
@@ -2598,6 +2727,7 @@ export default function ReservarPage() {
         // Antes de navegar fuera: booking_completed se mide en Stripe (importe
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
+        marcarPagoEnMarcha(true);
         (window.top ?? window).location.href = data.url;
       } else if (data.codigo === 'confirma-correo') {
         setEdadPorDeclarar(null);
@@ -3608,7 +3738,7 @@ export default function ReservarPage() {
           aviso y el contenido). Con el mismo valor, el navegador respeta entre
           ellos el orden del DOM, así que se mueven en bloque y sin cambiar de
           orden relativo. */}
-      {pagoAviso && (
+      {pagoAviso && mensajeDePagoEsSuyo && (
         <div style={{ order: orden('horario'), padding: `12px ${cq(20, 3.8, 48)} 0`, maxWidth: 1280, marginInline: 'auto' }}>
           {/* Con los tokens de la paleta que se ve, no `text-muted-foreground`
               `bg-muted/50` del PANEL: sobre Carbón daban ~1,5:1. Y el verde de
@@ -3622,10 +3752,10 @@ export default function ReservarPage() {
           >
             <span>
               {pagoAviso === 'ok'
-                ? '¡Pago recibido! En unos segundos verás tu plan activo.'
+                ? '¡Pago recibido! Lo verás en tu cuenta cuando quede confirmado. Si no aparece, escribe al estudio antes de volver a pagar.'
                 : 'Pago cancelado — puedes intentarlo de nuevo cuando quieras.'}
             </span>
-            <button onClick={() => setPagoAviso(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
+            <button onClick={() => { setPagoAviso(null); setPagoPendiente(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
           </div>
         </div>
       )}
@@ -3634,14 +3764,22 @@ export default function ReservarPage() {
           pero antes nadie la leía aquí — ver el comentario de `avisoPagoRetorno`
           más arriba). Mismo lugar/orden que el aviso de arriba, deliberadamente
           neutro: no hay estado de React que resumir tras la navegación. */}
-      {avisoPagoRetorno && (
+      {((avisoPagoRetorno && mensajeDePagoEsSuyo) || (pagoPendiente === 'suyo' && !pagoAviso)) && (
         <div style={{ order: orden('horario'), padding: `12px ${cq(20, 3.8, 48)} 0`, maxWidth: 1280, marginInline: 'auto' }}>
           <div
             className="text-[var(--portal-muted)] bg-[var(--portal-surface-2)] border-[var(--portal-line)]"
             style={{ border: '1px solid', borderRadius: 14, padding: '10px 16px', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
           >
-            <span>Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.</span>
-            <button onClick={() => setAvisoPagoRetorno(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
+            <span role="status">
+              {pagoPendiente === 'suyo' && !avisoPagoRetorno
+                ? 'Empezaste un pago y no sabemos si llegó a completarse. Si tu banco lo aceptó, te llegará por email. Compruébalo antes de volver a pagar.'
+                : 'Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.'}
+              {/* Sin cuenta no hay reservas que enseñar: su confirmación es el email. */}
+              {pagoPendiente === 'suyo' && !!socia && !embedMode && (
+                <button type="button" onClick={() => { recargarPublico(); setFichaSesionId(null); setTab('misreservas'); }} className="font-semibold underline" style={{ marginLeft: 8 }}>Ver mis reservas</button>
+              )}
+            </span>
+            <button onClick={cerrarAvisoPago} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
           </div>
         </div>
       )}
@@ -4387,7 +4525,7 @@ export default function ReservarPage() {
           loginStep === 'done' ? (pagoWebSinLogin ? tituloPagoWeb : (textosReservar.confirmacion || '¡Reserva confirmada!'))
           : loginStep === 'espera' ? '¡En lista de espera!'
           : loginStep === 'pendiente' ? 'Pendiente de aprobación'
-          : loginStep === 'login' ? (enlaceEnviado ? 'Revisa tu email' : 'Entra para reservar')
+          : loginStep === 'login' ? (enlaceEnviado ? 'Revisa tu email' : sesionCargando ? 'Comprobando tu cuenta…' : 'Entra para reservar')
           : loginStep === 'datos' ? 'Tus datos'
           : loginStep === 'pago' ? 'Pagar y reservar'
           : loginStep === 'registro' ? '¿Cómo te llamas?'
@@ -4428,10 +4566,10 @@ export default function ReservarPage() {
         // lleva su propio CTA dentro de la tarjeta de pago.
         footer={
           loginStep === 'login' && !enlaceEnviado ? (
-            <button onClick={handleContinuarAcceso} disabled={!loginForm.email || enviandoEnlace || enviandoLoginPassword}
+            <button onClick={handleContinuarAcceso} disabled={!loginForm.email || enviandoEnlace || enviandoLoginPassword || sesionCargando}
               className={BOTON_PRIMARIO}
               style={{ backgroundColor: PRIMARY }}>
-              {enviandoLoginPassword ? 'Entrando…' : enviandoEnlace ? 'Enviando…' : loginPassword.trim() ? 'Iniciar sesión →' : 'Continuar →'}
+              {sesionCargando ? 'Comprobando tu cuenta…' : enviandoLoginPassword ? 'Entrando…' : enviandoEnlace ? 'Enviando…' : loginPassword.trim() ? 'Iniciar sesión →' : 'Continuar →'}
             </button>
           ) : loginStep === 'registro' ? (
             <button onClick={handleRegistroNombre} disabled={!loginForm.nombre.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)}
@@ -4757,13 +4895,14 @@ export default function ReservarPage() {
               <div className="paso-anim">
                 {!enlaceEnviado ? (
                   <>
-                    <h2 className="text-[var(--portal-ink)] font-[var(--font-display),Georgia,serif] font-normal text-lg mb-1">Entra para reservar</h2>
+                    <h2 className="text-[var(--portal-ink)] font-[var(--font-display),Georgia,serif] font-normal text-lg mb-1">{sesionCargando ? 'Comprobando tu cuenta…' : 'Entra para reservar'}</h2>
                     {descripcionAlElegir && (
                       <div className="mb-3">
                         <p className="text-[var(--portal-ink)] text-sm font-bold">{bookingSesion?.tipo?.nombre}</p>
                         <p className="text-[var(--portal-muted)]" style={{ fontSize: 13, lineHeight: 1.55, marginTop: 4, whiteSpace: 'pre-line' }}>{descripcionAlElegir}</p>
                       </div>
                     )}
+                    <div hidden={sesionCargando}>
                     <p className="text-[var(--portal-muted-2)] text-sm mb-5">
                       Escribe tu contraseña si ya la tienes, o solo tu email y te enviamos un correo para entrar.
                     </p>
@@ -4785,7 +4924,12 @@ export default function ReservarPage() {
                       autoComplete="current-password"
                       className="w-full rounded-xl px-4 py-3 text-base text-[var(--portal-ink)] placeholder:text-[var(--portal-muted)] outline-none border border-[var(--portal-line)] focus:border-[var(--portal-ink)] transition-colors mb-3"
                       style={{ backgroundColor: 'var(--portal-surface-2)' }} />
-                    {loginError && <p className="text-destructive text-sm mb-3" style={{ color: colorPeligro }}>{loginError}</p>}
+                    {(loginError || errorSesion) && (
+                      <p role="alert" className="text-destructive text-sm mb-3" style={{ color: colorPeligro }}>
+                        {loginError || 'No hemos podido comprobar tu cuenta. Vuelve a las clases y elígela otra vez, o entra de nuevo aquí.'}
+                      </p>
+                    )}
+                    </div>
                     {/* Sin margen propio: mide 0 px salvo que Cloudflare pida
                         resolver algo a mano. El CTA vive en el `footer` de
                         `PublicSheet`, anclado abajo del sheet. */}
@@ -4816,9 +4960,13 @@ export default function ReservarPage() {
                         onChange={e => codigoCorreo.escribir(e.target.value)}
                         className="w-full rounded-xl px-4 py-3 text-base text-center tracking-[0.3em] text-[var(--portal-ink)] placeholder:tracking-normal placeholder:text-[var(--portal-muted)] outline-none border border-[var(--portal-line)] focus:border-[var(--portal-ink)] transition-colors"
                         style={{ backgroundColor: 'var(--portal-surface-2)' }} />
-                      {codigoCorreo.error && <p role="alert" className="text-destructive text-sm" style={{ color: colorPeligro }}>{codigoCorreo.error}</p>}
-                      <button type="submit" disabled={codigoCorreo.verificando} className={BOTON_PRIMARIO}>
-                        {codigoCorreo.verificando ? 'Comprobando…' : 'Entrar con el código'}
+                      {(codigoCorreo.error || (errorSesion && !sesionCargando)) && (
+                        <p role="alert" className="text-destructive text-sm" style={{ color: colorPeligro }}>
+                          {codigoCorreo.error || 'No hemos podido comprobar tu cuenta. Vuelve a las clases y elígela otra vez.'}
+                        </p>
+                      )}
+                      <button type="submit" disabled={codigoCorreo.verificando || sesionCargando} className={BOTON_PRIMARIO}>
+                        {codigoCorreo.verificando || sesionCargando ? 'Comprobando…' : 'Entrar con el código'}
                       </button>
                       <p className="text-[var(--portal-muted-2)] text-sm text-center">
                         {codigoCorreo.reenviado && codigoCorreo.espera > 0
@@ -4882,7 +5030,7 @@ export default function ReservarPage() {
                 matricula={Number(datosPlan.matricula) || 0}
                 fase={loginStep === 'pago' ? 'pago' : 'datos'}
                 loginForm={loginForm}
-                onChangeLoginForm={patch => { setLoginForm(f => ({ ...f, ...patch })); if (patch.email !== undefined) setDatosError(''); }}
+                onChangeLoginForm={patch => { setLoginForm(f => ({ ...f, ...patch })); if (patch.email !== undefined) { setDatosError(''); setBonoPorConfirmar(false); } }}
                 datosError={datosError}
                 datosCargando={datosCargando}
                 privacidadAceptada={privacidadAceptada}
@@ -4896,7 +5044,16 @@ export default function ReservarPage() {
                 onMostrarCodigo={() => setMostrarCodigo(true)}
                 codigoDescuento={codigoDescuento}
                 onChangeCodigo={setCodigoDescuento}
-                onContinuar={handleDatosContinuar}
+                onContinuar={() => { void handleDatosContinuar(); }}
+                confirmarCorreo={bonoPorConfirmar && datosPlan.tipo === 'BONO' && (
+                  <ConfirmarCorreoCuota
+                    planNombre={datosPlan.nombre}
+                    correoInicial={loginForm.email}
+                    radio={R.pillBtnXs}
+                    enviar={(correo, captchaToken) => enviarEnlace(correo, bookingSesionId || undefined, captchaToken)}
+                    onConfirmado={correo => { setBonoPorConfirmar(false); setLoginForm(f => ({ ...f, email: correo })); void handleDatosContinuar(correo); }}
+                  />
+                )}
                 // "Bonos y mensualidades del estudio" — diseño "Tentare Portal
                 // Reservas": SIEMPRE visible cuando hay al menos un plan PUNTUAL
                 // que cubre la clase (aunque sea uno solo, "Clase suelta" a su
@@ -4953,6 +5110,7 @@ export default function ReservarPage() {
                   // `resolverTokensReservar`.
                   radioInput: radiosDe(apariencia, radiosBase).input,
                   onExito: handlePagoExitoso,
+                  onProcesando: marcarPagoEnMarcha,
                   onVolverADatos: () => setLoginStep('datos'),
                   // Cuota (mensual, trimestral, anual): sin Bizum, que no deja
                   // tarjeta para la renovación. Ver lib/billing/bizum-permitido.ts.

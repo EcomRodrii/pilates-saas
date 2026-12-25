@@ -291,7 +291,7 @@ test.describe('Control horario explicado desde el minuto 1', () => {
     await ir(page, 'equipo/tiempo-trabajado');
     await expect(page.getByTestId('aviso-control-horario')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('tiempo-vacio')).toContainText('las jornadas que fichan');
-    await expect(page.getByTestId('tiempo-vacio')).toContainText('«Empezar clase»');
+    await expect(page.getByTestId('tiempo-vacio')).toContainText('confirmadas al pasar lista');
   });
 
   test('la tarjeta de cada instructor dice si es contratado o autónomo', async ({ page }) => {

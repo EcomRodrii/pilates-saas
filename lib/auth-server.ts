@@ -1,3 +1,4 @@
+import { CABECERA_CUENTA_PREVISTA, esLaCuentaPrevista } from '@/lib/auth/cuenta-prevista';
 import type { NextRequest } from 'next/server';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/db/supabase';
@@ -98,6 +99,8 @@ export async function usuarioConToken(req: NextRequest): Promise<{ token: string
   if (!token) return null;
   const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user) return null;
+  // La pantalla era de otra persona: como si no trajera sesión (lib/auth/cuenta-prevista.ts).
+  if (!esLaCuentaPrevista(req.headers.get(CABECERA_CUENTA_PREVISTA), user.id)) return null;
   return { token, user };
 }
 

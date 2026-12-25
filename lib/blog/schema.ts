@@ -37,7 +37,7 @@ export function personaLd() {
     givenName: 'Marcos',
     familyName: 'Roca Rodríguez',
     jobTitle: AUTOR_BLOG.cargo,
-    description: `${AUTOR_BLOG.nombre} es el fundador de Tentare, un software de gestión para estudios de Pilates y yoga en España. Trabaja desde ${AUTOR_BLOG.ciudad}.`,
+    description: `${AUTOR_BLOG.nombre} es el fundador de Tentare, una plataforma española de gestión integral para estudios boutique de Pilates, yoga y barre. Trabaja desde ${AUTOR_BLOG.ciudad}.`,
     url: URL_AUTOR,
     image: IMAGEN_RETRATO,
     worksFor: { '@id': ID_ORGANIZACION_BLOG },

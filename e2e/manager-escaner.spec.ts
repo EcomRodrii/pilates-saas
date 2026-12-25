@@ -162,13 +162,6 @@ test('instructora: por su ruta y con el slug, contra su clase; decide un 🟠 si
   });
   await camaraQueEnsena(page, QR_E2E);
 
-  // Fuera de su clase no hay escáner: no sabría contra qué clase comprobar.
-  await page.goto('/manager/hoy');
-  await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveCount(0);
-  await page.goto('/manager/escanear');
-  await expect(page.getByText('Escanea desde tu clase')).toBeVisible({ timeout: 60_000 });
-
   await page.goto('/manager/clase/c-ahora');
   await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 han venido', { timeout: 60_000 });
   await page.getByRole('button', { name: 'Escanear QR' }).tap();
@@ -193,6 +186,32 @@ test('instructora: por su ruta y con el slug, contra su clase; decide un 🟠 si
   expect(registro.sinSembrar).toEqual([]);
 });
 
+test('instructora: el botón de «Hoy» abre el escáner contra su clase de ahora', async ({ page }) => {
+  const ahora = clase('c-ahora', -10);
+  const { registro } = await montarConQr(page, { rol: 'INSTRUCTOR', clases: [ahora] });
+  const cuenta = await sembrarEscaner(page, { escanear: respuesta(ahora, { veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA' }) });
+  await camaraQueEnsena(page, QR_E2E);
+
+  await page.goto('/manager/hoy');
+  await page.getByRole('link', { name: 'Escanear QR' }).tap();
+  await expect(page.getByTestId('clase-del-escaner')).toContainText('Reformer', { timeout: 60_000 });
+  await expect(page.getByTestId('resultado-acceso')).toHaveAttribute('data-veredicto', 'PERMITIDO', { timeout: 30_000 });
+  expect(cuenta.instructora[0]).toEqual({ slug: 'pilates-centro', sesionId: 'c-ahora', accion: 'escanear', lectura: QR_E2E });
+  expect(cuenta.mostrador).toEqual([]);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('instructora sin ninguna clase abierta: se le dice cuándo se abre, sin encender la cámara', async ({ page }) => {
+  const { registro } = await montarConQr(page, { rol: 'INSTRUCTOR', clases: [clase('c-luego', 360)] });
+  const cuenta = await sembrarEscaner(page, { escanear: {} });
+
+  await page.goto('/manager/escanear');
+  await expect(page.getByText(/El escáner se abre a las \d{2}:\d{2}, para tu clase de las/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('video')).toHaveCount(0);
+  expect(cuenta.instructora).toEqual([]);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
 test('un código que no es un QR de acceso no va al servidor ni ofrece «Reintentar»', async ({ page }) => {
   const { registro } = await montarConQr(page, { rol: 'MANAGER' });
   const cuenta = await sembrarEscaner(page, { escanear: {} });
@@ -206,3 +225,42 @@ test('un código que no es un QR de acceso no va al servidor ni ofrece «Reinten
   expect(cuenta.mostrador).toEqual([]);
   expect(registro.sinSembrar).toEqual([]);
 });
+
+for (const rol of ['RECEPCION', 'INSTRUCTOR'] as const) {
+  test(`asistencia quitada (${rol}): el QR no la marca solo; «Marcar asistencia» pide confirmar y va por la lista`, async ({ page }) => {
+    const ahora = clase('c-ahora', -10);
+    const equipo = rol === 'RECEPCION';
+    const { registro } = await montarConQr(page, { rol, clases: [ahora] });
+    const cuenta = await sembrarEscaner(page, {
+      escanear: respuesta(ahora, { veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', porMarcar: true, puerta: equipo ? 'disponible' : 'sin-kisi', yaEntroEn: ahora.inicio }),
+    });
+    await camaraQueEnsena(page, QR_E2E);
+    await page.goto('/manager/clase/c-ahora');
+    await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 han venido', { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Escanear QR' }).tap();
+
+    const resultado = page.getByRole('dialog', { name: 'Escanear QR' }).getByTestId('resultado-acceso');
+    await expect(resultado).toContainText('Se le quitó la asistencia', { timeout: 30_000 });
+    // La cámara sigue viendo el mismo QR y la tarjeta no se cierra: nada se marca solo.
+    await page.waitForTimeout(4500);
+    expect(registro.escrituras).toEqual([]);
+    expect(equipo ? cuenta.mostrador : cuenta.instructora).toHaveLength(1);
+
+    await resultado.getByRole('button', { name: 'Marcar asistencia' }).tap();
+    await expect(resultado).toContainText('¿Marcar la asistencia de María García?');
+    await resultado.getByRole('button', { name: 'Cancelar' }).tap();
+    expect(registro.escrituras).toEqual([]);
+
+    await resultado.getByRole('button', { name: 'Marcar asistencia' }).tap();
+    await resultado.getByRole('button', { name: 'Sí, marcar' }).tap();
+    await expect(resultado).toContainText('Asistencia registrada.');
+    await expect(resultado.getByRole('button', { name: 'Marcar asistencia' })).toHaveCount(0);
+    await expect(filaAlumna(page, 'Laura M.')).toHaveAttribute('data-fila', 'vino');
+    expect(registro.escrituras).toEqual([equipo
+      ? { ruta: 'gestion', accion: 'asistio', reservaId: 'r1', slug: undefined }
+      : { ruta: 'instructora', accion: 'asistio', reservaId: 'r1', slug: 'pilates-centro' }]);
+    // Marcar no abre la puerta: sigue esperando su botón (quien da clases no la tiene).
+    expect(cuenta.puerta).toBe(0);
+    await expect(resultado.getByRole('button', { name: 'Abrir la puerta' })).toHaveCount(equipo ? 1 : 0);
+  });
+}

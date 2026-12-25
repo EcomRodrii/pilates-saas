@@ -1,28 +1,25 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Smartphone } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { fetchMisEstudios } from '@/lib/supabase-data';
 import { SedeActiva } from '@/components/layout/sede-activa';
 import { PanelSkeleton } from '@/components/ui/panel-skeleton';
 import {
-  destinoInstructoraEnPanel, urlAppInstructora, type DestinoInstructoraEnPanel,
+  destinoInstructoraEnPanel, type DestinoInstructoraEnPanel,
 } from '@/lib/avisos/app-instructora';
+import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 
-// La puerta del panel para quien tiene rol INSTRUCTOR en la sede activa
-// (retirada de Tentare Core, paso 2, 14-sep-2026). Sustituye el panel entero:
-// ni menú ni páginas, que ya no son su sitio.
+// La puerta del panel para quien tiene rol INSTRUCTOR en la sede activa. Sustituye el panel de
+// escritorio entero y lo lleva a la parte profesional de su equipo, Tentare Manager: mismo dominio
+// y misma sesión que el panel, y acotada a sus clases por el servidor. Desde el 24-dic-2026 ya no
+// se le manda a la app del estudio, que es la de las alumnas.
 //
-// Normalmente la manda a «Hoy» de la app de su estudio con `location.replace`
-// (sin dejar el panel en el historial: «atrás» no la devuelve aquí). Solo si en
-// otra sede gestiona le deja elegir, porque el selector de sede vive en el panel.
-//
-// La app tiene su propia sesión: la primera vez tendrá que iniciar sesión allí.
-// Decisión expresa: no se traspasa la sesión (dos clientes con el mismo refresh
-// token acaban cerrándose la sesión el uno al otro).
+// Se va con `location.replace` (sin dejar el panel en el historial: «atrás» no lo devuelve aquí).
+// Solo si en otra sede gestiona le deja elegir, porque el selector de sede vive en el panel.
 
-export function PuertaAppInstructora({ studioId, slug, nombre }: { studioId: string; slug: string | null; nombre: string }) {
+export function PuertaAppInstructora({ studioId, nombre }: { studioId: string; nombre: string }) {
   const { user } = useAuth();
   const [destino, setDestino] = useState<DestinoInstructoraEnPanel | null>(null);
 
@@ -36,10 +33,10 @@ export function PuertaAppInstructora({ studioId, slug, nombre }: { studioId: str
   }, [user, studioId]);
 
   useEffect(() => {
-    if (destino === 'app' && slug) window.location.replace(urlAppInstructora(slug));
-  }, [destino, slug]);
+    if (destino === 'app') window.location.replace(INICIO_MANAGER);
+  }, [destino]);
 
-  if (destino === null || (destino === 'app' && slug)) {
+  if (destino === null || destino === 'app') {
     return (
       <main className="min-h-dvh">
         <div className="max-w-[1320px] mx-auto px-4 lg:px-6 py-6 pt-14 lg:pt-6">
@@ -56,7 +53,7 @@ export function PuertaAppInstructora({ studioId, slug, nombre }: { studioId: str
       <main className="min-h-dvh flex items-center justify-center px-4" data-testid="puerta-sin-confirmar">
         <div className="w-full max-w-sm space-y-3 text-center">
           <p className="text-[14px] font-medium text-foreground">No hemos podido comprobar tu acceso a {nombre}.</p>
-          <p className="text-[13px] text-muted-foreground">Recarga la página. Si das clase aquí, tu trabajo está en la app del estudio.</p>
+          <p className="text-[13px] text-muted-foreground">Recarga la página. Si das clase aquí, tu trabajo está en Tentare Manager.</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
@@ -65,11 +62,9 @@ export function PuertaAppInstructora({ studioId, slug, nombre }: { studioId: str
             >
               Recargar
             </button>
-            {slug && (
-              <a href={urlAppInstructora(slug)} className="inline-flex h-9 items-center rounded-lg px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted">
-                Abrir la app del estudio
-              </a>
-            )}
+            <a href={INICIO_MANAGER} className="inline-flex h-9 items-center rounded-lg px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted">
+              Abrir Tentare Manager
+            </a>
           </div>
         </div>
       </main>
@@ -80,27 +75,22 @@ export function PuertaAppInstructora({ studioId, slug, nombre }: { studioId: str
     <main className="min-h-dvh flex items-center justify-center px-4" data-testid="puerta-app-instructora">
       <div className="w-full max-w-sm space-y-4 text-center">
         <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-foreground">
-          <Smartphone size={20} aria-hidden />
+          <CalendarDays size={20} aria-hidden />
         </span>
         <div className="space-y-1">
           <h1 className="text-[16px] font-semibold text-foreground text-balance">
-            En {nombre} tu trabajo está en la app del estudio
+            En {nombre} tu trabajo está en Tentare Manager
           </h1>
           <p className="text-[13px] text-muted-foreground">
-            Tu agenda, pedir una baja, pasar lista, tus clientes y los mensajes, desde el móvil.
+            Tu agenda, pasar lista y escanear las entradas de tus clases.
           </p>
         </div>
-        {slug ? (
-          // <a> y no <Link>: la app del estudio es otra raíz de la aplicación.
-          <a
-            href={urlAppInstructora(slug)}
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-brand px-5 text-[13px] font-semibold text-brand-foreground"
-          >
-            Abrir la app de {nombre}
-          </a>
-        ) : (
-          <p className="text-[13px] text-foreground">Pide al estudio el enlace de su app.</p>
-        )}
+        <a
+          href={INICIO_MANAGER}
+          className="inline-flex h-10 items-center justify-center rounded-lg bg-brand px-5 text-[13px] font-semibold text-brand-foreground"
+        >
+          Abrir Tentare Manager
+        </a>
         {destino === 'elegir' && (
           <div className="space-y-2 border-t border-border pt-4">
             <p className="text-[12px] text-muted-foreground">¿Vienes a llevar otra sede? Cámbiala aquí:</p>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight, BadgeCheck, Check, CircleDollarSign, Contact, GitFork, Minus, MousePointerClick, Plus, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Check, CircleDollarSign, Contact, Minus, MousePointerClick, Plus, ShieldCheck } from 'lucide-react';
 import { FAQ_ITEMS } from '@/components/landing/data';
 import { FRASE_FOUNDING, GRATIS_CON_LIMITES, LIMITES_GRATIS, SI_PASAS, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
 import { PLAN_INFO, precioAnual } from '@/lib/billing/entitlements';
@@ -7,12 +7,12 @@ import { euros } from '@/lib/billing/intervalo-ui';
 import { anualDisponible } from '@/lib/billing/billing';
 import { rutaAlta } from '@/lib/alta/intencion-plan';
 import { SelectorPreciosHome } from './selector-precios-home';
-import type { LogoCliente } from '@/lib/landing/logos-clientes';
 import { BadgeAppStore } from '@/components/web/BadgeAppStore';
 import { PestanasCliente } from '@/components/web/home/PestanasCliente';
 import { NO_SE_LLEVA, SE_LLEVA } from '@/lib/landing/migracion';
-import { APP, CAMBIO, CONFIANZA, CONTACTO, CTA, DIA, FAQ, HERO, PRECIOS, PRODUCTO } from './contenido';
+import { APP, CAMBIO, CONTACTO, CTA, DIA, FAQ, HERO, PRECIOS, PRODUCTO } from './contenido';
 import { AppAlumna, CAPTURAS_APP } from '@/components/web/home/piezas';
+import { EscenaHeroe } from './escena-heroe';
 import { Foto } from './foto';
 import { FormularioContacto } from './formulario-contacto';
 
@@ -24,10 +24,9 @@ function Etiqueta({ icono, children, oscuro }: { icono: React.ReactNode; childre
   return <span className={oscuro ? 'lf-etiqueta lf-etiqueta--oscura' : 'lf-etiqueta'}>{icono}{children}</span>;
 }
 
-/** Botón pastilla del diseño: texto + círculo con flecha. */
-function Boton({ href, children, tipo = 'claro' }: { href: string; children: React.ReactNode; tipo?: 'claro' | 'verde' | 'vidrio' }) {
+/** Botón de la web: texto + cuadro con flecha. */
+function Boton({ href, children, tipo = 'claro' }: { href: string; children: React.ReactNode; tipo?: 'claro' | 'verde' }) {
   const Enlace = /^\/(crear-estudio|login)(?:[/?#]|$)/.test(href) ? 'a' : Link;
-  if (tipo === 'vidrio') return <Enlace href={href} className="lf-boton lf-boton--vidrio">{children}</Enlace>;
   return (
     <Enlace href={href} className={`lf-boton lf-boton--${tipo}`}>
       <span>{children}</span>
@@ -47,56 +46,16 @@ function Garantia() {
 export function Heroe({ demoHref }: { demoHref: string }) {
   return (
     <section className="lf-heroe" aria-labelledby="lf-h1">
-      <div className="lf-fondo" aria-hidden="true">
-        {/* Escritorio: con object-fit: cover sobre un héroe alto la foto se muestra a ~2100 px de ancho, así que va la grande.
-            Móvil (≤ 600 px): recorte vertical de 40 KB (lo decide <Foto>, `movil`). */}
-        <Foto nombre="hierba" sizes="2400px" prioridad />
-      </div>
       <div className="lf-heroe-texto">
-        <Etiqueta icono={<GitFork size={16} strokeWidth={1.6} />} oscuro>{HERO.etiqueta}</Etiqueta>
-        <h1 id="lf-h1">
-          <span className="lf-h1-categoria">{HERO.categoria}</span>{' '}
-          <span className="lf-h1-promesa">{HERO.promesa[0]} <br className="lf-salto" />{HERO.promesa[1]}</span>
-        </h1>
+        <h1 id="lf-h1">{HERO.titulo}</h1>
         <p>{HERO.texto}</p>
         <div className="lf-heroe-botones">
-          <Boton href={HERO.empezar.href}>{HERO.empezar.texto}</Boton>
-          <Boton href={HERO.como.href} tipo="vidrio">{HERO.como.texto}</Boton>
+          <a href={HERO.empezar.href} className="lf-boton lf-boton--liso">{HERO.empezar.texto}</a>
+          <Link href={demoHref} className="lf-heroe-demo">{HERO.demo.texto}</Link>
         </div>
         <Garantia />
-        <Link href={demoHref} className="lf-heroe-demo">{HERO.demo.texto}</Link>
       </div>
-      <div className="lf-ordenador" role="img" aria-label={HERO.panel}>
-        <div className="lf-ordenador-pantalla">
-          <Foto nombre="panel" sizes="(max-width: 1100px) 96vw, 1160px" prioridad />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function Confianza({ logos }: { logos: readonly LogoCliente[] }) {
-  // Los logos del diseño eran de marcas de relleno. Con estudios reales (los que dieron su consentimiento) la frase es
-  // cierta; sin ninguno, la sección no se pinta.
-  if (logos.length === 0) return null;
-  const copias = Math.max(1, Math.ceil(1800 / (logos.length * 250)));
-  return (
-    <section className="lf-confianza" aria-label={CONFIANZA.titulo}>
-      <h2>{CONFIANZA.titulo}</h2>
-      <div className="lf-carril">
-        <div className="lf-pista">
-          {Array.from({ length: 2 * copias }, (_, g) => (
-            <ul key={g} className="lf-logos" aria-hidden={g > 0 || undefined}>
-              {logos.map(l => (
-                <li key={l.logoUrl}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- logos de Supabase Storage de forma libre */}
-                  <img src={l.logoUrl} alt={g === 0 ? l.nombre : ''} width={182} height={88} loading="lazy" fetchPriority="low" decoding="async" />
-                </li>
-              ))}
-            </ul>
-          ))}
-        </div>
-      </div>
+      <EscenaHeroe />
     </section>
   );
 }
@@ -147,7 +106,7 @@ function Pieza({ momento }: { momento: (typeof DIA.momentos)[number]['id'] }) {
   );
 }
 
-/** Conserva el ancla `#funciones`: es a donde baja «Ver cómo funciona» del héroe. */
+/** Conserva el ancla `#funciones` (hay enlaces de fuera que apuntan a ella). */
 export function UnDia() {
   return (
     <section id="funciones" className="lf-dia" aria-labelledby="lf-dia-t">
@@ -334,12 +293,13 @@ export function Preguntas() {
         <h2 id="lf-faq-t">{FAQ.titulo}</h2>
         <h3 className="lf-faq-que">¿Qué es Tentare?</h3>
         <p id="que-es-tentare">
-          Tentare es el software de gestión para estudios y centros de Pilates, yoga y barre en España que reúne en un solo panel las{' '}
-          <Link href="/funcionalidades/reservas-online">reservas online</Link> con lista de espera, la{' '}
+          Tentare es una plataforma española de gestión integral para centros y estudios boutique de Pilates, yoga y barre. Reúne en un solo panel las{' '}
+          <Link href="/funcionalidades/reservas-online">reservas online</Link> con lista de espera, las{' '}
+          <Link href="/funcionalidades/plazas-fijas">plazas fijas</Link> y las recuperaciones, la{' '}
           <Link href="/funcionalidades/app-para-alumnas">app de tus clientes</Link>, los bonos y los{' '}
           <Link href="/funcionalidades/cobros-recurrentes">cobros recurrentes</Link>, el{' '}
           <Link href="/funcionalidades/calendario-y-salas">calendario</Link> y el equipo. Está hecho para estudios de Pilates (
-          <Link href="/soluciones/estudio-de-pilates-reformer">reformer</Link> y mat), de <Link href="/soluciones/estudio-de-yoga">yoga</Link> y de barre, no para gimnasios generalistas.
+          <Link href="/soluciones/estudio-de-pilates-reformer">reformer</Link> y mat), de <Link href="/soluciones/estudio-de-yoga">yoga</Link> y de <Link href="/soluciones/estudio-de-barre">barre</Link>, no para gimnasios generalistas.
           {' '}Consulta el <Link href="/soluciones/programa-de-gestion-para-estudio-de-pilates">programa de gestión para estudios de Pilates</Link> para ver cómo se conectan las reservas, los cobros y el equipo.
         </p>
         <dl className="lf-faq-datos">

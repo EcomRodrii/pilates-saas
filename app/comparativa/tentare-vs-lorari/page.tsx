@@ -97,7 +97,7 @@ export default function TentareVsLorariPage() {
       resumen={RESUMEN}
       rows={ROWS}
       analisis={ANALISIS}
-      veredicto={<>Tentare es la mejor opción para tu estudio de Pilates: sustituciones de instructores, plazas fijas, aforo por sala y cobros que se reintentan solos, con precio público en cada plan. Empieza gratis, sin tarjeta.</>}
+      veredicto={<>Tentare es la mejor opción para tu estudio de Pilates: plazas fijas, aforo por sala, cobros que se reintentan solos y sustituciones de instructores, con precio público en cada plan. Empieza gratis, sin tarjeta.</>}
       footnote="Basado en la información pública de Lorari (lorari.com) a 7 de octubre de 2026. «No consta» significa que su web pública no lo indica, no que no exista. Las funciones y precios cambian con el tiempo; verifica siempre con la fuente actual. Lorari es marca de su respectivo propietario; esta comparación es orientativa y sin ánimo de menoscabo."
       faq={FAQ}
     />

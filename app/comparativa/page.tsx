@@ -6,12 +6,12 @@ import { PageShell } from '@/components/recursos/PageShell';
 import { IslaWeb } from '@/components/web/IslaWeb';
 import { PieWeb } from '@/components/web/PieWeb';
 import { FranjaOferta } from '@/components/web/FranjaOferta';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { FaqStructuredData, PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { FAQ_ITEMS } from '@/components/landing/data';
 import { ALTA } from '@/components/landing/enlaces';
 import { estadoDemo } from '@/lib/demo/interruptor';
-import { CTA_ALTA, GRATIS_RESERVAS_MES, PRECIO_FOUNDING_PAGO, SI_PASAS, TOPE_GRATIS, precioMesWeb } from '@/lib/landing/founding-gratis';
+import { CTA_ALTA, GRATIS_RESERVAS_MES, LIMITES_GRATIS, PRECIO_FOUNDING_PAGO, SI_PASAS, TOPE_GRATIS, precioMesWeb } from '@/lib/landing/founding-gratis';
 import { logosClientesLanding } from '@/lib/landing/logos-clientes-servidor';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 import '@/components/comparativa/comparativa.css';
@@ -98,7 +98,7 @@ const ROWS: {
 }[] = [
   {
     feature: 'Precio público en la web',
-    tentare: ['yes', 'Gratis hasta 150 reservas al mes; si pasas de ahí, 29 €/mes con IVA'],
+    tentare: ['yes', 'Gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA'],
     bsport: ['no', 'Pide presupuesto'],
     momence: ['no', 'Pide hablar con ellos'],
     eversports: ['yes', 'Desde 33 €/mes + IVA'],
@@ -239,7 +239,28 @@ type Clave = Exclude<keyof (typeof ROWS)[number], 'feature'>;
 const claveDe = (slug: string) => slug.replace('tentare-vs-', '') as Clave;
 
 // Las preguntas de la home que le sirven a quien está comparando.
-const PREGUNTAS = FAQ_ITEMS.filter((p) => /traer mis alumnas|permanencia|datos de mi estudio|cobro a mis alumnas|tienen una app/i.test(p.q));
+// (25-dic-2026: buscaban «alumnas» cuando los textos ya decían «clientes», y dos de las cinco no salían.)
+const DE_LA_HOME = FAQ_ITEMS.filter((p) => /traer mis clientes|permanencia|datos de mi estudio|cobro a mis clientes|tienen una app/i.test(p.q));
+
+// Las tres alternativas que más se buscan, contestadas aquí y no solo en su guía. Cada dato del
+// competidor sale de la tabla de su página (su web pública, con fuente y fecha), y se dice cuándo
+// encaja mejor el otro: una respuesta que no lo diga no le sirve a nadie, tampoco a un buscador con IA.
+const ALTERNATIVAS = [
+  {
+    q: '¿Qué alternativa a TIMP hay para un estudio de Pilates?',
+    a: `Tentare es una alternativa a TIMP pensada para estudios de clases: plaza por reformer, plazas fijas, recuperaciones, bonos y cobros en un solo programa. TIMP publica desde 50 € al mes para un profesional y sube según cuántos tengas; Tentare no cobra por instructor, es gratis ${LIMITES_GRATIS} y no tiene permanencia. Si tu negocio es fisioterapia, estética o una academia, TIMP cubre más tipos de actividad.`,
+  },
+  {
+    q: '¿Qué alternativa a bsport hay en España con el precio público?',
+    a: `Tentare publica su precio: gratis ${LIMITES_GRATIS} y, si pasas de ahí, ${PRECIO_FOUNDING_PAGO} € al mes con IVA, sin permanencia. bsport no publica sus tarifas y hay que pedir presupuesto. Si quieres una app publicada en las tiendas con el nombre de tu estudio, bsport la incluye en sus planes superiores; en Tentare, tus clientes ven tu marca dentro de la app Tentare o en la que añaden desde el navegador.`,
+  },
+  {
+    q: '¿Y una alternativa a Momence en español?',
+    a: `Tentare: el panel, la app de los clientes y el soporte están en español, y el precio está en la web (gratis ${LIMITES_GRATIS}, sin permanencia). La web de Momence está en inglés y no publica precios. Si eres una franquicia de seis sedes o más y necesitas un panel que las sume todas, Momence lo tiene; en Tentare trabajas en una sede cada vez.`,
+  },
+] as const;
+
+const PREGUNTAS = [...ALTERNATIVAS, ...DE_LA_HOME];
 
 const AYUDAS = [
   { href: '/ayuda', titulo: 'Centro de ayuda', texto: 'Guías paso a paso de cada parte del panel.', Icono: CircleHelp },
@@ -263,7 +284,7 @@ export default async function ComparativaPage() {
   const demoHref = estadoDemo(process.env.DEMO_PERSONALIZADA).boton ? '/demo' : '/#contacto';
   const cifras = [
     { n: '0 %', t: 'de comisión sobre tus cobros', d: 'Pagas la tarifa de Stripe por procesar cada pago; Tentare no añade nada.', nota: 1 },
-    { n: String(GRATIS_RESERVAS_MES), t: 'reservas al mes gratis', d: `Si pasas de ahí, ${PRECIO_FOUNDING_PAGO} € al mes con IVA.`, nota: 2 },
+    { n: String(GRATIS_RESERVAS_MES), t: 'reservas gratis en los últimos 30 días', d: `Si pasas de ahí, ${PRECIO_FOUNDING_PAGO} € al mes con IVA.`, nota: 2 },
     { n: String(COMPETITORS.length), t: 'programas comparados', d: 'Cada dato, con su fuente en la página de cada comparativa.', nota: 3 },
     { n: '0', t: 'meses de permanencia', d: 'Pagas mes a mes y te vas cuando quieras, con tus datos.', nota: 2 },
   ];
@@ -272,6 +293,7 @@ export default async function ComparativaPage() {
     <PageShell>
       <OrganizationStructuredData />
       <PageBreadcrumb path="/comparativa" name="Comparativa" />
+      <FaqStructuredData items={PREGUNTAS} />
       {/* La cabecera va FUERA de `.cmps`: sus reglas de enlaces pisarían las del menú. */}
       <FranjaOferta />
       <IslaWeb plana />
@@ -288,14 +310,14 @@ export default async function ComparativaPage() {
                 <span className="cm-categoria">Comparativa de software para estudios de Pilates: precios y funciones</span>{' '}
                 Tentare frente a los 13 software con los que más se compara.
               </h1>
-              <p className="cm-sub">Para un <strong>estudio de pilates en España</strong>, Tentare gana donde se nota cada día y cada fin de mes: precio público, sin comisión sobre tus cobros, sustituciones de instructores y plazas fijas. Compáralo tú misma.</p>
+              <p className="cm-sub">Para un <strong>estudio de Pilates en España</strong>, Tentare gana donde se nota cada día y cada fin de mes: precio público, sin comisión sobre tus cobros, plazas fijas y una app con tu marca. Compáralo por tu cuenta.</p>
               <div className="cm-acciones">
                 <Link href={ALTA} className="cm-boton cm-negro">{CTA_ALTA}</Link>
                 <Link href={demoHref} className="cm-boton">Pedir una demo</Link>
               </div>
               <p className="cm-guia">
                 ¿Prefieres una guía con criterios para elegir, programa por programa? Lee{' '}
-                <Link href="/recursos/mejor-software-para-estudios-de-pilates" className="cm-enlace">el mejor software para estudios de Pilates en 2026</Link>.
+                <Link href="/recursos/mejor-software-para-estudios-de-pilates" className="cm-enlace">el mejor software para estudios de Pilates, yoga y barre en 2026</Link>.
               </p>
             </div>
             <figure className="cm-collage">
@@ -339,7 +361,7 @@ export default async function ComparativaPage() {
               <li>
                 <Link href="/recursos/mejor-software-para-estudios-de-pilates" className="cm-rival">
                   <span className="cm-marca">Tentare</span>
-                  <span className="cm-pie"><span className="cm-precio">Guía con criterios para elegir</span><span className="cm-enlace">El mejor software para estudios de Pilates</span></span>
+                  <span className="cm-pie"><span className="cm-precio">Guía con criterios para elegir</span><span className="cm-enlace">El mejor software para Pilates, yoga y barre</span></span>
                 </Link>
               </li>
             </ul>

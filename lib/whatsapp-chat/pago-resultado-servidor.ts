@@ -23,7 +23,7 @@ export async function notificarResultadoPagoWhatsApp(admin: SupabaseClient, p: {
     if (!e || e.notificado_en) return;
     const cfg = await dbGetIntegracionConfig(p.studioId, 'WHATSAPP');
     const wa = whatsappDelEstudio(cfg);
-    if (!wa || !reservasWhatsappActivas(wa)) return;
+    if (!wa || !reservasWhatsappActivas(wa, p.studioId)) return;
 
     const { idsDe } = await import('../billing/entregar-plan-comprado.ts');
     const reservaId = p.paymentIntentId ? idsDe(p.paymentIntentId).reservaId : null;

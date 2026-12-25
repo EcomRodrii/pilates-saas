@@ -87,8 +87,8 @@ export const PLANS = [
 // vive en /comparativa).
 export const FAQ_ITEMS: { q: string; a: string }[] = [
   {
-    q: '¿Qué programa necesito para gestionar un centro de Pilates o yoga?',
-    a: 'Uno que lleve en un solo sitio las reservas por clase o por reformer con su lista de espera, los bonos y las cuotas, los cobros y el calendario. Tentare es un software hecho para estudios y centros de Pilates que reúne todo eso en un panel, con una app con tu marca para los clientes. Interfaz y soporte en español.',
+    q: '¿Qué programa necesito para gestionar un centro de Pilates, yoga o barre?',
+    a: 'Uno que lleve en un solo sitio las reservas por clase o por reformer con su lista de espera, las plazas fijas y las recuperaciones, los bonos y las cuotas, los cobros y el calendario. Tentare es una plataforma española de gestión integral para centros de Pilates, yoga y barre que reúne todo eso en un panel, con una app con tu marca para los clientes. Interfaz y soporte en español.',
   },
   {
     q: '¿Puedo traer mis clientes desde Excel u otro programa?',
@@ -103,8 +103,8 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
     a: 'Ninguna. Pagas mes a mes y te vas cuando quieras. Tus datos son tuyos: exportas clientes, reservas, suscripciones, recibos y pagos cuando lo necesites.',
   },
   {
-    q: '¿Sirve también para estudios de yoga?',
-    a: 'Sí. Las clases, las salas, las reservas con lista de espera, los bonos, las cuotas y los cobros funcionan igual para yoga, para Pilates o para un centro que combine las dos disciplinas: tú das nombre a cada tipo de clase. Lo que es propio del Pilates reformer, como el mapa para elegir máquina, es opcional y no hace falta en una sala de yoga.',
+    q: '¿Sirve también para estudios de yoga y de barre?',
+    a: 'Sí. Las clases, las salas, las reservas con lista de espera, los bonos, las cuotas y los cobros funcionan igual para yoga, para barre, para Pilates o para un centro que las combine: tú das nombre a cada tipo de clase. Lo que es propio del Pilates reformer, como el mapa para elegir máquina, es opcional y no hace falta en una sala de yoga o de barre.',
   },
   {
     q: '¿Mis clientes tienen una app?',

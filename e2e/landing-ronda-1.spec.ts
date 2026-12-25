@@ -30,7 +30,7 @@ const CAMBIADAS = [
   '/funcionalidades/reservas-online', '/funcionalidades/lista-de-espera', '/funcionalidades/gestion-de-instructoras',
   '/funcionalidades/bonos-y-membresias', '/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion',
   '/funcionalidades/ficha-de-clienta', '/funcionalidades/multi-centro',
-  '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-pilates-reformer', '/soluciones/programa-de-gestion-para-estudio-de-pilates',
+  '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-barre', '/soluciones/estudio-de-pilates-reformer', '/soluciones/programa-de-gestion-para-estudio-de-pilates',
 ];
 
 for (const path of CAMBIADAS) {

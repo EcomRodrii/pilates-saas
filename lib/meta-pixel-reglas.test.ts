@@ -14,7 +14,7 @@ import {
 test('mide la web comercial y el alta', () => {
   for (const path of [
     '/', '/precios', '/funcionalidades', '/funcionalidades/sustituciones', '/comparativa/tentare-vs-bsport',
-    '/soluciones/estudio-de-yoga', '/recursos', '/glosario', '/crear-estudio',
+    '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-barre', '/recursos', '/glosario', '/crear-estudio',
   ]) {
     assert.equal(rutaConPixel(path), true, `${path} debería medirse`);
   }

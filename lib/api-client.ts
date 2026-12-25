@@ -1565,6 +1565,8 @@ export interface EstadoBilling {
   bloqueado: boolean;
   /** El estudio de la sesión. Ausente con un servidor anterior. */
   estudioId?: string;
+  /** Si hay cobro que gestionar y de quién es (solo a la propietaria). */
+  gestionCobro?: 'propia' | 'concedido' | 'de-otra';
   // Trial: enPrueba = suscripción en periodo de prueba; pruebaTermina = ISO fin.
   enPrueba?: boolean;
   pruebaTermina?: string | null;
@@ -1679,7 +1681,7 @@ export async function intervaloSuscripcion(): Promise<'mensual' | 'anual'> {
   }
 }
 
-// Abre el portal de facturación de Stripe (cambiar plan, cancelar, ver facturas).
+// Abre el portal de facturación de Stripe (tarjeta y facturas; no cambia de plan).
 // Con `flujo: 'metodo_pago'` abre directamente el cambio de tarjeta (el botón de los avisos de impago).
 export async function gestionarSuscripcion(flujo?: 'metodo_pago'): Promise<{ url: string } | { error: string }> {
   try {

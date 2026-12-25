@@ -39,6 +39,7 @@ let instructoraEscanear: typeof import('../../app/api/portal/instructora/escanea
 let gestionSesion: typeof import('../../app/api/gestion/sesion/route.ts');
 let gestionLista: typeof import('../../app/api/gestion/lista/route.ts');
 let marcadoresDelPanel: typeof import('../../lib/acceso/marcadores-panel.ts').marcadoresDelPanel;
+let abrirPuertaTrasEscaneo: typeof import('../../lib/acceso/escanear-servidor.ts').abrirPuertaTrasEscaneo;
 
 // Sede A: propietaria, recepción y dos instructoras. Sede B: propietaria e instructora.
 let A: StudioFixture;
@@ -95,7 +96,7 @@ const req = (url: string, token: string | null, json?: unknown) => new NextReque
 type Escaneo = {
   escaneoId: number | null; veredicto: string; motivo: string; alumna: { nombre: string; foto: string | null } | null;
   clase: { id: string } | null; reservaId: string | null; asistenciaMarcada: boolean; errorAsistencia: string | null;
-  acciones: string[]; avisos: string[]; error?: string;
+  acciones: string[]; avisos: string[]; porMarcar?: boolean; error?: string;
 };
 async function cuerpo(r: Response): Promise<Escaneo> { return await r.json() as Escaneo; }
 
@@ -130,6 +131,7 @@ async function escaneosDe(studioId: string, filtro: { reservaId?: string; ids?: 
 
 before(async () => {
   ({ marcadoresDelPanel } = await import('../../lib/acceso/marcadores-panel.ts'));
+  ({ abrirPuertaTrasEscaneo } = await import('../../lib/acceso/escanear-servidor.ts'));
   [escanear, decidir, puerta, instructoraEscanear, gestionSesion, gestionLista] = await Promise.all([
     import('../../app/api/acceso/escanear/route.ts'),
     import('../../app/api/acceso/decidir/route.ts'),
@@ -442,7 +444,7 @@ test('la carrera, forzada: seis check-ins a la vez sobre la misma reserva escrib
   assert.deepEqual(await premios(A.studioId, a), { acciones: 1, saldo: CREDITOS_POR_ASISTIR, ganado: CREDITOS_POR_ASISTIR });
 });
 
-test('deshacer desde Manager y volver a escanear: la corrección queda, los créditos se retiran y vuelven UNA vez', async () => {
+test('deshacer desde Manager y volver a escanear: avisa y no marca; marcada desde la lista, el premio vuelve UNA vez', async () => {
   const a = await alumnaConReserva(A.studioId, claseA);
   const r1 = await cuerpo(await escanearEquipo(tk.recA, a.qr, null));
   assert.equal(r1.asistenciaMarcada, true);
@@ -460,12 +462,63 @@ test('deshacer desde Manager y volver a escanear: la corrección queda, los cré
   assert.equal(((await d2.json()) as { cambio: boolean }).cambio, false);
   assert.deepEqual(await premios(A.studioId, a), { acciones: 0, saldo: 0, ganado: 0 });
 
-  // Si de verdad está, se vuelve a escanear: marca una vez y el premio vuelve una vez.
+  // Releer el mismo QR no deshace esa corrección: avisa y no marca.
   const r2 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
-  assert.equal(r2.motivo, 'RESERVA_CONFIRMADA');
-  assert.equal(r2.asistenciaMarcada, true);
+  assert.equal(r2.motivo, 'YA_ENTRO');
+  assert.equal(r2.asistenciaMarcada, false);
+  assert.equal(r2.porMarcar, true, 'se ofrece «Marcar asistencia»');
+  const { data: sigue } = await admin.from('reservas').select('estado, asistencia_correccion').eq('id', a.reservaId).single();
+  assert.deepEqual(sigue, { estado: 'CONFIRMADA', asistencia_correccion: 'ASISTENCIA_QUITADA' }, 'la corrección se respeta');
+  assert.deepEqual(await premios(A.studioId, a), { acciones: 0, saldo: 0, ganado: 0 });
+
+  // Si de verdad está, quien escanea lo confirma (va por la lista): dos confirmaciones a la vez escriben una vez,
+  // queda apuntado quién, el premio vuelve una vez y ni repetirlo ni releer añade nada.
+  const marcarEnLista = async () => {
+    const r = await gestionLista.POST(req('/api/gestion/lista', tk.recA, { sesionId: claseA, reservaId: a.reservaId, accion: 'asistio' }));
+    assert.equal(r.status, 200);
+    return ((await r.json()) as { cambio: boolean }).cambio;
+  };
+  assert.deepEqual((await Promise.all([marcarEnLista(), marcarEnLista()])).sort(), [false, true]);
+  assert.deepEqual(await premios(A.studioId, a), { acciones: 1, saldo: CREDITOS_POR_ASISTIR, ganado: CREDITOS_POR_ASISTIR });
+  assert.equal(await marcarEnLista(), false);
+  const { data: libro } = await admin.from('auditoria_estudio').select('actor_uid, actor_rol, contexto')
+    .eq('studio_id', A.studioId).eq('fila_id', a.reservaId);
+  const repuestas = (libro ?? []).filter(f => (f.contexto as { accion?: string } | null)?.accion === 'ASISTENCIA_REPUESTA');
+  assert.equal(repuestas.length, 1, 'quién la volvió a marcar, una sola vez');
+  assert.ok(repuestas[0].actor_uid);
+  assert.equal(repuestas[0].actor_rol, 'RECEPCION');
+  // Marcar y abrir son botones aparte: quien la ha repuesto sigue pudiendo abrir desde esa tarjeta.
+  const { data: leida } = await admin.from('accesos_escaneos').select('actor_uid').eq('id', r2.escaneoId!).single();
+  const quien = { uid: leida!.actor_uid as string, rol: 'RECEPCION', studioId: A.studioId, origen: 'PANEL' as const, puedeAprobar: true };
+  const conPuerta = { ...marcadoresDelPanel(A.studioId), tienePuerta: async () => true, abrirPuerta: async () => 'abierta' as const };
+  const abrir = (uid: string) => abrirPuertaTrasEscaneo(
+    admin as unknown as Parameters<typeof abrirPuertaTrasEscaneo>[0], { ...quien, uid }, conPuerta, { escaneoId: r2.escaneoId! });
+  assert.deepEqual(await abrir(quien.uid), { puerta: 'abierta' });
+  const otraPersona = await abrir(randomUUID());
+  assert.equal('status' in otraPersona && otraPersona.status, 409);
   const r3 = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
   assert.equal(r3.motivo, 'YA_ENTRO');
+  assert.equal((await reserva(a.reservaId)).estado, 'ASISTIDA');
+  assert.deepEqual(await premios(A.studioId, a), { acciones: 1, saldo: CREDITOS_POR_ASISTIR, ganado: CREDITOS_POR_ASISTIR });
+});
+
+test('asistencia puesta a mano y quitada: ni el primer escaneo ni la escritura automática la reponen', async () => {
+  const a = await alumnaConReserva(A.studioId, claseA);
+  const lista = async (accion: string) => assert.equal((await gestionLista.POST(req('/api/gestion/lista', tk.recA, { sesionId: claseA, reservaId: a.reservaId, accion }))).status, 200);
+  await lista('asistio');
+  await lista('deshacer');
+
+  const r = await cuerpo(await escanearEquipo(tk.recA, a.qr, claseA));
+  assert.equal(r.motivo, 'RESERVA_CONFIRMADA');
+  assert.equal(r.porMarcar, true);
+  assert.equal(r.asistenciaMarcada, false);
+
+  // Por si la quitan entre la lectura y la escritura: la marca automática no la pisa; la de una persona sí.
+  const m = marcadoresDelPanel(A.studioId);
+  assert.equal((await m.marcar(a.reservaId, true)).ok, false);
+  assert.equal((await reserva(a.reservaId)).estado, 'CONFIRMADA');
+  assert.deepEqual(await premios(A.studioId, a), { acciones: 0, saldo: 0, ganado: 0 });
+  assert.equal((await m.marcar(a.reservaId)).ok, true);
   assert.equal((await reserva(a.reservaId)).estado, 'ASISTIDA');
   assert.deepEqual(await premios(A.studioId, a), { acciones: 1, saldo: CREDITOS_POR_ASISTIR, ganado: CREDITOS_POR_ASISTIR });
 });

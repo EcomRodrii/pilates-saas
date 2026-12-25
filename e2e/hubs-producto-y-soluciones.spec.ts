@@ -34,7 +34,7 @@ test('/funcionalidades: las 22 funcionalidades del registro siguen enlazadas des
   for (const h of hrefs) expect(h).toMatch(/^\/funcionalidades\/[a-z-]+$/);
 });
 
-test('/soluciones: la cabecera marca «Soluciones» y las seis soluciones están enlazadas', async ({ page }) => {
+test('/soluciones: la cabecera marca «Soluciones» y las siete soluciones están enlazadas', async ({ page }) => {
   await page.goto('/soluciones', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 });
   const menu = page.getByRole('navigation', { name: 'Principal', exact: true });
@@ -44,13 +44,15 @@ test('/soluciones: la cabecera marca «Soluciones» y las seis soluciones están
     '/funcionalidades/multi-centro',
     '/soluciones/abrir-un-estudio',
     '/soluciones/cambiar-de-software',
+    '/soluciones/estudio-de-barre',
     '/soluciones/estudio-de-pilates-reformer',
     '/soluciones/estudio-de-yoga',
     '/soluciones/programa-de-gestion-para-estudio-de-pilates',
   ]);
 });
 
-for (const ruta of ['/funcionalidades', '/soluciones']) {
+// /soluciones no lleva fragmentos desde el 25-dic-2026: abre con las fotos de las tres disciplinas.
+for (const ruta of ['/funcionalidades']) {
   test(`${ruta}: los fragmentos de muestra no se leen como datos del estudio`, async ({ page }) => {
     await page.goto(ruta, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 });

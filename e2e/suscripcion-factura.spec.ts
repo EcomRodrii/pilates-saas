@@ -68,7 +68,7 @@ test.describe('Pantalla de suscripción', () => {
     // al rediseñar la pantalla (apertura al público) y ahora nombra las tres
     // cosas que hay detrás; la promesa de P2-20 —que se vea dónde está la
     // tarjeta— se mantiene.
-    await expect(page.getByRole('button', { name: 'Facturas, tarjeta y cambio de plan' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Facturas y tarjeta' })).toBeVisible();
   });
 
   // Prueba de STRIPE (con tarjeta), no la local de 7 días: son las

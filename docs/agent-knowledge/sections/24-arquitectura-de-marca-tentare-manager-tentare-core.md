@@ -48,3 +48,5 @@ si algún día hace falta, salen de `docs/marca/` con
 `node scripts/regenerar-marca.mjs`).
 
 <!-- verified-notes -->
+
+- **2026-12-24 · vigente (PR #3347 y #3349).** El instructor entra en `admin.tentare.app` con un código al correo y trabaja en Tentare Manager; el panel de gestión sigue sin mostrársele. Sustituye, por encargo de ese día, la decisión del 14-sep de llevarlo a la app del estudio (`app/portal/[slug]/equipo`), que sigue existiendo para mensajes, crear clases, perfil y valoraciones. La RLS de INSTRUCTOR no cambia: Manager lee por las rutas de servidor `/api/portal/instructora/*`. Evidencia: `components/layout/puerta-app-instructora.tsx`, `app/invitacion/page.tsx`, `e2e/panel-instructora-a-la-app.spec.ts`.

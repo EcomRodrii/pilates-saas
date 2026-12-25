@@ -17,8 +17,8 @@ export const TITULO_VEREDICTO: Record<Veredicto, string> = {
  * El color de la tarjeta. «Ya había entrado» sigue siendo acceso permitido, pero se pinta en ámbar: un
  * segundo escaneo de OTRA persona es la pista de un QR prestado, y en verde pasaría desapercibido.
  */
-export function tonoAcceso(r: { veredicto: Veredicto; motivo: MotivoVisible }): Veredicto {
-  return r.motivo === 'YA_ENTRO' ? 'REVISAR' : r.veredicto;
+export function tonoAcceso(r: { veredicto: Veredicto; motivo: MotivoVisible; porMarcar?: boolean }): Veredicto {
+  return r.motivo === 'YA_ENTRO' || r.porMarcar ? 'REVISAR' : r.veredicto;
 }
 
 /** El título de la tarjeta, que es lo que se lee desde la puerta. */
@@ -77,6 +77,10 @@ export interface DatosTexto {
   avisos: ('CLIENTA_DESACTIVADA' | 'IMPAGO')[];
   /** La clase ya ha empezado (solo importa con una reserva pendiente). */
   claseEmpezada?: boolean;
+  /** Solo importan con «ya había entrado»: decir si la asistencia se ha quedado sin marcar. */
+  estadoReserva?: string | null;
+  asistenciaAlTerminar?: boolean;
+  porMarcar?: boolean;
 }
 
 const donde = (c: { nombre: string; inicio: string; sala: string | null }) =>
@@ -127,6 +131,11 @@ export function detallesAcceso(motivo: MotivoVisible, d: DatosTexto): string[] {
   if (d.avisos.includes('CLIENTA_DESACTIVADA')) out.push('Su ficha está desactivada en el estudio.');
   if (d.avisos.includes('IMPAGO')) out.push('Tiene un recibo impagado.');
   if (motivo === 'ESTADO_A_REVISAR') out.push('Si tienes dudas, avisa al estudio antes de dejarla pasar.');
+  if (d.porMarcar) {
+    out.push('Se le quitó la asistencia a esta clase. Márcala solo si está aquí.');
+  } else if (motivo === 'YA_ENTRO' && d.estadoReserva === 'CONFIRMADA' && !d.asistenciaAlTerminar) {
+    out.push('La asistencia no está marcada y releer el QR no la marca. Si corresponde, márcala desde la lista.');
+  }
   if (motivo === 'PENDIENTE_APROBACION' && d.claseEmpezada) {
     out.push('La clase ya ha empezado: una reserva pendiente no se puede aprobar después del inicio.');
   }

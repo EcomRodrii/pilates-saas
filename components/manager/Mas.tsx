@@ -4,7 +4,8 @@
 // avanzado se queda allí) y cerrar sesión.
 
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import Link from 'next/link';
+import { Check, ChevronRight } from 'lucide-react';
 import { useManager } from './contexto';
 import { Cabecera, Seccion } from './piezas';
 import { BloqueoManager } from '@/components/app-manager/BloqueoManager';
@@ -42,17 +43,40 @@ export function Mas() {
     if (!ok) { setCambiando(null); setError('No se ha podido cambiar de sede. Vuelve a intentarlo.'); }
   };
 
+  const yo = (
+    <span className="gm-fila-centro">
+      <span className="gm-fila-titulo">{sesion.nombre || 'Tu cuenta'}</span>
+      <span className="gm-fila-detalle">{ETIQUETA_ROL[sesion.rol]?.label ?? ''} · {sesion.estudio}</span>
+    </span>
+  );
+
   return (
     <main className="gm-pantalla">
       <Cabecera titulo="Más" />
       <Seccion etiqueta="Tu cuenta">
-        <li className="gm-fila">
-          <span className="gm-fila-centro">
-            <span className="gm-fila-titulo">{sesion.nombre || 'Tu cuenta'}</span>
-            <span className="gm-fila-detalle">{ETIQUETA_ROL[sesion.rol]?.label ?? ''} · {sesion.estudio}</span>
-          </span>
-        </li>
+        {sesion.rol === 'INSTRUCTOR' ? (
+          <li>
+            <Link href="/manager/perfil" className="gm-fila gm-fila-boton">
+              {yo}
+              <span className="gm-fila-dato">Editar perfil</span>
+              <ChevronRight aria-hidden className="gm-chevron" size={18} />
+            </Link>
+          </li>
+        ) : <li className="gm-fila">{yo}</li>}
       </Seccion>
+
+      {sesion.rol === 'INSTRUCTOR' && (
+        <Seccion titulo="Tu trabajo">
+          {[['/manager/fichar', 'Fichar'], ['/manager/disponibilidad', 'Disponibilidad'], ['/manager/ausencias', 'Ausencias']].map(([href, texto]) => (
+            <li key={href}>
+              <Link href={href} className="gm-fila gm-fila-boton">
+                <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
+                <ChevronRight aria-hidden className="gm-chevron" size={18} />
+              </Link>
+            </li>
+          ))}
+        </Seccion>
+      )}
 
       {sedes.length > 1 && (
         <Seccion titulo="Sede">

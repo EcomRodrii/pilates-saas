@@ -255,10 +255,12 @@ async function reservarMedicion(admin: SupabaseClient, studioId: string, ahora: 
  * Mide el grupo de la dueña y lo guarda, con el margen al día. Se llama
  * DESPUÉS de contestar (`after()` en el gate): nadie espera por esto.
  */
-export async function refrescarUsoGratis(admin: SupabaseClient, studioId: string, ownerId: string | null, ahora: Date): Promise<boolean> {
+export async function refrescarUsoGratis(
+  admin: SupabaseClient, studioId: string, ownerId: string | null, ahora: Date, { detectarVinculos = true } = {},
+): Promise<boolean> {
   if (!(await reservarMedicion(admin, studioId, ahora))) return false;
   // Antes de medir, ¿es otra cuenta del mismo negocio? Nunca lanza.
-  await detectarVinculosGratis(admin, studioId);
+  if (detectarVinculos) await detectarVinculosGratis(admin, studioId);
   // Sin poder leer el grupo entero no se guarda nada: queda la última medición buena y se reintenta.
   const grupo = await grupoDeLaDuena(admin, studioId, ownerId, leerVinculadosGratis);
   if (!grupo) return false;

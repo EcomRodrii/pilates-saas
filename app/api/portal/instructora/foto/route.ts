@@ -4,7 +4,8 @@ import { verificarInstructoraEnEstudio, type SesionInstructoraPortal } from '@/l
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
-import { TIPOS_FOTO_PERFIL, FOTO_PERFIL_MAX_BYTES } from '@/lib/foto-perfil-regla';
+import { TIPOS_FOTO_PERFIL, FOTO_PERFIL_MAX_BYTES, FOTO_ILEGIBLE } from '@/lib/foto-perfil-regla';
+import { tipoRealDeBytes } from '@/lib/interno/changelog-imagen';
 
 // La foto de la instructora, desde la app del estudio.
 //
@@ -46,6 +47,10 @@ export async function POST(req: NextRequest) {
     }
     if (archivo.size > FOTO_PERFIL_MAX_BYTES) {
       return NextResponse.json({ error: 'La imagen no puede superar 5 MB.' }, { status: 400 });
+    }
+    // El tipo declarado lo pone quien sube (un texto llamado .jpg llega como image/jpeg): se miran los bytes.
+    if (!tipoRealDeBytes(new Uint8Array(await archivo.slice(0, 12).arrayBuffer()))) {
+      return NextResponse.json({ error: FOTO_ILEGIBLE }, { status: 400 });
     }
 
     const admin = getSupabaseAdmin();

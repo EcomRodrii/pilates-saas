@@ -12,7 +12,7 @@ test('el fallo de pago manda a la pantalla que existe, no a una que no', () => {
   const html = correoFalloPagoSaas({ estudioNombre: 'Casa Pilates', plan: 'Estudio', proximoIntento: '19 de septiembre', urlSuscripcion: `${URL}/suscripcion` });
   // Antes decía «Ajustes → Facturación», que no existe en el panel.
   assert.ok(!html.includes('Ajustes'), 'ruta inventada');
-  assert.match(html, /Suscripción → «Facturas, tarjeta y cambio de plan»/);
+  assert.match(html, /Suscripción → «Facturas y tarjeta»/);
   assert.ok(html.includes(`${URL}/suscripcion`));
   assert.match(html, /19 de septiembre/);
   assert.ok(conReglaAlerta(html), 'un cobro fallido lleva la regla roja');

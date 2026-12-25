@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs bsport',
-    description: 'Cuánto cuesta cada uno, permanencia y sustitución de instructores — comparados con lo que consta en la web pública de bsport.',
+    description: 'Cuánto cuesta cada uno, permanencia, aforo por sala y app con tu marca — comparados con lo que consta en la web pública de bsport.',
     url: urlDe(PATH),
   },
 };

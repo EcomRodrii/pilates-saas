@@ -12,13 +12,14 @@
 // Se monta solo con la hoja abierta: al cerrarla se desmonta y la cámara se
 // apaga (useLectorQr la para al desmontar).
 
+import { useState } from 'react';
 import { Button } from '@/components/student/ui/Button';
 import { Icono } from '@/components/student/ui/Icono';
 import { useEscaneoAcceso, type TransporteEscaneo } from '@/components/acceso/use-escaneo-acceso';
 import {
   ETIQUETA_ACCION_ACCESO, ETIQUETA_TIPO_ACCESO, detallesAcceso, etiquetaEstadoReserva, explicacionAcceso, tituloAcceso, tonoAcceso,
 } from '@/lib/acceso/textos-acceso';
-import { decidirEscaneoEnClase, escanearQrEnClase } from '@/lib/student/datos-instructora';
+import { decidirEscaneoEnClase, escanearQrEnClase, marcarAsistenciaEnLista } from '@/lib/student/datos-instructora';
 import type { AccionAcceso, RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
 
 /** Un 🟢 se cierra solo para leer a la siguiente; un 🟠 o un 🔴 esperan a que lo lea. */
@@ -43,9 +44,14 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
     decidir: (escaneoId, decision) => (decision === 'APROBAR'
       ? Promise.resolve({ ok: false as const, error: 'Aprobarla es cosa del estudio.' })
       : decidirEscaneoEnClase<RespuestaDecision>(slug, sesionId, escaneoId, decision)),
+    marcar: async (r) => {
+      if (!r.reservaId) return { ok: false as const, error: 'Márcala en la lista.' };
+      const t = await marcarAsistenciaEnLista(slug, sesionId, r.reservaId, 'asistio');
+      return t.ok ? { ok: true as const, datos: t.estado } : t;
+    },
   };
   const {
-    videoRef, camara, encender, resultado, error, errorDecision, enviando, decidiendo, decidir, cerrar: otra,
+    videoRef, camara, preparando, encender, resultado, error, errorDecision, enviando, decidiendo, decidir, marcar, marcando, cerrar: otra,
   } = useEscaneoAcceso({
     transporte,
     sesionId,
@@ -57,7 +63,9 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
 
   return (
     <div className="stack" style={{ ['--gap' as string]: 'var(--s-3)' }}>
-      {resultado && <Resultado r={resultado} decidiendo={decidiendo} onDecidir={d => void decidir(d)} onOtra={otra} />}
+      {resultado && (
+        <Resultado r={resultado} decidiendo={decidiendo} onDecidir={d => void decidir(d)} marcando={marcando} onMarcar={() => void marcar()} onOtra={otra} />
+      )}
 
       {aviso && (
         <div role="alert" className="note note--warn" style={{ margin: 0 }}>
@@ -89,6 +97,11 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
             )}
           </div>
         )}
+        {preparando && !resultado && !enviando && (
+          <p role="status" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: 0, padding: '8px 0', textAlign: 'center', background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 'var(--t-small)', fontWeight: 700 }}>
+            Preparando el lector…
+          </p>
+        )}
         {enviando && (
           <p style={{ position: 'absolute', left: 0, right: 0, bottom: 0, margin: 0, padding: '8px 0', textAlign: 'center', background: 'rgba(0,0,0,.6)', color: '#fff', fontSize: 'var(--t-small)', fontWeight: 700 }}>
             Comprobando…
@@ -99,17 +112,23 @@ export function EscanerQrClase({ slug, sesionId, onAsistio, onSesionCaducada }: 
   );
 }
 
-function Resultado({ r, decidiendo, onDecidir, onOtra }: {
+function Resultado({ r, decidiendo, onDecidir, marcando, onMarcar, onOtra }: {
   r: RespuestaEscaneo;
   decidiendo: AccionAcceso | null;
   onDecidir: (d: 'DEJAR_PASAR' | 'NO_PERMITIR') => void;
+  marcando: boolean;
+  onMarcar: () => void;
   onOtra: () => void;
 }) {
+  // La confirmación vale para ESTA tarjeta: con otra lectura se vuelve a pedir.
+  const [porConfirmar, setPorConfirmar] = useState<number | string | null>(null);
+  const clave = r.escaneoId ?? r.reservaId;
+  const confirmando = porConfirmar !== null && porConfirmar === clave;
   // «Ya había entrado» se pinta en ámbar: un segundo escaneo de otra persona es
   // la pista de un QR prestado.
   const banda = BANDA[tonoAcceso(r)];
   const titulo = tituloAcceso(r);
-  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
+  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada, estadoReserva: r.estadoReserva, asistenciaAlTerminar: r.asistenciaAlTerminar, porMarcar: r.porMarcar };
   const detalles = detallesAcceso(r.motivo, datos);
   const acciones = r.acciones.filter((a): a is 'DEJAR_PASAR' | 'NO_PERMITIR' => a === 'DEJAR_PASAR' || a === 'NO_PERMITIR');
 
@@ -159,6 +178,17 @@ function Resultado({ r, decidiendo, onDecidir, onOtra }: {
             ))}
           </div>
         )}
+        {r.porMarcar && (confirmando ? (
+          <>
+            <p className="t-small" style={{ margin: 0, fontWeight: 700 }}>¿Marcar la asistencia de {r.alumna?.nombre ?? 'esta persona'}?</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button full loading={marcando} disabled={marcando} onClick={onMarcar}>Sí, marcar</Button>
+              <Button variant="ghost" full disabled={marcando} onClick={() => setPorConfirmar(null)}>Cancelar</Button>
+            </div>
+          </>
+        ) : (
+          <Button full onClick={() => setPorConfirmar(clave)}>Marcar asistencia</Button>
+        ))}
         <Button variant={acciones.length ? 'ghost' : 'secondary'} full onClick={onOtra}>Escanear otra</Button>
       </div>
     </section>

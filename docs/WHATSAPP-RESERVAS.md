@@ -4,8 +4,11 @@ Capa de conversación sobre el motor de reservas, cobros y plaza fija que ya exi
 
 ## Apagado por defecto
 Se activa solo con **las dos** condiciones:
-- Plataforma: variable de entorno `WHATSAPP_RESERVAS_ACTIVO=1`.
+- Plataforma: variable de entorno `WHATSAPP_RESERVAS_ACTIVO` (`lib/whatsapp-chat/interruptor.ts`): `estudios:<id1>,<id2>` autoriza solo a esos estudios; `1`, a todos; cualquier otra cosa, apagado. **Un piloto va siempre con `estudios:`**: la casilla la marca cada propietaria, y con `1` cualquiera podría encenderlo.
 - Estudio: `chatReservas` y `reservasMenu` en `integraciones.config` (casilla en Configuración → WhatsApp).
+Con el estudio sin autorizar no se consulta ninguna tabla ni función de esta capa desde el webhook de estados ni desde las conversaciones en espera (la lectura contesta una lista vacía; reanudar, 409). Autorizado, los fallos sí avisan.
+Orden para encender: autorizar la migración, aplicarla, comprobarla y solo entonces poner la variable. Al apagar, un envío INCIERTO de las últimas 24 h puede quedarse sin conciliar (no se reenvía).
+
 Opcionales por estudio: `pausaHumanoHoras` (1–168; por defecto la del código).
 
 ## Flujo
@@ -35,8 +38,8 @@ Sin saldos ni reservas para no identificadas. Sin contenido de conversaciones gu
 ## Pendiente / NO aprobado (no dar por hecho)
 - Meta: Tech Provider, App Review, permisos avanzados (`whatsapp_business_management`/`messaging`), modo Live, plantilla transaccional fuera de las 24 h (el aviso de pago tras 24 h fallará como texto libre) y facturación de Meta. Nada de esto está comprobado.
 - Campos de BSUID (`user_id`, `recipient`), `is_on_biz_app` y forma de `subscribed_apps`: según documentación, **sin verificar contra Meta real**.
-- WhatsApp Flows: el endpoint cifrado está **implementado y apagado** (`app/api/webhooks/whatsapp/flows`, cifrado con test de ida y vuelta), pero **no está registrado ni aprobado en Meta** y la forma exacta del protocolo (cifrado, códigos 421/432, `ping`, `INIT`) viene de la documentación, sin verificar contra Meta real. Falta, y NO está hecho: crear el Flow en Meta con `docs/whatsapp-flow-reservas.json`, generar y registrar el par de claves, y una acción del motor que **envíe** el Flow (hoy se siguen usando listas). Variables: `WHATSAPP_FLOWS_PRIVATE_KEY` (PEM), `WHATSAPP_FLOWS_TOKEN_SECRET` (firma del `flow_token`), además de `META_APP_SECRET` y `WHATSAPP_RESERVAS_ACTIVO=1`.
-- Migración `20261221100000_whatsapp_reservas.sql`: **sin aplicar en producción** (requiere autorización).
+- WhatsApp Flows: el endpoint cifrado está **implementado y apagado** (`app/api/webhooks/whatsapp/flows`, cifrado con test de ida y vuelta), pero **no está registrado ni aprobado en Meta** y la forma exacta del protocolo (cifrado, códigos 421/432, `ping`, `INIT`) viene de la documentación, sin verificar contra Meta real. Falta, y NO está hecho: crear el Flow en Meta con `docs/whatsapp-flow-reservas.json`, generar y registrar el par de claves, y una acción del motor que **envíe** el Flow (hoy se siguen usando listas). Variables: `WHATSAPP_FLOWS_PRIVATE_KEY` (PEM), `WHATSAPP_FLOWS_TOKEN_SECRET` (firma del `flow_token`), además de `META_APP_SECRET` y `WHATSAPP_RESERVAS_ACTIVO`.
+- Migración `20261221100000_whatsapp_reservas.sql`: **sin aplicar en producción** (requiere autorización). El control de deriva la sigue en su propio job, «Pendiente de autorización», con fecha límite: al aplicarla o retirarla, borra su entrada de `PENDIENTES_DE_AUTORIZACION`.
 - Aviso por chat tras el pago: sale del webhook del Checkout alojado (metadata `whatsappPagoId`) y de los caminos de rescate (conciliador y barrido), que buscan el enlace por alumna + clase con `checkout_session_id` anotado. El pago incrustado no aplica: un enlace de WhatsApp nunca abre Checkout incrustado.
 - Salidas INCIERTAS: se concilian por el webhook de estados de Meta (`conciliar_salida_whatsapp`) solo si hay UNA coincidencia por destino (huella sha256, nunca el número) en 24 h; con varias o ninguna, siguen INCIERTAS y nunca se reenvían. Un destino BSUID solo concilia si Meta lo da en `recipient_id` (sin verificar).
 - Reanudar una conversación pausada: Configuración → WhatsApp (solo con el menú encendido) lista las pausadas con el contacto enmascarado y permite reanudarlas; si no, caducan solas.

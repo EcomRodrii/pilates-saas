@@ -1,10 +1,10 @@
 import { supabase } from '@/lib/db/supabase';
 import { prepararIconoMarca, recortarMargenes } from '@/lib/imagen/recortar-logo';
-import { redimensionarImagen, LADO_AVATAR, LADO_FOTO_CLASE, LADO_LOGO_CLASE, LADO_BANNER, LADO_PORTADA_CORREO } from '@/lib/imagen-cliente';
+import { imagenLegible, redimensionarImagen, LADO_AVATAR, LADO_FOTO_CLASE, LADO_LOGO_CLASE, LADO_BANNER, LADO_PORTADA_CORREO } from '@/lib/imagen-cliente';
 // La higienización de la clave vive en un módulo SIN imports para que
 // `node --test` pueda probarla: no resuelve el alias `@/`, y este fichero lo usa.
 import { claveDeImagenPortal } from '@/lib/storage-clave';
-import { motivoFotoInvalida } from '@/lib/foto-perfil-regla';
+import { motivoFotoInvalida, FOTO_ILEGIBLE } from '@/lib/foto-perfil-regla';
 
 // Fotos de perfil de socias — bucket público "avatars" en Supabase Storage.
 // Se sobrescribe siempre el mismo path (sin extensión) para no tener que
@@ -255,6 +255,7 @@ export async function eliminarBannerEstudio(bannerId: string): Promise<{ ok: tru
 // para no colisionar con el path de socias (que no llevan prefijo).
 export async function subirFotoAdmin(studioId: string, file: File): Promise<{ url: string } | { error: string }> {
   const path = `admin-${studioId}`;
+  if (!(await imagenLegible(file))) return { error: FOTO_ILEGIBLE };
   const img = await redimensionarImagen(file, LADO_AVATAR);
   const motivo = motivoAvatarSobrepasa(img);
   if (motivo) return { error: motivo };
@@ -277,6 +278,7 @@ export async function eliminarFotoAdmin(studioId: string): Promise<{ ok: true } 
 // Foto de perfil de instructora — mismo bucket público, prefijo propio.
 export async function subirFotoInstructor(instructorId: string, file: File): Promise<{ url: string } | { error: string }> {
   const path = `instructor-${instructorId}`;
+  if (!(await imagenLegible(file))) return { error: FOTO_ILEGIBLE };
   const img = await redimensionarImagen(file, LADO_AVATAR);
   const motivo = motivoAvatarSobrepasa(img);
   if (motivo) return { error: motivo };

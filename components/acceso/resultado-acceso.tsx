@@ -7,6 +7,7 @@
 // Los textos salen de lib/acceso/textos-acceso.ts (los mismos que verá la
 // instructora en su app).
 
+import { useState } from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, DoorOpen, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { capitalizarPrimera, cn } from '@/lib/utils';
@@ -43,7 +44,7 @@ function Dato({ k, v }: { k: string; v: React.ReactNode }) {
 const lugar = (c: ClaseDetalle) => [horaAcceso(c.inicio), c.sala].filter(Boolean).join(' · ');
 
 export function ResultadoAcceso({
-  r, decidiendo, errorDecision, onDecidir, onElegirClase, onDeshacer, onCerrar, onAbrirPuerta, abriendoPuerta, deshaciendo, deshecha, ref,
+  r, decidiendo, errorDecision, onDecidir, onElegirClase, onDeshacer, onCerrar, onAbrirPuerta, abriendoPuerta, deshaciendo, deshecha, onMarcar, marcando, ref,
 }: {
   ref?: React.Ref<HTMLElement>;
   deshaciendo?: boolean;
@@ -56,10 +57,16 @@ export function ResultadoAcceso({
   onDecidir: (a: AccionAcceso) => void;
   onElegirClase: (sesionId: string) => void;
   onDeshacer?: () => void;
+  onMarcar?: () => void;
+  marcando?: boolean;
   onCerrar: () => void;
 }) {
+  // La confirmación vale para ESTA tarjeta: con otra lectura se vuelve a pedir.
+  const [porConfirmar, setPorConfirmar] = useState<number | string | null>(null);
+  const clave = r.escaneoId ?? r.reservaId;
+  const confirmando = porConfirmar !== null && porConfirmar === clave;
   const e = ESTILO[tonoAcceso(r)];
-  const datosTexto = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
+  const datosTexto = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada, estadoReserva: r.estadoReserva, asistenciaAlTerminar: r.asistenciaAlTerminar, porMarcar: r.porMarcar };
   const explicacion = explicacionAcceso(r.motivo, datosTexto);
   const detalles = detallesAcceso(r.motivo, datosTexto);
   const titulo = tituloAcceso(r);
@@ -136,11 +143,29 @@ export function ResultadoAcceso({
             ))}
           </div>
         )}
+        {r.porMarcar && onMarcar && (confirmando ? (
+          <div className="flex flex-col gap-2 rounded-xl border p-3">
+            <p className="text-sm font-semibold text-foreground text-pretty">¿Marcar la asistencia de {r.alumna?.nombre ?? 'esta persona'}?</p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button size="lg" className="flex-1 rounded-xl" disabled={marcando} onClick={onMarcar}>
+                {marcando && <Loader2 className="animate-spin" aria-hidden />}
+                Sí, marcar
+              </Button>
+              <Button size="lg" variant="outline" className="flex-1 rounded-xl" disabled={marcando} onClick={() => setPorConfirmar(null)}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button size="lg" variant="outline" className="rounded-xl" onClick={() => setPorConfirmar(clave)}>
+            Marcar asistencia
+          </Button>
+        ))}
         {/* La puerta de Kisi no se abre sola: la abre quien mira, cuando ha visto a la alumna. */}
-        {r.puerta === 'disponible' && onAbrirPuerta && (
+        {(r.puerta === 'disponible' || r.puerta === 'fallo') && r.escaneoId != null && onAbrirPuerta && (
           <Button size="lg" className="rounded-xl" disabled={abriendoPuerta} onClick={onAbrirPuerta}>
             {abriendoPuerta ? <Loader2 className="animate-spin" aria-hidden /> : <DoorOpen aria-hidden />}
-            Abrir la puerta
+            {r.puerta === 'fallo' ? 'Reintentar la puerta' : 'Abrir la puerta'}
           </Button>
         )}
         {errorDecision && <p role="alert" className="text-sm font-semibold text-destructive">{errorDecision}</p>}

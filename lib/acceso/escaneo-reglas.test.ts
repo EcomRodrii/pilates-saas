@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aplicarDecision, aplicarDeshacer, seCierraSolo } from './escaneo-reglas.ts';
+import { aplicarDecision, aplicarDeshacer, aplicarMarcado, entradaPrevia, seCierraSolo } from './escaneo-reglas.ts';
 import type { RespuestaDecision, RespuestaEscaneo } from './escanear-servidor.ts';
 
 const base: RespuestaEscaneo = {
@@ -15,6 +15,8 @@ test('seCierraSolo: solo un 🟢 sin «ya había entrado» y sin puerta por abri
   assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'abierta' }), true);
   assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', puerta: 'sin-kisi' }), false);
   assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'disponible' }), false);
+  // La puerta no respondió: hay que leerlo y poder reintentar.
+  assert.equal(seCierraSolo({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'fallo' }), false);
   assert.equal(seCierraSolo({ veredicto: 'REVISAR', motivo: 'PENDIENTE_APROBACION', puerta: 'sin-kisi' }), false);
   assert.equal(seCierraSolo({ veredicto: 'DENEGADO', motivo: 'RESERVA_CANCELADA', puerta: 'sin-kisi' }), false);
 });
@@ -69,4 +71,25 @@ test('aplicarDecision: si no se pudo marcar, la tarjeta lo dice y la reserva sig
   assert.equal(r.errorAsistencia, 'La reserva no está confirmada');
   assert.equal(r.estadoReserva, 'CONFIRMADA');
   assert.deepEqual(r.acciones, []);
+});
+
+test('entradaPrevia: sin lista vale cualquier entrada admitida; con lista, solo la que marcó asistencia', () => {
+  const fallida = { ocurrido_en: '2026-09-29T15:50:00Z', asistencia_marcada: false };
+  const marcada = { ocurrido_en: '2026-09-29T15:52:00Z', asistencia_marcada: true };
+  assert.equal(entradaPrevia([], false), null);
+  assert.equal(entradaPrevia([fallida, marcada], false), fallida.ocurrido_en);
+  // La asistencia falló: releer es como se reintenta.
+  assert.equal(entradaPrevia([fallida], true), null);
+  // Marcada y luego deshecha: la reserva vuelve a CONFIRMADA, pero ya entró.
+  assert.equal(entradaPrevia([fallida, marcada], true), marcada.ocurrido_en);
+});
+
+test('con la asistencia por marcar la tarjeta espera; al confirmarla queda marcada y la puerta como estaba', () => {
+  const r = { veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'sin-kisi', porMarcar: true, asistenciaMarcada: false, estadoReserva: 'CONFIRMADA' } as const;
+  assert.equal(seCierraSolo(r), false);
+  const tras = aplicarMarcado(r as unknown as Parameters<typeof aplicarMarcado>[0]);
+  assert.equal(tras.porMarcar, false);
+  assert.equal(tras.asistenciaMarcada, true);
+  assert.equal(tras.estadoReserva, 'ASISTIDA');
+  assert.equal(tras.puerta, 'sin-kisi');
 });

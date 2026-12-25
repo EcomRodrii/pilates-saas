@@ -9,8 +9,8 @@ import type { Marcadores } from '@/lib/acceso/escanear-servidor';
 // quien está mirando (decisión del fundador, 28-sep).
 export function marcadoresDelPanel(studioId: string): Marcadores {
   return {
-    async marcar(reservaId) {
-      const r = await checkinPublico({ studioId, reservaId });
+    async marcar(reservaId, respetaCorreccion) {
+      const r = await checkinPublico({ studioId, reservaId, respetaCorreccion });
       if (!('error' in r)) return { ok: true, yaEstaba: 'yaEstaba' in r };
       // Dos lecturas a la vez (Llegadas y la lista, dos recepcionistas): la otra la marcó entre nuestra
       // lectura y nuestro check-in. Está registrada; no es un fallo. Lo mismo que hace la lista.

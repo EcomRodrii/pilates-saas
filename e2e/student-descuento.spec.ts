@@ -123,4 +123,26 @@ test.describe('Student PWA · código de descuento', () => {
     await expect(page.getByTestId('desglose')).toHaveCount(0);
     await expect(page.getByTestId('codigo-resultado')).toHaveCount(0);
   });
+
+  for (const caso of ['429', '503', 'sin red'] as const) {
+    test(`sin poder comprobar (${caso}) se dice tal cual, y el código viaja al cobro, que enseña su total`, async ({ page }) => {
+      await montar(page, { checkout: { clientSecret: 'pi_x_secret_y', importe: 60, descuento: 10, codigoAplicado: true } });
+      let comprobaciones = 0;
+      await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => {
+        comprobaciones++;
+        return caso === 'sin red' ? r.abort() : r.fulfill({ status: Number(caso), contentType: 'application/json', body: '{}' });
+      });
+      const cobros: Record<string, unknown>[] = [];
+      page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/public/checkout-embebido') cobros.push(r.postDataJSON() as Record<string, unknown>); });
+      await abrirCompra(page);
+      await page.getByLabel('Código de descuento').fill('BIENVENIDA');
+      await page.getByRole('button', { name: 'Aplicar' }).click();
+      await expect(page.getByTestId('codigo-resultado')).toContainText('No hemos podido comprobar el código');
+      expect(comprobaciones).toBeGreaterThan(0);
+      await page.getByRole('button', { name: 'Continuar al pago' }).click();
+      await expect(page.getByTestId('desglose')).toContainText('60', { timeout: 30_000 });
+      expect(cobros.length).toBeGreaterThan(0);
+      expect(cobros[0].codigoDescuento).toBe('BIENVENIDA');
+    });
+  }
 });

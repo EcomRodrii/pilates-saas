@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, TECHO_SESIONES_DE_CUOTA, DIAS_BONO_SIN_ENTREGAR, MENSAJE_BONO_ATASCADO,
+  bonoExigeCorreo,
   type CobroPagado, type CobrosDeApp, type SesionDeCuota, type SesionesStripe,
 } from './cuota-un-solo-cobro.ts';
 import { falloDeEntregaPersistente, idsDe } from './entregar-plan-comprado.ts';
@@ -326,12 +327,13 @@ test('bono: si no se puede saber, o el de la app se paga al cerrarlo, no se entr
   assert.equal(await paga.llamar({ ...BONO }), 'ya-pagada');
 });
 
-test('las dos rutas protegen el bono solo con ficha, y la app no mira reglas de cuota para un bono', () => {
+test('las dos rutas protegen el bono solo con identidad demostrada, y la app no mira reglas de cuota para un bono', () => {
   const web = readFileSync('app/api/stripe/checkout/route.ts', 'utf8');
-  assert.match(web, /const esCobroDeBono = !body\.reciboId && !!body\.planId && !!socioId && tipoPlanCobrado === 'BONO';/);
+  assert.match(web, /const esCobroDeBono = !body\.reciboId && !!body\.planId && !!\(socioId \|\| emailConfirmadoDeCuota\) && tipoPlanCobrado === 'BONO';/);
   assert.match(web, /soloEstePlan: esCobroDeBono,/);
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
-  assert.match(app, /const esCobroDeBono = !!socioId && plan\.tipo === 'BONO';/);
+  assert.match(app, /const bonoIdentificado = plan\.tipo === 'BONO' && !!\(socioId \|\| \(emailDeSesion && emailDeSesion === socioEmail\)\);/);
+  assert.match(app, /const esCobroDeBono = bonoIdentificado;/);
   assert.match(app, /previo === 'libre' && esCobroDeCuota \? await cobroCuotaOnline/);
   assert.match(app, /if \(esCobroDeCuota\) \{\n    const previo = await otrosCobrosDeCuota\(null\);/, 'el bono deja que hablen antes sus propias comprobaciones');
   assert.match(app, /if \(!unSoloCobro\) return null;/, 'pero no recibe client_secret sin mirar los dos canales');
@@ -404,8 +406,21 @@ test('las dos rutas miran el bono pagado antes de la plaza, el cupo y el cobro',
       assert.ok(antes < ruta.indexOf(despues), `${fichero}: ${despues}`);
     }
   }
+  // Solo la web rechaza por el código (la app avisa y sigue): a quien ya pagó no se le habla del código.
+  const web = readFileSync('app/api/stripe/checkout/route.ts', 'utf8');
+  assert.ok(web.indexOf('await bonoYaPagadoSinEntregar(') < web.indexOf('resolverDescuentoCheckout(codigos'));
   const app = readFileSync('app/api/public/checkout-embebido/route.ts', 'utf8');
   assert.ok(app.indexOf('await bonoYaPagadoSinEntregar(') < app.indexOf('await prepararPagoDeClase('));
+});
+
+test('sin ficha, el bono exige el correo confirmado; la clase suelta y la de prueba no', () => {
+  const bono = { tipo: 'BONO', sesiones: 10, es_prueba: false };
+  assert.equal(bonoExigeCorreo(bono, null), true);
+  assert.equal(bonoExigeCorreo(bono, 'ses-1'), true, 'un bono de varias, aunque pague esta clase');
+  assert.equal(bonoExigeCorreo({ ...bono, sesiones: 1 }, null), true, 'un bono de una sin clase sigue siendo un bono');
+  assert.equal(bonoExigeCorreo({ ...bono, sesiones: 1 }, 'ses-1'), false);
+  assert.equal(bonoExigeCorreo({ ...bono, es_prueba: true }, 'ses-1'), false);
+  assert.equal(bonoExigeCorreo({ tipo: 'PUNTUAL', sesiones: 1 }, null), false);
 });
 
 // ── Bono cobrado en la web hace más de un día y sin entregar ──
@@ -415,7 +430,7 @@ const viejo = (o: Partial<SesionDeCuota> = {}) => sesion('viejo', {
   metadata: { studioId: 'st', planId: 'bono', socioId: 'so-1' }, payment_status: 'paid', created: HACE(3), amount_total: 5000, ...o,
 });
 
-async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripciones?: Fila[]; rota?: string; cobroActual?: string | null; soloEstePlan?: boolean; correo?: string } = {}) {
+async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripciones?: Fila[]; rota?: string; cobroActual?: string | null; soloEstePlan?: boolean; correo?: string; socioId?: null; emailVerificado?: string } = {}) {
   const s = o.s ?? viejo();
   const pedidas: unknown[] = [];
   const stripe: SesionesStripe = {
@@ -429,12 +444,12 @@ async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripcione
     retrieve: async (id) => ({ id, status: 'open' }),
   };
   const admin = baseFalsa({
-    socios: [{ id: 'so-1', studio_id: 'st', email: o.correo ?? EMAIL }], recibos: o.recibos ?? [],
+    socios: o.socioId === null ? [] : [{ id: 'so-1', studio_id: 'st', email: o.correo ?? EMAIL }], recibos: o.recibos ?? [],
     suscripciones: o.suscripciones ?? [], planes_tarifa: [], compras_plan_abiertas: [], pagos_clase: [],
   }, o.rota);
   const hallados: CobroPagado[] = [];
   const previo = await cerrarCobrosAnterioresDeCuota(stripe, admin, {
-    cuenta: 'acct', studioId: 'st', planId: 'bono', socioId: 'so-1', emailVerificado: null, app: SIN_APP,
+    cuenta: 'acct', studioId: 'st', planId: 'bono', socioId: o.socioId === null ? null : 'so-1', emailVerificado: o.emailVerificado ?? null, app: SIN_APP,
     cobroActual: o.cobroActual ?? null, soloEstePlan: o.soloEstePlan ?? true, ahoraMs: AHORA,
     alEncontrarPagado: (c) => hallados.push(c),
   });
@@ -469,4 +484,15 @@ test('bono web atascado: con el correo de la ficha, sin tocar cuotas ni repetirl
   assert.equal((await mirarViejo({ soloEstePlan: false })).previo, 'libre');
   assert.equal((await mirarViejo({ cobroActual: 'cs_test_nueva' })).previo, 'libre');
   assert.equal((await mirarViejo({ rota: 'suscripciones' })).previo, 'no-se-sabe');
+});
+
+test('bono web atascado SIN ficha: el correo confirmado lo encuentra, otro correo no, y entregado no bloquea otro bono', async () => {
+  const sinFicha = { metadata: { studioId: 'st', planId: 'bono' }, customer_email: EMAIL };
+  const s = viejo(sinFicha);
+  const { previo, pagado } = await mirarViejo({ s, socioId: null, emailVerificado: EMAIL });
+  assert.equal(previo, 'ya-pagada');
+  assert.equal(pagado?.atascado, true);
+  assert.equal((await mirarViejo({ s, socioId: null, emailVerificado: 'otra@example.com' })).previo, 'libre');
+  // Entregado (tiene su recibo): comprar un segundo bono es legítimo.
+  assert.equal((await mirarViejo({ s, socioId: null, emailVerificado: EMAIL, recibos: [{ id: idsDe(s.id).reciboId, studio_id: 'st' }] })).previo, 'libre');
 });

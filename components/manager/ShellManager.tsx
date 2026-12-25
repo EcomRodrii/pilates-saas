@@ -92,7 +92,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
       const r = await leerSesionGestion();
       if (!vivo) return;
       if (r.tipo === 'sin-sesion') { irAlLogin(); return; }
-      if (r.tipo === 'ok' && (r.sesion.studioId !== sesion.studioId || r.sesion.rol !== sesion.rol)) {
+      const otra = r.tipo === 'ok'
+        && (r.sesion.userId !== sesion.userId || r.sesion.studioId !== sesion.studioId || r.sesion.rol !== sesion.rol);
+      if (otra) {
         vaciarCache(almacen());
         window.location.assign(INICIO_MANAGER);
       }
@@ -126,11 +128,15 @@ export function ShellManager({ children }: { children: ReactNode }) {
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 
+  const cambiarNombre = useCallback((nombre: string) => {
+    setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, nombre } } : a));
+  }, []);
+
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarNombre }
       : null),
-    [arranque, salir],
+    [arranque, salir, cambiarNombre],
   );
 
   if (!contexto) {
@@ -164,7 +170,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
     <Contexto.Provider value={contexto}>
       <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol}>
         <div className="gm-contenido">{children}</div>
-        <BarraManager llegadas={contexto.sesion.capacidades.llegadas} clientes={contexto.sesion.capacidades.clientes} />
+        <BarraManager llegadas={contexto.sesion.capacidades.llegadas} clientes={contexto.sesion.capacidades.clientes || contexto.sesion.rol === 'INSTRUCTOR'} />
       </div>
     </Contexto.Provider>
   );

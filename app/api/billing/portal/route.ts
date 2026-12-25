@@ -6,7 +6,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { leerCadenaDeLaSede, clienteDelPortal } from '@/lib/billing/sede-incluida-en-cadena';
 
 // Portal de facturación de Stripe: la propietaria gestiona/cancela su
-// suscripción, cambia de plan y ve sus facturas del SaaS.
+// suscripción, cambia la tarjeta y ve sus facturas del SaaS. El cambio de plan está apagado en Stripe.
 export async function POST(req: NextRequest) {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key || key.startsWith('sk_test_XXXX')) {

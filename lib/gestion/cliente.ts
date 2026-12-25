@@ -50,21 +50,22 @@ async function token(): Promise<string | null> {
   return session?.access_token ?? null;
 }
 
-async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
+export async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
   const t = await token();
   if (!t) throw new ErrorGestion('sin-sesion');
   try {
     return await fetch(ruta, {
       ...init,
       cache: 'no-store',
-      headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${t}`, ...init.headers },
+      // Un fichero (FormData) pone su propio tipo: solo el texto se anuncia como JSON.
+      headers: { ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${t}`, ...init.headers },
     });
   } catch {
     throw new ErrorGestion('sin-red');
   }
 }
 
-const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+export const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
 
 export type EstadoSesionGestion =
   | { tipo: 'ok'; sesion: SesionGestion }
@@ -113,14 +114,18 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
   };
 }
 
-function comprobar(res: Response, que: string): void {
+export function comprobar(res: Response, que: string): void {
   if (res.status === 401) throw new ErrorGestion('sin-sesion');
   if (!res.ok) throw new ErrorGestion('servidor', `${que} ${res.status}`);
 }
 
 /** Las clases entre dos días (YYYY-MM-DD, ambos incluidos), con recuentos y sin datos de clientas. */
-export async function leerAgenda(s: SesionGestion, desde: string, hasta: string): Promise<ClaseGestion[]> {
-  if (s.capacidades.equipo) {
+export async function leerAgenda(
+  s: SesionGestion, desde: string, hasta: string,
+  /** El instructor elige: sus clases o el calendario general del estudio (solo lectura). */
+  ambito: 'suyas' | 'estudio' = 'suyas',
+): Promise<ClaseGestion[]> {
+  if (s.capacidades.equipo || ambito === 'estudio') {
     const res = await post('/api/gestion/agenda', { desde, hasta });
     comprobar(res, 'gestion/agenda');
     const d = await res.json().catch(() => null) as { clases?: ClaseGestion[] } | null;
@@ -205,6 +210,11 @@ export function transporteEscaneo(s: SesionGestion, sesionId: string | null): Tr
     const t = await marcarEnLista(s, r.clase.id, r.reservaId, 'deshacer');
     return t.ok ? { ok: true, datos: t.estado } : t;
   };
+  const marcar = async (r: RespuestaEscaneo): Promise<RespuestaAcceso<unknown>> => {
+    if (!r.clase || !r.reservaId) return { ok: false, error: 'Márcala desde la lista de la clase.' };
+    const t = await marcarEnLista(s, r.clase.id, r.reservaId, 'asistio');
+    return t.ok ? { ok: true, datos: t.estado } : t;
+  };
   if (s.capacidades.equipo) {
     return {
       escanear: (lectura, clase) => pedirAcceso<RespuestaEscaneo>(
@@ -218,6 +228,7 @@ export function transporteEscaneo(s: SesionGestion, sesionId: string | null): Tr
         (d) => d.puerta === 'abierta' || d.puerta === 'fallo',
       ),
       deshacer,
+      marcar,
     };
   }
   const sinClase = { ok: false as const, error: 'Abre la clase para escanear.' };
@@ -236,6 +247,7 @@ export function transporteEscaneo(s: SesionGestion, sesionId: string | null): Tr
       );
     },
     deshacer,
+    marcar,
   };
 }
 

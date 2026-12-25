@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLectorQr } from './lector-qr';
 import { leerTokenQr } from '@/lib/acceso/qr-formato';
 import {
-  NO_ES_QR_DE_ACCESO, aplicarDecision, aplicarDeshacer, seCierraSolo, type RespuestaAcceso, type TransporteEscaneo,
+  NO_ES_QR_DE_ACCESO, aplicarDecision, aplicarDeshacer, aplicarMarcado, seCierraSolo, type RespuestaAcceso, type TransporteEscaneo,
 } from '@/lib/acceso/escaneo-reglas';
 import type { AccionAcceso, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
 
@@ -48,6 +48,7 @@ export function useEscaneoAcceso({
   const [errorDecision, setErrorDecision] = useState<string | null>(null);
   const [abriendoPuerta, setAbriendoPuerta] = useState(false);
   const [deshaciendo, setDeshaciendo] = useState(false);
+  const [marcando, setMarcando] = useState(false);
   /** Se ha tocado «Deshacer» en esta tarjeta: ya no se cierra sola (el resultado, o el error, se tiene que ver). */
   const [retenida, setRetenida] = useState(false);
   /** …y salió bien: la tarjeta lo dice. */
@@ -85,7 +86,7 @@ export function useEscaneoAcceso({
     vivo.current.alRegistrar?.(r.datos);
   }, [fallo]);
 
-  const { videoRef, camara, encender, olvidarUltimo, retenerUltimo } = useLectorQr({
+  const { videoRef, camara, preparando, encender, olvidarUltimo, retenerUltimo } = useLectorQr({
     pausado: resultado !== null || enviando,
     onLectura: (valor) => {
       // Solo van al servidor los QR de acceso. Cualquier otro código que vea la cámara —el de una caja, el
@@ -101,6 +102,12 @@ export function useEscaneoAcceso({
     },
   });
 
+  // Tras un 🟢 su QR queda retenido: mientras siga delante no se relee, y así la propia entrada no
+  // avisa de «ya había entrado». Si sale de la imagen y vuelve (el mismo móvil u otro con una copia),
+  // cuenta como siempre. Si la asistencia falló no se retiene: releer es como se reintenta.
+  const retiene = resultado?.veredicto === 'PERMITIDO' && !resultado.errorAsistencia;
+  useEffect(() => { if (retiene) retenerUltimo(); }, [retiene, retenerUltimo]);
+
   const cerrar = useCallback(() => {
     setResultado(null);
     setError(null);
@@ -108,11 +115,8 @@ export function useEscaneoAcceso({
     setReintentable(false);
     setRetenida(false);
     setDeshecha(false);
-    // Tras quitarle la asistencia, si su QR sigue delante de la cámara no se vuelve a leer al instante: la
-    // espera cuenta desde que se cierra la tarjeta, no desde la lectura (que puede ser de hace un minuto).
-    if (deshecha) retenerUltimo();
-    else olvidarUltimo();
-  }, [olvidarUltimo, retenerUltimo, deshecha]);
+    if (!retiene) olvidarUltimo();
+  }, [olvidarUltimo, retiene]);
 
   // 🟢: se cierra solo para la siguiente de la cola, salvo que se haya tocado «Deshacer» (en curso, hecho o
   // fallido: lo que haya pasado se tiene que poder leer).
@@ -162,6 +166,21 @@ export function useEscaneoAcceso({
     setResultado((x) => (x && x.reservaId === antes.reservaId ? aplicarDeshacer(x) : x));
   }, [resultado, fallo]);
 
+  /** Solo desde la confirmación de la tarjeta: leer el QR, las veces que sea, no llega aquí. */
+  const marcar = useCallback(async () => {
+    const antes = resultado;
+    if (!antes?.porMarcar || !antes.reservaId) return;
+    setRetenida(true);
+    setMarcando(true);
+    setErrorDecision(null);
+    const r = await aSalvo(() => vivo.current.transporte.marcar(antes));
+    setMarcando(false);
+    if (!r.ok) { fallo(r, setErrorDecision); return; }
+    setDeshecha(false);
+    setResultado((x) => (x && x.reservaId === antes.reservaId ? aplicarMarcado(x) : x));
+    vivo.current.alRegistrar?.(aplicarMarcado(antes));
+  }, [resultado, fallo]);
+
   /** Otra vez lo último leído, contra la clase de ahora (tras un error) o contra la que se elija. */
   const reintentar = useCallback(() => {
     if (ultimaLectura.current) void escanear(ultimaLectura.current, vivo.current.sesionId);
@@ -171,10 +190,10 @@ export function useEscaneoAcceso({
   }, [escanear]);
 
   return {
-    videoRef, camara, encender,
-    resultado, error, reintentable, enviando, decidiendo, errorDecision, abriendoPuerta, deshaciendo, deshecha,
+    videoRef, camara, preparando, encender,
+    resultado, error, reintentable, enviando, decidiendo, errorDecision, abriendoPuerta, deshaciendo, deshecha, marcando,
     /** El 🟢 en pantalla se va a cerrar solo (para la cuenta atrás). */
     seCierra,
-    decidir, abrirPuerta, deshacer, cerrar, reintentar, elegirClase,
+    decidir, abrirPuerta, deshacer, marcar, cerrar, reintentar, elegirClase,
   };
 }

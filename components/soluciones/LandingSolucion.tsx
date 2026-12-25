@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
 import { PageShell } from '@/components/recursos/PageShell';
 import { Boton, HubShell } from '@/components/web/hub/Hub';
+import { Confianza } from '@/components/home-nueva/confianza';
 import { Foto, type NombreFoto } from '@/components/home-nueva/foto';
 import { CierreCta } from '@/components/funcionalidades/bloques';
 import { PortadaFuncion, Relacionadas } from '@/components/funcionalidades/PortadaFuncion';
@@ -11,6 +12,8 @@ import { ArticleFaq } from '@/components/recursos/ArticleFaq';
 import { FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { PLANES, PLAN_INFO, type Plan } from '@/lib/billing/entitlements';
+import { estadoDemo } from '@/lib/demo/interruptor';
+import { logosClientesLanding } from '@/lib/landing/logos-clientes-servidor';
 import { SI_PASAS_CON_COMPLEMENTOS, CTA_ALTA, GRATIS_CON_LIMITES, TODO_MENOS_SEDES, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 import { paginaLd } from '@/lib/seo/imagenes-web';
@@ -75,16 +78,20 @@ export function HeroSolucion({
   entrada,
   avisos,
   pieFoto,
+  demo = false,
 }: {
   path: string;
   miga: string;
-  busqueda: string;
+  /** La búsqueda, en pequeño, delante del titular. Sin ella, el titular es el h1 entero (las páginas cuyo titular YA es la búsqueda). */
+  busqueda?: string;
   titular: React.ReactNode;
   entrada: React.ReactNode;
   /** Avisos de ejemplo encima de la foto (decorativos: se describen en `pieFoto`). */
   avisos: { etiqueta: string; estado: string; texto: string }[];
   /** Descripción para lectores de pantalla de lo que muestran los avisos. */
   pieFoto: string;
+  /** El segundo botón pide la demo en vez de llevar a los precios (que esa página ya lleva dentro). */
+  demo?: boolean;
 }) {
   return (
     <header className="ft-hero">
@@ -98,13 +105,16 @@ export function HeroSolucion({
             <span className="hx-miga-aqui">{miga}</span>
           </nav>
           <h1 className="hx-h1">
-            <span className="hx-h1-cat">{busqueda}</span>{' '}
+            {busqueda && <><span className="hx-h1-cat">{busqueda}</span>{' '}</>}
             <span className="hx-h1-promesa">{titular}</span>
           </h1>
           <p className="hx-lead">{entrada}</p>
           <div className="hx-acciones">
             <Boton href="/crear-estudio">{CTA_ALTA}</Boton>
-            <Link href="/precios" className="hx-boton-linea">Ver precios</Link>
+            {demo
+              // La demo personalizada si está abierta a todos; si no, el formulario de contacto de la home (igual que en la home y en /comparativa).
+              ? <Link href={estadoDemo(process.env.DEMO_PERSONALIZADA).boton ? '/demo' : '/#contacto'} className="hx-boton-linea">Pedir una demo</Link>
+              : <Link href="/precios" className="hx-boton-linea">Ver precios</Link>}
           </div>
           <ul className="ft-lista">
             {['Sin tarjeta', 'Sin permanencia', GRATIS_CON_LIMITES].map((t) => <li key={t}><Check size={17} strokeWidth={2.2} aria-hidden />{t}</li>)}
@@ -139,6 +149,14 @@ export function ResumenSolucion({ pregunta, children, datos }: { pregunta: strin
       )}
     </section>
   );
+}
+
+/**
+ * Los logos de los estudios que dieron su consentimiento (los mismos de la home; sin ninguno, no se pinta). La página que la use exporta
+ * `revalidate`, como la home.
+ */
+export async function LogosEstudios() {
+  return <Confianza logos={await logosClientesLanding()} />;
 }
 
 /** Tres situaciones del día a día que la página resuelve. */

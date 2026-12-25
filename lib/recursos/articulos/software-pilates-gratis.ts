@@ -44,7 +44,7 @@ const articulo: Articulo = {
             ['SimplyBook.me, plan Free', '0 €: hasta 50 reservas al mes, un proveedor y widget de reservas', 'Con clases de grupo, 50 reservas al mes se acaban pronto'],
             ['Bonsai, plan Seed', '0 € para siempre: hasta 100 reservas grupales al mes, pensado para yoga y pilates', 'Un 3 % extra en cada cobro por su pasarela de pago'],
             ['Flowstark, plan Free', '0 €: hasta 50 clientes, 30 servicios y 30 suscripciones', 'Es una herramienta de cobros: en su web no consta que gestione reservas'],
-            ['Tentare, plan Founding Studio', 'Gratis hasta 150 reservas al mes: todas sus funciones menos varias sedes, con la app con tu marca', 'Si pasas de ahí, 29 €/mes con IVA, sin tope de clientes ni de reservas; las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA, aparte'],
+            ['Tentare, plan Founding Studio', 'Gratis hasta 150 reservas en los últimos 30 días: todas sus funciones menos varias sedes, con la app con tu marca', 'Si pasas de ahí, 29 €/mes con IVA, sin tope de clientes ni de reservas; las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA, aparte'],
             ['Aplicación de facturación de la AEAT', 'Gratuita: emite facturas y envía los registros a Hacienda con VERI*FACTU', 'Va aparte de reservas y cobros, y está pensada para un volumen reducido de facturas'],
           ],
           nota:
@@ -53,7 +53,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Con una combinación sensata —una página de reservas, WhatsApp Business para las dudas y la [plantilla de control de asistencia](/recursos/plantilla-control-de-asistencia-pilates) para los bonos— un estudio pequeño puede funcionar sin pagar suscripción. Un aviso sobre Google: según su ayuda, la página de reservas es siempre pública y enseña el nombre y la foto de la cuenta, así que mejor créala con una cuenta del estudio y no con la tuya personal. Si prefieres tener reservas, bonos y cobros en un mismo sitio, nuestro [software para Pilates](/) es gratis hasta 150 reservas al mes.',
+            'Con una combinación sensata —una página de reservas, WhatsApp Business para las dudas y la [plantilla de control de asistencia](/recursos/plantilla-control-de-asistencia-pilates) para los bonos— un estudio pequeño puede funcionar sin pagar suscripción. Un aviso sobre Google: según su ayuda, la página de reservas es siempre pública y enseña el nombre y la foto de la cuenta, así que mejor créala con una cuenta del estudio y no con la tuya personal. Si prefieres tener reservas, bonos y cobros en un mismo sitio, nuestro [software para Pilates](/) es gratis hasta 150 reservas en los últimos 30 días.',
         },
       ],
     },
@@ -109,7 +109,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Si buscas una app con el nombre de tu estudio en el móvil de tus clientes, no la vas a encontrar en los planes gratuitos de terceros que hemos revisado: en Bonsai, la app personalizable aparece a partir del plan Starter, y en SimplyBook.me la app de cliente con tu marca no está entre las opciones del plan Free. El de Tentare, que escribe esta guía, sí la incluye, gratis hasta 150 reservas al mes.',
+            'Si buscas una app con el nombre de tu estudio en el móvil de tus clientes, no la vas a encontrar en los planes gratuitos de terceros que hemos revisado: en Bonsai, la app personalizable aparece a partir del plan Starter, y en SimplyBook.me la app de cliente con tu marca no está entre las opciones del plan Free. El de Tentare, que escribe esta guía, sí la incluye, gratis hasta 150 reservas en los últimos 30 días.',
         },
         {
           t: 'p',
@@ -194,7 +194,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Si llegas a ese punto, [Tentare](/soluciones/programa-de-gestion-para-estudio-de-pilates) es gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia; si pasas de ahí, 29 €/mes con IVA. Si empezaste con una hoja de cálculo, su importador lee Excel y te enseña un acta de lo importado, con botón de deshacer. Tienes los planes en [precios](/precios).',
+            'Si llegas a ese punto, [Tentare](/soluciones/programa-de-gestion-para-estudio-de-pilates) es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia; si pasas de ahí, 29 €/mes con IVA. Si empezaste con una hoja de cálculo, su importador lee Excel y te enseña un acta de lo importado, con botón de deshacer. Tienes los planes en [precios](/precios).',
         },
       ],
     },
@@ -206,7 +206,7 @@ const articulo: Articulo = {
     },
     {
       q: '¿Qué app para reservar clases gratis puedo usar?',
-      a: 'Para tus clientes sirve cualquier página de reservas que se abra en el móvil: la agenda de citas de Google, la de Square Citas o la de un plan gratuito como el de SimplyBook.me o Bonsai. Una app con el nombre y el icono de tu estudio no aparece en los planes gratuitos de terceros que hemos revisado; en Tentare va incluida, gratis hasta 150 reservas al mes.',
+      a: 'Para tus clientes sirve cualquier página de reservas que se abra en el móvil: la agenda de citas de Google, la de Square Citas o la de un plan gratuito como el de SimplyBook.me o Bonsai. Una app con el nombre y el icono de tu estudio no aparece en los planes gratuitos de terceros que hemos revisado; en Tentare va incluida, gratis hasta 150 reservas en los últimos 30 días.',
     },
     {
       q: '¿Puedo tener un sistema de reservas online gratuito en mi web?',
@@ -244,11 +244,11 @@ const articulo: Articulo = {
   cta: {
     titulo: 'Gratis y con todo en un solo sitio',
     texto:
-      'Empieza gratis con Tentare, sin tarjeta: bonos con caducidad, lista de espera automática y cobros recurrentes con Stripe, gratis hasta 150 reservas al mes y sin permanencia.',
+      'Empieza gratis con Tentare, sin tarjeta: bonos con caducidad, lista de espera automática y cobros recurrentes con Stripe, gratis hasta 150 reservas en los últimos 30 días y sin permanencia.',
   },
   revision: [
     'Planes gratuitos de terceros (Google, Square, SimplyBook.me, Bonsai, Flowstark) revisados el 25-sep-2026: cambian a menudo, repasarlos cada trimestre.',
-    'Tentare Founding Studio, gratis desde el 15-oct-2026 (hasta 150 reservas al mes; si pasas de ahí, 29 €/mes): la fila de la tabla sale de /precios.',
+    'Tentare Founding Studio, gratis desde el 15-oct-2026 (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes): la fila de la tabla sale de /precios.',
     'SimplyBook.me: su FAQ dice que el plan Free incluye «client app», pero en la tabla de planes la «Branded Client App» aparece en planes de pago; el texto solo afirma lo segundo.',
   ],
 };

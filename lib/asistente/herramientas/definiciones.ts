@@ -139,7 +139,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'alumnas_sin_venir',
     clase: 'lectura',
-    descripcion: 'Los clientes que llevan más de 30 días sin venir a clase (desde su última clase, o desde su alta si nunca han venido; las interesadas no cuentan). Es la misma lista que «Sin venir 30d» del Resumen. Devuelve el total y hasta 20, con los días que llevan sin venir y su estado. Úsala para «¿quién lleva más de un mes sin venir?» o «¿a quién debería escribir?».',
+    descripcion: 'Los clientes activos que llevan más de 30 días sin venir a clase (desde su última clase, o desde su alta si nunca han venido; las bajas e interesadas no cuentan). Quien no renovó o está inactivo NO sale aquí: está en Clientes, pestañas «Sin renovar» e «Inactiva». Es la misma lista que «Sin venir 30d» del Resumen. Devuelve el total y hasta 20, con los días que llevan sin venir y su estado. Úsala para «¿quién lleva más de un mes sin venir?» o «¿a quién debería escribir?».',
     esquema: objeto({ orden: enumerado(['mas_recientes', 'mas_antiguas'], 'mas_recientes: primero las que dejaron de venir hace menos (más fáciles de recuperar); mas_antiguas: primero las que llevan más tiempo.') }),
     zod: zSinVenir,
     permitida: rol => delAsistente(rol) && puedeGestionarClientas(rol),

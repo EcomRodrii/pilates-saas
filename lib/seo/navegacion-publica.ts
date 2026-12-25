@@ -114,14 +114,15 @@ export const MENU_PRODUCTO: GrupoMenu[] = [
 ];
 
 /**
- * «Soluciones»: las páginas por tipo de estudio, «Abrir un estudio» (fase 2.3)
+ * «Soluciones»: las tres disciplinas (Pilates, yoga y barre), el detalle de Reformer, «Abrir un estudio» (fase 2.3)
  * y «Varias sedes», que se queda como funcionalidad a propósito: una solución
  * casi igual competiría con /funcionalidades/multi-centro en el buscador.
  */
 export const MENU_SOLUCIONES: EnlaceConResumen[] = [
-  { href: '/soluciones/programa-de-gestion-para-estudio-de-pilates', label: 'Programa de gestión', resumen: 'El programa que lleva el estudio entero: reservas, bonos, cobros, facturas y equipo.' },
+  { href: '/soluciones/programa-de-gestion-para-estudio-de-pilates', label: 'Centro de Pilates', resumen: 'El centro entero: reservas, plazas fijas, recuperaciones, mensualidades y cobros.' },
+  { href: '/soluciones/estudio-de-yoga', label: 'Centro de yoga', resumen: 'Clases, talleres, bonos y membresías de tu centro de yoga.' },
+  { href: '/soluciones/estudio-de-barre', label: 'Estudio de barre', resumen: 'El aforo de cada clase, la lista de espera y las membresías de tu estudio de barre.' },
   { href: '/soluciones/estudio-de-pilates-reformer', label: 'Estudio de Pilates reformer', resumen: 'Cada reformer, una plaza: aforo por sala, plazas fijas y lista de espera.' },
-  { href: '/soluciones/estudio-de-yoga', label: 'Estudio de yoga', resumen: 'Reservas, bonos y sustituciones para tu estudio de yoga.' },
   { href: '/soluciones/abrir-un-estudio', label: 'Abrir un estudio', resumen: 'Tu horario, tus reservas y tu app, listos antes de la primera clase.' },
   { href: '/funcionalidades/multi-centro', label: 'Varias sedes', resumen: 'Dos o más centros, con datos separados y un solo acceso.' },
   { href: '/soluciones/cambiar-de-software', label: 'Cambiar de software', resumen: 'Cambiarte sin perder tus datos.' },
@@ -161,9 +162,10 @@ export const PIE_PUBLICO: GrupoMenu[] = [
   {
     titulo: 'Soluciones',
     enlaces: [
-      { href: '/soluciones/programa-de-gestion-para-estudio-de-pilates', label: 'Programa de gestión' },
+      { href: '/soluciones/programa-de-gestion-para-estudio-de-pilates', label: 'Centro de Pilates' },
+      { href: '/soluciones/estudio-de-yoga', label: 'Centro de yoga' },
+      { href: '/soluciones/estudio-de-barre', label: 'Estudio de barre' },
       { href: '/soluciones/estudio-de-pilates-reformer', label: 'Pilates reformer' },
-      { href: '/soluciones/estudio-de-yoga', label: 'Estudio de yoga' },
       { href: '/soluciones/abrir-un-estudio', label: 'Abrir un estudio' },
       { href: '/funcionalidades/multi-centro', label: 'Varias sedes' },
       { href: '/soluciones/cambiar-de-software', label: 'Cambiar de software' },
@@ -181,7 +183,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/recursos/cuanto-cuesta-abrir-un-estudio-de-pilates', label: 'Cuánto cuesta abrir un estudio' },
       { href: '/recursos/rentabilidad-estudio-de-pilates', label: 'Rentabilidad de un estudio' },
       { href: '/recursos/checklist-elegir-software-estudio', label: 'Cómo elegir software' },
-      { href: '/recursos/mejor-software-para-estudios-de-pilates', label: 'Mejor software de Pilates' },
+      { href: '/recursos/mejor-software-para-estudios-de-pilates', label: 'Mejor software de Pilates, yoga y barre' },
       { href: '/comparativa', label: 'Comparativas' },
       { href: '/comparativa/tentare-vs-bsport', label: 'Alternativa a bsport' },
       { href: '/comparativa/tentare-vs-eversports', label: 'Alternativa a Eversports' },
@@ -226,7 +228,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
  */
 export const PIE_RESUMIDO: { titulo: string; hrefs: string[] }[] = [
   { titulo: 'Producto', hrefs: ['/funcionalidades/reservas-online', '/funcionalidades/bonos-y-membresias', '/funcionalidades/app-para-alumnas', '/funcionalidades', '/precios'] },
-  { titulo: 'Soluciones', hrefs: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/soluciones/cambiar-de-software', '/soluciones'] },
+  { titulo: 'Soluciones', hrefs: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-barre', '/soluciones/cambiar-de-software', '/soluciones'] },
   { titulo: 'Recursos', hrefs: ['/recursos', '/comparativa', '/glosario', '/academy', '/ayuda'] },
   { titulo: 'Empresa', hrefs: ['/sobre-tentare', '/blog', '/seguridad', '/soporte'] },
 ];
