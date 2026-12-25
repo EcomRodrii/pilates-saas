@@ -1,6 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { debeIntentarReducir, LADO_AVATAR, LADO_FOTO_CLASE, LADO_BANNER } from './imagen-cliente.ts';
+import { debeIntentarReducir, imagenLegible, LADO_AVATAR, LADO_FOTO_CLASE, LADO_BANNER } from './imagen-cliente.ts';
+
+test('una imagen que el navegador no abre no se da por buena', async (t) => {
+  const g = globalThis as { createImageBitmap?: unknown };
+  const antes = g.createImageBitmap;
+  t.after(() => { g.createImageBitmap = antes; });
+  let cerradas = 0;
+  g.createImageBitmap = async (b: Blob) => {
+    if ((await b.text()) !== 'buena') throw new Error('InvalidStateError');
+    return { close: () => { cerradas++; } };
+  };
+  assert.equal(await imagenLegible(new Blob(['buena'])), true);
+  assert.equal(cerradas, 1);
+  assert.equal(await imagenLegible(new Blob(['rota'])), false);
+  // Sin la API no se puede saber: no se bloquea la subida (el servidor mira los bytes).
+  g.createImageBitmap = undefined;
+  assert.equal(await imagenLegible(new Blob(['rota'])), true);
+});
 
 // Lo que se prueba aquí es la GUARDA DE FORMATOS, no el redimensionado en sí:
 // el resto necesita canvas y no existe fuera del navegador. Es justo la parte

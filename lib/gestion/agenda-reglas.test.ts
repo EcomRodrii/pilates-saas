@@ -52,19 +52,20 @@ test('escáner del instructor: una sola clase abierta se abre sin preguntar', ()
   assert.equal(r.siguiente?.id, 'b');
 });
 
-test('escáner del instructor: la de la mañana ya terminada no estorba a la que empieza', () => {
-  const ahora = Date.parse('2026-03-02T17:30:00Z');
-  const r = clasesParaEscanear([clase('a', '2026-03-02T10:00:00Z'), clase('b', '2026-03-02T18:00:00Z')], ahora);
-  assert.equal(r.directa?.id, 'b');
-  assert.deepEqual(r.abiertas.map(c => c.id), ['a', 'b']);
-});
+test('escáner del instructor: una clase terminada ya no se ofrece, quede o no otra por delante', () => {
+  const dia = [clase('a', '2026-03-02T10:00:00Z'), clase('b', '2026-03-02T18:00:00Z')];
+  const tarde = clasesParaEscanear(dia, Date.parse('2026-03-02T17:30:00Z'));
+  assert.equal(tarde.directa?.id, 'b');
+  assert.deepEqual(tarde.abiertas.map(c => c.id), ['b']);
 
-test('escáner del instructor: una clase terminada no se abre sola si queda otra por delante', () => {
-  const ahora = Date.parse('2026-03-02T14:00:00Z');
-  const conOtra = clasesParaEscanear([clase('a', '2026-03-02T10:00:00Z'), clase('b', '2026-03-02T18:00:00Z')], ahora);
-  assert.equal(conOtra.directa, null);
-  assert.equal(conOtra.siguiente?.id, 'b');
-  assert.equal(clasesParaEscanear([clase('a', '2026-03-02T10:00:00Z')], ahora).directa?.id, 'a', 'sin nada por delante, la suya');
+  const entreMedias = clasesParaEscanear(dia, Date.parse('2026-03-02T14:00:00Z'));
+  assert.equal(entreMedias.directa, null);
+  assert.equal(entreMedias.siguiente?.id, 'b');
+
+  const sinMas = clasesParaEscanear([dia[0]], Date.parse('2026-03-02T14:00:00Z'));
+  assert.equal(sinMas.directa, null);
+  assert.deepEqual(sinMas.abiertas, []);
+  assert.equal(sinMas.siguiente, null);
 });
 
 test('escáner del instructor: con dos a la vez se elige, y sin ninguna abierta se dice la siguiente', () => {

@@ -58,7 +58,7 @@ import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { BotonVivo, PantallaVacia, colorDeOcupacion } from '@/components/dashboard/vivo';
 import { BOTON_BORDE, BOTON_MENU, PestanasVivas } from '@/components/dashboard/vivo-seccion';
 import { CifrasEquipo, SemanaDelEquipo } from '@/components/equipo/resumen-equipo';
-import { fichaConEseCorreo, queImparten } from '@/lib/equipo';
+import { fichaConEseCorreo, imparteClases, queImparten } from '@/lib/equipo';
 
 type FiltroEstadoEquipo = FiltroEstado;
 
@@ -793,6 +793,7 @@ export default function EquipoPage() {
           {ordenados.map(m => (
             <TarjetaMiembro
               key={m.id} m={m} rolViewer={miRol} gestiona={gestiona} nueva={panelNuevo}
+              daClases={instructorDe(m)?.daClases}
               relacion={puedeGestionarEquipo(miRol) && m.rol === 'INSTRUCTOR' ? (relaciones?.[m.id] ?? null) : null}
               refCb={el => { if (el) fichaRefs.current.set(m.id, el); else fichaRefs.current.delete(m.id); }}
               pedido={!!pedido[m.id]}
@@ -909,7 +910,7 @@ export default function EquipoPage() {
               {deBaja && (
                 <p role="status" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-4 text-warning">
                   <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                  {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial y, si tenía cuenta, vuelve a entrar con ella. Si es otra persona, usa otro correo.
+                  {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial, y también su cuenta salvo que le hubieras quitado el acceso. Si es otra persona, usa otro correo.
                 </p>
               )}
               {modal === 'editar' && editId && accesoSeReinicia(editId, form.email.trim() || null) && (
@@ -972,7 +973,9 @@ export default function EquipoPage() {
               <KeyRound size={12} className="mt-0.5 shrink-0" />
               {/* La cuenta no se vincula sola con el correo (#471): la une el enlace de la invitación. Desde el
                   24-dic-2026 el instructor entra por ahí en Tentare Manager, con un código. */}
-              {form.rol === 'INSTRUCTOR'
+              {deBaja?.authUserId
+                ? <>Ya tiene cuenta: al reactivarla no se le envía otra invitación.</>
+                : form.rol === 'INSTRUCTOR'
                 ? <>Para entrar en Tentare Manager, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>. Entra con un código al correo, sin contraseña.</>
                 : <>Para acceder al panel, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>.</>}
             </p>
@@ -1039,7 +1042,7 @@ export default function EquipoPage() {
           </Tarjeta>
         )}
 
-        {modal === 'nuevo' && form.email.trim() !== '' && (
+        {modal === 'nuevo' && form.email.trim() !== '' && !deBaja?.authUserId && (
           <Tarjeta>
             <label className="flex cursor-pointer items-start gap-3">
               <input
@@ -1228,10 +1231,12 @@ const ACCION_ICONO: Record<AccionTipo, typeof Bell> = {
 };
 
 function TarjetaMiembro({
-  m, rolViewer, gestiona, nueva = false, refCb, pedido, diaSel, onDiaSel, menuAbierto, onMenu, onAccion,
+  m, daClases, rolViewer, gestiona, nueva = false, refCb, pedido, diaSel, onDiaSel, menuAbierto, onMenu, onAccion,
   onEditar, onEliminar, onEliminarDefinitivo, onValoraciones, onHoras, onAusencias, onEnlaceBaja, onReasignar, ausente, invitando, onInvitar, relacion, avisoWhatsApp,
 }: {
   m: MiembroCompleto; rolViewer: Rol; gestiona: boolean; refCb: (el: HTMLElement | null) => void;
+  /** El listado de la tarjeta no lo trae: viene de la ficha del estudio. */
+  daClases?: boolean;
   /** Panel nuevo: la tarjeta con el radio y la sombra de las de la home. */
   nueva?: boolean;
   /** Contratada/autónoma (control horario). Solo para quien gestiona el equipo; null = no se enseña. */
@@ -1316,7 +1321,8 @@ function TarjetaMiembro({
                     <Star size={14} className="text-[#F5B301]" fill="#F5B301" /> Ver valoraciones
                   </button>
                 )}
-                {m.rol === 'INSTRUCTOR' && (
+                {/* Quien da clases, sea cual sea su rol: un responsable también tiene horas, vacaciones y clases que pasar. */}
+                {(m.rol === 'INSTRUCTOR' || imparteClases({ rol: m.rol, daClases })) && (
                   <>
                     <button onClick={onHoras} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
                       <Clock size={14} className="text-muted-foreground" /> Horas del mes
@@ -1324,13 +1330,17 @@ function TarjetaMiembro({
                     <button onClick={onAusencias} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
                       <Plane size={14} className="text-muted-foreground" /> Vacaciones y bajas
                     </button>
-                    <button onClick={onEnlaceBaja} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
-                      <CalendarOff size={14} className="text-muted-foreground" /> {TEXTOS_ENLACE.reportar_baja.menu}
-                    </button>
-                    <button onClick={onReasignar} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
-                      <ArrowLeftRight size={14} className="text-muted-foreground" /> Pasar sus clases a otra
-                    </button>
                   </>
+                )}
+                {m.rol === 'INSTRUCTOR' && (
+                  <button onClick={onEnlaceBaja} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
+                    <CalendarOff size={14} className="text-muted-foreground" /> {TEXTOS_ENLACE.reportar_baja.menu}
+                  </button>
+                )}
+                {(m.rol === 'INSTRUCTOR' || imparteClases({ rol: m.rol, daClases })) && (
+                  <button onClick={onReasignar} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
+                    <ArrowLeftRight size={14} className="text-muted-foreground" /> Pasar sus clases a otra
+                  </button>
                 )}
                 {/* Dar de baja (reversible) mientras está en el equipo; eliminar definitivamente (art. 17, no se
                     deshace) solo a quien YA está de baja, y solo la propietaria. La cerradura real es la ruta. */}

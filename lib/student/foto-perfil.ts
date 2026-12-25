@@ -9,8 +9,8 @@
 // demás de esta app.
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
-import { redimensionarImagen, LADO_AVATAR } from '@/lib/imagen-cliente';
-import { motivoFotoInvalida } from '@/lib/foto-perfil-regla';
+import { imagenLegible, redimensionarImagen, LADO_AVATAR } from '@/lib/imagen-cliente';
+import { motivoFotoInvalida, FOTO_ILEGIBLE } from '@/lib/foto-perfil-regla';
 import { olvidarFotos } from '@/lib/foto-signed-url';
 
 export type ResultadoFoto = { ok: true; url: string } | { ok: false; error: string };
@@ -40,6 +40,7 @@ export async function subirFoto(studioId: string, file: File): Promise<Resultado
     // `redimensionarImagen` devuelve el original tal cual si no sabe
     // recodificarlo (un HEIC de iPhone, por ejemplo), así que se vuelve a
     // validar DESPUÉS: lo que se manda es lo que hay que comprobar.
+    if (!(await imagenLegible(file))) return { ok: false, error: FOTO_ILEGIBLE };
     const img = await redimensionarImagen(file, LADO_AVATAR);
     const otroMalo = motivoFotoInvalida(img.type, img.size);
     if (otroMalo) return { ok: false, error: otroMalo };

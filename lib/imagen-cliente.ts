@@ -48,6 +48,20 @@ export function debeIntentarReducir(tipoMime: string): boolean {
 }
 
 /**
+ * ¿El navegador puede abrirla? Para una foto propia hay que preguntarlo antes de reducir:
+ * `redimensionarImagen` devuelve el original cuando no puede, y se guardaría rota.
+ */
+export async function imagenLegible(file: Blob): Promise<boolean> {
+  if (typeof createImageBitmap !== 'function') return true;
+  try {
+    (await createImageBitmap(file)).close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Devuelve una versión reducida de `file`, o el propio `file` si no procede
  * tocarlo. Solo tiene efecto en el navegador.
  *

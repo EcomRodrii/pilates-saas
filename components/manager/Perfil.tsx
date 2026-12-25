@@ -11,8 +11,8 @@ import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
 import { guardarPerfil, leerPerfil, subirFoto, type PerfilPropio } from '@/lib/gestion/cliente-instructor';
 import { MAX_BIO, MAX_NOMBRE } from '@/lib/portal-instructora/editar-perfil';
-import { motivoFotoInvalida, TIPOS_FOTO_PERFIL } from '@/lib/foto-perfil-regla';
-import { LADO_AVATAR, redimensionarImagen } from '@/lib/imagen-cliente';
+import { motivoFotoInvalida, TIPOS_FOTO_PERFIL, FOTO_ILEGIBLE } from '@/lib/foto-perfil-regla';
+import { LADO_AVATAR, imagenLegible, redimensionarImagen } from '@/lib/imagen-cliente';
 
 type Aviso = { texto: string; mal: boolean } | null;
 
@@ -72,6 +72,7 @@ function Formulario({ inicial }: { inicial: PerfilPropio }) {
     setSubiendo(true);
     setAviso(null);
     try {
+      if (!(await imagenLegible(archivo))) { setAviso({ mal: true, texto: FOTO_ILEGIBLE }); setSubiendo(false); return; }
       // Se reduce antes de subir (como en la app del estudio): una foto de móvil pasa de 5 MB y lleva sus metadatos.
       const reducida = await redimensionarImagen(archivo, LADO_AVATAR);
       const otroMalo = motivoFotoInvalida(reducida.type, reducida.size);

@@ -62,7 +62,7 @@ export function Escaner({ sesionId, alMarcar }: {
     alRegistrar: (r) => { if (r.asistenciaMarcada && r.reservaId) alMarcarRef.current?.(r.reservaId, 'asistio'); },
     alCaducar,
   });
-  const { videoRef, camara, encender, resultado, error, enviando } = lector;
+  const { videoRef, camara, preparando, encender, resultado, error, enviando } = lector;
 
   // Se llega aquí para escanear: la cámara se pide al entrar, sin un toque más. Si el navegador no la da
   // sin un gesto, queda el botón.
@@ -82,6 +82,7 @@ export function Escaner({ sesionId, alMarcar }: {
             {camara === 'sin-permiso' && <p>Sin permiso para la cámara. Actívalo en los ajustes del móvil, o márcala en la lista.</p>}
           </div>
         )}
+        {preparando && !resultado && !enviando && <p className="gm-visor-comprobando" role="status">Preparando el lector…</p>}
         {enviando && <p className="gm-visor-comprobando" role="status">Comprobando…</p>}
       </div>
 
@@ -110,6 +111,8 @@ export function Escaner({ sesionId, alMarcar }: {
           abriendoPuerta={lector.abriendoPuerta}
           deshaciendo={lector.deshaciendo}
           deshecha={lector.deshecha}
+          marcando={lector.marcando}
+          onMarcar={() => void lector.marcar()}
           onDecidir={(a) => void lector.decidir(a)}
           onElegirClase={lector.elegirClase}
           onAbrirPuerta={equipo ? () => void lector.abrirPuerta() : undefined}
@@ -139,10 +142,9 @@ function EscanerDeMiClase() {
   }
 
   const { directa, abiertas, siguiente } = clasesParaEscanear(datos, ahora);
-  const terminada = (c: ClaseGestion) => ahora > Date.parse(c.fin);
   const abierta = abiertas.find(c => c.id === elegida) ?? null;
-  // La elegida se queda mientras dure, aunque empiece otra; ya terminada, manda la que toca ahora.
-  if (directa && directa.id !== elegida && (!abierta || terminada(abierta))) setElegida(directa.id);
+  // La elegida se queda mientras dure, aunque empiece otra; ya terminada deja de estar entre las abiertas.
+  if (directa && directa.id !== elegida && !abierta) setElegida(directa.id);
   const clase = abierta ?? directa;
 
   if (clase) {
@@ -153,7 +155,7 @@ function EscanerDeMiClase() {
       </>
     );
   }
-  const porElegir = abiertas.some(c => !terminada(c));
+  const porElegir = abiertas.length > 0;
   return (
     <Vacio
       titulo={porElegir ? '¿De qué clase?' : 'Ahora no tienes ninguna clase abierta'}
@@ -163,7 +165,7 @@ function EscanerDeMiClase() {
     >
       {abiertas.map(c => (
         <button key={c.id} type="button" className="gm-boton" onClick={() => setElegida(c.id)}>
-          {c.hora} · {c.tipo}{terminada(c) ? ' (terminada)' : ''}
+          {c.hora} · {c.tipo}
         </button>
       ))}
       {!porElegir && <Link href={INICIO_MANAGER} className="gm-enlace">Ir a Hoy</Link>}
@@ -223,8 +225,8 @@ function Iniciales({ nombre }: { nombre: string }) {
 
 /** El resultado, en una hoja abajo: el color y el título se leen desde la puerta; debajo, el porqué y qué hacer. */
 function Resultado({
-  r, equipo, claseFija, seCierra, enviando, decidiendo, errorDecision, abriendoPuerta, deshaciendo, deshecha,
-  onDecidir, onElegirClase, onAbrirPuerta, onDeshacer, onOtra,
+  r, equipo, claseFija, seCierra, enviando, decidiendo, errorDecision, abriendoPuerta, deshaciendo, deshecha, marcando,
+  onDecidir, onElegirClase, onAbrirPuerta, onDeshacer, onMarcar, onOtra,
 }: {
   r: RespuestaEscaneo;
   equipo: boolean;
@@ -236,15 +238,21 @@ function Resultado({
   abriendoPuerta: boolean;
   deshaciendo: boolean;
   deshecha: boolean;
+  marcando: boolean;
+  onMarcar: () => void;
   onDecidir: (a: AccionAcceso) => void;
   onElegirClase: (sesionId: string) => void;
   onAbrirPuerta?: () => void;
   onDeshacer: () => void;
   onOtra: () => void;
 }) {
+  // La confirmación vale para ESTA tarjeta: con otra lectura se vuelve a pedir.
+  const [porConfirmar, setPorConfirmar] = useState<number | string | null>(null);
+  const clave = r.escaneoId ?? r.reservaId;
+  const confirmando = porConfirmar !== null && porConfirmar === clave;
   const tono = tonoAcceso(r);
   const Icono = ICONO[tono];
-  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada };
+  const datos = { clase: r.clase, otraClase: r.otraClase, plazaFija: r.plazaFija, yaEntroEn: r.yaEntroEn, avisos: r.avisos, claseEmpezada: r.claseEmpezada, estadoReserva: r.estadoReserva, asistenciaAlTerminar: r.asistenciaAlTerminar, porMarcar: r.porMarcar };
   const detalles = detallesAcceso(r.motivo, datos);
   // La clase solo se dice si no es la que ya se sabe (se escanea desde su lista).
   const clase = r.clase && r.clase.id !== claseFija
@@ -324,12 +332,28 @@ function Resultado({
             ))}
           </div>
         )}
+        {r.porMarcar && (confirmando ? (
+          <>
+            <p className="gm-resultado-linea">¿Marcar la asistencia de {r.alumna?.nombre ?? 'esta persona'}?</p>
+            <div className="gm-resultado-acciones">
+              <button type="button" className="gm-boton" disabled={marcando} aria-busy={marcando || undefined} onClick={onMarcar}>
+                {marcando && <Loader2 aria-hidden size={18} className="gm-girando" />}
+                Sí, marcar
+              </button>
+              <button type="button" className="gm-boton-secundario" disabled={marcando} onClick={() => setPorConfirmar(null)}>Cancelar</button>
+            </div>
+          </>
+        ) : (
+          <div className="gm-resultado-acciones">
+            <button type="button" className="gm-boton-secundario" onClick={() => setPorConfirmar(clave)}>Marcar asistencia</button>
+          </div>
+        ))}
         {/* La puerta de Kisi no se abre sola: la abre quien mira, cuando ha visto a la alumna. */}
-        {r.puerta === 'disponible' && r.escaneoId != null && onAbrirPuerta && (
+        {(r.puerta === 'disponible' || r.puerta === 'fallo') && r.escaneoId != null && onAbrirPuerta && (
           <div className="gm-resultado-acciones">
             <button type="button" className="gm-boton" disabled={abriendoPuerta} aria-busy={abriendoPuerta || undefined} onClick={onAbrirPuerta}>
               {abriendoPuerta ? <Loader2 aria-hidden size={18} className="gm-girando" /> : <DoorOpen aria-hidden size={18} />}
-              Abrir la puerta
+              {r.puerta === 'fallo' ? 'Reintentar la puerta' : 'Abrir la puerta'}
             </button>
           </div>
         )}

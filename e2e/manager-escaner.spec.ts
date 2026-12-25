@@ -225,3 +225,42 @@ test('un código que no es un QR de acceso no va al servidor ni ofrece «Reinten
   expect(cuenta.mostrador).toEqual([]);
   expect(registro.sinSembrar).toEqual([]);
 });
+
+for (const rol of ['RECEPCION', 'INSTRUCTOR'] as const) {
+  test(`asistencia quitada (${rol}): el QR no la marca solo; «Marcar asistencia» pide confirmar y va por la lista`, async ({ page }) => {
+    const ahora = clase('c-ahora', -10);
+    const equipo = rol === 'RECEPCION';
+    const { registro } = await montarConQr(page, { rol, clases: [ahora] });
+    const cuenta = await sembrarEscaner(page, {
+      escanear: respuesta(ahora, { veredicto: 'PERMITIDO', motivo: 'YA_ENTRO', porMarcar: true, puerta: equipo ? 'disponible' : 'sin-kisi', yaEntroEn: ahora.inicio }),
+    });
+    await camaraQueEnsena(page, QR_E2E);
+    await page.goto('/manager/clase/c-ahora');
+    await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 han venido', { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Escanear QR' }).tap();
+
+    const resultado = page.getByRole('dialog', { name: 'Escanear QR' }).getByTestId('resultado-acceso');
+    await expect(resultado).toContainText('Se le quitó la asistencia', { timeout: 30_000 });
+    // La cámara sigue viendo el mismo QR y la tarjeta no se cierra: nada se marca solo.
+    await page.waitForTimeout(4500);
+    expect(registro.escrituras).toEqual([]);
+    expect(equipo ? cuenta.mostrador : cuenta.instructora).toHaveLength(1);
+
+    await resultado.getByRole('button', { name: 'Marcar asistencia' }).tap();
+    await expect(resultado).toContainText('¿Marcar la asistencia de María García?');
+    await resultado.getByRole('button', { name: 'Cancelar' }).tap();
+    expect(registro.escrituras).toEqual([]);
+
+    await resultado.getByRole('button', { name: 'Marcar asistencia' }).tap();
+    await resultado.getByRole('button', { name: 'Sí, marcar' }).tap();
+    await expect(resultado).toContainText('Asistencia registrada.');
+    await expect(resultado.getByRole('button', { name: 'Marcar asistencia' })).toHaveCount(0);
+    await expect(filaAlumna(page, 'Laura M.')).toHaveAttribute('data-fila', 'vino');
+    expect(registro.escrituras).toEqual([equipo
+      ? { ruta: 'gestion', accion: 'asistio', reservaId: 'r1', slug: undefined }
+      : { ruta: 'instructora', accion: 'asistio', reservaId: 'r1', slug: 'pilates-centro' }]);
+    // Marcar no abre la puerta: sigue esperando su botón (quien da clases no la tiene).
+    expect(cuenta.puerta).toBe(0);
+    await expect(resultado.getByRole('button', { name: 'Abrir la puerta' })).toHaveCount(equipo ? 1 : 0);
+  });
+}

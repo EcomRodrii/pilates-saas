@@ -11,6 +11,8 @@
 
 export const TIPOS_FOTO_PERFIL = ['image/jpeg', 'image/png', 'image/webp'];
 export const FOTO_PERFIL_MAX_BYTES = 5 * 1024 * 1024;
+/** El archivo no es una imagen que se pueda abrir: dañado, o de otra cosa con nombre de foto. */
+export const FOTO_ILEGIBLE = 'No podemos leer esa imagen. Prueba con otra.';
 
 /**
  * El motivo por el que una imagen no vale, o `null` si vale.

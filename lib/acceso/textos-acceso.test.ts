@@ -73,3 +73,18 @@ test('título y color de la tarjeta: «ya había entrado» en ámbar y «elige l
   assert.equal(tituloAcceso({ veredicto: 'DENEGADO', motivo: 'SIN_RESERVA' }), 'Acceso denegado');
   assert.equal(tituloAcceso({ veredicto: 'REVISAR', motivo: 'ESTADO_A_REVISAR' }), 'Revisar');
 });
+
+test('«ya había entrado» con la asistencia sin marcar: se dice, y que releer no la marca', () => {
+  const sin = detallesAcceso('YA_ENTRO', { ...vacio, estadoReserva: 'CONFIRMADA' });
+  assert.equal(sin.length, 1);
+  assert.match(sin[0], /no está marcada.*desde la lista/);
+  // Marcada, o de las que se marcan solas al terminar: no hay nada que hacer.
+  assert.deepEqual(detallesAcceso('YA_ENTRO', { ...vacio, estadoReserva: 'ASISTIDA' }), []);
+  assert.deepEqual(detallesAcceso('YA_ENTRO', { ...vacio, estadoReserva: 'CONFIRMADA', asistenciaAlTerminar: true }), []);
+});
+
+test('asistencia quitada: en ámbar y diciendo que hay que confirmarla, no que se marque desde la lista', () => {
+  assert.equal(tonoAcceso({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', porMarcar: true }), 'REVISAR');
+  const lineas = detallesAcceso('YA_ENTRO', { avisos: [], estadoReserva: 'CONFIRMADA', porMarcar: true } as unknown as Parameters<typeof detallesAcceso>[1]);
+  assert.deepEqual(lineas, ['Se le quitó la asistencia a esta clase. Márcala solo si está aquí.']);
+});

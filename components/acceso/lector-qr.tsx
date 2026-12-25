@@ -39,6 +39,8 @@ const LECTURAS_SIN_VERLO = 12;
 export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectura: (valor: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [camara, setCamara] = useState<EstadoCamara>('apagada');
+  /** La cámara se ve antes de que se lea nada: la primera detección puede tardar segundos. */
+  const [leyendo, setLeyendo] = useState(false);
   const ultimo = useRef<{ valor: string; en: number; retenido?: boolean; sinVerlo?: number }>({ valor: '', en: 0 });
   const pausadoRef = useRef(pausado);
   const onLecturaRef = useRef(onLectura);
@@ -97,6 +99,7 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
           const valor = detector
             ? (await detector.detect(videoRef.current))[0]?.rawValue
             : leerConJsQR(videoRef.current);
+          if (vivo) setLeyendo(true);
           const ahora = Date.now();
           // El mismo QR sigue delante de la cámara muchos fotogramas seguidos:
           // sin esta guarda saldrían decenas de peticiones por lectura.
@@ -128,5 +131,5 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
     };
   }, []);
 
-  return { videoRef, camara, encender, olvidarUltimo, retenerUltimo };
+  return { videoRef, camara, preparando: camara === 'activa' && !leyendo, encender, olvidarUltimo, retenerUltimo };
 }

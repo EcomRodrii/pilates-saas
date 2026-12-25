@@ -207,7 +207,7 @@ async function avisoDePenalizacion(admin: Admin, p: ClaseDeActor & { reservaId: 
  * El equipo, además: «no vino», quitarlo y marcar «Asistió» sobre una falta (corregir tras el cierre).
  */
 export async function marcarAsistencia(
-  p: ClaseDeActor & { reservaId: string; accion: AccionLista },
+  p: ClaseDeActor & { reservaId: string; accion: AccionLista; respetaCorreccion?: boolean },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoMarcar> {
   const admin = adminOLanza();
@@ -221,7 +221,7 @@ export async function marcarAsistencia(
     return { ok: false, status: 409, error: cancelada ? 'Esta clase está cancelada.' : 'La lista de esta clase no está abierta ahora.' };
   }
 
-  const { data: reserva, error } = await admin.from('reservas').select('id, estado, origen, socio_id, asistencia_origen')
+  const { data: reserva, error } = await admin.from('reservas').select('id, estado, origen, socio_id, asistencia_origen, asistencia_correccion')
     .eq('id', p.reservaId).eq('studio_id', p.studioId).eq('sesion_id', clase.id).maybeSingle();
   if (error) throw error;
   if (!reserva) return { ok: false, status: 404, error: 'Esta reserva ya no está en la clase.' };
@@ -257,7 +257,7 @@ export async function marcarAsistencia(
     // Sobre una falta (solo el equipo): UN solo cambio NO_ASISTIO → ASISTIDA. La penalización se retira en la
     // misma transacción (trigger) y un segundo toque no encuentra ya la falta: no duplica nada.
     const sobreFalta = actual === 'NO_ASISTIO';
-    const r = await checkinPublico({ studioId: p.studioId, reservaId: p.reservaId, corrigeFalta: sobreFalta });
+    const r = await checkinPublico({ studioId: p.studioId, reservaId: p.reservaId, corrigeFalta: sobreFalta, respetaCorreccion: p.respetaCorreccion });
     if ('error' in r) {
       // Recepción la ha marcado entre nuestra lectura y la suya: no es un error, ya está.
       const { data: ahora } = await admin.from('reservas').select('estado')
@@ -271,6 +271,8 @@ export async function marcarAsistencia(
       avisoFalta = await avisoDePenalizacion(admin, p);
     }
     if ('yaEstaba' in r) return { ok: true, estado: 'asistio', cambio: false, clase: deLaClase };
+    // Reponer una asistencia que alguien quitó es una corrección: queda apuntado quién. El check-in normal, no.
+    if (reserva.asistencia_correccion === 'ASISTENCIA_QUITADA') await libro('ASISTENCIA_REPUESTA', 'CONFIRMADA', 'ASISTIDA');
     // Socia de Wellhub: pasar lista valida su check-in allí, que es lo que hace que
     // Wellhub pague la visita. El mismo dueño que el panel (lib/plataformas/wellhub/servidor.ts).
     const avisoWellhub = reserva.origen === 'WELLHUB'

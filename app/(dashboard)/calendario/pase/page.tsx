@@ -105,6 +105,14 @@ export default function ControlDeAccesoPage() {
       const d = await deshacerCheckin(r.reservaId!);
       return d.ok ? { ok: true, datos: null } : { ok: false, error: d.error };
     },
+    // Por la ruta de la lista: es la que deja apuntado quién la vuelve a marcar.
+    marcar: async (r) => {
+      if (!r.clase || !r.reservaId) return { ok: false, error: 'Márcala desde la lista de la clase.' };
+      return postAcceso<unknown>(
+        '/api/gestion/lista', { sesionId: r.clase.id, reservaId: r.reservaId, accion: 'asistio' },
+        'No se ha podido marcar la asistencia.', 'Sin conexión: no se ha guardado.',
+      );
+    },
   };
   const lector = useEscaneoAcceso({
     transporte,
@@ -113,7 +121,7 @@ export default function ControlDeAccesoPage() {
     textoNoEsQr: 'Ese código no es un QR de acceso de Tentare. Pídele que abra Perfil → QR de acceso en su app.',
     alRegistrar: () => setVersionHistorial(v => v + 1),
   });
-  const { videoRef, camara, encender, resultado, error, enviando } = lector;
+  const { videoRef, camara, preparando, encender, resultado, error, enviando } = lector;
 
   // Quien apunta la cámara puede tener la página bajada: el resultado se trae a la vista.
   useEffect(() => {
@@ -189,6 +197,8 @@ export default function ControlDeAccesoPage() {
           onDecidir={a => void lector.decidir(a)}
           onElegirClase={id => { setFijada(id); lector.elegirClase(id); }}
           onDeshacer={() => void lector.deshacer()}
+          onMarcar={() => void lector.marcar()}
+          marcando={lector.marcando}
           deshaciendo={lector.deshaciendo}
           deshecha={lector.deshecha}
           onAbrirPuerta={() => void lector.abrirPuerta()}
@@ -211,6 +221,9 @@ export default function ControlDeAccesoPage() {
             {camara === 'apagada' && <Button size="lg" onClick={() => void encender()}>Encender la cámara</Button>}
             {camara === 'pidiendo' && <p className="text-sm text-muted-foreground">Pidiendo permiso…</p>}
           </div>
+        )}
+        {preparando && !resultado && !enviando && (
+          <div role="status" className="absolute inset-x-0 bottom-0 bg-black/60 py-2 text-center text-sm font-semibold text-white">Preparando el lector…</div>
         )}
         {enviando && (
           <div className="absolute inset-x-0 bottom-0 bg-black/60 py-2 text-center text-sm font-semibold text-white">Comprobando…</div>

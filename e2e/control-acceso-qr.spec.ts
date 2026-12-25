@@ -95,6 +95,24 @@ test.describe('Control de acceso con QR en el panel', () => {
     expect(contador.puerta).toBe(1);
   });
 
+  test('la puerta no responde: la tarjeta se queda y deja reintentar con el mismo escaneo', async ({ page }) => {
+    const contador = await montarLector(page, { status: 200, body: respuesta({ veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', puerta: 'disponible' }) });
+    const intentos: unknown[] = [];
+    await page.route((u) => u.pathname === '/api/acceso/puerta', (route) => {
+      intentos.push(JSON.parse(route.request().postData() || '{}'));
+      return json(route, { puerta: intentos.length === 1 ? 'fallo' : 'abierta' });
+    });
+    await escanear(page);
+
+    const resultado = page.getByTestId('resultado-acceso');
+    await resultado.getByRole('button', { name: 'Abrir la puerta' }).click({ timeout: 30_000 });
+    await expect(resultado).toContainText('La puerta no ha respondido. Ábrela a mano.', { timeout: 15_000 });
+    await resultado.getByRole('button', { name: 'Reintentar la puerta' }).click();
+    await expect(resultado).toContainText('Puerta abierta', { timeout: 15_000 });
+    expect(intentos).toEqual([{ escaneoId: 11 }, { escaneoId: 11 }]);
+    expect(contador.escanear.length).toBeGreaterThan(0);
+  });
+
   test('🔴 reserva cancelada: lo dice con el motivo, sin acciones', async ({ page }) => {
     const contador = await montarLector(page, { status: 200, body: respuesta({ veredicto: 'DENEGADO', motivo: 'RESERVA_CANCELADA', estadoReserva: 'CANCELADA', tipoAcceso: null }) });
     await escanear(page);

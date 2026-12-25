@@ -67,15 +67,8 @@ export function enCurso(c: ClaseConHora, ahoraMs: number): boolean {
  */
 export function clasesParaEscanear<T extends ClaseConHora>(clases: readonly T[], ahoraMs: number): { directa: T | null; abiertas: T[]; siguiente: T | null } {
   const orden = clases.filter(c => !c.cancelada).sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
-  const abiertas = orden.filter(c => {
-    const { abreMs, cierraMs } = ventanaLista(c);
-    return ahoraMs >= abreMs && ahoraMs <= cierraMs;
-  });
-  const sinTerminar = abiertas.filter(c => ahoraMs <= Date.parse(c.fin));
+  // Se abre como la lista (una hora antes), pero acaba con la clase: pasada su hora el servidor ya no admite.
+  const abiertas = orden.filter(c => ahoraMs >= ventanaLista(c).abreMs && ahoraMs <= Date.parse(c.fin));
   const siguiente = orden.find(c => ventanaLista(c).abreMs > ahoraMs) ?? null;
-  // Una clase ya terminada solo se abre sola si no queda ninguna por delante: si la hay, se dice a qué hora abre.
-  const directa = sinTerminar.length === 1 ? sinTerminar[0]
-    : sinTerminar.length === 0 && abiertas.length === 1 && !siguiente ? abiertas[0]
-      : null;
-  return { directa, abiertas, siguiente };
+  return { directa: abiertas.length === 1 ? abiertas[0] : null, abiertas, siguiente };
 }

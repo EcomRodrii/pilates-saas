@@ -107,21 +107,26 @@ export default function NuevoUsuarioPage() {
           {rol && seAnotanSusCambios(rol) && <AvisoRegistroDeCambios variante="alta" />}
         </Bloque>
 
-        <div className={cn(TARJETA, 'p-4')}>
-          <label className="flex items-start gap-3">
-            <input type="checkbox" className="mt-0.5 size-4 rounded accent-[var(--pn-boton,#101010)]" checked={invitar && (rol === null || puedeInvitar)} disabled={rol !== null && !puedeInvitar} onChange={e => setInvitar(e.target.checked)} />
-            <span>
-              <span className="block text-[length:var(--pn-letra,0.8125rem)] font-medium text-foreground">Enviarle ahora el correo de invitación</span>
-              <span className={cn('block', TEXTO)}>
-                {rol !== null && !puedeInvitar ? 'A este rol lo invita el propietario.' : 'Si no, podrás enviarlo después desde su ficha.'}
+        {/* Con cuenta, o con el acceso quitado, reactivar no manda invitación: no se ofrece. */}
+        {!(deBaja && (deBaja.conCuenta || deBaja.accesoBloqueado)) && (
+          <div className={cn(TARJETA, 'p-4')}>
+            <label className="flex items-start gap-3">
+              <input type="checkbox" className="mt-0.5 size-4 rounded accent-[var(--pn-boton,#101010)]" checked={invitar && (rol === null || puedeInvitar)} disabled={rol !== null && !puedeInvitar} onChange={e => setInvitar(e.target.checked)} />
+              <span>
+                <span className="block text-[length:var(--pn-letra,0.8125rem)] font-medium text-foreground">Enviarle ahora el correo de invitación</span>
+                <span className={cn('block', TEXTO)}>
+                  {rol !== null && !puedeInvitar ? 'A este rol lo invita el propietario.' : 'Si no, podrás enviarlo después desde su ficha.'}
+                </span>
               </span>
-            </span>
-          </label>
-        </div>
+            </label>
+          </div>
+        )}
 
         {deBaja && (
           <p className={cn(TARJETA, 'p-4', TEXTO)} data-testid="ficha-de-baja">
-            {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial y, si tenía cuenta, vuelve a entrar con ella. Si es otra persona, usa otro correo.
+            {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: {deBaja.accesoBloqueado
+              ? 'conserva su nombre, sus clases y su historial. Se le quitó el acceso aparte: seguirá sin entrar hasta que se lo devuelvas, y puede que tengas que invitarla de nuevo.'
+              : 'conserva su nombre, sus clases, su historial y, si la tenía, su cuenta.'} Si es otra persona, usa otro correo.
           </p>
         )}
 
