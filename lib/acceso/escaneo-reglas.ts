@@ -48,28 +48,3 @@ export function aplicarDecision(r: RespuestaEscaneo, d: RespuestaDecision): Resp
 export function aplicarDeshacer(r: RespuestaEscaneo): RespuestaEscaneo {
   return { ...r, asistenciaMarcada: false, estadoReserva: 'CONFIRMADA' };
 }
-
-/** Cuánto se da por «la acabo de apuntar yo» el mismo QR, releído en el mismo aparato. */
-export const MARGEN_REPETICION_MS = 15_000;
-
-/** La última entrada que apuntó ESTE aparato. Vive en la pantalla: otro aparato no la conoce. */
-export interface EntradaPropia { lectura: string; reservaId: string; en: number }
-
-export function entradaApuntada(
-  lectura: string, r: Pick<RespuestaEscaneo, 'motivo' | 'reservaId' | 'asistenciaMarcada'>, ahora: number,
-): EntradaPropia | null {
-  return r.asistenciaMarcada && r.motivo !== 'YA_ENTRO' && r.reservaId ? { lectura, reservaId: r.reservaId, en: ahora } : null;
-}
-
-/**
- * El servidor dice «ya había entrado» y fue este aparato, hace un momento y con este mismo QR: no es
- * una alerta. Solo cambia cómo se cuenta: la lectura ha pasado por el servidor, así que un QR sustituido,
- * otra reserva o una clase que ya no vale siguen contestando lo suyo.
- */
-export function comoRepeticionPropia(
-  propia: EntradaPropia | null, lectura: string, r: RespuestaEscaneo, ahora: number,
-): RespuestaEscaneo {
-  const esMia = !!propia && r.motivo === 'YA_ENTRO' && propia.lectura === lectura
-    && propia.reservaId === r.reservaId && ahora - propia.en <= MARGEN_REPETICION_MS;
-  return esMia ? { ...r, motivo: 'ENTRADA_REGISTRADA' } : r;
-}

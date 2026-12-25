@@ -5,7 +5,7 @@
 import { TZ_ESTUDIO } from '../utils.ts';
 import type { MotivoAcceso, TipoAcceso, Veredicto } from './evaluar-acceso.ts';
 
-export type MotivoVisible = MotivoAcceso | 'ESTADO_A_REVISAR' | 'ENTRADA_REGISTRADA';
+export type MotivoVisible = MotivoAcceso | 'ESTADO_A_REVISAR';
 
 export const TITULO_VEREDICTO: Record<Veredicto, string> = {
   PERMITIDO: 'Acceso permitido',
@@ -25,7 +25,6 @@ export function tonoAcceso(r: { veredicto: Veredicto; motivo: MotivoVisible }): 
 export function tituloAcceso(r: { veredicto: Veredicto; motivo: MotivoVisible }): string {
   if (r.motivo === 'VARIAS_CLASES') return 'Elige la clase';
   if (r.motivo === 'YA_ENTRO') return 'Ya había entrado';
-  if (r.motivo === 'ENTRADA_REGISTRADA') return 'Entrada registrada';
   return TITULO_VEREDICTO[r.veredicto];
 }
 
@@ -92,10 +91,6 @@ export function explicacionAcceso(motivo: MotivoVisible, d: DatosTexto): string 
       return d.yaEntroEn
         ? `Ya había entrado a las ${horaAcceso(d.yaEntroEn)}. Si no es ella, alguien puede estar usando su QR.`
         : 'Ya había entrado a esta clase.';
-    case 'ENTRADA_REGISTRADA':
-      return d.yaEntroEn
-        ? `Ya está apuntada a las ${horaAcceso(d.yaEntroEn)}. No cuenta dos veces.`
-        : 'Ya está apuntada. No cuenta dos veces.';
     case 'PENDIENTE_APROBACION': return 'Esta reserva está pendiente de aprobación.';
     case 'CLIENTA_DESACTIVADA':
     case 'IMPAGO':
