@@ -43,16 +43,26 @@ export function Mas() {
     if (!ok) { setCambiando(null); setError('No se ha podido cambiar de sede. Vuelve a intentarlo.'); }
   };
 
+  const yo = (
+    <span className="gm-fila-centro">
+      <span className="gm-fila-titulo">{sesion.nombre || 'Tu cuenta'}</span>
+      <span className="gm-fila-detalle">{ETIQUETA_ROL[sesion.rol]?.label ?? ''} · {sesion.estudio}</span>
+    </span>
+  );
+
   return (
     <main className="gm-pantalla">
       <Cabecera titulo="Más" />
       <Seccion etiqueta="Tu cuenta">
-        <li className="gm-fila">
-          <span className="gm-fila-centro">
-            <span className="gm-fila-titulo">{sesion.nombre || 'Tu cuenta'}</span>
-            <span className="gm-fila-detalle">{ETIQUETA_ROL[sesion.rol]?.label ?? ''} · {sesion.estudio}</span>
-          </span>
-        </li>
+        {sesion.rol === 'INSTRUCTOR' ? (
+          <li>
+            <Link href="/manager/perfil" className="gm-fila gm-fila-boton">
+              {yo}
+              <span className="gm-fila-dato">Editar perfil</span>
+              <ChevronRight aria-hidden className="gm-chevron" size={18} />
+            </Link>
+          </li>
+        ) : <li className="gm-fila">{yo}</li>}
       </Seccion>
 
       {sesion.rol === 'INSTRUCTOR' && (

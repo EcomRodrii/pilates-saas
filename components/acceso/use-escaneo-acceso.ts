@@ -101,6 +101,12 @@ export function useEscaneoAcceso({
     },
   });
 
+  // Tras un 🟢 su QR queda retenido: mientras siga delante no se relee, y así la propia entrada no
+  // avisa de «ya había entrado». Si sale de la imagen y vuelve (el mismo móvil u otro con una copia),
+  // cuenta como siempre. Si la asistencia falló no se retiene: releer es como se reintenta.
+  const retiene = resultado?.veredicto === 'PERMITIDO' && !resultado.errorAsistencia;
+  useEffect(() => { if (retiene) retenerUltimo(); }, [retiene, retenerUltimo]);
+
   const cerrar = useCallback(() => {
     setResultado(null);
     setError(null);
@@ -108,11 +114,8 @@ export function useEscaneoAcceso({
     setReintentable(false);
     setRetenida(false);
     setDeshecha(false);
-    // Tras quitarle la asistencia, si su QR sigue delante de la cámara no se vuelve a leer al instante: la
-    // espera cuenta desde que se cierra la tarjeta, no desde la lectura (que puede ser de hace un minuto).
-    if (deshecha) retenerUltimo();
-    else olvidarUltimo();
-  }, [olvidarUltimo, retenerUltimo, deshecha]);
+    if (!retiene) olvidarUltimo();
+  }, [olvidarUltimo, retiene]);
 
   // 🟢: se cierra solo para la siguiente de la cola, salvo que se haya tocado «Deshacer» (en curso, hecho o
   // fallido: lo que haya pasado se tiene que poder leer).
