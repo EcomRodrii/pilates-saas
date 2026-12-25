@@ -27,6 +27,8 @@ import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-sol
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
+import { totalHaCambiado } from '@/lib/billing/comprobacion-codigo';
+import { formatEuro } from '@/lib/utils';
 import { esSociaNueva } from '@/lib/billing/socia-nueva';
 import { rechazoCompraPrueba } from '@/lib/billing/clase-prueba';
 import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
@@ -167,6 +169,8 @@ export async function POST(req: NextRequest) {
     // nunca al cobro de un recibo ya generado — el importe de un recibo
     // viene fijado por reglas de facturación anteriores, no de marketing.
     codigoDescuento?: string;
+    /** El total que la pantalla enseñaba al pedir el pago. Si el calculado es otro, no se abre: 409 `total-cambiado`. */
+    totalMostradoCentimos?: number;
     // "Pagar y reservar sin login previo" con Bizum: el fallback de Bizum
     // (docs/reserva-sin-login-diseno.md §4.1, mismo patrón que el fallback de
     // Modo B en usar-datos-widget.ts) reutiliza ESTE endpoint tras un intento
@@ -856,6 +860,19 @@ export async function POST(req: NextRequest) {
       // pagaba, que es el caso más común. Ver `liberarCupoMatriculaUnaVez`.
       metadata.cupoMatriculaReservado = '1';
     }
+  }
+
+  // Nadie confirma un importe distinto del que ha visto (un código sin comprobar, la matrícula gratis que se agota):
+  // se dice el total de ahora y no se abre nada hasta que lo confirme. Los recibos tienen el importe fijado.
+  const totalCentimos = Math.round(importe * 100) + matriculaCentimos;
+  if (!body.reciboId && totalHaCambiado(body.totalMostradoCentimos, totalCentimos)) {
+    if (cupoMatriculaReservado) {
+      await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+    }
+    return conCorsWidget(req, NextResponse.json({
+      error: `El total es ahora ${formatEuro(totalCentimos / 100)}. No se te ha cobrado nada: vuelve a pulsar para confirmarlo.`,
+      codigo: 'total-cambiado', totalCentimos,
+    }, { status: 409 }));
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3001';

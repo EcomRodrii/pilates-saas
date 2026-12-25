@@ -57,6 +57,7 @@ import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
+import { CODIGO_SIN_COMPROBAR, leerComprobacion } from '@/lib/billing/comprobacion-codigo';
 import { cuandoCorto, filasFicha, rolInstructora } from '@/lib/reservar/ficha-clase';
 import { FichaClaseMomence, CAJA_MOMENCE, type SedeEnElMapa } from '@/components/reserva/ficha-clase-momence';
 import { HeroeClase, estiloChipSobreFoto } from '@/components/reserva/heroe-clase';
@@ -252,7 +253,7 @@ export function PantallaReserva({
   // sin tocar) — un código inválido nunca bloquea la compra, esto solo evita
   // que la única forma de enterarse fuera mirar el importe ya dentro del
   // Payment Element.
-  const [codigoEstado, setCodigoEstado] = useState<'idle' | 'validando' | 'valido' | 'invalido'>('idle');
+  const [codigoEstado, setCodigoEstado] = useState<'idle' | 'validando' | 'valido' | 'invalido' | 'sin-comprobar'>('idle');
   const [codigoDescuentoEur, setCodigoDescuentoEur] = useState<number | null>(null);
   const [codigoMotivo, setCodigoMotivo] = useState('');
   const codigoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -277,19 +278,20 @@ export function PantallaReserva({
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ studioId, codigo: texto, subtotal: precio }),
       })
-        .then(r => r.json())
-        .then((data: { ok?: boolean; descuento?: number; motivo?: string }) => {
+        .then(async r => leerComprobacion(r.status, await r.json().catch(() => null)))
+        .then(data => {
           // Una respuesta tardía de una petición vieja (p.ej. si se sigue
           // escribiendo) no debe pisar el estado de la petición más reciente.
           if (miPeticion !== codigoPeticion.current) return;
-          if (data.ok) { setCodigoEstado('valido'); setCodigoDescuentoEur(data.descuento ?? 0); }
-          else { setCodigoEstado('invalido'); setCodigoMotivo(data.motivo ?? 'Ese código no es válido'); }
+          if (data.ok) { setCodigoEstado('valido'); setCodigoDescuentoEur(data.descuento); }
+          else if (data.sinRespuesta) setCodigoEstado('sin-comprobar');
+          else { setCodigoEstado('invalido'); setCodigoMotivo(data.motivo); }
         })
         .catch(() => {
           if (miPeticion !== codigoPeticion.current) return;
           // Fallo de red al validar: no se anuncia como "código inválido"
           // (sería falso) — el servidor lo resolverá igualmente al pagar.
-          setCodigoEstado('idle');
+          setCodigoEstado('sin-comprobar');
         });
     }, 500);
     return () => { if (codigoTimer.current) clearTimeout(codigoTimer.current); };
@@ -694,6 +696,11 @@ export function PantallaReserva({
                     )}
                     {codigoEstadoMostrado === 'invalido' && (
                       <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: colorError }}>{codigoMotivo}</p>
+                    )}
+                    {codigoEstadoMostrado === 'sin-comprobar' && (
+                      <p role="status" style={{ margin: '6px 0 0', fontSize: 12.5, color: colorAviso }}>
+                        {`${CODIGO_SIN_COMPROBAR} Antes de pagar verás el total que te toca.`}
+                      </p>
                     )}
                   </div>
                 )}

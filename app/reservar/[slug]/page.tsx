@@ -22,6 +22,7 @@ import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { portalAuthHeader } from '@/lib/api-client';
 import { comprobarCodigo } from '@/lib/student/comprar';
+import { avisoTotalBizum } from '@/lib/billing/comprobacion-codigo';
 import { euros } from '@/lib/student/formato';
 import { mensajeConfirmarReserva } from '@/lib/reserva-confirmacion-mensaje';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
@@ -865,7 +866,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // valía, se ignoraba sin decir nada.
   // El campo del código de la pestaña de planes: si el código no vale, se lleva ahí la vista.
   const campoCodigoRef = useRef<HTMLInputElement>(null);
-  const [datosCobro, setDatosCobro] = useState<{ total: number | null; motivoCodigo: string | null }>({ total: null, motivoCodigo: null });
+  const [datosCobro, setDatosCobro] = useState<{ total: number | null; motivoCodigo: string | null; totalBizum?: number }>({ total: null, motivoCodigo: null });
   const [datosError, setDatosError] = useState('');
   // Un bono sin cuenta pide antes el código del correo (lo decide el servidor, `confirma-correo`).
   const [bonoPorConfirmar, setBonoPorConfirmar] = useState(false);
@@ -2291,6 +2292,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           codigoPostal: datosInfoAdicional.codigoPostal.trim() || undefined,
           fechaNacimiento: fechaNacimientoISO(datosInfoAdicional.fechaNacimiento) ?? undefined,
           bizum: true,
+          // Lo que enseña el botón (o el total nuevo que ya se ha avisado): si el servidor calcula otro, no abre nada.
+          totalMostradoCentimos: datosCobro.totalBizum ?? Math.round(Number(datosCobro.total ?? datosPlan.precio) * 100),
           // P-2 (auditoría 58ª): ya se comprueba en el `if` de arriba antes de
           // llamar (`if (!privacidadAceptada) return;`), pero el SERVIDOR es
           // quien tiene que exigirlo — no basta con que el navegador no deje
@@ -2299,8 +2302,15 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
-      const data = await res.json() as { url?: string; error?: string };
+      const data = await res.json() as { url?: string; error?: string; codigo?: string; totalCentimos?: number };
       if (!vivaRef.current) return;
+      // Con Bizum el total es otro: el botón de tarjeta sigue diciendo lo suyo y este se confirma pulsando otra vez.
+      if (data.codigo === 'total-cambiado' && typeof data.totalCentimos === 'number') {
+        const totalBizum = data.totalCentimos;
+        setDatosCobro(c => ({ ...c, totalBizum }));
+        setDatosError(avisoTotalBizum(totalBizum));
+        return;
+      }
       if (data.url) {
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
         // Escapa del <iframe> del widget embebido, mismo criterio que
@@ -2622,6 +2632,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     setAbrirFichaExterna(v => ({ slotId: slot.id, nonce: v.nonce + 1 }));
   }
 
+  // El total que el servidor ha dicho y que se confirma con la siguiente pulsación (ver `handleContratarPlan`).
+  const totalPorConfirmar = useRef<{ clave: string; centimos: number } | null>(null);
+
   async function handleContratarPlan(plan: PlanTarifa, correoConfirmado?: string) {
     setStripeError(null);
     // La vista previa del panel no vende: sin esto, `window.top` sacaba el PANEL
@@ -2637,8 +2650,13 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       // se sigue a pagar como siempre: el cobro decide el código igual que antes.
       // Bloquear ahí costaría ventas por un fallo que no es de la alumna.
       const codigo = codigoDescuento.trim();
+      // Con un código sin comprobar, la pantalla enseña el precio de catálogo: se manda, y si el total es otro el
+      // servidor lo dice y no abre el pago hasta que se pulse otra vez.
+      const claveTotal = `${plan.id}|${codigo.toUpperCase()}`;
+      let totalMostrado = totalPorConfirmar.current?.clave === claveTotal ? totalPorConfirmar.current.centimos : undefined;
       if (codigo && studio?.id && plan.esPrueba !== true) {
         const r = await comprobarCodigo(studio.id, codigo, Number(plan.precio), socia?.socioId ?? null);
+        if (!r.ok && r.sinRespuesta) totalMostrado ??= Math.round(Number(plan.precio) * 100);
         if (!r.ok && !r.sinRespuesta) {
           setStripeError(`${r.motivo.replace(/\.$/, '')}. Bórralo para pagar sin descuento o prueba otro.`);
           // En el móvil el error sale arriba, lejos del plan que se pulsó: se lleva
@@ -2677,6 +2695,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
+          totalMostradoCentimos: totalMostrado,
           // Pagos España: el checkout hospedado de Stripe ya sabe pintar su
           // propio selector de método (tarjeta/Bizum) cuando se ofrecen los
           // dos — no hace falta UI propia aquí, a diferencia del checkout
@@ -2691,8 +2710,12 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           bizumSiHay: true,
         }),
       });
-      const data = await res.json() as { url?: string; error?: string; codigo?: string };
+      const data = await res.json() as { url?: string; error?: string; codigo?: string; totalCentimos?: number };
       if (!vivaRef.current) return;
+      if (data.codigo === 'total-cambiado' && typeof data.totalCentimos === 'number') {
+        totalPorConfirmar.current = { clave: claveTotal, centimos: data.totalCentimos };
+        campoCodigoRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
       if (data.url) {
         // Escapa del <iframe> del widget embebido: navegar la propia ventana
         // (window.location) mandaría el checkout de Stripe DENTRO del iframe

@@ -267,3 +267,48 @@ test('planes: un estudio sin menores pide declarar la edad y sigue al pago (I-03
   await expect(page.getByText('Stripe de prueba')).toBeVisible({ timeout: 15_000 });
   expect(checkouts[1].mayorDeEdad).toBe(true);
 });
+
+// ── «No comprobado» no es «no vale», y nadie confirma un total que no ha visto ──
+
+test('tus datos: con el límite de peticiones se dice que no se ha podido comprobar, no que no valga', async ({ page }) => {
+  await abrirClaseSinSesion(page);
+  await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+  let validaciones = 0;
+  await page.route('**/api/public/validar-codigo-descuento', (r) => {
+    validaciones++;
+    return r.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'Demasiadas peticiones' }) });
+  });
+  await page.getByRole('button', { name: '¿Tienes un código promocional?' }).click();
+  await page.getByPlaceholder('Código promocional').fill('VERANO');
+  await expect.poll(() => validaciones, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(page.getByRole('status').filter({ hasText: 'No hemos podido comprobar el código ahora.' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Ese código no es válido')).toHaveCount(0);
+});
+
+test('planes: con el código sin comprobar y otro total, no se sale a pagar hasta confirmarlo', async ({ page }) => {
+  await abrirPlanes(page, fixtureClaseConPlanPuntual().planesTarifa[0]);
+  let comprobaciones = 0;
+  await page.route('**/api/public/validar-codigo-descuento', (r) => {
+    comprobaciones++;
+    return r.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+  });
+  const checkouts: Record<string, unknown>[] = [];
+  await page.route('**/api/stripe/checkout', (r) => {
+    checkouts.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill(checkouts.length === 1
+      ? { status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: 'total-cambiado', totalCentimos: 1500, error: 'El total es ahora 15,00 €. No se te ha cobrado nada: vuelve a pulsar para confirmarlo.' }) }
+      : { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Stripe de prueba' }) });
+  });
+
+  await page.getByRole('button', { name: '¿Tienes un código de descuento?' }).click();
+  await page.getByPlaceholder('Código de descuento').fill('VERANO');
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  await expect(page.getByText('El total es ahora 15,00 €.')).toBeVisible({ timeout: 15_000 });
+  expect(comprobaciones).toBeGreaterThan(0);
+  expect(checkouts).toHaveLength(1);
+  expect(checkouts[0]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 1800 });
+
+  await page.getByRole('button', { name: 'Contratar' }).first().click();
+  await expect.poll(() => checkouts.length, { timeout: 15_000 }).toBe(2);
+  expect(checkouts[1]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 1500 });
+});

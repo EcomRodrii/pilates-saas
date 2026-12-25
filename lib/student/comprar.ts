@@ -15,6 +15,7 @@
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { avisarFaltanPreguntas } from '@/lib/student/preguntas-alta';
+import { leerComprobacion, type ComprobacionCodigo } from '@/lib/billing/comprobacion-codigo';
 
 export type InicioCobro =
   | {
@@ -52,11 +53,7 @@ export type InicioCobro =
     }
   | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true; sinReintento?: true };
 
-/** Lo que dice el servidor de un código ANTES de pagar. */
-export type ComprobacionCodigo =
-  | { ok: true; descuento: number }
-  /** `sinRespuesta`: no se ha podido COMPROBAR (sin red, límite de peticiones, servidor caído), que no es lo mismo que «no vale». */
-  | { ok: false; motivo: string; sinRespuesta?: true };
+export type { ComprobacionCodigo };
 
 /**
  * Comprueba un código con el servidor.
@@ -77,16 +74,7 @@ export async function comprobarCodigo(
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
       body: JSON.stringify({ studioId, codigo, subtotal, socioId }),
     });
-    const cuerpo = (await res.json().catch(() => null)) as { ok?: boolean; descuento?: number; motivo?: string } | null;
-    if (cuerpo?.ok && typeof cuerpo.descuento === 'number') return { ok: true, descuento: cuerpo.descuento };
-    // 429 (límite), 5xx o una respuesta sin motivo: no se sabe si el código vale.
-    if (res.status === 429 || res.status >= 500 || !cuerpo?.motivo) {
-      return { ok: false, motivo: cuerpo?.motivo ?? 'No hemos podido comprobar el código.', sinRespuesta: true };
-    }
-    // El motivo del servidor es el bueno: distingue «no existe» de «caducado»,
-    // «agotado» o «solo para clientas nuevas», y ese matiz es justo lo que
-    // evita que lo intente otras cinco veces.
-    return { ok: false, motivo: cuerpo?.motivo ?? 'No hemos podido comprobar el código.' };
+    return leerComprobacion(res.status, await res.json().catch(() => null));
   } catch {
     return { ok: false, motivo: 'No hemos podido comprobar el código. Revisa tu conexión.', sinRespuesta: true };
   }
@@ -191,7 +179,9 @@ export async function comprarConBizum(
   socioEmail: string | null,
   codigoDescuento?: string | null,
   aceptaCondiciones?: boolean,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+  /** El total que la pantalla está enseñando: si el servidor calcula otro, no abre el pago. */
+  totalMostradoCentimos?: number,
+): Promise<{ ok: true } | { ok: false; error: string; totalCentimos?: number }> {
   try {
     const auth = await portalAuthHeader();
     const res = await fetch('/api/stripe/checkout', {
@@ -207,15 +197,17 @@ export async function comprarConBizum(
         origen: 'portal',
         codigoDescuento: codigoDescuento || undefined,
         aceptaCondiciones,
+        totalMostradoCentimos,
       }),
     });
     if (res.status === 401) {
       return { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar y no se te ha cobrado nada.' };
     }
-    const cuerpo = (await res.json().catch(() => null)) as { url?: string; error?: string; codigo?: string } | null;
+    const cuerpo = (await res.json().catch(() => null)) as { url?: string; error?: string; codigo?: string; totalCentimos?: number } | null;
     if (cuerpo?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
     if (!res.ok || !cuerpo?.url) {
-      return { ok: false, error: cuerpo?.error ?? 'No hemos podido iniciar el pago. Inténtalo de nuevo.' };
+      const totalCentimos = cuerpo?.codigo === 'total-cambiado' && typeof cuerpo.totalCentimos === 'number' ? cuerpo.totalCentimos : undefined;
+      return { ok: false, error: cuerpo?.error ?? 'No hemos podido iniciar el pago. Inténtalo de nuevo.', ...(totalCentimos !== undefined ? { totalCentimos } : {}) };
     }
     // Escapa de cualquier contenedor hacia la ventana de nivel superior real
     // — mismo criterio que `handleContratarPlan`/`comprarConBizum` del widget.
