@@ -454,7 +454,7 @@ test.describe('Alta, baja y vuelta de alguien del equipo', () => {
     await dialogo.getByRole('button', { name: 'Reactivar su ficha' }).click();
     await expect.poll(() => altas.length).toBe(1);
     // Lo dejado en blanco (teléfono, bio, foto) no viaja: no puede borrar lo que ya tenía.
-    expect(JSON.parse(altas[0])).toEqual({ id: 'ins-lucia', changes: { activo: true, rol: 'INSTRUCTOR', nombre: 'Lucía', daClases: true } });
+    expect(JSON.parse(altas[0])).toEqual({ id: 'ins-lucia', changes: { activo: true, rol: 'INSTRUCTOR', daClases: true } });
   });
 
   test('si el aviso en tiempo real llega antes que la respuesta del alta, sale una sola vez en el desplegable', async ({ page }) => {

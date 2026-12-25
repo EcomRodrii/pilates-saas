@@ -31,7 +31,7 @@ export default function UsuarioPage() {
   const origenPestana = useSyncExternalStore(sinSuscripcion, () => window.location.origin, () => '');
   const origen = origenPublico(process.env.NEXT_PUBLIC_APP_URL || origenPestana);
   const { message, variant, show, showError, dismiss } = useToast();
-  const [dialogo, setDialogo] = useState<'rol' | 'datos' | 'quitar' | 'propiedad' | null>(null);
+  const [dialogo, setDialogo] = useState<'rol' | 'datos' | 'quitar' | 'propiedad' | 'reactivar' | null>(null);
   const [invitada, setInvitada] = useState(false);
   const [version, setVersion] = useState(0);
 
@@ -71,7 +71,7 @@ export default function UsuarioPage() {
 
   const soyLaDuena = datos.yo.esDuena;
   const acciones: AccionMenu[] = [
-    ...(u.puedeCambiarRol && u.estado === 'DE_BAJA' ? [{ texto: 'Reactivar', icono: UserCheck, onClick: () => void reactivar() }] : []),
+    ...(u.puedeCambiarRol && u.estado === 'DE_BAJA' ? [{ texto: 'Reactivar', icono: UserCheck, onClick: () => setDialogo('reactivar') }] : []),
     ...(u.puedeCambiarRol ? [{ texto: 'Cambiar rol', icono: KeyRound, onClick: () => setDialogo('rol') }] : []),
     ...(u.puedeInvitar ? [{ texto: 'Enviar invitación', icono: Mail, onClick: () => void invitar() }] : []),
     ...(whatsApp ? [{ texto: 'Avisar por WhatsApp', icono: MessageCircle, onClick: () => { window.open(whatsApp, '_blank', 'noopener'); } }] : []),
@@ -135,6 +135,14 @@ export default function UsuarioPage() {
           onHecho={hecho}
         />
       )}
+      <ConfirmDialog
+        open={dialogo === 'reactivar'}
+        onOpenChange={o => !o && cerrar()}
+        titulo={`¿Reactivar a ${u.nombre}?`}
+        descripcion={`Vuelve a tu equipo con el rol que tenía (${ETIQUETA_ROL[u.rol].label}) y, si tenía cuenta, puede volver a entrar con ella. Puedes cambiarle el rol o quitarle el acceso después.`}
+        textoConfirmar="Reactivar"
+        onConfirm={() => void reactivar()}
+      />
       <ConfirmDialog
         open={dialogo === 'quitar'}
         onOpenChange={o => !o && cerrar()}

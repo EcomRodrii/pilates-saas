@@ -474,15 +474,12 @@ export default function EquipoPage() {
     if (modal === 'nuevo') {
       setGuardando(true);
       setErrorGuardar('');
-      // Al reactivar va el rol elegido ahora, no el que tuviera antes, y lo que se haya escrito en el
-      // alta. Lo que se dejó en blanco no borra lo que ya había en su ficha.
+      // Al reactivar va el rol elegido ahora, no el que tuviera antes. El nombre y los demás datos se
+      // quedan como estaban: el historial es de esa persona y el correo podría haberlo heredado otra.
       const res = deBaja
         ? await updateInstructor(deBaja.id, {
-          activo: true, rol: fields.rol, nombre: fields.nombre,
+          activo: true, rol: fields.rol,
           ...(fields.rol === 'INSTRUCTOR' ? { daClases: true } : {}),
-          ...(fields.telefono ? { telefono: fields.telefono } : {}),
-          ...(fields.bio ? { bio: fields.bio } : {}),
-          ...(fields.fotoUrl ? { fotoUrl: fields.fotoUrl } : {}),
         })
         : await addInstructor({ ...fields, authUserId: null }, form.tempId);
       setGuardando(false);
@@ -491,9 +488,9 @@ export default function EquipoPage() {
         showToast(`${deBaja.nombre} vuelve a estar en tu equipo, con su historial`);
       } else if (fields.email && invitarAhora) {
         const inv = await invitarAlEquipo(deBaja?.id ?? form.tempId);
-        if ('ok' in inv) showToast(`${fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
+        if ('ok' in inv) showToast(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
         // Medio fallo: la ficha sí, la invitación no. Hay algo que hacer: en rojo.
-        else showToastError(`${fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
+        else showToastError(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
       } else if (fields.email && fields.rol === 'INSTRUCTOR') {
         // Desde el 15-sep-2026 una instructora con correo no necesita la
         // invitación: entrando en la app del estudio con ese correo verificado
@@ -919,7 +916,7 @@ export default function EquipoPage() {
               {deBaja && (
                 <p role="status" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-4 text-warning">
                   <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                  {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Reactívala para conservar sus clases y su historial.
+                  {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial y, si tenía cuenta, vuelve a entrar con ella. Si es otra persona, usa otro correo.
                 </p>
               )}
               {modal === 'editar' && editId && accesoSeReinicia(editId, form.email.trim() || null) && (

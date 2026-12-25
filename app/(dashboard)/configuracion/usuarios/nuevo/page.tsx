@@ -47,7 +47,8 @@ export default function NuevoUsuarioPage() {
     if (!ficha && deBaja) {
       // Con el rol elegido ahora: no se le devuelve el que tuviera antes.
       // Una ficha que fue de recepción nace sin dar clases: como instructor tiene que darlas.
-      const changes = { activo: true, rol, nombre: nombre.trim(), ...(rol === 'INSTRUCTOR' ? { daClases: true } : {}) };
+      // El nombre se queda como estaba: el historial es de esa persona.
+      const changes = { activo: true, rol, ...(rol === 'INSTRUCTOR' ? { daClases: true } : {}) };
       const r = await pedirUsuarios('/api/equipo', { method: 'PATCH', body: { id: deBaja.id, changes } });
       if (!r.ok) { setGuardando(false); setError(r.error); return; }
       // Con cuenta, o con el acceso quitado, no hay invitación que mandar: se sigue en su ficha.
@@ -120,7 +121,7 @@ export default function NuevoUsuarioPage() {
 
         {deBaja && (
           <p className={cn(TARJETA, 'p-4', TEXTO)} data-testid="ficha-de-baja">
-            {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Reactívala para conservar sus clases y su historial.
+            {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial y, si tenía cuenta, vuelve a entrar con ella. Si es otra persona, usa otro correo.
           </p>
         )}
 
