@@ -7,8 +7,8 @@
 //     proporcional. Antes de aplicar se enseña lo que va a pagar y cuándo (vista previa de Stripe).
 //   · Cancelar: al FINAL del periodo ya pagado. No se quita ningún derecho antes de tiempo.
 //   · Reactivar: quita la baja programada, sin cobro.
-//   · Bajar de plan y pasar de anual a mensual: al final del periodo y SIN cobro, por el portal de
-//     Stripe (que lo programa). Aquí no se aplican a mano: un cambio programado con dinero de por
+//   · Bajar de plan y pasar de anual a mensual: se pide a soporte (el portal de Stripe tiene apagado
+//     el cambio de plan). Aquí no se aplican a mano: un cambio programado con dinero de por
 //     medio no se improvisa sin poder probarlo contra Stripe.
 import type { Addon, Plan } from '../entitlements.ts';
 

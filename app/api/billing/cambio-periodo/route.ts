@@ -7,8 +7,8 @@ import { cargarContexto } from '@/lib/billing/mi-suscripcion/servidor';
 export const dynamic = 'force-dynamic';
 
 // Pasar de mensual a anual, AL MOMENTO y con el crédito del tiempo no usado. Solo esa dirección:
-// pasar de anual a mensual (y bajar de plan) se programa para el final del periodo desde el portal
-// de Stripe, sin cobro. La propietaria ya vio el importe en `/api/billing/vista-previa`.
+// pasar de anual a mensual (y bajar de plan) no se hace desde el panel ni desde el portal de
+// Stripe, que tiene apagado el cambio de plan: se pide a soporte. La propietaria ya vio el importe en `/api/billing/vista-previa`.
 //
 // Dinero, mismo patrón que /api/billing/cambiar-plan: solo la propietaria, guardia de modo de
 // Stripe, cerrojo contra el doble clic, decide con lo que dice STRIPE (no la fila) y después vuelve
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const { admin, stripe, studioId, subscriptionId, esCadena } = c.ctx;
 
   const body = await req.json().catch(() => null) as { a?: unknown } | null;
-  if (body?.a !== 'anual') return NextResponse.json({ error: 'Desde aquí solo se puede pasar a pago anual. Para lo demás, usa «Facturas, tarjeta y cambio de plan».' }, { status: 400 });
+  if (body?.a !== 'anual') return NextResponse.json({ error: 'Desde aquí solo se puede pasar a pago anual. Para lo demás, contacta con soporte.' }, { status: 400 });
 
   const claveLock = claveCheckoutLock('studio', studioId);
   if (!(await reclamarCheckoutLock(admin, claveLock))) {

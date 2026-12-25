@@ -16,9 +16,9 @@ export const MENSAJE_NO_CAMBIO_PLAN: Record<MotivoNoCambioPlan, string> = {
   'sin-suscripcion': 'Primero elige tu plan.',
   impago: 'Tu último cobro no ha salido. Cuando esté al día podrás cambiar de plan.',
   'ya-lo-tiene': 'Ya tienes ese plan.',
-  destino: 'Desde aquí solo se puede pasar a Estudio. Para otros cambios, usa «Facturas, tarjeta y cambio de plan».',
+  destino: 'Desde aquí solo se puede pasar a Estudio. Para otros cambios, contacta con soporte.',
   // La diferencia iría a una factura que nunca llega: antes se reactiva.
-  'baja-programada': 'Tienes la baja programada. Reactiva tu suscripción en «Facturas, tarjeta y cambio de plan» y vuelve a intentarlo.',
+  'baja-programada': 'Tienes la baja programada. Reactiva tu suscripción y vuelve a intentarlo.',
   revisar: 'Tu suscripción tiene algo que no esperábamos. Escríbenos y te cambiamos de plan a mano.',
 };
 

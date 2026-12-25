@@ -174,7 +174,7 @@ test.describe('La pantalla de suscripción, que es donde se convierte', () => {
 
     await expect(page.getByRole('heading', { name: 'Tu suscripción', level: 1 })).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Plan' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Facturas, tarjeta y cambio de plan/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Facturas y tarjeta/ })).toBeVisible();
   });
 
   test('⚠️ ni un rosa fuera del sistema de diseño', async ({ page }) => {
