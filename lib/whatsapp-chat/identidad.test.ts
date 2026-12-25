@@ -2,7 +2,8 @@
 // reconoce a nadie, y un número que cambia de manos no enseña la ficha anterior.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { identificar } from './reservas-servidor.ts';
+import { anularPorAvisoDeMeta, DIAS_SIN_ESCRIBIR_CADUCA, identificar } from './reservas-servidor.ts';
+import { refsAnuladasPorAviso } from './contacto.ts';
 
 type Fila = Record<string, unknown>;
 function falso(identidades: Fila[], socios: Fila[]) {
@@ -17,6 +18,7 @@ function falso(identidades: Fila[], socios: Fila[]) {
         in: (k: string, v: unknown[]) => { filas = filas.filter((f) => v.includes(f[k])); return q; },
         like: (k: string, v: string) => { filas = filas.filter((f) => String(f[k]).startsWith(v.replace('%', ''))); return q; },
         maybeSingle: () => { una = true; return q; },
+        delete: () => { const d = { eq: (k: string, v: unknown) => { filas = filas.filter((f) => f[k] === v); return d; }, in: (k: string, v: unknown[]) => { tablas[tabla].splice(0, tablas[tabla].length, ...tablas[tabla].filter((f) => !(filas.includes(f) && v.includes(f[k])))); return Promise.resolve({ error: null }); } }; return d; },
         ilike: (k: string, v: string) => { const re = new RegExp(`^${v.split('%').join('.*')}$`); filas = filas.filter((f) => re.test(String(f[k]))); return q; },
         update: (cambio: Fila) => { const u = { eq: (k: string, v: unknown) => { filas = filas.filter((f) => f[k] === v); return u; }, then: (ok: (v: unknown) => unknown) => { for (const f of filas) Object.assign(f, cambio); return Promise.resolve({ error: null }).then(ok); } }; return u; },
         upsert: (f: Fila) => {
@@ -32,7 +34,9 @@ function falso(identidades: Fila[], socios: Fila[]) {
 
 const TEL = '+34600000001';
 const ficha = (id: string, telefono: string | null = '600000001') => ({ id, studio_id: 'e', nombre: id, telefono, auth_user_id: null });
-const fila = (contacto_ref: string, socio_id: string, origen = 'vinculacion', studio_id = 'e') => ({ studio_id, contacto_ref, socio_id, origen });
+const hace = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
+const fila = (contacto_ref: string, socio_id: string, origen = 'vinculacion', studio_id = 'e', dias = 0) =>
+  ({ studio_id, contacto_ref, socio_id, origen, vista_en: hace(dias) });
 const contacto = (bsuid: string | null) => ({ ref: `tel:${TEL}`, telefono: TEL, bsuid, destino: TEL });
 const quien = async (admin: never, bsuid: string | null, estudio = 'e') => {
   const r = await identificar(admin, estudio, contacto(bsuid));
@@ -86,4 +90,25 @@ test('mismo teléfono en dos estudios: lo confirmado en uno no vale en el otro',
   filas.push(fila(`tel:${TEL}`, 'berta', 'vinculacion', 'f'));
   assert.equal(await quien(falso(filas, socios), null, 'f'), 'berta');
   assert.equal(await quien(falso(filas, socios), null, 'e'), 'ana');
+});
+
+test('confirmado solo por teléfono: caduca tras 60 días sin escribir; cada mensaje renueva el plazo; el BSUID no caduca', async () => {
+  assert.equal(DIAS_SIN_ESCRIBIR_CADUCA, 60);
+  const vigente = [fila(`tel:${TEL}`, 'ana', 'vinculacion', 'e', 59)];
+  assert.equal(await quien(falso(vigente, [ficha('ana')]), null), 'ana');
+  assert.ok(Date.now() - Date.parse(String((vigente[0] as Fila).vista_en)) < 60_000, 'el plazo vuelve a contar');
+  const caducada = [fila(`tel:${TEL}`, 'ana', 'vinculacion', 'e', 61)];
+  assert.equal(await quien(falso(caducada, [ficha('ana')]), null), 'sin-identificar');
+  assert.equal(await quien(falso(caducada, [ficha('ana')]), null), 'sin-identificar', 'preguntar no la revive');
+  assert.equal(await quien(falso([fila('bsuid:ES.ana', 'ana', 'vinculacion', 'e', 400)], [ficha('ana', null)]), 'ES.ana'), 'ana');
+});
+
+test('aviso de Meta de cambio de número o de usuario: se borra la confirmación, solo en ese estudio', async () => {
+  const numero = { type: 'system', from: '34600000009', system: { type: 'user_changed_number', wa_id: '34600000001', previous_user_id: 'ES.ana', user_id: 'ES.nuevo' } };
+  assert.deepEqual(refsAnuladasPorAviso(numero).sort(), ['bsuid:ES.ana', 'bsuid:ES.nuevo', `tel:${TEL}`, 'tel:+34600000009'].sort());
+  assert.deepEqual(refsAnuladasPorAviso({ type: 'system', system: { type: 'user_changed_user_id', previous_user_id: 'ES.ana' } }), ['bsuid:ES.ana']);
+  assert.deepEqual(refsAnuladasPorAviso({ type: 'text', from: '34600000001' }), []);
+  const filas = [fila('bsuid:ES.ana', 'ana'), fila('bsuid:ES.ana', 'ana', 'vinculacion', 'f'), fila('bsuid:ES.berta', 'berta')];
+  await anularPorAvisoDeMeta(falso(filas, []), 'e', refsAnuladasPorAviso(numero));
+  assert.deepEqual(filas.map((f) => `${f.studio_id} ${f.socio_id}`), ['f ana', 'e berta']);
 });

@@ -63,17 +63,21 @@ export interface EntradaReservas {
 type Socia = { id: string; nombre: string | null; authUserId: string | null };
 
 // ── Identidad ────────────────────────────────────────────────────────────────────────────────────
+/** Días sin mensajes de un teléfono confirmado (sin BSUID) tras los que se vuelve a pedir el enlace. */
+export const DIAS_SIN_ESCRIBIR_CADUCA = 60;
+
 /**
  * Quién es, dentro de ESTE estudio. Solo vale lo que la persona confirmó con un enlace de un solo uso y su sesión: el número
  * por sí solo no enseña ni mueve nada, aunque esté en una única ficha.
  *  - Con BSUID de Meta (es de la persona): solo su BSUID confirmado. Otro distinto vuelve a pedir el enlace.
  *  - Sin BSUID: el teléfono confirmado, mientras el número siga en las mismas fichas que al confirmarlo (`fichas_numero`). Si
  *    sale de la suya o aparece en otra, se vuelve a pedir; al confirmar se anota de nuevo, así que nunca se repite en bucle.
+ *    Y caduca tras `DIAS_SIN_ESCRIBIR_CADUCA` sin escribir: un número dado de baja puede acabar en otras manos.
  */
 export async function identificar(admin: SupabaseClient, studioId: string, c: Contacto): Promise<Socia | 'sin-identificar'> {
   const ref = refsDeBusqueda(c)[0];
   if (!ref) return 'sin-identificar';
-  const { data: filas, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref, origen, fichas_numero')
+  const { data: filas, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref, origen, fichas_numero, vista_en')
     .eq('studio_id', studioId).in('contacto_ref', [ref]);
   if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
   const confirmada = vinculosFiables(filas ?? [])[0];
@@ -81,6 +85,7 @@ export async function identificar(admin: SupabaseClient, studioId: string, c: Co
   const s = await fichaVigente(admin, studioId, confirmada.socio_id as string);
   if (!s) return 'sin-identificar';
   if (c.bsuid || !c.telefono) return s;
+  if (!(Date.now() - Date.parse(String(confirmada.vista_en)) <= DIAS_SIN_ESCRIBIR_CADUCA * 86_400_000)) return 'sin-identificar';
 
   // Las fichas que tienen HOY este número. Se piden por sus últimas cifras en orden (valga como esté escrito), así que la
   // respuesta es corta aunque el estudio tenga miles de fichas.
@@ -91,15 +96,20 @@ export async function identificar(admin: SupabaseClient, studioId: string, c: Co
   const ahora = (data ?? []).filter((x) => telefonoE164(x.telefono as string) === c.telefono).map((x) => x.id as string);
 
   const antes = confirmada.fichas_numero as string[] | null | undefined;
-  if (!antes) {
-    const { error: e } = await admin.from('whatsapp_identidades').update({ fichas_numero: ahora })
-      .eq('studio_id', studioId).eq('contacto_ref', ref);
-    if (e) throw new Error(`whatsapp: identidades: ${e.message}`);
-    return s;
-  }
-  if (antes.includes(s.id) && !ahora.includes(s.id)) return 'sin-identificar';
-  if (ahora.some((id) => id !== s.id && !antes.includes(id))) return 'sin-identificar';
+  if (antes?.includes(s.id) && !ahora.includes(s.id)) return 'sin-identificar';
+  if (antes && ahora.some((id) => id !== s.id && !antes.includes(id))) return 'sin-identificar';
+  // Ha escrito: el plazo vuelve a contar (y la primera vez se anotan las fichas del número).
+  const { error: e } = await admin.from('whatsapp_identidades').update({ fichas_numero: antes ?? ahora, vista_en: new Date().toISOString() })
+    .eq('studio_id', studioId).eq('contacto_ref', ref);
+  if (e) throw new Error(`whatsapp: identidades: ${e.message}`);
   return s;
+}
+
+/** Meta avisa de un cambio de número o de usuario: esas confirmaciones se borran y la próxima vez se pide el enlace. */
+export async function anularPorAvisoDeMeta(admin: SupabaseClient, studioId: string, refs: string[]): Promise<void> {
+  if (!refs.length) return;
+  const { error } = await admin.from('whatsapp_identidades').delete().eq('studio_id', studioId).in('contacto_ref', refs);
+  if (error) throw new Error(`whatsapp: anular identidades: ${error.message}`);
 }
 
 async function fichaVigente(admin: SupabaseClient, studioId: string, socioId: string): Promise<Socia | null> {

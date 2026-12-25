@@ -5320,6 +5320,7 @@ export interface RowWhatsappIdentidades {
   socio_id: string;
   origen: string;
   fichas_numero: string[] | null;
+  vista_en: string;
   creada_en: string;
 }
 
@@ -14778,6 +14779,7 @@ export type WhatsappIdentidadesInsert = {
   socio_id?: string | null;
   origen?: string | null;
   fichas_numero?: string[] | null | null;
+  vista_en?: string | null;
   creada_en?: string | null;
 }
 
@@ -14787,6 +14789,7 @@ export type WhatsappIdentidadesUpdate = {
   socio_id?: string | null;
   origen?: string | null;
   fichas_numero?: string[] | null | null;
+  vista_en?: string | null;
   creada_en?: string | null;
 }
 

@@ -22,9 +22,9 @@ import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
 import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
-import { contactoDeMensaje, refsDeBusqueda, type ContactoWebhook } from '@/lib/whatsapp-chat/contacto';
+import { contactoDeMensaje, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappAutorizadas } from '@/lib/whatsapp-chat/interruptor';
-import { reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { anularPorAvisoDeMeta, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
 import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import type { EcoMensaje } from '@/lib/whatsapp-chat/pausa';
 import { anotarEntregado } from '@/lib/whatsapp-chat/contador-servidor';
@@ -205,6 +205,16 @@ export async function POST(req: NextRequest) {
             : { ok: true },
         );
         await marcarWebhookProcesado(admin, clave);
+      }
+
+      // Cambio de número o de usuario (aviso de sistema de Meta): la confirmación anterior deja de valer. Antes de contestar el
+      // 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se avisa y la caducidad sigue ahí.
+      if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
+        try {
+          await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => refsAnuladasPorAviso(m as MensajeSistema)));
+        } catch (e) {
+          Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
+        }
       }
 
       // Mensajes entrantes: solo si el estudio encendió el chat de reservas. Cada mensaje se reclama por su id (Meta

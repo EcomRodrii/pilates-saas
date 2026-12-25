@@ -27,6 +27,8 @@ create table if not exists public.whatsapp_identidades (
   -- Solo teléfono: las fichas que tenían ese número al usarse por primera vez tras confirmar (null = aún sin anotar). Si
   -- cambian, se vuelve a pedir el enlace.
   fichas_numero text[],
+  -- Último mensaje (o la confirmación): la de solo teléfono caduca por inactividad.
+  vista_en     timestamptz not null default now(),
   creada_en    timestamptz not null default now(),
   primary key (studio_id, contacto_ref)
 );
@@ -241,7 +243,7 @@ begin
   if v_existente is not null and v_existente <> p_socio_id then return 'CONTACTO_YA_VINCULADO'; end if;
   insert into public.whatsapp_identidades (studio_id, contacto_ref, socio_id, origen)
   values (p_studio_id, v.contacto_ref, p_socio_id, 'vinculacion')
-  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion', fichas_numero = null, creada_en = now()
+  on conflict (studio_id, contacto_ref) do update set socio_id = excluded.socio_id, origen = 'vinculacion', fichas_numero = null, vista_en = now(), creada_en = now()
     where whatsapp_identidades.origen <> 'vinculacion' or whatsapp_identidades.socio_id = excluded.socio_id
        or whatsapp_identidades.contacto_ref like 'tel:%';
   -- Otra petición confirmó ese contacto para otra ficha entre la comprobación y aquí.

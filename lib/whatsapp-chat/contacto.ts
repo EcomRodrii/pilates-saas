@@ -51,3 +51,21 @@ export function refsDeBusqueda(c: Contacto): string[] {
  */
 export const vinculosFiables = <T extends { origen?: unknown }>(filas: readonly T[]): T[] =>
   filas.filter((f) => f.origen === 'vinculacion');
+
+/** El aviso de sistema de Meta por cambio de número o de identificador (BSUID). Ver docs/WHATSAPP-RESERVAS.md. */
+export interface MensajeSistema {
+  from?: string;
+  type?: string;
+  system?: { type?: string; wa_id?: string; user_id?: string; previous_user_id?: string };
+}
+
+/**
+ * Las referencias cuya confirmación deja de valer con ese aviso: todas las que nombra, las de antes y las de ahora (volver a
+ * confirmar es un toque). Vacío si el mensaje no es uno de esos dos avisos.
+ */
+export function refsAnuladasPorAviso(m: MensajeSistema): string[] {
+  if (m.type !== 'system' || (m.system?.type !== 'user_changed_number' && m.system?.type !== 'user_changed_user_id')) return [];
+  const telefonos = [m.from, m.system.wa_id].map((t) => (t ? telefonoE164(t) : null)).filter((t): t is string => !!t).map(refTelefono);
+  const bsuids = [m.system.previous_user_id, m.system.user_id].filter((b): b is string => !!b && BSUID_VALIDO.test(b)).map(refBsuid);
+  return [...new Set([...telefonos, ...bsuids])];
+}
