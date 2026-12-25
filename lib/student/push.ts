@@ -12,6 +12,7 @@
 // sistema de push.
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
+import { supabasePortal } from '@/lib/db/supabase-portal';
 import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
 import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
@@ -217,7 +218,10 @@ async function soltarLoAjeno(usuario: string, auth: Record<string, string>, prop
 
 /** Para las entradas de clientes sin app de estudio (/reservar, /app). */
 export async function alEntrarEnClientes(): Promise<void> {
-  const auth = await portalAuthHeader();
+  // La sesión, sin `portalAuthHeader`: ese avisa de «otra cuenta», en /reservar eso
+  // relanza a quien nos llama y la pantalla se quedaba cargando sin fin.
+  const { data: { session } } = await supabasePortal.auth.getSession();
+  const auth: Record<string, string> = session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {};
   const usuario = usuarioDe(auth);
   if (!usuario) return;
   if (esAppNativa()) await cortarPushNativoAjeno(usuario);
