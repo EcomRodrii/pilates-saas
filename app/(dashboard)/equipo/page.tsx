@@ -58,7 +58,7 @@ import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { BotonVivo, PantallaVacia, colorDeOcupacion } from '@/components/dashboard/vivo';
 import { BOTON_BORDE, BOTON_MENU, PestanasVivas } from '@/components/dashboard/vivo-seccion';
 import { CifrasEquipo, SemanaDelEquipo } from '@/components/equipo/resumen-equipo';
-import { queImparten } from '@/lib/equipo';
+import { fichaConEseCorreo, queImparten } from '@/lib/equipo';
 
 type FiltroEstadoEquipo = FiltroEstado;
 
@@ -464,20 +464,33 @@ export default function EquipoPage() {
     });
   }
 
+  // Alta con el correo de alguien que está de baja: no se crea una segunda ficha, se reactiva la suya.
+  const conEseCorreo = modal === 'nuevo' ? fichaConEseCorreo(instructores, form.email) : null;
+  const deBaja = conEseCorreo && conEseCorreo.activo === false ? conEseCorreo : null;
+
   async function guardar() {
     if (!form.nombre.trim()) return;
     const fields = fichaDesdeForm(form);
     if (modal === 'nuevo') {
       setGuardando(true);
       setErrorGuardar('');
-      const res = await addInstructor({ ...fields, authUserId: null }, form.tempId);
+      // Al reactivar va el rol elegido ahora, no el que tuviera antes. El nombre y los demás datos se
+      // quedan como estaban: el historial es de esa persona y el correo podría haberlo heredado otra.
+      const res = deBaja
+        ? await updateInstructor(deBaja.id, {
+          activo: true, rol: fields.rol,
+          ...(fields.rol === 'INSTRUCTOR' ? { daClases: true } : {}),
+        })
+        : await addInstructor({ ...fields, authUserId: null }, form.tempId);
       setGuardando(false);
       if (!res.ok) { setErrorGuardar(res.error); return; }
-      if (fields.email && invitarAhora) {
-        const inv = await invitarAlEquipo(form.tempId);
-        if ('ok' in inv) showToast(`${fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
+      if (deBaja && (deBaja.authUserId || !invitarAhora)) {
+        showToast(`${deBaja.nombre} vuelve a estar en tu equipo, con su historial`);
+      } else if (fields.email && invitarAhora) {
+        const inv = await invitarAlEquipo(deBaja?.id ?? form.tempId);
+        if ('ok' in inv) showToast(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
         // Medio fallo: la ficha sí, la invitación no. Hay algo que hacer: en rojo.
-        else showToastError(`${fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
+        else showToastError(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
       } else if (fields.email && fields.rol === 'INSTRUCTOR') {
         // Desde el 15-sep-2026 una instructora con correo no necesita la
         // invitación: entrando en la app del estudio con ese correo verificado
@@ -854,7 +867,7 @@ export default function EquipoPage() {
               className={cn(botonPrincipal, 'sm:flex-none')}
             >
               {guardando ? <Loader2 size={14} className="animate-spin" /> : null}
-              {guardando ? 'Guardando…' : 'Guardar'}
+              {guardando ? 'Guardando…' : deBaja ? 'Reactivar su ficha' : 'Guardar'}
             </button>
           </>
         }
@@ -900,6 +913,12 @@ export default function EquipoPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo label="Email">
               <input id={`${uid}-2`} aria-label="Email" className={campoCls} value={form.email} placeholder="maria@tentare.es" onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+              {deBaja && (
+                <p role="status" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-4 text-warning">
+                  <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                  {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial y, si tenía cuenta, vuelve a entrar con ella. Si es otra persona, usa otro correo.
+                </p>
+              )}
               {modal === 'editar' && editId && accesoSeReinicia(editId, form.email.trim() || null) && (
                 <p role="note" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-4 text-warning">
                   <AlertTriangle size={12} className="mt-0.5 shrink-0" />

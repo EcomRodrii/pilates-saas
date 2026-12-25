@@ -10,6 +10,7 @@ import { ETIQUETA_ROL, puedeActivarAccesoDelRol, rolesQuePuedeAsignar } from '@/
 import { DESCRIPCION_ROL, ROLES_EN_ORDEN } from '@/lib/usuarios/roles';
 import { invitarAlEquipo } from '@/lib/api-client';
 import { ERROR_RED } from '@/lib/errores';
+import { fichaConEseCorreo } from '@/lib/equipo';
 import type { Rol } from '@/lib/types';
 import { cn, uid } from '@/lib/utils';
 
@@ -34,12 +35,27 @@ export default function NuevoUsuarioPage() {
   const puedeInvitar = rol !== null && puedeActivarAccesoDelRol(datos.yo.rol, rol);
   const completo = nombre.trim() !== '' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && rol !== null;
 
+  // Con el correo de alguien que está de baja no se crea otra ficha: se reactiva la suya.
+  const conEseCorreo = creada ? null : fichaConEseCorreo(datos.usuarios, email);
+  const deBaja = conEseCorreo?.estado === 'DE_BAJA' ? conEseCorreo : null;
+
   async function enviar() {
     if (!completo) return;
     setGuardando(true);
     setError(null);
     let ficha = creada;
-    if (!ficha) {
+    if (!ficha && deBaja) {
+      // Con el rol elegido ahora: no se le devuelve el que tuviera antes.
+      // Una ficha que fue de recepción nace sin dar clases: como instructor tiene que darlas.
+      // El nombre se queda como estaba: el historial es de esa persona.
+      const changes = { activo: true, rol, ...(rol === 'INSTRUCTOR' ? { daClases: true } : {}) };
+      const r = await pedirUsuarios('/api/equipo', { method: 'PATCH', body: { id: deBaja.id, changes } });
+      if (!r.ok) { setGuardando(false); setError(r.error); return; }
+      // Con cuenta, o con el acceso quitado, no hay invitación que mandar: se sigue en su ficha.
+      if (deBaja.conCuenta || deBaja.accesoBloqueado) { router.push(`/configuracion/usuarios/${deBaja.id}`); return; }
+      ficha = deBaja.id;
+      setCreada(deBaja.id);
+    } else if (!ficha) {
       const nueva = `ins-${uid()}`;
       const r = await pedirUsuarios('/api/equipo', {
         method: 'POST',
@@ -103,10 +119,16 @@ export default function NuevoUsuarioPage() {
           </label>
         </div>
 
+        {deBaja && (
+          <p className={cn(TARJETA, 'p-4', TEXTO)} data-testid="ficha-de-baja">
+            {deBaja.nombre} ya tiene ficha con ese correo y está de baja. Si es la misma persona, reactívala: conserva su nombre, sus clases y su historial y, si tenía cuenta, vuelve a entrar con ella. Si es otra persona, usa otro correo.
+          </p>
+        )}
+
         {error && <p role="alert" className="text-[length:var(--pn-letra,0.8125rem)] text-destructive">{error}</p>}
         <div className="flex justify-end">
           <button type="submit" className={BOTON_PRINCIPAL} disabled={!completo || guardando}>
-            {guardando ? 'Guardando…' : creada ? 'Reintentar invitación' : 'Agregar'}
+            {guardando ? 'Guardando…' : creada ? 'Reintentar invitación' : deBaja ? 'Reactivar su ficha' : 'Agregar'}
           </button>
         </div>
       </form>
