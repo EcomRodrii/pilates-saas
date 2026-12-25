@@ -136,7 +136,8 @@ export async function vistaPrevia(
   const previa = await stripe.invoices.createPreview({
     customer: e.customerId,
     subscription: e.subscriptionId,
-    subscription_details: { items, proration_behavior: 'create_prorations' },
+    // Los mismos valores que al aplicar el cambio, o la cifra enseñada no sería la cobrada.
+    subscription_details: { items, proration_behavior: e.cambio === 'anual' ? 'always_invoice' : 'create_prorations' },
   });
   return respuesta(200, { ...resumenDeVistaPrevia(previa, e.cambio === 'anual' ? 'ahora' : 'proxima_factura', isoDe(lectura.finPeriodoUnix)) });
 }
@@ -156,7 +157,8 @@ export async function cambiarAAnual(
     if (!items) return respuesta(409, { error: SIN_ITEMS, codigo: 'revisar' });
 
     await stripe.subscriptions.update(e.subscriptionId, {
-      items, proration_behavior: 'create_prorations', payment_behavior: 'error_if_incomplete',
+      // `always_invoice`: la diferencia se factura y se cobra ahora, no en la renovación.
+      items, proration_behavior: 'always_invoice', payment_behavior: 'error_if_incomplete',
     });
 
     // Lo que hay AHORA en Stripe, no lo que creemos haber hecho.

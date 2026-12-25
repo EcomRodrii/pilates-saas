@@ -83,6 +83,7 @@ test('vista previa de anual: pide a Stripe la factura con los precios anuales, c
   assert.deepEqual(r.body, { cuando: 'ahora', fecha: null, importeCents: 25100, lineas: [{ descripcion: 'Crédito', importeCents: -1500 }, { descripcion: 'Plan anual', importeCents: 26600 }] });
   assert.equal(g.previas.length, 1);
   assert.deepEqual((g.previas[0]!.subscription_details as { items: unknown }).items, [{ id: 'li_0', price: 'base_a' }]);
+  assert.equal((g.previas[0]!.subscription_details as { proration_behavior: string }).proration_behavior, 'always_invoice');
   assert.equal(g.updates.length, 0, 'una vista previa no escribe');
 });
 
@@ -132,7 +133,7 @@ test('pasar a anual: UNA actualización con prorrateo y `error_if_incomplete`, y
   const r = await cambiarAAnual(f.stripe, E);
   assert.deepEqual(r, { status: 200, body: { ok: true, intervalo: 'anual' } });
   assert.equal(f.updates.length, 1);
-  assert.deepEqual(f.updates[0], { items: [{ id: 'li_0', price: 'base_a' }], proration_behavior: 'create_prorations', payment_behavior: 'error_if_incomplete' });
+  assert.deepEqual(f.updates[0], { items: [{ id: 'li_0', price: 'base_a' }], proration_behavior: 'always_invoice', payment_behavior: 'error_if_incomplete' });
   assert.equal(f.sub.items.data[0]!.price?.id, 'base_a');
 });
 
