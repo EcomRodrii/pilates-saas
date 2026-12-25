@@ -27,7 +27,7 @@ import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
-import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
+import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import {
   metadataVolatilEmbebida, parametrosClienteInvitada, parametrosPaymentIntentEmbebido, type DatosCompraEmbebida,
@@ -288,7 +288,7 @@ export async function POST(req: NextRequest) {
   // ya lo normalizaba y los parámetros no: otra pestaña con «Maria@…» en vez de
   // «maria@…» era el mismo intento con otros parámetros → `idempotency_error` → sin
   // poder pagar esa clase en 24 h.
-  const socioEmail = typeof body.socioEmail === 'string' && body.socioEmail.trim()
+  let socioEmail = typeof body.socioEmail === 'string' && body.socioEmail.trim()
     ? body.socioEmail.trim().toLowerCase()
     : null;
   // Teléfono: saneado pero NO bloqueante — a diferencia del email (que decide
@@ -357,12 +357,14 @@ export async function POST(req: NextRequest) {
     const usuario = conPaso.usuario;
     emailDeSesion = usuario.email?.toLowerCase() ?? null;
     socioId = await socioAutenticado(usuario.userId, body.studioId);
-    if (!socioId) {
+    // Sin ficha y sin `socioId` en el body, y CON clase, es la visitante que acaba de confirmar su correo: sigue
+    // como invitada. Sin clase no se admite.
+    if (!socioId && (body.socioId || !body.sesionId)) {
       return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
     }
     // Con ficha: si el estudio pide sus preguntas y le falta alguna, no se cobra.
     // Sin ficha (invitada) no hay a quién preguntar: se le pedirán al entrar.
-    const sinPreguntas = await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar');
+    const sinPreguntas = socioId ? await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar') : null;
     if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
   }
   // Ficha nueva (invitada) sin declaración de edad en un estudio que la exige: no se cobra.
@@ -399,6 +401,18 @@ export async function POST(req: NextRequest) {
       ));
     }
   }
+
+  // Un bono sin ficha solo se vende al correo demostrado (el de su sesión); la clase suelta sigue sin cuenta.
+  if (!socioId && plan.tipo === 'BONO') {
+    const correo = emailDeSesion;
+    if (correo && (!socioEmail || socioEmail === correo)) {
+      socioEmail = correo;
+    } else if (bonoExigeCorreo(plan, body.sesionId)) {
+      return conCorsWidget(req, NextResponse.json(BONO_SIN_CORREO, { status: 409 }));
+    }
+  }
+  // Bono con identidad demostrada: su ficha, o el correo de su sesión.
+  const bonoIdentificado = plan.tipo === 'BONO' && !!(socioId || (emailDeSesion && emailDeSesion === socioEmail));
 
   // «Clase de prueba»: solo junto a una clase, nunca a 0 € por Stripe y solo
   // para quien la estrena (lib/billing/clase-prueba.ts, el mismo dueño que su
@@ -524,7 +538,7 @@ export async function POST(req: NextRequest) {
 
   // Un bono ya cobrado y sin entregar (app o web, de esta clase o de otra) se dice aquí, antes de mirar la plaza, el
   // cupo o la matrícula: darían «agotado» a quien ya ha pagado.
-  if (socioId && plan.tipo === 'BONO') {
+  if (bonoIdentificado) {
     const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
       studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailDeSesion, sesionClaseId: body.sesionId ?? null, compraSinClase: !body.sesionId,
     });
@@ -632,7 +646,7 @@ export async function POST(req: NextRequest) {
   // Una cuota, un solo cobro entre la app y la web (I-033, lib/billing/cuota-un-solo-cobro.ts): si ya pagó una sin
   // entregar no se abre otra, y antes de dar un client_secret se cierra cualquier otro cobro de cuota suyo.
   const esCobroDeCuota = !!socioId && plan.tipo === 'MENSUAL';
-  const esCobroDeBono = !!socioId && plan.tipo === 'BONO';
+  const esCobroDeBono = bonoIdentificado;
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   const cobros = cobrosDeApp(admin, stripe, stripeAccount, body.studioId);
   const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {

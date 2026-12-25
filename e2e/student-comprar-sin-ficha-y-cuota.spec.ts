@@ -16,14 +16,14 @@ const YA_ACTIVA = 'Ya tienes esta cuota activa: no hace falta que la pagues otra
 
 test.describe.configure({ timeout: 150_000 });
 
-async function montar(page: Page, o: { conFicha: boolean; checkout: { status?: number; body: unknown } }) {
+async function montar(page: Page, o: { conFicha: boolean; checkout: { status?: number; body: unknown }; plan?: object }) {
   await sembrarSociaLista(page);
   await encenderDisenoNuevo(page);
   const c = { altas: 0, checkout: [] as Record<string, unknown>[] };
   let ficha = o.conFicha;
   const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown> | unknown[]>;
   Object.assign(f.studio as Record<string, unknown>, { stripeAccountId: 'acct_test_123' });
-  f.planesTarifa = [CUOTA];
+  f.planesTarifa = [o.plan ?? CUOTA];
   // Los page.route propios, SIEMPRE después del andamiaje (gana el último registrado).
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json(ficha ? f : { ...f, socia: null })));
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill(json({ items: [], unread: 0 })));
@@ -79,4 +79,44 @@ test('cuota ya activa: se dice, y no se abre ningún formulario de pago', async 
   await expect(compra.getByTestId('fase-pagando')).toHaveCount(0);
   expect(c.checkout).toHaveLength(1);
   expect(await elementosStripe(page)).toBe(0);
+});
+
+test('bono con código y Bizum: si el total es otro, se dice, no se sale a pagar y al volver a pulsar se confirma ese', async ({ page }) => {
+  const bono = { id: 'plan-bono', studioId: STUDIO_ID, nombre: 'Bono 8 sesiones', tipo: 'BONO', sesiones: 8, precio: 70, activo: true };
+  await montar(page, { conFicha: true, plan: bono, checkout: { body: {
+    clientSecret: 'pi_3BonoE2E000001_secret_x', importe: 56, descuento: 14, codigoAplicado: true, matricula: 0, total: 56,
+  } } });
+  await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => r.fulfill(json({ ok: true, descuento: 14 })));
+  const bizum: Record<string, unknown>[] = [];
+  await page.route((u) => u.pathname === '/api/stripe/checkout', (r) => {
+    bizum.push(r.request().postDataJSON() as Record<string, unknown>);
+    // La segunda va sin `url`: la pantalla no navega fuera y basta con mirar lo que se ha mandado.
+    return r.fulfill(bizum.length === 1
+      ? json({ codigo: 'total-cambiado', totalCentimos: 6300, error: 'El total es ahora 63 €.' }, 409)
+      : json({ error: 'Stripe de prueba' }, 500));
+  });
+  let salidas = 0;
+  await page.route('https://checkout.stripe.com/**', (r) => { salidas += 1; return r.abort(); });
+
+  await comprarCuota(page).click({ timeout: 60_000 });
+  const compra = page.getByRole('dialog', { name: `Comprar ${bono.nombre}` });
+  await compra.getByRole('textbox', { name: 'Código de descuento' }).fill('VERANO', { timeout: 30_000 });
+  await compra.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(compra.getByTestId('codigo-resultado')).toContainText('Código aplicado', { timeout: 15_000 });
+  await compra.getByRole('button', { name: 'Continuar al pago' }).click();
+
+  const pagarConBizum = compra.getByRole('button', { name: 'Pagar con Bizum' });
+  await expect(pagarConBizum).toBeVisible({ timeout: 30_000 });
+  const condiciones = compra.getByRole('checkbox');
+  if (await condiciones.count()) await condiciones.check();
+  await pagarConBizum.click({ timeout: 30_000 });
+
+  await expect(compra.getByTestId('bizum-total-cambiado')).toContainText(/63(,00)?\s€/, { timeout: 15_000 });
+  expect(bizum).toHaveLength(1);
+  expect(bizum[0]).toMatchObject({ planId: bono.id, codigoDescuento: 'VERANO', bizum: true, totalMostradoCentimos: 5600 });
+  expect(salidas).toBe(0);
+
+  await pagarConBizum.click();
+  await expect.poll(() => bizum.length, { timeout: 15_000 }).toBe(2);
+  expect(bizum[1]).toMatchObject({ codigoDescuento: 'VERANO', totalMostradoCentimos: 6300 });
 });

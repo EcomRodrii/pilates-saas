@@ -189,9 +189,11 @@ test('lo volátil nunca pasa de lo que Stripe admite por valor', () => {
 test('el email se normaliza UNA vez en las dos rutas y es el mismo en la clave y en los parámetros', () => {
   for (const ruta of ['app/api/public/checkout-embebido/route.ts', 'app/api/stripe/checkout/route.ts']) {
     const s = sinComentarios(leer(ruta));
-    assert.match(s, /const socioEmail = typeof body\.socioEmail === 'string' && body\.socioEmail\.trim\(\)\s*\? body\.socioEmail\.trim\(\)\.toLowerCase\(\)\s*: null;/, ruta);
+    assert.match(s, /(?:const|let) socioEmail = typeof body\.socioEmail === 'string' && body\.socioEmail\.trim\(\)\s*\? body\.socioEmail\.trim\(\)\.toLowerCase\(\)\s*: null;/, ruta);
     // Fuera de la validación y de la normalización, nadie vuelve a leer el email crudo.
-    const resto = s.replace(/const socioEmail = typeof body\.socioEmail[\s\S]*?: null;/, '')
+    // Lo único que puede sustituirlo después: el correo de la sesión, ya en minúsculas.
+    assert.doesNotMatch(s, /\bsocioEmail = (?!typeof body\.socioEmail|correo;)/, ruta);
+    const resto = s.replace(/(?:const|let) socioEmail = typeof body\.socioEmail[\s\S]*?: null;/, '')
       .replace(/if \(body\.socioEmail != null && !EMAIL_RE\.test\(body\.socioEmail\.trim\(\)\)\)/, '');
     assert.doesNotMatch(resto, /body\.socioEmail/, ruta);
   }

@@ -1,6 +1,6 @@
 'use client';
 
-// Antes de cobrar una cuota a quien no tiene sesión: confirmar con el código de 6 cifras que el correo es suyo (I-033).
+// Antes de cobrar una cuota o un bono a quien no tiene sesión: confirmar con el código de 6 cifras que el correo es suyo (I-033).
 // No es un alta en el estudio: ni contraseña ni ficha (Auth sí guarda el correo confirmado). Hasta confirmarlo el servidor no mira ninguna ficha, así que la pantalla
 // hace lo mismo tenga o no tenga cuenta ese correo.
 
@@ -10,14 +10,15 @@ import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
 
 type Envio = { ok: true } | { error: string };
 
-export function ConfirmarCorreoCuota({ planNombre, enviar, onConfirmado, radio }: {
+export function ConfirmarCorreoCuota({ planNombre, enviar, onConfirmado, radio, correoInicial }: {
   planNombre: string;
+  correoInicial?: string;
   enviar: (correo: string, captchaToken?: string) => Promise<Envio>;
   /** Con la sesión ya abierta para ese correo (en minúsculas, como la compara el cobro). */
   onConfirmado: (correo: string) => void;
   radio: number | string;
 }) {
-  const [correo, setCorreo] = useState('');
+  const [correo, setCorreo] = useState(correoInicial ?? '');
   const [enviado, setEnviado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');

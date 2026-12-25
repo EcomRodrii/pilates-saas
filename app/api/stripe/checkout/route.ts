@@ -22,11 +22,13 @@ import {
   type PeticionCheckout,
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
-import { cerrarCobrosAnterioresDeCuota } from '@/lib/billing/cuota-un-solo-cobro';
+import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
+import { totalHaCambiado } from '@/lib/billing/comprobacion-codigo';
+import { formatEuro } from '@/lib/utils';
 import { esSociaNueva } from '@/lib/billing/socia-nueva';
 import { rechazoCompraPrueba } from '@/lib/billing/clase-prueba';
 import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
@@ -167,6 +169,8 @@ export async function POST(req: NextRequest) {
     // nunca al cobro de un recibo ya generado — el importe de un recibo
     // viene fijado por reglas de facturación anteriores, no de marketing.
     codigoDescuento?: string;
+    /** El total que la pantalla enseñaba al pedir el pago. Si el calculado es otro, no se abre: 409 `total-cambiado`. */
+    totalMostradoCentimos?: number;
     // "Pagar y reservar sin login previo" con Bizum: el fallback de Bizum
     // (docs/reserva-sin-login-diseno.md §4.1, mismo patrón que el fallback de
     // Modo B en usar-datos-widget.ts) reutiliza ESTE endpoint tras un intento
@@ -244,7 +248,7 @@ export async function POST(req: NextRequest) {
   // Normalizado UNA vez y el MISMO en la clave de idempotencia (`claveCheckoutPlanModoA`
   // ya lo normalizaba) y en los parámetros de la sesión (`customer_email`): con otras
   // mayúsculas, el mismo intento iba con otros parámetros → `idempotency_error`.
-  const socioEmail = typeof body.socioEmail === 'string' && body.socioEmail.trim()
+  let socioEmail = typeof body.socioEmail === 'string' && body.socioEmail.trim()
     ? body.socioEmail.trim().toLowerCase()
     : null;
 
@@ -528,6 +532,25 @@ export async function POST(req: NextRequest) {
         ));
       }
     }
+    // Un bono sin ficha solo se vende al correo demostrado (el de su sesión): con él hay clave y guarda de un solo cobro.
+    // Sin confirmar solo pasa lo que es una clase suelta o de prueba (`bonoExigeCorreo`).
+    if (!socioId && plan.tipo === 'BONO') {
+      const correo = (await verificarUsuarioSupabase(req))?.email.toLowerCase() ?? null;
+      if (correo && (!socioEmail || socioEmail === correo)) {
+        socioEmail = correo;
+        emailConfirmadoDeCuota = correo;
+      } else if (bonoExigeCorreo(plan, body.sesionId)) {
+        return conCorsWidget(req, NextResponse.json(BONO_SIN_CORREO, { status: 409 }));
+      }
+    }
+    // Gemelo de checkout-embebido: un bono ya cobrado y sin entregar se dice antes que nada de lo que daría otra
+    // respuesta (código, plaza, cupo o matrícula). La web no confirma plazas con un `pi` ajeno: solo recibe el aviso.
+    if ((socioId || emailConfirmadoDeCuota) && plan.tipo === 'BONO') {
+      const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
+        studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailConfirmadoDeCuota, sesionClaseId: null,
+      });
+      if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
+    }
     // «Clase de prueba»: la MISMA puerta que su gemelo /api/public/checkout-embebido.
     const rechazoPrueba = await rechazoCompraPrueba(admin, {
       studioId: body.studioId, plan: { es_prueba: plan.es_prueba, precio: plan.precio },
@@ -579,9 +602,8 @@ export async function POST(req: NextRequest) {
     // Auditoría vs Momence: canje de código de descuento, solo en compra de
     // plan. El servidor SIEMPRE recalcula — el texto del código es lo único
     // que viaja del cliente, el importe final sale de aquí, nunca del body.
-    // Un código inválido/caducado/agotado no bloquea la compra: se ignora en
-    // silencio y se cobra el precio de catálogo (mismo criterio que el POS
-    // congelado, que tampoco impedía la venta por un código malo).
+    // Un código inválido/caducado/agotado no se cobra a precio entero sin decirlo: 409 `codigo-no-valido`, sin
+    // abrir nada, y quien paga decide si sigue sin él.
     // Sin códigos sobre una prueba: ya es la oferta de bienvenida.
     if (body.codigoDescuento && plan.es_prueba !== true) {
       const { data: codigosRaw } = await admin
@@ -598,11 +620,17 @@ export async function POST(req: NextRequest) {
       // Con la primera cuota ya prorrateada, un código que la dejara por debajo del mínimo de Stripe (o a 0 €)
       // tumbaría una compra que sin él sale: se ignora (como cualquier código que no vale) y se paga la cuota de hoy.
       const dejaMuyBajo = cuotaProrrateada !== null && Math.round((importe - (resultado.ok ? resultado.descuento : 0)) * 100) < 50;
-      if (resultado.ok && !dejaMuyBajo) {
-        importe = Math.max(0, Math.round((importe - resultado.descuento) * 100) / 100);
-        const codigoAplicado = codigos.find(c => c.codigo.trim().toUpperCase() === body.codigoDescuento!.trim().toUpperCase());
-        if (codigoAplicado) metadata.codigoDescuentoId = codigoAplicado.id;
+      // Aquí se salta a Stripe sin pantalla intermedia: ignorar el código era cobrar el precio entero sin decirlo.
+      if (!resultado.ok || dejaMuyBajo) {
+        const motivo = resultado.ok ? 'no se puede aplicar a una primera cuota con parte proporcional tan baja' : resultado.motivo;
+        return conCorsWidget(req, NextResponse.json(
+          { error: `${motivo}. Quita el código para pagar sin descuento: no te hemos cobrado nada.`, codigo: 'codigo-no-valido' },
+          { status: 409 },
+        ));
       }
+      importe = Math.max(0, Math.round((importe - resultado.descuento) * 100) / 100);
+      const codigoAplicado = codigos.find(c => c.codigo.trim().toUpperCase() === body.codigoDescuento!.trim().toUpperCase());
+      if (codigoAplicado) metadata.codigoDescuentoId = codigoAplicado.id;
     }
 
     // P-1 (auditoría 26ª pasada): la matrícula se cobra la PRIMERA vez que
@@ -632,14 +660,6 @@ export async function POST(req: NextRequest) {
     // flujo): las dos puertas de cobro tienen que estar de acuerdo en qué
     // clase es reservable, porque el webhook de esta puerta (más abajo)
     // también va a intentar reservarla.
-    // Gemelo de checkout-embebido: un bono ya cobrado y sin entregar se dice antes de mirar plaza, cupo o matrícula.
-    // La web no confirma plazas con un `pi` ajeno: solo recibe el aviso.
-    if (socioId && plan.tipo === 'BONO') {
-      const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
-        studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailConfirmadoDeCuota, sesionClaseId: null,
-      });
-      if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
-    }
     if (body.sesionId) {
       if (!socioId && !socioEmail) {
         return conCorsWidget(req, NextResponse.json({ error: 'Falta el email' }, { status: 400 }));
@@ -793,9 +813,9 @@ export async function POST(req: NextRequest) {
   // Una cuota, un solo cobro (I-033). Aquí, antes de reservar matrícula o plaza: si ya pagó una y aún no se ha
   // entregado, no se abre otra. Las demás abiertas se caducan al final, ya creada la que se devuelve.
   const esCobroDeCuota = !body.reciboId && !!body.planId && tipoPlanCobrado === 'MENSUAL';
-  // Un bono con ficha, igual: un solo cobro pagable de ESE bono entre la app y la web. Sin ficha queda fuera: falta
-  // probar de quién es el correo, y un correo escrito sin más dejaría caducar el pago de otra persona.
-  const esCobroDeBono = !body.reciboId && !!body.planId && !!socioId && tipoPlanCobrado === 'BONO';
+  // Un bono, igual: un solo cobro pagable de ESE bono entre la app y la web, con ficha o con el correo de su sesión.
+  // Sin sesión queda fuera: un correo escrito sin más dejaría caducar el pago de otra persona.
+  const esCobroDeBono = !body.reciboId && !!body.planId && !!(socioId || emailConfirmadoDeCuota) && tipoPlanCobrado === 'BONO';
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     soloEstePlan: esCobroDeBono,
@@ -840,6 +860,19 @@ export async function POST(req: NextRequest) {
       // pagaba, que es el caso más común. Ver `liberarCupoMatriculaUnaVez`.
       metadata.cupoMatriculaReservado = '1';
     }
+  }
+
+  // Nadie confirma un importe distinto del que ha visto (un código sin comprobar, la matrícula gratis que se agota):
+  // se dice el total de ahora y no se abre nada hasta que lo confirme. Los recibos tienen el importe fijado.
+  const totalCentimos = Math.round(importe * 100) + matriculaCentimos;
+  if (!body.reciboId && totalHaCambiado(body.totalMostradoCentimos, totalCentimos)) {
+    if (cupoMatriculaReservado) {
+      await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+    }
+    return conCorsWidget(req, NextResponse.json({
+      error: `El total es ahora ${formatEuro(totalCentimos / 100)}. No se te ha cobrado nada: vuelve a pulsar para confirmarlo.`,
+      codigo: 'total-cambiado', totalCentimos,
+    }, { status: 409 }));
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3001';
