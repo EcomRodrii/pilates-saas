@@ -30,7 +30,7 @@ export default function Contenido() {
       </AyudaPaso>
 
       <AyudaResultado>
-        El instructor trabaja desde la app del estudio, con esa misma cuenta: ahí pone su{' '}
+        El instructor trabaja en Tentare Manager, con esa misma cuenta: ahí pone su{' '}
         <Link href="/ayuda/instructores/disponibilidad-y-tarifas" style={{ color: 'inherit', textDecoration: 'underline' }}>disponibilidad</Link> y ve las clases que le asignes.
       </AyudaResultado>
     </>

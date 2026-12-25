@@ -194,7 +194,7 @@ export default function TiempoTrabajadoPage() {
               <p className="mt-1 text-muted-foreground">
                 Aquí verás dos cosas: las <strong>jornadas</strong> que fichan tus
                 instructores contratados (entrada al llegar, salida al irse) y las <strong>clases</strong> que da cada una,
-                que empiezan con «Empezar clase» o al pasar lista.
+                que quedan confirmadas al pasar lista.
               </p>
             </div>
           )}
@@ -329,7 +329,7 @@ export default function TiempoTrabajadoPage() {
               <li>Cada instructor ficha en Tentare Manager (Más → Fichar): la entrada al llegar y la salida al irse. Si trabaja mañana y tarde, son dos jornadas.</li>
               <li>Las horas de una jornada solo cuentan cuando se cierra. Cada jornada cuenta en el mes en que empezó.</li>
               <li><strong>Por revisar</strong>: lleva abierta más horas de las normales, casi siempre porque olvidó fichar la salida. Corrígela con la hora real; el motivo es obligatorio y queda en el historial, con quién lo cambió.</li>
-              <li><strong>Clases</strong>: el instructor empieza cada clase en la app («Empezar clase») o pasa lista. Termina sola a su hora. Si se le olvida, la app le pregunta después si la dio. Las contratadas que la dan dentro de su jornada no tienen que hacer nada.</li>
+              <li><strong>Clases</strong>: la clase queda confirmada cuando el instructor pasa lista (en Tentare Manager o en la app del estudio) o pulsa «Empezar clase» en la app del estudio. Termina sola a su hora. Si se le olvida, la app del estudio le pregunta después si la dio. Las contratadas que la dan dentro de su jornada no tienen que hacer nada.</li>
               <li><strong>Sin confirmar</strong>: terminó sin saberse si la dio. Se paga por su horario, pero no se puede confirmar su liquidación hasta que ella lo diga o la des por dada aquí.</li>
               <li><strong>Dijo no darla</strong>: no se paga. Mira quién la dio y márcala como revisada; si sí la dio, corrígela.</li>
               <li><strong>Fuera de jornada</strong>: una contratada dio la clase sin tener la jornada abierta. Corrige su jornada para que el registro cuadre.</li>
