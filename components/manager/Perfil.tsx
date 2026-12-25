@@ -11,7 +11,8 @@ import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
 import { guardarPerfil, leerPerfil, subirFoto, type PerfilPropio } from '@/lib/gestion/cliente-instructor';
 import { MAX_BIO, MAX_NOMBRE } from '@/lib/portal-instructora/editar-perfil';
-import { FOTO_PERFIL_MAX_BYTES, TIPOS_FOTO_PERFIL } from '@/lib/foto-perfil-regla';
+import { motivoFotoInvalida, TIPOS_FOTO_PERFIL } from '@/lib/foto-perfil-regla';
+import { LADO_AVATAR, redimensionarImagen } from '@/lib/imagen-cliente';
 
 type Aviso = { texto: string; mal: boolean } | null;
 
@@ -66,13 +67,20 @@ function Formulario({ inicial }: { inicial: PerfilPropio }) {
 
   const cambiarFoto = async (archivo: File | undefined) => {
     if (!archivo || subiendo) return;
-    if (!TIPOS_FOTO_PERFIL.includes(archivo.type)) { setAviso({ mal: true, texto: 'Ese formato de imagen no vale. Usa JPG, PNG o WebP.' }); return; }
-    if (archivo.size > FOTO_PERFIL_MAX_BYTES) { setAviso({ mal: true, texto: 'La imagen no puede superar 5 MB.' }); return; }
+    const malo = motivoFotoInvalida(archivo.type, null);
+    if (malo) { setAviso({ mal: true, texto: malo }); return; }
     setSubiendo(true);
     setAviso(null);
     try {
-      setFoto(await subirFoto(sesion, archivo));
-      setAviso({ mal: false, texto: 'Foto guardada' });
+      // Se reduce antes de subir (como en la app del estudio): una foto de móvil pasa de 5 MB y lleva sus metadatos.
+      const reducida = await redimensionarImagen(archivo, LADO_AVATAR);
+      const otroMalo = motivoFotoInvalida(reducida.type, reducida.size);
+      if (otroMalo) {
+        setAviso({ mal: true, texto: otroMalo });
+      } else {
+        setFoto(await subirFoto(sesion, reducida));
+        setAviso({ mal: false, texto: 'Foto guardada' });
+      }
     } catch (e) {
       fallo(e, 'No hemos podido guardar la foto.');
     }
