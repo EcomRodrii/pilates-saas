@@ -1,12 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // El recorrido rápido del alta nueva (PR-5, maqueta aprobada del 21-oct-2026,
-// «08 · El panel después»): TRES paradas la primera vez que entra en el panel,
+// «08 · El panel después»): CUATRO paradas la primera vez que entra en el panel,
 // con «Saltar» en cada una. No es la visita guiada de 43 pasos (esa queda como
 // «Visita guiada completa», opcional, decisión D3) ni la arranca.
 //
 // Las paradas señalan cosas que YA están en pantalla: la lista «Pon en marcha
-// tu estudio», el Calendario del menú (`data-tour="menu-principal"`, el mismo
-// ancla que la visita) y el WhatsApp de la esquina. Lo que no esté a la vista
+// tu estudio», el Calendario y Módulos en el menú (`data-tour="menu-principal"`,
+// el mismo ancla que la visita) y el WhatsApp de la esquina. Lo que no esté a la vista
 // (otro ancho, otra pantalla) se salta: un bocadillo apuntando a nada es peor
 // que uno menos.
 //
@@ -15,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface ParadaRecorrido {
-  id: 'lista' | 'calendario' | 'ayuda';
+  id: 'lista' | 'calendario' | 'modulos' | 'ayuda';
   titulo: string;
   texto: string;
   /** Selectores CSS, en orden: el primero que esté a la vista. */
@@ -34,6 +34,14 @@ export const PARADAS_RECORRIDO: readonly ParadaRecorrido[] = [
     titulo: '¿Dónde está mi horario?',
     texto: 'En Calendario. Ahí creas y mueves tus clases, y ves quién viene a cada una.',
     objetivos: ['[data-tour="menu-principal"] a[href="/calendario"]'],
+  },
+  {
+    // Un estudio nuevo empieza con el menú corto (lib/modulos/menu-inicial.ts): aquí se dice dónde está lo demás.
+    id: 'modulos',
+    titulo: '¿Y lo demás que hace Tentare?',
+    texto: 'En Módulos, abajo del menú. Ahí ves todo lo que hay y eliges qué sale en tu menú: añade cada cosa cuando la vayas a usar.',
+    // En el móvil Módulos está dentro del menú: se señala el botón que lo abre.
+    objetivos: ['[data-tour="menu-principal"] a[href="/explorar-funciones"]', '[data-tour="menu-principal"] button[aria-label="Abrir el menú"]'],
   },
   {
     id: 'ayuda',

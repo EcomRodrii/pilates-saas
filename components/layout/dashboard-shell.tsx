@@ -64,6 +64,7 @@ const MarcoRutaAlta = dynamic(
   { loading: () => <PanelSkeleton /> },
 );
 const AyudaDeSeccion = dynamic(() => import('@/components/guia/ayuda-de-seccion').then(m => m.AyudaDeSeccion), { ssr: false });
+const AnadirAlMenu = dynamic(() => import('@/components/modulos/anadir-al-menu').then(m => m.AnadirAlMenu), { ssr: false });
 const PrimeraVezAqui = dynamic(() => import('@/components/guia/primera-vez-aqui').then(m => m.PrimeraVezAqui), { ssr: false });
 // Los hitos de activación (primer tipo de clase, primera clase, primera tarifa)
 // para el embudo de PostHog. No pinta nada y solo se carga para la propietaria
@@ -554,6 +555,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     {shellNuevo && inicioAdaptativo === false && <AvisoEdicion />}
                     {rolResuelto && rol === 'PROPIETARIO' && PANTALLAS_CON_INVITACION.has(pathname) && <InvitacionResena />}
                     {conPrimeraVez && <PrimeraVezAqui />}
+                    <AnadirAlMenu />
                     <AyudaDeSeccion />
                     {children}
                   </>

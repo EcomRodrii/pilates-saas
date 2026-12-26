@@ -31,7 +31,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DatosClaseEmail } from '../emails/send-server.ts';
 import { EVENTOS } from '../notifications/catalog.ts';
 import type { NotificationEvent } from '../notifications/types.ts';
-import { enviarWhatsAppTexto, enviarWhatsAppPlantilla, PLANTILLA_RECORDATORIO } from '../whatsapp.ts';
+import { enviarWhatsAppTexto, enviarWhatsAppPlantilla, comprobarPlantilla } from '../whatsapp.ts';
 import { whatsappDelEstudio, type WhatsAppDelEstudio } from '../whatsapp-estudio.ts';
 import { acumuladorSalud } from '../integraciones/salud.ts';
 import { clavesDelEntorno } from '../integraciones/cifrado-credenciales.ts';
@@ -291,18 +291,26 @@ export type ResultadoWhatsApp = { ok: true } | { ok: false; error: string };
  * Reclama (sesión, socia, 'WHATSAPP') y manda. A diferencia del email, un fallo
  * NO suelta el reclamo (C-6, igual que antes): reintentar cada 15 min contra un
  * token caducado quemaría la reputación del número en Meta. `null` = ya salió.
+ *
+ * `'pendiente'` = no se ha intentado enviar (Meta no contesta sobre la plantilla, o el número aún no está activado): no se
+ * reclama, y lo vuelve a intentar cada pasada mientras dure la ventana del recordatorio (hasta 1 h 15 min antes de la clase).
  */
 export async function enviarWhatsAppRecordatorio(
   admin: SupabaseClient,
   envio: { sesionId: string; socioId: string; telefono: string; data: DatosClaseEmail; whatsapp: WhatsAppDelEstudio },
-): Promise<ResultadoWhatsApp | null> {
+): Promise<ResultadoWhatsApp | 'pendiente' | null> {
+  const w = envio.whatsapp;
+  if (w.registroPendiente) return 'pendiente';
+  if (w.plantillaRecordatorio) {
+    const p = w.plantilla('recordatorio');
+    if (p.verificar && (await comprobarPlantilla(w.token, p.verificar, p)) === 'desconocido') return 'pendiente';
+  }
   if (!(await reclamar(admin, envio.sesionId, envio.socioId, 'WHATSAPP'))) return null;
   const d = envio.data;
   const estudio = d.estudioNombre ?? 'Tentare';
+  const valores = [estudio, d.claseNombre, d.fecha, d.hora, d.sala || 'tu estudio'];
   const res = envio.whatsapp.plantillaRecordatorio
-    ? await enviarWhatsAppPlantilla(envio.whatsapp, envio.telefono, PLANTILLA_RECORDATORIO, [
-        estudio, d.claseNombre, d.fecha, d.hora, d.sala || 'tu estudio',
-      ])
+    ? await enviarWhatsAppPlantilla(envio.whatsapp, envio.telefono, envio.whatsapp.plantilla('recordatorio'), valores)
     : await enviarWhatsAppTexto(
         envio.whatsapp, envio.telefono,
         `Recordatorio · ${estudio}\nTienes ${d.claseNombre} el ${d.fecha} a las ${d.hora}${d.sala ? ` en ${d.sala}` : ''}.`,
@@ -349,7 +357,7 @@ export interface ResultadoRecordatorio {
   canales: CanalesRecordatorio;
   push: boolean;
   email: EstadoEmail | 'no';
-  whatsapp: ResultadoWhatsApp | 'ya-enviado' | 'no';
+  whatsapp: ResultadoWhatsApp | 'pendiente' | 'ya-enviado' | 'no';
   /** Le tocaba email y su ficha no tiene dirección. */
   sinEmail: boolean;
 }
@@ -663,6 +671,12 @@ export async function barrerRecordatoriosClase(
       else if (res.email === 'ya-enviado') resumen.emails.yaEnviados++;
       else if (res.email === 'fallido') resumen.emails.fallidos++;
       else if (res.email === 'omitido') resumen.emails.omitidos++;
+      // Pendiente: se anota en la salud (que la propietaria lo vea), sin contarlo como envío fallido.
+      if (res.whatsapp === 'pendiente') {
+        let acc = saludPorStudio.get(ses.studio_id);
+        if (!acc) { acc = acumuladorSalud(); saludPorStudio.set(ses.studio_id, acc); }
+        acc.anota({ ok: false, error: 'WhatsApp pendiente: el recordatorio se reintentará antes de la clase.' });
+      }
       if (typeof res.whatsapp === 'object') {
         let acc = saludPorStudio.get(ses.studio_id);
         if (!acc) { acc = acumuladorSalud(); saludPorStudio.set(ses.studio_id, acc); }

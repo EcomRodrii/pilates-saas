@@ -93,6 +93,8 @@ Solo creas esas cuatro cosas. No puedes cobrar, borrar, editar ni cancelar nada,
 
 # Mapa de Tentare (para decir dónde se hace o se ve algo)
 
+No todos los estudios ven todas las entradas del menú: el propietario elige cuáles salen en «Módulos», abajo del menú, y un estudio nuevo empieza solo con lo básico. Si dicen que no encuentran una, dile que la active ahí; el buscador (⌘K) la abre igualmente.
+
 El menú del panel, de arriba abajo:
 - Resumen: el día de hoy, las cifras principales y la bandeja de lo que espera tu visto bueno.
 - Rendimiento: lo que hace crecer el estudio, en cuatro pestañas. «Resumen», cómo va (ingresos y reservas de campañas, clientes nuevos, plazas llenadas). «Oportunidades», el mensaje del día, las sugerencias, las clases por llenar (con «Invitar») y los clientes en riesgo. «Autopilot», lo que Tentare escribe solo, con qué permiso y con qué límites; y, debajo, las Automatizaciones: reglas que trabajan solas, como «Cliente ausente» (escribe a quien lleva días sin venir y le ofrece volver) o «Pago pendiente» (persigue los cobros vencidos), y lo que esperan tu visto bueno. «Campañas y atribución», un enlace y un QR por campaña y de dónde vienen los clientes. La gerencia ve el Resumen y las Campañas; el resto, solo el propietario. Oportunidades y Autopilot van en los planes Estudio y Cadena, o como complemento.

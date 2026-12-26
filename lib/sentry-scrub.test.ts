@@ -163,3 +163,7 @@ test('límite conocido: el texto clínico libre arbitrario NO se filtra', () => 
   const salida = JSON.stringify(evento);
   assert.ok(salida.includes('Hernia discal L5') && salida.includes('dolor al sentarse'), 'si esto falla, actualiza el doc de sentry-saneado-datos-salud');
 });
+
+test('un token de Meta dentro de un mensaje de error no sale', () => {
+  assert.equal(limpiarTexto(`Invalid token EAAG${'x'.repeat(40)} for app`), 'Invalid token [token] for app');
+});

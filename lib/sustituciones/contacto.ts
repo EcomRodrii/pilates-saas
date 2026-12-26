@@ -7,7 +7,7 @@ import {
   enviarEmailContactoSustituta,
   enviarEmailAlertaPropietaria,
 } from '@/lib/sustituciones/email';
-import { enviarWhatsAppTexto, enviarWhatsAppPlantilla, PLANTILLA_SUSTITUCION } from '@/lib/whatsapp';
+import { enviarWhatsAppTexto, enviarWhatsAppPlantilla } from '@/lib/whatsapp';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { emailDeLaPropietaria } from '@/lib/notifications/recipients';
 import { acumuladorSalud } from '@/lib/integraciones/salud';
@@ -266,7 +266,7 @@ export async function recordatorioPorMensaje(
   };
 
   const res = whatsapp.plantillaSustitucion
-    ? await enviarWhatsAppPlantilla(whatsapp, cand.telefono, PLANTILLA_SUSTITUCION, parametrosNudgeCandidata(datos))
+    ? await enviarWhatsAppPlantilla(whatsapp, cand.telefono, whatsapp.plantilla('sustitucion'), parametrosNudgeCandidata(datos))
     : await enviarWhatsAppTexto(whatsapp, cand.telefono, cuerpoNudgeCandidata(datos));
 
   // Un solo envío: el acumulador es aquí un formalismo, pero mantiene el

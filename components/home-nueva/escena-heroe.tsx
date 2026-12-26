@@ -11,7 +11,7 @@ const { semana, app, cobro } = HERO;
 export function EscenaHeroe() {
   return (
     <div className="lf-escena">
-      <div className="lf-escena-chica"><Foto nombre="heroe" sizes="(max-width: 720px) 362px, 600px" prioridad /></div>
+      <div className="lf-escena-chica"><Foto nombre="heroe" sizes="(max-width: 720px) 430px, 600px" prioridad /></div>
 
       <div className="lf-cristal lf-escena-semana" aria-hidden="true">
         {semana.map(d => (
