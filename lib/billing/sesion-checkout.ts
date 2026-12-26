@@ -285,6 +285,22 @@ export async function salidaDeCadenaLarga<S extends SesionListada>(
 }
 
 /**
+ * I-087 · Enlace de pago: ¿esta compra ya abrió una sesión desde un enlace con OTRO correo? Pasa al corregir el de la ficha
+ * entre dos intentos: la clave de siempre pediría lo mismo con otros parámetros y Stripe lo rechaza hasta que la olvida.
+ * Primero las abiertas: la que caduque entre medias sale después. Lanza si no se pueden mirar.
+ */
+export async function hayEnlaceConOtroCorreo<S extends SesionListada>(
+  listar: ListarSesiones<S>, compra: CompraDeClase, ahoraMs: number = Date.now(),
+): Promise<boolean> {
+  const correo = compra.correo?.toLowerCase() ?? null;
+  for (const status of ['open', 'expired', 'complete'] as const) {
+    const suyas = await sesionesDeLaCompra(listar, compra, status, ahoraMs);
+    if (suyas.some(s => !!s.metadata?.whatsappPagoId && (s.customer_email?.toLowerCase() ?? null) !== correo)) return true;
+  }
+  return false;
+}
+
+/**
  * Con la sesión nueva ya creada: caduca las demás abiertas de la compra y mira que no se haya pagado ninguna.
  * Lanza si alguna no se puede cerrar ni confirmar; el que llama no entrega entonces la suya.
  */

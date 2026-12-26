@@ -950,6 +950,90 @@ test('2z · Bono por enlace de WhatsApp con el correo de la ficha mal escrito: s
   assert.equal((await bonoConFicha({ enlace: true, emailFicha: 'ana@example.com.' })).customer_email, undefined);
 });
 
+// I-087: corregir el correo de la ficha entre dos intentos del mismo enlace no puede dejar la clase sin poder pagarse
+// (la misma clave con otro correo es `idempotency_error`), ni dejar dos sesiones pagables.
+async function enlaceDeClase() {
+  const token = 'B'.repeat(43);
+  const db = baseEstudio(
+    {
+      planes_tarifa: PLANES,
+      sesiones: [{ id: 'ses-wa', studio_id: STUDIO, inicio: new Date(Date.now() + 86_400_000).toISOString(), cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
+      plan_tipos_clase: [],
+      whatsapp_enlaces_pago: [{ id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: 'ses-wa', plan_id: 'plan-suelta', importe_centimos: 1500, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token) }],
+    },
+    { email: 'mal@example.com' },
+    { aforo_efectivo: () => ({ data: 10, error: null }), evaluar_reserva: evaluarSinPlanConSitio },
+  );
+  preparar(db);
+  comoAlumna(null);
+  // Un Stripe que recuerda: la misma clave con otro correo se rechaza.
+  const porClave = new Map<string, { id: string; correo: string | null }>();
+  const sesiones = new Map<string, { status: string; customer_email: string | null; metadata: Record<string, string> }>();
+  const meta = (p: { params: URLSearchParams }) => Object.fromEntries([...p.params].flatMap(([k, v]) => (/^metadata\[(.+)\]$/.test(k) ? [[k.slice(9, -1), v]] : [])));
+  const fallo = { expirar: false };
+  retocar((p, j) => {
+    const id = p.ruta.split('/')[4];
+    if (p.ruta === '/v1/checkout/sessions' && p.metodo === 'GET') {
+      const status = p.params.get('status');
+      return { ...j, has_more: false, data: [...sesiones].filter(([, s]) => s.status === status).map(([i, s]) => ({ id: i, object: 'checkout.session', ...s })) };
+    }
+    if (p.ruta === '/v1/checkout/sessions' && p.metodo === 'POST') {
+      const correo = p.params.get('customer_email');
+      const antes = porClave.get(p.idempotencia!);
+      if (antes && antes.correo !== correo) return { __estado: 400, error: { type: 'idempotency_error', message: 'misma clave, otros parámetros' } };
+      const sesion = antes?.id ?? `cs_test_ArnesW${porClave.size + 1}`;
+      if (!antes) { porClave.set(p.idempotencia!, { id: sesion, correo }); sesiones.set(sesion, { status: 'open', customer_email: correo, metadata: meta(p) }); }
+      return { ...j, id: sesion, status: 'open', url: `https://checkout.stripe.com/${sesion}`, ...(antes ? { __repetida: true } : {}) };
+    }
+    if (!id || !sesiones.has(id)) return undefined;
+    const s = sesiones.get(id)!;
+    if (p.metodo === 'POST' && p.ruta.endsWith('/expire')) {
+      if (fallo.expirar) return { __estado: 400, error: { type: 'invalid_request_error', message: 'no se puede cerrar ahora' } };
+      s.status = 'expired';
+    } else if (p.metodo === 'POST') Object.assign(s.metadata, meta(p));
+    return { ...j, id, url: `https://checkout.stripe.com/${id}`, status: s.status, payment_status: s.status === 'complete' ? 'paid' : 'unpaid' };
+  });
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  return {
+    db, sesiones, fallo,
+    pedir: () => llamar(POST as Manejador, '/api/stripe/checkout', { method: 'POST', body: { whatsappPagoToken: token }, headers: {} }),
+    ficha: (email: string) => { db.tablas.socios[0].email = email; },
+    abiertas: () => [...sesiones.values()].filter(s => s.status === 'open').map(s => s.customer_email),
+  };
+}
+
+test('2ak · enlace de clase: al corregir el correo se puede pagar y queda una sola sesión, también al volver al anterior', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  const a = await e.pedir();
+  assert.equal(a.status, 200, contexto(a, e.db));
+  e.ficha('bien@example.com');
+  const b = await e.pedir();
+  assert.equal(b.status, 200, contexto(b, e.db));
+  assert.deepEqual(e.abiertas(), ['bien@example.com']);
+  const otra = await e.pedir();
+  assert.equal(otra.json.url, b.json.url, 'dos pestañas, la misma sesión');
+  e.ficha('mal@example.com');
+  const c = await e.pedir();
+  assert.equal(c.status, 200, contexto(c, e.db));
+  assert.deepEqual(e.abiertas(), ['mal@example.com']);
+});
+
+test('2al · enlace de clase: si la de antes ya se pagó o no se puede cerrar, no se abre otra pagable', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  await e.pedir();
+  e.ficha('bien@example.com');
+  e.fallo.expirar = true;
+  const r = await e.pedir();
+  assert.equal(r.status, 503, contexto(r, e.db));
+  e.fallo.expirar = false;
+  e.sesiones.get('cs_test_ArnesW1')!.status = 'complete';
+  const pagado = await e.pedir();
+  assert.equal(pagado.status, 409, contexto(pagado, e.db));
+  assert.equal(pagado.json.codigo, 'ya-pagado');
+  assert.ok(!e.abiertas().includes('mal@example.com'));
+  assert.deepEqual(e.abiertas(), []);
+});
+
 test('2q · Bono en la web con un código que no entra: se dice y no se abre ningún cobro', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES, codigos_descuento: [] });
   preparar(db);
