@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarSecciones, menuDelEquipo, MENU_DE_SERIE, vistasDeLaBarra } from './menu-panel.ts';
+import { existsSync } from 'node:fs';
+import { buscarSecciones, menuDelEquipo, MENU_DE_SERIE, vistasDe, vistasDeLaBarra } from './menu-panel.ts';
 import type { RolGestion } from './actor-reglas.ts';
 import { ESSENTIAL_HREFS } from '../nav-config.ts';
 import { puedeVer } from '../permisos-reglas.ts';
@@ -55,4 +56,15 @@ test('«Buscar» encuentra una sección por su nombre, por el de antes y por una
   assert.ok(buscarSecciones(g, 'tarifas').some((d) => d.href.startsWith('/productos')));
   assert.ok(buscarSecciones(g, 'factu').some((d) => d.href === '/cobros?tab=facturas'));
   assert.deepEqual(buscarSecciones(g, 'zzz'), []);
+});
+
+test('cada destino del menú es una pantalla que existe', () => {
+  const raiz = new URL('../../app/', import.meta.url);
+  for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) {
+    for (const h of [...hrefs(rol), ...Object.values(vistasDeLaBarra(rol)).flat().map((d) => d.href), ...vistasDe('/equipo', rol).map((d) => d.href)]) {
+      const ruta = h.split('?')[0].slice(1);
+      const carpeta = ruta.startsWith('manager/') ? `manager/(app)/${ruta.slice(8)}` : `(dashboard)/${ruta}`;
+      assert.ok(existsSync(new URL(`${carpeta}/page.tsx`, raiz)), `${rol} ${h}`);
+    }
+  }
 });

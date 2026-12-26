@@ -49,7 +49,7 @@ export default function PrimerosPasosPage() {
     studio, instructores, tiposClase, sesiones, socios,
     salas, planesTarifa, suscripciones, automationRules, bannersPortal, reservas,
   } = useStudio();
-  const { iniciarTour } = useTour();
+  const { iniciarTour, disponible: hayVisita } = useTour();
   const puedeMigrar = puedeGestionarClientas(useRol());
   const sangre = useShellNuevo();
 
@@ -174,12 +174,12 @@ export default function PrimerosPasosPage() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-2.5">
-        <button
+        {hayVisita && <button
           onClick={iniciarTour}
           className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-border bg-card text-[13px] font-semibold text-foreground hover:bg-muted transition-colors"
         >
           <Play size={15} /> Ver la visita guiada del panel (por capítulos)
-        </button>
+        </button>}
         <Link
           href="/explorar-funciones"
           className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-border bg-card text-[13px] font-semibold text-foreground hover:bg-muted transition-colors"

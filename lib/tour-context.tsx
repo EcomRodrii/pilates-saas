@@ -32,6 +32,7 @@ import { capturarEvento } from '@/lib/posthog-cliente';
 import { estadoBilling } from '@/lib/api-client';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useAltaNueva } from '@/lib/estudio/panel-nuevo-cliente';
+import { enTelefono } from '@/lib/gestion/direcciones';
 import { pasoAplica, visitaObligatoria } from '@/lib/tour/aplica';
 import {
   PROGRESO_VACIO, abrirCapitulo, cerrarPaso, empezar, estadoVisita, parseProgreso, verCapitulo,
@@ -55,6 +56,8 @@ interface TourValue {
   escritorio: boolean;
   /** ¿Se le enseña este paso a esta persona ahora y aquí? */
   aplica: (paso: PasoVisita) => boolean;
+  /** En un teléfono no se ofrece: recorre pantallas que ahí son de Tentare Manager. */
+  disponible: boolean;
   /** Para el botón «Ver un tour del panel» de Primeros pasos. */
   iniciarTour: () => void;
   empezarVisita: () => void;
@@ -115,6 +118,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const hidratado = useRef<string | null>(null);
   const [pausada, setPausada] = useState(false);
   const [escritorio, setEscritorio] = useState(true);
+  const [disponible, setDisponible] = useState(true);
   // ¿Hay una prueba gratuita en marcha? Es lo que decide si existe la píldora de los días que quedan
   // (una sola petición compartida con el marco del panel). Sin saberlo, se asume que no.
   const [enPrueba, setEnPrueba] = useState(false);
@@ -129,7 +133,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
-    const act = () => setEscritorio(mq.matches);
+    const act = () => { setEscritorio(mq.matches); setDisponible(!enTelefono()); };
     act();
     mq.addEventListener('change', act);
     return () => mq.removeEventListener('change', act);
@@ -192,7 +196,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   }, [obligatoria, guardarEnServidor]);
 
   const value: TourValue = {
-    activo: hayVisita,
+    activo: hayVisita && disponible,
+    disponible,
     obligatoria,
     pausada,
     estado,

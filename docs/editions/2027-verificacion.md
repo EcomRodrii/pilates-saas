@@ -51,7 +51,7 @@ Cómo leerlo:
 | Novedad (ancla) | Tipo | Estado | Dónde | Plan | Código | Prueba | Fuente |
 |---|---|---|---|---|---|---|---|
 | `crear-clase-en-una-pagina` | Lanzamiento | Disponible | panel, iPhone, app web | Todos | `components/calendario/formulario-nueva-clase.tsx` | `lib/calendario/nueva-clase.test.ts` | 05a1762f7 · 090f46fa2 · a48270f61 · 991b69048 · #3209 · #3272 |
-| `check-in-con-un-escaneo` | Lanzamiento | Disponible | iPhone, app web, panel, Manager | Todos | `components/layout/movil-app.tsx` | `e2e/manager-escaner.spec.ts` | 311925146 · #3088 · #3230 |
+| `check-in-con-un-escaneo` | Lanzamiento | Disponible | iPhone, app web, panel, Manager | Todos | `components/manager/BarraDelEquipo.tsx` | `e2e/manager-escaner.spec.ts` | 311925146 · #3088 · #3230 |
 | `tentare-manager` | Lanzamiento | Disponible | Manager | Todos | `components/manager/ShellManager.tsx` | `e2e/manager-propietaria.spec.ts` | #3230 · #3349 · #3365 · #3374 · lib/gestion/actor-reglas.ts |
 | `pasar-lista` | Mejora | Disponible | Manager, iPhone, app web | Todos | `lib/asistencia/lista-clase.ts` | `lib/asistencia/lista-clase.test.ts` | #3225 · lib/asistencia/lista-clase.ts |
 | `lista-de-espera-honesta` | Mejora | Disponible | iPhone, app web, web | Todos | `lib/student/texto-espera.ts` | `lib/student/texto-espera.test.ts` | bbda32b5e |
