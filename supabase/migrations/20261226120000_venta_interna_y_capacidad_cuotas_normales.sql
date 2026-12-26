@@ -116,7 +116,19 @@ begin
                           from jsonb_array_elements(public.capacidad_reparto_de_plan(p_studio_id, p.id)) g) t
    where p.studio_id = p_studio_id and p.tipo = 'MENSUAL';
   v_k := coalesce(array_length(v_tipos, 1), 0);
-  if v_k = 0 or v_k > 12 then return; end if;
+  if v_k = 0 then return; end if;
+  -- Por encima del límite NO se deja de comprobar en silencio (se vendería sin control): ninguna cuota que controle
+  -- capacidad se vende hasta que vuelvan a ser 12 o menos.
+  if v_k > 12 then
+    return query
+    select t.t, coalesce(tc.nombre, t.t), 0, 0, 0, v_margen, 0, 0, false,
+           format('Las cuotas de este estudio suman %s actividades y el aforo solo se puede comprobar hasta 12, así que no se vende. Junta actividades o desactiva «Vender solo si caben en el calendario».', v_k),
+           true
+      from unnest(v_tipos) with ordinality as t(t, o)
+      left join public.tipos_clase tc on tc.id = t.t and tc.studio_id = p_studio_id
+     order by t.o;
+    return;
+  end if;
 
   v_oferta := array(
     select coalesce((select sum(greatest(0, x.aforo - v_margen - x.fijas))::int from public.capacidad_sesiones(p_studio_id, p_desde, p_hasta) x
@@ -197,6 +209,50 @@ begin
     from unnest(v_tipos) with ordinality as t(t, o)
     left join public.tipos_clase tc on tc.id = t.t and tc.studio_id = p_studio_id
    order by t.o;
+end;
+$function$;
+
+-- Igual que en 20261218130000, más: una tarifa que controla capacidad y no se puede contar NO se vende (antes, sin
+-- actividades que sumar, salía «cabe»).
+revoke all on function public.capacidad_comprobar(text,text,boolean,uuid) from public, anon, authenticated;
+grant execute on function public.capacidad_comprobar(text,text,boolean,uuid) to service_role;
+create or replace function public.capacidad_comprobar(
+  p_studio_id text, p_plan_id text, p_candidata boolean default true, p_excluir_reserva uuid default null)
+returns table (cabe boolean, verificable boolean, bloqueo text)
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+#variable_conflict use_column
+declare
+  w record;
+  c record;
+  v_cabe boolean := true;
+  v_verif boolean := true;
+  v_bloqueo text := null;
+  v_hay boolean;
+  v_vistas integer;
+begin
+  if not coalesce((select controla_capacidad from public.planes_tarifa where id = p_plan_id and studio_id = p_studio_id), false) then
+    return query select true, true, null::text;
+    return;
+  end if;
+  if public.capacidad_reparto_de_plan(p_studio_id, p_plan_id) is null then
+    return query select false, false, 'Esta tarifa pide vender solo si caben, pero no se puede contar: elige las clases que incluye (no archivadas), un tope de clases y ciclo de un mes.'::text;
+    return;
+  end if;
+  for w in select * from public.capacidad_ventanas_de_alta(p_studio_id) order by n loop
+    select bool_or(v.hay_calendario), count(*) into v_hay, v_vistas
+      from public.capacidad_ventana(p_studio_id, w.desde, w.hasta, case when p_candidata then p_plan_id end, p_excluir_reserva) v;
+    if coalesce(v_vistas, 0) = 0 or not coalesce(v_hay, false) then v_verif := false; continue; end if;
+    select * into c from public.capacidad_ventana(p_studio_id, w.desde, w.hasta, case when p_candidata then p_plan_id end, p_excluir_reserva) v
+      where not v.cabe limit 1;
+    if found then
+      v_cabe := false;
+      v_bloqueo := coalesce(v_bloqueo || E'\n', '') || format('%s (%s a %s): %s', case w.n when 1 then 'Este periodo' else 'La renovación' end, w.desde, w.hasta, c.bloqueo);
+    end if;
+  end loop;
+  return query select v_cabe, v_verif, v_bloqueo;
 end;
 $function$;
 

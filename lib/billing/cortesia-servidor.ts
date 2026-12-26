@@ -135,7 +135,7 @@ const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const MAX_BAJAS = 50;
 
 const MENSAJES_TX: Record<string, [number, string]> = {
-  CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento. Elige otro o libera una plaza.'],
+  CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento. En la tarifa verás por qué; elige otro o libera una plaza.'],
   NADA_QUE_EXIMIR: [409, 'A este cliente no le toca pagar matrícula con este plan: asígnalo sin eximirla.'],
   SALDO_EN_PLAN_ANTERIOR: [409, 'Uno de sus planes tiene sesiones pagadas sin gastar y no se puede dar de baja. Recarga la ficha.'],
   PLAN_ANTERIOR_CAMBIADO: [409, 'Sus planes han cambiado mientras tanto. Recarga la ficha e inténtalo otra vez.'],

@@ -124,12 +124,50 @@ test('cuota normal marcada: su clase fija no se cuenta dos veces', async () => {
   });
 });
 
-test('cuota normal trimestral o sin clases elegidas: no se deja marcar o no cuenta', async () => {
+test('cuota normal trimestral o sin clases elegidas: no se deja marcar, o no se vende', async () => {
   await conEstudio(async s => {
     await estudioConFuerza(s, 4);
     const trimestral = await admin.from('planes_tarifa').insert({ id: id('plan'), studio_id: s.studioId, nombre: 'Trimestral', precio: 180, tipo: 'MENSUAL', activo: true, periodicidad_meses: 3, limite_mensual: 4, controla_capacidad: true });
     assert.match(trimestral.error?.message ?? 'se guardó', /controla_capacidad_check/);
     const sinClases = await cuota(s.studioId, { limite_mensual: 4, controla_capacidad: true });
-    for (let i = 0; i < 2; i++) assert.equal((await reservarAlta(s.studioId, sinClases)).error, null);
+    const r = await reservarAlta(s.studioId, sinClases);
+    assert.match(r.error?.message ?? 'entró', /CAPACIDAD_LLENA/);
+    assert.match(r.error?.details ?? '', /no se puede contar/);
+  });
+});
+
+test('más de 12 actividades: no se deja de comprobar, se cierra y se explica', async () => {
+  await conEstudio(async s => {
+    const fuerza = await estudioConFuerza(s, 8);
+    const plan = await cuotaDeFuerza(s.studioId, fuerza, { controla_capacidad: true });
+    for (let i = 0; i < 12; i++) {
+      const tipo = id('tc');
+      await meter('tipos_clase', { id: tipo, studio_id: s.studioId, nombre: `Actividad ${i}` });
+      await meter('plan_tipos_clase', { studio_id: s.studioId, plan_id: plan, tipo_clase_id: tipo });
+    }
+    const r = await reservarAlta(s.studioId, plan);
+    assert.match(r.error?.message ?? 'entró', /CAPACIDAD_LLENA/);
+    assert.match(r.error?.details ?? '', /hasta 12/);
+  });
+});
+
+test('asignar desde el panel no se salta el aforo ni el máximo de altas', async () => {
+  await conEstudio(async s => {
+    const fuerza = await estudioConFuerza(s, 4);
+    const aforo = await cuotaDeFuerza(s.studioId, fuerza, { activo: false, venta_interna: true, controla_capacidad: true });
+    assert.equal((await asignar(s, await crearSocia(admin, s.studioId), aforo)).error, null);
+    assert.match((await asignar(s, await crearSocia(admin, s.studioId), aforo)).error?.message ?? 'entró', /CAPACIDAD_LLENA/);
+    const cupo = await cuota(s.studioId, { activo: false, venta_interna: true, max_altas_activas: 1 });
+    assert.equal((await asignar(s, await crearSocia(admin, s.studioId), cupo)).error, null);
+    assert.match((await asignar(s, await crearSocia(admin, s.studioId), cupo)).error?.message ?? 'entró', /CUPO_ALTAS_LLENO/);
+  });
+});
+
+test('tope semanal: cuenta seis semanas', async () => {
+  await conEstudio(async s => {
+    const fuerza = await estudioConFuerza(s, 8);
+    const plan = await cuotaDeFuerza(s.studioId, fuerza, { limite_mensual: null, limite_semanal: 1, controla_capacidad: true });
+    assert.equal((await reservarAlta(s.studioId, plan)).error, null, '6 de 8');
+    assert.match((await reservarAlta(s.studioId, plan)).error?.message ?? 'entró', /CAPACIDAD_LLENA/);
   });
 });

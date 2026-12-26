@@ -102,8 +102,8 @@ export async function POST(req: NextRequest) {
     p_fecha_fin_esperada: cuota?.fechaFin ?? null,
   });
   if (errRpc) {
-    if (errRpc.message.includes('CUPO_ALTAS_LLENO')) {
-      return NextResponse.json({ error: 'Esa cuota está completa de momento. Elige otra o libera una plaza.', codigo: 'CUPO_ALTAS_LLENO' }, { status: 409 });
+    if (errRpc.message.includes('CUPO_ALTAS_LLENO') || errRpc.message.includes('CAPACIDAD_LLENA')) {
+      return NextResponse.json({ error: 'Esa cuota está completa de momento. En la tarifa verás por qué; elige otra o libera una plaza.', codigo: 'CUPO_ALTAS_LLENO' }, { status: 409 });
     }
     // El aforo del estudio no admite a una más con esa cuota (no es que la cuota haya cambiado).
     if (errRpc.message.includes('CAPACIDAD_LLENA')) {
