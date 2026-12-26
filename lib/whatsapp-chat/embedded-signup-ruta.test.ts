@@ -41,7 +41,8 @@ before(async () => {
     assert.equal(url.hostname, 'prueba.invalid', 'esta prueba no sale a la red');
     if (metodo !== 'GET') escrituras.push(`${metodo} ${url.pathname}`);
     else lecturas++;
-    return actual === 'ilegible' ? json({ message: 'caída' }, 500) : json([{ activo: true }]);
+    return actual === 'ilegible' ? json({ message: 'caída' }, 500)
+      : json([{ activo: true, id: 'intg-1', actualizado_en: 'v0', config: { token: 'token-ficticio' } }]);
   }) as typeof fetch;
   Peticion = (await import('next/server.js')).NextRequest as never;
   ({ POST } = (await import('../../app/api/integrations/whatsapp/embedded-signup/route.ts')) as never);
@@ -87,7 +88,9 @@ for (const [caso, enLaApp, esperados] of [['número solo de la API', false, 1], 
     globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
       const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
-      if (url.hostname !== 'graph.facebook.com') return json([]);
+      if (url.hostname !== 'graph.facebook.com') {
+        return json([{ id: 'intg-1', actualizado_en: 'v0', config: { token: 'token-ficticio' } }]);
+      }
       if (url.pathname.endsWith('/oauth/access_token')) return json({ access_token: 'token-ficticio' });
       if (url.pathname.endsWith('/register')) { registros.push(JSON.parse(String(init?.body))); return json({ success: true }); }
       if (url.pathname.endsWith('/subscribed_apps')) return json({ data: [{ whatsapp_business_api_data: { id: 'app-1' } }], success: true });

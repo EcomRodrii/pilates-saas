@@ -57,6 +57,8 @@ const RE_DNI = /\b\d{8}[A-HJ-NP-TV-Z]\b/gi;
 const RE_NIE = /\b[XYZ]\d{7}[A-Z]\b/gi;
 const RE_CIF = /\b[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]\b/g;
 const RE_MOVIL = /(?:\+34[ ]?)?\b[6789]\d{2}[ ]?\d{3}[ ]?\d{3}\b/g;
+// Tokens de Meta (WhatsApp).
+const RE_TOKEN_META = /\bEAA[A-Za-z0-9]{20,}/g;
 const RE_BEARER = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 
 const PROFUNDIDAD_MAX = 8;
@@ -76,6 +78,7 @@ export function limpiarTexto(texto: string): string {
   return quitarValoresDeFila(texto)
     .replace(RE_JWT, '[jwt]')
     .replace(RE_BEARER, 'Bearer [token]')
+    .replace(RE_TOKEN_META, '[token]')
     .replace(RE_CLAVE_TENTARE, '[clave]')
     .replace(RE_CLAVE_STRIPE, '[clave]')
     .replace(RE_EMAIL, '[email]')

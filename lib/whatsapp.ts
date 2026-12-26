@@ -462,6 +462,11 @@ export async function leerAppsSuscritas(token: string, wabaId: string): Promise<
 
 // ── Lo que se hace por el estudio al conectar: registrar el número y crear sus plantillas ────────────────────────────────
 
+/** Lo que dice Meta acaba en Sentry: sin el token ni nada que lo parezca. */
+function sinSecretos(texto: string, token: string): string {
+  return texto.split(token).join('[token]').replace(/\bEAA[A-Za-z0-9]{20,}/g, '[token]').replace(/(pin"?[:= ]+"?)\d{6}/gi, '$1[pin]');
+}
+
 async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${ruta}`, {
@@ -471,9 +476,9 @@ async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<
     });
     if (res.ok) return { ok: true };
     const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-    return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+    return { ok: false, error: sinSecretos(data?.error?.message ?? `WhatsApp API ${res.status}`, token) };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: sinSecretos((e as Error).message, token) };
   }
 }
 

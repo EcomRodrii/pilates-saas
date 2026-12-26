@@ -78,6 +78,31 @@ function configValida(config: unknown): config is Record<string, string> {
   return entradas.length <= 30 && entradas.every(([k, v]) => CAMPO.test(k) && typeof v === 'string' && v.length <= 4000);
 }
 
+// WhatsApp: la conexión (token, número y cuenta) solo la escribe el alta con Meta. Desde aquí se guardan las preferencias
+// encima de la que ya hay, y lo que mande el navegador en esas claves se ignora. Se escribe solo si la fila sigue como se
+// leyó: una desconexión o una renovación a la vez no se pueden deshacer.
+async function guardarPreferenciasWhatsapp(studioId: string, enviada: Record<string, string>, reiniciarSalud: boolean) {
+  const cambiada = () => NextResponse.json({ error: 'La conexión ha cambiado. Vuelve a abrir WhatsApp e inténtalo.' }, { status: 409 });
+  for (let intento = 0; intento < 3; intento++) {
+    const fila = await dbGetIntegracionConfig(studioId, 'WHATSAPP');
+    const guardada = fila?.config ?? {};
+    if (!fila || !guardada.token || (enviada.wabaId && enviada.wabaId !== guardada.wabaId)) return cambiada();
+    const config = { ...enviada };
+    for (const clave of [...CLAVES_DE_CONEXION, ...CLAVES_DEL_SERVIDOR]) {
+      if (guardada[clave] !== undefined) config[clave] = guardada[clave];
+      else delete config[clave];
+    }
+    for (const p of PLANTILLAS) {
+      const fallo = errorDeTexto(p.tipo, config[p.claveTexto] ?? '');
+      if (fallo) return NextResponse.json({ error: `${p.titulo}: ${fallo}` }, { status: 400 });
+    }
+    const r = await dbGuardarIntegracion(studioId, { tipo: 'WHATSAPP', activo: true, config, reiniciarSalud, version: fila.version });
+    if (r.ok) return NextResponse.json({ ok: true });
+    if (!r.cambiada) return NextResponse.json({ error: r.error }, { status: r.conflict ? 409 : 500 });
+  }
+  return cambiada();
+}
+
 // Guardar la config de una integración. Antes la escribía el navegador directo
 // contra la tabla; ahora pasa por aquí para que los secretos (token, clave API)
 // se guarden cifrados — la clave de cifrado no sale nunca del servidor.
@@ -96,23 +121,9 @@ export async function PUT(req: NextRequest) {
   }
   let config = cuerpo.config;
   let verificada: boolean | undefined;
-  // WhatsApp: la conexión (token, número y cuenta) solo la escribe el alta con Meta. Desde aquí se guardan las preferencias
-  // encima de la que ya hay, y lo que mande el navegador en esas claves se ignora.
-  if (tipo === 'WHATSAPP' && !cuerpo.activo) config = {};
-  else if (tipo === 'WHATSAPP') {
-    const guardada = (await dbGetIntegracionConfig(sesion.studioId, tipo))?.config ?? {};
-    if (!guardada.token || (config.wabaId && config.wabaId !== guardada.wabaId)) {
-      return NextResponse.json({ error: 'La conexión ha cambiado. Vuelve a abrir WhatsApp e inténtalo.' }, { status: 409 });
-    }
-    config = { ...config };
-    for (const clave of [...CLAVES_DE_CONEXION, ...CLAVES_DEL_SERVIDOR]) {
-      if (guardada[clave] !== undefined) config[clave] = guardada[clave];
-      else delete config[clave];
-    }
-    for (const p of PLANTILLAS) {
-      const fallo = errorDeTexto(p.tipo, config[p.claveTexto] ?? '');
-      if (fallo) return NextResponse.json({ error: `${p.titulo}: ${fallo}` }, { status: 400 });
-    }
+  if (tipo === 'WHATSAPP') {
+    if (!cuerpo.activo) config = {};
+    else return guardarPreferenciasWhatsapp(sesion.studioId, config, cuerpo.reiniciarSalud === true);
   }
   if (tipo === 'URBAN_SPORTS_CLUB') {
     // Los IDs de USC se comprueban en el servidor (ni repetidos entre estudios
