@@ -234,6 +234,80 @@ export function queHacerConSesionRepetida(actual: { status: string | null } | nu
  */
 export const claveTrasSesion = (clave: string, sesionMuerta: string) => claveTras(clave, sesionMuerta);
 
+// I-082: cuando un intento acumula más sesiones cerradas que las vueltas que se recorren, la clave siguiente sale de
+// TODAS ellas. Dos peticiones a la vez ven las mismas y sacan la misma clave. Como el conjunto puede cambiar con esa
+// nueva aún abierta, antes de devolverla se caducan las demás de la compra (`cerrarOtrasDelIntento`).
+// Stripe recuerda una clave al menos 24 h: se mira el doble. Con más sesiones que el techo no se puede saber.
+const VENTANA_CERRADAS_S = 48 * 3600;
+const TECHO_SESIONES_MIRADAS = 500;
+
+interface SesionListada {
+  id: string;
+  metadata?: Record<string, string> | null;
+  customer_email?: string | null;
+}
+
+export interface CompraDeClase {
+  studioId: string; sesionId: string; planId: string; socioId: string | null; correo: string | null;
+}
+
+type EstadoListado = 'open' | 'expired' | 'complete';
+type ListarSesiones<S> = (filtro: { status: EstadoListado; created: { gte: number }; limit: number }) => AsyncIterable<S>;
+
+/** Las sesiones de ESTA compra (clase, plan y persona) en ese estado. Lanza si no se pueden mirar todas. */
+async function sesionesDeLaCompra<S extends SesionListada>(
+  listar: ListarSesiones<S>, compra: CompraDeClase, status: EstadoListado, ahoraMs: number,
+): Promise<S[]> {
+  const correo = compra.correo?.toLowerCase() ?? null;
+  const out: S[] = [];
+  let vistas = 0;
+  for await (const s of listar({ status, created: { gte: Math.floor(ahoraMs / 1000) - VENTANA_CERRADAS_S }, limit: 100 })) {
+    if (++vistas > TECHO_SESIONES_MIRADAS) throw new Error('demasiadas sesiones para saberlo');
+    const m = s.metadata ?? {};
+    if (m.studioId !== compra.studioId || m.sesionId !== compra.sesionId || m.planId !== compra.planId || m.reciboId) continue;
+    const suya = compra.socioId ? m.socioId === compra.socioId : !m.socioId && !!correo && s.customer_email?.toLowerCase() === correo;
+    if (suya) out.push(s);
+  }
+  return out;
+}
+
+export async function salidaDeCadenaLarga<S extends SesionListada>(
+  listar: ListarSesiones<S>,
+  compra: CompraDeClase & { clave: string },
+  ahoraMs: number = Date.now(),
+): Promise<{ pagada: S } | { clave: string } | null> {
+  // Primero las cerradas: la que se pague entre medias sale después en la lista de completadas.
+  const cerradas = await sesionesDeLaCompra(listar, compra, 'expired', ahoraMs);
+  const [pagada] = await sesionesDeLaCompra(listar, compra, 'complete', ahoraMs);
+  if (pagada) return { pagada };
+  if (cerradas.length === 0) return null;
+  return { clave: claveTras(compra.clave, `cerradas:${cerradas.map(s => s.id).sort().join(',')}`) };
+}
+
+/**
+ * Con la sesión nueva ya creada: caduca las demás abiertas de la compra y mira que no se haya pagado ninguna.
+ * Lanza si alguna no se puede cerrar ni confirmar; el que llama no entrega entonces la suya.
+ */
+export async function cerrarOtrasDelIntento<S extends SesionListada & { status: string | null }>(
+  sesiones: { listar: ListarSesiones<S>; caducar: (id: string) => Promise<unknown>; mirar: (id: string) => Promise<S> },
+  compra: CompraDeClase,
+  propia: string,
+  ahoraMs: number = Date.now(),
+): Promise<'libre' | { pagada: S }> {
+  for (const s of await sesionesDeLaCompra(sesiones.listar, compra, 'open', ahoraMs)) {
+    if (s.id === propia) continue;
+    try {
+      await sesiones.caducar(s.id);
+    } catch (e) {
+      const actual = await sesiones.mirar(s.id);
+      if (actual.status === 'complete') return { pagada: actual };
+      if (actual.status !== 'expired') throw e;
+    }
+  }
+  const [pagada] = await sesionesDeLaCompra(sesiones.listar, compra, 'complete', ahoraMs);
+  return pagada ? { pagada } : 'libre';
+}
+
 const ID_SESION_SEGURO = /^cs_[A-Za-z0-9_]+$/;
 
 interface ConFiltrosSesion<Q> {
