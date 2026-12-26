@@ -1,4 +1,7 @@
-# Modo de prueba en Tentare Payments, igual que Shopify (26-dic-2026, sin implementar)
+# Modo de prueba en Tentare Payments, igual que Shopify (26-dic-2026)
+
+Hecho (rama `claude/modo-prueba`, sin probar contra base real): columnas, interruptor cerrado y su sección en Payments.
+Falta: que cada cobro respete el modo; hasta entonces no se puede activar (`lib/payments/modo-prueba.ts`).
 
 Fuente: help.shopify.com/es/manual/payments/shopify-payments/testing-shopify-payments
 

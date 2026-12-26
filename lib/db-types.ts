@@ -669,6 +669,8 @@ export interface RowRecibos {
   entrega_pendiente_desde: string | null;
   // migr 20261223100000.
   confirmacion_pendiente_desde: string | null;
+  // migr 20261226180000.
+  es_prueba: boolean | null;
 }
 
 export interface RowRewardActions {
@@ -1284,6 +1286,12 @@ export interface RowStudios {
   suscripcion_pendiente_id: string | null;
   // migr 20261223090000.
   factura_pendiente_id: string | null;
+  // migr 20261226180000.
+  pagos_modo_prueba: boolean | null;
+  // migr 20261226180000.
+  pagos_modo_prueba_cambiado_en: string | null;
+  // migr 20261226180000.
+  pagos_modo_prueba_cambiado_por: string | null;
 }
 
 export interface RowSuscripciones {
@@ -6429,6 +6437,7 @@ export type RecibosInsert = {
   sumup_transaction_id?: string | null | null;
   entrega_pendiente_desde?: string | null | null;
   confirmacion_pendiente_desde?: string | null | null;
+  es_prueba?: boolean | null | null;
 }
 
 export type RecibosUpdate = {
@@ -6481,6 +6490,7 @@ export type RecibosUpdate = {
   sumup_transaction_id?: string | null | null;
   entrega_pendiente_desde?: string | null | null;
   confirmacion_pendiente_desde?: string | null | null;
+  es_prueba?: boolean | null | null;
 }
 
 export type RewardActionsInsert = {
@@ -7040,6 +7050,9 @@ export type StudiosInsert = {
   penalizar_no_show_automatico?: boolean | null | null;
   suscripcion_pendiente_id?: string | null | null;
   factura_pendiente_id?: string | null | null;
+  pagos_modo_prueba?: boolean | null | null;
+  pagos_modo_prueba_cambiado_en?: string | null | null;
+  pagos_modo_prueba_cambiado_por?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7243,6 +7256,9 @@ export type StudiosUpdate = {
   penalizar_no_show_automatico?: boolean | null | null;
   suscripcion_pendiente_id?: string | null | null;
   factura_pendiente_id?: string | null | null;
+  pagos_modo_prueba?: boolean | null | null;
+  pagos_modo_prueba_cambiado_en?: string | null | null;
+  pagos_modo_prueba_cambiado_por?: string | null | null;
 }
 
 export type SuscripcionesInsert = {

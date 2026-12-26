@@ -44,6 +44,7 @@ import type {
   DesgloseIngreso,
   EstadoCuentaPayments,
 } from "@/lib/payments/modelo";
+import { ModoPrueba } from "@/components/cobros/payments/modo-prueba";
 
 type Vista = "transacciones" | "ingresos" | "config";
 type Pagina = {
@@ -841,6 +842,7 @@ export function PanelPayments() {
                   </p>
                 </div>
               )}
+              <ModoPrueba pedir={consultar} />
               {!propietario && (
                 <p className="text-sm text-muted-foreground">
                   El propietario puede activar o actualizar esta cuenta.
