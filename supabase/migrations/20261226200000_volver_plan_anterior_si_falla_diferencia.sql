@@ -213,6 +213,10 @@ begin
   end if;
 
   if v_rec.estado = 'ANULADO' and v_viva.plan_id = v_ant.plan_id then
+    -- Repasar una vuelta solo vale con la cuota aún viva: si después cambió o se canceló, no se toca ninguna reserva.
+    if v_viva.estado not in ('ACTIVA', 'PAUSADA') then
+      return jsonb_build_object('vuelto', false, 'motivo', 'cambio_posterior');
+    end if;
     v_ya := true;
   else
     if v_rec.estado <> 'FALLIDO' then
@@ -230,6 +234,14 @@ begin
     if exists (select 1 from public.recibos
                 where studio_id = p_studio_id and suscripcion_id = v_viva.id and id <> v_rec.id and estado = 'COBRADO') then
       return jsonb_build_object('vuelto', false, 'motivo', 'renovada');
+    end if;
+    -- Otro pago de la cuota en vuelo (la renovación): ni se vuelve atrás ni se da el periodo por terminado.
+    if exists (select 1 from public.recibos
+                where studio_id = p_studio_id and suscripcion_id = v_viva.id and id <> v_rec.id and estado <> 'ANULADO'
+                  and (estado = 'EN_CURSO' or (estado in ('PENDIENTE', 'FALLIDO') and (checkout_session_id is not null
+                       or cobro_off_session_clave is not null or cobro_mostrador_pi is not null
+                       or cobro_mostrador_checkout_session_id is not null)))) then
+      return jsonb_build_object('vuelto', false, 'motivo', 'cobro_en_curso');
     end if;
     if v_viva.fecha_fin is null or v_viva.fecha_fin::date < public.hoy_estudio() then
       return jsonb_build_object('vuelto', false, 'motivo', 'periodo_terminado');
@@ -262,6 +274,8 @@ begin
        and coalesce(se.cancelada, false) = false
        and se.inicio >= date_trunc('month', now()) - interval '7 days'
        and (r.bono_suscripcion_id is null or r.bono_devuelto_en is not null)
+       -- Al repasar, lo reservado después de la vuelta (ya validado o puesto a mano) no se toca.
+       and (not v_ya or r.creado_en <= v_rec.anulado_en)
        and public.reserva_exige_plan(r.studio_id, se.tipo_clase_id)
        and not exists (select 1 from public.recuperaciones as rc
                         where rc.studio_id = r.studio_id and rc.usada_en_reserva_id = r.id and rc.estado = 'USADA')

@@ -225,3 +225,25 @@ test('la plaza guardada se libera al pagar la renovación del plan nuevo', async
     assert.equal(await ocupadas(c.origen, c.studioId), 0);
   });
 });
+
+test('repasar una vuelta con la cuota ya cambiada no toca nada', async () => {
+  await montar(async (c) => {
+    await fallar(c.recibo);
+    await volver(c.studioId, c.recibo);
+    await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', `sus-camb-${c.actual}`);
+    assert.equal((await volver(c.studioId, c.recibo)).data.motivo, 'cambio_posterior');
+  });
+});
+
+test('con la renovación en vuelo y el periodo terminado, se espera', async () => {
+  await montar(async (c) => {
+    await fallar(c.recibo);
+    const { data: base } = await admin.from('recibos').select('*').eq('id', c.recibo).single();
+    const { error } = await admin.from('recibos').insert({
+      ...(base as Record<string, unknown>), id: id('rec-renov'), estado: 'EN_CURSO', concepto: 'Renovación', es_renovacion: true,
+    });
+    assert.ok(!error, error?.message);
+    await admin.from('suscripciones').update({ fecha_fin: dia(-1) }).eq('id', `sus-camb-${c.actual}`);
+    assert.equal((await volver(c.studioId, c.recibo)).data.motivo, 'cobro_en_curso');
+  });
+});
