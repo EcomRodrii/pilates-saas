@@ -319,3 +319,25 @@ test('pestaña atrasada: que la renovación traiga la sesión ajena no la convie
   assert.equal(n.quien(), 'berta');
   n.fin();
 });
+
+type Interno = { _saveSession: (s: unknown) => Promise<void>; _notifyAllSubscribers: (e: string, s: unknown, difundir?: boolean) => Promise<void> };
+test('enterarse de que otra pestaña ha entrado no convierte esa sesión en la de quien pulsa aquí', async () => {
+  for (const difundir of [false, true]) {
+    const n = await navegador();
+    n.entra('berta');
+    await (n.auth as unknown as Interno)._notifyAllSubscribers('SIGNED_IN', sesion('berta', VIVA), difundir);
+    await n.auth.signOut({ scope: 'local' });
+    assert.equal(n.quien(), 'berta');
+    n.fin();
+  }
+});
+
+test('quien entra en ESTA pestaña con otra cuenta sí puede cerrarla', async () => {
+  const n = await navegador();
+  const dentro = n.auth as unknown as Interno;
+  await dentro._saveSession(sesion('berta', VIVA));
+  await dentro._notifyAllSubscribers('SIGNED_IN', sesion('berta', VIVA));
+  await n.auth.signOut({ scope: 'local' });
+  assert.equal(n.quien(), null);
+  n.fin();
+});

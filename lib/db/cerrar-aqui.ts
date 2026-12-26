@@ -115,6 +115,7 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
     // «Como si no hubiera red» es el único fallo con el que auth-js no toca lo que haya guardado.
     const suya = sesionDe(sesion.access_token) ?? '';
     if (cerradas.has(suya) || cerradasEnElNavegador().includes(suya)) throw new AuthRetryableFetchError('La sesión se ha cerrado en este dispositivo', 0);
+    puestaAqui = (sesion as { user?: { id?: string } }).user?.id ?? puestaAqui;
     return guardar(sesion);
   };
   c.fetch = async (url, init) => {
@@ -128,6 +129,8 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
   // A quién enseña esta pestaña: lo que había al cargar y lo último que se le ha contado.
   const leer = () => duenoGuardado(c.storage.getItem(c.storageKey));
   let vista = leer()?.quien ?? null;
+  /** La última que ha guardado ESTA pestaña: entrar aquí guarda; enterarse de lo de otra, no. */
+  let puestaAqui: string | null = null;
   const atrasada = (usuario: string) => !!vista && vista !== usuario && leer()?.quien === usuario;
   atrasadas.add(atrasada);
   const quitar = c._removeSession.bind(c);
@@ -140,8 +143,9 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
 
   c._notifyAllSubscribers = (evento, sesion, difundir) => {
     const id = (sesion as { user?: { id?: string } } | null)?.user?.id;
-    // Una renovación no cambia de persona: si trae a otra, es la pestaña atrasada renovando la ajena.
-    if (id) { if (!(evento === 'TOKEN_REFRESHED' && vista && id !== vista)) vista = id; }
+    // De una persona a otra solo se pasa entrando aquí. Un aviso de otra pestaña, o una renovación que traiga otra cuenta,
+    // no cambia a quién enseña esta (no toda pantalla se repinta con ellos).
+    if (id) { if (!vista || (evento !== 'TOKEN_REFRESHED' && puestaAqui === id)) vista = id; }
     else if (evento === 'SIGNED_OUT') vista = null;
     if (!cerrando || evento !== 'SIGNED_OUT') return avisar(evento, sesion, difundir);
     cerrando -= 1;
