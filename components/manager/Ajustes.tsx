@@ -1,7 +1,7 @@
 'use client';
 
-// «Ajustes» de Tentare Manager: lo de este dispositivo (solo en la app de iOS), la ayuda, lo legal y borrar la cuenta.
-// Los ajustes del estudio siguen en el panel.
+// «Ajustes» de Tentare Manager: el control de acceso con QR del estudio (solo la propietaria), lo de este dispositivo (solo
+// en la app de iOS), la ayuda, lo legal y borrar la cuenta. El resto de ajustes del estudio se llevan desde el ordenador.
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -9,6 +9,8 @@ import { ChevronRight } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { useAvisosManager } from '@/components/app-manager/use-avisos-manager';
 import { useBloqueoManager } from '@/components/app-manager/BloqueoManager';
+import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
+import { supabase } from '@/lib/db/supabase';
 import { ErrorGestion, llamar } from '@/lib/gestion/cliente';
 import { useManager } from './contexto';
 import { HojaAcciones } from './hojas';
@@ -26,6 +28,7 @@ export function Ajustes() {
   return (
     <Pantalla>
       <Cabecera atras titulo="Ajustes" />
+      {sesion.rol === 'PROPIETARIO' && <TuEstudio />}
       <EnEsteDispositivo studioId={sesion.studioId} />
       <Seccion titulo="Ayuda y legal" plana>
         {LEGAL.map(({ href, texto }) => (
@@ -39,6 +42,35 @@ export function Ajustes() {
       </Seccion>
       <BorrarCuenta />
     </Pantalla>
+  );
+}
+
+/** El mismo ajuste que «Control de acceso con QR» en la Configuración del panel: sin él no se escanea en ningún sitio. */
+function TuEstudio() {
+  const { sesion, cambiarSesion } = useManager();
+  const [guardando, setGuardando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
+  const cambiar = async (qrAcceso: boolean) => {
+    if (guardando) return;
+    setGuardando(true);
+    setFallo(false);
+    // Solo se mueve cuando ya está guardado: con cero filas cambiadas, la base no lo ha dejado.
+    const r = await actualizarFilaStudio(supabase, sesion.studioId, { control_acceso_qr: qrAcceso }).catch(() => ({ ok: false }));
+    if (r.ok) cambiarSesion({ qrAcceso }); else setFallo(true);
+    setGuardando(false);
+  };
+
+  return (
+    <>
+      <Seccion titulo="Tu estudio" plana>
+        <li className="gm-fila">
+          <span className="gm-fila-centro"><span className="gm-fila-titulo">Control de acceso con QR</span></span>
+          <Interruptor on={sesion.qrAcceso} ocupado={guardando} ariaLabel="Control de acceso con QR" onChange={(v) => void cambiar(v)} />
+        </li>
+      </Seccion>
+      {fallo && <p role="alert" className="gm-nota" data-error>No se ha guardado. Vuelve a intentarlo.</p>}
+    </>
   );
 }
 

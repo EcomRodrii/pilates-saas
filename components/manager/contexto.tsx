@@ -10,8 +10,8 @@ export interface ContextoManager {
   /** La sesión dejó de valer en el servidor: a entrar otra vez. */
   alCaducar: () => void;
   salir: () => Promise<void>;
-  /** Tras editar su perfil, para que «Más» no siga enseñando el nombre de antes. */
-  cambiarNombre: (nombre: string) => void;
+  /** Tras guardar su nombre o el ajuste del QR: que el resto de pantallas no siga con lo de antes. */
+  cambiarSesion: (cambios: Partial<Pick<SesionGestion, 'nombre' | 'qrAcceso'>>) => void;
 }
 
 export const Contexto = createContext<ContextoManager | null>(null);

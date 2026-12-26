@@ -178,7 +178,7 @@ export function PantallaEscanear() {
   const { sesion } = useManager();
   let cuerpo: React.ReactNode;
   if (!sesion.qrAcceso) {
-    cuerpo = <Vacio titulo="El control de acceso con QR está desactivado" texto="Se activa en el panel, en Configuración." />;
+    cuerpo = <Vacio titulo="El control de acceso con QR está desactivado" texto={sesion.rol === 'PROPIETARIO' ? 'Actívalo en Más, en Ajustes.' : 'Lo activa la propietaria, en Ajustes.'} />;
   } else if (sesion.capacidades.equipo) {
     cuerpo = <Escaner sesionId={null} />;
   } else {

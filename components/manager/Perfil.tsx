@@ -30,7 +30,7 @@ export function Perfil() {
 }
 
 function Formulario({ inicial }: { inicial: PerfilPropio }) {
-  const { sesion, alCaducar, cambiarNombre } = useManager();
+  const { sesion, alCaducar, cambiarSesion } = useManager();
   const enLinea = useEnLinea();
   const [nombre, setNombre] = useState(inicial.nombre);
   const [telefono, setTelefono] = useState(inicial.telefono ?? '');
@@ -57,7 +57,7 @@ function Formulario({ inicial }: { inicial: PerfilPropio }) {
       setNombre(p.nombre);
       setTelefono(p.telefono ?? '');
       setBio(p.bio ?? '');
-      cambiarNombre(p.nombre);
+      cambiarSesion({ nombre: p.nombre });
       setAviso({ mal: false, texto: 'Perfil guardado' });
     } catch (e) {
       fallo(e, 'No hemos podido guardar tus datos.');

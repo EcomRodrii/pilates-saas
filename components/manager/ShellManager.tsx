@@ -219,15 +219,15 @@ export function ShellManager({ children }: { children: ReactNode }) {
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 
-  const cambiarNombre = useCallback((nombre: string) => {
-    setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, nombre } } : a));
+  const cambiarSesion = useCallback<ContextoManager['cambiarSesion']>((cambios) => {
+    setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, ...cambios } } : a));
   }, []);
 
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarNombre }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarSesion }
       : null),
-    [arranque, salir, cambiarNombre],
+    [arranque, salir, cambiarSesion],
   );
 
   const hojaSinCerrar = (
