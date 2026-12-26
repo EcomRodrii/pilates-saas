@@ -55,3 +55,12 @@ create table if not exists public.pagos_prueba_eventos (
 alter table public.pagos_prueba_pedidos enable row level security;
 alter table public.pagos_prueba_eventos enable row level security;
 revoke all on table public.pagos_prueba_pedidos, public.pagos_prueba_eventos from anon, authenticated;
+
+-- Regla del repo (supabase/tests/rls-doble-factor.test.ts): toda tabla con RLS lleva la restrictiva, aunque hoy
+-- `authenticated` no tenga permisos sobre ella.
+drop policy if exists exige_doble_factor on public.pagos_prueba_pedidos;
+create policy exige_doble_factor on public.pagos_prueba_pedidos as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
+drop policy if exists exige_doble_factor on public.pagos_prueba_eventos;
+create policy exige_doble_factor on public.pagos_prueba_eventos as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
