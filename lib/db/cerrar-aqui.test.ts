@@ -341,3 +341,15 @@ test('quien entra en ESTA pestaña con otra cuenta sí puede cerrarla', async ()
   assert.equal(n.quien(), null);
   n.fin();
 });
+
+test('pestaña atrasada: ni renovando ella la sesión ajena y enterándose después la puede cerrar', async () => {
+  const n = await navegador();
+  n.entra('berta');
+  const dentro = n.auth as unknown as Interno;
+  await dentro._saveSession(sesion('berta', VIVA));
+  await dentro._notifyAllSubscribers('TOKEN_REFRESHED', sesion('berta', VIVA));
+  await dentro._notifyAllSubscribers('SIGNED_IN', sesion('berta', VIVA));
+  await n.auth.signOut({ scope: 'local' });
+  assert.equal(n.quien(), 'berta');
+  n.fin();
+});

@@ -115,7 +115,9 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
     // «Como si no hubiera red» es el único fallo con el que auth-js no toca lo que haya guardado.
     const suya = sesionDe(sesion.access_token) ?? '';
     if (cerradas.has(suya) || cerradasEnElNavegador().includes(suya)) throw new AuthRetryableFetchError('La sesión se ha cerrado en este dispositivo', 0);
-    puestaAqui = (sesion as { user?: { id?: string } }).user?.id ?? puestaAqui;
+    // Solo cuenta como entrar si aquí había otra cuenta o ninguna: renovar la que ya está guardada no es entrar.
+    const id = (sesion as { user?: { id?: string } }).user?.id;
+    if (id && leer()?.quien !== id) puestaAqui = id;
     return guardar(sesion);
   };
   c.fetch = async (url, init) => {
