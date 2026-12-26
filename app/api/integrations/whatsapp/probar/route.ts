@@ -46,6 +46,10 @@ export async function POST(req: NextRequest) {
     // El «sin permiso» del primer intento también se arregla reconectando: se dice igual.
     if (diagnostico) r = { ok: false, ...diagnostico };
   }
+  // Con Meta contestando por el número se recupera el permiso, sin reconectar. Antes de la sincronización de coexistencia,
+  // que puede dejar la prueba en fallo por algo que no es el permiso.
+  const recuperado = r.ok && !!config.permisoRetirado;
+  if (recuperado) await dbActualizarConfigWhatsapp(sesion.studioId, token, { permisoRetirado: '' });
   if (r.ok) {
     await sincronizarCoexistencia(sesion.studioId);
     const pendiente = estadoCoexistencia((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {});
@@ -54,16 +58,14 @@ export async function POST(req: NextRequest) {
   // El botón sirve para saber si funciona: si no deja rastro, la pantalla se
   // olvida en cuanto se recarga. Es además la única forma de sacar a una
   // integración de SIN_PROBAR sin esperar al próximo recordatorio.
-  // Probar con éxito es la otra forma de recuperar el permiso, sin reconectar.
-  if (r.ok && config.permisoRetirado) await dbActualizarConfigWhatsapp(sesion.studioId, token, { permisoRetirado: '' });
   const admin = getSupabaseAdmin();
   if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', r);
-  if (!r.ok) return NextResponse.json(r, { status: 400 });
+  if (!r.ok) return NextResponse.json({ ...r, ...(recuperado ? { permisoRecuperado: true } : {}) }, { status: 400 });
   // I118: Meta acaba de contestar por ese número con este token, así que se puede apuntar sin reconectar.
   const seguimiento = await dbRellenarNumeroWhatsapp(sesion.studioId, config.phoneId);
   // Con el chat de reservas encendido, además hay que suscribir la cuenta: sin eso Meta no entrega los mensajes y nada falla a
   // la vista. El envío (recordatorios) funciona igual, así que un problema aquí es un aviso, no un «no funciona».
   const s = await suscribirParaChat(intg?.config, token, suscribirWabaAWebhook);
   const aviso = [seguimiento === 'en-otra-conexion' ? AVISO_SIN_SEGUIMIENTO : '', s.estado === 'aviso' ? s.aviso : ''].filter(Boolean).join(' ');
-  return NextResponse.json({ ...r, ...(aviso ? { aviso } : {}), chatListo: s.estado === 'suscrita' });
+  return NextResponse.json({ ...r, ...(recuperado ? { permisoRecuperado: true } : {}), ...(aviso ? { aviso } : {}), chatListo: s.estado === 'suscrita' });
 }

@@ -489,6 +489,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
   const [error, setError] = useState<string | null>(null);
   const enVuelo = useRef(false);
   const [perdida, setPerdida] = useState<string | null>(null);
+  const [recuperado, setRecuperado] = useState(false);
 
   if (!guardadas) return <EsperandoCredenciales carga={carga as 'cargando' | 'error'} que="tus datos de WhatsApp" />;
 
@@ -496,7 +497,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
   // no hay token que enseñar ni que sobrescribir con uno vacío.
   const porMeta = !!guardadas.wabaId;
   // El panel solo lee las integraciones al arrancar: lo que descubra «Probar conexión» se enseña con su botón sin recargar.
-  const problema = perdida ? { texto: perdida, reconectar: true } : problemaDeConexion(guardadas, w.salud);
+  const problema = perdida ? { texto: perdida, reconectar: true } : problemaDeConexion(recuperado ? { ...guardadas, permisoRetirado: '' } : guardadas, w.salud);
   const fallo = w.salud.estado === 'FALLANDO' ? w.salud.error : null;
 
   async function probar() {
@@ -505,8 +506,9 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
     setProbando(true);
     try {
       const res = await fetch('/api/integrations/whatsapp/probar', { method: 'POST', headers: await authHeader() });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; aviso?: string; chatListo?: boolean; reconectar?: boolean };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; aviso?: string; chatListo?: boolean; reconectar?: boolean; permisoRecuperado?: boolean };
       setPerdida(data.reconectar ? data.error ?? null : null);
+      if (data.permisoRecuperado) setRecuperado(true);
       if (res.ok && data.ok && data.aviso) showToast(data.aviso, { variant: 'error' });
       else if (res.ok && data.ok) showToast(data.chatListo ? 'Conexión correcta: el chat de reservas ya recibe mensajes' : 'Conexión con WhatsApp correcta');
       else showToast(`No funciona: ${data.error ?? 'no se ha podido conectar'}`, { variant: 'error' });

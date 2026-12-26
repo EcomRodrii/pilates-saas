@@ -183,3 +183,11 @@ test('permiso retirado: una salud en verde por un aviso rezagado no lo tapa; pro
   assert.equal((await probar()).ok, true);
   assert.ok(escrituras.some((e) => 'config' in e && (e.config as Record<string, string>).permisoRetirado === ''));
 });
+
+test('permiso recuperado en coexistencia con la sincronización sin pedir: la marca se quita aunque la prueba avise de eso', async () => {
+  config = porMeta({ coexistencia: 'si', permisoRetirado: '2026-12-26T00:00:00.000Z' }); estado = meta({ status: 'CONNECTED', is_on_biz_app: true });
+  const r = await probar() as { ok: boolean; permisoRecuperado?: boolean };
+  assert.deepEqual([r.ok, r.permisoRecuperado], [false, true]);
+  assert.ok(escrituras.some((e) => 'config' in e && (e.config as Record<string, string>).permisoRetirado === ''));
+});
+
