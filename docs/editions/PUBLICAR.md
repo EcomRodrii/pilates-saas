@@ -3,7 +3,8 @@
 Una edición con fecha (`lanzamiento` en `lib/editions/registro.ts`) **no existe para nadie** hasta que se cumplen las dos
 llaves a la vez:
 
-1. **La fecha**: el instante de `lanzamiento` (2027: `2027-01-01T00:00:00+01:00`, medianoche peninsular).
+1. **La fecha**: el instante de `lanzamiento` (2027: `2026-12-26T00:00:00+01:00`, medianoche peninsular; iba a ser el
+   1 de enero y el fundador la adelantó el 26-dic-2026 para que los buscadores la lean antes).
 2. **La aprobación del fundador**: el slug de la edición en la variable `TENTARE_EDITIONS_APROBADAS` de Vercel
    (Production), separada por comas si hay varias (`2027`).
 
@@ -35,9 +36,12 @@ fecha **y** su aprobación.
 ## Aprobar
 
 1. En Vercel → Settings → Environment Variables → Production: `TENTARE_EDITIONS_APROBADAS=2027`.
-2. Vuelve a desplegar producción **antes del 31 de diciembre** (las variables solo llegan con un despliegue).
-3. En la vista previa, el aviso pasa a «Aprobada · se publica sola el 1 de enero de 2027, 0:00». A esa hora se abre sola,
-   sin desplegar nada más. El sitemap la incluye en su siguiente regeneración (cada hora).
+2. Vuelve a desplegar producción (las variables solo llegan con un despliegue). Como la fecha de 2027 ya ha pasado, la
+   edición y el archivo quedan abiertos para todo el mundo **en cuanto ese despliegue esté en marcha**.
+3. El sitemap la incluye en su siguiente regeneración (cada hora).
+
+Con una edición de fecha futura, el aviso de la vista previa pasa a «Aprobada · se publica sola» y se abre a esa hora sin
+desplegar nada más.
 
 ## Retirarla (interruptor de emergencia)
 
@@ -46,14 +50,14 @@ Quita `2027` de `TENTARE_EDITIONS_APROBADAS` y vuelve a desplegar: la página, s
 
 ## Después del lanzamiento
 
-- Enlazar la edición desde la web (banner, pie, `/ayuda/novedades`) **solo después** del 1 de enero: hasta entonces,
-  cualquier enlace apuntaría a un 404 y adelantaría la edición.
+- Enlazar la edición desde la web (banner, pie, `/ayuda/novedades`) **solo cuando** la edición esté abierta: hasta entonces,
+  cualquier enlace apuntaría a un 404.
 - La imagen para redes es `public/editions/2027/og.jpg` (1200×630).
 
-### Que la encuentren Google y los asistentes de IA (a partir del 1 de enero, en este orden)
+### Que la encuentren Google y los asistentes de IA (cuando esté abierta, en este orden)
 
 Lo que depende solo de la página ya va dentro y se abre con ella: título, descripción, canónica, imagen para redes, sitemap,
-datos estructurados y preguntas con respuesta. Lo que sigue apunta a la edición desde fuera, así que antes de la fecha
+datos estructurados y preguntas con respuesta. Lo que sigue apunta a la edición desde fuera, así que antes de abrirla
 llevaría a un 404:
 
 1. Comprobar que `https://www.tentare.app/editions/2027` responde 200 sin cookie y que sale en `/sitemap.xml`.

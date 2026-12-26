@@ -59,9 +59,10 @@ export const EDICIONES: readonly EdicionRegistrada[] = [
     lema: 'Conecta a tu cliente',
     saludo: 'Bienvenido a 2027',
     ruta: '/editions/2027',
-    // 1 de enero de 2027, 00:00 en la España peninsular (en invierno, UTC+1). Decisión del fundador.
-    lanzamiento: '2027-01-01T00:00:00+01:00',
-    fecha: '2027-01-01',
+    // 26 de diciembre de 2026, 00:00 en la España peninsular (en invierno, UTC+1). Iba a ser el 1 de enero; el fundador la
+    // adelantó el 26-dic para que los buscadores la lean antes. La otra llave, su aprobación en Vercel, no cambia.
+    lanzamiento: '2026-12-26T00:00:00+01:00',
+    fecha: '2026-12-26',
     descripcion:
       'Tentare en el App Store, una app nueva para tus clientes, un buscador de estudios, comunidad, membresías con tus reglas y campañas que se miden. Todo lo que cambia para conectar tu estudio con tus clientes.',
     portada: '2027',

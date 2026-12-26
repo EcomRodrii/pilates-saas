@@ -667,13 +667,13 @@ export function ReservaCalendario({
     () => Array.from({ length: vistaInicial === 'hoy' ? 1 : 10 }, (_, i) => addDays(hoy, i)),
     [hoy, vistaInicial],
   );
-  // "AGOSTO — SEPTIEMBRE": el eyebrow del diseño para el rango que cubre la
+  // "AGOSTO Y SEPTIEMBRE": el eyebrow del diseño para el rango que cubre la
   // tira de 10 días, no un mes fijo — un mes de por medio (26 ago → 4 sep,
   // p.ej.) sigue siendo real casi la mitad del año.
   const rangoMesesDiez = useMemo(() => {
     const mesA = diez[0].toLocaleDateString('es-ES', { month: 'long' }).toUpperCase();
     const mesB = diez[diez.length - 1].toLocaleDateString('es-ES', { month: 'long' }).toUpperCase();
-    return mesA === mesB ? mesA : `${mesA} y ${mesB}`;
+    return mesA === mesB ? mesA : `${mesA} Y ${mesB}`;
   }, [diez]);
   // `estiloDias === 'grid'`: 7 días rodantes desde hoy (no semana natural
   // lunes-domingo) — mismo criterio de ventana rodante que `diez`, solo que

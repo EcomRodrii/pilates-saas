@@ -165,7 +165,7 @@ anchos y ver qué elemento manda). La interacción es la más lenta entre cambia
 | Datos estructurados: ruta de navegación, colección con las novedades enlazadas una a una y preguntas | `components/editions/2027/datos-estructurados.tsx` | Hecho |
 | Frase que define la edición y seis preguntas respondidas en la primera frase | `lib/editions/2027/preguntas.ts` | Hecho; salen de `contenido.ts` y lo vigila `contenido.test.ts` |
 | Cada novedad con su enlace propio (`/editions/2027#<id>`) | índice de la página | Hecho; prueba en `e2e/editions.spec.ts` |
-| `llms.txt`, enlaces desde la web, IndexNow y Search Console | `PUBLICAR.md` | Después del 1 de enero: hoy llevarían a un 404 |
+| `llms.txt`, enlaces desde la web, IndexNow y Search Console | `PUBLICAR.md` | Cuando la edición esté abierta: hasta entonces llevarían a un 404 |
 
 Las preguntas se marcan como FAQPage para que un asistente lea bien cada respuesta. Google dejó de enseñar
 el desplegable de preguntas a la mayoría de webs en 2023, así que no se espera en sus resultados.
