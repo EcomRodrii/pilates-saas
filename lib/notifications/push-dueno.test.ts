@@ -194,3 +194,13 @@ test('sin permiso, o con los avisos apagados, no se vuelve a apuntar nada', asyn
   panel.viva = false;
   assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('vieja'))), []);
 });
+
+test('los recupera el panel en el ordenador y en el móvil, y nunca de kiosco ni en la app', () => {
+  const lee = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+  for (const f of ['components/layout/dashboard-shell.tsx', 'components/manager/recuperar-avisos.tsx']) assert.match(lee(f), /void recuperarAvisosDelPanel\(/, f);
+  assert.match(lee('app/manager/(app)/layout.tsx'), /<ShellManager><RecuperarAvisos \/>/);
+  const recuperar = lee('lib/gestion/avisos-dispositivo.ts').split('export async function recuperarAvisosDelPanel')[1];
+  const [antes] = recuperar.split('reapuntarPushPanel(');
+  assert.match(antes, /if \(enAppManager\(\)\) return;/);
+  assert.match(antes, /leerMarca\([^)]*CLAVE_KIOSCO\)\)\) return;/);
+});

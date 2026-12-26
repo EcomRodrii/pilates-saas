@@ -38,8 +38,8 @@ export async function reanudarAvisos(studioId: string): Promise<void> {
 }
 
 /**
- * Al abrir el panel: quien cerró sesión aquí con los avisos puestos los recupera. En la app de Manager lo hace su marco, y
- * con el kiosco puesto se callan a propósito.
+ * Al abrir el panel (en el móvil, Manager en el navegador): quien cerró sesión aquí con los avisos puestos los recupera.
+ * En la app de iOS lo hace su marco, y con el kiosco puesto se callan a propósito.
  */
 export async function recuperarAvisosDelPanel(studioId: string): Promise<void> {
   if (enAppManager()) return;
