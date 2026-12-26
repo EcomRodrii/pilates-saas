@@ -1219,7 +1219,10 @@ export async function POST(req: NextRequest) {
     // ¿La creó ESTA petición, o es la repetición de otra con la misma clave?
     let creadaAqui = !esRespuestaRepetida(session);
     let claveActual = claveSesion;
-    for (let vuelta = 0; !creadaAqui && claveActual && vuelta < 4; vuelta++) {
+    // Cada vuelta salta UNA sesión ya cerrada de este intento. Con clase concreta la clave no lleva el minuto: un tope
+    // corto dejaba la compra en 503 mientras Stripe recordara las claves (I-082). El camino normal no da ninguna.
+    const MAX_VUELTAS = 20;
+    for (let vuelta = 0; !creadaAqui && claveActual && vuelta < MAX_VUELTAS; vuelta++) {
       let actual: Stripe.Checkout.Session | null = null;
       try {
         actual = await stripe.checkout.sessions.retrieve(session.id, undefined, { stripeAccount: studio.stripe_account_id });
@@ -1228,7 +1231,7 @@ export async function POST(req: NextRequest) {
       }
       const repetida = queHacerConSesionRepetida(actual);
       if (repetida === 'usar' && actual) { session = actual; break; }
-      if (repetida === 'nueva' && vuelta < 3) {
+      if (repetida === 'nueva' && vuelta < MAX_VUELTAS - 1) {
         // Caducada: este mismo intento necesita otra, con una clave que no la repita.
         claveActual = claveTrasSesion(claveActual, session.id);
         session = await crearSesion(claveActual);
