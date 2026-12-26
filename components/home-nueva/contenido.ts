@@ -23,10 +23,10 @@ export const NAV = {
   empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
 } as const;
 
-// El héroe (25-dic-2026): qué es Tentare, dicho a la primera, y el producto a la vista. El <h1> es la categoría que se busca, en
+// El héroe (25-dic-2026): qué es Tentare, dicho a la primera, y el producto a la vista. El <h1> es la categoría que se busca, entera y en
 // grande; la definición va en la frase de debajo. Fuera el césped, el lema «Más fácil que faltar a clase.» y el segundo botón.
 export const HERO = {
-  titulo: 'El software para estudios de Pilates, yoga y barre.',
+  titulo: 'Software de gestión para estudios de Pilates, yoga y barre.',
   texto: 'Tentare reúne reservas, clases fijas, bonos y cobros en un solo panel, y tus clientes reservan en una app con tu marca.',
   empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
   demo: { texto: 'Ver demo', href: '#contacto' },

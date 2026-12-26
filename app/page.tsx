@@ -72,8 +72,8 @@ export const metadata: Metadata = {
 // precios de `PLAN_INFO`, preguntas de `FAQ_ITEMS`, logos de estudios con consentimiento, el panel real en el héroe, el pie de la web
 // pública). Sustituye a la home anterior (héroe + «Lo que antes te llevaba la tarde» + producto por áreas + momentos + etapas…).
 //
-// ⚠️ El <h1> es TEXTO en el HTML del servidor (e2e/landing-h1-texto.spec.ts) y dice la categoría que se busca: «El software para
-// estudios de Pilates, yoga y barre.». Los datos estructurados (JSON-LD) y la medición siguen
+// ⚠️ El <h1> es TEXTO en el HTML del servidor (e2e/landing-h1-texto.spec.ts) y dice la categoría que se busca, entera: «Software de
+// gestión para estudios de Pilates, yoga y barre.». Los datos estructurados (JSON-LD) y la medición siguen
 // en LandingCliente; aquí solo cambia lo que se ve.
 //
 // El enlace de la demo del héroe abre la demo personalizada (/demo) cuando está abierta a todos (lib/demo/interruptor.ts); si no, baja al contacto.

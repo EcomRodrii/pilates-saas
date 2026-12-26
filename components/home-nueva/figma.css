@@ -97,7 +97,7 @@
 /* ── Héroe ── (26-dic-2026) Fondo menta, el texto centrado y, debajo, la foto con el producto en cristal, cortada por el borde. */
 .lf-heroe { position: relative; overflow: hidden; padding: 0 24px; text-align: center; background: var(--lf-menta); }
 .lf-heroe-texto { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; max-width: 900px; margin: 0 auto; padding-top: 128px; }
-.lf-heroe h1 { max-width: 15.5em; font-family: var(--lf-titular), var(--w-fuente); font-size: clamp(2.4rem, 1.3rem + 2.4vw, 3.4rem); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+.lf-heroe h1 { max-width: 18.5em; font-family: var(--lf-titular), var(--w-fuente); font-size: clamp(2.4rem, 1.3rem + 2.4vw, 3.4rem); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
 .lf-heroe-texto > p:not(.lf-garantia) { max-width: 40em; margin-top: 18px; font-size: clamp(1.06rem, 1rem + .2vw, 1.18rem); line-height: 1.5; color: #1f3d31; text-wrap: balance; }
 .lf-heroe-botones { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin-top: 26px; }
 .lf-boton--liso { height: 54px; padding: 0 28px; background: var(--lf-verde); color: #fff; font-size: 17px; font-weight: 600; }
