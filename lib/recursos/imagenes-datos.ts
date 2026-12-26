@@ -9,9 +9,9 @@ import type { ImagenBlog } from './imagenes.ts';
 
 export const IMAGENES_BLOG: readonly ImagenBlog[] = [
   {
-    archivo: 'dos-amigas-rien-abrir-estudio', uso: 'portada', compuesta: true, ancho: 1536, alto: 1024, foco: '50% 88%', social: 195,
+    archivo: 'dos-amigas-rien-abrir-estudio', uso: 'portada', compuesta: true, ancho: 1820, alto: 1024, social: 'ancha',
     titulo: 'Dos amigas se ríen al salir de clase',
-    alt: 'Dos amigas en ropa deportiva caminan del brazo riéndose, sobre un fondo de fucsia a violeta',
+    alt: 'Dos amigas en ropa deportiva caminan del brazo riéndose, con un resplandor de fucsia a violeta detrás',
     pie: 'Antes que las máquinas, las personas: decide primero para quién abres y haz los números.',
     descripcion: 'Dos amigas en ropa deportiva caminan del brazo y se ríen. Abre la guía de Tentare para montar un estudio de pilates en España, que empieza por el concepto y los números.',
     claves: ['abrir un estudio de pilates', 'pilates', 'ropa deportiva'],
