@@ -17,7 +17,8 @@ import { clase, filaAlumna, json, montar, type Rol } from './manager-sembrado';
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
 
-const FUTURA = clase('c-futura', 180);
+// Con la lista ya abierta (una hora antes) tocar la fila marca, y lo demás va en «⋯».
+const FUTURA = clase('c-futura', 40);
 
 async function sinDesbordar(page: Page, donde: string) {
   for (const ancho of [320, 390, 768]) {
@@ -87,6 +88,17 @@ test('quitar a alguien: se confirma, manda cómo se vio y dice lo que contesta e
   await page.getByRole('dialog', { name: 'Carmen R.' }).getByRole('button', { name: 'Quitar de la clase' }).tap();
   await expect(page.getByRole('dialog', { name: '¿Quitar a Carmen R.?' })).toContainText('ClassPass');
   expect(registro.sinSembrar).toEqual([]);
+});
+
+test('antes de que se abra la lista, tocar la fila enseña lo que se puede hacer', async ({ page }) => {
+  const { lista } = await abrirClase(page);
+  lista.clase = clase('c-futura', 180);
+  await page.goto('/manager/clase/c-futura');
+  await filaAlumna(page, 'Laura M.').getByRole('button').tap({ timeout: 60_000 });
+  const hoja = page.getByRole('dialog', { name: 'Laura M.' });
+  await expect(hoja.getByRole('button', { name: 'Ver ficha' })).toBeVisible();
+  await expect(hoja.getByRole('button', { name: 'Quitar de la clase' })).toBeVisible();
+  await expect(hoja.getByRole('button', { name: 'Ha venido' })).toHaveCount(0);
 });
 
 test('si alguien la marcó a la vez, no se da por quitada y la lista se vuelve a leer', async ({ page }) => {
