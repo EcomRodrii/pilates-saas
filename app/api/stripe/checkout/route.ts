@@ -19,7 +19,7 @@ import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import {
   claveCheckoutRecibo, claveTrasSesion, decidirSesionCheckout, exigirSesionLeidaOEsta, expiraSesionIncrustada,
   MENSAJE_COMPRA_YA_PAGADA, MENSAJE_SESION_PREVIA_SIN_COMPROBAR, queHacerConSesionRepetida, respuestaIncrustada,
-  salidaDeCadenaLarga, type PeticionCheckout,
+  salidaDeCadenaLarga, cerrarOtrasDelIntento, type PeticionCheckout,
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
@@ -1241,10 +1241,14 @@ export async function POST(req: NextRequest) {
       // Más sesiones cerradas que vueltas (I-082), con clase: en vez de rendirse, la clave sale de todas las cerradas
       // de esta compra. Si no se pueden ver, se contesta como con cualquier sesión que no se sabe.
       if (repetida === 'nueva' && claveSesion && !body.reciboId && body.sesionId && body.planId) {
-        const salida = await salidaDeCadenaLarga<Stripe.Checkout.Session>(
-          filtro => stripe.checkout.sessions.list(filtro, { stripeAccount: studio.stripe_account_id! }),
-          { clave: claveSesion, studioId: body.studioId, sesionId: body.sesionId, planId: body.planId, socioId: socioId ?? null, correo: correoDelPago ?? null },
-        ).catch(errLista => {
+        const enCuenta = { stripeAccount: studio.stripe_account_id! };
+        const compra = { studioId: body.studioId, sesionId: body.sesionId, planId: body.planId, socioId: socioId ?? null, correo: correoDelPago ?? null };
+        const sesiones = {
+          listar: (filtro: Stripe.Checkout.SessionListParams) => stripe.checkout.sessions.list(filtro, enCuenta),
+          caducar: (id: string) => stripe.checkout.sessions.expire(id, undefined, enCuenta),
+          mirar: (id: string) => stripe.checkout.sessions.retrieve(id, undefined, enCuenta),
+        };
+        const salida = await salidaDeCadenaLarga<Stripe.Checkout.Session>(sesiones.listar, { ...compra, clave: claveSesion }).catch(errLista => {
           console.error('[stripe/checkout] no se pudieron listar las sesiones cerradas', session.id, errLista);
           return null;
         });
@@ -1254,10 +1258,18 @@ export async function POST(req: NextRequest) {
         } else if (salida) {
           session = await crearSesion(salida.clave);
           creadaAqui = !esRespuestaRepetida(session);
-          if (creadaAqui) break;
-          const suya = await stripe.checkout.sessions.retrieve(session.id, undefined, { stripeAccount: studio.stripe_account_id! })
-            .catch(() => null);
-          if (suya && queHacerConSesionRepetida(suya) === 'usar') { session = suya; break; }
+          actual = creadaAqui ? session : await sesiones.mirar(session.id).catch(() => null);
+          repetida = queHacerConSesionRepetida(actual);
+          if (repetida === 'usar' && actual) {
+            // El conjunto de cerradas pudo cambiar con una anterior aún abierta: antes de devolver esta, que sea la única.
+            const resto = await cerrarOtrasDelIntento(sesiones, compra, session.id).catch(errResto => {
+              console.error('[stripe/checkout] no se pudieron cerrar las otras sesiones', session.id, errResto);
+              return null;
+            });
+            if (resto === 'libre') { session = actual; break; }
+            await sesiones.caducar(session.id).catch(() => null);
+            if (resto) { actual = resto.pagada; repetida = 'pagada'; } else repetida = 'no-se-sabe';
+          }
         }
       }
       // Ya pagada, o sin poder saberlo: ni se devuelve su URL ni se crea otra. La

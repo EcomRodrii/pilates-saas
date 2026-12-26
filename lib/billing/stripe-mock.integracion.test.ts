@@ -384,10 +384,11 @@ test('2aa · Bizum de una clase: tras 5 sesiones ya cerradas del mismo intento, 
 });
 
 /** Bizum de una clase con un Stripe que recuerda: misma clave → la sesión de antes; su estado, el de ahora. */
-async function bizumDeClaseConMemoria(claseId: string) {
+async function bizumDeClaseConMemoria(claseId: string, compra: { planId?: string; conFicha?: boolean } = {}) {
+  const { planId = 'plan-suelta', conFicha = true } = compra;
   const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
   const db = baseEstudio({
-    planes_tarifa: PLANES,
+    planes_tarifa: [...PLANES, { ...PLANES[2], id: 'plan-puntual', tipo: 'PUNTUAL' }],
     sesiones: [{ id: claseId, studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
     plan_tipos_clase: [],
   }, {}, { evaluar_reserva: evaluarSinPlanConSitio });
@@ -398,6 +399,7 @@ async function bizumDeClaseConMemoria(claseId: string) {
   // Lo que Stripe enseña al LISTAR: la metadata y el correo con los que se creó cada sesión.
   const creadas = new Map<string, { metadata: Record<string, string>; customer_email: string | null }>();
   const lista = { vacia: false };
+  const alCrear: { antes?: () => void } = {};
   retocar((p, j) => {
     if (p.metodo === 'GET' && p.ruta === '/v1/checkout/sessions') {
       const status = p.params.get('status');
@@ -407,7 +409,12 @@ async function bizumDeClaseConMemoria(claseId: string) {
     }
     const id = p.ruta.split('/')[4];
     if (p.metodo === 'GET' && id && estados.has(id)) return { ...j, id, url: `https://checkout.stripe.com/${id}`, status: estados.get(id), payment_status: estados.get(id) === 'complete' ? 'paid' : 'unpaid' };
+    if (p.metodo === 'POST' && id && estados.has(id) && p.ruta.endsWith('/expire')) {
+      estados.set(id, 'expired');
+      return { ...j, id, status: 'expired', payment_status: 'unpaid' };
+    }
     if (p.metodo !== 'POST' || p.ruta !== '/v1/checkout/sessions') return undefined;
+    alCrear.antes?.();
     const antes = porClave.get(p.idempotencia!);
     const sesion = antes ?? `cs_test_ArnesG${porClave.size + 1}`;
     porClave.set(p.idempotencia!, sesion);
@@ -420,7 +427,7 @@ async function bizumDeClaseConMemoria(claseId: string) {
   });
   const { POST } = await import('../../app/api/stripe/checkout/route.ts');
   const pedir = () => llamar(POST as Manejador, '/api/stripe/checkout', {
-    method: 'POST', body: { studioId: STUDIO, planId: 'plan-suelta', socioId: SOCIA, socioEmail: USUARIO.email, sesionId: claseId, bizum: true, aceptaCondiciones: true, origen: 'portal' }, headers: BEARER,
+    method: 'POST', body: { studioId: STUDIO, planId, ...(conFicha ? { socioId: SOCIA } : {}), socioEmail: conFicha ? USUARIO.email : 'sin.ficha@example.com', sesionId: claseId, bizum: true, aceptaCondiciones: true, origen: 'portal' }, headers: conFicha ? BEARER : {},
   });
   /** Pide y abandona: `n` sesiones cerradas del mismo intento. */
   const cerradas = async (n: number) => {
@@ -431,7 +438,8 @@ async function bizumDeClaseConMemoria(claseId: string) {
     }
   };
   const cerrarAbiertas = () => { for (const [s, e] of estados) if (e === 'open') estados.set(s, 'expired'); };
-  return { db, pedir, cerradas, cerrarAbiertas, estados, creadas, lista };
+  const abiertas = () => [...estados.values()].filter(e => e === 'open').length;
+  return { db, pedir, cerradas, cerrarAbiertas, abiertas, estados, creadas, lista, alCrear };
 }
 
 test('2ab · dos peticiones a la vez tras 6 sesiones cerradas: la misma sesión nueva, una sola abierta', { skip: omitir }, async () => {
@@ -505,6 +513,35 @@ test('2ag · las sesiones cerradas de otra persona o de otra clase no sirven par
   const r = await s.pedir();
   assert.equal(r.status, 503, contexto(r, s.db));
   assert.equal(s.estados.size, 20);
+});
+
+for (const [n, compra] of [
+  { nombre: 'clase suelta puntual, con ficha', planId: 'plan-puntual' },
+  { nombre: 'clase suelta puntual, sin ficha', planId: 'plan-puntual', conFicha: false },
+  { nombre: 'bono de una clase, sin ficha', conFicha: false },
+  { nombre: 'bono de una clase, con ficha' },
+].entries()) {
+  test(`2ah · ${compra.nombre}: otra sesión cerrada con la nueva aún abierta no deja dos pagables`, { skip: omitir }, async () => {
+    const s = await bizumDeClaseConMemoria(`ses-arnes-12-${n}`, compra);
+    await s.cerradas(20);
+    assert.equal((await s.pedir()).status, 200);
+    assert.equal(s.abiertas(), 1);
+    // La misma persona abre la de tarjeta, y esa se cierra: cambia el conjunto de cerradas.
+    s.estados.set('cs_test_ArnesTarjeta', 'expired');
+    s.creadas.set('cs_test_ArnesTarjeta', s.creadas.get('cs_test_ArnesG1')!);
+    const r = await s.pedir();
+    assert.equal(r.status, 200, contexto(r, s.db));
+    assert.equal(s.abiertas(), 1, 'la anterior queda caducada');
+  });
+}
+
+test('2ai · se paga otra sesión mientras se crea la nueva: 409, y la nueva no queda pagable', { skip: omitir }, async () => {
+  const s = await bizumDeClaseConMemoria('ses-arnes-13', { planId: 'plan-puntual' });
+  await s.cerradas(20);
+  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > 0) s.estados.set('cs_test_ArnesG20', 'complete'); };
+  const r = await s.pedir();
+  assert.equal(r.status, 409, contexto(r, s.db));
+  assert.equal(s.abiertas(), 0);
 });
 
 // I-051: la pestaña de planes pedía Bizum sin que nadie lo eligiera, y un estudio sin Bizum no vendía.
