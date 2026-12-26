@@ -130,7 +130,7 @@
 
   .fe27-escena[data-escena='gestionar'] .fe27-escena-texto, .fe27-escena[data-escena='gestionar'] .fe27-escena-pie { grid-column: 1 / 4; }
   .fe27-escena[data-escena='gestionar'] .fe27-punta[data-punta='tu'] { grid-column: 5 / 13; grid-row: 2 / span 2; margin-right: -6vw; }
-  .fe27-escena[data-escena='gestionar'] .fe27-punta[data-punta='tu'] figcaption { margin-left: 13vw; }
+  .fe27-escena[data-escena='gestionar'] .fe27-punta[data-punta='tu'] figcaption { margin-left: 13vw; max-width: 23ch; }
   .fe27-escena[data-escena='gestionar'] .fe27-punta[data-punta='ella'] { grid-column: 4 / 7; grid-row: 2 / span 2; align-self: end; margin-top: 11vw; justify-self: end; }
 }
 @media (max-width: 999px) {
@@ -160,7 +160,7 @@
 .fe27-disciplinas-fila { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
 .fe27-disciplinas label { position: relative; cursor: pointer; }
 .fe27-disciplinas input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.fe27-disciplinas label span { display: grid; place-items: center; min-height: 44px; padding: 0 13px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 15.5px; font-weight: 600; transition: background 0.2s, color 0.2s; }
+.fe27-disciplinas label span { display: grid; place-items: center; min-height: 44px; padding: 0 13px; border-radius: 999px; background: var(--luz); box-shadow: inset 0 0 0 1.5px currentColor; font-size: 15.5px; font-weight: 600; transition: background 0.2s, color 0.2s; }
 .fe27-disciplinas input:checked + span { background: #1a120b; color: #fff; }
 .fe27-disciplinas input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 3px; }
 .fe27-disciplinas [data-captura] { opacity: 0; transition: opacity 0.35s ease; }
