@@ -299,3 +299,23 @@ test('solo la pestaña que quita una sesión lo cuenta: otra sin sesión no suel
   }
 });
 
+
+test('pestaña atrasada: insistir tampoco cierra la de la otra persona', async () => {
+  const n = await navegador();
+  n.entra('berta');
+  for (let i = 0; i < 3; i++) await n.auth.signOut({ scope: 'local' });
+  assert.equal(n.quien(), 'berta');
+  n.fin();
+});
+
+test('pestaña atrasada: que la renovación traiga la sesión ajena no la convierte en la de quien pulsa', async () => {
+  const n = await navegador();
+  n.guardado.set(CLAVE, JSON.stringify(sesion('berta', CADUCADA)));
+  const leyendo = n.auth.getSession();
+  await vuelta();
+  n.pedidas[0].contestar(json(sesion('berta', VIVA)));
+  await leyendo;
+  await n.auth.signOut({ scope: 'local' });
+  assert.equal(n.quien(), 'berta');
+  n.fin();
+});

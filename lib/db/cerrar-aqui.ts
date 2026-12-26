@@ -140,7 +140,8 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
 
   c._notifyAllSubscribers = (evento, sesion, difundir) => {
     const id = (sesion as { user?: { id?: string } } | null)?.user?.id;
-    if (id) vista = id;
+    // Una renovación no cambia de persona: si trae a otra, es la pestaña atrasada renovando la ajena.
+    if (id) { if (!(evento === 'TOKEN_REFRESHED' && vista && id !== vista)) vista = id; }
     else if (evento === 'SIGNED_OUT') vista = null;
     if (!cerrando || evento !== 'SIGNED_OUT') return avisar(evento, sesion, difundir);
     cerrando -= 1;
@@ -155,10 +156,11 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
   auth.signOut = async (opciones) => {
     if (opciones?.scope !== 'local') return deLaLibreria(opciones);
     const sesion = await guardada(c);
-    // Pestaña atrasada: la guardada es de otra persona. No se toca; esta pestaña se pone al día.
+    // Pestaña atrasada: la guardada es de otra persona. No se toca, y se recarga para enseñar quién está dentro. Sin
+    // avisar a las pantallas: seguirían pintando lo de antes y el segundo intento ya pasaría por suyo.
     const dentro = (sesion as { user?: { id?: string } } | null)?.user?.id;
     if (dentro && atrasada(dentro)) {
-      await c._notifyAllSubscribers('SIGNED_IN', sesion, false);
+      if (typeof window !== 'undefined') window.location?.reload();
       return { error: new AuthRetryableFetchError('En este dispositivo ha entrado otra cuenta', 0) };
     }
     const cerrada = sesionDe(sesion?.access_token);
