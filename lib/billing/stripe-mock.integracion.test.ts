@@ -956,7 +956,8 @@ async function enlaceDeClase() {
   const token = 'B'.repeat(43);
   const db = baseEstudio(
     {
-      planes_tarifa: PLANES,
+      // PUNTUAL: con un bono, la guarda de «un solo cobro» ya cerraría la otra y no probaría nada del enlace.
+      planes_tarifa: PLANES.map(x => (x.id === 'plan-suelta' ? { ...x, tipo: 'PUNTUAL' } : x)),
       sesiones: [{ id: 'ses-wa', studio_id: STUDIO, inicio: new Date(Date.now() + 86_400_000).toISOString(), cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
       plan_tipos_clase: [],
       whatsapp_enlaces_pago: [{ id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: 'ses-wa', plan_id: 'plan-suelta', importe_centimos: 1500, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token) }],
@@ -1039,11 +1040,14 @@ test('2am · enlace de clase: una petición con el correo de antes, que no vio l
   await e.pedir();
   e.ficha('bien@example.com');
   await e.pedir();
-  // La que llega tarde: leyó la ficha de antes y miró los pagos (tres listas) antes de que existiera el nuevo.
+  // La que llega tarde: leyó la ficha de antes y, hasta que pide su sesión, no ve la del correo nuevo.
   e.ficha('mal@example.com');
-  let aCiegas = 3;
-  retocar((p, j) => (p.ruta === '/v1/checkout/sessions' && p.metodo === 'GET' && aCiegas-- > 0
-    ? { ...j, data: (j.data as { customer_email: string }[]).filter(x => x.customer_email === 'mal@example.com') } : undefined));
+  let haPedido = false;
+  retocar((p, j) => {
+    if (p.ruta !== '/v1/checkout/sessions') return undefined;
+    if (p.metodo === 'POST') { haPedido = true; return undefined; }
+    return haPedido ? undefined : { ...j, data: (j.data as { customer_email: string }[]).filter(x => x.customer_email === 'mal@example.com') };
+  });
   const tarde = await e.pedir();
   assert.equal(tarde.status, 200, contexto(tarde, e.db));
   assert.deepEqual(e.abiertas(), ['mal@example.com']);
