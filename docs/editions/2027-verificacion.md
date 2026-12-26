@@ -156,6 +156,37 @@ anchos y ver qué elemento manda). La interacción es la más lenta entre cambia
 | 768 px | 416 ms | foto de la portada | 0 | 56 ms | 644 KB |
 | 1440 px | 372 ms | foto de la portada | 0 | 56 ms | 746 KB |
 
+## Buscadores y asistentes de IA
+
+| Qué | Dónde | Estado |
+|---|---|---|
+| Título, descripción, canónica e imagen para redes de `/editions` y `/editions/2027` | `lib/seo/paginas.ts`, `app/editions/` | Hecho; prueba en `lib/seo/` |
+| Sitemap: solo entra cuando la edición está abierta | `app/sitemap.ts` | Hecho; la regla se prueba en `lib/editions/publicacion.test.ts` |
+| Datos estructurados: ruta de navegación, colección con las novedades enlazadas una a una y preguntas | `components/editions/2027/datos-estructurados.tsx` | Hecho |
+| Frase que define la edición y seis preguntas respondidas en la primera frase | `lib/editions/2027/preguntas.ts` | Hecho; salen de `contenido.ts` y lo vigila `contenido.test.ts` |
+| Cada novedad con su enlace propio (`/editions/2027#<id>`) | índice de la página | Hecho; prueba en `e2e/editions.spec.ts` |
+| `llms.txt`, enlaces desde la web, IndexNow y Search Console | `PUBLICAR.md` | Después del 1 de enero: hoy llevarían a un 404 |
+
+Las preguntas se marcan como FAQPage para que un asistente lea bien cada respuesta. Google dejó de enseñar
+el desplegable de preguntas a la mayoría de webs en 2023, así que no se espera en sus resultados.
+
+## Pruebas de esta revisión (26-dic-2026, en local)
+
+| Qué | Resultado |
+|---|---|
+| `lib/editions/**`, `lib/seo/*` y catálogo de analítica | 147 de 147 |
+| `e2e/editions.spec.ts`: puerta de publicación | 9 de 9 |
+| `e2e/editions.spec.ts`: la página | 13 de 13 |
+| Recorrido entero, pantalla a pantalla, a 390, 768 y 1440 px | Mirado; sin nada cortado ni tapado |
+| Títulos a 360 y 390 px | Ninguno se sale de su columna |
+| Enlaces | 112 destinos; ningún ancla rota, las 20 guías responden 200 y las 29 pantallas del panel existen |
+
+La prueba del índice encontró un fallo real: lo que se escribía en el buscador antes de que la página respondiera no filtraba la
+lista. Está corregido en `indice-novedades.tsx`. Los tipos (`tsc`) y la compilación los pasa el CI.
+
+Las capturas de la app son de la misma tarde que cuentan las escenas (jueves 7 de enero, Reformer a las 19:00). En «Apariencia»
+la vista previa del móvil enseña la captura real del Inicio, porque el andamiaje del panel no siembra la app dentro del marco.
+
 ## Antes de aprobar
 
 1. Si entra algo en `main` que cambie una novedad, se corrige `contenido.ts` y esta tabla.

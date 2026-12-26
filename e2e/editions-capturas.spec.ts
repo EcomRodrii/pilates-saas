@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { SESION_ID, SLUG, sembrarSociaCompleta } from './socia-completa';
 import { encenderDisenoNuevo } from './diseno-nuevo';
-import { STUDIO_ID as PANEL_ESTUDIO, instanteDeHoy, instanteDelLunesDeEstaSemana, montar, ir } from './panel-sembrado';
+import { STUDIO_ID as PANEL_ESTUDIO, STUDIO_ROW, instanteDeHoy, instanteDelLunesDeEstaSemana, montar, ir } from './panel-sembrado';
 import { SLUG as SLUG_LISTA, SOCIO_ID, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
 import { clase, json as jsonManager, montar as montarManager, STUDIO as ESTUDIO_MANAGER } from './manager-sembrado';
 import { camaraQueEnsena, QR_E2E } from './camara-falsa';
@@ -17,7 +17,7 @@ import { correoReserva } from '../lib/emails/estudio/clase';
 //     npx playwright test e2e/editions-capturas.spec.ts --project=chromium --workers=1
 //
 // El NODE_OPTIONS solo hace falta para las de /estudios, que lee la base en el servidor (e2e/editions-directorio.mjs).
-// Los PNG originales se guardan en brand/editions/2027/originales/. La imagen Open Graph (og.jpg, 1200×630) sale de la
+// Los PNG no se suben: se rehacen con esta spec. La imagen Open Graph (og.jpg, 1200×630) sale de la
 // propia portada de la edición, en vista previa con la clave de prueba de playwright.config.ts.
 //
 // ⚠️ Solo datos inventados: el estudio y las clientas son los de los andamiajes de e2e (socia-completa.ts y
@@ -44,11 +44,11 @@ const AMIGAS = {
   yo: { verMisClases: true, salirEnQuienVa: true, mostrarConexion: true },
   codigo: 'abc.def',
   miNombreUsuario: 'LunaVeloz482',
-  misClases: [{ sesionId: SESION_ID, inicio: '2026-12-10T17:00:00Z', clase: 'Reformer' }],
-  solicitudes: [{ id: 'comp-1', nombre: 'Lucía' }],
+  misClases: [{ sesionId: SESION_ID, inicio: '2027-01-07T18:00:00Z', clase: 'Reformer' }],
+  solicitudes: [{ id: 'comp-1', nombre: 'Carla' }],
   enviadas: [],
   amigas: [
-    { id: 'comp-2', socioId: 's2', nombre: 'Marta Ruiz', conexion: { enLinea: true, texto: 'En línea' }, clases: [{ sesionId: 'ses-1', inicio: '2026-12-10T17:00:00Z', clase: 'Reformer', vaisJuntas: true }] },
+    { id: 'comp-2', socioId: 's2', nombre: 'Marta Ruiz', conexion: { enLinea: true, texto: 'En línea' }, clases: [{ sesionId: 'ses-1', inicio: '2027-01-07T18:00:00Z', clase: 'Reformer', vaisJuntas: true }] },
     { id: 'comp-3', socioId: 's3', nombre: 'Paula Sanz', conexion: null, clases: null },
   ],
 };
@@ -81,7 +81,7 @@ const EJEMPLOS = [
 const DESCUBRIR = EJEMPLOS.map((x, i) => ({
   slug: `ejemplo-${i}`, nombre: x.nombre, ciudad: x.ciudad, provincia: null, color: x.color,
   icono: `/__ejemplo/logo/${x.logo}.svg`, foto: `/__ejemplo/foto/${x.foto}.webp`, disciplinas: x.d, recomendado: false,
-  clases: [8, 10, 18].map((h, k) => ({ id: `c${i}-${k}`, inicio: `2026-12-12T${String(h - 1).padStart(2, '0')}:00:00Z`, nombre: 'Reformer', disciplina: x.d[0], libres: 2 + i + k })),
+  clases: [8, 10, 18].map((h, k) => ({ id: `c${i}-${k}`, inicio: `2027-01-08T${String(h - 1).padStart(2, '0')}:00:00Z`, nombre: 'Reformer', disciplina: x.d[0], libres: 2 + i + k })),
 }));
 
 async function estudiosDeEjemplo(page: Page) {
@@ -97,6 +97,39 @@ async function amigas(page: Page) {
     json: { activo: true, companeras: [{ socioId: 's2', nombre: 'Marta Ruiz', amiga: true }, { socioId: 's9', nombre: 'Carla', amiga: false }], otrasSinNombre: 3 },
   }));
 }
+
+// La misma tarde que cuentan las cinco escenas: jueves 7 de enero, Lucía tiene su Reformer a las 19:00. El andamiaje vive
+// en agosto (AHORA), así que aquí se le pone su reloj, su semana y sus clases de diciembre.
+const TARDE = '2027-01-07T17:30:00+01:00';
+const TARDE_CLASES: Array<[string, string, string, string, number, number]> = [
+  ['ses-1815', 'tc-b', '07T18:15', 'ins-2', 10, 7], [SESION_ID, 'tc-r', '07T19:00', 'ins-1', 6, 4], ['ses-2015', 'tc-m', '07T20:15', 'ins-2', 12, 5],
+  ['ses-v1', 'tc-r', '08T09:30', 'ins-1', 6, 3], ['ses-v2', 'tc-y', '08T18:00', 'ins-2', 12, 8], ['ses-s1', 'tc-y', '09T10:00', 'ins-2', 12, 6],
+];
+const HISTORIAL = ['12-09', '12-11', '12-14', '12-16', '12-18', '12-21', '12-23', '12-28', '12-30', '01-04'].map((d, i) => ({
+  inicio: `${d.startsWith('01') ? 2027 : 2026}-${d}T18:00:00Z`, estado: 'ASISTIDA' as const, nombre: i % 3 === 2 ? 'Mat' : 'Reformer', instructora: i % 3 === 2 ? 'Nora Vidal' : 'Ana Soler',
+}));
+type Fila = Record<string, unknown>;
+function tardeDeEnero(f: Fila) {
+  f.tiposClase = [['tc-r', 'Reformer'], ['tc-m', 'Mat'], ['tc-y', 'Yoga'], ['tc-b', 'Barre']].map(([id, nombre]) => ({ id, studioId: STUDIO_ID, nombre, color: '#7C6A52', nivel: 'TODOS', ventanaCancelacionHoras: null }));
+  f.instructores = [['ins-1', 'Ana Soler'], ['ins-2', 'Nora Vidal']].map(([id, nombre]) => ({ id, studioId: STUDIO_ID, nombre, rol: 'INSTRUCTOR' }));
+  f.salas = [['sala-1', 'Sala 1', 6], ['sala-2', 'Sala 2', 12]].map(([id, nombre, capacidad]) => ({ id, studioId: STUDIO_ID, nombre, capacidad }));
+  f.sesiones = TARDE_CLASES.map(([id, tipoClaseId, cuando, instructorId, aforoMaximo]) => {
+    const inicio = new Date(`2027-01-${cuando}:00+01:00`);
+    return { id, studioId: STUDIO_ID, tipoClaseId, salaId: aforoMaximo === 6 ? 'sala-1' : 'sala-2', instructorId, inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 50 * 60_000).toISOString(), aforoMaximo, cancelada: false };
+  });
+  f.aforoReservas = AFORO_TARDE;
+  const s = f.socia as Record<string, Fila[]>;
+  for (const x of s.suscripciones) Object.assign(x, { fechaInicio: '2027-01-04', fechaFin: '2027-04-04' });
+  for (const x of s.reservas) x.creadoEn = '2027-01-07T07:12:00Z';
+  // Inicio cuenta las reservas con asistencia, no el historial: van las mismas, con su clase ya terminada.
+  s.sesionesPasadas = HISTORIAL.map((h, i) => ({
+    id: `ses-h-${i}`, studioId: STUDIO_ID, tipoClaseId: h.nombre === 'Mat' ? 'tc-m' : 'tc-r', salaId: 'sala-1', instructorId: h.nombre === 'Mat' ? 'ins-2' : 'ins-1',
+    inicio: h.inicio, fin: new Date(Date.parse(h.inicio) + 50 * 60_000).toISOString(), aforoMaximo: 6, cancelada: false,
+  }));
+  s.reservas = [...s.reservas, ...HISTORIAL.map((h, i) => ({ id: `res-h-${i}`, socioId: SOCIO_ID, sesionId: `ses-h-${i}`, estado: 'ASISTIDA', creadoEn: h.inicio }))];
+  s.recibos = s.recibos.slice(0, 1).map((x) => ({ ...x, fechaCobro: '2027-01-04' }));
+}
+const AFORO_TARDE = TARDE_CLASES.flatMap(([id, , , , , ocupadas]) => Array.from({ length: ocupadas }, (_, i) => ({ id: id === SESION_ID && i === 0 ? 'ar-mia' : `ar-${id}-${i}`, sesion_id: id, estado: 'CONFIRMADA' })));
 
 const APP: Array<{ nombre: string; ruta: string; amigas?: boolean }> = [
   { nombre: 'app-inicio', ruta: '' },
@@ -119,13 +152,12 @@ test.describe('app del cliente', () => {
     test(p.nombre, async ({ page }) => {
       await sembrarSociaCompleta(page, {
         bono: 6, reservada: true, conTarjeta: true, conversaciones: 2, recibos: 2, posts: 2, relojMadrid: true,
-        historial: [
-          { inicio: '2026-12-01T08:00:00Z', estado: 'ASISTIDA' },
-          { inicio: '2026-12-03T08:00:00Z', estado: 'ASISTIDA' },
-          { inicio: '2026-12-05T09:00:00Z', estado: 'ASISTIDA' },
-          { inicio: '2026-12-08T08:00:00Z', estado: 'ASISTIDA' },
-        ],
+        historial: HISTORIAL, sinReloj: true, ajustar: tardeDeEnero,
       });
+      // El reto del mes se mira a tres semanas vista: el día 7 solo ha podido sumar una.
+      await page.clock.install({ time: new Date(p.nombre === 'app-ranking' ? '2027-01-21T17:30:00+01:00' : TARDE) });
+      await page.route('**/api/public/aforo**', (r) => r.fulfill({ json: { sesionIds: TARDE_CLASES.map(([id]) => id), aforoReservas: AFORO_TARDE } }));
+      await page.route('**/api/public/ranking*', (r) => r.fulfill({ json: { reto: { mes: '2027-01', semanas: 3, meta: 4, siguiente: '2027-01-25' }, completaron: null } }));
       await encenderDisenoNuevo(page);
       if (p.amigas) await amigas(page);
       await estudiosDeEjemplo(page);
@@ -179,6 +211,18 @@ const CATALOGO = [
   ['pl-mensual', 'Mensual ilimitado', 'MENSUAL', 89, null, null], ['pl-2dias', 'Cuota 2 días a la semana', 'MENSUAL', 69, null, null, 2], ['pl-1dia', 'Cuota 1 día a la semana', 'MENSUAL', 42, null, null, 1],
   ['pl-bono10', 'Bono 10 clases', 'BONO', 136, 10, 150], ['pl-bono5', 'Bono 5 clases', 'BONO', 75, 5, 90], ['pl-suelta', 'Clase suelta', 'PUNTUAL', 20, 1, 30],
 ].map(([id, nombre, tipo, precio, sesiones, validez, semanal = null]) => ({ id, studio_id: PANEL_ESTUDIO, nombre, tipo, precio, sesiones, validez_dias: validez, limite_semanal: semanal, activo: true }));
+// La cuota con sus reglas puestas: dos clases por semana, y lo que pasa si cancela tarde.
+const CATALOGO_CON_REGLAS = CATALOGO.map((x) => (x.id === 'pl-2dias'
+  ? { ...x, descripcion: 'Reformer o Mat, dos tardes a la semana.', cancelacion_tardia_gasta_clase: true, matricula: 30 } : x));
+// La firma de acuerdos, encendida y con un texto inventado (el texto lo escribe siempre el estudio).
+const ESTUDIO_CON_FIRMA = { ...STUDIO_ROW, firma_acuerdos_activa: true, firma_acuerdos_modo: 'una_vez',
+  firma_acuerdos_texto: 'He leído las normas del estudio: llego cinco minutos antes, aviso de cualquier lesión y cancelo con doce horas.' };
+/** La vista previa de «Tu app» es la app real en un marco; el andamiaje del panel no la siembra, así que el marco enseña su captura. */
+async function appEnLaVistaPrevia(page: Page) {
+  const app = `data:image/webp;base64,${readFileSync('public/editions/2027/capturas/app-inicio-780.webp').toString('base64')}`;
+  await page.route((u) => u.pathname.startsWith('/portal/'), (r) => r.fulfill({ contentType: 'text/html', body: `<body style="margin:0;padding-top:50px;background:#fff"><img src="${app}" style="width:100%;display:block" alt="">` }));
+  await page.route('**/rest/v1/studios**', (r) => r.fulfill(respuesta({ ...STUDIO_ROW, plan: 'ESTUDIO', subscription_status: 'active' })));
+}
 async function membresiasDeEjemplo(page: Page) {
   const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const socios = CLIENTES.map(([nombre, apellidos], i) => ({
@@ -254,7 +298,11 @@ test.describe('panel', () => {
   type CapturaDePanel = { nombre: string; ruta: string; antes?: (page: Page) => Promise<void>; accion?: (page: Page) => Promise<void> };
   const PANEL: CapturaDePanel[] = [
   { nombre: 'panel-membresias', ruta: 'productos', antes: async (p) => { await membresiasDeEjemplo(p); await p.route('**/rest/v1/planes_tarifa**', (r) => r.fulfill(respuesta(CATALOGO))); } },
-  { nombre: 'panel-cuota', ruta: 'productos', accion: async (p) => { await p.getByText('Mensual ilimitado').first().click(); } },
+  { nombre: 'panel-cuota', ruta: 'productos', antes: async (p) => { await p.route('**/rest/v1/planes_tarifa**', (r) => r.fulfill(respuesta(CATALOGO_CON_REGLAS))); }, accion: async (p) => {
+    await p.getByText('Cuota 2 días a la semana').first().click();
+    await p.getByText('Condiciones', { exact: true }).first().evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await p.mouse.move(760, 500); await p.mouse.wheel(0, -90);
+  } },
   { nombre: 'panel-contratadas', ruta: 'productos?tab=contratadas', antes: membresiasDeEjemplo },
   { nombre: 'panel-crear-clase', ruta: 'calendario', antes: semanaDeEjemplo, accion: async (p) => {
     await p.getByRole('button', { name: /Crear clase/ }).first().click();
@@ -265,8 +313,8 @@ test.describe('panel', () => {
   { nombre: 'panel-inicio', ruta: 'dashboard', antes: inicioDeEjemplo },
   { nombre: 'panel-rendimiento', ruta: 'rendimiento' },
   { nombre: 'panel-origen', ruta: 'rendimiento?tab=campanas', antes: campanasDeEjemplo },
-  { nombre: 'panel-apariencia', ruta: 'configuracion/apariencia' },
-  { nombre: 'panel-altas', ruta: 'configuracion?tab=altas' },
+  { nombre: 'panel-apariencia', ruta: 'configuracion/apariencia', antes: appEnLaVistaPrevia },
+  { nombre: 'panel-altas', ruta: 'configuracion?tab=altas', antes: async (p) => { await p.route('**/rest/v1/studios**', (r) => r.fulfill(respuesta(ESTUDIO_CON_FIRMA))); }, accion: async (p) => { await p.getByText('Firma de acuerdos al reservar').first().click(); } },
   { nombre: 'panel-autopilot', ruta: 'rendimiento?tab=autopilot' },
 ];
 // El panel sembrado (e2e/panel-sembrado.ts) llama «Cloe» a la propietaria y «Pilates Centro» al estudio: en la edición
@@ -367,6 +415,7 @@ test.describe('web, tienda y correo', () => {
 
   if (toca('app-tienda')) test('app-tienda', async ({ page }) => {
     await sembrarSociaLista(page, { relojMadrid: true });
+    await page.clock.setSystemTime(new Date(TARDE)); // la tienda dice hasta cuándo vale un bono comprado hoy
     const f = fixtureSociaLista() as unknown as Record<string, unknown>;
     f.planesTarifa = [
       { id: 'plan-cuota', studioId: STUDIO_ID, nombre: 'Cuota 2 días a la semana', tipo: 'MENSUAL', sesiones: null, precio: 69, activo: true, periodicidadMeses: 1, limiteSemanal: 2, tiposClaseIds: ['tc-r', 'tc-m'] },

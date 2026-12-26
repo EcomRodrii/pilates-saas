@@ -17,7 +17,7 @@ function Moviles({ pantallas }: { pantallas: { nombre: string; alt: string }[] }
 const Panel = ({ nombre, alt }: { nombre: string; alt: string }) => <Portatil><CapturaPanel nombre={nombre} alt={alt} /></Portatil>;
 
 const PIEZAS: Record<TipoVisual, () => React.ReactNode> = {
-  'app-inicio': () => <Moviles pantallas={[{ nombre: 'app-inicio', alt: 'El Inicio de la app Tentare en un estudio de ejemplo: la próxima clase reservada, su hora y su sala' }]} />,
+  'app-inicio': () => <Moviles pantallas={[{ nombre: 'app-inicio', alt: 'El Inicio de la app Tentare en un estudio de ejemplo: la próxima clase reservada, su hora, su sala y las reservas completadas' }]} />,
   'app-capturas': () => (
     <Moviles pantallas={[
       { nombre: 'app-clases', alt: 'La pestaña Clases de la app: la semana en una fila y cada clase con su instructor, su sala y sus plazas' },
@@ -35,11 +35,11 @@ const PIEZAS: Record<TipoVisual, () => React.ReactNode> = {
     ]} />
   ),
   membresias: () => <Panel nombre="panel-membresias" alt="Membresías en el panel: el catálogo de cuotas y bonos con su precio" />,
-  'reglas-cuota': () => <Panel nombre="panel-cuota" alt="Editar una cuota en el panel: su tipo, su precio y sus reglas" />,
+  'reglas-cuota': () => <Panel nombre="panel-cuota" alt="Las condiciones de una cuota en el panel: dos clases por semana, qué pasa si cancela fuera de plazo, la matrícula y las clases incluidas" />,
   rendimiento: () => <Panel nombre="panel-rendimiento" alt="Rendimiento en el panel: el resumen del estudio, los clientes que vienen menos y las clases con hueco" />,
   'demo-autopilot': () => <Panel nombre="panel-autopilot" alt="Autopilot en el panel: en pausa hasta activarlo, con sus límites y cada tipo de mensaje con o sin aprobación" />,
   'demo-apariencia': () => <Panel nombre="panel-apariencia" alt="Apariencia de tu app en el panel: el estilo, la tipografía y la vista previa de la app del cliente" />,
-  'demo-firma': () => <Panel nombre="panel-altas" alt="Alta de clientes en Configuración: contrato y privacidad, firma de acuerdos al reservar y lo que se pregunta al cliente" />,
+  'demo-firma': () => <Panel nombre="panel-altas" alt="Firma de acuerdos al reservar, en Configuración: activada, con cuándo se firma y el texto que escribe el estudio" />,
 };
 
 /** Las que llevan móviles caben en una columna estrecha; las del panel piden la ancha. */
