@@ -59,7 +59,7 @@ const DETALLE = [
   { icono: CalendarClock, texto: 'Las sesiones privadas, con su servicio y su precio.' },
   { icono: Receipt, texto: 'Lo que pagó cada cliente: fecha, importe y concepto.' },
 ] as const;
-const LO_QUE_TE_LLEVAS = SE_LLEVA.map((titulo, i) => ({ titulo: titulo.split(' — ')[0], ...DETALLE[i] }));
+const LO_QUE_TE_LLEVAS = SE_LLEVA.map((titulo, i) => ({ titulo: titulo.split(', ')[0], ...DETALLE[i] }));
 
 const LOGOS = [
   // Alto de cada uno a ojo, para que pesen lo mismo (las proporciones de /comparativa).
