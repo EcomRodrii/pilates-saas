@@ -46,6 +46,7 @@ export interface PropsListaPlanesLazy {
   onCerrar: () => void;
   onComprado?: () => void;
   onIniciarSesion?: () => void;
+  faltanDatos?: boolean;
   /** El origen de Tentare, para la hoja de fuentes del pago (ver `CheckoutEmbebido`). */
   origenTentare?: string;
 }

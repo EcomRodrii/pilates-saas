@@ -1,5 +1,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { arrancarArnes, baseEnMemoria, comoAlumna, usarBase } from './stripe-mock-arnes.ts';
 
 // Lote de compra y pago (26-dic-2026). Las rutas REALES contra una base en memoria: ninguna habla con Stripe,
@@ -49,4 +51,19 @@ test('I-049: la renovación no se aplicó → tampoco se enseña la fecha anteri
 test('I-049: renovación aplicada → la fecha nueva', async () => {
   const r = await renovacionPagada(true, '2028-03-31');
   assert.deepEqual(r.recibo, { situacion: 'COBRADO', renovadoHasta: '2028-03-31' });
+});
+
+// ── I-060: el aviso de la lista de planes ────────────────────────────────────
+const fuente = (ruta: string) => readFileSync(join(import.meta.dirname, '..', '..', ruta), 'utf8');
+
+test('I-060: el aviso de una compra rechazada sale junto al plan pulsado, se anuncia y se trae a la vista', () => {
+  const s = fuente('components/checkout-widget/lista-planes.tsx');
+  assert.match(s, /\{error\?\.planId === plan\.id && aviso\}/);
+  assert.match(s, /<p role="alert" ref=\{traerALaVista\}/);
+  assert.match(s, /scrollIntoView\(\{ block: 'nearest' \}\)/);
+});
+
+test('I-060: con sesión y sin ficha se piden sus datos, no «Inicia sesión»', () => {
+  assert.match(fuente('components/checkout-widget/lista-planes.tsx'), /faltanDatos \? 'Completa tus datos' : 'Inicia sesión'/);
+  assert.match(fuente('app/widget-bundle/main.tsx'), /faltanDatos: walkInSinFicha,/);
 });
