@@ -174,3 +174,12 @@ test('número ya apuntado en otra conexión: responde, pero avisa de que no habr
   assert.match(r.aviso!, /no podremos saber si tus mensajes llegan/);
   assert.doesNotMatch(r.aviso!, /est-/);
 });
+
+test('permiso retirado: una salud en verde por un aviso rezagado no lo tapa; probar con éxito lo quita', async () => {
+  const marcada = porMeta({ permisoRetirado: '2026-12-26T00:00:00.000Z' });
+  const enVerde = { estado: 'FUNCIONANDO' as const, error: null, desde: null };
+  assert.equal(problemaDeConexion(marcada, enVerde as never)?.etiqueta, 'Sin permiso');
+  config = marcada; estado = meta({ status: 'CONNECTED', is_on_biz_app: false });
+  assert.equal((await probar()).ok, true);
+  assert.ok(escrituras.some((e) => 'config' in e && (e.config as Record<string, string>).permisoRetirado === ''));
+});

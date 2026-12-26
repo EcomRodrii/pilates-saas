@@ -128,3 +128,7 @@ El webhook reconoce el estudio por la columna `integraciones.phone_number_id`. U
 
 - «Probar conexión», el horario de silencio y la pantalla comparten criterio de «alta hecha con Meta» (`esAltaConMeta`: cuenta o fecha de alta).
 - Si el número ya está apuntado en otra conexión, «Probar conexión» avisa de que no habrá seguimiento de envíos; no lo reasigna ni dice de quién es. Resolverlo sigue siendo manual.
+
+## Pendiente: conexiones de Meta sin fecha de alta
+
+El aviso `PARTNER_REMOVED` sigue exigiendo `conectadoEn` (las pruebas fijan que las conexiones anteriores no se tocan). Una conexión con cuenta de Meta y sin fecha solo se entera al fallar un envío, una revisión o «Probar conexión». No se cambia sin saber si existen (lectura de producción autorizada) ni sin decidirlo.

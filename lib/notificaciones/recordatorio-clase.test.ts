@@ -862,6 +862,26 @@ for (const [caso, donde, codigo] of [['al consultar', 'message_templates', 200],
   });
 }
 
+// Permiso retirado: es permanente, no se insiste en cada pasada; al limpiarlo (reconectar o probar) vuelve a salir.
+test('sin permiso: se marca una vez, las pasadas siguientes no llaman a Meta y sin la marca vuelve a salir', async () => {
+  const tablas = tablasBase();
+  const config = { ...WHATSAPP_CONECTADO.config, conectadoEn: '1', wabaId: 'cuenta-marca' } as Record<string, string>;
+  tablas.integraciones.push({ ...WHATSAPP_CONECTADO, config });
+  let permiso = false;
+  const m = montar({ tablas, meta: () => permiso ? Response.json({ messages: [{ id: 'wamid.2' }] }) : Response.json({ error: { code: 200 } }, { status: 403 }) });
+  const marcas: string[] = [];
+  m.puertos.marcarSinPermiso = async (_s, token) => { marcas.push(token); config.permisoRetirado = '2026-09-15T00:00:00.000Z'; };
+  try {
+    await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
+    const antes = m.llamadasMeta.length;
+    const segunda = await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
+    assert.deepEqual([marcas.length, m.llamadasMeta.length - antes, segunda.whatsapp.fallidos], [1, 0, 1]);
+    delete config.permisoRetirado; permiso = true;
+    const tercera = await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
+    assert.equal(tercera.whatsapp.enviados, 1);
+  } finally { m.desmontar(); }
+});
+
 // I106: los dos cambios de hora. Con la clase por la tarde puede esperar; a primera hora, no.
 for (const [noche, clase, puede] of [
   ['2027-03-27T22:00:00.000Z', '2027-03-28T16:00:00.000Z', true], ['2027-03-27T22:00:00.000Z', '2027-03-28T06:30:00.000Z', false],

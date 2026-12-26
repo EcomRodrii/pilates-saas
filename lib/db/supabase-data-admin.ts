@@ -9377,6 +9377,7 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
       plantillasFallos: '',
       plantillasCreacionFallos: '',
       registroBloqueado: '',
+      permisoRetirado: '',
       registroDiscrepancia: datos.discrepancia ? 'true' : '',
       // Fuera de coexistencia, un número queda por confirmar hasta que Meta diga CONNECTED. No pisa una reserva en curso.
       ...(datos.coexistencia === 'si' && !datos.discrepancia ? { registroPendiente: '' }

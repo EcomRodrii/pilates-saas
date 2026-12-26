@@ -38,6 +38,8 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   altaMeta?: boolean;
   /** El estudio sigue contestando desde su móvil: sin el menú de reservas (que sabe callar), el bot no contesta. */
   enElMovil?: boolean;
+  /** Meta ya contestó que no hay permiso: no se le vuelve a preguntar hasta reconectar o probar con éxito. */
+  sinPermiso?: boolean;
   /** Ver `leerSilencio`. */
   silencio?: HorarioSilencio | null;
   /** Qué plantilla se manda para cada aviso (la aprobada en uso; cambia si el estudio cambió el texto). */
@@ -97,6 +99,7 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
     ...(config.registroPendiente ? { registroPendiente: true } : {}),
     ...(esAltaConMeta(config) ? { altaMeta: true } : {}),
+    ...(esAltaConMeta(config) && config.permisoRetirado ? { sinPermiso: true } : {}),
     ...(leerSilencio(config) !== undefined ? { silencio: leerSilencio(config) } : {}),
     ...(conectadoEnCoexistencia(config) ? { enElMovil: true } : {}),
     plantilla: (tipo) => ({

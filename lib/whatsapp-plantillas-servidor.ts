@@ -5,7 +5,7 @@ import { CLAVE_ESTADOS, MAX_FALLOS_PLANTILLAS, PLANTILLAS, planificarPlantillas,
 import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
-import { MENSAJE_SIN_PERMISO } from '@/lib/whatsapp-coexistencia';
+import { MENSAJE_SIN_PERMISO, esAltaConMeta } from '@/lib/whatsapp-coexistencia';
 import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
 import * as Sentry from '@sentry/nextjs';
 
@@ -52,6 +52,7 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
     await guardar({}, siguiente([]));
     // La revisión periódica es también la que se entera, sin que nadie pruebe, de que Meta retiró el acceso.
     if (remotas === 'sin-permiso') {
+      if (esAltaConMeta(config)) await dbActualizarConfigWhatsapp(studioId, token, { permisoRetirado: new Date().toISOString() });
       const admin = getSupabaseAdmin();
       if (admin) await registrarSaludIntegracion(admin, studioId, 'WHATSAPP', { ok: false, error: MENSAJE_SIN_PERMISO });
       return { ok: false, error: MENSAJE_SIN_PERMISO };

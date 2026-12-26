@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_FALLOS_PLANTILLAS, PLANTILLAS, errorDeTexto, proximaRevision, nombreDePlantilla, plantillaParaMeta, planificarPlantillas, textoVigente,
+  MAX_FALLOS_PLANTILLAS, PLANTILLAS, avisoDePlantillas, errorDeTexto, proximaRevision, nombreDePlantilla, plantillaParaMeta, planificarPlantillas, textoVigente,
 } from './whatsapp-plantillas.ts';
 
 const PROPIO = 'Hola, te esperamos en {estudio} para {clase} el {fecha} a las {hora} en {sala}. ¡Hasta pronto!';
@@ -85,4 +85,12 @@ test('I095: con problemas se pregunta cada vez más tarde, hasta un día; aproba
   assert.equal(horas(3, 'APROBADA'), 6);
   assert.equal(proximaRevision(['APROBADA'], 3, 0).fallos, '0');
   assert.ok(MAX_FALLOS_PLANTILLAS > 0);
+});
+
+test('«Volver a intentar» dice lo que pasa: detenido, aún sin crear o resuelto', () => {
+  const falta = { estados: { recordatorio: 'SIN_CREAR' as const } };
+  assert.match(avisoDePlantillas({ ...falta, detenida: true }, true)!, /hemos dejado de probar/);
+  assert.match(avisoDePlantillas(falta, true)!, /Lo volveremos a intentar/);
+  assert.equal(avisoDePlantillas(falta, false), null);
+  assert.equal(avisoDePlantillas({ estados: { recordatorio: 'EN_REVISION' } }, true), null);
 });

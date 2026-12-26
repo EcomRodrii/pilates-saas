@@ -11,6 +11,7 @@
 // El camino viejo de Inngest (`lib/inngest/recordatorios.ts`, email y WhatsApp
 // diarios a las 08:00 UTC) ya está retirado: este barrido es el único.
 // ─────────────────────────────────────────────────────────────────────────────
+import { dbActualizarConfigWhatsapp } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { publish } from '@/lib/notifications/engine';
@@ -28,6 +29,7 @@ export async function recordatoriosClaseGlobal(): Promise<ResumenBarrido | { ski
     enviarEmail: enviarEmailTransaccional,
     leerTodas: fetchAllRows,
     registrarSalud: registrarSaludIntegracion,
+    marcarSinPermiso: (studioId, token) => dbActualizarConfigWhatsapp(studioId, token, { permisoRetirado: new Date().toISOString() }),
   });
   // Una lectura de adorno o de contacto que falla no tumba el barrido (el push
   // tiene que salir), pero tampoco puede quedar solo en un log.

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
-import { dbGetIntegracionConfig, dbRellenarNumeroWhatsapp } from '@/lib/db/supabase-data-admin';
+import { dbActualizarConfigWhatsapp, dbGetIntegracionConfig, dbRellenarNumeroWhatsapp } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { leerEstadoNumero, probarWhatsApp, suscribirWabaAWebhook } from '@/lib/whatsapp';
@@ -54,6 +54,8 @@ export async function POST(req: NextRequest) {
   // El botón sirve para saber si funciona: si no deja rastro, la pantalla se
   // olvida en cuanto se recarga. Es además la única forma de sacar a una
   // integración de SIN_PROBAR sin esperar al próximo recordatorio.
+  // Probar con éxito es la otra forma de recuperar el permiso, sin reconectar.
+  if (r.ok && config.permisoRetirado) await dbActualizarConfigWhatsapp(sesion.studioId, token, { permisoRetirado: '' });
   const admin = getSupabaseAdmin();
   if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', r);
   if (!r.ok) return NextResponse.json(r, { status: 400 });

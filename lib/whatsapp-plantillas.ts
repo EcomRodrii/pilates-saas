@@ -180,5 +180,15 @@ export function leerEstados(config: Record<string, string>): Partial<Record<Tipo
 /** Claves que solo escribe el servidor en una conexión hecha por Meta: lo que mande el navegador no las pisa. */
 export const CLAVES_DEL_SERVIDOR: readonly string[] = [
   'conectadoEn', 'desconectadoMeta', 'sincContactos', 'sincHistorial',
-  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado', 'registroPendiente', 'registroIntentos', 'registroHistorial', 'registroBloqueado', 'registroDiscrepancia', 'mensajesAutomaticos', 'plantillasRevisarEn', 'plantillasFallos', 'plantillasCreacionFallos',
+  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado', 'registroPendiente', 'registroIntentos', 'registroHistorial', 'registroBloqueado', 'registroDiscrepancia', 'mensajesAutomaticos', 'plantillasRevisarEn', 'plantillasFallos', 'plantillasCreacionFallos', 'permisoRetirado',
 ];
+
+/** Qué decir de los mensajes que Meta aún no tiene. `null` = nada que avisar. */
+export function avisoDePlantillas(
+  r: { estados: Partial<Record<TipoPlantilla, EstadoPlantilla>>; detenida?: boolean }, trasReintentar: boolean,
+): string | null {
+  if (r.detenida) return 'No se ha podido crear algún mensaje tras varios intentos y hemos dejado de probar.';
+  return trasReintentar && Object.values(r.estados).includes('SIN_CREAR')
+    ? 'Algún mensaje sigue sin crearse. Lo volveremos a intentar solos; puedes probar otra vez.' : null;
+}
+
