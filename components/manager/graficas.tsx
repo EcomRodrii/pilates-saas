@@ -9,6 +9,8 @@ import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { curvaMonotona } from '@/components/dashboard/grafica-area';
 import { marcasEje } from '@/lib/inicio/cifras';
 import { comparar } from '@/lib/gestion/negocio-reglas';
+import Link from './enlace';
+import { EMPUJE } from './recorrido';
 
 /** La línea pequeña que acompaña a una cifra. Adorno: la cifra lo dice todo. */
 export function MiniLinea({ valores, ancho = 72, alto = 26 }: { valores: readonly number[]; ancho?: number; alto?: number }) {
@@ -32,14 +34,14 @@ export function Comparado({ ahora, antes, con }: { ahora: number; antes: number;
   return <p className="gm-comparado" data-signo={c.signo}><Flecha aria-hidden size={15} strokeWidth={2.4} />{c.texto}</p>;
 }
 
-/** Una cifra con su nombre y, a la derecha, su línea. */
-export function TarjetaCifra({ etiqueta, cifra, ahora, antes, con, nota, valores }: {
-  etiqueta: string; cifra: string; ahora?: number; antes?: number; con?: string; nota?: string; valores?: readonly number[];
+/** Una cifra con su nombre y, a la derecha, su línea. Con `href`, la tarjeta entera lleva a su detalle. */
+export function TarjetaCifra({ etiqueta, cifra, ahora, antes, con, nota, valores, href }: {
+  etiqueta: string; cifra: string; ahora?: number; antes?: number; con?: string; nota?: string; valores?: readonly number[]; href?: string;
 }) {
   return (
     <li className="gm-tarjeta gm-tarjeta-cifra">
       <div className="gm-tarjeta-texto">
-        <h2 className="gm-tarjeta-etiqueta">{etiqueta}</h2>
+        <h2 className="gm-tarjeta-etiqueta">{href ? <Link href={href} transitionTypes={EMPUJE} className="gm-tarjeta-enlace">{etiqueta}</Link> : etiqueta}</h2>
         <p className="gm-tarjeta-numero">{cifra}</p>
         {ahora != null && antes != null && con && <Comparado ahora={ahora} antes={antes} con={con} />}
         {nota && <p className="gm-tarjeta-nota">{nota}</p>}
@@ -130,15 +132,18 @@ export function GraficaDias({ titulo, series, dias, ejeX, formato, formatoEje, a
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>{titulo}</caption>
-        <thead><tr><th scope="col">Día</th>{series.map((s) => <th key={s.nombre} scope="col">{s.nombre}</th>)}</tr></thead>
-        <tbody>
-          {dias.map((d, i) => (
-            <tr key={d}><th scope="row">{d}</th>{series.map((s) => <td key={s.nombre}>{s.valores[i] != null ? formato(s.valores[i]) : '–'}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
+      {/* La caja va oculta, no la tabla: una tabla no baja de lo que mide su texto y en Safari ensancha la página. */}
+      <div className="sr-only">
+        <table>
+          <caption>{titulo}</caption>
+          <thead><tr><th scope="col">Día</th>{series.map((s) => <th key={s.nombre} scope="col">{s.nombre}</th>)}</tr></thead>
+          <tbody>
+            {dias.map((d, i) => (
+              <tr key={d}><th scope="row">{d}</th>{series.map((s) => <td key={s.nombre}>{s.valores[i] != null ? formato(s.valores[i]) : '–'}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

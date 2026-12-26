@@ -205,12 +205,12 @@ test.describe('Invitación a reseñar Tentare', () => {
   test.describe('en la app Tentare Manager', () => {
     test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 TentareManager' });
 
-    // La app ya no abre el panel, que es donde sale la invitación (`decisionEnAppManager`, en proxy.ts).
+    // En la app, esas direcciones son las de Tentare Manager, que no la enseña (`lib/gestion/direcciones.ts`).
     test('no hay panel donde salga: ni se ve, ni se pregunta, ni cuenta como vista', async ({ page }) => {
       const s = await montarInvitacion(page);
       for (const ruta of ['clientas', 'dashboard']) {
         const llega = await page.goto(`/${ruta}`, { waitUntil: 'domcontentloaded' });
-        expect(new URL(llega!.url()).pathname, ruta).toBe('/manager/hoy');
+        expect(new URL(llega!.url()).pathname, ruta).toBe(`/${ruta}`);
         await page.waitForTimeout(1_000);
         await expect(tarjeta(page)).toHaveCount(0);
       }

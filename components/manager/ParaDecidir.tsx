@@ -4,8 +4,8 @@
 // con sus palabras. Tres a la vista; el resto, al pedirlo. Si no se puede leer no sale: el día se ve igual.
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { Seccion } from './piezas';
 import { EMPUJE } from './recorrido';
@@ -29,13 +29,13 @@ export function ParaDecidir() {
     <div className="gm-aparece">
       <Seccion titulo="Para decidir" contador={lineas.reduce((n, l) => n + l.n, 0)}>
         {(ocultas > 0 ? lineas.slice(0, A_LA_VISTA) : lineas).map((l) => {
-          const href = destinoDecidir(l, sesion.capacidades);
+          const href = destinoDecidir(l, sesion, enLaApp);
           const texto = <><span className="gm-marca" aria-hidden /><span className="gm-fila-centro"><span className="gm-decision">{l.texto}</span></span></>;
           return (
             <li key={l.id}>
               {href
                 ? <Link href={href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">{texto}<ChevronRight aria-hidden className="gm-chevron" size={18} /></Link>
-                : <div className="gm-fila">{texto}<span className="gm-fila-dato">En el ordenador</span></div>}
+                : <div className="gm-fila">{texto}</div>}
             </li>
           );
         })}

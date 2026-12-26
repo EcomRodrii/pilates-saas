@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clase, json, montar } from './manager-sembrado';
+import { cabeDeLado, clase, json, montar } from './manager-sembrado';
 
 // Manager móvil simplificado: Clientes, añadir persona, volver sin salir de Manager y ningún desplazamiento
 // horizontal de 320 a 768. Las capturas van a la carpeta que CI publica como artefacto (datos inventados).
@@ -39,15 +39,6 @@ const foto = async (page: Page, nombre: string) => {
   await page.screenshot({ path: `test-results/seo-evidencia/manager/${nombre}.png` });
 };
 
-async function sinDesbordar(page: Page, donde: string) {
-  const medidas = await page.evaluate(() => {
-    const hoja = document.querySelector('dialog[open]');
-    return [document.documentElement, ...(hoja ? [hoja, ...hoja.querySelectorAll('.gm-formulario, .gm-anadir-hoja')] : [])]
-      .map((e) => e.scrollWidth - e.clientWidth);
-  });
-  expect(Math.max(...medidas), donde).toBeLessThanOrEqual(0);
-}
-
 test('clientes: lista, ficha ligera y volver sin salir de Manager', async ({ page }) => {
   await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
   await sembrarClientes(page);
@@ -55,7 +46,7 @@ test('clientes: lista, ficha ligera y volver sin salir de Manager', async ({ pag
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Clientes' }).tap({ timeout: 60_000 });
   await page.getByRole('link', { name: NOMBRE_LARGO }).tap();
   await expect(page.getByRole('link', { name: /Llamar/ })).toHaveAttribute('href', 'tel:600000000');
-  await sinDesbordar(page, 'ficha');
+  await cabeDeLado(page, 'ficha');
   await foto(page, 'ficha-390');
   await page.getByRole('button', { name: 'Atrás' }).tap();
   await expect(page).toHaveURL(/\/manager\/clientes$/);
@@ -97,7 +88,7 @@ test('añadir persona: solo con bono o cuota, sin vender nada, y un doble toque 
   await page.getByRole('button', { name: 'Añadir persona' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Añadir persona' });
   await expect(hoja.getByRole('button', { name: /Noa P\./ })).toBeDisabled();
-  await sinDesbordar(page, 'añadir persona');
+  await cabeDeLado(page, 'añadir persona');
   await foto(page, 'anadir-390');
   await hoja.getByRole('button', { name: /María de los Ángeles/ }).dblclick();
   await expect(page.getByRole('status').filter({ hasText: 'dentro' })).toBeVisible();
@@ -114,13 +105,13 @@ test('agenda: al volver de una clase sigue en su pestaña y en el día que se mi
   await page.getByRole('button', { name: 'Semana anterior' }).tap();
   const elegido = await semana.locator('[aria-pressed="true"]').getAttribute('aria-label');
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Agenda' }).tap();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Calendario' }).tap();
   await expect(semana.locator('[aria-pressed="true"]')).toHaveAttribute('aria-label', elegido!);
   const clases = page.getByTestId('clase-manager');
   if (await clases.count()) {
     await clases.first().tap();
     await expect(page).toHaveURL(/\/manager\/clase\//);
-    await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Calendario' })).toHaveAttribute('aria-current', 'page');
   }
 });
 
@@ -135,18 +126,18 @@ for (const ancho of [320, 375, 390, 430, 768]) {
       salas: [{ id: 'sa1', nombre: 'Sala grande de la planta de arriba' }],
       instructoras: [{ id: 'i1', nombre: NOMBRE_LARGO }],
     }));
-    for (const [ruta, listo] of [['hoy', 'Hoy'], ['agenda', 'Nueva clase'], ['clientes', NOMBRE_LARGO], ['clientes/s1', 'Llamar'], ['buscar', 'Busca clientes y clases'], ['mas', 'Cerrar sesión'], ['ajustes', 'Borrar mi cuenta'],
+    for (const [ruta, listo] of [['hoy', 'Hoy'], ['agenda', 'Nueva clase'], ['clientes', NOMBRE_LARGO], ['clientes/s1', 'Llamar'], ['buscar', 'Busca clientes y clases'], ['mas', 'Membresías'], ['membresias', 'Cuota 2 días'], ['ajustes', 'Cerrar sesión'],
       ['cobros', 'Laura Mena'], ['informes', 'Cobrado por mes'], ['equipo', 'Ana Ferrer'], ['equipo/m1', 'Llamar']] as const) {
       await page.goto(`/manager/${ruta}`);
       await expect(page.getByText(listo).first()).toBeVisible({ timeout: 60_000 });
-      await sinDesbordar(page, ruta);
+      await cabeDeLado(page, ruta);
       await foto(page, `${ruta.replace('/', '-')}-${ancho}`);
     }
     await page.goto('/manager/agenda');
     await page.getByRole('button', { name: 'Nueva clase' }).tap();
     const hoja = page.getByRole('dialog', { name: 'Nueva clase' });
     await expect(hoja.getByLabel('Hora')).toBeVisible();
-    await sinDesbordar(page, 'nueva clase');
+    await cabeDeLado(page, 'nueva clase');
     await foto(page, `nueva-clase-${ancho}`);
   });
 }

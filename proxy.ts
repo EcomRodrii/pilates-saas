@@ -1,6 +1,7 @@
 import { decisionEnAppManager, esAppManager } from './lib/app-manager/reglas';
+import { CABECERA_DEMO, claseEnOrdenador, esMovilDelEquipo, pantallaEnMovil } from '@/lib/gestion/direcciones';
 import { NextResponse, type NextRequest } from 'next/server';
-import { debeRedirigirPanelAAdmin, raizAdminVaALaWeb } from '@/lib/auth/admin-host';
+import { debeRedirigirPanelAAdmin, raizDeAdmin } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
 import {
   destinoDeDocs, destinoDeHostConCopia, destinoDeSeccionPublica, destinoPublicoDesdeAdmin, esAperturaDePagina, esLectura, esPrivado,
@@ -128,10 +129,14 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(destino);
   }
 
-  // La raíz de administración lleva a la web pública (decisión de Marcos, 21-dic-2026): el login sigue en /login.
-  if (raizAdminVaALaWeb(req.nextUrl.hostname, req.nextUrl.pathname)) {
-    return NextResponse.redirect(new URL(urlDe('/')));
-  }
+  const raiz = raizDeAdmin(req.nextUrl.hostname, req.nextUrl.pathname, req.headers.get('user-agent'));
+  if (raiz) return NextResponse.redirect(raiz === 'panel' ? new URL('/dashboard', req.url) : new URL(urlDe('/')));
+
+  // En el móvil, el panel es Tentare Manager en sus mismas direcciones: se reescribe por dentro y la barra no cambia.
+  const movil = esMovilDelEquipo(req.headers.get('user-agent')) && !req.headers.has(CABECERA_DEMO);
+  const enMovil = movil ? pantallaEnMovil(req.nextUrl.pathname, req.nextUrl.searchParams) : null;
+  const otra = enMovil?.tipo === 'ir' ? enMovil.ruta : movil ? null : claseEnOrdenador(req.nextUrl.pathname);
+  if (otra) return NextResponse.redirect(new URL(otra, req.url));
 
   // Tentare Editions (lib/editions/publicacion.ts): una edición no existe para nadie hasta su fecha Y la aprobación del
   // fundador; antes solo la ve quien tiene la vista previa privada, y sin indexar. Va aquí y no en la página para que la
@@ -140,7 +145,7 @@ export async function proxy(req: NextRequest) {
   const puerta = await decidirPuerta(req.nextUrl.pathname, req.cookies.get(COOKIE_VISTA_PREVIA)?.value, process.env, Date.now());
   if (puerta === 'cerrada') return NextResponse.rewrite(new URL(RUTA_CERRADA, req.url));
 
-  const res = NextResponse.next();
+  const res = enMovil?.tipo === 'pintar' ? NextResponse.rewrite(new URL(enMovil.ruta + req.nextUrl.search, req.url)) : NextResponse.next();
   if (esPrivado(req.nextUrl.hostname, req.nextUrl.pathname)) res.headers.set('X-Robots-Tag', 'noindex, nofollow');
   if (puerta === 'vista-previa') {
     res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');

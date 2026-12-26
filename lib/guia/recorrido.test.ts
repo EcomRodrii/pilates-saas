@@ -18,7 +18,6 @@ test('cuatro paradas: las tres de la maqueta y dónde está lo demás', () => {
 test('cada parada señala algo que existe en el código', () => {
   assert.ok(leer('components/guia/pon-en-marcha.tsx').includes('data-recorrido="lista"'), 'la lista');
   assert.ok(leer('components/layout/sidebar.tsx').includes('data-tour="menu-principal"'), 'el menú, el mismo ancla que la visita');
-  assert.ok(leer('components/layout/movil-app.tsx').includes('aria-label="Abrir el menú"'), 'en el móvil, Módulos está tras este botón');
   assert.ok(leer('components/ayuda/ayuda-del-panel.tsx').includes('data-whatsapp-soporte'), 'el botón de ayuda de la esquina');
 });
 

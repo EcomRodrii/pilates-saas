@@ -4,8 +4,8 @@
 // En memoria unos minutos para no pedirlos cada vez que se pasa por la portada; nunca en el dispositivo.
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Bell, CheckCheck, ChevronRight } from 'lucide-react';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { HojaCompleta } from './hojas';
 import { Esqueleto, Vacio } from './piezas';
@@ -105,7 +105,7 @@ export function Avisos({ otraSede }: { otraSede: (studioId: string) => string | 
                   {visibles.map((a) => {
                     const sede = a.studioId ? otraSede(a.studioId) : null;
                     // De otra sede no se abre: aquí dentro esa clase o esa persona no existe hasta cambiar de sede.
-                    const pantalla = sede ? null : pantallaDelAviso(a.deepLink, sesion.capacidades);
+                    const pantalla = sede ? null : pantallaDelAviso(a.deepLink, sesion, enApp);
                     const texto = (
                       <>
                         <p className="gm-avisos-titulo">{a.title}{pantalla && <ChevronRight aria-hidden className="gm-chevron" size={18} />}</p>

@@ -192,14 +192,11 @@ test('a sangre — móvil (390): marco oscuro, lienzo blanco, barra flotante y s
   await page.waitForTimeout(1200);
   const ancho = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, ventana: window.innerWidth }));
   expect(ancho.doc, 'ni una barra de scroll horizontal').toBeLessThanOrEqual(ancho.ventana + 1);
-  await expect(page.locator('[data-movil-pildora]'), 'la píldora de la barra').toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('.gm-barra'), 'la barra, la misma que en Tentare Manager').toBeVisible({ timeout: 120_000 });
   await expect(page.locator('[data-movil-inferior]'), 'sin la barra de abajo de siempre').toBeHidden();
   await expect(page.locator('[data-movil-superior]'), 'sin barra de arriba').toBeHidden();
   await expect(page.locator('[data-pildora-asistente]')).toBeHidden();
   await page.screenshot({ path: 'test-results/shell-sangre-movil.png' });
-  await page.getByRole('button', { name: 'Abrir el menú' }).click();
-  await expect(page.locator('[data-movil-lista]')).toBeVisible();
-  await page.screenshot({ path: 'test-results/shell-sangre-movil-menu.png' });
 });
 
 test('a sangre — tablet (768): el mismo menú a sangre que en escritorio (Shopify corta en 48 em), sin desbordes', async ({ page }) => {
@@ -214,7 +211,7 @@ test('a sangre — tablet (768): el mismo menú a sangre que en escritorio (Shop
   }
   expect(ancho.doc).toBeLessThanOrEqual(ancho.ventana + 1);
   await expect(page.locator('aside[data-panel-menu]'), 'el menú a sangre ya sale a 768').toBeVisible({ timeout: 120_000 });
-  await expect(page.locator('[data-movil-menu]'), 'y no hay botón flotante').toBeHidden();
+  await expect(page.locator('.gm-barra'), 'y no hay barra flotante').toBeHidden();
   const menu = await page.locator('aside[data-panel-menu]').boundingBox();
   expect(menu?.x).toBe(0);
   await page.screenshot({ path: 'test-results/shell-sangre-tablet-768.png' });
@@ -546,37 +543,21 @@ test('a sangre — Resumen limpio (página entera)', async ({ page }) => {
   }
 });
 
-test('a sangre — móvil como app: barra flotante y menú a pantalla completa con acordeón', async ({ page }) => {
+// En una ventana estrecha del ordenador. En un teléfono esta dirección es Tentare Manager (manager-es-el-panel.spec.ts).
+test('a sangre — ventana estrecha: la barra de Tentare Manager, con las direcciones del panel', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 402, height: 874 });
-  // Prueba gratuita con 3 días: sale la píldora negra sobre la barra.
-  await page.route('**/api/billing/status**', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ plan: 'BASE', subscriptionStatus: 'trialing', activo: true, configurado: true, esPropietaria: true, bloqueado: false, enPrueba: true, trial: { fase: 'AVISO', diasRestantes: 3, finaliza: '2026-11-23T10:00:00+00:00' } }),
-  }));
   await ir(page, 'dashboard');
   await listo(page);
-  await expect(page.locator('[data-movil-prueba]')).toBeVisible({ timeout: 30_000 });
-  const barra = page.locator('[data-movil-barra] nav');
+  const barra = page.getByRole('navigation', { name: 'Secciones' });
   await expect(barra).toBeVisible({ timeout: 120_000 });
-  const pildora = await page.locator('[data-movil-pildora]').boundingBox();
-  expect(pildora?.height, 'la píldora mide 56').toBe(56);
-  expect((pildora?.y ?? 0) + (pildora?.height ?? 0), 'y flota sobre el borde de abajo').toBeLessThan(874 - 16);
+  const caja = await barra.boundingBox();
+  expect((caja?.y ?? 0) + (caja?.height ?? 0), 'flota sobre el borde de abajo').toBeLessThan(874);
   await expect(page.locator('[data-movil-cabecera]')).toBeVisible();
+  await expect(barra.getByRole('link', { name: 'Hoy' })).toHaveAttribute('aria-current', 'page');
+  expect(await barra.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/dashboard', '/calendario', '/clientas', '/manager/mas']);
+  await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveAttribute('href', '/calendario/pase');
   await page.screenshot({ path: 'test-results/shell-movil-app-inicio.png' });
-  await expect(barra.getByRole('link', { name: 'Escanear QR' }), 'el escáner, donde estaba la lupa').toHaveAttribute('href', '/calendario/pase');
-  await barra.getByRole('button', { name: 'Abrir el menú' }).click();
-  await expect(page.locator('[data-movil-lista]')).toBeVisible();
-  // Buscar no se pierde: pasa a ser la primera fila del menú.
-  await page.locator('[data-movil-lista]').getByRole('button', { name: 'Buscar' }).click();
-  await expect(page.getByRole('dialog', { name: 'Buscar' })).toBeVisible({ timeout: 60_000 });
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Buscar' })).toHaveCount(0);
-  await barra.getByRole('button', { name: 'Abrir el menú' }).click();
-  await page.getByRole('button', { name: /^Membresías/ }).click();
-  await expect(page.getByRole('link', { name: 'Tarjeta regalo' }).or(page.getByRole('link', { name: 'Catálogo' })).first()).toBeVisible();
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: 'test-results/shell-movil-app-menu.png' });
 });
 
 test('a sangre — móvil como app: pantallas de lista y configuración', async ({ page }) => {
@@ -602,7 +583,7 @@ test('a sangre — móvil como app: calendario y clientes', async ({ page }) => 
   }
 });
 
-test('a sangre — móvil como app: el asistente y los vacíos', async ({ page }) => {
+test('a sangre — móvil como app: el Resumen con asistente y los vacíos', async ({ page }) => {
   await conAsistente(page);
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true }),
@@ -610,7 +591,6 @@ test('a sangre — móvil como app: el asistente y los vacíos', async ({ page }
   await page.setViewportSize({ width: 402, height: 874 });
   await ir(page, 'dashboard?vista=resumen');
   await listo(page);
-  await expect(page.locator('[data-movil-barra] a[aria-label="Pregúntale a Tentare"]')).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: 'test-results/shell-movil-asistente.png' });
   for (const ruta of ['sustituciones', 'notificaciones', 'equipo']) {
     await ir(page, ruta);

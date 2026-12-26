@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clase, filaAlumna, fmtDia, foto, montar, STUDIO, UID } from './manager-sembrado';
+import { clase, filaAlumna, fmtDia, foto, montar, STUDIO, UID, UA_MAC } from './manager-sembrado';
 import { instanteDeHoy } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -13,6 +13,7 @@ import { instanteDeHoy } from './panel-sembrado';
 //   5. Sin red: abre con lo último leído y dice desde cuándo es; marcar no se ofrece.
 //   6. Sin sesión → login con vuelta; sin segundo paso → /verificar-acceso con vuelta.
 //   7. Cambiar de sede y cerrar sesión vacían lo guardado en el dispositivo.
+//   (En un teléfono, en las direcciones del panel: `manager-es-el-panel.spec.ts` y `manager-por-rol.spec.ts`.)
 //
 // El servidor es un mock con estado. Lo que no está sembrado contesta 404 y se apunta: un test que pasa
 // con la pantalla vacía porque «no lo mockeé» no vale (ver e2e/panel-sembrado.ts).
@@ -21,7 +22,7 @@ import { instanteDeHoy } from './panel-sembrado';
 
 // `MANAGER_PEQUENO=1`: a tamaño de iPhone SE, para las capturas.
 const VIEWPORT = process.env.MANAGER_PEQUENO ? { width: 375, height: 667 } : { width: 393, height: 852 };
-test.use({ serviceWorkers: 'block', viewport: VIEWPORT, hasTouch: true, isMobile: true });
+test.use({ userAgent: UA_MAC, serviceWorkers: 'block', viewport: VIEWPORT, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
 
 /** Las cifras del negocio de la portada, una a una. */
@@ -358,16 +359,14 @@ test('cambiar de sede guarda la nueva, vacía lo guardado y vuelve a Hoy; cerrar
   const guardadas = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('tentare-manager:')).length);
   expect(await guardadas()).toBeGreaterThan(0);
 
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
-  await expect(page.getByRole('region', { name: 'Sede' })).toBeVisible();
-  await foto(page, 'm8-mas');
-  await page.getByRole('button', { name: 'Pilates Norte' }).tap();
+  await page.getByRole('button', { name: /Cambiar de sede/ }).tap();
+  await page.getByRole('dialog', { name: 'Cambiar de sede' }).getByRole('button', { name: 'Pilates Norte' }).tap();
   await expect(page).toHaveURL(/\/manager\/hoy$/);
   await expect.poll(() => registro.sedeGuardada.length).toBe(1);
   expect(registro.sedeGuardada[0]).toMatchObject({ auth_user_id: UID, studio_id: 'studio-norte' });
 
   await expect(page.getByTestId('resumen-dia')).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
+  await page.goto('/manager/ajustes');
   await page.route('**/auth/v1/logout**', (r) => r.fulfill({ status: 204 }));
   await page.getByRole('button', { name: 'Cerrar sesión' }).tap();
   // Pide confirmación: «Cancelar» no cierra nada.

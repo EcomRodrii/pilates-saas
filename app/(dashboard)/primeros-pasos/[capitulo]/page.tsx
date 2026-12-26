@@ -32,7 +32,7 @@ export default function CapituloPage({ params }: { params: Promise<{ capitulo: s
     studio, instructores, tiposClase, sesiones, socios,
     salas, planesTarifa, suscripciones, automationRules, bannersPortal, reservas,
   } = useStudio();
-  const { iniciarTour } = useTour();
+  const { iniciarTour, disponible: hayVisita } = useTour();
   const video = useVideosAcademy().get(claveDeLeccion(id)) ?? null;
 
   const capitulo = capituloPorId(id);
@@ -145,7 +145,7 @@ export default function CapituloPage({ params }: { params: Promise<{ capitulo: s
       )}
 
       <div className="flex flex-col sm:flex-row gap-2.5">
-        {capitulo.acciones.map(accion => accion.tour ? (
+        {capitulo.acciones.filter(a => !a.tour || hayVisita).map(accion => accion.tour ? (
           <button
             key={accion.label}
             onClick={iniciarTour}

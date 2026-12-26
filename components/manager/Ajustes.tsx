@@ -1,76 +1,58 @@
 'use client';
 
-// «Ajustes» de Tentare Manager: el control de acceso con QR del estudio (solo la propietaria), lo de este dispositivo (solo
-// en la app de iOS), la ayuda, lo legal y borrar la cuenta. El resto de ajustes del estudio se llevan desde el ordenador.
+// «Configuración» de Tentare Manager para el equipo, corta a propósito: lo que se cambia de pie en el estudio, lo de este
+// dispositivo (solo en la app de iOS), la ayuda, lo legal y la cuenta. Para el instructor —y con el estudio cerrado, que de él
+// no se enseña nada— es «Ajustes»: lo mismo sin el estudio.
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ChevronRight, FileText, LifeBuoy, LogOut, ShieldCheck, UserRoundX } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { useAvisosManager } from '@/components/app-manager/use-avisos-manager';
 import { useBloqueoManager } from '@/components/app-manager/BloqueoManager';
-import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
-import { supabase } from '@/lib/db/supabase';
 import { ErrorGestion, llamar } from '@/lib/gestion/cliente';
+import Link from './enlace';
 import { useManager } from './contexto';
+import { ConfirmarSalida } from './ConfirmarSalida';
 import { HojaAcciones } from './hojas';
+import { seccionesDelEstudio } from './pestanas';
 import { Cabecera, Pantalla, Seccion } from './piezas';
+import { TuEstudio } from './TuEstudio';
 
 /** En el navegador, en otra pestaña. En la app se abren dentro, con su «Volver» (`VolverEnApp`). */
 const LEGAL = [
-  { href: '/soporte', texto: 'Soporte' },
-  { href: '/privacidad', texto: 'Política de privacidad' },
-  { href: '/terminos', texto: 'Condiciones' },
+  { href: '/soporte', texto: 'Soporte', Icono: LifeBuoy },
+  { href: '/privacidad', texto: 'Política de privacidad', Icono: ShieldCheck },
+  { href: '/terminos', texto: 'Condiciones', Icono: FileText },
 ];
 
 export function Ajustes() {
-  const { sesion } = useManager();
+  const { sesion, cerrado } = useManager();
+  const delEquipo = sesion.capacidades.equipo && !cerrado;
+  const fila = delEquipo ? 'gm-fila gm-fila-boton gm-fila-ajuste' : 'gm-fila gm-fila-boton';
+  // `/configuracion#canjes` pide una sección que aquí no está, y el ancla no llega al servidor: se abre la del panel.
+  useEffect(() => {
+    const { hash } = window.location;
+    if (delEquipo && hash.length > 1) window.location.replace(`/configuracion?seccion=${encodeURIComponent(hash.slice(1))}${hash}`);
+  }, [delEquipo]);
   return (
     <Pantalla>
-      <Cabecera atras titulo="Ajustes" />
-      {sesion.rol === 'PROPIETARIO' && <TuEstudio />}
+      {delEquipo ? <Cabecera titulo="Configuración" secciones={seccionesDelEstudio(sesion)} /> : <Cabecera atras titulo="Ajustes" />}
+      {delEquipo && <TuEstudio />}
       <EnEsteDispositivo studioId={sesion.studioId} />
       <Seccion titulo="Ayuda y legal" plana>
-        {LEGAL.map(({ href, texto }) => (
+        {LEGAL.map(({ href, texto, Icono }) => (
           <li key={href}>
-            <Link href={href} target="_blank" className="gm-fila gm-fila-boton">
+            <Link href={href} target="_blank" className={fila}>
+              {delEquipo && <Icono aria-hidden size={20} />}
               <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
               <ChevronRight aria-hidden size={18} className="gm-chevron" />
             </Link>
           </li>
         ))}
       </Seccion>
-      <BorrarCuenta />
+      <TuCuenta delEquipo={delEquipo} fila={fila} />
+      {delEquipo && sesion.rol !== 'RECEPCION' && <p className="gm-pie">Lo demás se configura en el ordenador.</p>}
     </Pantalla>
-  );
-}
-
-/** El mismo ajuste que «Control de acceso con QR» en la Configuración del panel: sin él no se escanea en ningún sitio. */
-function TuEstudio() {
-  const { sesion, cambiarSesion } = useManager();
-  const [guardando, setGuardando] = useState(false);
-  const [fallo, setFallo] = useState(false);
-
-  const cambiar = async (qrAcceso: boolean) => {
-    if (guardando) return;
-    setGuardando(true);
-    setFallo(false);
-    // Solo se mueve cuando ya está guardado: con cero filas cambiadas, la base no lo ha dejado.
-    const r = await actualizarFilaStudio(supabase, sesion.studioId, { control_acceso_qr: qrAcceso }).catch(() => ({ ok: false }));
-    if (r.ok) cambiarSesion({ qrAcceso }); else setFallo(true);
-    setGuardando(false);
-  };
-
-  return (
-    <>
-      <Seccion titulo="Tu estudio" plana>
-        <li className="gm-fila">
-          <span className="gm-fila-centro"><span className="gm-fila-titulo">Control de acceso con QR</span></span>
-          <Interruptor on={sesion.qrAcceso} ocupado={guardando} ariaLabel="Control de acceso con QR" onChange={(v) => void cambiar(v)} />
-        </li>
-      </Seccion>
-      {fallo && <p role="alert" className="gm-nota" data-error>No se ha guardado. Vuelve a intentarlo.</p>}
-    </>
   );
 }
 
@@ -100,11 +82,12 @@ function EnEsteDispositivo({ studioId }: { studioId: string }) {
 }
 
 /**
- * Se pide aquí y lo hace Tentare: la cuenta de quien trabaja en un estudio no se borra sola, porque lleva detrás el
+ * Borrarla se pide aquí y lo hace Tentare: la cuenta de quien trabaja en un estudio no se borra sola, porque lleva detrás el
  * estudio (si es la propietaria) o sus clases. `lib/cuenta/borrar-cuenta.ts` es quien lo impide.
  */
-function BorrarCuenta() {
-  const { sesion, alCaducar } = useManager();
+function TuCuenta({ delEquipo, fila }: { delEquipo: boolean; fila: string }) {
+  const { sesion, alCaducar, salir } = useManager();
+  const [saliendo, setSaliendo] = useState(false);
   const [abierta, setAbierta] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<'enviada' | 'fallo' | null>(null);
@@ -131,8 +114,17 @@ function BorrarCuenta() {
   return (
     <>
       <Seccion titulo="Tu cuenta" plana>
+        {delEquipo && (
+          <li>
+            <button type="button" className={fila} onClick={() => setSaliendo(true)}>
+              <LogOut aria-hidden size={20} />
+              <span className="gm-fila-centro"><span className="gm-fila-titulo">Cerrar sesión</span></span>
+            </button>
+          </li>
+        )}
         <li>
-          <button type="button" className="gm-fila gm-fila-boton" data-peligro aria-busy={enviando || undefined} onClick={() => setAbierta(true)}>
+          <button type="button" className={fila} data-peligro aria-busy={enviando || undefined} onClick={() => setAbierta(true)}>
+            {delEquipo && <UserRoundX aria-hidden size={20} />}
             <span className="gm-fila-centro"><span className="gm-fila-titulo">Borrar mi cuenta</span></span>
           </button>
         </li>
@@ -149,6 +141,7 @@ function BorrarCuenta() {
         acciones={[{ texto: 'Pedir el borrado', peligro: true, alElegir: () => { void pedir(); } }]}
         alCerrar={() => setAbierta(false)}
       />
+      <ConfirmarSalida abierta={saliendo} alCerrar={() => setSaliendo(false)} salir={salir} />
     </>
   );
 }

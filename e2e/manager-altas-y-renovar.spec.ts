@@ -1,21 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { json, montar } from './manager-sembrado';
+import { enlacesQueSobran, json, montar, sinDesbordar, UA_MAC } from './manager-sembrado';
 
 // Lo que antes obligaba a salir de Tentare Manager: dar de alta y corregir a un cliente, las peticiones de clase fija,
 // renovar una clase que se acaba y el control de acceso con QR. Y que ninguna pantalla lleve ya al panel.
 //
 // El servidor es un mock. Lo que se guarda de verdad tiene sus pruebas: `lib/gestion/ruta-cliente.test.ts` y las del panel.
 
-test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.use({ userAgent: UA_MAC, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
-
-async function sinDesbordar(page: Page, donde: string) {
-  for (const ancho of [320, 390, 768]) {
-    await page.setViewportSize({ width: ancho, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${donde} a ${ancho}`).toBeLessThanOrEqual(0);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-}
 
 /** Clientes en memoria: el alta y la edición se ven al volver a leer. */
 async function conClientes(page: Page) {
@@ -213,16 +205,15 @@ test('el control de acceso con QR: solo la propietaria, y se mueve cuando ya est
   await expect(page.getByRole('switch', { name: 'Control de acceso con QR' })).toHaveCount(0);
 });
 
-test('nada lleva al panel: ni «Más», ni tu cuenta, ni lo que se decide desde el ordenador', async ({ page }) => {
-  await montar(page, { rol: 'PROPIETARIO', decidir: [{ id: 'devolucionesPorRevisar', n: 1, texto: '1 devolución por revisar', href: '/dashboard#decidir-devoluciones' }] });
+test('lo que Manager no tiene se abre en su pantalla del panel; nada manda al Inicio de antes', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', decidir: [{ id: 'devolucionesPorRevisar', n: 1, texto: '1 devolución por revisar', href: null }] });
   await page.goto('/manager/hoy');
   const caja = page.getByRole('region', { name: 'Para decidir' });
-  await expect(caja).toContainText('En el ordenador', { timeout: 60_000 });
-  await expect(caja.getByRole('link')).toHaveCount(0);
+  await expect(caja.getByRole('link', { name: '1 devolución por revisar' })).toHaveAttribute('href', '/cobros?decidir=1#decidir-devoluciones', { timeout: 60_000 });
   for (const ruta of ['hoy', 'agenda', 'clientes', 'mas', 'ajustes', 'equipo', 'cobros', 'informes']) {
     await page.goto(`/manager/${ruta}`);
     await expect(page.getByRole('main')).toBeVisible({ timeout: 60_000 });
-    const fuera = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!).filter((h) => h.startsWith('/') && !/^\/(manager|soporte|privacidad|terminos)(\/|$)/.test(h)));
-    expect(fuera, ruta).toEqual([]);
+    expect(await enlacesQueSobran(page, 'PROPIETARIO'), ruta).toEqual([]);
+    await expect(page.locator('a[href^="/dashboard"]'), ruta).toHaveCount(0);
   }
 });

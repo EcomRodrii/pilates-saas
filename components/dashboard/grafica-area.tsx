@@ -163,14 +163,17 @@ export function GraficaArea({
         </div>
       )}
 
-      <table className="sr-only">
-        <caption>{titulo}</caption>
-        <tbody>
-          {puntos.map(p => (
-            <tr key={p.nombre}><th scope="row">{p.nombre}</th><td>{formato(p.valor)}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {/* La caja va oculta, no la tabla: una tabla no baja de lo que mide su texto y en Safari ensancha la página. */}
+      <div className="sr-only">
+        <table>
+          <caption>{titulo}</caption>
+          <tbody>
+            {puntos.map(p => (
+              <tr key={p.nombre}><th scope="row">{p.nombre}</th><td>{formato(p.valor)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

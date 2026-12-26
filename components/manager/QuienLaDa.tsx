@@ -41,7 +41,7 @@ export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
           <Iniciales nombre={actual.nombre} />
           <span className="gm-fila-centro">
             <span className="gm-fila-titulo">{actual.nombre}</span>
-            <span className="gm-fila-detalle">Da la clase por sustitución. Otro cambio se hace desde el ordenador.</span>
+            <span className="gm-fila-detalle">Da la clase por sustitución. Otro cambio, en «Más de esta clase».</span>
           </span>
         </li>
       </Seccion>

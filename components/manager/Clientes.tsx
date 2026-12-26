@@ -5,13 +5,14 @@
 // ⚠️ Nombres y contactos NUNCA se guardan en el dispositivo (nada de `useLectura` con `guardar`).
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { ChevronRight, Mail, Pencil, Phone, Plus } from 'lucide-react';
+import Link, { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { HojaCliente } from './HojaCliente';
 import { MiCliente, MisClientes } from './MisClientes';
+import { NotasCliente } from './NotasCliente';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
@@ -36,7 +37,10 @@ function ClientesDelEquipo() {
   const cargar = useCallback(() => leerClientas(q), [q]);
   const { datos, error, reintentar } = useServidor(cargar, `clientes:${q}`);
   const router = useRouter();
-  const [nuevo, setNuevo] = useState(false);
+  // `?nuevo=1&nombre=`, como en la lista del ordenador.
+  const pedido = useSearchParams();
+  const direccion = usePathname();
+  const [nuevo, setNuevo] = useState(() => pedido.has('nuevo'));
 
   return (
     <Pantalla>
@@ -68,7 +72,12 @@ function ClientesDelEquipo() {
       <HojaCliente
         abierta={nuevo}
         cliente={null}
-        alCerrar={() => setNuevo(false)}
+        nombre={pedido.get('nombre') ?? undefined}
+        alCerrar={() => {
+          setNuevo(false);
+          // Al recargar o volver atrás no se abre otra vez.
+          if (pedido.has('nuevo')) window.history.replaceState(null, '', direccion);
+        }}
         alGuardar={(id) => router.push(`/manager/clientes/${id}`, { transitionTypes: EMPUJE })}
       />
     </Pantalla>
@@ -82,6 +91,7 @@ export function FichaClienta() {
 }
 
 function FichaDelEquipo({ id }: { id: string }) {
+  const { sesion } = useManager();
   const cargar = useCallback(() => leerFichaClienta(id), [id]);
   const { datos, error, reintentar, recargar } = useServidor(cargar, `cliente:${id}`);
   const [editando, setEditando] = useState(false);
@@ -150,6 +160,18 @@ function FichaDelEquipo({ id }: { id: string }) {
                   <span className="gm-fila-dato">{ETIQUETA_FILA[u.fila]}</span>
                 </li>
               ))}
+            </Seccion>
+          )}
+          <NotasCliente socioId={id} />
+          {/* Lo único de la ficha del panel que se hace de pie, en el mostrador. */}
+          {sesion.capacidades.verDinero && (
+            <Seccion etiqueta="Bono, cuota y pagos">
+              <li>
+                <Link href={`/clientas/${id}?pestana=pagos`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+                  <span className="gm-fila-centro"><span className="gm-fila-titulo">Bono, cuota y pagos</span></span>
+                  <ChevronRight aria-hidden className="gm-chevron" size={18} />
+                </Link>
+              </li>
             </Seccion>
           )}
           <HojaCliente abierta={editando} cliente={datos} alCerrar={() => setEditando(false)} alGuardar={recargar} />

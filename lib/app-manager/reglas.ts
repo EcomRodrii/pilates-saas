@@ -9,14 +9,13 @@
 // cambia nada. Dentro de la app tampoco hay alta ni se manda al navegador a hacerla: la portada
 // solo ofrece entrar, y `/crear-estudio` va al login.
 //
-// El panel no se abre dentro de la app (Marcos, 26-dic-2026): es la aplicación de antes. Se llegue como se llegue
-// (el login, un aviso, un enlace), acaba en Manager. En el navegador, el panel sigue siendo el de siempre.
+// La app es el panel del móvil (Marcos, 26-dic-2026): las mismas direcciones y el mismo marco que en el navegador del
+// teléfono (`lib/gestion/direcciones.ts`). No se abren Network ni el panel interno de Tentare.
 
-import { esRutaDelPanel } from '../auth/admin-host.ts';
-import { INICIO_MANAGER } from '../gestion/rutas.ts';
+import { MARCA_UA_MANAGER } from '../gestion/rutas.ts';
 
 export const BUNDLE_MANAGER = 'app.tentare.manager';
-export const MARCA_UA_MANAGER = 'TentareManager';
+export { MARCA_UA_MANAGER };
 export const URL_ARRANQUE_MANAGER = 'https://admin.tentare.app/manager';
 export const RUTA_NO_EN_LA_APP = '/en-la-app';
 
@@ -60,6 +59,6 @@ export function decisionEnAppManager(ruta: string, metodo: string): DecisionMana
   // `/app` es la entrada de la app de las alumnas: aquí llega el «Reintentar» de «Sin conexión».
   if (ruta === '/' || ruta === '/app') return { tipo: 'ir', ruta: '/manager' };
   if (bajo(ruta, '/crear-estudio')) return { tipo: 'ir', ruta: '/login' };
-  if (esRutaDelPanel(ruta) || bajo(ruta, '/network')) return { tipo: 'ir', ruta: INICIO_MANAGER };
+  if (bajo(ruta, '/interno') || bajo(ruta, '/network')) return { tipo: 'ir', ruta: '/dashboard' };
   return null;
 }

@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { AVISO_CERRADO, llamar, type SesionGestion } from '@/lib/gestion/cliente';
 import { destinoSiBloqueado, type EstadoParaReactivar } from '@/lib/billing/reactivar';
+import type { FaseTrial } from '@/lib/billing/trial';
 
 /** Abierto: Manager se queda días en el móvil; al volver se mira otra vez, como mucho cada hora. */
 const ABIERTO_MS = 3_600_000;
@@ -17,9 +18,22 @@ const TOPE_MS = 300_000;
 /** Una pregunta colgada no puede impedir las siguientes. */
 const COLGADA_MS = 15_000;
 
-/** A dónde va quien abre un estudio cerrado; `null` si está abierto. */
-export function useBloqueo(sesion: SesionGestion | null): string | null {
-  const [cierre, setCierre] = useState<{ studioId: string; destino: string } | null>(null);
+/** Lo que queda de la prueba gratuita, para la propietaria que aún no ha elegido plan. */
+export interface Prueba { dias: number; expirada: boolean }
+
+/** «Quedan 3 días» */
+export const textoPrueba = ({ dias, expirada }: Prueba): string =>
+  expirada ? 'Prueba finalizada' : dias === 1 ? 'Queda 1 día' : `Quedan ${dias} días`;
+
+function pruebaDe(estado: EstadoParaReactivar & { trial?: { fase: FaseTrial; diasRestantes: number } }): Prueba | null {
+  const { trial } = estado;
+  if (!trial || trial.fase === 'SUSCRITO' || trial.fase === 'SIN_PRUEBA' || estado.gratis || !estado.esPropietaria) return null;
+  return { dias: trial.diasRestantes, expirada: trial.fase === 'EXPIRADA' };
+}
+
+/** `cerrado`: a dónde va quien abre un estudio cerrado; `null` si está abierto. */
+export function useBloqueo(sesion: SesionGestion | null): { cerrado: string | null; prueba: Prueba | null } {
+  const [leido, setLeido] = useState<{ studioId: string; cerrado: string | null; prueba: Prueba | null } | null>(null);
 
   useEffect(() => {
     if (!sesion) return;
@@ -45,7 +59,7 @@ export function useBloqueo(sesion: SesionGestion | null): string | null {
         if (estado.sinDecidir) throw new Error('no se sabe');
         const destino = destinoSiBloqueado(estado);
         abierto = !destino;
-        if (vivo) setCierre(destino ? { studioId: sesion.studioId, destino } : null);
+        if (vivo) setLeido({ studioId: sesion.studioId, cerrado: destino, prueba: pruebaDe(estado) });
       } catch { /* No se sabe: se queda como estaba y se vuelve a preguntar. */ }
       clearTimeout(corte);
       preguntando = false;
@@ -71,5 +85,5 @@ export function useBloqueo(sesion: SesionGestion | null): string | null {
   }, [sesion]);
 
   // El cierre es de un estudio: al cambiar de sede no se arrastra el de antes.
-  return cierre && cierre.studioId === sesion?.studioId ? cierre.destino : null;
+  return leido && leido.studioId === sesion?.studioId ? leido : { cerrado: null, prueba: null };
 }

@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { decisionEnAppManager, esAppManager, fondoOscuroEnManager, llevaAComprar, MARCA_UA_MANAGER, RUTA_NO_EN_LA_APP } from './reglas.ts';
-import { INICIO_MANAGER } from '../gestion/rutas.ts';
 
 test('solo la app Manager se reconoce como tal', () => {
   assert.equal(esAppManager(`Mozilla/5.0 (iPhone) TentareApp ${MARCA_UA_MANAGER}`), true);
@@ -41,11 +40,12 @@ test('no hay alta ni entrada de alumnas, y lo de la app se abre', () => {
   }
 });
 
-test('el panel de antes no se abre dentro de la app, se llegue por donde se llegue', () => {
+test('el panel se abre dentro de la app, sección a sección; Network y lo interno de Tentare, no', () => {
   const secciones = readdirSync(new URL('../../app/(dashboard)', import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `/${d.name}`);
   assert.ok(secciones.includes('/dashboard') && secciones.length > 25);
-  for (const ruta of [...secciones, '/calendario/pase', '/clientas/soc-1', '/interno']) {
-    assert.deepEqual(decisionEnAppManager(ruta, 'GET'), { tipo: 'ir', ruta: INICIO_MANAGER }, ruta);
+  for (const ruta of [...secciones.filter((r) => r !== '/network'), '/calendario/pase', '/clientas/soc-1']) assert.equal(decisionEnAppManager(ruta, 'GET'), null, ruta);
+  for (const ruta of ['/interno', '/interno/estudios', '/network', '/network/mensajes']) {
+    assert.deepEqual(decisionEnAppManager(ruta, 'GET'), { tipo: 'ir', ruta: '/dashboard' }, ruta);
   }
 });
 

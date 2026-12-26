@@ -10,8 +10,8 @@
 // - Desde «Hoy» o «Llegadas» (equipo): contra todas las de ahora. Si tiene reserva en dos, se elige.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, DoorOpen, Loader2, XCircle } from 'lucide-react';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { Cabecera, Esqueleto, Vacio } from './piezas';

@@ -437,6 +437,16 @@ export default function EquipoPage() {
     openNuevo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // `/equipo?persona=<id>` (su ficha en Tentare Manager): su tarjeta a la vista, con todo lo que se le puede hacer abierto.
+  // El menú y no «Editar»: sus tarifas llegan aparte, y editar antes de tenerlas las enseñaría vacías.
+  const personaAbierta = useRef(false);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('persona');
+    if (personaAbierta.current || !id || !tarjetas.some(t => t.id === id)) return;
+    personaAbierta.current = true;
+    setMenuCardId(id);
+    fichaRefs.current.get(id)?.scrollIntoView({ block: 'center' });
+  }, [tarjetas]);
   function openEditar(m: MiembroCompleto) {
     const i = instructorDe(m);
     if (!i) return;

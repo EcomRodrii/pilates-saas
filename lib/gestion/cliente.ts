@@ -19,6 +19,7 @@ import { mensajeSeguro } from '@/lib/errores';
 import type { Capacidades, RolGestion, AccionLista } from '@/lib/gestion/actor-reglas';
 import type { RespuestaAcceso, TransporteEscaneo } from '@/lib/acceso/escaneo-reglas';
 import type { RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
+import type { Alta } from '@/lib/gestion/alta-en-panel';
 import type { ClaseGestion } from '@/lib/gestion/agenda-servidor';
 import type { ClaseQueDa, EstadoEnLista, ListaDeClase } from '@/lib/student/agenda-instructora';
 import type { ResultadoToque } from '@/lib/asistencia/use-lista-en-vivo';
@@ -40,6 +41,8 @@ export interface SesionGestion {
   qrAcceso: boolean;
   /** Puede poner una clase en la agenda: el equipo, o el instructor si su estudio le deja. */
   creaClases: boolean;
+  /** Lo que a un estudio recién creado le falta por hacer en el panel. */
+  alta?: Alta;
 }
 
 /** Por qué no se pudo leer: decide qué se enseña (entrar otra vez, sin conexión o «vuelve a intentarlo»). */
@@ -164,6 +167,7 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
       capacidades: d.capacidades,
       qrAcceso: d.qrAcceso === true,
       creaClases: d.creaClases === true,
+      alta: d.alta ?? null,
     },
   };
 }

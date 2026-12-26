@@ -26,6 +26,7 @@ import { Recorrido } from './Recorrido';
 import { Confeti } from './Confeti';
 import { CLAVE_PANEL, CLAVE_VUELTA } from '@/lib/demo/panel/guia';
 import { agruparPasosParaPanel } from '@/lib/demo/panel/agrupar';
+import { conDemo } from '@/lib/gestion/direcciones';
 import './demo.css';
 
 // La demo personalizada, de punta a punta: centro → datos → Tenti → recorrido →
@@ -264,7 +265,7 @@ export function DemoExperiencia() {
     const pasos = agruparPasosParaPanel(demo.pasos);
     try { sessionStorage.setItem(CLAVE_PANEL, JSON.stringify({ t: Date.now(), volver: window.location.pathname + window.location.search, guia: { titulo: demo.titulo, pasos, paso: 0 } })); } catch { /* sin almacenamiento */ }
     capturarEvento('demo_paso', { escenario: demo.escenario, n: 0 });
-    window.location.assign(pasos[0]?.pantalla?.ruta ?? '/dashboard');
+    window.location.assign(conDemo(pasos[0]?.pantalla?.ruta ?? '/dashboard'));
   }
 
   // ── Valoración ───────────────────────────────────────────────────────────

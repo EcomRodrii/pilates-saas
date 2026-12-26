@@ -5,7 +5,7 @@
 // lea como sesión caducada.
 
 import { useEffect, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from './enlace';
 import { useManager } from './contexto';
 
 export function SoloInstructor({ children }: { children: ReactNode }) {

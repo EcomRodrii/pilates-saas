@@ -1,22 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clase, filaAlumna, json, montar, type Rol } from './manager-sembrado';
+import { direccionDe } from '../lib/gestion/direcciones';
+import { cabeDeLado, clase, enlacesQueSobran, filaAlumna, json, montar, sinDesbordar, UA_IPHONE, type Rol } from './manager-sembrado';
 
-// Tentare Manager entero, una vez por rol y también en el motor de Safari (`SPECS_WEBKIT`):
+// El panel en un teléfono, que es Tentare Manager en las direcciones del panel. Entero, una vez por rol y también en el motor de
+// Safari (`SPECS_WEBKIT`):
 //
-//   1. Moverse por la barra no sale nunca de /manager, y ninguna pantalla enlaza al panel.
+//   1. Moverse por la barra no cambia de panel ni pasa por una redirección, y ninguna pantalla enlaza a donde su rol no entra.
 //   2. Marcar «Ha venido» y deshacerlo, por la ruta de cada uno.
 //   3. Dar de alta y editar clientes, y crear y mover clases: el equipo sí, el instructor no.
 //   4. Ninguna pantalla ni hoja se sale de lado a 320, 390 y 768.
 //
 // Lo fino de cada función está en su spec; aquí se mira que no falte ningún rol. El servidor es un mock.
 
-test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 240_000 });
 
 const NOMBRE = 'María de los Ángeles Fernández-Villaverde Santamaría';
 const LARGA = { tipo: 'Reformer avanzado con suspensión y movilidad', sala: 'Sala grande de la planta de arriba' };
 const COMUNES = ['hoy', 'agenda', 'clase/c-ahora', 'clase/c-futura', 'clientes', 'clientes/s1', 'buscar', 'mas', 'ajustes'];
-const DEL_EQUIPO = ['por-aprobar', 'renovar'];
+const DEL_EQUIPO = ['por-aprobar', 'renovar', 'membresias'];
 
 const ROLES: Array<{ rol: Rol; pantallas: string[] }> = [
   { rol: 'PROPIETARIO', pantallas: [...COMUNES, ...DEL_EQUIPO, 'equipo', 'equipo/m1', 'cobros', 'informes'] },
@@ -55,42 +57,33 @@ async function sembrar(page: Page, rol: Rol) {
   return registro;
 }
 
+/** Donde se ve una pantalla de Manager en el teléfono: `/clientas/s1`, y no `/manager/clientes/s1`. */
+const direccion = (ruta: string) => direccionDe(`/manager/${ruta}`);
+
 async function abrir(page: Page, ruta: string) {
-  await page.goto(`/manager/${ruta}`);
+  await page.goto(direccion(ruta));
   await expect(page.getByRole('heading', { level: 1 }).first(), ruta).toBeAttached({ timeout: 60_000 });
   // Solo lo que se ve: una hoja cerrada guarda lo último que pintó y se pone al día al abrirse (`Quieto`, en hojas.tsx).
   await expect(page.locator('.gm-esqueleto:visible'), `${ruta} ha terminado de cargar`).toHaveCount(0, { timeout: 30_000 });
-  await expect(page, `${ruta} no devuelve a otra pantalla`).toHaveURL(new RegExp(`/manager/${ruta}$`));
-}
-
-/** `captura`: el principio del nombre de la foto, o `null` para no hacerla. */
-async function sinDesbordar(page: Page, donde: string, captura: string | null) {
-  for (const ancho of [320, 390, 768]) {
-    await page.setViewportSize({ width: ancho, height: ancho === 768 ? 1024 : 844 });
-    const deMas = await page.evaluate(() => {
-      const hoja = document.querySelector('dialog[open]');
-      return Math.max(...[document.documentElement, ...(hoja ? [hoja, ...hoja.querySelectorAll('.gm-formulario')] : [])].map((e) => e.scrollWidth - e.clientWidth));
-    });
-    expect(deMas, `${donde} a ${ancho}`).toBeLessThanOrEqual(0);
-    if (captura) await page.screenshot({ path: `test-results/seo-evidencia/manager/${captura}-${donde.replace(/\W+/g, '-')}-${ancho}.png` });
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page, `${ruta} no devuelve a otra pantalla`).toHaveURL(new RegExp(`${direccion(ruta)}$`));
+  await expect(page.locator('[data-panel-contenido]'), 'el panel de antes').toHaveCount(0);
 }
 
 for (const { rol, pantallas } of ROLES) {
-  test(`${rol}: se mueve sin salir de Manager, marca y deshace, y nada se sale de lado`, async ({ page }, info) => {
+  test(`${rol}: el panel es Manager en sus direcciones, marca y deshace, y nada se sale de lado`, async ({ page }, info) => {
     const equipo = rol !== 'INSTRUCTOR';
     // Las fotos, solo las de Safari: van al artefacto del CI.
-    const captura = info.project.name === 'webkit-publico' ? `safari-${rol.toLowerCase()}` : null;
+    const fotos = (donde: string) => info.project.name !== 'webkit-publico' ? undefined
+      : (ancho: number) => page.screenshot({ path: `test-results/seo-evidencia/manager/safari-${rol.toLowerCase()}-${donde.replace(/\W+/g, '-')}-${ancho}.png` });
     const registro = await sembrar(page, rol);
     const visitadas: string[] = [];
     page.on('framenavigated', (f) => { if (f === page.mainFrame()) visitadas.push(new URL(f.url()).pathname); });
 
     // 1. La barra, con el dedo.
     await abrir(page, 'hoy');
-    for (const [seccion, ruta] of [['Agenda', 'agenda'], ['Clientes', 'clientes'], ['Más', 'mas']] as const) {
+    for (const [seccion, ruta] of [[equipo ? 'Calendario' : 'Agenda', 'agenda'], ['Clientes', 'clientes'], ['Más', 'mas']] as const) {
       await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: seccion }).tap();
-      await expect(page).toHaveURL(new RegExp(`/manager/${ruta}$`));
+      await expect(page).toHaveURL(new RegExp(`${direccion(ruta)}$`));
     }
 
     // 2. Marcar y deshacer.
@@ -114,18 +107,34 @@ for (const { rol, pantallas } of ROLES) {
       if (!equipo) { await expect(abre, `${boton} es del equipo`).toHaveCount(0); continue; }
       await abre.tap();
       await expect(page.locator('dialog[open]')).toBeVisible();
-      await sinDesbordar(page, boton, captura);
+      await sinDesbordar(page, boton, fotos(boton));
     }
 
     // 4. Todas sus pantallas.
     for (const ruta of pantallas) {
       await abrir(page, ruta);
-      const fuera = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!)
-        .filter((h) => h.startsWith('/') && !/^\/(manager|soporte|privacidad|terminos)(\/|$)/.test(h)));
-      expect(fuera, `${ruta} no enlaza al panel`).toEqual([]);
-      await sinDesbordar(page, ruta, captura);
+      expect(await enlacesQueSobran(page, rol), `${ruta} enlaza a donde ${rol} no entra`).toEqual([]);
+      await sinDesbordar(page, ruta, fotos(ruta));
     }
-    expect(visitadas.filter((r) => !r.startsWith('/manager/'))).toEqual([]);
+    // Ningún salto por `/manager/…` de una pantalla que tiene su dirección en el panel.
+    expect(visitadas.filter((r) => direccionDe(r) !== r)).toEqual([]);
     expect(registro.sinSembrar).toEqual([]);
   });
 }
+
+test('al girar el móvil, las gráficas vuelven a caber', async ({ page }) => {
+  await sembrar(page, 'PROPIETARIO');
+  for (const ruta of ['informes', 'cobros']) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await abrir(page, ruta);
+    const grafica = page.locator('.gm-grafica').first();
+    await expect(grafica.locator('svg')).toBeVisible();
+    for (const [width, height] of [[390, 844], [844, 390], [320, 568], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await cabeDeLado(page, `${ruta} girado a ${width}`);
+      // Y el dibujo se rehace al ancho nuevo: ni cortado ni encogido.
+      await expect.poll(() => grafica.evaluate((g) => Math.round(g.getBoundingClientRect().width - g.querySelector('svg')!.getBoundingClientRect().width)),
+        { message: `${ruta}: la gráfica llena su caja a ${width}` }).toBe(0);
+    }
+  }
+});
