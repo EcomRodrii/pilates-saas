@@ -1034,6 +1034,21 @@ test('2al · enlace de clase: si la de antes ya se pagó o no se puede cerrar, n
   assert.deepEqual(e.abiertas(), []);
 });
 
+test('2am · enlace de clase: una petición con el correo de antes, que no vio la nueva, no deja dos pagables', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  await e.pedir();
+  e.ficha('bien@example.com');
+  await e.pedir();
+  // La que llega tarde: leyó la ficha de antes y miró los pagos (tres listas) antes de que existiera el nuevo.
+  e.ficha('mal@example.com');
+  let aCiegas = 3;
+  retocar((p, j) => (p.ruta === '/v1/checkout/sessions' && p.metodo === 'GET' && aCiegas-- > 0
+    ? { ...j, data: (j.data as { customer_email: string }[]).filter(x => x.customer_email === 'mal@example.com') } : undefined));
+  const tarde = await e.pedir();
+  assert.equal(tarde.status, 200, contexto(tarde, e.db));
+  assert.deepEqual(e.abiertas(), ['mal@example.com']);
+});
+
 test('2q · Bono en la web con un código que no entra: se dice y no se abre ningún cobro', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES, codigos_descuento: [] });
   preparar(db);

@@ -1233,7 +1233,7 @@ export async function POST(req: NextRequest) {
       mirar: (id: string) => stripe.checkout.sessions.retrieve(id, undefined, enCuenta),
     };
     // I-087: el correo de la ficha cambió desde que el enlace abrió su pago. Ese intento necesita otra clave (la misma para
-    // dos pestañas) y, antes de entregar la sesión, hay que cerrar las de antes: nunca dos pagables.
+    // dos pestañas); las de antes se cierran más abajo.
     const correoCorregido = !!enlaceWhatsapp && !!claveSesion && !!compra
       && await hayEnlaceConOtroCorreo(sesiones.listar, compra);
     if (correoCorregido) claveSesion = claveTrasSesion(claveSesion!, `correo:${compra!.correo ?? ''}`);
@@ -1312,14 +1312,16 @@ export async function POST(req: NextRequest) {
         : NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
     }
 
-    // I-087: con el correo corregido, esta sesión solo se entrega si es la única pagable de la compra.
-    if (correoCorregido) {
-      const resto = await cerrarOtrasDelIntento(sesiones, compra!, session.id).catch(errResto => {
-        console.error('[stripe/checkout] no se pudieron cerrar las sesiones con el correo de antes', session.id, errResto);
+    // I-087: por enlace, la sesión solo se entrega si es la única pagable de la compra. Siempre, no solo con el correo
+    // corregido: una petición que leyó la ficha de antes no ve el cambio y dejaría la suya junto a la nueva.
+    if (enlaceWhatsapp && compra) {
+      const resto = await cerrarOtrasDelIntento(sesiones, compra, session.id).catch(errResto => {
+        console.error('[stripe/checkout] no se pudieron cerrar las otras sesiones del enlace', session.id, errResto);
         return null;
       });
       if (resto !== 'libre') {
-        const cerrada = await sesiones.caducar(session.id).then(() => true, () => false);
+        // Sin poder mirar, la de otra pestaña se deja: la cierra o la protege la petición que la creó.
+        const cerrada = (resto || creadaAqui) && await sesiones.caducar(session.id).then(() => true, () => false);
         if (creadaAqui && cerrada) await devolverMatriculaDeSesion(session.id);
         else if (!creadaAqui && cupoMatriculaReservado) await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
         return conCorsWidget(req, resto
