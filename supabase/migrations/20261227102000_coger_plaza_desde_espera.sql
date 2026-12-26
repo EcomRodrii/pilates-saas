@@ -45,6 +45,7 @@ begin
   exception when raise_exception then
     -- Las variables sobreviven al deshacer. Un error que no sea el nuestro tampoco deja nada a medias.
     if sqlerrm <> 'DESHACER' then
+      raise warning 'coger_plaza_desde_espera (%): %', p_reserva_id, sqlerrm;
       v_puede := false;
       v_paga := null;
     end if;
