@@ -6,14 +6,18 @@
 
 /**
  * Pide, y si la contestación es un 401 con la sesión viva, vuelve a pedir una vez. El 401 sale antes de hacer nada, así
- * que repetir no duplica ninguna escritura. Si insiste, se entrega como fallo del servidor («Reintentar»), no como
- * sesión caducada.
+ * que repetir no duplica ninguna escritura. Si insiste, se le pregunta a auth (`revocada`): una sesión cerrada desde
+ * otro sitio sigue pareciendo viva hasta que caduca su token, y «Reintentar» no la arregla. Si no lo está, se entrega
+ * como fallo del servidor, no como sesión caducada.
  */
-export async function pedirSinExpulsar(pedir: () => Promise<Response>, sigueDentro: () => Promise<boolean>): Promise<Response> {
+export async function pedirSinExpulsar(
+  pedir: () => Promise<Response>, sigueDentro: () => Promise<boolean>, revocada: () => Promise<boolean>,
+): Promise<Response> {
   const res = await pedir();
   if (res.status !== 401 || !(await sigueDentro())) return res;
   const otra = await pedir();
-  return otra.status === 401 ? new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } }) : otra;
+  if (otra.status !== 401 || await revocada()) return otra;
+  return new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } });
 }
 
 /** ¿Vale la sesión? Solo un «no» del servidor la da por perdida: sin red o con él caído, no se echa a nadie. */

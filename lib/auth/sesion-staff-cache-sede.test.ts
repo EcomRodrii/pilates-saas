@@ -129,6 +129,17 @@ test('la sede elegida es de una ficha que no se ha podido leer: no se cae a la p
   await assert.rejects(resolverSesionStaffConPaso(peticion(), { lanzaSiNoSeLeyo: true }), /No se ha podido leer/);
 });
 
+test('sin leer ni la elegida ni el equipo, una sola sede a la vista no se da por la única', async () => {
+  fichas = [INVITA]; elegida = 'studio-invita'; falla = true; fallaElegida = true;
+  assert.equal(await entrar(), null);
+  await assert.rejects(resolverSesionStaffConPaso(peticion(), { lanzaSiNoSeLeyo: true }), /No se ha podido leer/);
+});
+
+test('con un solo estudio y sin sede guardada, que no se lean las fichas no cierra el panel', async () => {
+  falla = true;
+  assert.equal((await entrar())?.studioId, 'studio-propio');
+});
+
 test('sin ningún estudio, leído bien, es «no pasa» y no un fallo', async () => {
   propios = [];
   assert.equal(await resolverSesionStaffConPaso(peticion(), { lanzaSiNoSeLeyo: true }), null);

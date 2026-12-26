@@ -37,8 +37,14 @@ export async function GET(req: NextRequest) {
 
   // Sin cortar por la verificación en dos pasos: aquí solo se decide a dónde
   // va. Si le falta, el panel la manda a /verificar-acceso antes de enseñar nada.
-  const sesion = await resolverSesionStaffConPaso(req);
-  const tieneEstudio = !!sesion;
+  // Si no se ha podido leer, no se contesta: «no tiene estudio» mandaba a crear uno, o cerraba la sesión, a quien sí lo
+  // tiene. Las pantallas que preguntan ya siguen su camino con un fallo.
+  let tieneEstudio: boolean;
+  try {
+    tieneEstudio = !!(await resolverSesionStaffConPaso(req, { lanzaSiNoSeLeyo: true }));
+  } catch (err) {
+    return errorInterno('auth/destino-post-login:GET', err, 'No hemos podido comprobar tu cuenta. Vuelve a intentarlo.', 503);
+  }
 
   // Tampoco aquí: solo decide a dónde va. La app o el panel le piden el
   // segundo paso antes de enseñar nada.

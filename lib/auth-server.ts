@@ -306,7 +306,8 @@ async function resolverConUsuario(
     ...((instructores as FichaEquipo[] | null) ?? []).filter(f => fichaDeEquipoActiva(f.activo)).map(f => f.studio_id),
     ...((studios as EstudioPropio[] | null) ?? []).map(s => s.id),
   ]);
-  const sedeSinSaber = errorActiva ? suyas.size > 1 : lecturas.sinEquipo && !!elegida && !esSuya(lecturas);
+  // Si además no se leyó el equipo, `suyas` está incompleto: una sola no quiere decir que sea la única.
+  const sedeSinSaber = errorActiva ? suyas.size > 1 || lecturas.sinEquipo : lecturas.sinEquipo && !!elegida && !esSuya(lecturas);
   if (sedeSinSaber || (!sesion && lecturas.sinEquipo)) throw EQUIPO_NO_LEIDO;
   if (!sesion) return null;
 

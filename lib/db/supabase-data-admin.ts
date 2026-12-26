@@ -4698,7 +4698,7 @@ export async function huecoParaEspera(admin: SupabaseClient, sesionId: string): 
     reportDbError('[huecoParaEspera] no se pudo calcular el aforo efectivo', errAforo);
     return { error: 'No se ha podido comprobar el aforo de esta clase' };
   }
-  const [{ count: confirmadas }, apartadasRes] = await Promise.all([
+  const [{ count: confirmadas, error: errOcupadas }, apartadasRes] = await Promise.all([
     admin.from('reservas')
       .select('id', { count: 'exact', head: true })
       .eq('sesion_id', sesionId).in('estado', ['CONFIRMADA', 'ASISTIDA']),
@@ -4707,6 +4707,10 @@ export async function huecoParaEspera(admin: SupabaseClient, sesionId: string): 
   ]);
   if (apartadasRes.error) {
     reportDbError('[huecoParaEspera] no se pudieron leer las plazas apartadas', apartadasRes.error);
+    return { error: 'No se ha podido comprobar el aforo de esta clase' };
+  }
+  if (errOcupadas) {
+    reportDbError('[huecoParaEspera] no se pudieron contar las plazas ocupadas', errOcupadas);
     return { error: 'No se ha podido comprobar el aforo de esta clase' };
   }
   const apartadas = typeof apartadasRes.data === 'number' ? apartadasRes.data : 0;
@@ -5457,9 +5461,14 @@ export async function cancelarReservaPublica(params: {
   // necesitar cancelar una reserva pasada para cuadrar el histórico, y la RPC
   // es el camino común de las dos. Mismo criterio que la guardia de crear, que
   // también vive en la capa pública y no en `reservar_plaza`.
-  const { data: reservaRow } = await admin.from('reservas')
+  const { data: reservaRow, error: errReserva } = await admin.from('reservas')
     .select('sesion_id, estado').eq('id', params.reservaId).eq('studio_id', params.studioId)
     .eq('socio_id', params.socioId).maybeSingle();
+  // Sin leerla no se sabe si ya ha venido ni si la clase ha empezado: no se cancela a ciegas.
+  if (errReserva) {
+    reportDbError('[cancelarReservaPublica] no se pudo leer la reserva', errReserva);
+    return { error: 'No hemos podido comprobar tu reserva. Vuelve a intentarlo.' as const };
+  }
   // Se pasa lista desde una hora antes de empezar: con «Vino» ya puesto, cancelar borraba la asistencia y le devolvía la
   // sesión a quien estaba en la sala. `cancelar_reserva_plaza` lo admite porque recepción sí puede necesitarlo.
   if (reservaRow?.estado === 'ASISTIDA') {

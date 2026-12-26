@@ -82,6 +82,18 @@ async function pedir(ruta: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
+/** Quién es, según auth. ⚠️ Saturado o caído no es «nadie»: el login vería la sesión viva y devolvería aquí, una y otra vez. */
+async function quienDiceAuth(): Promise<'alguien' | 'nadie' | 'no-contesta'> {
+  try {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (user) return 'alguien';
+    const estado = error?.status ?? 0;
+    return isAuthRetryableFetchError(error) || estado === 429 || estado >= 500 ? 'no-contesta' : 'nadie';
+  } catch {
+    return 'no-contesta';
+  }
+}
+
 /** Varias pantallas pueden recibir el 401 a la vez: se pregunta una sola vez por todas. */
 let preguntando: Promise<boolean> | null = null;
 function sigueDentro(): Promise<boolean> {
@@ -90,7 +102,8 @@ function sigueDentro(): Promise<boolean> {
 }
 
 /** La puerta de todas las pantallas. Un 401 que llegue de aquí es ya una sesión que no vale (ver `respuesta-401.ts`). */
-export const llamar = (ruta: string, init: RequestInit = {}): Promise<Response> => pedirSinExpulsar(() => pedir(ruta, init), sigueDentro);
+export const llamar = (ruta: string, init: RequestInit = {}): Promise<Response> =>
+  pedirSinExpulsar(() => pedir(ruta, init), sigueDentro, async () => (await quienDiceAuth()) === 'nadie');
 
 /** Con una red que no contesta, más es quedarse sin decir nada. */
 const ESPERA_MS = 15_000;
@@ -134,15 +147,8 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
   if (res.status === 401) {
     // El servidor dice lo mismo a un token caducado que a una cuenta sin equipo. Mandar al login a la
     // segunda sería un bucle (el login ve la sesión y la devuelve aquí): se pregunta a auth quién es.
-    try {
-      const { data: { user }, error } = await supabase.auth.getUser();
-      // Auth saturado o caído no es «sin sesión»: el login la vería viva y devolvería aquí, una y otra vez.
-      const estado = error?.status ?? 0;
-      if (!user && (isAuthRetryableFetchError(error) || estado === 429 || estado >= 500)) return { tipo: 'sin-red' };
-      return { tipo: user ? 'sin-acceso' : 'sin-sesion' };
-    } catch {
-      return { tipo: 'sin-red' };
-    }
+    const quien = await quienDiceAuth();
+    return { tipo: quien === 'alguien' ? 'sin-acceso' : quien === 'nadie' ? 'sin-sesion' : 'sin-red' };
   }
   if (res.status === 403 && d?.error === 'doble_factor_requerido') return { tipo: 'doble-factor' };
   if (!res.ok || !d?.rol || !d.studioId || !d.capacidades) return { tipo: 'error' };
