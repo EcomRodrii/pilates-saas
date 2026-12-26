@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { SESION_ID, SLUG, sembrarSociaCompleta } from './socia-completa';
 import { encenderDisenoNuevo } from './diseno-nuevo';
 import { STUDIO_ID as PANEL_ESTUDIO, instanteDeHoy, instanteDelLunesDeEstaSemana, montar, ir } from './panel-sembrado';
 import { SLUG as SLUG_LISTA, SOCIO_ID, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
-import { clase, json as jsonManager, montar as montarManager } from './manager-sembrado';
+import { clase, json as jsonManager, montar as montarManager, STUDIO as ESTUDIO_MANAGER } from './manager-sembrado';
 import { camaraQueEnsena, QR_E2E } from './camara-falsa';
 import { leerMedidas, medirCarga } from './editions-medidas';
 import { correoReserva } from '../lib/emails/estudio/clase';
@@ -35,6 +36,7 @@ async function entrarEnVistaPrevia(page: Page) {
 /** EDITIONS_SOLO=app-inicio,panel-semana: rehacer solo esas capturas. */
 const SOLO = process.env.EDITIONS_SOLO?.split(',');
 test.skip(!CARPETA, 'Solo genera las capturas de Tentare Editions con EDITIONS_CAPTURAS');
+test.use({ channel: process.env.E2E_CANAL });
 test.describe.configure({ timeout: 300_000 });
 
 const AMIGAS = {
@@ -173,6 +175,10 @@ async function semanaDeEjemplo(page: Page) {
 const CLIENTES = [['Lucía', 'Gómez'], ['Marta', 'Ruiz'], ['Paula', 'Sanz'], ['Carlos', 'Vega'], ['Irene', 'Lozano'], ['Nuria', 'Pardo'], ['Hugo', 'Marín'], ['Alba', 'Rey']];
 
 /** Ocho personas inventadas con su cuota, su bono o su clase suelta. */
+const CATALOGO = [
+  ['pl-mensual', 'Mensual ilimitado', 'MENSUAL', 89, null, null], ['pl-2dias', 'Cuota 2 días a la semana', 'MENSUAL', 69, null, null, 2], ['pl-1dia', 'Cuota 1 día a la semana', 'MENSUAL', 42, null, null, 1],
+  ['pl-bono10', 'Bono 10 clases', 'BONO', 136, 10, 150], ['pl-bono5', 'Bono 5 clases', 'BONO', 75, 5, 90], ['pl-suelta', 'Clase suelta', 'PUNTUAL', 20, 1, 30],
+].map(([id, nombre, tipo, precio, sesiones, validez, semanal = null]) => ({ id, studio_id: PANEL_ESTUDIO, nombre, tipo, precio, sesiones, validez_dias: validez, limite_semanal: semanal, activo: true }));
 async function membresiasDeEjemplo(page: Page) {
   const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const socios = CLIENTES.map(([nombre, apellidos], i) => ({
@@ -211,11 +217,35 @@ async function campanasDeEjemplo(page: Page) {
 
 /** El Inicio que se adapta, con el estudio en marcha. En el marco de «tu app», la captura de la propia app. */
 async function inicioDeEjemplo(page: Page) {
+  const app = `data:image/webp;base64,${readFileSync('public/editions/2027/capturas/app-inicio-780.webp').toString('base64')}`;
+  const en = (dia: number, h: number, m = 0) => { const f = new Date(); f.setDate(f.getDate() + dia); f.setHours(h, m, 0, 0); return f.toISOString(); };
+  const dias = Array.from({ length: 37 }, (_, i) => i - 29);
+  const socios = Array.from({ length: 42 }, (_, i) => ({
+    id: `ej-${i}`, studio_id: PANEL_ESTUDIO, nombre: CLIENTES[i % CLIENTES.length][0], apellidos: CLIENTES[(i * 3 + 1) % CLIENTES.length][1], email: `cliente${i}@example.com`, telefono: null,
+    activo: true, fecha_alta: i < 7 ? en(-2 - i * 4, 10) : '2026-05-04T09:00:00+00:00', lead_stage: 'ACTIVA', campos_extra: {}, tags: [],
+  }));
+  const sesiones = dias.flatMap((d) => new Date(en(d, 12)).getDay() === 0 ? [] : [9, 18, 19].map((h, k) => ({
+    id: `s${d}-${h}`, studio_id: PANEL_ESTUDIO, tipo_clase_id: k === 1 ? 'tc-mat' : 'tc-reformer', sala_id: k === 1 ? 'sala-2' : 'sala-1', instructor_id: k === 1 ? 'ins-marta' : 'ins-cloe',
+    inicio: en(d, h), fin: en(d, h, 50), aforo_maximo: 6, cancelada: false, notas: null, google_event_id: null, serie_id: null, incidencia_texto: null, precio_puntual: null, zoom_meeting_id: null, zoom_join_url: null,
+  })));
+  const reservas = sesiones.flatMap((s, i) => Array.from({ length: [5, 4, 6, 3, 5, 4][i % 6] }, (_, j) => {
+    const pedida = new Date(Math.min(new Date(s.inicio).getTime() - 2 * 86_400_000, Date.now() - ((i + j) % 9) * 3_600_000)).toISOString();
+    return { id: `r${i}-${j}`, studio_id: PANEL_ESTUDIO, sesion_id: s.id, socio_id: `ej-${(i * 5 + j) % 42}`, estado: new Date(s.fin) < new Date() ? 'ASISTIDA' : 'CONFIRMADA', spot_id: null, posicion_espera: null,
+      oferta_expira_en: null, check_in_en: null, creado_en: pedida, confirmacion_pedida_en: null, confirmado_en: null, recordatorio_confirmacion_en: null, valoracion_experiencia: null, cancelada_tardia: false };
+  }));
+  const recibos = Array.from({ length: 41 }, (_, i) => ({
+    id: `rec-ej-${i}`, studio_id: PANEL_ESTUDIO, socio_id: `ej-${i}`, suscripcion_id: null, concepto: 'Cuota mensual', importe: i % 4 === 3 ? 110 : i % 9 === 0 ? 20 : 89, estado: 'COBRADO',
+    fecha_vencimiento: en(-(i * 5) % 29, 12).slice(0, 10), fecha_cobro: en(-(i * 5) % 29, 12).slice(0, 10), fecha_devolucion: null, intentos_reintento: 0, metodo_cobro: 'TARJETA',
+  }));
+  await page.route('**/rest/v1/socios**', (r) => r.fulfill(respuesta(socios)));
+  await page.route('**/rest/v1/sesiones**', (r) => r.fulfill(respuesta(sesiones)));
+  await page.route('**/rest/v1/reservas**', (r) => r.fulfill(respuesta(reservas)));
+  await page.route('**/rest/v1/recibos**', (r) => r.fulfill(respuesta(recibos)));
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(respuesta({ panelNuevo: true, shellNuevo: true, inicioAdaptativo: true })));
   await page.route((u) => u.pathname === '/api/onboarding/puede-reservar', (r) => r.fulfill(respuesta({ estado: 'SI' })));
   await page.route((u) => u.pathname === '/api/inicio', (r) => r.fulfill(respuesta({ aparcadas: {}, edicion: null })));
   await page.route((u) => u.pathname.startsWith('/portal/'), (r) => r.fulfill({
-    status: 200, contentType: 'text/html', body: '<!doctype html><body style="margin:0"><img src="/editions/2027/capturas/app-inicio-780.webp" style="width:100%;display:block" alt="">',
+    status: 200, contentType: 'text/html', body: `<!doctype html><body style="margin:0"><img src="${app}" style="width:100%;display:block" alt="">`,
   }));
 }
 
@@ -223,10 +253,14 @@ test.describe('panel', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, timezoneId: 'Europe/Madrid' });
   type CapturaDePanel = { nombre: string; ruta: string; antes?: (page: Page) => Promise<void>; accion?: (page: Page) => Promise<void> };
   const PANEL: CapturaDePanel[] = [
-  { nombre: 'panel-membresias', ruta: 'productos' },
+  { nombre: 'panel-membresias', ruta: 'productos', antes: async (p) => { await membresiasDeEjemplo(p); await p.route('**/rest/v1/planes_tarifa**', (r) => r.fulfill(respuesta(CATALOGO))); } },
   { nombre: 'panel-cuota', ruta: 'productos', accion: async (p) => { await p.getByText('Mensual ilimitado').first().click(); } },
   { nombre: 'panel-contratadas', ruta: 'productos?tab=contratadas', antes: membresiasDeEjemplo },
-  { nombre: 'panel-crear-clase', ruta: 'calendario', accion: async (p) => { await p.getByRole('button', { name: /Crear clase/ }).first().click(); await p.waitForTimeout(500); await p.getByText(/^Clase semanal/).first().click().catch(() => {}); } },
+  { nombre: 'panel-crear-clase', ruta: 'calendario', antes: semanaDeEjemplo, accion: async (p) => {
+    await p.getByRole('button', { name: /Crear clase/ }).first().click();
+    await p.getByTestId('crear-clase-fija').click();
+    await p.getByTestId('empezar-con-tipo').first().click();
+  } },
   { nombre: 'panel-semana', ruta: 'calendario', antes: semanaDeEjemplo, accion: async (p) => { await p.getByRole('button', { name: 'Semana', exact: true }).first().click({ timeout: 5000 }); } },
   { nombre: 'panel-inicio', ruta: 'dashboard', antes: inicioDeEjemplo },
   { nombre: 'panel-rendimiento', ruta: 'rendimiento' },
@@ -258,7 +292,7 @@ const ORIGENES = [
       await page.locator('aside[data-panel-menu]').waitFor({ state: 'attached', timeout: 240_000 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.animate-pulse:not([data-en-vivo])'), null, { timeout: 60_000 }).catch(() => {});
       await page.waitForTimeout(1200);
-      if (accion) { await accion(page).catch(() => {}); await page.waitForTimeout(1200); }
+      if (accion) { page.setDefaultTimeout(15_000); await accion(page); await page.waitForTimeout(1200); }
       await page.evaluate((cambios) => {
         const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         const nodos: Text[] = [];
@@ -296,33 +330,38 @@ test.describe('web, tienda y correo', () => {
 
   if (toca('web-asegura')) test('web-asegura', async ({ page }) => {
     const tipo = (id: string, nombre: string, foto: string) => ({ id, studioId: 'studio-test', nombre, color: '#7C6A52', nivel: 'TODOS', ventanaCancelacionHoras: null, fotoUrl: `${FOTO_DE_EJEMPLO}/${foto}.webp` });
-    await page.clock.install({ time: new Date('2026-08-12T08:00:00+02:00') });
+    // La misma historia que cuentan las escenas: a las 08:12 reserva la clase de las siete de la tarde de ese día.
+    await page.clock.install({ time: new Date('2027-01-07T08:12:00+01:00') });
     await page.route('**/api/**', (r) => r.fulfill(respuesta({})));
     await page.route('**/rest/v1/**', (r) => r.fulfill(respuesta({ id: 'studio-test' })));
     await page.route('**/auth/v1/**', (r) => r.fulfill(respuesta({})));
     await page.route('**/api/public/session', (r) => r.fulfill(respuesta({ error: 'sin sesión' }, 401)));
+    await page.route(/js\.stripe\.com/, (r) => r.abort());
     await fotosDeEjemplo(page);
     await page.route('**/api/public/studio-data', (r) => r.fulfill(respuesta({
       studio: {
         id: 'studio-test', nombre: 'Estudio Alma', slug: 'tentare', ciudad: 'Madrid', direccion: 'Calle del Olivo 12', email: 'hola@example.com',
-        telefono: '+34 600 111 222', cancelacionVentanaHoras: 12, colorPrimario: '#5b4a3f', logoUrl: null,
+        telefono: '+34 600 111 222', cancelacionVentanaHoras: 2, colorPrimario: '#5b4a3f', logoUrl: null,
+        reservaExigirPlan: true, stripeAccountId: 'acct_e2e_dummy',
       },
       tiposClase: [tipo('tc-r', 'Reformer', 'reformer'), tipo('tc-y', 'Yoga', 'sala')],
       salas: [{ id: 'sala-1', studioId: 'studio-test', nombre: 'Sala 1', capacidad: 6 }],
       instructores: [{ id: 'ins-1', studioId: 'studio-test', nombre: 'Marta Ruiz', rol: 'INSTRUCTOR' }],
-      spots: [], sesiones: [['s1', 'tc-r', '10'], ['s2', 'tc-y', '18']].map(([id, tipoClaseId, h]) => ({
-        id, studioId: 'studio-test', tipoClaseId, salaId: 'sala-1', instructorId: 'ins-1', inicio: `2026-08-12T${h}:00:00+02:00`, fin: `2026-08-12T${h}:50:00+02:00`, aforoMaximo: 6, cancelada: false,
+      spots: [], sesiones: [['s1', 'tc-r', '19'], ['s2', 'tc-y', '20']].map(([id, tipoClaseId, h]) => ({
+        id, studioId: 'studio-test', tipoClaseId, salaId: 'sala-1', instructorId: 'ins-1', inicio: `2027-01-07T${h}:00:00+01:00`, fin: `2027-01-07T${h}:50:00+01:00`, aforoMaximo: 6, cancelada: false,
       })),
       planesTarifa: [{ id: 'plan-suelta', studioId: 'studio-test', nombre: 'Clase suelta', tipo: 'PUNTUAL', sesiones: 1, precio: 20, activo: true, validezDias: 30 }],
       videosOnDemand: [], rewardRules: [], rewardCatalog: [], levelDefinitions: [], achievementDefinitions: [], challengeDefinitions: [],
       citasServicios: [], citasDisponibilidad: [], aforoReservas: [], socia: null,
     })));
     await page.goto('/reservar/tentare?tab=clases');
-    await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 240_000 });
+    await page.getByRole('button', { name: /Reformer a las 19:00/ }).click({ timeout: 240_000 });
     await expect(page.getByRole('heading', { name: 'Asegura tu plaza' })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('.ficha-mapa-web')).toBeVisible();
     await page.waitForTimeout(1500);
     await datosDeEjemplo(page);
+    await page.locator('.pantalla-reserva-heroe').evaluate((e) => { (document.activeElement as HTMLElement | null)?.blur(); e.scrollIntoView({ block: 'start' }); });
+    await page.waitForTimeout(300);
     await page.screenshot({ path: `${CARPETA}/web-asegura.png` });
   });
 
@@ -350,10 +389,10 @@ test.describe('web, tienda y correo', () => {
 
   // El correo de verdad (lib/emails/estudio/clase.ts), con la marca del estudio de ejemplo.
   if (toca('correo-reserva')) test('correo-reserva', async ({ page }) => {
-    const { html } = correoReserva({
-      socioNombre: 'Lucía', claseNombre: 'Reformer', fecha: 'jueves, 7 de enero', hora: '18:00', sala: 'Sala 1', instructor: 'Marta Ruiz',
+    const html = correoReserva({
+      socioNombre: 'Lucía', claseNombre: 'Reformer', fecha: 'jueves, 7 de enero', hora: '19:00', sala: 'Sala 1', instructor: 'Marta Ruiz',
       marca: { estudioNombre: 'Estudio Alma', colorPrimario: '#5b4a3f' }, direccion: 'Calle del Olivo 12, Madrid',
-      politica: 'Sin coste hasta 12 horas antes.', url: 'https://tentare.app/portal/estudio-alma',
+      politica: 'Sin coste hasta 2 horas antes.', url: 'https://tentare.app/portal/estudio-alma',
     });
     await page.setContent(html, { waitUntil: 'load' });
     await page.screenshot({ path: `${CARPETA}/correo-reserva.png`, clip: { x: 0, y: 0, width: 390, height: 550 } });
@@ -367,6 +406,7 @@ const CAMBIOS_MANAGER: Record<string, string> = {
 test.describe('Tentare Manager', () => {
   test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'Europe/Madrid' });
   const AHORA = instanteDeHoy(18, 10).getTime();
+  const diaMadrid = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(ms);
   const clases = [
     clase('c-ahora', -10, { confirmadas: 5, aforo: 6 }, AHORA),
     clase('c-tarde', 65, { tipo: 'Barre', color: '#E8B45C', sala: 'Sala 2', confirmadas: 7, aforo: 10 }, AHORA),
@@ -386,6 +426,15 @@ test.describe('Tentare Manager', () => {
     await page.screenshot({ path: `${CARPETA}/${nombre}.png` });
   }
 
+  // El mes va por el día 26 y hay una devolución de hace nueve días.
+  const COBROS = {
+    hoy: diaMadrid(AHORA), ingresos: { hoy: 128, mes: 3240, mesPasadoAlDia: 2700 }, teDeben: 97, enElBanco: 62,
+    acumulado: { este: Array.from({ length: 26 }, (_, i) => Math.round(3240 * ((i + 1) / 26) ** 0.8)), pasado: Array.from({ length: 30 }, (_, i) => Math.round(3150 * ((i + 1) / 30))) },
+    deudas: [{ clave: 's1', socioId: 's1', nombre: 'Paula Sanz', total: 97, desde: diaMadrid(AHORA - 9 * 86_400_000), estado: 'DEVUELTO_BANCO', recibos: [
+      { id: 'd1', concepto: 'Cuota mensual', importe: 97, fecha: diaMadrid(AHORA - 9 * 86_400_000), metodo: null, estado: 'DEVUELTO_BANCO' }] }],
+    ultimos: [],
+  };
+
   const PANTALLAS = [
     { nombre: 'manager-negocio', rol: 'PROPIETARIO', ruta: '/manager/cobros' },
     { nombre: 'manager-llegadas', rol: 'RECEPCION', ruta: '/manager/hoy' },
@@ -395,20 +444,25 @@ test.describe('Tentare Manager', () => {
     test(p.nombre, async ({ page }) => {
       await page.clock.install({ time: new Date(AHORA) });
       await montarManager(page, { rol: p.rol, clases, alumnas, qrAcceso: true });
+      await page.route((u) => u.pathname === '/api/gestion/negocio', (r) => jsonManager(r, { studioId: ESTUDIO_MANAGER, ...COBROS }));
       await page.goto(p.ruta);
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 240_000 });
+      if (p.nombre === 'manager-negocio') await expect(page.getByText('Cobrado este mes')).toBeVisible({ timeout: 20_000 });
       await listo(page, p.nombre);
     });
   }
 
   if (toca('manager-acceso')) test('manager-acceso', async ({ page }) => {
-    await page.clock.install({ time: new Date(AHORA) });
-    await montarManager(page, { rol: 'PROPIETARIO', clases, alumnas, qrAcceso: true });
+    // Llega a las 18:52 a la clase de las 19:00.
+    const llega = instanteDeHoy(18, 52).getTime();
+    const suya = clase('c-ahora', 8, { confirmadas: 5, aforo: 6 }, llega);
+    await page.clock.install({ time: new Date(llega) });
+    await montarManager(page, { rol: 'PROPIETARIO', clases: [suya], alumnas, qrAcceso: true });
     await page.route((u) => u.pathname === '/api/acceso/escanear', (r) => jsonManager(r, {
       escaneoId: 11, alumna: { nombre: 'Lucía Gómez', foto: null },
-      clase: { id: 'c-ahora', inicio: clases[0].inicio, fin: clases[0].fin, cancelada: false, nombre: 'Reformer', sala: 'Sala 1', instructora: 'Marta Ruiz' },
+      clase: { id: 'c-ahora', inicio: suya.inicio, fin: suya.fin, cancelada: false, nombre: 'Reformer', sala: 'Sala 1', instructora: 'Marta Ruiz' },
       otraClase: null, candidatas: [], tipoAcceso: 'RESERVA', plazaFija: null, reservaId: 'r1', avisos: [], yaEntroEn: null, asistenciaAlTerminar: false, errorAsistencia: null,
-      puerta: 'sin-kisi', acciones: [], claseEmpezada: true, veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', asistenciaMarcada: true, estadoReserva: 'ASISTIDA',
+      puerta: 'sin-kisi', acciones: [], claseEmpezada: false, veredicto: 'PERMITIDO', motivo: 'RESERVA_CONFIRMADA', asistenciaMarcada: true, estadoReserva: 'ASISTIDA',
     }));
     await camaraQueEnsena(page, QR_E2E);
     await page.goto('/manager/escanear');

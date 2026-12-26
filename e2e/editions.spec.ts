@@ -153,7 +153,8 @@ test.describe('Tentare Editions — puerta de publicación', () => {
 });
 
 test.describe('Tentare Editions 2027 — la página', () => {
-  test.beforeEach(async ({ page }) => { await entrarEnVistaPrevia(page); });
+  // Hasta que está el índice, que es lo último: antes, contar o leer la página da lo que haya llegado.
+  test.beforeEach(async ({ page }) => { await entrarEnVistaPrevia(page); await expect(page.locator('#indice')).toBeAttached(); });
 
   test('las pantallas son capturas reales del producto, todas cargan y solo la portada va por delante', async ({ page }) => {
     // Nada redibujado a mano: son capturas de la web, la app, Manager, el panel y el correo (e2e/editions-capturas.spec.ts).
@@ -186,7 +187,9 @@ test.describe('Tentare Editions 2027 — la página', () => {
     const filas = indice.locator('.fe27-lista li');
     const cuenta = indice.getByRole('status').first();
     const todas = await filas.count();
-    await expect(cuenta).toHaveText(`${todas} en total`);
+    // El mismo número que la portada; lo que aún no está se cuenta aparte.
+    const yaEstan = Number((await page.locator('.fe27-portada-pie').innerText()).match(/(\d+) novedades/)?.[1]);
+    await expect(cuenta).toHaveText(`${yaEstan} novedades y ${todas - yaEstan} próximamente`);
     // La lista de filtros funciona cuando la página ya responde: se escribe hasta que lo hace.
     await expect(async () => {
       await indice.getByRole('searchbox').fill('wellhub');

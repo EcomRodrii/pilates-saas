@@ -62,10 +62,11 @@ Las capturas de la web, la app, Tentare Manager, el panel y el correo salen de `
 inventados (el repositorio es público):
 
 ```bash
-NODE_OPTIONS="--import ./e2e/editions-directorio.mjs" EDITIONS_CAPTURAS=<carpeta> npx playwright test e2e/editions-capturas.spec.ts --project=chromium --workers=1
+NEXT_PUBLIC_APP_CAPA_GLOBAL=on NODE_OPTIONS="--import ./e2e/editions-directorio.mjs" EDITIONS_CAPTURAS=<carpeta> npx playwright test e2e/editions-capturas.spec.ts --project=chromium --workers=1
 ```
 
-El `NODE_OPTIONS` siembra el directorio de `/estudios`, que se lee en el servidor. Con `EDITIONS_SOLO=app-qr,panel-semana` se
+El `NODE_OPTIONS` siembra el directorio de `/estudios`, que se lee en el servidor. `NEXT_PUBLIC_APP_CAPA_GLOBAL=on` enseña la página
+de reservas como en producción (la suite la apaga). Si Playwright no tiene su navegador, `E2E_CANAL=chrome` usa el Chrome instalado. Con `EDITIONS_SOLO=app-qr,panel-semana` se
 rehacen solo esas. Después, `node scripts/editions-capturas.mjs <carpeta>` las pasa a WebP en `public/editions/2027/capturas/`.
 
 ## Qué más hay de la edición 2027

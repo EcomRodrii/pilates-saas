@@ -16,6 +16,8 @@ const TODO: Filtro = { texto: '', estado: 'todos', en: 'todos', tipo: 'todos', p
 export function IndiceNovedades({ grupos }: { grupos: GrupoIndice[] }) {
   const [q, setQ] = useState<Filtro>(TODO);
   const total = useMemo(() => grupos.reduce((s, g) => s + g.filas.length, 0), [grupos]);
+  // El mismo número que la portada, que solo cuenta lo que ya está.
+  const proximas = useMemo(() => grupos.reduce((s, g) => s + g.filas.filter((f) => f.estado === 'proximamente').length, 0), [grupos]);
   const vistos = useMemo(() => grupos.map((g) => ({ ...g, filas: g.filas.filter((f) => pasa(f, q)) })).filter((g) => g.filas.length > 0), [grupos, q]);
   const n = vistos.reduce((s, g) => s + g.filas.length, 0);
   const cambiar = (c: Partial<Filtro>) => setQ((a) => ({ ...a, ...c }));
@@ -50,7 +52,7 @@ export function IndiceNovedades({ grupos }: { grupos: GrupoIndice[] }) {
             <option value="mejora">Mejoras</option>
           </select>
         </label>
-        <p className="fe27-filtros-cuenta" role="status">{n === total ? `${total} en total` : `${n} de ${total}`}</p>
+        <p className="fe27-filtros-cuenta" role="status">{n === total ? `${total - proximas} novedades${proximas ? ` y ${proximas} próximamente` : ''}` : `${n} de ${total}`}</p>
       </form>
 
       {n === 0 && (

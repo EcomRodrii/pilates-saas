@@ -48,7 +48,7 @@ export default function Edicion2027() {
   return (
     <>
       <div className="fe27-franja">
-        <Link href="/" aria-label="Ir a Tentare"><ArrowUpRight aria-hidden="true" /></Link>
+        <Link href="/">Ir a Tentare <ArrowUpRight aria-hidden="true" /></Link>
       </div>
       <main id="contenido">
         <PortadaEdicion novedades={TOTAL} />

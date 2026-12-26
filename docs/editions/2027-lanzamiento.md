@@ -21,12 +21,13 @@ dice en la página. **No son testimonios**: para contar el caso de un estudio re
 
 ### 2 · Reserva y sabe llegar
 
-- **Texto**: «Antes de confirmar, tu cliente ve en el mapa dónde está tu sala. Después le llega el correo con la hora, la
+- **Texto**: «Antes de confirmar, tu cliente ve dónde está tu sala y cómo llegar. Después le llega el correo con la hora, la
   dirección y el plazo para cancelar. Una duda menos en tu WhatsApp.»
 - **Enlace**: `/editions/2027#mapa-al-reservar`
 - **Capturas**: `web-asegura`, `correo-reserva`
 - **Qué tiene que hacer el estudio**: tener escrita la dirección de la sede.
-- **No digas**: que se reserva por WhatsApp. Está apagado.
+- **No digas**: que se reserva por WhatsApp (está apagado), ni que el mapa sale siempre: en la web aparece en la pantalla donde se
+  paga la clase.
 
 ### 3 · Se queda
 

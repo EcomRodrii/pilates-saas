@@ -22,8 +22,11 @@ const TRAZOS: Record<IdEscena, string> = {
   llegar: 'M50 0 C 50 12, 50 20, 50 32 S 58 70, 64 58 S 60 34, 70 28 S 84 30, 84 44 S 68 66, 63 78 S 50 88, 50 100',
   gestionar: 'M50 0 C 50 10, 92 8, 93 22 S 80 36, 78 48 S 78 66, 72 76 S 50 86, 50 100',
 };
-/** En el móvil baja por los márgenes y cruza por detrás de los dos dispositivos: el mismo para las cinco. */
-const TRAZO_MOVIL = 'M50 0 C 50 5, 97.6 2, 97.6 8 L 97.6 26 C 97.6 33, 70 32, 50 33 S 2.4 33, 2.4 40 L 2.4 52 C 2.4 58, 20 57, 50 58 S 97.6 58, 97.6 64 L 97.6 93.5 C 97.6 98, 50 96, 50 100';
+/**
+ * En el móvil baja por los márgenes y cruza siempre por detrás de los dos dispositivos, nunca por sus pies de foto. El mismo
+ * para las cinco: medido de 360 a 960 px, el móvil ocupa del 25 al 47 % de la escena y el portátil del 67 al 73 %.
+ */
+const TRAZO_MOVIL = 'M50 0 C 50 5, 97.6 2, 97.6 8 L 97.6 26 C 97.6 33, 70 32, 50 33 S 2.4 33, 2.4 40 L 2.4 63 C 2.4 69.5, 20 69.5, 50 70 S 97.6 70.5, 97.6 76 L 97.6 93.5 C 97.6 98, 50 96, 50 100';
 
 // El degradado del hilo va y viene: cada escena lo empieza en el color en que lo dejó la anterior.
 const COLORES = ['#5fd4c4', '#8fb8f0', '#d9a3e6', '#f49ab8'];
@@ -74,7 +77,7 @@ const PANTALLAS: Record<IdEscena, { ella: ReactNode; tu: ReactNode }> = {
   reservar: {
     ella: (
       <>
-        <Iphone ancho={300}><CapturaApp nombre="web-asegura" alt="La página de reservas de un estudio de ejemplo: la clase elegida y el mapa con la dirección del estudio" /></Iphone>
+        <Iphone ancho={300}><CapturaApp nombre="web-asegura" alt="La página de reservas de un estudio de ejemplo: la clase elegida, la dirección del estudio y el enlace «Cómo llegar»" /></Iphone>
         <span className="fe27-correo"><CapturaApp nombre="correo-reserva" alto={1100} alt="El correo «Reserva confirmada», con la marca del estudio, la clase, la hora, la dirección y el plazo de cancelación" /></span>
       </>
     ),
@@ -89,7 +92,7 @@ const PANTALLAS: Record<IdEscena, { ella: ReactNode; tu: ReactNode }> = {
     tu: <Iphone ancho={300}><CapturaApp nombre="manager-acceso" alt="Tentare Manager en el móvil del estudio: el código leído, la clase de la clienta y su asistencia registrada" /></Iphone>,
   },
   gestionar: {
-    ella: <Iphone ancho={300}><CapturaApp nombre="manager-negocio" alt="Tentare Manager en el móvil: lo que ha entrado hoy y este mes, y lo que falta por cobrar" /></Iphone>,
+    ella: <Iphone ancho={300}><CapturaApp nombre="manager-negocio" alt="Tentare Manager en el móvil: lo cobrado este mes frente al anterior y quién debe dinero" /></Iphone>,
     tu: <Portatil><CapturaPanel nombre="panel-inicio" alt="El Inicio del panel de un estudio de ejemplo: las cifras de los últimos 30 días y lo que pide atención" /></Portatil>,
   },
 };

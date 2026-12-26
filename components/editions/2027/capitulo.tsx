@@ -35,6 +35,9 @@ function Acciones({ n, nombre }: { n: Novedad; nombre: string }) {
   );
 }
 
+/** «Check-in» no se parte por el guion en un título. */
+const sinPartir = (t: string) => t.split(/(\S+-\S+)/).map((trozo, i) => i % 2 ? <span key={i} className="fe27-junto">{trozo}</span> : trozo);
+
 function Lanzamiento({ n }: { n: Novedad }) {
   const caja = CAJAS_2027[n.id]!;
   const nombre = caja.producto ?? n.titulo;
@@ -43,7 +46,7 @@ function Lanzamiento({ n }: { n: Novedad }) {
       <div className="fe27-lz-texto">
         <header className="fe27-lz-cab">
           <CajaGiratoria caja={caja} className="fe27-lz-caja" />
-          <h3 id={`${n.id}-t`}>{nombre}</h3>
+          <h3 id={`${n.id}-t`}>{sinPartir(nombre)}</h3>
         </header>
         <div className="fe27-lz-cuerpo fe-rv">
           <p className="fe27-lz-lema">{n.titulo}</p>

@@ -228,7 +228,7 @@ export const CAPITULOS_2027: Capitulo[] = [
         texto: 'Al reservar en tu página, tu cliente ve en el mapa dónde está la sala y abre la ruta con «Cómo llegar».',
         disponibilidad: { tipo: 'todos' },
         en: ['web', 'widget', 'iphone', 'app-web'],
-        nota: 'Si la dirección no se puede situar en el mapa, sale la dirección con su pin.',
+        nota: 'En tu web y en el widget sale en la pantalla donde se paga la clase; en la app, al reservar cualquiera. Si la dirección no se puede situar, aparece escrita, con su pin.',
         accion: '/configuracion',
         fuente: '#3317 · components/reserva/ficha-clase-momence.tsx · e2e/reservar-pago-kit.spec.ts',
       },

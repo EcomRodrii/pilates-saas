@@ -117,6 +117,8 @@ Cómo leerlo:
 | Una pausa «vuelve sola» | Solo si tiene fecha de vuelta | Frase acotada |
 | Se recupera «esa misma semana» | Puede reservar otra clase de esa semana si queda plaza | Frase acotada |
 | Tentare «se recupera sola» de una caída | Reintenta las lecturas ante un fallo breve de la base | Pasa a Correcciones, con ese alcance |
+| En la web se ve el mapa siempre que se reserva | Sale en la pantalla donde se paga la clase; en la app, al reservar cualquiera | Se dice en la nota |
+| Autopilot, fotografiado dentro de «Mi web → Widgets» | Está en Rendimiento | Captura nueva |
 | La firma de acuerdos sirve en cualquier sitio | Se firma en la app | Se dice en la nota |
 | Wellhub, junto a Urban Sports Club | Wellhub: «Próximamente». Urban Sports Club: en pruebas con algunos estudios | Dos entradas con su estado |
 | «Todo ya está disponible, sin instalar nada» y similares | Hay cosas que se activan, dependen del plan o piden un iPhone | Frases globales eliminadas; cada novedad lleva su estado |
@@ -142,6 +144,17 @@ Calculado con la fórmula de WCAG sobre los colores de la hoja (AA pide 4,5:1 pa
 | Texto de los ocho capítulos | 13,3:1 (lavanda) |
 | Etiquetas de estado, en el color del capítulo | 4,9:1 (sol) |
 | Texto de las cinco escenas | 6,2:1 (arriba de «Y tú, a casa»); la luz solo cambia rápido en el margen vacío de abajo |
+
+## Medidas
+
+Portada recién abierta, en un MacBook de 8 GB con Chrome y `next dev` (en producción el LCP depende de la red; aquí sirve para comparar
+anchos y ver qué elemento manda). La interacción es la más lenta entre cambiar de disciplina y buscar «bono» en el índice.
+
+| Ancho | LCP | Elemento | CLS | Interacción | Imágenes al abrir |
+|---|---|---|---|---|---|
+| 390 px | 388 ms | foto de la portada | 0 | 64 ms | 725 KB |
+| 768 px | 416 ms | foto de la portada | 0 | 56 ms | 644 KB |
+| 1440 px | 372 ms | foto de la portada | 0 | 56 ms | 746 KB |
 
 ## Antes de aprobar
 

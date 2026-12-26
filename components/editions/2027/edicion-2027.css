@@ -9,8 +9,10 @@
 
 /* La franja de arriba: el degradado de la marca y la salida a Tentare */
 .fe27-franja { height: 40px; display: grid; place-items: center; background: var(--fe-degradado); color: #000; }
-.fe27-franja a { display: grid; place-items: center; width: 44px; height: 40px; }
-.fe27-franja svg { width: 20px; height: 20px; }
+.fe27-franja a { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.fe27-franja a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fe27-junto { white-space: nowrap; }
+.fe27-franja svg { width: 17px; height: 17px; }
 
 /* Pegatina giratoria */
 .fe27-pegatina { position: relative; aspect-ratio: 1; border-radius: 50%; }
