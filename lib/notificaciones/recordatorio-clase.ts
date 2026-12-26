@@ -141,6 +141,19 @@ function limitesFranja(franja: FranjaPush, ahoraMs: number, a: AntelacionRecorda
   return { desdeMs: ahoraMs + (centroH - margenH) * HORA_MS, hastaMs: ahoraMs + (centroH + margenH) * HORA_MS };
 }
 
+const HORA_EN_MADRID = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/**
+ * ¿Puede lo atrasado esperar a las 08:00? Solo de 22:00 a 08:00 y solo si por la mañana AÚN estaría en plazo (con una hora de
+ * margen): si no, sale ya, que puede ser el único canal de esa persona.
+ */
+export function puedeEsperarALaManana(inicio: string, ahoraMs: number, a: AntelacionRecordatorio): boolean {
+  const [h, m] = HORA_EN_MADRID.format(ahoraMs).split(':').map(Number);
+  if (h >= 8 && h < 22) return false;
+  const faltan = (((8 - h + 24) % 24) * 60 - m) * 60_000;
+  return franjaRecordatorio(inicio, ahoraMs + faltan + HORA_MS, a) === 'tardia';
+}
+
 // ── Canales ──────────────────────────────────────────────────────────────────
 
 export interface EntradaCanalesRecordatorio {
@@ -659,7 +672,10 @@ export async function barrerRecordatoriosClase(
       exenta: exentas.has(socioId),
       preferencias: ficha?.auth_user_id ? prefsPorAuth.get(ficha.auth_user_id) ?? null : null,
       plantillaEmailEncendida: !plantillaApagada.has(ses.studio_id),
-      whatsapp: whatsappPorStudio.get(ses.studio_id) ?? null,
+      // Solo en altas hechas con Meta, y sin reclamar: se manda por la mañana. Las conexiones anteriores salen como siempre.
+      whatsapp: franja === 'tardia' && whatsappPorStudio.get(ses.studio_id)?.altaMeta
+        && puedeEsperarALaManana(ses.inicio, ahoraMs, antelacionDe(ses.studio_id))
+        ? null : whatsappPorStudio.get(ses.studio_id) ?? null,
       yaReclamado: franja === 'tardia' ? yaReclamado(r) : null,
       antelacion: antelacionDe(ses.studio_id),
     };

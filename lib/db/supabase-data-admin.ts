@@ -9358,6 +9358,11 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
         plantillaAprobada: mismaCuenta ? configAnterior.plantillaAprobada ?? 'false' : 'false',
         // Conectar con Meta es pedirlo: a esta conexión Tentare le gestiona los mensajes.
         mensajesAutomaticos: 'true',
+        // Cada conexión empieza limpia: los avisos de Meta anteriores a ella no la tocan.
+        conectadoEn: String(Date.now()),
+        desconectadoMeta: '',
+        sincContactos: '',
+        sincHistorial: '',
         // Volver a conectar permite intentar el registro otra vez (dentro del límite de Meta).
         registroIntentos: '',
         // Y vuelve a probar las plantillas desde cero (el historial de registros, no: es el límite de Meta).

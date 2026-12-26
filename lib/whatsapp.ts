@@ -55,6 +55,10 @@ function receptor(to: string | null | undefined): { to: string } | { recipient: 
   return d ? { to: d } : null;
 }
 
+/** El 190 es un token caducado o revocado: se dice qué hacer en vez del texto de Meta. */
+const errorDeMeta = (codigo: number | undefined, texto: string) =>
+  codigo === 190 ? 'Meta ya no autoriza esta conexión. Vuelve a conectar WhatsApp.' : texto;
+
 /** Envía un mensaje de texto simple por WhatsApp. `to` en cualquier formato: se normaliza. */
 export async function enviarWhatsAppTexto(
   creds: WhatsAppCredenciales,
@@ -73,7 +77,7 @@ export async function enviarWhatsAppTexto(
     if (!res.ok) {
       return {
         ok: false,
-        error: data?.error?.message ?? `WhatsApp API ${res.status}`,
+        error: errorDeMeta(data?.error?.code, data?.error?.message ?? `WhatsApp API ${res.status}`),
         clase: clasificarFalloWhatsApp({ status: res.status, codigoMeta: data?.error?.code }),
       };
     }
@@ -105,7 +109,7 @@ async function enviarInteractivo(
     const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string; code?: number } } | null;
     if (!res.ok) {
       return {
-        ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}`,
+        ok: false, error: errorDeMeta(data?.error?.code, data?.error?.message ?? `WhatsApp API ${res.status}`),
         clase: clasificarFalloWhatsApp({ status: res.status, codigoMeta: data?.error?.code }),
       };
     }
@@ -300,8 +304,8 @@ export async function probarWhatsApp(creds: WhatsAppCredenciales): Promise<{ ok:
       headers: { Authorization: `Bearer ${creds.token}` },
     });
     if (!res.ok) {
-      const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-      return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+      const data = (await res.json().catch(() => null)) as { error?: { message?: string; code?: number } } | null;
+      return { ok: false, error: errorDeMeta(data?.error?.code, data?.error?.message ?? `WhatsApp API ${res.status}`) };
     }
     return { ok: true };
   } catch (e) {
@@ -481,7 +485,7 @@ async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<
     });
     if (res.ok) return { ok: true };
     const data = (await res.json().catch(() => null)) as { error?: { message?: string; code?: number } } | null;
-    return { ok: false, error: sinSecretos(data?.error?.message ?? `WhatsApp API ${res.status}`, token), codigo: data?.error?.code };
+    return { ok: false, error: errorDeMeta(data?.error?.code, sinSecretos(data?.error?.message ?? `WhatsApp API ${res.status}`, token)), codigo: data?.error?.code };
   } catch (e) {
     return { ok: false, error: sinSecretos((e as Error).message, token) };
   }
@@ -493,6 +497,24 @@ async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<
  */
 export function registrarNumeroWhatsApp(token: string, phoneId: string, pin: string) {
   return postGraph(token, `${phoneId}/register`, { messaging_product: 'whatsapp', pin });
+}
+
+/** `POST /{phone_id}/smb_app_data`, solo en coexistencia. `incierta`: no se sabe si Meta la recibió. */
+export async function pedirSincronizacionWhatsApp(
+  token: string, phoneId: string, tipo: 'smb_app_state_sync' | 'history',
+): Promise<{ ok: true; requestId: string } | { ok: false; codigo?: number; incierta?: true }> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${phoneId}/smb_app_data`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', sync_type: tipo }),
+    });
+    const d = (await res.json().catch(() => null)) as { request_id?: string; error?: { code?: number } } | null;
+    if (res.ok) return d?.request_id ? { ok: true, requestId: d.request_id } : { ok: false, incierta: true };
+    return res.status >= 500 ? { ok: false, incierta: true } : { ok: false, codigo: d?.error?.code };
+  } catch {
+    return { ok: false, incierta: true };
+  }
 }
 
 export function crearPlantillaWhatsApp(token: string, wabaId: string, plantilla: unknown) {

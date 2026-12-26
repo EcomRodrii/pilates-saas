@@ -5,6 +5,8 @@ import {
 } from '@/lib/whatsapp';
 import { sincronizarPlantillas } from '@/lib/whatsapp-plantillas-servidor';
 import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
+import { estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
+import { sincronizarCoexistencia } from '@/lib/whatsapp-coexistencia-servidor';
 import { textoPendiente } from '@/lib/whatsapp-registro';
 import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
 import { dbGuardarConexionWhatsappEmbeddedSignup, dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
@@ -124,20 +126,23 @@ export async function POST(req: NextRequest) {
   const avisoRegistro = registro === 'pendiente'
     ? textoPendiente((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {})
     : null;
+  // En coexistencia Meta exige pedirlo antes de 24 h (apagado de serie, ver `sincronizacionAutorizada`).
+  if (verificacion.conectado) await sincronizarCoexistencia(sesion.studioId);
+  const avisoSincronizacion = estadoCoexistencia((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {})?.texto ?? null;
   // Las plantillas se crean solas en su cuenta. Si falla, se reintenta al abrir WhatsApp en Configuración.
   if (verificacion.conectado) await sincronizarPlantillas(sesion.studioId);
 
-  const aviso = verificacion.aviso ?? avisoRegistro;
+  const aviso = verificacion.aviso ?? avisoRegistro ?? avisoSincronizacion;
   const admin = getSupabaseAdmin();
   if (admin) {
-    await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', verificacion.conectado && !avisoRegistro
+    await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', verificacion.conectado && !avisoRegistro && !avisoSincronizacion
       ? { ok: true }
       : { ok: false, error: aviso ?? 'Conexión sin verificar' });
   }
 
   return NextResponse.json({
     ok: true,
-    connected: verificacion.conectado && !avisoRegistro,
+    connected: verificacion.conectado && !avisoRegistro && !avisoSincronizacion,
     aviso,
     coexistencia,
     displayPhoneNumber: validacion.displayPhoneNumber,

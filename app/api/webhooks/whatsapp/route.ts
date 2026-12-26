@@ -28,6 +28,8 @@ import { anularPorAvisoDeMeta, reservasWhatsappActivas } from '@/lib/whatsapp-ch
 import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import type { EcoMensaje } from '@/lib/whatsapp-chat/pausa';
 import { anotarEntregado } from '@/lib/whatsapp-chat/contador-servidor';
+import { leerAvisoDeCuenta } from '@/lib/whatsapp-coexistencia';
+import { desconectarPorAviso } from '@/lib/whatsapp-coexistencia-servidor';
 
 interface CambioWhatsapp {
   field?: string;
@@ -36,6 +38,9 @@ interface CambioWhatsapp {
     statuses?: { id?: string; status?: string; timestamp?: string; recipient_id?: string; pricing?: { category?: string; type?: string } }[];
     messages?: MensajeEntrante[];
     message_echoes?: EcoMensaje[];
+    event?: string;
+    waba_info?: { waba_id?: string };
+    disconnection_info?: { reason?: string };
     contacts?: ContactoWebhook[];
   };
 }
@@ -76,7 +81,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false }, { status: 403 });
   }
 
-  const payload = JSON.parse(raw) as { object?: string; entry?: { id?: string; changes?: CambioWhatsapp[] }[] };
+  const payload = JSON.parse(raw) as { object?: string; entry?: { id?: string; time?: number; changes?: CambioWhatsapp[] }[] };
   // Meta manda notificaciones de otros productos (Instagram, Messenger...) al
   // mismo endpoint si la app está suscrita a varios — lo que no es de
   // WhatsApp se reconoce sin procesar.
@@ -105,7 +110,15 @@ export async function POST(req: NextRequest) {
 
   for (const entry of payload.entry ?? []) {
     for (const cambio of entry.changes ?? []) {
+      // Contactos e historial de la coexistencia: se reconocen y se tiran. No se leen, no se guardan y no se registran.
+      if (cambio.field === 'history' || cambio.field === 'smb_app_state_sync') continue;
       const value = cambio.value ?? {};
+      // Desconexión desde el móvil: no trae número, va antes de buscarlo. Si no se puede aplicar, Meta lo repite.
+      if (cambio.field === 'account_update') {
+        const aviso = leerAvisoDeCuenta(entry, value);
+        if (aviso && !(await desconectarPorAviso(admin, aviso))) return NextResponse.json({ ok: false }, { status: 503 });
+        continue;
+      }
       const phoneNumberId = value.metadata?.phone_number_id;
       // Sin phone_number_id no hay forma segura de resolver a qué estudio
       // pertenece este evento — se descarta en vez de adivinar.
@@ -135,6 +148,9 @@ export async function POST(req: NextRequest) {
         && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
         await pausarPorEcos(admin, studioId, value.message_echoes);
       }
+
+      // Desconectado desde el móvil: un estado rezagado no puede volver a pintar «Funciona».
+      const desconectado = !!value.statuses?.length && !!(await dbGetIntegracionConfig(studioId, 'WHATSAPP'))?.config.desconectadoMeta;
 
       for (const status of value.statuses ?? []) {
         if (!status.id || !status.status) continue;
@@ -199,7 +215,7 @@ export async function POST(req: NextRequest) {
         // esperar al próximo recordatorio fallido del cron. Se acumula, no
         // se escribe aquí — un `failed` de UN destinatario no puede pintar
         // el estudio entero en rojo si otros del mismo lote sí entregaron.
-        acumuladorDe(studioId).anota(
+        if (!desconectado) acumuladorDe(studioId).anota(
           status.status === 'failed'
             ? { ok: false, error: `Meta marcó un mensaje como no entregado (${status.id})` }
             : { ok: true },
@@ -224,7 +240,8 @@ export async function POST(req: NextRequest) {
       if (mensajes.length > 0) {
         const cfg = await dbGetIntegracionConfig(studioId, 'WHATSAPP');
         const wa = whatsappDelEstudio(cfg);
-        if (wa?.chatReservas) {
+        // Con el móvil en uso y sin el menú (que respeta lo que contesta el estudio), el bot no habla encima.
+        if (wa?.chatReservas && (!wa.enElMovil || reservasWhatsappActivas(wa, studioId))) {
           const baseUrl = req.nextUrl.origin;
           for (const mensaje of mensajes) {
             const clave = claveWebhook('whatsapp', `msg:${mensaje.id}`);

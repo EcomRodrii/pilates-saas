@@ -5,6 +5,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { probarWhatsApp, suscribirWabaAWebhook } from '@/lib/whatsapp';
 import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
+import { estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
+import { sincronizarCoexistencia } from '@/lib/whatsapp-coexistencia-servidor';
 import { textoPendiente } from '@/lib/whatsapp-registro';
 import { suscribirParaChat } from '@/lib/whatsapp-chat/suscripcion';
 
@@ -32,6 +34,11 @@ export async function POST(req: NextRequest) {
   // Que Meta conteste por el número no basta: sin confirmarlo como conectado no se dice que funciona.
   if (r.ok && intg?.config.registroPendiente && (await asegurarRegistro(sesion.studioId)) !== 'confirmado') {
     r = { ok: false, error: textoPendiente((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? intg.config) };
+  }
+  if (r.ok) {
+    await sincronizarCoexistencia(sesion.studioId);
+    const pendiente = estadoCoexistencia((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {});
+    if (pendiente) r = { ok: false, error: pendiente.texto };
   }
   // El botón sirve para saber si funciona: si no deja rastro, la pantalla se
   // olvida en cuanto se recarga. Es además la única forma de sacar a una

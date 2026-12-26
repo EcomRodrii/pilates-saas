@@ -1,6 +1,7 @@
 'use client';
 
 import { textoPendiente } from '@/lib/whatsapp-registro';
+import { estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -223,6 +224,20 @@ export function FormRemitente({ remitente, onGuardado }: { remitente: Remitente 
   );
 }
 
+const COEXISTENCIA = process.env.NEXT_PUBLIC_META_COEXISTENCIA === '1';
+
+/** Lo que cambia en el móvil, antes de abrir Meta (Meta pide avisar de la sincronización). */
+function AvisoCoexistencia() {
+  return (
+    <p className="text-sm text-muted-foreground text-pretty">
+      Sigues usando WhatsApp Business en tu móvil. Al conectar se desvinculan WhatsApp Web y los demás dispositivos (puedes volver
+      a vincularlos), se desactivan las listas de difusión, los mensajes temporales y los de ver una vez, y tus contactos se
+      sincronizan a través de Tentare, que no los guarda. Cuando el móvil pregunte, no hace falta que compartas tus chats. Abre la
+      app al menos cada dos semanas o se desconecta.
+    </p>
+  );
+}
+
 // ── WhatsApp ────────────────────────────────────────────────────────────────
 
 export interface CanalWhatsapp {
@@ -287,9 +302,9 @@ export function FilaWhatsapp({ w, onAbrir }: { w: CanalWhatsapp; onAbrir: () => 
       accion={w.resumen && (
         <button
           type="button"
-          onClick={w.conMeta ? w.conectarConMeta : onAbrir}
+          onClick={w.conMeta && !COEXISTENCIA ? w.conectarConMeta : onAbrir}
           disabled={w.conectando}
-          aria-haspopup={w.conMeta ? undefined : 'dialog'}
+          aria-haspopup={w.conMeta && !COEXISTENCIA ? undefined : 'dialog'}
           className={cn(btnPrimary, 'shrink-0')}
         >
           {w.conectando ? 'Conectando…' : 'Conectar'}
@@ -491,8 +506,8 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
         {guardadas.chatReservas === 'true' && <ConversacionesPausadas showToast={showToast} />}
         {porMeta ? (
           <>
-            {guardadas.registroPendiente ? (
-              <p role="status" className="text-sm font-medium text-destructive text-pretty">{textoPendiente(guardadas)}</p>
+            {estadoCoexistencia(guardadas) || guardadas.registroPendiente ? (
+              <p role="status" className="text-sm font-medium text-destructive text-pretty">{estadoCoexistencia(guardadas)?.texto ?? textoPendiente(guardadas)}</p>
             ) : (
               <p className="text-sm font-medium text-foreground">Conectado a través de Meta</p>
             )}
@@ -506,7 +521,15 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
             {guardadas.coexistencia === 'no' && (
               <p className="text-sm text-muted-foreground text-pretty">Este número ya no se usa en la app WhatsApp Business del móvil. Si quieres seguir usándolo allí, conéctalo de nuevo y elige la opción de Coexistencia en Meta.</p>
             )}
-            {!guardadas.registroPendiente && <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>}
+            {guardadas.desconectadoMeta && w.conMeta && (
+              <>
+                {COEXISTENCIA && <AvisoCoexistencia />}
+                <button type="button" onClick={w.conectarConMeta} disabled={w.conectando} className={cn(btnPrimary, 'self-start')}>
+                  {w.conectando ? 'Conectando…' : 'Volver a conectar'}
+                </button>
+              </>
+            )}
+            {!guardadas.registroPendiente && !guardadas.desconectadoMeta && <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>}
             <CamposChat form={form} setForm={setForm} />
             <MensajesAutomaticos form={form} guardadas={guardadas} onCambio={(clave, valor) => setForm(f => ({ ...f, [clave]: valor }))} />
           </>
@@ -518,6 +541,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
                 <p className="text-sm text-muted-foreground text-pretty">
                   Entra con tu cuenta de Facebook, elige tu número y ya está. Los mensajes y todo lo demás se preparan solos.
                 </p>
+                {COEXISTENCIA && <AvisoCoexistencia />}
                 <button type="button" onClick={w.conectarConMeta} disabled={w.conectando} className={cn(btnPrimary, 'self-start')}>
                   {w.conectando ? 'Conectando…' : 'Conectar con Meta'}
                 </button>
