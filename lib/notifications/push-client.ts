@@ -7,7 +7,8 @@
 
 import type { ContextoPush } from '../student/push-estado.ts';
 import { senalConLimite } from '../senal-con-limite.ts';
-import { anotarDueno, anotarSalida, anotarSoltada, anular, duenoDe, enAmbito, entraAhora, reconciliarPush, salidasDe, soltadaPor, usuarioDe, type AmbitoPush } from './push-dueno.ts';
+import { esDeOtraPestana } from '../db/cerrar-aqui.ts';
+import { anotarDueno, anotarSalida, anotarSoltada, anular, duenoDe, enAmbito, entraAhora, reconciliarPush, salidasDe, sesionDeCabeceras, soltadaPor, usuarioDe, type AmbitoPush } from './push-dueno.ts';
 
 type Headers = () => Promise<Record<string, string>>;
 
@@ -66,7 +67,7 @@ export async function activarPush(studioId: string, getHeaders: Headers): Promis
     }));
     if (!res) return { ok: false, motivo: 'error', detalle: 'se ha cerrado la sesión mientras se activaban' };
     if (!res.ok) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
-    anotarDueno(reg, usuarioDe(cabeceras));
+    anotarDueno(reg, usuarioDe(cabeceras), sesionDeCabeceras(cabeceras));
     return { ok: true };
   } catch (e) {
     return { ok: false, motivo: 'error', detalle: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
@@ -197,7 +198,8 @@ export async function confirmarSuscripcion(
   const enServidor = await suscripcionRegistradaEnServidor(sub.endpoint, getHeaders);
   if (enServidor === null || salidas !== antes.aqui || salidasDe(ambitoDe(reg)) !== antes.fuera) return false; // No afirmar «activado» sin poder verificarlo.
   if (!enServidor && !(studioId && await registrarSuscripcionEnServidor(studioId, sub, getHeaders))) return false;
-  const usuario = usuarioDe(await getHeaders());
+  const cabeceras = await getHeaders();
+  const usuario = usuarioDe(cabeceras);
   // Salir en esta pestaña ya espera al alta y la borra. De otra pestaña, o de otra cuenta entrando, no se entera nadie más:
   // si mientras tanto ha pasado, la fila puede haber llegado tarde y se anula aquí, salvo que ya sea de quien entró.
   if (salidas !== antes.aqui) return false;
@@ -205,7 +207,7 @@ export async function confirmarSuscripcion(
     if (reg && !enServidor && [null, '', mio].includes(duenoDe(reg))) await anular(reg, sub);
     return false;
   }
-  if (reg) anotarDueno(reg, usuario);
+  if (reg) anotarDueno(reg, usuario, sesionDeCabeceras(cabeceras));
   return true;
 }
 
@@ -213,7 +215,7 @@ export async function confirmarSuscripcion(
 export async function reconciliarPushPanel(token: string): Promise<void> {
   const cabeceras = { Authorization: `Bearer ${token}` };
   const usuario = usuarioDe(cabeceras);
-  if (usuario && entraAhora('panel', cabeceras)) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras));
+  if (usuario && entraAhora('panel', cabeceras)) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras), undefined, 'panel', sesionDeCabeceras(cabeceras));
 }
 
 /**
@@ -262,6 +264,8 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
     ]);
     clearTimeout(plazo);
     const usuario = usuarioDe(cabeceras);
+    // Pestaña atrasada: esas cabeceras son de quien entró después. `signOut` tampoco le va a cerrar la sesión.
+    if (esDeOtraPestana(usuario)) return;
     // Primero que lleguen las altas en camino, para borrar detrás de ellas. La que no llega en el plazo ya no se puede
     // borrar con certeza: se anula en el navegador, y con eso da igual lo que acabe guardando el servidor.
     let tope: ReturnType<typeof setTimeout> | undefined;

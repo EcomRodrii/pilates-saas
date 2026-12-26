@@ -15,7 +15,7 @@ import { portalAuthHeader } from '@/lib/student/api-publica';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { altaSeguida, antesDelAlta, confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
-import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
+import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe, sesionDeCabeceras } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
 import { activarPushNativo, contextoPushNativo, desactivarPushNativo, cortarPushNativoAjeno, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
@@ -174,7 +174,7 @@ async function activarSinMarca(studioId: string, slug: string): Promise<Resultad
       try { await sub.unsubscribe(); } catch { /* da igual */ }
       return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
     }
-    anotarDueno(reg, usuarioDe(cabeceras));
+    anotarDueno(reg, usuarioDe(cabeceras), sesionDeCabeceras(cabeceras));
     return { ok: true };
   } catch (e) {
     return { ok: false, motivo: 'error', detalle: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
@@ -216,7 +216,7 @@ const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
 /** Fuera lo que no sea de quien ha entrado (lib/notifications/push-dueno.ts). */
 async function soltarLoAjeno(usuario: string, auth: Record<string, string>, propia?: string): Promise<void> {
   if (!entraAhora('alumna', auth)) return;
-  await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => auth), propia);
+  await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => auth), propia, 'alumna', sesionDeCabeceras(auth));
 }
 
 /** Para las entradas de clientes sin app de estudio (/reservar, /app). */
@@ -283,7 +283,7 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
       await anular(reg, sub);
     }
     if (res?.ok) {
-      anotarDueno(reg, usuario);
+      anotarDueno(reg, usuario, sesionDeCabeceras(auth));
       try { localStorage.setItem(claveRenovado(slug), `${usuario ?? ''}|${Date.now()}`); } catch { /* da igual */ }
     }
   } catch {

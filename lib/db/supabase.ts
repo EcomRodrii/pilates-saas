@@ -1,9 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
 import { anotarEventoAuth } from '@/lib/auth/recuperacion-contrasena';
-import { cerrarAqui } from '@/lib/db/cerrar-aqui';
+import { alQuitarSesion, cerrarAqui } from '@/lib/db/cerrar-aqui';
 import { soltarSinSesion } from '@/lib/notifications/push-dueno';
-import { usuarioDeLaSesion } from '@/lib/gestion/cache-lectura';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -55,10 +54,8 @@ function clienteStaff(): SupabaseClient {
   cliente = createClient(url, anon, { auth: { detectSessionInUrl } });
   // Cerrar sesión no espera al servidor (lib/db/cerrar-aqui.ts).
   cerrarAqui(cliente.auth);
-  // Sin sesión no quedan avisos de quien la tenía en este dispositivo, se haya cerrado como se haya cerrado.
-  cliente.auth.onAuthStateChange((evento) => {
-    if (evento === 'SIGNED_OUT' && typeof window !== 'undefined') void soltarSinSesion('panel', usuarioDeLaSesion(window.localStorage));
-  });
+  // La sesión que se quita de este navegador, como sea, se lleva sus avisos.
+  alQuitarSesion(cliente.auth, (cerrada) => { void soltarSinSesion('panel', cerrada); });
   // FE-02: `/clave-nueva` solo deja fijar la contraseña si esta carga canjeó de
   // verdad un enlace de recuperación, y la prueba es `PASSWORD_RECOVERY`, que
   // gotrue emite UNA vez y solo a quien ya esté suscrito. Se escucha aquí, en

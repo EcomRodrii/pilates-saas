@@ -86,6 +86,22 @@ function apuntarCerrada(sesion: string): void {
   try { localStorage.setItem(CERRADAS, JSON.stringify([...cerradasEnElNavegador().slice(-19), sesion])); } catch { /* sin almacenamiento */ }
 }
 
+/** Lo que de verdad se quita del navegador: de quién era y qué sesión. */
+export interface SesionQuitada { quien: string; sesion: string | null }
+const alQuitar = new WeakMap<object, (s: SesionQuitada) => void>();
+/** Solo avisa a la pestaña que la quita, no a las que se enteran: una sin sesión no tiene nada que soltar. */
+export function alQuitarSesion(auth: object, hacer: (s: SesionQuitada) => void): void { alQuitar.set(auth, hacer); }
+
+const duenoGuardado = (crudo: unknown): { quien: string; sesion: string | null } | null => {
+  try {
+    const s = JSON.parse(typeof crudo === 'string' ? crudo : 'null') as { access_token?: string; user?: { id?: string } } | null;
+    return s?.user?.id ? { quien: s.user.id, sesion: sesionDe(s.access_token) ?? null } : null;
+  } catch { return null; }
+};
+const atrasadas = new Set<(usuario: string) => boolean>();
+/** ¿`usuario` es quien está guardado, pero esta pestaña sigue enseñando a otra persona? Entonces no es quien pide salir. */
+export const esDeOtraPestana = (usuario: string | null): boolean => !!usuario && [...atrasadas].some((f) => f(usuario));
+
 /** Cambia el `signOut({ scope: 'local' })` de este cliente. Devuelve el mismo. */
 export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T {
   const c = auth as unknown as PorDentro;
@@ -109,7 +125,23 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
     if (dentro && suya !== dentro) throw new TypeError('La respuesta es de una sesión que ya no está en este dispositivo');
     return r;
   };
+  // A quién enseña esta pestaña: lo que había al cargar y lo último que se le ha contado.
+  const leer = () => duenoGuardado(c.storage.getItem(c.storageKey));
+  let vista = leer()?.quien ?? null;
+  const atrasada = (usuario: string) => !!vista && vista !== usuario && leer()?.quien === usuario;
+  atrasadas.add(atrasada);
+  const quitar = c._removeSession.bind(c);
+  c._removeSession = () => {
+    const antes = leer();
+    const hecho = quitar();
+    if (antes) alQuitar.get(auth)?.(antes);
+    return hecho;
+  };
+
   c._notifyAllSubscribers = (evento, sesion, difundir) => {
+    const id = (sesion as { user?: { id?: string } } | null)?.user?.id;
+    if (id) vista = id;
+    else if (evento === 'SIGNED_OUT') vista = null;
     if (!cerrando || evento !== 'SIGNED_OUT') return avisar(evento, sesion, difundir);
     cerrando -= 1;
     // Mirar si toca apartarlo es lo primero que hace, y sin esperar a nada: al volver de la llamada ya se ha repartido.
@@ -123,6 +155,12 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
   auth.signOut = async (opciones) => {
     if (opciones?.scope !== 'local') return deLaLibreria(opciones);
     const sesion = await guardada(c);
+    // Pestaña atrasada: la guardada es de otra persona. No se toca; esta pestaña se pone al día.
+    const dentro = (sesion as { user?: { id?: string } } | null)?.user?.id;
+    if (dentro && atrasada(dentro)) {
+      await c._notifyAllSubscribers('SIGNED_IN', sesion, false);
+      return { error: new AuthRetryableFetchError('En este dispositivo ha entrado otra cuenta', 0) };
+    }
     const cerrada = sesionDe(sesion?.access_token);
     if (cerrada) { cerradas.add(cerrada); apuntarCerrada(cerrada); }
     cerrando += 1;

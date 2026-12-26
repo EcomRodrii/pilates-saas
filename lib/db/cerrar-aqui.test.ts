@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AuthClient } from '@supabase/auth-js';
-import { cerrarAqui } from './cerrar-aqui.ts';
+import { alQuitarSesion, cerrarAqui } from './cerrar-aqui.ts';
 
 // La librería de verdad, con el almacén en memoria y un servidor que contesta solo cuando la prueba lo dice.
 const CLAVE = 'sb-prueba';
@@ -276,3 +276,26 @@ test('dos pestañas: un cambio de datos que vuelve en la otra no resucita la ses
   n.fin();
   Reflect.deleteProperty(globalThis, 'localStorage');
 });
+
+// Pestaña atrasada: sigue enseñando a Ana, pero en el navegador ya está la sesión de Berta.
+test('cerrar sesión desde una pestaña atrasada no cierra la de quien entró después', async () => {
+  const n = await navegador();
+  n.entra('berta');
+  await n.auth.signOut({ scope: 'local' });
+  assert.equal(n.quien(), 'berta');
+  assert.equal(n.pedidas.filter((p) => p.ruta.startsWith('logout')).length, 0);
+  n.fin();
+});
+
+test('solo la pestaña que quita una sesión lo cuenta: otra sin sesión no suelta nada', async () => {
+  for (const vacia of [false, true]) {
+    const n = await navegador();
+    const quitadas: unknown[] = [];
+    alQuitarSesion(n.auth, (c) => quitadas.push(c.quien));
+    if (vacia) n.guardado.delete(CLAVE);
+    await n.auth.signOut({ scope: 'local' });
+    assert.deepEqual(quitadas, vacia ? [] : ['ana']);
+    n.fin();
+  }
+});
+

@@ -307,25 +307,29 @@ test('dos pestañas: entra otra cuenta mientras se reapunta, y lo de la anterior
   assert.notEqual(r.dueno, 'nueva');
 });
 
-test('sesión revocada o caducada: fuera los avisos de esa app; ni los de la otra, ni los de quien sí tiene sesión', async () => {
+test('sesión revocada o caducada: fuera sus avisos en esa app; ni los de otra cuenta, otra sesión u otra app', async () => {
+  const cerrada = { quien: 'vieja', sesion: 's1' };
   let r = montar();
-  await soltarSinSesion('panel', null);
+  await soltarSinSesion('panel', cerrada);
   assert.deepEqual([r.panel.viva, r.ana.viva, r.bea.viva], [false, true, true]);
   r = montar();
-  await soltarSinSesion('alumna', 'vieja');
-  assert.deepEqual([r.panel.viva, r.ana.viva], [true, true]);
+  await soltarSinSesion('panel', { quien: 'otra', sesion: 's1' });
+  assert.equal(r.panel.viva, true);
+  r = montar();
+  anotarDueno(r.panel, 'vieja', 's2');
+  await soltarSinSesion('panel', cerrada);
+  assert.equal(r.panel.viva, true, 'su otra sesión sigue valiendo');
   r = montar();
   await soltarDispositivoEnServidor(token('vieja'));
-  await soltarSinSesion('panel', null);
+  await soltarSinSesion('panel', cerrada);
   assert.equal(r.panel.viva, true);
 });
 
-test('los dos clientes sueltan los avisos cuando se quedan sin sesión', () => {
+test('los dos clientes sueltan los avisos de la sesión que quitan', () => {
   for (const [f, ambito] of [['lib/db/supabase.ts', 'panel'], ['lib/db/supabase-portal.ts', 'alumna']]) {
-    assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), new RegExp(`'SIGNED_OUT'[\\s\\S]{0,400}soltarSinSesion\\('${ambito}'`), f);
+    assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), new RegExp(`alQuitarSesion\\([^\n]*soltarSinSesion\\('${ambito}'`), f);
   }
 });
-
 
 test('cerrar sesión con la activación a mano en vuelo: se borra después y no queda apuntada', async () => {
   const { panel } = montar();
@@ -365,3 +369,11 @@ test('las altas de la app de la alumna también pasan por la puerta que mira si 
   assert.equal(codigo.split('await altaSeguida(').length - 1, 2);
 });
 
+
+test('cambiar de cuenta en una app no quita los avisos de quien sigue con sesión en la otra', async () => {
+  const { panel, ana } = montar();
+  anotarDueno(panel, 'propietaria');
+  guardado.set('sb-portal-auth', JSON.stringify({ user: { id: 'vieja' } }));
+  await reconciliarPush('nueva', nadie, undefined, 'panel');
+  assert.deepEqual([panel.viva, ana.viva], [false, true]);
+});
