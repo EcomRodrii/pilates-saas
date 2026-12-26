@@ -13,7 +13,7 @@
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { supabasePortal } from '@/lib/db/supabase-portal';
-import { confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
+import { altaSeguida, antesDelAlta, confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
 import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
@@ -146,6 +146,7 @@ async function activarSinMarca(studioId: string, slug: string): Promise<Resultad
   const clave = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!clave) return { ok: false, motivo: 'sin-clave' };
 
+  const antes = antesDelAlta('alumna');
   try {
     // La llamada al permiso ocurre antes de cualquier espera de red o del SW.
     const permiso = await Notification.requestPermission();
@@ -161,11 +162,12 @@ async function activarSinMarca(studioId: string, slug: string): Promise<Resultad
       applicationServerKey: urlBase64ToUint8Array(clave) as BufferSource,
     });
     const cabeceras = await portalAuthHeader();
-    const res = await fetch('/api/notifications/subscribe', {
+    const res = await altaSeguida(reg, sub, antes, usuarioDe(cabeceras), portalAuthHeader, () => fetch('/api/notifications/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
-    });
+    }));
+    if (!res) return { ok: false, motivo: 'error', detalle: 'se ha cerrado la sesión mientras se activaban' };
     if (!res.ok) {
       // Si el servidor no la ha guardado, el navegador no puede quedarse
       // suscrito: la pantalla diría «activado» y no llegaría nunca nada.
@@ -254,6 +256,7 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
   }
   if (!pushSoportado() || estadoPermiso() !== 'granted') return;
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return;
+  const antes = antesDelAlta('alumna');
   try {
     const auth = await portalAuthHeader();
     // Sin sesión el servidor no sabría de quién es: no hay nada que renovar.
@@ -270,11 +273,11 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
     // desobedecerla.
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
-    const res = await fetch('/api/notifications/subscribe', {
+    const res = await altaSeguida(reg, sub, antes, usuario, portalAuthHeader, () => fetch('/api/notifications/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
-    }).catch(() => null);
+    })).catch(() => null);
     // No se ha podido pasar a esta cuenta y no consta que sea suya: puede ser de la anterior.
     if (!res?.ok && duenoDe(reg) === null && await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth) !== true) {
       await anular(reg, sub);

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reconciliarPush, duenoDe, anotarDueno, entraAhora, soltarSinSesion } from './push-dueno.ts';
-import { reapuntarPushPanel, soltarDispositivoEnServidor } from './push-client.ts';
+import { activarPush, reapuntarPushPanel, soltarDispositivoEnServidor } from './push-client.ts';
 
 // Un navegador de mentira con un registro por app; las reglas son las de verdad.
 const guardado = new Map<string, string>();
@@ -324,5 +324,44 @@ test('los dos clientes sueltan los avisos cuando se quedan sin sesión', () => {
   for (const [f, ambito] of [['lib/db/supabase.ts', 'panel'], ['lib/db/supabase-portal.ts', 'alumna']]) {
     assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), new RegExp(`'SIGNED_OUT'[\\s\\S]{0,400}soltarSinSesion\\('${ambito}'`), f);
   }
+});
+
+
+test('cerrar sesión con la activación a mano en vuelo: se borra después y no queda apuntada', async () => {
+  const { panel } = montar();
+  conToJSON(panel);
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'AAAA';
+  const sw = (navigator as unknown as { serviceWorker: Record<string, unknown> }).serviceWorker;
+  Object.assign(sw, { register: async () => panel, ready: Promise.resolve() });
+  Object.assign(panel.pushManager, { subscribe: async () => { panel.viva = true; return { endpoint: 'https://push.test/', toJSON: () => ({}), unsubscribe: async () => true }; } });
+  Object.assign(Notification, { requestPermission: async () => 'granted' });
+  const original = globalThis.fetch;
+  let fila = false;
+  let soltar = () => {};
+  const retenida = new Promise<void>((ok) => { soltar = ok; });
+  let llegado = () => {};
+  const espera = new Promise<void>((ok) => { llegado = ok; });
+  globalThis.fetch = async (_u, o) => {
+    if (o?.method === 'DELETE') { fila = false; return new Response('{}'); }
+    llegado(); await retenida; fila = true;
+    return new Response('{}');
+  };
+  try {
+    const activando = activarPush('estudio-1', token('vieja'));
+    await espera;
+    const saliendo = soltarDispositivoEnServidor(token('vieja'));
+    setTimeout(soltar, 10);
+    await saliendo;
+    assert.equal((await activando).ok, false);
+  } finally { globalThis.fetch = original; }
+  assert.equal(fila, false);
+  assert.equal(duenoDe(panel), '');
+});
+
+test('las altas de la app de la alumna también pasan por la puerta que mira si se ha salido', () => {
+  const codigo = readFileSync(new URL('../student/push.ts', import.meta.url), 'utf8');
+  const mandan = codigo.split("method: 'POST'").length - 1;
+  assert.ok(mandan >= 2);
+  assert.equal(codigo.split('await altaSeguida(').length - 1, 2);
 });
 

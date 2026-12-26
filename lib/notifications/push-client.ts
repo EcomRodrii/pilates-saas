@@ -42,6 +42,7 @@ export async function activarPush(studioId: string, getHeaders: Headers): Promis
   const clave = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!clave) return { ok: false, motivo: 'sin-clave' };
 
+  const antes = antesDelAlta('panel');
   const permiso = await Notification.requestPermission();
   if (permiso !== 'granted') return { ok: false, motivo: 'denied' };
 
@@ -58,11 +59,12 @@ export async function activarPush(studioId: string, getHeaders: Headers): Promis
       applicationServerKey: urlBase64ToUint8Array(clave) as BufferSource,
     });
     const cabeceras = await getHeaders();
-    const res = await fetch('/api/notifications/subscribe', {
+    const res = await altaSeguida(reg, sub, antes, usuarioDe(cabeceras), getHeaders, () => fetch('/api/notifications/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
-    });
+    }));
+    if (!res) return { ok: false, motivo: 'error', detalle: 'se ha cerrado la sesión mientras se activaban' };
     if (!res.ok) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
     anotarDueno(reg, usuarioDe(cabeceras));
     return { ok: true };
@@ -126,6 +128,37 @@ let salidas = 0;
 const altasEnVuelo = new Set<Promise<unknown>>();
 const ahoraMismo = (ambito: AmbitoPush) => ({ aqui: salidas, fuera: salidasDe(ambito) });
 const ambitoDe = (reg: { scope: string } | null | undefined): AmbitoPush => (reg && enAmbito(reg, 'alumna') ? 'alumna' : 'panel');
+
+/** Se toma ANTES de empezar un alta: lo que salga después la invalida. */
+export const antesDelAlta = (ambito: AmbitoPush) => ahoraMismo(ambito);
+
+/**
+ * Las altas que no pasan por `confirmarSuscripcion` (activar a mano, la alumna), con las mismas reglas al salir.
+ * `null` = entretanto se ha salido o ha entrado otra cuenta: no se apunta. Si nadie más la va a borrar, se anula aquí.
+ */
+export async function altaSeguida<T>(
+  reg: ServiceWorkerRegistration, sub: PushSubscription, antes: ReturnType<typeof ahoraMismo>,
+  mio: string | null, quienAhora: Headers, enviar: () => Promise<T>,
+): Promise<T | null> {
+  const ambito = ambitoDe(reg);
+  if (salidas !== antes.aqui || salidasDe(ambito) !== antes.fuera) return null;
+  let terminar = () => {};
+  const alta = new Promise<void>((ok) => { terminar = ok; });
+  altasEnVuelo.add(alta);
+  try {
+    const res = await enviar();
+    // En esta pestaña, `soltarDispositivoEnServidor` está esperando a esta alta para borrar detrás.
+    if (salidas !== antes.aqui) return null;
+    if (salidasDe(ambito) !== antes.fuera || usuarioDe(await quienAhora()) !== mio) {
+      await anular(reg, sub);
+      return null;
+    }
+    return res;
+  } finally {
+    terminar();
+    altasEnVuelo.delete(alta);
+  }
+}
 
 /** Vuelve a mandar al servidor una suscripción que el navegador ya tiene. */
 export async function registrarSuscripcionEnServidor(studioId: string, sub: PushSubscription, getHeaders: Headers): Promise<boolean> {
