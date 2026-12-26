@@ -80,6 +80,8 @@ test('estudio fuera de la lista (o lista sin poner): 403 sin llamar a Meta ni es
 for (const [caso, enLaApp, esperados] of [['número solo de la API', false, 1], ['número que sigue en la app Business', true, 0]] as const) {
   test(`${caso}: ${esperados} registro(s) del número`, async () => {
     process.env.NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS = 'estudios:est-a';
+    // El cliente de Supabase se queda con el `fetch` de la primera vez que se crea: lo que conteste la base depende de `actual`.
+    actual = 'activa';
     const antes = globalThis.fetch;
     const registros: { pin?: string }[] = [];
     globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
