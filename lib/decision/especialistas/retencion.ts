@@ -195,7 +195,7 @@ function reglaR4(socio: Socio, idx: IndicesSenal, now: Date): Candidata | null {
   if (!confianza) return null;
 
   const valor = redondear2(valorMensual(socio.id, idx, now));
-  const motivoMotor = `Ha faltado a ${riesgo.noShows} de sus últimas ${riesgo.resueltas} reservas. Algo pasa — yo le preguntaría.`;
+  const motivoMotor = `Ha faltado a ${riesgo.noShows} de sus últimas ${riesgo.resueltas} reservas. Algo pasa: yo le preguntaría.`;
 
   return {
     especialista: 'RETENCION',
@@ -299,7 +299,7 @@ function reglaR6(socio: Socio, idx: IndicesSenal, now: Date): Candidata | null {
   if (!confianza) return null;
 
   const valor = redondear2(valorMensual(socio.id, idx, now));
-  const motivoMotor = `${socio.nombre} lleva ${dias} días sin venir pero se le sigue cobrando la mensualidad. Antes de que cancele de golpe, yo le ofrecería congelarla una temporada — así no pierde el dinero ni tú al cliente.`;
+  const motivoMotor = `${socio.nombre} lleva ${dias} días sin venir pero se le sigue cobrando la mensualidad. Antes de que cancele de golpe: yo le ofrecería congelarla una temporada, así no pierde el dinero ni tú al cliente.`;
 
   return {
     especialista: 'RETENCION',
@@ -341,7 +341,7 @@ function reglaR7(socio: Socio, idx: IndicesSenal, now: Date): Candidata | null {
   const confianza = confianzaRiesgoReservaFallida({ nIntentos });
   if (!confianza) return null;
 
-  const motivoMotor = `${socio.nombre} ha intentado reservar ${nIntentos} veces en los últimos ${VENTANA_DIAS_INTENTOS_FALLIDOS} días sin conseguirlo. Quería venir y algo se lo ha impedido — merece una llamada antes de que se canse de intentarlo.`;
+  const motivoMotor = `${socio.nombre} ha intentado reservar ${nIntentos} veces en los últimos ${VENTANA_DIAS_INTENTOS_FALLIDOS} días sin conseguirlo. Quería venir y algo se lo ha impedido: merece una llamada antes de que se canse de intentarlo.`;
 
   return {
     especialista: 'RETENCION',

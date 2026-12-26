@@ -2425,7 +2425,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       ? (reservaPrevia === 'lista_espera' ? 'En lista de espera (ya lo estabas)'
         : reservaPrevia === 'pendiente_aprobacion' ? 'Pendiente de aprobación (ya lo estaba)'
         : 'Confirmada (ya la tenías)')
-    : confirmacionPago === 'fallida' ? 'Sin plaza — el estudio te contactará'
+    : confirmacionPago === 'fallida' ? 'Sin plaza: el estudio te contactará'
     : confirmacionPago === 'tardando' ? 'Confirmando'
     : 'Confirmando…';
 
@@ -3749,7 +3749,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             <span>
               {pagoAviso === 'ok'
                 ? '¡Pago recibido! Lo verás en tu cuenta cuando quede confirmado. Si no aparece, escribe al estudio antes de volver a pagar.'
-                : 'Pago cancelado — puedes intentarlo de nuevo cuando quieras.'}
+                : 'Pago cancelado: puedes intentarlo de nuevo cuando quieras.'}
             </span>
             <button onClick={() => { setPagoAviso(null); setPagoPendiente(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontSize: 16, lineHeight: 1 }} aria-label="Cerrar aviso">×</button>
           </div>
@@ -4164,7 +4164,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                       no es lo mismo que un horario reducido de verdad. */}
                   {!horarioConfiable && (
                     <p style={{ fontSize: 11.5, color: 'var(--portal-muted)', marginTop: 12, lineHeight: 1.5 }}>
-                      Puede haber más clases por confirmar — consulta el horario completo con el estudio.
+                      Puede haber más clases por confirmar: consulta el horario completo con el estudio.
                     </p>
                   )}
                 </div>
@@ -5120,7 +5120,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
               <div className="paso-anim">
                 <div className="mb-3"><IndicadorPasos recorrido={recorridoDe('registro')!} /></div>
                 <h2 className="text-[var(--portal-ink)] font-[var(--font-display),Georgia,serif] font-normal text-lg mb-1">¿Cómo te llamas?</h2>
-                <p className="text-[var(--portal-muted-2)] text-sm mb-3">Completa tus datos para tu primera reserva — el estudio los usará para avisarte de cualquier cambio en tus clases.</p>
+                <p className="text-[var(--portal-muted-2)] text-sm mb-3">Completa tus datos para tu primera reserva: el estudio los usará para avisarte de cualquier cambio en tus clases.</p>
                 {/* El requisito de bono se dice AQUÍ, en el primer paso, y no
                     al final: sin esto se pedían nombre, teléfono y la firma del
                     contrato para rechazar la reserva dos pantallas después. */}
@@ -5265,7 +5265,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                     <p className="text-warning text-xs font-medium">
                       {/* Si el servidor dice que no puede, no se le invita a la espera encima del motivo. */}
                       {coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede ? 'Clase llena.'
-                        : `Clase llena — lista de espera. ${avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}`}
+                        : `Clase llena: lista de espera. ${avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}`}
                     </p>
                   )}
                   {(() => {

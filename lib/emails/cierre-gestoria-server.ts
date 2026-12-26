@@ -46,7 +46,7 @@ export async function enviarCierreAGestoria(params: {
       from: remitentePorMarca('Tentare Manager'),
       to: [to],
       ...(estudioEmail ? { replyTo: estudioEmail } : {}),
-      subject: trimestre ? `Cierre T${trimestre} ${anio} — ${estudioNombre}` : `Cierre de año ${anio} — ${estudioNombre}`,
+      subject: trimestre ? `Cierre T${trimestre} ${anio} · ${estudioNombre}` : `Cierre de año ${anio} · ${estudioNombre}`,
       html,
       attachments: [{ filename: nombreAdjunto, content: contentBase64 }],
     });

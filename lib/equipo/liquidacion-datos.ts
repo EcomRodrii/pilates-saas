@@ -168,7 +168,7 @@ export async function generarLiquidacionBorrador(
     .eq('studio_id', studioId).eq('instructor_id', instructorId).eq('periodo_anio', anio).eq('periodo_mes', mes)
     .maybeSingle();
   if (existente && existente.estado !== 'BORRADOR') {
-    return { error: `Esta liquidación ya está ${existente.estado === 'CONFIRMADA' ? 'confirmada' : 'pagada'} — reabre el proceso antes de recalcular` };
+    return { error: `Esta liquidación ya está ${existente.estado === 'CONFIRMADA' ? 'confirmada' : 'pagada'}: reabre el proceso antes de recalcular` };
   }
 
   // El mes a medianoche de Madrid, no de UTC: con `Date.UTC` una clase (o una

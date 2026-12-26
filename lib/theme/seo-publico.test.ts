@@ -12,7 +12,7 @@ test('sin nada escrito, el texto es EXACTAMENTE el automático de siempre', () =
   // añadir los campos, quien no los toque no puede ver cambiar su resultado
   // en Google.
   const m = metadatosPublicos(ESTUDIO, { seoTitulo: '', seoDescripcion: '', seoImagenUrl: null });
-  assert.equal(m.titulo, 'Studio Carmen — Reserva tu clase de Pilates en Málaga');
+  assert.equal(m.titulo, 'Studio Carmen: reserva tu clase de Pilates en Málaga');
   assert.equal(m.descripcion, 'Reserva online tu clase de Pilates reformer en Studio Carmen (Málaga). Elige día, hora y tu sitio en segundos.');
   // El TEXTO no cambia nunca; la imagen sí dejó de ser `null` a propósito (ver
   // el test de abajo). Un estudio ya indexado no ve moverse ni un carácter.
@@ -59,6 +59,6 @@ test('la imagen de compartir por defecto es la MISMA que la portada del portal',
 
 test('un estudio sin ciudad no deja «en » colgando', () => {
   const sinCiudad = { nombre: 'Studio Carmen', ciudad: '' };
-  assert.equal(tituloAutomatico(sinCiudad), 'Studio Carmen — Reserva tu clase de Pilates');
+  assert.equal(tituloAutomatico(sinCiudad), 'Studio Carmen: reserva tu clase de Pilates');
   assert.ok(!descripcionAutomatica(sinCiudad).includes('()'));
 });

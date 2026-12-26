@@ -181,8 +181,8 @@ export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null
     }
     case 'INVITACION_NO_SALE':
       return `No se le ha enviado la invitación${r.motivoInvitacion ? `. ${TEXTO_MOTIVO[r.motivoInvitacion]}` : ''}.`;
-    case 'CONTACTO_SIN_CLIENTE': return 'Recomendación sin cliente — marcada como gestionada.';
-    case 'CONTACTO_SIN_MENSAJE': return 'Sin mensaje automático para este tipo — marcada como gestionada.';
+    case 'CONTACTO_SIN_CLIENTE': return 'Recomendación sin cliente: marcada como gestionada.';
+    case 'CONTACTO_SIN_MENSAJE': return 'Sin mensaje automático para este tipo: marcada como gestionada.';
     case 'CONTACTO_SIN_FICHA': return 'No se ha encontrado su ficha: no se le ha enviado nada.';
     case 'CONTACTO_DEUDA_SIN_COMPROBAR': return 'No se ha podido comprobar si sigue debiendo: no se le ha enviado nada.';
     case 'CONTACTO_DEUDA_SALDADA': return 'Ya no tiene pagos pendientes: no se le ha enviado nada.';

@@ -17,7 +17,7 @@ export function AyudaCaptura({ src, alt, caption, pendiente }: {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 220, background: '#F6F4EF', color: '#8E8E86', padding: 24, textAlign: 'center' }}>
           <ImageOff size={22} aria-hidden />
-          <span className="lp-mono" style={{ fontSize: 11.5, letterSpacing: '.04em' }}>Captura pendiente{pendiente ? ` — ${pendiente}` : ''}</span>
+          <span className="lp-mono" style={{ fontSize: 11.5, letterSpacing: '.04em' }}>Captura pendiente{pendiente ? `: ${pendiente}` : ''}</span>
         </div>
       )}
       {caption && <figcaption style={{ padding: '10px 16px', fontSize: 12.5, color: '#8E8E86', borderTop: '1px solid #F0F0EA' }}>{caption}</figcaption>}

@@ -59,7 +59,7 @@ export async function enviarEmailesCambioClase(
       const intro = plantilla.intro ? interpolar(plantilla.intro, varsPlantilla) : undefined;
       const subject = plantilla.asunto
         ? interpolar(plantilla.asunto, varsPlantilla)
-        : `${motivoAsunto} — ${datos.claseNombre}`;
+        : `${motivoAsunto}: ${datos.claseNombre}`;
       const html = correoCambioClase({
         socioNombre: d.nombre, intro, marca: marcaCorreoEstudio,
         claseNombre: datos.claseNombre, fecha: datos.fecha, hora: datos.hora,

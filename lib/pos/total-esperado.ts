@@ -94,7 +94,7 @@ export function mensajeTotalNoCoincide(
       return `${cabecera} Cuenta el cambio con el total nuevo.`;
     case 'TARJETA':
       return sube
-        ? `${cabecera} Si ya cobraste ${esperado} en el TPV de tu banco, cobra solo los ${diferencia} que faltan —no el total otra vez— y confirma ${total}.`
+        ? `${cabecera} Si ya cobraste ${esperado} en el TPV de tu banco, cobra solo los ${diferencia} que faltan, no el total otra vez, y confirma ${total}.`
         : `${cabecera} Si ya cobraste ${esperado} en el TPV de tu banco, devuelve ${diferencia} (o anula ese cobro y cobra ${total}) y confirma ${total}.`;
     case 'TRANSFERENCIA':
       return sube

@@ -196,17 +196,17 @@ test('la línea de Actividad: un cobro y una ejecución interrumpida se describe
   const sinPersistir = resumirCobro([SIN_PERSISTIR(89)]);
   assert.equal(
     lineaActividad({ titulo, nombreSocia: null, ok: false, resultado: { detalle: detalleCobro(sinPersistir), cobro: sinPersistir } }),
-    `${titulo} — Cobrado en Stripe (89 €), pero el recibo no ha quedado cobrado: revísalo antes de volver a cobrarlo.`);
+    `${titulo}: Cobrado en Stripe (89 €), pero el recibo no ha quedado cobrado: revísalo antes de volver a cobrarlo.`);
   const sinConfirmar = resumirCobro([SIN_RESPUESTA]);
   assert.match(lineaActividad({ titulo, nombreSocia: null, ok: false, resultado: { detalle: detalleCobro(sinConfirmar), cobro: sinConfirmar } }),
-    /^Se quedaron 2 pagos sin completar — Sin confirmar todavía: Stripe no respondió/);
+    /^Se quedaron 2 pagos sin completar: Sin confirmar todavía: Stripe no respondió/);
   assert.equal(lineaActividad({ titulo, nombreSocia: 'Laura', ok: true, resultado: { detalle: 'Cobrado: 89 €.', cobro: resumirCobro([COBRADO(89)]) } }),
     'Laura: Cobrado: 89 €.');
   assert.equal(lineaActividad({ titulo, nombreSocia: null, ok: false, resultado: { detalle: detalleInterrumpida('COBRAR_RECIBOS'), interrumpida: true } }),
-    `${titulo} — No se ha podido terminar; revisa Cobros antes de volver a cobrar.`);
+    `${titulo}: No se ha podido terminar; revisa Cobros antes de volver a cobrar.`);
   // Lo de siempre fuera de un cobro.
   assert.equal(lineaActividad({ titulo: 'Bea lleva 6 semanas sin venir', nombreSocia: null, ok: false, resultado: { detalle: 'No se le ha enviado nada: no tiene email.' } }),
-    'No se pudo completar: Bea lleva 6 semanas sin venir — No se le ha enviado nada: no tiene email.');
+    'No se pudo completar «Bea lleva 6 semanas sin venir»: No se le ha enviado nada: no tiene email.');
   assert.equal(lineaActividad({ titulo, nombreSocia: 'Bea', ok: false, resultado: { detalle: 'No se sabe si le ha llegado.', incierto: true } }), 'Bea: No se sabe si le ha llegado.', 'incierto no es «no se pudo completar»');
   assert.equal(lineaActividad({ titulo: 'Aviso de horario', nombreSocia: null, ok: true, resultado: { detalle: 'Marcada como gestionada.' } }),
     'Gestionada: Aviso de horario');

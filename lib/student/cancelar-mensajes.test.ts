@@ -15,7 +15,7 @@ test('salir de la lista de espera no es cancelar una clase, sea fija o no', () =
 
 test('una clase normal: dice lo que hizo el servidor con la sesión, como siempre', () => {
   assert.equal(mensajeTrasCancelar({ eraConfirmada: true, bonoDevuelto: true }, normal), 'Cancelada · sesión devuelta a tu bono ✓');
-  assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, normal), 'Cancelada — la sesión no se devuelve');
+  assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, normal), 'Cancelada: la sesión no se devuelve');
   assert.equal(
     mensajeTrasCancelar({ eraConfirmada: true, recuperacionCreada: true, recuperacionCaducaEl: '2026-10-31' }, normal),
     'Cancelada · tienes una clase para recuperar hasta el el 31/10 ✓',
@@ -138,7 +138,7 @@ test('gasta cupo solo la cuota que lo tiene puesto, y nunca lo que pagó un bono
 
 test('tras cancelar, a quien no gasta sesiones no se le dice que «no se devuelve»', () => {
   assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, { ...normal, pago: 'sin-sesion' }), 'Cancelada ✓');
-  assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, { ...normal, pago: 'bono' }), 'Cancelada — la sesión no se devuelve');
+  assert.equal(mensajeTrasCancelar({ eraConfirmada: true }, { ...normal, pago: 'bono' }), 'Cancelada: la sesión no se devuelve');
   // Si el servidor sí devolvió una sesión, se dice aunque el cálculo previo fuera otro.
   assert.equal(mensajeTrasCancelar({ eraConfirmada: true, bonoDevuelto: true }, { ...normal, pago: 'sin-sesion' }), 'Cancelada · sesión devuelta a tu bono ✓');
 });

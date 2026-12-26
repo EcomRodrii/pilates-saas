@@ -225,7 +225,7 @@ export function VistaHorario(p: VistaHorarioProps) {
                 <Link href={`/clientas/${pf.socioId}`} className="underline underline-offset-2 hover:text-primary">
                   {p.nombreClienta(pf.socioId)}
                 </Link>
-                <span className="text-muted-foreground"> — cámbiala a la clase nueva desde su ficha</span>
+                <span className="text-muted-foreground">: cámbiala a la clase nueva desde su ficha</span>
               </li>
             ))}
           </ul>
@@ -440,7 +440,7 @@ function VistaHorarioNueva(p: VistaHorarioProps & { horario: HorarioFijo }) {
                 <Link href={`/clientas/${pf.socioId}`} className="font-semibold underline underline-offset-2">
                   {p.nombreClienta(pf.socioId)}
                 </Link>
-                <span className="text-muted-foreground"> — cámbiala a la clase nueva desde su ficha</span>
+                <span className="text-muted-foreground">: cámbiala a la clase nueva desde su ficha</span>
               </li>
             ))}
           </ul>

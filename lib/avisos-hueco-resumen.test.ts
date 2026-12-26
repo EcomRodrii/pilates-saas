@@ -72,7 +72,7 @@ test('resumenAvisoHueco: con varios motivos los dice todos, el tope primero', ()
     '1 sin teléfono ni email',
     '1 sin consentimiento de marketing',
     '1 con «No avisarle de clases con hueco» en su ficha',
-    'el correo de Ana, Lucía rebota — corrígelo en su ficha',
+    'el correo de Ana, Lucía rebota: corrígelo en su ficha',
     '3 ya avisadas en las últimas 24 h',
     '1 con error',
   ].join(' · '));

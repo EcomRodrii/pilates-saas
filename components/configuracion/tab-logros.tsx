@@ -67,7 +67,7 @@ export function TabLogros({ showToast }: { showToast: MostrarToast }) {
     const fallos = resultados.filter(r => !r.ok).length;
     showToast(
       nuevos.length === 0 ? 'Ya tienes todos los logros sugeridos'
-        : fallos > 0 ? `${nuevos.length - fallos} de ${nuevos.length} logros añadidos — reintenta los que faltan`
+        : fallos > 0 ? `${nuevos.length - fallos} de ${nuevos.length} logros añadidos: reintenta los que faltan`
           : `${nuevos.length} logros añadidos`,
     );
   }
@@ -91,7 +91,7 @@ export function TabLogros({ showToast }: { showToast: MostrarToast }) {
     >
     <div className="space-y-4">
       <p className="text-[12px] text-muted-foreground">
-        El umbral de cada logro lo defines tú (5 clases, 10 clases, lo que sea) — nunca está fijo en el código.
+        El umbral de cada logro lo defines tú (5 clases, 10 clases, lo que sea), nunca está fijo en el código.
       </p>
 
       {achievementDefinitions.length === 0 ? (

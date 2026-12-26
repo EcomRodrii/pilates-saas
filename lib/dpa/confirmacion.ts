@@ -55,7 +55,7 @@ export function construirConfirmacion(d: DatosConfirmacion): { subject: string; 
     nota: 'Este correo confirma el registro de la aceptación; no incluye el acuerdo ni adjuntos. El justificante se descarga desde tu panel.',
     motivo: `Te escribimos porque has aceptado el acuerdo en nombre de ${d.estudio.razonSocial} en Tentare.`,
   });
-  return { subject: `Aceptación del acuerdo de encargo registrada — versión ${d.version}`, html, text };
+  return { subject: `Aceptación del acuerdo de encargo registrada: versión ${d.version}`, html, text };
 }
 
 /**

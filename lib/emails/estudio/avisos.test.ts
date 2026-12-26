@@ -78,9 +78,9 @@ test('los tres desenlaces de una sustitución se leen distinto', () => {
 });
 
 test('el asunto del aviso viaja con su cuerpo', () => {
-  assert.equal(asuntoAvisoAlumna({ tipo: 'cubierta', sustituta: 'Marta' }, 'Reformer'), 'Tu clase sigue en pie — Reformer');
-  assert.equal(asuntoAvisoAlumna({ tipo: 'reprogramada', cuandoNuevo: 'x' }, 'Reformer'), 'Cambio de horario — Reformer');
-  assert.equal(asuntoAvisoAlumna({ tipo: 'cancelada' }, 'Reformer'), 'Clase cancelada — Reformer');
+  assert.equal(asuntoAvisoAlumna({ tipo: 'cubierta', sustituta: 'Marta' }, 'Reformer'), 'Tu clase sigue en pie: Reformer');
+  assert.equal(asuntoAvisoAlumna({ tipo: 'reprogramada', cuandoNuevo: 'x' }, 'Reformer'), 'Cambio de horario: Reformer');
+  assert.equal(asuntoAvisoAlumna({ tipo: 'cancelada' }, 'Reformer'), 'Clase cancelada: Reformer');
 });
 
 test('los dos avisos de confirmación no repiten el mismo texto', () => {

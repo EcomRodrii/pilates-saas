@@ -228,7 +228,7 @@ test('la consecuencia de cada cajón: una línea que dice lo que va a pasar', ()
   assert.equal(consecuenciaRegla('cancelar-y-recuperar', r), 'Si cancela con menos de 12 h, no recupera la sesión.');
   assert.equal(consecuenciaRegla('cancelar-y-recuperar', { ...r, cancelacionDevolverBonoTardia: true }), 'Si cancela con menos de 12 h, también recupera la sesión.');
   assert.equal(consecuenciaRegla('cancelar-y-recuperar', { ...r, cancelacionVentanaHoras: 0 }), 'Recupera la sesión cancele cuando cancele: no hay plazo de cancelación.');
-  assert.match(consecuenciaRegla('si-se-cancela-una-clase', r), /—, devuelve la sesión\.$/);
+  assert.match(consecuenciaRegla('si-se-cancela-una-clase', r), /\), devuelve la sesión\.$/);
   assert.equal(consecuenciaRegla('si-se-cancela-una-clase', { ...r, minimoAsistentesPorClase: 3, cancelacionClaseDevuelveBono: false }),
     'Si a 2 h del inicio hay menos de 3 clientes, se cancela sola y no devuelve la sesión.');
   assert.equal(consecuenciaRegla('lista-de-espera', { ...r, listaEsperaPlazoAceptacionMinutos: 30 }),

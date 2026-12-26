@@ -340,7 +340,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
         const inicio = new Date(s.inicio);
         return {
           id: s.id,
-          etiqueta: `${tiposPorId.get(s.tipoClaseId) ?? 'Clase'} — ${inicio.toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}`,
+          etiqueta: `${tiposPorId.get(s.tipoClaseId) ?? 'Clase'} · ${inicio.toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}`,
           cuando: inicio.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
         };
       });

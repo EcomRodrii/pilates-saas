@@ -145,7 +145,7 @@ function reglaF2(sus: Suscripcion, idx: IndicesSenal, s: SnapshotEstudio, now: D
   if (!confianza) return null;
 
   const ahorroMensualEur = redondear2((costeEfectivoPorSesion - costeMensualPorSesion) * freq * 4.33);
-  const motivoMotor = `${socio.nombre} lleva varios bonos de ${plan.nombre} seguidos y viene ${redondear2(freq)}×/semana de media. Con el plan ${planMensual.nombre} pagaría menos por lo mismo — le ahorraría unos ${ahorroMensualEur}€/mes.`;
+  const motivoMotor = `${socio.nombre} lleva varios bonos de ${plan.nombre} seguidos y viene ${redondear2(freq)}×/semana de media. Con el plan ${planMensual.nombre} pagaría menos por lo mismo: le ahorraría unos ${ahorroMensualEur}€/mes.`;
 
   return {
     especialista: 'FINANZAS',
@@ -234,7 +234,7 @@ function reglaF3(sus: Suscripcion, idx: IndicesSenal, now: Date): Candidata | nu
   const cuando = diasParaCaducar === 0 ? 'hoy'
     : diasParaCaducar === 1 ? 'mañana'
     : `en ${diasParaCaducar} días`;
-  const motivoMotor = `A ${socio.nombre} le quedan ${restantes} sesiones de su ${plan.nombre} y le caducan ${cuando}. Pagó por ellas y se le van a quedar sin usar — una llamada ahora y todavía le da tiempo a venir.`;
+  const motivoMotor = `A ${socio.nombre} le quedan ${restantes} sesiones de su ${plan.nombre} y le caducan ${cuando}. Pagó por ellas y se le van a quedar sin usar: una llamada ahora y todavía le da tiempo a venir.`;
 
   return {
     especialista: 'FINANZAS',
@@ -308,7 +308,7 @@ function reglaF4(sus: Suscripcion, idx: IndicesSenal, now: Date): Candidata | nu
   const mmaa = `${String(socio.tarjetaExpMes).padStart(2, '0')}/${socio.tarjetaExpAnio}`;
 
   const motivoMotor = yaCaducada
-    ? `${laTarjeta} caducó en ${mmaa} y su cuota de ${plan.nombre} se le cobra con ella. El próximo cobro va a fallar seguro — mejor pedirle que la actualice antes de que salte el aviso de impago.`
+    ? `${laTarjeta} caducó en ${mmaa} y su cuota de ${plan.nombre} se le cobra con ella. El próximo cobro va a fallar seguro: mejor pedirle que la actualice antes de que salte el aviso de impago.`
     : `${laTarjeta} caduca en ${mmaa}, antes de su próximo cobro de ${plan.nombre}. Un mensaje ahora evita el impago y el mal rato de los dos.`;
 
   return {
@@ -390,7 +390,7 @@ function reglaF5(sus: Suscripcion, idx: IndicesSenal, s: SnapshotEstudio, now: D
   if (!confianza || confianza.nivel === 'BAJA') return null;
 
   const pctFallo = Math.round((1 - prediccion.probabilidad) * 100);
-  const motivoMotor = `A ${socio.nombre} se le cobra ${plan.nombre} en ${diasHastaCobro} ${diasHastaCobro === 1 ? 'día' : 'días'} y su historial no acompaña: ${prediccion.base}. Hay bastantes papeletas (${pctFallo}%) de que este también falle — merece la pena hablar con ella antes que perseguir el impago después.`;
+  const motivoMotor = `A ${socio.nombre} se le cobra ${plan.nombre} en ${diasHastaCobro} ${diasHastaCobro === 1 ? 'día' : 'días'} y su historial no acompaña: ${prediccion.base}. Hay bastantes papeletas (${pctFallo}%) de que este también falle: merece la pena hablar con ella antes que perseguir el impago después.`;
 
   return {
     especialista: 'FINANZAS',

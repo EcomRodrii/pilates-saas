@@ -53,7 +53,7 @@ export const THEME_DEFINITIONS: ThemeDefinition[] = [
     id: 'classic',
     version: 1,
     label: 'Clásico',
-    description: 'Instrument Serif en los titulares — el aspecto de siempre.',
+    description: 'Instrument Serif en los titulares: el aspecto de siempre.',
     capabilities: [],
     defaults: {},
   },

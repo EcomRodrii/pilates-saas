@@ -68,7 +68,7 @@ export function correoEsperaSinPlaza(p: PropsEsperaSinPlaza): string {
   return correoEstudio({
     marca: p.marca,
     preheader: claseSuelta
-      ? `Tu clase de ${p.claseNombre} se llenó — tu pago sigue disponible`
+      ? `Tu clase de ${p.claseNombre} se llenó: tu pago sigue disponible`
       : `No se liberó sitio en ${p.claseNombre}, pero tu bono está intacto`,
     titular: 'No se liberó sitio',
     parrafos: [

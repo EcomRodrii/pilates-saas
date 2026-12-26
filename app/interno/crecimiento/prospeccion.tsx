@@ -338,7 +338,7 @@ export function Prospeccion() {
           <h2 className="text-[14px] font-bold text-foreground">Importar estudios</h2>
           <p className="text-[12.5px] text-muted-foreground">
             CSV con al menos email y nombre del estudio. Web, Instagram, teléfono, ciudad y
-            software actual son opcionales — cuanto más haya, más concreto es el correo.
+            software actual son opcionales: cuanto más haya, más concreto es el correo.
           </p>
           {importacion && (
             <p className="mt-1.5 text-[12px] font-bold text-success">

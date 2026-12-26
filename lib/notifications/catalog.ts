@@ -882,17 +882,17 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   [`${EVENTOS.VENTA_REGISTRADA}#PROPIETARIO`]: {
     title: 'Nueva venta',
-    body: '{socia} ha comprado {concepto} — {importe} €.',
+    body: '{socia} ha comprado {concepto}: {importe} €.',
     deepLink: () => `/cobros?tab=cobrado`,
   },
   [`${EVENTOS.VENTA_REGISTRADA}#MANAGER`]: {
     title: 'Nueva venta',
-    body: '{socia} ha comprado {concepto} — {importe} €.',
+    body: '{socia} ha comprado {concepto}: {importe} €.',
     deepLink: () => `/cobros?tab=cobrado`,
   },
   [`${EVENTOS.VENTA_REGISTRADA}#RECEPCION`]: {
     title: 'Nueva venta',
-    body: '{socia} ha comprado {concepto} — {importe} €.',
+    body: '{socia} ha comprado {concepto}: {importe} €.',
     deepLink: () => `/cobros?tab=cobrado`,
   },
   [`${EVENTOS.RENOVACION_SIN_TARJETA}#SOCIA`]: {
@@ -960,7 +960,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   }),
   ...paraRoles(EVENTOS.PAGO_CHARGEBACK_PERDIDO, ROLES_POR_AUDIENCIA.mostrador, {
     title: 'Has perdido una disputa',
-    body: 'El banco ha dado la razón a {socia}: {importe} € se han perdido definitivamente. Sigue teniendo lo que pagó — revísalo.',
+    body: 'El banco ha dado la razón a {socia}: {importe} € se han perdido definitivamente. Sigue teniendo lo que pagó: revísalo.',
     deepLink: () => `/dashboard`,
   }),
   ...paraRoles(EVENTOS.PAGO_DISPUTADO, ROLES_POR_AUDIENCIA.mostrador, {
@@ -1077,7 +1077,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   // ── Sistema ──
   [`${EVENTOS.SISTEMA_STRIPE_DESCONECTADO}#PROPIETARIO`]: {
-    title: 'Stripe desconectado — no puedes cobrar',
+    title: 'Stripe desconectado: no puedes cobrar',
     body: 'Se ha desconectado tu cuenta de Stripe: los cobros automáticos están parados. Vuelve a conectarla para seguir cobrando.',
     deepLink: () => `/configuracion?tab=conexiones#integracion-stripe`,
   },

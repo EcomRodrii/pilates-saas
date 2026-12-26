@@ -214,8 +214,8 @@ const AUTOMATIZACIONES_ONBOARDING: { id: string; trigger: string; label: string;
   // Tentare de serie a todos los estudios. Pedir aquí que se activara la regla
   // era pedir un segundo recordatorio por la misma clase — un paso del
   // checklist que, completado, empeoraba el producto.
-  { id: 'ausencias', trigger: 'AUSENCIA_DIAS', label: 'Recupera clientes ausentes', descripcion: 'Pregunta cómo están las que llevan días sin venir y ofrece una vuelta con descuento si la ausencia se alarga — te ahorra llevar la cuenta a mano.' },
-  { id: 'nuevas', trigger: 'NUEVA_SOCIA', label: 'Acompaña a los clientes nuevos', descripcion: 'Anima a reservar a quien se acaba de dar de alta y no lo ha hecho, y te avisa si sigue sin venir — te ahorra el seguimiento manual de cada alta.' },
+  { id: 'ausencias', trigger: 'AUSENCIA_DIAS', label: 'Recupera clientes ausentes', descripcion: 'Pregunta cómo están las que llevan días sin venir y ofrece una vuelta con descuento si la ausencia se alarga: te ahorra llevar la cuenta a mano.' },
+  { id: 'nuevas', trigger: 'NUEVA_SOCIA', label: 'Acompaña a los clientes nuevos', descripcion: 'Anima a reservar a quien se acaba de dar de alta y no lo ha hecho, y te avisa si sigue sin venir: te ahorra el seguimiento manual de cada alta.' },
 ];
 
 /**
@@ -279,8 +279,8 @@ export function calcularOnboarding(d: DatosOnboarding): {
     // superan). Ya no hay horario propuesto (se quitó el 8-oct): las clases se
     // crean en el calendario, con «Crear clase» → «Una sola vez» o «Cada semana».
     { id: 'horario', label: 'Programa tus clases', descripcion: 'Sin clases en el calendario, la app de tus clientes no tiene nada que enseñar. Créalas en el calendario con «Crear clase»: una suelta o una clase semanal.', minutos: 2, done: d.numSesiones > 0, href: '/calendario' },
-    { id: 'clientes', label: 'Añade tus primeras clientes', descripcion: 'Empieza con las que ya tienes — el resto se apuntará sola desde la app de tus clientes.', minutos: 3, done: d.numSocios > 0, href: '/clientas?nuevo=1', labelSecundario: '¿Vienes de otro software? Importa tus datos', hrefSecundario: '/migracion' },
-    { id: 'bonos', label: 'Configura tus bonos y membresías', descripcion: 'Planes de pago recurrente o por sesiones — sin esto, cada cliente paga clase a clase.', minutos: 4, done: d.numPlanesTarifa > 0, href: '/productos' },
+    { id: 'clientes', label: 'Añade tus primeras clientes', descripcion: 'Empieza con las que ya tienes: el resto se apuntará sola desde la app de tus clientes.', minutos: 3, done: d.numSocios > 0, href: '/clientas?nuevo=1', labelSecundario: '¿Vienes de otro software? Importa tus datos', hrefSecundario: '/migracion' },
+    { id: 'bonos', label: 'Configura tus bonos y membresías', descripcion: 'Planes de pago recurrente o por sesiones: sin esto, cada cliente paga clase a clase.', minutos: 4, done: d.numPlanesTarifa > 0, href: '/productos' },
   ];
   // ⚠️ EL CANDADO DE STRIPE ERA FALSO. Este paso exigía `stripeAccountId`, y
   // para recibir una reserva Stripe NO hace falta: se comprobó contra el camino
@@ -309,7 +309,7 @@ export function calcularOnboarding(d: DatosOnboarding): {
   });
 
   const pagos: PasoOnboarding[] = [
-    { id: 'stripe', label: 'Conecta Stripe', descripcion: 'Cobra online con tarjeta — sin esto, todos los cobros son manuales.', minutos: 5, done: !!d.stripeAccountId, href: '/configuracion?tab=conexiones#integracion-stripe' },
+    { id: 'stripe', label: 'Conecta Stripe', descripcion: 'Cobra online con tarjeta: sin esto, todos los cobros son manuales.', minutos: 5, done: !!d.stripeAccountId, href: '/configuracion?tab=conexiones#integracion-stripe' },
     { id: 'renovacion', label: 'Activa una membresía con renovación automática', descripcion: 'Cobra la cuota sola cada mes, sin que tengas que perseguir a nadie.', minutos: 2, done: d.numSuscripcionesActivas > 0, href: '/productos' },
   ];
 

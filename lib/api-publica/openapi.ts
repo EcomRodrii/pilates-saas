@@ -207,7 +207,7 @@ export const RUTAS: Record<string, unknown> = {
     get: {
       summary: 'Registro de eventos (lo que ha cambiado)',
       description: 'Los mismos eventos que mandan los webhooks, de más antiguo a más nuevo (se guardan 30 días). '
-        + 'Guarda X-Siguiente-Cursor —viene también cuando ya no hay más— y vuelve a preguntar con él. '
+        + 'Guarda X-Siguiente-Cursor (viene también cuando ya no hay más) y vuelve a preguntar con él. '
         + 'Cada tipo exige el permiso de su recurso (recibo, venta y devolución: pagos:leer; factura: facturas:leer; cliente: clientas:leer).',
       security: [{ bearer: [] }],
       parameters: [

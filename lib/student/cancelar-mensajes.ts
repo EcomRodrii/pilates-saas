@@ -130,5 +130,5 @@ export function mensajeTrasCancelar(
   // perder, y lo que importa saber es que su clase fija sigue.
   if (opciones.esClaseFija) return `${prefijo} · tu clase fija sigue activa ✓`;
   if (res.bonoDevuelto) return 'Cancelada · sesión devuelta a tu bono ✓';
-  return opciones.pago && opciones.pago !== 'bono' ? 'Cancelada ✓' : 'Cancelada — la sesión no se devuelve';
+  return opciones.pago && opciones.pago !== 'bono' ? 'Cancelada ✓' : 'Cancelada: la sesión no se devuelve';
 }

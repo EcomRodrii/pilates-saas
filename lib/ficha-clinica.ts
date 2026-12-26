@@ -191,7 +191,7 @@ export function alertaPreClase(
   hoy: Date,
 ): string | null {
   const adaptacion = adaptacionPreClase(condiciones, hoy);
-  return adaptacion === null ? null : `${nombre} — ${adaptacion}`;
+  return adaptacion === null ? null : `${nombre}: ${adaptacion}`;
 }
 
 /**

@@ -234,7 +234,7 @@ export default function ImportarHorarioPage() {
                     value={mapeo[c.campo]}
                     onChange={e => setMapeo(m => ({ ...m, [c.campo]: Number(e.target.value) }))}
                   >
-                    <option value={-1}>— sin usar —</option>
+                    <option value={-1}>Sin usar</option>
                     {parsed.headers.map((h, i) => <option key={i} value={i}>{h}</option>)}
                   </select>
                 </label>

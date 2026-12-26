@@ -128,7 +128,7 @@ export function BotonRectificarFactura({
               <input id={`${uid}-importe`} type="number" step="0.01" value={importe} onChange={e => setImporte(e.target.value)}
                 className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring" />
               <p className="text-[11px] text-muted-foreground mt-1">
-                Factura original: {formatEuro(factura.total)}. Precargado como devolución total en negativo — ajústalo si es parcial.
+                Factura original: {formatEuro(factura.total)}. Precargado como devolución total en negativo: ajústalo si es parcial.
               </p>
             </div>
           </div>

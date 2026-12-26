@@ -118,7 +118,7 @@ export function TabEtiquetas({ showToast }: { showToast: MostrarToast }) {
   return (
     <div className="space-y-6 pb-6">
       <p className="text-pretty text-sm text-muted-foreground">
-        Para agrupar a tus clientes a tu manera —«Mamás», «Mañanas», «Vienen con su pareja»—. Las pones en la ficha de cada una o a varias a la vez desde
+        Para agrupar a tus clientes a tu manera («Mamás», «Mañanas», «Vienen con su pareja»). Las pones en la ficha de cada una o a varias a la vez desde
         Clientes, y en Clientes filtras por ellas.
       </p>
 

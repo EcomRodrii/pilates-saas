@@ -62,7 +62,7 @@ export function AccionesEstudio({ id, plan, suspendido, motivo, reviewBoost, api
       setSuspendiendo(false); setMotivoNuevo(''); setConfirmandoPrueba(false);
       setAviso(
         r.pruebaHasta ? `Prueba ampliada hasta el ${dia(r.pruebaHasta)}. Ya puede volver a entrar.`
-        : r.avisoStripe ? 'Plan cambiado. Ojo: esto NO cambia lo que se le cobra — eso se ajusta en Stripe.'
+        : r.avisoStripe ? 'Plan cambiado. Ojo: esto NO cambia lo que se le cobra, eso se ajusta en Stripe.'
         : exito ?? 'Hecho.',
       );
       router.refresh();

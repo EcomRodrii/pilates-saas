@@ -27,7 +27,7 @@ export function asuntoInvitacionEquipo(p: { propietariaNombre: string | null; es
 
 export function asuntoSolicitudDisponibilidad(p: { propietariaNombre: string | null; estudioNombre: string }): string {
   return p.propietariaNombre
-    ? `${p.propietariaNombre} te pide tu disponibilidad — ${p.estudioNombre}`
+    ? `${p.propietariaNombre} te pide tu disponibilidad: ${p.estudioNombre}`
     : `${p.estudioNombre} te pide tu disponibilidad`;
 }
 
@@ -178,7 +178,7 @@ export function correoCierreGestoria(p: CierreGestoriaProps): string {
     ? ` y ${p.totales.numManuales} ingreso(s) añadido(s) a mano (cobrados fuera de la plataforma)`
     : '';
   return correoTentare({
-    preheader: `Resumen fiscal ${periodo} de ${p.estudioNombre} — ${formatEuro(p.totales.total)} facturado`,
+    preheader: `Resumen fiscal ${periodo} de ${p.estudioNombre}: ${formatEuro(p.totales.total)} facturado`,
     antetitulo: p.estudioNombre,
     titular: p.trimestre ? `Cierre T${p.trimestre} ${p.anio}` : `Cierre de año ${p.anio}`,
     parrafos: [

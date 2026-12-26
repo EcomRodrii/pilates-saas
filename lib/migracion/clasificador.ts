@@ -217,7 +217,7 @@ function avisosDeContexto(entidad: EntidadMigracion, validadas: FilaValidadaComu
     }
     if (desconocidos.size > 0) {
       const top = [...desconocidos.entries()].slice(0, 5).map(([n, c]) => `"${n}" (${c})`).join(', ');
-      avisos.push(`${etiqueta} que no existen en tu estudio: ${top}${desconocidos.size > 5 ? '…' : ''} — ${consecuencia}`);
+      avisos.push(`${etiqueta} que no existen en tu estudio: ${top}${desconocidos.size > 5 ? '…' : ''}. ${consecuencia}`);
     }
   };
   if (entidad === 'membresias') contar('plan', ctx.planes, 'Planes', 'crea esos planes antes de ejecutar o esas filas fallarán');
@@ -280,7 +280,7 @@ function avisoFechasAmericanas(rows: string[][], mapeo: Record<string, number>):
   if (idx.length === 0) return [];
   const valores = rows.flatMap(f => idx.map(i => f[i] ?? ''));
   if (inferirOrdenFecha(valores) !== 'mda') return [];
-  return ['Las fechas vienen en formato americano (mes/día/año), como exporta Momence. Se leen así — revisa un par en la muestra antes de ejecutar.'];
+  return ['Las fechas vienen en formato americano (mes/día/año), como exporta Momence. Se leen así: revisa un par en la muestra antes de ejecutar.'];
 }
 
 export function sinClasificar(nombre: string, headers: string[], total: number, motivo: string): ArchivoAnalizado {
@@ -362,7 +362,7 @@ export function clasificarArchivoDeterminista(archivo: ArchivoEntrada, ctx: Cont
   if (mejor && (mejor.tasaOk >= UMBRAL_CONFIANZA || mejor.columnasReconocidas >= 0.6)) {
     const analisis = construirAnalisis(archivo.nombre, headers, rows, mejor.entidad, 'auto', mejor.mapeo, mejor.validadas, ctx);
     if (analisis.confianza < UMBRAL_CONFIANZA) {
-      analisis.avisos.unshift(`Solo ${Math.round(analisis.confianza * 100)}% de las filas son válidas — revisa la cuarentena antes de ejecutar.`);
+      analisis.avisos.unshift(`Solo ${Math.round(analisis.confianza * 100)}% de las filas son válidas: revisa la cuarentena antes de ejecutar.`);
     }
     return { tipo: 'ok', analisis };
   }
@@ -370,8 +370,8 @@ export function clasificarArchivoDeterminista(archivo: ArchivoEntrada, ctx: Cont
   return {
     tipo: 'necesita-ia', headers, rows, mejor,
     motivoSinClasificar: mejor
-      ? `Se parece a "${ENTIDADES[mejor.entidad].etiqueta}" pero solo ${Math.round(mejor.tasaOk * 100)}% de filas válidas — asigna la entidad y columnas a mano.`
-      : 'No se ha reconocido el formato — asigna la entidad y las columnas a mano.',
+      ? `Se parece a "${ENTIDADES[mejor.entidad].etiqueta}" pero solo ${Math.round(mejor.tasaOk * 100)}% de filas válidas: asigna la entidad y columnas a mano.`
+      : 'No se ha reconocido el formato: asigna la entidad y las columnas a mano.',
   };
 }
 
@@ -394,7 +394,7 @@ export function analizarConMapeoManual(
   const validadas = def.validar(rows, mapeo, headers);
   const analisis = construirAnalisis(archivo.nombre, headers, rows, entidad, 'manual', mapeo, validadas, ctx);
   if (faltan.length) {
-    analisis.avisos.unshift(`Asigna una columna para: ${faltan.join(', ')} — sin eso no se importará ninguna fila.`);
+    analisis.avisos.unshift(`Asigna una columna para: ${faltan.join(', ')}: sin eso no se importará ninguna fila.`);
   }
   return analisis;
 }

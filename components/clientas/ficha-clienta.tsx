@@ -463,7 +463,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       const r = await reactivarBuzonRoto(emailNormalizadoSocio);
       if (!r.ok) { setToastError(r.error); return; }
       setBuzonesReactivados(prev => new Set(prev).add(emailNormalizadoSocio));
-      setToast('Buzón reactivado — volverá a recibir correos');
+      setToast('Buzón reactivado: volverá a recibir correos');
     } finally {
       setReactivandoBuzon(false);
     }
@@ -2216,7 +2216,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       </button>
                       {pendientesDeGolpe(pendientes).length > 0 && (
                         <BotonCobrarConMetodo
-                          detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
+                          detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
                             {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen un cobro programado o en marcha no entran: míralos en su fila</>}</>}
                           onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
                             // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
@@ -2306,7 +2306,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                 <td className="px-4 py-3 text-right">
                                   {r.estado === 'PENDIENTE' && (
                                     <BotonCobrarConMetodo
-                                      detalle={<>{r.concepto} — <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
+                                      detalle={<>{r.concepto} · <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
                                       onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
                                         // La renovación completándose sola es un aviso, no un fallo: en verde.
                                         (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
@@ -2396,7 +2396,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                               dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
                                 : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')}
                           >
-                            <strong className="font-semibold">{r.concepto} · {formatEuro(r.importe)}</strong> — {dev.detalle}
+                            <strong className="font-semibold">{r.concepto} · {formatEuro(r.importe)}</strong>: {dev.detalle}
                           </div>
                         );
                       })}
@@ -2438,7 +2438,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         </table>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-2">
-                        Importados de la plataforma anterior — no son recibos de Tentare y no entran en el cierre fiscal.
+                        Importados de la plataforma anterior: no son recibos de Tentare y no entran en el cierre fiscal.
                       </p>
                     </div>
                   )}
@@ -2503,7 +2503,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     <p className="text-[11px] text-warning pt-0.5">
                       Recogida en el estudio
                       {socio.aceptacionContrato.introducidaPor ? ` por ${socio.aceptacionContrato.introducidaPor}` : ''}
-                      {' '}— no la firmó ella desde su portal.
+                      {' '}(no la firmó ella desde su portal).
                     </p>
                   )}
                   {socio.aceptacionContrato.origen === 'PORTAL' && (

@@ -138,7 +138,7 @@ function CampanasRecientes({ verDinero, onIr }: { verDinero: boolean; onIr: IrA 
     <Tarjeta sinRelleno titulo="Campañas recientes" id="campanas-recientes-titulo" derecha={<button type="button" className={BOTON_TEXTO} onClick={() => onIr('campanas')}>{campanas?.length === 0 ? 'Crear campaña' : 'Ver todas'}</button>}>
       {campanas === undefined ? <div role="status" aria-label="Cargando campañas" className="mx-5 mb-5 h-16 animate-pulse rounded-lg bg-muted" />
         : campanas === null ? <NoSePudo texto="No hemos podido leer tus campañas." onReintentar={recargar} />
-          : campanas.length === 0 ? <p className="px-4 pb-5 text-[13px] text-muted-foreground sm:px-5">Un enlace y un QR para cada acción —un post, un flyer, un evento— y sabrás cuántas reservas trae cada una.</p>
+          : campanas.length === 0 ? <p className="px-4 pb-5 text-[13px] text-muted-foreground sm:px-5">Un enlace y un QR para cada acción (un post, un flyer, un evento) y sabrás cuántas reservas trae cada una.</p>
             : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-[13px]">

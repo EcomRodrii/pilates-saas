@@ -235,7 +235,7 @@ export function HojaReserva({
               }} />
               {(bk === 'reviewing' || bk === 'submitting') ? (
                 <div className="reserva__fase a-fade" data-testid="reserva-con-lo-que-tiene">
-                  <h3 className="sr-only">{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
+                  <h3 className="sr-only">{enEspera ? 'Clase llena: lista de espera' : 'Confirma tu plaza'}</h3>
                   {enEspera && (
                     <p role="status" className="note" data-testid="reserva-espera">
                       {rechazo ? 'Esta clase está llena.'

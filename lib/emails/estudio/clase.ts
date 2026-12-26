@@ -71,7 +71,7 @@ function comun(p: PropsClase, boton: { href: string; texto: string } | null) {
     boton: botonConPersonalizacion(boton, p.personalizacion),
     pie: p.personalizacion?.pie ?? null,
     conPortada: p.personalizacion?.mostrarPortada ?? true,
-    firma: `Nos vemos en el estudio — ${p.marca.estudioNombre}`,
+    firma: `Nos vemos en el estudio: ${p.marca.estudioNombre}`,
   };
 }
 

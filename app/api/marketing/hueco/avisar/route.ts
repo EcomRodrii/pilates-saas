@@ -359,7 +359,7 @@ export async function POST(req: NextRequest) {
         // justamente lo que se mira cuando alguien dice que no le llegó.
         const envio = await emailProvider!.enviar({
           to: socia.email,
-          subject: `Se ha quedado un hueco en ${nombreClase} — ${fecha}`,
+          subject: `Se ha quedado un hueco en ${nombreClase}, ${fecha}`,
           html,
           studioNombre: nombreEstudio,
           // Determinista por (sesión, socia): si la propietaria pulsa dos veces

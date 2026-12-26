@@ -33,7 +33,7 @@ export function ContratoDecisionOS({ hayAnalisis }: { hayAnalisis: boolean }) {
           <h2 id="contrato-cdc" className="mt-1 text-[18px] font-bold leading-snug text-foreground">Solo te interrumpiré cuando crea que merece la pena.</h2>
           <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground text-pretty">
             Si te escribo, es porque creo que esa decisión puede cambiar el rumbo de tu negocio.
-            El resto de los días — la mayoría — no tendrás nada mío, y eso también es una buena señal.
+            El resto de los días (la mayoría) no tendrás nada mío, y eso también es una buena señal.
           </p>
           <BotonVivo label="Entendido" onClick={entendido} className="mt-4" />
         </div>
@@ -52,7 +52,7 @@ export function ContratoDecisionOS({ hayAnalisis }: { hayAnalisis: boolean }) {
         </p>
         <p className="text-[14px] leading-relaxed text-muted-foreground">
           Si te escribo, es porque creo que esa decisión puede cambiar el rumbo de tu negocio.
-          El resto de los días — la mayoría — no tendrás nada mío, y eso también es una buena señal.
+          El resto de los días (la mayoría) no tendrás nada mío, y eso también es una buena señal.
         </p>
         <Button
           size="sm"

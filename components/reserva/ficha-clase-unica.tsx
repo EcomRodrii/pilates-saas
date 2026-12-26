@@ -60,7 +60,7 @@ export function FichaClaseUnica({
           <FilaFicha label="FECHA" valor={<span style={{ textTransform: 'capitalize' }}>{fecha}</span>} />
           <FilaFicha label="HORA" valor={
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {horaInicio} — {horaFin}{duracionMinutos ? ` · ${duracionMinutos} min` : ''}
+              {horaInicio} a {horaFin}{duracionMinutos ? ` · ${duracionMinutos} min` : ''}
             </span>
           } />
           {instructorNombre && (

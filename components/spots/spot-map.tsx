@@ -127,7 +127,7 @@ export function SpotMap({ spots, reservas, socios, readOnly, onAsignarSpot, onQu
       {selected && selectedSpot && !readOnly && (
         <div className="rounded-2xl p-4 space-y-3 bg-background" style={{ border: '1px solid var(--border)' }}>
           <p className="text-sm font-bold text-foreground">
-            {selectedSpot.nombre} — {selectedReserva ? nombreDe(selectedReserva) : 'Libre'}
+            {selectedSpot.nombre}: {selectedReserva ? nombreDe(selectedReserva) : 'Libre'}
           </p>
           {selectedReserva ? (
             <div className="flex gap-2 flex-wrap">

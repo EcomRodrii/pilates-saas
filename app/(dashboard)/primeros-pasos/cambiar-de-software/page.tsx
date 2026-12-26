@@ -172,7 +172,7 @@ export default function CambiarDeSoftwarePage() {
 
                 {p.paso.id === 'activar' && faltan.length > 0 && p.estado !== 'COMPLETADO' && (
                   <p className="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-[12.5px] leading-snug text-foreground" data-testid="aviso-activar">
-                    Aún te quedan {faltan.length} {faltan.length === 1 ? 'paso' : 'pasos'} sin completar. Puedes activarlo igualmente —es tu estudio—, pero lo habitual es dejar antes hecha la prueba.
+                    Aún te quedan {faltan.length} {faltan.length === 1 ? 'paso' : 'pasos'} sin completar. Puedes activarlo igualmente (es tu estudio), pero lo habitual es dejar antes hecha la prueba.
                   </p>
                 )}
 

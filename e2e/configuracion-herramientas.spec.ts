@@ -59,7 +59,7 @@ const HERRAMIENTAS = [
   { id: 'widgets', seccion: 'web', tituloSeccion: 'Mi app y mi web', titulo: 'Widgets para tu web', valor: null },
 ] as const;
 
-const ASUNTO = 'Problema con tu pago — {estudio}';
+const ASUNTO = 'Problema con tu pago: {estudio}';
 
 async function abrirCorreo(page: Page) {
   await ir(page, 'configuracion?tab=comunicacion&abrir=correos-automaticos');

@@ -59,7 +59,7 @@ export function useCobroConTarjeta(showToast: (m: string) => void): CobroConTarj
     const params = new URLSearchParams(window.location.search);
     const seccion = hrefDeSeccion(seccionDeTarjeta('integracion-stripe'));
     if (params.get('stripe_connected')) {
-      showToast('Stripe conectado — ya puedes cobrar en tu propia cuenta');
+      showToast('Stripe conectado, ya puedes cobrar en tu propia cuenta');
       window.history.replaceState({}, '', seccion);
     } else if (params.get('stripe_connect_error')) {
       showToast(`Error al conectar Stripe: ${params.get('stripe_connect_error')}`);

@@ -202,7 +202,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
     PENDIENTE: { txt: 'AEAT: en cola', cls: 'text-muted-foreground' },
     REGISTRADA: { txt: 'AEAT: registrada', cls: 'text-brand-medio' },
     ACEPTADA_CON_ERRORES: { txt: 'AEAT: admitida con avisos', cls: 'text-warning' },
-    RECHAZADA: { txt: 'AEAT: RECHAZADA — revísala', cls: 'text-destructive' },
+    RECHAZADA: { txt: 'AEAT: RECHAZADA, revísala', cls: 'text-destructive' },
   };
   const p = PINTA[estado] ?? { txt: `AEAT: ${estado}`, cls: 'text-muted-foreground' };
   return (
@@ -580,7 +580,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                       </p>
                     )}
                     {!entornoProduccion && (
-                      <p className="text-brand-secondary mt-1.5">Entorno de PRUEBAS — pendiente de validación con la AEAT y asesor fiscal.</p>
+                      <p className="text-brand-secondary mt-1.5">Entorno de PRUEBAS: pendiente de validación con la AEAT y asesor fiscal.</p>
                     )}
                   </div>
                 </div>

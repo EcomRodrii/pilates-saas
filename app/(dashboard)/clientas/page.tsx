@@ -2387,7 +2387,7 @@ export default function Socios() {
                   <option value="">Sin plan</option>
                   {planesTarifa.filter((p) => p.activo).map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nombre} — {p.precio} €
+                      {p.nombre} · {p.precio} €
                     </option>
                   ))}
                 </select>
@@ -2614,7 +2614,7 @@ export default function Socios() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold text-foreground">
-              Poner una etiqueta — {selected.size} cliente{selected.size !== 1 ? 's' : ''}
+              Poner una etiqueta: {selected.size} cliente{selected.size !== 1 ? 's' : ''}
             </DialogTitle>
           </DialogHeader>
           {resultadoEtiqueta ? (
@@ -2661,7 +2661,7 @@ export default function Socios() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold text-foreground">
-              Enviar el acceso a la app — {selected.size} cliente{selected.size !== 1 ? 's' : ''}
+              Enviar el acceso a la app: {selected.size} cliente{selected.size !== 1 ? 's' : ''}
             </DialogTitle>
           </DialogHeader>
           {(() => {
@@ -2706,7 +2706,7 @@ export default function Socios() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold text-foreground">
-              Cambiar plan — {selected.size} cliente{selected.size !== 1 ? 's' : ''}
+              Cambiar plan: {selected.size} cliente{selected.size !== 1 ? 's' : ''}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 mt-2">
@@ -2719,7 +2719,7 @@ export default function Socios() {
               >
                 <option value="">Selecciona un plan…</option>
                 {planesTarifa.filter((p) => p.activo).map((p) => (
-                  <option key={p.id} value={p.id}>{p.nombre} — {p.precio} €</option>
+                  <option key={p.id} value={p.id}>{p.nombre} · {p.precio} €</option>
                 ))}
               </select>
             </FF>
@@ -2775,7 +2775,7 @@ export default function Socios() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold text-foreground">
-              Ampliar caducidad — {selected.size} cliente{selected.size !== 1 ? 's' : ''}
+              Ampliar caducidad: {selected.size} cliente{selected.size !== 1 ? 's' : ''}
             </DialogTitle>
           </DialogHeader>
           {resultadoAmpliar ? (
@@ -2840,7 +2840,7 @@ export default function Socios() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold text-foreground">
-              Consentimiento de marketing — {selected.size} cliente{selected.size !== 1 ? 's' : ''}
+              Consentimiento de marketing: {selected.size} cliente{selected.size !== 1 ? 's' : ''}
             </DialogTitle>
           </DialogHeader>
           {resultadoConsentMkt ? (
@@ -2856,7 +2856,7 @@ export default function Socios() {
           ) : (
             <div className="space-y-4 mt-2">
               <p className="text-[13px] text-foreground">
-                Esto <strong>anota</strong> un consentimiento que ya te han dado — en mostrador,
+                Esto <strong>anota</strong> un consentimiento que ya te han dado: en mostrador,
                 en la hoja de alta, por escrito. No se lo pide a nadie: la ley exige que lo dé
                 el cliente, así que solo regístralo si de verdad lo tienes.
               </p>

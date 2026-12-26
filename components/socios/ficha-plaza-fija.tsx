@@ -177,7 +177,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                   {sinClase && (
                     <p role="status" title={AVISO_SIN_CLASE} className="text-[11px] font-medium text-warning mt-1 flex items-center gap-1">
                       <IconoAviso size={12} className="shrink-0" aria-hidden />
-                      Sin clase en este horario — cámbiala a la clase nueva
+                      Sin clase en este horario: cámbiala a la clase nueva
                     </p>
                   )}
                   {sinCuota && (

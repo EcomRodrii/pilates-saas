@@ -79,13 +79,13 @@ async function renderPorTipo(
   };
   switch (tipo) {
     case 'promocion':
-      return { html: correoPlazaLiberada({ ...clase, bonoConsumido: d.bonoConsumido }), subject: asunto ?? `Se ha liberado tu plaza — ${d.claseNombre}` };
+      return { html: correoPlazaLiberada({ ...clase, bonoConsumido: d.bonoConsumido }), subject: asunto ?? `Se ha liberado tu plaza: ${d.claseNombre}` };
     case 'cancelacion':
-      return { html: correoCancelacionClase({ ...clase, bonoDevuelto: d.bonoDevuelto }), subject: asunto ?? `Clase cancelada — ${d.claseNombre}` };
+      return { html: correoCancelacionClase({ ...clase, bonoDevuelto: d.bonoDevuelto }), subject: asunto ?? `Clase cancelada: ${d.claseNombre}` };
     case 'recordatorio':
-      return { html: correoRecordatorio(clase), subject: asunto ?? `Recordatorio — ${d.claseNombre}` };
+      return { html: correoRecordatorio(clase), subject: asunto ?? `Recordatorio: ${d.claseNombre}` };
     case 'reserva':
-      return { html: correoReserva({ ...clase, direccion: d.direccion, politica: d.politica }), subject: asunto ?? `Reserva confirmada — ${d.claseNombre}` };
+      return { html: correoReserva({ ...clase, direccion: d.direccion, politica: d.politica }), subject: asunto ?? `Reserva confirmada: ${d.claseNombre}` };
     case 'espera-sin-plaza': {
       const sesiones = d.sesionesRestantes ?? 1;
       return {
