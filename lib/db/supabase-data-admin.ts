@@ -5270,7 +5270,7 @@ export async function ejecutarCancelacionReserva(
     // `reservas.cancelada_motivo` para que el barrido semanal no la compense y
     // la plaza pueda volver a reservarla si se reanuda (migr 20260915001236).
     motivoCancelacion?: 'plaza_fija_retirada';
-    motivoAviso?: 'baja_cuota';
+    motivoAviso?: 'baja_cuota' | 'cambio_sin_pago';
   },
 ): Promise<{
   ok: true; tardia: boolean; bonoDevuelto: boolean; eraConfirmada: boolean;
@@ -6070,6 +6070,12 @@ async function avisarPlazaFijaSinCuota(admin: SupabaseClient, filtro: { studioId
   const liberarDesde = masDias(hoyEnEstudio(), DIAS_PARA_RENOVAR_PLAZA_FIJA);
   for (const f of sinCuota) {
     if (f.politica !== 'AVISAR_Y_LIBERAR' || avisadas.has(clave(f.studio_id, f.socio_id))) continue;
+    // Antes de apuntar el aviso: si no se puede leer, se avisa en la siguiente pasada en vez de con una fecha falsa.
+    const { data: deBaja, error: errBaja } = await admin.from('suscripciones').select('fecha_fin')
+      .eq('studio_id', f.studio_id).eq('socio_id', f.socio_id).eq('estado', 'ACTIVA').eq('baja_al_vencer', true)
+      .gte('fecha_fin', hoyEnEstudio()).order('fecha_fin', { ascending: false }).limit(1);
+    if (errBaja) throw new Error(`suscripciones (baja programada): ${errBaja.message}`);
+    const vigenteHasta = ((deBaja?.[0]?.fecha_fin as string | undefined) ?? '').slice(0, 10) || null;
     // `ignoreDuplicates`: si dos pasadas llegan a la vez, solo la que lo apunta avisa.
     const { data: nuevo, error: errIns } = await admin.from('plaza_fija_sin_cuota_avisos')
       .upsert({ studio_id: f.studio_id, socio_id: f.socio_id, liberar_desde: liberarDesde }, { onConflict: 'studio_id,socio_id', ignoreDuplicates: true })
@@ -6078,7 +6084,7 @@ async function avisarPlazaFijaSinCuota(admin: SupabaseClient, filtro: { studioId
     if (!nuevo?.length) continue;
     const nombre = await nombreDeSusPlazasFijas(admin, f.studio_id, f.socio_id, liberarDesde);
     const { emitirPlazaFijaSinCuota } = await import('@/lib/notifications/emit');
-    await emitirPlazaFijaSinCuota(admin, { studioId: f.studio_id, socioId: f.socio_id, nombre, liberarDesde });
+    await emitirPlazaFijaSinCuota(admin, { studioId: f.studio_id, socioId: f.socio_id, nombre, liberarDesde, vigenteHasta });
   }
 }
 

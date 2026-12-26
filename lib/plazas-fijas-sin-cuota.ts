@@ -51,3 +51,21 @@ export function textoPlazaFijaSinCuota(
       return 'Su clase fija se guarda y conserva las clases ya reservadas, con tus reglas de siempre. No se le reservan clases nuevas.';
   }
 }
+
+/**
+ * El aviso de AVISAR_Y_LIBERAR (I-034). Con una baja ya programada la clienta sigue teniendo cuota: su clase fija llega
+ * hasta `vigenteHasta` y en `liberarDesde` solo caen las reservas posteriores. Sin baja programada, el fin es `liberarDesde`.
+ * Las dos fechas llegan ya escritas como las lee ella.
+ */
+export function avisoClaseFijaSinCuota(e: { liberarDesde: string; vigenteHasta: string | null }): { hasta: string; cierre: string } {
+  if (e.vigenteHasta) {
+    return {
+      hasta: e.vigenteHasta,
+      cierre: `Hasta ese día la conservas. Si no renuevas antes del ${e.liberarDesde}, ese día se cancelan las reservas posteriores, sin penalización.`,
+    };
+  }
+  return {
+    hasta: e.liberarDesde,
+    cierre: 'Tu plan ya no está activo: si lo renuevas antes, la conservas; si no, se cancelan sus clases, sin penalización.',
+  };
+}

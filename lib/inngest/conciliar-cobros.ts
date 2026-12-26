@@ -27,6 +27,7 @@
 // Si C-1(1) sigue sin cerrarse, revisar si el webhook es realmente viable
 // antes de volver a espaciar.
 // ─────────────────────────────────────────────────────────────────────────────
+import { reintentarVueltasPendientes } from '../billing/volver-plan-anterior.ts';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 import { inngest } from './client.ts';
@@ -857,7 +858,15 @@ export const conciliarCobrosVigilancia = inngest.createFunction(
       return { sinFactura: await vigilarRecibosCobradosSinFactura(admin) };
     });
 
-    return { cobros, facturacion, facturasSinSellar };
+    // I-126: diferencias de cambio de plan que esperaban a otro cobro. Paso aparte: recorre todos los estudios, también
+    // los que no tienen Stripe o están suspendidos.
+    const vueltasDePlan = await step.run('vueltas-de-plan-pendientes', async () => {
+      const admin = getSupabaseAdmin();
+      if (!admin) return { skipped: 'sin service-role' };
+      return reintentarVueltasPendientes(admin);
+    });
+
+    return { cobros, facturacion, facturasSinSellar, vueltasDePlan };
   },
 );
 
