@@ -395,7 +395,7 @@ function HorarioDeSilencio({ form, setForm }: { form: Credenciales; setForm: (f:
           {hora('silencioHasta', 'Hasta', SILENCIO_POR_DEFECTO.hasta)}
         </div>
       )}
-      <p className="text-sm text-muted-foreground text-pretty">Hora de Madrid. Si al terminar el silencio ya fuera tarde para la clase, el recordatorio se envía igual. El correo y los avisos de la app no cambian.</p>
+      <p className="text-sm text-muted-foreground text-pretty">Hora de Madrid. Excepción: si la clase empieza menos de unas 2 horas y cuarto después de acabar el silencio (con el aviso corto de 1 hora), el recordatorio se envía en el momento, aunque sea de noche. Con la misma hora en «Desde» y «Hasta» no hay silencio. El correo y los avisos de la app no cambian.</p>
     </section>
   );
 }

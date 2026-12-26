@@ -122,5 +122,5 @@ El webhook reconoce el estudio por la columna `integraciones.phone_number_id`. U
 
 - Solo altas hechas con Meta y solo el WhatsApp de un recordatorio **atrasado** (la reserva llegó tarde o no se pudo mandar a su hora). El que sale a su hora, el correo, el aviso al móvil y los demás mensajes de WhatsApp no cambian.
 - Por defecto de 22:00 a 08:00 (hora de Madrid). Cada estudio cambia las horas o lo quita en el cajón de WhatsApp. Con la misma hora de inicio y fin no hay silencio.
-- **Excepción por urgencia:** si al acabar el silencio el recordatorio ya no llegaría con al menos una hora de margen, se envía en el momento, aunque sea de noche.
+- **Excepción por urgencia:** el atrasado solo espera si una hora después de acabar el silencio sigue en plazo, y el plazo se cierra antes de la clase según el aviso corto (con 1 hora, 1 h 15). Con los ajustes de serie (fin a las 08:00), las clases hasta las 10:15 se avisan en el momento, aunque sea de noche.
 
