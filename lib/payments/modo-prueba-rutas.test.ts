@@ -4,8 +4,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { bloqueoPorModoPrueba } from "./modo-prueba.ts";
 
-// Ni cobros a alumnas: la suscripción de Tentare, sus packs y el sandbox de Payments.
-const NO_COBRAN_A_ALUMNAS = [/^app\/api\/billing\//, /^lib\/billing\/mi-suscripcion\//, /^lib\/asistente\//, /^app\/api\/payments\/sandbox\//, /stripe-mock-arnes/];
+// Ni cobros a alumnas: la suscripción de Tentare, sus packs y los pagos con la clave de prueba de Payments.
+const NO_COBRAN_A_ALUMNAS = [/^app\/api\/billing\//, /^lib\/billing\/mi-suscripcion\//, /^lib\/asistente\//, /^app\/api\/payments\/sandbox\//, /stripe-mock-arnes/, /^lib\/payments\/pago-prueba\.ts$/];
 
 function ficheros(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -21,7 +21,11 @@ test("todo fichero que abre un cobro a una alumna mira el modo de prueba", () =>
   );
   assert.ok(cobran.length >= 7, cobran.join(", "));
   const sinMirar = cobran.filter((f) => !/bloqueoPorModoPrueba|pagos_modo_prueba/.test(readFileSync(f, "utf8")));
-  assert.deepEqual(sinMirar, []);
+  // El datáfono se corta en la puerta de empezar un cobro (Stripe y SumUp), no en el contexto que también usan
+  // las devoluciones y la consulta de un cobro ya empezado.
+  assert.deepEqual(sinMirar, ["lib/pos/terminal.ts"]);
+  const puerta = readFileSync("lib/pos/cobro-del-estudio.ts", "utf8").split("export async function prepararCobroNuevo")[1];
+  assert.ok(puerta.split("export async function")[0].includes("bloqueoPorModoPrueba"));
 });
 
 test("con el modo activado, o sin poder leerlo, no se cobra", async () => {

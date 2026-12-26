@@ -21,8 +21,9 @@ test("las claves de prueba solo valen las tres juntas y todas de prueba", () => 
 });
 
 test("no se activa mientras algún cobro no respete el modo, ni sin claves", () => {
-  assert.equal(COBROS_RESPETAN_MODO_PRUEBA, false);
-  assert.match(motivoParaNoActivar(clavesPrueba(BUENAS))!, /preparando/);
+  // Los caminos de cobro los vigila `modo-prueba-rutas.test.ts`; por eso ya se puede activar.
+  assert.equal(COBROS_RESPETAN_MODO_PRUEBA, true);
+  assert.match(motivoParaNoActivar(clavesPrueba(BUENAS), false)!, /preparando/);
   assert.match(motivoParaNoActivar(null, true)!, /claves/);
   assert.equal(motivoParaNoActivar(clavesPrueba(BUENAS), true), null);
 });

@@ -1,11 +1,10 @@
 import { modoDeClave } from "../billing/modo-stripe.ts";
 
 /**
- * Los cobros todavía no saben usar las claves de prueba. Mientras sea `false` el modo NO se puede activar: un aviso de
- * «no se cobra de verdad» con un solo camino que aún cobre de verdad sería peor que no tener el modo.
- * Se pasa a `true` cuando cada ruta que crea un cobro respete el modo, con su test.
+ * Todos los caminos que cobran a una alumna respetan el modo (lo vigila `modo-prueba-rutas.test.ts`). Si se añade uno
+ * que no pueda hacerlo, vuelve a `false`: un «no se cobra de verdad» con un camino que sí cobra es peor que no tenerlo.
  */
-export const COBROS_RESPETAN_MODO_PRUEBA = false;
+export const COBROS_RESPETAN_MODO_PRUEBA = true;
 
 export interface ClavesPrueba {
   secreta: string;

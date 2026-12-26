@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface Estado { activo: boolean; motivo: string | null; puedeCambiar: boolean }
 
@@ -55,8 +55,8 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
         <span>
           <span className="block font-medium">Activar modo de prueba</span>
           <span className="block text-muted-foreground">
-            Pagas con tarjetas de prueba y no se hace ningún cobro real. Mientras esté activado, tus alumnas tampoco
-            pueden pagar de verdad.
+            Prueba el pago de tus tarifas con tarjetas de prueba. Mientras esté activado no se hace ningún cobro real:
+            tus alumnas no pueden pagar con tarjeta ni Bizum, y las renovaciones esperan.
           </span>
         </span>
       </label>
@@ -74,6 +74,83 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
       >
         {guardando ? "Guardando…" : "Guardar"}
       </button>
+      {estado.activo && <PagoPrueba pedir={pedir} propietario={estado.puedeCambiar} />}
+    </div>
+  );
+}
+
+interface Pruebas {
+  tarifas: { id: string; nombre: string; precio: number }[];
+  pedidos: { id: string; importe_centimos: number; estado: "PENDIENTE" | "PAGADO" | "RECHAZADO"; creado_en: string }[];
+}
+const ESTADOS = { PENDIENTE: "Sin confirmar", PAGADO: "Aceptado", RECHAZADO: "Rechazado" };
+const euros = (n: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n);
+
+function PagoPrueba({ pedir, propietario }: { pedir: <T>(url: string, init?: RequestInit) => Promise<T>; propietario: boolean }) {
+  const [datos, setDatos] = useState<Pruebas | null>(null);
+  const [plan, setPlan] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [abriendo, setAbriendo] = useState(false);
+  const leer = useCallback(
+    () => pedir<Pruebas>("/api/payments/sandbox/pedido").then(setDatos).catch(() => setAviso("No se pudieron leer las pruebas.")),
+    [pedir],
+  );
+  useEffect(() => {
+    void leer();
+  }, [leer]);
+
+  async function pagar() {
+    setAbriendo(true);
+    setAviso(null);
+    try {
+      const r = await pedir<{ url: string }>("/api/payments/sandbox/pedido", { method: "POST", body: JSON.stringify({ planId: plan }) });
+      window.location.assign(r.url);
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : "No se pudo abrir el pago de prueba.");
+      setAbriendo(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-border p-4">
+      <p role="status" className="text-sm font-medium">Modo de prueba. No se hará ningún cobro real.</p>
+      <label className="block text-sm">
+        Tarifa a probar
+        <select className="mt-1 min-h-11 w-full rounded-lg border border-border bg-background px-3" value={plan} onChange={(e) => setPlan(e.target.value)}>
+          <option value="">Elige una tarifa</option>
+          {datos?.tarifas.map((t) => (
+            <option key={t.id} value={t.id}>{t.nombre} · {euros(Number(t.precio))}</option>
+          ))}
+        </select>
+      </label>
+      <p className="text-sm text-muted-foreground">
+        Tarjetas de prueba: 4242 4242 4242 4242 (aceptada), 4000 0000 0000 0002 (rechazada), 4000 0025 0000 3155 (pide
+        verificación). Cualquier fecha futura y cualquier CVC.
+      </p>
+      {aviso && <p role="alert" className="text-sm text-destructive">{aviso}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="min-h-11 rounded-full bg-foreground px-4 text-sm font-medium text-background disabled:opacity-40"
+          disabled={!propietario || !plan || abriendo}
+          onClick={() => void pagar()}
+        >
+          {abriendo ? "Abriendo…" : "Pagar con tarjeta de prueba"}
+        </button>
+        <button type="button" className="min-h-11 rounded-full border border-border px-4 text-sm" onClick={() => void leer()}>
+          Actualizar resultados
+        </button>
+      </div>
+      {!!datos?.pedidos.length && (
+        <ul className="text-sm">
+          {datos.pedidos.map((p) => (
+            <li key={p.id} className="flex justify-between gap-2 border-b border-border py-2 last:border-0">
+              <span>{new Date(p.creado_en).toLocaleString("es-ES")} · {euros(p.importe_centimos / 100)}</span>
+              <span className="font-medium">{ESTADOS[p.estado]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

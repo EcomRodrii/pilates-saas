@@ -1,8 +1,12 @@
 # Modo de prueba en Tentare Payments, igual que Shopify (26-dic-2026)
 
-Hecho (rama `claude/modo-prueba`, sin probar contra base real): columnas, interruptor cerrado y su sección en Payments.
-Con el modo activo, ningún camino cobra dinero real (un test lo vigila). Falta: comprar y pagar con las claves de prueba
-(checkout y su webhook) y sacar lo comprado así de cifras y facturas. Hasta entonces no se puede activar.
+Hecho (rama `claude/modo-prueba`, sin probar contra base real ni Stripe): interruptor, cobros parados, pago de prueba y
+webhook. Lo que sigue a «Fuente» es el diseño completo; la primera versión es más corta.
+
+**Primera versión (decidida el 26-dic): solo el pago.** Con el modo activo, ningún camino cobra dinero real (un test lo
+vigila) y el propietario prueba el pago de una tarifa en la página de Stripe en modo test (aceptado, rechazado, 3DS).
+No crea recibos, cuotas, reservas ni correos, así que no hay nada que sacar de cifras ni facturas. Reservar con una
+compra de prueba queda fuera.
 
 Fuente: help.shopify.com/es/manual/payments/shopify-payments/testing-shopify-payments
 
@@ -43,8 +47,6 @@ Sustituye a la sección actual «Probar un pago» (dos cargos fijos de 59 €).
 - Idempotente por cuenta y evento (`pagos_prueba_eventos`). No toca recibos, cuotas, créditos, reservas, aforo, correos
   ni contabilidad.
 - Antes de desplegar: aplicar la migración `20261226180000`. No probar con Stripe hasta que la dirección exista.
-- Falta: crear el pedido sintético desde el checkout y enseñar su resultado. Hasta entonces el webhook no anota nada.
-
-Nota: la compra de prueba que además dé cuota para reservar (bolsas, créditos) sigue sin diseñar en detalle; con las
-tablas aparte, necesita su propio camino y no puede usar el saldo ni el aforo reales.
-
+- El pedido lo crea `POST /api/payments/sandbox/pedido`. El resultado se ve en Tentare Payments cuando llega el
+  webhook: hasta que esté desplegado y configurado, queda «Sin confirmar».
+- Los cobros SEPA por remesa y los pagos en efectivo no pasan por Stripe y el modo no los toca.
