@@ -1,5 +1,6 @@
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import './marco-acceso.css';
+import './fondo-acceso.css';
 
 // Marco de las pantallas de invitación y de acceso, con el diseño del panel y de Tentare Manager.
 // `.panel-app[data-shell-nuevo]` da las variables `--pn-*` y remapea las de Tailwind, así que los

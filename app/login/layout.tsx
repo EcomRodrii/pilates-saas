@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import '@/components/auth/fondo-acceso.css';
 
 // /login es de cliente y no puede exportar metadatos: van aquí. Sin indexar
 // (NOINDEX_PROPIO, lib/seo/no-indexables.ts): es la puerta del panel, no
