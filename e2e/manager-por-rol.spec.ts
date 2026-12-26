@@ -18,7 +18,7 @@ test.describe.configure({ timeout: 240_000 });
 const NOMBRE = 'María de los Ángeles Fernández-Villaverde Santamaría';
 const LARGA = { tipo: 'Reformer avanzado con suspensión y movilidad', sala: 'Sala grande de la planta de arriba' };
 const COMUNES = ['hoy', 'agenda', 'clase/c-ahora', 'clase/c-futura', 'clientes', 'clientes/s1', 'buscar', 'mas', 'ajustes'];
-const DEL_EQUIPO = ['por-aprobar', 'renovar'];
+const DEL_EQUIPO = ['por-aprobar', 'renovar', 'membresias'];
 
 const ROLES: Array<{ rol: Rol; pantallas: string[] }> = [
   { rol: 'PROPIETARIO', pantallas: [...COMUNES, ...DEL_EQUIPO, 'equipo', 'equipo/m1', 'cobros', 'informes'] },
@@ -81,7 +81,7 @@ for (const { rol, pantallas } of ROLES) {
 
     // 1. La barra, con el dedo.
     await abrir(page, 'hoy');
-    for (const [seccion, ruta] of [['Agenda', 'agenda'], ['Clientes', 'clientes'], ['Más', 'mas']] as const) {
+    for (const [seccion, ruta] of [[equipo ? 'Calendario' : 'Agenda', 'agenda'], ['Clientes', 'clientes'], ['Más', 'mas']] as const) {
       await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: seccion }).tap();
       await expect(page).toHaveURL(new RegExp(`${direccion(ruta)}$`));
     }

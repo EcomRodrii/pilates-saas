@@ -236,7 +236,7 @@ a.gm-boton { color: var(--pn-boton-texto); }
 
 .gm-nota { margin: 0; padding: 0 calc(var(--gm-margen) + 0.25rem) 0.75rem; font-size: var(--gm-detalle); color: var(--pn-texto-2); }
 .gm-nota[data-error] { color: var(--pn-peligro-lleno); font-weight: var(--pn-peso-medio); }
-.gm-pie { margin: 0.75rem calc(var(--gm-margen) + 0.25rem) 0; font-size: var(--gm-detalle); color: var(--pn-texto-3); }
+.gm-pie { margin: 0.75rem calc(var(--gm-margen) + 0.25rem) 0; font-size: 0.8125rem; text-align: center; color: var(--pn-texto-3); }
 
 .gm-vacio {
   display: grid;
@@ -303,6 +303,9 @@ a.gm-boton { color: var(--pn-boton-texto); }
   text-align: left;
 }
 .gm-lista[data-plana] .gm-fila { padding: 0.75rem var(--gm-margen); }
+/* Las de Configuración: una línea con su icono, más juntas que las de una lista con detalle. */
+.gm-lista[data-plana] .gm-fila-ajuste { min-height: 3rem; padding-block: 0.375rem; }
+.gm-fila-ajuste:not([data-peligro]) > svg:first-child { color: var(--pn-texto-2); }
 .gm-fila-boton { cursor: pointer; transition: background-color var(--pn-dur-100) var(--pn-ease); }
 .gm-fila-boton:active, a.gm-fila:active { background: var(--pn-superficie-2); }
 /* Una fila a lo ancho no encoge al pulsarla (el panel encoge sus botones): solo cambia de fondo. */
@@ -323,6 +326,8 @@ a.gm-boton { color: var(--pn-boton-texto); }
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+/* El título con su etiqueta al lado; el detalle, debajo y a todo el ancho. */
+.gm-fila-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
 .gm-fila-detalle { font-size: var(--gm-detalle); line-height: 1.35; color: var(--pn-texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-fila-detalle[data-entero] { white-space: normal; }
 .gm-fila-dato { flex-shrink: 0; max-width: 45%; font-size: var(--gm-detalle); color: var(--pn-texto-3); text-align: right; }
@@ -652,21 +657,14 @@ button.gm-portada-estudio { cursor: pointer; }
   transition: background-color var(--pn-dur-150) var(--pn-ease);
 }
 .gm-menu-fila > svg:first-child { flex-shrink: 0; color: var(--gm-sobre-negro-2); }
-.gm-menu-fila:is(:active, [aria-pressed='true']) { background: var(--gm-menu-elegido); }
-.gm-menu-fila[aria-pressed='true'] > svg { color: var(--gm-sobre-negro); }
+/* Elegida: la sede en la que se está o, en las secciones, de la que se viene. */
+.gm-menu-fila:is(:active, [aria-pressed='true'], [aria-current]) { background: var(--gm-menu-elegido); }
+.gm-menu-fila:is([aria-pressed='true'], [aria-current]) > svg { color: var(--gm-sobre-negro); }
 .gm-menu-fila:disabled { cursor: default; }
 .gm-menu-fila[aria-busy] { opacity: 0.6; }
 .gm-menu-fila .gm-iniciales[data-cuadrada] { width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; margin-inline: -0.25rem; font-size: 0.6875rem; background: color-mix(in srgb, var(--pn-boton-texto) 18%, var(--shell-marco)); }
 .gm-menu-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .gm-menu-detalle { display: block; font-size: var(--gm-detalle); font-weight: var(--pn-peso-normal); color: var(--gm-sobre-negro-2); }
-.gm-menu-aviso { flex-shrink: 0; font-size: var(--gm-detalle); font-weight: var(--pn-peso-normal); color: var(--gm-sobre-negro-2); }
-.gm-menu-flecha { flex-shrink: 0; color: var(--gm-sobre-negro-2); transition: rotate var(--pn-dur-300) var(--pn-ease-out-emphasized); }
-.gm-menu-fila[aria-expanded='true'] .gm-menu-flecha { rotate: 180deg; }
-/* Las otras vistas de una sección se abren debajo de ella, alineadas con su nombre. */
-.gm-menu-vistas { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--pn-dur-300) var(--pn-ease-out-emphasized), opacity var(--pn-dur-200) var(--pn-ease); }
-.gm-menu-vistas[data-abierta] { grid-template-rows: 1fr; opacity: 1; }
-.gm-menu-vistas > ul { min-height: 0; overflow: hidden; list-style: none; margin: 0; padding: 0; }
-.gm-menu-vistas .gm-menu-fila { padding-left: 3.25rem; font-weight: var(--pn-peso-normal); }
 .gm-menu .gm-nota { color: var(--gm-sobre-negro-2); }
 .gm-menu .gm-nota[data-error] { color: var(--pn-peligro-fondo); }
 
@@ -765,6 +763,11 @@ button.gm-portada-estudio { cursor: pointer; }
 .gm-hoja-lista { list-style: none; margin: 0.25rem 0.75rem 0.5rem; padding: 0.25rem 0; border-radius: 1.25rem; background: color-mix(in srgb, var(--pn-superficie) 62%, transparent); }
 .gm-hoja-lista > li { display: flex; align-items: center; gap: 0.75rem; min-height: var(--gm-fila); padding: 0.5rem 0.875rem; }
 .gm-hoja-lista > li + li { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pn-texto) 7%, transparent); }
+/* Una ficha corta: qué es, a la izquierda; cuánto, a la derecha. */
+.gm-ficha { margin: 0.25rem 0.75rem 0.5rem; padding: 0.375rem 0; border-radius: 1.25rem; background: color-mix(in srgb, var(--pn-superficie) 62%, transparent); }
+.gm-ficha > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4375rem 0.875rem; }
+.gm-ficha dt { flex-shrink: 0; color: var(--pn-texto-2); }
+.gm-ficha dd { margin: 0; min-width: 0; text-align: right; font-weight: var(--pn-peso-boton); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* Las tres que no suben desde abajo aparecen en su sitio. Se funde la pieza de cristal, no el diálogo: con el
    diálogo a media opacidad, el cristal no vería la pantalla de detrás hasta terminar. */
@@ -889,7 +892,10 @@ button.gm-portada-estudio { cursor: pointer; }
 
 .gm-tarjetas { list-style: none; margin: 0.25rem var(--gm-margen) 1.5rem; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .gm-tarjeta { padding: 1.125rem 1.25rem; border: 1px solid var(--pn-borde); border-radius: var(--gm-r-tarjeta); background: var(--pn-superficie); box-shadow: var(--pn-sombra-tarjeta); }
-.gm-tarjeta-cifra { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.gm-tarjeta-cifra { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+/* La tarjeta entera es el enlace; el nombre es solo el de su cifra. */
+.gm-tarjeta-enlace::before { content: ''; position: absolute; inset: 0; border-radius: inherit; transition: background-color var(--pn-dur-100) var(--pn-ease); }
+.gm-tarjeta-enlace:active::before { background: color-mix(in srgb, var(--pn-texto) 4%, transparent); }
 .gm-tarjeta-texto { min-width: 0; }
 .panel-app.gm[data-shell-nuevo] .gm-tarjeta-etiqueta { margin: 0; font-size: 0.9375rem; line-height: 1.3; font-weight: var(--pn-peso-normal); letter-spacing: var(--pn-tracking); color: var(--pn-texto-3); }
 .gm-tarjeta-numero { margin: 0.125rem 0 0; font-size: 1.5rem; line-height: 1.2; font-weight: var(--pn-peso-titulo); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -1022,6 +1028,29 @@ button.gm-portada-estudio { cursor: pointer; }
 }
 .panel-app.gm[data-shell-nuevo]:not(.dark) .gm-campo.gm-campo :is(select, input, textarea):disabled { color: var(--pn-texto-3); }
 .gm-campo input::-webkit-date-and-time-value { text-align: left; }
+/* El horario: el día, de qué hora a qué hora y si abre. En 320 px las horas caben al lado del día más largo. */
+.gm-lista[data-plana] .gm-dia-horario { min-height: 3.5rem; padding-block: 0.375rem; gap: 0.5rem; }
+.gm-dia-horario > .gm-fila-titulo { flex: 1; min-width: 0; }
+.gm-horas { display: flex; align-items: center; gap: 0.25rem; margin-right: 0.25rem; color: var(--pn-texto-3); font-variant-numeric: tabular-nums; }
+.panel-app.gm[data-shell-nuevo]:not(.dark) .gm-horas.gm-horas input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 3.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--gm-r-mosaico);
+  background: var(--pn-superficie-2);
+  box-shadow: none;
+  color: var(--pn-texto);
+  font: inherit;
+  font-size: max(16px, 1rem);
+  text-align: center;
+}
+.gm-horas input::-webkit-calendar-picker-indicator { display: none; }
+.gm-horas input::-webkit-date-and-time-value { text-align: center; }
+.gm-horas input::-webkit-datetime-edit { padding: 0 0 0 0.5rem; }
+.gm-fila-detalle[data-error] { color: var(--pn-peligro-lleno); }
 /* Un sí o un no dentro del formulario: el texto a un lado y el interruptor al otro. */
 .gm-campo[data-interruptor] { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 1rem; color: var(--pn-texto); }
 .gm-formulario-pie { display: grid; gap: 0.5rem; padding: 0.75rem var(--gm-margen); }

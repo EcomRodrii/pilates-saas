@@ -1,19 +1,19 @@
 'use client';
 
 // Cobros en Tentare Manager, para la propietaria: lo que ha entrado este mes, quién debe y lo último cobrado.
-// Cobrar, marcar y devolver se hace en las pantallas de Cobros del panel, a un toque. Nada se guarda en el móvil.
+// Se llega desde las cifras de «Hoy» y de Informes: no es una sección del menú. Cobrar una deuda abre la pantalla del panel;
+// facturas, devoluciones y cierre, en el ordenador. Nada se guarda en el móvil.
 
 import { useCallback, useState } from 'react';
-import { ChevronRight, Plus, UserRound, Wallet } from 'lucide-react';
-import Link, { useRouter } from './enlace';
+import { ChevronRight, UserRound, Wallet } from 'lucide-react';
+import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { Fallo } from './use-servidor';
-import { AvisoLectura, Cabecera, Datos, Enlaces, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import { AvisoLectura, Cabecera, Datos, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { CargandoNegocio } from './CargandoNegocio';
 import { Comparado, GraficaDias } from './graficas';
 import { HojaAcciones } from './hojas';
 import { SoloSi } from './SoloSi';
-import { seccionesDelEstudio } from './pestanas';
 import { EMPUJE } from './recorrido';
 import { leerCobros, type CobrosNegocio } from '@/lib/gestion/cliente-negocio';
 import { TEXTO_ESTADO, textoMetodo, type DeudaCliente } from '@/lib/gestion/negocio-reglas';
@@ -35,10 +35,7 @@ function CobrosDelEstudio() {
   const reintentar = () => void refrescar();
   return (
     <Pantalla>
-      <Cabecera
-        titulo="Cobros" secciones={seccionesDelEstudio(sesion)}
-        accion={<Link href="/cobros?nuevo=cobro" transitionTypes={EMPUJE} className="gm-icono" aria-label="Cobrar"><Plus aria-hidden size={22} /></Link>}
-      />
+      <Cabecera atras titulo="Cobros" />
       {datos ? <><AvisoLectura error={error} leidoEn={leidoEn} alReintentar={reintentar} /><Contenido datos={datos} /></>
         : error ? <Fallo error={error} reintentar={reintentar} /> : <CargandoNegocio />}
     </Pantalla>
@@ -111,16 +108,6 @@ function Contenido({ datos }: { datos: CobrosNegocio }) {
           ))}
         </Seccion>
       )}
-
-      <Enlaces
-        titulo="Gestionar"
-        a={[
-          { href: '/cobros?tab=deudas', texto: 'Cobrar lo pendiente', detalle: 'Marcar pagado, reintentar o mandar el enlace de pago' },
-          { href: '/cobros?tab=cobrado', texto: 'Cobros y devoluciones' },
-          { href: '/cobros?tab=facturas', texto: 'Facturas' },
-          { href: '/cierre', texto: 'Cierre de año' },
-        ]}
-      />
 
       <HojaAcciones
         abierta={deuda !== null}

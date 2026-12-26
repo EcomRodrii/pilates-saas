@@ -8,12 +8,12 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { accionCierre, lineaCierre, repartirCierres, type CierreGuardado } from '@/lib/cierres/quitar-cierre';
 import { consecuenciasDelCierre, textoTrasCerrar } from '@/lib/cierres/dias-de-cierre';
 import { hayCambios as formularioCambiado, sincronizarFormulario } from '@/lib/configuracion/formulario-sincronizado';
+import { copiarDia, DIAS_SEMANA as DIAS, falloDelHorario, formAHorario, horarioAForm, NOMBRES_DIA, type FilaHorario } from '@/lib/configuracion/horario-semana';
 import { rangoDeFechas } from '@/lib/configuracion/resumenes';
 import { Toggle, btnSecondary, inputCls } from '@/components/configuracion/estilos';
 import { BarraGuardar } from '@/components/configuracion/shell/barra-guardar';
 import type { PropsFormularioCajon } from '@/components/configuracion/shell/cajon-ajuste';
 import { Campo } from '@/components/configuracion/formulario-estudio';
-import type { DiaHorario } from '@/lib/types';
 
 // Los cajones «Horario» y «Cerrar el centro» de Mi estudio.
 //
@@ -21,45 +21,7 @@ import type { DiaHorario } from '@/lib/types';
 // SÍ trabajara ese día — porque no había ningún dato de horario real por día que
 // cruzar (ver lib/calendario-columnas.ts, campo `cerrado`). El horario es ese
 // dato.
-//
-// Convención local de esta UI: 0=lunes..6=domingo (igual que vista-semana.tsx y
-// lib/calendario-columnas.ts). `DiaHorario.diaSemana` de la BD usa EXTRACT(DOW),
-// 0=domingo..6=sábado — la conversión vive solo aquí, en los bordes.
-const NOMBRES_DIA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const DIA_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-const DIAS = [0, 1, 2, 3, 4, 5, 6];
-
-const diaSemanaALocal = (d: number) => (d + 6) % 7;
-const localADiaSemana = (l: number) => (l + 1) % 7;
-
-interface FilaHorario {
-  abierto: boolean;
-  horaApertura: string; // 'HH:MM', para <input type="time">
-  horaCierre: string;
-}
-
-/** Un día por clave ('0' = lunes): así lo compara y lo sincroniza formulario-sincronizado.ts. */
-type FormHorario = Record<string, FilaHorario>;
-
-const FILA_DEFAULT: FilaHorario = { abierto: true, horaApertura: '08:00', horaCierre: '22:00' };
-
-const aHHMM = (t: string | null) => (t ? t.slice(0, 5) : FILA_DEFAULT.horaApertura);
-
-function horarioAForm(horario: DiaHorario[] | undefined): FormHorario {
-  const porLocal = new Map(horario?.map(h => [diaSemanaALocal(h.diaSemana), h]));
-  return Object.fromEntries(DIAS.map(local => {
-    const h = porLocal.get(local);
-    const fila = !h ? { ...FILA_DEFAULT }
-      : h.abierto ? { abierto: true, horaApertura: aHHMM(h.horaApertura), horaCierre: aHHMM(h.horaCierre) }
-      : { abierto: false, horaApertura: FILA_DEFAULT.horaApertura, horaCierre: FILA_DEFAULT.horaCierre };
-    return [String(local), fila];
-  }));
-}
-
-function minutos(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-}
 
 // ⚠️ Las dos horas van en la MISMA línea que el día a cualquier anchura: hasta el
 // 15-sep bajaban a la suya por debajo de `@lg/config` (32 rem), que es más ancho
@@ -88,25 +50,12 @@ export function FormHorario({ onGuardado }: PropsFormularioCajon) {
   const cambiar = (local: number, cambios: Partial<FilaHorario>) =>
     setForm(f => ({ ...f, [local]: { ...f[String(local)], ...cambios } }));
   const copiar = (desde: number, a: readonly number[]) =>
-    setForm(f => ({ ...f, ...Object.fromEntries(a.map(l => [String(l), { ...f[String(desde)] }])) }));
+    setForm(f => copiarDia(f, desde, a));
 
-  const malo = DIAS.find(l => {
-    const f = fila(l);
-    return f.abierto && (!f.horaApertura || !f.horaCierre || minutos(f.horaApertura) >= minutos(f.horaCierre));
-  });
-  const bloqueo = malo === undefined ? null : `${NOMBRES_DIA[malo]}: la hora de cierre tiene que ser posterior a la de apertura.`;
+  const bloqueo = falloDelHorario(form);
 
   async function alGuardar() {
-    const dias: DiaHorario[] = DIAS.map(local => {
-      const f = fila(local);
-      return {
-        diaSemana: localADiaSemana(local),
-        abierto: f.abierto,
-        horaApertura: f.abierto ? `${f.horaApertura}:00` : null,
-        horaCierre: f.abierto ? `${f.horaCierre}:00` : null,
-      };
-    });
-    const res = await updateHorarioEstudio(dias);
+    const res = await updateHorarioEstudio(formAHorario(form));
     if (!res.ok) return res.error;
     onGuardado('Horario guardado');
     return null;

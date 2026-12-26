@@ -1,14 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cabeDeLado, json, montar, UA_IPHONE, type Rol } from './manager-sembrado';
 import { ir, montar as montarPanel, STUDIO_ID } from './panel-sembrado';
-import { menuDelEquipo, MENU_DE_SERIE } from '../lib/gestion/menu-panel';
 
 // En un teléfono, `admin.tentare.app` ES Tentare Manager, en las direcciones de siempre (`lib/gestion/direcciones.ts`):
 //
 //   1. Una dirección del panel pinta su pantalla de Manager y no cambia; recargar y «atrás» se quedan en ella.
 //   2. Lo que pedía quien enlazó no se pierde: una clase, un día, una clase nueva, un cliente nuevo, una decisión.
 //   3. Un estudio nuevo entra por su bienvenida y, hasta la primera reserva, «Hoy» lleva a acabar de montarlo.
-//   4. Lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve por donde se vino.
+//   4. Lo que Manager no tiene no se ofrece; si un enlace lleva allí, lo pone el panel con la misma barra, y se vuelve.
 //   5. Recepción cobra sin ver el negocio.
 //   6. En el ordenador, el panel de siempre; y la dirección de una clase abre su calendario.
 //
@@ -86,11 +85,11 @@ test('un estudio nuevo: entra por su bienvenida y, hasta la primera reserva, «H
 test('lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve por donde se vino', async ({ page }) => {
   await montarPanel(page);
   await montar(page, { rol: 'PROPIETARIO', qrAcceso: true, sobreElPanel: { studioId: STUDIO_ID } });
-  await page.goto('/manager/mas');
-  await expect(page.getByRole('heading', { name: 'Más', level: 1 })).toBeAttached({ timeout: 60_000 });
-  await page.getByRole('link', { name: 'Configuración' }).tap();
+  await page.route((u) => u.pathname === '/api/mensajeria/conversaciones', (r) => json(r, { conversaciones: [{ sin_leer: true }, { sin_leer: false }] }));
+  await page.goto('/dashboard');
+  await page.getByRole('link', { name: '1 conversación sin leer' }).tap({ timeout: 60_000 });
 
-  await expect(page).toHaveURL(/\/configuracion/, { timeout: 60_000 });
+  await expect(page).toHaveURL(/\/mensajeria$/, { timeout: 60_000 });
   await expect(panelDeAntes(page)).toBeVisible({ timeout: 60_000 });
   const barra = page.getByRole('navigation', { name: 'Secciones' });
   await expect(barra).toHaveCount(1);
@@ -99,11 +98,11 @@ test('lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve p
   expect(await barra.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/dashboard', '/calendario', '/clientas', '/manager/mas']);
   await expect(barra.getByRole('link', { name: 'Más' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('aside[data-panel-menu]:visible'), 'el menú del ordenador').toHaveCount(0);
-  await cabeDeLado(page, 'configuración');
+  await cabeDeLado(page, 'mensajes');
 
   await page.getByRole('button', { name: 'Atrás', exact: true }).tap();
-  await expect(page.getByRole('heading', { name: 'Más', level: 1 })).toBeAttached({ timeout: 60_000 });
-  await expect(page).toHaveURL(/\/manager\/mas$/);
+  await expect(hoy(page)).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test('«Hoy» dice lo que decía el Inicio: una integración caída y el acuerdo por aceptar, solo a la propietaria', async ({ page }) => {
@@ -123,11 +122,21 @@ test('«Hoy» dice lo que decía el Inicio: una integración caída y el acuerdo
   await expect(caja).toHaveCount(0);
 });
 
-// Lo que Manager no tiene, sección a sección: todas las del menú, con la barra debajo y sin nada que se salga.
-const DEL_PANEL = [...new Set(menuDelEquipo({ rol: 'PROPIETARIO', estudio: MENU_DE_SERIE, enApp: false })
-  .flatMap((g) => g.secciones.map((x) => x.href)).filter((h) => !h.startsWith('/manager/')).map((h) => h.split('?')[0].slice(1)))];
+// Un token caducado o mala red no devuelven el diseño antiguo.
+test('sin poder leer los ajustes del estudio sale el mismo panel, no el de antes', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { error: 'No autorizado' }, 401));
+  await ir(page, 'festivos');
+  await expect(panelDeAntes(page)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('navigation', { name: 'Secciones' })).toBeVisible();
+  await expect(page.locator('.panel-app[data-shell-nuevo]')).toBeVisible();
+});
+
+// A donde llevan los avisos y los correos y Manager no tiene: con la barra debajo y sin nada que se salga.
+const DEL_PANEL = ['rendimiento', 'citas', 'mensajeria', 'productos?tab=estadisticas', 'apps', 'configuracion?tab=avisos', 'festivos', 'migracion'];
 for (const [i, rutas] of [DEL_PANEL.filter((_, n) => n % 2 === 0), DEL_PANEL.filter((_, n) => n % 2 === 1)].entries()) {
-  test(`las secciones del panel caben en el teléfono con la misma barra (${i + 1} de 2)`, async ({ page }) => {
+  test(`las pantallas del panel caben en el teléfono con la misma barra (${i + 1} de 2)`, async ({ page }) => {
     expect(rutas.length).toBeGreaterThan(3);
     await montarPanel(page);
     await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
@@ -207,5 +216,13 @@ test.describe('en el ordenador', () => {
     await expect(page.locator('.gm-barra-fija:visible')).toHaveCount(0);
     const r = await page.request.get('/calendario/clase/abc', { maxRedirects: 0 });
     expect(new URL(r.headers().location, 'http://localhost').search).toBe('?sesion=abc');
+  });
+
+  test('sin poder leer los ajustes del estudio sale el panel vigente, no el de antes', async ({ page }) => {
+    await montarPanel(page);
+    await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { error: 'No autorizado' }, 401));
+    await ir(page, 'festivos');
+    await expect(page.locator('.panel-app[data-shell-nuevo]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('aside[data-panel-menu]')).toBeVisible();
   });
 });

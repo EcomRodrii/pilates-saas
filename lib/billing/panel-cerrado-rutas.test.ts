@@ -35,6 +35,7 @@ const RUTAS: Record<string, { cuerpo: unknown; quien: readonly Rol[] }> = {
   'integrations/kisi/abrir': { cuerpo: { reservaId: 'r-1' }, quien: EQUIPO },
   'gestion/negocio': { cuerpo: { que: 'cobros' }, quien: ['PROPIETARIO'] },
   'gestion/cliente': { cuerpo: { accion: 'opciones' }, quien: EQUIPO },
+  'gestion/membresias': { cuerpo: {}, quien: EQUIPO },
 };
 
 const minutos = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
@@ -55,7 +56,16 @@ function preparar(centro: Record<string, unknown>, norte: Record<string, unknown
     importe_devuelto: null, reembolso_stripe_id: null, reembolso_solicitado_en: null,
   });
   const socio = (id: string, studio_id: string, nombre: string) => ({ id, studio_id, nombre, apellidos: null, borrado_en: null, fecha_alta: hoy });
+  const plan = (id: string, studio_id: string, precio: number) => ({
+    id, studio_id, nombre: id, descripcion: null, precio, tipo: 'BONO', sesiones: 10, activo: true, archivado_en: null,
+  });
+  const suscripcion = (id: string, studio_id: string, plan_id: string, socio_id: string) => ({
+    id, studio_id, plan_id, socio_id, estado: 'ACTIVA', fecha_inicio: hoy, fecha_fin: null,
+  });
   const db = baseEnMemoria({
+    planes_tarifa: [plan('Bono de Centro', CENTRO, 90), { ...plan('Archivado de Centro', CENTRO, 50), archivado_en: hoy }, plan('Bono de Norte', NORTE, 54321)],
+    suscripciones: [suscripcion('su-1', CENTRO, 'Bono de Centro', 'c-1'), suscripcion('su-2', NORTE, 'Bono de Norte', 'n-1')],
+    plan_tipos_clase: [],
     studios: [deUno(CENTRO, centro), deUno(NORTE, norte)],
     recibos: [
       recibo('rc-1', CENTRO, 'c-1', 40, 'COBRADO'), recibo('rc-2', CENTRO, 'c-1', 15, 'PENDIENTE'),
@@ -92,7 +102,7 @@ for (const [ruta, { cuerpo, quien }] of Object.entries(RUTAS)) {
       assert.equal(cerrado.status, puede ? 402 : 403, `${rol}, cerrado`);
       if (puede) assert.equal(cerrado.json.code, 'PANEL_CERRADO');
       assert.deepEqual(db.escrituras, [], `${rol}: no ha escrito nada`);
-      assert.deepEqual(db.consultas.filter((c) => /^(recibos|socios|accesos_escaneos|integraciones) /.test(c)), [], `${rol}: no ha leído nada del estudio`);
+      assert.deepEqual(db.consultas.filter((c) => /^(recibos|socios|accesos_escaneos|integraciones|planes_tarifa|suscripciones) /.test(c)), [], `${rol}: no ha leído nada del estudio`);
       assert.deepEqual([...alaPuerta(), ...deStripe()], [], `${rol}: ni la puerta ni Stripe`);
 
       preparar(AL_DIA);
@@ -149,6 +159,21 @@ test('negocio: la sede es la de la sesión; ni pidiéndola ni con otra abierta s
   assert.equal((await llamar('gestion/negocio', pide)).status, 402);
   preparar(AL_DIA, CERRADO);
   assert.equal((await llamar('gestion/negocio', pide)).status, 200);
+});
+
+test('membresías: las de la sede de la sesión, sin las archivadas y sin decir quién las tiene', async () => {
+  for (const rol of EQUIPO) {
+    comoEstudio({ userId: 'u-1', studioId: CENTRO, rol });
+    const db = preparar(AL_DIA);
+    const r = await llamar('gestion/membresias', { studioId: NORTE });
+    assert.deepEqual([r.status, r.json.studioId], [200, CENTRO], rol);
+    assert.deepEqual((r.json.membresias as Array<{ nombre: string; precio: number; clientes: number }>).map((m) => [m.nombre, m.precio, m.clientes]), [['Bono de Centro', 90, 1]], rol);
+    assert.doesNotMatch(JSON.stringify(r.json), /Norte|54321|c-1/, rol);
+    const consultas = db.consultas.filter((c) => !c.startsWith('studios '));
+    assert.ok(consultas.length >= 3, rol);
+    for (const c of consultas) assert.ok(c.includes(`studio_id=${CENTRO}`), `${rol}: ${c}`);
+    assert.deepEqual(db.escrituras, [], rol);
+  }
 });
 
 test('un fallo de paso no cierra nada, igual que en el panel: sin leer el estudio o sin respuesta de Stripe', async () => {

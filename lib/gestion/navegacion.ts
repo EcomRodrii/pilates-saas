@@ -20,6 +20,15 @@ const enManager = (ruta: string): string => {
   return p?.tipo === 'pintar' ? p.ruta : ruta;
 };
 
+/** De cuál de estas secciones se viene, o `null`: la última pisada, ella misma o una pantalla suya. */
+export function seccionDeLaPila(pila: readonly string[], secciones: readonly string[]): string | null {
+  for (const r of [...pila].reverse().map(enManager)) {
+    const seccion = secciones.find((s) => r === s || r.startsWith(`${s}/`));
+    if (seccion) return seccion;
+  }
+  return null;
+}
+
 /** La pestaña de la que cuelga lo que se ve: la última pisada. Entrando directo a una ficha, la suya. */
 export function pestanaActiva(pila: readonly string[], ruta: string): string {
   for (const r of [ruta, ...[...pila].reverse()].map(enManager)) {
@@ -28,5 +37,5 @@ export function pestanaActiva(pila: readonly string[], ruta: string): string {
   if (/^\/(manager\/clientes|clientas)(\/|$)/.test(ruta)) return '/manager/clientes';
   if (/^\/calendario(\/|$)/.test(ruta)) return '/manager/agenda';
   // Lo que cuelga de «Más»: lo del instructor, lo de quien lleva el estudio y las demás pantallas del panel.
-  return !ruta.startsWith('/manager/') || /^\/manager\/(fichar|disponibilidad|ausencias|perfil|ajustes|cobros|informes|equipo|kiosco)(\/|$)/.test(ruta) ? '/manager/mas' : '/manager/hoy';
+  return !ruta.startsWith('/manager/') || /^\/manager\/(fichar|disponibilidad|ausencias|perfil|ajustes|cobros|informes|equipo|membresias|kiosco)(\/|$)/.test(ruta) ? '/manager/mas' : '/manager/hoy';
 }

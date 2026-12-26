@@ -20,7 +20,7 @@ import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { HojaAcciones, type AccionHoja } from './hojas';
-import { Cabecera, Enlaces, Esqueleto, Pantalla, Vacio } from './piezas';
+import { Cabecera, Esqueleto, Pantalla, Vacio } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { AnadirPersona } from './AnadirPersona';
@@ -318,9 +318,6 @@ export function ListaClase() {
       {equipo && sesion.capacidades.clientes && !clase.cancelada && enLinea && !terminada && (
         <AnadirPersona sesionId={sesionId} alApuntar={(texto) => { setHecho({ texto, error: false }); void refrescar(); }} />
       )}
-
-      {/* `editar` no lo lee nadie: hace que la dirección no sea la de esta pantalla (`pantallaEnMovil`). */}
-      {equipo && <Enlaces titulo="Más de esta clase" a={[{ href: `/calendario?sesion=${sesionId}&editar=1`, texto: 'Editar, repetir o duplicar', detalle: 'Tipo, plazas, precio, notas y la serie entera' }]} />}
 
       {puedeAvisarBaja && (
         <div className="gm-accion-clase">

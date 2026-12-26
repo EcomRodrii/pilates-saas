@@ -290,8 +290,8 @@ for (const tema of ['claro', 'oscuro'] as const) {
     const tarjeta = await pedirAlAsistente(page);
     await sinDesborde(page, 'propuesta');
     for (const nombre of ['Confirmar', 'Cambiar algo', 'Cancelar']) {
-      const caja = await tarjeta.getByRole('button', { name: nombre }).boundingBox();
-      expect(caja?.height, `${nombre} mide al menos 44 px`).toBeGreaterThanOrEqual(44);
+      // Con la tarjeta ya quieta: mientras entra, va un pelo encogida.
+      await expect.poll(async () => (await tarjeta.getByRole('button', { name: nombre }).boundingBox())?.height, { message: `${nombre} mide al menos 44 px` }).toBeGreaterThanOrEqual(44);
     }
     const tamano = await campoChat(page).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     expect(tamano).toBeGreaterThanOrEqual(16);

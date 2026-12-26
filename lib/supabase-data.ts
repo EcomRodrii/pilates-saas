@@ -12,6 +12,7 @@ import { esFalloDeSesion } from '@/lib/recuperar-sesion';
 import { mapLimit } from '@/lib/concurrency';
 import { supabase } from '@/lib/db/supabase';
 import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
+import { guardarHorarioEstudio } from '@/lib/db/horario-estudio';
 import { esConflictoDeNegocioEsperado } from '@/lib/db/conflicto-esperado';
 import { generoDe } from '@/lib/genero';
 import { interpretarErrorEliminar } from '@/lib/recibos-eliminar';
@@ -5370,28 +5371,9 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   return r.ok ? ESCRITURA_OK : falloEscritura('[dbUpdateStudio]', r.error);
 }
 
-// Horario semanal del estudio (studio_horario, migr 20260804210500). Un solo
-// upsert de las 7 filas — el guardado de la rejilla de Configuración es "todo
-// o nada", no autoguardado por fila. La RLS de escritura de studio_horario exige
-// `puede_gestionar_sede()` (propietaria o gerencia); si el rol no cuadra, Supabase devuelve 0 filas afectadas sin
-// error explícito, así que se verifica el conteo, no solo la ausencia de error.
 export async function dbUpdateHorarioEstudio(dias: DiaHorario[]): Promise<ResultadoEscritura> {
-  const filas = dias.map(d => ({
-    studio_id: STUDIO_ID,
-    dia_semana: d.diaSemana,
-    abierto: d.abierto,
-    hora_apertura: d.abierto ? d.horaApertura : null,
-    hora_cierre: d.abierto ? d.horaCierre : null,
-  }));
-  const { data, error } = await supabase
-    .from('studio_horario')
-    .upsert(filas, { onConflict: 'studio_id,dia_semana' })
-    .select('dia_semana');
-  if (error) return falloEscritura('[dbUpdateHorarioEstudio]', error);
-  if ((data?.length ?? 0) !== filas.length) {
-    return falloEscritura('[dbUpdateHorarioEstudio]', { message: 'No tienes permiso para editar el horario del estudio' });
-  }
-  return ESCRITURA_OK;
+  const r = await guardarHorarioEstudio(supabase, STUDIO_ID, dias);
+  return r.ok ? ESCRITURA_OK : falloEscritura('[dbUpdateHorarioEstudio]', r.error);
 }
 
 // La dirección base de un estudio a partir de su nombre. Vive en lib/slug.ts

@@ -42,6 +42,9 @@ const PARES: ReadonlyArray<{ panel: string; manager: string; atiende: readonly s
   { panel: '/cobros', manager: '/manager/cobros', atiende: [] },
   { panel: '/equipo', manager: '/manager/equipo', atiende: [] },
   { panel: '/informes', manager: '/manager/informes', atiende: [] },
+  { panel: '/productos', manager: '/manager/membresias', atiende: [] },
+  // La Configuración corta. Una sección concreta (`?tab=`), la del panel; con un ancla, que el servidor no ve, la lleva ella.
+  { panel: '/configuracion', manager: '/manager/ajustes', atiende: [] },
 ];
 
 /** Lo que hay bajo `/clientas/` y no es una ficha. */

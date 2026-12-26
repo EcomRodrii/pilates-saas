@@ -359,16 +359,14 @@ test('cambiar de sede guarda la nueva, vacía lo guardado y vuelve a Hoy; cerrar
   const guardadas = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('tentare-manager:')).length);
   expect(await guardadas()).toBeGreaterThan(0);
 
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
-  await expect(page.getByRole('region', { name: 'Sede' })).toBeVisible();
-  await foto(page, 'm8-mas');
-  await page.getByRole('button', { name: 'Pilates Norte' }).tap();
+  await page.getByRole('button', { name: /Cambiar de sede/ }).tap();
+  await page.getByRole('dialog', { name: 'Cambiar de sede' }).getByRole('button', { name: 'Pilates Norte' }).tap();
   await expect(page).toHaveURL(/\/manager\/hoy$/);
   await expect.poll(() => registro.sedeGuardada.length).toBe(1);
   expect(registro.sedeGuardada[0]).toMatchObject({ auth_user_id: UID, studio_id: 'studio-norte' });
 
   await expect(page.getByTestId('resumen-dia')).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
+  await page.goto('/manager/ajustes');
   await page.route('**/auth/v1/logout**', (r) => r.fulfill({ status: 204 }));
   await page.getByRole('button', { name: 'Cerrar sesión' }).tap();
   // Pide confirmación: «Cancelar» no cierra nada.

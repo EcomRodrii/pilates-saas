@@ -105,13 +105,13 @@ test('agenda: al volver de una clase sigue en su pestaña y en el día que se mi
   await page.getByRole('button', { name: 'Semana anterior' }).tap();
   const elegido = await semana.locator('[aria-pressed="true"]').getAttribute('aria-label');
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Agenda' }).tap();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Calendario' }).tap();
   await expect(semana.locator('[aria-pressed="true"]')).toHaveAttribute('aria-label', elegido!);
   const clases = page.getByTestId('clase-manager');
   if (await clases.count()) {
     await clases.first().tap();
     await expect(page).toHaveURL(/\/manager\/clase\//);
-    await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Agenda' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Calendario' })).toHaveAttribute('aria-current', 'page');
   }
 });
 

@@ -29,6 +29,7 @@ test('cada dirección del panel pinta su pantalla, que existe', () => {
     ['/calendario/clase/ses_1', '/manager/clase/ses_1'],
     ['/clientas', '/manager/clientes'], ['/clientas?nuevo=1&nombre=Ana', '/manager/clientes'], ['/clientas/so-1', '/manager/clientes/so-1'],
     ['/cobros', '/manager/cobros'], ['/equipo', '/manager/equipo'], ['/informes', '/manager/informes'],
+    ['/productos', '/manager/membresias'], ['/configuracion', '/manager/ajustes'],
     // Lo que añade un correo no cambia de pantalla.
     ['/cobros?utm_source=correo&fbclid=x', '/manager/cobros'],
   ]) {
@@ -40,7 +41,7 @@ test('cada dirección del panel pinta su pantalla, que existe', () => {
 
 test('lo que Manager no tiene, o una pestaña concreta, lo pinta el panel', () => {
   for (const direccion of [
-    '/configuracion', '/configuracion?tab=marca', '/mensajeria', '/sustituciones', '/rendimiento', '/productos', '/equipo/tiempo-trabajado',
+    '/configuracion?tab=marca', '/configuracion?seccion=canjes', '/mensajeria', '/sustituciones', '/rendimiento', '/productos?tab=regalo', '/equipo/tiempo-trabajado',
     '/calendario/plazas-libres', '/calendario?recurrentes=1', '/calendario?primera=1', '/calendario?sesion=a&editar=1',
     '/clientas/importar', '/clientas/respuestas', '/clientas/so-1?pestana=pagos', '/clientas?estado=activas', '/clientas/so-1/otra',
     '/cobros?tab=deudas', '/informes?pestana=clases', '/equipo?nuevo=1', '/primeros-pasos', '/login', '/', '/manager',
@@ -55,7 +56,7 @@ test('una clase tiene su dirección en el móvil, y en el ordenador se abre en e
 });
 
 test('de ida y vuelta: la dirección de cada pantalla vuelve a pintarla', () => {
-  for (const pantalla of ['hoy', 'agenda', 'escanear', 'clientes', 'cobros', 'equipo', 'informes', 'clase/c-1', 'clientes/so_1'].map((p) => `/manager/${p}`)) {
+  for (const pantalla of ['hoy', 'agenda', 'escanear', 'clientes', 'cobros', 'equipo', 'informes', 'membresias', 'ajustes', 'clase/c-1', 'clientes/so_1'].map((p) => `/manager/${p}`)) {
     const direccion = direccionDe(pantalla);
     assert.doesNotMatch(direccion, /manager/);
     assert.equal(pinta(direccion), pantalla);
@@ -78,7 +79,7 @@ test('el servidor: en el móvil reescribe sin cambiar la dirección ni soltar la
     assert.equal(r.headers.get('content-security-policy'), "frame-ancestors 'none'");
     assert.equal((await pedir('/manager/agenda', ua)).headers.get('location'), 'https://admin.tentare.app/calendario');
     // Una pantalla que solo tiene el panel se abre en el panel, no en «Hoy».
-    assert.equal((await pedir('/configuracion', ua)).headers.get('x-middleware-next'), '1');
+    assert.equal((await pedir('/configuracion?tab=marca', ua)).headers.get('x-middleware-next'), '1');
   }
   for (const ua of [MAC, TABLETA]) {
     for (const ruta of ['/dashboard', '/clientas/so-1', '/manager/hoy']) assert.equal((await pedir(ruta, ua)).headers.get('x-middleware-next'), '1', ruta);

@@ -69,6 +69,13 @@ const miembro = (id: string, nombre: string, rol: string, extra: Record<string, 
   proximaClaseIso: null, ultimaClaseIso: null, clasesUltimos90Dias: 20, semana: [1, 0, 0, 0, 0, 0, 0], horasDia: ['10:00', null, null, null, null, null, null], ocupacionPct: 74,
   valoracion: { media: 4.8, total: 12 }, horasMes: 38, costeMes: 900, coincideContigo: null, disponibilidadActualizadaEn: null, ...extra,
 });
+const membresia = (id: string, nombre: string, tipo: string, precio: number, extra: Record<string, unknown> = {}) => ({
+  id, nombre, tipo, precio, periodo: tipo === 'MENSUAL' ? 'mes' : null, incluye: tipo === 'MENSUAL' ? '2 clases por semana' : tipo === 'BONO' ? '10 sesiones' : '1 sesión',
+  caducidad: tipo === 'MENSUAL' ? 'Se renueva cada mes' : 'Caduca a los 60 días', porSesion: null, matricula: 0, esPrueba: false, activo: true, clientes: 0, ...extra,
+});
+/** El estudio sembrado, como lo guarda la base: sus datos, su semana (0 = domingo) y sus cierres. */
+const FILA_ESTUDIO = { nombre: 'Pilates Centro', direccion: 'Calle Mayor 1', ciudad: 'Madrid', codigo_postal: '28001', telefono: '910000000', email: 'hola@example.com', sitio_web: null, cancelacion_clase_devuelve_bono: true };
+const SEMANA = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dia_semana: d, abierto: d !== 0, hora_apertura: d === 0 ? null : '08:00:00', hora_cierre: d === 0 ? null : '21:00:00' }));
 const EQUIPO = [miembro('m1', 'Ana Ferrer', 'INSTRUCTOR', { enClaseAhora: true }), miembro('m2', 'Noa Prieto', 'INSTRUCTOR'), miembro('m3', 'Antigua Pérez', 'INSTRUCTOR', { activo: false })];
 
 export async function foto(page: Page, nombre: string) {
@@ -103,7 +110,7 @@ export async function montar(page: Page, opciones: {
   sobreElPanel?: { studioId: string };
 }) {
   let porCubrir = opciones.porCubrir ?? [];
-  const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[], avisos: [] as unknown[], sustituciones: [] as unknown[] };
+  const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[], avisos: [] as unknown[], sustituciones: [] as unknown[], delEstudio: [] as Array<{ que: string; cuerpo: unknown }> };
   const clases = opciones.clases ?? [clase('c-ahora', -10), clase('c-tarde', 180, { confirmadas: 6, enEspera: 2 }), clase('c-antes', -240, { tipo: 'Mat' })];
   const alumnas = (opciones.alumnas ?? [
     { reservaId: 'r1', nombre: 'Laura M.', estado: 'por-marcar' },
@@ -112,6 +119,10 @@ export async function montar(page: Page, opciones: {
   ]).map((a) => ({ ...a }));
 
   const studioId = opciones.sobreElPanel?.studioId ?? STUDIO;
+  let membresias = [
+    membresia('p1', 'Cuota 2 días', 'MENSUAL', 79, { clientes: 12 }), membresia('p2', 'Bono 10 clases', 'BONO', 110.5, { clientes: 1, porSesion: 11.05 }),
+    membresia('p3', 'Bono de verano', 'BONO', 60, { activo: false }), membresia('p4', 'Clase suelta', 'PUNTUAL', 0, { activo: false }),
+  ];
   // El panel como está para todos: sin ninguna variable puesta.
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));
   if (!opciones.sobreElPanel) {
@@ -121,11 +132,36 @@ export async function montar(page: Page, opciones: {
       registro.sinSembrar.push(new URL(r.request().url()).pathname);
       return json(r, { error: 'sin sembrar' }, 404);
     });
-    // Lo que el menú enseña del panel: las secciones de serie, nada sin leer y sin asistente.
-    await page.route((u) => u.pathname === '/api/layout', (r) => json(r, { orden: [], ocultos: [], activados: [] }));
+    // Lo que «Hoy» dice del estudio: nadie ha escrito y nada pendiente de aceptar.
     await page.route((u) => u.pathname === '/api/mensajeria/conversaciones', (r) => json(r, { conversaciones: [] }));
     await page.route((u) => u.pathname === '/api/estudio/dpa/estado', (r) => json(r, { pendiente: false }));
-    await page.route((u) => u.pathname === '/api/asistente/saldo', (r) => json(r, { disponible: false }));
+    // La Configuración corta: guarda y vuelve a leer lo guardado.
+    const estudio = { ...FILA_ESTUDIO };
+    let semana = SEMANA;
+    let cierres: Array<{ id: string; desde: string; hasta: string; motivo: string | null }> = [];
+    const apuntar = (que: string, r: Route) => { const cuerpo = r.request().postDataJSON() as never; registro.delEstudio.push({ que, cuerpo }); return cuerpo; };
+    await page.route('**/rest/v1/studios**', (r) => {
+      if (r.request().method() === 'PATCH') { Object.assign(estudio, apuntar('studios', r)); return json(r, [{ id: STUDIO }]); }
+      return json(r, r.request().headers().accept?.includes('vnd.pgrst.object') ? estudio : [estudio]);
+    });
+    await page.route('**/rest/v1/studio_horario**', (r) => {
+      if (r.request().method() === 'POST') { semana = apuntar('studio_horario', r); return json(r, semana.map((d) => ({ dia_semana: d.dia_semana })), 201); }
+      return json(r, semana);
+    });
+    await page.route('**/rest/v1/cierres_estudio**', (r) => json(r, cierres));
+    await page.route((u) => u.pathname === '/api/cierres', (r) => {
+      const c = apuntar(`cierres:${r.request().method()}`, r) as { id: string; desde: string; hasta: string; motivo: string };
+      if (r.request().method() === 'DELETE') { cierres = cierres.filter((x) => x.id !== c.id); return json(r, { ok: true }); }
+      cierres = [...cierres, { ...c, id: 'ci-1' }];
+      return json(r, { ok: true, dias: 2, clasesCanceladas: 3, bonosAmpliados: 1, diasYaProrrogados: 0, incidencias: [] });
+    });
+    await page.route('**/rest/v1/planes_tarifa**', (r) => {
+      if (r.request().method() !== 'PATCH') return json(r, []);
+      const { activo } = apuntar('planes_tarifa', r) as { activo: boolean };
+      const id = new URL(r.request().url()).searchParams.get('id')?.replace('eq.', '');
+      membresias = membresias.map((m) => (m.id === id ? { ...m, activo } : m));
+      return json(r, [{ id }]);
+    });
   }
   await page.route((u) => u.pathname === '/api/auth/doble-factor', (r) => json(r, { paso: 'ok' }));
   // Si el estudio tiene el acceso cerrado por no pagar: lo mismo que mira el panel.
@@ -163,6 +199,8 @@ export async function montar(page: Page, opciones: {
     registro.llamadas.push(`negocio:${que}`);
     return opciones.rol === 'PROPIETARIO' ? json(r, { studioId, ...NEGOCIO[que] }) : json(r, { error: 'No tienes permiso para esto' }, 403);
   });
+  await page.route((u) => u.pathname === '/api/gestion/membresias', (r) => (opciones.rol === 'INSTRUCTOR'
+    ? json(r, { error: 'No tienes permiso para esto' }, 403) : json(r, { studioId, membresias })));
   await page.route((u) => u.pathname === '/api/estado-estudio', (r) => json(r, { aplica: true, decidir: opciones.decidir ?? [], enMarcha: [] }));
   // Clases fijas por aprobar y clases que se acaban: por defecto, nada. El test que lo mira registra la suya encima.
   await page.route((u) => u.pathname === '/api/plazas-fijas/solicitudes', (r) => json(r, { peticiones: [] }));
@@ -249,7 +287,7 @@ export async function enlacesQueSobran(page: Page, rol: Rol): Promise<string[]> 
     const { pathname, searchParams } = new URL(h, 'https://admin.tentare.app');
     if (/^\/(manager|soporte|privacidad|terminos|ayuda)(\/|$)/.test(pathname)) return false;
     const enMovil = pantallaEnMovil(pathname, searchParams);
-    const deTodos = enMovil?.tipo === 'pintar' && !/\/(cobros|informes|equipo)$/.test(enMovil.ruta);
+    const deTodos = enMovil?.tipo === 'pintar' && !/\/(cobros|informes|equipo|membresias|ajustes)$/.test(enMovil.ruta);
     return !deTodos && !puedeVer(rol, pathname);
   });
 }

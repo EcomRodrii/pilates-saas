@@ -13,12 +13,11 @@ import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { HojaCliente } from './HojaCliente';
 import { MiCliente, MisClientes } from './MisClientes';
 import { NotasCliente } from './NotasCliente';
-import { Buscador, Cabecera, Enlaces, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
 import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
 import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
-import { puedeVerFichaClinica } from '@/lib/permisos-reglas';
 import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 
@@ -164,17 +163,17 @@ function FichaDelEquipo({ id }: { id: string }) {
             </Seccion>
           )}
           <NotasCliente socioId={id} />
-          <Enlaces
-            titulo="Su ficha"
-            a={[
-              sesion.capacidades.verDinero && { href: `/clientas/${id}?pestana=pagos`, texto: 'Bono, cuota y pagos' },
-              { href: `/clientas/${id}?pestana=reservas`, texto: 'Reservas y clase fija' },
-              puedeVerFichaClinica(sesion.rol) && { href: `/clientas/${id}?pestana=salud`, texto: 'Salud' },
-              { href: `/clientas/${id}?pestana=documentos`, texto: 'Documentos' },
-              { href: `/clientas/${id}?pestana=datos`, texto: 'Datos y permisos' },
-              { href: `/clientas/${id}?pestana=historia`, texto: 'Historial y más acciones' },
-            ]}
-          />
+          {/* Lo único de la ficha del panel que se hace de pie, en el mostrador. */}
+          {sesion.capacidades.verDinero && (
+            <Seccion etiqueta="Bono, cuota y pagos">
+              <li>
+                <Link href={`/clientas/${id}?pestana=pagos`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+                  <span className="gm-fila-centro"><span className="gm-fila-titulo">Bono, cuota y pagos</span></span>
+                  <ChevronRight aria-hidden className="gm-chevron" size={18} />
+                </Link>
+              </li>
+            </Seccion>
+          )}
           <HojaCliente abierta={editando} cliente={datos} alCerrar={() => setEditando(false)} alGuardar={recargar} />
         </>
       )}

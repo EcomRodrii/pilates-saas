@@ -206,7 +206,7 @@ test('el control de acceso con QR: solo la propietaria, y se mueve cuando ya est
 });
 
 test('lo que Manager no tiene se abre en su pantalla del panel; nada manda al Inicio de antes', async ({ page }) => {
-  await montar(page, { rol: 'PROPIETARIO', decidir: [{ id: 'devolucionesPorRevisar', n: 1, texto: '1 devolución por revisar', href: '/dashboard#decidir-devoluciones' }] });
+  await montar(page, { rol: 'PROPIETARIO', decidir: [{ id: 'devolucionesPorRevisar', n: 1, texto: '1 devolución por revisar', href: null }] });
   await page.goto('/manager/hoy');
   const caja = page.getByRole('region', { name: 'Para decidir' });
   await expect(caja.getByRole('link', { name: '1 devolución por revisar' })).toHaveAttribute('href', '/cobros?decidir=1#decidir-devoluciones', { timeout: 60_000 });

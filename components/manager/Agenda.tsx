@@ -108,7 +108,7 @@ export function Agenda() {
       </div>
       {!datos ? (
         error ? (
-          <Vacio titulo={error === 'sin-red' ? 'Sin conexión' : 'No hemos podido cargar la agenda'}>
+          <Vacio titulo={error === 'sin-red' ? 'Sin conexión' : 'No hemos podido cargar las clases'}>
             <button type="button" className="gm-boton" onClick={() => void refrescar()}>Reintentar</button>
           </Vacio>
         ) : <Esqueleto />

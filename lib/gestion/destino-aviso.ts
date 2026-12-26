@@ -36,7 +36,7 @@ export function puedeAbrir(ruta: string, { rol, capacidades }: QuienMira, enApp 
   const { pathname } = new URL(ruta, 'https://admin.tentare.app');
   if (/^\/manager\/(cobros|informes)$/.test(pathname)) return capacidades.negocio;
   if (/^\/manager\/equipo(\/|$)/.test(pathname)) return capacidades.personal;
-  if (/^\/manager\/(por-aprobar|renovar)$/.test(pathname)) return capacidades.equipo;
+  if (/^\/manager\/(por-aprobar|renovar|membresias)$/.test(pathname)) return capacidades.equipo;
   if (pathname.startsWith('/manager/')) return true;
   return puedeVer(rol, pathname) && !(enApp && decisionEnAppManager(pathname, 'GET'));
 }
@@ -73,6 +73,8 @@ export function rutaDeManagerDelAviso(ruta: string | null): string {
     case 'sustituciones': return '/manager/equipo';
     case 'equipo': return segundo || search ? delPanel : '/manager/equipo';
     case 'informes': return search ? delPanel : '/manager/informes';
+    case 'productos': return segundo || search || hash ? delPanel : '/manager/membresias';
+    case 'configuracion': return segundo || search || hash ? delPanel : '/manager/ajustes';
     case 'dashboard': return pantallaDeDecidir(hash.slice(1)) ?? INICIO_MANAGER;
     case 'portal': return resto[0] === 'equipo' && resto[1] === 'agenda' ? '/manager/agenda' : INICIO_MANAGER;
     default: return delPanel;

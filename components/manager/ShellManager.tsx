@@ -30,9 +30,9 @@ import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
 import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
 import { BarraDelEquipo } from './BarraDelEquipo';
 import { direccion } from './enlace';
-import { MENU_MANAGER } from './pestanas';
+import { AJUSTES_MANAGER, MENU_MANAGER } from './pestanas';
 import { Contexto, type ContextoManager } from './contexto';
-import { AJUSTES_MANAGER, EstudioCerrado } from './EstudioCerrado';
+import { EstudioCerrado } from './EstudioCerrado';
 import { HojaAcciones } from './hojas';
 import { Kiosco } from './Kiosco';
 import { useBloqueo } from './use-bloqueo';
@@ -242,9 +242,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, prueba: enApp ? null : prueba, alCaducar: irAlLogin, salir, cambiarSesion }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, prueba: enApp ? null : prueba, cerrado: cerrado !== null, alCaducar: irAlLogin, salir, cambiarSesion }
       : null),
-    [arranque, enApp, prueba, salir, cambiarSesion],
+    [arranque, enApp, prueba, cerrado, salir, cambiarSesion],
   );
 
   const hojaSinCerrar = (

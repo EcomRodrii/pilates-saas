@@ -26,6 +26,9 @@ test('un aviso abre lo suyo: en Manager si lo tiene; si no, su pantalla del pane
     ['/rendimiento', '/rendimiento'],
     ['/mensajeria', '/mensajeria'],
     ['/configuracion?tab=conexiones', '/configuracion?tab=conexiones'],
+    ['/configuracion', '/manager/ajustes'],
+    ['/productos', '/manager/membresias'],
+    ['/productos?tab=regalo', '/productos?tab=regalo'],
     ['/dashboard?peticion=p-1#decidir-plazas-fijas', '/manager/por-aprobar'],
     ['/dashboard#decidir-series', '/manager/renovar'],
     ['/dashboard#decidir-canjes', '/cobros?decidir=1#decidir-canjes'],
@@ -81,6 +84,8 @@ test('en la campana solo se toca lo que lleva a algún sitio que quien mira pued
   // La instructora no tiene panel: solo sus pantallas de Manager.
   assert.equal(pantallaDelAviso('/dashboard#decidir-series', quien('INSTRUCTOR')), null);
   assert.equal(pantallaDelAviso('/mensajeria', quien('INSTRUCTOR')), null);
+  assert.equal(pantallaDelAviso('/productos', quien('INSTRUCTOR')), null);
+  assert.equal(pantallaDelAviso('/productos', recepcion), '/manager/membresias');
   assert.equal(pantallaDelAviso('/calendario?sesion=ses_1', quien('INSTRUCTOR')), '/manager/clase/ses_1');
   assert.equal(pantallaDelAviso('/suscripcion', propietaria, true), null);
   assert.equal(pantallaDelAviso(null, propietaria), null);

@@ -21,6 +21,7 @@ import { ParaDecidir } from './ParaDecidir';
 import { PanelArriba } from './hojas';
 import { useAhora } from './usos';
 import { useSedes } from './use-sedes';
+import { useSinLeer } from './use-sin-leer';
 import { textoPrueba } from './use-bloqueo';
 import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
@@ -55,10 +56,13 @@ export function Hoy() {
   const { equipo, llegadas } = sesion.capacidades;
   const leerAvisos = useCallback(() => leerAvisosDelEstudio(sesion, enApp), [sesion, enApp]);
   const avisos = useLectura({ sesion, que: 'avisos-estudio', cargar: leerAvisos, alCaducar }).datos;
-  // Lo que el estudio tiene a medias: montarlo (hasta su primera reserva), elegir plan y lo que ha dejado de funcionar.
+  const sinLeer = useSinLeer();
+  // Lo que el estudio tiene a medias: montarlo (hasta su primera reserva), elegir plan, quien ha escrito y nadie le ha
+  // contestado, y lo que ha dejado de funcionar.
   const pendiente = [
     sesion.alta === 'pasos' && { href: PUESTA_EN_MARCHA, texto: 'Pon en marcha tu estudio', detalle: null },
     prueba && { href: '/configuracion?tab=plan', texto: 'Elige tu plan', detalle: textoPrueba(prueba) },
+    sinLeer > 0 && { href: '/mensajeria', texto: sinLeer === 1 ? '1 conversación sin leer' : `${sinLeer} conversaciones sin leer`, detalle: null },
     ...(avisos ?? []),
   ].filter((p) => !!p);
   const fila = (c: ClaseGestion) => (
@@ -75,7 +79,7 @@ export function Hoy() {
   } else if (datos.length === 0) {
     cuerpo = (
       <Vacio titulo={equipo ? 'Hoy no hay clases' : 'Hoy no das clase'}>
-        <Link href="/manager/agenda" className="gm-enlace">Ver la agenda</Link>
+        <Link href="/manager/agenda" className="gm-enlace">{equipo ? 'Ver el calendario' : 'Ver la agenda'}</Link>
       </Vacio>
     );
   } else {

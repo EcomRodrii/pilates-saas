@@ -9,9 +9,8 @@ import { useEffect, useState } from 'react';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import Link from './enlace';
 import { useManager } from './contexto';
+import { AJUSTES_MANAGER } from './pestanas';
 import { useSedes } from './use-sedes';
-
-export const AJUSTES_MANAGER = '/manager/ajustes';
 
 export function EstudioCerrado({ destino }: { destino: string }) {
   const { sesion, salir } = useManager();

@@ -40,8 +40,8 @@ export const PARADAS_RECORRIDO: readonly ParadaRecorrido[] = [
     id: 'modulos',
     titulo: '¿Y lo demás que hace Tentare?',
     texto: 'En Módulos, abajo del menú. Ahí ves todo lo que hay y eliges qué sale en tu menú: añade cada cosa cuando la vayas a usar.',
-    // En el móvil Módulos está dentro del menú: se señala el botón que lo abre.
-    objetivos: ['[data-tour="menu-principal"] a[href="/explorar-funciones"]', '[data-tour="menu-principal"] a[href="/manager/mas"]'],
+    // En el móvil el menú no lleva Módulos: sin nada que señalar, esta parada se salta.
+    objetivos: ['[data-tour="menu-principal"] a[href="/explorar-funciones"]'],
   },
   {
     id: 'ayuda',

@@ -1,5 +1,5 @@
 // Las pantallas de Manager pisadas en este documento. En memoria: al recargar se empieza de cero.
-import { apilar, pestanaActiva } from '@/lib/gestion/navegacion';
+import { apilar, pestanaActiva, seccionDeLaPila } from '@/lib/gestion/navegacion';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 
 let pila: string[] = [];
@@ -10,6 +10,8 @@ export function anotarPantalla(ruta: string): void {
   montada?.();
 }
 export const pestanaDe = (ruta: string) => pestanaActiva(pila, ruta);
+/** De qué sección se viene, para marcarla en el menú. */
+export const seccionDeAntes = (secciones: readonly string[]) => seccionDeLaPila(pila, secciones);
 
 /** Entrar en una clase, una ficha o una pantalla de dentro: empuja desde la derecha (manager.css, `gm-entra`). */
 export const EMPUJE = ['gm-empuje'];
