@@ -103,11 +103,14 @@ test('un borrador no existe: 404 y fuera del sitemap y del RSS', async ({ page, 
   expect(robots).not.toMatch(/Disallow:\s*\/blog/);
 });
 
-test('lo que ya existía sigue: las guías enlazan al autor y /sobre-tentare delega la persona en su página', async ({ page }) => {
+test('las guías las firma Tentare, no el fundador, y /sobre-tentare delega la persona en su página', async ({ page }) => {
   await page.goto('/recursos/precio-clase-de-pilates', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.art-byline a[href="/blog/marcos-roca"]')).toContainText('Marcos Roca Rodríguez');
+  // Decisión del fundador (26-dic-2026): «Admin de Tentare», sin nombre propio ni foto.
+  await expect(page.locator('.art-byline')).toContainText('Por Admin de Tentare');
+  await expect(page.locator('.art-byline img')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('Marcos Roca');
   const guia = (await jsonLd(page)).find((n) => n['@type'] === 'BlogPosting');
-  expect(guia.author['@id']).toBe(`${ORIGEN}/blog/marcos-roca#persona`);
+  expect(guia.author).toMatchObject({ '@type': 'Organization', '@id': `${ORIGEN}/#organizacion` });
   await page.goto('/sobre-tentare', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const nodos = await jsonLd(page);

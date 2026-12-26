@@ -43,7 +43,7 @@ export default function Contenido() {
   return (
     <>
       <p>
-        Puedes conectar Tentare con las herramientas que ya usas — cada una con un botón, sin tocar código. Cada
+        Puedes conectar Tentare con las herramientas que ya usas: cada una con un botón, sin tocar código. Cada
         integración está en Configuración &gt; Integraciones (el cobro con tarjeta, WhatsApp, calendario, marketing, plataformas y tu API);
         solo el nombre y la respuesta de tus correos están en Cómo me comunico.
       </p>
@@ -83,7 +83,7 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Ninguna integración es obligatoria — Tentare funciona completo sin conectar ninguna. Relacionado:{' '}
+        Ninguna integración es obligatoria: Tentare funciona completo sin conectar ninguna. Relacionado:{' '}
         <Link href="/ayuda/pagos/conectar-stripe" style={{ color: 'inherit', textDecoration: 'underline' }}>conectar Stripe</Link>.
       </AyudaResultado>
     </>

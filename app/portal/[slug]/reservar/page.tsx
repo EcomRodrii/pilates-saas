@@ -13,6 +13,7 @@ import { getBonos, getClasesFrescas, getRecuperacionesVivas, getInstructoras, ge
 import { cuotaSinPagarDeLaClase } from '@/lib/student/como-viene-sin-bono';
 import { getFavoritos } from '@/lib/student/favoritos';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
+import { tienePlaza } from '@/lib/student/plaza';
 import { addDias, hoyISO } from '@/lib/student/formato';
 import { accionDeFila, cerradaPorAntelacion, estadoTemporalDeFila, topeSemanalLleno } from '@/lib/student/fila-horario';
 import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
@@ -311,7 +312,7 @@ export default function HorarioPage() {
                 recuperaciones: data.recuperaciones,
               });
               const suya = temporal === 'en-curso' || temporal === 'terminada' ? undefined
-                : data.reservas.find((r) => r.claseId === c.id && r.estado === 'confirmada');
+                : data.reservas.find((r) => r.claseId === c.id && tienePlaza(r.estado));
               return (
                 <FilaHorario
                   key={c.id}
@@ -319,7 +320,8 @@ export default function HorarioPage() {
                   reserva={suya ? {
                     href: href(`/mis-reservas/${suya.id}`),
                     // La misma confirmación de siempre (plazo, penalización, plaza fija), que vive en Mis clases.
-                    onCancelar: () => { dejarAccionPendiente({ tipo: 'no-puedo-ir', sesionId: c.id, slug: estudio.slug }); router.push(href('/mis-reservas')); },
+                    // Si ya le han pasado lista, se ve su reserva pero no se cancela.
+                    onCancelar: suya.estado === 'asistida' ? undefined : () => { dejarAccionPendiente({ tipo: 'no-puedo-ir', sesionId: c.id, slug: estudio.slug }); router.push(href('/mis-reservas')); },
                   } : undefined}
                   instructora={data.instructoras.find((x) => x.id === c.instructoraId)}
                   estado={disp}

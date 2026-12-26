@@ -18,22 +18,22 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Qué puedes poner</h2>
       <ul style={{ margin: '0 0 20px', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, lineHeight: 1.6 }}>
-        <li><strong>Tu horario, para que reserven</strong> — reservan y pagan desde tu web. Eliges qué clases, instructores y salas enseña, y si se ve el precio o el nivel.</li>
-        <li><strong>Tus precios</strong> y <strong>Bonos y packs</strong> — tus cuotas y bonos, con pago seguro.</li>
-        <li><strong>Tu clase de prueba</strong> y <strong>Un formulario de contacto</strong> — para quien todavía no te conoce.</li>
-        <li><strong>Citas</strong> — para servicios con hora concreta (valoraciones, sesiones 1 a 1…).</li>
-        <li><strong>La cuenta de tus clientes</strong> — sus reservas, sus bonos y su perfil, sin descargar nada.</li>
-        <li><strong>Una clase concreta</strong> — directo a ella, para un post, una story o un newsletter.</li>
-        <li><strong>Tu estudio</strong> y <strong>Tu equipo</strong> — para tu página «Sobre nosotras».</li>
+        <li><strong>Tu horario, para que reserven</strong>: reservan y pagan desde tu web. Eliges qué clases, instructores y salas enseña, y si se ve el precio o el nivel.</li>
+        <li><strong>Tus precios</strong> y <strong>Bonos y packs</strong>: tus cuotas y bonos, con pago seguro.</li>
+        <li><strong>Tu clase de prueba</strong> y <strong>Un formulario de contacto</strong>: para quien todavía no te conoce.</li>
+        <li><strong>Citas</strong>: para servicios con hora concreta (valoraciones, sesiones 1 a 1…).</li>
+        <li><strong>La cuenta de tus clientes</strong>: sus reservas, sus bonos y su perfil, sin descargar nada.</li>
+        <li><strong>Una clase concreta</strong>: directo a ella, para un post, una story o un newsletter.</li>
+        <li><strong>Tu estudio</strong> y <strong>Tu equipo</strong>: para tu página «Sobre nosotras».</li>
       </ul>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Dónde ponerlo</h2>
       <ul style={{ margin: '0 0 20px', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, lineHeight: 1.6 }}>
-        <li><strong>Dentro de una página</strong> — ajustándose solo a su contenido. Funciona en casi cualquier web.</li>
-        <li><strong>Un botón que se abre encima</strong> — se abre encima de tu web, sin cambiar de página.</li>
-        <li><strong>Un botón que lleva a tu página de reservas</strong> — no necesita ningún script. En WordPress, Wix, Squarespace y Webflow lo haces con el botón de tu propia web y tu enlace.</li>
-        <li><strong>Un enlace</strong> — la dirección tal cual, para la bio de Instagram, un newsletter o WhatsApp.</li>
-        <li><strong>Sin marco</strong> (solo el horario, para quien te hace la web) — toma el espacio de tu web como si fuera suyo. Requiere autorizar tu web primero. Si tu cliente no ha
+        <li><strong>Dentro de una página</strong>: ajustándose solo a su contenido. Funciona en casi cualquier web.</li>
+        <li><strong>Un botón que se abre encima</strong>: se abre encima de tu web, sin cambiar de página.</li>
+        <li><strong>Un botón que lleva a tu página de reservas</strong>: no necesita ningún script. En WordPress, Wix, Squarespace y Webflow lo haces con el botón de tu propia web y tu enlace.</li>
+        <li><strong>Un enlace</strong>: la dirección tal cual, para la bio de Instagram, un newsletter o WhatsApp.</li>
+        <li><strong>Sin marco</strong> (solo el horario, para quien te hace la web): toma el espacio de tu web como si fuera suyo. Requiere autorizar tu web primero. Si tu cliente no ha
           iniciado sesión, al tocar una clase sigue la reserva en tu página de Tentare.</li>
       </ul>
       <p>
@@ -42,8 +42,8 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Todo funciona pegando el código tal cual, sin ningún paso previo —ver{' '}
-        <Link href="/ayuda/widget/instalar-con-html" style={{ color: 'inherit', textDecoration: 'underline' }}>instalar el widget con HTML</Link>—.
+        Todo funciona pegando el código tal cual, sin ningún paso previo (ver{' '}
+        <Link href="/ayuda/widget/instalar-con-html" style={{ color: 'inherit', textDecoration: 'underline' }}>instalar el widget con HTML</Link>).
         Solo el horario sin marco exige autorizar tu web antes.
       </AyudaResultado>
     </>

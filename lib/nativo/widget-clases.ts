@@ -11,6 +11,7 @@
 // alumna, correo, pagos ni bonos.
 
 import type { Clase, Instructora, Reserva } from '../student/tipos.ts';
+import { tienePlaza } from '../student/plaza.ts';
 
 /** Versión del contrato con el widget. Sincronizada con `ProximasClasesAlmacen.version` (Swift). */
 export const VERSION_WIDGET = 1;
@@ -42,9 +43,10 @@ function iso(v: string): string | null {
 }
 
 /**
- * Las reservas CONFIRMADAS que aún no han terminado, de la más próxima a la
- * más lejana. La que se está dando ahora se queda (el widget la enseña hasta
- * que acaba). Lo cancelado, lo asistido y la lista de espera no cuentan.
+ * Las clases en las que tiene plaza y que aún no han terminado, de la más próxima
+ * a la más lejana. La que se está dando ahora se queda (el widget la enseña hasta
+ * que acaba), también cuando ya le han pasado lista. Lo cancelado y la lista de
+ * espera no cuentan.
  */
 export function clasesParaElWidget(e: {
   reservas: readonly Pick<Reserva, 'claseId' | 'estado'>[];
@@ -59,7 +61,7 @@ export function clasesParaElWidget(e: {
   const salida: (ClaseWidget & { _ini: number })[] = [];
 
   for (const r of e.reservas) {
-    if (r.estado !== 'confirmada' || vistas.has(r.claseId)) continue;
+    if (!tienePlaza(r.estado) || vistas.has(r.claseId)) continue;
     const c = e.clases.find((x) => x.id === r.claseId);
     if (!c) continue;
     const ini = iso(c.inicio);

@@ -15,7 +15,7 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Necesitas poder editar el HTML de la página donde quieres el widget — la mayoría de constructores web
+        Necesitas poder editar el HTML de la página donde quieres el widget: la mayoría de constructores web
         (Wix, Squarespace, WordPress con el bloque adecuado…) tienen un bloque de «HTML personalizado» para esto.
       </AyudaAntesDeEmpezar>
 
@@ -29,19 +29,19 @@ export default function Contenido() {
         <p style={{ margin: 0 }}>
           En el último paso, «Ponlo en tu web», con la forma «Dentro de una página», el botón «Copiar código» te da un{' '}
           <code>&lt;iframe&gt;</code> con un pequeño <code>&lt;script&gt;</code> que ajusta su alto automáticamente
-          al contenido — no tienes que fijar una altura a mano. Debajo tienes los pasos de tu web. Si te la lleva
+          al contenido: no tienes que fijar una altura a mano. Debajo tienes los pasos de tu web. Si te la lleva
           otra persona, se lo mandas desde ahí mismo con el código y los pasos: está pensado para copiar y pegar,
           no para editarlo.
         </p>
         <p style={{ margin: '10px 0 0' }}>
           Si después cambias lo que enseña (qué clases salen, el precio, su diseño…), no hace falta volver a pegarlo:
-          pulsa «Aplicar en mi web» y tu web lo enseña en unos minutos. Solo lo que va en el propio código —el ancho,
-          cómo carga y el botón— pide copiarlo otra vez, y el constructor te lo avisa.
+          pulsa «Aplicar en mi web» y tu web lo enseña en unos minutos. Solo lo que va en el propio código (el ancho,
+          cómo carga y el botón) pide copiarlo otra vez, y el constructor te lo avisa.
         </p>
       </AyudaPaso>
 
       <AyudaResultado>
-        Con esta forma NO hace falta autorizar tu dominio antes — funciona nada más pegarlo. Solo el horario
+        Con esta forma NO hace falta autorizar tu dominio antes: funciona nada más pegarlo. Solo el horario
         «sin marco» (la integración nativa, en «Para quien te hace la web») lo exige, porque en ese caso el
         contenido se pinta directamente en tu página en vez de dentro de un iframe aislado. Si tras instalarlo no ves nada,
         revisa{' '}

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ArticuloDatos } from '@/components/recursos/ArticuloDatos';
 import { ARTICULOS, articuloPorSlug, fechaArticulo, urlArticulo } from '@/lib/recursos/articulos';
-import { AUTOR } from '@/lib/recursos/schema';
+import { imagenesOpenGraph } from '@/lib/recursos/imagenes';
+import { FIRMA_GUIAS } from '@/lib/recursos/schema';
 import { urlDe } from '@/lib/seo/paginas';
 
 // Los artículos de /recursos escritos como datos (lib/recursos/articulos).
@@ -32,10 +33,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url,
       publishedTime: a.publicado,
       modifiedTime: fechaArticulo(a),
-      authors: [AUTOR.name],
+      authors: [FIRMA_GUIAS],
       section: a.seccion,
+      images: imagenesOpenGraph(a.slug),
     },
-    twitter: { card: 'summary_large_image', title: a.titulo, description: a.descripcion },
+    twitter: { card: 'summary_large_image', title: a.titulo, description: a.descripcion, images: imagenesOpenGraph(a.slug) },
   };
 }
 

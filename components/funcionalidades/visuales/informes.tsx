@@ -71,7 +71,7 @@ export function ComoSeCalculaElMargen() {
 
 export function LoQueNoEntraEnElMargen() {
   const filas = [
-    { t: 'Coste de sala', d: 'El esquema no tiene alquiler ni coste/hora de sala. Se omite en vez de aproximarlo a ojo — por eso la cifra se llama «margen sobre coste de instructor» y nunca «margen total».' },
+    { t: 'Coste de sala', d: 'El esquema no tiene alquiler ni coste/hora de sala. Se omite en vez de aproximarlo a ojo; por eso la cifra se llama «margen sobre coste de instructor» y nunca «margen total».' },
     { t: 'Instructor sin tarifa fijada', d: 'El coste y el margen salen «—», no cero. Un cero falsearía el margen al alza y haría parecer rentable una clase que no se ha medido.' },
     { t: 'Quien no se presentó', d: 'Un no-show no cuenta como ingreso de esa clase. El informe lo trata como señal de retención, que es otra pregunta.' },
   ];

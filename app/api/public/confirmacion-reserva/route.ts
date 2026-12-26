@@ -52,11 +52,12 @@ export async function GET(req: NextRequest) {
     estudioNombre: estudio?.nombre ?? '',
     claseNombre: tipo?.nombre ?? 'Clase',
     cuando: ses?.inicio ? cuandoTexto(ses.inicio as string) : '',
-    yaConfirmado: !!reserva.confirmado_en,
+    // Con «Vino» ya puesto (se pasa lista desde una hora antes) no hay nada que confirmar: está en la clase.
+    yaConfirmado: !!reserva.confirmado_en || reserva.estado === 'ASISTIDA',
     // La reserva ya no está en pie: se liberó (cutoff) o se resolvió de otra
     // forma antes de que confirmara. Distinto de "ya confirmado" — aquí no hay
     // nada que hacer, solo explicarlo.
-    yaResuelta: reserva.estado !== 'CONFIRMADA',
+    yaResuelta: reserva.estado !== 'CONFIRMADA' && reserva.estado !== 'ASISTIDA',
   });
 }
 
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
   if (!reserva || reserva.socio_id !== claim.socioId) {
     return NextResponse.json({ error: 'Reserva no encontrada' }, { status: 404 });
   }
-  if (reserva.confirmado_en) return NextResponse.json({ ok: true, yaConfirmado: true });
+  if (reserva.confirmado_en || reserva.estado === 'ASISTIDA') return NextResponse.json({ ok: true, yaConfirmado: true });
   if (reserva.estado !== 'CONFIRMADA') {
     return NextResponse.json({ ok: false, yaResuelta: true });
   }

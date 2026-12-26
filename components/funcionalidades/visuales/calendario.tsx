@@ -24,7 +24,7 @@ export function RejillaDeSala() {
             {PUESTOS.map((p) => (
               <div
                 key={p.n}
-                title={p.averiado ? `Reformer ${p.n} — fuera de servicio` : `Reformer ${p.n}`}
+                title={p.averiado ? `Reformer ${p.n}: fuera de servicio` : `Reformer ${p.n}`}
                 style={{
                   width: 46, height: 34, borderRadius: 8,
                   background: p.averiado ? '#FBF0ED' : '#E8F1EC',

@@ -79,7 +79,7 @@ test('usuario inválido, ocupado y límite agotado devuelven errores accionables
   }
 });
 
-test('invitar exige amistad aceptada y reserva confirmada de la remitente en ese estudio', async () => {
+test('invitar exige amistad aceptada y plaza de la remitente en esa clase de ese estudio', async () => {
   reiniciar();
   const b = { studioId: 'estudio', accion: 'avisar', amigaSocioId: 'socia-amiga', sesionId: 'clase' };
   resultados = [{ data: [], error: null }];
@@ -93,9 +93,11 @@ test('invitar exige amistad aceptada y reserva confirmada de la remitente en ese
   assert.equal((await amigas.POST(req(b))).status, 200);
   assert.equal(emisiones, 1);
   const reserva = consultas.find((c) => c.tabla === 'reservas');
-  for (const [k, v] of [['studio_id', 'estudio'], ['socio_id', 'socia-yo'], ['sesion_id', 'clase'], ['estado', 'CONFIRMADA']]) {
+  for (const [k, v] of [['studio_id', 'estudio'], ['socio_id', 'socia-yo'], ['sesion_id', 'clase']]) {
     assert.ok(reserva?.pasos.some((p) => p[0] === 'eq' && p[1] === k && p[2] === v));
   }
+  // La clase aún no ha empezado (se mira arriba): con «Vino» ya puesto la plaza sigue siendo suya. Ni espera ni pendiente.
+  assert.deepEqual(reserva?.pasos.filter((p) => p[1] === 'estado'), [['in', 'estado', ['CONFIRMADA', 'ASISTIDA']]]);
 });
 
 

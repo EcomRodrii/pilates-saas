@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs DeporWeb',
-    description: 'Precio y elección de reformer — comparados con lo que consta en la web pública de DeporWeb.',
+    description: 'Precio y elección de reformer, comparados con lo que consta en la web pública de DeporWeb.',
     url: urlDe(PATH),
   },
 };

@@ -11,7 +11,7 @@ import { TarjetaEstudio } from './TarjetaEstudio';
 
 export const ANCHO = 'mx-auto w-[min(1130px,calc(100%-32px))]';
 const TITULAR = '[font-family:var(--font-titular,var(--font-figtree))]';
-const H2 = `text-[26px] font-medium leading-[39px] ${TITULAR}`;
+export const H2 = `text-[26px] font-medium leading-[39px] ${TITULAR}`;
 const CHIP = 'inline-flex h-[42px] items-center rounded-[8px] border border-[#4d4d4d] bg-[rgba(20,20,20,.7)] px-3 text-[16px] text-[#f2f2f2] hover:bg-[rgba(20,20,20,.85)] focus-visible:outline-2 focus-visible:outline-white aria-[current]:border-white aria-[current]:bg-white aria-[current]:text-black';
 const CAMPO = 'block min-w-0 px-4 py-4 focus-within:bg-[#f7faf8] focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-[var(--w-olive)] sm:px-[30px]';
 const ROTULO = 'flex items-center gap-1.5 text-[14px] font-semibold';

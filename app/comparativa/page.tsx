@@ -6,7 +6,7 @@ import { PageShell } from '@/components/recursos/PageShell';
 import { IslaWeb } from '@/components/web/IslaWeb';
 import { PieWeb } from '@/components/web/PieWeb';
 import { FranjaOferta } from '@/components/web/FranjaOferta';
-import { FaqStructuredData, PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { FaqStructuredData, PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { FAQ_ITEMS } from '@/components/landing/data';
 import { ALTA } from '@/components/landing/enlaces';
@@ -293,6 +293,7 @@ export default async function ComparativaPage() {
     <PageShell>
       <OrganizationStructuredData />
       <PageBreadcrumb path="/comparativa" name="Comparativa" />
+      <PaginaStructuredData path="/comparativa" tipo="CollectionPage" />
       <FaqStructuredData items={PREGUNTAS} />
       {/* La cabecera va FUERA de `.cmps`: sus reglas de enlaces pisarían las del menú. */}
       <FranjaOferta />

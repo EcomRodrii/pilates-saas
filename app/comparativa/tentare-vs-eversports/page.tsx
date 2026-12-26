@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs Eversports',
-    description: 'Precio por reservas, alta y funciones — comparados con lo que consta en la web pública de Eversports Manager.',
+    description: 'Precio por reservas, alta y funciones, comparados con lo que consta en la web pública de Eversports Manager.',
     url: urlDe(PATH),
   },
 };

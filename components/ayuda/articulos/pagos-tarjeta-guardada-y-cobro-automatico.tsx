@@ -5,7 +5,7 @@ export default function Contenido() {
   return (
     <>
       <p>
-        En el checkout de un plan o bono, el cliente paga con el formulario de pago de Stripe — que ya muestra Apple
+        En el checkout de un plan o bono, el cliente paga con el formulario de pago de Stripe, que ya muestra Apple
         Pay o Google Pay solos si su dispositivo y navegador los soportan, sin que tengas que activar nada aparte.
       </p>
 
@@ -22,7 +22,7 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Un cobro nunca se da por hecho hasta que Stripe confirma que ha entrado de verdad — si algo falla, sigue en{' '}
+        Un cobro nunca se da por hecho hasta que Stripe confirma que ha entrado de verdad: si algo falla, sigue en{' '}
         <Link href="/ayuda/pagos/cobros-fallidos" style={{ color: 'inherit', textDecoration: 'underline' }}>cobros fallidos</Link>.
       </AyudaResultado>
     </>

@@ -1,9 +1,9 @@
 // El autor del blog personal: Marcos Roca Rodríguez, fundador de Tentare. FUENTE ÚNICA de su nombre, su cargo, su
-// @id y sus datos: la página de autor, el JSON-LD de cada artículo, la firma de las guías de /recursos y la
-// Organization (`founder`) salen de aquí.
+// @id y sus datos: la página de autor, el JSON-LD de cada artículo y la Organization (`founder`) salen de aquí. Las
+// guías de /recursos no: las firma Tentare (`FIRMA_GUIAS`, lib/recursos/schema.ts).
 //
 // ⚠️ Solo hechos verificables. Cada línea de aquí consta en otro sitio público del propio sitio (el aviso legal da el
-// titular y el domicilio; /sobre-tentare dice quién la mantiene y que firma las guías) o la dio el fundador para esta
+// titular y el domicilio; /sobre-tentare dice quién la mantiene) o la dio el fundador para esta
 // página (edad y ciudad). NO se inventa experiencia, premios, financiación, facturación ni resultados. Si algún día
 // hay algo más que contar, lo escribe el fundador.
 //

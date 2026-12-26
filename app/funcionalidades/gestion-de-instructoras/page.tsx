@@ -23,7 +23,7 @@ const FAQ = [
   },
   {
     q: '¿Pueden crear ellas sus propias clases?',
-    a: 'Sí, si el estudio lo permite —viene activado y se puede apagar—, y solo para sí mismas: desde la app del estudio, sin elegir instructor, con el aforo de la sala y sin series recurrentes. Montar series sigue siendo trabajo de mostrador, que es donde se ve el horario completo.',
+    a: 'Sí, si el estudio lo permite (viene activado y se puede apagar), y solo para sí mismas: desde la app del estudio, sin elegir instructor, con el aforo de la sala y sin series recurrentes. Montar series sigue siendo trabajo de mostrador, que es donde se ve el horario completo.',
   },
   {
     q: '¿Puede un instructor trabajar en dos sedes de mi cadena?',
@@ -66,7 +66,7 @@ export default function InstructorasPage() {
       <Seccion id="disponibilidad" titulo="Disponibilidad: la ventana semanal y sus excepciones">
         <DisponibilidadSemanal />
         <p>
-          Cada instructor tiene una ventana semanal —los tramos en los que puede trabajar— y encima de ella dos tipos de
+          Cada instructor tiene una ventana semanal (los tramos en los que puede trabajar) y encima de ella dos tipos de
           excepción para lo que no se repite:
         </p>
         <Tabla
@@ -94,8 +94,8 @@ export default function InstructorasPage() {
         </p>
         <QuienVeQue />
         <p>
-          Dos casos concretos por los que esto importa: recepción no ve el detalle de salud de un cliente —lo necesita quien
-          da la clase, no quien cobra—, y un instructor no entra en el panel: trabaja desde la app del estudio con sus clases y sus clientes.
+          Dos casos concretos por los que esto importa: recepción no ve el detalle de salud de un cliente (lo necesita quien
+          da la clase, no quien cobra), y un instructor no entra en el panel: trabaja desde la app del estudio con sus clases y sus clientes.
         </p>
       </Seccion>
 
@@ -116,7 +116,7 @@ export default function InstructorasPage() {
           Y si la tienes contratada por horas, apunta sus <strong>horas semanales de contrato</strong> y cada mes verás las
           tres cifras que hacen falta para saber si le estás dando lo que le pagas: las <strong>asignadas</strong> (lo que
           tiene en el calendario), las <strong>realizadas</strong> (lo que ya ocurrió) y la diferencia respecto a su
-          contrato. La equivalencia mensual usa la convención de nómina de siempre —52 semanas entre 12—, así que 12 h a la
+          contrato. La equivalencia mensual usa la convención de nómina de siempre (52 semanas entre 12), así que 12 h a la
           semana salen 52 al mes y no 48: cuadra con lo que espera tu gestoría.
         </p>
         <Limite titulo="No es un software de nóminas">
@@ -128,7 +128,7 @@ export default function InstructorasPage() {
       <Seccion id="dependencia" titulo="El riesgo que no se ve hasta que se va">
         <p>
           Hay un dato que ningún estudio mira hasta que es tarde: qué parte del horario depende de una sola persona. No es un
-          problema mientras esa persona esté — y es un problema muy serio la semana en que avisa de que se va.
+          problema mientras esa persona esté, y es un problema muy serio la semana en que avisa de que se va.
         </p>
         <RiesgoDeConcentracion />
         <p>

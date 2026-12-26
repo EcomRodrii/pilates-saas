@@ -34,7 +34,7 @@ export function FilaHorario({ clase, instructora, estado, temporal, onReservar, 
    *  hoja ya puesta. Solo en el diseño nuevo. */
   atajoFicha?: 'reservar' | 'espera';
   /** Su reserva de esta clase, mientras aún se puede cancelar. Solo en el diseño nuevo. */
-  reserva?: { href: string; onCancelar: () => void };
+  reserva?: { href: string; onCancelar?: () => void };
 }) {
   const href = usePortalHref();
   const suya = estado === 'reservada';

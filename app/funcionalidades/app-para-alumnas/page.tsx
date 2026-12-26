@@ -53,7 +53,7 @@ export default function AppAlumnasPage() {
       path={PATH}
       busqueda="App para estudios de Pilates y yoga, con tu marca"
       h1={<>Tu estudio, en su pantalla de inicio.</>}
-      intro={<>Reservar, comprar su bono, ver cuántas sesiones le quedan y su progreso — con tu nombre y tu logo, en la app de Tentare de App Store o instalada desde el navegador.</>}
+      intro={<>Reservar, comprar su bono, ver cuántas sesiones le quedan y su progreso, con tu nombre y tu logo, en la app de Tentare de App Store o instalada desde el navegador.</>}
       chips={['En App Store', 'Tu logo y tus colores', 'Avisos al móvil']}
       visual={
         <div className="ft-moviles" role="img" aria-label="Tres pantallas de la app de un estudio: el horario para reservar, el reformer que elige su cliente y su bono.">
@@ -69,8 +69,7 @@ export default function AppAlumnasPage() {
           difícil. Todas interrumpen, y todas se responden solas si el cliente puede mirarlo él.
         </Entradilla>
         <p>
-          El salto no es de WhatsApp a un formulario web: es a un sitio donde ella tiene <strong>lo suyo</strong> — sus
-          reservas, su bono, su historial— y donde el estudio se llama como se llama tu estudio. Cuando la app que abre
+          El salto no es de WhatsApp a un formulario web: es a un sitio donde ella tiene <strong>lo suyo</strong> (sus reservas, su bono, su historial) y donde el estudio se llama como se llama tu estudio. Cuando la app que abre
           lleva el logo de un proveedor de software, la relación es con el proveedor.
         </p>
       </Seccion>
@@ -90,7 +89,7 @@ export default function AppAlumnasPage() {
         </p>
         <p>
           Y hay una pieza que trabaja sola: cuando tiene sentido, la pantalla de inicio le <strong>propone una clase
-          concreta</strong> —no «hay clases con hueco esta semana»— con el motivo detrás, sacado de su propio historial: su
+          concreta</strong> no «hay clases con hueco esta semana», con el motivo detrás, sacado de su propio historial: su
           día, su hora, el tipo de clase que suele hacer. Si no hay ningún hecho que sostenga una propuesta, no propone
           nada. Recomendar al azar es peor que callarse.
         </p>
@@ -105,7 +104,7 @@ export default function AppAlumnasPage() {
           columnas={2}
           items={[
             { titulo: 'Paleta y tipografía', body: 'Colores y familias tipográficas del estudio, con comprobación de contraste para que el texto se lea de verdad.' },
-            { titulo: 'Forma de los elementos', body: 'Cuánto redondeo, cuánto aire — que es lo que distingue una marca sobria de una alegre sin cambiar el color.' },
+            { titulo: 'Forma de los elementos', body: 'Cuánto redondeo, cuánto aire: es lo que distingue una marca sobria de una alegre sin cambiar el color.' },
             { titulo: 'Bloques de la home', body: 'Qué aparece en su pantalla de inicio y en qué orden.' },
             { titulo: 'Icono y ficha para compartir', body: 'El favicon y el texto que sale al pegar el enlace en un chat.' },
           ]}

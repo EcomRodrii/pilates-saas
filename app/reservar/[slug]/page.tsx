@@ -43,7 +43,7 @@ import {
   aperturaPendiente, heredaOverride, instanteDeApertura, puedeReservarPorAntelacionMaxima, puedeReservarPorVentanaMinima,
 } from '@/lib/booking-logic';
 import type { ReservaSlot } from '@/components/reserva/reserva-calendario';
-import { horarioDeSesion } from '@/lib/reservar/construir-slots';
+import { datosDeMiReserva, horarioDeSesion, RESERVA_ACTIVA } from '@/lib/reservar/construir-slots';
 import { franjaLocalDe, hoyEnEstudio } from '@/lib/utils';
 import { apartadasPorSesion } from '@/lib/booking-logic';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
@@ -335,10 +335,8 @@ function claveDeVista(paso: VistaPaso | null, claseId: string): string {
   return paso ? `${paso}:${claseId}` : '';
 }
 
-// Criterios de estado (mismos que el portal): qué reservas ocupan plaza y cuáles
-// cuentan como reserva activa de la propia socia.
+// Qué reservas ocupan plaza (mismo criterio que el portal).
 const OCUPA_PLAZA: Reserva['estado'][] = ['CONFIRMADA', 'ASISTIDA'];
-const RESERVA_ACTIVA: Reserva['estado'][] = ['CONFIRMADA', 'LISTA_ESPERA'];
 
 /** El `id` del contenido principal: el destino de «Saltar al horario» y del botón de la portada. */
 const ID_CONTENIDO = 'reservar-contenido';
@@ -1588,9 +1586,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           ocupadas: ocupadasPorSesion.get(s.id) ?? 0,
           spots: s.salaId ? (spotsActivosPorSala.get(s.salaId) ?? []) : [],
           spotsOcupados: spotsOcupadosPorSesion.get(s.id) ?? [],
-          miReservaId: mia?.id ?? null,
-          miEstado: mia ? (mia.estado as 'CONFIRMADA' | 'LISTA_ESPERA') : null,
-          miOfertaExpiraEn: mia?.ofertaExpiraEn ?? null,
+          ...datosDeMiReserva(mia),
           abreEl: aperturaPendiente(
             s.inicio, nowMs,
             heredaOverride(s.tipo?.reservaAntelacionMaximaDias, studio?.reservaAntelacionMaximaDias ?? null),

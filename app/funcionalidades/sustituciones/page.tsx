@@ -51,7 +51,7 @@ export default function SustitucionesPage() {
       path={PATH}
       busqueda="Sustituciones automáticas de instructores de Pilates"
       h1={<>Tentare busca quién cubre la baja.</>}
-      intro={<>Un instructor avisa de que no puede dar su clase. Antes de que llegues a leer el mensaje, el sistema ya sabe quién puede cubrirla y te la propone. Con tu visto bueno —o solo, si lo dejas en autónomo— le escribe y le insiste.</>}
+      intro={<>Un instructor avisa de que no puede dar su clase. Antes de que llegues a leer el mensaje, el sistema ya sabe quién puede cubrirla y te la propone. Con tu visto bueno (o solo, si lo dejas en autónomo) le escribe y le insiste.</>}
       chips={['Candidatas por disponibilidad real', 'Escalado automático', 'Cuatro niveles de autonomía']}
       pieza={{ descripcion: 'Ejemplo de una sustitución en Tentare: la clase sin instructor, las candidatas por orden y en qué punto está el contacto.', contenido: <PanelSustitucion completo /> }}
     >
@@ -60,13 +60,13 @@ export default function SustitucionesPage() {
           Son las 22:47 y suena el móvil: un instructor no puede dar su clase de mañana. Lo que viene después no son cinco minutos.
         </Entradilla>
         <p>
-          Hay que saber <strong>quién puede dar esa clase concreta</strong> —no vale cualquiera: tiene que saber llevar un
-          reformer, o un prenatal, y estar libre a esa hora—, escribir a una, esperar, escribir a otra, cuadrar el
+          Hay que saber <strong>quién puede dar esa clase concreta</strong> (no vale cualquiera: tiene que saber llevar un
+          reformer, o un prenatal, y estar libre a esa hora), escribir a una, esperar, escribir a otra, cuadrar el
           calendario, registrar las horas de quien acabe cubriendo para que la nómina salga bien, y avisar a ocho o diez
           clientes antes de que se presenten a una clase que ha cambiado.
         </p>
         <p>
-          Cada uno de esos pasos depende de ti, y casi siempre a la peor hora. El último —avisar a los clientes— es el que
+          Cada uno de esos pasos depende de ti, y casi siempre a la peor hora. El último, avisar a los clientes, es el que
           más caro se paga si se olvida, y es justo el que se olvida cuando ya has resuelto lo difícil.
         </p>
         <p>
@@ -111,8 +111,7 @@ export default function SustitucionesPage() {
         </p>
         <NivelesDeAutonomia />
         <p>
-          Todo estudio arranca en <strong>asistido</strong>, el modo por defecto —el sistema hace el trabajo pesado y tú das
-          el visto bueno—, y puede subir a autónomo cuando lleva unas semanas acertando. El modo
+          Todo estudio arranca en <strong>asistido</strong>, el modo por defecto (el sistema hace el trabajo pesado y tú das el visto bueno), y puede subir a autónomo cuando lleva unas semanas acertando. El modo
           Vacaciones existe porque el peor momento para una baja es justo cuando el propietario no está.
         </p>
       </Seccion>
@@ -123,7 +122,7 @@ export default function SustitucionesPage() {
         </p>
         <ul style={{ fontSize: 17, lineHeight: 1.66, color: '#3A3A34', paddingLeft: 22, margin: '0 0 17px' }}>
           <li style={{ marginBottom: 8 }}>
-            La <strong>disponibilidad semanal</strong> de cada instructor — en qué franjas puede trabajar. Se gestiona en{' '}
+            La <strong>disponibilidad semanal</strong> de cada instructor (en qué franjas puede trabajar). Se gestiona en{' '}
             <Link href="/funcionalidades/gestion-de-instructoras">gestión de instructores</Link>, y el propio instructor
             puede mantenerla al día desde su móvil.
           </li>
@@ -150,8 +149,7 @@ export default function SustitucionesPage() {
             visto bueno, le llega el aviso y, cuando acepta, la clase se reasigna sola. En autónomo, ni ese toque.
           </CasoDeUso>
           <CasoDeUso hora="07:40" titulo="La baja a dos horas de la clase">
-            Aquí no hay margen para esperar 45 minutos entre avisos. Las ventanas se comprimen solas —el suelo son dos
-            minutos— y si el top 3 se agota sin respuesta, te llega la alerta con tiempo para decidir tú.
+            Aquí no hay margen para esperar 45 minutos entre avisos. Las ventanas se comprimen solas (el suelo son dos minutos) y si el top 3 se agota sin respuesta, te llega la alerta con tiempo para decidir tú.
           </CasoDeUso>
           <CasoDeUso hora="Lunes" titulo="La clase que nadie quiere coger">
             Un reformer avanzado que solo han dado dos personas. La elegibilidad lo refleja: quien no lo ha impartido nunca
@@ -167,7 +165,7 @@ export default function SustitucionesPage() {
       <Seccion id="faq" titulo="Preguntas frecuentes">
         <FeatureFaq items={FAQ} />
         <p style={{ marginTop: 26 }}>
-          Si lo que buscas es cómo montar este proceso en tu estudio —con o sin Tentare—, la guía{' '}
+          Si lo que buscas es cómo montar este proceso en tu estudio, con o sin Tentare, la guía{' '}
           <Link href="/recursos/cubrir-baja-instructora">cómo cubrir una baja de instructor sin hacer una llamada</Link>{' '}
           lo desmonta paso a paso.
         </p>

@@ -14,7 +14,7 @@ export default function Contenido() {
 
       <AyudaPaso numero={1} titulo="Selecciona a quién afecta">
         En <strong>Clientes</strong>, marca las casillas de los clientes a las que quieres ampliar. Si es a todas,
-        la casilla de la cabecera las selecciona de golpe — y respeta el filtro que tengas puesto, así que puedes
+        la casilla de la cabecera las selecciona de golpe, y respeta el filtro que tengas puesto, así que puedes
         ampliar solo a las activas, o solo a las de una etiqueta.
       </AyudaPaso>
 
@@ -25,13 +25,13 @@ export default function Contenido() {
 
       <AyudaPaso numero={3} titulo="Comprueba lo que se movió">
         Al terminar te dice exactamente cuántos bonos y cuántas recuperaciones ha ampliado. Si sale «No había
-        ningún bono ni recuperación en vigor que ampliar», es que esos clientes no tenían nada vivo — no es un error.
+        ningún bono ni recuperación en vigor que ampliar», es que esos clientes no tenían nada vivo: no es un error.
       </AyudaPaso>
 
       <h2 style={h2}>Qué se amplía y qué no</h2>
       <ul style={{ paddingLeft: 20, lineHeight: 1.7 }}>
         <li><strong>Sí:</strong> los bonos de sesiones y clases sueltas en vigor, y las recuperaciones sin usar.</li>
-        <li><strong>No: las cuotas.</strong> En una mensualidad, esa fecha es la del próximo cobro — moverla no le regala días, le cambia cuándo se le cobra. Si quieres compensar a quien tiene mensual, es otra conversación (un mes gratis, un descuento), no esto.</li>
+        <li><strong>No: las cuotas.</strong> En una mensualidad, esa fecha es la del próximo cobro: moverla no le regala días, le cambia cuándo se le cobra. Si quieres compensar a quien tiene mensual, es otra conversación (un mes gratis, un descuento), no esto.</li>
       </ul>
 
       <h2 style={h2}>Si vas a cerrar el centro, no hace falta que lo hagas a mano</h2>

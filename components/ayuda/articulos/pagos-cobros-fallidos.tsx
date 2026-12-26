@@ -10,7 +10,7 @@ export default function Contenido() {
   return (
     <>
       <QueEstaPasando>
-        Un cobro con la tarjeta guardada de un cliente no ha entrado — tarjeta caducada, sin fondos, o el banco lo
+        Un cobro con la tarjeta guardada de un cliente no ha entrado: tarjeta caducada, sin fondos, o el banco lo
         ha rechazado por su cuenta.
       </QueEstaPasando>
 
@@ -23,7 +23,7 @@ export default function Contenido() {
       <ComoSolucionarlo>
         <p style={{ margin: '0 0 12px' }}>
           No hace falta que hagas nada en el primer fallo: Tentare lo reintenta solo a los 3 y a los 7 días del
-          vencimiento — tres intentos en total. Al cliente le llega un aviso en el primer fallo para que revise su
+          vencimiento: tres intentos en total. Al cliente le llega un aviso en el primer fallo para que revise su
           tarjeta; si un reintento entra, el plan sigue activo.
         </p>
         <p style={{ margin: 0 }}>

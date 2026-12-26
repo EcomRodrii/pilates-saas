@@ -20,15 +20,15 @@ export default function Contenido() {
       </p>
       <ul style={lista}>
         <li>
-          <strong>Contratada</strong> — ficha su jornada, entrada y salida, desde su app. Si empieza una clase sin
+          <strong>Contratada</strong>: ficha su jornada, entrada y salida, desde su app. Si empieza una clase sin
           haber fichado, Tentare le ficha la entrada y se lo dice. Las clases que caen dentro de su jornada cuentan
           como dadas sin que tenga que hacer nada.
         </li>
         <li>
-          <strong>Autónoma</strong> — no ficha jornada, ni puede. Sus horas son las de las clases que da, y se le
+          <strong>Autónoma</strong>: no ficha jornada, ni puede. Sus horas son las de las clases que da, y se le
           paga siempre por clases, liquide como liquide el estudio.
         </li>
-        <li><strong>Sin definir</strong> — como hasta ahora: puede fichar si quiere, y sus clases se controlan igual.</li>
+        <li><strong>Sin definir</strong>: como hasta ahora: puede fichar si quiere, y sus clases se controlan igual.</li>
       </ul>
 
       <h2 style={h2}>Lo que hace el instructor</h2>
@@ -54,19 +54,19 @@ export default function Contenido() {
       </p>
       <ul style={lista}>
         <li>
-          <strong>Sin confirmar</strong> — terminó sin empezarla ni pasar lista. Se paga por su horario, pero su
+          <strong>Sin confirmar</strong>: terminó sin empezarla ni pasar lista. Se paga por su horario, pero su
           liquidación no se puede confirmar hasta saber si la dio. Si sabes que sí, «Dar por dadas» las confirma de
           una vez.
         </li>
         <li>
-          <strong>Dijo no darla</strong> — no se le paga. Mira quién la dio y márcala como revisada; si en realidad
+          <strong>Dijo no darla</strong>: no se le paga. Mira quién la dio y márcala como revisada; si en realidad
           sí la dio, corrígela. Mientras no la revises, sale en tu bandeja de Resumen.
         </li>
         <li>
-          <strong>Fuera de jornada</strong> — una contratada dio la clase sin tener la jornada abierta. Corrige su
+          <strong>Fuera de jornada</strong>: una contratada dio la clase sin tener la jornada abierta. Corrige su
           jornada para que el registro cuadre.
         </li>
-        <li><strong>Empezó tarde</strong> — se ve en cada clase y en el total del mes de su liquidación.</li>
+        <li><strong>Empezó tarde</strong>: se ve en cada clase y en el total del mes de su liquidación.</li>
       </ul>
       <p>
         Toda corrección pide un motivo, y queda en el historial de la clase quién cambió qué. Con{' '}

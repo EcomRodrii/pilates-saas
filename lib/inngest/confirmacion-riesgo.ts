@@ -387,10 +387,13 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
       // reintenta SOLO ese step, sin repetir la cancelación.
       const r = await step.run(`liberar-${p.id}`, async () => {
         const admin = requireSupabaseAdmin();
-        // Doble comprobación de estado dentro del propio paso: si confirmó o la
-        // reserva cambió entre el listado y aquí, cancelar_reserva_plaza ya no
-        // la toca (solo actúa sobre estados "en juego"); no hace falta repetir
-        // el filtro, pero SÍ evitar mandar el email si no llegó a liberarse.
+        // El estado se vuelve a mirar aquí: entre el listado y este paso pudo confirmar, o recepción pudo
+        // marcarla «Vino» (se pasa lista desde una hora antes, y este corte llega hasta el inicio).
+        // `cancelar_reserva_plaza` no basta: para ella una ASISTIDA sigue ocupando plaza y la cancelaría.
+        const { data: viva, error: errViva } = await admin.from('reservas').select('estado, confirmado_en')
+          .eq('id', p.id).eq('studio_id', p.studio_id).maybeSingle();
+        if (errViva) throw new Error(errViva.message);
+        if (viva?.estado !== 'CONFIRMADA' || viva.confirmado_en) return { liberada: false };
         // Igual que arriba: el estudio viene de la FILA. Aquí importa todavía
         // más, porque `ejecutarCancelacionReserva` acota por tenant — un
         // studioId de ámbito equivocado cancelaría contra el estudio que no es.

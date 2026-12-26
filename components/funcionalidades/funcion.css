@@ -20,6 +20,12 @@
 .ft-portada--objeto > img { display: block; width: 100%; height: auto; border-radius: 28px 28px 0 0; }
 .ft-portada > div { position: absolute; left: -32px; bottom: 32px; width: min(84%, 372px); }
 .ft-portada--objeto > div { left: 50%; bottom: 28px; transform: translateX(-50%); width: min(88%, 420px); }
+.ft-hero:has(.ft-portada--entera) { overflow-x: clip; }
+/* La foto entera: sin caja ni esquinas, algo más ancha que su columna, y la pieza debajo, montada sobre el final de la foto. */
+.ft-portada.ft-portada--entera { aspect-ratio: auto; border-radius: 0; }
+.ft-portada--entera > picture { width: 128%; height: auto; margin-left: -14%; }
+.ft-portada--entera > picture img { height: auto; border-radius: 0; }
+.ft-portada.ft-portada--entera > div { position: relative; left: auto; right: auto; bottom: auto; width: min(84%, 392px); margin: -84px auto 0; }
 .ft-portada--sola { display: grid; place-items: center; background: var(--hx-escena); }
 .ft-portada--sola > div { position: static; width: min(84%, 420px); }
 
@@ -139,6 +145,8 @@
   .ft-portada { aspect-ratio: 4 / 5; border-radius: 24px; }
   .ft-portada > picture img { border-radius: 24px; }
   .ft-portada--sola { aspect-ratio: auto; padding: 28px 0; }
+  .ft-portada--entera > picture { width: 120%; margin-left: -10%; }
+  .ft-portada.ft-portada--entera > div { width: calc(100% - 24px); margin-top: -40px; }
   .ft-portada > div, .ft-portada--objeto > div { left: 12px; right: 12px; bottom: 12px; width: auto; transform: none; }
   .ft-portada--sola > div { width: calc(100% - 24px); }
   .ft-pantalla img { border-radius: 14px; }

@@ -9,7 +9,7 @@ export default function Contenido() {
         {[
           ['Propietario', 'Control total: puede ver y editar todo, incluida la facturación y los datos del estudio.'],
           ['Responsable de sede', 'Lleva el día a día de la sede: horario, clientes, lista de espera, sustituciones y equipo, y en Configuración el horario del centro, los cierres, las salas y los tipos de clase. No ve facturación ni informes de ingresos, y no puede dar acceso de propietario a nadie.'],
-          ['Recepción', 'Reservas, clientes, cobros y caja — sin acceso a marketing, informes ni ajustes del negocio. En la ficha de salud solo ve el semáforo de color, nunca el detalle clínico.'],
+          ['Recepción', 'Reservas, clientes, cobros y caja, sin acceso a marketing, informes ni ajustes del negocio. En la ficha de salud solo ve el semáforo de color, nunca el detalle clínico.'],
           ['Instructor', 'Tentare Manager: sus clases, sus ausencias, su disponibilidad y sus clientes. Si lo permites en Configuración > Mi equipo, crea sus propias clases; no entra en el panel ni ve la facturación.'],
         ].map(([rol, texto]) => (
           <div key={rol} style={{ border: '1px solid #E7E7E0', borderRadius: 14, padding: '14px 18px' }}>
@@ -27,7 +27,7 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Los permisos se aplican también en el servidor, no solo en lo que se pinta en pantalla — cambiar el rol de
+        Los permisos se aplican también en el servidor, no solo en lo que se pinta en pantalla: cambiar el rol de
         alguien cambia de verdad lo que puede hacer, no solo lo que ve.
       </AyudaResultado>
     </>

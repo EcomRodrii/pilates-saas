@@ -26,11 +26,11 @@ const FAQ = [
   },
   {
     q: '¿Qué pasa si me equivoco en una factura ya emitida?',
-    a: 'No se edita — la ley precisamente lo impide. Se emite una rectificativa, que queda como una factura más. Que una factura no se pueda tocar es la función, no una limitación.',
+    a: 'No se edita: la ley precisamente lo impide. Se emite una rectificativa, que queda como una factura más. Que una factura no se pueda tocar es la función, no una limitación.',
   },
   {
     q: '¿Esto vale para el País Vasco y Navarra?',
-    a: 'Lo implementado es la vía común (AEAT). Los territorios forales tienen sus propios sistemas —TicketBAI y LROE en Bizkaia, entre otros— con endpoints distintos, y no están cubiertos. Si facturas desde un territorio foral, consúltalo antes.',
+    a: 'Lo implementado es la vía común (AEAT). Los territorios forales tienen sus propios sistemas (TicketBAI y LROE en Bizkaia, entre otros) con endpoints distintos, y no están cubiertos. Si facturas desde un territorio foral, consúltalo antes.',
   },
   {
     q: '¿Puedo llevar mi contabilidad con esto?',
@@ -48,7 +48,7 @@ export default function FacturacionPage() {
       path={PATH}
       busqueda="Facturación para estudios de Pilates y yoga"
       h1={<>Cada cobro, su factura. Sin que tengas que saber cómo.</>}
-      intro={<>La facturación viene encendida: con tu NIF, cada cobro —salvo el efectivo— genera su factura con número correlativo. Sin que abras nada. Si tus facturas las lleva tu gestoría, apágala en Configuración → Cobros y facturas: tus clientes reciben su justificante de pago.</>}
+      intro={<>La facturación viene encendida: con tu NIF, cada cobro, salvo el efectivo, genera su factura con número correlativo. Sin que abras nada. Si tus facturas las lleva tu gestoría, apágala en Configuración → Cobros y facturas: tus clientes reciben su justificante de pago.</>}
       chips={['Numeración a prueba de carreras', 'Rectificativas', 'Cierre anual para la gestoría']}
       visual={<LoQueLlevaLaFactura />}
     >
@@ -60,7 +60,7 @@ export default function FacturacionPage() {
         <p>
           Para un estudio de Pilates eso descarta de golpe lo que muchos siguen usando: una plantilla de Word, una hoja de
           cálculo con la numeración a mano, o un software extranjero que emite recibos pero no facturas españolas. Todos
-          comparten el mismo defecto — se pueden editar después.
+          comparten el mismo defecto: se pueden editar después.
         </p>
         <p>
           Lo que exige el reglamento es exactamente eso: cada factura queda <strong>encadenada a la anterior</strong> mediante
@@ -79,16 +79,16 @@ export default function FacturacionPage() {
         </p>
         <DelCobroALaFactura />
         <p>
-          La reserva del número tiene más miga de la que parece. Dos cobros que caen en el mismo segundo —el webhook de un
-          cobro con tarjeta confirmado y una venta de mostrador, por ejemplo— podrían coger el mismo número. Por eso la numeración pasa por un bloqueo por estudio y una restricción de unicidad en la base de datos: el
+          La reserva del número tiene más miga de la que parece. Dos cobros que caen en el mismo segundo (el webhook de un
+          cobro con tarjeta confirmado y una venta de mostrador, por ejemplo) podrían coger el mismo número. Por eso la numeración pasa por un bloqueo por estudio y una restricción de unicidad en la base de datos: el
           fallo no puede ocurrir, no es que sea improbable.
         </p>
       </Seccion>
 
       <Seccion id="cadena" titulo="Qué es la huella de Veri*Factu">
         <p>
-          Hoy tus facturas no la llevan: la huella va con Veri*Factu, que todavía no está activo en ningún estudio. Es un SHA-256 calculado sobre los datos fiscales de la factura —NIF del emisor, número y serie, fecha, tipo, cuota
-          de IVA, importe total— <strong>más la huella de la factura anterior</strong>, concatenados en el orden exacto que
+          Hoy tus facturas no la llevan: la huella va con Veri*Factu, que todavía no está activo en ningún estudio. Es un SHA-256 calculado sobre los datos fiscales de la factura (NIF del emisor, número y serie, fecha, tipo, cuota
+          de IVA, importe total) <strong>más la huella de la factura anterior</strong>, concatenados en el orden exacto que
           fija la AEAT. Ese orden no es un detalle de estilo: si cambias el orden de dos campos, el resultado deja de
           coincidir con el que Hacienda espera.
         </p>
@@ -118,10 +118,10 @@ export default function FacturacionPage() {
         />
         <Limite titulo="Dónde está el límite, dicho claro">
           Tus facturas se emiten hoy con numeración legal correlativa, sin huella. Lo que <strong>todavía no ocurre</strong> es
-          Veri*Factu —la huella, la firma y el envío del registro a la AEAT—, y por eso tampoco llevan el QR de cotejo: un QR que la AEAT no puede comprobar le diría a tu cliente que su factura no consta. Preferimos
+          Veri*Factu (la huella, la firma y el envío del registro a la AEAT), y por eso tampoco llevan el QR de cotejo: un QR que la AEAT no puede comprobar le diría a tu cliente que su factura no consta. Preferimos
           decirlo aquí antes que dejar que te enteres cuando toque. La obligación entra el 1 de enero de 2027 para las
           sociedades, sean del tamaño que sean, y el 1 de julio de 2027 para las autónomas. Además, esto cubre la vía común: los
-          territorios forales tienen sus propios sistemas y no están incluidos. Nada de esto es asesoramiento fiscal — el
+          territorios forales tienen sus propios sistemas y no están incluidos. Nada de esto es asesoramiento fiscal: el
           encaje con tu situación lo confirma tu asesoría.
         </Limite>
       </Seccion>

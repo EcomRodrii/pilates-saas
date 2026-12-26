@@ -16,13 +16,13 @@ export default function Contenido() {
 
       <AyudaPaso numero={3} titulo="Monta tu horario">
         <p style={{ margin: 0 }}>
-          Crea tus primeras clases, sueltas o en serie recurrente — ver{' '}
+          Crea tus primeras clases, sueltas o en serie recurrente: ver{' '}
           <Link href="/ayuda/reservas/crear-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>cómo crear una clase</Link>.
         </p>
       </AyudaPaso>
 
       <AyudaResultado>
-        En cuanto tienes horario, la app de tus clientes ya tiene algo que mostrar — es el momento de compartir su
+        En cuanto tienes horario, la app de tus clientes ya tiene algo que mostrar: es el momento de compartir su
         enlace con tu primer cliente.
       </AyudaResultado>
     </>

@@ -19,7 +19,21 @@ import { aperturaPendiente, heredaOverride } from '../booking-logic.ts';
 // No se toca lib/studio-context.tsx: esto es una función nueva y pequeña,
 // no una extracción de las ~15 funciones de escritura del provider.
 const OCUPA_PLAZA: Reserva['estado'][] = ['CONFIRMADA', 'ASISTIDA'];
-const RESERVA_ACTIVA: Reserva['estado'][] = ['CONFIRMADA', 'LISTA_ESPERA'];
+/**
+ * Las reservas que hacen «suya» una clase del horario. ASISTIDA también: se pasa lista desde una hora antes de empezar,
+ * y sin ella la clase volvía a ofrecérsele a quien ya estaba en la sala.
+ */
+export const RESERVA_ACTIVA: Reserva['estado'][] = ['CONFIRMADA', 'LISTA_ESPERA', 'ASISTIDA'];
+
+/** Lo que cada clase del horario dice de la reserva de quien mira. Con «Vino» ya puesto sigue reservada, pero no se cancela. */
+export function datosDeMiReserva(mia: Pick<Reserva, 'id' | 'estado' | 'ofertaExpiraEn'> | null): Pick<ReservaSlot, 'miReservaId' | 'miEstado' | 'yaHaVenido' | 'miOfertaExpiraEn'> {
+  return {
+    miReservaId: mia?.id ?? null,
+    miEstado: !mia ? null : mia.estado === 'LISTA_ESPERA' ? 'LISTA_ESPERA' : 'CONFIRMADA',
+    yaHaVenido: mia?.estado === 'ASISTIDA',
+    miOfertaExpiraEn: mia?.ofertaExpiraEn ?? null,
+  };
+}
 
 // ⚠️ RES-7-f: la franja (mañana/mediodía/tarde) y el día de la semana son los del
 // ESTUDIO. Con `getHours()`/`getDay()` un visitante fuera de Madrid veía la clase
@@ -177,9 +191,7 @@ export function construirSlots(entrada: EntradaConstruirSlots): ReservaSlot[] {
         ocupadas: (ocupadasPorSesion.get(s.id) ?? 0) + (apartadas?.get(s.id) ?? 0),
         spots: s.salaId ? (spotsActivosPorSala.get(s.salaId) ?? []) : [],
         spotsOcupados: spotsOcupadosPorSesion.get(s.id) ?? [],
-        miReservaId: mia?.id ?? null,
-        miEstado: mia ? (mia.estado as 'CONFIRMADA' | 'LISTA_ESPERA') : null,
-        miOfertaExpiraEn: mia?.ofertaExpiraEn ?? null,
+        ...datosDeMiReserva(mia),
         abreEl: apertura
           ? aperturaPendiente(s.inicio, nowMs, heredaOverride(s.tipo?.reservaAntelacionMaximaDias, apertura.dias), apertura.hora)
           : null,

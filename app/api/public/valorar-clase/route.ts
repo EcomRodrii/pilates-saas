@@ -53,11 +53,11 @@ export async function GET(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
   const [{ data: res }, { data: val }] = await Promise.all([
-    admin.from('reservas').select('estado').eq('studio_id', studioId).eq('sesion_id', sesionId).eq('socio_id', socioId)
+    admin.from('reservas').select('estado, sesiones(fin)').eq('studio_id', studioId).eq('sesion_id', sesionId).eq('socio_id', socioId)
       .order('creado_en', { ascending: false }).limit(1).maybeSingle(),
     admin.from('valoraciones').select('puntuacion, comentario').eq('studio_id', studioId).eq('sesion_id', sesionId).eq('socio_id', socioId).maybeSingle(),
   ]);
-  let puede = puedeValorarReserva(res?.estado);
+  let puede = puedeValorarReserva(res?.estado, finDe(res));
   let motivo: string | null = puede.ok ? null : puede.motivo;
   // Una valoración por combinación (tipo de clase + profesional): si ya valoró OTRA clase igual, aquí no se ofrece.
   if (puede.ok && !val && await hayEsquemaSolicitudes(admin)) {
@@ -70,6 +70,11 @@ export async function GET(req: NextRequest) {
     motivo,
     valoracion: val ? { puntuacion: val.puntuacion, comentario: val.comentario ?? null } : null,
   });
+}
+
+/** El fin de la clase de esa reserva (relación a uno: PostgREST la devuelve como objeto). */
+function finDe(res: unknown): string | null {
+  return (res as { sesiones?: { fin?: string | null } | null } | null)?.sesiones?.fin ?? null;
 }
 
 export async function POST(req: NextRequest) {
@@ -101,13 +106,14 @@ export async function POST(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
-  const { data: res } = await admin.from('reservas').select('estado')
+  const { data: res } = await admin.from('reservas').select('estado, sesiones(fin)')
     .eq('studio_id', body.studioId).eq('sesion_id', body.sesionId).eq('socio_id', socioId)
     .order('creado_en', { ascending: false }).limit(1).maybeSingle();
-  const puede = puedeValorarReserva(res?.estado);
+  const puede = puedeValorarReserva(res?.estado, finDe(res));
   if (!puede.ok) {
     return NextResponse.json({
-      error: puede.motivo === 'sin-reserva' ? 'No tienes reserva en esta clase.' : 'Solo puedes valorar una clase a la que hayas asistido.',
+      error: puede.motivo === 'sin-reserva' ? 'No tienes reserva en esta clase.'
+        : puede.motivo === 'sin-terminar' ? 'Podrás valorarla cuando termine la clase.' : 'Solo puedes valorar una clase a la que hayas asistido.',
       motivo: puede.motivo,
     }, { status: 403 });
   }

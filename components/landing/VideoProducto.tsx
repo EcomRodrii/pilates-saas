@@ -47,7 +47,7 @@ export function VideoProducto() {
            sin solaparse con nada y sin relleno propio. */
         .v5-prod { position: relative; max-width: 1180px; margin: 0 auto; }
         /* El marco: esquinas redondeadas, un borde muy tenue y una sombra
-           larga. Nada de barra de navegador ni de puntos de ventana — lo que
+           larga. Nada de barra de navegador ni de puntos de ventana: lo que
            se enseña es el producto, no una captura de pantalla. */
         .v5-prod-marco { position: relative; border-radius: clamp(14px,1.6vw,22px); overflow: hidden;
           background: #0F0F0F; border: 1px solid rgba(252,251,246,.14);

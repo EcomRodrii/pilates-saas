@@ -25,7 +25,7 @@ export default function Contenido() {
       <AyudaPaso numero={3} titulo="Decide qué hacer si hay choques">
         Si la que recibe ya da otra clase a esa misma hora, tienes dos comportamientos. Con «saltar las que
         choquen» marcado, esas se quedan como están y el resto se mueve. Sin marcar, o se mueven todas o no se
-        mueve ninguna — no queda a medias.
+        mueve ninguna: no queda a medias.
       </AyudaPaso>
 
       <h2 style={h2}>Los clientes se enteran</h2>
@@ -36,8 +36,8 @@ export default function Contenido() {
 
       <h2 style={h2}>Esto no es una sustitución</h2>
       <p>
-        Aquí decides tú quién las da. Si lo que necesitas es <strong>buscar</strong> a alguien —que Tentare mire
-        quién está libre, las ordene por encaje y las contacte—, eso es el{' '}
+        Aquí decides tú quién las da. Si lo que necesitas es <strong>buscar</strong> a alguien (que Tentare mire
+        quién está libre, las ordene por encaje y las contacte), eso es el{' '}
         <Link href="/ayuda/instructores/sustituciones" style={enlace}>motor de sustituciones</Link>, y funciona
         clase a clase.
       </p>

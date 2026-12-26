@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Puede el sistema escribir a mis clientes sin que yo lo apruebe?',
-    a: 'Solo si tú enciendes una regla que lo haga, y encenderla pide una confirmación explícita precisamente por eso. Todas nacen apagadas. Las que proponen algo delicado —un descuento, un cobro— dejan la acción esperando tu visto bueno en vez de ejecutarla.',
+    a: 'Solo si tú enciendes una regla que lo haga, y encenderla pide una confirmación explícita precisamente por eso. Todas nacen apagadas. Las que proponen algo delicado (un descuento, un cobro) dejan la acción esperando tu visto bueno en vez de ejecutarla.',
   },
   {
     q: '¿Necesito WhatsApp Business para los recordatorios?',
@@ -55,7 +55,7 @@ export default function AutomatizacionesPage() {
         </Entradilla>
         <p>
           El seguimiento es de esas cosas que todo el mundo sabe que hay que hacer y casi nadie sostiene, porque compite con
-          dar clases, cuadrar el horario y cobrar. Y la primera semana que no lo haces no pasa nada — el coste aparece tres
+          dar clases, cuadrar el horario y cobrar. Y la primera semana que no lo haces no pasa nada: el coste aparece tres
           meses después, en la cuenta de bajas.
         </p>
         <p>
@@ -79,8 +79,8 @@ export default function AutomatizacionesPage() {
 
       <Seccion id="avisos" titulo="Los avisos: quién se entera de qué, y por dónde">
         <p>
-          Aparte de las reglas que tú enciendes, hay una capa que funciona siempre: cuando pasa algo en el estudio —una
-          reserva, una plaza que se libera, un pago que falla, un instructor que da de baja su clase— se publica un evento
+          Aparte de las reglas que tú enciendes, hay una capa que funciona siempre: cuando pasa algo en el estudio (una
+          reserva, una plaza que se libera, un pago que falla, un instructor que da de baja su clase) se publica un evento
           y el motor decide a quién le importa y por qué vía llega.
         </p>
         <Tabla
@@ -97,8 +97,8 @@ export default function AutomatizacionesPage() {
         />
         <p>
           Que casi todo se quede en la app y el móvil, y el email se reserve para lo que tiene plazo o hay que poder
-          releer —una disputa de pago, una plaza con fecha límite, Stripe desconectado—, es intencionado. Si todo es
-          urgente, nada lo es — y un correo de tu software a las once de la noche tiene que significar algo.
+          releer (una disputa de pago, una plaza con fecha límite, Stripe desconectado), es intencionado. Si todo es
+          urgente, nada lo es, y un correo de tu software a las once de la noche tiene que significar algo.
         </p>
       </Seccion>
 
@@ -108,14 +108,14 @@ export default function AutomatizacionesPage() {
       <Seccion id="radar" titulo="Rellenar un hueco: avisar a quien tiene sentido">
         <p>
           Hay un caso que merece mención aparte porque es donde más se nota la diferencia entre automatizar y hacer spam. En
-          la agenda del día, cada clase con plazas libres lleva un botón: «Rellenar hueco». Pulsarlo no manda nada — abre la
+          la agenda del día, cada clase con plazas libres lleva un botón: «Rellenar hueco». Pulsarlo no manda nada: abre la
           lista de a quién ofrecérsela, con el motivo de cada una.
         </p>
         <Rejilla
           columnas={3}
           items={[
             { titulo: 'Primero, quien ya esperaba', body: 'La lista de espera va antes que nadie y por orden: se le ofrece a la primera y, si no acepta a tiempo, pasa a la siguiente.' },
-            { titulo: 'No avisa a toda la lista', body: 'Solo a clientes con bono o plan en vigor para ESA clase — pueden reservar de verdad —, que ya han venido antes y aceptaron recibir comunicaciones.' },
+            { titulo: 'No avisa a toda la lista', body: 'Solo a clientes con bono o plan en vigor para ESA clase (pueden reservar de verdad), que ya han venido antes y aceptaron recibir comunicaciones.' },
             { titulo: 'Lo lanzas tú, viendo a quién', body: 'Ves los nombres y el porqué de cada una antes de escribir. Marcas a quién quieres y sale por WhatsApp si lo tienes conectado, y si no por email.' },
           ]}
         />
@@ -142,7 +142,7 @@ export default function AutomatizacionesPage() {
       <Seccion id="faq" titulo="Preguntas frecuentes">
         <FeatureFaq items={FAQ} />
         <p style={{ marginTop: 26 }}>
-          Los datos con los que trabajan estas reglas —asistencia, bonos, ausencias— viven en la{' '}
+          Los datos con los que trabajan estas reglas (asistencia, bonos, ausencias) viven en la{' '}
           <Link href="/funcionalidades/ficha-de-clienta">ficha de cada cliente</Link>.
         </p>
       </Seccion>

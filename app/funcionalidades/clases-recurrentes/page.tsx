@@ -121,7 +121,7 @@ export default function ClasesRecurrentesPage() {
 
       <Seccion id="renovar" titulo="Renovar: a mano o sola">
         <p>
-          Renovar alarga la serie las semanas que le digas, copiando la última clase que siguiera en pie — mismo
+          Renovar alarga la serie las semanas que le digas, copiando la última clase que siguiera en pie: mismo
           instructor, misma sala, mismo aforo, mismas reglas.
         </p>
         <PanelClaro titulo="Antes de crear nada, te dice qué va a pasar">

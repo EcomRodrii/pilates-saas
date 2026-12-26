@@ -58,7 +58,7 @@ export default function FichaPage() {
         </Entradilla>
         <p>
           El resultado es conocido: un instructor nuevo le manda hacer un ejercicio que no debería, o nadie se da cuenta de
-          que lleva un mes sin aparecer hasta que pide la baja. No por dejadez — porque la información no estaba donde había
+          que lleva un mes sin aparecer hasta que pide la baja. No por dejadez, sino porque la información no estaba donde había
           que mirarla.
         </p>
         <LineaDeVida />
@@ -77,8 +77,7 @@ export default function FichaPage() {
           compromete, se avisa.
         </p>
         <p>
-          Las preguntas no vienen fijadas por Tentare: <strong>las defines tú</strong>, desde Configuración — texto libre,
-          sí/no, o una lista de opciones, tantas como quieras. Cada estudio pregunta lo que de verdad necesita saber, no un
+          Las preguntas no vienen fijadas por Tentare: <strong>las defines tú</strong> desde Configuración (texto libre, sí/no o una lista de opciones), tantas como quieras. Cada estudio pregunta lo que de verdad necesita saber, no un
           formulario genérico igual para todos. Las rellena quien atiende al cliente, desde su ficha.
         </p>
         <Limite titulo="Qué es y qué no es">
@@ -91,7 +90,7 @@ export default function FichaPage() {
       <Seccion id="permisos" titulo="Quién puede ver esto">
         <p>
           Un dato de salud no puede ser visible para todo el que tiene acceso al panel. Recepción gestiona reservas, cobros y
-          altas — y no necesita saber que alguien está en el segundo trimestre de embarazo.
+          altas, y no necesita saber que alguien está en el segundo trimestre de embarazo.
         </p>
         <Rejilla
           items={[
@@ -101,7 +100,7 @@ export default function FichaPage() {
         />
         <p>
           El consentimiento se guarda con el texto legal completo que el cliente aceptó, no con un número de versión. Si el
-          texto cambia, el consentimiento anterior deja de estar vigente automáticamente — sin tener que mantener un
+          texto cambia, el consentimiento anterior deja de estar vigente automáticamente, sin tener que mantener un
           sistema de versiones aparte. Cómo se protegen estos datos está en <Link href="/seguridad">seguridad</Link>.
         </p>
       </Seccion>

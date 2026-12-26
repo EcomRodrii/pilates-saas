@@ -21,9 +21,9 @@ export default function Contenido() {
       ]} />
 
       <ComoSolucionarlo>
-        <p style={{ margin: '0 0 12px' }}>Pulsa «He olvidado mi contraseña» en la propia pantalla de acceso — el enlace tarda normalmente menos de un minuto en llegar.</p>
+        <p style={{ margin: '0 0 12px' }}>Pulsa «He olvidado mi contraseña» en la propia pantalla de acceso: el enlace tarda normalmente menos de un minuto en llegar.</p>
         <p style={{ margin: '0 0 12px' }}>Si la pantalla se queda cargando sin reaccionar durante más de 30 segundos, prueba en una pestaña nueva (o modo incógnito): un bloqueador agresivo puede impedir que la verificación de seguridad termine.</p>
-        <p style={{ margin: 0 }}>Comprueba que el email con el que intentas entrar es el correcto — si gestionas más de un estudio o tienes también cuenta de equipo, es fácil confundirlas.</p>
+        <p style={{ margin: 0 }}>Comprueba que el email con el que intentas entrar es el correcto: si gestionas más de un estudio o tienes también cuenta de equipo, es fácil confundirlas.</p>
       </ComoSolucionarlo>
 
       <AyudaResultado>
