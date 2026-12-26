@@ -93,7 +93,7 @@ test('«Para decidir»: lo que espera, y lleva a su pantalla', async ({ page }) 
   ] });
   await page.goto('/manager/hoy');
   const caja = page.getByRole('region', { name: 'Para decidir' });
-  await expect(caja.getByRole('link', { name: '1 reserva espera tu visto bueno' })).toHaveAttribute('href', '/calendario#decidir-reservas');
+  await expect(caja.getByRole('link', { name: '1 reserva espera tu visto bueno' })).toHaveAttribute('href', '/manager/por-aprobar');
   await caja.getByRole('link', { name: '2 cobros que no han salido' }).click();
   await expect(page).toHaveURL(/\/manager\/cobros$/);
 });

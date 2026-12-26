@@ -10,7 +10,7 @@
 
 import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Check, ChevronDown, LogOut, UserRound } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { useManager } from './contexto';
 import { Avisos } from './Avisos';
 import { ConfirmarSalida } from './ConfirmarSalida';
@@ -23,6 +23,7 @@ import { useSedes } from './use-sedes';
 import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
+import { leerPorAprobar } from '@/lib/gestion/cliente-clase';
 import { leerPortada } from '@/lib/gestion/cliente-negocio';
 import { useLectura } from '@/lib/gestion/use-lectura';
 import { partirDia, resumenDia } from '@/lib/gestion/agenda-reglas';
@@ -73,11 +74,31 @@ export function Hoy() {
       <div className="gm-lamina">
         <div className="gm-titular"><h1>{llegadas ? 'Llegadas de hoy' : 'Hoy'}, {fechaLarga(hoy)}</h1></div>
         <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
-        {sesion.capacidades.personal && <ParaDecidir />}
+        {sesion.capacidades.personal ? <ParaDecidir /> : equipo && <PorAprobarEnLlegadas />}
         {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
         {cuerpo}
       </div>
     </Pantalla>
+  );
+}
+
+/** Recepción aprueba reservas, pero no tiene «Para decidir» (es del negocio): solo esta línea, y solo si hay algo. */
+function PorAprobarEnLlegadas() {
+  const { sesion, alCaducar } = useManager();
+  const n = useLectura({ sesion, que: 'por-aprobar', cargar: leerPorAprobar, alCaducar }).datos?.length ?? 0;
+  if (n === 0) return null;
+  return (
+    <div className="gm-aparece">
+      <Seccion titulo="Por aprobar" contador={n}>
+        <li>
+          <Link href="/manager/por-aprobar" transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+            <span className="gm-marca" aria-hidden />
+            <span className="gm-fila-centro"><span className="gm-decision">{n === 1 ? '1 reserva espera tu visto bueno' : `${n} reservas esperan tu visto bueno`}</span></span>
+            <ChevronRight aria-hidden className="gm-chevron" size={18} />
+          </Link>
+        </li>
+      </Seccion>
+    </div>
   );
 }
 

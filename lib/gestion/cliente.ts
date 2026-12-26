@@ -339,11 +339,11 @@ export interface OpcionesClase {
 }
 
 /** `no-puede`: el estudio ya no deja al instructor crear sus clases (al abrir la app sí). */
-export async function leerOpcionesClase(s: SesionGestion): Promise<OpcionesClase | 'no-puede' | null> {
+export async function leerOpcionesClase(s: SesionGestion, sesionId?: string): Promise<OpcionesClase | 'no-puede' | null> {
   const { equipo } = s.capacidades;
   try {
     const res = await (equipo
-      ? post('/api/gestion/clase', { accion: 'opciones' })
+      ? post('/api/gestion/clase', { accion: 'opciones', sesionId })
       : post('/api/portal/instructora/clases', { slug: s.slug, accion: 'opciones' }));
     if (!res.ok) return null;
     const d = await res.json().catch(() => null) as Partial<OpcionesClase> & { puedeCrear?: boolean } | null;

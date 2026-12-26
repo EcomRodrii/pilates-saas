@@ -155,6 +155,8 @@ export async function montar(page: Page, opciones: {
   const escribir = async (r: Route, ruta: string) => {
     const b = r.request().postDataJSON() as { accion: string; reservaId?: string; sesionId: string; slug?: string };
     if (b.accion === 'leer') { registro.llamadas.push(`leer:${ruta}`); return json(r, leerLista()); }
+    // Recepción lo pregunta en Llegadas. El test que lo mira registra la suya encima.
+    if (b.accion === 'por-aprobar') return json(r, { porAprobar: [] });
     registro.escrituras.push({ ruta, accion: b.accion, reservaId: b.reservaId, slug: b.slug });
     const a = alumnas.find((x) => x.reservaId === b.reservaId)!;
     a.estado = b.accion === 'asistio' ? 'asistio' : b.accion === 'no-vino' ? 'no-vino' : 'por-marcar';

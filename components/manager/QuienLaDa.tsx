@@ -14,7 +14,7 @@ import { asignarClase, type Hecho } from '@/lib/gestion/cliente-clase';
 interface Quien { id: string; nombre: string }
 
 export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
-  sesionId: string; clase: string; actual: Quien | null; alHacer: (r: Hecho) => void;
+  sesionId: string; clase: string; actual: (Quien & { cubierta?: true }) | null; alHacer: (r: Hecho) => void;
 }) {
   const { sesion } = useManager();
   const [abierta, setAbierta] = useState(false);
@@ -24,7 +24,7 @@ export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
 
   const cargar = async () => {
     setEquipo(null);
-    const o = await leerOpcionesClase(sesion);
+    const o = await leerOpcionesClase(sesion, sesionId);
     setEquipo(o && o !== 'no-puede' ? o.instructoras.filter((i) => i.id !== actual?.id) : 'fallo');
   };
   const confirmar = async (quien: Quien) => {
@@ -32,6 +32,21 @@ export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
     alHacer(await asignarClase(sesionId, quien));
     setGuardando(false);
   };
+
+  // Solo cabe una sustitución por clase: volver a cambiarla es editar la clase, en el panel.
+  if (actual?.cubierta) {
+    return (
+      <Seccion etiqueta="Quién da la clase">
+        <li className="gm-fila">
+          <Iniciales nombre={actual.nombre} />
+          <span className="gm-fila-centro">
+            <span className="gm-fila-titulo">{actual.nombre}</span>
+            <span className="gm-fila-detalle">Da la clase por sustitución. Otro cambio se hace desde el panel.</span>
+          </span>
+        </li>
+      </Seccion>
+    );
+  }
 
   return (
     <>
@@ -56,7 +71,7 @@ export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
                 No hemos podido cargar el equipo
                 <button type="button" className="gm-enlace" onClick={() => void cargar()}>Reintentar</button>
               </p>
-            ) : equipo.length === 0 ? <p className="gm-nota">No hay nadie más en el equipo que dé clases.</p> : (
+            ) : equipo.length === 0 ? <p className="gm-nota">No hay nadie más disponible ese día.</p> : (
               <ul className="gm-lista" data-plana="">
                 {equipo.map((q) => (
                   <li key={q.id}>

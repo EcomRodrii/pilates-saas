@@ -320,7 +320,8 @@ export interface ListaDeClase {
   clase: { id: string; tipo: string; inicio: string; fin: string; fecha: string; hora: string; horaFin: string; cancelada: boolean };
   alumnas: AlumnaEnLista[];
   /** Quién la da. Como lo de abajo, solo para el equipo (Tentare Manager): decidirlo es cosa del estudio. */
-  instructora?: { id: string; nombre: string } | null;
+  /** `cubierta`: ya hay una sustitución confirmada en esta clase, y solo cabe una. */
+  instructora?: { id: string; nombre: string; cubierta?: true } | null;
   espera?: PersonaSinPlaza[];
   porAprobar?: PersonaSinPlaza[];
   /** Queda sitio para la primera de la espera, y nadie tiene ya una oferta en marcha. */

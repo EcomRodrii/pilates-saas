@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { errorInterno } from '@/lib/errores-servidor';
 import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 
 export const dynamic = 'force-dynamic';
@@ -39,8 +40,10 @@ export async function POST(req: NextRequest) {
   // IDEMPOTENTE: una reserva que ya está cancelada contesta «ya estaba», sin tocar nada y sin avisar otra vez a la alumna.
   // Hace falta para que el panel pueda REPETIR la petición cuando se le pierde la respuesta (red caída, 502): sin saber si la
   // primera llegó, la única forma honesta de resolverlo es preguntar de nuevo, y eso solo es seguro si repetir no tiene efectos.
-  const { data: previa } = await admin.from('reservas')
+  const { data: previa, error: errPrevia } = await admin.from('reservas')
     .select('estado').eq('id', body.reservaId).eq('studio_id', sesion.studioId).maybeSingle();
+  // Sin leerla no se sabe si ya está cancelada ni si acaba de llegar: se pide otra vez, no se cancela a ciegas.
+  if (errPrevia) return errorInterno('reservas/cancelar:previa', errPrevia, 'No se ha podido comprobar la reserva. Vuelve a intentarlo.', 503);
   if (previa?.estado === 'CANCELADA') {
     return NextResponse.json({
       ok: true, yaCancelada: true, tardia: false, bonoDevuelto: false, eraConfirmada: false,

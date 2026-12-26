@@ -97,11 +97,16 @@ async function nombresDeSitios(admin: Admin, studioId: string, ids: (string | nu
     .map((s) => [s.id, s.nombre?.trim() || `Sitio ${s.numero}`]));
 }
 
-async function quienLaDa(admin: Admin, studioId: string, instructorId: string | null): Promise<ListaDeClase['instructora']> {
-  if (!instructorId) return null;
-  const { data, error } = await admin.from('instructores').select('nombre').eq('id', instructorId).eq('studio_id', studioId).maybeSingle();
-  if (error) throw error;
-  return data ? { id: instructorId, nombre: (data.nombre as string | null) || 'Instructora' } : null;
+async function quienLaDa(admin: Admin, studioId: string, clase: FilaClase): Promise<ListaDeClase['instructora']> {
+  if (!clase.instructor_id) return null;
+  const [persona, cubierta] = await Promise.all([
+    admin.from('instructores').select('nombre').eq('id', clase.instructor_id).eq('studio_id', studioId).maybeSingle(),
+    admin.from('sustituciones').select('id').eq('sesion_id', clase.id).eq('studio_id', studioId).eq('estado', 'confirmada').limit(1),
+  ]);
+  if (persona.error) throw persona.error;
+  if (cubierta.error) throw cubierta.error;
+  if (!persona.data) return null;
+  return { id: clase.instructor_id, nombre: (persona.data.nombre as string | null) || 'Instructora', ...((cubierta.data ?? []).length > 0 ? { cubierta: true as const } : {}) };
 }
 
 /** Las reservas de toda la sede que esperan un sí o un no, en clases que aún no han empezado. Solo para el equipo. */
@@ -204,7 +209,7 @@ export async function listaDeClase(p: ClaseDeActor): Promise<ListaDeClase | null
   );
 
   const delEquipo = p.tipo === 'equipo'
-    ? await Promise.all([quienNoTienePlaza(admin, clase, filas), quienLaDa(admin, p.studioId, clase.instructor_id)])
+    ? await Promise.all([quienNoTienePlaza(admin, clase, filas), quienLaDa(admin, p.studioId, clase)])
       .then(([sinPlaza, instructora]) => ({ ...sinPlaza, instructora }))
     : {};
 

@@ -55,6 +55,7 @@ export async function decidirReserva(reservaId: string, aprobar: boolean): Promi
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return CADUCADA;
   }
+  if (respuesta.status === 0 || respuesta.status >= 500) return { ok: false, error: SIN_CONFIRMAR };
   const r = resultadoDecisionReserva(aprobar, respuesta);
   return r.quitar && !r.error ? { ok: true, texto: r.mensaje } : { ok: false, error: r.mensaje };
 }

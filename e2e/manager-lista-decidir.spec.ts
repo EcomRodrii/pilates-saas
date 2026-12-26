@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { clase, filaAlumna, json, montar, type Rol } from './manager-sembrado';
+import { instanteDeHoy } from './panel-sembrado';
 
 // Lo que el equipo decide de una clase sin salir de Tentare Manager.
 //
@@ -7,7 +8,7 @@ import { clase, filaAlumna, json, montar, type Rol } from './manager-sembrado';
 //      servidor (nunca «la sesión vuelve» por su cuenta). Si alguien la cambió a la vez, lo dice y vuelve a leer.
 //   2. Por aprobar y lista de espera: se deciden tocando la fila, con las rutas del panel.
 //   3. Quién da la clase: se elige, se confirma y queda como sustitución.
-//   4. «Por aprobar» desde «Para decidir», sin pasar por el calendario del panel.
+//   4. «Por aprobar» desde Llegadas (recepción), sin pasar por el calendario del panel.
 //   5. La instructora, y una clase ya empezada, no ofrecen nada de esto.
 //   6. Un 401 suelto con la sesión viva no saca de Manager, y una búsqueda sigue ahí al volver de una ficha.
 //
@@ -36,7 +37,7 @@ async function abrirClase(page: Page, rol: Rol = 'RECEPCION') {
       { reservaId: 'r1', socioId: 's1', nombre: 'Laura M.', estado: 'por-marcar', origen: null },
       { reservaId: 'r2', socioId: 's2', nombre: 'Carmen R.', estado: 'por-marcar', origen: null, plataforma: 'CLASSPASS' },
     ] as Array<Record<string, unknown>>,
-    instructora: { id: 'm1', nombre: 'Ana Ferrer' } as { id: string; nombre: string } | null,
+    instructora: { id: 'm1', nombre: 'Ana Ferrer' } as { id: string; nombre: string; cubierta?: true } | null,
     espera: [{ reservaId: 'e1', socioId: 's3', nombre: 'Noa P.' }, { reservaId: 'e2', socioId: 's4', nombre: 'Inés V.' }],
     porAprobar: [{ reservaId: 'p1', socioId: 's5', nombre: 'Marta L.' }],
     hueco: true,
@@ -146,11 +147,14 @@ test('por aprobar, lista de espera y ofrecer la plaza libre', async ({ page }) =
 
 test('quién da la clase: se elige, se confirma y se dice lo que ha pasado con los avisos', async ({ page }) => {
   const { lista, enviado, contesta } = await abrirClase(page, 'MANAGER');
-  await page.route((u) => u.pathname === '/api/gestion/clase', (r) => json(r, {
-    puedeCrear: true, tipos: [], salas: [], instructoras: [{ id: 'm1', nombre: 'Ana Ferrer' }, { id: 'm2', nombre: 'Noa Prieto' }],
-  }));
+  // Con la clase delante: así el servidor deja fuera a quien ese día está de vacaciones o de baja.
+  const opciones: unknown[] = [];
+  await page.route((u) => u.pathname === '/api/gestion/clase', (r) => {
+    opciones.push(r.request().postDataJSON());
+    return json(r, { puedeCrear: true, tipos: [], salas: [], instructoras: [{ id: 'm1', nombre: 'Ana Ferrer' }, { id: 'm2', nombre: 'Noa Prieto' }] });
+  });
   await contesta('/api/sustituciones', () => {
-    lista.instructora = { id: 'm2', nombre: 'Noa Prieto' };
+    lista.instructora = { id: 'm2', nombre: 'Noa Prieto', cubierta: true };
     return { cuerpo: { ok: true, alumnas: { total: 2, avisadas: 2 } } };
   });
   await page.goto('/manager/clase/c-futura');
@@ -165,14 +169,15 @@ test('quién da la clase: se elige, se confirma y se dice lo que ha pasado con l
   expect(enviado).toEqual([]);
   await pregunta.getByRole('button', { name: 'Confirmar' }).tap();
   await expect(page.getByText('La clase la da Noa Prieto · avisados 2 de 2 clientes.')).toBeVisible();
-  await expect(quien.getByRole('button', { name: /Noa Prieto/ })).toBeVisible();
+  // Solo cabe una sustitución por clase: ya no se ofrece otra que el servidor rechazaría.
+  await expect(quien).toContainText('Noa Prieto');
+  await expect(quien.getByRole('button')).toHaveCount(0);
+  expect(opciones).toEqual([{ accion: 'opciones', sesionId: 'c-futura' }]);
   expect(enviado).toEqual([{ ruta: '/api/sustituciones', cuerpo: { sesionId: 'c-futura', asignarA: 'm2' } }]);
 });
 
-test('«Por aprobar» se decide en Manager, desde «Para decidir»', async ({ page }) => {
-  const { registro } = await montar(page, {
-    rol: 'RECEPCION', clases: [FUTURA], decidir: [{ id: 'reservasPorAprobar', n: 2, texto: '2 reservas por aprobar', href: null }],
-  });
+test('«Por aprobar» se decide en Manager, y recepción la abre desde Llegadas', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'RECEPCION', clases: [FUTURA] });
   const pendientes = ['Marta L.', 'Eva S.'].map((nombre, i) => ({ reservaId: `p${i}`, sesionId: 'c-futura', nombre, clase: 'Reformer', inicio: FUTURA.inicio }));
   await page.route((u) => u.pathname === '/api/gestion/lista', (r) => (
     (r.request().postDataJSON() as { accion: string }).accion === 'por-aprobar' ? json(r, { porAprobar: pendientes }) : r.fallback()
@@ -183,7 +188,7 @@ test('«Por aprobar» se decide en Manager, desde «Para decidir»', async ({ pa
     return json(r, { ok: true, estado: decididas.length === 1 ? 'CONFIRMADA' : 'CANCELADA' });
   });
   await page.goto('/manager/hoy');
-  await page.getByRole('link', { name: /2 reservas por aprobar/ }).tap({ timeout: 60_000 });
+  await page.getByRole('link', { name: '2 reservas esperan tu visto bueno' }).tap({ timeout: 60_000 });
   await expect(page).toHaveURL(/\/manager\/por-aprobar$/);
   await expect(page.getByTestId('por-aprobar')).toHaveCount(2);
   await sinDesbordar(page, 'por aprobar');
@@ -219,7 +224,10 @@ test('instructora: su lista de siempre, sin espera ni decisiones', async ({ page
 });
 
 test('un 401 suelto con la sesión viva no saca de Manager', async ({ page }) => {
-  await montar(page, { rol: 'RECEPCION', clases: [FUTURA] });
+  // Reloj fijo a mediodía: con el del CI, a partir de las 23:20 esa clase ya era de mañana y no salía hoy.
+  const ahoraMs = instanteDeHoy(12).getTime();
+  await page.clock.setFixedTime(ahoraMs);
+  await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 40, {}, ahoraMs)] });
   let veces = 0;
   await page.route((u) => u.pathname === '/api/gestion/agenda', (r) => (++veces === 1 ? json(r, { error: 'No autorizado' }, 401) : r.fallback()));
   await page.goto('/manager/agenda');
