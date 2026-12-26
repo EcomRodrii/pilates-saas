@@ -31,6 +31,9 @@ async function sinDesborde(page: Page) {
   expect(sobra, 'nada se sale a lo ancho').toBeLessThanOrEqual(0);
 }
 
+// La carpeta que el CI ya sube de cada PR (ci.yml): sin preview de Vercel, el diseño se revisa ahí. Datos inventados.
+const FOTOS = 'test-results/capturas-rendimiento/alta';
+
 type Tamano = readonly [donde: string, ancho: number, alto: number];
 const MOVIL: Tamano = ['movil', 390, 844];
 const IPAD: Tamano[] = [['ipad-vertical', 820, 1180], ['ipad-horizontal', 1180, 820]];
@@ -42,7 +45,7 @@ async function fotos(page: Page, n: string, tamanos: Tamano[] = [MOVIL, ...IPAD,
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(700);
     await sinDesborde(page);
-    await page.screenshot({ path: `test-results/alta-foco/${donde}-${n}.png` });
+    await page.screenshot({ path: `${FOTOS}/${test.info().project.name}/${donde}-${n}.png` });
   }
   const [, width, height] = tamanos.at(-1)!;
   await page.setViewportSize({ width, height });
