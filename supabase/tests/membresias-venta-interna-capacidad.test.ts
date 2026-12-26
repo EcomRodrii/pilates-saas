@@ -18,6 +18,15 @@ const meter = async (tabla: string, fila: Record<string, unknown>) => {
 // son distintos y el alta de la prueba quedaba un día antes, contando un trozo de la renovación.
 const dia = (mas: number) => new Date(Date.parse(`${hoyEnEstudio()}T00:00:00Z`) + mas * 86_400_000).toISOString().slice(0, 10);
 
+// Último día del primer periodo (hoy + 1 mes − 1, como suma meses la base): el periodo coincide con la primera ventana y
+// no depende de cuántos días tenga el mes. ⚠️ El alta real guarda hoy + 1 mes (`cicloInicialDe`), un día más, y por ese
+// día la ventana de renovación cuenta una clase más; estas pruebas miran el aforo, no ese redondeo.
+const finDelPrimerPeriodo = () => {
+  const [a, m, d] = hoyEnEstudio().split('-').map(Number);
+  const ultimoDelMesSiguiente = new Date(Date.UTC(a, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(a, m, Math.min(d, ultimoDelMesSiguiente)) - 86_400_000).toISOString().slice(0, 10);
+};
+
 async function conEstudio(prueba: (s: StudioFixture) => Promise<void>) {
   const s = await crearStudioConPropietaria(admin);
   try { await prueba(s); } finally {
@@ -34,7 +43,7 @@ const cuota = async (studioId: string, extra: Record<string, unknown>) => {
 
 const asignar = (s: StudioFixture, socio: string, plan: string, studioId = s.studioId, sus = id('sus')) => admin.rpc('asignar_plan_completo', {
   p_studio_id: studioId, p_socio_id: socio,
-  p_suscripcion: { id: sus, studio_id: studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: dia(30), sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
+  p_suscripcion: { id: sus, studio_id: studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: finDelPrimerPeriodo(), sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
   p_recibo_cuota: { id: id('rec'), studio_id: studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Cuota ficticia', importe: 69, estado: 'PENDIENTE', fecha_vencimiento: dia(0), fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
   p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: id('rec-m'), p_cancelar: [],
   p_auditoria: {
