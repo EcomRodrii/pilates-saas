@@ -570,7 +570,7 @@ export async function comprobarPlantilla(
 
 export type EstadoNumero =
   | { ok: true; estado: string | null; enApp: boolean | null }
-  | { ok: false; sinPermiso: boolean; contesto?: boolean };
+  | { ok: false; sinPermiso: boolean; sinAcceso?: boolean };
 
 /**
  * `status` del número (Meta: solo `CONNECTED` envía y recibe) y si sigue en la app del móvil. `platform_type` NO prueba que
@@ -581,9 +581,17 @@ export async function leerEstadoNumero(token: string, phoneId: string): Promise<
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${phoneId}?fields=status,is_on_biz_app`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    const d = (await res.json().catch(() => null)) as { status?: string; is_on_biz_app?: boolean; error?: { code?: number } } | null;
-    // `contesto`: Meta ha respondido que no (un 4xx que no es de límite de peticiones), no es una caída.
-    if (!res.ok || !d) return { ok: false, sinPermiso: res.status === 401 || d?.error?.code === 190, contesto: res.status >= 400 && res.status < 500 && res.status !== 429 };
+    const d = (await res.json().catch(() => null)) as { status?: string; is_on_biz_app?: boolean; error?: { code?: number; error_subcode?: number } } | null;
+    if (!res.ok || !d) {
+      // `sinAcceso` = Meta dice claramente que este número ya no es nuestro. Un límite de peticiones también llega como 400:
+      // todo lo demás es «no se sabe».
+      const c = d?.error?.code ?? 0;
+      return {
+        ok: false,
+        sinPermiso: res.status === 401 || c === 190,
+        sinAcceso: c === 10 || (c >= 200 && c < 300) || (c === 100 && d?.error?.error_subcode === 33),
+      };
+    }
     return { ok: true, estado: d.status ?? null, enApp: typeof d.is_on_biz_app === 'boolean' ? d.is_on_biz_app : null };
   } catch { return { ok: false, sinPermiso: false }; }
 }

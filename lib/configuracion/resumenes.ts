@@ -79,7 +79,7 @@ export interface DatosConfiguracion {
   numPlanesActivos: number | null;
   integraciones: readonly IntegracionResumible[] | null;
   /** Lo que impide decir que WhatsApp está conectado (`problemaDeConexion`), para no contradecir su fila. */
-  whatsapp?: { etiqueta: string; texto: string } | null;
+  whatsapp?: { etiqueta: string; texto: string } | 'cargando' | null;
   /**
    * ¿Tentare tiene puesta la conexión con Stripe? Sin ella no hay nada que la
    * propietaria pueda conectar (`NEXT_PUBLIC_STRIPE_CONNECT_CLIENT_ID`, el mismo
@@ -247,7 +247,7 @@ export function avisosDeConfiguracion(d: DatosConfiguracion): AvisoConfiguracion
 
   // 2. Una conexión que falló la última vez que se usó (lib/integraciones/salud.ts).
   for (const i of d.integraciones ?? []) {
-    if (salud(i).estado !== 'FALLANDO' || (i.tipo === 'WHATSAPP' && d.whatsapp)) continue;
+    if (salud(i).estado !== 'FALLANDO' || (i.tipo === 'WHATSAPP' && typeof d.whatsapp === 'object' && d.whatsapp)) continue;
     // Un tipo que esta versión no conoce no tiene dónde arreglarse.
     const ancla = TARJETA_DE_INTEGRACION[i.tipo] as TarjetaId | undefined;
     if (!ancla) continue;
@@ -260,7 +260,7 @@ export function avisosDeConfiguracion(d: DatosConfiguracion): AvisoConfiguracion
     });
   }
 
-  if (d.whatsapp && d.integraciones?.some(i => i.tipo === 'WHATSAPP' && i.activo)) {
+  if (typeof d.whatsapp === 'object' && d.whatsapp && d.integraciones?.some(i => i.tipo === 'WHATSAPP' && i.activo)) {
     avisos.push({ id: 'integracion-whatsapp', texto: `WhatsApp: ${d.whatsapp.texto}`, etiqueta: d.whatsapp.etiqueta, tono: 'problema', ...en('integracion-whatsapp') });
   }
 
@@ -373,7 +373,8 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
       // por eso nunca se dice «nada conectado» ni se da un total.
       const nombres: string[] = [];
       if (s.stripeAccountId) nombres.push('Stripe');
-      if (!d.whatsapp && d.integraciones?.some(i => i.tipo === 'WHATSAPP' && i.activo)) nombres.push('WhatsApp');
+      // Solo si su fila diría «Conectado»: ni sin probar, ni fallando, ni sin comprobar.
+      if (!d.whatsapp && d.integraciones?.some(i => i.tipo === 'WHATSAPP' && salud(i).estado === 'FUNCIONA')) nombres.push('WhatsApp');
       if (s.googleCalendarEmail) nombres.push('Google Calendar');
       if (s.zoomEmail) nombres.push('Zoom');
       if (s.klaviyoAccountName) nombres.push('Klaviyo');
