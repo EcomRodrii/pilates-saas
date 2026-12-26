@@ -97,7 +97,7 @@
 /* ── Héroe ── (26-dic-2026) Fondo menta, el texto centrado y, debajo, la foto con el producto en cristal, cortada por el borde. */
 .lf-heroe { position: relative; overflow: hidden; padding: 0 24px; text-align: center; background: var(--lf-menta); }
 .lf-heroe-texto { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; max-width: 900px; margin: 0 auto; padding-top: 128px; }
-.lf-heroe h1 { max-width: 15.5em; font-size: clamp(2.5rem, 1.4rem + 2.4vw, 3.6rem); font-weight: 600; line-height: 1.1; letter-spacing: -.018em; text-wrap: balance; }
+.lf-heroe h1 { max-width: 15.5em; font-family: var(--lf-titular), var(--w-fuente); font-size: clamp(2.4rem, 1.3rem + 2.4vw, 3.4rem); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
 .lf-heroe-texto > p:not(.lf-garantia) { max-width: 40em; margin-top: 18px; font-size: clamp(1.06rem, 1rem + .2vw, 1.18rem); line-height: 1.5; color: #1f3d31; text-wrap: balance; }
 .lf-heroe-botones { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin-top: 26px; }
 .lf-boton--liso { height: 54px; padding: 0 28px; background: var(--lf-verde); color: #fff; font-size: 17px; font-weight: 600; }
@@ -106,6 +106,7 @@
 .lf-heroe-demo:hover { text-decoration-color: currentColor; }
 .lf-garantia { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, .88); }
 .lf-garantia span { white-space: nowrap; }
+.lf-garantia small { font-size: inherit; }
 .lf-garantia span::before { content: '✓'; margin-right: .45em; font-weight: 600; opacity: .9; }
 .lf-cta-texto > .lf-garantia { justify-content: flex-start; }
 .lf-heroe-texto > .lf-garantia { margin-top: 12px; color: #2b4d3f; }
@@ -442,29 +443,33 @@
   .lf-contacto-texto { min-height: 0; }
 }
 @media (max-width: 720px) {
-  .lf-cabecera-barra { top: 16px; height: 58px; max-width: calc(100% - 24px); padding: 0 6px 0 16px; }
+  .lf-cabecera-barra { top: 12px; height: 49px; max-width: calc(100% - 24px); padding: 0 5px 0 14px; }
+  .lf-marca svg { height: 24px; }
   .lf-cabecera-barra .lf-marca, .lf-cabecera-barra[data-compacta] .lf-marca { margin-right: 6px; }
-  .lf-hamburguesa { flex: none; }
-  .lf-cabecera-barra[data-compacta] { top: 10px; height: 54px; padding: 0 5px 0 14px; }
+  /* El círculo mide 39 px; el dedo tiene 47. */
+  .lf-hamburguesa { position: relative; flex: none; width: 39px; height: 39px; }
+  .lf-hamburguesa::after { content: ''; position: absolute; inset: -4px; }
+  .lf-acceso-empezar { padding: 8px 15px; font-size: 14px; }
+  .lf-cabecera-barra[data-compacta] { top: 8px; height: 46px; padding: 0 4px 0 13px; }
   .lf-col-entrar { display: none; }
-  .lf-panel-movil { left: 12px; right: 12px; top: 86px; }
+  .lf-panel-movil { left: 12px; right: 12px; top: 70px; }
   .lf-salto { display: none; }
   .lf-heroe { padding: 0 20px; }
-  .lf-heroe-texto { padding-top: 98px; }
-  .lf-heroe h1 { font-size: clamp(1.95rem, 8.6vw, 2.35rem); }
+  .lf-heroe-texto { padding-top: 82px; }
+  .lf-heroe h1 { font-size: clamp(1.75rem, 8.4vw, 2.3rem); }
   .lf-heroe-texto > p:not(.lf-garantia) { margin-top: 12px; font-size: 16px; line-height: 1.45; }
-  .lf-heroe-botones { gap: 0 16px; margin-top: 18px; }
+  .lf-heroe-botones { gap: 0 24px; margin-top: 16px; }
   .lf-boton--liso { height: 50px; padding: 0 20px; font-size: 16px; }
-  .lf-heroe-demo { font-size: 14px; }
-  .lf-heroe-texto > .lf-garantia { margin-top: 8px; gap: 0 12px; font-size: 13px; }
+  .lf-heroe-texto > .lf-garantia { margin-top: 10px; gap: 0 12px; font-size: 13px; }
+  .lf-heroe-texto > .lf-garantia small { display: none; }
   /* Las mismas piezas, más juntas alrededor de la foto: caben en 390 px sin que el texto baje de tamaño legible. */
-  .lf-escena { left: auto; width: auto; height: 432px; margin: 10px -20px 0; transform: none; }
+  .lf-escena { left: auto; width: auto; height: 470px; margin: 2px -20px 0; transform: none; }
   .lf-escena::before { top: -30px; width: 620px; height: 560px; margin-left: -310px; }
-  .lf-escena-chica { left: min(50% - 196px, 100% - 391px); width: 362px; }
-  .lf-escena-semana { left: -78px; top: 96px; grid-template-columns: repeat(2, 104px); padding: 10px; border-radius: 16px; transform: scale(.8); transform-origin: 0 0; }
+  .lf-escena-chica { left: calc(50% - 233px); width: 430px; }
+  .lf-escena-semana { left: -84px; top: 168px; grid-template-columns: repeat(2, 104px); padding: 10px; border-radius: 16px; transform: scale(.8); transform-origin: 0 0; }
   .lf-escena-semana .lf-dia-col:nth-child(3), .lf-escena-semana .lf-hueco:nth-child(5) { display: none; }
-  .lf-escena-app { left: auto; right: 10px; top: 62px; transform: scale(.62); transform-origin: 100% 0; }
-  .lf-escena-cobro { left: 10px; top: 358px; transform: scale(.86); transform-origin: 0 0; }
+  .lf-escena-app { left: auto; right: 10px; top: 136px; transform: scale(.62); transform-origin: 100% 0; }
+  .lf-escena-cobro { left: 10px; top: 392px; transform: scale(.86); transform-origin: 0 0; }
   .lf-dia-cab { grid-template-columns: minmax(0, 1fr); }
   .lf-dia-cab p, .lf-cabeza > p, .lf-cambio-texto > p { font-size: 17px; }
   /* Las cuatro fotos se deslizan (asoma la siguiente): en vertical serían cuatro pantallas. */

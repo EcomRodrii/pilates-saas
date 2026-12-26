@@ -17,7 +17,7 @@ export function FranjaOferta() {
         <strong className="fo-regalo"><Gift size={16} strokeWidth={2} aria-hidden="true" />{OFERTA_FIN_DE_ANO.nombre}</strong>{' '}
         <span className="fo-frase">
           <span className="fo-larga">Crecemos en España y lo celebramos: </span>
-          {OFERTA_FIN_DE_ANO.porcentaje}&nbsp;% de por vida para nuevos estudios, solo hasta el {OFERTA_FIN_DE_ANO.hasta}
+          {OFERTA_FIN_DE_ANO.porcentaje}&nbsp;% de por vida<span className="fo-plazo"> para nuevos estudios, solo hasta el {OFERTA_FIN_DE_ANO.hasta}</span>
         </span>
       </p>
       <Link href="/precios" className="fo-boton">Ver precios<span aria-hidden="true"> →</span></Link>

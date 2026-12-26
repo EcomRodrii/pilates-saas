@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, BadgeCheck, Check, CircleDollarSign, Contact, Minus, MousePointerClick, Plus, ShieldCheck } from 'lucide-react';
 import { FAQ_ITEMS } from '@/components/landing/data';
-import { FRASE_FOUNDING, GRATIS_CON_LIMITES, LIMITES_GRATIS, SI_PASAS, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
+import { FRASE_FOUNDING, LIMITES_GRATIS, SI_PASAS, TOPE_GRATIS } from '@/lib/landing/founding-gratis';
 import { PLAN_INFO, precioAnual } from '@/lib/billing/entitlements';
 import { euros } from '@/lib/billing/intervalo-ui';
 import { anualDisponible } from '@/lib/billing/billing';
@@ -35,11 +35,9 @@ function Boton({ href, children, tipo = 'claro' }: { href: string; children: Rea
   );
 }
 
-/** La tranquilidad de entrada, bajo los botones (la home anterior la llevaba y la nueva la perdió). Sale de las constantes del plan gratis: si el tope cambia, cambia aquí. */
-const GARANTIA = [GRATIS_CON_LIMITES, 'Sin tarjeta', 'Sin permanencia'] as const;
-
+/** La tranquilidad de entrada, bajo los botones. El tope sale de las constantes del plan gratis; en el héroe del móvil no se ve (una sola línea) y se lee en la llamada final y en los precios. */
 function Garantia() {
-  return <p className="lf-garantia">{GARANTIA.map(t => <span key={t}>{t}</span>)}</p>;
+  return <p className="lf-garantia"><span>Gratis<small> {LIMITES_GRATIS}</small></span><span>Sin tarjeta</span><span>Sin permanencia</span></p>;
 }
 
 /** `demoHref`: la demo personalizada (/demo) si está abierta a todos; si no, el contacto de la propia página. */

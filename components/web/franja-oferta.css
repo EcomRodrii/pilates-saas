@@ -11,11 +11,19 @@ html[data-sin-franja] .fo { display: none; }
 .fo :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 1100px) { .fo-larga { display: none; } }
 @media (max-width: 860px) { .fo { gap: 14px; padding-inline: 20px 56px; } .fo-regalo { margin-right: 6px; } .fo-frase { font-size: 14px; } }
+/* En el móvil, una sola línea de 30 px (fundador, 26-dic-2026; antes 76): el nombre, el descuento y «Ver precios», y la franja entera es el
+   enlace. Para quién y hasta cuándo se leen en /precios. */
 @media (max-width: 720px) {
-  .fo { gap: 12px; padding: 10px 50px 10px 16px; font-size: 13.5px; }
-  .fo-regalo { display: block; margin: 0 0 1px; }
-  .fo-texto { flex: 1; text-wrap: pretty; }
-  .fo-boton { padding: 8px 13px; font-size: 13px; }
-  .fo-boton span { display: none; }
-  .fo-cerrar { right: 5px; }
+  .fo { justify-content: flex-start; gap: 10px; min-height: 30px; padding: 0 40px 0 16px; font-size: 12.5px; line-height: 1.2; white-space: nowrap; }
+  .fo-texto { text-wrap: nowrap; }
+  .fo-regalo { margin-right: 3px; }
+  .fo-regalo svg { width: 13px; height: 13px; margin-right: 5px; }
+  .fo-frase { font-size: inherit; }
+  .fo-plazo, .fo-boton span { display: none; }
+  .fo-boton { padding: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .fo-boton:hover { background: none; }
+  .fo-boton::after { content: ''; position: absolute; inset: 0; }
+  .fo-cerrar { z-index: 1; right: 0; top: 0; width: 44px; height: 100%; margin: 0; border-radius: 0; }
+  .fo-cerrar svg { width: 16px; height: 16px; }
 }
+@media (max-width: 340px) { .fo { gap: 8px; padding-left: 12px; font-size: 12px; } .fo-regalo svg { display: none; } }

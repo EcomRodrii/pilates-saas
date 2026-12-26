@@ -23,13 +23,13 @@ export const NAV = {
   empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
 } as const;
 
-// El héroe (25-dic-2026): qué es Tentare, dicho a la primera, y el producto a la vista. El <h1> es la categoría que se busca, entera y en
+// El héroe (25-dic-2026): qué es Tentare, dicho a la primera, y el producto a la vista. El <h1> es la categoría que se busca, en
 // grande; la definición va en la frase de debajo. Fuera el césped, el lema «Más fácil que faltar a clase.» y el segundo botón.
 export const HERO = {
-  titulo: 'El software de gestión para estudios de Pilates, yoga y barre.',
-  texto: 'Tentare reúne el calendario, las reservas por reformer, las clases fijas, los bonos y los cobros en un solo panel. Y tus clientes reservan en una app con tu marca.',
+  titulo: 'El software para estudios de Pilates, yoga y barre.',
+  texto: 'Tentare reúne reservas, clases fijas, bonos y cobros en un solo panel, y tus clientes reservan en una app con tu marca.',
   empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
-  demo: { texto: '¿Prefieres que te lo enseñe?', href: '#contacto' },
+  demo: { texto: 'Ver demo', href: '#contacto' },
   // Lo que rodea a la foto (./escena-heroe.tsx). Todo inventado: el estudio de ejemplo de las capturas.
   semana: [
     { dia: 'MAR', numero: 19, hoy: true, clases: [['08:00', 'Mat', '8/12'], ['09:30', 'Reformer', '6/8'], ['11:00', 'Reformer', '7/8'], ['17:30', 'Barre', '12/12']] },

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { guardarDecision, decisionGuardada, seguirRuta } from '@/lib/meta-pixel-cliente';
 import { EVENTO_DECISION, hostConPixel, rutaConPixel } from '@/lib/meta-pixel-reglas';
+import './aviso-cookies.css';
 
 // Qué se ve y qué se mide viene de UNA lectura: 'servidor' (aún sin navegador),
 // 'apagado' (previews, local), 'pendiente' (sin decisión) o la decisión.
@@ -28,8 +29,33 @@ function useEstado(): Estado {
   return useSyncExternalStore(suscribir, leer, (): Estado => 'servidor');
 }
 
-const BOTON =
-  'inline-flex h-10 flex-1 items-center justify-center rounded-lg border border-border bg-background px-4 text-[14px] font-semibold text-foreground transition-colors hover:bg-muted sm:flex-none';
+/** «Rechazar» y «Aceptar», idénticos: ver aviso-cookies.css. */
+function Botones({ ruta }: { ruta: string }) {
+  return (
+    <div className="ac-botones">
+      <button type="button" className="ac-boton" onClick={() => guardarDecision('no', ruta)}>Rechazar</button>
+      <button type="button" className="ac-boton" onClick={() => guardarDecision('si', ruta)}>Aceptar</button>
+    </div>
+  );
+}
+
+/** Una galleta con un mordisco y, de pepitas, las tres cápsulas del logo. */
+function Galleta() {
+  return (
+    <svg className="ac-galleta" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ac-masa" x1="6" y1="4" x2="38" y2="42" gradientUnits="userSpaceOnUse"><stop stopColor="#ffe3c9" /><stop offset="1" stopColor="#ffb7cb" /></linearGradient>
+        <linearGradient id="ac-pepita" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#ff6fb0" /><stop offset="1" stopColor="#d81b78" /></linearGradient>
+      </defs>
+      <path d="M22 3a19 19 0 1 0 19 19.6 6.6 6.6 0 0 1-7.7-5.4 6.6 6.6 0 0 1-6.1-7.5A6.6 6.6 0 0 1 22 3Z" fill="url(#ac-masa)" />
+      <g fill="url(#ac-pepita)">
+        <rect x="11.5" y="13" width="5.4" height="11" rx="2.7" transform="rotate(38 14.2 18.5)" />
+        <rect x="19.3" y="19.5" width="5.4" height="11" rx="2.7" transform="rotate(38 22 25)" />
+        <rect x="27.8" y="24.5" width="5.4" height="11" rx="2.7" transform="rotate(38 30.5 30)" />
+      </g>
+    </svg>
+  );
+}
 
 /**
  * Punto de montaje del píxel de Meta (root layout). Toda la decisión —dónde,
@@ -72,17 +98,19 @@ export function MetaPixel() {
       ref={aviso}
       role="region"
       aria-label="Cookies de publicidad"
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-t-card border border-border bg-card p-4 shadow-lg sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[26rem]"
+      className="ac ac--flotante"
     >
-      <p className="text-[14px] leading-relaxed text-foreground">
-        Usamos una cookie de Meta para saber qué anuncios nos traen estudios. Solo si aceptas.
-        Qué guarda y cómo retirarla, en la{' '}
-        <Link href="/cookies" className="underline underline-offset-2">política de cookies</Link>.
-      </p>
-      <div className="mt-3 flex gap-2">
-        <button type="button" className={BOTON} onClick={() => guardarDecision('no', pathname)}>Rechazar</button>
-        <button type="button" className={BOTON} onClick={() => guardarDecision('si', pathname)}>Aceptar</button>
+      <div className="ac-cuerpo">
+        <Galleta />
+        <div>
+          <p className="ac-titulo">¿Nos aceptas una cookie?</p>
+          <p className="ac-texto">
+            Es de Meta y nos dice qué anuncios nos traen estudios. Solo si aceptas.{' '}
+            <Link href="/cookies">Más detalles</Link>
+          </p>
+        </div>
       </div>
+      <Botones ruta={pathname} />
     </div>
   );
 }
@@ -96,12 +124,10 @@ export function PreferenciasPublicidad() {
     : estado === 'no' ? 'Ahora mismo: rechazadas.'
     : 'Ahora mismo: sin decidir (no se usa ninguna).';
   return (
-    <div className="not-prose my-4 rounded-t-card border border-border bg-card p-4">
-      <p className="text-[14px] text-foreground"><strong>Cookie de publicidad de Meta.</strong> {texto}</p>
-      <div className="mt-3 flex gap-2">
-        <button type="button" className={BOTON} onClick={() => guardarDecision('no', '/cookies')}>Rechazar</button>
-        <button type="button" className={BOTON} onClick={() => guardarDecision('si', '/cookies')}>Aceptar</button>
-      </div>
+    <div className="not-prose ac ac--preferencias">
+      <p className="ac-titulo">Cookie de publicidad de Meta</p>
+      <p className="ac-texto">{texto}</p>
+      <Botones ruta="/cookies" />
     </div>
   );
 }
