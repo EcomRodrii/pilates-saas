@@ -7,7 +7,7 @@ export const MENU_MANAGER = '/manager/mas';
 
 export interface Pestana { href: string; texto: string; Icono: LucideIcon }
 
-export function pestanasDe(sesion: SesionGestion): Pestana[] {
+export function pestanasDe(sesion: Pick<SesionGestion, 'rol' | 'capacidades'>): Pestana[] {
   const { llegadas, clientes } = sesion.capacidades;
   return [
     // Recepción vive en la puerta: su «Hoy» son las llegadas.

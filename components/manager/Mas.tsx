@@ -1,17 +1,20 @@
 'use client';
 
-// «Más» de Tentare Manager: el menú. Las secciones, lo de quien lleva el estudio, el kiosco de la puerta, lo propio del
-// instructor, cambiar de sede y cerrar sesión. Al panel no se va desde aquí: lo estructural se lleva desde el ordenador.
+// «Más» de Tentare Manager: el menú. Todas las secciones del panel que ve esta persona (con las que el estudio ha elegido
+// en Módulos), el kiosco de la puerta, lo propio del instructor, la sede, la cuenta y salir.
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { CalendarOff, CalendarCheck, Check, Clock3, LogOut, Settings, TabletSmartphone } from 'lucide-react';
+import { useId, useState } from 'react';
+import { CalendarOff, CalendarCheck, Check, ChevronDown, CircleHelp, Clock3, CreditCard, LogOut, Settings, Sparkles, TabletSmartphone, type LucideIcon } from 'lucide-react';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { Iniciales, Pantalla } from './piezas';
-import { MENU_MANAGER, pestanasDe, seccionesDelEstudio } from './pestanas';
+import { MENU_MANAGER, pestanasDe } from './pestanas';
 import { EMPUJE, FUNDIDO } from './recorrido';
+import { useConAsistente, useMenuDelEquipo, useSinLeer } from './use-menu';
 import { useSedes } from './use-sedes';
+import { textoPrueba } from './use-bloqueo';
+import { vistasDeLaBarra, type Destino } from '@/lib/gestion/menu-panel';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 
 const TRABAJO = [
@@ -20,12 +23,39 @@ const TRABAJO = [
   { href: '/manager/ausencias', texto: 'Ausencias', Icono: CalendarOff },
 ];
 
+/** Una sección. Con otras vistas, se abre debajo; sin ellas, lleva. */
+function FilaSeccion({ href, texto, Icono, hijos = [], detalle, abierta, alAbrir }: Destino & {
+  Icono: LucideIcon; hijos?: readonly Destino[]; detalle?: string; abierta: boolean; alAbrir: () => void;
+}) {
+  const id = useId();
+  const dentro = <><Icono aria-hidden size={20} /><span className="gm-menu-texto">{texto}</span>{detalle && <span className="gm-menu-aviso">{detalle}</span>}</>;
+  if (hijos.length === 0) return <li><Link href={href} transitionTypes={FUNDIDO} className="gm-menu-fila">{dentro}</Link></li>;
+  return (
+    <li>
+      <button type="button" className="gm-menu-fila" aria-expanded={abierta} aria-controls={id} onClick={alAbrir}>
+        {dentro}<ChevronDown aria-hidden size={18} className="gm-menu-flecha" />
+      </button>
+      <div id={id} className="gm-menu-vistas" data-abierta={abierta || undefined} inert={!abierta}>
+        <ul>{hijos.map((h) => <li key={h.href}><Link href={h.href} transitionTypes={FUNDIDO} className="gm-menu-fila">{h.texto}</Link></li>)}</ul>
+      </div>
+    </li>
+  );
+}
+
 export function Mas() {
-  const { sesion, salir } = useManager();
+  const { sesion, prueba, salir } = useManager();
   const { sedes, cambiando, error, elegir } = useSedes();
   const [saliendo, setSaliendo] = useState(false);
   const instructor = sesion.rol === 'INSTRUCTOR';
-  const estudio = seccionesDelEstudio(sesion);
+  const grupos = useMenuDelEquipo();
+  const vistas = vistasDeLaBarra(sesion.rol);
+  const sinLeer = useSinLeer();
+  const conAsistente = useConAsistente();
+  // Una sola abierta: el menú no crece sin fin.
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const alAbrir = (cual: string) => () => setAbierta((a) => (a === cual ? null : cual));
+  // Lo que no tiene grupo en el panel va con las secciones de siempre.
+  const sueltas = grupos.filter((g) => !g.titulo).flatMap((g) => g.secciones);
 
   const yo = (
     <>
@@ -43,21 +73,29 @@ export function Mas() {
       <nav className="gm-seccion" aria-label="Secciones">
         <ul className="gm-menu-lista">
           {pestanasDe(sesion).filter((p) => p.href !== MENU_MANAGER).map(({ href, texto, Icono }) => (
-            <li key={href}><Link href={href} transitionTypes={FUNDIDO} className="gm-menu-fila"><Icono aria-hidden size={20} /><span className="gm-menu-texto">{texto}</span></Link></li>
+            <FilaSeccion
+              key={href} href={href} texto={texto} Icono={Icono} abierta={abierta === href} alAbrir={alAbrir(href)}
+              hijos={vistas[href]?.length ? [{ href, texto }, ...vistas[href]] : []}
+            />
           ))}
+          {sueltas.map((s) => <FilaSeccion key={s.href} {...s} abierta={abierta === s.href} alAbrir={alAbrir(s.href)} />)}
+          {conAsistente && <FilaSeccion href="/asistente" texto="Pregúntale a Tentare" Icono={Sparkles} abierta={false} alAbrir={() => {}} />}
         </ul>
       </nav>
 
-      {estudio.length > 0 && (
-        <section className="gm-seccion" aria-label="Tu estudio">
-          <h2 className="gm-menu-titulo">Tu estudio</h2>
+      {grupos.filter((g) => g.titulo).map((g) => (
+        <section key={g.titulo} className="gm-seccion" aria-label={g.titulo ?? undefined}>
+          <h2 className="gm-menu-titulo">{g.titulo}</h2>
           <ul className="gm-menu-lista">
-            {estudio.map(({ href, texto, Icono }) => (
-              <li key={href}><Link href={href} transitionTypes={FUNDIDO} className="gm-menu-fila"><Icono aria-hidden size={20} /><span className="gm-menu-texto">{texto}</span></Link></li>
+            {g.secciones.map((s) => (
+              <FilaSeccion
+                key={s.href} {...s} abierta={abierta === s.href} alAbrir={alAbrir(s.href)}
+                detalle={s.href === '/mensajeria' && sinLeer > 0 ? `${sinLeer} sin leer` : undefined}
+              />
             ))}
           </ul>
         </section>
-      )}
+      ))}
 
       {sesion.capacidades.equipo && sesion.qrAcceso && (
         <section className="gm-seccion" aria-label="Recepción">
@@ -110,9 +148,11 @@ export function Mas() {
           <li>
             {instructor
               ? <Link href="/manager/perfil" transitionTypes={EMPUJE} className="gm-menu-fila">{yo}<span className="gm-menu-detalle">Editar perfil</span></Link>
-              : <div className="gm-menu-fila">{yo}</div>}
+              : <Link href="/mi-perfil" transitionTypes={EMPUJE} className="gm-menu-fila">{yo}</Link>}
           </li>
+          {prueba && <li><Link href="/configuracion?tab=plan" transitionTypes={EMPUJE} className="gm-menu-fila"><CreditCard aria-hidden size={20} /><span className="gm-menu-texto">Elige tu plan</span><span className="gm-menu-aviso">{textoPrueba(prueba)}</span></Link></li>}
           <li><Link href="/manager/ajustes" transitionTypes={EMPUJE} className="gm-menu-fila"><Settings aria-hidden size={20} /><span className="gm-menu-texto">Ajustes</span></Link></li>
+          <li><Link href="/ayuda" target="_blank" className="gm-menu-fila"><CircleHelp aria-hidden size={20} /><span className="gm-menu-texto">Ayuda</span></Link></li>
         </ul>
         <button type="button" className="gm-menu-fila" onClick={() => setSaliendo(true)}><LogOut aria-hidden size={20} /><span className="gm-menu-texto">Cerrar sesión</span></button>
       </section>

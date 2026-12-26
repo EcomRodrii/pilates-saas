@@ -1,4 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { pantallaEnMovil } from '../lib/gestion/direcciones';
+import { puedeVer } from '../lib/permisos-reglas';
 
 // El andamiaje de Tentare Manager para los e2e: una sesión del panel, el mock con estado de
 // `/api/gestion/*` y de las rutas de la instructora, y el login y el segundo paso como páginas vacías.
@@ -12,6 +14,11 @@ export const STORAGE_KEY = 'sb-example-auth-token';
 export const UID = 'u-manager-1';
 export const STUDIO = 'studio-centro';
 const CAPTURAS = process.env.MANAGER_CAPTURAS;
+
+/** Un iPhone: ahí las direcciones del panel pintan Manager (`lib/gestion/direcciones.ts`). */
+export const UA_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1';
+/** Un Mac: Manager, por sus propias rutas (`/manager/…`). Las pruebas de cada función van así, también en el motor de Safari. */
+export const UA_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15';
 
 export type Rol = 'PROPIETARIO' | 'MANAGER' | 'RECEPCION' | 'INSTRUCTOR';
 type Estado = 'por-marcar' | 'asistio' | 'no-vino';
@@ -81,6 +88,8 @@ export async function montar(page: Page, opciones: {
   qrAcceso?: boolean;
   /** El estudio deja que el instructor cree sus clases. Por defecto, no. */
   creaClases?: boolean;
+  /** Lo que a un estudio recién creado le falta por hacer en el panel. Por defecto, nada. */
+  alta?: 'bienvenida' | 'pasos';
   /** Los avisos del equipo (la campana de «Hoy»). Por defecto, ninguno. */
   avisos?: Array<{ id: string; title: string; body?: string; readAt?: string | null; studioId?: string }>;
   /** Lo que espera en «Para decidir». Por defecto, nada. */
@@ -89,6 +98,8 @@ export async function montar(page: Page, opciones: {
   porCubrir?: unknown[];
   /** El estudio tiene el acceso cerrado por no pagar. */
   bloqueado?: boolean;
+  /** Encima de `montar` de `panel-sembrado.ts`, para pasar de una pantalla de Manager a una del panel: sus comodines y su sesión. */
+  sobreElPanel?: { studioId: string };
 }) {
   let porCubrir = opciones.porCubrir ?? [];
   const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[], avisos: [] as unknown[], sustituciones: [] as unknown[] };
@@ -99,30 +110,37 @@ export async function montar(page: Page, opciones: {
     { reservaId: 'r3', nombre: 'Sofía G.', estado: 'no-vino' },
   ]).map((a) => ({ ...a }));
 
-  // ⚠️ Comodines PRIMERO: gana la ruta registrada más tarde.
-  await page.route('**/rest/v1/**', (r) => json(r, []));
-  await page.route('**/api/**', (r) => {
-    registro.sinSembrar.push(new URL(r.request().url()).pathname);
-    return json(r, { error: 'sin sembrar' }, 404);
-  });
+  const studioId = opciones.sobreElPanel?.studioId ?? STUDIO;
+  if (!opciones.sobreElPanel) {
+    // ⚠️ Comodines PRIMERO: gana la ruta registrada más tarde.
+    await page.route('**/rest/v1/**', (r) => json(r, []));
+    await page.route('**/api/**', (r) => {
+      registro.sinSembrar.push(new URL(r.request().url()).pathname);
+      return json(r, { error: 'sin sembrar' }, 404);
+    });
+    // Lo que el menú enseña del panel: las secciones de serie, nada sin leer y sin asistente.
+    await page.route((u) => u.pathname === '/api/layout', (r) => json(r, { orden: [], ocultos: [], activados: [] }));
+    await page.route((u) => u.pathname === '/api/mensajeria/conversaciones', (r) => json(r, { conversaciones: [] }));
+    await page.route((u) => u.pathname === '/api/asistente/saldo', (r) => json(r, { disponible: false }));
+  }
   await page.route((u) => u.pathname === '/api/auth/doble-factor', (r) => json(r, { paso: 'ok' }));
   // Si el estudio tiene el acceso cerrado por no pagar: lo mismo que mira el panel.
   await page.route((u) => u.pathname === '/api/billing/status', (r) => {
     registro.llamadas.push('billing');
-    return json(r, { bloqueado: opciones.bloqueado ?? false, esPropietaria: opciones.rol === 'PROPIETARIO', estudioId: STUDIO, plan: 'BASE', activo: !opciones.bloqueado, configurado: true, subscriptionStatus: null });
+    return json(r, { bloqueado: opciones.bloqueado ?? false, esPropietaria: opciones.rol === 'PROPIETARIO', estudioId: studioId, plan: 'BASE', activo: !opciones.bloqueado, configurado: true, subscriptionStatus: null });
   });
   await page.route((u) => u.pathname === '/api/gestion/sesion', (r) => {
     registro.llamadas.push('sesion');
     if (opciones.sesion === 'sin-sesion') return json(r, { error: 'No autorizado' }, 401);
     if (opciones.sesion === 'doble-factor') return json(r, { error: 'doble_factor_requerido' }, 403);
     return json(r, {
-      rol: opciones.rol, studioId: STUDIO, slug: 'pilates-centro', estudio: 'Pilates Centro', nombre: 'Cloe Martín', capacidades: capacidades(opciones.rol),
-      qrAcceso: opciones.qrAcceso ?? false, creaClases: opciones.rol !== 'INSTRUCTOR' || (opciones.creaClases ?? false),
+      rol: opciones.rol, studioId, slug: 'pilates-centro', estudio: 'Pilates Centro', nombre: 'Cloe Martín', capacidades: capacidades(opciones.rol),
+      qrAcceso: opciones.qrAcceso ?? false, creaClases: opciones.rol !== 'INSTRUCTOR' || (opciones.creaClases ?? false), alta: opciones.alta ?? null,
     });
   });
   // La campana: leer y marcar como leído, siempre en el ámbito del equipo.
   const avisos = (opciones.avisos ?? []).map((a) => ({
-    body: '', readAt: null, studioId: STUDIO, deepLink: null, category: 'reservas', priority: 'normal', eventType: 'prueba',
+    body: '', readAt: null, studioId, deepLink: null, category: 'reservas', priority: 'normal', eventType: 'prueba',
     resourceType: null, resourceId: null, createdAt: new Date(Date.now() - 5 * 60_000).toISOString(), ...a,
   }));
   await page.route((u) => u.pathname === '/api/notifications', (r) => {
@@ -139,7 +157,7 @@ export async function montar(page: Page, opciones: {
   await page.route((u) => u.pathname === '/api/gestion/negocio', (r) => {
     const { que } = r.request().postDataJSON() as { que: 'portada' | 'cobros' | 'informes' };
     registro.llamadas.push(`negocio:${que}`);
-    return opciones.rol === 'PROPIETARIO' ? json(r, { studioId: STUDIO, ...NEGOCIO[que] }) : json(r, { error: 'No tienes permiso para esto' }, 403);
+    return opciones.rol === 'PROPIETARIO' ? json(r, { studioId, ...NEGOCIO[que] }) : json(r, { error: 'No tienes permiso para esto' }, 403);
   });
   await page.route((u) => u.pathname === '/api/estado-estudio', (r) => json(r, { aplica: true, decidir: opciones.decidir ?? [], enMarcha: [] }));
   // Clases fijas por aprobar y clases que se acaban: por defecto, nada. El test que lo mira registra la suya encima.
@@ -181,13 +199,14 @@ export async function montar(page: Page, opciones: {
   });
   // Lo que el motor le pide cubrir: por defecto, nada. El test que lo mira registra la suya encima.
   await page.route((u) => u.pathname === '/api/portal/instructora/ofertas', (r) => json(r, { ofertas: [] }));
-  await page.route('**/rest/v1/rpc/mis_estudios**', (r) => json(r, opciones.sedes ?? [{ id: STUDIO, nombre: 'Pilates Centro', rol: opciones.rol }]));
+  await page.route('**/rest/v1/rpc/mis_estudios**', (r) => json(r, opciones.sedes ?? [{ id: studioId, nombre: 'Pilates Centro', rol: opciones.rol }]));
   await page.route('**/rest/v1/sesion_activa**', (r) => { registro.sedeGuardada.push(r.request().postDataJSON()); return json(r, [], 201); });
 
   // Login y segundo paso son del panel: aquí solo importa que Manager mande allí con la vuelta bien puesta.
   for (const puerta of ['/login', '/verificar-acceso']) {
     await page.route((u) => u.pathname === puerta, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: `<p>${puerta}</p>` }));
   }
+  if (opciones.sobreElPanel) return { registro, alumnas, clases };
   // La sesión del panel. Un test la quita con `e2e-sin-sesion` en sessionStorage.
   await page.addInitScript(([k, id]) => {
     if (sessionStorage.getItem('e2e-sin-sesion')) return;
@@ -214,6 +233,21 @@ export async function sinDesbordar(page: Page, donde: string, enCada?: (ancho: n
     await enCada?.(ancho);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+}
+
+/**
+ * Los enlaces de la pantalla que no deberían estar: los que esta persona no puede abrir. Los de Manager y los de una dirección que
+ * en el móvil es de Manager valen para todos, salvo los de quien lleva el estudio.
+ */
+export async function enlacesQueSobran(page: Page, rol: Rol): Promise<string[]> {
+  const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!).filter((h) => h.startsWith('/')));
+  return [...new Set(hrefs)].filter((h) => {
+    const { pathname, searchParams } = new URL(h, 'https://admin.tentare.app');
+    if (/^\/(manager|soporte|privacidad|terminos|ayuda)(\/|$)/.test(pathname)) return false;
+    const enMovil = pantallaEnMovil(pathname, searchParams);
+    const deTodos = enMovil?.tipo === 'pintar' && !/\/(cobros|informes|equipo)$/.test(enMovil.ruta);
+    return !deTodos && !puedeVer(rol, pathname);
+  });
 }
 
 export const filaAlumna = (page: Page, nombre: string) => page.getByTestId('alumna-en-lista').filter({ hasText: nombre });

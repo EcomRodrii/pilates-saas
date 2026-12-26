@@ -5,18 +5,20 @@
 // ⚠️ Nombres y contactos NUNCA se guardan en el dispositivo (nada de `useLectura` con `guardar`).
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { ChevronRight, Mail, Pencil, Phone, Plus } from 'lucide-react';
+import Link, { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { HojaCliente } from './HojaCliente';
 import { MiCliente, MisClientes } from './MisClientes';
-import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import { NotasCliente } from './NotasCliente';
+import { Buscador, Cabecera, Enlaces, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
 import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
 import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
+import { puedeVerFichaClinica } from '@/lib/permisos-reglas';
 import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 
@@ -36,7 +38,10 @@ function ClientesDelEquipo() {
   const cargar = useCallback(() => leerClientas(q), [q]);
   const { datos, error, reintentar } = useServidor(cargar, `clientes:${q}`);
   const router = useRouter();
-  const [nuevo, setNuevo] = useState(false);
+  // `?nuevo=1&nombre=`, como en la lista del ordenador.
+  const pedido = useSearchParams();
+  const direccion = usePathname();
+  const [nuevo, setNuevo] = useState(() => pedido.has('nuevo'));
 
   return (
     <Pantalla>
@@ -68,7 +73,12 @@ function ClientesDelEquipo() {
       <HojaCliente
         abierta={nuevo}
         cliente={null}
-        alCerrar={() => setNuevo(false)}
+        nombre={pedido.get('nombre') ?? undefined}
+        alCerrar={() => {
+          setNuevo(false);
+          // Al recargar o volver atrás no se abre otra vez.
+          if (pedido.has('nuevo')) window.history.replaceState(null, '', direccion);
+        }}
         alGuardar={(id) => router.push(`/manager/clientes/${id}`, { transitionTypes: EMPUJE })}
       />
     </Pantalla>
@@ -82,6 +92,7 @@ export function FichaClienta() {
 }
 
 function FichaDelEquipo({ id }: { id: string }) {
+  const { sesion } = useManager();
   const cargar = useCallback(() => leerFichaClienta(id), [id]);
   const { datos, error, reintentar, recargar } = useServidor(cargar, `cliente:${id}`);
   const [editando, setEditando] = useState(false);
@@ -152,6 +163,18 @@ function FichaDelEquipo({ id }: { id: string }) {
               ))}
             </Seccion>
           )}
+          <NotasCliente socioId={id} />
+          <Enlaces
+            titulo="Su ficha"
+            a={[
+              sesion.capacidades.verDinero && { href: `/clientas/${id}?pestana=pagos`, texto: 'Bono, cuota y pagos' },
+              { href: `/clientas/${id}?pestana=reservas`, texto: 'Reservas y clase fija' },
+              puedeVerFichaClinica(sesion.rol) && { href: `/clientas/${id}?pestana=salud`, texto: 'Salud' },
+              { href: `/clientas/${id}?pestana=documentos`, texto: 'Documentos' },
+              { href: `/clientas/${id}?pestana=datos`, texto: 'Datos y permisos' },
+              { href: `/clientas/${id}?pestana=historia`, texto: 'Historial y más acciones' },
+            ]}
+          />
           <HojaCliente abierta={editando} cliente={datos} alCerrar={() => setEditando(false)} alGuardar={recargar} />
         </>
       )}

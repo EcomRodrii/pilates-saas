@@ -1,5 +1,5 @@
 import { test, expect, type Route } from '@playwright/test';
-import { clase, fmtDia, foto, json, montar } from './manager-sembrado';
+import { clase, fmtDia, foto, json, montar, UA_MAC } from './manager-sembrado';
 
 // ───────────────────────────────────────────────────────�
 // Tentare Manager (Fase 3a-1): crear una clase puntual y mover la hora o la sala, a tamaño de iPhone.
@@ -23,7 +23,7 @@ import { clase, fmtDia, foto, json, montar } from './manager-sembrado';
 // lo prueba `supabase/tests/gestion-clase-puntual.test.ts` contra la base real.
 // ───────────────────────────────────────────────────────�
 
-test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.use({ userAgent: UA_MAC, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
 
 const OPCIONES = {

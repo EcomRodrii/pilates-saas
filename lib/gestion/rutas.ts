@@ -3,6 +3,9 @@
 /** Donde empieza Manager. */
 export const INICIO_MANAGER = '/manager/hoy';
 
+/** La marca que la carcasa de iOS añade al User-Agent (`capacitor.config.ts`). */
+export const MARCA_UA_MANAGER = 'TentareManager';
+
 export const RUTA_KIOSCO = '/manager/kiosco';
 
 /** Cualquier pantalla de Manager, su portada incluida. */

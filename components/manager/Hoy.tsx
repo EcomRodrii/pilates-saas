@@ -8,9 +8,10 @@
 // En los tres, lo que se puede atender ya va primero, y cada clase abre su lista.
 // Arriba, sobre negro: tu cuenta, el estudio (con sus sedes, si lleva varias) y los avisos.
 
-import { useCallback, useState, type ReactNode } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronRight, LogOut, UserRound } from 'lucide-react';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import Link, { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { Avisos } from './Avisos';
 import { ConfirmarSalida } from './ConfirmarSalida';
@@ -20,9 +21,12 @@ import { ParaDecidir } from './ParaDecidir';
 import { PanelArriba } from './hojas';
 import { useAhora } from './usos';
 import { useSedes } from './use-sedes';
+import { textoPrueba } from './use-bloqueo';
 import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
+import { PUESTA_EN_MARCHA } from '@/lib/gestion/alta-en-panel';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
+import { pantallaDelAviso } from '@/lib/gestion/destino-aviso';
 import { leerPorAprobar } from '@/lib/gestion/cliente-clase';
 import { leerPeticiones } from '@/lib/gestion/cliente-decidir';
 import { leerPortada } from '@/lib/gestion/cliente-negocio';
@@ -33,13 +37,26 @@ import { fechaLarga, hoyISO } from '@/lib/student/formato';
 import { formatEuroCorto } from '@/lib/utils';
 
 export function Hoy() {
-  const { sesion, sinRed, alCaducar } = useManager();
+  const { sesion, prueba, sinRed, alCaducar } = useManager();
   const ahora = useAhora();
   const hoy = hoyISO(new Date(ahora));
   const cargar = useCallback(() => leerAgenda(sesion, hoy, hoy), [sesion, hoy]);
   const { datos, leidoEn, error, refrescar } = useLectura<ClaseGestion[]>({ sesion, que: `dia:${hoy}`, cargar, guardar: true, alCaducar });
 
+  // Un enlace a una decisión del Inicio (`/dashboard#decidir-…`, el de los correos): cada una se toma en su pantalla.
+  const router = useRouter();
+  const enApp = useAppManager();
+  useEffect(() => {
+    const destino = window.location.hash ? pantallaDelAviso(`/dashboard${window.location.hash}`, sesion, enApp) : null;
+    if (destino) router.replace(destino);
+  }, [router, sesion, enApp]);
+
   const { equipo, llegadas } = sesion.capacidades;
+  // Lo que el estudio tiene a medias: montarlo (hasta su primera reserva) y elegir plan.
+  const pendiente = [
+    sesion.alta === 'pasos' && { href: PUESTA_EN_MARCHA, texto: 'Pon en marcha tu estudio', detalle: null },
+    prueba && { href: '/configuracion?tab=plan', texto: 'Elige tu plan', detalle: textoPrueba(prueba) },
+  ].filter((p) => !!p);
   const fila = (c: ClaseGestion) => (
     <FilaClase key={c.id} clase={c} ahoraMs={ahora} conInstructora={equipo} ocupacion={llegadas ? 'reservas' : 'plazas'} />
   );
@@ -75,6 +92,22 @@ export function Hoy() {
       <div className="gm-lamina">
         <div className="gm-titular"><h1>{llegadas ? 'Llegadas de hoy' : 'Hoy'}, {fechaLarga(hoy)}</h1></div>
         <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
+        {pendiente.length > 0 && (
+          <Seccion titulo="Tu estudio">
+            {pendiente.map(({ href, texto, detalle }) => (
+              <li key={href}>
+                <Link href={href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+                  <span className="gm-marca" aria-hidden />
+                  <span className="gm-fila-centro">
+                    <span className="gm-decision">{texto}</span>
+                    {detalle && <span className="gm-fila-detalle">{detalle}</span>}
+                  </span>
+                  <ChevronRight aria-hidden className="gm-chevron" size={18} />
+                </Link>
+              </li>
+            ))}
+          </Seccion>
+        )}
         {sesion.capacidades.personal ? <ParaDecidir /> : equipo && <PorAprobarEnLlegadas />}
         {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
         {cuerpo}

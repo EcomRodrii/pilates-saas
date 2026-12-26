@@ -1,3 +1,5 @@
+import { esMovilDelEquipo } from '../gestion/direcciones.ts';
+
 const HOSTS_PUBLICOS_TENTARE = new Set(['tentare.app', 'www.tentare.app', 'app.tentare.app']);
 
 // Rutas servidas por `app/(dashboard)`. La ruta /network también sirve páginas
@@ -44,9 +46,11 @@ export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): bo
 }
 
 /**
- * La raíz del host admin (sin ruta del panel ni de acceso) lleva a la web pública. La sesión vive solo en `localStorage`,
- * así que el proxy no puede saber si hay sesión: quien quiera entrar al panel pulsa «Entrar» en la web.
+ * A dónde lleva la raíz del host admin; `null` si no lo es. En el teléfono, al panel (Marcos, 26-dic-2026), que sin sesión
+ * lleva a entrar. En el ordenador, a la web pública (Marcos, 21-dic-2026): la sesión vive solo en `localStorage`, así que el
+ * proxy no puede saber si la hay, y quien quiera entrar al panel pulsa «Entrar» en la web.
  */
-export function raizAdminVaALaWeb(hostname: string, pathname: string): boolean {
-  return hostname.toLowerCase().replace(/:\d+$/, '') === 'admin.tentare.app' && pathname === '/';
+export function raizDeAdmin(hostname: string, pathname: string, userAgent: string | null): 'panel' | 'web' | null {
+  if (hostname.toLowerCase().replace(/:\d+$/, '') !== 'admin.tentare.app' || pathname !== '/') return null;
+  return esMovilDelEquipo(userAgent) ? 'panel' : 'web';
 }

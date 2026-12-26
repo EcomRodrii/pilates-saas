@@ -5,7 +5,7 @@
 // ⚠️ Nada de esto se guarda en el dispositivo.
 
 import { useCallback, useState } from 'react';
-import Link from 'next/link';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';

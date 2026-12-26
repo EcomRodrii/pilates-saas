@@ -7,8 +7,8 @@
 // Mientras está encendido, ShellManager no pinta otra cosa; se sale con el PIN o cerrando la sesión.
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { CheckCircle2, ConciergeBell } from 'lucide-react';
+import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { HojaCompleta } from './hojas';

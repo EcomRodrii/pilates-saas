@@ -101,6 +101,7 @@ import { Colores } from '@/components/etiquetas/etiquetas-ui';
 import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
+import { enTelefono } from '@/lib/gestion/direcciones';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -592,7 +593,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   useEffect(() => {
     if (modo !== 'pagina') return;
     const url = new URL(window.location.href);
-    if (activeTab === 'resumen') url.searchParams.delete('pestana');
+    // En el móvil se queda: sin ella, al recargar saldría la ficha de Manager.
+    if (activeTab === 'resumen' && !enTelefono()) url.searchParams.delete('pestana');
     else url.searchParams.set('pestana', activeTab);
     const destino = url.pathname + url.search;
     if (destino !== window.location.pathname + window.location.search) window.history.replaceState(window.history.state, '', destino);

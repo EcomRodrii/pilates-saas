@@ -5,12 +5,11 @@
 // Colores, sombras y tiempos: los del panel (Polaris 2, `app/estilos/panel-sistema.css`). Las hojas, en hojas.tsx.
 
 import { useLayoutEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 import { enCurso } from '@/lib/gestion/agenda-reglas';
 import { iniciales } from '@/lib/mensajeria/presentacion';
+import Link, { useRouter } from './enlace';
 import { MenuDelTitulo } from './hojas';
 import { EMPUJE, FUNDIDO, vieneDeVuelta, volver } from './recorrido';
 import type { Pestana } from './pestanas';
@@ -112,6 +111,27 @@ export function Seccion({ titulo, children, etiqueta, contador, accion, plana }:
       )}
       <ul className="gm-lista" data-plana={plana || undefined}>{children}</ul>
     </section>
+  );
+}
+
+/** Filas que llevan a otra pantalla: lo que se hace menos a menudo, siempre en el mismo sitio, al final. */
+export function Enlaces({ titulo, a }: { titulo: string; a: ReadonlyArray<{ href: string; texto: string; detalle?: string } | false> }) {
+  const van = a.filter((x) => x !== false);
+  if (van.length === 0) return null;
+  return (
+    <Seccion titulo={titulo}>
+      {van.map(({ href, texto, detalle }) => (
+        <li key={href}>
+          <Link href={href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+            <span className="gm-fila-centro">
+              <span className="gm-fila-titulo">{texto}</span>
+              {detalle && <span className="gm-fila-detalle" data-entero="">{detalle}</span>}
+            </span>
+            <ChevronRight aria-hidden className="gm-chevron" size={18} />
+          </Link>
+        </li>
+      ))}
+    </Seccion>
   );
 }
 

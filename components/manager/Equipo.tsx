@@ -2,15 +2,15 @@
 
 // El equipo en Tentare Manager, para la propietaria y la gerencia: las clases que se han quedado sin quien las dé,
 // quién trabaja hoy y la ficha de cada persona (contacto, su semana y sus ausencias).
-// Dar de alta, permisos, tarifas y horas siguen en el panel. Lleva nombres y teléfonos: nada se guarda en el móvil.
+// Alta, permisos, tarifas y horas, en las pantallas del equipo del panel. Nada se guarda en el móvil.
 
 import { useCallback, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ChevronRight, Mail, Phone } from 'lucide-react';
+import { ChevronRight, Mail, Phone, Plus } from 'lucide-react';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { Fallo, useServidor } from './use-servidor';
-import { AvisoLectura, Cabecera, Datos, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import { AvisoLectura, Cabecera, Datos, Enlaces, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { HojaAcciones } from './hojas';
 import { SoloSi } from './SoloSi';
 import { seccionesDelEstudio } from './pestanas';
@@ -19,6 +19,7 @@ import {
   confirmarSustituta, leerAusenciasDe, leerEquipo, leerPorCubrir, type Candidata, type MiembroCompleto, type PorCubrir,
 } from '@/lib/gestion/cliente-negocio';
 import { textoCubrir } from '@/lib/gestion/cubrir-reglas';
+import { vistasDe } from '@/lib/gestion/menu-panel';
 import { useLectura } from '@/lib/gestion/use-lectura';
 import { DIAS_LARGOS } from '@/lib/equipo-tarjetas';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
@@ -43,7 +44,10 @@ function ListaEquipo() {
 
   return (
     <Pantalla>
-      <Cabecera titulo="Equipo" secciones={seccionesDelEstudio(sesion)} />
+      <Cabecera
+        titulo="Equipo" secciones={seccionesDelEstudio(sesion)}
+        accion={<Link href="/equipo?nuevo=1" transitionTypes={EMPUJE} className="gm-icono" aria-label="Añadir a alguien"><Plus aria-hidden size={22} /></Link>}
+      />
       {!datos ? (error ? <Fallo error={error} reintentar={reintentar} /> : <Esqueleto />) : (
         <div className="gm-aparece">
           <AvisoLectura error={error} leidoEn={leidoEn} alReintentar={reintentar} />
@@ -72,6 +76,7 @@ function ListaEquipo() {
               ))}
             </Seccion>
           )}
+          <Enlaces titulo="Gestionar" a={vistasDe('/equipo', sesion.rol)} />
         </div>
       )}
     </Pantalla>
@@ -201,6 +206,7 @@ function Persona({ id }: { id: string }) {
               ))}
             </Seccion>
           )}
+          <Enlaces titulo="Gestionar" a={[{ href: `/equipo?persona=${p.id}`, texto: 'Editar, permisos y tarifas' }]} />
         </div>
       )}
     </Pantalla>

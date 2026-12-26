@@ -10,6 +10,7 @@ import { avisoVentaOnline, calcularOnboarding, datosOnboardingDelEstudio } from 
 import { calcularProgresoGuia, porNivel, type CapituloConEstado } from '@/lib/guia/progreso';
 import { ETIQUETA_NIVEL, EXPLICACION_NIVEL, type NivelGuia } from '@/lib/guia/curriculo';
 import { useTour } from '@/lib/tour-context';
+import { AperturaEnMovil } from '@/components/dashboard/apertura-en-movil';
 import { PageHeader } from '@/components/ui/page-header';
 import { useRol, puedeGestionarClientas } from '@/lib/permisos';
 import { cn } from '@/lib/utils';
@@ -104,6 +105,8 @@ export default function PrimerosPasosPage() {
         badge={<span className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Tentare Academy</span>}
         description={`Empieza por ${esenciales.length} capítulos, unos ${minutosEsenciales} minutos: lo justo para recibir reservas. El resto está plegado abajo para cuando lo necesites.`}
       />
+
+      <AperturaEnMovil />
 
       {/* ── Lo primero: dónde estoy y qué hago ahora ──────────────────────── */}
       <div className={cn(

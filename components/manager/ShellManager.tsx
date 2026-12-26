@@ -9,10 +9,7 @@
 // Sin red al abrir: si esta persona ya entró en este dispositivo, se abre con su última sesión guardada y
 // cada pantalla enseña lo último que leyó, diciendo que puede no estar al día. Marcar necesita red.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { QrCode, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion';
@@ -21,14 +18,19 @@ import { callarSinSesion } from '@/lib/app-manager/avisos';
 import { callarDispositivo, reanudarAvisos } from '@/lib/gestion/avisos-dispositivo';
 import { leerSesionGestion, leerSesionGuardada, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
+import { pantallaEnMovil } from '@/lib/gestion/direcciones';
+import { useRutaDeManager } from '@/lib/gestion/ruta-pintada';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
+import { PUESTA_EN_MARCHA } from '@/lib/gestion/alta-en-panel';
+import { esAppManager } from '@/lib/app-manager/reglas';
 import { CLAVE_KIOSCO, leerMarca } from '@/lib/gestion/kiosco-reglas';
 import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
 import { estiloBarraDeEstado } from '@/lib/nativo/puente';
 import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
 import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
-import { MENU_MANAGER, pestanasDe } from './pestanas';
-import { anotarPantalla, FUNDIDO, pestanaDe, volver } from './recorrido';
+import { BarraDelEquipo } from './BarraDelEquipo';
+import { direccion } from './enlace';
+import { MENU_MANAGER } from './pestanas';
 import { Contexto, type ContextoManager } from './contexto';
 import { AJUSTES_MANAGER, EstudioCerrado } from './EstudioCerrado';
 import { HojaAcciones } from './hojas';
@@ -52,11 +54,17 @@ function ultimaSesion(): SesionGestion | null {
   const userId = usuarioDeLaSesion(almacen());
   return userId ? leerCache<SesionGestion>(almacen(), claveSesion(userId), Date.now())?.datos ?? null : null;
 }
+/** La de este documento: al volver de una pantalla del panel, Manager sigue donde estaba y se comprueba por detrás. */
+let enMemoria: SesionGestion | null = null;
 /** Lo que se queda en pantalla que no se ha podido cerrar la sesión: en el kiosco puede no haber nadie que lo quite. */
 const SIN_CERRAR_MS = 20_000;
 
+/** La pantalla en la que se está, para que el login vuelva a ella: en el móvil, la dirección es la del panel. */
 function aqui(): string {
-  return esRutaDeManager(window.location.pathname) ? window.location.pathname : INICIO_MANAGER;
+  const { pathname } = window.location;
+  const pintada = pantallaEnMovil(pathname, new URLSearchParams());
+  const ruta = pintada?.tipo === 'pintar' ? pintada.ruta : pathname;
+  return esRutaDeManager(ruta) ? ruta : INICIO_MANAGER;
 }
 /** Cerrando sesión desde aquí: el aviso de `SIGNED_OUT` no manda a otro sitio a la vez. */
 let saliendo = false;
@@ -78,7 +86,8 @@ const SOBRE_NEGRO: readonly string[] = [INICIO_MANAGER, MENU_MANAGER];
 
 export function ShellManager({ children }: { children: ReactNode }) {
   useEscalaTexto();
-  const [arranque, setArranque] = useState<Arranque>({ tipo: 'mirando' });
+  const [arranque, setArranque] = useState<Arranque>(() =>
+    (enMemoria && enMemoria.userId === usuarioDeLaSesion(almacen()) ? { tipo: 'listo', sesion: enMemoria, sinRed: false } : { tipo: 'mirando' }));
 
   const abrir = useCallback(async () => {
     const conLoUltimo = (respaldo: 'sin-red' | 'error') => {
@@ -102,6 +111,11 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
     const r = await leerSesionGestion();
     if (r.tipo === 'ok') {
+      // La bienvenida va primero, como en el panel. En la app de iPhone no hay panel, y en la puerta no hay nadie.
+      if (r.sesion.alta === 'bienvenida' && !enLaPuerta && !esAppManager(navigator.userAgent)) {
+        window.location.replace(PUESTA_EN_MARCHA);
+        return;
+      }
       guardarCache(almacen(), claveSesion(r.sesion.userId), r.sesion, Date.now());
       setArranque({ tipo: 'listo', sesion: r.sesion, sinRed: false });
       return;
@@ -110,7 +124,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
     if (r.tipo === 'sin-red') { conLoUltimo('sin-red'); return; }
     if (enLaPuerta) { conLoUltimo('error'); return; }
     if (r.tipo === 'doble-factor') { irAlSegundoPaso(false); return; }
-    setArranque({ tipo: r.tipo });
+    // Volviendo del panel, un fallo del servidor no quita lo que ya se estaba viendo.
+    const fallo = r.tipo;
+    setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? a : { tipo: fallo }));
   }, []);
   /** Uno a la vez: sin red puede tardar más que lo que se espera entre dos intentos. */
   const abriendo = useRef(false);
@@ -128,8 +144,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   const sesion = arranque.tipo === 'listo' ? arranque.sesion : null;
   const deCopia = arranque.tipo === 'listo' && arranque.sinRed;
+  useEffect(() => { enMemoria = deCopia ? null : sesion; }, [sesion, deCopia]);
 
-  const cerrado = useBloqueo(sesion);
+  const { cerrado, prueba } = useBloqueo(sesion);
   // Sin lo guardado: un estudio con el acceso cerrado tampoco se abre después sin red.
   useEffect(() => { if (cerrado) vaciarCache(almacen()); }, [cerrado]);
 
@@ -152,7 +169,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
   useEffect(() => { if (avisarDe && !sinCerrar) void reanudarAvisos(avisarDe); }, [avisarDe, sinCerrar]);
 
   // Que está cerrado se dice sobre blanco, también desde la portada.
-  const ruta = usePathname();
+  const ruta = useRutaDeManager();
   const enNegro = SOBRE_NEGRO.includes(ruta);
   const negro = kiosco !== null || (enNegro && !cerrado);
   useEffect(() => {
@@ -174,7 +191,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
         && (r.sesion.userId !== sesion.userId || r.sesion.studioId !== sesion.studioId || r.sesion.rol !== sesion.rol);
       if (otra) {
         vaciarCache(almacen());
-        window.location.assign(INICIO_MANAGER);
+        window.location.assign(direccion(INICIO_MANAGER));
         return;
       }
       // Lo demás (un permiso, el control de acceso con QR) se pone al día sin sacar a nadie de donde está.
@@ -225,9 +242,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarSesion }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, prueba: enApp ? null : prueba, alCaducar: irAlLogin, salir, cambiarSesion }
       : null),
-    [arranque, salir, cambiarSesion],
+    [arranque, enApp, prueba, salir, cambiarSesion],
   );
 
   const hojaSinCerrar = (
@@ -285,59 +302,11 @@ export function ShellManager({ children }: { children: ReactNode }) {
             : (
               <>
                 <div className="gm-contenido">{children}</div>
-                <BarraManager sesion={contexto.sesion} />
+                <BarraDelEquipo ruta={ruta} rol={contexto.sesion.rol} capacidades={contexto.sesion.capacidades} qrAcceso={contexto.sesion.qrAcceso} />
               </>
             )}
         {hojaSinCerrar}
       </div>
     </Contexto.Provider>
-  );
-}
-
-/** Tres piezas flotando: buscar, las secciones y escanear. En el menú, escanear y la ✕ que lo cierra. */
-function BarraManager({ sesion }: { sesion: SesionGestion }) {
-  const ruta = usePathname();
-  const router = useRouter();
-  useEffect(() => { anotarPantalla(ruta); }, [ruta]);
-  const actual = pestanaDe(ruta);
-  // Escanear es una tarea a pantalla completa, como la cámara: sin barra debajo de la hoja del resultado.
-  if (ruta.startsWith('/manager/escanear')) return null;
-  const buscando = actual === '/manager/buscar';
-  const buscar = (
-    <Link href="/manager/buscar" className="gm-barra-circulo" aria-label="Buscar" aria-current={buscando ? 'page' : undefined} data-activa={buscando || undefined}>
-      <Search aria-hidden size={22} strokeWidth={buscando ? 2.4 : 2} />
-    </Link>
-  );
-  if (ruta === MENU_MANAGER) {
-    return (
-      <div className="gm-barra-fija" data-negro="">
-        {buscar}
-        {sesion.qrAcceso && <Link href="/manager/escanear" className="gm-barra-texto"><QrCode aria-hidden size={20} />Escanear QR</Link>}
-        <button type="button" className="gm-barra-circulo" aria-label="Cerrar el menú" onClick={() => volver(router, 'fundido')}><X aria-hidden size={22} /></button>
-      </div>
-    );
-  }
-  const pestanas = pestanasDe(sesion);
-  const donde = pestanas.findIndex((p) => p.href === actual);
-  return (
-    <div className="gm-barra-fija">
-      {buscar}
-      <nav className="gm-barra" aria-label="Secciones" style={{ '--gm-cuantas': pestanas.length, '--gm-donde': Math.max(0, donde) } as CSSProperties}>
-        {/* El círculo de dónde estás: uno solo, que se desliza de una pestaña a otra. */}
-        <span className="gm-indicador" data-visible={donde >= 0 || undefined} aria-hidden />
-        {pestanas.map(({ href, texto, Icono }) => {
-          const activa = actual === href;
-          return (
-            <Link key={href} href={href} transitionTypes={href === MENU_MANAGER ? FUNDIDO : undefined} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
-              <Icono aria-hidden size={22} strokeWidth={2} />
-              <span className="sr-only">{texto}</span>
-            </Link>
-          );
-        })}
-      </nav>
-      {sesion.qrAcceso && (
-        <Link href="/manager/escanear" className="gm-barra-circulo" aria-label="Escanear QR"><QrCode aria-hidden size={22} /></Link>
-      )}
-    </div>
   );
 }

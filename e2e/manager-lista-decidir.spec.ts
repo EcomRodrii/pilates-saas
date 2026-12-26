@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clase, filaAlumna, json, montar, sinDesbordar, type Rol } from './manager-sembrado';
+import { clase, filaAlumna, json, montar, sinDesbordar, UA_MAC, type Rol } from './manager-sembrado';
 import { instanteDeHoy } from './panel-sembrado';
 
 // Lo que el equipo decide de una clase sin salir de Tentare Manager.
@@ -15,7 +15,7 @@ import { instanteDeHoy } from './panel-sembrado';
 // El servidor es un mock. Permisos, política de cancelación y promoción de la espera son del servidor y tienen
 // sus propias pruebas.
 
-test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.use({ userAgent: UA_MAC, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
 
 // Con la lista ya abierta (una hora antes) tocar la fila marca, y lo demás va en «⋯».

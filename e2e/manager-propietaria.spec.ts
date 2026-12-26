@@ -94,8 +94,8 @@ test('«Para decidir»: lo que espera, y lleva a su pantalla', async ({ page }) 
   await page.goto('/manager/hoy');
   const caja = page.getByRole('region', { name: 'Para decidir' });
   await expect(caja.getByRole('link', { name: '1 reserva espera tu visto bueno' })).toHaveAttribute('href', '/manager/por-aprobar');
-  await caja.getByRole('link', { name: '2 cobros que no han salido' }).click();
-  await expect(page).toHaveURL(/\/manager\/cobros$/);
+  // Los que no han salido se cobran en su pestaña de Cobros, no en el resumen.
+  await expect(caja.getByRole('link', { name: '2 cobros que no han salido' })).toHaveAttribute('href', '/cobros?tab=deudas');
 });
 
 test('la gerencia lleva el equipo, pero no ve ni pide el dinero', async ({ page }) => {

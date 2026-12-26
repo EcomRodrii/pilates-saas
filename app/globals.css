@@ -2085,8 +2085,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] .shell-brillo { display: block !important; }
   .panel-app[data-shell-nuevo] [data-panel-topbar] { display: flex !important; }
   .panel-app[data-shell-nuevo] [data-movil-superior],
-  .panel-app[data-shell-nuevo] [data-movil-inferior],
-  .panel-app[data-shell-nuevo] [data-movil-menu] { display: none !important; }
+  .panel-app[data-shell-nuevo] [data-movil-inferior] { display: none !important; }
   .panel-app[data-shell-nuevo] main:not([data-chat-main]) { padding-left: var(--sidebar-w, 220px); }
   .panel-app[data-shell-nuevo] [data-panel-contenido] { padding-top: 0.25rem !important; padding-bottom: 6.5rem !important; }
   .panel-app[data-shell-nuevo] [data-compositor-inicio] { display: block; }
@@ -2366,43 +2365,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-movil-hoja='inicio'] { border-radius: 24px 24px 0 0 !important; min-height: calc(100dvh - 67px - env(safe-area-inset-top, 0px)) !important; }
   .panel-app[data-shell-nuevo] [data-movil-hoja='inicio'] [data-panel-contenido] { padding-top: 22px !important; }
 
-  /* Barra inferior flotante. */
-  .panel-app[data-shell-nuevo] [data-movil-barra] {
-    position: fixed; z-index: 30; left: 24px; right: 24px; bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) - 6px));
-    display: flex; flex-direction: column; gap: 24px; pointer-events: none;
-  }
-  .panel-app[data-shell-nuevo] [data-movil-barra]::before {
-    content: ''; position: absolute; z-index: -1; left: -24px; right: -24px; top: -36px; bottom: calc(-1 * max(22px, calc(env(safe-area-inset-bottom, 0px) - 6px)));
-    background: linear-gradient(to bottom, #fff0, #fffffff2 55%);
-  }
-  .panel-app[data-shell-nuevo] [data-movil-barra] > * { pointer-events: auto; }
-  .panel-app[data-shell-nuevo] [data-movil-barra] nav { gap: 10px; }
-  .panel-app[data-shell-nuevo] [data-movil-redondo],
-  .panel-app[data-shell-nuevo] [data-movil-pildora] {
-    background: #fff; box-shadow: 0 0 0 1px #0000000a, 0 8px 24px -6px #00000024, 0 2px 6px #0000000d;
-  }
-  .panel-app[data-shell-nuevo] [data-movil-redondo] {
-    width: 56px; height: 56px; flex: none; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: #4a4a4a;
-    transition: transform 0.2s var(--pn-ease-out-emphasized);
-  }
-  .panel-app[data-shell-nuevo] [data-movil-redondo-hueco] { display: none; }
-  .panel-app[data-shell-nuevo] [data-movil-pildora] { flex: 1 1 0; min-width: 0; height: 56px; border-radius: 9999px; padding: 0 5px; display: flex; align-items: center; justify-content: space-between; }
-  .panel-app[data-shell-nuevo] [data-movil-pildora] > a,
-  .panel-app[data-shell-nuevo] [data-movil-pildora] > button {
-    position: relative; flex: 1 1 0; min-width: 0; height: 46px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: #6a6a6a;
-    transition: background-color 0.25s var(--pn-ease-out-emphasized), transform 0.2s var(--pn-ease-out-emphasized);
-  }
-  .panel-app[data-shell-nuevo] [data-movil-pildora] > [data-activo] { background: #efefef; color: #0f0f0f; }
-  .panel-app[data-shell-nuevo] [data-movil-pildora] > a > b { position: absolute; top: 9px; right: 14px; width: 9px; height: 9px; border-radius: 9999px; background: #e0483c; }
-  .panel-app[data-shell-nuevo] [data-movil-barra] :is(a, button):active { transform: scale(0.94); }
-
-  /* Píldora negra de la prueba. */
-  .panel-app[data-shell-nuevo] [data-movil-prueba] {
-    height: 52px; margin-inline: 11px; border-radius: 9999px; background: #0d0d0d; border: 1px solid #2b2b2b; color: #fff;
-    padding: 0 7px 0 18px; font-size: 17px; box-shadow: 0 12px 30px -8px #0000004d;
-  }
-  .panel-app[data-shell-nuevo] [data-movil-prueba-dias] { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 9999px; background: #1e2321; font-size: 15.5px; }
-  .panel-app[data-shell-nuevo] [data-movil-prueba-dias] > i { width: 10px; height: 10px; border-radius: 9999px; }
+  /* La barra de abajo y «Atrás» son los de Tentare Manager: `components/manager/marco.css`. */
 
   /* Títulos de pantalla: grandes y a la izquierda; sin la frase de ayuda (una pantalla = una cosa). */
   .panel-app[data-shell-nuevo] [data-slot='page-header-title'] { font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; }
@@ -2453,11 +2416,6 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-config-inicio] section ul a [data-resumen] { display: none; }
   .panel-app[data-shell-nuevo] [data-config-inicio] section ul a .text-\[15px\] { font-size: 17px; font-weight: 400; }
   .panel-app[data-shell-nuevo] [data-config-inicio] section ul a > svg { width: 22px; height: 22px; color: #8a8a8a; }
-
-  /* Menú a pantalla completa (MasDrawer). */
-  @media (prefers-reduced-motion: reduce) {
-    .panel-app[data-shell-nuevo] [data-movil-barra] * { transition: none !important; }
-  }
 
   /* Cards como las de Shopify: blancas, esquinas de 24, borde finísimo, sombra casi invisible y mucho aire dentro. */
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] :is(.bg-card, .bg-t-card, [class*='bg-gradient'], [class*='from-brand']):is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-t-card, .rounded-t-panel) {
@@ -2587,7 +2545,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
      llega hasta abajo con sitio para la barra flotante, sin la franja blanca del degradado detrás. */
   .panel-app[data-shell-nuevo][data-shell-nuevo][data-shell-nuevo] textarea#asistente-pregunta { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
   .panel-app[data-shell-nuevo] [data-testid='chat-asistente']:not([data-teclado]) { bottom: 0 !important; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-  .panel-app[data-shell-nuevo]:has([data-testid='chat-asistente']:not([data-teclado])) [data-movil-barra]::before { display: none; }
+  .panel-app[data-shell-nuevo]:has([data-testid='chat-asistente']:not([data-teclado])) .gm-barra-fija::before { display: none; }
 
   /* Etiquetas de tarjeta como en Shopify: frase normal, 14/600, sin mayúsculas ni monoespaciada. */
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] p[class*='uppercase'] {
@@ -2738,7 +2696,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 .panel-app:has([data-testid='inicio-tenti']) :is([data-pildora-asistente], [data-aviso-edicion]) { display: none !important; }
 @media (max-width: 767px) {
   .panel-app[data-shell-nuevo]:has([data-testid='inicio-tenti']) [data-testid='chat-asistente']:not([data-teclado]) { bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
-  .panel-app[data-shell-nuevo]:has([data-testid='inicio-tenti']) [data-movil-barra] { z-index: 37; }
+  .panel-app[data-shell-nuevo]:has([data-testid='inicio-tenti']) .gm-barra-fija { z-index: 37; }
 }
 
 /* Configuración completa: respuesta suave de las tarjetas, filas y controles

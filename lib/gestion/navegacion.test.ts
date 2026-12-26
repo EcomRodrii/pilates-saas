@@ -19,3 +19,19 @@ test('una clase abierta desde la agenda deja marcada la agenda', () => {
   // Una ficha abierta desde «Buscar» sigue siendo de la búsqueda.
   assert.equal(pestanaActiva(recorrer('/manager/hoy', '/manager/buscar', '/manager/clientes/x'), '/manager/clientes/x'), '/manager/buscar');
 });
+
+test('en una pantalla del panel, la pestaña de la que cuelga', () => {
+  assert.equal(pestanaActiva([], '/clientas/importar'), '/manager/clientes');
+  assert.equal(pestanaActiva([], '/calendario/plazas-libres'), '/manager/agenda');
+  for (const r of ['/configuracion', '/cobros', '/mensajeria', '/equipo/liquidaciones']) assert.equal(pestanaActiva([], r), '/manager/mas');
+  // Abierta desde una clase, sigue siendo de la agenda; desde el menú, del menú.
+  assert.equal(pestanaActiva(recorrer('/manager/agenda', '/manager/clase/a', '/calendario'), '/calendario'), '/manager/agenda');
+  assert.equal(pestanaActiva(recorrer('/manager/hoy', '/manager/mas', '/calendario/plazas-libres'), '/calendario/plazas-libres'), '/manager/mas');
+});
+
+test('en una ventana estrecha del ordenador la barra lleva las direcciones del panel, y marca lo mismo', () => {
+  const pila = recorrer('/dashboard', '/manager/mas', '/calendario');
+  assert.equal(pestanaActiva(pila, '/calendario'), '/manager/agenda');
+  assert.equal(pestanaActiva([], '/dashboard'), '/manager/hoy');
+  assert.equal(pestanaActiva(recorrer('/dashboard', '/clientas', '/clientas/a'), '/clientas/a'), '/manager/clientes');
+});

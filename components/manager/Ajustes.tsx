@@ -1,10 +1,9 @@
 'use client';
 
 // «Ajustes» de Tentare Manager: el control de acceso con QR del estudio (solo la propietaria), lo de este dispositivo (solo
-// en la app de iOS), la ayuda, lo legal y borrar la cuenta. El resto de ajustes del estudio se llevan desde el ordenador.
+// en la app de iOS), la ayuda, lo legal y borrar la cuenta. El resto de ajustes del estudio, en Configuración («Más»).
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { useAvisosManager } from '@/components/app-manager/use-avisos-manager';
@@ -12,6 +11,7 @@ import { useBloqueoManager } from '@/components/app-manager/BloqueoManager';
 import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
 import { supabase } from '@/lib/db/supabase';
 import { ErrorGestion, llamar } from '@/lib/gestion/cliente';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { HojaAcciones } from './hojas';
 import { Cabecera, Pantalla, Seccion } from './piezas';

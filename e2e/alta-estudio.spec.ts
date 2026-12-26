@@ -443,10 +443,11 @@ test.describe('Con la sesión ya abierta, montar el estudio no pide otra cuenta'
     await seedSesion(page);
     await page.route('**/api/auth/destino-post-login**', route => { preguntasDestino += 1; return json(route, { tipo: 'entra', destino: '/dashboard' }); });
     await page.route('**/rest/v1/**', route => json(route, []));
+    await page.route('**/api/gestion/sesion', route => json(route, {}, 500));
 
     await page.goto('/crear-estudio');
     await expect.poll(() => preguntasDestino).toBeGreaterThan(0);
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
   });
 
   test('sin sesión el alta es la de siempre: tres pasos', async ({ page }) => {

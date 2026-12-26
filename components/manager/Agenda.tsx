@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
 import { HojaClase } from './HojaClase';
@@ -27,9 +28,13 @@ export function Agenda() {
   const { sesion, sinRed, alCaducar } = useManager();
   const ahora = useAhora();
   const hoy = hoyISO(new Date(ahora));
-  const [dia, setDia] = useState(() => diaVisto ?? hoy);
+  // `?fecha=` y `?nueva=1`, como en el calendario del ordenador.
+  const pedido = useSearchParams();
+  const direccion = usePathname();
+  const fecha = pedido.get('fecha');
+  const [dia, setDia] = useState(() => (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : diaVisto ?? hoy));
   useEffect(() => { diaVisto = dia; }, [dia]);
-  const [nueva, setNueva] = useState(false);
+  const [nueva, setNueva] = useState(() => pedido.has('nueva'));
   const [ambito, setAmbito] = useState(ambitoVisto);
   useEffect(() => { ambitoVisto = ambito; }, [ambito]);
   const [hecho, setHecho] = useState<string | null>(null);
@@ -119,7 +124,11 @@ export function Agenda() {
       {crea && (
         <HojaClase
           modo={nueva ? { tipo: 'crear', fecha: dia < hoy ? hoy : dia, ...(dia < hoy ? { nota: 'Ese día ya ha pasado: se propone hoy.' } : {}) } : null}
-          alCerrar={() => setNueva(false)}
+          alCerrar={() => {
+            setNueva(false);
+            // Al recargar o volver atrás no se abre otra vez.
+            if (pedido.has('nueva')) window.history.replaceState(null, '', direccion);
+          }}
           alGuardar={(t) => { setHecho(t); void refrescar(); }}
         />
       )}
