@@ -194,7 +194,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/glosario', label: 'Glosario' },
       { href: '/academy', label: 'Academy' },
       { href: '/ayuda', label: 'Centro de Ayuda' },
-      // Si se retira la edición (docs/editions/PUBLICAR.md), esta línea se va con ella: llevaría a un 404.
+      // El pie solo la pinta mientras la edición está publicada (`enlazable`, lib/editions/publicacion.ts).
       { href: '/editions/2027', label: 'Tentare Editions 2027' },
       { href: '/edicion/invierno-26', label: 'Tentare Edición Invierno 26' },
     ],

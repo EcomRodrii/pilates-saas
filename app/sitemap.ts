@@ -8,7 +8,7 @@ import { directorioDeEstudios } from '@/lib/descubrir/servidor';
 import { ARTICULOS, CATEGORIAS, ultimaActualizacion, urlArticulo } from '@/lib/ayuda/registro';
 import { imagenesSitemap } from '@/lib/recursos/schema';
 import { imagenesDePagina } from '@/lib/seo/imagenes-web';
-import { aprobadasDe, rutaGestionada, rutaPublica, VARIABLE_APROBADAS } from '@/lib/editions/publicacion';
+import { aprobadasDe, enlazable, VARIABLE_APROBADAS } from '@/lib/editions/publicacion';
 
 // Refrescar altas y cambios de publicación sin esperar al siguiente despliegue.
 export const revalidate = 3600;
@@ -35,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Tentare Editions: una edición (y el archivo) solo entra cuando la puerta la abre — con fecha Y aprobación.
   const ahora = Date.now();
   const aprobadas = aprobadasDe(process.env[VARIABLE_APROBADAS]);
-  const visible = (path: string) => { const r = rutaGestionada(path); return !r || rutaPublica(r, ahora, aprobadas); };
+  const visible = (path: string) => enlazable(path, ahora, aprobadas);
   // Las rutas de Network servidas por admin devuelven 307 en el dominio público.
   // El registro también alimenta la navegación, donde deben seguir disponibles.
   const hostPublico = new URL(BASE_URL).hostname;
