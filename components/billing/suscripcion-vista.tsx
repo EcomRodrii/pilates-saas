@@ -29,7 +29,7 @@ import { NombrePlan } from '@/components/planes/nombre-plan';
 import { ConsultasDeTentare } from '@/components/asistente/packs-consultas';
 import { CabeceraPlanGratis, UsoPlanGratis } from '@/components/billing/plan-gratis';
 import { PantallaBloqueo } from '@/components/billing/pantalla-bloqueo';
-import { decidirReactivacion, rutaReactivar } from '@/lib/billing/reactivar';
+import { decidirReactivacion, rutaReactivar, textosImpago } from '@/lib/billing/reactivar';
 import { cn } from '@/lib/utils';
 import type { OpcionesDePlan } from '@/lib/billing/sede-incluida-en-cadena';
 import type { PlanSueltoQueCancelaCadena } from '@/lib/billing/cancelar-suscripcion-anterior';
@@ -324,6 +324,8 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   // suelta: dentro de Configuración el estudio no está bloqueado y se enseña el selector de siempre.
   const bloqueo = !embebida && !cargando && !yaPaga && !gratis && pruebaAgotada;
 
+  const impago = textosImpago(estado);
+
   const textoEstado = gratis
     ? 'Gratis mientras tu estudio crece. Cuando pase de los límites, eliges cómo seguir en un momento.'
     : yaPaga && concedido
@@ -334,6 +336,8 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
     ? 'Tu último cobro no ha salido. Actualiza la tarjeta en «Facturas y tarjeta» para ponerte al día.'
     : yaPaga
     ? 'Está al día. Puedes ver tus facturas o actualizar la tarjeta cuando quieras.'
+    : impago
+      ? impago.frase
     : pruebaAgotada
       ? 'Tus datos están intactos: no se ha borrado nada. Elige un plan y sigues justo donde lo dejaste.'
       : enPrueba
@@ -359,7 +363,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
             <header className="mb-7">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-[27px] font-extrabold leading-tight tracking-tight text-foreground sm:text-[34px]">
-                  {gratis ? 'Tu plan' : yaPaga ? 'Tu suscripción' : pruebaAgotada ? 'Tu prueba ha terminado' : 'Elige tu plan'}
+                  {gratis ? 'Tu plan' : yaPaga ? 'Tu suscripción' : impago ? impago.titulo : pruebaAgotada ? 'Tu prueba ha terminado' : 'Elige tu plan'}
                 </h1>
                 <AyudaDePantalla ruta="/suscripcion" />
               </div>
@@ -654,9 +658,9 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
             </>);
             return bloqueo ? (
               <PantallaBloqueo
-                titulo="Tu prueba ha terminado"
-                frase="Tus datos están intactos: no se ha borrado nada. Elige un plan y sigues justo donde lo dejaste."
-                pildoras={['Sin permanencia', 'Cancela cuando quieras']}
+                titulo={impago?.titulo ?? 'Tu prueba ha terminado'}
+                frase={impago?.frase ?? 'Tus datos están intactos: no se ha borrado nada. Elige un plan y sigues justo donde lo dejaste.'}
+                pildoras={impago ? [] : ['Sin permanencia', 'Cancela cuando quieras']}
                 anclaPlanes="planes"
               >{elegirPlan}</PantallaBloqueo>
             ) : (<>

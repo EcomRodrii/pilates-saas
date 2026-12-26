@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { decidirReactivacion, destinoSiBloqueado, rutaReactivar, RUTA_TODOS_LOS_PLANES, type EstadoParaReactivar } from './reactivar.ts';
+import { decidirReactivacion, destinoSiBloqueado, rutaReactivar, RUTA_TODOS_LOS_PLANES, type EstadoParaReactivar, textosImpago } from './reactivar.ts';
 
 const BLOQUEADA: EstadoParaReactivar = { estudioId: 'studio-a', esPropietaria: true, bloqueado: true, plan: 'BASE', gratis: null };
 
@@ -73,4 +73,16 @@ test('el pago incrustado no gasta un descuento al abrir la pantalla, ni vale par
 test('con impago definitivo no se ofrece contratar: a /suscripcion, donde están las facturas', () => {
   assert.deepEqual(decidirReactivacion({ ...BLOQUEADA, subscriptionStatus: 'unpaid' }, 'studio-a'), { accion: 'ir', a: '/suscripcion' });
   assert.deepEqual(decidirReactivacion({ ...BLOQUEADA, subscriptionStatus: 'canceled' }, 'studio-a'), { accion: 'pagar', plan: 'BASE' });
+});
+
+test('con impago definitivo la pantalla no habla de la prueba, y dice quién lo resuelve', () => {
+  const base = { subscriptionStatus: 'unpaid', esPropietaria: true };
+  assert.equal(textosImpago(base)?.titulo, 'Tienes un cobro pendiente');
+  assert.match(textosImpago(base)!.frase, /Ver mis facturas/);
+  assert.match(textosImpago({ ...base, gestionCobro: 'de-otra' })!.frase, /quien contrató la cadena/);
+  assert.match(textosImpago({ ...base, esPropietaria: false })!.frase, /el propietario/);
+  for (const subscriptionStatus of ['past_due', 'canceled', 'trialing', null]) {
+    assert.equal(textosImpago({ ...base, subscriptionStatus }), null);
+  }
+  assert.equal(textosImpago(null), null);
 });
