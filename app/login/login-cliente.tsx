@@ -643,7 +643,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
               onClick={() => {
                 // El efecto de arriba tiene que poder correr otra vez, y el botón no puede quedarse en «Un momento…».
                 yaArrancado.current = false;
-                setSubmitting(false); setCuentaDeNetwork(false); setEmail(''); setPassword('');
+                setSubmitting(false); setCuentaDeNetwork(false); setPaso('correo'); setEmail(''); setPassword('');
               }}
               className="mt-3 text-[13px] font-medium text-[#8E8E86] hover:text-[#3A3A34] transition-colors"
             >

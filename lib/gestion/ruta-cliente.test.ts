@@ -112,3 +112,13 @@ test('editar solo el teléfono no toca un correo que ha cambiado entretanto, ni 
   assert.equal(socio(db, 'c-1')!.telefono, null);
   assert.equal((await llamar({ accion: 'editar', id: 'c-1', nombre: '' })).status, 400);
 });
+
+test('repetir un alta con el id de una ficha de otra sede, o de una borrada, no escribe nada', async () => {
+  const db = preparar();
+  for (const [studio_id, borrado_en, status] of [['st-norte', null, 409], [CENTRO, '2026-01-01T00:00:00Z', 404]] as const) {
+    db.tablas.socios = [{ id: ID, studio_id, nombre: 'Nora', apellidos: 'Prueba', email: 'nora@example.com', telefono: null, borrado_en, auth_user_id: 'cuenta-n' }];
+    db.fallarSiguienteEscritura('socios', 'insert', REPETIDO);
+    assert.equal((await llamar(alta())).status, status);
+    assert.deepEqual([socio(db, ID)!.nombre, socio(db, ID)!.auth_user_id], ['Nora', 'cuenta-n']);
+  }
+});
