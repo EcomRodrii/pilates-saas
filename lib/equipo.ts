@@ -12,6 +12,8 @@
 // y las rutas de API.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { enmascararCorreo } from './student/entrada-codigo.ts';
+
 /** Lo mínimo para decidir. `rol` ausente = INSTRUCTOR (es el default de la BD). */
 export interface MiembroDeEquipo {
   rol?: string | null;
@@ -65,14 +67,20 @@ export function fichaConEseCorreo<T extends { email?: string | null }>(equipo: T
 
 /**
  * El nombre en un desplegable, con algo que distinga a quien se llama igual. Dos fichas activas de la misma persona (una sin
- * correo, creada mientras la otra estaba de baja) salían idénticas y se elegía a ciegas. Solo para pantallas del equipo:
- * enseña el correo o el teléfono. Quien no comparte nombre sale como siempre.
+ * correo, creada mientras la otra estaba de baja) salían idénticas y se elegía a ciegas. Las señas van tapadas: recepción
+ * también elige instructor, y el correo o el teléfono de sus compañeros no es cosa suya. Quien no comparte nombre sale igual.
  */
 export function nombreEnLista<T extends { id: string; nombre: string; email?: string | null; telefono?: string | null }>(m: T, equipo: readonly T[]): string {
   const igual = (n: string) => n.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
   const tocayos = equipo.filter(x => igual(x.nombre) === igual(m.nombre));
   if (tocayos.length < 2) return m.nombre;
-  const senas = (x: T) => x.email?.trim() || x.telefono?.trim() || 'sin correo';
-  const mismas = tocayos.filter(x => senas(x) === senas(m));
-  return `${m.nombre} · ${senas(m)}${mismas.length > 1 ? ` (${mismas.findIndex(x => x.id === m.id) + 1})` : ''}`;
+  const correo = (x: T) => (x.email?.trim() ? enmascararCorreo(x.email) : '');
+  const telefono = (x: T) => { const cifras = x.telefono?.replace(/\D/g, '').slice(-3); return cifras ? `tel. •••${cifras}` : ''; };
+  const corta = (x: T) => correo(x) || telefono(x) || 'sin correo';
+  // Tapados, dos correos distintos pueden quedar iguales: entonces se suma el teléfono, y si no basta, el orden.
+  const larga = (x: T) => [correo(x), telefono(x)].filter(Boolean).join(' · ') || 'sin correo';
+  const iguales = (senas: (x: T) => string) => tocayos.filter(x => senas(x) === senas(m));
+  if (iguales(corta).length === 1) return `${m.nombre} · ${corta(m)}`;
+  const resto = iguales(larga);
+  return `${m.nombre} · ${larga(m)}${resto.length > 1 ? ` (${resto.findIndex(x => x.id === m.id) + 1})` : ''}`;
 }

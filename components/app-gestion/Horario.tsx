@@ -11,7 +11,7 @@ import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { cuandoEstudio, fechaLargaEstudio, horaEstudio, hoyEnEstudio, instanteEnEstudio, masDias } from '@/lib/utils';
 import type { Sesion } from '@/lib/types';
 import { Cabecera } from './piezas';
-import { paraAsignar } from '@/lib/equipo';
+import { nombreEnLista, paraAsignar } from '@/lib/equipo';
 
 export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string | null; fechaInicial: string | null }) {
   const { sesiones, tiposClase, instructores, salas, reservas, addSesion, addSesionesSerie, updateSesion, cancelarSesionesConAviso } = useStudio();
@@ -126,7 +126,7 @@ export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string |
             <label>Día<input type="date" value={f.fecha} min={hoyEnEstudio()} onChange={poner('fecha')} /></label>
             <label>Hora<input type="time" value={f.hora} onChange={poner('hora')} /></label>
           </div>
-          <label>Instructor<select value={f.instructora} onChange={poner('instructora')}>{activas.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}</select></label>
+          <label>Instructor<select value={f.instructora} onChange={poner('instructora')}>{activas.map((i) => <option key={i.id} value={i.id}>{nombreEnLista(i, activas)}</option>)}</select></label>
           <div className="ges-dos">
             <label>Sala<select value={f.sala} onChange={poner('sala')}>{salas.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
             <label>Plazas<input type="number" inputMode="numeric" min={1} value={f.plazas} onChange={poner('plazas')} /></label>
