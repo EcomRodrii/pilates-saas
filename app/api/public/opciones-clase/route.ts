@@ -17,6 +17,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { primeraVezConPlan } from '@/lib/billing/matricula-online';
 import { tieneCuotaSinPagar } from '@/lib/billing/cobro-cuota-online';
 import { hoyEnEstudio } from '@/lib/utils';
+import { avisosDeEsperaActivos, cuotaSinPlaza } from '@/lib/cuotas/espera';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las opciones para venir a UNA clase, dichas por el SERVIDOR (P06 · Fase A,
@@ -138,13 +139,26 @@ export async function POST(req: NextRequest) {
       return m > 0 ? { ...o, matricula: Math.round(m * 100) / 100 } : o;
     };
 
+    // I-048: la cuota sin plaza se enseña como agotada, sin botón de pago. Si no se puede saber, se ofrece y decide el cobro.
+    const agotadas = new Set<string>();
+    await Promise.all(vendibles.filter((o) => o.tipo === 'cuota').map(async (o) => {
+      try {
+        if (await cuotaSinPlaza(admin, studioId, o.planId)) agotadas.add(o.planId);
+      } catch (e) {
+        console.error('[public/opciones-clase] no se pudo mirar la plaza de la cuota', o.planId, e);
+      }
+    }));
+    const conSuPlaza = (o: typeof opciones[number]) => (agotadas.has(o.planId)
+      ? { ...o, agotada: true, ...(avisosDeEsperaActivos() ? { conEspera: true } : {}) }
+      : conSuMatricula(o));
+
     return json({
       pagosOnline,
       ...(plaza.ok ? { plaza: { ok: true } } : { rechazo: { codigo: plaza.codigo, error: plaza.error, ...(plaza.posicionEspera != null ? { posicionEspera: plaza.posicionEspera } : {}) } }),
       ...(paraLaEspera.length ? { espera: { posicionEspera: plaza.ok ? null : (plaza.posicionEspera ?? null), opciones: paraLaEspera.map(conSuMatricula) } } : {}),
       precioEspecial,
       // Sin plaza para ella, no se le ofrece pagar nada por la clase.
-      opciones: plaza.ok ? [...opcionPrueba, ...vendibles.map(conSuMatricula)] : [],
+      opciones: plaza.ok ? [...opcionPrueba, ...vendibles.map(conSuPlaza)] : [],
     });
   } catch (err) {
     return errorInterno('public/opciones-clase:POST', err, 'No hemos podido comprobar la clase. Inténtalo en un momento.');

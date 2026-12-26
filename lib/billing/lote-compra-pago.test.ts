@@ -67,3 +67,46 @@ test('I-060: con sesión y sin ficha se piden sus datos, no «Inicia sesión»',
   assert.match(fuente('components/checkout-widget/lista-planes.tsx'), /faltanDatos \? 'Completa tus datos' : 'Inicia sesión'/);
   assert.match(fuente('app/widget-bundle/main.tsx'), /faltanDatos: walkInSinFicha,/);
 });
+
+// ── I-048: la cuota sin plaza se enseña agotada, no se vende ─────────────────
+function tarifa(o: { maximo?: number | null; ocupadas?: number; controlada?: boolean; cabe?: boolean; apartadas?: number }) {
+  const db = baseEnMemoria(
+    { tarifa_altas_plazas: Array.from({ length: o.apartadas ?? 0 }, (_, i) => ({ id: `ap-${i}`, studio_id: STUDIO, estado: 'RESERVADA' })) },
+    {
+      tarifa_disponibilidad: () => ({ data: [{
+        existe: true, cerrada_a_mano: false, completa: true, motivo: '', cupo_maximo: o.maximo ?? null, cupo_ocupadas: o.ocupadas ?? 0,
+        cupo_reservadas: o.apartadas ?? 0, cupo_quedan: 0, capacidad_controlada: o.controlada === true, capacidad_cabe: o.cabe !== false,
+        capacidad_verificable: true, capacidad_bloqueo: null,
+      }], error: null }),
+    },
+  );
+  return db.cliente as never;
+}
+
+test('I-048: llena con altas vigentes → agotada', async () => {
+  const { cuotaSinPlaza } = await import('../cuotas/espera.ts');
+  assert.equal(await cuotaSinPlaza(tarifa({ maximo: 3, ocupadas: 3 }), STUDIO, 'p'), true);
+  assert.equal(await cuotaSinPlaza(tarifa({ maximo: 3, ocupadas: 3, apartadas: 1 }), STUDIO, 'p'), true);
+});
+
+test('I-048: llena solo por un intento a medias → se sigue ofreciendo (el cobro recupera la plaza y decide)', async () => {
+  const { cuotaSinPlaza } = await import('../cuotas/espera.ts');
+  assert.equal(await cuotaSinPlaza(tarifa({ maximo: 3, ocupadas: 2, apartadas: 1 }), STUDIO, 'p'), false);
+  assert.equal(await cuotaSinPlaza(tarifa({ controlada: true, cabe: false, apartadas: 1 }), STUDIO, 'p'), false);
+});
+
+test('I-048: sin sitio en el calendario y nada apartado → agotada; con hueco, como siempre', async () => {
+  const { cuotaSinPlaza } = await import('../cuotas/espera.ts');
+  assert.equal(await cuotaSinPlaza(tarifa({ controlada: true, cabe: false }), STUDIO, 'p'), true);
+  assert.equal(await cuotaSinPlaza(tarifa({ controlada: true, cabe: true }), STUDIO, 'p'), false);
+  assert.equal(await cuotaSinPlaza(tarifa({ maximo: 3, ocupadas: 1 }), STUDIO, 'p'), false);
+});
+
+test('I-048: la ruta marca la agotada y la hoja no le pone botón de pago', () => {
+  const ruta = fuente('app/api/public/opciones-clase/route.ts');
+  assert.match(ruta, /await cuotaSinPlaza\(admin, studioId, o\.planId\)/);
+  assert.match(ruta, /agotada: true/);
+  const hoja = fuente('components/student/domain/HojaPagarYReservar.tsx');
+  assert.match(hoja, /const conCobro = !!op && !op\.gratis && !op\.agotada && !sinCobro;/);
+  assert.match(hoja, /conOpciones && op\?\.agotada \?/);
+});
