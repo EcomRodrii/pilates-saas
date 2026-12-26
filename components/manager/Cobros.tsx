@@ -1,11 +1,12 @@
 'use client';
 
 // Cobros en Tentare Manager, para la propietaria: lo que ha entrado este mes, quién debe y lo último cobrado.
-// Solo se mira: cobrar, marcar y devolver siguen en el panel. Lleva nombres e importes: nada se guarda en el móvil.
+// Se llega desde las cifras de «Hoy» y de Informes: no es una sección del menú. Cobrar una deuda abre la pantalla del panel;
+// facturas, devoluciones y cierre, en el ordenador. Nada se guarda en el móvil.
 
 import { useCallback, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ChevronRight, UserRound } from 'lucide-react';
+import { ChevronRight, UserRound, Wallet } from 'lucide-react';
+import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { Fallo } from './use-servidor';
 import { AvisoLectura, Cabecera, Datos, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
@@ -13,17 +14,18 @@ import { CargandoNegocio } from './CargandoNegocio';
 import { Comparado, GraficaDias } from './graficas';
 import { HojaAcciones } from './hojas';
 import { SoloSi } from './SoloSi';
-import { seccionesDelEstudio } from './pestanas';
 import { EMPUJE } from './recorrido';
 import { leerCobros, type CobrosNegocio } from '@/lib/gestion/cliente-negocio';
 import { TEXTO_ESTADO, textoMetodo, type DeudaCliente } from '@/lib/gestion/negocio-reglas';
 import { useLectura } from '@/lib/gestion/use-lectura';
+import { puedeVer } from '@/lib/permisos-reglas';
 import { fechaCorta, haceCuanto } from '@/lib/clientas/textos';
 import { formatEuro, formatEuroCorto } from '@/lib/utils';
 
 export function Cobros() {
   const { sesion } = useManager();
-  return <SoloSi puede={sesion.capacidades.negocio}><CobrosDelEstudio /></SoloSi>;
+  // Recepción cobra, pero no ve las cifras del negocio: directa a quién debe.
+  return <SoloSi puede={sesion.capacidades.negocio} siNo={puedeVer(sesion.rol, '/cobros') ? '/cobros?tab=deudas' : undefined}><CobrosDelEstudio /></SoloSi>;
 }
 
 function CobrosDelEstudio() {
@@ -33,7 +35,7 @@ function CobrosDelEstudio() {
   const reintentar = () => void refrescar();
   return (
     <Pantalla>
-      <Cabecera titulo="Cobros" secciones={seccionesDelEstudio(sesion)} />
+      <Cabecera atras titulo="Cobros" />
       {datos ? <><AvisoLectura error={error} leidoEn={leidoEn} alReintentar={reintentar} /><Contenido datos={datos} /></>
         : error ? <Fallo error={error} reintentar={reintentar} /> : <CargandoNegocio />}
     </Pantalla>
@@ -113,9 +115,10 @@ function Contenido({ datos }: { datos: CobrosNegocio }) {
         sub={deuda ? `Debe ${formatEuro(deuda.total)}` : undefined}
         textoCerrar="Cerrar"
         alCerrar={() => setDeuda(null)}
-        acciones={deuda?.socioId
-          ? [{ texto: 'Ver su ficha', icono: <UserRound aria-hidden size={20} />, alElegir: () => router.push(`/manager/clientes/${deuda.socioId}`, { transitionTypes: EMPUJE }) }]
-          : []}
+        acciones={[
+          { texto: 'Cobrar', icono: <Wallet aria-hidden size={20} />, alElegir: () => router.push('/cobros?tab=deudas', { transitionTypes: EMPUJE }) },
+          ...(deuda?.socioId ? [{ texto: 'Ver su ficha', icono: <UserRound aria-hidden size={20} />, alElegir: () => router.push(`/manager/clientes/${deuda.socioId}`, { transitionTypes: EMPUJE }) }] : []),
+        ]}
       >
         <ul className="gm-hoja-lista">
           {deuda?.recibos.map((r) => (

@@ -6,7 +6,7 @@ import { clase, foto, json, montar, STUDIO, type Rol } from './manager-sembrado'
 //
 //   1. La barra: buscar, las secciones de cada rol y escanear SOLO si el estudio usa el control de acceso.
 //      En la portada y en el menú, escanear sale una vez.
-//   2. El menú: las mismas secciones que la barra; lo del instructor, solo a él; el panel, solo a quien lo abre.
+//   2. El menú: pocas y las de cada rol; lo del instructor, solo a él; la sección de la que se viene, marcada.
 //   3. Buscar: el equipo, por su ruta; el instructor, por la suya, nunca por la del equipo; sin texto no se pide nada.
 //   4. La campana: cuántos hay sin leer y marcarlos; un fallo del servidor no se da por leído.
 //   5. La cuenta y las sedes desde la portada.
@@ -20,14 +20,15 @@ test.describe.configure({ timeout: 120_000 });
 const secciones = (page: Page) => page.getByRole('navigation', { name: 'Secciones' });
 const enlaces = async (page: Page) => (await secciones(page).getByRole('link').allTextContents()).map((t) => t.trim());
 
-const POR_ROL: Array<{ rol: Rol; barra: string[] }> = [
-  { rol: 'PROPIETARIO', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'] },
-  { rol: 'MANAGER', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'] },
-  { rol: 'RECEPCION', barra: ['Llegadas', 'Agenda', 'Clientes', 'Más'] },
-  { rol: 'INSTRUCTOR', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'] },
+/** `menu`: lo que hay además de la barra. Es la lista cerrada que pidió Marcos (26-dic-2026): añadir una sección es decisión suya. */
+const POR_ROL: Array<{ rol: Rol; barra: string[]; menu: string[] }> = [
+  { rol: 'PROPIETARIO', barra: ['Hoy', 'Calendario', 'Clientes', 'Más'], menu: ['Equipo', 'Membresías', 'Informes', 'Configuración', 'Modo kiosco'] },
+  { rol: 'MANAGER', barra: ['Hoy', 'Calendario', 'Clientes', 'Más'], menu: ['Equipo', 'Membresías', 'Configuración', 'Modo kiosco'] },
+  { rol: 'RECEPCION', barra: ['Llegadas', 'Calendario', 'Clientes', 'Más'], menu: ['Membresías', 'Configuración', 'Modo kiosco'] },
+  { rol: 'INSTRUCTOR', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'], menu: [] },
 ];
 
-for (const { rol, barra } of POR_ROL) {
+for (const { rol, barra, menu } of POR_ROL) {
   test(`${rol}: la barra y el menú enseñan lo suyo, y escanear solo con control de acceso`, async ({ page }) => {
     const { registro } = await montar(page, { rol, qrAcceso: true });
     await page.goto('/manager/hoy');
@@ -38,7 +39,8 @@ for (const { rol, barra } of POR_ROL) {
 
     await secciones(page).getByRole('link', { name: 'Más' }).tap();
     await expect(page.getByRole('heading', { name: 'Más', level: 1 })).toBeAttached();
-    expect(await enlaces(page), 'las mismas, sin la del propio menú').toEqual(barra.slice(0, -1));
+    expect(await enlaces(page), 'las de la barra, sin la del propio menú, y las suyas').toEqual([...barra.slice(0, -1), ...menu]);
+    await expect(secciones(page).locator('[aria-current]'), 'de dónde se viene').toHaveText([barra[0]]);
     await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveCount(1);
     await expect(page.locator('a[href^="/dashboard"]'), 'no manda al panel').toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Fichar' })).toHaveCount(rol === 'INSTRUCTOR' ? 1 : 0);
@@ -223,7 +225,7 @@ test('lo que se toca mide 44 px o más, también en las hojas', async ({ page })
         ? [`${e.tagName} «${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)}» ${Math.round(r.width)}×${Math.round(alto)}`] : [];
     });
   });
-  for (const [ruta, listo] of [['hoy', 'Más tarde'], ['agenda', 'Buscar'], ['clientes', 'Noa P.'], ['clientes/s1', 'Llamar'], ['mas', 'Cerrar sesión'], ['ajustes', 'Borrar mi cuenta'], ['buscar', 'Busca clientes'], ['clase/c-ahora', 'Laura M.'], ['cobros', 'Laura Mena'], ['informes', 'Cobrado por mes'], ['equipo', 'Ana Ferrer'], ['equipo/m1', 'Llamar']] as const) {
+  for (const [ruta, listo] of [['hoy', 'Más tarde'], ['agenda', 'Buscar'], ['clientes', 'Noa P.'], ['clientes/s1', 'Llamar'], ['mas', 'Configuración'], ['ajustes', 'Borrar mi cuenta'], ['membresias', 'Cuota 2 días'], ['buscar', 'Busca clientes'], ['clase/c-ahora', 'Laura M.'], ['cobros', 'Laura Mena'], ['informes', 'Cobrado por mes'], ['equipo', 'Ana Ferrer'], ['equipo/m1', 'Llamar']] as const) {
     await page.goto(`/manager/${ruta}`);
     await expect(page.getByText(listo).or(page.getByLabel(listo)).first()).toBeVisible({ timeout: 60_000 });
     expect(await pequenos(), ruta).toEqual([]);

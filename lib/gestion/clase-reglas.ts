@@ -51,8 +51,8 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
   const pendiente: string[] = [];
   if (r.bonosSinDevolver > 0) {
     pendiente.push(r.bonosSinDevolver === 1
-      ? 'No hemos podido devolver la sesión al bono de una clienta: revísalo desde el ordenador.'
-      : `No hemos podido devolver la sesión al bono de ${r.bonosSinDevolver} clientas: revísalo desde el ordenador.`);
+      ? 'No hemos podido devolver la sesión al bono de una clienta: revísalo en su ficha.'
+      : `No hemos podido devolver la sesión al bono de ${r.bonosSinDevolver} clientas: revísalo en sus fichas.`);
   }
   if (r.correoFallido > 0) {
     pendiente.push(r.correoFallido === 1

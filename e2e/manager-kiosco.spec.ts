@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { camaraQueEnsena, QR_E2E } from './camara-falsa';
-import { clase, foto, json, montar, STORAGE_KEY, STUDIO } from './manager-sembrado';
+import { cabeDeLado, clase, foto, json, montar, STORAGE_KEY, STUDIO } from './manager-sembrado';
 
 // El modo kiosco de Tentare Manager, a tamaño de tableta y con el dedo. La cámara (falsa) enseña un QR de verdad y lo
 // lee el lector real; el servidor es un mock.
@@ -83,7 +83,7 @@ test('recepción: saluda a quien pasa y sigue; solo se sale con el PIN', async (
     await expect(page.getByRole('heading', { name: 'Enseña tu QR' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('navigation')).toHaveCount(0);
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await cabeDeLado(page, 'el kiosco');
 
   await page.getByRole('button', { name: 'Salir del kiosco' }).tap();
   const hoja = page.getByRole('dialog', { name: 'Salir del kiosco' });
@@ -326,7 +326,7 @@ test('el instructor no tiene kiosco; el equipo, solo si el estudio usa el QR', a
 
   await montar(page, { rol: 'RECEPCION', qrAcceso: false });
   await page.goto('/manager/mas');
-  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('link', { name: 'Membresías' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Modo kiosco' })).toHaveCount(0);
   await page.goto('/manager/kiosco');
   await expect(page.getByText('El control de acceso con QR está desactivado')).toBeVisible({ timeout: 60_000 });

@@ -1,16 +1,17 @@
 'use client';
 
 // Buscar en Manager: personas y clases de los próximos días, cada quien lo suyo (el equipo, la sede; el
-// instructor, sus clientes y sus clases). ⚠️ Nada de lo buscado ni lo encontrado se guarda en el dispositivo.
+// instructor, sus clientes y sus clases). Y, para el equipo, las secciones del menú por su nombre. ⚠️ Nada de lo buscado ni lo encontrado se guarda en el dispositivo.
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { useAhora } from './usos';
 import { Buscador, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
-import { EMPUJE } from './recorrido';
+import { seccionesDe } from './pestanas';
+import { EMPUJE, FUNDIDO } from './recorrido';
 import { leerAgenda, leerClientas } from '@/lib/gestion/cliente';
 import { leerMisClientes } from '@/lib/gestion/cliente-instructor';
 import { buscarClases, coincide } from '@/lib/gestion/buscar-reglas';
@@ -48,10 +49,11 @@ export function Buscar() {
   const conPersonas = que !== 'clases' && verClientes;
   const conClases = que !== 'clientes';
   const clases = buscarClases(agenda.datos ?? [], q, ahora);
+  const { equipo, llegadas } = sesion.capacidades;
+  const secciones = que === 'todo' && equipo ? seccionesDe(sesion).filter((s) => coincide(q, s.texto, s.busca)) : [];
   const error = (conPersonas && personas.error) || (conClases && agenda.error);
   const esperando = texto.trim() !== q || (conPersonas && !personas.datos) || (conClases && !agenda.datos);
-  const nada = (!conPersonas || personas.datos?.length === 0) && (!conClases || clases.length === 0);
-  const { equipo, llegadas } = sesion.capacidades;
+  const nada = (!conPersonas || personas.datos?.length === 0) && (!conClases || clases.length === 0) && secciones.length === 0;
 
   return (
     <Pantalla>
@@ -88,6 +90,18 @@ export function Buscar() {
                     <Seccion titulo="Clases" plana>
                       {clases.map((c) => (
                         <FilaClase key={c.id} clase={c} ahoraMs={ahora} dia={etiquetaDia(c.fecha, hoy)} conInstructora={equipo} ocupacion={llegadas ? 'reservas' : 'plazas'} />
+                      ))}
+                    </Seccion>
+                  )}
+                  {secciones.length > 0 && (
+                    <Seccion titulo="Ir a" plana>
+                      {secciones.map((s) => (
+                        <li key={s.href}>
+                          <Link href={s.href} transitionTypes={FUNDIDO} className="gm-fila gm-fila-boton">
+                            <span className="gm-fila-centro"><span className="gm-fila-titulo">{s.texto}</span></span>
+                            <ChevronRight aria-hidden className="gm-chevron" size={18} />
+                          </Link>
+                        </li>
                       ))}
                     </Seccion>
                   )}

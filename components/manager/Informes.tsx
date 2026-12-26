@@ -1,7 +1,7 @@
 'use client';
 
 // Informes en Tentare Manager, para la propietaria: cómo va el estudio en cinco cifras y dos gráficas. Las cuentas son
-// las del panel (la ocupación, la del Inicio); el detalle por clase, cliente o instructor sigue allí.
+// las del panel (la ocupación, la del Inicio); lo cobrado abre Cobros. El detalle por clase, cliente o instructor, en el ordenador.
 
 import { useCallback } from 'react';
 import { useManager } from './contexto';
@@ -49,7 +49,7 @@ function Contenido({ datos }: { datos: InformesNegocio }) {
       <ul className="gm-tarjetas">
         <TarjetaCifra
           etiqueta="Cobrado este mes" cifra={formatEuroCorto(datos.ingresos.mes)} valores={datos.porDia.slice(-14)}
-          ahora={datos.ingresos.mes} antes={datos.ingresos.mesPasadoAlDia} con="el mes pasado a estas alturas"
+          ahora={datos.ingresos.mes} antes={datos.ingresos.mesPasadoAlDia} con="el mes pasado a estas alturas" href="/manager/cobros"
         />
         <TarjetaCifra
           etiqueta="Ocupación esta semana" cifra={ocupacion === null ? '–' : `${Math.round(ocupacion)} %`} valores={ocupacion === null ? undefined : datos.semana.porDia}

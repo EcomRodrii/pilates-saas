@@ -11,6 +11,7 @@ import { accionDeBotonIos } from '@/lib/notifications/acciones-ios';
 import { dejarAccionPendiente } from '@/lib/student/accion-pendiente';
 import { esAppManager } from '@/lib/app-manager/reglas';
 import { rutaDeManagerDelAviso } from '@/lib/gestion/destino-aviso';
+import { direccionDe } from '@/lib/gestion/direcciones';
 
 /**
  * Lo que la app de iOS necesita en TODAS sus pantallas, y que en la web no hace
@@ -77,7 +78,7 @@ export function PuenteNativo({ fondoOscuro = false }: { fondoOscuro?: boolean | 
     void alPulsarAviso((aviso) => {
       // Los avisos del equipo enlazan al panel o a la app del estudio: en Manager, a su pantalla de Manager.
       if (esAppManager(navigator.userAgent)) {
-        const destino = rutaDeManagerDelAviso(aviso.ruta);
+        const destino = direccionDe(rutaDeManagerDelAviso(aviso.ruta));
         marcarNavegacionDesdeFuera();
         // En un arranque en frío la portada ya puede estar yéndose a Hoy: solo otra carga completa manda sobre esa.
         if (window.location.pathname === '/manager') window.location.replace(destino);

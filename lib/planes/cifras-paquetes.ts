@@ -136,6 +136,11 @@ export function cifrasPaquetes(p: {
 
 // ─── Lo que enseña cada tarjeta ──────────────────────────────────────────────
 
+/** A qué clases da acceso una tarifa, por su nombre. Vacío: a todas. */
+export function clasesDeTarifa(plan: { tiposClaseIds?: readonly string[] | null }, tipos: readonly { id: string; nombre: string }[]): string[] {
+  return tipos.filter((t) => plan.tiposClaseIds?.includes(t.id)).map((t) => t.nombre);
+}
+
 export interface PlanParaTarjeta {
   tipo: string;
   precio: number;

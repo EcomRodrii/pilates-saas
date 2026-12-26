@@ -172,7 +172,7 @@ function FilaTarea({ tarea, numero, onCompartir, onOmitir, alNavegar, compacta }
 
 /** «Opcionales, cuando quieras · n de m», plegados. La visita guiada se abre de aquí y no cuenta. */
 export function OpcionalesAlta({ pasos, alNavegar }: { pasos: PrimerosPasosAltaNueva; alNavegar?: () => void }) {
-  const { iniciarTour } = useTour();
+  const { iniciarTour, disponible: hayVisita } = useTour();
   return (
     <details className="group mt-3 border-t border-border pt-2" data-testid="opcionales-alta">
       <summary className="zona-tactil flex cursor-pointer list-none items-center gap-2 rounded-[10px] px-1 py-1.5 text-[14px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
@@ -202,7 +202,7 @@ export function OpcionalesAlta({ pasos, alNavegar }: { pasos: PrimerosPasosAltaN
             </Link>
           </li>
         ))}
-        <li>
+        {hayVisita && <li>
           <button
             type="button"
             onClick={() => { alNavegar?.(); iniciarTour(); }}
@@ -212,7 +212,7 @@ export function OpcionalesAlta({ pasos, alNavegar }: { pasos: PrimerosPasosAltaN
             <span className="min-w-0 flex-1">Visita guiada completa</span>
             <span className="shrink-0 font-t-mono text-[11.5px] text-muted-foreground">10 capítulos</span>
           </button>
-        </li>
+        </li>}
       </ul>
     </details>
   );

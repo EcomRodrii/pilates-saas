@@ -27,11 +27,18 @@ test('la propietaria ve el dinero en Hoy y, al tocarlo, Cobros', async ({ page }
   expect(registro.sinSembrar).toEqual([]);
 });
 
-test('el título deja saltar entre Cobros, Equipo e Informes', async ({ page }) => {
+test('el título deja saltar entre las secciones del estudio, y lo cobrado de Informes abre Cobros', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
-  await page.goto('/manager/cobros');
-  await page.getByRole('button', { name: 'Cobros', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Cambiar de sección' }).getByRole('link', { name: 'Informes' }).click();
+  await page.goto('/manager/informes');
+  await page.getByRole('link', { name: 'Cobrado este mes' }).click();
+  await expect(page).toHaveURL(/\/manager\/cobros$/);
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  await expect(page).toHaveURL(/\/manager\/informes$/);
+  await page.goto('/manager/equipo');
+  await page.getByRole('button', { name: 'Equipo', exact: true }).click();
+  const salto = page.getByRole('dialog', { name: 'Cambiar de sección' });
+  await expect(salto.getByRole('listitem')).toHaveText(['Equipo', 'Membresías', 'Informes', 'Configuración']);
+  await salto.getByRole('link', { name: 'Informes' }).click();
   await expect(page).toHaveURL(/\/manager\/informes$/);
   await expect(page.getByText('75 %', { exact: true })).toBeVisible();
   await expect(page.getByRole('table', { name: /últimos 30 días/ })).toBeAttached();
@@ -94,15 +101,15 @@ test('«Para decidir»: lo que espera, y lleva a su pantalla', async ({ page }) 
   await page.goto('/manager/hoy');
   const caja = page.getByRole('region', { name: 'Para decidir' });
   await expect(caja.getByRole('link', { name: '1 reserva espera tu visto bueno' })).toHaveAttribute('href', '/manager/por-aprobar');
-  await caja.getByRole('link', { name: '2 cobros que no han salido' }).click();
-  await expect(page).toHaveURL(/\/manager\/cobros$/);
+  // Los que no han salido se cobran en su pestaña de Cobros, no en el resumen.
+  await expect(caja.getByRole('link', { name: '2 cobros que no han salido' })).toHaveAttribute('href', '/cobros?tab=deudas');
 });
 
 test('la gerencia lleva el equipo, pero no ve ni pide el dinero', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'MANAGER' });
   await page.goto('/manager/mas');
-  const estudio = page.getByRole('region', { name: 'Tu estudio' });
-  await expect(estudio.getByRole('link')).toHaveText(['Equipo']);
+  await expect(page.getByRole('link', { name: 'Equipo' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Informes' })).toHaveCount(0);
   await page.goto('/manager/cobros');
   await expect(page).toHaveURL(/\/manager\/hoy$/);
   await expect(page.getByTestId('resumen-dia')).toBeVisible();
@@ -115,10 +122,11 @@ for (const rol of ['RECEPCION', 'INSTRUCTOR'] as const) {
     const { registro } = await montar(page, { rol, decidir: [{ id: 'recibosFallidos', n: 2, texto: '2 cobros que no han salido', href: '/cobros' }] });
     await page.goto('/manager/mas');
     await expect(page.getByRole('navigation', { name: 'Secciones' }).first()).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Tu estudio' })).toHaveCount(0);
-    for (const ruta of ['cobros', 'informes', 'equipo', 'equipo/m1']) {
+    await expect(page.getByRole('link', { name: /^(Equipo|Informes|Cobros)$/ })).toHaveCount(0);
+    for (const ruta of ['cobros', 'informes', 'equipo', 'equipo/m1', ...(rol === 'INSTRUCTOR' ? ['membresias'] : [])]) {
       await page.goto(`/manager/${ruta}`);
-      await expect(page).toHaveURL(/\/manager\/hoy$/);
+      // Recepción sí cobra: su «Cobros» es quién debe, en la pantalla del panel.
+      await expect(page).toHaveURL(rol === 'RECEPCION' && ruta === 'cobros' ? /\/cobros\?tab=deudas$/ : /\/manager\/hoy$/);
     }
     await expect(page.getByText('2 cobros que no han salido')).toHaveCount(0);
     expect(registro.llamadas.filter((l) => l.startsWith('negocio'))).toEqual([]);
@@ -181,7 +189,7 @@ test('en la app de iPhone se dice que está cerrado, sin ofrecer pagar; al estar
   await expect(page.getByText('tus datos siguen guardados')).toBeVisible();
   // La única salida es «Ajustes»: borrar la cuenta tiene que poderse siempre.
   await expect(page.getByRole('link')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/manager/ajustes');
+  await expect(page.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/configuracion');
   await expect(page.locator('main')).not.toContainText(/pag|plan|precio|suscrip|€/i);
 
   // Un fallo de paso no lo abre ni lo cambia; que el servidor no sepa si paga, tampoco.
@@ -200,7 +208,7 @@ test('en la app de iPhone se dice que está cerrado, sin ofrecer pagar; al estar
   await expect(cifra(page, 'Cobrado hoy')).toHaveText(/^128\s€$/, { timeout: 15_000 });
 });
 
-test('Ajustes: lo legal, y pedir que se borre la cuenta', async ({ page }) => {
+test('Configuración: lo legal, y pedir que se borre la cuenta', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   const pedidas: unknown[] = [];
   let estado = 502;
@@ -209,7 +217,7 @@ test('Ajustes: lo legal, y pedir que se borre la cuenta', async ({ page }) => {
     return json(r, estado === 200 ? { ok: true } : { error: 'x' }, estado);
   });
   await page.goto('/manager/mas');
-  await page.getByRole('link', { name: 'Ajustes' }).click();
+  await page.getByRole('link', { name: 'Configuración' }).click();
   await expect(page).toHaveURL(/\/manager\/ajustes$/);
   await expect(page.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad');
   await expect(page.getByRole('link', { name: 'Condiciones' })).toHaveAttribute('href', '/terminos');

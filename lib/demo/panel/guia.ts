@@ -3,6 +3,7 @@
 // paquete pequeño que el andamiaje (`public/demo-panel.js`), y dentro de un shadow DOM,
 // colgando de <html> y no de <body>, para que ni los estilos del panel la toquen ni
 // React la reconcilie (hidratar el <body> borraría lo que se le cuelgue).
+import { CONSULTA_DEMO, conDemo } from '../../gestion/direcciones.ts';
 import type { PantallaPanel } from '../modelo.ts';
 
 export const CLAVE_PANEL = 'tentare:demo-panel';
@@ -109,7 +110,7 @@ export function bloquearNavegacion(ruta: string) {
     };
   }
   window.addEventListener('popstate', () => {
-    if (!esDireccionDelPaso(window.location.href, ruta)) window.location.replace(ruta);
+    if (!esDireccionDelPaso(window.location.href, ruta)) window.location.replace(conDemo(ruta));
   });
 }
 
@@ -199,7 +200,7 @@ export function montarGuia(m: MarcaPanel) {
       guardar({ ...m, t: Date.now(), guia: { ...guia, paso: siguiente } });
       const ruta = guia.pasos[siguiente].pantalla?.ruta;
       // Recarga completa: cada paso arranca el estudio de ejemplo con SUS datos (el bono en 4, en 5, caducado…).
-      if (ruta) window.location.assign(ruta); else window.location.reload();
+      if (ruta) window.location.assign(conDemo(ruta)); else window.location.reload();
     };
     const ant = document.createElement('button'); ant.className = 'b'; ant.type = 'button'; ant.textContent = 'Paso anterior'; ant.disabled = guia.paso === 0; ant.onclick = () => ir(-1);
     const sig = document.createElement('button'); sig.className = 'b p'; sig.type = 'button'; sig.textContent = ultimo ? 'Terminar la demo' : 'Siguiente paso'; sig.onclick = () => ir(1);
@@ -217,11 +218,12 @@ export function montarGuia(m: MarcaPanel) {
   const rutaPaso = guia.pasos[guia.paso].pantalla?.ruta;
   // Si se llegó a otra pantalla del recorrido que no es la del paso (el botón «atrás» del navegador), se vuelve a la del paso:
   // si no, la barra diría una cosa y la pantalla otra, con todos los enlaces bloqueados. Una sola vez por segundo, por si el panel
-  // reescribe la dirección.
-  if (rutaPaso && !esDireccionDelPaso(window.location.href, rutaPaso)) {
+  // reescribe la dirección. Lo mismo si se recarga cuando el panel ya ha quitado la marca de la demo: en el móvil saldría Manager.
+  const enSuSitio = !rutaPaso || (esDireccionDelPaso(window.location.href, rutaPaso) && new URLSearchParams(window.location.search).has(CONSULTA_DEMO));
+  if (!enSuSitio) {
     try {
       const ultima = Number(sessionStorage.getItem('tentare:demo-corr') ?? 0);
-      if (Date.now() - ultima > 1500) { sessionStorage.setItem('tentare:demo-corr', String(Date.now())); window.location.replace(rutaPaso); return; }
+      if (Date.now() - ultima > 1500) { sessionStorage.setItem('tentare:demo-corr', String(Date.now())); window.location.replace(conDemo(rutaPaso)); return; }
     } catch { /* sin almacenamiento: se deja como está */ }
   }
   if (rutaPaso) bloquearNavegacion(rutaPaso);

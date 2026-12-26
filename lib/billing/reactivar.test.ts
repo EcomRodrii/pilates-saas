@@ -20,7 +20,7 @@ test('estudio cerrado: la propietaria, a reactivar; el resto del equipo, a /susc
 test('el panel y Tentare Manager cierran con la misma regla, y Manager lo mira en todas sus pantallas', () => {
   const leer = (rel: string) => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
   for (const rel of ['components/layout/dashboard-shell.tsx', 'components/manager/use-bloqueo.ts']) assert.match(leer(rel), /destinoSiBloqueado\(/, rel);
-  assert.match(leer('components/manager/ShellManager.tsx'), /const cerrado = useBloqueo\(sesion\);/);
+  assert.match(leer('components/manager/ShellManager.tsx'), /const \{ cerrado, prueba \} = useBloqueo\(sesion\);/);
 });
 
 test('con el plazo pasado, el propietario paga ahí', () => {

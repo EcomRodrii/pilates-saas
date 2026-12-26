@@ -66,6 +66,7 @@ import { pedirPlazasVacias, plazasVaciasDisponible, type EstadoPlazasVacias } fr
 import { DIAS_CADUCAN_PRONTO, estadoDeLosBonos, type EstadoBonos } from '@/lib/informes/bonos';
 import { clientasEnRiesgo, type ClientasEnRiesgo } from '@/lib/informes/riesgo';
 import { DIAS_SIN_VENIR } from '@/lib/clientas/estado';
+import { enTelefono } from '@/lib/gestion/direcciones';
 import { BloqueBonos } from '@/components/informes/bloque-bonos';
 import { BloqueRiesgo } from '@/components/informes/bloque-riesgo';
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
@@ -116,7 +117,8 @@ export default function Informes() {
   useEffect(() => {
     if (!panelNuevo) return;
     const url = new URL(window.location.href);
-    if (pestana === 'resumen') url.searchParams.delete('pestana');
+    // En el móvil se queda: sin ella, al recargar saldrían los de Manager.
+    if (pestana === 'resumen' && !enTelefono()) url.searchParams.delete('pestana');
     else url.searchParams.set('pestana', pestana);
     const destino = url.pathname + url.search;
     if (destino !== window.location.pathname + window.location.search) window.history.replaceState(window.history.state, '', destino);

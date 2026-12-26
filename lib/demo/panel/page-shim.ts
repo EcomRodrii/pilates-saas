@@ -15,6 +15,8 @@
 //   · La sesión es un token de mentira (`t`): aunque saliera una petición, no
 //     autentica a nadie.
 
+import { CABECERA_DEMO } from '../../gestion/direcciones.ts';
+
 export interface PeticionShim {
   url(): string;
   method(): string;
@@ -78,7 +80,13 @@ export function crearPagina(opciones: { sesion: unknown }): PaginaShim {
     const completa = url.toString();
     const delSupabase = esHostDeBaseDeDatos(url.host);
     const propia = url.origin === window.location.origin && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/rest/'));
-    if (!delSupabase && !propia) return fetchReal(entrada as RequestInfo, init);
+    if (!delSupabase && !propia) {
+      if (url.origin !== window.location.origin) return fetchReal(entrada as RequestInfo, init);
+      // Lo que Next pide de otra pantalla lleva la marca de la demo: en el móvil le llegaría la de Manager (`proxy.ts`).
+      const cabeceras = new Headers(req.headers);
+      cabeceras.set(CABECERA_DEMO, '1');
+      return fetchReal(entrada as RequestInfo, { ...init, headers: cabeceras });
+    }
 
     const cuerpo = req.method === 'GET' || req.method === 'HEAD' ? null : await req.clone().text().catch(() => null);
     const peticion: PeticionShim = {

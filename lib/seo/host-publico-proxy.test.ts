@@ -57,6 +57,18 @@ test('el panel dice que no se indexe; www y Network no llevan esa señal', async
   for (const url of ['https://admin.tentare.app/network/terminos', urlDe('/precios'), urlDe('/ayuda'), urlDe('/')]) assert.equal(await señal(url), null, url);
 });
 
+test('en el teléfono, el panel de admin es Manager por dentro, en su misma dirección y también sin indexar', async () => {
+  const headers = { ...PANEL_ABRE, 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Version/19.0 Mobile/15E148 Safari/604.1' };
+  for (const [path, dentro] of [['/calendario', '/manager/agenda'], ['/clientas', '/manager/clientes'], ['/productos', '/manager/membresias'], ['/configuracion', '/manager/ajustes']]) {
+    const r = await proxy(new NextRequest(`https://admin.tentare.app${path}`, { headers }));
+    assert.equal(r.headers.get('location'), null, path);
+    assert.equal(new URL(r.headers.get('x-middleware-rewrite')!).pathname, dentro, path);
+    assert.equal(r.headers.get('x-robots-tag'), 'noindex, nofollow', path);
+  }
+  const raiz = await proxy(new NextRequest('https://admin.tentare.app/', { headers }));
+  assert.equal(raiz.headers.get('location'), 'https://admin.tentare.app/dashboard');
+});
+
 test('dashboard e imports mandan la web a www, con redirección temporal, sin tocar la sesión de dashboard', async () => {
   for (const [desde, a] of [
     ['https://imports.tentare.app/login', 'https://admin.tentare.app/login'],

@@ -13,10 +13,12 @@ import { uid } from '@/lib/utils';
 
 const VACIO: ContactoCliente = { nombre: '', apellidos: '', email: '', telefono: '' };
 
-export function HojaCliente({ abierta, cliente, alCerrar, alGuardar }: {
+export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
   abierta: boolean;
   /** `null`: uno nuevo. */
   cliente: Pick<FichaDeClienta, 'id' | 'pila' | 'apellidos' | 'email' | 'telefono'> | null;
+  /** Lo que ya se sabe de uno nuevo. */
+  nombre?: string;
   alCerrar: () => void;
   alGuardar: (id: string) => void;
 }) {
@@ -36,7 +38,7 @@ export function HojaCliente({ abierta, cliente, alCerrar, alGuardar }: {
     setVista(abierta);
     if (abierta) {
       setId(cliente?.id ?? `soc-${uid()}`);
-      const inicial = cliente ? { nombre: cliente.pila, apellidos: cliente.apellidos, email: cliente.email ?? '', telefono: cliente.telefono ?? '' } : VACIO;
+      const inicial = cliente ? { nombre: cliente.pila, apellidos: cliente.apellidos, email: cliente.email ?? '', telefono: cliente.telefono ?? '' } : { ...VACIO, nombre: nombre?.trim().slice(0, 80) ?? '' };
       setCampos(inicial);
       setAlAbrir(inicial);
       // Se vuelve a leer en cada alta: si la vez anterior falló, no se arrastra lo que se supuso.

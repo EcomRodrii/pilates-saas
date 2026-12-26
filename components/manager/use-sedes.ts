@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useManager } from './contexto';
+import { direccion } from './enlace';
 import { guardarSedeActiva, leerSedes, type SedeGestion } from '@/lib/gestion/cliente';
 import { vaciarCache } from '@/lib/gestion/cache-lectura';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
@@ -42,7 +43,7 @@ export function useSedes() {
     vaciarCache(almacen('local'));
     const ok = await cambiarDeSede(
       { guardar: guardarSedeActiva, sesion: almacen('session'), local: almacen('local'), ir: (u) => window.location.assign(u) },
-      sesion.userId, s.id, s.nombre, INICIO_MANAGER,
+      sesion.userId, s.id, s.nombre, direccion(INICIO_MANAGER),
     );
     if (!ok) { setCambiando(null); setError('No se ha podido cambiar de sede. Vuelve a intentarlo.'); }
   };

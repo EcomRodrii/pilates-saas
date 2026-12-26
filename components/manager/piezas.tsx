@@ -5,12 +5,11 @@
 // Colores, sombras y tiempos: los del panel (Polaris 2, `app/estilos/panel-sistema.css`). Las hojas, en hojas.tsx.
 
 import { useLayoutEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 import { enCurso } from '@/lib/gestion/agenda-reglas';
 import { iniciales } from '@/lib/mensajeria/presentacion';
+import Link, { useRouter } from './enlace';
 import { MenuDelTitulo } from './hojas';
 import { EMPUJE, FUNDIDO, vieneDeVuelta, volver } from './recorrido';
 import type { Pestana } from './pestanas';

@@ -1,9 +1,9 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { esAppManager, fondoOscuroEnManager } from '@/lib/app-manager/reglas';
+import { useRutaPintada } from '@/lib/gestion/ruta-pintada';
 
 // El puente nativo (quita el logo del arranque, abre fuera lo que no es nuestro) solo se descarga
 // dentro de la app Manager: en la web este componente no pinta nada.
@@ -16,7 +16,7 @@ export function useAppManager(): boolean {
 }
 
 function PuenteDeManager() {
-  return <PuenteNativo fondoOscuro={fondoOscuroEnManager(usePathname())} />;
+  return <PuenteNativo fondoOscuro={fondoOscuroEnManager(useRutaPintada())} />;
 }
 
 export function RaizAppManager() {

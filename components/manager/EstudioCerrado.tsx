@@ -6,12 +6,11 @@
 // - La app de iOS: Apple no deja enseñar ni ofrecer la compra, así que solo se dice que está cerrado.
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import Link from './enlace';
 import { useManager } from './contexto';
+import { AJUSTES_MANAGER } from './pestanas';
 import { useSedes } from './use-sedes';
-
-export const AJUSTES_MANAGER = '/manager/ajustes';
 
 export function EstudioCerrado({ destino }: { destino: string }) {
   const { sesion, salir } = useManager();

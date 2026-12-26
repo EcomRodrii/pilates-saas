@@ -1,52 +1,82 @@
-// A qué pantalla de Tentare Manager lleva un aviso del equipo. Sus enlaces son los del panel (`/calendario?sesion=…`) o
-// los de la app del estudio (`/portal/<slug>/equipo/…`), que dentro de la app Manager no se abren.
+// A dónde lleva un aviso del equipo en Tentare Manager. Sus enlaces son los del panel (`/calendario?sesion=…`) o los de la
+// app del estudio (`/portal/<slug>/equipo/…`). Si Manager tiene esa pantalla, se abre la suya; si no, la del panel, que en
+// el móvil lleva el mismo marco (`direcciones.ts`).
 // Puro y sin `@/` (destino-aviso.test.ts).
 
-import { ANCLA_DECIDIR } from '../estado-estudio.ts';
+import { ANCLA_DECIDIR, pantallaDeAncla } from '../estado-estudio.ts';
+import { decisionEnAppManager } from '../app-manager/reglas.ts';
+import { puedeVer } from '../permisos-reglas.ts';
+import type { RolGestion } from './actor-reglas.ts';
 import { INICIO_MANAGER } from './rutas.ts';
 
-/** Las tarjetas del Inicio del panel que tienen pantalla en Manager. */
-const EN_INICIO = [
+/** Lo que espera una decisión y se decide en una pantalla propia. */
+const CON_PANTALLA = [
   [ANCLA_DECIDIR.plazasFijasPorDecidir, '/manager/por-aprobar'],
+  [ANCLA_DECIDIR.reservasPorAprobar, '/manager/por-aprobar'],
   [ANCLA_DECIDIR.seriesPorRenovar, '/manager/renovar'],
+  // Los avisos de una apertura salen arriba de la puesta en marcha (`apertura-en-movil.tsx`).
+  [ANCLA_DECIDIR.alertasApertura, `/primeros-pasos#${ANCLA_DECIDIR.alertasApertura}`],
 ] as const;
+
+/**
+ * La tarjeta `#decidir-…` del panel, abierta: están en Cobros, Calendario y Mensajería. `decidir=1` no lo lee nadie: hace
+ * que esa dirección no sea la de la pantalla de Manager (`pantallaEnMovil`).
+ */
+export function pantallaDeDecidir(ancla: string): string | null {
+  const propia = CON_PANTALLA.find(([a]) => a === ancla)?.[1];
+  if (propia) return propia;
+  const panel = pantallaDeAncla(ancla);
+  return panel && `${panel}?decidir=1#${ancla}`;
+}
+
+export interface QuienMira { rol: RolGestion; capacidades: { equipo: boolean; negocio: boolean; personal: boolean } }
+
+/** ¿Puede abrir esta pantalla quien mira? Así no se ofrece un toque que le devuelva al mismo sitio. */
+export function puedeAbrir(ruta: string, { rol, capacidades }: QuienMira, enApp = false): boolean {
+  const { pathname } = new URL(ruta, 'https://admin.tentare.app');
+  if (/^\/manager\/(cobros|informes)$/.test(pathname)) return capacidades.negocio;
+  if (/^\/manager\/equipo(\/|$)/.test(pathname)) return capacidades.personal;
+  if (/^\/manager\/(por-aprobar|renovar|membresias)$/.test(pathname)) return capacidades.equipo;
+  if (pathname.startsWith('/manager/')) return true;
+  return puedeVer(rol, pathname) && !(enApp && decisionEnAppManager(pathname, 'GET'));
+}
+
+/** El mismo aviso, tocado desde la campana: su pantalla, o `null` si no lleva a ninguna o quien mira no puede abrirla. */
+export function pantallaDelAviso(ruta: string | null, quien: QuienMira, enApp = false): string | null {
+  const destino = rutaDeManagerDelAviso(ruta);
+  return destino !== INICIO_MANAGER && puedeAbrir(destino, quien, enApp) ? destino : null;
+}
 
 const id = (valor: string | null | undefined) => (valor && /^[\w-]+$/.test(valor) ? valor : null);
 
-/**
- * El mismo aviso, tocado desde la campana: su pantalla, o `null` si no tiene o si quien mira no puede abrirla. Así no
- * se ofrece un toque que deja en el mismo sitio.
- */
-export function pantallaDelAviso(ruta: string | null, puede: { equipo: boolean; negocio: boolean; personal: boolean }): string | null {
-  const destino = rutaDeManagerDelAviso(ruta);
-  if (destino === INICIO_MANAGER) return null;
-  if (destino === '/manager/cobros' || destino === '/manager/informes') return puede.negocio ? destino : null;
-  if (destino === '/manager/equipo') return puede.personal ? destino : null;
-  if (destino === '/manager/por-aprobar' || destino === '/manager/renovar') return puede.equipo ? destino : null;
-  return destino;
-}
-
-/** Lo que no tiene pantalla propia en Manager acaba en Hoy, donde está la campana con el aviso entero. */
+/** La pantalla de un aviso. Sin saber cuál es, Hoy, donde está la campana con el aviso entero. */
 export function rutaDeManagerDelAviso(ruta: string | null): string {
-  if (!ruta) return INICIO_MANAGER;
-  const { pathname, searchParams, hash } = new URL(ruta, 'https://admin.tentare.app');
+  if (!ruta?.startsWith('/')) return INICIO_MANAGER;
+  const { origin, pathname, search, searchParams, hash } = new URL(ruta, 'https://admin.tentare.app');
+  if (origin !== 'https://admin.tentare.app') return INICIO_MANAGER;
   const [seccion, segundo, ...resto] = pathname.split('/').filter(Boolean);
+  const delPanel = `${pathname}${search}${hash}`;
   switch (seccion) {
+    case undefined: return INICIO_MANAGER;
+    case 'manager': return pathname;
     case 'calendario': {
       const clase = id(searchParams.get('sesion'));
-      return clase ? `/manager/clase/${clase}` : '/manager/agenda';
+      return clase ? `/manager/clase/${clase}` : segundo ? delPanel : '/manager/agenda';
     }
     case 'clientas': {
+      if (!segundo) return search ? delPanel : '/manager/clientes';
       const cliente = id(segundo);
-      return cliente ? `/manager/clientes/${cliente}` : '/manager/clientes';
+      return cliente && !searchParams.has('pestana') ? `/manager/clientes/${cliente}` : delPanel;
     }
-    case 'cobros': return '/manager/cobros';
+    case 'cobros': return search ? delPanel : '/manager/cobros';
     // Una clase sin quien la dé: en Equipo se elige a la sustituta.
     case 'sustituciones': return '/manager/equipo';
-    case 'equipo': return segundo ? INICIO_MANAGER : '/manager/equipo';
-    case 'rendimiento': return '/manager/informes';
-    case 'dashboard': return EN_INICIO.find(([ancla]) => ancla === hash.slice(1))?.[1] ?? INICIO_MANAGER;
+    case 'equipo': return segundo || search ? delPanel : '/manager/equipo';
+    case 'informes': return search ? delPanel : '/manager/informes';
+    case 'productos': return segundo || search || hash ? delPanel : '/manager/membresias';
+    case 'configuracion': return segundo || search || hash ? delPanel : '/manager/ajustes';
+    case 'dashboard': return pantallaDeDecidir(hash.slice(1)) ?? INICIO_MANAGER;
     case 'portal': return resto[0] === 'equipo' && resto[1] === 'agenda' ? '/manager/agenda' : INICIO_MANAGER;
-    default: return INICIO_MANAGER;
+    default: return delPanel;
   }
 }

@@ -3,7 +3,7 @@
 // Lo que espera un sí o un no en la sede: las reservas, aquí mismo y sin abrir cada clase, y las peticiones de clase fija.
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { PeticionesClaseFija } from './PeticionesClaseFija';
 import { Fallo, useServidor } from './use-servidor';

@@ -4,8 +4,8 @@
 // pudo volver sola. Hasta que el estudio decide no cambia nada, y el cliente recibe la respuesta en su app.
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
+import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { HojaAcciones, HojaCompleta } from './hojas';
 import { Seccion } from './piezas';

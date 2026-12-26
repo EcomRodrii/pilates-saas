@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 // Las pestañas «Escritorio» y «Móvil» de las guías de Shopify, para un paso que de verdad cambia según el aparato (casi siempre, cómo se llega a
-// una pantalla: en el ordenador, el menú de la izquierda; en el móvil, el botón de menú de la barra de abajo). ⚠️ Solo se usa donde hay una
+// una pantalla: en el ordenador, el menú de la izquierda; en el móvil, «Más», en la barra de abajo). ⚠️ Solo se usa donde hay una
 // diferencia real que se pueda comprobar en el panel: una pestaña con el mismo texto en las dos es ruido.
 // Por defecto sale la de «Escritorio» (así la ve el servidor y quien no tiene JS); al montar, en una pantalla estrecha pasa a «Móvil».
 export function AyudaPlataformas({ escritorio, movil }: { escritorio: ReactNode; movil: ReactNode }) {

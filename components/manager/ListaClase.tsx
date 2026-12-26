@@ -14,8 +14,9 @@
 //   Mientras la clase es «de ahora» (la ventana de la lista de la instructora), también para el equipo.
 
 import { useCallback, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { CalendarClock, CalendarX, Check, Ellipsis, Minus, QrCode, X } from 'lucide-react';
+import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { HojaAcciones, type AccionHoja } from './hojas';
@@ -111,7 +112,7 @@ export function ListaClase() {
   const puedeMarcar = abierta && enLinea;
   const puedeEscanear = sesion.qrAcceso && puedeMarcar && puedePasarLista(clase, ahora);
   // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
-  // y deja las de una serie para el panel).
+  // y manda las de una serie a «Más de esta clase»).
   const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
   const sub = `${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`;
   const verFicha = sesion.capacidades.clientes
@@ -128,7 +129,7 @@ export function ListaClase() {
     setHecho(null);
     await alHacer(await quitarDeClase(a.reservaId, 'CONFIRMADA', marcaReserva({ id: a.reservaId }, [])));
   }
-  // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera se cancela en el panel.
+  // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera, en «Más de esta clase».
   const puedeCancelar = puedeMover && !cancelando;
   // Una cancelación cortada a medias (la clase ya está cancelada pero aún hay reservas en la lista, porque la corrección de
   // las asistencias no llegó a hacerse): se ofrece completarla. El servidor la reanuda sin duplicar avisos ni bonos.

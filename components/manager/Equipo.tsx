@@ -2,12 +2,12 @@
 
 // El equipo en Tentare Manager, para la propietaria y la gerencia: las clases que se han quedado sin quien las dé,
 // quién trabaja hoy y la ficha de cada persona (contacto, su semana y sus ausencias).
-// Dar de alta, permisos, tarifas y horas siguen en el panel. Lleva nombres y teléfonos: nada se guarda en el móvil.
+// Alta, permisos, tarifas y horas, en el ordenador. Nada se guarda en el móvil.
 
 import { useCallback, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ChevronRight, Mail, Phone } from 'lucide-react';
+import Link from './enlace';
 import { useManager } from './contexto';
 import { Fallo, useServidor } from './use-servidor';
 import { AvisoLectura, Cabecera, Datos, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
