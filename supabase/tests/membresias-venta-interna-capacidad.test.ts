@@ -117,3 +117,13 @@ test('cuota normal marcada: su clase fija no se cuenta dos veces', async () => {
     assert.equal((await reservarAlta(s.studioId, plan)).error, null, 'quedan 4 sesiones libres para otra alta de 4');
   });
 });
+
+test('cuota normal trimestral o sin clases elegidas: no se deja marcar o no cuenta', async () => {
+  await conEstudio(async s => {
+    await estudioConFuerza(s, 4);
+    const trimestral = await admin.from('planes_tarifa').insert({ id: id('plan'), studio_id: s.studioId, nombre: 'Trimestral', precio: 180, tipo: 'MENSUAL', activo: true, periodicidad_meses: 3, limite_mensual: 4, controla_capacidad: true });
+    assert.match(trimestral.error?.message ?? 'se guardó', /controla_capacidad_check/);
+    const sinClases = await cuota(s.studioId, { limite_mensual: 4, controla_capacidad: true });
+    for (let i = 0; i < 2; i++) assert.equal((await reservarAlta(s.studioId, sinClases)).error, null);
+  });
+});

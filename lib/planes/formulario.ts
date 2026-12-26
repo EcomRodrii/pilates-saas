@@ -207,6 +207,12 @@ export function totalReparto(filas: readonly FilaReparto[]): number {
   return filas.reduce((t, f) => t + (enteroPositivo(f.sesiones) ?? 0), 0);
 }
 
+/** Una cuota normal solo puede contar para el aforo con ciclo de un mes, un tope de clases y las clases elegidas. */
+export function puedeContarSinReparto(f: Pick<FormularioPlan, 'periodicidadMeses' | 'limiteMensual' | 'limiteSemanal' | 'tiposClaseIds'>): boolean {
+  return mesesDeCiclo({ periodicidadMeses: parseInt(f.periodicidadMeses, 10) }) === 1
+    && f.tiposClaseIds.length > 0 && (f.limiteMensual.trim() !== '' || f.limiteSemanal.trim() !== '');
+}
+
 function conReparto(f: FormularioPlan): f is FormularioPlan & { reparto: FilaReparto[] } {
   return f.tipo === 'MENSUAL' && f.reparto !== null;
 }
@@ -386,12 +392,11 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     // una promoción permanentemente agotada — eso no cambia.
     matriculaGratisCupos: enteroPositivo(f.matriculaGratisCupos),
     // Máximo de altas, preaviso y capacidad: solo cuotas (la base lo exige), y la capacidad además pide reparto por
-    // actividad o un tope de clases. Se emiten SIEMPRE: al pasar una cuota a bono o clase suelta, lo que no se emite conserva su valor y la
+    // actividad, o ciclo de un mes con tope y clases elegidas. Se emiten SIEMPRE: al pasar una cuota a bono o clase suelta, lo que no se emite conserva su valor y la
     // base rechaza el guardado.
     maxAltasActivas: f.tipo === 'MENSUAL' ? enteroPositivo(f.maxAltasActivas) : null,
     bajaPreavisoDias: f.tipo === 'MENSUAL' ? enteroPositivo(f.bajaPreavisoDias) : null,
-    controlaCapacidad: f.tipo === 'MENSUAL' && f.controlaCapacidad
-      && (reparto !== null || enteroPositivo(f.limiteMensual) !== null || enteroPositivo(f.limiteSemanal) !== null),
+    controlaCapacidad: f.tipo === 'MENSUAL' && f.controlaCapacidad && (reparto !== null || puedeContarSinReparto(f)),
     // Una cuota nunca es prueba (se renovaría a precio de prueba). Siempre se
     // emite, como `ofertaHasta`: en la edición lo `undefined` no se escribe.
     esPrueba: f.tipo !== 'MENSUAL' && f.esPrueba,

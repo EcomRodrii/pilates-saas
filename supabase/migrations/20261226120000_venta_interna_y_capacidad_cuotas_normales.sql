@@ -4,7 +4,7 @@
 -- 1) «Venta interna»: una tarifa que no está a la venta (`activo = false`) puede asignarla el equipo desde el panel si se
 --    marca. La web, el widget y la app siguen mirando solo `activo`. Archivada o sin marcar: no contratable, como siempre.
 -- 2) Capacidad compartida para cuotas normales: con `controla_capacidad`, una cuota SIN reparto y con tope (mensual, o
---    semanal × 5) ocupa esas sesiones en los tipos de clase que cubre, sin convertirla en repartida (conserva clases
+--    semanal × 6) ocupa esas sesiones en los tipos de clase que cubre, sin convertirla en repartida (conserva clases
 --    fijas y el cambio de cuota al renovar).
 
 set lock_timeout = '5s';
@@ -16,14 +16,17 @@ comment on column public.planes_tarifa.venta_interna is
 alter table public.planes_tarifa drop constraint if exists planes_tarifa_controla_capacidad_check;
 alter table public.planes_tarifa add constraint planes_tarifa_controla_capacidad_check check (
   not controla_capacidad or (tipo = 'MENSUAL'
-    and (reparto_sesiones is not null or limite_mensual is not null or limite_semanal is not null))
+    and (reparto_sesiones is not null
+      or (coalesce(periodicidad_meses, 1) = 1 and (limite_mensual is not null or limite_semanal is not null))))
 ) not valid;
 alter table public.planes_tarifa validate constraint planes_tarifa_controla_capacidad_check;
 comment on column public.planes_tarifa.controla_capacidad is
-  'Cuota mensual con reparto o con tope de clases: solo se vende si todas siguen cabiendo en las plazas reales del calendario.';
+  'Cuota con reparto, o de ciclo mensual con tope de clases y clases elegidas: solo se vende si todas siguen cabiendo en las plazas reales del calendario.';
 
 -- Lo que una tarifa ocupa, en la forma de un reparto: el declarado, o (cuota normal que controla capacidad) un único grupo
--- con su tope y los tipos que cubre. Semanal: 5 semanas, el máximo de un periodo; nunca subestima.
+-- con su tope y los tipos que cubre. Semanal: 6, las semanas que como mucho toca un periodo de un mes.
+-- Exige ciclo de un mes (con ciclos largos el periodo vigente se calcularía mal y se contaría de menos) y clases elegidas
+-- («todas» metería todos los tipos del estudio en el cálculo, que admite 12).
 create or replace function public.capacidad_reparto_de_plan(p_studio_id text, p_plan_id text)
 returns jsonb
 language sql
@@ -34,15 +37,16 @@ as $function$
   select case
     when p.tipo <> 'MENSUAL' then null
     when p.reparto_sesiones is not null then p.reparto_sesiones
-    when not p.controla_capacidad then null
+    when not p.controla_capacidad or coalesce(p.periodicidad_meses, 1) <> 1
+      or not exists (select 1 from public.plan_tipos_clase pt where pt.plan_id = p.id) then null
     else (
       select jsonb_build_array(jsonb_build_object(
                'id', '_cuota',
-               'sesiones', least(p.limite_mensual, p.limite_semanal * 5),
+               'sesiones', least(p.limite_mensual, p.limite_semanal * 6),
                'tipos', jsonb_agg(t.id order by t.id)))
         from public.tipos_clase t
        where t.studio_id = p.studio_id and t.archivado_en is null and public.plan_cubre_tipo_clase(p.id, t.id)
-      having count(*) > 0 and least(p.limite_mensual, p.limite_semanal * 5) is not null)
+      having count(*) > 0 and least(p.limite_mensual, p.limite_semanal * 6) is not null)
   end
     from public.planes_tarifa p
    where p.id = p_plan_id and p.studio_id = p_studio_id;
@@ -193,7 +197,7 @@ begin
 end;
 $function$;
 
--- Asignar desde el panel y cambiar de cuota al renovar admiten las de venta interna. Se parchea la definición viva (no se
+-- Asignar desde el panel y cambiar de cuota (al renovar o cobrando la diferencia) admiten las de venta interna. Se parchea la definición viva (no se
 -- copia una función de dinero entera); si el texto esperado no está exactamente una vez, la migración falla.
 do $patch$
 declare
@@ -202,7 +206,8 @@ declare
 begin
   for c in select * from (values
     ('public.asignar_plan_completo(text,text,jsonb,jsonb,text,text,text[],jsonb)'),
-    ('public.cambiar_cuota_al_renovar(text,text,text,text,date,date)')) as t(fn)
+    ('public.cambiar_cuota_al_renovar(text,text,text,text,date,date)'),
+    ('public.cambiar_cuota_con_diferencia(text,text,text,text,numeric,text,date,date)')) as t(fn)
   loop
     v_def := pg_get_functiondef(c.fn::regprocedure);
     if (length(v_def) - length(replace(v_def, 'v_plan.activo is not true', ''))) <> length('v_plan.activo is not true') then

@@ -1713,7 +1713,9 @@ export function planTarifaToDb(plan: PlanTarifa) {
   // El formulario solo emite algunos en cuotas, así que un bono o una clase suelta no se podían crear.
   db.es_prueba = plan.esPrueba === true;
   db.controla_capacidad = plan.controlaCapacidad === true;
-  db.venta_interna = plan.ventaInterna === true;
+  // Como la clase fija: solo se manda encendido, así el alta no depende de que la columna ya exista.
+  if (plan.ventaInterna === true) db.venta_interna = true;
+  else delete db.venta_interna;
   db.cancelacion_tardia_gasta_clase = plan.cancelacionTardiaGastaClase === true;
   db.plaza_fija_respeta_limite_mensual = plan.plazaFijaRespetaLimiteMensual === true;
   // Solo se manda encendido: apagado es el default de la base, y así el alta no depende de que la columna ya exista.

@@ -17,6 +17,7 @@
 //   · bajar a un plan más barato NO pasa por aquí: sin cobro ni reembolso.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { asignableEnPanel } from '../planes/asignable.ts';
 import { diferenciaCambioPlan, aCentimos, type DiferenciaCambioPlan } from './prorrateo.ts';
 import { mesesDeCiclo } from '../bono-logic.ts';
 import type { PlanTarifa } from '../types.ts';
@@ -42,6 +43,8 @@ export interface PlanDelCambio {
   tipo: string;
   precio: number;
   activo: boolean;
+  ventaInterna?: boolean;
+  archivadoEn?: string | null;
   periodicidadMeses?: number | null;
   /** Cuota con sesiones repartidas por actividad: su saldo se cuenta por cuota (`reservas.cuota_suscripcion_id`). */
   conReparto?: boolean;
@@ -105,7 +108,7 @@ export function evaluarCambioConDiferencia(e: EntradaCambioConDiferencia): PlanD
   }
   // Lo mismo que exige `cambiar_cuota_con_diferencia` (plan del estudio, activo, MENSUAL de 1 mes): si no, la RPC
   // lo rechaza siempre y la simulación no puede prometerlo.
-  if (!planNuevo || !planNuevo.activo || planNuevo.tipo !== 'MENSUAL' || (planNuevo.periodicidadMeses ?? 1) !== 1) {
+  if (!planNuevo || !asignableEnPanel(planNuevo) || planNuevo.tipo !== 'MENSUAL' || (planNuevo.periodicidadMeses ?? 1) !== 1) {
     return { ok: false, status: 404, codigo: 'PLAN_NO_VALIDO', error: 'El plan nuevo no existe, no está a la venta o no es una cuota.' };
   }
   if (planNuevo.id === planActual.id) {
@@ -188,7 +191,7 @@ export function planificarCambioAlRenovar(e: {
   }
   // Mismas cuotas que acepta el cambio cobrando la diferencia: el cron de
   // renovaciones solo sabe renovar ciclos de un mes.
-  if (!planNuevo || !planNuevo.activo || planNuevo.tipo !== 'MENSUAL' || (planNuevo.periodicidadMeses ?? 1) !== 1) {
+  if (!planNuevo || !asignableEnPanel(planNuevo) || planNuevo.tipo !== 'MENSUAL' || (planNuevo.periodicidadMeses ?? 1) !== 1) {
     return { ok: false, status: 404, codigo: 'PLAN_NO_VALIDO', error: 'El plan nuevo no existe, no está a la venta o no es una cuota mensual.' };
   }
   if (planNuevo.id === planActual.id) {

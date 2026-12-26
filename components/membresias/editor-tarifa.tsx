@@ -14,8 +14,7 @@ import { nombrePeriodo } from '@/lib/bono-logic';
 import {
   planVacio, planAFormulario, erroresPlan, precioANumero,
   resumenCondicionesPlan, totalReparto, NOMBRE_TIPO_PLAN, EXPLICACION_TIPO_PLAN, PERIODICIDADES_CUOTA, tipoSugeridoPorNombre, tarifaDuplicada, precioSospechoso, agruparTiposClase,
-  type FormularioPlan, type CampoPlan,
-} from '@/lib/planes/formulario';
+  type FormularioPlan, type CampoPlan, puedeContarSinReparto } from '@/lib/planes/formulario';
 import { Bloque, Lateral, PaginaEdicion, campoPn } from '@/components/membresias/polaris';
 
 function fmt(n: number) { return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -279,7 +278,7 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
         </div>
       )}
 
-      {(conReparto || form.limiteMensual.trim() !== '' || form.limiteSemanal.trim() !== '') && (
+      {(conReparto || puedeContarSinReparto(form)) && (
         <div>
           <div className="flex items-start gap-2.5">
             <InterruptorUI on={form.controlaCapacidad} onChange={v => set('controlaCapacidad', v)} labelledBy={`${uid}-capacidad-tx`} />
@@ -289,7 +288,7 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
               <p className="text-[12px] text-muted-foreground mt-0.5">
                 Cada sesión de la cuota se cuenta una sola vez contra las plazas reales de las clases publicadas, junto a las demás cuotas que lo tengan
                 encendido (o repartidas por actividad), descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget,
-                mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.{conReparto ? '' : ' Con tope semanal se reservan 5 semanas.'}
+                mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.{conReparto ? '' : ' Solo con tope semanal se cuentan 6 semanas.'}
               </p>
             </div>
           </div>
