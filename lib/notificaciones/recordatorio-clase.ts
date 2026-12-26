@@ -32,6 +32,7 @@ import type { DatosClaseEmail } from '../emails/send-server.ts';
 import { EVENTOS } from '../notifications/catalog.ts';
 import type { NotificationEvent } from '../notifications/types.ts';
 import { enviarWhatsAppTexto, enviarWhatsAppPlantilla, comprobarPlantilla } from '../whatsapp.ts';
+import { MENSAJE_SIN_PERMISO } from '../whatsapp-coexistencia.ts';
 import { whatsappDelEstudio, type WhatsAppDelEstudio } from '../whatsapp-estudio.ts';
 import { acumuladorSalud } from '../integraciones/salud.ts';
 import { clavesDelEntorno } from '../integraciones/cifrado-credenciales.ts';
@@ -328,6 +329,9 @@ export async function enviarWhatsAppRecordatorio(
         envio.whatsapp, envio.telefono,
         `Recordatorio · ${estudio}\nTienes ${d.claseNombre} el ${d.fecha} a las ${d.hora}${d.sala ? ` en ${d.sala}` : ''}.`,
       );
+  // Sin permiso, Meta no ha aceptado nada: en las altas nuevas se suelta, para que salga al volver a conectar mientras dure
+  // la ventana. Las conexiones anteriores conservan el reclamo (C-6).
+  if (!res.ok && w.altaMeta && res.error === MENSAJE_SIN_PERMISO) await soltar(admin, envio.sesionId, envio.socioId, 'WHATSAPP');
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 

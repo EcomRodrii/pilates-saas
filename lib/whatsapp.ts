@@ -570,7 +570,7 @@ export async function comprobarPlantilla(
 
 export type EstadoNumero =
   | { ok: true; estado: string | null; enApp: boolean | null }
-  | { ok: false; sinPermiso: boolean };
+  | { ok: false; sinPermiso: boolean; contesto?: boolean };
 
 /**
  * `status` del número (Meta: solo `CONNECTED` envía y recibe) y si sigue en la app del móvil. `platform_type` NO prueba que
@@ -582,7 +582,8 @@ export async function leerEstadoNumero(token: string, phoneId: string): Promise<
       headers: { Authorization: `Bearer ${token}` },
     });
     const d = (await res.json().catch(() => null)) as { status?: string; is_on_biz_app?: boolean; error?: { code?: number } } | null;
-    if (!res.ok || !d) return { ok: false, sinPermiso: res.status === 401 || d?.error?.code === 190 };
+    // `contesto`: Meta ha respondido que no (un 4xx que no es de límite de peticiones), no es una caída.
+    if (!res.ok || !d) return { ok: false, sinPermiso: res.status === 401 || d?.error?.code === 190, contesto: res.status >= 400 && res.status < 500 && res.status !== 429 };
     return { ok: true, estado: d.status ?? null, enApp: typeof d.is_on_biz_app === 'boolean' ? d.is_on_biz_app : null };
   } catch { return { ok: false, sinPermiso: false }; }
 }

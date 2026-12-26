@@ -87,7 +87,7 @@ export interface ProblemaDeConexion extends EstadoConexion { reconectar: boolean
  */
 export function problemaDeConexion(c: Record<string, string>, salud: SaludIntegracion, ahoraMs = Date.now()): ProblemaDeConexion | null {
   if (c.desconectadoMeta) return { ...estadoCoexistencia(c, ahoraMs)!, reconectar: true };
-  if (c.wabaId && salud.estado === 'FALLANDO' && salud.error === MENSAJE_SIN_PERMISO) return { etiqueta: 'Sin permiso', texto: MENSAJE_SIN_PERMISO, reconectar: true };
+  if (c.registroBloqueado === 'permiso' || (c.wabaId && salud.estado === 'FALLANDO' && salud.error === MENSAJE_SIN_PERMISO)) return { etiqueta: 'Sin permiso', texto: MENSAJE_SIN_PERMISO, reconectar: true };
   const sincronizacion = estadoCoexistencia(c, ahoraMs);
   if (sincronizacion) return { ...sincronizacion, reconectar: false };
   return c.registroPendiente ? { etiqueta: 'Sin terminar', texto: textoPendiente(c), reconectar: false } : null;

@@ -14,6 +14,7 @@ let sincronizaciones: string[] = [];
 let respuestaSync: () => Response;
 let fallaEscritura = false;
 let fallaLectura = false;
+let estadoDeNumero: (phoneId: string) => Response;
 let POST: (req: never) => Promise<Response>;
 let Peticion: new (url: string, init: RequestInit) => unknown;
 
@@ -45,6 +46,7 @@ before(async () => {
     const metodo = init?.method ?? 'GET';
     const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });
     if (url.hostname === 'graph.facebook.com') {
+      if (metodo === 'GET') return estadoDeNumero(url.pathname.split('/').pop()!);
       assert.ok(url.pathname.endsWith('/smb_app_data'), url.pathname);
       sincronizaciones.push((JSON.parse(String(init?.body)) as { sync_type: string }).sync_type);
       return respuestaSync();
@@ -70,6 +72,7 @@ before(async () => {
 });
 beforeEach(() => {
   peticiones = []; sincronizaciones = []; fallaEscritura = false; fallaLectura = false;
+  estadoDeNumero = () => Response.json({ error: { code: 100 } }, { status: 400 });
   delete process.env.WHATSAPP_COEX_SYNC;
   respuestaSync = () => Response.json({ messaging_product: 'whatsapp', request_id: 'req-1' });
 });
@@ -236,4 +239,17 @@ test('fila y cajón dicen lo mismo aunque el último envío saliera bien', async
     assert.equal(problema?.reconectar, reconectar);
     assert.equal(resumenWhatsapp(salud, problema).estado?.etiqueta, etiqueta ?? 'Conectado');
   }
+});
+
+test('dos sedes con números distintos en la misma cuenta: solo cae la que Meta ya no da por conectada', async () => {
+  const sedes = () => [conexion('est-a', '111', enCoexistencia()), { ...conexion('est-b', '111', enCoexistencia()), config: { ...conexion('est-b', '111', enCoexistencia()).config, phoneId: '99222' } }];
+  const marcas = async () => Promise.all(filas.map(async (f) => !!(await descifrada(f)).desconectadoMeta));
+  filas = sedes();
+  estadoDeNumero = (id) => (id === '99222' ? Response.json({ status: 'CONNECTED', is_on_biz_app: true }) : Response.json({ status: 'DISCONNECTED', is_on_biz_app: false }));
+  assert.equal((await webhook('account_update', quitado('111'))).status, 200);
+  assert.deepEqual(await marcas(), [true, false]);
+  filas = sedes();
+  estadoDeNumero = () => new Response('', { status: 500 });
+  assert.equal((await webhook('account_update', quitado('111'))).status, 503);
+  assert.deepEqual(await marcas(), [false, false]);
 });

@@ -2,6 +2,41 @@
 
 El estudio conserva su número y la app WhatsApp Business en el móvil. Solo avisos: reservas y pagos por WhatsApp van aparte y siguen apagados.
 
+## Conectar tu WhatsApp: lo que hace la propietaria
+
+No pega tokens ni identificadores, y no crea apps.
+
+**Antes (una vez)**
+- [ ] WhatsApp **Business** en el móvil, versión 2.24.17 o superior, con el número del estudio. No hace falta otro número.
+- [ ] Acceso a la cuenta de Facebook que administra (o va a crear) la empresa del estudio en Meta.
+- [ ] Saber que al conectar se desvinculan WhatsApp Web y los demás dispositivos, y se desactivan listas de difusión, mensajes temporales y de ver una vez.
+- [ ] Copia de seguridad de los chats del móvil (precaución nuestra, no la pide Meta).
+
+**Conectar**
+1. Configuración → Integraciones → WhatsApp → **Conectar**.
+2. Leer el aviso y pulsar **Conectar WhatsApp**.
+3. En la ventana de Meta: entrar con Facebook, elegir la empresa, indicar que ya usa la app WhatsApp Business y vincularla desde el móvil. Aceptar los permisos. No compartir el historial de chats. (Pantallas exactas sin comprobar con una cuenta real.)
+4. Volver al panel: debe salir su número y no decir «Sin terminar».
+5. Añadir método de pago en la cuenta de WhatsApp de Meta, si lo pide.
+
+**Permisos que se conceden** a la app de Tentare, ya aprobados por Meta: `whatsapp_business_management`, `whatsapp_business_messaging` y `public_profile`.
+
+## Qué dice el panel
+
+| Estado | Significa | Qué hacer |
+|---|---|---|
+| Conectado | El último envío o prueba salió bien y no hay nada pendiente | Nada |
+| Sin probar | Guardada, sin ningún envío | «Probar conexión» |
+| Sin terminar | Falta la sincronización o la activación del número | Antes de 24 h, «Probar conexión»; pasado el plazo, desconectar desde el móvil y repetir |
+| Sin permiso | Meta retiró el acceso | «Volver a conectar» |
+| Desconectado | Se desconectó desde el móvil o en Meta | «Volver a conectar» |
+| Con problemas | El último intento falló | Leer el motivo y «Probar conexión» |
+
+Con varias sedes en la misma cuenta de WhatsApp, el aviso de desconexión de Meta no dice el número: se pregunta a Meta por cada uno y solo se respeta el que responda conectado y en el móvil. Sin comprobar contra Meta real.
+
+## Versión del alta de Meta
+Meta retiró las versiones 2 y 3 el 15-10-2026 y sirve esas peticiones como versión 4; la 5 existe desde el 20-10-2026. Nuestra petición es la del ejemplo de coexistencia de Meta. Hay que comprobar en el alta real que la configuración «Alta WhatsApp estudios» abre la coexistencia. El código usa la API `v21.0` y los ejemplos actuales, `v27.0`: revisar antes de abrir a más estudios.
+
 ## Interruptores (nombres; todos apagados de serie)
 
 | Variable | Qué hace |
@@ -54,7 +89,7 @@ Se crean en la cuenta del estudio al conectar. Sin aprobación, o si Meta cambia
 3. Suscribir los tres webhooks.
 4. Poner las tres variables solo para ese estudio y redesplegar.
 5. Comprobar que ningún otro estudio ve el botón.
-6. La propietaria conecta y escanea con su móvil.
+6. La propietaria conecta como arriba.
 7. El cajón de WhatsApp no debe decir «sin terminar».
 8. Plantillas aprobadas y un recordatorio de prueba a un número con consentimiento.
 9. Contestar desde el móvil y comprobar que llega y que el bot no habla encima.
