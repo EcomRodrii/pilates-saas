@@ -1,9 +1,9 @@
 // Las secciones de Manager para quien ha entrado: las mismas en la barra, en el menú, en el título y en «Buscar».
 // Son pocas a propósito (Marcos, 26-dic-2026): el móvil es para el día a día y para tocar algo puntual. Lo demás del panel se
 // hace en el ordenador; un enlace a ello (un correo, un aviso) se abre igual, pero aquí no se ofrece.
-import { CalendarDays, ChartNoAxesColumn, DoorOpen, IdCard, Menu, Settings, Sun, Ticket, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, DoorOpen, IdCard, Menu, Settings, Sun, TabletSmartphone, Ticket, Users, type LucideIcon } from 'lucide-react';
 import type { SesionGestion } from '@/lib/gestion/cliente';
-import { INICIO_MANAGER } from '@/lib/gestion/rutas';
+import { INICIO_MANAGER, RUTA_KIOSCO } from '@/lib/gestion/rutas';
 
 export const MENU_MANAGER = '/manager/mas';
 export const AJUSTES_MANAGER = '/manager/ajustes';
@@ -14,6 +14,15 @@ export interface Pestana {
   busca?: string;
 }
 type Quien = Pick<SesionGestion, 'rol' | 'capacidades'>;
+
+export const KIOSCO: Pestana = { href: RUTA_KIOSCO, texto: 'Modo kiosco', Icono: TabletSmartphone, busca: 'pin puerta tableta ipad qr' };
+/**
+ * Quien puede dejar este dispositivo en la puerta. Sin el QR del estudio encendido no lee nada: lo ve solo quien puede
+ * encenderlo, y se enciende allí mismo.
+ */
+export const hayKiosco = ({ rol, capacidades, qrAcceso }: Quien & Pick<SesionGestion, 'qrAcceso'>): boolean => (
+  capacidades.equipo && (qrAcceso || rol === 'PROPIETARIO')
+);
 
 export function pestanasDe({ rol, capacidades: { llegadas, clientes, equipo } }: Quien): Pestana[] {
   return [

@@ -62,7 +62,7 @@ export function Hoy() {
   const pendiente = [
     sesion.alta === 'pasos' && { href: PUESTA_EN_MARCHA, texto: 'Pon en marcha tu estudio', detalle: null },
     prueba && { href: '/configuracion?tab=plan', texto: 'Elige tu plan', detalle: textoPrueba(prueba) },
-    sinLeer > 0 && { href: '/mensajeria', texto: sinLeer === 1 ? '1 conversación sin leer' : `${sinLeer} conversaciones sin leer`, detalle: null },
+    sinLeer > 0 && { href: '/mensajeria?tab=conversaciones', texto: sinLeer === 1 ? '1 conversación sin leer' : `${sinLeer} conversaciones sin leer`, detalle: null },
     ...(avisos ?? []),
   ].filter((p) => !!p);
   const fila = (c: ClaseGestion) => (

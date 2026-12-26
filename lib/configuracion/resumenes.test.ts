@@ -992,3 +992,13 @@ test('WhatsApp sin terminar: el aviso general no lo da por bueno aunque el últi
   assert.deepEqual(con.filter((a) => a.id === 'integracion-whatsapp').map((a) => a.etiqueta), ['Sin terminar']);
   assert.deepEqual(avisosDeConfiguracion(datos).filter((a) => a.id === 'integracion-whatsapp'), []);
 });
+
+test('Conexiones solo dice «WhatsApp conectado» cuando su fila también lo diría', () => {
+  const conexiones = (ultimoOkEn: string | null, whatsapp: DatosConfiguracion['whatsapp']) =>
+    valor(con({}, { integraciones: [{ tipo: 'WHATSAPP', activo: true, ultimoOkEn, ultimoErrorEn: null, ultimoError: null }], whatsapp }), 'conexiones');
+  const ok = '2026-12-26T10:00:00Z';
+  assert.equal(conexiones(ok, null), 'WhatsApp conectado');
+  assert.equal(conexiones(null, null), null);
+  assert.equal(conexiones(ok, 'cargando'), null);
+  assert.equal(conexiones(ok, { etiqueta: 'Sin comprobar', texto: 'x' }), null);
+});

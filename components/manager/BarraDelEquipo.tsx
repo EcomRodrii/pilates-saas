@@ -11,6 +11,7 @@ import { direccionDe } from '@/lib/gestion/direcciones';
 import Link, { useRouter } from './enlace';
 import { MENU_MANAGER, pestanasDe } from './pestanas';
 import { anotarPantalla, FUNDIDO, pestanaDe, volver } from './recorrido';
+import { useAroDeTeclado } from './usos';
 import './marco.css';
 
 interface PropsBarra extends Pick<SesionGestion, 'rol' | 'capacidades' | 'qrAcceso'> {
@@ -28,7 +29,7 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
   if (ruta.startsWith('/manager/escanear')) return null;
   const buscando = actual === '/manager/buscar';
   const buscar = (
-    <Link href="/manager/buscar" className="gm-barra-circulo" aria-label="Buscar" aria-current={buscando ? 'page' : undefined} data-activa={buscando || undefined}>
+    <Link href="/manager/buscar" transitionTypes={FUNDIDO} className="gm-barra-circulo" aria-label="Buscar" aria-current={buscando ? 'page' : undefined} data-activa={buscando || undefined}>
       <Search aria-hidden size={22} strokeWidth={buscando ? 2.4 : 2} />
     </Link>
   );
@@ -36,7 +37,7 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
     return (
       <div className="gm-barra-fija" data-negro="">
         {buscar}
-        {qrAcceso && <Link href="/manager/escanear" className="gm-barra-texto"><QrCode aria-hidden size={20} />Escanear QR</Link>}
+        {qrAcceso && <Link href="/manager/escanear" transitionTypes={FUNDIDO} className="gm-barra-texto"><QrCode aria-hidden size={20} />Escanear QR</Link>}
         <button type="button" className="gm-barra-circulo" aria-label="Cerrar el menú" onClick={() => volver(router, 'fundido')}><X aria-hidden size={22} /></button>
       </div>
     );
@@ -52,7 +53,7 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
         {pestanas.map(({ href, texto, Icono }) => {
           const activa = actual === href;
           return (
-            <Link key={href} href={a(href)} transitionTypes={href === MENU_MANAGER ? FUNDIDO : undefined} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
+            <Link key={href} href={a(href)} transitionTypes={FUNDIDO} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
               <Icono aria-hidden size={22} strokeWidth={2} />
               <span className="sr-only">{texto}</span>
             </Link>
@@ -60,7 +61,7 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
         })}
       </nav>
       {qrAcceso && (
-        <Link href={a('/manager/escanear')} className="gm-barra-circulo" aria-label="Escanear QR"><QrCode aria-hidden size={22} /></Link>
+        <Link href={a('/manager/escanear')} transitionTypes={FUNDIDO} className="gm-barra-circulo" aria-label="Escanear QR"><QrCode aria-hidden size={22} /></Link>
       )}
     </div>
   );
@@ -68,6 +69,7 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
 
 /** La barra en una pantalla del panel. */
 export function BarraEnElPanel(props: Omit<PropsBarra, 'enElPanel'>) {
+  useAroDeTeclado();
   return <div className="gm-marco"><BarraDelEquipo {...props} enElPanel /></div>;
 }
 

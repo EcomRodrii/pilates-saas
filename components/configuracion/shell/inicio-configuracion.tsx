@@ -122,9 +122,10 @@ export function InicioConfiguracion({
   // Lo mismo que dice la fila de WhatsApp: sin esto, este aviso podía darlo por bueno con la sincronización pendiente.
   const [cargaWhatsapp] = useCredenciales('WHATSAPP');
   const intgWhatsapp = integraciones.find(i => i.tipo === 'WHATSAPP');
-  const whatsapp = typeof cargaWhatsapp === 'object' && intgWhatsapp
-    ? problemaDeConexion(cargaWhatsapp, saludIntegracion(intgWhatsapp))
-    : null;
+  const whatsapp = !intgWhatsapp ? null
+    : cargaWhatsapp === 'cargando' ? 'cargando' as const
+    : cargaWhatsapp === 'error' ? { etiqueta: 'Sin comprobar', texto: 'No se ha podido comprobar la conexión. Recarga la página.' }
+    : problemaDeConexion(cargaWhatsapp, saludIntegracion(intgWhatsapp));
 
   // Hasta tener los datos no se resume nada: «Sin salas» con las salas aún en
   // camino sería mentira. Las filas enseñan entretanto su descripción.

@@ -1,0 +1,149 @@
+// La ruta real `POST /api/socios/eliminar` con el SDK real de Stripe: se intercepta solo su capa HTTP (y `fetch` para
+// la base de datos y el acceso). Lo que se comprueba es lo que viaja a Stripe: `stripeAccount` va como opción
+// (cabecera `Stripe-Account`), nunca como parámetro. Y cuándo se da un cliente por borrado.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Stripe from 'stripe';
+
+process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://example.supabase.co';
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'dummy-anon-key-for-ci';
+process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'dummy-service-role-key-for-ci';
+process.env.STRIPE_SECRET_KEY = 'sk_test_prueba';
+
+const USUARIA = '11111111-1111-4111-8111-111111111111';
+const ESTUDIO = 'estudio-prueba';
+const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const TOKEN = [b64({ alg: 'HS256', typ: 'JWT' }), b64({ sub: USUARIA, role: 'authenticated', aud: 'authenticated', aal: 'aal1', session_id: 'sesion-1', email: 'duena@estudio-prueba.es', exp: Math.floor(Date.now() / 1000) + 3600 }), 'firma'].join('.');
+
+type Peticion = { metodo: string; ruta: string; cabeceras: Record<string, unknown> };
+const aStripe: Peticion[] = [];
+// El cliente `cus_prueba` en cada cuenta: vivo, borrado, o no ha estado nunca.
+let enCuenta: Record<string, 'vivo' | 'borrado'> = {};
+let fallaLaConsulta = false;
+const clienteHttp = Object.getPrototypeOf(Stripe.createNodeHttpClient()) as { makeRequest: (...a: unknown[]) => Promise<unknown> };
+const respuestaStripe = (status: number, cuerpo: unknown) =>
+  ({ getStatusCode: () => status, getHeaders: () => ({}), getRawResponse: () => ({}), toJSON: async () => cuerpo });
+clienteHttp.makeRequest = async (_host, _port, ruta, metodo, cabeceras) => {
+  const h = cabeceras as Record<string, unknown>;
+  aStripe.push({ metodo: String(metodo), ruta: String(ruta), cabeceras: h });
+  const cuenta = String(h['Stripe-Account']);
+  const estado = enCuenta[cuenta];
+  const noExiste = () => respuestaStripe(404, { error: { type: 'invalid_request_error', code: 'resource_missing', message: 'No such customer' } });
+  const borrado = { id: 'cus_prueba', object: 'customer', deleted: true };
+  if (metodo === 'DELETE') {
+    if (estado !== 'vivo') return noExiste();
+    enCuenta[cuenta] = 'borrado';
+    return respuestaStripe(200, borrado);
+  }
+  if (fallaLaConsulta) return respuestaStripe(400, { error: { type: 'invalid_request_error', message: 'fallo simulado' } });
+  if (!estado) return noExiste();
+  return respuestaStripe(200, estado === 'borrado' ? borrado : { id: 'cus_prueba', object: 'customer' });
+};
+
+type Pendiente = { tercero: string; ref: string; cuenta: string | null; motivo: string; en: string };
+const anotado = (cuenta: string | null): Pendiente => ({ tercero: 'stripe_customer', ref: 'cus_prueba', cuenta, motivo: 'x', en: '2027-01-01T00:00:00Z' });
+let previos: Pendiente[] = [];
+let cuentas: { stripe_account_id: string | null; stripe_account_id_anterior: string | null };
+let yaSuprimida: boolean;
+let guardado: { terceros_pendientes: Pendiente[] } | undefined;
+const responder = (cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'content-type': 'application/json' } });
+
+function filas(tabla: string, q: URLSearchParams): unknown[] {
+  switch (tabla) {
+    case 'studios': return q.get('exigir_doble_factor') ? [] : [{ id: ESTUDIO, nombre: 'Estudio de prueba', ...cuentas }];
+    case 'socios': return [{ id: 'socia-1', studio_id: ESTUDIO, borrado_en: yaSuprimida ? '2027-01-01T00:00:00Z' : null, auth_user_id: null, stripe_customer_id: yaSuprimida ? null : 'cus_prueba' }];
+    case 'supresiones': return [{ terceros_pendientes: previos }];
+    default: return [];
+  }
+}
+
+globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
+  const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+  assert.equal(url.hostname, new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname, `petición no prevista a ${url.hostname}`);
+  if (url.pathname.startsWith('/auth/v1/user')) return responder({ id: USUARIA, email: 'duena@estudio-prueba.es', role: 'authenticated', aud: 'authenticated', factors: [] });
+  if (url.pathname.startsWith('/auth/')) return responder({ keys: [] });
+  if (url.pathname.startsWith('/storage/') || url.pathname.startsWith('/rest/v1/rpc/')) return responder([]);
+  const tabla = url.pathname.replace('/rest/v1/', '');
+  if (tabla === 'supresiones' && init.method === 'PATCH') { guardado = JSON.parse(String(init.body)); return responder([]); }
+  const r = filas(tabla, url.searchParams);
+  // `maybeSingle`/`single` piden un objeto, no una lista.
+  return responder(new Headers(init.headers).get('accept')?.includes('pgrst.object') ? r[0] : r);
+}) as typeof fetch;
+
+type Escenario = {
+  suprimida: boolean; actual: string | null; anterior?: string | null;
+  cliente: Record<string, 'vivo' | 'borrado'>; pendiente?: Pendiente; fallaLaConsulta?: boolean;
+};
+
+async function borrar(escenario: Escenario) {
+  cuentas = { stripe_account_id: escenario.actual, stripe_account_id_anterior: escenario.anterior ?? null };
+  yaSuprimida = escenario.suprimida;
+  previos = [escenario.pendiente ?? anotado('acct_a')];
+  enCuenta = { ...escenario.cliente };
+  fallaLaConsulta = escenario.fallaLaConsulta ?? false;
+  aStripe.length = 0;
+  guardado = undefined;
+  const { POST } = await import('@/app/api/socios/eliminar/route');
+  const { NextRequest } = await import('next/server');
+  const res = await POST(new NextRequest('https://tentare.test/api/socios/eliminar', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ socioId: 'socia-1' }),
+  }));
+  const cuerpo = await res.json() as { completa: boolean };
+  assert.equal(res.status, 200, JSON.stringify(cuerpo));
+  return { completa: cuerpo.completa, pendientes: (guardado as { terceros_pendientes: Pendiente[] } | undefined)?.terceros_pendientes ?? [] };
+}
+
+function quedaPendiente(r: { completa: boolean; pendientes: Pendiente[] }, cuenta: string | null) {
+  assert.equal(r.completa, false);
+  assert.deepEqual(r.pendientes.map((p) => [p.ref, p.cuenta]), [['cus_prueba', cuenta]]);
+  assert.equal(enCuenta.acct_a, 'vivo');
+}
+
+test('borrar el cliente de Stripe: la cuenta del estudio viaja como cabecera y no queda nada pendiente', async () => {
+  const r = await borrar({ suprimida: true, actual: 'acct_a', cliente: { acct_a: 'vivo' } });
+  assert.equal(r.completa, true);
+  assert.deepEqual(r.pendientes, []);
+  assert.equal(aStripe.length, 1);
+  assert.equal(aStripe[0].metodo, 'DELETE');
+  assert.equal(aStripe[0].ruta, '/v1/customers/cus_prueba');
+  assert.equal(aStripe[0].cabeceras['Stripe-Account'], 'acct_a');
+});
+
+for (const suprimida of [false, true]) {
+  const via = suprimida ? 'repetición' : 'borrado nuevo';
+
+  test(`ya borrado en su cuenta: se confirma con una consulta y cuenta como borrado (${via})`, async () => {
+    const r = await borrar({ suprimida, actual: 'acct_a', cliente: { acct_a: 'borrado' } });
+    assert.equal(r.completa, true);
+    assert.deepEqual(aStripe.map((p) => [p.metodo, p.cabeceras['Stripe-Account']]), [['DELETE', 'acct_a'], ['GET', 'acct_a']]);
+  });
+
+  for (const [caso, cuentasEstudio] of Object.entries({
+    'cambió de cuenta': { actual: 'acct_b', anterior: 'acct_a' },
+    'cambió y reconectó la nueva': { actual: 'acct_b', anterior: 'acct_b' },
+    'se conectó otra encima': { actual: 'acct_b', anterior: null },
+  })) {
+    test(`el cliente está en otra cuenta: queda pendiente sin cuenta anotada, ${caso} (${via})`, async () => {
+      const pendiente = anotado(suprimida ? 'acct_b' : null);
+      quedaPendiente(await borrar({ suprimida, ...cuentasEstudio, pendiente, cliente: { acct_a: 'vivo' } }), null);
+    });
+  }
+}
+
+test('un pendiente sin cuenta se completa cuando el estudio vuelve a la cuenta del cliente', async () => {
+  const primero = await borrar({ suprimida: false, actual: 'acct_b', anterior: 'acct_a', cliente: { acct_a: 'vivo' } });
+  quedaPendiente(primero, null);
+  const despues = await borrar({ suprimida: true, actual: 'acct_a', anterior: 'acct_b', pendiente: primero.pendientes[0], cliente: { acct_a: 'vivo' } });
+  assert.equal(despues.completa, true);
+  assert.equal(enCuenta.acct_a, 'borrado');
+});
+
+test('si la consulta falla, queda pendiente como cualquier fallo', async () => {
+  quedaPendiente(await borrar({ suprimida: true, actual: 'acct_b', pendiente: anotado('acct_b'), cliente: { acct_a: 'vivo' }, fallaLaConsulta: true }), 'acct_b');
+});
+
+test('desconectado: un pendiente anotado con la cuenta anterior no se da por borrado sin confirmarlo', async () => {
+  quedaPendiente(await borrar({ suprimida: true, actual: null, anterior: 'acct_b', pendiente: anotado('acct_b'), cliente: { acct_a: 'vivo' } }), null);
+});

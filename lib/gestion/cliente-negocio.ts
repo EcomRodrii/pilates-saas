@@ -6,9 +6,8 @@
 // espera una decisión, por las del panel, que ya deciden por rol qué manda a cada quien: aquí no se repite nada.
 // Todo esto lleva importes o nombres: no se guarda en el dispositivo.
 
-import { comprobar, ErrorGestion, leerAgenda, llamar, post, type ClaseGestion, type SesionGestion } from '@/lib/gestion/cliente';
+import { arrancarEnOtraSede, comprobar, ErrorGestion, leerAgenda, llamar, llamarAlGuardar, post, type ClaseGestion, type SesionGestion } from '@/lib/gestion/cliente';
 import { quienCubre, type Candidata, type FilaRanking, type QuienCubre } from '@/lib/gestion/cubrir-reglas';
-import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 import type { CobrosNegocio, InformesNegocio, PortadaNegocio } from '@/lib/gestion/negocio-reglas';
 import type { MiembroCompleto } from '@/lib/equipo-tarjetas';
 import type { EstadoEstudio, LineaEstado } from '@/lib/estado-estudio';
@@ -25,7 +24,7 @@ async function negocio<T>(s: SesionGestion, que: 'portada' | 'cobros' | 'informe
   const d = await res.json() as T & { studioId: string };
   // La sede activa es de la persona, no del móvil: si la cambió en el ordenador, este dinero ya es de la otra.
   // Antes que enseñarlo con el nombre equivocado, Manager arranca de nuevo; mientras, la pantalla sigue cargando.
-  if (d.studioId !== s.studioId) { window.location.assign(INICIO_MANAGER); return new Promise<never>(() => {}); }
+  if (d.studioId !== s.studioId) return arrancarEnOtraSede();
   return d;
 }
 export const leerPortada = (s: SesionGestion) => negocio<PortadaNegocio>(s, 'portada');
@@ -105,7 +104,7 @@ const SIN_RESPUESTA = 'Se ha cortado antes de saber si se ha confirmado. Si la c
  */
 export async function confirmarSustituta(sustitucionId: string, instructorId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const res = await llamar('/api/sustituciones', { method: 'PATCH', body: JSON.stringify({ action: 'confirmar', sustitucionId, instructorId }) });
+    const res = await llamarAlGuardar('/api/sustituciones', { method: 'PATCH', body: JSON.stringify({ action: 'confirmar', sustitucionId, instructorId }) });
     if (res.ok) return { ok: true };
     if (res.status >= 500) return { ok: false, error: SIN_RESPUESTA };
     const d = await res.json().catch(() => null) as { error?: string } | null;

@@ -19,7 +19,7 @@ import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import {
   claveCheckoutRecibo, claveTrasSesion, decidirSesionCheckout, exigirSesionLeidaOEsta, expiraSesionIncrustada,
   MENSAJE_COMPRA_YA_PAGADA, MENSAJE_SESION_PREVIA_SIN_COMPROBAR, queHacerConSesionRepetida, respuestaIncrustada,
-  type PeticionCheckout,
+  salidaDeCadenaLarga, cerrarOtrasDelIntento, type PeticionCheckout,
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
@@ -72,6 +72,7 @@ import { telefonoValido } from '@/lib/csv';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -235,6 +236,10 @@ export async function POST(req: NextRequest) {
   if (!body?.studioId) {
     return conCorsWidget(req, NextResponse.json({ error: 'Falta el estudio' }, { status: 400 }));
   }
+
+  // Con el modo de prueba activado, por aquí no sale dinero real.
+  const enPrueba = await bloqueoPorModoPrueba(admin, body.studioId);
+  if (enPrueba) return conCorsWidget(req, NextResponse.json({ error: enPrueba }, { status: 409 }));
   const incrustado = body.modo === 'incrustado';
   // P16: el checkout incrustado se monta en el navegador con la publicable: las dos claves del mismo modo.
   if (incrustado && !comprobarParDeClaves().ok) {
@@ -1219,21 +1224,64 @@ export async function POST(req: NextRequest) {
     // ¿La creó ESTA petición, o es la repetición de otra con la misma clave?
     let creadaAqui = !esRespuestaRepetida(session);
     let claveActual = claveSesion;
-    for (let vuelta = 0; !creadaAqui && claveActual && vuelta < 4; vuelta++) {
+    // Cada vuelta salta UNA sesión ya cerrada de este intento. Con clase concreta la clave no lleva el minuto: un tope
+    // corto dejaba la compra en 503 mientras Stripe recordara las claves (I-082). El camino normal no da ninguna.
+    const MAX_VUELTAS = 20;
+    for (let vuelta = 0; !creadaAqui && claveActual && vuelta < MAX_VUELTAS; vuelta++) {
       let actual: Stripe.Checkout.Session | null = null;
       try {
         actual = await stripe.checkout.sessions.retrieve(session.id, undefined, { stripeAccount: studio.stripe_account_id });
       } catch (errActual) {
         console.error('[stripe/checkout] no se pudo mirar la sesión repetida', session.id, errActual);
       }
-      const repetida = queHacerConSesionRepetida(actual);
+      let repetida = queHacerConSesionRepetida(actual);
       if (repetida === 'usar' && actual) { session = actual; break; }
-      if (repetida === 'nueva' && vuelta < 3) {
+      if (repetida === 'nueva' && vuelta < MAX_VUELTAS - 1) {
         // Caducada: este mismo intento necesita otra, con una clave que no la repita.
         claveActual = claveTrasSesion(claveActual, session.id);
         session = await crearSesion(claveActual);
         creadaAqui = !esRespuestaRepetida(session);
         continue;
+      }
+      // Más sesiones cerradas que vueltas (I-082), con clase: en vez de rendirse, la clave sale de todas las cerradas
+      // de esta compra. Si no se pueden ver, se contesta como con cualquier sesión que no se sabe.
+      if (repetida === 'nueva' && claveSesion && !body.reciboId && body.sesionId && body.planId) {
+        const enCuenta = { stripeAccount: studio.stripe_account_id! };
+        const compra = { studioId: body.studioId, sesionId: body.sesionId, planId: body.planId, socioId: socioId ?? null, correo: correoDelPago ?? null };
+        const sesiones = {
+          listar: (filtro: Stripe.Checkout.SessionListParams) => stripe.checkout.sessions.list(filtro, enCuenta),
+          caducar: (id: string) => stripe.checkout.sessions.expire(id, undefined, enCuenta),
+          mirar: (id: string) => stripe.checkout.sessions.retrieve(id, undefined, enCuenta),
+        };
+        const salida = await salidaDeCadenaLarga<Stripe.Checkout.Session>(sesiones.listar, { ...compra, clave: claveSesion }).catch(errLista => {
+          console.error('[stripe/checkout] no se pudieron listar las sesiones cerradas', session.id, errLista);
+          return null;
+        });
+        if (salida && 'pagada' in salida) {
+          actual = salida.pagada;
+          repetida = 'pagada';
+        } else if (salida) {
+          session = await crearSesion(salida.clave);
+          creadaAqui = !esRespuestaRepetida(session);
+          actual = creadaAqui ? session : await sesiones.mirar(session.id).catch(() => null);
+          repetida = queHacerConSesionRepetida(actual);
+          if (repetida === 'usar' && actual) {
+            // El conjunto de cerradas pudo cambiar con una anterior aún abierta: antes de devolver esta, que sea la única.
+            const resto = await cerrarOtrasDelIntento(sesiones, compra, session.id).catch(errResto => {
+              console.error('[stripe/checkout] no se pudieron cerrar las otras sesiones', session.id, errResto);
+              return null;
+            });
+            if (resto === 'libre') { session = actual; break; }
+            const cerrada = await sesiones.caducar(session.id).then(() => true, () => false);
+            // La creó esta petición y lleva la marca de matrícula gratis: su plaza vuelve con la clave de la sesión
+            // (aquí, o con el aviso de caducada si no se cerró), no con la suelta sin clave de abajo.
+            if (creadaAqui) {
+              if (cerrada) await devolverMatriculaDeSesion(session.id);
+              cupoMatriculaReservado = null;
+            }
+            if (resto) { actual = resto.pagada; repetida = 'pagada'; } else repetida = 'no-se-sabe';
+          }
+        }
       }
       // Ya pagada, o sin poder saberlo: ni se devuelve su URL ni se crea otra. La
       // plaza de cupo es la de esa sesión (misma clave): no se suelta. La de

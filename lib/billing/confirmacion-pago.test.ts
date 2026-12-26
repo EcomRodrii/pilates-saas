@@ -156,3 +156,25 @@ test('barrido sin reintentos: si mientras cancela empieza otro cobro o cambia el
     assert.equal(f.stripe_payment_intent_id, (nuevo as { stripe_payment_intent_id?: string }).stripe_payment_intent_id ?? 'pi_1');
   }
 });
+
+// Modo de prueba de Payments: con el plazo parado no se toca nada; al reanudarse, el mismo pago sigue su curso.
+test('barrido: con el plazo parado no se cancela ni se da por impagado, y al reanudarse sí', async () => {
+  const f = { ...recibo(), cobro_off_session_clave: null, stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A' };
+  const stripe = stripeCon('requires_action');
+  let agotados = 0;
+  const barrer = (plazoParado: boolean) => barrerConfirmacionesPendientes(bd(f), stripe as never,
+    { studioId: 's1', cuenta: 'acct', ahoraISO: '2026-03-20', plazoParado }, { confirmar: async () => {}, agotar: async () => { agotados++; } });
+
+  assert.deepEqual(await barrer(true), { confirmados: 0, agotados: 0 });
+  assert.deepEqual([stripe.cancelados.length, agotados, f.stripe_payment_intent_id, f.confirmacion_pendiente_desde], [0, 0, 'pi_1', 'A']);
+
+  assert.deepEqual(await barrer(false), { confirmados: 0, agotados: 1 });
+  assert.deepEqual([stripe.cancelados.length, agotados], [1, 1]);
+});
+
+test('barrido: con el plazo parado, lo que ya se pagó se cierra igual', async () => {
+  const f = { ...recibo(), cobro_off_session_clave: null, stripe_payment_intent_id: 'pi_1', confirmacion_pendiente_desde: 'A' };
+  const res = await barrerConfirmacionesPendientes(bd(f), stripeCon('succeeded') as never,
+    { studioId: 's1', cuenta: 'acct', ahoraISO: '2026-03-20', plazoParado: true }, { confirmar: async () => {}, agotar: async () => {} });
+  assert.deepEqual(res, { confirmados: 1, agotados: 0 });
+});
