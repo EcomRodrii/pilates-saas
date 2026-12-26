@@ -113,3 +113,18 @@ test('filtros del snippet: listas de tipos/instructoras/salas y singulares por i
   // Lista vacía = sin filtro, no "sin resultados".
   assert.equal(construirSlots({ ...base, filtros: { tipos: [] } }).length, 3);
 });
+
+// Se pasa lista desde una hora antes: con «Vino» ya puesto, el horario le volvía a ofrecer a la clienta su propia clase.
+test('la clase en la que ya le han pasado lista sigue siendo suya, y no se puede cancelar', () => {
+  const dePrueba = (estado: Reserva['estado']) => construirSlots({
+    sesiones: [sesion({ id: 'c' })], tiposClase: [tipo()], salas: [], instructores: [],
+    reservas: [{ id: 'r1', studioId: 's1', sesionId: 'c', socioId: 'ana', estado, spotId: null, posicionEspera: null, checkInEn: null, creadoEn: '', origen: 'PORTAL' } as Reserva],
+    spots: [], sustitucionesConfirmadas: [], suscripciones: [], planesTarifa: [],
+    socia: { socioId: 'ana' } as Parameters<typeof construirSlots>[0]['socia'], nowMs: NOW,
+  })[0];
+  const de = (estado: Reserva['estado']) => { const s = dePrueba(estado); return [s.miReservaId, s.miEstado, s.yaHaVenido, s.ocupadas]; };
+  assert.deepEqual(de('CONFIRMADA'), ['r1', 'CONFIRMADA', false, 1]);
+  assert.deepEqual(de('ASISTIDA'), ['r1', 'CONFIRMADA', true, 1]);
+  assert.deepEqual(de('LISTA_ESPERA'), ['r1', 'LISTA_ESPERA', false, 0]);
+  assert.deepEqual(de('CANCELADA'), [null, null, false, 0]);
+});

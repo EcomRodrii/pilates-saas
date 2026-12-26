@@ -90,6 +90,8 @@ export interface ReservaSlot {
   spotsOcupados: string[];    // ids de spot ya ocupados
   miReservaId: string | null; // reserva propia activa (si la hay)
   miEstado: 'CONFIRMADA' | 'LISTA_ESPERA' | null;
+  /** Ya le han pasado lista (se puede desde una hora antes): sigue siendo su clase, pero ya no se cancela. */
+  yaHaVenido?: boolean;
   /**
    * Fase 5 (Booking Engine): plazo para aceptar una plaza liberada de lista
    * de espera (`reservas.oferta_expira_en`, migr `20260731130000`). `null`/
@@ -1946,7 +1948,7 @@ function BookingSheet({
       {resultado === 'CONFIRMADA' && <Banner t={t} tipo="ok" texto="¡Reserva confirmada! Te esperamos en clase." />}
       {resultado === 'LISTA_ESPERA' && <Banner t={t} tipo="warn" texto={`Estás en lista de espera. ${avisoApuntada ?? 'Te avisaremos si se libera una plaza.'}`} />}
       {resultado === 'CANCELADA' && <Banner t={t} tipo="warn" texto="Reserva cancelada." />}
-      {!resultado && yaReservada && <Banner t={t} tipo="ok" texto="Ya tienes esta clase reservada." />}
+      {!resultado && yaReservada && <Banner t={t} tipo="ok" texto={slot.yaHaVenido ? 'Tu estudio ya ha anotado que has venido.' : 'Ya tienes esta clase reservada.'} />}
       {!resultado && enEspera && !hayOferta && <Banner t={t} tipo="warn" texto="Estás en lista de espera para esta clase." />}
       {!resultado && aunNoAbre && <Banner t={t} tipo="warn" texto={`La reserva de esta clase se abre ${cuandoSeAbre(new Date(aunNoAbre), new Date())}.`} />}
       {avisoRequisitoCompra && !tieneReserva && (
@@ -1960,7 +1962,7 @@ function BookingSheet({
           </a>
         </p>
       )}
-      <button
+      {!slot.yaHaVenido && <button
         type="button"
         onClick={esCancelar ? onCancelar : onReservar}
         disabled={resultado === 'CANCELADA' || enviando || !!aunNoAbre || cobertura.comprobando || !!cobertura.rechazo}
@@ -1984,7 +1986,7 @@ function BookingSheet({
           <span aria-hidden className="animate-spin" style={{ width: 14, height: 14, borderRadius: 999, border: '2px solid currentColor', borderTopColor: 'transparent', opacity: 0.85, flexShrink: 0 }} />
         )}
         {resultado === 'CANCELADA' ? 'Cancelada' : enviando ? 'Un momento…' : aunNoAbre ? etiquetaSeAbre(aunNoAbre) : label}
-      </button>
+      </button>}
     </>
   );
 
