@@ -50,3 +50,5 @@ Sustituye a la sección actual «Probar un pago» (dos cargos fijos de 59 €).
 - El pedido lo crea `POST /api/payments/sandbox/pedido`. El resultado se ve en Tentare Payments cuando llega el
   webhook: hasta que esté desplegado y configurado, queda «Sin confirmar».
 - Los cobros SEPA por remesa y los pagos en efectivo no pasan por Stripe y el modo no los toca.
+- Con el modo activo se para el plazo de los pagos por confirmar; al apagarlo vuelve a contar entero (7 días).
+- Pendiente: aviso visible fuera de Configuración. Hoy solo se ve en Tentare Payments.

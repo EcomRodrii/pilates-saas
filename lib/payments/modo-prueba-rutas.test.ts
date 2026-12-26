@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { bloqueoPorModoPrueba } from "./modo-prueba.ts";
+import { bloqueoPorModoPrueba, plazoParadoPorPrueba } from "./modo-prueba.ts";
 
 // Ni cobros a alumnas: la suscripción de Tentare, sus packs y los pagos con la clave de prueba de Payments.
 const NO_COBRAN_A_ALUMNAS = [/^app\/api\/billing\//, /^lib\/billing\/mi-suscripcion\//, /^lib\/asistente\//, /^app\/api\/payments\/sandbox\//, /stripe-mock-arnes/, /^lib\/payments\/pago-prueba\.ts$/];
@@ -29,9 +29,26 @@ test("todo fichero que abre un cobro a una alumna mira el modo de prueba", () =>
 });
 
 test("con el modo activado, o sin poder leerlo, no se cobra", async () => {
+  const si = () => true;
   const admin = (respuesta: unknown) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => respuesta }) }) }) }) as never;
-  assert.equal(await bloqueoPorModoPrueba(admin({ data: { pagos_modo_prueba: false }, error: null }), "s"), null);
-  assert.ok(await bloqueoPorModoPrueba(admin({ data: { pagos_modo_prueba: true }, error: null }), "s"));
-  assert.ok(await bloqueoPorModoPrueba(admin({ data: null, error: { message: "caída" } }), "s"));
-  assert.equal(await bloqueoPorModoPrueba(admin({ data: null, error: { code: "42703" } }), "s"), null);
+  assert.equal(await bloqueoPorModoPrueba(admin({ data: { pagos_modo_prueba: false }, error: null }), "s", si), null);
+  assert.ok(await bloqueoPorModoPrueba(admin({ data: { pagos_modo_prueba: true }, error: null }), "s", si));
+  assert.ok(await bloqueoPorModoPrueba(admin({ data: null, error: { message: "caída" } }), "s", si));
+  assert.equal(await bloqueoPorModoPrueba(admin({ data: null, error: { code: "42703" } }), "s", si), null);
+});
+
+// Estos dos no abren el cobro con Stripe, así que el barrido de arriba no los ve.
+test("tampoco se crea una renovación pendiente ni se entrega un pago por confirmar", () => {
+  for (const f of ["app/api/public/renovar-plan/route.ts", "app/api/public/recibo/confirmar-pago/route.ts"])
+    assert.ok(readFileSync(f, "utf8").includes("await bloqueoPorModoPrueba("), f);
+});
+
+test("el plazo de un pago por confirmar se para con el modo y vuelve entero al apagarlo", async () => {
+  const admin = (data: unknown) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error: null }) }) }) }) }) as never;
+  const parado = (activo: boolean, cambiado: string | null) =>
+    plazoParadoPorPrueba(admin({ pagos_modo_prueba: activo, pagos_modo_prueba_cambiado_en: cambiado }), "s", "2026-12-26T10:00:00Z", () => true);
+  assert.equal(await parado(true, "2026-12-01T00:00:00Z"), true);
+  assert.equal(await parado(false, "2026-12-25T00:00:00Z"), true);
+  assert.equal(await parado(false, "2026-12-01T00:00:00Z"), false);
+  assert.equal(await parado(false, null), false);
 });

@@ -16,6 +16,7 @@ import { registrarFalloCobro, confirmarCobroExitoso } from '@/lib/billing/dunnin
 import { barrerConfirmacionesPendientes } from '@/lib/billing/confirmacion-pago';
 import { guardarCaducidadTarjeta } from '@/lib/billing/caducidad-tarjeta';
 import { dunningPuedeCobrarPenalizacion, penalizacionDelRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
+import { plazoParadoPorPrueba } from '@/lib/payments/modo-prueba';
 import {
   desprogramarReciboDePenalizacion, leerPenalizacionDelRecibo, seguirPenalizacionAlRecibo,
 } from '@/lib/billing/penalizacion-recibo-server';
@@ -82,6 +83,7 @@ export const procesarDunningEstudio = inngest.createFunction(
       const { data: studio } = await admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle();
       return barrerConfirmacionesPendientes(admin, stripe, {
         studioId, ahoraISO: nowISO, cuenta: (studio?.stripe_account_id as string | null) ?? null,
+        plazoParado: await plazoParadoPorPrueba(admin, studioId, nowISO),
       }, {
         confirmar: (p) => confirmarCobroExitoso({ admin, ...p, metodo: 'TARJETA', fuente: 'conciliador' }),
         agotar: (p) => registrarFalloCobro({ admin, ...p, esSepa: false, agotado: true }),

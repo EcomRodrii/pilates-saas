@@ -10,6 +10,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
 import { ventaCajaConPlanSinEntregar } from '@/lib/billing/primer-plan';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 import {
   bloqueoRenovacionCuota, CODIGO_RENOVACION_COBRANDOSE, elegirSuscripcionARenovar, MENSAJE_RENOVACION_COBRANDOSE, planSeRenueva,
   reciboPrevioDeRenovacion, renovacionPorLaAlumna, renovacionQuePagaElla,
@@ -200,6 +201,9 @@ export async function POST(req: NextRequest) {
     const id = cicloEsMensual
       ? `rec-renov-${sus.id}-${hoy.slice(0, 7)}`
       : `rec-renov-${sus.id}-${hoy}`;
+    // Con el modo de prueba no se crea la renovación: sin pago abierto, el cobro diario la cobraría sola al apagarlo.
+    const enPrueba = await bloqueoPorModoPrueba(admin, body.studioId);
+    if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
     const { error: insErr } = await admin.from('recibos').insert({
       id, studio_id: body.studioId, socio_id: socioId, suscripcion_id: sus.id,
       concepto: `Renovación ${plan.nombre}`, importe: plan.precio, estado: 'PENDIENTE',

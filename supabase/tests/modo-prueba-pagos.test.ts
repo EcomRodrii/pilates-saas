@@ -59,14 +59,14 @@ test('activar y salir del modo solo afecta a ese estudio', async () => {
   const b = await crearStudioConPropietaria(admin);
   const poner = (activo: boolean) => admin.from('studios').update({ pagos_modo_prueba: activo }).eq('id', a.studioId);
   try {
-    assert.equal(await bloqueoPorModoPrueba(admin, a.studioId), null);
+    assert.equal(await bloqueoPorModoPrueba(admin, a.studioId, () => true), null);
     assert.ok(!(await poner(true)).error);
-    assert.ok(await bloqueoPorModoPrueba(admin, a.studioId));
-    assert.equal(await bloqueoPorModoPrueba(admin, b.studioId), null);
+    assert.ok(await bloqueoPorModoPrueba(admin, a.studioId, () => true));
+    assert.equal(await bloqueoPorModoPrueba(admin, b.studioId, () => true), null);
     const ajena = await b.comoPropietaria.from('studios').update({ pagos_modo_prueba: false }).eq('id', a.studioId).select('id');
     assert.ok(ajena.error || ajena.data.length === 0, 'otra propietaria no lo apaga');
     assert.ok(!(await poner(false)).error);
-    assert.equal(await bloqueoPorModoPrueba(admin, a.studioId), null);
+    assert.equal(await bloqueoPorModoPrueba(admin, a.studioId, () => true), null);
   } finally {
     await limpiarFixtures(admin, [a, b]);
   }

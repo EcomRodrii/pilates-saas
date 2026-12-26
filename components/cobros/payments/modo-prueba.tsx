@@ -42,7 +42,7 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
   }
 
   return (
-    <div className="space-y-3 border-t border-border pt-5">
+    <div className="mt-4 space-y-3 rounded-2xl border border-border bg-card p-5">
       <h3 className="font-medium">Modo de prueba</h3>
       <label className="flex min-h-11 items-start gap-3 text-sm">
         <input
@@ -56,7 +56,8 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
           <span className="block font-medium">Activar modo de prueba</span>
           <span className="block text-muted-foreground">
             Prueba el pago de tus tarifas con tarjetas de prueba. Mientras esté activado no se hace ningún cobro real:
-            tus alumnas no pueden pagar con tarjeta ni Bizum, y las renovaciones esperan.
+            tus alumnas no pueden pagar con tarjeta ni Bizum, y las renovaciones esperan: las que venzan se cobran al
+            desactivarlo. Un pago que ya estuviera abierto antes de activarlo sigue siendo real.
           </span>
         </span>
       </label>

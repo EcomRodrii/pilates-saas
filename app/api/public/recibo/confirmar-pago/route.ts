@@ -8,6 +8,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
 import { pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import { cancelarPagoPorConfirmar, PI_CON_DINERO } from '@/lib/billing/confirmacion-pago';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
 // «Confirmar pago»: entrega a la titular el MISMO PaymentIntent que el banco pidió confirmar.
 // Nunca crea un cobro ni marca nada pagado: eso lo dice el webhook. Con `otraTarjeta`, cancela
@@ -76,6 +77,9 @@ export async function POST(req: NextRequest) {
       if (r !== 'CANCELADO') return NextResponse.json({ error: 'No hemos podido preparar el pago. Inténtalo en un momento.' }, { status: 503 });
       return soltar();
     }
+    // Entregar el secreto es dejar que se cobre de verdad.
+    const enPrueba = await bloqueoPorModoPrueba(admin, studioId);
+    if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
     return NextResponse.json({ estado: 'confirmar', clientSecret: pi.client_secret, paymentMethodId });
   } catch (err) {
     return errorInterno('public/recibo/confirmar-pago', err, 'No hemos podido preparar el pago. Inténtalo en un momento.');
