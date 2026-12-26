@@ -100,9 +100,21 @@ export interface DatosDonde {
 
 export type ErroresDonde = Partial<Record<keyof DatosDonde, string>>;
 
-/** Lo que falta o no vale, campo a campo, con el mensaje que se enseña debajo. Vacío = se puede guardar. */
-export function erroresDonde(d: DatosDonde): ErroresDonde {
+/**
+ * Lo que falta o no vale, campo a campo, con el mensaje que se enseña debajo. Vacío = se puede guardar.
+ *
+ * Con `direccionOpcional` (la piel nueva del alta: decisión del fundador, 26-dic-2026) solo hace falta el
+ * nombre: la dirección se puede dejar para luego. Un código postal a medias o que no existe sigue sin valer.
+ */
+export function erroresDonde(d: DatosDonde, { direccionOpcional = false }: { direccionOpcional?: boolean } = {}): ErroresDonde {
   const e: ErroresDonde = {};
+  if (direccionOpcional) {
+    if (!d.nombre.trim()) e.nombre = 'Escribe tu nombre: es para saludarte y para tu perfil.';
+    const cp = d.codigoPostal.replace(/\s/g, '');
+    if (cp && !/^\d{5}$/.test(cp)) e.codigoPostal = 'El código postal tiene 5 cifras. Si no, déjalo vacío.';
+    else if (cp && !provinciaDeCp(cp)) e.codigoPostal = 'Ese código postal no es de ninguna provincia. Revísalo o déjalo vacío.';
+    return e;
+  }
   if (!d.nombre.trim()) e.nombre = 'Escribe tu nombre: así te saludamos.';
   if (!d.direccion.trim()) e.direccion = 'Escribe la calle y el número: es lo que verán tus clientes.';
   if (!provinciaDeCp(d.codigoPostal)) e.codigoPostal = 'Escribe los cinco números de tu código postal.';
@@ -285,19 +297,34 @@ function minutosDe(hhmm: string): number | null {
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
 }
 
+/**
+ * El horario en una frase: «Abres de lunes a sábado, de 7:00 a 22:00.» Con tres días seguidos o más se
+ * dice el tramo; con menos, uno a uno. Sin días o sin horas que valgan, `null`.
+ */
+export function fraseHorario(dias: readonly boolean[], franja: { apertura: string; cierre: string } | null): string | null {
+  const abre = DIAS_ALTA.map((_, i) => i).filter(i => dias[i]);
+  if (!abre.length || !franja) return null;
+  const nombre = (i: number) => DIAS_ALTA[i].nombre.toLowerCase();
+  const [primero, ultimo] = [abre[0], abre[abre.length - 1]];
+  const cuales = abre.length === 7
+    ? 'todos los días'
+    : abre.length > 2 && ultimo - primero === abre.length - 1
+      ? `de ${nombre(primero)} a ${nombre(ultimo)}`
+      : abre.map(nombre).join(', ').replace(/, ([^,]*)$/, ' y $1');
+  const hora = (h: string) => aHoraCorta(h).replace(/^0/, '');
+  return `Abres ${cuales}, de ${hora(franja.apertura)} a ${hora(franja.cierre)}.`;
+}
+
 // ── El embudo ────────────────────────────────────────────────────────────────
 
 /**
  * ¿Está «Tu estudio» guardado de verdad? Lo mira el SERVIDOR antes de apuntar
  * `config_completada` en el embudo (app/api/alta/paso): se mide lo que hay en la
- * base de datos, no lo que dice la pantalla. Dirección completa y las siete
- * filas del horario por día (un estudio nuevo no las tiene hasta guardarlas).
+ * base de datos, no lo que dice la pantalla: las siete filas del horario por
+ * día, que un estudio nuevo no tiene hasta guardarlas y es lo último de «Tu
+ * estudio». La dirección ya no cuenta: es opcional (26-dic-2026), y exigirla
+ * apuntaría como atascado a quien la dejó para luego y siguió.
  */
-export function tuEstudioGuardado(f: {
-  direccion: string | null | undefined;
-  codigoPostal: string | null | undefined;
-  ciudad: string | null | undefined;
-  filasHorario: number;
-}): boolean {
-  return !!f.direccion?.trim() && !!provinciaDeCp(f.codigoPostal) && !!f.ciudad?.trim() && f.filasHorario >= 7;
+export function tuEstudioGuardado(f: { filasHorario: number }): boolean {
+  return f.filasHorario >= 7;
 }

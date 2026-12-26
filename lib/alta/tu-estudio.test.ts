@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DIAS_ALTA, DIAS_POR_DEFECTO, HORARIOS_ALTA, PRECIO_CADENA_MES,
-  aHoraBd, aHoraCorta, diasDe, erroresCuando, erroresDonde, esCanarias, etiquetaCuando, etiquetaDonde, filasHorario,
+  aHoraBd, aHoraCorta, diasDe, erroresCuando, erroresDonde, esCanarias, etiquetaCuando, etiquetaDonde, filasHorario, fraseHorario,
   franjaDe, horarioGuardado, horarioIdDe, horarioOtroValido, limpiarDonde, lineaDireccion, onbCentrosDe, otrasSedes,
   horasDeLaFranja, restoDeSedes, semanaPrevista, sedesDeOnbCentros, textoProvincia, tituloDonde, tuEstudioGuardado,
   type Sedes,
@@ -162,11 +162,30 @@ test('las filas de la semana vacía salen de la franja, en horas enteras', () =>
   assert.equal(horasDeLaFranja(null), null);
 });
 
-test('el embudo solo apunta «Tu estudio» con la dirección y el horario por día guardados', () => {
-  const bien = { direccion: 'Calle Mayor 1', codigoPostal: '28003', ciudad: 'Madrid', filasHorario: 7 };
-  assert.equal(tuEstudioGuardado(bien), true);
-  assert.equal(tuEstudioGuardado({ ...bien, filasHorario: 0 }), false, 'un estudio nuevo no tiene filas hasta guardarlas');
-  assert.equal(tuEstudioGuardado({ ...bien, direccion: '  ' }), false);
-  assert.equal(tuEstudioGuardado({ ...bien, codigoPostal: null }), false);
-  assert.equal(tuEstudioGuardado({ ...bien, ciudad: undefined }), false);
+test('el embudo solo apunta «Tu estudio» con el horario por día guardado; la dirección es opcional', () => {
+  assert.equal(tuEstudioGuardado({ filasHorario: 7 }), true);
+  assert.equal(tuEstudioGuardado({ filasHorario: 0 }), false, 'un estudio nuevo no tiene filas hasta guardarlas');
+  assert.equal(tuEstudioGuardado({ filasHorario: 6 }), false);
+});
+
+test('la dirección opcional: solo hace falta el nombre, y un código postal a medias sigue sin valer', () => {
+  const nada = { nombre: 'Lucía', direccion: '', codigoPostal: '', ciudad: '' };
+  const opcional = { direccionOpcional: true };
+  assert.deepEqual(erroresDonde(nada, opcional), {});
+  assert.deepEqual(Object.keys(erroresDonde({ ...nada, nombre: ' ' }, opcional)), ['nombre']);
+  assert.match(erroresDonde({ ...nada, codigoPostal: '2801' }, opcional).codigoPostal ?? '', /5 cifras/);
+  assert.match(erroresDonde({ ...nada, codigoPostal: '99999' }, opcional).codigoPostal ?? '', /ninguna provincia/);
+  assert.deepEqual(erroresDonde({ ...nada, codigoPostal: ' 28 012 ' }, opcional), {});
+});
+
+test('el horario en una frase: el tramo con tres días seguidos o más, y uno a uno si no', () => {
+  const f = { apertura: '07:00', cierre: '22:00' };
+  const d = (s: string) => [...s].map(x => x === '1');
+  assert.equal(fraseHorario(d('1111110'), f), 'Abres de lunes a sábado, de 7:00 a 22:00.');
+  assert.equal(fraseHorario(d('1111111'), f), 'Abres todos los días, de 7:00 a 22:00.');
+  assert.equal(fraseHorario(d('1010100'), { apertura: '09:30', cierre: '13:00' }), 'Abres lunes, miércoles y viernes, de 9:30 a 13:00.');
+  assert.equal(fraseHorario(d('0000011'), f), 'Abres sábado y domingo, de 7:00 a 22:00.');
+  assert.equal(fraseHorario(d('0100000'), f), 'Abres martes, de 7:00 a 22:00.');
+  assert.equal(fraseHorario(d('0000000'), f), null);
+  assert.equal(fraseHorario(d('1111110'), null), null);
 });

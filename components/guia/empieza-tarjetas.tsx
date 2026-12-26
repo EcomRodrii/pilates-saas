@@ -3,7 +3,7 @@
 // «Pon en marcha tu estudio» en el Inicio, como «Empieza a crear la tienda» del admin de Shopify (22-nov-2026): sin
 // marco alrededor, sin X, directamente bajo el compositor y con las tarjetas de siempre (`TarjetasDeArranque`). Mismas
 // tareas, mismos datos y mismo «hecho» (`usePonEnMarcha`): solo cambia que ya no se esconde por haberla cerrado una vez.
-// Desaparece cuando de verdad no queda nada (las cinco tareas y los opcionales hechos), no antes.
+// Desaparece cuando de verdad no queda nada (las seis tareas y los opcionales hechos), no antes.
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';

@@ -62,13 +62,13 @@ test('los textos caben: título corto con verbo y una sola línea de para qué',
 // ─── «Pon en marcha tu estudio» del alta nueva (PR-5) ───────────────────────
 
 const RECIEN: DatosAltaNueva = {
-  claseReservable: false, enlaceCompartido: false, alumnas: false, primeraReserva: false,
+  sala: false, claseReservable: false, enlaceCompartido: false, alumnas: false, primeraReserva: false,
   marca: false, stripe: false, fiscales: false, equipo: false, sedes: null,
 };
 
-test('alta nueva: cinco tareas en el orden del valor, con los textos de la maqueta', () => {
+test('alta nueva: seis tareas en el orden del valor, con la sala antes que la clase', () => {
   assert.deepEqual(TAREAS_ALTA_NUEVA.map(t => t.titulo), [
-    'Crea tu cuenta', 'Crea tu primera clase', 'Comparte el enlace de tu app', 'Trae a tus clientes', 'Recibe tu primera reserva',
+    'Crea tu cuenta', 'Crea tu sala', 'Crea tu primera clase', 'Comparte el enlace de tu app', 'Trae a tus clientes', 'Recibe tu primera reserva',
   ]);
   // La primera clase va a «Tu primera clase» del PR-4, no a Configuración.
   const clase = TAREAS_ALTA_NUEVA.find(t => t.id === 'primera-clase')!;
@@ -79,55 +79,68 @@ test('alta nueva: cinco tareas en el orden del valor, con los textos de la maque
   assert.equal(TAREAS_ALTA_NUEVA.find(t => t.id === 'primera-reserva')!.accion, undefined);
 });
 
-test('alta nueva: recién llegada, la cuenta hecha, «Paso 2 de 5» y la primera clase es la que se ofrece', () => {
+test('alta nueva: recién llegada, la cuenta hecha, «Paso 2 de 6» y la sala es la que se ofrece', () => {
   const p = primerosPasosAltaNueva(RECIEN);
-  assert.equal(p.total, 5);
+  assert.equal(p.total, 6);
   assert.equal(p.hechas, 1);
-  assert.equal(p.paso, 'Paso 2 de 5');
+  assert.equal(p.paso, 'Paso 2 de 6');
   assert.equal(p.queda, 'Ya casi está: unos 10 minutos');
-  assert.equal(p.corto, '1/5');
-  assert.equal(p.ahora?.id, 'primera-clase');
-  assert.deepEqual(p.tareas.map(t => t.estado), ['hecha', 'ahora', 'pendiente', 'pendiente', 'pendiente']);
+  assert.equal(p.corto, '1/6');
+  assert.equal(p.ahora?.id, 'sala');
+  assert.deepEqual(p.tareas.map(t => t.estado), ['hecha', 'ahora', 'pendiente', 'pendiente', 'pendiente', 'pendiente']);
   assert.equal(p.terminada, false);
+});
+
+test('alta nueva: con la sala creada en el alta, se ofrece la primera clase; con clase reservable, la sala está hecha', () => {
+  const p = primerosPasosAltaNueva({ ...RECIEN, sala: true });
+  assert.equal(p.ahora?.id, 'primera-clase');
+  assert.equal(p.paso, 'Paso 3 de 6');
+  assert.equal(primerosPasosAltaNueva({ ...RECIEN, claseReservable: true }).tareas[1].estado, 'hecha');
+});
+
+test('alta nueva: «Trae a tus clientes» lleva a donde dijo que los sube', () => {
+  const accion = (rutaClientes?: string) => primerosPasosAltaNueva({ ...RECIEN, rutaClientes }).tareas.find(t => t.id === 'alumnas')!.accion;
+  assert.deepEqual(accion('/migracion'), { label: 'Importar', href: '/migracion' });
+  assert.deepEqual(accion(), TAREAS_ALTA_NUEVA.find(t => t.id === 'alumnas')!.accion);
 });
 
 test('alta nueva: la primera clase es la RESERVABLE, nunca «tiene un tipo de clase»', () => {
   // Nada en los datos de la lista mira tipos de clase: solo el sí del servidor.
-  assert.equal(primerosPasosAltaNueva(RECIEN).tareas[1].estado, 'ahora');
+  assert.equal(primerosPasosAltaNueva({ ...RECIEN, sala: true }).tareas[2].estado, 'ahora');
   const p = primerosPasosAltaNueva({ ...RECIEN, claseReservable: true });
-  assert.equal(p.tareas[1].estado, 'hecha');
+  assert.equal(p.tareas[2].estado, 'hecha');
   assert.equal(p.ahora?.id, 'compartir', 'al quedar hecha, se ofrece sola la siguiente');
-  assert.equal(p.paso, 'Paso 3 de 5');
+  assert.equal(p.paso, 'Paso 4 de 6');
   assert.equal(p.queda, 'Ya casi está: unos 5 minutos');
 });
 
 test('alta nueva: con clase que aún no se puede reservar, se dice qué falta y se lleva a arreglarlo', () => {
   const aviso = { texto: 'Un cliente nuevo todavía no puede reservar desde tu página: pides bono…', href: '/configuracion?tab=conexiones#integracion-stripe' };
-  const t = primerosPasosAltaNueva({ ...RECIEN, avisoClase: aviso }).tareas[1];
+  const t = primerosPasosAltaNueva({ ...RECIEN, avisoClase: aviso }).tareas[2];
   assert.equal(t.para, aviso.texto);
   assert.deepEqual(t.accion, { label: 'Ver qué falta', href: aviso.href });
   // Con el sí, el aviso no pinta nada.
-  assert.equal(primerosPasosAltaNueva({ ...RECIEN, claseReservable: true, avisoClase: aviso }).tareas[1].para, TAREAS_ALTA_NUEVA[1].para);
+  assert.equal(primerosPasosAltaNueva({ ...RECIEN, claseReservable: true, avisoClase: aviso }).tareas[2].para, TAREAS_ALTA_NUEVA[2].para);
 });
 
 test('alta nueva: «Omitir» ofrece la siguiente sin dar la omitida por hecha', () => {
-  const p = primerosPasosAltaNueva({ ...RECIEN, omitidas: ['primera-clase'] });
+  const p = primerosPasosAltaNueva({ ...RECIEN, omitidas: ['sala', 'primera-clase'] });
   assert.equal(p.ahora?.id, 'compartir');
   const clase = p.tareas.find(t => t.id === 'primera-clase')!;
   assert.equal(clase.estado, 'pendiente');
   assert.equal(clase.omitida, true);
   assert.equal(p.hechas, 1, 'omitir no cuenta como hecha');
   // Lo que se marca solo no se omite: con todo lo demás omitido, se ofrece la primera reserva.
-  const q = primerosPasosAltaNueva({ ...RECIEN, omitidas: ['primera-clase', 'compartir', 'alumnas', 'primera-reserva', 'cuenta'] });
+  const q = primerosPasosAltaNueva({ ...RECIEN, omitidas: ['sala', 'primera-clase', 'compartir', 'alumnas', 'primera-reserva', 'cuenta'] });
   assert.equal(q.ahora?.id, 'primera-reserva');
   // Una omitida que luego se hace, hecha queda.
-  assert.equal(primerosPasosAltaNueva({ ...RECIEN, claseReservable: true, omitidas: ['primera-clase'] }).tareas[1].omitida, false);
+  assert.equal(primerosPasosAltaNueva({ ...RECIEN, claseReservable: true, omitidas: ['primera-clase'] }).tareas[2].omitida, false);
 });
 
-test('alta nueva: las cinco hechas = «Tu estudio está en marcha», y los opcionales no cuentan', () => {
+test('alta nueva: las seis hechas = «Tu estudio está en marcha», y los opcionales no cuentan', () => {
   const p = primerosPasosAltaNueva({ ...RECIEN, claseReservable: true, enlaceCompartido: true, alumnas: true, primeraReserva: true });
   assert.equal(p.terminada, true);
-  assert.equal(p.paso, '5 de 5 hechos');
+  assert.equal(p.paso, '6 de 6 hechos');
   assert.equal(p.queda, 'Tu estudio está en marcha');
   assert.equal(p.ahora, null);
   assert.equal(p.opcionalesHechos, 0);

@@ -40,20 +40,27 @@ export const LINEA_DE_PASOS: readonly PasoDeLaLinea[] = [
  * primeros pasos», la introducción breve de lo que viene en el panel, la última:
  * con el alta ya hecha (la línea, entera).
  */
-export const PANTALLAS_ALTA = ['estudio', 'horario', 'importar', 'marca', 'foco', 'pasos'] as const;
-export type PantallaAlta = (typeof PANTALLAS_ALTA)[number];
+export const PANTALLAS_ALTA = ['estudio', 'horario', 'importar', 'marca', 'foco', 'pasos'] as const satisfies readonly PantallaAlta[];
+export type PantallaAlta = 'estudio' | 'horario' | 'importar' | 'marca' | 'felicidades' | 'foco' | 'pasos' | 'sala';
+
+/**
+ * Las de la piel nueva (`ONBOARDING_NUEVO`; aprobadas por el fundador el 26-dic-2026): tras la marca, las
+ * felicidades; «¿En qué te podemos ayudar?» va dentro de «Tus primeros pasos» (opcional, sin pantalla
+ * propia), y lo último es «Tu sala», porque la primera clase va en una sala.
+ */
+export const PANTALLAS_FOCO = ['estudio', 'horario', 'importar', 'marca', 'felicidades', 'pasos', 'sala'] as const satisfies readonly PantallaAlta[];
 
 /** El paso de la línea en que está cada pantalla. «Tus primeros pasos», ya después del último. */
 export const PASO_DE_PANTALLA: Readonly<Record<PantallaAlta, number>> = {
-  estudio: 3, horario: 3, importar: 4, marca: 5, foco: 6, pasos: 6,
+  estudio: 3, horario: 3, importar: 4, marca: 5, felicidades: 6, foco: 6, pasos: 6, sala: 6,
 };
 
 /**
- * Lo guardado por las pantallas que ya no están en el alta («Tu primera clase» y
- * «¡Listo!», hasta el 21-oct): quien se quedó en ellas sigue por «Tus primeros
- * pasos», que la lleva a la misma clase en el panel.
+ * Las que van detrás de la marca y pueden no existir donde se reanuda: «Tu
+ * primera clase» y «¡Listo!» (hasta el 21-oct) y las que solo tiene una de las
+ * dos pieles. Quien se quedó en ellas sigue por «Tus primeros pasos».
  */
-const PANTALLAS_RETIRADAS = ['clase', 'publicada'];
+const TRAS_LA_MARCA = ['clase', 'publicada', 'foco', 'felicidades', 'sala'];
 
 /**
  * Lo que dice «Tus primeros pasos»: las tareas que vienen, en el orden y con los
@@ -84,13 +91,13 @@ export const PRIMEROS_PASOS_DEL_ALTA: readonly { titulo: string; que: string; cu
   },
 ];
 
-export function siguientePantalla(p: PantallaAlta): PantallaAlta | null {
-  return PANTALLAS_ALTA[PANTALLAS_ALTA.indexOf(p) + 1] ?? null;
+export function siguientePantalla(p: PantallaAlta, orden: readonly PantallaAlta[] = PANTALLAS_ALTA): PantallaAlta | null {
+  return orden[orden.indexOf(p) + 1] ?? null;
 }
 
-export function anteriorPantalla(p: PantallaAlta): PantallaAlta | null {
-  const i = PANTALLAS_ALTA.indexOf(p);
-  return i > 0 ? PANTALLAS_ALTA[i - 1] : null;
+export function anteriorPantalla(p: PantallaAlta, orden: readonly PantallaAlta[] = PANTALLAS_ALTA): PantallaAlta | null {
+  const i = orden.indexOf(p);
+  return i > 0 ? orden[i - 1] : null;
 }
 
 /**
@@ -101,15 +108,41 @@ export function anteriorPantalla(p: PantallaAlta): PantallaAlta | null {
  */
 export const clavePantallaAlta = (studioId: string) => `tentare-alta-nueva:${studioId}`;
 
-export function leerPantallaGuardada(crudo: string | null | undefined): PantallaAlta {
+export function leerPantallaGuardada(crudo: string | null | undefined, orden: readonly PantallaAlta[] = PANTALLAS_ALTA): PantallaAlta {
   try {
     const p = (JSON.parse(crudo ?? 'null') as { pantalla?: unknown } | null)?.pantalla;
     if (typeof p !== 'string') return 'estudio';
-    if ((PANTALLAS_ALTA as readonly string[]).includes(p)) return p as PantallaAlta;
-    return PANTALLAS_RETIRADAS.includes(p) ? 'pasos' : 'estudio';
+    if ((orden as readonly string[]).includes(p)) return p as PantallaAlta;
+    return TRAS_LA_MARCA.includes(p) ? 'pasos' : 'estudio';
   } catch {
     return 'estudio';
   }
+}
+
+/** El nombre de su programa para meterlo en una frase («Trae a tus clientes de TIMP»); '' si no viene de uno conocido. */
+export function deSuPrograma(origen: Origen | null, programa: string | null): string {
+  const p = origen === 'programa' && programa && programa !== OTRO_SOFTWARE ? PROGRAMAS.find(x => x.valor === programa) : undefined;
+  return p ? ` de ${p.etiqueta}` : '';
+}
+
+/**
+ * «Tus primeros pasos» de la piel nueva, con lo que ya se sabe: la sala va antes que la clase, los clientes
+ * se nombran por su programa y la dirección solo sale si la dejó para luego. Mismos títulos y mismo orden
+ * que «Pon en marcha tu estudio» (`TAREAS_ALTA_NUEVA`), que es donde le esperan.
+ */
+export function primerosPasosConLoSuyo(d: { origen: Origen | null; programa: string | null; sinDireccion: boolean }): { titulo: string; cuanto: string; que: string }[] {
+  const traeAlgo = !!d.origen && d.origen !== 'cero';
+  return [
+    { titulo: 'Crea tu sala', cuanto: '≈ 1 min', que: 'Cómo se llama y cuántas plazas tiene. Las clases van dentro.' },
+    { titulo: 'Crea tu primera clase', cuanto: '≈ 4 min', que: 'En tu sala: qué día, a qué hora, quién la da y su precio.' },
+    { titulo: 'Comparte el enlace de tu app', cuanto: '≈ 2 min', que: 'Por WhatsApp, en Instagram o con el QR en recepción.' },
+    {
+      titulo: `Trae a tus clientes${deSuPrograma(d.origen, d.programa)}`, cuanto: '≈ 3 min',
+      que: traeAlgo ? 'Lo tienes preparado: solo falta subir el archivo.' : 'De tu programa, de tu Excel o una a una.',
+    },
+    ...(d.sinDireccion ? [{ titulo: 'Pon tu dirección', cuanto: '≈ 1 min', que: 'Sin ella no sales en el buscador ni se ve «Cómo llegar».' }] : []),
+    { titulo: 'Recibe tu primera reserva', cuanto: 'se marca sola', que: 'Cuando un cliente reserve desde tu app.' },
+  ];
 }
 
 export function pantallaParaGuardar(p: PantallaAlta): string {

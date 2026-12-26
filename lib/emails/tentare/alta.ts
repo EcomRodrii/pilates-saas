@@ -32,9 +32,10 @@ import { enlaceWhatsApp } from '../../decision/mensajes-socia.ts';
 import { SOPORTE_WHATSAPP } from '../../soporte.ts';
 import { botonTentare, cabeceraTentare, marcoTentare, pieNegro, tituloTentare, PILA_TENTARE as PILA, TENTARE } from './plantilla.ts';
 
-/** «Primeros pasos · 1 de 5»: la lista de la maqueta, con la cuenta ya hecha. */
+/** «Primeros pasos · 1 de 6»: la lista de la maqueta, con la cuenta ya hecha. */
 export const PRIMEROS_PASOS_ALTA = [
   'Crea tu cuenta',
+  'Crea tu sala',
   'Crea tu primera clase',
   'Comparte el enlace de tu app',
   'Trae a tus clientes',
@@ -96,7 +97,7 @@ ${parrafo(`<b>${escaparHtml(estudio)}</b> ya tiene la app de sus clientes:`)}
 ${parrafo('Todavía está vacía. En cuanto crees tu primera clase, tus clientes podrán entrar con su email y reservar desde el móvil, sin descargarse nada.')}
 </td></tr>`,
     botonTentare({ href: p.urlPrimeraClase, texto: 'Crear mi primera clase' }),
-    caja(`${etiqueta('Primeros pasos · 1 de 5')}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${pasos}</table>`),
+    caja(`${etiqueta(`Primeros pasos · 1 de ${PRIMEROS_PASOS_ALTA.length}`)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${pasos}</table>`),
     caja(`${etiqueta('Tu plan')}<div style="font-family:${PILA};font-size:14px;line-height:1.55;color:${t.cuerpo};">${escaparHtml(textoPlanAlta(p.foundingGratis))}</div>`),
     '<tr><td style="padding:0 0 14px;font-size:0;line-height:0;">&nbsp;</td></tr>',
   ].join('');

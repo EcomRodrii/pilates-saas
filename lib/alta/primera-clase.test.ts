@@ -36,6 +36,9 @@ test('todo viene puesto menos el precio: los valores de serie del asistente', ()
   assert.ok((DURACIONES_PRIMERA_CLASE as readonly number[]).includes(f.duracion));
   // Con una sala ya creada, esa.
   assert.equal(formInicial({ hoy: HOY, sala: 'Sala grande' }).sala, 'Sala grande');
+  // Con la sala ya creada en el alta, la clase trae sus plazas; sin sala, unas plazas sueltas no cuentan.
+  assert.equal(formInicial({ hoy: HOY, sala: 'Sala grande', plazas: 14 }).plazas, 14);
+  assert.equal(formInicial({ hoy: HOY, plazas: 14 }).plazas, 8);
 });
 
 test('la hora de serie cabe en la franja del estudio', () => {
