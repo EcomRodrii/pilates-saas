@@ -519,3 +519,12 @@ test('bono web atascado con el cargo marcado devuelto: solo lo suelta un reembol
   assert.equal((await conCargo('no-se-sabe')).previo, 'no-se-sabe');
   assert.equal((await conCargo('vigente')).previo, 'ya-pagada');
 });
+
+test('bono web ya entregado con el reembolso en duda: no impide comprar otro', async () => {
+  const s = viejo({ payment_intent: { id: 'pi_x', latest_charge: { refunded: true } } });
+  const dado = [{ id: 'su-1', studio_id: 'st', socio_id: 'so-1', plan_id: 'bono', fecha_inicio: '2026-12-23' }];
+  for (const devolucion of ['no-se-sabe', 'vigente'] as const) {
+    assert.equal((await mirarViejo({ s, devolucion, recibos: [{ id: idsDe(s.id).reciboId, studio_id: 'st' }] })).previo, 'libre');
+    assert.equal((await mirarViejo({ s, devolucion, suscripciones: dado })).previo, 'libre');
+  }
+});
