@@ -12,8 +12,8 @@ test('un envío rezagado no tapa una desconexión; una conexión válida (tambi�
   const cortada = await crearStudioConPropietaria(admin);
   try {
     const { error } = await admin.from('integraciones').insert([
-      { id: `intg-wa-${valida.studioId}`, studio_id: valida.studioId, tipo: 'WHATSAPP', activo: true, config: { token: 't' } },
-      { id: `intg-wa-${cortada.studioId}`, studio_id: cortada.studioId, tipo: 'WHATSAPP', activo: true, config: { token: 't', desconectadoMeta: 'ACCOUNT_DISCONNECTED' } },
+      { id: `intg-wa-${valida.studioId}`, studio_id: valida.studioId, tipo: 'WHATSAPP', activo: true, config: { wabaId: '1' } },
+      { id: `intg-wa-${cortada.studioId}`, studio_id: cortada.studioId, tipo: 'WHATSAPP', activo: true, config: { wabaId: '1', desconectadoMeta: 'ACCOUNT_DISCONNECTED' } },
     ]);
     assert.ok(!error, error?.message);
     const ahora = '2026-12-26T10:00:00+00:00';
