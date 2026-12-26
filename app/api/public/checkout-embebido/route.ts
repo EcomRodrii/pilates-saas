@@ -29,7 +29,7 @@ import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
-import { devolucionDelCobro, vigiaDeDevoluciones, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
+import { queHacerConRepetidoDeApp, vigiaDeDevoluciones, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
 import {
   metadataVolatilEmbebida, parametrosClienteInvitada, parametrosPaymentIntentEmbebido, type DatosCompraEmbebida,
 } from '@/lib/billing/pago-embebido-parametros';
@@ -1201,12 +1201,8 @@ export async function POST(req: NextRequest) {
       } catch (errActual) {
         console.error('[checkout-embebido] no se pudo mirar el cobro repetido', pi.id, errActual);
       }
-      const devolucion = actual ? await devolucionDelCobro(stripe, stripeAccount, actual) : 'vigente';
-      // Reembolso sin completar: ni se le devuelve este cobro ni se abre otro.
-      if (devolucion === 'no-se-sabe') { final = { tipo: 'no-se-sabe' }; break; }
-      const que = queHacerConCobroRepetido(actual?.status, {
-        creadoEnSeg: actual?.created ?? null, ahora: new Date(), reembolsado: devolucion === 'devuelto',
-      });
+      const que = await queHacerConRepetidoDeApp(stripe, stripeAccount, actual, new Date());
+      if (que === 'sin-confirmar') { final = { tipo: 'no-se-sabe' }; break; }
       if (que === 'usar' && actual) { paymentIntent = actual; break; }
       // Cancelado, o devuelto entero: este mismo intento necesita otro, con una clave
       // que no lo repita (la misma para todas sus pestañas).
