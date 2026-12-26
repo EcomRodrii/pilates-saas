@@ -150,6 +150,10 @@ test('I-040: la página pública tampoco ofrece lo que caduca antes; sin fecha d
 test('I-040: la página pública pasa la hora de la clase y WhatsApp no manda el enlace', () => {
   const pagina = fuente('app/reservar/[slug]/page.tsx');
   assert.match(pagina, /planesComprablesParaReservar\(bookingSesion\.tipoClaseId, planesTarifa, bookingSesion\.inicio\)/);
-  assert.match(pagina, /caducaAntesDeLaClase\(oferta, sesionDelGate\.inicio\)/);
+  // La prueba de pago se decide en un solo sitio, y lo usan quien tiene sesión y quien no.
+  assert.match(pagina, /!\(sesion && caducaAntesDeLaClase\(oferta, sesion\.inicio\)\)/);
+  assert.match(pagina, /const oferta = pruebaDePagoPara\(sesionDelGate\);/);
+  assert.match(pagina, /setDatosPlan\(pruebaDePagoPara\(sesiones\.find/);
+  assert.doesNotMatch(pagina, /setDatosPlan\(ofertaPruebaPara/);
   assert.match(fuente('lib/whatsapp-chat/reservas-servidor.ts'), /if \(caducaAntesDeLaClase\(plan, ses\.inicio as string\)\) return nada\(/);
 });

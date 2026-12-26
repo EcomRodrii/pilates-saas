@@ -1882,6 +1882,12 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       }));
   }, [citas, citasServicios, instructores, socia]);
 
+  // La prueba DE PAGO que sirve para esa clase, con o sin sesión: ni la gratis ni la que caducaría antes de ese día (I-040).
+  function pruebaDePagoPara(sesion: { tipoClaseId?: string | null; inicio: string } | undefined): PlanTarifa | null {
+    const oferta = ofertaPruebaPara(sesion?.tipoClaseId);
+    return oferta && oferta.precio > 0 && !(sesion && caducaAntesDeLaClase(oferta, sesion.inicio)) ? oferta : null;
+  }
+
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §2):
   // lo primero que se le ofrece a quien llega sin cuenta. La clase suelta si
   // existe (es la entrada más barata); si el estudio no vende clases sueltas,
@@ -2027,9 +2033,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       // sin login»); la gratis necesita cuenta, así que va por 'login' y la
       // concede el servidor al confirmar.
       if (modoPrueba && sesionId) {
-        const oferta = ofertaPruebaPara(sesionDelGate?.tipoClaseId);
-        if (oferta && oferta.precio > 0 && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY
-          && !(sesionDelGate && caducaAntesDeLaClase(oferta, sesionDelGate.inicio))) {
+        const oferta = pruebaDePagoPara(sesionDelGate);
+        if (oferta && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
           setDatosPlan(oferta);
           setLoginStep('datos');
         } else {
@@ -2051,12 +2056,12 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       const needsContract = !found?.aceptacionContrato;
       if (needsContract) {
         setLoginStep('contrato');
-      } else if (sesionId && modoPrueba && (ofertaPruebaPara(sesiones.find(s => s.id === sesionId)?.tipoClaseId)?.precio ?? 0) > 0
+      } else if (sesionId && modoPrueba && pruebaDePagoPara(sesiones.find(s => s.id === sesionId))
         && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
         // Prueba DE PAGO con cuenta: el mismo paso de pago, ya rellenado. El
         // servidor mira su ficha (por email) y decide si puede estrenarla.
         setLoginForm(f => ({ ...f, nombre: found?.nombre ?? f.nombre, email: found?.email ?? usuarioEmail ?? f.email, telefono: found?.telefono ?? f.telefono }));
-        setDatosPlan(ofertaPruebaPara(sesiones.find(s => s.id === sesionId)?.tipoClaseId));
+        setDatosPlan(pruebaDePagoPara(sesiones.find(s => s.id === sesionId)));
         setLoginStep('datos');
       } else if (sesionId) {
         setLoginStep('confirm');
