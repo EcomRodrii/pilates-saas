@@ -76,7 +76,7 @@
 .fe27-lz-cab { display: flex; align-items: flex-end; gap: 18px; }
 .fe27-lz-cab .fe-caja-gira { flex: none; }
 .fe27-lz-caja { --s: 104px; }
-.fe27-lz-cab h3 { padding-bottom: 4px; font-stretch: var(--fe-cartel); font-weight: 900; text-transform: uppercase; font-size: clamp(2.5rem, 4.4vw, 4.2rem); line-height: 0.88; letter-spacing: -0.008em; text-wrap: balance; }
+.fe27-lz-cab h3 { padding-bottom: 4px; font-stretch: var(--fe-cartel); font-weight: 900; text-transform: uppercase; font-size: max(clamp(2rem, 9.2vw, 2.5rem), min(4.4vw, 4.2rem)); line-height: 0.88; letter-spacing: -0.008em; text-wrap: balance; }
 .fe27-lz-cuerpo { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; font-size: 17px; line-height: 1.55; max-width: 56ch; }
 .fe27-lz-lema { font-size: clamp(1.15rem, 1.5vw, 1.35rem); line-height: 1.32; font-weight: 650; }
 .fe27-lz-puntos { display: flex; flex-direction: column; gap: 12px; padding-block: 4px; }
@@ -183,6 +183,13 @@
 .fe27-correcciones li { display: grid; grid-template-columns: 9.5rem 1fr; gap: 4px 20px; padding: 12px 0; border-top: 1px solid #d9dad2; font-size: 16.5px; line-height: 1.45; }
 .fe27-correcciones time { color: #55574f; }
 .fe27-correcciones ul { padding-bottom: 18px; }
+/* Preguntas: abiertas, sin desplegables. Se leen de un vistazo y las lee entera cualquier buscador */
+.fe27-preguntas { padding-top: 0; }
+.fe27-preguntas-lista { display: grid; gap: 0 clamp(36px, 5vw, 88px); margin-top: clamp(28px, 3vw, 48px); }
+.fe27-preguntas-lista > div { padding: 20px 0 26px; border-top: 2px solid currentColor; }
+.fe27-preguntas-lista h3 { font-size: 1.3rem; font-weight: 750; line-height: 1.25; text-wrap: balance; }
+.fe27-preguntas-lista p { margin-top: 10px; font-size: 17px; line-height: 1.5; max-width: 60ch; color: #3b3d35; }
+@media (min-width: 900px) { .fe27-preguntas-lista { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .fe27-correcciones li { grid-template-columns: 1fr; } }
 
 /* ── Cierre ─────────────────────────────────────────────────────────────── */

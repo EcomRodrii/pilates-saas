@@ -50,6 +50,18 @@ Quita `2027` de `TENTARE_EDITIONS_APROBADAS` y vuelve a desplegar: la página, s
   cualquier enlace apuntaría a un 404 y adelantaría la edición.
 - La imagen para redes es `public/editions/2027/og.jpg` (1200×630).
 
+### Que la encuentren Google y los asistentes de IA (a partir del 1 de enero, en este orden)
+
+Lo que depende solo de la página ya va dentro y se abre con ella: título, descripción, canónica, imagen para redes, sitemap,
+datos estructurados y preguntas con respuesta. Lo que sigue apunta a la edición desde fuera, así que antes de la fecha
+llevaría a un 404:
+
+1. Comprobar que `https://www.tentare.app/editions/2027` responde 200 sin cookie y que sale en `/sitemap.xml`.
+2. Añadir la edición a `public/llms.txt`, junto a «Novedades».
+3. Enlazarla desde el pie y desde `/ayuda/novedades`: sin enlaces internos, un buscador la trata como página suelta.
+4. Avisar con `scripts/indexnow.mjs` (Bing y los buscadores que usan IndexNow).
+5. Pedir la indexación en Google Search Console, a mano, y pasarla por la prueba de resultados enriquecidos.
+
 ## Añadir la siguiente edición
 
 Sigue los cuatro pasos del comentario de `lib/editions/registro.ts`. Cada edición tiene su propia dirección de arte en

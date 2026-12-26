@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { CAPITULOS_2027, CORRECCIONES_2027, novedadesQueYaEstan, todasLasNovedades } from './contenido.ts';
 import { ESCENAS_2027 } from './escenas.ts';
+import { PREGUNTAS_2027 } from './preguntas.ts';
 import { filaDe, pasa, type Filtro } from './etiquetas.ts';
 import { ARTICULOS } from '../../ayuda/registro.ts';
 
@@ -51,8 +52,19 @@ test('lo que hay que encender dice dónde, y cada novedad dice en qué dispositi
   }
 });
 
+test('las preguntas dicen lo mismo que las fichas: total, planes y lo que no está', () => {
+  const de = (q: RegExp) => PREGUNTAS_2027.find((p) => q.test(p.q))!.a;
+  assert.match(de(/Qué es/), new RegExp(`\\b${novedadesQueYaEstan().length} novedades\\b.*\\b${CAPITULOS_2027.length} capítulos`));
+  // Lo que depende del plan: si se suma otra novedad con `plan`, hay que contarla en la respuesta.
+  assert.deepEqual(novedades.filter((n) => n.plan).map((n) => n.id), ['rendimiento', 'campanas-y-autopilot', 'tenti-en-inicio']);
+  const estado = (nombre: RegExp) => novedades.find((n) => nombre.test(n.titulo))!.disponibilidad.tipo;
+  assert.equal(estado(/Wellhub/), 'proximamente');
+  assert.equal(estado(/Urban Sports Club/), 'beta');
+  assert.match(de(/no está todavía/), /Wellhub.*Urban Sports Club.*beta.*no está en el App Store/);
+});
+
 test('no se anuncia lo que está apagado, congelado o sin publicar', () => {
-  const texto = JSON.stringify([novedades.map(({ fuente: _f, ...n }) => n), CORRECCIONES_2027, ESCENAS_2027]);
+  const texto = JSON.stringify([novedades.map(({ fuente: _f, ...n }) => n), CORRECCIONES_2027, ESCENAS_2027, PREGUNTAS_2027]);
   for (const no of [/reserva\w* por whatsapp/i, /tentare payments/i, /network/i, /kiosko/i, /editor de (tu|la) página/i, /wallet/i]) assert.doesNotMatch(texto, no);
   // Tentare Manager solo se cuenta como lo que es: una web para el móvil.
   assert.match(novedades.find((n) => n.id === 'tentare-manager')!.nota!, /no está en el App Store/);

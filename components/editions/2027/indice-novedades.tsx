@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, BookOpen, Search } from 'lucide-react';
 import { EN, ESTADOS, PANEL, pasa, type Estado, type FilaIndice, type Filtro } from '@/lib/editions/2027/etiquetas';
 import type { Dispositivo } from '@/lib/editions/2027/contenido';
@@ -15,6 +15,12 @@ const TODO: Filtro = { texto: '', estado: 'todos', en: 'todos', tipo: 'todos', p
 
 export function IndiceNovedades({ grupos }: { grupos: GrupoIndice[] }) {
   const [q, setQ] = useState<Filtro>(TODO);
+  const buscador = useRef<HTMLInputElement>(null);
+  // Lo que se escribe antes de que la página responda no llega a React: se recoge al arrancar, o la lista saldría sin filtrar.
+  useEffect(() => {
+    const texto = buscador.current?.value;
+    if (texto) setQ((a) => ({ ...a, texto }));
+  }, []);
   const total = useMemo(() => grupos.reduce((s, g) => s + g.filas.length, 0), [grupos]);
   // El mismo número que la portada, que solo cuenta lo que ya está.
   const proximas = useMemo(() => grupos.reduce((s, g) => s + g.filas.filter((f) => f.estado === 'proximamente').length, 0), [grupos]);
@@ -27,7 +33,7 @@ export function IndiceNovedades({ grupos }: { grupos: GrupoIndice[] }) {
       <form className="fe27-filtros" role="search" aria-label="Buscar en las novedades" onSubmit={(e) => e.preventDefault()}>
         <label className="fe27-filtros-buscar">
           <span>Buscar</span>
-          <span className="fe27-campo"><Search aria-hidden="true" /><input type="search" value={q.texto} onChange={(e) => cambiar({ texto: e.target.value })} placeholder="bono, QR, widget…" autoComplete="off" /></span>
+          <span className="fe27-campo"><Search aria-hidden="true" /><input ref={buscador} type="search" value={q.texto} onChange={(e) => cambiar({ texto: e.target.value })} placeholder="bono, QR, widget…" autoComplete="off" /></span>
         </label>
         <label>
           <span>Estado</span>

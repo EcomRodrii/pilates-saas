@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { edicionPorSlug, RUTA_ARCHIVO } from '@/lib/editions/registro';
 import { CAPITULOS_2027, CORRECCIONES_2027, novedadesQueYaEstan } from '@/lib/editions/2027/contenido';
 import { filaDe } from '@/lib/editions/2027/etiquetas';
+import { PREGUNTAS_2027 } from '@/lib/editions/2027/preguntas';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 import { ALTA } from '@/components/landing/enlaces';
 import { BadgeAppStore } from '@/components/web/BadgeAppStore';
@@ -10,6 +11,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { BarraCapitulos } from '@/components/editions/barra-capitulos';
 import { AvisoVistaPrevia } from '@/components/editions/aviso-vista-previa';
 import { CapituloEdicion } from '@/components/editions/2027/capitulo';
+import { DatosEstructurados2027 } from '@/components/editions/2027/datos-estructurados';
 import { Escenas } from '@/components/editions/2027/escenas';
 import { IndiceNovedades, type GrupoIndice } from '@/components/editions/2027/indice-novedades';
 import { Pegatina } from '@/components/editions/2027/pegatina';
@@ -47,6 +49,7 @@ export default function Edicion2027() {
   const barra = CAPITULOS_2027.map(({ id, numero, nombre, tono }) => ({ id, numero, nombre, tono }));
   return (
     <>
+      <DatosEstructurados2027 />
       <div className="fe27-franja">
         <Link href="/">Ir a Tentare <ArrowUpRight aria-hidden="true" /></Link>
       </div>
@@ -57,7 +60,7 @@ export default function Edicion2027() {
         <section id="prologo" className="fe27-intro" aria-labelledby="fe27-intro-t">
           <div className="fe-envoltura">
             <h2 id="fe27-intro-t" className="fe27-intro-texto">Un estudio no vive de sus clases. Vive de las personas que vuelven a ellas.</h2>
-            <p className="fe27-intro-nota">Lucía y el Estudio Alma son un ejemplo; las pantallas son de Tentare. Aquí tienes cada novedad por capítulos, con quién la tiene, dónde se usa y qué hay que activar.</p>
+            <p className="fe27-intro-nota">Tentare Editions 2027 reúne {TOTAL} novedades de Tentare, la plataforma de gestión para estudios de Pilates, yoga y barre. Cada una dice quién la tiene, dónde se usa y qué hay que activar. Lucía y el Estudio Alma son un ejemplo; las pantallas son de Tentare.</p>
             <nav className="fe27-sumario" aria-label="Los ocho capítulos">
               <ol>
                 {CAPITULOS_2027.map((c) => (
@@ -86,6 +89,15 @@ export default function Edicion2027() {
                 ))}
               </ul>
             </details>
+          </div>
+        </section>
+
+        <section id="preguntas" className="fe27-todo fe27-preguntas" aria-labelledby="fe27-preguntas-t">
+          <div className="fe-envoltura">
+            <h2 id="fe27-preguntas-t" className="fe-cartel fe27-todo-titulo">Preguntas rápidas</h2>
+            <div className="fe27-preguntas-lista">
+              {PREGUNTAS_2027.map(({ q, a }) => <div key={q}><h3>{q}</h3><p>{a}</p></div>)}
+            </div>
           </div>
         </section>
 

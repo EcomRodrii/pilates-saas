@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { novedadesQueYaEstan } from '../lib/editions/2027/contenido';
+import { PREGUNTAS_2027 } from '../lib/editions/2027/preguntas';
 import { leerMedidas, medirCarga } from './editions-medidas';
 
 // Tentare Editions 2027: la puerta de publicación de extremo a extremo (proxy.ts + /api/editions/vista-previa) y la página
@@ -207,7 +209,9 @@ test.describe('Tentare Editions 2027 — la página', () => {
 
   test('copiar el enlace de una novedad deja su dirección en el portapapeles', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const boton = page.locator('#apariencia').getByRole('link', { name: /Copiar enlace/ });
+    // Por su clase y no por su nombre: al copiar, «Copiar enlace» pasa a decir «Enlace copiado».
+    const boton = page.locator('#apariencia .fe27-copiar');
+    await expect(boton).toHaveAccessibleName(/Copiar enlace/);
     await expect(async () => {
       await boton.click();
       await expect(boton).toContainText('Enlace copiado', { timeout: 1000 });
@@ -226,6 +230,24 @@ test.describe('Tentare Editions 2027 — la página', () => {
   test('ningún enlace de la página apunta a un ancla que no existe', async ({ page }) => {
     const rotos = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#"]')].map((a) => a.getAttribute('href')!.slice(1)).filter((id) => id && !document.getElementById(id)));
     expect(rotos).toEqual([]);
+  });
+
+  test('lo que leen los buscadores es lo que se ve: cada novedad con su ancla y cada pregunta con su respuesta', async ({ page }) => {
+    const leido = await page.evaluate(() => {
+      const bloques = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!));
+      const de = (tipo: string) => bloques.find((b) => b['@type'] === tipo);
+      const texto = document.querySelector('#preguntas')!.textContent!;
+      const novedades = de('CollectionPage').mainEntity.itemListElement as Array<{ url: string }>;
+      const preguntas = de('FAQPage').mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
+      return {
+        migas: de('BreadcrumbList').itemListElement.length,
+        novedades: novedades.length,
+        sinAncla: novedades.filter((n) => !document.getElementById(new URL(n.url).hash.slice(1))).map((n) => n.url),
+        preguntas: preguntas.length,
+        noSeVen: preguntas.filter((q) => !texto.includes(q.name) || !texto.includes(q.acceptedAnswer.text)).map((q) => q.name),
+      };
+    });
+    expect(leido).toEqual({ migas: 3, novedades: novedadesQueYaEstan().length, sinAncla: [], preguntas: PREGUNTAS_2027.length, noSeVen: [] });
   });
 
   test('un enlace directo lleva a su novedad', async ({ page }) => {
