@@ -15,6 +15,7 @@
 // servidor (qué cobra): una sola regla. Sin `@/`: lo prueba `node --test`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { asignableEnPanel } from '../planes/asignable.ts';
 import { lasQueUsanClase } from '../recuperaciones/derecho-semanal.ts';
 import type { PlanTarifa, Suscripcion } from '../types.ts';
 import { planCubreTipoClase } from '../bono-logic.ts';
@@ -84,7 +85,7 @@ export function planDeClaseSuelta(planes: readonly PlanTarifa[], tipoClaseId: st
 
 /**
  * Las cuotas que se le pueden dar desde el mostrador a quien viene sin nada que
- * cubra ESTA clase: mensuales activas, que no sean de prueba y que incluyan el
+ * cubra ESTA clase: mensuales a la venta o de venta interna, que no sean de prueba y que incluyan el
  * tipo de clase. Antes la hoja solo sabía vender la clase suelta, y una alumna
  * que venía a apuntarse con su cuota de «2 días a la semana» salía de ahí con
  * una clase suelta de 23 € que luego, al darle la cuota en su ficha, se pagaba
@@ -92,7 +93,7 @@ export function planDeClaseSuelta(planes: readonly PlanTarifa[], tipoClaseId: st
  */
 export function cuotasQueCubren(planes: readonly PlanTarifa[], tipoClaseId: string | null): PlanTarifa[] {
   return planes
-    .filter(p => p.tipo === 'MENSUAL' && p.activo !== false && p.esPrueba !== true && planCubreTipoClase(p, tipoClaseId))
+    .filter(p => p.tipo === 'MENSUAL' && asignableEnPanel(p) && p.esPrueba !== true && planCubreTipoClase(p, tipoClaseId))
     .sort((a, b) => Number(a.precio) - Number(b.precio) || a.nombre.localeCompare(b.nombre, 'es'));
 }
 

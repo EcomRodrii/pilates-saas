@@ -279,7 +279,7 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
         </div>
       )}
 
-      {conReparto && (
+      {(conReparto || form.limiteMensual.trim() !== '' || form.limiteSemanal.trim() !== '') && (
         <div>
           <div className="flex items-start gap-2.5">
             <InterruptorUI on={form.controlaCapacidad} onChange={v => set('controlaCapacidad', v)} labelledBy={`${uid}-capacidad-tx`} />
@@ -287,8 +287,9 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
               <span id={`${uid}-capacidad-tx`} onClick={() => set('controlaCapacidad', !form.controlaCapacidad)}
                 className="text-sm font-medium text-foreground cursor-pointer select-none">Vender solo si caben en el calendario</span>
               <p className="text-[12px] text-muted-foreground mt-0.5">
-                Cada sesión de la cuota se cuenta una sola vez contra las plazas reales de las clases publicadas, junto a las demás cuotas con reparto,
-                descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget, mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.
+                Cada sesión de la cuota se cuenta una sola vez contra las plazas reales de las clases publicadas, junto a las demás cuotas que lo tengan
+                encendido (o repartidas por actividad), descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget,
+                mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.{conReparto ? '' : ' Con tope semanal se reservan 5 semanas.'}
               </p>
             </div>
           </div>
@@ -572,6 +573,19 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
               ? 'Tus clientes pueden comprarlo desde la web y desde el mostrador.'
               : 'Nadie nuevo puede comprarlo. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'}
           </p>
+          {!form.activo && (
+            <>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span id={`${uid}-interna-tx`} onClick={() => set('ventaInterna', !form.ventaInterna)} className="cursor-pointer select-none text-[13px] font-medium text-foreground">Asignable desde el panel</span>
+                <Interruptor activo={form.ventaInterna} onChange={v => set('ventaInterna', v)} labelledBy={`${uid}-interna-tx`} />
+              </div>
+              <p className="mt-1.5 text-[12px] text-muted-foreground">
+                {form.ventaInterna
+                  ? 'No se ve en la web ni en la app, pero tu equipo puede dársela a una clienta, con su cobro y sus límites de siempre.'
+                  : 'Tampoco tu equipo puede asignarla.'}
+              </p>
+            </>
+          )}
         </Lateral>
         <ResumenPlan form={form} tiposClase={tiposClase} />
       </>}

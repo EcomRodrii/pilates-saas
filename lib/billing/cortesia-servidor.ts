@@ -31,6 +31,9 @@ export interface PlanCortesia {
   nombre: string;
   tipo: TipoPlan;
   activo: boolean;
+  /** Sin estar a la venta, el equipo puede asignarla desde el panel. */
+  ventaInterna?: boolean;
+  archivado?: boolean;
   precio: number;
   sesiones: number | null;
   validezDias: number | null;
@@ -209,7 +212,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   if (socia === null || plan === 'ERROR') return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
   if (!socia) return { status: 404, body: { error: 'Ese cliente no existe en tu estudio', codigo: 'SOCIA_NO_ENCONTRADA' } };
   if (!plan) return { status: 404, body: { error: 'Ese plan no existe en tu estudio', codigo: 'PLAN_NO_ENCONTRADO' } };
-  if (!plan.activo) return { status: 409, body: { error: 'Ese plan está desactivado', codigo: 'PLAN_INACTIVO' } };
+  if (!plan.activo && !(plan.ventaInterna && !plan.archivado)) return { status: 409, body: { error: 'Ese plan está desactivado', codigo: 'PLAN_INACTIVO' } };
 
   // El ciclo. En una cortesía lo calcula el servidor (y una cuota regalada no se
   // renueva sola: cobraría a quien no ha contratado nada). En un alta de pago lo

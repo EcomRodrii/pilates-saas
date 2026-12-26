@@ -191,6 +191,7 @@ export type FormularioPlan = {
   bajaPreavisoDias: string;
   /** Cuota con reparto: solo se vende si cabe en las plazas reales del calendario junto al resto de cuotas. */
   controlaCapacidad: boolean;
+  ventaInterna: boolean;
   /**
    * «Clase de prueba»: oferta de primera visita (lib/billing/clase-prueba.ts).
    * Solo clase suelta o bono, con caducidad y sin matrícula — lo mismo que
@@ -243,6 +244,7 @@ export function planVacio(): FormularioPlan {
     maxAltasActivas: '',
     bajaPreavisoDias: '',
     controlaCapacidad: false,
+    ventaInterna: false,
     esPrueba: false,
   };
 }
@@ -289,6 +291,7 @@ export function planAFormulario(p: PlanTarifa): FormularioPlan {
     maxAltasActivas: p.maxAltasActivas ? String(p.maxAltasActivas) : '',
     bajaPreavisoDias: p.bajaPreavisoDias ? String(p.bajaPreavisoDias) : '',
     controlaCapacidad: p.controlaCapacidad === true,
+    ventaInterna: p.ventaInterna === true,
     esPrueba: p.esPrueba === true,
   };
 }
@@ -362,6 +365,8 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     // justamente lo que hay que escribir.
     ...(reparto ? {} : limitesDeTipos(f)),
     activo: f.activo,
+    // Solo cuando dice algo: en una tarifa a la venta que nunca lo tuvo no se manda.
+    ...(!f.activo ? { ventaInterna: f.ventaInterna } : f.ventaInterna ? { ventaInterna: false } : {}),
     ofertaHasta: f.ofertaHasta.trim() || null,
     // Fuera de una cuota no hay ciclo que renovar (un bono manda por
     // `validezDias`, un puntual no se renueva), así que se guarda 1 — el valor
@@ -381,11 +386,12 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     // una promoción permanentemente agotada — eso no cambia.
     matriculaGratisCupos: enteroPositivo(f.matriculaGratisCupos),
     // Máximo de altas, preaviso y capacidad: solo cuotas (la base lo exige), y la capacidad además pide reparto por
-    // actividad. Se emiten SIEMPRE: al pasar una cuota a bono o clase suelta, lo que no se emite conserva su valor y la
+    // actividad o un tope de clases. Se emiten SIEMPRE: al pasar una cuota a bono o clase suelta, lo que no se emite conserva su valor y la
     // base rechaza el guardado.
     maxAltasActivas: f.tipo === 'MENSUAL' ? enteroPositivo(f.maxAltasActivas) : null,
     bajaPreavisoDias: f.tipo === 'MENSUAL' ? enteroPositivo(f.bajaPreavisoDias) : null,
-    controlaCapacidad: reparto !== null && f.controlaCapacidad,
+    controlaCapacidad: f.tipo === 'MENSUAL' && f.controlaCapacidad
+      && (reparto !== null || enteroPositivo(f.limiteMensual) !== null || enteroPositivo(f.limiteSemanal) !== null),
     // Una cuota nunca es prueba (se renovaría a precio de prueba). Siempre se
     // emite, como `ofertaHasta`: en la edición lo `undefined` no se escribe.
     esPrueba: f.tipo !== 'MENSUAL' && f.esPrueba,
