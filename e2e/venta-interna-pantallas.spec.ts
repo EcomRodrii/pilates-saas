@@ -81,7 +81,8 @@ for (const [tamano, viewport] of Object.entries(TAMANOS)) {
 
     test('editor de la tarifa: asignable desde el panel y vender solo si caben', async ({ page }) => {
       await montar(page, [OCULTA], '/productos?tab=planes');
-      await page.getByText('Cuota Fuerza').first().click({ timeout: 60_000 });
+      // La lista pinta una versión para escritorio y otra para móvil: se pincha la que se ve.
+      await page.getByText('Cuota Fuerza').filter({ visible: true }).first().click({ timeout: 60_000 });
       await expect(page.getByText('Asignable desde el panel')).toBeVisible();
       await expect(page.getByText('Vender solo si caben en el calendario')).toBeVisible();
       await sinDesbordar(page);
