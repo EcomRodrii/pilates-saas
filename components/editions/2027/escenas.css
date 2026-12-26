@@ -1,0 +1,175 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Edición 2027 — la portada y las cinco escenas.
+   Un estudio al amanecer con el título pintado en la pared, y un hilo (el degradado de Tentare) que se enchufa al móvil y
+   baja por todo el día. El fondo es la luz de ese día: de la madera de la portada a la noche, sin cortes entre escenas.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ── Portada ─────────────────────────────────────────────────────────────── */
+.fe27-portada { background: #20130a; color: #fff; }
+.fe27-escenario { position: relative; overflow: hidden; container-type: inline-size; }
+.fe27-mural { position: relative; width: 100%; aspect-ratio: 1672 / 941; }
+.fe27-mural-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fe27-mural-titulo {
+  position: absolute; left: 3.1cqw; top: 3.6cqw; font-stretch: var(--fe-cartel); font-weight: 900; text-transform: uppercase;
+  font-size: 11.9cqw; line-height: 0.84; letter-spacing: -0.012em; white-space: nowrap; color: #fff8ec;
+}
+.fe27-mural-titulo span { display: block; }
+.fe27-hilo { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fe27-hilo path { fill: none; stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.fe27-mural-hilo path { stroke-dasharray: 1; animation: fe27-enhebrar 1.9s 0.35s cubic-bezier(0.6, 0, 0.2, 1) backwards; }
+.fe27-mural-hilo .fe27-hilo-2 { animation-duration: 0.7s; animation-delay: 2.15s; animation-timing-function: ease-out; }
+@keyframes fe27-enhebrar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.fe27-portada-sello.fe27-pegatina { position: absolute; top: 2.6cqw; right: 2.6cqw; width: 12.5cqw; color: #fff8ec; background: rgba(24, 14, 7, 0.72); }
+.fe27-portada-pie {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px clamp(24px, 4vw, 64px); align-items: center;
+  max-width: 1800px; margin: 0 auto; padding: clamp(26px, 3vw, 48px) var(--fe-margen); font-size: clamp(1.02rem, 1.3vw, 1.3rem); line-height: 1.4;
+}
+/* El hilo cruza el pie por el centro, entre el texto y el enlace; en el móvil, por el margen. */
+.fe27-pie-hilo { --hilo: 11px; }
+.fe27-pie-hilo path { stroke-width: var(--hilo); stroke-linecap: butt; }
+.fe27-hilo-2-movil { display: none; }
+.fe27-portada-pie p { grid-column: 1; }
+.fe27-portada-pie p:first-child { font-size: 1.12em; }
+.fe27-portada-pie p:first-child span { opacity: 0.6; margin: 0 2px; font-weight: 400; }
+.fe27-portada-baja { grid-column: 3; grid-row: 1 / span 2; justify-self: end; font-weight: 600; text-underline-offset: 6px; text-decoration-thickness: 2px; padding: 10px 0; }
+
+@media (max-width: 760px) {
+  /* En vertical la pared crece hacia arriba para que quepa el título, y debajo se ve el móvil sobre el reformer. */
+  .fe27-escenario { background: #8a6a50; padding-top: 47cqw; }
+  .fe27-mural { width: 262cqw; margin-left: -112cqw; }
+  .fe27-mural-foto { -webkit-mask-image: linear-gradient(transparent, #000 22%); mask-image: linear-gradient(transparent, #000 22%); }
+  .fe27-mural-titulo { left: 4.6cqw; top: 7cqw; font-size: 19.2cqw; }
+  .fe27-portada-sello.fe27-pegatina { width: 23cqw; top: 45cqw; right: 4.6cqw; }
+  .fe27-hilo-2 { display: none; }
+  .fe27-hilo-2-movil { display: inline; }
+  .fe27-portada-pie { grid-template-columns: 1fr; padding-top: 34px; padding-bottom: 40px; }
+  .fe27-pie-hilo { --hilo: 7px; }
+  .fe27-pie-hilo .fe27-hilo-ancho { display: none; }
+  .fe27-pie-hilo .fe27-hilo-movil { display: inline; }
+  .fe27-portada-baja { grid-column: 1; grid-row: auto; justify-self: start; }
+}
+
+/* ── Las cinco escenas ───────────────────────────────────────────────────── */
+.fe27-dia { --hilo: 11px; }
+.fe27-escena {
+  --tinta: #1a120b; position: relative; isolation: isolate; overflow: clip; color: var(--tinta); scroll-margin-top: 0;
+  --pie: clamp(110px, 9vw, 150px);
+  /* La luz cambia en el margen de abajo, donde ya no hay nada que leer. */
+  background: linear-gradient(var(--desde), var(--luz) 24%, var(--luz) calc(100% - var(--pie)), var(--hasta));
+  padding: clamp(72px, 8vw, 136px) 0 var(--pie);
+}
+.fe27-escena[data-escena='descubrir'] { --desde: #e3a56c; --luz: #f0c698; --hasta: #f5dcbd; }
+.fe27-escena[data-escena='reservar'] { --desde: #f5dcbd; --luz: #f8ecd9; --hasta: #f1f0e8; }
+.fe27-escena[data-escena='contratar'] { --desde: #f1f0e8; --luz: #e9efed; --hasta: #f2d3b4; }
+.fe27-escena[data-escena='llegar'] { --desde: #f2d3b4; --luz: #ea9c6c; --hasta: #8c4650; }
+.fe27-escena[data-escena='gestionar'] { --desde: #8c4650; --luz: #1b1524; --hasta: #0d0e0a; --tinta: #fdf3e6; }
+
+/* La ventana del estudio: su luz en la pared, que se alarga y se apaga según la hora. */
+.fe27-escena::before {
+  content: ''; position: absolute; z-index: -2; top: var(--vy, 12%); left: var(--vx, 52%); width: 46vw; height: 62vw; pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--sol) 0 28%, transparent 28% 33.3%); opacity: 0.62; filter: blur(9px);
+  -webkit-mask-image: repeating-linear-gradient(#000 0 21%, transparent 21% 25%); mask-image: repeating-linear-gradient(#000 0 21%, transparent 21% 25%);
+  transform: skewX(var(--sesgo, -24deg)) scaleY(var(--largo, 1)); transform-origin: top;
+}
+.fe27-escena[data-escena='descubrir'] { --sol: #fbe0b4; --sesgo: -32deg; --vx: 44%; }
+.fe27-escena[data-escena='reservar'] { --sol: #fffaf0; --sesgo: -18deg; --vx: 8%; }
+.fe27-escena[data-escena='contratar'] { --sol: #fbfdfb; --sesgo: 6deg; --vx: 40%; --largo: 0.8; }
+.fe27-escena[data-escena='llegar'] { --sol: #f8bd84; --sesgo: 34deg; --vx: 30%; }
+.fe27-escena[data-escena='gestionar']::before { content: none; }
+
+.fe27-escena-hilo { z-index: -1; }
+.fe27-escena-hilo path { stroke-width: var(--hilo); }
+.fe27-hilo-movil { display: none; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .fe27-escena-hilo { animation: fe27-bajar linear both; animation-timeline: view(); animation-range: entry 35% exit 5%; }
+  }
+}
+@keyframes fe27-bajar { from { clip-path: inset(0 -20px 100% -20px); } to { clip-path: inset(0 -20px 0 -20px); } }
+
+.fe27-escena-rejilla { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); row-gap: clamp(28px, 3.4vw, 56px); }
+.fe27-escena-cab { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.28em; font-size: clamp(3.9rem, 12.4vw, 12.5rem); }
+.fe27-escena-hora { font-stretch: var(--fe-cartel); font-weight: 200; line-height: 0.84; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fe27-escena-cab h2 { font-size: 1em; }
+.fe27-escena-texto { grid-column: 1 / 5; font-size: clamp(1.15rem, 1.5vw, 1.45rem); line-height: 1.45; font-weight: 500; text-wrap: pretty; }
+.fe27-escena-pie { grid-column: 1 / 5; align-self: end; }
+/* Lo que se lee va por encima del hilo, siempre. */
+.fe27-punta figcaption, .fe27-escena-texto, .fe27-escena-pie { position: relative; }
+.fe27-escena-pie h3 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+.fe27-escena-pie li + li { border-top: 1px solid color-mix(in srgb, currentColor 26%, transparent); }
+.fe27-escena-pie a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; font-size: 1.08rem; font-weight: 700; text-decoration: none; }
+.fe27-escena-pie a::after { content: '↓'; font-weight: 400; transition: transform 0.3s var(--fe-ease); }
+.fe27-escena-pie a:hover::after { transform: translateY(4px); }
+.fe27-punta { min-width: 0; }
+.fe27-punta figcaption { margin-top: 18px; font-size: 15.5px; line-height: 1.4; max-width: 34ch; }
+.fe27-punta figcaption b { display: block; }
+.fe27-punta .fe-iphone { box-shadow: 0 50px 70px -36px rgba(40, 18, 6, 0.6); }
+.fe27-punta[data-punta='ella'] { z-index: 2; }
+
+/* Cada escena, su encuadre */
+@media (min-width: 1000px) {
+  .fe27-punta .fe-iphone { --w: clamp(230px, 20vw, 310px) !important; }
+  .fe27-punta[data-punta='ella'] figcaption { max-width: 27ch; }
+  .fe27-escena[data-escena='descubrir'] .fe27-punta[data-punta='ella'] { grid-column: 5 / 8; grid-row: 2 / span 2; justify-self: center; }
+  .fe27-escena[data-escena='descubrir'] .fe27-punta[data-punta='tu'] { grid-column: 8 / 13; grid-row: 2 / span 2; align-self: end; padding-left: 2vw; margin-right: -9vw; }
+
+  .fe27-escena[data-escena='reservar'] .fe27-escena-cab { justify-content: flex-end; }
+  .fe27-escena[data-escena='reservar'] .fe27-punta[data-punta='tu'] { grid-column: 1 / 7; grid-row: 2 / span 2; margin-left: -8vw; align-self: center; }
+  .fe27-escena[data-escena='reservar'] .fe27-punta[data-punta='tu'] figcaption { margin-left: 8vw; }
+  .fe27-escena[data-escena='reservar'] .fe27-escena-texto { grid-column: 9 / 13; }
+  .fe27-escena[data-escena='reservar'] .fe27-escena-pie { grid-column: 9 / 13; }
+  .fe27-escena[data-escena='reservar'] .fe27-punta[data-punta='ella'] { grid-column: 6 / 9; grid-row: 2 / span 2; justify-self: center; }
+
+  .fe27-escena[data-escena='contratar'] .fe27-punta[data-punta='ella'] { grid-column: 5 / 8; grid-row: 2 / span 2; justify-self: end; }
+  .fe27-escena[data-escena='contratar'] .fe27-punta[data-punta='tu'] { grid-column: 7 / 13; grid-row: 2 / span 2; margin-right: -9vw; padding-left: 4vw; align-self: center; }
+
+  .fe27-escena[data-escena='contratar'] .fe27-punta[data-punta='tu'] figcaption { margin-left: 5vw; }
+
+  .fe27-escena[data-escena='llegar'] .fe27-punta[data-punta='ella'] { grid-column: 5 / 9; grid-row: 2 / span 2; justify-self: center; }
+  .fe27-escena[data-escena='llegar'] .fe27-punta[data-punta='tu'] { grid-column: 9 / 13; grid-row: 2 / span 2; justify-self: center; margin-top: 9vw; }
+
+  .fe27-escena[data-escena='gestionar'] .fe27-escena-texto, .fe27-escena[data-escena='gestionar'] .fe27-escena-pie { grid-column: 1 / 4; }
+  .fe27-escena[data-escena='gestionar'] .fe27-punta[data-punta='tu'] { grid-column: 5 / 13; grid-row: 2 / span 2; margin-right: -6vw; }
+  .fe27-escena[data-escena='gestionar'] .fe27-punta[data-punta='tu'] figcaption { margin-left: 16.5vw; max-width: 23ch; }
+  .fe27-escena[data-escena='gestionar'] .fe27-punta[data-punta='ella'] { grid-column: 4 / 7; grid-row: 2 / span 2; align-self: end; margin-top: 11vw; justify-self: end; }
+}
+@media (max-width: 999px) {
+  .fe27-dia { --hilo: 7px; }
+  .fe27-hilo-ancho { display: none; }
+  .fe27-hilo-movil { display: inline; }
+  .fe27-escena-rejilla { display: flex; flex-direction: column; row-gap: 32px; }
+  .fe27-escena-pie { order: 5; align-self: stretch; }
+  .fe27-escena-cab { flex-direction: column; row-gap: 0.14em; }
+  .fe27-punta { width: 100%; }
+  .fe27-punta .fe-iphone { --w: min(68vw, 300px) !important; margin: 0 auto; }
+  .fe27-punta figcaption { max-width: none; }
+}
+
+/* Donde el hilo descansa: en la primera línea de la presentación. */
+.fe27-intro { position: relative; }
+.fe27-intro::before { content: ''; position: absolute; left: 50%; top: -1px; width: 11px; height: clamp(24px, 5vw, 84px); margin-left: -5.5px; border-radius: 0 0 6px 6px; background: #f49ab8; }
+
+@media (max-width: 999px) { .fe27-intro::before { width: 7px; margin-left: -3.5px; } }
+
+/* El correo de confirmación, asomando detrás del móvil */
+.fe27-correo { display: none; }
+
+/* La búsqueda por disciplina: cuatro radios y cuatro capturas */
+.fe27-disciplinas { border: 0; margin: 0; padding: 0; min-width: 0; }
+.fe27-disciplinas legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 10px; }
+.fe27-disciplinas-fila { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+.fe27-disciplinas label { position: relative; cursor: pointer; }
+.fe27-disciplinas input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.fe27-disciplinas label span { display: grid; place-items: center; min-height: 44px; padding: 0 13px; border-radius: 999px; background: var(--luz); box-shadow: inset 0 0 0 1.5px currentColor; font-size: 15.5px; font-weight: 600; transition: background 0.2s, color 0.2s; }
+.fe27-disciplinas input:checked + span { background: #1a120b; color: #fff; }
+.fe27-disciplinas input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 3px; }
+.fe27-disciplinas [data-captura] { opacity: 0; transition: opacity 0.35s ease; }
+.fe27-disciplinas:has([value='reformer']:checked) [data-captura='reformer'],
+.fe27-disciplinas:has([value='mat']:checked) [data-captura='mat'],
+.fe27-disciplinas:has([value='yoga']:checked) [data-captura='yoga'],
+.fe27-disciplinas:has([value='barre']:checked) [data-captura='barre'] { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fe27-mural-hilo path { animation: none; stroke-dasharray: none; }
+  .fe27-disciplinas [data-captura] { transition: none; }
+}
