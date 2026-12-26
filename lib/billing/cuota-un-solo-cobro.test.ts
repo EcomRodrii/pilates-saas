@@ -430,7 +430,7 @@ const viejo = (o: Partial<SesionDeCuota> = {}) => sesion('viejo', {
   metadata: { studioId: 'st', planId: 'bono', socioId: 'so-1' }, payment_status: 'paid', created: HACE(3), amount_total: 5000, ...o,
 });
 
-async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripciones?: Fila[]; rota?: string; cobroActual?: string | null; soloEstePlan?: boolean; correo?: string; socioId?: null; emailVerificado?: string; rechaza?: { correo: string; code: string; param?: string } } = {}) {
+async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripciones?: Fila[]; rota?: string; cobroActual?: string | null; soloEstePlan?: boolean; correo?: string; socioId?: null; emailVerificado?: string; rechaza?: { correo: string; code: string; param?: string }; devolucion?: 'devuelto' | 'vigente' | 'no-se-sabe' } = {}) {
   const s = o.s ?? viejo();
   const pedidas: unknown[] = [];
   const stripe: SesionesStripe = {
@@ -450,6 +450,7 @@ async function mirarViejo(o: { s?: SesionDeCuota; recibos?: Fila[]; suscripcione
   }, o.rota);
   const hallados: CobroPagado[] = [];
   const previo = await cerrarCobrosAnterioresDeCuota(stripe, admin, {
+    ...(o.devolucion ? { devolucion: async () => o.devolucion! } : {}),
     cuenta: 'acct', studioId: 'st', planId: 'bono', socioId: o.socioId === null ? null : 'so-1', emailVerificado: o.emailVerificado ?? null, app: SIN_APP,
     cobroActual: o.cobroActual ?? null, soloEstePlan: o.soloEstePlan ?? true, ahoraMs: AHORA,
     alEncontrarPagado: (c) => hallados.push(c),
@@ -509,4 +510,12 @@ test('un correo de ficha que Stripe no admite no impide comprar; otro fallo del 
   assert.equal((await mirarViejo({ correo: mal, rechaza })).previo, 'libre');
   assert.equal((await mirarViejo({ correo: mal, rechaza: { correo: mal, code: 'rate_limit' } })).previo, 'no-se-sabe');
   assert.equal((await mirarViejo({ correo: mal, rechaza: { correo: mal, code: 'email_invalid', param: 'otro' } })).previo, 'no-se-sabe');
+});
+
+test('bono web atascado con el cargo marcado devuelto: solo lo suelta un reembolso completado', async () => {
+  const conCargo = (devolucion: 'devuelto' | 'vigente' | 'no-se-sabe') =>
+    mirarViejo({ s: viejo({ payment_intent: { id: 'pi_x', latest_charge: { refunded: true } } }), devolucion });
+  assert.equal((await conCargo('devuelto')).previo, 'libre');
+  assert.equal((await conCargo('no-se-sabe')).previo, 'no-se-sabe');
+  assert.equal((await conCargo('vigente')).previo, 'ya-pagada');
 });

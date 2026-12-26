@@ -259,7 +259,12 @@ export async function cerrarCobrosAnterioresDeCuota(
             if (++vistas > TECHO_SESIONES_DE_CUOTA) break;
             if (s.payment_status !== 'paid' || !s.created || s.created >= created.gte || !esSuya(s)) continue;
             const pi = typeof s.payment_intent === 'object' ? s.payment_intent : null;
-            if (typeof pi?.latest_charge === 'object' && pi.latest_charge?.refunded === true) continue;
+            // El cargo figura devuelto aunque el reembolso no haya terminado: solo suelta el bono si consta completado.
+            if (typeof pi?.latest_charge === 'object' && pi.latest_charge?.refunded === true) {
+              const devuelto = p.devolucion ? await p.devolucion(s) : 'devuelto';
+              if (devuelto === 'devuelto') continue;
+              if (devuelto === 'no-se-sabe') return 'no-se-sabe';
+            }
             const { data: recibo, error } = await admin.from('recibos').select('id')
               .eq('id', idsDe(s.id).reciboId).eq('studio_id', p.studioId).maybeSingle();
             if (error) return 'no-se-sabe';
