@@ -1,0 +1,67 @@
+'use client';
+
+// El paso de una pantalla a la siguiente en el alta (Cuenta → … → Tu sala): la que
+// está sale (120 ms), se cambia, y la nueva entra por el lado hacia el que se avanza.
+//
+// `pasar(dir, hacer)` NUNCA pierde un cambio: si llega otro mientras la pantalla
+// todavía sale, se pone a la cola y se hacen los dos, en orden. Lo que va dentro
+// es estado del alta (la cuenta creada, el estudio montado), no solo dibujo.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export type Sentido = 1 | -1;
+
+export interface Paso {
+  /** '' = quieta (también en el HTML del servidor: el formulario se ve sin esperar a nadie). */
+  fase: '' | 'sale' | 'entra';
+  dir: Sentido;
+  /** Cuántas pantallas han pasado: alterna las animaciones que tienen que volver a empezar. */
+  vuelta: number;
+}
+
+const SALIDA_MS = 120;
+
+export function conMenosMovimiento(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** El foco va al título (se lee la pantalla nueva) o al código, que es lo único que hay que escribir ahí. */
+function enfocarPantalla() {
+  const raiz = document.querySelector<HTMLElement>('.al');
+  const donde = raiz?.querySelector<HTMLElement>('[data-al-primero]') ?? raiz?.querySelector<HTMLElement>('[data-titulo]');
+  donde?.focus({ preventScroll: true });
+  raiz?.scrollIntoView({ block: 'start' });
+}
+
+export function usePaso(inicial: Paso = { fase: '', dir: 1, vuelta: 0 }) {
+  const [paso, setPaso] = useState<Paso>(inicial);
+  const relojes = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const cola = useRef<(() => void)[]>([]);
+
+  useEffect(() => {
+    const vivos = relojes.current;
+    return () => { for (const t of vivos) clearTimeout(t); vivos.clear(); };
+  }, []);
+
+  const luego = useCallback((ms: number, f: () => void) => {
+    const t = setTimeout(() => { relojes.current.delete(t); f(); }, ms);
+    relojes.current.add(t);
+  }, []);
+
+  const pasar = useCallback((dir: Sentido, hacer: () => void) => {
+    cola.current.push(hacer);
+    if (cola.current.length > 1) return;
+    const llegar = () => {
+      const pendientes = cola.current;
+      cola.current = [];
+      for (const f of pendientes) f();
+      setPaso(p => ({ fase: 'entra', dir, vuelta: p.vuelta + 1 }));
+      luego(30, enfocarPantalla);
+    };
+    if (conMenosMovimiento()) { llegar(); return; }
+    setPaso(p => ({ ...p, fase: 'sale', dir }));
+    luego(SALIDA_MS, llegar);
+  }, [luego]);
+
+  return { paso, pasar, luego };
+}

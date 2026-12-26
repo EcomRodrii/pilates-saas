@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, Eye, EyeOff, Info, Loader2, Mail, MessageCircle, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { supabase } from '@/lib/db/supabase';
@@ -19,6 +18,7 @@ import { LogoTentare } from '@/components/marca/logo-tentare';
 import { authHeader } from '@/lib/api-client';
 import { GRATIS_CON_LIMITES } from '@/lib/landing/founding-gratis';
 import { TRIAL_DIAS } from '@/lib/billing/trial';
+import { PLAN_INFO } from '@/lib/billing/entitlements';
 import { VERSION_TEXTOS_LEGALES } from '@/lib/legal-info';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
@@ -31,8 +31,10 @@ import { METADATO_PLAN, metadatoDe, olvidarIntencion, rutaLogin, rutaPago, type 
 import { useEscalaIphone } from '@/components/ui/marco-iphone';
 import { AppDeMuestra } from '@/components/alta-nueva/app-de-muestra';
 import { useDireccion } from '@/components/alta-nueva/use-direccion';
-import { MarcoFoco } from '@/components/alta-nueva/marco-foco';
-import { BarrasFoco, CabeceraPaso } from '@/components/alta-nueva/piezas';
+import { EscenaAlta } from '@/components/alta-nueva/foco/escena-alta';
+import { MarcoAlta } from '@/components/alta-nueva/foco/marco-alta';
+import { AvisoTarda, PantallaCodigo, PantallaCreada, PantallaCuenta } from '@/components/alta-nueva/foco/registro';
+import { usePaso, type Sentido } from '@/components/alta-nueva/foco/use-paso';
 import { alternativasDireccion, direccionElegidaVale } from '@/lib/alta/direccion';
 import {
   CAMPOS_REGISTRO,
@@ -105,6 +107,7 @@ const RUTA_SIGUIENTE: readonly { que: string; cuanto: string; opcional?: boolean
   { que: 'Después, en tu panel: tu primera clase, con su precio', cuanto: '≈ 5 min' },
 ];
 
+const DUDA_WHATSAPP = 'Hola, estoy creando mi estudio en Tentare y tengo una duda:';
 const ERROR_RED = 'No hemos podido crear tu estudio. Revisa tu conexión e inténtalo otra vez.';
 
 export function AltaNueva({ version, foundingGratis, piel = false, intencion = null }: { version: Version; foundingGratis: boolean; piel?: boolean; intencion?: IntencionPlan | null }) {
@@ -113,9 +116,9 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const elegido = foundingGratis ? recordada : null;
   const destino = elegido ? rutaPago(elegido) : '/dashboard';
   const uid = useId();
-  const router = useRouter();
-  // La piel nueva (marco oscuro, logo, una tarjeta; `LOGIN_NUEVO`, como el login): solo cambia cómo se pinta.
+  // La piel nueva (`LOGIN_NUEVO`, como el login; components/alta-nueva/foco): solo cambia cómo se pinta.
   const foco = piel;
+  const { paso, pasar } = usePaso();
   const { signUp, verificarOtpSignup, recuerdaContrasena, reenviarConfirmacion, session, user, loading: cargandoSesion, signOut } = useAuth();
   const { widget: captcha, pedirToken } = useCaptcha();
 
@@ -130,7 +133,8 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const [emailOtp, setEmailOtp] = useState<string | null>(null);
   const [borradorRecuperado, setBorradorRecuperado] = useState(false);
   const [sesionSinEstudio, setSesionSinEstudio] = useState(false);
-  const [estudioCreado, setEstudioCreado] = useState<string | null>(null);
+  const [estudioCreado, setEstudioCreado] = useState<{ nombre: string; slug: string } | null>(null);
+  const [cifras, setCifras] = useState(0);
   const cuentaNuevaAqui = useRef(false);
   const yaMontado = useRef(false);
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -141,6 +145,8 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
     nombre: refNombre, email: refEmail, contrasena: refContrasena,
   };
   const conSesion = sesionSinEstudio && !!session;
+  // Con la piel nueva la pantalla de ahora sale antes de cambiar; con la de siempre, se cambia y ya.
+  const irA = (dir: Sentido, hacer: () => void) => { if (foco) pasar(dir, hacer); else hacer(); };
 
   const id = (campo: string) => `${uid}-${campo}`;
   const errores: Record<CampoRegistro, string> = {
@@ -161,7 +167,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const alternativas = alternativasDireccion(direccion);
   const slug = eleccionValida ?? direccion?.asignada ?? slugBase;
   const nombreVisible = datos.nombre.trim() || 'Tu estudio';
-  const whatsapp = enlaceWhatsApp(SOPORTE_WHATSAPP, 'Hola, estoy creando mi estudio en Tentare y tengo una duda:') ?? undefined;
+  const whatsapp = enlaceWhatsApp(SOPORTE_WHATSAPP, DUDA_WHATSAPP) ?? undefined;
   const lineaPlan = elegido ? textoPlanElegido(elegido) : foundingGratis
     ? `${GRATIS_CON_LIMITES} · Sin tarjeta · Sin permanencia`
     : `${TRIAL_DIAS} días gratis · Sin tarjeta de crédito · Sin permanencia`;
@@ -236,6 +242,20 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   useEffect(() => {
     if (fase !== 'formulario') tituloRef.current?.focus();
   }, [fase]);
+
+  // «… ya existe» pasa sola a la bienvenida. Con un plan elegido no: seguir al pago lo decide ella.
+  // Navegación completa a propósito: el estado del panel nace con el estudio recién creado.
+  const pasaSola = foco && fase === 'listo' && !elegido;
+  useEffect(() => {
+    if (!pasaSola) return;
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa a propósito (ver arriba).
+    const seguir = () => { window.location.href = '/dashboard'; };
+    const t = setTimeout(seguir, 2000);
+    // Si vuelve atrás desde el panel, el navegador puede devolver esta página tal cual, sin su reloj.
+    const alVolver = (e: PageTransitionEvent) => { if (e.persisted) seguir(); };
+    window.addEventListener('pageshow', alVolver);
+    return () => { clearTimeout(t); window.removeEventListener('pageshow', alVolver); };
+  }, [pasaSola]);
 
   // Dónde se para la gente: qué campo toca, cuándo escribe, si sale válido y qué pasa al pulsar. Nunca lo escrito.
   const medidos = useRef(new Set<string>());
@@ -326,10 +346,9 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
       asociarEstudio(estudio.id);
       capturarEvento('alta_estudio_creada', { plan: 'BASE', version, desde: leerLlegada() ?? 'directo' });
       registrarAltaCompletada('BASE');
-      setEstudioCreado(nombre);
-      // El panel esperará con una pantalla oscura y neutra, no con su esqueleto claro (lib/alta/alta-en-curso.ts).
-      marcarAltaEnCurso();
-      setFase('listo');
+      // El panel esperará con esta misma pantalla, no con su esqueleto claro (lib/alta/alta-en-curso.ts).
+      marcarAltaEnCurso(nombre);
+      irA(1, () => { setEstudioCreado({ nombre, slug: estudio.slug }); setFase('listo'); });
       // «Tu cuenta está activa» (correo 2). Sin esperar: el servidor decide si
       // toca (una vez, estudio recién creado, alta nueva) y si no sale, el alta
       // sigue igual.
@@ -395,8 +414,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
       }
       if (needsConfirmation) {
         recordarEmailOtpPendiente(emailUsado);
-        setEmailOtp(emailUsado);
-        setFase('codigo');
+        irA(1, () => { setEmailOtp(emailUsado); setFase('codigo'); });
         return;
       }
       // Confirmación de email desactivada en el proyecto: ya hay sesión.
@@ -411,40 +429,81 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
 
   // ── Pantallas ────────────────────────────────────────────────────────────
 
-  if (fase === 'listo' && foco) {
+  // El código es el MISMO componente que /login y Network: el código, el reenvío con su cuenta atrás real,
+  // el cambio de email y el bloqueo. Aquí, comprobándose solo al escribir la sexta cifra.
+  const cambiarEmail = () => {
+    olvidarEmailOtpPendiente();
+    setError('');
+    irA(-1, () => { setEmailOtp(null); setFase('formulario'); });
+  };
+  const verificacion = emailOtp && (
+    <OtpVerificacion
+      email={emailOtp}
+      pedirContrasena={!recuerdaContrasena(emailOtp)}
+      onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
+      onReenviar={async () => {
+        const token = await pedirToken();
+        if (token === null) return { error: ERROR_CAPTCHA };
+        return reenviarConfirmacion(emailOtp, token || undefined);
+      }}
+      // Volver al formulario con todo lo escrito (el borrador sigue).
+      onCambiarEmail={cambiarEmail}
+      onVerificado={() => {
+        capturarEvento('alta_estudio_email_confirmado', { version, desde: leerLlegada() ?? 'directo' });
+        void montarEstudio();
+      }}
+      onCifras={foco ? setCifras : undefined}
+      apariencia={foco ? 'alta' : 'panel'}
+      sinTarjeta
+      sinCabecera
+      verificarAlCompletar
+    />
+  );
+
+  if (foco) {
+    const pantalla = fase === 'listo' ? 'creada' : fase === 'codigo' && emailOtp ? 'codigo' : 'cuenta';
+    const nombre = estudioCreado?.nombre ?? datos.nombre;
+    const validos = conSesion ? 2 + (errores.nombre ? 0 : 1) : CAMPOS_REGISTRO.filter((campo) => !errores[campo]).length;
     return (
-      <MarcoFoco
-        etiqueta="crear-estudio" claveHoja="listo" onSalir={() => router.push('/dashboard')}
-        textoSalir={{ corto: 'Ir a mi panel', largo: 'Prefiero ir a mi panel' }} nombreEstudio={estudioCreado ?? nombreVisible}
-      >
-        <BarrasFoco total={5} actual={3} />
-        <CabeceraPaso
-          etiqueta={conSesion ? 'Tu estudio' : 'Código correcto'}
-          titulo={`${estudioCreado ?? nombreVisible} ya existe`}
-          sub="Hemos creado tu estudio y la app de tus clientes. Ahora, lo esencial: dos pantallas con casi todo puesto y, después, tu primera clase."
-          tituloRef={tituloRef}
-        />
-        <ul className="relative grid">
-          {RUTA_SIGUIENTE.map((r, i) => (
-            <li key={r.que} className="relative flex items-baseline justify-between gap-3 py-2.5 pl-6 text-[14px]">
-              <span
-                aria-hidden="true"
-                className={cn('absolute left-0 top-[15px] h-[9px] w-[9px] rounded-full', r.opcional ? 'bg-t-canvas shadow-[inset_0_0_0_1.5px_var(--t-text-tertiary)]' : 'bg-t-primary')}
-              />
-              {i < RUTA_SIGUIENTE.length - 1 && (
-                <span aria-hidden="true" className="absolute bottom-[-14px] left-[4px] top-[26px] border-l-[1.5px] border-dashed border-[color:var(--t-text-disabled)]" />
-              )}
-              <b className="font-semibold">{r.que}</b>
-              <span className="font-t-mono text-[12px] text-t-tertiary">{r.cuanto}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="ob-nav">
-          <div className="ob-nav-der">
-            <a href={destino} className="ob-principal ob-pulsable">{elegido ? 'Seguir al pago' : 'Configurar mi estudio'} <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
-          </div>
-        </div>
-      </MarcoFoco>
+      <>
+        <MarcoAlta
+          screen="crear-estudio" pantalla={pantalla} paso={paso}
+          indice={pantalla === 'creada' ? 1 : 0}
+          parte={pantalla === 'cuenta' ? validos * 0.2 : pantalla === 'codigo' ? 0.65 + cifras * 0.05 : 0}
+          escena={<EscenaAlta vista="inicio" vuelta={paso.vuelta} datos={{ nombre }} />}
+          salida={pantalla === 'creada' ? undefined : { label: 'Entrar', href: rutaLogin(elegido) }}
+          mensajeWhatsApp={DUDA_WHATSAPP}
+        >
+          {pantalla === 'creada' ? (
+            <PantallaCreada
+              paso={paso} nombre={nombre.trim() || 'Tu estudio'} slug={estudioCreado?.slug}
+              plan={elegido ? { nombre: PLAN_INFO[elegido.plan].nombre, pago: destino } : null}
+            />
+          ) : pantalla === 'codigo' ? (
+            <PantallaCodigo
+              paso={paso} email={emailOtp ?? ''} onCambiarEmail={cambiarEmail} captcha={captcha}
+              error={error} reintentando={montando} onReintentar={() => void montarEstudio()}
+            >
+              {verificacion}
+            </PantallaCodigo>
+          ) : (
+            <PantallaCuenta
+              paso={paso} id={id} refs={refs} datos={datos}
+              errores={{
+                nombre: tocado.nombre ? errores.nombre : '', email: tocado.email ? errores.email : '', contrasena: tocado.contrasena ? errores.contrasena : '',
+              }}
+              largoOk={reglas.largo} sugerencia={sugerencia}
+              verContrasena={verContrasena} onVerContrasena={() => setVerContrasena((v) => !v)}
+              onCambiar={cambiar} onEnfocar={(campo) => medirCampo(campo, 'enfoca')} onSalir={salir} onCrear={(e) => void crear(e)}
+              slug={slug} slugBase={slugBase} direccion={direccion} comprobando={comprobandoDireccion} alternativas={alternativas}
+              onElegirDireccion={(s) => setEleccion(s === direccion?.asignada ? null : s)}
+              cuentaDe={conSesion ? { email: user?.email ?? null, onNoSoyYo: () => void signOut().then(() => setSesionSinEstudio(false)) } : null}
+              recuperado={borradorRecuperado} error={error} listo={listo} ocupado={enviando || montando} lineaPlan={lineaPlan} captcha={captcha}
+            />
+          )}
+        </MarcoAlta>
+        {!listo && <AvisoTarda />}
+      </>
     );
   }
 
@@ -455,7 +514,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
           <LineaDePasos actual={3} />
           <IconoGrande ok><Check className="h-[22px] w-[22px]" aria-hidden="true" /></IconoGrande>
           {!conSesion && <p className="t-label mt-[18px] text-t-tertiary">Código correcto</p>}
-          <h1 ref={tituloRef} tabIndex={-1} className={cn(TITULO, conSesion && 'mt-[18px]')}>{estudioCreado ?? nombreVisible} ya existe</h1>
+          <h1 ref={tituloRef} tabIndex={-1} className={cn(TITULO, conSesion && 'mt-[18px]')}>{estudioCreado?.nombre ?? nombreVisible} ya existe</h1>
           <p className={SUBTITULO}>
             Hemos creado tu estudio y la app de tus clientes. Ahora, lo esencial: dos pantallas con casi todo puesto y,
             después, tu primera clase.
@@ -491,62 +550,6 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
     );
   }
 
-  if (fase === 'codigo' && emailOtp && foco) {
-    return (
-      <MarcoFoco
-        etiqueta="crear-estudio" claveHoja="codigo" onSalir={() => router.push(rutaLogin(elegido))}
-        textoSalir={{ corto: 'Entrar', largo: 'Ya tengo cuenta' }} nombreEstudio={nombreVisible}
-      >
-        <BarrasFoco total={5} actual={2} />
-        <CabeceraPaso
-          etiqueta="Paso 2 de 5 · menos de 1 minuto"
-          titulo="Revisa tu correo"
-          sub={<>Te hemos enviado un código de 6 cifras a <b className="font-semibold text-white [overflow-wrap:anywhere]">{emailOtp}</b>. Escríbelo aquí y abrimos <b className="font-semibold text-white">{nombreVisible}</b>.</>}
-          tituloRef={tituloRef}
-        />
-        {/* El MISMO componente que /login y Network: el código, el reenvío, el cambio de email y el bloqueo. */}
-        <OtpVerificacion
-          email={emailOtp}
-          pedirContrasena={!recuerdaContrasena(emailOtp)}
-          onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
-          onReenviar={async () => {
-            const token = await pedirToken();
-            if (token === null) return { error: ERROR_CAPTCHA };
-            return reenviarConfirmacion(emailOtp, token || undefined);
-          }}
-          onCambiarEmail={() => {
-            olvidarEmailOtpPendiente();
-            setEmailOtp(null);
-            setError('');
-            setFase('formulario');
-          }}
-          onVerificado={() => {
-            capturarEvento('alta_estudio_email_confirmado', { version, desde: leerLlegada() ?? 'directo' });
-            void montarEstudio();
-          }}
-          sinTarjeta
-          sinCabecera
-          verificarAlCompletar
-        />
-        <div aria-live="polite">
-          {error && (
-            <div className="mt-4">
-              <p className="rounded-[12px] bg-t-error-bg px-3.5 py-2.5 text-[13px] font-medium text-t-error">{error}</p>
-              {/* El email ya está verificado: reintentar es repetir `dbCreateStudio` (idempotente), nunca pedir otro código. */}
-              <button type="button" onClick={() => void montarEstudio()} disabled={montando} className="ob-principal ob-pulsable mt-2.5 w-full">
-                {montando
-                  ? <><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Reintentando…</>
-                  : <><RotateCcw className="h-[15px] w-[15px]" aria-hidden="true" /> Reintentar ahora</>}
-              </button>
-            </div>
-          )}
-        </div>
-        <p className="mt-5 text-[13px] leading-5 text-t-secondary">¿No lo ves? Mira en Promociones o en Spam. El código caduca en 10 minutos.</p>
-        {captcha}
-      </MarcoFoco>
-    );
-  }
-
   if (fase === 'codigo' && emailOtp) {
     return (
       <Marco whatsapp={whatsapp}>
@@ -560,34 +563,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
             Escríbelo aquí y abrimos <b className="font-semibold text-t-primary">{nombreVisible}</b>.
           </p>
           <div className="mt-6">
-            {/* El MISMO componente que /login y Network: el código, el reenvío
-                con su cuenta atrás real, el cambio de email y el bloqueo. Aquí
-                sin su titular (lo dice esta pantalla) y comprobándose solo al
-                escribir la sexta cifra. */}
-            <OtpVerificacion
-              email={emailOtp}
-              pedirContrasena={!recuerdaContrasena(emailOtp)}
-              onVerificar={(codigo, contrasena) => verificarOtpSignup(emailOtp, codigo, contrasena)}
-              onReenviar={async () => {
-                const token = await pedirToken();
-                if (token === null) return { error: ERROR_CAPTCHA };
-                return reenviarConfirmacion(emailOtp, token || undefined);
-              }}
-              // Volver al formulario con todo lo escrito (el borrador sigue).
-              onCambiarEmail={() => {
-                olvidarEmailOtpPendiente();
-                setEmailOtp(null);
-                setError('');
-                setFase('formulario');
-              }}
-              onVerificado={() => {
-                capturarEvento('alta_estudio_email_confirmado', { version, desde: leerLlegada() ?? 'directo' });
-                void montarEstudio();
-              }}
-              sinTarjeta
-              sinCabecera
-              verificarAlCompletar
-            />
+            {verificacion}
           </div>
           <div aria-live="polite">
             {error && (
@@ -642,7 +618,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
             </p>
           )}
 
-          <form noValidate onSubmit={(e) => void crear(e)} className={foco ? 'mt-0' : 'mt-6'}>
+          <form noValidate onSubmit={(e) => void crear(e)} className="mt-6">
             {/* ── Nombre del estudio ── */}
             <div className="min-w-0">
               <label htmlFor={id('nombre')} className={ETIQUETA}>Nombre de tu estudio</label>
@@ -659,7 +635,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                   maxLength={MAX_NOMBRE}
                   aria-invalid={mostrarError('nombre')}
                   aria-describedby={`${id('nombre')}-a ${id('nombre')}-e`}
-                  className={foco ? INPUT_FOCO : INPUT}
+                  className={INPUT}
                 />
                 <IconoBien visible={bien('nombre')} />
               </div>
@@ -671,7 +647,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                 </span>
                 {/* La base sale de `slugify`, pero `dbCreateStudio` le pone «-2»,
                     «-3»… si ya es de otro estudio: no se promete la exacta. */}
-                <span className="block" data-testid="aviso-direccion" aria-live="polite" hidden={foco && direccion?.estado !== 'con_numero' && direccion?.estado !== 'agotada'}>
+                <span className="block" data-testid="aviso-direccion" aria-live="polite">
                   {direccion?.estado === 'libre'
                     ? 'Está libre.'
                     : direccion?.estado === 'con_numero'
@@ -726,11 +702,11 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                       placeholder="tu@email.com"
                       aria-invalid={mostrarError('email')}
                       aria-describedby={`${id('email')}-a ${id('email')}-s ${id('email')}-e`}
-                      className={foco ? INPUT_FOCO : INPUT}
+                      className={INPUT}
                     />
                     <IconoBien visible={bien('email') && !sugerencia} />
                   </div>
-                  <p id={`${id('email')}-a`} hidden={foco} className={cn(AYUDA, 'mt-1.5')}>Te mandaremos un código para comprobar que es tuyo.</p>
+                  <p id={`${id('email')}-a`} className={cn(AYUDA, 'mt-1.5')}>Te mandaremos un código para comprobar que es tuyo.</p>
                   {/* Solo SUGIERE: el email no se cambia sin que ella lo pida. */}
                   <div id={`${id('email')}-s`} aria-live="polite">
                     {sugerencia && (
@@ -766,7 +742,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                       placeholder="8 caracteres o más"
                       aria-invalid={mostrarError('contrasena')}
                       aria-describedby={`${id('contrasena')}-r ${id('contrasena')}-e`}
-                      className={foco ? INPUT_FOCO : INPUT}
+                      className={INPUT}
                     />
                     <button
                       type="button"
@@ -802,7 +778,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                 clic caería fuera (medido: el primer «Crear mi estudio» tras una
                 contraseña corta no hacía nada). Pulsar ya valida todo y lleva el
                 foco al primer campo con algo que arreglar. */}
-            <button type="submit" onMouseDown={(e) => e.preventDefault()} disabled={!listo || enviando || montando} style={listo ? undefined : { opacity: 1, cursor: 'default' }} className={cn(foco ? 'ob-principal ob-pulsable w-full' : BOTON_ALTA, 'mt-[18px]')}>
+            <button type="submit" onMouseDown={(e) => e.preventDefault()} disabled={!listo || enviando || montando} style={listo ? undefined : { opacity: 1, cursor: 'default' }} className={cn(BOTON_ALTA, 'mt-[18px]')}>
               {enviando || montando ? (
                 <><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Creando tu estudio…</>
               ) : (
@@ -829,30 +805,13 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
             y la{' '}
             <a href="/privacidad" target="_blank" rel="noopener noreferrer" className="text-t-link underline underline-offset-2">política de privacidad</a>.
           </p>
-          {!conSesion && !foco && (
+          {!conSesion && (
             <p className="mt-3.5 text-[14px] text-t-secondary">
               ¿Ya tienes cuenta? <Link href={rutaLogin(elegido)} className="text-t-link underline underline-offset-2">Entrar</Link>
             </p>
           )}
     </>
   );
-
-  if (foco) {
-    return (
-      <MarcoFoco
-        etiqueta="crear-estudio" claveHoja="formulario" onSalir={() => router.push(rutaLogin(elegido))}
-        textoSalir={{ corto: 'Entrar', largo: 'Ya tengo cuenta' }} nombreEstudio={nombreVisible}
-      >
-        <BarrasFoco total={5} actual={1} />
-        <CabeceraPaso
-          etiqueta="Paso 1 de 5 · unos 2 minutos"
-          titulo="Crea tu estudio en Tentare"
-          tituloRef={tituloRef}
-        />
-        {cuerpo}
-      </MarcoFoco>
-    );
-  }
 
   return (
     <Marco whatsapp={whatsapp} ancho="amplio">
@@ -909,14 +868,6 @@ const INPUT = [
   'hover:border-[color:var(--t-border-default)]',
   'focus:border-[color:var(--t-border-focus)] focus:bg-t-raised focus:outline-none',
   'focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--t-border-focus)_22%,transparent)]',
-  'aria-[invalid=true]:border-[color:var(--t-error-fg)]',
-].join(' ');
-// Los campos de la piel nueva: los mismos que el login (blancos, borde gris, radio 12, 48 px; 54 en móvil).
-const INPUT_FOCO = [
-  'h-12 w-full appearance-none rounded-xl border border-[color:color-mix(in_srgb,var(--t-ink-900)_16%,white)] bg-white pl-3.5 pr-11 max-sm:h-[54px] max-sm:rounded-[14px] max-sm:pl-4',
-  'text-[16px] text-t-primary placeholder:text-t-tertiary sm:text-[15px] max-sm:text-[16px]',
-  'transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none',
-  'focus:border-[color:var(--t-ink-950)] focus:outline-none focus:ring-[3px] focus:ring-[color:var(--t-ink-950)]/10',
   'aria-[invalid=true]:border-[color:var(--t-error-fg)]',
 ].join(' ');
 const ENLACE = 'inline-flex items-center gap-1 font-medium text-t-link underline decoration-1 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--t-border-focus)]';

@@ -36,13 +36,11 @@ export function EstilosFoco() {
 .ob-mas-tarde:hover { background: rgb(255 255 255 / .16); }
 .ob-hoja { position: relative; width: 100%; max-width: 560px; margin-top: 28px; border-radius: 24px; background: var(--t-paper); color: var(--t-ink-950);
   padding: 32px; box-shadow: 0 0 0 1px rgb(255 255 255 / .06), 0 30px 70px -24px rgb(0 0 0 / .7); animation: ob-paso .45s cubic-bezier(.32,.72,0,1) both; }
-/* Los pasos pintan su vista previa en dos columnas: en el foco, una sola tarjeta y sin la vista previa. */
+/* La primera clase pinta su vista previa en dos columnas: en el foco, una sola tarjeta y sin la vista previa. */
 .ob-hoja > div.grid { display: block !important; }
 .ob-hoja aside { display: none !important; }
 /* La cabecera ya no está dentro de la tarjeta: lo primero del formulario no necesita el aire que le dejaba. */
 .ob-hoja form > :first-child { margin-top: 0 !important; }
-.ob-hoja [data-testid="zona-horaria-fija"], .ob-hoja [data-testid="provincia"], .ob-hoja [data-testid="franja-marca"], .ob-hoja [data-foco-oculto] { display: none !important; }
-.ob-hoja [data-testid="vias"] { grid-template-columns: minmax(0, 1fr) !important; }
 .ob-nav { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
 .ob-nav-der { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .ob-principal { display: inline-flex; height: 48px; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; padding: 0 22px; font-size: 15px; font-weight: 500; color: #fff;

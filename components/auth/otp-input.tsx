@@ -15,8 +15,13 @@ export interface OtpInputProps {
    * pero con los tokens del ESTUDIO (`--card`, `--border-strong`, `--accent`,
    * `--destructive`) en vez de los grises fijos del panel: la app tiene ocho
    * estilos y modo oscuro, y un fondo blanco a mano se vería como un agujero.
+   *
+   * `alta`: el alta de Tentare (components/alta-nueva/foco/alta.css). El dibujo
+   * entero va por CSS según `estado`, sin estilos en línea.
    */
-  apariencia?: 'panel' | 'app';
+  apariencia?: 'panel' | 'app' | 'alta';
+  /** Solo `alta`: qué está pasando con el código (late, dice que no o salta en verde). */
+  estado?: 'rellenando' | 'verificando' | 'exito' | 'error';
   /** `data-testid` de la PRIMERA casilla, la que recibe el autocompletado y el pegado. */
   testIdPrimera?: string;
   /** Nombre del grupo para lectores de pantalla, si hay más de un código en la pantalla. */
@@ -43,9 +48,10 @@ const TONOS = {
 // `onChange` del input ya recibe el valor completo del navegador (móvil con
 // autocompletado de SMS/one-time-code puede rellenar el campo entero de una
 // vez sin pasar por eventos de tecla individuales).
-export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, apariencia = 'panel', testIdPrimera, etiqueta }: OtpInputProps) {
+export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, apariencia = 'panel', testIdPrimera, etiqueta, estado }: OtpInputProps) {
   const uid = useId();
-  const t = TONOS[apariencia];
+  const enAlta = apariencia === 'alta';
+  const t = TONOS[apariencia === 'app' ? 'app' : 'panel'];
   const enApp = apariencia === 'app';
   const refs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -103,7 +109,8 @@ export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, aparien
 
   return (
     <div
-      className={enApp ? undefined : 'flex items-center justify-center gap-2 sm:gap-2.5'}
+      className={enAlta ? 'al-cel' : enApp ? undefined : 'flex items-center justify-center gap-2 sm:gap-2.5'}
+      data-estado={enAlta ? estado : undefined}
       // En la app, las seis ocupan el ancho del formulario (44×54 en un móvil
       // de 390, como la maqueta) y nunca lo desbordan en uno de 320.
       style={enApp ? { display: 'flex', justifyContent: 'space-between', gap: 8 } : undefined}
@@ -127,12 +134,13 @@ export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, aparien
           // Ya pasa de 16 px: la regla del panel con el dedo (app/globals.css) no lo encoge.
           data-campo-grande=""
           data-testid={i === 0 ? testIdPrimera : undefined}
+          data-al-primero={enAlta && autoFocus && i === 0 ? '' : undefined}
           onChange={e => escribirEn(i, e.target.value)}
           onPaste={e => alPegar(i, e)}
           onKeyDown={e => alTeclaAbajo(i, e)}
           onFocus={e => e.target.select()}
-          className={enApp ? undefined : 'h-12 w-10 sm:h-14 sm:w-12 rounded-xl border text-center text-[20px] sm:text-[22px] font-bold tabular-nums outline-none transition-all disabled:opacity-60'}
-          style={{
+          className={enAlta ? 'al-c' : enApp ? undefined : 'h-12 w-10 sm:h-14 sm:w-12 rounded-xl border text-center text-[20px] sm:text-[22px] font-bold tabular-nums outline-none transition-all disabled:opacity-60'}
+          style={enAlta ? ({ '--al-n': i } as React.CSSProperties) : {
             ...(enApp ? {
               flex: '0 1 44px', minWidth: 0, height: 54, borderRadius: 12, border: '1.5px solid', padding: 0,
               textAlign: 'center', fontSize: 24, fontWeight: 800, fontVariantNumeric: 'tabular-nums', outline: 'none',
@@ -142,8 +150,8 @@ export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, aparien
             color: t.texto,
             background: error ? t.fondoError : t.fondo,
           }}
-          onFocusCapture={e => { e.currentTarget.style.borderColor = error ? 'var(--destructive)' : t.activo; e.currentTarget.style.boxShadow = `0 0 0 3px ${error ? 'color-mix(in srgb, var(--destructive) 15%, transparent)' : `color-mix(in srgb, ${t.activo} 15%, transparent)`}`; }}
-          onBlurCapture={e => { e.currentTarget.style.borderColor = error ? 'var(--destructive)' : t.borde; e.currentTarget.style.boxShadow = 'none'; }}
+          onFocusCapture={enAlta ? undefined : e => { e.currentTarget.style.borderColor = error ? 'var(--destructive)' : t.activo; e.currentTarget.style.boxShadow = `0 0 0 3px ${error ? 'color-mix(in srgb, var(--destructive) 15%, transparent)' : `color-mix(in srgb, ${t.activo} 15%, transparent)`}`; }}
+          onBlurCapture={enAlta ? undefined : e => { e.currentTarget.style.borderColor = error ? 'var(--destructive)' : t.borde; e.currentTarget.style.boxShadow = 'none'; }}
         />
       ))}
     </div>

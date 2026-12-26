@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { OtpInput } from '@/components/auth/otp-input';
 import { Input } from '@/components/ui/input';
+import { buzonDe } from '@/lib/alta/buzon';
 import { codigoCompleto, formatearCuentaAtras, LONGITUD_OTP } from '@/lib/otp-utils';
 
 // Coincide con `max_frequency` de supabase/config.toml (1 min) — el
@@ -35,12 +36,17 @@ export interface OtpVerificacionProps {
   verificarAlCompletar?: boolean;
   /** La contraseña elegida ya no está en memoria (se recargó): se vuelve a pedir, para que siga siendo la suya. */
   pedirContrasena?: boolean;
+  /** `alta`: el dibujo del alta de Tentare (components/alta-nueva/foco/alta.css). Mismo comportamiento, otra piel:
+   *  la pantalla que lo incrusta ya pone el título, el email y «Cambiar email». */
+  apariencia?: 'panel' | 'alta';
+  /** Cuántas cifras lleva: el alta va llenando su línea de pasos. */
+  onCifras?: (n: number) => void;
 }
 
 type Estado = 'rellenando' | 'verificando' | 'exito' | 'error';
 
 export function OtpVerificacion({
-  email, onVerificar, onReenviar, onCambiarEmail, onVerificado, sinTarjeta, sinCabecera, verificarAlCompletar, pedirContrasena,
+  email, onVerificar, onReenviar, onCambiarEmail, onVerificado, sinTarjeta, sinCabecera, verificarAlCompletar, pedirContrasena, apariencia = 'panel', onCifras,
 }: OtpVerificacionProps) {
   const [contrasena, setContrasena] = useState('');
   const idContrasena = useId();
@@ -92,6 +98,8 @@ export function OtpVerificacion({
       // Código incorrecto: se borra para que la corrección sea inmediata,
       // sin tener que limpiar 6 recuadros a mano.
       setDigitos(Array(LONGITUD_OTP).fill(''));
+      // Las casillas estaban deshabilitadas mientras se comprobaba, así que el foco se había perdido.
+      if (apariencia === 'alta') setTimeout(() => document.querySelector<HTMLElement>('.al-cel input')?.focus(), 60);
     }
   }
 
@@ -128,6 +136,67 @@ export function OtpVerificacion({
     setAvisoReenvio('Código reenviado. Revisa tu correo.');
   }
 
+  function alCambiar(d: string[]) {
+    setDigitos(d);
+    onCifras?.(d.filter(Boolean).length);
+    if (estado === 'error') { setEstado('rellenando'); setErrorMsg(''); }
+    // Con la sexta cifra se comprueba sola. Solo cuando se COMPLETA
+    // en este cambio (no si ya lo estaba), y nunca bloqueado ni con
+    // una comprobación en marcha: el servidor cuenta los intentos.
+    const completo = codigoCompleto(d);
+    if (verificarAlCompletar && completo && !codigo && !faltaContrasena && !bloqueado && estado !== 'verificando' && estado !== 'exito') {
+      void verificar(completo);
+    }
+  }
+
+  const ocupado = estado === 'verificando' || estado === 'exito';
+
+  if (apariencia === 'alta') {
+    const aviso = bloqueado
+      ? `Demasiados intentos. Vuelve a probar en ${formatearCuentaAtras(segundosBloqueo)}, o pide un código nuevo.`
+      : errorMsg
+        || (estado === 'verificando' ? 'Comprobando…'
+          : estado === 'exito' ? 'Código correcto.'
+          : avisoReenvio || (faltaContrasena ? 'Escribe tu contraseña y después el código.' : 'Escríbelo o pégalo: entra solo al completarlo.'));
+    const buzon = buzonDe(email);
+    return (
+      <>
+        <form className="al-grupo" onSubmit={handleSubmit}>
+          {pedirContrasena && (
+            <div className="al-campo">
+              <label htmlFor={idContrasena}>Tu contraseña</label>
+              <input
+                id={idContrasena} type="password" autoComplete="new-password" className="al-ent" value={contrasena} data-al-primero=""
+                onChange={(e) => setContrasena(e.target.value)} disabled={ocupado}
+              />
+              <p className="al-pista">La que acabas de elegir (8 caracteres o más). Si no la recuerdas, escribe otra que sea segura; si luego no entra, créala desde «¿Olvidaste tu contraseña?».</p>
+            </div>
+          )}
+          <div className="al-junto">
+            <OtpInput
+              apariencia="alta" estado={bloqueado ? 'error' : estado} valor={digitos} onCambiar={alCambiar}
+              disabled={ocupado || bloqueado} error={estado === 'error'} autoFocus={!pedirContrasena}
+            />
+            <p className={`al-pista${bloqueado || errorMsg ? ' al-err' : ''}`} role="status">{aviso}</p>
+          </div>
+          <button type="submit" className="al-btn al-negro al-lleno" disabled={!codigo || faltaContrasena || ocupado || bloqueado}>
+            {estado === 'verificando' && <span className="al-rueda" aria-hidden />}
+            {estado === 'verificando' ? 'Verificando…' : estado === 'exito' ? 'Verificado' : 'Verificar correo'}
+          </button>
+        </form>
+        {buzon && (
+          <a className="al-btn al-claro al-lleno" href={buzon.url} target="_blank" rel="noopener noreferrer">Abrir {buzon.nombre}</a>
+        )}
+        <div>
+          <p className="al-pista">¿No lo ves? Mira en Promociones o en Spam. Caduca en 10 minutos.</p>
+          <button type="button" className="al-txt al-txt-margen" disabled={cooldown > 0 || reenviando || estado === 'exito'} onClick={() => void handleReenviar()}>
+            {reenviando ? 'Enviando…' : cooldown > 0 ? `Reenviar el código en ${formatearCuentaAtras(cooldown)}` : 'Reenviar el código'}
+          </button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className={sinTarjeta ? 'w-full' : 'w-full max-w-sm'}>
       <div className={sinTarjeta ? '' : 'bg-white rounded-2xl p-6'} style={sinTarjeta ? undefined : { border: '1px solid #E7E7E0', boxShadow: '0 30px 60px -30px rgba(26,26,26,.18)' }}>
@@ -154,18 +223,8 @@ export function OtpVerificacion({
           )}
           <OtpInput
             valor={digitos}
-            onCambiar={d => {
-              setDigitos(d);
-              if (estado === 'error') { setEstado('rellenando'); setErrorMsg(''); }
-              // Con la sexta cifra se comprueba sola. Solo cuando se COMPLETA
-              // en este cambio (no si ya lo estaba), y nunca bloqueado ni con
-              // una comprobación en marcha: el servidor cuenta los intentos.
-              const completo = codigoCompleto(d);
-              if (verificarAlCompletar && completo && !codigo && !faltaContrasena && !bloqueado && estado !== 'verificando' && estado !== 'exito') {
-                void verificar(completo);
-              }
-            }}
-            disabled={estado === 'verificando' || estado === 'exito' || bloqueado}
+            onCambiar={alCambiar}
+            disabled={ocupado || bloqueado}
             error={estado === 'error'}
             autoFocus={!pedirContrasena}
           />
