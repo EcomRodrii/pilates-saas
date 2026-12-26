@@ -7,7 +7,7 @@ import {
 const HOY = '2026-12-23';
 const base: Hechos = {
   hoy: HOY, obligatoriosPendientes: 0, paginaOculta: false, puedeReservar: { estado: 'SI' }, numSocios: 0, numReservas: 0,
-  numPlanesVendibles: 0, tienePlanPrueba: false, automatizacionesActivas: 0, sinVenir30d: 0, hayCentroDeControl: false, edicion: null,
+  numPlanesVendibles: 0, tienePlanPrueba: false, automatizacionesActivas: 0, sinVenir30d: 0, hayCentroDeControl: false, modulosQueEsperan: [], edicion: null,
 };
 const ids = (h: Partial<Hechos>) => tarjetasAplicables({ ...base, ...h }).map(t => t.id);
 const todo = () => true;
@@ -94,4 +94,20 @@ test('el anuncio de recomendación solo sale con lo que los datos justifican', (
   assert.deepEqual(con({ numReservas: 4000, numPlanesVendibles: 5 }), ['clase-de-prueba']);
   assert.deepEqual(con({ numReservas: 4000, numPlanesVendibles: 5, tienePlanPrueba: true }), []);
   assert.deepEqual(con({ numReservas: 4000, numSocios: 40, automatizacionesActivas: 0 }), ['automatizaciones']);
+});
+
+test('los módulos que esperan se ofrecen cuando tocan, y a un estudio de siempre nunca', () => {
+  const TODOS = ['/citas', '/informes', '/rendimiento', '/festivos', '/apps'];
+  // Montando el estudio: solo lo que falta para abrir.
+  assert.deepEqual(ids({ modulosQueEsperan: TODOS, obligatoriosPendientes: 3, puedeReservar: { estado: 'NO', motivo: 'SIN_CLASE_FUTURA' } }), []);
+  // Abierto y sin reservas: primero compartir; Informes, que no tendría nada que enseñar, todavía no.
+  assert.deepEqual(ids({ modulosQueEsperan: TODOS }), ['compartir-enlace', 'modulos']);
+  const enMarcha = { numReservas: 4000, numSocios: 3000, automatizacionesActivas: 2, numPlanesVendibles: 5, tienePlanPrueba: true };
+  assert.deepEqual(ids({ ...enMarcha, modulosQueEsperan: TODOS }), ['modulo-informes', 'modulos']);
+  // Añadido Informes, deja de ofrecerse; añadidos todos, no se dice nada.
+  assert.deepEqual(ids({ ...enMarcha, modulosQueEsperan: ['/citas'] }), ['modulos']);
+  assert.deepEqual(ids({ ...enMarcha, modulosQueEsperan: [] }), []);
+  const texto = (m: string[]) => tarjetasAplicables({ ...base, ...enMarcha, modulosQueEsperan: m }).find(t => t.id === 'modulos')?.texto;
+  assert.match(texto(['/citas'])!, /te espera Citas\./);
+  assert.match(texto(['/citas', '/festivos'])!, /te esperan Citas y Festivos\./);
 });

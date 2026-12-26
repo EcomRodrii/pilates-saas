@@ -1,7 +1,7 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// El recorrido rápido del alta nueva (PR-5): tres bocadillos la PRIMERA vez que
+// El recorrido rápido del alta nueva (PR-5): cuatro bocadillos la PRIMERA vez que
 // la propietaria entra en su panel tras la bienvenida, con «Saltar» en cada uno
 // (textos y colocación en lib/guia/recorrido.ts). No arranca la visita guiada
 // de 43 pasos: esa es «Visita guiada completa», en la lista.
