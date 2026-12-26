@@ -4,7 +4,8 @@
 // mientras están abiertas. Cinco formas: acciones de una fila, confirmación, hoja completa, panel de arriba y el
 // menú que sale de un título. Las que suben desde abajo se cierran también tirando de ellas; siempre hay además un botón.
 
-import { Component, useEffect, useRef, type ReactNode } from 'react';
+import { Component, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 /** Mientras la hoja se va, se queda como estaba: lo que la abrió ya no existe y se vería vacía. */
@@ -15,8 +16,8 @@ class Quieto extends Component<{ vivo: boolean; children: ReactNode }> {
 
 type Forma = 'acciones' | 'alerta' | 'completa' | 'panel' | 'menu';
 
-function Dialogo({ abierta, forma, etiqueta, alCerrar, children }: {
-  abierta: boolean; forma: Forma; etiqueta: string; alCerrar: () => void; children: ReactNode;
+function Dialogo({ abierta, forma, corta, etiqueta, alCerrar, children }: {
+  abierta: boolean; forma: Forma; corta?: boolean; etiqueta: string; alCerrar: () => void; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -30,6 +31,7 @@ function Dialogo({ abierta, forma, etiqueta, alCerrar, children }: {
       ref={ref}
       className="gm-hoja"
       data-forma={forma}
+      data-corta={corta || undefined}
       aria-label={etiqueta}
       // React sube el `close` de una pregunta abierta encima: sin mirar de quién es, cancelarla cerraría también esta hoja.
       onClose={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
@@ -132,25 +134,33 @@ export function HojaAcciones({ abierta, titulo, sub, acciones, alCerrar, textoCe
   );
 }
 
-/** Casi toda la pantalla: ✕ a la izquierda, título centrado y, si hace falta, una acción a la derecha. */
-export function HojaCompleta({ abierta, titulo, etiqueta, sub, accion, alCerrar, textoCerrar = 'Cancelar', children }: {
+/** El sitio de la cabecera donde va el botón de la hoja: lo pone quien está dentro (un formulario que aún se está leyendo no tiene). */
+const Hueco = createContext<HTMLElement | null>(null);
+export function AccionDeHoja({ children }: { children: ReactNode }) {
+  const hueco = useContext(Hueco);
+  return hueco && createPortal(children, hueco);
+}
+
+/** Casi toda la pantalla: ✕ a la izquierda, título centrado y, si hace falta, su botón a la derecha. `corta`: solo lo que ocupa. */
+export function HojaCompleta({ abierta, titulo, etiqueta, sub, accion, corta, alCerrar, textoCerrar = 'Cancelar', children }: {
   abierta: boolean; titulo: string;
   /** Cómo se llama la hoja para quien no la ve, si no es el título. */
   etiqueta?: string;
-  sub?: ReactNode; accion?: ReactNode; alCerrar: () => void; textoCerrar?: string; children: ReactNode;
+  sub?: ReactNode; accion?: ReactNode; corta?: boolean; alCerrar: () => void; textoCerrar?: string; children: ReactNode;
 }) {
+  const [hueco, setHueco] = useState<HTMLElement | null>(null);
   return (
-    <Dialogo abierta={abierta} forma="completa" etiqueta={etiqueta ?? titulo} alCerrar={alCerrar}>
+    <Dialogo abierta={abierta} forma="completa" corta={corta} etiqueta={etiqueta ?? titulo} alCerrar={alCerrar}>
       <div className="gm-hoja-entera">
         <Agarre alCerrar={alCerrar} clase="gm-hoja-barra">
           <div className="gm-hoja-barra-fila">
             <button type="button" className="gm-circulo" aria-label={textoCerrar} onClick={alCerrar}><X aria-hidden size={20} /></button>
             <p className="gm-hoja-titulo">{titulo}</p>
-            {accion}
+            <div ref={setHueco} className="gm-hoja-barra-accion">{accion}</div>
           </div>
           {sub}
         </Agarre>
-        {children}
+        <Hueco.Provider value={hueco}>{children}</Hueco.Provider>
       </div>
     </Dialogo>
   );

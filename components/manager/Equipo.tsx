@@ -14,7 +14,7 @@ import { AvisoLectura, Cabecera, Datos, Esqueleto, Iniciales, Pantalla, Seccion,
 import { HojaAcciones } from './hojas';
 import { SoloSi } from './SoloSi';
 import { seccionesDelEstudio } from './pestanas';
-import { EMPUJE } from './recorrido';
+import { adelantar, EMPUJE, loSabido } from './recorrido';
 import {
   confirmarSustituta, leerAusenciasDe, leerEquipo, leerPorCubrir, type Candidata, type MiembroCompleto, type PorCubrir,
 } from '@/lib/gestion/cliente-negocio';
@@ -57,7 +57,7 @@ function ListaEquipo() {
             <Seccion titulo={datos.porCubrir?.length ? 'Tu equipo' : undefined} etiqueta="Tu equipo" contador={datos.equipo.length} plana>
               {datos.equipo.map((m) => (
                 <li key={m.id}>
-                  <Link href={`/manager/equipo/${m.id}`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+                  <Link href={`/manager/equipo/${m.id}`} transitionTypes={EMPUJE} onClick={() => adelantar(m.id, { titulo: m.nombre, sub: ETIQUETA_ROL[m.rol]?.label })} className="gm-fila gm-fila-boton">
                     <Cara persona={m} />
                     <span className="gm-fila-centro">
                       <span className="gm-fila-titulo">{m.nombre}</span>
@@ -168,7 +168,7 @@ function Persona({ id }: { id: string }) {
 
   return (
     <Pantalla>
-      <Cabecera atras titulo={p?.nombre ?? 'Equipo'} sub={p ? ETIQUETA_ROL[p.rol]?.label : undefined} />
+      <Cabecera atras {...(p ? { titulo: p.nombre, sub: ETIQUETA_ROL[p.rol]?.label } : loSabido(id) ?? { titulo: 'Equipo' })} />
       {error ? <Fallo error={error} reintentar={reintentar} /> : !datos ? <Esqueleto /> : !p ? <Vacio titulo="Ya no está en el equipo" /> : (
         <div className="gm-aparece">
           {(p.telefono || p.email) && (

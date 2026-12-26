@@ -5,12 +5,12 @@
 
 import { useCallback, useState } from 'react';
 import { Lock, Pin, Plus } from 'lucide-react';
-import { Interruptor } from '@/components/ui/interruptor';
 import { nombreAutora, notaVisiblePara, puedeBorrarNota, puedeEditarNota, textoVisibilidad } from '@/lib/clientas/notas';
 import { borrarNota, guardarNota, leerNotas } from '@/lib/gestion/notas';
 import { fechaCorta, hoyISO } from '@/lib/student/formato';
 import type { NotaInterna } from '@/lib/types';
 import { useManager } from './contexto';
+import { FilaInterruptor, FormularioDeHoja, Grupo } from './formulario';
 import { HojaAcciones, HojaCompleta, type AccionHoja } from './hojas';
 import { Datos, Seccion } from './piezas';
 import { useServidor } from './use-servidor';
@@ -47,7 +47,8 @@ export function NotasCliente({ socioId }: { socioId: string }) {
     return r.ok;
   };
   const guardar = async () => {
-    if (!escribiendo?.texto.trim()) return;
+    if (!escribiendo) return;
+    if (!escribiendo.texto.trim()) { setFallo('Escribe la nota.'); return; }
     const { id, texto, privada } = escribiendo;
     // Si no se guarda, lo escrito sigue en la hoja: no se pierde.
     if (await hacer(() => guardarNota(sesion, socioId, id, { texto: texto.trim(), visibilidad: privada ? 'PRIVADA' : 'EQUIPO' }))) setEscribiendo(null);
@@ -111,24 +112,20 @@ export function NotasCliente({ socioId }: { socioId: string }) {
         alCerrar={() => setBorrando(null)}
       />
       <HojaCompleta abierta={escribiendo !== null} titulo={escribiendo?.id ? 'Editar nota' : 'Nueva nota'} alCerrar={() => setEscribiendo(null)}>
-        <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
-          <div className="gm-campos">
-            <label className="gm-campo">Nota
+        <FormularioDeHoja boton="Guardar" guardando={guardando} error={fallo} alEnviar={() => void guardar()}>
+          <Grupo>
+            <label className="gm-renglon">
+              <span className="sr-only">Nota</span>
               <textarea
-                rows={5} maxLength={MAXIMO} value={escribiendo?.texto ?? ''}
+                rows={6} maxLength={MAXIMO} value={escribiendo?.texto ?? ''} placeholder="Lo que el equipo debe saber"
                 onChange={(e) => setEscribiendo((x) => x && { ...x, texto: e.target.value })}
               />
             </label>
-            <div className="gm-campo" data-interruptor>
-              {textoVisibilidad('PRIVADA', rol)}
-              <Interruptor on={escribiendo?.privada ?? false} ariaLabel={textoVisibilidad('PRIVADA', rol)} onChange={(privada) => setEscribiendo((x) => x && { ...x, privada })} />
-            </div>
-          </div>
-          {fallo && <p className="gm-nota" role="alert" data-error>{fallo}</p>}
-          <div className="gm-formulario-pie">
-            <button type="submit" className="gm-boton" disabled={!escribiendo?.texto.trim() || guardando} aria-busy={guardando || undefined}>{guardando ? 'Guardando…' : 'Guardar'}</button>
-          </div>
-        </form>
+          </Grupo>
+          <Grupo>
+            <FilaInterruptor nombre={textoVisibilidad('PRIVADA', rol)} puesto={escribiendo?.privada ?? false} alCambiar={(privada) => setEscribiendo((x) => x && { ...x, privada })} />
+          </Grupo>
+        </FormularioDeHoja>
       </HojaCompleta>
     </>
   );

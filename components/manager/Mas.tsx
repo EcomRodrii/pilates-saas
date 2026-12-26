@@ -4,12 +4,12 @@
 // instructor tiene además lo de su trabajo, su sede y su cuenta (el equipo, la sede y la cuenta las tiene en «Hoy»).
 
 import { useState } from 'react';
-import { CalendarOff, CalendarCheck, Check, Clock3, LogOut, Settings, TabletSmartphone, type LucideIcon } from 'lucide-react';
+import { CalendarOff, CalendarCheck, Check, Clock3, LogOut, Settings, type LucideIcon } from 'lucide-react';
 import Link from './enlace';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { Iniciales, Pantalla } from './piezas';
-import { AJUSTES_MANAGER, seccionesDe } from './pestanas';
+import { AJUSTES_MANAGER, hayKiosco, KIOSCO, seccionesDe } from './pestanas';
 import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
@@ -42,7 +42,7 @@ export function Mas() {
       <nav className="gm-seccion" aria-label="Secciones">
         <ul className="gm-menu-lista">
           {secciones.map(({ href, texto, Icono }) => <Fila key={href} href={href} texto={texto} Icono={Icono} actual={href === estaba} />)}
-          {sesion.capacidades.equipo && sesion.qrAcceso && <Fila href="/manager/kiosco" texto="Modo kiosco" Icono={TabletSmartphone} empuja />}
+          {hayKiosco(sesion) && <Fila {...KIOSCO} empuja />}
         </ul>
       </nav>
       {sesion.rol === 'INSTRUCTOR' && <DelInstructor />}

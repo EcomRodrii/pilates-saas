@@ -195,21 +195,32 @@ for (const panelNuevo of [true, false]) {
     const barra = page.locator('[data-panel-topbar]');
     await expect(barra).toBeVisible();
     const cabecera = page.getByRole('heading', { name: 'Así lo verá tu cliente' });
-    // Bajar lo bastante para que la vista previa tenga que pegarse.
-    await page.mouse.move(400, 600);
-    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
-    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 8_000 }).toBeGreaterThan(300);
-    // Se mide la caja que se pega, no el título: en el panel nuevo el título va dentro de
-    // un fondo de color y quedaba fuera de la barra aunque la caja pasara por debajo.
+    // Con un horario de verdad el widget es más alto que su marco: se anuncia aquí esa altura, como hace él. Sin esto
+    // la prueba dependía de cuánto hubiera cargado al medir, y pasaba o fallaba según el día.
+    const marco = page.locator('[data-vista-previa]');
     await expect.poll(async () => {
-      const abajoBarra = await barra.evaluate((el) => el.getBoundingClientRect().bottom);
-      const arribaCaja = await cabecera.evaluate((el) => {
-        let p: HTMLElement | null = el;
-        while (p && getComputedStyle(p).position !== 'sticky') p = p.parentElement;
-        return p ? p.getBoundingClientRect().top : Number.NaN;
-      });
-      return arribaCaja >= abajoBarra;
-    }, { message: 'la vista previa pegada empieza por debajo de la barra', timeout: 8_000 }).toBe(true);
+      const widget = page.frames().find((f) => f !== page.mainFrame() && f.url().includes('pilates-centro'));
+      await widget?.evaluate(() => window.parent.postMessage({ tentareSlug: 'pilates-centro', tentareEmbedAltura: 3000 }, '*'));
+      return marco.evaluate((el) => el.scrollHeight);
+    }, { message: 'el widget es más alto que la ventana', timeout: 30_000 }).toBeGreaterThan(1_500);
+    // Una ventana corriente y una baja, siempre hasta el final de la página: ahí es donde la vista previa, si no cabe,
+    // la empuja el borde de su columna por debajo de la barra.
+    for (const alto of [900, 600]) {
+      await page.setViewportSize({ width: 1440, height: alto });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 8_000 }).toBeGreaterThan(300);
+      // Se mide la caja que se pega, no el título: en el panel nuevo el título va dentro de
+      // un fondo de color y quedaba fuera de la barra aunque la caja pasara por debajo.
+      await expect.poll(async () => {
+        const abajoBarra = await barra.evaluate((el) => el.getBoundingClientRect().bottom);
+        const arribaCaja = await cabecera.evaluate((el) => {
+          let p: HTMLElement | null = el;
+          while (p && getComputedStyle(p).position !== 'sticky') p = p.parentElement;
+          return p ? p.getBoundingClientRect().top : Number.NaN;
+        });
+        return arribaCaja >= abajoBarra;
+      }, { message: `la vista previa pegada empieza por debajo de la barra (ventana de ${alto})`, timeout: 8_000 }).toBe(true);
+    }
     // Y lo que hay en el sitio del título es el título, no la barra.
     const destapado = await cabecera.evaluate((el) => {
       const r = el.getBoundingClientRect();

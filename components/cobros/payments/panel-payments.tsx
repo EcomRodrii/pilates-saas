@@ -44,6 +44,7 @@ import type {
   DesgloseIngreso,
   EstadoCuentaPayments,
 } from "@/lib/payments/modelo";
+import { ModoPrueba } from "@/components/cobros/payments/modo-prueba";
 
 type Vista = "transacciones" | "ingresos" | "config";
 type Pagina = {
@@ -767,6 +768,8 @@ export function PanelPayments() {
           )}
         </>
       )}
+      {/* Fuera de la tarjeta de Stripe: se tiene que poder apagar aunque Stripe no responda. */}
+      {vista === "config" && <ModoPrueba pedir={consultar} />}
       {vista === "config" && cuenta && (
         <div className="space-y-10 pt-4">
           <section>

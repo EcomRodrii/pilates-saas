@@ -76,7 +76,7 @@ export interface DependenciasBarrido {
 export async function barrerConfirmacionesPendientes(
   admin: Pick<SupabaseClient, 'from'>,
   stripe: Pick<Stripe, 'paymentIntents' | 'checkout'> | null,
-  p: { studioId: string; cuenta: string | null; ahoraISO: string },
+  p: { studioId: string; cuenta: string | null; ahoraISO: string; plazoParado?: boolean },
   deps: DependenciasBarrido,
 ): Promise<{ confirmados: number; agotados: number }> {
   const res = { confirmados: 0, agotados: 0 };
@@ -102,6 +102,8 @@ export async function barrerConfirmacionesPendientes(
       res.confirmados++;
       return;
     }
+    // Plazo parado: lo pagado se cierra igual, pero nada se cancela ni se da por impagado.
+    if (p.plazoParado) return;
     // Se cancela el intento antes de soltar nada, para que no pueda completarse después.
     const cancelar = async () => !r.stripe_payment_intent_id || estado === 'canceled'
       || await cancelarPagoPorConfirmar(stripe!, p.cuenta!, r.stripe_payment_intent_id) === 'CANCELADO';

@@ -14,7 +14,7 @@ type Tocada = { persona: PersonaSinPlaza; grupo: 'espera' | 'por-aprobar' };
 export function SinPlaza({ sesionId, lista, puede, verFicha, alHacer }: {
   sesionId: string; lista: Pick<ListaDeClase, 'espera' | 'porAprobar' | 'hueco'>; puede: boolean;
   /** `null`: quien mira no abre fichas. */
-  verFicha: ((socioId: string) => void) | null;
+  verFicha: ((socioId: string, nombre: string) => void) | null;
   alHacer: (r: Hecho) => Promise<void>;
 }) {
   const [tocada, setTocada] = useState<Tocada | null>(null);
@@ -32,7 +32,7 @@ export function SinPlaza({ sesionId, lista, puede, verFicha, alHacer }: {
     const { reservaId, socioId } = persona;
     return [
       ...(puede && grupo === 'por-aprobar' ? [{ texto: 'Aprobar', alElegir: () => void hacer(reservaId, () => decidirReserva(reservaId, true)) }] : []),
-      ...(verFicha && socioId ? [{ texto: 'Ver ficha', alElegir: () => verFicha(socioId) }] : []),
+      ...(verFicha && socioId ? [{ texto: 'Ver ficha', alElegir: () => verFicha(socioId, persona.nombre) }] : []),
       ...(puede ? [grupo === 'por-aprobar'
         ? { texto: 'Rechazar', peligro: true, alElegir: () => void hacer(reservaId, () => decidirReserva(reservaId, false)) }
         : { texto: 'Quitar de la espera', peligro: true, alElegir: () => void hacer(reservaId, () => quitarDeClase(reservaId, 'LISTA_ESPERA', null)) }] : []),

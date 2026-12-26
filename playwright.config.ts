@@ -70,7 +70,7 @@ const SPECS_WEBKIT = [
   // Y lo que el equipo escribe desde el móvil, más un recorrido entero por rol. El escáner se queda en Chromium: su
   // cámara falsa es un lienzo.
   '**/manager-por-rol.spec.ts', '**/manager-altas-y-renovar.spec.ts', '**/manager-clase.spec.ts', '**/manager-lista-decidir.spec.ts',
-  '**/manager-configuracion.spec.ts',
+  '**/manager-configuracion.spec.ts', '**/manager-pulido.spec.ts',
   '**/reservar-acoplar-widget.spec.ts',
   // El formulario de contacto del estudio: público, y quien lo sufre roto es
   // alguien de fuera que escribe desde el móvil y, si no le funciona, no insiste.

@@ -3,12 +3,13 @@
 // Dar de alta a un cliente o corregir su contacto (el equipo). Solo nombre, correo y teléfono: ni bono, ni cobro, ni salud.
 
 import { useEffect, useState } from 'react';
-import { Interruptor } from '@/components/ui/interruptor';
 import { useManager } from './contexto';
+import { FilaInterruptor, FilaTexto, FormularioDeHoja, Grupo, textoFalta } from './formulario';
 import { HojaCompleta } from './hojas';
 import { ErrorGestion, type FichaDeClienta } from '@/lib/gestion/cliente';
 import { darDeAlta, editarContacto, leerOpcionesAlta, type ContactoCliente, type OpcionesAlta } from '@/lib/gestion/cliente-fichas';
 import { camposTocados } from '@/lib/gestion/clientes-reglas';
+import { emailValido } from '@/lib/csv';
 import { uid } from '@/lib/utils';
 
 const VACIO: ContactoCliente = { nombre: '', apellidos: '', email: '', telefono: '' };
@@ -31,6 +32,8 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
   const [opciones, setOpciones] = useState<OpcionesAlta | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Ya se ha pulsado el botón: desde entonces se marca lo que falta. */
+  const [intentado, setIntentado] = useState(false);
 
   // Se rellena al abrir, no cada vez que se vuelve a leer la ficha: así no pisa lo que ya se ha escrito.
   const [vista, setVista] = useState(false);
@@ -46,6 +49,7 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
       setMayorDeEdad(false);
       setGuardando(false);
       setError(null);
+      setIntentado(false);
     }
   }
 
@@ -54,7 +58,7 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
     if (!abierta || !crear || opciones) return;
     let vivo = true;
     leerOpcionesAlta().then(
-      (o) => { if (vivo) setOpciones(o); },
+      (o) => { if (vivo) { setOpciones(o); setError(null); } },
       (e) => {
         if (!vivo) return;
         if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') { alCaducar(); return; }
@@ -64,13 +68,27 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
     return () => { vivo = false; };
   }, [abierta, crear, opciones, alCaducar]);
 
-  const listo = Boolean(campos.nombre.trim()) && (!crear || (opciones !== null
-    && (Boolean(campos.apellidos.trim()) || !opciones.pideApellidos) && (mayorDeEdad || !opciones.pideMayoriaDeEdad)));
+  const falta = {
+    nombre: !campos.nombre.trim(),
+    apellidos: crear && Boolean(opciones?.pideApellidos) && !campos.apellidos.trim(),
+    // Solo si se ha tocado: el de siempre, aunque esté mal, no impide corregir el teléfono.
+    correo: campos.email !== alAbrir.email && campos.email.trim() !== '' && !emailValido(campos.email),
+    edad: crear && Boolean(opciones?.pideMayoriaDeEdad) && !mayorDeEdad,
+  };
+  const faltan = [falta.nombre && 'el nombre', falta.apellidos && 'los apellidos'].filter((x): x is string => Boolean(x));
+  const aviso = !intentado ? null
+    : faltan.length > 0 ? textoFalta(faltan)
+      : falta.correo ? 'Revisa el correo: le falta algo.'
+        : falta.edad ? 'Confirma que tiene 18 años o más.' : null;
 
   async function guardar() {
-    if (guardando || !listo) return;
-    setGuardando(true);
+    if (guardando) return;
+    setIntentado(true);
+    // Sin saber lo que pide el estudio no se manda: lo que falte se diría tarde.
+    if (crear && !opciones) { setError((e) => e ?? 'Un momento: aún se está cargando. Vuelve a pulsar.'); return; }
     setError(null);
+    if (Object.values(falta).some(Boolean)) return;
+    setGuardando(true);
     const r = crear ? await darDeAlta(id, campos, mayorDeEdad) : await editarContacto(id, camposTocados(alAbrir, campos));
     setGuardando(false);
     if (!r.ok) {
@@ -82,35 +100,35 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
     alGuardar(id);
   }
 
-  const campo = (nombre: keyof ContactoCliente) => ({
-    value: campos[nombre],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCampos((c) => ({ ...c, [nombre]: e.target.value })),
+  const campo = (cual: keyof ContactoCliente) => ({
+    value: campos[cual],
+    alCambiar: (valor: string) => setCampos((c) => ({ ...c, [cual]: valor })),
     // Son los datos de otra persona: que el móvil no proponga los de quien lo lleva.
     autoComplete: 'off',
   });
+  const opcional = (cual: 'apellidos' | 'email' | 'telefono') => (crear && !(cual === 'apellidos' && opciones?.pideApellidos) ? 'Opcional' : undefined);
 
   return (
     <HojaCompleta abierta={abierta} titulo={crear ? 'Nuevo cliente' : 'Editar cliente'} alCerrar={alCerrar}>
-      <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
-        <div className="gm-campos">
-          <label className="gm-campo">Nombre<input {...campo('nombre')} maxLength={80} autoCapitalize="words" enterKeyHint="next" /></label>
-          <label className="gm-campo">Apellidos<input {...campo('apellidos')} maxLength={120} autoCapitalize="words" enterKeyHint="next" /></label>
-          <label className="gm-campo">Correo<input {...campo('email')} type="email" inputMode="email" maxLength={254} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" /></label>
-          <label className="gm-campo">Teléfono<input {...campo('telefono')} type="tel" inputMode="tel" maxLength={40} enterKeyHint="done" /></label>
-          {crear && opciones?.pideMayoriaDeEdad && (
-            <div className="gm-campo" data-interruptor>
-              Tiene 18 años o más
-              <Interruptor on={mayorDeEdad} ariaLabel="Tiene 18 años o más" onChange={setMayorDeEdad} />
-            </div>
-          )}
-        </div>
-        {error && <p className="gm-nota" role="alert" data-error>{error}</p>}
-        <div className="gm-formulario-pie">
-          <button type="submit" className="gm-boton" disabled={!listo || guardando} aria-busy={guardando || undefined}>
-            {guardando ? 'Guardando…' : crear ? 'Crear cliente' : 'Guardar'}
-          </button>
-        </div>
-      </form>
+      <FormularioDeHoja
+        boton={crear ? 'Crear' : 'Guardar'}
+        que={crear ? 'cliente' : undefined}
+        guardando={guardando}
+        error={error ?? aviso}
+        alEnviar={() => void guardar()}
+      >
+        <Grupo>
+          <FilaTexto nombre="Nombre" {...campo('nombre')} primero={crear} falta={intentado && falta.nombre} maxLength={80} autoCapitalize="words" enterKeyHint="next" />
+          <FilaTexto nombre="Apellidos" {...campo('apellidos')} falta={intentado && falta.apellidos} placeholder={opcional('apellidos')} maxLength={120} autoCapitalize="words" enterKeyHint="next" />
+        </Grupo>
+        <Grupo>
+          <FilaTexto nombre="Correo" {...campo('email')} falta={intentado && falta.correo} placeholder={opcional('email')} type="email" inputMode="email" maxLength={254} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" />
+          <FilaTexto nombre="Teléfono" {...campo('telefono')} placeholder={opcional('telefono')} type="tel" inputMode="tel" maxLength={40} enterKeyHint="done" />
+        </Grupo>
+        {crear && opciones?.pideMayoriaDeEdad && (
+          <Grupo><FilaInterruptor nombre="Tiene 18 años o más" puesto={mayorDeEdad} falta={intentado && falta.edad} alCambiar={setMayorDeEdad} /></Grupo>
+        )}
+      </FormularioDeHoja>
     </HojaCompleta>
   );
 }

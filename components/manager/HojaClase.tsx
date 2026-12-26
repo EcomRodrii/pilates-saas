@@ -5,13 +5,15 @@
 // Lo que se enseña al terminar es lo que el servidor contesta (avisos por correo y en la app, por separado; si el aviso falló), no lo pedido.
 
 import { useEffect, useState } from 'react';
+import { CalendarDays, Clock3, DoorOpen, Shapes, UserRound } from 'lucide-react';
 import { useManager } from './contexto';
+import { FilaElegir, FormularioDeHoja, Grupo, textoFalta } from './formulario';
 import { HojaCompleta } from './hojas';
 import {
   crearClasePuntualGestion, leerOpcionesClase, moverClaseGestionCliente,
   type OpcionesClase, type ResultadoClase,
 } from '@/lib/gestion/cliente';
-import { hoyISO } from '@/lib/student/formato';
+import { fechaCorta, horaFin, hoyISO } from '@/lib/student/formato';
 
 type Modo =
   | { tipo: 'crear'; fecha: string; nota?: string }
@@ -44,6 +46,8 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
   const [hora, setHora] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  /** Ya se ha pulsado el botón: desde entonces se marca lo que falta. */
+  const [intentado, setIntentado] = useState(false);
 
   // Se rellena al abrir (cuando cambia lo que se abre), no cada vez que llegan las opciones: así no pisa lo que
   // ya se ha escrito. El servidor vuelve a comprobarlo todo.
@@ -54,6 +58,7 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
     if (modo) {
       setError(null);
       setGuardando(false);
+      setIntentado(false);
       setFecha(modo.fecha);
       setHora(modo.tipo === 'mover' ? modo.hora : '');
       setSalaId('');
@@ -77,16 +82,27 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
   }, [abierta, opciones, sesion]);
 
   const crear = modo?.tipo === 'crear';
-  const listo = crear
-    ? Boolean(tipoId && salaId && (instructorId || !equipo) && fecha && hora)
-    : Boolean(fecha && hora);
+  // Al crear, si solo hay una para elegir, ya está elegida.
+  const elegida = <T extends { id: string }>(id: string, lista?: readonly T[]): T | undefined => (
+    lista?.find((x) => x.id === id) ?? (crear && lista?.length === 1 ? lista[0] : undefined)
+  );
+  const tipo = elegida(tipoId, opciones?.tipos);
+  const sala = elegida(salaId, opciones?.salas);
+  const instructora = elegida(instructorId, opciones?.instructoras);
+  const falta = {
+    clase: crear && !tipo, instructora: crear && equipo && !instructora, sala: crear && !sala, dia: !fecha, hora: !hora,
+  };
+  const faltan = [falta.clase && 'la clase', falta.instructora && 'quién la da', falta.sala && 'la sala', falta.dia && 'el día', falta.hora && 'la hora']
+    .filter((x): x is string => Boolean(x));
 
   async function guardar() {
-    if (!modo || guardando || !listo) return;
-    setGuardando(true);
+    if (!modo || guardando) return;
+    setIntentado(true);
     setError(null);
+    if (faltan.length > 0) return;
+    setGuardando(true);
     const r = modo.tipo === 'crear'
-      ? await crearClasePuntualGestion(sesion, { tipoClaseId: tipoId, salaId, instructorId, fecha, hora })
+      ? await crearClasePuntualGestion(sesion, { tipoClaseId: tipo?.id ?? '', salaId: sala?.id ?? '', instructorId: instructora?.id ?? '', fecha, hora })
       : await moverClaseGestionCliente({
         sesionId: modo.sesionId,
         ...(fecha !== modo.fecha || hora !== modo.hora ? { fecha, hora } : {}),
@@ -98,12 +114,12 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
     alCerrar();
   }
 
-  const hoy = hoyISO(new Date());
+  const cargando = crear && !opciones ? 'Cargando…' : undefined;
   return (
     <HojaCompleta
       abierta={abierta}
-      titulo={crear ? 'Nueva clase puntual' : 'Mover clase'}
-      etiqueta={crear ? 'Nueva clase' : 'Mover clase'}
+      corta
+      titulo={crear ? 'Nueva clase' : 'Mover clase'}
       alCerrar={alCerrar}
       sub={(
         <>
@@ -112,52 +128,44 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
         </>
       )}
     >
-      <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
-        {fallaOpciones && !opciones ? (
-          <p className="gm-aviso" role="alert">{fallaOpciones}</p>
-        ) : (
-          <div className="gm-campos">
+      {fallaOpciones && !opciones ? <p className="gm-formulario-error" role="alert">{fallaOpciones}</p> : (
+        <FormularioDeHoja
+          boton={crear ? 'Crear' : 'Guardar'}
+          que={crear ? 'clase' : undefined}
+          guardando={guardando}
+          error={error ?? (intentado && faltan.length > 0 ? textoFalta(faltan) : null)}
+          alEnviar={() => void guardar()}
+        >
+          <Grupo>
             {crear && (
-              <>
-                <label className="gm-campo">Clase
-                  <select value={tipoId} onChange={(e) => setTipoId(e.target.value)} disabled={!opciones}>
-                    <option value="">Elige…</option>
-                    {opciones?.tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
-                  </select>
-                </label>
-                {equipo && (
-                  <label className="gm-campo">Instructora
-                    <select value={instructorId} onChange={(e) => setInstructorId(e.target.value)} disabled={!opciones}>
-                      <option value="">Elige…</option>
-                      {opciones?.instructoras.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
-                    </select>
-                  </label>
-                )}
-              </>
+              <FilaElegir
+                Icono={Shapes} nombre="Clase" valor={tipo?.nombre ?? null} vacio={cargando} falta={intentado && falta.clase}
+                control={{ tipo: 'lista', opciones: opciones?.tipos ?? [], ninguna: 'Elegir', value: tipo?.id ?? '', disabled: !opciones, alCambiar: setTipoId }}
+              />
             )}
-            <label className="gm-campo">Sala
-              <select value={salaId} onChange={(e) => setSalaId(e.target.value)} disabled={!opciones}>
-                <option value="">{crear ? 'Elige…' : 'La misma'}</option>
-                {opciones?.salas.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-              </select>
-            </label>
-            <div className="gm-campos-fila">
-              <label className="gm-campo">Día
-                <input type="date" value={fecha} min={hoy} onChange={(e) => setFecha(e.target.value)} />
-              </label>
-              <label className="gm-campo">Hora
-                <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
-              </label>
-            </div>
-          </div>
-        )}
-        {error && <p className="gm-nota" role="alert" data-error>{error}</p>}
-        <div className="gm-formulario-pie">
-          <button type="submit" className="gm-boton" disabled={!listo || guardando} aria-busy={guardando || undefined}>
-            {guardando ? 'Guardando…' : crear ? 'Crear clase' : 'Guardar'}
-          </button>
-        </div>
-      </form>
+            {crear && equipo && (
+              <FilaElegir
+                Icono={UserRound} nombre="Instructora" valor={instructora?.nombre ?? null} vacio={cargando} falta={intentado && falta.instructora}
+                control={{ tipo: 'lista', opciones: opciones?.instructoras ?? [], ninguna: 'Elegir', value: instructora?.id ?? '', disabled: !opciones, alCambiar: setInstructorId }}
+              />
+            )}
+            <FilaElegir
+              Icono={DoorOpen} nombre="Sala" valor={sala?.nombre ?? null} vacio={crear ? cargando : 'La misma'} falta={intentado && falta.sala}
+              control={{ tipo: 'lista', opciones: opciones?.salas ?? [], ninguna: crear ? 'Elegir' : 'La misma', value: sala?.id ?? '', disabled: !opciones, alCambiar: setSalaId }}
+            />
+          </Grupo>
+          <Grupo>
+            <FilaElegir
+              Icono={CalendarDays} nombre="Día" valor={fecha ? fechaCorta(fecha) : null} falta={intentado && falta.dia}
+              control={{ tipo: 'date', min: hoyISO(), value: fecha, alCambiar: setFecha }}
+            />
+            <FilaElegir
+              Icono={Clock3} nombre="Hora" valor={hora ? (tipo ? `${hora} – ${horaFin(hora, tipo.duracionMin)}` : hora) : null} falta={intentado && falta.hora}
+              control={{ tipo: 'time', value: hora, alCambiar: setHora }}
+            />
+          </Grupo>
+        </FormularioDeHoja>
+      )}
     </HojaCompleta>
   );
 }

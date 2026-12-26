@@ -360,7 +360,10 @@ test('cambiar de sede guarda la nueva, vacía lo guardado y vuelve a Hoy; cerrar
   expect(await guardadas()).toBeGreaterThan(0);
 
   await page.getByRole('button', { name: /Cambiar de sede/ }).tap();
+  // Manager se vuelve a cargar entero en la nueva: hasta entonces, lo que se ve es la página de antes.
+  const recargado = page.waitForEvent('domcontentloaded');
   await page.getByRole('dialog', { name: 'Cambiar de sede' }).getByRole('button', { name: 'Pilates Norte' }).tap();
+  await recargado;
   await expect(page).toHaveURL(/\/manager\/hoy$/);
   await expect.poll(() => registro.sedeGuardada.length).toBe(1);
   expect(registro.sedeGuardada[0]).toMatchObject({ auth_user_id: UID, studio_id: 'studio-norte' });

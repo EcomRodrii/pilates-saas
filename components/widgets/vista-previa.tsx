@@ -454,7 +454,9 @@ function Marco({ movil, v2 = false, escala = 1, alto = 'fijo', direccion, fondo,
           // En la v2 aquí solo llega la hoja de «Ver a tamaño real» (alto libre): lo demás va en el Mac o el iPhone.
           alto === 'libre'
             ? 'overflow-x-hidden'
-            : cn('overflow-y-auto overflow-x-hidden overscroll-contain @4xl/config:max-h-[min(78vh,860px)]', recortado ? 'max-h-[420px]' : 'max-h-[640px]'),
+            // En dos columnas va pegada bajo la barra: al alto de la ventana se le descuentan la barra, el título, el pie y
+            // los rellenos (19rem). Si no, la caja no cabe y al final de la página se mete debajo de la barra.
+            : cn('overflow-y-auto overflow-x-hidden overscroll-contain @4xl/config:max-h-[clamp(320px,calc(100dvh-19rem-var(--panel-sticky-top,0px)),860px)]', recortado ? 'max-h-[420px]' : 'max-h-[640px]'),
         )}
         style={{ background: fondo }}
         data-vista-previa=""

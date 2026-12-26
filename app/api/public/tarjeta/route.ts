@@ -14,6 +14,7 @@ import { comprobarModoStripe, comprobarParDeClaves } from '@/lib/billing/modo-st
 import { respuestaIncrustada } from '@/lib/billing/sesion-checkout';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
 import { guardarTarjetaDeSesion } from '@/lib/billing/guardar-tarjeta-de-sesion';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
 const claveStripe = () => {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -144,6 +145,10 @@ export async function POST(req: NextRequest) {
   }
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
+
+  // Con el modo de prueba activado, por aquí no sale dinero real.
+  const enPrueba = await bloqueoPorModoPrueba(admin, studioId);
+  if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
 
   try {
     const [{ data: socio, error: errSocio }, { data: studio, error: errStudio }] = await Promise.all([

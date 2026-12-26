@@ -14,6 +14,27 @@ export function useAhora(cadaMs = 30_000): number {
   return ahora;
 }
 
+/**
+ * Si se está usando un teclado de verdad (`<html data-teclado>`): solo entonces se dibuja el aro de foco (marco.css). El de la
+ * pantalla solo escribe en los campos; Tab, o una tecla fuera de ellos, no puede venir de ahí.
+ */
+export function useAroDeTeclado(): void {
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const tecla = (e: KeyboardEvent) => {
+      const enCampo = e.target instanceof Element && e.target.matches('input, textarea, [contenteditable]');
+      if (e.key === 'Tab' || !enCampo) raiz.dataset.teclado = '';
+    };
+    const dedo = () => { delete raiz.dataset.teclado; };
+    document.addEventListener('keydown', tecla, true);
+    document.addEventListener('pointerdown', dedo, true);
+    return () => {
+      document.removeEventListener('keydown', tecla, true);
+      document.removeEventListener('pointerdown', dedo, true);
+    };
+  }, []);
+}
+
 /** Si el dispositivo dice que tiene red. Marcar sin ella no se ofrece. */
 export function useEnLinea(): boolean {
   const [enLinea, setEnLinea] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));

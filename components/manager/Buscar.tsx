@@ -10,8 +10,8 @@ import { useManager } from './contexto';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { useAhora } from './usos';
 import { Buscador, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
-import { seccionesDe } from './pestanas';
-import { EMPUJE, FUNDIDO } from './recorrido';
+import { hayKiosco, KIOSCO, seccionesDe } from './pestanas';
+import { adelantar, EMPUJE, FUNDIDO } from './recorrido';
 import { leerAgenda, leerClientas } from '@/lib/gestion/cliente';
 import { leerMisClientes } from '@/lib/gestion/cliente-instructor';
 import { buscarClases, coincide } from '@/lib/gestion/buscar-reglas';
@@ -50,7 +50,7 @@ export function Buscar() {
   const conClases = que !== 'clientes';
   const clases = buscarClases(agenda.datos ?? [], q, ahora);
   const { equipo, llegadas } = sesion.capacidades;
-  const secciones = que === 'todo' && equipo ? seccionesDe(sesion).filter((s) => coincide(q, s.texto, s.busca)) : [];
+  const secciones = que === 'todo' && equipo ? [...seccionesDe(sesion), ...(hayKiosco(sesion) ? [KIOSCO] : [])].filter((s) => coincide(q, s.texto, s.busca)) : [];
   const error = (conPersonas && personas.error) || (conClases && agenda.error);
   const esperando = texto.trim() !== q || (conPersonas && !personas.datos) || (conClases && !agenda.datos);
   const nada = (!conPersonas || personas.datos?.length === 0) && (!conClases || clases.length === 0) && secciones.length === 0;
@@ -78,7 +78,7 @@ export function Buscar() {
                     <Seccion titulo="Clientes" plana>
                       {personas.datos.map((c) => (
                         <li key={c.id}>
-                          <Link href={`/manager/clientes/${c.id}`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+                          <Link href={`/manager/clientes/${c.id}`} transitionTypes={EMPUJE} onClick={() => adelantar(c.id, { titulo: c.nombre })} className="gm-fila gm-fila-boton">
                             <Iniciales nombre={c.nombre} />
                             <span className="gm-fila-centro"><span className="gm-fila-titulo">{c.nombre}</span></span>
                           </Link>

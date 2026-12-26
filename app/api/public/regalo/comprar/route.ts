@@ -14,6 +14,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { estudioDeSlug } from '@/lib/regalo/estudio-publico';
 import { validarDatosRegalo, validarImporte } from '@/lib/regalo/reglas';
 import { metadataDeRegalo, ORIGEN_REGALO } from '@/lib/regalo/sesion';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,10 @@ export async function POST(req: NextRequest) {
   if (!estudio.ajustes.activo || !estudio.stripeAccountId) {
     return NextResponse.json({ error: 'Este estudio no vende tarjetas regalo por ahora.' }, { status: 409 });
   }
+  // Con el modo de prueba activado, por aquí no sale dinero real.
+  const enPrueba = await bloqueoPorModoPrueba(admin, estudio.id);
+  if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
+
   const cerrada = await paginaCerradaParaPeticion(req, estudio.id);
   if (cerrada) return cerrada;
   const bloqueo = await bloqueoCobroAClienta(estudio.id);
