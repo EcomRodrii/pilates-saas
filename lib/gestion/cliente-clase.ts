@@ -16,17 +16,18 @@ export type Hecho = { ok: true; texto: string } | { ok: false; error: string; se
 const CADUCADA: Hecho = { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar.', sesionCaducada: true };
 const SIN_CONFIRMAR = 'No sabemos si se ha hecho: se ha cortado antes. Mira cómo ha quedado la clase antes de repetirlo.';
 
-async function escribir(
-  ruta: string, cuerpo: unknown, respaldo: string, bien: (d: Record<string, unknown>) => string,
+/** Una escritura y lo que se dice después. Un corte o un fallo del servidor no es un «no»: `sinConfirmar` dice qué hacer. */
+export async function escribir(
+  ruta: string, cuerpo: unknown, respaldo: string, bien: (d: Record<string, unknown>) => string, sinConfirmar = SIN_CONFIRMAR,
 ): Promise<Hecho> {
   let res: Response;
   try {
     res = await post(ruta, cuerpo);
   } catch (e) {
-    return e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? CADUCADA : { ok: false, error: SIN_CONFIRMAR };
+    return e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? CADUCADA : { ok: false, error: sinConfirmar };
   }
   if (res.status === 401) return CADUCADA;
-  if (res.status >= 500) return { ok: false, error: SIN_CONFIRMAR };
+  if (res.status >= 500) return { ok: false, error: sinConfirmar };
   const d = await res.json().catch(() => null) as Record<string, unknown> | null;
   if (!res.ok || !d) return { ok: false, error: mensajeSeguro(d?.error, respaldo) };
   return { ok: true, texto: bien(d) };

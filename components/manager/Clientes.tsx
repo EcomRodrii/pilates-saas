@@ -1,14 +1,16 @@
 'use client';
 
-// Clientes en Tentare Manager: buscar, y una ficha con el contacto, su bono o cuota, las próximas clases y las últimas.
+// Clientes en Tentare Manager: buscar, dar de alta, y una ficha con el contacto (que se edita), su bono o cuota, las
+// próximas clases y las últimas.
 // ⚠️ Nombres y contactos NUNCA se guardan en el dispositivo (nada de `useLectura` con `guardar`).
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { ChevronRight, Mail, Phone } from 'lucide-react';
+import { useParams, useRouter } from 'next/navigation';
+import { ChevronRight, Mail, Pencil, Phone, Plus } from 'lucide-react';
 import { useManager } from './contexto';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
+import { HojaCliente } from './HojaCliente';
 import { MiCliente, MisClientes } from './MisClientes';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
@@ -33,10 +35,20 @@ function ClientesDelEquipo() {
   }, [texto]);
   const cargar = useCallback(() => leerClientas(q), [q]);
   const { datos, error, reintentar } = useServidor(cargar, `clientes:${q}`);
+  const router = useRouter();
+  const [nuevo, setNuevo] = useState(false);
 
   return (
     <Pantalla>
-      <Cabecera titulo="Clientes" />
+      <Cabecera
+        titulo="Clientes"
+        accion={(
+          <button type="button" className="gm-icono" onClick={() => setNuevo(true)}>
+            <Plus aria-hidden size={22} />
+            <span className="sr-only">Nuevo cliente</span>
+          </button>
+        )}
+      />
       <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar clientes" />
       {error ? <Fallo error={error} reintentar={reintentar} />
         : !datos ? <Esqueleto />
@@ -53,6 +65,12 @@ function ClientesDelEquipo() {
                 ))}
               </Seccion>
             )}
+      <HojaCliente
+        abierta={nuevo}
+        cliente={null}
+        alCerrar={() => setNuevo(false)}
+        alGuardar={(id) => router.push(`/manager/clientes/${id}`, { transitionTypes: EMPUJE })}
+      />
     </Pantalla>
   );
 }
@@ -65,7 +83,8 @@ export function FichaClienta() {
 
 function FichaDelEquipo({ id }: { id: string }) {
   const cargar = useCallback(() => leerFichaClienta(id), [id]);
-  const { datos, error, reintentar } = useServidor(cargar, `cliente:${id}`);
+  const { datos, error, reintentar, recargar } = useServidor(cargar, `cliente:${id}`);
+  const [editando, setEditando] = useState(false);
   const fila = (Icono: typeof Phone, texto: string, detalle: string, href: string) => (
     <li>
       <a href={href} className="gm-fila gm-fila-boton">
@@ -77,7 +96,13 @@ function FichaDelEquipo({ id }: { id: string }) {
 
   return (
     <Pantalla>
-      <Cabecera atras titulo={datos?.nombre ?? 'Cliente'} />
+      <Cabecera
+        atras
+        titulo={datos?.nombre ?? 'Cliente'}
+        accion={datos && (
+          <button type="button" className="gm-icono" aria-label="Editar" onClick={() => setEditando(true)}><Pencil aria-hidden size={20} /></button>
+        )}
+      />
       {error ? <Fallo error={error} reintentar={reintentar} /> : !datos ? <Esqueleto /> : (
         <>
           {(datos.telefono || datos.email) && (
@@ -127,6 +152,7 @@ function FichaDelEquipo({ id }: { id: string }) {
               ))}
             </Seccion>
           )}
+          <HojaCliente abierta={editando} cliente={datos} alCerrar={() => setEditando(false)} alGuardar={recargar} />
         </>
       )}
     </Pantalla>

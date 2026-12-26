@@ -34,6 +34,7 @@ const RUTAS: Record<string, { cuerpo: unknown; quien: readonly Rol[] }> = {
   'acceso/puerta': { cuerpo: { escaneoId: 1 }, quien: EQUIPO },
   'integrations/kisi/abrir': { cuerpo: { reservaId: 'r-1' }, quien: EQUIPO },
   'gestion/negocio': { cuerpo: { que: 'cobros' }, quien: ['PROPIETARIO'] },
+  'gestion/cliente': { cuerpo: { accion: 'opciones' }, quien: EQUIPO },
 };
 
 const minutos = (n: number) => new Date(Date.now() + n * 60_000).toISOString();

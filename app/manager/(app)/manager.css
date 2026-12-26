@@ -1172,6 +1172,8 @@ button.gm-portada-estudio { cursor: pointer; }
 }
 .panel-app.gm[data-shell-nuevo]:not(.dark) .gm-campo.gm-campo :is(select, input, textarea):disabled { color: var(--pn-texto-3); }
 .gm-campo input::-webkit-date-and-time-value { text-align: left; }
+/* Un sí o un no dentro del formulario: el texto a un lado y el interruptor al otro. */
+.gm-campo[data-interruptor] { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 1rem; color: var(--pn-texto); }
 .gm-formulario-pie { display: grid; padding: 0.75rem var(--gm-margen); }
 
 /* ── Añadir persona a una clase ──────────────────────────────────────────── */

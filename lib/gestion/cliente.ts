@@ -438,6 +438,9 @@ export async function cancelarClaseGestionCliente(c: { sesionId: string; confirm
 
 export interface ClientaEnLista { id: string; nombre: string }
 export interface FichaDeClienta extends ClientaEnLista {
+  /** El nombre de pila y los apellidos por separado, para editarlos. */
+  pila: string;
+  apellidos: string;
   email: string | null;
   telefono: string | null;
   proximas: { sesionId: string; inicio: string; clase: string; enEspera: boolean }[];

@@ -16,11 +16,11 @@ import { estadoFila } from '@/lib/asistencia/lista-clase';
 
 export const dynamic = 'force-dynamic';
 
-// Tentare Manager: buscar clientas y ver la ficha ligera (contacto y próximas clases).
+// Tentare Manager: buscar clientas y ver la ficha ligera (contacto y próximas clases). Dar de alta y editar: `gestion/cliente`.
 //
 //   POST { q? }     → { clientes: [{ id, nombre }] }          (como mucho 50)
 //   POST { q?, sesionId } → además `cobertura`, sin quien ya está apuntada (como mucho 8)
-//   POST { id }     → { ficha: { id, nombre, email, telefono, proximas, planes, ultimas } }
+//   POST { id }     → { ficha: { id, nombre, pila, apellidos, email, telefono, proximas, planes, ultimas } }
 //
 // De su bono o su cuota, lo que le queda y cómo está: nunca importes, recibos, salud ni notas. La sede sale de la sesión; la instructora no entra.
 export async function POST(req: NextRequest) {
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
     const tipoDe = (c: Clase) => (nombres ?? []).find((t) => t.id === c.tipo_clase_id)?.nombre ?? 'Clase';
     return NextResponse.json({
       ficha: {
-        id: socia.id, nombre: completo(socia), email: socia.email ?? null, telefono: socia.telefono ?? null,
+        id: socia.id, nombre: completo(socia), pila: socia.nombre ?? '', apellidos: socia.apellidos ?? '', email: socia.email ?? null, telefono: socia.telefono ?? null,
         proximas: clases.map((c) => ({
           sesionId: c.id,
           inicio: c.inicio,

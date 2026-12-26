@@ -41,7 +41,12 @@ export function useServidor<T>(cargar: () => Promise<T>, que = '') {
     );
     return () => { vivo = false; };
   }, [cargar, vuelta, alCaducar, clave, que]);
-  return { datos: estado?.datos, error: estado?.de === cargar ? estado.error : undefined, reintentar: () => { setEstado(null); setVuelta((v) => v + 1); } };
+  return {
+    datos: estado?.datos, error: estado?.de === cargar ? estado.error : undefined,
+    reintentar: () => { setEstado(null); setVuelta((v) => v + 1); },
+    /** Tras guardar: vuelve a leer sin vaciar lo que se ve. */
+    recargar: () => setVuelta((v) => v + 1),
+  };
 }
 
 /** Lo buscado o el filtro puesto sigue ahí al volver de una ficha. Solo en memoria. */
