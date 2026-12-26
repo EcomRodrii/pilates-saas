@@ -18,6 +18,9 @@ import { FILAS_EXTERNAS, GRUPOS, GRUPOS_PANEL_NUEVO, type GrupoPanelNuevo, type 
 import {
   resumenPlan, resumenesDeConfiguracion, revisaEsto, type DatosConfiguracion, type EstadoPlanResumible,
 } from '@/lib/configuracion/resumenes';
+import { useCredenciales } from '@/components/configuracion/canales-comunicacion';
+import { problemaDeConexion } from '@/lib/whatsapp-coexistencia';
+import { saludIntegracion } from '@/lib/integraciones/salud';
 import { buscarAjustes } from '@/lib/configuracion/buscar';
 import { calcularOnboarding, datosOnboardingDelEstudio, type PasoOnboarding } from '@/lib/onboarding';
 import { calcularProgresoGuia } from '@/lib/guia/progreso';
@@ -116,6 +119,13 @@ export function InicioConfiguracion({
     return () => { vivo = false; };
   }, []);
 
+  // Lo mismo que dice la fila de WhatsApp: sin esto, este aviso podía darlo por bueno con la sincronización pendiente.
+  const [cargaWhatsapp] = useCredenciales('WHATSAPP');
+  const intgWhatsapp = integraciones.find(i => i.tipo === 'WHATSAPP');
+  const whatsapp = typeof cargaWhatsapp === 'object' && intgWhatsapp
+    ? problemaDeConexion(cargaWhatsapp, saludIntegracion(intgWhatsapp))
+    : null;
+
   // Hasta tener los datos no se resume nada: «Sin salas» con las salas aún en
   // camino sería mentira. Las filas enseñan entretanto su descripción.
   const cargado = !!studio && dataLoaded;
@@ -129,6 +139,7 @@ export function InicioConfiguracion({
     numTiposClase: tiposParaProgramar(tiposClase).length,
     numPlanesActivos: planesTarifa.filter(p => p.activo).length,
     integraciones,
+    whatsapp,
     // El mismo criterio que la fila de Stripe (cobro-con-tarjeta.tsx).
     stripeDisponible: !!process.env.NEXT_PUBLIC_STRIPE_CONNECT_CLIENT_ID,
     colorPropio: fuera?.colorPropio ?? null,

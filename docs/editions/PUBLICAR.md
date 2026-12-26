@@ -48,6 +48,9 @@ desplegar nada más.
 Quita `2027` de `TENTARE_EDITIONS_APROBADAS` y vuelve a desplegar: la página, sus imágenes y el archivo vuelven a dar
 404. La vista previa sigue funcionando para quien tenga la cookie.
 
+El enlace del pie y la entrada del sitemap se quitan solos con ese mismo despliegue: usan la regla de la puerta
+(`enlazable`, en `lib/editions/publicacion.ts`).
+
 ## Después del lanzamiento
 
 - Enlazar la edición desde la web (banner, pie, `/ayuda/novedades`) **solo cuando** la edición esté abierta: hasta entonces,
