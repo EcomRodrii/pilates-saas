@@ -560,7 +560,10 @@ export type FilaReciboPanel = Omit<RowRecibos,
   | 'cobro_off_session_clave' | 'cobro_off_session_desde'
   // El cargo de SumUp que cerró un recibo cobrado en su datáfono (migr datafono_sumup).
   // Hoy solo lo escribe y lo lee el servidor; el panel lo verá cuando haya devolución por SumUp.
-  | 'sumup_transaction_id'>;
+  | 'sumup_transaction_id'
+  // Cobros del modo de prueba (migr 20261226180000): hoy ninguno escribe recibos. Fuera del select, para que la carga
+  // del panel no dependa de que la migración ya esté aplicada.
+  | 'es_prueba'>;
 
 export function mapSocio(r: FilaSocioPanel): Socio {
   // ⚠️ `versionTexto` llega VACÍO desde el arranque del panel, y es a propósito.

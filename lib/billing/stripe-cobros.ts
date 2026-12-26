@@ -20,6 +20,7 @@ import {
   type FilaReciboReserva, type MarcaCobroOffSession,
 } from '@/lib/billing/cobro-off-session-marca';
 import { soltarCobroDeMostradorDelRecibo, soltarPagosEnMarchaAntesDeCobrar } from '@/lib/cobros/antes-de-cobrar-a-mano-servidor';
+import { bloqueoPorModoPrueba } from '../payments/modo-prueba.ts';
 
 // A-1: esta función corre SIEMPRE en servidor (ruta charge-off-session y
 // ejecutor de Inngest) sin sesión de usuario. Con el cliente anónimo, RLS
@@ -110,6 +111,11 @@ export async function cobrarReciboOffSession(params: {
 
   if (reciboError || !recibo) {
     return { ok: false, error: 'Recibo no encontrado', errorCode: 'NO_ENCONTRADO' };
+  }
+  // Modo de prueba: no se cobra ninguna tarjeta real. Este código no cuenta como intento fallido en el dunning.
+  const enPrueba = await bloqueoPorModoPrueba(admin, params.studioId);
+  if (enPrueba) {
+    return { ok: false, error: enPrueba, errorCode: 'MODO_STRIPE_CRUZADO' };
   }
   // El filtro de arriba comprueba que el recibo es del estudio y que la socia es
   // del estudio — pero NO que el recibo sea DE ESA SOCIA. Dos de los tres

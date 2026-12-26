@@ -8,6 +8,7 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { AvisoCambioDeSede } from '@/components/layout/sede-activa';
 import { AvisoAppStore } from '@/components/avisos/aviso-app-store';
+import { BannerModoPrueba } from '@/components/layout/banner-modo-prueba';
 import { CabeceraInicioMovil } from '@/components/layout/movil-app';
 import { AtrasEnElPanel } from '@/components/manager/BarraDelEquipo';
 import { PuertaAppInstructora } from '@/components/layout/puerta-app-instructora';
@@ -546,6 +547,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <div data-panel-contenido className="pt-14 lg:pt-[var(--panel-top)] pb-[calc(9rem+env(safe-area-inset-bottom,0px))] lg:pb-0 max-w-[1320px] mx-auto px-4 lg:px-6 py-6 lg:py-6">
               {shellNuevo && pathname !== '/dashboard' && <AtrasEnElPanel />}
               <Topbar />
+              <BannerModoPrueba studioId={studio?.id} />
               <PanelPageTransition>
                 {cargandoDatos ? <PanelSkeleton /> : (
                   <>

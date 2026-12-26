@@ -72,6 +72,7 @@ import { telefonoValido } from '@/lib/csv';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -235,6 +236,10 @@ export async function POST(req: NextRequest) {
   if (!body?.studioId) {
     return conCorsWidget(req, NextResponse.json({ error: 'Falta el estudio' }, { status: 400 }));
   }
+
+  // Con el modo de prueba activado, por aquí no sale dinero real.
+  const enPrueba = await bloqueoPorModoPrueba(admin, body.studioId);
+  if (enPrueba) return conCorsWidget(req, NextResponse.json({ error: enPrueba }, { status: 409 }));
   const incrustado = body.modo === 'incrustado';
   // P16: el checkout incrustado se monta en el navegador con la publicable: las dos claves del mismo modo.
   if (incrustado && !comprobarParDeClaves().ok) {
