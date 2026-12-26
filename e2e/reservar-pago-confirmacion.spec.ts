@@ -73,7 +73,7 @@ function fixtureClaseConPlanPuntual() {
 // `checkout-casilla-legal.spec.ts`, y dos copias divergirían.
 
 
-async function pulsarPagar(page: Page, modoConfirm: 'succeeded' | 'throw' | 'reject' | 'pending' = 'succeeded', query = '') {
+async function pulsarPagar(page: Page, modoConfirm: 'succeeded' | 'throw' | 'reject' | 'pending' | 'ya-confirmado' = 'succeeded', query = '', sinPulsar = false) {
   await page.addInitScript((m) => { (window as unknown as Record<string, string>).__TENTARE_CONFIRM = m; }, modoConfirm);
   await page.clock.install({ time: new Date(`${AHORA}+02:00`) });
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: STUDIO_ID }) }));
@@ -106,7 +106,8 @@ async function pulsarPagar(page: Page, modoConfirm: 'succeeded' | 'throw' | 'rej
 
   const botonPagar = page.getByRole('button', { name: 'Pagar 18 € y reservar' });
   await expect(botonPagar).toBeEnabled({ timeout: 20_000 });
-  await botonPagar.click();
+  if (!sinPulsar) await botonPagar.click();
+  return botonPagar;
 }
 
 // Solo llega hasta pulsar «Pagar». Separado de `pagarHastaDone` porque los
@@ -339,4 +340,21 @@ test('ya estaba en la LISTA DE ESPERA: se le dice eso, sin calendario y sin «la
   expect(polls, 'sin polls el test no prueba nada').toBeGreaterThanOrEqual(1);
   await expect(page.getByText('la clase se ha llenado justo antes', { exact: false })).toHaveCount(0);
   await expect(page.getByText('Añadir a tu calendario')).not.toBeVisible();
+});
+
+// I-037: dos pestañas en el paso de pago del mismo cobro. La segunda confirma cuando la primera ya pagó.
+test('dos pestañas: la que paga tarde no ve un error y queda como pagada', async ({ context }) => {
+  const [una, otra] = [await context.newPage(), await context.newPage()];
+  for (const p of [una, otra]) {
+    await p.route('**/api/public/estado-pago**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T10:00:00' } }) }));
+  }
+  await otra.addInitScript(() => { (window as unknown as Record<string, string>).__TENTARE_PI_ESTADO = 'succeeded'; });
+  const botonUna = await pulsarPagar(una, 'succeeded', '', true);
+  const botonOtra = await pulsarPagar(otra, 'ya-confirmado', '', true);
+  await botonUna.click();
+  await expect(una.getByText('¡Plaza confirmada!')).toBeVisible({ timeout: 30_000 });
+  await botonOtra.click();
+  await expect(otra.getByText('¡Plaza confirmada!')).toBeVisible({ timeout: 30_000 });
+  await expect(otra.getByText('error de procesamiento')).toHaveCount(0);
+  expect(await otra.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_LLAMADAS?: number }).__TENTARE_CONFIRM_LLAMADAS), 'la segunda tiene que haber intentado confirmar').toBe(1);
 });

@@ -19,3 +19,19 @@ export async function consultarBajaPreaviso(
     return { ok: false, error: 'No se pudo calcular la baja' };
   }
 }
+
+export interface ReservaPosterior { inicio: string; claseFija: boolean }
+
+/** Lo que tiene reservado después del último día de la cuota. `null` = no se ha podido leer. */
+export async function consultarReservasTrasBaja(suscripcionId: string, hasta: string): Promise<ReservaPosterior[] | null> {
+  try {
+    const res = await fetch('/api/suscripciones/baja-reservas', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ suscripcionId, hasta }),
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { reservas?: ReservaPosterior[] }).reservas ?? null;
+  } catch {
+    return null;
+  }
+}
