@@ -31,3 +31,21 @@ test('la propietaria no puede cambiar el modo ni fabricar cobros de prueba desde
     await limpiarFixtures(admin, [studio]);
   }
 });
+
+test('pedidos y avisos de prueba: cerrados al navegador, y un aviso no entra dos veces por cuenta', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  try {
+    const pedido = { id: `psbx_${Date.now()}abc`, studio_id: studio.studioId, importe_centimos: 6900 };
+    const alta = await admin.from('pagos_prueba_pedidos').insert(pedido);
+    assert.ok(!alta.error, alta.error?.message);
+    const leido = await studio.comoPropietaria.from('pagos_prueba_pedidos').select('id');
+    assert.ok(leido.error || leido.data.length === 0);
+    assert.ok((await studio.comoPropietaria.from('pagos_prueba_pedidos').insert({ ...pedido, id: `${pedido.id}x` })).error);
+
+    const aviso = { cuenta: 'plataforma', evento_id: `evt_${pedido.id}`, studio_id: studio.studioId, pedido_id: pedido.id, tipo: 'payment_intent.succeeded' };
+    assert.ok(!(await admin.from('pagos_prueba_eventos').insert(aviso)).error);
+    assert.equal((await admin.from('pagos_prueba_eventos').insert(aviso)).error?.code, '23505');
+  } finally {
+    await limpiarFixtures(admin, [studio]);
+  }
+});

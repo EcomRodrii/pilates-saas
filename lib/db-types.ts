@@ -5438,6 +5438,24 @@ export interface RowCorreoConfirmacionReserva {
   creada_en: string;
 }
 
+export interface RowPagosPruebaPedidos {
+  id: string;
+  studio_id: string;
+  importe_centimos: number;
+  moneda: string;
+  estado: string;
+  creado_en: string;
+}
+
+export interface RowPagosPruebaEventos {
+  cuenta: string;
+  evento_id: string;
+  studio_id: string;
+  pedido_id: string;
+  tipo: string;
+  recibido_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -15021,6 +15039,42 @@ export type CorreoConfirmacionReservaUpdate = {
   creada_en?: string | null;
 }
 
+export type PagosPruebaPedidosInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  importe_centimos?: number | null;
+  moneda?: string | null;
+  estado?: string | null;
+  creado_en?: string | null;
+}
+
+export type PagosPruebaPedidosUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  importe_centimos?: number | null;
+  moneda?: string | null;
+  estado?: string | null;
+  creado_en?: string | null;
+}
+
+export type PagosPruebaEventosInsert = {
+  cuenta?: string | null;
+  evento_id?: string | null;
+  studio_id?: string | null;
+  pedido_id?: string | null;
+  tipo?: string | null;
+  recibido_en?: string | null;
+}
+
+export type PagosPruebaEventosUpdate = {
+  cuenta?: string | null;
+  evento_id?: string | null;
+  studio_id?: string | null;
+  pedido_id?: string | null;
+  tipo?: string | null;
+  recibido_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16723,6 +16777,16 @@ export type Database = {
         Row: RowCorreoConfirmacionReserva;
         Insert: CorreoConfirmacionReservaInsert;
         Update: CorreoConfirmacionReservaUpdate;
+      };
+      pagos_prueba_pedidos: {
+        Row: RowPagosPruebaPedidos;
+        Insert: PagosPruebaPedidosInsert;
+        Update: PagosPruebaPedidosUpdate;
+      };
+      pagos_prueba_eventos: {
+        Row: RowPagosPruebaEventos;
+        Insert: PagosPruebaEventosInsert;
+        Update: PagosPruebaEventosUpdate;
       };
     };
   };

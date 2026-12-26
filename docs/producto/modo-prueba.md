@@ -35,3 +35,16 @@ Sustituye a la sección actual «Probar un pago» (dos cargos fijos de 59 €).
 - Claves de prueba de Stripe (secreta, publicable y firma del webhook) en el entorno. Las pone Marcos.
 - Tentare Payments solo está abierto a un estudio (`lib/payments/estudios.ts`). El modo de prueba llega donde llegue
   Payments; abrirlo a todos los estudios nuevos es un paso aparte.
+
+## Webhook de prueba (`/api/payments/sandbox/webhook`, programado, sin desplegar)
+- Sin secreto propio: 503. Sin firma válida o evento en vivo: 400. No usa ni cae en ninguna clave real.
+- Solo anota pedidos sintéticos creados por el servidor (`pagos_prueba_pedidos`): mismo estudio, importe y moneda; si no
+  coincide, 422. Lo demás (incluido «Probar un pago») se acusa y se ignora.
+- Idempotente por cuenta y evento (`pagos_prueba_eventos`). No toca recibos, cuotas, créditos, reservas, aforo, correos
+  ni contabilidad.
+- Antes de desplegar: aplicar la migración `20261226180000`. No probar con Stripe hasta que la dirección exista.
+- Falta: crear el pedido sintético desde el checkout y enseñar su resultado. Hasta entonces el webhook no anota nada.
+
+Nota: la compra de prueba que además dé cuota para reservar (bolsas, créditos) sigue sin diseñar en detalle; con las
+tablas aparte, necesita su propio camino y no puede usar el saldo ni el aforo reales.
+

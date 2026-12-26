@@ -30,3 +30,28 @@ drop trigger if exists recibos_es_prueba_guardia on public.recibos;
 create trigger recibos_es_prueba_guardia
   before insert or update on public.recibos
   for each row execute function public.recibos_es_prueba_guardia();
+
+-- Pedidos y avisos del modo de prueba, APARTE de recibos, suscripciones y reservas: nada de producción los lee.
+create table if not exists public.pagos_prueba_pedidos (
+  id text primary key check (id ~ '^psbx_[A-Za-z0-9_-]{8,64}$'),
+  studio_id text not null references public.studios(id) on delete cascade,
+  importe_centimos integer not null check (importe_centimos > 0),
+  moneda text not null default 'eur',
+  estado text not null default 'PENDIENTE' check (estado in ('PENDIENTE', 'PAGADO', 'RECHAZADO')),
+  creado_en timestamptz not null default now()
+);
+
+create table if not exists public.pagos_prueba_eventos (
+  cuenta text not null,
+  evento_id text not null,
+  studio_id text not null references public.studios(id) on delete cascade,
+  pedido_id text not null references public.pagos_prueba_pedidos(id) on delete cascade,
+  tipo text not null,
+  recibido_en timestamptz not null default now(),
+  primary key (cuenta, evento_id)
+);
+
+-- Solo el servidor: sin políticas y sin permisos para el navegador.
+alter table public.pagos_prueba_pedidos enable row level security;
+alter table public.pagos_prueba_eventos enable row level security;
+revoke all on table public.pagos_prueba_pedidos, public.pagos_prueba_eventos from anon, authenticated;
