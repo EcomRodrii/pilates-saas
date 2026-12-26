@@ -72,7 +72,7 @@ export default function PlazasFijasPage() {
         </Entradilla>
         <p>
           Eso tiene dos costes. El primero es suyo: si un martes se le olvida, pierde su sitio de siempre con alguien que
-          reservó antes. El segundo es tuyo, y es peor — acabas apuntándolas tú a mano, semana tras semana, o guardando
+          reservó antes. El segundo es tuyo, y es peor: acabas apuntándolas tú a mano, semana tras semana, o guardando
           plazas de palabra en una lista que solo existe en tu cabeza.
         </p>
         <p>
@@ -103,7 +103,7 @@ export default function PlazasFijasPage() {
             },
             {
               titulo: 'Y su sitio, si lo usas',
-              body: 'Si tu sala tiene sitios numerados —reformers, camas—, la plaza puede llevar el suyo, y nadie más lo ocupa.',
+              body: 'Si tu sala tiene sitios numerados (reformers, camas), la plaza puede llevar el suyo, y nadie más lo ocupa.',
             },
           ]}
         />
@@ -116,7 +116,7 @@ export default function PlazasFijasPage() {
       <Seccion id="pausa" titulo="Vacaciones, una lesión, un mes fuera">
         <p>
           Se pausa la plaza entre dos fechas. Las clases que ya tenía reservadas en esas fechas se cancelan sin
-          penalización —y si hay alguien en lista de espera, entra en su lugar—, y al llegar el final vuelve sola.
+          penalización (y si hay alguien en lista de espera, entra en su lugar), y al llegar el final vuelve sola.
         </p>
         <Tabla
           cabeceras={['', 'Conserva su sitio (de serie)', 'Su sitio queda libre']}
@@ -148,7 +148,7 @@ export default function PlazasFijasPage() {
         />
         <p>
           Las clases que ya pasaron no se tocan nunca: forman parte de su histórico. Y mientras la renovación solo esté{' '}
-          <em>pendiente de cobro</em>, su cuota sigue contando como activa — no se le quita nada por un recibo que aún
+          <em>pendiente de cobro</em>, su cuota sigue contando como activa: no se le quita nada por un recibo que aún
           puede cobrarse.
         </p>
       </Seccion>
@@ -210,7 +210,7 @@ export default function PlazasFijasPage() {
       <Seccion id="relacionado" titulo="Con qué se relaciona">
         <p>
           La plaza fija vive encima de tu catálogo de <Link href="/funcionalidades/bonos-y-membresias">bonos y cuotas</Link>{' '}
-          —solo funciona con cuota—, reserva con las mismas reglas que las{' '}
+          (solo funciona con cuota), reserva con las mismas reglas que las{' '}
           <Link href="/funcionalidades/reservas-online">reservas online</Link>, libera hueco a la{' '}
           <Link href="/funcionalidades/lista-de-espera">lista de espera</Link> cuando cancela, y se ve en el{' '}
           <Link href="/funcionalidades/calendario-y-salas">calendario</Link> junto a las{' '}

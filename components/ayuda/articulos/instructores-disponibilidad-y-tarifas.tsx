@@ -6,12 +6,12 @@ export default function Contenido() {
     <>
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '4px 0 12px' }}>Disponibilidad</h2>
       <p>
-        Cada instructor pone su propia disponibilidad semanal desde Tentare Manager — no tienes que
+        Cada instructor pone su propia disponibilidad semanal desde Tentare Manager: no tienes que
         preguntársela ni cargarla tú. Es lo que usa Tentare para sugerir candidatas cuando hay que cubrir una clase (ver{' '}
         <Link href="/ayuda/instructores/sustituciones" style={{ color: 'inherit', textDecoration: 'underline' }}>sustituciones</Link>). Si tu estudio lo permite, además puede crear sus propias clases.
       </p>
       <p>
-        Si tiene más de una sede, su disponibilidad es independiente por sede — la que pone en una no afecta a la
+        Si tiene más de una sede, su disponibilidad es independiente por sede: la que pone en una no afecta a la
         otra, igual que su rol y su tarifa.
       </p>
 

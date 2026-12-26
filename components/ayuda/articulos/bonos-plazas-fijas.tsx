@@ -38,7 +38,7 @@ export default function Contenido() {
       <p>
         En su app se llama <strong>«clase fija»</strong>. Las suyas las ve en <strong>Mis clases → «Fijas»</strong>
         (y un resumen en la primera pantalla de su app): con su día y su hora, lee que <strong>su plaza está reservada automáticamente cada semana y que no necesita reservar esa clase</strong>.
-        Debajo tiene sus <strong>próximas clases</strong> ya reservadas —las que el sistema le tiene apartadas—, cada una con
+        Debajo tiene sus <strong>próximas clases</strong> ya reservadas, las que el sistema le tiene apartadas, cada una con
         un botón <strong>«No puedo asistir»</strong> que cancela solo esa semana: su clase fija sigue activa y la semana
         siguiente vuelve a tener su plaza. Si cancela a tiempo y su cuota le limita las clases por semana, se le guarda una{' '}
         <Link href="/ayuda/bonos/recuperaciones" style={enlace}>recuperación</Link>.
@@ -57,11 +57,11 @@ export default function Contenido() {
         En la ficha del cliente, bloque <strong>«Clase fija»</strong> → «Añadir»; desde una clase del
         calendario, en el «⋯» junto a su nombre → <strong>«Darle clase fija»</strong>; o en la vista <strong>«Horario»</strong>
         del calendario con «+ Clase fija» en la clase. En todos los casos <strong>eliges en tu horario las
-        clases</strong> a las que viene cada semana —si viene dos días, marcas las dos de una vez— (y, si tu sala
-        tiene máquinas numeradas, su sitio en cada una). Ves cuántos clientes con clase fija tiene ya cada clase.
+        clases</strong> a las que viene cada semana (si viene dos días, marcas las dos de una vez) y, si tu sala
+        tiene máquinas numeradas, su sitio en cada una. Ves cuántos clientes con clase fija tiene ya cada clase.
       </p>
       <p>
-        Y al asignarle una <strong>cuota</strong> —desde su ficha, o al darla de alta o editarla con una cuota— te
+        Y al asignarle una <strong>cuota</strong> (desde su ficha, o al darla de alta o editarla con una cuota) te
         preguntamos si le das clase fija, que es justo cuando sabes a qué clases viene: «Elegir sus clases» abre el
         mismo diálogo y «Ahora no» no guarda nada. Con un bono, o si ya tiene clase fija, no se pregunta.
       </p>
@@ -73,8 +73,8 @@ export default function Contenido() {
       </p>
       <h2 style={h2}>Si se queda sin cuota</h2>
       <p>
-        Cuando su cuota deja de estar activa —la cancelas, la pausas, termina tras darse de baja o se cancela porque no
-        se pudo cobrar— su clase fija <strong>sigue guardada con su sitio</strong> y ya no se le reservan clases nuevas.
+        Cuando su cuota deja de estar activa (la cancelas, la pausas, termina tras darse de baja o se cancela porque no
+        se pudo cobrar) su clase fija <strong>sigue guardada con su sitio</strong> y ya no se le reservan clases nuevas.
         Qué pasa con las que ya tenía reservadas <strong>lo eliges tú</strong>, en Configuración → «Cómo reservan mis
         clientes» → «Si se queda sin cuota»:
       </p>
@@ -114,7 +114,7 @@ export default function Contenido() {
 
       <h2 style={h2}>Si cambias el horario de la clase</h2>
       <p>
-        Cuando editas <strong>toda una serie</strong> desde una fecha —«guardar esta y las siguientes»— las
+        Cuando editas <strong>toda una serie</strong> desde una fecha («guardar esta y las siguientes»), las
         clases fijas de ese hueco se mueven con ella, conservando la antigüedad de cada cliente. Esa antigüedad
         importa: es lo que decide el turno cuando hay más clases fijas que sitios.
       </p>
@@ -134,7 +134,7 @@ export default function Contenido() {
       <h2 style={h2}>Cuando una semana no puede venir</h2>
       <p>
         Que pulse <strong>«No puedo asistir»</strong> en esa semana, en su tarjeta «Tu clase fija» o en «Mis clases». Solo se
-        cancela esa clase; al ser clase fija no se le devuelve sesión de bono —no se le había descontado ninguna—. Si
+        cancela esa clase; al ser clase fija no se le devuelve sesión de bono: no se le había descontado ninguna. Si
         cancela a tiempo y su plan le limita las clases por semana, se le guarda una{' '}
         <Link href="/ayuda/bonos/recuperaciones" style={enlace}>recuperación</Link>. La semana siguiente su plaza
         sigue ahí, y el sistema no vuelve a reservarle la que canceló.
@@ -153,8 +153,7 @@ export default function Contenido() {
       </p>
       <p>
         Si prefieres que durante una pausa larga <strong>su sitio quede libre</strong> para otro cliente, actívalo en
-        Configuración → «Cómo reservan mis clientes» → «Si pausa su clase fija». Vale para las pausas nuevas —las que ya
-        tengas puestas siguen igual— y solo suelta el sitio en pausas de más de una semana. Una semana antes de que
+        Configuración → «Cómo reservan mis clientes» → «Si pausa su clase fija». Vale para las pausas nuevas (las que ya tengas puestas siguen igual) y solo suelta el sitio en pausas de más de una semana. Una semana antes de que
         acabe, Tentare le devuelve la plaza si su sitio sigue libre y tiene cuota, o te lo pregunta en Resumen, según lo
         que elijas ahí. Si le dices que no vuelva, se le quita la clase fija.
       </p>
@@ -194,8 +193,8 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Si una clase fija se queda sin clase a la que engancharse —porque cambió el horario y no se movió, o
-        porque esa clase ya no existe— lo verás en su ficha («Sin clase en este horario») y en Rendimiento,
+        Si una clase fija se queda sin clase a la que engancharse (porque cambió el horario y no se movió, o
+        porque esa clase ya no existe) lo verás en su ficha («Sin clase en este horario») y en Rendimiento,
         en la pestaña Oportunidades, en vez de dejar de funcionar en silencio.
       </AyudaResultado>
     </>

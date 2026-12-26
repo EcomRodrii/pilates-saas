@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { HubShell } from '@/components/web/hub/Hub';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { CierreCta, FeatureFaq } from '@/components/funcionalidades/bloques';
 import { MiniaturaFuncion } from '@/components/funcionalidades/PortadaFuncion';
@@ -67,7 +67,7 @@ const FAQ = [
   },
   {
     q: '¿Puedo cambiar de plan más adelante?',
-    a: 'Sí, en los dos sentidos. Si bajas de plan, las funciones exclusivas del plan superior dejan de estar disponibles — por ejemplo, las varias sedes al dejar el plan Cadena.',
+    a: 'Sí, en los dos sentidos. Si bajas de plan, las funciones exclusivas del plan superior dejan de estar disponibles: por ejemplo, las varias sedes al dejar el plan Cadena.',
   },
 ];
 
@@ -82,6 +82,7 @@ export default function PreciosPage() {
     <HubShell fija="precios">
       <OrganizationStructuredData />
       <PageBreadcrumb path={PATH} name="Precios" />
+      <PaginaStructuredData path={PATH} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ofertaLd).replace(/</g, '\\u003c') }} />
 
       <header className="hx-hero pre-cab">
@@ -129,8 +130,8 @@ export default function PreciosPage() {
         <section className="pg-bloque">
           <h2 className="pg-h2">Todo lo que incluye Tentare</h2>
           <p className="pg-intro">
-            Lo esencial —reservas, cobros, facturación y fichas— está en los tres. Lo que cambia es cuánto se automatiza y se
-            controla —las oportunidades y el Autopilot de Rendimiento, sustituciones autónomas, IA— y las sedes; y en {PLAN_INFO.BASE.nombre} de pago, {COMPLEMENTOS_DE_PAGO} van aparte.
+            Lo esencial (reservas, cobros, facturación y fichas) está en los tres. Lo que cambia es cuánto se automatiza y se
+            controla (las oportunidades y el Autopilot de Rendimiento, sustituciones autónomas, IA) y las sedes; y en {PLAN_INFO.BASE.nombre} de pago, {COMPLEMENTOS_DE_PAGO} van aparte.
           </p>
           {/* La cabecera va pegada arriba: la de la tabla se queda justo debajo (`--cmp-tope`). */}
           <div className="pre-tabla">

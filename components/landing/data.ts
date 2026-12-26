@@ -124,6 +124,6 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: '¿Qué es «Pregúntale a Tentare»?',
-    a: 'Es el asistente de Tentare: le preguntas por tu estudio —quién lleva semanas sin venir, qué clases tienen huecos— y responde con tus datos. También prepara clases, salas, eventos y citas, pero no crea nada hasta que tú lo confirmas; no cobra, no borra, no edita y no escribe a tus clientes. Lo usan el propietario y la gerencia, y viene en todos los planes con un límite de consultas al mes.',
+    a: 'Es el asistente de Tentare: le preguntas por tu estudio (quién lleva semanas sin venir, qué clases tienen huecos) y responde con tus datos. También prepara clases, salas, eventos y citas, pero no crea nada hasta que tú lo confirmas; no cobra, no borra, no edita y no escribe a tus clientes. Lo usan el propietario y la gerencia, y viene en todos los planes con un límite de consultas al mes.',
   },
 ];

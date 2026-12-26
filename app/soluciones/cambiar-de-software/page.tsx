@@ -59,7 +59,7 @@ const DETALLE = [
   { icono: CalendarClock, texto: 'Las sesiones privadas, con su servicio y su precio.' },
   { icono: Receipt, texto: 'Lo que pagó cada cliente: fecha, importe y concepto.' },
 ] as const;
-const LO_QUE_TE_LLEVAS = SE_LLEVA.map((titulo, i) => ({ titulo: titulo.split(' — ')[0], ...DETALLE[i] }));
+const LO_QUE_TE_LLEVAS = SE_LLEVA.map((titulo, i) => ({ titulo: titulo.split(', ')[0], ...DETALLE[i] }));
 
 const LOGOS = [
   // Alto de cada uno a ojo, para que pesen lo mismo (las proporciones de /comparativa).
@@ -91,11 +91,11 @@ const COMPARATIVAS = [
 const FAQ = [
   {
     q: '¿En qué formato tengo que exportar mis datos?',
-    a: 'CSV — el importador detecta comas, punto y coma (el formato habitual de Excel en español) o tabuladores.',
+    a: 'CSV: el importador detecta comas, punto y coma (el formato habitual de Excel en español) o tabuladores.',
   },
   {
     q: '¿Se pierden las tarjetas guardadas de mis clientes?',
-    a: 'Como en cualquier cambio de proveedor de pagos, las tarjetas guardadas no se migran automáticamente — ningún software puede leer el número de tarjeta que otro tiene tokenizado. Cada cliente tendrá que volver a introducir su tarjeta una vez, la primera vez que le cobres con Tentare.',
+    a: 'Como en cualquier cambio de proveedor de pagos, las tarjetas guardadas no se migran automáticamente: ningún software puede leer el número de tarjeta que otro tiene tokenizado. Cada cliente tendrá que volver a introducir su tarjeta una vez, la primera vez que le cobres con Tentare.',
   },
   {
     q: '¿Qué pasa si algo se importa mal?',
@@ -103,7 +103,7 @@ const FAQ = [
   },
   {
     q: '¿Tengo que dejar de usar mi software actual mientras migro?',
-    a: 'No. Tu software actual sigue funcionando exactamente igual mientras preparas el cambio — no hay un corte ni una ventana de mantenimiento.',
+    a: 'No. Tu software actual sigue funcionando exactamente igual mientras preparas el cambio: no hay un corte ni una ventana de mantenimiento.',
   },
 ];
 
@@ -232,7 +232,7 @@ export default function CambiarDeSoftwarePage() {
               <h2 className="cs-h3">Tú misma, en el panel.</h2>
               <p>
                 Subes tus exports en CSV y el sistema te enseña el plan antes de tocar nada: una muestra de lo que va a crear, qué filas
-                quedan en cuarentena y qué avisos hay. Solo cuando lo confirmas, se ejecuta — con acta y botón de deshacer.
+                quedan en cuarentena y qué avisos hay. Solo cuando lo confirmas, se ejecuta, con acta y botón de deshacer.
               </p>
               <Link href="/ayuda/clientes/importar-clientes" className="cs-boton cs-boton-oscuro">Ver cómo funciona <ArrowRight size={16} /></Link>
             </div>

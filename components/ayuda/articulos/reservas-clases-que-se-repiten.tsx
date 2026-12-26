@@ -63,7 +63,7 @@ export default function Contenido() {
       <p>
         En Resumen las ves juntas, con el nombre de cada clase, cuándo termina y cuántos clientes tienen clase fija
         ahí. Dos botones: <strong>«Revisar y renovar»</strong> o <strong>«No renovar»</strong>. Si dices que no, deja
-        de recordártelo —y si cambias de idea, la renuevas desde la clase en el calendario—.
+        de recordártelo (y si cambias de idea, la renuevas desde la clase en el calendario).
       </p>
 
       <h2 style={h2}>Renovar una serie</h2>
@@ -73,7 +73,7 @@ export default function Contenido() {
         exactamente lo que va a pasar.
       </p>
       <p>
-        Dices cuántas <strong>semanas más</strong> —de 1 a 104— y te responde con el número de clases que se crean y
+        Dices cuántas <strong>semanas más</strong> (de 1 a 104) y te responde con el número de clases que se crean y
         hasta qué fecha. La serie se alarga con <strong>la misma configuración</strong>: horario, sala, tipo de clase,
         instructor, aforo y las notas de su última clase. Lo que ya está en el calendario no se toca.
       </p>
@@ -92,8 +92,8 @@ export default function Contenido() {
       </p>
       <p>
         Viene <strong>apagada</strong>. Encendida, un mes antes del final la serie se alarga con las mismas semanas
-        que la última vez y te avisamos de que se ha renovado sola. Si algo lo impide —esas fechas ya estaban en el
-        calendario, la sala está ocupada o el centro está cerrado— no lo hace en silencio: te lo dice para que la
+        que la última vez y te avisamos de que se ha renovado sola. Si algo lo impide (esas fechas ya estaban en el
+        calendario, la sala está ocupada o el centro está cerrado) no lo hace en silencio: te lo dice para que la
         revises tú.
       </p>
 
@@ -125,7 +125,7 @@ export default function Contenido() {
 
       <AyudaResultado>
         Una serie terminada no borra nada: las clases que ya se dieron siguen en el histórico. Lo que se pierde es lo
-        que venía después, así que la señal a la que merece la pena hacer caso es la de Resumen — cuando avisa, todavía
+        que venía después, así que la señal a la que merece la pena hacer caso es la de Resumen: cuando avisa, todavía
         queda un mes.
       </AyudaResultado>
     </>

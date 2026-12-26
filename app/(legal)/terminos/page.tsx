@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { LEGAL } from '@/lib/legal-info';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { IMAGEN_COMPARTIR } from '@/lib/seo/compartir';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 
 const PATH = '/terminos';
@@ -9,12 +11,14 @@ export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: { canonical: urlDe(PATH) },
-  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
+  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH), images: [IMAGEN_COMPARTIR] },
 };
 
 export default function Terminos() {
   return (
     <>
+      <PageBreadcrumb path={PATH} name="Términos y condiciones" />
+      <PaginaStructuredData path={PATH} sobre="empresa" />
       <h1>Términos y condiciones</h1>
       <p className="lead">
         Condiciones que regulan la contratación y el uso de {LEGAL.marca}. Al registrarte y usar el servicio

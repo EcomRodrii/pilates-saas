@@ -61,7 +61,7 @@ const TERMINOS: Termino[] = [
     categoria: 'producto',
     name: 'CRM para estudios de Pilates',
     description:
-      'Sistema que centraliza el historial de cada cliente —asistencia, bonos, comunicaciones, notas— para que el estudio pueda gestionar la relación con ella más allá de la reserva puntual: recordatorios de renovación, seguimiento de inactividad, avisos personalizados.',
+      'Sistema que centraliza el historial de cada cliente (asistencia, bonos, comunicaciones, notas) para que el estudio pueda gestionar la relación con ella más allá de la reserva puntual: recordatorios de renovación, seguimiento de inactividad, avisos personalizados.',
   },
   {
     slug: 'app-de-marca-pwa',
@@ -76,7 +76,7 @@ const TERMINOS: Termino[] = [
     categoria: 'producto',
     name: 'Multi-centro / cadena de estudios',
     description:
-      'Gestión de varias sedes de un mismo negocio desde un solo acceso, con datos separados por sede pero configuración compartida —menú, marca— a nivel de cadena. Un instructor puede trabajar en más de una sede, con rol y tarifa propios en cada una.',
+      'Gestión de varias sedes de un mismo negocio desde un solo acceso, con datos separados por sede pero configuración compartida (menú, marca) a nivel de cadena. Un instructor puede trabajar en más de una sede, con rol y tarifa propios en cada una.',
     guia: { href: '/funcionalidades/multi-centro', label: 'Software para cadenas con varios centros' },
   },
   {
@@ -84,7 +84,7 @@ const TERMINOS: Termino[] = [
     categoria: 'modelo',
     name: 'Estudio boutique de Pilates',
     description:
-      'Centro especializado, normalmente de aforo reducido (entre 6 y 12 personas por clase), centrado en pocas disciplinas — pilates reformer, mat, a veces yoga o barre — frente a un gimnasio generalista.',
+      'Centro especializado, normalmente de aforo reducido (entre 6 y 12 personas por clase), centrado en pocas disciplinas (pilates reformer, mat, a veces yoga o barre) frente a un gimnasio generalista.',
     extra: 'El modelo boutique prioriza la atención personalizada y la experiencia de marca sobre el volumen de socios.',
   },
   {
@@ -92,7 +92,7 @@ const TERMINOS: Termino[] = [
     categoria: 'modelo',
     name: 'Pilates reformer',
     description:
-      'Modalidad de pilates que se practica sobre una máquina con muelles y una plataforma deslizante — el "reformer" — que añade resistencia variable al ejercicio. Se diferencia del pilates mat (en el suelo, sin máquina) en el coste de la clase y el aforo por sala.',
+      'Modalidad de pilates que se practica sobre una máquina con muelles y una plataforma deslizante, el "reformer", que añade resistencia variable al ejercicio. Se diferencia del pilates mat (en el suelo, sin máquina) en el coste de la clase y el aforo por sala.',
     guia: { href: '/recursos/precios-reformer-mat', label: 'Reformer vs. mat: coste por plaza y precio' },
   },
   {
@@ -141,7 +141,7 @@ const TERMINOS: Termino[] = [
     categoria: 'reservas',
     name: 'Clase valle',
     description:
-      'Clase en una franja de poca demanda —a menudo media mañana o primera hora de la tarde entre semana— que se llena menos que las de primera hora o la tarde. Cuesta casi lo mismo darla que una clase llena.',
+      'Clase en una franja de poca demanda, a menudo media mañana o primera hora de la tarde entre semana, que se llena menos que las de primera hora o la tarde. Cuesta casi lo mismo darla que una clase llena.',
     guia: { href: '/recursos/ocupacion-clases-valle', label: 'Clases valle: cómo llenarlas y cuándo quitarlas' },
   },
   {
@@ -149,7 +149,7 @@ const TERMINOS: Termino[] = [
     categoria: 'reservas',
     name: 'Aforo por puesto (o por reformer)',
     description:
-      'Forma de fijar la capacidad de una clase contando las máquinas o puestos físicos disponibles —cada reformer, cada colchoneta— en lugar de un número de aforo fijo para la sala. Si una máquina se avería, la capacidad de esa clase concreta baja sola, sin tener que cambiar el aforo general.',
+      'Forma de fijar la capacidad de una clase contando las máquinas o puestos físicos disponibles (cada reformer, cada colchoneta) en lugar de un número de aforo fijo para la sala. Si una máquina se avería, la capacidad de esa clase concreta baja sola, sin tener que cambiar el aforo general.',
     guia: { href: '/funcionalidades/calendario-y-salas', label: 'Calendario, salas y aforo por reformer' },
   },
   {
@@ -212,7 +212,7 @@ const TERMINOS: Termino[] = [
     categoria: 'cobros',
     name: 'Bono de clases vs. suscripción',
     description:
-      'Dos modelos de cobro habituales en un estudio. Un bono es un paquete cerrado de sesiones que se consumen y caducan; una suscripción es un cobro recurrente —normalmente mensual— que da acceso a un número de clases o ilimitado mientras esté activa.',
+      'Dos modelos de cobro habituales en un estudio. Un bono es un paquete cerrado de sesiones que se consumen y caducan; una suscripción es un cobro recurrente, normalmente mensual, que da acceso a un número de clases o ilimitado mientras esté activa.',
     extra: 'Difieren en cómo se comporta la caja del estudio (ingreso puntual vs. recurrente) y en el nivel de compromiso que asume el cliente.',
   },
   {
@@ -244,7 +244,7 @@ const TERMINOS: Termino[] = [
     categoria: 'cobros',
     name: 'Margen de contribución por clase',
     description:
-      'Diferencia entre lo que ingresa una clase concreta —repartiendo el precio de bonos y cuotas entre las sesiones que cubren— y el coste del instructor que la imparte, calculado con su tarifa por hora real. Sirve para ver qué clases dan dinero de verdad, no solo cuáles se llenan.',
+      'Diferencia entre lo que ingresa una clase concreta, repartiendo el precio de bonos y cuotas entre las sesiones que cubren, y el coste del instructor que la imparte, calculado con su tarifa por hora real. Sirve para ver qué clases dan dinero de verdad, no solo cuáles se llenan.',
     guia: { href: '/funcionalidades/informes-y-rentabilidad', label: 'Informes de rentabilidad y margen por clase' },
   },
   {
@@ -252,7 +252,7 @@ const TERMINOS: Termino[] = [
     categoria: 'cobros',
     name: 'Plan por tipo de clase',
     description:
-      'Bono o suscripción que solo da acceso a un tipo concreto de clase —por ejemplo, solo reformer— en lugar de a todo el catálogo del estudio. Permite precios distintos según el coste real de cada tipo de clase.',
+      'Bono o suscripción que solo da acceso a un tipo concreto de clase (por ejemplo, solo reformer) en lugar de a todo el catálogo del estudio. Permite precios distintos según el coste real de cada tipo de clase.',
     guia: { href: '/funcionalidades/bonos-y-membresias', label: 'Bonos, cuotas y planes por tipo de clase' },
   },
   {
@@ -276,7 +276,7 @@ const TERMINOS: Termino[] = [
     categoria: 'seguridad',
     name: 'Ficha de salud operativa',
     description:
-      'Registro de condiciones, lesiones o adaptaciones de un cliente pensado para que el instructor sepa qué tener en cuenta al dar la clase —no un historial clínico médico. No diagnostica ni prescribe: es una nota operativa, visible solo para quien debe verla.',
+      'Registro de condiciones, lesiones o adaptaciones de un cliente pensado para que el instructor sepa qué tener en cuenta al dar la clase, no un historial clínico médico. No diagnostica ni prescribe: es una nota operativa, visible solo para quien debe verla.',
     guia: { href: '/seguridad', label: 'Quién puede ver qué dato en Tentare' },
   },
 ];
@@ -309,7 +309,7 @@ export default function GlosarioPage() {
           <p className="glo-entrada">
             Definiciones neutrales, no un argumentario: qué significa cada término, en qué se diferencia de otro parecido y, cuando aplica, un enlace a la guía
             larga. Pensado para un propietario que está comparando software y se encuentra palabras como &ldquo;aforo por puesto&rdquo; o &ldquo;Veri*factu&rdquo;
-            sin que nadie se las haya explicado antes. Agrupado en seis bloques —producto, modelo de estudio, reservas, equipo, cobros y seguridad— para no
+            sin que nadie se las haya explicado antes. Agrupado en seis bloques (producto, modelo de estudio, reservas, equipo, cobros y seguridad) para no
             tener que leer los {TERMINOS.length} de un tirón.
           </p>
         </div>

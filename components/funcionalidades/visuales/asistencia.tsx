@@ -48,7 +48,7 @@ export function CuatroFormasDeMarcar() {
   return (
     <PanelClaro
       titulo="Cuatro formas de saber quién vino"
-      nota="La cuarta es la que más se usa en estudios pequeños: no hay nadie en recepción a las 7 de la mañana. Y se marca cuando la clase TERMINA, no al reservar — si no, bastaría con reservar y no ir para seguir sumando racha."
+      nota="La cuarta es la que más se usa en estudios pequeños: no hay nadie en recepción a las 7 de la mañana. Y se marca cuando la clase TERMINA, no al reservar: si no, bastaría con reservar y no ir para seguir sumando racha."
     >
       <div className="asi-vias" style={{ display: 'grid', gap: 12 }}>
         {VIAS.map((v, i) => (

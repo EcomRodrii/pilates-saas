@@ -44,19 +44,19 @@ export default function Contenido() {
       </p>
       <ul style={lista}>
         <li>
-          <strong>Hoy</strong> — sus clases del día. Aquí le llegan las ofertas de{' '}
+          <strong>Hoy</strong>: sus clases del día. Aquí le llegan las ofertas de{' '}
           <Link href="/ayuda/instructores/sustituciones" style={enlace}>sustitución</Link>, con dos botones:
           «La cubro» y «No puedo».
         </li>
         <li>
-          <strong>Agenda</strong> — sus clases y, aparte, el calendario de todo el estudio, solo para mirar. Si lo
+          <strong>Agenda</strong>: sus clases y, aparte, el calendario de todo el estudio, solo para mirar. Si lo
           permites en Configuración &gt; Mi equipo, con «+» crea sus propias clases.
         </li>
         <li>
-          <strong>Clientes</strong> — los de sus propias clases, del último mes y el mes que viene.
+          <strong>Clientes</strong>: los de sus propias clases, del último mes y el mes que viene.
         </li>
         <li>
-          <strong>Más</strong> — fichar su jornada (lo explica el{' '}
+          <strong>Más</strong>: fichar su jornada (lo explica el{' '}
           <Link href="/ayuda/instructores/control-horario" style={enlace}>control horario</Link>), su
           disponibilidad, sus ausencias y <strong>Editar perfil</strong> (foto, nombre, teléfono y presentación).
         </li>

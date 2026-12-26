@@ -127,8 +127,8 @@ export default function SobreTentarePage() {
           <h2>Quién está detrás</h2>
           <div className="ft-sec-c">
             <p className="ft-entradilla">
-              Tentare la fundó y la mantiene <strong><Link href="/blog/marcos-roca">{LEGAL.titular}</Link></strong>, desde {LEGAL.domicilio}. Es también quien firma las guías de{' '}
-              <Link href="/recursos">recursos</Link>. Los datos del titular, tal como exige la ley, están en el <Link href="/legal">aviso legal</Link>.
+              Tentare la fundó y la mantiene <strong><Link href="/blog/marcos-roca">{LEGAL.titular}</Link></strong>, desde {LEGAL.domicilio}. Las guías del{' '}
+              <Link href="/recursos">blog</Link> las firma Tentare, y responde de ellas. Los datos del titular, tal como exige la ley, están en el <Link href="/legal">aviso legal</Link>.
             </p>
             <p>
               <a href="https://www.linkedin.com/company/tentare/" target="_blank" rel="noopener noreferrer">LinkedIn</a>

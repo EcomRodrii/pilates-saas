@@ -30,7 +30,7 @@ const FAQ = [
   },
   {
     q: '¿Puedo desactivar la lista de espera en algunas clases?',
-    a: 'Sí, es una de las reglas que cada tipo de clase puede sobrescribir. Hay formatos donde tener cola no aporta —una individual, por ejemplo— y ahí se apaga sin tocar el resto del estudio.',
+    a: 'Sí, es una de las reglas que cada tipo de clase puede sobrescribir. Hay formatos donde tener cola no aporta (una individual, por ejemplo) y ahí se apaga sin tocar el resto del estudio.',
   },
   {
     q: '¿Cómo se entera el cliente de que tiene plaza?',
@@ -82,7 +82,7 @@ export default function ListaEsperaPage() {
           items={[
             {
               titulo: 'Promoción instantánea',
-              body: 'La plaza se confirma sola a la primera de la cola. El hueco se cubre al segundo. El riesgo es que se encuentre reservada en una clase de dentro de una hora sin haberlo mirado — y no aparezca.',
+              body: 'La plaza se confirma sola a la primera de la cola. El hueco se cubre al segundo. El riesgo es que se encuentre reservada en una clase de dentro de una hora sin haberlo mirado, y no aparezca.',
             },
             {
               titulo: 'Oferta con plazo',

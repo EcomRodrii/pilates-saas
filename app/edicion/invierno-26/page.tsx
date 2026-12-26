@@ -9,6 +9,9 @@ import { NavCapitulos } from '@/components/edicion/nav-capitulos';
 import { Revelar } from '@/components/edicion/revelar';
 import { EscenaTarjeta } from '@/components/edicion/escenas';
 import { CAPITULOS, EDICION, anclaVersion } from '@/lib/edicion/invierno-26';
+import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { IMAGEN_COMPARTIR } from '@/lib/seo/compartir';
 import { urlDe } from '@/lib/seo/paginas';
 import '@/components/edicion/edicion.css';
 
@@ -18,13 +21,16 @@ export const metadata: Metadata = {
   alternates: { canonical: urlDe(EDICION.ruta) },
   openGraph: {
     siteName: 'Tentare', type: 'website', title: `${EDICION.nombre} ${EDICION.temporada}`,
-    description: `Más de ${EDICION.actualizaciones} actualizaciones de Tentare.`, url: urlDe(EDICION.ruta),
+    description: `Más de ${EDICION.actualizaciones} actualizaciones de Tentare.`, url: urlDe(EDICION.ruta), images: [IMAGEN_COMPARTIR],
   },
 };
 
 export default function EdicionInvierno26() {
   return (
     <>
+      <OrganizationStructuredData />
+      <PageBreadcrumb path={EDICION.ruta} name={`${EDICION.nombre} ${EDICION.temporada}`} />
+      <PaginaStructuredData path={EDICION.ruta} tipo="CollectionPage" />
       <div className="ed-pagina">
         <header className="ed-cabecera">
           <Link href={EDICION.ruta} className="ed-cabecera-marca">

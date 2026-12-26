@@ -22,7 +22,7 @@ const FAQ = [
   },
   {
     q: '¿El margen incluye el alquiler del local?',
-    a: 'No. Hoy no existe un coste de sala en el sistema, así que el cálculo se queda en el coste de instructor y se etiqueta como tal — nunca como «margen total». Preferimos una cifra que sabes interpretar a una completa que sea mentira a medias.',
+    a: 'No. Hoy no existe un coste de sala en el sistema, así que el cálculo se queda en el coste de instructor y se etiqueta como tal, nunca como «margen total». Preferimos una cifra que sabes interpretar a una completa que sea mentira a medias.',
   },
   {
     q: '¿Qué pasa si no he puesto la tarifa de un instructor?',
@@ -48,7 +48,7 @@ export default function InformesPage() {
       path={PATH}
       busqueda="Informes de ocupación y rentabilidad por clase"
       h1={<>¿Qué clases te dan dinero?</>}
-      intro={<>Piensas en meses porque tu software te da informes mensuales. Pero tu negocio ocurre por clases — y hay franjas que llevan un año costándote dinero sin que nadie lo haya mirado.</>}
+      intro={<>Piensas en meses porque tu software te da informes mensuales. Pero tu negocio ocurre por clases, y hay franjas que llevan un año costándote dinero sin que nadie lo haya mirado.</>}
       chips={['Margen por clase concreta', 'Ocupación por tipo', 'Retención por cohorte']}
     >
       <Seccion id="problema" titulo="El mes cuadra. La clase de las 10:00 no">
@@ -58,7 +58,7 @@ export default function InformesPage() {
         </Entradilla>
         <p>
           Es el punto ciego de casi todo el software de gestión: agrega por periodo porque es lo fácil, y la unidad
-          económica real de un estudio de Pilates no es el mes — es <strong>la clase</strong>. Una sala, una hora, un
+          económica real de un estudio de Pilates no es el mes, es <strong>la clase</strong>. Una sala, una hora, un
           instructor pagado y entre tres y diez personas que han llegado ahí por caminos de pago distintos.
         </p>
         <p>
@@ -103,7 +103,7 @@ export default function InformesPage() {
         <Limite titulo="Se llama «margen sobre coste de instructor» en todas partes">
           Y no «margen» a secas ni «beneficio». Mientras no exista un coste de sala en el sistema, ampliar el nombre sería
           prometer una foto completa que no es. La cifra sirve para comparar clases entre sí y detectar las que están por
-          debajo del punto de equilibrio — no para calcular tu beneficio real.
+          debajo del punto de equilibrio, no para calcular tu beneficio real.
         </Limite>
       </Seccion>
 
@@ -115,7 +115,7 @@ export default function InformesPage() {
           columnas={2}
           items={[
             { titulo: 'Ingresos del periodo', body: 'Total cobrado, número de cobros y cuántos clientes distintas han pagado, con la evolución por día.' },
-            { titulo: 'Ventas por tipo', body: 'Planes, bonos, clases sueltas y otros — con la variación frente al periodo anterior de igual duración.' },
+            { titulo: 'Ventas por tipo', body: 'Planes, bonos, clases sueltas y otros, con la variación frente al periodo anterior de igual duración.' },
             { titulo: 'Ocupación por tipo de clase', body: 'Plazas ocupadas sobre aforo. Donde se ven las franjas que salen medio vacías todas las semanas.' },
             { titulo: 'Retención por cohorte', body: 'Qué porcentaje de las que entraron cada mes sigue viniendo. La métrica que anticipa el problema antes de que se vea en la caja.' },
             { titulo: 'Estado de tus clientes', body: 'Cuántas están activas hoy, cuántas en pausa o sin renovar, y cuántas son nuevas en el periodo.' },
@@ -150,7 +150,7 @@ export default function InformesPage() {
       <Seccion id="exportar" titulo="Sacar los datos">
         <p>
           Dos vías, pensadas para lo que se hace de verdad con esto: <strong>CSV</strong> con todos los cobros del periodo
-          —todos, paginando en el servidor, no los primeros mil— para trabajarlo en una hoja de cálculo o mandárselo a tu
+          (todos, paginando en el servidor, no los primeros mil) para trabajarlo en una hoja de cálculo o mandárselo a tu
           asesoría, y <strong>PDF</strong> guardando el informe desde el propio navegador.
         </p>
         <p>

@@ -100,7 +100,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/lista-de-espera',
     titulo: 'Lista de espera automática para Pilates y yoga | Tentare',
     descripcion:
-      'Cuando alguien cancela, la plaza se ofrece sola a la siguiente de la lista — con un plazo de aceptación configurable por tipo de clase. El hueco no se pierde.',
+      'Cuando alguien cancela, la plaza se ofrece sola a la siguiente de la lista, con un plazo de aceptación configurable por tipo de clase. El hueco no se pierde.',
     grupo: 'funcionalidades',
     etiqueta: 'Lista de espera',
     resumen: 'La plaza que se libera se ofrece sola, con plazo para aceptarla.',
@@ -116,7 +116,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
       'Series recurrentes, varias salas y capacidad por reformer, no solo un número de aforo. Una máquina averiada baja la capacidad de esa clase sola.',
     grupo: 'funcionalidades',
     etiqueta: 'Calendario y salas',
-    resumen: 'Series, salas y capacidad puesto a puesto — no un número de aforo.',
+    resumen: 'Series, salas y capacidad puesto a puesto, no un número de aforo.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
@@ -246,7 +246,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     // número de avisos escrito a mano — el «treinta y siete» de antes llegó a 61
     // sin que nadie tocara esta línea.
     descripcion:
-      'El recordatorio de clase va de serie. Además, seis reglas que enciendes tú —ausencias, pagos vencidos, altas nuevas— y decenas de avisos por app, push y email.',
+      'El recordatorio de clase va de serie. Además, seis reglas que enciendes tú (ausencias, pagos vencidos, altas nuevas) y decenas de avisos por app, push y email.',
     grupo: 'funcionalidades',
     etiqueta: 'Automatizaciones y avisos',
     resumen: 'Seis reglas que trabajan solas y avisos por el canal de cada una.',
@@ -276,7 +276,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
       'Ventana de cancelación por tipo de clase, qué pasa con el bono y, si quieres, penalización por cancelar tarde o no presentarse, con consentimiento previo.',
     grupo: 'funcionalidades',
     etiqueta: 'Cancelaciones y no-shows',
-    resumen: 'Qué pasa con la plaza, con el bono y —si quieres— con el cobro.',
+    resumen: 'Qué pasa con la plaza, con el bono y, si quieres, con el cobro.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
     actualizado: PUBLICADO,
@@ -404,7 +404,7 @@ export const PAGINAS: PaginaSeo[] = [
     titulo: 'API de Tentare: documentación para desarrolladores',
     descripcion: 'Conecta tu estudio con la API v1 de Tentare: autenticación, permisos, sedes, paginación, errores y especificación OpenAPI para crear integraciones.',
     grupo: 'software', etiqueta: 'API y desarrolladores',
-    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-12',
+    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-26',
     relacionadas: ['/funcionalidades', '/seguridad', '/ayuda'],
   },
   {
@@ -468,7 +468,7 @@ export const PAGINAS: PaginaSeo[] = [
   // marketplace — ver el comentario sobre PREFIJOS_NO_INDEXABLES más arriba.
   {
     path: '/network',
-    titulo: 'Tentare Network — Encuentra tu instructor de Pilates y Yoga',
+    titulo: 'Tentare Network: Encuentra tu instructor de Pilates y Yoga',
     descripcion: 'Directorio público de instructores de Pilates y Yoga, por especialidad, ciudad y disponibilidad. El alta de perfiles nuevos está cerrada por ahora.',
     grupo: 'funcionalidades',
     etiqueta: 'Tentare Network',
@@ -520,7 +520,7 @@ export const PAGINAS: PaginaSeo[] = [
   // app/(legal)/).
   {
     path: '/network/terminos',
-    titulo: 'Términos y condiciones — Tentare Network',
+    titulo: 'Términos y condiciones: Tentare Network',
     descripcion: 'Condiciones de uso de Tentare Network: cómo funciona el contacto entre instructores y estudios, verificación de perfiles y moderación.',
     grupo: 'legal',
     etiqueta: 'Términos de Network',
@@ -530,7 +530,7 @@ export const PAGINAS: PaginaSeo[] = [
   },
   {
     path: '/network/privacidad',
-    titulo: 'Política de privacidad — Tentare Network',
+    titulo: 'Política de privacidad: Tentare Network',
     descripcion: 'Cómo trata Tentare Network los datos de instructores y estudios: qué se publica, qué queda privado y cómo se verifica un perfil.',
     grupo: 'legal',
     etiqueta: 'Privacidad de Network',
@@ -707,7 +707,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Tu horario, tus reservas y tu app, listos antes de la primera clase.',
     prioridad: 0.7,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-20',
+    actualizado: '2026-12-26',
     // Sin guías: la página ya las lista enteras; aquí, el producto.
     relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/app-para-alumnas', '/funcionalidades/bonos-y-membresias', '/precios'],
   },
@@ -881,7 +881,7 @@ export const PAGINAS: PaginaSeo[] = [
   },
   {
     path: '/seguridad',
-    titulo: 'Seguridad y privacidad — Tentare',
+    titulo: 'Seguridad y privacidad | Tentare',
     descripcion:
       'Cómo protege Tentare los datos de tu estudio y de tus clientes: aislamiento por estudio, base de datos en la UE, RGPD, pagos con Stripe y copias de seguridad.',
     grupo: 'recursos',
@@ -889,7 +889,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Aislamiento por estudio, RGPD y base de datos en la UE.',
     prioridad: 0.6,
     changeFrequency: 'monthly',
-    actualizado: '2026-08-13',
+    actualizado: '2026-12-26',
     relacionadas: ['/funcionalidades/ficha-de-clienta', '/comparativa', '/sobre-tentare'],
   },
 
@@ -913,14 +913,14 @@ export const PAGINAS: PaginaSeo[] = [
   },
   {
     path: '/ayuda',
-    titulo: 'Centro de Ayuda — Documentación de Tentare',
+    titulo: 'Centro de Ayuda: Documentación de Tentare',
     descripcion: 'La documentación oficial de Tentare: cómo configurar tu estudio, reservas, pagos, bonos, el portal de reservas, el widget y qué hacer cuando algo falla.',
     grupo: 'ayuda',
     etiqueta: 'Centro de Ayuda',
     resumen: 'Documentación oficial de Tentare, paso a paso.',
     prioridad: 0.8,
     changeFrequency: 'weekly',
-    actualizado: '2026-12-06',
+    actualizado: '2026-12-26',
   },
   {
     path: '/edicion/invierno-26',
@@ -976,15 +976,15 @@ export const PAGINAS: PaginaSeo[] = [
   // (`/seguridad`, `/glosario`…), que usaban "—" mientras estas 4 usaban "·".
   // `etiqueta` se queda corta a propósito: la usan breadcrumbs/footer/nav.
   ...([
-    ['/legal', 'Aviso legal', 'Aviso legal — Tentare',
+    ['/legal', 'Aviso legal', 'Aviso legal | Tentare',
       'Información legal y datos identificativos del titular de tentare.app conforme a la LSSI-CE.'],
-    ['/privacidad', 'Privacidad', 'Política de privacidad — Tentare',
+    ['/privacidad', 'Privacidad', 'Política de privacidad | Tentare',
       'Cómo Tentare trata los datos personales conforme al RGPD y la LOPDGDD: qué datos, con qué base legal y cómo ejercer tus derechos.'],
-    ['/terminos', 'Términos', 'Términos y condiciones — Tentare',
+    ['/terminos', 'Términos', 'Términos y condiciones | Tentare',
       'Condiciones de uso del servicio Tentare para estudios de Pilates: contratación, planes, pagos y cancelación.'],
-    ['/cookies', 'Cookies', 'Política de cookies — Tentare',
+    ['/cookies', 'Cookies', 'Política de cookies | Tentare',
       'Qué cookies y tecnologías similares utiliza tentare.app, para qué sirven y cómo puedes gestionarlas o rechazarlas.'],
-    ['/soporte', 'Soporte', 'Soporte — Tentare',
+    ['/soporte', 'Soporte', 'Soporte | Tentare',
       'Cómo pedir ayuda con Tentare y con su app: quién gestiona tus reservas y pagos, cómo escribirnos y cómo borrar tu cuenta.'],
   ] as const).map(([path, etiqueta, titulo, descripcion]): PaginaSeo => ({
     path,
@@ -994,7 +994,7 @@ export const PAGINAS: PaginaSeo[] = [
     etiqueta,
     prioridad: 0.3,
     changeFrequency: 'yearly',
-    actualizado: path === '/soporte' ? '2026-12-06' : '2026-08-13',
+    actualizado: path === '/soporte' ? '2026-12-26' : '2026-08-13',
   })),
 ];
 

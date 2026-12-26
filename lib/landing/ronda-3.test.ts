@@ -70,6 +70,9 @@ test('la migración tiene UNA vía, la real: el importador del panel, sin «te l
 test('la lista de «qué se trae» es la MISMA que la de la página, y lo que no se trae son las tarjetas guardadas', () => {
   assert.match(leer('app/soluciones/cambiar-de-software/page.tsx'), /from '@\/lib\/landing\/migracion'/, 'la página debe importar SE_LLEVA, no copiarla');
   assert.equal(SE_LLEVA.length, 6);
+  // La página de cambio enseña lo de antes de la coma como título de cada ficha.
+  assert.deepEqual(SE_LLEVA.map((t) => t.split(', ')[0]), ['Clientes', 'Bonos y membresías', 'Clases y horario', 'Reservas', 'Citas', 'Pagos históricos']);
+  assert.match(leer('app/soluciones/cambiar-de-software/page.tsx'), /titulo\.split\(', '\)\[0\]/);
   const faq = leer('app/soluciones/cambiar-de-software/page.tsx');
   assert.match(faq, /las tarjetas guardadas no se migran/i);
   assert.match(NO_SE_LLEVA.titulo, /tarjetas guardadas/i);

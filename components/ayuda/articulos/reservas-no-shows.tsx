@@ -33,7 +33,7 @@ export default function Contenido() {
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Penalización económica (opcional)</h2>
       <p>
         Si tu estudio la ha activado, un no-show o una cancelación tardía puede generar un cargo a la tarjeta
-        guardada del cliente — con cobro automático o pendiente de tu aprobación, según cómo lo hayas configurado.
+        guardada del cliente, con cobro automático o pendiente de tu aprobación, según cómo lo hayas configurado.
         De serie solo se cobra el «no vino» que marca alguien de tu equipo: el que deja el cierre de la noche porque
         nadie pasó lista no se cobra, salvo que actives «Cobrar también si nadie pasa lista». Si quitas un «no vino»
         cuyo cargo ya tenía recibo o estaba cobrado, el recibo no se anula solo: te avisamos para que lo resuelvas en
@@ -47,7 +47,7 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Un no-show no bloquea al cliente para reservar de nuevo — es un registro en su historial, no una
+        Un no-show no bloquea al cliente para reservar de nuevo: es un registro en su historial, no una
         restricción automática. Si un cobro por penalización falla, sigue el mismo camino que cualquier otro cobro:
         ver <Link href="/ayuda/pagos/cobros-fallidos" style={{ color: 'inherit', textDecoration: 'underline' }}>cobros fallidos</Link>.
       </AyudaResultado>

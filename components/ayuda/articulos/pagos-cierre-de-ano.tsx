@@ -12,7 +12,7 @@ export default function Contenido() {
       <AyudaPaso numero={1} titulo="Mira el año, o el trimestre">
         <p style={{ margin: 0 }}>
           Arriba tienes las tres cifras: base imponible, IVA repercutido y total facturado. Debajo, el desglose{' '}
-          <strong>por trimestre</strong> —porque el modelo 303 es trimestral, no anual— y el IVA separado por
+          <strong>por trimestre</strong> (porque el modelo 303 es trimestral, no anual) y el IVA separado por
           tipo.
         </p>
       </AyudaPaso>
@@ -27,7 +27,7 @@ export default function Contenido() {
 
       <AyudaPaso numero={3} titulo="Mándaselo a tu gestoría">
         <p>
-          Puedes descargarlo en CSV, imprimirlo o guardarlo en PDF, y enviarlo por correo desde aquí mismo —el año
+          Puedes descargarlo en CSV, imprimirlo o guardarlo en PDF, y enviarlo por correo desde aquí mismo, el año
           entero o solo un trimestre.
         </p>
         <p style={{ margin: 0 }}>
@@ -38,7 +38,7 @@ export default function Contenido() {
 
       <AyudaResultado>
         Un límite que conviene tener claro: esto es una recopilación de <strong>ingresos e IVA repercutido</strong>.
-        No incluye tus gastos ni el IVA soportado, y no presenta ningún impuesto — eso lo sigue haciendo tu
+        No incluye tus gastos ni el IVA soportado, y no presenta ningún impuesto: eso lo sigue haciendo tu
         gestoría, con esto delante en vez de con una carpeta de papeles.
       </AyudaResultado>
     </>

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs ViDay',
-    description: 'Precio y funciones — comparados con lo que consta en la web pública de ViDay.',
+    description: 'Precio y funciones, comparados con lo que consta en la web pública de ViDay.',
     url: urlDe(PATH),
   },
 };

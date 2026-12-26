@@ -58,7 +58,7 @@ export default function Contenido() {
 
       <AyudaResultado>
         Las recuperaciones vivas aparecen en la ficha del cliente, y en Rendimiento, en la pestaña Oportunidades,
-        cuando les quedan menos de siete días — para que puedas avisarla antes de que la pierda. También se traen desde tu
+        cuando les quedan menos de siete días, para que puedas avisarla antes de que la pierda. También se traen desde tu
         software anterior al{' '}
         <Link href="/ayuda/clientes/importar-clientes" style={enlace}>importar tus datos</Link>.
       </AyudaResultado>

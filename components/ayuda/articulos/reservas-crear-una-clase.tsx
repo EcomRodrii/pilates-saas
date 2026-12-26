@@ -21,7 +21,7 @@ export default function Contenido() {
           En el Calendario, el botón &ldquo;Crear clase&rdquo; (en el móvil, el «+» de arriba a la derecha) abre
           &ldquo;Nueva clase&rdquo;. Primero eliges si se repite: &ldquo;Una sola vez&rdquo; (un día concreto: una
           clase suelta, un taller, una extra) o &ldquo;Cada semana&rdquo; (misma hora cada semana; tus clientes pueden
-          tenerla como clase fija). Después eliges con qué tipo de clase empiezas —hay un buscador— o &ldquo;Crear
+          tenerla como clase fija). Después eliges con qué tipo de clase empiezas: hay un buscador, o &ldquo;Crear
           desde cero&rdquo;, si aún no lo tienes: le pones nombre y duración ahí mismo y se guarda como tipo de clase
           para la próxima vez, con las reglas de reserva de tu estudio.
         </p>
@@ -49,7 +49,7 @@ export default function Contenido() {
           cae en un cierre del centro, con &ldquo;Resolver&rdquo; cambias solo ese día (hora, sala o instructor) o lo
           omites. Al editar después una clase de la serie eliges si el cambio vale solo para esa, para esa y las
           siguientes o para toda la serie (lo ya dado no se toca), y lo mismo al cancelar, desde el
-          &ldquo;⋯&rdquo; de la clase — ver <Link href="/ayuda/reservas/editar-o-cancelar-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>editar o cancelar una clase</Link>.
+          &ldquo;⋯&rdquo; de la clase: ver <Link href="/ayuda/reservas/editar-o-cancelar-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>editar o cancelar una clase</Link>.
           {' '}Una serie dura las semanas que elijas. Cuando le queda un mes aparece en Resumen para que la renueves (o
           digas que no), y también puedes renovarla cuando quieras desde la propia clase, en su &ldquo;⋯&rdquo; → &ldquo;Renovar serie&rdquo;:
           se alarga la misma clase con su horario, sala, tipo, instructor, aforo y notas, las clases que ya están en
@@ -68,7 +68,7 @@ export default function Contenido() {
       </AyudaPaso>
 
       <AyudaResultado>
-        La clase aparece en tu Calendario y, si no está oculta, en la app de tus clientes y en tu página de reservas — al momento, sin
+        La clase aparece en tu Calendario y, si no está oculta, en la app de tus clientes y en tu página de reservas, al momento, sin
         publicar nada aparte.
       </AyudaResultado>
 

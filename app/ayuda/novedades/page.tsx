@@ -6,12 +6,19 @@ import { OrganizationStructuredData } from '@/components/OrganizationStructuredD
 import { AyudaMarco } from '@/components/ayuda/AyudaMarco';
 import { ListaNovedades, type VersionNovedad } from '@/components/ayuda/lista-novedades';
 import { BannerEdicion } from '@/components/edicion/banner-edicion';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { IMAGEN_COMPARTIR } from '@/lib/seo/compartir';
 import { urlDe } from '@/lib/seo/paginas';
 
 export const metadata: Metadata = {
   title: 'Novedades de Tentare | Centro de Ayuda',
   description: 'Nuevas funcionalidades, mejoras y correcciones publicadas en Tentare, versión a versión.',
   alternates: { canonical: urlDe('/ayuda/novedades') },
+  openGraph: {
+    siteName: 'Tentare', type: 'website', locale: 'es_ES', title: 'Novedades de Tentare',
+    description: 'Nuevas funcionalidades, mejoras y correcciones publicadas en Tentare, versión a versión.',
+    url: urlDe('/ayuda/novedades'), images: [IMAGEN_COMPARTIR],
+  },
 };
 
 // Con la forma del changelog de Shopify (23-nov-2026): título grande, el banner de la edición arriba, línea de tiempo y filtros.
@@ -39,6 +46,8 @@ export default async function NovedadesPage() {
   return (
     <PageShell>
       <OrganizationStructuredData />
+      <PageBreadcrumb path="/ayuda/novedades" name="Novedades" padre={{ path: '/ayuda', name: 'Centro de Ayuda' }} />
+      <PaginaStructuredData path="/ayuda/novedades" tipo="CollectionPage" />
       <AyudaMarco ancho={1024}>
         <p className="nv-sobre">Novedades</p>
         <h1 className="nv-h1">Lo nuevo en Tentare</h1>

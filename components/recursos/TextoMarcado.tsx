@@ -9,7 +9,8 @@ import { ACC } from '@/components/landing/theme';
 const RE = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\))/g;
 const ENLACE = /^\[([^\]]+)\]\(([^)\s]+)\)$/;
 
-const estiloEnlace = { color: ACC, textDecoration: 'underline', textUnderlineOffset: 3 } as const;
+// Dentro del blog, la tinta del blog (blog.css); fuera, la de la web.
+const estiloEnlace = { color: `var(--b-tinta, ${ACC})`, textDecoration: 'underline', textUnderlineOffset: 3 } as const;
 
 export function TextoMarcado({ texto }: { texto: string }) {
   const partes = texto.split(RE).filter((p) => p !== '');

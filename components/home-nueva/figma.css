@@ -10,6 +10,11 @@
   --lf-tinta: #0b1a12;
   --lf-suave: #5d6b63;
   --lf-linea: #e3ebe7;
+  /* La paleta del fundador (26-dic-2026): menta de fondo, lila de contrapunto. El rosa se queda en el círculo del héroe y en el logo. */
+  --lf-menta: #d1f2eb;
+  --lf-lila: #e6c7e6;
+  --lf-amatista: #663399;
+  --lf-ciruela: #2e1a47;
   --lf-curva: cubic-bezier(.2, .7, 0, 1);
   --lf-suave: cubic-bezier(.22, 1, .36, 1);
   --w-fuente: var(--font-figtree), system-ui, sans-serif;
@@ -89,11 +94,11 @@
 .lf-fondo { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 .lf-fondo picture, .lf-fondo img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ── Héroe ── (25-dic-2026) Rosa de la marca, el texto centrado y, debajo, la foto con el producto en cristal, cortada por el borde. */
-.lf-heroe { position: relative; overflow: hidden; padding: 0 24px; text-align: center; background: #ffd3e5; }
+/* ── Héroe ── (26-dic-2026) Fondo menta, el texto centrado y, debajo, la foto con el producto en cristal, cortada por el borde. */
+.lf-heroe { position: relative; overflow: hidden; padding: 0 24px; text-align: center; background: var(--lf-menta); }
 .lf-heroe-texto { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; max-width: 900px; margin: 0 auto; padding-top: 128px; }
 .lf-heroe h1 { max-width: 15.5em; font-size: clamp(2.5rem, 1.4rem + 2.4vw, 3.6rem); font-weight: 600; line-height: 1.1; letter-spacing: -.018em; text-wrap: balance; }
-.lf-heroe-texto > p:not(.lf-garantia) { max-width: 40em; margin-top: 18px; font-size: clamp(1.06rem, 1rem + .2vw, 1.18rem); line-height: 1.5; color: #3a2c34; text-wrap: balance; }
+.lf-heroe-texto > p:not(.lf-garantia) { max-width: 40em; margin-top: 18px; font-size: clamp(1.06rem, 1rem + .2vw, 1.18rem); line-height: 1.5; color: #1f3d31; text-wrap: balance; }
 .lf-heroe-botones { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin-top: 26px; }
 .lf-boton--liso { height: 54px; padding: 0 28px; background: var(--lf-verde); color: #fff; font-size: 17px; font-weight: 600; }
 .lf-boton--liso:hover { background: #17402b; box-shadow: 0 18px 30px -16px rgba(8, 32, 18, .7); }
@@ -103,12 +108,12 @@
 .lf-garantia span { white-space: nowrap; }
 .lf-garantia span::before { content: '✓'; margin-right: .45em; font-weight: 600; opacity: .9; }
 .lf-cta-texto > .lf-garantia { justify-content: flex-start; }
-.lf-heroe-texto > .lf-garantia { margin-top: 12px; color: #4d3a44; }
+.lf-heroe-texto > .lf-garantia { margin-top: 12px; color: #2b4d3f; }
 
 /* La escena mide siempre 1080 × 560 y se encoge entera en pantallas pequeñas: las piezas no se descolocan unas de otras. */
 .lf-escena { position: relative; left: 50%; width: 1080px; height: 560px; margin: 20px 0 0 -540px; text-align: left; font-size: 14px; line-height: 1.35; }
-/* El resplandor detrás de la foto: el único degradado de la página, y lo que se ve a través del cristal. */
-.lf-escena::before { content: ''; position: absolute; left: 50%; top: -40px; width: 1180px; height: 860px; margin-left: -590px; border-radius: 50%; background: radial-gradient(closest-side, #ffd9b8 0, #ff8fb4 30%, rgba(255, 62, 147, .78) 52%, rgba(255, 85, 160, .28) 76%, rgba(255, 114, 198, 0)); }
+/* El círculo detrás de la foto: el único rosa de la página, y lo que se ve a través del cristal. Acaba en blanco para que el rosa no se ensucie sobre la menta. */
+.lf-escena::before { content: ''; position: absolute; left: 50%; top: -40px; width: 1180px; height: 860px; margin-left: -590px; border-radius: 50%; background: radial-gradient(closest-side, #ffd9b8 0, #ff8fb4 26%, rgba(255, 62, 147, .86) 46%, rgba(255, 110, 172, .62) 60%, rgba(255, 190, 218, .5) 74%, rgba(255, 255, 255, .55) 86%, rgba(255, 255, 255, 0)); }
 .lf-escena > div { position: absolute; }
 .lf-escena-chica { left: 240px; top: 0; width: 600px; }
 .lf-escena-chica img { display: block; width: 100%; height: auto; }
@@ -149,12 +154,12 @@
 .lf-app-boton { padding: 13px 0; border-radius: 12px; background: var(--lf-verde); color: #fff; text-align: center; font-size: 15px; font-weight: 600; }
 
 .lf-escena-cobro { left: 96px; top: 440px; display: flex; align-items: center; gap: 12px; padding: 14px 20px 14px 14px; border-radius: 18px; font-size: 15px; white-space: nowrap; }
-.lf-escena-cobro i, .lf-persona i { display: grid; place-items: center; flex: none; border-radius: 50%; background: #ffd3e5; color: #6b1640; font-style: normal; font-weight: 600; }
+.lf-escena-cobro i, .lf-persona i { display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--lf-lila); color: var(--lf-ciruela); font-style: normal; font-weight: 600; }
 .lf-escena-cobro i { width: 42px; height: 42px; font-size: 14px; background: rgba(255, 255, 255, .8); }
 .lf-escena-cobro p { display: grid; }
 .lf-escena-cobro p:last-child { margin-left: 18px; justify-items: end; }
 .lf-escena-cobro b { font-weight: 600; }
-.lf-escena-cobro span { font-size: 14px; color: #33262d; }
+.lf-escena-cobro span { font-size: 14px; color: #24362d; }
 .lf-escena-cobro em { display: inline-flex; align-items: center; gap: 4px; color: #143b27; font-size: 14px; font-style: normal; font-weight: 600; }
 @media (max-width: 1120px) { .lf-escena { transform: scale(.72); transform-origin: 50% 0; margin-bottom: -157px; } }
 
@@ -174,17 +179,18 @@
 .lf-diferencia { max-width: 1440px; margin: 0 auto; padding: 104px 60px 24px; }
 .lf-diferencia-cab { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px 60px; align-items: end; }
 .lf-diferencia-cab h2 { font-size: clamp(2rem, 1rem + 2.35vw, 3.1rem); line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
-.lf-diferencia-etiqueta { display: block; margin-bottom: 18px; font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: 0; color: #b0125c; }
+.lf-diferencia-etiqueta { display: block; margin-bottom: 18px; font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: 0; color: var(--lf-amatista); }
 .lf-diferencia-cab p { max-width: 36em; font-size: 17px; line-height: 1.55; color: #45534b; text-wrap: pretty; }
 .lf-diferencia-cab p + p { margin-top: 14px; }
 .lf-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 24px; margin-top: 64px; list-style: none; }
 .lf-paso { display: flex; flex-direction: column; min-width: 0; }
-.lf-paso-pieza { display: grid; place-items: center; height: 296px; padding: 24px; overflow: hidden; border-radius: 20px; background: #ffe4ef; font-size: 15px; line-height: 1.4; }
+.lf-paso-pieza { display: grid; place-items: center; height: 296px; padding: 24px; overflow: hidden; border-radius: 20px; background: var(--lf-menta); font-size: 15px; line-height: 1.4; }
+.lf-paso:nth-child(even) .lf-paso-pieza { background: var(--lf-lila); }
 .lf-paso h3 { margin-top: 22px; font-size: 22px; line-height: 1.2; letter-spacing: -.015em; }
 .lf-paso > p { margin-top: 8px; font-size: 16px; line-height: 1.5; color: #55625b; }
 .lf-paso .lf-enlace-funcion { margin-top: auto; padding-top: 14px; }
 
-.lf-ficha { width: 100%; max-width: 320px; padding: 18px; border-radius: 16px; background: #fff; box-shadow: 0 24px 44px -30px rgba(74, 14, 44, .55); }
+.lf-ficha { width: 100%; max-width: 320px; padding: 18px; border-radius: 16px; background: #fff; box-shadow: 0 24px 44px -30px rgba(1, 50, 32, .5); }
 .lf-ficha-nota { color: #55625b; }
 .lf-ficha-grande { margin-top: 2px; font-size: 26px; font-weight: 500; line-height: 1.2; letter-spacing: -.02em; }
 .lf-ficha-fila { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--lf-linea); font-size: 14px; }
@@ -202,7 +208,7 @@
 .lf-filas b { font-weight: 500; }
 .lf-filas b + span { margin-left: auto; color: #55625b; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lf-filas em { display: inline-flex; align-items: center; gap: 4px; color: var(--lf-verde); font-size: 14px; font-style: normal; font-weight: 500; }
-.lf-filas s { position: absolute; left: 0; bottom: 6px; height: 3px; border-radius: 2px; background: #ff72ae; text-decoration: none; }
+.lf-filas s { position: absolute; left: 0; bottom: 6px; height: 3px; border-radius: 2px; background: var(--lf-amatista); text-decoration: none; }
 .lf-ficha.lf-filas .lf-fila--elegida { margin: 0 -10px; padding: 14px 10px; border-radius: 10px; background: var(--lf-verde); color: #fff; }
 .lf-ficha.lf-filas .lf-fila--elegida span { color: #fff; }
 .lf-ficha.lf-filas .lf-fila--elegida + li { border-top-color: transparent; }
@@ -215,7 +221,7 @@
 .lf-bloque--barre { border-color: #e5ae52; background: #f5dcb0; }
 .lf-bloque--yoga { border-color: #82c480; background: #cce8c9; }
 .lf-bloque--reformer { border-color: #f08db8; background: #fff; }
-.lf-bloque--suya { padding-block: 14px; box-shadow: 0 24px 44px -28px rgba(74, 14, 44, .6); font-size: 15px; }
+.lf-bloque--suya { padding-block: 14px; box-shadow: 0 24px 44px -28px rgba(1, 50, 32, .55); font-size: 15px; }
 .lf-bloque--suya .lf-persona { margin-top: 10px; }
 .lf-mensaje { display: grid; gap: 14px; width: 100%; max-width: 320px; }
 .lf-regla { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }

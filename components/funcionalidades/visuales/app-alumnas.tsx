@@ -95,7 +95,7 @@ export function MockMovil() {
 
 export function InstalableVsNativa() {
   const filas: [string, string, string][] = [
-    ['Se instala en el móvil', 'Sí — desde el navegador', 'Sí — desde la tienda'],
+    ['Se instala en el móvil', 'Sí, desde el navegador', 'Sí, desde la tienda'],
     ['Icono y nombre de tu estudio', 'Sí', 'Sí'],
     ['Avisos al móvil', 'Sí (en iPhone, con la app instalada)', 'Sí'],
     ['Sale en las tiendas con tu nombre', 'No', 'Sí'],
