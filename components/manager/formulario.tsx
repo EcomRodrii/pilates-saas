@@ -4,10 +4,10 @@
 // puesto a la derecha) y el botón ARRIBA, junto a la ✕, donde no lo tapa el teclado. El botón está siempre encendido: al
 // pulsarlo sin acabar, dice qué falta y lo marca, en vez de quedarse gris sin explicarlo.
 
-import { useEffect, useId, useLayoutEffect, useRef, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 import { ChevronsUpDown, type LucideIcon } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
-import { AccionDeHoja } from './hojas';
+import { AccionDeHoja, primerCampo } from './hojas';
 
 /** «Falta la hora.», «Faltan los apellidos.», «Faltan la clase, la sala y la hora.» */
 export const textoFalta = (que: readonly string[]): string =>
@@ -79,22 +79,14 @@ export function FilaElegir({ Icono, nombre, valor, vacio = 'Elegir', falta, cont
   );
 }
 
-/** Al abrir la hoja, el foco va a este campo y el teclado sale ya (`showModal` mira el atributo, que React no escribe). */
-function useFocoAlAbrir(primero: boolean) {
-  const campo = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => { campo.current?.toggleAttribute('autofocus', primero); }, [primero]);
-  return campo;
-}
-
 /** Algo que se escribe. Se toca la fila entera. */
-export function FilaTexto({ nombre, falta, primero = false, alCambiar, ...campo }: {
+export function FilaTexto({ nombre, falta, primero, alCambiar, ...campo }: {
   nombre: string; falta?: boolean; primero?: boolean; alCambiar: (valor: string) => void;
 } & Omit<ComponentProps<'input'>, 'onChange' | 'ref'>) {
-  const ref = useFocoAlAbrir(primero);
   return (
     <label className="gm-renglon" data-falta={falta || undefined}>
       <span className="gm-renglon-nombre" data-columna="">{nombre}</span>
-      <input {...campo} ref={ref} aria-invalid={falta || undefined} onChange={(e) => alCambiar(e.target.value)} />
+      <input {...campo} {...primerCampo(primero)} aria-invalid={falta || undefined} onChange={(e) => alCambiar(e.target.value)} />
     </label>
   );
 }
@@ -111,14 +103,13 @@ export function FilaInterruptor({ nombre, puesto, falta, alCambiar }: { nombre: 
 
 const CIFRAS = [0, 1, 2, 3] as const;
 /** Cuatro casillas para un PIN. Se escribe en un solo campo, que va encima y no se ve. */
-export function CasillasPin({ nombre, valor, oculto, primero = false, alCambiar }: {
+export function CasillasPin({ nombre, valor, oculto, primero, alCambiar }: {
   nombre: string; valor: string;
   /** Puntos en vez de cifras: al pedirlo, con gente delante. */
   oculto?: boolean;
   primero?: boolean;
   alCambiar: (texto: string) => void;
 }) {
-  const campo = useFocoAlAbrir(primero);
   return (
     <div className="gm-casillas">
       {CIFRAS.map((i) => (
@@ -126,7 +117,7 @@ export function CasillasPin({ nombre, valor, oculto, primero = false, alCambiar 
           {i < valor.length ? (oculto ? '•' : valor[i]) : ''}
         </span>
       ))}
-      <input ref={campo} aria-label={nombre} inputMode="numeric" autoComplete="off" value={valor} onChange={(e) => alCambiar(e.target.value)} />
+      <input {...primerCampo(primero)} aria-label={nombre} inputMode="numeric" autoComplete="off" value={valor} onChange={(e) => alCambiar(e.target.value)} />
     </div>
   );
 }

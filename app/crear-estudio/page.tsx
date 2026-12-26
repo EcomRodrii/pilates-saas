@@ -6,6 +6,7 @@ import { variablesTipografiaAltaNueva } from './fuentes-alta-nueva';
 import { foundingGratisEnAltas } from '@/lib/alta/founding-gratis-alta';
 import { versionDelAlta } from '@/lib/alta/registro';
 import { loginNuevoVisible } from '@/lib/auth/login-nuevo';
+import '@/components/auth/fondo-acceso.css';
 
 // La pantalla del alta es de cliente. Esta página solo decide en el SERVIDOR lo
 // que el navegador no puede saber, porque las variables no le llegan:

@@ -7,6 +7,7 @@
 import { Component, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { UMBRAL_TECLADO_PX } from '@/lib/asistente/teclado';
 
 /** Mientras la hoja se va, se queda como estaba: lo que la abrió ya no existe y se vería vacía. */
 class Quieto extends Component<{ vivo: boolean; children: ReactNode }> {
@@ -16,6 +17,23 @@ class Quieto extends Component<{ vivo: boolean; children: ReactNode }> {
 
 type Forma = 'acciones' | 'alerta' | 'completa' | 'panel' | 'menu';
 
+/** El campo por el que empieza una hoja: al abrirla, el foco va a él y el teclado sale ya. Lo pone quien pinta el campo. */
+export const primerCampo = (es: boolean | undefined) => (es ? { 'data-primero': '' } : {});
+
+/**
+ * ⚠️ El iPhone, al sacar el teclado, corre la pantalla hasta donde está el campo EN ESE MOMENTO. Con la hoja aún abajo, de
+ * camino, la corría hasta el fondo: al llegar, lo que quedaba sobre el teclado era el final de la hoja, vacío. Así que
+ * primero se coloca, luego se enfoca y solo entonces sube (`data-entra`, en manager.css).
+ */
+function mostrar(d: HTMLDialogElement) {
+  const campo = d.querySelector<HTMLElement>('[data-primero]');
+  if (!campo) { d.showModal(); return; }
+  d.dataset.entra = 'colocada';
+  d.showModal();
+  campo.focus({ preventScroll: true });
+  d.dataset.entra = 'sube';
+}
+
 function Dialogo({ abierta, forma, corta, etiqueta, alCerrar, children }: {
   abierta: boolean; forma: Forma; corta?: boolean; etiqueta: string; alCerrar: () => void; children: ReactNode;
 }) {
@@ -23,8 +41,20 @@ function Dialogo({ abierta, forma, corta, etiqueta, alCerrar, children }: {
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (abierta && !d.open) d.showModal();
+    if (abierta && !d.open) mostrar(d);
     if (!abierta && d.open) d.close();
+  }, [abierta]);
+  // El teclado tapa el final de la hoja sin encogerla: se le cuenta cuánto, y ese hueco deja deslizar hasta el último campo.
+  useEffect(() => {
+    const vista = window.visualViewport;
+    if (!abierta || !vista) return;
+    const medir = () => {
+      const tapado = Math.round(document.documentElement.clientHeight - vista.height * vista.scale);
+      ref.current?.style.setProperty('--gm-teclado', `${tapado < UMBRAL_TECLADO_PX ? 0 : tapado}px`);
+    };
+    medir();
+    vista.addEventListener('resize', medir);
+    return () => vista.removeEventListener('resize', medir);
   }, [abierta]);
   return (
     <dialog
