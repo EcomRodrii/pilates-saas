@@ -199,3 +199,29 @@ test('aforo por calendario: los huecos del plan anterior siguen guardados hasta 
     assert.equal(despues[mat], 0);
   });
 });
+
+test('con la renovación ya emitida y sin cobrar no se vuelve atrás', async () => {
+  await montar(async (c) => {
+    await fallar(c.recibo);
+    const { data: base } = await admin.from('recibos').select('*').eq('id', c.recibo).single();
+    const { error } = await admin.from('recibos').insert({
+      ...(base as Record<string, unknown>), id: id('rec-renov'), estado: 'PENDIENTE', concepto: 'Renovación', es_renovacion: true,
+    });
+    assert.ok(!error, error?.message);
+    assert.equal((await volver(c.studioId, c.recibo)).data.motivo, 'otro_cobro_pendiente');
+    assert.equal((await fila(`sus-camb-${c.actual}`))?.plan_id, c.destino);
+  });
+});
+
+test('la plaza guardada se libera al pagar la renovación del plan nuevo', async () => {
+  await montar(async (c) => {
+    await fallar(c.recibo);
+    assert.equal(await ocupadas(c.origen, c.studioId), 1);
+    const { data: base } = await admin.from('recibos').select('*').eq('id', c.recibo).single();
+    const { error } = await admin.from('recibos').insert({
+      ...(base as Record<string, unknown>), id: id('rec-renov'), estado: 'COBRADO', concepto: 'Renovación', es_renovacion: true,
+    });
+    assert.ok(!error, error?.message);
+    assert.equal(await ocupadas(c.origen, c.studioId), 0);
+  });
+});

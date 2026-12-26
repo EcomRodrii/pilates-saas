@@ -602,8 +602,6 @@ async function vigilarEstudio(
   await devolverPlazasDeMatricula(admin, stripe, studio, [...sesionPorId.values()], [...piPorId.values()]);
   await soltarSesionesCaducadasDeRecibos(admin, studio, [...sesionPorId.values()]);
   await soltarSesionesCaducadasDesdeLaBase(admin, stripe, studio, new Set(sesionPorId.keys()));
-  // Diferencias de cambio de plan fallidas que esperaban a que un cobro abierto terminara (I-126).
-  await reintentarVueltasPendientes(admin, studio.id);
 
   // Solo lo que ya está FUERA del alcance del barrido de recuperación. Lo más
   // reciente que 12 h no es un problema todavía: el otro cron lo cogerá en su
@@ -860,7 +858,15 @@ export const conciliarCobrosVigilancia = inngest.createFunction(
       return { sinFactura: await vigilarRecibosCobradosSinFactura(admin) };
     });
 
-    return { cobros, facturacion, facturasSinSellar };
+    // I-126: diferencias de cambio de plan que esperaban a otro cobro. Paso aparte: recorre todos los estudios, también
+    // los que no tienen Stripe o están suspendidos.
+    const vueltasDePlan = await step.run('vueltas-de-plan-pendientes', async () => {
+      const admin = getSupabaseAdmin();
+      if (!admin) return { skipped: 'sin service-role' };
+      return reintentarVueltasPendientes(admin);
+    });
+
+    return { cobros, facturacion, facturasSinSellar, vueltasDePlan };
   },
 );
 

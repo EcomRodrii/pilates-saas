@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { esReciboDeDiferencia, volverAlPlanAnterior } from './volver-plan-anterior.ts';
+import { esReciboDeDiferencia, reintentarVueltasPendientes, volverAlPlanAnterior } from './volver-plan-anterior.ts';
 
 // Recibo sin ninguna marca de cobro abierta: se llega directo a la función de la base.
 const base = (data: unknown, error: { code?: string; message: string } | null = null) => {
@@ -27,7 +27,7 @@ test('sin periodo pagado o sin la función en la base: impago de siempre', async
 
 test('cualquier otra cosa no cancela nada: lo mira una persona', async () => {
   assert.deepEqual(await pedir(base({ vuelto: false, motivo: 'cobro_en_curso' })), { que: 'esperar' });
-  for (const motivo of ['cambio_posterior', 'renovada', 'no_aplica']) {
+  for (const motivo of ['cambio_posterior', 'renovada', 'otro_cobro_pendiente', 'no_aplica']) {
     assert.equal((await pedir(base({ vuelto: false, motivo }))).que, 'revisar');
   }
   assert.equal((await pedir(base(null, { code: '57014', message: 'timeout' }))).que, 'revisar');
@@ -91,4 +91,39 @@ test('sin poder preguntar a Stripe: se espera', async () => {
   const r = await volverAlPlanAnterior(f.admin, recibo, { prepararStripe: async () => ({ tipo: 'sin-consultar' }) });
   assert.deepEqual(r, { que: 'esperar' });
   assert.equal(f.llamadas(), 0);
+});
+
+test('sesión terminada sin pagar y con el cargo muerto: se suelta y vuelve', async () => {
+  const f = conMarcas({ checkout_session_id: 'cs' });
+  const prepararStripe = async () => ({
+    tipo: 'listo', cuenta: 'cuenta-ficticia',
+    stripe: {
+      checkout: { sessions: { retrieve: async () => ({ status: 'complete', payment_status: 'unpaid', payment_intent: 'pi' }) } },
+      paymentIntents: { retrieve: async () => ({ status: 'requires_payment_method' }) },
+    },
+  }) as never;
+  assert.equal((await volverAlPlanAnterior(f.admin, recibo, { prepararStripe })).que, 'vuelto');
+});
+
+test('pasada diaria: reintenta las fallidas con cuota viva y repasa las recién anuladas; las muertas no', async () => {
+  const pedidos: string[] = [];
+  const sinMarcas = { checkout_session_id: null, cobro_mostrador_pi: null, cobro_off_session_clave: null, stripe_payment_intent_id: null };
+  const admin = {
+    from: (tabla: string) => {
+      let estado = '';
+      const c: Record<string, unknown> = {
+        select: () => c, is: () => c, like: () => c, gte: () => c, order: () => c,
+        eq: (col: string, v: string) => { if (col === 'estado') estado = v; return c; },
+        maybeSingle: async () => ({ data: sinMarcas, error: null }),
+        range: async () => ({ data: (estado === 'FALLIDO' ? ['rec-camb-viva', 'rec-camb-muerta'] : ['rec-camb-hecha'])
+          .map((id) => ({ id, studio_id: 's' })), error: null }),
+        in: () => tabla === 'suscripciones'
+          ? { in: async () => ({ data: [{ id: 'sus-camb-viva' }], error: null }) } : c,
+      };
+      return c;
+    },
+    rpc: async (_n: string, p: { p_recibo_id: string }) => { pedidos.push(p.p_recibo_id); return { data: { vuelto: true, reservas: [] }, error: null }; },
+  } as unknown as Parameters<typeof reintentarVueltasPendientes>[0];
+  assert.deepEqual(await reintentarVueltasPendientes(admin), { revisadas: 2 });
+  assert.deepEqual(pedidos, ['rec-camb-viva', 'rec-camb-hecha']);
 });

@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StripeDelEstudio } from '../cobros/antes-de-cobrar-a-mano-servidor.ts';
 import { estadoDeSesionGuardada, soltarSesionCaducada } from './sesion-caducada.ts';
+import { MINUTOS_COBRO_MOSTRADOR_ABANDONADO } from './pago-online-al-cobrar-a-mano.ts';
 
 export type VueltaDePlan =
   /** Ya está en su plan anterior: no se cancela ninguna cuota. */
@@ -19,7 +20,7 @@ export const esReciboDeDiferencia = (reciboId: string): boolean => reciboId.star
 
 export interface Dependencias {
   prepararStripe?: () => Promise<StripeDelEstudio>;
-  /** Suelta el cobro del datáfono/Bizum del mostrador SOLO si ya no puede cobrar (nunca cancela uno que espera). */
+  /** Suelta el cobro del datáfono/Bizum del mostrador ya terminado o abandonado (nunca uno que se está procesando). */
   soltarMostrador?: (p: { referencia: string; checkoutSessionId: string | null }) => Promise<void>;
   cancelarReserva?: (reservaId: string) => Promise<{ error: string } | object>;
   avisarSobreCupo?: () => Promise<void>;
@@ -51,7 +52,7 @@ export async function hayCobroVivo(
     else {
       const { soltarCobroDeMostradorDelRecibo } = await import('../cobros/antes-de-cobrar-a-mano-servidor.ts');
       await soltarCobroDeMostradorDelRecibo(admin, { ...p, referencia, checkoutSessionId }, preparar,
-        { cancelarPendienteTrasMs: Number.MAX_SAFE_INTEGER });
+        { cancelarPendienteTrasMs: MINUTOS_COBRO_MOSTRADOR_ABANDONADO * 60_000 });
     }
     fila = await leer();
     if (!fila || fila.cobro_mostrador_pi || fila.cobro_off_session_clave) return true;
@@ -62,10 +63,18 @@ export async function hayCobroVivo(
   if (s.tipo !== 'listo') return true;
   const opciones = { stripeAccount: s.cuenta };
   if (sesionId) {
-    let sesion: { status: string | null } | null = null;
+    let sesion: { status: string | null; payment_status?: string | null; payment_intent?: unknown } | null = null;
     let fallo: unknown = null;
     try { sesion = await s.stripe.checkout.sessions.retrieve(sesionId, undefined, opciones); } catch (e) { fallo = e; }
-    if (estadoDeSesionGuardada(sesion, fallo) !== 'caducada') return true;
+    let muerta = estadoDeSesionGuardada(sesion, fallo) === 'caducada';
+    // Terminada pero sin pagar (pago diferido que falló): solo si su cargo ya no puede entrar.
+    if (!muerta && sesion?.status === 'complete' && sesion.payment_status === 'unpaid' && typeof sesion.payment_intent === 'string') {
+      try {
+        const { status } = await s.stripe.paymentIntents.retrieve(sesion.payment_intent, undefined, opciones);
+        muerta = status === 'canceled' || status === 'requires_payment_method';
+      } catch { /* sin saberlo, sigue vivo */ }
+    }
+    if (!muerta) return true;
     if (await soltarSesionCaducada(admin, { ...p, sesionId }) === 'error') return true;
   }
   if (intento) {
@@ -129,32 +138,66 @@ export async function aplicarVueltaDePlan(
   return vuelta;
 }
 
-/** Pasada diaria: las diferencias fallidas que se quedaron esperando a un cobro abierto. */
+const MARCA_VUELTA = '(se mantiene el plan anterior)';
+/** Cuánto se repasa una vuelta ya hecha, por si el proceso murió antes de cancelar las reservas. */
+const DIAS_REPASO = 3;
+const PAGINA = 500;
+
+/**
+ * Pasada diaria de TODOS los estudios (con o sin Stripe): las diferencias fallidas que se quedaron esperando a otro cobro
+ * y las vueltas recientes, por si quedó algo a medias. Sin tope fijo: las que no pueden cambiar no tapan a las nuevas.
+ */
 export async function reintentarVueltasPendientes(
-  admin: SupabaseClient, studioId: string, deps: Dependencias = {},
-): Promise<void> {
-  const { data: filas, error } = await admin.from('recibos').select('id')
-    .eq('studio_id', studioId).eq('estado', 'FALLIDO').is('proximo_reintento', null)
-    .like('id', 'rec-camb-%').order('id').limit(25);
-  if (error) {
-    Sentry.captureMessage('[cobros] no se pudieron leer las diferencias fallidas', {
-      level: 'warning', tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId, error: error.message },
-    });
-    return;
+  admin: SupabaseClient, deps: Dependencias = {}, ahora = new Date(),
+): Promise<{ revisadas: number }> {
+  type Fila = { id: string; studio_id: string };
+  const paginas = async (consulta: (desde: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const todas: Fila[] = [];
+    for (let desde = 0; ; desde += PAGINA) {
+      const { data, error } = await consulta(desde);
+      if (error) throw new Error(error.message);
+      const filas = (data ?? []) as Fila[];
+      todas.push(...filas);
+      if (filas.length < PAGINA) return todas;
+    }
+  };
+  const fallidas = await paginas((d) => admin.from('recibos').select('id, studio_id')
+    .eq('estado', 'FALLIDO').is('proximo_reintento', null).like('id', 'rec-camb-%').order('id').range(d, d + PAGINA - 1));
+  const hechas = await paginas((d) => admin.from('recibos').select('id, studio_id')
+    .eq('estado', 'ANULADO').like('id', 'rec-camb-%').like('concepto', `%${MARCA_VUELTA}`)
+    .gte('anulado_en', new Date(ahora.getTime() - DIAS_REPASO * 86_400_000).toISOString())
+    .order('id').range(d, d + PAGINA - 1));
+
+  const viva = (reciboId: string) => `sus-camb-${reciboId.slice('rec-camb-'.length)}`;
+  const vivas = new Set<string>();
+  for (let i = 0; i < fallidas.length; i += 100) {
+    const { data, error } = await admin.from('suscripciones').select('id')
+      .in('id', fallidas.slice(i, i + 100).map((f) => viva(f.id))).in('estado', ['ACTIVA', 'PAUSADA']);
+    if (error) throw new Error(error.message);
+    for (const x of (data ?? []) as { id: string }[]) vivas.add(x.id);
   }
-  for (const { id: reciboId } of (filas ?? []) as { id: string }[]) {
+
+  const pendientes = [...fallidas.filter((f) => vivas.has(viva(f.id))), ...hechas];
+  for (const { id: reciboId, studio_id: studioId } of pendientes) {
+    const extra = { studioId, reciboId };
     try {
-      const vuelta = await aplicarVueltaDePlan(admin, { studioId, reciboId }, deps);
+      const vuelta = await aplicarVueltaDePlan(admin, extra, deps);
+      if (vuelta.que === 'revisar') {
+        Sentry.captureMessage(`[cobros] diferencia fallida sin poder volver al plan anterior: ${vuelta.motivo}`, {
+          level: 'warning', tags: { area: 'cobros', tipo: 'dunning' }, extra,
+        });
+      }
       // El periodo pagado terminó mientras se esperaba: ya no hay nada que proteger.
       if (vuelta.que === 'impago_normal' && vuelta.terminado) {
-        const { error: e } = await admin.from('suscripciones').update({ estado: 'CANCELADA' })
-          .eq('id', `sus-camb-${reciboId.slice('rec-camb-'.length)}`).eq('studio_id', studioId).eq('estado', 'ACTIVA');
-        if (e) throw new Error(e.message);
+        const { error } = await admin.from('suscripciones').update({ estado: 'CANCELADA' })
+          .eq('id', viva(reciboId)).eq('studio_id', studioId).eq('estado', 'ACTIVA');
+        if (error) throw new Error(error.message);
       }
     } catch (e) {
       Sentry.captureException(e instanceof Error ? e : new Error('vuelta de plan pendiente'), {
-        level: 'warning', tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId, reciboId },
+        level: 'warning', tags: { area: 'cobros', tipo: 'dunning' }, extra,
       });
     }
   }
+  return { revisadas: pendientes.length };
 }

@@ -147,6 +147,8 @@ export async function registrarFalloCobro(params: {
   // no-op silencioso, nunca un segundo efecto ni un error.
   // La diferencia de un cambio de plan no es la cuota: el periodo ya está pagado. Vuelve a su plan anterior.
   let cancelarPorImpago = debeAutoCancelarSuscripcion(plan, rec.suscripcion_id);
+  // Con la vuelta hecha no queda nada que pagar: no se manda «no hemos podido cobrar» ni «revisa tu método de pago».
+  let volvioAlPlanAnterior = false;
   if (cancelarPorImpago && esReciboDeDiferencia(rec.id)) {
     const vuelta = await aplicarVueltaDePlan(admin, { studioId, reciboId });
     if (vuelta.que !== 'impago_normal') cancelarPorImpago = false;
@@ -155,7 +157,7 @@ export async function registrarFalloCobro(params: {
         level: 'error', tags: { area: 'cobros', tipo: 'dunning' }, extra: { reciboId, suscripcionId: rec.suscripcion_id },
       });
     }
-    if (vuelta.que === 'vuelto') rec.concepto = `${rec.concepto} (se mantiene el plan anterior)`;
+    volvioAlPlanAnterior = vuelta.que === 'vuelto';
   }
   if (cancelarPorImpago) {
     // supabase-js NO lanza ante un 5xx de PostgREST: devuelve `{ error }`. Con solo
@@ -192,7 +194,7 @@ export async function registrarFalloCobro(params: {
     }
   }
 
-  if (plan.esPrimerFallo || plan.esDefinitivo) {
+  if (!volvioAlPlanAnterior && (plan.esPrimerFallo || plan.esDefinitivo)) {
     // Best-effort: un fallo notificando no debe tirar el registro del fallo de cobro.
     try {
       await notificarFalloCobro({ admin, rec, plan, requiereAutenticacion: params.requiereAutenticacion });

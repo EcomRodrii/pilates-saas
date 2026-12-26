@@ -20,6 +20,9 @@ as $function$
               join public.suscripciones as n on n.id = 'sus-camb-' || a.id and n.studio_id = a.studio_id
               join public.recibos as r on r.id = 'rec-camb-' || a.id and r.studio_id = a.studio_id
              where a.studio_id = p.studio_id and a.plan_id = p.id and a.estado = 'CANCELADA'
+               and n.fecha_fin::date >= public.hoy_estudio()
+               and not exists (select 1 from public.recibos as o
+                                where o.studio_id = n.studio_id and o.suscripcion_id = n.id and o.id <> r.id and o.estado = 'COBRADO')
                and n.estado in ('ACTIVA', 'PAUSADA') and n.plan_id <> p.id
                and r.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO'))
     from public.planes_tarifa as p
@@ -119,6 +122,9 @@ begin
          where a.studio_id = p_studio_id and a.estado = 'CANCELADA' and s.estado in ('ACTIVA', 'PAUSADA')
            and s.plan_id <> a.plan_id and p.tipo = 'MENSUAL' and s.fecha_fin is not null
            and r.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO')
+           and s.fecha_fin::date >= public.hoy_estudio()
+           and not exists (select 1 from public.recibos o
+                            where o.studio_id = s.studio_id and o.suscripcion_id = s.id and o.id <> r.id and o.estado = 'COBRADO')
            and not x.tipos <@ array(select jsonb_array_elements_text(g -> 'tipos')
                                       from jsonb_array_elements(public.capacidad_reparto_de_plan(p_studio_id, s.plan_id)) g)
         union all
@@ -227,6 +233,13 @@ begin
     end if;
     if v_viva.fecha_fin is null or v_viva.fecha_fin::date < public.hoy_estudio() then
       return jsonb_build_object('vuelto', false, 'motivo', 'periodo_terminado');
+    end if;
+    -- Otro cobro vivo de la cuota nueva (p. ej. la renovación ya emitida a su precio): volver ahora le haría pagar
+    -- el plan nuevo y recibir el anterior. Se espera a que se resuelva.
+    if exists (select 1 from public.recibos
+                where studio_id = p_studio_id and suscripcion_id = v_viva.id and id <> v_rec.id
+                  and estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO')) then
+      return jsonb_build_object('vuelto', false, 'motivo', 'otro_cobro_pendiente');
     end if;
 
     update public.recibos
