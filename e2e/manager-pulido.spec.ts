@@ -33,7 +33,7 @@ async function sesionEnEspera(page: Page) {
   return { llego: llego.promise, contestar: turno.resolve };
 }
 
-test('con el dedo, nada se rodea de azul; con el teclado, el foco se ve', async ({ page }) => {
+test('con el dedo, nada se rodea de azul; con el teclado, el foco se ve', async ({ page, browserName }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await opcionesDeClase(page);
   await page.goto('/manager/agenda');
@@ -45,6 +45,8 @@ test('con el dedo, nada se rodea de azul; con el teclado, el foco se ve', async 
   await expect(hoja).toBeHidden();
   expect(await aroDelFoco(page), 'al cerrarla, el foco vuelve al botón').not.toBe('solid');
 
+  // En WebKit el tabulador solo pasa por los campos de texto, y aquí no hay ninguno.
+  if (browserName === 'webkit') return;
   await page.keyboard.press('Tab');
   expect(await aroDelFoco(page), 'con Tab').toBe('solid');
 });
@@ -122,7 +124,7 @@ test.describe('al volver a abrirla', () => {
   test('ya no está en el equipo: se dice, y de ese estudio no queda nada guardado', async ({ page }) => {
     const { contestar } = await reabrir(page, 'hoy');
     expect((await guardado(page)).length).toBeGreaterThan(0);
-    await page.route('**/auth/v1/user**', (r) => json(r, { id: UID, aud: 'authenticated', role: 'authenticated', email: 'cloe@example.com' }));
+    await page.route('**/auth/v1/user**', (r) => json(r, { id: UID, aud: 'authenticated', role: 'authenticated', email: 'equipo@example.com' }));
     contestar((r) => json(r, { error: 'No autorizado' }, 401));
     await expect(barra(page)).toHaveCount(0);
     expect(await guardado(page)).toEqual([]);
