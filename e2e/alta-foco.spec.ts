@@ -1,0 +1,307 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+import { STUDIO_ID, json, montarAlta } from './onboarding-andamio';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La piel nueva del alta (components/alta-nueva/foco/): registro y bienvenida con
+// el mismo marco. La lógica es la de siempre y sus casos (validación, OTP, plan,
+// direcciones…) ya los prueban alta-nueva-registro y alta-nueva-tu-estudio con la
+// otra piel; aquí, lo que esta cambia y lo que NO se puede romper al cambiarla:
+//   · el formulario vale antes de que haya JavaScript (#3377);
+//   · un guardado que falla se dice y no avanza;
+//   · se llega de «Dónde está» a la sala creada, sin duplicarla al reintentar.
+//
+// ⚠️ Cada camino de fallo cuenta sus intentos: «no avanzó» también sería verdad si
+// no se hubiera intentado nada.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const ALTA = '/crear-estudio?alta=nueva&login=nuevo';
+const CORS = { 'access-control-allow-origin': '*' };
+
+test.use({ timezoneId: 'Europe/Madrid' });
+test.describe.configure({ timeout: 120_000 });
+
+const titulo = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
+const seguir = (page: Page, name = 'Seguir') => page.getByRole('button', { name, exact: true });
+
+async function sinDesborde(page: Page) {
+  const sobra = await page.evaluate(() => {
+    const m = document.querySelector('.al')!;
+    return Math.max(m.scrollWidth - m.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  });
+  expect(sobra, 'nada se sale a lo ancho').toBeLessThanOrEqual(0);
+}
+
+test.describe('registro', () => {
+  const nombre = (page: Page) => page.getByRole('textbox', { name: 'Nombre de tu estudio' });
+  const crear = (page: Page) => page.getByRole('button', { name: 'Crear mi estudio' });
+
+  async function retenerJs(page: Page) {
+    let soltar = () => {};
+    const puerta = new Promise<void>((ok) => { soltar = ok; });
+    await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => { await puerta; await route.continue(); });
+    return () => soltar();
+  }
+
+  test('sin JavaScript todavía: los campos se ven y se escriben, pulsar no recarga, y al arrancar no se pierde nada', async ({ page }) => {
+    await page.route('**/api/alta/**', (r) => json(r, { ok: true }));
+    const soltar = await retenerJs(page);
+    await page.goto(ALTA, { waitUntil: 'commit' });
+    await expect(titulo(page, 'Crea tu estudio en Tentare')).toBeVisible();
+    await nombre(page).fill('Estudio Alba');
+    await page.getByRole('textbox', { name: 'Tu email' }).fill('prueba-tentare@example.com');
+    await page.getByLabel('Contraseña', { exact: true }).fill('mi perro come peras');
+    await page.evaluate(() => { (window as unknown as { sinRecarga?: boolean }).sinRecarga = true; });
+    await expect(crear(page)).toBeDisabled();
+    await crear(page).click({ force: true });
+    await page.getByLabel('Contraseña', { exact: true }).press('Enter');
+    soltar();
+    await expect(page.getByTestId('direccion-prevista')).toHaveText('tentare.app/portal/estudio-alba', { timeout: 30_000 });
+    await expect(nombre(page)).toHaveValue('Estudio Alba');
+    await expect(page.getByLabel('Contraseña', { exact: true })).toHaveValue('mi perro come peras');
+    await expect(crear(page)).toBeEnabled();
+    expect(await page.evaluate(() => (window as unknown as { sinRecarga?: boolean }).sinRecarga)).toBe(true);
+    await expect(page.getByText('La página está tardando')).toHaveCount(0);
+    await sinDesborde(page);
+  });
+
+  test('si el JavaScript no llega nunca, lo dice con un enlace para recargar', async ({ page }) => {
+    await retenerJs(page);
+    await page.goto(ALTA, { waitUntil: 'commit' });
+    await expect(page.getByText('La página está tardando')).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('link', { name: 'recárgala' })).toBeVisible();
+  });
+
+  test('crear la cuenta lleva al código sin que nadie recargue, y «Cambiar email» vuelve con lo escrito', async ({ page }) => {
+    let altas = 0;
+    await page.route('**/api/alta/**', (r) => json(r, { ok: true }));
+    await page.route('**/rest/v1/rpc/slug_estudio_disponible', (r) => json(r, true));
+    await page.route('**/auth/v1/signup**', (r) => {
+      altas += 1;
+      return json(r, { user: { id: 'u1', email: 'prueba-tentare@example.com', identities: [{ id: 'i1' }] }, session: null });
+    });
+    await page.goto(ALTA);
+    await expect(async () => {
+      await nombre(page).fill('Estudio Alba');
+      await expect(page.getByTestId('direccion-prevista')).toHaveText('tentare.app/portal/estudio-alba', { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Tu email' }).fill('prueba-tentare@example.com');
+    await page.getByLabel('Contraseña', { exact: true }).fill('mi perro come peras');
+    await crear(page).dblclick();
+    await expect(titulo(page, 'Revisa tu correo')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('prueba-tentare@example.com')).toBeVisible();
+    expect(altas, 'dos pulsaciones, una cuenta').toBe(1);
+    await page.getByRole('button', { name: 'Cambiar email' }).click();
+    await expect(titulo(page, 'Crea tu estudio en Tentare')).toBeVisible();
+    await expect(nombre(page)).toHaveValue('Estudio Alba');
+  });
+});
+
+/** La bienvenida con la piel nueva y lo que escribe, contado. */
+async function montar(page: Page, o: {
+  estudio?: Record<string, unknown>; pantalla?: string;
+  /** Cuántas veces falla cada cosa antes de ir bien. */
+  falla?: { horario?: number; sala?: number };
+} = {}) {
+  const quedan = { horario: 0, sala: 0, ...o.falla };
+  const escrito = { nombre: [] as unknown[], horario: 0, publicar: [] as unknown[], salas: [] as Record<string, unknown>[], salasIntentos: 0 };
+  const pet = await montarAlta(page, {
+    estudio: o.estudio,
+    antes: async (p) => {
+      if (o.pantalla) {
+        await p.addInitScript(([id, pa]) => {
+          const clave = `tentare-alta-nueva:${id}`;
+          if (!localStorage.getItem(clave)) localStorage.setItem(clave, JSON.stringify({ pantalla: pa }));
+        }, [STUDIO_ID, o.pantalla] as const);
+      }
+      await p.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { altaNueva: true, onboardingNuevo: true }));
+      await p.route('**/auth/v1/user**', (r: Route) => {
+        const req = r.request();
+        if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+        const datos = (req.method() === 'PUT' ? req.postDataJSON()?.data ?? {} : {}) as Record<string, unknown>;
+        if (req.method() === 'PUT') escrito.nombre.push(datos.nombre);
+        return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({
+          id: 'auth-e2e-duena', email: 'duena@example.com', aud: 'authenticated', role: 'authenticated',
+          app_metadata: {}, user_metadata: datos, created_at: '2026-01-01T00:00:00Z',
+        }) });
+      });
+      await p.route('**/rest/v1/studio_horario**', (r) => {
+        if (r.request().method() !== 'POST') return json(r, []);
+        escrito.horario += 1;
+        if (quedan.horario > 0) { quedan.horario -= 1; return json(r, { message: 'fallo de prueba' }, 500); }
+        return json(r, [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dia_semana: d })));
+      });
+      await p.route('**/rest/v1/salas**', (r) => {
+        if (r.request().method() !== 'POST') return json(r, []);
+        escrito.salasIntentos += 1;
+        // La primera sala siempre entra: lo que falla es lo que venga después.
+        if (escrito.salasIntentos > 1 && quedan.sala > 0) { quedan.sala -= 1; return json(r, { message: 'fallo de prueba' }, 500); }
+        const fila = r.request().postDataJSON();
+        escrito.salas.push(Array.isArray(fila) ? fila[0] : fila);
+        return json(r, Array.isArray(fila) ? fila : [fila], 201);
+      });
+      await p.route('**/api/alta/paso', (r) => json(r, { ok: true, apuntado: true }));
+      await p.route('**/api/theme/publish', (r) => {
+        escrito.publicar.push(r.request().postDataJSON());
+        return json(r, { primary: '#2F6F8F', secondary: '#5A6142', logoUrl: null, radius: 12 });
+      });
+    },
+  });
+  return { pet, escrito };
+}
+
+for (const [donde, ancho, alto] of [['móvil', 390, 844], ['escritorio', 1440, 900]] as const) {
+  test(`bienvenida en ${donde}: de «Dónde está» a la sala creada y la primera clase`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    const { pet, escrito } = await montar(page);
+    const foto = async (n: string) => { await page.waitForTimeout(700); await sinDesborde(page); await page.screenshot({ path: `test-results/alta-foco/${donde}-${n}.png` }); };
+
+    // Estudio: solo el nombre es obligatorio.
+    await expect(titulo(page, 'Dónde está tu estudio')).toBeVisible({ timeout: 60_000 });
+    await seguir(page).click();
+    await expect(page.getByText('Escribe tu nombre')).toBeVisible();
+    await expect(page.getByLabel('Cómo te llamas')).toBeFocused();
+    await page.getByLabel('Cómo te llamas').fill('Lucía Prueba');
+    await foto('1-estudio');
+    await seguir(page).click();
+
+    // Horario: con «Mañana y tarde» puesto; sin ningún día no se sigue.
+    await expect(titulo(page, 'Cuándo abre tu estudio')).toBeVisible();
+    expect(escrito.nombre).toEqual(['Lucía Prueba']);
+    const sede = pet.patches.find((p) => 'onb_centros' in p)!;
+    for (const k of ['direccion', 'codigo_postal', 'ciudad']) expect(sede, `sin ${k} no se escribe vacío`).not.toHaveProperty(k);
+    await expect(page.getByTestId('resumen-semana')).toContainText('Abres de');
+    await foto('2-horario');
+    await seguir(page).click();
+
+    // Clientes: nada elegido; al contestar sale por dónde los trae.
+    await expect(titulo(page, '¿Con qué lo llevas ahora?')).toBeVisible();
+    expect(escrito.horario).toBe(1);
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+    await expect(seguir(page)).toHaveCount(0);
+    await page.getByRole('radio', { name: /programa/i }).first().click();
+    await page.getByRole('radio', { name: 'TIMP' }).click();
+    await expect(page.getByTestId('via-programa')).toContainText('de TIMP');
+    await page.getByRole('button', { name: 'Otras formas' }).click();
+    await expect(page.getByRole('radiogroup', { name: '¿Cómo los traes?' }).getByRole('radio')).toHaveCount(3);
+    await foto('3-clientes');
+    await seguir(page).click();
+
+    // Marca: el color, y «Terminar» lo publica.
+    await expect(titulo(page, 'Que se vea tu estudio')).toBeVisible();
+    expect(pet.patches.some((p) => 'onb_software_anterior' in p)).toBe(true);
+    await page.getByLabel(/Código del color/).fill('#2F6F8F');
+    await expect(page.getByTestId('contraste')).toContainText(/lee/i);
+    await foto('4-marca');
+    await seguir(page, 'Terminar').click();
+
+    // Felicidades: solo lo que ha quedado hecho.
+    await expect(titulo(page, '¡Felicidades, Lucía!')).toBeVisible({ timeout: 10_000 });
+    expect(escrito.publicar).toHaveLength(1);
+    const logros = page.getByTestId('logros');
+    await expect(logros).toContainText('tentare.app/portal/studio-carmen');
+    await expect(logros).toContainText('Tus clientes de TIMP, preparados para traer');
+    await expect(logros).toContainText('Tu color');
+    await expect(logros, 'no puso dirección: no se le dice que la tiene').not.toContainText('dirección');
+    await page.waitForTimeout(900);
+    await foto('5-felicidades');
+    await seguir(page).click();
+
+    // Primeros pasos: la sala delante de la clase, y su dirección pendiente.
+    await expect(titulo(page, 'Ahora, tus primeros pasos')).toBeVisible();
+    const pasos = page.getByTestId('primeros-pasos-alta').locator('li');
+    await expect(pasos.nth(0)).toContainText('Crea tu sala');
+    await expect(pasos.nth(1)).toContainText('Crea tu primera clase');
+    await expect(page.getByTestId('primeros-pasos-alta')).toContainText('Pon tu dirección');
+    await page.getByTestId('opciones-foco').getByRole('button').first().click();
+    await foto('6-primeros-pasos');
+    await seguir(page, 'Crear mi sala').click();
+
+    // Tu sala.
+    await expect(titulo(page, 'Tu sala')).toBeVisible();
+    expect(pet.patches.some((p) => 'onb_prioridad' in p)).toBe(true);
+    await page.getByLabel('Nombre').fill('Sala Reformer');
+    await page.getByRole('button', { name: 'Una plaza más' }).click();
+    await page.getByRole('button', { name: 'Una plaza más' }).click();
+    await foto('7-sala');
+    await seguir(page, 'Crear mi primera clase').click();
+
+    await expect(page).toHaveURL(/\/calendario\?primera=1/, { timeout: 60_000 });
+    expect(escrito.salas).toHaveLength(1);
+    expect(escrito.salas[0]).toMatchObject({ nombre: 'Sala Reformer', capacidad: 10 });
+    expect(pet.patches.some((p) => 'bienvenida_vista_en' in p)).toBe(true);
+  });
+}
+
+test('si el horario no se guarda, lo dice y no avanza; al reintentar, sigue', async ({ page }) => {
+  const { escrito } = await montar(page, { pantalla: 'horario', falla: { horario: 1 } });
+  await expect(titulo(page, 'Cuándo abre tu estudio')).toBeVisible({ timeout: 60_000 });
+  await seguir(page).click();
+  await expect(page.getByTestId('error-guardar')).toContainText('No hemos podido guardar');
+  expect(escrito.horario).toBe(1);
+  await expect(titulo(page, 'Cuándo abre tu estudio')).toBeVisible();
+  await seguir(page).click();
+  await expect(titulo(page, '¿Con qué lo llevas ahora?')).toBeVisible();
+  expect(escrito.horario).toBe(2);
+});
+
+test('si la segunda sala falla, reintentar no repite la primera', async ({ page }) => {
+  const { pet, escrito } = await montar(page, { pantalla: 'sala', falla: { sala: 1 } });
+  await expect(titulo(page, 'Tu sala')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Añadir otra sala' }).click();
+  await seguir(page, 'Crear mi primera clase').click();
+  await expect(page.getByTestId('error-guardar')).toContainText('No hemos podido crear «Sala 2»');
+  expect(escrito.salasIntentos).toBe(2);
+  expect(pet.patches.some((p) => 'bienvenida_vista_en' in p), 'sin las salas, el alta no se da por terminada').toBe(false);
+  await seguir(page, 'Crear mi primera clase').click();
+  await expect(page).toHaveURL(/\/calendario\?primera=1/, { timeout: 60_000 });
+  expect(escrito.salas.map((s) => s.nombre)).toEqual(['Sala 1', 'Sala 2']);
+});
+
+test('dos salas con el mismo nombre: lo dice en la repetida y no crea ninguna', async ({ page }) => {
+  const { escrito } = await montar(page, { pantalla: 'sala' });
+  await expect(titulo(page, 'Tu sala')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Añadir otra sala' }).click();
+  await page.getByLabel('Nombre').nth(1).fill('sala 1');
+  await seguir(page, 'Crear mi primera clase').click();
+  await expect(page.getByText('Ya tienes una sala con ese nombre')).toBeVisible();
+  expect(escrito.salasIntentos).toBe(0);
+});
+
+test('recargar vuelve a la pantalla en que estaba, y «Ir a mi panel» sella el alta', async ({ page }) => {
+  const { pet } = await montar(page);
+  await expect(titulo(page, 'Dónde está tu estudio')).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('Cómo te llamas').fill('Lucía');
+  await seguir(page).click();
+  await expect(titulo(page, 'Cuándo abre tu estudio')).toBeVisible();
+  await page.reload();
+  await expect(titulo(page, 'Cuándo abre tu estudio')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Ir a mi panel' }).click();
+  await expect.poll(() => pet.patches.some((p) => 'bienvenida_vista_en' in p)).toBe(true);
+  await expect(titulo(page, 'Cuándo abre tu estudio')).toHaveCount(0, { timeout: 60_000 });
+});
+
+test('en el móvil, «Ver en grande» enseña la app y deja los campos fuera de alcance', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await montar(page);
+  await expect(titulo(page, 'Dónde está tu estudio')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Ver en grande' }).click();
+  await expect(page.locator('main.al-hoja')).toHaveAttribute('inert', '');
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.locator('main.al-hoja')).not.toHaveAttribute('inert');
+  await page.getByLabel('Código postal').fill('35001');
+  await expect(page.getByTestId('aviso-canarias')).toBeVisible();
+  await page.getByRole('radio', { name: 'Varias' }).click();
+  await expect(titulo(page, 'Dónde está tu primera sede')).toBeVisible();
+  await expect(page.getByTestId('bloque-sedes')).toContainText('Ahora montamos la primera');
+  await sinDesborde(page);
+});
+
+test.describe('con menos movimiento', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+  test('se avanza igual, sin esperar a ninguna animación', async ({ page }) => {
+    await montar(page, { pantalla: 'marca' });
+    await expect(titulo(page, 'Que se vea tu estudio')).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Más tarde' }).click();
+    await expect(titulo(page, /¡Felicidades/)).toBeVisible({ timeout: 2_000 });
+  });
+});
