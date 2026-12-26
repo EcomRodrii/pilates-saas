@@ -22,6 +22,7 @@ import { puedeAbrirEnConfiguracion } from '@/lib/configuracion/destino';
 import { puedeMoverDinero, useRol } from '@/lib/permisos';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import { useRutaDelEstudio } from '@/components/guia/use-guia-paso-a-paso';
+import { useModulosQueEsperan } from '@/components/modulos/use-modulos-que-esperan';
 import { tarjetasDeConfiguracion, type TarjetaInicio } from '@/lib/inicio/tarjetas-configuracion';
 import {
   momentoDelEstudio, tarjetasVisibles, titularInicio, type Accion, type Hechos, type TarjetaContextual,
@@ -99,6 +100,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
     `${studioId}:${sesiones.length}:${reservas.length > 0}:${vendibles.length}:${studio?.stripeAccountId ?? ''}:${studio?.reservaExigirPlan}`,
   );
   const { datos: preferencias, aparcar, error } = usePreferenciasInicio(studioId, hoy);
+  const modulosQueEsperan = useModulosQueEsperan();
 
   // `puedeVer` solo juzga la ruta; dentro de Configuración (y de Rendimiento) hay pestañas que son solo de la propietaria.
   const abre = (href: string) => p.puedeIr(href.split(/[?#]/)[0]) && puedeAbrirEnConfiguracion(rol, href)
@@ -121,6 +123,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
     automatizacionesActivas: automationRules.filter(r => r.activa).length,
     sinVenir30d: p.sinVenir30d,
     hayCentroDeControl: p.visible('accion') && !!p.centroDeControl,
+    modulosQueEsperan,
     edicion: preferencias?.edicion ?? null,
   };
   const momento = listo ? momentoDelEstudio(hechos) : null;

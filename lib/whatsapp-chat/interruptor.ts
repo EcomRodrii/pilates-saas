@@ -29,3 +29,11 @@ export function controlesWhatsapp(env: Record<string, string | undefined>, studi
     plazaFija: reservasWhatsappAutorizadas(env.WHATSAPP_PLAZA_FIJA_ACTIVO, studioId),
   };
 }
+
+/**
+ * Quién puede conectar su número con «Conectar WhatsApp» (Embedded Signup). Mismo formato; apagado de serie. Con prefijo
+ * NEXT_PUBLIC_ porque la leen el botón y el servidor: es el servidor el que cierra.
+ */
+export function altaWhatsappAutorizada(studioId: string): boolean {
+  return reservasWhatsappAutorizadas(process.env.NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS, studioId);
+}

@@ -172,10 +172,14 @@
 [data-tono='tinta']       { --fe-fondo: #121318; --fe-intenso: #4f6dff; --fe-acento: #9fb2ff; }
 
 /* Disponibilidad: dice la verdad de quién lo tiene, en una línea sin adornos */
-.fe-disp { display: inline-flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; color: var(--fe-acento); line-height: 1.4; }
-.fe-disp::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
-.fe-disp[data-tipo='activa']::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
-.fe-disp small { font-size: inherit; font-weight: 500; opacity: 0.85; }
+.fe-disp { display: flex; flex-direction: column; gap: 3px; font-size: 14.5px; line-height: 1.4; }
+.fe-disp p:first-child { color: var(--fe-acento); font-weight: 500; }
+.fe-disp b { font-weight: 700; }
+.fe-disp b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: currentColor; }
+.fe-disp[data-tipo='activa'] b::before { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.fe-disp[data-tipo='beta'] b::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); box-shadow: inset 0 0 0 2px currentColor; }
+.fe-disp[data-tipo='proximamente'] b::before { width: 12px; height: 2px; border-radius: 0; transform: translateY(-3px); }
+.fe-disp-en { opacity: 0.84; }
 
 /* Resaltado breve al llegar por un enlace directo */
 .fe-lz:target h3, .fe27-tarjeta:target h3 { animation: fe-destello 2.2s var(--fe-ease); }
@@ -383,7 +387,7 @@
 .fe-cub-reflejo {
   position: absolute; inset: -20%; pointer-events: none; mix-blend-mode: soft-light;
   background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.85) 48%, transparent 58%);
-  animation: fe-cub-reflejo 7s ease-in-out infinite; transform: translateX(-60%);
+  animation: fe-cub-reflejo 4.5s 0.8s ease-in-out; transform: translateX(-60%);
 }
 @keyframes fe-cub-reflejo { 40%, 100% { transform: translateX(60%); } }
 
