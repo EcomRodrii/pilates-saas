@@ -331,3 +331,23 @@ test('solo el servidor puede calcularlo: ni la propietaria desde su sesión', as
     assert.ok(error, 'la propietaria pudo llamar a calcular_excede_limite_mensual desde el navegador');
   });
 });
+
+// I-047 (migr. 20261227100000).
+test('con plazo para aceptar, a quien tiene el mes lleno no se le ofrece: sigue en la lista y pasa a la siguiente', async () => {
+  await conEstudio(async studio => {
+    const c = new Ctx(studio.studioId);
+    const { tipo, socio } = await socioConEneroLleno(c, { limite: 2, hechas: 2 });
+    const otra = await c.socia();
+    const sesion = await c.sesion(ENE(26), tipo);
+    const llena = await c.reserva(sesion, socio, 'LISTA_ESPERA');
+    const siguiente = await c.reserva(sesion, otra, 'LISTA_ESPERA');
+    const { data, error } = await admin.rpc('promocionar_siguiente_espera', { p_studio_id: studio.studioId, p_sesion_id: sesion, p_plazo_minutos: 60 });
+    assert.ok(!error, error?.message);
+    assert.equal((data as { oferta_socio_id: string }[])[0].oferta_socio_id, otra);
+    const { data: filas } = await admin.from('reservas').select('id, estado, oferta_expira_en').in('id', [llena, siguiente]);
+    const de = (id: string) => (filas as { id: string; estado: string; oferta_expira_en: string | null }[]).find(f => f.id === id)!;
+    assert.equal(de(llena).estado, 'LISTA_ESPERA');
+    assert.equal(de(llena).oferta_expira_en, null);
+    assert.ok(de(siguiente).oferta_expira_en);
+  });
+});
