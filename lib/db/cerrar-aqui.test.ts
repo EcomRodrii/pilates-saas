@@ -252,3 +252,27 @@ test('si mientras tanto ha entrado otra cuenta, el repaso final no le borra nada
     assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /if \(!usuarioDeLaSesion\([^)]*\)?\)\) limpiar\(\);/, f);
   }
 });
+
+test('dos pestañas: un cambio de datos que vuelve en la otra no resucita la sesión cerrada en esta', async () => {
+  const locales = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => locales.get(k) ?? null, setItem: (k: string, v: string) => void locales.set(k, v) } });
+  const n = await navegador();
+  const b: Pedida[] = [];
+  const otra = cerrarAqui(new AuthClient({
+    url: 'https://prueba.supabase.test/auth/v1', storageKey: CLAVE, autoRefreshToken: false, persistSession: true, detectSessionInUrl: false,
+    headers: { apikey: 'anon', Authorization: 'Bearer anon' },
+    storage: { getItem: (k) => n.guardado.get(k) ?? null, setItem: (k, v) => void n.guardado.set(k, v), removeItem: (k) => void n.guardado.delete(k) },
+    fetch: (url, init) => new Promise<Response>((ok, no) => { b.push({ ruta: String(url).split('/auth/v1/')[1], token: new Headers(init?.headers).get('Authorization'), contestar: ok, cortar: () => no(new TypeError('sin red')) }); }),
+  }), 30);
+  await otra.initialize();
+  const leyendo = otra.updateUser({ data: { a: 1 } });
+  await vuelta();
+  const token = JSON.stringify(sesion('ana', VIVA));
+  await n.auth.signOut({ scope: 'local' });
+  for (const p of b) p.contestar(json((JSON.parse(token) as { user: unknown }).user));
+  await leyendo;
+  await vuelta();
+  assert.equal(n.quien(), null);
+  n.fin();
+  Reflect.deleteProperty(globalThis, 'localStorage');
+});

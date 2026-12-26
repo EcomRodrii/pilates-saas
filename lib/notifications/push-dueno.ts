@@ -101,3 +101,29 @@ export function entraAhora(ambito: AmbitoPush, headers: Record<string, string>):
   entradas.set(ambito, clave);
   return true;
 }
+
+/**
+ * La sesión de esta app se ha ido sin pasar por «Cerrar sesión» (revocada, caducada, cuenta borrada): ya no hay con qué
+ * borrar la fila, así que se anula en el navegador. `quien` es quien tenga sesión guardada ahora: lo suyo no se toca, ni
+ * lo de la otra app, ni una soltada (dueño vacío), que se recupera al volver.
+ */
+export async function soltarSinSesion(ambito: AmbitoPush, quien: string | null): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+      const dueno = duenoDe(reg);
+      if (!enAmbito(reg, ambito) || !dueno || dueno === quien) continue;
+      const sub = await reg.pushManager?.getSubscription();
+      if (sub) await anular(reg, sub);
+    }
+  } catch { /* los avisos nunca tumban la salida */ }
+}
+
+// Las salidas de cada app, para que las vean las demás pestañas.
+const SALIDAS = 'tentare:push-salidas:';
+export const salidasDe = (ambito: AmbitoPush): string | null => {
+  try { return localStorage.getItem(SALIDAS + ambito); } catch { return null; }
+};
+export function anotarSalida(ambito: AmbitoPush): void {
+  try { localStorage.setItem(SALIDAS + ambito, `${Date.now()}-${Math.random()}`); } catch { /* sin almacenamiento */ }
+}

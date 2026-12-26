@@ -77,6 +77,15 @@ async function avisarAlServidor(c: PorDentro, sesion: Guardada | null): Promise<
   } catch { /* sin red */ }
 }
 
+// Las cerradas se comparten entre pestañas: la otra también puede tener algo en camino. Son identificadores, no credenciales.
+const CERRADAS = 'tentare:sesiones-cerradas';
+function cerradasEnElNavegador(): string[] {
+  try { return JSON.parse(localStorage.getItem(CERRADAS) ?? '[]') as string[]; } catch { return []; }
+}
+function apuntarCerrada(sesion: string): void {
+  try { localStorage.setItem(CERRADAS, JSON.stringify([...cerradasEnElNavegador().slice(-19), sesion])); } catch { /* sin almacenamiento */ }
+}
+
 /** Cambia el `signOut({ scope: 'local' })` de este cliente. Devuelve el mismo. */
 export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T {
   const c = auth as unknown as PorDentro;
@@ -88,7 +97,8 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
 
   c._saveSession = async (sesion) => {
     // «Como si no hubiera red» es el único fallo con el que auth-js no toca lo que haya guardado.
-    if (cerradas.has(sesionDe(sesion.access_token) ?? '')) throw new AuthRetryableFetchError('La sesión se ha cerrado en este dispositivo', 0);
+    const suya = sesionDe(sesion.access_token) ?? '';
+    if (cerradas.has(suya) || cerradasEnElNavegador().includes(suya)) throw new AuthRetryableFetchError('La sesión se ha cerrado en este dispositivo', 0);
     return guardar(sesion);
   };
   c.fetch = async (url, init) => {
@@ -114,7 +124,7 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
     if (opciones?.scope !== 'local') return deLaLibreria(opciones);
     const sesion = await guardada(c);
     const cerrada = sesionDe(sesion?.access_token);
-    if (cerrada) cerradas.add(cerrada);
+    if (cerrada) { cerradas.add(cerrada); apuntarCerrada(cerrada); }
     cerrando += 1;
     const quitada = c._removeSession();
     const conPlazo = async (algo: Promise<unknown>, ms: number) => {

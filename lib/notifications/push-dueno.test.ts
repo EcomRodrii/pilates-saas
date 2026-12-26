@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconciliarPush, duenoDe, anotarDueno, entraAhora } from './push-dueno.ts';
+import { reconciliarPush, duenoDe, anotarDueno, entraAhora, soltarSinSesion } from './push-dueno.ts';
 import { reapuntarPushPanel, soltarDispositivoEnServidor } from './push-client.ts';
 
 // Un navegador de mentira con un registro por app; las reglas son las de verdad.
@@ -264,3 +264,65 @@ test('salir con el alta en vuelo: se borra después de que llegue', async () => 
 test('salir con el alta colgada: se anula en el navegador, llegue o no', async () => {
   assert.equal((await carrera('alta-colgada')).viva, false);
 });
+
+// ── Dos pestañas: cada una tiene su copia del módulo y comparten el almacén del navegador ──
+const enDosPestanas = async (entreTanto: (otra: typeof import('./push-client.ts'), cambiar: (sub: string) => void) => Promise<void>) => {
+  const { panel } = montar();
+  conToJSON(panel);
+  await soltarDispositivoEnServidor(token('vieja'));
+  const otra = await import(`./push-client.ts?otra=${Math.random()}`) as typeof import('./push-client.ts');
+  const original = globalThis.fetch;
+  (navigator as unknown as Navegador).serviceWorker.getRegistration = async () => panel;
+  (Notification as unknown as ConPermiso).permission = 'granted';
+  let quien = 'vieja';
+  let fila: string | null = null;
+  let soltar = () => {};
+  const retenida = new Promise<void>((ok) => { soltar = ok; });
+  let llegado = () => {};
+  const espera = new Promise<void>((ok) => { llegado = ok; });
+  globalThis.fetch = async (_u, o) => {
+    if (o?.method === 'DELETE') { fila = null; return new Response('{}'); }
+    if (o?.method === 'POST') { llegado(); await retenida; fila = 'vieja'; }
+    return new Response(JSON.stringify({ registrada: false }));
+  };
+  try {
+    const reapunte = reapuntarPushPanel('estudio-1', () => token(quien)());
+    await espera;
+    await entreTanto(otra, (s) => { quien = s; });
+    soltar();
+    await reapunte;
+  } finally { globalThis.fetch = original; }
+  // Llega algo a este navegador solo si el servidor tiene la fila Y la suscripción sigue viva.
+  return { llegan: fila !== null && panel.viva, dueno: duenoDe(panel) };
+};
+
+test('dos pestañas: se cierra sesión en una mientras la otra reapunta, y no queda nada vivo', async () => {
+  const r = await enDosPestanas((otra) => otra.soltarDispositivoEnServidor(token('vieja')));
+  assert.equal(r.llegan, false);
+});
+
+test('dos pestañas: entra otra cuenta mientras se reapunta, y lo de la anterior ni llega ni se le apunta a ella', async () => {
+  const r = await enDosPestanas(async (_otra, cambiar) => { cambiar('nueva'); await reconciliarPush('nueva', nadie); });
+  assert.equal(r.llegan, false);
+  assert.notEqual(r.dueno, 'nueva');
+});
+
+test('sesión revocada o caducada: fuera los avisos de esa app; ni los de la otra, ni los de quien sí tiene sesión', async () => {
+  let r = montar();
+  await soltarSinSesion('panel', null);
+  assert.deepEqual([r.panel.viva, r.ana.viva, r.bea.viva], [false, true, true]);
+  r = montar();
+  await soltarSinSesion('alumna', 'vieja');
+  assert.deepEqual([r.panel.viva, r.ana.viva], [true, true]);
+  r = montar();
+  await soltarDispositivoEnServidor(token('vieja'));
+  await soltarSinSesion('panel', null);
+  assert.equal(r.panel.viva, true);
+});
+
+test('los dos clientes sueltan los avisos cuando se quedan sin sesión', () => {
+  for (const [f, ambito] of [['lib/db/supabase.ts', 'panel'], ['lib/db/supabase-portal.ts', 'alumna']]) {
+    assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), new RegExp(`'SIGNED_OUT'[\\s\\S]{0,400}soltarSinSesion\\('${ambito}'`), f);
+  }
+});
+

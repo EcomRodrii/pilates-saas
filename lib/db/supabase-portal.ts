@@ -1,6 +1,7 @@
 import { AuthClient } from '@supabase/auth-js';
 import { almacenSesionPortal } from '@/lib/db/portal-almacen-sesion';
 import { cerrarAqui } from '@/lib/db/cerrar-aqui';
+import { soltarSinSesion } from '@/lib/notifications/push-dueno';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -81,5 +82,15 @@ export function crearClienteAuxiliarPortal() {
     persistSession: true,
     autoRefreshToken: false,
     detectSessionInUrl: false,
+  });
+}
+
+// Sin sesión no quedan avisos de quien la tenía en este dispositivo, se haya cerrado como se haya cerrado.
+if (typeof window !== 'undefined') {
+  supabasePortal.auth.onAuthStateChange((evento) => {
+    if (evento !== 'SIGNED_OUT') return;
+    let quien: string | null = null;
+    try { quien = (JSON.parse(almacenSesionPortal.getItem('sb-portal-auth') ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null; } catch { /* sin sesión legible */ }
+    void soltarSinSesion('alumna', quien);
   });
 }
