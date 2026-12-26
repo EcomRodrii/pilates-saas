@@ -106,7 +106,7 @@ test.describe('Tentare Editions — puerta de publicación', () => {
     const disco = balda.getByRole('button', { name: /Tentare Editions 2027/ });
     await expect(disco).toHaveAttribute('aria-pressed', 'true');
     // El reverso: lo que trae, por nombre de producto, y el QR a la edición.
-    await expect(disco.getByText('Buscador de estudios')).toBeVisible();
+    await expect(disco.getByText('Buscador en la web')).toBeVisible();
     await expect(disco.getByRole('img', { name: /Código QR a .*\/editions\/2027/ })).toBeVisible();
     await disco.click();
     await expect(disco).toHaveAttribute('aria-pressed', 'false');
@@ -154,17 +154,75 @@ test.describe('Tentare Editions — puerta de publicación', () => {
 test.describe('Tentare Editions 2027 — la página', () => {
   test.beforeEach(async ({ page }) => { await entrarEnVistaPrevia(page); });
 
-  test('cada novedad enseña una captura real del producto, y todas cargan', async ({ page }) => {
-    // Nada redibujado a mano: los visuales de los lanzamientos son capturas de la app o del panel (e2e/editions-capturas.spec.ts).
-    const imgs = page.locator('.fe27-lz-visual img');
-    await expect.poll(() => imgs.count()).toBeGreaterThanOrEqual(15);
-    for (const src of await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).getAttribute('src')))) {
-      expect(src).toMatch(/^\/editions\/2027\/capturas\/(app|panel)-[a-z-]+-\d+\.webp$/);
-      const r = await page.request.get(src!);
-      expect(r.status(), src!).toBe(200);
+  test('las pantallas son capturas reales del producto, todas cargan y solo la portada va por delante', async ({ page }) => {
+    // Nada redibujado a mano: son capturas de la web, la app, Manager, el panel y el correo (e2e/editions-capturas.spec.ts).
+    const imgs = page.locator('main img[src*="/capturas/"]');
+    await expect.poll(() => imgs.count()).toBeGreaterThanOrEqual(25);
+    const datos = await imgs.evaluateAll((els) => (els as HTMLImageElement[]).map((e) => ({ src: e.getAttribute('src')!, alt: e.alt, ancho: e.getAttribute('width'), alto: e.getAttribute('height'), carga: e.loading })));
+    for (const d of datos) {
+      expect(d.src).toMatch(/^\/editions\/2027\/capturas\/(app|panel|web|manager|correo)-[a-z-]+-\d+\.webp$/);
+      expect(d.alt.length, d.src).toBeGreaterThan(20);
+      expect(Number(d.ancho) * Number(d.alto), d.src).toBeGreaterThan(0);
+      expect(d.carga, d.src).toBe('lazy');
     }
+    for (const src of new Set(datos.map((d) => d.src))) expect((await page.request.get(src)).status(), src).toBe(200);
   });
 
+  test('las cinco escenas, en orden, y las disciplinas cambian lo que se ve', async ({ page }) => {
+    const ids = await page.locator('main .fe27-escena').evaluateAll((els) => els.map((e) => e.id));
+    expect(ids).toEqual(['descubrir', 'reservar', 'contratar', 'llegar', 'gestionar']);
+    const visible = () => page.locator('#descubrir img[data-captura]').evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity !== '0' && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getAttribute('data-captura')));
+    await expect.poll(visible).toEqual(['reformer']);
+    await page.locator('#descubrir').getByRole('radio', { name: 'Yoga' }).check({ force: true });
+    await expect.poll(visible).toEqual(['yoga']);
+    // Radios nativos: las flechas también las cambian.
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(visible).toEqual(['barre']);
+  });
+
+  test('el índice se busca y se filtra, y dice qué está disponible y qué no', async ({ page }) => {
+    const indice = page.locator('#indice');
+    const filas = indice.locator('.fe27-lista li');
+    const cuenta = indice.getByRole('status').first();
+    const todas = await filas.count();
+    await expect(cuenta).toHaveText(`${todas} en total`);
+    // La lista de filtros funciona cuando la página ya responde: se escribe hasta que lo hace.
+    await expect(async () => {
+      await indice.getByRole('searchbox').fill('wellhub');
+      await expect(filas).toHaveCount(1, { timeout: 1000 });
+    }).toPass();
+    await expect(filas.first()).toContainText('Próximamente');
+    await expect(cuenta).toHaveText(`1 de ${todas}`);
+    await indice.getByRole('searchbox').fill('nada que exista aquí');
+    await expect(filas).toHaveCount(0);
+    await indice.getByRole('button', { name: 'Quitar los filtros' }).click();
+    await expect(filas).toHaveCount(todas);
+    await indice.getByRole('combobox', { name: 'Estado' }).selectOption({ label: 'Próximamente' });
+    await expect(filas).toHaveCount(1);
+  });
+
+  test('copiar el enlace de una novedad deja su dirección en el portapapeles', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const boton = page.locator('#apariencia').getByRole('link', { name: /Copiar enlace/ });
+    await expect(async () => {
+      await boton.click();
+      await expect(boton).toContainText('Enlace copiado', { timeout: 1000 });
+    }).toPass();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/editions\/2027#apariencia$/);
+  });
+
+  test('las correcciones van aparte, plegadas, y se abren con el teclado', async ({ page }) => {
+    const detalle = page.locator('#correcciones');
+    await expect(detalle).not.toHaveAttribute('open', '');
+    await detalle.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(detalle.getByRole('listitem').first()).toBeVisible();
+  });
+
+  test('ningún enlace de la página apunta a un ancla que no existe', async ({ page }) => {
+    const rotos = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#"]')].map((a) => a.getAttribute('href')!.slice(1)).filter((id) => id && !document.getElementById(id)));
+    expect(rotos).toEqual([]);
+  });
 
   test('un enlace directo lleva a su novedad', async ({ page }) => {
     await page.goto('/editions/2027#apariencia');
@@ -189,7 +247,7 @@ test.describe('Tentare Editions 2027 — la página', () => {
   test('con movimiento reducido nada gira ni flota', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
-    for (const sel of ['.fe27-pegatina-giro', '.fe27-chip']) {
+    for (const sel of ['.fe27-pegatina-giro', '.fe27-mural-hilo path', '.fe27-chip']) {
       const el = page.locator(sel).first();
       if (await el.count()) expect(await el.evaluate((n) => getComputedStyle(n).animationName)).toBe('none');
     }

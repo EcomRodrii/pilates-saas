@@ -58,6 +58,17 @@ Sigue los cuatro pasos del comentario de `lib/editions/registro.ts`. Cada edici�
 
 ## Capturas del producto
 
-Las capturas de la app y del panel salen de `e2e/editions-capturas.spec.ts`, con datos inventados (el repositorio es
-público): `EDITIONS_CAPTURAS=<carpeta> npx playwright test e2e/editions-capturas.spec.ts --project=chromium --workers=1`,
-y `node scripts/editions-capturas.mjs <carpeta>` las pasa a WebP en `public/editions/2027/capturas/`.
+Las capturas de la web, la app, Tentare Manager, el panel y el correo salen de `e2e/editions-capturas.spec.ts`, con datos
+inventados (el repositorio es público):
+
+```bash
+NODE_OPTIONS="--import ./e2e/editions-directorio.mjs" EDITIONS_CAPTURAS=<carpeta> npx playwright test e2e/editions-capturas.spec.ts --project=chromium --workers=1
+```
+
+El `NODE_OPTIONS` siembra el directorio de `/estudios`, que se lee en el servidor. Con `EDITIONS_SOLO=app-qr,panel-semana` se
+rehacen solo esas. Después, `node scripts/editions-capturas.mjs <carpeta>` las pasa a WebP en `public/editions/2027/capturas/`.
+
+## Qué más hay de la edición 2027
+
+- `2027-verificacion.md`: con qué se comprobó cada novedad, su estado y lo que se deja fuera a propósito.
+- `2027-lanzamiento.md`: cinco historias, guion del vídeo, demo, medición y la propuesta de comunidad. Nada enviado.
