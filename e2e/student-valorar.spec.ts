@@ -21,6 +21,8 @@ const ENLACE = '/resena/pilates-centro?o=app';
 async function montar(page: Page, opts: { estado?: string; postExtra?: Record<string, unknown>; servidor?: { puedeValorar: boolean; motivo?: string | null; valoracion?: { puntuacion: number; comentario: string | null } | null } } = {}) {
   await sembrarSociaLista(page);
   const f = fixtureSociaLista();
+  // La clase ya ha terminado: se pasa lista desde una hora antes, así que «asistida» a secas no basta para valorar.
+  Object.assign(f.sesiones[0], { inicio: '2026-08-12T06:00:00', fin: '2026-08-12T06:50:00' });
   (f.socia.reservas as unknown[]).push({ id: RESERVA_ID, sesionId: SESION_ID, socioId: SOCIO_ID, estado: opts.estado ?? 'ASISTIDA', creadoEn: '2026-08-01T00:00:00Z', posicionEspera: null });
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(f) }));
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));

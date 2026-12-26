@@ -180,7 +180,8 @@ export default function InicioPage() {
   const avisos = data && ahoraMs !== null ? elegirAvisos({
     hoy, ahoraMs, reservas: data.reservas, hayQuePagar, invitaciones,
     recuperaciones: loTengo?.recuperaciones,
-    proxima: proxima ? { claseId: proxima.c.id, inicio: proxima.c.inicio } : null,
+    // Con «Vino» ya puesto está dentro: no hace falta que prepare el QR.
+    proxima: proxima && proxima.r.estado !== 'asistida' ? { claseId: proxima.c.id, inicio: proxima.c.inicio } : null,
     clasesFuturas: new Set(data.clases.filter((c) => c.fecha >= hoy && !estaEnCurso(c, ahoraMs) && !yaTermino(c, ahoraMs)).map((c) => c.id)),
     bono: loTengo && !loTengo.cuota && loTengo.bono && loTengo.saldo ? { expiraEn: loTengo.bono.expiraEn, quedan: loTengo.saldo.quedan } : null,
   }) : [];

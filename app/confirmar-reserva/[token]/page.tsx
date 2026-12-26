@@ -48,7 +48,9 @@ export default async function ConfirmarReservaPage({
     ? await admin.from('tipos_clase').select('nombre').eq('id', ses.tipo_clase_id).maybeSingle()
     : { data: null };
 
-  if (reserva.estado !== 'CONFIRMADA') {
+  // Con «Vino» ya puesto (se pasa lista desde una hora antes) su plaza sigue en pie: está en la clase.
+  const yaHaVenido = reserva.estado === 'ASISTIDA';
+  if (reserva.estado !== 'CONFIRMADA' && !yaHaVenido) {
     return (
       <Aviso icono={CalendarX} titulo="Esta plaza ya no está en pie"
         texto="No llegamos a tiempo con tu confirmación, o la reserva se resolvió de otra forma. Si quieres, reserva otra clase desde el portal de tu estudio." />
@@ -62,7 +64,7 @@ export default async function ConfirmarReservaPage({
       estudioNombre={estudio?.nombre ?? ''}
       claseNombre={tipo?.nombre ?? 'Clase'}
       cuando={ses?.inicio ? cuandoTexto(ses.inicio as string) : ''}
-      yaConfirmado={!!reserva.confirmado_en}
+      yaConfirmado={!!reserva.confirmado_en || yaHaVenido}
     />
   );
 }

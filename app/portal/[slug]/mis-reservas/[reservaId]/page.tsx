@@ -143,9 +143,12 @@ export default function DetalleReservaPage() {
                 decía «Reservada»: la misma reserva con dos afirmaciones a un
                 toque de distancia. Con una sola función no pueden volver a
                 contradecirse. */}
-            <Badge tone={etiquetaHistorial(res.estado, res.sinComprobar).tono}>
-              {etiquetaHistorial(res.estado, res.sinComprobar).texto}
-            </Badge>
+            {/* Hasta que termina, lo mismo que dice «Próximas». */}
+            {res.estado === 'asistida' && !yaTermino(c, ahoraMs) ? <Badge tone="ok">Has venido ✓</Badge> : (
+              <Badge tone={etiquetaHistorial(res.estado, res.sinComprobar).tono}>
+                {etiquetaHistorial(res.estado, res.sinComprobar).texto}
+              </Badge>
+            )}
           </div>
         )}
 
