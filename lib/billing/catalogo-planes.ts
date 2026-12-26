@@ -88,6 +88,8 @@ export interface FilaPlan {
   /** `e` cambia los entitlements de una columna (la web enseña Founding Studio
    *  gratis, que no es `PLAN_ENTITLEMENTS.BASE`); sin él, los del plan. */
   valor: (p: Plan, e?: Entitlements) => ValorPlan;
+  /** Lo que consigue el estudio, para la tarjeta de /precios: el nombre de la función no dice por qué pagarla. Solo lo que hace hoy. */
+  venta?: (p: Plan) => string;
 }
 
 export interface CategoriaPlan {
@@ -136,7 +138,7 @@ export const CATEGORIAS: CategoriaPlan[] = [
       },
       { nombre: 'Ficha de cliente e historial', valor: TODOS },
       { nombre: 'Ficha de salud y notas de progreso', detalle: 'Con permisos aparte: recepción no ve el detalle clínico.', valor: TODOS },
-      { nombre: 'Notas de sesión y preparación de clase con IA', detalle: 'Un borrador de la nota de sesión y un resumen de las limitaciones de quien viene a clase.', valor: porFeature('ia') },
+      { nombre: 'Notas de sesión y preparación de clase con IA', detalle: 'Un borrador de la nota de sesión y un resumen de las limitaciones de quien viene a clase.', valor: porFeature('ia'), venta: () => 'Notas de clase con IA' },
       { nombre: 'Campos personalizados y etiquetas', valor: TODOS },
       { nombre: 'Cuestionario de salud y consentimientos', valor: TODOS },
       { nombre: 'Importar tus clientes desde otra plataforma', valor: TODOS },
@@ -159,7 +161,7 @@ export const CATEGORIAS: CategoriaPlan[] = [
       { nombre: 'Aviso de baja y búsqueda de sustituta', valor: TODOS },
       { nombre: 'Ranking de candidatas por encaje', detalle: 'Ordenadas por disponibilidad y costumbre horaria, no al azar.', valor: TODOS },
       { nombre: 'Modo asistido', detalle: 'Tentare propone y tú das el visto bueno.', valor: TODOS },
-      { nombre: 'Modo autónomo y modo Vacaciones', detalle: 'Contacta a las candidatas y cierra la sustitución sin ti.', valor: porFeature('sustitucionesAutonomas') },
+      { nombre: 'Modo autónomo y modo Vacaciones', detalle: 'Contacta a las candidatas y cierra la sustitución sin ti.', valor: porFeature('sustitucionesAutonomas'), venta: () => 'Sustituciones automáticas' },
     ],
   },
   {
@@ -226,12 +228,12 @@ export const CATEGORIAS: CategoriaPlan[] = [
     titulo: 'Decisiones',
     filas: [
       { nombre: 'Informes de ocupación e ingresos', valor: TODOS },
-      { nombre: 'Oportunidades de Rendimiento', detalle: 'Las de cada día, clases por llenar y clientes en riesgo. El resumen, las campañas y las automatizaciones van en todos los planes.', valor: porFeature('decisiones') },
-      { nombre: 'Autopilot (piloto automático)', detalle: 'Hace solo lo que tú le permites, con tus límites.', valor: porFeature('decisiones') },
-      { nombre: 'Riesgo de fuga y de impago', valor: porFeature('decisiones') },
+      { nombre: 'Oportunidades de Rendimiento', detalle: 'Las de cada día, clases por llenar y clientes en riesgo. El resumen, las campañas y las automatizaciones van en todos los planes.', valor: porFeature('decisiones'), venta: () => 'Avisos de clases por llenar' },
+      { nombre: 'Autopilot (piloto automático)', detalle: 'Hace solo lo que tú le permites, con tus límites.', valor: porFeature('decisiones'), venta: () => 'Emails automáticos para que vuelva' },
+      { nombre: 'Riesgo de fuga y de impago', valor: porFeature('decisiones'), venta: () => 'Avisos si un cliente deja de venir' },
       // Hoy, lo que Estudio tiene de más frente a Founding Studio de pago (15-oct-2026);
       // la app propia del estudio se añade aquí cuando se pueda pedir de verdad.
-      { nombre: 'Pregúntale a Tentare', detalle: 'Preguntas sobre tu estudio, con tus datos.', valor: (p, e = PLAN_ENTITLEMENTS[p]) => txt(`${e.consultasAsistenteMes} consultas al mes`) },
+      { nombre: 'Pregúntale a Tentare', detalle: 'Preguntas sobre tu estudio, con tus datos.', valor: (p, e = PLAN_ENTITLEMENTS[p]) => txt(`${e.consultasAsistenteMes} consultas al mes`), venta: (p) => `Asistente: ${PLAN_ENTITLEMENTS[p].consultasAsistenteMes} preguntas al mes` },
     ],
   },
   {
@@ -301,6 +303,8 @@ export function novedadesFrenteAlAnterior(
   anterior: Plan | null,
   /** Filas que el llamador ya ha enseñado por su cuenta y no quiere repetidas. */
   omitir: readonly string[] = [],
+  /** Con la frase de venta de cada fila, donde la tenga (la tarjeta de /precios). */
+  paraVender = false,
 ): string[] {
   if (!anterior) return [];
   const nuevas: string[] = [];
@@ -310,9 +314,10 @@ export function novedadesFrenteAlAnterior(
       const antes = fila.valor(anterior);
       const ahora = fila.valor(plan);
       // «no» o «complemento» (texto) → incluido.
-      if (antes.tipo !== 'si' && ahora.tipo === 'si') nuevas.push(fila.nombre);
+      const venta = paraVender ? fila.venta?.(plan) : undefined;
+      if (antes.tipo !== 'si' && ahora.tipo === 'si') nuevas.push(venta ?? fila.nombre);
       if (antes.tipo === 'texto' && ahora.tipo === 'texto' && antes.texto !== ahora.texto) {
-        nuevas.push(`${fila.nombre}: ${ahora.texto.toLowerCase()}`);
+        nuevas.push(venta ?? `${fila.nombre}: ${ahora.texto.toLowerCase()}`);
       }
     }
   }
