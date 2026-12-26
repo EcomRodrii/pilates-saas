@@ -57,8 +57,17 @@ test('con todas marcadas «Vino» tampoco se cancela', async () => {
 
 test('por debajo del mínimo se cancela: ni la espera, ni lo pendiente, ni lo cancelado cuentan', async () => {
   assert.deepEqual(await barrer(escenario([
-    reserva('r1', 'CONFIRMADA'), reserva('r2', 'ASISTIDA'), reserva('r3', 'LISTA_ESPERA'), reserva('r4', 'PENDIENTE_APROBACION'), reserva('r5', 'CANCELADA'),
+    reserva('r1', 'CONFIRMADA'), reserva('r2', 'CONFIRMADA'), reserva('r3', 'LISTA_ESPERA'), reserva('r4', 'PENDIENTE_APROBACION'), reserva('r5', 'CANCELADA'),
   ])), ['c1']);
+});
+
+test('por debajo del mínimo, pero con alguien ya en la sala: no se cancela sola', async () => {
+  // Se quedaría fuera, sin aviso y con la sesión gastada: su reserva seguiría «asistida» en una clase cancelada.
+  assert.deepEqual(await barrer(escenario([reserva('r1', 'ASISTIDA'), reserva('r2', 'CONFIRMADA')])), []);
+  // Y no protege a otra clase del mismo barrido.
+  const dos = escenario([reserva('r1', 'ASISTIDA'), reserva('r2', 'CONFIRMADA', 'c2')]);
+  dos.sesiones.push({ ...dos.sesiones[0], id: 'c2' });
+  assert.deepEqual(await barrer(dos), ['c2']);
 });
 
 test('si no se pueden leer las reservas, no se cancela ninguna clase: falla y se reintenta en el siguiente barrido', async () => {

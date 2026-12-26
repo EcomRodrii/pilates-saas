@@ -73,20 +73,25 @@ export async function cancelarSesionesPorMinimoNoAlcanzado(
   // ⚠️ ASISTIDA cuenta: se pasa lista desde una hora antes, y sin ella una clase con su mínimo cubierto se
   // cancelaba con la gente ya dentro (I-090). Y si la lectura falla no hay recuento: con «nadie apuntado» se
   // cancelarían todas.
-  const { data: apuntadas, error: errApuntadas } = await fetchAllRows<{ sesion_id: string }>(
+  const { data: apuntadas, error: errApuntadas } = await fetchAllRows<{ sesion_id: string; estado: string }>(
     '(global)', 'reservas',
-    (from, to) => admin.from('reservas').select('sesion_id')
+    (from, to) => admin.from('reservas').select('sesion_id, estado')
       .in('sesion_id', aRevisar.map(({ s }) => s.id))
       .in('estado', ['CONFIRMADA', 'ASISTIDA']).order('id').range(from, to),
   );
   if (errApuntadas) throw new Error(errApuntadas.message);
   const apuntadasPorSesion = new Map<string, number>();
+  // Con alguien ya en la sala no la cancela un automatismo, aunque no llegue al mínimo: se quedaría fuera, sin aviso y
+  // con la sesión gastada. Lo decide el estudio, que al cancelarla corrige también las asistencias.
+  const conAlguienDentro = new Set<string>();
   for (const r of apuntadas) {
+    if (r.estado === 'ASISTIDA') conAlguienDentro.add(r.sesion_id);
     apuntadasPorSesion.set(r.sesion_id, (apuntadasPorSesion.get(r.sesion_id) ?? 0) + 1);
   }
 
   let canceladas = 0;
   for (const { s, minimo } of aRevisar) {
+    if (conAlguienDentro.has(s.id)) continue;
     if (debeCancelarPorMinimoNoAlcanzado(apuntadasPorSesion.get(s.id) ?? 0, minimo)) {
       await cancelar({ studioId: s.studio_id, sesionId: s.id });
       canceladas++;
