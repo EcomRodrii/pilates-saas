@@ -322,9 +322,9 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
 
   // Prueba terminada: la pantalla de bloqueo, con el marco de la de Shopify (#2958). Solo en la pantalla
   // suelta: dentro de Configuración el estudio no está bloqueado y se enseña el selector de siempre.
-  const bloqueo = !embebida && !cargando && !yaPaga && !gratis && pruebaAgotada;
-
+  // Con impago definitivo no se contrata (Stripe ya tiene la suscripción): ni selector ni marco de prueba, solo «Ver mis facturas».
   const impago = textosImpago(estado);
+  const bloqueo = !embebida && !cargando && !yaPaga && !gratis && !impago && pruebaAgotada;
 
   const textoEstado = gratis
     ? 'Gratis mientras tu estudio crece. Cuando pase de los límites, eliges cómo seguir en un momento.'
@@ -658,14 +658,14 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
             </>);
             return bloqueo ? (
               <PantallaBloqueo
-                titulo={impago?.titulo ?? 'Tu prueba ha terminado'}
-                frase={impago?.frase ?? 'Tus datos están intactos: no se ha borrado nada. Elige un plan y sigues justo donde lo dejaste.'}
-                pildoras={impago ? [] : ['Sin permanencia', 'Cancela cuando quieras']}
+                titulo="Tu prueba ha terminado"
+                frase="Tus datos están intactos: no se ha borrado nada. Elige un plan y sigues justo donde lo dejaste."
+                pildoras={['Sin permanencia', 'Cancela cuando quieras']}
                 anclaPlanes="planes"
               >{elegirPlan}</PantallaBloqueo>
             ) : (<>
               <UsoDelPlan estado={estado} className="mb-4 rounded-xl border border-border bg-card px-4 py-3" />
-              {elegirPlan}
+              {!impago && elegirPlan}
             </>);
             })()}
             <div id="planes" className="scroll-mt-6" />
