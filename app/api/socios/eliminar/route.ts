@@ -223,16 +223,28 @@ async function borrarClienteStripe(
   if (!cuenta) return pendiente('El estudio no tiene cuenta de Stripe conectada', null);
 
   const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
+  // Un «no existe» al borrar no prueba nada por sí solo: solo cuenta como borrado
+  // si Stripe lo devuelve como borrado en esa misma cuenta.
+  let sinConfirmar = false;
   const r = await conReintentos(async () => {
     try {
-      await stripe.customers.del(customerId, { stripeAccount: cuenta });
+      await stripe.customers.del(customerId, undefined, { stripeAccount: cuenta });
     } catch (e) {
       if (!stripeYaNoExiste(e)) throw e;
+      try {
+        const c = await stripe.customers.retrieve(customerId, undefined, { stripeAccount: cuenta });
+        sinConfirmar = !('deleted' in c && c.deleted);
+      } catch (e2) {
+        if (!stripeYaNoExiste(e2)) throw e2;
+        sinConfirmar = true;
+      }
     }
   });
   if (!r.ok) {
     console.error('[socios/eliminar] no se pudo borrar el cliente de Stripe', r.error);
     return pendiente(`Stripe: ${r.error}`, cuenta);
   }
+  // Sin cuenta anotada: el reintento preguntará en la que tenga entonces el estudio.
+  if (sinConfirmar) return pendiente('Stripe no ha podido confirmar que el cliente esté borrado', null);
   return null;
 }
