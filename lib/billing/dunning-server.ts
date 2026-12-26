@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { planificarTrasFallo, debeAutoCancelarSuscripcion, type PlanReintento } from './dunning.ts';
+import { esReciboDeDiferencia, aplicarVueltaDePlan } from './volver-plan-anterior.ts';
 import { enviarEmailImpago } from '../emails/impago-server.ts';
 import { penalizacionDelRecibo } from './penalizacion-aprobar-reglas.ts';
 import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
@@ -144,7 +145,19 @@ export async function registrarFalloCobro(params: {
   // idempotente de verdad: el UPDATE va condicionado a `estado = 'ACTIVA'`,
   // así que un reintento del webhook/cron sobre un recibo ya FALLIDO es un
   // no-op silencioso, nunca un segundo efecto ni un error.
-  if (debeAutoCancelarSuscripcion(plan, rec.suscripcion_id)) {
+  // La diferencia de un cambio de plan no es la cuota: el periodo ya está pagado. Vuelve a su plan anterior.
+  let cancelarPorImpago = debeAutoCancelarSuscripcion(plan, rec.suscripcion_id);
+  if (cancelarPorImpago && esReciboDeDiferencia(rec.id)) {
+    const vuelta = await aplicarVueltaDePlan(admin, { studioId, reciboId });
+    if (vuelta.que !== 'impago_normal') cancelarPorImpago = false;
+    if (vuelta.que === 'revisar') {
+      Sentry.captureException(new Error(`No se ha podido volver al plan anterior: ${vuelta.motivo}`), {
+        level: 'error', tags: { area: 'cobros', tipo: 'dunning' }, extra: { reciboId, suscripcionId: rec.suscripcion_id },
+      });
+    }
+    if (vuelta.que === 'vuelto') rec.concepto = `${rec.concepto} (se mantiene el plan anterior)`;
+  }
+  if (cancelarPorImpago) {
     // supabase-js NO lanza ante un 5xx de PostgREST: devuelve `{ error }`. Con solo
     // el try/catch, un fallo aquí dejaba la suscripción ACTIVA con el recibo ya
     // FALLIDO y no avisaba a nadie.

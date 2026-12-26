@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIAS_PARA_RENOVAR_PLAZA_FIJA, textoPlazaFijaSinCuota } from './plazas-fijas-sin-cuota.ts';
+import { DIAS_PARA_RENOVAR_PLAZA_FIJA, textoPlazaFijaSinCuota, avisoClaseFijaSinCuota } from './plazas-fijas-sin-cuota.ts';
 
 test('liberar: dice que se liberan, también las de estos días, y sin penalización', () => {
   const t = textoPlazaFijaSinCuota('LIBERAR', 'ahora');
@@ -50,4 +50,14 @@ test('cuota repartida: la baja al final del periodo termina la clase fija; cance
 
 test('cuota repartida con la baja ya programada: la clase fija termina en esa fecha', () => {
   assert.equal(textoPlazaFijaSinCuota('MANTENER', 'al-final', '30 abr 2027', true), 'Su clase fija termina el 30 abr 2027, con la cuota.');
+});
+
+test('el aviso de clase fija sin cuota no adelanta el fin con una baja programada', () => {
+  const conBaja = avisoClaseFijaSinCuota({ liberarDesde: '16 abr', vigenteHasta: '30 abr' });
+  assert.equal(conBaja.hasta, '30 abr');
+  assert.match(conBaja.cierre, /antes del 16 abr/);
+  assert.doesNotMatch(conBaja.cierre, /ya no está activo/);
+  const sinCuota = avisoClaseFijaSinCuota({ liberarDesde: '16 abr', vigenteHasta: null });
+  assert.equal(sinCuota.hasta, '16 abr');
+  assert.match(sinCuota.cierre, /ya no está activo/);
 });

@@ -1,3 +1,4 @@
+import { avisoClaseFijaSinCuota } from '../plazas-fijas-sin-cuota.ts';
 import { escaparLike } from '../escapar-like.ts';
 // ─────────────────────────────────────────────────────────────────────────────
 // Notification Engine — emisores de dominio (server-only).
@@ -131,7 +132,7 @@ export async function emitirReservaAbandonada(
 // clase ya ha empezado", esta es "no aceptaste la plaza liberada a tiempo").
 export async function emitirReservaCancelada(
   admin: SupabaseClient,
-  p: { studioId: string; sesionId: string; socioId: string; reservaId: string; motivo?: 'rechazada' | 'expirada' | 'oferta_caducada' | 'plaza_ya_ocupada' | 'clase_ya_empezada' | 'clase_cancelada' | 'limite_semanal_propio' | 'limite_mensual_propio' | 'conflicto_horario_propio' | 'sin_entitlement_propio' | 'baja_cuota' },
+  p: { studioId: string; sesionId: string; socioId: string; reservaId: string; motivo?: 'rechazada' | 'expirada' | 'oferta_caducada' | 'plaza_ya_ocupada' | 'clase_ya_empezada' | 'clase_cancelada' | 'limite_semanal_propio' | 'limite_mensual_propio' | 'conflicto_horario_propio' | 'sin_entitlement_propio' | 'baja_cuota' | 'cambio_sin_pago' },
 ): Promise<void> {
   try {
     const ctx = await ctxSesion(admin, p.studioId, p.sesionId);
@@ -175,7 +176,9 @@ export async function emitirReservaCancelada(
                       // Baja efectiva: la clase era para después del último día de su cuota.
                       : p.motivo === 'baja_cuota'
                         ? ' Tu cuota está dada de baja y no cubre esta clase. Si tienes un bono, puedes volver a reservarla.'
-                        : '';
+                        : p.motivo === 'cambio_sin_pago'
+                          ? ' No se pudo cobrar el cambio de plan: vuelves a tu plan anterior, y esta clase no entra en él.'
+                          : '';
     await publish({
       type: EVENTOS.RESERVA_CANCELADA, studioId: p.studioId,
       data: { ...ctx, socioId: p.socioId, motivoTexto },
@@ -303,15 +306,17 @@ export async function emitirClaseFijaTerminaPronto(
 // tenga un interruptor más: si apagó «Tu clase fija termina pronto», tampoco recibe este. Un aviso por alumna y día.
 export async function emitirPlazaFijaSinCuota(
   admin: SupabaseClient,
-  p: { studioId: string; socioId: string; nombre: string; liberarDesde: string },
+  p: { studioId: string; socioId: string; nombre: string; liberarDesde: string; vigenteHasta: string | null },
 ): Promise<void> {
   try {
     const { data: studio } = await admin.from('studios').select('slug').eq('id', p.studioId).maybeSingle();
+    const fecha = (iso: string) => fechaCortaEstudio(new Date(`${iso}T12:00:00Z`));
+    const texto = avisoClaseFijaSinCuota({ liberarDesde: fecha(p.liberarDesde), vigenteHasta: p.vigenteHasta ? fecha(p.vigenteHasta) : null });
     await publish({
       type: EVENTOS.CLASE_FIJA_TERMINA_PRONTO, studioId: p.studioId,
       data: {
-        socioId: p.socioId, nombre: p.nombre, hasta: fechaCortaEstudio(new Date(`${p.liberarDesde}T12:00:00Z`)), slug: (studio?.slug as string | null) ?? '',
-        cierre: 'Tu plan ya no está activo: si lo renuevas antes, la conservas; si no, se cancelan sus clases, sin penalización.',
+        socioId: p.socioId, nombre: p.nombre, hasta: texto.hasta, slug: (studio?.slug as string | null) ?? '',
+        cierre: texto.cierre,
         destino: 'mis-clases',
       },
       resource: { type: 'socio', id: p.socioId },
@@ -476,6 +481,30 @@ export async function emitirPagoSinEntregar(
 }
 
 /** Recordatorio opcional, activado por cada estudio desde Automatizaciones. */
+// Una diferencia fallida devolvió a alguien a una tarifa que ya estaba completa: lo pagado manda, el estudio se entera.
+export async function emitirCupoSuperado(
+  admin: SupabaseClient, p: { studioId: string; reciboId: string },
+): Promise<void> {
+  try {
+    const { data: rec } = await admin.from('recibos').select('suscripcion_id').eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
+    const { data: sus } = await admin.from('suscripciones').select('socio_id, plan_id')
+      .eq('id', (rec?.suscripcion_id as string | null) ?? '').eq('studio_id', p.studioId).maybeSingle();
+    const { data: socio } = await admin.from('socios').select('nombre, apellidos').eq('id', (sus?.socio_id as string | null) ?? '').maybeSingle();
+    const { data: plan } = await admin.from('planes_tarifa').select('nombre').eq('id', (sus?.plan_id as string | null) ?? '').maybeSingle();
+    await publish({
+      type: EVENTOS.CUPO_SUPERADO, studioId: p.studioId,
+      data: {
+        nombre: `${socio?.nombre ?? ''} ${socio?.apellidos ?? ''}`.trim() || 'un cliente',
+        tarifa: (plan?.nombre as string | null) ?? 'su tarifa anterior',
+      },
+      resource: { type: 'recibo', id: p.reciboId },
+      dedupKey: `cupo-superado:${p.reciboId}`,
+    });
+  } catch (err) {
+    console.error('[notifications] emitirCupoSuperado:', err instanceof Error ? err.message : err);
+  }
+}
+
 export async function emitirRecordatorioPagoMensual(
   admin: SupabaseClient,
   p: ParamsRecordatorioPagoMensual,

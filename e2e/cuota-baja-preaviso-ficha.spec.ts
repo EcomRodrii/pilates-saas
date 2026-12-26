@@ -56,6 +56,7 @@ async function montar(page: Page, preaviso: number | null, respuesta: unknown) {
     acciones.push(`${cuerpo.accion}:${cuerpo.suscripcionId}`);
     return json(r, cuerpo.accion === 'confirmar' ? { ...(respuesta as object), confirmada: true } : respuesta);
   });
+  await page.route((u) => u.pathname === '/api/suscripciones/baja-reservas', (r) => json(r, { reservas: [{ inicio: '2027-03-02T09:00:00Z', claseFija: false }] }));
   await page.goto('/clientas/soc-1');
   await expect(page.getByText('Ana Gil')).toBeVisible({ timeout: 30_000 });
   return { acciones, escriturasDirectas };
@@ -73,6 +74,8 @@ test('en plazo: enseña plazo, fecha efectiva y último cobro ANTES de confirmar
   expect(acciones).toEqual(['previsualizar:sus-1']);
   expect(escriturasDirectas).toHaveLength(0);
 
+  // I-025: lo que queda reservado después se ve antes de confirmar.
+  await expect(dialogo).toContainText('Reservas después de esa fecha: 1');
   await dialogo.getByRole('button', { name: /^Dar de baja el 31/ }).click();
   await expect.poll(() => acciones.length, { timeout: 10_000 }).toBe(2);
   expect(acciones[1]).toBe('confirmar:sus-1');

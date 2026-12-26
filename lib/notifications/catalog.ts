@@ -159,6 +159,7 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.PAGO_FALLIDO]:          { category: 'pagos',    priority: 'ALTA',   canales: ['PUSH'], audiencia: 'mostrador-y-socia' },
   // CRITICA: es dinero cobrado sin entregar; apagar los avisos de pagos no puede esconderlo.
   [EVENTOS.PAGO_SIN_ENTREGAR]:     { category: 'pagos',    priority: 'CRITICA',  canales: ['PUSH'], audiencia: 'mostrador' },
+  [EVENTOS.CUPO_SUPERADO]:         { category: 'pagos',    priority: 'ALTA',    canales: ['PUSH'], audiencia: 'mostrador' },
   [EVENTOS.PAGO_MENSUAL_PENDIENTE]: { category: 'pagos',   priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
   [EVENTOS.PAGO_REALIZADO]:        { category: 'pagos',    priority: 'BAJA',   canales: [],       audiencia: 'socia-del-evento' },
   // Solo in-app a propósito: el canal que importa aquí es el toast+sonido en
@@ -836,6 +837,11 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     // Vale también para un cargo que sobra: no empuja a devolver sin mirar antes si es el único.
     title: 'Cobro por revisar',
     body: 'Se han cobrado {importe} por {concepto}. Antes de aplicarlo o devolverlo, comprueba en Cobros si ya estaba cobrado o entregado.{referencia}',
+    deepLink: () => `/cobros`,
+  }),
+  ...paraRoles(EVENTOS.CUPO_SUPERADO, ROLES_POR_AUDIENCIA.mostrador, {
+    title: 'Una tarifa ha quedado por encima de su cupo',
+    body: 'No se pudo cobrar un cambio de plan y {nombre} vuelve a {tarifa}, que ya estaba completa. No se venden altas nuevas mientras siga así y nadie pierde su reserva.',
     deepLink: () => `/cobros`,
   }),
   // Pago fallido → dueña, mostrador y socia (mismo evento, textos por rol)

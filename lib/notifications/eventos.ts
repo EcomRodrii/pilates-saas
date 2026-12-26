@@ -87,6 +87,7 @@ export const EVENTOS = {
   // Una compra online cobrada que no se ha podido entregar (p. ej. una segunda cuota pagada en otra pestaña). El
   // estudio decide qué hacer con el dinero: Tentare no devuelve nada solo.
   PAGO_SIN_ENTREGAR: 'pago.sin_entregar',
+  CUPO_SUPERADO: 'tarifa.cupo_superado',
   PAGO_MENSUAL_PENDIENTE: 'pago.mensual_pendiente',
   // Mismo hecho que PAGO_REALIZADO (mismo recibo, mismo publish desde
   // emitirPagoRealizado), pero PAGO_REALIZADO es BAJA/sin canales porque su
