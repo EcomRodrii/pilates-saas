@@ -5,6 +5,7 @@ import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from '@stri
 import { Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { codigoDeError, resumenMetodos, SIN_STRIPE_JS } from '@/lib/student/diagnostico-wallet';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
+import { desenlaceDeErrorDePago, estadoTrasError, MENSAJE_PAGO_CERRADO } from '@/lib/billing/error-de-pago';
 
 // Apple Pay / Google Pay con UN toque desde la pantalla «Reserva», como la referencia.
 //
@@ -108,11 +109,17 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
         confirmParams: { return_url: window.location.href },
         redirect: 'if_required',
       });
-      if (error) { onFallo(error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      // Con error también puede estar pagado (la misma compra, desde otra pestaña): se mira cómo quedó el cobro.
+      const quedo = error ? await estadoTrasError(stripe, cobro.clientSecret, error) : paymentIntent?.status;
       // Solo «cobrado» o «en proceso» es un pago: con cualquier otra cosa no se le dice que ha pagado.
-      if (paymentIntent?.status !== 'succeeded' && paymentIntent?.status !== 'processing') { onFallo('El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      if (quedo !== 'succeeded' && quedo !== 'processing') {
+        onFallo(!error ? 'El pago no se ha completado. No te hemos cobrado nada.'
+          : desenlaceDeErrorDePago(quedo) === 'cerrado' ? MENSAJE_PAGO_CERRADO
+          : error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.');
+        return;
+      }
       const pi = piDeClientSecret(cobro.clientSecret);
-      if (pi) onPagado(pi, paymentIntent.status === 'succeeded');
+      if (pi) onPagado(pi, quedo === 'succeeded');
       else onFallo('Tu pago está hecho y la plaza se está confirmando: no vuelvas a pagar.');
     } catch {
       onFallo('El pago no se ha completado. Si ves el cargo, escribe al estudio: no vuelvas a pagar.');

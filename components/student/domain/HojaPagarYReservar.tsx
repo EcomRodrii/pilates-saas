@@ -18,6 +18,7 @@ import { diagnosticoPermitido } from '@/lib/student/diagnostico-wallet';
 import { TarjetaEnLaReserva, type PuenteDeTarjeta } from '@/components/student/domain/TarjetaEnLaReserva';
 import { TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
+import { desenlaceDeErrorDePago, estadoTrasError, MENSAJE_PAGO_CERRADO } from '@/lib/billing/error-de-pago';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import type { OpcionDeClase } from '@/lib/reservar/opciones-de-clase';
 import type { PlanTarifa } from '@/lib/types';
@@ -404,10 +405,17 @@ export function HojaPagarYReservar({
         new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error('sin respuesta')), 90_000); }),
       ]).finally(() => clearTimeout(reloj));
       if (!viva.current) return;
-      if (r.error) { setFallo(r.error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.'); return; }
-      if (r.paymentIntent?.status !== 'succeeded' && r.paymentIntent?.status !== 'processing') { setFallo('El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      // Con error también puede estar pagado (la misma compra, desde otra pestaña): se mira cómo quedó el cobro.
+      const quedo = r.error ? await estadoTrasError(t.stripe, cobro.clientSecret, r.error) : r.paymentIntent?.status;
+      if (!viva.current) return;
+      if (quedo !== 'succeeded' && quedo !== 'processing') {
+        setFallo(!r.error ? 'El pago no se ha completado. No te hemos cobrado nada.'
+          : desenlaceDeErrorDePago(quedo) === 'cerrado' ? MENSAJE_PAGO_CERRADO
+          : r.error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.');
+        return;
+      }
       const pi = piDeClientSecret(cobro.clientSecret);
-      setCobrado(r.paymentIntent.status === 'succeeded');
+      setCobrado(quedo === 'succeeded');
       if (espera) void apuntar(pi);
       else if (pi) void confirmar(pi);
       else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
