@@ -329,7 +329,7 @@ const articulo: Articulo = {
         },
         {
           t: 'llamada',
-          texto: 'Con el nombre elegido, tus clientes reservan desde el móvil e instalan la app de tu estudio con tu nombre y tu icono.',
+          texto: 'Con el nombre elegido, tus clientes reservan desde el móvil e instalan la app de tu estudio con tu nombre y tu icono. Viene con el [programa de gestión para estudios de pilates](/soluciones/programa-de-gestion-para-estudio-de-pilates), junto al horario, los bonos y los cobros.',
         },
       ],
     },

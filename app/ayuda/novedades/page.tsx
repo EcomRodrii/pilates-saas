@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { compararVersiones } from '@/lib/utils';
 import { PageShell } from '@/components/recursos/PageShell';
@@ -7,6 +9,8 @@ import { AyudaMarco } from '@/components/ayuda/AyudaMarco';
 import { ListaNovedades, type VersionNovedad } from '@/components/ayuda/lista-novedades';
 import { BannerEdicion } from '@/components/edicion/banner-edicion';
 import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { EDICION } from '@/lib/edicion/invierno-26';
+import { VARIABLE_APROBADAS, aprobadasDe, edicionesPublicadas } from '@/lib/editions/publicacion';
 import { IMAGEN_COMPARTIR } from '@/lib/seo/compartir';
 import { urlDe } from '@/lib/seo/paginas';
 
@@ -26,7 +30,14 @@ export const metadata: Metadata = {
 // es pública (sin sesión), así que lee en el servidor con el cliente admin, igual que app/sitemap.ts.
 export const revalidate = 300;
 
+/** La última edición abierta, si no es la del banner. Sin aprobar no sale: su enlace llevaría a una página que no existe. */
+function edicionNueva() {
+  const ultima = edicionesPublicadas(Date.now(), aprobadasDe(process.env[VARIABLE_APROBADAS]))[0];
+  return ultima && ultima.ruta !== EDICION.ruta ? ultima : null;
+}
+
 export default async function NovedadesPage() {
+  const nueva = edicionNueva();
   const admin = getSupabaseAdmin();
   let versiones: VersionNovedad[] = [];
   if (admin) {
@@ -51,6 +62,12 @@ export default async function NovedadesPage() {
       <AyudaMarco ancho={1024}>
         <p className="nv-sobre">Novedades</p>
         <h1 className="nv-h1">Lo nuevo en Tentare</h1>
+        {nueva && (
+          <Link href={nueva.ruta} className="nv-nueva">
+            <span><strong>{nueva.marca} {nueva.periodo}</strong> {nueva.lema}</span>
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        )}
         <BannerEdicion className="nv-edicion" />
         {versiones.length === 0
           ? <p className="ay-intro" style={{ marginTop: 40 }}>Todavía no hay versiones publicadas.</p>

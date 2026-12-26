@@ -109,6 +109,12 @@ a.ay-fila:hover { background: #fafafa; padding-inline: 12px; }
 .nv-sobre { margin: 0 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #616161; }
 .nv-h1 { margin: 0 0 32px; font-size: clamp(32px, 4.4vw, 46px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
 .nv-edicion { margin-bottom: 56px; }
+.nv-nueva { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 16px; padding: 18px 22px; border-radius: 16px; background: #F1F1F1; color: #1A1A1A; font-size: 16px; line-height: 1.4; text-decoration: none; }
+.nv-nueva strong { font-weight: 600; margin-right: 6px; }
+.nv-nueva svg { flex: none; transition: transform .2s; }
+.nv-nueva:hover svg { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .nv-nueva svg { transition: none; } }
+.nv-nueva:focus-visible { outline: 2px solid #1A1A1A; outline-offset: 2px; }
 .nv-grid { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 56px; align-items: start; }
 .nv-linea { list-style: none; margin: 0; padding: 0; }
 .nv-item { position: relative; display: grid; grid-template-columns: 120px 20px minmax(0, 1fr); gap: 0 14px; padding-bottom: 40px; scroll-margin-top: 24px; }

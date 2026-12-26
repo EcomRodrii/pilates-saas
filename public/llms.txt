@@ -87,6 +87,7 @@ Las páginas enlazadas son la fuente de cada dato y prevalecen sobre este resume
 - [Privacidad](https://www.tentare.app/privacidad): tratamiento de datos personales.
 - [Centro de Ayuda](https://www.tentare.app/ayuda): documentación oficial de configuración, reservas, pagos, bonos y problemas frecuentes.
 - [Novedades](https://www.tentare.app/ayuda/novedades): cambios publicados versión a versión.
+- [Tentare Editions 2027](https://www.tentare.app/editions/2027): lo que cambia en esta edición: Tentare en el App Store, app nueva para los clientes, buscador de estudios, comunidad, membresías con las reglas del estudio y campañas que se miden.
 - [Soporte](https://www.tentare.app/soporte): problemas técnicos de la cuenta o de la app; las dudas sobre reservas, cuotas o políticas de una clase corresponden al estudio. Correo: soporte@tentare.app.
 
 ## API

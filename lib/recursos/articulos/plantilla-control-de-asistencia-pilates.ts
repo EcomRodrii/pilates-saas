@@ -185,7 +185,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'En ese punto, un programa hace lo mismo sin que lo teclees. Tentare, por ejemplo, tiene [check-in y control de asistencia](/funcionalidades/control-de-asistencia), bonos con caducidad y lista de espera automática, y tus clientes reservan y cancelan solas desde el móvil. Si ya tienes a tus clientes en esta plantilla, su importador lee Excel. Tentare es gratis hasta 150 reservas en los últimos 30 días; y si prefieres otras herramientas sin coste, mira qué más puedes montar con [software de pilates gratis](/recursos/software-pilates-gratis).',
+            'En ese punto, un [programa de gestión para estudios de pilates](/soluciones/programa-de-gestion-para-estudio-de-pilates) hace lo mismo sin que lo teclees. Tentare, por ejemplo, tiene [check-in y control de asistencia](/funcionalidades/control-de-asistencia), bonos con caducidad y lista de espera automática, y tus clientes reservan y cancelan solas desde el móvil. Si ya tienes a tus clientes en esta plantilla, su importador lee Excel. Tentare es gratis hasta 150 reservas en los últimos 30 días; y si prefieres otras herramientas sin coste, mira qué más puedes montar con [software de pilates gratis](/recursos/software-pilates-gratis).',
         },
       ],
     },
