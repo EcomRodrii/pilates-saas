@@ -79,8 +79,8 @@ async function componerImagenes() {
   // Las esquinas las redondea iOS: si el dibujo las trae, asoman en la App Store.
   if (!/^<svg [^>]*width="1024" height="1024"/.test(svg) || /<rect [^>]*rx=/.test(svg)) throw new Error('El icono de Manager ha cambiado de forma.');
   const fuente = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
-  // Sin el navegador de Playwright descargado, vale el Chrome del Mac.
-  const navegador = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
+  // Sin el navegador de Playwright descargado, vale el Chrome del Mac; sin GPU, que con ella el borde sale dentado.
+  const navegador = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome', args: ['--disable-gpu'] }));
   try {
     const pagina = await navegador.newPage();
     const componer = async (lado, fondo, tam, esquina) => {

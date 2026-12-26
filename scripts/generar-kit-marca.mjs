@@ -58,12 +58,14 @@ escribe('favicon/tentare-favicon-placa.svg', placa('#FFFFFF', 'color', 0.84));
 
 for (const producto of ['core', 'manager', 'network']) {
   const base = `productos/${producto}/tentare-${producto}`;
+  // Manager es verde azulado, para no confundir su icono con el de «Tentare», la app de la alumna.
+  const color = producto === 'manager' ? 'manager' : 'color';
   for (const formato of ['horizontal', 'vertical']) {
-    escribe(`${base}-${formato}.svg`, svgMarca(formato, 'color', producto, `${producto}-${formato}`));
+    escribe(`${base}-${formato}.svg`, svgMarca(formato, color, producto, `${producto}-${formato}`));
     escribe(`${base}-${formato}-tinta.svg`, svgMarca(formato, 'tinta', producto, `${producto}-${formato}-tinta`));
   }
-  escribe(`${base}-isotipo.svg`, svgMarca('isotipo', 'color', undefined, `${producto}-isotipo`));
-  escribe(`${base}-icono-app.svg`, placa('#FFFFFF', 'color', 0.72, 224, producto));
+  escribe(`${base}-isotipo.svg`, svgMarca('isotipo', color, undefined, `${producto}-isotipo`));
+  escribe(`${base}-icono-app.svg`, placa('#FFFFFF', color, 0.72, 224, producto));
 }
 
 console.log('docs/marca regenerado');
