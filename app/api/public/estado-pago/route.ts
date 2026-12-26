@@ -113,7 +113,7 @@ export async function GET(req: NextRequest) {
       // SU recibo, de ESTE estudio. Lo de otra socia o inexistente: la respuesta neutra.
       const { data: r } = await admin
         .from('recibos')
-        .select('estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, es_renovacion, suscripcion_id')
+        .select('estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, es_renovacion, suscripcion_id, entrega_aplicada')
         .eq('id', reciboIdParam)
         .eq('studio_id', studioIdParam)
         .eq('socio_id', socioId)
@@ -125,7 +125,9 @@ export async function GET(req: NextRequest) {
         reembolsoSolicitadoEn: (r.reembolso_solicitado_en as string | null) ?? null,
       });
       let renovadoHasta: string | null = null;
-      if (situacion === 'COBRADO' && r.es_renovacion === true && r.suscripcion_id) {
+      // I-049: la fecha solo cuando la renovación consta APLICADA (se anota después de escribirla). Antes de eso, o si
+      // no se aplicó, `fecha_fin` sigue siendo la anterior: «pagado», sin fecha.
+      if (situacion === 'COBRADO' && r.es_renovacion === true && r.suscripcion_id && r.entrega_aplicada === true) {
         const { data: sus } = await admin.from('suscripciones').select('fecha_fin')
           .eq('id', r.suscripcion_id as string).eq('studio_id', studioIdParam).eq('socio_id', socioId).maybeSingle();
         renovadoHasta = (sus?.fecha_fin as string | null | undefined) ?? null;
