@@ -954,7 +954,7 @@ export const PAGINAS: PaginaSeo[] = [
     etiqueta: 'Tentare Editions 2027',
     prioridad: 0.7,
     changeFrequency: 'monthly',
-    actualizado: '2027-01-01',
+    actualizado: '2026-12-26',
     relacionadas: ['/editions', '/ayuda/novedades'],
   },
   {
