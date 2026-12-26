@@ -83,7 +83,7 @@ test.describe('Averías de máquina: se ven al entrar', () => {
 
     // Llega en la 2ª ola: hay un instante de «No hay averías activas» antes.
     // Se espera la avería, nunca se aserta la ausencia del vacío.
-    await expect(page.getByText('Sala Reformer — Muelle roto')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Sala Reformer: Muelle roto')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/sin fecha de arreglo/)).toBeVisible();
     await expect(page.getByText('No hay averías activas.')).toHaveCount(0);
 
@@ -94,7 +94,7 @@ test.describe('Averías de máquina: se ven al entrar', () => {
 
   test('«Marcar arreglada» cierra ESA avería: el PATCH lleva el id que vino de la base de datos', async ({ page }) => {
     const { patches } = await montar(page);
-    await expect(page.getByText('Sala Reformer — Muelle roto')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Sala Reformer: Muelle roto')).toBeVisible({ timeout: 15_000 });
 
     await page.getByRole('button', { name: 'Marcar arreglada' }).click();
 

@@ -70,7 +70,7 @@ type EnlaceScope = 'disponibilidad' | 'reportar_baja';
 const TEXTOS_ENLACE: Record<EnlaceScope, { titulo: string; explicacion: string; whatsapp: string; menu: string }> = {
   disponibilidad: {
     titulo: 'Enlace de disponibilidad',
-    explicacion: 'Lo abre en el móvil y marca cuándo puede cubrir clases en unos segundos — sin descargar nada ni crear cuenta.',
+    explicacion: 'Lo abre en el móvil y marca cuándo puede cubrir clases en unos segundos, sin descargar nada ni crear cuenta.',
     whatsapp: 'marca aquí tu disponibilidad para cubrir clases (30 seg, sin instalar nada):',
     menu: 'Enlace de disponibilidad',
   },
@@ -94,8 +94,8 @@ const labelCls = 'text-[12px] font-semibold text-foreground block mb-1.5';
 const ROL_DESC: Record<Rol, string> = {
   PROPIETARIO: 'Acceso total: negocio, marketing, automatizaciones y equipo.',
   MANAGER: 'Lleva el día a día de la sede: horario, clientes, lista de espera, sustituciones y equipo. No ve facturación, informes de ingresos ni ajustes del negocio, y no puede dar acceso de propietario.',
-  RECEPCION: 'Reservas, clientes, cobros y caja — sin acceso a marketing, informes ni ajustes del negocio.',
-  INSTRUCTOR: 'Calendario, citas (sin precios), miembros, oferta digital, comunidad y mensajería — sin datos de facturación.',
+  RECEPCION: 'Reservas, clientes, cobros y caja, sin acceso a marketing, informes ni ajustes del negocio.',
+  INSTRUCTOR: 'Calendario, citas (sin precios), miembros, oferta digital, comunidad y mensajería, sin datos de facturación.',
 };
 
 // `tempId` es el id que usará la ficha si es de alta: se genera al abrir el
@@ -488,11 +488,11 @@ export default function EquipoPage() {
         showToast(`${deBaja.nombre} vuelve a estar en tu equipo, con su historial`);
       } else if (fields.email && invitarAhora) {
         const inv = await invitarAlEquipo(deBaja?.id ?? form.tempId);
-        if ('ok' in inv) showToast(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo — invitación enviada a ${fields.email}`);
+        if ('ok' in inv) showToast(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo: invitación enviada a ${fields.email}`);
         // Medio fallo: la ficha sí, la invitación no. Hay algo que hacer: en rojo.
         else showToastError(`${deBaja?.nombre ?? fields.nombre} ya está en tu equipo, pero la invitación no salió: ${inv.error}`);
       } else if (fields.email) {
-        showToast(`${fields.nombre} ya está en tu equipo — todavía sin invitar`);
+        showToast(`${fields.nombre} ya está en tu equipo: todavía sin invitar`);
       } else {
         showToast(`${fields.nombre} ya está en tu equipo`);
       }
@@ -512,8 +512,8 @@ export default function EquipoPage() {
       const horasAnteriores = horasContrato[editId] ?? null;
       const horasNuevas = horasContratoInput.trim() === '' ? null : Number(horasContratoInput);
       let mensaje = !reinicia ? 'Cambios guardados'
-        : !fields.email ? `Cambios guardados — ${fields.nombre} se ha quedado sin acceso hasta que le pongas un correo`
-          : `Cambios guardados — ${fields.nombre} tendrá que entrar con ${fields.email}: envíale la invitación`;
+        : !fields.email ? `Cambios guardados: ${fields.nombre} se ha quedado sin acceso hasta que le pongas un correo`
+          : `Cambios guardados: ${fields.nombre} tendrá que entrar con ${fields.email}: envíale la invitación`;
       // Tarifa y horas viven en la misma fila, así que van en la MISMA llamada:
       // dos PATCH seguidos sobre `instructor_tarifas` se pisan el uno al otro
       // (el upsert manda la fila entera con lo que traiga cada uno).
@@ -896,7 +896,7 @@ export default function EquipoPage() {
               <Trash2 size={11} />Quitar foto
             </button>
           )}
-          <p className="text-[12px] leading-4 text-muted-foreground">Sube una foto de su cara — solo la cara, sin recortes raros: es la que verán los clientes y el resto del equipo.</p>
+          <p className="text-[12px] leading-4 text-muted-foreground">Sube una foto de su cara, solo la cara, sin recortes raros: es la que verán los clientes y el resto del equipo.</p>
           {errorFoto && <p className="text-[12px] text-destructive">{errorFoto}</p>}
           <Campo label="Avatar" ayuda="Si no hay foto, se usa este dibujo.">
             <div role="group" aria-label="Avatar"><AvatarPicker value={form.avatar} onChange={id => setForm(f => ({ ...f, avatar: id }))} /></div>
@@ -924,7 +924,7 @@ export default function EquipoPage() {
               <input id={`${uid}-3`} aria-label="Teléfono" className={campoCls} value={form.telefono} placeholder="+34 600 000 000" onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))} />
             </Campo>
           </div>
-          <Campo label="Sobre mí (opcional)" ayuda="Cuéntales a tus clientes quién eres — aparece en tu web pública.">
+          <Campo label="Sobre mí (opcional)" ayuda="Cuéntales a tus clientes quién eres: aparece en tu web pública.">
             <textarea
               id={`${uid}-bio`}
               aria-label="Sobre mí (opcional)"
@@ -1147,7 +1147,7 @@ export default function EquipoPage() {
               <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 p-3 mt-1">
                 <AlertTriangle size={16} className="text-warning shrink-0 mt-0.5" />
                 <p className="text-[13px] leading-relaxed text-foreground/90">
-                  <strong>{dep.alumnasCautivasCount} {dep.alumnasCautivasCount === 1 ? 'cliente asiste' : 'clientes asisten'} casi en exclusiva</strong> a las clases de {n} (el {dep.porcentajeFacturacion}% de tu facturación reciente). Al darla de baja, esa cartera queda expuesta a irse con ella — vale la pena repartir sus clases y reforzar el vínculo con el estudio antes de confirmar.
+                  <strong>{dep.alumnasCautivasCount} {dep.alumnasCautivasCount === 1 ? 'cliente asiste' : 'clientes asisten'} casi en exclusiva</strong> a las clases de {n} (el {dep.porcentajeFacturacion}% de tu facturación reciente). Al darla de baja, esa cartera queda expuesta a irse con ella: vale la pena repartir sus clases y reforzar el vínculo con el estudio antes de confirmar.
                 </p>
               </div>
             );
@@ -1935,7 +1935,7 @@ function AusenciasDialog({ instructor, onClose }: { instructor: Instructor | nul
     setGuardando(false);
     if ('error' in r) { setError(r.error); return; }
     setAviso(r.clasesAfectadas > 0
-      ? `Guardada. Ojo: ${r.clasesAfectadas} ${r.clasesAfectadas === 1 ? 'clase suya cae' : 'clases suyas caen'} en esas fechas — hay que cubrirlas.`
+      ? `Guardada. Ojo: ${r.clasesAfectadas} ${r.clasesAfectadas === 1 ? 'clase suya cae' : 'clases suyas caen'} en esas fechas: hay que cubrirlas.`
       : 'Guardada. No tiene clases en esas fechas.');
     setDesde(''); setHasta(''); setMotivo('');
     setItems(await listarAusencias(instructor.id));

@@ -80,7 +80,7 @@ test.describe('Plantillas de email: vista previa y envío de prueba', () => {
     await page.route('**/api/plantillas-email/prueba', () => { pruebaLlamada = true; });
 
     await abrirImpago(page);
-    await page.getByPlaceholder('Problema con tu pago — {estudio}').fill('Tu cuota no se ha podido cobrar');
+    await page.getByPlaceholder('Problema con tu pago: {estudio}').fill('Tu cuota no se ha podido cobrar');
 
     // El asunto viaja en la petición de vista previa sin haber pulsado nada.
     await expect

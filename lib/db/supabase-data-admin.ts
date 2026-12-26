@@ -5574,7 +5574,7 @@ export const TEXTOS_PLAZA_FIJA_ALUMNA: TextosPlazaFija = {
   sinAutorizacion: 'Esta clase necesita que el estudio te dé acceso. Escríbeles y te la abren.',
   sinCuota: 'La clase fija es para quien tiene una cuota activa que incluya esta clase. Con bono, o con una cuota repartida por actividad, resérvala clase a clase.',
   duplicada: 'Ya tienes una clase fija en ese horario',
-  sitioOcupado: 'Ese sitio ya no está libre en ese horario — contacta con el estudio',
+  sitioOcupado: 'Ese sitio ya no está libre en ese horario: contacta con el estudio',
 };
 
 // Crear o mover una plaza fija: UNA sola forma, para el panel y para la app.

@@ -223,7 +223,7 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
         abierto={eligiendo}
         titulo={aCobrar.length === 1 ? '¿Cómo te ha pagado?' : `¿Cómo te ha pagado sus ${aCobrar.length} recibos?`}
         sinEspecificar={false}
-        detalle={<>{nombre} — <span className="font-semibold text-foreground">{formatEuro(totalACobrar)}</span></>}
+        detalle={<>{nombre} · <span className="font-semibold text-foreground">{formatEuro(totalACobrar)}</span></>}
         onCerrar={() => setEligiendo(false)}
         onElegir={m => { setEligiendo(false); if (m) void cobrarTodo(m); }}
       />

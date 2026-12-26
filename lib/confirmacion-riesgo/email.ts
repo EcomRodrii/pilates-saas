@@ -44,18 +44,18 @@ export async function enviarEmailPedirConfirmacion(params: Marca & {
   to: string; toName: string; claseNombre: string; cuando: string; url: string;
 }): Promise<EnvioResultado> {
   const estudio = params.marca.estudioNombre;
-  return enviar(params.to, `¿Vienes a ${params.claseNombre}? — ${estudio}`, correoPedirConfirmacion(params), estudio, params.replyTo);
+  return enviar(params.to, `¿Vienes a ${params.claseNombre}? · ${estudio}`, correoPedirConfirmacion(params), estudio, params.replyTo);
 }
 
 export async function enviarEmailRecordatorioConfirmacion(params: Marca & {
   to: string; toName: string; claseNombre: string; cuando: string; url: string;
 }): Promise<EnvioResultado> {
-  return enviar(params.to, `¿Nos falta tu confirmación? — ${params.claseNombre}`, correoRecordatorioConfirmacion(params), params.marca.estudioNombre, params.replyTo);
+  return enviar(params.to, `¿Nos falta tu confirmación? · ${params.claseNombre}`, correoRecordatorioConfirmacion(params), params.marca.estudioNombre, params.replyTo);
 }
 
 export async function enviarEmailPlazaLiberada(params: Marca & {
   to: string; toName: string; claseNombre: string; cuando: string; url?: string;
 }): Promise<EnvioResultado> {
   const estudio = params.marca.estudioNombre;
-  return enviar(params.to, `Hemos liberado tu plaza en ${params.claseNombre} — ${estudio}`, correoPlazaLiberadaSinConfirmar(params), estudio, params.replyTo);
+  return enviar(params.to, `Hemos liberado tu plaza en ${params.claseNombre} · ${estudio}`, correoPlazaLiberadaSinConfirmar(params), estudio, params.replyTo);
 }

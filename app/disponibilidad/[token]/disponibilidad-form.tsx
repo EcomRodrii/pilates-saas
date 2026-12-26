@@ -87,7 +87,7 @@ export function DisponibilidadForm({
           <h1 className="text-xl font-semibold text-slate-900">Hola, {instructorNombre}</h1>
           <p className="mt-1 text-sm text-slate-500">
             {estudioNombre ? `${estudioNombre}. ` : ''}Marca cuándo puedes cubrir clases. Un toque
-            por franja — sin más.
+            por franja, sin más.
           </p>
         </header>
 

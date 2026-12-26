@@ -17,7 +17,7 @@ const eur = (n: number) => `${Math.round(n).toLocaleString('es-ES')} €`;
 
 function porque(s: InstructorDependencySnapshot, nombre: string, ventana: number): string {
   const n = nombre.split(' ')[0];
-  const base = `${s.alumnasCautivasCount} ${s.alumnasCautivasCount === 1 ? 'cliente asiste' : 'clientes asisten'} casi en exclusiva a las clases de ${nombre} (≥80% de sus reservas) y ${s.alumnasCautivasCount === 1 ? 'genera' : 'generan'} ${eur(s.ingresosCautivos)} — el ${s.porcentajeFacturacion}% de tu facturación de los últimos ${ventana} días.`;
+  const base = `${s.alumnasCautivasCount} ${s.alumnasCautivasCount === 1 ? 'cliente asiste' : 'clientes asisten'} casi en exclusiva a las clases de ${nombre} (≥80% de sus reservas) y ${s.alumnasCautivasCount === 1 ? 'genera' : 'generan'} ${eur(s.ingresosCautivos)}: el ${s.porcentajeFacturacion}% de tu facturación de los últimos ${ventana} días.`;
   const riesgo = s.nivelRiesgo === 'ALTO'
     ? ` Su fidelidad es hacia ${n}, no hacia el estudio: si se marchara, ese ${s.porcentajeFacturacion}% de ingresos es el que más papeletas tiene de irse con ${n}.`
     : ` Empieza a haber concentración de cartera en ${n}; todavía no es crítico, pero conviene vigilarlo antes de que crezca.`;

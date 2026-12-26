@@ -86,6 +86,6 @@ export async function montarApi(page: Page, backend: Backend) {
       <p style="margin:0 0 6px;color:#555">Clase</p><p style="margin:0 0 14px;font-weight:600">Reformer</p>
       <p style="margin:0 0 6px;color:#555">Cuándo</p><p style="margin:0 0 14px;font-weight:600">jueves a las 18:30</p>
       <p style="margin:24px 0 0;color:#777;font-size:13px">Si no puedes venir, cancela desde tu app con tiempo.</p></div></div></body>`;
-    return json(route, { html, subject: 'Reserva confirmada — Reformer' });
+    return json(route, { html, subject: 'Reserva confirmada: Reformer' });
   }, ['POST']);
 }

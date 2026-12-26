@@ -85,7 +85,7 @@ test.describe('Activar una automatización que escribe a los clientes', () => {
 
     // Estado legible para lectores de pantalla (el color lo pone el switch).
     await expect(interruptor).toHaveAttribute('aria-checked', 'false');
-    await expect(interruptor).toHaveAttribute('title', 'Desactivada — activar');
+    await expect(interruptor).toHaveAttribute('title', 'Desactivada: pulsa para activar');
 
     await interruptor.click();
 
@@ -109,7 +109,7 @@ test.describe('Activar una automatización que escribe a los clientes', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Sí, activarla' }).click();
 
     await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByRole('switch')).toHaveAttribute('title', 'Activada — desactivar');
+    await expect(page.getByRole('switch')).toHaveAttribute('title', 'Activada: pulsa para desactivar');
   });
 
   test('apagar no pregunta: dejar de escribir no necesita permiso', async ({ page }) => {

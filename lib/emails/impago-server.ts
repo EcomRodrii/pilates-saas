@@ -48,8 +48,8 @@ export async function enviarEmailImpago(params: {
     });
     // Si hay que confirmar, el asunto del estudio (escrito para un reintento) no vale.
     const subject = (params.confirmar ? undefined : asuntoOverride) ?? (params.definitivo
-      ? `No hemos podido cobrar tu cuota — ${params.concepto}`
-      : params.confirmar ? `Confirma tu pago — ${params.concepto}` : `Problema con tu pago — ${params.concepto}`);
+      ? `No hemos podido cobrar tu cuota: ${params.concepto}`
+      : params.confirmar ? `Confirma tu pago: ${params.concepto}` : `Problema con tu pago: ${params.concepto}`);
     const resend = new Resend(apiKey);
     const { data, error } = await resend.emails.send({
       from: remitentePorMarca(marca.nombre || params.estudioNombre || 'Tentare'),

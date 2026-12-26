@@ -94,8 +94,8 @@ export function frasesPoliticaEstudio(p: PoliticaEstudio): FrasePolitica[] {
   frases.push({
     id: 'estudio-cancela',
     texto: p.cancelacionClaseDevuelveBono
-      ? 'Si se cancela una clase entera —la cancelas tú, por el mínimo o por un cierre—, devuelve la sesión.'
-      : 'Si se cancela una clase entera —la cancelas tú, por el mínimo o por un cierre—, no devuelve la sesión.',
+      ? 'Si se cancela una clase entera (la cancelas tú, por el mínimo o por un cierre), devuelve la sesión.'
+      : 'Si se cancela una clase entera (la cancelas tú, por el mínimo o por un cierre), no devuelve la sesión.',
     respaldo: ['cancelacionClaseDevuelveBono'],
     tarjeta: 'si-se-cancela-una-clase',
   });

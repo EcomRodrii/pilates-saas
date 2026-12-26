@@ -55,7 +55,7 @@ export default async function AceptarPage({ params }: { params: Promise<{ token:
   const respondida = ultimaRespuestaDe((contactos ?? []) as ContactoFila[]);
   if (respondida === 'rechazado') {
     return <Aviso icono={ThumbsUp} titulo="Ya nos contestaste"
-      texto="Nos dijiste que esta no podías cubrirla. Estamos buscando a otra persona — no tienes que hacer nada más." />;
+      texto="Nos dijiste que esta no podías cubrirla. Estamos buscando a otra persona: no tienes que hacer nada más." />;
   }
   if (respondida === 'aceptado') {
     return <Aviso icono={PartyPopper} tono="exito" titulo="Esta clase ya es tuya"

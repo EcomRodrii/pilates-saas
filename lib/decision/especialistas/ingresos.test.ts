@@ -164,7 +164,7 @@ test('⚠️ I2: el recibo de una penalización no entra en «pagos sin completa
   assert.equal(pagos[0].impacto?.valor, 60);
   // Uno solo, en singular: decía «Se quedaron 1 pagos sin completar».
   assert.equal(pagos[0].tituloMotor, 'Se quedó 1 pago sin completar');
-  assert.equal(pagos[0].motivoMotor, 'Nada raro, cosas de tarjetas. Lo tengo listo para reintentar — son 60 € que deberían estar en tu cuenta.');
+  assert.equal(pagos[0].motivoMotor, 'Nada raro, cosas de tarjetas. Lo tengo listo para reintentar: son 60 € que deberían estar en tu cuenta.');
   assert.equal(pagos[0].impacto?.formula, '1 recibo pendiente: 60 €');
 
   // Solo la penalización: ninguna candidata.

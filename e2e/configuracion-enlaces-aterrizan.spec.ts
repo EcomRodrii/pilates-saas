@@ -100,7 +100,7 @@ test.describe('Los enlaces a Configuración aterrizan donde dicen', () => {
   // la URL llevara a otra, el aviso no saldría nunca. Con el `tab=` que
   // mandaban hasta el 15-sep, con el de hoy y sin ninguno.
   const VUELTAS: [string, string, string, string, string][] = [
-    ['/configuracion?stripe_connected=1', 'Integraciones', 'Stripe conectado — ya puedes cobrar en tu propia cuenta', '#integracion-stripe', 'conexiones'],
+    ['/configuracion?stripe_connected=1', 'Integraciones', 'Stripe conectado, ya puedes cobrar en tu propia cuenta', '#integracion-stripe', 'conexiones'],
     ['/configuracion?tab=conexiones&google_calendar_connected=1', 'Integraciones', 'Google Calendar conectado', '#integracion-google_calendar', 'conexiones'],
     ['/configuracion?tab=integraciones&zoom_error=denegado', 'Integraciones', 'Error al conectar Zoom: denegado', '#integracion-zoom', 'conexiones'],
     // Klaviyo tiene su fila desde el 15-sep (v2): antes vivía en «Más integraciones».

@@ -215,7 +215,7 @@ export async function emitirPlazaFijaNoMaterializada(
           ? ' Esta clase necesita que el estudio te dé acceso: escríbeles y te la abren.'
           : p.motivo === 'conflicto_horario'
             ? ' Ya tienes otra clase a esa hora, así que no la hemos reservado por ti. Si prefieres esta, cancela la otra y reserva esta.'
-            : ' Esta semana está completa — resérvala manualmente si quieres entrar en lista de espera.';
+            : ' Esta semana está completa: resérvala manualmente si quieres entrar en lista de espera.';
     await publish({
       type: EVENTOS.RESERVA_PLAZA_FIJA_NO_MATERIALIZADA, studioId: p.studioId,
       data: { ...ctx, socioId: p.socioId, motivoTexto },

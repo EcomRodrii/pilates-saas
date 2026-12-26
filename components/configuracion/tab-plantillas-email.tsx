@@ -73,7 +73,7 @@ const PLANTILLAS_META: {
   },
   {
     tipo: 'reserva', label: 'Reserva confirmada', cuando: 'Se envía al confirmarse una reserva hecha en tu página de reservas o tu widget, o pagada en línea.',
-    asuntoDefault: 'Reserva confirmada — {clase}',
+    asuntoDefault: 'Reserva confirmada: {clase}',
     introDefault: 'Hola {nombre}, tu plaza está reservada.',
     variables: [{ token: '{nombre}', que: 'el nombre del cliente' }, { token: '{clase}', que: 'el nombre de la clase' }],
     datosLabel: 'Fecha, hora, sala e instructor',
@@ -84,7 +84,7 @@ const PLANTILLAS_META: {
   },
   {
     tipo: 'recordatorio', label: 'Recordatorio de clase', cuando: 'Se envía 24 h antes; si reserva más tarde, poco después de reservar (si falta más de 1 h y cuarto). Apagarlo no apaga el aviso en su app.',
-    asuntoDefault: 'Recordatorio — {clase}',
+    asuntoDefault: 'Recordatorio: {clase}',
     introDefault: 'Hola {nombre}, te esperamos en tu próxima clase. Aquí tienes los detalles.',
     variables: [{ token: '{nombre}', que: 'el nombre del cliente' }, { token: '{clase}', que: 'el nombre de la clase' }],
     datosLabel: 'Fecha, hora, sala e instructor',
@@ -95,7 +95,7 @@ const PLANTILLAS_META: {
   },
   {
     tipo: 'cancelacion', label: 'Clase cancelada', cuando: 'Se envía cuando el estudio cancela una clase.',
-    asuntoDefault: 'Clase cancelada — {clase}',
+    asuntoDefault: 'Clase cancelada: {clase}',
     introDefault: 'Hola {nombre}, lamentamos avisarte de que esta clase ha sido cancelada. No hace falta que te presentes.',
     variables: [{ token: '{nombre}', que: 'el nombre del cliente' }, { token: '{clase}', que: 'el nombre de la clase' }],
     datosLabel: 'Fecha, hora, sala e instructor',
@@ -105,7 +105,7 @@ const PLANTILLAS_META: {
   },
   {
     tipo: 'promocion', label: 'Plaza liberada', cuando: 'Se envía al ascender a un cliente desde la lista de espera.',
-    asuntoDefault: 'Se ha liberado tu plaza — {clase}',
+    asuntoDefault: 'Se ha liberado tu plaza: {clase}',
     introDefault: 'Hola {nombre}, estabas en lista de espera y ha quedado una plaza libre.',
     variables: [{ token: '{nombre}', que: 'el nombre del cliente' }, { token: '{clase}', que: 'el nombre de la clase' }],
     datosLabel: 'Fecha, hora, sala e instructor',
@@ -116,7 +116,7 @@ const PLANTILLAS_META: {
   },
   {
     tipo: 'impago', label: 'Pago fallido', cuando: 'Se envía cuando un cobro automático no se completa.',
-    asuntoDefault: 'Problema con tu pago — {estudio}',
+    asuntoDefault: 'Problema con tu pago: {estudio}',
     introDefault: 'Hola {nombre}, hemos intentado cobrar tu cuota y el pago no se ha completado.',
     variables: [{ token: '{nombre}', que: 'el nombre del cliente' }, { token: '{estudio}', que: 'el nombre de tu estudio' }],
     datosLabel: 'El concepto y el importe',

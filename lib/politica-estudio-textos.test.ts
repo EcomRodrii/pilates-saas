@@ -19,7 +19,7 @@ test('de fábrica: lo que hace hoy un estudio que no ha tocado nada', () => {
   assert.deepEqual(textos(FABRICA), [
     'Si cancela con más de 12 h de antelación, recupera la sesión.',
     'Si cancela con menos de 12 h, no recupera la sesión.',
-    'Si se cancela una clase entera —la cancelas tú, por el mínimo o por un cierre—, devuelve la sesión.',
+    'Si se cancela una clase entera (la cancelas tú, por el mínimo o por un cierre), devuelve la sesión.',
     'Si se libera una plaza, se la da al momento a la primera de la lista de espera.',
     'Si una clase cambia de instructor, se mueve o se cancela en Sustituciones, avisa a sus clientes por email y en su app.',
   ]);
@@ -62,9 +62,9 @@ test('cancelación: ventana × devolver en tardías', () => {
 
 test('clase cancelada entera: el mínimo y el cierre siguen al mismo interruptor', () => {
   assert.match(frase({ ...FABRICA, cancelacionClaseDevuelveBono: true }, 'estudio-cancela')!.texto,
-    /por el mínimo o por un cierre—, devuelve la sesión/);
+    /por el mínimo o por un cierre\), devuelve la sesión/);
   const apagado = frase({ ...FABRICA, cancelacionClaseDevuelveBono: false }, 'estudio-cancela')!.texto;
-  assert.match(apagado, /por el mínimo o por un cierre—, no devuelve la sesión/);
+  assert.match(apagado, /por el mínimo o por un cierre\), no devuelve la sesión/);
   // Desde #1342 no hay ningún camino que devuelva «siempre».
   assert.ok(!textos({ ...FABRICA, cancelacionClaseDevuelveBono: false }).some(t => /siempre/.test(t)));
 });

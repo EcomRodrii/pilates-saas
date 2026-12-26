@@ -496,7 +496,7 @@ export default function MigracionPage() {
       <PageHeader
         className="mb-6"
         title="Traer mis datos"
-        description="Trae tu estudio desde tu software anterior. Tú no migras nada: arrastra lo que tengas, revisa el plan y confirma — todo se puede deshacer con un clic."
+        description="Trae tu estudio desde tu software anterior. Tú no migras nada: arrastra lo que tengas, revisa el plan y confirma: todo se puede deshacer con un clic."
       />
 
       {error && (
@@ -529,7 +529,7 @@ export default function MigracionPage() {
             <Upload size={34} className="mx-auto mb-3 text-brand-medio" />
             <p className="text-[15px] font-bold text-foreground">Arrastra aquí lo que puedas exportar de tu software actual</p>
             <p className="text-[13px] text-muted-foreground mt-1.5">
-              <span className="first-letter:uppercase">{ENTIDADES_QUE_ACEPTA}</span> — CSV o Excel, da igual el formato o el nombre de las columnas. Hasta 8 archivos.
+              <span className="first-letter:uppercase">{ENTIDADES_QUE_ACEPTA}</span>: CSV o Excel, da igual el formato o el nombre de las columnas. Hasta 8 archivos.
             </p>
             <input
               ref={inputRef} id={inputId} type="file" multiple accept=".csv,.xlsx,.xls,text/csv"
@@ -641,7 +641,7 @@ export default function MigracionPage() {
                   <p className="text-[12px] text-muted-foreground">
                     {a.entidad
                       ? <>{a.entidadEtiqueta} · {a.origen === 'manual' ? 'ajustado a mano' : a.origen === 'ia' ? 'clasificado con IA' : 'reconocido automáticamente'}</>
-                      : 'Sin clasificar — no se importará'}
+                      : 'Sin clasificar, no se importará'}
                   </p>
                 </div>
                 {a.entidad && (
@@ -670,7 +670,7 @@ export default function MigracionPage() {
                         onChange={e => cambiarEntidad(a, (e.target.value || null) as EntidadMigracion | null)}
                         className="mt-1 w-full rounded-lg border border-border bg-card px-2.5 py-2 text-[13px]"
                       >
-                        <option value="">— No importar</option>
+                        <option value="">No importar</option>
                         {(Object.keys(ENTIDADES) as EntidadMigracion[]).map(ent => (
                           <option key={ent} value={ent}>{ENTIDADES[ent].etiqueta}</option>
                         ))}
@@ -688,7 +688,7 @@ export default function MigracionPage() {
                               onChange={e => cambiarColumna(a, campo.campo, Number(e.target.value))}
                               className="mt-1 w-full rounded-lg border border-border bg-card px-2.5 py-2 text-[13px]"
                             >
-                              <option value={-1}>— sin asignar</option>
+                              <option value={-1}>Sin asignar</option>
                               {a.columnas.map((h, i) => (
                                 <option key={i} value={i}>{h || `(columna ${i + 1})`}</option>
                               ))}
@@ -798,7 +798,7 @@ export default function MigracionPage() {
                         {planesTarifa.filter(t => t.precio > 0).map(t => (
                           <option key={t.id} value={t.id}>{t.nombre} · {t.precio.toLocaleString('es-ES')} €{t.activo ? '' : ' (no a la venta)'}</option>
                         ))}
-                        <option value="NO_IMPORTAR">— No importar estas filas —</option>
+                        <option value="NO_IMPORTAR">No importar estas filas</option>
                       </select>
                     </div>
                   ))}
@@ -898,8 +898,8 @@ export default function MigracionPage() {
               <details key={`inc-${r.entidad}`} className="mt-3 rounded-xl border border-border bg-card/60 px-3 py-2 text-[13px]" open={r.incidencias > 0 && r.incidencias <= 5}>
                 <summary className="cursor-pointer font-bold text-foreground">
                   {r.incidencias > 0
-                    ? `${r.etiqueta}: ${r.incidencias} ${r.incidencias === 1 ? 'fila con incidencia' : 'filas con incidencias'} — ver cuáles y por qué`
-                    : `${r.etiqueta}: avisos — ver cuáles`}
+                    ? `${r.etiqueta}: ${r.incidencias} ${r.incidencias === 1 ? 'fila con incidencia' : 'filas con incidencias'}: ver cuáles y por qué`
+                    : `${r.etiqueta}: avisos, ver cuáles`}
                 </summary>
                 <ul className="mt-2 space-y-2">
                   {r.detalle!.grupos.map(g => (
@@ -942,7 +942,7 @@ export default function MigracionPage() {
           </div>
 
           <p className="text-[13px] text-muted-foreground">
-            Comprueba los números contra tu software anterior (nº de clientes, bonos activos, clases de la semana).{!deshecho && (actaIncompleta(resultados) || hayIncidencias) ? ' Ojo: hay filas que no han entrado del todo; arriba tienes cuáles y por qué.' : ' ¿Todo cuadra? Ya está — no había más que hacer.'}
+            Comprueba los números contra tu software anterior (nº de clientes, bonos activos, clases de la semana).{!deshecho && (actaIncompleta(resultados) || hayIncidencias) ? ' Ojo: hay filas que no han entrado del todo; arriba tienes cuáles y por qué.' : ' ¿Todo cuadra? Ya está, no había más que hacer.'}
           </p>
 
           <div className="flex gap-3">

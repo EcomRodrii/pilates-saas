@@ -302,7 +302,7 @@ export function revisarBorrador(
   //    existe; el umbral es generoso a propósito.
   const palabras = borrador.cuerpo.trim().split(/\s+/).filter(Boolean).length;
   if (palabras > 220) {
-    avisos.push({ gravedad: 'media', texto: `${palabras} palabras — se lee como un folleto, no como un correo` });
+    avisos.push({ gravedad: 'media', texto: `${palabras} palabras: se lee como un folleto, no como un correo` });
   }
 
   return avisos;

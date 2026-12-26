@@ -106,7 +106,7 @@ const REGLAS_SUGERIDAS: Omit<AutomationRule, 'id' | 'studioId' | 'ejecutadaVeces
     icono: '👤', trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCheckin: 14, diasCritico: 25, descuentoPct: 15 }, pasos: [], activa: false,
   },
   {
-    nombre: 'Pago pendiente', descripcion: 'Persigue pagos vencidos con dos avisos escalados — cobra directo si hay tarjeta guardada (con tu aprobación) o te avisa a ti si tras dos avisos sigue sin resolverse',
+    nombre: 'Pago pendiente', descripcion: 'Persigue pagos vencidos con dos avisos escalados: cobra directo si hay tarjeta guardada (con tu aprobación) o te avisa a ti si tras dos avisos sigue sin resolverse',
     icono: '💳', trigger: 'PAGO_PENDIENTE_DIAS', condicion: { dias: 3, diasSegundo: 8, diasEscalada: 15 }, pasos: [], activa: false,
   },
   {
@@ -324,9 +324,9 @@ function pasosDeRegla(rule: AutomationRule): PasoVisible[] {
   switch (rule.trigger) {
     case 'AUSENCIA_DIAS':
       return [
-        { accion: 'ENVIAR_EMAIL', cuando: `A los ${n('dias', 7)} días sin venir — "te echamos de menos". Si su última clase la importaste de otro programa, no se le escribe hasta que venga una vez con Tentare` },
-        { accion: 'ENVIAR_EMAIL', cuando: `A los ${n('diasCheckin', 14)} días — pregunta qué tal, sin ofrecerle nada` },
-        { accion: 'OFRECER_DESCUENTO', cuando: `A los ${n('diasCritico', 25)} días — te propone una oferta del ${n('descuentoPct', 15)}%. No se envía sin que tú lo apruebes` },
+        { accion: 'ENVIAR_EMAIL', cuando: `A los ${n('dias', 7)} días sin venir: "te echamos de menos". Si su última clase la importaste de otro programa, no se le escribe hasta que venga una vez con Tentare` },
+        { accion: 'ENVIAR_EMAIL', cuando: `A los ${n('diasCheckin', 14)} días: pregunta qué tal, sin ofrecerle nada` },
+        { accion: 'OFRECER_DESCUENTO', cuando: `A los ${n('diasCritico', 25)} días: te propone una oferta del ${n('descuentoPct', 15)}%. No se envía sin que tú lo apruebes` },
       ];
     case 'PAGO_PENDIENTE_DIAS':
       return [
@@ -457,7 +457,7 @@ function RuleCard({
               : `${rule.activa ? 'Desactivar' : 'Activar'} la automatización ${rule.nombre}`}
             title={soloLectura
               ? tituloAnadir
-              : rule.activa ? 'Activada — desactivar' : 'Desactivada — activar'}
+              : rule.activa ? 'Activada: pulsa para desactivar' : 'Desactivada: pulsa para activar'}
           />
         </div>
       </div>
@@ -714,7 +714,7 @@ function LogItem({
               <p className="text-xs text-foreground whitespace-pre-wrap">{log.mensajeCliente}</p>
             ) : (
               <p className="text-xs text-destructive">
-                No se ha podido redactar un mensaje para el cliente — no se puede enviar todavía.
+                No se ha podido redactar un mensaje para el cliente: no se puede enviar todavía.
               </p>
             )}
           </div>
@@ -995,7 +995,7 @@ function RuleCardNueva({
           on={soloLectura ? false : encendida}
           onChange={() => onToggle()}
           ariaLabel={soloLectura ? `${textoAnadir} ${rule.nombre}` : `${rule.activa ? 'Desactivar' : 'Activar'} la automatización ${rule.nombre}`}
-          title={soloLectura ? tituloAnadir : rule.activa ? 'Encendida — apagar' : 'Apagada — encender'}
+          title={soloLectura ? tituloAnadir : rule.activa ? 'Encendida: pulsa para apagar' : 'Apagada: pulsa para encender'}
           className="mt-1"
         />
       </div>
@@ -1180,7 +1180,7 @@ export function PantallaAutomatizaciones() {
     // interna, para la propietaria) aquí sería reintroducir el bug que mandaba
     // ese texto tal cual a la socia.
     if (!log.mensajeCliente) {
-      actualizarLog(log.id, { resultado: 'FALLIDO', detalle: 'No se pudo redactar el mensaje para el cliente — no se envió nada.' });
+      actualizarLog(log.id, { resultado: 'FALLIDO', detalle: 'No se pudo redactar el mensaje para el cliente: no se envió nada.' });
       return;
     }
     const socio = socios.find(s => s.id === log.socioId);
@@ -1545,8 +1545,7 @@ export function PantallaAutomatizaciones() {
               <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-foreground">
                 Ya tienes activa <span className="font-semibold">&quot;Sin actividad 45 días&quot;</span> en
                 Marketing → Automatizaciones. Se solapa con esta secuencia (días 7/14/25): un
-                cliente inactivo podría recibir avisos de las dos. Puedes tener ambas si lo prefieres —
-                el sistema evita que coincidan el mismo día.
+                cliente inactivo podría recibir avisos de las dos. Puedes tener ambas si lo prefieres:                 el sistema evita que coincidan el mismo día.
               </p>
             )}
             <p>Puedes pausarla cuando quieras desde esta misma pantalla.</p>

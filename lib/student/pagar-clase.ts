@@ -70,7 +70,7 @@ export async function iniciarPagoDeClase(p: {
     if (l.tipo === 'faltan-preguntas') avisarFaltanPreguntas();
     return l;
   } catch {
-    return { tipo: 'error', mensaje: 'No hemos podido iniciar el pago. Comprueba tu conexión — no se te ha cobrado nada.' };
+    return { tipo: 'error', mensaje: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
   }
 }
 

@@ -126,8 +126,7 @@ export function TabRecompensas({ showToast }: { showToast: MostrarToast }) {
             ) : (
               <>
                 <p className="text-[12px] text-muted-foreground mt-1 mb-3">
-                  Tus clientes ya están acumulando {moneda}. Estas tres son un punto de partida —
-                  puedes editarlas o borrarlas después.
+                  Tus clientes ya están acumulando {moneda}. Estas tres son un punto de partida:                   puedes editarlas o borrarlas después.
                 </p>
                 <div className="grid grid-cols-1 @xl/config:grid-cols-3 gap-3">
                   {sugeridas.map(sg => (

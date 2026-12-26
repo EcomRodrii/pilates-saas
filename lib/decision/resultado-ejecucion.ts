@@ -283,8 +283,8 @@ export function lineaActividad(p: {
 }): string {
   const { titulo, nombreSocia, ok, resultado } = p;
   if (resultado.cobro || resultado.interrumpida || resultado.incierto) {
-    return nombreSocia ? `${nombreSocia}: ${resultado.detalle}` : `${titulo} — ${resultado.detalle}`;
+    return nombreSocia ? `${nombreSocia}: ${resultado.detalle}` : `${titulo}: ${resultado.detalle}`;
   }
-  if (!ok) return `No se pudo completar: ${titulo} — ${resultado.detalle}`;
+  if (!ok) return `No se pudo completar «${titulo}»: ${resultado.detalle}`;
   return nombreSocia ? `${nombreSocia}: ${resultado.detalle}` : `Gestionada: ${titulo}`;
 }

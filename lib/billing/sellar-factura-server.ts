@@ -517,7 +517,7 @@ export async function sellarRectificativaDeFactura(
     return { ok: false, error: 'Factura original no encontrada' };
   }
   if (!facturaEmitida(original as { verifactu_hash: string | null; verifactu_seq: number | null; numero_completo: string | null })) {
-    return { ok: false, error: 'La factura original no está sellada — no se puede rectificar algo que nunca se emitió de verdad.' };
+    return { ok: false, error: 'La factura original no está sellada: no se puede rectificar algo que nunca se emitió de verdad.' };
   }
 
   // Ya existe una rectificativa DISTINTA para esta original: no bloquea (una

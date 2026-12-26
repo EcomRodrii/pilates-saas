@@ -233,7 +233,7 @@ export default function SustitucionesPage() {
       // El PATCH puede haber confirmado la sustitución en servidor (p.ej. si
       // el aviso a alumnas se cuelga después) y aun así llegar aquí: por eso
       // el mensaje pide comprobar en vez de asumir que no pasó nada.
-      setErrorAccion(e instanceof Error ? e.message : 'La confirmación puede haberse guardado igualmente — recarga para comprobarlo.');
+      setErrorAccion(e instanceof Error ? e.message : 'La confirmación puede haberse guardado igualmente: recarga para comprobarlo.');
     } finally {
       setAccion(null);
     }
@@ -256,7 +256,7 @@ export default function SustitucionesPage() {
       const r = await avisarSustituta(s.id, instructorId);
       if ('error' in r) { setErrorAccion(r.error); return; }
       setAviso(r.emailSkipped
-        ? `Marcada como avisada a ${r.candidata} (el email no está configurado — envíaselo tú).`
+        ? `Marcada como avisada a ${r.candidata} (el email no está configurado: envíaselo tú).`
         : `Email enviado a ${r.candidata}. Cuando acepte, la clase se reasigna sola.`);
       await recargar();
       setTimeout(() => setAviso(null), 6000);
@@ -567,7 +567,7 @@ export default function SustitucionesPage() {
         <EmptyState escena="agenda"
           icono={Sparkles}
           titulo="Ninguna baja ahora mismo"
-          descripcion="Cuando un instructor no pueda dar una clase, márcala aquí y te propondremos a quién avisar — con sus motivos, sin números."
+          descripcion="Cuando un instructor no pueda dar una clase, márcala aquí y te propondremos a quién avisar, con sus motivos, sin números."
           cta={{ label: 'Marcar una baja', onClick: () => setNuevaBaja(true), icono: Plus }}
         />
       ) : (
@@ -892,7 +892,7 @@ function SustitucionCard({
         ) : (
           <>Falta <strong className="text-foreground">{nombreInstructor(s.instructor_original_id)}</strong></>
         )}
-        {s.motivo ? <> — <span className="italic">{s.motivo}</span></> : null}
+        {s.motivo ? <>: <span className="italic">{s.motivo}</span></> : null}
       </p>
 
       {s.estado === 'agotada' && (
@@ -1079,7 +1079,7 @@ function SustitucionCard({
               <p className="mt-2.5 text-[11px] text-center text-muted-foreground">Al aprobar avisamos a {hero.nombre.split(' ')[0]}; cuando acepte, la clase se reasigna sola.</p>
             )}
             {contactada && (
-              <p className="mt-2.5 text-[11px] text-center text-muted-foreground">✉️ Avisada — esperando su respuesta</p>
+              <p className="mt-2.5 text-[11px] text-center text-muted-foreground">✉️ Avisada: esperando su respuesta</p>
             )}
           </div>
 
@@ -1237,7 +1237,7 @@ function PropuestasNetwork({ s, tipoClase, destacada = false, bloqueada = false,
           : 'Profesionales de Tentare Network'}
       </p>
       <p className="text-[11.5px] text-muted-foreground mt-0.5">
-        Podrían encajar por especialidad y disponibilidad orientativa — confírmalo con ella antes de contar con su clase.
+        Podrían encajar por especialidad y disponibilidad orientativa: confírmalo con ella antes de contar con su clase.
         {puedeContactar && ' Solo le escribimos a quien tú pidas: le llega el tipo de clase, el día y la hora.'}
       </p>
       <div className="mt-3 space-y-2">
@@ -1483,7 +1483,7 @@ function PedirDisponibilidadDialog({
           <DialogTitle>Pedir disponibilidad</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">
-          Cada una abre su enlace en el móvil y marca sus franjas en unos segundos — sin instalar nada
+          Cada una abre su enlace en el móvil y marca sus franjas en unos segundos, sin instalar nada
           ni crear cuenta. En cuanto lo hagan, podré proponerlas como sustitutas.
         </p>
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -1555,7 +1555,7 @@ function ResueltaRow({
       <div className="min-w-0 flex-1">
         <p className="text-[13px] text-foreground truncate">
           <strong>{tipo?.nombre ?? 'Clase'}</strong> · {fmtClase(s.sesiones?.inicio)}
-          {s.estado === 'confirmada' && s.sustituta_final_id ? <> — cubre <strong className="text-foreground">{nombreInstructor(s.sustituta_final_id)}</strong></> : null}
+          {s.estado === 'confirmada' && s.sustituta_final_id ? <>: cubre <strong className="text-foreground">{nombreInstructor(s.sustituta_final_id)}</strong></> : null}
         </p>
       </div>
       <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${meta.cls}`}>{meta.label}</span>

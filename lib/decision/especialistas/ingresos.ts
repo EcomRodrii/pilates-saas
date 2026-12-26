@@ -121,7 +121,7 @@ function reglaI2(s: SnapshotEstudio, idx: IndicesSenal, now: Date): Candidata | 
   if (!confianza) return null;
 
   const n = conTarjeta.length;
-  const motivoMotor = `Nada raro, cosas de tarjetas. ${n === 1 ? 'Lo tengo listo' : 'Los tengo listos'} para reintentar — son ${formatEuroCorto(total)} que deberían estar en tu cuenta.`;
+  const motivoMotor = `Nada raro, cosas de tarjetas. ${n === 1 ? 'Lo tengo listo' : 'Los tengo listos'} para reintentar: son ${formatEuroCorto(total)} que deberían estar en tu cuenta.`;
 
   return {
     especialista: 'INGRESOS',
@@ -238,7 +238,7 @@ function reglaI4(s: SnapshotEstudio, idx: IndicesSenal): Candidata | null {
 
   const porSesionR = redondear2(mejor.porSesion);
   const mediaR = redondear2(mediaEstudio);
-  const motivoMotor = `Tus ${mejor.holders} clientes del plan "${mejor.plan.nombre}" vienen tanto que les sale a ${formatEuroCorto(porSesionR)} la clase, cuando tu media son ${formatEuroCorto(mediaR)}. No es una alarma, pero quizá ese plan esté por debajo de lo que vale — puede ser buen momento para revisarlo.`;
+  const motivoMotor = `Tus ${mejor.holders} clientes del plan "${mejor.plan.nombre}" vienen tanto que les sale a ${formatEuroCorto(porSesionR)} la clase, cuando tu media son ${formatEuroCorto(mediaR)}. No es una alarma, pero quizá ese plan esté por debajo de lo que vale: puede ser buen momento para revisarlo.`;
 
   return {
     especialista: 'INGRESOS',

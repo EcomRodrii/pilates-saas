@@ -36,7 +36,7 @@ export function CentroNoIncluido({ pruebaVencida, complemento = false }: { prueb
         <p className="text-[14.5px] leading-relaxed text-muted-foreground text-pretty">
           {enAppManager ? 'Tus datos siguen guardados tal como los dejaste.' : pruebaVencida
             ? 'Elige un plan para volver a entrar. Tus datos siguen guardados tal como los dejaste.'
-            : 'Cada día te dice lo único que merece tu atención —un impago, una clase que no se llena, un cliente que se te va— y, si quieres, escribe por ti con los límites que tú pongas.'}
+            : 'Cada día te dice lo único que merece tu atención (un impago, una clase que no se llena, un cliente que se te va) y, si quieres, escribe por ti con los límites que tú pongas.'}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">

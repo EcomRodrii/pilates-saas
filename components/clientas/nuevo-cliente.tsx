@@ -229,7 +229,7 @@ export function NuevoCliente({
                 <div className={tarjetaCl}>
                   <FilaAbrir
                     icono={<CirclePlus />}
-                    titulo={elegido ? `${elegido.nombre} — ${formatEuro(elegido.precio)}` : 'Asignar plan o bono'}
+                    titulo={elegido ? `${elegido.nombre} · ${formatEuro(elegido.precio)}` : 'Asignar plan o bono'}
                     detalle={elegido ? [
                       datos.cobroPagado ? `Ya cobrado · ${METODOS.find(m => m.valor === datos.cobroMetodo)?.texto}` : 'Pendiente de cobro',
                       // Es su primer plan por definición: la matrícula se anuncia ANTES de crear la ficha (recibo aparte, una sola vez).
@@ -324,7 +324,7 @@ export function NuevoCliente({
                 <span className="relative block">
                   <select className={cn(campoCl, 'appearance-none pr-8')} value={plan.planId} onChange={e => setPlan({ ...plan, planId: e.target.value })}>
                     <option value="">Sin plan</option>
-                    {planes.filter(p => p.activo).map(p => <option key={p.id} value={p.id}>{p.nombre} — {formatEuro(p.precio)}</option>)}
+                    {planes.filter(p => p.activo).map(p => <option key={p.id} value={p.id}>{p.nombre} · {formatEuro(p.precio)}</option>)}
                   </select>
                   <ChevronsUpDown size={14} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--cl-gris)]" />
                 </span>

@@ -49,7 +49,7 @@ const V = {
   concepto: { clave: 'concepto', descripcion: 'Concepto del recibo', ejemplo: 'Cuota mensual' },
   clase: { clave: 'clase', descripcion: 'Nombre del tipo de clase', ejemplo: 'Pilates Reformer' },
   hora: { clave: 'hora', descripcion: 'Hora de la clase', ejemplo: '10:00' },
-  cierre: { clave: 'cierre', descripcion: 'Frase extra en los hitos de antigüedad (vacía el resto de veces)', ejemplo: ' Y hoy además cumples 6 meses con nosotros — ¡gracias por tu confianza!' },
+  cierre: { clave: 'cierre', descripcion: 'Frase extra en los hitos de antigüedad (vacía el resto de veces)', ejemplo: ' Y hoy además cumples 6 meses con nosotros: ¡gracias por tu confianza!' },
 } as const;
 
 export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
@@ -64,9 +64,9 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
   {
     clave: 'ausencia_checkin',
     trigger: 'AUSENCIA_DIAS',
-    cuando: 'A las dos semanas, preguntando qué tal — sin ofrecer nada',
+    cuando: 'A las dos semanas, preguntando qué tal, sin ofrecer nada',
     asunto: '¿Todo bien por el estudio?',
-    plantilla: '{nombre}, hace un par de semanas que no coincidimos en clase. Si hay algo que te esté costando encajar el horario, o alguna molestia, dínoslo — nos encanta ayudarte a volver a tu ritmo.',
+    plantilla: '{nombre}, hace un par de semanas que no coincidimos en clase. Si hay algo que te esté costando encajar el horario, o alguna molestia, dínoslo: nos encanta ayudarte a volver a tu ritmo.',
     variables: [V.nombre],
   },
   {
@@ -74,7 +74,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'PAGO_PENDIENTE_DIAS',
     cuando: 'Primer aviso de un pago vencido',
     asunto: 'Tienes un pago pendiente',
-    plantilla: '{nombre}, tienes un pago pendiente de {importe}€ ({concepto}) desde hace {dias} días. Puedes regularizarlo fácilmente desde tu área de cliente o pasando por el estudio — si ya lo has hecho, ignora este aviso. ¡Gracias!',
+    plantilla: '{nombre}, tienes un pago pendiente de {importe}€ ({concepto}) desde hace {dias} días. Puedes regularizarlo fácilmente desde tu área de cliente o pasando por el estudio. Si ya lo has hecho, ignora este aviso. ¡Gracias!',
     variables: [V.nombre, V.importe, V.concepto, V.dias],
   },
   {
@@ -82,7 +82,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'PAGO_PENDIENTE_DIAS',
     cuando: 'Segundo aviso, si sigue sin resolverse',
     asunto: 'Segundo aviso: pago pendiente',
-    plantilla: '{nombre}, tu pago de {importe}€ ({concepto}) sigue pendiente desde hace {dias} días. Puedes regularizarlo desde tu área de cliente o pasando por el estudio — si ya lo hiciste, ignora este aviso.',
+    plantilla: '{nombre}, tu pago de {importe}€ ({concepto}) sigue pendiente desde hace {dias} días. Puedes regularizarlo desde tu área de cliente o pasando por el estudio. Si ya lo hiciste, ignora este aviso.',
     variables: [V.nombre, V.importe, V.concepto, V.dias],
   },
   {
@@ -90,7 +90,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'CLASE_MANANA',
     cuando: 'El día antes de la clase',
     asunto: 'Recordatorio: tu clase es mañana',
-    plantilla: '{nombre}, te recordamos tu clase de {clase} mañana a las {hora}. Si no puedes venir, cancela desde tu portal (Mis reservas) para liberar la plaza — ¡te esperamos!',
+    plantilla: '{nombre}, te recordamos tu clase de {clase} mañana a las {hora}. Si no puedes venir, cancela desde tu portal (Mis reservas) para liberar la plaza: ¡te esperamos!',
     variables: [V.nombre, V.clase, V.hora],
   },
   {
@@ -98,7 +98,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'NUEVA_SOCIA',
     cuando: 'Cuando un cliente nuevo todavía no ha reservado nada',
     asunto: 'Reserva tu primera clase',
-    plantilla: '{nombre}, ¿ya has echado un vistazo a los horarios? Reserva tu primera clase cuando quieras desde tu área de cliente — te esperamos.',
+    plantilla: '{nombre}, ¿ya has echado un vistazo a los horarios? Reserva tu primera clase cuando quieras desde tu área de cliente: te esperamos.',
     variables: [V.nombre],
   },
   {

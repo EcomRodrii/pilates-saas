@@ -157,7 +157,7 @@ export const DEFINICIONES: Definicion[] = [
     que: 'Reservas PAGADAS desde el widget que siguen en lista de espera con la clase ya terminada hace más de un día.',
     impacto:
       'Cada una es alguien que pagó, nunca entró en la clase y no ha recibido el aviso de que su dinero sigue ' +
-      'disponible — justo el correo que la pantalla de pago le prometió. Indica que el barrido de esperas del cron ' +
+      'disponible: justo el correo que la pantalla de pago le prometió. Indica que el barrido de esperas del cron ' +
       'de no-shows (diario, 23:00) no está corriendo.',
     umbralAviso: 1,
     umbralFallo: 5,

@@ -76,7 +76,7 @@ export function resumenAvisoHueco(r: RespuestaAvisoHueco): string {
   // Con nombre: lo que hay que hacer es abrir SU ficha y corregir la dirección,
   // así que decir «1 con el correo mal» obligaría a adivinar cuál.
   const rotos = Array.isArray(r.correoRoto) ? r.correoRoto.filter((x): x is string => typeof x === 'string') : [];
-  if (rotos.length) partes.push(`el correo de ${rotos.join(', ')} rebota — corrígelo en su ficha`);
+  if (rotos.length) partes.push(`el correo de ${rotos.join(', ')} rebota: corrígelo en su ficha`);
 
   if (n(r.saltadasPorDedup)) {
     partes.push(`${n(r.saltadasPorDedup)} ya avisada${n(r.saltadasPorDedup) === 1 ? '' : 's'} en las últimas 24 h`);

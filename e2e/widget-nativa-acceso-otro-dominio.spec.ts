@@ -231,7 +231,7 @@ test('con contraseña equivocada: gotrue dice que no, el widget lo dice y no ent
 test('sin contraseña: la ventana manda el correo con su captcha y vuelve a sí misma con el mismo intento', async ({ page, context, baseURL }) => {
   const app = new URL(baseURL!).origin;
   const c = await enLaWebDelEstudio(page, context, app);
-  await page.getByRole('button', { name: 'No tengo contraseña — enviarme un enlace' }).click();
+  await page.getByRole('button', { name: 'No tengo contraseña: enviarme un enlace' }).click();
   await page.getByPlaceholder('Email').fill('nueva@example.com');
   const ventanaPromesa = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Enviarme un enlace por email' }).click();
@@ -389,7 +389,7 @@ test('con el código del correo: la sesión llega al widget y NO se queda en ten
   const suya = await conSesionDelPortal(context, app);
   const verificar = await conCodigoQueAbreSesion(context, app);
   const c = await enLaWebDelEstudio(page, context, app);
-  await page.getByRole('button', { name: 'No tengo contraseña — enviarme un enlace' }).click();
+  await page.getByRole('button', { name: 'No tengo contraseña: enviarme un enlace' }).click();
   await page.getByPlaceholder('Email').fill('nueva@example.com');
   const ventanaPromesa = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Enviarme un enlace por email' }).click();
@@ -416,7 +416,7 @@ test('cuenta de equipo con el código del correo: no llega nada a la web, y el w
   const suya = await conSesionDelPortal(context, app);
   const verificar = await conCodigoQueAbreSesion(context, app);
   const c = await enLaWebDelEstudio(page, context, app, ANFITRIONA, { cuenta: comoEquipo });
-  await page.getByRole('button', { name: 'No tengo contraseña — enviarme un enlace' }).click();
+  await page.getByRole('button', { name: 'No tengo contraseña: enviarme un enlace' }).click();
   await page.getByPlaceholder('Email').fill('equipo@example.com');
   const ventanaPromesa = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Enviarme un enlace por email' }).click();

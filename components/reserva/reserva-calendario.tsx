@@ -673,7 +673,7 @@ export function ReservaCalendario({
   const rangoMesesDiez = useMemo(() => {
     const mesA = diez[0].toLocaleDateString('es-ES', { month: 'long' }).toUpperCase();
     const mesB = diez[diez.length - 1].toLocaleDateString('es-ES', { month: 'long' }).toUpperCase();
-    return mesA === mesB ? mesA : `${mesA} — ${mesB}`;
+    return mesA === mesB ? mesA : `${mesA} y ${mesB}`;
   }, [diez]);
   // `estiloDias === 'grid'`: 7 días rodantes desde hoy (no semana natural
   // lunes-domingo) — mismo criterio de ventana rodante que `diez`, solo que
@@ -1099,7 +1099,7 @@ export function ReservaCalendario({
         // Misma cuenta que el eyebrow sticky de arriba — una sola fuente de
         // verdad (`totalDiaSel`), no dos cálculos que puedan desincronizarse.
         const totalDia = totalDiaSel;
-        const dayLabel = `${capitaliza(diaSel.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}${esHoy ? ' — hoy' : ''}`;
+        const dayLabel = `${capitaliza(diaSel.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}${esHoy ? ': hoy' : ''}`;
         const countLabel = error ? '—' : (totalDia ? `${totalDia} ${totalDia === 1 ? 'clase' : 'clases'}` : 'Sin clases');
         return (
           // Cabecera «día · nº de clases» + tarjetas por clase agrupadas por
@@ -1648,7 +1648,7 @@ function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '', 
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', padding: `${densidadCss(13)} ${densidadCss(15)} ${densidadCss(13)} ${densidadCss(16)}` }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
           <p style={{ margin: 0, fontSize: 15, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>
-            {fmtHora(slot.inicio)} <span style={{ fontSize: 12, fontWeight: 500, color: t.muted }}>— {duracionMin} min</span>
+            {fmtHora(slot.inicio)} <span style={{ fontSize: 12, fontWeight: 500, color: t.muted }}>· {duracionMin} min</span>
           </p>
           <span style={{ fontSize: 11.5, fontWeight: 700, color: plazasColor, whiteSpace: 'nowrap' }}>{plazasTxt}</span>
         </div>

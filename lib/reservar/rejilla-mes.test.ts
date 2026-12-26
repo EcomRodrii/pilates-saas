@@ -121,8 +121,8 @@ test('⚠️ la etiqueta de un día lleva el MES, no solo el número', () => {
   // y el 5 de septiembre sonaban idénticos para un lector de pantalla. Lo
   // destapó un e2e que chocó con las dos celdas a la vez.
   const r = rejillaMes(ANCLA, [clase('2026-08-13T10:00:00+02:00', 10, 9)], HOY);
-  assert.equal(etiquetaDia(dia(r, '2026-08-13')), '13 de agosto — 1 clase · 1 plaza libre');
-  assert.equal(etiquetaDia(dia(r, '2026-09-05')), '5 de septiembre — Sin clases');
+  assert.equal(etiquetaDia(dia(r, '2026-08-13')), '13 de agosto: 1 clase · 1 plaza libre');
+  assert.equal(etiquetaDia(dia(r, '2026-09-05')), '5 de septiembre: Sin clases');
   assert.notEqual(etiquetaDia(dia(r, '2026-08-05')), etiquetaDia(dia(r, '2026-09-05')));
 });
 

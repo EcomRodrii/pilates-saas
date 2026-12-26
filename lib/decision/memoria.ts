@@ -35,7 +35,7 @@ function degradarReactivacionAContacto(c: Candidata): Candidata {
     accion: { tipo: 'CONTACTO_MANUAL', canal: 'WHATSAPP', textoSugerido: c.motivoMotor },
     dedupeKey: c.dedupeKey.replace('ENVIAR_REACTIVACION', 'RECUPERAR_SOCIA'),
     tituloMotor: `¿Contactamos con ${nombre} sin oferta?`,
-    motivoMotor: `${c.motivoMotor} No le ofrecemos descuento — así lo pediste.`,
+    motivoMotor: `${c.motivoMotor} No le ofrecemos descuento, así lo pediste.`,
   };
 }
 
@@ -76,7 +76,7 @@ export function aplicarMemoria(candidatas: Candidata[], memoria: MemoriaEstudio,
       candidata = {
         ...candidata,
         accion: { tipo: 'CONTACTO_MANUAL', canal: 'WHATSAPP', textoSugerido: candidata.motivoMotor },
-        motivoMotor: `${candidata.motivoMotor} Los últimos emails no obtuvieron respuesta — mejor por WhatsApp.`,
+        motivoMotor: `${candidata.motivoMotor} Los últimos emails no obtuvieron respuesta: mejor por WhatsApp.`,
       };
     }
 

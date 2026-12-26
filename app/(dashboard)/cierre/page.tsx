@@ -251,7 +251,7 @@ export default function CierreDeAnoPage() {
       <tfoot><tr><td>Año ${anio}</td><td class="r">${cierre.totales.numFacturas + cierre.totales.numManuales}</td><td class="r">${eur(cierre.totales.base)}</td><td class="r">${eur(cierre.totales.cuota)}</td><td class="r">${eur(cierre.totales.total)}</td></tr></tfoot></table>
       <h2>IVA por tipo</h2>
       <table><thead><tr><th>Tipo</th><th class="r">Base</th><th class="r">Cuota</th></tr></thead><tbody>${ivas}</tbody></table>
-      <p class="note">Incluye ${cierre.totales.numFacturas} facturas emitidas en Tentare${cierre.totales.numManuales ? ` y ${cierre.totales.numManuales} ingreso(s) añadido(s) a mano` : ''}. Recopilación de ingresos y de IVA repercutido — no incluye gastos ni IVA soportado, y no sustituye la presentación de impuestos, que realiza la gestoría.</p>
+      <p class="note">Incluye ${cierre.totales.numFacturas} facturas emitidas en Tentare${cierre.totales.numManuales ? ` y ${cierre.totales.numManuales} ingreso(s) añadido(s) a mano` : ''}. Recopilación de ingresos y de IVA repercutido: no incluye gastos ni IVA soportado, y no sustituye la presentación de impuestos, que realiza la gestoría.</p>
       </body></html>`;
     const w = window.open('', '_blank');
     if (!w) return;
@@ -308,7 +308,7 @@ export default function CierreDeAnoPage() {
     <div data-tour="cierre-vista" className="space-y-6" style={{ minHeight: '100%', padding: '0 0 40px' }}>
       <PageHeader
         title="Cierre de año"
-        description="Todo lo facturado y el IVA que repercutiste en el año, cuadrado y listo para tu gestoría. Sale de las facturas emitidas desde Tentare y de los ingresos que añades a mano — no tienes que rehacer ningún Excel."
+        description="Todo lo facturado y el IVA que repercutiste en el año, cuadrado y listo para tu gestoría. Sale de las facturas emitidas desde Tentare y de los ingresos que añades a mano: no tienes que rehacer ningún Excel."
         actions={
           panelNuevo ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -375,7 +375,7 @@ export default function CierreDeAnoPage() {
       <div className="flex gap-2.5 items-start rounded-xl border border-border bg-accent px-4 py-3 text-sm">
         <Info className="size-4 shrink-0 mt-0.5 text-brand-medio" aria-hidden />
         <p className="text-foreground/85 leading-relaxed m-0">
-          <b>Esto recopila tus ingresos y el IVA repercutido</b>, no es tu declaración. No incluye gastos ni IVA soportado, y no se presenta a Hacienda — el cierre lo valida y presenta tu gestoría. Tentare te da el paquete hecho.
+          <b>Esto recopila tus ingresos y el IVA repercutido</b>, no es tu declaración. No incluye gastos ni IVA soportado, y no se presenta a Hacienda: el cierre lo valida y presenta tu gestoría. Tentare te da el paquete hecho.
         </p>
       </div>
 
@@ -687,12 +687,12 @@ export default function CierreDeAnoPage() {
       <section className={tarjeta('rounded-xl border border-border bg-card overflow-hidden', 'rounded-t-card border border-border bg-card shadow-t-card overflow-hidden')}>
         {panelNuevo ? (
           <div className="px-5 py-4 border-b border-border">
-            <CabeceraTarjeta tono="azul" Icono={BookOpen} titulo="Libro de facturas emitidas" sub="Registro de IVA repercutido — vista previa" />
+            <CabeceraTarjeta tono="azul" Icono={BookOpen} titulo="Libro de facturas emitidas" sub="Registro de IVA repercutido: vista previa" />
           </div>
         ) : (
         <div className="flex items-center justify-between gap-3 flex-wrap px-5 py-4 border-b border-border">
           <h2 className="text-base font-bold m-0">Libro de facturas emitidas</h2>
-          <span className="text-xs text-muted-foreground">Registro de IVA repercutido — vista previa</span>
+          <span className="text-xs text-muted-foreground">Registro de IVA repercutido: vista previa</span>
         </div>
         )}
         {facturasAnio.length === 0 ? (
@@ -854,7 +854,7 @@ export default function CierreDeAnoPage() {
                     onChange={(e) => activarEnvioAutomatico(e.target.checked)}
                   />
                   <span className="text-foreground/85 leading-snug">
-                    <b>Enviar cada trimestre automáticamente</b>, sin que tengas que volver aquí — el día 1 tras cerrar cada trimestre, a {studio.gestoriaEmail}.
+                    <b>Enviar cada trimestre automáticamente</b>, sin que tengas que volver aquí: el día 1 tras cerrar cada trimestre, a {studio.gestoriaEmail}.
                   </span>
                 </label>
               )}

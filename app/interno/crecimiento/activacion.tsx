@@ -60,7 +60,7 @@ function ActivacionGeneral({ k }: { k: Kpis }) {
             titulo="Paso donde más se atascan"
             valor={k.onboarding.pasoMasBloqueante ? String(k.onboarding.pasoMasBloqueante.pendientes) : '0'}
             pie={k.onboarding.pasoMasBloqueante
-              ? `"${k.onboarding.pasoMasBloqueante.label}" — pendiente en ${k.onboarding.pasoMasBloqueante.pendientes} estudio(s).`
+              ? `"${k.onboarding.pasoMasBloqueante.label}": pendiente en ${k.onboarding.pasoMasBloqueante.pendientes} estudio(s).`
               : 'Ninguno: a los que aún no tienen reservas no les falta ningún paso.'} />
           <Tarjeta
             titulo="Altas (30 días)" valor={String(k.estudios.altasUltimos30d)}

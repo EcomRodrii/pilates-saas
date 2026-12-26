@@ -711,7 +711,7 @@ export function FichaSalud({ socioId, now, onToast }: { socioId: string; now: Da
                   <ul className="space-y-0.5">{adaptacionIA.variantes.map((v, i) => <li key={i} className="text-[11px] text-foreground leading-snug">· {v}</li>)}</ul>
                 </div>
               )}
-              <p className="text-[9px] text-muted-foreground italic">Sugerencia generada por IA — revísala antes de aplicarla. No es consejo médico.</p>
+              <p className="text-[9px] text-muted-foreground italic">Sugerencia generada por IA: revísala antes de aplicarla. No es consejo médico.</p>
             </div>
           )}
         </div>

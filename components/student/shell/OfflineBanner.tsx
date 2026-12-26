@@ -35,7 +35,7 @@ export function OfflineBanner({ sinCabecera = false }: {
       }}
     >
       <span aria-hidden style={{ width: 7, height: 7, borderRadius: 99, background: reconectando ? 'var(--success)' : 'var(--warning)', animation: 'apPulse 1.6s infinite' }} />
-      {reconectando ? 'Conexión recuperada · actualizando' : 'Sin conexión — puedes consultar, pero no reservar ni pagar'}
+      {reconectando ? 'Conexión recuperada · actualizando' : 'Sin conexión: puedes consultar, pero no reservar ni pagar'}
     </div>
   );
   if (!sinCabecera) return aviso;

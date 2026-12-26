@@ -65,7 +65,7 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className,
         sinEspecificar={false}
         detalle={
           <>
-            {nombre} — <span className="font-semibold text-foreground">{euros(total)}</span>
+            {nombre} · <span className="font-semibold text-foreground">{euros(total)}</span>
             {suyos.map((r) => <span key={r.id} className="block">{r.concepto}</span>)}
           </>
         }

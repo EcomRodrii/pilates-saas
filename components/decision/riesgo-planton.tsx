@@ -170,7 +170,7 @@ export function RiesgoPlanton() {
         Basado en su historial reciente de asistencia.{' '}
         {activo
           ? 'Con la confirmación activada, se les pide venir y se libera su plaza si no responden a tiempo. Se cambia en Configuración → Cómo reservan mis clientes.'
-          : 'Solo informativo — no se envía ningún aviso automático. Se activa en Configuración → Cómo reservan mis clientes.'}
+          : 'Solo informativo: no se envía ningún aviso automático. Se activa en Configuración → Cómo reservan mis clientes.'}
       </p>
     </div>
   );

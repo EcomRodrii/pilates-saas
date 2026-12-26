@@ -71,7 +71,7 @@ export function ModalNotaVoz({ socioId, nombreSocia, instructorId, sesionId, onC
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Nota de voz — {nombreSocia}</DialogTitle>
+          <DialogTitle>Nota de voz: {nombreSocia}</DialogTitle>
         </DialogHeader>
 
         {!tieneConsentimiento ? (
@@ -80,7 +80,7 @@ export function ModalNotaVoz({ socioId, nombreSocia, instructorId, sesionId, onC
           </p>
         ) : !disponible ? (
           <p className="text-sm text-muted-foreground">
-            Grabación por voz no disponible en este navegador — usa el micrófono de tu teclado y escribe la nota desde la ficha de {nombreSocia}.
+            Grabación por voz no disponible en este navegador: usa el micrófono de tu teclado y escribe la nota desde la ficha de {nombreSocia}.
           </p>
         ) : (
           <div className="space-y-3">
