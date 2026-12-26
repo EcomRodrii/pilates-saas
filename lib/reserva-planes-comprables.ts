@@ -16,6 +16,7 @@
 // vendiendo en la tienda del portal, donde quien compra ya está identificada.
 
 import type { PlanTarifa } from './types.ts';
+import { caducaAntesDeLaClase } from './bono-logic.ts';
 
 /** ¿Cubre este plan las clases de este tipo? Sin tipos marcados, cubre todas
  *  (mismo criterio que `hidratarTiposDePlanes`/`tieneEntitlementActivo`). */
@@ -27,13 +28,16 @@ export function planCubreTipo(plan: PlanTarifa, tipoClaseId: string | null | und
 /**
  * Lo comprable para reservar ESTA clase, de más barato a más caro y con la
  * clase suelta siempre delante: lo primero que se ve es la forma más barata de
- * entrar por la puerta, no la más cara.
+ * entrar por la puerta, no la más cara. Con la hora de la clase, sin lo que
+ * caducaría antes de ese día (I-040).
  */
 export function planesComprablesParaReservar(
   tipoClaseId: string | null | undefined,
   planes: PlanTarifa[],
+  inicioClaseISO?: string | null,
 ): PlanTarifa[] {
   return planes
-    .filter(p => p.activo && p.precio > 0 && p.esPrueba !== true && (p.tipo === 'PUNTUAL' || p.tipo === 'BONO') && planCubreTipo(p, tipoClaseId))
+    .filter(p => p.activo && p.precio > 0 && p.esPrueba !== true && (p.tipo === 'PUNTUAL' || p.tipo === 'BONO') && planCubreTipo(p, tipoClaseId)
+      && !(inicioClaseISO && caducaAntesDeLaClase(p, inicioClaseISO)))
     .sort((a, b) => (a.tipo === b.tipo ? a.precio - b.precio : a.tipo === 'PUNTUAL' ? -1 : 1));
 }

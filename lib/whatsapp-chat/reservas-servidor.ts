@@ -19,6 +19,7 @@ import { bloqueoPorPreguntasAlta } from '../db/preguntas-alta-admin.ts';
 import { bloqueoPorFirmaAcuerdos, bloqueoPorFirmaEnTanda } from '../db/firma-acuerdos-admin.ts';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '../supabase-data.ts';
 import { planDeClaseSuelta } from '../reservas/clase-suelta.ts';
+import { caducaAntesDeLaClase } from '../bono-logic.ts';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '../reservar/opciones-de-clase.ts';
 import type { RowPlanesTarifa } from '../db-types.ts';
 import { CODIGO_FALTA_FIRMA } from '../firma-acuerdos.ts';
@@ -224,7 +225,7 @@ async function ofrecerPago(admin: SupabaseClient, c: { studioId: string; socia: 
   const plaza = await comprobarPlazaAntesDeCobrar(admin, { studioId: c.studioId, sesionId, socioId: c.socia.id, email: null, spotId: null, conCompra: true });
   if (!plaza.ok) return nada(plaza.error);
   const [{ data: ses }, { data: planRows }] = await Promise.all([
-    admin.from('sesiones').select('tipo_clase_id, precio_puntual').eq('id', sesionId).eq('studio_id', c.studioId).maybeSingle(),
+    admin.from('sesiones').select('inicio, tipo_clase_id, precio_puntual').eq('id', sesionId).eq('studio_id', c.studioId).maybeSingle(),
     admin.from('planes_tarifa').select('*').eq('studio_id', c.studioId),
   ]);
   if (!ses) return nada('No encuentro esa clase.');
@@ -232,6 +233,7 @@ async function ofrecerPago(admin: SupabaseClient, c: { studioId: string; socia: 
   const tipoClaseId = (ses.tipo_clase_id as string | null) ?? null;
   const plan = planDeClaseSuelta(planes, tipoClaseId);
   if (!plan) return nada('Esta clase no se puede pagar online.');
+  if (caducaAntesDeLaClase(plan, ses.inicio as string)) return nada('La clase suelta caducaría antes de ese día: podrás pagarla más cerca de la fecha.');
   const precioPuntual = ses.precio_puntual as number | null;
   if (typeof precioPuntual === 'number' && precioPuntual > 0 && tienePrecioEspecial(precioPuntual, plan)) {
     return nada('Esta clase tiene un precio especial: se reserva en el estudio.');

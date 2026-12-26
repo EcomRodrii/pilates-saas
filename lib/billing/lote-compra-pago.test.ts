@@ -135,3 +135,21 @@ test('I-040: las opciones de la clase se filtran también para la lista de esper
   assert.match(ruta, /pagosOnline \? aTiempo\.filter/);
   assert.match(ruta, /codigo: 'caduca-antes'/);
 });
+
+test('I-040: la página pública tampoco ofrece lo que caduca antes; sin fecha de clase, como siempre', async () => {
+  const { planesComprablesParaReservar } = await import('../reserva-planes-comprables.ts');
+  const planes = [
+    { id: 'suelta', tipo: 'PUNTUAL', precio: 12, activo: true, validezDias: 1 },
+    { id: 'bono', tipo: 'BONO', precio: 80, activo: true, validezDias: 90 },
+  ] as never;
+  const enUnMes = new Date(Date.now() + 30 * 86_400_000).toISOString();
+  assert.deepEqual(planesComprablesParaReservar('tc', planes, enUnMes).map((p) => p.id), ['bono']);
+  assert.deepEqual(planesComprablesParaReservar('tc', planes).map((p) => p.id), ['suelta', 'bono']);
+});
+
+test('I-040: la página pública pasa la hora de la clase y WhatsApp no manda el enlace', () => {
+  const pagina = fuente('app/reservar/[slug]/page.tsx');
+  assert.match(pagina, /planesComprablesParaReservar\(bookingSesion\.tipoClaseId, planesTarifa, bookingSesion\.inicio\)/);
+  assert.match(pagina, /caducaAntesDeLaClase\(oferta, sesionDelGate\.inicio\)/);
+  assert.match(fuente('lib/whatsapp-chat/reservas-servidor.ts'), /if \(caducaAntesDeLaClase\(plan, ses\.inicio as string\)\) return nada\(/);
+});

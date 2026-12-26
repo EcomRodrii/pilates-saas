@@ -30,6 +30,7 @@ import { useSociaSession } from '@/lib/use-socia-session';
 import { PlanTarifa, type Reserva, type TipoPlan } from '@/lib/types';
 import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
+import { caducaAntesDeLaClase } from '@/lib/bono-logic';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias, type Almacenes } from '@/lib/reservar/pago-a-medias';
@@ -1885,8 +1886,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // lo primero que se le ofrece a quien llega sin cuenta. La clase suelta si
   // existe (es la entrada más barata); si el estudio no vende clases sueltas,
   // el bono más barato que cubra la clase.
-  function planClaseSueltaPara(tipoClaseId: string | null | undefined, planes: PlanTarifa[]): PlanTarifa | null {
-    return planesComprablesParaReservar(tipoClaseId, planes)[0] ?? null;
+  function planClaseSueltaPara(tipoClaseId: string | null | undefined, planes: PlanTarifa[], inicioClaseISO?: string): PlanTarifa | null {
+    return planesComprablesParaReservar(tipoClaseId, planes, inicioClaseISO)[0] ?? null;
   }
 
 
@@ -2027,7 +2028,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       // concede el servidor al confirmar.
       if (modoPrueba && sesionId) {
         const oferta = ofertaPruebaPara(sesionDelGate?.tipoClaseId);
-        if (oferta && oferta.precio > 0 && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
+        if (oferta && oferta.precio > 0 && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY
+          && !(sesionDelGate && caducaAntesDeLaClase(oferta, sesionDelGate.inicio))) {
           setDatosPlan(oferta);
           setLoginStep('datos');
         } else {
@@ -2037,7 +2039,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       }
       const tipoDelGate = sesionDelGate?.tipoClaseId ? tiposClase.find(t => t.id === sesionDelGate.tipoClaseId) : undefined;
       const exigePlan = studio && tipoDelGate ? heredaOverride(tipoDelGate.reservaExigirPlan, studio.reservaExigirPlan) : false;
-      const planDisponible = sesionId && exigePlan ? planClaseSueltaPara(sesionDelGate?.tipoClaseId, planesTarifa) : null;
+      const planDisponible = sesionId && exigePlan ? planClaseSueltaPara(sesionDelGate?.tipoClaseId, planesTarifa, sesionDelGate?.inicio) : null;
       if (sesionId && exigePlan && planDisponible && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
         setDatosPlan(planDisponible);
         setLoginStep('datos');
@@ -3814,7 +3816,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           const s = sesionesRich.find(x => x.id === fichaSesionId);
           if (!s) return null;
           const yaPasoOCancelada = s.cancelada || new Date(s.fin) < now;
-          const plan = planClaseSueltaPara(s.tipoClaseId, planesTarifa);
+          const plan = planClaseSueltaPara(s.tipoClaseId, planesTarifa, s.inicio);
           return (
             <FichaClaseUnica
               claseNombre={s.tipo?.nombre ?? 'Clase'}
@@ -5056,7 +5058,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 // propio precio) — confirma explícitamente qué se está pagando,
                 // igual que el mockup de referencia.
                 planesOpciones={datosPlan.esPrueba ? [datosPlan] : (() => {
-                  const opciones = planesComprablesParaReservar(bookingSesion.tipoClaseId, planesTarifa);
+                  const opciones = planesComprablesParaReservar(bookingSesion.tipoClaseId, planesTarifa, bookingSesion.inicio);
                   return opciones.length > 0 ? opciones : undefined;
                 })()}
                 planSeleccionadoId={datosPlan.id}
