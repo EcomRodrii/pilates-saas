@@ -27,8 +27,8 @@ const URL_DE_ARRANQUE = 'https://www.tentare.app/app';
 // Los mismos hosts que valida lib/nativo/enlaces.ts para los enlaces entrantes.
 const HOSTS_PROPIOS = ['www.tentare.app', 'tentare.app'];
 
-// La app «Tentare Manager» (lib/app-manager/reglas.ts): la misma carcasa abriendo el panel, que vive en
-// admin.tentare.app. La web la reconoce por la marca del User-Agent. Se compila con `npm run app:manager`.
+// La app «Tentare Manager» (lib/app-manager/reglas.ts): la misma carcasa abriendo Manager, que vive en
+// admin.tentare.app/manager (el panel no se abre dentro). La web la reconoce por la marca del User-Agent. Se compila con `npm run app:manager`.
 const ES_MANAGER = process.env.TENTARE_APP_ID === 'app.tentare.manager';
 const MARCA_UA_MANAGER = 'TentareManager';
 

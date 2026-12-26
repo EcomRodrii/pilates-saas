@@ -1,7 +1,7 @@
 'use client';
 
-// «Más» de Tentare Manager: el menú. Las secciones, lo de quien lleva el estudio, el kiosco de la puerta, lo propio del instructor, cambiar de sede, ir al panel
-// completo (lo estructural y avanzado se queda allí) y cerrar sesión.
+// «Más» de Tentare Manager: el menú. Las secciones, lo de quien lleva el estudio, el kiosco de la puerta, lo propio del
+// instructor, cambiar de sede y cerrar sesión. Al panel no se va desde aquí: lo estructural se lleva desde el ordenador.
 
 import { useState } from 'react';
 import Link from 'next/link';
