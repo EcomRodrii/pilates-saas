@@ -3,6 +3,7 @@ import { dbActualizarConfigWhatsapp, dbGetIntegracionConfig, dbWhatsappPorMeta }
 import { crearPlantillaWhatsApp, listarPlantillasWhatsApp } from '@/lib/whatsapp';
 import { CLAVE_ESTADOS, MAX_FALLOS_PLANTILLAS, PLANTILLAS, planificarPlantillas, proximaRevision, type EstadoPlantilla, type TipoPlantilla } from '@/lib/whatsapp-plantillas';
 import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
+import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
 import * as Sentry from '@sentry/nextjs';
 
 export type ResultadoPlantillas =
@@ -61,7 +62,10 @@ export async function sincronizarPlantillas(studioId: string, { activar = false 
 /** Los estudios activados a los que ya les toca volver a preguntar a Meta, los más atrasados primero. */
 export async function sincronizarPlantillasPendientes(): Promise<void> {
   const ahora = new Date().toISOString();
-  const pendientes = (await dbWhatsappPorMeta())
+  const conectados = await dbWhatsappPorMeta();
+  // Números a medio activar: se reconcilian con Meta (asegurarRegistro decide si toca).
+  for (const { studioId } of conectados.filter((c) => !!c.config.registroPendiente).slice(0, 20)) await asegurarRegistro(studioId);
+  const pendientes = conectados
     .filter(({ studioId, config }) => config.mensajesAutomaticos === 'true' && altaWhatsappAutorizada(studioId)
       && (config.plantillasRevisarEn ?? '') <= ahora)
     .sort((a, b) => (a.config.plantillasRevisarEn ?? '').localeCompare(b.config.plantillasRevisarEn ?? ''));

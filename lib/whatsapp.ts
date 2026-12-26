@@ -265,8 +265,10 @@ export async function enviarWhatsAppPlantilla(
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const destino = destinoWhatsApp(to);
   if (!destino) return { ok: false, error: 'Número de destino inválido' };
-  if (plantilla.verificar && !(await plantillaEnviable(creds.token, plantilla.verificar, plantilla))) {
-    return { ok: false, error: 'Meta no tiene esa plantilla aprobada en su categoría: no se envía.' };
+  if (plantilla.verificar) {
+    const estado = await comprobarPlantilla(creds.token, plantilla.verificar, plantilla);
+    if (estado === 'no') return { ok: false, error: 'Meta no tiene esa plantilla aprobada en su categoría: no se envía.' };
+    if (estado === 'desconocido') return { ok: false, error: 'Meta no responde: no se ha podido comprobar la plantilla.' };
   }
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}/messages`, {
@@ -520,15 +522,38 @@ export async function listarPlantillasWhatsApp(token: string, wabaId: string, no
   } catch { return null; }
 }
 
-const enviables = new Map<string, number>();
-const VIGENCIA_COMPROBACION_MS = 5 * 60_000;
+const comprobadas = new Map<string, { estado: 'si' | 'desconocido'; hasta: number }>();
 
-/** Aprobada y en su categoría, preguntado a Meta (se recuerda 5 min para no preguntar por cada mensaje). Sin saberlo, NO. */
-async function plantillaEnviable(token: string, v: { wabaId: string; categoria: string }, p: { nombre: string; idioma: string }): Promise<boolean> {
+/**
+ * Aprobada y en su categoría, preguntado a Meta. `desconocido` = Meta no ha contestado: no se envía, pero tampoco es un no.
+ * El sí se recuerda 5 min y el «no contesta» 1 min, para no preguntar por cada mensaje.
+ */
+export async function comprobarPlantilla(
+  token: string, v: { wabaId: string; categoria: string }, p: { nombre: string; idioma: string },
+): Promise<'si' | 'no' | 'desconocido'> {
   const clave = `${v.wabaId}:${p.nombre}:${p.idioma}:${v.categoria}`;
-  if ((enviables.get(clave) ?? 0) > Date.now()) return true;
+  const recordada = comprobadas.get(clave);
+  if (recordada && recordada.hasta > Date.now()) return recordada.estado;
   const lista = await listarPlantillasWhatsApp(token, v.wabaId, p.nombre);
-  const vale = !!lista?.some((r) => r.name === p.nombre && r.language === p.idioma && r.status === 'APPROVED' && r.category === v.categoria);
-  if (vale) enviables.set(clave, Date.now() + VIGENCIA_COMPROBACION_MS);
-  return vale;
+  if (!lista) {
+    comprobadas.set(clave, { estado: 'desconocido', hasta: Date.now() + 60_000 });
+    return 'desconocido';
+  }
+  const vale = lista.some((r) => r.name === p.nombre && r.language === p.idioma && r.status === 'APPROVED' && r.category === v.categoria);
+  if (vale) comprobadas.set(clave, { estado: 'si', hasta: Date.now() + 5 * 60_000 });
+  else comprobadas.delete(clave);
+  return vale ? 'si' : 'no';
+}
+
+/** Registrado en la API de Cloud según Meta. `desconocido` = no ha contestado. */
+export async function numeroRegistradoEnMeta(token: string, phoneId: string): Promise<'si' | 'no' | 'desconocido'> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${phoneId}?fields=platform_type`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return 'desconocido';
+    const d = (await res.json().catch(() => null)) as { platform_type?: string } | null;
+    if (!d) return 'desconocido';
+    return d.platform_type === 'CLOUD_API' ? 'si' : 'no';
+  } catch { return 'desconocido'; }
 }

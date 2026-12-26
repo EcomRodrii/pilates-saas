@@ -490,7 +490,13 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
         {guardadas.chatReservas === 'true' && <ConversacionesPausadas showToast={showToast} />}
         {porMeta ? (
           <>
-            <p className="text-sm font-medium text-foreground">Conectado a través de Meta</p>
+            {guardadas.registroPendiente || (guardadas.coexistencia === 'desconocida' && guardadas.registrado !== guardadas.phoneId) ? (
+              <p role="status" className="text-sm font-medium text-destructive text-pretty">
+                Sin confirmar que el número pueda enviar. Tentare lo vuelve a comprobar solo; si tu número tiene un PIN de verificación en dos pasos, quítalo en WhatsApp Manager y vuelve a conectar.
+              </p>
+            ) : (
+              <p className="text-sm font-medium text-foreground">Conectado a través de Meta</p>
+            )}
             <div className="rounded-lg bg-muted px-3 py-2.5">
               <p className="text-sm font-semibold text-foreground">{guardadas.verifiedName || 'WhatsApp Business'}</p>
               <p className="text-sm text-muted-foreground">{guardadas.displayPhoneNumber || '—'}</p>
@@ -501,7 +507,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
             {guardadas.coexistencia === 'no' && (
               <p className="text-sm text-muted-foreground text-pretty">Este número ya no se usa en la app WhatsApp Business del móvil. Si quieres seguir usándolo allí, conéctalo de nuevo y elige la opción de Coexistencia en Meta.</p>
             )}
-            <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>
+            {!guardadas.registroPendiente && <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>}
             <CamposChat form={form} setForm={setForm} />
             <MensajesAutomaticos form={form} guardadas={guardadas} onCambio={(clave, valor) => setForm(f => ({ ...f, [clave]: valor }))} />
           </>

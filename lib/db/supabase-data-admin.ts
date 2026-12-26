@@ -9355,6 +9355,10 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
         plantillaAprobada: mismaCuenta ? configAnterior.plantillaAprobada ?? 'false' : 'false',
         // Conectar con Meta es pedirlo: a esta conexión Tentare le gestiona los mensajes.
         mensajesAutomaticos: 'true',
+        // Volver a conectar permite intentar el registro otra vez.
+        registroIntentos: '',
+        // Un registro a medias es de UN número: con otro, o si ahora va en coexistencia, ya no aplica.
+        ...(datos.coexistencia === 'si' || configAnterior.phoneId !== datos.phoneNumberId ? { registroPendiente: '' } : {}),
         plantillasRevisarEn: '',
         plantillasFallos: '',
       }, claves).config,

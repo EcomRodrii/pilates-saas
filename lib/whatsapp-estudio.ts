@@ -31,6 +31,8 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   plantillaHueco: boolean;
   /** `sustitucion_urgente` (UTILITY) — aviso a la instructora candidata. */
   plantillaSustitucion: boolean;
+  /** El número aún no está activado en Meta: los recordatorios esperan. */
+  registroPendiente?: boolean;
   /** Qué plantilla se manda para cada aviso (la aprobada en uso; cambia si el estudio cambió el texto). */
   plantilla: (tipo: TipoPlantilla) => { nombre: string; idioma: string; verificar?: { wabaId: string; categoria: string } };
   /**
@@ -74,6 +76,7 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaRecordatorio: config.plantillaAprobada === 'true',
     plantillaHueco: config.plantillaHuecoAprobada === 'true',
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
+    ...(config.registroPendiente ? { registroPendiente: true } : {}),
     plantilla: (tipo) => ({
       nombre: config[definicion(tipo).claveNombre] || definicion(tipo).nombreBase,
       idioma: 'es',

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { sincronizarPlantillas } from '@/lib/whatsapp-plantillas-servidor';
 
@@ -11,6 +12,7 @@ export async function POST(req: NextRequest) {
   }
   // `activar`: la propietaria pide que Tentare gestione sus mensajes. Sin eso, a una conexión que no lo tenía no se le toca nada.
   const body = (await req.json().catch(() => null)) as { activar?: unknown } | null;
+  await asegurarRegistro(sesion.studioId);
   const r = await sincronizarPlantillas(sesion.studioId, { activar: body?.activar === true });
   return NextResponse.json(r, { status: r.ok ? 200 : 502 });
 }

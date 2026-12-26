@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import {
-  intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, numerosDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas, registrarNumeroWhatsApp,
+  intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, numerosDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas,
 } from '@/lib/whatsapp';
 import { sincronizarPlantillas } from '@/lib/whatsapp-plantillas-servidor';
-import { createHmac } from 'node:crypto';
+import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
 import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
-import { dbGuardarConexionWhatsappEmbeddedSignup, dbActualizarConfigWhatsapp } from '@/lib/db/supabase-data-admin';
+import { dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
@@ -118,20 +118,8 @@ export async function POST(req: NextRequest) {
   // WhatsApp Business del móvil (ahí ya está registrado y registrarlo de nuevo se la quitaría).
   let avisoRegistro: string | null = null;
   if (verificacion.conectado && verificacion.coexistencia === 'no' && body?.coexistencia !== true
-    // Se reserva ANTES de llamar a Meta, que limita los registros: de dos altas a la vez, solo una lo hace.
-    && await dbActualizarConfigWhatsapp(sesion.studioId, cambio.token,
-      (actual) => (actual.registrado === phoneNumberId ? null : { registrado: phoneNumberId }))) {
-    // El PIN de dos pasos se deriva (no hay que guardarlo): al reconectar el mismo número sale el mismo.
-    const huella = createHmac('sha256', process.env.META_APP_SECRET ?? '').update(`pin:${phoneNumberId}`).digest();
-    const pin = String(huella.readUInt32BE(0) % 1_000_000).padStart(6, '0');
-    const registro = await registrarNumeroWhatsApp(cambio.token, phoneNumberId, pin);
-    if (!registro.ok) {
-      await dbActualizarConfigWhatsapp(sesion.studioId, null, (actual) => (actual.registrado === phoneNumberId ? { registrado: '' } : null));
-      avisoRegistro = 'WhatsApp está conectado, pero Meta no ha dejado activar el número para enviar. Si ya tenía un PIN de verificación en dos pasos, quítalo en WhatsApp Manager y vuelve a conectar.';
-      Sentry.captureMessage('[whatsapp embedded-signup] no se pudo registrar el número', {
-        level: 'warning', extra: { studioId: sesion.studioId, wabaId, error: registro.error },
-      });
-    }
+    && (await asegurarRegistro(sesion.studioId, { alConectar: true })) === 'pendiente') {
+    avisoRegistro = 'WhatsApp está guardado, pero el número aún no está activado para enviar. Se volverá a intentar solo; si ya tenía un PIN de verificación en dos pasos, quítalo en WhatsApp Manager y vuelve a conectar.';
   }
   if (verificacion.conectado && verificacion.coexistencia === 'desconocida' && body?.coexistencia !== true) {
     avisoRegistro = 'WhatsApp está guardado, pero Meta no ha dicho si el número puede enviar ya. Pulsa «Probar conexión» o vuelve a conectar.';

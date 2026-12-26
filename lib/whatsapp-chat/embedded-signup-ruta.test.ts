@@ -18,6 +18,8 @@ const fetchReal = globalThis.fetch;
 let actual: 'activa' | 'ilegible' = 'activa';
 let escrituras: string[] = [];
 let lecturas = 0;
+const filaInicial = () => ({ activo: true, id: 'intg-1', actualizado_en: 'v0', config: { token: 'token-ficticio' } });
+let fila = filaInicial();
 let POST: (req: never) => Promise<Response>;
 let Peticion: new (url: string, init: RequestInit) => unknown;
 
@@ -41,8 +43,9 @@ before(async () => {
     assert.equal(url.hostname, 'prueba.invalid', 'esta prueba no sale a la red');
     if (metodo !== 'GET') escrituras.push(`${metodo} ${url.pathname}`);
     else lecturas++;
-    return actual === 'ilegible' ? json({ message: 'caída' }, 500)
-      : json([{ activo: true, id: 'intg-1', actualizado_en: 'v0', config: { token: 'token-ficticio' } }]);
+    // La fila guarda lo que se escribe: el registro del número la vuelve a leer.
+    if (metodo === 'PATCH') Object.assign(fila, JSON.parse(String(init?.body)));
+    return actual === 'ilegible' ? json({ message: 'caída' }, 500) : json([structuredClone(fila)]);
   }) as typeof fetch;
   Peticion = (await import('next/server.js')).NextRequest as never;
   ({ POST } = (await import('../../app/api/integrations/whatsapp/embedded-signup/route.ts')) as never);
@@ -83,13 +86,14 @@ for (const [caso, enLaApp, esperados] of [['número solo de la API', false, 1], 
     process.env.NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS = 'estudios:est-a';
     // El cliente de Supabase se queda con el `fetch` de la primera vez que se crea: lo que conteste la base depende de `actual`.
     actual = 'activa';
+    fila = filaInicial();
     const antes = globalThis.fetch;
     const registros: { pin?: string }[] = [];
     globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
       const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
       if (url.hostname !== 'graph.facebook.com') {
-        return json([{ id: 'intg-1', actualizado_en: 'v0', config: { token: 'token-ficticio' } }]);
+        return json([structuredClone(fila)]);
       }
       if (url.pathname.endsWith('/oauth/access_token')) return json({ access_token: 'token-ficticio' });
       if (url.pathname.endsWith('/register')) { registros.push(JSON.parse(String(init?.body))); return json({ success: true }); }

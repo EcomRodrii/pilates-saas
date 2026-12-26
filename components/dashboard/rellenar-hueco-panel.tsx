@@ -153,12 +153,8 @@ export function RellenarHuecoPanel({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        // 503 = este estudio no tiene su WhatsApp Business conectado (la
-        // integración es de cada estudio, no de la plataforma: Configuración →
-        // Integraciones). No es un fallo pasajero — por ahí no se va a poder
-        // mandar nada hasta que se conecte, así que se señala el icono de
-        // WhatsApp de cada fila, que abre el mensaje ya escrito y no depende de
-        // ninguna credencial.
+        // 503 = ahora mismo no hay canal automático. Se señala el icono de WhatsApp de cada fila, que abre el mensaje ya
+        // escrito y no depende de ninguna credencial.
         setResultado({
           mal: true,
           texto: res.status === 503
@@ -342,9 +338,9 @@ export function RellenarHuecoPanel({
                   : <><Send size={14} /> Avisar a {seleccionadas.length || 'las'} seleccionada{seleccionadas.length === 1 ? '' : 's'}</>}
               </Button>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Se envía por WhatsApp a quien tenga teléfono, si tienes WhatsApp Business
-                conectado; al resto, por email. No se avisa a quien no ha dado consentimiento
-                de marketing ni a quien ya recibió un aviso de esta clase en las últimas 24 h.
+                Se envía por email. Por WhatsApp puedes escribir a cada una desde el icono de su
+                fila. No se avisa a quien no ha dado consentimiento de marketing ni a quien ya
+                recibió un aviso de esta clase en las últimas 24 h.
                 Salen como mucho {AVISOS_HUECO_POR_PLAZA} avisos por plaza libre.
               </p>
             </>
