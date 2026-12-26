@@ -11,6 +11,7 @@
  * (`cerrarPagoOnlineAntesDeCobrarAMano`: pagada → no se cobra).
  */
 import { claveTras } from './clave-derivada.ts';
+import type { Devolucion } from './devolucion-del-pago.ts';
 
 export type DecisionCheckout = 'crear' | 'reutilizar' | 'expirar-y-crear' | 'ya-pagada';
 
@@ -271,17 +272,51 @@ async function sesionesDeLaCompra<S extends SesionListada>(
   return out;
 }
 
+/** De las completadas, la que sigue pagada. Una devuelta entera ya no cuenta; si no se puede saber, lanza. */
+async function pagadas<S extends SesionListada>(
+  listar: ListarSesiones<S>, compra: CompraDeClase, ahoraMs: number, devolucion?: (s: S) => Promise<Devolucion>,
+): Promise<{ pagada?: S; devueltas: S[] }> {
+  const devueltas: S[] = [];
+  let dudosa = false;
+  for (const s of await sesionesDeLaCompra(listar, compra, 'complete', ahoraMs)) {
+    const d = devolucion ? await devolucion(s) : 'vigente';
+    if (d === 'vigente') return { pagada: s, devueltas };
+    if (d === 'devuelto') devueltas.push(s); else dudosa = true;
+  }
+  if (dudosa) throw new Error('devolución sin confirmar');
+  return { devueltas };
+}
+
 export async function salidaDeCadenaLarga<S extends SesionListada>(
   listar: ListarSesiones<S>,
   compra: CompraDeClase & { clave: string },
   ahoraMs: number = Date.now(),
+  devolucion?: (s: S) => Promise<Devolucion>,
 ): Promise<{ pagada: S } | { clave: string } | null> {
   // Primero las cerradas: la que se pague entre medias sale después en la lista de completadas.
   const cerradas = await sesionesDeLaCompra(listar, compra, 'expired', ahoraMs);
-  const [pagada] = await sesionesDeLaCompra(listar, compra, 'complete', ahoraMs);
+  const { pagada, devueltas } = await pagadas(listar, compra, ahoraMs, devolucion);
   if (pagada) return { pagada };
-  if (cerradas.length === 0) return null;
-  return { clave: claveTras(compra.clave, `cerradas:${cerradas.map(s => s.id).sort().join(',')}`) };
+  // Las devueltas también gastaron su clave.
+  const gastadas = [...cerradas, ...devueltas];
+  if (gastadas.length === 0) return null;
+  return { clave: claveTras(compra.clave, `cerradas:${gastadas.map(s => s.id).sort().join(',')}`) };
+}
+
+/**
+ * I-087 · Enlace de pago: ¿esta compra ya abrió una sesión desde un enlace con OTRO correo? Pasa al corregir el de la ficha
+ * entre dos intentos: la clave de siempre pediría lo mismo con otros parámetros y Stripe lo rechaza hasta que la olvida.
+ * Primero las abiertas: la que caduque entre medias sale después. Lanza si no se pueden mirar.
+ */
+export async function hayEnlaceConOtroCorreo<S extends SesionListada>(
+  listar: ListarSesiones<S>, compra: CompraDeClase, ahoraMs: number = Date.now(),
+): Promise<boolean> {
+  const correo = compra.correo?.toLowerCase() ?? null;
+  for (const status of ['open', 'expired', 'complete'] as const) {
+    const suyas = await sesionesDeLaCompra(listar, compra, status, ahoraMs);
+    if (suyas.some(s => !!s.metadata?.whatsappPagoId && (s.customer_email?.toLowerCase() ?? null) !== correo)) return true;
+  }
+  return false;
 }
 
 /**
@@ -289,7 +324,10 @@ export async function salidaDeCadenaLarga<S extends SesionListada>(
  * Lanza si alguna no se puede cerrar ni confirmar; el que llama no entrega entonces la suya.
  */
 export async function cerrarOtrasDelIntento<S extends SesionListada & { status: string | null }>(
-  sesiones: { listar: ListarSesiones<S>; caducar: (id: string) => Promise<unknown>; mirar: (id: string) => Promise<S> },
+  sesiones: {
+    listar: ListarSesiones<S>; caducar: (id: string) => Promise<unknown>; mirar: (id: string) => Promise<S>;
+    devolucion?: (s: S) => Promise<Devolucion>;
+  },
   compra: CompraDeClase,
   propia: string,
   ahoraMs: number = Date.now(),
@@ -304,7 +342,7 @@ export async function cerrarOtrasDelIntento<S extends SesionListada & { status: 
       if (actual.status !== 'expired') throw e;
     }
   }
-  const [pagada] = await sesionesDeLaCompra(sesiones.listar, compra, 'complete', ahoraMs);
+  const { pagada } = await pagadas(sesiones.listar, compra, ahoraMs, sesiones.devolucion);
   return pagada ? { pagada } : 'libre';
 }
 

@@ -34,6 +34,7 @@ import { ListaPlanes } from './lista-planes';
 import type { ModoTokens } from '@/lib/portal-modo';
 import type { PlanTarifa } from '@/lib/types';
 import type { ResultadoEscritura } from '@/lib/errores';
+import type { ResultadoEspera } from '@/lib/student/comprar';
 
 export interface PropsListaPlanesLazy {
   t: ModoTokens;
@@ -44,8 +45,10 @@ export interface PropsListaPlanesLazy {
   onCrearIntento: (plan: PlanTarifa) => Promise<(ResultadoEscritura & { datos?: unknown }) | undefined>;
   onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
   onCerrar: () => void;
+  onAvisar?: (plan: PlanTarifa) => Promise<ResultadoEspera>;
   onComprado?: () => void;
   onIniciarSesion?: () => void;
+  faltanDatos?: boolean;
   /** El origen de Tentare, para la hoja de fuentes del pago (ver `CheckoutEmbebido`). */
   origenTentare?: string;
 }

@@ -7,7 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Sello } from '@/components/student/ui/Sello';
-import { clavePublicableStripe, comprobarCodigo } from '@/lib/student/comprar';
+import { apuntarseEnListaDeEspera, clavePublicableStripe, comprobarCodigo } from '@/lib/student/comprar';
 import { esperarReservaDePago, iniciarPagoDeClase, pedirOpcionesClase, pedirSesionDeTarjetas, reservarPruebaGratis, type DesenlacePagoClase } from '@/lib/student/pagar-clase';
 import { REINTENTOS_PREPARANDOSE, textoCompensacion, type InicioPagoClase } from '@/lib/student/pagar-clase-reglas';
 import { esperarCompraEntregada } from '@/lib/student/estado-compra';
@@ -18,6 +18,7 @@ import { diagnosticoPermitido } from '@/lib/student/diagnostico-wallet';
 import { TarjetaEnLaReserva, type PuenteDeTarjeta } from '@/components/student/domain/TarjetaEnLaReserva';
 import { TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
+import { estadoTrasError, mensajeTrasError } from '@/lib/billing/error-de-pago';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import type { OpcionDeClase } from '@/lib/reservar/opciones-de-clase';
 import type { PlanTarifa } from '@/lib/types';
@@ -65,7 +66,7 @@ type Fase =
 
 const nombreOpcion = (o: OpcionDeClase) => (o.tipo === 'suelta' ? 'Solo esta clase' : o.tipo === 'prueba' ? 'Tu primera clase' : o.nombre);
 const cadaCuanto = (meses?: number) => ((meses ?? 1) > 1 ? `cada ${meses} meses` : 'cada mes');
-const precioOpcion = (o: OpcionDeClase) => (o.gratis ? 'Gratis' : o.tipo === 'cuota' && (o.meses ?? 1) === 1 ? `${euros(o.importe)}/mes` : euros(o.importe));
+const precioOpcion = (o: OpcionDeClase) => (o.agotada ? 'Completa' : o.gratis ? 'Gratis' : o.tipo === 'cuota' && (o.meses ?? 1) === 1 ? `${euros(o.importe)}/mes` : euros(o.importe));
 /** Lo que se suma al elegir una opción: el plan, menos el código (si el servidor lo dio por bueno), más la matrícula. */
 const totalDe = (o: OpcionDeClase, descuento: number) => (o.gratis ? 0 : Math.max(0, o.importe - descuento) + (o.matricula ?? 0));
 
@@ -127,6 +128,8 @@ export function HojaPagarYReservar({
   // Apple/Google Pay: mientras crea el cobro y Stripe responde, la pantalla no se cierra. Lo que falle se dice aquí.
   const [expresEnCurso, setExpresEnCurso] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
+  // La respuesta de la lista de espera de una cuota completa.
+  const [esperaCuota, setEsperaCuota] = useState<{ planId: string; texto: string } | null>(null);
   const publishableKey = clavePublicableStripe();
   const viva = useRef(true);
   useEffect(() => {
@@ -180,7 +183,7 @@ export function HojaPagarYReservar({
     if (!viva.current) return;
     switch (l.tipo) {
       case 'opciones':
-        setElegida((e) => (e && l.opciones.some((o) => o.planId === e) ? e : l.opciones[0].planId));
+        setElegida((e) => (e && l.opciones.some((o) => o.planId === e) ? e : (l.opciones.find((o) => !o.agotada) ?? l.opciones[0]).planId));
         setEstado({ fase: 'elegir', opciones: l.opciones });
         return;
       case 'espera':
@@ -362,7 +365,7 @@ export function HojaPagarYReservar({
   const descuentoDesglose = delServidor ? delServidor.descuento : descuentoVisto;
   const importeDesglose = !op ? 0 : delServidor ? Math.round((delServidor.total - delServidor.matricula + delServidor.descuento) * 100) / 100 : op.importe;
   const centimos = Math.round(totalVisto * 100);
-  const conCobro = !!op && !op.gratis && !sinCobro;
+  const conCobro = !!op && !op.gratis && !op.agotada && !sinCobro;
   // Sin cobro (opción gratis o por debajo del mínimo) no hay cartera: queda el botón de siempre.
   // La cuota guarda la tarjeta para renovarse: el botón aparte no vale para eso (Apple Pay sigue en el formulario).
   const esCuota = op?.tipo === 'cuota';
@@ -404,10 +407,16 @@ export function HojaPagarYReservar({
         new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error('sin respuesta')), 90_000); }),
       ]).finally(() => clearTimeout(reloj));
       if (!viva.current) return;
-      if (r.error) { setFallo(r.error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.'); return; }
-      if (r.paymentIntent?.status !== 'succeeded' && r.paymentIntent?.status !== 'processing') { setFallo('El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      // Con error también puede estar pagado (la misma compra, desde otra pestaña): se mira cómo quedó el cobro.
+      const quedo = r.error ? await estadoTrasError(t.stripe, cobro.clientSecret, r.error) : r.paymentIntent?.status;
+      if (!viva.current) return;
+      if (quedo !== 'succeeded' && quedo !== 'processing') {
+        setFallo(!r.error ? 'El pago no se ha completado. No te hemos cobrado nada.'
+          : mensajeTrasError(quedo, r.error));
+        return;
+      }
       const pi = piDeClientSecret(cobro.clientSecret);
-      setCobrado(r.paymentIntent.status === 'succeeded');
+      setCobrado(quedo === 'succeeded');
       if (espera) void apuntar(pi);
       else if (pi) void confirmar(pi);
       else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
@@ -426,7 +435,26 @@ export function HojaPagarYReservar({
 
   const textoPagar = !op ? '' : op.gratis ? 'Reservar gratis' : espera ? 'Pagar y apuntarme' : enPago ? 'Comprar ahora' : 'Reservar ahora';
 
-  const pie = conOpciones && op ? (
+  // Cuota sin plaza (I-048): ni botón de pago ni cartera; con la lista activa, apuntarse (no reserva ni cobra nada).
+  const apuntarALaCuota = async (planId: string) => {
+    if (pulsado.current) return;
+    pulsado.current = true;
+    try {
+      const r = await apuntarseEnListaDeEspera(studioId, planId);
+      if (viva.current) setEsperaCuota({ planId, texto: r.ok ? `Estás en la lista de espera (eres la número ${r.posicion}). No se te ha cobrado nada: te avisaremos si queda plaza.` : r.error });
+    } finally {
+      pulsado.current = false;
+    }
+  };
+
+  const pie = conOpciones && op?.agotada ? (
+    <div className="reserva__pie">
+      <p className="t-small reserva__cuota" data-testid="cuota-agotada">{`«${op.nombre}» está completa: ahora no quedan plazas.`}</p>
+      {esperaCuota?.planId === op.planId
+        ? <p role="status" className="t-small reserva__cuota">{esperaCuota.texto}</p>
+        : op.conEspera && <Button full onClick={() => void apuntarALaCuota(op.planId)}>Avisarme cuando haya plaza</Button>}
+    </div>
+  ) : conOpciones && op ? (
     <div className="reserva__pie">
       {textosLegales && !op.gratis && (
         <label className="reserva__acepto t-small">
@@ -540,7 +568,7 @@ export function HojaPagarYReservar({
                     {`El total final es ${euros(totalDelServidor)}: no te hemos cobrado nada. Revisa el desglose y vuelve a pulsar.`}
                   </p>
                 )}
-                {enPago && (
+                {enPago && !op?.agotada && (
                   <section className="reserva__caja">
                     <h3>Reserva automática</h3>
                     <p className="t-small t-dim reserva__detalle">{`Reservamos tu plaza en ${clase.nombre} (${fechaLarga(clase.fecha)} · ${clase.hora}) con esta compra.`}</p>
@@ -565,7 +593,7 @@ export function HojaPagarYReservar({
                   </details>
                 )}
 
-                {!op?.gratis && (
+                {!op?.gratis && !op?.agotada && (
                   <section className="reserva__caja">
                     <h3 onClick={conDiagnostico ? () => setToques((n) => n + 1) : undefined}>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
                     {conDiagnostico && toques >= 5 && <DiagnosticoApplePay cuenta={stripeAccountId} clave={publishableKey} avisos={avisos} />}
@@ -609,7 +637,7 @@ export function HojaPagarYReservar({
                   </section>
                 )}
 
-                {op && !op.gratis && (
+                {op && !op.gratis && !op.agotada && (
                   <details className="reserva__caja reserva__desglose" open>
                     <summary><h3>Desglose del precio</h3></summary>
                     <div className="reserva__linea"><span>{nombreOpcion(op)} <small className="t-dim">x1</small></span><span className="t-num">{euros(importeDesglose)}</span></div>

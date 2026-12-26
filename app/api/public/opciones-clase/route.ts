@@ -17,6 +17,8 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { primeraVezConPlan } from '@/lib/billing/matricula-online';
 import { tieneCuotaSinPagar } from '@/lib/billing/cobro-cuota-online';
 import { hoyEnEstudio } from '@/lib/utils';
+import { avisosDeEsperaActivos, cuotaSinPlaza } from '@/lib/cuotas/espera';
+import { caducaAntesDeLaClase } from '@/lib/bono-logic';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las opciones para venir a UNA clase, dichas por el SERVIDOR (P06 · Fase A,
@@ -103,15 +105,21 @@ export async function POST(req: NextRequest) {
     // P07: la clase de prueba, PRIMERA, solo si el servidor la considera nueva (`pruebaParaSocia`, el mismo dueño que
     // las puertas de cobro) y si cubre ESTE tipo de clase. La gratis no pasa por Stripe: se ofrece sin pagos online.
     // Con precio especial no se ofrece nada (la clase no se vende en la app).
+    // I-040: no se ofrece pagar nada que caduque antes del día de esta clase (la prueba gratis no se paga).
+    const llega = (planId: string) => {
+      const p = planes.find((x) => x.id === planId);
+      return !p || !caducaAntesDeLaClase(p, ses.inicio as string);
+    };
+    const aTiempo = opciones.filter((o) => llega(o.planId));
     const prueba = plaza.ok && !precioEspecial ? await pruebaParaSocia(admin, studioId, socioId) : null;
-    const opcionPrueba = prueba && pruebaCubreTipo(prueba, tipoClaseId) && (prueba.gratis || pagosOnline)
+    const opcionPrueba = prueba && pruebaCubreTipo(prueba, tipoClaseId) && (prueba.gratis || (pagosOnline && llega(prueba.planId)))
       ? [opcionDePrueba(prueba)] : [];
 
     // Llena, pero con lista de espera: se le ofrecen los BONOS que cubren la clase. Los compra como en la tienda (sin la
     // clase: no se retiene plaza que no hay) y con él se apunta a la cola. Ni la suelta ni la prueba: sería cobrar una
     // clase que quizá no llega a hacer.
     const paraLaEspera = !plaza.ok && plaza.codigo === 'llena-con-espera' && pagosOnline && !precioEspecial
-      ? opciones.filter((o) => o.tipo === 'bono' && !o.noPagable) : [];
+      ? aTiempo.filter((o) => o.tipo === 'bono' && !o.noPagable) : [];
     // Con una cuota mensual viva no se le ofrece ninguna cuota: el cobro rechazaría la misma y cualquier otra (`cuota-ya-activa`).
     // Ni con la cuota vencida y sin pagar (I-021): la misma regla que el cobro (`tieneCuotaSinPagar`).
     let debeCuota = false;
@@ -127,7 +135,7 @@ export async function POST(req: NextRequest) {
       cuotasVivas = new Set((vivas ?? []).filter((s) => s.estado !== 'CANCELADA').filter((s) => !s.fecha_fin || (s.fecha_fin as string) >= hoy).map((s) => s.plan_id as string));
     }
     const conMensualViva = planes.some((p) => p.tipo === 'MENSUAL' && cuotasVivas.has(p.id));
-    const vendibles = plaza.ok ? (pagosOnline ? opciones.filter((o) => !(o.tipo === 'cuota' && (conMensualViva || debeCuota))) : []) : paraLaEspera;
+    const vendibles = plaza.ok ? (pagosOnline ? aTiempo.filter((o) => !(o.tipo === 'cuota' && (conMensualViva || debeCuota))) : []) : paraLaEspera;
 
     // La matrícula PREVISTA de cada plan, si es su primera vez con uno (la misma regla que el cobro, que la decide al
     // crearlo). Solo lectura: no reserva ninguna plaza de la promoción.
@@ -138,13 +146,30 @@ export async function POST(req: NextRequest) {
       return m > 0 ? { ...o, matricula: Math.round(m * 100) / 100 } : o;
     };
 
+    // I-048: la cuota sin plaza se enseña como agotada, sin botón de pago. Si no se puede saber, se ofrece y decide el cobro.
+    const agotadas = new Set<string>();
+    await Promise.all(vendibles.filter((o) => o.tipo === 'cuota').map(async (o) => {
+      try {
+        if (await cuotaSinPlaza(admin, studioId, o.planId)) agotadas.add(o.planId);
+      } catch (e) {
+        console.error('[public/opciones-clase] no se pudo mirar la plaza de la cuota', o.planId, e);
+      }
+    }));
+    const conSuPlaza = (o: typeof opciones[number]) => (agotadas.has(o.planId)
+      ? { ...o, agotada: true, ...(avisosDeEsperaActivos() ? { conEspera: true } : {}) }
+      : conSuMatricula(o));
+
+    // Si por la caducidad no queda nada que ofrecer, se dice: si no, parecería que la clase no se vende.
+    const nadaPorCaducidad = plaza.ok && pagosOnline && aTiempo.length < opciones.length && vendibles.length + opcionPrueba.length === 0;
+
     return json({
       pagosOnline,
-      ...(plaza.ok ? { plaza: { ok: true } } : { rechazo: { codigo: plaza.codigo, error: plaza.error, ...(plaza.posicionEspera != null ? { posicionEspera: plaza.posicionEspera } : {}) } }),
+      ...(nadaPorCaducidad ? { rechazo: { codigo: 'caduca-antes', error: 'Lo que puedes comprar ahora para esta clase caducaría antes de ese día. Podrás hacerlo más cerca de la fecha. No te hemos cobrado nada.' } }
+        : plaza.ok ? { plaza: { ok: true } } : { rechazo: { codigo: plaza.codigo, error: plaza.error, ...(plaza.posicionEspera != null ? { posicionEspera: plaza.posicionEspera } : {}) } }),
       ...(paraLaEspera.length ? { espera: { posicionEspera: plaza.ok ? null : (plaza.posicionEspera ?? null), opciones: paraLaEspera.map(conSuMatricula) } } : {}),
       precioEspecial,
       // Sin plaza para ella, no se le ofrece pagar nada por la clase.
-      opciones: plaza.ok ? [...opcionPrueba, ...vendibles.map(conSuMatricula)] : [],
+      opciones: plaza.ok ? [...opcionPrueba, ...vendibles.map(conSuPlaza)] : [],
     });
   } catch (err) {
     return errorInterno('public/opciones-clase:POST', err, 'No hemos podido comprobar la clase. Inténtalo en un momento.');

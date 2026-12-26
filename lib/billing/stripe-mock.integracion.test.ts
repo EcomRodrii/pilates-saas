@@ -337,6 +337,38 @@ test('2c · Tienda: pagar una clase suelta', { skip: omitir }, async () => {
   assert.equal(params.amount, 1500);
 });
 
+// I-040: nada que caduque antes del día de la clase se ofrece ni se cobra para ella.
+for (const [ruta, extra] of [
+  ['checkout-embebido', {}],
+  ['checkout', { socioEmail: USUARIO.email, bizum: true, origen: 'portal' }],
+] as const) {
+  test(`2c-${ruta} · una suelta que caduca antes de la clase no se cobra; si llega al día, sí`, { skip: omitir }, async () => {
+    for (const [validez_dias, esperado] of [[1, 409], [3, 200]] as const) {
+      const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
+      const db = baseEstudio({
+        planes_tarifa: PLANES.map(x => (x.id === 'plan-suelta' ? { ...x, validez_dias } : x)),
+        sesiones: [{ id: 'ses-caduca', studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
+        plan_tipos_clase: [],
+      }, {}, { evaluar_reserva: evaluarSinPlanConSitio });
+      preparar(db);
+      retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: 'active' } } : undefined));
+      const { POST } = ruta === 'checkout'
+        ? await import('../../app/api/stripe/checkout/route.ts')
+        : await import('../../app/api/public/checkout-embebido/route.ts');
+      const r = await llamar(POST as Manejador, ruta === 'checkout' ? '/api/stripe/checkout' : '/api/public/checkout-embebido', {
+        method: 'POST', body: { studioId: STUDIO, planId: 'plan-suelta', socioId: SOCIA, sesionId: 'ses-caduca', aceptaCondiciones: true, ...extra }, headers: BEARER,
+      });
+      sinRechazos(r, db);
+      assert.equal(r.status, esperado, contexto(r, db));
+      const cobros = [...peticiones('POST', '/v1/payment_intents'), ...peticiones('POST', '/v1/checkout/sessions')];
+      if (esperado === 409) {
+        assert.equal(r.json.codigo, 'caduca-antes');
+        assert.equal(cobros.length, 0, 'sin ningún cobro creado');
+      } else assert.equal(cobros.length, 1, contexto(r, db));
+    }
+  });
+}
+
 test('2d · Tienda: pagar con Bizum (Checkout de Stripe con tarjeta y Bizum)', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES });
   preparar(db);
@@ -918,6 +950,109 @@ test('2z · Bono por enlace de WhatsApp con el correo de la ficha mal escrito: s
   assert.equal((await bonoConFicha({ enlace: true, emailFicha: 'ana@example.com.' })).customer_email, undefined);
 });
 
+// I-087: corregir el correo de la ficha entre dos intentos del mismo enlace no puede dejar la clase sin poder pagarse
+// (la misma clave con otro correo es `idempotency_error`), ni dejar dos sesiones pagables.
+async function enlaceDeClase() {
+  const token = 'B'.repeat(43);
+  const db = baseEstudio(
+    {
+      // PUNTUAL: con un bono, la guarda de «un solo cobro» ya cerraría la otra y no probaría nada del enlace.
+      planes_tarifa: PLANES.map(x => (x.id === 'plan-suelta' ? { ...x, tipo: 'PUNTUAL' } : x)),
+      sesiones: [{ id: 'ses-wa', studio_id: STUDIO, inicio: new Date(Date.now() + 86_400_000).toISOString(), cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
+      plan_tipos_clase: [],
+      whatsapp_enlaces_pago: [{ id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: 'ses-wa', plan_id: 'plan-suelta', importe_centimos: 1500, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token) }],
+    },
+    { email: 'mal@example.com' },
+    { aforo_efectivo: () => ({ data: 10, error: null }), evaluar_reserva: evaluarSinPlanConSitio },
+  );
+  preparar(db);
+  comoAlumna(null);
+  // Un Stripe que recuerda: la misma clave con otro correo se rechaza.
+  const porClave = new Map<string, { id: string; correo: string | null }>();
+  const sesiones = new Map<string, { status: string; customer_email: string | null; metadata: Record<string, string> }>();
+  const meta = (p: { params: URLSearchParams }) => Object.fromEntries([...p.params].flatMap(([k, v]) => (/^metadata\[(.+)\]$/.test(k) ? [[k.slice(9, -1), v]] : [])));
+  const fallo = { expirar: false };
+  retocar((p, j) => {
+    const id = p.ruta.split('/')[4];
+    if (p.ruta === '/v1/checkout/sessions' && p.metodo === 'GET') {
+      const status = p.params.get('status');
+      return { ...j, has_more: false, data: [...sesiones].filter(([, s]) => s.status === status).map(([i, s]) => ({ id: i, object: 'checkout.session', ...s })) };
+    }
+    if (p.ruta === '/v1/checkout/sessions' && p.metodo === 'POST') {
+      const correo = p.params.get('customer_email');
+      const antes = porClave.get(p.idempotencia!);
+      if (antes && antes.correo !== correo) return { __estado: 400, error: { type: 'idempotency_error', message: 'misma clave, otros parámetros' } };
+      const sesion = antes?.id ?? `cs_test_ArnesW${porClave.size + 1}`;
+      if (!antes) { porClave.set(p.idempotencia!, { id: sesion, correo }); sesiones.set(sesion, { status: 'open', customer_email: correo, metadata: meta(p) }); }
+      return { ...j, id: sesion, status: 'open', url: `https://checkout.stripe.com/${sesion}`, ...(antes ? { __repetida: true } : {}) };
+    }
+    if (!id || !sesiones.has(id)) return undefined;
+    const s = sesiones.get(id)!;
+    if (p.metodo === 'POST' && p.ruta.endsWith('/expire')) {
+      if (fallo.expirar) return { __estado: 400, error: { type: 'invalid_request_error', message: 'no se puede cerrar ahora' } };
+      s.status = 'expired';
+    } else if (p.metodo === 'POST') Object.assign(s.metadata, meta(p));
+    return { ...j, id, url: `https://checkout.stripe.com/${id}`, status: s.status, payment_status: s.status === 'complete' ? 'paid' : 'unpaid' };
+  });
+  const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+  return {
+    db, sesiones, fallo,
+    pedir: () => llamar(POST as Manejador, '/api/stripe/checkout', { method: 'POST', body: { whatsappPagoToken: token }, headers: {} }),
+    ficha: (email: string) => { db.tablas.socios[0].email = email; },
+    abiertas: () => [...sesiones.values()].filter(s => s.status === 'open').map(s => s.customer_email),
+  };
+}
+
+test('2ak · enlace de clase: al corregir el correo se puede pagar y queda una sola sesión, también al volver al anterior', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  const a = await e.pedir();
+  assert.equal(a.status, 200, contexto(a, e.db));
+  e.ficha('bien@example.com');
+  const b = await e.pedir();
+  assert.equal(b.status, 200, contexto(b, e.db));
+  assert.deepEqual(e.abiertas(), ['bien@example.com']);
+  const otra = await e.pedir();
+  assert.equal(otra.json.url, b.json.url, 'dos pestañas, la misma sesión');
+  e.ficha('mal@example.com');
+  const c = await e.pedir();
+  assert.equal(c.status, 200, contexto(c, e.db));
+  assert.deepEqual(e.abiertas(), ['mal@example.com']);
+});
+
+test('2al · enlace de clase: si la de antes ya se pagó o no se puede cerrar, no se abre otra pagable', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  await e.pedir();
+  e.ficha('bien@example.com');
+  e.fallo.expirar = true;
+  const r = await e.pedir();
+  assert.equal(r.status, 503, contexto(r, e.db));
+  e.fallo.expirar = false;
+  e.sesiones.get('cs_test_ArnesW1')!.status = 'complete';
+  const pagado = await e.pedir();
+  assert.equal(pagado.status, 409, contexto(pagado, e.db));
+  assert.equal(pagado.json.codigo, 'ya-pagado');
+  assert.ok(!e.abiertas().includes('mal@example.com'));
+  assert.deepEqual(e.abiertas(), []);
+});
+
+test('2am · enlace de clase: una petición con el correo de antes, que no vio la nueva, no deja dos pagables', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  await e.pedir();
+  e.ficha('bien@example.com');
+  await e.pedir();
+  // La que llega tarde: leyó la ficha de antes y, hasta que pide su sesión, no ve la del correo nuevo.
+  e.ficha('mal@example.com');
+  let haPedido = false;
+  retocar((p, j) => {
+    if (p.ruta !== '/v1/checkout/sessions') return undefined;
+    if (p.metodo === 'POST') { haPedido = true; return undefined; }
+    return haPedido ? undefined : { ...j, data: (j.data as { customer_email: string }[]).filter(x => x.customer_email === 'mal@example.com') };
+  });
+  const tarde = await e.pedir();
+  assert.equal(tarde.status, 200, contexto(tarde, e.db));
+  assert.deepEqual(e.abiertas(), ['mal@example.com']);
+});
+
 test('2q · Bono en la web con un código que no entra: se dice y no se abre ningún cobro', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES, codigos_descuento: [] });
   preparar(db);
@@ -1296,4 +1431,80 @@ test('7f · De la Tienda al webhook: payment_intent.succeeded con la metadata RE
   assert.equal(duplicate.json.duplicate, true, contexto(duplicate, db));
   assert.equal(db.tablas.suscripciones?.length ?? 0, suscripciones, 'una reentrega no duplica la suscripción/bono');
   assert.equal(db.tablas.recibos?.length ?? 0, recibos);
+});
+
+/** Lo que Stripe dice que se ha devuelto de la primera sesión del enlace, ya pagada. */
+function conDevolucion(reembolsos: () => { status: string; amount: number }[] | 'caida') {
+  const conPago = (x: { id: string }) => ({ ...x, payment_intent: `pi_de_${x.id}`, amount_total: 1500 });
+  retocar((p, j) => {
+    if (p.ruta === '/v1/refunds') {
+      const r = reembolsos();
+      if (r === 'caida') return { __estado: 400, error: { type: 'invalid_request_error', message: 'no disponible' } };
+      return { ...j, data: p.params.get('payment_intent') === 'pi_de_cs_test_ArnesW1' ? r.map((x, i) => ({ id: `re_${i}`, ...x })) : [] };
+    }
+    if (!p.ruta.startsWith('/v1/checkout/sessions') || p.ruta.endsWith('/expire')) return undefined;
+    return Array.isArray(j.data) ? { ...j, data: (j.data as { id: string }[]).map(conPago) } : { ...j, ...conPago(j as { id: string }) };
+  });
+}
+
+test('2an · enlace de clase: una compra devuelta entera no impide comprar otra vez, y no deja dos pagables', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  conDevolucion(() => [{ status: 'succeeded', amount: 1500 }]);
+  await e.pedir();
+  e.sesiones.get('cs_test_ArnesW1')!.status = 'complete';
+  const otra = await e.pedir();
+  assert.equal(otra.status, 200, contexto(otra, e.db));
+  assert.notEqual(otra.json.url, 'https://checkout.stripe.com/cs_test_ArnesW1');
+  assert.equal((await e.pedir()).json.url, otra.json.url, 'dos peticiones, la misma sesión');
+  assert.equal(e.abiertas().length, 1);
+});
+
+test('2ao · enlace de clase: con la devolución parcial o sin confirmar no se abre otro pago', { skip: omitir }, async () => {
+  for (const [nombre, reembolsos, estadoEsperado] of [
+    ['parcial', () => [{ status: 'succeeded', amount: 500 }], 409],
+    ['en marcha', () => [{ status: 'pending', amount: 1500 }], 503],
+    ['fallida', () => [{ status: 'failed', amount: 1500 }], 409],
+    ['sin poder mirar', () => 'caida' as const, 503],
+  ] as const) {
+    reiniciar();
+    const e = await enlaceDeClase();
+    conDevolucion(reembolsos);
+    await e.pedir();
+    e.sesiones.get('cs_test_ArnesW1')!.status = 'complete';
+    const r = await e.pedir();
+    assert.equal(r.status, estadoEsperado, `${nombre}: ${contexto(r, e.db)}`);
+    if (estadoEsperado === 503) assert.doesNotMatch(r.json.error as string, /has pagado|no se te ha cobrado/i, nombre);
+    assert.deepEqual(e.abiertas(), [], nombre);
+  }
+});
+
+test('2ap · bono y cuota pagados sin entregar: devueltos enteros dejan comprar, por las dos rutas; en duda, ni cobro ni «ya pagado»', { skip: omitir }, async () => {
+  const rutas = {
+    checkout: (await import('../../app/api/stripe/checkout/route.ts')).POST,
+    'checkout-embebido': (await import('../../app/api/public/checkout-embebido/route.ts')).POST,
+  };
+  for (const [ruta, POST] of Object.entries(rutas)) {
+    for (const planId of ['plan-bono', 'plan-mensual']) {
+      for (const [devolucion, esperado] of [['succeeded', 200], ['pending', 503], [null, 409]] as const) {
+        reiniciar();
+        const db = baseEstudio({ planes_tarifa: PLANES, recibos: [] });
+        preparar(db);
+        const pagada = {
+          id: 'cs_pagada', status: 'complete', payment_status: 'paid', payment_intent: 'pi_devuelto', amount_total: 6000,
+          created: Math.floor(Date.now() / 1000) - 600, metadata: { studioId: STUDIO, planId, socioId: SOCIA },
+        };
+        retocar((p, j) => {
+          if (p.ruta === '/v1/refunds') return { ...j, data: devolucion ? [{ id: 're_1', status: devolucion, amount: 6000 }] : [] };
+          if (p.metodo !== 'GET' || p.ruta !== '/v1/checkout/sessions') return undefined;
+          return { ...j, has_more: false, data: p.params.get('status') === 'complete' ? [pagada] : [] };
+        });
+        const r = await llamar(POST as Manejador, ruta === 'checkout' ? '/api/stripe/checkout' : '/api/public/checkout-embebido', {
+          method: 'POST', body: { studioId: STUDIO, planId, socioId: SOCIA }, headers: BEARER,
+        });
+        const caso = `${ruta} ${planId} ${devolucion}: ${contexto(r, db)}`;
+        assert.equal(r.status, esperado, caso);
+        if (esperado === 503) assert.doesNotMatch(r.json.error as string, /has pagado|no se te ha cobrado/i, caso);
+      }
+    }
+  }
 });

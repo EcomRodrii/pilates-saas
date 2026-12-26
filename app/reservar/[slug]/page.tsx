@@ -2,6 +2,7 @@
 import { textoListaEspera } from '@/lib/student/texto-espera';
 import { referidorDeAlta } from '@/lib/student/referido';
 import { guardarReferidor, leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
+import { leerRetornoDelBanco, MENSAJE_BANCO_RECHAZADO, type RetornoDelBanco } from '@/lib/reservar/retorno-del-banco';
 import { origenDeVisita } from '@/lib/reservar/origen-sesion';
 import { origenDeLlegada } from '@/lib/reservar/origen-llegada';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
@@ -28,8 +29,10 @@ import { mensajeConfirmarReserva } from '@/lib/reserva-confirmacion-mensaje';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 import { useSociaSession } from '@/lib/use-socia-session';
 import { PlanTarifa, type Reserva, type TipoPlan } from '@/lib/types';
+import { apuntarseEnListaDeEspera } from '@/lib/student/comprar';
 import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
+import { caducaAntesDeLaClase } from '@/lib/bono-logic';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias, type Almacenes } from '@/lib/reservar/pago-a-medias';
@@ -1325,7 +1328,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // flujo de confirmación con estado que ya no está, solo se dice la verdad:
   // si el banco confirmó, la reserva llega por email en cuanto el webhook (o
   // el conciliador) la procese.
-  const [avisoPagoRetorno, setAvisoPagoRetorno] = useState(false);
+  const [avisoPagoRetorno, setAvisoPagoRetorno] = useState<RetornoDelBanco | null>(null);
   // Un pago que se quedó cobrándose (cerró sesión, recargó) es solo de quien lo
   // hizo (lib/reservar/pago-a-medias.ts): a otra persona, ni este aviso ni el de
   // la vuelta del banco.
@@ -1341,7 +1344,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   }, [sesionCargando, errorSesion, autenticado]);
   const mensajeDePagoEsSuyo = pagoPendiente !== undefined && pagoPendiente !== 'ajeno';
   // Volvió del banco o de Stripe: ya se le dice, y no hace falta repetírselo otro día.
-  const haVuelto = avisoPagoRetorno || pagoAviso !== null;
+  const haVuelto = avisoPagoRetorno !== null || pagoAviso !== null;
   useEffect(() => {
     if (haVuelto && pagoPendiente === 'suyo') conNotaDePago(olvidarPagoEnMarcha);
   }, [haVuelto, pagoPendiente]);
@@ -1353,18 +1356,17 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     setPagoPendiente(null);
   }
   function cerrarAvisoPago() {
-    setAvisoPagoRetorno(false); setPagoPendiente(null);
+    setAvisoPagoRetorno(null); setPagoPendiente(null);
     conNotaDePago(olvidarPagoEnMarcha);
   }
   // El banco aún no ha confirmado el cobro (`processing`): no se le llama «recibido».
   const [pagoEnProceso, setPagoEnProceso] = useState(false);
   useEffect(() => {
-    if (searchParams.get('tentare_pago') !== 'retorno') return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el parámetro de retorno una sola vez y limpia la URL a continuación; depende de la URL, no de props ni estado.
-    setAvisoPagoRetorno(true);
     const limpio = new URLSearchParams(searchParams.toString());
-    // Lo que añade Stripe al volver lleva el secreto del cobro: fuera de la dirección.
-    for (const p of ['tentare_pago', 'payment_intent', 'payment_intent_client_secret', 'redirect_status']) limpio.delete(p);
+    const retorno = leerRetornoDelBanco(limpio);
+    if (!retorno) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el parámetro de retorno una sola vez y limpia la URL a continuación; depende de la URL, no de props ni estado.
+    setAvisoPagoRetorno(retorno);
     router.replace(`/reservar/${slug}${limpio.toString() ? `?${limpio.toString()}` : ''}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1881,12 +1883,18 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       }));
   }, [citas, citasServicios, instructores, socia]);
 
+  // La prueba DE PAGO que sirve para esa clase, con o sin sesión: ni la gratis ni la que caducaría antes de ese día (I-040).
+  function pruebaDePagoPara(sesion: { tipoClaseId?: string | null; inicio: string } | undefined): PlanTarifa | null {
+    const oferta = ofertaPruebaPara(sesion?.tipoClaseId);
+    return oferta && oferta.precio > 0 && !(sesion && caducaAntesDeLaClase(oferta, sesion.inicio)) ? oferta : null;
+  }
+
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §2):
   // lo primero que se le ofrece a quien llega sin cuenta. La clase suelta si
   // existe (es la entrada más barata); si el estudio no vende clases sueltas,
   // el bono más barato que cubra la clase.
-  function planClaseSueltaPara(tipoClaseId: string | null | undefined, planes: PlanTarifa[]): PlanTarifa | null {
-    return planesComprablesParaReservar(tipoClaseId, planes)[0] ?? null;
+  function planClaseSueltaPara(tipoClaseId: string | null | undefined, planes: PlanTarifa[], inicioClaseISO?: string): PlanTarifa | null {
+    return planesComprablesParaReservar(tipoClaseId, planes, inicioClaseISO)[0] ?? null;
   }
 
 
@@ -2026,8 +2034,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       // sin login»); la gratis necesita cuenta, así que va por 'login' y la
       // concede el servidor al confirmar.
       if (modoPrueba && sesionId) {
-        const oferta = ofertaPruebaPara(sesionDelGate?.tipoClaseId);
-        if (oferta && oferta.precio > 0 && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
+        const oferta = pruebaDePagoPara(sesionDelGate);
+        if (oferta && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
           setDatosPlan(oferta);
           setLoginStep('datos');
         } else {
@@ -2037,7 +2045,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       }
       const tipoDelGate = sesionDelGate?.tipoClaseId ? tiposClase.find(t => t.id === sesionDelGate.tipoClaseId) : undefined;
       const exigePlan = studio && tipoDelGate ? heredaOverride(tipoDelGate.reservaExigirPlan, studio.reservaExigirPlan) : false;
-      const planDisponible = sesionId && exigePlan ? planClaseSueltaPara(sesionDelGate?.tipoClaseId, planesTarifa) : null;
+      const planDisponible = sesionId && exigePlan ? planClaseSueltaPara(sesionDelGate?.tipoClaseId, planesTarifa, sesionDelGate?.inicio) : null;
       if (sesionId && exigePlan && planDisponible && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
         setDatosPlan(planDisponible);
         setLoginStep('datos');
@@ -2049,12 +2057,12 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       const needsContract = !found?.aceptacionContrato;
       if (needsContract) {
         setLoginStep('contrato');
-      } else if (sesionId && modoPrueba && (ofertaPruebaPara(sesiones.find(s => s.id === sesionId)?.tipoClaseId)?.precio ?? 0) > 0
+      } else if (sesionId && modoPrueba && pruebaDePagoPara(sesiones.find(s => s.id === sesionId))
         && studio?.stripeAccountId && STRIPE_PUBLISHABLE_KEY) {
         // Prueba DE PAGO con cuenta: el mismo paso de pago, ya rellenado. El
         // servidor mira su ficha (por email) y decide si puede estrenarla.
         setLoginForm(f => ({ ...f, nombre: found?.nombre ?? f.nombre, email: found?.email ?? usuarioEmail ?? f.email, telefono: found?.telefono ?? f.telefono }));
-        setDatosPlan(ofertaPruebaPara(sesiones.find(s => s.id === sesionId)?.tipoClaseId));
+        setDatosPlan(pruebaDePagoPara(sesiones.find(s => s.id === sesionId)));
         setLoginStep('datos');
       } else if (sesionId) {
         setLoginStep('confirm');
@@ -3136,6 +3144,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         precioClaseSuelta={precioClaseSuelta}
         cargandoId={stripeLoading}
         onContratar={handleContratarPlan}
+        onAvisar={socia && studio ? (p) => apuntarseEnListaDeEspera(studio.id, p.id) : undefined}
         fotoCabecera={embedMode && heroFoto ? heroFoto : null}
       />
       <p style={{ fontSize: 12, color: 'var(--portal-muted)', marginTop: 16, textAlign: 'center' }}>Pago seguro con Stripe · IVA incluido</p>
@@ -3767,11 +3776,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             style={{ border: '1px solid', borderRadius: 14, padding: '10px 16px', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
           >
             <span role="status">
-              {pagoPendiente === 'suyo' && !avisoPagoRetorno
+              {avisoPagoRetorno === 'rechazado' ? MENSAJE_BANCO_RECHAZADO : pagoPendiente === 'suyo' && !avisoPagoRetorno
                 ? 'Empezaste un pago y no sabemos si llegó a completarse. Si tu banco lo aceptó, te llegará por email. Compruébalo antes de volver a pagar.'
                 : 'Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.'}
               {/* Sin cuenta no hay reservas que enseñar: su confirmación es el email. */}
-              {pagoPendiente === 'suyo' && !!socia && !embedMode && (
+              {avisoPagoRetorno !== 'rechazado' && pagoPendiente === 'suyo' && !!socia && !embedMode && (
                 <button type="button" onClick={() => { recargarPublico(); setFichaSesionId(null); setTab('misreservas'); }} className="font-semibold underline" style={{ marginLeft: 8 }}>Ver mis reservas</button>
               )}
             </span>
@@ -3814,7 +3823,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           const s = sesionesRich.find(x => x.id === fichaSesionId);
           if (!s) return null;
           const yaPasoOCancelada = s.cancelada || new Date(s.fin) < now;
-          const plan = planClaseSueltaPara(s.tipoClaseId, planesTarifa);
+          const plan = planClaseSueltaPara(s.tipoClaseId, planesTarifa, s.inicio);
           return (
             <FichaClaseUnica
               claseNombre={s.tipo?.nombre ?? 'Clase'}
@@ -5056,7 +5065,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 // propio precio) — confirma explícitamente qué se está pagando,
                 // igual que el mockup de referencia.
                 planesOpciones={datosPlan.esPrueba ? [datosPlan] : (() => {
-                  const opciones = planesComprablesParaReservar(bookingSesion.tipoClaseId, planesTarifa);
+                  const opciones = planesComprablesParaReservar(bookingSesion.tipoClaseId, planesTarifa, bookingSesion.inicio);
                   return opciones.length > 0 ? opciones : undefined;
                 })()}
                 planSeleccionadoId={datosPlan.id}

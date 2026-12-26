@@ -12,3 +12,31 @@ export function desenlaceDeErrorDePago(estado: string | null | undefined): Desen
   if (estado === 'canceled') return 'cerrado';
   return 'rechazado';
 }
+
+// Cómo ha quedado un intento que `confirmPayment` devolvió con error. Si el error no lo trae (al confirmar un cobro que
+// otra pestaña ya completó, p. ej.), se le pregunta a Stripe, sin quedarse colgado.
+export async function estadoTrasError(
+  stripe: { retrievePaymentIntent(clientSecret: string): Promise<{ paymentIntent?: { status: string } }> },
+  clientSecret: string,
+  error: { payment_intent?: { status: string } | null },
+  esperaMs = 10_000,
+): Promise<string | undefined> {
+  if (error.payment_intent?.status) return error.payment_intent.status;
+  let reloj: Parameters<typeof clearTimeout>[0]; // número en el navegador, objeto en Node
+  const visto = await Promise.race([
+    stripe.retrievePaymentIntent(clientSecret).catch(() => undefined),
+    new Promise<undefined>((ok) => { reloj = setTimeout(ok, esperaMs); }),
+  ]).finally(() => clearTimeout(reloj));
+  return visto?.paymentIntent?.status;
+}
+
+export const MENSAJE_PAGO_SIN_COMPROBAR = 'No hemos podido comprobar si el pago se ha hecho. Antes de volver a intentarlo, mira tus reservas.';
+
+/** Qué decir cuando `confirmPayment` dio error y el cobro no consta como hecho. `estado` sin valor = no se sabe cómo quedó. */
+export function mensajeTrasError(estado: string | undefined, error: { type?: string; message?: string }): string {
+  const sinCobro = error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.';
+  // Un dato mal escrito no llega a intentar el cobro.
+  if (error.type === 'validation_error') return sinCobro;
+  if (estado === undefined) return MENSAJE_PAGO_SIN_COMPROBAR;
+  return desenlaceDeErrorDePago(estado) === 'cerrado' ? MENSAJE_PAGO_CERRADO : sinCobro;
+}

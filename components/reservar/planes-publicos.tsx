@@ -17,6 +17,8 @@ import { Layers, Repeat, Ticket } from 'lucide-react';
 import type { PlanTarifa } from '@/lib/types';
 import { maquetaPlanes, precioEnEuros, resumenPlan, type TipoTarjetaPlan } from '@/lib/reservar/tarjeta-plan';
 import { ahorroPorcentaje } from '@/lib/reservar/ahorro-plan';
+import type { ResultadoEspera } from '@/lib/student/comprar';
+import { CuotaAgotada } from './cuota-agotada';
 
 interface Props {
   /** Nombre de cada tipo de clase, por id: para decir qué incluye una cuota repartida por actividad. */
@@ -26,6 +28,8 @@ interface Props {
   precioClaseSuelta: number | null;
   cargandoId: string | null;
   onContratar: (p: PlanTarifa) => void;
+  /** Apuntarse a la espera de una cuota completa. Sin sesión no se pasa. */
+  onAvisar?: (p: PlanTarifa) => Promise<ResultadoEspera>;
   /** Foto del estudio para la cabecera de la maqueta de lista (opcional). */
   fotoCabecera?: string | null;
 }
@@ -68,7 +72,7 @@ const pastilla: CSSProperties = {
   letterSpacing: '.08em', padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap',
 };
 
-export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, fotoCabecera, nombresTipo }: Props) {
+export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, onAvisar, fotoCabecera, nombresTipo }: Props) {
   const estrecho = useSyncExternalStore(suscribirEstrecho, esEstrecho, () => false);
   const maqueta = estrecho ? 'lista' : maquetaPlanes([...new Set(planes.map(p => p.tipo))]);
 
@@ -103,6 +107,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                   <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--portal-ink)', whiteSpace: 'nowrap', letterSpacing: '-0.01em' }}>
                     {precioEnEuros(p.precio)}<span style={{ fontSize: 12, fontWeight: 500, color: 'var(--portal-muted)' }}>{r.sufijoPrecio}</span>
                   </div>
+                  {p.agotada ? <CuotaAgotada conEspera={p.conEspera} onAvisar={onAvisar ? () => onAvisar(p) : undefined} /> : (
                   <button type="button" onClick={() => onContratar(p)} disabled={cargandoId === p.id}
                     style={{
                       height: 36, padding: '0 16px', borderRadius: 'var(--reservar-radio-boton, 999px)', border: 0, background: marca, color: sobreMarca,
@@ -111,6 +116,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                     }}>
                     {cargandoId === p.id ? <Girando /> : 'Contratar'}
                   </button>
+                  )}
                 </div>
               </li>
             );
@@ -152,6 +158,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                 </div>
               )}
             </div>
+            {p.agotada ? <CuotaAgotada conEspera={p.conEspera} onAvisar={onAvisar ? () => onAvisar(p) : undefined} /> : (
             <button type="button" onClick={() => onContratar(p)} disabled={cargandoId === p.id}
               style={{
                 height: 46, borderRadius: 'var(--reservar-radio-boton, 999px)', border: 0, background: marca, color: sobreMarca, fontSize: 14, fontWeight: 600,
@@ -160,6 +167,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
               }}>
               {cargandoId === p.id ? <Girando /> : 'Contratar'}
             </button>
+            )}
           </div>
         );
       })}

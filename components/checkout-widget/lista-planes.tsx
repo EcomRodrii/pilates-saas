@@ -13,6 +13,8 @@ import { sans, radius } from '@/lib/reservar-publico-tokens';
 import { semantic } from '@/lib/portal-tokens';
 import { CheckoutEmbebido } from './checkout-embebido';
 import { bizumPermitidoPara } from '@/lib/billing/bizum-permitido';
+import type { ResultadoEspera } from '@/lib/student/comprar';
+import { CuotaAgotada } from '@/components/reservar/cuota-agotada';
 
 type EstadoCompra =
   | { fase: 'lista' }
@@ -21,9 +23,14 @@ type EstadoCompra =
   | { fase: 'pagando'; plan: PlanTarifa; clientSecret: string; total?: number; cuotaFrase?: string | null }
   | { fase: 'exito'; plan: PlanTarifa; enProceso: boolean };
 
+// Fuera del componente: con identidad estable, React solo lo llama cuando el aviso aparece.
+function traerALaVista(el: HTMLElement | null) {
+  el?.scrollIntoView({ block: 'nearest' });
+}
+
 export function ListaPlanes({
   t, planes, socioId, publishableKey, stripeAccountId,
-  onCrearIntento, onBizum, onCerrar, onComprado, onIniciarSesion, origenTentare,
+  onCrearIntento, onBizum, onAvisar, onCerrar, onComprado, onIniciarSesion, faltanDatos, origenTentare,
 }: {
   t: ModoTokens;
   planes: PlanTarifa[];
@@ -33,15 +40,19 @@ export function ListaPlanes({
   stripeAccountId: string | null;
   onCrearIntento: (plan: PlanTarifa, pagoAnterior?: string) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
   onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
+  /** Apuntarse a la espera de una cuota completa. */
+  onAvisar?: (plan: PlanTarifa) => Promise<ResultadoEspera>;
   onCerrar: () => void;
   /** Refresca bonos/suscripciones tras una compra confirmada. */
   onComprado?: () => void;
   onIniciarSesion?: () => void;
+  /** Con sesión pero sin ficha en el estudio: le faltan sus datos, no iniciar sesión. */
+  faltanDatos?: boolean;
   /** El origen de Tentare (la página es la web del estudio): de ahí sale la letra del pago. */
   origenTentare?: string;
 }) {
   const [estado, setEstado] = useState<EstadoCompra>({ fase: 'lista' });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ planId: string; texto: string } | null>(null);
   // El cobro que Stripe dio por cerrado: el siguiente intento del plan lo manda y el servidor mira si ya se pagó.
   const cobroCerrado = useRef<{ planId: string; clientSecret: string } | null>(null);
   // La «clase de prueba» no se vende aquí: solo junto a una clase, en su vista
@@ -57,7 +68,7 @@ export function ListaPlanes({
     // Connect) — se corta ANTES de cobrar nada, con un mensaje claro, en vez
     // de dejar que la compra caiga en un estado silencioso sin explicación.
     if (configuracionIncompleta) {
-      setError('La compra online no está disponible ahora mismo en este estudio.');
+      setError({ planId: plan.id, texto: 'La compra online no está disponible ahora mismo en este estudio.' });
       return;
     }
     setError(null);
@@ -66,13 +77,13 @@ export function ListaPlanes({
     if (!r || !r.ok) {
       // Ya se lo ha dicho: si vuelve a pulsar «Comprar» es otra compra, a propósito.
       if (r?.codigo === 'ya-pagado') cobroCerrado.current = null;
-      setError((r && !r.ok && r.error) || 'No se ha podido iniciar la compra.');
+      setError({ planId: plan.id, texto: (r && !r.ok && r.error) || 'No se ha podido iniciar la compra.' });
       setEstado({ fase: 'lista' });
       return;
     }
     const clientSecret = (r.datos as { clientSecret?: string } | null)?.clientSecret;
     if (!clientSecret) {
-      setError('No se ha podido iniciar la compra.');
+      setError({ planId: plan.id, texto: 'No se ha podido iniciar la compra.' });
       setEstado({ fase: 'lista' });
       return;
     }
@@ -112,7 +123,7 @@ export function ListaPlanes({
         onExito={({ enProceso }) => { setEstado({ fase: 'exito', plan: estado.plan, enProceso }); onComprado?.(); }}
         onPagoCerrado={() => {
           cobroCerrado.current = { planId: estado.plan.id, clientSecret: estado.clientSecret };
-          setError('El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes tus bonos y planes.');
+          setError({ planId: estado.plan.id, texto: 'El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes tus bonos y planes.' });
           setEstado({ fase: 'lista' });
         }}
         onBizum={bizumPermitidoPara(estado.plan.tipo) ? (acepta) => onBizum(estado.plan, acepta) : undefined}
@@ -122,6 +133,11 @@ export function ListaPlanes({
     );
   }
 
+  // Con la lista larga, un aviso arriba del todo no se veía y «Comprar» parecía no hacer nada.
+  const aviso = error && (
+    <p role="alert" ref={traerALaVista} style={{ fontSize: 12.5, color: semantic.warning.text, background: semantic.warning.soft, padding: '10px 12px', borderRadius: radius.cardSmall, marginTop: 10 }}>{error.texto}</p>
+  );
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontFamily: sans }}>
       <h2 style={{ fontSize: 20, color: t.ink, fontWeight: 800 }}>Planes y bonos</h2>
@@ -129,14 +145,13 @@ export function ListaPlanes({
         <p style={{ fontSize: 12.5, color: t.muted }}>
           {onIniciarSesion ? (
             <button type="button" onClick={onIniciarSesion} style={{ background: 'none', border: 'none', color: 'var(--portal-brand)', fontSize: 12.5, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3, padding: 0 }}>
-              Inicia sesión
+              {faltanDatos ? 'Completa tus datos' : 'Inicia sesión'}
             </button>
-          ) : 'Inicia sesión'} para comprar un plan.
+          ) : faltanDatos ? 'Completa tus datos' : 'Inicia sesión'} para comprar un plan.
         </p>
       )}
-      {error && (
-        <p style={{ fontSize: 12.5, color: semantic.warning.text, background: semantic.warning.soft, padding: '10px 12px', borderRadius: radius.cardSmall }}>{error}</p>
-      )}
+      {/* Arriba solo si su plan ya no está en la lista: si no, va junto al botón que se pulsó. */}
+      {error && !activos.some(p => p.id === error.planId) && aviso}
       {activos.length === 0 ? (
         <p style={{ fontSize: 13, color: t.muted, textAlign: 'center', padding: '24px 0' }}>No hay planes disponibles ahora mismo.</p>
       ) : (
@@ -148,6 +163,7 @@ export function ListaPlanes({
                 <p style={{ fontSize: 14, fontWeight: 800, color: t.ink }}>{plan.precio} €</p>
               </div>
               {plan.descripcion && <p style={{ fontSize: 12, color: t.muted, marginTop: 4 }}>{plan.descripcion}</p>}
+              {plan.agotada ? <CuotaAgotada conEspera={plan.conEspera} onAvisar={socioId && onAvisar ? () => onAvisar(plan) : undefined} /> : (
               <button
                 type="button"
                 disabled={!socioId || estado.fase === 'creando' || configuracionIncompleta}
@@ -161,6 +177,8 @@ export function ListaPlanes({
               >
                 {estado.fase === 'creando' && estado.planId === plan.id ? 'Un momento…' : 'Comprar'}
               </button>
+              )}
+              {error?.planId === plan.id && aviso}
             </div>
           ))}
         </div>

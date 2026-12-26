@@ -880,6 +880,9 @@ export interface PlanTarifa {
    * con caducidad y sin matrícula (CHECK en BD).
    */
   esPrueba?: boolean;
+  /** Solo en el catálogo público (no es columna): cuota sin plaza ahora mismo, y si admite lista de espera. */
+  agotada?: boolean;
+  conEspera?: boolean;
 }
 
 export interface Suscripcion {

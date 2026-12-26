@@ -38,6 +38,7 @@ import type { PropsListaPlanesLazy } from '@/components/checkout-widget/checkout
 import widgetCss from './widget.css';
 import { canonicalizarOrigen } from '@/lib/legal-info';
 import { AVISO_PAGINA_OCULTA } from '@/lib/publico/aviso-pagina-oculta';
+import { leerRetornoDelBanco, MENSAJE_BANCO_RECHAZADO, type RetornoDelBanco } from '@/lib/reservar/retorno-del-banco';
 
 // Tema base (modo día): el de siempre, sin nada elegido. Dos caminos lo cambian:
 //  - el estilo de los widgets de su web («Cómo se ve», Fase E): viaja en los
@@ -136,7 +137,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
     slots, cargando, error, paginaOculta, studioId, socia, autenticado, sesionCargando, segundoPaso, refrescarSesion,
     politicaPrivacidad, terminosServicio, nombreEstudio, onReservar, onCancelar, onAceptarOferta, consultarCobertura,
     sesiones, tiposClase, salas, instructores, misReservas, suscripciones, planesTarifa, socio,
-    stripeAccountId, onActualizarPerfil, logout, crearCheckoutEmbebido, comprarConBizum, recargar,
+    stripeAccountId, onActualizarPerfil, logout, crearCheckoutEmbebido, comprarConBizum, avisarPlaza, recargar,
     colorEstudio, estiloWidget, cancelacionVentanaHoras, devolverBonoTardia,
   } = useDatosWidget(slug, ORIGEN_TENTARE, filtros, { estilo: !disenoPropio });
   // El estilo de los widgets de su web (Fase E), o `null`: nada elegido, o un
@@ -316,9 +317,10 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
     const props: PropsListaPlanesLazy = {
       t, planes: planesTarifa, socioId: socia?.socioId ?? null,
       publishableKey: STRIPE_PUBLISHABLE_KEY ?? '', stripeAccountId,
-      onCrearIntento: crearCheckoutEmbebido, onBizum: comprarConBizum,
+      onCrearIntento: crearCheckoutEmbebido, onBizum: comprarConBizum, onAvisar: avisarPlaza,
       onCerrar: () => setPlanesAbiertos(false), onComprado: () => recargar({ silencioso: true }),
       onIniciarSesion: () => { setPlanesAbiertos(false); setAccesoAbierto(true); },
+      faltanDatos: walkInSinFicha,
       origenTentare: ORIGEN_TENTARE,
     };
     mod.mountListaPlanes(contenedor, props);
@@ -327,13 +329,13 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
   // 3DS forzado a salir (poco común, ver checkout-embebido.tsx): vuelve a la
   // MISMA página del estudio con este marcador — se lee una vez al montar y
   // se limpia de la URL para que un refresh no repita el aviso.
-  const [avisoPago, setAvisoPago] = useState<'retorno' | null>(null);
+  const [avisoPago, setAvisoPago] = useState<RetornoDelBanco | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('tentare_pago') !== 'retorno') return;
+    const retorno = leerRetornoDelBanco(params);
+    if (!retorno) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee la URL una vez al montar, no un dato derivado de un render anterior.
-    setAvisoPago('retorno');
-    params.delete('tentare_pago');
+    setAvisoPago(retorno);
     const limpia = `${window.location.pathname}${params.toString() ? `?${params}` : ''}${window.location.hash}`;
     window.history.replaceState(null, '', limpia);
   }, []);
@@ -377,9 +379,9 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
   // neutros, como siempre (el esqueleto no sabe aún el estilo).
   return (
     <div style={envoltorio as CSSProperties | undefined}>
-      {avisoPago === 'retorno' && (
+      {avisoPago && (
         <div style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 12, background: 'var(--portal-velo-suave)', fontSize: 12.5, color: t.ink, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <span>Si has confirmado el pago con tu banco, en unos segundos verás el plan activo en Mi cuenta.</span>
+          <span>{avisoPago === 'rechazado' ? MENSAJE_BANCO_RECHAZADO : 'Si has confirmado el pago con tu banco, en unos segundos verás el plan activo en Mi cuenta.'}</span>
           <button type="button" onClick={() => setAvisoPago(null)} aria-label="Cerrar aviso" style={{ background: 'none', border: 'none', color: t.muted, cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>×</button>
         </div>
       )}

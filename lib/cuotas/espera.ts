@@ -21,6 +21,46 @@ export async function disponibilidadDeTarifa(admin: SupabaseClient, studioId: st
   };
 }
 
+/**
+ * Para ENSEÑAR una cuota como agotada antes de cobrar (quien decide sigue siendo el cobro). Solo cuando no hay nada que
+ * el cobro pueda recuperar: con plazas apartadas por intentos a medias, el cobro las libera antes de decir que no, y
+ * quitar el botón aquí las dejaría ocupadas sin comprador que las recupere.
+ */
+export async function cuotaSinPlaza(admin: SupabaseClient, studioId: string, planId: string): Promise<boolean> {
+  const d = await disponibilidadDeTarifa(admin, studioId, planId);
+  if (d.cupo.maximo !== null && (d.cupo.ocupadas ?? 0) >= d.cupo.maximo) return true;
+  if (!d.capacidad.controlada || d.capacidad.cabe) return false;
+  // La capacidad la comparten varias tarifas: vale cualquier plaza apartada del estudio.
+  const { data, error } = await admin.from('tarifa_altas_plazas').select('id').eq('studio_id', studioId).eq('estado', 'RESERVADA').limit(1);
+  if (error) throw error;
+  return (data ?? []).length === 0;
+}
+
+/**
+ * I-048 en los catálogos (tienda, widgets, /reservar): marca las cuotas sin plaza. Solo preguntan las que tienen límite.
+ * Fuera de la caché del catálogo: la plaza cambia con cada compra. Si no se puede mirar, se ofrece y decide el cobro.
+ */
+export async function marcarCuotasSinPlaza<T extends { id: string; tipo: string }>(
+  admin: SupabaseClient, studioId: string, planes: T[], env: Record<string, string | undefined> = process.env,
+): Promise<(T & { agotada?: boolean; conEspera?: boolean })[]> {
+  const cuotas = planes.filter(p => p.tipo === 'MENSUAL').map(p => p.id);
+  if (!cuotas.length) return planes;
+  const agotadas = new Set<string>();
+  try {
+    const { data, error } = await admin.from('planes_tarifa').select('id').eq('studio_id', studioId).in('id', cuotas)
+      .or('max_altas_activas.not.is.null,controla_capacidad.eq.true');
+    if (error) throw error;
+    await Promise.all((data ?? []).map(async (p) => {
+      if (await cuotaSinPlaza(admin, studioId, p.id as string)) agotadas.add(p.id as string);
+    }));
+  } catch (e) {
+    console.error('[cuotas] no se pudo mirar la plaza de las cuotas del catálogo', studioId, e instanceof Error ? e.message : e);
+  }
+  if (!agotadas.size) return planes;
+  const espera = avisosDeEsperaActivos(env);
+  return planes.map(p => (agotadas.has(p.id) ? { ...p, agotada: true, ...(espera ? { conEspera: true } : {}) } : p));
+}
+
 export type MotivoApuntar = 'TARIFA_NO_ENCONTRADA' | 'TARIFA_CERRADA' | 'YA_TIENE_LA_TARIFA' | 'TARIFA_CON_PLAZAS' | 'SOCIA_NO_ENCONTRADA';
 export const MENSAJE_APUNTAR: Record<MotivoApuntar, string> = {
   TARIFA_NO_ENCONTRADA: 'Esa tarifa no existe.',

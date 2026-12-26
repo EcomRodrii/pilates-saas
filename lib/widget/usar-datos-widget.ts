@@ -13,6 +13,7 @@ import type {
 } from '@/lib/types';
 import type { ReservaSlot } from '@/components/reserva/reserva-calendario';
 import type { ResultadoReserva } from '@/lib/studio-context';
+import type { ResultadoEspera } from '@/lib/student/comprar';
 import { canalesWidget } from '@/lib/widget/canales-widget';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { leerDatosEstiloNativa, type DatosEstiloNativa } from '@/lib/widget/estilo-nativa';
@@ -321,6 +322,14 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     }, { studioId: datos.studioId });
   }, [socia, datos.studioId, baseUrl]);
 
+  // Lista de espera de una cuota completa: la socia sale del token; no reserva plaza ni cobra.
+  const avisarPlaza = useCallback(async (plan: PlanTarifa): Promise<ResultadoEspera> => {
+    const r = await postPublicoWidget(`${baseUrl}/api/public/cuota-espera`, { studioId: datos.studioId, planId: plan.id }, { studioId: datos.studioId });
+    const posicion = (r.datos as { posicion?: number } | null)?.posicion;
+    if (r.ok && typeof posicion === 'number') return { ok: true, posicion, nueva: true };
+    return { ok: false, error: (!r.ok && r.error) || 'No hemos podido apuntarte a la lista. Inténtalo de nuevo.' };
+  }, [datos.studioId, baseUrl]);
+
   // Bizum: fuera del Payment Element a propósito (§4 del diseño, redirect
   // avisado) — reutiliza /api/stripe/checkout tal cual, ahora CORS-aware.
   const comprarConBizum = useCallback(async (plan: PlanTarifa, aceptaCondiciones: boolean) => {
@@ -351,6 +360,6 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     cancelacionVentanaHoras: datos.cancelacionVentanaHoras, devolverBonoTardia: datos.devolverBonoTardia,
     estiloWidget,
     onReservar, onCancelar, onAceptarOferta, onActualizarPerfil, logout, recargar,
-    crearCheckoutEmbebido, comprarConBizum,
+    crearCheckoutEmbebido, comprarConBizum, avisarPlaza,
   };
 }

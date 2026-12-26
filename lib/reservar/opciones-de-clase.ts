@@ -47,6 +47,10 @@ export interface OpcionDeClase {
   quedanTrasEsta: number;
   /** Por debajo del mínimo de Stripe: se enseña, pero no se puede pagar online. */
   noPagable?: boolean;
+  /** Solo la cuota, y solo desde `opciones-clase`: sin plaza. Se enseña, pero no se paga. */
+  agotada?: boolean;
+  /** Con la cuota agotada: se puede apuntar para que le avisen (lista de espera de cuotas activa). */
+  conEspera?: boolean;
   /** Solo la prueba: a 0 € no se paga, se reserva con `pruebaPlanId` («Reservar gratis»). */
   gratis?: boolean;
   /**

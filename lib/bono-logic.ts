@@ -297,6 +297,18 @@ export function calcularFechaFinBono(fechaInicioISO: string, validezDias: number
   return base.toISOString().slice(0, 10);
 }
 
+/**
+ * ¿Lo que se compraría ahora caduca antes del día de esa clase? Entonces no se ofrece pagarlo para ella. La caducidad es
+ * la misma que la de la entrega (`calcularFechaFinBono`) y el último día todavía vale. La cuota se renueva: no caduca.
+ */
+export function caducaAntesDeLaClase(
+  plan: { tipo: string; validezDias?: number | null }, inicioClaseISO: string, ahora: Date = new Date(),
+): boolean {
+  if (plan.tipo === 'MENSUAL') return false;
+  const fin = calcularFechaFinBono(ahora.toISOString(), plan.validezDias ?? null);
+  return fin !== null && fin < hoyEnEstudio(new Date(inicioClaseISO));
+}
+
 // Hallazgo B (auditoría dunning 2026-08-10) — REACTIVAR una suscripción
 // CANCELADA/EXPIRADA (botón "Reactivar" en la ficha de clienta), a diferencia
 // de PAUSAR/DESCONGELAR (que solo cierra una ventana de congelación) o de
