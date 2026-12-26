@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cabeDeLado, json, montar, UA_IPHONE, type Rol } from './manager-sembrado';
-import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
+import { ir, montar as montarPanel, STUDIO_ID } from './panel-sembrado';
+import { menuDelEquipo, MENU_DE_SERIE } from '../lib/gestion/menu-panel';
 
 // En un teléfono, `admin.tentare.app` ES Tentare Manager, en las direcciones de siempre (`lib/gestion/direcciones.ts`):
 //
@@ -104,6 +105,46 @@ test('lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve p
   await expect(page.getByRole('heading', { name: 'Más', level: 1 })).toBeAttached({ timeout: 60_000 });
   await expect(page).toHaveURL(/\/manager\/mas$/);
 });
+
+test('«Hoy» dice lo que decía el Inicio: una integración caída y el acuerdo por aceptar, solo a la propietaria', async ({ page }) => {
+  const sembrar = async (rol: Rol) => {
+    await montar(page, { rol });
+    await page.route((u) => u.pathname === '/api/estudio/dpa/estado', (r) => json(r, { pendiente: rol === 'PROPIETARIO' }));
+    await page.route('**/rest/v1/integraciones**', (r) => json(r, [{ tipo: 'WHATSAPP', activo: true, ultimo_ok_en: '2026-01-02T10:00:00Z', ultimo_error: 'caducado', ultimo_error_en: '2026-01-03T10:00:00Z' }]));
+    await page.goto('/dashboard');
+    await expect(hoy(page)).toBeVisible({ timeout: 60_000 });
+  };
+  await sembrar('PROPIETARIO');
+  const caja = page.getByRole('region', { name: 'Tu estudio' });
+  await expect(caja.getByRole('link', { name: 'WhatsApp Business ha dejado de funcionar' })).toHaveAttribute('href', /^\/configuracion/, { timeout: 60_000 });
+  await expect(caja.getByRole('link', { name: 'Acuerdo de encargo de datos por aceptar' })).toHaveAttribute('href', '/configuracion/proteccion-datos');
+  await cabeDeLado(page, 'avisos del estudio');
+  await sembrar('RECEPCION');
+  await expect(caja).toHaveCount(0);
+});
+
+// Lo que Manager no tiene, sección a sección: todas las del menú, con la barra debajo y sin nada que se salga.
+const DEL_PANEL = [...new Set(menuDelEquipo({ rol: 'PROPIETARIO', estudio: MENU_DE_SERIE, enApp: false })
+  .flatMap((g) => g.secciones.map((x) => x.href)).filter((h) => !h.startsWith('/manager/')).map((h) => h.split('?')[0].slice(1)))];
+for (const [i, rutas] of [DEL_PANEL.filter((_, n) => n % 2 === 0), DEL_PANEL.filter((_, n) => n % 2 === 1)].entries()) {
+  test(`las secciones del panel caben en el teléfono con la misma barra (${i + 1} de 2)`, async ({ page }) => {
+    expect(rutas.length).toBeGreaterThan(3);
+    await montarPanel(page);
+    await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+    const cortadas: string[] = [];
+    for (const ruta of rutas) {
+      await ir(page, ruta);
+      await expect(panelDeAntes(page), ruta).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole('navigation', { name: 'Secciones' }), ruta).toBeVisible();
+      await expect(page.locator('aside[data-panel-menu]:visible'), ruta).toHaveCount(0);
+      for (const ancho of [390, 320]) {
+        await page.setViewportSize({ width: ancho, height: 844 });
+        await cabeDeLado(page, ruta).catch(() => cortadas.push(`${ruta} a ${ancho}`));
+      }
+    }
+    expect(cortadas).toEqual([]);
+  });
+}
 
 test('recepción cobra: su «Cobros» es quién debe, sin las cifras del negocio', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'RECEPCION' });

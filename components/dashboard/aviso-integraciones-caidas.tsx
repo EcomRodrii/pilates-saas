@@ -4,10 +4,7 @@ import Link from 'next/link';
 import { PlugZap } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { integracionesCaidas, cuando } from '@/lib/integraciones/salud';
-import type { TipoIntegracion } from '@/lib/types';
-import { hrefDeSeccion } from '@/lib/configuracion/destino';
-import { TARJETA_DE_INTEGRACION } from '@/lib/configuracion/resumenes';
-import { seccionDeTarjeta } from '@/lib/configuracion/secciones';
+import { hrefArreglar, nombreDeIntegracion, textoCaidas } from '@/lib/integraciones/arreglar';
 
 // Una integración caída, dicha donde la propietaria entra de verdad.
 //
@@ -27,23 +24,6 @@ import { seccionDeTarjeta } from '@/lib/configuracion/secciones';
 // paso se esquiva el gotcha de `aplicarLayout`, que mete los ids nuevos al
 // final del orden guardado y lo habría enterrado en los estudios que ya
 // personalizaron su inicio.
-
-const NOMBRE: Partial<Record<TipoIntegracion, string>> = {
-  WHATSAPP: 'WhatsApp Business',
-  KISI: 'Kisi',
-  RESEND: 'Email (Resend)',
-};
-
-// Dónde se arregla cada una: WhatsApp y el remitente de los correos están en
-// «Cómo me comunico», Kisi y Mailchimp en «Conexiones». Mandar siempre a
-// Conexiones llevaba a una sección sin la tarjeta que había que tocar. Cada una
-// tiene su fila desde el 15-sep (v2): la misma tabla que «Revisa esto».
-function hrefArreglar(tipo: TipoIntegracion): string {
-  const tarjeta = TARJETA_DE_INTEGRACION[tipo];
-  // Un tipo que esta versión no conoce: a Conexiones, que es donde se buscaría.
-  if (!tarjeta) return hrefDeSeccion('conexiones');
-  return hrefDeSeccion(seccionDeTarjeta(tarjeta), tarjeta);
-}
 
 export function AvisoIntegracionesCaidas() {
   const { integraciones } = useStudio();
@@ -68,9 +48,7 @@ export function AvisoIntegracionesCaidas() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-semibold text-destructive">
-            {caidas.length === 1
-              ? `${NOMBRE[caidas[0].integracion.tipo] ?? caidas[0].integracion.tipo} ha dejado de funcionar`
-              : `${caidas.length} integraciones han dejado de funcionar`}
+            {textoCaidas(caidas.map((c) => c.integracion.tipo))}
           </p>
           <ul className="mt-1.5 space-y-1">
             {caidas.map(({ integracion, desde, error }) => (
@@ -78,7 +56,7 @@ export function AvisoIntegracionesCaidas() {
                 {/* El motivo del servicio, no un «revisa la configuración»: es
                     lo único que distingue un token caducado de un número mal
                     puesto, y decide si esto se arregla en un minuto o no. */}
-                <span className="font-medium text-foreground">{NOMBRE[integracion.tipo] ?? integracion.tipo}</span>
+                <span className="font-medium text-foreground">{nombreDeIntegracion(integracion.tipo)}</span>
                 {' · desde el '}{cuando(desde)}{' · '}{error}
               </li>
             ))}

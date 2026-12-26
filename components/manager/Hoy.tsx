@@ -25,6 +25,7 @@ import { textoPrueba } from './use-bloqueo';
 import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { PUESTA_EN_MARCHA } from '@/lib/gestion/alta-en-panel';
+import { leerAvisosDelEstudio } from '@/lib/gestion/avisos-estudio';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
 import { pantallaDelAviso } from '@/lib/gestion/destino-aviso';
 import { leerPorAprobar } from '@/lib/gestion/cliente-clase';
@@ -52,10 +53,13 @@ export function Hoy() {
   }, [router, sesion, enApp]);
 
   const { equipo, llegadas } = sesion.capacidades;
-  // Lo que el estudio tiene a medias: montarlo (hasta su primera reserva) y elegir plan.
+  const leerAvisos = useCallback(() => leerAvisosDelEstudio(sesion, enApp), [sesion, enApp]);
+  const avisos = useLectura({ sesion, que: 'avisos-estudio', cargar: leerAvisos, alCaducar }).datos;
+  // Lo que el estudio tiene a medias: montarlo (hasta su primera reserva), elegir plan y lo que ha dejado de funcionar.
   const pendiente = [
     sesion.alta === 'pasos' && { href: PUESTA_EN_MARCHA, texto: 'Pon en marcha tu estudio', detalle: null },
     prueba && { href: '/configuracion?tab=plan', texto: 'Elige tu plan', detalle: textoPrueba(prueba) },
+    ...(avisos ?? []),
   ].filter((p) => !!p);
   const fila = (c: ClaseGestion) => (
     <FilaClase key={c.id} clase={c} ahoraMs={ahora} conInstructora={equipo} ocupacion={llegadas ? 'reservas' : 'plazas'} />
@@ -100,7 +104,7 @@ export function Hoy() {
                   <span className="gm-marca" aria-hidden />
                   <span className="gm-fila-centro">
                     <span className="gm-decision">{texto}</span>
-                    {detalle && <span className="gm-fila-detalle">{detalle}</span>}
+                    {detalle && <span className="gm-fila-detalle" data-entero="">{detalle}</span>}
                   </span>
                   <ChevronRight aria-hidden className="gm-chevron" size={18} />
                 </Link>

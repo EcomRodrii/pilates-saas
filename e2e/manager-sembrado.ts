@@ -121,6 +121,7 @@ export async function montar(page: Page, opciones: {
     // Lo que el menú enseña del panel: las secciones de serie, nada sin leer y sin asistente.
     await page.route((u) => u.pathname === '/api/layout', (r) => json(r, { orden: [], ocultos: [], activados: [] }));
     await page.route((u) => u.pathname === '/api/mensajeria/conversaciones', (r) => json(r, { conversaciones: [] }));
+    await page.route((u) => u.pathname === '/api/estudio/dpa/estado', (r) => json(r, { pendiente: false }));
     await page.route((u) => u.pathname === '/api/asistente/saldo', (r) => json(r, { disponible: false }));
   }
   await page.route((u) => u.pathname === '/api/auth/doble-factor', (r) => json(r, { paso: 'ok' }));
