@@ -11,7 +11,7 @@ import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 
 // Tentare Manager (Fase 3a-1): crear una clase puntual y mover su hora o su sala.
 //
-//   POST { accion: 'opciones' }                                              → tipos, salas e instructoras
+//   POST { accion: 'opciones', sesionId? }                                   → tipos, salas e instructoras (sin las ausentes ese día)
 //   POST { accion: 'crear', tipoClaseId, salaId, instructorId, fecha, hora } → { sesionId, inicio }
 //   POST { accion: 'mover', sesionId, fecha?, hora?, salaId? }               → { …, porCorreo, enApp, avisoFallido }
 //   POST { accion: 'cancelar', sesionId, confirmarCorreccion? }              → { …, reservasCanceladas, porCorreo, sinCorreo, correccion, … }
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
 
     if (accion === 'opciones') {
-      return NextResponse.json(await opcionesClaseGestion({ studioId: sesion.studioId }));
+      return NextResponse.json(await opcionesClaseGestion({ studioId: sesion.studioId, sesionId: texto(body.sesionId) }));
     }
 
     if (accion === 'crear') {

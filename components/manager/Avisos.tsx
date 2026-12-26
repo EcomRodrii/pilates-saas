@@ -4,7 +4,8 @@
 // En memoria unos minutos para no pedirlos cada vez que se pasa por la portada; nunca en el dispositivo.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import Link from 'next/link';
+import { Bell, CheckCheck, ChevronRight } from 'lucide-react';
 import { useManager } from './contexto';
 import { HojaCompleta } from './hojas';
 import { Esqueleto, Vacio } from './piezas';
@@ -13,6 +14,8 @@ import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { llevaAComprar } from '@/lib/app-manager/reglas';
 import { ErrorGestion } from '@/lib/gestion/cliente';
 import { leerAvisos, marcarLeido } from '@/lib/gestion/avisos';
+import { pantallaDelAviso } from '@/lib/gestion/destino-aviso';
+import { EMPUJE } from './recorrido';
 import type { NotifItem } from '@/lib/notifications/client';
 import { relativo } from '@/lib/student/formato';
 
@@ -101,11 +104,27 @@ export function Avisos({ otraSede }: { otraSede: (studioId: string) => string | 
                 <ul className="gm-avisos">
                   {visibles.map((a) => {
                     const sede = a.studioId ? otraSede(a.studioId) : null;
+                    // De otra sede no se abre: aquí dentro esa clase o esa persona no existe hasta cambiar de sede.
+                    const pantalla = sede ? null : pantallaDelAviso(a.deepLink, sesion.capacidades);
+                    const texto = (
+                      <>
+                        <p className="gm-avisos-titulo">{a.title}{pantalla && <ChevronRight aria-hidden className="gm-chevron" size={18} />}</p>
+                        {a.body && <p className="gm-avisos-texto">{a.body}</p>}
+                      </>
+                    );
                     return (
                       <li key={a.id} data-leido={a.readAt ? '' : undefined} data-testid="aviso-manager">
                         <p className="gm-avisos-meta">{[relativo(a.createdAt), sede].filter(Boolean).join(' · ')}{!a.readAt && <span className="sr-only"> · sin leer</span>}</p>
-                        <p className="gm-avisos-titulo">{a.title}</p>
-                        {a.body && <p className="gm-avisos-texto">{a.body}</p>}
+                        {pantalla ? (
+                          <Link
+                            href={pantalla}
+                            transitionTypes={EMPUJE}
+                            className="gm-avisos-ir"
+                            onClick={() => { setAbierta(false); if (!a.readAt) void leer(a.id); }}
+                          >
+                            {texto}
+                          </Link>
+                        ) : texto}
                         {!a.readAt && (
                           <div className="gm-avisos-acciones">
                             <button type="button" className="gm-enlace" onClick={() => void leer(a.id)}>Marcar como leído</button>

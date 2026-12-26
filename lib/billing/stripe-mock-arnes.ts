@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Arnés para pasar las llamadas REALES del servidor a Stripe por `stripe-mock`
 // (el simulador oficial de Stripe, que valida cada petición contra su OpenAPI).
-// Solo para `stripe-mock.integracion.test.ts` y `panel-cerrado-rutas.test.ts` (que no
-// necesita stripe-mock): nada de producción lo importa, y se niega a arrancar en
+// Solo para `stripe-mock.integracion.test.ts`, `panel-cerrado-rutas.test.ts` y
+// `lib/gestion/ruta-cliente.test.ts` (que no necesitan stripe-mock): nada de producción lo importa, y se niega a arrancar en
 // producción o con una clave live.
 //
 // Qué hace, sin tocar el código de producción:

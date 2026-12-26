@@ -18,15 +18,29 @@ export type { SesionStaff };
  * usan las rutas: devuelve `null` si `paso` no es 'ok'. Esta, sin cortar, solo
  * la usan quien tiene que saber a dónde mandar a la persona (tras el login, la
  * pantalla de verificar), nunca para dar datos.
+ *
+ * `null` es «no pasa», también cuando no se ha podido leer a qué estudio pertenece. Quien tenga que distinguirlo
+ * (la entrada de Manager: «esta cuenta no lleva ningún estudio» no se puede decir porque una lectura haya fallado)
+ * lo pide con `lanzaSiNoSeLeyo`.
  */
 export async function resolverSesionStaffConPaso(
   req: NextRequest,
+  opciones: { lanzaSiNoSeLeyo?: boolean } = {},
 ): Promise<{ sesion: SesionStaff; paso: PasoDobleFactor; factores: number; estudioLoExige: boolean } | null> {
-  const rapida = await resolverSesionStaffRapida(req);
-  if (rapida !== undefined) return rapida;
-  const r = await usuarioConToken(req);
-  return r ? resolverConUsuario(r.token, r.user) : null;
+  try {
+    const rapida = await resolverSesionStaffRapida(req);
+    if (rapida !== undefined) return rapida;
+    const r = await usuarioConToken(req);
+    return r ? await resolverConUsuario(r.token, r.user) : null;
+  } catch (e) {
+    if (e !== EQUIPO_NO_LEIDO) throw e;
+    if (opciones.lanzaSiNoSeLeyo) throw new Error('No se ha podido leer a qué estudio pertenece la sesión.');
+    return null;
+  }
 }
+
+/** No se ha podido leer a qué estudio pertenece, o en cuál de los suyos está: no es lo mismo que «en ninguno». */
+const EQUIPO_NO_LEIDO = Symbol('equipo-no-leido');
 
 /** La lectura de factores falló: no se puede decidir el segundo paso, se vuelve al camino lento. */
 const FACTORES_NO_LEIDOS = Symbol('factores-no-leidos');
@@ -151,13 +165,14 @@ type LecturasEquipo = {
   exigenFichas: { data: unknown; error: { message?: string } | null };
 };
 // `sinSede`: la sede guardada que ya se ha vuelto a buscar y no es suya (ver `resolverConUsuario`).
-type EntradaEquipo = { hasta: number; p: Promise<LecturasEquipo & { fallo: boolean }>; sinSede?: string };
+// `sinEquipo`: han fallado las filas de las que sale el estudio (no solo las del segundo paso).
+type EntradaEquipo = { hasta: number; p: Promise<LecturasEquipo & { fallo: boolean; sinEquipo: boolean }>; sinSede?: string };
 const cacheEquipo = new Map<string, EntradaEquipo>();
 
 const sinNingunEstudio = (l: LecturasEquipo) =>
   [l.instructores, l.studios].every(d => !Array.isArray(d) || d.length === 0);
 
-function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabaseAdmin>> | typeof supabase, userId: string): Promise<LecturasEquipo & { fallo: boolean }> {
+function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabaseAdmin>> | typeof supabase, userId: string): Promise<LecturasEquipo & { fallo: boolean; sinEquipo: boolean }> {
   const ahora = Date.now();
   const hit = cacheEquipo.get(userId);
   if (hit && hit.hasta > ahora) return hit.p;
@@ -174,7 +189,7 @@ function lecturasDeEquipoCacheadas(db: NonNullable<ReturnType<typeof getSupabase
     return {
       instructores: i.data, studios: st.data,
       exigenPropios: { data: ep.data, error: ep.error }, exigenFichas: { data: ef.data, error: ef.error },
-      fallo,
+      fallo, sinEquipo: !!(i.error || st.error),
     };
   })();
   if (cacheEquipo.size >= MAX_ENTRADAS_EQUIPO) cacheEquipo.clear();
@@ -249,7 +264,7 @@ async function resolverConUsuario(
   const nivelToken = nivelAutenticacion(token);
   const admin = getSupabaseAdmin();
   const pEquipo = lecturasDeEquipoCacheadas(db, user.id);
-  const [{ data: activa }, enCache, listaFactores] = await Promise.all([
+  const [{ data: activa, error: errorActiva }, enCache, listaFactores] = await Promise.all([
     db.from('sesion_activa').select('studio_id').eq('auth_user_id', user.id).maybeSingle(),
     pEquipo,
     Promise.resolve(user.factors),
@@ -286,6 +301,14 @@ async function resolverConUsuario(
     fichas: instructores as FichaEquipo[] | null,
     estudiosPropios: studios as EstudioPropio[] | null,
   });
+  // Con varias sedes y sin saber cuál tiene elegida, atender en la primera sería enseñar —o escribir— en otra.
+  const suyas = new Set([
+    ...((instructores as FichaEquipo[] | null) ?? []).filter(f => fichaDeEquipoActiva(f.activo)).map(f => f.studio_id),
+    ...((studios as EstudioPropio[] | null) ?? []).map(s => s.id),
+  ]);
+  // Si además no se leyó el equipo, `suyas` está incompleto: una sola no quiere decir que sea la única.
+  const sedeSinSaber = errorActiva ? suyas.size > 1 || lecturas.sinEquipo : lecturas.sinEquipo && !!elegida && !esSuya(lecturas);
+  if (sedeSinSaber || (!sesion && lecturas.sinEquipo)) throw EQUIPO_NO_LEIDO;
   if (!sesion) return null;
 
   const sinColumnaAun = (e: { message?: string } | null) => !!e && /exigir_doble_factor/.test(e.message ?? '') && /does not exist|no existe/i.test(e.message ?? '');

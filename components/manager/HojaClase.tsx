@@ -20,7 +20,7 @@ type Modo =
 export function textoTrasGuardar(r: Extract<ResultadoClase, { ok: true }>, mover: boolean): string {
   if (r.sinCambios) return 'No había nada que cambiar.';
   if (!mover) return 'Clase creada.';
-  if (r.avisoFallido) return 'Clase movida. No se ha podido avisar a las clientas: avísalas desde el panel.';
+  if (r.avisoFallido) return 'Clase movida. No se ha podido avisar a las clientas: avísalas tú.';
   // Una misma clienta puede recibir el correo y el aviso en la app: son dos canales, no se suman en «personas».
   const canales = [
     r.porCorreo > 0 ? `${r.porCorreo} por correo` : '',

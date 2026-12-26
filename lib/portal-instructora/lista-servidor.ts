@@ -1,13 +1,15 @@
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { checkinPublico } from '@/lib/db/supabase-data-admin';
+import { checkinPublico, huecoParaEspera } from '@/lib/db/supabase-data-admin';
 import { credencialesWellhub } from '@/lib/plataformas/wellhub/cliente';
 import { validarAsistenciaWellhub } from '@/lib/plataformas/wellhub/servidor';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import {
   estadoEnLista, fechaEnZona, horaEnZona, nombresParaLista, ordenarLista, puedePasarLista,
-  type AlumnaEnLista, type EstadoEnLista, type ListaDeClase,
+  type AlumnaEnLista, type EstadoEnLista, type ListaDeClase, type PersonaSinPlaza,
 } from '@/lib/student/agenda-instructora';
 import { estadoFila } from '@/lib/asistencia/lista-clase';
+import { esPlataforma } from '@/lib/plataformas/catalogo';
+import { reservasPorAprobarDe, type FilaReservaPorAprobar } from '@/lib/reservas-por-aprobar';
 import { avisoAlQuitarNoShowParaRol } from '@/lib/asistencia/aviso-penalizacion';
 import { accionPermitida, equipoPuedeTocarClase, noVinoYaPuede, type AccionLista } from '@/lib/gestion/actor-reglas';
 
@@ -47,11 +49,12 @@ import { accionPermitida, equipoPuedeTocarClase, noVinoYaPuede, type AccionLista
 // `studio_id` + `instructor_id` del token, y la reserva, dentro de esa clase.
 // De la alumna sale lo mínimo (RGPD): nombre e inicial del apellido.
 
-interface FilaClase { id: string; inicio: string; fin: string; cancelada: boolean | null; tipo_clase_id: string | null }
+interface FilaClase { id: string; inicio: string; fin: string; cancelada: boolean | null; tipo_clase_id: string | null; instructor_id: string | null }
 interface Socia { nombre: string | null; apellidos: string | null }
 interface FilaReserva {
   id: string; estado: string; socio_id: string | null; origen?: string | null; nombre_externo?: string | null;
   asistencia_origen?: string | null; spot_id?: string | null; socios: Socia | Socia[] | null;
+  posicion_espera?: number | null; oferta_expira_en?: string | null; creado_en?: string | null;
 }
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
@@ -66,6 +69,8 @@ export type ActorLista =
   };
 type ClaseDeActor = ActorLista & { sesionId: string };
 
+const CON_PLAZA = ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO'];
+
 const NO_VINO = 'El estudio la ha marcado como que no vino. Si sí ha venido, díselo al estudio.';
 
 function adminOLanza(): Admin {
@@ -75,7 +80,7 @@ function adminOLanza(): Admin {
 }
 
 async function suClase(admin: Admin, p: ClaseDeActor): Promise<FilaClase | null> {
-  const base = admin.from('sesiones').select('id, inicio, fin, cancelada, tipo_clase_id')
+  const base = admin.from('sesiones').select('id, inicio, fin, cancelada, tipo_clase_id, instructor_id')
     .eq('id', p.sesionId).eq('studio_id', p.studioId);
   const { data, error } = await (p.tipo === 'instructora' ? base.eq('instructor_id', p.instructorId) : base).maybeSingle();
   if (error) throw error;
@@ -90,6 +95,60 @@ async function nombresDeSitios(admin: Admin, studioId: string, ids: (string | nu
   if (error) throw error;
   return new Map(((data ?? []) as { id: string; nombre: string | null; numero: number }[])
     .map((s) => [s.id, s.nombre?.trim() || `Sitio ${s.numero}`]));
+}
+
+async function quienLaDa(admin: Admin, studioId: string, clase: FilaClase): Promise<ListaDeClase['instructora']> {
+  if (!clase.instructor_id) return null;
+  const [persona, cubierta] = await Promise.all([
+    admin.from('instructores').select('nombre').eq('id', clase.instructor_id).eq('studio_id', studioId).maybeSingle(),
+    admin.from('sustituciones').select('id').eq('sesion_id', clase.id).eq('studio_id', studioId).eq('estado', 'confirmada').limit(1),
+  ]);
+  if (persona.error) throw persona.error;
+  if (cubierta.error) throw cubierta.error;
+  if (!persona.data) return null;
+  return { id: clase.instructor_id, nombre: (persona.data.nombre as string | null) || 'Instructora', ...((cubierta.data ?? []).length > 0 ? { cubierta: true as const } : {}) };
+}
+
+/** Las reservas de toda la sede que esperan un sí o un no, en clases que aún no han empezado. Solo para el equipo. */
+export async function porAprobarDelEstudio(studioId: string) {
+  const { data, error } = await adminOLanza().from('reservas')
+    .select('id, sesion_id, socio_id, estado, sesiones!inner(inicio, cancelada, tipos_clase(nombre)), socios(nombre, apellidos)')
+    .eq('studio_id', studioId).eq('estado', 'PENDIENTE_APROBACION')
+    .eq('sesiones.cancelada', false).gt('sesiones.inicio', new Date().toISOString())
+    .limit(200);
+  if (error) throw error;
+  const filas = (data ?? []) as unknown as Array<FilaReservaPorAprobar & { id: string; socios: Socia | Socia[] | null }>;
+  const persona = new Map(filas.map((f) => [f.id, Array.isArray(f.socios) ? f.socios[0] : f.socios]));
+  const pendientes = reservasPorAprobarDe(filas, new Date());
+  const nombres = nombresParaLista(pendientes.map((r) => ({
+    nombre: persona.get(r.id)?.nombre ?? null, apellidos: persona.get(r.id)?.apellidos ?? null,
+  })));
+  return pendientes.map((r, i) => ({ reservaId: r.id, sesionId: r.sesionId, nombre: nombres[i], clase: r.clase, inicio: r.inicio }));
+}
+
+/** Lo que el equipo decide en la clase: la espera, por su orden, y lo que falta por aprobar, por orden de llegada. */
+async function quienNoTienePlaza(
+  admin: Admin, clase: FilaClase, filas: FilaReserva[],
+): Promise<Pick<ListaDeClase, 'espera' | 'porAprobar' | 'hueco'>> {
+  const de = (estado: string, orden: (f: FilaReserva) => number): PersonaSinPlaza[] => {
+    const suyas = filas.filter((f) => f.estado === estado).sort((a, b) => orden(a) - orden(b));
+    const personas = suyas.map((f) => {
+      const socia = Array.isArray(f.socios) ? f.socios[0] : f.socios;
+      return { nombre: socia?.nombre ?? f.nombre_externo ?? null, apellidos: socia?.apellidos ?? null };
+    });
+    const nombres = nombresParaLista(personas);
+    return suyas.map((f, i) => ({
+      reservaId: f.id, socioId: f.socio_id ?? undefined, nombre: nombres[i],
+      ...(estado === 'LISTA_ESPERA' ? { ofertaHasta: f.oferta_expira_en ?? null } : {}),
+    }));
+  };
+  const espera = de('LISTA_ESPERA', (f) => f.posicion_espera ?? Number.MAX_SAFE_INTEGER);
+  const porAprobar = de('PENDIENTE_APROBACION', (f) => Date.parse(f.creado_en ?? '') || 0);
+  const abierta = clase.cancelada !== true && Date.now() < Date.parse(clase.inicio);
+  const sinOferta = espera.length > 0 && espera.every((e) => !e.ofertaHasta);
+  // Sin poder contarlo no se ofrece: la pantalla no enseña el botón y no se promete un sitio que quizá no hay.
+  const hueco = abierta && sinOferta && 'hay' in await huecoParaEspera(admin, clase.id);
+  return { espera, porAprobar, hueco };
 }
 
 /** La lista de una clase suya, o `null` si la clase no existe o no es suya (sin decir cuál). */
@@ -110,10 +169,11 @@ export async function listaDeClase(p: ClaseDeActor): Promise<ListaDeClase | null
       // Sin `!inner`: las reservas de ClassPass/USC no tienen socia, y con el
       // join obligatorio desaparecían de la lista aunque ocupan plaza (el
       // contador de aforo sí las cuenta). Su nombre viene en `nombre_externo`.
+      // Quien espera plaza o aprobación, solo para el equipo: la instructora ve a quien va a dar clase.
       const { data, error } = await admin.from('reservas')
-        .select('id, estado, socio_id, origen, nombre_externo, asistencia_origen, spot_id, socios(nombre, apellidos)')
+        .select('id, estado, socio_id, origen, nombre_externo, asistencia_origen, spot_id, posicion_espera, oferta_expira_en, creado_en, socios(nombre, apellidos)')
         .eq('studio_id', p.studioId).eq('sesion_id', clase.id)
-        .in('estado', ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO']);
+        .in('estado', p.tipo === 'equipo' ? [...CON_PLAZA, 'LISTA_ESPERA', 'PENDIENTE_APROBACION'] : CON_PLAZA);
       if (error) throw error;
       return (data ?? []) as unknown as FilaReserva[];
     })(),
@@ -132,6 +192,7 @@ export async function listaDeClase(p: ClaseDeActor): Promise<ListaDeClase | null
       // Solo `SISTEMA` cambia lo que se ve («Automático», «Sin comprobar»); lo demás es una persona.
       origen: f.asistencia_origen === 'SISTEMA' ? 'SISTEMA' as const : f.asistencia_origen === 'PERSONA' ? 'PERSONA' as const : null,
       maquina: f.spot_id ? sitios.get(f.spot_id) ?? null : null,
+      ...(p.tipo === 'equipo' && esPlataforma(f.origen) ? { plataforma: f.origen } : {}),
     };
     if (!f.socio_id) {
       // De una plataforma: sin ficha a la que enlazar.
@@ -143,11 +204,17 @@ export async function listaDeClase(p: ClaseDeActor): Promise<ListaDeClase | null
   const nombres = nombresParaLista(enLista.map((f) => f.persona));
   const alumnas: AlumnaEnLista[] = ordenarLista(
     enLista.map((f, i) => ({
-      reservaId: f.reservaId, socioId: f.socioId, nombre: nombres[i], estado: f.estado, origen: f.origen, maquina: f.maquina,
+      reservaId: f.reservaId, socioId: f.socioId, nombre: nombres[i], estado: f.estado, origen: f.origen, maquina: f.maquina, plataforma: f.plataforma,
     })),
   );
 
+  const delEquipo = p.tipo === 'equipo'
+    ? await Promise.all([quienNoTienePlaza(admin, clase, filas), quienLaDa(admin, p.studioId, clase)])
+      .then(([sinPlaza, instructora]) => ({ ...sinPlaza, instructora }))
+    : {};
+
   return {
+    ...delEquipo,
     clase: {
       id: clase.id,
       tipo,

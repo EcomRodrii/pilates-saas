@@ -10,7 +10,7 @@
 
 import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Check, ChevronDown, LogOut, UserRound } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, LogOut, UserRound } from 'lucide-react';
 import { useManager } from './contexto';
 import { Avisos } from './Avisos';
 import { ConfirmarSalida } from './ConfirmarSalida';
@@ -23,6 +23,8 @@ import { useSedes } from './use-sedes';
 import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
+import { leerPorAprobar } from '@/lib/gestion/cliente-clase';
+import { leerPeticiones } from '@/lib/gestion/cliente-decidir';
 import { leerPortada } from '@/lib/gestion/cliente-negocio';
 import { useLectura } from '@/lib/gestion/use-lectura';
 import { partirDia, resumenDia } from '@/lib/gestion/agenda-reglas';
@@ -73,11 +75,38 @@ export function Hoy() {
       <div className="gm-lamina">
         <div className="gm-titular"><h1>{llegadas ? 'Llegadas de hoy' : 'Hoy'}, {fechaLarga(hoy)}</h1></div>
         <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
-        {sesion.capacidades.personal && <ParaDecidir />}
+        {sesion.capacidades.personal ? <ParaDecidir /> : equipo && <PorAprobarEnLlegadas />}
         {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
         {cuerpo}
       </div>
     </Pantalla>
+  );
+}
+
+/** Recepción aprueba reservas y clases fijas, pero no tiene «Para decidir» (es del negocio): solo esto, y solo si hay algo. */
+function PorAprobarEnLlegadas() {
+  const { sesion, alCaducar } = useManager();
+  const reservas = useLectura({ sesion, que: 'por-aprobar', cargar: leerPorAprobar, alCaducar }).datos?.length ?? 0;
+  const fijas = useLectura({ sesion, que: 'peticiones', cargar: leerPeticiones, alCaducar }).datos?.length ?? 0;
+  const lineas = [
+    reservas > 0 && (reservas === 1 ? '1 reserva espera tu visto bueno' : `${reservas} reservas esperan tu visto bueno`),
+    fijas > 0 && (fijas === 1 ? '1 petición de clase fija' : `${fijas} peticiones de clase fija`),
+  ].filter((l): l is string => Boolean(l));
+  if (lineas.length === 0) return null;
+  return (
+    <div className="gm-aparece">
+      <Seccion titulo="Por aprobar" contador={reservas + fijas}>
+        {lineas.map((texto) => (
+          <li key={texto}>
+            <Link href="/manager/por-aprobar" transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+              <span className="gm-marca" aria-hidden />
+              <span className="gm-fila-centro"><span className="gm-decision">{texto}</span></span>
+              <ChevronRight aria-hidden className="gm-chevron" size={18} />
+            </Link>
+          </li>
+        ))}
+      </Seccion>
+    </div>
   );
 }
 
@@ -152,10 +181,6 @@ function Cima() {
         </li>
         {sesion.rol === 'INSTRUCTOR' && (
           <li><Link href="/manager/perfil" transitionTypes={EMPUJE} className="gm-panel-fila"><span className="gm-panel-icono"><UserRound aria-hidden size={20} /></span>Editar perfil</Link></li>
-        )}
-        {/* En la app de iOS no se salta al panel: allí hay pantallas de compra que Apple no deja enseñar. */}
-        {sesion.capacidades.abrirPanel && (
-          <li data-fuera-manager><a href="/dashboard" className="gm-panel-fila"><span className="gm-panel-icono"><ArrowUpRight aria-hidden size={20} /></span>Abrir el panel completo</a></li>
         )}
         <li>
           <button type="button" className="gm-panel-fila" data-peligro onClick={() => { cerrar(); setSaliendo(true); }}>

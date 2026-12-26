@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useManager } from './contexto';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
-import { Fallo, useServidor } from './use-servidor';
+import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
@@ -25,9 +25,9 @@ const cuando = (c: ClaseConAlumna) => `${fechaLarga(c.fecha)} · ${c.hora}`;
 
 export function MisClientes() {
   const { sesion } = useManager();
-  const [texto, setTexto] = useState('');
+  const [texto, setTexto] = useRecordado('mis-clientes', '');
   const cargar = useCallback(() => leerMisClientes(sesion), [sesion]);
-  const { datos, error, reintentar } = useServidor(cargar);
+  const { datos, error, reintentar } = useServidor(cargar, 'mis-clientes');
   const q = texto.trim().toLocaleLowerCase('es');
   const vistas = (datos ?? []).filter((a) => !q || a.nombre.toLocaleLowerCase('es').includes(q));
 
@@ -61,7 +61,7 @@ export function MisClientes() {
 export function MiCliente({ socioId }: { socioId: string }) {
   const { sesion } = useManager();
   const cargar = useCallback(() => leerMiCliente(sesion, socioId), [sesion, socioId]);
-  const { datos, error, reintentar } = useServidor(cargar);
+  const { datos, error, reintentar } = useServidor(cargar, `mi-cliente:${socioId}`);
 
   const filaClase = (c: ClaseConAlumna, enlace: boolean) => {
     const contenido = (

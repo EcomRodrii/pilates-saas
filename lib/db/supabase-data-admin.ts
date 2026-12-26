@@ -4658,38 +4658,8 @@ export async function ofrecerPlazaLibre(params: {
     .select('tipo_clase_id, cancelada').eq('id', params.sesionId).eq('studio_id', params.studioId).maybeSingle();
   if (!ses || ses.cancelada) return { error: 'Esta clase no está disponible' };
 
-  // I-9: esto comparaba contra `aforo_maximo` CRUDO, que ignora las máquinas
-  // averiadas. Con una avería registrada se ofrecía una plaza que no existe — y
-  // desde que aceptar una oferta comprueba el aforo de verdad (C-4), esa oferta
-  // fantasma le cuesta el sitio a la socia: acepta a tiempo, se encuentra la
-  // clase llena, pierde la plaza y gasta una recuperación por un hueco que nunca
-  // estuvo libre. Se usa la misma fuente que `reservar_plaza`.
-  const { data: aforo, error: errAforo } = await admin.rpc('aforo_efectivo', { p_sesion_id: params.sesionId });
-  if (errAforo) {
-    reportDbError('[ofrecerPlazaLibre] no se pudo calcular el aforo efectivo', errAforo);
-    return { error: 'No se ha podido comprobar el aforo de esta clase' };
-  }
-  const [{ count: confirmadas }, apartadasRes] = await Promise.all([
-    admin.from('reservas')
-      .select('id', { count: 'exact', head: true })
-      .eq('sesion_id', params.sesionId).in('estado', ['CONFIRMADA', 'ASISTIDA']),
-    // Las apartadas para ClassPass no se ofrecen (la RPC tampoco las daría).
-    admin.rpc('plazas_apartadas', { p_sesion_id: params.sesionId }),
-  ]);
-  if (apartadasRes.error) {
-    reportDbError('[ofrecerPlazaLibre] no se pudieron leer las plazas apartadas', apartadasRes.error);
-    return { error: 'No se ha podido comprobar el aforo de esta clase' };
-  }
-  const apartadas = typeof apartadasRes.data === 'number' ? apartadasRes.data : 0;
-  // `null` = sesión sin aforo definido, mismo criterio que reservar_plaza: no
-  // hay límite que respetar.
-  const limite = aforo as number | null;
-  if (limite != null && (confirmadas ?? 0) >= limite) {
-    return { error: 'No hay ningún hueco libre en esta clase ahora mismo' };
-  }
-  if (limite != null && (confirmadas ?? 0) + apartadas >= limite) {
-    return { error: 'Las plazas que quedan están apartadas para ClassPass: se liberan si no las vende a tiempo.' };
-  }
+  const hueco = await huecoParaEspera(admin, params.sesionId);
+  if ('error' in hueco) return hueco;
 
   // Mismo patrón "hereda" que el resto de reglas de reserva (heredaOverride):
   // el tipo de clase manda si tiene su propio plazo, si no el del estudio.
@@ -4723,6 +4693,47 @@ export async function ofrecerPlazaLibre(params: {
     socioId: row.oferta_socio_id as string, expiraEn: row.oferta_expira_en as string,
   });
   return { ok: true, resultado: 'oferta' };
+}
+
+/** ¿Queda sitio para alguien de la lista de espera? La misma cuenta para ofrecerlo y para enseñar el botón. */
+export async function huecoParaEspera(admin: SupabaseClient, sesionId: string): Promise<{ hay: true } | { error: string }> {
+  // I-9: esto comparaba contra `aforo_maximo` CRUDO, que ignora las máquinas
+  // averiadas. Con una avería registrada se ofrecía una plaza que no existe — y
+  // desde que aceptar una oferta comprueba el aforo de verdad (C-4), esa oferta
+  // fantasma le cuesta el sitio a la socia: acepta a tiempo, se encuentra la
+  // clase llena, pierde la plaza y gasta una recuperación por un hueco que nunca
+  // estuvo libre. Se usa la misma fuente que `reservar_plaza`.
+  const { data: aforo, error: errAforo } = await admin.rpc('aforo_efectivo', { p_sesion_id: sesionId });
+  if (errAforo) {
+    reportDbError('[huecoParaEspera] no se pudo calcular el aforo efectivo', errAforo);
+    return { error: 'No se ha podido comprobar el aforo de esta clase' };
+  }
+  const [{ count: confirmadas, error: errOcupadas }, apartadasRes] = await Promise.all([
+    admin.from('reservas')
+      .select('id', { count: 'exact', head: true })
+      .eq('sesion_id', sesionId).in('estado', ['CONFIRMADA', 'ASISTIDA']),
+    // Las apartadas para ClassPass no se ofrecen (la RPC tampoco las daría).
+    admin.rpc('plazas_apartadas', { p_sesion_id: sesionId }),
+  ]);
+  if (apartadasRes.error) {
+    reportDbError('[huecoParaEspera] no se pudieron leer las plazas apartadas', apartadasRes.error);
+    return { error: 'No se ha podido comprobar el aforo de esta clase' };
+  }
+  if (errOcupadas) {
+    reportDbError('[huecoParaEspera] no se pudieron contar las plazas ocupadas', errOcupadas);
+    return { error: 'No se ha podido comprobar el aforo de esta clase' };
+  }
+  const apartadas = typeof apartadasRes.data === 'number' ? apartadasRes.data : 0;
+  // `null` = sesión sin aforo definido, mismo criterio que reservar_plaza: no
+  // hay límite que respetar.
+  const limite = aforo as number | null;
+  if (limite != null && (confirmadas ?? 0) >= limite) {
+    return { error: 'No hay ningún hueco libre en esta clase ahora mismo' };
+  }
+  if (limite != null && (confirmadas ?? 0) + apartadas >= limite) {
+    return { error: 'Las plazas que quedan están apartadas para ClassPass: se liberan si no las vende a tiempo.' };
+  }
+  return { hay: true };
 }
 
 // Expira una reserva PENDIENTE_APROBACION cuya sesión ya empezó — llamado por

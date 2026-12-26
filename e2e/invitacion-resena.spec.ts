@@ -205,16 +205,16 @@ test.describe('Invitación a reseñar Tentare', () => {
   test.describe('en la app Tentare Manager', () => {
     test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 TentareManager' });
 
-    test('no se ven ni la tarjeta ni los enlaces de la Ayuda, y no cuenta como vista', async ({ page }) => {
+    // La app ya no abre el panel, que es donde sale la invitación (`decisionEnAppManager`, en proxy.ts).
+    test('no hay panel donde salga: ni se ve, ni se pregunta, ni cuenta como vista', async ({ page }) => {
       const s = await montarInvitacion(page);
-      await ir(page, 'clientas');
-      await expect(tarjeta(page)).toBeAttached({ timeout: 30_000 });
-      await expect(tarjeta(page)).toBeHidden();
-      await page.getByTestId('boton-ayuda').click();
-      const enAyuda = page.locator('section[aria-labelledby="ayuda-resena"]');
-      await expect(enAyuda).toBeAttached();
-      await expect(enAyuda).toBeHidden();
-      await page.waitForTimeout(1_000);
+      for (const ruta of ['clientas', 'dashboard']) {
+        const llega = await page.goto(`/${ruta}`, { waitUntil: 'domcontentloaded' });
+        expect(new URL(llega!.url()).pathname, ruta).toBe('/manager/hoy');
+        await page.waitForTimeout(1_000);
+        await expect(tarjeta(page)).toHaveCount(0);
+      }
+      expect(s.lecturas).toBe(0);
       expect(s.acciones).toEqual([]);
     });
   });

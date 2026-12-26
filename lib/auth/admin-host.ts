@@ -17,6 +17,9 @@ function coincidePrefijo(pathname: string, prefijo: string): boolean {
   return pathname === prefijo || pathname.startsWith(`${prefijo}/`);
 }
 
+/** ¿Es una pantalla del panel (`app/(dashboard)` y `/interno`)? Ni la entrada ni Tentare Manager lo son. */
+export const esRutaDelPanel = (pathname: string): boolean => PREFIJOS_PANEL.some(p => coincidePrefijo(pathname, p));
+
 /** El origen con el que un correo enlaza las pantallas de acceso: en producción, el del panel;
  *  en local y en las previews, el que venga. */
 export function origenDeAcceso(appUrl: string): string {
@@ -36,7 +39,7 @@ export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): bo
   // Tentare Manager (la app del equipo) vive con el panel: la misma sesión y el mismo segundo
   // paso (/login, /verificar-acceso). Su portada pública, `/manager` a secas, se queda donde está.
   if (pathname.startsWith('/manager/')) return true;
-  return PREFIJOS_PANEL.some(p => coincidePrefijo(pathname, p))
+  return esRutaDelPanel(pathname)
     || RUTAS_DE_ACCESO.some(p => coincidePrefijo(pathname, p));
 }
 

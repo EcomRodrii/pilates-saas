@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { mensajeSolapeEquipo, textoConfirmarCorreccion, textoTrasCancelar } from './clase-reglas.ts';
+import { mensajeSolapeEquipo, textoAlAsignar, textoAlQuitar, textoConfirmarCorreccion, textoTrasCancelar } from './clase-reglas.ts';
 
 test('el choque dice quién chocó, hablando al equipo', () => {
   assert.match(mensajeSolapeEquipo('violates sesiones_instructor_sin_solape'), /Esa instructora ya tiene una clase/);
@@ -49,7 +49,7 @@ test('cancelar: se dice lo que salió, por canal, sin prometer más', () => {
 test('cancelar: lo que queda por arreglar va primero, en rojo, y aclara que la clase sí está cancelada', () => {
   const a = textoTrasCancelar({ ...base, reservasCanceladas: 3, porCorreo: 1, correoFallido: 2, bonosSinDevolver: 1 });
   assert.equal(a.error, true);
-  assert.match(a.texto, /^No hemos podido devolver la sesión al bono de una clienta: revísalo en el panel\. A 2 clientas no les ha llegado el correo: avísalas\. La clase sí está cancelada\.$/);
+  assert.match(a.texto, /^No hemos podido devolver la sesión al bono de una clienta: revísalo desde el ordenador\. A 2 clientas no les ha llegado el correo: avísalas\. La clase sí está cancelada\.$/);
   const b = textoTrasCancelar({ ...base, reservasCanceladas: 3, bonosSinDevolver: 2 });
   assert.match(b.texto, /^No hemos podido devolver la sesión al bono de 2 clientas/);
   assert.match(textoTrasCancelar({ ...base, reservasCanceladas: 1, correoFallido: 1 }).texto, /^A 1 clienta no le ha llegado el correo: avísala\./);
@@ -107,4 +107,39 @@ test('cancelar con asistencias: el servidor pide confirmar ANTES de reclamar la 
   assert.equal((cuerpo.match(/corregirAsistencias: true/g) ?? []).length, 2);
   assert.match(cuerpo, /ESTADOS_A_CANCELAR/);
   assert.ok(ruta.includes('confirmarCorreccion'));
+});
+
+test('al quitar a alguien se dice lo que ha decidido el servidor, sin suponer que la sesión vuelve', () => {
+  assert.equal(textoAlQuitar({ bonoDevuelto: true }, 'CONFIRMADA', null), 'Quitada de la clase · la sesión vuelve a su bono.');
+  assert.equal(textoAlQuitar({ tardia: true }, 'CONFIRMADA', null), 'Quitada de la clase · fuera de plazo: se aplica tu política de cancelación.');
+  // Con una cuota no hay sesión que devolver: no se dice nada de ella.
+  assert.equal(textoAlQuitar({}, 'CONFIRMADA', null), 'Quitada de la clase.');
+  assert.match(textoAlQuitar({}, 'CONFIRMADA', 'fija'), /sigue con su clase fija/);
+  assert.match(textoAlQuitar({ recuperacionCreada: true, recuperacionCaducaEl: '2027-01-31' }, 'CONFIRMADA', 'fija'), /clase para recuperar hasta el/);
+  assert.equal(textoAlQuitar({}, 'LISTA_ESPERA', null), 'Fuera de la lista de espera.');
+  // Repetir una petición que ya había entrado no anuncia otra cancelación.
+  assert.equal(textoAlQuitar({ yaCancelada: true, bonoDevuelto: false }, 'CONFIRMADA', null), 'Ya no estaba en la clase.');
+});
+
+test('al cambiar quién da la clase, el recuento de avisos es el del servidor', () => {
+  assert.equal(textoAlAsignar('Noa', { total: 4, avisadas: 3 }), 'La clase la da Noa · avisados 3 de 4 clientes.');
+  assert.equal(textoAlAsignar('Noa', { total: 0, desactivado: true }), 'La clase la da Noa · a los clientes no se les ha avisado: lo tienes apagado.');
+  assert.equal(textoAlAsignar('Noa', null), 'La clase la da Noa.');
+});
+
+test('quitar desde Manager: si alguien la ha cambiado a la vez no se quita, y repetir lo ya hecho no falla', () => {
+  const ruta = readFileSync(join(RAIZ, 'app/api/reservas/cancelar/route.ts'), 'utf8');
+  const permiso = ruta.indexOf('puedeGestionarCalendario(sesion.rol)');
+  const yaCancelada = ruta.indexOf("previa?.estado === 'CANCELADA'");
+  const siSigue = ruta.indexOf('previa?.estado !== body.siSigue');
+  const cancela = ruta.indexOf('await ejecutarCancelacionReserva(');
+  assert.ok(permiso > 0 && yaCancelada > permiso && siSigue > yaCancelada && cancela > siSigue);
+});
+
+test('la espera, lo que falta por aprobar y quién da la clase son del equipo: la app del instructor no lo recibe', () => {
+  const servidor = readFileSync(join(RAIZ, 'lib/portal-instructora/lista-servidor.ts'), 'utf8');
+  assert.match(servidor, /p\.tipo === 'equipo' \? \[\.\.\.CON_PLAZA, 'LISTA_ESPERA', 'PENDIENTE_APROBACION'\] : CON_PLAZA/);
+  assert.match(servidor, /const delEquipo = p\.tipo === 'equipo'\s+\? await Promise\.all\(\[quienNoTienePlaza[\s\S]*?: \{\};/);
+  const ruta = readFileSync(join(RAIZ, 'app/api/gestion/lista/route.ts'), 'utf8');
+  assert.ok(ruta.indexOf("sesion.rol === 'INSTRUCTOR'") < ruta.indexOf('porAprobarDelEstudio(sesion.studioId)'));
 });

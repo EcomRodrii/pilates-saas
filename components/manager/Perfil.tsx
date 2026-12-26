@@ -5,7 +5,7 @@
 
 import { useCallback, useState } from 'react';
 import { useManager } from './contexto';
-import { Cabecera, Esqueleto } from './piezas';
+import { Cabecera, Esqueleto, Pantalla } from './piezas';
 import { Fallo, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
@@ -22,15 +22,15 @@ export function Perfil() {
   const { datos, error, reintentar } = useServidor(cargar);
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera atras titulo="Tu perfil" sub={`Tu ficha en ${sesion.estudio}`} />
       {datos ? <Formulario inicial={datos} /> : error ? <Fallo error={error} reintentar={reintentar} /> : <Esqueleto />}
-    </main>
+    </Pantalla>
   );
 }
 
 function Formulario({ inicial }: { inicial: PerfilPropio }) {
-  const { sesion, alCaducar, cambiarNombre } = useManager();
+  const { sesion, alCaducar, cambiarSesion } = useManager();
   const enLinea = useEnLinea();
   const [nombre, setNombre] = useState(inicial.nombre);
   const [telefono, setTelefono] = useState(inicial.telefono ?? '');
@@ -57,7 +57,7 @@ function Formulario({ inicial }: { inicial: PerfilPropio }) {
       setNombre(p.nombre);
       setTelefono(p.telefono ?? '');
       setBio(p.bio ?? '');
-      cambiarNombre(p.nombre);
+      cambiarSesion({ nombre: p.nombre });
       setAviso({ mal: false, texto: 'Perfil guardado' });
     } catch (e) {
       fallo(e, 'No hemos podido guardar tus datos.');

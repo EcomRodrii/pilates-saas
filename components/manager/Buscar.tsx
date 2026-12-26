@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { useManager } from './contexto';
-import { Fallo, useServidor } from './use-servidor';
+import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { useAhora } from './usos';
 import { Buscador, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
@@ -24,9 +24,9 @@ export function Buscar() {
   const { sesion } = useManager();
   const ahora = useAhora();
   const hoy = hoyISO(new Date(ahora));
-  const [texto, setTexto] = useState('');
-  const [q, setQ] = useState('');
-  const [que, setQue] = useState<Que>('todo');
+  const [texto, setTexto] = useRecordado('buscar', '');
+  const [q, setQ] = useState(() => texto.trim());
+  const [que, setQue] = useRecordado<Que>('buscar-que', 'todo');
   useEffect(() => {
     const t = setTimeout(() => setQ(texto.trim()), 250);
     return () => clearTimeout(t);
@@ -42,8 +42,8 @@ export function Buscar() {
     return (await leerMisClientes(sesion)).filter((a) => coincide(q, a.nombre)).map((a) => ({ id: a.socioId, nombre: a.nombre }));
   }, [hay, q, sesion, clientesDelEquipo, verClientes]);
   const cargarClases = useCallback(() => (hay ? leerAgenda(sesion, hoy, addDias(hoy, DIAS - 1)) : Promise.resolve([])), [hay, sesion, hoy]);
-  const personas = useServidor(cargarPersonas);
-  const agenda = useServidor(cargarClases);
+  const personas = useServidor(cargarPersonas, `buscar-personas:${q}`);
+  const agenda = useServidor(cargarClases, `buscar-clases:${hoy}:${hay}`);
 
   const conPersonas = que !== 'clases' && verClientes;
   const conClases = que !== 'clientes';

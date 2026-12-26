@@ -1,4 +1,7 @@
-// Textos de Tentare Manager al crear o mover una clase puntual. Puro, sin I/O ni alias `@/`: lo prueba `node --test`.
+// Textos de Tentare Manager al crear, mover o cancelar una clase y al decidir quién va a ella. Puro, sin I/O ni alias `@/`:
+// lo prueba `node --test`.
+
+import { textoTrasQuitar, type MarcaReserva } from '../plazas-fijas-cancelacion.ts';
 
 /**
  * Qué ha chocado, según la restricción que devuelve Postgres (23P01): la de la instructora (0048) o la de la sala
@@ -48,8 +51,8 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
   const pendiente: string[] = [];
   if (r.bonosSinDevolver > 0) {
     pendiente.push(r.bonosSinDevolver === 1
-      ? 'No hemos podido devolver la sesión al bono de una clienta: revísalo en el panel.'
-      : `No hemos podido devolver la sesión al bono de ${r.bonosSinDevolver} clientas: revísalo en el panel.`);
+      ? 'No hemos podido devolver la sesión al bono de una clienta: revísalo desde el ordenador.'
+      : `No hemos podido devolver la sesión al bono de ${r.bonosSinDevolver} clientas: revísalo desde el ordenador.`);
   }
   if (r.correoFallido > 0) {
     pendiente.push(r.correoFallido === 1
@@ -85,4 +88,26 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
   const corregidas = (r.asistenciasCorregidas ?? 0) + (r.noVinoCorregidas ?? 0);
   const correccion = corregidas > 0 ? ` · ${corregidas === 1 ? '1 asistencia corregida' : `${corregidas} asistencias corregidas`}` : '';
   return { texto: `Clase cancelada · ${reservas}${correccion}${canales.length ? ` · avisos: ${canales.join(', ')}` : ''}`, error: false };
+}
+
+// ── Quitar a alguien de la clase y decir quién la da ───────────────────────────
+
+/** Lo que contesta el servidor al quitar: la política de cancelación y las recuperaciones las decide él. */
+export type RespuestaAlQuitar = Parameters<typeof textoTrasQuitar>[0] & { yaCancelada?: boolean; bonoDevuelto?: boolean; tardia?: boolean };
+
+export function textoAlQuitar(r: RespuestaAlQuitar, estaba: 'CONFIRMADA' | 'LISTA_ESPERA', marca: MarcaReserva): string {
+  if (r.yaCancelada) return 'Ya no estaba en la clase.';
+  if (estaba === 'LISTA_ESPERA') return 'Fuera de la lista de espera.';
+  const principal = textoTrasQuitar(r, marca) ?? 'Quitada de la clase';
+  const sesion = r.bonoDevuelto ? 'la sesión vuelve a su bono' : r.tardia ? 'fuera de plazo: se aplica tu política de cancelación' : null;
+  return `${[principal, sesion].filter(Boolean).join(' · ')}.`;
+}
+
+/** `alumnas`: el recuento de avisos a quien estaba apuntado, si el estudio los tiene encendidos. */
+export function textoAlAsignar(nombre: string, alumnas: unknown): string {
+  const a = (alumnas && typeof alumnas === 'object' ? alumnas : {}) as { total?: number; avisadas?: number; skipped?: boolean; desactivado?: boolean };
+  const avisos = a.skipped ? null
+    : a.desactivado ? 'a los clientes no se les ha avisado: lo tienes apagado'
+      : (a.total ?? 0) > 0 ? `avisados ${a.avisadas ?? 0} de ${a.total} clientes` : null;
+  return `${[`La clase la da ${nombre}`, avisos].filter(Boolean).join(' · ')}.`;
 }

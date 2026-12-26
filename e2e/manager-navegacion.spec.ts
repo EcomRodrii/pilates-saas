@@ -20,14 +20,14 @@ test.describe.configure({ timeout: 120_000 });
 const secciones = (page: Page) => page.getByRole('navigation', { name: 'Secciones' });
 const enlaces = async (page: Page) => (await secciones(page).getByRole('link').allTextContents()).map((t) => t.trim());
 
-const POR_ROL: Array<{ rol: Rol; barra: string[]; panel: boolean }> = [
-  { rol: 'PROPIETARIO', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'], panel: true },
-  { rol: 'MANAGER', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'], panel: true },
-  { rol: 'RECEPCION', barra: ['Llegadas', 'Agenda', 'Clientes', 'Más'], panel: true },
-  { rol: 'INSTRUCTOR', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'], panel: false },
+const POR_ROL: Array<{ rol: Rol; barra: string[] }> = [
+  { rol: 'PROPIETARIO', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'] },
+  { rol: 'MANAGER', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'] },
+  { rol: 'RECEPCION', barra: ['Llegadas', 'Agenda', 'Clientes', 'Más'] },
+  { rol: 'INSTRUCTOR', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'] },
 ];
 
-for (const { rol, barra, panel } of POR_ROL) {
+for (const { rol, barra } of POR_ROL) {
   test(`${rol}: la barra y el menú enseñan lo suyo, y escanear solo con control de acceso`, async ({ page }) => {
     const { registro } = await montar(page, { rol, qrAcceso: true });
     await page.goto('/manager/hoy');
@@ -40,7 +40,7 @@ for (const { rol, barra, panel } of POR_ROL) {
     await expect(page.getByRole('heading', { name: 'Más', level: 1 })).toBeAttached();
     expect(await enlaces(page), 'las mismas, sin la del propio menú').toEqual(barra.slice(0, -1));
     await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveCount(1);
-    await expect(page.getByRole('link', { name: 'Abrir el panel completo' })).toHaveCount(panel ? 1 : 0);
+    await expect(page.locator('a[href^="/dashboard"]'), 'no manda al panel').toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Fichar' })).toHaveCount(rol === 'INSTRUCTOR' ? 1 : 0);
     await expect(page.getByRole('region', { name: 'Sede' }), 'con una sola sede no se ofrece cambiar').toHaveCount(0);
     await foto(page, `n1-menu-${rol.toLowerCase()}`);
@@ -166,7 +166,6 @@ test('desde la portada: tu cuenta y cambiar de sede', async ({ page }) => {
   await page.getByRole('button', { name: 'Tu cuenta' }).tap({ timeout: 60_000 });
   const cuenta = page.getByRole('dialog', { name: 'Tu cuenta' });
   await expect(cuenta).toContainText('Cloe Martín');
-  await expect(cuenta.getByRole('link', { name: 'Abrir el panel completo' })).toHaveAttribute('href', '/dashboard');
   await foto(page, 'n4-cuenta');
   await page.keyboard.press('Escape');
   await expect(cuenta).toBeHidden();

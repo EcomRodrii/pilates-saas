@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { listarPeticionesPlazaFija, resolverPeticionPlazaFija, type PeticionPlazaFija } from '@/lib/api-client';
 import { ANCLA_DECIDIR, invalidarEstadoEstudio, useAnclaDeAviso } from '@/lib/estado-estudio-cliente';
-import { textoMotivoVuelta } from '@/lib/plazas-fijas-solicitudes';
+import {
+  AVISO_QUITAR_CLASE_FIJA, detallePeticion, MAX_MOTIVO_PETICION, quePidePeticion, textoAprobarPeticion, textoRechazarPeticion,
+} from '@/lib/plazas-fijas-solicitudes';
 import { Button } from '@/components/ui/button';
 import type { MostrarToast } from '@/components/ui/toast';
 
@@ -19,39 +21,6 @@ import type { MostrarToast } from '@/components/ui/toast';
 //
 // Solo se monta con `puedeGestionarClientas` y `puedeGestionarCalendario`, los
 // mismos permisos que exige el servidor.
-
-const MAX_MOTIVO = 200;
-
-function diaMes(ymd: string | null): string {
-  if (!ymd) return '';
-  const [, m, d] = ymd.split('-');
-  return `${Number(d)}/${Number(m)}`;
-}
-
-function quePide(p: PeticionPlazaFija): string {
-  if (p.tipo === 'CREAR') return 'Pide clase fija';
-  if (p.tipo === 'CREAR_CLASE_FIJA') return 'Pide una clase fija';
-  if (p.tipo === 'AMPLIAR_CLASE_FIJA') return 'Pide ampliar su clase fija';
-  if (p.tipo === 'PAUSAR') return 'Pide pausar su clase fija';
-  return 'Vuelta de su pausa';
-}
-
-function detalle(p: PeticionPlazaFija): string | null {
-  if (p.tipo === 'CREAR_CLASE_FIJA' || p.tipo === 'AMPLIAR_CLASE_FIJA') {
-    const c = p.claseFija;
-    const frases = [c ? `${p.tipo === 'AMPLIAR_CLASE_FIJA' ? `Ampliarla ${c.duracion} más` : `Durante ${c.duracion}`}, hasta el ${c.hasta}.` : null, c?.aviso ?? null,
-      p.superaLimite ? 'Pasaría del límite de clases por semana de su cuota.' : null];
-    return frases.filter(Boolean).join(' ') || null;
-  }
-  if (p.tipo === 'PAUSAR' && p.desde && p.hasta) return `Del ${diaMes(p.desde)} al ${diaMes(p.hasta)}.`;
-  if (p.tipo === 'REANUDAR') {
-    return `Su pausa acaba el ${diaMes(p.hasta)}. No ha vuelto sola porque ${textoMotivoVuelta(p.motivoSistema ?? 'PREGUNTAR')}.`;
-  }
-  if (p.superaLimite) return 'Pasaría del límite de clases por semana de su cuota.';
-  // Con «se da sola», la propietaria tiene que saber por qué ESTA no: la clase ya está en su tope.
-  if (typeof p.avisoTope === 'string' && p.avisoTope) return p.avisoTope;
-  return null;
-}
 
 export function PlazasFijasPorDecidir({ onToast }: { onToast: MostrarToast }) {
   const [items, setItems] = useState<PeticionPlazaFija[] | null>(null);
@@ -114,14 +83,14 @@ export function PlazasFijasPorDecidir({ onToast }: { onToast: MostrarToast }) {
 
       <div className="flex flex-col gap-2">
         {items.map((p) => {
-          const texto = detalle(p);
+          const texto = detallePeticion(p);
           const vuelta = p.tipo === 'REANUDAR';
           const ocupado = enviando !== null;
           return (
             <div key={p.id} data-peticion={p.id} className="flex flex-col gap-2 rounded-lg bg-muted/40 px-3 py-2">
               <div className="min-w-0">
                 <p className="truncate text-[13px] text-foreground">{p.socia} · {p.franja}</p>
-                <p className="text-[11px] text-muted-foreground">{quePide(p)}</p>
+                <p className="text-[11px] text-muted-foreground">{quePidePeticion(p)}</p>
                 {texto && (
                   <p className={`mt-0.5 text-[12px] ${p.superaLimite && !vuelta ? 'font-medium text-warning' : 'text-foreground/80'}`}>
                     {texto}
@@ -131,7 +100,7 @@ export function PlazasFijasPorDecidir({ onToast }: { onToast: MostrarToast }) {
               <input
                 value={motivos[p.id] ?? ''}
                 onChange={(e) => setMotivos((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                maxLength={MAX_MOTIVO}
+                maxLength={MAX_MOTIVO_PETICION}
                 disabled={enviando === p.id}
                 placeholder="Motivo si no la apruebas (opcional, lo verá ella)"
                 aria-label={`Motivo si no la apruebas (opcional): ${p.socia}`}
@@ -140,7 +109,7 @@ export function PlazasFijasPorDecidir({ onToast }: { onToast: MostrarToast }) {
               {confirmandoQuitar === p.id ? (
                 <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-background px-3 py-2">
                   <p className="text-[12px] text-foreground">
-                    Se le quita la clase fija y se cancelan las clases que tenga reservadas en ese horario.
+                    {AVISO_QUITAR_CLASE_FIJA}
                   </p>
                   <div className="flex justify-end gap-2">
                     <Button size="sm" variant="outline" disabled={ocupado} onClick={() => setConfirmandoQuitar(null)}>
@@ -157,15 +126,10 @@ export function PlazasFijasPorDecidir({ onToast }: { onToast: MostrarToast }) {
                     size="sm" variant="outline" disabled={ocupado}
                     onClick={() => (vuelta ? setConfirmandoQuitar(p.id) : void decidir(p, false))}
                   >
-                    {vuelta ? 'Quitar la plaza' : 'No aprobar'}
+                    {textoRechazarPeticion(p)}
                   </Button>
                   <Button size="sm" disabled={ocupado} onClick={() => void decidir(p, true)}>
-                    {enviando === p.id
-                      ? 'Guardando…'
-                      : p.tipo === 'CREAR_CLASE_FIJA' ? (p.superaLimite ? 'Dar la clase fija igualmente' : 'Dar la clase fija')
-                      : p.tipo === 'AMPLIAR_CLASE_FIJA' ? (p.superaLimite ? 'Ampliarla igualmente' : 'Ampliarla')
-                      : p.tipo === 'CREAR' ? (p.superaLimite ? 'Dar la plaza igualmente' : 'Dar la plaza')
-                        : p.tipo === 'PAUSAR' ? 'Aprobar la pausa' : 'Que vuelva'}
+                    {enviando === p.id ? 'Guardando…' : textoAprobarPeticion(p)}
                   </Button>
                 </div>
               )}

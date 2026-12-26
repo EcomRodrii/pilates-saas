@@ -22,6 +22,9 @@ import type { RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-
 import type { ClaseGestion } from '@/lib/gestion/agenda-servidor';
 import type { ClaseQueDa, EstadoEnLista, ListaDeClase } from '@/lib/student/agenda-instructora';
 import type { ResultadoToque } from '@/lib/asistencia/use-lista-en-vivo';
+import type { EstadoFila } from '@/lib/asistencia/lista-clase';
+import type { EstadoContratada } from '@/lib/membresias/contratadas';
+import { pedirSinExpulsar, sesionViva } from '@/lib/gestion/respuesta-401';
 
 export type { ClaseGestion };
 
@@ -62,7 +65,7 @@ export async function leerSesionGuardada(): Promise<Session | null> {
 /** El servidor acaba de contestar que el estudio está cerrado: `use-bloqueo.ts` lo comprueba ya, sin esperar a su hora. */
 export const AVISO_CERRADO = 'tentare-manager:cerrado';
 
-export async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
+async function pedir(ruta: string, init: RequestInit = {}): Promise<Response> {
   const t = (await leerSesionGuardada())?.access_token;
   if (!t) throw new ErrorGestion('sin-sesion');
   try {
@@ -79,15 +82,38 @@ export async function llamar(ruta: string, init: RequestInit = {}): Promise<Resp
   }
 }
 
+/** Quién es, según auth. ⚠️ Saturado o caído no es «nadie»: el login vería la sesión viva y devolvería aquí, una y otra vez. */
+async function quienDiceAuth(): Promise<'alguien' | 'nadie' | 'no-contesta'> {
+  try {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (user) return 'alguien';
+    const estado = error?.status ?? 0;
+    return isAuthRetryableFetchError(error) || estado === 429 || estado >= 500 ? 'no-contesta' : 'nadie';
+  } catch {
+    return 'no-contesta';
+  }
+}
+
+/** Varias pantallas pueden recibir el 401 a la vez: se pregunta una sola vez por todas. */
+let preguntando: Promise<boolean> | null = null;
+function sigueDentro(): Promise<boolean> {
+  preguntando ??= leerSesionGestion().then((r) => sesionViva(r.tipo)).finally(() => { preguntando = null; });
+  return preguntando;
+}
+
+/** La puerta de todas las pantallas. Un 401 que llegue de aquí es ya una sesión que no vale (ver `respuesta-401.ts`). */
+export const llamar = (ruta: string, init: RequestInit = {}): Promise<Response> =>
+  pedirSinExpulsar(() => pedir(ruta, init), sigueDentro, async () => (await quienDiceAuth()) === 'nadie');
+
 /** Con una red que no contesta, más es quedarse sin decir nada. */
 const ESPERA_MS = 15_000;
 
 /** Una petición y la lectura de su respuesta, con ese límite: pasado, es como no tener red. */
-async function conLimite<T>(ruta: string, init: RequestInit = {}): Promise<{ res: Response; d: T | null }> {
+async function conLimite<T>(ruta: string, init: RequestInit = {}, como = llamar): Promise<{ res: Response; d: T | null }> {
   const abortar = new AbortController();
   const corte = setTimeout(() => abortar.abort(), ESPERA_MS);
   try {
-    const res = await llamar(ruta, { ...init, signal: abortar.signal });
+    const res = await como(ruta, { ...init, signal: abortar.signal });
     return { res, d: await res.json().catch(() => null) as T | null };
   } finally {
     clearTimeout(corte);
@@ -114,22 +140,15 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
   try {
     session = await leerSesionGuardada();
     if (!session) return { tipo: 'sin-sesion' };
-    ({ res, d } = await conLimite<Cuerpo>('/api/gestion/sesion'));
+    ({ res, d } = await conLimite<Cuerpo>('/api/gestion/sesion', {}, pedir));
   } catch (e) {
     return { tipo: e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? 'sin-sesion' : 'sin-red' };
   }
   if (res.status === 401) {
     // El servidor dice lo mismo a un token caducado que a una cuenta sin equipo. Mandar al login a la
     // segunda sería un bucle (el login ve la sesión y la devuelve aquí): se pregunta a auth quién es.
-    try {
-      const { data: { user }, error } = await supabase.auth.getUser();
-      // Auth saturado o caído no es «sin sesión»: el login la vería viva y devolvería aquí, una y otra vez.
-      const estado = error?.status ?? 0;
-      if (!user && (isAuthRetryableFetchError(error) || estado === 429 || estado >= 500)) return { tipo: 'sin-red' };
-      return { tipo: user ? 'sin-acceso' : 'sin-sesion' };
-    } catch {
-      return { tipo: 'sin-red' };
-    }
+    const quien = await quienDiceAuth();
+    return { tipo: quien === 'alguien' ? 'sin-acceso' : quien === 'nadie' ? 'sin-sesion' : 'sin-red' };
   }
   if (res.status === 403 && d?.error === 'doble_factor_requerido') return { tipo: 'doble-factor' };
   if (!res.ok || !d?.rol || !d.studioId || !d.capacidades) return { tipo: 'error' };
@@ -182,7 +201,10 @@ export async function leerLista(s: SesionGestion, sesionId: string): Promise<Lis
   comprobar(res, 'lista');
   const d = await res.json().catch(() => null) as Partial<ListaDeClase> | null;
   if (!d?.clase) return null;
-  return { clase: d.clase, alumnas: Array.isArray(d.alumnas) ? d.alumnas : [] };
+  return {
+    clase: d.clase, alumnas: Array.isArray(d.alumnas) ? d.alumnas : [],
+    ...(s.capacidades.equipo ? { instructora: d.instructora, espera: d.espera ?? [], porAprobar: d.porAprobar ?? [], hueco: d.hueco === true } : {}),
+  };
 }
 
 const ESTADOS: readonly EstadoEnLista[] = ['por-marcar', 'asistio', 'no-vino'];
@@ -317,11 +339,11 @@ export interface OpcionesClase {
 }
 
 /** `no-puede`: el estudio ya no deja al instructor crear sus clases (al abrir la app sí). */
-export async function leerOpcionesClase(s: SesionGestion): Promise<OpcionesClase | 'no-puede' | null> {
+export async function leerOpcionesClase(s: SesionGestion, sesionId?: string): Promise<OpcionesClase | 'no-puede' | null> {
   const { equipo } = s.capacidades;
   try {
     const res = await (equipo
-      ? post('/api/gestion/clase', { accion: 'opciones' })
+      ? post('/api/gestion/clase', { accion: 'opciones', sesionId })
       : post('/api/portal/instructora/clases', { slug: s.slug, accion: 'opciones' }));
     if (!res.ok) return null;
     const d = await res.json().catch(() => null) as Partial<OpcionesClase> & { puedeCrear?: boolean } | null;
@@ -416,9 +438,16 @@ export async function cancelarClaseGestionCliente(c: { sesionId: string; confirm
 
 export interface ClientaEnLista { id: string; nombre: string }
 export interface FichaDeClienta extends ClientaEnLista {
+  /** El nombre de pila y los apellidos por separado, para editarlos. */
+  pila: string;
+  apellidos: string;
   email: string | null;
   telefono: string | null;
   proximas: { sesionId: string; inicio: string; clase: string; enEspera: boolean }[];
+  /** Su bono o su cuota: qué le queda y cómo está. Sin importes. */
+  planes: { id: string; nombre: string; saldo: string; estado: EstadoContratada; hasta: string | null }[];
+  /** Las últimas clases con la lista pasada, de la más reciente a la más antigua. */
+  ultimas: { sesionId: string; inicio: string; clase: string; fila: EstadoFila }[];
 }
 
 export async function leerClientas(q: string): Promise<ClientaEnLista[]> {

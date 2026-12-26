@@ -7,12 +7,14 @@
 // - Equipo, además (como en el panel): corregir «No vino» y «Sin comprobar» con un toque en la fila, y
 //   marcar «No ha venido» con «⋯» cuando la clase ya ha terminado. Antes de que termine no sale: nadie
 //   marca una falta de una clase que está empezando.
+// - Equipo, mientras la clase no ha empezado: quitar a alguien, aprobar, la lista de espera y quién la da. Con las
+//   rutas y la política de cancelación del panel; lo que se dice después es lo que contesta el servidor.
 // - Instructora: solo «Ha venido» y quitarlo, dentro de su ventana; lo demás lo corrige el estudio.
 // - «Escanear QR» (si el estudio usa el control de acceso): la cámara encima de la lista, contra esta clase.
 //   Mientras la clase es «de ahora» (la ventana de la lista de la instructora), también para el equipo.
 
 import { useCallback, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { CalendarClock, CalendarX, Check, Ellipsis, Minus, QrCode, X } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
@@ -21,11 +23,17 @@ import { Cabecera, Esqueleto, Pantalla, Vacio } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { AnadirPersona } from './AnadirPersona';
+import { QuienLaDa } from './QuienLaDa';
+import { SinPlaza } from './SinPlaza';
+import { EMPUJE } from './recorrido';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
 import { textoConfirmarCorreccion, textoTrasCancelar } from '@/lib/gestion/clase-reglas';
 import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
+import { quitarDeClase, type Hecho } from '@/lib/gestion/cliente-clase';
 import { pedirBaja } from '@/lib/gestion/cliente-instructor';
+import { avisoQuitarExterna } from '@/lib/plataformas/fila-reserva';
+import { avisoQuitarReserva, marcaReserva } from '@/lib/plazas-fijas-cancelacion';
 import { CATEGORIAS_BAJA, type CategoriaBaja } from '@/lib/student/baja-instructora';
 import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
 import {
@@ -45,11 +53,13 @@ const TEXTO_ACCION: Record<AccionLista, string> = {
 export function ListaClase() {
   const { id: sesionId } = useParams<{ id: string }>();
   const { sesion, alCaducar } = useManager();
+  const router = useRouter();
   const ahora = useAhora();
   const enLinea = useEnLinea();
   const equipo = sesion.capacidades.equipo;
   const actor = equipo ? 'equipo' as const : 'instructora' as const;
   const [hoja, setHoja] = useState<{ alumna: AlumnaEnLista; fila: EstadoFila; acciones: AccionLista[] } | null>(null);
+  const [quitar, setQuitar] = useState<AlumnaEnLista | null>(null);
   const [escaner, setEscaner] = useState(false);
   const [mover, setMover] = useState(false);
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
@@ -100,10 +110,24 @@ export function ListaClase() {
   const terminada = ahora > Date.parse(clase.fin);
   const puedeMarcar = abierta && enLinea;
   const puedeEscanear = sesion.qrAcceso && puedeMarcar && puedePasarLista(clase, ahora);
-  const sub = `${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`;
   // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
   // y deja las de una serie para el panel).
   const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
+  const sub = `${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`;
+  const verFicha = sesion.capacidades.clientes
+    ? (socioId: string) => router.push(`/manager/clientes/${socioId}`, { transitionTypes: EMPUJE }) : null;
+  // Quitar a alguien libera su plaza (y entra la siguiente de la espera): solo antes de empezar y sin asistencia marcada.
+  const puedeQuitar = (fila: EstadoFila) => puedeMover && fila === 'por-marcar';
+  async function alHacer(r: Hecho) {
+    if (!r.ok && r.sesionCaducada) { alCaducar(); return; }
+    setHecho({ texto: r.ok ? r.texto : r.error, error: !r.ok });
+    // También si falla: pudo entrar, o alguien la cambió a la vez.
+    await refrescar();
+  }
+  async function quitarA(a: AlumnaEnLista) {
+    setHecho(null);
+    await alHacer(await quitarDeClase(a.reservaId, 'CONFIRMADA', marcaReserva({ id: a.reservaId }, [])));
+  }
   // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera se cancela en el panel.
   const puedeCancelar = puedeMover && !cancelando;
   // Una cancelación cortada a medias (la clase ya está cancelada pero aún hay reservas en la lista, porque la corrección de
@@ -161,7 +185,7 @@ export function ListaClase() {
       <Cabecera
         atras
         titulo={clase.tipo}
-        sub={sub}
+        sub={equipo && data.instructora && !puedeMover ? `${sub} · ${data.instructora.nombre}` : sub}
         accion={puedeMover ? (
           <>
             <button type="button" className="gm-icono" aria-label="Mover clase" onClick={() => setMover(true)}>
@@ -208,7 +232,8 @@ export function ListaClase() {
                 : vino(fila) && acciones.includes('deshacer') ? 'deshacer' : null;
               const enHoja = acciones.filter((x) => x !== directa);
               const abrirHoja = () => setHoja({ alumna: a, fila, acciones: directa ? enHoja : acciones });
-              const alTocar = directa ? () => void tocar(a.reservaId, directa) : enHoja.length ? abrirHoja : null;
+              const conMas = enHoja.length > 0 || (verFicha && a.socioId) || puedeQuitar(fila);
+              const alTocar = directa ? () => void tocar(a.reservaId, directa) : conMas ? abrirHoja : null;
               const detalle = [a.maquina, fila === 'vino-auto' ? ETIQUETA_FILA['vino-auto'] : null].filter(Boolean).join(' · ');
               const notaFila = nota?.id === a.reservaId ? nota : null;
               const contenido = (
@@ -254,7 +279,7 @@ export function ListaClase() {
                     ) : (
                       <div className="gm-fila">{contenido}</div>
                     )}
-                    {directa && enHoja.length > 0 && (
+                    {directa && conMas && (
                       <button type="button" className="gm-icono gm-fila-mas" aria-label={`Más opciones para ${a.nombre}`} aria-haspopup="dialog" onClick={abrirHoja}>
                         <Ellipsis aria-hidden size={20} />
                       </button>
@@ -273,6 +298,20 @@ export function ListaClase() {
             <p className="gm-pie">«No vino» y «Sin comprobar» los corrige el estudio.</p>
           )}
         </section>
+      )}
+
+      {equipo && (
+        <SinPlaza sesionId={sesionId} lista={data} puede={puedeMover} verFicha={verFicha} alHacer={alHacer} />
+      )}
+
+      {puedeMover && (
+        <QuienLaDa
+          key={data.instructora?.id}
+          sesionId={sesionId}
+          clase={`${clase.tipo}, ${sub.toLowerCase()}`}
+          actual={data.instructora ?? null}
+          alHacer={(r) => void alHacer(r)}
+        />
       )}
 
       {equipo && sesion.capacidades.clientes && !clase.cancelada && enLinea && !terminada && (
@@ -345,12 +384,27 @@ export function ListaClase() {
         titulo={hoja?.alumna.nombre ?? ''}
         sub={hoja ? ETIQUETA_FILA[hoja.fila] : undefined}
         alCerrar={() => setHoja(null)}
-        acciones={(hoja?.acciones ?? []).map((accion): AccionHoja => ({
-          texto: accion === 'quitar-no-vino' && hoja ? `Quitar «${ETIQUETA_FILA[hoja.fila]}»` : TEXTO_ACCION[accion],
-          peligro: accion === 'no-vino',
-          alElegir: () => { if (hoja) void tocar(hoja.alumna.reservaId, accion); },
-        }))}
+        acciones={!hoja ? [] : [
+          ...hoja.acciones.map((accion): AccionHoja => ({
+            texto: accion === 'quitar-no-vino' ? `Quitar «${ETIQUETA_FILA[hoja.fila]}»` : TEXTO_ACCION[accion],
+            peligro: accion === 'no-vino',
+            alElegir: () => void tocar(hoja.alumna.reservaId, accion),
+          })),
+          ...(verFicha && hoja.alumna.socioId ? [{ texto: 'Ver ficha', alElegir: () => { if (hoja.alumna.socioId) verFicha(hoja.alumna.socioId); } }] : []),
+          ...(puedeQuitar(hoja.fila) ? [{ texto: 'Quitar de la clase', peligro: true, alElegir: () => setQuitar(hoja.alumna) }] : []),
+        ]}
       />
+      {equipo && (
+        <HojaAcciones
+          confirmar
+          abierta={quitar != null}
+          titulo={quitar ? `¿Quitar a ${quitar.nombre}?` : ''}
+          sub={quitar ? `${avisoQuitarExterna(quitar.plataforma ?? null) ?? avisoQuitarReserva('CONFIRMADA', marcaReserva({ id: quitar.reservaId }, []))} Se aplica tu política de cancelación.` : undefined}
+          alCerrar={() => setQuitar(null)}
+          textoCerrar="Mantener"
+          acciones={[{ texto: 'Quitar', peligro: true, alElegir: () => { if (quitar) void quitarA(quitar); } }]}
+        />
+      )}
     </Pantalla>
   );
 }

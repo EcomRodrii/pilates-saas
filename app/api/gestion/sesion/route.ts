@@ -21,7 +21,7 @@ import { capacidadesDe } from '@/lib/gestion/actor-reglas';
 // `/api/app/mis-estudios`), para que la app lo diga en vez de dejarla en una pantalla vacía.
 export async function GET(req: NextRequest) {
   try {
-    const r = await resolverSesionStaffConPaso(req);
+    const r = await resolverSesionStaffConPaso(req, { lanzaSiNoSeLeyo: true });
     if (!r) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     if (r.paso !== 'ok') return NextResponse.json({ error: 'doble_factor_requerido' }, { status: 403 });
     const { sesion } = r;

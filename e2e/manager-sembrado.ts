@@ -5,7 +5,7 @@ import type { Page, Route } from '@playwright/test';
 // Lo que no está sembrado contesta 404 y se apunta en `registro.sinSembrar`: un test que pasa con la
 // pantalla vacía porque «no lo mockeé» no vale (ver e2e/panel-sembrado.ts).
 //
-// Lo usan `manager.spec.ts` (también en WebKit) y `manager-escaner.spec.ts` (solo Chromium, como los
+// Lo usan los `manager*.spec.ts`: varios corren también en WebKit; `manager-escaner.spec.ts`, solo en Chromium (como los
 // otros lectores de QR: la cámara falsa es un lienzo).
 
 export const STORAGE_KEY = 'sb-example-auth-token';
@@ -35,7 +35,7 @@ export function clase(id: string, desdeAhoraMin: number, extra: Record<string, u
 
 export function capacidades(rol: Rol) {
   const equipo = rol !== 'INSTRUCTOR';
-  return { equipo, noVino: equipo, clientes: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', abrirPanel: equipo, llegadas: rol === 'RECEPCION',
+  return { equipo, noVino: equipo, clientes: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', llegadas: rol === 'RECEPCION',
     negocio: rol === 'PROPIETARIO', personal: rol === 'PROPIETARIO' || rol === 'MANAGER' };
 }
 
@@ -142,6 +142,9 @@ export async function montar(page: Page, opciones: {
     return opciones.rol === 'PROPIETARIO' ? json(r, { studioId: STUDIO, ...NEGOCIO[que] }) : json(r, { error: 'No tienes permiso para esto' }, 403);
   });
   await page.route((u) => u.pathname === '/api/estado-estudio', (r) => json(r, { aplica: true, decidir: opciones.decidir ?? [], enMarcha: [] }));
+  // Clases fijas por aprobar y clases que se acaban: por defecto, nada. El test que lo mira registra la suya encima.
+  await page.route((u) => u.pathname === '/api/plazas-fijas/solicitudes', (r) => json(r, { peticiones: [] }));
+  await page.route((u) => u.pathname === '/api/series/renovar', (r) => json(r, { ok: true, series: [] }));
   await page.route((u) => u.pathname === '/api/equipo/tarjetas', (r) => json(r, { items: EQUIPO }));
   await page.route((u) => u.pathname === '/api/equipo/ausencias', (r) => json(r, { items: [] }));
   await page.route((u) => u.pathname === '/api/sustituciones', (r) => {
@@ -155,6 +158,8 @@ export async function montar(page: Page, opciones: {
   const escribir = async (r: Route, ruta: string) => {
     const b = r.request().postDataJSON() as { accion: string; reservaId?: string; sesionId: string; slug?: string };
     if (b.accion === 'leer') { registro.llamadas.push(`leer:${ruta}`); return json(r, leerLista()); }
+    // Recepción lo pregunta en Llegadas. El test que lo mira registra la suya encima.
+    if (b.accion === 'por-aprobar') return json(r, { porAprobar: [] });
     registro.escrituras.push({ ruta, accion: b.accion, reservaId: b.reservaId, slug: b.slug });
     const a = alumnas.find((x) => x.reservaId === b.reservaId)!;
     a.estado = b.accion === 'asistio' ? 'asistio' : b.accion === 'no-vino' ? 'no-vino' : 'por-marcar';

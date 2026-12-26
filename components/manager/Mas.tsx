@@ -1,11 +1,11 @@
 'use client';
 
-// «Más» de Tentare Manager: el menú. Las secciones, lo de quien lleva el estudio, el kiosco de la puerta, lo propio del instructor, cambiar de sede, ir al panel
-// completo (lo estructural y avanzado se queda allí) y cerrar sesión.
+// «Más» de Tentare Manager: el menú. Las secciones, lo de quien lleva el estudio, el kiosco de la puerta, lo propio del
+// instructor, cambiar de sede y cerrar sesión. Al panel no se va desde aquí: lo estructural se lleva desde el ordenador.
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, CalendarOff, CalendarCheck, Check, Clock3, LogOut, Settings, TabletSmartphone } from 'lucide-react';
+import { CalendarOff, CalendarCheck, Check, Clock3, LogOut, Settings, TabletSmartphone } from 'lucide-react';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { Iniciales, Pantalla } from './piezas';
@@ -113,10 +113,6 @@ export function Mas() {
               : <div className="gm-menu-fila">{yo}</div>}
           </li>
           <li><Link href="/manager/ajustes" transitionTypes={EMPUJE} className="gm-menu-fila"><Settings aria-hidden size={20} /><span className="gm-menu-texto">Ajustes</span></Link></li>
-          {/* En la app de iOS no se salta al panel: allí hay pantallas de compra que Apple no deja enseñar. */}
-          {sesion.capacidades.abrirPanel && (
-            <li data-fuera-manager><a href="/dashboard" className="gm-menu-fila"><ArrowUpRight aria-hidden size={20} /><span className="gm-menu-texto">Abrir el panel completo</span></a></li>
-          )}
         </ul>
         <button type="button" className="gm-menu-fila" onClick={() => setSaliendo(true)}><LogOut aria-hidden size={20} /><span className="gm-menu-texto">Cerrar sesión</span></button>
       </section>

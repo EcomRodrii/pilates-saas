@@ -63,7 +63,11 @@ let saliendo = false;
 
 function irAlLogin() {
   const login = `/login?destino=${encodeURIComponent(aqui())}`;
-  void callarSinSesion().finally(() => window.location.replace(login));
+  saliendo = true;
+  // La sesión que ya no vale se quita de este dispositivo: con una cuenta borrada, auth la deja guardada y el login, al
+  // verla, devolvía aquí una y otra vez.
+  const quitarla = Promise.allSettled([callarSinSesion(), supabase.auth.signOut({ scope: 'local' })]);
+  void Promise.race([quitarla, new Promise((ok) => setTimeout(ok, 3_000))]).then(() => window.location.replace(login));
 }
 function irAlSegundoPaso(activar: boolean) {
   window.location.replace(`/verificar-acceso?${activar ? 'activar=1&' : ''}volver=${encodeURIComponent(aqui())}`);
@@ -215,15 +219,15 @@ export function ShellManager({ children }: { children: ReactNode }) {
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 
-  const cambiarNombre = useCallback((nombre: string) => {
-    setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, nombre } } : a));
+  const cambiarSesion = useCallback<ContextoManager['cambiarSesion']>((cambios) => {
+    setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, ...cambios } } : a));
   }, []);
 
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarNombre }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, alCaducar: irAlLogin, salir, cambiarSesion }
       : null),
-    [arranque, salir, cambiarNombre],
+    [arranque, salir, cambiarSesion],
   );
 
   const hojaSinCerrar = (
@@ -253,7 +257,11 @@ export function ShellManager({ children }: { children: ReactNode }) {
                     : 'Vuelve a intentarlo en un momento.'}
               </p>
               {arranque.tipo === 'sin-acceso' ? (
-                <button type="button" className="gm-boton" onClick={() => void salir()}>Entrar con otra cuenta</button>
+                <>
+                  <button type="button" className="gm-boton" onClick={() => void salir()}>Entrar con otra cuenta</button>
+                  {/* Quien aún no tiene estudio y ha venido por la portada. En la app de iPhone no hay alta. */}
+                  {!enApp && <a href="/crear-estudio" className="gm-enlace">Crear mi estudio</a>}
+                </>
               ) : (
                 <button type="button" className="gm-boton" onClick={() => { setArranque({ tipo: 'mirando' }); void arrancar(); }}>Reintentar</button>
               )}

@@ -360,7 +360,6 @@ test('cambiar de sede guarda la nueva, vacía lo guardado y vuelve a Hoy; cerrar
 
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
   await expect(page.getByRole('region', { name: 'Sede' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Abrir el panel completo' })).toHaveAttribute('href', '/dashboard');
   await foto(page, 'm8-mas');
   await page.getByRole('button', { name: 'Pilates Norte' }).tap();
   await expect(page).toHaveURL(/\/manager\/hoy$/);

@@ -3,12 +3,13 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarCalendario, puedeVerFinanzas } from '@/lib/permisos-reglas';
-import { listaDeClase, marcarAsistencia, type ActorLista } from '@/lib/portal-instructora/lista-servidor';
+import { listaDeClase, marcarAsistencia, porAprobarDelEstudio, type ActorLista } from '@/lib/portal-instructora/lista-servidor';
 import { ACCIONES_LISTA, type AccionLista } from '@/lib/gestion/actor-reglas';
 
 // Tentare Manager (Fase 2): la lista de una clase para el equipo (propietaria, gerencia, recepción).
 //
 //   POST { sesionId, accion: 'leer' }                              → la lista
+//   POST { accion: 'por-aprobar' }                                 → las reservas de la sede que esperan un sí o un no
 //   POST { sesionId, reservaId, accion: 'asistio' | 'deshacer' | 'no-vino' | 'quitar-no-vino' }
 //
 // La instructora no entra por aquí: Manager le sirve su lista por su puerta de siempre
@@ -17,10 +18,11 @@ import { ACCIONES_LISTA, type AccionLista } from '@/lib/gestion/actor-reglas';
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null) as
     { sesionId?: unknown; reservaId?: unknown; accion?: unknown } | null;
-  const sesionId = typeof body?.sesionId === 'string' ? body.sesionId : null;
-  if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
   const accion = body?.accion;
-  const leer = accion === 'leer';
+  const porAprobar = accion === 'por-aprobar';
+  const sesionId = typeof body?.sesionId === 'string' ? body.sesionId : null;
+  if (!sesionId && !porAprobar) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
+  const leer = accion === 'leer' || porAprobar;
   if (!leer && !ACCIONES_LISTA.includes(accion as AccionLista)) {
     return NextResponse.json({ error: 'Acción no válida' }, { status: 400 });
   }
@@ -40,6 +42,8 @@ export async function POST(req: NextRequest) {
     const actor: ActorLista = {
       tipo: 'equipo', studioId: sesion.studioId, rol: sesion.rol, userId: sesion.userId, verDinero: puedeVerFinanzas(sesion.rol),
     };
+    if (porAprobar) return NextResponse.json({ porAprobar: await porAprobarDelEstudio(sesion.studioId) });
+    if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
     if (leer) {
       const lista = await listaDeClase({ ...actor, sesionId });
       if (!lista) return NextResponse.json({ error: 'No encontramos esta clase.' }, { status: 404 });

@@ -1,19 +1,23 @@
 'use client';
 
-// Clientes en Tentare Manager: buscar, y una ficha con el contacto y las próximas clases.
+// Clientes en Tentare Manager: buscar, dar de alta, y una ficha con el contacto (que se edita), su bono o cuota, las
+// próximas clases y las últimas.
 // ⚠️ Nombres y contactos NUNCA se guardan en el dispositivo (nada de `useLectura` con `guardar`).
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { ChevronRight, Mail, Phone } from 'lucide-react';
+import { useParams, useRouter } from 'next/navigation';
+import { ChevronRight, Mail, Pencil, Phone, Plus } from 'lucide-react';
 import { useManager } from './contexto';
-import { Fallo, useServidor } from './use-servidor';
+import { Fallo, useRecordado, useServidor } from './use-servidor';
+import { HojaCliente } from './HojaCliente';
 import { MiCliente, MisClientes } from './MisClientes';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
-import { fechaLarga, hoyISO } from '@/lib/student/formato';
+import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
+import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
+import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 
 /** El instructor ve solo a los clientes de sus clases, por su propia ruta. */
@@ -23,18 +27,28 @@ export function Clientes() {
 }
 
 function ClientesDelEquipo() {
-  const [texto, setTexto] = useState('');
-  const [q, setQ] = useState('');
+  const [texto, setTexto] = useRecordado('clientes', '');
+  const [q, setQ] = useState(() => texto.trim());
   useEffect(() => {
     const t = setTimeout(() => setQ(texto.trim()), 250);
     return () => clearTimeout(t);
   }, [texto]);
   const cargar = useCallback(() => leerClientas(q), [q]);
-  const { datos, error, reintentar } = useServidor(cargar);
+  const { datos, error, reintentar } = useServidor(cargar, `clientes:${q}`);
+  const router = useRouter();
+  const [nuevo, setNuevo] = useState(false);
 
   return (
     <Pantalla>
-      <Cabecera titulo="Clientes" />
+      <Cabecera
+        titulo="Clientes"
+        accion={(
+          <button type="button" className="gm-icono" onClick={() => setNuevo(true)}>
+            <Plus aria-hidden size={22} />
+            <span className="sr-only">Nuevo cliente</span>
+          </button>
+        )}
+      />
       <Buscador valor={texto} alCambiar={setTexto} etiqueta="Buscar clientes" />
       {error ? <Fallo error={error} reintentar={reintentar} />
         : !datos ? <Esqueleto />
@@ -51,6 +65,12 @@ function ClientesDelEquipo() {
                 ))}
               </Seccion>
             )}
+      <HojaCliente
+        abierta={nuevo}
+        cliente={null}
+        alCerrar={() => setNuevo(false)}
+        alGuardar={(id) => router.push(`/manager/clientes/${id}`, { transitionTypes: EMPUJE })}
+      />
     </Pantalla>
   );
 }
@@ -63,7 +83,8 @@ export function FichaClienta() {
 
 function FichaDelEquipo({ id }: { id: string }) {
   const cargar = useCallback(() => leerFichaClienta(id), [id]);
-  const { datos, error, reintentar } = useServidor(cargar);
+  const { datos, error, reintentar, recargar } = useServidor(cargar, `cliente:${id}`);
+  const [editando, setEditando] = useState(false);
   const fila = (Icono: typeof Phone, texto: string, detalle: string, href: string) => (
     <li>
       <a href={href} className="gm-fila gm-fila-boton">
@@ -75,13 +96,32 @@ function FichaDelEquipo({ id }: { id: string }) {
 
   return (
     <Pantalla>
-      <Cabecera atras titulo={datos?.nombre ?? 'Cliente'} />
+      <Cabecera
+        atras
+        titulo={datos?.nombre ?? 'Cliente'}
+        accion={datos && (
+          <button type="button" className="gm-icono" aria-label="Editar" onClick={() => setEditando(true)}><Pencil aria-hidden size={20} /></button>
+        )}
+      />
       {error ? <Fallo error={error} reintentar={reintentar} /> : !datos ? <Esqueleto /> : (
         <>
           {(datos.telefono || datos.email) && (
             <Seccion etiqueta="Contacto">
               {datos.telefono && fila(Phone, 'Llamar', datos.telefono, `tel:${datos.telefono}`)}
               {datos.email && fila(Mail, 'Escribir', datos.email, `mailto:${datos.email}`)}
+            </Seccion>
+          )}
+          {(datos.planes ?? []).length > 0 && (
+            <Seccion titulo="Bono o cuota">
+              {datos.planes.map((p) => (
+                <li key={p.id} className="gm-fila">
+                  <span className="gm-fila-centro">
+                    <span className="gm-fila-titulo">{p.nombre}</span>
+                    <span className="gm-fila-detalle">{[p.saldo === '—' ? null : p.saldo, p.hasta && `hasta el ${fechaCorta(p.hasta)}`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {p.estado !== 'ACTIVA' && <span className="gm-etiqueta">{ESTADO_CONTRATADA[p.estado].etiqueta}</span>}
+                </li>
+              ))}
             </Seccion>
           )}
           {datos.proximas.length === 0 ? <Vacio titulo="Sin clases reservadas" /> : (
@@ -99,6 +139,20 @@ function FichaDelEquipo({ id }: { id: string }) {
               ))}
             </Seccion>
           )}
+          {(datos.ultimas ?? []).length > 0 && (
+            <Seccion titulo="Últimas clases">
+              {datos.ultimas.map((u) => (
+                <li key={u.sesionId} className="gm-fila">
+                  <span className="gm-fila-centro">
+                    <span className="gm-fila-titulo">{u.clase}</span>
+                    <span className="gm-fila-detalle">{fechaLarga(hoyISO(new Date(u.inicio)))}</span>
+                  </span>
+                  <span className="gm-fila-dato">{ETIQUETA_FILA[u.fila]}</span>
+                </li>
+              ))}
+            </Seccion>
+          )}
+          <HojaCliente abierta={editando} cliente={datos} alCerrar={() => setEditando(false)} alGuardar={recargar} />
         </>
       )}
     </Pantalla>

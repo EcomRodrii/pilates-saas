@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decidirVueltaDePausa, textoMotivoVuelta, tocaDecidirVuelta, tocaLiberarSitio } from './plazas-fijas-solicitudes.ts';
+import {
+  decidirVueltaDePausa, detallePeticion, quePidePeticion, textoAprobarPeticion, textoMotivoVuelta, textoRechazarPeticion, tocaDecidirVuelta,
+  tocaLiberarSitio,
+} from './plazas-fijas-solicitudes.ts';
 
 test('la vuelta se decide una semana antes del fin de la pausa, no antes', () => {
   assert.equal(tocaDecidirVuelta('2026-09-23', '2026-09-16'), true);
@@ -41,4 +44,19 @@ test('cada motivo tiene su frase para la bandeja', () => {
   for (const m of ['SIN_CUPO', 'SITIO_OCUPADO', 'SIN_CUOTA', 'SUPERA_LIMITE', 'PREGUNTAR'] as const) {
     assert.ok(textoMotivoVuelta(m).length > 10, m);
   }
+});
+
+test('una petición se explica igual en el panel y en Manager, y el botón dice lo que hace', () => {
+  const p = { tipo: 'CREAR' as const, superaLimite: false, desde: null, hasta: null, motivoSistema: null };
+  assert.deepEqual([quePidePeticion(p), detallePeticion(p), textoAprobarPeticion(p), textoRechazarPeticion(p)], ['Pide clase fija', null, 'Dar la plaza', 'No aprobar']);
+  assert.equal(detallePeticion({ ...p, avisoTope: 'La clase está en su tope.' }), 'La clase está en su tope.');
+  assert.equal(textoAprobarPeticion({ ...p, superaLimite: true }), 'Dar la plaza igualmente');
+  assert.match(detallePeticion({ ...p, superaLimite: true })!, /límite de clases por semana/);
+  assert.equal(detallePeticion({ ...p, tipo: 'PAUSAR', desde: '2026-02-03', hasta: '2026-02-20' }), 'Del 3/2 al 20/2.');
+  const vuelta = { ...p, tipo: 'REANUDAR' as const, hasta: '2026-02-01', motivoSistema: 'SIN_CUPO' as const };
+  assert.match(detallePeticion(vuelta)!, /^Su pausa acaba el 1\/2\. No ha vuelto sola porque /);
+  assert.deepEqual([textoAprobarPeticion(vuelta), textoRechazarPeticion(vuelta)], ['Que vuelva', 'Quitar la plaza']);
+  const claseFija = { duracion: '3 meses', hasta: '30/4', aviso: null };
+  assert.equal(detallePeticion({ ...p, tipo: 'CREAR_CLASE_FIJA', claseFija }), 'Durante 3 meses, hasta el 30/4.');
+  assert.equal(detallePeticion({ ...p, tipo: 'AMPLIAR_CLASE_FIJA', claseFija }), 'Ampliarla 3 meses más, hasta el 30/4.');
 });

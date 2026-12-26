@@ -10,6 +10,7 @@ import { CoreProvider } from '@/lib/core-context';
 import { Toast, useToast } from '@/components/ui/toast';
 import { supabase } from '@/lib/db/supabase';
 import { debeReleerAlVolver } from '@/lib/panel-refresco';
+import { esDeManager } from '@/lib/gestion/rutas';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
 import { suscripcionesQueDaDeBajaElAlta } from '@/lib/billing/alta-bajas';
 import type { RespuestaBaja, MotivoBaja } from '@/lib/socios/baja';
@@ -1000,8 +1001,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // "no se pudo guardar" en cada visita del portal. Si esta instancia no
   // tiene publicSlug pero SÍ estamos en una de esas rutas, es la sombreada:
   // no hace falta que traiga nada.
+  //
+  // Tentare Manager (`/manager`) es el mismo caso por otro motivo: cada pantalla suya pide lo que enseña a
+  // las rutas de gestión y ninguna lee este contexto. Traer aquí el estudio entero (~60 lecturas) competía con ellas en el
+  // móvil, y con el token caducado una de esas lecturas recargaba la app o la mandaba al login a media tarea.
   const pathname = usePathname();
-  const shadowedByPublicRoute = !publicSlug && /^\/(portal|reservar|kiosk|disponibilidad|aceptar-sustitucion|valorar|no-puedo|confirmar-reserva)\//.test(pathname ?? '');
+  const shadowedByPublicRoute = !publicSlug && (
+    esDeManager(pathname)
+    || /^\/(portal|reservar|kiosk|disponibilidad|aceptar-sustitucion|valorar|no-puedo|confirmar-reserva)\//.test(pathname ?? '')
+  );
 
   // Surface fire-and-forget DB write failures to the user instead of losing them.
   useEffect(() => {

@@ -12,6 +12,7 @@ import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
 import { COLUMNAS_COBRO_EN_MARCHA } from '@/lib/billing/remesa-sepa-reglas';
 import { liberarCheckoutLock, reclamarCheckoutLock } from '@/lib/billing/checkout-lock';
 import { queImparten } from '@/lib/equipo';
+import { listarAusencias } from '@/lib/sustituciones/ausencias-servidor';
 
 // Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
 // sala de una clase puntual, desde el móvil. Lo estructural (series, plazas fijas, precios) sigue en el panel.
@@ -38,9 +39,22 @@ export interface OpcionesClaseGestion extends OpcionesNuevaClase {
   instructoras: { id: string; nombre: string }[];
 }
 
-/** Lo que puede elegir al crear: tipos activos, salas e instructoras que dan clase. */
-export async function opcionesClaseGestion(p: { studioId: string }): Promise<OpcionesClaseGestion> {
+/** Quién está de vacaciones o de baja el día de esa clase. Como en el panel: no se ofrece para darla. */
+async function ausentesEn(admin: Admin, studioId: string, sesionId: string): Promise<(id: string) => boolean> {
+  const [clase, ausencias] = await Promise.all([
+    admin.from('sesiones').select('inicio').eq('id', sesionId).eq('studio_id', studioId).maybeSingle(),
+    listarAusencias(admin, { studioId, alcance: 'estudio' }),
+  ]);
+  if (clase.error) throw clase.error;
+  if (!clase.data) return () => false;
+  const dia = fechaEnZona(clase.data.inicio as string);
+  return (id) => ausencias.some((a) => a.instructorId === id && a.desde <= dia && dia <= a.hasta);
+}
+
+/** Lo que puede elegir al crear: tipos activos, salas e instructoras que dan clase. Con `sesionId`, quién puede dar ESA clase. */
+export async function opcionesClaseGestion(p: { studioId: string; sesionId?: string | null }): Promise<OpcionesClaseGestion> {
   const admin = adminOLanza();
+  const ausente = p.sesionId ? await ausentesEn(admin, p.studioId, p.sesionId) : () => false;
   const [tipos, salas, instructoras] = await Promise.all([
     // Con un tipo archivado no se programan clases nuevas (lo rechaza un trigger en `sesiones`).
     admin.from('tipos_clase').select('id, nombre, color, duracion_minutos, aforo_por_defecto')
@@ -61,6 +75,7 @@ export async function opcionesClaseGestion(p: { studioId: string }): Promise<Opc
     // La misma regla que el panel: ni recepción ni quien está marcado como que no da clases.
     instructoras: queImparten(((instructoras.data ?? []) as Array<{ id: string; nombre: string | null; activo: boolean | null; rol: string | null; da_clases: boolean | null }>)
       .map((i) => ({ ...i, daClases: i.da_clases })))
+      .filter((i) => !ausente(i.id))
       .map((i) => ({ id: i.id, nombre: i.nombre || 'Instructora' })),
   };
 }
@@ -90,7 +105,7 @@ function traducirErrorMover(mensaje: string, codigo: string | undefined): Extrac
   if (mensaje.includes('SESION_NO_ENCONTRADA')) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
   if (mensaje.includes('SESION_CANCELADA')) return { ok: false, status: 409, error: 'Esa clase está cancelada.' };
   if (mensaje.includes('SESION_DE_SERIE')) {
-    return { ok: false, status: 409, error: 'Esta clase es de una serie: cámbiala desde el panel para no desordenar las demás.' };
+    return { ok: false, status: 409, error: 'Esta clase es de una serie: cámbiala desde el ordenador para no desordenar las demás.' };
   }
   if (mensaje.includes('SESION_EMPEZADA')) return { ok: false, status: 409, error: 'Esta clase ya ha empezado: no se mueve.' };
   if (mensaje.includes('HORA_PASADA')) {
@@ -99,7 +114,7 @@ function traducirErrorMover(mensaje: string, codigo: string | undefined): Extrac
   if (mensaje.includes('HORA_INVALIDA')) return { ok: false, status: 400, error: 'Elige un día y una hora que existan.' };
   if (mensaje.includes('SALA_NO_ENCONTRADA')) return { ok: false, status: 404, error: 'Esa sala ya no está en el estudio.' };
   if (mensaje.includes('MAPA_ASIGNADO')) {
-    return { ok: false, status: 409, error: 'Hay plazas asignadas en el mapa de la sala: cambia la sala desde el panel para reasignarlas.' };
+    return { ok: false, status: 409, error: 'Hay plazas asignadas en el mapa de la sala: cambia la sala desde el ordenador para reasignarlas.' };
   }
   const averia = /AFORO_EFECTIVO:(\d+):(\d+)/.exec(mensaje);
   if (averia) {

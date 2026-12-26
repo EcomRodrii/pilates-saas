@@ -41,8 +41,8 @@ export async function bloqueoPorSuscripcion(studioId: string): Promise<NextRespo
 
 /**
  * Lo del equipo que no puede seguir con el panel cerrado, aunque la pantalla se quedara abierta desde antes o se llame
- * a la ruta directamente: el control de acceso (leer un QR, decidir, abrir la puerta) y las cifras del negocio de
- * Tentare Manager. La misma regla que cierra el panel y Manager; sin poder leerla, sigue. La app de las clientas y la
+ * a la ruta directamente: el control de acceso (leer un QR, decidir, abrir la puerta) y, en
+ * Tentare Manager, las cifras del negocio y dar de alta o editar clientes. La misma regla que cierra el panel y Manager; sin poder leerla, sigue. La app de las clientas y la
  * del instructor no pasan por aquí: a ellas no se les cierra nada. Quién la usa es una lista cerrada (`panel-cerrado-rutas.test.ts`).
  */
 export async function bloqueoPanelCerrado(studioId: string): Promise<NextResponse | null> {

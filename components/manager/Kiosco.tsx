@@ -51,7 +51,7 @@ export function PantallaKiosco() {
       <Pantalla>
         <Cabecera atras titulo="Modo kiosco" />
         {!sesion.qrAcceso ? (
-          <Vacio titulo="El control de acceso con QR está desactivado" texto="Se activa en el panel, en Configuración." />
+          <Vacio titulo="El control de acceso con QR está desactivado" texto={sesion.rol === 'PROPIETARIO' ? 'Actívalo en Más, en Ajustes.' : 'Lo activa la propietaria, en Ajustes.'} />
         ) : (
           <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); void empezar(); }}>
             <p className="gm-resumen">
