@@ -45,7 +45,7 @@ export function CondicionesYZonas() {
   return (
     <PanelClaro
       titulo="Una condición no es una nota suelta"
-      nota="Las zonas y las categorías son un catálogo cerrado, no texto libre. Es lo que permite que una condición de rodilla genere sola el aviso antes de una clase con saltos — con texto libre eso no se puede hacer."
+      nota="Las zonas y las categorías son un catálogo cerrado, no texto libre. Es lo que permite que una condición de rodilla genere sola el aviso antes de una clase con saltos; con texto libre eso no se puede hacer."
     >
       <div style={{ display: 'grid', gap: 18 }}>
         <div>

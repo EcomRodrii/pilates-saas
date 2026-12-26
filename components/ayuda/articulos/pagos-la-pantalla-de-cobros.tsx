@@ -70,8 +70,8 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Si se cancela una cuota</h2>
       <p>
-        Una cuota cancelada —la cancelas tú, cambia de plan, termina tras darse de baja o se cancela porque no se pudo
-        cobrar— <strong>no genera cobros nuevos</strong>. Qué pasa con el recibo que ya estaba pendiente lo eliges tú, en
+        Una cuota cancelada (la cancelas tú, cambia de plan, termina tras darse de baja o se cancela porque no se pudo
+        cobrar) <strong>no genera cobros nuevos</strong>. Qué pasa con el recibo que ya estaba pendiente lo eliges tú, en
         Configuración → «Cobros y facturas» → «Si se cancela una cuota»:
       </p>
       <ul style={{ margin: '0 0 12px', paddingLeft: 20 }}>
@@ -126,8 +126,8 @@ export default function Contenido() {
       <p>
         Solo se puede eliminar un recibo que aún <strong>no es dinero cobrado</strong>: uno pendiente, fallido o
         anulado, sin factura y sin un pago abierto (por ejemplo, un enlace de pago que el cliente aún puede completar).
-        Al eliminarlo eliges un motivo —está duplicado, el importe estaba mal, se creó por error, el cliente se da de
-        baja u otro motivo— y queda guardado, con quién lo eliminó y cuándo, en «Cambios del equipo».
+        Al eliminarlo eliges un motivo (está duplicado, el importe estaba mal, se creó por error, el cliente se da de
+        baja u otro motivo) y queda guardado, con quién lo eliminó y cuándo, en «Cambios del equipo».
       </p>
       <p>
         Un recibo <strong>cobrado, devuelto o en curso no se elimina</strong>: el dinero no desaparece, se devuelve. Si

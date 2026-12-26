@@ -55,7 +55,7 @@ export function CadenaDeHuellas() {
   return (
     <PanelClaro
       titulo="Cómo funciona la huella de Veri*Factu"
-      nota="Hoy tus facturas no la llevan: llega con Veri*Factu, todavía no activo. Cada huella se calcula sobre los datos fiscales de la factura MÁS la huella de la anterior. Cambiar un importe de hace tres meses invalidaría todas las posteriores — y eso es exactamente lo que la Ley Antifraude persigue."
+      nota="Hoy tus facturas no la llevan: llega con Veri*Factu, todavía no activo. Cada huella se calcula sobre los datos fiscales de la factura MÁS la huella de la anterior. Cambiar un importe de hace tres meses invalidaría todas las posteriores, y eso es exactamente lo que la Ley Antifraude persigue."
     >
       <div style={{ display: 'grid', gap: 10 }}>
         {eslabones.map((e, i) => (

@@ -38,7 +38,7 @@ export default function Cookies() {
         </thead>
         <tbody>
           <tr>
-            <td>Técnicas o necesarias — sesión</td>
+            <td>Técnicas o necesarias: sesión</td>
             <td>
               Mantener tu sesión iniciada y la seguridad de la aplicación. La sesión se guarda en el
               almacenamiento local del navegador (claves que empiezan por <code>sb-</code>) y se elimina al cerrar
@@ -47,7 +47,7 @@ export default function Cookies() {
             <td>No (imprescindibles)</td>
           </tr>
           <tr>
-            <td>Técnicas — reservas y app de cada estudio</td>
+            <td>Técnicas: reservas y app de cada estudio</td>
             <td>
               Mientras reservas, te das de alta o compras en la página de reservas de un estudio, guardamos en el
               almacenamiento de esa pestaña lo que hace falta para no perder el trámite si vas a tu correo y
@@ -60,12 +60,12 @@ export default function Cookies() {
             <td>No (necesarias para el servicio que pides)</td>
           </tr>
           <tr>
-            <td>De terceros — pagos</td>
+            <td>De terceros: pagos</td>
             <td>Nuestro proveedor de pagos (Stripe) puede establecer cookies durante el proceso de cobro para procesarlo y prevenir el fraude.</td>
             <td>No cuando son necesarias para el servicio solicitado</td>
           </tr>
           <tr>
-            <td>De terceros — seguridad</td>
+            <td>De terceros: seguridad</td>
             <td>
               Cloudflare Turnstile comprueba que quien usa los formularios de acceso y alta es una persona y no un
               programa automatizado. Puede usar almacenamiento técnico del navegador para completar esa comprobación.
@@ -86,7 +86,7 @@ export default function Cookies() {
             <td>No instala cookies ni almacenamiento en tu dispositivo</td>
           </tr>
           <tr>
-            <td>De terceros — publicidad (Meta)</td>
+            <td>De terceros: publicidad (Meta)</td>
             <td>
               Si aceptas, el píxel de Meta Platforms Ireland mide qué anuncios de Tentare en Facebook e Instagram
               traen visitas y altas de estudios. Guarda las cookies <code>_fbp</code> y <code>_fbc</code> y envía
@@ -97,7 +97,7 @@ export default function Cookies() {
             <td>Sí. No se carga hasta que aceptas, y puedes retirarlo abajo cuando quieras</td>
           </tr>
           <tr>
-            <td>De terceros — diagnóstico</td>
+            <td>De terceros: diagnóstico</td>
             <td>Monitorización de errores (Sentry) para detectar y corregir fallos del servicio. No usa cookies.</td>
             <td>No instala cookies</td>
           </tr>

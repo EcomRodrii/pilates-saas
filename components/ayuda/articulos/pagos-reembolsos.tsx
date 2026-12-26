@@ -5,7 +5,7 @@ export default function Contenido() {
     <>
       <AyudaAntesDeEmpezar>
         Un reembolso se pide desde Tentare, pero el dinero lo devuelve Stripe directamente a la tarjeta del
-        cliente — Tentare nunca gestiona el dinero fuera de ese circuito.
+        cliente: Tentare nunca gestiona el dinero fuera de ese circuito.
       </AyudaAntesDeEmpezar>
 
       <AyudaPaso numero={1} titulo="Abre el cobro en la ficha del cliente">
@@ -18,7 +18,7 @@ export default function Contenido() {
 
       <AyudaResultado>
         Un reembolso no toca la factura original: cuando el cobro figura como devuelto, emites tú la rectificativa
-        con «Rectificar» — se corrige con una nueva, para que tu contabilidad quede siempre trazable.
+        con «Rectificar» (se corrige con una nueva), para que tu contabilidad quede siempre trazable.
       </AyudaResultado>
     </>
   );

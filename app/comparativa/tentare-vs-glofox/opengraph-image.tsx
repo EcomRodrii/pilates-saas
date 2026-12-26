@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Glofox vs. Tentare', 'Cuál conviene a tu estudio de Pilates — sin folletos de marketing.');
+  return generarOgImage('Glofox vs. Tentare', 'Cuál conviene a tu estudio de Pilates, sin folletos de marketing.');
 }

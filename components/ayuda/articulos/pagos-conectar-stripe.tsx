@@ -14,13 +14,13 @@ export default function Contenido() {
 
       <AyudaPaso numero={1} titulo="Ve a Configuración > Integraciones">
         <p>
-          En la fila «Cobro con tarjeta (Stripe)», pulsa «Conectar» — un clic, sin pegar ninguna clave. Cuando
+          En la fila «Cobro con tarjeta (Stripe)», pulsa «Conectar»: un clic, sin pegar ninguna clave. Cuando
           está conectado, la fila lo dice y, al tocarla, puedes abrir tu cuenta de Stripe o desconectarla.
         </p>
       </AyudaPaso>
 
       <AyudaPaso numero={2} titulo="Completa la verificación de Stripe">
-        <p>Datos de tu negocio y cuenta bancaria — es el proceso estándar de Stripe, no un formulario propio de Tentare.</p>
+        <p>Datos de tu negocio y cuenta bancaria: es el proceso estándar de Stripe, no un formulario propio de Tentare.</p>
       </AyudaPaso>
 
       <AyudaResultado>

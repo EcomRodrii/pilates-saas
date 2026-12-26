@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs Flowstark',
-    description: 'Precio y alcance — comparados con lo que consta en la web pública de Flowstark.',
+    description: 'Precio y alcance, comparados con lo que consta en la web pública de Flowstark.',
     url: urlDe(PATH),
   },
 };

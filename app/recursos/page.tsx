@@ -32,7 +32,8 @@ const nombre = (key: string) => CATEGORIAS_RECURSOS.find((c) => c.key === key)!.
 const buscables: GuiaBuscable[] = TARJETAS.map((t) => ({
   slug: t.slug,
   categoria: t.categoria,
-  texto: `${t.titulo} ${t.resumen} ${t.seccion}`,
+  // Con las palabras de su dirección: «ocupación» encuentra la guía de las clases valle aunque su título no lo diga.
+  texto: `${t.titulo} ${t.resumen} ${t.seccion} ${t.slug.replaceAll('-', ' ')}`,
   tarjeta: <TarjetaGuia guia={t} />,
 }));
 

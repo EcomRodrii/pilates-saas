@@ -26,7 +26,7 @@ const FAQ = [
   },
   {
     q: '¿Qué pasa si se rompe un reformer?',
-    a: 'Lo marcas fuera de servicio con las fechas que sepas —o sin fecha de fin si aún no sabes cuándo vuelve— y la capacidad de todas las clases que solapan ese periodo baja sola. No hay que editar clase por clase.',
+    a: 'Lo marcas fuera de servicio con las fechas que sepas, o sin fecha de fin si aún no sabes cuándo vuelve, y la capacidad de todas las clases que solapan ese periodo baja sola. No hay que editar clase por clase.',
   },
   {
     q: '¿Los clientes eligen puesto?',
@@ -44,18 +44,18 @@ export default function CalendarioPage() {
       path={PATH}
       busqueda="Calendario de clases y aforo por reformer"
       h1={<>Tu semana cuadrada, puesto a puesto.</>}
-      intro={<>Series recurrentes, varias salas a la vez y capacidad contada por máquina — no un número de aforo que hay que corregir a mano cada vez que algo se rompe.</>}
+      intro={<>Series recurrentes, varias salas a la vez y capacidad contada por máquina, no un número de aforo que hay que corregir a mano cada vez que algo se rompe.</>}
       chips={['Series recurrentes', 'Multi-sala', 'Capacidad por reformer']}
     >
       <Seccion id="problema" titulo="El aforo de un estudio de Pilates no es un número">
         <Entradilla>
-          En un gimnasio, una clase de veinte plazas son veinte plazas. En un estudio de reformer, son diez máquinas — y si
+          En un gimnasio, una clase de veinte plazas son veinte plazas. En un estudio de reformer, son diez máquinas, y si
           una se rompe el martes, esa semana son nueve.
         </Entradilla>
         <p>
           La mayoría del software de gestión de clases viene del mundo del fitness generalista y modela la capacidad como un
           entero suelto. Funciona hasta el día en que hay una avería, y entonces alguien tiene que acordarse de bajar el
-          aforo en cada una de las clases afectadas — y de volver a subirlo cuando el técnico pase.
+          aforo en cada una de las clases afectadas, y de volver a subirlo cuando el técnico pase.
         </p>
         <p>
           Casi nadie se acuerda de lo segundo. El resultado es un estudio que vende nueve plazas durante meses porque nunca
@@ -83,7 +83,7 @@ export default function CalendarioPage() {
         <Tabla
           cabeceras={['Lo que quieres cambiar', 'Qué se toca']}
           filas={[
-            ['Una clase concreta de la semana que viene', 'Solo esa sesión — la serie sigue igual'],
+            ['Una clase concreta de la semana que viene', 'Solo esa sesión: la serie sigue igual'],
             ['El horario a partir de septiembre', 'Esa sesión y todas las siguientes'],
             ['El instructor de todo el trimestre', 'Esa sesión y las siguientes, en una operación'],
             ['Una clase que ya pasó', 'Nada: el histórico no se reescribe'],
@@ -103,7 +103,7 @@ export default function CalendarioPage() {
             { titulo: 'Vista lista, semana o día', body: 'La misma agenda desde tres ángulos, según si estás cuadrando el trimestre o mirando qué hay esta tarde.' },
             { titulo: 'Arrastrar para reprogramar', body: 'Mover una clase de hora o de sala sin abrir un formulario.' },
             { titulo: 'Filtros por tipo, instructor y sala', body: 'Para responder «¿qué da Marta esta semana?» sin leer la rejilla entera.' },
-            { titulo: 'Incidencias por clase', body: 'Una nota abierta en una sesión concreta —la calefacción, un cliente que avisó— que se resuelve y se cierra.' },
+            { titulo: 'Incidencias por clase', body: 'Una nota abierta en una sesión concreta (la calefacción, un cliente que avisó) que se resuelve y se cierra.' },
             { titulo: 'Aviso de solape de sala', body: 'Dos clases no pueden ocupar la misma sala a la vez sin que te enteres al crearlas.' },
             { titulo: 'Pase de acceso por QR', body: 'Para marcar la asistencia de quien entra, sin lista en papel.' },
           ]}

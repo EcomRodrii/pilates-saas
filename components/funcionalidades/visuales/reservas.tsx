@@ -20,7 +20,7 @@ export function ReglasQueSeHeredan() {
   return (
     <PanelClaro
       titulo="La misma regla, dos niveles"
-      nota="Un valor vacío en el tipo de clase significa «hereda lo del estudio», no «desactivado». Así se configura una vez y solo se escribe la excepción — que es como funciona un estudio de verdad: unas reglas generales y dos o tres clases que van a su aire."
+      nota="Un valor vacío en el tipo de clase significa «hereda lo del estudio», no «desactivado». Así se configura una vez y solo se escribe la excepción, que es como funciona un estudio de verdad: unas reglas generales y dos o tres clases que van a su aire."
     >
       <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table style={{ width: '100%', minWidth: 520, borderCollapse: 'separate', borderSpacing: 0, fontSize: 13.5 }}>
@@ -74,7 +74,7 @@ export function CicloDeLaOferta() {
   return (
     <PanelClaro
       titulo="Se libera una plaza: qué pasa en los minutos siguientes"
-      nota="Sin plazo configurado, la primera de la cola entra directamente y se acabó. Con plazo, el sistema le abre una oferta y espera — y si no responde, la pierde y se la ofrece a la siguiente."
+      nota="Sin plazo configurado, la primera de la cola entra directamente y se acabó. Con plazo, el sistema le abre una oferta y espera, y si no responde, la pierde y se la ofrece a la siguiente."
     >
       <div style={{ display: 'grid', gap: 0 }}>
         <PasoVertical indice="1" titulo="Alguien cancela">
@@ -110,7 +110,7 @@ export function EsperaSinPlazo() {
         <div style={{ background: 'rgba(217,194,158,.1)', border: '1px solid rgba(217,194,158,.22)', borderRadius: 12, padding: '15px 16px' }}>
           <div style={{ fontWeight: 600, fontSize: 11.5, color: '#BFDCCB', marginBottom: 8 }}>Con plazo</div>
           <div style={{ fontSize: 14.5, fontWeight: 700, color: '#fff', marginBottom: 5 }}>Oferta con tiempo para aceptar</div>
-          <div style={{ fontSize: 13, lineHeight: 1.5, color: 'rgba(255,255,255,.65)' }}>Evita meter a alguien en una clase de dentro de una hora sin que se haya enterado — y que después no aparezca.</div>
+          <div style={{ fontSize: 13, lineHeight: 1.5, color: 'rgba(255,255,255,.65)' }}>Evita meter a alguien en una clase de dentro de una hora sin que se haya enterado, y que después no aparezca.</div>
         </div>
       </div>
     </PanelOscuro>

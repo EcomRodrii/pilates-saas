@@ -57,7 +57,7 @@ export default function TpvYCajaPage() {
         </Entradilla>
         <p>
           La Caja está en Negocio, y es una pantalla pensada para usarse de pie, con el cliente delante. Toca lo que vendes:
-          en el catálogo están tus productos y tus membresías —cuotas, bonos y clases sueltas—, los mismos que ya tienes en
+          en el catálogo están tus productos y tus membresías (cuotas, bonos y clases sueltas), los mismos que ya tienes en
           Membresías, sin darlos de alta dos veces. Para lo que no está en el catálogo, «Importe libre» te deja teclear el
           concepto y el precio.
         </p>
@@ -109,7 +109,7 @@ export default function TpvYCajaPage() {
       <Seccion id="cierre" titulo="Abrir y cerrar la caja">
         <p>
           Solo puede haber una caja abierta a la vez por sede. Al abrirla tecleas el fondo, el cambio que ya hay en el cajón.
-          Durante el día apuntas lo que no es una venta —pagar al mensajero, sacar dinero para el banco—, y un movimiento no
+          Durante el día apuntas lo que no es una venta (pagar al mensajero, sacar dinero para el banco), y un movimiento no
           se borra: si te equivocas, apuntas el contrario.
         </p>
         <p>

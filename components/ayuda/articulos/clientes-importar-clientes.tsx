@@ -8,7 +8,7 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Exporta tus clientes de tu software actual a un archivo .csv o .xlsx antes de empezar — no hace falta que
+        Exporta tus clientes de tu software actual a un archivo .csv o .xlsx antes de empezar: no hace falta que
         conectes ninguna cuenta ni des permisos a Tentare sobre tu plataforma anterior.
       </AyudaAntesDeEmpezar>
 
@@ -21,12 +21,12 @@ export default function Contenido() {
       </AyudaPaso>
 
       <AyudaPaso numero={3} titulo="Corrige lo que salga marcado">
-        <p style={{ margin: 0 }}>Filas con un email inválido o duplicado se marcan antes de importar, no después, y se omiten solas — si quieres traerlas, corrígelas en el archivo y vuelve a subirlo. Una fecha que no existe (31/02) no deja fuera al cliente: se importa sin ella y te lo decimos, con la fila, antes y después de importar.</p>
+        <p style={{ margin: 0 }}>Filas con un email inválido o duplicado se marcan antes de importar, no después, y se omiten solas: si quieres traerlas, corrígelas en el archivo y vuelve a subirlo. Una fecha que no existe (31/02) no deja fuera al cliente: se importa sin ella y te lo decimos, con la fila, antes y después de importar.</p>
       </AyudaPaso>
 
       <AyudaResultado>
         Esta pantalla importa solo los datos del cliente. Si además quieres traer sus bonos y membresías activas, o
-        sus clases fijas semanales, esta misma pantalla enlaza a esos dos importadores aparte — o, si vienes de otra
+        sus clases fijas semanales, esta misma pantalla enlaza a esos dos importadores aparte, o, si vienes de otra
         plataforma entera, prueba «Traer mis datos» (arrastras tus exports tal cual y Tentare los reconoce
         solos, con deshacer).
       </AyudaResultado>

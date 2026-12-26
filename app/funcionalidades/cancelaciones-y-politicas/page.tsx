@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Tengo que cancelarle yo la reserva o dársela de baja de la plaza fija?',
-    a: 'No. Lo hace ella desde su portal, dentro de la ventana que hayas configurado — sin escribirte para avisarte. Si tiene plaza fija, cancela solo esa clase y su plaza sigue ahí la semana siguiente. A tu panel llega ya resuelto.',
+    a: 'No. Lo hace ella desde su portal, dentro de la ventana que hayas configurado, sin escribirte para avisarte. Si tiene plaza fija, cancela solo esa clase y su plaza sigue ahí la semana siguiente. A tu panel llega ya resuelto.',
   },
   {
     q: '¿Tengo que cobrar por cancelar tarde?',
@@ -30,7 +30,7 @@ const FAQ = [
   },
   {
     q: '¿Y si un cliente aceptó las condiciones antes de que yo activara esto?',
-    a: 'Entonces no se le cobra. El consentimiento se guarda con el texto legal completo que aceptó, no con un número de versión: en cuanto añades la cláusula de penalización, quien firmó el texto anterior deja de tener consentimiento vigente para esto — automáticamente, sin que tengas que revisar a nadie.',
+    a: 'Entonces no se le cobra. El consentimiento se guarda con el texto legal completo que aceptó, no con un número de versión: en cuanto añades la cláusula de penalización, quien firmó el texto anterior deja de tener consentimiento vigente para esto, automáticamente, sin que tengas que revisar a nadie.',
   },
   {
     q: 'Si alguien cancela tarde, ¿su plaza se queda bloqueada?',
@@ -52,7 +52,7 @@ export default function CancelacionesPage() {
       path={PATH}
       busqueda="Política de cancelación y no-shows en clases de Pilates"
       h1={<>La plaza vacía de las 19:00.</>}
-      intro={<>Alguien cancela veinte minutos antes y esa plaza ya no la ocupa nadie. Aquí decides qué pasa con su sesión, con el hueco y —si quieres— con su tarjeta.</>}
+      intro={<>Alguien cancela veinte minutos antes y esa plaza ya no la ocupa nadie. Aquí decides qué pasa con su sesión, con el hueco y, si quieres, con su tarjeta.</>}
       chips={['Ventana por tipo de clase', 'Devolución de bono configurable', 'Penalización opcional']}
       visual={<LaVentana />}
     >
@@ -64,7 +64,7 @@ export default function CancelacionesPage() {
         <p>
           Todos los estudios lo saben y casi ninguno lo aplica, porque aplicarlo a mano significa acordarse de quién
           canceló cuándo, y tener esa conversación incómoda una por una. El resultado habitual es una política escrita en
-          las condiciones que no se cumple nunca — que es peor que no tenerla, porque las que sí la respetan ven que a las
+          las condiciones que no se cumple nunca, que es peor que no tenerla, porque las que sí la respetan ven que a las
           demás no les pasa nada.
         </p>
         <p>
@@ -76,7 +76,7 @@ export default function CancelacionesPage() {
       <Seccion id="ventana" titulo="La ventana: dónde pones la línea">
         <p>
           Es el único ajuste imprescindible. Antes de la línea, cancelar es gratis; después, tiene consecuencias. Las
-          horas las decides tú y pueden ser distintas por tipo de clase — es habitual cerrar el reformer con más
+          horas las decides tú y pueden ser distintas por tipo de clase: es habitual cerrar el reformer con más
           antelación que el mat, porque encontrar quien lo cubra cuesta más.
         </p>
         <p>
@@ -86,7 +86,7 @@ export default function CancelacionesPage() {
 
       <Seccion id="bono" titulo="Qué pasa con su bono">
         <p>
-          Todo esto lo hace <strong>ella</strong>, desde su portal, dentro de la ventana que tú configuraste — no un paso
+          Todo esto lo hace <strong>ella</strong>, desde su portal, dentro de la ventana que tú configuraste, no un paso
           de mostrador que tengas que resolver a mano. Cancela y ve si recupera la sesión; si tiene plaza fija, cancela
           solo esa clase y la semana siguiente su plaza sigue ahí. A ti te llega hecho, no por hacer.
         </p>
@@ -97,8 +97,8 @@ export default function CancelacionesPage() {
           la plaza.
         </p>
         <p>
-          La segunda: cuando se cae una clase entera —la cancelas tú, no llega al mínimo de asistentes o cierras el
-          centro—, el bono <strong>vuelve por defecto</strong>. No lo ha decidido el cliente. Si prefieres otra cosa, es
+          La segunda: cuando se cae una clase entera (la cancelas tú, no llega al mínimo de asistentes o cierras el
+          centro), el bono <strong>vuelve por defecto</strong>. No lo ha decidido el cliente. Si prefieres otra cosa, es
           un solo ajuste para los tres casos.
         </p>
         <Limite titulo="Una plaza fija no devuelve bono, devuelve recuperación">
@@ -125,8 +125,7 @@ export default function CancelacionesPage() {
         <p>
           El guard de consentimiento merece un párrafo. No se guarda «versión 3 de los términos»: se guarda{' '}
           <strong>el texto completo que el cliente aceptó</strong>. Así, en cuanto activas la penalización y la cláusula
-          entra en tus condiciones, todas tus clientes actuales dejan de tener consentimiento vigente para esto —
-          automáticamente, sin que tengas que revisar una lista— y vuelven a tenerlo cuando aceptan el texto nuevo. Es la
+          entra en tus condiciones, todas tus clientes actuales dejan de tener consentimiento vigente para esto, automáticamente y sin que tengas que revisar una lista, y vuelven a tenerlo cuando aceptan el texto nuevo. Es la
           diferencia entre poder demostrar qué aceptó cada una y suponerlo.
         </p>
         <Limite titulo="Hay cancelaciones que nunca penalizan, por construcción">
@@ -144,10 +143,10 @@ export default function CancelacionesPage() {
         </p>
         <p>
           Dos horas fijas, no configurable. Es el margen que deja a la gente reorganizarse sin dejar de ser un aviso con
-          tiempo — y como la regla es opcional, quien la activa ya sabe lo que implica.
+          tiempo, y como la regla es opcional, quien la activa ya sabe lo que implica.
         </p>
         <p>
-          Si tu problema es más de fondo —franjas que van medio vacías todas las semanas— eso no se arregla cancelando,
+          Si tu problema es más de fondo (franjas que van medio vacías todas las semanas), eso no se arregla cancelando,
           se arregla mirando los números: está en{' '}
           <Link href="/funcionalidades/informes-y-rentabilidad">informes y rentabilidad</Link>, y la guía{' '}
           <Link href="/recursos/reducir-cancelaciones-ultima-hora">reduce las cancelaciones de última hora</Link> entra en

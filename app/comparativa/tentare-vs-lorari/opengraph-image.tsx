@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Tentare vs Lorari.', 'Precio, permanencia, lista de espera y app con tu marca — comparados punto por punto.');
+  return generarOgImage('Tentare vs Lorari.', 'Precio, permanencia, lista de espera y app con tu marca, comparados punto por punto.');
 }

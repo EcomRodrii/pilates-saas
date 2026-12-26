@@ -44,7 +44,7 @@ export default function CobrosPage() {
       path={PATH}
       busqueda="Cobros automáticos y domiciliación SEPA para estudios de Pilates"
       h1={<>Cobra sin perseguir a nadie.</>}
-      intro={<>La cuota se cobra sola el día que toca. Y cuando una tarjeta falla —que fallará—, el sistema lo reintenta con cabeza en vez de dejarte una lista de impagos a fin de mes.</>}
+      intro={<>La cuota se cobra sola el día que toca. Y cuando una tarjeta falla, que fallará, el sistema lo reintenta con cabeza en vez de dejarte una lista de impagos a fin de mes.</>}
       chips={['Cobro con tarjeta guardada', 'Tres intentos escalonados', 'Remesa SEPA 19.14']}
     >
       <Seccion id="problema" titulo="El dinero no se pierde de golpe, se pierde a goteo">
@@ -70,8 +70,8 @@ export default function CobrosPage() {
           de ahí es una conversación, no un proceso automático. Y esa conversación aparece en tu panel, no en tu memoria.
         </p>
         <p>
-          Hay un detalle que evita un fallo silencioso: si un recibo se crea con un vencimiento ya pasado —por ejemplo al
-          renovar una suscripción caducada—, la cadencia se ancla a hoy y no al vencimiento antiguo. Sin eso, los tres
+          Hay un detalle que evita un fallo silencioso: si un recibo se crea con un vencimiento ya pasado, por ejemplo al
+          renovar una suscripción caducada, la cadencia se ancla a hoy y no al vencimiento antiguo. Sin eso, los tres
           intentos se dispararían casi seguidos en un día y el cliente recibiría el «primer aviso» y el «impago definitivo»
           casi a la vez.
         </p>
@@ -84,7 +84,7 @@ export default function CobrosPage() {
         </p>
         <Rejilla
           items={[
-            { titulo: 'Se detecta antes', body: 'Una tarjeta que caduca en septiembre vale hasta el último día de septiembre — ni un día menos, ni un mes de más.' },
+            { titulo: 'Se detecta antes', body: 'Una tarjeta que caduca en septiembre vale hasta el último día de septiembre: ni un día menos ni un mes de más.' },
             { titulo: 'Te avisa a ti', body: 'Rendimiento te lo cuenta antes del cobro, para que le pidas al cliente que la actualice desde su portal.' },
           ]}
         />
@@ -94,7 +94,7 @@ export default function CobrosPage() {
         <ViasDeCobro />
         <p>
           Muchos estudios españoles llevan años cobrando por domiciliación bancaria y no quieren cambiar. Tentare genera el
-          fichero de adeudos en formato <strong>pain.008.001.02</strong> —lo que tu banco llama cuaderno 19.14— con los
+          fichero de adeudos en formato <strong>pain.008.001.02</strong> (lo que tu banco llama cuaderno 19.14) con los
           recibos del periodo, para que lo presentes como siempre.
         </p>
         <p>
@@ -135,7 +135,7 @@ export default function CobrosPage() {
       <Seccion id="faq" titulo="Preguntas frecuentes">
         <FeatureFaq items={FAQ} />
         <p style={{ marginTop: 26 }}>
-          Qué vendes exactamente —bonos, cuotas, plazas fijas— se configura en{' '}
+          Qué vendes exactamente (bonos, cuotas, plazas fijas) se configura en{' '}
           <Link href="/funcionalidades/bonos-y-membresias">bonos y membresías</Link>.
         </p>
       </Seccion>

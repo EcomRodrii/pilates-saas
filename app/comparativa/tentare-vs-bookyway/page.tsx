@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs BookyWay',
-    description: 'Modelo de precio, elección de reformer y app con tu marca — comparados con lo que consta en la web pública de BookyWay.',
+    description: 'Modelo de precio, elección de reformer y app con tu marca, comparados con lo que consta en la web pública de BookyWay.',
     url: urlDe(PATH),
   },
 };

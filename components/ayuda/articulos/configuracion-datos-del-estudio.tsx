@@ -30,7 +30,7 @@ export default function Contenido() {
       <p>
         La razón social, el NIF/CIF y el IVA general están en Configuración &gt; Cobros y facturas, en la fila «Datos
         fiscales e IVA»: tócala para cambiarlos y pulsa «Guardar». Si cambias el IVA, te pregunta antes. No toca las
-        facturas ya emitidas y selladas con Veri*Factu — solo afecta a partir de ese momento.
+        facturas ya emitidas y selladas con Veri*Factu: solo afecta a partir de ese momento.
       </p>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Cómo te presentas</h2>
@@ -39,7 +39,7 @@ export default function Contenido() {
         reservas y la app de tus clientes: «Normas del centro y descripción», que abre «Cómo te presentas» (tu
         descripción, tu lema, tu año de apertura y las normas del centro), y «Tu frase, a mano», que abre «Textos de
         bienvenida» (las frases del inicio de su app). Cada una se abre y se guarda con «Guardar». Si dejas un texto
-        vacío, ese bloque simplemente no se pinta — no hay texto de relleno.
+        vacío, ese bloque simplemente no se pinta: no hay texto de relleno.
       </p>
 
       <p>

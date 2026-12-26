@@ -76,9 +76,9 @@ export const AYUDA_POR_PANTALLA = {
 
   '/citas': {
     titulo: 'Citas',
-    valor: 'Las sesiones de una en una —valoración, privada, fisio— con su hueco en la agenda, aparte de las clases de grupo.',
+    valor: 'Las sesiones de una en una (valoración, privada, fisio) con su hueco en la agenda, aparte de las clases de grupo.',
     resumen:
-      'Las sesiones de una en una —la valoración inicial, fisio, un personal— con su propio hueco en la agenda, sin mezclarse con las clases de grupo.',
+      'Las sesiones de una en una (la valoración inicial, fisio, un personal) con su propio hueco en la agenda, sin mezclarse con las clases de grupo.',
     ahorra: 'Llevar los uno a uno en otra agenda aparte y acabar pisando una clase.',
     destino: { categoria: 'reservas', slug: 'citas' },
   },
@@ -285,7 +285,7 @@ export const AYUDA_POR_PANTALLA = {
     titulo: 'Rendimiento',
     valor: 'Qué merece tu atención hoy, qué clases llenar, quién deja de venir, lo que sale solo y qué te trae clientes.',
     resumen:
-      'Todo lo que hace crecer tu estudio, en un sitio: cómo va, qué merece la pena atender hoy, lo que Tentare escribe por ti —y con qué permiso— y qué campañas te traen clientes. Lo que mueve dinero te pide siempre el visto bueno.',
+      'Todo lo que hace crecer tu estudio, en un sitio: cómo va, qué merece la pena atender hoy, lo que Tentare escribe por ti (y con qué permiso) y qué campañas te traen clientes. Lo que mueve dinero te pide siempre el visto bueno.',
     ahorra: 'Abrir cinco pantallas para saber qué hacer esta semana.',
     destino: { categoria: 'automatizaciones', slug: 'recordatorios-automaticos' },
   },

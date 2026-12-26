@@ -69,11 +69,11 @@ const FAQ = [
   },
   {
     q: '¿Cuánto debería tardar en migrar mis datos actuales?',
-    a: 'Días, no semanas, si el proveedor se implica de verdad. Si la respuesta en la demo es "eso lo haces tú con un CSV" sin más ayuda, cuenta con perder varias tardes — y con errores en el traspaso de bonos o historial.',
+    a: 'Días, no semanas, si el proveedor se implica de verdad. Si la respuesta en la demo es "eso lo haces tú con un CSV" sin más ayuda, cuenta con perder varias tardes, y con errores en el traspaso de bonos o historial.',
   },
   {
     q: '¿Vale la pena mirar varias fuentes de reseñas o con una basta?',
-    a: 'Merece la pena cruzar al menos dos (Capterra y G2, por ejemplo). Un mismo software puede tener puntuación alta en volumen de reseñas y, a la vez, una nota baja específica en "relación calidad-precio" — ese matiz solo se ve comparando fuentes.',
+    a: 'Merece la pena cruzar al menos dos (Capterra y G2, por ejemplo). Un mismo software puede tener puntuación alta en volumen de reseñas y, a la vez, una nota baja específica en "relación calidad-precio": ese matiz solo se ve comparando fuentes.',
   },
 ];
 
@@ -89,10 +89,10 @@ export default function ChecklistSoftwarePage() {
       <ArticleShell
         slug={GUIA.slug}
         title="Cómo elegir el software de tu estudio de yoga o pilates: checklist"
-        intro="Cambiar de software una vez ya duele. Cambiarlo dos veces por no haber preguntado lo correcto en la demo, duele el doble. Esto es lo que ya han encontrado miles de reseñas públicas — antes de que tengas que descubrirlo tú."
+        intro="Cambiar de software una vez ya duele. Cambiarlo dos veces por no haber preguntado lo correcto en la demo, duele el doble. Esto es lo que ya han encontrado miles de reseñas públicas, antes de que tengas que descubrirlo tú."
         readTime={`${GUIA.lectura} min de lectura`}
         toc={TOC}
-        cta={{ titulo: 'Sin permanencia y con ayuda para traer tus datos', texto: 'Tentare no ata con contrato anual ni cobra comisión sobre tus cobros. Y si te vas, tus datos son tuyos — los exportas cuando quieras.' }}
+        cta={{ titulo: 'Sin permanencia y con ayuda para traer tus datos', texto: 'Tentare no ata con contrato anual ni cobra comisión sobre tus cobros. Y si te vas, tus datos son tuyos: los exportas cuando quieras.' }}
       >
         <section aria-label="En resumen"><p className="art-lead">
           Elegir el software de tu estudio no es como elegir una app de notas: tus reservas, tus cobros y el historial de tus clientes van a vivir ahí, normalmente durante años. Antes de pedir una demo, merece la pena leer lo que miles de propietarios ya han escrito sobre sus propios errores.
@@ -103,12 +103,12 @@ export default function ChecklistSoftwarePage() {
 
         <h2 id="s1">Por qué esta decisión pesa más de lo que parece</h2>
         <p>
-          No es solo el precio mensual. Es la migración si te vas, el bloqueo si el contrato es anual, y la letra pequeña de qué pasa con tus datos y tus cobros si algún día decides cambiar. Un error aquí no se corrige en un mes — se arrastra durante todo el contrato.
+          No es solo el precio mensual. Es la migración si te vas, el bloqueo si el contrato es anual, y la letra pequeña de qué pasa con tus datos y tus cobros si algún día decides cambiar. Un error aquí no se corrige en un mes: se arrastra durante todo el contrato.
         </p>
 
         <h2 id="s2">Lo que dicen miles de reseñas reales, no el argumentario de ventas</h2>
         <p>
-          Cruzando reseñas públicas en Capterra y G2, los temas que más se repiten en 2026 no son sobre funcionalidades que faltan — son sobre el contrato: presión para firmar anual, subidas de precio sin nueva funcionalidad, y fricción para cancelar, según recoge un análisis de reseñas de{' '}
+          Cruzando reseñas públicas en Capterra y G2, los temas que más se repiten en 2026 no son sobre funcionalidades que faltan, sino sobre el contrato: presión para firmar anual, subidas de precio sin nueva funcionalidad, y fricción para cancelar, según recoge un análisis de reseñas de{' '}
           <a href="https://vibefam.com/capterra-vs-g2-vs-software-advice-for-boutique-studios-2026/" target="_blank" rel="noopener noreferrer nofollow">Vibefam</a>
           . Varios propietarios de estudios de yoga citan concretamente contratos con permanencia de 1.200$ al año y procesos de venta agresivos como su principal queja.
         </p>
@@ -129,7 +129,7 @@ export default function ChecklistSoftwarePage() {
         />
 
         <Callout title="La idea clave">
-          El problema número uno que reportan los propietarios reales no es &quot;le falta una función&quot;. Es el contrato: cuánto tarda en subir el precio, y qué tan difícil es salir. Pregunta eso ANTES de preguntar por funcionalidades — casi todas las plataformas grandes ya las tienen todas.
+          El problema número uno que reportan los propietarios reales no es &quot;le falta una función&quot;. Es el contrato: cuánto tarda en subir el precio, y qué tan difícil es salir. Pregunta eso ANTES de preguntar por funcionalidades: casi todas las plataformas grandes ya las tienen todas.
         </Callout>
 
         <h2 id="criterios">10 criterios para elegir software para un estudio de yoga o pilates</h2>
@@ -168,7 +168,7 @@ export default function ChecklistSoftwarePage() {
           eyebrow="Si ves esto, para y pregunta más"
           items={[
             <>Solo ofrecen contrato anual, sin ninguna opción de mes a mes aunque sea más cara.</>,
-            <>El precio &quot;no se puede decir&quot; sin hablar antes con ventas — para funciones básicas de gestión, no debería hacer falta.</>,
+            <>El precio &quot;no se puede decir&quot; sin hablar antes con ventas: para funciones básicas de gestión, no debería hacer falta.</>,
             <>No hay periodo de prueba real, solo una demo grabada o guiada por comercial.</>,
             <>La migración de datos &quot;la haces tú&quot; sin ningún acompañamiento ni checklist.</>,
           ]}
@@ -179,7 +179,7 @@ export default function ChecklistSoftwarePage() {
           eyebrow="Resumen para llevar a la demo"
           items={[
             <>Lee reseñas de AL MENOS dos fuentes (Capterra + G2) antes de la primera llamada.</>,
-            <>Lleva las 6 preguntas de la sección anterior por escrito — no confíes en la memoria durante la demo.</>,
+            <>Lleva las 6 preguntas de la sección anterior por escrito: no confíes en la memoria durante la demo.</>,
             <>Pide la cláusula de cancelación por escrito, no un resumen de palabra.</>,
             <>Pregunta específicamente por el caso que más dolor te da hoy (sustituciones, cobros, lista de espera) y pide que te lo enseñen en vivo.</>,
           ]}

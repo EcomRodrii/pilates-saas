@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs GesYoga',
-    description: 'Precio y funciones — comparados con lo que consta en la web pública de GesYoga.',
+    description: 'Precio y funciones, comparados con lo que consta en la web pública de GesYoga.',
     url: urlDe(PATH),
   },
 };

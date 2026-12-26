@@ -20,15 +20,14 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Vacantes</h2>
       <p>
-        Al revés: publicas lo que necesitas —especialidad, horario, tipo de colaboración y remuneración— y que te
+        Al revés: publicas lo que necesitas (especialidad, horario, tipo de colaboración y remuneración) y que te
         encuentren a ti. Sirve
         cuando no es una sustitución de un día sino una plaza que quieres cubrir.
       </p>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Favoritas y mensajes</h2>
       <p style={{ margin: 0 }}>
-        Guardas a quien te encaja aunque hoy no la necesites —la lista de a quién llamar el día que te haga
-        falta— y hablas con ella desde aquí, sin dar tu teléfono personal.
+        Guardas a quien te encaja aunque hoy no la necesites (la lista de a quién llamar el día que te haga falta) y hablas con ella desde aquí, sin dar tu teléfono personal.
       </p>
 
       <AyudaResultado>

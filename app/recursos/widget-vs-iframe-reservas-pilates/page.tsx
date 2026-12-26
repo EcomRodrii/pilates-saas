@@ -85,7 +85,7 @@ export default function WidgetVsIframePage() {
         intro="¿Tu botón de «Reserva aquí» lleva a los clientes fuera de tu web justo cuando están a punto de confirmar la clase? El método que elijas determina directamente cuántas de esos clientes potenciales llegan al final del proceso sin abandonar."
         readTime={`${GUIA.lectura} min de lectura`}
         toc={TOC}
-        cta={{ titulo: 'El widget nativo, sin montarlo tú a mano', texto: 'Tentare gestiona pagos, bonos, cancelaciones, lista de espera y recordatorios desde el mismo widget — sin iframe y con tu marca en todo momento.' }}
+        cta={{ titulo: 'El widget nativo, sin montarlo tú a mano', texto: 'Tentare gestiona pagos, bonos, cancelaciones, lista de espera y recordatorios desde el mismo widget, sin iframe y con tu marca en todo momento.' }}
       >
         <section aria-label="En resumen">
           <p className="art-lead">Hay tres formas de poner las reservas en tu web: un enlace que lleva a otra plataforma (lo más rápido y lo que más clientes pierde), un iframe y un widget. Para la mayoría de los estudios conviene el widget: en WordPress se instala con un plugin o un bloque, y en Wix, Squarespace o Webflow se pega el código del proveedor.</p>

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs Bonsai',
-    description: 'Precio, permanencia, comisiones y app con tu marca — comparados con lo que consta en la web pública de Bonsai.',
+    description: 'Precio, permanencia, comisiones y app con tu marca, comparados con lo que consta en la web pública de Bonsai.',
     url: urlDe(PATH),
   },
 };

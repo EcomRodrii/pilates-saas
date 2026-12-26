@@ -85,7 +85,7 @@ export default function ReservasEnTuWebPage() {
       <ArticleShell
         slug={GUIA.slug}
         title={TITLE}
-        intro="El cliente llega a tu web, pulsa «Reservar» y aparece en una pantalla con otro logo y otro diseño. No sabe si sigue en tu web o no. La mayoría cierra esa ventana y no vuelve — y eso no es un problema de diseño, es una fuga de confianza."
+        intro="El cliente llega a tu web, pulsa «Reservar» y aparece en una pantalla con otro logo y otro diseño. No sabe si sigue en tu web o no. La mayoría cierra esa ventana y no vuelve, y eso no es un problema de diseño, es una fuga de confianza."
         readTime={`${GUIA.lectura} min de lectura`}
         toc={TOC}
         cta={{ titulo: 'Un sistema de reservas dentro de tu web, esta semana', texto: `Sin código complejo y con tu marca. ${GRATIS_CON_LIMITES}, sin permanencia.` }}

@@ -49,7 +49,7 @@ const PILLARS = [
   },
   {
     title: 'Pagos que no tocan tu servidor',
-    body: 'Los cobros se procesan con Stripe. Tentare no almacena los números de tarjeta de tus clientes — los gestiona el proveedor de pagos certificado.',
+    body: 'Los cobros se procesan con Stripe. Tentare no almacena los números de tarjeta de tus clientes: los gestiona el proveedor de pagos certificado.',
   },
   {
     title: 'Copias de seguridad',

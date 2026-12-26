@@ -26,7 +26,7 @@ export default function Contenido() {
       <p>
         Podríamos haber puesto un nivel del 1 al 3 en su ficha, pero eso da por hecho que tus clases se ordenan
         de menor a mayor. En un estudio real conviven <strong>Máquina, Suelo, Gyrotonic y Yoga</strong> además de
-        gentil, intermedio y avanzado — y «autorizada a Gyrotonic» no es un escalón por encima de «autorizada a
+        gentil, intermedio y avanzado, y «autorizada a Gyrotonic» no es un escalón por encima de «autorizada a
         Suelo».
       </p>
       <p>
@@ -44,7 +44,7 @@ export default function Contenido() {
       <h2 style={h2}>La regla vale también en mostrador</h2>
       <p>
         No es solo para la app: si intentas apuntar tú a alguien sin autorizar, Tentare te lo dice y no la
-        apunta. Es a propósito — si recepción pudiera saltársela, creerías que la regla se cumple mientras la
+        apunta. Es a propósito: si recepción pudiera saltársela, creerías que la regla se cumple mientras la
         mitad de las reservas la esquivan. Para dejarla entrar, autorízala en su ficha y vuelve a apuntarla; así
         además queda constancia de quién lo decidió.
       </p>
@@ -58,8 +58,7 @@ export default function Contenido() {
 
       <AyudaResultado>
         Esto no sustituye a{' '}
-        <Link href="/ayuda/reservas/reglas-de-reserva-por-clase" style={enlace}>las reglas de reserva</Link> —
-        antelación, plan obligatorio o aprobación manual—: se suma a ellas. Una clase puede pedir autorización y
+        <Link href="/ayuda/reservas/reglas-de-reserva-por-clase" style={enlace}>las reglas de reserva</Link> (antelación, plan obligatorio o aprobación manual): se suma a ellas. Una clase puede pedir autorización y
         además exigir bono activo.
       </AyudaResultado>
     </>

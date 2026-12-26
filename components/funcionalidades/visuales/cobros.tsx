@@ -9,7 +9,7 @@ import { PanelClaro, PanelOscuro } from './comunes';
 
 const PASOS = [
   { d: 'Día 1', t: 'Se cobra con la tarjeta guardada', estado: 'ok' as const, aviso: 'Si falla, el cliente recibe un aviso informativo' },
-  { d: 'Día 3', t: 'Primer reintento', estado: 'retry' as const, aviso: 'Sin aviso — para no hacer ruido con algo que suele arreglarse solo' },
+  { d: 'Día 3', t: 'Primer reintento', estado: 'retry' as const, aviso: 'Sin aviso, para no hacer ruido con algo que suele arreglarse solo' },
   { d: 'Día 7', t: 'Segundo y último reintento', estado: 'retry' as const, aviso: 'Sin aviso' },
   { d: 'Después', t: 'El recibo queda como fallido', estado: 'fail' as const, aviso: 'Aviso al cliente y aviso al estudio: aquí ya hace falta una persona' },
 ];

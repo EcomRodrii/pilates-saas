@@ -196,7 +196,7 @@ const articulo: Articulo = {
     },
     {
       q: '¿Qué alternativa a bsport tiene app con la marca del estudio?',
-      a: 'Tentare (tu marca completa —nombre, icono, logo y colores— en todos los planes), TIMP (en todos sus planes) y ViDay (en todos sus planes). Momence y Mindbody ofrecen apps de marca como opción o complemento. Si la necesitas en App Store y Google Play, pregúntalo: la de Tentare en App Store lleva su nombre; la que lleva el tuyo se instala desde el navegador.',
+      a: 'Tentare (tu marca completa en todos los planes: nombre, icono, logo y colores), TIMP (en todos sus planes) y ViDay (en todos sus planes). Momence y Mindbody ofrecen apps de marca como opción o complemento. Si la necesitas en App Store y Google Play, pregúntalo: la de Tentare en App Store lleva su nombre; la que lleva el tuyo se instala desde el navegador.',
     },
     {
       q: '¿Pierdo mis datos si me voy de bsport?',

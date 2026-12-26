@@ -13,7 +13,7 @@ export default function Contenido() {
 
       <p>
         Cada línea trae la fecha, a quién iba (propietario, instructor o cliente), de qué era el aviso y por dónde
-        salió —en la app, push o email—.
+        salió (en la app, push o email).
         Un mismo aviso puede ir por varios canales y que uno funcione y otro no: por eso el resultado se ve{' '}
         <strong>por canal</strong>, no como un «enviado» global que no distingue.
       </p>
@@ -22,8 +22,7 @@ export default function Contenido() {
         dirección que no existe, móvil sin avisos activados. Con eso ya sabes si el problema es tuyo, suyo o de nadie.
       </p>
       <p>
-        Y hay un botón de <strong>Reintentar</strong>. Si vuelve a fallar te lo dice, en vez de quedarse callado —
-        un reintento silencioso es indistinguible de un botón que no hace nada.
+        Y hay un botón de <strong>Reintentar</strong>. Si vuelve a fallar te lo dice, en vez de quedarse callado:         un reintento silencioso es indistinguible de un botón que no hace nada.
       </p>
 
       <AyudaResultado>
