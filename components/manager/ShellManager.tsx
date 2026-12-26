@@ -63,7 +63,11 @@ let saliendo = false;
 
 function irAlLogin() {
   const login = `/login?destino=${encodeURIComponent(aqui())}`;
-  void callarSinSesion().finally(() => window.location.replace(login));
+  saliendo = true;
+  // La sesión que ya no vale se quita de este dispositivo: con una cuenta borrada, auth la deja guardada y el login, al
+  // verla, devolvía aquí una y otra vez.
+  const quitarla = Promise.allSettled([callarSinSesion(), supabase.auth.signOut({ scope: 'local' })]);
+  void Promise.race([quitarla, new Promise((ok) => setTimeout(ok, 3_000))]).then(() => window.location.replace(login));
 }
 function irAlSegundoPaso(activar: boolean) {
   window.location.replace(`/verificar-acceso?${activar ? 'activar=1&' : ''}volver=${encodeURIComponent(aqui())}`);

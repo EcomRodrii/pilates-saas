@@ -7,6 +7,7 @@
 // estudio (decisión del fundador, 14-sep-2026: la instructora nunca cancela,
 // pide la baja). Aquí solo se traduce lo que ya ha pasado a lo que ve ella.
 
+import type { Plataforma } from '../plataformas/catalogo.ts';
 import { revisionReciente, type RevisionVista } from './baja-instructora.ts';
 import { diaISO } from './formato.ts';
 

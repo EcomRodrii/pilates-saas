@@ -21,6 +21,7 @@ import { useParams, usePathname } from 'next/navigation';
 // comprimidos en el camino crítico, anulando la carga diferida de Sentry.
 import { capturarExcepcion } from '@/lib/sentry-cliente';
 import { Icono } from '@/components/student/ui/Icono';
+import { esErrorDeVersion } from '@/lib/student/error-de-version';
 import { useRecargaPorVersion } from '@/lib/student/usar-recarga-por-version';
 
 export function PantallaErrorPortal({ error, onReintentar, operacion }: {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolverSesionStaffConPaso, verificarUsuarioSupabase } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { errorInterno } from '@/lib/errores-servidor';
 import { resolverDestinoPostLogin, resolverAccesoPorProducto, type Producto } from '@/lib/network/routing-post-login';
 
 // Único punto de decisión de "a dónde mando a esta cuenta tras iniciar

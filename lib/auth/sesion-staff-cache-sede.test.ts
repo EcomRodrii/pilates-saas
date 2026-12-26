@@ -144,3 +144,11 @@ test('sin ningún estudio, leído bien, es «no pasa» y no un fallo', async () 
   propios = [];
   assert.equal(await resolverSesionStaffConPaso(peticion(), { lanzaSiNoSeLeyo: true }), null);
 });
+
+test('«a dónde va»: sin poder leerlo contesta 503, no «no tienes estudio»', async () => {
+  const { GET } = await import('../../app/api/auth/destino-post-login/route.ts');
+  fichas = [INVITA]; elegida = 'studio-propio'; fallaElegida = true;
+  const res = await GET(peticion());
+  assert.equal(res.status, 503);
+  assert.match(((await res.json()) as { error: string }).error, /Vuelve a intentarlo/);
+});
