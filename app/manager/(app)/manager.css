@@ -1146,7 +1146,7 @@ html[data-teclado] .gm-renglon:focus-within { box-shadow: inset 0 0 0 2px var(--
 
 .gm-anadir { display: grid; margin: 0 var(--gm-margen) 1.5rem; }
 .gm-anadir-hoja { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding-top: 0.25rem; }
-.gm-anadir-lista { list-style: none; margin: 0; padding: 0 0 calc(env(safe-area-inset-bottom) + 1rem); overflow-y: auto; overscroll-behavior: contain; }
+.gm-anadir-lista { list-style: none; margin: 0; padding: 0 0 calc(env(safe-area-inset-bottom) + 1rem + var(--gm-teclado, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 .gm-anadir-lista .gm-fila { min-height: 3.75rem; padding: 0.5rem var(--gm-margen); }
 /* A quien no se puede apuntar se le apaga el nombre; el motivo se lee igual de bien. */
 .gm-anadir-lista .gm-fila:disabled :is(.gm-iniciales, .gm-fila-titulo) { opacity: 0.55; }

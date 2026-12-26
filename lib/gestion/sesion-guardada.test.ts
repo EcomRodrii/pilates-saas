@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AuthClient } from '@supabase/auth-js';
+import { AuthClient, AuthRefreshDiscardedError } from '@supabase/auth-js';
 import { leerGuardada, noContesta } from './sesion-guardada.ts';
 
 // Con la librería de verdad y dos «pestañas» sobre el mismo almacén: lo que falla aquí es cómo se entiende lo que ella
@@ -48,6 +48,25 @@ test('otra pestaña renueva a la vez: se queda con la sesión que ella guardó, 
   assert.equal(d.guardada()?.refresh_token, 'r-2');
 });
 
+test('el servidor rechaza esta renovación cuando otra pestaña ya guardó la suya: vale la de la otra', async () => {
+  for (const [status, code] of [[429, 'over_request_rate_limit'], [400, 'refresh_token_not_found']] as const) {
+    const d = dispositivo(sesion(1, -60));
+    const auth = d.pestana(() => { d.datos.set(CLAVE, JSON.stringify(sesion(2, 3600))); return json({ code, message: 'no' }, status); });
+    const leida = await leerGuardada(auth);
+    assert.ok(leida && leida !== 'no-se-sabe', `con un ${status}`);
+    assert.equal(leida.refresh_token, 'r-2');
+  }
+});
+
+test('si no paran de cambiarla, no se sabe: ni se da por cerrada ni se queda dando vueltas', async () => {
+  const d = dispositivo(sesion(1, -60));
+  let n = 1;
+  const auth = d.pestana(() => { d.datos.set(CLAVE, JSON.stringify(sesion(++n, -60))); return json(sesion(99, 3600)); });
+  assert.equal(await leerGuardada(auth), 'no-se-sabe');
+  assert.equal(d.guardada()?.refresh_token, `r-${n}`);
+  assert.equal(n, 4);
+});
+
 test('si otra pestaña cierra la sesión mientras esta renueva, no hay sesión', async () => {
   const d = dispositivo(sesion(1, -60));
   const auth = d.pestana(() => { d.datos.delete(CLAVE); return json(sesion(3, 3600)); });
@@ -89,6 +108,7 @@ test('sin nada guardado no hay sesión, y con una vigente no se pregunta a nadie
 test('quién es, según auth: solo una negativa clara es «nadie»', () => {
   assert.equal(noContesta({ status: 429 }), true);
   assert.equal(noContesta({ status: 500 }), true);
+  assert.equal(noContesta(new AuthRefreshDiscardedError()), true);
   for (const status of [400, 401, 403]) assert.equal(noContesta({ status }), false);
   assert.equal(noContesta(null), false);
 });

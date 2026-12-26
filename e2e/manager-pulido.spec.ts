@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect, type Locator, type Page, type Route } from '@playwright/test';
 import { capacidades, clase, json, montar, STORAGE_KEY, STUDIO, UID } from './manager-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -74,8 +74,14 @@ test('cada pantalla llena el alto y es opaca', async ({ page }) => {
   }
 });
 
+/** «Nuevo cliente» necesita saber qué pide el estudio: sin eso avisa arriba, y el aviso mueve los campos. */
+const sembrarAlta = (page: Page) =>
+  page.route((u) => u.pathname === '/api/gestion/cliente', (r) => json(r, { pideApellidos: false, pideMayoriaDeEdad: false }));
+const queLlegue = (hoja: Locator) => hoja.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+
 test('«Nuevo cliente»: el campo ya está en su sitio al recibir el foco, y lo escrito no se pierde', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
+  await sembrarAlta(page);
   await page.addInitScript(() => {
     const w = window as unknown as { focos: Array<{ arriba: number; abajo: number; nombre: string | null }> };
     w.focos = [];
@@ -99,7 +105,8 @@ test('«Nuevo cliente»: el campo ya está en su sitio al recibir el foco, y lo 
   expect(focos[0].abajo).toBeLessThan(844 - 380);
 
   // Sube igual que las demás, y acaba donde estaba al enfocarla.
-  await hoja.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
+  expect(await hoja.evaluate((d) => getComputedStyle(d).animationName)).toBe('gm-hoja-entra');
+  await queLlegue(hoja);
   expect(Math.abs((await nombre.boundingBox())!.y - focos[0].arriba)).toBeLessThan(2);
 
   await nombre.fill('María');
@@ -114,11 +121,13 @@ test('«Nuevo cliente»: el campo ya está en su sitio al recibir el foco, y lo 
 
 test('una hoja que no cabe se desliza: no se come filas, y con el teclado abierto se llega a la última', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
+  await sembrarAlta(page);
   await page.setViewportSize({ width: 390, height: 340 });
   await page.goto('/manager/clientes');
   await page.getByRole('button', { name: 'Nuevo cliente' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Nuevo cliente' });
   await expect(hoja.getByRole('textbox', { name: 'Nombre' })).toBeFocused();
+  await queLlegue(hoja);
   const formulario = hoja.locator('form');
   expect(await formulario.evaluate((f) => f.scrollHeight - f.clientHeight)).toBeGreaterThan(0);
   const comido = await formulario.locator('.gm-grupo').evaluateAll((gs) => gs.map((g) => g.scrollHeight - g.clientHeight));

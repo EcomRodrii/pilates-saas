@@ -220,7 +220,7 @@ function SalirDelKiosco({ marca, abierta, alCerrar }: { marca: MarcaKiosco; abie
           <p>Las 4 cifras que elegiste al encenderlo.</p>
           <CasillasPin nombre="PIN" oculto primero valor={pin} alCambiar={(texto) => void escribir(texto)} />
           {error && <p role="alert" data-error>{error}</p>}
-          <button type="button" className="gm-enlace" onClick={() => setOlvidado(true)}>No sé el PIN</button>
+          <button type="button" className="gm-enlace" onClick={() => { setPin(''); setOlvidado(true); }}>No sé el PIN</button>
         </div>
       </HojaCompleta>
       <ConfirmarSalida

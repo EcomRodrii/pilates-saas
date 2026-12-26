@@ -5,20 +5,21 @@ import { isAuthRefreshDiscardedError, isAuthRetryableFetchError, type AuthClient
 
 type Auth = Pick<InstanceType<typeof AuthClient>, 'getSession'>;
 
-/** Las veces que se relee si otra pestaña renueva justo a la vez. Con una basta; más seguidas, se prueba después. */
+/** Las veces que se relee si algo falla justo al renovar. Con una basta; más seguidas, se prueba después. */
 const RELECTURAS = 3;
 
 /**
  * ⚠️ Con el token caducado, auth contesta `null` también cuando la sesión sigue guardada y vale:
  * - sin red (como en `lib/auth-context.tsx`);
- * - si otra pestaña la renovó a la vez: tira la suya, y la buena ya está en el dispositivo. Se vuelve a leer.
+ * - si otra pestaña la renovó a la vez, tanto si tira la suya como si el servidor se la rechaza: la buena ya está en el
+ *   dispositivo. Se vuelve a leer; si era un «no» de verdad, la librería ya la ha borrado y la segunda vez sale vacía.
  */
 export async function leerGuardada(auth: Auth): Promise<Session | null | 'no-se-sabe'> {
   for (let i = 0; i < RELECTURAS; i++) {
     const { data: { session }, error } = await auth.getSession();
     if (session) return session;
+    if (!error) return null;
     if (isAuthRetryableFetchError(error)) return 'no-se-sabe';
-    if (!isAuthRefreshDiscardedError(error)) return null;
   }
   return 'no-se-sabe';
 }

@@ -7,6 +7,7 @@
 import { Component, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { UMBRAL_TECLADO_PX } from '@/lib/asistente/teclado';
 
 /** Mientras la hoja se va, se queda como estaba: lo que la abrió ya no existe y se vería vacía. */
 class Quieto extends Component<{ vivo: boolean; children: ReactNode }> {
@@ -47,7 +48,10 @@ function Dialogo({ abierta, forma, corta, etiqueta, alCerrar, children }: {
   useEffect(() => {
     const vista = window.visualViewport;
     if (!abierta || !vista) return;
-    const medir = () => ref.current?.style.setProperty('--gm-teclado', `${Math.max(0, Math.round(document.documentElement.clientHeight - vista.height * vista.scale))}px`);
+    const medir = () => {
+      const tapado = Math.round(document.documentElement.clientHeight - vista.height * vista.scale);
+      ref.current?.style.setProperty('--gm-teclado', `${tapado < UMBRAL_TECLADO_PX ? 0 : tapado}px`);
+    };
     medir();
     vista.addEventListener('resize', medir);
     return () => vista.removeEventListener('resize', medir);
