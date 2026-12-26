@@ -88,6 +88,148 @@ test.describe('Sin ?alta=nueva, el alta de siempre', () => {
   });
 });
 
+/** Del código en adelante: la sesión, el estudio y el segundo correo, contados. */
+async function montarConSesion(page: Page, opts: { primerIntentoFalla: boolean }) {
+  const cuentas = { estudios: 0, correos: 0 };
+  await page.route('**/api/auth/otp/verificar', (route) =>
+    json(route, { ok: true, session: { access_token: JWT_DE_MENTIRA, refresh_token: 'tok-refresco' } }));
+  await page.route('**/auth/v1/token**', (route) => json(route, {
+    access_token: JWT_DE_MENTIRA, refresh_token: 'tok-refresco', token_type: 'bearer', expires_in: 31536000, user: USUARIO,
+  }));
+  await page.route('**/auth/v1/user**', (route) => json(route, USUARIO));
+  await page.route('**/rest/v1/**', (route) => json(route, []));
+  await page.route('**/rest/v1/rpc/slug_estudio_disponible', (route) => json(route, true));
+  await page.route('**/rest/v1/studios**', (route) => {
+    if (route.request().method() !== 'POST') return json(route, []);
+    cuentas.estudios += 1;
+    // Un error que `dbCreateStudio` NO reintenta por dentro: falla a la primera.
+    if (opts.primerIntentoFalla && cuentas.estudios === 1) {
+      return json(route, { code: '55000', message: 'object not in prerequisite state' }, 500);
+    }
+    return json(route, [{ id: 's1', slug: 'estudio-alba' }], 201);
+  });
+  await page.route('**/api/alta/estudio-creado', (route) => { cuentas.correos += 1; return json(route, { ok: true, enviado: true }); });
+  return cuentas;
+}
+
+/** Retiene el JavaScript de la página: hasta soltarlo, lo que hay es el HTML del servidor. */
+async function retenerJs(page: Page) {
+  let soltar = () => {};
+  const puerta = new Promise<void>((ok) => { soltar = ok; });
+  await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => { await puerta; await route.continue(); });
+  return () => soltar();
+}
+
+async function escribirSinReact(page: Page) {
+  await nombre(page).fill('Estudio Alba');
+  await email(page).fill('prueba-tentare@example.com');
+  await contrasena(page).fill('mi perro come peras');
+  // Aún sin React: la dirección prevista no se ha movido.
+  await expect(page.getByTestId('direccion-prevista')).not.toContainText('estudio-alba');
+}
+
+async function sigueTodo(page: Page) {
+  // La dirección sale del estado: si cambia, React tiene lo escrito.
+  await expect(page.getByTestId('direccion-prevista')).toHaveText('tentare.app/portal/estudio-alba', { timeout: 20_000 });
+  await expect(nombre(page)).toHaveValue('Estudio Alba');
+  await expect(email(page)).toHaveValue('prueba-tentare@example.com');
+  await expect(contrasena(page)).toHaveValue('mi perro come peras');
+  await expect(crear(page)).toBeEnabled();
+  await expect(page.getByText('La página está tardando')).toHaveCount(0);
+}
+
+test.describe('Con el móvil lento, antes de que la página responda', () => {
+  test('lo escrito antes de que React tome el control no se borra', async ({ page }) => {
+    await silenciarApi(page);
+    const soltar = await retenerJs(page);
+    await page.goto(ALTA, { waitUntil: 'commit' });
+    await escribirSinReact(page);
+    soltar();
+    await sigueTodo(page);
+  });
+
+  for (const [como, pulsar] of [
+    ['el botón', (page: Page) => crear(page).click({ force: true })],
+    ['Intro en el teclado', (page: Page) => contrasena(page).press('Enter')],
+  ] as const) {
+    test(`pulsar ${como} antes de tiempo no recarga ni borra nada`, async ({ page }) => {
+      await silenciarApi(page);
+      const soltar = await retenerJs(page);
+      await page.goto(`${ALTA}&desde=hero`, { waitUntil: 'commit' });
+      await escribirSinReact(page);
+      // Una recarga se llevaría esta marca.
+      await page.evaluate(() => { (window as unknown as { sinRecarga?: boolean }).sinRecarga = true; });
+      await expect(crear(page)).toBeDisabled();
+      await pulsar(page);
+      soltar();
+      await sigueTodo(page);
+      expect(await page.evaluate(() => (window as unknown as { sinRecarga?: boolean }).sinRecarga)).toBe(true);
+    });
+  }
+  test('seguir escribiendo mientras la página arranca no se come nada', async ({ page }) => {
+    await silenciarApi(page);
+    const soltar = await retenerJs(page);
+    await page.goto(ALTA, { waitUntil: 'commit' });
+    await nombre(page).fill('Estudio Alba');
+    await email(page).fill('prueba-tentare@example.com');
+    await contrasena(page).pressSequentially('mi perro ');
+    soltar();
+    await contrasena(page).pressSequentially('come peras', { delay: 120 });
+    await sigueTodo(page);
+  });
+
+  test('sin red al enviar lo escrito antes: lo dice, lo conserva y deja reintentar', async ({ page }) => {
+    await silenciarApi(page);
+    let intentos = 0;
+    await page.route('**/auth/v1/signup**', (route) => {
+      intentos += 1;
+      return intentos === 1 ? route.abort('failed') : json(route, ALTA_PENDIENTE);
+    });
+    const soltar = await retenerJs(page);
+    await page.goto(ALTA, { waitUntil: 'commit' });
+    await escribirSinReact(page);
+    soltar();
+    await sigueTodo(page);
+    await crear(page).click();
+    await expect(page.getByText(/Revisa tu conexión/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toHaveCount(0);
+    await expect(contrasena(page)).toHaveValue('mi perro come peras');
+    await crear(page).click();
+    await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible();
+    expect(intentos).toBe(2);
+  });
+
+  test('de lo escrito antes de tiempo al estudio creado, pasando por el código', async ({ page }) => {
+    await silenciarApi(page);
+    let enviado: unknown;
+    await page.route('**/auth/v1/signup**', (route) => { enviado = route.request().postDataJSON(); return json(route, ALTA_PENDIENTE); });
+    const soltar = await retenerJs(page);
+    await page.goto(ALTA, { waitUntil: 'commit' });
+    await escribirSinReact(page);
+    soltar();
+    await sigueTodo(page);
+    await crear(page).click();
+    await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible();
+    const cuentas = await montarConSesion(page, { primerIntentoFalla: false });
+    await page.getByRole('textbox', { name: 'Dígito 1 de 6' }).fill('123456');
+    await expect(page.getByRole('heading', { name: 'Estudio Alba ya existe' })).toBeVisible({ timeout: 15_000 });
+    expect(enviado).toMatchObject({ email: 'prueba-tentare@example.com', password: 'mi perro come peras' });
+    expect(cuentas.estudios).toBe(1);
+  });
+
+  test('si el JavaScript no llega, lo dice y deja recargar sin perder el origen', async ({ page }) => {
+    test.setTimeout(45_000);
+    await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, (route) => route.abort('failed'));
+    await page.goto(`${ALTA}&desde=hero`);
+    await expect(crear(page)).toBeDisabled();
+    const recargar = page.getByRole('link', { name: 'recárgala' });
+    await expect(recargar).toBeVisible({ timeout: 25_000 });
+    const recarga = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('desde=hero'));
+    await recargar.click();
+    await recarga;
+  });
+});
+
 test.describe('Validación en línea, campo a campo', () => {
   test('al salir de cada campo dice qué falta, y mientras escribe se corrige solo', async ({ page }) => {
     let altas = 0;
@@ -320,29 +462,6 @@ test.describe('El código y el estudio', () => {
     await rellenarTodo(page);
     await crear(page).click();
     await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible();
-  }
-
-  async function montarConSesion(page: Page, opts: { primerIntentoFalla: boolean }) {
-    const cuentas = { estudios: 0, correos: 0 };
-    await page.route('**/api/auth/otp/verificar', (route) =>
-      json(route, { ok: true, session: { access_token: JWT_DE_MENTIRA, refresh_token: 'tok-refresco' } }));
-    await page.route('**/auth/v1/token**', (route) => json(route, {
-      access_token: JWT_DE_MENTIRA, refresh_token: 'tok-refresco', token_type: 'bearer', expires_in: 31536000, user: USUARIO,
-    }));
-    await page.route('**/auth/v1/user**', (route) => json(route, USUARIO));
-    await page.route('**/rest/v1/**', (route) => json(route, []));
-    await page.route('**/rest/v1/rpc/slug_estudio_disponible', (route) => json(route, true));
-    await page.route('**/rest/v1/studios**', (route) => {
-      if (route.request().method() !== 'POST') return json(route, []);
-      cuentas.estudios += 1;
-      // Un error que `dbCreateStudio` NO reintenta por dentro: falla a la primera.
-      if (opts.primerIntentoFalla && cuentas.estudios === 1) {
-        return json(route, { code: '55000', message: 'object not in prerequisite state' }, 500);
-      }
-      return json(route, [{ id: 's1', slug: 'estudio-alba' }], 201);
-    });
-    await page.route('**/api/alta/estudio-creado', (route) => { cuentas.correos += 1; return json(route, { ok: true, enviado: true }); });
-    return cuentas;
   }
 
   test('código erróneo: lo dice, deja reintentar y no monta nada', async ({ page }) => {
