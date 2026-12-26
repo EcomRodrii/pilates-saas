@@ -34,7 +34,7 @@ import { useAhoraMs } from '@/lib/student/use-ahora';
 import { estaEnCurso, yaTermino } from '@/lib/student/estado-clase';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
 import { Button } from '@/components/student/ui/Button';
-import { cogerPlazaDesdeEspera } from '@/lib/student/reservas-acciones';
+import { cogerPlazaDesdeEspera, puedeCogerPlaza } from '@/lib/student/reservas-acciones';
 import { euros } from '@/lib/student/formato';
 import { ErrorState, OfflineState, Skeleton } from '@/components/student/ui/States';
 import { FilaDato } from '@/components/student/ui/FilaDato';
@@ -93,6 +93,7 @@ export default function FichaClasePage() {
   // I-043: con sitio libre, quien espera y tiene con qué venir puede coger la plaza sin salirse de la lista.
   const [cogiendo, setCogiendo] = useState(false);
   const [avisoPlaza, setAvisoPlaza] = useState<string | null>(null);
+  const [plazaPara, setPlazaPara] = useState<string | null>(null);
   const params = useSearchParams();
   // Al llegar a la ficha:
   //  · `?reservar=1`: abre la «Reserva» (el atajo del horario).
@@ -172,6 +173,14 @@ export default function FichaClasePage() {
   // que gastaría. Un plan puede estar acotado a ciertos tipos, y el servidor lo aplica al reservar.
   const bono = clase ? bonoParaClase(data?.bonos ?? [], clase.tipoClaseId) : null;
   const enEsperaId = disp === 'lista-espera' ? (data?.reservas ?? []).find((r) => r.claseId === claseId && r.estado === 'en-espera')?.id ?? null : null;
+  // Lo decide el servidor (suelta sin usar, sitio, orden, plazo): aquí solo se le pregunta cuando hay sitio libre.
+  const mirarPlaza = enEsperaId && !!clase && clase.plazasLibres > 0 ? enEsperaId : null;
+  useEffect(() => {
+    if (!mirarPlaza) return;
+    let vivo = true;
+    void puedeCogerPlaza(estudio.id, mirarPlaza).then((si) => { if (vivo) setPlazaPara(si ? mirarPlaza : null); });
+    return () => { vivo = false; };
+  }, [mirarPlaza, estudio.id]);
   const bonoNoCubre = clase ? tieneBonoQueNoCubre(data?.bonos ?? [], clase.tipoClaseId) : false;
   const aviso = clase ? avisoCancelacion(clase, estudio.politicaCancelacionHoras) : null;
   const favorita = favoritaLocal ?? (clase ? (data?.favoritos.has(clase.tipoClaseId) ?? false) : false);
@@ -461,10 +470,10 @@ export default function FichaClasePage() {
           </Button>
         ) : (
           <>
-          {enEsperaId && !!clase && clase.plazasLibres > 0 && !!bono && (
+          {mirarPlaza && plazaPara === mirarPlaza && (
             <div className="mb-2">
-              <Button full loading={cogiendo} disabled={!online} data-testid="coger-plaza" onClick={() => void cogerPlaza(enEsperaId)}>Coger la plaza libre</Button>
-              <p className="note mt-1">{Number.isFinite(bono.creditosTotales) ? `Gasta una clase de ${bono.nombre}.` : `Entra en ${bono.nombre}.`}</p>
+              <Button full loading={cogiendo} disabled={!online} data-testid="coger-plaza" onClick={() => void cogerPlaza(mirarPlaza)}>Coger la plaza libre</Button>
+              <p className="note mt-1">Gasta tu clase suelta.</p>
               {avisoPlaza && <p role="status" className="note note--warn mt-1">{avisoPlaza}</p>}
             </div>
           )}

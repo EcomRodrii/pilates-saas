@@ -59,7 +59,7 @@ export async function reevaluarEsperaDeSocia(
 
 type Admin = SupabaseClient;
 
-async function tieneSueltaSinUsar(admin: Admin, p: { studioId: string; socioId: string }): Promise<boolean> {
+export async function tieneSueltaSinUsar(admin: Admin, p: { studioId: string; socioId: string }): Promise<boolean> {
   const { data, error } = await admin.from('suscripciones')
     .select('sesiones_restantes, fecha_fin, planes_tarifa!inner(tipo, sesiones)')
     .eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'ACTIVA').gt('sesiones_restantes', 0);

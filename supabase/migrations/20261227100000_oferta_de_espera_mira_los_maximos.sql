@@ -14,7 +14,12 @@ begin
   execute replace(v_def, v_ancla, v_ancla || '
 
     -- Antes de OFRECER (la subida directa ya los mira abajo). Sin gastar nada: la recuperación se consume al aceptar.
-    if coalesce(p_plazo_minutos, 0) > 0 then
+    -- Un bono de respaldo paga lo que la cuota no puede, así que con él sí se ofrece (como al aceptar).
+    if coalesce(p_plazo_minutos, 0) > 0
+       and public.bono_de_respaldo(p_studio_id, v_cand.socio_id, v_tipo) is null then
+      if v_exige_plan and public.cuota_de_baja_ese_dia(p_studio_id, v_cand.socio_id, v_tipo, v_inicio) then
+        continue;
+      end if;
       if public.calcular_excede_limite_mensual(p_studio_id, v_cand.socio_id, v_tipo, v_inicio) then
         continue;
       end if;

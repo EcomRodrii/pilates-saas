@@ -156,3 +156,18 @@ export async function cogerPlazaDesdeEspera(
     return { ok: false, error: 'No hemos podido coger la plaza. Comprueba tu conexión y vuelve a intentarlo.' };
   }
 }
+
+/** I-043: ¿se le enseña «Coger la plaza»? Ante cualquier duda, no. */
+export async function puedeCogerPlaza(studioId: string, reservaId: string): Promise<boolean> {
+  try {
+    const auth = await portalAuthHeader();
+    const res = await fetch('/api/public/coger-plaza-espera', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ studioId, reservaId, consultar: true }),
+    });
+    return res.ok && ((await res.json()) as { puede?: boolean }).puede === true;
+  } catch {
+    return false;
+  }
+}

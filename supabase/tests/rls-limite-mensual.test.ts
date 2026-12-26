@@ -338,6 +338,7 @@ test('con plazo para aceptar, a quien tiene el mes lleno no se le ofrece: sigue 
     const c = new Ctx(studio.studioId);
     const { tipo, socio } = await socioConEneroLleno(c, { limite: 2, hechas: 2 });
     const otra = await c.socia();
+    await c.sus(otra, await c.plan({}));
     const sesion = await c.sesion(ENE(26), tipo);
     const llena = await c.reserva(sesion, socio, 'LISTA_ESPERA');
     const siguiente = await c.reserva(sesion, otra, 'LISTA_ESPERA');

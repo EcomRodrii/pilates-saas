@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { socioAutenticado } from '@/lib/db/supabase-data-admin';
-import { cogerPlazaDesdeEspera } from '@/lib/lista-espera/coger-plaza';
+import { cogerPlazaDesdeEspera, sesionDondeCogerPlaza } from '@/lib/lista-espera/coger-plaza';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'public-coger-plaza-espera', { max: 20, windowSeconds: 60 });
   if (limited) return limited;
 
-  const body = await req.json().catch(() => null) as { studioId?: string; reservaId?: string } | null;
+  const body = await req.json().catch(() => null) as { studioId?: string; reservaId?: string; consultar?: boolean } | null;
   if (!body?.studioId || !body?.reservaId) {
     return conCorsWidget(req, NextResponse.json({ error: 'Faltan datos' }, { status: 400 }));
   }
@@ -37,6 +37,11 @@ export async function POST(req: NextRequest) {
   try {
     const admin = getSupabaseAdmin();
     if (!admin) throw new Error('Service role no configurada');
+    // Solo mirar (para enseñar o no el botón): no toca la cola.
+    if (body.consultar) {
+      const puede = !!await sesionDondeCogerPlaza(admin, { studioId: body.studioId, reservaId: body.reservaId, socioId });
+      return conCorsWidget(req, NextResponse.json({ puede }));
+    }
     const r = await cogerPlazaDesdeEspera(admin, { studioId: body.studioId, reservaId: body.reservaId, socioId });
     if (!r.ok) return conCorsWidget(req, NextResponse.json({ error: r.error }, { status: 400 }));
     return conCorsWidget(req, NextResponse.json(r));

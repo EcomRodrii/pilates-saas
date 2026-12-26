@@ -2,6 +2,7 @@
 -- se paraba la venta de todas las que controlan aforo. Cuentan las que están a la venta (o en venta interna), las que
 -- tienen a alguien (cuota viva, plaza en camino o cambio de cuota sin cobrar) y la que se está comprobando.
 -- Se parchea la definición viva para no deshacer cambios anteriores de la función.
+-- ⚠️ ORDEN: después de 20261226200000, que redefine `capacidad_ventana` entera. Aplicada al revés, borraría este filtro.
 do $mig$
 declare
   v_def text := pg_get_functiondef('public.capacidad_ventana(text,date,date,text,uuid)'::regprocedure);
