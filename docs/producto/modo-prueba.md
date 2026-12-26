@@ -8,8 +8,9 @@ informes e ingresos del real no cambian.
 Descartado: marcar cada fila como «de prueba» dentro del mismo estudio. Obliga a filtrar en cada consulta, informe y
 tarea programada, y un filtro olvidado mezcla datos reales.
 
-**Consecuencia a decidir:** la configuración se edita en el estudio real y se copia al de pruebas al entrar. En modo de
-prueba las pantallas de configuración no se editan. Así salir nunca pierde nada.
+**Configuración: una sola, como en Shopify.** Allí el modo de prueba es un interruptor de pagos sobre la misma tienda,
+así que la configuración no se duplica. Aquí, en modo de prueba las pantallas de configuración se pueden editar, pero
+guardan en el estudio real (con un aviso que lo dice) y el gemelo se vuelve a copiar. Salir nunca pierde nada.
 
 ## Contratos de datos
 - `studios.es_prueba boolean not null default false` y `studios.estudio_real_id` (único). Ambos inmutables: nunca se
