@@ -13,6 +13,7 @@ import { revocarGmailEnGoogle } from '@/lib/integraciones/desconectar-gmail';
 import { seccionDeTarjeta, tarjetaPorId, type TarjetaId } from '@/lib/configuracion/secciones';
 import type { TipoIntegracion } from '@/lib/types';
 import { useWhatsappEmbeddedSignup } from '@/lib/hooks/use-whatsapp-embedded-signup';
+import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
 import { GmailIcon, WhatsAppAppIcon } from '@/components/icons/brand-icons';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { btnPrimary, btnSecondary, inputCls } from '@/components/configuracion/estilos';
@@ -234,7 +235,7 @@ export interface CanalWhatsapp {
 }
 
 export function useWhatsapp(showToast: MostrarToast): CanalWhatsapp {
-  const { integraciones, dataLoaded } = useStudio();
+  const { studio, integraciones, dataLoaded } = useStudio();
   // WhatsApp Embedded Signup (ver WHATSAPP_AUDIT.md/META_SETUP.md): solo con
   // NEXT_PUBLIC_META_APP_ID/CONFIG_ID; sin ellos, los datos se pegan a mano.
   const signup = useWhatsappEmbeddedSignup();
@@ -266,7 +267,7 @@ export function useWhatsapp(showToast: MostrarToast): CanalWhatsapp {
   return {
     resumen: dataLoaded ? resumenWhatsapp(salud) : null,
     conectado: salud.estado !== 'APAGADA',
-    conMeta: signup.disponible,
+    conMeta: signup.disponible && altaWhatsappAutorizada(studio?.id ?? ''),
     conectando: signup.conectando,
     conectarConMeta: () => { void conectarConMeta(); },
     script: signup.script,

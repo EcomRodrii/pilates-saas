@@ -4,11 +4,12 @@ import { EDICIONES, RUTA_ARCHIVO, edicionPorSlug, numeroEdicion, type EdicionReg
 import { aprobadasDe, archivoPublicado, edicionesPublicadas, estadoEdicion, estaPublicada, rutaGestionada, rutaPublica } from './publicacion.ts';
 import { claveConfigurada, claveCorrecta, firmarVistaPrevia, vistaPreviaValida, LONGITUD_MINIMA_CLAVE } from './vista-previa.ts';
 
-const LANZAMIENTO_2027 = Date.UTC(2026, 11, 31, 23, 0, 0); // 1-ene-2027 00:00 en Madrid
+const LANZAMIENTO_2027 = Date.UTC(2026, 11, 25, 23, 0, 0); // 26-dic-2026 00:00 en Madrid
 const e2027 = edicionPorSlug('2027')!;
 
-test('2027 se lanza el 1 de enero a las 00:00 de la España peninsular (UTC+1)', () => {
+test('2027 se abre el 26 de diciembre a las 00:00 de la España peninsular (UTC+1), y su fecha visible es ese día', () => {
   assert.equal(Date.parse(e2027.lanzamiento!), LANZAMIENTO_2027);
+  assert.equal(e2027.fecha, e2027.lanzamiento!.slice(0, 10));
 });
 
 test('sin aprobación no se publica aunque llegue la fecha', () => {
