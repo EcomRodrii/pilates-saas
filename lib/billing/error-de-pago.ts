@@ -22,7 +22,7 @@ export async function estadoTrasError(
   esperaMs = 10_000,
 ): Promise<string | undefined> {
   if (error.payment_intent?.status) return error.payment_intent.status;
-  let reloj: ReturnType<typeof setTimeout> | undefined;
+  let reloj: Parameters<typeof clearTimeout>[0]; // número en el navegador, objeto en Node
   const visto = await Promise.race([
     stripe.retrievePaymentIntent(clientSecret).catch(() => undefined),
     new Promise<undefined>((ok) => { reloj = setTimeout(ok, esperaMs); }),
