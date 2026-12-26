@@ -36,6 +36,9 @@
   letter-spacing: -.01em;
   -webkit-font-smoothing: antialiased;
 }
+/* Safari pinta con el color de `html`/`body` la franja de la hora, la de detrás de su barra y lo que asoma al estirar: con el
+   crema de la web salían dos bandas claras en la espera y en la bienvenida (como en components/auth/fondo-acceso.css). */
+html:has(.al), html:has(.al) body { background-color: #0a0a0a; }
 @supports (transition-timing-function: linear(0, 1)) {
   .al {
     --al-muelle: linear(0, .036, .125, .243, .371, .499, .617, .721, .808, .879, .934, .974, 1.003, 1.022, 1.033, 1.038, 1.038, 1.036, 1.032, 1.028, 1.023, 1.018, 1.014, 1.01, 1.007, 1.004, 1);

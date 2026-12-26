@@ -5,7 +5,8 @@
 // Sin `import()` en el navegador: sin red, un trozo sin descargar falla y los avisos se quedaban vivos.
 import { avisosDeLaApp, enAppManager, soltarAvisosDeLaApp } from '@/lib/app-manager/avisos';
 import { contextoPushPanel, reapuntarPushPanel, soltarDispositivoEnServidor } from '@/lib/notifications/push-client';
-import { CLAVE_KIOSCO, leerMarca } from './kiosco-reglas';
+import { usuarioDeLaSesion } from './cache-lectura';
+import { CLAVE_KIOSCO, kioscoDe, leerMarca } from './kiosco-reglas';
 import { leerSesionGuardada } from './cliente';
 
 async function cabeceras(): Promise<Record<string, string>> {
@@ -39,12 +40,14 @@ export async function reanudarAvisos(studioId: string): Promise<void> {
 
 /**
  * Al abrir el panel (en el móvil, Manager en el navegador): quien cerró sesión aquí con los avisos puestos los recupera.
- * En la app de iOS lo hace su marco, y con el kiosco puesto se callan a propósito.
+ * En la app de iOS lo hace su marco, y con el kiosco puesto se callan a propósito
+ * (el suyo: el que dejara otra cuenta aquí no le quita los avisos a quien entra después).
  */
 export async function recuperarAvisosDelPanel(studioId: string): Promise<void> {
   if (enAppManager()) return;
   try {
-    if (leerMarca(window.localStorage.getItem(CLAVE_KIOSCO))) return;
+    const { localStorage } = window;
+    if (kioscoDe(leerMarca(localStorage.getItem(CLAVE_KIOSCO)), usuarioDeLaSesion(localStorage))) return;
   } catch { return; }
   await reapuntarPushPanel(studioId, cabeceras);
 }

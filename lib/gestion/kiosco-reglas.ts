@@ -48,6 +48,9 @@ export function leerMarca(crudo: string | null): MarcaKiosco | null {
   }
 }
 
+/** ¿El kiosco de este dispositivo es de quien está dentro? El que encendió otra cuenta no cuenta para ella; sin saber quién es, sí. */
+export const kioscoDe = (marca: MarcaKiosco | null, quien: string | null): boolean => marca !== null && (quien === null || marca.userId === quien);
+
 export type PruebaPin = { ok: true } | { ok: false; marca: MarcaKiosco; error: string };
 
 /** Prueba el PIN. Cada cinco fallos seguidos hay que esperar (la marca se guarda: recargar no la salta). */

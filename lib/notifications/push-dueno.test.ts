@@ -202,7 +202,7 @@ test('los recupera el panel en el ordenador y en el móvil, y nunca de kiosco ni
   const recuperar = lee('lib/gestion/avisos-dispositivo.ts').split('export async function recuperarAvisosDelPanel')[1];
   const [antes] = recuperar.split('reapuntarPushPanel(');
   assert.match(antes, /if \(enAppManager\(\)\) return;/);
-  assert.match(antes, /leerMarca\([^)]*CLAVE_KIOSCO\)\)\) return;/);
+  assert.match(antes, /if \(kioscoDe\(leerMarca\([^)]*CLAVE_KIOSCO\)\), usuarioDeLaSesion\(localStorage\)\)\) return;/);
 });
 
 test('con la sesión caducada y sin red, soltar los avisos no retiene la salida ni llega tarde', async () => {
