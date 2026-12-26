@@ -384,6 +384,10 @@
 
 .al-solo-g { display: none; }
 
+/* El iPad de pie: hay sitio para el calendario entero. */
+@container al (min-width: 700px) and (max-width: 899.98px) {
+  .al-col { height: 264px; }
+}
 @container al (min-width: 900px) {
   .al-cab { padding: 20px 28px; }
   .al-logo { height: 25px; }

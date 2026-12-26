@@ -67,16 +67,29 @@ export function MarcoAlta({
     let antes = d.offsetHeight;
     let arriba = c.offsetTop;
     let anim: Animation | undefined;
+    let saltos: Animation[] = [];
+    const medida = () => `${window.innerWidth}x${window.innerHeight}`;
+    let ventana = medida();
     const mira = new ResizeObserver(() => {
       const ancho = r.offsetWidth >= ANCHO_DE_ESCRITORIO;
       // En escritorio no hay nada que bajar: la app ya se ve entera al lado.
       if (ancho) setGrandeEn(null);
       const ahora = d.offsetHeight;
-      if (!ahora || Math.abs(ahora - antes) < 2) return;
+      if (!ahora) return;
+      const cambia = Math.abs(ahora - antes) >= 2;
       const desde = anim?.playState === 'running' ? h.offsetHeight : antes;
       const salto = arriba - c.offsetTop;
       antes = ahora;
       arriba = c.offsetTop;
+      // Girar el iPad o cambiar la ventana no es cambiar de pantalla: la hoja va a su sitio, sin volar.
+      if (ventana !== medida()) {
+        ventana = medida();
+        anim?.cancel();
+        for (const s of saltos) s.cancel();
+        saltos = [];
+        return;
+      }
+      if (!cambia) return;
       if (conMenosMovimiento() || typeof h.animate !== 'function') return;
       const easing = getComputedStyle(r).getPropertyValue('--al-firme').trim() || 'cubic-bezier(.2,.8,0,1)';
       try {
@@ -84,11 +97,14 @@ export function MarcoAlta({
           anim?.cancel();
           anim = h.animate([{ height: `${desde}px` }, { height: `${ahora}px` }], { duration: HOJA_MS, easing });
         } else if (Math.abs(salto) > 1) {
-          c.animate([{ transform: `translateY(${salto}px)` }, { transform: 'translateY(0)' }], { duration: HOJA_MS, easing, composite: 'add' });
+          saltos = saltos.filter(s => s.playState === 'running');
+          saltos.push(c.animate([{ transform: `translateY(${salto}px)` }, { transform: 'translateY(0)' }], { duration: HOJA_MS, easing, composite: 'add' }));
         }
       } catch { /* un navegador sin `linear()` o sin `composite`: la hoja cambia de alto sin animar */ }
     });
     mira.observe(d);
+    // También la raíz: al cambiar la ventana, la hoja se mueve aunque mida lo mismo.
+    mira.observe(r);
     return () => mira.disconnect();
   }, []);
 

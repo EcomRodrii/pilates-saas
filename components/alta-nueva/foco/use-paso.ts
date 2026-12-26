@@ -57,6 +57,20 @@ export function usePaso(inicial: Paso = { fase: '', dir: 1, vuelta: 0 }) {
     relojes.current.add(t);
   }, []);
 
+  // La espera cuenta desde que la pantalla nueva SE VE (el segundo fotograma), no desde que React la pone: en
+  // un móvil lento, pintarla tarda más que la propia espera y el doble clic se colaba igual.
+  const { asentando, vuelta } = paso;
+  useEffect(() => {
+    if (!asentando) return;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    let foto = requestAnimationFrame(() => {
+      foto = requestAnimationFrame(() => {
+        reloj = setTimeout(() => setPaso(p => (p.asentando ? { ...p, asentando: false } : p)), ASENTARSE_MS);
+      });
+    });
+    return () => { cancelAnimationFrame(foto); clearTimeout(reloj); };
+  }, [asentando, vuelta]);
+
   const pasar = useCallback((dir: Sentido, hacer: () => void) => {
     cola.current.push(hacer);
     if (cola.current.length > 1) return;
@@ -66,7 +80,6 @@ export function usePaso(inicial: Paso = { fase: '', dir: 1, vuelta: 0 }) {
       for (const f of pendientes) f();
       setPaso(p => ({ fase: 'entra', dir, vuelta: p.vuelta + 1, asentando: true }));
       luego(30, enfocarPantalla);
-      luego(ASENTARSE_MS, () => setPaso(p => (p.asentando ? { ...p, asentando: false } : p)));
     };
     if (conMenosMovimiento()) { llegar(); return; }
     setPaso(p => ({ ...p, fase: 'sale', dir, asentando: false }));

@@ -18,7 +18,7 @@ const ALTA = '/crear-estudio?alta=nueva&login=nuevo';
 const CORS = { 'access-control-allow-origin': '*' };
 
 test.use({ timezoneId: 'Europe/Madrid' });
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 180_000 });
 
 const titulo = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const seguir = (page: Page, name = 'Seguir') => page.getByRole('button', { name, exact: true });
@@ -55,11 +55,25 @@ const MOVIL: Tamano = ['movil', 390, 844];
 const IPAD: Tamano[] = [['ipad-vertical', 820, 1180], ['ipad-horizontal', 1180, 820]];
 const ESCRITORIO: Tamano = ['escritorio', 1440, 900];
 
+/** El proyecto de Safari es un iPhone (pinta al triple): ahí, iPhone e iPad. El escritorio, en Chrome. */
+const enEsteNavegador = (todos: Tamano[]) => todos.filter((t) => t !== ESCRITORIO || test.info().project.name !== 'webkit-publico');
+
+/** Hasta que acaba de moverse, no un tiempo fijo: en el CI, Safari puede tardar más de un segundo en pintar un fotograma. */
+async function quieta(page: Page) {
+  await page.evaluate(async () => {
+    const fotograma = () => new Promise(requestAnimationFrame);
+    const vivas = () => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) < 4_000);
+    const tope = Date.now() + 15_000;
+    do { await fotograma(); await fotograma(); } while (vivas().length && Date.now() < tope);
+  });
+}
+
 /** La pantalla que hay delante, en cada tamaño: que nada se salga y cómo se ve. `ALTA_FOTOS=ipad`: solo esos, para ir por tandas. */
-async function fotos(page: Page, n: string, tamanos: Tamano[] = [MOVIL, ...IPAD, ESCRITORIO]) {
+async function fotos(page: Page, n: string, todos: Tamano[] = [MOVIL, ...IPAD, ESCRITORIO]) {
+  const tamanos = enEsteNavegador(todos);
   for (const [donde, width, height] of tamanos.filter(([d]) => d.startsWith(process.env.ALTA_FOTOS ?? ''))) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(700);
+    await quieta(page);
     await sinDesborde(page);
     await page.screenshot({ path: `${FOTOS}/${test.info().project.name}/${donde}-${n}.png` });
   }
@@ -194,12 +208,12 @@ async function montar(page: Page, o: {
 }
 
 // El último tamaño es el del recorrido; los de antes, solo para comprobar que ahí también cabe.
-for (const tamanos of [[MOVIL], [...IPAD, ESCRITORIO]]) {
-  const [donde, ancho, alto] = tamanos.at(-1)!;
+for (const [donde, tamanos] of [['iPhone', [MOVIL]], ['iPad y escritorio', [...IPAD, ESCRITORIO]]] as const) {
   test(`bienvenida en ${donde}: de «Dónde está» a la sala creada y la primera clase`, async ({ page }) => {
+    const [, ancho, alto] = enEsteNavegador([...tamanos]).at(-1)!;
     await page.setViewportSize({ width: ancho, height: alto });
     const { pet, escrito } = await montar(page);
-    const foto = (n: string) => fotos(page, n, tamanos);
+    const foto = (n: string) => fotos(page, n, [...tamanos]);
 
     // Estudio: solo el nombre es obligatorio.
     await expect(titulo(page, 'Dónde está tu estudio')).toBeVisible({ timeout: 60_000 });
@@ -331,10 +345,32 @@ test('un doble clic no contesta por la pantalla que acaba de llegar', async ({ p
     while (!document.querySelector('h1')!.textContent!.includes('primeros pasos')) await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     const alLlegar = alcanzable();
-    await new Promise((ok) => setTimeout(ok, 1_200));
+    const tope = Date.now() + 10_000;
+    while (!alcanzable() && Date.now() < tope) await new Promise(requestAnimationFrame);
     return { antes, alLlegar, despues: alcanzable() };
   });
   expect(alcance).toEqual({ antes: true, alLlegar: false, despues: true });
+});
+
+test('girar el iPad deja la hoja en su sitio, sin que vuele como al cambiar de pantalla', async ({ page }) => {
+  const [[, ancho, alto]] = IPAD;
+  await page.setViewportSize({ width: ancho, height: alto });
+  await montar(page, { pantalla: 'marca' });
+  await expect(titulo(page, 'Que se vea tu estudio')).toBeVisible({ timeout: 60_000 });
+  await quieta(page);
+  for (const [width, height] of [[alto, ancho], [ancho, alto]]) {
+    await page.setViewportSize({ width, height });
+    const tras = await page.evaluate(async (w) => {
+      while (window.innerWidth !== w) await new Promise(requestAnimationFrame);
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      const de = (q: string) => document.querySelector(q)!;
+      return {
+        vuelan: ['.al-caja', '.al-hoja'].flatMap((q) => de(q).getAnimations()).filter((a) => !(a instanceof CSSTransition) && a.playState === 'running').length,
+        pisaLosPasos: de('.al-hoja').getBoundingClientRect().top < de('.al-linea').getBoundingClientRect().bottom,
+      };
+    }, width);
+    expect(tras, `a ${width} de ancho`).toEqual({ vuelan: 0, pisaLosPasos: false });
+  }
 });
 
 test('dos salas con el mismo nombre: lo dice en la repetida y no crea ninguna', async ({ page }) => {
