@@ -44,7 +44,7 @@ export type PermisoDeCierre =
 
 export type EnviarAvisoCierre = (p: EnvioAvisoCierre) => Promise<{ ok: boolean; error?: string }>;
 
-interface FilaAviso { studio_id: string; reclamado_en: string; enviado_en: string | null }
+interface FilaAviso { studio_id: string; horas: number; reclamado_en: string; enviado_en: string | null }
 
 async function correoDeLaCuenta(admin: SupabaseClient, ownerId: string): Promise<string | null> {
   try {
@@ -110,8 +110,9 @@ export async function permisoDeCierre(
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
 
   const clave = { owner_auth_user_id: p.ownerId, cierra_el: p.cierraEl };
-  const leer = () => admin.from('avisos_cierre_vinculo').select('studio_id, reclamado_en, enviado_en')
+  const leer = () => admin.from('avisos_cierre_vinculo').select('studio_id, horas, reclamado_en, enviado_en')
     .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).maybeSingle();
+  // Vale el plazo que dijo el correo, aunque después se confirme el vínculo.
   const desde = (enviado: string): PermisoDeCierre => {
     const hasta = new Date(Date.parse(enviado) + horas * 3_600_000);
     return p.ahora >= hasta ? { tipo: 'cumplido' } : { tipo: 'espera', hasta };
@@ -120,6 +121,7 @@ export async function permisoDeCierre(
   const { data: previa, error: ePrevia } = await leer();
   if (ePrevia) return noSePuede('no se ha podido leer el aviso', ePrevia);
   const fila = previa as FilaAviso | null;
+  horas = fila?.horas ?? horas;
   if (fila?.enviado_en) return desde(fila.enviado_en);
 
   // El estudio del primer intento: el reintento tiene que mandar el mismo correo (idempotencia de Resend).
@@ -131,7 +133,7 @@ export async function permisoDeCierre(
 
   const reclamado_en = p.ahora.toISOString();
   if (!fila) {
-    const { error } = await admin.from('avisos_cierre_vinculo').insert({ ...clave, studio_id: p.studioId, reclamado_en });
+    const { error } = await admin.from('avisos_cierre_vinculo').insert({ ...clave, studio_id: p.studioId, horas, reclamado_en });
     if (error) return error.code === '23505' ? sinEnviar : noSePuede('no se ha podido apuntar el aviso', error);
   } else {
     if (p.ahora.getTime() - Date.parse(fila.reclamado_en) < MINUTOS_PARA_RETOMAR * 60_000) return sinEnviar;

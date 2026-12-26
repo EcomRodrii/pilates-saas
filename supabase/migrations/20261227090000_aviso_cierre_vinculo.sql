@@ -9,8 +9,10 @@ create table if not exists public.avisos_cierre_vinculo (
   -- La fecha de cierre heredada: un margen nuevo vuelve a avisar.
   cierra_el date not null,
   studio_id text not null references public.studios(id) on delete cascade,
+  -- El plazo que dice el correo: 48 h, o el margen entero con un vínculo dudoso.
+  horas integer not null,
   reclamado_en timestamptz not null default now(),
-  -- Las 48 h cuentan desde aquí.
+  -- El plazo cuenta desde aquí.
   enviado_en timestamptz,
   primary key (owner_auth_user_id, cierra_el)
 );

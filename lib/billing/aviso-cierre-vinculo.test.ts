@@ -185,6 +185,8 @@ test('vínculo dudoso pero pasa el límite él solo: se cierra, pero con su marg
   assert.deepEqual([r.bloqueado, r.enviados.length], [false, 1]);
   assert.deepEqual([r.gratis?.avisoDeCierre, r.gratis?.cierraEl], [true, '2027-01-03']);
   assert.equal((await panel(b, mas(48))).bloqueado, false, '48 h no bastan');
+  b.tablas.vinculos_cuentas_gratis[0].revisado_en = AHORA.toISOString();
+  assert.equal((await panel(b, mas(72))).bloqueado, false, 'confirmarlo no acorta lo que dijo el correo');
   assert.equal((await panel(b, mas(7 * 24))).bloqueado, true);
 });
 

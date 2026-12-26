@@ -5464,6 +5464,7 @@ export interface RowAvisosCierreVinculo {
   owner_auth_user_id: string;
   cierra_el: string;
   studio_id: string;
+  horas: number;
   reclamado_en: string;
   enviado_en: string | null;
 }
@@ -15095,6 +15096,7 @@ export type AvisosCierreVinculoInsert = {
   owner_auth_user_id?: string | null;
   cierra_el?: string | null;
   studio_id?: string | null;
+  horas?: number | null;
   reclamado_en?: string | null;
   enviado_en?: string | null | null;
 }
@@ -15103,6 +15105,7 @@ export type AvisosCierreVinculoUpdate = {
   owner_auth_user_id?: string | null;
   cierra_el?: string | null;
   studio_id?: string | null;
+  horas?: number | null;
   reclamado_en?: string | null;
   enviado_en?: string | null | null;
 }
