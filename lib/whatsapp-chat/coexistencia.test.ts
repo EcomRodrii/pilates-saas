@@ -72,7 +72,7 @@ before(async () => {
 });
 beforeEach(() => {
   peticiones = []; sincronizaciones = []; fallaEscritura = false; fallaLectura = false;
-  estadoDeNumero = () => Response.json({ error: { code: 100 } }, { status: 400 });
+  estadoDeNumero = () => Response.json({ error: { code: 100, error_subcode: 33 } }, { status: 400 });
   delete process.env.WHATSAPP_COEX_SYNC;
   respuestaSync = () => Response.json({ messaging_product: 'whatsapp', request_id: 'req-1' });
 });
@@ -252,4 +252,50 @@ test('dos sedes con números distintos en la misma cuenta: solo cae la que Meta 
   estadoDeNumero = () => new Response('', { status: 500 });
   assert.equal((await webhook('account_update', quitado('111'))).status, 503);
   assert.deepEqual(await marcas(), [false, false]);
+});
+
+const dosSedes = () => [conexion('est-a', '111', enCoexistencia()), { ...conexion('est-b', '111', enCoexistencia()), config: { ...conexion('est-b', '111', enCoexistencia()).config, phoneId: '99222' } }];
+const marcadas = async () => Promise.all(filas.map(async (f) => !!(await descifrada(f)).desconectadoMeta));
+const conectadoEnMeta = () => Response.json({ status: 'CONNECTED', is_on_biz_app: true });
+const sinAccesoEnMeta = () => Response.json({ error: { code: 100, error_subcode: 33 } }, { status: 400 });
+
+test('aviso repetido: la sede sana no cae por haber quedado como única sin marcar', async () => {
+  filas = dosSedes();
+  estadoDeNumero = (id) => (id === '99222' ? conectadoEnMeta() : sinAccesoEnMeta());
+  for (let vez = 0; vez < 3; vez++) assert.equal((await webhook('account_update', quitado('111'))).status, 200);
+  assert.deepEqual(await marcadas(), [true, false]);
+});
+
+test('límite de Meta (HTTP 400) no es una revocación: 503, y el reintento remata solo la que toca', async () => {
+  filas = dosSedes();
+  estadoDeNumero = (id) => (id === '99222' ? Response.json({ error: { code: 130429 } }, { status: 400 }) : sinAccesoEnMeta());
+  assert.equal((await webhook('account_update', quitado('111'))).status, 503);
+  assert.deepEqual(await marcadas(), [true, false], 'la revocación confirmada ya queda guardada');
+  estadoDeNumero = (id) => (id === '99222' ? conectadoEnMeta() : sinAccesoEnMeta());
+  assert.equal((await webhook('account_update', quitado('111'))).status, 200);
+  assert.deepEqual(await marcadas(), [true, false]);
+});
+
+test('una sede que no se puede leer no deja a la desconectada enviando', async () => {
+  filas = dosSedes();
+  filas[1].config = { wabaId: '111' };
+  estadoDeNumero = () => sinAccesoEnMeta();
+  assert.equal((await webhook('account_update', quitado('111'))).status, 503);
+  assert.equal(!!(await descifrada(filas[0])).desconectadoMeta, true);
+});
+
+test('sede dada de alta sin coexistencia que Meta da por conectada: no cae por no estar en ningún móvil', async () => {
+  filas = dosSedes();
+  filas[1] = { ...conexion('est-b', '111', { conectadoEn: '1' }) };
+  filas[1].config = { ...filas[1].config, phoneId: '99222' };
+  estadoDeNumero = (id) => (id === '99222' ? Response.json({ status: 'CONNECTED', is_on_biz_app: false }) : sinAccesoEnMeta());
+  assert.equal((await webhook('account_update', quitado('111'))).status, 200);
+  assert.deepEqual(await marcadas(), [true, false]);
+});
+
+test('la otra sede ya se desconectó en Tentare: la que queda no cae sin preguntar', async () => {
+  filas = dosSedes().slice(1);
+  estadoDeNumero = conectadoEnMeta;
+  assert.equal((await webhook('account_update', quitado('111'))).status, 200);
+  assert.deepEqual(await marcadas(), [false]);
 });

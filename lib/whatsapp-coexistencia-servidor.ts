@@ -13,32 +13,26 @@ import {
 /**
  * `false` = no se ha podido aplicar (que Meta lo repita). Repetirlo no cambia nada.
  *
- * El aviso de Meta es de la CUENTA y no dice el número. Si en esa cuenta hay varios números conectados (varias sedes), se
- * pregunta a Meta por cada uno: se respeta el que siga conectado y en su móvil. Si Meta no contesta, no se corta a ciegas.
+ * El aviso de Meta es de la CUENTA y no dice el número, y en una cuenta puede haber varias sedes. Antes de cortar una se le
+ * pregunta a Meta por su número, siempre: contar cuántas hay no sirve (una desconectada en Tentare ya no dice de qué cuenta era).
  */
 export async function desconectarPorAviso(admin: SupabaseClient, aviso: AvisoDeCuenta): Promise<boolean> {
   const { data, error } = await admin.from('integraciones').select('studio_id')
     .eq('tipo', 'WHATSAPP').eq('activo', true).eq('config->>wabaId', aviso.wabaId);
   if (error) return false;
 
-  const alcanzadas: { studioId: string; config: Record<string, string> }[] = [];
+  let aplicado = true;
   for (const fila of data ?? []) {
     const studioId = fila.studio_id as string;
-    // Sin poder leer la conexión (base caída, sin clave de cifrado) no se sabe si le toca: no se da por recibido.
+    // Sin poder leer una sede (base caída, sin clave de cifrado) no se da por recibido, pero las demás se atienden igual.
     const config = (await dbGetIntegracionConfig(studioId, 'WHATSAPP'))?.config;
-    if (!config?.token) return false;
-    if (afectaAConexion(config, aviso)) alcanzadas.push({ studioId, config });
-  }
-
-  const variosNumeros = new Set(alcanzadas.map((a) => a.config.phoneId)).size > 1;
-  let aplicado = true;
-  for (const { studioId, config } of alcanzadas) {
-    if (variosNumeros) {
-      const numero = await leerEstadoNumero(config.token, config.phoneId);
-      if (numero.ok && numero.estado === 'CONNECTED' && numero.enApp === true) continue;
-      // Una caída de Meta no es una respuesta: se deja como está y que repita el aviso.
-      if (!numero.ok && !numero.sinPermiso && !numero.contesto) { aplicado = false; continue; }
-    }
+    if (!config?.token) { aplicado = false; continue; }
+    if (!afectaAConexion(config, aviso)) continue;
+    const numero = await leerEstadoNumero(config.token, config.phoneId);
+    // Sigue conectado (y, si usa el móvil, sigue en él): no se toca. `enApp` no se le exige a quien nunca lo usó.
+    if (numero.ok && numero.estado === 'CONNECTED' && (!conectadoEnCoexistencia(config) || numero.enApp === true)) continue;
+    // Una caída o un límite de Meta no son una respuesta: se deja como está y que repita el aviso.
+    if (!numero.ok && !numero.sinPermiso && !numero.sinAcceso) { aplicado = false; continue; }
     let leida = false;
     let afecta = false;
     let marcado: Record<string, string> = {};

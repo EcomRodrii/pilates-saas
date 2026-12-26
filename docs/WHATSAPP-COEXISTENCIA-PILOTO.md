@@ -37,6 +37,15 @@ Con varias sedes en la misma cuenta de WhatsApp, el aviso de desconexión de Met
 ## Versión del alta de Meta
 Meta retiró las versiones 2 y 3 el 15-10-2026 y sirve esas peticiones como versión 4; la 5 existe desde el 20-10-2026. Nuestra petición es la del ejemplo de coexistencia de Meta. Hay que comprobar en el alta real que la configuración «Alta WhatsApp estudios» abre la coexistencia. El código usa la API `v21.0` y los ejemplos actuales, `v27.0`: revisar antes de abrir a más estudios.
 
+## Antes del piloto: estudio y número de prueba
+
+Se prepara **sin conectar ni activar nada**. Ningún estudio real ni datos reales.
+
+- [ ] Estudio: el de prueba del fundador, con datos sintéticos.
+- [ ] Número: uno nuevo (SIM propia) dado de alta en WhatsApp Business en un móvil del equipo, usado unos días antes (precaución nuestra: no consta el requisito de Meta). El número de pruebas que da Meta no sirve: no está en ningún móvil.
+- [ ] Comprobar que ninguna alumna de ese estudio tiene un teléfono que no sea del equipo: los recordatorios salen a esos teléfonos.
+- [ ] Una sola alumna con el teléfono de alguien del equipo, y una clase para probar.
+
 ## Interruptores (nombres; todos apagados de serie)
 
 | Variable | Qué hace |
