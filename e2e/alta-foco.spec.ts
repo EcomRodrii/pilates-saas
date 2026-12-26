@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { ESCRITORIO, IPAD, MOVIL, enEsteNavegador, fotos, quieta, seguir, sinDesborde, titulo } from './alta-foco-andamio';
 import { STUDIO_ID, json, montarAlta } from './onboarding-andamio';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,65 +23,10 @@ const bienvenida = () => (test.info().project.name === 'webkit-publico' ? '/prim
 test.use({ timezoneId: 'Europe/Madrid' });
 test.describe.configure({ timeout: 180_000 });
 
-const titulo = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
-const seguir = (page: Page, name = 'Seguir') => page.getByRole('button', { name, exact: true });
-
-/**
- * Nada que se lea o se pulse queda fuera a lo ancho. No vale el `scrollWidth` de `.al`: cuenta también la luz del
- * fondo, que se mueve por fuera a propósito y está recortada.
- */
-async function sinDesborde(page: Page) {
-  const fuera = () => page.evaluate(() => {
-    const ancho = document.documentElement.clientWidth;
-    const malos = [...document.querySelectorAll<HTMLElement>('.al-cab *, .al-linea *, .al-engrande, .al-hoja *')].filter((e) => {
-      if (e.closest('[aria-hidden="true"], .sr-only')) return false;
-      const c = e.getBoundingClientRect();
-      return c.width > 0 && (c.left < -1 || c.right > ancho + 1);
-    }).map((e) => `${e.tagName.toLowerCase()}.${e.className}: ${e.textContent?.slice(0, 40)}`);
-    if (document.documentElement.scrollWidth > ancho) malos.push('la página entera');
-    return malos;
-  });
-  await expect.poll(fuera, { message: 'nada se sale a lo ancho', timeout: 5_000 }).toEqual([]);
-}
-
 /** El Calendario con «Tu primera clase» abierta. Se quita `?primera=1` nada más leerlo: mirar la dirección entera era una carrera. */
 async function enLaPrimeraClase(page: Page) {
   await expect(page.getByRole('heading', { name: '¿Qué clase vas a dar?' })).toBeVisible({ timeout: 60_000 });
   expect(new URL(page.url()).pathname).toBe('/calendario');
-}
-
-// La carpeta que el CI ya sube de cada PR (ci.yml): sin preview de Vercel, el diseño se revisa ahí. Datos inventados.
-const FOTOS = 'test-results/capturas-rendimiento/alta';
-
-type Tamano = readonly [donde: string, ancho: number, alto: number];
-const MOVIL: Tamano = ['movil', 390, 844];
-const IPAD: Tamano[] = [['ipad-vertical', 820, 1180], ['ipad-horizontal', 1180, 820]];
-const ESCRITORIO: Tamano = ['escritorio', 1440, 900];
-
-/** El proyecto de Safari es un iPhone (pinta al triple): ahí, iPhone e iPad. El escritorio, en Chrome. */
-const enEsteNavegador = (todos: Tamano[]) => todos.filter((t) => t !== ESCRITORIO || test.info().project.name !== 'webkit-publico');
-
-/** Hasta que acaba de moverse, no un tiempo fijo: en el CI, Safari puede tardar más de un segundo en pintar un fotograma. */
-async function quieta(page: Page) {
-  await page.evaluate(async () => {
-    const fotograma = () => new Promise(requestAnimationFrame);
-    const vivas = () => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) < 4_000);
-    const tope = Date.now() + 15_000;
-    do { await fotograma(); await fotograma(); } while (vivas().length && Date.now() < tope);
-  });
-}
-
-/** La pantalla que hay delante, en cada tamaño: que nada se salga y cómo se ve. `ALTA_FOTOS=ipad`: solo esos, para ir por tandas. */
-async function fotos(page: Page, n: string, todos: Tamano[] = [MOVIL, ...IPAD, ESCRITORIO]) {
-  const tamanos = enEsteNavegador(todos);
-  for (const [donde, width, height] of tamanos.filter(([d]) => d.startsWith(process.env.ALTA_FOTOS ?? ''))) {
-    await page.setViewportSize({ width, height });
-    await quieta(page);
-    await sinDesborde(page);
-    await page.screenshot({ path: `${FOTOS}/${test.info().project.name}/${donde}-${n}.png` });
-  }
-  const [, width, height] = tamanos.at(-1)!;
-  await page.setViewportSize({ width, height });
 }
 
 test.describe('registro', () => {

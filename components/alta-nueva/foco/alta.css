@@ -108,7 +108,7 @@
 .al-desvela .al-engrande { visibility: hidden; }
 
 /* ── Cada pantalla entra por donde se avanza y sale por el lado contrario ── */
-.al-paso { --al-hueco: 16px; display: grid; gap: var(--al-hueco); }
+.al-paso { --al-hueco: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--al-hueco); }
 /* Saliendo o recién llegada, no se pulsa (use-paso.ts, `asentando`). */
 .al-hoja[data-quieta] { pointer-events: none; }
 .al-paso.al-entra > * { animation: al-entra 620ms var(--al-firme) backwards, al-aparece 260ms linear backwards; }
@@ -140,7 +140,7 @@
 .al-sub { margin-top: 5px; color: #4a4a4a; text-wrap: pretty; }
 .al-sub b { color: #101010; }
 .al-grupo { display: grid; gap: 14px; min-width: 0; }
-.al-junto { display: grid; gap: 8px; min-width: 0; }
+.al-junto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .al-campo { --al-hueco: 6px; display: grid; gap: var(--al-hueco); min-width: 0; align-content: start; }
 /* Los avisos que se anuncian viven en un contenedor que está siempre; vacío, no ocupa ni su hueco. */
 :is(.al-paso, .al-campo) > .al-vivo:empty { margin-top: calc(-1 * var(--al-hueco, 0px)); }
@@ -200,6 +200,7 @@
 
 /* ── Lo que se elige con un toque ────────────────────────────────────────── */
 .al-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.al-reparte > * { flex: 1 1 auto; padding-inline: 14px; }
 .al-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; max-width: 100%; padding: 0 15px; border-radius: 999px; background: #f2f2f2; font-size: 14px; font-weight: 450; overflow-wrap: anywhere; transition: background-color 180ms, color 180ms, transform 420ms var(--al-muelle); }
 .al-chip:hover { background: #ebebeb; }
 .al-chip:active { transform: scale(.92); transition-duration: 90ms; }
@@ -207,9 +208,9 @@
 .al-gris .al-chip { min-width: 46px; justify-content: center; background: #fff; box-shadow: var(--al-anillo); }
 .al .al-chip:is([aria-pressed='true'], [aria-checked='true']) { background: #101010; color: #fcfcfc; }
 .al-segm { position: relative; isolation: isolate; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 13px; background: #f2f2f2; }
-.al-segm button { min-height: 40px; border-radius: 10px; font-weight: 500; color: #4a4a4a; transition: color 200ms; }
+.al-segm button { min-height: 40px; padding: 4px 6px; line-height: 17px; border-radius: 10px; font-weight: 500; color: #4a4a4a; transition: color 200ms; }
 .al-segm button[aria-checked='true'] { color: #101010; }
-.al-pastilla { position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc(50% - 3px); border-radius: 10px; background: #fff; box-shadow: var(--al-anillo); transition: translate 520ms var(--al-muelle); }
+.al-pastilla { position: absolute; z-index: -1; inset: 3px auto 3px 3px; width: calc((100% - 6px) / var(--al-partes, 2)); border-radius: 10px; background: #fff; box-shadow: var(--al-anillo); transition: translate 520ms var(--al-muelle); }
 .al-op { display: grid; gap: 3px; align-content: center; min-height: 44px; padding: 12px 13px; border-radius: 16px; text-align: left; box-shadow: 0 0 0 1px #0000001a; transition: box-shadow 160ms, background-color 160ms, transform 420ms var(--al-muelle); }
 .al-op:hover { box-shadow: 0 0 0 1px #0000004d; }
 .al-op:active { transform: scale(.97); transition-duration: 90ms; }
@@ -227,7 +228,28 @@
 .al-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .al-dia { height: 44px; border-radius: 12px; font-weight: 500; background: #f2f2f2; color: #606060; transition: background-color 180ms, color 180ms, transform 460ms var(--al-muelle); }
 .al-dia:active { transform: scale(.86); transition-duration: 90ms; }
-.al-dia[aria-pressed='true'] { background: #101010; color: #fff; }
+.al-dia:is([aria-pressed='true'], [aria-checked='true']) { background: #101010; color: #fff; }
+/* Días del mes: la letra encima del número. */
+.al-dia.al-fecha { display: grid; align-content: center; gap: 1px; height: 54px; font-size: 11.5px; line-height: 14px; }
+.al-fecha b { font-size: 17px; line-height: 21px; color: #101010; transition: color 180ms; }
+.al-fecha[aria-checked='true'] b { color: #fff; }
+/* Sí o no. */
+.al-int { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 14px; border-radius: 16px; text-align: left; box-shadow: 0 0 0 1px #0000001a; transition: box-shadow 160ms; }
+.al-int:hover { box-shadow: 0 0 0 1px #0000004d; }
+.al-int > span { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.al-int b { font-size: 14.5px; }
+.al-int > span > span { color: #606060; font-size: 13px; line-height: 17px; text-wrap: pretty; }
+.al-int i { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; background: #8a8a8a; transition: background-color 220ms; }
+.al-int i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0000004d; transition: translate 460ms var(--al-muelle); }
+.al-int[aria-checked='true'] i { background: #101010; }
+.al-int[aria-checked='true'] i::after { translate: 18px 0; }
+/* El precio: lo único que pone el estudio, y se nota. */
+.al-precio { position: relative; }
+.al-precio .al-ent { height: 72px; padding: 0 56px 0 18px; border-radius: 16px; font-size: 34px; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.al-precio .al-ent::placeholder { font-weight: 400; font-variant-numeric: normal; }
+.al-precio > span { position: absolute; right: 20px; top: 0; height: 100%; display: grid; place-items: center; font-size: 26px; color: #606060; pointer-events: none; }
+.al-ent[type='time'] { text-align: left; }
+.al-ent[type='time']::-webkit-date-and-time-value { text-align: left; }
 .al-gris { display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: #f7f7f7; }
 .al-nota { padding: 10px 13px; font-size: 13px; line-height: 19px; color: #303030; gap: 6px; }
 .al-que-cadena { font-size: 13px; line-height: 19px; color: #4a4a4a; }
@@ -286,6 +308,16 @@
   80% { opacity: 1; }
   100% { opacity: 0; transform: translateY(calc(var(--al-y) + 330px)) rotate(var(--al-g)) scale(.9); }
 }
+/* Lo que se crea al publicar: todavía no está hecho, y no lleva el check. */
+.al-crea li { position: relative; padding: 9px 0 9px 20px; overflow-wrap: anywhere; }
+.al-crea li + li { border-top: 1px solid #ebebeb; }
+.al-crea li::before { content: ''; position: absolute; left: 3px; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: #101010; }
+.al-crea { padding: 6px 16px; border-radius: 16px; background: #f7f7f7; }
+/* «¡Listo!»: el enlace de la app y por dónde mandarlo. */
+.al-comprobado { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; font-weight: 500; }
+.al-url { display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 14px; border-radius: 999px; background: #f2f2f2; }
+.al-url > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; user-select: all; -webkit-user-select: all; }
+.al-url .al-btn { min-height: 44px; min-width: 104px; font-size: 14px; }
 .al-lis li { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; padding-bottom: 14px; }
 .al-lis li:not(:last-child)::before { content: ''; position: absolute; left: 12px; top: 28px; bottom: 2px; border-left: 2px dotted #a6a6a6; }
 .al-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px #00000033; font-size: 12px; }
@@ -369,6 +401,28 @@
 @keyframes al-asoma { from { opacity: 0; transform: translateY(26px); } }
 @keyframes al-cae { from { opacity: 0; transform: translateY(-46px); } }
 
+.al-dia-app { display: grid; place-items: center; width: 26px; height: 26px; margin: 1px auto 0; border-radius: 50%; transition: background-color 300ms, color 200ms; }
+.al-cabe { margin-top: -5px; text-align: center; }
+/* La pantalla de una clase, con su precio. */
+.al-ficha { background: #fff; }
+.al-foto { flex: none; display: grid; place-items: center; height: 128px; transition: background-color 600ms var(--al-suave), color 400ms; }
+.al-foto svg { width: 46px; height: 46px; opacity: .85; }
+.al-ficha-dentro { flex: 1; min-height: 0; padding: 14px 16px 0; }
+.al-ficha h2 { font-size: 17px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.al-ficha ul { display: grid; gap: 7px; margin: 10px 0 0; font-size: 12.5px; line-height: 17px; }
+.al-ficha small { display: block; font-size: 11.5px; line-height: 15px; color: #606066; }
+.al-ficha h3 { margin: 16px 0 7px; font-size: 13.5px; line-height: 18px; font-weight: 600; }
+.al-fila, .al-tarifa { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 12px; border-radius: 12px; background: #f0f0f2; font-size: 12.5px; line-height: 16px; }
+.al-fila span { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-weight: 600; }
+.al-tarifa span { flex: 1; min-width: 0; }
+.al-tarifa b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.al-pie-app { padding: 10px 16px 20px; }
+.al-pie-app .al-bapp { height: 42px; border-radius: 12px; font-size: 13px; }
+/* La app de verdad en su sitio («¡Listo!»): se toca. */
+.al-viva { pointer-events: auto; }
+.al-viva > figure { animation: al-sube 1000ms var(--al-firme) backwards; }
+.al-viva figcaption { max-width: 280px; color: #c9c9c9; }
+
 /* ── «Tu calendario», mientras se elige el horario ───────────────────────── */
 .al-sem { align-self: start; width: min(356px, calc(100cqi - 32px)); padding: 16px 16px 14px; border-radius: 24px; background: #fff; box-shadow: 0 30px 80px #000c; transition: opacity 320ms linear, transform 720ms var(--al-firme); }
 .al-sem > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -379,6 +433,8 @@
 .al-col { position: relative; height: 150px; overflow: clip; border-radius: 8px; background: repeating-linear-gradient(135deg, #f2f2f2 0 4px, #f9f9f9 4px 8px); transition: height 640ms var(--al-firme); }
 .al-col i { position: absolute; left: 0; right: 0; border-radius: 8px; background: #DCE7EC; box-shadow: inset 0 2px 0 #3E6A82; transition: top 640ms var(--al-muelle), height 640ms var(--al-muelle), opacity 260ms; }
 .al-es-grande .al-col { height: 430px; }
+.al-dl b { display: block; font-size: 13px; line-height: 16px; color: #101010; }
+.al-bloque { position: absolute; left: 0; right: 0; display: grid; place-items: center; height: 26px; border-radius: 7px; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; animation: al-brota 460ms var(--al-muelle) backwards; transition: top 640ms var(--al-muelle), background-color 600ms; }
 .al-hrs { position: relative; font-size: 10px; color: #606060; }
 .al-hrs span { position: absolute; right: 2px; transform: translateY(-50%); }
 

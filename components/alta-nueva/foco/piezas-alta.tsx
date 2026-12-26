@@ -3,7 +3,14 @@
 // Lo que se repite en las pantallas del alta: el título, la flecha de atrás, el
 // check verde, el confeti y el teclado de los grupos de «elige una».
 
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react';
+import type { Paso } from './use-paso';
+
+/** Una pantalla: entra y sale con el paso, e Intro es seguir. */
+export function Pantalla({ paso, onSeguir, children }: { paso: Paso; onSeguir: () => void; children: ReactNode }) {
+  const enviar = (e: FormEvent) => { e.preventDefault(); onSeguir(); };
+  return <form className={`al-paso${paso.fase ? ` al-${paso.fase}` : ''}`} noValidate onSubmit={enviar}>{children}</form>;
+}
 
 /** El título recibe el foco al llegar a la pantalla (use-paso.ts): quien usa lector de pantalla oye dónde está. */
 export function Titulo({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
@@ -67,21 +74,49 @@ export function Atras({ onClick, disabled }: { onClick: () => void; disabled?: b
   );
 }
 
-/** El botón de seguir, con su rueda mientras guarda. Los dos textos los pone quien llama. */
-export function Seguir({ children, guardando, className = '', ...resto }: {
-  children: ReactNode; guardando?: boolean; className?: string; onClick?: () => void; type?: 'submit' | 'button'; disabled?: boolean;
+/** El botón de seguir, con su rueda mientras guarda (`mientras`: qué está haciendo). */
+export function Seguir({ children, guardando, mientras = 'Guardando…', className = '', ...resto }: {
+  children: ReactNode; guardando?: boolean; mientras?: string; className?: string; onClick?: () => void; type?: 'submit' | 'button'; disabled?: boolean;
 }) {
   return (
     <button type="button" {...resto} className={`al-btn al-negro ${className}`} disabled={resto.disabled || guardando}>
       {guardando && <span className="al-rueda" aria-hidden />}
-      {guardando ? 'Guardando…' : children}
+      {guardando ? mientras : children}
     </button>
   );
+}
+
+/** El aviso de un campo: el contenedor está siempre, o un lector de pantalla no lo anuncia. */
+export function Aviso({ id, error }: { id: string; error?: string | null }) {
+  return <div className="al-vivo" id={id} aria-live="polite">{error && <p className="al-pista al-err al-despl">{error}</p>}</div>;
 }
 
 /** Lo que ha fallado al guardar, encima de los botones. El contenedor está siempre, para que se anuncie. */
 export function ErrorAlta({ children }: { children?: string | null }) {
   return <div aria-live="assertive">{children ? <p className="al-aviso-error" data-testid="error-guardar">{children}</p> : null}</div>;
+}
+
+/** «Elige una» de dos a cuatro opciones cortas, con la pastilla que se desliza a la elegida. */
+export function Segmento<T extends string | number>({ etiqueta, opciones, valor, onElegir }: {
+  /** El `id` del rótulo que ya se ve encima. */
+  etiqueta: string; opciones: readonly { valor: T; texto: string }[]; valor: T; onElegir: (v: T) => void;
+}) {
+  return (
+    <div className="al-segm" role="radiogroup" aria-labelledby={etiqueta} onKeyDown={flechas} style={{ '--al-partes': opciones.length } as CSSProperties}>
+      {opciones.map(o => <button key={o.valor} type="button" role="radio" aria-checked={o.valor === valor} onClick={() => onElegir(o.valor)}>{o.texto}</button>)}
+      <i className="al-pastilla" style={{ translate: `${opciones.findIndex(o => o.valor === valor) * 100}% 0` }} aria-hidden />
+    </div>
+  );
+}
+
+/** Sí o no, con lo que significa debajo. */
+export function Interruptor({ titulo, activo, onCambio, children }: { titulo: string; activo: boolean; onCambio: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={activo} className="al-int" onClick={() => onCambio(!activo)}>
+      <span><b>{titulo}</b><span>{children}</span></span>
+      <i aria-hidden />
+    </button>
+  );
 }
 
 /** Flechas dentro de un grupo de «elige una», como en cualquier grupo de opciones. */
