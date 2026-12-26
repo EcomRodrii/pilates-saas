@@ -225,7 +225,7 @@ async function borrarClienteStripe(
   const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
   const r = await conReintentos(async () => {
     try {
-      await stripe.customers.del(customerId, { stripeAccount: cuenta });
+      await stripe.customers.del(customerId, undefined, { stripeAccount: cuenta });
     } catch (e) {
       if (!stripeYaNoExiste(e)) throw e;
     }
