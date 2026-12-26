@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { variablesEditions } from '@/app/_fuentes/fuentes-editions';
 import { ActivarRevelado } from '@/components/editions/revelar';
+import { MedicionPaginasPublicas } from '@/components/seo/MedicionPaginasPublicas';
 import { PieWeb } from '@/components/web/PieWeb';
 import './editions.css';
 
@@ -11,6 +12,8 @@ export default function LayoutEditions({ children }: { children: ReactNode }) {
     <div className={`fe ${variablesEditions}`}>
       <a href="#contenido" className="fe-saltar">Saltar al contenido</a>
       <ActivarRevelado />
+      {/* Qué edición trae cada alta: los mismos eventos que el resto de páginas públicas, sin nada nuevo que medir. */}
+      <MedicionPaginasPublicas />
       {children}
       <PieWeb />
     </div>

@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { novedadesQueYaEstan } from '../lib/editions/2027/contenido';
+import { PREGUNTAS_2027 } from '../lib/editions/2027/preguntas';
+import { leerMedidas, medirCarga } from './editions-medidas';
 
 // Tentare Editions 2027: la puerta de publicación de extremo a extremo (proxy.ts + /api/editions/vista-previa) y la página
 // en vista previa. La clave es la de prueba que playwright.config.ts pasa al servidor; sin aprobación, nadie más la ve.
@@ -106,7 +109,7 @@ test.describe('Tentare Editions — puerta de publicación', () => {
     const disco = balda.getByRole('button', { name: /Tentare Editions 2027/ });
     await expect(disco).toHaveAttribute('aria-pressed', 'true');
     // El reverso: lo que trae, por nombre de producto, y el QR a la edición.
-    await expect(disco.getByText('Buscador de estudios')).toBeVisible();
+    await expect(disco.getByText('Buscador en la web')).toBeVisible();
     await expect(disco.getByRole('img', { name: /Código QR a .*\/editions\/2027/ })).toBeVisible();
     await disco.click();
     await expect(disco).toHaveAttribute('aria-pressed', 'false');
@@ -152,19 +155,100 @@ test.describe('Tentare Editions — puerta de publicación', () => {
 });
 
 test.describe('Tentare Editions 2027 — la página', () => {
-  test.beforeEach(async ({ page }) => { await entrarEnVistaPrevia(page); });
+  // Hasta que está el índice, que es lo último: antes, contar o leer la página da lo que haya llegado.
+  test.beforeEach(async ({ page }) => { await entrarEnVistaPrevia(page); await expect(page.locator('#indice')).toBeAttached(); });
 
-  test('cada novedad enseña una captura real del producto, y todas cargan', async ({ page }) => {
-    // Nada redibujado a mano: los visuales de los lanzamientos son capturas de la app o del panel (e2e/editions-capturas.spec.ts).
-    const imgs = page.locator('.fe27-lz-visual img');
-    await expect.poll(() => imgs.count()).toBeGreaterThanOrEqual(15);
-    for (const src of await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).getAttribute('src')))) {
-      expect(src).toMatch(/^\/editions\/2027\/capturas\/(app|panel)-[a-z-]+-\d+\.webp$/);
-      const r = await page.request.get(src!);
-      expect(r.status(), src!).toBe(200);
+  test('las pantallas son capturas reales del producto, todas cargan y solo la portada va por delante', async ({ page }) => {
+    // Nada redibujado a mano: son capturas de la web, la app, Manager, el panel y el correo (e2e/editions-capturas.spec.ts).
+    const imgs = page.locator('main img[src*="/capturas/"]');
+    await expect.poll(() => imgs.count()).toBeGreaterThanOrEqual(25);
+    const datos = await imgs.evaluateAll((els) => (els as HTMLImageElement[]).map((e) => ({ src: e.getAttribute('src')!, alt: e.alt, ancho: e.getAttribute('width'), alto: e.getAttribute('height'), carga: e.loading })));
+    for (const d of datos) {
+      expect(d.src).toMatch(/^\/editions\/2027\/capturas\/(app|panel|web|manager|correo)-[a-z-]+-\d+\.webp$/);
+      expect(d.alt.length, d.src).toBeGreaterThan(20);
+      expect(Number(d.ancho) * Number(d.alto), d.src).toBeGreaterThan(0);
+      expect(d.carga, d.src).toBe('lazy');
     }
+    for (const src of new Set(datos.map((d) => d.src))) expect((await page.request.get(src)).status(), src).toBe(200);
   });
 
+  test('las cinco escenas, en orden, y las disciplinas cambian lo que se ve', async ({ page }) => {
+    const ids = await page.locator('main .fe27-escena').evaluateAll((els) => els.map((e) => e.id));
+    expect(ids).toEqual(['descubrir', 'reservar', 'contratar', 'llegar', 'gestionar']);
+    const visible = () => page.locator('#descubrir img[data-captura]').evaluateAll((els) => els.filter((e) => getComputedStyle(e).opacity !== '0' && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden').map((e) => e.getAttribute('data-captura')));
+    await expect.poll(visible).toEqual(['reformer']);
+    await page.locator('#descubrir').getByRole('radio', { name: 'Yoga' }).check({ force: true });
+    await expect.poll(visible).toEqual(['yoga']);
+    // Radios nativos: las flechas también las cambian.
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(visible).toEqual(['barre']);
+  });
+
+  test('el índice se busca y se filtra, y dice qué está disponible y qué no', async ({ page }) => {
+    const indice = page.locator('#indice');
+    const filas = indice.locator('.fe27-lista li');
+    const cuenta = indice.getByRole('status').first();
+    const todas = await filas.count();
+    // El mismo número que la portada; lo que aún no está se cuenta aparte.
+    const yaEstan = Number((await page.locator('.fe27-portada-pie').innerText()).match(/(\d+) novedades/)?.[1]);
+    await expect(cuenta).toHaveText(`${yaEstan} novedades y ${todas - yaEstan} próximamente`);
+    // La lista de filtros funciona cuando la página ya responde: se escribe hasta que lo hace.
+    await expect(async () => {
+      await indice.getByRole('searchbox').fill('wellhub');
+      await expect(filas).toHaveCount(1, { timeout: 1000 });
+    }).toPass();
+    await expect(filas.first()).toContainText('Próximamente');
+    await expect(cuenta).toHaveText(`1 de ${todas}`);
+    await indice.getByRole('searchbox').fill('nada que exista aquí');
+    await expect(filas).toHaveCount(0);
+    await indice.getByRole('button', { name: 'Quitar los filtros' }).click();
+    await expect(filas).toHaveCount(todas);
+    await indice.getByRole('combobox', { name: 'Estado' }).selectOption({ label: 'Próximamente' });
+    await expect(filas).toHaveCount(1);
+  });
+
+  test('copiar el enlace de una novedad deja su dirección en el portapapeles', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    // Por su clase y no por su nombre: al copiar, «Copiar enlace» pasa a decir «Enlace copiado».
+    const boton = page.locator('#apariencia .fe27-copiar');
+    await expect(boton).toHaveAccessibleName(/Copiar enlace/);
+    await expect(async () => {
+      await boton.click();
+      await expect(boton).toContainText('Enlace copiado', { timeout: 1000 });
+    }).toPass();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/editions\/2027#apariencia$/);
+  });
+
+  test('las correcciones van aparte, plegadas, y se abren con el teclado', async ({ page }) => {
+    const detalle = page.locator('#correcciones');
+    await expect(detalle).not.toHaveAttribute('open', '');
+    await detalle.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(detalle.getByRole('listitem').first()).toBeVisible();
+  });
+
+  test('ningún enlace de la página apunta a un ancla que no existe', async ({ page }) => {
+    const rotos = await page.evaluate(() => [...document.querySelectorAll('main a[href^="#"]')].map((a) => a.getAttribute('href')!.slice(1)).filter((id) => id && !document.getElementById(id)));
+    expect(rotos).toEqual([]);
+  });
+
+  test('lo que leen los buscadores es lo que se ve: cada novedad con su ancla y cada pregunta con su respuesta', async ({ page }) => {
+    const leido = await page.evaluate(() => {
+      const bloques = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent!));
+      const de = (tipo: string) => bloques.find((b) => b['@type'] === tipo);
+      const texto = document.querySelector('#preguntas')!.textContent!;
+      const novedades = de('CollectionPage').mainEntity.itemListElement as Array<{ url: string }>;
+      const preguntas = de('FAQPage').mainEntity as Array<{ name: string; acceptedAnswer: { text: string } }>;
+      return {
+        migas: de('BreadcrumbList').itemListElement.length,
+        novedades: novedades.length,
+        sinAncla: novedades.filter((n) => !document.getElementById(new URL(n.url).hash.slice(1))).map((n) => n.url),
+        preguntas: preguntas.length,
+        noSeVen: preguntas.filter((q) => !texto.includes(q.name) || !texto.includes(q.acceptedAnswer.text)).map((q) => q.name),
+      };
+    });
+    expect(leido).toEqual({ migas: 3, novedades: novedadesQueYaEstan().length, sinAncla: [], preguntas: PREGUNTAS_2027.length, noSeVen: [] });
+  });
 
   test('un enlace directo lleva a su novedad', async ({ page }) => {
     await page.goto('/editions/2027#apariencia');
@@ -189,9 +273,26 @@ test.describe('Tentare Editions 2027 — la página', () => {
   test('con movimiento reducido nada gira ni flota', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.reload();
-    for (const sel of ['.fe27-pegatina-giro', '.fe27-chip']) {
+    for (const sel of ['.fe27-pegatina-giro', '.fe27-mural-hilo path', '.fe27-chip']) {
       const el = page.locator(sel).first();
       if (await el.count()) expect(await el.evaluate((n) => getComputedStyle(n).animationName)).toBe('none');
     }
   });
+
+  for (const [ancho, alto] of [[390, 844], [768, 1024], [1440, 900]]) {
+    test(`a ${ancho} px nada se sale por los lados ni salta al cargar y bajar`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await medirCarga(page);
+      await page.goto('/editions/2027');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
+          window.scrollTo({ top: y, behavior: 'instant' });
+          await new Promise((r) => setTimeout(r, 40));
+        }
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      expect((await leerMedidas(page)).cls).toBeLessThan(0.1);
+    });
+  }
 });

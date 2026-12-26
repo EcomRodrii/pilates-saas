@@ -50,6 +50,18 @@ Quita `2027` de `TENTARE_EDITIONS_APROBADAS` y vuelve a desplegar: la página, s
   cualquier enlace apuntaría a un 404 y adelantaría la edición.
 - La imagen para redes es `public/editions/2027/og.jpg` (1200×630).
 
+### Que la encuentren Google y los asistentes de IA (a partir del 1 de enero, en este orden)
+
+Lo que depende solo de la página ya va dentro y se abre con ella: título, descripción, canónica, imagen para redes, sitemap,
+datos estructurados y preguntas con respuesta. Lo que sigue apunta a la edición desde fuera, así que antes de la fecha
+llevaría a un 404:
+
+1. Comprobar que `https://www.tentare.app/editions/2027` responde 200 sin cookie y que sale en `/sitemap.xml`.
+2. Añadir la edición a `public/llms.txt`, junto a «Novedades».
+3. Enlazarla desde el pie y desde `/ayuda/novedades`: sin enlaces internos, un buscador la trata como página suelta.
+4. Avisar con `scripts/indexnow.mjs` (Bing y los buscadores que usan IndexNow).
+5. Pedir la indexación en Google Search Console, a mano, y pasarla por la prueba de resultados enriquecidos.
+
 ## Añadir la siguiente edición
 
 Sigue los cuatro pasos del comentario de `lib/editions/registro.ts`. Cada edición tiene su propia dirección de arte en
@@ -58,6 +70,18 @@ Sigue los cuatro pasos del comentario de `lib/editions/registro.ts`. Cada edici�
 
 ## Capturas del producto
 
-Las capturas de la app y del panel salen de `e2e/editions-capturas.spec.ts`, con datos inventados (el repositorio es
-público): `EDITIONS_CAPTURAS=<carpeta> npx playwright test e2e/editions-capturas.spec.ts --project=chromium --workers=1`,
-y `node scripts/editions-capturas.mjs <carpeta>` las pasa a WebP en `public/editions/2027/capturas/`.
+Las capturas de la web, la app, Tentare Manager, el panel y el correo salen de `e2e/editions-capturas.spec.ts`, con datos
+inventados (el repositorio es público):
+
+```bash
+NEXT_PUBLIC_APP_CAPA_GLOBAL=on NODE_OPTIONS="--import ./e2e/editions-directorio.mjs" EDITIONS_CAPTURAS=<carpeta> npx playwright test e2e/editions-capturas.spec.ts --project=chromium --workers=1
+```
+
+El `NODE_OPTIONS` siembra el directorio de `/estudios`, que se lee en el servidor. `NEXT_PUBLIC_APP_CAPA_GLOBAL=on` enseña la página
+de reservas como en producción (la suite la apaga). Si Playwright no tiene su navegador, `E2E_CANAL=chrome` usa el Chrome instalado. Con `EDITIONS_SOLO=app-qr,panel-semana` se
+rehacen solo esas. Después, `node scripts/editions-capturas.mjs <carpeta>` las pasa a WebP en `public/editions/2027/capturas/`.
+
+## Qué más hay de la edición 2027
+
+- `2027-verificacion.md`: con qué se comprobó cada novedad, su estado y lo que se deja fuera a propósito.
+- `2027-lanzamiento.md`: cinco historias, guion del vídeo, demo, medición y la propuesta de comunidad. Nada enviado.

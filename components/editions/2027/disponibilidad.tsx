@@ -1,9 +1,20 @@
-import type { Disponibilidad as D } from '@/lib/editions/2027/contenido';
+import type { Disponibilidad as D, Dispositivo } from '@/lib/editions/2027/contenido';
+import { EN } from '@/lib/editions/2027/etiquetas';
 
-/** La etiqueta que dice, sin adornos, quién tiene cada novedad y si hay que encenderla. */
-export function Disponibilidad({ d }: { d: D }) {
-  if (d.tipo === 'todos') return <span className="fe-disp" data-tipo="todos">Para todos los estudios</span>;
-  if (d.tipo === 'app-store') return <span className="fe-disp" data-tipo="app-store">Ya en el App Store</span>;
-  // Un solo hijo de texto: con «Lo activas tú» y el <small> como hermanos, el flex los partía en dos columnas estrechas.
-  return <span className="fe-disp" data-tipo="activa"><span>Lo activas tú <small>· {d.donde}</small></span></span>;
+function texto(d: D): string {
+  if (d.tipo === 'todos') return 'Para todos los estudios';
+  if (d.tipo === 'app-store') return 'Ya en el App Store';
+  if (d.tipo === 'activa') return 'Lo activas tú';
+  return d.tipo === 'beta' ? 'Beta' : 'Próximamente';
+}
+
+/** Quién tiene cada novedad, si hay que encenderla y dónde se usa. Sin adornos. */
+export function Disponibilidad({ d, en, plan }: { d: D; en: Dispositivo[]; plan?: string }) {
+  return (
+    <div className="fe-disp" data-tipo={d.tipo}>
+      <p><b>{plan && d.tipo === 'todos' ? 'Según tu plan' : texto(d)}</b>{'donde' in d && <> · {d.donde}</>}</p>
+      <p className="fe-disp-en">{en.map((x) => EN[x]).join(' · ')}</p>
+      {plan && <p>{plan}</p>}
+    </div>
+  );
 }
