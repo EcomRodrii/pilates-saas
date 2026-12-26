@@ -9,9 +9,9 @@ import { correoTentare } from './plantilla.ts';
 export function correoCierreVinculo(p: { estudioNombre: string; urlPlan: string }): { asunto: string; html: string } {
   const estudio = p.estudioNombre.trim() || 'Tu estudio';
   const parrafos = [
-    `${estudio} suma las reservas de otra cuenta que parece del mismo negocio, y juntas pasan de ${LIMITE_RESERVAS_MES} en 30 días, el límite de Founding Studio gratis.`,
+    `${estudio} ha pasado el límite de Founding Studio gratis: ${LIMITE_RESERVAS_MES} reservas en 30 días. En la cuenta pueden contar también las de otra cuenta del mismo negocio.`,
     `El plazo para elegir plan está acabando. El panel no se cerrará antes de 48 horas desde este correo; después se cierra hasta que te pases a Founding Studio de pago (${PLAN_INFO.BASE.precioMes} €/mes).`,
-    'No se borra nada y la app de tus clientes sigue funcionando. Si crees que no es el mismo negocio, responde a este correo y lo revisamos.',
+    'No se borra nada y la app de tus clientes sigue funcionando. Si crees que hay un error, responde a este correo y lo revisamos.',
   ];
   return {
     asunto: `${estudio}: tu panel puede cerrarse en 48 horas`,

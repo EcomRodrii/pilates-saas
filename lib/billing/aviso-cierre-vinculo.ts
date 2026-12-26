@@ -2,10 +2,9 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 // Rutas relativas: lo carga estado-panel, que prueba `node --test`.
-import { ESTADO_GRATIS, ESTADO_GRATIS_CERRADO } from './plan-gratis.ts';
+import { ESTADO_GRATIS, ESTADO_GRATIS_CERRADO, LIMITE_RESERVAS_MES } from './plan-gratis.ts';
 import { leerVinculadosGratis } from './vinculos-gratis-servidor.ts';
 import { avisarUnaVezAlDia } from './convertir-a-gratis.ts';
-import { emailDeLaPropietaria } from '../notifications/recipients.ts';
 import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso-cierre-vinculo-server.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,7 +14,9 @@ import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso
 // · Se avisa a su titular 48 h antes. La fecha heredada no se toca: no hay
 //   segundo margen, solo no se cierra antes de 48 h desde el aviso ENVIADO.
 // · Si el vínculo es dudoso (solo clientes en común, sin la misma cuenta de
-//   Stripe), no se cierra hasta que alguien lo confirme en /interno.
+//   Stripe), no se cierra hasta que alguien lo confirme en /interno. Salvo que sus
+//   estudios pasen el límite ellos solos: ahí el vínculo no decide, y solo va el aviso.
+// · El aviso va al correo de la CUENTA del titular, no al público del estudio.
 // · Sin poder leer, guardar o enviar, no se cierra: se reintenta.
 //
 // Un aviso por titular y fecha de cierre. La fila se reclama antes de enviar; una
@@ -27,6 +28,8 @@ export const HORAS_AVISO_CIERRE = 48;
 /** Con estos días de margen o menos ya se avisa, para cerrar en la fecha y no después. */
 export const DIAS_PARA_AVISAR = 2;
 const MINUTOS_PARA_RETOMAR = 10;
+/** El aviso sale dentro de una petición del panel: no se la deja colgada. */
+const ESPERA_ENVIO_MS = 5_000;
 
 export type PermisoDeCierre =
   /** Sin cuenta vinculada: se cierra como siempre. */
@@ -39,11 +42,29 @@ export type PermisoDeCierre =
 
 export type EnviarAvisoCierre = (p: EnvioAvisoCierre) => Promise<{ ok: boolean; error?: string }>;
 
-interface FilaAviso { reclamado_en: string; enviado_en: string | null }
+interface FilaAviso { studio_id: string; reclamado_en: string; enviado_en: string | null }
+
+async function correoDeLaCuenta(admin: SupabaseClient, ownerId: string): Promise<string | null> {
+  try {
+    const { data } = await admin.auth.admin.getUserById(ownerId);
+    return data.user?.email ?? null;
+  } catch { return null; }
+}
+
+/** El envío, con un máximo de espera. Si se pasa, cuenta como no enviado y se retoma con la misma clave. */
+function conLimite(envio: Promise<{ ok: boolean; error?: string }>): Promise<{ ok: boolean; error?: string }> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<{ ok: boolean; error: string }>(si => { reloj = setTimeout(() => si({ ok: false, error: 'el envío tarda demasiado' }), ESPERA_ENVIO_MS); });
+  return Promise.race([envio, limite]).finally(() => clearTimeout(reloj));
+}
 
 export async function permisoDeCierre(
   admin: SupabaseClient,
-  p: { studioId: string; ownerId: string | null; cierraEl: string; ahora: Date; enviar?: EnviarAvisoCierre },
+  p: {
+    studioId: string; ownerId: string | null; cierraEl: string; ahora: Date; enviar?: EnviarAvisoCierre;
+    /** `false` si el panel no se cierra de verdad (cobro forzoso apagado o sin configurar): no se avisa de algo que no pasa. */
+    puedeAvisar: boolean;
+  },
 ): Promise<PermisoDeCierre> {
   const sinEnviar: PermisoDeCierre = { tipo: 'espera', hasta: null };
   const noSePuede = (que: string, error?: { message: string } | null): PermisoDeCierre => {
@@ -70,14 +91,21 @@ export async function permisoDeCierre(
   if (eLinks) return noSePuede('no se ha podido leer el vínculo', eLinks);
   const vivos = ((links ?? []) as { vinculado_id: string; motivo: string; revisado_en: string | null }[])
     .filter(l => vinculados.includes(l.vinculado_id));
-  if (!vivos.some(l => l.motivo === 'stripe' || l.revisado_en)) {
+  let firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
+  if (!firme) {
+    const { data, error } = await admin.from('uso_plan_gratis').select('reservas_30_dias').in('studio_id', propios);
+    if (error) return noSePuede('no se ha podido leer su uso', error);
+    firme = ((data ?? []) as { reservas_30_dias: number | null }[]).reduce((n, f) => n + (f.reservas_30_dias ?? 0), 0) > LIMITE_RESERVAS_MES;
+  }
+  if (!firme) {
     avisarUnaVezAlDia('[aviso-cierre-vinculo] vínculo dudoso con el plazo acabado: revisar en /interno', { studioId: p.studioId });
     return { tipo: 'revision' };
   }
+  if (!p.puedeAvisar) return sinEnviar;
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
 
   const clave = { owner_auth_user_id: p.ownerId, cierra_el: p.cierraEl };
-  const leer = () => admin.from('avisos_cierre_vinculo').select('reclamado_en, enviado_en')
+  const leer = () => admin.from('avisos_cierre_vinculo').select('studio_id, reclamado_en, enviado_en')
     .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).maybeSingle();
   const desde = (enviado: string): PermisoDeCierre => {
     const hasta = new Date(Date.parse(enviado) + HORAS_AVISO_CIERRE * 3_600_000);
@@ -89,10 +117,11 @@ export async function permisoDeCierre(
   const fila = previa as FilaAviso | null;
   if (fila?.enviado_en) return desde(fila.enviado_en);
 
-  const { data: ficha, error: eFicha } = await admin.from('studios').select('nombre, email').eq('id', p.studioId).maybeSingle();
+  // El estudio del primer intento: el reintento tiene que mandar el mismo correo (idempotencia de Resend).
+  const { data: ficha, error: eFicha } = await admin.from('studios').select('nombre').eq('id', fila?.studio_id ?? p.studioId).maybeSingle();
   if (eFicha || !ficha) return noSePuede('no se ha podido leer el estudio', eFicha);
-  const { nombre, email: delEstudio } = ficha as { nombre: string | null; email: string | null };
-  const email = await emailDeLaPropietaria(admin, p.ownerId, delEstudio);
+  const { nombre } = ficha as { nombre: string | null };
+  const email = await correoDeLaCuenta(admin, p.ownerId);
   if (!email) return noSePuede('el titular no tiene correo');
 
   const reclamado_en = p.ahora.toISOString();
@@ -108,9 +137,9 @@ export async function permisoDeCierre(
     if (!(data as unknown[] | null)?.length) return sinEnviar;
   }
 
-  const r = await (p.enviar ?? enviarAvisoCierreVinculo)({
+  const r = await conLimite((p.enviar ?? enviarAvisoCierreVinculo)({
     to: email, estudioNombre: nombre ?? 'tu estudio', idempotencyKey: `cierre-vinculo/${p.ownerId}/${p.cierraEl}`,
-  });
+  }));
   if (!r.ok) return noSePuede('el correo no salió', r.error ? { message: r.error } : null);
   const { error: eMarca } = await admin.from('avisos_cierre_vinculo').update({ enviado_en: p.ahora.toISOString() })
     .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el);

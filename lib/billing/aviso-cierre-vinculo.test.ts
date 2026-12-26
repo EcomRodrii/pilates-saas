@@ -21,13 +21,15 @@ type Fila = Record<string, unknown>;
 /** Base en memoria con lo justo de PostgREST. `falla` hace que una tabla conteste error. */
 function base(tablas: Record<string, Fila[]>, falla: string[] = []) {
   const admin = {
+    // La cuenta del titular: distinta del correo público del estudio.
+    auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@cuenta.example` } } }) } },
     from(tabla: string) {
       const filas = (tablas[tabla] ??= []);
       const filtros: ((f: Fila) => boolean)[] = [];
       let cambio: Fila | null = null;
       let alta: Fila | null = null;
       const resuelve = (una = false) => {
-        if (falla.includes(tabla)) return Promise.resolve({ data: null, error: { message: 'caída' } });
+        if (falla.includes(tabla) || (alta && falla.includes(`${tabla}.insert`)) || (cambio && falla.includes(`${tabla}.update`))) return Promise.resolve({ data: null, error: { message: 'caída' } });
         if (alta) {
           if (tabla === 'avisos_cierre_vinculo' && filas.some(f => f.owner_auth_user_id === alta!.owner_auth_user_id && f.cierra_el === alta!.cierra_el)) {
             return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicada' } });
@@ -87,7 +89,7 @@ test('vínculo firme con el plazo vencido: primero se avisa al titular de la cue
   const r = await panel(b);
   assert.equal(r.bloqueado, false);
   assert.equal(cerradaEnBase(b), false);
-  assert.deepEqual(r.enviados.map(e => e.to), ['nuevo@example.com']);
+  assert.deepEqual(r.enviados.map(e => e.to), ['duena-nuevo@cuenta.example']);
   assert.equal(r.gratis?.fase, 'MARGEN');
   assert.equal(r.gratis?.cierraEl, '2026-12-29');
 });
@@ -165,4 +167,30 @@ test('el aviso dice 48 horas, sin fechas, para que un reintento mande el mismo c
   assert.match(c.asunto, /48 horas/);
   assert.match(c.html, /no se cerrará antes de 48 horas/);
   assert.equal(c.html, correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion' }).html);
+});
+
+test('con el cobro forzoso apagado no se avisa ni se deja escrita cerrada una cuenta vinculada', async () => {
+  process.env.BILLING_ENFORCED = 'false';
+  try {
+    const b = vinculada('stripe');
+    const r = await panel(b);
+    assert.deepEqual([r.bloqueado, r.enviados.length, cerradaEnBase(b)], [false, 0, false]);
+  } finally { process.env.BILLING_ENFORCED = 'true'; }
+});
+
+test('vínculo dudoso pero pasa el límite él solo: no le libra de cerrar, con aviso', async () => {
+  const b = vinculada('alumnas');
+  b.tablas.uso_plan_gratis[0].reservas_30_dias = 400;
+  const r = await panel(b);
+  assert.deepEqual([r.bloqueado, r.enviados.length], [false, 1]);
+  assert.equal(r.gratis?.avisoDeCierre, true);
+  assert.equal((await panel(b, mas(48))).bloqueado, true);
+});
+
+test('si falla apuntar el aviso o marcarlo como enviado, no se cierra', async () => {
+  const sinApuntar = await panel(base(vinculada('stripe').tablas, ['avisos_cierre_vinculo.insert']));
+  assert.deepEqual([sinApuntar.bloqueado, sinApuntar.enviados.length], [false, 0]);
+  const b = base(vinculada('stripe').tablas, ['avisos_cierre_vinculo.update']);
+  await panel(b);
+  assert.equal((await panel(b, mas(500))).bloqueado, false);
 });
