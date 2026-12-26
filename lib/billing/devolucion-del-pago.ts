@@ -30,6 +30,19 @@ export async function devolucionDelPago(
   }
 }
 
+/**
+ * Lo mismo para un cobro de la app (`latest_charge` expandido). Stripe marca el cargo como devuelto en cuanto se
+ * pide el reembolso, aunque luego falle: la marca sola no basta.
+ */
+export async function devolucionDelCobro(
+  stripe: ReembolsosStripe, cuenta: string,
+  pi: { id: string; latest_charge?: string | { refunded?: boolean; amount?: number } | null },
+): Promise<Devolucion> {
+  const cargo = pi.latest_charge;
+  if (!cargo || typeof cargo !== 'object' || cargo.refunded !== true) return 'vigente';
+  return devolucionDelPago(stripe, cuenta, { payment_intent: pi.id, amount_total: cargo.amount });
+}
+
 type SesionCobrada = Parameters<typeof devolucionDelPago>[2];
 
 /** Las devoluciones de las compras anteriores, recordando si alguna no se pudo confirmar (para no decir otra cosa). */

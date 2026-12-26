@@ -16,7 +16,7 @@ export function cobrosDeApp(admin: SupabaseClient, stripe: Stripe, stripeAccount
     async leer(piId) {
       const pi = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] }, { stripeAccount });
       const cargo = pi.latest_charge;
-      return { status: pi.status, reembolsado: !!cargo && typeof cargo === 'object' && cargo.refunded === true, creado: pi.created };
+      return { status: pi.status, reembolsado: !!cargo && typeof cargo === 'object' && cargo.refunded === true, importeCentimos: cargo && typeof cargo === 'object' ? cargo.amount : null, creado: pi.created };
     },
     cerrar(canal, filaId, piId) {
       return canal === 'clase'

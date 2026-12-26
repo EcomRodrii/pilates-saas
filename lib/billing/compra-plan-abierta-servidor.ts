@@ -16,6 +16,7 @@ import { CODIGO_PAGO_A_MEDIAS } from '@/lib/billing/pago-de-clase';
 import { esTablaQueFalta } from '@/lib/db/tabla-que-falta';
 import { decidirPagoAnterior, queHacerConCobroRepetido } from '@/lib/billing/pago-anterior';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
+import { devolucionDelCobro, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
 import { sesionNoExisteEnStripe } from '@/lib/billing/pago-online-al-cobrar-a-mano';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -42,11 +43,6 @@ export type PreparacionCompraPlan =
   | { tipo: 'sin-tabla' };
 
 const NO_SE_PUDO = 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.';
-
-function cargoDevueltoEntero(pi: Stripe.PaymentIntent | null): boolean {
-  const cargo = pi?.latest_charge;
-  return !!cargo && typeof cargo === 'object' && (cargo as Stripe.Charge).refunded === true;
-}
 
 /** ¿El webhook ya entregó este cobro? Su recibo, con el id que deriva del cobro (`idsDe`). */
 async function cobroEntregado(admin: SupabaseClient, studioId: string, piId: string): Promise<boolean | null> {
@@ -78,12 +74,15 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
 
     const cobro: LecturaCobro = {};
     let pi: Stripe.PaymentIntent | null = null;
+    let devolucionDudosa = false;
     let decision = decidirCompraPlan(fila, p.contenido, ahora.getTime(), cobro);
     if (decision === 'mirar-stripe' && fila?.payment_intent_id) {
       try {
         pi = await stripe.paymentIntents.retrieve(fila.payment_intent_id, { expand: ['latest_charge'] }, { stripeAccount });
         cobro.estado = pi.status;
-        cobro.reembolsado = cargoDevueltoEntero(pi);
+        const devolucion = await devolucionDelCobro(stripe, stripeAccount, pi);
+        cobro.reembolsado = devolucion === 'devuelto';
+        devolucionDudosa = devolucion === 'no-se-sabe';
       } catch {
         cobro.estado = null;
       }
@@ -96,6 +95,8 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
 
     switch (decision) {
       case 'en-curso':
+        // Sin entregar y con el reembolso sin completar: ni «ya has pagado» ni otro cobro.
+        if (devolucionDudosa) return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_DEVOLUCION_SIN_CONFIRMAR };
         if (pi?.status === 'succeeded' && ahora.getTime() / 1000 - pi.created > SEGUNDOS_AVISO_SIN_ENTREGAR) {
           // Pagado y sin recibo pasada una hora: la entrega falló y esta socia no puede volver a comprar el plan.
           // No se cierra sola (sería el doble cobro): lo resuelve el estudio o soporte.
@@ -182,7 +183,9 @@ export async function pagadaTrasCobroCerrado(admin: SupabaseClient, stripe: Stri
     if (!fila.payment_intent_id || fila.payment_intent_id === cerrado.id) continue;
     try {
       const otro = await stripe.paymentIntents.retrieve(fila.payment_intent_id, { expand: ['latest_charge'] }, { stripeAccount });
-      if (queHacerConCobroRepetido(otro.status, { reembolsado: cargoDevueltoEntero(otro) }) === 'pagado') return 'si';
+      const devolucion = await devolucionDelCobro(stripe, stripeAccount, otro);
+      if (devolucion === 'no-se-sabe') return 'no-se-sabe';
+      if (queHacerConCobroRepetido(otro.status, { reembolsado: devolucion === 'devuelto' }) === 'pagado') return 'si';
     } catch {
       return 'no-se-sabe';
     }

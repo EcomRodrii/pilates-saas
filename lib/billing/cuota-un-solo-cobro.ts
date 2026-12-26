@@ -55,7 +55,7 @@ export interface SesionesStripe {
 
 /** Los cobros de cuota de la app (PaymentIntents). Sus cierres los ponen sus dueños: cancelan y devuelven lo retenido. */
 export interface CobrosDeApp {
-  leer(paymentIntentId: string): Promise<{ status: string; reembolsado: boolean; creado?: number }>;
+  leer(paymentIntentId: string): Promise<{ status: string; reembolsado: boolean; importeCentimos?: number | null; creado?: number }>;
   /** `compra` = fila de `compras_plan_abiertas`; `clase` = de `pagos_clase`. */
   cerrar(canal: 'compra' | 'clase', filaId: string, paymentIntentId: string): Promise<'cerrado' | 'pagado' | 'no-se-sabe'>;
 }
@@ -296,7 +296,7 @@ export async function cerrarCobrosAnterioresDeCuota(
         .eq('id', idsDe(c.payment_intent_id).reciboId).eq('studio_id', p.studioId).maybeSingle();
       if (error) return 'no-se-sabe';
       if (data) continue;
-      let cobro: { status: string; reembolsado: boolean; creado?: number };
+      let cobro: Awaited<ReturnType<CobrosDeApp['leer']>>;
       try {
         cobro = await p.app.leer(c.payment_intent_id);
       } catch (e) {
@@ -305,7 +305,13 @@ export async function cerrarCobrosAnterioresDeCuota(
         throw e;
       }
       const { status, reembolsado } = cobro;
-      if (status === 'canceled' || (status === 'succeeded' && reembolsado)) continue;
+      if (status === 'canceled') continue;
+      // La marca de devuelto está desde que se pide el reembolso: solo lo suelta uno completado.
+      if (status === 'succeeded' && reembolsado) {
+        const devuelto = p.devolucion ? await p.devolucion({ id: c.payment_intent_id, payment_intent: c.payment_intent_id, amount_total: cobro.importeCentimos }) : 'devuelto';
+        if (devuelto === 'devuelto') continue;
+        if (devuelto === 'no-se-sabe') return 'no-se-sabe';
+      }
       if (status === 'succeeded' || status === 'processing' || status === 'requires_capture') {
         p.alEncontrarPagado?.({
           canal: c.canal, referencia: c.payment_intent_id, sesionClaseId: c.sesion_id ?? null,
