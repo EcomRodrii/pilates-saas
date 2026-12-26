@@ -138,11 +138,10 @@ test('I114: la revisión periódica anota que Meta retiró el acceso, sin que na
   assert.match(String((filas[0] as Record<string, unknown>).ultimo_error), /Vuelve a conectar|volver a conectar/i);
 });
 
-test('abrir la pantalla antes de que toque no crea ni aplaza la revisión automática', async () => {
+test('abrir la pantalla antes de que toque no aplaza la revisión automática', async () => {
   const despues = new Date(Date.now() + 3_600_000).toISOString();
   filas = [activada({ plantillasRevisarEn: despues, plantillasFallos: '2' })];
   await servidor.sincronizarPlantillas('nueva');
-  assert.equal(meta.filter((m) => m.startsWith('POST')).length, 0);
   assert.deepEqual([filas[0].config.plantillasRevisarEn, filas[0].config.plantillasFallos], [despues, '2']);
 });
 

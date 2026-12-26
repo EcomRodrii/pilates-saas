@@ -33,7 +33,7 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
   const fallos = Number(config.plantillasFallos) || 0;
   const creacionFallos = reintentar ? 0 : Number(config.plantillasCreacionFallos) || 0;
   const tocaba = reintentar || (config.plantillasRevisarEn ?? '') <= new Date().toISOString();
-  // Antes de que toque (abrir la pantalla) se mira cómo están, sin crear ni mover la próxima revisión.
+  // Antes de que toque (abrir la pantalla) no se gastan intentos ni se mueve la próxima revisión automática.
   const siguiente = (estados: EstadoPlantilla[]) => tocaba
     ? proximaRevision(estados, fallos, Date.now())
     : { revisarEn: config.plantillasRevisarEn ?? '', fallos: config.plantillasFallos ?? '' };
@@ -60,7 +60,7 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
   }
 
   const plan = planificarPlantillas(config, remotas);
-  const intentar = tocaba && creacionFallos < MAX_FALLOS_PLANTILLAS;
+  const intentar = creacionFallos < MAX_FALLOS_PLANTILLAS;
   let fallida = false;
   for (const { tipo, plantilla } of intentar ? plan.crear : []) {
     const r = await crearPlantillaWhatsApp(token, wabaId, plantilla);
@@ -72,7 +72,7 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
       });
     }
   }
-  const nuevos = !plan.crear.length ? 0 : !intentar ? creacionFallos : fallida ? creacionFallos + 1 : 0;
+  const nuevos = !plan.crear.length ? 0 : !intentar ? creacionFallos : fallida ? creacionFallos + (tocaba ? 1 : 0) : 0;
   const guardado = await guardar(
     { ...plan.cambios, [CLAVE_ESTADOS]: JSON.stringify(plan.estados) },
     siguiente(Object.values(plan.estados)), String(nuevos),
