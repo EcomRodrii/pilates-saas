@@ -161,7 +161,7 @@ export function PrimeraClase({ studio, onAtras, onPublicada, saliendo = false, e
   const hoy = useMemo(() => hoyEnEstudio(), []);
   const dias = useMemo(() => diasParaElegir(hoy), [hoy]);
   const [form, setForm] = useState<FormPrimeraClase>(() => formInicial({
-    hoy, sala: salas[0]?.nombre ?? null, apertura: studio.horaApertura, cierre: studio.horaCierre,
+    hoy, sala: salas[0]?.nombre ?? null, plazas: salas[0]?.capacidad ?? null, apertura: studio.horaApertura, cierre: studio.horaCierre,
   }));
   const nombreCuenta = ((user?.user_metadata?.nombre as string | undefined) ?? '').trim();
   const userId = user?.id ?? null;

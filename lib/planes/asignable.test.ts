@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asignableEnPanel } from './asignable.ts';
+import { asignableEnPanel, avisoSinAsignables } from './asignable.ts';
 
 test('asignable desde el panel: a la venta o de venta interna; desactivada o archivada, no', () => {
   assert.equal(asignableEnPanel({ activo: true }), true);
@@ -8,4 +8,10 @@ test('asignable desde el panel: a la venta o de venta interna; desactivada o arc
   assert.equal(asignableEnPanel({ activo: false }), false);
   assert.equal(asignableEnPanel({ activo: false, ventaInterna: true, archivadoEn: '2026-12-01T00:00:00Z' }), false);
   assert.equal(asignableEnPanel({ activo: true, archivadoEn: '2026-12-01T00:00:00Z' }), false);
+});
+
+test('sin nada que asignar: dice las dos salidas y no cuenta las archivadas', () => {
+  assert.match(avisoSinAsignables([{}, {}, { archivadoEn: '2026-12-01T00:00:00Z' }]).detalle, /Tus 2 tarifas no están a la venta.*Asignable desde el panel/);
+  assert.match(avisoSinAsignables([{}]).detalle, /^Tu tarifa no está a la venta/);
+  assert.match(avisoSinAsignables([{ archivadoEn: '2026-12-01T00:00:00Z' }]).detalle, /^Crea un bono/);
 });

@@ -149,7 +149,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const altaNueva = useAltaNueva();
   // Con el Inicio adaptativo, la edición es una tarjeta de «Descubre Tentare»: no un banner delante de lo del día.
   const inicioAdaptativo = useInicioAdaptativo();
-  // Viene de «Tu estudio ya existe»: la espera es oscura y neutra, no el esqueleto del panel (lib/alta/alta-en-curso.ts).
+  // Viene de «Tu estudio ya existe»: la espera es esa misma pantalla, no el esqueleto del panel (lib/alta/alta-en-curso.ts).
   const enAlta = useAltaEnCurso();
 
   // Título de la pestaña por sección. Por defecto heredaba el de la web comercial
@@ -306,10 +306,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // + skeleton ya existen para el caso de datos; se reutilizan también aquí.
   // Si el estudio ya tiene la bienvenida vista, la marca sobra: se quita (si no, cada carga mostraría la oscura).
   useEffect(() => {
-    if (enAlta && studio && !cargandoDatos && studio.bienvenidaVistaEn) limpiarAltaEnCurso();
+    if (enAlta !== null && studio && !cargandoDatos && studio.bienvenidaVistaEn) limpiarAltaEnCurso();
   }, [enAlta, studio, cargandoDatos]);
-  const cargandoAlta = enAlta && (loading || !session || cargandoDatos || altaNueva === null);
-  if (cargandoAlta) return <PantallaCargaAlta />;
+  const cargandoAlta = enAlta !== null && (loading || !session || cargandoDatos || altaNueva === null);
+  if (cargandoAlta) return <PantallaCargaAlta nombre={enAlta} />;
 
   if (loading) {
     return (

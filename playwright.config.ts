@@ -142,6 +142,8 @@ const SPECS_WEBKIT = [
   // dominio y comprueba el código sola con la sexta cifra, que es justo lo que
   // un teclado de iPhone hace distinto. Coste: sumar por test en `timings-*` (PR).
   '**/alta-nueva-registro.spec.ts',
+  // Y con su piel de ahora, con la bienvenida: `inert`, animaciones y la hoja del móvil.
+  '**/alta-foco.spec.ts',
   // La home nueva (nov-2026): la cabecera de cristal que se encoge al bajar y se alarga al subir, el menú móvil y el héroe a 375 px. Pública,
   // y quien llega desde Google la mira casi siempre en un iPhone; lo que cambia de un motor a otro es justo lo que prueba —el
   // `backdrop-filter`, la rejilla que se pliega (1fr → 0fr), el scroll táctil y el rebote de iOS—. Todo local; el recorrido de enlaces

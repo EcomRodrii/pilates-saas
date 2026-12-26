@@ -1,7 +1,7 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// La píldora «Primeros pasos · n/5» del alta nueva (PR-5), en el resto del panel
+// La píldora «Primeros pasos · n/6» del alta nueva (PR-5), en el resto del panel
 // nuevo: en el Resumen está la tarjeta entera (pon-en-marcha.tsx).
 //
 //   · Escritorio: en la barra de arriba; se abre al tocarla como un menú, solo

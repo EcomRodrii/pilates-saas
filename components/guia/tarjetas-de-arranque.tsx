@@ -156,8 +156,9 @@ function TarjetaOpcional({ o, i }: { o: OpcionalAlta; i: number }) {
 export function TarjetasDeArranque({ pasos, onCompartir, onOmitir }: {
   pasos: PrimerosPasosAltaNueva; onCompartir: () => void; onOmitir: (id: string) => void;
 }) {
-  // «Crea tu cuenta» ya está hecha desde el primer segundo: cuenta en el «n de 5», pero no es una tarjeta.
-  const tareas = pasos.tareas.filter((t) => t.id !== 'cuenta');
+  // «Crea tu cuenta» ya está hecha desde el primer segundo, y la sala casi siempre (se crea en el alta):
+  // cuentan en el «n de 6», pero no son una tarjeta. Quien se la saltó, la ve la primera.
+  const tareas = pasos.tareas.filter((t) => t.id !== 'cuenta' && !(t.id === 'sala' && t.estado === 'hecha'));
   const pct = Math.round((pasos.hechas / pasos.total) * 100);
   return (
     <div data-testid="tarjetas-de-arranque">
@@ -169,7 +170,7 @@ export function TarjetasDeArranque({ pasos, onCompartir, onOmitir }: {
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Primeros pasos" aria-valuemin={0} aria-valuemax={pasos.total} aria-valuenow={pasos.hechas}>
         <div className="ta-barra h-full rounded-full bg-foreground" style={{ width: `${Math.max(pct, 4)}%` }} />
       </div>
-      <ol className="mt-4 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="tareas-alta">
+      <ol className={cn('mt-4 grid gap-3.5 sm:grid-cols-2', tareas.length > 4 ? 'xl:grid-cols-3' : 'xl:grid-cols-4')} data-testid="tareas-alta">
         {tareas.map((t, i) => <TarjetaTarea key={t.id} tarea={t} i={i} onCompartir={onCompartir} onOmitir={onOmitir} />)}
       </ol>
       <h3 className="mt-7 text-[15px] font-medium tracking-[-0.01em] text-foreground">Cuando quieras</h3>

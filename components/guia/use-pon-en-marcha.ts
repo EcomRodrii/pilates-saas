@@ -25,6 +25,7 @@ import { useAltaNueva, usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { useEstadoAlta } from '@/lib/alta/estado-cliente';
 import type { EstadoAlta } from '@/lib/alta/estado';
 import { sedesDeOnbCentros } from '@/lib/alta/tu-estudio';
+import { rutaDeVia, viaElegida } from '@/lib/alta/via-clientes';
 import { calcularOnboarding, datosOnboardingDelEstudio, estudioActivado } from '@/lib/onboarding';
 import { primerosPasosAltaNueva, type PrimerosPasosAltaNueva } from '@/lib/guia/primeros-pasos';
 
@@ -117,6 +118,8 @@ export function usePonEnMarcha(): PonEnMarcha {
     const e = base.estado;
     const sedes = sedesDeOnbCentros(studio.onbCentros);
     return primerosPasosAltaNueva({
+      sala: salas.length > 0,
+      rutaClientes: rutaDeVia(viaElegida(studio.id, studio.onbSoftwareAnterior)),
       claseReservable: e?.claseReservable === true,
       avisoClase: e?.avisoClase ?? null,
       enlaceCompartido: e?.enlaceCompartido === true,

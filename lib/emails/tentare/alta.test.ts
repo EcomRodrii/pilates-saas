@@ -32,7 +32,7 @@ test('el cuerpo: la APP de sus clientes (no la página de reservas), un solo bot
   assert.match(html, /Todavía está vacía\. En cuanto crees tu primera clase, tus clientes podrán entrar con su email y reservar desde el móvil, sin descargarse nada\./);
   assert.match(html, /Crear mi primera clase<\/a>/);
   assert.equal((html.match(/mso-padding-alt/g) ?? []).length, 1, 'un correo, una llamada a la acción');
-  assert.match(html, /Primeros pasos · 1 de 5/);
+  assert.match(html, /Primeros pasos · 1 de 6/);
   for (const paso of PRIMEROS_PASOS_ALTA) assert.ok(html.includes(paso), paso);
   assert.match(html, /te responde una persona/);
   assert.match(html, /href="https:\/\/wa\.me\/34603556580\?text=/);

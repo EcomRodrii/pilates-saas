@@ -129,8 +129,9 @@ export function horaPorDefecto(apertura: string | null | undefined, cierre: stri
 /** Todo puesto menos el precio. Mañana, porque la de hoy puede haber pasado ya. */
 export function formInicial(o: {
   hoy: string;
-  /** La primera sala que ya tenga el estudio, si tiene alguna. */
+  /** La primera sala que ya tenga el estudio, si tiene alguna, y cuántas plazas tiene. */
   sala?: string | null;
+  plazas?: number | null;
   apertura?: string | null;
   cierre?: string | null;
 }): FormPrimeraClase {
@@ -144,7 +145,7 @@ export function formInicial(o: {
     quien: 'yo',
     otraPersona: '',
     sala: o.sala?.trim() || VALORES_DE_SERIE.sala,
-    plazas: VALORES_DE_SERIE.plazas,
+    plazas: o.sala?.trim() && o.plazas ? o.plazas : VALORES_DE_SERIE.plazas,
     venta: 'suelta',
     precio: '',
     bonoClases: VALORES_DE_SERIE.bonoClases,

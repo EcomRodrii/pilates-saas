@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ENTRADA_PRIMERA_CLASE, LINEA_DE_PASOS, PANTALLAS_ALTA, PASO_DE_PANTALLA, PRIMEROS_PASOS_DEL_ALTA, PROGRAMAS, PROGRAMAS_RECONOCIDOS,
-  anteriorPantalla, clavePantallaAlta, esRutaDelAlta, leerPantallaGuardada, pidePrimeraClase, listaReconocidos, nacioConAltaNueva,
-  ordenDeVias, origenDeSoftware, pantallaParaGuardar, queExportar, siguientePantalla, softwareAnteriorDe, viaRecomendada,
+  ENTRADA_PRIMERA_CLASE, LINEA_DE_PASOS, PANTALLAS_ALTA, PANTALLAS_FOCO, PASO_DE_PANTALLA, PRIMEROS_PASOS_DEL_ALTA, PROGRAMAS, PROGRAMAS_RECONOCIDOS,
+  anteriorPantalla, clavePantallaAlta, deSuPrograma, esRutaDelAlta, leerPantallaGuardada, pidePrimeraClase, listaReconocidos, nacioConAltaNueva,
+  ordenDeVias, origenDeSoftware, pantallaParaGuardar, primerosPasosConLoSuyo, queExportar, siguientePantalla, softwareAnteriorDe, viaRecomendada,
 } from './bienvenida-nueva.ts';
 import { VERSIONES_ALTA } from './embudo.ts';
 import { OPCIONES_SOFTWARE } from '../onboarding/asistente-rapido.ts';
@@ -60,6 +60,43 @@ test('reanudar: vuelve a la pantalla guardada; lo que no se entiende, a la prime
     assert.equal(leerPantallaGuardada(raro), 'estudio', String(raro));
   }
   assert.equal(clavePantallaAlta('s1'), 'tentare-alta-nueva:s1', 'por estudio: dos cuentas en el mismo navegador no se pisan');
+});
+
+test('la piel nueva: tras la marca, felicidades, primeros pasos y la sala, que va antes que la clase', () => {
+  assert.deepEqual([...PANTALLAS_FOCO], ['estudio', 'horario', 'importar', 'marca', 'felicidades', 'pasos', 'sala']);
+  assert.equal(siguientePantalla('marca', PANTALLAS_FOCO), 'felicidades');
+  assert.equal(siguientePantalla('sala', PANTALLAS_FOCO), null, 'de la sala se sale, a la primera clase');
+  assert.equal(anteriorPantalla('estudio', PANTALLAS_FOCO), null);
+  for (const p of PANTALLAS_FOCO) assert.ok(PASO_DE_PANTALLA[p] >= 3, `sin paso: ${p}`);
+});
+
+test('reanudar con la otra piel: lo que esa no tiene sigue por «Tus primeros pasos», nunca desde el principio', () => {
+  for (const p of ['foco', 'clase', 'publicada']) assert.equal(leerPantallaGuardada(JSON.stringify({ pantalla: p }), PANTALLAS_FOCO), 'pasos', p);
+  for (const p of ['felicidades', 'sala']) {
+    assert.equal(leerPantallaGuardada(JSON.stringify({ pantalla: p }), PANTALLAS_FOCO), p);
+    assert.equal(leerPantallaGuardada(JSON.stringify({ pantalla: p }), PANTALLAS_ALTA), 'pasos', p);
+  }
+  assert.equal(leerPantallaGuardada('{"pantalla":"inventada"}', PANTALLAS_FOCO), 'estudio');
+});
+
+test('los primeros pasos de la piel nueva: los de «Pon en marcha tu estudio», con lo que ya se sabe', async () => {
+  const { TAREAS_ALTA_NUEVA } = await import('../guia/primeros-pasos.ts');
+  const cero = primerosPasosConLoSuyo({ origen: 'cero', programa: null, sinDireccion: false });
+  assert.deepEqual(cero.map(p => p.titulo), TAREAS_ALTA_NUEVA.filter(t => t.id !== 'cuenta').map(t => t.titulo), 'mismos títulos y mismo orden que el panel');
+  assert.ok(cero.findIndex(p => p.titulo === 'Crea tu sala') < cero.findIndex(p => p.titulo === 'Crea tu primera clase'));
+
+  const timp = primerosPasosConLoSuyo({ origen: 'programa', programa: PROGRAMAS.find(p => /timp/i.test(p.etiqueta))!.valor, sinDireccion: true });
+  assert.ok(timp.some(p => p.titulo === 'Trae a tus clientes de TIMP'), timp.map(p => p.titulo).join(' · '));
+  assert.ok(timp.some(p => p.titulo === 'Pon tu dirección'), 'la dejó para luego: se le recuerda');
+  assert.ok(!cero.some(p => p.titulo === 'Pon tu dirección'));
+});
+
+test('«de TIMP» solo si se sabe de qué programa: nunca «de Otro»', () => {
+  const otro = PROGRAMAS.find(p => /otro/i.test(p.etiqueta));
+  if (otro) assert.equal(deSuPrograma('programa', otro.valor), '');
+  assert.equal(deSuPrograma('excel', PROGRAMAS[0].valor), '');
+  assert.equal(deSuPrograma('programa', null), '');
+  assert.equal(deSuPrograma('programa', PROGRAMAS[0].valor), ` de ${PROGRAMAS[0].etiqueta}`);
 });
 
 test('la ve quien se registró con el alta nueva (v2 o la de prueba), nunca una sede creada después', () => {

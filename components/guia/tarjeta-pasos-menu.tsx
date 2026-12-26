@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // «Pon en marcha tu estudio»: la tarjeta compacta «Configuración inicial» al pie del menú lateral.
 //
-// Enseña SOLO lo siguiente que falta («Paso 2 de 5») con un botón que lo hace, y
+// Enseña SOLO lo siguiente que falta («Paso 2 de 6») con un botón que lo hace, y
 // «Omitir» para pasar a la siguiente. No es una lista nueva ni cuenta nada por su
 // cuenta: lee lo mismo que la tarjeta del Resumen y la píldora de la barra
 // (`usePonEnMarcha` para el alta nueva, `primerosPasos` para el resto), así que

@@ -31,7 +31,18 @@ export function origenDeAcceso(appUrl: string): string {
   return appUrl.replace(/\/$/, '');
 }
 
-/** El panel y sus pantallas de acceso siempre viven en admin.tentare.app. */
+// Las vueltas de OAuth (Stripe, Google, Zoom, Klaviyo, SumUp). La cookie que liga el flujo al navegador la fija el panel en
+// admin y es host-only, pero la `redirect_uri` dada de alta en cada proveedor apunta a www (`NEXT_PUBLIC_APP_URL`): sin este
+// salto la cookie no llega y TODA conexión acaba en «Estado de conexión inválido o caducado».
+const VUELTAS_OAUTH = [
+  '/api/stripe/connect/callback',
+  '/api/integrations/google-calendar/callback',
+  '/api/integrations/zoom/callback',
+  '/api/integrations/klaviyo/callback',
+  '/api/integrations/sumup/callback',
+];
+
+/** El panel, sus pantallas de acceso y las vueltas de sus conexiones siempre viven en admin.tentare.app. */
 export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): boolean {
   const host = hostname.toLowerCase().replace(/:\d+$/, '');
   if (!HOSTS_PUBLICOS_TENTARE.has(host)) return false;
@@ -41,6 +52,7 @@ export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): bo
   // Tentare Manager (la app del equipo) vive con el panel: la misma sesión y el mismo segundo
   // paso (/login, /verificar-acceso). Su portada pública, `/manager` a secas, se queda donde está.
   if (pathname.startsWith('/manager/')) return true;
+  if (VUELTAS_OAUTH.includes(pathname)) return true;
   return esRutaDelPanel(pathname)
     || RUTAS_DE_ACCESO.some(p => coincidePrefijo(pathname, p));
 }

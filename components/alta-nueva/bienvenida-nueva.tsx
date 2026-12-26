@@ -28,89 +28,32 @@
 // persona por WhatsApp está a la vista en todas (decisión D5).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogoTentare } from '@/components/marca/logo-tentare';
-import { useStudio } from '@/lib/studio-context';
 import type { Studio } from '@/lib/types';
-import { capturarEvento } from '@/lib/posthog-cliente';
-import { capturarExcepcion } from '@/lib/sentry-cliente';
 import { PanelThemeProvider } from '@/lib/panel-theme';
 import { useOnboardingNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { PanelPrivacyProvider } from '@/lib/panel-privacy';
-import { ENTRADA_PRIMERA_CLASE, LINEA_DE_PASOS, PASO_DE_PANTALLA, anteriorPantalla, siguientePantalla, type PantallaAlta } from '@/lib/alta/bienvenida-nueva';
-import { sedesDeOnbCentros, type Sedes } from '@/lib/alta/tu-estudio';
+import { ENTRADA_PRIMERA_CLASE, PANTALLAS_ALTA, anteriorPantalla, siguientePantalla, type PantallaAlta } from '@/lib/alta/bienvenida-nueva';
+import { BienvenidaFoco } from './foco/bienvenida-foco';
+import { guardarPantalla } from './pantalla-guardada';
 import { ErrorGuardado, WhatsAppPersona } from './piezas';
-import { MarcoFoco } from './marco-foco';
-import { limpiarAltaEnCurso } from '@/lib/alta/alta-en-curso';
 import { PasoCuando, PasoDonde } from './paso-tu-estudio';
 import { PasoImportar } from './paso-importar';
 import { PasoMarca } from './paso-marca';
 import { PasoFoco } from './paso-foco';
 import { PasoPrimerosPasos } from './paso-primeros-pasos';
-import { guardarPantalla, leerPantalla, olvidarPantalla } from './pantalla-guardada';
+import { useRecorrido } from './use-recorrido';
 
-type Salida = 'panel' | 'terminada' | 'omitida';
-
-/**
- * Dónde empieza: donde se quedó. También con `?primera=1` (el botón del correo
- * «Tu cuenta está activa», que llega antes de terminar el alta): la clase va
- * DESPUÉS del alta, y saltar a ella se comería «Tu estudio», que es obligatorio.
- * Al terminar, «Empezar» la abre.
- */
-function inicio(studioId: string): PantallaAlta {
-  return leerPantalla(studioId);
+/** Con `ONBOARDING_NUEVO` (encendido para todos), la piel nueva, foco/; sin él, la de siempre. */
+export function BienvenidaNueva({ studio }: { studio: Studio }) {
+  return useOnboardingNuevo() ? <BienvenidaFoco studio={studio} /> : <BienvenidaDeSiempre studio={studio} />;
 }
 
-export function BienvenidaNueva({ studio }: { studio: Studio }) {
-  const { updateStudio } = useStudio();
+function BienvenidaDeSiempre({ studio }: { studio: Studio }) {
   const router = useRouter();
-  // La bienvenida ya está en pantalla: la pantalla de carga de después del alta ha cumplido.
-  useEffect(() => { limpiarAltaEnCurso(); }, []);
-  const [pantalla, setPantalla] = useState<PantallaAlta>(() => inicio(studio.id));
-  const [sedes, setSedes] = useState<Sedes>(() => sedesDeOnbCentros(studio.onbCentros) ?? { tipo: 'una' });
-  const [saliendo, setSaliendo] = useState(false);
-  const [errorSalir, setErrorSalir] = useState<string | null>(null);
-  const sellando = useRef(false);
-  const vistas = useRef(new Set<PantallaAlta>());
-
-  // Embudo de PostHog con los eventos de la bienvenida de siempre (la lista es
-  // cerrada, lib/analytics-navegador.ts): una vez al empezar y una por pantalla,
-  // la primera vez que se llega. Lo de la nueva lleva `nueva_` delante, para no
-  // mezclarse con los pasos del asistente de siempre. El embudo de verdad es el
-  // de la base de datos (`embudo_alta`, /interno).
-  useEffect(() => {
-    if (vistas.current.size === 0) capturarEvento('bienvenida_iniciada');
-    if (vistas.current.has(pantalla)) return;
-    vistas.current.add(pantalla);
-    capturarEvento('bienvenida_paso', { paso: `nueva_${pantalla}`, n: PASO_DE_PANTALLA[pantalla], total: LINEA_DE_PASOS.length, retomado: vistas.current.size === 1 && pantalla !== 'estudio' });
-  }, [pantalla]);
-
-  const irA = useCallback((p: PantallaAlta) => {
-    setPantalla(p);
-    guardarPantalla(studio.id, p);
-    window.scrollTo({ top: 0 });
-  }, [studio.id]);
-
-  // Sellar y salir. Si el UPDATE falla, se libera el cerrojo y se dice: nadie se
-  // queda encerrado ni se sella lo que no ha terminado.
-  const sellarYSalir = useCallback(async (destino: string, salida: Salida) => {
-    if (sellando.current) return;
-    sellando.current = true;
-    setSaliendo(true);
-    setErrorSalir(null);
-    const res = await updateStudio({ bienvenidaVistaEn: new Date().toISOString() });
-    if (!res.ok) {
-      sellando.current = false;
-      setSaliendo(false);
-      capturarExcepcion(new Error(res.error ?? 'No se pudo sellar bienvenida_vista_en'), { tags: { area: 'onboarding' } });
-      setErrorSalir(`No hemos podido guardar que sales de la configuración. ${res.error ?? ''} Vuelve a intentarlo.`.replace(/\s+/g, ' ').trim());
-      return;
-    }
-    olvidarPantalla(studio.id);
-    capturarEvento(salida === 'terminada' ? 'bienvenida_completada' : 'bienvenida_saltada', { destino: `nueva_${salida}` });
-    router.push(destino);
-  }, [updateStudio, router, studio.id]);
+  const { pantalla, irA, sedes, setSedes, saliendo, errorSalir, sellarYSalir } = useRecorrido(studio, PANTALLAS_ALTA);
 
   const alPanel = useCallback(() => void sellarYSalir('/dashboard', 'panel'), [sellarYSalir]);
   // «Omitir» en «Tus primeros pasos»: al Resumen, donde «Pon en marcha tu estudio» los sigue teniendo.
@@ -132,8 +75,6 @@ export function BienvenidaNueva({ studio }: { studio: Studio }) {
   }, [router, studio.id]);
 
   const comunes = { studio, saliendo };
-  // «Modo foco» al estilo Shopify (`ONBOARDING_NUEVO`): sin él, la pantalla de siempre.
-  const foco = useOnboardingNuevo();
   const pasos = (
     <>
       <ErrorGuardado mensaje={errorSalir} />
@@ -162,25 +103,6 @@ export function BienvenidaNueva({ studio }: { studio: Studio }) {
       )}
     </>
   );
-
-  if (foco) {
-    return (
-      <PanelPrivacyProvider>
-        <PanelThemeProvider className="panel-app min-h-dvh">
-          <MarcoFoco
-            etiqueta="bienvenida-nueva"
-            claveHoja={pantalla}
-            onSalir={alPanel}
-            salirDeshabilitado={saliendo}
-            textoSalir={{ corto: 'Ir a mi panel', largo: 'Prefiero ir a mi panel' }}
-            nombreEstudio={studio.nombre}
-          >
-            {pasos}
-          </MarcoFoco>
-        </PanelThemeProvider>
-      </PanelPrivacyProvider>
-    );
-  }
 
   return (
     <PanelPrivacyProvider>

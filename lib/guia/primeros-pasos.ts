@@ -115,11 +115,13 @@ export function primerosPasos(categorias: readonly { pasos: readonly { id: strin
 // 21-oct-2026, «08 · El panel después»). Tras `ALTA_NUEVA`, o para el estudio
 // que nació de ella; sin eso, la lista de arriba, como siempre.
 //
-// Cinco tareas en el orden del valor —cuenta, primera clase, compartir,
-// alumnas, primera reserva— y no las seis de arriba: la instructora, el tipo de
+// Seis tareas en el orden del valor —cuenta, sala, primera clase, compartir,
+// alumnas, primera reserva— y no las de arriba: la instructora, el tipo de
 // clase y la tarifa ya van DENTRO de la primera clase (una sola operación, el
-// PR-4). Se marcan SOLAS, con datos reales:
+// PR-4). La sala va delante (fundador, 26-dic-2026: «no tiene mucha lógica crear
+// la clase sin haber creado la sala»). Se marcan SOLAS, con datos reales:
 //   · la cuenta, hecha: quien la ve ya tiene estudio;
+//   · la sala, si tiene alguna (la primera clase también la crea si no la hay);
 //   · la primera clase = clase RESERVABLE, el «sí» del servidor (nunca «tiene un
 //     tipo de clase», el fallo de `calcularOnboarding`);
 //   · compartir = el embudo dice que copió, mandó o bajó el QR de su enlace;
@@ -133,7 +135,7 @@ export function primerosPasos(categorias: readonly { pasos: readonly { id: strin
 // los datos) y se recuerda en el navegador, que es una comodidad de quien mira.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type IdTareaAlta = 'cuenta' | 'primera-clase' | 'compartir' | 'alumnas' | 'primera-reserva';
+export type IdTareaAlta = 'cuenta' | 'sala' | 'primera-clase' | 'compartir' | 'alumnas' | 'primera-reserva';
 
 /** El botón de una tarea: lleva a otra pantalla o abre «Compartir mi enlace» ahí mismo. */
 export type AccionTareaAlta = { label: string; href: string } | { label: string; abre: 'compartir' };
@@ -154,8 +156,12 @@ export interface TareaAlta {
 export const TAREAS_ALTA_NUEVA: readonly TareaAlta[] = [
   { id: 'cuenta', titulo: 'Crea tu cuenta', para: 'Hecho: la app de tus clientes ya existe.' },
   {
+    id: 'sala', titulo: 'Crea tu sala', para: 'Cómo se llama y cuántas plazas tiene. Las clases van dentro.',
+    accion: { label: 'Crear mi sala', href: '/configuracion?tab=estudio&abrir=salas' }, minutos: 1,
+  },
+  {
     id: 'primera-clase', titulo: 'Crea tu primera clase', para: 'Con una clase y su precio, tus clientes ya pueden reservar.',
-    accion: { label: 'Crear mi primera clase', href: ENTRADA_PRIMERA_CLASE }, minutos: 5,
+    accion: { label: 'Crear mi primera clase', href: ENTRADA_PRIMERA_CLASE }, minutos: 4,
   },
   {
     id: 'compartir', titulo: 'Comparte el enlace de tu app', para: 'Por WhatsApp, en Instagram o con el QR en recepción.',
@@ -212,11 +218,15 @@ export interface TareaAltaConEstado extends TareaAlta {
 }
 
 export interface DatosAltaNueva {
+  /** Tiene alguna sala. */
+  sala: boolean;
   claseReservable: boolean;
   /** Hay clase, pero una alumna nueva aún no puede reservarla (lib/alta/estado.ts). */
   avisoClase?: { texto: string; href: string } | null;
   enlaceCompartido: boolean;
   alumnas: boolean;
+  /** Dónde sube a sus clientes según cómo dijo que los trae (lib/alta/via-clientes.ts). */
+  rutaClientes?: string;
   primeraReserva: boolean;
   marca: boolean;
   stripe: boolean;
@@ -231,15 +241,15 @@ export interface PrimerosPasosAltaNueva {
   tareas: TareaAltaConEstado[];
   hechas: number;
   total: number;
-  /** Las cinco hechas: «Tu estudio está en marcha». */
+  /** Todas hechas: «Tu estudio está en marcha». */
   terminada: boolean;
   /** La que se ofrece ahora: la primera sin hacer y sin omitir. */
   ahora: TareaAltaConEstado | null;
-  /** «Paso 2 de 5» / «5 de 5 hechos». */
+  /** «Paso 2 de 6» / «6 de 6 hechos». */
   paso: string;
   /** «Ya casi está: unos 10 minutos» / «Tu estudio está en marcha». */
   queda: string;
-  /** «1/5», para la píldora. */
+  /** «1/6», para la píldora. */
   corto: string;
   opcionales: OpcionalAlta[];
   opcionalesHechos: number;
@@ -248,6 +258,8 @@ export interface PrimerosPasosAltaNueva {
 export function primerosPasosAltaNueva(d: DatosAltaNueva): PrimerosPasosAltaNueva {
   const hecho: Record<IdTareaAlta, boolean> = {
     cuenta: true,
+    // Con una clase que ya se puede reservar, la sala está: la clase va dentro de una.
+    sala: d.sala || d.claseReservable,
     'primera-clase': d.claseReservable,
     compartir: d.enlaceCompartido,
     alumnas: d.alumnas,
@@ -264,7 +276,9 @@ export function primerosPasosAltaNueva(d: DatosAltaNueva): PrimerosPasosAltaNuev
       // dice qué ayuda y se vuelve a abrir su enlace y su QR. Omitir aquí no cuenta como hecho.
       : t.id === 'primera-reserva' && d.enlaceCompartido && !d.primeraReserva
         ? { ...t, para: TEXTO_PRIMERA_RESERVA_TRAS_COMPARTIR, accion: { label: 'Ver mi enlace y mi QR', abre: 'compartir' } }
-        : t
+        : t.id === 'alumnas' && d.rutaClientes
+          ? { ...t, accion: { label: 'Importar', href: d.rutaClientes } }
+          : t
   ));
   // Omitir solo vale en lo que tiene botón: lo que se marca solo no se salta.
   const omitida = (t: TareaAlta) => !hecho[t.id] && !!t.accion && omitidas.has(t.id);

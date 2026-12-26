@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 import { clienteAdminLocal, clienteAnonLocal, crearStudioConPropietaria, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
+import { clienteStripeComoNode } from '../../lib/billing/stripe-cliente-como-node.ts';
 
 const SECRETO_CONNECT = 'whsec_ensayo_connect_no_es_real';
 Object.assign(process.env, {
@@ -154,7 +155,7 @@ async function stripeSimulado(url: string | URL | Request, init?: RequestInit): 
   type Ctor = { prototype: { _getPropsFromConfig: (c: unknown) => Obj }; createFetchHttpClient: (f: typeof fetch) => unknown };
   const apuntar = (S: Ctor) => {
     const original = S.prototype._getPropsFromConfig;
-    const cliente = S.createFetchHttpClient(stripeSimulado as typeof fetch);
+    const cliente = clienteStripeComoNode(S.createFetchHttpClient(stripeSimulado as typeof fetch));
     S.prototype._getPropsFromConfig = function (config: unknown) {
       return { ...(original.call(this, config) ?? {}), maxNetworkRetries: 0, httpClient: cliente };
     };

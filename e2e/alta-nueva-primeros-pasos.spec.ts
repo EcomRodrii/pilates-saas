@@ -1,8 +1,8 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { json, montarAlta } from './onboarding-andamio';
+import { STUDIO_ID, json, montarAlta } from './onboarding-andamio';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// «Pon en marcha tu estudio» del alta nueva (PR-5): la lista de cinco tareas en
+// «Pon en marcha tu estudio» del alta nueva (PR-5): la lista de seis tareas en
 // el Resumen, que se marca con lo que dice el servidor (GET /api/alta/estado),
 // «Paso n de 5», los opcionales, «Omitir», el recorrido rápido de cuatro paradas,
 // el WhatsApp que se va al terminar la lista, «Tu plan, sin sorpresas» una sola
@@ -37,6 +37,8 @@ async function montar(page: Page, o: {
   estadoStatus?: number;
   billing?: Record<string, unknown>;
   estudio?: Record<string, unknown>;
+  /** Con la que se creó en el alta, salvo que se pida sin ninguna. */
+  sinSala?: boolean;
   antes?: (p: Page) => Promise<void>;
 } = {}) {
   const red: Red = { estado: 0, pasos: [] };
@@ -44,6 +46,7 @@ async function montar(page: Page, o: {
     estudio: { bienvenida_vista_en: '2026-10-21T08:00:00Z', creado_en: new Date().toISOString(), ...o.estudio },
     antes: async (p) => {
       await p.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { altaNueva: true, panelNuevo: true }));
+      if (!o.sinSala) await p.route('**/rest/v1/salas**', (r) => json(r, [{ id: 'sala-1', studio_id: STUDIO_ID, nombre: 'Sala 1', capacidad: 8, color: '#7FB2E5' }]));
       await p.route('**/api/alta/estado', (r: Route) => {
         red.estado += 1;
         return json(r, o.estado === undefined ? RECIEN : o.estado, o.estadoStatus ?? 200);
@@ -67,13 +70,13 @@ const tarea = (page: Page, id: string) => tarjeta(page).locator(`[data-tarea="${
 const pasos = (red: Red, paso: string) => red.pasos.filter((p) => p.paso === paso);
 
 test.describe('«Pon en marcha tu estudio» del alta nueva', () => {
-  test('recién llegada: la cuenta hecha, «Paso 2 de 5» y la primera clase es la que se ofrece', async ({ page }) => {
+  test('recién llegada: la cuenta y la sala hechas, «Paso 3 de 6» y la primera clase es la que se ofrece', async ({ page }) => {
     const red = await montar(page);
     await expect(tarjeta(page)).toBeVisible({ timeout: 60_000 });
     await expect(tarjeta(page).getByRole('heading', { name: 'Pon en marcha tu estudio' })).toBeVisible();
-    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 2 de 5');
-    await expect(tarjeta(page)).toContainText('Ya casi está: unos 10 minutos');
-    await expect(tarjeta(page).getByRole('progressbar', { name: 'Primeros pasos' })).toHaveAttribute('aria-valuenow', '1');
+    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 3 de 6');
+    await expect(tarjeta(page)).toContainText('Ya casi está: unos 9 minutos');
+    await expect(tarjeta(page).getByRole('progressbar', { name: 'Primeros pasos' })).toHaveAttribute('aria-valuenow', '2');
     await expect(tarea(page, 'cuenta')).toHaveAttribute('data-estado', 'hecha');
     await expect(tarea(page, 'primera-clase')).toHaveAttribute('data-estado', 'ahora');
     await expect(tarea(page, 'primera-clase').getByRole('link', { name: 'Crear mi primera clase' })).toHaveAttribute('href', '/calendario?primera=1');
@@ -85,9 +88,17 @@ test.describe('«Pon en marcha tu estudio» del alta nueva', () => {
     expect(red.estado).toBeGreaterThan(0);
   });
 
+  test('quien se fue al panel sin crear la sala la tiene delante de la primera clase', async ({ page }) => {
+    await montar(page, { sinSala: true });
+    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 2 de 6', { timeout: 60_000 });
+    await expect(tarea(page, 'sala')).toHaveAttribute('data-estado', 'ahora');
+    await expect(tarea(page, 'sala').getByRole('link', { name: 'Crear mi sala' })).toHaveAttribute('href', '/configuracion?tab=estudio&abrir=salas');
+    await expect(tarea(page, 'primera-clase')).toHaveAttribute('data-estado', 'pendiente');
+  });
+
   test('se marca con lo que dice el servidor: con la clase reservable y el enlace compartido, se ofrecen los clientes', async ({ page }) => {
     await montar(page, { estado: { ...RECIEN, claseReservable: true, enlaceCompartido: true } });
-    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 4 de 5', { timeout: 60_000 });
+    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 5 de 6', { timeout: 60_000 });
     await expect(tarea(page, 'primera-clase')).toHaveAttribute('data-estado', 'hecha');
     await expect(tarea(page, 'compartir')).toHaveAttribute('data-estado', 'hecha');
     await expect(tarea(page, 'alumnas')).toHaveAttribute('data-estado', 'ahora');
@@ -107,7 +118,7 @@ test.describe('«Pon en marcha tu estudio» del alta nueva', () => {
     await tarea(page, 'primera-clase').getByRole('button', { name: 'Omitir' }).click({ timeout: 60_000 });
     await expect(tarea(page, 'compartir')).toHaveAttribute('data-estado', 'ahora');
     await expect(tarea(page, 'primera-clase')).toHaveAttribute('data-estado', 'pendiente');
-    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 2 de 5');
+    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 3 de 6');
     await page.reload();
     await expect(tarea(page, 'compartir')).toHaveAttribute('data-estado', 'ahora', { timeout: 60_000 });
   });
@@ -178,7 +189,7 @@ test.describe('«Pon en marcha tu estudio» del alta nueva', () => {
 
   test('si el servidor falla, la lista sigue con lo que sabe el panel y no enseña ni recorrido ni plan', async ({ page }) => {
     const red = await montar(page, { estado: { error: 'x' }, estadoStatus: 500 });
-    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 2 de 5', { timeout: 60_000 });
+    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('Paso 3 de 6', { timeout: 60_000 });
     await page.waitForTimeout(1500);
     expect(red.estado, 'sí se preguntó').toBeGreaterThan(0);
     await expect(page.getByTestId('recorrido-rapido')).toHaveCount(0);
@@ -243,8 +254,8 @@ test.describe('El botón de ayuda, con el WhatsApp dentro, siempre a la vista', 
   test('terminada: «Tu estudio está en marcha», con la lista plegada, y el botón de ayuda sigue ahí', async ({ page }) => {
     await montar(page, { estado: { ...RECIEN, claseReservable: true, enlaceCompartido: true, alumnas: true, primeraReserva: true, planEnsenado: true } });
     await expect(tarjeta(page).getByRole('heading', { name: 'Tu estudio está en marcha' })).toBeVisible({ timeout: 60_000 });
-    await expect(tarjeta(page)).toContainText('Has hecho los 5 primeros pasos. Lo que queda es opcional.');
-    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('5 de 5 hechos');
+    await expect(tarjeta(page)).toContainText('Has hecho los 6 primeros pasos. Lo que queda es opcional.');
+    await expect(tarjeta(page).getByTestId('paso-de-cinco')).toHaveText('6 de 6 hechos');
     await expect(tarjeta(page).getByTestId('tareas-alta')).toHaveCount(0);
     await expect(page.locator('[data-whatsapp-soporte]')).toBeVisible();
   });
@@ -340,11 +351,11 @@ test.describe('los vacíos que enseñan', () => {
 });
 
 test.describe('fuera del Resumen y en el móvil', () => {
-  test('en otra pantalla, la píldora «Primeros pasos · 1/5» se abre en un menú con las cinco', async ({ page }) => {
+  test('en otra pantalla, la píldora «Primeros pasos · 2/6» se abre en un menú con todas', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await montar(page);
     await page.goto('/clientas');
-    const pildora = page.getByRole('button', { name: /Abrir «Pon en marcha tu estudio»: 1 de 5 hechos/ }).first();
+    const pildora = page.getByRole('button', { name: /Abrir «Pon en marcha tu estudio»: 2 de 6 hechos/ }).first();
     await expect(pildora).toBeVisible({ timeout: 60_000 });
     await pildora.click();
     const menu = page.locator('[data-primeros-pasos-lista]').first();
