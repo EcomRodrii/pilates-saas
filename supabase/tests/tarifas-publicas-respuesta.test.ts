@@ -5,6 +5,17 @@ import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures } from '../../lib/db/rls-test-helpers.ts';
 import { fetchPublicStudioData } from '../../lib/db/supabase-data-admin.ts';
 
+// El cliente del servidor guarda `fetch` al crearse (primera lectura), así que el interceptor se pone antes.
+let fallar = false;
+const fetchReal = globalThis.fetch;
+globalThis.fetch = (async (entrada: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+  const url = decodeURIComponent(entrada instanceof Request ? entrada.url : String(entrada));
+  if (fallar && url.includes('/rest/v1/planes_tarifa') && url.includes('id=in.')) {
+    return new Response(JSON.stringify({ message: 'fallo simulado' }), { status: 400, headers: { 'content-type': 'application/json' } });
+  }
+  return fetchReal(entrada, init);
+}) as typeof fetch;
+
 const admin = clienteAdminLocal();
 let n = 0;
 const id = (p: string) => `${p}-tpr-${process.pid}-${Date.now()}-${n++}`;
@@ -36,10 +47,23 @@ test('respuesta pública: sin publicar y archivadas no viajan; la clienta sí re
       // Primero ella y después sin sesión: lo suyo no puede quedarse en la caché común.
       const conSesion = await fetchPublicStudioData(slug, { authUserId: s.authUserId, email: ficha!.email as string }, { liviano });
       assert.deepEqual(ids(conSesion), [publicada, suya].sort(), `clienta, liviano=${liviano}`);
+      assert.equal((conSesion as unknown as { socia: { incompleta: boolean } }).socia.incompleta, false);
       const anonima = await fetchPublicStudioData(slug, undefined, { liviano });
       assert.deepEqual(ids(anonima), [publicada], `sin sesión, liviano=${liviano}`);
     }
     assert.ok(ajena && archivada);
+
+    // Si falla SOLO la lectura de su tarifa sin publicar, la respuesta lo dice: no se afirma que su cuota no cubra.
+    fallar = true;
+    try {
+      const rota = await fetchPublicStudioData(slug, { authUserId: s.authUserId, email: ficha!.email as string }, { liviano: false });
+      const r = rota as unknown as { socia: { incompleta: boolean; suscripciones: unknown[] } };
+      assert.deepEqual(ids(rota), [publicada]);
+      assert.equal(r.socia.suscripciones.length, 1);
+      assert.equal(r.socia.incompleta, true);
+    } finally {
+      fallar = false;
+    }
   } finally {
     await limpiarFixtures(admin, [s]);
   }

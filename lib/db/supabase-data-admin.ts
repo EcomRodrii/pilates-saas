@@ -129,6 +129,7 @@ import type {
   RowNovedadesEstudio,
   RowFacturas,
   RowInstructores,
+  RowPlanesTarifa,
   RowMemberCredits,
   RowCondicionesSalud,
   RowReservas,
@@ -1253,14 +1254,24 @@ export async function fetchPublicStudioData(
         .eq('studio_id', studioId).eq('socio_id', sid).neq('estado', 'FINALIZADA').limit(1),
     ]);
 
+  // Las tarifas que ELLA tiene y no están publicadas: la app saca de ahí el nombre y lo que cubre su cuota. Fuera de
+  // `conCacheCatalogo`, que es común a todo el estudio.
+  const publicados = new Set(base.planesTarifa.map((p) => p.id));
+  const idsPropios = [...new Set((susRes.data ?? []).map((s) => s.plan_id as string).filter((id) => id && !publicados.has(id)))];
+  const propiosRes = idsPropios.length > 0
+    ? await admin.from('planes_tarifa').select('*').eq('studio_id', studioId).in('id', idsPropios)
+    : { data: [] as RowPlanesTarifa[], error: null };
+  const planesPropios = await hidratarTiposDePlanes(admin as never, studioId, ((propiosRes.data ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa), { estricto: true });
+
   // ⚠️ Si falla alguna de las lecturas de las que sale «no tiene nada» (suscripciones, reservas, clases fijas,
-  // recuperaciones, citas), se dice: la app daría la bienvenida —«Bienvenida a X», «Aún no has venido a ninguna clase»—
+  // recuperaciones, citas y sus tarifas sin publicar), se dice: la app daría la bienvenida —«Bienvenida a X», «Aún no has venido a ninguna clase»—
   // a una alumna de años por un 504 suelto (cada lectura se traga su error y devuelve una lista vacía). No cambia el modo
   // de fallo de nadie más: /reservar y el widget reciben lo de siempre. Una lectura nueva de la que salga «no tiene
   // nada» se añade a esta lista.
-  const lecturaIncompleta = [susRes, resRes, plazasRes, recupRes, citasRes].some((r) => r.error);
+  const lecturas = [susRes, resRes, plazasRes, recupRes, citasRes, propiosRes];
+  const lecturaIncompleta = lecturas.some((r) => r.error);
   if (lecturaIncompleta) {
-    reportDbError('[fetchPublicStudioData] lectura del cliente incompleta', [susRes, resRes, plazasRes, recupRes, citasRes].find((r) => r.error)?.error);
+    reportDbError('[fetchPublicStudioData] lectura del cliente incompleta', lecturas.find((r) => r.error)?.error);
   }
 
   // Quién cobra cada recibo que debe (Recibos de la app, 6-oct-2026; `lib/billing/cobro-recibo-alumna.ts`). Lo que hace
@@ -1305,15 +1316,6 @@ export async function fetchPublicStudioData(
   const { data: facData } = misReciboIds.length > 0
     ? await admin.from('facturas').select('*').eq('studio_id', studioId).in('recibo_id', misReciboIds)
     : { data: [] as RowFacturas[] };
-
-  // Las tarifas que ELLA tiene y no están publicadas: la app saca de ahí el nombre y lo que cubre su cuota. Fuera de
-  // `conCacheCatalogo`, que es común a todo el estudio.
-  const publicados = new Set(base.planesTarifa.map((p) => p.id));
-  const idsPropios = [...new Set((susRes.data ?? []).map((s) => s.plan_id as string).filter((id) => id && !publicados.has(id)))];
-  const { data: propios } = idsPropios.length > 0
-    ? await admin.from('planes_tarifa').select('*').eq('studio_id', studioId).in('id', idsPropios)
-    : { data: [] as RowPlanesTarifa[] };
-  const planesPropios = await hidratarTiposDePlanes(admin as never, studioId, ((propios ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa), { estricto: true });
 
   return {
     ...base,
