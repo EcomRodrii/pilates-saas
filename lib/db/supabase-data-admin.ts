@@ -74,6 +74,7 @@ import {
   clasificarCodigo, idReservaDeIntento, ocurrenciasDeLaFranja, resumirLote,
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
+import { rechazoSiNoEstabaYa } from '../reservas/ya-apuntada.ts';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
 import type { CoberturaReserva } from '@/lib/student/cobertura-reserva';
 import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
@@ -3503,9 +3504,9 @@ export async function crearReservaPublica(params: {
         params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(),
       );
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: tieneAlgunPlan ? 'PLAN_NO_INCLUYE_TIPO' : 'SIN_PLAN' });
-      return tieneAlgunPlan
+      return await rechazoSiNoEstabaYa(admin, params, tieneAlgunPlan
         ? { error: ERROR_BONO_NO_CUBRE, codigo: 'bono-no-cubre' as const }
-        : { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const };
+        : { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const });
     }
   }
 
@@ -3638,7 +3639,7 @@ export async function crearReservaPublica(params: {
     // clase, la RPC lo detecta atomicamente y devuelve SIN_ENTITLEMENT.
     if (error.message.includes('SIN_ENTITLEMENT')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'SIN_ENTITLEMENT' });
-      return { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const };
+      return await rechazoSiNoEstabaYa(admin, params, { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const });
     }
     if (error.message.includes('NECESITA_AUTORIZACION')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'NECESITA_AUTORIZACION' });
@@ -4844,7 +4845,9 @@ export async function aceptarOfertaListaEspera(params: {
         ? 'Ya tienes otra clase o cita a esa misma hora: no hemos podido confirmarte esta plaza.'
         : resultado === 'SIN_ENTITLEMENT'
           ? 'Ya no tienes un plan o bono activo que cubra esta clase: no hemos podido confirmarte esta plaza.'
-          : 'Ya has alcanzado el máximo de clases de tu plan esta semana: no hemos podido confirmarte esta plaza.',
+          : resultado === 'LIMITE_MENSUAL' && sesionId
+            ? `${await mensajeLimiteMensual(admin, params.studioId, params.socioId, sesionId)}: no hemos podido confirmarte esta plaza.`
+            : 'Ya has alcanzado el máximo de clases de tu plan esta semana: no hemos podido confirmarte esta plaza.',
     };
   }
 
