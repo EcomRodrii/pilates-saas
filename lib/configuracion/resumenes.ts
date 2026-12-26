@@ -1015,7 +1015,8 @@ export function resumenRegla(
  * WhatsApp según su salud (lib/integraciones/salud.ts). Recién guardado y sin
  * usar NO es «Conectado»: es justo la mentira que la salud vino a quitar.
  */
-export function resumenWhatsapp(s: SaludIntegracion): ResumenFila {
+export function resumenWhatsapp(s: SaludIntegracion, problema: { etiqueta: string; texto: string } | null = null): ResumenFila {
+  if (problema && s.estado !== 'APAGADA') return { valor: problema.texto, estado: { tono: 'problema', etiqueta: problema.etiqueta } };
   switch (s.estado) {
     case 'APAGADA':
       return { valor: 'Conéctalo para mandar recordatorios por WhatsApp', estado: { tono: 'neutro', etiqueta: 'Sin conectar' } };

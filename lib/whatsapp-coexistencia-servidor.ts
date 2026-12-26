@@ -17,14 +17,17 @@ export async function desconectarPorAviso(admin: SupabaseClient, aviso: AvisoDeC
   if (error) return false;
   for (const fila of data ?? []) {
     const studioId = fila.studio_id as string;
+    let leida = false;
     let afecta = false;
     let marcado: Record<string, string> = {};
     const escrito = await dbActualizarConfigWhatsapp(studioId, null, (actual) => {
+      leida = true;
       afecta = afectaAConexion(actual, aviso);
       marcado = { ...actual, desconectadoMeta: aviso.motivo };
       return afecta ? { desconectadoMeta: aviso.motivo } : null;
     });
-    if (afecta && !escrito) return false;
+    // Sin haber leído la conexión (base caída, sin clave de cifrado) no se sabe si le toca: no se da por recibido.
+    if (!escrito && (!leida || afecta)) return false;
     if (escrito) {
       await registrarSaludIntegracion(admin, studioId, 'WHATSAPP', { ok: false, error: estadoCoexistencia(marcado)!.texto });
     }

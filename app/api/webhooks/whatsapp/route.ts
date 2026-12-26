@@ -150,7 +150,9 @@ export async function POST(req: NextRequest) {
       }
 
       // Desconectado desde el móvil: un estado rezagado no puede volver a pintar «Funciona».
-      const desconectado = !!value.statuses?.length && !!(await dbGetIntegracionConfig(studioId, 'WHATSAPP'))?.config.desconectadoMeta;
+      // Si no se puede leer, tampoco se anota: mejor sin dato que «Funciona» sin saberlo.
+      const conexion = value.statuses?.length ? await dbGetIntegracionConfig(studioId, 'WHATSAPP') : null;
+      const desconectado = !!value.statuses?.length && (!conexion || !!conexion.config.desconectadoMeta);
 
       for (const status of value.statuses ?? []) {
         if (!status.id || !status.status) continue;
