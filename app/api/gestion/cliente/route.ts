@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 //
 //   POST { accion: 'opciones' }                                                     → { pideApellidos, pideMayoriaDeEdad }
 //   POST { accion: 'crear', id, nombre, apellidos, email, telefono, mayorDeEdad? }  → { ok }
-//   POST { accion: 'editar', id, nombre, apellidos, email, telefono }               → { ok }
+//   POST { accion: 'editar', id, nombre?, apellidos?, email?, telefono? }           → { ok }   solo los campos tocados
 //
 // Quien puede hacerlo en el panel (propietaria, gerencia y recepción). La sede sale de la sesión, nunca del cuerpo.
 export async function POST(req: NextRequest) {

@@ -631,15 +631,20 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
               Software — son dos productos independientes. Para gestionar un estudio necesitas una cuenta de
               Software.
             </p>
-            <Link
+            {/* En la app Manager no se abre Network: solo queda entrar con otra cuenta. */}
+            {!esAppManager(navigator.userAgent) && <Link
               href="/network/acceso"
               className="block w-full rounded-xl bg-brand px-4 py-2.5 text-center text-[13.5px] font-semibold text-brand-foreground transition-colors hover:brightness-95"
             >
               Ir a Tentare Network
-            </Link>
+            </Link>}
             <button
               type="button"
-              onClick={() => { setCuentaDeNetwork(false); setEmail(''); setPassword(''); }}
+              onClick={() => {
+                // El efecto de arriba tiene que poder correr otra vez, y el botón no puede quedarse en «Un momento…».
+                yaArrancado.current = false;
+                setSubmitting(false); setCuentaDeNetwork(false); setEmail(''); setPassword('');
+              }}
               className="mt-3 text-[13px] font-medium text-[#8E8E86] hover:text-[#3A3A34] transition-colors"
             >
               Volver a intentarlo con otra cuenta

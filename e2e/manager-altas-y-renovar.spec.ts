@@ -68,8 +68,10 @@ test('editar: sale con lo suyo, dice de quién es un correo repetido y la ficha 
   await montar(page, { rol: 'MANAGER' });
   const fichas = await conClientes(page);
   let repetido = true;
+  const mandado: unknown[] = [];
   await page.route((u) => u.pathname === '/api/gestion/cliente', (r) => {
-    const b = r.request().postDataJSON() as Record<string, string>;
+    const b = { ...fichas[0], nombre: fichas[0].pila, ...r.request().postDataJSON() } as Record<string, string>;
+    mandado.push(r.request().postDataJSON());
     if (repetido) { repetido = false; return json(r, { error: 'Ese correo ya está en la ficha de Ada Prueba.' }, 409); }
     Object.assign(fichas[0], { nombre: `${b.nombre} ${b.apellidos}`, pila: b.nombre, apellidos: b.apellidos, telefono: b.telefono, email: b.email });
     return json(r, { ok: true });
@@ -85,6 +87,7 @@ test('editar: sale con lo suyo, dice de quién es un correo repetido y la ficha 
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
   await expect(hoja).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Noa Prieto Sanz', level: 1 })).toBeAttached();
+  expect(mandado.at(-1), 'solo viaja lo tocado').toEqual({ accion: 'editar', id: 's1', apellidos: 'Prieto Sanz' });
 });
 
 test('peticiones de clase fija: se deciden aquí; pasar del límite se vuelve a preguntar y quitarla, se confirma', async ({ page }) => {

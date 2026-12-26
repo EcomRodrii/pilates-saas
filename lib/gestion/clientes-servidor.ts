@@ -65,15 +65,16 @@ export async function crearCliente(quien: Quien, c: { id: string; datos: DatosCl
   });
   if (error) {
     if (error.code !== REPETIDO) throw error;
-    // El alta que se cortó antes de contestar sí había entrado: repetirla no es un fallo.
+    // El alta que se cortó antes de contestar sí había entrado: repetirla no es un fallo. Si entretanto se ha corregido
+    // algo, se guarda: decir «creado» con el dato malo dentro sería mentir.
     const { data: ya } = await db.from('socios').select('id').eq('id', c.id).eq('studio_id', quien.studioId).maybeSingle();
-    return ya ? { ok: true } : correoOcupado(db, quien.studioId, datos.email);
+    return ya ? editarCliente(quien, { id: c.id, datos }) : correoOcupado(db, quien.studioId, datos.email);
   }
   await anotar(db, quien, 'NUEVA_SOCIA', c.id, `dio de alta a ${[datos.nombre, datos.apellidos].filter(Boolean).join(' ')}`);
   return { ok: true };
 }
 
-export async function editarCliente(quien: Quien, c: { id: string; datos: DatosCliente }): Promise<Guardado> {
+export async function editarCliente(quien: Quien, c: { id: string; datos: Partial<DatosCliente> }): Promise<Guardado> {
   const db = admin();
   const noEsta = { ok: false, status: 404, error: 'No encontramos a esa persona en este estudio.' } as const;
   const { data: antes, error } = await db.from('socios').select('nombre, apellidos, email, telefono')
@@ -92,6 +93,6 @@ export async function editarCliente(quien: Quien, c: { id: string; datos: DatosC
     return correoOcupado(db, quien.studioId, cambios.email);
   }
   if (!hechas?.length) return noEsta;
-  await anotar(db, quien, 'SOCIA_EDITADA', c.id, `editó los datos de ${[c.datos.nombre, c.datos.apellidos].filter(Boolean).join(' ')}`);
+  await anotar(db, quien, 'SOCIA_EDITADA', c.id, `editó los datos de ${[c.datos.nombre ?? antes.nombre, c.datos.apellidos ?? antes.apellidos].filter(Boolean).join(' ')}`);
   return { ok: true };
 }

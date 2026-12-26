@@ -8,6 +8,7 @@ import { useManager } from './contexto';
 import { HojaCompleta } from './hojas';
 import { ErrorGestion, type FichaDeClienta } from '@/lib/gestion/cliente';
 import { darDeAlta, editarContacto, leerOpcionesAlta, type ContactoCliente, type OpcionesAlta } from '@/lib/gestion/cliente-fichas';
+import { camposTocados } from '@/lib/gestion/clientes-reglas';
 import { uid } from '@/lib/utils';
 
 const VACIO: ContactoCliente = { nombre: '', apellidos: '', email: '', telefono: '' };
@@ -23,6 +24,7 @@ export function HojaCliente({ abierta, cliente, alCerrar, alGuardar }: {
   const crear = cliente === null;
   const [id, setId] = useState('');
   const [campos, setCampos] = useState<ContactoCliente>(VACIO);
+  const [alAbrir, setAlAbrir] = useState<ContactoCliente>(VACIO);
   const [mayorDeEdad, setMayorDeEdad] = useState(false);
   const [opciones, setOpciones] = useState<OpcionesAlta | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -34,7 +36,11 @@ export function HojaCliente({ abierta, cliente, alCerrar, alGuardar }: {
     setVista(abierta);
     if (abierta) {
       setId(cliente?.id ?? `soc-${uid()}`);
-      setCampos(cliente ? { nombre: cliente.pila, apellidos: cliente.apellidos, email: cliente.email ?? '', telefono: cliente.telefono ?? '' } : VACIO);
+      const inicial = cliente ? { nombre: cliente.pila, apellidos: cliente.apellidos, email: cliente.email ?? '', telefono: cliente.telefono ?? '' } : VACIO;
+      setCampos(inicial);
+      setAlAbrir(inicial);
+      // Se vuelve a leer en cada alta: si la vez anterior falló, no se arrastra lo que se supuso.
+      setOpciones(null);
       setMayorDeEdad(false);
       setGuardando(false);
       setError(null);
@@ -63,7 +69,7 @@ export function HojaCliente({ abierta, cliente, alCerrar, alGuardar }: {
     if (guardando || !listo) return;
     setGuardando(true);
     setError(null);
-    const r = crear ? await darDeAlta(id, campos, mayorDeEdad) : await editarContacto(id, campos);
+    const r = crear ? await darDeAlta(id, campos, mayorDeEdad) : await editarContacto(id, camposTocados(alAbrir, campos));
     setGuardando(false);
     if (!r.ok) {
       if (r.sesionCaducada) { alCaducar(); return; }

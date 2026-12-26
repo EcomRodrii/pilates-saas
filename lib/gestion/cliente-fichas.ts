@@ -29,5 +29,6 @@ export async function darDeAlta(id: string, c: ContactoCliente, mayorDeEdad: boo
   return r;
 }
 
-export const editarContacto = (id: string, c: ContactoCliente): Promise<Hecho> =>
+/** Solo lo tocado (`camposTocados`): lo que otra persona haya cambiado entretanto se queda. */
+export const editarContacto = (id: string, c: Partial<ContactoCliente>): Promise<Hecho> =>
   escribir(RUTA, { accion: 'editar', id, ...c }, RESPALDO, () => 'Guardado', SIN_CONFIRMAR);

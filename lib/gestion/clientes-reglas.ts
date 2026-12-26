@@ -25,14 +25,16 @@ export type PeticionGuardarCliente =
   | { accion: 'opciones' }
   /** El id lo pone la app al abrir el formulario: repetir un alta que se cortó no crea otra ficha. */
   | { accion: 'crear'; id: string; datos: DatosCliente; mayorDeEdad: boolean }
-  | { accion: 'editar'; id: string; datos: DatosCliente };
+  /** Solo los campos tocados. Uno que no viene se queda como esté: nunca se lee como «vacío». */
+  | { accion: 'editar'; id: string; datos: Partial<DatosCliente> };
 
 const ID_NUEVO = /^soc-[a-z0-9-]{8,60}$/;
 const TOPES = { nombre: 80, apellidos: 120, email: 254, telefono: 40 } as const;
 
-/** Un dato escrito a mano: sin espacios de más. `null` si no es texto o no cabe (cortarlo guardaría otra cosa). */
-function dato(v: unknown, tope: number): string | null {
-  if (v === undefined || v === null) return '';
+/** Un dato escrito a mano: sin espacios de más. `null` si no es texto o no cabe (cortarlo guardaría otra cosa); `undefined` si no viene. */
+function dato(v: unknown, tope: number): string | null | undefined {
+  if (v === undefined) return undefined;
+  if (v === null) return '';
   if (typeof v !== 'string') return null;
   const limpio = v.replace(/\s+/g, ' ').trim();
   return limpio.length <= tope ? limpio : null;
@@ -46,12 +48,26 @@ export function leerGuardarCliente(cuerpo: unknown): PeticionGuardarCliente | nu
   const [nombre, apellidos, email, telefono] = [
     dato(c.nombre, TOPES.nombre), dato(c.apellidos, TOPES.apellidos), dato(c.email, TOPES.email), dato(c.telefono, TOPES.telefono),
   ];
-  if (!nombre || apellidos === null || email === null || telefono === null) return null;
+  if (nombre === null || nombre === '' || apellidos === null || email === null || telefono === null || typeof c.id !== 'string') return null;
   // Sin correo es NULL, nunca vacío: dos fichas con '' chocarían entre sí en la base.
-  const datos: DatosCliente = { nombre, apellidos, email: email || null, telefono: telefono || null };
-  if (typeof c.id !== 'string') return null;
-  if (c.accion === 'crear') return ID_NUEVO.test(c.id) ? { accion: 'crear', id: c.id, datos, mayorDeEdad: c.mayorDeEdad === true } : null;
-  return ID.test(c.id) ? { accion: 'editar', id: c.id, datos } : null;
+  if (c.accion === 'crear') {
+    if (!nombre || !ID_NUEVO.test(c.id)) return null;
+    const datos: DatosCliente = { nombre, apellidos: apellidos ?? '', email: email || null, telefono: telefono || null };
+    return { accion: 'crear', id: c.id, datos, mayorDeEdad: c.mayorDeEdad === true };
+  }
+  if (!ID.test(c.id)) return null;
+  return { accion: 'editar', id: c.id, datos: {
+    ...(nombre !== undefined && { nombre }), ...(apellidos !== undefined && { apellidos }),
+    ...(email !== undefined && { email: email || null }), ...(telefono !== undefined && { telefono: telefono || null }),
+  } };
+}
+
+/**
+ * Lo que ha tocado quien edita, y nada más. Si se mandara el formulario entero, guardar un teléfono devolvería el correo
+ * de cuando se abrió, y con él se soltaría la cuenta de quien acaba de cambiarlo.
+ */
+export function camposTocados<T extends object>(alAbrir: T, ahora: T): Partial<T> {
+  return Object.fromEntries(Object.entries(ahora).filter(([k, v]) => v !== alAbrir[k as keyof T])) as Partial<T>;
 }
 
 /**
@@ -59,13 +75,13 @@ export function leerGuardarCliente(cuerpo: unknown): PeticionGuardarCliente | nu
  * seguiría viendo las reservas y los pagos de la nueva. Quien entre con el correo nuevo se enlaza sola (como en el panel).
  */
 export function cambiosDeCliente(
-  antes: { nombre: string | null; apellidos: string | null; email: string | null; telefono: string | null }, ahora: DatosCliente,
+  antes: { nombre: string | null; apellidos: string | null; email: string | null; telefono: string | null }, ahora: Partial<DatosCliente>,
 ): Partial<DatosCliente> & { auth_user_id?: null } {
   const cambios: Partial<DatosCliente> & { auth_user_id?: null } = {};
-  if (ahora.nombre !== (antes.nombre ?? '')) cambios.nombre = ahora.nombre;
-  if (ahora.apellidos !== (antes.apellidos ?? '')) cambios.apellidos = ahora.apellidos;
-  if (ahora.telefono !== (antes.telefono || null)) cambios.telefono = ahora.telefono;
-  if (ahora.email !== (antes.email || null)) {
+  if (ahora.nombre !== undefined && ahora.nombre !== (antes.nombre ?? '')) cambios.nombre = ahora.nombre;
+  if (ahora.apellidos !== undefined && ahora.apellidos !== (antes.apellidos ?? '')) cambios.apellidos = ahora.apellidos;
+  if (ahora.telefono !== undefined && ahora.telefono !== (antes.telefono || null)) cambios.telefono = ahora.telefono;
+  if (ahora.email !== undefined && ahora.email !== (antes.email || null)) {
     cambios.email = ahora.email;
     if ((ahora.email ?? '').toLowerCase() !== (antes.email ?? '').trim().toLowerCase()) cambios.auth_user_id = null;
   }

@@ -56,6 +56,10 @@ test('repetir un alta que se cortó no crea otra ni da error; un correo ya usado
   db.fallarSiguienteEscritura('socios', 'insert', REPETIDO);
   assert.deepEqual(await llamar(alta()), { status: 200, json: { ok: true } });
   assert.equal(db.tablas.socios.filter((s) => s.nombre === 'Clara').length, 1);
+  // Si antes de repetir se ha corregido algo, vale lo corregido.
+  db.fallarSiguienteEscritura('socios', 'insert', REPETIDO);
+  assert.equal((await llamar(alta({ email: 'clara.nueva@example.com' }))).status, 200);
+  assert.deepEqual([socio(db, ID)!.email, socio(db, ID)!.telefono], ['clara.nueva@example.com', '600000000']);
 
   // La base en memoria no filtra por correo: se deja solo la que lo tiene (la de la otra sede no puede salir).
   db.tablas.socios = db.tablas.socios.filter((s) => s.id === 'c-2' || s.studio_id !== CENTRO);
@@ -94,4 +98,17 @@ test('editar: solo lo que cambia, solo en su sede, y con otro correo se suelta l
 
   assert.equal((await editar('n-1', { nombre: 'Robada' })).status, 404, 'la de otra sede no existe para esta');
   assert.equal(socio(db, 'n-1')!.nombre, 'Nora');
+});
+
+test('editar solo el teléfono no toca un correo que ha cambiado entretanto, ni suelta su cuenta', async () => {
+  const db = preparar();
+  Object.assign(socio(db, 'c-1')!, { email: 'ada.nueva@example.com', auth_user_id: 'cuenta-nueva' });
+  assert.equal((await llamar({ accion: 'editar', id: 'c-1', telefono: '611' })).status, 200);
+  const { nombre, email, telefono, auth_user_id } = socio(db, 'c-1')!;
+  assert.deepEqual({ nombre, email, telefono, auth_user_id }, { nombre: 'Ada', email: 'ada.nueva@example.com', telefono: '611', auth_user_id: 'cuenta-nueva' });
+  assert.match(String(db.tablas.actividad_reciente.at(-1)!.texto), /editó los datos de Ada Prueba$/);
+  // Vaciarlo a propósito sí se guarda; dejarla sin nombre, no.
+  assert.equal((await llamar({ accion: 'editar', id: 'c-1', telefono: '' })).status, 200);
+  assert.equal(socio(db, 'c-1')!.telefono, null);
+  assert.equal((await llamar({ accion: 'editar', id: 'c-1', nombre: '' })).status, 400);
 });

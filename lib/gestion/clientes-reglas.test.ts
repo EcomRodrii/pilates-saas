@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cambiosDeCliente, leerGuardarCliente, leerPeticionClientes } from './clientes-reglas.ts';
+import { cambiosDeCliente, camposTocados, leerGuardarCliente, leerPeticionClientes } from './clientes-reglas.ts';
 
 test('la búsqueda no puede colar filtros ni comodines', () => {
   assert.deepEqual(leerPeticionClientes({ q: ' Ada  García ' }), { tipo: 'lista', palabras: ['Ada', 'García'] });
@@ -21,6 +21,16 @@ test('lo que se guarda llega limpio, y sin correo es NULL', () => {
   for (const malo of [{ nombre: ' ' }, { id: 'otra-cosa' }, { telefono: 600 }, { nombre: 'a'.repeat(81) }, { accion: 'borrar' }]) {
     assert.equal(leerGuardarCliente({ accion: 'crear', id, nombre: 'Ada', apellidos: 'G', ...malo }), null, JSON.stringify(malo).slice(0, 40));
   }
+});
+
+test('al editar viaja solo lo que se ha tocado, y lo que no viene se queda como esté', () => {
+  const alAbrir = { nombre: 'Ada', apellidos: 'García', email: 'ada@example.com', telefono: '' };
+  assert.deepEqual(camposTocados(alAbrir, alAbrir), {});
+  assert.deepEqual(camposTocados(alAbrir, { ...alAbrir, telefono: '600', email: '' }), { telefono: '600', email: '' });
+  assert.deepEqual(leerGuardarCliente({ accion: 'editar', id: 's1', telefono: '600' }), { accion: 'editar', id: 's1', datos: { telefono: '600' } });
+  assert.deepEqual(leerGuardarCliente({ accion: 'editar', id: 's1', email: '' }), { accion: 'editar', id: 's1', datos: { email: null } });
+  assert.equal(leerGuardarCliente({ accion: 'editar', id: 's1', nombre: ' ' }), null);
+  assert.deepEqual(cambiosDeCliente({ nombre: 'Ada', apellidos: null, email: 'nuevo@example.com', telefono: null }, { telefono: '600' }), { telefono: '600' });
 });
 
 test('se escribe solo lo que cambia, y cambiar el correo suelta la cuenta de antes', () => {

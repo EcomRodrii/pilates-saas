@@ -257,7 +257,11 @@ export function ShellManager({ children }: { children: ReactNode }) {
                     : 'Vuelve a intentarlo en un momento.'}
               </p>
               {arranque.tipo === 'sin-acceso' ? (
-                <button type="button" className="gm-boton" onClick={() => void salir()}>Entrar con otra cuenta</button>
+                <>
+                  <button type="button" className="gm-boton" onClick={() => void salir()}>Entrar con otra cuenta</button>
+                  {/* Quien aún no tiene estudio y ha venido por la portada. En la app de iPhone no hay alta. */}
+                  {!enApp && <a href="/crear-estudio" className="gm-enlace">Crear mi estudio</a>}
+                </>
               ) : (
                 <button type="button" className="gm-boton" onClick={() => { setArranque({ tipo: 'mirando' }); void arrancar(); }}>Reintentar</button>
               )}
