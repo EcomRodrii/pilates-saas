@@ -26,18 +26,26 @@ const tablas = montarPostgrest({
 const enMemoria = globalThis.fetch;
 /** La tabla cuya lectura falla. */
 let falla = '';
-globalThis.fetch = async (e: string | URL | Request, i?: RequestInit) => (falla && String(e instanceof Request ? e.url : e).includes(`/${falla}?`)
-  ? Response.json({ message: 'no se pudo leer' }, { status: 400 }) : enMemoria(e, i));
+/** Lo que pasa justo después de marcar la clase como cancelada, con sus reservas aún vivas. */
+let alMarcarLaClase = () => {};
+globalThis.fetch = async (e: string | URL | Request, i?: RequestInit) => {
+  const url = String(e instanceof Request ? e.url : e);
+  if (falla && url.includes(`/${falla}?`)) return Response.json({ message: 'no se pudo leer' }, { status: 400 });
+  const res = await enMemoria(e, i);
+  if (i?.method === 'PATCH' && url.includes('/sesiones?')) alMarcarLaClase();
+  return res;
+};
 
 beforeEach(() => {
   falla = '';
   llamadas.length = 0;
   alCancelarLasActivas = () => {};
+  alMarcarLaClase = () => {};
   tablas.sesiones.splice(0, 9, { id: 'c1', studio_id: ESTUDIO, inicio: DENTRO_DE_MEDIA_HORA, cancelada: false });
   tablas.reservas.splice(0, 9);
 });
 
-const { cancelarReservaPublica, cancelarReservasDeSesion } = await import('../db/supabase-data-admin.ts');
+const { cancelarReservaPublica, cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado } = await import('../db/supabase-data-admin.ts');
 const { getSupabaseAdmin } = await import('../db/supabase-admin.ts');
 const estados = () => Object.fromEntries(tablas.reservas.map((r) => [r.id, r.estado]));
 
@@ -84,6 +92,15 @@ test('quien llega mientras se cancela no se queda «asistida» en una clase que 
   // `confirmadas` es a quién se le escribe, y `devueltoPorSocia` lo que se le dice de su sesión.
   assert.deepEqual(r.confirmadas.map((c) => c.reservaId).sort(), ['r1', 'r2']);
   assert.equal(r.devueltoPorSocia.get('s-r1'), true);
+});
+
+test('también si era la única apuntada: la clase entera, de principio a fin', async () => {
+  tablas.reservas.push(reserva('r1', 'CONFIRMADA'));
+  alMarcarLaClase = () => { tablas.reservas[0].estado = 'ASISTIDA'; };
+  const r = await cancelarSesionPorMinimoNoAlcanzado({ studioId: ESTUDIO, sesionId: 'c1' });
+  assert.ok('ok' in r, JSON.stringify(r));
+  assert.equal(tablas.sesiones[0].cancelada, true);
+  assert.deepEqual(estados(), { r1: 'CANCELADA' });
 });
 
 test('si nadie ha llegado, el mínimo no toca los «No vino», como hasta ahora', async () => {
