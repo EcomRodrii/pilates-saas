@@ -2,7 +2,6 @@
 // (`nav-panel-nuevo.ts`, `nav-submenus.ts`, `modulos/menu.ts`). Aquí solo se dice cuáles son una pantalla de Manager.
 // Relativos y con extensión: lo prueba `node --test` (menu-panel.test.ts).
 
-import type { LucideIcon } from 'lucide-react';
 import { ordenarItemsMenu } from '../layout-runtime.ts';
 import { activoEnModulos } from '../modulos/menu.ts';
 import type { NavItemDef } from '../nav-config.ts';
@@ -19,7 +18,7 @@ export const MENU_DE_SERIE: MenuDelEstudio = { ocultos: [], activados: [], orden
 
 export interface Destino { href: string; texto: string }
 export interface SeccionMenu extends Destino {
-  Icono: LucideIcon;
+  Icono: NavItemDef['icon'];
   /** Sus otras vistas. Vacío: se va directo. */
   hijos: Destino[];
   alias: readonly string[];

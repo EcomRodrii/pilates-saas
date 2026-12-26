@@ -88,9 +88,9 @@ test('lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve p
   await montar(page, { rol: 'PROPIETARIO', qrAcceso: true, sobreElPanel: { studioId: STUDIO_ID } });
   await page.goto('/manager/mas');
   await expect(page.getByRole('heading', { name: 'Más', level: 1 })).toBeAttached({ timeout: 60_000 });
-  await page.getByRole('link', { name: 'Mensajería' }).tap();
+  await page.getByRole('link', { name: 'Configuración' }).tap();
 
-  await expect(page).toHaveURL(/\/mensajeria/, { timeout: 60_000 });
+  await expect(page).toHaveURL(/\/configuracion/, { timeout: 60_000 });
   await expect(panelDeAntes(page)).toBeVisible({ timeout: 60_000 });
   const barra = page.getByRole('navigation', { name: 'Secciones' });
   await expect(barra).toHaveCount(1);
@@ -99,7 +99,7 @@ test('lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve p
   expect(await barra.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/dashboard', '/calendario', '/clientas', '/manager/mas']);
   await expect(barra.getByRole('link', { name: 'Más' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('aside[data-panel-menu]:visible'), 'el menú del ordenador').toHaveCount(0);
-  await cabeDeLado(page, 'mensajería');
+  await cabeDeLado(page, 'configuración');
 
   await page.getByRole('button', { name: 'Atrás', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Más', level: 1 })).toBeAttached({ timeout: 60_000 });
@@ -201,6 +201,7 @@ test.describe('en el ordenador', () => {
 
   test('el panel de siempre, y la dirección de una clase abre su calendario', async ({ page }) => {
     await montarPanel(page);
+    await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { panelNuevo: true, shellNuevo: true }));
     await page.goto('/dashboard');
     await expect(page.locator('aside[data-panel-menu]')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('.gm-barra-fija:visible')).toHaveCount(0);

@@ -3,8 +3,8 @@
 // «Más» de Tentare Manager: el menú. Todas las secciones del panel que ve esta persona (con las que el estudio ha elegido
 // en Módulos), el kiosco de la puerta, lo propio del instructor, la sede, la cuenta y salir.
 
-import { useId, useState } from 'react';
-import { CalendarOff, CalendarCheck, Check, ChevronDown, CircleHelp, Clock3, CreditCard, LogOut, Settings, Sparkles, TabletSmartphone, type LucideIcon } from 'lucide-react';
+import { useId, useState, type ElementType } from 'react';
+import { CalendarOff, CalendarCheck, Check, ChevronDown, CircleHelp, Clock3, CreditCard, LogOut, Settings, Sparkles, TabletSmartphone } from 'lucide-react';
 import Link from './enlace';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
@@ -25,7 +25,7 @@ const TRABAJO = [
 
 /** Una sección. Con otras vistas, se abre debajo; sin ellas, lleva. */
 function FilaSeccion({ href, texto, Icono, hijos = [], detalle, abierta, alAbrir }: Destino & {
-  Icono: LucideIcon; hijos?: readonly Destino[]; detalle?: string; abierta: boolean; alAbrir: () => void;
+  Icono: ElementType; hijos?: readonly Destino[]; detalle?: string; abierta: boolean; alAbrir: () => void;
 }) {
   const id = useId();
   const dentro = <><Icono aria-hidden size={20} /><span className="gm-menu-texto">{texto}</span>{detalle && <span className="gm-menu-aviso">{detalle}</span>}</>;

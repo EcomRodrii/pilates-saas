@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from 'react';
 import { authHeader } from '@/lib/api-client';
+import { enTelefono } from '@/lib/gestion/direcciones';
 import type { Interruptor } from './interruptores';
 
 // Lo que el servidor dice de los interruptores de ESTE estudio, recordado en la
@@ -12,6 +13,12 @@ import type { Interruptor } from './interruptores';
 //
 // Cualquier respuesta rara o un «no» del servidor = todo apagado: la pantalla
 // se queda como estaba. Un fallo de red no borra lo recordado ni se recuerda.
+
+// En un teléfono, el marco del panel es el de Tentare Manager (`lib/gestion/direcciones.ts`). Mientras el servidor no diga que no,
+// se da por encendido: con un token caducado o mala red se enseñaba el panel de antes dentro de la misma aplicación.
+const DE_SERIE_EN_TELEFONO: ReadonlySet<Interruptor> = new Set(['panelNuevo', 'shellNuevo']);
+const sinSaberlo = (nombre: Interruptor): boolean => DE_SERIE_EN_TELEFONO.has(nombre) && enTelefono();
+const valorDe = (g: Guardado, nombre: Interruptor): boolean => typeof g.d[nombre] === 'boolean' ? g.d[nombre] === true : sinSaberlo(nombre);
 
 type Valores = Partial<Record<Interruptor, boolean>>;
 interface Guardado { d: Valores; t: number }
@@ -98,7 +105,11 @@ function useSuscripcion(studioId: string | null | undefined) {
 
 export function useInterruptor(nombre: Interruptor, studioId: string | null | undefined): boolean {
   const suscribir = useSuscripcion(studioId);
-  const leer = useCallback(() => (studioId ? leerGuardado(studioId)?.d[nombre] === true : false), [studioId, nombre]);
+  const leer = useCallback(() => {
+    if (!studioId) return false;
+    const g = leerGuardado(studioId);
+    return g ? valorDe(g, nombre) : sinSaberlo(nombre);
+  }, [studioId, nombre]);
   return useSyncExternalStore(suscribir, leer, () => false);
 }
 
@@ -119,7 +130,8 @@ export function useInterruptorConEspera(nombre: Interruptor, studioId: string | 
   const leer = useCallback(() => {
     if (!studioId) return null;
     const g = leerGuardado(studioId);
-    if (g) return g.d[nombre] === true;
+    if (g) return valorDe(g, nombre);
+    if (sinSaberlo(nombre)) return true;
     return respondidos.has(studioId) ? false : null;
   }, [studioId, nombre]);
   return useSyncExternalStore(suscribir, leer, () => null);

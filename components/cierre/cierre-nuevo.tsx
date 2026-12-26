@@ -141,14 +141,17 @@ export function BarrasMensualesNuevas({ meses, anio, formato, completo }: {
           Aún no hay nada facturado en {anio}.
         </p>
       )}
-      <table className="sr-only">
-        <caption>Lo facturado cada mes de {anio}, IVA incluido</caption>
-        <tbody>
-          {meses.map((v, i) => (
-            <tr key={i}><th scope="row">{MESES_LARGOS[i]}</th><td>{formato(v)}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {/* La caja va oculta, no la tabla: una tabla no baja de lo que mide su texto y en Safari ensancha la página. */}
+      <div className="sr-only">
+        <table>
+          <caption>Lo facturado cada mes de {anio}, IVA incluido</caption>
+          <tbody>
+            {meses.map((v, i) => (
+              <tr key={i}><th scope="row">{MESES_LARGOS[i]}</th><td>{formato(v)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -130,15 +130,18 @@ export function GraficaDias({ titulo, series, dias, ejeX, formato, formatoEje, a
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>{titulo}</caption>
-        <thead><tr><th scope="col">Día</th>{series.map((s) => <th key={s.nombre} scope="col">{s.nombre}</th>)}</tr></thead>
-        <tbody>
-          {dias.map((d, i) => (
-            <tr key={d}><th scope="row">{d}</th>{series.map((s) => <td key={s.nombre}>{s.valores[i] != null ? formato(s.valores[i]) : '–'}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
+      {/* La caja va oculta, no la tabla: una tabla no baja de lo que mide su texto y en Safari ensancha la página. */}
+      <div className="sr-only">
+        <table>
+          <caption>{titulo}</caption>
+          <thead><tr><th scope="col">Día</th>{series.map((s) => <th key={s.nombre} scope="col">{s.nombre}</th>)}</tr></thead>
+          <tbody>
+            {dias.map((d, i) => (
+              <tr key={d}><th scope="row">{d}</th>{series.map((s) => <td key={s.nombre}>{s.valores[i] != null ? formato(s.valores[i]) : '–'}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -1054,7 +1054,7 @@ export function Sidebar() {
       {/* ── Mobile bottom nav ──────────────────────────────────────────────── */}
       {shellNuevo ? (
         // La misma barra y el mismo menú que Tentare Manager: en el móvil son una sola aplicación.
-        <BarraEnElPanel ruta={pathname} rol={rol} capacidades={capacidadesDe(rol)} qrAcceso={studio?.controlAccesoQr !== false} />
+        <BarraEnElPanel ruta={pathnameMenu} rol={rol} capacidades={capacidadesDe(rol)} qrAcceso={studio?.controlAccesoQr !== false} />
       ) : (
         <nav
         data-tour="menu-principal"

@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
+import { interruptoresDe } from '../lib/estudio/interruptores';
 import { pantallaEnMovil } from '../lib/gestion/direcciones';
 import { puedeVer } from '../lib/permisos-reglas';
 
@@ -111,6 +112,8 @@ export async function montar(page: Page, opciones: {
   ]).map((a) => ({ ...a }));
 
   const studioId = opciones.sobreElPanel?.studioId ?? STUDIO;
+  // El panel como está para todos: sin ninguna variable puesta.
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));
   if (!opciones.sobreElPanel) {
     // ⚠️ Comodines PRIMERO: gana la ruta registrada más tarde.
     await page.route('**/rest/v1/**', (r) => json(r, []));

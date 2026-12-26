@@ -887,7 +887,7 @@ button.gm-portada-estudio { cursor: pointer; }
 .gm-comparado[data-signo='mas'] > svg { color: var(--pn-exito-lleno); }
 .gm-comparado[data-signo='menos'] > svg { color: var(--pn-peligro-lleno); }
 
-.gm-tarjetas { list-style: none; margin: 0.25rem var(--gm-margen) 1.5rem; padding: 0; display: grid; gap: 1.25rem; }
+.gm-tarjetas { list-style: none; margin: 0.25rem var(--gm-margen) 1.5rem; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .gm-tarjeta { padding: 1.125rem 1.25rem; border: 1px solid var(--pn-borde); border-radius: var(--gm-r-tarjeta); background: var(--pn-superficie); box-shadow: var(--pn-sombra-tarjeta); }
 .gm-tarjeta-cifra { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .gm-tarjeta-texto { min-width: 0; }
