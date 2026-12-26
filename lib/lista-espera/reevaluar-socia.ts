@@ -74,7 +74,7 @@ async function tieneSueltaSinUsar(admin: Admin, p: { studioId: string; socioId: 
 }
 
 /** Las clases donde la plaza se confirma sola: el plazo del tipo de clase manda sobre el del estudio. */
-async function soloConSubidaDirecta(admin: Admin, studioId: string, ids: string[]): Promise<string[]> {
+export async function soloConSubidaDirecta(admin: Admin, studioId: string, ids: string[]): Promise<string[]> {
   const [estudio, sesiones] = await Promise.all([
     admin.from('studios').select('lista_espera_plazo_aceptacion_minutos').eq('id', studioId).maybeSingle(),
     admin.from('sesiones').select('id, tipos_clase(lista_espera_plazo_aceptacion_minutos)').eq('studio_id', studioId).in('id', ids),

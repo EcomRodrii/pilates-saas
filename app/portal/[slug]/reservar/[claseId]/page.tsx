@@ -34,6 +34,7 @@ import { useAhoraMs } from '@/lib/student/use-ahora';
 import { estaEnCurso, yaTermino } from '@/lib/student/estado-clase';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
 import { Button } from '@/components/student/ui/Button';
+import { cogerPlazaDesdeEspera } from '@/lib/student/reservas-acciones';
 import { euros } from '@/lib/student/formato';
 import { ErrorState, OfflineState, Skeleton } from '@/components/student/ui/States';
 import { FilaDato } from '@/components/student/ui/FilaDato';
@@ -89,6 +90,9 @@ export default function FichaClasePage() {
   // acaba de pulsar la alumna (y se revierte si el servidor dice que no).
   const [favoritaLocal, setFavoritaLocal] = useState<boolean | null>(null);
   const [verInstructora, setVerInstructora] = useState(false);
+  // I-043: con sitio libre, quien espera y tiene con qué venir puede coger la plaza sin salirse de la lista.
+  const [cogiendo, setCogiendo] = useState(false);
+  const [avisoPlaza, setAvisoPlaza] = useState<string | null>(null);
   const params = useSearchParams();
   // Al llegar a la ficha:
   //  · `?reservar=1`: abre la «Reserva» (el atajo del horario).
@@ -167,6 +171,7 @@ export default function FichaClasePage() {
   // El que de VERDAD paga esta clase: la cuota que la cubre, si la hay («la mensual gana», como el servidor), o el bono
   // que gastaría. Un plan puede estar acotado a ciertos tipos, y el servidor lo aplica al reservar.
   const bono = clase ? bonoParaClase(data?.bonos ?? [], clase.tipoClaseId) : null;
+  const enEsperaId = disp === 'lista-espera' ? (data?.reservas ?? []).find((r) => r.claseId === claseId && r.estado === 'en-espera')?.id ?? null : null;
   const bonoNoCubre = clase ? tieneBonoQueNoCubre(data?.bonos ?? [], clase.tipoClaseId) : false;
   const aviso = clase ? avisoCancelacion(clase, estudio.politicaCancelacionHoras) : null;
   const favorita = favoritaLocal ?? (clase ? (data?.favoritos.has(clase.tipoClaseId) ?? false) : false);
@@ -216,6 +221,14 @@ export default function FichaClasePage() {
       queueMicrotask(() => { hoja.cerrar(); setPagar({ spotId: null }); });
     }
   }, [alLlegar, data?.clase, bono, disp, yaNoSeReserva, directoAPagar, hoja, router, href]);
+
+  const cogerPlaza = async (reservaId: string) => {
+    setCogiendo(true); setAvisoPlaza(null);
+    const r = await cogerPlazaDesdeEspera(estudio.slug, estudio.id, reservaId);
+    if (!r.ok) setAvisoPlaza(r.error);
+    await refrescar();
+    setCogiendo(false);
+  };
 
   if (estado === 'loading') {
     return (
@@ -447,6 +460,14 @@ export default function FichaClasePage() {
             {etiquetaSeAbre(aunNoAbre)}
           </Button>
         ) : (
+          <>
+          {enEsperaId && !!clase && clase.plazasLibres > 0 && !!bono && (
+            <div className="mb-2">
+              <Button full loading={cogiendo} disabled={!online} data-testid="coger-plaza" onClick={() => void cogerPlaza(enEsperaId)}>Coger la plaza libre</Button>
+              <p className="note mt-1">{Number.isFinite(bono.creditosTotales) ? `Gasta una clase de ${bono.nombre}.` : `Entra en ${bono.nombre}.`}</p>
+              {avisoPlaza && <p role="status" className="note note--warn mt-1">{avisoPlaza}</p>}
+            </div>
+          )}
           <BookingButton
             estado={disp}
             online={online}
@@ -454,6 +475,7 @@ export default function FichaClasePage() {
             onEspera={abrirReserva}
             onCancelar={() => router.push(href('/mis-reservas'))}
           />
+          </>
         )}
       </div>
 

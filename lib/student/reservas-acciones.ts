@@ -136,3 +136,23 @@ export async function aceptarOfertaEspera(
     return { ok: false, error: 'No hemos podido aceptar la plaza. Comprueba tu conexión y vuelve a intentarlo.' };
   }
 }
+
+/** I-043: coger la plaza libre desde la lista de espera. Nunca lanza. */
+export async function cogerPlazaDesdeEspera(
+  slug: string, studioId: string, reservaId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const auth = await portalAuthHeader();
+    const res = await fetch('/api/public/coger-plaza-espera', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ studioId, reservaId }),
+    });
+    const cuerpo = (await res.json().catch(() => null)) as { ok?: true; error?: string } | null;
+    invalidarCatalogo(slug);
+    if (res.status === 401) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar.' };
+    return res.ok && cuerpo?.ok ? { ok: true } : { ok: false, error: cuerpo?.error ?? 'No hemos podido coger la plaza.' };
+  } catch {
+    return { ok: false, error: 'No hemos podido coger la plaza. Comprueba tu conexión y vuelve a intentarlo.' };
+  }
+}
