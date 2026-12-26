@@ -5037,12 +5037,13 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   // Incluye PENDIENTE_APROBACION (Fase 2a) — cierra un gap que ya existía en
   // dbCancelarReservasPorSesiones (solo CONFIRMADA/LISTA_ESPERA): sin esto,
   // una reserva pendiente de aprobar quedaría huérfana en una sesión cancelada.
+  const porElMinimo = motivo === 'minimo_no_alcanzado';
   const { data: afectadas, error: eAfectadas } = await admin
     .from('reservas').select('id, socio_id, estado')
     .eq('sesion_id', params.sesionId)
     .in('estado', params.corregirAsistencias
       ? ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION', 'ASISTIDA', 'NO_ASISTIO']
-      : ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+      : ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION', ...(porElMinimo ? ['ASISTIDA'] : [])]);
   // Un fallo de lectura NO es «nadie tenía reserva»: la clase ya está cancelada y sus reservas siguen vivas.
   if (eAfectadas) return { error: 'La clase se ha cancelado pero no se han podido leer sus reservas.', claseCancelada: true };
   // ORDEN CRÍTICO: el aviso va ANTES del UPDATE, nunca después.
@@ -5054,7 +5055,9 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   // 0 notificaciones `clase.cancelada` para esa sesión.
   // Mismo invariante que app/api/sustituciones/route.ts y deleteSesion.
   const { emitirClaseCancelada } = await import('@/lib/notifications/emit');
-  await emitirClaseCancelada(admin, { studioId: params.studioId, sesionId: params.sesionId, conAsistencias: params.corregirAsistencias === true });
+  // El mínimo no llega hasta aquí con alguien en la sala; si hay una ASISTIDA, ha entrado mientras se cancelaba.
+  const corregirAsistencias = params.corregirAsistencias === true || (porElMinimo && (afectadas ?? []).some((r) => r.estado === 'ASISTIDA'));
+  await emitirClaseCancelada(admin, { studioId: params.studioId, sesionId: params.sesionId, conAsistencias: corregirAsistencias });
 
   // Y por encima del corte por "no hay reservas": la audiencia incluye a la
   // INSTRUCTORA de la sesión, que también se queda sin clase aunque no se
@@ -5068,7 +5071,7 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   const cancelacion = await cancelarReservasDeSesion(admin, {
     studioId: params.studioId, sesionId: params.sesionId, tipoClaseId,
     motivo: motivo === 'minimo_no_alcanzado' ? 'minimo_asistentes' : 'estudio_cancela_clase',
-    corregirAsistencias: params.corregirAsistencias === true,
+    corregirAsistencias,
     puedeMoverDinero: params.puedeMoverDinero === true,
     alCorregir: params.alCorregir,
   });
