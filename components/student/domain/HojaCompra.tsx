@@ -97,7 +97,10 @@ export function HojaCompra({ textosLegales,
   // React Compiler rechaza (cascada de renders) — la `key` es la forma
   // correcta de "reiniciar componente cuando cambia de identidad" que ya
   // describen los propios docs de React.
-  const [estado, setEstado] = useState<Estado>({ fase: 'listo' });
+  // Una cuota que llega sin plaza (I-048) no pasa por el pago: solo apuntarse a la espera.
+  const [estado, setEstado] = useState<Estado>(() => (plan?.agotada
+    ? { fase: 'error', mensaje: 'Esta cuota está completa: ahora no quedan plazas.', cuotaCompleta: true }
+    : { fase: 'listo' }));
   // ¿Hay una confirmación de pago EN VUELO? Lo dice el propio checkout
   // (`onProcesando`), no una suposición desde fuera.
   const [confirmando, setConfirmando] = useState(false);

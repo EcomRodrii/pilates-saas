@@ -181,6 +181,7 @@ function Comprar() {
                 <h2>{detalle.nombre}</h2>
                 {[vigenciaDeCompra(detalle, data?.ahora ?? new Date()), renovacionDeCuota(detalle), paraQueClases(detalle, nombresTipo)].filter(Boolean).map((x) => <p key={x}>{x}</p>)}
                 <p>{precioDeTienda(detalle)}</p>
+                {detalle.agotada && <p data-testid="cuota-agotada">Completa: ahora no quedan plazas.</p>}
                 <p className="ficha-bono__estudio">{estudio.nombre}</p>
                 {(detalle.descripcion || resumenProducto(detalle, nombresTipo)) && (
                   <>
@@ -190,7 +191,7 @@ function Comprar() {
                 )}
               </div>
               {textoBotonCompra(detalle) && (
-                <Button full className="ficha-bono__comprar" onClick={() => { const p = detalle; setDetalle(null); comprar(p); }}>Comprar ahora</Button>
+                <Button full className="ficha-bono__comprar" onClick={() => { const p = detalle; setDetalle(null); comprar(p); }}>{detalle.agotada ? textoBotonCompra(detalle) : 'Comprar ahora'}</Button>
               )}
             </>
           )}
@@ -393,6 +394,7 @@ function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, onComprar, onDet
             {para && <span data-testid="cobertura">{para}</span>}
           </span>
         </div>
+        {p.agotada && <p data-testid="cuota-agotada" className="t-meta" style={{ margin: 0 }}>Completa: ahora no quedan plazas.</p>}
         {boton ? <Button full className="boton-comprar" onClick={onComprar}>{boton.replace(' · ', ' por ')}</Button> : <p data-testid="precio" className="t-num">{precioDeTienda(p)}</p>}
       </article>
   );

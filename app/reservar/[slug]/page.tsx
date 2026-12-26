@@ -28,6 +28,7 @@ import { mensajeConfirmarReserva } from '@/lib/reserva-confirmacion-mensaje';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 import { useSociaSession } from '@/lib/use-socia-session';
 import { PlanTarifa, type Reserva, type TipoPlan } from '@/lib/types';
+import { apuntarseEnListaDeEspera } from '@/lib/student/comprar';
 import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { caducaAntesDeLaClase } from '@/lib/bono-logic';
@@ -3143,6 +3144,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         precioClaseSuelta={precioClaseSuelta}
         cargandoId={stripeLoading}
         onContratar={handleContratarPlan}
+        onAvisar={socia && studio ? (p) => apuntarseEnListaDeEspera(studio.id, p.id) : undefined}
         fotoCabecera={embedMode && heroFoto ? heroFoto : null}
       />
       <p style={{ fontSize: 12, color: 'var(--portal-muted)', marginTop: 16, textAlign: 'center' }}>Pago seguro con Stripe · IVA incluido</p>

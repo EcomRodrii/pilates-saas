@@ -136,7 +136,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
     slots, cargando, error, paginaOculta, studioId, socia, autenticado, sesionCargando, segundoPaso, refrescarSesion,
     politicaPrivacidad, terminosServicio, nombreEstudio, onReservar, onCancelar, onAceptarOferta, consultarCobertura,
     sesiones, tiposClase, salas, instructores, misReservas, suscripciones, planesTarifa, socio,
-    stripeAccountId, onActualizarPerfil, logout, crearCheckoutEmbebido, comprarConBizum, recargar,
+    stripeAccountId, onActualizarPerfil, logout, crearCheckoutEmbebido, comprarConBizum, avisarPlaza, recargar,
     colorEstudio, estiloWidget, cancelacionVentanaHoras, devolverBonoTardia,
   } = useDatosWidget(slug, ORIGEN_TENTARE, filtros, { estilo: !disenoPropio });
   // El estilo de los widgets de su web (Fase E), o `null`: nada elegido, o un
@@ -316,7 +316,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
     const props: PropsListaPlanesLazy = {
       t, planes: planesTarifa, socioId: socia?.socioId ?? null,
       publishableKey: STRIPE_PUBLISHABLE_KEY ?? '', stripeAccountId,
-      onCrearIntento: crearCheckoutEmbebido, onBizum: comprarConBizum,
+      onCrearIntento: crearCheckoutEmbebido, onBizum: comprarConBizum, onAvisar: avisarPlaza,
       onCerrar: () => setPlanesAbiertos(false), onComprado: () => recargar({ silencioso: true }),
       onIniciarSesion: () => { setPlanesAbiertos(false); setAccesoAbierto(true); },
       faltanDatos: walkInSinFicha,

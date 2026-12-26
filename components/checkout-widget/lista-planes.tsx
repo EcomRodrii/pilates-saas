@@ -13,6 +13,8 @@ import { sans, radius } from '@/lib/reservar-publico-tokens';
 import { semantic } from '@/lib/portal-tokens';
 import { CheckoutEmbebido } from './checkout-embebido';
 import { bizumPermitidoPara } from '@/lib/billing/bizum-permitido';
+import type { ResultadoEspera } from '@/lib/student/comprar';
+import { CuotaAgotada } from '@/components/reservar/cuota-agotada';
 
 type EstadoCompra =
   | { fase: 'lista' }
@@ -28,7 +30,7 @@ function traerALaVista(el: HTMLElement | null) {
 
 export function ListaPlanes({
   t, planes, socioId, publishableKey, stripeAccountId,
-  onCrearIntento, onBizum, onCerrar, onComprado, onIniciarSesion, faltanDatos, origenTentare,
+  onCrearIntento, onBizum, onAvisar, onCerrar, onComprado, onIniciarSesion, faltanDatos, origenTentare,
 }: {
   t: ModoTokens;
   planes: PlanTarifa[];
@@ -38,6 +40,8 @@ export function ListaPlanes({
   stripeAccountId: string | null;
   onCrearIntento: (plan: PlanTarifa, pagoAnterior?: string) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
   onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
+  /** Apuntarse a la espera de una cuota completa. */
+  onAvisar?: (plan: PlanTarifa) => Promise<ResultadoEspera>;
   onCerrar: () => void;
   /** Refresca bonos/suscripciones tras una compra confirmada. */
   onComprado?: () => void;
@@ -159,6 +163,7 @@ export function ListaPlanes({
                 <p style={{ fontSize: 14, fontWeight: 800, color: t.ink }}>{plan.precio} €</p>
               </div>
               {plan.descripcion && <p style={{ fontSize: 12, color: t.muted, marginTop: 4 }}>{plan.descripcion}</p>}
+              {plan.agotada ? <CuotaAgotada conEspera={plan.conEspera} onAvisar={socioId && onAvisar ? () => onAvisar(plan) : undefined} /> : (
               <button
                 type="button"
                 disabled={!socioId || estado.fase === 'creando' || configuracionIncompleta}
@@ -172,6 +177,7 @@ export function ListaPlanes({
               >
                 {estado.fase === 'creando' && estado.planId === plan.id ? 'Un momento…' : 'Comprar'}
               </button>
+              )}
               {error?.planId === plan.id && aviso}
             </div>
           ))}

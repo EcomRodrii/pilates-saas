@@ -7,6 +7,8 @@ import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { nombreCookieAcceso } from '@/lib/publico/acceso-pagina';
 import { getThemePublicado } from '@/lib/theme-data';
 import { datosEstiloNativaDeTema } from '@/lib/widget/estilo-nativa';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { marcarCuotasSinPlaza } from '@/lib/cuotas/espera';
 
 // Datos para las páginas públicas (reserva/portal/kiosk): catálogo público del
 // estudio + (si hay socia autenticada) SUS datos.
@@ -65,6 +67,11 @@ export async function POST(req: NextRequest) {
     }
     // Con la página oculta no hay `studio` (`catalogoPaginaOculta`): tampoco estilo.
     const studio = (data as { studio?: { id?: unknown; colorPrimario?: unknown } }).studio;
+    const admin = getSupabaseAdmin();
+    const catalogo = data as { planesTarifa?: { id: string; tipo: string }[] };
+    if (admin && typeof studio?.id === 'string' && catalogo.planesTarifa) {
+      catalogo.planesTarifa = await marcarCuotasSinPlaza(admin, studio.id, catalogo.planesTarifa);
+    }
     if (conEstilo && typeof studio?.id === 'string') {
       // Aparte y sin tumbar nada: si el tema no se puede leer, la nativa se
       // pinta como siempre, con las clases igual.

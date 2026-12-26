@@ -36,6 +36,31 @@ export async function cuotaSinPlaza(admin: SupabaseClient, studioId: string, pla
   return (data ?? []).length === 0;
 }
 
+/**
+ * I-048 en los catálogos (tienda, widgets, /reservar): marca las cuotas sin plaza. Solo preguntan las que tienen límite.
+ * Fuera de la caché del catálogo: la plaza cambia con cada compra. Si no se puede mirar, se ofrece y decide el cobro.
+ */
+export async function marcarCuotasSinPlaza<T extends { id: string; tipo: string }>(
+  admin: SupabaseClient, studioId: string, planes: T[], env: Record<string, string | undefined> = process.env,
+): Promise<(T & { agotada?: boolean; conEspera?: boolean })[]> {
+  const cuotas = planes.filter(p => p.tipo === 'MENSUAL').map(p => p.id);
+  if (!cuotas.length) return planes;
+  const agotadas = new Set<string>();
+  try {
+    const { data, error } = await admin.from('planes_tarifa').select('id').eq('studio_id', studioId).in('id', cuotas)
+      .or('max_altas_activas.not.is.null,controla_capacidad.eq.true');
+    if (error) throw error;
+    await Promise.all((data ?? []).map(async (p) => {
+      if (await cuotaSinPlaza(admin, studioId, p.id as string)) agotadas.add(p.id as string);
+    }));
+  } catch (e) {
+    console.error('[cuotas] no se pudo mirar la plaza de las cuotas del catálogo', studioId, e instanceof Error ? e.message : e);
+  }
+  if (!agotadas.size) return planes;
+  const espera = avisosDeEsperaActivos(env);
+  return planes.map(p => (agotadas.has(p.id) ? { ...p, agotada: true, ...(espera ? { conEspera: true } : {}) } : p));
+}
+
 export type MotivoApuntar = 'TARIFA_NO_ENCONTRADA' | 'TARIFA_CERRADA' | 'YA_TIENE_LA_TARIFA' | 'TARIFA_CON_PLAZAS' | 'SOCIA_NO_ENCONTRADA';
 export const MENSAJE_APUNTAR: Record<MotivoApuntar, string> = {
   TARIFA_NO_ENCONTRADA: 'Esa tarifa no existe.',
