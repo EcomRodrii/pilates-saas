@@ -18,7 +18,7 @@ import { diagnosticoPermitido } from '@/lib/student/diagnostico-wallet';
 import { TarjetaEnLaReserva, type PuenteDeTarjeta } from '@/components/student/domain/TarjetaEnLaReserva';
 import { TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
-import { desenlaceDeErrorDePago, estadoTrasError, MENSAJE_PAGO_CERRADO } from '@/lib/billing/error-de-pago';
+import { estadoTrasError, mensajeTrasError } from '@/lib/billing/error-de-pago';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import type { OpcionDeClase } from '@/lib/reservar/opciones-de-clase';
 import type { PlanTarifa } from '@/lib/types';
@@ -412,8 +412,7 @@ export function HojaPagarYReservar({
       if (!viva.current) return;
       if (quedo !== 'succeeded' && quedo !== 'processing') {
         setFallo(!r.error ? 'El pago no se ha completado. No te hemos cobrado nada.'
-          : desenlaceDeErrorDePago(quedo) === 'cerrado' ? MENSAJE_PAGO_CERRADO
-          : r.error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.');
+          : mensajeTrasError(quedo, r.error));
         return;
       }
       const pi = piDeClientSecret(cobro.clientSecret);

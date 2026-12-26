@@ -51,3 +51,12 @@ test('I-037: la hoja de la app y el botón exprés miran cómo quedó el cobro a
     assert.doesNotMatch(s, /if \((r\.)?error\) \{ (setFallo|onFallo)/, f);
   }
 });
+
+test('sin saber cómo quedó el cobro no se afirma que no se ha cobrado; un dato mal escrito sigue diciendo cuál', async () => {
+  const { mensajeTrasError, MENSAJE_PAGO_SIN_COMPROBAR, MENSAJE_PAGO_CERRADO } = await import('./error-de-pago.ts');
+  assert.equal(mensajeTrasError(undefined, { type: 'api_connection_error', message: 'Sin conexión' }), MENSAJE_PAGO_SIN_COMPROBAR);
+  assert.equal(mensajeTrasError(undefined, {}), MENSAJE_PAGO_SIN_COMPROBAR);
+  assert.equal(mensajeTrasError(undefined, { type: 'validation_error', message: 'Falta el CVC' }), 'Falta el CVC');
+  assert.equal(mensajeTrasError('requires_payment_method', { type: 'card_error', message: 'Tarjeta rechazada' }), 'Tarjeta rechazada');
+  assert.equal(mensajeTrasError('canceled', { message: 'x' }), MENSAJE_PAGO_CERRADO);
+});

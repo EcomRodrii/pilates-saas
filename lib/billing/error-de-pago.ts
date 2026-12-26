@@ -29,3 +29,14 @@ export async function estadoTrasError(
   ]).finally(() => clearTimeout(reloj));
   return visto?.paymentIntent?.status;
 }
+
+export const MENSAJE_PAGO_SIN_COMPROBAR = 'No hemos podido comprobar si el pago se ha hecho. Antes de volver a intentarlo, mira tus reservas.';
+
+/** Qué decir cuando `confirmPayment` dio error y el cobro no consta como hecho. `estado` sin valor = no se sabe cómo quedó. */
+export function mensajeTrasError(estado: string | undefined, error: { type?: string; message?: string }): string {
+  const sinCobro = error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.';
+  // Un dato mal escrito no llega a intentar el cobro.
+  if (error.type === 'validation_error') return sinCobro;
+  if (estado === undefined) return MENSAJE_PAGO_SIN_COMPROBAR;
+  return desenlaceDeErrorDePago(estado) === 'cerrado' ? MENSAJE_PAGO_CERRADO : sinCobro;
+}
