@@ -55,10 +55,7 @@ before(async () => {
     if (fallaLectura && metodo === 'GET' && url.searchParams.get('select')?.startsWith('id,')) return json({ message: 'caída' }, 500);
     const casan = filas.filter((f) => [...url.searchParams].every(([k, v]) => {
       if (k === 'select') return true;
-      if (k === 'or') {
-        assert.equal(v, '(config->>desconectadoMeta.is.null,config->>desconectadoMeta.eq.)');
-        return !f.config.desconectadoMeta;
-      }
+      if (k === 'config->>desconectadoMeta') return v === 'is.null' && f.config.desconectadoMeta === undefined;
       const valor = k === 'config->>wabaId' ? f.config.wabaId : (f as unknown as Record<string, unknown>)[k];
       return `eq.${String(valor)}` === v;
     }));
@@ -212,7 +209,7 @@ test('PARTNER_REMOVED alcanza a todas las sedes de la cuenta dadas de alta por M
 test('un envío que iba de camino no tapa la desconexión: la salud correcta no se escribe', async () => {
   const { registrarSaludIntegracion } = await import('../integraciones/registrar-salud.ts');
   const { getSupabaseAdmin } = await import('../db/supabase-admin.ts');
-  filas = [conexion('est-a', '111', { ...enCoexistencia(), desconectadoMeta: 'CHANGE_NUMBER' }), conexion('est-b', '222', { ...enCoexistencia(), desconectadoMeta: '' })];
+  filas = [conexion('est-a', '111', { ...enCoexistencia(), desconectadoMeta: 'CHANGE_NUMBER' }), conexion('est-b', '222', enCoexistencia())];
   await registrarSaludIntegracion(getSupabaseAdmin()!, 'est-a', 'WHATSAPP', { ok: true });
   await registrarSaludIntegracion(getSupabaseAdmin()!, 'est-b', 'WHATSAPP', { ok: true });
   const salud = filas.map((f) => !!(f as unknown as Record<string, unknown>).ultimo_ok_en);

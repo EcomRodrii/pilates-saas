@@ -30,7 +30,7 @@ export async function registrarSaludIntegracion(
   // envío que sí funcionó, así que se traga el error y se sigue.
   let consulta = admin.from('integraciones').update(cambios).eq('studio_id', studioId).eq('tipo', tipo);
   // Un envío que ya iba de camino no puede tapar una desconexión: la condición va en la propia escritura.
-  if (resultado.ok && tipo === 'WHATSAPP') consulta = consulta.or('config->>desconectadoMeta.is.null,config->>desconectadoMeta.eq.');
+  if (resultado.ok && tipo === 'WHATSAPP') consulta = consulta.is('config->>desconectadoMeta', null);
   const { error } = await consulta;
   if (error) console.error('[integraciones] no se pudo anotar la salud', tipo, error.message);
 }
