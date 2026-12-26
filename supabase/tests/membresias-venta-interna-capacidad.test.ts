@@ -29,11 +29,15 @@ const cuota = async (studioId: string, extra: Record<string, unknown>) => {
   return plan;
 };
 
-const asignar = (studioId: string, socio: string, plan: string, sus = id('sus')) => admin.rpc('asignar_plan_completo', {
+const asignar = (s: StudioFixture, socio: string, plan: string, studioId = s.studioId, sus = id('sus')) => admin.rpc('asignar_plan_completo', {
   p_studio_id: studioId, p_socio_id: socio,
   p_suscripcion: { id: sus, studio_id: studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: dia(30), sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
   p_recibo_cuota: { id: id('rec'), studio_id: studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Cuota ficticia', importe: 69, estado: 'PENDIENTE', fecha_vencimiento: dia(0), fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
-  p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: id('rec-m'), p_cancelar: [], p_auditoria: null,
+  p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: id('rec-m'), p_cancelar: [],
+  p_auditoria: {
+    studio_id: studioId, actor_uid: s.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus,
+    operacion: 'INSERT', socio_id: socio, cambios: null, contexto: { accion: 'PLAN_ASIGNADO' }, antes: null, despues: null, motivo: null,
+  },
 });
 
 test('venta interna: sin marcar o archivada no se asigna; marcada sí; a la venta, como siempre', async () => {
@@ -42,9 +46,9 @@ test('venta interna: sin marcar o archivada no se asigna; marcada sí; a la vent
     const desactivada = await cuota(s.studioId, { activo: false });
     const archivada = await cuota(s.studioId, { activo: false, venta_interna: true, archivado_en: new Date().toISOString() });
     const interna = await cuota(s.studioId, { activo: false, venta_interna: true });
-    assert.match((await asignar(s.studioId, await socio(), desactivada)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
-    assert.match((await asignar(s.studioId, await socio(), archivada)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
-    assert.equal((await asignar(s.studioId, await socio(), interna)).error, null);
+    assert.match((await asignar(s, await socio(), desactivada)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
+    assert.match((await asignar(s, await socio(), archivada)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
+    assert.equal((await asignar(s, await socio(), interna)).error, null);
   });
 });
 
@@ -52,9 +56,11 @@ test('venta interna: la de otro estudio no se asigna, y los canales públicos no
   await conEstudio(async a => {
     await conEstudio(async b => {
       const interna = await cuota(b.studioId, { activo: false, venta_interna: true });
-      assert.match((await asignar(a.studioId, await crearSocia(admin, a.studioId), interna)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
-      const { data } = await clienteAnonLocal().from('planes_tarifa').select('id, activo').eq('id', interna);
-      assert.ok((data ?? []).every(p => p.activo === false), 'ningún lector anónimo la recibe como a la venta');
+      assert.match((await asignar(a, await crearSocia(admin, a.studioId), interna)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
+      const { data } = await clienteAnonLocal().from('planes_tarifa').select('id').eq('id', interna).eq('activo', true);
+      assert.equal(data?.length ?? 0, 0, 'ningún lector anónimo la recibe como a la venta');
+      const { data: fila } = await admin.from('planes_tarifa').select('activo').eq('id', interna).single();
+      assert.equal(fila?.activo, false);
     });
   });
 });
@@ -107,7 +113,7 @@ test('cuota normal marcada: su clase fija no se cuenta dos veces', async () => {
     const fuerza = await estudioConFuerza(s, 8);
     const plan = await cuotaDeFuerza(s.studioId, fuerza, { controla_capacidad: true });
     const socio = await crearSocia(admin, s.studioId);
-    assert.equal((await asignar(s.studioId, socio, plan)).error, null);
+    assert.equal((await asignar(s, socio, plan)).error, null);
     const { data: ses } = await admin.from('sesiones').select('sala_id, inicio').eq('studio_id', s.studioId).order('inicio').limit(1).single();
     const local = new Date(new Date(ses!.inicio).toLocaleString('en-US', { timeZone: 'Europe/Madrid' }));
     await meter('plazas_fijas', {

@@ -1,4 +1,4 @@
--- Dos huecos de ROOM 58, para cualquier estudio. Todo apagado de serie: sin encender nada, no cambia ningún comportamiento.
+-- Dos huecos de membresías, para cualquier estudio. Todo apagado de serie: sin encender nada, no cambia ningún comportamiento.
 -- Requiere 20261224100000.
 --
 -- 1) «Venta interna»: una tarifa que no está a la venta (`activo = false`) puede asignarla el equipo desde el panel si se
