@@ -5,6 +5,7 @@ import { STUDIO_ID as PANEL_ESTUDIO, instanteDeHoy, instanteDelLunesDeEstaSemana
 import { SLUG as SLUG_LISTA, SOCIO_ID, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
 import { clase, json as jsonManager, montar as montarManager } from './manager-sembrado';
 import { camaraQueEnsena, QR_E2E } from './camara-falsa';
+import { leerMedidas, medirCarga } from './editions-medidas';
 import { correoReserva } from '../lib/emails/estudio/clase';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -437,25 +438,47 @@ test.describe('imagen para redes', () => {
   });
 });
 
-// Revisión antes del PR: la página entera a 390 y 1440 px y la comprobación de enlaces (internos responden, anclas existen).
+// Revisión antes del PR: la página entera a 390, 768 y 1440 px, lo que tarda y se mueve, y los enlaces (los internos
+// responden, las anclas existen).
+const ALTO_REVISION: Record<number, number> = { 390: 844, 768: 1024, 1440: 900 };
 test.describe('revisión', () => {
-  for (const ancho of [390, 1440]) {
+  for (const ancho of [390, 768, 1440]) {
     test(`edición y archivo a ${ancho}px`, async ({ page }) => {
-      await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 });
+      const alto = ALTO_REVISION[ancho];
+      await page.setViewportSize({ width: ancho, height: alto });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await entrarEnVistaPrevia(page);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
-      // Que carguen las fotos diferidas: se recorre la página antes de la captura entera.
-      await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
-      await page.waitForLoadState('networkidle').catch(() => {});
-      // Solo las que se pintan: una diferida dentro de algo oculto (el tercer iPhone del abanico en el móvil) no carga nunca.
-      await page.evaluate(() => Promise.all([...document.images].filter((i) => i.getClientRects().length > 0).map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))));
-      await page.waitForTimeout(800);
-      await page.screenshot({ path: `${CARPETA}/revision-2027-${ancho}.png`, fullPage: true });
-      const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(desborde, 'scroll horizontal').toBeLessThanOrEqual(0);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'scroll horizontal').toBeLessThanOrEqual(0);
+      // Pantalla a pantalla: entera mide más de lo que Chrome sabe pintar en una sola imagen.
+      const total = await page.evaluate(() => document.documentElement.scrollHeight);
+      for (let y = 0, n = 0; y < total; y += alto, n += 1) {
+        await page.evaluate((d) => window.scrollTo({ top: d, behavior: 'instant' }), y);
+        await page.waitForTimeout(180);
+        await page.screenshot({ path: `${CARPETA}/revision-${ancho}-${String(n).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 72 });
+      }
       await page.goto('/editions');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
       await page.screenshot({ path: `${CARPETA}/revision-archivo-${ancho}.png`, fullPage: true });
+    });
+
+    // Contra `next dev` el LCP sale peor que en producción: sirve para comparar anchos y ver qué elemento es.
+    test(`medidas a ${ancho}px`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: ALTO_REVISION[ancho] });
+      await entrarEnVistaPrevia(page);
+      await medirCarga(page);
+      await page.goto('/editions/2027');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
+      await page.waitForTimeout(1500);
+      const carga = await leerMedidas(page);
+      await page.getByRole('radio', { name: 'Yoga' }).check({ force: true });
+      await page.getByRole('searchbox').fill('bono');
+      await page.waitForTimeout(400);
+      const { interaccion } = await leerMedidas(page);
+      const peso = await page.evaluate(() => Math.round(performance.getEntriesByType('resource')
+        .filter((r) => /\.(webp|avif|jpe?g|png)|_next\/image/.test(r.name)).reduce((n, r) => n + (r as PerformanceResourceTiming).transferSize, 0) / 1024));
+      console.log(`MEDIDAS ${ancho}px · LCP ${carga.lcp} ms (${carga.elemento}) · CLS ${carga.cls} · interacción más lenta ${interaccion} ms · imágenes ${peso} KB`);
     });
   }
 
@@ -489,7 +512,8 @@ test.describe('revisión', () => {
       await page.goto(ruta);
       // Que sea la página de verdad y no una pantalla de error sin enlaces.
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
-      const hrefs = await page.$$eval('a[href]', (as) => [...new Set(as.map((a) => a.getAttribute('href')!))]);
+      // El pie es el de toda la web y tiene sus propias pruebas.
+      const hrefs = await page.$$eval('main a[href]', (as) => [...new Set(as.map((a) => a.getAttribute('href')!))]);
       for (const h of hrefs) {
         if (h.startsWith('#')) {
           if (h.length > 1 && !(await page.locator(`[id="${h.slice(1)}"]`).count())) malos.push(`${ruta} → ${h} (ancla sin destino)`);

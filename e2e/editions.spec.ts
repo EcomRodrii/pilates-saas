@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { leerMedidas, medirCarga } from './editions-medidas';
 
 // Tentare Editions 2027: la puerta de publicación de extremo a extremo (proxy.ts + /api/editions/vista-previa) y la página
 // en vista previa. La clave es la de prueba que playwright.config.ts pasa al servidor; sin aprobación, nadie más la ve.
@@ -252,4 +253,21 @@ test.describe('Tentare Editions 2027 — la página', () => {
       if (await el.count()) expect(await el.evaluate((n) => getComputedStyle(n).animationName)).toBe('none');
     }
   });
+
+  for (const [ancho, alto] of [[390, 844], [768, 1024], [1440, 900]]) {
+    test(`a ${ancho} px nada se sale por los lados ni salta al cargar y bajar`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: alto });
+      await medirCarga(page);
+      await page.goto('/editions/2027');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += 700) {
+          window.scrollTo({ top: y, behavior: 'instant' });
+          await new Promise((r) => setTimeout(r, 40));
+        }
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      expect((await leerMedidas(page)).cls).toBeLessThan(0.1);
+    });
+  }
 });
