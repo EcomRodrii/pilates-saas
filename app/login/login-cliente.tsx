@@ -23,7 +23,7 @@ import { normalizarNombreDeGoogle } from '@/lib/auth/normalizar-nombre-google';
 import { capturarAlLlegar } from '@/lib/posthog-cliente';
 import { MINIMO_PASSWORD } from '@/lib/student/password-regla';
 import { confiarAntesDeEntrar } from '@/lib/auth/doble-factor-cliente';
-import { esRutaDeManager } from '@/lib/gestion/rutas';
+import { esRutaDeManager, guardarVueltaAManager, recogerVueltaAManager } from '@/lib/gestion/rutas';
 import { esAppManager } from '@/lib/app-manager/reglas';
 
 export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean; apple?: boolean }) {
@@ -113,6 +113,14 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     planElegido.current = intencionDe(q.get('plan'), q.get('intervalo')) ?? vuelta ?? planElegido.current;
   }, []);
 
+  // La pantalla de Tentare Manager a la que se iba: del enlace o, al volver de Google o Apple, de lo guardado al irse.
+  const vueltaAManager = useRef<string | null>(null);
+  useEffect(() => {
+    const destino = new URLSearchParams(window.location.search).get('destino');
+    const guardada = recogerVueltaAManager();
+    vueltaAManager.current = esRutaDeManager(destino) ? destino : guardada ?? vueltaAManager.current;
+  }, []);
+
   // `?alta=1` lo pone /invitacion, que ya sabe que esta persona NO tiene cuenta.
   // Lo mandaba desde el principio y nadie lo leía: la invitada aterrizaba en
   // "Iniciar sesión" y tenía que encontrar sola el enlace de abajo. En un efecto
@@ -181,6 +189,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     setError(''); setInfo('');
     setConectandoGoogle(true);
     guardarParaVolver(planElegido.current);
+    guardarVueltaAManager(vueltaAManager.current);
     const { error } = await signInWithGoogle();
     // Solo llegamos aquí si gotrue rechazó ANTES de redirigir a Google — en
     // el caso feliz esta pestaña ya ha navegado fuera.
@@ -191,6 +200,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     setError(''); setInfo('');
     setConectandoApple(true);
     guardarParaVolver(planElegido.current);
+    guardarVueltaAManager(vueltaAManager.current);
     const { error } = await signInWithApple();
     if (error) {
       // Proveedor sin configurar en Supabase: se dice en cristiano, sin el JSON de gotrue.
@@ -378,7 +388,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       // Y Tentare Manager, que manda aquí sin sesión y espera volver a su pantalla (lista cerrada en `esRutaDeManager`).
       // Esa vuelta va más abajo: después de recordar el dispositivo (si no, Manager pediría otra vez el código) y de
       // cerrar la sesión de una cuenta de otro producto.
-      const aManager = esRutaDeManager(destino) ? destino : null;
+      const aManager = vueltaAManager.current;
 
       // Antes esto era un `/dashboard` fijo, sin mirar si la cuenta tiene
       // estudio de verdad — una cuenta de Tentare Network (sin studio_id) se

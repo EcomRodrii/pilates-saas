@@ -21,7 +21,8 @@ export function BotonesPortada() {
 
   return (
     <>
-      <Link href={enApp ? `/login?destino=${INICIO_MANAGER}` : '/login'} className="pm-boton pm-claro">Iniciar sesión</Link>
+      {/* También en la web: sin el destino, el login deja en el panel a quien ha venido por Manager. */}
+      <Link href={`/login?destino=${INICIO_MANAGER}`} className="pm-boton pm-claro">Iniciar sesión</Link>
       {!enApp && <Link href="/crear-estudio" className="pm-boton">Crear mi estudio</Link>}
     </>
   );
