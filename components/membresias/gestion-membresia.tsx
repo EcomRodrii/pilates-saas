@@ -19,7 +19,7 @@
 //   · fecha de renovación → `cambiarFechaRenovacion`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { XCircle } from 'lucide-react';
 import { asignableEnPanel, avisoSinAsignables } from '@/lib/planes/asignable';
@@ -37,14 +37,14 @@ import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { textoPlazaFijaSinCuota } from '@/lib/plazas-fijas-sin-cuota';
 import { ERROR_GENERICO } from '@/lib/errores';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
-import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
+import { consultarBajaPreaviso, consultarReservasTrasBaja, type ReservaPosterior } from '@/lib/cuotas/baja-preaviso-cliente';
 import { cabeceraBajaAlFinal, frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
 import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
 import { dbRecibosPendientesDeCuota, dbSocioTieneAlgunPlan } from '@/lib/supabase-data';
 import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
 import { validarMotivoCortesia } from '@/lib/billing/cortesia';
 import { suscripcionesQueDaDeBajaElAlta } from '@/lib/billing/alta-bajas';
-import { formatEuro, hoyEnEstudio, masDias } from '@/lib/utils';
+import { fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio, masDias } from '@/lib/utils';
 import { DialogoPausa, usePausas, type Pausas } from '@/components/clientas/ficha/pausa-membresia';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -198,6 +198,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
   const [vistaPreaviso, setVistaPreaviso] = useState<BajaPreaviso | null>(null);
   const [falloPreaviso, setFalloPreaviso] = useState<string | null>(null);
+  // Lo que tiene reservado después del último día (I-025). `lista: null` = no se ha podido leer.
+  const [tras, setTras] = useState<{ clave: string; lista: ReservaPosterior[] | null } | null>(null);
 
   // Qué reservas se cancelan lo simula el servidor dentro del diálogo, con la misma lectura que la pausa.
   function abrirPausa() {
@@ -370,6 +372,20 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
       puedeProgramarBaja(suscripcion, plan, hoyEnEstudio()) && !suscripcion.bajaAlVencer ? 'elegir' : 'confirmar',
     );
   }
+
+  const hastaBaja = confirmarCancelarSus === 'elegir' && suscripcion
+    ? (plan?.bajaPreavisoDias ? vistaPreaviso && (vistaPreaviso.aplica ? vistaPreaviso.fechaEfectiva : suscripcion.fechaFin) : suscripcion.fechaFin)?.slice(0, 10) ?? null
+    : null;
+  const claveTras = hastaBaja && suscripcion ? `${suscripcion.id}:${hastaBaja}` : null;
+  useEffect(() => {
+    if (!claveTras) return;
+    const [id, hasta] = [claveTras.slice(0, claveTras.lastIndexOf(':')), claveTras.slice(claveTras.lastIndexOf(':') + 1)];
+    let vigente = true;
+    void consultarReservasTrasBaja(id, hasta).then(lista => { if (vigente) setTras({ clave: claveTras, lista }); });
+    return () => { vigente = false; };
+  }, [claveTras]);
+  // Sin saber qué hay reservado después, no se programa la baja.
+  const trasLeido = claveTras && tras?.clave === claveTras ? tras.lista : undefined;
 
   const cancelarAhora = enExclusiva(async () => {
     if (!suscripcion || cambiandoPlan) return;
@@ -947,10 +963,21 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                   {frasesBajaPreaviso(vistaPreaviso).map(t => <li key={t}>{t}</li>)}
                 </ul>
               ) : null}
+              {claveTras && trasLeido === undefined && <p className="mt-3 text-left text-sm text-muted-foreground" role="status">Mirando sus reservas posteriores…</p>}
+              {claveTras && trasLeido === null && <p className="mt-3 text-left text-sm text-destructive" role="status">No se han podido leer sus reservas. Cierra y vuelve a intentarlo.</p>}
+              {claveTras && trasLeido?.length === 0 && <p className="mt-3 text-left text-sm text-muted-foreground">No tiene reservas después de esa fecha.</p>}
+              {claveTras && !!trasLeido?.length && (
+                <div className="mt-3 text-left text-sm text-foreground">
+                  <p>Reservas después de esa fecha: <strong>{trasLeido.length}</strong>. Las sueltas que no cubra otra cuota o un bono se cancelan sin penalización{trasLeido.some(r => r.claseFija) ? '; las de clase fija, como se indica arriba' : ''}.</p>
+                  <ul className="mt-1 max-h-32 overflow-y-auto text-muted-foreground" aria-label="Reservas posteriores">
+                    {trasLeido.map((r, i) => <li key={i}>{fechaCortaEstudio(r.inicio)} · {horaEstudio(r.inicio)}{r.claseFija ? ' · clase fija' : ''}</li>)}
+                  </ul>
+                </div>
+              )}
             </div>
             {suscripcion && confirmarCancelarSus === 'elegir' ? (
               <div className="flex flex-col gap-2 w-full">
-                <button onClick={() => void programarBaja(true)} disabled={cambiandoPlan || !alFinal.calculada} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
+                <button onClick={() => void programarBaja(true)} disabled={cambiandoPlan || !alFinal.calculada || !trasLeido} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
                   {cambiandoPlan ? 'Guardando…' : !alFinal.calculada ? 'Dar de baja al final del periodo' : `Dar de baja el ${alFinal.hasta ?? 'final del periodo'}`}
                 </button>
                 <button onClick={() => void cancelarAhora()} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 transition-colors">
