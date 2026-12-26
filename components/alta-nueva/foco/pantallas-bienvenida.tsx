@@ -20,6 +20,7 @@ import {
 import { provinciaDeCp } from '@/lib/geo/provincias';
 import { PLANTILLA_CLIENTAS, PLANTILLA_HORARIO } from '@/lib/importar-plantillas';
 import { OPCIONES_FOCO } from '@/lib/onboarding/asistente-rapido';
+import { uid } from '@/lib/utils';
 import { AVISO_CANARIAS } from '../zona-horaria-fija';
 import { descargarPlantilla, type useAyuda, type useCuando, type useDonde, type useImportar, type useMarca } from '../logica-pasos';
 import { enElEje, horaCorta, Logo } from './escena-alta';
@@ -247,7 +248,7 @@ export function PantallaClientes({ paso, saliendo, clientes, via, onVia, onAtras
         <Atras onClick={onAtras} disabled={ocupado} />
         <div className="al-nav-der">
           {/* La respuesta es lo de menos: por «Más tarde» se pasa aunque no se haya podido guardar. */}
-          <button type="button" className="al-txt" disabled={ocupado} onClick={() => void clientes.guardar().catch(() => false).then(onSeguir)}>Más tarde</button>
+          <button type="button" className="al-txt" disabled={ocupado} onClick={() => void clientes.guardar().then(onSeguir)}>Más tarde</button>
           {puedeSeguir && <Seguir type="submit" className="al-despl" guardando={clientes.trabajando} disabled={saliendo}>Seguir</Seguir>}
         </div>
       </div>
@@ -407,51 +408,54 @@ export function PantallaPrimerosPasos({ paso, saliendo, ayuda, pasos, onAtras, o
 
 // ── Tu sala ──────────────────────────────────────────────────────────────────
 
-export interface FilaSala { clave: number; nombre: string; plazas: number; /** Ya existe en el estudio. */ id?: string }
+/** El `id` es suyo desde que aparece en la pantalla, no desde que se guarda; `creada`: ya existe en el estudio. */
+export interface FilaSala { id: string; nombre: string; plazas: number; creada?: boolean }
+
+export const salaNueva = (n: number): FilaSala => ({ id: `sala-${uid()}`, nombre: `Sala ${n}`, plazas: 8 });
 
 export const SALAS_MAX = 4;
 export const PLAZAS_MAX = 60;
 
 export function PantallaSala({ paso, saliendo, salas, onSalas, guardando, error, onAtras, onSeguir }: Comun & {
-  salas: FilaSala[]; onSalas: (f: (s: FilaSala[]) => FilaSala[]) => void; guardando: boolean; error: { clave?: number; texto: string } | null;
+  salas: FilaSala[]; onSalas: (f: (s: FilaSala[]) => FilaSala[]) => void; guardando: boolean; error: { id?: string; texto: string } | null;
   onAtras: () => void; onSeguir: () => void;
 }) {
-  const id = useId();
-  const [tocadas, setTocadas] = useState<ReadonlySet<number>>(new Set());
+  const campo = useId();
+  const [tocadas, setTocadas] = useState<ReadonlySet<string>>(new Set());
   const ocupado = guardando || saliendo;
-  const cambiar = (clave: number, cambios: Partial<FilaSala>) => onSalas(s => s.map(x => (x.clave === clave ? { ...x, ...cambios } : x)));
+  const cambiar = (id: string, cambios: Partial<FilaSala>) => onSalas(s => s.map(x => (x.id === id ? { ...x, ...cambios } : x)));
   const plazas = (s: FilaSala, mas: number) => {
-    setTocadas(t => new Set(t).add(s.clave));
-    cambiar(s.clave, { plazas: Math.min(PLAZAS_MAX, Math.max(1, s.plazas + mas)) });
+    setTocadas(t => new Set(t).add(s.id));
+    cambiar(s.id, { plazas: Math.min(PLAZAS_MAX, Math.max(1, s.plazas + mas)) });
   };
   return (
     <Pantalla paso={paso} onSeguir={() => { if (!ocupado) onSeguir(); }}>
       <Titulo sub="El espacio donde das clase y cuántas personas caben. Si solo tienes una, déjala así.">Tu sala</Titulo>
       <div className="al-grupo">
         {salas.map((s, i) => {
-          const mal = error?.clave === s.clave ? error.texto : undefined;
+          const mal = error?.id === s.id ? error.texto : undefined;
           return (
-            <div key={s.clave} className={`al-junto${i ? ' al-despl' : ''}`} role="group" aria-label={`Sala ${i + 1}`}>
+            <div key={s.id} className={`al-junto${i ? ' al-despl' : ''}`} role="group" aria-label={`Sala ${i + 1}`}>
               <div className="al-sala">
                 <div className="al-campo">
-                  <label htmlFor={`${id}-${s.clave}`}>Nombre</label>
+                  <label htmlFor={`${campo}-${s.id}`}>Nombre</label>
                   <input
-                    id={`${id}-${s.clave}`} className="al-ent" value={s.nombre} placeholder={`Sala ${i + 1}`} autoComplete="off" maxLength={60}
-                    onChange={e => cambiar(s.clave, { nombre: e.target.value })} aria-invalid={!!mal} aria-describedby={`${id}-${s.clave}-e`}
+                    id={`${campo}-${s.id}`} className="al-ent" value={s.nombre} placeholder={`Sala ${i + 1}`} autoComplete="off" maxLength={60}
+                    onChange={e => cambiar(s.id, { nombre: e.target.value })} aria-invalid={!!mal} aria-describedby={`${campo}-${s.id}-e`}
                   />
                 </div>
                 <div className="al-campo">
                   <span className="al-rot">Plazas</span>
                   <div className="al-mando">
                     <button type="button" aria-label="Una plaza menos" disabled={s.plazas <= 1} onClick={() => plazas(s, -1)}>−</button>
-                    <output aria-live="polite" style={tocadas.has(s.clave) ? { animation: `al-toque-${s.plazas % 2 ? 'a' : 'b'} 420ms var(--al-muelle)` } : undefined}>{s.plazas}</output>
+                    <output aria-live="polite" style={tocadas.has(s.id) ? { animation: `al-toque-${s.plazas % 2 ? 'a' : 'b'} 420ms var(--al-muelle)` } : undefined}>{s.plazas}</output>
                     <button type="button" aria-label="Una plaza más" disabled={s.plazas >= PLAZAS_MAX} onClick={() => plazas(s, 1)}>+</button>
                   </div>
                 </div>
               </div>
-              <Aviso id={`${id}-${s.clave}-e`} error={mal} />
+              <Aviso id={`${campo}-${s.id}-e`} error={mal} />
               {/* La que ya existe se borra en Configuración: aquí solo se quita lo que aún no se ha creado. */}
-              {i > 0 && !s.id && <button type="button" className="al-txt al-txt-margen" disabled={ocupado} onClick={() => onSalas(x => x.filter(y => y.clave !== s.clave))}>Quitar esta sala</button>}
+              {i > 0 && !s.creada && <button type="button" className="al-txt al-txt-margen" disabled={ocupado} onClick={() => onSalas(x => x.filter(y => y.id !== s.id))}>Quitar esta sala</button>}
             </div>
           );
         })}
@@ -459,12 +463,12 @@ export function PantallaSala({ paso, saliendo, salas, onSalas, guardando, error,
       {salas.length < SALAS_MAX && (
         <button
           type="button" className="al-btn al-claro al-chico" disabled={ocupado}
-          onClick={() => onSalas(x => [...x, { clave: Math.max(...x.map(y => y.clave)) + 1, nombre: `Sala ${x.length + 1}`, plazas: 8 }])}
+          onClick={() => onSalas(x => [...x, salaNueva(x.length + 1)])}
         >
           Añadir otra sala
         </button>
       )}
-      <ErrorAlta>{error && error.clave === undefined ? error.texto : null}</ErrorAlta>
+      <ErrorAlta>{error && !error.id ? error.texto : null}</ErrorAlta>
       <div className="al-nav">
         <Atras onClick={onAtras} disabled={ocupado} />
         <Seguir type="submit" className="al-ancho" guardando={ocupado}>Crear mi primera clase</Seguir>

@@ -16,7 +16,6 @@
 
 import { useState } from 'react';
 import { useStudio } from '@/lib/studio-context';
-import type { ResultadoEscritura } from '@/lib/errores';
 import type { Studio } from '@/lib/types';
 import {
   ENTRADA_PRIMERA_CLASE, PANTALLAS_FOCO, PROGRAMAS, anteriorPantalla, deSuPrograma, primerosPasosConLoSuyo, siguientePantalla, viaRecomendada,
@@ -32,7 +31,7 @@ import { EscenaAlta, type VistaEscena } from './escena-alta';
 import { MarcoAlta, PASOS_DEL_ALTA } from './marco-alta';
 import {
   PantallaClientes, PantallaEstudio, PantallaFelicidades, PantallaHorario, PantallaMarca, PantallaPrimerosPasos, PantallaSala, SALAS_MAX,
-  type FilaSala,
+  salaNueva, type FilaSala,
 } from './pantallas-bienvenida';
 import { Confeti, ErrorAlta } from './piezas-alta';
 import { conMenosMovimiento, usePaso, type Sentido } from './use-paso';
@@ -54,16 +53,16 @@ export function BienvenidaFoco({ studio }: { studio: Studio }) {
 
   const donde = useDonde({ studio, sedes, direccionOpcional: true, boton: 'Seguir' });
   const cuando = useCuando({ studio, boton: 'Seguir' });
-  const clientes = useImportar({ studio, programaDeEntrada: null });
+  const clientes = useImportar({ studio, programaDeEntrada: null, boton: 'Seguir' });
   const marca = useMarca({ studio, boton: 'Terminar' });
-  const ayuda = useAyuda({ studio });
+  const ayuda = useAyuda({ studio, boton: 'Crear mi sala' });
   const [via, setVia] = useState<Via | null>(null);
 
   const [salas, setSalas] = useState<FilaSala[]>(() => (salasDelEstudio.length
-    ? salasDelEstudio.slice(0, SALAS_MAX).map((s, i) => ({ clave: i, id: s.id, nombre: s.nombre, plazas: s.capacidad }))
-    : [{ clave: 0, nombre: 'Sala 1', plazas: 8 }]));
+    ? salasDelEstudio.slice(0, SALAS_MAX).map(s => ({ id: s.id, creada: true, nombre: s.nombre, plazas: s.capacidad }))
+    : [salaNueva(1)]));
   const [guardandoSala, setGuardandoSala] = useState(false);
-  const [errorSala, setErrorSala] = useState<{ clave?: number; texto: string } | null>(null);
+  const [errorSala, setErrorSala] = useState<{ id?: string; texto: string } | null>(null);
 
   const irA = (dir: Sentido, p: PantallaAlta | null) => { if (p) pasar(dir, () => ponerPantalla(p)); };
   const seguir = () => irA(1, siguientePantalla(pantalla, PANTALLAS_FOCO));
@@ -84,24 +83,23 @@ export function BienvenidaFoco({ studio }: { studio: Studio }) {
     luego(BAJA_MS, () => pasar(1, () => { setDesvela(''); ponerPantalla('felicidades'); }));
   }
 
-  // Las salas y, después, al Calendario con la primera clase abierta. Cada una se crea una
-  // vez: si falla la segunda, al reintentar la primera ya tiene su `id` y no se repite.
+  // Las salas y, después, al Calendario con la primera clase abierta. Cada una se crea una vez: lleva su
+  // `id` desde que se escribe, así que reintentar (también si se perdió la respuesta) no la repite.
   async function crearSalas() {
     const filas = salas.map((s, i) => ({ ...s, nombre: s.nombre.replace(/\s+/g, ' ').trim() || `Sala ${i + 1}` }));
     const repetida = filas.find((s, i) => filas.findIndex(x => x.nombre.toLowerCase() === s.nombre.toLowerCase()) < i);
-    if (repetida) { setErrorSala({ clave: repetida.clave, texto: 'Ya tienes una sala con ese nombre. Ponle otro.' }); return; }
+    if (repetida) { setErrorSala({ id: repetida.id, texto: 'Ya tienes una sala con ese nombre. Ponle otro.' }); return; }
     setErrorSala(null);
     setGuardandoSala(true);
     try {
       for (const [i, s] of filas.entries()) {
-        const guardada = s.id ? salasDelEstudio.find(x => x.id === s.id) : undefined;
+        const guardada = salasDelEstudio.find(x => x.id === s.id);
         if (guardada && guardada.nombre === s.nombre && guardada.capacidad === s.plazas) continue;
-        const res: ResultadoEscritura & { id?: string } = s.id
+        const res = s.creada
           ? await updateSala(s.id, { nombre: s.nombre, capacidad: s.plazas })
-          : await addSala({ nombre: s.nombre, capacidad: s.plazas, color: colorPorIndice(i) });
+          : await addSala({ nombre: s.nombre, capacidad: s.plazas, color: colorPorIndice(i) }, s.id);
         if (!res.ok) { setErrorSala({ texto: `No hemos podido crear «${s.nombre}». ${res.error}` }); return; }
-        const id = s.id ?? res.id;
-        setSalas(x => x.map(y => (y.clave === s.clave ? { ...y, nombre: s.nombre, id } : y)));
+        setSalas(x => x.map(y => (y.id === s.id ? { ...y, nombre: s.nombre, creada: true } : y)));
       }
       await sellarYSalir(ENTRADA_PRIMERA_CLASE, 'terminada');
     } catch {

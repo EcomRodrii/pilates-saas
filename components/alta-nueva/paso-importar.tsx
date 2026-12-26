@@ -47,7 +47,7 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
   onIrA: (ruta: string) => void;
   saliendo: boolean;
 }) {
-  const { origen, programa: elegido, elegirOrigen, elegirPrograma, trabajando, error, guardar } = useImportar({ studio, programaDeEntrada: PROGRAMAS[0].valor });
+  const { origen, programa: elegido, elegirOrigen, elegirPrograma, trabajando, error, guardar } = useImportar({ studio, programaDeEntrada: PROGRAMAS[0].valor, boton: 'Siguiente' });
   const programa = elegido ?? PROGRAMAS[0].valor;
   const titulo = useRef<HTMLHeadingElement>(null);
   const id = useId();
@@ -65,7 +65,7 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
   /** «Más tarde» y las vías: la respuesta es lo de menos, no se queda nadie aquí por ella. */
   async function seguirIgual(despues: () => void) {
     if (ocupado) return;
-    await guardar().catch(() => false);
+    await guardar();
     despues();
   }
 

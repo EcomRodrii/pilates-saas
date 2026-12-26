@@ -31,6 +31,23 @@ async function sinDesborde(page: Page) {
   expect(sobra, 'nada se sale a lo ancho').toBeLessThanOrEqual(0);
 }
 
+type Tamano = readonly [donde: string, ancho: number, alto: number];
+const MOVIL: Tamano = ['movil', 390, 844];
+const IPAD: Tamano[] = [['ipad-vertical', 820, 1180], ['ipad-horizontal', 1180, 820]];
+const ESCRITORIO: Tamano = ['escritorio', 1440, 900];
+
+/** La pantalla que hay delante, en cada tamaño: que nada se salga y cómo se ve. `ALTA_FOTOS=ipad`: solo esos, para ir por tandas. */
+async function fotos(page: Page, n: string, tamanos: Tamano[] = [MOVIL, ...IPAD, ESCRITORIO]) {
+  for (const [donde, width, height] of tamanos.filter(([d]) => d.startsWith(process.env.ALTA_FOTOS ?? ''))) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    await sinDesborde(page);
+    await page.screenshot({ path: `test-results/alta-foco/${donde}-${n}.png` });
+  }
+  const [, width, height] = tamanos.at(-1)!;
+  await page.setViewportSize({ width, height });
+}
+
 test.describe('registro', () => {
   const nombre = (page: Page) => page.getByRole('textbox', { name: 'Nombre de tu estudio' });
   const crear = (page: Page) => page.getByRole('button', { name: 'Crear mi estudio' });
@@ -86,10 +103,12 @@ test.describe('registro', () => {
     }).toPass({ timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Tu email' }).fill('prueba-tentare@example.com');
     await page.getByLabel('Contraseña', { exact: true }).fill('mi perro come peras');
+    await fotos(page, '0-cuenta');
     await crear(page).dblclick();
     await expect(titulo(page, 'Revisa tu correo')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('prueba-tentare@example.com')).toBeVisible();
     expect(altas, 'dos pulsaciones, una cuenta').toBe(1);
+    await fotos(page, '0-codigo');
     await page.getByRole('button', { name: 'Cambiar email' }).click();
     await expect(titulo(page, 'Crea tu estudio en Tentare')).toBeVisible();
     await expect(nombre(page)).toHaveValue('Estudio Alba');
@@ -101,6 +120,8 @@ async function montar(page: Page, o: {
   estudio?: Record<string, unknown>; pantalla?: string;
   /** Cuántas veces falla cada cosa antes de ir bien. */
   falla?: { horario?: number; sala?: number };
+  /** La primera sala entra en la base, pero su respuesta se pierde. */
+  respuestaPerdida?: boolean;
 } = {}) {
   const quedan = { horario: 0, sala: 0, ...o.falla };
   const escrito = { nombre: [] as unknown[], horario: 0, publicar: [] as unknown[], salas: [] as Record<string, unknown>[], salasIntentos: 0 };
@@ -131,12 +152,16 @@ async function montar(page: Page, o: {
         return json(r, [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dia_semana: d })));
       });
       await p.route('**/rest/v1/salas**', (r) => {
+        if (r.request().method() === 'PATCH') return json(r, [{ id: 'sala' }]);
         if (r.request().method() !== 'POST') return json(r, []);
         escrito.salasIntentos += 1;
         // La primera sala siempre entra: lo que falla es lo que venga después.
         if (escrito.salasIntentos > 1 && quedan.sala > 0) { quedan.sala -= 1; return json(r, { message: 'fallo de prueba' }, 500); }
         const fila = r.request().postDataJSON();
-        escrito.salas.push(Array.isArray(fila) ? fila[0] : fila);
+        const nueva = (Array.isArray(fila) ? fila[0] : fila) as Record<string, unknown>;
+        if (escrito.salas.some((s) => s.id === nueva.id)) return json(r, { code: '23505', message: 'duplicate key value' }, 409);
+        escrito.salas.push(nueva);
+        if (o.respuestaPerdida && escrito.salasIntentos === 1) return r.abort('connectionreset');
         return json(r, Array.isArray(fila) ? fila : [fila], 201);
       });
       await p.route('**/api/alta/paso', (r) => json(r, { ok: true, apuntado: true }));
@@ -149,11 +174,13 @@ async function montar(page: Page, o: {
   return { pet, escrito };
 }
 
-for (const [donde, ancho, alto] of [['móvil', 390, 844], ['escritorio', 1440, 900]] as const) {
+// El último tamaño es el del recorrido; los de antes, solo para comprobar que ahí también cabe.
+for (const tamanos of [[MOVIL], [...IPAD, ESCRITORIO]]) {
+  const [donde, ancho, alto] = tamanos.at(-1)!;
   test(`bienvenida en ${donde}: de «Dónde está» a la sala creada y la primera clase`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     const { pet, escrito } = await montar(page);
-    const foto = async (n: string) => { await page.waitForTimeout(700); await sinDesborde(page); await page.screenshot({ path: `test-results/alta-foco/${donde}-${n}.png` }); };
+    const foto = (n: string) => fotos(page, n, tamanos);
 
     // Estudio: solo el nombre es obligatorio.
     await expect(titulo(page, 'Dónde está tu estudio')).toBeVisible({ timeout: 60_000 });
@@ -255,6 +282,39 @@ test('si la segunda sala falla, reintentar no repite la primera', async ({ page 
   await seguir(page, 'Crear mi primera clase').click();
   await expect(page).toHaveURL(/\/calendario\?primera=1/, { timeout: 60_000 });
   expect(escrito.salas.map((s) => s.nombre)).toEqual(['Sala 1', 'Sala 2']);
+});
+
+test('si la sala entró pero se perdió la respuesta, reintentar no crea otra', async ({ page }) => {
+  const { escrito } = await montar(page, { pantalla: 'sala', respuestaPerdida: true });
+  await expect(titulo(page, 'Tu sala')).toBeVisible({ timeout: 60_000 });
+  await seguir(page, 'Crear mi primera clase').click();
+  await expect(page.getByTestId('error-guardar')).toBeVisible({ timeout: 30_000 });
+  await seguir(page, 'Crear mi primera clase').click();
+  await expect(page).toHaveURL(/\/calendario\?primera=1/, { timeout: 60_000 });
+  expect(escrito.salasIntentos, 'se intentó dos veces').toBeGreaterThanOrEqual(2);
+  expect(escrito.salas).toHaveLength(1);
+});
+
+test('un doble clic no contesta por la pantalla que acaba de llegar', async ({ page }) => {
+  await montar(page, { pantalla: 'felicidades' });
+  await expect(titulo(page, /Felicidades/)).toBeVisible({ timeout: 60_000 });
+  // Se mira dentro de la página, en el mismo fotograma en que llega: desde fuera, un Mac lento lo falsearía.
+  const alcance = await page.evaluate(async () => {
+    const boton = () => [...document.querySelectorAll<HTMLButtonElement>('.al-hoja .al-nav button')].at(-1)!;
+    const alcanzable = () => {
+      boton().scrollIntoView({ block: 'center', behavior: 'instant' });
+      const c = boton().getBoundingClientRect();
+      return boton().contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
+    };
+    const antes = alcanzable();
+    boton().click();
+    while (!document.querySelector('h1')!.textContent!.includes('primeros pasos')) await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const alLlegar = alcanzable();
+    await new Promise((ok) => setTimeout(ok, 1_200));
+    return { antes, alLlegar, despues: alcanzable() };
+  });
+  expect(alcance).toEqual({ antes: true, alLlegar: false, despues: true });
 });
 
 test('dos salas con el mismo nombre: lo dice en la repetida y no crea ninguna', async ({ page }) => {

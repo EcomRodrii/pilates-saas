@@ -31,7 +31,7 @@ import {
 } from '@/lib/alta/tu-estudio';
 
 /** El texto del botón de esa piel: los avisos lo nombran («vuelve a pulsar «Seguir»»). */
-export type BotonSeguir = 'Siguiente' | 'Seguir' | 'Terminar';
+export type BotonSeguir = 'Siguiente' | 'Seguir' | 'Terminar' | 'Continuar' | 'Crear mi sala';
 
 const mensajeDeRed = (boton: BotonSeguir) => `No hemos podido guardarlo. Revisa la conexión y vuelve a pulsar «${boton}».`;
 
@@ -173,8 +173,9 @@ export function descargarPlantilla(p: PlantillaImportar) {
   URL.revokeObjectURL(url);
 }
 
-export function useImportar({ studio, programaDeEntrada }: {
+export function useImportar({ studio, programaDeEntrada, boton }: {
   studio: Studio;
+  boton: BotonSeguir;
   /** Lo que sale en «Tu programa» sin haberlo elegido; `null` = nada, que lo elija. */
   programaDeEntrada: string | null;
 }) {
@@ -197,6 +198,10 @@ export function useImportar({ studio, programaDeEntrada }: {
       const res = await updateStudio({ onbSoftwareAnterior: valor });
       if (!res.ok) setError(`No hemos podido guardar tu respuesta. ${res.error}`);
       return res.ok;
+    } catch (err) {
+      anotar(err);
+      setError(mensajeDeRed(boton));
+      return false;
     } finally {
       setTrabajando(false);
     }
@@ -301,7 +306,14 @@ export function useMarca({ studio, boton }: { studio: Studio; boton: BotonSeguir
     setTrabajando(true);
     try {
       if (!(await guardarNombre())) return false;
-      if (publicado && valido && color.toLowerCase() !== publicado.primary.toLowerCase()) {
+      // Sin saber qué hay publicado (la lectura del principio falló) no se da su color por guardado: se vuelve a leer.
+      let actual = publicado;
+      if (valido && !actual) {
+        actual = await fetchThemePublicado().catch(() => null);
+        if (!actual) { setError(`No hemos podido guardar tu color. Vuelve a pulsar «${boton}», o déjalo para más tarde.`); return false; }
+        setPublicado(actual);
+      }
+      if (actual && valido && color.toLowerCase() !== actual.primary.toLowerCase()) {
         const res = await publicarThemeApi({ primary: color });
         if (!res.ok) {
           setError(res.errores[0]?.mensaje ?? 'Ese color no tiene contraste suficiente para leerse encima.');
@@ -333,7 +345,7 @@ export function useMarca({ studio, boton }: { studio: Studio; boton: BotonSeguir
 
 // ── «¿En qué te podemos ayudar?» ─────────────────────────────────────────────
 
-export function useAyuda({ studio }: { studio: Studio }) {
+export function useAyuda({ studio, boton }: { studio: Studio; boton: BotonSeguir }) {
   const { updateStudio } = useStudio();
   const [elegidas, setElegidas] = useState<string[]>(() => studio.onbPrioridad ?? []);
   const [trabajando, setTrabajando] = useState(false);
@@ -345,10 +357,17 @@ export function useAyuda({ studio }: { studio: Studio }) {
     if (elegidas.length === 0 || JSON.stringify(elegidas) === JSON.stringify(studio.onbPrioridad ?? [])) return true;
     setTrabajando(true);
     setError(null);
-    const res = await updateStudio({ onbPrioridad: elegidas });
-    setTrabajando(false);
-    if (!res.ok) setError(`No hemos podido guardar tu respuesta. ${res.error ?? ''}`.trim());
-    return res.ok;
+    try {
+      const res = await updateStudio({ onbPrioridad: elegidas });
+      if (!res.ok) setError(`No hemos podido guardar tu respuesta. ${res.error}`);
+      return res.ok;
+    } catch (err) {
+      anotar(err);
+      setError(mensajeDeRed(boton));
+      return false;
+    } finally {
+      setTrabajando(false);
+    }
   }
 
   return {

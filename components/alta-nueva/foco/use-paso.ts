@@ -38,10 +38,13 @@ export function usePaso(inicial: Paso = { fase: '', dir: 1, vuelta: 0 }) {
   const relojes = useRef(new Set<ReturnType<typeof setTimeout>>());
   const cola = useRef<(() => void)[]>([]);
 
+  // Si la primera pantalla ya entra como un paso (la bienvenida), el foco va a ella como a las demás.
+  const entraYa = inicial.fase === 'entra';
   useEffect(() => {
     const vivos = relojes.current;
+    if (entraYa) vivos.add(setTimeout(enfocarPantalla, 30));
     return () => { for (const t of vivos) clearTimeout(t); vivos.clear(); };
-  }, []);
+  }, [entraYa]);
 
   const luego = useCallback((ms: number, f: () => void) => {
     const t = setTimeout(() => { relojes.current.delete(t); f(); }, ms);

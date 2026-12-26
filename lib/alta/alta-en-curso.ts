@@ -13,7 +13,11 @@ const oyentes = new Set<() => void>();
 const avisar = () => { for (const f of oyentes) f(); };
 
 function leer(): string | null {
-  try { return window.sessionStorage.getItem(CLAVE); } catch { return null; }
+  try {
+    const v = window.sessionStorage.getItem(CLAVE);
+    // Hasta el 26-dic-2026 la marca era un '1', sin el nombre: una pestaña abierta durante el cambio.
+    return v === '1' ? '' : v;
+  } catch { return null; }
 }
 
 export function marcarAltaEnCurso(nombreEstudio: string): void {

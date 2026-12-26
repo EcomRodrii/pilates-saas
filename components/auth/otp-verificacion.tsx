@@ -80,6 +80,11 @@ export function OtpVerificacion({
   // 8 es el mínimo del proyecto.
   const faltaContrasena = !!pedirContrasena && contrasena.length < 8;
 
+  function vaciar() {
+    setDigitos(Array(LONGITUD_OTP).fill(''));
+    onCifras?.(0);
+  }
+
   async function verificar(codigoAVerificar: string) {
     setEstado('verificando');
     setErrorMsg('');
@@ -97,7 +102,7 @@ export function OtpVerificacion({
     } else {
       // Código incorrecto: se borra para que la corrección sea inmediata,
       // sin tener que limpiar 6 recuadros a mano.
-      setDigitos(Array(LONGITUD_OTP).fill(''));
+      vaciar();
       // Las casillas estaban deshabilitadas mientras se comprobaba, así que el foco se había perdido.
       if (apariencia === 'alta') setTimeout(() => document.querySelector<HTMLElement>('.al-cel input')?.focus(), 60);
     }
@@ -131,7 +136,7 @@ export function OtpVerificacion({
     // veces de verdad, no en el camino normal.
     setSegundosBloqueo(0);
     setCooldown(COOLDOWN_REENVIO_SEGUNDOS);
-    setDigitos(Array(LONGITUD_OTP).fill(''));
+    vaciar();
     setEstado('rellenando');
     setAvisoReenvio('Código reenviado. Revisa tu correo.');
   }
@@ -153,7 +158,7 @@ export function OtpVerificacion({
 
   if (apariencia === 'alta') {
     const aviso = bloqueado
-      ? `Demasiados intentos. Vuelve a probar en ${formatearCuentaAtras(segundosBloqueo)}, o pide un código nuevo.`
+      ? 'Demasiados intentos. Pide un código nuevo o vuelve a probar en 15 minutos.'
       : errorMsg
         || (estado === 'verificando' ? 'Comprobando…'
           : estado === 'exito' ? 'Código correcto.'
@@ -166,7 +171,7 @@ export function OtpVerificacion({
             <div className="al-campo">
               <label htmlFor={idContrasena}>Tu contraseña</label>
               <input
-                id={idContrasena} type="password" autoComplete="new-password" className="al-ent" value={contrasena} data-al-primero=""
+                id={idContrasena} type="password" autoComplete="new-password" className="al-ent" value={contrasena} data-al-primero="" autoFocus
                 onChange={(e) => setContrasena(e.target.value)} disabled={ocupado}
               />
               <p className="al-pista">La que acabas de elegir (8 caracteres o más). Si no la recuerdas, escribe otra que sea segura; si luego no entra, créala desde «¿Olvidaste tu contraseña?».</p>
@@ -177,7 +182,11 @@ export function OtpVerificacion({
               apariencia="alta" estado={bloqueado ? 'error' : estado} valor={digitos} onCambiar={alCambiar}
               disabled={ocupado || bloqueado} error={estado === 'error'} autoFocus={!pedirContrasena}
             />
-            <p className={`al-pista${bloqueado || errorMsg ? ' al-err' : ''}`} role="status">{aviso}</p>
+            {/* La cuenta atrás, fuera de la zona viva: un lector de pantalla la leería cada segundo. */}
+            <p className={`al-pista${bloqueado || errorMsg ? ' al-err' : ''}`}>
+              <span role="status">{aviso}</span>
+              {bloqueado && <> <span role="timer">Quedan {formatearCuentaAtras(segundosBloqueo)}.</span></>}
+            </p>
           </div>
           <button type="submit" className="al-btn al-negro al-lleno" disabled={!codigo || faltaContrasena || ocupado || bloqueado}>
             {estado === 'verificando' && <span className="al-rueda" aria-hidden />}

@@ -240,7 +240,7 @@ export function PantallaCreada({ paso, nombre, slug, plan, preparando = false }:
       <div className="al-hecha" role="status">
         <CheckVerde />
         <div>
-          <h1 className="al-tit" tabIndex={-1} data-titulo="">{nombre} ya existe</h1>
+          <h1 className="al-tit" tabIndex={-1} data-titulo="">{nombre || 'Tu estudio'} ya existe</h1>
           {slug && <p className="al-sub al-corta">tentare.app/portal/{slug}</p>}
           {preparando && <p className="al-sub">Preparando tu panel…</p>}
         </div>

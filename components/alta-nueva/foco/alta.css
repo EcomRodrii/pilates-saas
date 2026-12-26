@@ -109,6 +109,11 @@
 
 /* ── Cada pantalla entra por donde se avanza y sale por el lado contrario ── */
 .al-paso { --al-hueco: 16px; display: grid; gap: var(--al-hueco); }
+/* Los botones principales caen en el mismo sitio de una pantalla a otra: sin esta espera, la segunda mitad de un
+   doble clic contestaba por la que acababa de llegar. */
+.al-paso.al-sale { pointer-events: none; }
+.al-paso.al-entra { animation: al-asienta 300ms; }
+@keyframes al-asienta { from, to { pointer-events: none; } }
 .al-paso.al-entra > * { animation: al-entra 620ms var(--al-firme) backwards, al-aparece 260ms linear backwards; }
 .al-paso.al-entra > :nth-child(2) { animation-delay: 36ms; }
 .al-paso.al-entra > :nth-child(3) { animation-delay: 72ms; }
@@ -414,4 +419,5 @@
   .al *, .al *::before, .al *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
   /* Esto no es una animación: es una espera. */
   .al .al-sigue { animation-delay: 6s !important; }
+  .al .al-paso.al-entra { animation-duration: 300ms !important; }
 }

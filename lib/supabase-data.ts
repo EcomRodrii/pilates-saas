@@ -5082,6 +5082,9 @@ function salaToDb(s: Sala) {
 
 export async function dbInsertSala(s: Sala): Promise<ResultadoEscritura> {
   const { error } = await supabase.from('salas').insert(salaToDb(s));
+  // El `id` lo pone quien llama: si ya está, es esta misma sala, de un intento que entró y cuya respuesta
+  // se perdió. Se deja como la acaba de escribir, en vez de crear otra igual o decir que ha fallado.
+  if (error?.code === '23505') return dbUpdateSala(s.id, { nombre: s.nombre, capacidad: s.capacidad });
   return error ? falloEscritura('[dbInsertSala]', error) : ESCRITURA_OK;
 }
 

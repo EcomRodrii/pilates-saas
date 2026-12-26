@@ -21,7 +21,7 @@ import { useAyuda } from './logica-pasos';
 import { CabeceraPaso, ErrorGuardado, LineaDePasos, NavPaso } from './piezas';
 
 export function PasoFoco({ studio, onAtras, onListo }: { studio: Studio; onAtras: () => void; onListo: () => void }) {
-  const { elegidas, alternar, trabajando: ocupado, error, guardar } = useAyuda({ studio });
+  const { elegidas, alternar, trabajando: ocupado, error, guardar } = useAyuda({ studio, boton: 'Continuar' });
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => { titulo.current?.focus(); }, []);
 
