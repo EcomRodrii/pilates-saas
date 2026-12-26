@@ -12,6 +12,7 @@ import { nifEmisorValido } from '@/lib/nif';
 import { ambitosQueRevisa } from '@/lib/moderacion/denuncias';
 import { festivosPorDecidir as leerFestivosPorDecidir } from '@/lib/festivos/por-decidir-servidor';
 import { ESTADO_GRATIS } from '@/lib/billing/plan-gratis';
+import { leerVinculadosGratis } from '@/lib/billing/vinculos-gratis-servidor';
 import { grupoDeLaDuena, leerUsoGratis } from '@/lib/billing/uso-gratis-servidor';
 import { DIAS_PARA_AVISAR } from '@/lib/billing/aviso-cierre-vinculo';
 
@@ -143,7 +144,7 @@ async function leerMargenGratisDias(
     if (estado.fase !== 'MARGEN' || estado.diasRestantes <= 0) return null;
     // Con una cuenta vinculada, al final el cierre depende del aviso (aviso-cierre-vinculo.ts): la cuenta atrás heredada
     // puede no ser cierta, así que no se da un número. La fecha buena la enseña /suscripcion.
-    if (estado.diasRestantes <= DIAS_PARA_AVISAR && (await grupoDeLaDuena(admin, studioId, data.owner_auth_user_id ?? null))?.vinculados.length !== 0) return null;
+    if (estado.diasRestantes <= DIAS_PARA_AVISAR && (await grupoDeLaDuena(admin, studioId, data.owner_auth_user_id ?? null, leerVinculadosGratis))?.vinculados.length !== 0) return null;
     return estado.diasRestantes;
   } catch (e) {
     console.error('[estado-estudio:margen-gratis]', e);
