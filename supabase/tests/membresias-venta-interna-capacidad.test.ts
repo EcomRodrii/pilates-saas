@@ -163,6 +163,23 @@ test('asignar desde el panel no se salta el aforo ni el máximo de altas', async
   });
 });
 
+test('alta a mitad de mes: su primer periodo cuenta el cupo entero, y los siguientes igual que antes', async () => {
+  await conEstudio(async s => {
+    const fuerza = id('tc');
+    await meter('tipos_clase', { id: fuerza, studio_id: s.studioId, nombre: 'Fuerza' });
+    const plan = await cuotaDeFuerza(s.studioId, fuerza, { controla_capacidad: true });
+    await meter('suscripciones', { id: id('sus'), studio_id: s.studioId, socio_id: await crearSocia(admin, s.studioId), plan_id: plan, estado: 'ACTIVA', fecha_inicio: '2030-01-18', fecha_fin: '2030-01-31' });
+    const demanda = async (desde: string, hasta: string) => {
+      const { data, error } = await admin.rpc('capacidad_ventana', { p_studio_id: s.studioId, p_desde: desde, p_hasta: hasta });
+      assert.equal(error, null);
+      return (data as { demanda_solo_aqui: number }[])[0].demanda_solo_aqui;
+    };
+    assert.equal(await demanda('2030-01-18', '2030-01-31'), 4, 'desde el alta');
+    assert.equal(await demanda('2030-01-01', '2030-01-31'), 4, 'el mes natural');
+    assert.equal(await demanda('2030-02-01', '2030-02-28'), 4, 'la renovación');
+  });
+});
+
 test('tope semanal: cuenta seis semanas', async () => {
   await conEstudio(async s => {
     const fuerza = await estudioConFuerza(s, 8);

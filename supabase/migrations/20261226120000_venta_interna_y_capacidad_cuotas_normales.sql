@@ -152,7 +152,9 @@ begin
           from public.suscripciones s
           join public.planes_tarifa p on p.id = s.plan_id and p.studio_id = s.studio_id
           cross join lateral public.capacidad_demanda_de_cuota(
-            public.inicio_periodo_de_cuota(s.fecha_fin::date), s.fecha_fin::date,
+            -- El primer periodo empieza el día del alta, no el 1: con un alta a mitad de mes, repartir el cupo entre el mes
+            -- entero contaría de menos a quien ya ha pagado.
+            greatest(public.inicio_periodo_de_cuota(s.fecha_fin::date), s.fecha_inicio::date), s.fecha_fin::date,
             s.cuota_ventana_desde, s.cuota_ventana_hasta,
             case when s.baja_al_vencer then s.fecha_fin::date else s.baja_efectiva_en end,
             public.capacidad_reparto_de_plan(p_studio_id, p.id), p_desde, p_hasta) as x
