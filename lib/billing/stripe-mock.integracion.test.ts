@@ -337,6 +337,38 @@ test('2c · Tienda: pagar una clase suelta', { skip: omitir }, async () => {
   assert.equal(params.amount, 1500);
 });
 
+// I-040: nada que caduque antes del día de la clase se ofrece ni se cobra para ella.
+for (const [ruta, extra] of [
+  ['checkout-embebido', {}],
+  ['checkout', { socioEmail: USUARIO.email, bizum: true, origen: 'portal' }],
+] as const) {
+  test(`2c-${ruta} · una suelta que caduca antes de la clase no se cobra; si llega al día, sí`, { skip: omitir }, async () => {
+    for (const [validez_dias, esperado] of [[1, 409], [3, 200]] as const) {
+      const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
+      const db = baseEstudio({
+        planes_tarifa: PLANES.map(x => (x.id === 'plan-suelta' ? { ...x, validez_dias } : x)),
+        sesiones: [{ id: 'ses-caduca', studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
+        plan_tipos_clase: [],
+      }, {}, { evaluar_reserva: evaluarSinPlanConSitio });
+      preparar(db);
+      retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: 'active' } } : undefined));
+      const { POST } = ruta === 'checkout'
+        ? await import('../../app/api/stripe/checkout/route.ts')
+        : await import('../../app/api/public/checkout-embebido/route.ts');
+      const r = await llamar(POST as Manejador, ruta === 'checkout' ? '/api/stripe/checkout' : '/api/public/checkout-embebido', {
+        method: 'POST', body: { studioId: STUDIO, planId: 'plan-suelta', socioId: SOCIA, sesionId: 'ses-caduca', aceptaCondiciones: true, ...extra }, headers: BEARER,
+      });
+      sinRechazos(r, db);
+      assert.equal(r.status, esperado, contexto(r, db));
+      const cobros = [...peticiones('POST', '/v1/payment_intents'), ...peticiones('POST', '/v1/checkout/sessions')];
+      if (esperado === 409) {
+        assert.equal(r.json.codigo, 'caduca-antes');
+        assert.equal(cobros.length, 0, 'sin ningún cobro creado');
+      } else assert.equal(cobros.length, 1, contexto(r, db));
+    }
+  });
+}
+
 test('2d · Tienda: pagar con Bizum (Checkout de Stripe con tarjeta y Bizum)', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES });
   preparar(db);

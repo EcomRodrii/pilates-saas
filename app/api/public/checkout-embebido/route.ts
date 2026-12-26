@@ -62,6 +62,7 @@ import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { avisosDeEsperaActivos } from '@/lib/cuotas/espera';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
+import { caducaAntesDeLaClase } from '@/lib/bono-logic';
 
 // Fase 3 del "Booking Experience Engine" — checkout embebido dentro del widget
 // (Modo B): sustituye `stripe.checkout.sessions.create()` (redirect de página
@@ -308,7 +309,7 @@ export async function POST(req: NextRequest) {
 
   const { data: plan, error: errPlan } = await admin
     .from('planes_tarifa')
-    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses, sesiones')
+    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses, sesiones, validez_dias')
     .eq('id', body.planId)
     .maybeSingle();
   if (errPlan || !plan) {
@@ -589,6 +590,10 @@ export async function POST(req: NextRequest) {
     // porque la reserva tras el pago (`reservarPlazaTrasPagoPublico`) la rechaza.
     const ventana = await comprobarVentanaReserva(admin, { studioId: body.studioId, tipoClaseId: sesion.tipo_clase_id as string | null, inicioISO: sesion.inicio as string });
     if (ventana) return conCorsWidget(req, NextResponse.json({ error: ventana.error, codigo: ventana.codigo }, { status: 409 }));
+    // I-040: lo que caduca antes del día de la clase no se cobra para ella. Antes de reservar nada (cupo, matrícula).
+    if (caducaAntesDeLaClase({ tipo: plan.tipo as string, validezDias: plan.validez_dias as number | null }, sesion.inicio as string)) {
+      return conCorsWidget(req, NextResponse.json({ error: 'Eso caducaría antes del día de esta clase, así que no se puede comprar para ella. No te hemos cobrado nada.', codigo: 'caduca-antes' }, { status: 409 }));
+    }
     // Fase A (P06): una clase con precio propio distinto de su tarifa (un taller) no se vende
     // online — la MISMA regla con que la app decide qué ofrecer (`opcionesDeClase`).
     const precioPuntual = sesion.precio_puntual as number | null;

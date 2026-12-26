@@ -33,18 +33,19 @@ test('lo que el cobro mira, aquí también: modo de Stripe, suscripción del est
 });
 
 test('sin plaza, ninguna opción; sin pagos online, solo la prueba gratis', () => {
-  assert.match(f, /const vendibles = plaza\.ok \? \(pagosOnline \? opciones\.filter\(.*\) : \[\]\) : paraLaEspera;/);
+  assert.match(f, /const vendibles = plaza\.ok \? \(pagosOnline \? aTiempo\.filter\(.*\) : \[\]\) : paraLaEspera;/);
   // Con una cuota mensual viva no se ofrece ninguna cuota (el cobro rechazaría la misma y cualquier otra).
   assert.match(f, /conMensualViva = planes\.some\(\(p\) => p\.tipo === 'MENSUAL' && cuotasVivas\.has\(p\.id\)\)/);
   assert.match(f, /!\(o\.tipo === 'cuota' && \(conMensualViva \|\| debeCuota\)\)/);
   assert.match(f, /opciones: plaza\.ok \? \[\.\.\.opcionPrueba, \.\.\.vendibles\.map\(conSuPlaza\)\] : \[\]/);
   assert.match(f, /: conSuMatricula\(o\)\);/);
-  assert.match(f, /\(prueba\.gratis \|\| pagosOnline\)/);
+  // La prueba de pago, además, solo si no caduca antes de la clase (I-040).
+  assert.match(f, /\(prueba\.gratis \|\| \(pagosOnline && llega\(prueba\.planId\)\)\)/);
 });
 
 test('llena con lista de espera: solo bonos pagables, solo con pagos online y sin precio especial (nunca la clase)', () => {
   assert.match(f, /!plaza\.ok && plaza\.codigo === 'llena-con-espera' && pagosOnline && !precioEspecial/);
-  assert.match(f, /opciones\.filter\(\(o\) => o\.tipo === 'bono' && !o\.noPagable\)/);
+  assert.match(f, /aTiempo\.filter\(\(o\) => o\.tipo === 'bono' && !o\.noPagable\)/);
   // La matrícula se PREVÉ (solo lectura): ni se reserva la plaza de la promoción.
   assert.doesNotMatch(f, /reservarMatricula|reservar_matricula/);
 });

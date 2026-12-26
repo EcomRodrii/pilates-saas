@@ -73,6 +73,7 @@ import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
+import { caducaAntesDeLaClase } from '@/lib/bono-logic';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -469,7 +470,7 @@ export async function POST(req: NextRequest) {
     if (cerrada) return conCorsWidget(req, cerrada);
     const { data: plan, error } = await admin
       .from('planes_tarifa')
-      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses, sesiones')
+      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses, sesiones, validez_dias')
       .eq('id', body.planId)
       .maybeSingle();
     if (error || !plan) {
@@ -695,6 +696,10 @@ export async function POST(req: NextRequest) {
       // porque la reserva tras el pago (`reservarPlazaTrasPagoPublico`) la rechaza.
       const ventana = await comprobarVentanaReserva(admin, { studioId: body.studioId, tipoClaseId: sesion.tipo_clase_id as string | null, inicioISO: sesion.inicio as string });
       if (ventana) return conCorsWidget(req, NextResponse.json({ error: ventana.error, codigo: ventana.codigo }, { status: 409 }));
+      // I-040: lo que caduca antes del día de la clase no se cobra para ella. Antes de reservar nada (cupo, matrícula).
+      if (caducaAntesDeLaClase({ tipo: plan.tipo as string, validezDias: plan.validez_dias as number | null }, sesion.inicio as string)) {
+        return conCorsWidget(req, NextResponse.json({ error: 'Eso caducaría antes del día de esta clase, así que no se puede comprar para ella. No te hemos cobrado nada.', codigo: 'caduca-antes' }, { status: 409 }));
+      }
       // Fase A (P06): una clase con precio propio distinto de su tarifa no se vende online.
       const precioPuntual = sesion.precio_puntual as number | null;
       if (typeof precioPuntual === 'number' && precioPuntual > 0) {

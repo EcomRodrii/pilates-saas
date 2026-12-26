@@ -110,3 +110,28 @@ test('I-048: la ruta marca la agotada y la hoja no le pone botón de pago', () =
   assert.match(hoja, /const conCobro = !!op && !op\.gratis && !op\.agotada && !sinCobro;/);
   assert.match(hoja, /conOpciones && op\?\.agotada \?/);
 });
+
+// ── I-040: lo que caduca antes del día de la clase ───────────────────────────
+test('I-040: caduca antes si no llega al día de la clase; el último día vale; sin validez y la cuota, nunca', async () => {
+  const { caducaAntesDeLaClase } = await import('../bono-logic.ts');
+  const hoy = new Date('2026-12-01T10:00:00Z');
+  const clase = '2026-12-11T18:00:00Z';
+  assert.equal(caducaAntesDeLaClase({ tipo: 'PUNTUAL', validezDias: 9 }, clase, hoy), true);
+  assert.equal(caducaAntesDeLaClase({ tipo: 'PUNTUAL', validezDias: 10 }, clase, hoy), false, 'caduca el mismo día de la clase');
+  assert.equal(caducaAntesDeLaClase({ tipo: 'BONO', validezDias: null }, clase, hoy), false);
+  assert.equal(caducaAntesDeLaClase({ tipo: 'MENSUAL', validezDias: 1 }, clase, hoy), false);
+});
+
+test('I-040: el día es el del estudio, no el de UTC', async () => {
+  const { caducaAntesDeLaClase } = await import('../bono-logic.ts');
+  // 23:30 UTC del 1 es ya el 2 en Madrid: con 9 días caduca el 11, el día de la clase.
+  assert.equal(caducaAntesDeLaClase({ tipo: 'BONO', validezDias: 9 }, '2026-12-11T18:00:00Z', new Date('2026-12-01T23:30:00Z')), false);
+});
+
+test('I-040: las opciones de la clase se filtran también para la lista de espera, y se dice si no queda nada', () => {
+  const ruta = fuente('app/api/public/opciones-clase/route.ts');
+  assert.match(ruta, /const aTiempo = opciones\.filter\(\(o\) => llega\(o\.planId\)\);/);
+  assert.match(ruta, /aTiempo\.filter\(\(o\) => o\.tipo === 'bono' && !o\.noPagable\)/);
+  assert.match(ruta, /pagosOnline \? aTiempo\.filter/);
+  assert.match(ruta, /codigo: 'caduca-antes'/);
+});
