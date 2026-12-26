@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EDICIONES, RUTA_ARCHIVO, edicionPorSlug, numeroEdicion, type EdicionRegistrada } from './registro.ts';
-import { aprobadasDe, archivoPublicado, edicionesPublicadas, estadoEdicion, estaPublicada, rutaGestionada, rutaPublica } from './publicacion.ts';
+import { aprobadasDe, archivoPublicado, edicionesPublicadas, enlazable, estadoEdicion, estaPublicada, rutaGestionada, rutaPublica } from './publicacion.ts';
 import { claveConfigurada, claveCorrecta, firmarVistaPrevia, vistaPreviaValida, LONGITUD_MINIMA_CLAVE } from './vista-previa.ts';
 
 const LANZAMIENTO_2027 = Date.UTC(2026, 11, 25, 23, 0, 0); // 26-dic-2026 00:00 en Madrid
@@ -66,6 +66,15 @@ test('rutaPublica: antes del lanzamiento nada de /editions es público', () => {
   assert.equal(rutaPublica(rutaGestionada('/editions/2027')!, antes, aprobadas), false);
   assert.equal(rutaPublica(rutaGestionada('/editions')!, LANZAMIENTO_2027, aprobadas), true);
   assert.equal(rutaPublica(rutaGestionada('/editions/2027')!, LANZAMIENTO_2027, aprobadas), true);
+});
+
+test('enlazable: el sitemap y el pie solo enlazan una edición con la puerta abierta', () => {
+  const aprobada = new Set(['2027']);
+  assert.equal(enlazable('/editions/2027', LANZAMIENTO_2027, aprobada), true);
+  assert.equal(enlazable('/editions/2027', LANZAMIENTO_2027 - 1, aprobada), false, 'antes de la hora');
+  assert.equal(enlazable('/editions/2027', LANZAMIENTO_2027, new Set()), false, 'sin aprobar o retirada');
+  assert.equal(enlazable('/precios', 0, new Set()), true, 'el resto de la web no pasa por la puerta');
+  assert.equal(enlazable('/edicion/invierno-26', 0, new Set()), true);
 });
 
 test('el registro es coherente: slugs y rutas únicos, la más reciente primero', () => {

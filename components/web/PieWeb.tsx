@@ -3,6 +3,7 @@ import { BadgeAppStore } from '@/components/web/BadgeAppStore';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { LEGAL } from '@/lib/legal-info';
+import { aprobadasDe, enlazable, VARIABLE_APROBADAS } from '@/lib/editions/publicacion';
 import { PIE_PUBLICO, PIE_RESUMIDO } from '@/lib/seo/navegacion-publica';
 import { WHATSAPP_SOPORTE } from '@/components/landing/enlaces';
 import './tokens.css';
@@ -57,12 +58,20 @@ function IconoLinkedIn({ size = 18 }: { size?: number }) {
   );
 }
 
+/** El mapa completo, sin las ediciones que aún no puede ver cualquiera (llevarían a un 404). Se decide en el servidor. */
+function mapaDelPie() {
+  const ahora = Date.now();
+  const aprobadas = aprobadasDe(process.env[VARIABLE_APROBADAS]);
+  return PIE_PUBLICO.filter((c) => c.titulo !== 'Legal')
+    .map((c) => ({ ...c, enlaces: c.enlaces.filter((e) => enlazable(e.href, ahora, aprobadas)) }));
+}
+
 export function PieWeb() {
   const enlaceWa = enlaceWhatsApp(WHATSAPP_SOPORTE, 'Hola, tengo una duda sobre Tentare:') ?? `https://wa.me/${WHATSAPP_SOPORTE.replace(/\D/g, '')}`;
   // Las etiquetas salen del mapa completo (una sola fuente).
   const etiqueta = new Map(PIE_PUBLICO.flatMap((c) => c.enlaces.map((e) => [e.href, e.label] as const)));
   const legal = PIE_PUBLICO.find((c) => c.titulo === 'Legal')?.enlaces ?? [];
-  const mapa = PIE_PUBLICO.filter((c) => c.titulo !== 'Legal');
+  const mapa = mapaDelPie();
 
   return (
     <footer className="w-pie">
