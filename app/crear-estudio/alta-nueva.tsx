@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, Eye, EyeOff, Info, Loader2, Mail, MessageCircle, RotateCcw } from 'lucide-react';
@@ -35,6 +35,7 @@ import { MarcoFoco } from '@/components/alta-nueva/marco-foco';
 import { BarrasFoco, CabeceraPaso } from '@/components/alta-nueva/piezas';
 import { alternativasDireccion, direccionElegidaVale } from '@/lib/alta/direccion';
 import {
+  CAMPOS_REGISTRO,
   errorDeCampo,
   guardarBorradorAltaNueva,
   leerBorradorAltaNueva,
@@ -123,6 +124,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const [verContrasena, setVerContrasena] = useState(false);
   const [fase, setFase] = useState<Fase>('formulario');
   const [enviando, setEnviando] = useState(false);
+  const [listo, setListo] = useState(false);
   const [montando, setMontando] = useState(false);
   const [error, setError] = useState('');
   const [emailOtp, setEmailOtp] = useState<string | null>(null);
@@ -172,8 +174,9 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
     const guardado = leerBorradorAltaNueva();
     if (!guardado && !otpPendiente) return;
     if (guardado) {
+      // Lo que se acaba de escribir gana al borrador.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDatos((d) => ({ ...d, nombre: guardado.nombre, email: guardado.email }));
+      setDatos((d) => ({ ...d, nombre: d.nombre || guardado.nombre, email: d.email || guardado.email }));
     }
     // La cuenta YA está creada y el código YA se mandó: se vuelve a él, no al
     // formulario (registrarse otra vez acabaría en «ya hay una cuenta»).
@@ -247,6 +250,27 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
     medirCampo(campo, 'escribe');
     setDatos((d) => ({ ...d, [campo]: valor }));
   }
+
+  // ── Antes de que la página responda ──────────────────────────────────────
+  // En un móvil lento el formulario se ve segundos antes de que React tome el
+  // control. Lo escrito entonces está solo en el DOM y el siguiente render lo
+  // devolvía a vacío: se recoge aquí, antes de que haya otro. Y el botón sale
+  // del servidor desactivado: pulsarlo (o «Ir» en el teclado) hacía que el
+  // navegador enviara el formulario por su cuenta y recargara la página.
+  const escritoAntes = useRef<CampoRegistro[]>([]);
+  useLayoutEffect(() => {
+    escritoAntes.current = CAMPOS_REGISTRO.filter((c) => refs[c].current?.value);
+    const valores = Object.fromEntries(escritoAntes.current.map((c) => [c, refs[c].current?.value ?? '']));
+    // El DOM es aquí la fuente externa: solo él sabe lo que se escribió.
+    setDatos((d) => ({ ...d, ...valores }));
+    setListo(true);
+    // Solo al montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Aparte y en un efecto normal: así «escribe» sale detrás de «alta_estudio_iniciada».
+  useEffect(() => {
+    for (const campo of escritoAntes.current) medirCampo(campo, 'escribe');
+  }, []);
 
   // Al salir del campo se valida; desde ahí, mientras escribe (los errores se
   // calculan en cada render y se enseñan si el campo ya se tocó).
@@ -778,7 +802,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
                 clic caería fuera (medido: el primer «Crear mi estudio» tras una
                 contraseña corta no hacía nada). Pulsar ya valida todo y lleva el
                 foco al primer campo con algo que arreglar. */}
-            <button type="submit" onMouseDown={(e) => e.preventDefault()} disabled={enviando || montando} className={cn(foco ? 'ob-principal ob-pulsable w-full' : BOTON_ALTA, 'mt-[18px]')}>
+            <button type="submit" onMouseDown={(e) => e.preventDefault()} disabled={!listo || enviando || montando} style={listo ? undefined : { opacity: 1, cursor: 'default' }} className={cn(foco ? 'ob-principal ob-pulsable w-full' : BOTON_ALTA, 'mt-[18px]')}>
               {enviando || montando ? (
                 <><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Creando tu estudio…</>
               ) : (
@@ -786,6 +810,16 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
               )}
             </button>
             <p className="mt-3 text-center text-[13px] leading-[18px] text-t-secondary">{lineaPlan}</p>
+            {/* Si el JavaScript no llega (mala red), el botón se quedaría mudo:
+                a los 15 s se dice. Solo CSS, porque en ese caso no hay React. */}
+            {!listo && (
+              <>
+                <style>{'@keyframes alta-tarda{to{visibility:visible}}'}</style>
+                <p className="fixed inset-x-4 bottom-4 z-50 rounded-lg bg-t-inverse px-4 py-3 text-center text-[13px] text-t-on-inverse" style={{ visibility: 'hidden', animation: 'alta-tarda 0s linear 15s forwards' }}>
+                  La página está tardando. Si no responde, <a href="" className="font-medium underline">recárgala</a>.
+                </p>
+              </>
+            )}
           </form>
 
           {/* Se abren aparte: lo escrito sigue aquí (la contraseña no se guarda en ningún sitio). */}
