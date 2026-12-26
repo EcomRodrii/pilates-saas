@@ -179,7 +179,7 @@ el desplegable de preguntas a la mayoría de webs en 2023, así que no se espera
 | `e2e/editions.spec.ts`: la página | 13 de 13 |
 | Recorrido entero, pantalla a pantalla, a 390, 768 y 1440 px | Mirado; sin nada cortado ni tapado |
 | Títulos a 360 y 390 px | Ninguno se sale de su columna |
-| Enlaces | 112 destinos; ningún ancla rota, las 20 guías responden 200 y las 29 pantallas del panel existen |
+| Enlaces | 112 destinos; ningún ancla rota, las 20 guías responden 200 y las 29 pantallas del panel existen. El CI cazó que «Reseñas con premio» abría una tarjeta con un nombre equivocado: corregido, y `lib/configuracion/destino.test.ts` lo vigila |
 
 La prueba del índice encontró un fallo real: lo que se escribía en el buscador antes de que la página respondiera no filtraba la
 lista. Está corregido en `indice-novedades.tsx`. Los tipos (`tsc`) y la compilación los pasa el CI.

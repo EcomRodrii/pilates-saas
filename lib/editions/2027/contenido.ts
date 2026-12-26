@@ -314,7 +314,7 @@ export const CAPITULOS_2027: Capitulo[] = [
         texto: 'Pon el enlace de tu página de reseñas y, si quieres, regala un descuento a quien valore una clase.',
         disponibilidad: { tipo: 'activa', donde: 'Configuración → Cómo me comunico → Reseñas y premio' },
         en: ['iphone', 'app-web', 'panel'],
-        accion: '/configuracion?tab=comunicacion&abrir=resenas-y-premio',
+        accion: '/configuracion?tab=comunicacion#resenas-y-premio',
         fuente: 'Changelog 1.20',
       },
     ],
