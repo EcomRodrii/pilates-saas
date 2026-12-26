@@ -34,3 +34,17 @@ export function motivoParaNoActivar(
   if (!claves) return "Todavía no se puede activar: faltan las claves de prueba de Stripe.";
   return null;
 }
+
+/**
+ * Lo que responden las rutas de cobro real: `null` si pueden seguir. Si no se puede leer el modo, tampoco siguen.
+ * Las devoluciones y los webhooks NO pasan por aquí: anotan o devuelven dinero que ya se movió.
+ */
+export async function bloqueoPorModoPrueba(
+  admin: import("@supabase/supabase-js").SupabaseClient,
+  studioId: string | null | undefined,
+): Promise<string | null> {
+  if (!studioId) return null;
+  const { data, error } = await admin.from("studios").select("pagos_modo_prueba").eq("id", studioId).maybeSingle();
+  if (error) return "No se ha podido comprobar el estado de los pagos. Inténtalo otra vez en un momento.";
+  return data?.pagos_modo_prueba ? "Este estudio está probando sus pagos y ahora no admite cobros. Inténtalo más tarde." : null;
+}

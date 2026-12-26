@@ -105,11 +105,15 @@ export async function cobrarReciboOffSession(params: {
     // otro estudio se cobraba contra la cuenta de Stripe del estudio llamante.
     admin.from('recibos').select('*').eq('id', params.reciboId).eq('studio_id', params.studioId).single(),
     admin.from('socios').select('*').eq('id', params.socioId).eq('studio_id', params.studioId).single(),
-    admin.from('studios').select('stripe_account_id').eq('id', params.studioId).single(),
+    admin.from('studios').select('stripe_account_id, pagos_modo_prueba').eq('id', params.studioId).single(),
   ]);
 
   if (reciboError || !recibo) {
     return { ok: false, error: 'Recibo no encontrado', errorCode: 'NO_ENCONTRADO' };
+  }
+  // Modo de prueba: no se cobra ninguna tarjeta real. Este código no cuenta como intento fallido en el dunning.
+  if (studio?.pagos_modo_prueba) {
+    return { ok: false, error: 'El estudio está en modo de prueba: no se cobra ninguna tarjeta.', errorCode: 'MODO_STRIPE_CRUZADO' };
   }
   // El filtro de arriba comprueba que el recibo es del estudio y que la socia es
   // del estudio — pero NO que el recibo sea DE ESA SOCIA. Dos de los tres

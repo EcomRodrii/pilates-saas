@@ -6,6 +6,7 @@ import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lanza un cobro al datáfono físico (server-driven). Crea un PaymentIntent
@@ -51,6 +52,10 @@ export async function POST(req: NextRequest) {
   const MAX_CENTIMOS = 1_000_000; // 10.000 €
   const body = (await req.json().catch(() => ({}))) as { studioId?: string; amount?: number; concepto?: string };
   if (body.studioId !== sesion.studioId) return NextResponse.json({ error: 'No autorizado para este estudio' }, { status: 403 });
+
+  // Con el modo de prueba activado, por aquí no sale dinero real.
+  const enPrueba = await bloqueoPorModoPrueba(admin, sesion.studioId);
+  if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
 
   // R7: un estudio con la suscripción caducada no puede cobrar por el datáfono.
   const bloqueoSub = await bloqueoPorSuscripcion(sesion.studioId);

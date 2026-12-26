@@ -476,9 +476,13 @@ export async function contextoCobroDe(
 
   const { data: studio } = await admin
     .from('studios')
-    .select('stripe_account_id, stripe_terminal_reader_id')
+    .select('stripe_account_id, stripe_terminal_reader_id, pagos_modo_prueba')
     .eq('id', studioId)
     .maybeSingle();
+
+  if (studio?.pagos_modo_prueba) {
+    return { ok: false, motivo: 'Estás en modo de prueba: desactívalo para cobrar de verdad.', status: 409 };
+  }
 
   const cuentaConnect = studio?.stripe_account_id ?? null;
   if (!cuentaConnect) {

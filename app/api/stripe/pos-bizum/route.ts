@@ -6,6 +6,7 @@ import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
+import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
 // Fase 1 · PR-5 — Bizum presencial en el POS.
 //
@@ -60,6 +61,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Importe no válido' }, { status: 400 });
   }
   const concepto = (body?.concepto ?? 'Venta POS').toString().slice(0, 120);
+
+  // Con el modo de prueba activado, por aquí no sale dinero real.
+  const enPrueba = await bloqueoPorModoPrueba(admin, sesion.studioId);
+  if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
 
   const { data: studio } = await admin
     .from('studios')
