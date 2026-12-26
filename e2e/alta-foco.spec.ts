@@ -16,6 +16,8 @@ import { STUDIO_ID, json, montarAlta } from './onboarding-andamio';
 
 const ALTA = '/crear-estudio?alta=nueva&login=nuevo';
 const CORS = { 'access-control-allow-origin': '*' };
+/** A dónde pasa un estudio recién creado. El proyecto de Safari se presenta como un iPhone, y ahí `/dashboard` es Tentare Manager. */
+const bienvenida = () => (test.info().project.name === 'webkit-publico' ? '/primeros-pasos' : '/dashboard');
 
 test.use({ timezoneId: 'Europe/Madrid' });
 test.describe.configure({ timeout: 180_000 });
@@ -146,6 +148,39 @@ test.describe('registro', () => {
     await expect(titulo(page, 'Crea tu estudio en Tentare')).toBeVisible();
     await expect(nombre(page)).toHaveValue('Estudio Alba');
   });
+
+  test('con el código, el estudio nace y pasa sola a su bienvenida: en un teléfono, sin abrir Tentare Manager en medio', async ({ page }) => {
+    const parte = (x: object) => Buffer.from(JSON.stringify(x)).toString('base64url');
+    const user = { id: 'u1', email: 'prueba-tentare@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+    const sesion = { access_token: `${parte({ alg: 'HS256', typ: 'JWT' })}.${parte({ sub: 'u1', role: 'authenticated', exp: 4102444800 })}.firma-de-mentira`, refresh_token: 'refresco' };
+    let estudios = 0;
+    await page.route('**/api/alta/**', (r) => json(r, { ok: true }));
+    await page.route('**/auth/v1/signup**', (r) => json(r, { user: { ...user, identities: [{ id: 'i1' }] }, session: null }));
+    await page.route('**/api/auth/otp/verificar', (r) => json(r, { ok: true, session: sesion }));
+    await page.route('**/auth/v1/token**', (r) => json(r, { ...sesion, token_type: 'bearer', expires_in: 31536000, user }));
+    await page.route('**/auth/v1/user**', (r) => json(r, user));
+    await page.route('**/rest/v1/**', (r) => json(r, []));
+    await page.route('**/rest/v1/rpc/slug_estudio_disponible', (r) => json(r, true));
+    await page.route('**/rest/v1/studios**', (r) => {
+      if (r.request().method() !== 'POST') return json(r, []);
+      estudios += 1;
+      return json(r, [{ id: 's1', slug: 'estudio-alba' }], 201);
+    });
+    await page.goto(ALTA);
+    await expect(async () => {
+      await nombre(page).fill('Estudio Alba');
+      await expect(page.getByTestId('direccion-prevista')).toHaveText('tentare.app/portal/estudio-alba', { timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Tu email' }).fill('prueba-tentare@example.com');
+    await page.getByLabel('Contraseña', { exact: true }).fill('mi perro come peras');
+    await crear(page).click();
+    await expect(titulo(page, 'Revisa tu correo')).toBeVisible({ timeout: 20_000 });
+    const sale = page.waitForRequest((r) => r.isNavigationRequest() && r.frame() === page.mainFrame(), { timeout: 60_000 });
+    await page.getByRole('textbox', { name: 'Dígito 1 de 6' }).fill('123456');
+    await expect(titulo(page, 'Estudio Alba ya existe')).toBeVisible({ timeout: 30_000 });
+    expect(new URL((await sale).url()).pathname).toBe(bienvenida());
+    expect(estudios).toBe(1);
+  });
 });
 
 /** La bienvenida con la piel nueva y lo que escribe, contado. */
@@ -159,6 +194,7 @@ async function montar(page: Page, o: {
   const quedan = { horario: 0, sala: 0, ...o.falla };
   const escrito = { nombre: [] as unknown[], horario: 0, publicar: [] as unknown[], salas: [] as Record<string, unknown>[], salasIntentos: 0 };
   const pet = await montarAlta(page, {
+    ruta: bienvenida(),
     estudio: o.estudio,
     antes: async (p) => {
       if (o.pantalla) {

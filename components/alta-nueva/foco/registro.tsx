@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { FormEvent, ReactNode, RefObject } from 'react';
+import { puertaDeLaBienvenida } from '@/lib/alta/puerta-bienvenida';
 import type { DireccionResuelta } from '@/lib/alta/direccion';
 import { MAX_NOMBRE, type CampoRegistro, type DatosRegistro } from '@/lib/alta/registro';
 import { CheckVerde, flechas, IconoOk, Titulo } from './piezas-alta';
@@ -235,6 +236,8 @@ export function PantallaCreada({ paso, nombre, slug, plan, preparando = false }:
   /** Ya en el panel, esperando a que cargue. */
   preparando?: boolean;
 }) {
+  // Esta pantalla no se pinta nunca en el servidor con enlaces: sale al crear el estudio.
+  const bienvenida = puertaDeLaBienvenida(typeof navigator === 'undefined' ? null : navigator.userAgent);
   return (
     <div className={clasePaso(paso)}>
       <div className="al-hecha" role="status">
@@ -244,13 +247,13 @@ export function PantallaCreada({ paso, nombre, slug, plan, preparando = false }:
           {slug && <p className="al-sub al-corta">tentare.app/portal/{slug}</p>}
           {preparando && <p className="al-sub">Preparando tu panel…</p>}
         </div>
-        {!plan && !preparando && <p className="al-sigue"><a href="/dashboard">Seguir</a></p>}
+        {!plan && !preparando && <p className="al-sigue"><a href={bienvenida}>Seguir</a></p>}
       </div>
       {plan && (
         <div className="al-junto">
           <p className="al-sub" style={{ textAlign: 'center' }}>Elegiste el plan {plan.nombre}. Lo activas ahora y luego terminas de configurarlo.</p>
           <a className="al-btn al-negro al-lleno" href={plan.pago}>Seguir al pago</a>
-          <a className="al-btn al-claro al-lleno" href="/dashboard">Configurar mi estudio primero</a>
+          <a className="al-btn al-claro al-lleno" href={bienvenida}>Configurar mi estudio primero</a>
         </div>
       )}
     </div>

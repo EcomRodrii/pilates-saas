@@ -24,6 +24,7 @@ import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { avisarProgresoAlta } from '@/lib/alta/progreso-cliente';
 import { marcarAltaEnCurso } from '@/lib/alta/alta-en-curso';
+import { puertaDeLaBienvenida } from '@/lib/alta/puerta-bienvenida';
 import { cn } from '@/lib/utils';
 import { useIntencionPlan } from '@/components/alta/use-intencion-plan';
 import { textoPlanElegido } from '@/components/alta/texto-plan-elegido';
@@ -248,8 +249,7 @@ export function AltaNueva({ version, foundingGratis, piel = false, intencion = n
   const pasaSola = foco && fase === 'listo' && !elegido;
   useEffect(() => {
     if (!pasaSola) return;
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa a propósito (ver arriba).
-    const seguir = () => { window.location.href = '/dashboard'; };
+    const seguir = () => { window.location.href = puertaDeLaBienvenida(navigator.userAgent); };
     const t = setTimeout(seguir, 2000);
     // Si vuelve atrás desde el panel, el navegador puede devolver esta página tal cual, sin su reloj.
     const alVolver = (e: PageTransitionEvent) => { if (e.persisted) seguir(); };

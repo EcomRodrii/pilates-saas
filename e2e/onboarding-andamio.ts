@@ -14,7 +14,7 @@ export function json(route: Route, body: unknown, status = 200) {
 
 export async function montarAlta(
   page: Page,
-  { estudio = {}, antes }: { estudio?: Record<string, unknown>; antes?: (page: Page) => Promise<void> } = {},
+  { estudio = {}, antes, ruta = '/dashboard' }: { estudio?: Record<string, unknown>; antes?: (page: Page) => Promise<void>; ruta?: string } = {},
 ) {
   const peticiones = {
     /** Cada POST a /api/onboarding/ayuda-alta. El asistente ya no la llama
@@ -67,7 +67,7 @@ export async function montarAlta(
   });
 
   if (antes) await antes(page);
-  await page.goto('/dashboard');
+  await page.goto(ruta);
   return peticiones;
 }
 
