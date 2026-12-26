@@ -35,7 +35,7 @@ import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
 import { primeraVezConPlan, reservarMatricula, liberarCupoMatricula, liberarCupoMatriculaUnaVez, esRespuestaRepetida } from '@/lib/billing/matricula-online';
 import { recortarMetadata } from '@/lib/billing/pago-embebido-parametros';
 import { mensajeClaseYaPagada } from '@/lib/billing/pago-anterior';
-import { devolucionDelPago, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
+import { vigiaDeDevoluciones, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
 import { idsDe } from '@/lib/billing/ids-compra';
 import {
   asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado, recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa,
@@ -830,13 +830,9 @@ export async function POST(req: NextRequest) {
   const esCobroDeBono = !body.reciboId && !!body.planId && !!(socioId || emailConfirmadoDeCuota) && tipoPlanCobrado === 'BONO';
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   // Una compra anterior devuelta entera no cuenta como pagada; si no se puede confirmar, no se abre otra ni se afirma nada.
-  let devolucionSinConfirmar = false;
-  const devolucion = async (s: { payment_intent?: string | { id?: string } | null; amount_total?: number | null }) => {
-    const d = await devolucionDelPago(stripe, studio.stripe_account_id!, s);
-    if (d === 'no-se-sabe') devolucionSinConfirmar = true;
-    return d;
-  };
-  const sinComprobar = () => (devolucionSinConfirmar ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_SESION_PREVIA_SIN_COMPROBAR);
+  const devoluciones = vigiaDeDevoluciones(stripe, studio.stripe_account_id!);
+  const { devolucion } = devoluciones;
+  const sinComprobar = () => (devoluciones.sinConfirmar() ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_SESION_PREVIA_SIN_COMPROBAR);
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     devolucion,
     soloEstePlan: esCobroDeBono,

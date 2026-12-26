@@ -29,6 +29,7 @@ import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
+import { vigiaDeDevoluciones, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
 import {
   metadataVolatilEmbebida, parametrosClienteInvitada, parametrosPaymentIntentEmbebido, type DatosCompraEmbebida,
 } from '@/lib/billing/pago-embebido-parametros';
@@ -659,13 +660,15 @@ export async function POST(req: NextRequest) {
   const esCobroDeBono = bonoIdentificado;
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
   const cobros = cobrosDeApp(admin, stripe, stripeAccount, body.studioId);
+  const devoluciones = vigiaDeDevoluciones(stripe, stripeAccount);
   const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
+    devolucion: devoluciones.devolucion,
     cuenta: stripeAccount, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
     emailVerificado: emailDeSesion, app: cobros, cobroActual, soloEstePlan: esCobroDeBono,
   });
   const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
-    : NextResponse.json({ error: MENSAJE_PAGO_SIN_COMPROBAR }, { status: 503 }));
+    : NextResponse.json({ error: devoluciones.sinConfirmar() ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_PAGO_SIN_COMPROBAR }, { status: 503 }));
   // `null` = se puede entregar. Si no, el propio también se cierra (otra pantalla puede tener su client_secret).
   const descartarSiHayOtroCobroDeCuota = async (piId: string, propia: { canal: 'compra' | 'clase'; id: string } | null) => {
     if (!unSoloCobro) return null;

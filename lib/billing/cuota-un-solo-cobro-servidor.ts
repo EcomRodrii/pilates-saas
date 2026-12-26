@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { cerrarCobrosAnterioresDeCuota, respuestaBonoYaPagado, type CobroPagado, type CobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro';
 import { MENSAJE_PAGO_SIN_COMPROBAR } from '@/lib/billing/pago-anterior';
+import { vigiaDeDevoluciones, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
 import { avisarCobroSinEntregar } from '@/lib/billing/entregar-plan-comprado';
 import { cerrarCompraAnterior } from '@/lib/billing/compra-plan-abierta-servidor';
 import { cerrarPagoDeClaseAbierto } from '@/lib/billing/pago-de-clase-servidor';
@@ -42,7 +43,9 @@ export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Str
   const cuenta = (data?.stripe_account_id as string | null | undefined) ?? null;
   if (!cuenta) return null; // Sin Stripe conectado lo dice la ruta, más abajo.
   const encontrados: CobroPagado[] = [];
+  const devoluciones = vigiaDeDevoluciones(stripe, cuenta);
   const previo = await cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
+    devolucion: devoluciones.devolucion,
     cuenta, studioId: p.studioId, planId: p.planId, socioId: p.socioId, emailVerificado: p.emailVerificado,
     app: cobrosDeApp(admin, stripe, cuenta, p.studioId), cobroActual: null, soloEstePlan: true,
     alEncontrarPagado: (c) => encontrados.push(c),
@@ -61,5 +64,6 @@ export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Str
       { studioId: p.studioId, planId: p.planId, sessionId: pagado.referencia, importeCobradoCentimos: pagado.importeCentimos ?? null },
       { ok: false, motivo: 'error' });
   }
+  if (devoluciones.sinConfirmar()) return { status: 503 as const, cuerpo: { error: MENSAJE_DEVOLUCION_SIN_CONFIRMAR } };
   return respuestaBonoYaPagado(previo, pagado, p.sesionClaseId, p.compraSinClase);
 }

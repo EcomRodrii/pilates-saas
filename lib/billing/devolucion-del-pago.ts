@@ -30,6 +30,21 @@ export async function devolucionDelPago(
   }
 }
 
+type SesionCobrada = Parameters<typeof devolucionDelPago>[2];
+
+/** Las devoluciones de las compras anteriores, recordando si alguna no se pudo confirmar (para no decir otra cosa). */
+export function vigiaDeDevoluciones(stripe: ReembolsosStripe, cuenta: string) {
+  let dudosa = false;
+  return {
+    devolucion: async (sesion: SesionCobrada): Promise<Devolucion> => {
+      const d = await devolucionDelPago(stripe, cuenta, sesion);
+      if (d === 'no-se-sabe') dudosa = true;
+      return d;
+    },
+    sinConfirmar: () => dudosa,
+  };
+}
+
 /** Para quien va a pagar con una compra anterior cuya devolución no se puede confirmar: ni «pagado» ni «devuelto». */
 export const MENSAJE_DEVOLUCION_SIN_CONFIRMAR =
   'Hay una compra anterior con una devolución que todavía no podemos confirmar, así que no hemos abierto otro pago. Inténtalo más tarde o consulta al estudio.';

@@ -1477,3 +1477,34 @@ test('2ao · enlace de clase: con la devolución parcial o sin confirmar no se a
     assert.deepEqual(e.abiertas(), [], nombre);
   }
 });
+
+test('2ap · bono y cuota pagados sin entregar: devueltos enteros dejan comprar, por las dos rutas; en duda, ni cobro ni «ya pagado»', { skip: omitir }, async () => {
+  const rutas = {
+    checkout: (await import('../../app/api/stripe/checkout/route.ts')).POST,
+    'checkout-embebido': (await import('../../app/api/public/checkout-embebido/route.ts')).POST,
+  };
+  for (const [ruta, POST] of Object.entries(rutas)) {
+    for (const planId of ['plan-bono', 'plan-mensual']) {
+      for (const [devolucion, esperado] of [['succeeded', 200], ['pending', 503], [null, 409]] as const) {
+        reiniciar();
+        const db = baseEstudio({ planes_tarifa: PLANES, recibos: [] });
+        preparar(db);
+        const pagada = {
+          id: 'cs_pagada', status: 'complete', payment_status: 'paid', payment_intent: 'pi_devuelto', amount_total: 6000,
+          created: Math.floor(Date.now() / 1000) - 600, metadata: { studioId: STUDIO, planId, socioId: SOCIA },
+        };
+        retocar((p, j) => {
+          if (p.ruta === '/v1/refunds') return { ...j, data: devolucion ? [{ id: 're_1', status: devolucion, amount: 6000 }] : [] };
+          if (p.metodo !== 'GET' || p.ruta !== '/v1/checkout/sessions') return undefined;
+          return { ...j, has_more: false, data: p.params.get('status') === 'complete' ? [pagada] : [] };
+        });
+        const r = await llamar(POST as Manejador, ruta === 'checkout' ? '/api/stripe/checkout' : '/api/public/checkout-embebido', {
+          method: 'POST', body: { studioId: STUDIO, planId, socioId: SOCIA }, headers: BEARER,
+        });
+        const caso = `${ruta} ${planId} ${devolucion}: ${contexto(r, db)}`;
+        assert.equal(r.status, esperado, caso);
+        if (esperado === 503) assert.doesNotMatch(r.json.error as string, /has pagado|no se te ha cobrado/i, caso);
+      }
+    }
+  }
+});
