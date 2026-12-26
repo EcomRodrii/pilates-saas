@@ -169,6 +169,11 @@ test('renovar: se ve qué se crearía antes de hacerlo, y se renueva lo que se h
   await expect(hoja.getByTestId('renovar-resumen')).toContainText('Se crean 11 clases.');
   await expect(hoja.getByTestId('renovar-resumen')).toContainText('la sala está ocupada a esa hora');
   await sinDesbordar(page, 'renovar');
+  // Echarse atrás en la pregunta no cierra la hoja ni guarda nada.
+  await hoja.getByRole('button', { name: 'No renovar' }).tap();
+  await page.getByRole('dialog', { name: '¿No renovar esta clase?' }).getByRole('button', { name: 'Cancelar' }).tap();
+  await expect(page.getByRole('dialog', { name: '¿No renovar esta clase?' })).toBeHidden();
+  await expect(hoja.getByTestId('renovar-resumen')).toBeVisible();
   await hoja.getByLabel('Semanas más').fill('8');
   await expect(hoja.getByRole('button', { name: /^Renovar$/ }), 'mientras no se ve lo nuevo, no se renueva').toBeDisabled();
   soltar();

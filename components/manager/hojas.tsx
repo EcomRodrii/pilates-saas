@@ -31,7 +31,8 @@ function Dialogo({ abierta, forma, etiqueta, alCerrar, children }: {
       className="gm-hoja"
       data-forma={forma}
       aria-label={etiqueta}
-      onClose={alCerrar}
+      // React sube el `close` de una pregunta abierta encima: sin mirar de quién es, cancelarla cerraría también esta hoja.
+      onClose={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
       onClick={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
     >
       <Quieto vivo={abierta}>{children}</Quieto>
