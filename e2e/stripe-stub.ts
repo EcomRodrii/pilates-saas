@@ -35,7 +35,8 @@
 //   · `__TENTARE_CONFIRM` — qué devuelve `confirmPayment`:
 //       'succeeded' (por defecto) · 'processing' · 'requires_payment_method'
 //       · 'card_error' (rechazo del banco, con `decline_code`) · 'throw'
-//       · 'reject' · 'pending' (NUNCA resuelve) · 'canceled' (el intento ya estaba cancelado).
+//       · 'reject' · 'pending' (NUNCA resuelve) · 'canceled' (el intento ya estaba cancelado)
+//       · 'ya-confirmado' (otra pestaña ya lo confirmó: error SIN `payment_intent`).
 //   · `__TENTARE_CONFIRM_MENSAJE` — el texto del rechazo en 'card_error'.
 //   · `__TENTARE_EXPRESS = true` — hay Apple Pay en el «dispositivo»: el botón exprés se enseña (sin él, como un
 //       navegador sin cartera, no sale). `__TENTARE_EXPRESS_PAGAR()` simula el «sí» de Apple Pay: dispara su
@@ -156,6 +157,9 @@ window.Stripe = function (pk, opcionesStripe) {
           type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'Se ha producido un error de procesamiento.',
           payment_intent: { id: 'pi_stub', status: 'canceled' },
         } });
+      }
+      if (modo === 'ya-confirmado') {
+        return Promise.resolve({ error: { type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'Se ha producido un error de procesamiento.' } });
       }
       if (modo === 'processing') {
         return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: 'processing' } });
