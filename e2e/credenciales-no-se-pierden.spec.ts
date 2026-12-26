@@ -57,13 +57,14 @@ async function montarIntegraciones(page: Page, opts: { configFalla?: boolean } =
 }
 
 test.describe('Las credenciales se piden al abrir, y no se pierden', () => {
-  test('el cajón se abre con el token que ya estaba guardado', async ({ page }) => {
+  test('el cajón de una conexión guardada se abre sin enseñar ni pedir el token', async ({ page }) => {
     await montarIntegraciones(page);
     // Conectada, la fila de WhatsApp abre su cajón (15-sep, v2).
     await page.locator('#integracion-whatsapp').click({ timeout: 30_000 });
 
-    // El valor viene del endpoint, no del arranque del panel (que ya no lo trae).
-    await expect(page.locator('input[value="EL-TOKEN-BUENO"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Desconectar WhatsApp' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page.locator('input[value="EL-TOKEN-BUENO"]')).toHaveCount(0);
   });
 
   test('si no se pueden leer, el cajón NO enseña los campos en blanco', async ({ page }) => {

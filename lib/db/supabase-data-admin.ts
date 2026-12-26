@@ -1,4 +1,5 @@
 import 'server-only';
+import { CLAVES_DEL_SERVIDOR } from '@/lib/whatsapp-plantillas';
 import { saldoDeClaseFija } from '@/lib/db/clase-fija-saldo';
 import { avisoDeListaDeEspera, OFERTA_POR_ACEPTAR } from '@/lib/reservar/aviso-lista-espera';
 import { after } from 'next/server';
@@ -9145,18 +9146,18 @@ export async function dbDeleteZoomCredenciales(studioId: string) {
 // quien lea `config` de una fila lo pasa por `descifrarConfigDeFila`
 // (lib/integraciones/config-cifrada-servidor.ts).
 
-export async function dbGetIntegracionConfig(studioId: string, tipo: TipoIntegracion): Promise<{ activo: boolean; config: Record<string, string> } | null> {
+export async function dbGetIntegracionConfig(studioId: string, tipo: TipoIntegracion): Promise<{ activo: boolean; config: Record<string, string>; version: string | null } | null> {
   const admin = getSupabaseAdmin();
   if (!admin) return null;
   const { data, error } = await admin
     .from('integraciones')
-    .select('activo, config')
+    .select('activo, config, actualizado_en')
     .eq('studio_id', studioId)
     .eq('tipo', tipo)
     .maybeSingle();
   if (error) { reportDbError('[dbGetIntegracionConfig]', error); return null; }
   if (!data) return null;
-  return { activo: !!data.activo, config: descifrarConfigDeFila(studioId, tipo, data.config) };
+  return { activo: !!data.activo, config: descifrarConfigDeFila(studioId, tipo, data.config), version: data.actualizado_en ?? null };
 }
 
 /**
@@ -9171,8 +9172,12 @@ export async function dbGetIntegracionConfig(studioId: string, tipo: TipoIntegra
  */
 export async function dbGuardarIntegracion(
   studioId: string,
-  datos: { tipo: TipoIntegracion; activo: boolean; config: Record<string, string>; reiniciarSalud: boolean },
-): Promise<{ ok: true } | { ok: false; error: string; conflict?: boolean }> {
+  datos: {
+    tipo: TipoIntegracion; activo: boolean; config: Record<string, string>; reiniciarSalud: boolean;
+    /** `actualizado_en` de lo que se leyó: si la fila ha cambiado desde entonces, no se escribe (`cambiada`). */
+    version?: string | null;
+  },
+): Promise<{ ok: true } | { ok: false; error: string; conflict?: boolean; cambiada?: boolean }> {
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false, error: 'Service role no configurada' };
   const { data: existente, error: errorLeer } = await admin
@@ -9193,7 +9198,16 @@ export async function dbGuardarIntegracion(
     ...(datos.tipo === 'WHATSAPP' ? { phone_number_id: datos.config.phoneId || null } : {}),
     ...(datos.reiniciarSalud ? { ultimo_ok_en: null, ultimo_error: null, ultimo_error_en: null } : {}),
   };
-  const { error } = await admin.from('integraciones').upsert(row, { onConflict: 'studio_id,tipo' });
+  let error;
+  if (datos.version === undefined) {
+    ({ error } = await admin.from('integraciones').upsert(row, { onConflict: 'studio_id,tipo' }));
+  } else {
+    let q = admin.from('integraciones').update(row).eq('studio_id', studioId).eq('tipo', datos.tipo);
+    q = datos.version === null ? q.is('actualizado_en', null) : q.eq('actualizado_en', datos.version);
+    const r = await q.select('id');
+    error = r.error;
+    if (!error && !r.data?.length) return { ok: false, conflict: true, cambiada: true, error: 'La conexión ha cambiado. Vuelve a abrir WhatsApp e inténtalo.' };
+  }
   if (error) {
     if (error.code === '23505') {
       // USC: mismo mensaje neutro que la comprobación previa (no dice de quién es el ID).
@@ -9210,7 +9224,7 @@ export async function dbGuardarIntegracion(
  * El barrido que cifra los secretos de `integraciones.config` que quedaron en
  * claro (de antes de la clave, o con la anterior tras rotarla). Mismo sitio y
  * mismo criterio que `cifrarCredencialesPendientes`: compare-and-set por
- * `actualizado_en`, que cambia con cada guardado de la config (la salud no lo toca).
+ * `actualizado_en`, que cambia con cada escritura de la config (la salud no lo toca).
  */
 export async function cifrarConfigsIntegracionPendientes(limite = 25): Promise<{ cifradas: number; fallidas: number; sinClave: boolean }> {
   const admin = getSupabaseAdmin();
@@ -9227,7 +9241,8 @@ export async function cifrarConfigsIntegracionPendientes(limite = 25): Promise<{
   for (const f of (data ?? []).filter(f => configPideCifrarse(f.config, claves)).slice(0, limite)) {
     const { config } = cifrarConfigIntegracion(f.studio_id, f.tipo, f.config as Record<string, string>, claves);
     if (configPideCifrarse(config, claves)) { fallidas++; continue; }
-    let q = admin.from('integraciones').update({ config }).eq('id', f.id);
+    // Cambia la config: su fecha cambia con ella, para que nadie escriba encima de una lectura anterior.
+    let q = admin.from('integraciones').update({ config, actualizado_en: new Date().toISOString() }).eq('id', f.id);
     q = f.actualizado_en === null ? q.is('actualizado_en', null) : q.eq('actualizado_en', f.actualizado_en);
     const { error: e } = await q;
     if (e) { reportDbError('[cifrarConfigsIntegracionPendientes]', e); fallidas++; } else cifradas++;
@@ -9242,6 +9257,53 @@ export async function cifrarConfigsIntegracionPendientes(limite = 25): Promise<{
 // callback de Embedded Signup no tiene sesión de navegador con la que la RLS
 // pudiera operar, a diferencia del guardado manual (`dbUpsertIntegracion`,
 // que sí corre con el cliente autenticado del usuario).
+/** Intentos de una escritura condicionada antes de rendirse. */
+const INTENTOS_CONFIG = 3;
+
+/**
+ * Cambia solo esas claves de la config de WhatsApp (estado de plantillas, número registrado), sin tocar la salud ni si está
+ * encendida. Escribe solo si la fila sigue como se leyó; si no, relee y lo reintenta. Con el token cambiado (renovada o
+ * desconectada) no escribe. `token` null = vale cualquiera. `false` = no se ha escrito (o `cambios` ha dicho que nada).
+ */
+export async function dbActualizarConfigWhatsapp(
+  studioId: string,
+  token: string | null,
+  cambios: Record<string, string> | ((actual: Record<string, string>) => Record<string, string> | null),
+): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  const claves = clavesDelEntorno();
+  if (!admin || sinClaveDeCifrado(claves)) return false;
+  for (let intento = 0; intento < INTENTOS_CONFIG; intento++) {
+    const { data, error } = await admin.from('integraciones').select('id, config, actualizado_en')
+      .eq('studio_id', studioId).eq('tipo', 'WHATSAPP').maybeSingle();
+    if (error || !data) return false;
+    const actual = descifrarConfigDeFila(studioId, 'WHATSAPP', data.config);
+    if (!actual.token || (token !== null && actual.token !== token)) return false;
+    const nuevos = typeof cambios === 'function' ? cambios(actual) : cambios;
+    if (!nuevos) return false;
+    let q = admin.from('integraciones').update({
+      config: cifrarConfigIntegracion(studioId, 'WHATSAPP', { ...actual, ...nuevos }, claves).config,
+      actualizado_en: new Date().toISOString(),
+    }).eq('id', data.id);
+    q = data.actualizado_en === null ? q.is('actualizado_en', null) : q.eq('actualizado_en', data.actualizado_en);
+    const r = await q.select('id');
+    if (r.error) return false;
+    if (r.data?.length) return true;
+  }
+  return false;
+}
+
+/** Los WhatsApp encendidos y conectados por Meta, con su config legible. */
+export async function dbWhatsappPorMeta(): Promise<{ studioId: string; config: Record<string, string> }[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+  const { data, error } = await admin.from('integraciones').select('studio_id, config').eq('tipo', 'WHATSAPP').eq('activo', true);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((f) => ({ studioId: f.studio_id as string, config: descifrarConfigDeFila(f.studio_id as string, 'WHATSAPP', f.config) }))
+    .filter((f) => !!f.config.wabaId);
+}
+
 export async function dbGuardarConexionWhatsappEmbeddedSignup(
   studioId: string,
   datos: {
@@ -9251,6 +9313,8 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
     businessId: string | null;
     displayPhoneNumber: string | null;
     verifiedName: string | null;
+    /** El alta dijo que va en coexistencia y Meta no lo confirma: no se registra. */
+    discrepancia?: boolean;
     /** Si el número sigue también en la app WhatsApp Business del móvil (verificado contra Meta). */
     coexistencia?: 'si' | 'no' | 'desconocida';
   },
@@ -9258,48 +9322,77 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false, error: 'Service role no configurada' };
 
-  const { data: existente } = await admin
-    .from('integraciones')
-    .select('id, config')
-    .eq('studio_id', studioId)
-    .eq('tipo', 'WHATSAPP')
-    .maybeSingle();
-  const configAnterior = existente ? descifrarConfigDeFila(studioId, 'WHATSAPP', existente.config) : {};
   const claves = clavesDelEntorno();
   // El token de Meta es un secreto: sin clave no se guarda (ver sinClaveDeCifrado).
   if (sinClaveDeCifrado(claves)) return { ok: false, error: 'No se pudo guardar la conexión de WhatsApp.' };
 
-  const row = {
-    id: existente?.id ?? `intg-whatsapp-${uid()}`,
-    studio_id: studioId,
-    tipo: 'WHATSAPP',
-    activo: true,
-    phone_number_id: datos.phoneNumberId,
-    config: cifrarConfigIntegracion(studioId, 'WHATSAPP', {
-      ...configAnterior,
-      token: datos.token,
-      phoneId: datos.phoneNumberId,
-      wabaId: datos.wabaId,
-      businessId: datos.businessId ?? '',
-      displayPhoneNumber: datos.displayPhoneNumber ?? '',
-      verifiedName: datos.verifiedName ?? '',
-      ...(datos.coexistencia ? { coexistencia: datos.coexistencia } : {}),
-      // Conservada tal cual si ya existía (una reconexión no cambia si la
-      // plantilla está aprobada en Meta); por defecto 'false' para una
-      // conexión nueva, igual que hoy hace el formulario manual.
-      plantillaAprobada: configAnterior.plantillaAprobada ?? 'false',
-    }, claves).config,
-    actualizado_en: new Date().toISOString(),
-    // Credenciales nuevas: la salud del token anterior ya no vale (ver mismo
-    // criterio en dbUpsertIntegracion). Quien llama marca el éxito real con
-    // registrarSaludIntegracion justo después de guardar.
-    ultimo_ok_en: null,
-    ultimo_error: null,
-    ultimo_error_en: null,
-  };
+  // Se escribe solo si la fila sigue como se leyó: lo que otro guarde entre medias no se pisa.
+  for (let intento = 0; intento < INTENTOS_CONFIG; intento++) {
+    const { data: existente, error: errorLeer } = await admin
+      .from('integraciones')
+      .select('id, config, actualizado_en')
+      .eq('studio_id', studioId)
+      .eq('tipo', 'WHATSAPP')
+      .maybeSingle();
+    if (errorLeer) break;
+    const configAnterior = existente ? descifrarConfigDeFila(studioId, 'WHATSAPP', existente.config) : {};
+    const mismaCuenta = configAnterior.wabaId === datos.wabaId;
+    const row = {
+      id: existente?.id ?? `intg-whatsapp-${uid()}`,
+      studio_id: studioId,
+      tipo: 'WHATSAPP',
+      activo: true,
+      phone_number_id: datos.phoneNumberId,
+      config: cifrarConfigIntegracion(studioId, 'WHATSAPP', {
+        ...configAnterior,
+        token: datos.token,
+        phoneId: datos.phoneNumberId,
+        wabaId: datos.wabaId,
+        businessId: datos.businessId ?? '',
+        displayPhoneNumber: datos.displayPhoneNumber ?? '',
+        verifiedName: datos.verifiedName ?? '',
+        ...(datos.coexistencia ? { coexistencia: datos.coexistencia } : {}),
+        // Lo aprobado y registrado es de UNA cuenta de WhatsApp: si es otra, se empieza de cero.
+        // El historial de registros es del límite de Meta: no se borra nunca.
+        ...(mismaCuenta ? {} : Object.fromEntries(CLAVES_DEL_SERVIDOR.filter((c) => c !== 'registroHistorial').map((c) => [c, '']))),
+        plantillaAprobada: mismaCuenta ? configAnterior.plantillaAprobada ?? 'false' : 'false',
+        // Conectar con Meta es pedirlo: a esta conexión Tentare le gestiona los mensajes.
+        mensajesAutomaticos: 'true',
+        // Volver a conectar permite intentar el registro otra vez (dentro del límite de Meta).
+        registroIntentos: '',
+        // Y vuelve a probar las plantillas desde cero (el historial de registros, no: es el límite de Meta).
+        plantillasRevisarEn: '',
+        plantillasFallos: '',
+        registroBloqueado: '',
+        registroDiscrepancia: datos.discrepancia ? 'true' : '',
+        // Fuera de coexistencia, un número queda por confirmar hasta que Meta diga CONNECTED. No pisa una reserva en curso.
+        ...(datos.coexistencia === 'si' && !datos.discrepancia ? { registroPendiente: '' }
+          : mismaCuenta && configAnterior.registrado === datos.phoneNumberId && !datos.discrepancia ? {}
+            : configAnterior.registroPendiente?.startsWith(`${datos.phoneNumberId}|`) ? {}
+              : { registroPendiente: `${datos.phoneNumberId}|0`, registrado: '' }),
+      }, claves).config,
+      actualizado_en: new Date().toISOString(),
+      // Credenciales nuevas: la salud del token anterior ya no vale (ver mismo
+      // criterio en dbUpsertIntegracion). Quien llama marca el éxito real con
+      // registrarSaludIntegracion justo después de guardar.
+      ultimo_ok_en: null,
+      ultimo_error: null,
+      ultimo_error_en: null,
+    };
 
-  const { error } = await admin.from('integraciones').upsert(row, { onConflict: 'studio_id,tipo' });
-  if (error) {
+    let error;
+    if (!existente) {
+      ({ error } = await admin.from('integraciones').insert(row));
+      // Otro callback la creó entre medias: se relee y se actualiza.
+      if (error?.code === '23505' && intento === 0) continue;
+    } else {
+      let q = admin.from('integraciones').update(row).eq('id', existente.id);
+      q = existente.actualizado_en === null ? q.is('actualizado_en', null) : q.eq('actualizado_en', existente.actualizado_en);
+      const r = await q.select('id');
+      error = r.error;
+      if (!error && !r.data?.length) continue;
+    }
+    if (!error) return { ok: true };
     // 23505 = violación del índice único parcial de phone_number_id: el
     // número ya está conectado a OTRA fila (otro estudio, o basura de una
     // reconexión anterior mal cerrada) — nunca un error técnico crudo aquí.
@@ -9310,9 +9403,9 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
       return { ok: false, conflict: true, error: 'Ese número de WhatsApp ya está conectado a otro estudio en Tentare.' };
     }
     reportDbError('[dbGuardarConexionWhatsappEmbeddedSignup]', error);
-    return { ok: false, error: 'No se pudo guardar la conexión de WhatsApp.' };
+    break;
   }
-  return { ok: true };
+  return { ok: false, error: 'No se pudo guardar la conexión de WhatsApp.' };
 }
 
 

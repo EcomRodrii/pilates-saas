@@ -16,7 +16,8 @@ test('sin fila, apagada o a medias no hay envío posible', () => {
 });
 
 test('conectado sin ninguna casilla marcada: credenciales sí, plantillas no', () => {
-  const w = whatsappDelEstudio(CONECTADO);
+  const { plantilla, ...w } = whatsappDelEstudio(CONECTADO)!;
+  assert.deepEqual(plantilla('hueco'), { nombre: 'hueco_disponible', idioma: 'es' });
   assert.deepEqual(w, {
     token: 'EAAx', phoneId: '109',
     plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false, saludoNuevas: null, reservasMenu: false, topeServicio: 1000,

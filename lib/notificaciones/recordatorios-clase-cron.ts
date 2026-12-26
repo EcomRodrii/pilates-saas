@@ -17,6 +17,7 @@ import { publish } from '@/lib/notifications/engine';
 import { enviarEmailTransaccional } from '@/lib/emails/send-server';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { capturarMensaje } from '@/lib/sentry-cliente';
+import { sincronizarPlantillasPendientes } from '@/lib/whatsapp-plantillas-servidor';
 import { barrerRecordatoriosClase, type ResumenBarrido } from '@/lib/notificaciones/recordatorio-clase';
 
 export async function recordatoriosClaseGlobal(): Promise<ResumenBarrido | { skipped: string }> {
@@ -40,6 +41,14 @@ export async function recordatoriosClaseGlobal(): Promise<ResumenBarrido | { ski
     capturarMensaje('[recordatorios] fallo al enviar recordatorio por WhatsApp', 'warning', {
       tags: { area: 'recordatorios', tipo: 'whatsapp-fallido' },
       extra: { enviados: resumen.whatsapp.enviados, fallidos: resumen.whatsapp.fallidos },
+    });
+  }
+  // Después de los avisos, para no retrasarlos: recoger las plantillas de WhatsApp que Meta haya aprobado.
+  try {
+    await sincronizarPlantillasPendientes();
+  } catch (e) {
+    capturarMensaje('[recordatorios] no se han podido sincronizar las plantillas de WhatsApp', 'warning', {
+      tags: { area: 'recordatorios' }, extra: { error: (e as Error).message },
     });
   }
   return resumen;

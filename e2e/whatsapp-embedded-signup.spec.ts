@@ -117,16 +117,15 @@ test.describe('WhatsApp conectado por Embedded Signup: modal de solo lectura', (
     expect(contador.cuerpo).toMatchObject({ tipo: 'WHATSAPP', activo: false, config: {} });
   });
 
-  test('una fila SIN wabaId (flujo manual) sigue abriendo el formulario de siempre', async ({ page }) => {
+  test('una fila SIN wabaId (conectada a mano en su día) no pide ni enseña ningún token', async ({ page }) => {
     await montarIntegraciones(page, {
       config: { token: 'EL-TOKEN-BUENO', phoneId: '123456' },
     });
-    // Conectado, la fila de WhatsApp abre su cajón (15-sep, v2).
     await page.locator('#integracion-whatsapp').click({ timeout: 30_000 });
 
-    // Sin `wabaId`, esto NO es una conexión de Embedded Signup — el resumen
-    // de solo lectura no debe aparecer, y el formulario de siempre sí.
+    await expect(page.getByRole('button', { name: 'Desconectar WhatsApp' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Conectado a través de Meta')).toHaveCount(0);
-    await expect(page.locator('input[value="EL-TOKEN-BUENO"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page.locator('input[value="EL-TOKEN-BUENO"]')).toHaveCount(0);
   });
 });

@@ -751,3 +751,21 @@ test('sin las columnas de encender/apagar (migración sin aplicar) el barrido NO
     assert.ok(m.eventos.length >= 1, 'también el aviso al móvil');
   } finally { m.desmontar(); }
 });
+
+// I107: quien reserva a las 22:30 para las 9:15 recibe su WhatsApp, como siempre, con el correo encendido o apagado.
+for (const [caso, correoApagado] of [['correo activado', false], ['correo desactivado', true]] as const) {
+  test(`reserva de noche para primera hora, ${caso}: el WhatsApp sale`, async () => {
+    const alas2230 = Date.parse('2026-09-15T20:30:00.000Z'); // 22:30 en Madrid
+    const tablas = tablasBase();
+    tablas.sesiones[0].inicio = '2026-09-16T07:15:00.000Z'; // 9:15 en Madrid
+    tablas.integraciones.push(WHATSAPP_CONECTADO);
+    if (correoApagado) tablas.plantillas_email.push({ studio_id: 'studio-1', tipo: 'recordatorio', enviar: false });
+    const m = montar({ tablas });
+    try {
+      const r = await barrerRecordatoriosClase(m.admin, m.puertos, alas2230);
+      assert.equal(r.whatsapp.enviados, 1);
+      assert.equal(m.llamadasMeta.length, 1);
+      assert.equal(m.llamadasResend.length, correoApagado ? 0 : 1);
+    } finally { m.desmontar(); }
+  });
+}
