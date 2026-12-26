@@ -73,29 +73,31 @@ export async function cancelarSesionesPorMinimoNoAlcanzado(
   // ⚠️ ASISTIDA cuenta: se pasa lista desde una hora antes, y sin ella una clase con su mínimo cubierto se
   // cancelaba con la gente ya dentro (I-090). Y si la lectura falla no hay recuento: con «nadie apuntado» se
   // cancelarían todas.
-  const { data: apuntadas, error: errApuntadas } = await fetchAllRows<{ sesion_id: string; estado: string }>(
-    '(global)', 'reservas',
-    (from, to) => admin.from('reservas').select('sesion_id, estado')
-      .in('sesion_id', aRevisar.map(({ s }) => s.id))
-      .in('estado', ['CONFIRMADA', 'ASISTIDA']).order('id').range(from, to),
-  );
-  if (errApuntadas) throw new Error(errApuntadas.message);
-  const apuntadasPorSesion = new Map<string, number>();
   // Con alguien ya en la sala no la cancela un automatismo, aunque no llegue al mínimo: se quedaría fuera, sin aviso y
   // con la sesión gastada. Lo decide el estudio, que al cancelarla corrige también las asistencias.
-  const conAlguienDentro = new Set<string>();
-  for (const r of apuntadas) {
-    if (r.estado === 'ASISTIDA') conAlguienDentro.add(r.sesion_id);
-    apuntadasPorSesion.set(r.sesion_id, (apuntadasPorSesion.get(r.sesion_id) ?? 0) + 1);
-  }
+  const lasQueNoLlegan = async (clases: typeof aRevisar) => {
+    const { data, error } = await fetchAllRows<{ sesion_id: string; estado: string }>(
+      '(global)', 'reservas',
+      (from, to) => admin.from('reservas').select('sesion_id, estado')
+        .in('sesion_id', clases.map(({ s }) => s.id))
+        .in('estado', ['CONFIRMADA', 'ASISTIDA']).order('id').range(from, to),
+    );
+    if (error) throw new Error(error.message);
+    const apuntadas = new Map<string, number>();
+    const conAlguienDentro = new Set<string>();
+    for (const r of data) {
+      if (r.estado === 'ASISTIDA') conAlguienDentro.add(r.sesion_id);
+      apuntadas.set(r.sesion_id, (apuntadas.get(r.sesion_id) ?? 0) + 1);
+    }
+    return clases.filter(({ s, minimo }) => !conAlguienDentro.has(s.id) && debeCancelarPorMinimoNoAlcanzado(apuntadas.get(s.id) ?? 0, minimo));
+  };
 
   let canceladas = 0;
-  for (const { s, minimo } of aRevisar) {
-    if (conAlguienDentro.has(s.id)) continue;
-    if (debeCancelarPorMinimoNoAlcanzado(apuntadasPorSesion.get(s.id) ?? 0, minimo)) {
-      await cancelar({ studioId: s.studio_id, sesionId: s.id });
-      canceladas++;
-    }
+  for (const clase of await lasQueNoLlegan(aRevisar)) {
+    // Se cancelan de una en una, con sus correos en medio: para esta, el recuento de arriba ya es viejo.
+    if (!(await lasQueNoLlegan([clase])).length) continue;
+    await cancelar({ studioId: clase.s.studio_id, sesionId: clase.s.id });
+    canceladas++;
   }
   return { revisadas: sesiones.length, canceladas };
 }
