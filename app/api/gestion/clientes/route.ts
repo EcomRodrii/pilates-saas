@@ -10,7 +10,7 @@ import { coberturaDeClase } from '@/lib/reservar/cobertura';
 import { lineaCoberturaMostrador } from '@/lib/calendario/cobertura-mostrador';
 import { puedeApuntarEnClase } from '@/lib/reservas/reserva-mostrador';
 import { hoyEnEstudio } from '@/lib/utils';
-import { mapPlanTarifa, mapSuscripcion } from '@/lib/supabase-data';
+import { hidratarTiposDePlanes, mapPlanTarifa, mapSuscripcion } from '@/lib/supabase-data';
 import { ESTADO_CONTRATADA, estadoDe, saldoDe } from '@/lib/membresias/contratadas';
 import { estadoFila } from '@/lib/asistencia/lista-clase';
 
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
       ? await admin.from('planes_tarifa').select('*').eq('studio_id', studioId).in('id', planIds)
       : { data: [], error: null };
     if (errP) throw errP;
-    const planDe = new Map((tarifas ?? []).map(mapPlanTarifa).map((t) => [t.id, t]));
+    const planDe = new Map((await hidratarTiposDePlanes(admin as never, studioId, (tarifas ?? []).map(mapPlanTarifa))).map((t) => [t.id, t]));
     // La deuda no entra (0): aquí no se habla de dinero.
     const planes = suscripciones.map((s) => {
       const plan = planDe.get(s.planId);
