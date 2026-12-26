@@ -96,9 +96,8 @@ test('invitar exige amistad aceptada y plaza de la remitente en esa clase de ese
   for (const [k, v] of [['studio_id', 'estudio'], ['socio_id', 'socia-yo'], ['sesion_id', 'clase']]) {
     assert.ok(reserva?.pasos.some((p) => p[0] === 'eq' && p[1] === k && p[2] === v));
   }
-  // Con plaza en la clase: confirmada, o ya marcada como que ha venido. Nunca en espera, pendiente ni cancelada.
-  const estados = reserva?.pasos.find((p) => p[0] === 'in' && p[1] === 'estado')?.[2];
-  assert.deepEqual([...(estados as string[])].sort(), ['ASISTIDA', 'CONFIRMADA']);
+  // La clase aún no ha empezado (se mira arriba): con «Vino» ya puesto la plaza sigue siendo suya. Ni espera ni pendiente.
+  assert.deepEqual(reserva?.pasos.filter((p) => p[1] === 'estado'), [['in', 'estado', ['CONFIRMADA', 'ASISTIDA']]]);
 });
 
 
