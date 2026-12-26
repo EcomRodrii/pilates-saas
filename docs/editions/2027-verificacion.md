@@ -133,6 +133,16 @@ Cómo leerlo:
 | IA con fichas o notas de salud | Desactivada |
 | ClassPass | «Próximamente» y sin fecha: no aporta decirlo aquí |
 
+## Contraste
+
+Calculado con la fórmula de WCAG sobre los colores de la hoja (AA pide 4,5:1 para texto normal). Lo más justo de cada parte:
+
+| Parte | Peor caso |
+|---|---|
+| Texto de los ocho capítulos | 13,3:1 (lavanda) |
+| Etiquetas de estado, en el color del capítulo | 4,9:1 (sol) |
+| Texto de las cinco escenas | 6,2:1 (arriba de «Y tú, a casa»); la luz solo cambia rápido en el margen vacío de abajo |
+
 ## Antes de aprobar
 
 1. Si entra algo en `main` que cambie una novedad, se corrige `contenido.ts` y esta tabla.

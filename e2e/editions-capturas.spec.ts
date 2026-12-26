@@ -31,7 +31,7 @@ async function entrarEnVistaPrevia(page: Page) {
   await page.getByRole('button', { name: 'Entrar' }).click();
   await page.waitForURL(/\/editions\/2027$/);
 }
-/** EDITIONS_SOLO=app-inicio,panel-calendario: rehacer solo esas capturas. */
+/** EDITIONS_SOLO=app-inicio,panel-semana: rehacer solo esas capturas. */
 const SOLO = process.env.EDITIONS_SOLO?.split(',');
 test.skip(!CARPETA, 'Solo genera las capturas de Tentare Editions con EDITIONS_CAPTURAS');
 test.describe.configure({ timeout: 300_000 });
@@ -201,7 +201,7 @@ async function campanasDeEjemplo(page: Page) {
     creado_en: `2026-11-0${3 - i}T09:00:00+00:00`, actualizado_en: '2026-11-03T09:00:00+00:00',
   })))));
   await page.route('**/rest/v1/rpc/embudo_widget_por_origen**', (r) => r.fulfill(respuesta(FILAS.flatMap((f) => [
-    { origen: f.etiqueta, tipo: 'page_view', n: f.visitas }, { origen: f.etiqueta, tipo: 'booking_completed', n: f.reservas },
+    { origen: f.etiqueta, tipo: 'widget_loaded', n: f.visitas }, { origen: f.etiqueta, tipo: 'booking_completed', n: f.reservas },
   ]))));
   await page.route('**/rest/v1/rpc/clientas_nuevas_por_origen**', (r) => r.fulfill(respuesta(FILAS.map((f) => (
     { origen: f.etiqueta, altas: f.altas, con_reserva: f.altas, con_compra: f.altas - 1, ingresos_30_dias: f.ingresos }
@@ -231,9 +231,7 @@ test.describe('panel', () => {
   { nombre: 'panel-rendimiento', ruta: 'rendimiento' },
   { nombre: 'panel-origen', ruta: 'rendimiento?tab=campanas', antes: campanasDeEjemplo },
   { nombre: 'panel-apariencia', ruta: 'configuracion/apariencia' },
-  { nombre: 'panel-proteccion', ruta: 'configuracion/proteccion-datos' },
   { nombre: 'panel-altas', ruta: 'configuracion?tab=altas' },
-  { nombre: 'panel-crecimiento', ruta: 'configuracion?tab=crecimiento-web&vista=resultados' },
   { nombre: 'panel-autopilot', ruta: 'rendimiento?tab=autopilot' },
 ];
 // El panel sembrado (e2e/panel-sembrado.ts) llama «Cloe» a la propietaria y «Pilates Centro» al estudio: en la edición
