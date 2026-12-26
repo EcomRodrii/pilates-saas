@@ -814,6 +814,19 @@ for (const [caso, config, deNoche] of [
   });
 }
 
+// RIESGO PREPILOTO 1 (comportamiento ACTUAL): con cuenta de Meta pero sin fecha de alta, «Probar conexión» la trata como alta
+// de Meta (probar-ruta.test.ts) y el horario de silencio no. Al unificar el criterio, este caso debe cambiar.
+test('conexión con cuenta de Meta y sin fecha de alta: el atrasado sale de noche aunque tenga horario guardado', async () => {
+  const tablas = tablasBase();
+  tablas.sesiones[0].inicio = '2026-09-16T16:00:00.000Z';
+  tablas.integraciones.push({ ...WHATSAPP_CONECTADO, config: { ...WHATSAPP_CONECTADO.config, wabaId: '111', silencioDesde: '21', silencioHasta: '9' } });
+  const m = montar({ tablas });
+  try {
+    await barrerRecordatoriosClase(m.admin, m.puertos, Date.parse('2026-09-15T20:30:00.000Z'));
+    assert.equal(m.llamadasMeta.length, 1);
+  } finally { m.desmontar(); }
+});
+
 // I104: con el permiso caducado, el alta nueva no da el WhatsApp por gastado; la anterior sigue como antes (C-6).
 for (const [caso, alta, intentos] of [['anterior', false, 1], ['nueva', true, 2]] as const) {
   test(`permiso caducado, conexión ${caso}: ${intentos} intento(s) en dos pasadas y el correo sale una vez`, async () => {

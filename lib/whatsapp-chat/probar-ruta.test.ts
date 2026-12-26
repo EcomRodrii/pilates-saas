@@ -22,6 +22,8 @@ let lecturasDeEstado = 0;
 let rellenos: string[] = [];
 let activo = true;
 let columna: string | null = null;
+/** El número ya está apuntado en otra conexión: el índice único rechaza el relleno. */
+let numeroDeOtro = false;
 let estado: () => Response;
 let POST: (req: never) => Promise<Response>;
 let Peticion: new (url: string, init: RequestInit) => unknown;
@@ -45,6 +47,9 @@ before(async () => {
     if (metodo === 'PATCH') {
       const cuerpo = JSON.parse(String(init?.body)) as Record<string, unknown>;
       escrituras.push(cuerpo);
+      if ('phone_number_id' in cuerpo && numeroDeOtro) {
+        return meta({ code: '23505', message: 'duplicate key value violates unique constraint' }, 409)();
+      }
       if ('phone_number_id' in cuerpo) {
         const casa = [...url.searchParams].every(([k, v]) => v === (
           k === 'studio_id' ? 'eq.est-a' : k === 'tipo' ? 'eq.WHATSAPP' : k === 'activo' ? `eq.${activo}`
@@ -57,7 +62,7 @@ before(async () => {
   Peticion = (await import('next/server.js')).NextRequest as never;
   ({ POST } = (await import('../../app/api/integrations/whatsapp/probar/route.ts')) as never);
 });
-beforeEach(() => { escrituras = []; lecturasDeEstado = 0; rellenos = []; activo = true; columna = null; });
+beforeEach(() => { escrituras = []; lecturasDeEstado = 0; rellenos = []; activo = true; columna = null; numeroDeOtro = false; });
 after(() => {
   globalThis.fetch = fetchReal;
   for (const v of VARIABLES) if (previas[v] === undefined) delete process.env[v]; else process.env[v] = previas[v];
@@ -161,3 +166,11 @@ for (const [caso, cuerpo] of [['sin estado', {}], ['UNKNOWN', { status: 'UNKNOWN
     assert.deepEqual(rellenos, []);
   });
 }
+
+// RIESGO PREPILOTO 2 (comportamiento ACTUAL, no el deseado): al corregirlo, este caso debe cambiar.
+test('número ya apuntado en otra conexión: dice que funciona y no avisa de que el seguimiento de envíos no se activa', async () => {
+  config = porMeta(); estado = meta({ status: 'CONNECTED', is_on_biz_app: false }); numeroDeOtro = true;
+  const r = await probar() as { ok: boolean; aviso?: string };
+  assert.deepEqual([r.ok, r.aviso, columna], [true, undefined, null]);
+});
+
