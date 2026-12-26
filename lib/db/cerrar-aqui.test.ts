@@ -8,12 +8,15 @@ import { cerrarAqui } from './cerrar-aqui.ts';
 const CLAVE = 'sb-prueba';
 const VIVA = 4_102_444_800;
 const CADUCADA = 1000;
+/** Como los de verdad: el token cambia al renovar, la sesión a la que pertenece no. `ana-renovada` es la de `ana`. */
+const token = (quien: string) => `h.${Buffer.from(JSON.stringify({ session_id: quien.split('-')[0], quien })).toString('base64url')}.f`;
 const sesion = (quien: string, expires_at: number) => ({
-  access_token: `t-${quien}`, refresh_token: `r-${quien}`, token_type: 'bearer', expires_in: 3600, expires_at, user: { id: quien, aud: 'authenticated' },
+  access_token: token(quien), refresh_token: `r-${quien}`, token_type: 'bearer', expires_in: 3600, expires_at, user: { id: quien.split('-')[0], aud: 'authenticated' },
 });
 const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } });
 const muerta = () => json({ code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }, 400);
 
+type AuthDePrueba = InstanceType<typeof AuthClient>;
 interface Pedida { ruta: string; token: string | null; keepalive?: boolean; contestar: (r: Response) => void; cortar: () => void }
 
 async function navegador(o: { caducada?: boolean; yaAlAbrir?: boolean; esperaMs?: number } = {}) {
@@ -63,7 +66,7 @@ test('caducada y con red: el servidor también la cierra, y lo renovado no se gu
   await vuelta();
   n.pedidas[0].contestar(json(sesion('ana-renovada', VIVA)));
   assert.deepEqual(await cierre, { error: null });
-  assert.deepEqual(n.pedidas.map((p) => [p.ruta, p.token]), [['token?grant_type=refresh_token', 'Bearer anon'], ['logout?scope=local', 'Bearer t-ana-renovada']]);
+  assert.deepEqual(n.pedidas.map((p) => [p.ruta, p.token]), [['token?grant_type=refresh_token', 'Bearer anon'], ['logout?scope=local', `Bearer ${token('ana-renovada')}`]]);
   assert.equal(n.quien(), null);
   assert.deepEqual(n.escrito, []);
   n.fin();
@@ -109,11 +112,77 @@ for (const [nombre, llega] of Object.entries(tardias)) {
     assert.notEqual(leida.data.session?.user.id, 'ana');
     assert.equal(n.quien(), 'berta');
     assert.equal((await n.auth.getSession()).data.session?.user.id, 'berta');
-    assert.ok(!n.escrito.some((v) => v.includes('ana-renovada')), 'se ha guardado la sesión que ya estaba cerrada');
-    assert.ok(n.pedidas.filter((p) => p.ruta.startsWith('logout')).every((p) => p.token !== 'Bearer t-berta'), 'se ha cerrado en el servidor la de quien ha entrado');
+    assert.ok(!n.escrito.some((v) => v.includes(token('ana-renovada'))), 'se ha guardado la sesión que ya estaba cerrada');
+    assert.ok(n.pedidas.filter((p) => p.ruta.startsWith('logout')).every((p) => p.token !== `Bearer ${token('berta')}`), 'se ha cerrado en el servidor la de quien ha entrado');
     n.fin();
   });
 }
+
+// El peor momento: la renovación empieza a la vez que el cierre, y su foto del almacén ya sale vacía.
+for (const primero of ['renovar', 'cerrar'] as const) for (const entra of [false, true]) test(`renovar y cerrar a la vez (primero ${primero}${entra ? ', y entra otra persona' : ''}): la sesión cerrada no vuelve`, async () => {
+  const n = await navegador({ caducada: true });
+  const leer = () => n.auth.getSession();
+  const cerrar = () => n.auth.signOut({ scope: 'local' });
+  const [leyendo, cierre] = primero === 'renovar' ? [leer(), cerrar()] : ((c) => [leer(), c] as const)(cerrar());
+  await cierre;
+  if (entra) n.entra('berta');
+  for (const p of n.pedidas) p.contestar(json(sesion('ana-renovada', VIVA)));
+  await leyendo;
+  await vuelta();
+  assert.equal(n.quien(), entra ? 'berta' : null);
+  assert.deepEqual(n.eventos.filter((e) => e !== 'INITIAL_SESSION'), ['SIGNED_OUT']);
+  n.fin();
+});
+
+const usuario = () => json({ id: 'ana', aud: 'authenticated' });
+const yaNoExiste = () => json({ code: 'session_not_found', error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' }, 403);
+for (const [nombre, pide, respuesta] of [
+  ['un cambio de datos que sí se guarda', (a: AuthDePrueba) => a.updateUser({ data: { nombre: 'Ana' } }), usuario],
+  ['un «esa sesión ya no existe»', (a: AuthDePrueba) => a.getUser(), yaNoExiste],
+] as const) test(`llega tarde ${nombre} de quien salió: la de quien ha entrado sigue igual`, async () => {
+  const n = await navegador();
+  const pedido = pide(n.auth);
+  await vuelta();
+  await n.auth.signOut({ scope: 'local' });
+  n.entra('berta');
+  n.pedidas[0].contestar(respuesta());
+  assert.ok((await pedido).error);
+  await vuelta();
+  assert.equal(n.quien(), 'berta');
+  assert.deepEqual(n.eventos.filter((e) => e !== 'INITIAL_SESSION'), ['SIGNED_OUT']);
+  n.fin();
+});
+
+test('la propia sesión, si el servidor dice que ya no existe, se quita como siempre', async () => {
+  const n = await navegador();
+  const pedido = n.auth.getUser();
+  await vuelta();
+  n.pedidas[0].contestar(yaNoExiste());
+  assert.ok((await pedido).error);
+  assert.equal(n.quien(), null);
+  n.fin();
+});
+
+test('cerrar mientras la app arranca sin red: la pantalla se entera en el acto, y nadie más después', async () => {
+  const n = await navegador({ yaAlAbrir: true });
+  await n.auth.signOut({ scope: 'local' });
+  assert.deepEqual(n.eventos, ['SIGNED_OUT']);
+  n.entra('berta');
+  for (const p of n.pedidas) p.contestar(muerta());
+  await n.auth.initialize();
+  await vuelta();
+  assert.equal(n.quien(), 'berta');
+  assert.equal(n.eventos.filter((e) => e === 'SIGNED_OUT').length, 1);
+  n.fin();
+});
+
+test('a punto de caducar se renueva antes de avisar: con el reloj atrasado, el servidor rechazaría el cierre', async () => {
+  const n = await navegador();
+  n.guardado.set(CLAVE, JSON.stringify(sesion('ana', Math.round(Date.now() / 1000) + 60)));
+  await n.auth.signOut({ scope: 'local' });
+  assert.equal(n.pedidas[0].ruta, 'token?grant_type=refresh_token');
+  n.fin();
+});
 
 test('una pantalla que no acaba de atender el aviso no retiene la salida', async () => {
   const n = await navegador();

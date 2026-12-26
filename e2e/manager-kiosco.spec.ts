@@ -254,13 +254,15 @@ async function sinRedYCaducada(page: Page) {
   }, STORAGE_KEY);
 }
 
-test('sin red y con la sesión caducada: ni manda a entrar ni se apaga solo, y cerrar sesión la quita de verdad', async ({ page }) => {
+// Con `loSabe` el dispositivo ya dice que no hay red: se abre al momento con la copia, y «Salir» llega con auth-js aún arrancando.
+for (const loSabe of [false, true]) test(`sin red${loSabe ? ' (y el dispositivo lo sabe)' : ''} y con la sesión caducada: ni manda a entrar ni se apaga solo, y cerrar sesión la quita de verdad`, async ({ page }) => {
   test.setTimeout(240_000); // auth-js reintenta ~30 s antes de rendirse
   await montar(page, { rol: 'RECEPCION', qrAcceso: true });
   await sembrar(page, () => ({}));
   await camaraQueEnsena(page, 'https://example.com/clases');
   await encender(page);
   await sinRedYCaducada(page);
+  if (loSabe) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Enseña tu QR' })).toBeVisible({ timeout: 90_000 });
   expect(page.url()).not.toContain('/login');
@@ -274,6 +276,25 @@ test('sin red y con la sesión caducada: ni manda a entrar ni se apaga solo, y c
   // El kiosco se apaga porque ya no hay sesión: con ella guardada, bastaría volver para entrar sin PIN ni contraseña.
   expect(await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY)).toBeNull();
   expect(await kioscoPuesto(page)).toBe(false);
+});
+
+test('si el aviso de sesión cerrada llega con otra persona ya dentro, la suya no se cierra', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-ahora', -10)] });
+  const cierres: string[] = [];
+  await page.route('**/auth/v1/logout**', (r) => { cierres.push(r.request().url()); return r.fulfill({ status: 204, body: '' }); });
+  await page.goto('/manager/hoy');
+  await expect(page.getByRole('heading', { name: 'Ahora' })).toBeVisible({ timeout: 60_000 });
+  const recargada = page.waitForEvent('load');
+  // Otra pestaña cerró la de antes y ya ha entrado otra persona; el aviso (auth-js lo reparte así) llega ahora.
+  await page.evaluate((k) => {
+    sessionStorage.setItem('e2e-sin-sesion', '1');
+    const s = JSON.parse(localStorage.getItem(k)!) as { user: object };
+    localStorage.setItem(k, JSON.stringify({ ...s, access_token: 't-otra', user: { ...s.user, id: 'u-otra' } }));
+    new BroadcastChannel(k).postMessage({ event: 'SIGNED_OUT', session: null });
+  }, STORAGE_KEY);
+  await recargada;
+  expect(await page.evaluate((k) => (JSON.parse(localStorage.getItem(k) ?? 'null') as { user: { id: string } } | null)?.user.id, STORAGE_KEY)).toBe('u-otra');
+  expect(cierres).toEqual([]);
 });
 
 test('la cámara vuelve sola: si se corta, si al principio no la dejan y al volver a la app', async ({ page }) => {

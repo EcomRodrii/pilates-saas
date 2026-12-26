@@ -204,7 +204,10 @@ export function ShellManager({ children }: { children: ReactNode }) {
     window.addEventListener('online', comprobar);
     window.addEventListener('storage', alCambiarSede);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => {
-      if (evento === 'SIGNED_OUT' && !saliendo) { vaciarCache(almacen()); almacen()?.removeItem(CLAVE_KIOSCO); irAlLogin(); }
+      if (evento !== 'SIGNED_OUT' || saliendo) return;
+      // Una pestaña dormida se entera tarde, con otra persona ya dentro: su sesión no se cierra, se empieza de nuevo con ella.
+      if (usuarioDeLaSesion(almacen())) { window.location.reload(); return; }
+      vaciarCache(almacen()); almacen()?.removeItem(CLAVE_KIOSCO); irAlLogin();
     });
     return () => {
       vivo = false;

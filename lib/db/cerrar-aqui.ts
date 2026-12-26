@@ -4,20 +4,24 @@
 // congelada, quien había salido seguía dentro (más de 20 s, o 40 con el token caducado; sin red, ni eso: se rendía y la
 // dejaba puesta), y lo que llegaba tarde se encontraba ya con la sesión de la persona siguiente.
 //
-// Aquí el orden es el contrario: se lee la sesión, se quita en el acto y al servidor se le avisa aparte, con lo leído. Nada
-// de lo que quede en marcha vuelve a mirar el almacén, así que no puede tocar la sesión de quien entre después. Lo que
-// auth-js tuviera a medias lo descarta él: compara el almacén antes de guardar.
+// Aquí el orden es el contrario: se lee la sesión, se quita en el acto y al servidor se le avisa aparte, con lo leído.
+//
+// Lo que auth-js tuviera a medias puede contestar después, con otra persona ya dentro. Por eso, además:
+//   · Una sesión cerrada aquí no se vuelve a guardar (una renovación o un cambio de datos que llegan tarde).
+//   · Un «esa sesión ya no existe» de quien salió no quita la de quien está dentro.
+//   · El aviso de que se ha cerrado sale en el acto. Durante el arranque, auth-js lo guarda hasta que la red conteste: la
+//     pantalla seguía como si nada y el aviso llegaba cuando ya había entrado la siguiente.
 //
 // Sin red el servidor no se entera, como siempre; pero en este dispositivo ya no queda con qué entrar.
 //
 // Solo `scope: 'local'`. Cerrar las de los demás dispositivos sí tiene que saber si ha funcionado.
 //
-// ⚠️ `_removeSession` no es público: es lo único que quita la sesión Y avisa a la pantalla y a las otras pestañas sin
-// pasar por la red. Si una versión de auth-js lo quita, esto se aparta (cierra como antes) y cerrar-aqui.test.ts falla.
+// ⚠️ Usa funciones de auth-js que no son públicas: es la única forma de quitar la sesión Y avisar a la pantalla y a las otras
+// pestañas sin pasar por la red. Si una versión las quita, esto se aparta (cierra como antes) y cerrar-aqui.test.ts falla.
 //
 // Sin `@/`: así lo prueba `node --test`.
 
-import type { AuthClient } from '@supabase/auth-js';
+import { AuthRetryableFetchError, type AuthClient } from '@supabase/auth-js';
 
 /** `AuthClient` se exporta como valor, no como tipo. */
 type Cliente = InstanceType<typeof AuthClient>;
@@ -28,12 +32,27 @@ interface PorDentro {
   fetch: typeof fetch;
   storageKey: string;
   storage: { getItem(clave: string): string | null | Promise<string | null> };
-  _removeSession?: () => Promise<void>;
+  _removeSession: () => Promise<void>;
+  _saveSession: (sesion: Guardada) => Promise<void>;
+  _notifyAllSubscribers: (evento: string, sesion: unknown, difundir?: boolean) => Promise<void>;
+  /** Los avisos que auth-js aparta mientras arranca; `null` cuando ya ha arrancado. */
+  _pendingInitNotifications: unknown[] | null;
 }
 interface Guardada { access_token?: string; refresh_token?: string; expires_at?: number }
 
 /** Lo que se retiene a quien sale, ya sin sesión, para que la renovación previa al aviso no se corte al cambiar de página. */
 const ESPERA_MS = 2000;
+/** Lo que auth-js: a punto de caducar ya cuenta como caducado, porque el reloj del dispositivo puede ir atrasado. */
+const MARGEN_MS = 90_000;
+
+/** De qué sesión es un token: la misma antes y después de renovarlo. */
+function sesionDe(token: string | null | undefined): string | null {
+  if (!token) return null;
+  try {
+    const datos = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { session_id?: string };
+    return datos.session_id ?? token;
+  } catch { return token; }
+}
 
 async function guardada(c: PorDentro): Promise<Guardada | null> {
   try { return JSON.parse(await c.storage.getItem(c.storageKey) ?? 'null') as Guardada | null; } catch { return null; }
@@ -43,7 +62,7 @@ async function guardada(c: PorDentro): Promise<Guardada | null> {
 async function avisarAlServidor(c: PorDentro, sesion: Guardada | null): Promise<void> {
   try {
     let token = sesion?.access_token;
-    if (token && sesion?.expires_at && sesion.expires_at * 1000 <= Date.now()) {
+    if (token && sesion?.expires_at && sesion.expires_at * 1000 <= Date.now() + MARGEN_MS) {
       const r = await c.fetch(`${c.url}/token?grant_type=refresh_token`, {
         method: 'POST', headers: { ...c.headers, 'Content-Type': 'application/json;charset=UTF-8' },
         body: JSON.stringify({ refresh_token: sesion.refresh_token }), keepalive: true,
@@ -59,10 +78,42 @@ async function avisarAlServidor(c: PorDentro, sesion: Guardada | null): Promise<
 /** Cambia el `signOut({ scope: 'local' })` de este cliente. Devuelve el mismo. */
 export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T {
   const c = auth as unknown as PorDentro;
-  const deLaLibreria = auth.signOut.bind(auth);
+  if ([c._removeSession, c._saveSession, c._notifyAllSubscribers, c.fetch].some((f) => typeof f !== 'function')) return auth;
+  const [deLaLibreria, guardar, avisar, pedir] = [auth.signOut.bind(auth), c._saveSession.bind(auth), c._notifyAllSubscribers.bind(auth), c.fetch];
+  const cerradas = new Set<string>();
+  /** Cierres cuyo aviso aún no ha salido. */
+  let cerrando = 0;
+
+  c._saveSession = async (sesion) => {
+    // «Como si no hubiera red» es el único fallo con el que auth-js no toca lo que haya guardado.
+    if (cerradas.has(sesionDe(sesion.access_token) ?? '')) throw new AuthRetryableFetchError('La sesión se ha cerrado en este dispositivo', 0);
+    return guardar(sesion);
+  };
+  c.fetch = async (url, init) => {
+    const r = await pedir(url, init);
+    if (r.ok || !String(url).startsWith(`${c.url}/user`)) return r;
+    const suya = sesionDe(new Headers(init?.headers).get('Authorization')?.replace(/^Bearer /, ''));
+    const dentro = sesionDe((await guardada(c))?.access_token);
+    if (dentro && suya !== dentro) throw new TypeError('La respuesta es de una sesión que ya no está en este dispositivo');
+    return r;
+  };
+  c._notifyAllSubscribers = (evento, sesion, difundir) => {
+    if (!cerrando || evento !== 'SIGNED_OUT') return avisar(evento, sesion, difundir);
+    cerrando -= 1;
+    // Mirar si toca apartarlo es lo primero que hace, y sin esperar a nada: al volver de la llamada ya se ha repartido.
+    const apartados = c._pendingInitNotifications;
+    c._pendingInitNotifications = null;
+    const repartido = avisar(evento, sesion, difundir);
+    c._pendingInitNotifications = apartados;
+    return repartido;
+  };
+
   auth.signOut = async (opciones) => {
-    if (opciones?.scope !== 'local' || typeof c._removeSession !== 'function') return deLaLibreria(opciones);
+    if (opciones?.scope !== 'local') return deLaLibreria(opciones);
     const sesion = await guardada(c);
+    const cerrada = sesionDe(sesion?.access_token);
+    if (cerrada) cerradas.add(cerrada);
+    cerrando += 1;
     const quitada = c._removeSession();
     let plazo: ReturnType<typeof setTimeout> | undefined;
     // Con plazo también para `quitada`: ya no está en el navegador, pero espera a cada pantalla que escucha.
