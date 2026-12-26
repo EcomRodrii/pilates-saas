@@ -106,7 +106,7 @@ test('los títulos y descripciones caben en un resultado de búsqueda', () => {
   for (const p of PAGINAS) {
     assert.ok(p.titulo.length <= 80, `title de ${p.path} demasiado largo (${p.titulo.length})`);
     assert.ok(p.descripcion.length >= 70, `description de ${p.path} demasiado corta (${p.descripcion.length})`);
-    assert.ok(p.descripcion.length <= 200, `description de ${p.path} demasiado larga (${p.descripcion.length})`);
+    assert.ok(p.descripcion.length <= 165, `description de ${p.path} demasiado larga (${p.descripcion.length})`);
   }
 });
 

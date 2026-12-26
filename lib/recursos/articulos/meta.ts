@@ -193,7 +193,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/cuanto-cuesta-abrir-un-estudio-de-pilates",
       "/funcionalidades/informes-y-rentabilidad"
     ],
-    "palabras": 2420,
+    "palabras": 2448,
     "actualizado": "2026-10-08"
   },
   {
@@ -248,7 +248,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/ficha-de-clienta",
       "/funcionalidades/facturacion"
     ],
-    "palabras": 2360,
+    "palabras": 2379,
     "actualizado": "2026-10-01"
   },
   {
@@ -266,7 +266,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/bonos-y-membresias",
       "/funcionalidades/cancelaciones-y-politicas"
     ],
-    "palabras": 2076,
+    "palabras": 2087,
     "actualizado": "2026-10-07"
   },
   {
@@ -358,7 +358,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/iva-clases-de-pilates",
       "/recursos/cubrir-baja-instructora"
     ],
-    "palabras": 2141,
+    "palabras": 2153,
     "actualizado": "2026-10-16"
   },
   {
@@ -412,7 +412,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/bonos-de-pilates",
       "/recursos/reducir-cancelaciones-ultima-hora"
     ],
-    "palabras": 1689,
+    "palabras": 1695,
     "actualizado": "2026-10-16"
   },
   {
@@ -450,7 +450,7 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/funcionalidades/app-para-alumnas",
       "/recursos/reservas-en-tu-web"
     ],
-    "palabras": 1768,
+    "palabras": 1786,
     "actualizado": "2026-10-16"
   }
 ];

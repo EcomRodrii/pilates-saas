@@ -3,7 +3,9 @@ import { CABECERA_DEMO, claseEnOrdenador, esMovilDelEquipo, pantallaEnMovil } fr
 import { NextResponse, type NextRequest } from 'next/server';
 import { debeRedirigirPanelAAdmin, raizDeAdmin } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
-import { destinoDeDocs, destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
+import {
+  destinoDeDocs, destinoDeHostConCopia, destinoDeSeccionPublica, destinoPublicoDesdeAdmin, esAperturaDePagina, esLectura, esPrivado,
+} from '@/lib/seo/host-publico';
 import { urlDe } from '@/lib/seo/paginas';
 import { decidirPuerta, RUTA_CERRADA } from '@/lib/editions/puerta';
 import { COOKIE_VISTA_PREVIA } from '@/lib/editions/vista-previa';
@@ -62,13 +64,18 @@ const POLITICA_PERMISOS = 'camera=(self), microphone=(self), geolocation=(self)'
 
 export async function proxy(req: NextRequest) {
   // La app Tentare Manager (iOS) no abre compras ni altas (lib/app-manager/reglas.ts).
-  if (esAppManager(req.headers.get('user-agent'))) {
+  const enAppManager = esAppManager(req.headers.get('user-agent'));
+  if (enAppManager) {
     const d = decisionEnAppManager(req.nextUrl.pathname, req.method);
     if (d?.tipo === 'prohibido') return NextResponse.json({ error: 'No disponible en la app.' }, { status: 403 });
     if (d?.tipo === 'ir') return NextResponse.redirect(new URL(d.ruta, req.url));
   }
 
-  const publico = destinoPublicoDesdeAdmin(req.nextUrl.hostname, req.nextUrl.pathname);
+  // Lo público que se abre en admin va a su dirección de www. En la app Manager no: la sacaría de su sesión. Y con la vista
+  // previa de Editions abierta tampoco: su cookie es de este host.
+  const abrePagina = esAperturaDePagina(req.method, req.headers) && !req.cookies.has(COOKIE_VISTA_PREVIA);
+  const publico = (esLectura(req.method) ? destinoPublicoDesdeAdmin(req.nextUrl.hostname, req.nextUrl.pathname) : null)
+    ?? (abrePagina && !enAppManager ? destinoDeSeccionPublica(req.nextUrl.hostname, req.nextUrl.pathname) : null);
   if (publico) {
     const destino = new URL(publico);
     destino.search = req.nextUrl.search;
@@ -79,6 +86,14 @@ export async function proxy(req: NextRequest) {
   const app = destinoDeSubdominio(req.nextUrl.hostname, req.nextUrl.pathname);
   if (app) {
     const destino = new URL(app);
+    destino.search = req.nextUrl.search;
+    return NextResponse.redirect(destino);
+  }
+
+  // `dashboard` e `imports`: cada página, en su host. Temporal (307) a propósito: el navegador no la guarda y se puede deshacer.
+  const propio = abrePagina ? destinoDeHostConCopia(req.nextUrl.hostname, req.nextUrl.pathname) : null;
+  if (propio) {
+    const destino = new URL(propio);
     destino.search = req.nextUrl.search;
     return NextResponse.redirect(destino);
   }
@@ -131,6 +146,7 @@ export async function proxy(req: NextRequest) {
   if (puerta === 'cerrada') return NextResponse.rewrite(new URL(RUTA_CERRADA, req.url));
 
   const res = enMovil?.tipo === 'pintar' ? NextResponse.rewrite(new URL(enMovil.ruta + req.nextUrl.search, req.url)) : NextResponse.next();
+  if (esPrivado(req.nextUrl.hostname, req.nextUrl.pathname)) res.headers.set('X-Robots-Tag', 'noindex, nofollow');
   if (puerta === 'vista-previa') {
     res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     res.headers.set('Cache-Control', 'private, no-store');

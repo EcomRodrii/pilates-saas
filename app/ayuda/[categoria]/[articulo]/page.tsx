@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ARTICULOS, articuloDe, categoriaDe, urlArticulo } from '@/lib/ayuda/registro';
+import { tituloDeBuscador, ARTICULOS, articuloDe, categoriaDe, urlArticulo } from '@/lib/ayuda/registro';
 import { contenidoDe } from '@/lib/ayuda/contenido';
 import { ArticuloShell } from '@/components/ayuda/ArticuloShell';
 import { urlDe } from '@/lib/seo/paginas';
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ categoria
   if (!articulo || articulo.estado !== 'publicado') return {};
   const path = urlArticulo(articulo);
   return {
-    title: `${articulo.titulo} | Ayuda de Tentare`,
+    title: tituloDeBuscador(articulo),
     description: articulo.descripcion,
     alternates: { canonical: urlDe(path) },
     openGraph: { siteName: 'Tentare', type: 'article', title: articulo.titulo, description: articulo.descripcion, url: urlDe(path) },
