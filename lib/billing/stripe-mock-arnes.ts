@@ -25,6 +25,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { transformSync } from 'esbuild';
+import { clienteStripeComoNode } from './stripe-cliente-como-node.ts';
 
 export const PUERTO_STRIPE_MOCK = Number(process.env.STRIPE_MOCK_PORT ?? 12191);
 const BASE_STRIPE_MOCK = `http://localhost:${PUERTO_STRIPE_MOCK}`;
@@ -295,6 +296,13 @@ async function fetchAStripeMock(url: string | URL | Request, init?: RequestInit)
   }
   const h = new Headers(r.headers);
   h.delete('content-length');
+  // Un retoque puede simular que Stripe REPITE la respuesta de una clave de idempotencia ya usada: `__repetida: true`.
+  if (json.__repetida === true) {
+    const { __repetida: _r, ...resto } = json;
+    void _r;
+    json = resto;
+    h.set('idempotent-replayed', 'true');
+  }
   return new Response(JSON.stringify(json), { status, headers: h });
 }
 
@@ -302,7 +310,7 @@ function apuntarAStripeMock(Stripe: StripeCtor): void {
   const proto = Stripe.prototype;
   if ((proto as { __arnes?: boolean }).__arnes) return;
   const original = proto._getPropsFromConfig;
-  const cliente = Stripe.createFetchHttpClient(fetchAStripeMock as typeof fetch);
+  const cliente = clienteStripeComoNode(Stripe.createFetchHttpClient(fetchAStripeMock as typeof fetch));
   proto._getPropsFromConfig = function (config: unknown) {
     const props = original.call(this, config) ?? {};
     return { ...props, host: 'localhost', port: String(PUERTO_STRIPE_MOCK), protocol: 'http', maxNetworkRetries: 0, httpClient: cliente };
