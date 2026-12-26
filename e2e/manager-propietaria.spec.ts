@@ -214,8 +214,9 @@ test('Ajustes: lo legal, y pedir que se borre la cuenta', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad');
   await expect(page.getByRole('link', { name: 'Condiciones' })).toHaveAttribute('href', '/terminos');
   await expect(page.getByRole('link', { name: 'Soporte' })).toHaveAttribute('href', '/soporte');
-  // Los avisos del iPhone y Face ID son de la app: en el navegador no se ofrecen.
-  await expect(page.getByRole('switch')).toHaveCount(0);
+  // Los avisos del iPhone y Face ID son de la app: en el navegador solo está lo del estudio.
+  await expect(page.getByRole('switch', { name: 'Control de acceso con QR' })).toBeVisible();
+  await expect(page.getByRole('switch')).toHaveCount(1);
 
   const pedir = async () => {
     await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
