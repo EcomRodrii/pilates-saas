@@ -77,7 +77,7 @@ export interface PeticionStripe {
   traducido: boolean;
 }
 
-type Retoque = (p: { metodo: string; ruta: string; params: URLSearchParams }, json: Record<string, unknown>) => Record<string, unknown> | void;
+type Retoque = (p: { metodo: string; ruta: string; params: URLSearchParams; idempotencia: string | null }, json: Record<string, unknown>) => Record<string, unknown> | void;
 
 interface EstadoArnes {
   peticiones: PeticionStripe[];
@@ -281,7 +281,7 @@ async function fetchAStripeMock(url: string | URL | Request, init?: RequestInit)
   let status = r.status;
   if (r.status < 400) {
     for (const ret of estado().retoques) {
-      const otro = ret({ metodo, ruta: u.pathname, params }, json);
+      const otro = ret({ metodo, ruta: u.pathname, params, idempotencia: cabeceras.get('idempotency-key') }, json);
       if (otro) json = otro;
     }
     // Un retoque puede simular que Stripe contesta con error (p. ej. no deja cerrar una
