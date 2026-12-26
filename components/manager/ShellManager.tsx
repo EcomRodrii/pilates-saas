@@ -224,7 +224,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
     saliendo = true;
     // Como el panel: este dispositivo deja de recibir los avisos de la cuenta antes de cerrar.
     await callarDispositivo();
-    // ⚠️ Con el token caducado y sin red, `signOut` falla SIN quitar la sesión. Solo su aviso dice que ya no está: si
+    // ⚠️ Solo su aviso dice que la sesión ya no está en este dispositivo (lib/db/cerrar-aqui.ts la quita también sin red): si
     // se apagara el kiosco sin él, bastaría recargar para entrar en la app sin PIN ni contraseña.
     let cerrada = false;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') cerrada = true; });

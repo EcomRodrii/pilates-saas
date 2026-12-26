@@ -204,3 +204,21 @@ test('los recupera el panel en el ordenador y en el móvil, y nunca de kiosco ni
   assert.match(antes, /if \(enAppManager\(\)\) return;/);
   assert.match(antes, /leerMarca\([^)]*CLAVE_KIOSCO\)\)\) return;/);
 });
+
+test('con la sesión caducada y sin red, soltar los avisos no retiene la salida ni llega tarde', async () => {
+  const { panel } = montar();
+  let contestar = (c: Record<string, string>) => { void c; };
+  const original = globalThis.fetch;
+  let pedidas = 0;
+  globalThis.fetch = async () => { pedidas += 1; return new Response('{}', { status: 200 }); };
+  try {
+    await soltarDispositivoEnServidor(() => new Promise((ok) => { contestar = ok; }), 'panel', 20);
+    assert.equal(panel.viva, false); // anulada en el navegador, que no necesita red
+    // Lo de quien salió llega cuando ya ha activado los suyos quien entra: no se tocan.
+    panel.viva = true;
+    contestar({ Authorization: 'Bearer x' });
+    await new Promise((ok) => setTimeout(ok, 20));
+    assert.equal(panel.viva, true);
+    assert.equal(pedidas, 0);
+  } finally { globalThis.fetch = original; }
+});

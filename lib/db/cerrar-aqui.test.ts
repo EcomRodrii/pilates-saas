@@ -1,0 +1,156 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { AuthClient } from '@supabase/auth-js';
+import { cerrarAqui } from './cerrar-aqui.ts';
+
+// La librería de verdad, con el almacén en memoria y un servidor que contesta solo cuando la prueba lo dice.
+const CLAVE = 'sb-prueba';
+const VIVA = 4_102_444_800;
+const CADUCADA = 1000;
+const sesion = (quien: string, expires_at: number) => ({
+  access_token: `t-${quien}`, refresh_token: `r-${quien}`, token_type: 'bearer', expires_in: 3600, expires_at, user: { id: quien, aud: 'authenticated' },
+});
+const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } });
+const muerta = () => json({ code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }, 400);
+
+interface Pedida { ruta: string; token: string | null; keepalive?: boolean; contestar: (r: Response) => void; cortar: () => void }
+
+async function navegador(o: { caducada?: boolean; yaAlAbrir?: boolean; esperaMs?: number } = {}) {
+  const guardado = new Map<string, string>([[CLAVE, JSON.stringify(sesion('ana', o.yaAlAbrir ? CADUCADA : VIVA))]]);
+  const escrito: string[] = [];
+  const pedidas: Pedida[] = [];
+  const eventos: string[] = [];
+  const auth = cerrarAqui(new AuthClient({
+    url: 'https://prueba.supabase.test/auth/v1', storageKey: CLAVE, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false,
+    headers: { apikey: 'anon', Authorization: 'Bearer anon' },
+    storage: { getItem: (k) => guardado.get(k) ?? null, setItem: (k, v) => { escrito.push(v); guardado.set(k, v); }, removeItem: (k) => void guardado.delete(k) },
+    fetch: (url, init) => new Promise<Response>((ok, no) => {
+      pedidas.push({
+        ruta: String(url).split('/auth/v1/')[1], token: new Headers(init?.headers).get('Authorization'), keepalive: init?.keepalive,
+        contestar: ok, cortar: () => no(new TypeError('sin red')),
+      });
+    }),
+  }), o.esperaMs ?? 30);
+  if (!o.yaAlAbrir) await auth.initialize();
+  auth.onAuthStateChange((e) => { eventos.push(e); });
+  await vuelta();
+  if (o.caducada) guardado.set(CLAVE, JSON.stringify(sesion('ana', CADUCADA)));
+  return {
+    auth, guardado, escrito, pedidas, eventos,
+    quien: () => (JSON.parse(guardado.get(CLAVE) ?? 'null') as { user: { id: string } } | null)?.user.id ?? null,
+    entra: (quien: string) => guardado.set(CLAVE, JSON.stringify(sesion(quien, VIVA))),
+    fin: () => auth.stopAutoRefresh(),
+  };
+}
+/** Deja correr todo lo que ya puede correr. Sin relojes: ninguna espera de la red termina aquí. */
+const vuelta = async () => { for (let i = 0; i < 5; i++) await new Promise((ok) => setImmediate(ok)); };
+
+for (const caducada of [false, true]) test(`servidor congelado, sesión ${caducada ? 'caducada' : 'viva'}: se va del navegador antes de que conteste nadie`, async () => {
+  const n = await navegador({ caducada });
+  const cierre = n.auth.signOut({ scope: 'local' });
+  await vuelta();
+  assert.equal(n.quien(), null);
+  assert.equal(n.eventos.filter((e) => e === 'SIGNED_OUT').length, 1);
+  assert.deepEqual(await cierre, { error: null });
+  assert.deepEqual(n.pedidas.map((p) => [p.ruta, p.keepalive]), [[caducada ? 'token?grant_type=refresh_token' : 'logout?scope=local', true]]);
+  n.fin();
+});
+
+test('caducada y con red: el servidor también la cierra, y lo renovado no se guarda en ningún sitio', async () => {
+  const n = await navegador({ caducada: true, esperaMs: 5000 });
+  const cierre = n.auth.signOut({ scope: 'local' });
+  await vuelta();
+  n.pedidas[0].contestar(json(sesion('ana-renovada', VIVA)));
+  assert.deepEqual(await cierre, { error: null });
+  assert.deepEqual(n.pedidas.map((p) => [p.ruta, p.token]), [['token?grant_type=refresh_token', 'Bearer anon'], ['logout?scope=local', 'Bearer t-ana-renovada']]);
+  assert.equal(n.quien(), null);
+  assert.deepEqual(n.escrito, []);
+  n.fin();
+});
+
+test('caducada y sin red, o ya muerta en el servidor: se cierra igual y sin errores sueltos', async () => {
+  for (const final of ['cortar', 'muerta'] as const) {
+    const n = await navegador({ caducada: true, esperaMs: 5000 });
+    const cierre = n.auth.signOut({ scope: 'local' });
+    await vuelta();
+    if (final === 'cortar') n.pedidas[0].cortar(); else n.pedidas[0].contestar(muerta());
+    assert.deepEqual(await cierre, { error: null }, final);
+    assert.equal(n.quien(), null, final);
+    assert.equal(n.pedidas.length, 1, final);
+    n.fin();
+  }
+});
+
+// Lo que puede llegar tarde: la renovación que ya estaba en marcha (de la librería) y la que lanza el cierre.
+const tardias: Record<string, (p: Pedida) => void> = {
+  'renovada': (p) => p.contestar(json(sesion('ana-renovada', VIVA))),
+  'rechazada': (p) => p.contestar(muerta()),
+  'cortada, y rechazada al reintentar': (p) => p.cortar(),
+};
+for (const [nombre, llega] of Object.entries(tardias)) {
+  for (const alAbrir of [false, true]) test(`entra otra persona y llega tarde lo de la anterior (${nombre}${alAbrir ? ', caducada ya al abrir' : ''}): su sesión no se toca`, async () => {
+    const n = await navegador({ caducada: true, yaAlAbrir: alAbrir });
+    // La librería ya la estaba renovando cuando se cierra.
+    const leyendo = n.auth.getSession();
+    await vuelta();
+    assert.equal(n.pedidas.length, 1);
+    await n.auth.signOut({ scope: 'local' });
+    assert.equal(n.quien(), null);
+    n.entra('berta');
+    let vistas = 0;
+    const contestarTodo = () => { for (; vistas < n.pedidas.length; vistas++) (vistas < 2 ? llega : (p: Pedida) => p.contestar(muerta()))(n.pedidas[vistas]); };
+    contestarTodo();
+    const repaso = setInterval(contestarTodo, 5);
+    const leida = await leyendo;
+    clearInterval(repaso);
+    contestarTodo();
+    await vuelta();
+    assert.notEqual(leida.data.session?.user.id, 'ana');
+    assert.equal(n.quien(), 'berta');
+    assert.equal((await n.auth.getSession()).data.session?.user.id, 'berta');
+    assert.ok(!n.escrito.some((v) => v.includes('ana-renovada')), 'se ha guardado la sesión que ya estaba cerrada');
+    assert.ok(n.pedidas.filter((p) => p.ruta.startsWith('logout')).every((p) => p.token !== 'Bearer t-berta'), 'se ha cerrado en el servidor la de quien ha entrado');
+    n.fin();
+  });
+}
+
+test('una pantalla que no acaba de atender el aviso no retiene la salida', async () => {
+  const n = await navegador();
+  n.auth.onAuthStateChange((e) => (e === 'SIGNED_OUT' ? new Promise<void>(() => {}) : undefined));
+  await vuelta();
+  assert.deepEqual(await n.auth.signOut({ scope: 'local' }), { error: null });
+  assert.equal(n.quien(), null);
+  n.fin();
+});
+
+test('sin nadie dentro no se pide nada', async () => {
+  const n = await navegador();
+  n.guardado.clear();
+  assert.deepEqual(await n.auth.signOut({ scope: 'local' }), { error: null });
+  assert.equal(n.pedidas.length, 0);
+  n.fin();
+});
+
+test('cerrar las de otros dispositivos espera su respuesta de verdad y no quita la de aquí', async () => {
+  const n = await navegador();
+  const cierre = n.auth.signOut({ scope: 'others' });
+  await vuelta();
+  assert.equal(n.pedidas[0].ruta, 'logout?scope=others');
+  n.pedidas[0].contestar(json({ msg: 'no ha podido ser' }, 400));
+  assert.ok((await cierre).error);
+  assert.equal(n.quien(), 'ana');
+  n.fin();
+});
+
+test('si auth-js deja de tener lo que esto usa por dentro, se cierra como antes', async () => {
+  const llamadas: unknown[] = [];
+  const falso = { signOut: async (o: unknown) => { llamadas.push(o); return { error: null }; } };
+  await cerrarAqui(falso as unknown as Parameters<typeof cerrarAqui>[0]).signOut({ scope: 'local' });
+  assert.deepEqual(llamadas, [{ scope: 'local' }]);
+});
+
+test('los dos clientes del navegador lo usan', () => {
+  assert.match(readFileSync(new URL('supabase.ts', import.meta.url), 'utf8'), /cerrarAqui\(cliente\.auth\)/);
+  assert.match(readFileSync(new URL('supabase-portal.ts', import.meta.url), 'utf8'), /auth: cerrarAqui\(new AuthClient\(/);
+});

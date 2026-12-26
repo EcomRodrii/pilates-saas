@@ -10,7 +10,7 @@ import { cabeDeLado, clase, foto, json, montar, STORAGE_KEY, STUDIO } from './ma
 //   2. Quien no pasa lee «Pasa por recepción»: ni el motivo, ni su nombre, ni nada que decidir. Con el QR delante no se
 //      vuelve a preguntar al servidor.
 //   3. Con dos clases a la vez, elige ella la suya.
-//   4. Sin el PIN se cierra la sesión, y ahí se acaba el kiosco. Si no se puede cerrar (sin red), sigue puesto.
+//   4. Sin el PIN se cierra la sesión, también sin red, y ahí se acaba el kiosco.
 //   5. Nada lo saca de la puerta ni cuenta lo que no debe: un estudio cerrado, un fallo del servidor, quedarse sin red
 //      con la sesión caducada, o la cámara que se corta (vuelve sola).
 //   6. Con él puesto no se abre el panel: ni escribiendo su dirección, ni con «atrás». Y lo que pide el servidor a quien
@@ -249,12 +249,12 @@ test('el segundo paso no se pide en la puerta: espera a quien salga con el PIN',
 async function sinRedYCaducada(page: Page) {
   await page.route('**/auth/v1/**', (r) => r.abort('internetdisconnected'));
   await page.addInitScript((k) => {
-    const s = JSON.parse(localStorage.getItem(k)!) as Record<string, unknown>;
-    localStorage.setItem(k, JSON.stringify({ ...s, expires_at: 1000 }));
+    const s = JSON.parse(localStorage.getItem(k) ?? 'null') as Record<string, unknown> | null;
+    if (s) localStorage.setItem(k, JSON.stringify({ ...s, expires_at: 1000 }));
   }, STORAGE_KEY);
 }
 
-test('sin red y con la sesión caducada: ni manda a entrar ni se apaga, tampoco al intentar cerrar sesión', async ({ page }) => {
+test('sin red y con la sesión caducada: ni manda a entrar ni se apaga solo, y cerrar sesión la quita de verdad', async ({ page }) => {
   test.setTimeout(240_000); // auth-js reintenta ~30 s antes de rendirse
   await montar(page, { rol: 'RECEPCION', qrAcceso: true });
   await sembrar(page, () => ({}));
@@ -264,16 +264,16 @@ test('sin red y con la sesión caducada: ni manda a entrar ni se apaga, tampoco 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Enseña tu QR' })).toBeVisible({ timeout: 90_000 });
   expect(page.url()).not.toContain('/login');
+  expect(await kioscoPuesto(page)).toBe(true);
+  await page.evaluate(() => sessionStorage.setItem('e2e-sin-sesion', '1')); // la siembra no la vuelve a poner
 
   await page.getByRole('button', { name: 'Salir del kiosco' }).tap();
   await page.getByRole('button', { name: 'No sé el PIN' }).tap();
   await page.getByRole('dialog', { name: '¿Cerrar sesión?' }).getByRole('button', { name: 'Salir' }).tap();
-  await expect(page.getByRole('dialog', { name: 'No se ha cerrado la sesión' })).toBeVisible({ timeout: 90_000 });
-  expect(await kioscoPuesto(page)).toBe(true);
-  // Recargar no lo salta.
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Salir del kiosco' })).toBeVisible({ timeout: 90_000 });
-  expect(await kioscoPuesto(page)).toBe(true);
+  await expect(page).toHaveURL(/\/login\?destino=/, { timeout: 90_000 });
+  // El kiosco se apaga porque ya no hay sesión: con ella guardada, bastaría volver para entrar sin PIN ni contraseña.
+  expect(await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY)).toBeNull();
+  expect(await kioscoPuesto(page)).toBe(false);
 });
 
 test('la cámara vuelve sola: si se corta, si al principio no la dejan y al volver a la app', async ({ page }) => {

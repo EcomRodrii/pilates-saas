@@ -1,6 +1,6 @@
 import { AuthClient } from '@supabase/auth-js';
 import { almacenSesionPortal } from '@/lib/db/portal-almacen-sesion';
-import { crearFetchSesion } from '@/lib/db/fetch-sesion';
+import { cerrarAqui } from '@/lib/db/cerrar-aqui';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -25,14 +25,13 @@ const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 // (mismo número de versión siempre). Al subir `@supabase/supabase-js`, sube
 // también esta.
 export const supabasePortal = {
-  auth: new AuthClient({
+  // Cerrar sesión no espera al servidor (lib/db/cerrar-aqui.ts).
+  auth: cerrarAqui(new AuthClient({
     url: new URL('auth/v1', url).href,
     headers: {
       Authorization: `Bearer ${anon}`,
       apikey: anon,
     },
-    // Cerrar sesión no espera al servidor (lib/db/fetch-sesion.ts).
-    fetch: crearFetchSesion(),
     storageKey: 'sb-portal-auth',
     // ⚠️ `storage` explícito. Sin él, auth-js usa `globalThis.localStorage`
     // SIEMPRE (su GoTrueClient lo elige cuando `persistSession` es true y no se
@@ -64,7 +63,7 @@ export const supabasePortal = {
     // leyera esa URL, guardaría la sesión del widget encima de la de la alumna.
     detectSessionInUrl: !esRetornoAuthStaff(typeof window !== 'undefined' ? window.location.pathname : null)
       && !(typeof window !== 'undefined' && window.location.pathname === '/widget-auth-retorno'),
-  }),
+  })),
 };
 
 /**

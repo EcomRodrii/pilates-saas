@@ -190,7 +190,15 @@ export async function contextoPushPanel(studioId: string, getHeaders: Headers): 
 export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: AmbitoPush = 'panel', plazoMs = 4000): Promise<void> {
   if (!pushSoportado()) return;
   try {
-    const cabeceras = await getHeaders().catch((): Record<string, string> => ({}));
+    const hasta = Date.now() + plazoMs;
+    // Con plazo también esto: con la sesión caducada, leerla espera a renovarla, y sin red eso no acababa. Sin cabeceras
+    // se anula en el navegador, y ya: hacerlo más tarde sería quitárselos a quien entre después.
+    let plazo: ReturnType<typeof setTimeout> | undefined;
+    const cabeceras = await Promise.race([
+      getHeaders().catch((): Record<string, string> => ({})),
+      new Promise<Record<string, string>>((ok) => { plazo = setTimeout(() => ok({}), plazoMs); }),
+    ]);
+    clearTimeout(plazo);
     const usuario = usuarioDe(cabeceras);
     // A la vez: con la red colgada, en serie cada registro esperaba su plazo entero.
     await Promise.all((await navigator.serviceWorker.getRegistrations()).map(async (reg) => {
@@ -201,7 +209,7 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json', ...cabeceras },
           body: JSON.stringify({ endpoint: sub.endpoint }),
-          signal: senalConLimite(plazoMs),
+          signal: senalConLimite(Math.max(1, hasta - Date.now())),
         }).then((r) => r.ok, () => false);
         // Lo de la otra app (panel ↔ alumna) puede ser de otra cuenta: solo si consta que es suyo.
         if (!enAmbito(reg, ambito) && !(usuario && duenoDe(reg) === usuario)) return;
