@@ -7,9 +7,9 @@
 
 import { clavePantallaAlta, leerPantallaGuardada, pantallaParaGuardar, type PantallaAlta } from '@/lib/alta/bienvenida-nueva';
 
-export function leerPantalla(studioId: string): PantallaAlta {
+export function leerPantalla(studioId: string, orden: readonly PantallaAlta[]): PantallaAlta {
   try {
-    return leerPantallaGuardada(window.localStorage.getItem(clavePantallaAlta(studioId)));
+    return leerPantallaGuardada(window.localStorage.getItem(clavePantallaAlta(studioId)), orden);
   } catch {
     return 'estudio';
   }

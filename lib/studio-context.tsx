@@ -792,7 +792,7 @@ interface StudioContextValue {
   deletePlan: (id: string) => Promise<ResultadoEscritura & { archivado?: boolean }>;
 
   // Salas (mutable)
-  addSala: (fields: Omit<Sala, 'id' | 'studioId'>) => Promise<ResultadoEscritura>;
+  addSala: (fields: Omit<Sala, 'id' | 'studioId'>) => Promise<ResultadoEscritura & { id?: string }>;
   updateSala: (id: string, changes: Partial<Omit<Sala, 'id' | 'studioId'>>) => Promise<ResultadoEscritura>;
   deleteSala: (id: string) => Promise<ResultadoEscritura>;
   // F2 (B2.7): averías de máquina. hasta=null → avería abierta.
@@ -1962,12 +1962,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // `salas`. La sala se veía en pantalla, desaparecía al recargar, y de paso
   // rompía la creación de clases (FK `sesiones.sala_id`). Ahora se escribe
   // primero y solo se pinta si la base de datos lo acepta.
-  async function addSala(fields: Omit<Sala, 'id' | 'studioId'>): Promise<ResultadoEscritura> {
+  async function addSala(fields: Omit<Sala, 'id' | 'studioId'>): Promise<ResultadoEscritura & { id?: string }> {
     const nueva: Sala = { ...fields, id: `sala-${uid()}`, studioId: getCurrentStudioId() };
     const res = await dbInsertSala(nueva);
     if (!res.ok) return res;
     setSalas(prev => [...prev, nueva]);
-    return res;
+    return { ...res, id: nueva.id };
   }
   async function updateSala(id: string, changes: Partial<Omit<Sala, 'id' | 'studioId'>>): Promise<ResultadoEscritura> {
     const res = await dbUpdateSala(id, changes);

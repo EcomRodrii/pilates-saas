@@ -25,30 +25,18 @@
 // están apagados.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useContext, useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Download, FileSpreadsheet, Repeat, Wand2 } from 'lucide-react';
-import { useStudio } from '@/lib/studio-context';
+import { useEffect, useId, useRef } from 'react';
+import { Check, Download, FileSpreadsheet, Repeat, Wand2 } from 'lucide-react';
 import type { Studio } from '@/lib/types';
-import { serializeCsv } from '@/lib/csv';
-import { PLANTILLA_CLIENTAS, PLANTILLA_HORARIO, type PlantillaImportar } from '@/lib/importar-plantillas';
+import { PLANTILLA_CLIENTAS, PLANTILLA_HORARIO } from '@/lib/importar-plantillas';
 import {
-  ORIGENES, PROGRAMAS, listaReconocidos, ordenDeVias, origenDeSoftware, queExportar, softwareAnteriorDe, viaRecomendada,
-  type Origen, type Via,
+  ORIGENES, PROGRAMAS, listaReconocidos, ordenDeVias, queExportar, viaRecomendada, type Via,
 } from '@/lib/alta/bienvenida-nueva';
 import { Baldosa } from '@/components/dashboard/vivo';
 import { BOTON_BORDE } from '@/components/dashboard/vivo-seccion';
 import { cn } from '@/lib/utils';
-import { CLASE_CAMPO, CLASE_ETIQUETA, BarrasFoco, CabeceraPaso, ErrorGuardado, FocoContext, LineaDePasos, NavPaso } from './piezas';
-
-function descargarPlantilla(p: PlantillaImportar) {
-  const blob = new Blob(['﻿' + serializeCsv(p.cabeceras, p.ejemplo)], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = p.archivo;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+import { descargarPlantilla, useImportar } from './logica-pasos';
+import { CLASE_CAMPO, CLASE_ETIQUETA, CabeceraPaso, ErrorGuardado, LineaDePasos, NavPaso } from './piezas';
 
 export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
   studio: Studio;
@@ -59,51 +47,25 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
   onIrA: (ruta: string) => void;
   saliendo: boolean;
 }) {
-  const { updateStudio } = useStudio();
-  const guardado = origenDeSoftware(studio.onbSoftwareAnterior);
-  const [origen, setOrigen] = useState<Origen | null>(guardado?.origen ?? null);
-  const [programa, setPrograma] = useState<string>(guardado?.programa ?? PROGRAMAS[0].valor);
-  const [trabajando, setTrabajando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { origen, programa: elegido, elegirOrigen, elegirPrograma, trabajando, error, guardar } = useImportar({ studio, programaDeEntrada: PROGRAMAS[0].valor });
+  const programa = elegido ?? PROGRAMAS[0].valor;
   const titulo = useRef<HTMLHeadingElement>(null);
-  const { foco } = useContext(FocoContext);
-  // Modo foco: primero de dónde vienen, después cómo las traen.
-  const [sub, setSub] = useState(0);
   const id = useId();
   useEffect(() => { titulo.current?.focus(); }, []);
 
   const suya = viaRecomendada(origen);
   const ocupado = trabajando || saliendo;
 
-  /** Guarda la respuesta si ha cambiado. `false` si falló. */
-  async function guardarRespuesta(): Promise<boolean> {
-    if (!origen) return true;
-    const valor = softwareAnteriorDe(origen, programa);
-    if (valor === studio.onbSoftwareAnterior) return true;
-    const res = await updateStudio({ onbSoftwareAnterior: valor });
-    if (!res.ok) setError(`No hemos podido guardar tu respuesta. ${res.error}`);
-    return res.ok;
-  }
-
   /** «Siguiente»: guarda y sigue; si no se guarda, lo dice y no avanza. */
   async function siguiente(e: React.FormEvent) {
     e.preventDefault();
-    if (ocupado) return;
-    setTrabajando(true);
-    setError(null);
-    try {
-      if (await guardarRespuesta()) onListo();
-    } finally {
-      setTrabajando(false);
-    }
+    if (!ocupado && await guardar()) onListo();
   }
 
   /** «Más tarde» y las vías: la respuesta es lo de menos, no se queda nadie aquí por ella. */
   async function seguirIgual(despues: () => void) {
     if (ocupado) return;
-    setTrabajando(true);
-    setError(null);
-    try { await guardarRespuesta(); } finally { setTrabajando(false); }
+    await guardar().catch(() => false);
     despues();
   }
 
@@ -137,7 +99,7 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
         </p>
         <div className="mt-auto grid gap-2 pt-1.5">
           <label htmlFor={`${id}-programa`} className="text-[13px] font-semibold text-foreground">Tu programa</label>
-          <select id={`${id}-programa`} className={cn(CLASE_CAMPO, 'cursor-pointer')} value={programa} onChange={e => setPrograma(e.target.value)}>
+          <select id={`${id}-programa`} className={cn(CLASE_CAMPO, 'cursor-pointer')} value={programa} onChange={e => elegirPrograma(e.target.value)}>
             {PROGRAMAS.map(p => <option key={p.valor} value={p.valor}>{p.etiqueta}</option>)}
           </select>
           <p className="text-[12.5px] leading-[18px] text-muted-foreground" data-testid="que-exportar">{queExportar(programa)}</p>
@@ -193,32 +155,16 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
 
   return (
     <form noValidate onSubmit={siguiente} className="mx-auto w-full max-w-[960px]">
-      {foco ? (
-        <>
-          <BarrasFoco total={2} actual={sub + 1} />
-          <CabeceraPaso
-            key={sub}
-            etiqueta={`Traer tus clientes · ${sub + 1} de 2`}
-            titulo={sub === 0 ? '¿Con qué lo llevas ahora?' : '¿Cómo las traes?'}
-            sub={sub === 0 ? 'Si empiezas de cero, elige «Empiezo de cero». Podrás importar cuando quieras desde Clientes.' : 'Elige la forma que te venga mejor. Tu programa anterior puede seguir funcionando mientras tanto.'}
-            masTarde={{ onClick: () => void seguirIgual(onListo), disabled: ocupado }}
-            tituloRef={titulo}
-          />
-        </>
-      ) : (
-        <>
-          <LineaDePasos actual={4} />
-          <CabeceraPaso
-            etiqueta="Paso 4 de 5 · opcional · unos 3 minutos"
-            titulo="¿Traes clientes de otro sitio?"
-            sub="Si empiezas de cero, salta este paso. Podrás importar cuando quieras desde Clientes."
-            masTarde={{ onClick: () => void seguirIgual(onListo), disabled: ocupado }}
-            tituloRef={titulo}
-          />
-        </>
-      )}
+      <LineaDePasos actual={4} />
+      <CabeceraPaso
+        etiqueta="Paso 4 de 5 · opcional · unos 3 minutos"
+        titulo="¿Traes clientes de otro sitio?"
+        sub="Si empiezas de cero, salta este paso. Podrás importar cuando quieras desde Clientes."
+        masTarde={{ onClick: () => void seguirIgual(onListo), disabled: ocupado }}
+        tituloRef={titulo}
+      />
 
-      <fieldset hidden={foco && sub === 1} className="mt-6 min-w-0">
+      <fieldset className="mt-6 min-w-0">
         <legend id={`${id}-origen`} className={CLASE_ETIQUETA}>¿Con qué lo llevas ahora?</legend>
         <div role="radiogroup" aria-labelledby={`${id}-origen`} className="mt-2 flex flex-wrap gap-2">
           {ORIGENES.map(o => (
@@ -227,7 +173,7 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
               type="button"
               role="radio"
               aria-checked={origen === o.id}
-              onClick={() => { setError(null); setOrigen(o.id); }}
+              onClick={() => elegirOrigen(o.id)}
               className={cn(
                 'min-h-[38px] rounded-full px-4 text-[14px] font-medium transition-colors',
                 origen === o.id ? 'bg-foreground text-background' : 'ring-1 ring-inset ring-input text-foreground hover:bg-muted',
@@ -239,7 +185,6 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
         </div>
       </fieldset>
 
-      <div hidden={foco && sub === 0}>
       {origen === 'cero' ? (
         <div role="status" className="mt-6 flex gap-2.5 rounded-2xl border border-success/30 bg-success/10 px-4 py-3.5">
           <Check size={16} className="mt-0.5 shrink-0 text-success" aria-hidden />
@@ -252,32 +197,11 @@ export function PasoImportar({ studio, onAtras, onListo, onIrA, saliendo }: {
           {ordenDeVias(origen).map(tarjeta)}
         </div>
       )}
-      </div>
 
-      <p hidden={foco} className="mt-3.5 text-[13px] leading-[18px] text-muted-foreground">Tu programa anterior puede seguir funcionando mientras tanto.</p>
+      <p className="mt-3.5 text-[13px] leading-[18px] text-muted-foreground">Tu programa anterior puede seguir funcionando mientras tanto.</p>
 
       <ErrorGuardado mensaje={error} />
-      {foco && sub === 0 ? (
-        <div className="ob-nav">
-          {onAtras && (
-            <button type="button" onClick={onAtras} disabled={ocupado} className="ob-atras ob-pulsable">
-              <ArrowLeft size={16} aria-hidden /> Atrás
-            </button>
-          )}
-          <div className="ob-nav-der">
-            <button
-              type="button"
-              disabled={ocupado}
-              onClick={() => { if (origen === 'cero') void seguirIgual(onListo); else { setError(null); setSub(1); } }}
-              className="ob-principal ob-pulsable"
-            >
-              Siguiente <ArrowRight size={16} aria-hidden />
-            </button>
-          </div>
-        </div>
-      ) : (
-        <NavPaso onAtras={foco ? () => setSub(0) : onAtras} trabajando={ocupado} masTarde={{ onClick: () => void seguirIgual(onListo) }} />
-      )}
+      <NavPaso onAtras={onAtras} trabajando={ocupado} masTarde={{ onClick: () => void seguirIgual(onListo) }} />
     </form>
   );
 }

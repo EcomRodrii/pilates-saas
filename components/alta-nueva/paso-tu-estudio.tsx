@@ -16,33 +16,26 @@
 // falla, lo dice y NO avanza. Su nombre va a `auth.users` (user_metadata); lo
 // demás, en UNA actualización de `studios` con columnas que el navegador ya
 // puede escribir, más el horario por día de Configuración (`studio_horario`).
-// La regla de qué se guarda y cómo vive en lib/alta/tu-estudio.ts.
+// Guardar vive en logica-pasos.ts y las reglas en lib/alta/tu-estudio.ts, que
+// comparten con la piel nueva (foco/).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { FileText, MapPin, Store } from 'lucide-react';
-import { useAuth } from '@/lib/auth-context';
-import { useStudio } from '@/lib/studio-context';
-import { supabase } from '@/lib/db/supabase';
 import type { Studio } from '@/lib/types';
-import { capturarExcepcion } from '@/lib/sentry-cliente';
-import { apuntarTuEstudio } from '@/lib/alta/embudo-cliente';
 import {
-  DIAS_ALTA, HORARIOS_ALTA, HORARIO_POR_DEFECTO, PRECIO_CADENA_MES, TOTALES_SEDES,
-  aHoraCorta, diasDe, erroresCuando, erroresDonde, etiquetaCuando, etiquetaDonde, filasHorario, franjaDe, horarioGuardado,
-  horarioIdDe, horasDeLaFranja, limpiarDonde, lineaDireccion, onbCentrosDe, otrasSedes, restoDeSedes, semanaPrevista, textoProvincia,
-  tituloDonde, aHoraBd,
+  DIAS_ALTA, HORARIOS_ALTA, PRECIO_CADENA_MES, TOTALES_SEDES,
+  etiquetaCuando, etiquetaDonde, horasDeLaFranja, lineaDireccion, otrasSedes, restoDeSedes, semanaPrevista, textoProvincia, tituloDonde,
   type DatosDonde, type HorarioId, type Sedes, type TotalSedes,
 } from '@/lib/alta/tu-estudio';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import { SemanaFranjas } from '@/components/calendario/semana-franjas';
 import { VistaAgenda, type DiaDeAgenda } from '@/components/calendario/vista-agenda';
+import { useCuando, useDonde } from './logica-pasos';
 import { ZonaHorariaFija } from './zona-horaria-fija';
 import {
   CLASE_AYUDA, CLASE_CAMPO, CLASE_ERROR, CLASE_ETIQUETA, CabeceraPaso, ErrorGuardado, LineaDePasos, NavPaso,
 } from './piezas';
-
-const MENSAJE_RED = 'No hemos podido guardarlo. Revisa la conexión y vuelve a pulsar «Siguiente».';
 
 function iniciales(nombre: string): string {
   const palabras = (nombre.trim() || 'Tu estudio').split(/\s+/).filter(w => !/^(de|del|la|el|los|las|y)$/i.test(w));
@@ -58,73 +51,25 @@ export function PasoDonde({ studio, sedes, onSedes, onListo, saliendo }: {
   onListo: () => void;
   saliendo: boolean;
 }) {
-  const { user } = useAuth();
-  const { updateStudio } = useStudio();
-  const nombreGuardado = ((user?.user_metadata?.nombre as string | undefined) ?? '').trim();
-  const [datos, setDatos] = useState<DatosDonde>(() => ({
-    nombre: nombreGuardado, direccion: studio.direccion ?? '', codigoPostal: studio.codigoPostal ?? '', ciudad: studio.ciudad ?? '',
-  }));
-  const [tocado, setTocado] = useState<Partial<Record<keyof DatosDonde, boolean>>>({});
-  const [intentado, setIntentado] = useState(false);
-  const [trabajando, setTrabajando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { datos, cambiar, salirDe, ver, trabajando, error, guardar: guardarDonde } = useDonde({ studio, sedes, boton: 'Siguiente' });
   const titulo = useRef<HTMLHeadingElement>(null);
   const id = useId();
   useEffect(() => { titulo.current?.focus(); }, []);
 
-  // El nombre llega con la sesión: si aún no estaba al montar, se rellena sin pisar lo escrito.
-  const [nombreVisto, setNombreVisto] = useState(nombreGuardado);
-  if (nombreGuardado !== nombreVisto) {
-    setNombreVisto(nombreGuardado);
-    if (!datos.nombre) setDatos(d => ({ ...d, nombre: nombreGuardado }));
-  }
-
-  const errores = erroresDonde(datos);
-  const ver = (k: keyof DatosDonde) => (intentado || tocado[k] ? errores[k] : undefined);
   const campo = (k: keyof DatosDonde) => ({
     value: datos[k],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setDatos(d => ({ ...d, [k]: e.target.value })),
-    onBlur: () => setTocado(t => ({ ...t, [k]: true })),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => cambiar(k, e.target.value),
+    onBlur: () => salirDe(k),
     'aria-invalid': !!ver(k),
     'aria-describedby': ver(k) ? `${id}-${k}-e` : undefined,
   });
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    if (trabajando || saliendo) return;
-    setIntentado(true);
-    const limpio = limpiarDonde(datos);
-    const faltan = erroresDonde(limpio);
-    const primero = (['nombre', 'direccion', 'codigoPostal', 'ciudad'] as const).find(k => faltan[k]);
-    if (primero) { document.getElementById(`${id}-${primero}`)?.focus(); return; }
-    setTrabajando(true);
-    setError(null);
-    try {
-      // Su nombre: en su cuenta (user_metadata), que es de donde lo leen el saludo y Mi perfil.
-      if (limpio.nombre !== nombreGuardado) {
-        const { error: e1 } = await supabase.auth.updateUser({ data: { nombre: limpio.nombre } });
-        if (e1) {
-          capturarExcepcion(new Error(`[alta-nueva] nombre: ${e1.message}`), { tags: { area: 'onboarding' } });
-          setError('No hemos podido guardar tu nombre. Vuelve a pulsar «Siguiente».');
-          return;
-        }
-      }
-      // Dirección y sedes: una sola actualización de `studios`, con su fila contada.
-      const res = await updateStudio({
-        direccion: limpio.direccion, codigoPostal: limpio.codigoPostal, ciudad: limpio.ciudad, onbCentros: onbCentrosDe(sedes),
-      });
-      if (!res.ok) {
-        setError(`No hemos podido guardar la dirección. ${res.error}`);
-        return;
-      }
-      setDatos(limpio);
-      onListo();
-    } catch (err) {
-      capturarExcepcion(err instanceof Error ? err : new Error(String(err)), { tags: { area: 'onboarding' } });
-      setError(MENSAJE_RED);
-    } finally {
-      setTrabajando(false);
-    }
+    if (saliendo) return;
+    const { ok, campo: falta } = await guardarDonde();
+    if (falta) document.getElementById(`${id}-${falta}`)?.focus();
+    if (ok) onListo();
   }
 
   const vista = lineaDireccion(datos.ciudad, datos.direccion);
@@ -173,7 +118,7 @@ export function PasoDonde({ studio, sedes, onSedes, onListo, saliendo }: {
 
           <PreguntaSedes sedes={sedes} onSedes={onSedes} />
 
-          <p data-foco-oculto className="flex items-center gap-2 text-[13px] leading-[18px] text-muted-foreground">
+          <p className="flex items-center gap-2 text-[13px] leading-[18px] text-muted-foreground">
             <FileText size={14} aria-hidden /> Razón social y NIF, más tarde: no hacen falta para recibir reservas.
           </p>
         </div>
@@ -295,43 +240,14 @@ export function PasoCuando({ studio, sedes, onAtras, onListo, saliendo }: {
   onListo: () => void;
   saliendo: boolean;
 }) {
-  const { updateStudio, updateHorarioEstudio } = useStudio();
-  const yaGuardado = horarioGuardado(studio.horarioSemana);
-  // Sin horario por día guardado, las horas de `studios` son las de serie de la
-  // columna (08:00-22:00), no una elección suya: se propone «Mañana y tarde».
-  const [horario, setHorario] = useState<HorarioId>(() => (yaGuardado ? horarioIdDe(studio.horaApertura, studio.horaCierre) : HORARIO_POR_DEFECTO));
-  const [otro, setOtro] = useState(() => ({
-    apertura: aHoraCorta(studio.horaApertura) || '08:00', cierre: aHoraCorta(studio.horaCierre) || '21:00',
-  }));
-  const [dias, setDias] = useState<boolean[]>(() => diasDe(studio.horarioSemana));
-  const [trabajando, setTrabajando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { horario, setHorario, otro, setOtro, dias, alternarDia, errores, franja, trabajando, error, guardar: guardarCuando } = useCuando({ studio, boton: 'Siguiente' });
   const titulo = useRef<HTMLHeadingElement>(null);
   const id = useId();
   useEffect(() => { titulo.current?.focus(); }, []);
 
-  const errores = erroresCuando(horario, otro, dias);
-  const franja = franjaDe(horario, otro);
-
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    if (trabajando || saliendo || !franja || errores.dias) return;
-    setTrabajando(true);
-    setError(null);
-    try {
-      const res = await updateStudio({ horaApertura: aHoraBd(franja.apertura), horaCierre: aHoraBd(franja.cierre) });
-      if (!res.ok) { setError(`No hemos podido guardar el horario. ${res.error}`); return; }
-      const porDia = await updateHorarioEstudio(filasHorario(dias, franja.apertura, franja.cierre));
-      if (!porDia.ok) { setError(`No hemos podido guardar los días que abres. ${porDia.error}`); return; }
-      // «Tu estudio» está guardado: que lo apunte el embudo (el servidor lo comprueba).
-      apuntarTuEstudio();
-      onListo();
-    } catch (err) {
-      capturarExcepcion(err instanceof Error ? err : new Error(String(err)), { tags: { area: 'onboarding' } });
-      setError(MENSAJE_RED);
-    } finally {
-      setTrabajando(false);
-    }
+    if (!saliendo && await guardarCuando()) onListo();
   }
 
   return (
@@ -396,7 +312,7 @@ export function PasoCuando({ studio, sedes, onAtras, onListo, saliendo }: {
                   type="button"
                   aria-pressed={dias[i]}
                   aria-label={d.nombre}
-                  onClick={() => setDias(prev => prev.map((v, j) => (j === i ? !v : v)))}
+                  onClick={() => alternarDia(i)}
                   className={cn(
                     'grid size-10 place-items-center rounded-full font-mono text-[14px] font-medium transition-colors',
                     dias[i] ? 'bg-foreground text-background' : 'ring-1 ring-inset ring-input text-foreground hover:bg-muted',

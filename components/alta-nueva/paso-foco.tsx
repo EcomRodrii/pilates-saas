@@ -13,44 +13,26 @@
 // guardado falla, se dice y NO se avanza como si hubiera salido.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useRef, useState } from 'react';
-import { useStudio } from '@/lib/studio-context';
+import { useEffect, useRef } from 'react';
 import type { Studio } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { OPCIONES_FOCO } from '@/lib/onboarding/asistente-rapido';
-import { CabeceraPaso, ErrorGuardado, LineaDePasos, NavPaso, FocoContext } from './piezas';
-import { useContext } from 'react';
+import { useAyuda } from './logica-pasos';
+import { CabeceraPaso, ErrorGuardado, LineaDePasos, NavPaso } from './piezas';
 
 export function PasoFoco({ studio, onAtras, onListo }: { studio: Studio; onAtras: () => void; onListo: () => void }) {
-  const { updateStudio } = useStudio();
-  const { foco } = useContext(FocoContext);
+  const { elegidas, alternar, trabajando: ocupado, error, guardar } = useAyuda({ studio });
   const titulo = useRef<HTMLHeadingElement>(null);
-  const [elegidas, setElegidas] = useState<string[]>(() => studio.onbPrioridad ?? []);
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   useEffect(() => { titulo.current?.focus(); }, []);
 
-  function alternar(opcion: string) {
-    setError(null);
-    setElegidas((e) => (e.includes(opcion) ? e.filter((x) => x !== opcion) : [...e, opcion]));
-  }
-
-  async function continuar(e?: React.FormEvent) {
-    e?.preventDefault();
-    if (ocupado) return;
-    const igual = JSON.stringify(elegidas) === JSON.stringify(studio.onbPrioridad ?? []);
-    if (elegidas.length === 0 || igual) { onListo(); return; }
-    setOcupado(true);
-    setError(null);
-    const res = await updateStudio({ onbPrioridad: elegidas });
-    setOcupado(false);
-    if (!res.ok) { setError(`No hemos podido guardar tu respuesta. ${res.error ?? ''}`.trim()); return; }
-    onListo();
+  async function continuar(e: React.FormEvent) {
+    e.preventDefault();
+    if (await guardar()) onListo();
   }
 
   return (
     <form noValidate onSubmit={continuar} className="mx-auto w-full max-w-[960px]">
-      {!foco && <LineaDePasos actual={6} />}
+      <LineaDePasos actual={6} />
       <CabeceraPaso
         etiqueta="Una última pregunta · opcional"
         titulo="¿En qué te podemos ayudar?"
