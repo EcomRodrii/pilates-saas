@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   clienteAdminLocal, clienteAnonLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
+import { hoyEnEstudio } from '../../lib/utils.ts';
 
 const admin = clienteAdminLocal();
 let n = 0;
@@ -13,7 +14,9 @@ const meter = async (tabla: string, fila: Record<string, unknown>) => {
   const { error } = await admin.from(tabla).insert(fila);
   assert.ok(!error, `${tabla}: ${error?.message}`);
 };
-const dia = (mas: number) => new Date(Date.now() + mas * 86_400_000).toISOString().slice(0, 10);
+// Días contados desde el de Madrid (el de las ventanas de alta), no desde el de UTC: entre las 00:00 y las 02:00 de Madrid
+// son distintos y el alta de la prueba quedaba un día antes, contando un trozo de la renovación.
+const dia = (mas: number) => new Date(Date.parse(`${hoyEnEstudio()}T00:00:00Z`) + mas * 86_400_000).toISOString().slice(0, 10);
 
 async function conEstudio(prueba: (s: StudioFixture) => Promise<void>) {
   const s = await crearStudioConPropietaria(admin);
