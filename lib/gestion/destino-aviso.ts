@@ -5,10 +5,11 @@
 import { ANCLA_DECIDIR } from '../estado-estudio.ts';
 import { INICIO_MANAGER } from './rutas.ts';
 
-const EN_INICIO: Partial<Record<string, string>> = {
-  [ANCLA_DECIDIR.plazasFijasPorDecidir]: '/manager/por-aprobar',
-  [ANCLA_DECIDIR.seriesPorRenovar]: '/manager/renovar',
-};
+/** Las tarjetas del Inicio del panel que tienen pantalla en Manager. */
+const EN_INICIO = [
+  [ANCLA_DECIDIR.plazasFijasPorDecidir, '/manager/por-aprobar'],
+  [ANCLA_DECIDIR.seriesPorRenovar, '/manager/renovar'],
+] as const;
 
 const id = (valor: string | null | undefined) => (valor && /^[\w-]+$/.test(valor) ? valor : null);
 
@@ -44,8 +45,7 @@ export function rutaDeManagerDelAviso(ruta: string | null): string {
     case 'sustituciones': return '/manager/equipo';
     case 'equipo': return segundo ? INICIO_MANAGER : '/manager/equipo';
     case 'rendimiento': return '/manager/informes';
-    // Las tarjetas del Inicio del panel que tienen aquí su pantalla.
-    case 'dashboard': return EN_INICIO[hash.slice(1)] ?? INICIO_MANAGER;
+    case 'dashboard': return EN_INICIO.find(([ancla]) => ancla === hash.slice(1))?.[1] ?? INICIO_MANAGER;
     case 'portal': return resto[0] === 'equipo' && resto[1] === 'agenda' ? '/manager/agenda' : INICIO_MANAGER;
     default: return INICIO_MANAGER;
   }
