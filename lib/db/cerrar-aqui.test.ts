@@ -223,3 +223,19 @@ test('los dos clientes del navegador lo usan', () => {
   assert.match(readFileSync(new URL('supabase.ts', import.meta.url), 'utf8'), /cerrarAqui\(cliente\.auth\)/);
   assert.match(readFileSync(new URL('supabase-portal.ts', import.meta.url), 'utf8'), /auth: cerrarAqui\(new AuthClient\(/);
 });
+
+// Quien llama cambia de página al volver `signOut`: con el token caducado, si vuelve antes de que salga el `/logout`, el
+// servidor no se entera y la sesión sigue viva en él.
+test('caducada y con la red lenta: no se vuelve hasta haber pedido el cierre al servidor', async () => {
+  const n = await navegador({ caducada: true, esperaMs: 40 });
+  let vuelto = false;
+  const cierre = n.auth.signOut({ scope: 'local' }).then(() => { vuelto = true; });
+  await new Promise((ok) => setTimeout(ok, 90));
+  assert.equal(n.quien(), null);
+  assert.equal(vuelto, false);
+  n.pedidas[0].contestar(json(sesion('ana-renovada', VIVA)));
+  await cierre;
+  assert.deepEqual(n.pedidas.map((p) => p.ruta), ['token?grant_type=refresh_token', 'logout?scope=local']);
+  assert.deepEqual(n.escrito, []);
+  n.fin();
+});

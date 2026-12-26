@@ -120,16 +120,31 @@ export async function suscripcionRegistradaEnServidor(endpoint: string, getHeade
   } catch { return null; }
 }
 
+// Cerrar sesión con un alta a medias la dejaba viva: el `POST` llegaba después del `DELETE`. Cada salida cuenta aquí
+// (lo que empezó antes ya no se manda ni se apunta) y espera a las altas que ya iban de camino.
+let salidas = 0;
+const altasEnVuelo = new Set<Promise<unknown>>();
+
 /** Vuelve a mandar al servidor una suscripción que el navegador ya tiene. */
 export async function registrarSuscripcionEnServidor(studioId: string, sub: PushSubscription, getHeaders: Headers): Promise<boolean> {
+  const antes = salidas;
+  let terminar = () => {};
+  let alta: Promise<void> | null = null;
   try {
+    const cabeceras = await getHeaders();
+    if (salidas !== antes) return false;
+    alta = new Promise<void>((ok) => { terminar = ok; });
+    altasEnVuelo.add(alta);
     const res = await fetch('/api/notifications/subscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await getHeaders()) },
+      headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
     });
     return res.ok;
-  } catch { return false; }
+  } catch { return false; } finally {
+    terminar();
+    if (alta) altasEnVuelo.delete(alta);
+  }
 }
 
 /**
@@ -138,15 +153,17 @@ export async function registrarSuscripcionEnServidor(studioId: string, sub: Push
  * hace falta preguntar nada. Solo si la reparación falla se dice «sin activar».
  */
 export async function confirmarSuscripcion(
-  reg: ServiceWorkerRegistration | null | undefined, studioId: string | null, getHeaders: Headers,
+  reg: ServiceWorkerRegistration | null | undefined, studioId: string | null, getHeaders: Headers, antes = salidas,
 ): Promise<boolean> {
   let sub: PushSubscription | null = null;
   try { sub = (await reg?.pushManager.getSubscription()) ?? null; } catch { sub = null; }
   if (!sub) return false;
   const enServidor = await suscripcionRegistradaEnServidor(sub.endpoint, getHeaders);
-  if (enServidor === null) return false; // No afirmar «activado» sin poder verificarlo.
+  if (enServidor === null || salidas !== antes) return false; // No afirmar «activado» sin poder verificarlo.
   if (!enServidor && !(studioId && await registrarSuscripcionEnServidor(studioId, sub, getHeaders))) return false;
-  if (reg) anotarDueno(reg, usuarioDe(await getHeaders()));
+  const usuario = usuarioDe(await getHeaders());
+  if (salidas !== antes) return false;
+  if (reg) anotarDueno(reg, usuario);
   return true;
 }
 
@@ -164,10 +181,11 @@ export async function reconciliarPushPanel(token: string): Promise<void> {
  */
 export async function reapuntarPushPanel(studioId: string, getHeaders: Headers): Promise<void> {
   if (estadoPermiso() !== 'granted') return;
+  const antes = salidas;
   try {
     const [reg, usuario] = await Promise.all([navigator.serviceWorker.getRegistration(), getHeaders().then(usuarioDe)]);
     if (!reg || !usuario || soltadaPor(reg) !== usuario) return;
-    await confirmarSuscripcion(reg, studioId, getHeaders);
+    await confirmarSuscripcion(reg, studioId, getHeaders, antes);
   } catch { /* se reintenta al volver a abrir el panel */ }
 }
 
@@ -189,6 +207,7 @@ export async function contextoPushPanel(studioId: string, getHeaders: Headers): 
  */
 export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: AmbitoPush = 'panel', plazoMs = 4000): Promise<void> {
   if (!pushSoportado()) return;
+  salidas += 1;
   try {
     const hasta = Date.now() + plazoMs;
     // Con plazo también esto: con la sesión caducada, leerla espera a renovarla, y sin red eso no acababa. Sin cabeceras
@@ -200,12 +219,18 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
     ]);
     clearTimeout(plazo);
     const usuario = usuarioDe(cabeceras);
+    // Primero que lleguen las altas en camino, para borrar detrás de ellas. La que no llega en el plazo ya no se puede
+    // borrar con certeza: se anula en el navegador, y con eso da igual lo que acabe guardando el servidor.
+    let tope: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([Promise.allSettled(altasEnVuelo), new Promise<void>((ok) => { tope = setTimeout(ok, Math.max(0, hasta - Date.now())); })]);
+    clearTimeout(tope);
+    const colgada = altasEnVuelo.size > 0;
     // A la vez: con la red colgada, en serie cada registro esperaba su plazo entero.
     await Promise.all((await navigator.serviceWorker.getRegistrations()).map(async (reg) => {
       try {
         const sub = await reg.pushManager.getSubscription();
         if (!sub) return;
-        const borrada = !!cabeceras.Authorization && await fetch('/api/notifications/subscribe', {
+        const borrada = !colgada && !!cabeceras.Authorization && await fetch('/api/notifications/subscribe', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json', ...cabeceras },
           body: JSON.stringify({ endpoint: sub.endpoint }),

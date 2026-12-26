@@ -42,6 +42,8 @@ interface Guardada { access_token?: string; refresh_token?: string; expires_at?:
 
 /** Lo que se retiene a quien sale, ya sin sesión, para que la renovación previa al aviso no se corte al cambiar de página. */
 const ESPERA_MS = 2000;
+/** Con el token caducado el `/logout` sale detrás de la renovación, y quien cambia de página antes lo pierde: se le espera más. */
+const VECES_POR_EL_AVISO = 5;
 /** Lo que auth-js: a punto de caducar ya cuenta como caducado, porque el reloj del dispositivo puede ir atrasado. */
 const MARGEN_MS = 90_000;
 
@@ -115,10 +117,15 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
     if (cerrada) cerradas.add(cerrada);
     cerrando += 1;
     const quitada = c._removeSession();
-    let plazo: ReturnType<typeof setTimeout> | undefined;
+    const conPlazo = async (algo: Promise<unknown>, ms: number) => {
+      let plazo: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([algo, new Promise<void>((ok) => { plazo = setTimeout(ok, ms); })]).finally(() => clearTimeout(plazo));
+    };
+    const aviso = avisarAlServidor(c, sesion);
     // Con plazo también para `quitada`: ya no está en el navegador, pero espera a cada pantalla que escucha.
-    await Promise.race([Promise.all([quitada, avisarAlServidor(c, sesion)]), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })])
-      .finally(() => clearTimeout(plazo));
+    await conPlazo(Promise.all([quitada, aviso]), esperaMs);
+    // `aviso` acaba al PEDIR el cierre, no al contestarlo: solo se alarga si la renovación va lenta.
+    await conPlazo(aviso, esperaMs * VECES_POR_EL_AVISO);
     return { error: null };
   };
   return auth;

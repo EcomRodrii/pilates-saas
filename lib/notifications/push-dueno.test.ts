@@ -222,3 +222,45 @@ test('con la sesión caducada y sin red, soltar los avisos no retiene la salida 
     assert.equal(pedidas, 0);
   } finally { globalThis.fetch = original; }
 });
+
+// Cerrar sesión mientras se reapuntan: el alta no puede quedar viva en este dispositivo.
+const carrera = async (cuando: 'antes-del-alta' | 'alta-en-vuelo' | 'alta-colgada') => {
+  const { panel } = montar();
+  conToJSON(panel);
+  await soltarDispositivoEnServidor(token('vieja'));
+  const original = globalThis.fetch;
+  (navigator as unknown as Navegador).serviceWorker.getRegistration = async () => panel;
+  (Notification as unknown as ConPermiso).permission = 'granted';
+  let fila = false;
+  let soltar = () => {};
+  const retenida = new Promise<void>((ok) => { soltar = ok; });
+  let llegado = () => {};
+  const espera = new Promise<void>((ok) => { llegado = ok; });
+  globalThis.fetch = async (_u, o) => {
+    const metodo = o?.method ?? 'GET';
+    if (metodo === 'DELETE') { fila = false; return new Response('{}'); }
+    if ((metodo === 'GET') === (cuando === 'antes-del-alta')) { llegado(); await retenida; }
+    if (metodo === 'POST') fila = true;
+    return new Response(JSON.stringify({ registrada: false }));
+  };
+  try {
+    const reapunte = reapuntarPushPanel('estudio-1', token('vieja'));
+    await espera;
+    const salida = soltarDispositivoEnServidor(token('vieja'), 'panel', 60);
+    if (cuando !== 'alta-colgada') setTimeout(soltar, 10);
+    await salida;
+    if (cuando === 'alta-colgada') soltar();
+    await reapunte;
+  } finally { globalThis.fetch = original; }
+  return { fila, viva: panel.viva };
+};
+
+test('salir antes de que se mande el alta: no se manda', async () => {
+  assert.equal((await carrera('antes-del-alta')).fila, false);
+});
+test('salir con el alta en vuelo: se borra después de que llegue', async () => {
+  assert.equal((await carrera('alta-en-vuelo')).fila, false);
+});
+test('salir con el alta colgada: se anula en el navegador, llegue o no', async () => {
+  assert.equal((await carrera('alta-colgada')).viva, false);
+});
