@@ -11,6 +11,7 @@ import { consecuenciasDelCierre, diasDeCierre, textoTrasCerrar } from '@/lib/cie
 import { accionCierre, lineaCierre, repartirCierres, type CierreGuardado } from '@/lib/cierres/quitar-cierre';
 import { DIAS_SEMANA, falloDelHorario, formAHorario, horarioAForm, NOMBRES_DIA, type FilaHorario, type FormHorario } from '@/lib/configuracion/horario-semana';
 import { rangoDeFechas } from '@/lib/configuracion/resumenes';
+import { hrefCanal } from '@/lib/canales-estudio';
 import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
 import { guardarHorarioEstudio } from '@/lib/db/horario-estudio';
 import { supabase } from '@/lib/db/supabase';
@@ -200,6 +201,7 @@ function FormDatos({ guardados, alGuardar }: { guardados: Datos; alGuardar: (tex
         <label className="gm-campo">Correo de contacto<input {...campo('email')} type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="next" /></label>
         <label className="gm-campo">Página web<input {...campo('sitio_web')} inputMode="url" autoCapitalize="none" autoCorrect="off" autoComplete="url" enterKeyHint="done" /></label>
       </div>
+      {campos.sitio_web.trim() && !hrefCanal('web', campos.sitio_web) && <p className="gm-nota" role="status">No parece una dirección web: no se verá en tu página ni en tus correos.</p>}
       {!campos.nombre.trim() && <p className="gm-nota" role="status">Ponle un nombre a tu estudio.</p>}
     </Formulario>
   );
@@ -311,7 +313,7 @@ function Cierres() {
     setEnMarcha(null);
   };
 
-  const cerrarCentro = () => pedir('cerrar', () => post('/api/cierres', { desde, hasta, motivo }), (d) => {
+  const cerrarCentro = () => pedir('cerrar', () => post('/api/cierres', { desde, hasta, motivo, studioId: sesion.studioId }), (d) => {
     setDesde(''); setHasta(''); setMotivo('');
     return d ? textoTrasCerrar(d) : 'Centro cerrado esos días';
   });
@@ -321,6 +323,11 @@ function Cierres() {
 
   return (
     <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); if (listo && !enMarcha) setPreguntando(true); }}>
+      {fallo && (
+        <p className="gm-nota" role="alert" data-error>
+          Esta lista puede no estar al día. <button type="button" className="gm-enlace" onClick={() => void releer()}>Volver a cargar</button>
+        </p>
+      )}
       {datos.cierres.length > 0 && (
         <ul className="gm-lista" data-plana="" aria-label="Cierres que vienen">
           {repartirCierres(datos.cierres, hoy).proximos.map((c) => {

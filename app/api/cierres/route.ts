@@ -33,12 +33,18 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null) as
-    { desde?: string; hasta?: string; motivo?: string } | null;
+    { desde?: string; hasta?: string; motivo?: string; studioId?: unknown } | null;
   if (!body?.desde || !body?.hasta || !FECHA.test(body.desde) || !FECHA.test(body.hasta)) {
     return NextResponse.json({ error: 'Faltan las fechas del cierre' }, { status: 400 });
   }
   if (body.hasta < body.desde) {
     return NextResponse.json({ error: 'La fecha de fin no puede ser anterior a la de inicio' }, { status: 400 });
+  }
+
+  // `studioId` no elige nada: es el estudio que tenía delante quien lo pide. Con dos sedes, la activa se puede haber
+  // cambiado en otro dispositivo, y esto cancelaría las clases de la que no es.
+  if (body.studioId !== undefined && body.studioId !== sesion.studioId) {
+    return NextResponse.json({ error: 'Has cambiado de estudio en otro dispositivo, así que no se ha cerrado nada. Vuelve a abrir esta pantalla.' }, { status: 409 });
   }
 
   const r = await aplicarCierreEstudio({

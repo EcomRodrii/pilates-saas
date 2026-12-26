@@ -19,6 +19,7 @@ import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { precioCorto } from '@/lib/planes/cifras-paquetes';
 import { NOMBRE_TIPO_PLAN } from '@/lib/planes/formulario';
 import type { TipoPlan } from '@/lib/types';
+import { formatFechaLarga } from '@/lib/utils';
 
 const TIPOS: Array<{ tipo: TipoPlan; chip: string; Icono: LucideIcon }> = [
   { tipo: 'MENSUAL', chip: 'Cuotas', Icono: Repeat },
@@ -117,9 +118,11 @@ function Catalogo() {
             <Dato que="Precio">{abierta.precio > 0 ? precioDe(abierta) : 'Sin precio'}</Dato>
             {abierta.matricula > 0 && <Dato que="Matrícula">{precioCorto(abierta.matricula)} la primera vez</Dato>}
             <Dato que="Incluye">{abierta.incluye}</Dato>
+            <Dato que="Clases">{abierta.clases.length ? abierta.clases.join(' · ') : 'Todas'}</Dato>
             {abierta.porSesion !== null && <Dato que="Por sesión">{precioCorto(abierta.porSesion)}</Dato>}
             <Dato que={abierta.tipo === 'MENSUAL' ? 'Renovación' : 'Caducidad'}>{abierta.caducidad}</Dato>
             <Dato que="La tienen">{clientesDe(abierta.clientes)}</Dato>
+            {abierta.ofertaHasta && <Dato que="Oferta hasta">{formatFechaLarga(abierta.ofertaHasta)}</Dato>}
             {abierta.esPrueba && <Dato que="Para">Solo primera visita</Dato>}
           </dl>
         )}

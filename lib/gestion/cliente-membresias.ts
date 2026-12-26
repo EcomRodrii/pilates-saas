@@ -24,9 +24,11 @@ export async function leerMembresias(s: SesionGestion): Promise<MembresiaGestion
  */
 export async function ponerALaVenta(s: SesionGestion, m: Pick<MembresiaGestion, 'id' | 'nombre'>, activo: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const { data, error } = await supabase.from('planes_tarifa').update({ activo }).eq('id', m.id).eq('studio_id', s.studioId).select('id');
+    const { data, error } = await supabase.from('planes_tarifa').update({ activo }).eq('id', m.id).eq('studio_id', s.studioId)
+      // Una archivada en el ordenador ya no sale en ninguna lista: no se puede volver a vender desde una que se quedó atrás.
+      .is('archivado_en', null).select('id');
     if (error) return { ok: false, error: mensajeDeFalloAlGuardar(error) };
-    if (!data.length) return { ok: false, error: 'No se ha guardado: tu usuario no puede cambiar las tarifas de este estudio.' };
+    if (!data.length) return { ok: false, error: 'No se ha guardado: esa tarifa ya no está o tu usuario no puede cambiarla.' };
   } catch (e) {
     return { ok: false, error: mensajeDeFalloAlGuardar(e) };
   }

@@ -107,7 +107,7 @@ test('cerrar el centro: dice qué pasa, pregunta, lo hace una vez, y se puede qu
   await expect(hoja.getByRole('status')).toBeVisible();
   const cierres = hoja.getByRole('list', { name: 'Cierres que vienen' });
   await expect(cierres.getByRole('listitem')).toHaveCount(1);
-  expect(registro.delEstudio).toEqual([{ que: 'cierres:POST', cuerpo: { desde: '2099-08-10', hasta: '2099-08-11', motivo: '' } }]);
+  expect(registro.delEstudio).toEqual([{ que: 'cierres:POST', cuerpo: { desde: '2099-08-10', hasta: '2099-08-11', motivo: '', studioId: 'studio-centro' } }]);
 
   await cierres.getByRole('button', { name: /^Quitar/ }).tap();
   await page.locator('dialog[open]').last().getByRole('button', { name: /^(Quitar|Sí)/ }).last().tap();
@@ -133,6 +133,9 @@ for (const [rol, vende] of [['PROPIETARIO', true], ['RECEPCION', true], ['MANAGE
     await verano.tap();
     const hoja = page.getByRole('dialog', { name: 'Bono de verano' });
     await expect(hoja).toContainText('Nadie la tiene');
+    // Lo que hay que saber antes de venderla.
+    await expect(hoja).toContainText('Mat · Reformer');
+    await expect(hoja).toContainText('31 ago 2099');
     const poner = hoja.getByRole('button', { name: 'Poner a la venta' });
     await expect(poner).toHaveCount(vende ? 1 : 0);
     if (vende) {

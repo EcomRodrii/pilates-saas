@@ -71,7 +71,7 @@ const miembro = (id: string, nombre: string, rol: string, extra: Record<string, 
 });
 const membresia = (id: string, nombre: string, tipo: string, precio: number, extra: Record<string, unknown> = {}) => ({
   id, nombre, tipo, precio, periodo: tipo === 'MENSUAL' ? 'mes' : null, incluye: tipo === 'MENSUAL' ? '2 clases por semana' : tipo === 'BONO' ? '10 sesiones' : '1 sesión',
-  caducidad: tipo === 'MENSUAL' ? 'Se renueva cada mes' : 'Caduca a los 60 días', porSesion: null, matricula: 0, esPrueba: false, activo: true, clientes: 0, ...extra,
+  caducidad: tipo === 'MENSUAL' ? 'Se renueva cada mes' : 'Caduca a los 60 días', porSesion: null, clases: [], ofertaHasta: null, matricula: 0, esPrueba: false, activo: true, clientes: 0, ...extra,
 });
 /** El estudio sembrado, como lo guarda la base: sus datos, su semana (0 = domingo) y sus cierres. */
 const FILA_ESTUDIO = { nombre: 'Pilates Centro', direccion: 'Calle Mayor 1', ciudad: 'Madrid', codigo_postal: '28001', telefono: '910000000', email: 'hola@example.com', sitio_web: null, cancelacion_clase_devuelve_bono: true };
@@ -121,7 +121,7 @@ export async function montar(page: Page, opciones: {
   const studioId = opciones.sobreElPanel?.studioId ?? STUDIO;
   let membresias = [
     membresia('p1', 'Cuota 2 días', 'MENSUAL', 79, { clientes: 12 }), membresia('p2', 'Bono 10 clases', 'BONO', 110.5, { clientes: 1, porSesion: 11.05 }),
-    membresia('p3', 'Bono de verano', 'BONO', 60, { activo: false }), membresia('p4', 'Clase suelta', 'PUNTUAL', 0, { activo: false }),
+    membresia('p3', 'Bono de verano', 'BONO', 60, { activo: false, clases: ['Mat', 'Reformer'], ofertaHasta: '2099-08-31' }), membresia('p4', 'Clase suelta', 'PUNTUAL', 0, { activo: false }),
   ];
   // El panel como está para todos: sin ninguna variable puesta.
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));

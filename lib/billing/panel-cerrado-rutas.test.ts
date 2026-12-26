@@ -176,6 +176,16 @@ test('membresías: las de la sede de la sesión, sin las archivadas y sin decir 
   }
 });
 
+test('cerrar unos días con otra sede delante no toca ninguna: ni la de la pantalla ni la activa', async () => {
+  for (const rol of ['PROPIETARIO', 'MANAGER'] as const) {
+    const db = preparar(AL_DIA);
+    comoEstudio({ userId: 'u-1', studioId: CENTRO, rol });
+    const r = await llamar('cierres', { desde: '2099-08-10', hasta: '2099-08-11', motivo: '', studioId: NORTE });
+    assert.equal(r.status, 409, rol);
+    assert.deepEqual(db.escrituras, [], rol);
+  }
+});
+
 test('un fallo de paso no cierra nada, igual que en el panel: sin leer el estudio o sin respuesta de Stripe', async () => {
   comoEstudio({ userId: 'u-1', studioId: CENTRO, rol: 'PROPIETARIO' });
   for (const ruta of ['gestion/negocio', 'acceso/decidir']) {
