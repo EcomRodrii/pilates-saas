@@ -279,7 +279,8 @@ export async function sinDesbordar(page: Page, donde: string, enCada?: (ancho: n
 
 /**
  * Los enlaces de la pantalla que no deberían estar: los que esta persona no puede abrir. Los de Manager y los de una dirección que
- * en el móvil es de Manager valen para todos, salvo los de quien lleva el estudio.
+ * en el móvil es de Manager valen para todos, salvo los de quien lleva el estudio. `/configuracion` a secas también: ahí están la
+ * cuenta y lo legal de cada uno, y lo del estudio solo se pinta a quien puede (manager-configuracion.spec.ts).
  */
 export async function enlacesQueSobran(page: Page, rol: Rol): Promise<string[]> {
   const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!).filter((h) => h.startsWith('/')));
@@ -287,7 +288,7 @@ export async function enlacesQueSobran(page: Page, rol: Rol): Promise<string[]> 
     const { pathname, searchParams } = new URL(h, 'https://admin.tentare.app');
     if (/^\/(manager|soporte|privacidad|terminos|ayuda)(\/|$)/.test(pathname)) return false;
     const enMovil = pantallaEnMovil(pathname, searchParams);
-    const deTodos = enMovil?.tipo === 'pintar' && !/\/(cobros|informes|equipo|membresias|ajustes)$/.test(enMovil.ruta);
+    const deTodos = enMovil?.tipo === 'pintar' && !/\/(cobros|informes|equipo|membresias)$/.test(enMovil.ruta);
     return !deTodos && !puedeVer(rol, pathname);
   });
 }

@@ -96,7 +96,8 @@ test('lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve p
   await expect(barra).toBeVisible();
   // La barra lleva a las direcciones del panel, no a otra parte.
   expect(await barra.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/dashboard', '/calendario', '/clientas', '/manager/mas']);
-  await expect(barra.getByRole('link', { name: 'Más' })).toHaveAttribute('aria-current', 'page');
+  // Marca de dónde se viene: a los mensajes se llega desde «Hoy».
+  await expect(barra.getByRole('link', { name: 'Hoy' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('aside[data-panel-menu]:visible'), 'el menú del ordenador').toHaveCount(0);
   await cabeDeLado(page, 'mensajes');
 
