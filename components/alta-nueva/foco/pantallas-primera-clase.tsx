@@ -34,9 +34,11 @@ const COMO_SE_VENDE: Record<Venta, string> = {
   cuota: 'Un precio al mes.',
 };
 
-function Campos({ clase, campo, id, rotulo, ayuda, valor, onCambio, ...resto }: Pick<PropsPregunta, 'clase' | 'id'> & {
+function Campos({ clase, campo, id, rotulo, ayuda, valor, onCambio, grande, ...resto }: Pick<PropsPregunta, 'clase' | 'id'> & {
   campo: Campo; rotulo: string; ayuda?: string; valor: string; onCambio: (v: string) => void;
-  maxLength?: number; placeholder?: string; autoComplete?: string; type?: string; step?: number; inputMode?: 'numeric'; className?: string;
+  maxLength?: number; placeholder?: string; autoComplete?: string; type?: string; step?: number; inputMode?: 'numeric';
+  /** Más grande que los demás. El panel deja en 16 px los campos al tacto, menos los que llevan `data-campo-grande`. */
+  grande?: boolean;
 }) {
   const mal = clase.ver(campo);
   const delServidor = clase.errorEn === campo;
@@ -44,7 +46,7 @@ function Campos({ clase, campo, id, rotulo, ayuda, valor, onCambio, ...resto }: 
     <div className="al-campo">
       <label htmlFor={id(campo)}>{rotulo}</label>
       <input
-        autoComplete="off" {...resto} id={id(campo)} className={`al-ent ${resto.className ?? ''}`} value={valor} onChange={e => onCambio(e.target.value)}
+        autoComplete="off" {...resto} id={id(campo)} className={`al-ent${grande ? ' al-gr' : ''}`} data-campo-grande={grande || undefined} value={valor} onChange={e => onCambio(e.target.value)}
         onBlur={() => clase.tocar(campo)} aria-invalid={!!mal || delServidor} aria-describedby={`${id(campo)}-e ${id(campo)}-s${ayuda ? ` ${id(campo)}-a` : ''}`}
       />
       <Aviso id={`${id(campo)}-e`} error={mal} />
@@ -113,7 +115,7 @@ export function PreguntaCuando({ clase, paso, id, onAtras, onSeguir }: PropsPreg
         {!malDia && clase.errorEn !== 'fecha' && <p className="al-pista">{elegido?.etiqueta}</p>}
       </div>
       <Campos
-        clase={clase} id={id} campo="hora" rotulo="Hora" valor={form.hora} onCambio={hora => clase.cambiar({ hora })} type="time" step={300} className="al-gr"
+        clase={clase} id={id} campo="hora" rotulo="Hora" valor={form.hora} onCambio={hora => clase.cambiar({ hora })} type="time" step={300} grande
         ayuda={fin && fin !== '23:59' ? `Termina a las ${horaCorta(fin)}.` : undefined}
       />
       <Interruptor titulo="Repetir cada semana" activo={form.semanal} onCambio={semanal => clase.cambiar({ semanal })}>
@@ -202,7 +204,7 @@ export function PreguntaPrecio({ clase, paso, id, onAtras, onSeguir }: PropsPreg
             <label htmlFor={id('precio')}>{venta.etiquetaPrecio}</label>
             <div className="al-precio">
               <input
-                id={id('precio')} className="al-ent" inputMode="decimal" autoComplete="off" placeholder="Ej. 20,00" value={form.precio}
+                id={id('precio')} className="al-ent" data-campo-grande inputMode="decimal" autoComplete="off" placeholder="Ej. 20,00" value={form.precio}
                 onChange={e => clase.cambiar({ precio: e.target.value })} onBlur={() => clase.tocar('precio')} aria-invalid={mal || clase.errorEn === 'precio'} aria-describedby={`${id('precio-m')} ${id('precio')}-s`}
               />
               <span aria-hidden>€</span>

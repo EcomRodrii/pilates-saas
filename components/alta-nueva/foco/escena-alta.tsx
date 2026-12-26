@@ -258,7 +258,7 @@ function Calendario({ fuera, datos }: { fuera: boolean; datos: DatosEscena }) {
   const lunes = clase ? lunesDe(clase.fecha) : null;
   const conHora = !!clase && /^\d{2}:\d{2}$/.test(clase.hora);
   return (
-    <div className={`al-sem${fuera ? ' al-fuera' : ''}`}>
+    <div className={`al-sem${fuera ? ' al-fuera' : ''}${dias ? '' : ' al-sin-horas'}`}>
       <div><b>Tu calendario</b><span>{conHora ? `${clase.semanal ? `Cada ${nombreDelDia(clase.fecha)}` : cuando(clase).split(',')[0]}, ${horaCorta(clase.hora)}` : franja ? `${horaCorta(franja.apertura)} – ${horaCorta(franja.cierre)}` : ''}</span></div>
       <div className="al-cols"><span />{DIAS_ALTA.map((d, i) => <span key={d.nombre} className="al-dl">{d.letra}{lunes && <b>{Number(masDias(lunes, i).slice(8))}</b>}</span>)}</div>
       <div className="al-cols">

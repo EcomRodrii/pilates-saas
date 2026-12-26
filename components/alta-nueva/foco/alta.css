@@ -431,6 +431,8 @@
 .al-cols + .al-cols { margin-top: 4px; }
 .al-dl { text-align: center; font-size: 10.5px; font-weight: 500; color: #606060; }
 .al-col { position: relative; height: 150px; overflow: clip; border-radius: 8px; background: repeating-linear-gradient(135deg, #f2f2f2 0 4px, #f9f9f9 4px 8px); transition: height 640ms var(--al-firme); }
+/* Un estudio que no ha dicho su horario: las rayas son «cerrado», y aquí no se sabe. */
+.al-sin-horas .al-col { background: #f5f5f5; }
 .al-col i { position: absolute; left: 0; right: 0; border-radius: 8px; background: #DCE7EC; box-shadow: inset 0 2px 0 #3E6A82; transition: top 640ms var(--al-muelle), height 640ms var(--al-muelle), opacity 260ms; }
 .al-es-grande .al-col { height: 430px; }
 .al-dl b { display: block; font-size: 13px; line-height: 16px; color: #101010; }
@@ -464,6 +466,10 @@
   .al-btn { min-height: 44px; font-size: 14.5px; }
   .al-redondo { width: 44px; }
   .al-nav { position: static; margin: 4px 0 0; padding: 0; background: none; }
+  /* «¡Listo!» entero en un iPad tumbado, con su botón de abajo a la vista. */
+  .al-hecha.al-con-enlace { padding-top: 4px; gap: 14px; }
+  .al-con-enlace .al-bola { width: 76px; height: 76px; }
+  .al-reparte > * { padding-inline: 10px; }
   .al-col, .al-es-grande .al-col { height: 264px; }
   .al-sem { width: 356px; align-self: center; }
   .al-engrande { display: none; }

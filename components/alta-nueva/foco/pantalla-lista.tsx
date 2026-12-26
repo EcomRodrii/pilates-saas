@@ -28,7 +28,7 @@ export function PantallaLista({ paso, app, slug, nombreEstudio, nombreClase, cor
 }) {
   return (
     <Pantalla paso={paso} onSeguir={onSeguir}>
-      <div className="al-hecha al-gran">
+      <div className="al-hecha al-gran al-con-enlace">
         <CheckVerde />
         <div>
           <Titulo
