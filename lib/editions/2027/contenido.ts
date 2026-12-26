@@ -280,7 +280,7 @@ export const CAPITULOS_2027: Capitulo[] = [
       {
         id: 'constancia',
         titulo: 'La constancia, por fin a la vista',
-        texto: 'Cada clase a la que va suma: a su nivel —con títulos que se desbloquean, como «Sunday Reset» o «In My Era»—, a su objetivo personal y al reto de constancia del mes. Venir se convierte en un hábito que se ve.',
+        texto: 'Cada clase a la que va suma: a su nivel (con títulos que se desbloquean, como «Sunday Reset» o «In My Era»), a su objetivo personal y al reto de constancia del mes. Venir se convierte en un hábito que se ve.',
         disponibilidad: { tipo: 'todos' },
         en: ['iphone', 'app-web'],
         nota: 'Cuenta la asistencia registrada. La clasificación del reto es voluntaria, para mayores de 18 y a partir de ocho personas apuntadas; la apagas con «Amigas en la app». El objetivo personal va dentro de «Tu progreso», que puedes quitar del Inicio.',
@@ -613,7 +613,7 @@ export const CAPITULOS_2027: Capitulo[] = [
       {
         id: 'apps-e-integraciones',
         titulo: 'Apps e integraciones, en un solo sitio',
-        texto: 'Los complementos, las conexiones —Stripe, WhatsApp, Google Calendar, Zoom y más— y la API, para todos los estudios.',
+        texto: 'Los complementos, las conexiones (Stripe, WhatsApp, Google Calendar, Zoom y más) y la API, para todos los estudios.',
         disponibilidad: { tipo: 'todos' },
         en: ['panel'],
         ayuda: 'integraciones/integraciones-disponibles',
