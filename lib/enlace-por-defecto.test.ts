@@ -168,6 +168,8 @@ const PANTALLAS_CON_ENLACE_PARA_ALUMNAS = [
   'components/guia/primeros-pasos-tarjeta.tsx',
   'components/onboarding/listo-para-reservar.tsx',
   'components/onboarding/estudio-listo.tsx',
+  'components/onboarding/use-app-lista.ts',
+  'components/alta-nueva/foco/pantalla-lista.tsx',
   'components/dashboard/resumen-nuevo.tsx',
   'components/dashboard/onboarding-checklist.tsx',
   'components/dashboard/apertura-suave.tsx',
@@ -198,7 +200,7 @@ test('ninguna pantalla que da el enlace para los clientes da la página de reser
 });
 
 test('«Comparte el enlace de tu app» y «¡Listo!» comparten la app y su QR', () => {
-  for (const f of ['components/guia/compartir-enlace.tsx', 'components/onboarding/listo-para-reservar.tsx', 'components/onboarding/estudio-listo.tsx']) {
+  for (const f of ['components/guia/compartir-enlace.tsx', 'components/onboarding/listo-para-reservar.tsx', 'components/onboarding/estudio-listo.tsx', 'components/alta-nueva/foco/pantalla-lista.tsx']) {
     const codigo = sinComentarios(leer(f));
     assert.match(codigo, /rutaApp\(/, f);
     assert.match(codigo, /destino="app"/, `${f}: el QR es el de la app`);
@@ -206,9 +208,11 @@ test('«Comparte el enlace de tu app» y «¡Listo!» comparten la app y su QR',
 });
 
 test('«¡Listo!» enseña la app REAL en el móvil (el marco de solo mirar), no la página de reservas en un iframe', () => {
-  const codigo = sinComentarios(leer('components/onboarding/listo-para-reservar.tsx'));
-  assert.match(codigo, /<AppEnVivo/);
-  assert.doesNotMatch(codigo, /<iframe/);
+  for (const f of ['components/onboarding/listo-para-reservar.tsx', 'components/alta-nueva/foco/primera-clase-foco.tsx']) {
+    const codigo = sinComentarios(leer(f));
+    assert.match(codigo, /<AppEnVivo/, f);
+    assert.doesNotMatch(codigo, /<iframe/, f);
+  }
 });
 
 test('Configuración › Dirección y enlaces: la app va primero y la página de reservas se dice «para tu web»', () => {

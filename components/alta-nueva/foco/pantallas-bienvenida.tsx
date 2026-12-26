@@ -10,7 +10,7 @@
 // orden van, en bienvenida-foco.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { PALETAS_CON_DE_SERIE, paletaDeColor } from '@/lib/apariencia/paletas';
 import { ORIGENES, PROGRAMAS, deSuPrograma, ordenDeVias, primerosPasosConLoSuyo, viaRecomendada, type Via } from '@/lib/alta/bienvenida-nueva';
 import {
@@ -24,17 +24,11 @@ import { uid } from '@/lib/utils';
 import { AVISO_CANARIAS } from '../zona-horaria-fija';
 import { descargarPlantilla, type useAyuda, type useCuando, type useDonde, type useImportar, type useMarca } from '../logica-pasos';
 import { enElEje, horaCorta, Logo } from './escena-alta';
-import { Atras, casilla, CheckVerde, ErrorAlta, flechas, IconoOk, Seguir, Titulo } from './piezas-alta';
-import { Aviso } from './registro';
+import { Atras, Aviso, casilla, CheckVerde, ErrorAlta, flechas, IconoOk, Pantalla, Seguir, Titulo } from './piezas-alta';
 import type { Paso } from './use-paso';
 
 /** Lo que recibe cada pantalla: cómo entra y si se está saliendo al panel (entonces no se toca nada más). */
 interface Comun { paso: Paso; saliendo: boolean }
-
-function Pantalla({ paso, onSeguir, children }: { paso: Paso; onSeguir: () => void; children: ReactNode }) {
-  const enviar = (e: FormEvent) => { e.preventDefault(); onSeguir(); };
-  return <form className={`al-paso${paso.fase ? ` al-${paso.fase}` : ''}`} noValidate onSubmit={enviar}>{children}</form>;
-}
 
 // ── Estudio ──────────────────────────────────────────────────────────────────
 

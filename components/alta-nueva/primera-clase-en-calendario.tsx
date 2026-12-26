@@ -30,9 +30,10 @@ import { ListoParaReservar } from '@/components/onboarding/listo-para-reservar';
 import { useStudio } from '@/lib/studio-context';
 import { anfitrionPortal } from '@/lib/panel-portal';
 import { recargarEstadoAlta } from '@/lib/alta/estado-cliente';
-import { PrimeraClase, type PrimeraClasePublicada } from './primera-clase';
+import { PrimeraClase } from './primera-clase';
+import type { PrimeraClasePublicada } from './use-primera-clase';
+import { PrimeraClaseFoco } from './foco/primera-clase-foco';
 import { WhatsAppPersona } from './piezas';
-import { MarcoFoco } from './marco-foco';
 import { useOnboardingNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 
 export function PrimeraClaseEnCalendario({ onCerrar, onCreada }: {
@@ -43,18 +44,30 @@ export function PrimeraClaseEnCalendario({ onCerrar, onCreada }: {
   const { studio } = useStudio();
   const router = useRouter();
   const [publicada, setPublicada] = useState<PrimeraClasePublicada | null>(null);
-  // Onboarding al estilo Shopify (`ONBOARDING_NUEVO`): una pregunta por pantalla; sin él, el formulario de siempre.
+  // `ONBOARDING_NUEVO` (encendido para todos): la continuación del alta, una pregunta por pantalla, con su propio
+  // «¡Listo!». Sin él, el formulario de siempre.
   const foco = useOnboardingNuevo();
 
-  // Escape cierra el formulario (el «¡Listo!» lo hace por su cuenta).
+  // Escape cierra el formulario (el «¡Listo!» y la piel nueva lo hacen por su cuenta).
   useEffect(() => {
-    if (publicada) return;
+    if (publicada || foco) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCerrar(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [publicada, onCerrar]);
+  }, [publicada, foco, onCerrar]);
 
   if (!studio) return null;
+
+  const alPanel = () => { onCerrar(); router.push('/dashboard'); };
+
+  if (foco) {
+    return createPortal(
+      <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#0a0a0a]" data-testid="primera-clase-en-calendario">
+        <PrimeraClaseFoco studio={studio} onCerrar={onCerrar} onPublicada={() => { onCreada(); recargarEstadoAlta(); }} onTerminar={alPanel} />
+      </div>,
+      anfitrionPortal(),
+    );
+  }
 
   if (publicada && studio.slug) {
     return (
@@ -67,31 +80,8 @@ export function PrimeraClaseEnCalendario({ onCerrar, onCreada }: {
         correoEnviado={publicada.correo}
         conQr
         textoSeguir="Ir a mi panel"
-        onSeguir={() => { onCerrar(); router.push('/dashboard'); }}
+        onSeguir={alPanel}
       />
-    );
-  }
-
-  if (foco) {
-    return createPortal(
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-[color:var(--t-ink-950)]" data-testid="primera-clase-en-calendario">
-        <MarcoFoco
-          etiqueta="Tu primera clase"
-          dialogo
-          claveHoja="primera-clase"
-          onSalir={onCerrar}
-          textoSalir={{ corto: 'Cerrar', largo: 'Cerrar sin crear la clase' }}
-          nombreEstudio={studio.nombre}
-        >
-          <PrimeraClase
-            studio={studio}
-            enCalendario
-            onAtras={onCerrar}
-            onPublicada={r => { setPublicada(r); onCreada(); recargarEstadoAlta(); }}
-          />
-        </MarcoFoco>
-      </div>,
-      anfitrionPortal(),
     );
   }
 

@@ -1,7 +1,7 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// El marco del alta, el mismo de «Crea tu estudio» a «Tu sala»: cabecera, línea
+// El marco del alta, el mismo de «Crea tu estudio» a «¡Listo!» de la primera clase: cabecera, línea
 // de horario con los cinco pasos, la app del estudio montándose y la hoja blanca
 // con la pregunta. Los estilos, en alta.css.
 //
@@ -26,19 +26,28 @@ const HOJA_MS = 620;
 
 export type SalidaAlta =
   | { label: string; href: string }
-  | { label: string; onClick: () => void; disabled?: boolean };
+  /** `largo`: lo mismo dicho entero, para quien no ve la pantalla. */
+  | { label: string; largo?: string; onClick: () => void; disabled?: boolean };
 
 export interface PropsMarcoAlta {
   /** Identifica la pantalla: al cambiar, la hoja vuelve arriba. */
   pantalla: string;
   paso: Paso;
-  /** En cuál de los cinco pasos va (0–4); 5 = terminado, la línea en verde. */
+  /** Los pasos de la línea. Sin decir nada, los del alta. */
+  pasos?: readonly string[];
+  /** Para qué son esos pasos, para quien no ve la línea. */
+  etiquetaPasos?: string;
+  /** Si se abre por encima de una pantalla del panel: es un diálogo con este nombre, y la página ya tiene su `<main>`. */
+  dialogo?: string;
+  /** En cuál de los pasos va (desde 0); el siguiente al último = terminado, la línea en verde. */
   indice: number;
   /** Cuánto lleva contestado de ese paso (0–1). */
   parte?: number;
   /** El color del estudio, en cuanto lo elige; sin él, la luz de Tentare. */
   suColor?: string | null;
   escena: ReactNode;
+  /** La app de al lado es la de verdad y se puede tocar, no un dibujo. */
+  escenaViva?: boolean;
   salida?: SalidaAlta;
   mensajeWhatsApp: string;
   /** El final, justo antes de las felicidades: la app con su color. En el móvil la hoja «baja» para verla entera; en escritorio ya está al lado. */
@@ -49,11 +58,12 @@ export interface PropsMarcoAlta {
 }
 
 export function MarcoAlta({
-  pantalla, paso, indice, parte = 0, suColor = null, escena, salida, mensajeWhatsApp, desvela = '', fiesta, screen, children,
+  pantalla, paso, pasos = PASOS_DEL_ALTA, etiquetaPasos = 'Pasos para crear tu estudio', dialogo, indice, parte = 0, suColor = null,
+  escena, escenaViva = false, salida, mensajeWhatsApp, desvela = '', fiesta, screen, children,
 }: PropsMarcoAlta) {
   const raiz = useRef<HTMLDivElement>(null);
   const caja = useRef<HTMLDivElement>(null);
-  const hoja = useRef<HTMLElement>(null);
+  const hoja = useRef<HTMLDivElement>(null);
   const dentro = useRef<HTMLDivElement>(null);
   // Guarda EN QUÉ pantalla se pidió ver la app en grande: al pasar a otra, deja de valer solo.
   const [grandeEn, setGrandeEn] = useState<string | null>(null);
@@ -108,9 +118,10 @@ export function MarcoAlta({
     return () => mira.disconnect();
   }, []);
 
-  const terminado = indice >= PASOS_DEL_ALTA.length;
-  const avance = `${Math.max(1.5, (Math.min(indice, 5) + (terminado ? 0 : parte)) / 5 * 100).toFixed(1)}%`;
+  const terminado = indice >= pasos.length;
+  const avance = `${Math.max(1.5, (Math.min(indice, pasos.length) + (terminado ? 0 : parte)) / pasos.length * 100).toFixed(1)}%`;
   const par = paso.vuelta % 2 ? 'a' : 'b';
+  const Hoja = dialogo ? 'div' : 'main';
 
   return (
     <div
@@ -119,6 +130,7 @@ export function MarcoAlta({
       style={{ '--al-dir': paso.dir } as CSSProperties}
       data-screen={screen}
       data-onboarding-nuevo=""
+      {...(dialogo ? { role: 'dialog', 'aria-modal': true, 'aria-label': dialogo } : null)}
     >
       <div className="al-marco">
         <div className="al-luz al-luz-tentare" style={{ opacity: suColor ? 0 : 0.36 }} aria-hidden />
@@ -136,10 +148,10 @@ export function MarcoAlta({
           </a>
           {salida && ('href' in salida
             ? <Link className="al-vidrio" href={salida.href}>{salida.label}</Link>
-            : <button type="button" className="al-vidrio" onClick={salida.onClick} disabled={salida.disabled}>{salida.label}</button>)}
+            : <button type="button" className="al-vidrio" onClick={salida.onClick} disabled={salida.disabled} aria-label={salida.largo}>{salida.label}</button>)}
         </header>
 
-        <nav className="al-linea" aria-label="Pasos para crear tu estudio">
+        <nav className="al-linea" aria-label={etiquetaPasos}>
           <div className={`al-via${terminado ? ' al-toda' : ''}`} aria-hidden>
             <i className="al-hecho" style={{ width: avance }} />
             <i className="al-ahora" style={{ left: avance }}>
@@ -147,7 +159,7 @@ export function MarcoAlta({
             </i>
           </div>
           <ol className="al-nombres">
-            {PASOS_DEL_ALTA.map((nombre, i) => (
+            {pasos.map((nombre, i) => (
               <li key={nombre} data-estado={i < indice ? 'hecho' : i === indice ? 'ahora' : undefined} aria-current={i === indice ? 'step' : undefined}>
                 {nombre}{i < indice && <span className="sr-only"> (hecho)</span>}
               </li>
@@ -156,7 +168,7 @@ export function MarcoAlta({
         </nav>
 
         <div className="al-cuerpo">
-          <div className="al-escena" aria-hidden>{escena}</div>
+          <div className={`al-escena${escenaViva ? ' al-viva' : ''}`} aria-hidden={!escenaViva}>{escena}</div>
           <div className="al-caja" ref={caja}>
             <button type="button" className="al-vidrio al-engrande" onClick={() => setGrandeEn(grande ? null : pantalla)}>
               {grande ? 'Volver' : 'Ver en grande'}
@@ -164,12 +176,12 @@ export function MarcoAlta({
             {fiesta}
             {/* Mientras la pantalla se va ya no se contesta por ella, tampoco con Intro (el navegador lo
                 convierte en un clic del botón). El ratón, además, espera a que asiente la que llega (`data-quieta`). */}
-            <main
+            <Hoja
               className="al-hoja" ref={hoja} inert={grande} data-quieta={paso.fase === 'sale' || paso.asentando || undefined}
               onClickCapture={e => { if (paso.fase === 'sale') { e.preventDefault(); e.stopPropagation(); } }}
             >
               <div className="al-dentro" ref={dentro}>{children}</div>
-            </main>
+            </Hoja>
           </div>
         </div>
       </div>

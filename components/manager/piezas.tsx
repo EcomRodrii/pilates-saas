@@ -5,14 +5,14 @@
 // Colores, sombras y tiempos: los del panel (Polaris 2, `app/estilos/panel-sistema.css`). Las hojas, en hojas.tsx.
 
 import { useParams } from 'next/navigation';
-import { useLayoutEffect, useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 import { etiquetaDia } from '@/lib/student/formato';
 import { enCurso } from '@/lib/gestion/agenda-reglas';
 import { iniciales } from '@/lib/mensajeria/presentacion';
 import Link, { useRouter } from './enlace';
-import { MenuDelTitulo } from './hojas';
+import { MenuDelTitulo, primerCampo } from './hojas';
 import { adelantar, EMPUJE, FUNDIDO, loSabido, vieneDeVuelta, volver } from './recorrido';
 import type { Pestana } from './pestanas';
 import type { ClaseGestion } from '@/lib/gestion/cliente';
@@ -154,16 +154,15 @@ export function Datos({ children }: { children: Array<ReactNode> }) {
 /** El campo de buscar. Al escribir sale una ✕ que lo vacía y lo suelta. */
 export function Buscador({ valor, alCambiar, etiqueta, primero }: {
   valor: string; alCambiar: (texto: string) => void; etiqueta: string;
-  /** Dentro de una hoja: al abrirla, el foco va al campo (`showModal` mira el atributo, que React no escribe). */
+  /** Dentro de una hoja: al abrirla, el foco va al campo. */
   primero?: boolean;
 }) {
   const campo = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => { if (primero) campo.current?.setAttribute('autofocus', ''); }, [primero]);
   return (
     <div className="gm-buscador" data-lleno={valor ? '' : undefined}>
       <label className="gm-buscar">
         <Search aria-hidden size={18} />
-        <input ref={campo} type="search" enterKeyHint="search" value={valor} onChange={(e) => alCambiar(e.target.value)} placeholder="Buscar" aria-label={etiqueta} autoComplete="off" />
+        <input ref={campo} {...primerCampo(primero)} type="search" enterKeyHint="search" value={valor} onChange={(e) => alCambiar(e.target.value)} placeholder="Buscar" aria-label={etiqueta} autoComplete="off" />
       </label>
       <button
         type="button"

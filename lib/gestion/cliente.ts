@@ -12,7 +12,6 @@
 // cliente del portal, y dos clientes de auth leyendo la misma URL ya dieron un fallo de acceso
 // intermitente (ver `lib/auth/rutas-retorno-auth-staff.ts`).
 
-import { isAuthRetryableFetchError } from '@supabase/auth-js';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/db/supabase';
 import { mensajeSeguro } from '@/lib/errores';
@@ -28,6 +27,7 @@ import type { EstadoContratada } from '@/lib/membresias/contratadas';
 import { vaciarCache } from '@/lib/gestion/cache-lectura';
 import { pedirSinExpulsar, sesionViva } from '@/lib/gestion/respuesta-401';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
+import { leerGuardada, noContesta } from '@/lib/gestion/sesion-guardada';
 
 export type { ClaseGestion };
 
@@ -57,14 +57,11 @@ export class ErrorGestion extends Error {
 const SESION_CADUCADA = 'Tu sesión ha caducado. Vuelve a entrar.';
 const SIN_RED_AL_MARCAR = 'Sin conexión: no se ha guardado.';
 
-/**
- * La sesión de este dispositivo. ⚠️ Con el token caducado y sin red, auth contesta `null` aunque siga guardada y valga
- * (como en `lib/auth-context.tsx`): eso no es «sin sesión», y mandar a entrar otra vez sería echar a quien está dentro.
- */
+/** La sesión de este dispositivo; `null`, si de verdad no hay. Si ahora no se puede saber, es como no tener red. */
 export async function leerSesionGuardada(): Promise<Session | null> {
-  const { data: { session }, error } = await supabase.auth.getSession();
-  if (!session && isAuthRetryableFetchError(error)) throw new ErrorGestion('sin-red');
-  return session;
+  const leida = await leerGuardada(supabase.auth);
+  if (leida === 'no-se-sabe') throw new ErrorGestion('sin-red');
+  return leida;
 }
 
 /** El servidor acaba de contestar que el estudio está cerrado: `use-bloqueo.ts` lo comprueba ya, sin esperar a su hora. */
@@ -92,8 +89,7 @@ async function quienDiceAuth(): Promise<'alguien' | 'nadie' | 'no-contesta'> {
   try {
     const { data: { user }, error } = await supabase.auth.getUser();
     if (user) return 'alguien';
-    const estado = error?.status ?? 0;
-    return isAuthRetryableFetchError(error) || estado === 429 || estado >= 500 ? 'no-contesta' : 'nadie';
+    return noContesta(error) ? 'no-contesta' : 'nadie';
   } catch {
     return 'no-contesta';
   }
