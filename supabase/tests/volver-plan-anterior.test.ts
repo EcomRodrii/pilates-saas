@@ -247,3 +247,17 @@ test('con la renovación en vuelo y el periodo terminado, se espera', async () =
     assert.equal((await volver(c.studioId, c.recibo)).data.motivo, 'cobro_en_curso');
   });
 });
+
+test('con la renovación por confirmar (3DS) y el periodo terminado, se espera', async () => {
+  await montar(async (c) => {
+    await fallar(c.recibo);
+    const { data: base } = await admin.from('recibos').select('*').eq('id', c.recibo).single();
+    const { error } = await admin.from('recibos').insert({
+      ...(base as Record<string, unknown>), id: id('rec-renov'), estado: 'PENDIENTE', concepto: 'Renovación', es_renovacion: true,
+      confirmacion_pendiente_desde: new Date().toISOString(),
+    });
+    assert.ok(!error, error?.message);
+    await admin.from('suscripciones').update({ fecha_fin: dia(-1) }).eq('id', `sus-camb-${c.actual}`);
+    assert.equal((await volver(c.studioId, c.recibo)).data.motivo, 'cobro_en_curso');
+  });
+});

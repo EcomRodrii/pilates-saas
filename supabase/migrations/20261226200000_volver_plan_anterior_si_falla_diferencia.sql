@@ -224,7 +224,8 @@ begin
     end if;
     -- Con un cobro abierto todavía puede pagar: no es definitivo.
     if v_rec.checkout_session_id is not null or v_rec.cobro_off_session_clave is not null
-       or v_rec.cobro_mostrador_pi is not null or v_rec.cobro_mostrador_checkout_session_id is not null then
+       or v_rec.cobro_mostrador_pi is not null or v_rec.cobro_mostrador_checkout_session_id is not null
+       or v_rec.confirmacion_pendiente_desde is not null then
       return jsonb_build_object('vuelto', false, 'motivo', 'cobro_en_curso');
     end if;
     if v_viva.estado not in ('ACTIVA', 'PAUSADA') or v_ant.estado <> 'CANCELADA' then
@@ -240,7 +241,7 @@ begin
                 where studio_id = p_studio_id and suscripcion_id = v_viva.id and id <> v_rec.id and estado <> 'ANULADO'
                   and (estado = 'EN_CURSO' or (estado in ('PENDIENTE', 'FALLIDO') and (checkout_session_id is not null
                        or cobro_off_session_clave is not null or cobro_mostrador_pi is not null
-                       or cobro_mostrador_checkout_session_id is not null)))) then
+                       or cobro_mostrador_checkout_session_id is not null or confirmacion_pendiente_desde is not null)))) then
       return jsonb_build_object('vuelto', false, 'motivo', 'cobro_en_curso');
     end if;
     if v_viva.fecha_fin is null or v_viva.fecha_fin::date < public.hoy_estudio() then
