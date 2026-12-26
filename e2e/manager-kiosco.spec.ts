@@ -350,10 +350,12 @@ for (const loSabe of [false, true]) test(`sin red${loSabe ? ' (y el dispositivo 
   await sinRedYCaducada(page);
   if (loSabe) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
   await page.reload();
-  // El botón y no «Enseña tu QR»: con un QR delante y sin red, la puerta puede estar ya diciendo «Pasa por recepción».
+  // El botón y no «Enseña tu QR»: si el dispositivo sabe que no hay red, la puerta ya dice «Pasa por recepción».
   await expect(page.getByRole('button', { name: 'Salir del kiosco' })).toBeVisible({ timeout: 90_000 });
   expect(page.url()).not.toContain('/login');
+  if (loSabe) await expect(page.getByText('Ahora no hay conexión.', { exact: true })).toBeVisible();
   expect(await kioscoPuesto(page)).toBe(true);
+  expect(await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY)).not.toBeNull();
   await page.evaluate(() => sessionStorage.setItem('e2e-sin-sesion', '1')); // la siembra no la vuelve a poner
 
   await page.getByRole('button', { name: 'Salir del kiosco' }).tap();
