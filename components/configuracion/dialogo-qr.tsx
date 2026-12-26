@@ -200,7 +200,7 @@ function BloqueDescarga({ titulo, detalle, children }: { titulo: string; detalle
 
 type Descarga = 'cartel-pdf' | 'cartel-png' | 'codigo-png' | 'codigo-svg';
 
-export function BotonQr({ destino, url, slug, estudio, nombreEnlace, onDescargado }: {
+export function BotonQr({ destino, url, slug, estudio, nombreEnlace, onDescargado, claseBoton }: {
   destino: DestinoQr;
   url: string;
   slug: string;
@@ -209,6 +209,8 @@ export function BotonQr({ destino, url, slug, estudio, nombreEnlace, onDescargad
   nombreEnlace: string;
   /** Tras preparar y descargar un archivo (el embudo del alta lo cuenta como compartido). */
   onDescargado?: () => void;
+  /** El botón que lo abre, donde no valen los del panel (el alta lleva los suyos). */
+  claseBoton?: string;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [marca, setMarca] = useState<Marca | null>(null);
@@ -314,7 +316,7 @@ export function BotonQr({ destino, url, slug, estudio, nombreEnlace, onDescargad
 
   return (
     <>
-      <button type="button" onClick={abrir} className={cn(btnSecondary, 'inline-flex items-center gap-1.5')}>
+      <button type="button" onClick={abrir} className={claseBoton ?? cn(btnSecondary, 'inline-flex items-center gap-1.5')}>
         <QrCode size={14} aria-hidden /> Código QR
       </button>
       <Dialog open={abierto} onOpenChange={setAbierto}>

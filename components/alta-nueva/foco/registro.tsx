@@ -15,7 +15,7 @@ import type { FormEvent, ReactNode, RefObject } from 'react';
 import { puertaDeLaBienvenida } from '@/lib/alta/puerta-bienvenida';
 import type { DireccionResuelta } from '@/lib/alta/direccion';
 import { MAX_NOMBRE, type CampoRegistro, type DatosRegistro } from '@/lib/alta/registro';
-import { CheckVerde, flechas, IconoOk, Titulo } from './piezas-alta';
+import { Aviso, CheckVerde, flechas, IconoOk, Titulo } from './piezas-alta';
 import type { Paso } from './use-paso';
 
 const clasePaso = (p: Paso) => `al-paso${p.fase ? ` al-${p.fase}` : ''}`;
@@ -187,11 +187,6 @@ export function PantallaCuenta({
 /** Si el JavaScript no llega (mala red), el botón se quedaría mudo: a los 15 s se dice. */
 export function AvisoTarda() {
   return <p className="al-tarda">La página está tardando. Si no responde, <a href="">recárgala</a>.</p>;
-}
-
-/** El aviso de un campo: el contenedor está siempre, o un lector de pantalla no lo anuncia. */
-export function Aviso({ id, error }: { id: string; error?: string }) {
-  return <div className="al-vivo" id={id} aria-live="polite">{error && <p className="al-pista al-err al-despl">{error}</p>}</div>;
 }
 
 export function PantallaCodigo({ paso, email, onCambiarEmail, error, reintentando, onReintentar, captcha, children }: {

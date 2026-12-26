@@ -5,17 +5,39 @@
 // nombre, su color, su logo, su sitio) y, mientras se elige el horario, «Tu
 // calendario». Es un dibujo de la app, no la app: en la cuenta todavía no hay
 // estudio que enseñar y aquí tiene que responder a cada tecla sin cargar nada.
-// Lo que el estudio aún no tiene lo dice («Ejemplo», «Aquí irán tus clases»).
+// Lo que el estudio aún no tiene lo dice («Ejemplo», «Aquí irán tus clases»); con
+// `datos.clase` (la primera clase, mientras se escribe) enseña esa.
 //
 // Va siempre dentro de un `aria-hidden`: no hay nada aquí que no diga la hoja.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState } from 'react';
 import { DIAS_ALTA, aHoraCorta } from '@/lib/alta/tu-estudio';
+import { nombreDelDia, type TipoPrimeraClase } from '@/lib/alta/primera-clase';
 import { contrasteDeBotones, PALETAS_CON_DE_SERIE } from '@/lib/apariencia/paletas';
 import { hoyEnEstudio, masDias } from '@/lib/utils';
 
-export type VistaEscena = 'inicio' | 'lugar' | 'clases' | 'semana';
+/** `ficha`: la pantalla de una clase, con su precio. */
+export type VistaEscena = 'inicio' | 'lugar' | 'clases' | 'semana' | 'ficha';
+
+export interface ClaseEscena {
+  tipo: TipoPrimeraClase;
+  nombre: string;
+  /** YYYY-MM-DD y HH:MM, en hora del estudio. */
+  fecha: string;
+  hora: string;
+  duracion: number;
+  semanal: boolean;
+  quien: string;
+  sala: string;
+  plazas: number;
+  /** «Clase suelta», «Gratis»… */
+  tarifa: string;
+  /** Ya escrito («20,00 €»), o nada si todavía no lo hay. */
+  precio: string | null;
+  /** «Se paga en el estudio», «Con tarjeta al reservar»… */
+  pago: string;
+}
 
 export interface DatosEscena {
   nombre: string;
@@ -30,9 +52,13 @@ export interface DatosEscena {
   resumen?: string;
   sala?: string;
   plazas?: number;
+  clase?: ClaseEscena;
 }
 
 const COLOR_DE_SERIE = PALETAS_CON_DE_SERIE[0].color;
+
+/** ¿Ha elegido color, o lleva el de serie? */
+export const esSuColor = (c: string | null | undefined): c is string => !!c && c.toLowerCase() !== COLOR_DE_SERIE.toLowerCase();
 
 /** El eje del calendario: de 6:00 a 23:00. */
 const INICIO = 6 * 60;
@@ -50,6 +76,13 @@ export function enElEje(f: { apertura: string; cierre: string }): { desde: numbe
 export function horaCorta(h: string): string {
   return aHoraCorta(h).replace(/^0/, '');
 }
+
+const lunesDe = (fecha: string) => masDias(fecha, -((new Date(`${fecha}T12:00:00Z`).getUTCDay() + 6) % 7));
+const cuando = (c: ClaseEscena) => {
+  const dia = nombreDelDia(c.fecha);
+  return [`${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${Number(c.fecha.slice(8))}`, horaCorta(c.hora)].filter(Boolean).join(', ');
+};
+const enPlazas = (n: number) => (n === 1 ? '1 plaza' : `${n} plazas`);
 
 export function EscenaAlta({ vista, datos, vuelta }: { vista: VistaEscena; datos: DatosEscena; vuelta: number }) {
   const semana = vista === 'semana';
@@ -73,6 +106,7 @@ function Telefono({ vista, datos }: { vista: VistaEscena; datos: DatosEscena }) 
   const nombre = datos.nombre.trim();
   const enClases = vista === 'clases' || vista === 'semana';
   const marca = { backgroundColor: color, color: sobre };
+  if (vista === 'ficha' && datos.clase) return <Ficha clase={datos.clase} estudio={nombre} marca={marca} />;
   return (
     <div className="al-pant">
       <div className="al-arr">
@@ -95,7 +129,7 @@ function Telefono({ vista, datos }: { vista: VistaEscena; datos: DatosEscena }) 
           <i style={{ transform: `translateX(${enClases ? 100 : 0}%)`, backgroundColor: color }} />
         </div>
       </div>
-      {vista === 'lugar' ? <Lugar datos={datos} color={color} /> : enClases ? <Clases datos={datos} /> : <Inicio datos={datos} marca={marca} />}
+      {vista === 'lugar' ? <Lugar datos={datos} color={color} /> : enClases ? <Clases datos={datos} marca={marca} /> : <Inicio datos={datos} marca={marca} />}
     </div>
   );
 }
@@ -107,19 +141,68 @@ export function Logo({ nombre, logoUrl, alt = '' }: { nombre: string; logoUrl?: 
   return <span>{(nombre.trim() || 'Tu estudio').charAt(0).toUpperCase()}</span>;
 }
 
-function Inicio({ datos, marca }: { datos: DatosEscena; marca: { backgroundColor: string; color: string } }) {
+type Marca = { backgroundColor: string; color: string };
+
+const DIBUJOS: Record<TipoPrimeraClase, string> = {
+  Reformer: 'M2 16h20M4 16v3M20 16v3M6 12h9M17 12V8',
+  // La esterilla a medio desenrollar.
+  Mat: 'M7 18h14M7 18a4 4 0 1 1 4-4M7 15.4a1.4 1.4 0 1 1 1.4-1.4',
+  // El aro.
+  Otra: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M5 10.5H3.4v3H5M19 10.5h1.6v3H19',
+};
+const Dibujo = ({ de = 'Reformer' }: { de?: TipoPrimeraClase }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={DIBUJOS[de]} /></svg>
+);
+
+/** La tarjeta de una clase, con lo mismo que la de la app: qué, cuándo, cuánto dura, quién, dónde y cuántas plazas. */
+function TarjetaClase({ clase, marca }: { clase: ClaseEscena; marca: Marca }) {
+  return (
+    <div className="al-tj al-clase">
+      <div><i><Dibujo de={clase.tipo} /></i><b>{clase.nombre.trim() || 'Tu clase'}</b></div>
+      <div className="al-datos">
+        <span>{cuando(clase)}</span><span>{clase.quien.trim() || 'Quien la da'}</span>
+        <span>{clase.duracion} min</span><span>{clase.sala.trim() || 'Tu sala'}</span>
+      </div>
+      <div className="al-bapp" style={marca}>Reservar clase</div>
+      <p className="al-cabe">{enPlazas(clase.plazas)}</p>
+    </div>
+  );
+}
+
+function Ficha({ clase, estudio, marca }: { clase: ClaseEscena; estudio: string; marca: Marca }) {
+  return (
+    <div className="al-pant al-ficha">
+      <div className="al-foto" style={marca}><Dibujo de={clase.tipo} /></div>
+      <div className="al-ficha-dentro">
+        <h2>{clase.nombre.trim() || 'Tu clase'}</h2>
+        <ul>
+          <li>{cuando(clase)}{clase.semanal && <small>Cada semana</small>}</li>
+          <li>Duración: {clase.duracion} min</li>
+          <li>{[clase.sala.trim(), estudio].filter(Boolean).join(' · ')}</li>
+        </ul>
+        <h3>Instructor</h3>
+        <div className="al-fila"><span style={marca}>{(clase.quien.trim() || '?').charAt(0).toUpperCase()}</span>{clase.quien.trim() || 'Quien la da'}</div>
+        <h3>Bonos y cuotas</h3>
+        <div className="al-tarifa"><span>{clase.tarifa}<small>{clase.pago}</small></span><b>{clase.precio}</b></div>
+      </div>
+      <div className="al-pie-app"><div className="al-bapp" style={marca}>Reservar clase</div></div>
+    </div>
+  );
+}
+
+function Inicio({ datos, marca }: { datos: DatosEscena; marca: Marca }) {
   const plazas = datos.plazas ?? 8;
   return (
     <div className="al-zona">
       <h2>Próximamente para ti</h2>
-      <div className="al-tj al-clase">
+      {datos.clase ? <TarjetaClase clase={datos.clase} marca={marca} /> : <div className="al-tj al-clase">
         <div>
-          <i><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M2 16h20M4 16v3M20 16v3M6 12h9M17 12V8" /></svg></i>
+          <i><Dibujo /></i>
           <b>Reformer</b><span className="al-ejem">Ejemplo</span>
         </div>
-        <div className="al-datos"><span>Mañana, 10:00</span><span>{datos.sala?.trim() || 'Sala 1'}</span><span>50 min</span><span>{plazas === 1 ? '1 plaza' : `${plazas} plazas`}</span></div>
+        <div className="al-datos"><span>Mañana, 10:00</span><span>{datos.sala?.trim() || 'Sala 1'}</span><span>50 min</span><span>{enPlazas(plazas)}</span></div>
         <div className="al-bapp" style={marca}>Reservar</div>
-      </div>
+      </div>}
       <h2>Reservas anteriores</h2>
       <div className="al-tj al-centro">
         <h2>Todavía no hay reservas anteriores</h2>
@@ -147,33 +230,37 @@ function Lugar({ datos, color }: { datos: DatosEscena; color: string }) {
   );
 }
 
-function Clases({ datos }: { datos: DatosEscena }) {
-  // Esta semana, de lunes a domingo, en el día del estudio.
-  const [lunes] = useState(() => {
-    const hoy = hoyEnEstudio();
-    return masDias(hoy, -((new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7));
-  });
+function Clases({ datos, marca }: { datos: DatosEscena; marca: Marca }) {
+  // La semana de la clase; sin ella, esta, de lunes a domingo, en el día del estudio.
+  const [estaSemana] = useState(() => lunesDe(hoyEnEstudio()));
+  const { clase } = datos;
+  const lunes = clase ? lunesDe(clase.fecha) : estaSemana;
   return (
     <div className="al-zona">
       <div className="al-tj al-tira">
         {DIAS_ALTA.map((d, i) => (
-          <div key={d.nombre} style={{ color: datos.dias?.[i] ? '#1a1a1e' : '#b4b4ba' }}>
-            <div>{d.letra}</div><b>{Number(masDias(lunes, i).slice(8))}</b>
+          <div key={d.nombre} style={{ color: (clase ? masDias(lunes, i) === clase.fecha : datos.dias?.[i]) ? '#1a1a1e' : '#b4b4ba' }}>
+            <div>{d.letra}</div><b className="al-dia-app" style={clase && masDias(lunes, i) === clase.fecha ? marca : undefined}>{Number(masDias(lunes, i).slice(8))}</b>
           </div>
         ))}
       </div>
-      <div className="al-tj al-centro"><h2>Aquí irán tus clases</h2>{datos.resumen && <p style={{ marginTop: 4 }}>{datos.resumen}</p>}</div>
+      {clase
+        ? <TarjetaClase clase={clase} marca={marca} />
+        : <div className="al-tj al-centro"><h2>Aquí irán tus clases</h2>{datos.resumen && <p style={{ marginTop: 4 }}>{datos.resumen}</p>}</div>}
     </div>
   );
 }
 
 function Calendario({ fuera, datos }: { fuera: boolean; datos: DatosEscena }) {
-  const { franja, dias } = datos;
+  const { franja, dias, clase } = datos;
   const eje = franja ? enElEje(franja) : null;
+  const color = datos.color || COLOR_DE_SERIE;
+  const lunes = clase ? lunesDe(clase.fecha) : null;
+  const conHora = !!clase && /^\d{2}:\d{2}$/.test(clase.hora);
   return (
-    <div className={`al-sem${fuera ? ' al-fuera' : ''}`}>
-      <div><b>Tu calendario</b><span>{franja ? `${horaCorta(franja.apertura)} – ${horaCorta(franja.cierre)}` : ''}</span></div>
-      <div className="al-cols"><span />{DIAS_ALTA.map(d => <span key={d.nombre} className="al-dl">{d.letra}</span>)}</div>
+    <div className={`al-sem${fuera ? ' al-fuera' : ''}${dias ? '' : ' al-sin-horas'}`}>
+      <div><b>Tu calendario</b><span>{conHora ? `${clase.semanal ? `Cada ${nombreDelDia(clase.fecha)}` : cuando(clase).split(',')[0]}, ${horaCorta(clase.hora)}` : franja ? `${horaCorta(franja.apertura)} – ${horaCorta(franja.cierre)}` : ''}</span></div>
+      <div className="al-cols"><span />{DIAS_ALTA.map((d, i) => <span key={d.nombre} className="al-dl">{d.letra}{lunes && <b>{Number(masDias(lunes, i).slice(8))}</b>}</span>)}</div>
       <div className="al-cols">
         <div className="al-hrs"><span style={{ top: '5.9%' }}>7:00</span><span style={{ top: '35.3%' }}>12:00</span><span style={{ top: '64.7%' }}>17:00</span><span style={{ top: '94.1%' }}>22:00</span></div>
         {DIAS_ALTA.map((d, i) => {
@@ -181,6 +268,11 @@ function Calendario({ fuera, datos }: { fuera: boolean; datos: DatosEscena }) {
           return (
             <div key={d.nombre} className="al-col">
               <i style={{ top: `${eje?.desde ?? 0}%`, height: abre ? `${eje?.largo ?? 0}%` : '0%', opacity: abre ? 1 : 0, transitionDelay: `${i * 34}ms` }} />
+              {conHora && lunes && masDias(lunes, i) === clase.fecha && (
+                <span key={clase.fecha} className="al-bloque" style={{ top: `${enElEje({ apertura: clase.hora, cierre: clase.hora }).desde}%`, backgroundColor: color, color: contrasteDeBotones(color)?.texto ?? '#ffffff' }}>
+                  {horaCorta(clase.hora)}
+                </span>
+              )}
             </div>
           );
         })}

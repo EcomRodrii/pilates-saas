@@ -130,7 +130,7 @@ import { nuevoHorarioArrastrado } from '@/lib/calendario-arrastre';
 import { puedeAjustarAforoASalaCapacidad, motivoAforoBloqueado } from '@/lib/calendario-acciones';
 import { claseAtenuadaPorInstructor, claseAtenuadaPorColumna, instructoraApagada, alternarInstructora, alternarEnConjunto } from '@/lib/calendario-filtros';
 import { ColumnaCalendario, type FilaColumna } from '@/components/calendario/columna-calendario';
-import { useAltaNueva, usePanelNuevo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
+import { useAltaNueva, useOnboardingNuevo, usePanelNuevo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { ClasesFijasPorAlumna, SelectorHorarioPor, type HorarioPor } from '@/components/calendario/clases-fijas-por-alumna';
 import { rangoDia, rangoSemanaDesde, claveRango, type RangoFechas } from '@/lib/calendario-rango';
 import { historialSustituciones } from '@/lib/calendario-historial';
@@ -172,8 +172,12 @@ const DialogoRepetirMes = dynamic(
 // crearla: `?primera=1` o el calendario vacío. Fuera del chunk del Calendario.
 const PrimeraClaseEnCalendario = dynamic(
   () => import('@/components/alta-nueva/primera-clase-en-calendario').then(m => m.PrimeraClaseEnCalendario),
-  { ssr: false },
+  { ssr: false, loading: MientrasLlegaPrimeraClase },
 );
+/** Se llega aquí desde el alta, que es oscura: el mismo fondo hasta que esté, sin un destello del Calendario en medio. */
+function MientrasLlegaPrimeraClase() {
+  return useOnboardingNuevo() ? createPortal(<div className="fixed inset-0 z-50 bg-[#0a0a0a]" aria-hidden />, anfitrionPortal()) : null;
+}
 
 function addDays(date: Date, n: number) {
   const d = new Date(date);

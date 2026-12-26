@@ -27,7 +27,7 @@ import { PALETAS_CON_DE_SERIE } from '@/lib/apariencia/paletas';
 import { colorPorIndice } from '@/lib/onboarding/plan-configuracion';
 import { useAyuda, useCuando, useDonde, useImportar, useMarca } from '../logica-pasos';
 import { useRecorrido } from '../use-recorrido';
-import { EscenaAlta, type VistaEscena } from './escena-alta';
+import { EscenaAlta, esSuColor, type VistaEscena } from './escena-alta';
 import { MarcoAlta, PASOS_DEL_ALTA } from './marco-alta';
 import {
   PantallaClientes, PantallaEstudio, PantallaFelicidades, PantallaHorario, PantallaMarca, PantallaPrimerosPasos, PantallaSala, SALAS_MAX,
@@ -111,7 +111,6 @@ export function BienvenidaFoco({ studio }: { studio: Studio }) {
 
   const indice = INDICE[pantalla] ?? PASOS_DEL_ALTA.length;
   const color = marca.valido ? marca.color : marca.publicado?.primary ?? null;
-  const conSuColor = (c: string | null | undefined) => !!c && c.toLowerCase() !== PALETAS_CON_DE_SERIE[0].color.toLowerCase();
   const { nombre: quien, direccion, codigoPostal, ciudad } = donde.datos;
   const parte = {
     estudio: quien.trim() ? 0.6 + [direccion, ciudad].filter(x => x.trim()).length * 0.15 : 0.1,
@@ -127,13 +126,13 @@ export function BienvenidaFoco({ studio }: { studio: Studio }) {
     ...(horario ? [horario.replace(/\.$/, '')] : []),
     ...(studio.direccion?.trim() ? ['Tu dirección y cómo llegar'] : []),
     ...(traeAlgo && studio.onbSoftwareAnterior ? [`Tus clientes${deSuPrograma(clientes.origen, clientes.programa)}, preparados para traer`] : []),
-    ...(studio.logoUrl ? [conSuColor(marca.publicado?.primary) ? 'Tu logo y tu color' : 'Tu logo'] : conSuColor(marca.publicado?.primary) ? ['Tu color'] : []),
+    ...(studio.logoUrl ? [esSuColor(marca.publicado?.primary) ? 'Tu logo y tu color' : 'Tu logo'] : esSuColor(marca.publicado?.primary) ? ['Tu color'] : []),
   ];
 
   return (
     <MarcoAlta
       screen="bienvenida-nueva" pantalla={pantalla} paso={paso} indice={indice} parte={parte} desvela={desvela}
-      suColor={indice >= 4 && conSuColor(color) ? color : null}
+      suColor={indice >= 4 && esSuColor(color) ? color : null}
       mensajeWhatsApp={`Hola, soy de ${studio.nombre || 'mi estudio'} y estoy poniendo en marcha Tentare:`}
       salida={{ label: 'Ir a mi panel', disabled: saliendo, onClick: () => void sellarYSalir('/dashboard', indice >= PASOS_DEL_ALTA.length ? 'omitida' : 'panel') }}
       fiesta={pantalla === 'felicidades' ? <Confeti color={color ?? PALETAS_CON_DE_SERIE[0].color} /> : null}
