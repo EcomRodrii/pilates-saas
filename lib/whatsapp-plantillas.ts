@@ -154,7 +154,7 @@ export function planificarPlantillas(config: Record<string, string>, remotas: re
   return { crear, cambios, estados };
 }
 
-/** Tras tantos fallos seguidos ya no se vuelve a pedir la creación hasta que cambie un texto (se sigue mirando una vez al día). */
+/** Tras tantas CREACIONES fallidas seguidas ya no se pide más hasta «Volver a intentar», cambiar un texto o reconectar. No poder leer no cuenta. */
 export const MAX_FALLOS_PLANTILLAS = 6;
 const MINUTO = 60_000;
 
@@ -180,5 +180,5 @@ export function leerEstados(config: Record<string, string>): Partial<Record<Tipo
 /** Claves que solo escribe el servidor en una conexión hecha por Meta: lo que mande el navegador no las pisa. */
 export const CLAVES_DEL_SERVIDOR: readonly string[] = [
   'conectadoEn', 'desconectadoMeta', 'sincContactos', 'sincHistorial',
-  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado', 'registroPendiente', 'registroIntentos', 'registroHistorial', 'registroBloqueado', 'registroDiscrepancia', 'mensajesAutomaticos', 'plantillasRevisarEn', 'plantillasFallos',
+  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado', 'registroPendiente', 'registroIntentos', 'registroHistorial', 'registroBloqueado', 'registroDiscrepancia', 'mensajesAutomaticos', 'plantillasRevisarEn', 'plantillasFallos', 'plantillasCreacionFallos',
 ];

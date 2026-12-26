@@ -120,3 +120,30 @@ test('un número que no es de esa cuenta no se conecta ni se escribe', async () 
   assert.equal(res.status, 400);
   assert.deepEqual(escrituras, []);
 });
+
+for (const [caso, status, conectado] of [['desconectado', 'DISCONNECTED', false], ['sin estado conocido', 'UNKNOWN', false], ['conectado', 'CONNECTED', true]] as const) {
+  test(`I109: número en la app Business ${caso}: el alta ${conectado ? 'lo da por conectado' : 'no dice conectado'}`, async () => {
+    process.env.NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS = 'estudios:est-a';
+    actual = 'activa';
+    fila = filaInicial();
+    const antes = globalThis.fetch;
+    globalThis.fetch = (async (entrada: RequestInfo | URL) => {
+      const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+      const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (url.hostname !== 'graph.facebook.com') return json([structuredClone(fila)]);
+      if (url.pathname.endsWith('/oauth/access_token')) return json({ access_token: 'token-ficticio' });
+      if (url.pathname.endsWith('/subscribed_apps')) return json({ data: [{ whatsapp_business_api_data: { id: 'app-1' } }], success: true });
+      if (url.pathname.endsWith('/phone_numbers')) return json({ data: [{ id: '222' }] });
+      return json({ id: 'x', verified_name: 'Estudio ficticio', is_on_biz_app: true, status });
+    }) as typeof fetch;
+    try {
+      const res = await POST(new Peticion('https://prueba.invalid/api/integrations/whatsapp/embedded-signup', {
+        method: 'POST', body: JSON.stringify({ code: 'codigo', wabaId: '111', phoneNumberId: '222' }),
+      }) as never);
+      const cuerpo = await res.json() as { connected: boolean; aviso: string | null };
+      // El aviso de sincronización (apagada) puede impedir «connected»; lo que este caso fija es el del estado.
+      if (conectado) assert.doesNotMatch(cuerpo.aviso ?? '', /comprobar el número|no está conectado/i);
+      else { assert.equal(cuerpo.connected, false); assert.match(cuerpo.aviso ?? '', /comprobar el número|conectar/i); }
+    } finally { globalThis.fetch = antes; }
+  });
+}

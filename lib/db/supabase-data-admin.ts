@@ -9375,6 +9375,7 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
       // Y vuelve a probar las plantillas desde cero (el historial de registros, no: es el límite de Meta).
       plantillasRevisarEn: '',
       plantillasFallos: '',
+      plantillasCreacionFallos: '',
       registroBloqueado: '',
       registroDiscrepancia: datos.discrepancia ? 'true' : '',
       // Fuera de coexistencia, un número queda por confirmar hasta que Meta diga CONNECTED. No pisa una reserva en curso.

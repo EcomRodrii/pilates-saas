@@ -97,6 +97,7 @@ async function guardarPreferenciasWhatsapp(studioId: string, enviada: Record<str
     if (PLANTILLAS.some((p) => (config[p.claveTexto] ?? '') !== (guardada[p.claveTexto] ?? ''))) {
       config.plantillasRevisarEn = '';
       config.plantillasFallos = '';
+      config.plantillasCreacionFallos = '';
     }
     for (const p of PLANTILLAS) {
       const fallo = errorDeTexto(p.tipo, config[p.claveTexto] ?? '');

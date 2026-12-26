@@ -9,6 +9,7 @@ import {
   type EntradaCanalesRecordatorio, type EnviarEmail, type PuertosRecordatorio, type ReservaParaRecordar,
 } from './recordatorio-clase.ts';
 import { whatsappDelEstudio } from '../whatsapp-estudio.ts';
+import { MENSAJE_SIN_PERMISO } from '../whatsapp-coexistencia.ts';
 import { fechaLargaEstudio } from '../utils.ts';
 import { ANTELACION_POR_DEFECTO } from './antelacion-recordatorio.ts';
 import { EVENTOS } from '../notifications/catalog.ts';
@@ -209,7 +210,7 @@ function montar(opciones: {
   /** Tablas cuya lectura devuelve 500. */
   caidas?: Set<string>;
   /** Respuesta de Meta al enviar, en vez de aceptar. */
-  meta?: () => Response;
+  meta?: (url: string) => Response;
 } = {}) {
   const tablas = opciones.tablas ?? tablasBase();
   const peticiones: Peticion[] = [];
@@ -231,7 +232,7 @@ function montar(opciones: {
     }
     if (url.hostname === 'graph.facebook.com') {
       llamadasMeta.push(cuerpo);
-      if (opciones.meta) return opciones.meta();
+      if (opciones.meta) return opciones.meta(url.pathname);
       return json({ messages: [{ id: 'wamid.1' }] });
     }
 
@@ -837,6 +838,26 @@ for (const [caso, alta, intentos] of [['anterior', false, 1], ['nueva', true, 2]
       await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
       assert.equal(m.llamadasMeta.length, intentos);
       assert.equal(m.llamadasResend.length, 1);
+    } finally { m.desmontar(); }
+  });
+}
+
+// I104: con plantilla, sin permiso al consultarla o al enviar, es un fallo que manda reconectar; no «se reintentará».
+for (const [caso, donde, codigo] of [['al consultar', 'message_templates', 200], ['al enviar', 'messages', 131005], ['al enviar', 'messages', 10]] as const) {
+  test(`plantilla sin permiso ${caso} (${codigo}): fallo en español y sin dar el WhatsApp por gastado`, async () => {
+    const tablas = tablasBase();
+    tablas.integraciones.push({ ...WHATSAPP_CONECTADO, config: { ...WHATSAPP_CONECTADO.config, conectadoEn: '1', wabaId: `9${codigo}`, plantillaAprobada: 'true' } });
+    const salud: string[] = [];
+    const m = montar({ tablas, meta: (url: string) => url.endsWith(`/${donde}`)
+      ? Response.json({ error: { code: codigo, message: 'Permissions error' } }, { status: 403 })
+      : Response.json({ data: [{ name: 'recordatorio_clase', language: 'es', status: 'APPROVED', category: 'UTILITY' }] }) });
+    m.puertos.registrarSalud = async (_a, _s, _t, r) => { if (!r.ok) salud.push(r.error); };
+    try {
+      const r = await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
+      assert.equal(r.whatsapp.fallidos, 1);
+      assert.equal(salud[0], MENSAJE_SIN_PERMISO);
+      const segunda = await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
+      assert.equal(segunda.whatsapp.fallidos, 1, 'sin reclamo: sigue pendiente de que reconecten');
     } finally { m.desmontar(); }
   });
 }

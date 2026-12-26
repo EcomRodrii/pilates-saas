@@ -174,4 +174,3 @@ test('número ya apuntado en otra conexión: responde, pero avisa de que no habr
   assert.match(r.aviso!, /no podremos saber si tus mensajes llegan/);
   assert.doesNotMatch(r.aviso!, /est-/);
 });
-

@@ -322,7 +322,10 @@ export async function enviarWhatsAppRecordatorio(
   if (w.registroPendiente) return 'pendiente';
   if (w.plantillaRecordatorio) {
     const p = w.plantilla('recordatorio');
-    if (p.verificar && (await comprobarPlantilla(w.token, p.verificar, p)) === 'desconocido') return 'pendiente';
+    const estado = p.verificar ? await comprobarPlantilla(w.token, p.verificar, p) : 'si';
+    if (estado === 'desconocido') return 'pendiente';
+    // Sin permiso no hay reintento que valga: cuenta como fallo y, sin reclamo, sale al volver a conectar si aún está en plazo.
+    if (estado === 'sin-permiso') return { ok: false, error: MENSAJE_SIN_PERMISO };
   }
   if (!(await reclamar(admin, envio.sesionId, envio.socioId, 'WHATSAPP'))) return null;
   const d = envio.data;

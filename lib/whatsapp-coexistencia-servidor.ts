@@ -22,12 +22,14 @@ export async function desconectarPorAviso(admin: SupabaseClient, aviso: AvisoDeC
   if (error) return false;
 
   let aplicado = true;
+  let alcanzadas = 0;
   for (const fila of data ?? []) {
     const studioId = fila.studio_id as string;
     // Sin poder leer una sede (base caída, sin clave de cifrado) no se da por recibido, pero las demás se atienden igual.
     const config = (await dbGetIntegracionConfig(studioId, 'WHATSAPP'))?.config;
     if (!config?.token) { aplicado = false; continue; }
     if (!afectaAConexion(config, aviso)) continue;
+    alcanzadas++;
     const numero = await leerEstadoNumero(config.token, config.phoneId);
     // Sigue conectado (y, si usa el móvil, sigue en él): no se toca. `enApp` no se le exige a quien nunca lo usó.
     if (numero.ok && numero.estado === 'CONNECTED' && (!conectadoEnCoexistencia(config) || numero.enApp === true)) continue;
@@ -47,6 +49,7 @@ export async function desconectarPorAviso(admin: SupabaseClient, aviso: AvisoDeC
       await registrarSaludIntegracion(admin, studioId, 'WHATSAPP', { ok: false, error: estadoCoexistencia(marcado)!.texto });
     }
   }
+  if (aplicado && !alcanzadas) Sentry.captureMessage('[whatsapp] aviso de cuenta sin conexión afectada', { level: 'info', extra: { evento: aviso.evento } });
   return aplicado;
 }
 

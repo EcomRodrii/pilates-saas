@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import {
-  intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, numerosDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas,
+  intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, numerosDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas, leerEstadoNumero,
 } from '@/lib/whatsapp';
 import { sincronizarPlantillas } from '@/lib/whatsapp-plantillas-servidor';
 import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
-import { estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
+import { diagnosticoDeNumero, estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
 import { sincronizarCoexistencia } from '@/lib/whatsapp-coexistencia-servidor';
 import { textoPendiente } from '@/lib/whatsapp-registro';
 import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
@@ -126,23 +126,27 @@ export async function POST(req: NextRequest) {
   const avisoRegistro = registro === 'pendiente'
     ? textoPendiente((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {})
     : null;
+  // Contestar por el número no es estar conectado: se mira su estado, como en «Probar conexión».
+  const avisoEstado = verificacion.conectado && registro !== 'pendiente'
+    ? diagnosticoDeNumero({ coexistencia }, await leerEstadoNumero(cambio.token, phoneNumberId))?.error ?? null
+    : null;
   // En coexistencia Meta exige pedirlo antes de 24 h (apagado de serie, ver `sincronizacionAutorizada`).
   if (verificacion.conectado) await sincronizarCoexistencia(sesion.studioId);
   const avisoSincronizacion = estadoCoexistencia((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {})?.texto ?? null;
   // Las plantillas se crean solas en su cuenta. Si falla, se reintenta al abrir WhatsApp en Configuración.
   if (verificacion.conectado) await sincronizarPlantillas(sesion.studioId);
 
-  const aviso = verificacion.aviso ?? avisoRegistro ?? avisoSincronizacion;
+  const aviso = verificacion.aviso ?? avisoRegistro ?? avisoEstado ?? avisoSincronizacion;
   const admin = getSupabaseAdmin();
   if (admin) {
-    await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', verificacion.conectado && !avisoRegistro && !avisoSincronizacion
+    await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', verificacion.conectado && !avisoRegistro && !avisoEstado && !avisoSincronizacion
       ? { ok: true }
       : { ok: false, error: aviso ?? 'Conexión sin verificar' });
   }
 
   return NextResponse.json({
     ok: true,
-    connected: verificacion.conectado && !avisoRegistro && !avisoSincronizacion,
+    connected: verificacion.conectado && !avisoRegistro && !avisoEstado && !avisoSincronizacion,
     aviso,
     coexistencia,
     displayPhoneNumber: validacion.displayPhoneNumber,

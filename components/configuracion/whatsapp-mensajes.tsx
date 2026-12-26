@@ -16,13 +16,13 @@ const ETIQUETA: Record<EstadoPlantilla, string> = {
   SIN_CREAR: 'Todavía no está en tu cuenta de Meta',
 };
 
-type Respuesta = { activado: boolean; estados: Partial<Record<TipoPlantilla, EstadoPlantilla>> };
+type Respuesta = { activado: boolean; estados: Partial<Record<TipoPlantilla, EstadoPlantilla>>; detenida?: boolean };
 
 /** Pregunta a Meta cómo está cada mensaje (y crea los que falten si está activado). `null` = no se ha podido. */
-async function sincronizarMensajesWhatsapp(activar: boolean): Promise<Respuesta | null> {
+async function sincronizarMensajesWhatsapp(activar: boolean, reintentar = false): Promise<Respuesta | null> {
   try {
     const res = await fetch('/api/integrations/whatsapp/plantillas', {
-      method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify({ activar }),
+      method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify({ activar, reintentar }),
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean } & Respuesta;
     return res.ok && data.ok ? data : null;
@@ -41,12 +41,14 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
   const [activado, setActivado] = useState(guardadas.mensajesAutomaticos === 'true');
   const [activando, setActivando] = useState(false);
   const [fallo, setFallo] = useState(false);
+  const [detenida, setDetenida] = useState(false);
+  const [reintentando, setReintentando] = useState(false);
   // Al abrir y después de guardar otro texto, se vuelve a preguntar a Meta.
   const textosGuardados = PLANTILLAS.map((p) => guardadas[p.claveTexto] ?? '').join('\n');
   useEffect(() => {
     if (!activado) return;
     let vivo = true;
-    void sincronizarMensajesWhatsapp(false).then((r) => { if (vivo && r) setEstados(r.estados); });
+    void sincronizarMensajesWhatsapp(false).then((r) => { if (vivo && r) { setEstados(r.estados); setDetenida(!!r.detenida); } });
     return () => { vivo = false; };
   }, [textosGuardados, activado]);
 
@@ -58,6 +60,16 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
     if (!r) return setFallo(true);
     setEstados(r.estados);
     setActivado(true);
+  }
+
+  async function reintentar() {
+    setReintentando(true);
+    setFallo(false);
+    const r = await sincronizarMensajesWhatsapp(false, true);
+    setReintentando(false);
+    if (!r) return setFallo(true);
+    setEstados(r.estados);
+    setDetenida(!!r.detenida);
   }
 
   if (!activado) {
@@ -84,6 +96,15 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
           Meta revisa cada texto antes de dejar que se envíe.
         </p>
       </div>
+      {detenida && (
+        <div role="alert" className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-destructive text-pretty">Meta ha rechazado varias veces crear algún mensaje y hemos dejado de intentarlo.</p>
+          <button type="button" onClick={() => { void reintentar(); }} disabled={reintentando} className={`${btnSecondary} self-start`}>
+            {reintentando ? 'Intentando…' : 'Volver a intentar'}
+          </button>
+          {fallo && <p className="text-sm font-medium text-destructive">No se ha podido. Vuelve a intentarlo.</p>}
+        </div>
+      )}
       {PLANTILLAS_ACTIVAS.map((p) => {
         const valor = form[p.claveTexto] || p.textoPorDefecto;
         const error = errorDeTexto(p.tipo, valor);

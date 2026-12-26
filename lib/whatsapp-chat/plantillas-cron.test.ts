@@ -92,3 +92,47 @@ test('I093: justo antes de enviar se pregunta la categoría; reclasificada, no s
   assert.equal((await whatsapp.enviarWhatsAppPlantilla({ token: 'token-ficticio', phoneId: '222' }, '600000000', plantilla, ['a'])).ok, true);
   assert.deepEqual(meta, ['GET message_templates', 'POST messages']);
 });
+
+/** Meta a medida para un caso: `responde` contesta a lo que toca y lo demás sigue igual. */
+async function conMeta(responde: (url: URL, metodo: string) => Response | null, caso: () => Promise<void>) {
+  const antes = globalThis.fetch;
+  globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+    const r = url.hostname === 'graph.facebook.com' ? responde(url, init?.method ?? 'GET') : null;
+    return r ?? antes(entrada, init);
+  }) as typeof fetch;
+  try { await caso(); } finally { globalThis.fetch = antes; }
+}
+const fallo = (status: number, code: number) => new Response(JSON.stringify({ error: { code, message: 'no' } }), { status, headers: { 'content-type': 'application/json' } });
+const activada = (extra: Record<string, string> = {}) => fila('nueva', { mensajesAutomaticos: 'true', ...extra });
+
+test('I098: no poder leer en Meta no gasta intentos de creación, por muchas veces que se abra la pantalla', async () => {
+  filas = [activada()];
+  await conMeta((_u, m) => (m === 'GET' ? fallo(500, 1) : null), async () => {
+    for (let i = 0; i < 8; i++) await servidor.sincronizarPlantillas('nueva');
+  });
+  meta = [];
+  await servidor.sincronizarPlantillas('nueva');
+  assert.equal(meta.filter((m) => m === 'POST message_templates').length, 2);
+});
+
+test('I098: seis creaciones fallidas cuando tocaba paran, se dice, y «Volver a intentar» las reanuda', async () => {
+  filas = [activada()];
+  let creaciones = 0;
+  await conMeta((_u, m) => (m === 'POST' ? (creaciones++, fallo(400, 100)) : null), async () => {
+    for (let i = 0; i < 3; i++) await servidor.sincronizarPlantillas('nueva');
+    assert.equal(filas[0].config.plantillasCreacionFallos, '1', 'reabrir antes de que toque no gasta intentos');
+    for (let i = 0; i < 6; i++) { filas[0].config.plantillasRevisarEn = ''; await servidor.sincronizarPlantillas('nueva'); }
+    creaciones = 0;
+    const parada = await servidor.sincronizarPlantillas('nueva');
+    assert.deepEqual([creaciones, parada.ok && parada.detenida], [0, true]);
+    await servidor.sincronizarPlantillas('nueva', { reintentar: true });
+    assert.equal(creaciones, 2);
+  });
+});
+
+test('I114: la revisión periódica anota que Meta retiró el acceso, sin que nadie pruebe', async () => {
+  filas = [activada()];
+  await conMeta((_u, m) => (m === 'GET' ? fallo(403, 200) : null), async () => { await servidor.sincronizarPlantillasPendientes(); });
+  assert.match(String((filas[0] as Record<string, unknown>).ultimo_error), /Vuelve a conectar|volver a conectar/i);
+});
