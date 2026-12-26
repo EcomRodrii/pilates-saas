@@ -54,3 +54,19 @@ export function decidirReactivacion(estado: EstadoParaReactivar | null, estudioD
   if (plan !== 'BASE' && plan !== 'ESTUDIO') return { accion: 'ir', a: RUTA_TODOS_LOS_PLANES };
   return { accion: 'pagar', plan };
 }
+
+/**
+ * Cómo se titula /suscripcion con un impago definitivo; `null` si no lo hay. Sin esto, a quien ya pagaba y le falló
+ * el cobro se le decía «Tu prueba ha terminado».
+ */
+export function textosImpago(
+  estado: (Pick<EstadoParaReactivar, 'subscriptionStatus' | 'esPropietaria'> & { gestionCobro?: string | null }) | null,
+): { titulo: string; frase: string } | null {
+  if (estado?.subscriptionStatus !== 'unpaid') return null;
+  const quien = estado.gestionCobro === 'de-otra'
+    ? 'El cobro del plan Cadena lo resuelve quien contrató la cadena.'
+    : estado.esPropietaria
+      ? 'Paga la factura pendiente desde «Ver mis facturas».'
+      : 'El cobro pendiente lo resuelve el propietario.';
+  return { titulo: 'Tienes un cobro pendiente', frase: `Tus datos están intactos: no se ha borrado nada. ${quien}` };
+}

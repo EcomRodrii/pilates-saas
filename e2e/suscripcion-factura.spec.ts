@@ -113,3 +113,27 @@ test.describe('Pantalla de suscripción', () => {
     await expect(page.getByText(/cobro el/)).toHaveCount(0);
   });
 });
+
+// Con impago definitivo la suscripción sigue en Stripe: contratar otra daría «ya tienes una». La salida son las facturas.
+const PRUEBA_VENCIDA = {
+  plan: 'BASE', activo: false, configurado: true, esPropietaria: true, bloqueado: true,
+  trial: { enPrueba: false, fase: 'EXPIRADA', diasRestantes: 0, finaliza: null, agotada: true },
+};
+
+test.describe('Impago definitivo', () => {
+  test('no ofrece contratar, y «Ver mis facturas» abre el portal', async ({ page }) => {
+    await montarSuscripcion(page, { ...PRUEBA_VENCIDA, subscriptionStatus: 'unpaid' });
+    await expect(page.getByRole('heading', { name: 'Tienes un cobro pendiente' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Tu prueba ha terminado')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Continuar con/ })).toHaveCount(0);
+    const portal = page.waitForRequest('**/api/billing/portal');
+    await page.getByRole('button', { name: 'Ver mis facturas' }).click();
+    await portal;
+  });
+
+  test('quien sí puede contratar sigue viendo el selector', async ({ page }) => {
+    await montarSuscripcion(page, { ...PRUEBA_VENCIDA, subscriptionStatus: 'canceled' });
+    await expect(page.getByRole('button', { name: /Continuar con/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Ver mis facturas' })).toHaveCount(0);
+  });
+});
