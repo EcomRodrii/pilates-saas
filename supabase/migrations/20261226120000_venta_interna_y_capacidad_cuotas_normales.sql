@@ -79,6 +79,9 @@ revoke all on function public.capacidad_reparto_de_plan(text,text) from public, 
 revoke all on function public.capacidad_fijas_de_socio(text,text,text[],date,date) from public, anon, authenticated;
 grant execute on function public.capacidad_reparto_de_plan(text,text) to service_role;
 grant execute on function public.capacidad_fijas_de_socio(text,text,text[],date,date) to service_role;
+-- Se redefine más abajo y conserva sus permisos; se dejan escritos aquí.
+revoke all on function public.capacidad_ventana(text,date,date,text,uuid) from public, anon, authenticated;
+grant execute on function public.capacidad_ventana(text,date,date,text,uuid) to service_role;
 
 create or replace function public.capacidad_ventana(
   p_studio_id text, p_desde date, p_hasta date, p_plan_extra text default null, p_excluir_reserva uuid default null)
