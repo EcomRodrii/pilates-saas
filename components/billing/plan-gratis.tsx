@@ -28,6 +28,9 @@ const DESTINO = `Founding Studio de pago (${PLAN_INFO.BASE.precioMes} €/mes)`;
 
 /** La frase que resume dónde está, por fase. */
 export function mensajeGratis(g: EstadoGratisApi): { titulo: string; texto: string; tono: 'bien' | 'aviso' | 'problema' | 'neutro' } {
+  if (g.enRevision) {
+    return { titulo: 'Estamos revisando tu cuenta', texto: 'Puede ser del mismo negocio que otra cuenta. Mientras lo revisamos, tu panel sigue abierto. Si no lo es, escríbenos a soporte@tentare.app.', tono: 'aviso' };
+  }
   switch (g.fase) {
     case 'DENTRO':
       return {

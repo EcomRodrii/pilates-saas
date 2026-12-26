@@ -1,0 +1,168 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { estadoDelPanel, type FilaEstadoPanel } from './estado-panel.ts';
+import { correoCierreVinculo } from '../emails/tentare/cierre-vinculo.ts';
+
+// Cuenta vinculada con el plazo heredado ya vencido: antes de cerrarla, aviso 48 h antes; si el vínculo es dudoso,
+// revisión manual. Datos inventados.
+const ENTORNO = {
+  BILLING_ENFORCED: 'true', STRIPE_SECRET_KEY: 'clave-de-mentira', FOUNDING_GRATIS: '',
+  STRIPE_PRICE_BASE: 'precio-base', STRIPE_PRICE_ESTUDIO: 'precio-estudio', STRIPE_PRICE_CADENA: 'precio-cadena',
+};
+const antes = Object.fromEntries(Object.keys(ENTORNO).map((k) => [k, process.env[k]]));
+test.before(() => { Object.assign(process.env, ENTORNO); });
+test.after(() => { for (const [k, v] of Object.entries(antes)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+
+const AHORA = new Date('2026-12-27T12:00:00Z');
+const mas = (horas: number) => new Date(AHORA.getTime() + horas * 3_600_000);
+type Fila = Record<string, unknown>;
+
+/** Base en memoria con lo justo de PostgREST. `falla` hace que una tabla conteste error. */
+function base(tablas: Record<string, Fila[]>, falla: string[] = []) {
+  const admin = {
+    from(tabla: string) {
+      const filas = (tablas[tabla] ??= []);
+      const filtros: ((f: Fila) => boolean)[] = [];
+      let cambio: Fila | null = null;
+      let alta: Fila | null = null;
+      const resuelve = (una = false) => {
+        if (falla.includes(tabla)) return Promise.resolve({ data: null, error: { message: 'caída' } });
+        if (alta) {
+          if (tabla === 'avisos_cierre_vinculo' && filas.some(f => f.owner_auth_user_id === alta!.owner_auth_user_id && f.cierra_el === alta!.cierra_el)) {
+            return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicada' } });
+          }
+          filas.push({ enviado_en: null, ...alta });
+          return Promise.resolve({ data: null, error: null });
+        }
+        const hay = filas.filter(f => filtros.every(x => x(f)));
+        if (cambio) for (const f of hay) Object.assign(f, cambio);
+        return Promise.resolve({ data: una ? hay[0] ?? null : hay.map(f => ({ ...f })), error: null });
+      };
+      const q: Record<string, unknown> = {
+        then: (si: (r: unknown) => unknown, no: (e: unknown) => unknown) => resuelve().then(si, no),
+        single: () => resuelve(true), maybeSingle: () => resuelve(true),
+        eq: (c: string, v: unknown) => { filtros.push(f => f[c] === v); return q; },
+        is: (c: string, v: unknown) => { filtros.push(f => (f[c] ?? null) === v); return q; },
+        in: (c: string, v: unknown[]) => { filtros.push(f => v.includes(f[c])); return q; },
+        insert: (v: Fila) => { alta = v; return q; },
+        update: (v: Fila) => { cambio = v; return q; },
+        delete: () => q, upsert: () => q,
+      };
+      for (const m of ['select', 'neq', 'or', 'order', 'limit', 'lt', 'gt', 'not']) q[m] = () => q;
+      return q;
+    },
+  } as unknown as SupabaseClient;
+  return { admin, tablas };
+}
+
+const estudio = (id: string, o: Fila = {}): Fila => ({
+  id, nombre: `Estudio ${id}`, email: `${id}@example.com`, owner_auth_user_id: `duena-${id}`, subscription_status: 'gratis', ...o,
+});
+const uso = (studio_id: string, excedido_desde: string | null): Fila => ({
+  studio_id, alumnas_activas: 1, reservas_30_dias: 100, excedido_desde, medido_en: AHORA.toISOString(), creado_en: '2026-11-01T00:00:00Z',
+});
+const vinculo = (motivo: 'stripe' | 'alumnas', o: Fila = {}): Fila => ({
+  studio_id: 'nuevo', vinculado_id: 'viejo', motivo, cuenta: true, descartado_en: null, revisado_en: null, ...o,
+});
+const vinculada = (motivo: 'stripe' | 'alumnas', o: Fila = {}, desde = '2026-12-01') => base({
+  studios: [estudio('nuevo'), estudio('viejo', { subscription_status: 'gratis_cerrado' })],
+  uso_plan_gratis: [uso('nuevo', desde), uso('viejo', desde)],
+  vinculos_cuentas_gratis: [vinculo(motivo, o)],
+  avisos_cierre_vinculo: [],
+});
+
+function panel(b: ReturnType<typeof base>, ahora = AHORA, envio: { falla?: boolean } = {}) {
+  const enviados: { to: string }[] = [];
+  const fila = { ...(b.tablas.studios[0] as object), plan: 'BASE', subscription_id: null, cadena_id: null, stripe_customer_id: null, supresion_pedida_en: null, trial_ends_at: null } as unknown as FilaEstadoPanel;
+  return estadoDelPanel(b.admin, fila, ahora, {
+    entorno: {}, stripe: null,
+    enviarAvisoCierre: async (p: { to: string }) => { enviados.push(p); return { ok: !envio.falla }; },
+  } as never).then(r => ({ ...r, enviados }));
+}
+const cerradaEnBase = (b: ReturnType<typeof base>) => b.tablas.studios[0].subscription_status === 'gratis_cerrado';
+
+test('vínculo firme con el plazo vencido: primero se avisa al titular de la cuenta vinculada, sin cerrar', async () => {
+  const b = vinculada('stripe');
+  const r = await panel(b);
+  assert.equal(r.bloqueado, false);
+  assert.equal(cerradaEnBase(b), false);
+  assert.deepEqual(r.enviados.map(e => e.to), ['nuevo@example.com']);
+  assert.equal(r.gratis?.fase, 'MARGEN');
+  assert.equal(r.gratis?.cierraEl, '2026-12-29');
+});
+
+test('idempotente: no se repite el correo, y a las 48 h del envío se cierra', async () => {
+  const b = vinculada('stripe');
+  await panel(b);
+  for (const h of [0, 1, 47]) {
+    const r = await panel(b, mas(h));
+    assert.deepEqual([r.bloqueado, r.enviados.length], [false, 0], `${h} h`);
+  }
+  const fin = await panel(b, mas(48));
+  assert.deepEqual([fin.bloqueado, fin.enviados.length, cerradaEnBase(b)], [true, 0, true]);
+});
+
+test('dos peticiones a la vez mandan un solo correo', async () => {
+  const b = vinculada('stripe');
+  const [a, c] = await Promise.all([panel(b), panel(b)]);
+  assert.equal(a.enviados.length + c.enviados.length, 1);
+  assert.equal(a.bloqueado || c.bloqueado, false);
+});
+
+test('si el correo no sale no corre el plazo, y se reintenta pasado un rato', async () => {
+  const b = vinculada('stripe');
+  assert.equal((await panel(b, AHORA, { falla: true })).bloqueado, false);
+  assert.equal((await panel(b, mas(0.05))).enviados.length, 0, 'aún reclamado');
+  const luego = await panel(b, mas(100));
+  assert.deepEqual([luego.bloqueado, luego.enviados.length], [false, 1], 'el plazo empieza con el envío bueno');
+});
+
+test('dos días antes del final ya se avisa, y la fecha heredada no se atrasa ni se reinicia', async () => {
+  const b = vinculada('stripe', {}, '2026-12-22'); // margen de 7 días: cierra el 29
+  const r = await panel(b);
+  assert.equal(r.enviados.length, 1);
+  assert.equal(r.gratis?.cierraEl, '2026-12-29');
+  assert.equal(b.tablas.uso_plan_gratis[0].excedido_desde, '2026-12-22');
+  assert.equal((await panel(b, mas(48))).bloqueado, true);
+});
+
+test('vínculo dudoso (solo clientes en común): sin cierre ni correo hasta que se revise', async () => {
+  const b = vinculada('alumnas');
+  const r = await panel(b, mas(500));
+  assert.deepEqual([r.bloqueado, r.enviados.length, cerradaEnBase(b)], [false, 0, false]);
+  assert.equal(r.gratis?.enRevision, true);
+  assert.equal(r.gratis?.cierraEl, null);
+  b.tablas.vinculos_cuentas_gratis[0].revisado_en = AHORA.toISOString();
+  const confirmado = await panel(b, mas(500));
+  assert.deepEqual([confirmado.bloqueado, confirmado.enviados.length], [false, 1], 'confirmado: aviso y 48 h');
+  assert.equal((await panel(b, mas(548))).bloqueado, true);
+});
+
+test('sin poder guardar o leer el aviso no se cierra una cuenta vinculada', async () => {
+  const b = vinculada('stripe');
+  const r = await panel(base(b.tablas, ['avisos_cierre_vinculo']));
+  assert.deepEqual([r.bloqueado, r.enviados.length], [false, 0]);
+});
+
+test('sin vínculo (o descartado) se cierra como siempre, sin correo', async () => {
+  for (const o of [{ descartado_en: AHORA.toISOString() }, { cuenta: false }]) {
+    const b = vinculada('stripe', o);
+    const r = await panel(b);
+    assert.deepEqual([r.bloqueado, r.enviados.length], [true, 0]);
+  }
+});
+
+test('lo ya cerrado sigue cerrado', async () => {
+  const b = vinculada('stripe');
+  b.tablas.studios[0].subscription_status = 'gratis_cerrado';
+  const r = await panel(b);
+  assert.deepEqual([r.bloqueado, r.enviados.length], [true, 0]);
+});
+
+test('el aviso dice 48 horas, sin fechas, para que un reintento mande el mismo correo', () => {
+  const c = correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion' });
+  assert.match(c.asunto, /48 horas/);
+  assert.match(c.html, /no se cerrará antes de 48 horas/);
+  assert.equal(c.html, correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion' }).html);
+});

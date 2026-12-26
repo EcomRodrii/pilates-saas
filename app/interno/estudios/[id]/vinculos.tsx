@@ -25,6 +25,18 @@ export function CuentasVinculadas({ id, vinculos, alTerminar }: { id: string; vi
 
   if (vinculos.length === 0) return null;
 
+  async function confirmar(otroId: string) {
+    setOcupado(true); setError(null);
+    try {
+      await accionEstudio(id, { accion: 'confirmar-vinculo', otroId });
+      alTerminar();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se ha podido confirmar.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   async function desvincular(otroId: string) {
     setOcupado(true); setError(null);
     try {
@@ -64,6 +76,15 @@ export function CuentasVinculadas({ id, vinculos, alTerminar }: { id: string; vi
           <p className="text-[11.5px] text-muted-foreground">
             Detectado el {fecha(v.detectadoEn)}{v.otroEstado === 'gratis_cerrado' ? ' · el otro está cerrado' : ''}
           </p>
+          {puede && v.porRevisar && (
+            <div className="mt-2">
+              <p className="text-[12.5px] text-warning text-pretty">Sin revisar: el panel no se cierra hasta que se confirme o se deshaga.</p>
+              <button type="button" disabled={ocupado} onClick={() => confirmar(v.otroId)}
+                className="mt-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold border border-border text-foreground hover:bg-muted disabled:opacity-50">
+                Sí es el mismo negocio (aviso de 48 h)
+              </button>
+            </div>
+          )}
           {puede && !v.descartado && (
             confirmando === v.otroId ? (
               <div className="mt-2 flex flex-col gap-2">

@@ -116,4 +116,6 @@ export interface VinculoFicha {
   alumnas: { comunes: number; total: number } | null;
   detectadoEn: string;
   descartado: boolean;
+  /** Sin revisar: el panel del estudio nuevo no se cierra hasta que se confirme. */
+  porRevisar: boolean;
 }

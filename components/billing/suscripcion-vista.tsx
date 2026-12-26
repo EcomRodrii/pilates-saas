@@ -582,6 +582,9 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                   {accion === 'portal' ? 'Abriendo…' : 'Facturas y tarjeta'}
                 </button>
                 <p className="mt-2 text-[12.5px] text-muted-foreground">Se abre el portal seguro de Stripe.</p>
+                {estado?.plan !== 'BASE' && (
+                  <p className="mt-1 text-[12.5px] text-muted-foreground">Para bajar de plan, escríbenos a soporte@tentare.app.</p>
+                )}
               </>
             ) : (
               <p className="mt-5 rounded-xl bg-muted px-4 py-3 text-[13.5px] text-muted-foreground">
