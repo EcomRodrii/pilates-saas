@@ -352,3 +352,51 @@ test('con plazo para aceptar, a quien tiene el mes lleno no se le ofrece: sigue 
     assert.ok(de(siguiente).oferta_expira_en);
   });
 });
+
+// I-043 (migr. 20261227102000).
+const coger = async (studioId: string, reserva: string, socio: string, simular: boolean) => {
+  const { data, error } = await admin.rpc('coger_plaza_desde_espera', {
+    p_studio_id: studioId, p_reserva_id: reserva, p_socio_id: socio, p_simular: simular,
+  });
+  assert.ok(!error, error?.message);
+  return (data as { puede: boolean; paga: string | null }[])[0].puede;
+};
+const estadoDe = async (id: string) =>
+  ((await admin.from('reservas').select('estado').eq('id', id).single()).data as { estado: string }).estado;
+
+test('coger plaza: simular no toca nada; si le toca a otra persona, no sube nadie', async () => {
+  await conEstudio(async studio => {
+    const c = new Ctx(studio.studioId);
+    const tipo = await c.tipo();
+    const [primera, segunda] = [await c.socia(), await c.socia()];
+    for (const s of [primera, segunda]) await c.sus(s, await c.plan({}));
+    const sesion = await c.sesion(ENE(26), tipo);
+    const r1 = await c.reserva(sesion, primera, 'LISTA_ESPERA', { creado_en: ENE(1).toISOString() });
+    const r2 = await c.reserva(sesion, segunda, 'LISTA_ESPERA', { creado_en: ENE(2).toISOString() });
+
+    assert.equal(await coger(studio.studioId, r2, segunda, false), false);
+    assert.equal(await estadoDe(r1), 'LISTA_ESPERA');
+    assert.equal(await estadoDe(r2), 'LISTA_ESPERA');
+
+    assert.equal(await coger(studio.studioId, r1, primera, true), true);
+    assert.equal(await estadoDe(r1), 'LISTA_ESPERA');
+    assert.equal(await coger(studio.studioId, r1, primera, false), true);
+    assert.equal(await estadoDe(r1), 'CONFIRMADA');
+    assert.equal(await estadoDe(r2), 'LISTA_ESPERA');
+  });
+});
+
+test('con plazo, la cuota llena no quita la oferta a quien tiene un bono que paga la clase', async () => {
+  await conEstudio(async studio => {
+    const c = new Ctx(studio.studioId);
+    const { tipo, socio } = await socioConEneroLleno(c, { limite: 2, hechas: 2 });
+    const bono = await c.sus(socio, await c.plan({ tipo: 'BONO' }));
+    const { error: alSaldo } = await admin.from('suscripciones').update({ sesiones_restantes: 3 }).eq('id', bono);
+    assert.ok(!alSaldo, alSaldo?.message);
+    const sesion = await c.sesion(ENE(26), tipo);
+    await c.reserva(sesion, socio, 'LISTA_ESPERA');
+    const { data, error } = await admin.rpc('promocionar_siguiente_espera', { p_studio_id: studio.studioId, p_sesion_id: sesion, p_plazo_minutos: 60 });
+    assert.ok(!error, error?.message);
+    assert.equal((data as { oferta_socio_id: string }[])[0].oferta_socio_id, socio);
+  });
+});

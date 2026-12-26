@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { socioAutenticado } from '@/lib/db/supabase-data-admin';
-import { cogerPlazaDesdeEspera, sesionDondeCogerPlaza } from '@/lib/lista-espera/coger-plaza';
+import { cogerPlazaDesdeEspera, puedeCogerPlazaAhora } from '@/lib/lista-espera/coger-plaza';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -39,8 +39,8 @@ export async function POST(req: NextRequest) {
     if (!admin) throw new Error('Service role no configurada');
     // Solo mirar (para enseñar o no el botón): no toca la cola.
     if (body.consultar) {
-      const puede = !!await sesionDondeCogerPlaza(admin, { studioId: body.studioId, reservaId: body.reservaId, socioId });
-      return conCorsWidget(req, NextResponse.json({ puede }));
+      return conCorsWidget(req, NextResponse.json(
+        await puedeCogerPlazaAhora(admin, { studioId: body.studioId, reservaId: body.reservaId, socioId })));
     }
     const r = await cogerPlazaDesdeEspera(admin, { studioId: body.studioId, reservaId: body.reservaId, socioId });
     if (!r.ok) return conCorsWidget(req, NextResponse.json({ error: r.error }, { status: 400 }));

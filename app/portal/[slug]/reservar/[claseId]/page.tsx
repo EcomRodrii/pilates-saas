@@ -93,7 +93,7 @@ export default function FichaClasePage() {
   // I-043: con sitio libre, quien espera y tiene con qué venir puede coger la plaza sin salirse de la lista.
   const [cogiendo, setCogiendo] = useState(false);
   const [avisoPlaza, setAvisoPlaza] = useState<string | null>(null);
-  const [plazaPara, setPlazaPara] = useState<string | null>(null);
+  const [plaza, setPlaza] = useState<{ id: string; paga: string | null } | null>(null);
   const params = useSearchParams();
   // Al llegar a la ficha:
   //  · `?reservar=1`: abre la «Reserva» (el atajo del horario).
@@ -173,12 +173,12 @@ export default function FichaClasePage() {
   // que gastaría. Un plan puede estar acotado a ciertos tipos, y el servidor lo aplica al reservar.
   const bono = clase ? bonoParaClase(data?.bonos ?? [], clase.tipoClaseId) : null;
   const enEsperaId = disp === 'lista-espera' ? (data?.reservas ?? []).find((r) => r.claseId === claseId && r.estado === 'en-espera')?.id ?? null : null;
-  // Lo decide el servidor (suelta sin usar, sitio, orden, plazo): aquí solo se le pregunta cuando hay sitio libre.
+  // Lo decide la base (sitio, derecho, orden, plazo; si no le tocara a ella, no sale): aquí solo se le pregunta cuando hay sitio libre.
   const mirarPlaza = enEsperaId && !!clase && clase.plazasLibres > 0 ? enEsperaId : null;
   useEffect(() => {
     if (!mirarPlaza) return;
     let vivo = true;
-    void puedeCogerPlaza(estudio.id, mirarPlaza).then((si) => { if (vivo) setPlazaPara(si ? mirarPlaza : null); });
+    void puedeCogerPlaza(estudio.id, mirarPlaza).then((r) => { if (vivo) setPlaza(r && { id: mirarPlaza, paga: r.paga }); });
     return () => { vivo = false; };
   }, [mirarPlaza, estudio.id]);
   const bonoNoCubre = clase ? tieneBonoQueNoCubre(data?.bonos ?? [], clase.tipoClaseId) : false;
@@ -470,10 +470,10 @@ export default function FichaClasePage() {
           </Button>
         ) : (
           <>
-          {mirarPlaza && plazaPara === mirarPlaza && (
+          {mirarPlaza && plaza?.id === mirarPlaza && (
             <div className="mb-2">
               <Button full loading={cogiendo} disabled={!online} data-testid="coger-plaza" onClick={() => void cogerPlaza(mirarPlaza)}>Coger la plaza libre</Button>
-              <p className="note mt-1">Gasta tu clase suelta.</p>
+              <p className="note mt-1">{plaza.paga ? `Gasta una clase de ${plaza.paga}.` : 'No gasta tu clase suelta.'}</p>
               {avisoPlaza && <p role="status" className="note note--warn mt-1">{avisoPlaza}</p>}
             </div>
           )}

@@ -157,8 +157,8 @@ export async function cogerPlazaDesdeEspera(
   }
 }
 
-/** I-043: ¿se le enseña «Coger la plaza»? Ante cualquier duda, no. */
-export async function puedeCogerPlaza(studioId: string, reservaId: string): Promise<boolean> {
+/** I-043: ¿se le enseña «Coger la plaza», y qué gastaría? Ante cualquier duda, no. */
+export async function puedeCogerPlaza(studioId: string, reservaId: string): Promise<{ paga: string | null } | null> {
   try {
     const auth = await portalAuthHeader();
     const res = await fetch('/api/public/coger-plaza-espera', {
@@ -166,8 +166,9 @@ export async function puedeCogerPlaza(studioId: string, reservaId: string): Prom
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, reservaId, consultar: true }),
     });
-    return res.ok && ((await res.json()) as { puede?: boolean }).puede === true;
+    const cuerpo = res.ok ? (await res.json()) as { puede?: boolean; paga?: string | null } : null;
+    return cuerpo?.puede === true ? { paga: cuerpo.paga ?? null } : null;
   } catch {
-    return false;
+    return null;
   }
 }

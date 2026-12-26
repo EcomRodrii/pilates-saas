@@ -1,57 +1,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cogerPlazaDesdeEspera, sesionDondeCogerPlaza } from './coger-plaza.ts';
+import { cogerPlazaDesdeEspera, puedeCogerPlazaAhora } from './coger-plaza.ts';
 
-const manana = new Date(Date.now() + 86_400_000).toISOString();
-interface Caso { plazo?: number; aforo?: number; sueltas?: string[]; otras?: Record<string, unknown>[]; inicio?: string; estado?: string; oferta?: string | null }
-
-function base(c: Caso = {}) {
-  const mia = {
-    id: 'r', socio_id: 'so', estado: c.estado ?? 'LISTA_ESPERA', sesion_id: 'ses', creado_en: '2030-01-02',
-    oferta_expira_en: c.oferta ?? null, sesiones: { inicio: c.inicio ?? manana, cancelada: false, aforo_maximo: c.aforo ?? 1 },
-  };
+function base(puede: boolean, suelta = true) {
+  const llamadas: boolean[] = [];
   const de = (tabla: string) => {
-    const f: Record<string, unknown> = {};
-    const resultado = (una: boolean) => {
-      if (tabla === 'reservas') return { data: una ? mia : [mia, ...(c.otras ?? [])], error: null };
-      if (tabla === 'studios') return { data: { lista_espera_plazo_aceptacion_minutos: c.plazo ?? 0 }, error: null };
-      if (tabla === 'sesiones') return { data: [{ id: 'ses', tipos_clase: null }], error: null };
-      if (tabla === 'suscripciones') {
-        const tiene = (c.sueltas ?? ['so']).includes(f.socio_id as string);
-        return { data: tiene ? [{ sesiones_restantes: 1, fecha_fin: null, planes_tarifa: { tipo: 'PUNTUAL', sesiones: 1 } }] : [], error: null };
-      }
-      return { data: [], error: null };
-    };
+    const resultado = tabla === 'suscripciones'
+      ? { data: suelta ? [{ sesiones_restantes: 1, fecha_fin: null, planes_tarifa: { tipo: 'PUNTUAL', sesiones: 1 } }] : [], error: null }
+      : { data: { sesion_id: 'ses' }, error: null };
     const q: Record<string, unknown> = {
-      select: () => q, in: () => q, gt: () => q, not: () => q, maybeSingle: async () => resultado(true),
-      eq: (col: string, v: unknown) => { f[col] = v; return q; },
-      then: (ok: (v: unknown) => unknown) => Promise.resolve(resultado(false)).then(ok),
+      select: () => q, eq: () => q, gt: () => q, maybeSingle: async () => resultado,
+      then: (ok: (v: unknown) => unknown) => Promise.resolve(resultado).then(ok),
     };
     return q;
   };
-  return { admin: { from: de } as unknown as SupabaseClient, mia };
+  const rpc = async (_: string, a: { p_simular: boolean }) => {
+    llamadas.push(a.p_simular);
+    return { data: [{ puede, paga: puede ? 'Clase suelta' : null }], error: null };
+  };
+  return { admin: { from: de, rpc } as unknown as SupabaseClient, llamadas };
 }
 const p = { studioId: 'st', socioId: 'so', reservaId: 'r' };
-const otra = (extra: Record<string, unknown> = {}) => ({ id: 'r2', socio_id: 'b', estado: 'LISTA_ESPERA', creado_en: '2030-01-01', oferta_expira_en: null, ...extra });
 
-test('con su suelta y sitio libre puede; confirma solo si quien sube es ella', async () => {
-  const { admin, mia } = base();
-  assert.equal(await sesionDondeCogerPlaza(admin, p), 'ses');
-  assert.deepEqual(await cogerPlazaDesdeEspera(admin, p, async () => { mia.estado = 'CONFIRMADA'; return true; }), { ok: true });
-  assert.equal((await cogerPlazaDesdeEspera(base().admin, p, async () => true)).ok, false);
+test('mirar solo simula y dice con qué paga', async () => {
+  const b = base(true);
+  assert.deepEqual(await puedeCogerPlazaAhora(b.admin, p), { puede: true, paga: 'Clase suelta' });
+  assert.deepEqual(b.llamadas, [true]);
 });
 
-test('no sale el botón: sin suelta, pendiente de aprobar, con plazo, llena, empezada u oferta viva', async () => {
-  for (const c of [
-    { sueltas: [] }, { estado: 'PENDIENTE_APROBACION' }, { plazo: 60 }, { inicio: '2020-01-01T10:00:00Z' }, { oferta: manana },
-    { otras: [otra({ estado: 'CONFIRMADA' })] }, { otras: [otra({ oferta_expira_en: manana })] },
-  ] as Caso[]) assert.equal(await sesionDondeCogerPlaza(base(c).admin, p), null, JSON.stringify(c));
+test('coger: confirma y avisa; si la base dice que no, ni aviso', async () => {
+  const avisadas: string[] = [];
+  assert.deepEqual(await cogerPlazaDesdeEspera(base(true).admin, p, async (s) => { avisadas.push(s); }), { ok: true });
+  assert.equal((await cogerPlazaDesdeEspera(base(false).admin, p, async (s) => { avisadas.push(s); })).ok, false);
+  assert.deepEqual(avisadas, ['ses']);
 });
 
-test('si delante hay alguien con su suelta sin usar, no se sube la cola: se la gastaría sin pedirlo', async () => {
-  const noLlamar = async () => { throw new Error('no debía promover'); };
-  assert.equal((await cogerPlazaDesdeEspera(base({ sueltas: ['so', 'b'], otras: [otra()] }).admin, p, noLlamar)).ok, false);
-  assert.equal(await sesionDondeCogerPlaza(base({ sueltas: ['so'], otras: [otra()] }).admin, p), 'ses');
-  assert.equal(await sesionDondeCogerPlaza(base({ sueltas: ['so', 'b'], otras: [otra({ creado_en: '2030-01-03' })] }).admin, p), 'ses');
+test('sin una suelta sin usar no hay botón ni se llama a la base', async () => {
+  const b = base(true, false);
+  assert.equal((await puedeCogerPlazaAhora(b.admin, p)).puede, false);
+  assert.equal((await cogerPlazaDesdeEspera(b.admin, p)).ok, false);
+  assert.deepEqual(b.llamadas, []);
 });
