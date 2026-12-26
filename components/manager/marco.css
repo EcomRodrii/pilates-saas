@@ -199,6 +199,8 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 @keyframes gm-se-va { to { transform: translateX(100%); } }
 @keyframes gm-regresa { from { transform: translateX(-30%); } }
 @keyframes gm-aflora { from { opacity: 0; } }
+/* Lo mismo con otro nombre: al cerrar el menú, Safari no arranca `gm-aflora` sobre la página entera y la pone de golpe. */
+@keyframes gm-aclara { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gm-asoma { from { opacity: 0; transform: translateY(0.75rem); } }
 
 html:has(.gm)::view-transition { pointer-events: none; }
@@ -208,8 +210,9 @@ html:has(.gm)::view-transition { pointer-events: none; }
 ::view-transition-new(.gm-entra) { animation: gm-entra 380ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
 ::view-transition-old(.gm-sale) { animation: gm-sale 380ms var(--gm-empuje) both; }
 /* De una pestaña a otra (`FUNDIDO`): lo de antes se quita de golpe y lo nuevo aflora sobre su lienzo. Con las dos a la vista se
-   leían las dos a la vez, mezcladas. El menú, además, sube un poco. */
-::view-transition-old(.gm-se-funde) { display: none; }
+   leían las dos a la vez, mezcladas. Sin animación también: Safari la sigue contando aunque no se vea, y alarga el cambio. El
+   menú, además, sube un poco. */
+::view-transition-old(.gm-se-funde) { display: none; animation: none; }
 ::view-transition-new(.gm-aflora) { animation: gm-aflora 140ms ease-out both; }
 ::view-transition-new(.gm-asoma) { animation: gm-asoma 260ms var(--gm-empuje) both; }
 /* El lienzo, igual: por defecto el navegador lo funde con el de antes y el negro y el blanco se mezclan en gris. */
@@ -223,14 +226,14 @@ html[data-gm-vuelta]::view-transition-old(root), html[data-gm-vuelta]::view-tran
 html[data-gm-vuelta='atras']::view-transition-old(root) { z-index: 1; animation: gm-se-va 360ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
 html[data-gm-vuelta='atras']::view-transition-new(root) { animation: gm-regresa 360ms var(--gm-empuje) both; }
 html[data-gm-vuelta='fundido']::view-transition { background-color: inherit; }
-html[data-gm-vuelta='fundido']::view-transition-old(root) { display: none; }
-html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aflora 180ms ease-out both; }
+html[data-gm-vuelta='fundido']::view-transition-old(root) { display: none; animation: none; }
+html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara 180ms ease-out both; }
 
 /* La barra. Mientras dura, es una foto: el cristal se le pone a su hueco. La pieza que está antes y después no se funde
    consigo misma (se veía doble); la que solo está en una de las dos se quita de golpe o aflora. */
 ::view-transition-group(.gm-cristal) { z-index: 10; border-radius: 999px; animation-duration: 200ms; -webkit-backdrop-filter: blur(14px) saturate(190%); backdrop-filter: blur(14px) saturate(190%); }
 ::view-transition-group(gm-barra-fondo) { z-index: 9; animation-duration: 200ms; }
-::view-transition-old(.gm-cristal), ::view-transition-old(gm-barra-fondo) { display: none; }
+::view-transition-old(.gm-cristal), ::view-transition-old(gm-barra-fondo) { display: none; animation: none; }
 ::view-transition-new(.gm-cristal), ::view-transition-new(gm-barra-fondo) { animation: none; }
 ::view-transition-new(.gm-cristal):only-child { animation: gm-aflora 160ms linear both; }
 
