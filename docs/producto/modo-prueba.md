@@ -1,56 +1,33 @@
-# Modo de prueba: diseño propuesto (26-dic-2026, sin implementar)
+# Modo de prueba en Tentare Payments, igual que Shopify (26-dic-2026, sin implementar)
 
-## Decisión base: un estudio de pruebas gemelo
-Cada estudio real tiene un segundo estudio ficticio. Entrar en modo de prueba es cambiar de estudio activo
-(`sesion_activa`, ya existe). Los datos ya van separados por `studio_id` y RLS, así que reservas, aforo, saldo,
-informes e ingresos del real no cambian.
+Fuente: help.shopify.com/es/manual/payments/shopify-payments/testing-shopify-payments
 
-Descartado: marcar cada fila como «de prueba» dentro del mismo estudio. Obliga a filtrar en cada consulta, informe y
-tarea programada, y un filtro olvidado mezcla datos reales.
+## Lo que hace Shopify
+Configuración → Pagos → Shopify Payments → Administrar → «Modo de prueba» → «Activar modo de prueba» → Guardar.
+Solo tras completar la configuración de pagos. Mientras está activo no se capturan pagos reales: se paga con tarjetas
+de prueba (éxito, rechazos, 3DS). El pedido lleva un aviso de prueba y no aparece en pagos ni en informes de ventas.
+Es la misma tienda: no hay copia. Hay además un modo para una sola sesión de pago, desde la vista previa.
 
-**Configuración: una sola, como en Shopify.** Allí el modo de prueba es un interruptor de pagos sobre la misma tienda,
-así que la configuración no se duplica. Aquí, en modo de prueba las pantallas de configuración se pueden editar, pero
-guardan en el estudio real (con un aviso que lo dice) y el gemelo se vuelve a copiar. Salir nunca pierde nada.
+## En Tentare
+Configuración → Pagos → Tentare Payments → Administrar → «Modo de prueba» → casilla y Guardar. Solo la propietaria.
 
-## Contratos de datos
-- `studios.es_prueba boolean not null default false` y `studios.estudio_real_id` (único). Ambos inmutables: nunca se
-  «convierte» un estudio de pruebas en real.
-- Solo el servidor crea el gemelo; misma propietaria; un gemelo por estudio.
-- Copia en una sola dirección, con lista cerrada de tablas: tipos de clase, salas, horarios, tarifas y sus clases,
-  reglas de reserva y cancelación. Nunca clientas, recibos, reservas, credenciales ni cuentas de cobro.
-- `current_studio_id()` no debe elegir el gemelo por descarte (hoy el respaldo es `order by id limit 1`).
+- Mismo estudio, mismas tarifas y calendario. Sin botones en tarifas ni en fichas, sin estudio aparte.
+- El pago de bonos y cuotas en la app y la web usa claves de prueba de Stripe; la cuenta real del estudio no se toca.
+- Aviso fijo en el panel y en la pantalla de pago: «Modo de prueba. No se hará ningún cobro real».
+- Lo comprado así (recibo, cuota, reservas) queda marcado como prueba y no cuenta en cobros, ingresos, facturas,
+  Verifactu ni estadísticas.
+- Con el modo activo, una alumna real no puede pagar de verdad (igual que en Shopify): el aviso lo dice antes de guardar.
+- Después, como segundo paso: probar una sola sesión desde «Ver página de pago», sin parar los cobros reales.
 
-## Barreras (en servidor o base de datos, no en la pantalla)
-| Salida | En un estudio de pruebas |
-|---|---|
-| Stripe, datáfono, SumUp | Prohibido tener cuenta conectada; el cobro es simulado (éxito, rechazo, 3DS) |
-| Facturas y Verifactu | Prohibido insertar |
-| Correo, WhatsApp, push | No salen; el aviso queda visible solo en el panel |
-| Tareas programadas, métricas de Tentare, plan y límites | Se excluyen |
-| Página pública, buscador, app | No aparece; solo la propietaria con sesión |
+Sustituye a la sección actual «Probar un pago» (dos cargos fijos de 59 €).
 
-El cobro simulado solo funciona si `es_prueba`, comprobado en la base de datos.
+## Contratos
+- `studios.pagos_modo_prueba boolean not null default false`; lo cambia solo el servidor, con registro de quién y cuándo.
+- El modo se decide en el servidor al crear el pago y viaja en el cobro; nunca lo elige el navegador.
+- `recibos.es_prueba` se fija al crear y no cambia; lo derivado (cuota, reservas) lo hereda.
+- El webhook de prueba solo puede escribir filas `es_prueba`; el real nunca las toca.
 
-## Cambio de modo y concurrencia
-`sesion_activa` es por persona, no por pestaña: otra pestaña puede quedar mostrando el modo anterior. Cada petición con
-efectos envía el estudio que la pantalla cree activo y el servidor la rechaza si no coincide. Falta verificar que las
-escrituras directas desde el navegador las frena RLS.
-
-## Hito antes de cualquier PR: demo aislada
-1. Entrar: aviso fijo «Estás en modo de prueba. No se realizará ningún cobro real».
-2. Clienta ficticia contrata Mix 4 (dos bolsas) con pago simulado; el rechazo no da cuota.
-3. Reserva y cancela a tiempo: vuelve el crédito de la bolsa correcta.
-4. Salir: la configuración sigue igual.
-5. El estudio real no tiene ni un cobro, reserva, aviso o cifra nueva.
-
-Pruebas: base de datos real en CI para 2, 3 y 5 (más otro estudio que no puede ver ni tocar el gemelo, dos cambios de
-modo a la vez y un webhook firmado en falso); pantallas en CI con la API simulada para 1 y 4.
-
-## Orden
-1. Columnas, creación y copia del gemelo, barreras en base de datos, con sus pruebas.
-2. Cobro simulado y recorrido de la demo.
-3. Aviso, entrar y salir en el panel.
-4. Barreras de correos y tareas programadas, con un test que falle si aparece una salida nueva sin barrera.
-
-Referencia: en Shopify los pedidos de prueba no cuentan en pagos ni en informes de ventas; su ayuda no explica qué pasa
-con ellos al salir.
+## Falta para construirlo
+- Claves de prueba de Stripe (secreta, publicable y firma del webhook) en el entorno. Las pone Marcos.
+- Tentare Payments solo está abierto a un estudio (`lib/payments/estudios.ts`). El modo de prueba llega donde llegue
+  Payments; abrirlo a todos los estudios nuevos es un paso aparte.
