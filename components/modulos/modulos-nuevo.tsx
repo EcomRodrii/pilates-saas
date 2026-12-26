@@ -40,6 +40,7 @@ import { useTutorial } from '@/lib/tutorial-context';
 import { ADDONS, type Addon } from '@/lib/billing/entitlements';
 import { complementoQueFalta, planQueFalta, type EstadoEnMenu, type ModuloTuTentare } from '@/lib/tu-tentare/catalogo';
 import { alOcultar, type DatosAlOcultar } from '@/lib/modulos/al-ocultar';
+import { cuandoAnadirlo } from '@/lib/modulos/menu-inicial';
 import { estaSinCobrar } from '@/lib/billing/situacion-recibo';
 import { useMensajesSinLeerStaff } from '@/lib/mensajeria/use-sin-leer-staff';
 import { useTusModulos } from '@/components/configuracion/tu-tentare/use-tus-modulos';
@@ -125,6 +126,7 @@ function TarjetaModulo({ m, estado, tinte, plan, complemento, puedeCambiar, guar
   const Icono = m.icon;
   const chapa = m.fijo ? 'siempre' : estado === null ? 'cargando' : activo ? 'activo' : 'oculto';
   const encendida = m.fijo || activo;
+  const cuando = chapa === 'oculto' ? cuandoAnadirlo(m.href) : null;
 
   const ir = (
     <Link href={m.href} onClick={onIr} className={BOTON_PEQUENO} style={ESTILO_BOTON_PEQUENO}>
@@ -167,6 +169,7 @@ function TarjetaModulo({ m, estado, tinte, plan, complemento, puedeCambiar, guar
             <Chapa estado={chapa} />
           </div>
           <p className="mt-1.5 text-[12.5px] leading-[1.45] text-muted-foreground text-pretty">{m.frase}</p>
+          {cuando && <p className="mt-1.5 text-[12.5px] leading-[1.45] text-foreground text-pretty">Añádelo {cuando}</p>}
           {complemento && (
             <p data-fuera-manager className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span

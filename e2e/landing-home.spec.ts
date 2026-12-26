@@ -26,7 +26,7 @@ for (const [nombre, ancho, alto] of [['móvil', 390, 844], ['tableta', 820, 1180
     await page.setViewportSize({ width: ancho, height: alto });
     const r = await page.goto('/', { waitUntil: 'load' });
     expect(r?.status()).toBe(200);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('El software de gestión para estudios de Pilates, yoga y barre.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Software de gestión para estudios de Pilates, yoga y barre.');
     for (const sel of ['.lf-heroe', '#diferencia', '#funciones', '#producto', '#app', '#cambiar', '.lf-cta', '#precio', '#faq', '#contacto', 'footer.w-pie']) {
       await expect(page.locator(sel).first(), sel).toBeAttached();
     }
@@ -38,7 +38,7 @@ for (const [nombre, ancho, alto] of [['móvil', 390, 844], ['tableta', 820, 1180
 
 test('el <h1> es texto en el HTML del servidor: la categoría, entera', async ({ page }) => {
   const html = await (await page.request.get('/')).text();
-  expect(html).toMatch(/<h1[^>]*>El software de gestión para estudios de Pilates, yoga y barre\.<\/h1>/);
+  expect(html).toMatch(/<h1[^>]*>Software de gestión para estudios de Pilates, yoga y barre\.<\/h1>/);
 });
 
 test('cabecera: logotipo oficial y navegación exacta, sin «Sobre nosotros»', async ({ page }) => {
@@ -120,7 +120,7 @@ test('el héroe: la foto carga con prioridad, el botón principal es empezar gra
   await expect(foto).toHaveAttribute('loading', 'eager');
   await expect(page.locator('.lf-heroe-botones').getByRole('link').first()).toHaveAccessibleName('Empezar gratis');
   await expect(page.locator('.lf-heroe').getByRole('link', { name: 'Empezar gratis' })).toHaveAttribute('href', '/crear-estudio');
-  const demo = page.locator('.lf-heroe').getByRole('link', { name: '¿Prefieres que te lo enseñe?' });
+  const demo = page.locator('.lf-heroe').getByRole('link', { name: 'Ver demo' });
   expect(['/demo', '#contacto']).toContain(await demo.getAttribute('href'));
 });
 

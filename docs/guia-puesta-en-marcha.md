@@ -69,6 +69,11 @@ de estudios atascados y Playwright.
 - Estados vacíos del Calendario, Salas, Tipos de clase y Equipo: explican y llevan al paso.
 - Interruptor `GUIA_PASO_A_PASO`: APAGADO de serie; `on` = todos, `estudios:<id1>,<id2>` = solo esos.
 
+- Menú corto de partida (26-dic-2026, `lib/modulos/menu-inicial.ts`): un estudio creado desde `MENU_INICIAL_DESDE`
+  y sin nada guardado en su menú empieza con diez entradas; Citas, Informes, Rendimiento, Festivos y Apps esperan
+  en Módulos, que dice cuándo merece la pena cada una. Se enseñan en el recorrido rápido, en el Inicio cuando los
+  datos lo justifican y al abrir su pantalla («Añadir a mi menú»). A los estudios anteriores no les cambia nada.
+
 ## 4. Lo que no se hizo
 
 - Copy público (landing, /funcionalidades…): intacto.

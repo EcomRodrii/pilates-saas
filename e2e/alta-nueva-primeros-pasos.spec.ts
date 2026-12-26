@@ -4,7 +4,7 @@ import { json, montarAlta } from './onboarding-andamio';
 // ─────────────────────────────────────────────────────────────────────────────
 // «Pon en marcha tu estudio» del alta nueva (PR-5): la lista de cinco tareas en
 // el Resumen, que se marca con lo que dice el servidor (GET /api/alta/estado),
-// «Paso n de 5», los opcionales, «Omitir», el recorrido rápido de tres paradas,
+// «Paso n de 5», los opcionales, «Omitir», el recorrido rápido de cuatro paradas,
 // el WhatsApp que se va al terminar la lista, «Tu plan, sin sorpresas» una sola
 // vez, los vacíos del Calendario y de Clientas y «Comparte el enlace de tu app».
 //
@@ -187,12 +187,12 @@ test.describe('«Pon en marcha tu estudio» del alta nueva', () => {
   });
 });
 
-test.describe('el recorrido rápido de tres paradas', () => {
+test.describe('el recorrido rápido de cuatro paradas', () => {
   test('sale la primera vez, una sola, con «Saltar»; no arranca la visita guiada', async ({ page }) => {
     const red = await montar(page, { estado: { ...RECIEN, recorridoVisto: false } });
     const bocadillo = page.getByTestId('recorrido-rapido');
     await expect(bocadillo).toBeVisible({ timeout: 60_000 });
-    await expect(bocadillo).toContainText('1 / 3');
+    await expect(bocadillo).toContainText('1 / 4');
     await expect(bocadillo).toContainText('¿Qué es esta lista?');
     await expect.poll(() => pasos(red, 'recorrido_visto').length).toBe(1);
     await bocadillo.getByRole('button', { name: 'Siguiente' }).click();
@@ -209,18 +209,20 @@ test.describe('el recorrido rápido de tres paradas', () => {
     expect(pasos(red, 'recorrido_visto')).toHaveLength(1);
   });
 
-  test('las tres paradas hasta «Entendido», y «Ver el recorrido rápido otra vez» lo abre', async ({ page }) => {
+  test('las cuatro paradas hasta «Entendido», y «Ver el recorrido rápido otra vez» lo abre', async ({ page }) => {
     await montar(page, { estado: { ...RECIEN, recorridoVisto: false } });
     const bocadillo = page.getByTestId('recorrido-rapido');
     await expect(bocadillo).toBeVisible({ timeout: 60_000 });
     await bocadillo.getByRole('button', { name: 'Siguiente' }).click();
     await bocadillo.getByRole('button', { name: 'Siguiente' }).click();
+    await expect(bocadillo).toContainText('¿Y lo demás que hace Tentare?');
+    await bocadillo.getByRole('button', { name: 'Siguiente' }).click();
     await expect(bocadillo).toContainText('¿Y si me atasco?');
-    await expect(bocadillo).toContainText('3 / 3');
+    await expect(bocadillo).toContainText('4 / 4');
     await bocadillo.getByRole('button', { name: 'Entendido' }).click();
     await expect(bocadillo).toHaveCount(0);
     await tarjeta(page).getByRole('button', { name: 'Ver el recorrido rápido otra vez' }).click();
-    await expect(bocadillo).toContainText('1 / 3');
+    await expect(bocadillo).toContainText('1 / 4');
   });
 
   test('con el recorrido ya visto en el servidor, no sale', async ({ page }) => {

@@ -43,6 +43,7 @@ import { alPulsarEnlaceAConfiguracion } from '@/components/configuracion/shell/i
 import { ConFlotante } from '@/components/layout/menu-flotante';
 import { EVENTO_MODO_MENU, guardarModoMenu, leerModoMenu, modoDelEvento } from '@/lib/nav-modo';
 import { activoEnModulos } from '@/lib/modulos/menu';
+import { ocultosDeInicio } from '@/lib/modulos/menu-inicial';
 
 export function useNavMode() {
   // Por defecto 'esencial' (los módulos del día a día, ESSENTIAL_HREFS): un
@@ -843,7 +844,15 @@ export function Sidebar() {
   // falla la carga, `ocultos` queda vacío y se ve todo (mejor de más que de
   // menos: esconder por un error de red dejaría a alguien sin encontrar su
   // trabajo). NO_OCULTABLES protege lo imprescindible en lib/nav-config.ts.
-  const [ocultos, setOcultos] = useState<Set<string>>(new Set());
+  const [ocultosLeidos, setOcultos] = useState<Set<string> | null>(null);
+  // Un estudio nuevo empieza con el menú corto (lib/modulos/menu-inicial.ts): mientras llega el suyo, se
+  // pinta ese y no el entero, que se encogería a la vista. Si la carga falla, `ocultosLeidos` queda vacío.
+  const estudioCreadoEn = studio?.creadoEn;
+  const estudioCadenaId = studio?.cadenaId;
+  const ocultos = useMemo(
+    () => ocultosLeidos ?? new Set(ocultosDeInicio({ creadoEn: estudioCreadoEn, cadenaId: estudioCadenaId })),
+    [ocultosLeidos, estudioCreadoEn, estudioCadenaId],
+  );
   // Con el panel nuevo, lo de fuera del día a día que el estudio activó en Módulos.
   const [activados, setActivados] = useState<string[]>([]);
   const [ordenMenu, setOrdenMenu] = useState<string[]>([]);
@@ -881,7 +890,7 @@ export function Sidebar() {
           setOrdenMenu(Array.isArray(l.orden) ? l.orden : []);
           setMenuPosition(l.menuPosition === 'superior' ? 'superior' : 'lateral');
         })
-        .catch(() => {});
+        .catch(() => { if (vivo) setOcultos(previos => previos ?? new Set()); });
     }
     cargar();
     // Guardar desde «Personalizar tu panel» dispara esto: el menú se recoloca

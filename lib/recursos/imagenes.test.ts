@@ -89,7 +89,8 @@ test('nombres descriptivos, y textos propios que no la venden como una foto real
     // Minúsculas, sin acentos, con guiones y al menos dos palabras: nada de «imagen-1» ni «IMG_2043».
     assert.match(i.archivo, /^[a-z]+(-[a-z]+)+$/, i.archivo);
     assert.doesNotMatch(i.archivo, /^(imagen|foto|img|captura)-/, i.archivo);
-    assert.match(i.alt, /^(Ilustración 3D|Escena ilustrativa): [a-záéíóúñ]/, `${i.archivo}: el alt tiene que decir qué clase de imagen es`);
+    // Una fotografía con el fondo cambiado no es una ilustración: se describe lo que se ve, y su procedencia va en sus datos.
+    if (!i.compuesta) assert.match(i.alt, /^(Ilustración 3D|Escena ilustrativa): [a-záéíóúñ]/, `${i.archivo}: el alt tiene que decir qué clase de imagen es`);
     assert.ok(i.alt.length >= 40 && i.alt.length <= 160, `${i.archivo}: alt de ${i.alt.length} caracteres`);
     assert.doesNotMatch(`${i.alt} ${i.pie ?? ''}`, /nuestro estudio|estudio real|cliente de Tentare|foto de/i, `${i.archivo}: se presenta como real`);
     assert.ok(i.descripcion.length >= 60, `${i.archivo}: descripción corta`);
@@ -113,9 +114,10 @@ test('cada fichero lleva escrito de quién es, qué se ve y que está hecho con 
   for (const i of IMAGENES_BLOG) {
     for (const { fichero } of ficherosImagen(i)) {
       const xmp = readFileSync(join(CARPETA, fichero)).toString('utf8');
-      assert.ok(xmp.includes('digitalsourcetype/trainedAlgorithmicMedia'), `${fichero}: no dice que está hecho con IA`);
+      assert.ok(xmp.includes(`digitalsourcetype/${i.compuesta ? 'compositeWithTrainedAlgorithmicMedia' : 'trainedAlgorithmicMedia'}`), `${fichero}: no dice que está hecho con IA`);
       assert.ok(xmp.includes(i.alt.replaceAll('&', '&amp;')), `${fichero}: sin su texto alternativo`);
-      assert.ok(xmp.includes(LEGAL.marca), `${fichero}: sin autoría`);
+      if (i.compuesta) assert.doesNotMatch(xmp, /<dc:creator>|<dc:rights>|photoshop:Credit/, `${fichero}: se atribuye una foto cuyo autor no consta`);
+      else assert.ok(xmp.includes(LEGAL.marca), `${fichero}: sin autoría`);
       // Nada inventado: ni cámara, ni objetivo, ni sitio.
       assert.doesNotMatch(xmp, /<exif:|tiff:Model|aux:Lens|GPSLatitude/, `${fichero}: datos de cámara en una imagen que no es una foto`);
     }

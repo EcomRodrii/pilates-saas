@@ -26,21 +26,22 @@ import {
   DEFAULT_LAYOUT,
 } from '@/lib/layout-schema';
 import type { BloqueHome, PantallaId } from '@/lib/portal-home-bloques';
+import { ocultosDeInicio } from '@/lib/modulos/menu-inicial';
 
 // Dónde vive el layout de esta sede: en su cadena (compartido con las demás
 // sedes) o en la propia sede si no pertenece a ninguna cadena.
-type Alcance = { tipo: 'cadena'; id: string } | { tipo: 'estudio'; id: string };
+type Alcance = { tipo: 'cadena'; id: string } | { tipo: 'estudio'; id: string; creadoEn: string | null };
 
 async function alcanceDe(admin: SupabaseClient, studioId: string, estricto = false): Promise<Alcance> {
   const { data, error } = await admin
     .from('studios')
-    .select('cadena_id')
+    .select('cadena_id, creado_en')
     .eq('id', studioId)
     .maybeSingle();
   if (estricto && error) throw new Error(`LAYOUT_LEER: ${error.message}`);
   return data?.cadena_id
     ? { tipo: 'cadena', id: data.cadena_id }
-    : { tipo: 'estudio', id: studioId };
+    : { tipo: 'estudio', id: studioId, creadoEn: (data?.creado_en as string | null | undefined) ?? null };
 }
 
 // `estricto`: para escribir. Sin él, un fallo de lectura cae a la config de fábrica (bien para pintar, fatal para guardar).
@@ -63,12 +64,27 @@ async function leerConfig(admin: SupabaseClient, alcance: Alcance, estricto = fa
   return data?.config ?? null;
 }
 
+/**
+ * El layout de este alcance, resuelto. Sin nada guardado, el de fábrica; y en un estudio nuevo, el
+ * de fábrica con el menú corto (lib/modulos/menu-inicial.ts). Lo usan también las escrituras: la
+ * primera, sea la que sea (posponer una tarjeta, un bloque de la app), deja guardado ese menú y no
+ * el entero.
+ */
+async function leerLayout(admin: SupabaseClient, alcance: Alcance, estricto = false): Promise<ReturnType<typeof resolveLayout>> {
+  const config = await leerConfig(admin, alcance, estricto);
+  if (config === null && alcance.tipo === 'estudio') {
+    const ocultos = ocultosDeInicio({ creadoEn: alcance.creadoEn });
+    if (ocultos.length > 0) return { ...resolveLayout(null), ocultos };
+  }
+  return resolveLayout(config);
+}
+
 /** Config de menú de la sede (compartida por cadena). Fallback a default. */
 export const getLayout = cache(async (studioId: string): Promise<LayoutConfig> => {
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_LAYOUT;
   const alcance = await alcanceDe(admin, studioId);
-  return resolveLayout(await leerConfig(admin, alcance));
+  return await leerLayout(admin, alcance);
 });
 
 /**
@@ -120,7 +136,7 @@ export async function guardarLayout(studioId: string, parche: LayoutDraft): Prom
   const validado = layoutDraftSchema.parse(parche);
 
   const alcance = await alcanceDe(admin, studioId);
-  const actual = resolveLayout(await leerConfig(admin, alcance));
+  const actual = await leerLayout(admin, alcance);
 
   // `bloques` se conserva siempre: ver fusionarLayout (lib/layout-schema.ts).
   const final = fusionarLayout(actual, validado);
@@ -145,7 +161,7 @@ export async function aparcarTarjetaInicio(
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('LAYOUT_SIN_ADMIN');
   const alcance = await alcanceDe(admin, studioId, true);
-  const actual = resolveLayout(await leerConfig(admin, alcance, true));
+  const actual = await leerLayout(admin, alcance, true);
   const aparcadas = { ...actual.inicio.aparcadas };
   const clave = `${studioId}:${tarjetaId}`;
   if (aparcada) aparcadas[clave] = aparcada;
@@ -174,7 +190,7 @@ export const getBloquesBorrador = cache(async (studioId: string, pantalla: Panta
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_LAYOUT.bloques[pantalla].draft;
   const alcance = await alcanceDe(admin, studioId);
-  return resolveLayout(await leerConfig(admin, alcance)).bloques[pantalla].draft;
+  return (await leerLayout(admin, alcance)).bloques[pantalla].draft;
 });
 
 /** Bloques PUBLICADOS de una pantalla del portal (runtime, lo que ve la clienta). */
@@ -182,7 +198,7 @@ export const getBloquesPublicado = cache(async (studioId: string, pantalla: Pant
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_LAYOUT.bloques[pantalla].publicado;
   const alcance = await alcanceDe(admin, studioId);
-  return resolveLayout(await leerConfig(admin, alcance)).bloques[pantalla].publicado;
+  return (await leerLayout(admin, alcance)).bloques[pantalla].publicado;
 });
 
 /** Los publicados, para el editor que va a guardar encima: un fallo de lectura lanza, no devuelve los de fábrica. */
@@ -190,7 +206,7 @@ export async function getBloquesPublicadoEstricto(studioId: string, pantalla: Pa
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) throw new Error('LAYOUT_SIN_ADMIN');
   const alcance = await alcanceDe(admin, studioId, true);
-  return resolveLayout(await leerConfig(admin, alcance, true)).bloques[pantalla].publicado;
+  return (await leerLayout(admin, alcance, true)).bloques[pantalla].publicado;
 }
 
 /** Guarda (reemplaza) el BORRADOR de bloques de una pantalla. No toca lo publicado ni las demás pantallas. */
@@ -200,7 +216,7 @@ export async function guardarBloquesBorrador(studioId: string, pantalla: Pantall
   const validados = z.array(bloqueHomeSchema).parse(bloques);
 
   const alcance = await alcanceDe(admin, studioId);
-  const actual = resolveLayout(await leerConfig(admin, alcance));
+  const actual = await leerLayout(admin, alcance);
   const final = layoutConfigSchema.parse({
     ...actual,
     bloques: { ...actual.bloques, [pantalla]: { ...actual.bloques[pantalla], draft: validados } },
@@ -215,7 +231,7 @@ export async function publicarBloques(studioId: string, pantalla: PantallaId): P
   if (!admin) throw new Error('LAYOUT_SIN_ADMIN');
 
   const alcance = await alcanceDe(admin, studioId);
-  const actual = resolveLayout(await leerConfig(admin, alcance));
+  const actual = await leerLayout(admin, alcance);
   const publicado = actual.bloques[pantalla].draft;
   const final = layoutConfigSchema.parse({
     ...actual,

@@ -45,8 +45,11 @@ test('cada guía y cada artículo es un BlogPosting con sus fotos: absolutas, co
 test('las fotos dicen de quién son y que están hechas con IA', () => {
   for (const a of ARTICULOS) {
     for (const img of (articuloLd(a).image as Record<string, unknown>[]).filter((i) => i.name)) {
-      for (const campo of ['caption', 'description', 'creator', 'creditText', 'copyrightNotice', 'license', 'acquireLicensePage']) {
-        assert.ok(img[campo], `${a.slug}: ${img.url} sin ${campo}`);
+      // Una fotografía con el fondo hecho con IA dice qué es, y no se atribuye: no consta de quién es.
+      const compuesta = String(img.digitalSourceType).includes('CompositeWith');
+      for (const campo of ['caption', 'description']) assert.ok(img[campo], `${a.slug}: ${img.url} sin ${campo}`);
+      for (const campo of ['creator', 'creditText', 'copyrightNotice', 'license', 'acquireLicensePage']) {
+        assert.equal(Boolean(img[campo]), !compuesta, `${a.slug}: ${img.url}, ${campo}`);
       }
       assert.match(String(img.digitalSourceType), /TrainedAlgorithmicMedia/, `${a.slug}: ${img.url}`);
     }

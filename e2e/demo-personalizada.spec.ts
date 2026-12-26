@@ -137,7 +137,7 @@ test.describe('pantalla de la demo', () => {
   // home no cambia ni un píxel. Las dos cosas son lo que hay que garantizar.
   test('el enlace de la demo en la home abre la experiencia (si el build la trae) y, si no, baja al contacto', async ({ page }) => {
     await page.goto('/');
-    const demo = page.locator('.lf-heroe').getByRole('link', { name: '¿Prefieres que te lo enseñe?' });
+    const demo = page.locator('.lf-heroe').getByRole('link', { name: 'Ver demo' });
     await expect(demo).toBeVisible();
     // Con el interruptor encendido al compilar, el botón abre la demo; apagado (como el build de CI, cuyo `env` vive en un workflow), baja
     // al formulario de contacto de la propia página. Las dos cosas son lo que hay que garantizar.

@@ -128,6 +128,10 @@ export const CAPITULOS: CapituloGuia[] = [
         texto: 'Arriba del todo, tu Resumen y Rendimiento: lo que hay que mirar hoy, lo que trabaja solo y lo que te trae clientes. Operación, lo de cada día: calendario, citas, tus clientes y la mensajería. Equipo, quién da las clases y quién cubre a quien falta. Negocio, cobros, caja, membresías, informes y el cierre de año. Estudio, la configuración y tu suscripción. Y el buscador (⌘K) llega a cualquier sitio escribiendo dos palabras, también a un ajuste: escribe «IVA» y te lleva a tus datos fiscales.',
       },
       {
+        titulo: 'Tu menú empieza con lo justo',
+        texto: 'En un estudio nuevo, el menú trae solo lo que hace falta para abrir: calendario, clientes, mensajería, equipo, cobros, membresías y traer tus datos. Citas, Informes, Rendimiento, Festivos y Apps te esperan en «Módulos», abajo del todo: activa cada uno el día que lo vayas a usar y saldrá en el menú de tu equipo. Quitarlo no borra nada.',
+      },
+      {
         titulo: 'Empieza por lo que desbloquea el resto',
         texto: 'El orden de esta guía no es caprichoso: sin salas no puedes decir cuánta gente cabe, sin tipos de clase no puedes programar, y sin clases programadas la app de tus clientes no tiene nada que enseñar. Los cinco primeros capítulos son ese camino. El resto puede esperar a la semana que viene.',
       },
@@ -136,7 +140,7 @@ export const CAPITULOS: CapituloGuia[] = [
         texto: 'Para que un cliente reserve no hace falta ni Stripe ni tu NIF. Puedes abrir hoy cobrando en el mostrador y dejar lo de cobrar por internet para cuando te apetezca.',
       },
     ],
-    acciones: [{ label: 'Ver un tour del panel', tour: true }],
+    acciones: [{ label: 'Ver un tour del panel', tour: true }, { label: 'Elegir mis módulos', href: '/explorar-funciones' }],
     consejo: 'Si vienes de otro software, no empieces metiendo datos a mano: en «Traer mis datos» se suben tus clientes, bonos, horario y reservas de una vez, y se puede deshacer.',
     pasos: [],
   },
