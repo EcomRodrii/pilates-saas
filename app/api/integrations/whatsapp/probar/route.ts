@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   // En un alta hecha con Meta, contestar por el número no es estar conectado: se mira su estado. Una ya marcada como
   // desconectada o a medio activar tiene su propio texto.
   const config = intg?.config ?? {};
-  if (config.conectadoEn && !config.desconectadoMeta && !config.registroPendiente) {
+  if ((config.wabaId || config.conectadoEn) && !config.desconectadoMeta && !config.registroPendiente) {
     const diagnostico = diagnosticoDeNumero(config, await leerEstadoNumero(token, phoneId));
     // El «sin permiso» del primer intento también se arregla reconectando: se dice igual.
     if (diagnostico) r = { ok: false, ...diagnostico };
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', r);
   if (!r.ok) return NextResponse.json(r, { status: 400 });
   // I118: Meta acaba de contestar por ese número con este token, así que se puede apuntar sin reconectar.
-  await dbRellenarNumeroWhatsapp(sesion.studioId, phoneId);
+  await dbRellenarNumeroWhatsapp(sesion.studioId, config.phoneId);
   // Con el chat de reservas encendido, además hay que suscribir la cuenta: sin eso Meta no entrega los mensajes y nada falla a
   // la vista. El envío (recordatorios) funciona igual, así que un problema aquí es un aviso, no un «no funciona».
   const s = await suscribirParaChat(intg?.config, token, suscribirWabaAWebhook);

@@ -84,20 +84,21 @@ export function estadoCoexistencia(c: Record<string, string>, ahoraMs = Date.now
 }
 
 /**
- * Lo que dice Meta del número de un alta hecha con Meta, al comprobarlo. `null` = está bien. Solo informa: no desconecta nada
+ * Lo que dice Meta del número de un alta hecha con Meta (con `wabaId`), al comprobarlo. `null` = está bien. Solo informa: no desconecta nada
  * (eso lo hace el aviso de Meta). Una caída o un límite de peticiones no son una respuesta: no se manda reconectar.
  */
 export function diagnosticoDeNumero(c: Record<string, string>, n: EstadoNumero): { error: string; reconectar: boolean } | null {
-  if (!n.ok) {
-    return n.sinPermiso || n.sinAcceso
-      ? { error: MENSAJE_SIN_PERMISO, reconectar: true }
-      : { error: 'No se ha podido comprobar el número con Meta. Prueba en unos minutos.', reconectar: false };
-  }
+  const sinSaber = { error: 'No se ha podido comprobar el número con Meta. Prueba en unos minutos.', reconectar: false };
+  if (!n.ok) return n.sinPermiso || n.sinAcceso ? { error: MENSAJE_SIN_PERMISO, reconectar: true } : sinSaber;
   // Número limitado o sancionado por Meta: sigue siendo suyo y reconectar no lo arregla.
   if (n.estado && ['FLAGGED', 'RATE_LIMITED', 'RESTRICTED', 'BANNED'].includes(n.estado)) {
     return { error: 'Meta tiene limitado este número: los mensajes pueden no salir. Revísalo en WhatsApp Manager.', reconectar: false };
   }
-  if (n.estado !== 'CONNECTED') return { error: MENSAJE_SIN_CONEXION, reconectar: true };
+  // Solo estos dicen que no está conectado; sin estado, `UNKNOWN` o uno que no conocemos no es una respuesta.
+  if (n.estado && ['DISCONNECTED', 'DELETED', 'MIGRATED', 'PENDING', 'UNVERIFIED'].includes(n.estado)) {
+    return { error: MENSAJE_SIN_CONEXION, reconectar: true };
+  }
+  if (n.estado !== 'CONNECTED') return sinSaber;
   return c.coexistencia === 'si' && n.enApp === false ? { error: MENSAJE_FUERA_DEL_MOVIL, reconectar: true } : null;
 }
 

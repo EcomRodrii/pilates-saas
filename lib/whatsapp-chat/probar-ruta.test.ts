@@ -20,6 +20,8 @@ let config: Record<string, string>;
 let escrituras: Record<string, unknown>[] = [];
 let lecturasDeEstado = 0;
 let rellenos: string[] = [];
+let activo = true;
+let columna: string | null = null;
 let estado: () => Response;
 let POST: (req: never) => Promise<Response>;
 let Peticion: new (url: string, init: RequestInit) => unknown;
@@ -43,14 +45,19 @@ before(async () => {
     if (metodo === 'PATCH') {
       const cuerpo = JSON.parse(String(init?.body)) as Record<string, unknown>;
       escrituras.push(cuerpo);
-      if ('phone_number_id' in cuerpo) rellenos.push(`${String(cuerpo.phone_number_id)} ${url.searchParams.get('phone_number_id')} ${url.searchParams.get('studio_id')}`);
+      if ('phone_number_id' in cuerpo) {
+        const casa = [...url.searchParams].every(([k, v]) => v === (
+          k === 'studio_id' ? 'eq.est-a' : k === 'tipo' ? 'eq.WHATSAPP' : k === 'activo' ? `eq.${activo}`
+          : k === 'config->>phoneId' ? `eq.${config.phoneId}` : k === 'phone_number_id' && columna === null ? 'is.null' : ''));
+        if (casa) { columna = String(cuerpo.phone_number_id); rellenos.push(columna); }
+      }
     }
-    return meta([{ activo: true, id: 'intg-1', actualizado_en: 'v0', config }])();
+    return meta([{ activo, id: 'intg-1', actualizado_en: 'v0', config }])();
   }) as typeof fetch;
   Peticion = (await import('next/server.js')).NextRequest as never;
   ({ POST } = (await import('../../app/api/integrations/whatsapp/probar/route.ts')) as never);
 });
-beforeEach(() => { escrituras = []; lecturasDeEstado = 0; rellenos = []; });
+beforeEach(() => { escrituras = []; lecturasDeEstado = 0; rellenos = []; activo = true; columna = null; });
 after(() => {
   globalThis.fetch = fetchReal;
   for (const v of VARIABLES) if (previas[v] === undefined) delete process.env[v]; else process.env[v] = previas[v];
@@ -112,7 +119,7 @@ test('PIN de dos pasos: el aviso trae el botón de volver a conectar', () => {
 test('conexión anterior sin la columna del número: probarla la rellena, solo si está vacía y solo la de su estudio', async () => {
   config = { token: 'token-ficticio', phoneId: '222' }; estado = meta({ status: 'CONNECTED' });
   assert.equal((await probar()).ok, true);
-  assert.deepEqual(rellenos, ['222 is.null eq.est-a']);
+  assert.deepEqual(rellenos, ['222']);
 });
 
 test('si la prueba falla no se apunta el número', async () => {
@@ -120,3 +127,37 @@ test('si la prueba falla no se apunta el número', async () => {
   assert.equal((await probar()).ok, false);
   assert.deepEqual(rellenos, []);
 });
+
+for (const [caso, cambia] of [
+  ['la desconectan', () => { activo = false; config = {}; }],
+  ['cambian de número', () => { config = { ...config, phoneId: '333' }; }],
+] as const) {
+  test(`mientras se prueba ${caso}: no se apunta el número que ya no es`, async () => {
+    config = porMeta(); estado = () => { cambia(); return meta({ status: 'CONNECTED' })(); };
+    await probar();
+    assert.deepEqual(rellenos, []);
+  });
+}
+
+test('un número ya anotado no se reasigna', async () => {
+  config = porMeta(); columna = '999'; estado = meta({ status: 'CONNECTED' });
+  assert.equal((await probar()).ok, true);
+  assert.deepEqual([rellenos, columna], [[], '999']);
+});
+
+test('alta por Meta anterior (sin fecha de conexión) desconectada: no dice que funciona', async () => {
+  config = { token: 'token-ficticio', phoneId: '222', wabaId: '111' }; estado = meta({ status: 'DISCONNECTED' });
+  const r = await probar();
+  assert.deepEqual([r.ok, r.error, r.reconectar], [false, MENSAJE_SIN_CONEXION, true]);
+  assert.equal(problemaDeConexion(config, salud(MENSAJE_SIN_CONEXION))?.reconectar, true);
+});
+
+for (const [caso, cuerpo] of [['sin estado', {}], ['UNKNOWN', { status: 'UNKNOWN' }], ['estado nuevo de Meta', { status: 'ALGO_NUEVO' }]] as const) {
+  test(`${caso}: no se sabe; ni funciona ni manda reconectar`, async () => {
+    config = porMeta(); estado = meta(cuerpo);
+    const r = await probar();
+    assert.deepEqual([r.ok, r.reconectar], [false, false]);
+    assert.match(r.error!, /No se ha podido comprobar/);
+    assert.deepEqual(rellenos, []);
+  });
+}
