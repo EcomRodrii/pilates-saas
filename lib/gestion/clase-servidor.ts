@@ -105,7 +105,7 @@ function traducirErrorMover(mensaje: string, codigo: string | undefined): Extrac
   if (mensaje.includes('SESION_NO_ENCONTRADA')) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
   if (mensaje.includes('SESION_CANCELADA')) return { ok: false, status: 409, error: 'Esa clase está cancelada.' };
   if (mensaje.includes('SESION_DE_SERIE')) {
-    return { ok: false, status: 409, error: 'Esta clase es de una serie: cámbiala desde el panel para no desordenar las demás.' };
+    return { ok: false, status: 409, error: 'Esta clase es de una serie: cámbiala desde el ordenador para no desordenar las demás.' };
   }
   if (mensaje.includes('SESION_EMPEZADA')) return { ok: false, status: 409, error: 'Esta clase ya ha empezado: no se mueve.' };
   if (mensaje.includes('HORA_PASADA')) {
@@ -114,7 +114,7 @@ function traducirErrorMover(mensaje: string, codigo: string | undefined): Extrac
   if (mensaje.includes('HORA_INVALIDA')) return { ok: false, status: 400, error: 'Elige un día y una hora que existan.' };
   if (mensaje.includes('SALA_NO_ENCONTRADA')) return { ok: false, status: 404, error: 'Esa sala ya no está en el estudio.' };
   if (mensaje.includes('MAPA_ASIGNADO')) {
-    return { ok: false, status: 409, error: 'Hay plazas asignadas en el mapa de la sala: cambia la sala desde el panel para reasignarlas.' };
+    return { ok: false, status: 409, error: 'Hay plazas asignadas en el mapa de la sala: cambia la sala desde el ordenador para reasignarlas.' };
   }
   const averia = /AFORO_EFECTIVO:(\d+):(\d+)/.exec(mensaje);
   if (averia) {

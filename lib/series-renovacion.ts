@@ -183,6 +183,34 @@ export function textoTrasRenovar(r: ResultadoRenovarSerie): string {
   return partes.join(' · ');
 }
 
+const OMITIDAS_VISIBLES = 5;
+export interface FraseRenovacion { texto: string; tono?: 'aviso' | 'mal'; detalle?: string[] }
+
+/** Lo que pasaría al renovar, frase a frase, antes de hacerlo. */
+export function resumenSimulacion(s: ResultadoRenovarSerie): FraseRenovacion[] {
+  const frases: FraseRenovacion[] = [{ texto: s.creadas === 1 ? 'Se crea 1 clase.' : `Se crean ${s.creadas} clases.` }];
+  if (s.plazasFijas > 0) {
+    frases.push({ texto: s.plazasFijas === 1
+      ? 'La clase fija de este horario sigue: se le reserva cada semana como hasta ahora.'
+      : `Las ${s.plazasFijas} clases fijas de este horario siguen: se les reserva cada semana como hasta ahora.` });
+  }
+  if (s.instructoraInactiva) frases.push({ tono: 'aviso', texto: 'El instructor de esta clase ya no está en el equipo: se renueva sin instructor.' });
+  if (s.sinInstructora.length > 0) {
+    frases.push({ tono: 'aviso', texto: `${s.sinInstructora.length === 1 ? '1 clase queda' : `${s.sinInstructora.length} clases quedan`} sin instructor porque la de siempre ya tiene otra clase a esa hora. Asígnalas en el calendario.` });
+  }
+  if (s.omitidas.length > 0) {
+    frases.push({
+      tono: 'aviso', texto: s.omitidas.length === 1 ? 'Una fecha no se crea:' : `${s.omitidas.length} fechas no se crean:`,
+      detalle: [
+        ...s.omitidas.slice(0, OMITIDAS_VISIBLES).map(o => `${fechaDMY(o.fecha)}: ${TEXTO_MOTIVO_OMITIDA[o.motivo]}`),
+        ...(s.omitidas.length > OMITIDAS_VISIBLES ? [`y ${s.omitidas.length - OMITIDAS_VISIBLES} más`] : []),
+      ],
+    });
+  }
+  if (s.creadas === 0) frases.push({ tono: 'mal', texto: 'No se crearía ninguna clase, así que no hay nada que renovar.' });
+  return frases;
+}
+
 const ERRORES: Record<string, string> = {
   SERIE_NO_ENCONTRADA: 'No se ha encontrado esta clase.',
   SERIE_SIN_CLASES: 'Todas las clases de esta serie están canceladas: no hay nada que renovar.',

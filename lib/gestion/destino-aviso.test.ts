@@ -15,13 +15,15 @@ test('un aviso abre lo suyo en Manager', () => {
     ['/sustituciones', '/manager/equipo'],
     ['/equipo', '/manager/equipo'],
     ['/rendimiento', '/manager/informes'],
+    ['/dashboard?peticion=p-1#decidir-plazas-fijas', '/manager/por-aprobar'],
+    ['/dashboard#decidir-series', '/manager/renovar'],
     ['/portal/centro/equipo/agenda', '/manager/agenda'],
     ['/portal/centro/equipo', '/manager/hoy'],
   ]) assert.equal(rutaDeManagerDelAviso(enlace), pantalla, enlace);
 });
 
 test('lo que no tiene pantalla en Manager, y lo raro, va a Hoy', () => {
-  for (const enlace of [null, '/', '/suscripcion', '/equipo/verificaciones-network', '/configuracion?tab=conexiones', '/portal/centro/bonos', '/mensajeria']) {
+  for (const enlace of [null, '/', '/dashboard', '/dashboard#decidir-canjes', '/suscripcion', '/equipo/verificaciones-network', '/configuracion?tab=conexiones', '/portal/centro/bonos', '/mensajeria']) {
     assert.equal(rutaDeManagerDelAviso(enlace), '/manager/hoy', String(enlace));
   }
   // Un id que no lo es no entra en la ruta.
@@ -54,6 +56,8 @@ test('en la campana solo se toca lo que lleva a algún sitio que quien mira pued
   assert.equal(pantallaDelAviso('/cobros', propietaria), '/manager/cobros');
   assert.equal(pantallaDelAviso('/sustituciones', recepcion), null);
   assert.equal(pantallaDelAviso('/sustituciones', propietaria), '/manager/equipo');
+  assert.equal(pantallaDelAviso('/dashboard#decidir-series', recepcion), '/manager/renovar');
+  assert.equal(pantallaDelAviso('/dashboard#decidir-series', { equipo: false, negocio: false, personal: false }), null);
   // Sin pantalla propia: se lee entero en la campana, sin un toque que deje en el mismo sitio.
   assert.equal(pantallaDelAviso('/configuracion?tab=conexiones', propietaria), null);
   assert.equal(pantallaDelAviso(null, propietaria), null);

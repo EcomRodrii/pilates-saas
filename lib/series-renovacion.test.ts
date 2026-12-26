@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  mensajeErrorRenovar, nombreSerie, resultadoDeRpc, semanasValidas, seriePorRenovarDeFila, textoFinSerie, textoTrasRenovar,
+  mensajeErrorRenovar, nombreSerie, resultadoDeRpc, resumenSimulacion, semanasValidas, seriePorRenovarDeFila, textoFinSerie, textoTrasRenovar,
   type ResultadoRenovarSerie,
 } from './series-renovacion.ts';
 
@@ -119,4 +119,20 @@ test('cada motivo de omisión tiene su texto para el propietario', async () => {
     assert.ok(TEXTO_MOTIVO_OMITIDA[m].length > 5, m);
   }
   assert.match(mensajeErrorRenovar('HASTA_INVALIDO'), /pasado|lejos/);
+});
+
+test('antes de renovar se dice qué se crea, qué no y qué queda sin instructor', () => {
+  const base = {
+    estado: 'simulacion' as const, periodo: 2, periodoActual: 1, semanas: 8, desde: '2026-02-03', hasta: '2026-03-24', creadas: 8,
+    omitidas: [], sinInstructora: [], instructoraInactiva: false, plazasFijas: 0, renovacionAutomatica: false,
+  };
+  assert.deepEqual(resumenSimulacion(base), [{ texto: 'Se crean 8 clases.' }]);
+  const fechas = Array.from({ length: 7 }, (_, i) => ({ fecha: `2026-02-0${i + 1}`, motivo: 'cierre' as const }));
+  const r = resumenSimulacion({ ...base, creadas: 1, plazasFijas: 1, sinInstructora: ['2026-02-03'], omitidas: fechas });
+  assert.equal(r[0].texto, 'Se crea 1 clase.');
+  assert.match(r[1].texto, /^La clase fija de este horario sigue/);
+  assert.match(r[2].texto, /^1 clase queda sin instructor/);
+  assert.equal(r[3].texto, '7 fechas no se crean:');
+  assert.deepEqual(r[3].detalle!.slice(-2), ['05/02/2026: el centro está cerrado ese día', 'y 2 más']);
+  assert.equal(resumenSimulacion({ ...base, creadas: 0 }).at(-1)!.tono, 'mal');
 });

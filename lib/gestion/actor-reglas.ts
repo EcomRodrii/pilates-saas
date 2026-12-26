@@ -33,8 +33,6 @@ export interface Capacidades {
   clientes: boolean;
   /** Ve importes (penalizaciones, cobros). */
   verDinero: boolean;
-  /** Tiene panel al que ir: la instructora no (su trabajo vive en Manager y en la app del estudio). */
-  abrirPanel: boolean;
   /** Hoy en modo «Llegadas»: clase de ahora y siguiente, sin cifras de negocio. */
   llegadas: boolean;
   /** Cobros e Informes: quien en el panel ve el dinero Y los informes, o sea la propietaria. */
@@ -54,7 +52,6 @@ export function capacidadesDe(rol: RolGestion): Capacidades {
     noVino: equipo,
     clientes: puedeGestionarClientas(rol),
     verDinero: puedeVerFinanzas(rol),
-    abrirPanel: equipo,
     llegadas: rol === 'RECEPCION',
     negocio: puedeVerFinanzas(rol) && puedeVer(rol, '/informes'),
     personal: puedeGestionarEquipo(rol),

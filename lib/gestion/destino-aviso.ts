@@ -2,7 +2,13 @@
 // los de la app del estudio (`/portal/<slug>/equipo/…`), que dentro de la app Manager no se abren.
 // Puro y sin `@/` (destino-aviso.test.ts).
 
+import { ANCLA_DECIDIR } from '../estado-estudio.ts';
 import { INICIO_MANAGER } from './rutas.ts';
+
+const EN_INICIO: Partial<Record<string, string>> = {
+  [ANCLA_DECIDIR.plazasFijasPorDecidir]: '/manager/por-aprobar',
+  [ANCLA_DECIDIR.seriesPorRenovar]: '/manager/renovar',
+};
 
 const id = (valor: string | null | undefined) => (valor && /^[\w-]+$/.test(valor) ? valor : null);
 
@@ -15,13 +21,14 @@ export function pantallaDelAviso(ruta: string | null, puede: { equipo: boolean; 
   if (destino === INICIO_MANAGER) return null;
   if (destino === '/manager/cobros' || destino === '/manager/informes') return puede.negocio ? destino : null;
   if (destino === '/manager/equipo') return puede.personal ? destino : null;
+  if (destino === '/manager/por-aprobar' || destino === '/manager/renovar') return puede.equipo ? destino : null;
   return destino;
 }
 
 /** Lo que no tiene pantalla propia en Manager acaba en Hoy, donde está la campana con el aviso entero. */
 export function rutaDeManagerDelAviso(ruta: string | null): string {
   if (!ruta) return INICIO_MANAGER;
-  const { pathname, searchParams } = new URL(ruta, 'https://admin.tentare.app');
+  const { pathname, searchParams, hash } = new URL(ruta, 'https://admin.tentare.app');
   const [seccion, segundo, ...resto] = pathname.split('/').filter(Boolean);
   switch (seccion) {
     case 'calendario': {
@@ -37,6 +44,8 @@ export function rutaDeManagerDelAviso(ruta: string | null): string {
     case 'sustituciones': return '/manager/equipo';
     case 'equipo': return segundo ? INICIO_MANAGER : '/manager/equipo';
     case 'rendimiento': return '/manager/informes';
+    // Las tarjetas del Inicio del panel que tienen aquí su pantalla.
+    case 'dashboard': return EN_INICIO[hash.slice(1)] ?? INICIO_MANAGER;
     case 'portal': return resto[0] === 'equipo' && resto[1] === 'agenda' ? '/manager/agenda' : INICIO_MANAGER;
     default: return INICIO_MANAGER;
   }

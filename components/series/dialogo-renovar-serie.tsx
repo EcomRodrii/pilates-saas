@@ -14,14 +14,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-  fechaDMY, MAX_SEMANAS_RENOVACION, semanasValidas, TEXTO_MOTIVO_OMITIDA, textoTrasRenovar,
-  type MotivoOmitida, type ResultadoRenovarSerie,
+  fechaDMY, MAX_SEMANAS_RENOVACION, resumenSimulacion, semanasValidas, textoTrasRenovar, type ResultadoRenovarSerie,
 } from '@/lib/series-renovacion';
 import { marcarRenovacionAutomatica, renovarSerie, simularRenovacion } from '@/lib/series-renovacion-cliente';
 
 const inputCls = 'w-24 text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring';
-const MOTIVO: Record<MotivoOmitida, string> = TEXTO_MOTIVO_OMITIDA;
-const OMITIDAS_VISIBLES = 5;
 
 export function DialogoRenovarSerie({ serieId, nombre, onClose, onHecho }: {
   serieId: string;
@@ -106,8 +103,6 @@ export function DialogoRenovarSerie({ serieId, nombre, onClose, onHecho }: {
     setPendienteAuto(null);
   }
 
-  const omitidas = simulacion?.omitidas ?? [];
-
   return (
     <Dialog open onOpenChange={abierto => { if (!abierto && !guardando) onClose(); }}>
       <DialogContent className="max-w-lg">
@@ -141,37 +136,12 @@ export function DialogoRenovarSerie({ serieId, nombre, onClose, onHecho }: {
 
           {simulacion && actualizada && (
             <ul className="space-y-1.5 text-xs text-foreground" data-testid="renovar-resumen">
-              <li>{simulacion.creadas === 1 ? 'Se crea 1 clase.' : `Se crean ${simulacion.creadas} clases.`}</li>
-              {simulacion.plazasFijas > 0 && (
-                <li>
-                  {simulacion.plazasFijas === 1
-                    ? 'La clase fija de este horario sigue: se le reserva cada semana como hasta ahora.'
-                    : `Las ${simulacion.plazasFijas} clases fijas de este horario siguen: se les reserva cada semana como hasta ahora.`}
+              {resumenSimulacion(simulacion).map(f => (
+                <li key={f.texto} className={f.tono === 'mal' ? 'font-medium text-destructive' : f.tono === 'aviso' ? 'text-warning' : undefined}>
+                  {f.texto}
+                  {f.detalle && <ul className="mt-1 ml-3 list-disc space-y-0.5">{f.detalle.map(d => <li key={d}>{d}</li>)}</ul>}
                 </li>
-              )}
-              {simulacion.instructoraInactiva && (
-                <li className="text-warning">El instructor de esta clase ya no está en el equipo: se renueva sin instructor.</li>
-              )}
-              {simulacion.sinInstructora.length > 0 && (
-                <li className="text-warning">
-                  {simulacion.sinInstructora.length === 1 ? '1 clase queda' : `${simulacion.sinInstructora.length} clases quedan`} sin
-                  instructor porque la de siempre ya tiene otra clase a esa hora. Asígnalas en el calendario.
-                </li>
-              )}
-              {omitidas.length > 0 && (
-                <li className="text-warning">
-                  {omitidas.length === 1 ? 'Una fecha no se crea:' : `${omitidas.length} fechas no se crean:`}
-                  <ul className="mt-1 ml-3 list-disc space-y-0.5">
-                    {omitidas.slice(0, OMITIDAS_VISIBLES).map(o => (
-                      <li key={o.fecha}>{fechaDMY(o.fecha)}: {MOTIVO[o.motivo]}</li>
-                    ))}
-                    {omitidas.length > OMITIDAS_VISIBLES && <li>y {omitidas.length - OMITIDAS_VISIBLES} más</li>}
-                  </ul>
-                </li>
-              )}
-              {simulacion.creadas === 0 && (
-                <li className="font-medium text-destructive">No se crearía ninguna clase, así que no hay nada que renovar.</li>
-              )}
+              ))}
             </ul>
           )}
 

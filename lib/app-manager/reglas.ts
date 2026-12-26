@@ -1,4 +1,4 @@
-// La app «Tentare Manager» de iOS: la misma carcasa que «Tentare», abriendo el panel.
+// La app «Tentare Manager» de iOS: la misma carcasa que «Tentare», abriendo `/manager`.
 //
 // La web la reconoce por el User-Agent que añade la carcasa (capacitor.config.ts), igual en el
 // servidor (proxy.ts) y en el navegador.
@@ -8,6 +8,12 @@
 // abren, sus rutas de escritura contestan 403 y los enlaces a ellas no se pintan. En la web no
 // cambia nada. Dentro de la app tampoco hay alta ni se manda al navegador a hacerla: la portada
 // solo ofrece entrar, y `/crear-estudio` va al login.
+//
+// El panel no se abre dentro de la app (Marcos, 26-dic-2026): es la aplicación de antes. Se llegue como se llegue
+// (el login, un aviso, un enlace), acaba en Manager. En el navegador, el panel sigue siendo el de siempre.
+
+import { esRutaDelPanel } from '../auth/admin-host.ts';
+import { INICIO_MANAGER } from '../gestion/rutas.ts';
 
 export const BUNDLE_MANAGER = 'app.tentare.manager';
 export const MARCA_UA_MANAGER = 'TentareManager';
@@ -54,5 +60,6 @@ export function decisionEnAppManager(ruta: string, metodo: string): DecisionMana
   // `/app` es la entrada de la app de las alumnas: aquí llega el «Reintentar» de «Sin conexión».
   if (ruta === '/' || ruta === '/app') return { tipo: 'ir', ruta: '/manager' };
   if (bajo(ruta, '/crear-estudio')) return { tipo: 'ir', ruta: '/login' };
+  if (esRutaDelPanel(ruta) || bajo(ruta, '/network')) return { tipo: 'ir', ruta: INICIO_MANAGER };
   return null;
 }

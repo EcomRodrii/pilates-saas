@@ -90,3 +90,61 @@ export function textoMotivoVuelta(motivo: MotivoVueltaPendiente): string {
     case 'PREGUNTAR': return 'elegiste confirmar cada vuelta';
   }
 }
+
+/** Una petición de clase fija, tal como la ve el estudio (la bandeja del panel y Tentare Manager). */
+export interface PeticionParaDecidir {
+  tipo: 'CREAR' | 'PAUSAR' | 'REANUDAR' | 'CREAR_CLASE_FIJA' | 'AMPLIAR_CLASE_FIJA';
+  superaLimite: boolean;
+  desde: string | null;
+  hasta: string | null;
+  motivoSistema: MotivoVueltaPendiente | null;
+  avisoTope?: string | null;
+  claseFija?: { duracion: string; hasta: string; aviso: string | null } | null;
+}
+
+export const MAX_MOTIVO_PETICION = 200;
+/** Rechazar la vuelta de una pausa no deja las cosas como están: por eso se confirma. */
+export const AVISO_QUITAR_CLASE_FIJA = 'Se le quita la clase fija y se cancelan las clases que tenga reservadas en ese horario.';
+
+function diaMes(ymd: string | null): string {
+  if (!ymd) return '';
+  const [, m, d] = ymd.split('-');
+  return `${Number(d)}/${Number(m)}`;
+}
+
+export function quePidePeticion(p: Pick<PeticionParaDecidir, 'tipo'>): string {
+  if (p.tipo === 'CREAR') return 'Pide clase fija';
+  if (p.tipo === 'CREAR_CLASE_FIJA') return 'Pide una clase fija';
+  if (p.tipo === 'AMPLIAR_CLASE_FIJA') return 'Pide ampliar su clase fija';
+  if (p.tipo === 'PAUSAR') return 'Pide pausar su clase fija';
+  return 'Vuelta de su pausa';
+}
+
+export function detallePeticion(p: PeticionParaDecidir): string | null {
+  if (p.tipo === 'CREAR_CLASE_FIJA' || p.tipo === 'AMPLIAR_CLASE_FIJA') {
+    const c = p.claseFija;
+    const frases = [c ? `${p.tipo === 'AMPLIAR_CLASE_FIJA' ? `Ampliarla ${c.duracion} más` : `Durante ${c.duracion}`}, hasta el ${c.hasta}.` : null, c?.aviso ?? null,
+      p.superaLimite ? 'Pasaría del límite de clases por semana de su cuota.' : null];
+    return frases.filter(Boolean).join(' ') || null;
+  }
+  if (p.tipo === 'PAUSAR' && p.desde && p.hasta) return `Del ${diaMes(p.desde)} al ${diaMes(p.hasta)}.`;
+  if (p.tipo === 'REANUDAR') {
+    return `Su pausa acaba el ${diaMes(p.hasta)}. No ha vuelto sola porque ${textoMotivoVuelta(p.motivoSistema ?? 'PREGUNTAR')}.`;
+  }
+  if (p.superaLimite) return 'Pasaría del límite de clases por semana de su cuota.';
+  // Con «se da sola», la propietaria tiene que saber por qué ESTA no: la clase ya está en su tope.
+  if (typeof p.avisoTope === 'string' && p.avisoTope) return p.avisoTope;
+  return null;
+}
+
+export function textoAprobarPeticion(p: Pick<PeticionParaDecidir, 'tipo' | 'superaLimite'>): string {
+  switch (p.tipo) {
+    case 'CREAR_CLASE_FIJA': return p.superaLimite ? 'Dar la clase fija igualmente' : 'Dar la clase fija';
+    case 'AMPLIAR_CLASE_FIJA': return p.superaLimite ? 'Ampliarla igualmente' : 'Ampliarla';
+    case 'CREAR': return p.superaLimite ? 'Dar la plaza igualmente' : 'Dar la plaza';
+    case 'PAUSAR': return 'Aprobar la pausa';
+    case 'REANUDAR': return 'Que vuelva';
+  }
+}
+
+export const textoRechazarPeticion = (p: Pick<PeticionParaDecidir, 'tipo'>): string => (p.tipo === 'REANUDAR' ? 'Quitar la plaza' : 'No aprobar');

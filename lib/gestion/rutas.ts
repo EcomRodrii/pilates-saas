@@ -20,5 +20,5 @@ export const seVeConElKiosco = (ruta: string | null): boolean => esDeManager(rut
  * convierta en un redirector abierto con nuestro propio dominio.
  */
 export function esRutaDeManager(ruta: string | null | undefined): ruta is string {
-  return typeof ruta === 'string' && /^\/manager\/[a-z]+(?:\/[A-Za-z0-9-]+)?$/.test(ruta);
+  return typeof ruta === 'string' && /^\/manager\/[a-z]+(?:-[a-z]+)*(?:\/[A-Za-z0-9-]+)?$/.test(ruta);
 }

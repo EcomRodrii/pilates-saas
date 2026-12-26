@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { decisionEnAppManager, esAppManager, fondoOscuroEnManager, llevaAComprar, MARCA_UA_MANAGER, RUTA_NO_EN_LA_APP } from './reglas.ts';
+import { INICIO_MANAGER } from '../gestion/rutas.ts';
 
 test('solo la app Manager se reconoce como tal', () => {
   assert.equal(esAppManager(`Mozilla/5.0 (iPhone) TentareApp ${MARCA_UA_MANAGER}`), true);
@@ -32,11 +33,19 @@ test('ninguna compra se puede escribir, y las lecturas siguen', () => {
   assert.equal(decisionEnAppManager('/api/billing/webhook', 'POST'), null);
 });
 
-test('no hay alta ni entrada de alumnas, y el panel no se toca', () => {
+test('no hay alta ni entrada de alumnas, y lo de la app se abre', () => {
   assert.deepEqual(decisionEnAppManager('/crear-estudio', 'GET'), { tipo: 'ir', ruta: '/login' });
   assert.deepEqual(decisionEnAppManager('/app', 'GET'), { tipo: 'ir', ruta: '/manager' });
-  for (const ruta of ['/manager', '/cobros', '/calendario', '/login', '/apps', '/api/cobros/marcar-cobrado', RUTA_NO_EN_LA_APP]) {
+  for (const ruta of ['/manager', '/manager/hoy', '/manager/cobros', '/login', '/verificar-acceso', '/clave-nueva', '/soporte', '/privacidad', '/api/cobros/marcar-cobrado', '/api/equipo', RUTA_NO_EN_LA_APP]) {
     assert.equal(decisionEnAppManager(ruta, 'POST'), null, ruta);
+  }
+});
+
+test('el panel de antes no se abre dentro de la app, se llegue por donde se llegue', () => {
+  const secciones = readdirSync(new URL('../../app/(dashboard)', import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `/${d.name}`);
+  assert.ok(secciones.includes('/dashboard') && secciones.length > 25);
+  for (const ruta of [...secciones, '/calendario/pase', '/clientas/soc-1', '/interno']) {
+    assert.deepEqual(decisionEnAppManager(ruta, 'GET'), { tipo: 'ir', ruta: INICIO_MANAGER }, ruta);
   }
 });
 

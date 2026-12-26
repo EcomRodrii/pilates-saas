@@ -11,7 +11,11 @@ import { textoAlAsignar, textoAlQuitar, type RespuestaAlQuitar } from '@/lib/ges
 import { resultadoDecisionReserva } from '@/lib/reservas-por-aprobar';
 import type { MarcaReserva } from '@/lib/plazas-fijas-cancelacion';
 
-export type Hecho = { ok: true; texto: string } | { ok: false; error: string; sesionCaducada?: true };
+export type Hecho = { ok: true; texto: string } | {
+  ok: false; error: string; sesionCaducada?: true;
+  /** El motivo, si el servidor lo da aparte del texto. */
+  codigo?: string;
+};
 
 const CADUCADA: Hecho = { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar.', sesionCaducada: true };
 const SIN_CONFIRMAR = 'No sabemos si se ha hecho: se ha cortado antes. Mira cómo ha quedado la clase antes de repetirlo.';
@@ -29,7 +33,7 @@ export async function escribir(
   if (res.status === 401) return CADUCADA;
   if (res.status >= 500) return { ok: false, error: sinConfirmar };
   const d = await res.json().catch(() => null) as Record<string, unknown> | null;
-  if (!res.ok || !d) return { ok: false, error: mensajeSeguro(d?.error, respaldo) };
+  if (!res.ok || !d) return { ok: false, error: mensajeSeguro(d?.error, respaldo), ...(typeof d?.codigo === 'string' ? { codigo: d.codigo } : {}) };
   return { ok: true, texto: bien(d) };
 }
 

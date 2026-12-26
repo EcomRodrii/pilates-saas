@@ -35,7 +35,7 @@ export function clase(id: string, desdeAhoraMin: number, extra: Record<string, u
 
 export function capacidades(rol: Rol) {
   const equipo = rol !== 'INSTRUCTOR';
-  return { equipo, noVino: equipo, clientes: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', abrirPanel: equipo, llegadas: rol === 'RECEPCION',
+  return { equipo, noVino: equipo, clientes: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', llegadas: rol === 'RECEPCION',
     negocio: rol === 'PROPIETARIO', personal: rol === 'PROPIETARIO' || rol === 'MANAGER' };
 }
 
@@ -142,6 +142,9 @@ export async function montar(page: Page, opciones: {
     return opciones.rol === 'PROPIETARIO' ? json(r, { studioId: STUDIO, ...NEGOCIO[que] }) : json(r, { error: 'No tienes permiso para esto' }, 403);
   });
   await page.route((u) => u.pathname === '/api/estado-estudio', (r) => json(r, { aplica: true, decidir: opciones.decidir ?? [], enMarcha: [] }));
+  // Clases fijas por aprobar y clases que se acaban: por defecto, nada. El test que lo mira registra la suya encima.
+  await page.route((u) => u.pathname === '/api/plazas-fijas/solicitudes', (r) => json(r, { peticiones: [] }));
+  await page.route((u) => u.pathname === '/api/series/renovar', (r) => json(r, { ok: true, series: [] }));
   await page.route((u) => u.pathname === '/api/equipo/tarjetas', (r) => json(r, { items: EQUIPO }));
   await page.route((u) => u.pathname === '/api/equipo/ausencias', (r) => json(r, { items: [] }));
   await page.route((u) => u.pathname === '/api/sustituciones', (r) => {

@@ -29,14 +29,13 @@ export function ParaDecidir() {
     <div className="gm-aparece">
       <Seccion titulo="Para decidir" contador={lineas.reduce((n, l) => n + l.n, 0)}>
         {(ocultas > 0 ? lineas.slice(0, A_LA_VISTA) : lineas).map((l) => {
-          const { href, fuera } = destinoDecidir(l, sesion.capacidades);
+          const href = destinoDecidir(l, sesion.capacidades);
           const texto = <><span className="gm-marca" aria-hidden /><span className="gm-fila-centro"><span className="gm-decision">{l.texto}</span></span></>;
-          const flecha = <ChevronRight aria-hidden className="gm-chevron" size={18} />;
           return (
             <li key={l.id}>
-              {!fuera ? <Link href={href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">{texto}{flecha}</Link>
-                : enLaApp ? <div className="gm-fila">{texto}</div>
-                  : <a href={href} className="gm-fila gm-fila-boton">{texto}{flecha}</a>}
+              {href
+                ? <Link href={href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">{texto}<ChevronRight aria-hidden className="gm-chevron" size={18} /></Link>
+                : <div className="gm-fila">{texto}<span className="gm-fila-dato">En el ordenador</span></div>}
             </li>
           );
         })}
