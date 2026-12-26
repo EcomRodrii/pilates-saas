@@ -1,4 +1,5 @@
 import 'server-only';
+import { CLAVES_DEL_SERVIDOR } from '@/lib/whatsapp-plantillas';
 import { saldoDeClaseFija } from '@/lib/db/clase-fija-saldo';
 import { avisoDeListaDeEspera, OFERTA_POR_ACEPTAR } from '@/lib/reservar/aviso-lista-espera';
 import { after } from 'next/server';
@@ -9242,6 +9243,36 @@ export async function cifrarConfigsIntegracionPendientes(limite = 25): Promise<{
 // callback de Embedded Signup no tiene sesión de navegador con la que la RLS
 // pudiera operar, a diferencia del guardado manual (`dbUpsertIntegracion`,
 // que sí corre con el cliente autenticado del usuario).
+/**
+ * Cambia solo esas claves de la config de WhatsApp (estado de plantillas, PIN), sin tocar la salud ni si está encendida. Con el
+ * token sin descifrar o cambiado desde que se leyó, no escribe: no puede borrar ni pisar una conexión.
+ */
+export async function dbActualizarConfigWhatsapp(studioId: string, token: string, cambios: Record<string, string>): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return false;
+  const { data, error } = await admin.from('integraciones').select('id, config')
+    .eq('studio_id', studioId).eq('tipo', 'WHATSAPP').maybeSingle();
+  if (error || !data) return false;
+  const actual = descifrarConfigDeFila(studioId, 'WHATSAPP', data.config);
+  const claves = clavesDelEntorno();
+  if (actual.token !== token || sinClaveDeCifrado(claves)) return false;
+  const { error: fallo } = await admin.from('integraciones')
+    .update({ config: cifrarConfigIntegracion(studioId, 'WHATSAPP', { ...actual, ...cambios }, claves).config })
+    .eq('id', data.id);
+  return !fallo;
+}
+
+/** Los WhatsApp encendidos y conectados por Meta, con su config legible. */
+export async function dbWhatsappPorMeta(): Promise<{ studioId: string; config: Record<string, string> }[]> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return [];
+  const { data, error } = await admin.from('integraciones').select('studio_id, config').eq('tipo', 'WHATSAPP').eq('activo', true);
+  if (error) throw new Error(error.message);
+  return (data ?? [])
+    .map((f) => ({ studioId: f.studio_id as string, config: descifrarConfigDeFila(f.studio_id as string, 'WHATSAPP', f.config) }))
+    .filter((f) => !!f.config.wabaId);
+}
+
 export async function dbGuardarConexionWhatsappEmbeddedSignup(
   studioId: string,
   datos: {
@@ -9284,10 +9315,9 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
       displayPhoneNumber: datos.displayPhoneNumber ?? '',
       verifiedName: datos.verifiedName ?? '',
       ...(datos.coexistencia ? { coexistencia: datos.coexistencia } : {}),
-      // Conservada tal cual si ya existía (una reconexión no cambia si la
-      // plantilla está aprobada en Meta); por defecto 'false' para una
-      // conexión nueva, igual que hoy hace el formulario manual.
-      plantillaAprobada: configAnterior.plantillaAprobada ?? 'false',
+      // Lo aprobado y registrado es de UNA cuenta de WhatsApp: si es otra, se empieza de cero.
+      ...(configAnterior.wabaId === datos.wabaId ? {} : Object.fromEntries(CLAVES_DEL_SERVIDOR.map((c) => [c, '']))),
+      plantillaAprobada: configAnterior.wabaId === datos.wabaId ? configAnterior.plantillaAprobada ?? 'false' : 'false',
     }, claves).config,
     actualizado_en: new Date().toISOString(),
     // Credenciales nuevas: la salud del token anterior ya no vale (ver mismo

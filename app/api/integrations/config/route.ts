@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { CLAVES_DEL_SERVIDOR, PLANTILLAS, errorDeTexto } from '@/lib/whatsapp-plantillas';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { dbGetIntegracionConfig, dbGuardarIntegracion } from '@/lib/db/supabase-data-admin';
 import type { TipoIntegracion } from '@/lib/types';
@@ -40,12 +41,8 @@ export async function GET(req: NextRequest) {
   // Sin fila configurada no es un error: es una integración que aún no existe,
   // y el modal la abre en blanco igual que siempre.
   const config = intg?.config ?? {};
-  // Una conexión de WhatsApp hecha por Embedded Signup (marcada por llevar
-  // `wabaId`, que el flujo manual nunca rellena) no tiene ningún formulario
-  // que necesite el token para rellenarse — a diferencia del flujo manual,
-  // donde la propietaria sí lo ve para poder editarlo. No exponerlo al
-  // navegador cuando no hace falta, aunque la RLS ya lo protege.
-  if (tipo === 'WHATSAPP' && config.wabaId) {
+  // El token y el PIN de WhatsApp no salen nunca hacia el navegador: nadie los ve ni los teclea.
+  if (tipo === 'WHATSAPP') {
     const { token: _token, ...resto } = config;
     return NextResponse.json({ config: resto });
   }
@@ -72,6 +69,7 @@ const TIPOS_CON_CAMPOS: readonly TipoIntegracion[] = [
   // además su providerId/locationId para la conexión por API.
   'CLASSPASS', 'URBAN_SPORTS_CLUB', 'WELLHUB',
 ];
+const CLAVES_DE_CONEXION = ['token', 'phoneId', 'wabaId', 'cuentaId', 'businessId', 'displayPhoneNumber', 'verifiedName', 'coexistencia'];
 const CAMPO = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
 
 function configValida(config: unknown): config is Record<string, string> {
@@ -98,13 +96,22 @@ export async function PUT(req: NextRequest) {
   }
   let config = cuerpo.config;
   let verificada: boolean | undefined;
-  // Conectado por Meta, el navegador no tiene el token (el GET no se lo da): guardar las casillas no puede borrarlo.
-  if (tipo === 'WHATSAPP' && cuerpo.activo && config.wabaId && !config.token) {
+  // WhatsApp: la conexión (token, número y cuenta) solo la escribe el alta con Meta. Desde aquí se guardan las preferencias
+  // encima de la que ya hay, y lo que mande el navegador en esas claves se ignora.
+  if (tipo === 'WHATSAPP' && cuerpo.activo) {
     const guardada = (await dbGetIntegracionConfig(sesion.studioId, tipo))?.config ?? {};
-    if (guardada.wabaId !== config.wabaId || !guardada.token) {
+    if (!guardada.token || (config.wabaId && config.wabaId !== guardada.wabaId)) {
       return NextResponse.json({ error: 'La conexión ha cambiado. Vuelve a abrir WhatsApp e inténtalo.' }, { status: 409 });
     }
-    config = { ...config, token: guardada.token };
+    config = { ...config };
+    for (const clave of [...CLAVES_DE_CONEXION, ...CLAVES_DEL_SERVIDOR]) {
+      if (guardada[clave] !== undefined) config[clave] = guardada[clave];
+      else delete config[clave];
+    }
+    for (const p of PLANTILLAS) {
+      const fallo = errorDeTexto(p.tipo, config[p.claveTexto] ?? '');
+      if (fallo) return NextResponse.json({ error: `${p.titulo}: ${fallo}` }, { status: 400 });
+    }
   }
   if (tipo === 'URBAN_SPORTS_CLUB') {
     // Los IDs de USC se comprueban en el servidor (ni repetidos entre estudios

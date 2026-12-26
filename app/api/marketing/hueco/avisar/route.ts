@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { Resend } from 'resend';
-import { enviarWhatsAppTexto, enviarWhatsAppPlantilla, PLANTILLA_HUECO } from '@/lib/whatsapp';
+import { enviarWhatsAppTexto, enviarWhatsAppPlantilla } from '@/lib/whatsapp';
 import { resendEmailProvider } from '@/lib/marketing/providers/email-resend';
 import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
@@ -334,10 +334,11 @@ export async function POST(req: NextRequest) {
         // mandar nada; el error de Meta queda anotado en `avisos_hueco` y en la
         // salud de la integración, que es donde se ve por qué no llegó.
         resultado = whatsapp!.plantillaHueco
-          ? await enviarWhatsAppPlantilla(whatsapp!, socia.telefono!, PLANTILLA_HUECO, [
+          ? await enviarWhatsAppPlantilla(whatsapp!, socia.telefono!, whatsapp!.plantilla('hueco'), [
               socia.nombre, nombreClase, fecha, hora, nombreEstudio, enlace,
             ])
-          : await enviarWhatsAppTexto(whatsapp!, socia.telefono!, textoAviso(socia.nombre));
+          : await enviarWhatsAppTexto(whatsapp!, socia.telefono!,
+              whatsapp!.textoPropio('hueco', [socia.nombre, nombreClase, fecha, hora, nombreEstudio, enlace]) ?? textoAviso(socia.nombre));
         salud.anota(resultado);
       } else {
         const html = correoAutomatizacion({

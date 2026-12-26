@@ -14,6 +14,7 @@ import { seccionDeTarjeta, tarjetaPorId, type TarjetaId } from '@/lib/configurac
 import type { TipoIntegracion } from '@/lib/types';
 import { useWhatsappEmbeddedSignup } from '@/lib/hooks/use-whatsapp-embedded-signup';
 import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
+import { MensajesAutomaticos } from '@/components/configuracion/whatsapp-mensajes';
 import { GmailIcon, WhatsAppAppIcon } from '@/components/icons/brand-icons';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { btnPrimary, btnSecondary, inputCls } from '@/components/configuracion/estilos';
@@ -297,26 +298,6 @@ export function FilaWhatsapp({ w, onAbrir }: { w: CanalWhatsapp; onAbrir: () => 
   );
 }
 
-// Cada negocio pega su propia credencial (su número de WhatsApp Business): los
-// pasos para conseguirla, en castellano y sin mandar a documentación en inglés.
-const PASOS_WHATSAPP = [
-  'Entra en developers.facebook.com/apps y crea (o abre) una app de tipo «Business».',
-  'Añade el producto «WhatsApp» a tu app.',
-  'En WhatsApp → Introducción, copia el «ID del número de teléfono».',
-  'En la misma pantalla, genera un token de acceso permanente (token de usuario del sistema, no el temporal de 24 h de prueba).',
-  'Pega aquí el token y el ID del número, y pulsa «Guardar».',
-  'Los recordatorios los manda un proceso automático, no una respuesta tuya, así que Meta exige una plantilla aprobada para que lleguen pasadas 24 h desde el último mensaje del cliente. En WhatsApp Manager → Plantillas de mensaje, crea una con nombre exacto «recordatorio_clase», categoría «Utilidad», idioma «Español» y este cuerpo con 5 variables: «Recordatorio · {{1}}. Tienes {{2}} el {{3}} a las {{4}} en {{5}}.» Cuando te la aprueben, marca su casilla.',
-  'Los avisos de hueco libre («Rellenar hueco», en la agenda de la home) necesitan su PROPIA plantilla, porque para Meta son marketing. Crea otra con nombre exacto «hueco_disponible», categoría «Marketing», idioma «Español» y este cuerpo con 6 variables: «¡Hola {{1}}! Se ha quedado un hueco en {{2}} el {{3}} a las {{4}} en {{5}}. Reserva tu plaza aquí: {{6}} ¡Te esperamos!» Cuando te la aprueben, marca su casilla: la del recordatorio no vale para esta.',
-  'Si usas las sustituciones, crea también «sustitucion_urgente», categoría «Marketing», idioma «Español», con este cuerpo de 4 variables: «Hola {{1}}, ¿puedes cubrir {{2}} el {{3}}? Confírmalo en un toque aquí: {{4}} Gracias por echar un cable.» Es la que se le manda al instructor cuando no ha contestado al email. Sí, «Marketing» aunque no venda nada: Meta reserva «Utilidad» para mensajes sobre el pedido o la cuenta de un cliente.',
-  'Lo demás (campañas, automatizaciones y los mensajes sueltos de Mensajería) no necesita plantilla ni puede tenerla: llega a quien te haya escrito en las últimas 24 horas, y al resto Meta lo rechaza y verás el motivo en esta fila.',
-];
-
-const CASILLAS_WHATSAPP = [
-  { key: 'plantillaAprobada', label: 'Ya me aprobaron la plantilla «recordatorio_clase» en Meta' },
-  { key: 'plantillaHuecoAprobada', label: 'Ya me aprobaron la plantilla «hueco_disponible» en Meta' },
-  { key: 'plantillaSustitucionAprobada', label: 'Ya me aprobaron la plantilla «sustitucion_urgente» en Meta' },
-] as const;
-
 const CASILLA_MENU = 'Menú de reservas por WhatsApp (reservar clase, ver y cancelar reservas, consultar el bono y hablar con el estudio). Apagado hasta que lo actives y Tentare lo tenga habilitado en tu cuenta';
 
 const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este número: quien aún no viene puede pedir probar, y para reservar o cancelar se manda el enlace a la app';
@@ -522,49 +503,27 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
             )}
             <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>
             <CamposChat form={form} setForm={setForm} />
+            <MensajesAutomaticos form={form} guardadas={guardadas} onCambio={(clave, valor) => setForm(f => ({ ...f, [clave]: valor }))} />
           </>
         ) : (
           <>
-            <Campo label="Token de acceso">
-              {id => <input id={id} className={inputCls} type="password" autoComplete="off" placeholder="EAAxxxxxxxxxxxx..." value={form.token ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, token: v })); }} />}
-            </Campo>
-            <Campo label="ID de número de teléfono">
-              {id => <input id={id} className={inputCls} inputMode="numeric" placeholder="109xxxxxxxxxxx" value={form.phoneId ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, phoneId: v })); }} />}
-            </Campo>
-            {CASILLAS_WHATSAPP.map(c => (
-              <label key={c.key} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-[var(--brand)]"
-                  checked={form[c.key] === 'true'}
-                  onChange={e => { const v = e.target.checked ? 'true' : 'false'; setForm(f => ({ ...f, [c.key]: v })); }}
-                />
-                {c.label}
-              </label>
-            ))}
-            <CamposChat form={form} setForm={setForm} />
-            {form.chatReservas === 'true' && (
+            {w.conectado && <CamposChat form={form} setForm={setForm} />}
+            {w.conMeta ? (
               <>
-                <Campo label="ID de la cuenta de WhatsApp Business">
-                  {id => <input id={id} className={inputCls} inputMode="numeric" placeholder="183xxxxxxxxxxxx" value={form.cuentaId ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, cuentaId: v })); }} />}
-                </Campo>
                 <p className="text-sm text-muted-foreground text-pretty">
-                  Está en Meta junto al ID del número. El chat solo recibe mensajes si el token es de la app de Tentare: con una app propia, Meta se los manda a tu app y no a Tentare.
+                  Entra con tu cuenta de Facebook, elige tu número y ya está. Los mensajes y todo lo demás se preparan solos.
                 </p>
+                <button type="button" onClick={w.conectarConMeta} disabled={w.conectando} className={cn(btnPrimary, 'self-start')}>
+                  {w.conectando ? 'Conectando…' : 'Conectar con Meta'}
+                </button>
               </>
+            ) : !w.conectado && (
+              <p className="text-sm text-muted-foreground text-pretty">La conexión de WhatsApp todavía no está disponible para tu estudio.</p>
             )}
           </>
         )}
         {acciones}
         {error && <p role="alert" className="text-sm font-medium text-destructive text-pretty">{error}</p>}
-        {!porMeta && (
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Cómo conseguir estos datos</h3>
-            <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-muted-foreground text-pretty">
-              {PASOS_WHATSAPP.map(paso => <li key={paso}>{paso}</li>)}
-            </ol>
-          </div>
-        )}
       </div>
       <BarraGuardar
         seccion="comunicacion"

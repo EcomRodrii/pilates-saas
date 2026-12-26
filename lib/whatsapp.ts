@@ -388,14 +388,20 @@ export async function validarConexionEmbeddedSignup(
 }
 
 /** El único número de la cuenta, o null si hay varios o ninguno: en coexistencia Meta puede no decir cuál se conectó. */
-export async function unicoNumeroDeLaCuenta(token: string, wabaId: string): Promise<string | null> {
+export async function numerosDeLaCuenta(token: string, wabaId: string): Promise<string[] | null> {
   try {
-    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${wabaId}/phone_numbers?fields=id`, {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${wabaId}/phone_numbers?fields=id&limit=100`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    const data = (await res.json().catch(() => null)) as { data?: { id?: string }[] } | null;
-    return res.ok && data?.data?.length === 1 ? (data.data[0].id ?? null) : null;
+    if (!res.ok) return null;
+    const d = (await res.json().catch(() => null)) as { data?: { id?: string }[] } | null;
+    return Array.isArray(d?.data) ? d.data.map((x) => x.id).filter((x): x is string => !!x) : null;
   } catch { return null; }
+}
+
+export async function unicoNumeroDeLaCuenta(token: string, wabaId: string): Promise<string | null> {
+  const numeros = await numerosDeLaCuenta(token, wabaId);
+  return numeros?.length === 1 ? numeros[0] : null;
 }
 
 /**
@@ -451,5 +457,46 @@ export async function leerAppsSuscritas(token: string, wabaId: string): Promise<
     const d = (await res.json().catch(() => null)) as { data?: { whatsapp_business_api_data?: { id?: string } }[] } | null;
     if (!Array.isArray(d?.data)) return null;
     return d.data.map((x) => x.whatsapp_business_api_data?.id).filter((x): x is string => !!x);
+  } catch { return null; }
+}
+
+// ── Lo que se hace por el estudio al conectar: registrar el número y crear sus plantillas ────────────────────────────────
+
+async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${ruta}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+    });
+    if (res.ok) return { ok: true };
+    const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * `POST /{phone_id}/register` — sin esto un número que entra SOLO a la Cloud API no puede enviar. `pin` es el de la verificación
+ * en dos pasos (si el número no tenía, pasa a ser este). ⚠️ Nunca con un número en coexistencia: ya está registrado.
+ */
+export function registrarNumeroWhatsApp(token: string, phoneId: string, pin: string) {
+  return postGraph(token, `${phoneId}/register`, { messaging_product: 'whatsapp', pin });
+}
+
+export function crearPlantillaWhatsApp(token: string, wabaId: string, plantilla: unknown) {
+  return postGraph(token, `${wabaId}/message_templates`, plantilla);
+}
+
+/** `null` = no se han podido leer (entonces no se toca nada). */
+export async function listarPlantillasWhatsApp(token: string, wabaId: string): Promise<{ name: string; language: string; status: string }[] | null> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${wabaId}/message_templates?fields=name,language,status&limit=200`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    const d = (await res.json().catch(() => null)) as { data?: { name: string; language: string; status: string }[] } | null;
+    return Array.isArray(d?.data) ? d.data : null;
   } catch { return null; }
 }

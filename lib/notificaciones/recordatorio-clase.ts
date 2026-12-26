@@ -31,7 +31,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DatosClaseEmail } from '../emails/send-server.ts';
 import { EVENTOS } from '../notifications/catalog.ts';
 import type { NotificationEvent } from '../notifications/types.ts';
-import { enviarWhatsAppTexto, enviarWhatsAppPlantilla, PLANTILLA_RECORDATORIO } from '../whatsapp.ts';
+import { enviarWhatsAppTexto, enviarWhatsAppPlantilla } from '../whatsapp.ts';
 import { whatsappDelEstudio, type WhatsAppDelEstudio } from '../whatsapp-estudio.ts';
 import { acumuladorSalud } from '../integraciones/salud.ts';
 import { clavesDelEntorno } from '../integraciones/cifrado-credenciales.ts';
@@ -299,13 +299,13 @@ export async function enviarWhatsAppRecordatorio(
   if (!(await reclamar(admin, envio.sesionId, envio.socioId, 'WHATSAPP'))) return null;
   const d = envio.data;
   const estudio = d.estudioNombre ?? 'Tentare';
+  const valores = [estudio, d.claseNombre, d.fecha, d.hora, d.sala || 'tu estudio'];
   const res = envio.whatsapp.plantillaRecordatorio
-    ? await enviarWhatsAppPlantilla(envio.whatsapp, envio.telefono, PLANTILLA_RECORDATORIO, [
-        estudio, d.claseNombre, d.fecha, d.hora, d.sala || 'tu estudio',
-      ])
+    ? await enviarWhatsAppPlantilla(envio.whatsapp, envio.telefono, envio.whatsapp.plantilla('recordatorio'), valores)
     : await enviarWhatsAppTexto(
         envio.whatsapp, envio.telefono,
-        `Recordatorio · ${estudio}\nTienes ${d.claseNombre} el ${d.fecha} a las ${d.hora}${d.sala ? ` en ${d.sala}` : ''}.`,
+        envio.whatsapp.textoPropio('recordatorio', valores)
+          ?? `Recordatorio · ${estudio}\nTienes ${d.claseNombre} el ${d.fecha} a las ${d.hora}${d.sala ? ` en ${d.sala}` : ''}.`,
       );
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }

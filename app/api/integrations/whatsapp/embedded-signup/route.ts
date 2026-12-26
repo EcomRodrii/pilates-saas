@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import {
-  intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas,
+  intercambiarCodigoWhatsApp, unicoNumeroDeLaCuenta, numerosDeLaCuenta, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas, registrarNumeroWhatsApp,
 } from '@/lib/whatsapp';
+import { sincronizarPlantillas } from '@/lib/whatsapp-plantillas-servidor';
+import { createHmac } from 'node:crypto';
 import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
-import { dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
+import { dbGuardarConexionWhatsappEmbeddedSignup, dbActualizarConfigWhatsapp, dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
@@ -64,6 +66,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'No hemos podido verificar tu número de WhatsApp. Vuelve a intentarlo.' }, { status: 400 });
   }
 
+  // Y que el número sea de ESA cuenta: con acceso a los dos por separado no basta.
+  if (!(await numerosDeLaCuenta(cambio.token, wabaId))?.includes(phoneNumberId)) {
+    return NextResponse.json({ ok: false, error: 'Meta no confirma que ese número sea de tu cuenta de WhatsApp. No hemos cambiado nada.' }, { status: 400 });
+  }
+
   // «Conectado» SOLO tras verificar en servidor, contra Meta: cuenta, número y suscripción del webhook (sin ella Meta no entrega
   // los mensajes y nada falla a la vista). La suscripción se pide aquí y se comprueba leyéndola de vuelta: ya no es un
   // «mejor esfuerzo» que se pierde en silencio. Si falta algo, los datos quedan guardados (se puede enviar) pero la salud NO
@@ -105,17 +112,39 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: guardado.error }, { status: guardado.conflict ? 409 : 500 });
   }
 
+  // Registrar el número, para que pueda enviar sin que nadie entre en Meta. Solo si Meta confirma que NO está también en la app
+  // WhatsApp Business del móvil (ahí ya está registrado y registrarlo de nuevo se la quitaría).
+  let avisoRegistro: string | null = null;
+  // Una sola vez por número: Meta limita los registros, y reconectar no debe gastarlos.
+  const yaRegistrado = (await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config?.registrado === phoneNumberId;
+  if (verificacion.conectado && verificacion.coexistencia === 'no' && body?.coexistencia !== true && !yaRegistrado) {
+    // El PIN de dos pasos se deriva (no hay que guardarlo): al reconectar el mismo número sale el mismo.
+    const huella = createHmac('sha256', process.env.META_APP_SECRET ?? '').update(`pin:${phoneNumberId}`).digest();
+    const pin = String(huella.readUInt32BE(0) % 1_000_000).padStart(6, '0');
+    const registro = await registrarNumeroWhatsApp(cambio.token, phoneNumberId, pin);
+    if (registro.ok) await dbActualizarConfigWhatsapp(sesion.studioId, cambio.token, { registrado: phoneNumberId });
+    else {
+      avisoRegistro = 'WhatsApp está conectado, pero Meta no ha dejado activar el número para enviar. Si ya tenía un PIN de verificación en dos pasos, quítalo en WhatsApp Manager y vuelve a conectar.';
+      Sentry.captureMessage('[whatsapp embedded-signup] no se pudo registrar el número', {
+        level: 'warning', extra: { studioId: sesion.studioId, wabaId, error: registro.error },
+      });
+    }
+  }
+  // Las plantillas se crean solas en su cuenta. Si falla, se reintenta al abrir WhatsApp en Configuración.
+  if (verificacion.conectado) await sincronizarPlantillas(sesion.studioId);
+
+  const aviso = verificacion.aviso ?? avisoRegistro;
   const admin = getSupabaseAdmin();
   if (admin) {
-    await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', verificacion.conectado
+    await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', verificacion.conectado && !avisoRegistro
       ? { ok: true }
-      : { ok: false, error: verificacion.aviso ?? 'Conexión sin verificar' });
+      : { ok: false, error: aviso ?? 'Conexión sin verificar' });
   }
 
   return NextResponse.json({
     ok: true,
-    connected: verificacion.conectado,
-    aviso: verificacion.aviso,
+    connected: verificacion.conectado && !avisoRegistro,
+    aviso,
     coexistencia: verificacion.coexistencia,
     displayPhoneNumber: validacion.displayPhoneNumber,
     verifiedName: validacion.verifiedName,
