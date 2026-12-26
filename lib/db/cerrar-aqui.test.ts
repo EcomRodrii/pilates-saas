@@ -246,3 +246,9 @@ test('los datos de quien sale se borran con la sesión, sin esperar al servidor'
   assert.match(trozo('components/manager/ShellManager.tsx', 'let cerrada = false;'), /'SIGNED_OUT'\) \{[^}]*limpiar\(\)/);
   assert.match(trozo('lib/auth-context.tsx', 'async function signOut()'), /'SIGNED_OUT'\) limpiar\(\)/);
 });
+
+test('si mientras tanto ha entrado otra cuenta, el repaso final no le borra nada', () => {
+  for (const f of ['components/manager/ShellManager.tsx', 'lib/auth-context.tsx']) {
+    assert.match(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /if \(!usuarioDeLaSesion\([^)]*\)?\)\) limpiar\(\);/, f);
+  }
+});

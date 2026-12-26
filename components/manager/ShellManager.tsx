@@ -301,7 +301,8 @@ export function ShellManager({ children }: { children: ReactNode }) {
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     subscription.unsubscribe();
     if (!cerrada) { saliendo = false; setSinCerrar(true); return; }
-    limpiar();
+    // Repaso por lo que una pantalla guardara mientras tanto; si ya ha entrado otra cuenta, lo de aquí es suyo.
+    if (!usuarioDeLaSesion(almacen())) limpiar();
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 

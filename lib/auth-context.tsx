@@ -13,7 +13,7 @@ import { cambiarContrasena } from './auth/cambiar-contrasena.ts';
 import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { setCurrentStudioId, setJwtCaducadoListener } from './supabase-data';
-import { vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
+import { usuarioDeLaSesion, vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
 import { callarSinSesion, soltarAvisosDeLaApp } from './app-manager/avisos.ts';
 import { decidirRecuperacionJwt, esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 import { esRutaDeManager } from './gestion/rutas.ts';
@@ -431,7 +431,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Cerrar sesión cierra ESTE dispositivo (lib/auth/cerrar-sesion-local.test.ts).
     await supabase.auth.signOut({ scope: 'local' });
     subscription.unsubscribe();
-    limpiar();
+    // Repaso por lo que una pantalla guardara mientras tanto; si ya ha entrado otra cuenta, lo de aquí es suyo.
+    if (!usuarioDeLaSesion(window.localStorage)) limpiar();
   }
 
   // Fase 1 del perfil de la propietaria (sin fila en `instructores`, que es
