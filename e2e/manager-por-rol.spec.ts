@@ -58,7 +58,8 @@ async function sembrar(page: Page, rol: Rol) {
 async function abrir(page: Page, ruta: string) {
   await page.goto(`/manager/${ruta}`);
   await expect(page.getByRole('heading', { level: 1 }).first(), ruta).toBeAttached({ timeout: 60_000 });
-  await expect(page.locator('.gm-esqueleto'), `${ruta} ha terminado de cargar`).toHaveCount(0, { timeout: 30_000 });
+  // Solo lo que se ve: una hoja cerrada guarda lo último que pintó y se pone al día al abrirse (`Quieto`, en hojas.tsx).
+  await expect(page.locator('.gm-esqueleto:visible'), `${ruta} ha terminado de cargar`).toHaveCount(0, { timeout: 30_000 });
   await expect(page, `${ruta} no devuelve a otra pantalla`).toHaveURL(new RegExp(`/manager/${ruta}$`));
 }
 
