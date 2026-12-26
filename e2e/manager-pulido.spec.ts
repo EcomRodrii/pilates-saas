@@ -68,9 +68,10 @@ test('cada pantalla llena el alto y es opaca', async ({ page }) => {
   for (const ruta of ['hoy', 'agenda', 'clientes', 'buscar', 'mas', 'membresias', 'equipo', 'equipo/m1', 'informes', 'ajustes', 'clase/c-futura']) {
     await page.goto(`/manager/${ruta}`);
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
-    const { alto, fondo } = await page.locator('main.gm-pantalla').evaluate((e) => ({ alto: e.getBoundingClientRect().height, fondo: getComputedStyle(e).backgroundColor }));
-    expect(Math.round(alto), ruta).toBeGreaterThanOrEqual(844);
-    expect(fondo, `${ruta}: sin transparencia`).toMatch(/^rgb\(/);
+    // Se reintenta: al cargar, el esqueleto se cambia por la pantalla, y medir el `<main>` que ya se ha quitado da 0.
+    const pantalla = page.locator('main.gm-pantalla');
+    await expect.poll(() => pantalla.evaluate((e) => Math.round(e.getBoundingClientRect().height)), { message: ruta }).toBeGreaterThanOrEqual(844);
+    await expect(pantalla, `${ruta}: sin transparencia`).toHaveCSS('background-color', /^rgb\(/);
   }
 });
 
