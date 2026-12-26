@@ -5,7 +5,7 @@
 
 import { useCallback, useState } from 'react';
 import { useManager } from './contexto';
-import { Cabecera, Esqueleto } from './piezas';
+import { Cabecera, Esqueleto, Pantalla } from './piezas';
 import { Fallo, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
@@ -22,10 +22,10 @@ export function Perfil() {
   const { datos, error, reintentar } = useServidor(cargar);
 
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera atras titulo="Tu perfil" sub={`Tu ficha en ${sesion.estudio}`} />
       {datos ? <Formulario inicial={datos} /> : error ? <Fallo error={error} reintentar={reintentar} /> : <Esqueleto />}
-    </main>
+    </Pantalla>
   );
 }
 

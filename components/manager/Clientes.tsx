@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ChevronRight, Mail, Phone } from 'lucide-react';
 import { useManager } from './contexto';
-import { Fallo, useServidor } from './use-servidor';
+import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { MiCliente, MisClientes } from './MisClientes';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
@@ -23,14 +23,14 @@ export function Clientes() {
 }
 
 function ClientesDelEquipo() {
-  const [texto, setTexto] = useState('');
-  const [q, setQ] = useState('');
+  const [texto, setTexto] = useRecordado('clientes', '');
+  const [q, setQ] = useState(() => texto.trim());
   useEffect(() => {
     const t = setTimeout(() => setQ(texto.trim()), 250);
     return () => clearTimeout(t);
   }, [texto]);
   const cargar = useCallback(() => leerClientas(q), [q]);
-  const { datos, error, reintentar } = useServidor(cargar);
+  const { datos, error, reintentar } = useServidor(cargar, `clientes:${q}`);
 
   return (
     <Pantalla>
@@ -63,7 +63,7 @@ export function FichaClienta() {
 
 function FichaDelEquipo({ id }: { id: string }) {
   const cargar = useCallback(() => leerFichaClienta(id), [id]);
-  const { datos, error, reintentar } = useServidor(cargar);
+  const { datos, error, reintentar } = useServidor(cargar, `cliente:${id}`);
   const fila = (Icono: typeof Phone, texto: string, detalle: string, href: string) => (
     <li>
       <a href={href} className="gm-fila gm-fila-boton">

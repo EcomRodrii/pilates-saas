@@ -22,6 +22,7 @@ import type { RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-
 import type { ClaseGestion } from '@/lib/gestion/agenda-servidor';
 import type { ClaseQueDa, EstadoEnLista, ListaDeClase } from '@/lib/student/agenda-instructora';
 import type { ResultadoToque } from '@/lib/asistencia/use-lista-en-vivo';
+import { pedirSinExpulsar, sesionViva } from '@/lib/gestion/respuesta-401';
 
 export type { ClaseGestion };
 
@@ -62,7 +63,7 @@ export async function leerSesionGuardada(): Promise<Session | null> {
 /** El servidor acaba de contestar que el estudio está cerrado: `use-bloqueo.ts` lo comprueba ya, sin esperar a su hora. */
 export const AVISO_CERRADO = 'tentare-manager:cerrado';
 
-export async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
+async function pedir(ruta: string, init: RequestInit = {}): Promise<Response> {
   const t = (await leerSesionGuardada())?.access_token;
   if (!t) throw new ErrorGestion('sin-sesion');
   try {
@@ -79,15 +80,25 @@ export async function llamar(ruta: string, init: RequestInit = {}): Promise<Resp
   }
 }
 
+/** Varias pantallas pueden recibir el 401 a la vez: se pregunta una sola vez por todas. */
+let preguntando: Promise<boolean> | null = null;
+function sigueDentro(): Promise<boolean> {
+  preguntando ??= leerSesionGestion().then((r) => sesionViva(r.tipo)).finally(() => { preguntando = null; });
+  return preguntando;
+}
+
+/** La puerta de todas las pantallas. Un 401 que llegue de aquí es ya una sesión que no vale (ver `respuesta-401.ts`). */
+export const llamar = (ruta: string, init: RequestInit = {}): Promise<Response> => pedirSinExpulsar(() => pedir(ruta, init), sigueDentro);
+
 /** Con una red que no contesta, más es quedarse sin decir nada. */
 const ESPERA_MS = 15_000;
 
 /** Una petición y la lectura de su respuesta, con ese límite: pasado, es como no tener red. */
-async function conLimite<T>(ruta: string, init: RequestInit = {}): Promise<{ res: Response; d: T | null }> {
+async function conLimite<T>(ruta: string, init: RequestInit = {}, como = llamar): Promise<{ res: Response; d: T | null }> {
   const abortar = new AbortController();
   const corte = setTimeout(() => abortar.abort(), ESPERA_MS);
   try {
-    const res = await llamar(ruta, { ...init, signal: abortar.signal });
+    const res = await como(ruta, { ...init, signal: abortar.signal });
     return { res, d: await res.json().catch(() => null) as T | null };
   } finally {
     clearTimeout(corte);
@@ -114,7 +125,7 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
   try {
     session = await leerSesionGuardada();
     if (!session) return { tipo: 'sin-sesion' };
-    ({ res, d } = await conLimite<Cuerpo>('/api/gestion/sesion'));
+    ({ res, d } = await conLimite<Cuerpo>('/api/gestion/sesion', {}, pedir));
   } catch (e) {
     return { tipo: e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? 'sin-sesion' : 'sin-red' };
   }

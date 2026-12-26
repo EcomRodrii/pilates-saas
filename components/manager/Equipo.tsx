@@ -162,7 +162,7 @@ function Persona({ id }: { id: string }) {
     const [equipo, ausencias] = await Promise.all([leerEquipo(), leerAusenciasDe(id)]);
     return { persona: equipo.find((m) => m.id === id) ?? null, ausencias };
   }, [id]);
-  const { datos, error, reintentar } = useServidor(cargar);
+  const { datos, error, reintentar } = useServidor(cargar, `persona:${id}`);
   const p = datos?.persona;
   const dias = (p?.horasDia ?? []).flatMap((horas, i) => (horas ? [{ dia: DIAS_LARGOS[i], horas }] : []));
 

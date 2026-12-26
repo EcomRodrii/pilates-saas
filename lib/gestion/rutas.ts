@@ -4,11 +4,15 @@
 export const INICIO_MANAGER = '/manager/hoy';
 
 export const RUTA_KIOSCO = '/manager/kiosco';
+
+/** Cualquier pantalla de Manager, su portada incluida. */
+export const esDeManager = (ruta: string | null | undefined): boolean => !!ruta && /^\/manager(\/|$)/.test(ruta);
+
 /**
  * Lo que puede pintarse con el modo kiosco encendido: Manager, que solo enseña el kiosco, y la entrada, que no enseña
  * nada del estudio (es donde acaba quien se queda sin sesión). Todo lo demás vuelve al kiosco.
  */
-export const seVeConElKiosco = (ruta: string | null): boolean => !!ruta && (/^\/manager(\/|$)/.test(ruta) || ruta === '/login');
+export const seVeConElKiosco = (ruta: string | null): boolean => esDeManager(ruta) || ruta === '/login';
 
 /**
  * Si `ruta` es una pantalla de Manager a la que el login puede devolver (`?destino=`).

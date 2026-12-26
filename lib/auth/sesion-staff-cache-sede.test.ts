@@ -21,6 +21,7 @@ let fichas: Ficha[] = [];
 let propios: { id: string; nombre: string }[] = [];
 let elegida: string | null = null;
 let falla = false;
+let fallaElegida = false;
 let lecturasDeFichas = 0;
 
 mock.method(globalThis, 'fetch', async (entrada: string | URL | Request) => {
@@ -29,7 +30,9 @@ mock.method(globalThis, 'fetch', async (entrada: string | URL | Request) => {
   switch (url.pathname) {
     case '/auth/v1/user': return Response.json({ id: quien, email: `${quien}@prueba.test`, aud: 'authenticated' });
     case '/rest/v1/rpc/factores_mfa_de': return Response.json([]);
-    case '/rest/v1/sesion_activa': return Response.json(elegida ? [{ studio_id: elegida }] : []);
+    case '/rest/v1/sesion_activa':
+      if (fallaElegida) return Response.json({ message: 'no' }, { status: 400 });
+      return Response.json(elegida ? [{ studio_id: elegida }] : []);
     case '/rest/v1/instructores':
       if (exige) return Response.json([]);
       lecturasDeFichas++;
@@ -39,9 +42,10 @@ mock.method(globalThis, 'fetch', async (entrada: string | URL | Request) => {
   }
 });
 
-const { verificarSesionStaff } = await import('../auth-server.ts');
+const { resolverSesionStaffConPaso, verificarSesionStaff } = await import('../auth-server.ts');
 const { NextRequest } = await import('next/server');
-const entrar = () => verificarSesionStaff(new NextRequest('http://tentare.prueba/api/x', { headers: { authorization: `Bearer ${token(quien)}` } }));
+const peticion = () => new NextRequest('http://tentare.prueba/api/x', { headers: { authorization: `Bearer ${token(quien)}` } });
+const entrar = () => verificarSesionStaff(peticion());
 
 const INVITA: Ficha = { studio_id: 'studio-invita', rol: 'RECEPCION', nombre: 'Marta', activo: true };
 
@@ -50,7 +54,7 @@ beforeEach(() => {
   // Una cuenta por prueba: la caché es del proceso y va por usuario.
   quien = `cuenta-${++n}`;
   fichas = []; propios = [{ id: 'studio-propio', nombre: 'Estudio Propio' }];
-  elegida = null; falla = false; lecturasDeFichas = 0;
+  elegida = null; falla = false; fallaElegida = false; lecturasDeFichas = 0;
 });
 
 test('recién unida y con la caché de antes: al elegir el estudio que invitó, entra en ese y con su rol', async () => {
@@ -103,4 +107,29 @@ test('si la lectura falla no se insiste en la misma petición', async () => {
   elegida = 'studio-invita'; falla = true;
   await entrar();
   assert.equal(lecturasDeFichas, 1);
+});
+
+// Una lectura que falla no puede cambiar a nadie de sede ni decirle que no lleva ninguna.
+test('con dos sedes y sin poder leer cuál tiene elegida, no se atiende en la otra', async () => {
+  fichas = [INVITA]; elegida = 'studio-propio'; fallaElegida = true;
+  assert.equal(await entrar(), null);
+  await assert.rejects(resolverSesionStaffConPaso(peticion(), { lanzaSiNoSeLeyo: true }), /No se ha podido leer/);
+  fallaElegida = false;
+  assert.equal((await entrar())?.studioId, 'studio-propio');
+});
+
+test('con una sola sede no hay duda: se entra aunque no se lea la elegida', async () => {
+  fallaElegida = true;
+  assert.equal((await entrar())?.studioId, 'studio-propio');
+});
+
+test('la sede elegida es de una ficha que no se ha podido leer: no se cae a la propia', async () => {
+  fichas = [INVITA]; elegida = 'studio-invita'; falla = true;
+  assert.equal(await entrar(), null);
+  await assert.rejects(resolverSesionStaffConPaso(peticion(), { lanzaSiNoSeLeyo: true }), /No se ha podido leer/);
+});
+
+test('sin ningún estudio, leído bien, es «no pasa» y no un fallo', async () => {
+  propios = [];
+  assert.equal(await resolverSesionStaffConPaso(peticion(), { lanzaSiNoSeLeyo: true }), null);
 });
