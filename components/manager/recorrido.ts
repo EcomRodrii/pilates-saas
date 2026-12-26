@@ -13,9 +13,16 @@ export const pestanaDe = (ruta: string) => pestanaActiva(pila, ruta);
 /** De qué sección se viene, para marcarla en el menú. */
 export const seccionDeAntes = (secciones: readonly string[]) => seccionDeLaPila(pila, secciones);
 
-/** Entrar en una clase, una ficha o una pantalla de dentro: empuja desde la derecha (manager.css, `gm-entra`). */
+/** Lo que la fila tocada ya dice de la pantalla a la que lleva. Así entra con su título puesto, y no con uno de paso que cambia a mitad. */
+export interface Sabido { titulo: string; sub?: string }
+const sabido = new Map<string, Sabido>();
+/** `id`: el de la clase, el cliente o quien sea del equipo. Solo en memoria: hay nombres. */
+export const adelantar = (id: string, que: Sabido): void => { sabido.set(id, que); };
+export const loSabido = (id: string): Sabido | undefined => sabido.get(id);
+
+/** Entrar en una clase, una ficha o una pantalla de dentro: empuja desde la derecha (marco.css, `gm-entra`). */
 export const EMPUJE = ['gm-empuje'];
-/** Abrir el menú y saltar desde él, o de una sección del estudio a otra: una pantalla se funde con la siguiente. */
+/** De una pestaña a otra, abrir el menú y saltar desde él: la nueva aflora sobre la de antes. */
 export const FUNDIDO = ['gm-fundido'];
 
 // Volver con el historial no pasa por las transiciones de React: esta se lleva a mano sobre la página entera. La

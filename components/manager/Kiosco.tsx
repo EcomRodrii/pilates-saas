@@ -10,7 +10,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ConciergeBell } from 'lucide-react';
 import { useRouter } from './enlace';
 import { useManager } from './contexto';
+import { AccesoConQr } from './AccesoConQr';
 import { ConfirmarSalida } from './ConfirmarSalida';
+import { CasillasPin } from './formulario';
 import { HojaCompleta } from './hojas';
 import { Cabecera, Pantalla, Vacio } from './piezas';
 import { SoloSi } from './SoloSi';
@@ -51,21 +53,18 @@ export function PantallaKiosco() {
       <Pantalla>
         <Cabecera atras titulo="Modo kiosco" />
         {!sesion.qrAcceso ? (
-          <Vacio titulo="El control de acceso con QR está desactivado" texto={sesion.rol === 'PROPIETARIO' ? 'Actívalo en Más, en Ajustes.' : 'Lo activa la propietaria, en Ajustes.'} />
+          <>
+            <Vacio titulo="El control de acceso con QR está desactivado" texto={sesion.rol === 'PROPIETARIO' ? 'El kiosco lee ese QR: actívalo y elige el PIN.' : 'Lo activa la propietaria en Configuración.'} />
+            {sesion.rol === 'PROPIETARIO' && <ul className="gm-lista"><AccesoConQr /></ul>}
+          </>
         ) : (
-          <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); void empezar(); }}>
-            <p className="gm-resumen">
-              Deja este dispositivo en la puerta para que cada persona escanee su QR. En un iPad, enciende también Acceso Guiado: así nadie sale a otra aplicación.
-            </p>
-            <div className="gm-campos">
-              <label className="gm-campo">PIN de 4 cifras para salir
-                <input inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => { setPin(soloPin(e.target.value)); setError(null); }} />
-              </label>
-            </div>
-            {error && <p className="gm-nota" role="alert" data-error>{error}</p>}
-            <div className="gm-formulario-pie">
-              <button type="submit" className="gm-boton">Empezar</button>
-            </div>
+          <form className="gm-kiosco-encender" onSubmit={(e) => { e.preventDefault(); void empezar(); }}>
+            <h2 className="gm-vacio-titulo">Inventa un PIN para salir</h2>
+            <p>Este dispositivo se queda en la puerta y cada persona le enseña su QR. Para volver a Tentare se pide este PIN.</p>
+            <CasillasPin nombre="PIN de 4 cifras para salir" valor={pin} alCambiar={(texto) => { setPin(soloPin(texto)); setError(null); }} />
+            {error && <p role="alert" data-error>{error}</p>}
+            <button type="submit" className="gm-boton">Empezar</button>
+            <p>En un iPad, enciende también Acceso Guiado: así nadie sale a otra aplicación.</p>
           </form>
         )}
       </Pantalla>
@@ -217,14 +216,11 @@ function SalirDelKiosco({ marca, abierta, alCerrar }: { marca: MarcaKiosco; abie
   return (
     <>
       <HojaCompleta abierta={abierta && !olvidado} titulo="Salir del kiosco" alCerrar={() => { if (!olvidado) cerrar(); }}>
-        <div className="gm-formulario">
-          <div className="gm-campos">
-            <label className="gm-campo">PIN
-              <input className="gm-pin" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => void escribir(e.target.value)} />
-            </label>
-          </div>
-          {error && <p className="gm-nota" role="alert" data-error>{error}</p>}
-          <button type="button" className="gm-enlace gm-kiosco-olvidado" onClick={() => setOlvidado(true)}>No sé el PIN</button>
+        <div className="gm-kiosco-pin">
+          <p>Las 4 cifras que elegiste al encenderlo.</p>
+          <CasillasPin nombre="PIN" oculto primero valor={pin} alCambiar={(texto) => void escribir(texto)} />
+          {error && <p role="alert" data-error>{error}</p>}
+          <button type="button" className="gm-enlace" onClick={() => setOlvidado(true)}>No sé el PIN</button>
         </div>
       </HojaCompleta>
       <ConfirmarSalida abierta={abierta && olvidado} alCerrar={cerrar} salir={salir} />

@@ -19,7 +19,7 @@ const abrirConfiguracion = async (page: Page) => {
 };
 
 const FILAS: Record<Exclude<Rol, 'INSTRUCTOR'>, string[]> = {
-  PROPIETARIO: ['Datos del estudio', 'Horario', 'Cerrar el centro', 'Control de acceso con QR'],
+  PROPIETARIO: ['Datos del estudio', 'Horario', 'Cerrar el centro', 'Control de acceso con QR', 'Modo kiosco'],
   MANAGER: ['Horario', 'Cerrar el centro'],
   RECEPCION: [],
 };
@@ -30,7 +30,7 @@ for (const [rol, filas] of Object.entries(FILAS) as Array<[Exclude<Rol, 'INSTRUC
     await expect(page).toHaveURL(/\/configuracion$/);
     await expect(estudio(page).getByRole('listitem')).toHaveText(filas);
     await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
-    for (const texto of filas.filter((f) => !f.includes('QR'))) {
+    for (const texto of filas.filter((f) => !/QR|kiosco/.test(f))) {
       await estudio(page).getByRole('button', { name: texto }).tap();
       const hoja = page.getByRole('dialog', { name: texto });
       await expect(hoja.locator('form')).toBeVisible();
@@ -53,8 +53,13 @@ test('datos del estudio: se guarda solo lo tocado; con cero filas no se dice que
   const hoja = page.getByRole('dialog', { name: 'Datos del estudio' });
   await expect(hoja.getByLabel('Teléfono')).toHaveValue('910000000');
   const guardar = hoja.getByRole('button', { name: 'Guardar' });
-  await expect(guardar).toBeDisabled();
+  // Sin tocar nada, guardar es cerrar: no se escribe ni se dice que se ha guardado.
+  await guardar.tap();
+  await expect(hoja).toBeHidden();
+  await expect(page.getByText('Datos guardados')).toHaveCount(0);
+  expect(registro.delEstudio).toEqual([]);
 
+  await estudio(page).getByRole('button', { name: 'Datos del estudio' }).tap();
   await hoja.getByLabel('Teléfono').fill('911111111');
   await page.route('**/rest/v1/studios**', (r) => (r.request().method() === 'PATCH' ? json(r, []) : r.fallback()), { times: 1 });
   await guardar.tap();
@@ -78,7 +83,9 @@ test('horario: un día se cierra y otro cambia de hora; un día sin hora no se p
   await expect(hoja.getByRole('listitem')).toHaveCount(7);
   await hoja.getByRole('switch', { name: 'Abierto el sábado' }).tap();
   await hoja.getByLabel('Lunes: abre a las').fill('');
-  await expect(hoja.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  await hoja.getByRole('button', { name: 'Guardar' }).tap();
+  await expect(hoja.getByRole('alert')).toBeVisible();
+  expect(registro.delEstudio).toEqual([]);
   await hoja.getByLabel('Lunes: abre a las').fill('07:00');
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
   await expect(page.getByText('Horario guardado')).toBeVisible();

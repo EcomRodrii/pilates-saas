@@ -6,10 +6,11 @@
 // (`/verificar-acceso?volver=...`), con dispositivos recordados incluidos. Manager vive en admin.tentare.app,
 // donde vive esa sesión (`lib/auth/admin-host.ts`).
 //
-// Sin red al abrir: si esta persona ya entró en este dispositivo, se abre con su última sesión guardada y
-// cada pantalla enseña lo último que leyó, diciendo que puede no estar al día. Marcar necesita red.
+// Quien ya entró en este dispositivo abre al momento, con su última sesión guardada, y el servidor la confirma por detrás:
+// si le falta el segundo paso, ha perdido el acceso o es otra la sede, se atiende entonces. Nada de esto da permiso: cada
+// ruta del servidor lo mira por su cuenta. Sin red se queda así, y cada pantalla dice que puede no estar al día.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion';
@@ -37,10 +38,12 @@ import { HojaAcciones } from './hojas';
 import { Kiosco } from './Kiosco';
 import { useBloqueo } from './use-bloqueo';
 import { useKiosco } from './use-kiosco';
+import { useAroDeTeclado } from './usos';
 
 type Arranque =
   | { tipo: 'mirando' }
-  | { tipo: 'listo'; sesion: SesionGestion; sinRed: boolean }
+  /** `porComprobar`: es la última sesión guardada y el servidor aún no ha dicho si sigue valiendo. */
+  | { tipo: 'listo'; sesion: SesionGestion; sinRed: boolean; porComprobar?: boolean }
   | { tipo: 'sin-acceso' }
   | { tipo: 'sin-red' }
   | { tipo: 'error' };
@@ -48,7 +51,7 @@ type Arranque =
 function almacen(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
-/** La sesión de Manager (rol, sede, nombres) de esta persona, para abrir sin red. Sin datos de clientas. */
+/** La sesión de Manager (rol, sede, nombres) de esta persona, para abrir sin esperar. Sin datos de clientas. */
 const claveSesion = (userId: string) => claveCache(userId, '-', 'sesion');
 function ultimaSesion(): SesionGestion | null {
   const userId = usuarioDeLaSesion(almacen());
@@ -58,6 +61,8 @@ function ultimaSesion(): SesionGestion | null {
 let enMemoria: SesionGestion | null = null;
 /** Lo que se queda en pantalla que no se ha podido cerrar la sesión: en el kiosco puede no haber nadie que lo quite. */
 const SIN_CERRAR_MS = 20_000;
+/** Lo que se espera a saber cuál es el segundo paso que falta. Sin respuesta, se pide el código. */
+const PASO_MS = 10_000;
 
 /** La pantalla en la que se está, para que el login vuelva a ella: en el móvil, la dirección es la del panel. */
 function aqui(): string {
@@ -77,6 +82,16 @@ function irAlLogin() {
   const quitarla = Promise.allSettled([callarSinSesion(), supabase.auth.signOut({ scope: 'local' })]);
   void Promise.race([quitarla, new Promise((ok) => setTimeout(ok, 3_000))]).then(() => window.location.replace(login));
 }
+/** Lo que se ve es la última sesión guardada y el servidor aún no la ha confirmado. */
+let comprobando = false;
+/** Mientras tanto, a una pantalla le han dicho que la sesión no vale: si al final vale, se vuelve a leer todo. */
+let dudan = false;
+/** Lo que se ha guardado en esta sede mientras el servidor contestaba: su respuesta puede ser de antes. */
+let recienGuardado: Parameters<ContextoManager['cambiarSesion']>[0] = {};
+/** Lo llama la pantalla que se queda sin sesión. Sin comprobar aún puede ser que falte el segundo paso: a entrar solo manda `abrir`. */
+function alCaducar() {
+  if (comprobando) dudan = true; else irAlLogin();
+}
 function irAlSegundoPaso(activar: boolean) {
   window.location.replace(`/verificar-acceso?${activar ? 'activar=1&' : ''}volver=${encodeURIComponent(aqui())}`);
 }
@@ -86,45 +101,74 @@ const SOBRE_NEGRO: readonly string[] = [INICIO_MANAGER, MENU_MANAGER];
 
 export function ShellManager({ children }: { children: ReactNode }) {
   useEscalaTexto();
+  useAroDeTeclado();
   const [arranque, setArranque] = useState<Arranque>(() =>
     (enMemoria && enMemoria.userId === usuarioDeLaSesion(almacen()) ? { tipo: 'listo', sesion: enMemoria, sinRed: false } : { tipo: 'mirando' }));
 
+  /** Cuenta las veces que hay que volver a leerlo todo aunque la sesión sea la misma (`dudan`). */
+  const [relectura, setRelectura] = useState(0);
   const abrir = useCallback(async () => {
+    const releer = () => { if (dudan) { dudan = false; setRelectura((n) => n + 1); } };
     const conLoUltimo = (respaldo: 'sin-red' | 'error') => {
+      releer();
       const copia = ultimaSesion();
-      setArranque(copia ? { tipo: 'listo', sesion: copia, sinRed: true } : { tipo: respaldo });
+      setArranque((a) => (a.tipo === 'listo' && a.porComprobar ? { tipo: 'listo', sesion: a.sesion, sinRed: true }
+        : copia ? { tipo: 'listo', sesion: copia, sinRed: true } : { tipo: respaldo }));
     };
+    const copia = ultimaSesion();
     // El dispositivo ya sabe que no hay red: con la copia se abre sin esperar a que auth se canse de reintentar (~30 s).
-    if (!navigator.onLine && ultimaSesion()) { conLoUltimo('sin-red'); return; }
+    if (!navigator.onLine && copia) { conLoUltimo('sin-red'); return; }
+    if (copia) setArranque((a) => (a.tipo === 'mirando' ? { tipo: 'listo', sesion: copia, sinRed: false, porComprobar: true } : a));
     let session;
     try { session = await leerSesionGuardada(); } catch { conLoUltimo('sin-red'); return; }
     if (!session) { irAlLogin(); return; }
     // En la puerta no hay nadie que pueda pasar el segundo paso ni arreglar un acceso: sigue el kiosco, y se pide al salir de él.
-    const enLaPuerta = leerMarca(almacen()?.getItem(CLAVE_KIOSCO) ?? null)?.userId === session.user.id;
-    // Sin red devuelve 'ok' y deja que lo diga el servidor: es una guardia de comodidad, no la cerradura.
-    const paso = await pasoDobleFactorDelPanel(session.access_token);
-    if (paso === 'recargar') { window.location.reload(); return; }
-    if (paso === 'verificar' || paso === 'activar') {
-      if (enLaPuerta) conLoUltimo('error'); else irAlSegundoPaso(paso === 'activar');
-      return;
+    // Se mira al usarlo: mientras se pregunta, alguien puede haber puesto el PIN.
+    const usuario = session.user.id;
+    const enLaPuerta = () => leerMarca(almacen()?.getItem(CLAVE_KIOSCO) ?? null)?.userId === usuario;
+    // Las dos cosas a la vez. Sin el segundo paso el servidor no da la sesión: si la da, no hay que esperar a la otra. Saber
+    // cuál es el paso que falta es comodidad, no la cerradura.
+    recienGuardado = {};
+    const preguntaPaso = pasoDobleFactorDelPanel(session.access_token);
+    const r = await leerSesionGestion();
+    if (saliendo) return;
+    if (r.tipo === 'ok') {
+      // Se acaba de confiar en este dispositivo: lo pedido antes de eso llegó vacío.
+      void preguntaPaso.then((paso) => { if (paso === 'recargar' && !saliendo) window.location.reload(); });
+    } else {
+      const paso = await Promise.race([preguntaPaso, new Promise<'ok'>((listo) => setTimeout(() => listo('ok'), PASO_MS))]);
+      if (saliendo) return;
+      if (paso === 'recargar') { window.location.reload(); return; }
+      if (paso === 'verificar' || paso === 'activar') {
+        if (enLaPuerta()) conLoUltimo('error'); else irAlSegundoPaso(paso === 'activar');
+        return;
+      }
     }
 
-    const r = await leerSesionGestion();
     if (r.tipo === 'ok') {
       // La bienvenida va primero, como en el panel. En la app de iPhone no hay panel, y en la puerta no hay nadie.
-      if (r.sesion.alta === 'bienvenida' && !enLaPuerta && !esAppManager(navigator.userAgent)) {
+      if (r.sesion.alta === 'bienvenida' && !enLaPuerta() && !esAppManager(navigator.userAgent)) {
         window.location.replace(PUESTA_EN_MARCHA);
         return;
       }
-      guardarCache(almacen(), claveSesion(r.sesion.userId), r.sesion, Date.now());
-      setArranque({ tipo: 'listo', sesion: r.sesion, sinRed: false });
+      // Otra sede u otro papel desde la última vez: lo guardado de antes no se queda.
+      if (copia && (copia.studioId !== r.sesion.studioId || copia.rol !== r.sesion.rol)) vaciarCache(almacen());
+      const leida = { ...r.sesion, ...(copia?.studioId === r.sesion.studioId ? recienGuardado : {}) };
+      // Si es la que ya se estaba viendo se queda la misma, para que ninguna pantalla vuelva a leer lo que acaba de pedir.
+      setArranque((a) => ({
+        tipo: 'listo', sinRed: false,
+        sesion: a.tipo === 'listo' && JSON.stringify(a.sesion) === JSON.stringify(leida) ? a.sesion : leida,
+      }));
+      releer();
       return;
     }
     if (r.tipo === 'sin-sesion') { irAlLogin(); return; }
     if (r.tipo === 'sin-red') { conLoUltimo('sin-red'); return; }
-    if (enLaPuerta) { conLoUltimo('error'); return; }
+    if (enLaPuerta()) { conLoUltimo('error'); return; }
     if (r.tipo === 'doble-factor') { irAlSegundoPaso(false); return; }
-    // Volviendo del panel, un fallo del servidor no quita lo que ya se estaba viendo.
+    // Ya no lleva ningún estudio: lo que quedara guardado de él, fuera.
+    if (r.tipo === 'sin-acceso') vaciarCache(almacen());
+    // Un fallo del servidor no quita lo que ya se estaba viendo; si aún estaba por comprobar, se vuelve a probar.
     const fallo = r.tipo;
     setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? a : { tipo: fallo }));
   }, []);
@@ -136,7 +180,8 @@ export function ShellManager({ children }: { children: ReactNode }) {
     try { await abrir(); } finally { abriendo.current = false; }
   }, [abrir]);
   // Sin red o con el servidor caído se vuelve a probar solo: en un kiosco no hay nadie que toque «Reintentar».
-  useReintentarSinConexion(arranque.tipo === 'sin-red' || arranque.tipo === 'error', arrancar);
+  const porComprobar = arranque.tipo === 'listo' && arranque.porComprobar === true;
+  useReintentarSinConexion(arranque.tipo === 'sin-red' || arranque.tipo === 'error' || porComprobar, arrancar);
 
   useEffect(() => {
     void arrancar();
@@ -144,11 +189,16 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   const sesion = arranque.tipo === 'listo' ? arranque.sesion : null;
   const deCopia = arranque.tipo === 'listo' && arranque.sinRed;
-  useEffect(() => { enMemoria = deCopia ? null : sesion; }, [sesion, deCopia]);
+  useLayoutEffect(() => { comprobando = porComprobar; }, [porComprobar]);
+  useEffect(() => { enMemoria = deCopia || porComprobar ? null : sesion; }, [sesion, deCopia, porComprobar]);
 
   const { cerrado, prueba } = useBloqueo(sesion);
-  // Sin lo guardado: un estudio con el acceso cerrado tampoco se abre después sin red.
-  useEffect(() => { if (cerrado) vaciarCache(almacen()); }, [cerrado]);
+  // En el dispositivo se queda la última sesión que el servidor ha dado por buena, con lo que se haya cambiado aquí. De un
+  // estudio con el acceso cerrado, nada: tampoco se abre después sin red.
+  useEffect(() => {
+    if (cerrado) vaciarCache(almacen());
+    else if (sesion && !deCopia && !porComprobar && !saliendo) guardarCache(almacen(), claveSesion(sesion.userId), sesion, Date.now());
+  }, [cerrado, sesion, deCopia, porComprobar]);
 
   // Con el modo kiosco encendido no se pinta ninguna otra pantalla, se entre por donde se entre, hasta que se ponga el PIN.
   const kiosco = useKiosco(sesion?.userId ?? null);
@@ -163,7 +213,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
   // En la app de iOS el aparato se vuelve a registrar al abrir: Apple puede haberle cambiado el token. Nunca pregunta, y
   // de kiosco en la puerta no recibe nada.
   const enApp = useAppManager();
-  const avisarDe = enApp && sesion && !deCopia && !enKiosco && !cerrado ? sesion.studioId : null;
+  const avisarDe = enApp && sesion && !deCopia && !porComprobar && !enKiosco && !cerrado ? sesion.studioId : null;
   // Si no se ha podido cerrar la sesión (`sinCerrar`), al quitarse ese mensaje vuelve a recibirlos quien sigue dentro.
   const [sinCerrar, setSinCerrar] = useState(false);
   useEffect(() => { if (avisarDe && !sinCerrar) void reanudarAvisos(avisarDe); }, [avisarDe, sinCerrar]);
@@ -187,6 +237,8 @@ export function ShellManager({ children }: { children: ReactNode }) {
       const r = await leerSesionGestion();
       if (!vivo) return;
       if (r.tipo === 'sin-sesion') { irAlLogin(); return; }
+      // Le falta el segundo paso o ya no está en el equipo: lo atiende el arranque.
+      if (r.tipo === 'doble-factor' || r.tipo === 'sin-acceso') { void arrancar(); return; }
       const otra = r.tipo === 'ok'
         && (r.sesion.userId !== sesion.userId || r.sesion.studioId !== sesion.studioId || r.sesion.rol !== sesion.rol);
       if (otra) {
@@ -213,7 +265,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', alCambiarSede);
       subscription.unsubscribe();
     };
-  }, [sesion, deCopia]);
+  }, [sesion, deCopia, arrancar]);
 
   useEffect(() => {
     if (!sinCerrar) return;
@@ -237,14 +289,15 @@ export function ShellManager({ children }: { children: ReactNode }) {
   }, []);
 
   const cambiarSesion = useCallback<ContextoManager['cambiarSesion']>((cambios) => {
+    recienGuardado = { ...recienGuardado, ...cambios };
     setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, ...cambios } } : a));
   }, []);
 
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, prueba: enApp ? null : prueba, cerrado: cerrado !== null, alCaducar: irAlLogin, salir, cambiarSesion }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, porComprobar, prueba: enApp ? null : prueba, cerrado: cerrado !== null, alCaducar, salir, cambiarSesion }
       : null),
-    [arranque, enApp, prueba, cerrado, salir, cambiarSesion],
+    [arranque, porComprobar, enApp, prueba, cerrado, salir, cambiarSesion],
   );
 
   const hojaSinCerrar = (
@@ -298,10 +351,10 @@ export function ShellManager({ children }: { children: ReactNode }) {
         {kiosco ? <Kiosco marca={kiosco} cerrado={cerrado !== null} />
           : cerrado
             // En la app, borrar la cuenta tiene que poder pedirse también con el estudio cerrado: Ajustes no enseña nada de él.
-            ? enApp && ruta === AJUSTES_MANAGER ? <div className="gm-contenido">{children}</div> : <EstudioCerrado destino={cerrado} />
+            ? enApp && ruta === AJUSTES_MANAGER ? children : <EstudioCerrado destino={cerrado} />
             : (
               <>
-                <div className="gm-contenido">{children}</div>
+                <Fragment key={`${contexto.sesion.studioId}:${contexto.sesion.rol}:${relectura}`}>{children}</Fragment>
                 <BarraDelEquipo ruta={ruta} rol={contexto.sesion.rol} capacidades={contexto.sesion.capacidades} qrAcceso={contexto.sesion.qrAcceso} />
               </>
             )}

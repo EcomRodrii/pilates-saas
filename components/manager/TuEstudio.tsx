@@ -4,8 +4,8 @@
 // horario, cerrar unos días y el control de acceso con QR—. Mismas tablas, permisos y textos que la Configuración del panel;
 // todo lo demás se configura en el ordenador.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CalendarOff, ChevronRight, Clock3, QrCode, Store, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarCheck, CalendarOff, CalendarX, ChevronRight, Clock3, Store, type LucideIcon } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { consecuenciasDelCierre, diasDeCierre, textoTrasCerrar } from '@/lib/cierres/dias-de-cierre';
 import { accionCierre, lineaCierre, repartirCierres, type CierreGuardado } from '@/lib/cierres/quitar-cierre';
@@ -19,10 +19,16 @@ import { mensajeDeFalloAlGuardar } from '@/lib/errores';
 import { ErrorGestion, llamar, post } from '@/lib/gestion/cliente';
 import { camposTocados } from '@/lib/gestion/clientes-reglas';
 import { puedeGestionarSede } from '@/lib/permisos-reglas';
+import { fechaCorta } from '@/lib/student/formato';
 import { hoyEnEstudio } from '@/lib/utils';
+import { AccesoConQr } from './AccesoConQr';
 import { useManager } from './contexto';
+import Link from './enlace';
+import { FilaElegir, FilaTexto, FormularioDeHoja, Grupo, textoFalta } from './formulario';
 import { HojaAcciones, HojaCompleta } from './hojas';
+import { hayKiosco, KIOSCO } from './pestanas';
 import { Seccion } from './piezas';
+import { EMPUJE } from './recorrido';
 
 type Cual = 'datos' | 'horario' | 'cierres';
 
@@ -33,7 +39,8 @@ export function TuEstudio() {
   // Cada vez que se abre, el formulario empieza de cero y vuelve a leer: lo puede haber cambiado otra persona.
   const abrir = (cual: Cual) => { setHecho(null); setHoja((h) => ({ cual, vez: h.vez + 1 })); };
   const cerrar = useCallback(() => setHoja((h) => ({ ...h, cual: null })), []);
-  const guardado = useCallback((texto: string) => { setHecho(texto); cerrar(); }, [cerrar]);
+  /** `null`: no había nada que guardar. */
+  const guardado = useCallback((texto: string | null) => { setHecho(texto); cerrar(); }, [cerrar]);
 
   const propietaria = sesion.rol === 'PROPIETARIO';
   const sede = puedeGestionarSede(sesion.rol);
@@ -45,6 +52,15 @@ export function TuEstudio() {
         {sede && <Fila Icono={Clock3} texto="Horario" alPulsar={() => abrir('horario')} />}
         {sede && <Fila Icono={CalendarOff} texto="Cerrar el centro" alPulsar={() => abrir('cierres')} />}
         {propietaria && <AccesoConQr />}
+        {hayKiosco(sesion) && (
+          <li>
+            <Link href={KIOSCO.href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton gm-fila-ajuste">
+              <KIOSCO.Icono aria-hidden size={20} />
+              <span className="gm-fila-centro"><span className="gm-fila-titulo">{KIOSCO.texto}</span></span>
+              <ChevronRight aria-hidden size={18} className="gm-chevron" />
+            </Link>
+          </li>
+        )}
       </Seccion>
       {hecho && <p role="status" className="gm-nota">{hecho}</p>}
       <HojaCompleta abierta={hoja.cual === 'datos'} titulo="Datos del estudio" alCerrar={cerrar}>
@@ -68,34 +84,6 @@ function Fila({ Icono, texto, alPulsar }: { Icono: LucideIcon; texto: string; al
         <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
         <ChevronRight aria-hidden size={18} className="gm-chevron" />
       </button>
-    </li>
-  );
-}
-
-/** El mismo ajuste que «Control de acceso con QR» en la Configuración del panel: sin él no se escanea en ningún sitio. */
-function AccesoConQr() {
-  const { sesion, cambiarSesion } = useManager();
-  const [guardando, setGuardando] = useState(false);
-  const [fallo, setFallo] = useState(false);
-
-  const cambiar = async (qrAcceso: boolean) => {
-    if (guardando) return;
-    setGuardando(true);
-    setFallo(false);
-    // Solo se mueve cuando ya está guardado: con cero filas cambiadas, la base no lo ha dejado.
-    const r = await actualizarFilaStudio(supabase, sesion.studioId, { control_acceso_qr: qrAcceso }).catch(() => ({ ok: false }));
-    if (r.ok) cambiarSesion({ qrAcceso }); else setFallo(true);
-    setGuardando(false);
-  };
-
-  return (
-    <li className="gm-fila gm-fila-ajuste">
-      <QrCode aria-hidden size={20} />
-      <span className="gm-fila-centro">
-        <span className="gm-fila-titulo">Control de acceso con QR</span>
-        {fallo && <span role="alert" className="gm-fila-detalle" data-entero data-error>No se ha guardado. Vuelve a intentarlo.</span>}
-      </span>
-      <Interruptor on={sesion.qrAcceso} ocupado={guardando} ariaLabel="Control de acceso con QR" onChange={(v) => void cambiar(v)} />
     </li>
   );
 }
@@ -135,26 +123,12 @@ function Esperando({ fallo, releer }: { fallo: boolean; releer: () => Promise<vo
   );
 }
 
-function Formulario({ children, error, listo, guardando, texto = 'Guardar', alEnviar }: {
-  children: ReactNode; error: string | null; listo: boolean; guardando: boolean; texto?: string; alEnviar: () => void;
-}) {
-  return (
-    <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); if (listo && !guardando) alEnviar(); }}>
-      {children}
-      {error && <p className="gm-nota" role="alert" data-error>{error}</p>}
-      <div className="gm-formulario-pie">
-        <button type="submit" className="gm-boton" disabled={!listo || guardando} aria-busy={guardando || undefined}>{guardando ? 'Guardando…' : texto}</button>
-      </div>
-    </form>
-  );
-}
-
 // ── Datos del estudio ────────────────────────────────────────────────────────
 
 const COLUMNAS = ['nombre', 'direccion', 'ciudad', 'codigo_postal', 'telefono', 'email', 'sitio_web'] as const;
 type Datos = Record<(typeof COLUMNAS)[number], string>;
 
-function DatosDelEstudio({ alGuardar }: { alGuardar: (texto: string) => void }) {
+function DatosDelEstudio({ alGuardar }: { alGuardar: (texto: string | null) => void }) {
   const { studioId } = useManager().sesion;
   const leer = useCallback(async () => {
     const { data, error } = await supabase.from('studios').select(COLUMNAS.join(',')).eq('id', studioId).single();
@@ -166,14 +140,18 @@ function DatosDelEstudio({ alGuardar }: { alGuardar: (texto: string) => void }) 
   return datos ? <FormDatos guardados={datos} alGuardar={alGuardar} /> : <Esperando fallo={fallo} releer={releer} />;
 }
 
-function FormDatos({ guardados, alGuardar }: { guardados: Datos; alGuardar: (texto: string) => void }) {
+function FormDatos({ guardados, alGuardar }: { guardados: Datos; alGuardar: (texto: string | null) => void }) {
   const { sesion, cambiarSesion } = useManager();
   const [campos, setCampos] = useState(guardados);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tocados = camposTocados(guardados, campos);
 
+  const sinNombre = !campos.nombre.trim();
+
   const guardar = async () => {
+    if (sinNombre) return;
+    if (Object.keys(tocados).length === 0) { alGuardar(null); return; }
     setGuardando(true);
     setError(null);
     // Solo lo tocado. En blanco, la web se guarda como «no la ha puesto» (igual que en el panel).
@@ -184,26 +162,23 @@ function FormDatos({ guardados, alGuardar }: { guardados: Datos; alGuardar: (tex
     if (tocados.nombre) cambiarSesion({ estudio: campos.nombre });
     alGuardar('Datos guardados');
   };
-  const campo = (c: keyof Datos) => ({
-    value: campos[c], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCampos((d) => ({ ...d, [c]: e.target.value })),
-  });
+  const campo = (c: keyof Datos) => ({ value: campos[c], alCambiar: (valor: string) => setCampos((d) => ({ ...d, [c]: valor })) });
 
   return (
-    <Formulario error={error} listo={Boolean(campos.nombre.trim()) && Object.keys(tocados).length > 0} guardando={guardando} alEnviar={() => void guardar()}>
-      <div className="gm-campos">
-        <label className="gm-campo">Nombre del estudio<input {...campo('nombre')} maxLength={120} enterKeyHint="next" /></label>
-        <label className="gm-campo">Dirección<input {...campo('direccion')} autoComplete="street-address" enterKeyHint="next" /></label>
-        <div className="gm-campos-fila">
-          <label className="gm-campo">Ciudad<input {...campo('ciudad')} autoComplete="address-level2" enterKeyHint="next" /></label>
-          <label className="gm-campo">Código postal<input {...campo('codigo_postal')} inputMode="numeric" autoComplete="postal-code" enterKeyHint="next" /></label>
-        </div>
-        <label className="gm-campo">Teléfono<input {...campo('telefono')} type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" /></label>
-        <label className="gm-campo">Correo de contacto<input {...campo('email')} type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="next" /></label>
-        <label className="gm-campo">Página web<input {...campo('sitio_web')} inputMode="url" autoCapitalize="none" autoCorrect="off" autoComplete="url" enterKeyHint="done" /></label>
-      </div>
+    <FormularioDeHoja boton="Guardar" guardando={guardando} error={error ?? (sinNombre ? 'Ponle un nombre a tu estudio.' : null)} alEnviar={() => void guardar()}>
+      <Grupo>
+        <FilaTexto nombre="Nombre" {...campo('nombre')} falta={sinNombre} maxLength={120} enterKeyHint="next" />
+        <FilaTexto nombre="Dirección" {...campo('direccion')} autoComplete="street-address" enterKeyHint="next" />
+        <FilaTexto nombre="Ciudad" {...campo('ciudad')} autoComplete="address-level2" enterKeyHint="next" />
+        <FilaTexto nombre="C. postal" aria-label="Código postal" {...campo('codigo_postal')} inputMode="numeric" autoComplete="postal-code" enterKeyHint="next" />
+      </Grupo>
+      <Grupo>
+        <FilaTexto nombre="Teléfono" {...campo('telefono')} type="tel" inputMode="tel" autoComplete="tel" enterKeyHint="next" />
+        <FilaTexto nombre="Correo" {...campo('email')} type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="email" enterKeyHint="next" />
+        <FilaTexto nombre="Web" {...campo('sitio_web')} inputMode="url" autoCapitalize="none" autoCorrect="off" autoComplete="url" enterKeyHint="done" />
+      </Grupo>
       {campos.sitio_web.trim() && !hrefCanal('web', campos.sitio_web) && <p className="gm-nota" role="status">No parece una dirección web: no se verá en tu página ni en tus correos.</p>}
-      {!campos.nombre.trim() && <p className="gm-nota" role="status">Ponle un nombre a tu estudio.</p>}
-    </Formulario>
+    </FormularioDeHoja>
   );
 }
 
@@ -229,6 +204,7 @@ function SemanaDelEstudio({ guardada, alGuardar }: { guardada: FormHorario; alGu
   const cambiar = (dia: number, cambios: Partial<FilaHorario>) => setSemana((s) => ({ ...s, [dia]: { ...s[String(dia)], ...cambios } }));
 
   const guardar = async () => {
+    if (bloqueo) return;
     setGuardando(true);
     setError(null);
     const r = await guardarHorarioEstudio(supabase, studioId, formAHorario(semana)).catch((e: unknown) => ({ ok: false as const, error: e }));
@@ -237,14 +213,14 @@ function SemanaDelEstudio({ guardada, alGuardar }: { guardada: FormHorario; alGu
   };
 
   return (
-    <Formulario error={error ?? bloqueo} listo={!bloqueo} guardando={guardando} alEnviar={() => void guardar()}>
-      <ul className="gm-lista" data-plana="">
+    <FormularioDeHoja boton="Guardar" guardando={guardando} error={error ?? bloqueo} alEnviar={() => void guardar()}>
+      <ul className="gm-grupo gm-horario">
         {DIAS_SEMANA.map((dia) => {
           const { abierto, horaApertura, horaCierre } = semana[String(dia)];
           const nombre = NOMBRES_DIA[dia];
           return (
-            <li key={dia} className="gm-fila gm-dia-horario">
-              <span className="gm-fila-titulo">{nombre}</span>
+            <li key={dia} className="gm-renglon">
+              <span className="gm-renglon-nombre" data-entero="">{nombre}</span>
               {abierto ? (
                 <span className="gm-horas">
                   <input type="time" required aria-label={`${nombre}: abre a las`} value={horaApertura} onChange={(e) => cambiar(dia, { horaApertura: e.target.value })} />
@@ -257,7 +233,7 @@ function SemanaDelEstudio({ guardada, alGuardar }: { guardada: FormHorario; alGu
           );
         })}
       </ul>
-    </Formulario>
+    </FormularioDeHoja>
   );
 }
 
@@ -282,6 +258,8 @@ function Cierres() {
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [motivo, setMotivo] = useState('');
+  /** Ya se ha pulsado el botón: desde entonces se marca lo que falta. */
+  const [intentado, setIntentado] = useState(false);
   const [quitar, setQuitar] = useState<CierreGuardado | null>(null);
   const [preguntando, setPreguntando] = useState(false);
   const [enMarcha, setEnMarcha] = useState<'cerrar' | string | null>(null);
@@ -293,6 +271,9 @@ function Cierres() {
   const listo = Boolean(desde && hasta) && !alReves;
   const rango = listo ? rangoDeFechas(desde, hasta) : '';
   const accion = quitar && accionCierre(quitar, hoy);
+  const faltan = [!desde && 'el primer día', !hasta && 'el último día'].filter((x): x is string => Boolean(x));
+  const error = alReves ? 'El último día no puede ser anterior al primero.'
+    : intentado && faltan.length > 0 ? textoFalta(faltan) : resultado?.mal ? resultado.texto : null;
 
   /** Las dos escrituras responden igual: hecho, un motivo, o cortado a medias (y entonces no se sabe). */
   const pedir = async (que: string, peticion: () => Promise<Response>, alAcabar: (d: Record<string, unknown> | null) => string) => {
@@ -314,7 +295,7 @@ function Cierres() {
   };
 
   const cerrarCentro = () => pedir('cerrar', () => post('/api/cierres', { desde, hasta, motivo, studioId: sesion.studioId }), (d) => {
-    setDesde(''); setHasta(''); setMotivo('');
+    setDesde(''); setHasta(''); setMotivo(''); setIntentado(false);
     return d ? textoTrasCerrar(d) : 'Centro cerrado esos días';
   });
   const quitarCierre = (c: CierreGuardado, hecho: string) => pedir(c.id, () => llamar('/api/cierres', {
@@ -322,19 +303,25 @@ function Cierres() {
   }), () => hecho);
 
   return (
-    <form className="gm-formulario" onSubmit={(e) => { e.preventDefault(); if (listo && !enMarcha) setPreguntando(true); }}>
+    <FormularioDeHoja
+      abajo
+      boton={enMarcha === 'cerrar' ? 'Cerrando…' : 'Cerrar esos días'}
+      guardando={enMarcha != null}
+      error={error}
+      alEnviar={() => { setIntentado(true); if (listo) setPreguntando(true); }}
+    >
       {fallo && (
         <p className="gm-nota" role="alert" data-error>
           Esta lista puede no estar al día. <button type="button" className="gm-enlace" onClick={() => void releer()}>Volver a cargar</button>
         </p>
       )}
       {datos.cierres.length > 0 && (
-        <ul className="gm-lista" data-plana="" aria-label="Cierres que vienen">
+        <ul className="gm-grupo" aria-label="Cierres que vienen">
           {repartirCierres(datos.cierres, hoy).proximos.map((c) => {
             const { fechas, detalle } = lineaCierre(c, hoy, null);
             const a = accionCierre(c, hoy);
             return (
-              <li key={c.id} className="gm-fila">
+              <li key={c.id} className="gm-renglon">
                 <span className="gm-fila-centro">
                   <span className="gm-fila-titulo">{fechas}</span>
                   {(detalle || a?.momento === 'en_curso') && <span className="gm-fila-detalle">{[a?.momento === 'en_curso' && 'Cerrado ahora', detalle].filter(Boolean).join(' · ')}</span>}
@@ -349,25 +336,23 @@ function Cierres() {
           })}
         </ul>
       )}
-      <div className="gm-campos">
-        <div className="gm-campos-fila">
-          <label className="gm-campo">Primer día<input type="date" value={desde} onChange={(e) => { setDesde(e.target.value); if (!hasta) setHasta(e.target.value); }} /></label>
-          <label className="gm-campo">Último día<input type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} /></label>
-        </div>
-        <label className="gm-campo">Motivo (opcional)<input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} enterKeyHint="done" /></label>
-      </div>
-      {alReves && <p className="gm-nota" role="alert" data-error>El último día no puede ser anterior al primero.</p>}
+      <Grupo>
+        <FilaElegir
+          Icono={CalendarX} nombre="Primer día" valor={desde ? fechaCorta(desde) : null} falta={intentado && !desde}
+          control={{ tipo: 'date', value: desde, alCambiar: (dia) => { setDesde(dia); if (!hasta) setHasta(dia); } }}
+        />
+        <FilaElegir
+          Icono={CalendarCheck} nombre="Último día" valor={hasta ? fechaCorta(hasta) : null} falta={alReves || (intentado && !hasta)}
+          control={{ tipo: 'date', min: desde || undefined, value: hasta, alCambiar: setHasta }}
+        />
+        <FilaTexto nombre="Motivo" value={motivo} alCambiar={setMotivo} placeholder="Opcional" maxLength={200} enterKeyHint="done" />
+      </Grupo>
       {listo && (
         <p className="gm-nota">
           {consecuenciasDelCierre({ cuando: `Del ${rango}`, dias: diasDeCierre(desde, hasta), devuelveSesion: datos.devuelveSesion, notaSolapes: true })}
         </p>
       )}
-      {resultado && <p className="gm-nota" role={resultado.mal ? 'alert' : 'status'} data-error={resultado.mal || undefined}>{resultado.texto}</p>}
-      <div className="gm-formulario-pie">
-        <button type="submit" className="gm-boton" disabled={!listo || enMarcha != null} aria-busy={enMarcha === 'cerrar' || undefined}>
-          {enMarcha === 'cerrar' ? 'Cerrando…' : 'Cerrar esos días'}
-        </button>
-      </div>
+      {resultado && !resultado.mal && <p className="gm-nota" role="status">{resultado.texto}</p>}
       <HojaAcciones
         confirmar
         abierta={preguntando}
@@ -384,6 +369,6 @@ function Cierres() {
         acciones={accion ? [{ texto: accion.textoConfirmar, alElegir: () => { void quitarCierre(quitar!, accion.hecho); } }] : []}
         alCerrar={() => setQuitar(null)}
       />
-    </form>
+    </FormularioDeHoja>
   );
 }

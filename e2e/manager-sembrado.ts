@@ -263,7 +263,7 @@ export async function montar(page: Page, opciones: {
 /** Cuánto se sale algo de lado, en píxeles. El marco recorta (`.panel-app[data-shell-nuevo] { overflow-x: clip }`, globals.css):
  *  medir solo la página da siempre 0 aunque haya una tarjeta cortada, así que se mide el marco, y la hoja abierta. */
 const sobraDeLado = (page: Page) => page.evaluate(() => Math.max(
-  ...[document.documentElement, ...document.querySelectorAll('.panel-app, dialog[open], dialog[open] :is(.gm-formulario, .gm-anadir-hoja)')].map((e) => e.scrollWidth - e.clientWidth)));
+  ...[document.documentElement, ...document.querySelectorAll('.panel-app, dialog[open], dialog[open] :is(.gm-formulario, .gm-formulario-hoja, .gm-anadir-hoja)')].map((e) => e.scrollWidth - e.clientWidth)));
 
 export const cabeDeLado = (page: Page, donde: string) => expect.poll(() => sobraDeLado(page), { message: donde }).toBeLessThanOrEqual(0);
 

@@ -8,6 +8,8 @@ export interface ContextoManager {
   sesion: SesionGestion;
   /** La app arrancó sin red con la última sesión guardada: lo que se ve puede no estar al día. */
   sinRed: boolean;
+  /** Es la última sesión guardada y el servidor aún no la ha confirmado: no se lleva a nadie a otra pantalla por su rol. */
+  porComprobar: boolean;
   /** Sin plan elegido todavía. En la app de iOS, nunca: ahí no se compra. */
   prueba: Prueba | null;
   /** La sesión dejó de valer en el servidor: a entrar otra vez. */

@@ -46,19 +46,19 @@ html:has(.panel-app.gm) {
 .panel-app.gm[data-shell-nuevo][data-negro] { background-color: var(--gm-negro); }
 html:has(.panel-app.gm[data-shell-nuevo]) { background-color: #fff; }
 html:has(.panel-app.gm[data-shell-nuevo][data-negro]) { background-color: var(--shell-marco); overscroll-behavior-y: none; }
-.panel-app.gm[data-shell-nuevo] main.gm-pantalla { padding: 0 !important; }
+/* Cada pantalla llena el alto y es opaca: es la que tapa a la de antes mientras entra (marco.css, «De una pantalla a otra»). */
+.panel-app.gm[data-shell-nuevo] main.gm-pantalla { padding: 0 0 calc(var(--gm-barra-alto) + var(--gm-barra-abajo) + 1.5rem) !important; }
 
 :where(.gm) button { font: inherit; color: inherit; letter-spacing: inherit; }
 .gm a { color: inherit; text-decoration: none; }
 .gm :focus-visible { outline: 2px solid var(--pn-foco); outline-offset: 2px; }
 .gm .gm-num { font-variant-numeric: tabular-nums; }
 
-.gm-contenido { padding-bottom: calc(var(--gm-barra-alto) + var(--gm-barra-abajo) + 1.5rem); }
 .gm-arranque { min-height: 100dvh; display: grid; place-items: center; padding: var(--gm-margen); }
 
 /* ── Pantalla y cabecera ─────────────────────────────────────────────────── */
 
-.gm-pantalla { max-width: 40rem; margin: 0 auto; background: var(--gm-fondo); }
+.gm-pantalla { max-width: 40rem; min-height: 100dvh; margin: 0 auto; background: var(--gm-fondo); }
 
 /* Pegada arriba; lo que pasa por debajo se desvanece en vez de cortarse. */
 .gm-cabecera {
@@ -414,6 +414,8 @@ a.gm-boton { color: var(--pn-boton-texto); }
 /* Negro arriba, y el día en una lámina blanca. Al bajar, las cifras se van y se quedan la fila de arriba y la
    esquina redonda de la lámina: lo de dentro pasa por debajo. */
 .gm-portada { background: var(--gm-negro); --gm-portada-alto: calc(var(--gm-arriba) + 4rem); }
+/* El hueco de la barra lo pone la lámina, que es blanca. */
+.panel-app.gm[data-shell-nuevo] main.gm-portada { padding-bottom: 0 !important; }
 .gm-portada-fila {
   position: sticky;
   top: 0;
@@ -489,8 +491,6 @@ button.gm-portada-estudio { cursor: pointer; }
   position: relative;
   min-height: calc(100dvh - var(--gm-portada-alto));
   padding: 1.5rem 0 calc(var(--gm-barra-alto) + var(--gm-barra-abajo) + 1.5rem);
-  /* El relleno de abajo del shell es para las pantallas blancas: aquí lo pone la lámina. */
-  margin-bottom: calc(-1 * (var(--gm-barra-alto) + var(--gm-barra-abajo) + 1.5rem));
   border-radius: var(--gm-r-lamina) var(--gm-r-lamina) 0 0;
   background: var(--gm-fondo);
 }
@@ -585,7 +585,6 @@ button.gm-portada-estudio { cursor: pointer; }
 }
 .gm-buscar input::placeholder { color: var(--pn-texto-3); opacity: 1; }
 .gm-buscar input::-webkit-search-cancel-button { display: none; }
-.gm-buscar input:focus-visible { outline: 2px solid var(--pn-foco); outline-offset: 1px; }
 /* La ✕ sale al enfocar o al escribir (en «Añadir persona», que ya tiene la suya, solo al escribir): el campo le hace sitio. (Dos veces la clase: el panel fija qué se anima en sus botones.) */
 .panel-app.gm[data-shell-nuevo] .gm-buscador-cerrar.gm-buscador-cerrar {
   width: 0;
@@ -631,11 +630,10 @@ button.gm-portada-estudio { cursor: pointer; }
   --muted-foreground: var(--gm-sobre-negro-2);
   --border: transparent;
   --gm-menu-elegido: color-mix(in srgb, var(--pn-boton-texto) 10%, var(--shell-marco));
-  min-height: calc(100dvh - var(--gm-barra-alto) - var(--gm-barra-abajo) - 1.5rem);
   background: var(--gm-negro);
   color: var(--gm-sobre-negro);
 }
-.panel-app.gm[data-shell-nuevo] main.gm-menu { padding: calc(var(--gm-arriba) + 0.5rem) 0.5rem 0 !important; }
+.panel-app.gm[data-shell-nuevo] main.gm-menu { padding: calc(var(--gm-arriba) + 0.5rem) 0.5rem calc(var(--gm-barra-alto) + var(--gm-barra-abajo) + 1.5rem) !important; }
 .gm-menu :focus-visible { outline-color: var(--gm-sobre-negro); outline-offset: -2px; }
 .gm-menu .gm-seccion { margin-bottom: 1.25rem; }
 .gm-menu-titulo { margin: 0 1rem 0.375rem; font-size: 0.875rem; font-weight: var(--pn-peso-boton); color: var(--gm-sobre-negro-2); }
@@ -801,6 +799,8 @@ button.gm-portada-estudio { cursor: pointer; }
 
 /* Hoja completa: casi toda la pantalla, con ✕, título centrado y su botón. */
 .gm-hoja[data-forma='completa'] { inset: var(--gm-arriba) 0 0; }
+.gm-hoja[data-corta] { inset: auto 0 0; }
+.gm-hoja[data-corta] > .gm-hoja-entera { height: auto; max-height: calc(100dvh - var(--gm-arriba)); }
 .gm-hoja-entera {
   display: flex;
   flex-direction: column;
@@ -811,7 +811,8 @@ button.gm-portada-estudio { cursor: pointer; }
   overflow: hidden;
 }
 .gm-hoja-barra { padding: 0.3125rem var(--gm-margen) 0.5rem; }
-.gm-hoja-barra-fila { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: 0.5rem; margin-top: 0.375rem; }
+.gm-hoja-barra-fila { display: grid; grid-template-columns: minmax(2.75rem, 1fr) minmax(0, auto) minmax(2.75rem, 1fr); align-items: center; gap: 0.5rem; margin-top: 0.375rem; }
+.gm-hoja-barra-accion { justify-self: end; display: flex; }
 .gm-hoja-barra .gm-hoja-titulo { text-align: center; }
 .gm-hoja-barra .gm-hoja-sub { text-align: center; }
 .gm-hoja-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 0 calc(env(safe-area-inset-bottom) + 1rem); }
@@ -997,7 +998,9 @@ button.gm-portada-estudio { cursor: pointer; }
   color: var(--pn-texto-3);
   transition: box-shadow var(--pn-dur-150) var(--pn-ease);
 }
-.gm-campo:focus-within { box-shadow: inset 0 0 0 2px var(--pn-foco); }
+/* En qué campo se está, con la tinta de siempre; el aro de color es solo del teclado (marco.css). */
+.gm-campo:focus-within { box-shadow: inset 0 0 0 1.5px var(--pn-texto); }
+html[data-teclado] .gm-campo:focus-within { box-shadow: inset 0 0 0 2px var(--pn-foco); }
 .panel-app.gm[data-shell-nuevo]:not(.dark) .gm-campo.gm-campo :is(select, input, textarea) {
   -webkit-appearance: none;
   appearance: none;
@@ -1028,9 +1031,7 @@ button.gm-portada-estudio { cursor: pointer; }
 }
 .panel-app.gm[data-shell-nuevo]:not(.dark) .gm-campo.gm-campo :is(select, input, textarea):disabled { color: var(--pn-texto-3); }
 .gm-campo input::-webkit-date-and-time-value { text-align: left; }
-/* El horario: el día, de qué hora a qué hora y si abre. En 320 px las horas caben al lado del día más largo. */
-.gm-lista[data-plana] .gm-dia-horario { min-height: 3.5rem; padding-block: 0.375rem; gap: 0.5rem; }
-.gm-dia-horario > .gm-fila-titulo { flex: 1; min-width: 0; }
+/* El horario: el día, de qué hora a qué hora y si abre. */
 .gm-horas { display: flex; align-items: center; gap: 0.25rem; margin-right: 0.25rem; color: var(--pn-texto-3); font-variant-numeric: tabular-nums; }
 .panel-app.gm[data-shell-nuevo]:not(.dark) .gm-horas.gm-horas input {
   -webkit-appearance: none;
@@ -1047,6 +1048,7 @@ button.gm-portada-estudio { cursor: pointer; }
   font-size: max(16px, 1rem);
   text-align: center;
 }
+.panel-app.gm[data-shell-nuevo]:not(.dark) .gm-horas.gm-horas input:focus { background: var(--pn-borde); }
 .gm-horas input::-webkit-calendar-picker-indicator { display: none; }
 .gm-horas input::-webkit-date-and-time-value { text-align: center; }
 .gm-horas input::-webkit-datetime-edit { padding: 0 0 0 0.5rem; }
@@ -1061,6 +1063,76 @@ button.gm-portada-estudio { cursor: pointer; }
 .gm-frases[data-tono='mal'], .gm-frases [data-tono='mal'] { color: var(--pn-peligro-lleno); }
 .gm-frases ul { margin: 0.25rem 0 0; padding-left: 1.125rem; list-style: disc; font-size: var(--gm-detalle); }
 .gm-frases .gm-enlace { padding-inline: 0; }
+
+/* En una hoja (formulario.tsx): tarjetas blancas sobre gris, una fila por dato y el botón arriba. */
+.gm-hoja-entera:has(> .gm-formulario-hoja) { background: var(--pn-superficie-3); }
+.gm-hoja-entera > form.gm-formulario-hoja { flex: 1; min-height: 0; margin: 0; padding: 0.375rem 0 calc(env(safe-area-inset-bottom) + 1rem); overflow-y: auto; overscroll-behavior: contain; }
+.panel-app.gm[data-shell-nuevo] .gm-pildora {
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: var(--pn-radio-pildora);
+  background: var(--pn-boton);
+  color: var(--pn-boton-texto);
+  font-size: 0.9375rem;
+  font-weight: var(--pn-peso-titulo);
+  cursor: pointer;
+}
+.gm-pildora:active { background: var(--pn-boton-hover); }
+/* Guardando: gira algo en su sitio, sin que el botón cambie de ancho. */
+.panel-app.gm[data-shell-nuevo] .gm-pildora[aria-busy] { color: transparent; }
+.gm-pildora[aria-busy]::after { content: ''; position: absolute; inset: calc(50% - 0.5rem) auto auto calc(50% - 0.5rem); width: 1rem; height: 1rem; border: 2px solid var(--pn-boton-texto); border-right-color: transparent; border-radius: 50%; animation: gm-girar 0.7s linear infinite; }
+
+.gm-formulario-error { margin: 0 var(--gm-margen) 0.75rem; padding: 0.6875rem 1rem; border-radius: 1.125rem; background: var(--pn-peligro-fondo); color: var(--pn-peligro-texto); font-size: 0.9063rem; line-height: 1.35; font-weight: var(--pn-peso-medio); }
+.gm-formulario-hoja .gm-nota { padding-inline: calc(var(--gm-margen) + 1.125rem); }
+
+.gm-grupo { margin: 0 var(--gm-margen) 0.875rem; border-radius: 1.5rem; background: var(--pn-superficie); overflow: hidden; }
+.gm-renglon { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 3.375rem; padding: 0.375rem 1.125rem; transition: background-color var(--pn-dur-100) var(--pn-ease); }
+.gm-renglon + .gm-renglon::before { content: ''; position: absolute; inset: 0 0 auto 1.125rem; height: 1px; background: var(--pn-borde); }
+.gm-renglon:has(> svg:first-child) + .gm-renglon:has(> svg:first-child)::before { left: 3.125rem; }
+.gm-renglon > svg { flex-shrink: 0; color: var(--pn-texto-3); }
+.gm-renglon > svg:first-child { color: var(--pn-texto-icono); }
+.gm-renglon-nombre { flex-shrink: 0; font-weight: var(--pn-peso-boton); }
+.gm-renglon-nombre[data-columna] { width: 6.75rem; }
+.gm-renglon-nombre[data-entero] { flex: 1; min-width: 0; }
+.gm-horario > .gm-renglon { gap: 0.5rem; }
+.gm-renglon-valor { flex: 1; min-width: 0; margin-right: -0.375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.gm-renglon-valor[data-vacio] { color: var(--pn-texto-3); }
+.gm-renglon[data-falta] :is(.gm-renglon-nombre, .gm-renglon-valor), .gm-renglon[data-falta] > svg { color: var(--pn-peligro-lleno); }
+.gm-renglon:has(.gm-renglon-control:not(:disabled):active) { background: var(--pn-superficie-2); }
+html[data-teclado] .gm-renglon:focus-within { box-shadow: inset 0 0 0 2px var(--pn-foco); border-radius: 1.5rem; }
+/* El control del teléfono, encima de su fila y sin verse. A 16 px: por debajo, iOS amplía la página al tocarlo. */
+.panel-app.gm[data-shell-nuevo] .gm-renglon > .gm-renglon-control { position: absolute; inset: 0; z-index: 1; width: 100%; min-width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.panel-app.gm[data-shell-nuevo]:not(.dark) .gm-renglon.gm-renglon > :is(input, textarea):not(.gm-renglon-control) {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pn-texto);
+  caret-color: var(--pn-texto);
+  font: inherit;
+  font-size: max(16px, 1rem);
+}
+.panel-app.gm[data-shell-nuevo]:not(.dark) .gm-renglon.gm-renglon > textarea { min-height: 9rem; padding: 0.5rem 0; line-height: 1.45; resize: none; }
+.gm-renglon > :is(input, textarea)::placeholder { color: var(--pn-texto-3); opacity: 1; }
+/* En los móviles más estrechos no cabe un correo al lado de su nombre: va debajo. */
+@media (max-width: 359.98px) {
+  .gm-renglon:has(> [data-columna]) { flex-direction: column; align-items: stretch; gap: 0; padding-block: 0.5rem; }
+  .gm-renglon-nombre[data-columna] { width: auto; font-size: var(--gm-detalle); color: var(--pn-texto-3); }
+  /* Ni las horas al lado de «Miércoles» y de su interruptor. */
+  .gm-horario > .gm-renglon { flex-wrap: wrap; row-gap: 0.25rem; padding-block: 0.625rem; }
+  .gm-horario .gm-horas { order: 1; flex-basis: 100%; }
+  .panel-app.gm[data-shell-nuevo]:not(.dark) .gm-renglon.gm-renglon:has(> [data-columna]) > input { flex: none; min-height: 1.75rem; }
+}
 
 /* ── Añadir persona a una clase ──────────────────────────────────────────── */
 
@@ -1103,7 +1175,7 @@ button.gm-portada-estudio { cursor: pointer; }
   font-weight: var(--pn-peso-titulo);
 }
 .gm-perfil-foto label { cursor: pointer; }
-.gm-perfil-foto label:focus-within { outline: 2px solid var(--pn-foco); outline-offset: 2px; }
+html[data-teclado] .gm-perfil-foto label:focus-within { outline: 2px solid var(--pn-foco); outline-offset: 2px; }
 
 /* ── Escáner ─────────────────────────────────────────────────────────────── */
 
@@ -1203,7 +1275,21 @@ button.gm-portada-estudio { cursor: pointer; }
 
 /* ── Modo kiosco: una tableta o un móvil en la puerta. Se lee de pie, a un metro ─────────────────────────── */
 
-.gm-pin { -webkit-text-security: disc; letter-spacing: 0.25em; }
+/* El PIN, en cuatro casillas. El campo va encima, sin verse. */
+.gm-casillas { position: relative; display: flex; justify-content: center; gap: 0.625rem; }
+.gm-casillas > span { display: grid; place-items: center; width: 3.5rem; height: 4rem; border-radius: 1.125rem; background: var(--pn-superficie-3); font-size: 1.625rem; font-weight: var(--pn-peso-titulo); font-variant-numeric: tabular-nums; transition: box-shadow var(--pn-dur-150) var(--pn-ease); }
+.gm-casillas:focus-within > [data-toca] { box-shadow: inset 0 0 0 2px var(--pn-texto); }
+.panel-app.gm[data-shell-nuevo] .gm-casillas > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; caret-color: transparent; }
+/* Encenderlo: qué es, el PIN y el botón, centrado. */
+.gm-kiosco-encender { display: grid; justify-items: center; gap: 1rem; padding: 2rem calc(var(--gm-margen) * 1.75) 0; text-align: center; }
+.gm-kiosco-encender p { margin: 0; max-width: 21rem; font-size: 0.9688rem; line-height: 1.45; color: var(--pn-texto-2); text-wrap: pretty; }
+.gm-kiosco-encender > .gm-vacio-titulo { font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.02em; color: var(--pn-texto); }
+.gm-kiosco-encender > .gm-casillas { margin-block: 0.75rem 0.25rem; }
+.gm-kiosco-encender > .gm-boton { width: 100%; max-width: 21rem; }
+.gm-kiosco-encender > [data-error] { color: var(--pn-peligro-lleno); font-weight: var(--pn-peso-medio); }
+.gm-kiosco-pin { display: grid; justify-items: center; gap: 1rem; padding: 1rem var(--gm-margen) calc(env(safe-area-inset-bottom) + 1.25rem); text-align: center; }
+.gm-kiosco-pin p { margin: 0; color: var(--pn-texto-2); font-size: 0.9375rem; }
+.gm-kiosco-pin p[data-error] { color: var(--pn-peligro-lleno); }
 .gm-kiosco {
   display: grid;
   grid-template-rows: auto 1fr auto auto;
@@ -1225,7 +1311,6 @@ button.gm-portada-estudio { cursor: pointer; }
 .panel-app.gm[data-shell-nuevo] .gm-kiosco h1 { font-size: clamp(2rem, 6vmin, 3.5rem); line-height: 1.1; font-weight: var(--pn-peso-titulo); letter-spacing: -0.02em; }
 .gm-kiosco-ayuda { font-size: clamp(1.0625rem, 2.6vmin, 1.5rem); color: var(--gm-sobre-negro-2); text-wrap: balance; }
 .gm-kiosco-salir { min-height: 2.75rem; padding: 0.5rem 1rem; border: 0; background: none; font-size: var(--gm-detalle); color: var(--gm-sobre-negro-2); cursor: pointer; }
-.gm-kiosco-olvidado { margin: 0 calc(var(--gm-margen) - 0.25rem); justify-self: start; }
 
 .gm-kiosco-respuesta {
   position: fixed;
