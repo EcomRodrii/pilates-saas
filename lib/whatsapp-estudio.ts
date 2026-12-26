@@ -32,7 +32,7 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   /** `sustitucion_urgente` (UTILITY) — aviso a la instructora candidata. */
   plantillaSustitucion: boolean;
   /** Qué plantilla se manda para cada aviso (la aprobada en uso; cambia si el estudio cambió el texto). */
-  plantilla: (tipo: TipoPlantilla) => { nombre: string; idioma: string };
+  plantilla: (tipo: TipoPlantilla) => { nombre: string; idioma: string; verificar?: { wabaId: string; categoria: string } };
   /**
    * La alumna puede reservar y cancelar escribiendo a este número (lib/whatsapp-chat). Apagado de serie: el número del
    * estudio puede ser también donde le escribe la gente para otras cosas, y contestarles con un menú sin que el estudio lo
@@ -74,7 +74,13 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaRecordatorio: config.plantillaAprobada === 'true',
     plantillaHueco: config.plantillaHuecoAprobada === 'true',
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
-    plantilla: (tipo) => ({ nombre: config[definicion(tipo).claveNombre] || definicion(tipo).nombreBase, idioma: 'es' }),
+    plantilla: (tipo) => ({
+      nombre: config[definicion(tipo).claveNombre] || definicion(tipo).nombreBase,
+      idioma: 'es',
+      // Antes de enviar se confirma con Meta estado y categoría (solo lee). Sin cuenta (`wabaId`) no se puede preguntar.
+      ...(config.wabaId
+        ? { verificar: { wabaId: config.wabaId, categoria: definicion(tipo).categoria } } : {}),
+    }),
     chatReservas: config.chatReservas === 'true',
     saludoNuevas: config.saludoNuevas?.trim() || null,
     reservasMenu: config.chatReservas === 'true' && config.reservasMenu === 'true',

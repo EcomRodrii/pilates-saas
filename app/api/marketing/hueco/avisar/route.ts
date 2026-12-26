@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { HUECO_COMERCIAL_ACTIVO } from '@/lib/whatsapp-plantillas';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -85,7 +86,8 @@ export async function POST(req: NextRequest) {
   // de `config`, y ahí el opt-in de cada plantilla es PROPIO, nunca el del
   // recordatorio: son plantillas distintas en Meta, y dar por aprobada la que no
   // lo está falla en TODOS los envíos (132001), no en algunos.
-  const whatsapp = whatsappDelEstudio(await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'));
+  // Apagado por WhatsApp: es comercial y el consentimiento guardado es el del correo (lib/whatsapp-plantillas).
+  const whatsapp = HUECO_COMERCIAL_ACTIVO ? whatsappDelEstudio(await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP')) : null;
 
   // `re_XXXX` significa «sin configurar», igual que `sk_test_XXXX` en Stripe —
   // no es una clave de pruebas válida.
@@ -97,7 +99,7 @@ export async function POST(req: NextRequest) {
   // socias y el único que el consentimiento guardado cubre.
   if (!whatsapp && !resend) {
     return NextResponse.json(
-      { error: 'No hay ningún canal disponible: conecta tu WhatsApp Business en Configuración → Integraciones' },
+      { error: 'Ahora mismo no se pueden mandar estos avisos: falta el correo.' },
       { status: 503 },
     );
   }

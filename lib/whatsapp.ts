@@ -260,11 +260,14 @@ function parametroPlantilla(texto: string): string {
 export async function enviarWhatsAppPlantilla(
   creds: WhatsAppCredenciales,
   to: string | null | undefined,
-  plantilla: { nombre: string; idioma: string },
+  plantilla: { nombre: string; idioma: string; verificar?: { wabaId: string; categoria: string } },
   parametros: string[],
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const destino = destinoWhatsApp(to);
   if (!destino) return { ok: false, error: 'Número de destino inválido' };
+  if (plantilla.verificar && !(await plantillaEnviable(creds.token, plantilla.verificar, plantilla))) {
+    return { ok: false, error: 'Meta no tiene esa plantilla aprobada en su categoría: no se envía.' };
+  }
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}/messages`, {
       method: 'POST',
@@ -494,14 +497,38 @@ export function crearPlantillaWhatsApp(token: string, wabaId: string, plantilla:
   return postGraph(token, `${wabaId}/message_templates`, plantilla);
 }
 
-/** `null` = no se han podido leer (entonces no se toca nada). */
-export async function listarPlantillasWhatsApp(token: string, wabaId: string): Promise<{ name: string; language: string; status: string }[] | null> {
+type PlantillaDeMeta = { name: string; language: string; status: string; category?: string };
+const MAX_PAGINAS_PLANTILLAS = 20;
+
+/** `null` = no se han podido leer TODAS (entonces no se toca nada). `nombre` filtra en Meta. */
+export async function listarPlantillasWhatsApp(token: string, wabaId: string, nombre?: string): Promise<PlantillaDeMeta[] | null> {
+  let url: string | undefined = `https://graph.facebook.com/${API_VERSION}/${wabaId}/message_templates?fields=name,language,status,category&limit=200`
+    + (nombre ? `&name=${encodeURIComponent(nombre)}` : '');
+  const todas: PlantillaDeMeta[] = [];
   try {
-    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${wabaId}/message_templates?fields=name,language,status&limit=200`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) return null;
-    const d = (await res.json().catch(() => null)) as { data?: { name: string; language: string; status: string }[] } | null;
-    return Array.isArray(d?.data) ? d.data : null;
+    for (let pagina = 0; url && pagina < MAX_PAGINAS_PLANTILLAS; pagina++) {
+      const res: Response = await fetchExterno(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) return null;
+      const d = (await res.json().catch(() => null)) as { data?: PlantillaDeMeta[]; paging?: { next?: string } } | null;
+      if (!Array.isArray(d?.data)) return null;
+      todas.push(...d.data);
+      url = d.paging?.next;
+      // El token solo viaja a Meta.
+      if (url && !url.startsWith('https://graph.facebook.com/')) return null;
+    }
+    return url ? null : todas;
   } catch { return null; }
+}
+
+const enviables = new Map<string, number>();
+const VIGENCIA_COMPROBACION_MS = 5 * 60_000;
+
+/** Aprobada y en su categoría, preguntado a Meta (se recuerda 5 min para no preguntar por cada mensaje). Sin saberlo, NO. */
+async function plantillaEnviable(token: string, v: { wabaId: string; categoria: string }, p: { nombre: string; idioma: string }): Promise<boolean> {
+  const clave = `${v.wabaId}:${p.nombre}:${p.idioma}:${v.categoria}`;
+  if ((enviables.get(clave) ?? 0) > Date.now()) return true;
+  const lista = await listarPlantillasWhatsApp(token, v.wabaId, p.nombre);
+  const vale = !!lista?.some((r) => r.name === p.nombre && r.language === p.idioma && r.status === 'APPROVED' && r.category === v.categoria);
+  if (vale) enviables.set(clave, Date.now() + VIGENCIA_COMPROBACION_MS);
+  return vale;
 }

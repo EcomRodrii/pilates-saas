@@ -49,6 +49,15 @@ export const PLANTILLAS: readonly DefinicionPlantilla[] = [
   },
 ];
 
+/**
+ * El aviso de hueco es comercial (MARKETING) y el único consentimiento que se guarda es el del correo: por WhatsApp está APAGADO
+ * hasta que haya uno válido para este canal. Ni se crea su plantilla ni se manda nada.
+ */
+export const HUECO_COMERCIAL_ACTIVO = false;
+
+/** Las que se crean, se enseñan y se revisan. */
+export const PLANTILLAS_ACTIVAS: readonly DefinicionPlantilla[] = PLANTILLAS.filter((p) => p.tipo !== 'hueco' || HUECO_COMERCIAL_ACTIVO);
+
 export const definicion = (tipo: TipoPlantilla): DefinicionPlantilla => PLANTILLAS.find((p) => p.tipo === tipo)!;
 
 const HUECO = /\{([^{}]*)\}/g;
@@ -108,27 +117,29 @@ export function plantillaParaMeta(tipo: TipoPlantilla, texto: string): Plantilla
   };
 }
 
-export type EstadoPlantilla = 'APROBADA' | 'EN_REVISION' | 'RECHAZADA' | 'SIN_CREAR';
+export type EstadoPlantilla = 'APROBADA' | 'EN_REVISION' | 'RECHAZADA' | 'PAUSADA' | 'OTRA_CATEGORIA' | 'SIN_CREAR';
 
-export function estadoDeMeta(status: string | undefined): EstadoPlantilla {
-  if (!status) return 'SIN_CREAR';
-  if (status === 'APPROVED') return 'APROBADA';
-  if (status === 'PENDING' || status === 'IN_APPEAL') return 'EN_REVISION';
-  return 'RECHAZADA';
+export interface PlantillaRemota { name: string; language: string; status: string; category?: string }
+
+/** Aprobada de verdad = APPROVED y en la categoría con la que se creó: Meta puede reclasificarla (y cambia consentimiento y coste). */
+export function estadoDeMeta(remota: PlantillaRemota | undefined, categoria: string): EstadoPlantilla {
+  if (!remota) return 'SIN_CREAR';
+  if (remota.category !== categoria) return 'OTRA_CATEGORIA';
+  if (remota.status === 'APPROVED') return 'APROBADA';
+  if (remota.status === 'PENDING' || remota.status === 'IN_APPEAL') return 'EN_REVISION';
+  return remota.status === 'PAUSED' ? 'PAUSADA' : 'RECHAZADA';
 }
-
-export interface PlantillaRemota { name: string; language: string; status: string }
 
 /** Qué hay que crear en Meta y qué claves de la config cambian, a partir de lo que Meta dice que existe. */
 export function planificarPlantillas(config: Record<string, string>, remotas: readonly PlantillaRemota[]) {
-  const enEspanol = new Map(remotas.filter((r) => r.language === 'es').map((r) => [r.name, r.status]));
+  const enEspanol = new Map(remotas.filter((r) => r.language === 'es').map((r) => [r.name, r]));
   const crear: { tipo: TipoPlantilla; plantilla: PlantillaNueva }[] = [];
   const cambios: Record<string, string> = {};
   const estados = {} as Record<TipoPlantilla, EstadoPlantilla>;
-  for (const def of PLANTILLAS) {
+  for (const def of PLANTILLAS_ACTIVAS) {
     const texto = textoVigente(def.tipo, config);
     const nombre = nombreDePlantilla(def.tipo, texto);
-    const estado = estadoDeMeta(enEspanol.get(nombre));
+    const estado = estadoDeMeta(enEspanol.get(nombre), def.categoria);
     estados[def.tipo] = estado;
     if (estado === 'SIN_CREAR') crear.push({ tipo: def.tipo, plantilla: plantillaParaMeta(def.tipo, texto) });
     if (estado === 'APROBADA') {
@@ -137,10 +148,24 @@ export function planificarPlantillas(config: Record<string, string>, remotas: re
     } else {
       // La que estaba en uso sigue valiendo mientras Meta la tenga aprobada (p. ej., la anterior a un texto recién cambiado).
       const enUso = config[def.claveNombre] || def.nombreBase;
-      cambios[def.claveAprobada] = enEspanol.get(enUso) === 'APPROVED' ? 'true' : 'false';
+      cambios[def.claveAprobada] = estadoDeMeta(enEspanol.get(enUso), def.categoria) === 'APROBADA' ? 'true' : 'false';
     }
   }
   return { crear, cambios, estados };
+}
+
+/** Tras tantos fallos seguidos ya no se vuelve a pedir la creación hasta que cambie un texto (se sigue mirando una vez al día). */
+export const MAX_FALLOS_PLANTILLAS = 6;
+const MINUTO = 60_000;
+
+/** Cuándo volver a preguntar a Meta. Con problemas, cada vez más tarde (hasta un día); todo aprobado, cada 6 h. */
+export function proximaRevision(estados: readonly EstadoPlantilla[], fallosPrevios: number, ahora: number) {
+  const conProblema = estados.length === 0 || estados.some((e) => e !== 'APROBADA' && e !== 'EN_REVISION');
+  const fallos = conProblema ? fallosPrevios + 1 : 0;
+  const espera = conProblema
+    ? Math.min(15 * MINUTO * 2 ** (fallos - 1), 24 * 60 * MINUTO)
+    : estados.includes('EN_REVISION') ? 15 * MINUTO : 6 * 60 * MINUTO;
+  return { revisarEn: new Date(ahora + espera).toISOString(), fallos: String(fallos) };
 }
 
 export const CLAVE_ESTADOS = 'estadoPlantillas';
@@ -154,5 +179,5 @@ export function leerEstados(config: Record<string, string>): Partial<Record<Tipo
 
 /** Claves que solo escribe el servidor en una conexión hecha por Meta: lo que mande el navegador no las pisa. */
 export const CLAVES_DEL_SERVIDOR: readonly string[] = [
-  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado',
+  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado', 'mensajesAutomaticos', 'plantillasRevisarEn', 'plantillasFallos',
 ];

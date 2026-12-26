@@ -92,6 +92,11 @@ async function guardarPreferenciasWhatsapp(studioId: string, enviada: Record<str
       if (guardada[clave] !== undefined) config[clave] = guardada[clave];
       else delete config[clave];
     }
+    // Un texto nuevo queda pendiente para el barrido, aunque se cierre la pantalla.
+    if (PLANTILLAS.some((p) => (config[p.claveTexto] ?? '') !== (guardada[p.claveTexto] ?? ''))) {
+      config.plantillasRevisarEn = '';
+      config.plantillasFallos = '';
+    }
     for (const p of PLANTILLAS) {
       const fallo = errorDeTexto(p.tipo, config[p.claveTexto] ?? '');
       if (fallo) return NextResponse.json({ error: `${p.titulo}: ${fallo}` }, { status: 400 });

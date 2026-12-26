@@ -2,24 +2,30 @@
 
 import { useEffect, useState } from 'react';
 import { authHeader } from '@/lib/api-client';
-import { inputCls } from '@/components/configuracion/estilos';
+import { btnSecondary, inputCls } from '@/components/configuracion/estilos';
 import {
-  MAX_TEXTO_PLANTILLA, PLANTILLAS, errorDeTexto, leerEstados, type EstadoPlantilla, type TipoPlantilla,
+  MAX_TEXTO_PLANTILLA, PLANTILLAS, PLANTILLAS_ACTIVAS, errorDeTexto, leerEstados, type EstadoPlantilla, type TipoPlantilla,
 } from '@/lib/whatsapp-plantillas';
 
 const ETIQUETA: Record<EstadoPlantilla, string> = {
   APROBADA: 'Aprobado por Meta: se envía siempre',
   EN_REVISION: 'Meta lo está revisando (suele tardar menos de un día)',
   RECHAZADA: 'Meta lo ha rechazado: cambia el texto y guarda',
+  PAUSADA: 'Meta lo ha pausado: no se envía hasta que lo reactive',
+  OTRA_CATEGORIA: 'Meta lo ha clasificado como publicidad y no se envía: cambia el texto y guarda',
   SIN_CREAR: 'Todavía no está en tu cuenta de Meta',
 };
 
-/** Pide al servidor que cree en Meta lo que falte y devuelve cómo está cada mensaje. `null` = no se ha podido. */
-export async function sincronizarMensajesWhatsapp(): Promise<Record<TipoPlantilla, EstadoPlantilla> | null> {
+type Respuesta = { activado: boolean; estados: Partial<Record<TipoPlantilla, EstadoPlantilla>> };
+
+/** Pregunta a Meta cómo está cada mensaje (y crea los que falten si está activado). `null` = no se ha podido. */
+async function sincronizarMensajesWhatsapp(activar: boolean): Promise<Respuesta | null> {
   try {
-    const res = await fetch('/api/integrations/whatsapp/plantillas', { method: 'POST', headers: await authHeader() });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; estados?: Record<TipoPlantilla, EstadoPlantilla> };
-    return res.ok && data.ok ? data.estados ?? null : null;
+    const res = await fetch('/api/integrations/whatsapp/plantillas', {
+      method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify({ activar }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean } & Respuesta;
+    return res.ok && data.ok ? data : null;
   } catch {
     return null;
   }
@@ -32,13 +38,42 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
   onCambio: (clave: string, valor: string) => void;
 }) {
   const [estados, setEstados] = useState(() => leerEstados(guardadas));
+  const [activado, setActivado] = useState(guardadas.mensajesAutomaticos === 'true');
+  const [activando, setActivando] = useState(false);
+  const [fallo, setFallo] = useState(false);
   // Al abrir y después de guardar otro texto, se vuelve a preguntar a Meta.
   const textosGuardados = PLANTILLAS.map((p) => guardadas[p.claveTexto] ?? '').join('\n');
   useEffect(() => {
+    if (!activado) return;
     let vivo = true;
-    void sincronizarMensajesWhatsapp().then((r) => { if (vivo && r) setEstados(r); });
+    void sincronizarMensajesWhatsapp(false).then((r) => { if (vivo && r) setEstados(r.estados); });
     return () => { vivo = false; };
-  }, [textosGuardados]);
+  }, [textosGuardados, activado]);
+
+  async function activar() {
+    setActivando(true);
+    setFallo(false);
+    const r = await sincronizarMensajesWhatsapp(true);
+    setActivando(false);
+    if (!r) return setFallo(true);
+    setEstados(r.estados);
+    setActivado(true);
+  }
+
+  if (!activado) {
+    return (
+      <section className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold text-foreground">Mensajes automáticos</h3>
+        <p className="text-sm text-muted-foreground text-pretty">
+          Si los activas, Tentare crea sus textos en tu cuenta de Meta y podrás cambiarlos aquí. Meta cobra cada mensaje enviado a tu cuenta.
+        </p>
+        <button type="button" onClick={() => { void activar(); }} disabled={activando} className={`${btnSecondary} self-start`}>
+          {activando ? 'Activando…' : 'Activar mensajes automáticos'}
+        </button>
+        {fallo && <p role="alert" className="text-sm font-medium text-destructive">No se ha podido activar. Vuelve a intentarlo.</p>}
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-4">
@@ -49,7 +84,7 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
           Meta revisa cada texto antes de dejar que se envíe.
         </p>
       </div>
-      {PLANTILLAS.map((p) => {
+      {PLANTILLAS_ACTIVAS.map((p) => {
         const valor = form[p.claveTexto] || p.textoPorDefecto;
         const error = errorDeTexto(p.tipo, valor);
         const estado = estados[p.tipo];

@@ -115,6 +115,16 @@ test('preferencias: renovar mientras se guardan deja el token nuevo', async () =
   assert.equal(guardada().chatReservas, 'true');
 });
 
+test('I094: un texto nuevo guardado queda en cola aunque todo estuviera revisado', async () => {
+  fila = conectada({ mensajesAutomaticos: 'true', plantillasRevisarEn: '2999-01-01', plantillasFallos: '3', textoSustitucion: '' });
+  const r = await PUT(new Peticion('https://prueba.invalid/api/integrations/config', {
+    method: 'PUT', body: JSON.stringify({ tipo: 'WHATSAPP', activo: true, config: { textoRecordatorio: 'Hola, te esperamos en {estudio} para {clase} el {fecha} a las {hora} en {sala}. ¡Hasta pronto!' } }),
+  }) as never);
+  assert.equal(r.status, 200);
+  assert.equal(guardada().plantillasRevisarEn, '');
+  assert.equal(guardada().plantillasFallos, '');
+});
+
 test('alta: lo guardado entre la lectura y la escritura del callback no se pierde', async () => {
   alLeer = () => otraPeticion({ config: { ...fila!.config, registrado: '222' } });
   const r = await admin.dbGuardarConexionWhatsappEmbeddedSignup('est-a', {

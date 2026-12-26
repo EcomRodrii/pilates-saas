@@ -9224,7 +9224,7 @@ export async function dbGuardarIntegracion(
  * El barrido que cifra los secretos de `integraciones.config` que quedaron en
  * claro (de antes de la clave, o con la anterior tras rotarla). Mismo sitio y
  * mismo criterio que `cifrarCredencialesPendientes`: compare-and-set por
- * `actualizado_en`, que cambia con cada guardado de la config (la salud no lo toca).
+ * `actualizado_en`, que cambia con cada escritura de la config (la salud no lo toca).
  */
 export async function cifrarConfigsIntegracionPendientes(limite = 25): Promise<{ cifradas: number; fallidas: number; sinClave: boolean }> {
   const admin = getSupabaseAdmin();
@@ -9241,7 +9241,8 @@ export async function cifrarConfigsIntegracionPendientes(limite = 25): Promise<{
   for (const f of (data ?? []).filter(f => configPideCifrarse(f.config, claves)).slice(0, limite)) {
     const { config } = cifrarConfigIntegracion(f.studio_id, f.tipo, f.config as Record<string, string>, claves);
     if (configPideCifrarse(config, claves)) { fallidas++; continue; }
-    let q = admin.from('integraciones').update({ config }).eq('id', f.id);
+    // Cambia la config: su fecha cambia con ella, para que nadie escriba encima de una lectura anterior.
+    let q = admin.from('integraciones').update({ config, actualizado_en: new Date().toISOString() }).eq('id', f.id);
     q = f.actualizado_en === null ? q.is('actualizado_en', null) : q.eq('actualizado_en', f.actualizado_en);
     const { error: e } = await q;
     if (e) { reportDbError('[cifrarConfigsIntegracionPendientes]', e); fallidas++; } else cifradas++;
@@ -9352,6 +9353,10 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
         // Lo aprobado y registrado es de UNA cuenta de WhatsApp: si es otra, se empieza de cero.
         ...(mismaCuenta ? {} : Object.fromEntries(CLAVES_DEL_SERVIDOR.map((c) => [c, '']))),
         plantillaAprobada: mismaCuenta ? configAnterior.plantillaAprobada ?? 'false' : 'false',
+        // Conectar con Meta es pedirlo: a esta conexión Tentare le gestiona los mensajes.
+        mensajesAutomaticos: 'true',
+        plantillasRevisarEn: '',
+        plantillasFallos: '',
       }, claves).config,
       actualizado_en: new Date().toISOString(),
       // Credenciales nuevas: la salud del token anterior ya no vale (ver mismo
