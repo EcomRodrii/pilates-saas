@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clase, filaAlumna, json, montar, type Rol } from './manager-sembrado';
+import { clase, filaAlumna, json, montar, sinDesbordar, type Rol } from './manager-sembrado';
 import { instanteDeHoy } from './panel-sembrado';
 
 // Lo que el equipo decide de una clase sin salir de Tentare Manager.
@@ -20,14 +20,6 @@ test.describe.configure({ timeout: 120_000 });
 
 // Con la lista ya abierta (una hora antes) tocar la fila marca, y lo demás va en «⋯».
 const FUTURA = clase('c-futura', 40);
-
-async function sinDesbordar(page: Page, donde: string) {
-  for (const ancho of [320, 390, 768]) {
-    await page.setViewportSize({ width: ancho, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${donde} a ${ancho}`).toBeLessThanOrEqual(0);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-}
 
 async function abrirClase(page: Page, rol: Rol = 'RECEPCION') {
   const { registro } = await montar(page, { rol, clases: [FUTURA] });

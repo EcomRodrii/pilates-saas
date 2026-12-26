@@ -1056,7 +1056,8 @@ button.gm-portada-estudio { cursor: pointer; }
 .gm-leyenda > li::before { content: ''; width: 1rem; border-top: 2.5px solid var(--gm-dato); border-radius: 2px; }
 .gm-leyenda > li[data-antes]::before { border-top: 2px dashed var(--pn-texto-3); }
 .gm-grafica-lienzo { position: relative; }
-.gm-grafica svg { display: block; overflow: visible; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+/* Fuera del flujo: su ancho sale de medir la caja, y si la empujara no podría volver a encoger (al girar el móvil). */
+.gm-grafica svg { position: absolute; top: 0; left: 0; overflow: visible; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .gm-grafica-eje line { stroke: var(--pn-borde); }
 .gm-grafica text { font-size: var(--gm-menor); fill: var(--pn-texto-3); font-variant-numeric: tabular-nums; }
 .gm-grafica-guia { stroke: var(--pn-texto-3); stroke-width: 1; }

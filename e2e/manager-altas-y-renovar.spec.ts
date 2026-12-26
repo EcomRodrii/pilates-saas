@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { json, montar } from './manager-sembrado';
+import { json, montar, sinDesbordar } from './manager-sembrado';
 
 // Lo que antes obligaba a salir de Tentare Manager: dar de alta y corregir a un cliente, las peticiones de clase fija,
 // renovar una clase que se acaba y el control de acceso con QR. Y que ninguna pantalla lleve ya al panel.
@@ -8,14 +8,6 @@ import { json, montar } from './manager-sembrado';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
-
-async function sinDesbordar(page: Page, donde: string) {
-  for (const ancho of [320, 390, 768]) {
-    await page.setViewportSize({ width: ancho, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${donde} a ${ancho}`).toBeLessThanOrEqual(0);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-}
 
 /** Clientes en memoria: el alta y la edición se ven al volver a leer. */
 async function conClientes(page: Page) {

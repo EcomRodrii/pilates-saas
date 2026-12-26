@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 // El andamiaje de Tentare Manager para los e2e: una sesión del panel, el mock con estado de
 // `/api/gestion/*` y de las rutas de la instructora, y el login y el segundo paso como páginas vacías.
@@ -197,6 +197,23 @@ export async function montar(page: Page, opciones: {
     }));
   }, [STORAGE_KEY, UID] as const);
   return { registro, alumnas, clases };
+}
+
+/** Cuánto se sale algo de lado, en píxeles. El marco recorta (`.panel-app[data-shell-nuevo] { overflow-x: clip }`, globals.css):
+ *  medir solo la página da siempre 0 aunque haya una tarjeta cortada, así que se mide el marco, y la hoja abierta. */
+const sobraDeLado = (page: Page) => page.evaluate(() => Math.max(
+  ...[document.documentElement, ...document.querySelectorAll('.panel-app, dialog[open], dialog[open] :is(.gm-formulario, .gm-anadir-hoja)')].map((e) => e.scrollWidth - e.clientWidth)));
+
+export const cabeDeLado = (page: Page, donde: string) => expect.poll(() => sobraDeLado(page), { message: donde }).toBeLessThanOrEqual(0);
+
+/** Ensancha y luego estrecha: lo que se midió en ancho tiene que volver a caber (girar el móvil). */
+export async function sinDesbordar(page: Page, donde: string, enCada?: (ancho: number) => Promise<unknown>) {
+  for (const ancho of [768, 390, 320]) {
+    await page.setViewportSize({ width: ancho, height: ancho === 768 ? 1024 : 844 });
+    await cabeDeLado(page, `${donde} a ${ancho}`);
+    await enCada?.(ancho);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
 }
 
 export const filaAlumna = (page: Page, nombre: string) => page.getByTestId('alumna-en-lista').filter({ hasText: nombre });

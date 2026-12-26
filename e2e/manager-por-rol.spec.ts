@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clase, filaAlumna, json, montar, type Rol } from './manager-sembrado';
+import { cabeDeLado, clase, filaAlumna, json, montar, sinDesbordar, type Rol } from './manager-sembrado';
 
 // Tentare Manager entero, una vez por rol y también en el motor de Safari (`SPECS_WEBKIT`):
 //
@@ -63,25 +63,12 @@ async function abrir(page: Page, ruta: string) {
   await expect(page, `${ruta} no devuelve a otra pantalla`).toHaveURL(new RegExp(`/manager/${ruta}$`));
 }
 
-/** `captura`: el principio del nombre de la foto, o `null` para no hacerla. */
-async function sinDesbordar(page: Page, donde: string, captura: string | null) {
-  for (const ancho of [320, 390, 768]) {
-    await page.setViewportSize({ width: ancho, height: ancho === 768 ? 1024 : 844 });
-    const deMas = await page.evaluate(() => {
-      const hoja = document.querySelector('dialog[open]');
-      return Math.max(...[document.documentElement, ...(hoja ? [hoja, ...hoja.querySelectorAll('.gm-formulario')] : [])].map((e) => e.scrollWidth - e.clientWidth));
-    });
-    expect(deMas, `${donde} a ${ancho}`).toBeLessThanOrEqual(0);
-    if (captura) await page.screenshot({ path: `test-results/seo-evidencia/manager/${captura}-${donde.replace(/\W+/g, '-')}-${ancho}.png` });
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-}
-
 for (const { rol, pantallas } of ROLES) {
   test(`${rol}: se mueve sin salir de Manager, marca y deshace, y nada se sale de lado`, async ({ page }, info) => {
     const equipo = rol !== 'INSTRUCTOR';
     // Las fotos, solo las de Safari: van al artefacto del CI.
-    const captura = info.project.name === 'webkit-publico' ? `safari-${rol.toLowerCase()}` : null;
+    const fotos = (donde: string) => info.project.name !== 'webkit-publico' ? undefined
+      : (ancho: number) => page.screenshot({ path: `test-results/seo-evidencia/manager/safari-${rol.toLowerCase()}-${donde.replace(/\W+/g, '-')}-${ancho}.png` });
     const registro = await sembrar(page, rol);
     const visitadas: string[] = [];
     page.on('framenavigated', (f) => { if (f === page.mainFrame()) visitadas.push(new URL(f.url()).pathname); });
@@ -114,7 +101,7 @@ for (const { rol, pantallas } of ROLES) {
       if (!equipo) { await expect(abre, `${boton} es del equipo`).toHaveCount(0); continue; }
       await abre.tap();
       await expect(page.locator('dialog[open]')).toBeVisible();
-      await sinDesbordar(page, boton, captura);
+      await sinDesbordar(page, boton, fotos(boton));
     }
 
     // 4. Todas sus pantallas.
@@ -123,9 +110,26 @@ for (const { rol, pantallas } of ROLES) {
       const fuera = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!)
         .filter((h) => h.startsWith('/') && !/^\/(manager|soporte|privacidad|terminos)(\/|$)/.test(h)));
       expect(fuera, `${ruta} no enlaza al panel`).toEqual([]);
-      await sinDesbordar(page, ruta, captura);
+      await sinDesbordar(page, ruta, fotos(ruta));
     }
     expect(visitadas.filter((r) => !r.startsWith('/manager/'))).toEqual([]);
     expect(registro.sinSembrar).toEqual([]);
   });
 }
+
+test('al girar el móvil, las gráficas vuelven a caber', async ({ page }) => {
+  await sembrar(page, 'PROPIETARIO');
+  for (const ruta of ['informes', 'cobros']) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await abrir(page, ruta);
+    const grafica = page.locator('.gm-grafica').first();
+    await expect(grafica.locator('svg')).toBeVisible();
+    for (const [width, height] of [[390, 844], [844, 390], [320, 568], [768, 1024], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await cabeDeLado(page, `${ruta} girado a ${width}`);
+      // Y el dibujo se rehace al ancho nuevo: ni cortado ni encogido.
+      await expect.poll(() => grafica.evaluate((g) => Math.round(g.getBoundingClientRect().width - g.querySelector('svg')!.getBoundingClientRect().width)),
+        { message: `${ruta}: la gráfica llena su caja a ${width}` }).toBe(0);
+    }
+  }
+});
