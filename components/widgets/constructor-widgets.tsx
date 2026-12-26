@@ -475,11 +475,12 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
         </div>
 
         {conPrevia && (
-          <div className="order-first min-w-0 @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:order-none">
+          <div className="order-first min-w-0 @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:order-none @4xl/config:max-h-[calc(100dvh-var(--panel-sticky-top,0px)-4.5rem)] @4xl/config:overflow-y-auto">
             {/* Pegada DEBAJO de la barra de arriba (sticky y translúcida: con `top-4` la
                 cabecera de la vista previa pasaba por debajo y se leía a medias). Lo mismo
                 que la columna de Configuración: lo que mide el menú (`--panel-sticky-top`)
-                más los 4rem de la barra (h-14 y su mb-2). */}
+                más los 4rem de la barra (h-14 y su mb-2). Y nunca más alta que lo que queda de ventana (ventana baja o
+                con el aviso de estilo): si no cabe, se desplaza por dentro. */}
             {panelNuevo ? (
               // Como Apariencia (Bonsai b-30…): el widget real, sobre un panel de color. La tarjeta blanca
               // de dentro es la vista previa de siempre: su rótulo y sus controles siguen leyéndose.
