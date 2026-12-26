@@ -92,13 +92,13 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
     },
     async leerPlan(studioId, planId) {
       const { data, error } = await admin.from('planes_tarifa')
-        .select('id, nombre, tipo, activo, precio, sesiones, validez_dias, periodicidad_meses, matricula')
+        .select('*')
         .eq('studio_id', studioId).eq('id', planId).maybeSingle();
       if (error) { fallo('plan', error.message); return 'ERROR'; }
       if (!data) return null;
       const p = data as Record<string, unknown>;
       const plan: PlanCortesia = {
-        id: p.id as string, nombre: p.nombre as string, tipo: p.tipo as TipoPlan, activo: Boolean(p.activo), precio: Number(p.precio ?? 0),
+        id: p.id as string, nombre: p.nombre as string, tipo: p.tipo as TipoPlan, activo: Boolean(p.activo), ventaInterna: p.venta_interna === true, archivado: p.archivado_en != null, precio: Number(p.precio ?? 0),
         sesiones: (p.sesiones as number | null) ?? null, validezDias: (p.validez_dias as number | null) ?? null,
         periodicidadMeses: (p.periodicidad_meses as number | null) ?? null,
         matricula: p.matricula == null ? null : Number(p.matricula),

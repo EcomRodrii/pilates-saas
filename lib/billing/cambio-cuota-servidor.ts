@@ -48,7 +48,7 @@ export async function leerCambioDeCuota(
 
   const idsPlanes = [p.planNuevoId, ...(cuota?.plan_id ? [cuota.plan_id as string] : [])];
   const [{ data: planes, error: errPlanes }, { data: sinCobrar, error: errRecibos }] = await Promise.all([
-    admin.from('planes_tarifa').select('id, nombre, tipo, precio, activo, periodicidad_meses, reparto_sesiones')
+    admin.from('planes_tarifa').select('*')
       .eq('studio_id', studioId).in('id', idsPlanes),
     admin.from('recibos').select('id')
       .eq('studio_id', studioId).eq('suscripcion_id', p.suscripcionActualId)
@@ -63,7 +63,7 @@ export async function leerCambioDeCuota(
     const x = (planes ?? []).find(f => f.id === id);
     return x ? {
       id: x.id as string, nombre: x.nombre as string, tipo: x.tipo as string, precio: Number(x.precio),
-      activo: Boolean(x.activo), periodicidadMeses: (x.periodicidad_meses as number | null) ?? null,
+      activo: Boolean(x.activo), ventaInterna: x.venta_interna === true, archivadoEn: (x.archivado_en as string | null) ?? null, periodicidadMeses: (x.periodicidad_meses as number | null) ?? null,
       conReparto: x.reparto_sesiones != null,
     } : null;
   };

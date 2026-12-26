@@ -817,6 +817,8 @@ export interface PlanTarifa {
   // para ids que estén en `tiposClaseIds`.
   limitePorTipo?: Record<string, number | null>;
   activo: boolean;
+  /** Sin estar a la venta, el equipo puede asignarla desde el panel. */
+  ventaInterna?: boolean;
   /** Retirado con historial: no se muestra en el panel ni se vende, pero sus suscripciones siguen. */
   archivadoEn?: string | null;
   // P2 (auditoría "Veredicto de Marta"): fecha de fin de una oferta temporal

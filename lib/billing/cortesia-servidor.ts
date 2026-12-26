@@ -31,6 +31,9 @@ export interface PlanCortesia {
   nombre: string;
   tipo: TipoPlan;
   activo: boolean;
+  /** Sin estar a la venta, el equipo puede asignarla desde el panel. */
+  ventaInterna?: boolean;
+  archivado?: boolean;
   precio: number;
   sesiones: number | null;
   validezDias: number | null;
@@ -132,7 +135,7 @@ const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const MAX_BAJAS = 50;
 
 const MENSAJES_TX: Record<string, [number, string]> = {
-  CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento. Elige otro o libera una plaza.'],
+  CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento. En la tarifa verás por qué; elige otro o libera una plaza.'],
   NADA_QUE_EXIMIR: [409, 'A este cliente no le toca pagar matrícula con este plan: asígnalo sin eximirla.'],
   SALDO_EN_PLAN_ANTERIOR: [409, 'Uno de sus planes tiene sesiones pagadas sin gastar y no se puede dar de baja. Recarga la ficha.'],
   PLAN_ANTERIOR_CAMBIADO: [409, 'Sus planes han cambiado mientras tanto. Recarga la ficha e inténtalo otra vez.'],
@@ -209,7 +212,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   if (socia === null || plan === 'ERROR') return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
   if (!socia) return { status: 404, body: { error: 'Ese cliente no existe en tu estudio', codigo: 'SOCIA_NO_ENCONTRADA' } };
   if (!plan) return { status: 404, body: { error: 'Ese plan no existe en tu estudio', codigo: 'PLAN_NO_ENCONTRADO' } };
-  if (!plan.activo) return { status: 409, body: { error: 'Ese plan está desactivado', codigo: 'PLAN_INACTIVO' } };
+  if (!plan.activo && !(plan.ventaInterna && !plan.archivado)) return { status: 409, body: { error: 'Ese plan está desactivado', codigo: 'PLAN_INACTIVO' } };
 
   // El ciclo. En una cortesía lo calcula el servidor (y una cuota regalada no se
   // renueva sola: cobraría a quien no ha contratado nada). En un alta de pago lo

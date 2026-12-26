@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ARTICULOS, CATEGORIAS, articuloDe, ultimaActualizacion } from './registro.ts';
+import { ARTICULOS, CATEGORIAS, articuloDe, tituloDeBuscador, ultimaActualizacion } from './registro.ts';
 
 test('todo artículo apunta a una categoría que existe en el registro', () => {
   const slugs = new Set(CATEGORIAS.map((c) => c.slug));
@@ -83,4 +83,16 @@ test('la fecha de una categoría es la de su artículo publicado más reciente',
     assert.equal(ultimaActualizacion(c.slug), fechas.length ? fechas.sort().at(-1) : null, c.slug);
   }
   assert.equal(ultimaActualizacion('no-existe'), null);
+});
+
+test('el título de cada artículo cabe en un resultado de búsqueda y no se repite', () => {
+  const titulos = ARTICULOS.filter((a) => a.estado === 'publicado').map(tituloDeBuscador);
+  assert.deepEqual(titulos.filter((t) => t.length > 65), []);
+  assert.deepEqual(titulos.filter((t, i) => titulos.indexOf(t) !== i), []);
+  // Los que ya cabían no cambian: llevan la marca del centro de ayuda.
+  assert.equal(tituloDeBuscador({ titulo: 'Crear una clase' }), 'Crear una clase | Ayuda de Tentare');
+});
+
+test('la descripción de cada artículo cabe en un resultado de búsqueda', () => {
+  assert.deepEqual(ARTICULOS.filter((a) => a.estado === 'publicado' && a.descripcion.length > 165).map((a) => `${a.categoria}/${a.slug} (${a.descripcion.length})`), []);
 });
