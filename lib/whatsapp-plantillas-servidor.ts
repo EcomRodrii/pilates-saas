@@ -38,9 +38,11 @@ export async function sincronizarPlantillas(studioId: string): Promise<Resultado
 
 /** Los estudios que tienen alguna plantilla en revisión (o sin crear): cuando Meta la apruebe, se empieza a usar sola. */
 export async function sincronizarPlantillasPendientes(): Promise<void> {
-  const pendientes = (await dbWhatsappPorMeta()).filter(({ config }) => {
+  const pendientes = (await dbWhatsappPorMeta()).filter(({ studioId, config }) => {
+    if (!altaWhatsappAutorizada(studioId)) return false;
     const estados = leerEstados(config);
     return PLANTILLAS.some((p) => estados[p.tipo] !== 'APROBADA' && estados[p.tipo] !== 'RECHAZADA');
   });
-  for (const { studioId } of pendientes.slice(0, 20)) await sincronizarPlantillas(studioId);
+  // Orden al azar: un estudio atascado no puede quedarse siempre delante de los demás.
+  for (const { studioId } of pendientes.sort(() => Math.random() - 0.5).slice(0, 20)) await sincronizarPlantillas(studioId);
 }

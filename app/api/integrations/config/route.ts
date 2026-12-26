@@ -98,7 +98,8 @@ export async function PUT(req: NextRequest) {
   let verificada: boolean | undefined;
   // WhatsApp: la conexión (token, número y cuenta) solo la escribe el alta con Meta. Desde aquí se guardan las preferencias
   // encima de la que ya hay, y lo que mande el navegador en esas claves se ignora.
-  if (tipo === 'WHATSAPP' && cuerpo.activo) {
+  if (tipo === 'WHATSAPP' && !cuerpo.activo) config = {};
+  else if (tipo === 'WHATSAPP') {
     const guardada = (await dbGetIntegracionConfig(sesion.studioId, tipo))?.config ?? {};
     if (!guardada.token || (config.wabaId && config.wabaId !== guardada.wabaId)) {
       return NextResponse.json({ error: 'La conexión ha cambiado. Vuelve a abrir WhatsApp e inténtalo.' }, { status: 409 });

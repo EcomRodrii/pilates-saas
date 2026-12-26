@@ -337,8 +337,7 @@ export async function POST(req: NextRequest) {
           ? await enviarWhatsAppPlantilla(whatsapp!, socia.telefono!, whatsapp!.plantilla('hueco'), [
               socia.nombre, nombreClase, fecha, hora, nombreEstudio, enlace,
             ])
-          : await enviarWhatsAppTexto(whatsapp!, socia.telefono!,
-              whatsapp!.textoPropio('hueco', [socia.nombre, nombreClase, fecha, hora, nombreEstudio, enlace]) ?? textoAviso(socia.nombre));
+          : await enviarWhatsAppTexto(whatsapp!, socia.telefono!, textoAviso(socia.nombre));
         salud.anota(resultado);
       } else {
         const html = correoAutomatizacion({

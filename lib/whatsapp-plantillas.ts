@@ -75,14 +75,6 @@ export function textoVigente(tipo: TipoPlantilla, config: Record<string, string>
   return propio && !errorDeTexto(tipo, propio) ? propio : definicion(tipo).textoPorDefecto;
 }
 
-/** El texto propio ya relleno, para mandarlo suelto mientras la plantilla no está aprobada. `null` = no ha escrito ninguno. */
-export function textoPropioRelleno(tipo: TipoPlantilla, config: Record<string, string>, valores: readonly string[]): string | null {
-  const def = definicion(tipo);
-  const texto = textoVigente(tipo, config);
-  if (texto === def.textoPorDefecto) return null;
-  return texto.replace(HUECO, (entero, dato: string) => valores[def.datos.indexOf(dato)] ?? entero);
-}
-
 /** Hash corto y estable (FNV-1a): solo sirve para que un texto distinto tenga un nombre distinto. */
 function huella(texto: string): string {
   let h = 0x811c9dc5;

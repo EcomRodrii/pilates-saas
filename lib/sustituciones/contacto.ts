@@ -267,8 +267,7 @@ export async function recordatorioPorMensaje(
 
   const res = whatsapp.plantillaSustitucion
     ? await enviarWhatsAppPlantilla(whatsapp, cand.telefono, whatsapp.plantilla('sustitucion'), parametrosNudgeCandidata(datos))
-    : await enviarWhatsAppTexto(whatsapp, cand.telefono,
-      whatsapp.textoPropio('sustitucion', parametrosNudgeCandidata(datos)) ?? cuerpoNudgeCandidata(datos));
+    : await enviarWhatsAppTexto(whatsapp, cand.telefono, cuerpoNudgeCandidata(datos));
 
   // Un solo envío: el acumulador es aquí un formalismo, pero mantiene el
   // criterio en un sitio (`salud.resultado()` devuelve null si no se intentó

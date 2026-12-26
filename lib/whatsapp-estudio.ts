@@ -16,7 +16,7 @@
 
 import { leerTope } from './whatsapp-chat/contador.ts';
 import type { WhatsAppCredenciales } from './whatsapp.ts';
-import { definicion, textoPropioRelleno, type TipoPlantilla } from './whatsapp-plantillas.ts';
+import { definicion, type TipoPlantilla } from './whatsapp-plantillas.ts';
 
 /** La fila de `integraciones` tal cual, en lo que a esto le importa. */
 export interface FilaIntegracionWhatsApp {
@@ -33,8 +33,6 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   plantillaSustitucion: boolean;
   /** Qué plantilla se manda para cada aviso (la aprobada en uso; cambia si el estudio cambió el texto). */
   plantilla: (tipo: TipoPlantilla) => { nombre: string; idioma: string };
-  /** El texto propio del estudio ya relleno, o `null` si usa el de serie. Para cuando aún no hay plantilla aprobada. */
-  textoPropio: (tipo: TipoPlantilla, valores: readonly string[]) => string | null;
   /**
    * La alumna puede reservar y cancelar escribiendo a este número (lib/whatsapp-chat). Apagado de serie: el número del
    * estudio puede ser también donde le escribe la gente para otras cosas, y contestarles con un menú sin que el estudio lo
@@ -77,7 +75,6 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaHueco: config.plantillaHuecoAprobada === 'true',
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
     plantilla: (tipo) => ({ nombre: config[definicion(tipo).claveNombre] || definicion(tipo).nombreBase, idioma: 'es' }),
-    textoPropio: (tipo, valores) => textoPropioRelleno(tipo, config, valores),
     chatReservas: config.chatReservas === 'true',
     saludoNuevas: config.saludoNuevas?.trim() || null,
     reservasMenu: config.chatReservas === 'true' && config.reservasMenu === 'true',

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PLANTILLAS, errorDeTexto, nombreDePlantilla, plantillaParaMeta, planificarPlantillas, textoPropioRelleno, textoVigente,
+  PLANTILLAS, errorDeTexto, nombreDePlantilla, plantillaParaMeta, planificarPlantillas, textoVigente,
 } from './whatsapp-plantillas.ts';
 
 const PROPIO = 'Hola, te esperamos en {estudio} para {clase} el {fecha} a las {hora} en {sala}. ¡Hasta pronto!';
@@ -28,14 +28,9 @@ test('un texto al que le falta, sobra o cambia de orden un dato no vale y se usa
   }
 });
 
-test('un texto propio crea una plantilla con otro nombre y se rellena para el envío suelto', () => {
+test('un texto propio crea una plantilla con otro nombre', () => {
   const nombre = nombreDePlantilla('recordatorio', PROPIO);
   assert.match(nombre, /^recordatorio_clase_[0-9a-f]{8}$/);
-  assert.equal(
-    textoPropioRelleno('recordatorio', { textoRecordatorio: PROPIO }, ['A', 'B', 'C', 'D', 'E']),
-    'Hola, te esperamos en A para B el C a las D en E. ¡Hasta pronto!',
-  );
-  assert.equal(textoPropioRelleno('recordatorio', {}, ['A', 'B', 'C', 'D', 'E']), null);
 });
 
 test('cuenta vacía: se crean las tres y ninguna se da por aprobada', () => {

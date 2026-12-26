@@ -44,7 +44,9 @@ export async function POST(req: NextRequest) {
   const code = body?.code?.trim();
   const wabaId = body?.wabaId?.trim();
   let phoneNumberId = body?.phoneNumberId?.trim();
-  if (!code || !wabaId || (!phoneNumberId && body?.coexistencia !== true)) {
+  // Van dentro de la URL que se le pide a Meta: solo cifras.
+  const noEsId = (v: string | undefined) => !!v && !/^\d+$/.test(v);
+  if (!code || !wabaId || noEsId(wabaId) || noEsId(phoneNumberId) || (!phoneNumberId && body?.coexistencia !== true)) {
     return NextResponse.json({ ok: false, error: 'Faltan datos de la conexión con Meta' }, { status: 400 });
   }
 
@@ -115,7 +117,7 @@ export async function POST(req: NextRequest) {
   // Registrar el número, para que pueda enviar sin que nadie entre en Meta. Solo si Meta confirma que NO está también en la app
   // WhatsApp Business del móvil (ahí ya está registrado y registrarlo de nuevo se la quitaría).
   let avisoRegistro: string | null = null;
-  // Una sola vez por número: Meta limita los registros, y reconectar no debe gastarlos.
+  // Meta limita los registros: reconectar encima del mismo número no gasta otro (tras desconectar sí se repite, con el mismo PIN).
   const yaRegistrado = (await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config?.registrado === phoneNumberId;
   if (verificacion.conectado && verificacion.coexistencia === 'no' && body?.coexistencia !== true && !yaRegistrado) {
     // El PIN de dos pasos se deriva (no hay que guardarlo): al reconectar el mismo número sale el mismo.
@@ -129,6 +131,9 @@ export async function POST(req: NextRequest) {
         level: 'warning', extra: { studioId: sesion.studioId, wabaId, error: registro.error },
       });
     }
+  }
+  if (verificacion.conectado && verificacion.coexistencia === 'desconocida' && body?.coexistencia !== true) {
+    avisoRegistro = 'WhatsApp está guardado, pero Meta no ha dicho si el número puede enviar ya. Pulsa «Probar conexión» o vuelve a conectar.';
   }
   // Las plantillas se crean solas en su cuenta. Si falla, se reintenta al abrir WhatsApp en Configuración.
   if (verificacion.conectado) await sincronizarPlantillas(sesion.studioId);
