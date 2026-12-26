@@ -57,9 +57,8 @@ test('el panel dice que no se indexe; www y Network no llevan esa señal', async
   for (const url of ['https://admin.tentare.app/network/terminos', urlDe('/precios'), urlDe('/ayuda'), urlDe('/')]) assert.equal(await señal(url), null, url);
 });
 
-test('dashboard e imports mandan cada página a su host, con redirección temporal', async () => {
+test('dashboard e imports mandan la web a www, con redirección temporal, sin tocar la sesión de dashboard', async () => {
   for (const [desde, a] of [
-    ['https://dashboard.tentare.app/clientas/abc?tab=bonos', 'https://admin.tentare.app/clientas/abc?tab=bonos'],
     ['https://imports.tentare.app/login', 'https://admin.tentare.app/login'],
     ['https://dashboard.tentare.app/precios?utm_source=x', `${urlDe('/precios')}?utm_source=x`],
     ['https://imports.tentare.app/', new URL(urlDe('/')).href],
@@ -68,7 +67,15 @@ test('dashboard e imports mandan cada página a su host, con redirección tempor
     assert.equal(r.status, 307, desde);
     assert.equal(r.headers.get('location'), a);
   }
-  for (const url of ['https://imports.tentare.app/un-estudio/index.html', 'https://dashboard.tentare.app/api/stripe/webhook']) {
-    assert.equal((await proxy(new NextRequest(url))).headers.get('location'), null, url);
+  for (const url of ['https://dashboard.tentare.app/clientas/abc?tab=bonos', 'https://dashboard.tentare.app/login', 'https://dashboard.tentare.app/portal/un-estudio', 'https://imports.tentare.app/un-estudio/index.html', 'https://dashboard.tentare.app/api/stripe/webhook']) {
+    assert.equal((await proxy(new NextRequest(url, { headers: PANEL_ABRE }))).headers.get('location'), null, url);
   }
+});
+
+test('un envío nunca se redirige, y la vista previa de Editions sigue en el host donde se abrió', async () => {
+  for (const url of ['https://admin.tentare.app/precios', 'https://admin.tentare.app/ayuda', 'https://dashboard.tentare.app/precios', 'https://imports.tentare.app/login']) {
+    assert.equal((await proxy(new NextRequest(url, { method: 'POST', headers: PANEL_ABRE }))).headers.get('location'), null, url);
+  }
+  const conVista = { ...PANEL_ABRE, cookie: 'tentare_editions_vp=x' };
+  assert.equal((await proxy(new NextRequest('https://admin.tentare.app/editions/2027', { headers: conVista }))).headers.get('location'), null);
 });

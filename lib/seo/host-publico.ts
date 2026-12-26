@@ -33,34 +33,42 @@ export function destinoDeSeccionPublica(hostname: string, pathname: string): str
   return sinPuerto(hostname) === HOST_ADMIN && seccionesPublicas.has(seccionDe(pathname)) ? urlDe(pathname) : null;
 }
 
+/** Solo se redirigen lecturas: un POST (formularios, webhooks, acciones) se queda donde lo mandaron. */
+export const esLectura = (metodo: string): boolean => metodo === 'GET' || metodo === 'HEAD';
+
 /**
  * ¿Alguien abre esta dirección (una persona o un buscador)? No lo son las imágenes, un marco incrustado ni la navegación
  * interna de Next, que pide los datos con `fetch`: a esas, mandarlas a otro host las rompería. Quien no manda estas
  * cabeceras (buscadores, navegadores antiguos) cuenta como apertura.
  */
-export function esAperturaDePagina(cabeceras: { get(nombre: string): string | null }): boolean {
-  return ['navigate', null].includes(cabeceras.get('sec-fetch-mode')) && ['document', null].includes(cabeceras.get('sec-fetch-dest'));
+export function esAperturaDePagina(metodo: string, cabeceras: { get(nombre: string): string | null }): boolean {
+  return esLectura(metodo) && ['navigate', null].includes(cabeceras.get('sec-fetch-mode')) && ['document', null].includes(cabeceras.get('sec-fetch-dest'));
 }
 
-/** Lo que sigue sirviendo admin es privado: no se indexa. Network sí, porque sus páginas públicas llegan ahí desde www. */
-export function esPrivadoEnAdmin(hostname: string, pathname: string): boolean {
-  return sinPuerto(hostname) === HOST_ADMIN && seccionDe(pathname) !== 'network';
-}
-
-// `dashboard` fue el panel e `imports` solo existe para aislar los temas importados, pero los dos servían la web y el
-// acceso enteros. Lo que no es de la web ni del panel (un tema, /api) se queda como está.
-const HOSTS_CON_COPIA = new Set(['dashboard.tentare.app', 'imports.tentare.app']);
+// `dashboard` fue el panel e `imports` solo existe para aislar los temas importados, pero los dos sirven también la web
+// entera. Lo que no es de la web (un tema, /api, la app del cliente, las reservas) se queda como está.
+const HOST_DASHBOARD = 'dashboard.tentare.app';
+const HOST_IMPORTS = 'imports.tentare.app';
 const seccionesDeLaWeb = new Set([
-  ...seccionesPublicas, ...PAGINAS.map((p) => seccionDe(p.path)),
-  'app', 'portal', 'i', 'demo', 'empieza', 'robots.txt', 'sitemap.xml', 'llms.txt',
+  ...seccionesPublicas, ...PAGINAS.map((p) => seccionDe(p.path)).filter((s) => s !== 'network'), 'robots.txt', 'sitemap.xml', 'llms.txt',
 ]);
+const esPanelOAcceso = (pathname: string) => debeRedirigirPanelAAdmin(new URL(urlDe('/')).hostname, pathname) || seccionDe(pathname) === 'manager';
 
-/** A qué host pertenece de verdad una página abierta en `dashboard` o `imports`: admin el panel, www la web. */
+/**
+ * A qué host pertenece una página abierta en `dashboard` o `imports`: la web, a www. El panel y el acceso solo salen de
+ * `imports`, donde nadie tiene sesión; en `dashboard` se quedan, porque la sesión se guarda por host y moverlos la cerraría.
+ */
 export function destinoDeHostConCopia(hostname: string, pathname: string): string | null {
-  if (!HOSTS_CON_COPIA.has(sinPuerto(hostname))) return null;
-  const deWww = urlDe(pathname);
-  if (debeRedirigirPanelAAdmin(new URL(deWww).hostname, pathname) || seccionDe(pathname) === 'manager') return `https://${HOST_ADMIN}${pathname}`;
-  return seccionesDeLaWeb.has(seccionDe(pathname)) ? deWww : null;
+  const host = sinPuerto(hostname);
+  if (host !== HOST_DASHBOARD && host !== HOST_IMPORTS) return null;
+  if (esPanelOAcceso(pathname)) return host === HOST_IMPORTS ? `https://${HOST_ADMIN}${pathname}` : null;
+  return seccionesDeLaWeb.has(seccionDe(pathname)) ? urlDe(pathname) : null;
+}
+
+/** Lo privado que sirven admin y dashboard: no se indexa. Network no, porque sus páginas públicas llegan a admin desde www. */
+export function esPrivado(hostname: string, pathname: string): boolean {
+  const host = sinPuerto(hostname);
+  return host === HOST_ADMIN ? seccionDe(pathname) !== 'network' : host === HOST_DASHBOARD && esPanelOAcceso(pathname);
 }
 
 /**
