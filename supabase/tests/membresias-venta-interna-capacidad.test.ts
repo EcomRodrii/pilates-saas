@@ -1,0 +1,119 @@
+// Venta interna de tarifas no publicadas y capacidad compartida de cuotas normales (migr. 20261226120000).
+// Datos ficticios, base local. Fechas de clases calculadas desde hoy: las ventanas de alta parten de la fecha del estudio.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  clienteAdminLocal, clienteAnonLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
+} from '../../lib/db/rls-test-helpers.ts';
+
+const admin = clienteAdminLocal();
+let n = 0;
+const id = (p: string) => `${p}-vic-${process.pid}-${Date.now()}-${n++}`;
+const meter = async (tabla: string, fila: Record<string, unknown>) => {
+  const { error } = await admin.from(tabla).insert(fila);
+  assert.ok(!error, `${tabla}: ${error?.message}`);
+};
+const dia = (mas: number) => new Date(Date.now() + mas * 86_400_000).toISOString().slice(0, 10);
+
+async function conEstudio(prueba: (s: StudioFixture) => Promise<void>) {
+  const s = await crearStudioConPropietaria(admin);
+  try { await prueba(s); } finally {
+    for (const t of ['tarifa_altas_plazas', 'plazas_fijas', 'sesiones', 'salas']) await admin.from(t).delete().eq('studio_id', s.studioId);
+    await limpiarFixtures(admin, [s]);
+  }
+}
+
+const cuota = async (studioId: string, extra: Record<string, unknown>) => {
+  const plan = id('plan');
+  await meter('planes_tarifa', { id: plan, studio_id: studioId, nombre: 'Cuota ficticia', precio: 69, tipo: 'MENSUAL', activo: true, ...extra });
+  return plan;
+};
+
+const asignar = (studioId: string, socio: string, plan: string, sus = id('sus')) => admin.rpc('asignar_plan_completo', {
+  p_studio_id: studioId, p_socio_id: socio,
+  p_suscripcion: { id: sus, studio_id: studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: dia(30), sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
+  p_recibo_cuota: { id: id('rec'), studio_id: studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Cuota ficticia', importe: 69, estado: 'PENDIENTE', fecha_vencimiento: dia(0), fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
+  p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: id('rec-m'), p_cancelar: [], p_auditoria: null,
+});
+
+test('venta interna: sin marcar o archivada no se asigna; marcada sí; a la venta, como siempre', async () => {
+  await conEstudio(async s => {
+    const socio = () => crearSocia(admin, s.studioId);
+    const desactivada = await cuota(s.studioId, { activo: false });
+    const archivada = await cuota(s.studioId, { activo: false, venta_interna: true, archivado_en: new Date().toISOString() });
+    const interna = await cuota(s.studioId, { activo: false, venta_interna: true });
+    assert.match((await asignar(s.studioId, await socio(), desactivada)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
+    assert.match((await asignar(s.studioId, await socio(), archivada)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
+    assert.equal((await asignar(s.studioId, await socio(), interna)).error, null);
+  });
+});
+
+test('venta interna: la de otro estudio no se asigna, y los canales públicos no la ven como activa', async () => {
+  await conEstudio(async a => {
+    await conEstudio(async b => {
+      const interna = await cuota(b.studioId, { activo: false, venta_interna: true });
+      assert.match((await asignar(a.studioId, await crearSocia(admin, a.studioId), interna)).error?.message ?? 'entró', /PLAN_NO_VALIDO/);
+      const { data } = await clienteAnonLocal().from('planes_tarifa').select('id, activo').eq('id', interna);
+      assert.ok((data ?? []).every(p => p.activo === false), 'ningún lector anónimo la recibe como a la venta');
+    });
+  });
+});
+
+/** Fuerza con `plazas` huecos repartidos en clases de 1 plaza dentro del periodo del alta y del siguiente. */
+async function estudioConFuerza(s: StudioFixture, plazas: number) {
+  const fuerza = id('tc');
+  await meter('tipos_clase', { id: fuerza, studio_id: s.studioId, nombre: 'Fuerza' });
+  const sala = id('sala');
+  await meter('salas', { id: sala, studio_id: s.studioId, nombre: sala, capacidad: 20 });
+  for (const base of [2, 36]) {
+    for (let i = 0; i < plazas; i++) {
+      await meter('sesiones', { id: id('ses'), studio_id: s.studioId, tipo_clase_id: fuerza, sala_id: sala, aforo_maximo: 1, inicio: `${dia(base + i)}T10:00:00Z`, fin: `${dia(base + i)}T10:50:00Z` });
+    }
+  }
+  return fuerza;
+}
+
+const cuotaDeFuerza = async (studioId: string, tipo: string, extra: Record<string, unknown>) => {
+  const plan = await cuota(studioId, { limite_mensual: 4, ...extra });
+  await meter('plan_tipos_clase', { studio_id: studioId, plan_id: plan, tipo_clase_id: tipo });
+  return plan;
+};
+
+const reservarAlta = (studioId: string, plan: string) => admin.rpc('tarifa_altas_reservar', {
+  p_plan_id: plan, p_studio_id: studioId, p_clave: id('clave'), p_expira_en: new Date(Date.now() + 31 * 60_000).toISOString(),
+});
+
+test('cuota normal sin marcar: no cuenta (igual que antes)', async () => {
+  await conEstudio(async s => {
+    const fuerza = await estudioConFuerza(s, 4);
+    const plan = await cuotaDeFuerza(s.studioId, fuerza, {});
+    for (let i = 0; i < 3; i++) assert.equal((await reservarAlta(s.studioId, plan)).error, null);
+  });
+});
+
+test('cuota normal marcada: ocupa su tope; la siguiente no cabe (N+1) y a la vez solo entra una', async () => {
+  await conEstudio(async s => {
+    const fuerza = await estudioConFuerza(s, 8);
+    const plan = await cuotaDeFuerza(s.studioId, fuerza, { controla_capacidad: true });
+    assert.equal((await reservarAlta(s.studioId, plan)).error, null, 'primera: 4 de 8');
+    const dos = await Promise.all([reservarAlta(s.studioId, plan), reservarAlta(s.studioId, plan)]);
+    assert.equal(dos.filter(r => !r.error).length, 1, 'queda sitio para una sola');
+    assert.match(dos.find(r => r.error)?.error?.message ?? '', /CAPACIDAD_LLENA/);
+  });
+});
+
+test('cuota normal marcada: su clase fija no se cuenta dos veces', async () => {
+  await conEstudio(async s => {
+    const fuerza = await estudioConFuerza(s, 8);
+    const plan = await cuotaDeFuerza(s.studioId, fuerza, { controla_capacidad: true });
+    const socio = await crearSocia(admin, s.studioId);
+    assert.equal((await asignar(s.studioId, socio, plan)).error, null);
+    const { data: ses } = await admin.from('sesiones').select('sala_id, inicio').eq('studio_id', s.studioId).order('inicio').limit(1).single();
+    const local = new Date(new Date(ses!.inicio).toLocaleString('en-US', { timeZone: 'Europe/Madrid' }));
+    await meter('plazas_fijas', {
+      id: id('pf'), studio_id: s.studioId, socio_id: socio, tipo_clase_id: fuerza, sala_id: ses!.sala_id, estado: 'ACTIVA',
+      dia_semana: local.getDay(), hora_inicio: `${String(local.getHours()).padStart(2, '0')}:00:00`, vigencia_desde: dia(0),
+    });
+    assert.equal((await reservarAlta(s.studioId, plan)).error, null, 'quedan 4 sesiones libres para otra alta de 4');
+  });
+});
