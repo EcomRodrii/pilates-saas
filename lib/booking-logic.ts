@@ -242,18 +242,12 @@ export function plazasLibresParaReservar(aforo: number, ocupadas: number, aparta
   return Math.max(0, aforo - ocupadas - Math.max(0, apartadas));
 }
 
-// Fase 2c (mínimo de asistentes): solo CONFIRMADA, no ASISTIDA — el chequeo
-// ocurre 2h ANTES de que la clase empiece, así que ASISTIDA no puede existir
-// todavía. A diferencia de plazasOcupadas, que sirve para decidir aforo en
-// cualquier momento (antes o durante la clase).
-export function confirmadasParaMinimo(sesionId: string, reservas: Reserva[]): number {
-  return reservas.filter(r => r.sesionId === sesionId && r.estado === 'CONFIRMADA').length;
-}
-
+// Fase 2c (mínimo de asistentes). `apuntadas`: CONFIRMADA y ASISTIDA, porque se pasa lista desde una hora antes de
+// empezar y el corte va hasta el inicio.
 // minimo<=0 desactiva la regla (nunca se cancela por esto). Alcanzar
 // exactamente el mínimo NO cancela — solo cancela si se queda por debajo.
-export function debeCancelarPorMinimoNoAlcanzado(confirmadas: number, minimo: number): boolean {
-  return minimo > 0 && confirmadas < minimo;
+export function debeCancelarPorMinimoNoAlcanzado(apuntadas: number, minimo: number): boolean {
+  return minimo > 0 && apuntadas < minimo;
 }
 
 // Radar de ocupación: sesiones futuras (no canceladas, con aforo > 0) por
