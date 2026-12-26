@@ -223,7 +223,12 @@ function SalirDelKiosco({ marca, abierta, alCerrar }: { marca: MarcaKiosco; abie
           <button type="button" className="gm-enlace" onClick={() => setOlvidado(true)}>No sé el PIN</button>
         </div>
       </HojaCompleta>
-      <ConfirmarSalida abierta={abierta && olvidado} alCerrar={cerrar} salir={salir} />
+      <ConfirmarSalida
+        sinPin
+        abierta={abierta && olvidado}
+        alCerrar={() => setOlvidado(false)}
+        salir={() => { cerrar(); return salir(); }}
+      />
     </>
   );
 }

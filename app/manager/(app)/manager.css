@@ -701,6 +701,10 @@ button.gm-portada-estudio { cursor: pointer; }
   .gm-hoja[open]::backdrop { background: rgb(0 0 0 / 0); }
 }
 
+/* Una hoja que empieza por un campo: colocada de golpe, para enfocarlo ya en su sitio, y luego sube (`mostrar`, hojas.tsx). */
+.gm-hoja[data-entra='colocada'] { transition: none; }
+.gm-hoja[open][data-entra='sube'] { animation: gm-hoja-entra 440ms var(--pn-ease-out-expo); }
+
 /* Mientras se va, no estorba a lo de debajo. */
 .gm-hoja:not([open]) { pointer-events: none; }
 
@@ -1085,6 +1089,10 @@ html[data-teclado] .gm-campo:focus-within { box-shadow: inset 0 0 0 2px var(--pn
 .gm-pildora[aria-busy]::after { content: ''; position: absolute; inset: calc(50% - 0.5rem) auto auto calc(50% - 0.5rem); width: 1rem; height: 1rem; border: 2px solid var(--pn-boton-texto); border-right-color: transparent; border-radius: 50%; animation: gm-girar 0.7s linear infinite; }
 
 .gm-formulario-error { margin: 0 var(--gm-margen) 0.75rem; padding: 0.6875rem 1rem; border-radius: 1.125rem; background: var(--pn-peligro-fondo); color: var(--pn-peligro-texto); font-size: 0.9063rem; line-height: 1.35; font-weight: var(--pn-peso-medio); }
+/* Lo que no cabe se desliza: sin esto los grupos encogían y se comían sus últimas filas. */
+.gm-formulario-hoja > * { flex-shrink: 0; }
+/* Con el teclado abierto, también lo que queda detrás (`--gm-teclado`, hojas.tsx). La corta no: crecería y se iría de donde está. */
+.gm-hoja:not([data-corta]) > .gm-hoja-entera > :is(.gm-formulario-hoja, .gm-hoja-cuerpo) { padding-bottom: calc(env(safe-area-inset-bottom) + 1rem + var(--gm-teclado, 0px)); }
 .gm-formulario-hoja .gm-nota { padding-inline: calc(var(--gm-margen) + 1.125rem); }
 
 .gm-grupo { margin: 0 var(--gm-margen) 0.875rem; border-radius: 1.5rem; background: var(--pn-superficie); overflow: hidden; }

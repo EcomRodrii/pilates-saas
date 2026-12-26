@@ -10,6 +10,8 @@ import { capacidades, clase, json, montar, STORAGE_KEY, STUDIO, UID } from './ma
 //   4. Quien ya entró en este dispositivo ve su pantalla sin esperar al servidor. Y el servidor sigue mandando: sin
 //      sesión, sin el segundo paso, sin acceso, en otra sede o con otro papel, se atiende en cuanto contesta, y lo que se
 //      guarde antes espera a esa respuesta.
+//   5. Una hoja que empieza por un campo lo enfoca ya en su sitio: el iPhone corre la pantalla hasta donde esté el campo
+//      en ese momento, y con la hoja aún subiendo se quedaba en blanco sobre el teclado. Y lo que no cabe se desliza.
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -70,6 +72,67 @@ test('cada pantalla llena el alto y es opaca', async ({ page }) => {
     expect(Math.round(alto), ruta).toBeGreaterThanOrEqual(844);
     expect(fondo, `${ruta}: sin transparencia`).toMatch(/^rgb\(/);
   }
+});
+
+test('«Nuevo cliente»: el campo ya está en su sitio al recibir el foco, y lo escrito no se pierde', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  await page.addInitScript(() => {
+    const w = window as unknown as { focos: Array<{ arriba: number; abajo: number; nombre: string | null }> };
+    w.focos = [];
+    document.addEventListener('focusin', (e) => {
+      if (!(e.target instanceof HTMLInputElement) || !e.target.closest('dialog')) return;
+      const c = e.target.getBoundingClientRect();
+      w.focos.push({ arriba: c.top, abajo: c.bottom, nombre: e.target.closest('label')?.textContent ?? null });
+    });
+  });
+  await page.goto('/manager/clientes');
+  const abrir = page.getByRole('button', { name: 'Nuevo cliente' });
+  const hoja = page.getByRole('dialog', { name: 'Nuevo cliente' });
+  await abrir.tap({ timeout: 60_000 });
+  const nombre = hoja.getByRole('textbox', { name: 'Nombre' });
+  await expect(nombre).toBeFocused();
+  const focos = await page.evaluate(() => (window as unknown as { focos: Array<{ arriba: number; abajo: number; nombre: string | null }> }).focos);
+  expect(focos).toHaveLength(1);
+  expect(focos[0].nombre).toBe('Nombre');
+  // El teclado de un iPhone ocupa unos 380 px de los 844.
+  expect(focos[0].arriba).toBeGreaterThan(0);
+  expect(focos[0].abajo).toBeLessThan(844 - 380);
+
+  // Sube igual que las demás, y acaba donde estaba al enfocarla.
+  await hoja.evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
+  expect(Math.abs((await nombre.boundingBox())!.y - focos[0].arriba)).toBeLessThan(2);
+
+  await nombre.fill('María');
+  await nombre.blur(); // el teclado se cierra
+  await hoja.getByRole('textbox', { name: 'Teléfono' }).tap();
+  await expect(nombre).toHaveValue('María');
+  await hoja.getByRole('button', { name: 'Cancelar' }).tap();
+  await expect(hoja).toBeHidden();
+  await abrir.tap();
+  await expect(nombre).toBeFocused();
+});
+
+test('una hoja que no cabe se desliza: no se come filas, y con el teclado abierto se llega a la última', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  await page.setViewportSize({ width: 390, height: 340 });
+  await page.goto('/manager/clientes');
+  await page.getByRole('button', { name: 'Nuevo cliente' }).tap({ timeout: 60_000 });
+  const hoja = page.getByRole('dialog', { name: 'Nuevo cliente' });
+  await expect(hoja.getByRole('textbox', { name: 'Nombre' })).toBeFocused();
+  const formulario = hoja.locator('form');
+  expect(await formulario.evaluate((f) => f.scrollHeight - f.clientHeight)).toBeGreaterThan(0);
+  const comido = await formulario.locator('.gm-grupo').evaluateAll((gs) => gs.map((g) => g.scrollHeight - g.clientHeight));
+  expect(comido).toEqual([0, 0]);
+
+  // Playwright no saca teclado: se le dice a la página que tapa 180 px, como lo dice el navegador.
+  await page.evaluate(() => {
+    const alto = document.documentElement.clientHeight - 180;
+    Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => alto });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  await formulario.evaluate((f) => f.scrollTo(0, f.scrollHeight));
+  const ultima = (await hoja.getByRole('textbox', { name: 'Teléfono' }).boundingBox())!;
+  expect(ultima.y + ultima.height).toBeLessThan(340 - 180);
 });
 
 test('la ficha entra con el nombre que ya decía la fila', async ({ page }) => {
