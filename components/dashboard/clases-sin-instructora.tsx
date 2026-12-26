@@ -8,7 +8,7 @@ import { clasesSinInstructora, ETIQUETA_INSTRUCTORA_NO_DISPONIBLE } from '@/lib/
 import { TZ_ESTUDIO } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import type { MostrarToast } from '@/components/ui/toast';
-import { queImparten } from '@/lib/equipo';
+import { nombreEnLista, queImparten } from '@/lib/equipo';
 
 // RES-8. Clases futuras de una instructora dada de baja. Nada las cancela solo:
 // hay alumnas apuntadas a algo que nadie va a dar, y decide el estudio, por
@@ -121,7 +121,7 @@ export function ClasesSinInstructora({ onToast }: { onToast: MostrarToast }) {
                   value={destino[g.instructorId] ?? ''} onChange={(e) => setDestino(p => ({ ...p, [g.instructorId]: e.target.value }))}
                   className="h-8 rounded-md border border-input bg-background px-2 text-[12px]">
                   <option value="">Elegir instructor…</option>
-                  {candidatas.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                  {candidatas.map(i => <option key={i.id} value={i.id}>{nombreEnLista(i, candidatas)}</option>)}
                 </select>
                 <Button size="sm" disabled={ocupado || elegidas.length === 0 || !destino[g.instructorId]}
                   onClick={() => void ejecutar(g.instructorId, 'pasar')}>

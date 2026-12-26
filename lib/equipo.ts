@@ -62,3 +62,17 @@ export function fichaConEseCorreo<T extends { email?: string | null }>(equipo: T
   if (!buscado) return null;
   return equipo.find(m => (m.email ?? '').trim().toLowerCase() === buscado) ?? null;
 }
+
+/**
+ * El nombre en un desplegable, con algo que distinga a quien se llama igual. Dos fichas activas de la misma persona (una sin
+ * correo, creada mientras la otra estaba de baja) salían idénticas y se elegía a ciegas. Solo para pantallas del equipo:
+ * enseña el correo o el teléfono. Quien no comparte nombre sale como siempre.
+ */
+export function nombreEnLista<T extends { id: string; nombre: string; email?: string | null; telefono?: string | null }>(m: T, equipo: readonly T[]): string {
+  const igual = (n: string) => n.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
+  const tocayos = equipo.filter(x => igual(x.nombre) === igual(m.nombre));
+  if (tocayos.length < 2) return m.nombre;
+  const senas = (x: T) => x.email?.trim() || x.telefono?.trim() || 'sin correo';
+  const mismas = tocayos.filter(x => senas(x) === senas(m));
+  return `${m.nombre} · ${senas(m)}${mismas.length > 1 ? ` (${mismas.findIndex(x => x.id === m.id) + 1})` : ''}`;
+}

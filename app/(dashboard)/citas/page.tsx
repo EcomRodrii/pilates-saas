@@ -16,7 +16,7 @@ import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { BotonVivo, PantallaVacia, TarjetaCifra, type Tono } from '@/components/dashboard/vivo';
 import { CalendarCheck, Euro, UserX } from 'lucide-react';
 import { emiteFacturas as emiteFacturasDelEstudio } from '@/lib/factura-automatica';
-import { paraAsignar } from '@/lib/equipo';
+import { nombreEnLista, paraAsignar } from '@/lib/equipo';
 import {
   Dialog,
   DialogContent,
@@ -814,9 +814,9 @@ export default function CitasPage() {
                 className={inputCls}
               >
                 <option value="">Seleccionar instructor...</option>
-                {paraAsignar(instructores, form.instructorId).map((i) => (
+                {paraAsignar(instructores, form.instructorId).map((i, _n, opciones) => (
                   <option key={i.id} value={i.id}>
-                    {i.nombre}
+                    {nombreEnLista(i, opciones)}
                   </option>
                 ))}
               </select>

@@ -11,7 +11,7 @@ import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado, type Fila
 import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
 import { COLUMNAS_COBRO_EN_MARCHA } from '@/lib/billing/remesa-sepa-reglas';
 import { liberarCheckoutLock, reclamarCheckoutLock } from '@/lib/billing/checkout-lock';
-import { queImparten } from '@/lib/equipo';
+import { nombreEnLista, queImparten } from '@/lib/equipo';
 import { listarAusencias } from '@/lib/sustituciones/ausencias-servidor';
 
 // Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
@@ -61,7 +61,7 @@ export async function opcionesClaseGestion(p: { studioId: string; sesionId?: str
       .eq('studio_id', p.studioId).is('archivado_en', null)
       .order('orden', { ascending: true, nullsFirst: false }).order('nombre', { ascending: true }),
     admin.from('salas').select('id, nombre, capacidad').eq('studio_id', p.studioId).order('nombre', { ascending: true }),
-    admin.from('instructores').select('id, nombre, activo, rol, da_clases').eq('studio_id', p.studioId).order('nombre', { ascending: true }),
+    admin.from('instructores').select('id, nombre, email, telefono, activo, rol, da_clases').eq('studio_id', p.studioId).order('nombre', { ascending: true }),
   ]);
   if (tipos.error) throw tipos.error;
   if (salas.error) throw salas.error;
@@ -73,10 +73,10 @@ export async function opcionesClaseGestion(p: { studioId: string; sesionId?: str
     salas: ((salas.data ?? []) as Array<{ id: string; nombre: string | null; capacidad: number | null }>)
       .map((s) => ({ id: s.id, nombre: s.nombre || 'Sala', capacidad: s.capacidad ?? null })),
     // La misma regla que el panel: ni recepción ni quien está marcado como que no da clases.
-    instructoras: queImparten(((instructoras.data ?? []) as Array<{ id: string; nombre: string | null; activo: boolean | null; rol: string | null; da_clases: boolean | null }>)
-      .map((i) => ({ ...i, daClases: i.da_clases })))
+    instructoras: queImparten(((instructoras.data ?? []) as Array<{ id: string; nombre: string | null; email: string | null; telefono: string | null; activo: boolean | null; rol: string | null; da_clases: boolean | null }>)
+      .map((i) => ({ ...i, nombre: i.nombre || 'Instructora', daClases: i.da_clases })))
       .filter((i) => !ausente(i.id))
-      .map((i) => ({ id: i.id, nombre: i.nombre || 'Instructora' })),
+      .map((i, _n, todas) => ({ id: i.id, nombre: nombreEnLista(i, todas) })),
   };
 }
 
