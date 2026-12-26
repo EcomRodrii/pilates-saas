@@ -44,6 +44,9 @@ export async function bloqueoPorModoPrueba(
 ): Promise<string | null> {
   if (!studioId) return null;
   const { data, error } = await admin.from("studios").select("pagos_modo_prueba").eq("id", studioId).maybeSingle();
+  // 42703: la columna todavía no existe (código desplegado antes que la migración). Sin columna no hay modo activado,
+  // así que no se para el cobro de ningún estudio.
+  if (error?.code === "42703") return null;
   if (error) return "No se ha podido comprobar el estado de los pagos. Inténtalo otra vez en un momento.";
   return data?.pagos_modo_prueba ? "Este estudio está probando sus pagos y ahora no admite cobros. Inténtalo más tarde." : null;
 }

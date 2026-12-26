@@ -33,4 +33,5 @@ test("con el modo activado, o sin poder leerlo, no se cobra", async () => {
   assert.equal(await bloqueoPorModoPrueba(admin({ data: { pagos_modo_prueba: false }, error: null }), "s"), null);
   assert.ok(await bloqueoPorModoPrueba(admin({ data: { pagos_modo_prueba: true }, error: null }), "s"));
   assert.ok(await bloqueoPorModoPrueba(admin({ data: null, error: { message: "caída" } }), "s"));
+  assert.equal(await bloqueoPorModoPrueba(admin({ data: null, error: { code: "42703" } }), "s"), null);
 });
