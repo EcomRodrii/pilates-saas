@@ -6,6 +6,18 @@ import { INICIO_MANAGER } from './rutas.ts';
 
 const id = (valor: string | null | undefined) => (valor && /^[\w-]+$/.test(valor) ? valor : null);
 
+/**
+ * El mismo aviso, tocado desde la campana: su pantalla, o `null` si no tiene o si quien mira no puede abrirla. Así no
+ * se ofrece un toque que deja en el mismo sitio.
+ */
+export function pantallaDelAviso(ruta: string | null, puede: { equipo: boolean; negocio: boolean; personal: boolean }): string | null {
+  const destino = rutaDeManagerDelAviso(ruta);
+  if (destino === INICIO_MANAGER) return null;
+  if (destino === '/manager/cobros' || destino === '/manager/informes') return puede.negocio ? destino : null;
+  if (destino === '/manager/equipo') return puede.personal ? destino : null;
+  return destino;
+}
+
 /** Lo que no tiene pantalla propia en Manager acaba en Hoy, donde está la campana con el aviso entero. */
 export function rutaDeManagerDelAviso(ruta: string | null): string {
   if (!ruta) return INICIO_MANAGER;

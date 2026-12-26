@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { EVENTOS, plantillaDe } from '../notifications/catalog.ts';
-import { rutaDeManagerDelAviso } from './destino-aviso.ts';
+import { pantallaDelAviso, rutaDeManagerDelAviso } from './destino-aviso.ts';
 import { esRutaDeManager } from './rutas.ts';
 
 test('un aviso abre lo suyo en Manager', () => {
@@ -44,4 +44,17 @@ test('ningún aviso del equipo saca de Manager', () => {
     }
   }
   assert.ok(vistos > 40, `solo ${vistos} avisos con enlace`);
+});
+
+test('en la campana solo se toca lo que lleva a algún sitio que quien mira puede abrir', () => {
+  const recepcion = { equipo: true, negocio: false, personal: false };
+  const propietaria = { equipo: true, negocio: true, personal: true };
+  assert.equal(pantallaDelAviso('/calendario?sesion=ses_1', recepcion), '/manager/clase/ses_1');
+  assert.equal(pantallaDelAviso('/cobros', recepcion), null);
+  assert.equal(pantallaDelAviso('/cobros', propietaria), '/manager/cobros');
+  assert.equal(pantallaDelAviso('/sustituciones', recepcion), null);
+  assert.equal(pantallaDelAviso('/sustituciones', propietaria), '/manager/equipo');
+  // Sin pantalla propia: se lee entero en la campana, sin un toque que deje en el mismo sitio.
+  assert.equal(pantallaDelAviso('/configuracion?tab=conexiones', propietaria), null);
+  assert.equal(pantallaDelAviso(null, propietaria), null);
 });

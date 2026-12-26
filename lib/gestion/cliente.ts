@@ -22,6 +22,8 @@ import type { RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-
 import type { ClaseGestion } from '@/lib/gestion/agenda-servidor';
 import type { ClaseQueDa, EstadoEnLista, ListaDeClase } from '@/lib/student/agenda-instructora';
 import type { ResultadoToque } from '@/lib/asistencia/use-lista-en-vivo';
+import type { EstadoFila } from '@/lib/asistencia/lista-clase';
+import type { EstadoContratada } from '@/lib/membresias/contratadas';
 import { pedirSinExpulsar, sesionViva } from '@/lib/gestion/respuesta-401';
 
 export type { ClaseGestion };
@@ -193,7 +195,10 @@ export async function leerLista(s: SesionGestion, sesionId: string): Promise<Lis
   comprobar(res, 'lista');
   const d = await res.json().catch(() => null) as Partial<ListaDeClase> | null;
   if (!d?.clase) return null;
-  return { clase: d.clase, alumnas: Array.isArray(d.alumnas) ? d.alumnas : [] };
+  return {
+    clase: d.clase, alumnas: Array.isArray(d.alumnas) ? d.alumnas : [],
+    ...(s.capacidades.equipo ? { instructora: d.instructora, espera: d.espera ?? [], porAprobar: d.porAprobar ?? [], hueco: d.hueco === true } : {}),
+  };
 }
 
 const ESTADOS: readonly EstadoEnLista[] = ['por-marcar', 'asistio', 'no-vino'];
@@ -430,6 +435,10 @@ export interface FichaDeClienta extends ClientaEnLista {
   email: string | null;
   telefono: string | null;
   proximas: { sesionId: string; inicio: string; clase: string; enEspera: boolean }[];
+  /** Su bono o su cuota: qué le queda y cómo está. Sin importes. */
+  planes: { id: string; nombre: string; saldo: string; estado: EstadoContratada; hasta: string | null }[];
+  /** Las últimas clases con la lista pasada, de la más reciente a la más antigua. */
+  ultimas: { sesionId: string; inicio: string; clase: string; fila: EstadoFila }[];
 }
 
 export async function leerClientas(q: string): Promise<ClientaEnLista[]> {

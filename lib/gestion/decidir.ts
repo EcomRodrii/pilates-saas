@@ -12,6 +12,7 @@ const EN_MANAGER: Partial<Record<string, string>> = {
   sustitucionesPorDecidir: '/manager/equipo',
   recibosFallidos: '/manager/cobros',
   renovacionesSinCobro: '/manager/cobros',
+  reservasPorAprobar: '/manager/por-aprobar',
 };
 
 /** Elegir plan es una compra: Apple no la deja ni nombrar dentro de la app. */
@@ -21,7 +22,7 @@ export interface Destino { href: string; fuera: boolean }
 
 export function destinoDecidir(l: Pick<LineaEstado, 'id' | 'href'>, puede: { negocio: boolean; personal: boolean }): Destino {
   const dentro = EN_MANAGER[l.id];
-  if (dentro && (dentro === '/manager/cobros' ? puede.negocio : puede.personal)) return { href: dentro, fuera: false };
+  if (dentro && (dentro === '/manager/por-aprobar' || (dentro === '/manager/cobros' ? puede.negocio : puede.personal))) return { href: dentro, fuera: false };
   if (l.href) return { href: l.href, fuera: true };
   const ancla = ANCLA_DECIDIR[l.id as keyof typeof ANCLA_DECIDIR];
   const pantalla = ancla ? pantallaDeAncla(ancla) : null;

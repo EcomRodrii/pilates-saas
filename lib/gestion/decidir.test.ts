@@ -9,6 +9,8 @@ const GERENCIA = { negocio: false, personal: true };
 test('lo que tiene pantalla en Manager no saca de Manager', () => {
   assert.deepEqual(destinoDecidir({ id: 'recibosFallidos', href: '/cobros?tab=deudas' }, PROPIETARIA), { href: '/manager/cobros', fuera: false });
   assert.deepEqual(destinoDecidir({ id: 'sustitucionesPorDecidir', href: '/sustituciones' }, GERENCIA), { href: '/manager/equipo', fuera: false });
+  // Aprobar una reserva lo hace cualquiera del equipo.
+  assert.deepEqual(destinoDecidir({ id: 'reservasPorAprobar', href: null }, { negocio: false, personal: false }), { href: '/manager/por-aprobar', fuera: false });
 });
 
 test('a quien no puede abrir la pantalla de Manager no se le manda a ella', () => {
@@ -16,7 +18,7 @@ test('a quien no puede abrir la pantalla de Manager no se le manda a ella', () =
 });
 
 test('una línea sin enlace va a su tarjeta del panel, y todas llevan a algún sitio', () => {
-  assert.deepEqual(destinoDecidir({ id: 'reservasPorAprobar', href: null }, PROPIETARIA), { href: '/calendario#decidir-reservas', fuera: true });
+  assert.deepEqual(destinoDecidir({ id: 'festivosPorDecidir', href: null }, PROPIETARIA), { href: '/calendario#decidir-festivos', fuera: true });
   const e = construirEstadoEstudio({
     reservasPorAprobar: 1, clasesSinInstructora: 1, penalizacionesPorAprobar: 1, devolucionesPorRevisar: 1, canjesPorEntregar: 1, bajasPorRevisar: 1,
     festivosPorDecidir: 1, seriesPorRenovar: 1, plazasFijasPorDecidir: 1, reconciliacionesPorRevisar: 1, doblesCobrosPorRevisar: 1, alertasApertura: 1,

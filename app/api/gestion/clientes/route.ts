@@ -10,6 +10,9 @@ import { coberturaDeClase } from '@/lib/reservar/cobertura';
 import { lineaCoberturaMostrador } from '@/lib/calendario/cobertura-mostrador';
 import { puedeApuntarEnClase } from '@/lib/reservas/reserva-mostrador';
 import { hoyEnEstudio } from '@/lib/utils';
+import { mapPlanTarifa, mapSuscripcion } from '@/lib/supabase-data';
+import { ESTADO_CONTRATADA, estadoDe, saldoDe } from '@/lib/membresias/contratadas';
+import { estadoFila } from '@/lib/asistencia/lista-clase';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +20,9 @@ export const dynamic = 'force-dynamic';
 //
 //   POST { q? }     → { clientes: [{ id, nombre }] }          (como mucho 50)
 //   POST { q?, sesionId } → además `cobertura`, sin quien ya está apuntada (como mucho 8)
-//   POST { id }     → { ficha: { id, nombre, email, telefono, proximas } }
+//   POST { id }     → { ficha: { id, nombre, email, telefono, proximas, planes, ultimas } }
 //
-// Nada de salud, pagos ni notas. La sede sale de la sesión; la instructora no entra.
+// De su bono o su cuota, lo que le queda y cómo está: nunca importes, recibos, salud ni notas. La sede sale de la sesión; la instructora no entra.
 export async function POST(req: NextRequest) {
   try {
     const sesion = await verificarSesionStaff(req);
@@ -75,28 +78,59 @@ export async function POST(req: NextRequest) {
     if (error) throw error;
     if (!socia) return NextResponse.json({ error: 'No encontramos a esa persona en este estudio' }, { status: 404 });
     // El filtro de fecha va en la propia consulta: un historial largo no deja fuera las próximas.
-    const { data: reservas, error: errR } = await admin.from('reservas')
-      .select('sesion_id, estado, sesiones!inner(id, inicio, tipo_clase_id, cancelada)')
-      .eq('studio_id', studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA'])
-      .eq('sesiones.cancelada', false).gte('sesiones.inicio', new Date().toISOString());
+    const ahora = new Date().toISOString();
+    const [{ data: reservas, error: errR }, { data: dadas, error: errD }, { data: contratadas, error: errS }] = await Promise.all([
+      admin.from('reservas')
+        .select('sesion_id, estado, sesiones!inner(id, inicio, tipo_clase_id, cancelada)')
+        // ASISTIDA también: se pasa lista desde una hora antes, y sigue siendo su próxima clase.
+        .eq('studio_id', studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'ASISTIDA', 'LISTA_ESPERA'])
+        .eq('sesiones.cancelada', false).gte('sesiones.inicio', ahora),
+      admin.from('reservas')
+        .select('sesion_id, estado, asistencia_origen, sesiones!inner(id, inicio, tipo_clase_id, cancelada)')
+        .eq('studio_id', studioId).eq('socio_id', socia.id).in('estado', ['ASISTIDA', 'NO_ASISTIO'])
+        .eq('sesiones.cancelada', false).lt('sesiones.inicio', ahora)
+        .order('sesiones(inicio)', { ascending: false }).limit(5),
+      admin.from('suscripciones').select('*').eq('studio_id', studioId).eq('socio_id', socia.id).in('estado', ['ACTIVA', 'PAUSADA']),
+    ]);
     if (errR) throw errR;
+    if (errD) throw errD;
+    if (errS) throw errS;
+    const suscripciones = (contratadas ?? []).map(mapSuscripcion);
+    const planIds = [...new Set(suscripciones.map((s) => s.planId).filter(Boolean))];
+    const { data: tarifas, error: errP } = planIds.length
+      ? await admin.from('planes_tarifa').select('*').eq('studio_id', studioId).in('id', planIds)
+      : { data: [], error: null };
+    if (errP) throw errP;
+    const planDe = new Map((tarifas ?? []).map(mapPlanTarifa).map((t) => [t.id, t]));
+    // La deuda no entra (0): aquí no se habla de dinero.
+    const planes = suscripciones.map((s) => {
+      const plan = planDe.get(s.planId);
+      return {
+        id: s.id, nombre: plan?.nombre ?? 'Plan', saldo: saldoDe(s, plan), estado: estadoDe(s, plan, 0, hoyEnEstudio()), hasta: s.fechaFin?.slice(0, 10) ?? null,
+      };
+    }).sort((a, b) => ESTADO_CONTRATADA[b.estado].orden - ESTADO_CONTRATADA[a.estado].orden || a.nombre.localeCompare(b.nombre, 'es'));
     type Clase = { id: string; inicio: string; tipo_clase_id: string | null };
     const clases = (reservas ?? []).map((r) => r.sesiones as unknown as Clase)
       .sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio)).slice(0, 5);
-    const tipos = [...new Set(clases.map((c) => c.tipo_clase_id as string).filter(Boolean))];
+    const ultimas = (dadas ?? []).map((r) => ({ clase: r.sesiones as unknown as Clase, fila: estadoFila(r.estado as string, r.asistencia_origen as string | null) }))
+      .sort((a, b) => Date.parse(b.clase.inicio) - Date.parse(a.clase.inicio));
+    const tipos = [...new Set([...clases, ...ultimas.map((u) => u.clase)].map((c) => c.tipo_clase_id as string).filter(Boolean))];
     const { data: nombres, error: errT } = tipos.length
       ? await admin.from('tipos_clase').select('id, nombre').eq('studio_id', studioId).in('id', tipos)
       : { data: [], error: null };
     if (errT) throw errT;
+    const tipoDe = (c: Clase) => (nombres ?? []).find((t) => t.id === c.tipo_clase_id)?.nombre ?? 'Clase';
     return NextResponse.json({
       ficha: {
         id: socia.id, nombre: completo(socia), email: socia.email ?? null, telefono: socia.telefono ?? null,
         proximas: clases.map((c) => ({
           sesionId: c.id,
           inicio: c.inicio,
-          clase: (nombres ?? []).find((t) => t.id === c.tipo_clase_id)?.nombre ?? 'Clase',
+          clase: tipoDe(c),
           enEspera: (reservas ?? []).some((r) => r.sesion_id === c.id && r.estado === 'LISTA_ESPERA'),
         })),
+        planes,
+        ultimas: ultimas.flatMap(({ clase: c, fila }) => (fila ? [{ sesionId: c.id, inicio: c.inicio, clase: tipoDe(c), fila }] : [])),
       },
     });
   } catch (err) {

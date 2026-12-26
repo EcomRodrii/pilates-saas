@@ -1,6 +1,6 @@
 'use client';
 
-// Clientes en Tentare Manager: buscar, y una ficha con el contacto y las próximas clases.
+// Clientes en Tentare Manager: buscar, y una ficha con el contacto, su bono o cuota, las próximas clases y las últimas.
 // ⚠️ Nombres y contactos NUNCA se guardan en el dispositivo (nada de `useLectura` con `guardar`).
 
 import { useCallback, useEffect, useState } from 'react';
@@ -13,7 +13,9 @@ import { MiCliente, MisClientes } from './MisClientes';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
 import { EMPUJE } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
-import { fechaLarga, hoyISO } from '@/lib/student/formato';
+import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
+import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
+import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 
 /** El instructor ve solo a los clientes de sus clases, por su propia ruta. */
@@ -84,6 +86,19 @@ function FichaDelEquipo({ id }: { id: string }) {
               {datos.email && fila(Mail, 'Escribir', datos.email, `mailto:${datos.email}`)}
             </Seccion>
           )}
+          {(datos.planes ?? []).length > 0 && (
+            <Seccion titulo="Bono o cuota">
+              {datos.planes.map((p) => (
+                <li key={p.id} className="gm-fila">
+                  <span className="gm-fila-centro">
+                    <span className="gm-fila-titulo">{p.nombre}</span>
+                    <span className="gm-fila-detalle">{[p.saldo === '—' ? null : p.saldo, p.hasta && `hasta el ${fechaCorta(p.hasta)}`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {p.estado !== 'ACTIVA' && <span className="gm-etiqueta">{ESTADO_CONTRATADA[p.estado].etiqueta}</span>}
+                </li>
+              ))}
+            </Seccion>
+          )}
           {datos.proximas.length === 0 ? <Vacio titulo="Sin clases reservadas" /> : (
             <Seccion titulo="Próximas clases" contador={datos.proximas.length}>
               {datos.proximas.map((p) => (
@@ -95,6 +110,19 @@ function FichaDelEquipo({ id }: { id: string }) {
                     </span>
                     <ChevronRight aria-hidden className="gm-chevron" size={18} />
                   </Link>
+                </li>
+              ))}
+            </Seccion>
+          )}
+          {(datos.ultimas ?? []).length > 0 && (
+            <Seccion titulo="Últimas clases">
+              {datos.ultimas.map((u) => (
+                <li key={u.sesionId} className="gm-fila">
+                  <span className="gm-fila-centro">
+                    <span className="gm-fila-titulo">{u.clase}</span>
+                    <span className="gm-fila-detalle">{fechaLarga(hoyISO(new Date(u.inicio)))}</span>
+                  </span>
+                  <span className="gm-fila-dato">{ETIQUETA_FILA[u.fila]}</span>
                 </li>
               ))}
             </Seccion>

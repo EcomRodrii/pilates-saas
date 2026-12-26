@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
-  const body = await req.json().catch(() => null) as { reservaId?: string } | null;
+  const body = await req.json().catch(() => null) as { reservaId?: string; siSigue?: string } | null;
   if (!body?.reservaId) return NextResponse.json({ error: 'Falta reservaId' }, { status: 400 });
 
   const admin = getSupabaseAdmin();
@@ -47,6 +47,12 @@ export async function POST(req: NextRequest) {
       promovidaSocioId: null, ofertaSocioId: null, ofertaExpiraEn: null,
       recuperacionCreada: false, recuperacionCaducaEl: null, recuperacionAlCerrarSemana: false, recuperacionSoloEstaSemana: false,
     });
+  }
+
+  // Quien pulsa la vio en un estado (Tentare Manager lo manda): si entretanto alguien ha marcado «Vino» o la ha movido de
+  // sitio, no se quita a ciegas. Sin `siSigue`, como siempre.
+  if (typeof body.siSigue === 'string' && previa?.estado !== body.siSigue) {
+    return NextResponse.json({ error: 'Alguien la ha cambiado a la vez. Ya ves cómo está ahora.' }, { status: 409 });
   }
 
   const r = await ejecutarCancelacionReserva(admin, {
