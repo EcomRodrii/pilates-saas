@@ -7,7 +7,7 @@ import { paginaDe, urlDe } from '@/lib/seo/paginas';
 import { CabeceraEditions } from '@/components/editions/cabecera';
 import { AvisoVistaPrevia } from '@/components/editions/aviso-vista-previa';
 import { Estanteria, type EdicionEnEstante } from '@/components/editions/estanteria';
-import { CAPITULOS_2027, todasLasNovedades } from '@/lib/editions/2027/contenido';
+import { CAPITULOS_2027, novedadesQueYaEstan } from '@/lib/editions/2027/contenido';
 import { CAJAS_2027 } from '@/lib/editions/2027/cajas';
 import { CAPITULOS as CAPITULOS_INVIERNO, EDICION as EDICION_INVIERNO } from '@/lib/edicion/invierno-26';
 
@@ -48,7 +48,7 @@ export default async function ArchivoEditions() {
     ...(e.portada === '2027'
       ? {
           titulo: e.lema,
-          pegatina: `${todasLasNovedades().length} novedades`,
+          pegatina: `${novedadesQueYaEstan().length} novedades`,
           // El reverso: los lanzamientos de la edición, por su nombre de producto.
           reverso: CAPITULOS_2027.flatMap((c) => c.lanzamientos.map((n) => CAJAS_2027[n.id]?.producto ?? n.titulo)),
         }

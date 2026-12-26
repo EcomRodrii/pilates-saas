@@ -1,8 +1,8 @@
 import { LogoEdicion } from '@/components/editions/logo-edicion';
 import { edicionPorSlug } from '@/lib/editions/registro';
 
-// La pegatina de la edición: su logo, con el nombre girando alrededor. El giro es CSS y se
-// para con movimiento reducido.
+// La pegatina de la edición: su logo, con el nombre alrededor. Gira con el scroll, como una rueda: nada se mueve si la
+// persona no se mueve, así que no hace falta un botón de pausa. Quieta con movimiento reducido.
 export function Pegatina({ className }: { className?: string }) {
   const texto = 'Tentare Editions · Conecta a tu cliente · 2027 · ';
   return (
