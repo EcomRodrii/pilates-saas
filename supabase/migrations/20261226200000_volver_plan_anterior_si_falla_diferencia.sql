@@ -28,6 +28,8 @@ as $function$
     from public.planes_tarifa as p
    where p.id = p_plan_id and p.studio_id = p_studio_id;
 $function$;
+revoke all on function public.tarifa_altas_ocupacion(text, text) from public, anon, authenticated;
+grant execute on function public.tarifa_altas_ocupacion(text, text) to service_role;
 
 -- Lo mismo para el aforo por calendario (`controla_capacidad`).
 create or replace function public.capacidad_ventana(
@@ -180,6 +182,8 @@ begin
    order by t.o;
 end;
 $function$;
+revoke all on function public.capacidad_ventana(text,date,date,text,uuid) from public, anon, authenticated;
+grant execute on function public.capacidad_ventana(text,date,date,text,uuid) to service_role;
 
 create or replace function public.volver_al_plan_anterior(p_studio_id text, p_recibo_id text)
 returns jsonb
