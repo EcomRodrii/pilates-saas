@@ -167,10 +167,11 @@ for (const [caso, cuerpo] of [['sin estado', {}], ['UNKNOWN', { status: 'UNKNOWN
   });
 }
 
-// RIESGO PREPILOTO 2 (comportamiento ACTUAL, no el deseado): al corregirlo, este caso debe cambiar.
-test('número ya apuntado en otra conexión: dice que funciona y no avisa de que el seguimiento de envíos no se activa', async () => {
+test('número ya apuntado en otra conexión: responde, pero avisa de que no habrá seguimiento de envíos y no lo reasigna', async () => {
   config = porMeta(); estado = meta({ status: 'CONNECTED', is_on_biz_app: false }); numeroDeOtro = true;
   const r = await probar() as { ok: boolean; aviso?: string };
-  assert.deepEqual([r.ok, r.aviso, columna], [true, undefined, null]);
+  assert.deepEqual([r.ok, columna], [true, null]);
+  assert.match(r.aviso!, /no podremos saber si tus mensajes llegan/);
+  assert.doesNotMatch(r.aviso!, /est-/);
 });
 

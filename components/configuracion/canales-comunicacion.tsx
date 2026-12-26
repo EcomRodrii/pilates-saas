@@ -1,6 +1,6 @@
 'use client';
 
-import { problemaDeConexion } from '@/lib/whatsapp-coexistencia';
+import { esAltaConMeta, problemaDeConexion } from '@/lib/whatsapp-coexistencia';
 import { SILENCIO_POR_DEFECTO } from '@/lib/whatsapp-estudio';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
@@ -581,7 +581,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
             {!problema && !fallo && <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>}
             <CamposChat form={form} setForm={setForm} />
             <MensajesAutomaticos form={form} guardadas={guardadas} onCambio={(clave, valor) => setForm(f => ({ ...f, [clave]: valor }))} />
-            {guardadas.conectadoEn && <HorarioDeSilencio form={form} setForm={setForm} />}
+            {esAltaConMeta(guardadas) && <HorarioDeSilencio form={form} setForm={setForm} />}
           </>
         ) : (
           <>

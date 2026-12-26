@@ -124,10 +124,7 @@ El webhook reconoce el estudio por la columna `integraciones.phone_number_id`. U
 - Por defecto de 22:00 a 08:00 (hora de Madrid). Cada estudio cambia las horas o lo quita en el cajón de WhatsApp. Con la misma hora de inicio y fin no hay silencio.
 - **Excepción por urgencia:** el atrasado solo espera si una hora después de acabar el silencio sigue en plazo, y el plazo se cierra antes de la clase según el aviso corto (con 1 hora, 1 h 15). Con los ajustes de serie (fin a las 08:00), las clases hasta las 10:15 se avisan en el momento, aunque sea de noche.
 
-## Riesgos a revisar antes del piloto (sin corregir)
+## Riesgos prepiloto corregidos
 
-1. **Dos criterios de «alta hecha con Meta».** «Probar conexión» mira `wabaId` o `conectadoEn`; el horario de silencio y su control, solo `conectadoEn`. Una conexión con `wabaId` y sin fecha manda los atrasados de noche y no enseña el ajuste. La fecha se guarda desde #3389; no se ha comprobado en producción si hay conexiones de Meta anteriores sin ella. Antes del piloto: comprobarlo (lectura autorizada) o reconectarlas. Caso: `recordatorio-clase.test.ts`.
-2. **Número apuntado en otra conexión.** Si «Probar conexión» no puede rellenar `phone_number_id` porque otra fila ya lo tiene, responde que funciona y no avisa; los avisos de entrega de ese número van a la otra fila. Por el código (sin caso), guardar ajustes en esa conexión sí se rechaza con «ya está conectado a otro estudio». Caso: `probar-ruta.test.ts`.
-
-Los dos casos fijan el comportamiento actual: quien lo corrija debe cambiarlos.
-
+- «Probar conexión», el horario de silencio y la pantalla comparten criterio de «alta hecha con Meta» (`esAltaConMeta`: cuenta o fecha de alta).
+- Si el número ya está apuntado en otra conexión, «Probar conexión» avisa de que no habrá seguimiento de envíos; no lo reasigna ni dice de quién es. Resolverlo sigue siendo manual.

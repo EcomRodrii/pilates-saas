@@ -16,7 +16,7 @@
 
 import { leerTope } from './whatsapp-chat/contador.ts';
 import type { WhatsAppCredenciales } from './whatsapp.ts';
-import { conectadoEnCoexistencia } from './whatsapp-coexistencia.ts';
+import { conectadoEnCoexistencia, esAltaConMeta } from './whatsapp-coexistencia.ts';
 import { definicion, type TipoPlantilla } from './whatsapp-plantillas.ts';
 
 /** La fila de `integraciones` tal cual, en lo que a esto le importa. */
@@ -96,7 +96,7 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaHueco: config.plantillaHuecoAprobada === 'true',
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
     ...(config.registroPendiente ? { registroPendiente: true } : {}),
-    ...(config.conectadoEn ? { altaMeta: true } : {}),
+    ...(esAltaConMeta(config) ? { altaMeta: true } : {}),
     ...(leerSilencio(config) !== undefined ? { silencio: leerSilencio(config) } : {}),
     ...(conectadoEnCoexistencia(config) ? { enElMovil: true } : {}),
     plantilla: (tipo) => ({

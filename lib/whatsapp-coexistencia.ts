@@ -21,6 +21,8 @@ export const SINCRONIZACIONES = [['smb_app_state_sync', 'sincContactos'], ['hist
 export const sincronizacionAutorizada = (studioId: string) => reservasWhatsappAutorizadas(process.env.WHATSAPP_COEX_SYNC, studioId);
 
 /** Solo las altas hechas con esta versión (`conectadoEn`) y en las que el móvil puede seguir usándose. */
+/** Alta hecha con el botón de Meta: deja cuenta (`wabaId`) y, desde #3389, fecha. Un único criterio para probar, silencio y pantalla. */
+export const esAltaConMeta = (c: Record<string, string>) => !!(c.wabaId || c.conectadoEn);
 export const conectadoEnCoexistencia = (c: Record<string, string>) => !!c.conectadoEn && (c.coexistencia === 'si' || c.coexistencia === 'desconocida');
 
 export interface AvisoDeCuenta { evento: 'PARTNER_REMOVED' | 'ACCOUNT_OFFBOARDED'; wabaId: string; motivo: string; ocurridoMs: number }

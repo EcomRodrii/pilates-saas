@@ -9669,10 +9669,11 @@ async function mensajeLimiteMensual(admin: SupabaseClient, studioId: string, soc
  * esa columna no traen. Solo se rellena si está vacía y la conexión sigue activa con ese mismo número: si mientras se probaba
  * la desconectaron o cambió, no se toca. Si el número ya es de otra fila, el índice único lo impide y se anota.
  */
-export async function dbRellenarNumeroWhatsapp(studioId: string, phoneId: string): Promise<void> {
+export async function dbRellenarNumeroWhatsapp(studioId: string, phoneId: string): Promise<'en-otra-conexion' | undefined> {
   const admin = getSupabaseAdmin();
   if (!admin) return;
   const { error } = await admin.from('integraciones').update({ phone_number_id: phoneId.trim() })
     .eq('studio_id', studioId).eq('tipo', 'WHATSAPP').eq('activo', true).eq('config->>phoneId', phoneId).is('phone_number_id', null);
   if (error) reportDbError('[dbRellenarNumeroWhatsapp]', error);
+  return error?.code === '23505' ? 'en-otra-conexion' : undefined;
 }
