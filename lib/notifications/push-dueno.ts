@@ -6,11 +6,13 @@
 // NAVEGADOR: la fila ajena no se toca (la retira el envío al recibir un 410).
 //
 // Valores: id de usuaria · '' (soltada: la fila ya no existe) · sin apuntar (anterior a esto).
+// De una soltada se apunta además QUIÉN la soltó: si vuelve a entrar esa cuenta, recupera sus avisos; otra, no.
 
 /** `alumna`: los registros de /portal/<estudio>. `panel`: el de la raíz (panel y Manager). */
 export type AmbitoPush = 'panel' | 'alumna';
 
 const PREFIJO = 'tentare:push-dueno:';
+const SOLTADA = 'tentare:push-soltada:';
 const rutaDe = (reg: { scope: string }) => new URL(reg.scope).pathname;
 export const enAmbito = (reg: { scope: string }, ambito: AmbitoPush) =>
   (ambito === 'alumna' ? rutaDe(reg).startsWith('/portal/') : rutaDe(reg) === '/');
@@ -20,8 +22,23 @@ export const duenoDe = (reg: { scope: string }): string | null => {
 };
 export function anotarDueno(reg: { scope: string }, usuario: string | null): void {
   if (usuario === null) return;
-  try { localStorage.setItem(PREFIJO + rutaDe(reg), usuario); } catch { /* sin almacenamiento */ }
+  try {
+    localStorage.setItem(PREFIJO + rutaDe(reg), usuario);
+    localStorage.removeItem(SOLTADA + rutaDe(reg));
+  } catch { /* sin almacenamiento */ }
 }
+
+/** Al cerrar sesión. Solo cuenta como suya si lo era: quien nunca activó los avisos aquí no los «recupera» al volver. */
+export function anotarSoltada(reg: { scope: string }, usuario: string | null): void {
+  const eraSuya = !!usuario && duenoDe(reg) === usuario;
+  try {
+    localStorage.setItem(PREFIJO + rutaDe(reg), '');
+    if (eraSuya) localStorage.setItem(SOLTADA + rutaDe(reg), usuario);
+  } catch { /* sin almacenamiento */ }
+}
+export const soltadaPor = (reg: { scope: string }): string | null => {
+  try { return localStorage.getItem(SOLTADA + rutaDe(reg)); } catch { return null; }
+};
 
 function claims(headers: Record<string, string>): { sub?: unknown; session_id?: unknown } {
   try {
@@ -39,7 +56,7 @@ export function usuarioDe(headers: Record<string, string>): string | null {
 /** Anula la suscripción en el navegador (funciona sin red). */
 export async function anular(reg: { scope: string }, sub: { unsubscribe(): Promise<boolean> }): Promise<void> {
   try {
-    if (await sub.unsubscribe()) localStorage.removeItem(PREFIJO + rutaDe(reg));
+    if (await sub.unsubscribe()) for (const clave of [PREFIJO, SOLTADA]) localStorage.removeItem(clave + rutaDe(reg));
   } catch { /* se reintenta en el siguiente arranque: el dueño sigue apuntado */ }
 }
 

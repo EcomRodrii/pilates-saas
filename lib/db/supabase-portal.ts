@@ -1,5 +1,6 @@
 import { AuthClient } from '@supabase/auth-js';
 import { almacenSesionPortal } from '@/lib/db/portal-almacen-sesion';
+import { crearFetchSesion } from '@/lib/db/fetch-sesion';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -30,6 +31,8 @@ export const supabasePortal = {
       Authorization: `Bearer ${anon}`,
       apikey: anon,
     },
+    // Cerrar sesión no espera al servidor (lib/db/fetch-sesion.ts).
+    fetch: crearFetchSesion(),
     storageKey: 'sb-portal-auth',
     // ⚠️ `storage` explícito. Sin él, auth-js usa `globalThis.localStorage`
     // SIEMPRE (su GoTrueClient lo elige cuando `persistSession` es true y no se

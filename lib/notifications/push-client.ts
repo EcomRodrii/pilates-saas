@@ -7,7 +7,7 @@
 
 import type { ContextoPush } from '../student/push-estado.ts';
 import { senalConLimite } from '../senal-con-limite.ts';
-import { anotarDueno, anular, duenoDe, enAmbito, entraAhora, reconciliarPush, usuarioDe, type AmbitoPush } from './push-dueno.ts';
+import { anotarDueno, anotarSoltada, anular, duenoDe, enAmbito, entraAhora, reconciliarPush, soltadaPor, usuarioDe, type AmbitoPush } from './push-dueno.ts';
 
 type Headers = () => Promise<Record<string, string>>;
 
@@ -157,6 +157,20 @@ export async function reconciliarPushPanel(token: string): Promise<void> {
   if (usuario && entraAhora('panel', cabeceras)) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras));
 }
 
+/**
+ * Quien cerró sesión aquí con los avisos puestos y vuelve a entrar los recupera sin pasar por Configuración: al salir se
+ * borró su fila y el navegador siguió suscrito. No se apuntan a otra cuenta (no los ha pedido) ni a quien los apagó
+ * (apagarlos quita la suscripción).
+ */
+export async function reapuntarPushPanel(studioId: string, getHeaders: Headers): Promise<void> {
+  if (estadoPermiso() !== 'granted') return;
+  try {
+    const [reg, usuario] = await Promise.all([navigator.serviceWorker.getRegistration(), getHeaders().then(usuarioDe)]);
+    if (!reg || !usuario || soltadaPor(reg) !== usuario) return;
+    await confirmarSuscripcion(reg, studioId, getHeaders);
+  } catch { /* se reintenta al volver a abrir el panel */ }
+}
+
 /** Contexto para el PANEL (service worker de scope raíz). */
 export async function contextoPushPanel(studioId: string, getHeaders: Headers): Promise<ContextoPush> {
   const permiso = estadoPermiso();
@@ -191,7 +205,7 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
         }).then((r) => r.ok, () => false);
         // Lo de la otra app (panel ↔ alumna) puede ser de otra cuenta: solo si consta que es suyo.
         if (!enAmbito(reg, ambito) && !(usuario && duenoDe(reg) === usuario)) return;
-        if (borrada) anotarDueno(reg, '');
+        if (borrada) anotarSoltada(reg, usuario);
         else await anular(reg, sub);
       } catch { /* uno no puede dejar sin soltar a los demás */ }
     }));

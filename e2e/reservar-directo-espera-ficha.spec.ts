@@ -538,3 +538,30 @@ test('cierra sesión mientras el banco decide: Berta no ve nada de ese pago; Ana
   await page.waitForTimeout(500);
   await expect(page.getByText(/Pago recibido|Empezaste un pago/)).toHaveCount(0);
 });
+
+// Con la red congelada, el cierre esperaba al servidor: quien había salido seguía a la vista, y al soltarse la petición
+// se borraba también la sesión de quien hubiera entrado después (lib/db/fetch-sesion.ts).
+test('cerrar sesión con el servidor sin contestar: se va en el acto, y no echa a quien entra después', async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  let cierres = 0;
+  let soltar = () => {};
+  const suelta = new Promise<void>((r) => { soltar = r; });
+  await page.route('**/auth/v1/logout**', async (r) => {
+    // La consulta previa del navegador (otro origen) se contesta: lo que se congela es el cierre.
+    if (r.request().method() === 'POST') { cierres += 1; await suelta; }
+    await r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }).catch(() => {});
+  });
+  const guardada = () => page.evaluate(() => (JSON.parse(localStorage.getItem('sb-portal-auth') ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null);
+
+  await page.goto(`/reservar/${SLUG}?tab=clases`);
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click({ timeout: 150_000 });
+  await expect(page.getByRole('button', { name: 'Acceder' })).toBeVisible({ timeout: 8_000 });
+  expect(await guardada()).toBeNull();
+  await expect.poll(() => cierres, 'el servidor también tiene que cerrar la suya').toBe(1);
+
+  await entrarEnOtraPestana(page);
+  expect(await guardada()).toBe('auth-b');
+  soltar();
+  await page.waitForTimeout(1_000);
+  expect(await guardada(), 'el cierre anterior ha borrado la sesión siguiente').toBe('auth-b');
+});

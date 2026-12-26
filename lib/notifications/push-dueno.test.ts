@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reconciliarPush, duenoDe, anotarDueno, entraAhora } from './push-dueno.ts';
-import { soltarDispositivoEnServidor } from './push-client.ts';
+import { reapuntarPushPanel, soltarDispositivoEnServidor } from './push-client.ts';
 
 // Un navegador de mentira con un registro por app; las reglas son las de verdad.
 const guardado = new Map<string, string>();
@@ -135,4 +135,62 @@ test('cerrar sesión no depende de un trozo sin descargar (sin red, `import()` f
   for (const f of ['lib/use-socia-session.ts', 'app/app/(global)/cuenta/contrasena/page.tsx']) {
     assert.doesNotMatch(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), /import\('@\/lib\/student\/push'\)/, f);
   }
+});
+
+// ── Volver a entrar en el panel con la cuenta que cerró sesión aquí ─────────
+type Navegador = { serviceWorker: { getRegistration?: () => Promise<unknown> } };
+type ConPermiso = { permission?: string };
+const altas = async (accion: () => Promise<void>, permiso = 'granted') => {
+  const original = globalThis.fetch;
+  const vistas: { metodo: string; estudio?: string }[] = [];
+  (navigator as unknown as Navegador).serviceWorker.getRegistration = async () => regs[0];
+  (Notification as unknown as ConPermiso).permission = permiso;
+  globalThis.fetch = async (_u, o) => {
+    vistas.push({ metodo: o?.method ?? 'GET', ...(o?.body ? { estudio: (JSON.parse(String(o.body)) as { studioId?: string }).studioId } : {}) });
+    return new Response(JSON.stringify({ registrada: false }), { status: 200 });
+  };
+  try { await accion(); } finally { globalThis.fetch = original; }
+  return vistas.filter((v) => v.metodo === 'POST').map((v) => v.estudio);
+};
+const conToJSON = (reg: Reg) => {
+  const pedir = reg.pushManager.getSubscription;
+  reg.pushManager.getSubscription = async () => { const s = await pedir(); return s ? { ...s as object, toJSON: () => s } : null; };
+};
+
+test('sale y vuelve a entrar la misma cuenta: sus avisos se apuntan solos, una vez', async () => {
+  const { panel } = montar();
+  conToJSON(panel);
+  await soltarDispositivoEnServidor(token('vieja'));
+  assert.equal(duenoDe(panel), '');
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('vieja'))), ['estudio-1']);
+  assert.equal(duenoDe(panel), 'vieja');
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('vieja'))), []);
+});
+
+test('entra otra cuenta: no se le apuntan, y quien los tenía los recupera cuando vuelve', async () => {
+  const { panel } = montar();
+  conToJSON(panel);
+  await soltarDispositivoEnServidor(token('vieja'));
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('nueva'))), []);
+  await soltarDispositivoEnServidor(token('nueva'));
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('nueva'))), []);
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('vieja'))), ['estudio-1']);
+});
+
+test('si otra cuenta los activa aquí, dejan de ser de la anterior', async () => {
+  const { panel } = montar();
+  conToJSON(panel);
+  await soltarDispositivoEnServidor(token('vieja'));
+  anotarDueno(panel, 'nueva');
+  await soltarDispositivoEnServidor(token('nueva'));
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('vieja'))), []);
+});
+
+test('sin permiso, o con los avisos apagados, no se vuelve a apuntar nada', async () => {
+  const { panel } = montar();
+  conToJSON(panel);
+  await soltarDispositivoEnServidor(token('vieja'));
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('vieja')), 'denied'), []);
+  panel.viva = false;
+  assert.deepEqual(await altas(() => reapuntarPushPanel('estudio-1', token('vieja'))), []);
 });

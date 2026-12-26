@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
 import { anotarEventoAuth } from '@/lib/auth/recuperacion-contrasena';
+import { crearFetchSesion } from '@/lib/db/fetch-sesion';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -49,7 +50,8 @@ function clienteStaff(): SupabaseClient {
   // rutas el fragmento del enlace es SOLO de este cliente.
   const pathname = typeof window !== 'undefined' ? window.location.pathname : null;
   const detectSessionInUrl = esRetornoAuthStaff(pathname);
-  cliente = createClient(url, anon, { auth: { detectSessionInUrl } });
+  // `fetch`: cerrar sesión no espera al servidor (lib/db/fetch-sesion.ts). Lo demás pasa tal cual.
+  cliente = createClient(url, anon, { auth: { detectSessionInUrl }, global: { fetch: crearFetchSesion() } });
   // FE-02: `/clave-nueva` solo deja fijar la contraseña si esta carga canjeó de
   // verdad un enlace de recuperación, y la prueba es `PASSWORD_RECOVERY`, que
   // gotrue emite UNA vez y solo a quien ya esté suscrito. Se escucha aquí, en
