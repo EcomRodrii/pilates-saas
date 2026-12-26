@@ -233,7 +233,7 @@ test.describe('Invitación: una sesión ya abierta no se une sola', () => {
     await expect(aviso).toContainText(MOTIVO_CORREO);
     expect(reclamos.length, 'el rechazo viene de un intento de verdad').toBeGreaterThan(0);
     expect(destinos, 'no se manda al panel a una cuenta que no se ha unido').toBe(0);
-    expect(cierres, 'y no se deja abierta la sesión de esa cuenta').toBeGreaterThan(0);
+    await expect.poll(() => cierres, 'y no se deja abierta la sesión de esa cuenta').toBeGreaterThan(0);
     await expect(page).toHaveURL(/\/login/);
     // Un «no» definitivo no se queda en la pestaña: volver a entrar no choca con él otra vez.
     expect(await page.evaluate(() => sessionStorage.getItem('pending_invitacion'))).toBeNull();

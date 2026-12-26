@@ -151,6 +151,8 @@ test('canjeada: quien ya está unido puede pedir código otra vez, y el enlace n
   const vista = await ver(token);
   assert.equal(vista.body.yaVinculada, true);
   assert.equal(await pedirCodigo(token), 200);
+  // Un enlace ya usado no confirma ni desmiente ningún correo.
+  assert.equal(await pedirCodigo(token, correo()), 200);
   assert.equal((await reclamar(token, s.jwt)).yaEra, true);
   const otra = await sesionDe(correo());
   await rechazado(reclamar(token, otra.jwt));

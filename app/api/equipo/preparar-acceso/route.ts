@@ -46,13 +46,14 @@ export async function POST(req: NextRequest) {
     if (!ficha || ficha.activo === false || ficha.acceso_bloqueado === true) {
       return NextResponse.json({ error: ENLACE_NO_VALIDO }, { status: 400 });
     }
-    const email = (ficha.email as string | null)?.trim();
     // Con cuenta ya unida no hay nada que preparar. Antes de mirar la revocación: canjear el enlace
-    // lo gasta, y quien vuelve a abrirlo tiene que poder pedir su código.
-    if (ficha.auth_user_id) return otroCorreo(body?.correo, email) ?? NextResponse.json({ ok: true });
+    // lo gasta, y quien vuelve a abrirlo tiene que poder pedir su código. Tampoco se compara el correo: el de
+    // entrar puede haber cambiado desde entonces, una errata ya no abre cuenta y este enlace no debe decir cuál era.
+    if (ficha.auth_user_id) return NextResponse.json({ ok: true });
     if (await enlaceRevocado(admin, claim.instructorId, 'invitacion', token)) {
       return NextResponse.json({ error: ENLACE_NO_VALIDO }, { status: 400 });
     }
+    const email = (ficha.email as string | null)?.trim();
     const distinto = otroCorreo(body?.correo, email);
     if (distinto) return distinto;
     if (email) await prepararCuentaParaCodigo(depsDeGoTrue(admin), email);
