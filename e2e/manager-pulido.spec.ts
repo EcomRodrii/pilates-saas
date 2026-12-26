@@ -122,7 +122,7 @@ test('«Nuevo cliente»: el campo ya está en su sitio al recibir el foco, y lo 
 test('una hoja que no cabe se desliza: no se come filas, y con el teclado abierto se llega a la última', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await sembrarAlta(page);
-  await page.setViewportSize({ width: 390, height: 340 });
+  await page.setViewportSize({ width: 390, height: 300 });
   await page.goto('/manager/clientes');
   await page.getByRole('button', { name: 'Nuevo cliente' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Nuevo cliente' });
@@ -133,15 +133,17 @@ test('una hoja que no cabe se desliza: no se come filas, y con el teclado abiert
   const comido = await formulario.locator('.gm-grupo').evaluateAll((gs) => gs.map((g) => g.scrollHeight - g.clientHeight));
   expect(comido).toEqual([0, 0]);
 
-  // Playwright no saca teclado: se le dice a la página que tapa 180 px, como lo dice el navegador.
+  // Aquí en Safari ya cabe entera, y el teclado tapa el final: no contaba el hueco si sin él no sobraba nada.
+  await page.setViewportSize({ width: 390, height: 340 });
+  // Playwright no saca teclado: se le dice a la página que tapa 160 px, como lo dice el navegador.
   await page.evaluate(() => {
-    const alto = document.documentElement.clientHeight - 180;
-    Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => alto });
+    Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => 340 - 160 });
     window.visualViewport!.dispatchEvent(new Event('resize'));
   });
   await formulario.evaluate((f) => f.scrollTo(0, f.scrollHeight));
   const ultima = (await hoja.getByRole('textbox', { name: 'Teléfono' }).boundingBox())!;
-  expect(ultima.y + ultima.height).toBeLessThan(340 - 180);
+  expect(ultima.y).toBeGreaterThan((await formulario.boundingBox())!.y);
+  expect(ultima.y + ultima.height).toBeLessThan(340 - 160);
 });
 
 test('la ficha entra con el nombre que ya decía la fila', async ({ page }) => {

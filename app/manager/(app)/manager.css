@@ -1091,8 +1091,9 @@ html[data-teclado] .gm-campo:focus-within { box-shadow: inset 0 0 0 2px var(--pn
 .gm-formulario-error { margin: 0 var(--gm-margen) 0.75rem; padding: 0.6875rem 1rem; border-radius: 1.125rem; background: var(--pn-peligro-fondo); color: var(--pn-peligro-texto); font-size: 0.9063rem; line-height: 1.35; font-weight: var(--pn-peso-medio); }
 /* Lo que no cabe se desliza: sin esto los grupos encogían y se comían sus últimas filas. */
 .gm-formulario-hoja > * { flex-shrink: 0; }
-/* Con el teclado abierto, también lo que queda detrás (`--gm-teclado`, hojas.tsx). La corta no: crecería y se iría de donde está. */
-.gm-hoja:not([data-corta]) > .gm-hoja-entera > :is(.gm-formulario-hoja, .gm-hoja-cuerpo) { padding-bottom: calc(env(safe-area-inset-bottom) + 1rem + var(--gm-teclado, 0px)); }
+/* Con el teclado abierto, también lo que queda detrás (`--gm-teclado`, hojas.tsx). La corta no: crecería y se iría de donde está.
+   ⚠️ Una caja y no relleno: en el formulario (flex), Safari solo cuenta el relleno de abajo si ya no cabía sin él. */
+.gm-hoja:not([data-corta]) > .gm-hoja-entera > :is(.gm-formulario-hoja, .gm-hoja-cuerpo)::after, .gm-anadir-lista::after { content: ''; display: block; flex: none; height: var(--gm-teclado, 0px); }
 .gm-formulario-hoja .gm-nota { padding-inline: calc(var(--gm-margen) + 1.125rem); }
 
 .gm-grupo { margin: 0 var(--gm-margen) 0.875rem; border-radius: 1.5rem; background: var(--pn-superficie); overflow: hidden; }
@@ -1146,7 +1147,7 @@ html[data-teclado] .gm-renglon:focus-within { box-shadow: inset 0 0 0 2px var(--
 
 .gm-anadir { display: grid; margin: 0 var(--gm-margen) 1.5rem; }
 .gm-anadir-hoja { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding-top: 0.25rem; }
-.gm-anadir-lista { list-style: none; margin: 0; padding: 0 0 calc(env(safe-area-inset-bottom) + 1rem + var(--gm-teclado, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+.gm-anadir-lista { list-style: none; margin: 0; padding: 0 0 calc(env(safe-area-inset-bottom) + 1rem); overflow-y: auto; overscroll-behavior: contain; }
 .gm-anadir-lista .gm-fila { min-height: 3.75rem; padding: 0.5rem var(--gm-margen); }
 /* A quien no se puede apuntar se le apaga el nombre; el motivo se lee igual de bien. */
 .gm-anadir-lista .gm-fila:disabled :is(.gm-iniciales, .gm-fila-titulo) { opacity: 0.55; }
